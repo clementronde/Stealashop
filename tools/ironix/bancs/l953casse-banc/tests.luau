@@ -1,0 +1,561 @@
+--!nocheck
+-- Banc l953casse, fonctionnement (L-953, casse F27) : vrais StoreSmashService, StoreSmashController, Shared/StoreSmash
+-- (Volume, Contacts, Frame), Net et modules de rendu de Clément (Controllers/StoreSmash) sur le faux Roblox d'a53 (horloge
+-- simulée). Faux CarryService (écoutes pilotées) et faux StoreHeistService (table vide : l'accroche y est posée).
+-- Passe « on » : copie de src, StoreSmash = true. Passe « off » : src tel quel (StoreSmash et StoreSmashDev à false).
+-- Attentes en littéraux (échelles ×2, ×160, 5 s, repères de la courbe 3,15 / 4,57 / 6,06 / 7,20 / 9,98).
+
+---------------------------------------------------------------- compléments du faux Roblox
+do
+	local mt = getmetatable(Vector3.zero)
+	local old = mt.__index
+	local extra = {
+		Abs = function(a) return Vector3.new(math.abs(a.X), math.abs(a.Y), math.abs(a.Z)) end,
+		Max = function(a, b) return Vector3.new(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z)) end,
+		Min = function(a, b) return Vector3.new(math.min(a.X, b.X), math.min(a.Y, b.Y), math.min(a.Z, b.Z)) end,
+	}
+	mt.__index = function(v, k)
+		return extra[k] or old(v, k)
+	end
+	local cmt = getmetatable(CFrame.new(0, 0, 0))
+	local oldC = cmt.__index
+	cmt.__index = function(c, k)
+		if k == "ToAxisAngle" then
+			return function(self)
+				local x, y, z = self.XVector, self.YVector, self.ZVector
+				local trace = x.X + y.Y + z.Z
+				local angle = math.acos(math.clamp((trace - 1) / 2, -1, 1))
+				if angle < 1e-9 then
+					return Vector3.new(1, 0, 0), 0
+				end
+				local axis = Vector3.new(y.Z - z.Y, z.X - x.Z, x.Y - y.X)
+				if axis.Magnitude < 1e-9 then
+					return Vector3.new(0, 1, 0), angle -- demi-tour : axe vertical (seul cas du banc)
+				end
+				return axis.Unit, angle
+			end
+		end
+		return oldC(c, k)
+	end
+	local colorMT = getmetatable(Color3.new(0, 0, 0))
+	local oldColor = colorMT.__index
+	colorMT.__index = function(c, k)
+		if k == "ToHex" then
+			return function(self)
+				return string.format("%02x%02x%02x", math.floor(self.R * 255 + 0.5), math.floor(self.G * 255 + 0.5), math.floor(self.B * 255 + 0.5))
+			end
+		end
+		if type(oldColor) == "function" then return oldColor(c, k) end
+		return if oldColor then oldColor[k] else nil
+	end
+end
+NumberSequenceKeypoint = NumberSequenceKeypoint or { new = function(t, v, e) return { Time = t, Value = v, Envelope = e } end }
+EMITTED = 0
+Methods.Emit = function(_, n) EMITTED += n end
+Methods.Play = function(self) self.IsPlaying = true end
+Methods.RemoveTag = function() end
+Methods.GetScale = function(self) return rawget(self, "_scale") or 1 end
+Methods.ScaleTo = function(self, s) rawset(self, "_scale", s) end
+
+---------------------------------------------------------------- arbre du jeu
+local sharedRoot = folder(ReplicatedStorage, "Shared")
+local dirs = { [""] = sharedRoot }
+local function dirFor(path)
+	if dirs[path] then return dirs[path] end
+	local parentPath, name = string.match(path, "^(.-)/?([^/]+)$")
+	local f = folder(dirFor(parentPath), name)
+	dirs[path] = f
+	return f
+end
+for key in SOURCES do
+	local rest = string.match(key, "^shared/(.+)%.luau$")
+	if rest then
+		local dir, name = string.match(rest, "^(.-)/?([^/]+)$")
+		moduleScript(dirFor(dir), name, key)
+	end
+end
+local function shared(path, side)
+	local current = sharedRoot
+	for segment in string.gmatch(path, "[^/]+") do current = current:FindFirstChild(segment) end
+	return requireModule(current, side)
+end
+-- Faux CarryService et StoreHeistService (le service de casse ne lit qu'eux).
+CARRY = { started = {}, ended = {}, carrying = {} }
+SOURCES["banc/CarryService"] = [[
+local C = {}
+function C.OnCarryStarted(fn) table.insert(CARRY.started, fn) return function() end end
+function C.OnCarryEnded(fn) table.insert(CARRY.ended, fn) return function() end end
+function C.IsCarrying(player) return CARRY.carrying[player] == true end
+return C]]
+SOURCES["banc/StoreHeistService"] = "return {}"
+local services = folder(folder(ServerScriptService, "Server"), "Services")
+moduleScript(services, "CarryService", "banc/CarryService")
+local heistModule = moduleScript(services, "StoreHeistService", "banc/StoreHeistService")
+local smashModule = moduleScript(services, "StoreSmashService", "server/Services/StoreSmashService.luau")
+local controllers = folder(folder(folder(StarterPlayer, "StarterPlayerScripts"), "Client"), "Controllers")
+local controllerModule = moduleScript(controllers, "StoreSmashController", "client/Controllers/StoreSmashController.luau")
+local renderFolder = folder(controllers, "StoreSmash")
+for _, name in { "Navire", "Fragments", "Nuage", "Ouvriers", "Son", "Cadence", "Volume", "Contacts" } do
+	moduleScript(renderFolder, name, `client/Controllers/StoreSmash/{name}.luau`)
+end
+SOURCES["banc/probe"] = "return game"
+local probe = moduleScript(folder(ReplicatedStorage, "Banc"), "Probe", "banc/probe")
+local opener = make("Player", { Name = "Ouvreur", UserId = 1 }, Players)
+for _, side in { "server", "client" } do
+	local g = requireModule(probe, side)
+	g.ReplicatedStorage = ReplicatedStorage
+	if side == "client" then
+		local playersService = setmetatable({ LocalPlayer = opener }, { __index = Players })
+		local old = g.GetService
+		g.GetService = function(self, name)
+			if name == "Players" then return playersService end
+			return old(self, name)
+		end
+	end
+end
+local camera = make("Camera", { Name = "Camera", CFrame = CFrame.new(0, 10, 60) }, Workspace)
+Workspace.CurrentCamera = camera
+
+-- Objets : un cube de 4 studs par objet du catalogue (facteur de rareté ×1 : médiane = son côté).
+local Items = shared("Config/Items", "server")
+local itemsFolder = folder(folder(ReplicatedStorage, "Assets"), "Items")
+local ITEM = nil
+for _, item in Items.List do
+	if item.Rarity == "Common" and ITEM == nil and item.TutorialOnly ~= true then ITEM = item end
+end
+local itemModel = make("Model", { Name = ITEM.Asset }, itemsFolder)
+itemModel.PrimaryPart = make("Part", { Name = "Corps", Size = Vector3.new(4, 4, 4), CFrame = CFrame.new(0, 2, 0) }, itemModel)
+
+-- Magasin du banc : Bounds 40 × 20 × 40 autour de l'origine, vitrine côté +Z (la rue), enseigne, murs, étagère, pilier,
+-- décor hors du modèle (tag et attribut), et un autre magasin plus loin (jamais touché).
+local ORIGINAL = {} -- pièce → transparence d'origine
+local function part(parent, name, size, pos, props)
+	local p = make("Part", { Name = name, Size = size, CFrame = CFrame.new(pos), Anchored = true, Archivable = true, Material = "Enum.Material.Plastic" }, parent)
+	for k, v in props or {} do p[k] = v end
+	ORIGINAL[p] = p.Transparency
+	return p
+end
+local function buildShop(name, at, tagged)
+	local shop = make("Model", { Name = name }, folder(Workspace, "Map_" .. name))
+	part(shop, "Bounds", Vector3.new(40, 20, 40), at + Vector3.new(0, 10, 0), { Transparency = 1, CanCollide = false })
+	part(shop, "Window", Vector3.new(20, 8, 1), at + Vector3.new(0, 5, 20), { Transparency = 0.5, Material = "Enum.Material.Glass" })
+	local fractured = make("Model", { Name = "WindowFractured" }, shop)
+	for i = 1, 4 do part(fractured, "Shard_0" .. i, Vector3.new(2, 2, 0.2), at + Vector3.new(i * 2 - 5, 5, 20), { Transparency = 1 }) end
+	part(shop, "SignPart", Vector3.new(6, 3, 1), at + Vector3.new(0, 14, 20.5))
+	part(shop, "MurGauche", Vector3.new(1, 20, 40), at + Vector3.new(-19.5, 10, 0))
+	part(shop, "MurDroit", Vector3.new(1, 20, 40), at + Vector3.new(19.5, 10, 0))
+	part(shop, "MurFond", Vector3.new(40, 20, 1), at + Vector3.new(0, 10, -19.5))
+	part(shop, "Etagere_1", Vector3.new(2, 4, 2), at + Vector3.new(-12, 2, -12))
+	part(shop, "Pilier", Vector3.new(1, 12, 1), at + Vector3.new(0, 6, 10))
+	part(shop, "Floor", Vector3.new(40, 1, 40), at + Vector3.new(0, -0.5, 0))
+	part(shop, "Shutter", Vector3.new(20, 8, 0.5), at + Vector3.new(0, 16, 19))
+	local decor = part(shop.Parent, "Coque_" .. name, Vector3.new(8, 2, 2), at + Vector3.new(0, 19, 23))
+	if tagged then
+		addTag(decor, "StoreSmashDecor")
+		decor:SetAttribute("StoreId", name)
+	end
+	addTag(shop, "NPCStore")
+	return shop, decor
+end
+local shop, decor = buildShop("STORE_Z1_Banc", Vector3.new(0, 0, 0), true)
+local other, otherDecor = buildShop("STORE_Z1_Autre", Vector3.new(300, 0, 0), true)
+local SHOP_PARTS = 0
+for p in ORIGINAL do
+	if p:IsDescendantOf(shop) or p == decor then SHOP_PARTS += 1 end
+end
+
+-- Personnage de l'ouvreur.
+local function character(player, pos)
+	local model = make("Model", { Name = player.Name }, Workspace)
+	local root = make("Part", { Name = "HumanoidRootPart", Size = Vector3.new(2, 2, 1), CFrame = CFrame.new(pos) }, model)
+	make("Part", { Name = "Head", Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(pos + Vector3.new(0, 1.5, 0)) }, model)
+	make("Humanoid", { Name = "Humanoid" }, model)
+	model.PrimaryPart = root
+	player.Character = model
+	return model, root
+end
+local char, root = character(opener, Vector3.new(5, 3, 0))
+local function carryVisual(side)
+	local visual = make("Model", { Name = "CarryVisual" }, char)
+	visual.PrimaryPart = make("Part", { Name = "Corps", Size = Vector3.new(side, side, side), CFrame = root.CFrame + Vector3.new(0, 2 + side / 2, 0) }, visual)
+	return visual
+end
+local function moveTo(pos)
+	local delta = pos - root.CFrame.Position
+	for _, p in char:GetDescendants() do
+		if p:IsA("BasePart") then p.CFrame = p.CFrame + delta end
+	end
+end
+local function sent(name, to)
+	return remotes(name, function(e) return e.to == to end)
+end
+
+---------------------------------------------------------------- Volume : courbe et échelle (attentes en littéraux)
+section("Volume : poids non tabulés, mutations, pose réelle")
+local Volume = shared("StoreSmash/Volume", "server")
+local frame = shared("StoreSmash/Frame", "server").Of(shop)
+check(frame ~= nil and near(frame.Position.X, 0) and near(frame.Position.Y, 0) and near(frame.Position.Z, 20), "repère de la façade : au sol, au milieu de la vitrine (0, 0, 20)")
+check(frame ~= nil and near(frame.ZVector.Z, 1) and near(frame.YVector.Y, 1), "repère : +Z vers la rue, Y vers le haut")
+shop:SetAttribute("SmashFrame", CFrame.new(1, 2, 3))
+check(shared("StoreSmash/Frame", "server").Of(shop).Position.X == 1, "repère : l'attribut SmashFrame du magasin l'emporte")
+shop:SetAttribute("SmashFrame", nil)
+local anchor = CFrame.new(5, 0, 0)
+local function shapeOf(kg, mutation)
+	return Volume(ITEM.Id, kg, frame, mutation and mutation.Effect, { Anchor = anchor, Mutation = mutation })
+end
+for _, row in { { 10, 3.15 }, { 100, 4.57 }, { 500, 6.06 }, { 1000, 7.20 }, { 10000, 9.98 } } do
+	check(near(shapeOf(row[1]).mark, row[2], 1e-9), `repère du film à {row[1]} kg = {row[2]} s (table de Clément)`)
+end
+check(near(shapeOf(50).mark, 4.06, 0.02), `repère à 50 kg ≈ 4,06 s (table de Clément), lu {shapeOf(50).mark}`)
+local m237, m1600 = shapeOf(237).mark, shapeOf(1600).mark
+check(m237 > 4.90 and m237 < 6.06, `237 kg (non tabulé) : repère entre 100 kg (4,90) et 500 kg (6,06), lu {m237}`)
+check(m1600 > 7.46 and m1600 < 8.39, `1 600 kg (non tabulé) : repère entre 1 000 kg (7,46) et 5 000 kg (8,39), lu {m1600}`)
+check(shapeOf(60).mark > shapeOf(50).mark and shapeOf(238).mark > m237, "repère croissant avec le poids")
+check(near(shapeOf(25000).mark, 9.98, 1e-9) and near(shapeOf(0.4).mark, 2.38, 1e-9), "au-delà de 10 000 kg : 9,98 s ; sous 1 kg : 2,38 s")
+check(shapeOf(10).variant == "snap" and shapeOf(237).variant == "lock" and shapeOf(2500).variant == "rupture", "variantes : snap (10 kg commun), lock (237 kg), rupture (2 500 kg)")
+check(shapeOf(10, { Effect = "Gold" }).variant == "lock", "mutation d'effet : variante lock même à 10 kg")
+check(near(shapeOf(10).length, 2.59, 1e-6) and near(shapeOf(10000).length, 11.54, 1e-6) and near(shapeOf(25000).length, 11.54, 1e-6), "durées : 2,59 s à 10 kg, 11,54 s à 10 000 kg et au-delà")
+-- Échelle finale = celle du portage (courbe de Config/Weight : 10 kg ×2, 100 kg ×5, 500 kg ×12, 1 000 kg ×20, 2 500 kg ×40,
+-- 10 000 kg ×160 ; droite en log-log entre deux points) : 237 kg ×7,9953 ; 1 600 kg ×28,539.
+local function finalOf(kg, mutation)
+	local s = shapeOf(kg, mutation)
+	local cf, size, k = s.pose(s.length + 1)
+	return k, size, cf
+end
+local k10, size10, cf10 = finalOf(10)
+check(near(k10, 2, 1e-6) and near(size10.X, 8, 1e-6), `10 kg : ×2, cube de 8 studs (lu ×{k10})`)
+check(near(cf10.Position.X, 5) and near(cf10.Position.Y, 4, 1e-6) and near(cf10.Position.Z, 0), "pose réelle : posé au pied donné (5, 0, 0), centre à mi-hauteur")
+check(near((finalOf(237)), 7.9953, 1e-3), `237 kg : ×7,9953 (lu ×{(finalOf(237))})`)
+check(near((finalOf(1600)), 28.539, 1e-2), `1 600 kg : ×28,539 (lu ×{(finalOf(1600))})`)
+check(near((finalOf(10000)), 160, 1e-6) and near((finalOf(25000)), 160, 1e-6), "10 000 kg et au-delà : ×160 (plafond de taille)")
+check(near((finalOf(237, { Size = "Huge", Effect = "Gold" })), 7.9953, 1e-3), "237 kg avec mutations (taille et effet) : la même échelle, celle du poids")
+do
+	local s = shapeOf(237)
+	local _, early = s.pose(s.lead * 0.5)
+	local _, mid = s.pose(s.lead + (s.mark - 2.38) * 0.6)
+	local _, late = s.pose(s.length)
+	check(early.X < mid.X and mid.X < late.X and near(late.X, 4 * 7.9953, 0.01), `croissance : {early.X} < {mid.X} < {late.X} studs`)
+	local old = Volume(ITEM.Id, 10, frame, nil)
+	local cf = old.pose(old.length)
+	check(near(cf.Position.Z, 20 - 23.76, 1e-6), "sans pose réelle : la pose du tournage de Clément (23,76 studs derrière la façade)")
+end
+
+---------------------------------------------------------------- Contacts : le magasin et son décor, jamais un autre
+section("Contacts : magasin par le contrat, décor par tag et attribut")
+do
+	local Contacts = shared("StoreSmash/Contacts", "server")
+	local scan, total, roots = Contacts(shop)
+	check(#roots == 2 and roots[2] == decor, `racines : le magasin et son décor tagué (lu {#roots})`)
+	check(scan(CFrame.new(0, 300, 0), Vector3.new(4, 4, 4)) == nil, "volume loin de tout : aucun contact")
+	local hit = scan(CFrame.new(-12, 2, -12), Vector3.new(3, 3, 3))
+	check(hit ~= nil and #hit.hits == 1 and hit.hits[1].Name == "Etagere_1" and not hit.full, "volume sur l'étagère : elle seule")
+	check(scan(CFrame.new(-12, 2, -12), Vector3.new(3, 3, 3)) == nil, "une pièce touchée ne l'est qu'une fois")
+	check(scan(CFrame.new(0, 5, 20), Vector3.new(6, 6, 0.5)) == nil, "vitre jouable (Window, WindowFractured) : jamais un contact")
+	local all = scan(CFrame.new(0, 10, 0), Vector3.new(600, 600, 600))
+	local foreign = 0
+	for _, p in all.hits do
+		if p:IsDescendantOf(other) or p == otherDecor then foreign += 1 end
+	end
+	check(all.full == true and foreign == 0, `magasin entier : effondrement, aucune pièce d'un autre magasin (lu {foreign})`)
+	otherDecor:SetAttribute("StoreId", "STORE_Z1_Banc")
+	local _, _, roots2 = Contacts(shop)
+	check(#roots2 == 3, "décor tagué avec l'attribut StoreId de ce magasin : pris, où qu'il soit")
+	otherDecor:SetAttribute("StoreId", "STORE_Z1_Autre")
+end
+
+---------------------------------------------------------------- serveur
+local heist = requireModule(heistModule, "server")
+local Smash = requireModule(smashModule, "server")
+local Net = shared("Net/Net", "server")
+local beatsBefore = HEARTBEAT:ConnectionCount()
+Smash.Init()
+local function begin(id, kg, slot, mutation)
+	return heist.Smash.Begin(opener, shop, { Id = id, ItemId = ITEM.Id, Weight = kg, Mutation = mutation, Slot = slot or Vector3.new(5, 3, 0) })
+end
+local function startCarry(side)
+	local visual = carryVisual(side)
+	CARRY.carrying[opener] = true
+	for _, fn in CARRY.started do fn(opener, { ItemId = ITEM.Id }) end
+	return visual
+end
+local function endCarry(reason)
+	CARRY.carrying[opener] = nil
+	local visual = char:FindFirstChild("CarryVisual")
+	if visual then visual:Destroy() end
+	for _, fn in CARRY.ended do fn(opener, { ItemId = ITEM.Id }, "Failed", reason) end
+end
+
+if SMASH_PASS == "off" then
+	section("interrupteur coupé : rien")
+	check(Smash.On() == false, "StoreSmash et StoreSmashDev à false : service coupé")
+	check(heist.Smash == nil, "aucune accroche posée dans StoreHeistService")
+	check(#CARRY.started == 0 and #CARRY.ended == 0, "aucune écoute du portage")
+	check(Smash.Begin(opener, shop, { Id = "R1", ItemId = ITEM.Id, Weight = 10000, Slot = Vector3.new(5, 3, 0) }) == false, "Begin appelé quand même : refusé")
+	advance(3)
+	check(next(Smash.Sessions()) == nil and HEARTBEAT:ConnectionCount() == beatsBefore, "aucune session, aucune boucle par image")
+	local n = 0
+	for _, e in REMOTE_LOG do
+		if string.find(e.name, "^StoreSmash") then n += 1 end
+	end
+	check(n == 0, "aucun remote StoreSmash envoyé")
+	local controller = requireModule(controllerModule, "client")
+	controller.Start()
+	Net.Server.StoreSmashStarted:FireAll(opener, "STORE_Z1_Banc", "R1", ITEM.Id, 237, "", Workspace:GetServerTimeNow(), Vector3.new(5, 0, 0), 1)
+	advance(1)
+	check(HEARTBEAT:ConnectionCount() == beatsBefore and Workspace:FindFirstChild("StoreSmash_R1") == nil, "client coupé : pas abonné (un StoreSmashStarted forcé par le banc ne lance rien), aucune boucle")
+	summary("banc l953casse off")
+	return
+end
+
+section("session : une par ouverture, impacts ordonnés à tous")
+check(Smash.On() == true and heist.Smash ~= nil and #CARRY.started == 1 and #CARRY.ended == 1, "allumé : accroche posée, portage écouté")
+local controller = requireModule(controllerModule, "client")
+controller.Start()
+local idle = HEARTBEAT:ConnectionCount()
+local startAt = Workspace:GetServerTimeNow()
+check(begin("R1", 237) == true, "Begin (237 kg, magasin avec Bounds) : session créée")
+check(begin("R1", 237) == false, "même ouverture une 2e fois : refusée (une session par ouverture)")
+do
+	local started = sent("StoreSmashStarted", nil)
+	local a = started[1] and started[1].args or {}
+	check(#started == 1 and a[1] == opener and a[2] == "STORE_Z1_Banc" and a[3] == "R1" and a[4] == ITEM.Id and a[5] == 237 and a[6] == "", "StoreSmashStarted à tous, une fois : ouvreur, magasin, id, objet, 237 kg, sans mutation")
+	check(near(a[7], startAt) and a[8] == Vector3.new(5, 0, 0) and a[9] % 1 == 0, "début à l'heure du serveur, pied de l'objet au sol sous le rayon (5, 0, 0), graine entière")
+	local s = Smash.Sessions().R1
+	check(s ~= nil and s.Variant == "lock" and near(s.Lead, 1.76) and s.Length > 4 and s.Length < 6, "session du serveur : variante, avance et durée de la courbe")
+	check(HEARTBEAT:ConnectionCount() == idle + 2, "une boucle serveur et une boucle client pendant la session")
+end
+check(#sent("StoreSmashImpact", nil) == 0, "aucun impact avant la croissance")
+advance(7)
+local impacts = sent("StoreSmashImpact", nil)
+do
+	local ordered, grow = true, true
+	for i, e in impacts do
+		if i > 1 and e.args[2] < impacts[i - 1].args[2] then ordered = false end
+		if bit32.band(e.args[7], 8) ~= 0 then grow = false end
+		if e.args[1] ~= "R1" then ordered = false end
+	end
+	check(#impacts >= 2 and ordered and grow, `croissance (cube de 32 studs au pied 5, 0, 0) : {#impacts} impacts, dans l'ordre, aucun « porté »`)
+	local last = impacts[#impacts] and impacts[#impacts].args or {}
+	check(last[2] ~= nil and last[2] > 1 and last[2] < 5.2, `dernier impact de la croissance avant la fin de la courbe (à {last[2]} s)`)
+	local function isV3(v) return type(v) == "table" and getmetatable(v) == getmetatable(Vector3.zero) end
+	check(isV3(last[3]) and isV3(last[4]) and isV3(last[5]) and last[6] >= 1 and #last == 7, "un impact = position, rotation, taille et nombre de pièces (jamais une référence de pièce)")
+	local s = Smash.Sessions().R1
+	check(s.Damaged == true and #s.Impacts == #impacts, "le serveur garde les impacts (reprise)")
+end
+-- Client : le magasin est masqué là où il est touché, dans le dossier local.
+local sceneFolder = Workspace:FindFirstChild("StoreSmash_R1")
+do
+	local masked = 0
+	for p, base in ORIGINAL do
+		if p.Transparency ~= base then masked += 1 end
+	end
+	check(sceneFolder ~= nil and #sceneFolder:GetChildren() > 10, "client : dossier local de la session, modules de Clément lancés")
+	check(masked >= 1, `client : {masked} pièce(s) du magasin masquée(s) après les impacts`)
+end
+
+section("reprise : un joueur qui arrive en cours")
+local late = make("Player", { Name = "Arrivant", UserId = 2 }, Players)
+Players.PlayerAdded:Fire(late)
+do
+	local started, resent = sent("StoreSmashStarted", late), sent("StoreSmashImpact", late)
+	local first = sent("StoreSmashStarted", nil)[1]
+	local same = #started == 1
+	for i = 1, 9 do
+		same = same and started[1] ~= nil and started[1].args[i] == first.args[i]
+	end
+	check(same, "l'arrivant reçoit StoreSmashStarted avec le même début, le même pied et la même graine")
+	local equal = #resent == #impacts
+	for i, e in resent do
+		for j = 1, 7 do
+			equal = equal and impacts[i] ~= nil and e.args[j] == impacts[i].args[j]
+		end
+	end
+	check(equal and #resent >= 2, `l'arrivant reçoit les {#resent} impacts, les mêmes, dans le même ordre`)
+	check(#sent("StoreSmashExit", late) == 0, "pas de sortie annoncée avant la sortie")
+end
+
+section("portage : volume du modèle porté, sortie une seule fois, 5 s, restauration")
+heist.Smash.Ended(opener, "R1")
+startCarry(32)
+flush()
+check(Smash.Sessions().R1 ~= nil and Smash.Sessions().R1.Phase == "Carry", "fin de la cinématique avec portage : la session continue sur le modèle porté")
+advance(0.5)
+for z = 2, 18, 2 do
+	moveTo(Vector3.new(5, 3, z))
+	advance(0.2)
+end
+do
+	local all = sent("StoreSmashImpact", nil)
+	local carried, sign, decorHit = 0, false, false
+	for i = #impacts + 1, #all do
+		local f = all[i].args[7]
+		if bit32.band(f, 8) ~= 0 then carried += 1 end
+		if bit32.band(f, 2) ~= 0 then sign = true end
+	end
+	check(carried >= 1 and carried == #all - #impacts, `portage vers la rue : {carried} impact(s) de plus, tous « portés »`)
+	check(sign, "l'enseigne touchée par l'objet porté : impact « enseigne »")
+	check(#sent("StoreSmashExit", nil) == 0, "encore dans Bounds : pas de sortie")
+	impacts = all
+end
+local exitAt = Workspace:GetServerTimeNow()
+moveTo(Vector3.new(5, 3, 26))
+advance(0.2)
+moveTo(Vector3.new(5, 3, 10)) -- revient dedans
+advance(0.3)
+moveTo(Vector3.new(5, 3, 30)) -- ressort
+advance(0.5)
+do
+	local exits = sent("StoreSmashExit", nil)
+	check(#exits == 1 and exits[1].args[1] == "R1" and near(exits[1].args[2], exitAt, 0.05), "sortie de Bounds avec des dégâts : StoreSmashExit une seule fois (même en rentrant et ressortant)")
+	check(#sent("StoreSmashImpact", nil) == #impacts, "plus aucun impact après la sortie")
+	Players.PlayerAdded:Fire(late)
+	check(#sent("StoreSmashExit", late) == 1, "un arrivant pendant la réparation reçoit aussi la sortie")
+end
+advance(3.7)
+check(#sent("StoreSmashEnded", nil) == 0 and Smash.Sessions().R1 ~= nil, "4,7 s après la sortie : les ouvriers travaillent encore")
+do
+	local workers = sceneFolder:FindFirstChild("CharpentierBabord")
+	check(workers ~= nil and #workers:GetChildren() > 20, "client : les ouvriers de Clément sont dans le dossier pendant la réparation")
+end
+advance(0.5)
+do
+	local ended = sent("StoreSmashEnded", nil)
+	check(#ended == 1 and ended[1].args[1] == "R1" and near(ended[1].t + SERVER_TIME_OFFSET - exitAt, 5, 0.05), `5 s après la sortie : StoreSmashEnded une fois (lu {ended[1] and ended[1].t + SERVER_TIME_OFFSET - exitAt} s)`)
+	check(next(Smash.Sessions()) == nil and HEARTBEAT:ConnectionCount() == idle, "plus de session, plus de boucle (serveur et client)")
+	local diff = 0
+	for p, base in ORIGINAL do
+		if p.Transparency ~= base then diff += 1 end
+	end
+	check(diff == 0, `client : façade restaurée, {diff} différence sur {SHOP_PARTS} pièces du magasin`)
+	check(isDestroyed(sceneFolder) and Workspace:FindFirstChild("StoreSmash_R1") == nil, "client : dossier local retiré")
+end
+endCarry("Consumed")
+advance(1)
+check(#sent("StoreSmashEnded", nil) == 1 and #sent("StoreSmashExit", nil) == 1, "fin du portage après la session : rien de plus")
+
+section("sans dégât, sans portage, mort, départ, nouvelle ouverture, téléportation")
+local function counts()
+	return #sent("StoreSmashStarted", nil), #sent("StoreSmashImpact", nil), #sent("StoreSmashExit", nil), #sent("StoreSmashEnded", nil)
+end
+moveTo(Vector3.new(5, 3, 0))
+do -- objet léger : aucun contact, sortie sans ouvriers
+	local _, i0, x0, e0 = counts()
+	check(begin("R2", 10) == true, "R2 (10 kg, cube de 8 studs)")
+	advance(4)
+	heist.Smash.Ended(opener, "R2")
+	startCarry(8)
+	advance(0.5)
+	moveTo(Vector3.new(5, 3, 12))
+	advance(0.3)
+	moveTo(Vector3.new(5, 3, 30))
+	advance(0.3)
+	local _, i1, x1, e1 = counts()
+	check(i1 == i0 and x1 == x0 and e1 == e0 + 1, "objet léger sorti sans rien toucher : aucun impact, aucune sortie annoncée, session finie tout de suite")
+	endCarry("Consumed")
+end
+moveTo(Vector3.new(5, 3, 0))
+do -- cinématique finie sans portage (objet posé sur le rayon)
+	local _, _, x0, e0 = counts()
+	begin("R3", 237)
+	advance(6)
+	heist.Smash.Ended(opener, "R3")
+	flush()
+	advance(0.1)
+	local _, _, x1, e1 = counts()
+	check(e1 == e0 + 1 and x1 == x0 and Smash.Sessions().R3 == nil, "cinématique finie sans portage, magasin abîmé : fin immédiate (restauration), pas d'ouvriers")
+	check(Workspace:FindFirstChild("StoreSmash_R3") == nil, "client : rendu de R3 retiré")
+end
+do -- mort pendant le portage
+	local _, _, x0, e0 = counts()
+	begin("R4", 237)
+	advance(6)
+	heist.Smash.Ended(opener, "R4")
+	startCarry(32)
+	advance(0.3)
+	endCarry("Died")
+	local _, _, x1, e1 = counts()
+	check(e1 == e0 + 1 and x1 == x0 and next(Smash.Sessions()) == nil, "mort du porteur : fin immédiate, magasin restauré")
+end
+do -- portage fini dans le magasin (attrapé) après des dégâts : ouvriers
+	local _, _, x0, e0 = counts()
+	begin("R5", 237)
+	advance(6)
+	heist.Smash.Ended(opener, "R5")
+	startCarry(32)
+	advance(0.3)
+	endCarry("Caught")
+	local _, _, x1, e1 = counts()
+	check(x1 == x0 + 1 and e1 == e0, "objet perdu dans le magasin après des dégâts : les ouvriers réparent (sortie annoncée)")
+	-- nouvelle ouverture du même joueur pendant la réparation
+	begin("R6", 237)
+	local _, _, _, e2 = counts()
+	check(e2 == e0 + 1 and Smash.Sessions().R5 == nil and Smash.Sessions().R6 ~= nil, "nouvelle ouverture du même joueur : la session d'avant finit tout de suite")
+	advance(6)
+	-- départ de l'ouvreur
+	Players.PlayerRemoving:Fire(opener)
+	local _, _, _, e3 = counts()
+	check(e3 == e2 + 1 and next(Smash.Sessions()) == nil and HEARTBEAT:ConnectionCount() == idle, "départ de l'ouvreur : fin immédiate, plus de boucle")
+	local diff = 0
+	for p, base in ORIGINAL do
+		if p.Transparency ~= base then diff += 1 end
+	end
+	check(diff == 0, `client : tout est restauré après ces fins ({diff} différence)`)
+end
+do -- téléportation : rien n'est balayé entre les deux poses ; marche : le pilier (0, 6, 10) est touché
+	local function crossing(id, teleport)
+		moveTo(Vector3.new(-15, 3, 10))
+		local _, i0 = counts()
+		begin(id, 10, Vector3.new(-10, 3, -5))
+		advance(4)
+		heist.Smash.Ended(opener, id)
+		local visual = startCarry(2)
+		advance(0.3)
+		if teleport then
+			moveTo(Vector3.new(16, 3, 10))
+			advance(0.3)
+		else
+			for x = -15, 16, 15.5 do
+				moveTo(Vector3.new(x, 3, 10))
+				advance(0.3)
+			end
+		end
+		local _, i1 = counts()
+		endCarry("Died")
+		return i1 - i0, visual
+	end
+	local walked = crossing("R7", false)
+	-- le pilier a 12 studs de haut : l'objet porté (centre vers y = 6) le traverse en marchant
+	check(walked == 1, `marche de 31 studs en deux pas devant le pilier : il est touché entre deux poses (lu {walked} impact)`)
+	local jumped = crossing("R8", true)
+	check(jumped == 0, `téléportation de 31 studs (plus de 30) : rien n'est balayé entre les deux (lu {jumped} impact)`)
+end
+
+section("hors magasin et erreurs")
+do
+	local s0 = counts()
+	local bare = make("Model", { Name = "Truck_Shelf" }, Workspace)
+	check(heist.Smash.Begin(opener, bare, { Id = "R9", ItemId = ITEM.Id, Weight = 10000, Slot = Vector3.new(0, 0, 0) }) == false, "modèle sans Bounds (camion, fourgon, Fortune Vault) : aucune session")
+	check(heist.Smash.Begin(opener, shop, { Id = "R10", ItemId = "ObjetInconnu", Weight = 10, Slot = Vector3.new(0, 0, 0) }) == false, "objet inconnu : aucune session, aucune erreur propagée")
+	local s1 = counts()
+	check(s1 == s0 and next(Smash.Sessions()) == nil and HEARTBEAT:ConnectionCount() == idle, "aucun remote, aucune boucle")
+	-- effondrement : 10 000 kg (×160, cube de 640 studs)
+	moveTo(Vector3.new(5, 3, 0))
+	begin("R11", 10000)
+	advance(12)
+	local full, countAll = false, 0
+	for _, e in sent("StoreSmashImpact", nil) do
+		if e.args[1] == "R11" then
+			countAll += e.args[6]
+			if bit32.band(e.args[7], 1) ~= 0 then full = true end
+		end
+	end
+	check(full, "10 000 kg : impact « magasin entier »")
+	check(SHOP_PARTS == 15 and countAll == 9, `10 000 kg : les 9 pièces visibles du magasin et de son décor (15 sans Bounds, Floor ni les 4 éclats invisibles de la vitre), aucune d'un autre (lu {countAll})`)
+	Players.PlayerRemoving:Fire(opener)
+	local diff = 0
+	for p, base in ORIGINAL do
+		if p.Transparency ~= base then diff += 1 end
+	end
+	check(diff == 0 and next(Smash.Sessions()) == nil, `effondrement puis départ : tout restauré ({diff} différence)`)
+end
+summary("banc l953casse on")

@@ -4395,6 +4395,17 @@ local Features = {
 	-- coupé : aucune commande, comme avant.
 	BubbleTrigger = false,
 	BubbleTriggerDev = true,
+	-- L-953 (Clément 17/12, casse F27 ; décisions de Cantin du 17/12 soir) : casse des magasins PNJ par l'objet ouvert puis
+	-- porté. Allumé : à chaque ouverture d'un colis de rayon de magasin PNJ (jamais tuto, camions, fourgons, Fortune Vault),
+	-- StoreSmashService ouvre une session (heure du serveur), balaie le volume de l'objet pendant sa croissance (Shared/
+	-- StoreSmash/Volume) puis son portage (modèle porté), et envoie à tous les clients des impacts ordonnés ; à la sortie de
+	-- Bounds avec des dégâts, les ouvriers réparent Config/StoreSmash.RepairSeconds s puis la façade est restaurée
+	-- (StoreSmashController, modules de rendu de Clément importés tels quels). Visuel seulement : vitre jouable, collisions,
+	-- butin, tirage, argent et profils inchangés. Lu au démarrage du serveur et du client. Coupé : aucune session, aucun
+	-- remote envoyé, aucune boucle, StoreHeistService comme avant.
+	StoreSmash = false,
+	-- Cantin 17/12 soir : coupé aussi dans le jeu DEV (version candidate) jusqu'après la publication du DEV de référence.
+	StoreSmashDev = false,
 }
 
 export type Features = typeof(Features)

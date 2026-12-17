@@ -1,0 +1,94 @@
+# Banc l953casse : blocs ADAPT L-953 déclarés (décision de Cantin du 17/12 soir : modules de rendu de Clément tels quels,
+# seuls Volume et Contacts changent). Chaque bloc de src/shared/StoreSmash/Volume.luau et Contacts.luau doit être ici, dans
+# le même ordre, ligne pour ligne (en-tête, lignes « --| » de Clément, lignes de remplacement, FIN). Un bloc changé ou ajouté
+# sans être déclaré ici rougit le banc. Catégories : (1) module du jeu ; (2) Volume, courbe réelle (poids non tabulés,
+# mutations) ; (3) Volume, pose réelle ; (4) Contacts, magasins et décor par le contrat et des attributs.
+# Format : « === <module> <id> catégorie (<n>) », puis le bloc tel quel.
+=== Volume A01 catégorie (1)
+-- ADAPT L-953 (1) : module du jeu (Shared/StoreSmash/Volume, lu par StoreSmashService et, par Controllers/StoreSmash/Volume, par Navire).
+-- Copie de tools/clement/ouverture-v29-f27/F27/Volume.luau (Clément, commit 7d24343a7f41dd031d871fee55f2c0888eba16c5, SHA-256
+-- fins de ligne LF 0a5e171b787db667b6821d46f33cc77dbf5d033ecf75bad38cf83b6fb0905989). Toute ligne hors d'un bloc « ADAPT L-953 »
+-- est la sienne (banc l953casse, qui déclare chaque bloc) ; dans un bloc, les lignes « --| » sont les siennes, les autres
+-- les remplacent. 5e argument `real` (facultatif) : { Anchor = CFrame du pied de l'objet, Mutation = mutation du serveur }.
+--!nocheck
+-- FIN ADAPT
+=== Volume A02 catégorie (2)
+-- ADAPT L-953 (2) : table des six masses remplacée par la courbe (demande de Clément, README « Point bloquant ») : instant où sa courbe atteint le poids, tout poids
+--| local times={[10]=3.15,[50]=4.06,[100]=4.57,[500]=6.06,[1000]=7.20,[10000]=9.98}
+local function markFor(mass)
+ if mass<=keys[1][2] then return keys[1][1] end
+ for i=2,#keys do
+  if keys[i][2]>=mass then
+   if keys[i][2]==mass then return keys[i][1] end
+   local a,b=keys[i-1][1],keys[i][1]
+   for _=1,40 do local m=(a+b)*.5 if (sample(m))>=mass then b=m else a=m end end
+   return b
+  end
+ end
+ return keys[#keys][1]
+end
+-- FIN ADAPT
+=== Volume A03 catégorie (3)
+-- ADAPT L-953 (3) : pose et mutation réelles fournies par le jeu (5e argument facultatif)
+--| local function shape(id,mass,frame,effect)
+local function shape(id,mass,frame,effect,real)
+-- FIN ADAPT
+=== Volume A04 catégorie (2)
+-- ADAPT L-953 (2) : poids non tabulés : instant lu sur la courbe
+--|  local mark=assert(times[mass])
+ local mark=markFor(mass)
+-- FIN ADAPT
+=== Volume A05 catégorie (2)
+-- ADAPT L-953 (2) : poids au-delà de 10 000 kg : la fin du film à 10 000 kg
+--|  local length=mark-2.38+lead+(variant=="snap" and .74 or mass==10000 and 1.56 or 1.04)
+ local length=mark-2.38+lead+(variant=="snap" and .74 or mass>=10000 and 1.56 or 1.04)
+-- FIN ADAPT
+=== Volume A06 catégorie (2)
+-- ADAPT L-953 (2) : échelle finale avec la mutation du serveur (même échelle que le film et le portage)
+--|  local scale=itemScale(def,mass,nil)
+ local scale=itemScale(def,mass,real and real.Mutation or nil)
+-- FIN ADAPT
+=== Volume A07 catégorie (3)
+-- ADAPT L-953 (3) : pose simulée du tournage remplacée par le pied réel de l'objet (README : « la pose simulée ») ; sans `real`, la sienne
+--|   else
+  elseif real and real.Anchor then
+   cf=real.Anchor*CFrame.new(0,sz.Y*k*.5,0)
+  else
+-- FIN ADAPT
+=== Contacts A01 catégorie (1)
+-- ADAPT L-953 (1) : module du jeu (Shared/StoreSmash/Contacts, lu par StoreSmashService et, par Controllers/StoreSmash/Contacts, par Navire).
+-- Copie de tools/clement/ouverture-v29-f27/F27/Contacts.luau (Clément, commit 7d24343a7f41dd031d871fee55f2c0888eba16c5, SHA-256
+-- fins de ligne LF 99cbd5fa9866f2e8af725260fdc1e3c9711a426894cc0b1e324f9e5fa888a6ec). Toute ligne hors d'un bloc « ADAPT L-953 »
+-- est la sienne (banc l953casse) ; dans un bloc, les lignes « --| » sont les siennes, les autres les remplacent.
+--!nocheck
+-- FIN ADAPT
+=== Contacts A02 catégorie (4)
+-- ADAPT L-953 (4) : décor hors du modèle trouvé par un tag et l'attribut StoreId (Config/StoreSmash), plus par les noms en dur de huit magasins
+--|  local zone=shop:FindFirstAncestor("Zone_"..shop.Name:sub(8,8))
+--|  local id=shop.Name:sub(10)
+--|  local function add(o) if o then table.insert(result,o) end end
+--|  local function sub(o,key) return o and o:FindFirstChild(key) end
+--|  local function prefix(o,key)
+--|   if o then for _,p in o:GetChildren() do if p.Name:sub(1,#key)==key then add(p) end end end
+--|  end
+--|  if id=="Superette" or id=="Kiosque" then
+--|   local north=id=="Superette"
+--|   add(sub(zone,north and "CoqueNord" or "CoqueSud"))
+--|   if north then add(sub(zone,"ChateauDEau")) end
+--|   prefix(sub(zone,"Arriere_Magasins"),north and "Flanc_MINIMART_" or "Flanc_KIOSK_")
+--|  elseif id=="MagasinNord" or id=="MagasinSud" then
+--|   add(sub(sub(zone,"Z3_Symboles"),id:sub(8)))
+--|  elseif id=="UfoMart" or id=="Lab51" then
+--|   add(sub(sub(zone,"Retouches_02"),"Magasin_"..id))
+--|   add(sub(sub(zone,"Retouches_04"),id))
+--|   prefix(sub(zone,"Retouches_05"),id.."_Panneau_")
+--|  elseif id=="Olympus" or id=="Sparte" then
+--|   prefix(sub(sub(zone,"Retouches"),"Facades"),id.."_")
+--|   add(sub(sub(zone,"Retouches_03"),id=="Sparte" and "Facade_Sparte" or "Temple_Olympus"))
+--|  end
+ local cfg=require(game:GetService("ReplicatedStorage").Shared.Config.StoreSmash)
+ local id=shop:GetAttribute(cfg.DecorStoreAttribute) or shop.Name
+ for _,o in game:GetService("CollectionService"):GetTagged(cfg.DecorTag) do
+  if o:GetAttribute(cfg.DecorStoreAttribute)==id and not o:IsDescendantOf(shop) and o:IsDescendantOf(workspace) then table.insert(result,o) end
+ end
+-- FIN ADAPT
