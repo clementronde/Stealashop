@@ -63,6 +63,9 @@ for pass in on film off; do
 	COPY="$TMP/src-$pass"
 	rm -rf "$COPY"; cp -r "$ROOT/src" "$COPY"
 	F="$COPY/shared/Config/Features.luau"
+	# Cantin 17/12 tard : UnboxV29Dev est à true dans le fichier (film visible au DEV) ; les passes « on » et « off » gardent le
+	# film coupé dans leur copie (courbe F27, comme avant), la passe « film » l'allume. Copie : run.sh.avant-allume.
+	if [ "$pass" != "film" ]; then perl -pi -e 's/^(\t)UnboxV29Dev = true,.*$/${1}UnboxV29Dev = false,/' "$F"; fi
 	V29OFF=false; [ "$(grep -cE "^	UnboxV29(Dev)? = false," "$F")" = "2" ] && V29OFF=true
 	if [ "$pass" = "film" ]; then
 		perl -pi -e 's/^(\t)UnboxV29 = false,/${1}UnboxV29 = true,/' "$F"

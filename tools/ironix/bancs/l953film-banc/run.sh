@@ -54,8 +54,8 @@ for PASS in $PASSES; do
 		n=$(find "$GAME" -type f | wc -l)
 		if [ "$n" = "4" ] && [ -f "$GAME/.luaurc" ]; then ok "dossier V29 du jeu : les trois fichiers et .luaurc, ni Demo, ni Donnees, ni Tests"; else ko "dossier V29 du jeu : les trois fichiers et .luaurc seulement ($n fichiers)"; fi
 		F="$SRC/shared/Config/Features.luau"
-		if grep -qE "^	UnboxV29 = false," "$F" && grep -qE "^	UnboxV29Dev = false," "$F"; then ok "Config/Features : UnboxV29 = false et UnboxV29Dev = false"; else ko "Config/Features : UnboxV29 = false et UnboxV29Dev = false"; fi
-		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29 = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29Dev = false,"; then ok "Config/Features : UnboxV29 et UnboxV29Dev à false (17/12 : la place en fin de table n'est plus exigée, d'autres blocs suivent)"; else ko "Config/Features : UnboxV29 / UnboxV29Dev absents ou allumés"; fi
+		if grep -qE "^	UnboxV29 = false," "$F" && grep -qE "^	UnboxV29Dev = true," "$F"; then ok "Config/Features : UnboxV29 = false et UnboxV29Dev = true (Cantin 17/12 tard)"; else ko "Config/Features : UnboxV29 = false et UnboxV29Dev = true (Cantin 17/12 tard)"; fi
+		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29 = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29Dev = true,"; then ok "Config/Features : UnboxV29 à false et UnboxV29Dev à true (Cantin 17/12 tard ; 17/12 : la place en fin de table n'est plus exigée, d'autres blocs suivent)"; else ko "Config/Features : UnboxV29 / UnboxV29Dev absents ou allumés"; fi
 		echo "  identique : $total vérification(s), $failed échec(s)"
 		continue
 	fi
@@ -67,6 +67,10 @@ for PASS in $PASSES; do
 	if [ "$PASS" != "off" ]; then
 		perl -pi -e 's/^(\t)UnboxV29Dev = false,/${1}UnboxV29Dev = true,/' "$CF"
 		if ! grep -qE "^	UnboxV29Dev = true," "$CF"; then echo "  $PASS : UnboxV29Dev pas allumé dans la copie"; failed=$((failed + 1)); continue; fi
+	else
+		# Cantin 17/12 tard : UnboxV29Dev est à true dans le fichier ; la passe « off » le coupe dans sa copie (modèle coupe.sh).
+		perl -pi -e 's/^(\t)UnboxV29Dev = true,.*$/${1}UnboxV29Dev = false,/' "$CF"
+		if ! grep -qE "^	UnboxV29Dev = false," "$CF"; then echo "  $PASS : UnboxV29Dev pas coupé dans la copie"; failed=$((failed + 1)); continue; fi
 	fi
 	IS_DEV=true; [ "$PASS" = "prod" ] && IS_DEV=false
 	OUT="$TMP/l953film.$PASS.luau"

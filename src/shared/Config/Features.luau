@@ -4448,7 +4448,7 @@ local Features = {
 	-- film (Shared/StoreSmash/Film) au lieu de la courbe F27.
 	UnboxV29 = false,
 	-- Cantin 17/12 soir : coupé aussi dans le jeu DEV (version candidate) jusqu'après la publication du DEV de référence.
-	UnboxV29Dev = false,
+	UnboxV29Dev = true, -- Cantin 17/12 tard : « mets le film V29 en DEV pour qu'on puisse voir » (la casse StoreSmash reste coupée)
 	-- Cantin 17/12 tard (« il y a un temps de 5 secondes […] il faut que tu le retires ») : plus de délai entre deux annonces
 	-- écrites d'un admin (AdminAnnounceService : Config/AdminAnnounce.Cooldown ignoré, plus de « Wait N s ») ; seul garde-fou,
 	-- invisible : le débit du remote AdminAnnounce (1 par seconde). Outil admin : PROD après banc vert et accord de Cantin.
