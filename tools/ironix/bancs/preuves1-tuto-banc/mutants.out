@@ -1,0 +1,23 @@
+mutant vitrine : ROUGE comme attendu
+    [coupee/pur] ÉCHEC T-776 (1) vitrine : l'entrée dans la zone n'ouvre rien pendant le tuto (TutorialNoPaidOffers)
+    [candidate/pur] ÉCHEC T-776 (1) vitrine : l'entrée dans la zone n'ouvre rien pendant le tuto (TutorialNoPaidOffers)
+mutant appelneuf : ROUGE comme attendu
+    [coupee/pur] ÉCHEC T-776 (1) relevé : exactement 14 appels Prompt*Purchase dans 8 fichiers, tous relus client/Controllers/StarterPackOfferController.luau=2 (attendu 1)
+    [candidate/pur] ÉCHEC T-776 (1) relevé : exactement 14 appels Prompt*Purchase dans 8 fichiers, tous relus client/Controllers/StarterPackOfferController.luau=2 (attendu 1)
+mutant fete : ROUGE comme attendu
+    [candidate/pur] ÉCHEC T-776 (2) candidate : étape 6 → 7, « +50 Speed! » (gain réel 170 − 120), une fois (1 : +170 Speed!)
+    [candidate/pur] ÉCHEC T-776 (2) aucun gain pendant le tapis : rien
+    [candidate/pur] ÉCHEC T-776 (2) étape 7 sans étape 6 : rien
+mutant sneak : ROUGE comme attendu
+    [candidate/sim]   ÉCHEC T-813 (1) candidate : magasin ouvert par A, chrono fini, B pas dedans : B reste à l'étape 1, aucun « Sneak into the store! » (étape 3) (reçu : 3, FindOpenStore, (65.00, 6.15, -30.75))
+mutant goinside : ROUGE comme attendu
+    [candidate/sim]   ÉCHEC T-857 (1) candidate, encore dehors : aucun indice, flèche droit vers le colis (GO TO THE BOX) (reçu : 3, SneakIn, (65.00, 0.90, 35.75))
+    [candidate/sim]   ÉCHEC T-857 (1) candidate : SneakIn (GO INSIDE) jamais envoyé après la casse
+    [candidate/sim]   ÉCHEC T-857 (1) candidate : toujours aucun SneakIn sur tout le parcours
+    [candidate/sim]   ÉCHEC T-813 (1) témoin, candidate : pas de SneakIn non plus (tuto v5 : droit au colis)
+mutant vieux : ROUGE comme attendu
+    [coupee/sim]   ÉCHEC T-501 (a) étape 2, un objet exposé : tuto fermé (Done), aucune flèche (envoyées : 1 2→(65.00, 6.15, 30.75), Done = false) (reçu : 2, nil, (65.00, 6.15, 30.75))
+    [coupee/sim]   ÉCHEC T-501 (a) étape 4, un objet exposé : tuto fermé (Done), aucune flèche (envoyées : 1 2→(65.00, 6.15, 30.75), Done = false) (reçu : 2, nil, (65.00, 6.15, 30.75))
+    [coupee/sim]   ÉCHEC T-501 (a) étape 4, objet pris en zone 2 : tuto fermé (Done), aucune flèche (envoyées : 2 2→(65.00, 6.15, 30.75) ; 4→(-1020.00, 3.50, -150.00), Done = false) (reçu : 4, nil, (-1020.00, 3.50, -150.00))
+    [coupee/sim]   ÉCHEC T-501 (a) étape 4, objet de la zone 2 rapporté en zone safe : tuto fermé (Done), aucune flèche (envoyées : 3 2→(65.00, 6.15, 30.75) ; 4→(-1020.00, 3.50, -150.00) ; 2→(65.00, 6.15, 30.75), Done = false) (reçu : 2, nil, (65.00, 6.15, 30.75))
+mutants rouges : 6, pas rouges ou pas appliqués : 0

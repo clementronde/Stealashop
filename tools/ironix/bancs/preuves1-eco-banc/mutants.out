@@ -1,0 +1,43 @@
+mutants preuves1-eco, 2026-12-17 13:42, src de a3bf96a2
+m071a T-071 (bonus d'amis pas ajouté au revenu) : ROUGE, 4 échec(s) nommant T-071 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 4 échec(s)
+    [serveur-coupee]   ÉCHEC T-071 un ami : revenu des présentoirs ×1,15 = 1150 $/s (1000)
+    [serveur-coupee]   ÉCHEC T-071 un ami : 10 s versent 11500 $ ±1 (10000)
+    [serveur-coupee]   ÉCHEC T-071 un non-ami arrive : rien ne change (1, 1000)
+    [serveur-coupee]   ÉCHEC T-071 cinq amis : revenu ×1,6 (plafond 4 amis) = 1600 $/s (1000)
+m071b T-071 (plafond de 4 amis oublié) : ROUGE, 2 échec(s) nommant T-071 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 2 échec(s)
+    [serveur-coupee]   ÉCHEC T-071 cinq amis : plafond FriendBonus 0,6 (5, 0.75)
+    [serveur-coupee]   ÉCHEC T-071 cinq amis : revenu ×1,6 (plafond 4 amis) = 1600 $/s (1750)
+m092a T-092 (heure d'été de Paris inversée) : ROUGE, 27 échec(s) nommant T-092 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 27 échec(s)
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-19 (hiver) : Admin Abuse de 16:00 à 16:30 Paris (nil, nil)
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-19 (hiver) : encore à 16:29:59, fini à 16:30:00
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-19 (hiver) : prochain rendez-vous annoncé à 16:00
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-26 (semaine suivante) : Admin Abuse de 16:00 à 16:30 Paris (nil, nil)
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-26 (semaine suivante) : encore à 16:29:59, fini à 16:30:00
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-26 (semaine suivante) : prochain rendez-vous annoncé à 16:00
+m092b T-092 (lancé une seconde avant 16:00) : ROUGE, 1 échec(s) nommant T-092 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 1 échec(s)
+    [serveur-coupee]   ÉCHEC T-092 de 15:59:57 à 15:59:59,9 : pas encore lancé
+m092c T-092 (rendez-vous d'une heure au lieu de 30 min) : ROUGE, 19 échec(s) nommant T-092 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 19 échec(s)
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-19 (hiver) : Admin Abuse de 16:00 à 16:30 Paris (1797692400, 1797696000)
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-19 (hiver) : encore à 16:29:59, fini à 16:30:00
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-26 (semaine suivante) : Admin Abuse de 16:00 à 16:30 Paris (1798297200, 1798300800)
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-12-26 (semaine suivante) : encore à 16:29:59, fini à 16:30:00
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-07-04 (été) : Admin Abuse de 16:00 à 16:30 Paris (1783173600, 1783177200)
+    [serveur-coupee]   ÉCHEC T-092 samedi 2026-07-04 (été) : encore à 16:29:59, fini à 16:30:00
+m214a T-214 (chance du serveur de 29 min) : ROUGE, 3 échec(s) nommant T-214 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 3 échec(s)
+    [serveur-coupee]   ÉCHEC T-214 fin dans 30 min (1 800 s ; 1740)
+    [serveur-coupee]   ÉCHEC T-214 chrono de la bannière 1 s après : « 29:59 » (28:59)
+    [serveur-coupee]   ÉCHEC T-214 chrono au reçu : « 30:00 »
+m214b T-214 (annonce envoyée au seul premier joueur) : ROUGE, 2 échec(s) nommant T-214 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 2 échec(s)
+    [serveur-coupee]   ÉCHEC T-214 annonce « ×2 LUCK » reçue par l'autre joueur (Gus : 0)
+    [serveur-coupee]   ÉCHEC T-214 annonce : « 30 min » reçue par l'autre joueur
+m498a T-498 (un clic au tapis rapporte +50 %) : ROUGE, 4 échec(s) nommant T-498 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 4 échec(s)
+    [tapis-coupee] ÉCHEC T-498 réglage : Training.Treadmill.TapBonus = 0 (un clic au tapis ne rapporte rien)
+    [tapis-coupee] ÉCHEC T-498 30 s de course avec environ 6 clics par seconde : chaque crédit vaut toujours 8 (le gain par seconde ne change pas) (200 clics, 8 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12 12)
+    [tapis-coupee] ÉCHEC T-498 30 s avec clics : total 240 ± 8, comme sans clic (368 contre 240)
+    [tapis-coupee] ÉCHEC T-498 10 s avec 20 touches par seconde (au-delà du débit du remote) : chaque crédit vaut 8 (200 touches, 12 12 12 12 12 12 12 12 12 12)
+m498b T-498 (client qui renvoie TrainTap à chaque clic) : ROUGE, 1 échec(s) nommant T-498 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 1 échec(s)
+    [tapis-coupee] ÉCHEC T-498 client : sendTap sort avant TrainTap:Fire quand le tap est inutile (TrainTapSkip)
+m756a T-756 (2e fenêtre d'achat au 2e clic immédiat) : ROUGE, 2 échec(s) nommant T-756 ; banc preuves1-eco (T-071, T-092, T-214, T-498, T-756) : 75 vérification(s), 2 échec(s)
+    [serveur-coupee]   ÉCHEC T-756 2e clic tout de suite : pas de 2e fenêtre (2, Prompted)
+    [serveur-coupee]   ÉCHEC T-756 clic par le remote 0,4 s après : toujours une seule fenêtre (3)
+mutants restés verts ou non appliqués : 0
