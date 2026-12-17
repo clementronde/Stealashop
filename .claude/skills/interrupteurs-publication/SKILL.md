@@ -20,7 +20,7 @@ description: À utiliser quand on ajoute ou change un interrupteur de Config/Fea
 ## L'essentiel
 
 - **Jamais de publication PROD sans l'accord explicite de Cantin**, dans le chat, pour cette publication-là. Les autres jeux : seulement quand Cantin le demande. Le LAB, jamais (atelier de Clément).
-- **DEV = PROD** (Cantin, 11/12) : ce qui est allumé dans le DEV part en PROD. Une fonction en test peut rester `XDev = true` ; avant chaque publication, elle est validée (`X = true`) ou rangée dans la Réserve (`XDev = false`).
+- **DEV = version candidate** (Cantin 11/12, confirmé et précisé le 17/12 ; CLAUDE.md « Les 4 jeux ») : ce qui est allumé dans le DEV part en PROD. Une fonction en test peut rester `XDev = true` ; avant chaque publication, elle est validée (`X = true`) ou rangée dans la Réserve (`XDev = false`). Pas de copie candidate avec une autre configuration (essai du 17/12, branche `candidate/1712` gardée pour mémoire).
 - **Décision C2** (CLAUDE.md) : en PROD, seul ce qui a passé un test humain est allumé ; le reste est éteint et se rallume sans republier.
 - Les 4 jeux (PROD, DEV, LAB, TEST) et leurs Id sont dans CLAUDE.md, section « Les 4 jeux, sécurité et publication ».
 
@@ -52,6 +52,13 @@ Dans le même commit :
 2. une ligne dans `docs/claude/RESERVE-prochaines-MAJ.md` : thème, interrupteurs, date et mots de Cantin, ce qui manque, tests.
 
 Rallumer : la procédure est en tête de la Réserve. Quand Cantin demande « quoi faire pour la prochaine mise à jour », lui ressortir toute la liste.
+
+## Version de référence d'une publication PROD (Cantin, 17/12)
+
+1. **Référence** : commit de main (scripts) + **version publiée de la place DEV** (numéro de Version History) + réglages actifs (`X`, `XDev` ; clés Configs du DEV et de la PROD) ; notés dans la ligne préparée de `docs/claude/publications.md`.
+2. **Compatibilité PROD** : clés Configs de la PROD (Creator Hub > PROD > Configs, ou Open Cloud si le droit existe) repliées dans le code ou reproduites dans le DEV (exemple : `Feature_UnboxCamera = false` en PROD depuis le 13/12) ; produits Robux neufs créés hors vente en PROD ; écrans de la place lus par un interrupteur allumé (`publication-paires-banc/verifier.sh`, 0 incohérence) ; outils de test inertes en PROD (`AdminForceUnbox`, `BubbleTrigger`, `FallbackSignal`, crochets `…Test` : garde DEV ou Studio).
+3. **Gel** pendant les tests de Cantin : pas de nouvelle publication du DEV ; les agents travaillent en worktree, main peut avancer, mais rien n'atteint les serveurs DEV sans republication. Une republication nécessaire se dit, avec la liste des tests qu'elle touche ; seuls ceux-là se rejouent.
+4. **Publication** : copie locale de la place DEV **à la version de référence** (seule copie permise : nettoyage technique, jamais pour tester), dossiers de travail et sauvegardes retirés, scripts contrôlés par empreinte contre le commit, Play d'une minute (ContractChecker), puis Cantin publie. Retour arrière : clé Configs `Feature_X = false` pour une fonction ; Version History de la PROD pour toute la version (numéro noté avant), `git revert` côté dépôt. Détail des contrôles : `docs/claude/notes/2026-12-17_publication-candidate.md` (étapes 3 à 7, retour arrière).
 
 ## Avant une publication (DEV, TEST ou PROD)
 

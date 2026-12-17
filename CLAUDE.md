@@ -51,11 +51,12 @@ En cas de doute, le doc partagé gagne (section 0, puis journal). Ne jamais inve
 
 ## Les 4 jeux, sécurité et publication
 
-- **Les 4 jeux** :
-  - PROD (place 121215476173365) : le vrai jeu ;
-  - DEV (place 131580149465482) : le jeu de travail de Cantin ;
-  - LAB (univers 10779757060) : le jeu de travail de Clément ;
-  - TEST (univers 10778712931, place 94785952318518, « Steal a shop [TEST] ») : le jeu des testeurs.
+- **Les 4 jeux** (rôles fixés par Cantin le 17/12) :
+  - LAB (univers 10779757060) : prototypes et expériences (atelier de Clément) ;
+  - DEV (place 131580149465482) : développement intégré **et version de la prochaine publication** ;
+  - TEST (univers 10778712931, place 94785952318518, « Steal a shop [TEST] ») : tests communautaires, ou vérification finale quand une différence technique l'exige ;
+  - PROD (place 121215476173365) : version publique validée.
+- **Le DEV est la version candidate (Cantin, 17/12)** : tout ce qui est fini et destiné aux joueurs y tourne avec le comportement prévu pour la PROD ; ce qui n'est pas fini ou ne sort pas encore est coupé (Réserve : `X = false`, `XDev = false`) ou reste au LAB. Différences permises entre DEV et PROD : identifiants des produits, sauvegardes, droits admin, outils de test (inertes hors DEV et Studio). Toute autre différence de jeu se nomme et se justifie. Cantin teste le DEV publié, sur PC et téléphone, une seule fois par fonction ; un contrôle à part (TEST, copie locale) seulement pour un risque précis d'achat, de sauvegarde, de droits ou de publication, limité à ce périmètre. Procédure (version de référence, gel, publication) : skill `interrupteurs-publication`.
 - Le code traite TEST comme DEV (`Config/GameEnv.luau`, `TEST_GAME_ID`, 26/11, a500) : même économie (table 2), mêmes interrupteurs `…Dev`, mais achats Robux et badges coupés (`ProductIds.PurchasesDisabled`).
 - Interrupteurs, Réserve, publication (PROD seulement avec l'oui explicite de Cantin) : skill `interrupteurs-publication`.
 - **Tests des retours testeurs** (liste « Points à tester » de Cantin) : skill `retours-testeurs`, sur DEV seulement.

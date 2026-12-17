@@ -1,5 +1,7 @@
 # Publication de la version candidate du 17/12 : procédure et retour arrière
 
+> **Mise à jour du 17/12 soir (Cantin : le DEV est la version candidate)** : plus de copie candidate avec une autre configuration. Ce qui suit vaut avec ces changements : « ce qui est publié » = commit de main + version publiée de la place DEV de référence (skill `interrupteurs-publication`, « Version de référence ») ; la copie de l'étape 3 se fait depuis la place DEV à cette version, seulement pour le nettoyage technique ; les étapes 3 à 7 et le retour arrière restent valables. La branche `candidate/1712` et la copie `Candidate-1712.rbxl` sont gardées pour mémoire (preuves, procédure), sans servir à publier.
+
 Décision de publier : Cantin seul. Rien ne change en PROD (ni réglage, ni place) avant son oui explicite pour cette publication. Règles : CLAUDE.md « Tests et sortie », skill `interrupteurs-publication`, `docs/claude/chantier-fidelite/PROCEDURE-PROD.md` (étapes 6 et 7).
 
 ## Ce qui est publié
