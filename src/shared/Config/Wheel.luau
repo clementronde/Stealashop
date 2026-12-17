@@ -15,6 +15,32 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- Cantin 17/12 (Features.WheelNoPotions / WheelNoPotionsDev) : plus de potions dans la roue (« on verra si on remet les
+-- potions ; je pense pas »), « 30 MIN CASH » à leur place (même poids, même icône que les autres cases de cash). Lu une
+-- fois, au chargement (comme Trails21). Modules absents (bancs) : coupé. Coupé : les deux potions, comme avant.
+local function optional(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end
+local FEATURES: any = optional("Features")
+local NO_POTIONS: boolean = FEATURES.WheelNoPotions == true
+	or (FEATURES.WheelNoPotionsDev == true and optional("ProductIds").IsDev == true)
+-- Secteurs 4 et 7 (deux tables distinctes : la table est gelée plus bas).
+local SECTOR_4: Sector = if NO_POTIONS
+	then { Label = "30 MIN CASH", Icon = "WHEEL_Cash", Weight = 5, Prize = { Kind = "Cash", Minutes = 30 } } -- Cantin 17/12
+	else { Label = "MONEY POTION", Icon = "WHEEL_PotionMoney", Weight = 5, Prize = { Kind = "Potion", Potion = "Money", Count = 1 } } -- V0 proposé (Cantin, 20/11)
+local SECTOR_7: Sector = if NO_POTIONS
+	then { Label = "30 MIN CASH", Icon = "WHEEL_Cash", Weight = 5, Prize = { Kind = "Cash", Minutes = 30 } } -- Cantin 17/12
+	else { Label = "STRENGTH POTION", Icon = "WHEEL_PotionStrength", Weight = 5, Prize = { Kind = "Potion", Potion = "Strength", Count = 1 } } -- V0 proposé (Cantin, 20/11)
+
 -- Un lot, partagé avec Config/Quests (serveur : Services/Prize/Grant) :
 --   Cash    Minutes minutes de revenus (comme Config/Rewards : revenu par seconde bonus compris, au moins
 --           Rewards.MinCashPerMinute $ par minute) ;
@@ -51,10 +77,10 @@ local Wheel = {
 		{ Label = "5 MIN CASH", Icon = "WHEEL_Cash", Weight = 30, Prize = { Kind = "Cash", Minutes = 5 } }, -- V0 proposé (Cantin, 20/11)
 		{ Label = "BOX", Icon = "WHEEL_Box", Weight = 20, Prize = { Kind = "ZoneBox", Rule = "BestZone" } }, -- V0 proposé (Cantin, 20/11) ; lot : validé par Cantin, 22/11 (a309), la règle des 15 min (avant : Box Rank 1)
 		{ Label = "×2 CASH 10 MIN", Icon = "WHEEL_Boost", Weight = 15, Prize = { Kind = "Boost", Minutes = 10 } }, -- V0 proposé (Cantin, 20/11)
-		{ Label = "MONEY POTION", Icon = "WHEEL_PotionMoney", Weight = 5, Prize = { Kind = "Potion", Potion = "Money", Count = 1 } }, -- V0 proposé (Cantin, 20/11)
+		SECTOR_4, -- MONEY POTION, ou 30 MIN CASH (WheelNoPotions)
 		{ Label = "15 MIN CASH", Icon = "WHEEL_Cash", Weight = 15, Prize = { Kind = "Cash", Minutes = 15 } }, -- V0 proposé (Cantin, 20/11)
 		{ Label = "RARE BOX", Icon = "WHEEL_BoxRare", Weight = 7, Prize = { Kind = "ZoneBox", Rule = "NextZone" } }, -- V0 proposé (Cantin, 20/11) ; lot : validé par Cantin, 22/11 (a309), la règle des 60 min (avant : Box Rank 2)
-		{ Label = "STRENGTH POTION", Icon = "WHEEL_PotionStrength", Weight = 5, Prize = { Kind = "Potion", Potion = "Strength", Count = 1 } }, -- V0 proposé (Cantin, 20/11)
+		SECTOR_7, -- STRENGTH POTION, ou 30 MIN CASH (WheelNoPotions)
 		{ Label = "60 MIN CASH", Icon = "WHEEL_Jackpot", Weight = 3, Prize = { Kind = "Cash", Minutes = 60 } }, -- V0 proposé (Cantin, 20/11)
 	} :: { Sector },
 

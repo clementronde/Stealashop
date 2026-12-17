@@ -4324,6 +4324,12 @@ local Features = {
 	HoverSlideFix = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HoverSlideFixDev = true,
+	-- Cantin 17/12 : roue de la fortune (Config/Wheel) sans potions : « 30 MIN CASH » à la place de MONEY POTION et de
+	-- STRENGTH POTION (même poids 5, multiplié par la chance comme avant). Lu une fois, au chargement de Config/Wheel.
+	-- Éteint en PROD (C2 : argent, test humain) ; false = les deux potions, comme avant.
+	WheelNoPotions = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WheelNoPotionsDev = true,
 	-- Cantin 17/12, L-929 point 10 (Clément : « liker les meilleurs objets toujours impossible ») : seul en jeu, un joueur n'a
 	-- autour de lui que des parcelles libres et la boutique du bot, où l'invite « Like » restait coupée. Allumé (avec ShopLikes
 	-- ou ShopLikesDev), la boutique du bot se like aussi : ShopLikeController ouvre l'invite, ShopLikeService compte un like
@@ -4365,8 +4371,10 @@ local Features = {
 	-- PROD (C2 : achat, test humain) ; false = exactement comme avant (« Soon », PriceLabel et TwoXTag de Clément ; un reçu
 	-- déjà payé reste livré).
 	OfflineX2 = false,
-	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	OfflineX2Dev = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Sorti de la
+	-- Réserve le 17/12 soir (Cantin : « pour le x2 des gains, on peut regarder ça maintenant ») : il sort avec le DEV de
+	-- référence ; en PROD, le produit est à créer et l'achat réel joué avant d'allumer (T-896, C2).
+	OfflineX2Dev = true,
 	-- L-956 (Clément 17/12) : à l'apparition du tuto (TutorialSpawnSafe, côté sûr de l'arche de la zone 1), la caméra regarde
 	-- vers la vitrine visée, dans le couloir, dos à la zone sûre (attribut TutorialSpawnLook du personnage posé par
 	-- TutorialService, SpawnCameraController), une seule fois par session ; ni le point d'apparition ni la caméra ensuite ne
