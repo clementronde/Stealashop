@@ -3486,7 +3486,7 @@ local Features = {
 	-- serveur. Éteint en PROD (C2) ; false = ×7 gratuite, exactement comme avant.
 	BubbleSevenPaid = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	BubbleSevenPaidDev = true,
+	BubbleSevenPaidDev = false,
 	-- Clément, Cantin (14/12 : « appui plus long, ×2 ») : voler un objet dans la boutique d'un autre joueur demande un appui
 	-- deux fois plus long (Config/PvP.StealGrabTime, 1 s → 2 s ; le serveur le contrôle déjà, PvPService, avec la même valeur).
 	-- Ni les colis des magasins PNJ ni le ramassage au sol ne changent. Lu au chargement de Config/PvP : pris au prochain
@@ -3580,7 +3580,7 @@ local Features = {
 	-- Éteint en PROD (C2 : achat Robux) ; false = durée du verrou comme avant.
 	LongLockFactor = false,
 	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	LongLockFactorDev = true,
+	LongLockFactorDev = false,
 	-- L-901 point 2 (Clément 14/12 : « il doit pas être AFK pour pouvoir tout le temps reset ») : avec LockNoCooldown, plus
 	-- de trou après le verrou (LOCK_GAP 30 → 0 s) : le verrou se relance dès sa fin, toujours à la main (invite ou bouton au
 	-- sol ; au bouton au sol, seulement un personnage qui bouge : un joueur AFK posé dessus ne relance rien). Lu à chaque
@@ -3688,13 +3688,13 @@ local Features = {
 	-- (décision C2 : argent, achats) ; false = VIP à +10 % et +10 s, aucun produit ×2, exactement comme avant.
 	VipAndX2Boosts = false,
 	-- L-886 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	VipAndX2BoostsDev = true,
+	VipAndX2BoostsDev = false,
 	-- L-888 : prix de secours de Server Luck ×2 / ×4 / ×8 à 19 / 49 / 99 R$ (avant 149 / 399 / 999). Règle « ×4 seulement
 	-- si ×2 tourne » inchangée (ServerLuckStairs). Les prix du Creator Hub se changent à part. Éteint en PROD (C2 : achats) ;
 	-- false = 149 / 399 / 999, comme avant.
 	ServerLuckLowPrices = false,
 	-- L-888 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	ServerLuckLowPricesDev = true,
+	ServerLuckLowPricesDev = false,
 	-- L-890 (boutique v8.6, Clément 13/12) : avec RobuxTierCards, la carte unique de chaque échelle (Cash, Speed, Server
 	-- Luck) écrit aussi les éléments v8.6 qu'elle porte (TitleMult, Title, GainFrom, Gain ; au dernier palier « MAX » dans
 	-- Price, RobuxIcon, GainFrom et GainArrow cachés, voile DisabledVeil, achat sans effet) et fait un petit pop (1,06 → 1 en
@@ -3709,7 +3709,7 @@ local Features = {
 	-- Long Lock : Quick Lock, exactement comme avant.
 	LockOffersL901 = false,
 	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	LockOffersL901Dev = true,
+	LockOffersL901Dev = false,
 	-- L-853 (Clément 13/12, UI-022) : les barres que le CODE crée lui-même (repli du tuto : ProgressBar, Goal.GoalBar,
 	-- remplissage du maintien HoldRing.Fill) prennent le style « barre de PV » validé (Config/BarStyle, Controllers/UI/
 	-- BarStyle : coins droits, piste bleu nuit, bord fin, remplissage lime et reflet). Les barres de Clément sont stylées par
@@ -3761,7 +3761,7 @@ local Features = {
 	-- exactement comme avant.
 	TreadmillAd = false,
 	-- L-911 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	TreadmillAdDev = true,
+	TreadmillAdDev = false,
 	-- L-911 (pre-roll, 15/12) : un joueur encore devant la pub de chargement (Player.Presence pas Connected) n'a pas de profil
 	-- chargé : DataService attend Connected (au plus Shared/PreRoll.MaxWait s) avant d'ouvrir sa session, donc ni parcelle (rien
 	-- à lui voler), ni revenus, ni tapis, ni tuto, ni minuteurs de récompenses, de potions ou du pack de départ. Lu à chaque
@@ -3894,7 +3894,7 @@ local Features = {
 	-- d'achat, exactement comme avant (un reçu déjà payé reste livré).
 	TreadmillLevelRobux = false,
 	-- L-467 partie 1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	TreadmillLevelRobuxDev = true,
+	TreadmillLevelRobuxDev = false,
 	-- Clément (16/12, L-933) : on voit à travers les murs de certains magasins quand on est collé au mur et qu'on tourne la
 	-- caméra. Controllers/CameraWallController ramène la caméra devant le mur (lancer de sphère, Config/Camera.Wall*,
 	-- Shared/CameraWall). Lu au démarrage du client. Interrupteur PROD : false ; false = exactement comme avant (rien ne
@@ -4349,7 +4349,7 @@ local Features = {
 	-- déjà payé reste livré).
 	OfflineX2 = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	OfflineX2Dev = true,
+	OfflineX2Dev = false,
 	-- L-956 (Clément 17/12) : à l'apparition du tuto (TutorialSpawnSafe, côté sûr de l'arche de la zone 1), la caméra regarde
 	-- vers la vitrine visée, dans le couloir, dos à la zone sûre (attribut TutorialSpawnLook du personnage posé par
 	-- TutorialService, SpawnCameraController), une seule fois par session ; ni le point d'apparition ni la caméra ensuite ne
