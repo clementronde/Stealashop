@@ -167,7 +167,7 @@ SHELF_BOX:SetAttribute("BoxModelZone", 2)
 local BASE = CFrame.lookAt(Vector3.new(40, 0, 0), Vector3.new(41, 0, 0))
 
 section("Interrupteur (" .. PASS .. ")")
-check(FEATURES.UnboxV29Qte == false, "UnboxV29Qte = false dans le fichier (PROD éteint)")
+check(FEATURES.UnboxV29Qte == ON, "UnboxV29Qte = " .. tostring(ON) .. " dans cette passe (allumé aussi en PROD le 18/12 ; la passe off le coupe)")
 check(FEATURES.UnboxV29QteDev == ON, "UnboxV29QteDev = " .. tostring(ON) .. " dans cette passe")
 check(Scene.QteEnabled() == ON, "CinemaV29Scene.QteEnabled() = " .. tostring(ON) .. " (jeu DEV, UnboxV29 allumé)")
 

@@ -63,7 +63,7 @@ for PASS in $PASSES; do
 		if same "$OLD/Sons.luau" "$QTE/Sons.luau"; then ok "Sons.luau du lot D = celui de V29-QTE (25 URI gardées)"; else ko "Sons.luau du lot D = celui de V29-QTE"; fi
 		if [ ! -e "$GAME/V29Qte" ]; then ok "aucun dossier V29Qte (un seul candidat, dans V29)"; else ko "dossier V29Qte encore présent"; fi
 		F="$SRC/shared/Config/Features.luau"
-		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29Qte = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29QteDev = true,"; then ok "Config/Features : UnboxV29Qte = false et UnboxV29QteDev = true"; else ko "Config/Features : UnboxV29Qte = false et UnboxV29QteDev = true"; fi
+		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29Qte = true," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29QteDev = true,"; then ok "Config/Features : UnboxV29Qte = true (PROD aussi, 18/12) et UnboxV29QteDev = true"; else ko "Config/Features : UnboxV29Qte = false et UnboxV29QteDev = true"; fi
 		echo "  identique : $total vérification(s), $((failed - before)) échec(s)"
 		continue
 	fi
@@ -73,7 +73,7 @@ for PASS in $PASSES; do
 	cp "$SRC/client/Controllers/RevealController.luau" "$SRC/client/Controllers/LockpickController.luau" "$COPY/client/Controllers/"
 	CF="$COPY/shared/Config/Features.luau"
 	if [ "$PASS" = "off" ]; then
-		perl -pi -e 's/^(\t)UnboxV29QteDev = true,/${1}UnboxV29QteDev = false,/' "$CF"
+		perl -pi -e 's/^(\t)UnboxV29Qte(Dev)? = true,/${1}UnboxV29Qte${2} = false,/' "$CF"
 		if ! tr -d '\r' < "$CF" | grep -qE "^	UnboxV29QteDev = false,"; then echo "  $PASS : UnboxV29QteDev pas coupé dans la copie"; failed=$((failed + 1)); continue; fi
 	fi
 	OUT="$TMP/v29qte.$PASS.luau"

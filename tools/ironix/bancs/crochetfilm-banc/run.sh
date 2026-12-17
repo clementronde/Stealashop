@@ -31,8 +31,8 @@ total=0
 failed=0
 TMP="${KEEP_TMP:-$(mktemp -d)}"; mkdir -p "$TMP"; [ -z "${KEEP_TMP:-}" ] && trap 'rm -rf "$TMP"' EXIT
 F="$ROOT/src/shared/Config/Features.luau"
-if ! tr -d '\r' < "$F" | grep -qE "^	UnboxV29Qte = false," || ! tr -d '\r' < "$F" | grep -qE "^	UnboxV29QteDev = true,"; then
-	echo "ÉCHEC : interrupteurs UnboxV29Qte = false / UnboxV29QteDev = true absents de Config/Features"
+if ! tr -d '\r' < "$F" | grep -qE "^	UnboxV29Qte = true," || ! tr -d '\r' < "$F" | grep -qE "^	UnboxV29QteDev = true,"; then
+	echo "ÉCHEC : interrupteurs UnboxV29Qte = true / UnboxV29QteDev = true absents (allumé aussi en PROD le 18/12) de Config/Features"
 	echo "$LABEL : 1 vérification(s), 1 échec(s)"
 	exit 1
 fi
