@@ -1,0 +1,506 @@
+--!strict
+-- ShelfOpen/CinemaV29Scene (client, L-953 lot D ; Features.UnboxV29 / UnboxV29Dev, lu à chaque ouverture) : adaptateur
+-- mince entre RevealController et le film d'ouverture V29 de Clément (ShelfOpen/V29/Rendu, PartitionArcade et Sons,
+-- importés tels quels de tools/clement/ouverture-v29-f27/V29 ; contrat : Branchement.md du même dossier). Module d'aide
+-- (sous-dossier : le Loader ne le démarre pas). Rien n'est décidé ici : objet, poids, mutation, cote et plan viennent du
+-- serveur (RevealStarted) ; ce module range ce résultat dans `result`, prête au film sa vue (`view`) et le fait avancer.
+-- Aucune durée, courbe, caméra ni son du film n'est touché.
+--
+-- result (Branchement.md) :
+--   ItemId, Weight, Odds (cote finale du plan du serveur), Plan (plan relu par UnboxPlan.parse), Zone (zone de l'objet) ;
+--   Mutation : { Size = taille de son poids, Effect = mutation d'effet du serveur } (format de Config/Mutations.Label) ;
+--   Index : objets de la zone en tirage, avec un modèle et une cote (ItemOdds.OneIn sans mutation), triés par cote
+--     croissante puis identifiant ; le gagnant y est une seule fois, sinon pas de film V29 ;
+--   Base : pied du colis au sol de l'allée, LookVector vers l'allée (le même que CinemaV22Scene) ;
+--   ShelfBox : le modèle du colis du rayon dans Assets/Boxes (modèle de sa zone, Shared/BoxModel.Pick, attribut
+--     BoxModelZone ; repli BOX_<Rareté>), avec Body et Lid. V0 : le gabarit, pas l'instance posée sur le rayon (ses tags
+--     et son invite suivraient la copie du film) ;
+--   ScaleAt(kg) : l'échelle de portage du jeu (CarryService.scaleVisual et DisplayService.SizeScale, côté serveur ; même
+--     règle que Shared/StoreSmash/Volume) : celle du poids (Config/Mutations.Scale, plafond Weight.CarryMaxScale avec
+--     Weight.HugeSize), jamais sous la taille par rareté (Config/DisplaySize.BaseFactor × GrowthFor) quand
+--     DisplaySize.Everywhere est allumé. À Weight, c'est la taille de l'objet porté après le film.
+-- view : dossier local, PlayerGui, caméra du joueur, Atmosphere, Config/Unbox.RevealVfx.WeightColors, ItemWeight.Format,
+--   cote à l'échelle de la zone (UnboxPlan.itemOddsShown) puis ItemOdds.Format, Mutations.Label, la partition ;
+--   onCue : les sons de Sons.luau, au gain de la partition × le réglage SOUND EFFECTS du joueur (attribut SfxVolume,
+--     comme CinemaV22Scene F-010), retirés à la fin de la lecture ;
+--   onPose : meubles du magasin qui coupent la vue de la caméra du film cachés en local (Reveal/HideShelves, sa règle
+--     « meuble » : sol, murs et plafond jamais), rendus à la fin ; cuts vide (pièces partagées avec la casse F27).
+-- Troisième argument du film (mouvements réduits) : le réglage du joueur (RevealController.reducedMotion).
+--
+-- Film impossible (Options → nil et la raison) : RevealController joue la v22b avec le même résultat.
+-- Une lecture : Start pose la première image tout de suite puis avance à chaque RenderStepped (temps écoulé depuis le
+-- départ) ; Stop ferme tout de suite (caméra, champ de vision, écran et scène rendus par le film, idempotent).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = Shared:WaitForChild("Config")
+local Items = require(Config:WaitForChild("Items")) :: any
+local Weight = require(Config:WaitForChild("Weight")) :: any
+local Mutations = require(Config:WaitForChild("Mutations")) :: any
+local DisplaySize = require(Config:WaitForChild("DisplaySize")) :: any
+local UnboxConfig = require(Config:WaitForChild("Unbox")) :: any
+local UnboxPlan = require(Shared:WaitForChild("UnboxPlan")) :: any
+local ItemOdds = require(Shared:WaitForChild("ItemOdds")) :: any
+local ItemWeight = require(Shared:WaitForChild("ItemWeight")) :: any
+local BoxModel = require(Shared:WaitForChild("BoxModel")) :: any
+
+-- Les trois fichiers de Clément (dossier voisin V29) ; absents ou en erreur : nil, pas de film V29.
+local function film(name: string): any
+	local folder = script.Parent:FindFirstChild("V29")
+	local module = if folder then folder:FindFirstChild(name) else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+-- Reveal/HideShelves (module voisin) ; absent (arbre d'un banc) : nil, rien n'est caché.
+local HideShelves: any = (function(): any
+	local folder = script.Parent.Parent:FindFirstChild("Reveal")
+	local module = if folder then folder:FindFirstChild("HideShelves") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local CinemaV29Scene = {}
+
+-- Marge du plafond client d'une scène (s) après la durée du film (14,40 s au plus).
+CinemaV29Scene.Margin = 5
+-- La caméra du film doit avoir bougé d'autant (studs) pour un nouveau balayage des meubles.
+CinemaV29Scene.SweepStep = 1
+
+-- Interrupteur `name` (ou `name`Dev dans le jeu DEV, Config/ProductIds.IsDev), lu maintenant.
+local function featureOn(name: string): boolean
+	local ok, on = pcall(function(): boolean
+		local features = require(Config:WaitForChild("Features")) :: any
+		if features[name] == true then
+			return true
+		end
+		if features[name .. "Dev"] ~= true then
+			return false
+		end
+		local ids = Config:FindFirstChild("ProductIds")
+		return ids ~= nil and ids:IsA("ModuleScript") and (require(ids :: any) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+
+function CinemaV29Scene.Enabled(): boolean
+	return featureOn("UnboxV29")
+end
+
+-- Réglage SOUND EFFECTS du joueur (attribut du Player, de 0 à 1) ; absent ou illisible : 1.
+local function sfxVolume(): number
+	local ok, value = pcall(function(): any
+		local settings = require(Config:WaitForChild("Settings")) :: any
+		return Players.LocalPlayer:GetAttribute(settings.SfxAttribute)
+	end)
+	if ok and type(value) == "number" and value == value then
+		return math.clamp(value, 0, 1)
+	end
+	return 1
+end
+
+-- Les 25 sons du kit préchargés une fois (comme la démo avant son chronomètre), sans attendre : au chargement du
+-- module si l'interrupteur est allumé, sinon à la première ouverture allumée. Les instances gardées ne sont jamais jouées.
+local warmed: Instance? = nil
+local function warm(sons: any)
+	if warmed ~= nil or type(sons) ~= "table" then
+		return
+	end
+	local holder = Instance.new("Folder")
+	warmed = holder
+	local list: { Instance } = {}
+	for name, id in sons do
+		if type(id) == "string" and id ~= "" then
+			local sound = Instance.new("Sound")
+			sound.Name = tostring(name)
+			sound.SoundId = id
+			sound.Parent = holder
+			table.insert(list, sound)
+		end
+	end
+	task.spawn(function()
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync(list)
+		end)
+	end)
+end
+if featureOn("UnboxV29") then
+	warm(film("Sons"))
+end
+
+-- Échelle de portage -------------------------------------------------------------------------------------------------
+
+-- Plus grande dimension (studs) des pièces visibles d'un gabarit, dans le repère de son pivot (DisplayService.largestSide).
+local function largestSide(template: Instance?): number
+	if template == nil then
+		return 0
+	end
+	if template:IsA("BasePart") then
+		local size = template.Size
+		return if template.Transparency < 1 then math.max(size.X, size.Y, size.Z) else 0
+	end
+	if not template:IsA("Model") then
+		return 0
+	end
+	local pivot = template:GetPivot()
+	local minX: number, minY: number, minZ: number = math.huge, math.huge, math.huge
+	local maxX: number, maxY: number, maxZ: number = -math.huge, -math.huge, -math.huge
+	for _, d in template:GetDescendants() do
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local half = d.Size / 2
+			for x = -1, 1, 2 do
+				for y = -1, 1, 2 do
+					for z = -1, 1, 2 do
+						local p = pivot:PointToObjectSpace(d.CFrame * (half * Vector3.new(x, y, z)))
+						minX, minY, minZ = math.min(minX, p.X), math.min(minY, p.Y), math.min(minZ, p.Z)
+						maxX, maxY, maxZ = math.max(maxX, p.X), math.max(maxY, p.Y), math.max(maxZ, p.Z)
+					end
+				end
+			end
+		end
+	end
+	local low: any, high: any = { minX, minY, minZ }, { maxX, maxY, maxZ }
+	if high[1] < low[1] then
+		return 0
+	end
+	return math.max(high[1] - low[1], high[2] - low[2], high[3] - low[3])
+end
+
+-- Taille du modèle médian de chaque rareté (DisplayService.medianSideOf), mesurée une fois par rareté.
+local sides: { [string]: number } = {}
+local medians: { [string]: number } = {}
+local function rarityFactor(models: Instance, item: any): number?
+	if DisplaySize.Everywhere ~= true then
+		return nil
+	end
+	if medians[item.Rarity] == nil then
+		local list: { number } = {}
+		for _, other in Items.ById do
+			if other.Rarity == item.Rarity then
+				local side = largestSide(models:FindFirstChild(other.Asset, true))
+				sides[other.Id] = side
+				if side > 0 then
+					table.insert(list, side)
+				end
+			end
+		end
+		medians[item.Rarity] = DisplaySize.Median(list) or 0
+	end
+	return DisplaySize.BaseFactor(item.Rarity, sides[item.Id], medians[item.Rarity])
+end
+
+-- ScaleAt du film pour `item` : l'échelle (× le modèle natif) de l'objet porté qui pèse `kg`, avec `mutation`.
+function CinemaV29Scene.CarryScale(models: Instance, item: any, mutation: any): (number) -> number
+	local base = rarityFactor(models, item)
+	local sizeId = if type(mutation) == "table" then mutation.Size else nil
+	return function(kg: number): number
+		local weight: number = ItemWeight.Effective(math.max(Weight.Min, kg), sizeId)
+		local ratio: number = Mutations.Scale(mutation, weight, if Weight.HugeSize then Weight.CarryMaxScale else nil)
+		if base then
+			ratio = math.max(ratio, base * DisplaySize.GrowthFor(item.Rarity, weight))
+		else
+			ratio = math.min(ratio, Weight.CarryMaxScale)
+		end
+		return if math.abs(ratio - 1) < 1e-3 then 1 else ratio
+	end
+end
+
+-- Résultat et vue ----------------------------------------------------------------------------------------------------
+
+export type Input = {
+	ItemId: string,
+	Weight: number,
+	Effect: string?, -- mutation d'effet de RevealStarted (nil : aucune)
+	Plan: any, -- UnboxPlan.parse du plan du serveur
+	Scale: any, -- UnboxPlan.scaleOf (échelle d'affichage de la zone), nil : vraies valeurs
+	Base: CFrame, -- pied du colis au sol de l'allée, LookVector vers l'allée
+	Store: Instance?, -- le NPCStore de l'ouverture (meubles cachés seulement dedans)
+	Exclude: { Instance }?, -- jamais cachés par le film (colis du rayon, perso)
+	ShelfBox: Instance?, -- le colis du rayon (attribut BoxModelZone : modèle de sa zone)
+	Folder: Instance, -- dossier local de Workspace où le film pose sa scène
+	Reduced: boolean?, -- mouvements réduits (réglage du joueur)
+}
+
+local function inDraw(item: any): boolean
+	return item.DrawWeight > 0 and not item.Exclusive and not item.OutOfDraw and not item.TutorialOnly
+end
+
+-- L'Index de la zone pour le film : trié par cote croissante puis identifiant ; nil si le gagnant n'y est pas une fois.
+function CinemaV29Scene.Index(models: Instance, winner: any): { any }?
+	local pool: { any } = {}
+	local found = 0
+	for _, item in Items.List do
+		if item.Zone == winner.Zone and inDraw(item) then
+			local odds = ItemOdds.OneIn(item.Id, nil)
+			local model = models:FindFirstChild(item.Asset, true)
+			if type(odds) == "number" and odds > 0 and odds < math.huge and model ~= nil and model:IsA("Model") then
+				table.insert(pool, { Id = item.Id, DisplayName = item.DisplayName, Rarity = item.Rarity, Odds = odds, Model = model })
+				if item.Id == winner.Id then
+					found += 1
+				end
+			end
+		end
+	end
+	if found ~= 1 then
+		return nil
+	end
+	table.sort(pool, function(a: any, b: any): boolean
+		if a.Odds == b.Odds then
+			return a.Id < b.Id
+		end
+		return a.Odds < b.Odds
+	end)
+	return pool
+end
+
+-- Ce qu'il faut pour une lecture de ce résultat (film préparé, pas encore lancé), ou nil et la raison (la v22b).
+function CinemaV29Scene.Options(input: Input): (any?, string?)
+	local Rendu, Arcade, Sons = film("Rendu"), film("PartitionArcade"), film("Sons")
+	if Rendu == nil or Arcade == nil or Sons == nil or type(Rendu.play) ~= "function" then
+		return nil, "film V29 absent"
+	end
+	warm(Sons)
+	local plan = input.Plan
+	if type(plan) ~= "table" or type(plan.Steps) ~= "table" or plan.Steps[1] == nil then
+		return nil, "plan illisible"
+	end
+	if type(plan.Odds) ~= "number" or not (plan.Odds > 0 and plan.Odds < math.huge) then
+		return nil, "plan sans cote"
+	end
+	local kg = input.Weight
+	if type(kg) ~= "number" or not (kg > 0 and kg < math.huge) then
+		return nil, "poids illisible"
+	end
+	local item = Items.ById[input.ItemId]
+	if item == nil then
+		return nil, "objet inconnu"
+	end
+	if not inDraw(item) then
+		return nil, "objet hors tirage"
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local models = if assets then assets:FindFirstChild("Items") else nil
+	local boxes = if assets then assets:FindFirstChild("Boxes") else nil
+	if models == nil or boxes == nil then
+		return nil, "assets absents"
+	end
+	local index = CinemaV29Scene.Index(models, item)
+	if index == nil then
+		return nil, "objet sans modèle ou sans cote"
+	end
+	-- Le colis : modèle de la zone du colis du rayon, sinon BOX_<Rareté> ; Body et Lid exigés par le film.
+	local rarity: string = plan.Steps[1].Rarity
+	local shelf: any = input.ShelfBox
+	local zoneOfBox: any = nil
+	if shelf ~= nil then
+		zoneOfBox = shelf:GetAttribute(BoxModel.ZoneAttribute)
+	end
+	local okPick, picked = pcall(BoxModel.Pick, boxes, zoneOfBox, rarity)
+	local box: Instance? = if okPick and typeof(picked) == "Instance" then picked :: any else nil
+	if box == nil or not box:IsA("Model") or box:FindFirstChild("Body") == nil or box:FindFirstChild("Lid") == nil then
+		return nil, "colis sans modèle"
+	end
+	for _, track in Arcade do
+		for _, cue in track do
+			if type(Sons[cue[2]]) ~= "string" or Sons[cue[2]] == "" then
+				return nil, `son absent ({tostring(cue[2])})`
+			end
+		end
+	end
+	local camera = Workspace.CurrentCamera
+	local player = Players.LocalPlayer
+	local gui = if player then player:FindFirstChildOfClass("PlayerGui") else nil
+	local colors = if type(UnboxConfig.RevealVfx) == "table" then UnboxConfig.RevealVfx.WeightColors else nil
+	if camera == nil or gui == nil or type(colors) ~= "table" or colors[1] == nil then
+		return nil, "caméra, PlayerGui ou couleurs du poids absents"
+	end
+	local effect = if type(input.Effect) == "string" and input.Effect ~= "" then input.Effect else nil
+	local mutation = Mutations.Sanitize({ Size = ItemWeight.SizeMutationFor(kg), Effect = effect })
+	local scale = input.Scale
+	local zone: number = if scale then scale.Zone else item.Zone
+	local result = {
+		ItemId = item.Id,
+		Weight = kg,
+		Mutation = mutation,
+		Odds = plan.Odds,
+		Plan = plan,
+		Zone = item.Zone,
+		Index = index,
+		Base = input.Base,
+		Store = input.Store,
+		ShelfBox = box,
+		ScaleAt = CinemaV29Scene.CarryScale(models, item, mutation),
+	}
+	-- Sons : une voix par repère, au gain de la partition × le réglage du joueur ; retirées à la fin de la lecture.
+	local voices: Instance? = nil
+	local function onCue(name: string, gain: number)
+		local volume = gain * sfxVolume()
+		if volume <= 0 then
+			return
+		end
+		local parent = voices
+		if parent == nil then
+			local created = Instance.new("Folder")
+			created.Name = "V29Sons"
+			created.Parent = input.Folder
+			voices = created
+			parent = created
+		end
+		local sound = Instance.new("Sound")
+		sound.Name = name
+		sound.SoundId = Sons[name]
+		sound.Volume = volume
+		sound.Looped = false
+		sound.Parent = parent
+		sound:Play()
+	end
+	-- Meubles qui coupent la vue : balayage depuis la caméra du film vers le pied et le milieu de l'objet.
+	local hide: any = nil
+	local hideFailed = false
+	local swept: Vector3? = nil
+	local winnerHeight = 0
+	for _, entry in index do
+		if entry.Id == item.Id then
+			local okHeight, size = pcall(function(): Vector3
+				return (entry.Model :: Model):GetExtentsSize()
+			end)
+			winnerHeight = if okHeight and typeof(size) == "Vector3" then size.Y else 0
+		end
+	end
+	local foot = input.Base.Position
+	local function onPose(sample: any)
+		local store = input.Store
+		if HideShelves == nil or store == nil or hideFailed then
+			return
+		end
+		local from = camera.CFrame.Position
+		if swept ~= nil and (from - swept).Magnitude < CinemaV29Scene.SweepStep then
+			return
+		end
+		swept = from
+		local ok = pcall(function()
+			if hide == nil then
+				hide = HideShelves.New({ store = store, floorY = foot.Y, keep = { foot }, exclude = input.Exclude or {} })
+			end
+			if hide ~= nil then
+				local k = if type(sample) == "table" and type(sample.k) == "number" then sample.k else 1
+				local middle = foot + Vector3.new(0, math.max(1.2, winnerHeight * k * 0.5), 0)
+				HideShelves.Claim(hide, from, { foot + Vector3.new(0, 1.2, 0), middle })
+			end
+		end)
+		if not ok then
+			hideFailed = true
+		end
+	end
+	local function clear()
+		local folder = voices
+		voices = nil
+		if folder then
+			folder:Destroy()
+		end
+		local session = hide
+		hide = nil
+		if session ~= nil then
+			pcall(HideShelves.Release, session)
+		end
+	end
+	local view = {
+		parent = input.Folder,
+		gui = gui,
+		camera = camera,
+		atmosphere = game:GetService("Lighting"):FindFirstChildOfClass("Atmosphere"),
+		colors = colors,
+		formatWeight = ItemWeight.Format,
+		formatOdds = function(value: number): string
+			return ItemOdds.Format(UnboxPlan.itemOddsShown(zone, value, scale))
+		end,
+		mutationLabel = Mutations.Label,
+		arcade = Arcade,
+		sounds = Sons,
+		onCue = onCue,
+		onPose = onPose,
+		clear = clear, -- rendu par session.close (le film le tient)
+	}
+	-- Le film valide ici le résultat et sa partition (aucune instance avant le premier pas) ; refus : la v22b.
+	local okPlay, played = pcall(Rendu.play, view, result, input.Reduced == true)
+	local session: any = played
+	if not okPlay or type(session) ~= "table" then
+		return nil, `film V29 refusé ({tostring(session)})`
+	end
+	return {
+		session = session,
+		view = view,
+		result = result,
+		maxSeconds = session.duration + CinemaV29Scene.Margin,
+	}, nil
+end
+
+-- Lecture ------------------------------------------------------------------------------------------------------------
+
+-- fini : le film a rendu la main (fini, arrêté ou en erreur) ; v29 : marque de ce film pour RevealController.
+export type State = { fini: boolean, erreur: string?, arrete: boolean, v29: boolean, duree: number, fermer: () -> () }
+
+function CinemaV29Scene.Start(options: any): State
+	local session: any = options.session
+	local camera = options.view.camera
+	local connection: RBXScriptConnection? = nil
+	local state: State
+	local function close()
+		if state.fini then
+			return
+		end
+		state.fini = true
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+		local ok, err = pcall(session.close)
+		if not ok then
+			warn(`[CinemaV29] sortie incomplète : {tostring(err)}`)
+		end
+	end
+	state = ({ fini = false, erreur = nil, arrete = false, v29 = true, duree = session.duration, fermer = close } :: any) :: State
+	local epoch = os.clock()
+	local function frame()
+		if state.fini then
+			return
+		end
+		if Workspace.CurrentCamera ~= camera then
+			close() -- la caméra du joueur a changé : le film n'écrit plus dedans
+			return
+		end
+		local ok, done = pcall(session.step, math.max(os.clock() - epoch, 0))
+		if not ok then
+			state.erreur = tostring(done)
+			warn(`[CinemaV29] film arrêté : {state.erreur}`)
+			close()
+		elseif done then
+			close()
+		end
+	end
+	frame() -- première image tout de suite (scène, caméra et écran posés)
+	if not state.fini then
+		connection = RunService.RenderStepped:Connect(frame)
+	end
+	return state
+end
+
+-- Arrête cette lecture tout de suite (idempotent) : caméra, champ de vision, écran, scène, sons et meubles rendus.
+function CinemaV29Scene.Stop(state: State)
+	if state.fini then
+		return
+	end
+	state.arrete = true
+	state.fermer()
+end
+
+return CinemaV29Scene

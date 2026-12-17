@@ -175,6 +175,18 @@ local CinemaV22Scene: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- L-953, lot D (Features.UnboxV29 / UnboxV29Dev, lu au début de chaque ouverture ; ShelfOpen/CinemaV29Scene, ShelfOpen/V29) :
+-- le film d'ouverture V29 de Clément (Rendu importé tel quel) à la place du film v22b, chez l'ouvreur d'un colis de rayon de
+-- magasin, quand la v22b jouerait. Module absent (arbre d'un banc), interrupteur coupé ou film impossible : la v22b, comme avant.
+local CinemaV29Scene: any = (function(): any
+	local folder = script.Parent:FindFirstChild("ShelfOpen")
+	local module = if folder then folder:FindFirstChild("CinemaV29Scene") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- Cantin 16/12, ouverture v22b partout (Features.UnboxCinemaEverywhere / UnboxCinemaEverywhereDev, lu au début de chaque
 -- ouverture ; Reveal/Everywhere) : le même film pour les ouvertures sans magasin (caisse exclusive et ses lots, colis offerts
 -- des récompenses et de la roue), posé devant l'ouvreur. Module absent (arbre d'un banc) : nil, comme avant.
@@ -373,7 +385,7 @@ type Scene = {
 	tidy: boolean,
 	oddsHidden: BillboardGui?,
 	chest: any, -- L-894 : état de Reveal/Chest (nil : l'ouverture d'aujourd'hui)
-	v22: any, -- L-912 : film de ShelfOpen/CinemaV22Scene (nil : l'ouverture d'aujourd'hui)
+	v22: any, -- L-912 : film de ShelfOpen/CinemaV22Scene (nil : l'ouverture d'aujourd'hui) ; L-953 : ou de CinemaV29Scene (v22.v29)
 	pickLucks: { [number]: number }?, -- L-912 : scène de crochetage, vraie luck après 0, 1, 2… réussites (RevealPick)
 	hostFix: boolean, -- lot A, F-013 / F-011 : Features.RevealHostFix1612, lu au début de la scène
 	device: boolean?, -- lot A, F-018 : appareil faible, lu une fois au début de la scène (nil : coupé, lu en direct)
@@ -2308,7 +2320,9 @@ local function finish(scene: Scene, reason: string)
 	if scene.chest and Chest then
 		pcall(Chest.Destroy, scene.chest) -- L-894
 	end
-	if scene.v22 and CinemaV22Scene then
+	if scene.v22 and scene.v22.v29 == true and CinemaV29Scene then
+		pcall(CinemaV29Scene.Stop, scene.v22) -- L-953 : le film V29 rend tout de suite caméra, écran et scène
+	elseif scene.v22 and CinemaV22Scene then
 		pcall(CinemaV22Scene.Stop, scene.v22) -- L-912 : le film se retire à l'image suivante
 	end
 	if scene.grow then
@@ -2695,7 +2709,36 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		base = spot
 	end
 	local handed = scene.handed
-	local okOptions, options, why = pcall(CinemaV22Scene.Options, {
+	-- L-953 : le film V29 d'abord (colis de rayon d'un magasin, interrupteur allumé) ; impossible : la v22b ci-dessous.
+	local film: any = CinemaV22Scene
+	local okOptions: boolean, options: any, why: any = false, nil, nil
+	local okV29, onV29 = false, false
+	if CinemaV29Scene ~= nil and store ~= nil then
+		okV29, onV29 = pcall(CinemaV29Scene.Enabled)
+	end
+	if okV29 and onV29 == true then
+		okOptions, options, why = pcall(CinemaV29Scene.Options, {
+			ItemId = payload.ItemId,
+			Weight = payload.Weight,
+			Effect = payload.Mutation,
+			Plan = plan,
+			Scale = scaleOf(payload),
+			Base = base,
+			Store = store,
+			Exclude = { shelfBox, localPlayer.Character } :: { any },
+			ShelfBox = shelfBox,
+			Folder = fxFolder(),
+			Reduced = reducedMotion(),
+		})
+		if okOptions and options ~= nil then
+			film = CinemaV29Scene
+		else
+			sayOnce(`v29:{tostring(why or options)}`, `film V29 impossible ({tostring(why or options)}) : la cinématique v22b`)
+			okOptions, options, why = false, nil, nil
+		end
+	end
+	if options == nil then
+		okOptions, options, why = pcall(CinemaV22Scene.Options, {
 		ItemId = payload.ItemId,
 		Weight = payload.Weight,
 		Effect = payload.Mutation,
@@ -2706,13 +2749,17 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		Store = store, -- lot A, F-002 : meubles qui coupent la vue du film cachés dans ce magasin (CinemaV22AisleFix)
 		Exclude = { shelfBox, localPlayer.Character } :: { any },
 		ShelfBox = shelfBox, -- lot A, F-007 : modèle de la zone de ce colis dans le film (UnboxV22Answers1612)
-	})
+		})
+	end
 	if not okOptions or options == nil then
 		sayOnce(`v22:{tostring(why or options)}`, `cinématique v22b impossible ({tostring(why or options)}) : l'ouverture d'aujourd'hui`)
 		return
 	end
 	scene.stage = "V22"
 	scene.maxT = CinemaV22Scene.MaxSeconds
+	if film ~= CinemaV22Scene then
+		scene.maxT = options.maxSeconds -- L-953 : durée du film V29 et sa marge
+	end
 	takeCamera(scene)
 	if handed and handed.camera then
 		scene.cameraType = handed.cameraType
@@ -2737,7 +2784,7 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	if character then
 		hideLocal(scene, character) -- cinématique sans le joueur (Clément, 15/12)
 	end
-	scene.v22 = CinemaV22Scene.Start(options)
+	scene.v22 = film.Start(options) -- L-953 : V29 (state.v29) ou v22b
 end
 
 local function begin(payload: Payload)
