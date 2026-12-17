@@ -64,7 +64,8 @@ for PASS in ${L6_PASSES:-on dev off}; do
 	case "$PASS" in
 		on) perl -pi -e 's/^(\t)LeaderboardIncomeNow = (true|false),/${1}LeaderboardIncomeNow = true,/' "$F" ;;
 		off) perl -pi -e 's/^(\t)(LeaderboardIncomeNow|LeaderboardIncomeNowDev) = (true|false),/${1}${2} = false,/' "$F" ;;
-		dev) perl -pi -e 's/^(\s*)IsDev = IS_DEV,/$1IsDev = true,/' "$COPY/shared/Config/ProductIds.luau"
+		dev) perl -pi -e 's/^(\t)LeaderboardIncomeNow = (true|false),/${1}LeaderboardIncomeNow = false,/; s/^(\t)LeaderboardIncomeNowDev = (true|false),/${1}LeaderboardIncomeNowDev = true,/' "$F" # alignement du 17/12 tard : la passe pose elle-même false / true (dépôt : true / true)
+			perl -pi -e 's/^(\s*)IsDev = IS_DEV,/$1IsDev = true,/' "$COPY/shared/Config/ProductIds.luau"
 			if ! grep -q "IsDev = true," "$COPY/shared/Config/ProductIds.luau"; then echo "  dev : IsDev pas forcé"; failed=$((failed + 1)); continue; fi ;;
 	esac
 	if [ -z "${L6_FORCE:-}" ]; then

@@ -11,8 +11,8 @@ local function check(ok, what)
 	end
 end
 -- on : jeu DEV, fichier tel quel ; off : TutorialDirectRollDev coupé ; prod : jeu non DEV, fichier tel quel.
-local ON = PASS == "on"
-local IS_DEV = PASS ~= "prod"
+local ON = PASS == "on" or PASS == "prodon" -- prodon : jeu non DEV, fichier du dépôt (allumé depuis l'alignement du 17/12 tard)
+local IS_DEV = PASS ~= "prod" and PASS ~= "prodon"
 
 -- Config/Features de la copie de la passe (DeepFreeze : identité ; hors jeu, la table du fichier).
 local FEATURES = (function()
@@ -29,7 +29,7 @@ local FEATURES = (function()
 	return fn()
 end)()
 check(type(FEATURES) == "table", "Config/Features lu")
-check(FEATURES.TutorialDirectRoll == false, "TutorialDirectRoll = false (PROD éteint, C2)")
+check(FEATURES.TutorialDirectRoll == (PASS == "on" or PASS == "prodon"), "TutorialDirectRoll : true dans le dépôt (alignement du 17/12 tard ; avant : false, C2), false dans les passes off et prod")
 check(FEATURES.TutorialDirectRollDev == (PASS ~= "off"), "TutorialDirectRollDev : " .. tostring(PASS ~= "off") .. " dans cette passe")
 
 -- Les vraies fonctions de RevealController, extraites telles quelles.

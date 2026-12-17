@@ -98,8 +98,8 @@ local SKILL_ON = MODE ~= "coupe"
 local PICK = MODE ~= "sanspick"
 check(Heist.Pick ~= nil and Heist.Pick.Module ~= nil and Heist.Pick.On() == PICK,
 	`0 jeu DEV : crochetage de l'ouverture {if PICK then "allumé" else "coupé (copie LockpickOnOpenDev = false)"} (lu {Heist.Pick.On()})`)
-check((SkillTreeCfg.LockpickSkill == true) == SKILL_ON and FeaturesCfg.LockpickSkill == false,
-	`0b LockpickSkill (PROD) éteint ; LockpickSkillDev {if SKILL_ON then "allumé" else "coupé (copie)"}`)
+check((SkillTreeCfg.LockpickSkill == true) == SKILL_ON and FeaturesCfg.LockpickSkill == SKILL_ON,
+	`0b LockpickSkill (PROD) allumé dans le dépôt depuis l'alignement du 17/12 tard, coupé avec …Dev dans la copie ; LockpickSkillDev {if SKILL_ON then "allumé" else "coupé (copie)"}`)
 check(A:GetAttribute("Skill_BoxLuck") == LEVEL, `0c ouvreur : Skill_BoxLuck {LEVEL}`)
 reopen(A, STORE_D)
 

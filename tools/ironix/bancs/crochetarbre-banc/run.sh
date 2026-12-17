@@ -32,22 +32,23 @@ total=0
 failed=0
 TMP="${KEEP_TMP:-$(mktemp -d)}"; mkdir -p "$TMP"; [ -z "${KEEP_TMP:-}" ] && trap 'rm -rf "$TMP"' EXIT
 F="$ROOT/src/shared/Config/Features.luau"
-if ! grep -qE "^	LockpickSkill = false," "$F" || ! grep -qE "^	LockpickSkillDev = true," "$F"; then
-	echo "ÉCHEC : interrupteurs LockpickSkill = false / LockpickSkillDev = true absents de Config/Features"
+if ! grep -qE "^	LockpickSkill = true," "$F" || ! grep -qE "^	LockpickSkillDev = true," "$F"; then
+	echo "ÉCHEC : interrupteurs LockpickSkill = true (alignement du 17/12 tard ; avant : false) / LockpickSkillDev = true absents de Config/Features"
 	echo "$LABEL : 1 vérification(s), 1 échec(s)"
 	exit 1
 fi
-# Copie de src où LockpickSkillDev = false (passes regle-off et coupe ; modèle vitreferme-banc/coupe.sh).
+# Alignement du 17/12 tard (copie d'avant : run.sh.avant-alignement) : les coupes remettent X ET XDev à false.
+# Copie de src où LockpickSkill et LockpickSkillDev = false (passes regle-off et coupe ; modèle vitreferme-banc/coupe.sh).
 COUPE="$TMP/src-off"
 cp -r "$ROOT/src" "$COUPE"
-perl -pi -e 's/^(\t)LockpickSkillDev = true,/${1}LockpickSkillDev = false,/' "$COUPE/shared/Config/Features.luau"
-grep -qE "^	LockpickSkillDev = false," "$COUPE/shared/Config/Features.luau" || { echo "ÉCHEC : copie coupée, LockpickSkillDev introuvable"; failed=$((failed + 1)); }
+perl -pi -e 's/^(\t)LockpickSkill(Dev)? = true,/${1}LockpickSkill${2} = false,/' "$COUPE/shared/Config/Features.luau"
+[ "$(grep -cE "^	LockpickSkill(Dev)? = false," "$COUPE/shared/Config/Features.luau")" = "2" ] || { echo "ÉCHEC : copie coupée, LockpickSkillDev introuvable"; failed=$((failed + 1)); }
 # Relecture du chef : copie de src où LockpickOnOpenDev = false (passes regle-sanspick et sanspick) : LockpickSkill allumé,
 # crochetage de l'ouverture coupé : Box Luck doit s'appliquer comme avant, aucune série.
 SANSPICK="$TMP/src-sanspick"
 cp -r "$ROOT/src" "$SANSPICK"
-perl -pi -e 's/^(\t)LockpickOnOpenDev = true,/${1}LockpickOnOpenDev = false,/' "$SANSPICK/shared/Config/Features.luau"
-grep -qE "^	LockpickOnOpenDev = false," "$SANSPICK/shared/Config/Features.luau" || { echo "ÉCHEC : copie sanspick, LockpickOnOpenDev introuvable"; failed=$((failed + 1)); }
+perl -pi -e 's/^(\t)LockpickOnOpen(Dev)? = true,/${1}LockpickOnOpen${2} = false,/' "$SANSPICK/shared/Config/Features.luau"
+[ "$(grep -cE "^	LockpickOnOpen(Dev)? = false," "$SANSPICK/shared/Config/Features.luau")" = "2" ] || { echo "ÉCHEC : copie sanspick, LockpickOnOpenDev introuvable"; failed=$((failed + 1)); }
 
 wrap() { # $1 clé du module, $2 fichier
 	echo "MODULES[\"$1\"] = function(script: any, require: any): any"

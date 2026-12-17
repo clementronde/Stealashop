@@ -23,8 +23,8 @@ total=0
 failed=0
 TMP="${KEEP_TMP:-$(mktemp -d)}"; mkdir -p "$TMP"; [ -z "${KEEP_TMP:-}" ] && trap 'rm -rf "$TMP"' EXIT
 F="$ROOT/src/shared/Config/Features.luau"
-if ! grep -qE "^	AutoEquipFastestTrail = false," "$F" || ! grep -qE "^	AutoEquipFastestTrailDev = true," "$F"; then
-	echo "ÉCHEC : interrupteurs AutoEquipFastestTrail = false / AutoEquipFastestTrailDev = true absents de Config/Features"
+if ! grep -qE "^	AutoEquipFastestTrail = true," "$F" || ! grep -qE "^	AutoEquipFastestTrailDev = true," "$F"; then
+	echo "ÉCHEC : interrupteurs AutoEquipFastestTrail = true (alignement du 17/12 tard ; avant : false) / AutoEquipFastestTrailDev = true absents de Config/Features"
 	echo "$LABEL : 1 vérification(s), 1 échec(s)"
 	exit 1
 fi
@@ -57,12 +57,17 @@ for pass in $PASSES; do
 	SRC="$ROOT/src"
 	DEV=true
 	case "$pass" in
-		prod) DEV=false ;;
+		prod) DEV=false # alignement du 17/12 tard : jeu non DEV, AutoEquipFastestTrail remis à false (…Dev seul n'allume pas la PROD)
+			SRC="$TMP/src-prod"; rm -rf "$SRC"; mkdir -p "$SRC/shared/Config"
+			cp "$ROOT/src/shared/Config/Features.luau" "$SRC/shared/Config/Features.luau"
+			perl -pi -e 's/^(\t)AutoEquipFastestTrail = true,/${1}AutoEquipFastestTrail = false,/' "$SRC/shared/Config/Features.luau"
+			grep -qE "^	AutoEquipFastestTrail = false," "$SRC/shared/Config/Features.luau" || { echo "  prod : ÉCHEC, AutoEquipFastestTrail introuvable"; failed=$((failed + 1)); continue; }
+			;;
 		off)
 			SRC="$TMP/src-off"; rm -rf "$SRC"; mkdir -p "$SRC/shared/Config"
 			cp "$ROOT/src/shared/Config/Features.luau" "$SRC/shared/Config/Features.luau"
-			perl -pi -e 's/^(\t)AutoEquipFastestTrailDev = true,/${1}AutoEquipFastestTrailDev = false,/' "$SRC/shared/Config/Features.luau"
-			grep -qE "^	AutoEquipFastestTrailDev = false," "$SRC/shared/Config/Features.luau" || { echo "  off : ÉCHEC, AutoEquipFastestTrailDev introuvable"; failed=$((failed + 1)); continue; }
+			perl -pi -e 's/^(\t)AutoEquipFastestTrail(Dev)? = true,/${1}AutoEquipFastestTrail${2} = false,/' "$SRC/shared/Config/Features.luau"
+			[ "$(grep -cE "^	AutoEquipFastestTrail(Dev)? = false," "$SRC/shared/Config/Features.luau")" = "2" ] || { echo "  off : ÉCHEC, AutoEquipFastestTrailDev introuvable"; failed=$((failed + 1)); continue; }
 			;;
 		egal)
 			SRC="$TMP/src-egal"; rm -rf "$SRC"; mkdir -p "$SRC/shared/Config"

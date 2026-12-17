@@ -15,7 +15,7 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-on off prod}"
+PASSES="${*:-on off prod prodon}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc v22partout (film v22b partout, UnboxCinemaEverywhere)"
 if [ -z "${NOTES:-}" ]; then
@@ -33,8 +33,8 @@ if [ ! -f "$STUBS" ] || [ ! -f "$SRC/client/Controllers/Reveal/Everywhere.luau" 
 	exit 1
 fi
 F="$SRC/shared/Config/Features.luau"
-if ! grep -qE "^	UnboxCinemaEverywhere = false," "$F" || ! grep -qE "^	UnboxCinemaEverywhereDev = true," "$F"; then
-	echo "ÉCHEC : interrupteurs UnboxCinemaEverywhere = false / UnboxCinemaEverywhereDev = true absents de Config/Features"
+if ! grep -qE "^	UnboxCinemaEverywhere = true," "$F" || ! grep -qE "^	UnboxCinemaEverywhereDev = true," "$F"; then
+	echo "ÉCHEC : interrupteurs UnboxCinemaEverywhere = true (alignement du 17/12 tard ; avant : false) / UnboxCinemaEverywhereDev = true absents de Config/Features"
 	echo "$LABEL : 1 vérification(s), 1 échec(s)"
 	exit 1
 fi
@@ -51,11 +51,17 @@ for PASS in $PASSES; do
 		cp "$SRC/server/Services/$s.luau" "$COPY/server/Services/"
 	done
 	CF="$COPY/shared/Config/Features.luau"
+	# Alignement du 17/12 tard (copie d'avant : run.sh.avant-alignement) : UnboxCinemaEverywhere = true dans le dépôt. off coupe UnboxCinemaEverywhere ET
+	# UnboxCinemaEverywhereDev ; prod (jeu non DEV) coupe UnboxCinemaEverywhere seul : …Dev n'allume pas la PROD ; prodon : jeu non DEV, fichier tel quel, allumé.
 	if [ "$PASS" = "off" ]; then
-		perl -pi -e 's/^(\t)UnboxCinemaEverywhereDev = true,/${1}UnboxCinemaEverywhereDev = false,/' "$CF"
-		if ! grep -qE "^	UnboxCinemaEverywhereDev = false," "$CF"; then echo "  off : UnboxCinemaEverywhereDev pas coupé"; failed=$((failed + 1)); continue; fi
+		perl -pi -e 's/^(\t)UnboxCinemaEverywhere(Dev)? = true,/${1}UnboxCinemaEverywhere${2} = false,/' "$CF"
+		if [ "$(grep -cE "^	UnboxCinemaEverywhere(Dev)? = false," "$CF")" != "2" ]; then echo "  off : UnboxCinemaEverywhere et UnboxCinemaEverywhereDev pas coupés"; failed=$((failed + 1)); continue; fi
 	fi
-	IS_DEV=true; [ "$PASS" = "prod" ] && IS_DEV=false
+	if [ "$PASS" = "prod" ]; then
+		perl -pi -e 's/^(\t)UnboxCinemaEverywhere = true,/${1}UnboxCinemaEverywhere = false,/' "$CF"
+		if ! grep -qE "^	UnboxCinemaEverywhere = false," "$CF" || ! grep -qE "^	UnboxCinemaEverywhereDev = true," "$CF"; then echo "  prod : UnboxCinemaEverywhere pas coupé seul"; failed=$((failed + 1)); continue; fi
+	fi
+	IS_DEV=true; { [ "$PASS" = "prod" ] || [ "$PASS" = "prodon" ]; } && IS_DEV=false
 	OUT="$TMP/v22partout.$PASS.luau"
 	{
 		printf -- '--!nocheck\nPASS = "%s"\n' "$PASS"

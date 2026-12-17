@@ -33,8 +33,8 @@ LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc panneaux1612 (BUY des bandeaux Unlock, Next Zone du tapis)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 F="$SRC/shared/Config/Features.luau"
-if ! grep -qE "^	SignsFix1612 = false," "$F" || ! grep -qE "^	SignsFix1612Dev = true," "$F" || ! grep -qE "^	BannerRemoteBuy = false," "$F" || ! grep -qE "^	BannerRemoteBuyDev = true," "$F"; then
-	echo "ÉCHEC : interrupteurs SignsFix1612 / BannerRemoteBuy (false / Dev true) absents de Config/Features"
+if ! grep -qE "^	SignsFix1612 = true," "$F" || ! grep -qE "^	SignsFix1612Dev = true," "$F" || ! grep -qE "^	BannerRemoteBuy = true," "$F" || ! grep -qE "^	BannerRemoteBuyDev = true," "$F"; then
+	echo "ÉCHEC : interrupteurs SignsFix1612 / BannerRemoteBuy (true depuis l'alignement du 17/12 tard, avant : false ; Dev true) absents de Config/Features"
 	echo "$LABEL : 1 vérification(s), 1 échec(s)"
 	exit 1
 fi
@@ -43,12 +43,15 @@ for PASS in $PASSES; do
 	COPY="$TMP/src-$PASS"; rm -rf "$COPY"; cp -r "$SRC" "$COPY"
 	CF="$COPY/shared/Config/Features.luau"
 	case "$PASS" in
-		off) CUT="SignsFix1612Dev BannerRemoteBuyDev" ;;
-		nobuy) CUT="BannerRemoteBuyDev" ;;
-		noaction) CUT="UnlockBannerActionDev" ;;
-		noalways) CUT="UnlockBannerAlwaysDev" ;;
-		nobest) CUT="BannerBestPickDev" ;;
-		noturns) CUT="BannerTakeTurnsDev" ;;
+		# Alignement du 17/12 tard (copie d'avant : run.sh.avant-alignement) : chaque coupe remet X ET XDev à false ; prod
+		# (jeu non DEV) remet les X à false : …Dev seul n'allume pas la PROD.
+		off) CUT="SignsFix1612 SignsFix1612Dev BannerRemoteBuy BannerRemoteBuyDev" ;;
+		nobuy) CUT="BannerRemoteBuy BannerRemoteBuyDev" ;;
+		noaction) CUT="UnlockBannerAction UnlockBannerActionDev" ;;
+		noalways) CUT="UnlockBannerAlways UnlockBannerAlwaysDev" ;;
+		nobest) CUT="BannerBestPick BannerBestPickDev" ;;
+		noturns) CUT="BannerTakeTurns BannerTakeTurnsDev" ;;
+		prod) CUT="SignsFix1612 BannerRemoteBuy UnlockBannerAction UnlockBannerAlways BannerBestPick BannerTakeTurns NextZoneTreadmillOnly" ;;
 		*) CUT="" ;;
 	esac
 	for k in $CUT; do
