@@ -27,7 +27,7 @@ local Features = {
 	RobuxShop = true, -- MAJ 1, boutique Robux (5.9) : UI_HUD.RobuxShopButton, MonetizationService, RobuxShopController
 	RobuxShopPreview = true, -- L-071 : avec RobuxShop à false, UI_HUD.RobuxShopButton visible et UI_RobuxShop en vitrine (aucun achat)
 	RobuxCrate = false, -- vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (Monetization.Crate) ; false = section Crate cachée (contenu et chances pas décidés)
-	RobuxCrateDev = true, -- a294 (validé par Cantin, 21/11) : la caisse exclusive allumée dans le jeu DEV seulement (Config/ProductIds.IsDev, Monetization.Crate.Live), même boutique coupée ; PROD : RobuxCrate seul (false = cachée, invendue)
+	RobuxCrateDev = false, -- a294 (validé par Cantin, 21/11) : la caisse exclusive allumée dans le jeu DEV seulement (Config/ProductIds.IsDev, Monetization.Crate.Live), même boutique coupée ; PROD : RobuxCrate seul (false = cachée, invendue)
 	-- Cantin (06/12 : « les boutons de catégories du shop sont parfois cliquables sans que l'action ne se passe ») : un
 	-- bouton rangé par un layout (onglets Tabs.*Tab de UI_RobuxShop_v2 : UIListLayout centré) est recentré par le layout
 	-- quand Press = Squash le réduit à 0,75 ; Motion prenait ce déplacement pour une liste qui défile et refusait le clic
@@ -2463,9 +2463,9 @@ local Features = {
 	-- teintés (UI_Unbox.Flash), secousses, assombrissement ; le texte de BB_Reveal vibre avec l'objet aux paliers. Client
 	-- seul, décoratif. Lu au début de chaque ouverture et relu pendant (Config/LiveFeatures.Hot : coupé à chaud, tout est
 	-- retiré). Allumé partout (DEV = PROD, Cantin 11/12, test T- à écrire) ; false = exactement l'ouverture d'avant.
-	UnboxCamera = true,
+	UnboxCamera = false,
 	-- L-768 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	UnboxCameraDev = true,
+	UnboxCameraDev = false,
 	-- Cantin (12/12) : Free Gift par CLAIM (avec GroupJoinGift allumé ; GroupGiftService, page GiftPage de UI_Rewards de
 	-- Clément, RewardsController). Plus de don automatique : le joueur touche CLAIM, le serveur relit le groupe du studio
 	-- tout de suite (membre seulement ; un like ne se vérifie pas, la carte LIKE n'est qu'une invitation côté client) et
@@ -2588,7 +2588,7 @@ local Features = {
 	-- (décision C2) ; false = exactement l'ouverture de L-781.
 	RevealOnCrate = false,
 	-- L-789 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	RevealOnCrateDev = true,
+	RevealOnCrateDev = false,
 	-- L-797 (Clément, 12/12, pour ses vidéos) : boosts d'un admin pour UN joueur ciblé du panneau (section TargetBoostSection
 	-- de UI_Admin ; AdminTargetService, Config/AdminTarget) : méga tirage (chance de sa prochaine ouverture × N), méga lock
 	-- (porte de sa boutique verrouillée N s, même verrou du jeu éteint), méga force (vitrine PNJ cassée d'un coup pendant N s),
@@ -3041,7 +3041,7 @@ local Features = {
 	-- jusqu'au test de Clément ; false = exactement la mise en scène de L-768.
 	UnboxCinemaV2 = false,
 	-- L-843 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	UnboxCinemaV2Dev = true,
+	UnboxCinemaV2Dev = false,
 	-- Cantin 14/12 (« oui pour règle cadeau ») : le colis du fourgon blindé et celui du classement de la semaine prennent la
 	-- zone de la règle des cadeaux (la plus haute zone braquée, BestHeistZone ; HeistZoneReference allumé) au lieu de la
 	-- meilleure zone des objets possédés (ArmoredVanService.bestZone, WeeklyLeaderboardService.bestZone). Lu à chaque don.
@@ -3268,7 +3268,7 @@ local Features = {
 	-- (pulsation de BuyRow.BuyButton3) réécrivait sa Position d'origine alors que Motion l'avait recentré. Allumé : la
 	-- Position passe par Motion.Placed. Coupé : comme avant.
 	CrateHoverPlaced = false,
-	CrateHoverPlacedDev = true,
+	CrateHoverPlacedDev = false,
 	-- Cantin (14/12 : « NEXT ZONE IN 14 seconds, il faut que le 14 secondes soit réactif : 14, 13, 12 ») : le Timer de la jauge du
 	-- fourgon blindé (BB_VanGauge) décompte chaque seconde jusqu'au palier suivant, d'après EndsAt (Shared/VanCountdown, écrit par
 	-- ArmoredVanController chez chaque client). Règles du fourgon inchangées. Éteint en PROD (C2) ; false = texte fixe d'avant.
@@ -3410,7 +3410,7 @@ local Features = {
 	-- Éteint en PROD (décision C2) ; false = l'ouverture d'aujourd'hui (Reveal/Unbox et la révélation qui suit), exactement.
 	UnboxChestV5 = false,
 	-- L-894 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	UnboxChestV5Dev = true,
+	UnboxChestV5Dev = false,
 	-- Cantin (14/12, caisse exclusive, lots ×3 et ×10 : « il faut qu'il voie les 3 animations de caisse à la suite […] Non, il
 	-- faut toutes les animations ») : un lot de N caisses joue N ouvertures complètes l'une après l'autre, chacune avec son
 	-- objet (dans l'ordre du don), sans message « You got … » des autres objets ; la suivante part au RevealDone de la
@@ -3421,7 +3421,7 @@ local Features = {
 	-- Éteint en PROD (décision C2) ; false = une ouverture (l'objet le plus rare) et les messages des autres, comme avant.
 	CrateEachReveal = false,
 	-- Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	CrateEachRevealDev = true,
+	CrateEachRevealDev = false,
 	-- L-898 (UI-021 v4, validée par Clément 13/12 soir ; DEV v2406) : l'alerte de vol et le bloc POLICE de la nouvelle UI. TheftAlertController
 	-- écrit « HIT THEM! » dans Banner.Hint.HintLabel, l'icône (Icons, ICON_<ItemId>) dans ItemIcon et le revenu par seconde de l'objet volé
 	-- dans ItemRate (Format.money/s, comme l'Index) ; ItemChip caché pour une intrusion sans objet ; aucun chrono sur le bandeau ; quand le
@@ -3515,7 +3515,7 @@ local Features = {
 	-- false = rien ne s'ouvre seul, comme avant.
 	FreeGiftAutoOpen = false,
 	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	FreeGiftAutoOpenDev = true,
+	FreeGiftAutoOpenDev = false,
 	-- Clément 14/12, précisé par Cantin (« on like le magasin de manière générale ») : like d'une boutique de joueur près de son
 	-- socle BEST ITEM (RarestDisplay). Invite « Like » côté client (ShopLikeController, sur LikePrompt du socle, sinon le socle),
 	-- remote LikeShop vérifié par ShopLikeService (un like par joueur et par boutique pour toujours, pas le sien, de près) ;
@@ -3702,7 +3702,7 @@ local Features = {
 	-- avant.
 	RobuxTierCardsV86 = false,
 	-- L-890 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	RobuxTierCardsV86Dev = true,
+	RobuxTierCardsV86Dev = false,
 	-- L-901 : produit « Lock 10 min » (Lock10, 30 R$, verrouille sa boutique 10 min ; vendu seulement où Features.ShopLock
 	-- n'est pas coupé ; livré par SkillTreeService.LockFor, à ajouter) et carte du gamepass FastOpen renommée « Long Lock »
 	-- (nom et texte seulement ; l'effet ×2 du verrou est à part). Éteint en PROD (C2 : achats) ; false = ni Lock 10 min, ni
@@ -3745,7 +3745,7 @@ local Features = {
 	-- PollState). Lu à chaque appel. Éteint en PROD (C2) ; false = aucun sondage, remotes ignorés, exactement comme avant.
 	AdminPollsTab = false,
 	-- L-856 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	AdminPollsTabDev = true,
+	AdminPollsTabDev = false,
 	-- L-856 (Clément, onglet TITLES de l'admin v7 ; ajout du 14/12) : titres de la semaine FASTEST, RICHEST, BEST THIEF (AWARD au
 	-- n° 1, jusqu'au lundi 00:00 UTC ; DataStore AdminWeeklyTitles_v1 à l'UserId) et GIVE TITLE pour toujours (champ TitlesGranted
 	-- du profil) ; AdminTitlesService, PlayerTitleService, Config/Titles. Sauvegardes : éteint en PROD jusqu'au test humain (C2) ;
@@ -3878,14 +3878,14 @@ local Features = {
 	-- humain) ; false = rien ne s'ouvre seul, rien n'est écrit dans le profil, exactement comme avant.
 	StarterPackAuto = false,
 	-- L-467 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	StarterPackAutoDev = true,
+	StarterPackAutoDev = false,
 	-- L-467 (8 ; Cantin 15/12 tard) : une offre ouverte seule à la fois (Shared/AutoOffer) : au moins AutoOffer.Gap (180) s entre
 	-- deux ouvertures automatiques, et le Starter Pack avant le Free Gift quand les deux attendent (FreeGiftAutoOpen,
 	-- RewardsController ; StarterPackOfferController). Client seulement, lu à chaque tour. Éteint en PROD (C2) ; false = chaque
 	-- offre suit sa seule garde, exactement comme avant.
 	AutoOfferQueue = false,
 	-- L-467 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	AutoOfferQueueDev = true,
+	AutoOfferQueueDev = false,
 	-- L-467 partie 1 (Cantin 15/12 tard : « 5 produits +1 LEVEL, 19 à 299 R$ ») : bouton Robux « +1 LEVEL » sur le panneau du
 	-- tapis (RobuxButton, UpgradeController), chez le propriétaire, hors tuto, sous le niveau max et quand le produit du palier
 	-- existe ; le clic demande la fenêtre d'achat au serveur (remote PromptLevelSkip), qui choisit le palier selon le niveau
@@ -4172,7 +4172,7 @@ local Features = {
 	-- boutique. Éteint en PROD (C2) ; false = les deux boucles écrivent les mêmes rayons, exactement comme avant.
 	RobuxShopRaysOwner = false,
 	-- Lot D : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	RobuxShopRaysOwnerDev = true,
+	RobuxShopRaysOwnerDev = false,
 	-- Lot D (F-047) : FeedbackController attend l'écran UI_Feedback de Clément : le repli gris construit au démarrage est
 	-- détruit et l'écran de Clément branché dès qu'il arrive dans le PlayerGui (ChildAdded ; aussi un écran recopié à la
 	-- réapparition). Lu au démarrage. Éteint en PROD (C2) ; false = le repli reste branché pour la session, comme avant.
@@ -4244,7 +4244,7 @@ local Features = {
 	-- false = exactement comme avant.
 	RobuxShopV26Fixes1612 = false,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	RobuxShopV26Fixes1612Dev = true,
+	RobuxShopV26Fixes1612Dev = false,
 	-- Cantin 16/12 (« l'animation de Clément, il faut qu'elle soit la même dans toutes les ouvertures de boîte […] sauf les
 	-- camions qui drop, les vans blindés et le Fortune Vault ») : le film v22b de Clément (UnboxCinemaV22, ShelfOpen/CinemaV22
 	-- jamais modifié) joue aussi pour les ouvertures sans magasin : caisse exclusive et ses lots, colis offerts des récompenses
