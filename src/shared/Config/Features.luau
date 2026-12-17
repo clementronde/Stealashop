@@ -4423,6 +4423,15 @@ local Features = {
 	-- Cantin ; false = comme avant (chaque écran pour lui, MaxQueue = 4 pour les annonces).
 	TopAnnounceQueue = false,
 	TopAnnounceQueueDev = true,
+	-- L-953, lot D (Clément 17/12, film d'ouverture V29 ; ShelfOpen/CinemaV29Scene, ShelfOpen/V29/Rendu importé tel quel) :
+	-- chez l'ouvreur d'un colis de rayon de magasin, le film V29 de Clément à la place du film v22b, avec le résultat du
+	-- serveur (objet, poids, mutation, cote, Index de la zone, colis de la zone, échelle de portage) et les 25 sons du kit
+	-- arcade. S'appuie sur UnboxCinemaV22 (mêmes entrées, mêmes exceptions : tuto, sans magasin, sans plan) ; film
+	-- impossible (objet hors de l'Index de sa zone, modèle ou son absent…) : la v22b. Visuel seulement : tirage, taille de
+	-- portage, argent et profils inchangés. Lu au début de chaque ouverture. Coupé : la v22b d'aujourd'hui, exactement.
+	UnboxV29 = false,
+	-- Cantin 17/12 soir : coupé aussi dans le jeu DEV (version candidate) jusqu'après la publication du DEV de référence.
+	UnboxV29Dev = false,
 }
 
 export type Features = typeof(Features)
