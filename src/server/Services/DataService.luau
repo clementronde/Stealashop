@@ -7,7 +7,8 @@
 -- n'est actif que sur un seul serveur à la fois, ce qui empêche toute duplication.
 -- Aucune donnée ne vient du client : ce service n'a aucun remote.
 -- L-911 (Features.PreRollWait / PreRollWaitDev, Shared/PreRoll) : allumé, un joueur encore devant la pub de chargement
--- (Player.Presence pas Connected) n'a son profil ouvert qu'à Connected (au plus PreRoll.MaxWait s, puis quand même).
+-- (Player.Presence pas Connected) voit son profil chargé pendant la pub (PREROLL-1712) mais donné au jeu (Get, OnProfileLoaded)
+-- seulement à Connected (au plus PreRoll.MaxWait s depuis l'arrivée, puis quand même) : awaitPreRoll.
 --
 -- API (côté serveur uniquement) :
 --   DataService.Get(player) -> Data?
@@ -1045,37 +1046,35 @@ local function runReleasing(player: Player, profile: StoreProfile)
 	end
 end
 
+-- L-911 puis PREROLL-1712 (Cantin 17/12, recommandation Roblox du 14/12 : le jeu se charge derrière la pub ; Features.PreRollWait
+-- / PreRollWaitDev, Shared/PreRoll) : le profil est chargé, migré et complété PENDANT la pub de chargement, mais n'est donné au
+-- jeu (profiles[player], OnProfileLoaded, attribut ProfileLoaded) qu'à Player.Presence = Connected. D'ici là Get(player) rend
+-- nil : ni parcelle (rien à voler), ni revenus, ni tapis, ni tuto, ni minuteurs, ni écriture du départ. Secours : au plus
+-- PreRoll.MaxWait s depuis l'arrivée (signal de fin de pub qui ne vient jamais), jamais d'attente de plus quand Connected vient.
+-- Rend true si le joueur est toujours là. Coupé : rien n'est lu, aucune attente, comme avant. Une erreur (module absent ou cassé)
+-- donne le profil au jeu quand même, jamais un chargement bloqué pour toujours.
+local function awaitPreRoll(player: Player, arrived: number): boolean
+	local waitedOk, presence, waited = pcall(function(): (string, number)
+		local PreRoll = require(ReplicatedStorage.Shared.PreRoll) :: any
+		return PreRoll.WaitConnected(player, math.max(0, PreRoll.MaxWait - (os.clock() - arrived)))
+	end)
+	if not waitedOk then
+		warn(`[DataService] {player.Name} : attente de la pub de chargement en erreur ({presence}), profil chargé quand même`)
+	elseif presence == "Timeout" then
+		warn(`[DataService] {player.Name} : toujours pas Connected après {math.floor(os.clock() - arrived)} s (pub de chargement ?), profil chargé quand même`)
+	elseif presence == "Connected" and waited > 0 then
+		print(`[DataService] {player.Name} : pub de chargement finie après {string.format("%.1f", os.clock() - arrived)} s, profil déjà chargé`)
+	end
+	return player.Parent == Players
+end
+
 local function loadProfile(player: Player)
 	if store == nil or loading[player] or profiles[player] then
 		return
 	end
 	local activeStore = store :: Store
 	loading[player] = true
-	-- L-911 (Features.PreRollWait / PreRollWaitDev, Shared/PreRoll) : joueur encore devant la pub de chargement (Player.Presence
-	-- pas Connected) : la session n'est ouverte qu'à Connected, au plus PreRoll.MaxWait s (puis quand même) ; parti avant : rien.
-	-- Rien ne part donc contre lui ni pour lui pendant la pub (parcelle, revenus, tapis, tuto, minuteurs : tous suivent le
-	-- profil chargé). Coupé : rien n'est lu, aucune attente, comme avant. Relecture du 15/12 : attente dans un pcall ; une erreur
-	-- (module absent ou cassé) charge le profil quand même, jamais un chargement bloqué pour toujours.
-	do
-		local waitedOk, presence, waited = pcall(function(): (string, number)
-			local PreRoll = require(ReplicatedStorage.Shared.PreRoll) :: any
-			return PreRoll.WaitConnected(player)
-		end)
-		if not waitedOk then
-			warn(`[DataService] {player.Name} : attente de la pub de chargement en erreur ({presence}), profil chargé quand même`)
-			if player.Parent ~= Players then
-				loading[player] = nil
-				return
-			end
-		elseif presence == "Gone" then
-			loading[player] = nil
-			return
-		elseif presence == "Timeout" then
-			warn(`[DataService] {player.Name} : toujours pas Connected après {math.floor(waited)} s (pub de chargement ?), profil chargé quand même`)
-		elseif presence == "Connected" and waited > 0 then
-			print(`[DataService] {player.Name} : pub de chargement finie après {string.format("%.1f", waited)} s, profil chargé`)
-		end
-	end
+	local arrived = os.clock() -- PREROLL-1712 : le délai de secours de la pub de chargement compte depuis l'arrivée
 	local key = `Player_{player.UserId}`
 
 	local ok, result = pcall(function(): StoreProfile?
@@ -1211,6 +1210,17 @@ local function loadProfile(player: Player)
 			kick(player, MESSAGES.SessionEnded)
 		end
 	end)
+
+	-- PREROLL-1712 (awaitPreRoll) : profil prêt, donné au jeu seulement à la fin de la pub. Parti pendant la pub : la session
+	-- se ferme sur la sauvegarde chargée (jamais un profil vide), sans écriture du départ ; session reprise par un autre
+	-- serveur pendant la pub : OnSessionEnd l'a déjà expulsé. loading garde le joueur d'un second chargement d'ici là.
+	loading[player] = true
+	local stays = awaitPreRoll(player, arrived)
+	loading[player] = nil
+	if not stays or not profile:IsActive() then
+		profile:EndSession()
+		return
+	end
 
 	profiles[player] = profile
 	joinedAt[player] = os.time()

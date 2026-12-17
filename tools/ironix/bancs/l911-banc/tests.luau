@@ -262,8 +262,8 @@ if LIVE then
 end
 
 ---------------------------------------------------------------- 4. pub de chargement (Presence)
--- Régressions attrapées : profil (donc parcelle, revenus, tapis, tuto, minuteurs) ouvert pendant la pub de chargement ;
--- attente sans fin ; session ouverte pour un joueur parti ; temps de jeu compté pendant la pub ; coupé, une attente.
+-- Régressions attrapées : profil (donc parcelle, revenus, tapis, tuto, minuteurs) donné au jeu pendant la pub de chargement ;
+-- attente sans fin ; session restée ouverte pour un joueur parti ; temps de jeu compté pendant la pub ; coupé, une attente.
 section("4 pub de chargement")
 local function joinWaiting(name, userId)
 	PRESET_PROFILES[`Player_{userId}`] = newProfile8()
@@ -275,11 +275,13 @@ local function joinWaiting(name, userId)
 	advance(0.3)
 	return player
 end
-check(PreRoll.MaxWait == 120, `attente au plus 120 s ({PreRoll.MaxWait})`)
+-- PREROLL-1712 (Cantin 17/12, copie .avant-preroll1712) : secours 30 s (était 120) ; le profil se charge pendant la pub
+-- (session ouverte) mais n'est donné au jeu qu'à Connected ; un joueur parti pendant la pub voit sa session refermée.
+check(PreRoll.MaxWait == 30, `attente au plus 30 s ({PreRoll.MaxWait})`)
 local pia = joinWaiting("Pia", 92)
 advance(20)
 if SWITCH then
-	check(DS.Get(pia) == nil and SESSIONS["Player_92"] == nil, "pendant la pub : aucune session ouverte")
+	check(DS.Get(pia) == nil and SESSIONS["Player_92"] ~= nil and SESSIONS["Player_92"].active == true, "pendant la pub : profil chargé (session ouverte) mais pas donné au jeu")
 	check(pia:GetAttribute("PlotIndex") == nil, "pendant la pub : aucune parcelle (rien à voler)")
 	pia.Presence = "Enum.PlayerPresence.Connected"
 	advance(1)
@@ -301,10 +303,10 @@ else
 end
 local tom = joinWaiting("Tom", 93)
 if SWITCH then
-	advance(118)
-	check(DS.Get(tom) == nil, "toujours devant la pub à 118 s : pas de profil")
+	advance(28)
+	check(DS.Get(tom) == nil, "toujours devant la pub à 28 s : pas de profil")
 	advance(3)
-	check(DS.Get(tom) ~= nil and logHas("toujours pas Connected", "WARN", "server"), "au bout de 120 s : profil chargé quand même, avertissement")
+	check(DS.Get(tom) ~= nil and logHas("toujours pas Connected", "WARN", "server"), "au bout de 30 s : profil chargé quand même, avertissement")
 else
 	advance(1)
 	check(DS.Get(tom) ~= nil, "coupé : profil chargé tout de suite")
@@ -315,7 +317,7 @@ advance(2)
 leave(gus)
 advance(2)
 if SWITCH then
-	check(SESSIONS["Player_94"] == nil, "parti pendant la pub : aucune session ouverte")
+	check(SESSIONS["Player_94"] ~= nil and SESSIONS["Player_94"].active == false and DS.Get(gus) == nil, "parti pendant la pub : session refermée, jamais donné au jeu")
 end
 check(DS.Get(ann) ~= nil, "Ann (Presence illisible : nil) chargée tout de suite")
 -- Relecture du 15/12 : une erreur dans l'attente (module cassé) ne bloque jamais le chargement.

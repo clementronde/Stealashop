@@ -4,12 +4,14 @@
 -- Shared/LiveFeatures sur le faux Roblox d'a53 (montage du banc l911), copie du DEV de référence vue PROD
 -- (ref1712-commun/config.sh prod : PreRollWait allumé, jeu hors DEV). Le banc l911 garde ses cas (pub en cours, Connected,
 -- 120 s, parti, Presence nil, attente en erreur) ; ici, les cas d'échec qui lui manquent, en vue PROD.
---   P0 réglages : interrupteur allumé en vue PROD, attente au plus 120 s, écran de chargement du client au plus 45 s ;
+-- PREROLL-1712 (Cantin 17/12, copie .avant-preroll1712) : secours ramené de 120 à 30 s depuis l'arrivée ; P0, P4 et P5
+-- suivent (118/121 s → 28/31 s, Connected à 130 s → 40 s). Profil chargé pendant la pub : banc preroll1712.
+--   P0 réglages : interrupteur allumé en vue PROD, attente au plus 30 s, écran de chargement du client au plus 45 s ;
 --   P1 pub refusée ou indisponible (joueur Connected dès l'arrivée) : profil et parcelle tout de suite, aucun avertissement ;
 --   P2 Presence absente (nil) : tout de suite ;
 --   P3 lecture de Presence en erreur (Enum.PlayerPresence illisible) : tout de suite ;
---   P4 pub en échec, jamais Connected : profil chargé à 120 s au plus, avertissement, jamais avant 118 s ni après 121 s ;
---   P5 pub trop longue (Connected à 130 s) : chargé à 120 s, une seule session, rien de rechargé à Connected ;
+--   P4 pub en échec, jamais Connected : profil chargé à 30 s au plus, avertissement, jamais avant 28 s ni après 31 s ;
+--   P5 pub trop longue (Connected à 40 s) : chargé à 30 s, une seule session, rien de rechargé à Connected ;
 --   P6 parti pendant la pub, revenu (même compte, Connected) : chargé tout de suite (aucun état d'attente resté) ;
 --   P7 un joueur bloqué devant la pub ne retarde jamais un autre (chargé tout de suite).
 -- Attentes en littéraux.
@@ -32,7 +34,7 @@ local function loaded(p)
 end
 section("P0 réglages")
 check(Features.PreRollWait == true and PreRoll.On() == true, "P0 vue PROD de référence : PreRollWait allumé, PreRoll.On() vrai hors du jeu DEV")
-check(PreRoll.MaxWait == 120, `P0 attente au plus 120 s ({PreRoll.MaxWait})`)
+check(PreRoll.MaxWait == 30, `P0 attente au plus 30 s ({PreRoll.MaxWait})`)
 check(string.find(SOURCES["first/LoadingConfig.luau"] or "", "\tMaxWait = 45, ", 1, true) ~= nil, "P0 écran de chargement du client : on entre au plus tard à 45 s (LoadingConfig.MaxWait), profil chargé ou non")
 
 section("P1 pub refusée ou indisponible")
@@ -64,7 +66,7 @@ end
 section("P4 pub en échec, jamais Connected")
 local t0 = now()
 local otto = arrive("Otto", 204, "Enum.PlayerPresence.Loading")
-advance(117.5)
+advance(27.5)
 check(DS.Get(otto) == nil, `P4 à {string.format("%.1f", now() - t0)} s : pas encore de profil (pub toujours affichée)`)
 local loadedAt = nil
 for _ = 1, 40 do
@@ -74,14 +76,14 @@ for _ = 1, 40 do
 		break
 	end
 end
-check(loadedAt ~= nil and loadedAt >= 118 and loadedAt <= 121, `P4 profil et parcelle chargés quand même à {tostring(loadedAt and string.format("%.1f", loadedAt))} s (entre 118 et 121)`)
+check(loadedAt ~= nil and loadedAt >= 28 and loadedAt <= 31, `P4 profil et parcelle chargés quand même à {tostring(loadedAt and string.format("%.1f", loadedAt))} s (entre 28 et 31)`)
 check(logHas("toujours pas Connected", "WARN", "server"), "P4 avertissement « toujours pas Connected »")
 leave(otto)
 
 section("P5 pub trop longue")
 local t1 = now()
 local lea = arrive("Lea", 205, "Enum.PlayerPresence.Loading")
-advance(121)
+advance(31)
 check(loaded(lea), `P5 à {string.format("%.0f", now() - t1)} s : chargé sans attendre la fin de la pub`)
 local first = DS.Get(lea)
 advance(9)
