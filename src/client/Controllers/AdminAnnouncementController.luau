@@ -539,7 +539,8 @@ end
 -- Cantin 17/12 (Features.TopAnnounceQueue / …Dev ; Controllers/UI/TopSlot) : l'emplacement du haut, partagé avec les annonces
 -- (UI_Announce) et le ruban des boosts ; nil coupé ou module absent (comme avant).
 local function topSlot(): any
-	local folder = script.Parent:FindFirstChild("UI")
+	local parent = script.Parent -- absent d'un faux arbre de banc : coupé
+	local folder = if parent then parent:FindFirstChild("UI") else nil
 	local module = if folder then folder:FindFirstChild("TopSlot") else nil
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil

@@ -174,7 +174,8 @@ end
 
 -- Cantin 17/12 : la file du haut (Controllers/UI/TopSlot) si Features.TopAnnounceQueue (ou …Dev en DEV) ; nil sinon.
 local function topSlot(): any
-	local ui = script.Parent:FindFirstChild("UI")
+	local parent = script.Parent -- absent d'un faux arbre de banc : coupé
+	local ui = if parent then parent:FindFirstChild("UI") else nil
 	local module = if ui then ui:FindFirstChild("TopSlot") else nil
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil

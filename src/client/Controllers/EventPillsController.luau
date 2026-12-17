@@ -776,7 +776,8 @@ end
 -- Cantin 17/12 (Features.TopAnnounceQueue / …Dev ; Controllers/UI/TopSlot) : le ruban passe par la file du haut, partagée
 -- avec les annonces (UI_Announce) et les annonces des admins ; nil coupé ou module absent (comme avant).
 local function topSlot(): any
-	local folder = script.Parent:FindFirstChild("UI")
+	local parent = script.Parent -- absent d'un faux arbre de banc : coupé
+	local folder = if parent then parent:FindFirstChild("UI") else nil
 	local module = if folder then folder:FindFirstChild("TopSlot") else nil
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil
