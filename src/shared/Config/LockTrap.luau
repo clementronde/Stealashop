@@ -4,8 +4,8 @@
 -- LockTrapController (client : compteur du haut de l'écran).
 --
 -- Règle : le propriétaire verrouille sa boutique (tout verrou : attribut LockedUntil de la parcelle) avec au moins un
--- autre joueur dedans → piège de Duration s pour ceux-là (« 30 secondes tout court », quelle que soit la durée du verrou) :
--- ni sortie ni entrée. Ensuite ils sortent à pied en fonçant dans une vitre (les murs invisibles de la boutique les
+-- autre joueur dedans → piège de Duration s pour ceux-là (quelle que soit la durée du verrou) : ni sortie ni entrée ; dedans,
+-- l'intrus garde ses actions (vol au présentoir ou au sol, portage, coups : PvPService, Cantin 17/12). Ensuite ils sortent à pied en fonçant dans une vitre (les murs invisibles de la boutique les
 -- laissent passer, eux seuls, de l'intérieur vers l'extérieur ; la vitre éclate : effet de GlassThrowService). Le décompte
 -- d'un joueur ne repart jamais tant qu'il n'est pas ressorti : un verrou relancé ne l'enferme pas de nouveau.
 --
@@ -14,8 +14,8 @@
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
 local LockTrap = {
-	-- Durée du piège, en secondes (Cantin : « 30 secondes tout court »).
-	Duration = 30,
+	-- Durée du piège, en secondes (Cantin 17/12 : « au lieu de 30 secondes, ça va être 15 secondes »).
+	Duration = 15,
 	-- Un joueur est « sorti » quand il est à plus de ExitMargin studs hors de la boutique (Shared/ShopInside) : il perd
 	-- alors son droit de traverser (plus de retour). V0 : 3, comme GlassThrow.ClearMargin et ShopGlassExit.ExitMargin.
 	ExitMargin = 3,
@@ -42,7 +42,7 @@ local LockTrap = {
 		Timer = "%ds", -- élément Timer de l'écran de Clément (vide sans décompte)
 	},
 
-	-- Écran de Clément, facultatif (Contract/UI) : ScreenGui UI_LockTrap, TextLabel Message (la phrase) et Timer (« 30s »).
+	-- Écran de Clément, facultatif (Contract/UI) : ScreenGui UI_LockTrap, TextLabel Message (la phrase) et Timer (« 15s »).
 	Screen = "UI_LockTrap",
 	MessageName = "Message",
 	TimerName = "Timer",

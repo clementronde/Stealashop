@@ -145,6 +145,10 @@
 -- sort à pied à travers la vitre ; la fenêtre de vol reste ouverte POUR LUI (Shop.Sealed, Shop.Inside : prise au présentoir
 -- ou au sol, sortie avec l'objet, dépôt) tant qu'il reste dans Bounds (sealedStep : sorti, il perd son droit). De dehors,
 -- il faut recasser la porte (nouvelle casse = nouvelle fenêtre pour tous). Seulement quand la vitre se traverse pour cette boutique (ShopGlassExit.LetsWalkOut).
+-- Cantin 17/12 (mini-jeu du verrou, Features.LockTrapGame / …Dev, accroche KeepsInside) : le verrou ne ferme plus la fenêtre de
+-- vol pour l'intrus qu'il retient dedans : porte refaite par le verrou (onRebuilt) ou boutique déjà « Sealed » au verrou
+-- (sealedStep), il reste dans Shop.Inside et garde ses actions (prise au présentoir ou au sol, portage, sortie par une vitre
+-- avec l'objet, dépôt) tant qu'il est dedans ; de dehors, personne n'entre ni ne vole (Sealed). Coupé : comme avant.
 --
 -- Alerte d'intrusion (vague 33, Cantin, 2026-11-13) : la victime est prévenue dès qu'on casse sa porte
 -- ou qu'on entre chez elle pour voler, plus seulement à la prise d'un objet. Intrus d'une boutique dont
@@ -535,7 +539,8 @@ PvPService.Priority = PRIORITY
 
 -- Mini-jeu du verrou (Cantin 17/12, Features.LockTrapGame / …Dev) : point d'accroche, « non » par défaut (rien ne change).
 -- LockTrapService le remplace : un joueur retenu dans une boutique verrouillée n'est pas sorti devant la porte par les
--- sorties « porte intacte » et « porte reconstruite » (ejectStep, onRebuilt). Le joueur interdit sort toujours.
+-- sorties « porte intacte » et « porte reconstruite » (ejectStep, onRebuilt), et garde son droit de voler (Sealed, Inside :
+-- onRebuilt, sealedStep ; Cantin 17/12). Le joueur interdit sort toujours.
 function PvPService.KeepsInside(_player: Player, _plot: Model): boolean
 	return false
 end
@@ -1125,8 +1130,19 @@ local function countOf(set: { [Player]: boolean }): number
 	return n
 end
 
+-- Cantin 17/12 (mini-jeu du verrou) : ceux de `set` que le verrou retient dans `plot` (PvPService.KeepsInside).
+local function keptOnly(set: { [Player]: boolean }, plot: Model): { [Player]: boolean }
+	for player in table.clone(set) do
+		if not PvPService.KeepsInside(player, plot) then
+			set[player] = nil
+		end
+	end
+	return set
+end
+
 -- Cantin 12/12 : boutique à porte reconstruite avec des intrus restés dedans : un intrus sorti (ou parti) perd son
--- droit (il doit recasser) ; plus personne dedans, ou vitre qui ne se traverse plus (verrou), la fenêtre se ferme.
+-- droit (il doit recasser) ; plus personne dedans, la fenêtre se ferme. Vitre qui ne se traverse plus (verrou) : seuls
+-- ceux que le verrou retient dedans gardent leur droit (Cantin 17/12, KeepsInside ; « non » coupé : fermée comme avant).
 local function sealedStep()
 	for _, shop in table.clone(shops) do
 		local inside = shop.Inside
@@ -1142,7 +1158,7 @@ local function sealedStep()
 		end
 		if next(inside) == nil then
 			closeShop(shop, "plus aucun intrus dedans après la reconstruction")
-		elseif not glassExitWalks(shop.Plot) then
+		elseif not glassExitWalks(shop.Plot) and next(keptOnly(inside, shop.Plot)) == nil then
 			closeShop(shop, "vitre verrouillée après la reconstruction")
 		end
 	end
@@ -1330,7 +1346,9 @@ local function ejectStep()
 		-- Parcelle libre comprise : ses murs et sa porte sont solides pour tous, on y serait enfermé.
 		local owner = PlotService.GetOwner(plot)
 		local windowId = WindowService.GetWindowId(plot)
-		if shops[plot] == nil and windowId ~= nil and not WindowService.IsBroken(windowId) and (intactDoorEject() or ShopInside.Enabled()) and not glassExitWalks(plot) then
+		-- Cantin 17/12 : une boutique « Sealed » (porte refaite) sous verrou est fermée pour qui n'est pas retenu dedans.
+		local open = shops[plot]
+		if (open == nil or open.Sealed == true) and windowId ~= nil and not WindowService.IsBroken(windowId) and (intactDoorEject() or ShopInside.Enabled()) and not glassExitWalks(plot) then
 			for _, player in ejectFrom(plot, owner, notKept(plot)) do
 				notice(player, "NotYourShop", MESSAGES.NotYourShop)
 				log(`{player.Name} sorti de {plot.Name} : porte intacte, ce n'est pas sa boutique`)
@@ -2482,7 +2500,10 @@ local function onRebuilt(_windowId: string, model: Model)
 	if shop then
 		-- Cantin 12/12 (Features.ShopGlassRebuildWithInside) : ceux qui sont encore dedans gardent leur droit de voler
 		-- (présentoir, sol, sortie à travers la vitre, dépôt) tant qu'ils n'en sortent pas ; les autres doivent recasser.
-		local inside = if shop.Victim ~= nil and rebuildsWithInside(model) then insideNow(shop) else nil
+		-- Cantin 17/12 (mini-jeu du verrou) : porte refaite par le verrou : ceux qu'il retient dedans gardent leur droit.
+		local inside = if shop.Victim == nil then nil
+			elseif rebuildsWithInside(model) then insideNow(shop)
+			else keptOnly(insideNow(shop), model)
 		if inside ~= nil and next(inside) ~= nil then
 			shop.Sealed = true
 			shop.Inside = inside

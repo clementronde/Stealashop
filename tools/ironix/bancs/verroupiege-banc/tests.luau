@@ -1,11 +1,13 @@
 --!nocheck
 -- Banc verroupiege (17/12, Cantin : mini-jeu du verrou ; Features.LockTrapGame / LockTrapGameDev).
 -- SCENARIO (posé par run.sh) :
---   on    LockTrapGame = true : piège de 30 s, sortie par les vitres, verrou relancé, fins de situation ;
+--   on    LockTrapGame = true : piège de 15 s (Cantin 17/12 : 30 → 15), l'intrus enfermé vole encore (présentoir, portage,
+--         sortie par une vitre avec l'objet, dépôt), sortie par les vitres, verrou relancé, fins de situation ;
 --   off   LockTrapGame = false, LockTrapGameDev = false : exactement la sortie devant la porte d'avant.
--- Attentes en littéraux (30 s de piège, verrous de 600, 100, 40 et 30 s posés par le banc, textes anglais, noms des groupes
+-- Attentes en littéraux (15 s de piège, verrous de 600, 100, 40 et 30 s posés par le banc, textes anglais, noms des groupes
 -- de collision, hauteur du trou 14,3 = 14 + 0,3). Rien n'est recalculé avec Config/LockTrap.
--- Régressions attrapées : piège à la durée du verrou (600 s) au lieu de 30 ; intrus sorti devant la porte pendant le piège ;
+-- Régressions attrapées : piège à la durée du verrou (600 s) ou à l'ancienne durée (30 s) au lieu de 15 ; intrus enfermé qui ne
+-- peut plus voler (fenêtre de vol fermée par le verrou) ou joueur de dehors qui le peut ; intrus sorti devant la porte pendant le piège ;
 -- murs ouverts avant la fin, ouverts pour un joueur de dehors ou laissés ouverts après la sortie ; vitre qui n'éclate pas, ou
 -- à chaque image, ou depuis dehors ; nouveau piège au verrou relancé ou prolongé ; attributs ou groupes laissés après une
 -- mort, un départ, une fin de verrou, une sortie par un coup, une boutique rendue ; quoi que ce soit de posé interrupteur coupé.
@@ -27,7 +29,7 @@ setFeature("LockTrapGameDev", false)
 for _, name in { "LongLockFactor", "LockPlusFive", "ShopLockFloorButton", "ShopGlassThrow", "LockShopServerRange", "ShopInsideBackWall" } do
 	both(name, false)
 end
-for _, name in { "LockBrokenDoor", "LockNoCooldown", "LockNoGap", "ShopGlassExitThrough" } do
+for _, name in { "LockBrokenDoor", "LockNoCooldown", "LockNoGap", "ShopGlassExitThrough", "ShopGlassRebuildWithInside" } do
 	both(name, true)
 end
 
@@ -169,6 +171,22 @@ local function enter(player, position)
 	end
 	moveTo(player, position)
 end
+-- Prise au présentoir par le vrai remote (étapes Begin et End du maintien, a265), comme l824 : vrai si le joueur porte.
+local function grab(player, slot)
+	standBy(player, plot, slot)
+	local index = plot:GetAttribute("PlotIndex")
+	fireAs(player, "StealItem", index, slot, "Begin")
+	advance(1.0)
+	fireAs(player, "StealItem", index, slot, "End")
+	flush()
+	-- Faux Roblox d'a32 : l'objet porté (pièces neuves) n'a pas de CollisionGroup ; dans Roblox, « Default » (comme plus haut).
+	for _, d in player.Character:GetDescendants() do
+		if d:IsA("BasePart") and d.CollisionGroup == nil then
+			d.CollisionGroup = "Default"
+		end
+	end
+	return CarryService.IsCarrying(player)
+end
 
 section(`configuration (passe {SCENARIO})`)
 check(LockTrapService.IsOn() == ON, `LockTrapService.IsOn() = {tostring(ON)}`)
@@ -183,6 +201,7 @@ if not ON then
 	advance(0.3)
 	check(not WindowService.IsBroken(id), "porte refaite par le verrou")
 	check(not isInside(eve), "Eve sortie devant la porte par le serveur (règle d'avant)")
+	check(plot:GetAttribute("StealOpen") == nil, "fenêtre de vol fermée par le verrou (règle d'avant)")
 	check(#notifies(eve, "door") + #notifies(eve, "shop") > 0, "Eve a reçu le message de sortie d'avant")
 	check(stateOf(eve) == nil and stateOf(ada) == nil, "aucun attribut LockTrapState")
 	check(PvPService.KeepsInside(eve, plot) == false and LockTrapService.Holds(eve, plot) == false, "personne n'est retenu")
@@ -196,8 +215,8 @@ if not ON then
 	check(math.abs(lockLeft() - 568.7) < 1, `le verrou de 600 s continue (reste {lockLeft()})`)
 else
 	section("textes du compteur (anglais, V0)")
-	local text, timer = Counter.Text("Hunt", 130, 100)
-	check(text == "You have 30 s to hit the thieves in your shop!" and timer == "30s", `propriétaire : « {tostring(text)} », « {timer} »`)
+	local text, timer = Counter.Text("Hunt", 115, 100)
+	check(text == "You have 15 s to hit the thieves in your shop!" and timer == "15s", `propriétaire : « {tostring(text)} », « {timer} »`)
 	text, timer = Counter.Text("Trapped", 112.2, 100)
 	check(text == "Locked in! Escape in 13 s" and timer == "13s", `enfermé, 12,2 s restantes arrondies au-dessus : « {tostring(text)} »`)
 	text, timer = Counter.Text("Escape", nil, 100)
@@ -218,7 +237,7 @@ else
 	waitUnlocked()
 	check(plot:GetAttribute("LockedUntil") == nil, "verrou fini")
 
-	section("verrou de 10 min avec Eve dedans : piège de 30 s")
+	section("verrou de 10 min avec Eve dedans : piège de 15 s")
 	enter(eve, S.center)
 	advance(0.3)
 	local t0 = lock(600)
@@ -227,7 +246,7 @@ else
 	check(at(eve, S.center), "Eve n'a pas été sortie devant la porte : toujours au centre")
 	local state, endsAt = stateOf(eve)
 	check(state == "Trapped", `Eve : état « Trapped » (trouvé {tostring(state)})`)
-	check(type(endsAt) == "number" and math.abs(endsAt - t0 - 30) < 0.05, `Eve : fin du piège 30 s après le verrou, pas 600 (trouvé {tostring(endsAt and endsAt - t0)})`)
+	check(type(endsAt) == "number" and math.abs(endsAt - t0 - 15) < 0.05, `Eve : fin du piège 15 s après le verrou, pas 600 ni 30 (trouvé {tostring(endsAt and endsAt - t0)})`)
 	local ownerState, ownerEnds = stateOf(ada)
 	check(ownerState == "Hunt" and ownerEnds == endsAt, `Ada : état « Hunt », même fin (trouvé {tostring(ownerState)})`)
 	check(math.abs(lockLeft() - 599.8) < 0.2, `le verrou, lui, dure 600 s (reste {lockLeft()})`)
@@ -244,24 +263,37 @@ else
 	moveTo(bob, S.center) -- un joueur de dehors posé dedans (triche) : le serveur le ressort, comme avant
 	advance(0.3)
 	check(not isInside(bob) and stateOf(bob) == nil, "Bob, entré pendant le piège : ressorti par le serveur, aucun état")
-	advanceUntil(t0 + 10.5)
-	check(Counter.GetState().Text == "Locked in! Escape in 20 s", `compteur d'Eve à 10,5 s : « {tostring(Counter.GetState().Text)} »`)
-	local label = eve.PlayerGui:FindFirstChild("LockTrapV0") and eve.PlayerGui.LockTrapV0:FindFirstChild("Message")
-	check(label ~= nil and label.Text == "Locked in! Escape in 20 s", "ligne de repli posée dans le PlayerGui d'Eve")
-	check(label ~= nil and label.Position.Y.Scale > 0.15, "repli sous le haut de l'écran (annonces)")
-	advanceUntil(t0 + 29.5)
-	state = stateOf(eve)
-	check(state == "Trapped" and isInside(eve), "à 29,5 s : toujours enfermée")
-	check(groupsOf(eve.Character) == "Default", "à 29,5 s : murs toujours solides pour elle")
 
-	section("à 30 s : sortie par les vitres")
-	advanceUntil(t0 + 30.3)
+	section("pendant le piège : Eve, enfermée, vole encore ; Bob, de dehors, jamais")
+	local adaData = DataService.Get(ada)
+	check(PvPService.KeepsInside(eve, plot) == true, "Eve retenue pendant sa prise")
+	check(grab(eve, 1) == true, "Eve, enfermée, prend la Canette de soda sur le présentoir 1 d'Ada")
+	check(PvPService.IsThiefOf(eve, ada) and CarryService.IsCarrying(eve), "Eve porte l'objet volé (vol en cours chez Ada)")
+	check(adaData.Display["1"] == "v-soda", "l'objet reste tenu chez Ada jusqu'au dépôt (règle d'aujourd'hui)")
+	check(isInside(eve) and stateOf(eve) == "Trapped", "Eve toujours dedans, toujours enfermée")
+	check(grab(bob, 2) == false and not PvPService.IsThiefOf(bob, ada), "Bob, posé dedans (triche) : sa prise au présentoir 2 est refusée")
+	check(adaData.Display["2"] == "v-chips", "présentoir 2 intact")
+	advance(0.3)
+	check(not isInside(bob), "Bob ressorti par le serveur")
+
+	advanceUntil(t0 + 5.5)
+	check(Counter.GetState().Text == "Locked in! Escape in 10 s", `compteur d'Eve à 5,5 s : « {tostring(Counter.GetState().Text)} »`)
+	local label = eve.PlayerGui:FindFirstChild("LockTrapV0") and eve.PlayerGui.LockTrapV0:FindFirstChild("Message")
+	check(label ~= nil and label.Text == "Locked in! Escape in 10 s", "ligne de repli posée dans le PlayerGui d'Eve")
+	check(label ~= nil and label.Position.Y.Scale > 0.15, "repli sous le haut de l'écran (annonces)")
+	advanceUntil(t0 + 14.5)
+	state = stateOf(eve)
+	check(state == "Trapped" and isInside(eve), "à 14,5 s : toujours enfermée")
+	check(groupsOf(eve.Character) == "Default", "à 14,5 s : murs toujours solides pour elle")
+
+	section("à 15 s : sortie par les vitres, l'objet volé en main")
+	advanceUntil(t0 + 15.3)
 	state, endsAt = stateOf(eve)
 	check(state == "Escape" and endsAt == nil, `Eve : état « Escape » (trouvé {tostring(state)})`)
 	ownerState = stateOf(ada)
 	check(ownerState == "Escaping", `Ada : état « Escaping » (trouvé {tostring(ownerState)})`)
 	check(Counter.GetState().Text == "Smash through a window to escape!", `compteur d'Eve : « {tostring(Counter.GetState().Text)} »`)
-	check(math.abs(lockLeft() - 569.7) < 0.2, `le verrou continue (reste {lockLeft()})`)
+	check(math.abs(lockLeft() - 584.7) < 0.2, `le verrou continue (reste {lockLeft()})`)
 	check(groupsOf(eve.Character) == "GlassThrown", `Eve : toutes ses pièces dans GlassThrown (trouvé {groupsOf(eve.Character)})`)
 	check(groupsOf(plot:FindFirstChild("PlotBarrier")) == "GlassThrowBarrier", `murs de la boutique d'Ada dans GlassThrowBarrier (trouvé {groupsOf(plot:FindFirstChild("PlotBarrier"))})`)
 	check(Physics:CollisionGroupsAreCollidable("GlassThrown", "GlassThrowBarrier") == false, "Eve ne heurte plus ces murs")
@@ -287,6 +319,26 @@ else
 	check(groupsOf(eve.Character) == "Default", "Eve dehors : pièces rendues au groupe Default (les murs l'arrêtent de nouveau)")
 	check(groupsOf(plot:FindFirstChild("PlotBarrier")) == "Default", "murs rendus au groupe Default")
 	check(Counter.GetState().Text == nil and eve.PlayerGui:FindFirstChild("LockTrapV0") == nil, "compteur d'Eve retiré")
+	check(PvPService.IsThiefOf(eve, ada) and CarryService.IsCarrying(eve), "Eve dehors porte toujours l'objet volé (vol en cours, règles d'aujourd'hui)")
+	walkTo(eve, P(-37, 3, -46)) -- devant la boutique, par le côté
+	walkTo(eve, S.outside)
+	local H = refsOfShop(shopOf(eve))
+	walkTo(eve, HUB_CENTER)
+	walkTo(eve, H.outside)
+	walkTo(eve, Vector3.new(H.door.X, 3, H.door.Z) - H.front * 3)
+	walkTo(eve, H.center)
+	advance(0.3)
+	check(PvPService.GetTheft(eve) == nil and not CarryService.IsCarrying(eve), "Eve a déposé l'objet chez elle")
+	check(adaData.Display["1"] == nil and adaData.Items["v-soda"] == nil, "l'objet a quitté le profil d'Ada")
+	local eveHas = false
+	for _, entry in DataService.Get(eve).Items do
+		if entry.Id == "Z1_CanetteDeSoda" then
+			eveHas = true
+		end
+	end
+	check(eveHas, "la Canette de soda est dans le profil d'Eve")
+	moveTo(eve, P(-37, 3, 0))
+	advance(0.3)
 
 	section("jamais dans l'autre sens")
 	walkTo(eve, P(-33, 3, 0)) -- revient contre la vitre, de dehors
@@ -306,13 +358,13 @@ else
 	local t1 = lock(30)
 	advance(0.2)
 	local danState, danEnds = stateOf(dan)
-	check(danState == "Trapped" and math.abs(danEnds - t1 - 30) < 0.05, "Dan, à l'étage : enfermé 30 s")
+	check(danState == "Trapped" and math.abs(danEnds - t1 - 15) < 0.05, "Dan, à l'étage : enfermé 15 s")
 	lock(30) -- prolongé pendant le piège : 60 s de verrou
 	advance(0.2)
 	check(select(2, stateOf(dan)) == danEnds, "verrou prolongé : la fin du piège de Dan ne bouge pas")
 	check(math.abs(lockLeft() - 59.6) < 0.2, `verrou de 60 s (reste {lockLeft()})`)
-	advanceUntil(t1 + 30.3)
-	check(stateOf(dan) == "Escape" and groupsOf(dan.Character) == "GlassThrown", "à 30 s : Dan peut sortir, verrou encore posé")
+	advanceUntil(t1 + 15.3)
+	check(stateOf(dan) == "Escape" and groupsOf(dan.Character) == "GlassThrown", "à 15 s : Dan peut sortir, verrou encore posé")
 	for round = 1, 3 do
 		waitUnlocked()
 		check(plot:GetAttribute("LockedUntil") == nil and stateOf(dan) == nil and stateOf(ada) == nil, `tour {round} : verrou fini, plus d'état chez Dan ni chez Ada`)
@@ -344,6 +396,40 @@ else
 	check(not isInside(dan) and stateOf(dan) == nil and groupsOf(dan.Character) == "Default", "Dan dehors : état et groupe retirés")
 	check(groupsOf(plot:FindFirstChild("PlotBarrier")) == "Default", "murs rendus")
 
+	section("porte déjà refaite avec Fay dedans (Sealed), puis verrou : Fay vole encore")
+	waitUnlocked()
+	enter(fay, S.center)
+	advance(0.3)
+	check(WindowService.Rebuild(id) == true, "porte refaite avec Fay dedans, sans verrou (ShopGlassRebuildWithInside)")
+	advance(0.3)
+	check(plot:GetAttribute("StealOpen") == true and isInside(fay), "Fay dedans, fenêtre de vol ouverte pour elle (Sealed)")
+	local t3 = lock(40)
+	advance(0.3)
+	check(stateOf(fay) == "Trapped" and math.abs(select(2, stateOf(fay)) - t3 - 15) < 0.05, "verrou porte intacte : Fay enfermée 15 s")
+	check(plot:GetAttribute("StealOpen") == true, "le verrou ne ferme pas la fenêtre de vol de Fay (avant : fermée)")
+	check(grab(fay, 2) == true and PvPService.IsThiefOf(fay, ada), "Fay, enfermée, prend le Paquet de chips (présentoir 2)")
+	check(grab(bob, 4) == false and not PvPService.IsThiefOf(bob, ada), "Bob, posé dedans (triche) : prise refusée")
+	advance(0.3)
+	check(not isInside(bob), "Bob ressorti par le serveur")
+	advanceUntil(t3 + 15.3)
+	check(stateOf(fay) == "Escape" and CarryService.IsCarrying(fay), "à 15 s : Fay peut sortir, l'objet en main")
+	walkTo(fay, P(37, 3, 0))
+	advance(0.3)
+	check(not isInside(fay) and PvPService.IsThiefOf(fay, ada), "Fay sortie par la vitre de droite avec l'objet")
+	advance(0.3)
+	check(plot:GetAttribute("StealOpen") == nil, "plus personne de retenu dedans : fenêtre de vol fermée")
+	walkTo(fay, P(37, 3, -46))
+	walkTo(fay, S.outside)
+	local F = refsOfShop(shopOf(fay))
+	walkTo(fay, HUB_CENTER)
+	walkTo(fay, F.outside)
+	walkTo(fay, Vector3.new(F.door.X, 3, F.door.Z) - F.front * 3)
+	walkTo(fay, F.center)
+	advance(0.3)
+	check(PvPService.GetTheft(fay) == nil and DataService.Get(ada).Display["2"] == nil, "Fay a déposé le Paquet de chips chez elle")
+	moveTo(fay, S.outside)
+	advance(0.3)
+
 	section("mort, départ, fin du verrou, coup, boutique rendue")
 	waitUnlocked()
 	enter(eve, P(-10, 3, 0))
@@ -363,19 +449,19 @@ else
 	leave(dan)
 	advance(0.3)
 	check(LockTrapService.GetState(dan) == nil, "Dan parti : décompte oublié")
-	plot:SetAttribute("LockedUntil", nil) -- le verrou finit avant les 30 s (méga lock retiré, par exemple)
+	plot:SetAttribute("LockedUntil", nil) -- le verrou finit avant les 15 s (méga lock retiré, par exemple)
 	advance(0.3)
-	check(stateOf(bob) == nil and stateOf(fay) == nil and stateOf(ada) == nil, "fin du verrou avant 30 s : plus d'état chez personne")
+	check(stateOf(bob) == nil and stateOf(fay) == nil and stateOf(ada) == nil, "fin du verrou avant 15 s : plus d'état chez personne")
 	check(groupsOf(bob.Character) == "Default" and groupsOf(plot:FindFirstChild("PlotBarrier")) == "Default", "fin du verrou : aucun groupe posé")
 	lock(100)
 	advance(0.2)
-	check(stateOf(bob) == "Trapped" and math.abs(select(2, stateOf(bob)) - t2 - 30) < 0.05, "verrou relancé avant 30 s : le décompte de Bob continue, il ne repart pas")
+	check(stateOf(bob) == "Trapped" and math.abs(select(2, stateOf(bob)) - t2 - 15) < 0.05, "verrou relancé avant 15 s : le décompte de Bob continue, il ne repart pas")
 	check(PvPService.KickOut(plot, bob, "banc verroupiege") == true, "Bob sorti par un coup (défense de boutique)")
 	advance(0.3)
 	check(not isInside(bob) and stateOf(bob) == nil and LockTrapService.GetState(bob) == nil, "Bob dehors : état retiré")
 	check(stateOf(fay) == "Trapped" and stateOf(ada) == "Hunt", "Fay toujours enfermée, Ada « Hunt »")
-	advanceUntil(t2 + 30.3)
-	check(stateOf(fay) == "Escape" and groupsOf(fay.Character) == "GlassThrown", "à 30 s du premier verrou : Fay peut sortir")
+	advanceUntil(t2 + 15.3)
+	check(stateOf(fay) == "Escape" and groupsOf(fay.Character) == "GlassThrown", "à 15 s du premier verrou : Fay peut sortir")
 	leave(ada)
 	advance(0.3)
 	check(fay:GetAttribute("LockTrapState") == nil and LockTrapService.GetState(fay) == nil, "Ada partie (boutique rendue) : état de Fay retiré")

@@ -3,8 +3,8 @@
 -- Compteur du mini-jeu du verrou. Le serveur décide tout (LockTrapService) : il pose sur le joueur local les attributs
 -- LockTrap.StateAttribute (« Trapped », « Escape », « Hunt », « Escaping ») et LockTrap.EndsAtAttribute (heure serveur). Ce
 -- contrôleur n'envoie rien et ne décide rien : il écrit la phrase et les secondes restantes.
---   Hunt (propriétaire)   « You have 30 s to hit the thieves in your shop! »   décompte en direct
---   Trapped (enfermé)     « Locked in! Escape in 30 s »                        décompte en direct
+--   Hunt (propriétaire)   « You have 15 s to hit the thieves in your shop! »   décompte en direct
+--   Trapped (enfermé)     « Locked in! Escape in 15 s »                        décompte en direct
 --   Escape (enfermé)      « Smash through a window to escape! »
 --   Escaping (propriét.)  « They're escaping! »
 -- Où : l'écran de Clément s'il existe (PlayerGui/UI_LockTrap, TextLabel Message, TextLabel Timer facultatif ; le code n'écrit

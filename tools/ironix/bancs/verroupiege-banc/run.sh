@@ -6,7 +6,7 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 # Banc verroupiege (17/12, Cantin : mini-jeu du verrou, Features.LockTrapGame / LockTrapGameDev) : vrais LockTrapService,
 # GlassThrowService, SkillTreeService, PvPService, WindowService, PlotService… et LockTrapController sur le faux Roblox
 # d'a32 (complété dans tests.luau : groupes de collision), TelemetryService en bouchon.
-#   on      allumé : verrou de 10 min avec un intrus dedans = piège de 30 s (ni sortie ni entrée, compteur chez les deux),
+#   on      allumé : verrou de 10 min avec un intrus dedans = piège de 15 s (ni sortie ni entrée, compteur chez les deux ; l'intrus enfermé vole encore : présentoir, portage, sortie avec l'objet, dépôt ; de dehors, jamais),
 #           puis sortie par les vitres (rez-de-chaussée et étage, vitre qui éclate, jamais dans l'autre sens), verrou
 #           relancé en boucle sans nouveau piège, mort, départ, fin du verrou, verrou sans personne dedans ;
 #   off     coupé : la sortie devant la porte d'avant, aucun attribut, aucun groupe de collision.
