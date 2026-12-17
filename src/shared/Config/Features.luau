@@ -1370,8 +1370,9 @@ local Features = {
 	-- l'objet, le poids et la mutation de SON prochain colis de rayon (StoreHeistService.SetAdminContentOverride, avant
 	-- l'accroche du tuto) ; toute l'ouverture normale se joue. Interrupteur PROD (partout) : false ; false = commande refusée.
 	AdminForceUnbox = false,
-	-- a527 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
-	AdminForceUnboxDev = false,
+	-- a527 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev). Rallumé le 17/12 (mission
+	-- de Cantin « tests prioritaires » : préparer les ouvertures rares avec l'existant, admins seulement).
+	AdminForceUnboxDev = true,
 	-- Cantin (10/12, avant la sortie V1) : panneau admin sûr en PROD (Config/Admin.ProdSafety, AdminService,
 	-- AdminController) : bandeau de contexte dans UI_Admin (environnement dit par le serveur, portée, cible) ; sur un
 	-- serveur PROD (ou simulé : attribut AdminSimulateEnv = "PROD" de ServerScriptService), commandes de test refusées
