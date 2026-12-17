@@ -4349,6 +4349,14 @@ local Features = {
 	OfflineX2 = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	OfflineX2Dev = true,
+	-- L-956 (Clément 17/12) : à l'apparition du tuto (TutorialSpawnSafe, côté sûr de l'arche de la zone 1), la caméra regarde
+	-- vers la vitrine visée, dans le couloir, dos à la zone sûre (attribut TutorialSpawnLook du personnage posé par
+	-- TutorialService, SpawnCameraController), une seule fois par session ; ni le point d'apparition ni la caméra ensuite ne
+	-- changent. Lu au démarrage du client et à chaque apparition du tuto. Éteint en PROD (décision C2, première minute) ;
+	-- false = caméra laissée à Roblox, comme avant.
+	TutorialSpawnCamera = false,
+	-- Clément 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	TutorialSpawnCameraDev = true,
 }
 
 export type Features = typeof(Features)

@@ -222,6 +222,8 @@
 --     Player, lus par le client (deux erreurs identiques : le geste est démontré), retirés à la fin ;
 --   - Features.TutorialSpawnSafe : PlotService.GetSpawnOverride remplacé (étapes 1 à 3, rien de sécurisé ni d'exposé : côté sûr
 --     de l'arche de la zone 1, tourné vers la vitrine visée, poings en main par ToolService.HoldTool).
+--   - L-956 (Clément 17/12 ; Features.TutorialSpawnCamera) : à cette apparition, attribut TutorialSpawnLook (Vector3, direction
+--     du regard) posé sur le personnage ; SpawnCameraController tourne la caméra vers lui, une fois par session.
 -- Tuto v5 (L-905, Clément 14/12 ; Features.TutorialV5, TutorialV5Dev dans le jeu DEV, avec le v4, relu à chaque contrôle ;
 -- Config/Tutorial.V5). Éteint : le v4 ci-dessus, exactement. Allumé :
 --   - étape 3 : plus de SneakIn (« GO INSIDE ») : la cible va droit au colis (stableBox, sinon la brèche), sans indice ;
@@ -2609,6 +2611,7 @@ end
 
 -- V0 : s après le placement à l'apparition avant de mettre les poings en main (ToolService rend l'outil à l'apparition, defer).
 local SPAWN_FISTS_DELAY = 0.5
+local SPAWN_LOOK_ATTRIBUTE = "TutorialSpawnLook" -- L-956, lu par SpawnCameraController
 
 local function installHooks()
 	StoreHeistService.SetContentOverride(function(player: Player, drawn: StoreHeistService.OverrideInfo): StoreHeistService.OverrideResult?
@@ -2677,6 +2680,11 @@ local function installHooks()
 					end)
 				end
 				milestone(session, "SpawnSafe")
+				-- L-956 : direction du regard pour la caméra du client (SpawnCameraController), vers la vitrine visée.
+				local character = player.Character
+				if look and auditOn("TutorialSpawnCamera") and typeof(character) == "Instance" then
+					character:SetAttribute(SPAWN_LOOK_ATTRIBUTE, look)
+				end
 				return point, look
 			end
 		end

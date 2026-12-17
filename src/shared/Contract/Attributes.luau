@@ -123,6 +123,7 @@ local Attributes = {
 		-- Posé par le code, lu par le client
 		{ Name = "BoxZone", On = "Model d'un colis (tag ShelfBox), posé par le serveur : zone écrite « ZONE N » (a517)", By = "Shared/BoxZoneTag, BoxZoneTagController, RevealController" },
 		{ Name = "BoxModelZone", On = "Model d'un colis (tag ShelfBox), posé par le serveur quand le modèle BOX_Z<n>_<Rareté> de la zone est pris (L-758) : le client reprend le même à l'ouverture", By = "Shared/BoxModel, StoreHeistService, Reveal/Unbox" },
+		{ Name = "TutorialSpawnLook", On = "personnage à l'apparition du tuto (Vector3, direction du regard ; L-956, Features.TutorialSpawnCamera)", By = "TutorialService, SpawnCameraController" },
 		{ Name = "GuardStunned", On = "Player attrapé, pendant l'étourdissement de capture (booléen, GuardService ; seulement Features.NoHitWhenCaught allumé, 29/11)", By = "HitController, ShatterController" },
 	} :: { { Name: string, On: string, By: string } },
 }
