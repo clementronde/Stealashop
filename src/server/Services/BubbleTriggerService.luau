@@ -37,7 +37,13 @@ function BubbleTriggerService.Allowed(): boolean
 	if (Features :: any).BubbleTriggerDev ~= true then
 		return false
 	end
-	return RunService:IsStudio() or GameEnv.IsDev == true
+	if GameEnv.IsDev == true then
+		return true
+	end
+	-- Studio : seulement sur la place du jeu DEV ou une place pas publiée (GameId 0) ; jamais Studio ouvert sur la place PROD,
+	-- TEST ou LAB (accès aux API = vraies sauvegardes).
+	local gameId = GameEnv.GameId
+	return RunService:IsStudio() and (gameId == nil or gameId == 0 or gameId == GameEnv.DevGameId)
 end
 
 local function isAuthorised(player: Player): boolean

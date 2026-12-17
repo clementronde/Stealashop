@@ -26,7 +26,7 @@ Random = {
 }
 
 -- Environnement simulé (relu à chaque appel par le vrai code) ----------------------------------------------------------
-STUDIO, ISDEV, ISDEVLIKE = true, false, false
+STUDIO, ISDEV, ISDEVLIKE, GAMEID = true, false, false, 0
 local FEATURES = { BubbleSevenPaid = true, BubbleTrigger = false, BubbleTriggerDev = true }
 local ADMIN_CFG = { UserIds = { 1 } }
 local GAMEENV = {}
@@ -36,10 +36,15 @@ setmetatable(GAMEENV, {
 			return ISDEV
 		elseif k == "IsDevLike" or k == "IsTest" then
 			return ISDEVLIKE
+		elseif k == "GameId" then
+			return GAMEID
+		elseif k == "DevGameId" then
+			return 10774974820
 		end
 		return nil
 	end,
 })
+GAMEID = 0
 local ADMINS = {}
 local MARKET = {}
 local MONETIZATION = {
@@ -312,6 +317,24 @@ local g, gmsg = command(alice, "/bubble 10")
 check("F9 contrôle : jeu DEV, admin de UserIds, interrupteur allumé : accepté", g == true, gmsg)
 run(0.2)
 check("F10 et la bulle ×10 sort", lastSpawn().mult == 10, lastSpawn().mult)
+
+-- F'. Studio ouvert sur la place PROD, TEST ou LAB : refusé (accès aux API = vraies sauvegardes) ---------------------
+setEnv(true, false, false)
+GAMEID = 10774998269
+refused("F11 Studio sur la place PROD : refusé", alice)
+GAMEID = 10778712931
+refused("F12 Studio sur la place TEST : refusé", alice)
+GAMEID = 10779757060
+refused("F13 Studio sur la place LAB : refusé", alice)
+destroyCommands()
+Trigger.Init()
+check("F14 Studio sur la place LAB : aucune commande créée", textChat:FindFirstChild("BubbleTriggerCommand") == nil)
+GAMEID = 10774974820
+freshSession()
+check("F15 contrôle : Studio sur la place DEV : accepté", (command(alice, "/bubble 10")))
+GAMEID = 0
+freshSession()
+check("F16 contrôle : Studio, place pas publiée (GameId 0) : accepté", (command(alice, "/bubble 10")))
 
 -- G. Commande de chat : création, chemin Triggered, réponse Notify -------------------------------------------------------
 setEnv(true, false, false)
