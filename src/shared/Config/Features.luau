@@ -4528,7 +4528,7 @@ local Features = {
 	-- plafond visibles n'ont pas de collision et la coque solide est invisible, la caméra les traverse. Quand la tête du
 	-- joueur est dans le volume Bounds d'un magasin PNJ, CameraWallController garde aussi la caméra dans ce volume, sauf
 	-- par la vitrine (Shared/CameraWall.BoxExit). Lu au démarrage du client, avec CameraWallFix. false = comme avant.
-	CameraStoreWalls = false,
+	CameraStoreWalls = true, -- 17/12 tard : allumé aussi pour la PROD (Cantin : plus aucune différence DEV / PROD ; la PROD ne change qu'à la publication)
 	CameraStoreWallsDev = true,
 }
 
