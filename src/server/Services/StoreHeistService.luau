@@ -1033,9 +1033,33 @@ StoreHeistService.Pick = (function(): any
 	end)
 	local series: any = if okModule and type(module) == "table" and type(module.Start) == "function" then module else nil
 	local luckRule: any = if okRule and type(rule) == "table" and type(rule.OpenLuck) == "function" then rule else nil
+	local okLive, liveFeatures = pcall(function(): any
+		return require(Shared.LiveFeatures) :: any
+	end)
+	local okSettings, settings = pcall(function(): any
+		return require(Shared.Config.Lockpick) :: any
+	end)
 	return {
 		Module = series,
 		Rule = luckRule,
+		-- L-953 suite QTE (Clément 17/12, V29-QTE/Raccord.md : « le film commence à la sortie du crochetage », le dernier gain
+		-- se lit pendant le retour de la roue ; Cantin 17/12 tard : « le crochetage du colis empiète sur l'animation […] les
+		-- deux se lancent en même temps » ; Features.UnboxV29Qte / UnboxV29QteDev, lu à la fin de chaque série) : secondes
+		-- entre la fin de la série (dernière réussite, raté ou tour sans appui) et le tirage suivi de RevealStarted : le
+		-- temps où la roue de l'ouvreur montre encore son résultat (Config/Lockpick.OnOpen.ResultHold) puis s'efface
+		-- (Skin.FadeTime). Le film part une fois la roue fermée, plus dessous. Repris de la branche OpenPickFilmAfter
+		-- (cb46dfe0, non fusionnée), sous l'interrupteur du candidat. Coupé, ou réglage illisible : 0, tirage tout de suite.
+		FilmHold = function(): number
+			if not (okLive and type(liveFeatures) == "table" and liveFeatures.On("UnboxV29Qte") == true) then
+				return 0
+			end
+			local onOpen: any = if okSettings and type(settings) == "table" then settings.OnOpen else nil
+			local skin: any = if okSettings and type(settings) == "table" then settings.Skin else nil
+			local hold = if type(onOpen) == "table" and type(onOpen.ResultHold) == "number" then onOpen.ResultHold else 0
+			local fade = if type(skin) == "table" and type(skin.FadeTime) == "number" then skin.FadeTime else 0
+			local total = hold + fade
+			return if total == total and total > 0 and total < 10 then total else 0
+		end,
 		On = function(): boolean
 			local pick = StoreHeistService.Pick
 			if pick.Module == nil or pick.Rule == nil then
@@ -4188,7 +4212,17 @@ StoreHeistService.Pick.Wait = function(session: Reveal): any
 		Done = function(hits: number, reason: string)
 			if session.Pick == pick then
 				pick.Hits = hits
-				resume(`série finie, {reason}`)
+				-- L-953 suite QTE : le tirage et le film attendent que la roue ait montré son résultat (FilmHold). Pendant cette
+				-- attente rien ne change (série finie, réussites gardées dans pick.Hits, ouvreur toujours protégé) ; joueur
+				-- parti ou mort, colis retiré, plafond de la série : finishReveal et le filet passent par Resolve, comme avant.
+				local hold = StoreHeistService.Pick.FilmHold()
+				if hold > 0 then
+					task.delay(hold, function()
+						resume(`série finie, {reason}`)
+					end)
+				else
+					resume(`série finie, {reason}`)
+				end
 			end
 		end,
 		-- L-912 : textes de la roue à l'échelle de la zone (« +1.5M LUCK »), juste visuels ; la vraie luck reste base + 1,5

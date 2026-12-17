@@ -35,6 +35,9 @@
 --     « meuble » : sol, murs et plafond jamais), rendus à la fin ; cuts vide (pièces partagées avec la casse F27).
 -- Troisième argument du film (mouvements réduits) : le réglage du joueur (RevealController.reducedMotion).
 --
+-- L-953 suite QTE (Features.UnboxV29Qte / UnboxV29QteDev, avec UnboxV29 ; dossier V29Qte, candidat V29-QTE de Clément importé
+-- tel quel) : Rendu et PartitionArcade du candidat pour le film (QteEnabled, ou Input.Qte après un crochetage V29), avec
+-- PickScale ; PickStart / PickLuck / PickStop : le crochetage de l'ouvreur peint par Rendu.pick. Coupé : dossier V29.
 -- Film impossible (Options → nil et la raison) : RevealController joue la v22b avec le même résultat.
 -- Une lecture : Start pose la première image tout de suite puis avance à chaque RenderStepped (temps écoulé depuis le
 -- départ) ; Stop ferme tout de suite (caméra, champ de vision, écran et scène rendus par le film, idempotent).
@@ -57,10 +60,13 @@ local ItemOdds = require(Shared:WaitForChild("ItemOdds")) :: any
 local ItemWeight = require(Shared:WaitForChild("ItemWeight")) :: any
 local BoxModel = require(Shared:WaitForChild("BoxModel")) :: any
 local Film = require(Shared:WaitForChild("StoreSmash"):WaitForChild("Film")) :: any
+local Lockpick = require(Shared:WaitForChild("Lockpick")) :: any
+local LockpickSettings = require(Config:WaitForChild("Lockpick")) :: any
 
--- Les trois fichiers de Clément (dossier voisin V29) ; absents ou en erreur : nil, pas de film V29.
-local function film(name: string): any
-	local folder = script.Parent:FindFirstChild("V29")
+-- Les fichiers de Clément (dossier voisin V29 ; L-953 suite QTE : V29Qte, son candidat du 17/12, Rendu et PartitionArcade
+-- remplacés ensemble, CadranPC ; Sons reste celui de V29, identique) ; absents ou en erreur : nil, pas de film V29.
+local function film(name: string, folderName: string?): any
+	local folder = script.Parent:FindFirstChild(folderName or "V29")
 	local module = if folder then folder:FindFirstChild(name) else nil
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil
@@ -112,6 +118,14 @@ end
 -- L-953 suite (Features.UnboxV29Tutorial / UnboxV29TutorialDev, lu avec UnboxV29) : le film aussi dans le tuto.
 function CinemaV29Scene.TutorialEnabled(): boolean
 	return featureOn("UnboxV29") and featureOn("UnboxV29Tutorial")
+end
+
+-- L-953 suite QTE (Clément 17/12, tools/clement/ouverture-v29-f27/V29-QTE/Raccord.md ; Features.UnboxV29Qte /
+-- UnboxV29QteDev, lu avec UnboxV29) : le candidat V29-QTE (dossier V29Qte) : crochetage de l'ouvreur peint par Rendu.pick
+-- (PickStart), film qui part de la caisse en l'air à sa taille de fin de crochetage (PickScale), 4 s au moins, roue plus
+-- petite et à droite au clavier (CadranPC, LockpickController). Coupé : le V29 d'avant (dossier V29), exactement.
+function CinemaV29Scene.QteEnabled(): boolean
+	return featureOn("UnboxV29") and featureOn("UnboxV29Qte")
 end
 
 -- Réglage SOUND EFFECTS du joueur (attribut du Player, de 0 à 1) ; absent ou illisible : 1.
@@ -246,6 +260,12 @@ export type Input = {
 	ShelfBox: Instance?, -- le colis du rayon (attribut BoxModelZone : modèle de sa zone) ; nil : BOX_<Rareté>
 	Folder: Instance, -- dossier local de Workspace où le film pose sa scène
 	Reduced: boolean?, -- mouvements réduits (réglage du joueur)
+	-- L-953 suite QTE : film qui suit le crochetage V29 de l'ouvreur (Handed) : true (même candidat que son crochetage) ;
+	-- nil : l'interrupteur, lu maintenant (QteEnabled). PickScale : taille du colis à la fin du crochetage (nil : 1, tuto
+	-- et ouvertures sans crochetage) ; Crate : le colis du crochetage (le même modèle aux deux phases).
+	Qte: boolean?,
+	PickScale: number?,
+	Crate: Instance?,
 }
 
 local function inDraw(item: any): boolean
@@ -259,7 +279,9 @@ end
 
 -- Ce qu'il faut pour une lecture de ce résultat (film préparé, pas encore lancé), ou nil et la raison (la v22b).
 function CinemaV29Scene.Options(input: Input): (any?, string?)
-	local Rendu, Arcade, Sons = film("Rendu"), film("PartitionArcade"), film("Sons")
+	local qte = if input.Qte ~= nil then input.Qte == true else CinemaV29Scene.QteEnabled()
+	local folderName = if qte then "V29Qte" else "V29"
+	local Rendu, Arcade, Sons = film("Rendu", folderName), film("PartitionArcade", folderName), film("Sons")
 	if Rendu == nil or Arcade == nil or Sons == nil or type(Rendu.play) ~= "function" then
 		return nil, "film V29 absent"
 	end
@@ -301,6 +323,9 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 	end
 	local okPick, picked = pcall(BoxModel.Pick, boxes, zoneOfBox, rarity)
 	local box: Instance? = if okPick and typeof(picked) == "Instance" then picked :: any else nil
+	if qte and input.Crate ~= nil then
+		box = input.Crate -- L-953 suite QTE : le colis du crochetage
+	end
 	if box == nil or not box:IsA("Model") or box:FindFirstChild("Body") == nil or box:FindFirstChild("Lid") == nil then
 		return nil, "colis sans modèle"
 	end
@@ -334,6 +359,8 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		Store = input.Store,
 		ShelfBox = box,
 		ScaleAt = CinemaV29Scene.CarryScale(models, item, mutation),
+		-- L-953 suite QTE : taille du colis à la sortie du crochetage (le film la reprend et la borne) ; sans crochetage : 1.
+		PickScale = if qte then (if type(input.PickScale) == "number" then input.PickScale else 1) else nil,
 	}
 	-- Sons : une voix par repère, au gain de la partition × le réglage du joueur ; retirées à la fin de la lecture.
 	local voices: Instance? = nil
@@ -456,7 +483,183 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		view = view,
 		result = result,
 		maxSeconds = session.duration + CinemaV29Scene.Margin,
+		qte = qte,
 	}, nil
+end
+
+-- Crochetage V29 (L-953 suite QTE) ------------------------------------------------------------------------------------
+
+-- Modèles des objets de la zone `zone` (ceux que le film peut montrer) et le colis, chargés pendant le crochetage sans
+-- attendre (Raccord.md : sans eux, la première copie du tricorne s'est montrée blanche). Une fois par zone.
+local preloaded: { [number]: boolean } = {}
+local function preload(zone: number?, box: Instance)
+	local list: { Instance } = { box }
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local models = if assets then assets:FindFirstChild("Items") else nil
+	if type(zone) == "number" and models ~= nil and not preloaded[zone] then
+		preloaded[zone] = true
+		for _, item in Items.List do
+			if item.Zone == zone and inDraw(item) then
+				local model = models:FindFirstChild(item.Asset, true)
+				if model ~= nil then
+					table.insert(list, model)
+				end
+			end
+		end
+	end
+	task.spawn(function()
+		pcall(function()
+			game:GetService("ContentProvider"):PreloadAsync(list)
+		end)
+	end)
+end
+
+-- Plafond client d'une scène de crochetage V29 (s) : la série la plus longue et son filet serveur (+ 2 s), le résultat de la
+-- roue (OnOpen.ResultHold + Skin.FadeTime, que le serveur attend avant le tirage), la marge.
+function CinemaV29Scene.PickMaxSeconds(): number
+	local okCap, cap = pcall(Lockpick.OpenMaxSeconds)
+	local onOpen = LockpickSettings.OnOpen
+	local skin = LockpickSettings.Skin
+	local hold = (if type(onOpen) == "table" and type(onOpen.ResultHold) == "number" then onOpen.ResultHold else 0)
+		+ (if type(skin) == "table" and type(skin.FadeTime) == "number" then skin.FadeTime else 0)
+	local series = if okCap and type(cap) == "number" and cap > 0 and cap < 120 then cap else 30
+	return series + 2 + hold + CinemaV29Scene.Margin
+end
+
+export type PickInput = {
+	Base: CFrame, -- le même pied que le film (Unbox.Place), LookVector vers l'allée
+	ShelfBox: Instance?, -- le colis du rayon (attribut BoxModelZone : modèle de sa zone) ; nil : BOX_<Rareté>
+	Rarity: string, -- rareté du colis (RevealPick)
+	Luck: number, -- luck de base de l'ouverture (RevealPick, 0 réussite)
+	Scale: any, -- UnboxPlan.scaleOf (échelle d'affichage de la zone), nil : vraies valeurs
+	Zone: number?, -- zone des objets préchargés (attribut Zone du magasin)
+	Folder: Instance,
+	Reduced: boolean?,
+}
+-- fini : le crochetage a rendu la main (fermé ou en erreur) ; ratio : taille du colis (1 à 1,32) ; hits et luck : la
+-- dernière paire confirmée (RevealPick), luck à l'échelle de la zone (celle du compteur de Reveal/Unbox).
+export type PickState = {
+	fini: boolean,
+	erreur: string?,
+	ratio: number,
+	hits: number,
+	luck: number,
+	crate: Instance,
+	base: CFrame,
+	shown: (number) -> number,
+	fermer: () -> (),
+}
+
+-- Le crochetage V29 de l'ouvreur : Rendu.pick de Clément, première image tout de suite puis une à chaque RenderStepped
+-- (temps écoulé depuis le départ, dernière paire confirmée). nil et la raison : la scène de crochetage d'aujourd'hui.
+function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
+	local Rendu = film("Rendu", "V29Qte")
+	if Rendu == nil or type(Rendu.pick) ~= "function" then
+		return nil, "crochetage V29 absent"
+	end
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local boxes = if assets then assets:FindFirstChild("Boxes") else nil
+	if boxes == nil then
+		return nil, "assets absents"
+	end
+	local shelf: any = input.ShelfBox
+	local okPick, picked = pcall(BoxModel.Pick, boxes, if shelf ~= nil then shelf:GetAttribute(BoxModel.ZoneAttribute) else nil, input.Rarity)
+	local box: Instance? = if okPick and typeof(picked) == "Instance" then picked :: any else nil
+	if box == nil or not box:IsA("Model") or box:FindFirstChild("Body") == nil or box:FindFirstChild("Lid") == nil then
+		return nil, "colis sans modèle"
+	end
+	local camera = Workspace.CurrentCamera
+	local player = Players.LocalPlayer
+	local gui = if player then player:FindFirstChildOfClass("PlayerGui") else nil
+	local colors = if type(UnboxConfig.RevealVfx) == "table" then UnboxConfig.RevealVfx.WeightColors else nil
+	if camera == nil or gui == nil or type(colors) ~= "table" or colors[1] == nil then
+		return nil, "caméra, PlayerGui ou couleurs du poids absents"
+	end
+	warm(film("Sons"))
+	preload(input.Zone, box :: Instance)
+	local view = { parent = input.Folder, gui = gui, camera = camera, colors = colors, short = Lockpick.Short }
+	local okSession, made = pcall(Rendu.pick, view, { ShelfBox = box, Base = input.Base }, input.Reduced == true)
+	local session: any = made
+	if not okSession or type(session) ~= "table" then
+		return nil, `crochetage V29 refusé ({tostring(session)})`
+	end
+	local base = math.max(if type(input.Luck) == "number" and input.Luck == input.Luck then input.Luck else 1, 1)
+	local scale = input.Scale
+	-- Luck montrée pour la vraie luck `luck` : celle du compteur de Reveal/Unbox pendant la série (Unbox.pickShown).
+	local function shown(luck: number): number
+		local okShown, value = pcall(Lockpick.OpenShown, base, luck, if scale then scale.Zone else nil)
+		if okShown and type(value) == "number" then
+			return value
+		end
+		local okPlain, plain = pcall(UnboxPlan.pickLuckShown, luck, scale)
+		return if okPlain and type(plain) == "number" then plain else luck
+	end
+	local connection: RBXScriptConnection? = nil
+	local state: PickState
+	local function close()
+		if state.fini then
+			return
+		end
+		state.fini = true
+		if connection then
+			connection:Disconnect()
+			connection = nil
+		end
+		local ok, err = pcall(session.close)
+		if not ok then
+			warn(`[CinemaV29] sortie du crochetage incomplète : {tostring(err)}`)
+		end
+	end
+	state = ({
+		fini = false,
+		erreur = nil,
+		ratio = 1,
+		hits = 0,
+		luck = shown(base),
+		crate = box :: Instance,
+		base = input.Base,
+		shown = shown,
+		fermer = close,
+	} :: any) :: PickState
+	local epoch = os.clock()
+	local function frame()
+		if state.fini then
+			return
+		end
+		if Workspace.CurrentCamera ~= camera then
+			close()
+			return
+		end
+		local ok, value = pcall(session.step, math.max(os.clock() - epoch, 0), state.hits, state.luck)
+		if not ok then
+			state.erreur = tostring(value)
+			warn(`[CinemaV29] crochetage arrêté : {state.erreur}`)
+			close()
+		elseif type(value) == "number" then
+			state.ratio = value
+		end
+	end
+	frame()
+	if not state.fini then
+		connection = RunService.RenderStepped:Connect(frame)
+	end
+	return state, nil
+end
+
+-- RevealPick confirmé : `hits` réussites, vraie luck `luck`. Seule une paire au moins aussi avancée est gardée (jamais le
+-- numéro du test : les réussites viennent du serveur).
+function CinemaV29Scene.PickLuck(state: PickState, luck: number, hits: number)
+	if state.fini or type(luck) ~= "number" or luck ~= luck or type(hits) ~= "number" or hits < state.hits then
+		return
+	end
+	state.hits = hits
+	state.luck = state.shown(luck)
+end
+
+-- Fin du crochetage (idempotent : passage au film, annulation, fin de scène) : rend la taille du colis à ce moment.
+function CinemaV29Scene.PickStop(state: PickState): number
+	state.fermer()
+	return state.ratio
 end
 
 -- Lecture ------------------------------------------------------------------------------------------------------------

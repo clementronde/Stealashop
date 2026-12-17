@@ -4523,6 +4523,17 @@ local Features = {
 	-- d'inventaire).
 	HotbarPhoneFix = true,
 	HotbarPhoneFixDev = true,
+	-- L-953 suite QTE (Clément 17/12, tools/clement/ouverture-v29-f27/V29-QTE/Raccord.md ; Cantin 17/12 tard : « le crochetage du
+	-- colis empiète sur l'animation […] les deux se lancent en même temps ») : le candidat V29-QTE, lu avec UnboxV29 au début
+	-- de chaque ouverture : chez l'ouvreur d'un colis de rayon, une seule série de crochetage peinte par le film (cumul de
+	-- chance et colis qui grossit de 8 % par réussite confirmée, jusqu'à +32 % ; ShelfOpen/CinemaV29Scene.PickStart), roue
+	-- plus petite et à droite au clavier (CadranPC, LockpickController), film qui part à la sortie du crochetage : le serveur
+	-- attend que la roue ait montré son résultat et se soit effacée (1,4 s, StoreHeistService.Pick.FilmHold) avant le tirage
+	-- et RevealStarted ; le colis tombe au sol, puis le film de Clément (ShelfOpen/V29Qte : 4 s au moins, tuto compris,
+	-- durée de Rendu.timeline). Le crochetage n'est jamais rejoué. Tirage, luck et mutations inchangés. false = le V29 d'avant
+	-- (dossier ShelfOpen/V29), exactement.
+	UnboxV29Qte = false,
+	UnboxV29QteDev = true,
 }
 
 export type Features = typeof(Features)
