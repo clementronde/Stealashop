@@ -75,6 +75,8 @@ for pass in on film off; do
 		perl -pi -e 's/^(\t)StoreSmash = false,/${1}StoreSmash = true,/' "$F"
 		if ! grep -q "^	StoreSmash = true," "$F"; then echo "  on : Features.StoreSmash introuvable : 0 vérification(s), 1 échec(s)"; failed=$((failed + 1)); continue; fi
 	else
+		# Cantin 17/12 tard : StoreSmashDev est à true dans le fichier ; la passe « off » le coupe dans sa copie (copie : run.sh.avant-cassedev).
+		perl -pi -e 's/^(\t)StoreSmashDev = true,.*$/${1}StoreSmashDev = false,/' "$F"
 		if [ "$(grep -cE "^	StoreSmash(Dev)? = false," "$F")" != "2" ]; then echo "  off : StoreSmash et StoreSmashDev ne sont pas tous deux à false dans src : 0 vérification(s), 1 échec(s)"; failed=$((failed + 1)); continue; fi
 	fi
 	OUT="$TMP/l953casse-$pass.luau"
