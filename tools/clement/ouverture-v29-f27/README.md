@@ -1,5 +1,7 @@
 # Ouverture V29 et chantier F27 • pour Cantin et Ironix
 
+**Mise à jour L-953 du 17 au soir.** Utiliser le [module V29 et sa fiche de branchement](V29/Branchement.md). Le script de tournage et les suggestions ci-dessous restent les références historiques. Ironix assure déjà les lots A à C du chantier F27. Les interrupteurs restent éteints.
+
 **Demande de Clément du 17 décembre 2026 pour le DEV**
 Prendre la V29 comme référence du film et du son. Y raccorder la casse par contact et les ouvriers de F27 lorsque le joueur ouvre en magasin. Les deux prises sont séparées. La version spatiale F30 reste de côté. Aucun changement de tirage, d’économie ou de profil.
 
