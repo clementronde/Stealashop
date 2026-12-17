@@ -170,7 +170,7 @@ end
 ---------------------------------------------------------------- 1. interrupteur et branchement
 print("  1. interrupteur et branchement du serveur")
 local FEATURES = SOURCES["shared/Config/Features.luau"]
-check(string.find(FEATURES, "\n\tLuckRecalLockpick = false,", 1, true) ~= nil, "Features.LuckRecalLockpick = false (PROD : comme aujourd'hui)")
+check(string.find(FEATURES, "\n\tLuckRecalLockpick = true,", 1, true) ~= nil, "Features.LuckRecalLockpick = true (allumé aussi pour la PROD, 17/12 nuit, plus de différence DEV / PROD)")
 check(string.find(FEATURES, "\n\tLuckRecalLockpickDev = true,", 1, true) ~= nil, "Features.LuckRecalLockpickDev = true (jeu DEV)")
 local reveal = string.match(SOURCES["server/Services/StoreHeistService.luau"] or "", "\nlocal function startReveal%(.-\nend\n") or ""
 local function at(text)
@@ -285,6 +285,8 @@ compare("chance ×1, poids (littéraux des paliers V2)", weightShares(dev, 1), {
 compare("chance ×7 sans série (camion, roue…) : comme aujourd'hui", weightShares(dev, 7), { 13.62166, 6.92624, 1.13117 }, 0.0001)
 
 ---------------------------------------------------------------- 6. coupé (jeu PROD)
+-- 17/12 nuit : X allumé pour la PROD ; la passe coupée coupe X sur sa copie des sources (jeu PROD, X = false).
+SOURCES["shared/Config/Features.luau"] = (string.gsub(FEATURES, "\n\tLuckRecalLockpick = true,[^\n]*", "\n\tLuckRecalLockpick = false,"))
 local prod = tree(false)
 print("  6. coupé (jeu PROD) : comme aujourd'hui")
 check(prod.LuckRecal.On() == false, "LuckRecal.On() faux dans le jeu PROD")
