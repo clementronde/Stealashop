@@ -3688,7 +3688,7 @@ local Features = {
 	-- (décision C2 : argent, achats) ; false = VIP à +10 % et +10 s, aucun produit ×2, exactement comme avant.
 	VipAndX2Boosts = false,
 	-- L-886 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	VipAndX2BoostsDev = false,
+	VipAndX2BoostsDev = true, -- Cantin 17/12 tard : sorti de la Réserve (« tu peux les mettre en place maintenant ») ; PROD : produits CashX2 / SpeedX2 à créer, achats réels avant d'allumer (C2)
 	-- L-888 : prix de secours de Server Luck ×2 / ×4 / ×8 à 19 / 49 / 99 R$ (avant 149 / 399 / 999). Règle « ×4 seulement
 	-- si ×2 tourne » inchangée (ServerLuckStairs). Les prix du Creator Hub se changent à part. Éteint en PROD (C2 : achats) ;
 	-- false = 149 / 399 / 999, comme avant.
