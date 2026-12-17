@@ -20,7 +20,9 @@ check(V2.Enabled == true, "écran v2 ouvert")
 
 local LUCK = { "ServerLuck2", "ServerLuck4", "ServerLuck8" }
 local TRAIN = { "DoubleSpeed", "DoubleTraining", "TrainingTier8", "TrainingTier16", "TrainingTier32", "TrainingTier64" }
-local CASH = { "DoubleCash", "CashTier4", "CashTier8", "CashTier16" }
+-- L-950 (17/12 tard, Features.RobuxCatalogL950Dev allumé dans le jeu DEV de ce banc) : l'échelle Cash continue à ×32 et ×64 ;
+-- le dernier palier est ×64 (attentes d'avant : tests.boutique.luau.avant-l950).
+local CASH = { "DoubleCash", "CashTier4", "CashTier8", "CashTier16", "CashTier32", "CashTier64" }
 local function card(key)
 	return v2Card(V2, key)
 end
@@ -141,11 +143,11 @@ end
 P1:SetAttribute("PassAutoCollect", true)
 settle()
 check(shown(TRAIN) == "TrainingTier64", `Speed : dernier palier ({shown(TRAIN)})`)
-check(shown(CASH) == "CashTier16", `Cash : dernier palier ({shown(CASH)})`)
+check(shown(CASH) == "CashTier64", `Cash : dernier palier ({shown(CASH)})`)
 local top = if ON then "MAX" else "OWNED"
 check(ownedText("TrainingTier64") == top, `×64 Speed : « {top} » ({ownedText("TrainingTier64")})`)
-check(ownedText("CashTier16") == top, `×16 Cash : « {top} » ({ownedText("CashTier16")})`)
-check(not buyVisible("TrainingTier64") and not buyVisible("CashTier16"), "dernier palier : pas de bouton d'achat")
+check(ownedText("CashTier64") == top, `×64 Cash : « {top} » ({ownedText("CashTier64")})`)
+check(not buyVisible("TrainingTier64") and not buyVisible("CashTier64"), "dernier palier : pas de bouton d'achat")
 check(ownedText("AutoCollect") == "OWNED", `autre gamepass possédé : « OWNED » ({ownedText("AutoCollect")})`)
 local before = #MARKET.prompts
 click(card("TrainingTier64"):FindFirstChild("BuyButton", true))
