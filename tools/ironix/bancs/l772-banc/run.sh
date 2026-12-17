@@ -33,7 +33,8 @@ done
 # Aucun code (hors le contrat) ne cite Ribbon : rien ne l'exige.
 # 14/12 : EventPillsController a son propre « Ribbon » (Frame de UI_EventPills, liste des boosts : L-843, L-851), sans rapport
 # avec le Lid/Ribbon des colis ; il est écarté par son nom de fichier (un autre fichier qui cite Ribbon fait toujours rougir).
-other=$(grep -rl "Ribbon" "$SRC" --include=*.luau | grep -v -e "shared/Contract/Models.luau" -e "client/Controllers/EventPillsController.luau" || true)
+# 17/12 : Config/Features.luau cite aussi « Ribbon » dans l'interrupteur PurchaseRibbonOff (ruban des pastilles, pas des colis).
+other=$(grep -rl "Ribbon" "$SRC" --include=*.luau | grep -v -e "shared/Contract/Models.luau" -e "client/Controllers/EventPillsController.luau" -e "shared/Config/Features.luau" || true)
 total=$((total + 1)); [ -z "$other" ] || { echo "ÉCHEC : Ribbon cité hors Contract/Models : $other"; fails=$((fails + 1)); }
 echo "banc l772 : $total vérification(s), $fails échec(s)"
 exit $((fails > 0))

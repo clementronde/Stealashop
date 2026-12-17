@@ -4462,6 +4462,12 @@ local Features = {
 	-- Outil admin : PROD après banc vert et accord de Cantin. false = comme avant (pas de bouton, remote ignoré).
 	AdminAnnounceClear = false,
 	AdminAnnounceClearDev = true,
+	-- Cantin 17/12 tard (« ce petit bouton vert ×8 server luck 30 minutes ne doit plus être là ») : plus de ruban du haut
+	-- (EventPillsController) pour un boost acheté (chance du serveur, Sleeping Guards, ×2 Cash, ×2 Speed, ×3 Luck, Invisible) ;
+	-- l'annonce d'achat suffit, les pastilles restent ; les événements d'admin (Live, Admin Abuse) gardent leur ruban.
+	-- false = comme avant.
+	PurchaseRibbonOff = false,
+	PurchaseRibbonOffDev = true,
 }
 
 export type Features = typeof(Features)
