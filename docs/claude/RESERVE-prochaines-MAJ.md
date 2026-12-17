@@ -44,7 +44,7 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 
 ## 3. Idées et demandes en attente (pas encore codées)
 
-- **Adapter le jeu pour console** (Cantin, 17/12 tard : « mets en réserve, pour se souvenir qu'il faut adapter le jeu pour console ») : manette (`UserInputService.PreferredInput` = Gamepad, Input Action System), navigation des écrans à la manette, tailles et zone sûre de la télé (10 pieds) ; Console est aujourd'hui décochée dans les appareils du jeu (L-934 : « pas encore adaptés »). Rien de codé.
+- **Adapter le jeu pour console** (Cantin, 17/12 tard : « mets en réserve, pour se souvenir qu'il faut adapter le jeu pour console ») : manette (`UserInputService.PreferredInput` = Gamepad, Input Action System), navigation des écrans à la manette, tailles et zone sûre de la télé (10 pieds) ; Console est aujourd'hui décochée dans les appareils du jeu (L-934 : « pas encore adaptés »). Rien de codé. Test à rejouer à ce moment-là : T-733 (manette, console et VR), archivée dans `docs/Liaison-Historique.md`.
 
 - **Difficulté des vigiles selon la zone** (Cantin, 14/12 : « réduire la difficulté des vigiles en fonction des zones […] zone 1, 2 […] je vais mieux te dire par la suite […] on reprendra ça quand j'aurai les crédits ») : simple note, rien de décidé ni de codé ; les détails viendront de Cantin.
 
