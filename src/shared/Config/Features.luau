@@ -4173,7 +4173,7 @@ local Features = {
 	-- boutique. Éteint en PROD (C2) ; false = les deux boucles écrivent les mêmes rayons, exactement comme avant.
 	RobuxShopRaysOwner = false,
 	-- Lot D : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	RobuxShopRaysOwnerDev = false,
+	RobuxShopRaysOwnerDev = true, -- Cantin 17/12 soir : la boutique v26 de Clément sort avec le DEV de référence (L-960)
 	-- Lot D (F-047) : FeedbackController attend l'écran UI_Feedback de Clément : le repli gris construit au démarrage est
 	-- détruit et l'écran de Clément branché dès qu'il arrive dans le PlayerGui (ChildAdded ; aussi un écran recopié à la
 	-- réapparition). Lu au démarrage. Éteint en PROD (C2) ; false = le repli reste branché pour la session, comme avant.
@@ -4245,7 +4245,7 @@ local Features = {
 	-- false = exactement comme avant.
 	RobuxShopV26Fixes1612 = false,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	RobuxShopV26Fixes1612Dev = false,
+	RobuxShopV26Fixes1612Dev = true, -- Cantin 17/12 soir : la boutique v26 de Clément sort avec le DEV de référence (L-960)
 	-- Cantin 16/12 (« l'animation de Clément, il faut qu'elle soit la même dans toutes les ouvertures de boîte […] sauf les
 	-- camions qui drop, les vans blindés et le Fortune Vault ») : le film v22b de Clément (UnboxCinemaV22, ShelfOpen/CinemaV22
 	-- jamais modifié) joue aussi pour les ouvertures sans magasin : caisse exclusive et ses lots, colis offerts des récompenses
