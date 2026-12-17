@@ -44,6 +44,8 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 
 ## 3. Idées et demandes en attente (pas encore codées)
 
+- **Adapter le jeu pour console** (Cantin, 17/12 tard : « mets en réserve, pour se souvenir qu'il faut adapter le jeu pour console ») : manette (`UserInputService.PreferredInput` = Gamepad, Input Action System), navigation des écrans à la manette, tailles et zone sûre de la télé (10 pieds) ; Console est aujourd'hui décochée dans les appareils du jeu (L-934 : « pas encore adaptés »). Rien de codé.
+
 - **Difficulté des vigiles selon la zone** (Cantin, 14/12 : « réduire la difficulté des vigiles en fonction des zones […] zone 1, 2 […] je vais mieux te dire par la suite […] on reprendra ça quand j'aurai les crédits ») : simple note, rien de décidé ni de codé ; les détails viendront de Cantin.
 
 - **Quick Grab et « vitre d'un coup »** (Clément 14/12, L-905 ; Cantin 14/12 : « pour le quick grab et vitre d'un coup, ça sera pour une prochaine mise à jour, tu la mets en réserve ») : deux achats Robux. Quick Grab = prendre un objet sans rester appuyé (amélioration Attack, seulement en Robux d'après L-905) ; vitre d'un coup = casser la vitrine d'un magasin d'un seul coup. À trancher à la reprise : achat permanent ou pour N coups, prix. Rien de codé.
