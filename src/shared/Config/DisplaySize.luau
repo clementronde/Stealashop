@@ -169,6 +169,14 @@ function DisplaySize.TrophyFactor(height: any, side: any): number
 	return math.max(1, DisplaySize.Trophies.BaseHeight / reference)
 end
 
+-- Cantin 17/12 (objet exposé minuscule, Galaxy Projector) : la place physique (étape 4) ne compte comme voisins que les
+-- présentoirs qui peuvent recevoir un objet dans la parcelle (DisplayService, neighborSlots). Allumé partout
+-- (Features.DisplayMinSizeFix) ou dans le jeu DEV seulement (DisplayMinSizeFixDev et IsDev) ; lu à chaque appel (surcharge
+-- sans republier). Coupé : tous les DisplaySlot_xx de la parcelle, comme avant.
+function DisplaySize.MinSizeFixOn(): boolean
+	return Features.DisplayMinSizeFix == true or (Features.DisplayMinSizeFixDev == true and ProductIds.IsDev == true)
+end
+
 export type DisplaySize = typeof(DisplaySize)
 
 return DeepFreeze(DisplaySize)

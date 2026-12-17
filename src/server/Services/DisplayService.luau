@@ -1833,12 +1833,33 @@ local function buildItemModel(
 	return display, income
 end
 
+-- Cantin 17/12 (DisplaySize.MinSizeFixOn, Features.DisplayMinSizeFix) : voisins comptés pour la place physique du
+-- présentoir `slot` : ceux qui peuvent recevoir un objet. Avec un étage (refs.floorCount > 0, L-294), le bas s'arrête à
+-- Floor2.GroundSlots : les places 9 à MaxSlots de l'ancien gabarit (RayonAnchor des rayons 3 à 5, jamais montrés) ne
+-- comptent plus ; _09 et _10, à 1 stud de _07 et _08, y réduisaient tout objet à 1 stud de large. Sans étage : toutes.
+local function neighborSlots(refs: PlotRefs, slot: number): { [number]: Attachment? }
+	if refs.floorCount <= 0 then
+		return refs.slots
+	end
+	local ground, max = ShopGrowth.Floor2.GroundSlots, Balance.Display.MaxSlots
+	local kept: { [number]: Attachment? } = {}
+	for index, attachment in refs.slots do
+		if index == slot or index <= ground or index > max then
+			kept[index] = attachment
+		end
+	end
+	return kept
+end
+
 local function buildVisual(ownerUserId: number, refs: PlotRefs, slot: number, uid: string, entry: ItemEntry, def: ItemDef): Visual
 	-- présentoir vérifié par sanitize
 	local attachment = refs.slots[slot] :: Attachment
 	local pivot = attachment.WorldCFrame
 	local fitSize = fitSizeOf(attachment)
 	local room = if RARITY_SIZE then neighborRoom(refs.slots, slot, fitSize) else nil
+	if room ~= nil and DisplaySize.MinSizeFixOn() == true then
+		room = neighborRoom(neighborSlots(refs, slot), slot, fitSize) -- Cantin 17/12 : voisins qui reçoivent un objet
+	end
 	local display, income = buildItemModel(ownerUserId, pivot, string.format(MODEL_FORMAT, slot), uid, entry, def, true, fitSize, room)
 	-- Cantin 29/11 (bug 3, Weight.HugeSize) : présentoir sans FitSize (FitSize borne déjà la hauteur au plancher du dessus) :
 	-- le haut de l'objet reste sous le plafond direct au-dessus du présentoir, flottement compris. Coupé : rien.
