@@ -6,6 +6,12 @@
 -- ni pièce, ni transparence, ni CanQuery ; aucune pièce de la map n'est touchée.
 -- Cinématiques (CatchScene, Reveal, Cinema : caméra Scriptable) : rien. Interrupteur Features.CameraWallFix (PROD) /
 -- CameraWallFixDev (DEV, TEST, LAB), lu au démarrage ; coupé : aucune liaison, la caméra reste celle de Roblox.
+-- Cantin 17/12 tard (« dans les nouvelles zones, le dézoom permet de voir en dehors du magasin ; il faut que ce soit
+-- comme le Mini Mart ») : les murs et plafonds visibles des magasins des zones 2, 4, 5 et 6 n'ont pas de collision et
+-- leur coque solide est invisible, la sphère ne s'y arrête pas. Interrupteur Features.CameraStoreWalls (PROD) /
+-- CameraStoreWallsDev, lu au démarrage, avec CameraWallFix allumé : quand la tête du joueur est dans le volume Bounds
+-- d'un magasin PNJ, la caméra reste aussi dans ce volume (Shared/CameraWall.BoxExit), sauf par la vitrine. Coupé : rien.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -33,6 +39,53 @@ local function featureOn(): boolean
 	return ok and on == true
 end
 
+local function storeWallsOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local Features = require(Config:WaitForChild("Features")) :: any
+		if Features.CameraStoreWalls == true then
+			return true
+		end
+		if Features.CameraStoreWallsDev ~= true then
+			return false
+		end
+		local ProductIds = require(Config:WaitForChild("ProductIds")) :: any
+		return ProductIds.IsDev == true
+	end)
+	return ok and on == true
+end
+
+local STORE_TAG = "NPCStore" -- contrat 2.1
+local BOUNDS_NAME = "Bounds" -- volume intérieur du magasin (10.4)
+local WINDOW_NAME = "Window" -- vitrine (10.4)
+
+-- Le volume d'un magasin dans le repère de son Bounds (Shared/CameraWall.Box) ; vitrine : le rectangle des coins de
+-- Window sur la face de Bounds la plus proche (HoleSide 0 sans vitrine).
+local function boxOf(bounds: BasePart, window: Instance?): any
+	local half = bounds.Size / 2
+	local box = { HX = half.X, HY = half.Y, HZ = half.Z, HoleSide = 0, HoleX1 = 0, HoleX2 = 0, HoleY1 = 0, HoleY2 = 0 }
+	if window ~= nil and window:IsA("BasePart") then
+		local w = window :: BasePart
+		local x1: number, x2: number, y1: number, y2: number, z: number = math.huge, -math.huge, math.huge, -math.huge, 0
+		for _, corner in { Vector3.new(-1, -1, -1), Vector3.new(-1, -1, 1), Vector3.new(-1, 1, -1), Vector3.new(-1, 1, 1),
+			Vector3.new(1, -1, -1), Vector3.new(1, -1, 1), Vector3.new(1, 1, -1), Vector3.new(1, 1, 1) } do
+			local p = bounds.CFrame:PointToObjectSpace(w.CFrame:PointToWorldSpace(w.Size / 2 * corner))
+			x1 = math.min(x1, p.X)
+			x2 = math.max(x2, p.X)
+			y1 = math.min(y1, p.Y)
+			y2 = math.max(y2, p.Y)
+			z += p.Z / 8
+		end
+		if math.abs(z) > half.Z / 2 then
+			box.HoleSide = if z > 0 then 1 else -1
+			box.HoleX1 = x1
+			box.HoleX2 = x2
+			box.HoleY1 = y1
+			box.HoleY2 = y2
+		end
+	end
+	return box
+end
+
 local function shakeOwnerOn(): boolean
 	local ok, on = pcall(function(): boolean
 		local module = Shared:FindFirstChild("LiveFeatures")
@@ -52,6 +105,44 @@ function CameraWallController.Start()
 	local maxChecks: number = Camera.WallMaxChecks
 	local ignoreTransparency: number = Camera.WallIgnoreTransparency
 	local player = Players.LocalPlayer
+
+	-- Magasins PNJ connus du client (streaming : ajoutés et retirés au fil des signaux) et leur volume, calculé une
+	-- fois par Bounds quand sa vitrine est là.
+	local stores: { [Instance]: boolean } = {}
+	local boxes: { [Instance]: any } = setmetatable({}, { __mode = "k" }) :: any
+	if storeWallsOn() then
+		for _, store in CollectionService:GetTagged(STORE_TAG) do
+			stores[store] = true
+		end
+		CollectionService:GetInstanceAddedSignal(STORE_TAG):Connect(function(store: Instance)
+			stores[store] = true
+		end)
+		CollectionService:GetInstanceRemovedSignal(STORE_TAG):Connect(function(store: Instance)
+			stores[store] = nil
+		end)
+	end
+	-- Distance maximale de la caméra dans le magasin où se trouve `origin`, ou nil (hors magasin, ou par la vitrine).
+	local function storeLimit(origin: Vector3, direction: Vector3): number?
+		for store in stores do
+			local bounds = store:FindFirstChild(BOUNDS_NAME)
+			if bounds ~= nil and bounds:IsA("BasePart") then
+				local box = boxes[bounds]
+				if box == nil then
+					local window = store:FindFirstChild(WINDOW_NAME)
+					box = boxOf(bounds, window)
+					if window ~= nil then
+						boxes[bounds] = box
+					end
+				end
+				local o = bounds.CFrame:PointToObjectSpace(origin)
+				if math.abs(o.X) <= box.HX and math.abs(o.Y) <= box.HY and math.abs(o.Z) <= box.HZ then
+					local d = bounds.CFrame:VectorToObjectSpace(direction)
+					return CameraWall.BoxExit(box, o.X, o.Y, o.Z, d.X, d.Y, d.Z, radius)
+				end
+			end
+		end
+		return nil
+	end
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
@@ -100,6 +191,12 @@ function CameraWallController.Start()
 			return { Instance = result.Instance, Distance = result.Distance }
 		end
 		local resolved: number = CameraWall.Resolve(distance, minDistance, maxChecks, cast, hides)
+		if next(stores) ~= nil then
+			local limit = storeLimit(origin, direction)
+			if limit ~= nil and limit < resolved then
+				resolved = math.max(limit, minDistance)
+			end
+		end
 		if resolved < distance then
 			local rotation = camera.CFrame - camera.CFrame.Position
 			camera.CFrame = CFrame.new(origin + direction * resolved) * rotation
