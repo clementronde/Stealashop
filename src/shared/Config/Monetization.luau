@@ -361,13 +361,13 @@ local Passes: { Pass } = {
 	{ Key = "CashTier16", Id = 2121910179, Order = 1, Price = 199, Ready = CASH_TIERS, Multiplier = 16, DisplayName = "×16 Cash", Effect = "×16 all your income", Icon = "UI_Icon_GP_x16Cash" },
 	-- L-950 (Cantin 17/12 tard) : paliers ×32 et ×64 de l'argent, 399 et 799 R$ (comme ×32 et ×64 Speed), vendus avec
 	-- Features.CashTiers et RobuxCatalogL950. Ids à 0 : pas encore créés (au nom du groupe ; DEV : Config/ProductIds) : « Soon ».
-	{ Key = "CashTier32", Id = 0, Order = 1, Price = 399, Ready = CASH_TIERS and L950, Multiplier = 32, DisplayName = "×32 Cash", Effect = "×32 all your income", Icon = "UI_Icon_GP_x32Cash" },
-	{ Key = "CashTier64", Id = 0, Order = 1, Price = 799, Ready = CASH_TIERS and L950, Multiplier = 64, DisplayName = "×64 Cash", Effect = "×64 all your income", Icon = "UI_Icon_GP_x64Cash" },
+	{ Key = "CashTier32", Id = 2130740395, Order = 1, Price = 399, Ready = CASH_TIERS and L950, Multiplier = 32, DisplayName = "×32 Cash", Effect = "×32 all your income", Icon = "UI_Icon_GP_x32Cash" },
+	{ Key = "CashTier64", Id = 2129846397, Order = 1, Price = 799, Ready = CASH_TIERS and L950, Multiplier = 64, DisplayName = "×64 Cash", Effect = "×64 all your income", Icon = "UI_Icon_GP_x64Cash" },
 	-- L-950 (Cantin 17/12 tard) : ×2 Luck permanent, pour le joueur seul, 199 R$ : ×LuckFactor sur sa chance personnelle
 	-- (Shared/OpenLuck.PersonalFactorOf, modèle de chance R2 : vendu seulement là où il est lu, comme Luck3), multiplié avec la
 	-- dose ×3 Luck de 30 min (V0). Droit propre : gamepass, attribut PassDoubleLuck ; jamais les reçus de Luck3. Carte verte
 	-- Template_DoubleLuck de Clément (RobuxShopController). Id à 0 : pas encore créé : « Soon ». Rang V0 : après les autres.
-	{ Key = "DoubleLuck", Id = 0, Order = 9, Price = 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = "×2 luck on every box, forever", Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = "×2 luck on every box, forever", Icon = "UI_Icon_DP_Luck3" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
@@ -513,12 +513,12 @@ local Products: { Product } = {
 	-- pendant 30 min, 19 / 49 / 99 R$, même logique que Server Luck (ServerBoosts plus bas). Ids à 0 : pas encore créés (au
 	-- nom du groupe ; DEV : Config/ProductIds) : « Soon ». Icônes V0 : celles de ×2 Cash et ×2 Speed (cartes de Clément :
 	-- Template_ServerCash et Template_ServerSpeed, RobuxShopController).
-	{ Key = "ServerCash2", Id = 0, Tab = "Boosts", Order = 14, Price = 19, Ready = L950, CardColor = Color3.fromHex("45D63A"), Server = "Cash", ServerFactor = 2, ServerMinutes = 30, DisplayName = "×2 Server Cash", Effect = "Whole server · 30 min", Icon = "UI_Icon_GP_x2Cash" },
-	{ Key = "ServerCash4", Id = 0, Tab = "Boosts", Order = 15, Price = 49, Ready = L950, CardColor = Color3.fromHex("45D63A"), Server = "Cash", ServerFactor = 4, ServerMinutes = 30, DisplayName = "×4 Server Cash", Effect = "Whole server · 30 min", Icon = "UI_Icon_GP_x2Cash" },
-	{ Key = "ServerCash8", Id = 0, Tab = "Boosts", Order = 16, Price = 99, Ready = L950, CardColor = Color3.fromHex("45D63A"), Server = "Cash", ServerFactor = 8, ServerMinutes = 30, DisplayName = "×8 Server Cash", Effect = "Whole server · 30 min", Icon = "UI_Icon_GP_x2Cash" },
-	{ Key = "ServerSpeed2", Id = 0, Tab = "Boosts", Order = 17, Price = 19, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 2, ServerMinutes = 30, DisplayName = "×2 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
-	{ Key = "ServerSpeed4", Id = 0, Tab = "Boosts", Order = 18, Price = 49, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 4, ServerMinutes = 30, DisplayName = "×4 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
-	{ Key = "ServerSpeed8", Id = 0, Tab = "Boosts", Order = 19, Price = 99, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 8, ServerMinutes = 30, DisplayName = "×8 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
+	{ Key = "ServerCash2", Id = 3747321003, Tab = "Boosts", Order = 14, Price = 19, Ready = L950, CardColor = Color3.fromHex("45D63A"), Server = "Cash", ServerFactor = 2, ServerMinutes = 30, DisplayName = "×2 Server Cash", Effect = "Whole server · 30 min", Icon = "UI_Icon_GP_x2Cash" },
+	{ Key = "ServerCash4", Id = 3747321011, Tab = "Boosts", Order = 15, Price = 49, Ready = L950, CardColor = Color3.fromHex("45D63A"), Server = "Cash", ServerFactor = 4, ServerMinutes = 30, DisplayName = "×4 Server Cash", Effect = "Whole server · 30 min", Icon = "UI_Icon_GP_x2Cash" },
+	{ Key = "ServerCash8", Id = 3747321025, Tab = "Boosts", Order = 16, Price = 99, Ready = L950, CardColor = Color3.fromHex("45D63A"), Server = "Cash", ServerFactor = 8, ServerMinutes = 30, DisplayName = "×8 Server Cash", Effect = "Whole server · 30 min", Icon = "UI_Icon_GP_x2Cash" },
+	{ Key = "ServerSpeed2", Id = 3747321040, Tab = "Boosts", Order = 17, Price = 19, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 2, ServerMinutes = 30, DisplayName = "×2 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
+	{ Key = "ServerSpeed4", Id = 3747321050, Tab = "Boosts", Order = 18, Price = 49, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 4, ServerMinutes = 30, DisplayName = "×4 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
+	{ Key = "ServerSpeed8", Id = 3747321054, Tab = "Boosts", Order = 19, Price = 99, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 8, ServerMinutes = 30, DisplayName = "×8 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
 }
 
 -- L-440 (Features.CosmeticRobuxBuy) : armes et trails en Robux, un produit par objet. Prix de secours : tableau validé

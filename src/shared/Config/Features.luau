@@ -4537,7 +4537,7 @@ local Features = {
 	-- Template_ServerCash, Template_ServerSpeed et Template_ServerLuck). Pas de pass Sleeping Guards permanent. Achats Robux :
 	-- en PROD seulement après un test humain passé (C2) ; Ids à 0 tant que les produits ne sont pas créés (« Soon », rien vendu).
 	-- Un effet payé reste (gamepass possédé, tranche en file). false = comme avant.
-	RobuxCatalogL950 = false,
+	RobuxCatalogL950 = true, -- 17/12 tard : offres créées chez Roblox (PROD et DEV), allumé partout (plus de différence DEV / PROD)
 	RobuxCatalogL950Dev = true,
 }
 

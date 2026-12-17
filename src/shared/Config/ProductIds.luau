@@ -103,9 +103,9 @@ local Dev: { [string]: number } = {
 	CashTier16 = 2121195842,
 	-- L-950 (Features.RobuxCatalogL950) : paliers ×32 et ×64 de l'argent (399 et 799 R$) et gamepass ×2 Luck permanent
 	-- (199 R$) ; pas encore créés (au nom du groupe) : 0 = « Soon », rien vendu. PROD dans Config/Monetization.
-	CashTier32 = 0,
-	CashTier64 = 0,
-	DoubleLuck = 0,
+	CashTier32 = 2130284387,
+	CashTier64 = 2132330276,
+	DoubleLuck = 2130140397,
 	HydraulicGloves = 0,
 	-- Produits développeur
 	StarterPack = 3735786424,
@@ -133,12 +133,12 @@ local Dev: { [string]: number } = {
 	Lock10 = 3746305082, -- 15/12 : créé par Open Cloud (DEV), 30 R$
 	-- L-950 (Features.RobuxCatalogL950) : Server Cash et Server Speed ×2 / ×4 / ×8, 30 min pour tout le serveur, 19 / 49 / 99 R$ ;
 	-- pas encore créés (au nom du groupe) : 0 = « Soon », rien vendu. PROD dans Config/Monetization.
-	ServerCash2 = 0,
-	ServerCash4 = 0,
-	ServerCash8 = 0,
-	ServerSpeed2 = 0,
-	ServerSpeed4 = 0,
-	ServerSpeed8 = 0,
+	ServerCash2 = 3747321341,
+	ServerCash4 = 3747321355,
+	ServerCash8 = 3747321367,
+	ServerSpeed2 = 3747321386,
+	ServerSpeed4 = 3747321397,
+	ServerSpeed8 = 3747321407,
 	-- L-807 : packs de Speed (Features.SpeedPacks), créés dans le DEV le 12/12 (PROD : à créer)
 	Speed10 = 3744146567,
 	Speed30 = 3744146642,
