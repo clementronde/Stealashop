@@ -12,6 +12,10 @@
 #              et HUD rendus), ressource manquante → v22b ;
 #   off        src tel quel (UnboxV29Dev = false), jeu DEV : V29 jamais consulté, la v22b comme avant ;
 #   prod       copie de la passe on, jeu hors DEV : éteint.
+#   tutocoupe  copie de la passe on, UnboxV29TutorialDev = false (modèle coupe.sh) : le tuto garde son ancienne ouverture.
+# L-953 suite (Cantin 17/12 tard, UnboxV29Tutorial / UnboxV29TutorialDev) : le film V29 aussi dans le tuto (section F de
+# tests.luau : vraie tutorialFilmOn de RevealController, objet du tuto (Items.TutorialItemId) joué jusqu'au bout,
+# défilement direct gardé si le film est impossible ; camions, crochetage, spectateurs inchangés).
 # L-953 suite (Cantin 17/12 tard) : V29 aussi sans magasin (caisse exclusive, colis offerts : faux Reveal/Everywhere),
 # exceptions gardées ; le modèle du gagnant fourni au film et montré par lui porte l'effet de mutation tiré (tag RevealItem,
 # attribut MutationEffect : ce que MutationFxController habille, banc a225), aucun sans mutation d'effet.
@@ -21,7 +25,7 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-identique on off prod}"
+PASSES="${*:-identique on off prod tutocoupe}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc l953film (film d'ouverture V29 raccordé, UnboxV29)"
 if [ -z "${NOTES:-}" ]; then
@@ -56,6 +60,7 @@ for PASS in $PASSES; do
 		F="$SRC/shared/Config/Features.luau"
 		if grep -qE "^	UnboxV29 = false," "$F" && grep -qE "^	UnboxV29Dev = true," "$F"; then ok "Config/Features : UnboxV29 = false et UnboxV29Dev = true (Cantin 17/12 tard)"; else ko "Config/Features : UnboxV29 = false et UnboxV29Dev = true (Cantin 17/12 tard)"; fi
 		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29 = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29Dev = true,"; then ok "Config/Features : UnboxV29 à false et UnboxV29Dev à true (Cantin 17/12 tard ; 17/12 : la place en fin de table n'est plus exigée, d'autres blocs suivent)"; else ko "Config/Features : UnboxV29 / UnboxV29Dev absents ou allumés"; fi
+		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29Tutorial = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29TutorialDev = true,"; then ok "Config/Features : UnboxV29Tutorial = false et UnboxV29TutorialDev = true (L-953 suite, film V29 dans le tuto)"; else ko "Config/Features : UnboxV29Tutorial / UnboxV29TutorialDev absents ou mal réglés"; fi
 		echo "  identique : $total vérification(s), $failed échec(s)"
 		continue
 	fi
@@ -71,6 +76,11 @@ for PASS in $PASSES; do
 		# Cantin 17/12 tard : UnboxV29Dev est à true dans le fichier ; la passe « off » le coupe dans sa copie (modèle coupe.sh).
 		perl -pi -e 's/^(\t)UnboxV29Dev = true,.*$/${1}UnboxV29Dev = false,/' "$CF"
 		if ! grep -qE "^	UnboxV29Dev = false," "$CF"; then echo "  $PASS : UnboxV29Dev pas coupé dans la copie"; failed=$((failed + 1)); continue; fi
+	fi
+	if [ "$PASS" = "tutocoupe" ]; then
+		# L-953 suite : film V29 allumé, celui du tuto coupé dans la copie (modèle coupe.sh).
+		perl -pi -e 's/^(\t)UnboxV29TutorialDev = true,.*$/${1}UnboxV29TutorialDev = false,/' "$CF"
+		if ! grep -qE "^	UnboxV29TutorialDev = false," "$CF"; then echo "  $PASS : UnboxV29TutorialDev pas coupé dans la copie"; failed=$((failed + 1)); continue; fi
 	fi
 	IS_DEV=true; [ "$PASS" = "prod" ] && IS_DEV=false
 	OUT="$TMP/l953film.$PASS.luau"

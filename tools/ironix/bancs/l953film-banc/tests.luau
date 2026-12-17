@@ -6,7 +6,9 @@
 --   durées et repères sonores : tableau de Branchement.md (Kraken 500 kg : révélation 2,64 s, fin 8,60 s, 18 repères ;
 --   Kraken 10 000 kg : fin 14,40 s, 24 repères) ; échelles de portage : ses prises (×12 à 500 kg, ×160 à 10 000 kg) ;
 --   gains de la partition (Unlock 0,56) ; identifiant du son Unlock (Sons.luau).
-local ON = PASS == "on"
+-- L-953 suite : passe tutocoupe = film V29 allumé, UnboxV29TutorialDev coupé (le tuto garde son ancienne ouverture).
+local ON = PASS == "on" or PASS == "tutocoupe"
+local TUTO = PASS == "on"
 
 ---------------------------------------------------------------- compléments du faux Roblox
 local V2MT = { __type = "Vector2" }
@@ -162,6 +164,9 @@ section("Interrupteur (" .. PASS .. ")")
 check(FEATURES.UnboxV29 == false, "UnboxV29 = false (PROD éteint)")
 check(FEATURES.UnboxV29Dev == (PASS ~= "off"), "UnboxV29Dev = " .. tostring(PASS ~= "off") .. " dans cette passe")
 check(type(Scene) == "table" and Scene.Enabled() == ON, "CinemaV29Scene.Enabled() = " .. tostring(ON))
+check(FEATURES.UnboxV29Tutorial == false, "UnboxV29Tutorial = false (PROD éteint, C2 : première minute du joueur)")
+check(FEATURES.UnboxV29TutorialDev == (PASS ~= "tutocoupe"), "UnboxV29TutorialDev = " .. tostring(PASS ~= "tutocoupe") .. " dans cette passe")
+check(Scene.TutorialEnabled() == TUTO, "CinemaV29Scene.TutorialEnabled() = " .. tostring(TUTO) .. " (lu avec UnboxV29)")
 
 ---------------------------------------------------------------- vraies fonctions de RevealController, faux autour
 local function extract(text, name)
@@ -169,6 +174,22 @@ local function extract(text, name)
 	assert(s, "fonction " .. name .. " introuvable")
 	local e = string.find(text, "\nend\n", s, true)
 	return string.sub(text, s + 1, e + 4)
+end
+-- L-953 suite : vraie tutorialFilmOn de RevealController (qui joue le film V29 dans le tuto).
+do
+	local tutorialFilmOn = assert(loadstring("local CinemaV29Scene, localPlayer, TUTORIAL_STEP_ATTRIBUTE = ...\n" .. extract(RC, "tutorialFilmOn") .. "return tutorialFilmOn\n", "=RevealController (tutorialFilmOn)"))(Scene, localPlayer, "TutorialStep")
+	local other = make("Player", { Name = "Autre", UserId = 2 })
+	other:SetAttribute("TutorialStep", 3)
+	localPlayer:SetAttribute("TutorialStep", 3)
+	check(tutorialFilmOn({ Opener = localPlayer }, nil) == TUTO, "ouvreur dont le tuto est en cours (TutorialStep 3) : film V29 du tuto = " .. tostring(TUTO))
+	check(tutorialFilmOn({ Opener = other }, nil) == false, "spectateur d'une ouverture du tuto (autre ouvreur) : jamais, il garde l'ouverture d'aujourd'hui")
+	check(tutorialFilmOn({ Opener = localPlayer, Pick = true }, nil) == false, "scène de crochetage du tuto : jamais")
+	check(tutorialFilmOn({ Opener = localPlayer }, { lucks = { [0] = 1 } }) == false, "cinématique qui suit un crochetage : jamais (comme aujourd'hui)")
+	localPlayer:SetAttribute("TutorialStep", 0)
+	check(tutorialFilmOn({ Opener = localPlayer }, nil) == false, "tuto fini (TutorialStep 0) : jamais")
+	localPlayer:SetAttribute("TutorialStep", nil)
+	check(tutorialFilmOn({ Opener = localPlayer }, nil) == false, "sans tuto (attribut absent) : jamais")
+	check(string.find(RC, "\t\ttutorial = tutorialFilmOn(payload, handed), -- L-953 suite\n", 1, true) ~= nil, "RevealController.begin : scene.tutorial = tutorialFilmOn(payload, handed)")
 end
 local function typeOf(v)
 	local mt = getmetatable(v)
@@ -251,6 +272,7 @@ local function open(case)
 		pick = case.pick == true,
 		handed = nil,
 		direct = case.direct == true,
+		tutorial = case.tutorial == true, -- L-953 suite
 		connections = {},
 		hidden = {},
 		created = {},
@@ -743,6 +765,65 @@ do
 	s = open({ item = "Z2_Kraken", kg = 500, plan = nil, effect = "" })
 	check(s.v22 == nil and screen() == nil, "sans plan (ancienne cinématique) : aucun film")
 	finish(s, "banc")
+end
+---------------------------------------------------------------- F. tuto (L-953 suite, UnboxV29Tutorial)
+section("F. tuto : le film V29 à la place de l'ancienne ouverture du tuto")
+do
+	local TUTO_ITEM = Items.ById[Items.TutorialItemId]
+	check(TUTO_ITEM ~= nil and TUTO_ITEM.Id == "Z2_BusEnGelatine" and TUTO_ITEM.Zone == 1, "catalogue : objet du tuto Z2_BusEnGelatine, zone 1 (catalogue v3)")
+	local CASE_TUTO = { item = TUTO_ITEM.Id, kg = 10, plan = planOf(250), effect = nil } -- poids du tuto : ShelfOpen.Reveal.TutorialWeight (10 kg)
+	local tOpt, tWhy = optionsFor(CASE_TUTO)
+	check(tOpt ~= nil, "objet du tuto, 10 kg : film V29 possible (" .. tostring(tWhy) .. ")")
+	if tOpt then
+		local winners = 0
+		for _, entry in tOpt.result.Index do
+			if entry.Id == TUTO_ITEM.Id then
+				winners += 1
+			end
+		end
+		check(tOpt.result.ItemId == TUTO_ITEM.Id and tOpt.result.Weight == 10 and tOpt.result.Odds == 250 and winners == 1, "résultat du serveur : objet du tuto, 10 kg, cote du plan (1 sur 250), une fois dans l'Index")
+	end
+
+	-- Lecture par RevealController : ouverture du tuto avec le défilement direct (TutorialDirectRoll) et le film du tuto.
+	watch()
+	local s = open({ item = TUTO_ITEM.Id, kg = 10, plan = planOf(250), direct = true, tutorial = true })
+	check(s.v22 ~= nil and s.v22.v29 == true and rec.v22Options == 0 and rec.v22Started == 0, "ouverture du tuto (défilement direct allumé) : film V29, ni v22b ni défilement direct")
+	check(s.stage == "V22" and s.cameraTaken == true and HUD_MASKS.Reveal == true and rec.hidden == 2, "tuto : caméra prise, HUD masqué, colis du rayon et perso cachés (comme les autres films)")
+	advance(15)
+	check(s.v22.fini == true and s.v22.erreur == nil and s.v22.arrete == false, "tuto : film joué jusqu'au bout, sans erreur")
+	check(seen.texts["10 kg"] == true and seen.texts[TUTO_ITEM.DisplayName] == true and seen.texts["1 IN 250"] == true, "tuto : poids « 10 kg », nom de l'objet du tuto et cote « 1 IN 250 » montrés par le film")
+	clean("tuto")
+	finish(s, "film fini")
+	given("tuto, après la fin")
+	check(scenes[s.id] == nil, "tuto : scène retirée (RevealDone part comme pour les autres films)")
+
+	-- Film impossible pendant le tuto : l'ancienne ouverture du tuto.
+	local model = itemsFolder:FindFirstChild(TUTO_ITEM.Asset)
+	model.Parent = nil
+	s = open({ item = TUTO_ITEM.Id, kg = 10, plan = planOf(250), direct = true, tutorial = true })
+	check(s.v22 == nil and rec.v22Options == 0 and screen() == nil and s.cameraTaken ~= true, "film du tuto impossible (modèle absent), défilement direct allumé : ni film ni v22b, le défilement direct comme avant")
+	finish(s, "banc")
+	s = open({ item = TUTO_ITEM.Id, kg = 10, plan = planOf(250), direct = false, tutorial = true })
+	check(s.v22 ~= nil and s.v22.v22b == true and rec.v22Options == 1, "film du tuto impossible, défilement direct coupé : la v22b consultée, comme avant")
+	finish(s, "banc")
+	model.Parent = itemsFolder
+
+	-- Film du tuto coupé (tutorialFilmOn faux) : l'ancienne ouverture du tuto.
+	s = open({ item = TUTO_ITEM.Id, kg = 10, plan = planOf(250), direct = true, tutorial = false })
+	check(s.v22 == nil and rec.v22Options == 0 and screen() == nil, "tuto, film du tuto coupé : le défilement direct, comme avant")
+	finish(s, "banc")
+
+	-- Exceptions gardées pendant le tuto.
+	s = open({ item = "Z2_Kraken", kg = 500, plan = planOf(10000), effect = "", loose = true, shopId = "Truck_Z2_1", prefix = "Truck", direct = true, tutorial = true })
+	check(s.v22 == nil and rec.v22Options == 0 and screen() == nil, "tuto, rayon d'événement (camion, fourgon, Fortune Vault) : aucun film, comme avant")
+	finish(s, "banc")
+	s = open({ item = TUTO_ITEM.Id, kg = 10, plan = planOf(250), direct = true, tutorial = true, pick = true })
+	check(s.v22 == nil and screen() == nil, "tuto, scène de crochetage : aucun film, comme avant")
+	finish(s, "banc")
+	s = open({ item = TUTO_ITEM.Id, kg = 10, plan = planOf(250), direct = true, tutorial = true, opener = false })
+	check(s.v22 == nil and screen() == nil, "tuto, spectateur : aucun film (le défilement direct), comme avant")
+	finish(s, "banc")
+	check(HEARTBEAT:ConnectionCount() == idle, "tuto : aucun pas d'image laissé branché")
 end
 check(string.find(RC, "\tbeginV22(scene, slotFrame or CFrame.new(at), aisleDir) -- L-912 : avant tout le reste ; nil : l'ouverture d'aujourd'hui\n\tif scene.v22 then\n\t\treturn\n\tend\n\tbeginChest(", 1, true) ~= nil,
 	"RevealController.begin : un seul film (V29 ou v22b), sinon la suite d'aujourd'hui")
