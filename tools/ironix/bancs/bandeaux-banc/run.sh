@@ -41,9 +41,9 @@ chk() { total=$((total+1)); if ! grep -qE -- "$2" "$3"; then failed=$((failed+1)
 no() { total=$((total+1)); if grep -qE -- "$2" "$3"; then failed=$((failed+1)); echo "ÉCHEC : $1"; fi; }
 count() { total=$((total+1)); local n; n=$(grep -rlE -- "$2" "$S" | wc -l); if [ "$n" -ne "$3" ]; then failed=$((failed+1)); echo "ÉCHEC : $1 ($n fichier(s) au lieu de $3)"; fi; }
 F="$S/shared/Config/Features.luau"
-chk "NextZoneTreadmillOnly = false (PROD)" "^\s*NextZoneTreadmillOnly = false," "$F"
+chk "NextZoneTreadmillOnly = true (PROD, alignement du 17/12 tard)" "^\s*NextZoneTreadmillOnly = true," "$F"
 chk "NextZoneTreadmillOnlyDev = true" "^\s*NextZoneTreadmillOnlyDev = true," "$F"
-chk "UnlockBannerAction = false (PROD)" "^\s*UnlockBannerAction = false," "$F"
+chk "UnlockBannerAction = true (PROD, alignement du 17/12 tard)" "^\s*UnlockBannerAction = true," "$F"
 chk "UnlockBannerActionDev = true" "^\s*UnlockBannerActionDev = true," "$F"
 G="$S/client/Controllers/TreadmillGoalController.luau"
 chk "Next Zone : interrupteur lu" "Features\.NextZoneTreadmillOnly == true or \(Features\.NextZoneTreadmillOnlyDev == true and ProductIds\.IsDev == true\)" "$G"
@@ -63,7 +63,7 @@ chk "Unlock : chacun son tour (allumé)" "if LiveFeatures\.On\(TURNS\) then" "$U
 chk "Unlock : tour après le dernier genre montré" "return Rules\.PickTurn\(input, lastKind\)" "$U"
 chk "Unlock : dernier genre noté à l'affichage" "lastKind = c\.kind" "$U"
 chk "Unlock : interrupteur TURNS" 'TURNS = "BannerTakeTurns"' "$U"
-chk "BannerTakeTurns = false (PROD)" "^\s*BannerTakeTurns = false," "$F"
+chk "BannerTakeTurns = true (PROD, alignement du 17/12 tard)" "^\s*BannerTakeTurns = true," "$F"
 chk "BannerTakeTurnsDev = true" "^\s*BannerTakeTurnsDev = true," "$F"
 chk "Unlock : la règle du banc autorise" "Rules\.CanShow\(\{" "$U"
 chk "Unlock : BUY tapis = remote BuyItem" 'if Rules\.BuyAction\(c\.kind\) == "Buy" then' "$U"

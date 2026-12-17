@@ -43,7 +43,7 @@ if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out
 n=0
 k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : AdminAnnounceBig = false (PROD, C2)" shared/Config/Features.luau '^	AdminAnnounceBig = false,'
+chk "Features : AdminAnnounceBig = true (PROD, alignement du 17/12 tard ; avant : false)" shared/Config/Features.luau '^	AdminAnnounceBig = true,'
 chk "Features : AdminAnnounceBigDev = true (DEV)" shared/Config/Features.luau '^	AdminAnnounceBigDev = true,'
 total=$(printf '%s' "$line" | sed -E 's/.* : ([0-9]+) vérification.*/\1/')
 fails=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')

@@ -203,7 +203,7 @@ end
 -- Features : X = false, XDev = true.
 do
 	local features = SOURCES["shared/Config/Features.luau"]
-	check(string.find(features, "\n\tFeedbackKind = false,", 1, true) ~= nil, "Features.FeedbackKind : PROD false")
+	check(string.find(features, "\n\tFeedbackKind = true,", 1, true) ~= nil, "Features.FeedbackKind : PROD true (alignement du 17/12 tard)")
 	check(string.find(features, "\n\tFeedbackKindDev = true,", 1, true) ~= nil, "Features.FeedbackKindDev : DEV true")
 end
 -- Entrées rangées avec leur catégorie, puis écrites dans le DataStore.

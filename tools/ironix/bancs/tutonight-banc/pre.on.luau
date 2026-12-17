@@ -4,7 +4,7 @@
 SCENARIO = "on"
 do
 	local key = "shared/Config/Features.luau"
-	local patched, count = string.gsub(SOURCES[key], "\n\tTutorialNightRescue = false,", "\n\tTutorialNightRescue = true,")
+	local patched, count = string.gsub(SOURCES[key], "\n\tTutorialNightRescue = %a+,", "\n\tTutorialNightRescue = true,") -- alignement du 17/12 tard : déjà true dans le dépôt (avant : false)
 	TN_SWITCH_FOUND = count == 1
 	patched = string.gsub(patched, "\n\tCarryNeverLost = true,", "\n\tCarryNeverLost = false,")
 	patched = string.gsub(patched, "\n\tCarryNeverLostDev = true,", "\n\tCarryNeverLostDev = false,")

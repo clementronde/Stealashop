@@ -44,7 +44,7 @@ if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out
 n=0
 k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : EventPillsF2R éteint en PROD" shared/Config/Features.luau 'EventPillsF2R = false,'
+chk "Features : EventPillsF2R allumé en PROD (alignement du 17/12 tard)" shared/Config/Features.luau 'EventPillsF2R = true,'
 chk "Features : EventPillsF2RDev allumé" shared/Config/Features.luau 'EventPillsF2RDev = true,'
 chk "Pastilles : cherche l'écran F2R complet" client/Controllers/EventPillsController.luau 'local function findF2R'
 chk "Pastilles : clone la pastille de Clément" client/Controllers/EventPillsController.luau 'pillTemplate:Clone()'

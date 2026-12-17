@@ -37,7 +37,7 @@ check(c ~= nil and near(c.Y, -0.95) and near(c.Z, -math.sqrt(1 - 0.95 * 0.95)), 
 check(C.Aim(V(0, -0.3, 1), V(0, 3, 0)) == nil, "Aim : regard vertical → nil")
 
 -- 2. Interrupteurs : éteint en PROD, allumé en DEV.
-check(has("shared/Config/Features.luau", "\tTutorialSpawnCamera = false,"), "Features.TutorialSpawnCamera = false (PROD)")
+check(has("shared/Config/Features.luau", "\tTutorialSpawnCamera = true,"), "Features.TutorialSpawnCamera = true (PROD, alignement du 17/12 tard)")
 check(has("shared/Config/Features.luau", "\tTutorialSpawnCameraDev = true,"), "Features.TutorialSpawnCameraDev = true")
 check(has("client/Controllers/SpawnCameraController.luau", "Features.TutorialSpawnCamera == true"), "client : lit TutorialSpawnCamera")
 check(has("client/Controllers/SpawnCameraController.luau", "Features.TutorialSpawnCameraDev ~= true"), "client : lit la variante Dev")

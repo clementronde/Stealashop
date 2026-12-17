@@ -329,7 +329,7 @@ local OFF = { FeedbackBox = true, FeedbackKind = true, FeedbackPromptStreaming =
 ------------------------------------------------------------------------------
 do
 	local text = SOURCES["shared/Config/Features.luau"]
-	check(string.find(text, "\n\tFeedbackPromptStreaming = false,", 1, true) ~= nil, "Features : FeedbackPromptStreaming = false (PROD éteint)")
+	check(string.find(text, "\n\tFeedbackPromptStreaming = true,", 1, true) ~= nil, "Features : FeedbackPromptStreaming = true (PROD allumé, alignement du 17/12 tard)")
 	check(string.find(text, "\n\tFeedbackPromptStreamingDev = true,", 1, true) ~= nil, "Features : FeedbackPromptStreamingDev = true (DEV allumé)")
 end
 

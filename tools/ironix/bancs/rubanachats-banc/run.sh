@@ -43,7 +43,7 @@ if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out
 n=0
 k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : PurchaseRibbonOff éteint en PROD" shared/Config/Features.luau 'PurchaseRibbonOff = false,'
+chk "Features : PurchaseRibbonOff allumé en PROD (alignement du 17/12 tard)" shared/Config/Features.luau 'PurchaseRibbonOff = true,'
 chk "Features : PurchaseRibbonOffDev allumé" shared/Config/Features.luau 'PurchaseRibbonOffDev = true,'
 tests_ok=$(printf '%s\n' "$line" | sed -E "s/^$NAME : ([0-9]+) vérification\(s\), ([0-9]+) échec\(s\)$/\1 \2/")
 c=${tests_ok% *}

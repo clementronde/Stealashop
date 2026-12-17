@@ -220,7 +220,7 @@ end
 
 ---------------------------------------------------------------- fichier : interrupteur
 local W0 = world(PROD_GAME)
-check(W0.Features.AlertBadgeOpens == false and W0.Features.AlertBadgeOpensDev == true, "fichier : AlertBadgeOpens = false, AlertBadgeOpensDev = true")
+check(W0.Features.AlertBadgeOpens == true and W0.Features.AlertBadgeOpensDev == true, "fichier : AlertBadgeOpens = true (alignement du 17/12 tard ; avant : false), AlertBadgeOpensDev = true")
 check(W0.AlertClick ~= nil, "Controllers/UI/AlertClick existe")
 
 ---------------------------------------------------------------- mondes : appuis sur une pastille
@@ -234,11 +234,15 @@ local function sub(name, from, to)
 	return { "\n\t" .. name .. " = " .. from .. ",", "\n\t" .. name .. " = " .. to .. "," }
 end
 local MONDES = {
-	{ tag = "PROD (fichier)", game = PROD_GAME, subs = nil, on = false },
+	-- Alignement du 17/12 tard (copie d'avant : .avant-alignement) : AlertBadgeOpens = true dans le dépôt ; la PROD du fichier est allumée,
+	-- les mondes coupés remettent eux-mêmes l'interrupteur à false, et …Dev seul n'allume que le jeu DEV.
+	{ tag = "PROD (fichier)", game = PROD_GAME, subs = nil, on = true },
+	{ tag = "PROD, AlertBadgeOpens coupé (…Dev seul)", game = PROD_GAME, subs = { sub("AlertBadgeOpens", "true", "false") }, on = false },
+	{ tag = "DEV, AlertBadgeOpens coupé (…Dev seul)", game = DEV_GAME, subs = { sub("AlertBadgeOpens", "true", "false") }, on = true },
 	{ tag = "DEV (fichier)", game = DEV_GAME, subs = nil, on = true },
 	{ tag = "TEST (fichier)", game = TEST_GAME, subs = nil, on = true },
-	{ tag = "DEV, AlertBadgeOpensDev coupé", game = DEV_GAME, subs = { sub("AlertBadgeOpensDev", "true", "false") }, on = false },
-	{ tag = "PROD, AlertBadgeOpens allumé", game = PROD_GAME, subs = { sub("AlertBadgeOpens", "false", "true") }, on = true },
+	{ tag = "DEV, AlertBadgeOpens et AlertBadgeOpensDev coupés", game = DEV_GAME, subs = { sub("AlertBadgeOpens", "true", "false"), sub("AlertBadgeOpensDev", "true", "false") }, on = false },
+	{ tag = "PROD, AlertBadgeOpens allumé seul (…Dev coupé)", game = PROD_GAME, subs = { sub("AlertBadgeOpensDev", "true", "false") }, on = true },
 }
 for _, M in MONDES do
 	local W = world(M.game, M.subs)

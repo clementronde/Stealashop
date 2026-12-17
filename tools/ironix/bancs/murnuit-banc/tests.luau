@@ -539,7 +539,7 @@ do
 		return (string.gsub(s, "%s+", " "))
 	end
 	local features = flat(FEATURES_SOURCE)
-	check(string.find(features, "NightWallClientSync = false,", 1, true) ~= nil and string.find(features, "NightWallClientSyncDev = true,", 1, true) ~= nil, "7a Config/Features : NightWallClientSync = false (C2), NightWallClientSyncDev = true")
+	check(string.find(features, " NightWallClientSync = true,", 1, true) ~= nil and string.find(features, "NightWallClientSyncDev = true,", 1, true) ~= nil, "7a Config/Features : NightWallClientSync = true (alignement du 17/12 tard), NightWallClientSyncDev = true")
 	check(string.find(TAGS_SOURCE, 'Tag = "NightWall"', 1, true) ~= nil, "7b Contract/Tags : NightWall au contrat (nom lu par le contrôleur)")
 	-- Le serveur marque le mur au démarrage (registerWall), sous la même condition que w.serverMark de ce banc.
 	local ncs = flat(NCS_SOURCE)
