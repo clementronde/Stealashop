@@ -3882,6 +3882,11 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 			StoreHeistService.TutorialMark.Contents[content] = true
 		end
 	else
+		-- Cantin 17/12 (Features.LuckRecalLockpick) : après une série de crochetage, la chance du TIRAGE (rareté, poids) est
+		-- recalée sur l'avant-crochetage (Shared/LuckRecal : toutes les réussites = la base). Ce `luck` ne vaut que dans ce
+		-- bloc (les deux tirages) ; celui d'au-dessus, affiché et gardé dans l'ouverture, ne change pas.
+		local recal: any = if picked ~= nil then Shared:FindFirstChild("LuckRecal") else nil
+		local luck: number = if recal ~= nil then (require(recal) :: any).DrawLuck(picked.Base, luck) else luck
 		local drawn, wanted = drawShelfContent(box.Rarity, store.Zone, luck, nil, nil, nil, nil, player)
 		drawnRarity = wanted
 		if drawn then

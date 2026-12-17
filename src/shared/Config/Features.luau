@@ -4539,6 +4539,14 @@ local Features = {
 	-- Un effet payé reste (gamepass possédé, tranche en file). false = comme avant.
 	RobuxCatalogL950 = true, -- 17/12 tard : offres créées chez Roblox (PROD et DEV), allumé partout (plus de différence DEV / PROD)
 	RobuxCatalogL950Dev = true,
+
+	-- Cantin 17/12 tard : chance des colis de rayon recalée sur l'avant-crochetage (Shared/LuckRecal). Le crochetage garde
+	-- ses règles et ses textes (+1,5 par réussite, +6 au plus) et la chance affichée ne change pas ; seule la chance du TIRAGE
+	-- (rareté et poids de l'objet) d'un colis de rayon ouvert après une série de crochetage devient base × finale ÷ maximale :
+	-- toutes les réussites = le tirage d'avant le crochetage (pour tout le monde), moins de réussites = en dessous. Table du
+	-- ×N, Server Luck, chance perso, cadeau du groupe, camions, fourgon, roue, colis offerts : inchangés. false = comme avant.
+	LuckRecalLockpick = false,
+	LuckRecalLockpickDev = true,
 }
 
 export type Features = typeof(Features)
