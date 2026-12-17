@@ -108,6 +108,7 @@ local HotbarLayout = require(Shared:WaitForChild("HotbarLayout"))
 local InventoryState = require(Shared:WaitForChild("InventoryState"))
 local ItemWeight = require(Shared:WaitForChild("ItemWeight")) -- vague 62 : poids (« 1,250 kg ») dans Weight
 local Gamepad = require(Shared:WaitForChild("Gamepad")) -- a419 : manette (L1 / R1, KeyLabel caché)
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) -- Cantin 17/12 : Features.HotbarPhoneFix
 local Contract = Shared:WaitForChild("Contract")
 local Find = require(Contract:WaitForChild("Find"))
 local Icons = require(Contract:WaitForChild("Icons"))
@@ -1411,6 +1412,12 @@ function HotbarController.Start()
 	task.spawn(function()
 		while true do
 			task.wait(TICK)
+			-- Cantin 17/12 (Features.HotbarPhoneFix) : téléphone ou PC (isPhone) changé depuis le dernier rafraîchissement
+			-- (TouchEnabled ou KeyboardEnabled changé après le premier dessin) : la barre prend tout de suite son nombre de
+			-- cases, au lieu d'attendre le prochain changement d'inventaire (le clic sur un objet : 7 cases qui tombent à 5).
+			if phone ~= isPhone() and LiveFeatures.On("HotbarPhoneFix") then
+				queueRefresh()
+			end
 			local ok, message: any = pcall(updateEnabled)
 			if not ok then
 				reportOnce("enabled", `[Hotbar] poursuite : {message}`)

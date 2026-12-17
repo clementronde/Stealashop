@@ -4495,6 +4495,13 @@ local Features = {
 	-- (Rules.PickTurn, UnlockBannerController). false = comme avant (arme, tapis, trail, dans cet ordre).
 	BannerTakeTurns = false,
 	BannerTakeTurnsDev = true,
+	-- Cantin 17/12 tard (« sur le téléphone, dès qu'on clique sur un item dans la barre du bas, elle passe de 7 items à 5 pour
+	-- aucune raison ») : la barre du bas (HotbarController) relit toutes les 0,25 s si l'appareil est un téléphone (même règle
+	-- qu'avant : tactile sans clavier) et prend aussitôt son nombre de cases (TouchSlotCount de Clément sur téléphone, SlotCount
+	-- sur PC) au lieu d'attendre le prochain changement d'inventaire. false = comme avant (nombre revu au seul changement
+	-- d'inventaire).
+	HotbarPhoneFix = false,
+	HotbarPhoneFixDev = true,
 }
 
 export type Features = typeof(Features)
