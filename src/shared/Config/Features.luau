@@ -4330,6 +4330,12 @@ local Features = {
 	WheelNoPotions = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WheelNoPotionsDev = true,
+	-- Cantin 17/12 : à la fin du sommeil des vigiles (boost Sleeping Guards), une annonce à tous « The guards woke up! »
+	-- (Config/Boosts.WakeAnnounce, MonetizationService.SleepGuards.grant), une seule fois, par le dernier achat (un rachat
+	-- repousse le réveil). Lu à l'achat. Éteint en PROD (accord de Cantin) ; false = rien au réveil, comme avant.
+	SleepWakeAnnounce = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SleepWakeAnnounceDev = true,
 	-- Cantin 17/12, L-929 point 10 (Clément : « liker les meilleurs objets toujours impossible ») : seul en jeu, un joueur n'a
 	-- autour de lui que des parcelles libres et la boutique du bot, où l'invite « Like » restait coupée. Allumé (avec ShopLikes
 	-- ou ShopLikesDev), la boutique du bot se like aussi : ShopLikeController ouvre l'invite, ShopLikeService compte un like

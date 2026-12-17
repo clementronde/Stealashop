@@ -1695,6 +1695,7 @@ MonetizationService.SleepGuards = {
 	Key = "SleepGuards",
 	product = nil :: Product?,
 	sleep = nil :: any, -- Guard/Sleep (cherché au premier besoin ; absent d'un banc : reçu pas livrable)
+	wakeSeq = 0, -- Cantin 17/12 (SleepWakeAnnounce) : numéro du dernier achat ; seul le dernier annonce le réveil
 }
 
 -- L'entrée de Config/Boosts et son produit (Sale.product), gardé ; nil sans l'entrée.
@@ -1762,6 +1763,27 @@ function MonetizationService.SleepGuards.grant(player: Player, product: Product)
 	end)
 	if not sent then
 		warn(`[MonetizationService] annonce de Sleeping Guards : {err}`)
+	end
+	-- Cantin 17/12 (Features.SleepWakeAnnounce / …Dev, lu à l'achat) : à la fin du sommeil, une annonce à tous
+	-- (Config/Boosts WakeAnnounce), dans la même file que celle de l'achat. Un rachat repousse le réveil : seul le dernier
+	-- achat l'annonce, une seule fois, et seulement si les vigiles dorment encore plus (Guard/Sleep.Asleep). Coupé : rien.
+	if MonetizationService.Audit.on("SleepWakeAnnounce") then
+		local state = MonetizationService.SleepGuards
+		state.wakeSeq += 1
+		local seq = state.wakeSeq
+		local duration = if boost and type(boost.Duration) == "number" then boost.Duration else 60
+		local wake = if boost and type(boost.WakeAnnounce) == "string" then boost.WakeAnnounce else "The guards woke up!"
+		task.delay(duration + 0.1, function()
+			if state.wakeSeq ~= seq or sleep.Asleep() then
+				return
+			end
+			local ok, failure = pcall(function()
+				Announce.send(wake, nil, product.Icon, wake)
+			end)
+			if not ok then
+				warn(`[MonetizationService] annonce du réveil des vigiles : {failure}`)
+			end
+		end)
 	end
 	return `{detail}, par {player.Name}`
 end

@@ -104,6 +104,7 @@ local Boosts = {
 			Cooldown = 0,
 			EndsAtAttribute = "GuardsSleepEndsAt", -- 13/12 : Workspace, heure serveur de fin du sommeil (Guard/Sleep)
 			Announce = "%s put the guards to sleep!", -- 13/12 : V0 (anglais, L-036), annoncé à tous ; %s = DisplayName
+			WakeAnnounce = "The guards woke up!", -- Cantin 17/12 (Features.SleepWakeAnnounce) : V0, annoncé à tous au réveil
 		},
 		-- L-832 (décision de Cantin, 13/12 ; Features.InvisibleBoost / InvisibleBoostDev) : « Invisible », gardé en plus de
 		-- Sleeping Guards. Le joueur qui achète est invisible pour les AUTRES joueurs Duration s (avatar, nom et titre cachés

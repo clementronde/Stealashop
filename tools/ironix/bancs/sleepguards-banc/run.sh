@@ -72,6 +72,8 @@ copy() { # copy <nom> <true|false>
 	rm -rf "$dir"
 	cp -r "$SRC" "$dir"
 	perl -pi -e "s/^(\\t)SleepGuardsBoost = (true|false),/\${1}SleepGuardsBoost = $2,/" "$dir/shared/Config/Features.luau"
+	# Cantin 17/12 : annonce du réveil (SleepWakeAnnounce, PROD) à la même valeur que le boost.
+	perl -pi -e "s/^(\\t)SleepWakeAnnounce = (true|false),/\${1}SleepWakeAnnounce = $2,/" "$dir/shared/Config/Features.luau"
 	# Boutique Robux allumée (coupe.sh la remet à false, l'état de main d'avant la sortie).
 	perl -pi -e 's/^(\t)RobuxShop = false,/${1}RobuxShop = true,/' "$dir/shared/Config/Features.luau"
 	if ! grep -q "^	SleepGuardsBoost = $2," "$dir/shared/Config/Features.luau"; then

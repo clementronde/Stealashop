@@ -142,10 +142,18 @@ if ON then
 	check(announces(ann, "Bob put the guards to sleep!") == 1, "pas de 2e annonce de Bob")
 	advance(27) -- 88 s après SG-1
 	check(Sleep.Asleep(), "encore endormis à 88 s")
+	-- Cantin 17/12 (SleepWakeAnnounce) : pas d'annonce de réveil à la fin prévue par le 1er achat (60 s), le rachat l'a repoussée.
+	check(announces(bob, "The guards woke up!") == 0, "pas d'annonce de réveil à 88 s (fin du 1er achat dépassée, rachat en cours)")
 	advance(3) -- 91 s après SG-1
 	check(not Sleep.Asleep(), "réveillés à 91 s (60 s après le rachat)")
+	check(announces(ann, "The guards woke up!") == 1 and announces(bob, "The guards woke up!") == 1,
+		"annonce « The guards woke up! » à Ann et à Bob, une seule fois, au vrai réveil")
 	local r3 = decision(receipt(ann, ID, "SG-3"))
 	check(r3 == "PurchaseGranted" and Sleep.Asleep(), "nouvel achat après le réveil : livré, endormis de nouveau")
+	advance(30)
+	check(announces(bob, "The guards woke up!") == 1, "pas de 2e annonce de réveil pendant le nouveau sommeil")
+	advance(31)
+	check(announces(bob, "The guards woke up!") == 2, "nouveau réveil après SG-3 : une annonce de plus")
 else
 	---------------------------------------------------------------- 1. coupé
 	-- Régressions attrapées : vendu coupé (reçu accepté, vigiles endormis) ; attributs posés coupé.
