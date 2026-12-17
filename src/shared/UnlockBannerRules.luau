@@ -17,6 +17,10 @@
 --       article à montrer : l'arme, puis l'amélioration du tapis, puis le trail (UI-018 v4 : la zone, puis l'arme,
 --       l'amélioration et le trail ; la zone n'est pas un bandeau Unlock) ; seulement si l'argent le paie et s'il n'a pas
 --       déjà été montré dans la séance (`seen`, par clé).
+--   Rules.PickTurn(input, after) -> Candidate?
+--       Cantin 17/12 tard (Features.BannerTakeTurns) : mêmes conditions, à tour de rôle : le premier montrable après le
+--       genre `after` (genre du dernier bandeau montré, nil au départ) dans l'ordre arme, trail, tapis, arme… ; un seul
+--       montrable : lui.
 --   Rules.CanShow(state) -> boolean
 --       un bandeau peut descendre : interrupteur allumé, aucun bandeau à l'écran, pas sur le tapis, pas de poursuite, pas
 --       de portage, pas de tuto, au moins `gap` s depuis la fin du dernier.
@@ -89,28 +93,64 @@ function Rules.BestAffordable(list: { Entry }, owned: { [string]: boolean }, cas
 	return best
 end
 
-function Rules.Pick(input: PickInput): Candidate?
+-- Article d'un genre montrable (payable, pas encore vu), ou nil.
+local function offer(input: PickInput, kind: string): Candidate?
 	local cash = input.cash
-	local weapon = input.weapon
-	if weapon ~= nil and cash >= weapon.Price then
-		local key = "Weapon:" .. weapon.Id
-		if not input.seen[key] then
-			return { kind = "Weapon", id = weapon.Id, price = weapon.Price, key = key }
+	if kind == "Weapon" then
+		local weapon = input.weapon
+		if weapon ~= nil and cash >= weapon.Price then
+			local key = "Weapon:" .. weapon.Id
+			if not input.seen[key] then
+				return { kind = "Weapon", id = weapon.Id, price = weapon.Price, key = key }
+			end
+		end
+	elseif kind == "Upgrade" then
+		local cost = input.upgradeCost
+		local upgradeId = input.upgradeId
+		if input.upgradeAllowed and upgradeId ~= nil and cost ~= nil and cash >= cost then
+			local key = `Upgrade:{upgradeId}:{input.upgradeLevel or 0}`
+			if not input.seen[key] then
+				return { kind = "Upgrade", id = upgradeId, price = cost, key = key }
+			end
+		end
+	elseif kind == "Trail" then
+		local trail = input.trail
+		if trail ~= nil and cash >= trail.Price then
+			local key = "Trail:" .. trail.Id
+			if not input.seen[key] then
+				return { kind = "Trail", id = trail.Id, price = trail.Price, key = key }
+			end
 		end
 	end
-	local cost = input.upgradeCost
-	local upgradeId = input.upgradeId
-	if input.upgradeAllowed and upgradeId ~= nil and cost ~= nil and cash >= cost then
-		local key = `Upgrade:{upgradeId}:{input.upgradeLevel or 0}`
-		if not input.seen[key] then
-			return { kind = "Upgrade", id = upgradeId, price = cost, key = key }
+	return nil
+end
+
+local PICK_ORDER = { "Weapon", "Upgrade", "Trail" }
+-- Cantin 17/12 tard (Features.BannerTakeTurns) : tour de rôle. L'arme d'abord (elle fait progresser le braquage), puis
+-- le trail (celui que Cantin ne voyait jamais passer), puis le tapis (seulement dans sa boutique, où le joueur passe moins).
+local TURN_ORDER = { "Weapon", "Trail", "Upgrade" }
+
+function Rules.Pick(input: PickInput): Candidate?
+	for _, kind in PICK_ORDER do
+		local c = offer(input, kind)
+		if c ~= nil then
+			return c
 		end
 	end
-	local trail = input.trail
-	if trail ~= nil and cash >= trail.Price then
-		local key = "Trail:" .. trail.Id
-		if not input.seen[key] then
-			return { kind = "Trail", id = trail.Id, price = trail.Price, key = key }
+	return nil
+end
+
+function Rules.PickTurn(input: PickInput, after: string?): Candidate?
+	local start = 0
+	for i, kind in TURN_ORDER do
+		if kind == after then
+			start = i
+		end
+	end
+	for step = 1, #TURN_ORDER do
+		local c = offer(input, TURN_ORDER[(start + step - 1) % #TURN_ORDER + 1])
+		if c ~= nil then
+			return c
 		end
 	end
 	return nil

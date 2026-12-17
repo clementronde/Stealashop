@@ -14,12 +14,14 @@ end
 -- BannerRemoteBuyDev coupé seul ; noaction = UnlockBannerActionDev coupé seul ; prod = fichier tel quel, jeu non DEV.
 -- noalways = UnlockBannerAlwaysDev coupé seul (Cantin 17/12, L-935 points 30-31) : le reste comme « on ».
 -- nobest = BannerBestPickDev coupé seul (Cantin 17/12) : la prochaine non possédée, comme avant ; le reste comme « on ».
-local VISUAL = PASS == "on" or PASS == "nobuy" or PASS == "noaction" or PASS == "noalways" or PASS == "nobest" -- SignsFix1612
-local REMOTE = PASS == "on" or PASS == "noalways" or PASS == "nobest" -- BannerRemoteBuy + UnlockBannerAction : achat serveur loin du comptoir
-local BANNER = PASS == "on" or PASS == "off" or PASS == "nobuy" or PASS == "noalways" or PASS == "nobest" -- UnlockBannerAction : le bandeau descend
-local DIRECT = PASS == "on" or PASS == "noalways" or PASS == "nobest" -- BannerRemoteBuy côté client
+-- noturns = BannerTakeTurnsDev coupé seul (Cantin 17/12 tard) : l'arme d'abord, toujours, comme avant ; le reste comme « on ».
+local VISUAL = PASS == "on" or PASS == "nobuy" or PASS == "noaction" or PASS == "noalways" or PASS == "nobest" or PASS == "noturns" -- SignsFix1612
+local REMOTE = PASS == "on" or PASS == "noalways" or PASS == "nobest" or PASS == "noturns" -- BannerRemoteBuy + UnlockBannerAction : achat serveur loin du comptoir
+local BANNER = PASS == "on" or PASS == "off" or PASS == "nobuy" or PASS == "noalways" or PASS == "nobest" or PASS == "noturns" -- UnlockBannerAction : le bandeau descend
+local DIRECT = PASS == "on" or PASS == "noalways" or PASS == "nobest" or PASS == "noturns" -- BannerRemoteBuy côté client
 local BEST = PASS ~= "prod" and PASS ~= "nobest" -- BannerBestPick : la meilleure que l'argent paie (jeu DEV)
 local ALWAYS = BANNER and PASS ~= "noalways" -- UnlockBannerAlways : un article payable revient tant qu'il l'est
+local TURNS = BANNER and PASS ~= "noturns" -- BannerTakeTurns (Cantin 17/12 tard) : arme et trail payables chacun son tour
 local ON = VISUAL -- partie visuelle (Next Zone)
 
 ------------------------------------------------------------------------------
@@ -671,7 +673,10 @@ do
 	check(shownId() == nil, "2e : 29 s après la croix, rien (30 s entre deux bandeaux)")
 	advance(2)
 	tick()
-	if ALWAYS then
+	if ALWAYS and TURNS then
+		-- Cantin 17/12 tard (BannerTakeTurns) : arme puis trail chacun son tour (avant : Plunger ; copie tests.luau.avant-tour).
+		check(shownId() == trail, `2e : 31 s après la croix, chacun son tour : le trail {trail} (reçu {tostring(shownId())})`)
+	elseif ALWAYS then
 		check(shownId() == "Plunger", `2e : 31 s après la croix, Plunger revient (le meilleur seulement ; reçu {tostring(shownId())})`)
 	else
 		check(shownId() == trail, `2e {PASS} : 31 s après la croix, le trail {trail} (comme avant ; reçu {tostring(shownId())})`)
@@ -688,7 +693,8 @@ do
 	advance(8)
 	advance(40)
 	tick()
-	check(shownId() == (if ALWAYS then "Plunger" else nil), `2e : encore 48 s plus tard, {if ALWAYS then "Plunger" else "rien"} (reçu {tostring(shownId())})`)
+	local again = if not ALWAYS then nil elseif TURNS then trail else "Plunger" -- chacun son tour : de nouveau le trail
+	check(shownId() == again, `2e : encore 48 s plus tard, {tostring(again)} (reçu {tostring(shownId())})`)
 	-- En portage : rien ; le portage fini, il revient (allumé).
 	advance(8)
 	b.player:SetAttribute("Carrying", "Rare")
@@ -707,7 +713,8 @@ do
 	-- L'argent revient : allumé, Plunger revient.
 	b.player:SetAttribute("Cash", CASH_BANNER) -- avant : RICH (BannerBestPick montrerait la meilleure arme payable)
 	tick()
-	check(shownId() == (if ALWAYS then "Plunger" else nil), `2e : l'argent revient, {if ALWAYS then "Plunger" else "rien"} (reçu {tostring(shownId())})`)
+	local back = if not ALWAYS then nil elseif TURNS then trail else "Plunger" -- chacun son tour : après Plunger, le trail
+	check(shownId() == back, `2e : l'argent revient, {tostring(back)} (reçu {tostring(shownId())})`)
 end
 end
 
