@@ -38,7 +38,7 @@ local AdminAnnounce = {
 	-- le code. DisplayOrder : au-dessus de tous les écrans du jeu (le plus haut connu : UI_Loading, 1000 ; dans le code,
 	-- 100 au plus) ; au moment d'afficher, le contrôleur monte encore au-dessus du plus haut ScreenGui du PlayerGui.
 	Screen = "UI_Announcement",
-	DisplayOrder = 1001,
+	DisplayOrder = 10000, -- 17/12 : au-dessus du film V29 de Clément (ShelfOpen/V29/Rendu, 9900) ; avant : 1001
 	-- Apparition et disparition du bandeau (s).
 	FadeIn = 0.2,
 	FadeOut = 0.25,

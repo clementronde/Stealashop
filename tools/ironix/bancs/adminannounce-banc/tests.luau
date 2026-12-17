@@ -549,8 +549,9 @@ do
 	screen("UI_Drag", 100)
 	local loading = screen("UI_Loading", 1000)
 	check("D3 TopOrder : au-dessus des écrans du jeu", controller.TopOrder(playerGui) == cfg.DisplayOrder, controller.TopOrder(playerGui))
-	local tall = screen("UI_ClementTall", 1500)
-	check("D4 écran de Clément réglé plus haut : passé dessus", controller.TopOrder(playerGui) == 1501, controller.TopOrder(playerGui))
+	-- 17/12 : Config à 10000 (au-dessus du film V29, 9900) ; l'écran « plus haut » du test passe de 1500 à 15000 (copie .avant-ordre10000).
+	local tall = screen("UI_ClementTall", 15000)
+	check("D4 écran de Clément réglé plus haut : passé dessus", controller.TopOrder(playerGui) == 15001, controller.TopOrder(playerGui))
 	check("D5 le bandeau lui-même ne compte pas", controller.TopOrder(playerGui, tall) == cfg.DisplayOrder, controller.TopOrder(playerGui, tall))
 	node("Frame", "NotAScreen", playerGui).DisplayOrder = 5000
 	check("D6 seuls les ScreenGui comptent", controller.TopOrder(playerGui, tall) == cfg.DisplayOrder)

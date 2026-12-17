@@ -55,7 +55,7 @@ for PASS in $PASSES; do
 		if [ "$n" = "4" ] && [ -f "$GAME/.luaurc" ]; then ok "dossier V29 du jeu : les trois fichiers et .luaurc, ni Demo, ni Donnees, ni Tests"; else ko "dossier V29 du jeu : les trois fichiers et .luaurc seulement ($n fichiers)"; fi
 		F="$SRC/shared/Config/Features.luau"
 		if grep -qE "^	UnboxV29 = false," "$F" && grep -qE "^	UnboxV29Dev = false," "$F"; then ok "Config/Features : UnboxV29 = false et UnboxV29Dev = false"; else ko "Config/Features : UnboxV29 = false et UnboxV29Dev = false"; fi
-		if [ "$(tr -d '\r' < "$F" | grep -E "^	[A-Za-z0-9_]+ = (true|false)," | tail -1)" = "	UnboxV29Dev = false," ]; then ok "Config/Features : bloc UnboxV29 en fin de table"; else ko "Config/Features : bloc UnboxV29 en fin de table"; fi
+		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29 = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29Dev = false,"; then ok "Config/Features : UnboxV29 et UnboxV29Dev à false (17/12 : la place en fin de table n'est plus exigée, d'autres blocs suivent)"; else ko "Config/Features : UnboxV29 / UnboxV29Dev absents ou allumés"; fi
 		echo "  identique : $total vérification(s), $failed échec(s)"
 		continue
 	fi
