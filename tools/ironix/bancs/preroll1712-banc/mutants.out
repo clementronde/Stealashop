@@ -1,0 +1,40 @@
+=== mutant sequentiel : code 1
+[on]   ÉCHEC Q1 à 3,5 s, pub en cours : session ouverte, profil chargé (en parallèle de la pub)
+[on]   ÉCHEC Q1 Connected : profil et parcelle 3.3 s après la fin de la pub (au plus 0,4 : lecture toutes les 0,25 s, pas du banc 0,1 s)
+[on]   ÉCHEC Q1 une seule session ouverte
+[on]   ÉCHEC Q2 donné au jeu à 4.3 s : fin du chargement (3 s), aucune attente de plus
+[on]   ÉCHEC Q5 donné au jeu quand même à 33.0 s depuis l'arrivée (entre 29,5 et 30,4)
+[on]   ÉCHEC Q6 à 10 s : session ouverte pendant la pub
+[on]   ÉCHEC Q6 parti : session fermée
+[on]   ÉCHEC Q9 session ouverte pendant la pub
+[on]   ÉCHEC Q9 reprise : expulsé (OnSessionEnd)
+[on]   ÉCHEC Q10 donné au jeu à 65.1 s : dès la fin du chargement (35 s), pas 30 s de plus
+  on : 41 vérification(s), 10 échec(s)
+  off : 8 vérification(s), 0 échec(s)
+banc preroll1712 (profil chargé pendant la pub de chargement, secours 30 s) : 49 vérification(s), 10 échec(s)
+=== mutant sansgarde : code 1
+[on]   ÉCHEC Q6 parti : session fermée
+[on]   ÉCHEC Q6 parti : jamais donné au jeu, aucune parcelle
+[on]   ÉCHEC Q9 Connected : rien donné au jeu (session perdue)
+  on : 41 vérification(s), 3 échec(s)
+  off : 8 vérification(s), 0 échec(s)
+banc preroll1712 (profil chargé pendant la pub de chargement, secours 30 s) : 49 vérification(s), 3 échec(s)
+=== mutant delai120 : code 1
+[on]   ÉCHEC Q0 délai de secours 30 s (120)
+[on]   ÉCHEC Q5 donné au jeu quand même à jamais s depuis l'arrivée (entre 29,5 et 30,4)
+[on]   ÉCHEC Q5 avertissement « toujours pas Connected »
+[on]   ÉCHEC Q10 donné au jeu à jamais s : dès la fin du chargement (35 s), pas 30 s de plus
+[on]   ÉCHEC Q10 sauvegarde existante (46 braquages)
+  on : 41 vérification(s), 5 échec(s)
+  off : 8 vérification(s), 0 échec(s)
+banc preroll1712 (profil chargé pendant la pub de chargement, secours 30 s) : 49 vérification(s), 5 échec(s)
+=== mutant logpc : code 1
+[on]   ÉCHEC Q3 joueur sans pub (horloge qui avance) : aucune ligne « pub de chargement finie »
+  on : 41 vérification(s), 1 échec(s)
+  off : 8 vérification(s), 0 échec(s)
+banc preroll1712 (profil chargé pendant la pub de chargement, secours 30 s) : 49 vérification(s), 1 échec(s)
+=== mutant sansplancher : code 1
+[on]   ÉCHEC Q10 donné au jeu à 65.1 s : dès la fin du chargement (35 s), pas 30 s de plus
+  on : 41 vérification(s), 1 échec(s)
+  off : 8 vérification(s), 0 échec(s)
+banc preroll1712 (profil chargé pendant la pub de chargement, secours 30 s) : 49 vérification(s), 1 échec(s)

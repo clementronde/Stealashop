@@ -2,14 +2,16 @@
 -- PreRoll (L-911, 15/12 ; Features.PreRollWait / PreRollWaitDev) : pub de chargement de Roblox (pre-roll ads, mobile,
 -- depuis le 15/12/2026). Pendant la pub, le joueur est déjà dans Players mais Player.Presence n'est pas encore
 -- Enum.PlayerPresence.Connected ; Roblox demande de ne rien lancer contre lui et de ne lui donner aucun avantage tant
--- qu'il n'est pas Connected. Ici : la lecture sûre de Presence et l'attente de Connected. DataService attend Connected
--- avant d'ouvrir la session du profil (tout le jeu d'un joueur part du profil chargé : voir son en-tête).
+-- qu'il n'est pas Connected. Ici : la lecture sûre de Presence et l'attente de Connected. PREROLL-1712 (Cantin 17/12,
+-- recommandation Roblox « le jeu se charge derrière la pub ») : DataService charge le profil pendant la pub et n'attend
+-- Connected que pour le donner au jeu (tout le jeu d'un joueur part du profil chargé : voir son en-tête).
 --
 -- Presence illisible (propriété absente de ce Roblox, banc, erreur) ou nil : le joueur est Connected (on n'attend
 -- jamais sur un doute : comme avant). Interrupteur coupé : WaitConnected ne lit rien et rend « Off » tout de suite.
 --
 -- API (serveur ; aucun service demandé au chargement) :
---   PreRoll.MaxWait                          s d'attente au plus (V0), puis le profil se charge quand même
+--   PreRoll.MaxWait                          s au plus depuis l'arrivée (secours si Connected ne vient jamais), puis
+--                                            le profil chargé est donné au jeu quand même
 --   PreRoll.Step                             s entre deux lectures de Presence (V0)
 --   PreRoll.On() -> boolean                  Features.PreRollWait, ou PreRollWaitDev dans le jeu DEV (lu à l'appel)
 --   PreRoll.IsWaiting(player) -> boolean     Presence lisible et différente de Connected
@@ -21,8 +23,8 @@ local Players = game:GetService("Players")
 
 local PreRoll = {}
 
-PreRoll.MaxWait = 120 -- V0 : une pub de chargement dure de 15 à 60 s, avec de la marge ; jamais de blocage
-PreRoll.Step = 0.25 -- V0 : le profil s'ouvre au plus 0,25 s après la fin de la pub
+PreRoll.MaxWait = 30 -- Cantin 17/12 (était 120) : secours seulement, si le signal de fin de pub ne vient jamais
+PreRoll.Step = 0.25 -- V0 : le jeu démarre au plus 0,25 s après la fin de la pub
 
 function PreRoll.On(): boolean
 	local ok, result = pcall(function(): any

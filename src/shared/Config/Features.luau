@@ -3762,9 +3762,10 @@ local Features = {
 	TreadmillAd = false,
 	-- L-911 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillAdDev = false,
-	-- L-911 (pre-roll, 15/12) : un joueur encore devant la pub de chargement (Player.Presence pas Connected) n'a pas de profil
-	-- chargé : DataService attend Connected (au plus Shared/PreRoll.MaxWait s) avant d'ouvrir sa session, donc ni parcelle (rien
-	-- à lui voler), ni revenus, ni tapis, ni tuto, ni minuteurs de récompenses, de potions ou du pack de départ. Lu à chaque
+	-- L-911 (pre-roll, 15/12 ; PREROLL-1712, Cantin 17/12) : un joueur encore devant la pub de chargement (Player.Presence pas
+	-- Connected) a son profil chargé pendant la pub, mais DataService ne le donne au jeu qu'à Connected (au plus
+	-- Shared/PreRoll.MaxWait = 30 s depuis l'arrivée, secours si la fin de pub ne vient jamais), donc ni parcelle (rien à lui
+	-- voler), ni revenus, ni tapis, ni tuto, ni minuteurs de récompenses, de potions ou du pack de départ. Lu à chaque
 	-- arrivée. Première minute du joueur : éteint en PROD (C2) ; false = profil chargé à l'arrivée, exactement comme avant.
 	PreRollWait = false,
 	-- L-911 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
