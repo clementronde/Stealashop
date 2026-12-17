@@ -103,6 +103,10 @@ end
 if BASE == "vitre" or BASE == "vitresans" then
 	local GlassOn = Guard._GlassMark and Guard._GlassMark.On()
 	check(GlassOn == ON, "W0 GuardNoTurnOnGlass " .. (if ON then "allumé" else "coupé") .. " (Guard/GlassMark.On)")
+	-- 17/12 (agent vigile) : magasin en zone 2 : en zone 1, sans lampe (L-941, GuardZoneLight), le vigile ne contrôle
+	-- personne et la casse n'est même pas notée (W4, W5 rouges depuis L-941, sans rapport avec la casse).
+	STORE_A:SetAttribute("Zone", 2)
+	STORE_B:SetAttribute("Zone", 2)
 	advance(3)
 	local model = patrollerOf(STORE_A)
 	check(model ~= nil, "W1 un vigile de ronde dans le 1er magasin")
