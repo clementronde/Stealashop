@@ -1,4 +1,4 @@
-# Pilote F2R dans le LAB : carte Long Lock et liste BOOSTS (protocole, 17/12/2026)
+# Pilote F2R : carte Long Lock et liste BOOSTS (protocole validé par Cantin le 17/12/2026)
 
 Décision de Cantin (17/12) :
 - corrections techniques de la branche `chantier-f2r/kit-1712` validées ;
@@ -105,3 +105,26 @@ Sans correspondance sûre : **INCOMPLET**, jamais un faux vert.
 ## 5. Décision
 
 Le tableau A | B | C | D, les mesures et la grille de maintenance vont à **Cantin**, avec l'avis de Clément sur le rendu. La conversion hybride ne devient la méthode par défaut **pour les nouvelles interfaces** que si elle s'y montre meilleure. Les écrans existants ne sont jamais reconstruits pour autant.
+
+## 6. Décisions de Cantin (17/12 soir) : conditions d'exécution
+
+**Statut** : **EN ATTENTE** de l'accord et des fichiers de Clément (liaison L-961). Aucune autre amélioration, même théorique, avant les résultats visuels. Il se peut que la conversion classique corrigée (C) suffise, et que l'hybride (D) ne serve qu'aux composants artistiques complexes : c'est la question que les planches doivent trancher.
+
+**Lieu** : une **copie locale du DEV à jour**, jamais publiée, réservée à l'expérimentation du convertisseur et des interfaces. Elle ne change pas l'organisation de la publication, et remplace la variante « LAB » du § 2.
+1. **Copie** : place DEV enregistrée en fichier (`.rbxl`) **au moment du pilote** (code à jour), rangée hors du dépôt, par exemple `C:\Users\ironi\Documents\Pilote-F2R.rbxl`. Ne pas réutiliser `Candidate-1712.rbxl` (code du 17/12 après-midi).
+2. **Isolée** :
+   - **Script Sync non relié** : sonde à l'ouverture, comme pour `Candidate-1712.rbxl`, sinon une retouche de la copie partirait dans `src/` ;
+   - **jamais publiée** ;
+   - **aucune sauvegarde réelle** : non publiée, GameId 0, pas d'accès aux API, donc pas de DataStore. À vérifier à l'ouverture.
+3. **Interrupteurs de la v26 réellement actifs** :
+   - une copie hors ligne a **GameId 0** : le code la traite comme la PROD (`src/shared/Config/GameEnv.luau:12`), donc **les `…Dev` y sont éteints** ;
+   - dans **la copie seulement**, allumer les versions sans `…Dev` : `UiMatchMockups`, `RobuxShopFixes1612`, `RobuxShopV26Fixes1612`, `RobuxTierCards`, plus les offres de la Réserve qu'un état demande (§ 2) ;
+   - **contrôle au premier Play**, en lecture seule : `LiveFeatures.On(…)` pour chacun ; le contrôleur reconnaît la v26 (`Template_Cash` trouvé et `UiMatch.On()` vrai, `RobuxShopController.luau:2400`).
+4. **Vrai contrôleur** : le `RobuxShopController` de la copie doit être, octet pour octet, celui de `main` au moment de la copie. Le contrôle compare l'empreinte de son source dans la copie à celle de `src/client/Controllers/RobuxShopController.luau`.
+5. **Résolutions** : **simulateur d'appareils** de Studio (skill `rbx-device-simulator-lua`) : un téléphone (844 × 390 ou proche), un téléphone étroit (667 × 375) et un PC (1920 × 1080). Les performances réelles sur téléphone viendront plus tard, si le pilote est concluant.
+6. **Planches** :
+   - **pleine résolution**, sans réduction ;
+   - **quatre versions étiquetées** « A Figma validée · B conversion actuelle · C conversion corrigée · D hybride » ;
+   - **mêmes paramètres de rendu** : même appareil simulé, même éclairage et même fond derrière l'écran, même état, même largeur de carte ;
+   - une planche par état et par appareil, rangée avec ses relevés dans `docs/claude/chantier-f2r/pilote/` (images) ou hors git si elles sont trop lourdes ; le chemin sera donné dans le compte rendu.
+7. **Pas d'agent en attente** : rien ne tourne en attendant Clément. Le pilote repart sur sa réponse à L-961.
