@@ -1437,6 +1437,26 @@ local List: { RemoteDef } = {
 		Reliable = true,
 		Args = { { Name = "result", Kind = "string", Max = 64 } },
 	},
+	{
+		-- Cantin 17/12 tard (Features.AdminAnnounceClear / …Dev) : ClearAnnounceButton du panneau admin (AdminController). Aucun
+		-- argument : AdminAnnounceService revérifie l'interrupteur et l'admin de Config/Admin.UserIds, retire les annonces écrites
+		-- de cet admin sur ce serveur et, si sa dernière annonce est partie à tous les serveurs, partout (MessagingService).
+		-- Réponse : AdminResult (« AnnounceClear »).
+		Name = "AdminAnnounceClear",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1, -- V0 (17/12)
+	},
+	{
+		-- Cantin 17/12 tard (Features.AdminAnnounceClear) : retrait des annonces écrites par l'admin `by` (UserId) ;
+		-- AdminAnnouncementController efface sa ligne ou son bandeau et vide celles de `by` en attente dans la file du haut
+		-- (TopSlot). Les annonces automatiques ne sont jamais touchées.
+		Name = "AdminAnnouncementClear",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = { { Name = "by", Kind = "number", Min = 0 } },
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

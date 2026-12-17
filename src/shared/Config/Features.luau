@@ -4432,6 +4432,19 @@ local Features = {
 	UnboxV29 = false,
 	-- Cantin 17/12 soir : coupé aussi dans le jeu DEV (version candidate) jusqu'après la publication du DEV de référence.
 	UnboxV29Dev = false,
+	-- Cantin 17/12 tard (« il y a un temps de 5 secondes […] il faut que tu le retires ») : plus de délai entre deux annonces
+	-- écrites d'un admin (AdminAnnounceService : Config/AdminAnnounce.Cooldown ignoré, plus de « Wait N s ») ; seul garde-fou,
+	-- invisible : le débit du remote AdminAnnounce (1 par seconde). Outil admin : PROD après banc vert et accord de Cantin.
+	-- false = comme avant (Cooldown = 10 s).
+	AdminAnnounceNoCooldown = false,
+	AdminAnnounceNoCooldownDev = true,
+	-- Cantin 17/12 tard (« un bouton suppression de l'annonce actuelle ») : bouton ClearAnnounceButton de la section ANNOUNCE
+	-- (AdminController ; repli du code signalé tant que Clément ne l'a pas posé), remote AdminAnnounceClear : AdminAnnounceService
+	-- retire tout de suite les annonces écrites de cet admin (montrées ou en attente dans la file du haut, AdminAnnouncementController
+	-- et TopSlot), sur ce serveur et sur tous les serveurs si sa dernière annonce y est partie. Jamais les annonces automatiques.
+	-- Outil admin : PROD après banc vert et accord de Cantin. false = comme avant (pas de bouton, remote ignoré).
+	AdminAnnounceClear = false,
+	AdminAnnounceClearDev = true,
 }
 
 export type Features = typeof(Features)

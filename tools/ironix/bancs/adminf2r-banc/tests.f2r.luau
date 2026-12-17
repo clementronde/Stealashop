@@ -397,13 +397,15 @@ click(find(confirm, "ConfirmButton"))
 check("F : ResetStat de Bob", last(SENT) == "ResetStat|Bob|nil|Cash|RESET", last(SENT))
 
 -- Rien de construit dans l'écran (seules les copies de Template, nommées Entry_N ou Running_N, sont neuves) ----------------------
+-- Exception (Cantin 17/12, brief « annonces admin » : repli permis pour cet outil d'admin seulement, signalé par FallbackSignal) :
+-- ClearAnnounceButton, copie de SendAllButton tant que Clément ne l'a pas posé (Features.AdminAnnounceClearDev).
 local built = {}
 for _, d in gui:GetDescendants() do
 	if not before[d] then
 		local n = d
 		local copy = false
 		while n ~= nil and n ~= gui do
-			if not before[n] and (string.match(n.Name, "^Entry_%d+$") or string.match(n.Name, "^Running_%d+$")) then
+			if not before[n] and (string.match(n.Name, "^Entry_%d+$") or string.match(n.Name, "^Running_%d+$") or n.Name == "ClearAnnounceButton") then
 				copy = true
 				break
 			end
