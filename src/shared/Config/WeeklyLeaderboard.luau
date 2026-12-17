@@ -93,7 +93,7 @@ local WeeklyLeaderboard = {
 		StatAttribute = "Stat", -- WeeklyIncome ou WeeklySteals, comme les panneaux
 		Rig = "Rig", -- mannequin R15 (Humanoid, HumanoidRootPart seul ancré)
 		NameLabel = "PlayerName", -- TextLabel de Pedestal/Body/Plate
-		Height = 18, -- L-331 (Clément) : hauteur de chaque avatar, en studs, pieds sur le socle
+		Height = 10, -- L-331 (Clément) : hauteur de chaque avatar, en studs, pieds sur le socle ; 18 → 10 le 17/12 (L-944, décision de Clément : statue réduite à 0,55)
 		EmptyName = "???", -- L-331 : semaine vide, statue dorée
 		BuildDepth = 60, -- V0 proposé (Cantin, 24/11) : studs sous la statue où l'avatar est habillé, hors de vue
 		TestAttribute = "WeeklyStatueTest", -- Studio seulement : attribut du Workspace, UserId à montrer (0 = doré)
