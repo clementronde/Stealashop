@@ -46,6 +46,10 @@
 -- Cantin 17/12 (Features.BannerBestPick / …Dev, lu à chaque contrôle) : le bandeau propose la meilleure arme (puis le
 -- meilleur trail) que l'argent paie (Rules.BestAffordable), plus la suivante ; BUY l'achète d'un coup (ShopService
 -- l'accepte loin du comptoir). Coupé : la prochaine non possédée, comme avant.
+-- Cantin 17/12 tard (Features.BannerTakeTurns / …Dev, lu à chaque contrôle) : « si en même temps le trail et le weapon
+-- font pop, il faut que ce soit chacun son tour ». Allumé : Rules.PickTurn, à tour de rôle après le genre du dernier
+-- bandeau montré (arme, trail, tapis dans sa boutique, arme…) ; un seul payable : lui. GAP inchangé entre deux bandeaux.
+-- Coupé : Rules.Pick, l'arme d'abord, comme avant.
 --
 -- API : aucune (Shared/UnlockBannerRules pour les bancs).
 
@@ -85,6 +89,7 @@ local FIX = "SignsFix1612" -- lot H du 16/12 : clic des boutons posés dans BUY 
 local REMOTE_BUY = "BannerRemoteBuy" -- lot H : achat d'une arme ou d'un trail depuis le bandeau
 local ALWAYS = "UnlockBannerAlways" -- Cantin 17/12, L-935 points 30-31 : un article payable revient tant qu'il l'est
 local BEST = "BannerBestPick" -- Cantin 17/12 : la meilleure arme (le meilleur trail) que l'argent paie, pas la suivante
+local TURNS = "BannerTakeTurns" -- Cantin 17/12 tard : arme, trail et tapis payables proposés chacun son tour
 local SCREEN = "UI_NextPurchase"
 local UPGRADE_ID = "Treadmill"
 local KINDS = { "Trail", "Weapon", "Upgrade", "Zone" }
@@ -142,6 +147,7 @@ local lastEnd = -math.huge
 local busy = false -- achat du tapis en attente de la réponse du serveur
 local token = 0
 local seen: { [string]: boolean } = {}
+local lastKind: string? = nil -- genre du dernier bandeau montré (TURNS)
 local slide: Tween? = nil
 local timer: Tween? = nil
 
@@ -237,7 +243,7 @@ end
 
 local function candidate(): Candidate?
 	local level = number(LEVEL)
-	return Rules.Pick({
+	local input: Rules.PickInput = {
 		cash = number(CASH),
 		weapon = nextWeapon(),
 		trail = nextTrail(),
@@ -248,7 +254,12 @@ local function candidate(): Candidate?
 		-- Cantin 17/12, L-935 points 30-31 (ALWAYS) : plus de « vu » pour la séance ; le meilleur article payable revient
 		-- GAP s après la fin du précédent. Coupé : une fois par article et par séance, comme avant.
 		seen = if LiveFeatures.On(ALWAYS) then {} else seen,
-	})
+	}
+	-- Cantin 17/12 tard (TURNS) : chacun son tour après le dernier montré. Coupé : l'arme d'abord, comme avant.
+	if LiveFeatures.On(TURNS) then
+		return Rules.PickTurn(input, lastKind)
+	end
+	return Rules.Pick(input)
 end
 
 -- Ce qui empêche un bandeau (et fait remonter celui qui est à l'écran).
@@ -388,6 +399,7 @@ local function show(c: Candidate)
 	busy = false
 	shownAt = os.clock()
 	seen[c.key] = true
+	lastKind = c.kind
 	local banner = v.banner
 	banner:SetAttribute("Kind", c.kind)
 	banner:SetAttribute("ItemId", c.id)

@@ -4489,6 +4489,12 @@ local Features = {
 	-- false = comme avant.
 	ItemLabelScale = false,
 	ItemLabelScaleDev = true,
+	-- Cantin 17/12 tard (« ça ne propose pas pour les trails, pas tout le temps ; si en même temps le trail et le weapon
+	-- font pop, il faut que ce soit chacun son tour ») : le bandeau Unlock propose à tour de rôle les articles payables
+	-- (arme, puis trail, puis amélioration du tapis dans sa boutique, puis arme…) au lieu de toujours l'arme d'abord
+	-- (Rules.PickTurn, UnlockBannerController). false = comme avant (arme, tapis, trail, dans cet ordre).
+	BannerTakeTurns = false,
+	BannerTakeTurnsDev = true,
 }
 
 export type Features = typeof(Features)

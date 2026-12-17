@@ -92,6 +92,51 @@ check("tout déjà montré : rien", c == nil)
 c = Rules.Pick({ cash = 1e9, upgradeId = "Treadmill", upgradeCost = nil, upgradeLevel = 19, upgradeAllowed = true, seen = {} })
 check("tapis au niveau max, rien d'autre : rien", c == nil)
 
+-- Cantin 17/12 tard (BannerTakeTurns) : chacun son tour. Ordre attendu écrit en clair : arme, trail, tapis, arme…
+local function turn(cash: number, after: string?, allowed: boolean?, seen: { [string]: boolean }?)
+	local t = Rules.PickTurn({
+		cash = cash,
+		weapon = { Id = "Hammer", Order = 3, Price = 900 },
+		trail = { Id = "Snow", Order = 9, Price = 1000 },
+		upgradeId = "Treadmill",
+		upgradeCost = 380,
+		upgradeLevel = 4,
+		upgradeAllowed = if allowed == nil then false else allowed,
+		seen = seen or {},
+	}, after)
+	return if t then t.kind else nil
+end
+-- arme et trail payables (hors de sa boutique) : arme, trail, arme, trail
+local seq, last = {}, nil
+for _ = 1, 4 do
+	last = turn(2000, last)
+	table.insert(seq, tostring(last))
+end
+check("tour : arme et trail payables → Weapon,Trail,Weapon,Trail", table.concat(seq, ",") == "Weapon,Trail,Weapon,Trail")
+-- les trois payables (dans sa boutique) : arme, trail, tapis, arme
+seq, last = {}, nil
+for _ = 1, 4 do
+	last = turn(2000, last, true)
+	table.insert(seq, tostring(last))
+end
+check("tour : trois payables dans sa boutique → Weapon,Trail,Upgrade,Weapon", table.concat(seq, ",") == "Weapon,Trail,Upgrade,Weapon")
+-- seulement un payable : lui, quel que soit le dernier montré
+check("tour : seule l'arme payable (950 $), après une arme → l'arme", turn(950, "Weapon") == "Weapon")
+check("tour : seule l'arme payable (950 $), après un trail → l'arme", turn(950, "Trail") == "Weapon")
+check("tour : seul le tapis payable (400 $, boutique), après le tapis → le tapis", turn(400, "Upgrade", true) == "Upgrade")
+check("tour : 400 $ hors de sa boutique → rien", turn(400, nil) == nil)
+check("tour : rien de payable → rien", turn(100, "Weapon", true) == nil)
+-- après le tapis, hors de la boutique : l'arme (on reprend au début)
+check("tour : après le tapis, hors boutique → l'arme", turn(2000, "Upgrade") == "Weapon")
+-- trail déjà vu (UnlockBannerAlways coupé) : l'arme revient seule
+check("tour : trail vu, après l'arme → l'arme", turn(2000, "Weapon", false, { ["Trail:Snow"] = true }) == "Weapon")
+-- genre inconnu : comme au départ
+check("tour : genre inconnu → l'arme", turn(2000, "Zone") == "Weapon")
+local full = Rules.PickTurn({ cash = 2000, weapon = { Id = "Hammer", Order = 3, Price = 900 }, trail = { Id = "Snow", Order = 9, Price = 1000 }, upgradeAllowed = false, seen = {} }, "Weapon")
+check("tour : le trail complet (id, prix, clé)", full ~= nil and full.kind == "Trail" and full.id == "Snow" and full.price == 1000 and full.key == "Trail:Snow")
+-- coupé (Rules.Pick) : l'arme d'abord, toujours (comme avant)
+check("coupé : arme et trail payables → l'arme, encore", (Rules.Pick({ cash = 2000, weapon = { Id = "Hammer", Order = 3, Price = 900 }, trail = { Id = "Snow", Order = 9, Price = 1000 }, upgradeAllowed = false, seen = {} }) :: any).kind == "Weapon")
+
 ------------------------------------------------------------------ Quand montrer
 local function state(over: { [string]: any }?)
 	local s = { on = true, shown = false, onTreadmill = false, chased = false, carrying = false, tutorial = false, sinceLast = 31, gap = 30 }
