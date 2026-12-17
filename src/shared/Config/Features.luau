@@ -4482,6 +4482,13 @@ local Features = {
 	-- banc vert et accord de Cantin. false = exactement comme avant (sortie par le serveur d'une boutique verrouillée).
 	LockTrapGame = false,
 	LockTrapGameDev = true,
+	-- Cantin 17/12 tard (« le poids, le nom, la mutation : il faut que ça suive le poids, que ça soit proportionnel ; 10 kilos,
+	-- la taille de l'UI actuelle ») : l'étiquette au-dessus d'un objet (BB_Item exposé ou en main, BB_Carry porté ou au sol,
+	-- BB_HeldIncome en main) grandit comme le modèle avec son poids, ×1 à 10 kg, jamais plus petite qu'aujourd'hui
+	-- (ItemLabelScaleController, Shared/ItemLabelScale, Config/ItemLabelScale ; côté client, attributs répliqués seulement).
+	-- false = comme avant.
+	ItemLabelScale = false,
+	ItemLabelScaleDev = true,
 }
 
 export type Features = typeof(Features)
