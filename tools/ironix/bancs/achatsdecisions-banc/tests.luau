@@ -76,8 +76,8 @@ do
 		"ventes coupées : pas de carte unique, paliers pas en vente")
 	check(P.CashTier16.Multiplier == 16 and P.DoubleCash.Multiplier == 2 and P.TrainingTier64.Multiplier == 64 and P.DoubleSpeed.Multiplier == 2 and P.DoubleTraining.Multiplier == 4,
 		"multiplicateurs : ×2 et ×16 Cash, ×2 Speed, ×4 Training (TrainingX4), ×64 Speed")
-	check(Mon.VIP.IncomeBonus == 0.1 and Mon.CashBoost.Multiplier == 2 and sharedModule("Config/Rewards").MinCashPerMinute == 50 and Mon.CashPacks.MinPerMinute == 50,
-		"VIP +10 %, boost ×2 argent, 50 $ par minute au moins")
+	check(Mon.VIP.IncomeBonus == 0.15 and Mon.VIP.SpeedBonus == 0.15 and Mon.CashBoost.Multiplier == 2 and sharedModule("Config/Rewards").MinCashPerMinute == 50 and Mon.CashPacks.MinPerMinute == 50,
+		"VIP +15 % revenus et tapis (L-886, VipAndX2Boosts allumé partout depuis le 17/12 ; avant : +10 %, .avant-alignement), boost ×2 argent, 50 $ par minute au moins")
 end
 
 ---------------------------------------------------------------- P. effet payé gardé, vente coupée (décision n° 13)
@@ -108,7 +108,7 @@ check(Mon.TrainingMultiplier(ownsSet({ "DoubleTraining", "DoubleSpeed" })) == 4 
 section("P2 revenus en jeu (DisplayService.GetGlobalMultiplier)")
 local gk, gl, gm = Display.GetGlobalMultiplier(kim), Display.GetGlobalMultiplier(lou), Display.GetGlobalMultiplier(max)
 if FIXED then
-	check(near(gk, 17.6, 1e-9), `Kim (×2 + ×16 Cash, VIP) : (1 + 10 %) × 16 = ×17.6 ({gk})`)
+	check(near(gk, 18.4, 1e-9), `Kim (×2 + ×16 Cash, VIP) : (1 + 15 %) × 16 = ×18.4 ({gk})`)
 	check(gl == 2 and gm == 1, `Lou (×2 Cash) : ×2 ({gl}) ; Max (rien) : ×1 ({gm})`)
 elseif SHOP then
 	check(gk == 2 and gl == 2 and gm == 1, `coupé, comme avant : Kim ×2 seulement ({gk}, ×16 et VIP perdus : défaut I3), Lou ×2, Max ×1`)
@@ -119,7 +119,7 @@ end
 section("P3 gains du tapis (TrainingService.GetGainMultiplier)")
 local rk, rl = ratio(kim, max), ratio(lou, max)
 if FIXED then
-	check(rk == 64 and rl == 4, `Kim (×2 Speed, ×64 Speed) : ×{rk} (attendu ×64) ; Lou (×4 Training) : ×{rl}`)
+	check(near(rk, 73.6, 1e-9) and rl == 4, `Kim (×2 Speed, ×64 Speed, VIP +15 %) : ×{rk} (attendu ×73.6) ; Lou (×4 Training) : ×{rl}`)
 elseif SHOP then
 	check(rk == 2 and rl == 4, `coupé, comme avant : Kim ×{rk} (×64 perdu : défaut I3), Lou ×{rl}`)
 else
@@ -252,7 +252,8 @@ advance(0.6)
 local row = rowOf(5)
 local rowText = if row then (if row.frame:FindFirstChild("RewardDesc") then row.frame:FindFirstChild("RewardDesc").Text else "") .. " | " .. row.name.Text else "?"
 local want2 = if FIXED then 24000 else 480000
-check(string.find(rowText, Format.money(want2), 1, true) ~= nil, `ligne du palier : « {rowText} » contient {Format.money(want2)}`)
+-- L-904 (RewardCashSpeed allumé partout depuis le 17/12) : la ligne dit « 2 min cash » ; la somme est vérifiée au versement, juste dessous.
+check(string.find(rowText, "2 min cash", 1, true) ~= nil and string.find(rowText, "$", 1, true) == nil, `ligne du palier : « {rowText} » dit « 2 min cash », sans somme`)
 addPlay(bea, 300)
 cash = dataOf(bea).Cash
 claimPlay(bea, 5)

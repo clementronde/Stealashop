@@ -132,7 +132,7 @@ local function game(label, isDev, flags, on)
 		check(#Bubbles.Paid == 5 and Bubbles.Paid[1].Multiplier == 7, label .. " : cinq bulles payantes, ×7 en tête")
 		check(#Bubbles.PaidChances == 9 and listed == "2 3 4 5 7 10 20 50 100 ", label .. " : tirage 2 3 4 5 7 10 20 50 100 (" .. listed .. ")")
 		check(offers.Bubble7 ~= nil and offers.Bubble7.Price == 2, label .. " : produit Bubble7 à 2 R$")
-		check(offers.Bubble7 ~= nil and offers.Bubble7.Id == 0, label .. " : Bubble7 sans Id (produit pas créé), comme une bulle sans produit")
+		check(offers.Bubble7 ~= nil and offers.Bubble7.Id == 3747317560, label .. " : Bubble7 Id PROD 3747317560 (produit créé le 17/12 tard ; avant : Id 0, .avant-alignement)")
 		check(#Monetization.BubblesPaid.Offers == 5, label .. " : cinq offres")
 		check(PvP.StealGrabTime == 2.0, label .. " : appui du vol entre joueurs 2 s")
 	else
@@ -153,7 +153,7 @@ local DEV_ONLY = { BubblesPaid = true, BubblesPaidDev = true, BubbleSevenPaid = 
 
 print("  1. valeurs du fichier (littéraux)")
 local F = SOURCES["shared/Config/Features.luau"]
-for _, line in { "BubbleSevenPaid = false,", "BubbleSevenPaidDev = true,", "StealHoldLonger = false,", "StealHoldLongerDev = true," } do
+for _, line in { "BubbleSevenPaid = true,", "BubbleSevenPaidDev = true,", "StealHoldLonger = true,", "StealHoldLongerDev = true," } do -- alignement du 17/12 tard : PROD allumée (avant : false, .avant-alignement)
 	check(string.find(F, "\n\t" .. line, 1, true) ~= nil, "Features : " .. line)
 end
 check(string.find(SOURCES["shared/Config/ProductIds.luau"], "\n\tBubble7 = 3746305060,", 1, true) ~= nil, "ProductIds (DEV) : Bubble7 = 3746305060 (créé le 15/12)")

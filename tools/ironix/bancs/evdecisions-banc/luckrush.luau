@@ -184,7 +184,7 @@ check("I2 LuckRushEffect = false : EventLuck coupé (comme avant)", setup({ Luck
 check("I3 LuckRushEffectDev dans le jeu DEV : allumé", setup({ LuckRushEffectDev = true }, true).Reveal.EventLuck == true)
 check("I4 LuckRushEffectDev hors du jeu DEV : coupé", setup({ LuckRushEffectDev = true }, false).Reveal.EventLuck == false)
 check("I5 sans Config/Features (banc à liste fixe) : coupé", setup(nil).Reveal.EventLuck == false)
-check("I6 le fichier du dépôt en PROD : coupé (décision C2)", setup("file").Reveal.EventLuck == false)
+check("I6 le fichier du dépôt en PROD : allumé (alignement du 17/12 tard ; avant : coupé, décision C2)", setup("file").Reveal.EventLuck == true)
 check("I7 le fichier du dépôt dans le jeu DEV : allumé", setup("file", true).Reveal.EventLuck == true)
 
 ---------------------------------------------------------------- E attributs posés par le vrai EventService

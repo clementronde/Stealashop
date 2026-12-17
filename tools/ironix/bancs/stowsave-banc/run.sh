@@ -4,7 +4,8 @@
 # fois par objet rangé, jamais pour un rangement refusé. Vrais UnboxService, DataService, IndexService, RewardService,
 # QuestService… sur le faux Roblox d'a53 (faux ProfileStore d'ext38 : SAVE_CALLS, SAVED) et le harnais d'indextool.
 #   on    StowSaveNow allumé : une sauvegarde par objet rangé, qui contient l'objet, le braquage compté et l'Index ;
-#   dev   Features tel quel (StowSaveNow false, Dev true), Config/ProductIds.IsDev forcé : comme « on » ;
+#   dev   copie où StowSaveNow = false et StowSaveNowDev = true (posés par la passe depuis l'alignement du 17/12 tard : le dépôt
+#         a les deux à true ; avant : run.sh.avant-alignement), Config/ProductIds.IsDev forcé : comme « on » ;
 #   off   les deux coupés : aucune sauvegarde demandée, comme avant (le défaut de l'audit).
 # Mesure : 6 joueurs, un objet rangé toutes les 2 s chacun pendant 60 s (bien plus vite que le jeu) = nombre d'écritures.
 # STOWSAVE_FORCE=1 : passes lancées même sans l'interrupteur (preuve du rouge sur un arbre d'avant).
@@ -67,7 +68,8 @@ for PASS in ${STOWSAVE_PASSES:-on dev off}; do
 	case "$PASS" in
 		on) perl -pi -e 's/^(\t)StowSaveNow = (true|false),/${1}StowSaveNow = true,/' "$F" ;;
 		off) perl -pi -e 's/^(\t)(StowSaveNow|StowSaveNowDev) = (true|false),/${1}${2} = false,/' "$F" ;;
-		dev) perl -pi -e 's/^(\s*)IsDev = IS_DEV,/$1IsDev = true,/' "$COPY/shared/Config/ProductIds.luau"
+		dev) perl -pi -e 's/^(\t)StowSaveNow = (true|false),/${1}StowSaveNow = false,/; s/^(\t)StowSaveNowDev = (true|false),/${1}StowSaveNowDev = true,/' "$F"
+			perl -pi -e 's/^(\s*)IsDev = IS_DEV,/$1IsDev = true,/' "$COPY/shared/Config/ProductIds.luau"
 			if ! grep -q "IsDev = true," "$COPY/shared/Config/ProductIds.luau"; then echo "  dev : IsDev pas forcé"; failed=$((failed + 1)); continue; fi ;;
 	esac
 	if [ -z "${STOWSAVE_FORCE:-}" ]; then

@@ -45,9 +45,9 @@ if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out
 n=0
 k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : BoostPillsAll éteint en PROD" shared/Config/Features.luau 'BoostPillsAll = false,'
+chk "Features : BoostPillsAll allumé en PROD (alignement du 17/12 tard)" shared/Config/Features.luau 'BoostPillsAll = true,'
 chk "Features : BoostPillsAllDev allumé" shared/Config/Features.luau 'BoostPillsAllDev = true,'
-chk "Features : EventPillsV4Finish éteint en PROD" shared/Config/Features.luau 'EventPillsV4Finish = false,'
+chk "Features : EventPillsV4Finish allumé en PROD (alignement du 17/12 tard)" shared/Config/Features.luau 'EventPillsV4Finish = true,'
 chk "Features : EventPillsV4FinishDev allumé" shared/Config/Features.luau 'EventPillsV4FinishDev = true,'
 chk "Sleeping Guards : GuardsSleepEndsAt posé par Config/Boosts" shared/Config/Boosts.luau 'EndsAtAttribute = "GuardsSleepEndsAt"'
 chk "Sleeping Guards : Guard/Sleep écrit l'attribut sur le Workspace" server/Services/Guard/Sleep.luau 'Workspace:SetAttribute(cfg.EndsAtAttribute'

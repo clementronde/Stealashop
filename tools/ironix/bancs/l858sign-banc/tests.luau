@@ -72,7 +72,7 @@ local plotModule = moduleScript(services, "PlotService", "server/Services/PlotSe
 
 section("0. passe")
 local Features = requireModule(config.Features, "server")
-expect(Features.PlotSignRemoved == false, "PROD : PlotSignRemoved = false (éteint tant que les plaques ne sont pas retirées)")
+expect(Features.PlotSignRemoved == ON, "PROD : PlotSignRemoved = " .. tostring(ON) .. " (dépôt : true depuis l'alignement du 17/12 tard ; la passe coupe le remet à false avec …Dev ; avant : false)")
 expect(Features.PlotSignRemovedDev == ON, "PlotSignRemovedDev = " .. tostring(ON))
 
 section("1. parcelles")

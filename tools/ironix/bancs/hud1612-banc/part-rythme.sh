@@ -15,7 +15,7 @@ chk "HudMenu : BonusList lue par EventPills" client/Controllers/HudMenuControlle
 chk "EventPills : pastilles de bonus lues dans HudMenuController" client/Controllers/EventPillsController.luau 'api.BonusList'
 chk "Gain : plaque, ancrage de la pièce transparente à la position du remote" client/Controllers/GainController.luau 'anchor.CFrame = CFrame.new(pad.pos :: Vector3)'
 chk "Gain : la position vient du 3e argument d'OnCollect" client/Controllers/GainController.luau 'local function onPadCollect(_amount: number?, slot: number?, position: Vector3?)'
-chk "Features : HudFixes1612 éteint en PROD" shared/Config/Features.luau 'HudFixes1612 = false,'
+chk "Features : HudFixes1612 allumé en PROD (alignement du 17/12 tard)" shared/Config/Features.luau 'HudFixes1612 = true,'
 chk "Features : HudFixes1612Dev allumé" shared/Config/Features.luau 'HudFixes1612Dev = true,'
 chk "Config : le son du tic des curseurs est celui de L-432" shared/Config/HudFixes1612.luau 'Sound = "UI_SliderTick"'
 chk "Config : vitesses 0,9 à 1,15 de L-432" shared/Config/HudFixes1612.luau 'MinSpeed = 0.9, MaxSpeed = 1.15'

@@ -6,8 +6,11 @@
 #   on    : jeu DEV (IsDev vrai) : trois achats, le ruban d'un boost serveur et une annonce admin un par un, dans l'ordre,
 #           jamais deux à la fois, chacun sa durée ; 31 en attente sans perte, 32 : une seule jetée ; entrée de zone pendant
 #           une annonce : pas affichée ; annonce pendant l'entrée de zone : attend au plus sa durée ;
-#   prod  : PROD (IsDev faux, TopAnnounceQueue = false) : comme avant ;
-#   coupe : jeu DEV sur une copie de Features où TopAnnounceQueueDev = false : comme avant.
+#   prodon : PROD (IsDev faux), Features du dépôt (TopAnnounceQueue = true depuis l'alignement du 17/12 tard) : comme « on » ;
+#   prod  : PROD (IsDev faux) sur une copie où TopAnnounceQueue = false (…Dev laissé à true : il n'allume pas la PROD) et
+#           EventPillsV4 = false (la PROD d'avant, sans ruban) : comme avant ;
+#   coupe : jeu DEV sur une copie de Features où TopAnnounceQueue et TopAnnounceQueueDev = false : comme avant.
+# Attentes d'avant l'alignement (PROD éteinte dans le dépôt, coupe par …Dev seul) : run.sh.avant-alignement, tests.luau.avant-alignement.
 # Usage : bash run.sh <racine du dépôt>      VERBOSE=1 : lignes ok
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -25,7 +28,7 @@ trap 'rm -rf "${T:?}"' EXIT
 FILES="client/Controllers/UI/TopSlot.luau client/Controllers/AnnounceController.luau client/Controllers/EventPillsController.luau client/Controllers/AdminAnnouncementController.luau client/Controllers/ZoneBannerController.luau shared/Config/Features.luau shared/Config/DeepFreeze.luau shared/Config/Announce.luau shared/Config/LiveEvents.luau shared/Config/AdminAbuse.luau shared/Config/AdminAnnounce.luau shared/Contract/Find.luau"
 total=0
 failed=0
-for MODE in on prod coupe; do
+for MODE in on prodon prod coupe; do
 	OUT="$T/fileannonces-$MODE.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
@@ -36,8 +39,12 @@ for MODE in on prod coupe; do
 			if [ "$f" = "shared/Config/Features.luau" ]; then
 				# 17/12 (rubanachats) : le ruban d'achat de ce scénario n'existe plus avec PurchaseRibbonOff ; ce banc éprouve la
 				# file, pas ce ruban : l'interrupteur est remis à false dans toutes les passes (le banc rubanachats le couvre).
-				tr -d '\r' < "$SRC/$f" | sed -E 's/^(\s)PurchaseRibbonOffDev = true,/\1PurchaseRibbonOffDev = false,/' | {
-					if [ "$MODE" = "coupe" ]; then sed -E 's/^(\s)TopAnnounceQueueDev = true,/\1TopAnnounceQueueDev = false,/'; else cat; fi
+				tr -d '\r' < "$SRC/$f" | sed -E 's/^(\s)PurchaseRibbonOff(Dev)? = true,/\1PurchaseRibbonOff\2 = false,/' | {
+					case "$MODE" in
+					coupe) sed -E 's/^(\s)TopAnnounceQueue(Dev)? = true,/\1TopAnnounceQueue\2 = false,/' ;;
+					prod) sed -E 's/^(\s)(TopAnnounceQueue|EventPillsV4) = true,/\1\2 = false,/' ;;
+					*) cat ;;
+					esac
 				}
 			else
 				tr -d '\r' < "$SRC/$f"
@@ -48,6 +55,14 @@ for MODE in on prod coupe; do
 	} > "$OUT"
 	if [ "$MODE" = "coupe" ] && grep -qE "^\sTopAnnounceQueue(Dev)? = true," "$OUT"; then
 		echo "$NAME : TopAnnounceQueueDev pas coupé dans la passe coupe : 0 vérification(s), 1 échec(s)"
+		exit 1
+	fi
+	if [ "$MODE" = "prod" ] && grep -qE "^\s(TopAnnounceQueue|EventPillsV4) = true," "$OUT"; then
+		echo "$NAME : TopAnnounceQueue ou EventPillsV4 pas coupé dans la passe prod : 0 vérification(s), 1 échec(s)"
+		exit 1
+	fi
+	if grep -qE "^\sPurchaseRibbonOff(Dev)? = true," "$OUT"; then
+		echo "$NAME : PurchaseRibbonOff pas coupé (passe $MODE) : 0 vérification(s), 1 échec(s)"
 		exit 1
 	fi
 	W="$OUT"
@@ -70,7 +85,7 @@ done
 n=0
 k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : TopAnnounceQueue éteint en PROD" shared/Config/Features.luau 'TopAnnounceQueue = false,'
+chk "Features : TopAnnounceQueue allumé en PROD (alignement du 17/12 tard)" shared/Config/Features.luau 'TopAnnounceQueue = true,'
 chk "Features : TopAnnounceQueueDev allumé" shared/Config/Features.luau 'TopAnnounceQueueDev = true,'
 chk "Config/Announce : TopQueueMax = 30" shared/Config/Announce.luau 'TopQueueMax = 30,'
 chk "Config/Announce : ServerLuckHold = 5" shared/Config/Announce.luau 'ServerLuckHold = 5,'

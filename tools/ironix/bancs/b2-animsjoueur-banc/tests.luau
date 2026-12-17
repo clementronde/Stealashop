@@ -64,7 +64,7 @@ local contract = SOURCES["shared/Contract/Animations.luau"]
 check(contract:find('{ Name = "Sleep", Loop = true, Priority = "Idle", Marker = "Snore" }', 1, true) ~= nil, "contrat : Sleep (boucle, Idle, Snore)")
 check(contract:find('{ Name = "Collect", Loop = false, Priority = "Action", Marker = "Collect", UpperBodyOnly = true }', 1, true) ~= nil, "contrat : Collect (Action, Collect, haut du corps)")
 local features = SOURCES["shared/Config/Features.luau"]
-check(features:find("\tPlayerAnimsL526 = false,", 1, true) ~= nil and features:find("\tPlayerAnimsL526Dev = true,", 1, true) ~= nil, "interrupteurs : PROD coupé, DEV allumé")
+check(features:find("\tPlayerAnimsL526 = true,", 1, true) ~= nil and features:find("\tPlayerAnimsL526Dev = true,", 1, true) ~= nil, "interrupteurs : PROD et DEV allumés (alignement du 17/12 tard)")
 
 -- Collect : le vrai PlayCollectAnimation, extrait de DisplayController ------------------------------------------------
 local display = SOURCES["client/Controllers/DisplayController.luau"]

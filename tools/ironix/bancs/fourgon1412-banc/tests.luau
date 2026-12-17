@@ -48,7 +48,7 @@ check(AV.RouteEndMargin == 4, "C2 marge avant le mur : 4 studs")
 check(AV.V2.TooWeak.MaxShare == 0.003, "C3 seuil du message : 0,3 % (Cantin 14/12)")
 check(AV.V2.TooWeak.Text == "TOO WEAK FOR ZONE %d! EASIER IN %%ds" and AV.V2.TooWeak.ShowSeconds == 3 and AV.V2.TooWeak.EverySeconds == 6, "C4 texte et rythme du message")
 for _, name in { "VanRouteEnd", "VanGaugeDecimals", "VanTooWeak" } do
-	check(string.find(FEATURES_SOURCE, "\n\t" .. name .. " = false,", 1, true) ~= nil, "C5 " .. name .. " éteint en PROD")
+	check(string.find(FEATURES_SOURCE, "\n\t" .. name .. " = true,", 1, true) ~= nil, "C5 " .. name .. " allumé en PROD (alignement du 17/12 tard)")
 	check(string.find(FEATURES_SOURCE, "\n\t" .. name .. "Dev = true,", 1, true) ~= nil, "C6 " .. name .. "Dev allumé")
 end
 

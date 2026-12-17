@@ -18,13 +18,13 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-on off prod}"
+PASSES="${*:-on off prod prodon}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc t2tuto (ouverture du tuto sans film v22b ni v5, TutorialDirectRoll)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 F="$SRC/shared/Config/Features.luau"
-if ! grep -qE "^	TutorialDirectRoll = false," "$F" || ! grep -qE "^	TutorialDirectRollDev = true," "$F"; then
-	echo "ÉCHEC : interrupteurs TutorialDirectRoll = false / TutorialDirectRollDev = true absents de Config/Features"
+if ! grep -qE "^	TutorialDirectRoll = true," "$F" || ! grep -qE "^	TutorialDirectRollDev = true," "$F"; then
+	echo "ÉCHEC : interrupteurs TutorialDirectRoll = true (alignement du 17/12 tard ; avant : false) / TutorialDirectRollDev = true absents de Config/Features"
 	echo "$LABEL : 1 vérification(s), 1 échec(s)"
 	exit 1
 fi
@@ -35,9 +35,15 @@ for PASS in $PASSES; do
 	cp "$SRC/client/Controllers/RevealController.luau" "$COPY/client/Controllers/"
 	mkdir -p "$COPY/client/Controllers/Reveal"; cp "$SRC/client/Controllers/Reveal/Unbox.luau" "$COPY/client/Controllers/Reveal/"
 	CF="$COPY/shared/Config/Features.luau"
+	# Alignement du 17/12 tard (copie d'avant : run.sh.avant-alignement) : TutorialDirectRoll = true dans le dépôt. off coupe TutorialDirectRoll ET
+	# TutorialDirectRollDev ; prod (jeu non DEV) coupe TutorialDirectRoll seul : …Dev n'allume pas la PROD ; prodon : jeu non DEV, fichier tel quel, allumé.
 	if [ "$PASS" = "off" ]; then
-		perl -pi -e 's/^(\t)TutorialDirectRollDev = true,/${1}TutorialDirectRollDev = false,/' "$CF"
-		if ! grep -qE "^	TutorialDirectRollDev = false," "$CF"; then echo "  off : TutorialDirectRollDev pas coupé"; failed=$((failed + 1)); continue; fi
+		perl -pi -e 's/^(\t)TutorialDirectRoll(Dev)? = true,/${1}TutorialDirectRoll${2} = false,/' "$CF"
+		if [ "$(grep -cE "^	TutorialDirectRoll(Dev)? = false," "$CF")" != "2" ]; then echo "  off : TutorialDirectRoll et TutorialDirectRollDev pas coupés"; failed=$((failed + 1)); continue; fi
+	fi
+	if [ "$PASS" = "prod" ]; then
+		perl -pi -e 's/^(\t)TutorialDirectRoll = true,/${1}TutorialDirectRoll = false,/' "$CF"
+		if ! grep -qE "^	TutorialDirectRoll = false," "$CF" || ! grep -qE "^	TutorialDirectRollDev = true," "$CF"; then echo "  prod : TutorialDirectRoll pas coupé seul"; failed=$((failed + 1)); continue; fi
 	fi
 	OUT="$TMP/t2tuto.$PASS.luau"
 	{

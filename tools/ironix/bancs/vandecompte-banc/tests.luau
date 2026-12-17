@@ -27,7 +27,7 @@ local CD = load(CD_SOURCE, "VanCountdown")
 ---------------------------------------------------------------- C valeurs supposées
 check(AV.TravelTime == 150 and AV.V2.StepTime == 25 and #AV.V2.StepZones == 6, "C1 trajet 150 s, paliers de 25 s, 6 paliers")
 check(AV.V2.Countdown.Next == "NEXT ZONE IN %ds" and AV.V2.Countdown.Last == "LAST ZONE!", "C2 textes")
-check(string.find(FEATURES_SOURCE, "\n\tVanCountdown = false,", 1, true) ~= nil, "C3 PROD éteint")
+check(string.find(FEATURES_SOURCE, "\n\tVanCountdown = true,", 1, true) ~= nil, "C3 PROD allumé (alignement du 17/12 tard)")
 check(string.find(FEATURES_SOURCE, "\n\tVanCountdownDev = true,", 1, true) ~= nil, "C4 DEV allumé")
 
 ---------------------------------------------------------------- A fonction pure

@@ -113,21 +113,23 @@ end
 Workspace:SetAttribute("ServerLuck", nil)
 settle()
 
+-- Alignement du 17/12 tard : RobuxCatalogL950 allumé partout, l'échelle Cash continue à ×32 et ×64 ; le dernier palier
+-- est ×64 (attentes d'avant, dernier palier ×16 : tests.boutique.luau.avant-alignement).
 section("B4 dernier palier possédé : MAX voilé, sans achat")
-for _, key in { "DoubleSpeed", "DoubleTraining", "TrainingTier8", "TrainingTier16", "TrainingTier32", "TrainingTier64", "CashTier4", "CashTier8", "CashTier16" } do
+for _, key in { "DoubleSpeed", "DoubleTraining", "TrainingTier8", "TrainingTier16", "TrainingTier32", "TrainingTier64", "CashTier4", "CashTier8", "CashTier16", "CashTier32", "CashTier64" } do
 	P1:SetAttribute("Pass" .. key, true)
 end
 settle()
-check(card("CashTier16") ~= nil and card("TrainingTier64") ~= nil, "cartes du dernier palier")
+check(card("CashTier64") ~= nil and card("TrainingTier64") ~= nil, "cartes du dernier palier")
 if ON then
-	check(texts("CashTier16") == "×16|Cash!|16x|16x" and texts("TrainingTier64") == "×64|Speed!|64x|64x", `MAX : {texts("CashTier16")}, {texts("TrainingTier64")}`)
-	check(text("CashTier16", "Price") == "MAX" and vis("CashTier16", "BuyButton") and vis("CashTier16", "DisabledVeil"), `Cash : « {text("CashTier16", "Price")} », bouton voilé`)
-	check(not vis("CashTier16", "RobuxIcon") and not vis("CashTier16", "GainFrom") and not vis("CashTier16", "GainArrow") and not vis("CashTier16", "Owned"), "MAX : Robux, GainFrom, flèche et Owned cachés")
+	check(texts("CashTier64") == "×64|Cash!|64x|64x" and texts("TrainingTier64") == "×64|Speed!|64x|64x", `MAX : {texts("CashTier64")}, {texts("TrainingTier64")}`)
+	check(text("CashTier64", "Price") == "MAX" and vis("CashTier64", "BuyButton") and vis("CashTier64", "DisabledVeil"), `Cash : « {text("CashTier64", "Price")} », bouton voilé`)
+	check(not vis("CashTier64", "RobuxIcon") and not vis("CashTier64", "GainFrom") and not vis("CashTier64", "GainArrow") and not vis("CashTier64", "Owned"), "MAX : Robux, GainFrom, flèche et Owned cachés")
 else
-	check(texts("CashTier16") == SAMPLE and not vis("CashTier16", "BuyButton") and vis("CashTier16", "Owned"), "coupé : Owned, pas de bouton, comme avant")
+	check(texts("CashTier64") == SAMPLE and not vis("CashTier64", "BuyButton") and vis("CashTier64", "Owned"), "coupé : Owned, pas de bouton, comme avant")
 end
 local before = #MARKET.prompts
-click(card("CashTier16"):FindFirstChild("BuyButton", true))
+click(card("CashTier64"):FindFirstChild("BuyButton", true))
 advance(0.2)
 check(#MARKET.prompts == before, "clic sur la carte MAX : aucune fenêtre d'achat")
 

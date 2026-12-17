@@ -39,7 +39,7 @@ local Unbox = serverModule("UnboxService")
 local TUTO_ITEM = Items.TutorialItemId
 
 section(`T0 Réglages ({SCENARIO})`)
-check(TN_SWITCH_FOUND == true, "T0a Features.TutorialNightRescue présent dans le fichier (ligne « = false, » en PROD)")
+check(TN_SWITCH_FOUND == true, "T0a Features.TutorialNightRescue présent dans le fichier (une ligne ; true en PROD depuis l'alignement du 17/12 tard)")
 check((Features.TutorialNightRescue == true) == ON, `T0b Features.TutorialNightRescue = {Features.TutorialNightRescue}`)
 check(Features.NightTeleportHome == true, "T0c Features.NightTeleportHome = true (fichier)")
 check(Features.CarryNeverLost == false, "T0d Features.CarryNeverLost = false (forcé par le banc)")

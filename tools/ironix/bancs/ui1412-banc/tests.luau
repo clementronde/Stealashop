@@ -237,8 +237,8 @@ end
 ---------------------------------------------------------------- fichier
 do
 	local F = world(PROD_GAME).Features
-	check(F.BarsHpStyle == false and F.BarsHpStyleDev == true, "fichier : BarsHpStyle = false, BarsHpStyleDev = true")
-	check(F.UiMatchMockups == false and F.UiMatchMockupsDev == true, "fichier : UiMatchMockups = false, UiMatchMockupsDev = true")
+	check(F.BarsHpStyle == true and F.BarsHpStyleDev == true, "fichier : BarsHpStyle = true (alignement du 17/12 tard ; avant : false), BarsHpStyleDev = true")
+	check(F.UiMatchMockups == true and F.UiMatchMockupsDev == true, "fichier : UiMatchMockups = true (alignement du 17/12 tard ; avant : false), UiMatchMockupsDev = true")
 end
 
 ---------------------------------------------------------------- passes allumées et coupées
@@ -246,11 +246,15 @@ local function sub(name, from, to)
 	return { "\n\t" .. name .. " = " .. from .. ",", "\n\t" .. name .. " = " .. to .. "," }
 end
 local MONDES = {
-	{ tag = "PROD (fichier)", game = PROD_GAME, subs = nil, on = false },
+	-- Alignement du 17/12 tard (copie d'avant : .avant-alignement) : BarsHpStyle et UiMatchMockups = true dans le dépôt ; la PROD du
+	-- fichier est allumée, les mondes coupés remettent eux-mêmes les interrupteurs à false, et …Dev seul n'allume que le jeu DEV.
+	{ tag = "PROD (fichier)", game = PROD_GAME, subs = nil, on = true },
+	{ tag = "PROD, X coupés (…Dev seuls)", game = PROD_GAME, subs = { sub("BarsHpStyle", "true", "false"), sub("UiMatchMockups", "true", "false") }, on = false },
+	{ tag = "DEV, X coupés (…Dev seuls)", game = DEV_GAME, subs = { sub("BarsHpStyle", "true", "false"), sub("UiMatchMockups", "true", "false") }, on = true },
 	{ tag = "DEV (fichier)", game = DEV_GAME, subs = nil, on = true },
 	{ tag = "TEST (fichier)", game = TEST_GAME, subs = nil, on = true },
-	{ tag = "DEV, …Dev coupés", game = DEV_GAME, subs = { sub("BarsHpStyleDev", "true", "false"), sub("UiMatchMockupsDev", "true", "false") }, on = false },
-	{ tag = "PROD, X allumés", game = PROD_GAME, subs = { sub("BarsHpStyle", "false", "true"), sub("UiMatchMockups", "false", "true") }, on = true },
+	{ tag = "DEV, X et …Dev coupés", game = DEV_GAME, subs = { sub("BarsHpStyle", "true", "false"), sub("UiMatchMockups", "true", "false"), sub("BarsHpStyleDev", "true", "false"), sub("UiMatchMockupsDev", "true", "false") }, on = false },
+	{ tag = "PROD, X allumés seuls (…Dev coupés)", game = PROD_GAME, subs = { sub("BarsHpStyleDev", "true", "false"), sub("UiMatchMockupsDev", "true", "false") }, on = true },
 }
 
 local GREY = Color3.fromRGB(50, 50, 50) -- valeurs du repli du tuto (TutorialV4Controller), avant le style

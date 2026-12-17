@@ -58,6 +58,12 @@ for SCEN in claim auto off cache; do
 	} > "$OUT"
 	sed -i -E 's/^(\t)(Traps|Bodyguards|DoorGuard|CameraRadar|Cameras) = false,/\1\2 = true,/' "$OUT"
 	sed -i -E "s/^(\t)(DailyJ2J7|RewardsV2|HeistZoneReference|GroupJoinGift|GroupGiftClaim) = false,/\1\2 = true,/" "$OUT"
+	# Alignement du 17/12 tard (copie d'avant : run.sh.avant-alignement) : deux décisions postérieures sont allumées partout ;
+	# ce banc garde le Free Gift du 12/12 (×2 de chance 30 min, groupe relu à chaque CLAIM), sur une copie où elles sont
+	# remises à false (PROD et …Dev) : GroupGiftItem (L-860 : Golden Reindeer à la place du ×2 LUCK ; bancs l860 et
+	# pc1712-donnees-groupgift) et GroupGiftClaimCache (refus gardé 10 s ; le scénario « cache » le rallume juste dessous).
+	sed -i -E "s/^(\t)(GroupGiftItem|GroupGiftItemDev|GroupGiftClaimCache|GroupGiftClaimCacheDev) = true,/\1\2 = false,/" "$OUT"
+	if [ "$(grep -cE "^	(GroupGiftItem|GroupGiftItemDev|GroupGiftClaimCache|GroupGiftClaimCacheDev) = false," "$OUT")" != "4" ]; then echo "$LABEL : GroupGiftItem ou GroupGiftClaimCache pas coupé ($SCEN) : 0 vérification(s), 1 échec(s)"; exit 1; fi
 	case "$SCEN" in
 		auto) sed -i -E "s/^(\t)GroupGiftClaim = true,/\1GroupGiftClaim = false,/" "$OUT" ;;
 		off) sed -i -E "s/^(\t)GroupJoinGift = true,/\1GroupJoinGift = false,/" "$OUT" ;;

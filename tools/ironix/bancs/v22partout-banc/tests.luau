@@ -10,8 +10,8 @@
 --   C. Exceptions et plafond : camions, fourgon et Fortune Vault n'envoient aucun RevealStarted (texte des services) ;
 --      caisse et colis offerts finissent au plafond UnboxPlan.serverMaxSeconds, au moins 38,7 s (film 24,7 + sons 6 +
 --      marge 8) quand le film partout est allumé (vrai UnboxPlan).
-local ON = PASS == "on"
-local IS_DEV = PASS ~= "prod"
+local ON = PASS == "on" or PASS == "prodon" -- prodon : jeu non DEV, fichier du dépôt (allumé depuis l'alignement du 17/12 tard)
+local IS_DEV = PASS ~= "prod" and PASS ~= "prodon"
 
 local function typeOf(v)
 	local mt = getmetatable(v)
@@ -70,7 +70,7 @@ local FEATURES = sharedModule("Config/Features")
 local E = requireModule(everywhereModule, "client")
 
 section("Interrupteur (" .. PASS .. ")")
-check(FEATURES.UnboxCinemaEverywhere == false, "UnboxCinemaEverywhere = false (PROD éteint, C2)")
+check(FEATURES.UnboxCinemaEverywhere == (PASS == "on" or PASS == "prodon"), "UnboxCinemaEverywhere : true dans le dépôt (alignement du 17/12 tard ; avant : false, C2), false dans les passes off et prod")
 check(FEATURES.UnboxCinemaEverywhereDev == (PASS ~= "off"), "UnboxCinemaEverywhereDev = " .. tostring(PASS ~= "off") .. " dans cette passe")
 check(E.Enabled() == ON, "Everywhere.Enabled() = " .. tostring(ON))
 check(E.On({ UnboxCinemaEverywhere = true, UnboxV22Fixes = true }, false) == true, "règle : X et UnboxV22Fixes → allumé")

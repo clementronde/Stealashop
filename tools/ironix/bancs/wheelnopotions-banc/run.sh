@@ -12,8 +12,8 @@ ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc wheelnopotions (roue sans potions)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-if ! grep -qE "^	WheelNoPotions = false," "$SRC/shared/Config/Features.luau" || ! grep -qE "^	WheelNoPotionsDev = true," "$SRC/shared/Config/Features.luau"; then
-	echo "ÉCHEC : interrupteurs WheelNoPotions (false / Dev true) absents"; echo "$LABEL : 1 vérification(s), 1 échec(s)"; exit 1
+if ! grep -qE "^	WheelNoPotions = true," "$SRC/shared/Config/Features.luau" || ! grep -qE "^	WheelNoPotionsDev = true," "$SRC/shared/Config/Features.luau"; then
+	echo "ÉCHEC : interrupteurs WheelNoPotions (true depuis l'alignement du 17/12 tard, avant : false ; Dev true) absents"; echo "$LABEL : 1 vérification(s), 1 échec(s)"; exit 1
 fi
 total=0; failed=0
 for PASS in on off; do
@@ -25,6 +25,8 @@ for PASS in on off; do
 			printf 'SOURCES["%s"] = [==========[\n' "$f"
 			if [ "$PASS" = "on" ] && [ "$f" = "Features" ]; then
 				tr -d '\r' < "$SRC/shared/Config/$f.luau" | sed 's/^\tWheelNoPotions = false,/\tWheelNoPotions = true,/; s/^\tWheelMinOnePercent = false,/\tWheelMinOnePercent = true,/'
+			elif [ "$PASS" = "off" ] && [ "$f" = "Features" ]; then # alignement du 17/12 tard : true dans le dépôt, la passe off les remet à false (jeu non DEV : …Dev ne compte pas)
+				tr -d '\r' < "$SRC/shared/Config/$f.luau" | sed 's/^\tWheelNoPotions = true,/\tWheelNoPotions = false,/; s/^\tWheelMinOnePercent = true,/\tWheelMinOnePercent = false,/'
 			else
 				tr -d '\r' < "$SRC/shared/Config/$f.luau"
 			fi

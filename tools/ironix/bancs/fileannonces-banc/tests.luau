@@ -539,13 +539,13 @@ local function luck(w, factor, minutes)
 	w.ws:SetAttribute("ServerLuck", factor)
 end
 
-local ON = MODE == "on"
+local ON = MODE == "on" or MODE == "prodon" -- prodon : PROD, file allumée (alignement du 17/12 tard)
 local P = "[" .. MODE .. "] "
 
 ---------------------------------------------------------------- 1. trois achats, un ruban de boost serveur, une annonce admin
 do
 	CLOCK.t = 0
-	local w = newWorld(MODE ~= "prod")
+	local w = newWorld(MODE ~= "prod" and MODE ~= "prodon")
 	check(P .. "TopSlot.On() : " .. (if ON then "allumé" else "coupé"), w.TopSlot.On() == ON)
 	local log = watch(w)
 	w.Announce.Push("Ann gave the whole server ×2 LUCK!", "", "", nil, 5)
@@ -602,7 +602,7 @@ end
 ---------------------------------------------------------------- 2. aucune perdue jusqu'à 30 en attente ; au-delà, la plus ancienne en attente part
 do
 	CLOCK.t = 0
-	local w = newWorld(MODE ~= "prod")
+	local w = newWorld(MODE ~= "prod" and MODE ~= "prodon")
 	local log = watch(w)
 	for i = 1, 31 do
 		w.Announce.Push(`Buyer {i} bought it!`, "", "", nil, 1)
@@ -638,7 +638,7 @@ end
 do
 	-- 3a. Passage d'arche pendant une annonce.
 	CLOCK.t = 0
-	local w = newWorld(MODE ~= "prod")
+	local w = newWorld(MODE ~= "prod" and MODE ~= "prodon")
 	local log = watch(w)
 	w.Announce.Push("Ann gave the whole server ×2 LUCK!", "", "", nil, 4)
 	advance(1)

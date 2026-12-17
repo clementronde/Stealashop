@@ -119,7 +119,7 @@ fi
 k=0
 n=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : AdminFixes1612 = false (PROD, C2)" shared/Config/Features.luau '^	AdminFixes1612 = false,'
+chk "Features : AdminFixes1612 = true (PROD, alignement du 17/12 tard ; avant : false)" shared/Config/Features.luau '^	AdminFixes1612 = true,'
 chk "Features : AdminFixes1612Dev = true (DEV)" shared/Config/Features.luau '^	AdminFixes1612Dev = true,'
 chk "AdminController : ParseNumber lit « 2Qa » allumé" client/Controllers/AdminController.luau 'return parseBig(clean)'
 chk "AdminController : sorte WEAPON ajoutée allumée" client/Controllers/AdminController.luau 'table.insert(KINDS, WEAPON_KIND)'

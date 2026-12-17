@@ -66,12 +66,14 @@ for PASS in ${OFFLINEX2_PASSES:-on off prod test}; do
 	if [ "$PASS" = "off" ]; then V=false; VD=false; elif [ "$PASS" = "prod" ]; then V=false; VD=true; else V=true; VD=false; fi
 	if [ "$PASS" != "prod" ]; then
 		perl -pi -e "s/^(\\t)OfflineX2 = (true|false),/\${1}OfflineX2 = $V,/; s/^(\\t)OfflineX2Dev = (true|false),/\${1}OfflineX2Dev = false,/" "$F"
+	else # alignement du 17/12 tard (copie d'avant : run.sh.avant-alignement) : la passe prod pose elle-même false / true (dépôt : true / true)
+		perl -pi -e "s/^(\\t)OfflineX2 = (true|false),/\${1}OfflineX2 = false,/; s/^(\\t)OfflineX2Dev = (true|false),/\${1}OfflineX2Dev = true,/" "$F"
 	fi
 	if [ "$PASS" = "test" ]; then
 		perl -pi -e 's/^local PURCHASES_OFF = IS_TEST or PURCHASES_CUT\r?$/local PURCHASES_OFF = true -- banc offlinex2 : jeu TEST/' "$P"
 		if ! grep -q "^local PURCHASES_OFF = true" "$P"; then echo "  $PASS : achats coupés pas posés"; failed=$((failed + 1)); continue; fi
 	fi
-	perl -0pi -e 's/(\tOfflineDouble = \{\r?\n\t\tKey = "OfflineX2",\r?\n\t\tId = )0,/${1}9801,/' "$M"
+	perl -0pi -e 's/(\tOfflineDouble = \{\r?\n\t\tKey = "OfflineX2",\r?\n\t\tId = )\d+,[^\r\n]*/${1}9801,/' "$M"
 	if ! grep -qE "^	OfflineX2 = $V," "$F" || ! grep -qE "^	OfflineX2Dev = $VD," "$F"; then echo "  $PASS : interrupteurs pas posés (pas de Features.OfflineX2)"; failed=$((failed + 1)); continue; fi
 	if ! grep -qE "^		Id = 9801," "$M"; then echo "  $PASS : Id de banc pas posé (pas de Monetization.OfflineDouble)"; failed=$((failed + 1)); continue; fi
 	OUT="$TMP/offlinex2.$PASS.luau"

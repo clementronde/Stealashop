@@ -60,6 +60,11 @@ pass() {
 		cat "$B/features.luau" "$H/pre.luau" "$B/setup51.luau" "$B/setup53.luau" "$S266" "$H/setup.luau" "$H/tests.vanweekly.luau" "$H/tests.luau"
 	} > "$out"
 	sed -i -E 's/^(\t)(DailyJ2J7|RewardsV2|ZoneBoxEverywhere|Quests|Wheel) = false,/\1\2 = true,/' "$out"
+	# Alignement du 17/12 tard (copie d'avant : run.sh.avant-alignement) : DailyDragonEgg (L-904, postérieur : J7 = Dragon Egg,
+	# objet fixe ; bancs recompenses1412 et rewards1612) est allumé partout ; ce banc suit la zone du J7 Légendaire de L-738
+	# (DailyJ2J7), sur une copie où DailyDragonEgg et DailyDragonEggDev sont remis à false.
+	sed -i -E 's/^(\t)(DailyDragonEgg|DailyDragonEggDev) = true,/\1\2 = false,/' "$out"
+	if [ "$(grep -cE "^	(DailyDragonEgg|DailyDragonEggDev) = false," "$out")" != "2" ]; then echo "  giftzone-$1 : DailyDragonEgg pas coupé : 0 contrôles, 1 raté(s)"; rm -rf "$tmp"; total_fails=$((total_fails + 1)); return; fi
 	case "$scen" in
 		on) sed -i -E 's/^(\t)(GiftZoneFromHeist|GiftZoneVanWeekly|HeistZoneReference) = false,/\1\2 = true,/' "$out" ;;
 		off) sed -i -E -e 's/^(\t)HeistZoneReference = false,/\1HeistZoneReference = true,/' -e 's/^(\t)(GiftZoneFromHeist|GiftZoneFromHeistDev|GiftZoneVanWeekly|GiftZoneVanWeeklyDev) = true,/\1\2 = false,/' "$out" ;;

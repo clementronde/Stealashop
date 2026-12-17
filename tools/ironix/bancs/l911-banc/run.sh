@@ -64,7 +64,7 @@ for PASS in on shopoff noid off; do
 	if [ "$PASS" = "noid" ]; then ID=0; else ID=9911; fi
 	if [ "$PASS" = "shopoff" ]; then SHOP=false; else SHOP=true; fi
 	perl -pi -e "s/^(\\t)(TreadmillAd|PreRollWait) = (true|false),/\${1}\${2} = $V,/; s/^(\\t)RobuxShop = (true|false),/\${1}RobuxShop = $SHOP,/" "$F"
-	perl -pi -e "s/^(\\t\\tId = )ProductIds\\.Pick\\(\"AdSpeedX2\", \\d+\\),/\${1}$ID,/" "$M"
+	perl -pi -e "s/^(\\t\\tId = )ProductIds\\.Pick\\(\"AdSpeedX2\", \\d+\\),[^\\r\\n]*/\${1}$ID,/" "$M"
 	if [ "$(grep -cE "^	(TreadmillAd|PreRollWait) = $V," "$F")" != "2" ] || ! grep -qE "^	RobuxShop = $SHOP," "$F"; then echo "  $PASS : interrupteurs pas posés"; failed=$((failed + 1)); continue; fi
 	if ! grep -qE "^		Id = $ID,$" "$M"; then echo "  $PASS : Id de banc pas posé"; failed=$((failed + 1)); continue; fi
 	OUT="$TMP/l911.$PASS.luau"

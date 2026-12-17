@@ -242,7 +242,7 @@ end
 ---------------------------------------------------------------- fichier : interrupteurs et valeurs des prototypes
 local W0 = world(PROD_GAME)
 local F = W0.Features
-check(F.ProtoFidelityUi == false and F.ProtoFidelityUiDev == true, "fichier : ProtoFidelityUi = false, ProtoFidelityUiDev = true")
+check(F.ProtoFidelityUi == true and F.ProtoFidelityUiDev == true, "fichier : ProtoFidelityUi = true (alignement du 17/12 tard ; avant : false), ProtoFidelityUiDev = true")
 local UM = W0.UiMotion
 local P = UM.ProtoFidelity
 check(P ~= nil, "UiMotion.ProtoFidelity existe")
@@ -295,11 +295,15 @@ local function sub(name, from, to)
 	return { "\n\t" .. name .. " = " .. from .. ",", "\n\t" .. name .. " = " .. to .. "," }
 end
 local MONDES = {
-	{ tag = "PROD (fichier)", game = PROD_GAME, subs = nil, on = false },
+	-- Alignement du 17/12 tard (copie d'avant : .avant-alignement) : ProtoFidelityUi = true dans le dépôt ; la PROD du fichier est allumée,
+	-- les mondes coupés remettent eux-mêmes l'interrupteur à false, et …Dev seul n'allume que le jeu DEV.
+	{ tag = "PROD (fichier)", game = PROD_GAME, subs = nil, on = true },
+	{ tag = "PROD, ProtoFidelityUi coupé (…Dev seul)", game = PROD_GAME, subs = { sub("ProtoFidelityUi", "true", "false") }, on = false },
+	{ tag = "DEV, ProtoFidelityUi coupé (…Dev seul)", game = DEV_GAME, subs = { sub("ProtoFidelityUi", "true", "false") }, on = true },
 	{ tag = "DEV (fichier)", game = DEV_GAME, subs = nil, on = true },
 	{ tag = "TEST (fichier)", game = TEST_GAME, subs = nil, on = true },
-	{ tag = "DEV, ProtoFidelityUiDev coupé", game = DEV_GAME, subs = { sub("ProtoFidelityUiDev", "true", "false") }, on = false },
-	{ tag = "PROD, ProtoFidelityUi allumé", game = PROD_GAME, subs = { sub("ProtoFidelityUi", "false", "true") }, on = true },
+	{ tag = "DEV, ProtoFidelityUi et ProtoFidelityUiDev coupés", game = DEV_GAME, subs = { sub("ProtoFidelityUi", "true", "false"), sub("ProtoFidelityUiDev", "true", "false") }, on = false },
+	{ tag = "PROD, ProtoFidelityUi allumé seul (…Dev coupé)", game = PROD_GAME, subs = { sub("ProtoFidelityUiDev", "true", "false") }, on = true },
 }
 for _, M in MONDES do
 	local W = world(M.game, M.subs)

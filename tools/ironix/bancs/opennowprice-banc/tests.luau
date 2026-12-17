@@ -71,11 +71,11 @@ end
 local ROBUX_ON = {}
 local M_DEV, F_DEV = world(DEV_GAME, features({ { "\tDevPublishedPurchases = false,", "\tDevPublishedPurchases = true," } })) -- achats ouverts dans ce faux DEV
 local M_PROD = world(0, features(ROBUX_ON))
--- Interrupteurs : éteint en PROD, allumé en DEV.
+-- Interrupteurs : allumés en PROD et en DEV (alignement du 17/12 tard ; avant, PROD false : .avant-alignement).
 local featSrc = SOURCES["shared/Config/Features.luau"]
-check(featSrc:find("\tOpenNowPriceTag = false,", 1, true) ~= nil, "Features : OpenNowPriceTag = false (PROD)")
+check(featSrc:find("\tOpenNowPriceTag = true,", 1, true) ~= nil, "Features : OpenNowPriceTag = true (PROD)")
 check(featSrc:find("\tOpenNowPriceTagDev = true,", 1, true) ~= nil, "Features : OpenNowPriceTagDev = true")
-check(F_DEV.OpenNowPriceTag == false and F_DEV.OpenNowPriceTagDev == true, "Features chargé : PROD false, DEV true")
+check(F_DEV.OpenNowPriceTag == true and F_DEV.OpenNowPriceTagDev == true, "Features chargé : PROD true, DEV true")
 
 -- Le module de l'étiquette (rouge sur la base : absent).
 local modSrc = SOURCES["client/Controllers/Unbox/OpenNowPrice.luau"]

@@ -398,17 +398,21 @@ local function sub(name, from, to)
 end
 do
 	local W0 = world(PROD_GAME, nil, false)
-	check(W0.Features.HotbarPhoneFix == false and W0.Features.HotbarPhoneFixDev == true, "fichier : HotbarPhoneFix = false, HotbarPhoneFixDev = true")
+	check(W0.Features.HotbarPhoneFix == true and W0.Features.HotbarPhoneFixDev == true, "fichier : HotbarPhoneFix = true (alignement du 17/12 tard ; avant : false), HotbarPhoneFixDev = true")
 	check(W0.Loops >= 1, "la barre a sa boucle de 0,25 s (vu " .. W0.Loops .. ")")
 end
 
 ---------------------------------------------------------------- mondes
 local MONDES = {
-	{ tag = "PROD (fichier)", game = PROD_GAME, subs = nil, on = false },
+	-- Alignement du 17/12 tard (copie d'avant : .avant-alignement) : HotbarPhoneFix = true dans le dépôt ; la PROD du fichier est allumée,
+	-- les mondes coupés remettent eux-mêmes l'interrupteur à false, et …Dev seul n'allume que le jeu DEV.
+	{ tag = "PROD (fichier)", game = PROD_GAME, subs = nil, on = true },
+	{ tag = "PROD, HotbarPhoneFix coupé (…Dev seul)", game = PROD_GAME, subs = { sub("HotbarPhoneFix", "true", "false") }, on = false },
+	{ tag = "DEV, HotbarPhoneFix coupé (…Dev seul)", game = DEV_GAME, subs = { sub("HotbarPhoneFix", "true", "false") }, on = true },
 	{ tag = "DEV (fichier)", game = DEV_GAME, subs = nil, on = true },
 	{ tag = "TEST (fichier)", game = TEST_GAME, subs = nil, on = true },
-	{ tag = "DEV, HotbarPhoneFixDev coupé", game = DEV_GAME, subs = { sub("HotbarPhoneFixDev", "true", "false") }, on = false },
-	{ tag = "PROD, HotbarPhoneFix allumé", game = PROD_GAME, subs = { sub("HotbarPhoneFix", "false", "true") }, on = true },
+	{ tag = "DEV, HotbarPhoneFix et HotbarPhoneFixDev coupés", game = DEV_GAME, subs = { sub("HotbarPhoneFix", "true", "false"), sub("HotbarPhoneFixDev", "true", "false") }, on = false },
+	{ tag = "PROD, HotbarPhoneFix allumé seul (…Dev coupé)", game = PROD_GAME, subs = { sub("HotbarPhoneFixDev", "true", "false") }, on = true },
 }
 for _, M in MONDES do
 	local tag = M.tag .. (if M.on then ", allumé" else ", coupé")

@@ -495,7 +495,7 @@ do
 		return (string.gsub(s, "%s+", " "))
 	end
 	local features = flat(FEATURES_SOURCE)
-	check(string.find(features, "DecorNoCollide = false,", 1, true) ~= nil and string.find(features, "DecorNoCollideDev = true,", 1, true) ~= nil, "5a Config/Features : DecorNoCollide = false (C2), DecorNoCollideDev = true")
+	check(string.find(features, " DecorNoCollide = true,", 1, true) ~= nil and string.find(features, "DecorNoCollideDev = true,", 1, true) ~= nil, "5a Config/Features : DecorNoCollide = true (alignement du 17/12 tard), DecorNoCollideDev = true")
 	check(string.find(TAGS_SOURCE, 'Tag = "NPCStore"', 1, true) ~= nil and string.find(TAGS_SOURCE, 'Tag = "WindSway"', 1, true) ~= nil, "5b Contract/Tags : NPCStore et WindSway au contrat")
 	check(string.find(SERVICE_SOURCE, "Workspace/Map", 1, true) ~= nil and string.find(SERVICE_SOURCE, "GetFullName", 1, true) == nil, "5c service : aucune recherche par chemin complet")
 end
