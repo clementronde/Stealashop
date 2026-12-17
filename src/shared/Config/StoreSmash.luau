@@ -21,8 +21,8 @@ local StoreSmash = {
 	SweepInterval = 0.1,
 	SweepMaxSteps = 8,
 	TeleportDistance = 30,
-	-- Le son du chantier de Clément n'est pas spatialisé : il ne joue que chez l'ouvreur et chez les clients dont la
-	-- caméra est à HearDistance studs au plus du magasin au début de la session (V0, à régler par Clément).
+	-- Son du chantier de Clément (F27-R2, Controllers/StoreSmash/Son) : spatialisé, portée des émetteurs 3D (RollOffMaxDistance)
+	-- en studs ; créé pour chaque session chez tous les clients (V0, à régler par Clément).
 	HearDistance = 150,
 }
 

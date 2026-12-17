@@ -180,6 +180,18 @@ function Announce.serverLuck(buyer: Player, multiplier: number, minutes: number,
 	Announce.send(message, detail, icons, plain, nil, (Settings :: any).ServerLuckHold)
 end
 
+-- L-950 (Features.RobuxCatalogL950) : achat d'un Server Cash ou d'un Server Speed (Config/Monetization.ServerBoosts), annoncé
+-- à tous comme la chance du serveur : même phrase (ServerLuckText, « ×4 CASH » dans la couleur de la famille), même durée à
+-- l'écran (ServerLuckHold), même détail en file (ServerLuckQueuedDetail) ; sinon `line` · durée. `word` = « CASH » ou
+-- « SPEED », `color` = hex sans « # », `running` = facteur plus fort qui tourne déjà (nil : commence tout de suite).
+function Announce.serverBoost(buyer: Player, word: string, color: string, multiplier: number, minutes: number, running: number?, icon: string?, plain: string, line: string)
+	local length = `{minutes} min`
+	local label = string.format('<font color="#%s">×%d %s</font>', color, multiplier, word)
+	local message = fill(Settings.ServerLuckText, { buyer = buyer.DisplayName, luck = label })
+	local detail = if running then fill(Settings.ServerLuckQueuedDetail, { current = `×{running}`, length = length }) else `{line} · {length}`
+	Announce.send(message, detail, icon or "", plain, nil, (Settings :: any).ServerLuckHold)
+end
+
 -- a475 (L-372) : annonces de valeur allumées (Features.ValueAnnounce partout, ou ValueAnnounceDev dans le jeu DEV,
 -- Config/ProductIds.IsDev) et annonces allumées (Config/Announce.Enabled). Modules absents (bancs) : false.
 function Announce.valueOn(): boolean

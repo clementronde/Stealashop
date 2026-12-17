@@ -118,6 +118,9 @@ export type PassKey =
 	| "CashTier4" -- L-807 : paliers ×4 à ×16 de l'argent (CashTiers plus bas)
 	| "CashTier8"
 	| "CashTier16"
+	| "CashTier32" -- L-950 : paliers ×32 et ×64 de l'argent (Features.RobuxCatalogL950)
+	| "CashTier64"
+	| "DoubleLuck" -- L-950 : ×2 Luck permanent, chance personnelle (DoubleLuck plus bas)
 export type ProductKey =
 	"OpenNow"
 	| "Cash10"
@@ -141,6 +144,12 @@ export type ProductKey =
 	| "CashX2" -- 14/12 (L-886) : ×2 Cash 30 min, joueur seul (X2Boosts)
 	| "SpeedX2" -- 14/12 (L-886) : ×2 Speed 30 min, joueur seul (X2Boosts)
 	| "Lock10" -- 14/12 (L-901) : verrou de sa boutique 10 min (LockMinutes)
+	| "ServerCash2" -- L-950 : Server Cash ×2 / ×4 / ×8, tout le serveur 30 min (ServerBoosts)
+	| "ServerCash4"
+	| "ServerCash8"
+	| "ServerSpeed2" -- L-950 : Server Speed ×2 / ×4 / ×8, tout le serveur 30 min (ServerBoosts)
+	| "ServerSpeed4"
+	| "ServerSpeed8"
 	| "Crate" -- a285 : la caisse exclusive (Crate plus bas, pas dans Products : un produit par lot, Crate.Packs)
 
 -- Un gamepass (achat unique, 4.1).
@@ -167,6 +176,7 @@ export type Pass = {
 	-- s'il est possédé, si l'Id vaut 0, si la boutique est coupée ou tant que le serveur n'a pas eu la réponse de
 	-- Roblox (attribut PassKnown<Key>).
 	HudButton: string?,
+	LuckFactor: number?, -- L-950 : ×2 Luck permanent, facteur de la chance personnelle (Monetization.DoubleLuck, Shared/OpenLuck)
 }
 
 -- Un palier de prix d'« Ouvrir maintenant » : un produit développeur par palier (un produit Roblox a
@@ -199,6 +209,10 @@ export type Product = {
 	SpeedMinutes: number?, -- L-807 : pack de Speed, minutes du tapis du joueur (SpeedPackAmount)
 	X2: ("Cash" | "Speed")?, -- 14/12 (L-886) : boost ×2 du joueur seul (X2Boosts plus bas)
 	LockMinutes: number?, -- 14/12 (L-901) : Lock 10 min, minutes de verrou de sa boutique (SkillTreeService.LockFor)
+	-- L-950 : boost de tout le serveur (ServerBoosts plus bas) : famille, facteur et durée (min) de la tranche achetée
+	Server: ("Cash" | "Speed")?,
+	ServerFactor: number?,
+	ServerMinutes: number?,
 }
 
 -- Vague 63 (L-196 point 3, L-204) : un boost du HUD (Config/Boosts) montré aussi dans l'onglet Boosts de la
@@ -293,6 +307,9 @@ local LOCK_OFFERS = switchOn("LockOffersL901")
 -- (Features.LongLockFactor : verrou ×2, SkillTreeService) ; un seul des deux allumé : « Quick Lock », nom et effet d'avant.
 local LONG_LOCK_CARD = LOCK_OFFERS and switchOn("LongLockFactor")
 local SHOP_LOCK = (Features :: any).ShopLock ~= false
+-- L-950 (Cantin 17/12 tard ; Features.RobuxCatalogL950, RobuxCatalogL950Dev) : ×32 et ×64 Cash, gamepass ×2 Luck permanent,
+-- Server Cash et Server Speed (ServerBoosts plus bas). Coupé : comme avant (rien montré ni vendu ; un effet payé reste).
+local L950 = switchOn("RobuxCatalogL950")
 local VIP_EFFECT = if VIP_X2
 	then "+15% income, +15% speed, VIP title, chat tag"
 	elseif SHOP_LOCK then "+10% income, VIP title, chat tag, +10s lock"
@@ -342,6 +359,15 @@ local Passes: { Pass } = {
 	{ Key = "CashTier4", Id = 2122408070, Order = 1, Price = 49, Ready = CASH_TIERS, Multiplier = 4, DisplayName = "×4 Cash", Effect = "×4 all your income", Icon = "UI_Icon_GP_x4Cash" },
 	{ Key = "CashTier8", Id = 2121100330, Order = 1, Price = 99, Ready = CASH_TIERS, Multiplier = 8, DisplayName = "×8 Cash", Effect = "×8 all your income", Icon = "UI_Icon_GP_x8Cash" },
 	{ Key = "CashTier16", Id = 2121910179, Order = 1, Price = 199, Ready = CASH_TIERS, Multiplier = 16, DisplayName = "×16 Cash", Effect = "×16 all your income", Icon = "UI_Icon_GP_x16Cash" },
+	-- L-950 (Cantin 17/12 tard) : paliers ×32 et ×64 de l'argent, 399 et 799 R$ (comme ×32 et ×64 Speed), vendus avec
+	-- Features.CashTiers et RobuxCatalogL950. Ids à 0 : pas encore créés (au nom du groupe ; DEV : Config/ProductIds) : « Soon ».
+	{ Key = "CashTier32", Id = 2130740395, Order = 1, Price = 399, Ready = CASH_TIERS and L950, Multiplier = 32, DisplayName = "×32 Cash", Effect = "×32 all your income", Icon = "UI_Icon_GP_x32Cash" },
+	{ Key = "CashTier64", Id = 2129846397, Order = 1, Price = 799, Ready = CASH_TIERS and L950, Multiplier = 64, DisplayName = "×64 Cash", Effect = "×64 all your income", Icon = "UI_Icon_GP_x64Cash" },
+	-- L-950 (Cantin 17/12 tard) : ×2 Luck permanent, pour le joueur seul, 199 R$ : ×LuckFactor sur sa chance personnelle
+	-- (Shared/OpenLuck.PersonalFactorOf, modèle de chance R2 : vendu seulement là où il est lu, comme Luck3), multiplié avec la
+	-- dose ×3 Luck de 30 min (V0). Droit propre : gamepass, attribut PassDoubleLuck ; jamais les reçus de Luck3. Carte verte
+	-- Template_DoubleLuck de Clément (RobuxShopController). Id à 0 : pas encore créé : « Soon ». Rang V0 : après les autres.
+	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = "×2 luck on every box, forever", Icon = "UI_Icon_DP_Luck3" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
@@ -385,6 +411,16 @@ local CASH_LADDER: { { Key: PassKey, Multiplier: number } } = {
 	{ Key = "CashTier8", Multiplier = 8 },
 	{ Key = "CashTier16", Multiplier = 16 },
 }
+-- L-950 (Features.RobuxCatalogL950) : l'échelle continue à ×32 et ×64 (cartes, MAX au dernier) ; coupé : elle finit à ×16.
+local CASH_LADDER_L950: { { Key: PassKey, Multiplier: number } } = {
+	{ Key = "CashTier32", Multiplier = 32 },
+	{ Key = "CashTier64", Multiplier = 64 },
+}
+if L950 then
+	for _, step in CASH_LADDER_L950 do
+		table.insert(CASH_LADDER, step)
+	end
+end
 local CASH_CARD_COLOR = Color3.fromHex("45D63A") -- celle de la carte ×2 Cash (L-204)
 if CASH_TIERS then
 	for _, step in CASH_LADDER do
@@ -473,6 +509,16 @@ local Products: { Product } = {
 	-- 14/12 (L-901, Clément : « Lock 10 min dans la base = 30 R$ » ; LockOffersL901) : verrou de sa boutique 10 min, vendu
 	-- seulement là où le verrou existe (Features.ShopLock). Id à 0 (pas encore créé : « Soon »). Icône V0 : celle du verrou.
 	{ Key = "Lock10", Id = 3747317540, Tab = "Boosts", Order = 13, Price = 30, Ready = LOCK_OFFERS and SHOP_LOCK, CardColor = Color3.fromHex("2FA8F0"), LockMinutes = 10, DisplayName = "Lock 10 min", Effect = "Your shop locked for 10 min", Icon = "UI_Icon_GP_FastOpen" },
+	-- L-950 (Cantin 17/12 tard ; Features.RobuxCatalogL950) : Server Cash et Server Speed, ×2 / ×4 / ×8 pour tout le serveur
+	-- pendant 30 min, 19 / 49 / 99 R$, même logique que Server Luck (ServerBoosts plus bas). Ids à 0 : pas encore créés (au
+	-- nom du groupe ; DEV : Config/ProductIds) : « Soon ». Icônes V0 : celles de ×2 Cash et ×2 Speed (cartes de Clément :
+	-- Template_ServerCash et Template_ServerSpeed, RobuxShopController).
+	{ Key = "ServerCash2", Id = 3747321003, Tab = "Boosts", Order = 14, Price = 19, Ready = L950, CardColor = Color3.fromHex("45D63A"), Server = "Cash", ServerFactor = 2, ServerMinutes = 30, DisplayName = "×2 Server Cash", Effect = "Whole server · 30 min", Icon = "UI_Icon_GP_x2Cash" },
+	{ Key = "ServerCash4", Id = 3747321011, Tab = "Boosts", Order = 15, Price = 49, Ready = L950, CardColor = Color3.fromHex("45D63A"), Server = "Cash", ServerFactor = 4, ServerMinutes = 30, DisplayName = "×4 Server Cash", Effect = "Whole server · 30 min", Icon = "UI_Icon_GP_x2Cash" },
+	{ Key = "ServerCash8", Id = 3747321025, Tab = "Boosts", Order = 16, Price = 99, Ready = L950, CardColor = Color3.fromHex("45D63A"), Server = "Cash", ServerFactor = 8, ServerMinutes = 30, DisplayName = "×8 Server Cash", Effect = "Whole server · 30 min", Icon = "UI_Icon_GP_x2Cash" },
+	{ Key = "ServerSpeed2", Id = 3747321040, Tab = "Boosts", Order = 17, Price = 19, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 2, ServerMinutes = 30, DisplayName = "×2 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
+	{ Key = "ServerSpeed4", Id = 3747321050, Tab = "Boosts", Order = 18, Price = 49, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 4, ServerMinutes = 30, DisplayName = "×4 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
+	{ Key = "ServerSpeed8", Id = 3747321054, Tab = "Boosts", Order = 19, Price = 99, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 8, ServerMinutes = 30, DisplayName = "×8 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
 }
 
 -- L-440 (Features.CosmeticRobuxBuy) : armes et trails en Robux, un produit par objet. Prix de secours : tableau validé
@@ -642,6 +688,40 @@ local Monetization = {
 	-- 14/12 (L-901, Features.LockOffersL901) : produit Lock10 (Product.LockMinutes). Text : message du joueur (V0, anglais).
 	Lock10 = {
 		Text = "Your shop is locked for %d min!",
+	},
+	-- L-950 (Features.RobuxCatalogL950) : gamepass ×2 Luck permanent. Live = vendu dans ce jeu (Ready de la ligne DoubleLuck) ;
+	-- Attribute = attribut Pass<Clé> du Player posé par MonetizationService (possession), lu par Shared/OpenLuck des deux côtés ;
+	-- Factor = facteur de la chance personnelle (LuckFactor de la ligne). L'effet suit la possession seule (un gamepass payé
+	-- garde son effet interrupteur coupé).
+	DoubleLuck = {
+		Live = L950 and LUCK_V2,
+		Key = "DoubleLuck",
+		Attribute = "PassDoubleLuck",
+		Factor = 2,
+	},
+	-- L-950 (Features.RobuxCatalogL950) : Server Cash et Server Speed (produits à Server, ServerFactor, ServerMinutes), même
+	-- logique que la chance du serveur (ServerLuck plus bas) : chaque achat est une tranche (facteur, durée) en file pour tout le
+	-- serveur ; seule la tranche au plus fort facteur tourne (la plus ancienne à égalité), les autres attendent sans perdre de
+	-- temps ; file gardée à l'arrêt du serveur comme Server Luck (Features.ServerLuckKeep, Keep.StoreName propre à la famille) ;
+	-- achat en escalier comme Server Luck (ServerLuck.Stairs.Needs, Features.ServerLuckStairs). Effets (MonetizationService) :
+	-- Cash = revenus de tous × facteur (temporaire, comme le ×2 Cash de 30 min : ni hors ligne, ni packs d'argent) ; Speed =
+	-- gains du tapis de tous × facteur. Cumul avec les boosts personnels et les gamepasses : multiplication (V0). Live =
+	-- l'interrupteur de ce jeu (vente : Ready) ; une tranche payée tourne jusqu'au bout, interrupteur coupé compris.
+	-- Par famille, attributs du Workspace lus par le client : Attribute (facteur en cours, absent sans boost), EndsAtAttribute
+	-- (heure du serveur où ce facteur finit), ByAttribute (nom de l'acheteur), QueuedMaxAttribute (plus fort facteur en attente).
+	ServerBoosts = {
+		Live = L950,
+		Kinds = { "Cash", "Speed" },
+		Cash = { Attribute = "ServerCash", EndsAtAttribute = "ServerCashEndsAt", ByAttribute = "ServerCashBy", QueuedMaxAttribute = "ServerCashQueuedMax", StoreName = "ServerCashCredit", Word = "CASH", Line = "More cash for everyone", Color = "45D63A" },
+		Speed = { Attribute = "ServerSpeed", EndsAtAttribute = "ServerSpeedEndsAt", ByAttribute = "ServerSpeedBy", QueuedMaxAttribute = "ServerSpeedQueuedMax", StoreName = "ServerSpeedCredit", Word = "SPEED", Line = "Faster treadmill for everyone", Color = "F2553A" },
+		-- Textes V0 (anglais) : acheteur, « ×8 », « CASH », durée ; Queued ajoute le facteur en cours ; Resumed : reprise après
+		-- l'arrêt d'un serveur. Annonce à tous : Shared/Announce.serverBoost (même phrase que Server Luck).
+		Messages = {
+			Started = "%s gave the whole server %s %s for %s!",
+			Queued = "%s gave the server %s %s for %s! Starts after the current one.",
+			Resumed = "%s's %s %s resumed for %s!",
+		},
+		Refused = "×%d Server %s must be active first!", -- Notify du serveur qui refuse la demande (escalier) : facteur, famille
 	},
 	-- 15/12 (L-911, Clément : « 30 secondes de vitesse ×2 sur le tapis » ; Features.TreadmillAd / TreadmillAdDev) : pub
 	-- récompensée du tapis (AdRewardService, TreadmillAdController). Live = l'interrupteur de ce jeu, lu au chargement. Id =
@@ -952,6 +1032,16 @@ local Monetization = {
 	},
 }
 
+-- L-950 (Features.RobuxCatalogL950) : Server Cash et Server Speed s'achètent en escalier comme Server Luck (×4 quand un ×2 au
+-- moins de la même famille tourne, ×8 quand un ×4 au moins tourne ; Shared/ServerLuckStairs, par clé d'offre).
+if L950 then
+	local needs: { [string]: number } = Monetization.ServerLuck.Stairs.Needs :: any
+	needs.ServerCash4 = 2
+	needs.ServerCash8 = 4
+	needs.ServerSpeed4 = 2
+	needs.ServerSpeed8 = 4
+end
+
 -- a285 (21/11, L-067) : Ids du jeu en cours (DEV ou PROD, Config/ProductIds), posés avant le gel.
 for _, pass in Passes do
 	pass.Id = ProductIds.Pick(pass.Key, pass.Id)
@@ -1195,9 +1285,18 @@ for _, step in CASH_LADDER do
 end
 -- Décision n° 13 (Features.PaidEffectKept) : CashTiers coupé (paliers plus vendus), un palier ×4 à ×16 possédé garde son
 -- effet : toute l'échelle compte, le plus haut seul (×2 Cash seul possédé : ×2, comme avant).
+-- L-950 (relecture du 17/12) : un palier ×32 ou ×64 possédé compte dès que l'échelle compte, RobuxCatalogL950 allumé ou non
+-- (CASH_PAID_KEYS : toute l'échelle jusqu'à ×64) : l'interrupteur ne décide que de la vente et des cartes ; recoupé après une
+-- vente, un joueur qui a payé le ×64 ne retombe jamais à ×16. Sans Id, ces deux paliers ne peuvent pas être possédés.
+local CASH_PAID_KEYS: { string } = table.clone(CASH_TIER_KEYS)
+if not L950 then
+	for _, step in CASH_LADDER_L950 do
+		table.insert(CASH_PAID_KEYS, step.Key)
+	end
+end
 function Monetization.CashMultiplier(owns: (key: string) -> boolean): number
 	local result = 1
-	local keys: { string } = if CASH_TIERS or PAID_EFFECT_KEPT then CASH_TIER_KEYS else { "DoubleCash" }
+	local keys: { string } = if CASH_TIERS or PAID_EFFECT_KEPT then CASH_PAID_KEYS else { "DoubleCash" }
 	for _, key in keys do
 		if owns(key) then
 			local pass = PassByKey[key]

@@ -4523,15 +4523,47 @@ local Features = {
 	-- d'inventaire).
 	HotbarPhoneFix = true,
 	HotbarPhoneFixDev = true,
+	-- Cantin 17/12 tard (« dans les nouvelles zones, le dézoom permet de voir en dehors du magasin, on ne voit plus notre
+	-- personnage ; il faut que ce soit comme le Mini Mart ») : dans les magasins des zones 2, 4, 5 et 6, les murs et le
+	-- plafond visibles n'ont pas de collision et la coque solide est invisible, la caméra les traverse. Quand la tête du
+	-- joueur est dans le volume Bounds d'un magasin PNJ, CameraWallController garde aussi la caméra dans ce volume, sauf
+	-- par la vitrine (Shared/CameraWall.BoxExit). Lu au démarrage du client, avec CameraWallFix. false = comme avant.
+	CameraStoreWalls = true, -- 17/12 tard : allumé aussi pour la PROD (Cantin : plus aucune différence DEV / PROD ; la PROD ne change qu'à la publication)
+	CameraStoreWallsDev = true,
+	-- L-950 (Cantin 17/12 tard, catalogue de la boutique Robux ; Config/Monetization, MonetizationService, RobuxShopController,
+	-- Shared/OpenLuck, EventPillsController, Shared/Announce) : gamepasses ×32 et ×64 Cash (399 et 799 R$, suite de l'échelle
+	-- Cash), gamepass ×2 Luck permanent (199 R$, chance personnelle ×2, carte Template_DoubleLuck de Clément), Server Cash et
+	-- Server Speed ×2 / ×4 / ×8 pour tout le serveur pendant 30 min (19 / 49 / 99 R$, même file que Server Luck, cartes
+	-- Template_ServerCash, Template_ServerSpeed et Template_ServerLuck). Pas de pass Sleeping Guards permanent. Achats Robux :
+	-- en PROD seulement après un test humain passé (C2) ; Ids à 0 tant que les produits ne sont pas créés (« Soon », rien vendu).
+	-- Un effet payé reste (gamepass possédé, tranche en file). false = comme avant.
+	RobuxCatalogL950 = true, -- 17/12 tard : offres créées chez Roblox (PROD et DEV), allumé partout (plus de différence DEV / PROD)
+	RobuxCatalogL950Dev = true,
+	-- Cantin 17/12 tard (« quand on casse la vitrine, le vigile ne doit plus regarder vers la vitrine qui est cassée, il doit
+	-- continuer sa ronde comme d'habitude ») : la casse ne le fait déjà plus réagir (GuardNoTurnOnGlass), mais sa ronde de jour
+	-- le tourne vers la vitrine à chaque pause, donc vers le voleur posté devant. Vitrine cassée (Broken) : à la pause, il
+	-- tourne le dos à la vitrine, puis vers le point suivant (Guard/GlassMark.PastGlass, GuardService) ; intacte ou
+	-- refaite : comme avant. Le repérage dans le cône et la poursuite ne changent pas. Lu à chaque pas de pause. false = il se
+	-- tourne vers la vitrine à la pause.
+	GuardRoundPastGlass = true, -- 17/12 tard : allumé aussi pour la PROD (plus de différence DEV / PROD ; la PROD ne change qu'à la publication)
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardRoundPastGlassDev = true,
+	-- L-953, raccord Z4 de Clément (tools/clement/ouverture-v29-f27/F27-Z4/RaccordZ4.md) : la casse F27 (StoreSmash) ouvre aussi
+	-- des brèches locales dans les façades de Mammoth Mart et RexCo (zone 4 : crâne, peaux, coques), par les cellules de
+	-- contact des vrais maillages (Shared/StoreSmash/PanneauxZ4, données générées Shared/StoreSmash/SurfacesZ4, hors dépôt :
+	-- tools/ironix/casse-z4). Données absentes ou incomplètes, ou false : la casse R2 (ces coques restent entières jusqu'à
+	-- l'effondrement). Ne joue que si StoreSmash est allumé.
+	StoreSmashZ4 = true, -- 17/12 tard : allumé aussi pour la PROD (plus de différence DEV / PROD ; données SurfacesZ4 hors dépôt, sans elles : rendu R2)
+	StoreSmashZ4Dev = true,
 	-- L-953 suite QTE (Clément 17/12, tools/clement/ouverture-v29-f27/V29-QTE/Raccord.md ; Cantin 17/12 tard : « le crochetage du
 	-- colis empiète sur l'animation […] les deux se lancent en même temps ») : le candidat V29-QTE, lu avec UnboxV29 au début
 	-- de chaque ouverture : chez l'ouvreur d'un colis de rayon, une seule série de crochetage peinte par le film (cumul de
 	-- chance et colis qui grossit de 8 % par réussite confirmée, jusqu'à +32 % ; ShelfOpen/CinemaV29Scene.PickStart), roue
 	-- plus petite et à droite au clavier (CadranPC, LockpickController), film qui part à la sortie du crochetage : le serveur
 	-- attend que la roue ait montré son résultat et se soit effacée (1,4 s, StoreHeistService.Pick.FilmHold) avant le tirage
-	-- et RevealStarted ; le colis tombe au sol, puis le film de Clément (ShelfOpen/V29Qte : 4 s au moins, tuto compris,
+	-- et RevealStarted ; le colis tombe au sol, puis le film de Clément (ShelfOpen/V29 : 4 s au moins, tuto compris,
 	-- durée de Rendu.timeline). Le crochetage n'est jamais rejoué. Tirage, luck et mutations inchangés. false = le V29 d'avant
-	-- (dossier ShelfOpen/V29), exactement.
+	-- (dossier ShelfOpen/V29Avant), exactement.
 	UnboxV29Qte = false,
 	UnboxV29QteDev = true,
 }

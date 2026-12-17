@@ -1,5 +1,4 @@
 -- F20. Turbulent core plus feathered edges and a built-in fallback.
-local V,C,R=Vector3.new,CFrame.new,CFrame.Angles
 local function ease(t) t=math.clamp(t,0,1) return t*t*(3-2*t) end
 local function density(x,y,s)
  local n=math.noise
@@ -10,8 +9,7 @@ local function density(x,y,s)
  local d=.71-math.sqrt(x*x+y*y)+.235*a+.155*b+.056*c+.021*fine
  return d, .41*a+.35*b+.19*c+.06*fine
 end
-local function texture(seed)
- local n=128
+local function paint(img,n,seed)
  local rgba=buffer.create(n*n*4)
  for j=0,n-1 do for i=0,n-1 do
   local x,y=(i+.5)*2/n-1,(j+.5)*2/n-1
@@ -24,22 +22,40 @@ local function texture(seed)
   buffer.writeu8(rgba,k+2,math.min(255,v+4))
   buffer.writeu8(rgba,k+3,255*mask)
  end end
- local img=assert(game:GetService("AssetService"):CreateEditableImage({Size=Vector2.new(n,n)}))
  img:WritePixelsBuffer(Vector2.zero,Vector2.new(n,n),rgba)
- return img
+ return Content.fromObject(img)
+end
+local function texture(seed)
+ local n=128
+ -- Fail before generating pixels when image permissions or memory are unavailable.
+ local img=game:GetService("AssetService"):CreateEditableImage({Size=Vector2.new(n,n)})
+ if not img then return nil end
+ local ok,content=pcall(paint,img,n,seed)
+ if not ok or not content then img:Destroy() return nil end
+ return {image=img,content=content}
 end
 local images={}
-local ready=false
+local started=false
 local function prepare()
- if ready then return end
- ready=true
- for _,seed in {7.13,11.44,15.77} do
-  local ok,img=pcall(texture,seed)
-  if ok then table.insert(images,img) end
- end
+ if started then return end
+ started=true
+ -- One shared cache per client. No scene references or work at require time.
+ task.defer(function()
+  for i,seed in {7.13,11.44,15.77} do
+   if i>1 then task.wait() end
+   local ok,img=pcall(texture,seed)
+   if not ok or not img then break end
+   table.insert(images,img)
+  end
+ end)
 end
-task.defer(prepare)
+local function apply(d,entry)
+ d.ColorMapContent=entry.content
+end
 return function(folder,frame,builders,wide,beats)
+ prepare()
+ if folder==nil then return end -- optional cloud() during scene setup
+ local V,C,R=Vector3.new,CFrame.new,CFrame.Angles
  beats=beats or require(script.Parent.Cadence)(1549)
  local crew=builders(folder,frame,beats)
  local rng=Random.new(202612)
@@ -52,8 +68,8 @@ return function(folder,frame,builders,wide,beats)
   p.Transparency=1 p.Size=V(.1,.1,.02) p.Parent=folder
   local d=Instance.new("Decal")
   d.Face=Enum.NormalId.Back
-  if #images>0 and (name=="Densite" or name=="Volute" or name=="Coeur") then
-   d.ColorMapContent=Content.fromObject(images[#layers%#images+1])
+  if #images>0 and (name=="Densite" or name=="Volute" or name=="Coeur")
+   and pcall(apply,d,images[#layers%#images+1]) then
    opacity*=name=="Volute" and .53 or .82
   else d.Texture="rbxasset://textures/particles/smoke_main.dds" end
   d.Transparency=1 d.Color3=Color3.fromHex(color) d.Parent=p
