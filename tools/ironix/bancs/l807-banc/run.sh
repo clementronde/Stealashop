@@ -67,6 +67,12 @@ for PASS in on off; do
 	perl -pi -e "s/^(\\t)(CashTiers|CashTiersDev|SpeedPacks|SpeedPacksDev) = (true|false),/\${1}\${2} = $V,/" "$F"
 	# Boutique Robux allumée dans les deux passes (coupe.sh la remet à false, l'état de main d'avant la sortie).
 	perl -pi -e 's/^(\t)RobuxShop = false,/${1}RobuxShop = true,/' "$F"
+	# Alignement du 17/12 tard (copie d'avant : run.sh.avant-alignement) : PaidEffectKept (décision n° 13, postérieure à L-807 :
+	# un palier payé garde son effet échelle coupée ; banc achatsdecisions) est allumé partout ; ce banc garde la coupe de L-807
+	# telle quelle (paliers ignorés), sur une copie où PaidEffectKept et PaidEffectKeptDev sont remis à false. De même
+	# RobuxCatalogL950 (L-950 : l'échelle Cash continue à ×32 et ×64 ; banc catalogue950) : ici l'échelle de L-807 finit à ×16.
+	for x in PaidEffectKept PaidEffectKeptDev RobuxCatalogL950 RobuxCatalogL950Dev; do perl -pi -e "s/^(\\t)$x = (true|false),/\${1}$x = false,/" "$F"; done
+	if [ "$(grep -cE "^	(PaidEffectKept|RobuxCatalogL950)(Dev)? = false," "$F")" != "4" ]; then echo "  $PASS : PaidEffectKept ou RobuxCatalogL950 pas coupé"; failed=$((failed + 1)); continue; fi
 	perl -pi -e 's/(\{ Key = "CashTier4", Id = )\d+,/${1}9004,/; s/(\{ Key = "CashTier8", Id = )\d+,/${1}9008,/; s/(\{ Key = "CashTier16", Id = )\d+,/${1}9016,/; s/(\{ Key = "Speed10", Id = )\d+,/${1}8110,/; s/(\{ Key = "Speed30", Id = )\d+,/${1}8130,/; s/(\{ Key = "Speed60", Id = )\d+,/${1}8160,/; s/(\{ Key = "Speed180", Id = )\d+,/${1}8180,/; s/(\{ Key = "Speed480", Id = )\d+,/${1}0,/' "$M"
 	if [ "$(grep -cE "^	(CashTiers|CashTiersDev|SpeedPacks|SpeedPacksDev) = $V," "$F")" != "4" ]; then echo "  $PASS : interrupteurs pas posés"; failed=$((failed + 1)); continue; fi
 	if ! grep -q '{ Key = "CashTier16", Id = 9016,' "$M" || ! grep -q '{ Key = "Speed10", Id = 8110,' "$M"; then echo "  $PASS : Ids de banc pas posés"; failed=$((failed + 1)); continue; fi

@@ -200,7 +200,9 @@ do
 		local m, key = realDraw(99.999)
 		check(m == 50 and key == "Bubble50", `allumé : le haut du tirage est la dernière bulle en vente (×{m})`)
 	else
-		check(maxM == 7 and next(keys) == nil, `Ids à 0 : jamais au-delà de ×7, aucune bulle payante (max ×{maxM})`)
+		-- Alignement du 17/12 tard : BubbleSevenPaid allumé partout, la ×7 est payante elle aussi ; tous les Ids à 0, la plus
+		-- haute bulle gratuite est ×5 (avant : ×7 gratuite, .avant-alignement).
+		check(maxM == 5 and next(keys) == nil, `Ids à 0 : jamais au-delà de ×5, aucune bulle payante (max ×{maxM})`)
 	end
 end
 

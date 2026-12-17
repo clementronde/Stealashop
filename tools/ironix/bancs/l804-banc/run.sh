@@ -66,6 +66,13 @@ for PASS in on off; do
 	perl -pi -e "s/^(\\t)(VIPPass|VIPPassDev) = (true|false),/\${1}\${2} = $V,/" "$F"
 	# Boutique Robux allumée dans les deux passes (coupe.sh la remet à false, l'état de main d'avant la sortie).
 	perl -pi -e 's/^(\t)RobuxShop = false,/${1}RobuxShop = true,/' "$F"
+	# Alignement du 17/12 tard (copie d'avant : run.sh.avant-alignement) : trois décisions postérieures à L-804 sont allumées
+	# partout et changent ses attentes ; ce banc garde l'offre VIP de L-804 telle quelle, sur une copie où elles sont remises à
+	# false (PROD et …Dev) : VipAndX2Boosts (L-886 : +15 %, plus de +10 s ; banc boutique1412), PaidEffectKept (décision n° 13 :
+	# effet payé gardé offre coupée ; banc achatsdecisions), AdminTitlesTab (L-856 : titres de la semaine dans la liste).
+	APRES="VipAndX2Boosts VipAndX2BoostsDev PaidEffectKept PaidEffectKeptDev AdminTitlesTab AdminTitlesTabDev"
+	for x in $APRES; do perl -pi -e "s/^(\\t)$x = (true|false),/\${1}$x = false,/" "$F"; done
+	if [ "$(grep -cE "^	(VipAndX2Boosts|PaidEffectKept|AdminTitlesTab)(Dev)? = false," "$F")" != "6" ]; then echo "  $PASS : décisions postérieures pas coupées"; failed=$((failed + 1)); continue; fi
 	perl -pi -e 's/(\{ Key = "VIP", Id = )\d+,/${1}9100,/' "$M"
 	if [ "$(grep -cE "^	(VIPPass|VIPPassDev) = $V," "$F")" != "2" ]; then echo "  $PASS : interrupteurs pas posés"; failed=$((failed + 1)); continue; fi
 	if ! grep -q '{ Key = "VIP", Id = 9100,' "$M"; then echo "  $PASS : Id de banc pas posé"; failed=$((failed + 1)); continue; fi

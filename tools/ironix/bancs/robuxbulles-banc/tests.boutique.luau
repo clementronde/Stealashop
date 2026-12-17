@@ -116,7 +116,25 @@ section("R4 un ×8 tourne : le ×8 se rachète (prolonge)")
 Workspace:SetAttribute("ServerLuck", 8)
 settle()
 check(shown(LUCK) == expect("ServerLuck8", ALL), `cartes : {expect("ServerLuck8", ALL)} ({shown(LUCK)})`)
-check(buyVisible("ServerLuck8") and noNeeds(), "×8 achetable, sans « Needs »")
+-- Alignement du 17/12 tard (RobuxCatalogL950 allumé partout, vrais Ids) : les cartes Server Cash et Server Speed du L-950 sont
+-- dans la boutique ; coupé sans HideNext, leurs paliers ×4 et ×8 sont grisés « Needs ×N » comme l'était Server Luck (aucun
+-- Server Cash ni Server Speed ne tourne ici). Partout ailleurs, toujours aucun « Needs » (attente d'avant : .avant-alignement).
+local function needsList()
+	local out = {}
+	for _, d in V2:GetDescendants() do
+		if d:IsA("TextLabel") and string.find(d.Text, "Needs", 1, true) then
+			local offer = d:FindFirstAncestorWhichIsA("GuiObject")
+			while offer and string.sub(offer.Name, 1, 6) ~= "Offer_" do
+				offer = offer.Parent
+			end
+			table.insert(out, `{offer and offer.Name or "?"}={d.Text}`)
+		end
+	end
+	table.sort(out)
+	return table.concat(out, ",")
+end
+local NEEDS4 = if not ON and GRIS then "Offer_ServerCash4=Needs ×2,Offer_ServerCash8=Needs ×4,Offer_ServerSpeed4=Needs ×2,Offer_ServerSpeed8=Needs ×4" else ""
+check(buyVisible("ServerLuck8") and needsList() == NEEDS4, `×8 achetable, « Needs » : « {NEEDS4} » ({needsList()})`)
 local b88 = buy("ServerLuck8")
 check(b88 == "Net:PromptServerLuck:ServerLuck8", `clic ×8 : demandé au serveur ({b88})`)
 

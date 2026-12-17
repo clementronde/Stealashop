@@ -114,10 +114,10 @@ local function player(uid)
 	return p
 end
 
--- Interrupteur dans Features : éteint en PROD, allumé en DEV.
+-- Interrupteur dans Features : allumé en PROD et en DEV (alignement du 17/12 tard ; avant, PROD false : .avant-alignement).
 do
 	local features = SOURCES["shared/Config/Features.luau"]
-	check(string.find(features, "\n\tRtbfKeysFix = false,", 1, true) ~= nil, "Features.RtbfKeysFix : PROD false")
+	check(string.find(features, "\n\tRtbfKeysFix = true,", 1, true) ~= nil, "Features.RtbfKeysFix : PROD true")
 	check(string.find(features, "\n\tRtbfKeysFixDev = true,", 1, true) ~= nil, "Features.RtbfKeysFixDev : DEV true")
 end
 
