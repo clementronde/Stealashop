@@ -36,6 +36,9 @@
 --     (Shared/UnlockBannerRules.NextUnowned, même règle et même ordre que le bandeau), et jamais sans personnage vivant, en
 --     poursuite (GuardService.IsChased), en portage (CarryService.IsCarrying) ni pendant le tuto (attribut TutorialStep
 --     > 0) ; prix, argent et possession comme au comptoir. Coupé : le comptoir est exigé, comme avant.
+--     Cantin 17/12 (Features.BannerBestPick / …Dev, relu à chaque achat) : le bandeau propose la meilleure arme ou le
+--     meilleur trail que l'argent paie ; loin du comptoir, toute arme ou tout trail ni possédé, ni retiré, ni gratuit est
+--     accepté (mêmes blocages, même prix). Coupé : seulement le prochain, comme avant.
 --   L-645 (Features.AurasRemoved / AurasRemovedDev, Config/AuraMerge, relu à chaque achat) : achat d'une aura refusé
 --     (Notify, rien débité) ; un outil coûte AuraMerge.ToolPrice (l'arme du kit d'une zone : son prix + celui de l'aura
 --     du kit) et se compare aux autres par AuraMerge.ToolPower (puissance compensée). Coupé : comme avant.
@@ -409,6 +412,16 @@ local function isBannerItem(id: string, list: { any }, owns: (string) -> boolean
 		if owns(entry.Id) then
 			owned[entry.Id] = true
 		end
+	end
+	-- Cantin 17/12 (BannerBestPick, relu à chaque achat) : le bandeau montre la meilleure entrée que l'argent paie ; toute
+	-- entrée ni possédée, ni retirée, ni gratuite est acceptée (l'argent du serveur décide, comme au comptoir).
+	if LiveFeatures.On("BannerBestPick") == true then
+		for _, entry in list do
+			if entry.Id == id then
+				return not owned[id] and entry.Retired ~= true and entry.Price > 0
+			end
+		end
+		return false
 	end
 	local nextEntry = BannerRules.NextUnowned(list, owned)
 	return nextEntry ~= nil and nextEntry.Id == id

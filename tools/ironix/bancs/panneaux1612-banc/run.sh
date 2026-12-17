@@ -17,13 +17,16 @@
 #   prod      jeu non DEV, fichier tel quel (interrupteurs PROD coupés) : comme avant ;
 #   noalways  UnlockBannerAlwaysDev coupé seul (Cantin 17/12, L-935 points 30-31) : un article montré une fois (croix ou
 #             7 s) ne revient plus de la séance, comme avant ; allumé (autres passes) : le meilleur revient 30 s plus tard.
+#   nobest    BannerBestPickDev coupé seul (Cantin 17/12) : la prochaine arme (le prochain trail) non possédée, comme
+#             avant ; allumé (autres passes DEV) : le bandeau montre la meilleure que l'argent paie (Wrench à 1 000 $)
+#             et le serveur vend à distance toute arme ou tout trail ni possédé, ni retiré, ni gratuit (Ice Pick d'un coup).
 # Sur la base (sans Features.SignsFix1612 ni BannerRemoteBuy) : ROUGE.
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-on off nobuy noaction prod noalways}"
+PASSES="${*:-on off nobuy noaction prod noalways nobest}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc panneaux1612 (BUY des bandeaux Unlock, Next Zone du tapis)"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
@@ -42,6 +45,7 @@ for PASS in $PASSES; do
 		nobuy) CUT="BannerRemoteBuyDev" ;;
 		noaction) CUT="UnlockBannerActionDev" ;;
 		noalways) CUT="UnlockBannerAlwaysDev" ;;
+		nobest) CUT="BannerBestPickDev" ;;
 		*) CUT="" ;;
 	esac
 	for k in $CUT; do

@@ -9,6 +9,9 @@
 --       machine = attribut TrainingMachine du joueur ; hasBoard = panneau du tapis trouvé. Coupé : comme avant.
 --   Rules.NextUnowned(list, owned) -> Entry?
 --       premier article de `list` (ordre Order) ni possédé, ni retiré, ni gratuit.
+--   Rules.BestAffordable(list, owned, cash) -> Entry?
+--       Cantin 17/12 (Features.BannerBestPick) : dernier article de `list` (Order le plus grand) ni possédé, ni retiré, ni
+--       gratuit, que `cash` paie ; nil si aucun.
 --   Rules.Pick(input) -> Candidate?
 --       article à montrer : l'arme, puis l'amélioration du tapis, puis le trail (UI-018 v4 : la zone, puis l'arme,
 --       l'amélioration et le trail ; la zone n'est pas un bandeau Unlock) ; seulement si l'argent le paie et s'il n'a pas
@@ -60,6 +63,18 @@ function Rules.NextUnowned(list: { Entry }, owned: { [string]: boolean }): Entry
 	for _, entry in list do
 		if not owned[entry.Id] and entry.Retired ~= true and entry.Price > 0 then
 			if best == nil or entry.Order < (best :: Entry).Order then
+				best = entry
+			end
+		end
+	end
+	return best
+end
+
+function Rules.BestAffordable(list: { Entry }, owned: { [string]: boolean }, cash: number): Entry?
+	local best: Entry? = nil
+	for _, entry in list do
+		if not owned[entry.Id] and entry.Retired ~= true and entry.Price > 0 and entry.Price <= cash then
+			if best == nil or entry.Order > (best :: Entry).Order then
 				best = entry
 			end
 		end

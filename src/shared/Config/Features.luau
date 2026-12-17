@@ -4308,6 +4308,14 @@ local Features = {
 	UnlockBannerAlways = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnlockBannerAlwaysDev = true,
+	-- Cantin 17/12 : bandeau Unlock (UnlockBannerController, Shared/UnlockBannerRules.BestAffordable) : il propose la
+	-- meilleure arme (puis le meilleur trail) que l'argent paie, plus la suivante ; BUY l'achète d'un coup. ShopService
+	-- accepte loin du comptoir toute arme ou tout trail ni possédé, ni retiré, ni gratuit (avec BannerRemoteBuy et
+	-- UnlockBannerAction, mêmes blocages, prix et argent relus par le serveur). Le tapis reste un niveau à la fois. Lu à
+	-- chaque contrôle et à chaque achat. Éteint en PROD (C2 : achats) ; false = la prochaine non possédée, comme avant.
+	BannerBestPick = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	BannerBestPickDev = true,
 	-- Cantin 17/12, L-929 point 10 (Clément : « liker les meilleurs objets toujours impossible ») : seul en jeu, un joueur n'a
 	-- autour de lui que des parcelles libres et la boutique du bot, où l'invite « Like » restait coupée. Allumé (avec ShopLikes
 	-- ou ShopLikesDev), la boutique du bot se like aussi : ShopLikeController ouvre l'invite, ShopLikeService compte un like

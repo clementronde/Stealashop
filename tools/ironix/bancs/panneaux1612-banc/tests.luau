@@ -13,10 +13,12 @@ end
 -- Passes (run.sh) : on = fichier tel quel (jeu DEV) ; off = SignsFix1612Dev et BannerRemoteBuyDev coupés ; nobuy =
 -- BannerRemoteBuyDev coupé seul ; noaction = UnlockBannerActionDev coupé seul ; prod = fichier tel quel, jeu non DEV.
 -- noalways = UnlockBannerAlwaysDev coupé seul (Cantin 17/12, L-935 points 30-31) : le reste comme « on ».
-local VISUAL = PASS == "on" or PASS == "nobuy" or PASS == "noaction" or PASS == "noalways" -- SignsFix1612
-local REMOTE = PASS == "on" or PASS == "noalways" -- BannerRemoteBuy + UnlockBannerAction : achat serveur loin du comptoir
-local BANNER = PASS == "on" or PASS == "off" or PASS == "nobuy" or PASS == "noalways" -- UnlockBannerAction : le bandeau descend
-local DIRECT = PASS == "on" or PASS == "noalways" -- BannerRemoteBuy côté client
+-- nobest = BannerBestPickDev coupé seul (Cantin 17/12) : la prochaine non possédée, comme avant ; le reste comme « on ».
+local VISUAL = PASS == "on" or PASS == "nobuy" or PASS == "noaction" or PASS == "noalways" or PASS == "nobest" -- SignsFix1612
+local REMOTE = PASS == "on" or PASS == "noalways" or PASS == "nobest" -- BannerRemoteBuy + UnlockBannerAction : achat serveur loin du comptoir
+local BANNER = PASS == "on" or PASS == "off" or PASS == "nobuy" or PASS == "noalways" or PASS == "nobest" -- UnlockBannerAction : le bandeau descend
+local DIRECT = PASS == "on" or PASS == "noalways" or PASS == "nobest" -- BannerRemoteBuy côté client
+local BEST = PASS ~= "prod" and PASS ~= "nobest" -- BannerBestPick : la meilleure que l'argent paie (jeu DEV)
 local ALWAYS = BANNER and PASS ~= "noalways" -- UnlockBannerAlways : un article payable revient tant qu'il l'est
 local ON = VISUAL -- partie visuelle (Next Zone)
 
@@ -345,10 +347,29 @@ do
 		check(#s.granted == 0 and #s.spent == 0 and s.data.Cash == RICH, `{PASS} : rien donné, rien débité loin du comptoir`)
 		check(lastNote(s) == FAR, `{PASS} : « Go to the Weapon Shop » (reçu « {lastNote(s)} »)`)
 	end
-	-- 1b. Arme suivante d'après (Frying Pan) alors que Plunger n'est pas possédée : jamais loin du comptoir.
+	-- 1b. Arme suivante d'après (Frying Pan) alors que Plunger n'est pas possédée : refusée loin du comptoir ; avec
+	-- BannerBestPick (Cantin 17/12), toute arme non possédée s'achète à distance.
 	local s2 = shopWorld({ cash = RICH, tools = { "Fists" } })
 	s2.buy("FryingPan")
-	check(#s2.granted == 0 and #s2.spent == 0 and lastNote(s2) == FAR, "FryingPan (pas la prochaine) : refusée loin du comptoir")
+	if REMOTE and BEST then
+		check(s2.granted[1] == "FryingPan" and #s2.spent == 1 and s2.data.Cash == RICH - s2.spent[1], "meilleure arme : FryingPan (pas la prochaine) achetée à distance, payée une fois")
+	else
+		check(#s2.granted == 0 and #s2.spent == 0 and lastNote(s2) == FAR, "FryingPan (pas la prochaine) : refusée loin du comptoir")
+	end
+	-- 1k. Cantin 17/12 (BannerBestPick) : une arme lointaine d'un coup (Ice Pick, rang 15, 33 G$ en table 2 ; RICH =
+	-- 1 000 G$), avec seulement les poings.
+	local s8 = shopWorld({ cash = RICH, tools = { "Fists" } })
+	s8.buy("IcePick")
+	if REMOTE and BEST then
+		check(s8.granted[1] == "IcePick" and #s8.spent == 1 and s8.spent[1] >= 33e9 and s8.data.Cash == RICH - s8.spent[1], `meilleure arme : IcePick achetée à distance d'un coup (payé {tostring(s8.spent[1])})`)
+		check(#s8.granted == 1 and table.find(s8.data.Tools.Owned, "Plunger") == nil, "meilleure arme : aucune arme intermédiaire donnée")
+	else
+		check(#s8.granted == 0 and #s8.spent == 0, `{PASS} : IcePick refusée loin du comptoir`)
+	end
+	-- Pas assez d'argent pour elle : rien donné, rien débité (le serveur décide).
+	local s9 = shopWorld({ cash = 1_000, tools = { "Fists" } })
+	s9.buy("IcePick")
+	check(#s9.granted == 0 and s9.data.Cash == 1_000, "1 000 $ : IcePick jamais donnée")
 	-- 1c. Plunger possédée : la prochaine devient FryingPan.
 	local s3 = shopWorld({ cash = RICH, tools = { "Fists", "Plunger" } })
 	s3.buy("FryingPan")
@@ -407,7 +428,11 @@ do
 	end
 	local s2 = shopWorld({ cash = RICH, tools = { "Fists" } })
 	s2.buy(second)
-	check(s2.cosmetics[second] == nil and #s2.spent == 0, `{second} (pas le prochain) : refusé loin du comptoir`)
+	if REMOTE and BEST then
+		check(s2.cosmetics[second] == true and #s2.spent == 1, `meilleur trail : {second} (pas le prochain) acheté à distance`)
+	else
+		check(s2.cosmetics[second] == nil and #s2.spent == 0, `{second} (pas le prochain) : refusé loin du comptoir`)
+	end
 	local s2b = shopWorld({ cash = RICH, tools = { "Fists" }, carrying = true })
 	s2b.buy(first)
 	check(s2b.cosmetics[first] == nil and #s2b.spent == 0, `en portage : {first} refusé loin du comptoir`)
@@ -500,7 +525,11 @@ end
 
 local function toolsCsv(list) return table.concat(list, ",") end
 
-local NEW_BANNER = { attributes = { Cash = RICH, OwnedTools = "Fists", OwnedCosmetics = "", TreadmillLevel = 0 } }
+-- 150 $ (Cantin 17/12, BannerBestPick ; prix de la table 2 de Config/Economy, active ici) : paie Plunger (110 $) mais
+-- pas Frying Pan (190 $) : Plunger est aussi la meilleure arme payable. Trails : Sweat (40 $, rang 1) et Dust (100 $,
+-- rang 2) payables, Confetti (270 $) non : le meilleur est Dust. Avant : RICH (copie tests.luau.avant-bestpick).
+local CASH_BANNER = 150
+local NEW_BANNER = { attributes = { Cash = CASH_BANNER, OwnedTools = "Fists", OwnedCosmetics = "", TreadmillLevel = 0 } }
 if not BANNER then
 	-- PROD ou noaction : UnlockBannerAction coupé, aucun bandeau (rien ne change ici).
 	local b = bannerWorld(NEW_BANNER)
@@ -564,7 +593,9 @@ do
 	local all = {}
 	for _, t in Tools.List do table.insert(all, t.Id) end
 	local first = if Cos.Trails21 then "Sweat" else "Dust"
-	local b = bannerWorld({ attributes = { Cash = RICH, OwnedTools = toolsCsv(all), OwnedCosmetics = "", TreadmillLevel = 0 } })
+	-- 150 $ (BannerBestPick) : le meilleur trail payable est Dust (rang 2), sinon le premier. Avant : RICH.
+	if BEST then first = "Dust" end
+	local b = bannerWorld({ attributes = { Cash = CASH_BANNER, OwnedTools = toolsCsv(all), OwnedCosmetics = "", TreadmillLevel = 0 } })
 	tick()
 	check(b.banner.Attributes.Kind == "Trail" and b.banner.Attributes.ItemId == first, `bandeau : trail {first} montré (reçu {tostring(b.banner.Attributes.ItemId)})`)
 	advance(1)
@@ -577,6 +608,30 @@ do
 	else
 		check(#b.fired == 0 and b.opened[1] == "Trail:" .. first, `{PASS} : BUY ouvre la boutique de trails (comme avant)`)
 	end
+end
+
+do
+	-- 2f. Cantin 17/12 (BannerBestPick ; table 2) : 1 000 $ et les poings : la meilleure arme payable (Wrench, 400 $ ;
+	-- Machete 2 700 $), pas la prochaine (Plunger) ; BUY l'achète d'un coup. Toutes les armes possédées : le meilleur trail
+	-- payable (Foam 720 $ ; Ink 1 900 $).
+	local b = bannerWorld({ attributes = { Cash = 1_000, OwnedTools = "Fists", OwnedCosmetics = "", TreadmillLevel = 0 } })
+	tick()
+	local want = if BEST then "Wrench" else "Plunger"
+	check(b.banner.Visible == true and b.banner.Attributes.ItemId == want, `2f : 1 000 $ → {want} montré (reçu {tostring(b.banner.Attributes.ItemId)})`)
+	advance(1)
+	b.click(b.buyButton)
+	if DIRECT then
+		check(#b.fired == 1 and b.fired[1].id == want, `2f : BUY → BuyItem(« {want} ») seul (reçu {tostring(b.fired[1] and b.fired[1].id)})`)
+	end
+	local w = world({ gameId = GAME, player = new("Player", "x") })
+	local Tools = w.req("shared/Config/Tools")
+	local Cos = w.req("shared/Config/Cosmetics")
+	local all = {}
+	for _, t in Tools.List do table.insert(all, t.Id) end
+	local bt = bannerWorld({ attributes = { Cash = 1_000, OwnedTools = toolsCsv(all), OwnedCosmetics = "", TreadmillLevel = 0 } })
+	tick()
+	local wantTrail = if not BEST then (if Cos.Trails21 then "Sweat" else "Dust") elseif Cos.Trails21 then "Foam" else "Dust"
+	check(bt.banner.Attributes.Kind == "Trail" and bt.banner.Attributes.ItemId == wantTrail, `2f : 1 000 $, toutes les armes → trail {wantTrail} (reçu {tostring(bt.banner.Attributes.ItemId)})`)
 end
 
 do
@@ -594,7 +649,7 @@ do
 	-- (UnlockBannerAlways) ; coupé : une fois par article et par séance, le trail passe ensuite, puis plus rien (le bug).
 	local b = bannerWorld(NEW_BANNER)
 	local Cos = b.w.req("shared/Config/Cosmetics")
-	local trail = if Cos.Trails21 then "Sweat" else "Dust"
+	local trail = if BEST then "Dust" elseif Cos.Trails21 then "Sweat" else "Dust" -- 150 $ : voir CASH_BANNER
 	local function shownId() return if b.banner.Visible then b.banner.Attributes.ItemId else nil end
 	tick()
 	check(shownId() == "Plunger", `2e : Plunger montré d'abord (reçu {tostring(shownId())})`)
@@ -640,7 +695,7 @@ do
 	tick()
 	check(shownId() == nil, "2e : 1 $, aucun bandeau")
 	-- L'argent revient : allumé, Plunger revient.
-	b.player:SetAttribute("Cash", RICH)
+	b.player:SetAttribute("Cash", CASH_BANNER) -- avant : RICH (BannerBestPick montrerait la meilleure arme payable)
 	tick()
 	check(shownId() == (if ALWAYS then "Plunger" else nil), `2e : l'argent revient, {if ALWAYS then "Plunger" else "rien"} (reçu {tostring(shownId())})`)
 end

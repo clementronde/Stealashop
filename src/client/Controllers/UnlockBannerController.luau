@@ -43,6 +43,9 @@
 -- Unlocked alors que j'ai l'argent » : `seen` marquait un article montré (fermé ou expiré) pour toute la séance. Allumé :
 -- `seen` n'est plus passé à Rules.Pick ; le meilleur article payable redescend GAP s après la fin du précédent, avec les
 -- mêmes blocages. Coupé : une fois par article et par séance, comme avant.
+-- Cantin 17/12 (Features.BannerBestPick / …Dev, lu à chaque contrôle) : le bandeau propose la meilleure arme (puis le
+-- meilleur trail) que l'argent paie (Rules.BestAffordable), plus la suivante ; BUY l'achète d'un coup (ShopService
+-- l'accepte loin du comptoir). Coupé : la prochaine non possédée, comme avant.
 --
 -- API : aucune (Shared/UnlockBannerRules pour les bancs).
 
@@ -81,6 +84,7 @@ local SWITCH = "UnlockBannerAction"
 local FIX = "SignsFix1612" -- lot H du 16/12 : clic des boutons posés dans BUY et la croix
 local REMOTE_BUY = "BannerRemoteBuy" -- lot H : achat d'une arme ou d'un trail depuis le bandeau
 local ALWAYS = "UnlockBannerAlways" -- Cantin 17/12, L-935 points 30-31 : un article payable revient tant qu'il l'est
+local BEST = "BannerBestPick" -- Cantin 17/12 : la meilleure arme (le meilleur trail) que l'argent paie, pas la suivante
 local SCREEN = "UI_NextPurchase"
 local UPGRADE_ID = "Treadmill"
 local KINDS = { "Trail", "Weapon", "Upgrade", "Zone" }
@@ -180,12 +184,19 @@ local function number(attribute: string): number
 	return if type(value) == "number" and value == value then value else 0
 end
 
+-- Cantin 17/12 (BEST, lu à chaque contrôle) : la dernière entrée que l'argent paie ; aucune payable, ou coupé : la
+-- suivante non possédée, comme avant (Rules.Pick ne la montre que si l'argent la paie).
+local function chosen(list: { Rules.Entry }, owned: { [string]: boolean }): Rules.Entry?
+	local best = if LiveFeatures.On(BEST) then Rules.BestAffordable(list, owned, number(CASH)) else nil
+	return best or Rules.NextUnowned(list, owned)
+end
+
 local function nextWeapon(): Rules.Entry?
 	local list: { Rules.Entry } = {}
 	for _, tool in Tools.List do
 		table.insert(list, { Id = tool.Id, Order = tool.Order, Price = toolPrice(tool) })
 	end
-	return Rules.NextUnowned(list, ownedSet(OWNED_TOOLS, Tools.DefaultId))
+	return chosen(list, ownedSet(OWNED_TOOLS, Tools.DefaultId))
 end
 
 local function nextTrail(): Rules.Entry?
@@ -193,7 +204,7 @@ local function nextTrail(): Rules.Entry?
 	for _, def in Cosmetics.Trails do
 		table.insert(list, { Id = def.Id, Order = def.Order, Price = def.Price, Retired = def.Retired })
 	end
-	return Rules.NextUnowned(list, ownedSet(OWNED_COSMETICS, nil))
+	return chosen(list, ownedSet(OWNED_COSMETICS, nil))
 end
 
 -- Le joueur est-il dans sa boutique ? Même règle que ShopService (volume Bounds, sinon emprise de la parcelle) ; pour

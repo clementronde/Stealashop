@@ -44,6 +44,22 @@ check("toutes possédées : rien", n == nil)
 n = Rules.NextUnowned({ { Id = "B", Order = 5, Price = 10 }, { Id = "A", Order = 2, Price = 10, Retired = true }, { Id = "C", Order = 3, Price = 10 } }, {})
 check("ordre Order, retiré sauté", n ~= nil and n.Id == "C")
 
+-- Cantin 17/12 (BannerBestPick) : la meilleure que l'argent paie, pas la suivante.
+local function best(owned, cash)
+	local e = Rules.BestAffordable(weapons, owned, cash)
+	return if e then e.Id else nil
+end
+check("meilleure : 1 000 $ et les poings → Hammer (pas Wrench)", best({ Fists = true }, 1000) == "Hammer")
+check("meilleure : 900 $ pile → Hammer (prix égal payé)", best({ Fists = true }, 900) == "Hammer")
+check("meilleure : 899 $ → Wrench", best({ Fists = true }, 899) == "Wrench")
+check("meilleure : 1 M$ → Machete, la dernière", best({ Fists = true }, 1000000) == "Machete")
+check("meilleure : 149 $ → rien (Fists gratuite et possédée)", best({ Fists = true }, 149) == nil)
+check("meilleure : Fists non possédée mais gratuite → jamais elle", best({}, 100) == nil)
+check("meilleure : Hammer possédée, 1 000 $ → Wrench", best({ Fists = true, Hammer = true }, 1000) == "Wrench")
+check("meilleure : tout possédé → rien", best({ Fists = true, Wrench = true, Hammer = true, Machete = true }, 1e9) == nil)
+local e = Rules.BestAffordable({ { Id = "B", Order = 5, Price = 10, Retired = true }, { Id = "A", Order = 2, Price = 10 }, { Id = "C", Order = 3, Price = 10 } }, {}, 100)
+check("meilleure : Order le plus grand, retiré sauté, ordre de la liste ignoré", e ~= nil and e.Id == "C")
+
 local function pick(cash: number, seen: { [string]: boolean }?, allowed: boolean?)
 	return Rules.Pick({
 		cash = cash,
