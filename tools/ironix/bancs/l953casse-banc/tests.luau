@@ -4,6 +4,9 @@
 -- simulée). Faux CarryService (écoutes pilotées) et faux StoreHeistService (table vide : l'accroche y est posée).
 -- Passe « on » : copie de src, StoreSmash = true. Passe « off » : src tel quel (StoreSmash et StoreSmashDev à false).
 -- Attentes en littéraux (échelles ×2, ×160, 5 s, repères de la courbe 3,15 / 4,57 / 6,06 / 7,20 / 9,98).
+-- Passe « film » (L-953 suite, Cantin 17/12 tard) : copie de src, StoreSmash = true et UnboxV29 = true ; la casse suit la
+-- chronologie du vrai Rendu.luau de Clément (paliers de Branchement.md : 3,66 / 4,96 / 7,12 / 8,85 / 10,47 / 12,65 s, fin
+-- 14,40 s ; premier objet de sa zone : révélation 0,38 s) au lieu de la courbe F27. Passe « on » : film coupé, courbe F27.
 
 ---------------------------------------------------------------- compléments du faux Roblox
 do
@@ -98,6 +101,8 @@ local renderFolder = folder(controllers, "StoreSmash")
 for _, name in { "Navire", "Fragments", "Nuage", "Ouvriers", "Son", "Cadence", "Volume", "Contacts" } do
 	moduleScript(renderFolder, name, `client/Controllers/StoreSmash/{name}.luau`)
 end
+-- Le film V29 de Clément, là où Script Sync le pose (lu par Shared/StoreSmash/Film sur le serveur et le client).
+moduleScript(folder(folder(controllers, "ShelfOpen"), "V29"), "Rendu", "client/Controllers/ShelfOpen/V29/Rendu.luau")
 SOURCES["banc/probe"] = "return game"
 local probe = moduleScript(folder(ReplicatedStorage, "Banc"), "Probe", "banc/probe")
 local opener = make("Player", { Name = "Ouvreur", UserId = 1 }, Players)
@@ -125,6 +130,16 @@ for _, item in Items.List do
 end
 local itemModel = make("Model", { Name = ITEM.Asset }, itemsFolder)
 itemModel.PrimaryPart = make("Part", { Name = "Corps", Size = Vector3.new(4, 4, 4), CFrame = CFrame.new(0, 2, 0) }, itemModel)
+-- Passe film : le même cube pour chaque objet de la zone (l'Index du film a besoin des modèles) ; un objet d'une autre
+-- zone reste sans modèle (hors du film).
+local OUTSIDE = nil
+for _, item in Items.List do
+	if item.Zone ~= ITEM.Zone and OUTSIDE == nil and item.DrawWeight > 0 and not item.Exclusive and not item.OutOfDraw and not item.TutorialOnly then OUTSIDE = item end
+	if SMASH_PASS == "film" and item.Zone == ITEM.Zone and itemsFolder:FindFirstChild(item.Asset) == nil then
+		local m = make("Model", { Name = item.Asset }, itemsFolder)
+		m.PrimaryPart = make("Part", { Name = "Corps", Size = Vector3.new(4, 4, 4), CFrame = CFrame.new(0, 2, 0) }, m)
+	end
+end
 
 -- Magasin du banc : Bounds 40 × 20 × 40 autour de l'origine, vitrine côté +Z (la rue), enseigne, murs, étagère, pilier,
 -- décor hors du modèle (tag et attribut), et un autre magasin plus loin (jamais touché).
@@ -304,6 +319,103 @@ if SMASH_PASS == "off" then
 	advance(1)
 	check(HEARTBEAT:ConnectionCount() == beatsBefore and Workspace:FindFirstChild("StoreSmash_R1") == nil, "client coupé : pas abonné (un StoreSmashStarted forcé par le banc ne lance rien), aucune boucle")
 	summary("banc l953casse off")
+	return
+end
+
+local Film = shared("StoreSmash/Film", "server")
+if SMASH_PASS == "on" then
+	section("film V29 coupé : la courbe F27")
+	check(FEATURES_FILE_V29_OFF == true and Film.On() == false and Film.For(ITEM.Id, 10000) == nil, "UnboxV29 et UnboxV29Dev à false : aucune chronologie de film (la suite de cette passe est la courbe F27, comme avant)")
+end
+if SMASH_PASS == "film" then
+	section("film V29 allumé : la casse suit la chronologie du film")
+	check(Smash.On() == true and Film.On() == true, "StoreSmash et UnboxV29 allumés dans la copie")
+	local pool = Film.Pool(itemsFolder, ITEM)
+	check(pool ~= nil and #pool >= 3, `Index de la zone {ITEM.Zone} : {pool and #pool or 0} objets`)
+	local FIRST, LAST = Items.ById[pool[1].Id], Items.ById[pool[#pool].Id]
+	check(FIRST.Id ~= LAST.Id, "deux objets du film : le premier de la zone (révélation courte) et le plus rare")
+	-- Chronologie seule (échelle neutre) : paliers de Branchement.md, grand parcours.
+	local line = Film.For(LAST.Id, 10000)(function() return 1 end)
+	check(line ~= nil and near(line.reveal, 2.64, 1e-9) and near(line.mark, 12.65, 1e-6) and near(line.duration, 14.40, 1e-9), `10 000 kg : révélation 2,64 s, poids final à 12,65 s, fin 14,40 s (lu {line and line.mark})`)
+	for _, row in { { 2.0, 0 }, { 3.66, 10 }, { 4.96, 100 }, { 7.12, 500 }, { 7.60, 500 }, { 8.85, 1000 }, { 10.47, 5000 }, { 12.65, 10000 }, { 14.40, 10000 }, { 99, 10000 } } do
+		local kg = line.at(row[1])
+		check(near(kg, row[2], 1e-6), `10 000 kg : à {row[1]} s le film montre {row[2]} kg (lu {kg})`)
+	end
+	check((line.at(9.98)) < 5000 and (line.at(12.0)) < 10000, "10 000 kg : pas encore 5 000 kg à 9,98 s (fin de la courbe F27), pas encore 10 000 kg à 12 s")
+	local l500 = Film.For(LAST.Id, 500)(function() return 1 end)
+	check(near(l500.reveal, 2.64, 1e-9) and near(l500.mark, 7.12, 1e-6) and near(l500.duration, 8.60, 1e-9), `500 kg : poids final à 7,12 s, fin 8,60 s (lu {l500.mark})`)
+	local l1 = Film.For(LAST.Id, 1.6)(function() return 1 end)
+	check(near(l1.reveal, 1.49, 1e-9) and near(l1.mark, 1.79, 1e-6) and near(l1.duration, 2.85, 1e-9), `1,6 kg : révélation 1,49 s, poids final à 1,79 s, fin 2,85 s (lu {l1.mark})`)
+	local first = Film.For(FIRST.Id, 10000)(function() return 1 end)
+	check(near(first.reveal, 0.38, 1e-9) and near(first.mark, 10.39, 1e-6) and near(first.duration, 12.14, 1e-9), `premier objet de sa zone, 10 000 kg : révélation 0,38 s, poids final à 10,39 s, fin 12,14 s (lu {first.mark})`)
+	local clientLine = shared("StoreSmash/Film", "client").For(LAST.Id, 10000)(function() return 1 end)
+	check(clientLine ~= nil and near(clientLine.reveal, 2.64, 1e-9) and near(clientLine.mark, 12.65, 1e-6), "client : la même chronologie que le serveur")
+	check(Film.For(OUTSIDE.Id, 10000) == nil, "objet sans modèle dans l'Index de sa zone (la v22b chez l'ouvreur) : pas de chronologie, courbe F27")
+	check(Film.For("Inconnu", 10000) == nil and Film.For(LAST.Id, 0) == nil and Film.For(LAST.Id, 0 / 0) == nil, "objet inconnu, poids nul ou illisible : pas de chronologie")
+
+	-- Volume avec le film : tailles en littéraux (cube de 4 studs ; ×12 à 500 kg, ×20 à 1 000 kg, ×160 à 10 000 kg).
+	local function filmShape(id, kg)
+		return Volume(id, kg, frame, nil, { Anchor = anchor, Film = Film.For(id, kg) })
+	end
+	local f27 = Volume(LAST.Id, 10000, frame, nil, { Anchor = anchor })
+	local s = filmShape(LAST.Id, 10000)
+	check(near(s.lead, 2.64, 1e-9) and near(s.length, 14.40, 1e-9) and near(s.mark, 2.38 + 10.01, 1e-6) and s.variant == "rupture", "forme à 10 000 kg : avance 2,64 s, durée 14,40 s, repère 10,01 s après la révélation, variante rupture gardée")
+	check(near(f27.lead, 2.38, 1e-9) and near(f27.length, 11.54, 1e-6) and near(f27.mark, 9.98, 1e-9), "sans film (même objet) : avance 2,38 s, durée 11,54 s, repère 9,98 s (courbe F27)")
+	local function sizeAt(shape, t)
+		local cf, size, k, kg = shape.pose(t)
+		return size.X, k, kg, cf
+	end
+	do
+		local x, k, kg, cf = sizeAt(s, 7.3)
+		check(near(kg, 500, 1e-6) and near(k, 12, 1e-6) and near(x, 48, 1e-6), `film à 7,3 s : 500 kg, ×12, cube de 48 studs (lu {kg} kg, {x} studs)`)
+		check(near(cf.Position.X, 5) and near(cf.Position.Y, 24, 1e-6) and near(cf.Position.Z, 0), "film : toujours posé au pied réel (5, 0, 0), centre à mi-hauteur")
+		local x27, k27, kg27 = sizeAt(f27, 7.3)
+		check(near(kg27, 1000, 1e-6) and near(k27, 20, 1e-6) and near(x27, 80, 1e-6), `courbe F27 à 7,3 s : déjà 1 000 kg, ×20, 80 studs (lu {kg27} kg)`)
+		local x10 = sizeAt(s, 10.0)
+		local y10 = sizeAt(f27, 10.0)
+		check(near(y10, 640, 1e-6) and x10 > 80 and x10 < 320, `à 10 s : F27 fini (640 studs), film encore entre 1 000 et 5 000 kg ({x10} studs)`)
+		check(sizeAt(s, 12.6) < 640 and near((sizeAt(s, 12.65)), 640, 1e-4) and near((sizeAt(s, 20)), 640, 1e-6), "film : 640 studs (×160) à 12,65 s seulement, gardés ensuite")
+		local before = sizeAt(s, 2.0)
+		check(before > 0 and before < 8, `avant la révélation (2 s) : l'objet au poids minimal ({before} studs)`)
+		check(near((sizeAt(s, 0)), before, 1e-9), "t = 0 : même volume qu'avant la révélation (aucune erreur)")
+	end
+	do
+		local a = filmShape(FIRST.Id, 10000)
+		check(near(a.lead, 0.38, 1e-9) and near(a.length, 12.14, 1e-9) and near((sizeAt(a, 0.1)), (sizeAt(a, 0.3)), 1e-9), "premier objet de sa zone : avance 0,38 s, durée 12,14 s, aucun instant négatif donné au film")
+		local out = Volume(ITEM.Id, 10000, frame, nil, { Anchor = anchor, Film = Film.For(OUTSIDE.Id, 10000) })
+		check(near(out.lead, 2.38, 1e-9) and near(out.length, 11.54, 1e-6), "Film nil : la forme F27")
+	end
+
+	-- Serveur : la session prend la chronologie du film et balaie à son rythme.
+	section("film V29 allumé : session du serveur et client")
+	local controller = requireModule(controllerModule, "client")
+	controller.Start()
+	check(heist.Smash.Begin(opener, shop, { Id = "F1", ItemId = LAST.Id, Weight = 10000, Slot = Vector3.new(5, 3, 0) }) == true, "Begin (10 000 kg, objet du film) : session créée")
+	local session = Smash.Sessions().F1
+	check(session ~= nil and near(session.Lead, 2.64, 1e-9) and near(session.Length, 14.40, 1e-9) and session.Variant == "rupture", "session : avance 2,64 s et durée 14,40 s du film")
+	advance(7.3)
+	check(session.LastSize ~= nil and near(session.LastSize.X, 48, 1e-6), `7,3 s : le serveur balaie un cube de 48 studs (500 kg du film ; F27 : 80), lu {session.LastSize and session.LastSize.X}`)
+	advance(2.8)
+	check(session.LastSize.X > 80 and session.LastSize.X < 320, `10,1 s : pas encore le volume final (F27 : 640 studs depuis 9,98 s), lu {session.LastSize.X}`)
+	local biggest = 0
+	for _, e in sent("StoreSmashImpact", nil) do
+		biggest = math.max(biggest, e.args[5].X)
+	end
+	check(biggest > 0 and biggest < 320, `10,1 s : aucun impact d'un volume de 640 studs envoyé ({biggest} studs au plus)`)
+	advance(2.7)
+	check(near(session.LastSize.X, 640, 1e-4), `12,8 s : volume final de 640 studs (×160), lu {session.LastSize.X}`)
+	check(Workspace:FindFirstChild("StoreSmash_F1") ~= nil and #Workspace.StoreSmash_F1:GetChildren() > 10, "client : la session se joue avec les modules de Clément (aucune erreur avec la chronologie du film)")
+	heist.Smash.Ended(opener, "F1")
+	flush()
+	check(Smash.Sessions().F1 == nil and #sent("StoreSmashEnded", nil) == 1, "fin de la cinématique sans portage : session finie, comme avant")
+	-- Un autre objet du film : sa propre chronologie (révélation courte s'il est le premier de sa zone).
+	check(heist.Smash.Begin(opener, shop, { Id = "F2", ItemId = ITEM.Id, Weight = 10000, Slot = Vector3.new(5, 3, 0) }) == true, "Begin d'un 2e objet du film")
+	local s2 = Smash.Sessions().F2
+	local wantLead = if ITEM.Id == FIRST.Id then 0.38 else 2.64
+	check(s2 ~= nil and near(s2.Lead, wantLead, 1e-9), `2e session : avance du film ({wantLead} s)`)
+	heist.Smash.Ended(opener, "F2")
+	flush()
+	summary("banc l953casse film")
 	return
 end
 

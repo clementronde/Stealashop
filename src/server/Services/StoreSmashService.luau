@@ -11,7 +11,8 @@
 -- RevealStarted ; jamais un rayon d'événement : camions, fourgons, Fortune Vault ; jamais un contenu imposé par le tuto) :
 --   - début : heure du serveur (GetServerTimeNow), ouvreur, magasin, repère de la façade (Shared/StoreSmash/Frame), objet,
 --     poids, mutation, pied de l'objet (au sol, à l'aplomb du rayon), durée, avance et variante (Shared/StoreSmash/Volume,
---     la courbe de Clément), graine de la cadence des ouvriers ; StoreSmashStarted à tous ;
+--     la courbe de Clément ; film V29 allumé, Features.UnboxV29 : la chronologie du film, Shared/StoreSmash/Film, pour que
+--     la façade casse quand le film montre l'objet), graine de la cadence des ouvriers ; StoreSmashStarted à tous ;
 --   - croissance : toutes les Config/StoreSmash.SweepInterval s, le volume orienté de l'objet (Volume.pose) est comparé au
 --     magasin (Shared/StoreSmash/Contacts) ; chaque contact donne un impact (StoreSmashImpact à tous, dans l'ordre) ;
 --   - portage (CarryService.OnCarryStarted, après la fin de la cinématique) : le volume est la boîte du modèle porté
@@ -287,8 +288,9 @@ function StoreSmashService.Begin(player: Player, shop: Model, info: any): boolea
 	local ok, built = pcall(function(): any
 		local volume = require(Shared.StoreSmash.Volume) :: any
 		local contacts = require(Shared.StoreSmash.Contacts) :: any
+		local film = (require(Shared.StoreSmash.Film) :: any).For(info.ItemId, info.Weight) -- nil : courbe F27
 		return {
-			Shape = volume(info.ItemId, info.Weight, frame, if effect ~= "" then effect else nil, { Anchor = anchor, Mutation = mutation }),
+			Shape = volume(info.ItemId, info.Weight, frame, if effect ~= "" then effect else nil, { Anchor = anchor, Mutation = mutation, Film = film }),
 			Scan = (contacts(shop)),
 		}
 	end)

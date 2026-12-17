@@ -176,8 +176,10 @@ local CinemaV22Scene: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 -- L-953, lot D (Features.UnboxV29 / UnboxV29Dev, lu au début de chaque ouverture ; ShelfOpen/CinemaV29Scene, ShelfOpen/V29) :
--- le film d'ouverture V29 de Clément (Rendu importé tel quel) à la place du film v22b, chez l'ouvreur d'un colis de rayon de
--- magasin, quand la v22b jouerait. Module absent (arbre d'un banc), interrupteur coupé ou film impossible : la v22b, comme avant.
+-- le film d'ouverture V29 de Clément (Rendu importé tel quel) à la place du film v22b, chez l'ouvreur, partout où la v22b
+-- jouerait (Cantin 17/12 tard : colis de rayon de magasin, et sans magasin la caisse exclusive et les colis offerts des
+-- récompenses et de la roue, posé comme la v22b : Reveal/Everywhere). Module absent (arbre d'un banc), interrupteur coupé ou
+-- film impossible : la v22b, comme avant.
 local CinemaV29Scene: any = (function(): any
 	local folder = script.Parent:FindFirstChild("ShelfOpen")
 	local module = if folder then folder:FindFirstChild("CinemaV29Scene") else nil
@@ -2716,11 +2718,11 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		base = spot
 	end
 	local handed = scene.handed
-	-- L-953 : le film V29 d'abord (colis de rayon d'un magasin, interrupteur allumé) ; impossible : la v22b ci-dessous.
+	-- L-953 : le film V29 d'abord (interrupteur allumé ; en magasin ou non, même base que la v22b) ; impossible : la v22b ci-dessous.
 	local film: any = CinemaV22Scene
 	local okOptions: boolean, options: any, why: any = false, nil, nil
 	local okV29, onV29 = false, false
-	if CinemaV29Scene ~= nil and store ~= nil then
+	if CinemaV29Scene ~= nil then
 		okV29, onV29 = pcall(CinemaV29Scene.Enabled)
 	end
 	if okV29 and onV29 == true then

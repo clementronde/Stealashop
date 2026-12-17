@@ -11,6 +11,7 @@
 -- Fin (StoreSmashEnded, ou erreur d'un module) : le nettoyage de Navire restaure le magasin, les sons et le dossier partent.
 -- Interrupteur coupé (lu au Start) : aucun abonnement, aucun module de rendu chargé, aucune boucle.
 -- Magasin absent chez ce client (pas encore reçu) : la session est ignorée ici.
+-- Film V29 allumé (Features.UnboxV29) : la même chronologie que le serveur (Shared/StoreSmash/Film) remplace la courbe F27.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -109,7 +110,8 @@ local function onStarted(opener: Player, shopId: string, id: string, itemId: str
 			error("magasin sans repère (Bounds, Window)")
 		end
 		local effect: string? = if mutation ~= "" then mutation else nil
-		local real = { Anchor = frame.Rotation + anchor, Mutation = if effect then { Effect = effect } else nil }
+		local film = (require(Shared.StoreSmash.Film) :: any).For(itemId, weight) -- nil : courbe F27
+		local real = { Anchor = frame.Rotation + anchor, Mutation = if effect then { Effect = effect } else nil, Film = film }
 		local shape = (require(Shared.StoreSmash.Volume) :: any)(itemId, weight, frame, effect, real)
 		local state: any = {
 			item = itemId,

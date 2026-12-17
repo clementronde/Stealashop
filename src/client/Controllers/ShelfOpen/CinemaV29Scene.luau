@@ -10,10 +10,18 @@
 --   ItemId, Weight, Odds (cote finale du plan du serveur), Plan (plan relu par UnboxPlan.parse), Zone (zone de l'objet) ;
 --   Mutation : { Size = taille de son poids, Effect = mutation d'effet du serveur } (format de Config/Mutations.Label) ;
 --   Index : objets de la zone en tirage, avec un modèle et une cote (ItemOdds.OneIn sans mutation), triés par cote
---     croissante puis identifiant ; le gagnant y est une seule fois, sinon pas de film V29 ;
+--     croissante puis identifiant ; le gagnant y est une seule fois, sinon pas de film V29 (règle unique :
+--     Shared/StoreSmash/Film.Pool, lue aussi par la casse F27 calée sur le film) ;
+--     mutation d'effet (Cantin 17/12 tard : « l'effet de mutation n'est pas visible ») : à la révélation (onPose,
+--     sample.age ≥ 0), l'objet gagnant que le film vient de poser dans sa scène (V29Scene, sa copie du gabarit) reçoit
+--     l'attribut MutationEffect et le tag RevealItem : MutationFxController l'habille alors comme la copie des autres
+--     cinématiques (a225 : FX_Mutation_<Id>, le rendu d'un objet posé ou porté, rhabillé pendant qu'il grossit, retiré
+--     quand le film détruit sa copie). Le gabarit de l'Index n'est jamais marqué : le film en tire aussi la silhouette
+--     noire du défilement (dernier cran), qui ne doit porter aucun effet. Sans mutation d'effet : rien n'est marqué.
+--     La mutation de taille ne passe que par ScaleAt ;
 --   Base : pied du colis au sol de l'allée, LookVector vers l'allée (le même que CinemaV22Scene) ;
 --   ShelfBox : le modèle du colis du rayon dans Assets/Boxes (modèle de sa zone, Shared/BoxModel.Pick, attribut
---     BoxModelZone ; repli BOX_<Rareté>), avec Body et Lid. V0 : le gabarit, pas l'instance posée sur le rayon (ses tags
+--     BoxModelZone ; repli BOX_<Rareté> : ouverture sans magasin, L-953 suite), avec Body et Lid. V0 : le gabarit, pas l'instance posée sur le rayon (ses tags
 --     et son invite suivraient la copie du film) ;
 --   ScaleAt(kg) : l'échelle de portage du jeu (CarryService.scaleVisual et DisplayService.SizeScale, côté serveur ; même
 --     règle que Shared/StoreSmash/Volume) : celle du poids (Config/Mutations.Scale, plafond Weight.CarryMaxScale avec
@@ -31,6 +39,7 @@
 -- Une lecture : Start pose la première image tout de suite puis avance à chaque RenderStepped (temps écoulé depuis le
 -- départ) ; Stop ferme tout de suite (caméra, champ de vision, écran et scène rendus par le film, idempotent).
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -47,6 +56,7 @@ local UnboxPlan = require(Shared:WaitForChild("UnboxPlan")) :: any
 local ItemOdds = require(Shared:WaitForChild("ItemOdds")) :: any
 local ItemWeight = require(Shared:WaitForChild("ItemWeight")) :: any
 local BoxModel = require(Shared:WaitForChild("BoxModel")) :: any
+local Film = require(Shared:WaitForChild("StoreSmash"):WaitForChild("Film")) :: any
 
 -- Les trois fichiers de Clément (dossier voisin V29) ; absents ou en erreur : nil, pas de film V29.
 local function film(name: string): any
@@ -75,6 +85,9 @@ local CinemaV29Scene = {}
 CinemaV29Scene.Margin = 5
 -- La caméra du film doit avoir bougé d'autant (studs) pour un nouveau balayage des meubles.
 CinemaV29Scene.SweepStep = 1
+-- Ce que MutationFxController lit sur un objet à habiller (mêmes noms que RevealController.buildItem).
+CinemaV29Scene.EffectAttribute = "MutationEffect"
+CinemaV29Scene.EffectTag = "RevealItem"
 
 -- Interrupteur `name` (ou `name`Dev dans le jeu DEV, Config/ProductIds.IsDev), lu maintenant.
 local function featureOn(name: string): boolean
@@ -223,9 +236,9 @@ export type Input = {
 	Plan: any, -- UnboxPlan.parse du plan du serveur
 	Scale: any, -- UnboxPlan.scaleOf (échelle d'affichage de la zone), nil : vraies valeurs
 	Base: CFrame, -- pied du colis au sol de l'allée, LookVector vers l'allée
-	Store: Instance?, -- le NPCStore de l'ouverture (meubles cachés seulement dedans)
+	Store: Instance?, -- le NPCStore de l'ouverture (meubles cachés seulement dedans) ; nil : ouverture sans magasin
 	Exclude: { Instance }?, -- jamais cachés par le film (colis du rayon, perso)
-	ShelfBox: Instance?, -- le colis du rayon (attribut BoxModelZone : modèle de sa zone)
+	ShelfBox: Instance?, -- le colis du rayon (attribut BoxModelZone : modèle de sa zone) ; nil : BOX_<Rareté>
 	Folder: Instance, -- dossier local de Workspace où le film pose sa scène
 	Reduced: boolean?, -- mouvements réduits (réglage du joueur)
 }
@@ -236,30 +249,7 @@ end
 
 -- L'Index de la zone pour le film : trié par cote croissante puis identifiant ; nil si le gagnant n'y est pas une fois.
 function CinemaV29Scene.Index(models: Instance, winner: any): { any }?
-	local pool: { any } = {}
-	local found = 0
-	for _, item in Items.List do
-		if item.Zone == winner.Zone and inDraw(item) then
-			local odds = ItemOdds.OneIn(item.Id, nil)
-			local model = models:FindFirstChild(item.Asset, true)
-			if type(odds) == "number" and odds > 0 and odds < math.huge and model ~= nil and model:IsA("Model") then
-				table.insert(pool, { Id = item.Id, DisplayName = item.DisplayName, Rarity = item.Rarity, Odds = odds, Model = model })
-				if item.Id == winner.Id then
-					found += 1
-				end
-			end
-		end
-	end
-	if found ~= 1 then
-		return nil
-	end
-	table.sort(pool, function(a: any, b: any): boolean
-		if a.Odds == b.Odds then
-			return a.Id < b.Id
-		end
-		return a.Odds < b.Odds
-	end)
-	return pool
+	return Film.Pool(models, winner)
 end
 
 -- Ce qu'il faut pour une lecture de ce résultat (film préparé, pas encore lancé), ou nil et la raison (la v22b).
@@ -368,8 +358,10 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 	local hideFailed = false
 	local swept: Vector3? = nil
 	local winnerHeight = 0
+	local winnerName: string? = nil
 	for _, entry in index do
 		if entry.Id == item.Id then
+			winnerName = (entry.Model :: Instance).Name
 			local okHeight, size = pcall(function(): Vector3
 				return (entry.Model :: Model):GetExtentsSize()
 			end)
@@ -377,7 +369,25 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		end
 	end
 	local foot = input.Base.Position
+	-- Mutation d'effet : une fois, à la révélation, l'objet gagnant de la scène du film est marqué pour MutationFxController.
+	local shownEffect: string? = if mutation ~= nil and type(mutation.Effect) == "string" then mutation.Effect else nil
+	local function dress(sample: any)
+		if shownEffect == nil or winnerName == nil or type(sample) ~= "table" or type(sample.age) ~= "number" or sample.age < 0 then
+			return
+		end
+		local id = shownEffect
+		shownEffect = nil
+		pcall(function()
+			local root = input.Folder:FindFirstChild("V29Scene")
+			local shown = if root then root:FindFirstChild(winnerName :: string) else nil
+			if shown ~= nil and shown:IsA("Model") then
+				shown:SetAttribute(CinemaV29Scene.EffectAttribute, id)
+				CollectionService:AddTag(shown, CinemaV29Scene.EffectTag)
+			end
+		end)
+	end
 	local function onPose(sample: any)
+		dress(sample)
 		local store = input.Store
 		if HideShelves == nil or store == nil or hideFailed then
 			return

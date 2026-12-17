@@ -205,6 +205,18 @@ SHELF_BOX:SetAttribute("BoxModelZone", 2)
 local FX = folder(Workspace, "_RevealFX")
 local fakeUnbox = { Place = function() return Vector3.new(40, 0, 0), Vector3.new(1, 0, 0) end }
 local fakePlan = { parse = function(plan) return plan end }
+-- L-953 suite : faux Reveal/Everywhere (ouvertures sans magasin : caisse exclusive, colis offerts). Coupé par défaut.
+EVERY = { on = false, clear = true, spots = 0 }
+local LOOSE_BASE = CFrame.lookAt(Vector3.new(40, 0, 0), Vector3.new(40, 0, 1))
+local fakeEverywhere = {
+	Loose = function(shopId) return shopId == "ExclusiveCrate" end,
+	Enabled = function() return EVERY.on end,
+	Height = function() return 3 end,
+	Spot = function()
+		EVERY.spots += 1
+		return if EVERY.clear then LOOSE_BASE else nil
+	end,
+}
 local scenes, order = {}, {}
 local header = table.concat({
 	"local Workspace, Enum, localPlayer, CinemaV22Scene, CinemaV29Scene, Unbox, UnboxPlan, Everywhere, taggedIn, SHELF_BOX_TAG, fxFolder, sayOnce, scaleOf, HudMask, Reveal, hideLocal, showHidden, reducedMotion, typeof, scenes, order, musicDuck, stopCinema, stopTrack, stopFocus, startReturn, playSound, Chest, RevealGrow, Shelf, Ceiling, IS_STUDIO = ...",
@@ -214,7 +226,7 @@ local header = table.concat({
 local body = extract(RC, "takeCamera") .. extract(RC, "giveCamera") .. extract(RC, "releaseOpener") .. extract(RC, "stopV29") .. extract(RC, "finish") .. extract(RC, "beginV22")
 local chunk = assert(loadstring(header .. body .. "return beginV22, finish\n", "=RevealController (extrait)"))
 local nothing = function() end
-local beginV22, finish = chunk(Workspace, Enum, localPlayer, fakeV22, Scene, fakeUnbox, fakePlan, nil,
+local beginV22, finish = chunk(Workspace, Enum, localPlayer, fakeV22, Scene, fakeUnbox, fakePlan, fakeEverywhere,
 	function() return SHELF_BOX end, "ShelfBox",
 	function() return FX end,
 	function(key) rec.said[key] = true end,
@@ -232,7 +244,7 @@ local function open(case)
 	sceneCount += 1
 	local scene = {
 		id = "R" .. sceneCount,
-		payload = { ShopId = "STORE_Z2_NavireSud", RevealId = "R" .. sceneCount, Plan = case.plan, ItemId = case.item, Weight = case.kg, Mutation = case.effect },
+		payload = { ShopId = case.shopId or "STORE_Z2_NavireSud", RevealId = (case.prefix or "R") .. sceneCount, Plan = case.plan, ItemId = case.item, Weight = case.kg, Mutation = case.effect },
 		store = if case.loose then nil else STORE,
 		slot = "ShelfSlot_01",
 		opener = case.opener ~= false,
@@ -380,6 +392,60 @@ check(o10k ~= nil and near(o10k.result.ScaleAt(10000), 160, 1e-6), "ScaleAt(Weig
 check(o10k ~= nil and o10k.result.Mutation.Size == "Colossal" and o10k.result.Mutation.Effect == "Gold" and o10k.result.Odds == 32000, "10 000 kg Gold : Mutation { Colossal, Gold }, cote du serveur 32 000")
 check(o10k ~= nil and near(o10k.session.duration, 14.40, 1e-6), "film de 10 000 kg : fin 14,40 s")
 do
+	-- L-953 suite (Cantin 17/12 tard : mutation visible pendant le film) : le modèle du gagnant fourni au film.
+	local template = itemsFolder:FindFirstChild(KRAKEN.Asset)
+	local function winnerOf(options)
+		for _, entry in options.result.Index do
+			if entry.Id == "Z2_Kraken" then
+				return entry
+			end
+		end
+		return nil
+	end
+	local gold, plain = winnerOf(o10k), winnerOf(o500)
+	check(plain ~= nil and plain.Model == template and gold ~= nil and gold.Model == template, "avec ou sans mutation d'effet : l'Index donne le gabarit (la silhouette du défilement en est tirée aussi)")
+	check(near(o10k.result.ScaleAt(10000), 160, 1e-6) and o10k.result.Mutation.Size == "Colossal", "mutation de taille : elle ne passe que par ScaleAt (×160, pas doublée)")
+	check(template:GetAttribute("MutationEffect") == nil and template:GetAttribute("MutationSize") == nil and not template:HasTag("RevealItem"), "le gabarit d'Assets/Items n'est jamais marqué")
+	local others = 0
+	for _, entry in o10k.result.Index do
+		if entry.Id ~= "Z2_Kraken" and (entry.Model:HasTag("RevealItem") or entry.Model:GetAttribute("MutationEffect") ~= nil) then
+			others += 1
+		end
+	end
+	check(others == 0, "les autres objets de l'Index (silhouettes) ne portent aucun effet")
+	-- Lecture directe du film : rien de marqué pendant le défilement (silhouette du gagnant comprise), l'objet gagnant à la
+	-- révélation (2,64 s), plus rien après la fermeture. Mutation inconnue du catalogue : jamais rien.
+	local function marked()
+		local list = {}
+		for _, d in Workspace:GetDescendants() do
+			if d:HasTag("RevealItem") or d:GetAttribute("MutationEffect") ~= nil then
+				table.insert(list, d)
+			end
+		end
+		return list
+	end
+	o10k.session.step(0)
+	o10k.session.step(2.5)
+	local rolling = FX:FindFirstChild("V29Scene") and FX.V29Scene:FindFirstChild(KRAKEN.Asset)
+	check(rolling ~= nil and #marked() == 0, "Gold, 2,5 s (dernier cran du défilement : silhouette noire du gagnant dans la scène) : rien n'est marqué")
+	o10k.session.step(2.7)
+	local list = marked()
+	local shown = list[1]
+	check(#list == 1 and shown ~= rolling and shown.Name == KRAKEN.Asset and shown.Parent == FX.V29Scene, "Gold, 2,7 s (révélé) : un seul objet marqué, l'objet gagnant de la scène du film (pas la silhouette)")
+	check(shown ~= nil and shown:GetAttribute("MutationEffect") == "Gold" and shown:HasTag("RevealItem") and shown:GetAttribute("MutationSize") == nil, "Gold : attribut MutationEffect = Gold et tag RevealItem (ce que MutationFxController habille), aucune marque de taille")
+	o10k.session.step(6)
+	check(#marked() == 1 and marked()[1] == shown, "Gold, 6 s : toujours le même objet, marqué une seule fois")
+	o10k.session.close()
+	check(#marked() == 0 and screen() == nil, "film fermé : aucun objet marqué ne reste dans le jeu")
+	local unknown = optionsFor({ item = "Z2_Kraken", kg = 500, plan = planOf(10000), effect = "PasUneMutation" })
+	check(unknown ~= nil and unknown.result.Mutation.Effect == nil, "mutation d'effet inconnue du catalogue : écartée (Mutations.Sanitize)")
+	unknown.session.step(0)
+	unknown.session.step(4)
+	check(#marked() == 0, "mutation inconnue, objet révélé : rien n'est marqué")
+	unknown.session.close()
+	o500.session.close()
+end
+do
 	-- Taille par rareté (Config/DisplaySize, allumée partout) : objet Rare de 3 studs (modèles du banc, médiane 3), minimum 4 studs
 	-- → ×4/3, au-dessus de la taille du poids à 1 kg (×0,93).
 	check(near(o500.result.ScaleAt(1), 1.3333333, 1e-6), string.format("ScaleAt(1 kg) = ×1,3333 : jamais sous la taille par rareté, comme porté (%.6f)", o500.result.ScaleAt(1)))
@@ -428,6 +494,13 @@ ON_FRAME = function()
 		return
 	end
 	seen.frames += 1
+	local root = FX:FindFirstChild("V29Scene")
+	for _, d in if root then root:GetChildren() else {} do
+		if d:HasTag("RevealItem") and seen.dressed[d] == nil then
+			seen.dressed[d] = { effect = d:GetAttribute("MutationEffect"), name = d.Name, at = now() - seen.t0 }
+			seen.dressedCount += 1
+		end
+	end
 	if camera.CameraType == "Enum.CameraType.Scriptable" then
 		seen.scripted += 1
 	end
@@ -437,7 +510,7 @@ ON_FRAME = function()
 	end
 end
 local function watch()
-	seen = { frames = 0, scripted = 0, texts = {}, last = {} }
+	seen = { frames = 0, scripted = 0, texts = {}, last = {}, dressed = {}, dressedCount = 0, t0 = now() }
 	table.clear(PLAYED)
 end
 local idle = HEARTBEAT:ConnectionCount()
@@ -465,6 +538,7 @@ end
 advance(0.4)
 check(scene.v22.fini == true and scene.v22.erreur == nil and scene.v22.arrete == false, "à 8,8 s : film fini de lui-même, sans erreur")
 check(#PLAYED == 18, `18 repères sonores joués ({#PLAYED})`)
+check(seen.dressedCount == 0, "500 kg sans mutation d'effet : aucun objet marqué pour un effet pendant tout le film")
 check(PLAYED[1] ~= nil and PLAYED[1].name == "Unlock" and near(PLAYED[1].volume, 0.56, 1e-9) and PLAYED[1].id == "rbxassetid://108337978585787" and PLAYED[1].t < 0.1, "premier repère : Unlock, gain 0,56, son du groupe (108337978585787)")
 check(PLAYED[18] ~= nil and PLAYED[18].name == "Final500" and near(PLAYED[18].volume, 0.72, 1e-9), "dernier repère : Final500, gain 0,72")
 check(PLAYED[12] ~= nil and PLAYED[12].name == "Prize" and near(PLAYED[12].volume, 0.7, 1e-9), "douzième repère : Prize, gain 0,7")
@@ -497,6 +571,20 @@ end
 advance(0.4)
 check(scene.v22.fini == true and scene.v22.erreur == nil, "à 14,6 s : film fini")
 check(#PLAYED == 24, `24 repères sonores joués ({#PLAYED})`)
+do
+	-- Mutation visible : l'objet que le film montre (sa copie du gagnant) porte ce que MutationFxController habille.
+	local one = next(seen.dressed)
+	local info = one and seen.dressed[one]
+	check(seen.dressedCount == 1 and info ~= nil and info.effect == "Gold" and info.name == KRAKEN.Asset, `Gold : l'objet montré par le film porte le tag RevealItem et MutationEffect = Gold ({seen.dressedCount} objet)`)
+	check(info ~= nil and info.at >= 2.64 and info.at < 2.64 + 0.05, `Gold : marqué dans la scène à la révélation (2,64 s), jamais pendant le défilement (lu {info and info.at})`)
+	local left = 0
+	for _, d in Workspace:GetDescendants() do
+		if d:HasTag("RevealItem") then
+			left += 1
+		end
+	end
+	check(left == 0, "fin du film : plus aucun objet marqué dans le jeu")
+end
 check(PLAYED[1] ~= nil and near(PLAYED[1].volume, 0.28, 1e-9) and PLAYED[24] ~= nil and PLAYED[24].name == "Final10000" and near(PLAYED[24].volume, 0.4725, 1e-9), "réglage du joueur appliqué : Unlock 0,28, Final10000 0,4725")
 clean("fin du film de 10 000 kg")
 finish(scene, "film fini")
@@ -592,8 +680,57 @@ do
 	check(rec.v22Stopped == 1, "ressource manquante : la fin arrête le film v22b")
 	given("ressource manquante, après la fin")
 	s = open({ item = "Z2_Kraken", kg = 500, plan = planOf(10000), effect = "", loose = true })
-	check(s.v22 == nil and rec.v22Options == 0 and screen() == nil, "sans magasin (film partout coupé ici) : ni V29 ni v22b")
+	check(s.v22 == nil and rec.v22Options == 0 and screen() == nil, "sans magasin, magasin non chargé (ShopId du magasin) : ni V29 ni v22b")
 	finish(s, "banc")
+	s = open({ item = "Z2_Kraken", kg = 500, plan = planOf(10000), effect = "", loose = true, shopId = "ExclusiveCrate", prefix = "Crate" })
+	check(s.v22 == nil and rec.v22Options == 0 and screen() == nil and EVERY.spots == 0, "caisse exclusive, film partout coupé (UnboxCinemaEverywhere) : ni V29 ni v22b, comme avant")
+	finish(s, "banc")
+	-- L-953 suite (Cantin 17/12 tard : « la V29 doit être jouée partout ») : partout où la v22b joue.
+	EVERY.on = true
+	for _, case in {
+		{ name = "caisse exclusive (RevealId Crate<n>)", prefix = "Crate" },
+		{ name = "colis offert : récompenses, roue, colis offerts (RevealId Gift<n>)", prefix = "Gift" },
+	} do
+		EVERY.spots = 0
+		s = open({ item = "Z2_Kraken", kg = 500, plan = planOf(10000), effect = "", loose = true, shopId = "ExclusiveCrate", prefix = case.prefix })
+		check(s.v22 ~= nil and s.v22.v29 == true and rec.v22Options == 0 and rec.v22Started == 0, case.name .. " : film V29, la v22b ni consultée ni lancée")
+		check(EVERY.spots == 1 and near(s.maxT, 13.60, 1e-6) and s.cameraTaken == true and HUD_MASKS.Reveal == true and rec.hidden == 1, case.name .. " : posé par Everywhere.Spot (comme la v22b), plafond 13,60 s, caméra prise, HUD masqué, perso caché")
+		local root = FX:FindFirstChild("V29Scene")
+		local crate = root and root:FindFirstChild("BOX_Rare")
+		check(crate ~= nil and near(crate:GetPivot().Position.X, 40, 3) and near(crate:GetPivot().Position.Z, 0, 3), case.name .. " : sans colis de rayon, le colis BOX_<Rareté> du film, posé à la base choisie")
+		advance(8.8)
+		check(s.v22.fini == true and s.v22.erreur == nil, case.name .. " : film joué jusqu'au bout sans magasin (aucun meuble à cacher)")
+		clean(case.name)
+		finish(s, "film fini")
+		given(case.name)
+	end
+	do
+		local exclusive = nil
+		for _, item in Items.List do
+			if item.Exclusive and exclusive == nil then
+				exclusive = item
+			end
+		end
+		if exclusive then
+			s = open({ item = exclusive.Id, kg = 500, plan = planOf(10000), effect = "", loose = true, shopId = "ExclusiveCrate", prefix = "Crate" })
+			check(s.v22 ~= nil and s.v22.v22b == true and rec.v22Options == 1 and rec.said["v29:objet hors tirage"] == true and screen() == nil, "objet exclusif de la caisse (hors de l'Index d'une zone) : film V29 impossible, la v22b décide comme avant")
+			finish(s, "banc")
+		else
+			check(true, "catalogue sans objet exclusif : cas sans objet")
+		end
+	end
+	EVERY.clear = false
+	s = open({ item = "Z2_Kraken", kg = 500, plan = planOf(10000), effect = "", loose = true, shopId = "ExclusiveCrate", prefix = "Gift" })
+	check(s.v22 == nil and rec.v22Options == 0 and screen() == nil, "sans magasin, aucun côté dégagé (Everywhere.Spot nil) : aucun film, l'ouverture d'aujourd'hui (comme la v22b)")
+	finish(s, "banc")
+	EVERY.clear = true
+	s = open({ item = "Z2_Kraken", kg = 500, plan = planOf(10000), effect = "", loose = true, shopId = "Truck_Z2_1", prefix = "Truck" })
+	check(s.v22 == nil and rec.v22Options == 0 and screen() == nil, "rayon d'événement sans magasin (camion, fourgon, Fortune Vault) : aucun film")
+	finish(s, "banc")
+	s = open({ item = "Z2_Kraken", kg = 500, plan = planOf(10000), effect = "", loose = true, shopId = "ExclusiveCrate", prefix = "Crate", direct = true })
+	check(s.v22 == nil and screen() == nil, "ouverture du tuto sans magasin : aucun film")
+	finish(s, "banc")
+	EVERY.on = false
 	for _, case in {
 		{ name = "ouverture du tuto (TutorialDirectRoll)", direct = true },
 		{ name = "scène de crochetage", pick = true },

@@ -2,14 +2,16 @@
 # seuls Volume et Contacts changent). Chaque bloc de src/shared/StoreSmash/Volume.luau et Contacts.luau doit être ici, dans
 # le même ordre, ligne pour ligne (en-tête, lignes « --| » de Clément, lignes de remplacement, FIN). Un bloc changé ou ajouté
 # sans être déclaré ici rougit le banc. Catégories : (1) module du jeu ; (2) Volume, courbe réelle (poids non tabulés,
-# mutations) ; (3) Volume, pose réelle ; (4) Contacts, magasins et décor par le contrat et des attributs.
+# mutations) ; (3) Volume, pose réelle ; (4) Contacts, magasins et décor par le contrat et des attributs ; (5) Volume,
+# chronologie du film V29 quand il est allumé (L-953 suite, Cantin 17/12 tard : la casse se cale sur le film).
 # Format : « === <module> <id> catégorie (<n>) », puis le bloc tel quel.
 === Volume A01 catégorie (1)
 -- ADAPT L-953 (1) : module du jeu (Shared/StoreSmash/Volume, lu par StoreSmashService et, par Controllers/StoreSmash/Volume, par Navire).
 -- Copie de tools/clement/ouverture-v29-f27/F27/Volume.luau (Clément, commit 7d24343a7f41dd031d871fee55f2c0888eba16c5, SHA-256
 -- fins de ligne LF 0a5e171b787db667b6821d46f33cc77dbf5d033ecf75bad38cf83b6fb0905989). Toute ligne hors d'un bloc « ADAPT L-953 »
 -- est la sienne (banc l953casse, qui déclare chaque bloc) ; dans un bloc, les lignes « --| » sont les siennes, les autres
--- les remplacent. 5e argument `real` (facultatif) : { Anchor = CFrame du pied de l'objet, Mutation = mutation du serveur }.
+-- les remplacent. 5e argument `real` (facultatif) : { Anchor = CFrame du pied de l'objet, Mutation = mutation du serveur,
+-- Film = chronologie du film V29 quand il est allumé (Shared/StoreSmash/Film.For, bloc (5)) }.
 --!nocheck
 -- FIN ADAPT
 === Volume A02 catégorie (2)
@@ -48,7 +50,24 @@ local function shape(id,mass,frame,effect,real)
 --|  local scale=itemScale(def,mass,nil)
  local scale=itemScale(def,mass,real and real.Mutation or nil)
 -- FIN ADAPT
-=== Volume A07 catégorie (3)
+=== Volume A07 catégorie (5)
+-- ADAPT L-953 (5) : film V29 allumé (real.Film, Shared/StoreSmash/Film ; Cantin 17/12 tard : la casse se cale sur le film) : avance, repère et durée de la chronologie du film ; sans film, les siens
+ local film=real and real.Film and real.Film(function(kg) return itemScale(def,kg,real.Mutation) end)
+ if film then lead,mark,length=film.reveal,2.38+film.mark-film.reveal,film.duration end
+-- FIN ADAPT
+=== Volume A08 catégorie (5)
+-- ADAPT L-953 (5) : film V29 allumé : poids et échelle de l'instant du film (t−2,38+avance) ; sans film, sa courbe
+--|   local kg=if t>=mark then mass else math.min(mass,(sample(t)))
+--|   local k=if t>=mark then scale else itemScale(def,kg,nil)
+  local kg,k
+  if film then
+   kg,k=film.at(t-2.38+lead)
+  else
+   kg=if t>=mark then mass else math.min(mass,(sample(t)))
+   k=if t>=mark then scale else itemScale(def,kg,nil)
+  end
+-- FIN ADAPT
+=== Volume A09 catégorie (3)
 -- ADAPT L-953 (3) : pose simulée du tournage remplacée par le pied réel de l'objet (README : « la pose simulée ») ; sans `real`, la sienne
 --|   else
   elseif real and real.Anchor then

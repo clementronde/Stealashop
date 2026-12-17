@@ -4436,6 +4436,10 @@ local Features = {
 	-- arcade. S'appuie sur UnboxCinemaV22 (mêmes entrées, mêmes exceptions : tuto, sans magasin, sans plan) ; film
 	-- impossible (objet hors de l'Index de sa zone, modèle ou son absent…) : la v22b. Visuel seulement : tirage, taille de
 	-- portage, argent et profils inchangés. Lu au début de chaque ouverture. Coupé : la v22b d'aujourd'hui, exactement.
+	-- L-953 suite (Cantin 17/12 tard) : partout où la v22b joue (sans magasin aussi : caisse exclusive, colis offerts des
+	-- récompenses et de la roue, avec UnboxCinemaEverywhere ; jamais tuto, camions, fourgons, Fortune Vault) ; la mutation
+	-- d'effet habille l'objet du film (MutationFxController) ; allumé avec StoreSmash, la casse F27 suit la chronologie du
+	-- film (Shared/StoreSmash/Film) au lieu de la courbe F27.
 	UnboxV29 = false,
 	-- Cantin 17/12 soir : coupé aussi dans le jeu DEV (version candidate) jusqu'après la publication du DEV de référence.
 	UnboxV29Dev = false,

@@ -12,6 +12,9 @@
 #              et HUD rendus), ressource manquante → v22b ;
 #   off        src tel quel (UnboxV29Dev = false), jeu DEV : V29 jamais consulté, la v22b comme avant ;
 #   prod       copie de la passe on, jeu hors DEV : éteint.
+# L-953 suite (Cantin 17/12 tard) : V29 aussi sans magasin (caisse exclusive, colis offerts : faux Reveal/Everywhere),
+# exceptions gardées ; le modèle du gagnant fourni au film et montré par lui porte l'effet de mutation tiré (tag RevealItem,
+# attribut MutationEffect : ce que MutationFxController habille, banc a225), aucun sans mutation d'effet.
 # Attentes en littéraux (durées et nombres de repères : tableau de Branchement.md ; échelles ×12 et ×160 : ses prises).
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
