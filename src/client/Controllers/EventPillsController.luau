@@ -285,6 +285,37 @@ function EventPillsController.Collect(workspace: Instance, now: number, luckAllo
 			Sig = `{luckFactor}|{math.floor(luckEnds)}`,
 		})
 	end
+	-- L-950 (Features.RobuxCatalogL950) : Server Cash et Server Speed en cours (MonetizationService, attributs du Workspace de
+	-- Config/Monetization.ServerBoosts), une pastille « ServerCash » / « ServerSpeed » chacune, comme la chance du serveur ;
+	-- image et signe de repli : ceux des pastilles ×2 Cash et ×2 Speed (LiveEvents.BoostPills). Sans tranche : rien.
+	local serverBoosts: any = (Monetization :: any).ServerBoosts
+	for _, kind in if type(serverBoosts) == "table" then serverBoosts.Kinds else {} do
+		local spec = serverBoosts[kind]
+		local boostFactor = finite(workspace:GetAttribute(spec.Attribute))
+		local boostEnds = finite(workspace:GetAttribute(spec.EndsAtAttribute))
+		if boostFactor and boostEnds and boostFactor > 1 and boostEnds > now then
+			local look: any = nil
+			for _, boost in LiveEvents.BoostPills do
+				if boost.Key == `Boost_{kind}X2` then
+					look = boost
+				end
+			end
+			table.insert(list, {
+				Key = `Server{kind}`,
+				Name = `SERVER {spec.Word}`,
+				Line = string.upper(spec.Line),
+				Short = spec.Word,
+				Factor = factorLabel(boostFactor),
+				Color = `#{spec.Color}`,
+				Icon = if look then look.Icon else nil,
+				Glyph = if look then look.Glyph else nil,
+				Sources = if look then look.Sources else nil,
+				EndsAt = boostEnds,
+				Remaining = boostEnds - now,
+				Sig = `{boostFactor}|{math.floor(boostEnds)}`,
+			})
+		end
+	end
 	-- Admin abuse : un boost = une pastille ; le thème en cours (CLOVERFALL) donne son nom aux boosts qu'il a lancés.
 	local abuse = ABUSE
 	if abuse and type(abuse.ReadActive) == "function" then

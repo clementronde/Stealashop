@@ -342,6 +342,7 @@ type Card = {
 	soonText: string?, -- vague 71 : texte montré à la place de SOON_TEXT (Ouvrir maintenant sans objet)
 	cloned: boolean,
 	locked: boolean?, -- L-731 : carte peinte en Stairs.LockedColor (palier de Server Luck manquant)
+	foreign: boolean?, -- L-950 : copie d'un modèle de Clément hors de l'écran (UI_Gamepasses_v26, UI_ServerBoosts_v26)
 }
 
 -- Hauteurs d'une section de la v2, en largeurs de la section, lues au branchement (fitGrid).
@@ -778,9 +779,48 @@ end
 
 -- L-731 (Features.ServerLuckStairs, Shared/ServerLuckStairs) : palier de Server Luck qui doit tourner sur le serveur pour
 -- acheter cette offre (×4 : ×2, ×8 : ×4), ou nil (autre offre, offre pas codée, interrupteur coupé). Le serveur décide.
+-- L-950 (Features.RobuxCatalogL950, Monetization.ServerBoosts et DoubleLuck ; dans une table : une seule variable locale) :
+-- Server Cash et Server Speed (produits à Server), gamepass ×2 Luck, et leurs modèles de carte de Clément hors de l'écran :
+-- ReplicatedStorage.UI_Gamepasses_v26.Template_DoubleLuck (copie dans GamepassesSection.Grid),
+-- ReplicatedStorage.UI_ServerBoosts_v26.Template_ServerLuck / _ServerCash / _ServerSpeed (copies dans BoostsSection.Grid).
+-- Ces copies gardent l'image, les couleurs et la composition du modèle (ni icône ni teinte posées par le code) ; le code
+-- n'écrit que les textes (TitleMult, Title, GainFrom, Gain, Effect, ItemName, Price et leurs ombres) et la visibilité de
+-- GainFrom / GainArrow, de BuyButton / Owned et de GiftButton (caché : aucun don de ces offres). Seulement sur l'écran v26
+-- (routes) et interrupteur allumé ; sinon le modèle de la section, comme toute autre offre.
+local L950 = {
+	FOLDERS = { Gamepasses = "UI_Gamepasses_v26", Boosts = "UI_ServerBoosts_v26" },
+	PASS_KEY = "DoubleLuck",
+	PASS_TEMPLATE = "Template_DoubleLuck",
+	LUCK_TEMPLATE = "Template_ServerLuck",
+	KIND_TEMPLATE = "Template_Server%s",
+	TITLE = "Server %s!",
+}
+
+-- Famille de boost du serveur de l'offre (« Cash », « Speed »), nil pour toute autre offre.
+function L950.kind(offer: Offer): string?
+	local product = offer.product
+	return if product then (product :: any).Server else nil
+end
+
+-- Facteur de la famille qui tourne sur le serveur (attribut du Workspace posé par le serveur), nil sans.
+function L950.running(kind: string): number?
+	local spec = (Monetization :: any).ServerBoosts[kind]
+	local value = if type(spec) == "table" then Workspace:GetAttribute(spec.Attribute) else nil
+	return if type(value) == "number" and value == value and value > 1 then value else nil
+end
+
+-- Facteur en cours pour l'escalier de l'offre : celui de sa famille (Server Cash, Server Speed), sinon la Server Luck.
+function L950.stairsRunning(offer: Offer): number?
+	local kind = L950.kind(offer)
+	if kind then
+		return L950.running(kind)
+	end
+	return luckStairs.Running()
+end
+
 local function stairsNeed(offer: Offer): number?
 	local product = offer.product
-	if luckStairs == nil or product == nil or product.Luck == nil or not product.Ready then
+	if luckStairs == nil or product == nil or (product.Luck == nil and L950.kind(offer) == nil) or not product.Ready then
 		return nil
 	end
 	return luckStairs.Need(offer.key)
@@ -790,12 +830,12 @@ local function stairsMissing(offer: Offer): number?
 	if stairsNeed(offer) == nil then
 		return nil
 	end
-	return luckStairs.Missing(offer.key, luckStairs.Running())
+	return luckStairs.Missing(offer.key, L950.stairsRunning(offer))
 end
 
 -- Cantin 11/12 (Features.ServerLuckHideNext) : carte ×4 / ×8 cachée tant que son palier ne tourne pas sur le serveur.
 local function stairsHidden(offer: Offer): boolean
-	return stairsNeed(offer) ~= nil and luckStairs.HideNext(offer.key, luckStairs.Running())
+	return stairsNeed(offer) ~= nil and luckStairs.HideNext(offer.key, L950.stairsRunning(offer))
 end
 
 -- a485 (brief L-351 point 5, Monetization.ExtraStands.Gate : Features.ExtraStandsGate) : la carte +4 Displays seulement si
@@ -885,6 +925,67 @@ local function luckShown(offer: Offer): boolean
 end
 -- L-890 : dernier palier possédé d'une échelle de gamepasses (Cash, Speed) : « MAX » à la place de « Owned » (seule la
 -- carte du dernier palier peut être possédée et montrée, trainingShown et cashShown cachent les autres).
+-- L-950 : de même une seule carte Server Cash et une seule carte Server Speed (RobuxTierCards), le prochain palier d'après
+-- le facteur de la famille qui tourne ; au plus haut : le plus haut, qui se rachète pour prolonger. Coupé : nil.
+function L950.card(kind: string): string?
+	if not tierCardsOn() then
+		return nil
+	end
+	local running = L950.running(kind) or 0
+	local nextKey, nextFactor, topKey, topFactor = nil, math.huge, nil, -math.huge
+	for _, offer in offers do
+		local product: any = offer.product
+		local factor = if product and product.Server == kind then product.ServerFactor else nil
+		if type(factor) == "number" then
+			if factor > running and factor < nextFactor then
+				nextKey, nextFactor = offer.key, factor
+			end
+			if factor > topFactor then
+				topKey, topFactor = offer.key, factor
+			end
+		end
+	end
+	return nextKey or topKey
+end
+function L950.shown(offer: Offer): boolean
+	local kind = L950.kind(offer)
+	if kind == nil then
+		return true
+	end
+	local key = L950.card(kind)
+	return key == nil or offer.key == key
+end
+-- Cartes montrées des deux familles (v2State : cartes refaites quand le facteur en cours change).
+function L950.state(): string
+	local out = ""
+	for _, kind in (Monetization :: any).ServerBoosts.Kinds do
+		out ..= L950.card(kind) or ""
+	end
+	return out
+end
+-- Modèle de Clément de l'offre (hors de l'écran) pour la section `tab`, ou nil (interrupteur coupé, modèle absent, autre offre).
+function L950.template(tab: Tab, offer: Offer): GuiObject?
+	if (Monetization :: any).ServerBoosts.Live ~= true then
+		return nil
+	end
+	local name: string? = nil
+	local kind = L950.kind(offer)
+	if tab == "Gamepasses" and offer.key == L950.PASS_KEY and offer.pass ~= nil then
+		name = L950.PASS_TEMPLATE
+	elseif tab == "Boosts" and kind then
+		name = string.format(L950.KIND_TEMPLATE, kind)
+	elseif tab == "Boosts" and offer.product and offer.product.Luck ~= nil then
+		name = L950.LUCK_TEMPLATE
+	end
+	local folderName = (L950.FOLDERS :: any)[tab]
+	local folder = if name and folderName then ReplicatedStorage:FindFirstChild(folderName) else nil
+	local model = if folder and name then folder:FindFirstChild(name) else nil
+	if name and model == nil then
+		reportOnce(`l950:{name}`, `[RobuxShop] {folderName or "?"}.{name} introuvable dans ReplicatedStorage : {offer.key} garde le modèle de sa section`)
+	end
+	return if model and model:IsA("GuiObject") then model else nil
+end
+
 local MAX_TEXT = "MAX"
 local function ladderTop(offer: Offer): boolean
 	return offer.pass ~= nil and tierCardsOn() and (Monetization.IsTrainingTier(offer.key) or Monetization.IsCashTier(offer.key))
@@ -893,7 +994,7 @@ end
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and not stairsHidden(offer) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
+		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
 			table.insert(list, offer)
 		end
 	end
@@ -1206,7 +1307,7 @@ end
 
 -- 14/12 (L-890, boutique v8.6 ; Features.RobuxTierCardsV86) : voir l'en-tête. Dans une table (une seule variable locale).
 local TIER_V86 = {
-	TITLE = { Cash = "Cash!", Speed = "Speed!", Luck = "Server Luck!" },
+	TITLE = { Cash = "Cash!", Speed = "Speed!", Luck = "Server Luck!", ServerCash = "Server Cash!", ServerSpeed = "Server Speed!" },
 	DOUBLE = "DOUBLE",
 	POP_FROM = 1.06,
 	POP_TIME = 0.2,
@@ -1226,6 +1327,11 @@ function TIER_V86.ladder(offer: Offer): (string?, number, number, boolean)
 	if product and type(product.Luck) == "number" then
 		local value = Workspace:GetAttribute(Monetization.ServerLuck.Attribute)
 		return "Luck", if type(value) == "number" and value == value and value > 1 then value else 1, product.Luck, false
+	end
+	-- L-950 : Server Cash et Server Speed, comme la Server Luck (facteur de la famille qui tourne → facteur de la carte).
+	local kind = L950.kind(offer)
+	if product and kind and type((product :: any).ServerFactor) == "number" then
+		return `Server{kind}`, L950.running(kind) or 1, (product :: any).ServerFactor, false
 	end
 	return nil, 1, 1, false
 end
@@ -1270,7 +1376,9 @@ end
 
 function TIER_V86.refresh(card: Card)
 	local frame = card.frame
-	if not card.cloned or not tierCardsOn() or not LiveFeatures.On("RobuxTierCardsV86") then
+	-- L-950 : une copie d'un modèle de Clément hors de l'écran (card.foreign) reçoit toujours ses vrais textes, jamais ceux
+	-- d'exemple (« DOUBLE », « 1x → 2x ») ; les autres cartes : comme avant (RobuxTierCards et RobuxTierCardsV86).
+	if not card.cloned or not (card.foreign == true or (tierCardsOn() and LiveFeatures.On("RobuxTierCardsV86"))) then
 		return
 	end
 	local ladder, from, gain, max = TIER_V86.ladder(card.offer)
@@ -1493,7 +1601,8 @@ local function buy(card: Card)
 	-- 01/12 (L-583) : chance du serveur et dose Luck3 (elles changent les chances d'objets au hasard) : fenêtre d'achat
 	-- seulement si le SERVEUR a lu la règle Roblox du compte et qu'elle les permet (attribut PaidRandomItems de
 	-- MonetizationService ; absent : pas encore lue, on réessaie au clic suivant).
-	if product and (product.Luck ~= nil or offer.key == "Luck3") then
+	-- L-950 : de même le gamepass ×2 Luck permanent (il change les chances d'objets au hasard).
+	if (product and (product.Luck ~= nil or offer.key == "Luck3")) or offer.key == L950.PASS_KEY then
 		local policy = localPlayer:GetAttribute("PaidRandomItems")
 		if policy ~= "allowed" then
 			reportOnce(`policy:{offer.key}:{tostring(policy)}`, `[RobuxShop] {offer.key} : règle des objets payants au hasard « {tostring(policy)} » (serveur) : pas d'achat`)
@@ -1741,15 +1850,22 @@ local function bindTiersButton(frame: GuiObject, offer: Offer)
 end
 
 -- Carte clonée depuis `template`, posée dans le parent du Template.
-local function cloneCard(current: Shop, template: GuiObject, offer: Offer): Card
+-- L-950 : `parent` = grille qui reçoit la copie d'un modèle hors de l'écran (carte « foreign » : image, couleurs et
+-- composition du modèle gardées, GiftButton caché) ; nil : le parent du modèle, comme avant.
+local function cloneCard(current: Shop, template: GuiObject, offer: Offer, parent: Instance?): Card
 	local frame = template:Clone()
+	local foreign = parent ~= nil
 	frame.Name = CARD_PREFIX .. offer.key
 	frame.LayoutOrder = offer.order
 	frame.Visible = true
-	paintCard(frame, offer.color)
-	local image = decalTexture(offer.icon) or current.icons[offer.icon]
+	if not foreign then
+		paintCard(frame, offer.color)
+	end
+	local image = if foreign then nil else decalTexture(offer.icon) or current.icons[offer.icon]
 	local icon = Find.path(frame, "Icon")
-	if image and icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
+	if foreign then
+		-- le visuel du modèle de Clément reste (Icon, ImageStack, filigrane)
+	elseif image and icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
 		(icon :: any).Image = image
 	elseif image == nil then
 		-- L-929 (×4 Speed à la mauvaise icône) : l'image du modèle reste ; dit une fois en Studio.
@@ -1757,17 +1873,22 @@ local function cloneCard(current: Shop, template: GuiObject, offer: Offer): Card
 	end
 	-- Vague 71 (a238, L-213 point 1c) : le filigrane reprend l'image de l'Icon de l'offre (pas celle du Template).
 	local watermark = Find.path(frame, "Clip.Watermark")
-	if icon and watermark and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) and (watermark:IsA("ImageLabel") or watermark:IsA("ImageButton")) then
+	if not foreign and icon and watermark and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) and (watermark:IsA("ImageLabel") or watermark:IsA("ImageButton")) then
 		(watermark :: any).Image = (icon :: any).Image
 	end
 	-- L-915 (boutique v26) : Server Luck n'a pas de cadeau ; carte sans GiftButton (coupé, ancien écran) : comme avant.
-	if string.find(offer.key, "^ServerLuck") then
+	-- L-950 : de même toute copie d'un modèle hors de l'écran (aucun don de ces offres), avec l'ombre du bouton.
+	if string.find(offer.key, "^ServerLuck") or foreign then
 		local gift = Find.path(frame, "GiftButton")
 		if gift and gift:IsA("GuiObject") then
 			gift.Visible = false
+			local shadow = if foreign and gift.Parent then gift.Parent:FindFirstChild(SHADOW_PREFIX .. gift.Name) else nil
+			if shadow and shadow:IsA("GuiObject") then
+				shadow.Visible = false
+			end
 		end
 	end
-	local card: Card = { offer = offer, frame = frame, buy = guiObject(frame, "BuyButton"), owned = guiObject(frame, "Owned"), soonUntil = nil, cloned = true }
+	local card: Card = { offer = offer, frame = frame, buy = guiObject(frame, "BuyButton"), owned = guiObject(frame, "Owned"), soonUntil = nil, cloned = true, foreign = if foreign then true else nil }
 	onClick(card.buy, function()
 		buy(card)
 	end)
@@ -1779,7 +1900,7 @@ local function cloneCard(current: Shop, template: GuiObject, offer: Offer): Card
 	end
 	table.insert(current.cards, card)
 	refreshCard(card)
-	frame.Parent = template.Parent
+	frame.Parent = parent or template.Parent
 	return card
 end
 
@@ -1975,7 +2096,8 @@ local function v2State(): string
 	-- L-807 : la carte Cash montrée (palier suivant) aussi : cartes refaites à l'achat d'un palier.
 	-- L-890 : la carte Server Luck montrée (palier suivant) aussi : cartes refaites quand le facteur en cours change.
 	-- L-929 / L-935 (RobuxShopFixes1612) : VIP en haut ou dans la grille : cartes refaites quand l'interrupteur change.
-	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "") .. (cashCard() or "") .. hidden .. (luckCard() or "") .. (if vipOnTop() then "V" else "-")
+	-- L-950 : les cartes Server Cash et Server Speed montrées (palier suivant) aussi.
+	return (if starterOffered() then "S" else "-") .. (if crateShown() then "C" else "-") .. extra .. (trainingCard() or "") .. (cashCard() or "") .. hidden .. (luckCard() or "") .. (if vipOnTop() then "V" else "-") .. L950.state()
 end
 
 -- v2 : toutes les sections à la fois, le pack de départ et la caisse.
@@ -2005,7 +2127,14 @@ local function buildV2(current: Shop)
 						target = other
 					end
 				end
-				cloneCard(current, target, offer)
+				-- L-950 : écran v26, modèle de Clément hors de l'écran (×2 Luck, Server Luck / Cash / Speed) copié dans la Grid
+				-- de la section ; absent ou interrupteur coupé : le modèle choisi ci-dessus.
+				local outside = if section.routes and section.grid then L950.template(section.tab, offer) else nil
+				if outside then
+					cloneCard(current, outside, offer, section.grid)
+				else
+					cloneCard(current, target, offer)
+				end
 			end
 		end
 		setVisible(section.frame, #list > 0 and template ~= nil)

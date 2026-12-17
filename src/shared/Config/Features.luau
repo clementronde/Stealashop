@@ -4489,6 +4489,15 @@ local Features = {
 	-- false = comme avant.
 	ItemLabelScale = false,
 	ItemLabelScaleDev = true,
+	-- L-950 (Cantin 17/12 tard, catalogue de la boutique Robux ; Config/Monetization, MonetizationService, RobuxShopController,
+	-- Shared/OpenLuck, EventPillsController, Shared/Announce) : gamepasses ×32 et ×64 Cash (399 et 799 R$, suite de l'échelle
+	-- Cash), gamepass ×2 Luck permanent (199 R$, chance personnelle ×2, carte Template_DoubleLuck de Clément), Server Cash et
+	-- Server Speed ×2 / ×4 / ×8 pour tout le serveur pendant 30 min (19 / 49 / 99 R$, même file que Server Luck, cartes
+	-- Template_ServerCash, Template_ServerSpeed et Template_ServerLuck). Pas de pass Sleeping Guards permanent. Achats Robux :
+	-- en PROD seulement après un test humain passé (C2) ; Ids à 0 tant que les produits ne sont pas créés (« Soon », rien vendu).
+	-- Un effet payé reste (gamepass possédé, tranche en file). false = comme avant.
+	RobuxCatalogL950 = false,
+	RobuxCatalogL950Dev = true,
 }
 
 export type Features = typeof(Features)

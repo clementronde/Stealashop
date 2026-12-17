@@ -41,6 +41,11 @@
 --   OpenLuck.V2: boolean
 --   OpenLuck.PersonalFactor(value, endsAt, now) -> number    value si finie ≥ 1 et endsAt > now ; 1 sinon
 --   OpenLuck.PersonalFactorOf(player) -> number              PersonalFactor des attributs du joueur (0 sans V2 : ×1)
+--                                                            L-950 : × PassFactorOf(player) (gamepass ×2 Luck permanent)
+--   OpenLuck.PassFactorOf(player) -> number                  L-950 : Config/Monetization.DoubleLuck.Factor si le joueur
+--                                                            possède le gamepass (attribut PassDoubleLuck, posé par le serveur
+--                                                            seul) et si son compte permet les objets payants au hasard
+--                                                            (PaidRandomItems = « allowed », comme ServerLuckFor) ; 1 sinon
 --   OpenLuck.Bought(parts) -> number                         Personal × Skill × Server (chaque facteur ≥ 1)
 --   OpenLuck.ServerLuckFor(player?) -> any                   01/12 (L-583) : la chance du serveur qui pèse sur ce joueur
 --        (attribut ServerLuck du Workspace) seulement si la règle Roblox de son compte, lue par le serveur, permet les
@@ -162,6 +167,23 @@ function OpenLuck.PersonalFactor(value: any, endsAt: any, now: number): number
 	return factor(value, 1)
 end
 
+-- L-950 (Cantin 17/12 tard, gamepass ×2 Luck permanent ; Config/Monetization.DoubleLuck, chargé au premier appel : absent d'un
+-- banc à liste de modules fixe, ×1). L'effet suit la possession (attribut du serveur), pas l'interrupteur de la vente.
+local doubleLuck: any = nil
+function OpenLuck.PassFactorOf(player: Player): number
+	if doubleLuck == nil then
+		local pass = optional("Monetization").DoubleLuck
+		doubleLuck = if type(pass) == "table" then pass else false
+	end
+	if doubleLuck == false or type(doubleLuck.Attribute) ~= "string" then
+		return 1
+	end
+	if player:GetAttribute(doubleLuck.Attribute) ~= true or player:GetAttribute("PaidRandomItems") ~= "allowed" then
+		return 1
+	end
+	return factor(doubleLuck.Factor, 1)
+end
+
 function OpenLuck.PersonalFactorOf(player: Player): number
 	if not OpenLuck.V2 then
 		return 1
@@ -171,7 +193,8 @@ function OpenLuck.PersonalFactorOf(player: Player): number
 		return 1
 	end
 	local now = (workspace :: any):GetServerTimeNow()
-	return OpenLuck.PersonalFactor(player:GetAttribute(config.PersonalAttribute), player:GetAttribute(config.PersonalEndsAtAttribute), now)
+	local dose = OpenLuck.PersonalFactor(player:GetAttribute(config.PersonalAttribute), player:GetAttribute(config.PersonalEndsAtAttribute), now)
+	return dose * OpenLuck.PassFactorOf(player) -- L-950 : la dose ×3 de 30 min et le gamepass ×2 se multiplient (V0)
 end
 
 -- 12/12 : chance du cadeau du groupe de `player` (×1 sans cadeau en cours) ; avec ou sans V2.
