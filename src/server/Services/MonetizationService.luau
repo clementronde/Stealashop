@@ -119,6 +119,11 @@
 --                      toujours livré, même si le palier a fini entre-temps
 --                      Audit du 13/12 (Features.ServerLuckPolicyServer / ServerLuckPolicyServerDev) : cette fenêtre n'est
 --                      ouverte que si la règle des objets payants au hasard du compte, lue par le serveur, dit « allowed »
+--   Server Cash,       L-950 (Features.RobuxCatalogL950 / RobuxCatalogL950Dev, Monetization.ServerBoosts) : ServerCash2, 4, 8
+--   Server Speed       et ServerSpeed2, 4, 8 : même file, mêmes attributs par famille, même escalier, même reprise à l'arrêt
+--                      que la chance du serveur (MonetizationService.ServerBoost) ; revenus ou gains du tapis de tous × facteur
+--   ×2 Luck permanent  L-950 : gamepass DoubleLuck, attribut PassDoubleLuck lu par Shared/OpenLuck.PassFactorOf (chance
+--                      personnelle ×2, multipliée avec la dose Luck3) ; ×32 et ×64 Cash : suite de l'échelle Cash
 --   Arme ou trail      L-440 (Features.CosmeticRobuxBuy / CosmeticRobuxBuyDev, Monetization.ItemRobux ; boutons
 --   en Robux           RobuxBuyButton de UI_WeaponShop et UI_AuraShop, Shared/ItemRobuxButton) : un produit par objet,
 --                      vendu interrupteur allumé, boutique coupée comprise ; le reçu donne l'objet comme un achat en
@@ -698,7 +703,8 @@ local function incomeMultiplier(player: Player): number
 	if boostActive(player) then
 		multiplier *= Monetization.CashBoost.Multiplier
 	end
-	return multiplier * MonetizationService.X2.factor(player, "Cash") -- 14/12 (L-886) : ×2 Cash 30 min ; 1 sans
+	-- L-950 : × Server Cash qui tourne sur ce serveur (pour tous ; 1 sans), multiplié avec les boosts du joueur (V0).
+	return multiplier * MonetizationService.X2.factor(player, "Cash") * MonetizationService.ServerBoost.factor("Cash") -- 14/12 (L-886) : ×2 Cash 30 min ; 1 sans
 end
 
 -- Prolonge le boost ×2 argent de `seconds` : état, profil (Boosts.Cash) et attribut. Sans yield.
@@ -1934,6 +1940,323 @@ function MonetizationService.X2.publish(player: Player, data: Data)
 	end
 end
 
+-- L-950 (Cantin 17/12 tard ; Features.RobuxCatalogL950 / RobuxCatalogL950Dev : vente, Ready) : Server Cash et Server Speed
+-- (Product.Server, ServerFactor, ServerMinutes ; Monetization.ServerBoosts), même logique que la chance du serveur plus bas :
+-- une file de tranches (facteur, durée) par famille, pour tout le serveur ; seule la tranche au plus fort facteur tourne (la
+-- plus ancienne à égalité), les autres attendent sans perdre de temps ; attributs du Workspace de la famille (facteur, fin,
+-- acheteur, plus fort facteur en attente) lus par le client (pastilles, cartes) ; annonce à tous (Shared/Announce.serverBoost,
+-- file du haut) ; achat en escalier par le même remote PromptServerLuck (Shared/ServerLuckStairs, par clé d'offre) ; temps
+-- pas joué rendu à l'acheteur à l'arrêt du serveur et repris à son prochain chargement (Shared/ServerLuckKeep, DataStore
+-- propre à la famille : Features.ServerLuckKeep). Le reçu passe par le chemin idempotent commun (PurchaseId, PendingGrants) ;
+-- la tranche mise en file est le dernier pas qui peut lever une erreur ; publication, suivi et annonce après, protégés.
+-- Effets (accroches plus bas) : Cash = incomeMultiplier de chaque joueur × facteur (part temporaire : ni hors ligne, ni packs
+-- d'argent) ; Speed = TrainingService.GetGainMultiplier de chaque joueur × facteur. Sans tranche : facteur 1, rien ne change.
+-- Une tranche payée tourne jusqu'au bout, interrupteur coupé compris. Sur la table du module (plafond de 200 registres).
+MonetizationService.ServerBoost = {
+	queues = { Cash = {}, Speed = {} } :: { [string]: { LuckSlice } },
+	clocks = {} :: { [string]: number? }, -- [famille] = os.clock() du dernier décompte ; absent : file vide
+	stores = {} :: { [string]: any }, -- [famille] = DataStore des crédits (false : ouverture ratée, un seul essai par serveur)
+	closed = false,
+}
+
+-- Réglages de la famille `kind` (« Cash », « Speed »), ou nil.
+function MonetizationService.ServerBoost.spec(kind: any): any
+	local all: any = Monetization.ServerBoosts
+	local spec = if type(kind) == "string" and table.find(all.Kinds, kind) ~= nil then all[kind] else nil
+	return if type(spec) == "table" then spec else nil
+end
+
+-- Tranche qui tourne : le plus fort facteur, la plus ancienne à égalité.
+function MonetizationService.ServerBoost.active(kind: string): number?
+	local queue = MonetizationService.ServerBoost.queues[kind]
+	local best: number? = nil
+	if queue == nil then
+		return nil
+	end
+	for index, slice in queue do
+		if best == nil or slice.multiplier > queue[best].multiplier then
+			best = index
+		end
+	end
+	return best
+end
+
+-- Décompte le temps écoulé sur la tranche qui tourne (puis la suivante, si elle finit).
+function MonetizationService.ServerBoost.advance(kind: string)
+	local boost = MonetizationService.ServerBoost
+	local queue = boost.queues[kind]
+	if queue == nil then
+		return
+	end
+	local now = os.clock()
+	local clock = boost.clocks[kind]
+	local elapsed = if clock then now - clock else 0
+	boost.clocks[kind] = if #queue > 0 then now else nil
+	local ended = false
+	while elapsed > 0 do
+		local index = boost.active(kind)
+		if index == nil then
+			break
+		end
+		local slice = queue[index]
+		local used = math.min(elapsed, slice.remaining)
+		slice.remaining -= used
+		elapsed -= used
+		if slice.remaining <= 1e-6 then
+			table.remove(queue, index)
+			ended = true
+			log(`Server {kind} ×{slice.multiplier} de {slice.by} fini ({#queue} tranche(s) en attente)`)
+		end
+	end
+	if #queue == 0 then
+		boost.clocks[kind] = nil
+	end
+	-- Une tranche finie ici (le décompte est aussi fait par la lecture du facteur et par l'escalier, pas seulement par le
+	-- suivi des boosts) : attributs remis à jour tout de suite, sinon une file vidée hors du suivi garderait les siens.
+	if ended then
+		MonetizationService.Audit.after(`publication du Server {kind}`, boost.publish, kind)
+	end
+end
+
+-- Facteur qui tourne maintenant (file décomptée), nil sans tranche.
+function MonetizationService.ServerBoost.running(kind: string): number?
+	local boost = MonetizationService.ServerBoost
+	boost.advance(kind)
+	local index = boost.active(kind)
+	return if index then boost.queues[kind][index].multiplier else nil
+end
+
+-- Facteur de l'effet pour tous les joueurs maintenant : celui de la tranche qui tourne, 1 sans. Sans yield.
+function MonetizationService.ServerBoost.factor(kind: string): number
+	local running = MonetizationService.ServerBoost.running(kind)
+	return if running and running > 1 and running < math.huge then running else 1
+end
+
+-- Attributs du Workspace de la famille ; la fin n'est réécrite que si elle bouge de plus d'1/2 s.
+function MonetizationService.ServerBoost.publish(kind: string)
+	local boost = MonetizationService.ServerBoost
+	local spec = boost.spec(kind)
+	if spec == nil then
+		return
+	end
+	local queue = boost.queues[kind]
+	local index = boost.active(kind)
+	local slice = if index then queue[index] else nil
+	if slice == nil then
+		Workspace:SetAttribute(spec.Attribute, nil)
+		Workspace:SetAttribute(spec.EndsAtAttribute, nil)
+		Workspace:SetAttribute(spec.ByAttribute, nil)
+		Workspace:SetAttribute(spec.QueuedMaxAttribute, nil)
+		return
+	end
+	local left = 0
+	local queuedMax: number? = nil
+	for _, other in queue do
+		if other.multiplier == slice.multiplier then
+			left += other.remaining
+		elseif queuedMax == nil or other.multiplier > queuedMax then
+			queuedMax = other.multiplier
+		end
+	end
+	Workspace:SetAttribute(spec.QueuedMaxAttribute, queuedMax)
+	local endsAt = serverNow() + left
+	local shown = Workspace:GetAttribute(spec.EndsAtAttribute)
+	if Workspace:GetAttribute(spec.Attribute) ~= slice.multiplier or type(shown) ~= "number" or math.abs(shown - endsAt) > 0.5 then
+		Workspace:SetAttribute(spec.EndsAtAttribute, endsAt)
+	end
+	Workspace:SetAttribute(spec.Attribute, slice.multiplier)
+	Workspace:SetAttribute(spec.ByAttribute, slice.by)
+end
+
+-- Une file au moins tourne (suivi des boosts à garder branché).
+function MonetizationService.ServerBoost.busy(): boolean
+	return next(MonetizationService.ServerBoost.clocks) ~= nil
+end
+
+-- Tour du suivi des boosts : décompte et attributs de chaque file qui tourne.
+function MonetizationService.ServerBoost.step()
+	local boost = MonetizationService.ServerBoost
+	for _, kind in Monetization.ServerBoosts.Kinds do
+		if boost.clocks[kind] ~= nil then
+			boost.advance(kind)
+			boost.publish(kind)
+		end
+	end
+end
+
+-- Escalier (Features.ServerLuckStairs, Monetization.ServerLuck.Stairs.Needs par clé) : facteur qui manque pour acheter
+-- l'offre `key` d'après la file de sa famille sur ce serveur, ou nil (achat permis, autre offre, interrupteur coupé).
+function MonetizationService.ServerBoost.stairsMissing(key: string): number?
+	local stairs = MonetizationService.LuckStairs
+	local product = Monetization.ProductByKey[key]
+	local kind = if product then product.Server else nil
+	if stairs == nil or kind == nil then
+		return nil
+	end
+	return stairs.Missing(key, MonetizationService.ServerBoost.running(kind))
+end
+
+-- Raison de ne pas livrer maintenant (reçu laissé à Roblox, NotProcessedYet), ou nil.
+function MonetizationService.ServerBoost.problem(product: Product): string?
+	if MonetizationService.ServerBoost.spec(product.Server) == nil then
+		return `boost du serveur {product.Key} mal réglé (Monetization.ServerBoosts)`
+	end
+	if finite(product.ServerFactor) <= 1 or finite(product.ServerMinutes) <= 0 then
+		return `boost du serveur {product.Key} mal réglé (ServerFactor > 1, ServerMinutes > 0)`
+	end
+	return nil
+end
+
+-- Le don : message prêt avant ; la tranche en file est le dernier pas qui peut lever une erreur ; publication, suivi et
+-- annonce après, protégés (une erreur ne fait jamais redonner la tranche). Un reçu payé est toujours livré, même si le palier
+-- de l'escalier a fini entre la fenêtre d'achat et le paiement. Sans yield.
+function MonetizationService.ServerBoost.grant(player: Player, product: Product): string
+	local boost = MonetizationService.ServerBoost
+	local kind = (product.Server :: any) :: string
+	local spec = boost.spec(kind)
+	local multiplier = product.ServerFactor :: number
+	local minutes = product.ServerMinutes :: number
+	local late = boost.stairsMissing(product.Key)
+	if late then
+		log(`{player.Name} : {product.Key} payé alors que ×{late} ne tourne plus (escalier) : livré quand même`)
+	end
+	local running = boost.running(kind)
+	local label, length = `×{multiplier}`, `{minutes} min`
+	local queued = if running and running > multiplier then running else nil
+	local messages = Monetization.ServerBoosts.Messages
+	local message = string.format(if queued then messages.Queued else messages.Started, player.DisplayName, label, spec.Word, length)
+	table.insert(boost.queues[kind], { multiplier = multiplier, remaining = minutes * 60, by = player.DisplayName, userId = player.UserId })
+	boost.clocks[kind] = boost.clocks[kind] or os.clock()
+	local after = MonetizationService.Audit.after
+	after(`publication du Server {kind}`, boost.publish, kind)
+	after(`suivi du Server {kind}`, startBoostLoop)
+	after(`annonce du Server {kind}`, Announce.serverBoost, player, spec.Word, spec.Color, multiplier, minutes, queued, product.Icon, message, spec.Line)
+	return `Server {kind} {label} {length}{if queued then ` en attente derrière ×{queued}` else ""} ({#boost.queues[kind]} tranche(s))`
+end
+
+-- La famille `kind` est-elle vendue dans ce jeu (un produit créé au moins) ? Sinon aucun crédit ne peut exister : rien n'est lu.
+function MonetizationService.ServerBoost.sold(kind: string): boolean
+	for _, product in Monetization.Products do
+		if product.Server == kind and product.Id ~= 0 then
+			return true
+		end
+	end
+	return false
+end
+
+-- DataStore des crédits de la famille (Shared/ServerLuckKeep), ouverte au premier besoin, un seul essai par serveur.
+function MonetizationService.ServerBoost.storeOf(kind: string): any
+	local boost = MonetizationService.ServerBoost
+	if boost.stores[kind] == nil then
+		local spec = boost.spec(kind)
+		local ok, result = pcall(function(): any
+			return (game:GetService("DataStoreService") :: any):GetDataStore(spec.StoreName .. DataService.GetDataSuffix())
+		end)
+		boost.stores[kind] = if ok and result ~= nil then result else false
+		if not ok then
+			log(`Server {kind} gardé : DataStore pas ouverte ({result}) : rien n'est gardé ni repris sur ce serveur`)
+		end
+	end
+	local store = boost.stores[kind]
+	return if store == false then nil else store
+end
+
+-- « ×8 600 s, ×2 1800 s » : crédits pour la sortie.
+function MonetizationService.ServerBoost.describe(credits: { any }): string
+	local parts = {}
+	for _, credit in credits do
+		table.insert(parts, `×{credit.F} {math.floor(credit.S + 0.5)} s`)
+	end
+	return table.concat(parts, ", ")
+end
+
+-- BindToClose (comme la chance du serveur, Features.ServerLuckKeep) : le temps pas joué de chaque tranche est rendu à son
+-- acheteur, présent ou parti. Yield (au plus ServerLuck.Keep.CloseBudget s). Coupé : rien (la file est perdue, comme avant).
+function MonetizationService.ServerBoost.close()
+	local boost = MonetizationService.ServerBoost
+	local keep = MonetizationService.LuckKeep
+	if keep == nil or boost.closed or not keep.On() then
+		return
+	end
+	boost.closed = true
+	local pending = 0
+	for _, kind in Monetization.ServerBoosts.Kinds do
+		boost.advance(kind)
+		local credits = keep.Credits(boost.queues[kind])
+		local store = if next(credits) ~= nil then boost.storeOf(kind) else nil
+		for userId, list in credits do
+			if store == nil then
+				warn(`[MonetizationService] arrêt : Server {kind} de {userId} PERDU (DataStore pas ouverte) : {boost.describe(list)}, à compenser à la main`)
+				continue
+			end
+			pending += 1
+			task.spawn(function()
+				local ok, err = keep.Give(store, userId, list)
+				pending -= 1
+				if ok then
+					log(`arrêt : Server {kind} rendu à {userId} : {boost.describe(list)}`)
+				else
+					warn(`[MonetizationService] arrêt : Server {kind} de {userId} PAS RENDU ({err}) : {boost.describe(list)}, à compenser à la main`)
+				end
+			end)
+		end
+	end
+	local deadline = os.clock() + Monetization.ServerLuck.Keep.CloseBudget
+	while pending > 0 and os.clock() < deadline do
+		task.wait()
+	end
+	if pending > 0 then
+		warn(`[MonetizationService] arrêt : {pending} crédit(s) de Server Cash / Speed pas confirmé(s) en {Monetization.ServerLuck.Keep.CloseBudget} s`)
+	end
+end
+
+-- Profil chargé : reprend les crédits du joueur (lus et effacés en une écriture), remis en file et annoncés. Yield.
+-- Seulement pour une famille vendue dans ce jeu (interrupteur allumé, un produit créé) : sinon aucune lecture.
+function MonetizationService.ServerBoost.resume(player: Player)
+	local boost = MonetizationService.ServerBoost
+	local keep = MonetizationService.LuckKeep
+	if keep == nil or not enabled or Monetization.ServerBoosts.Live ~= true or not keep.On() then
+		return
+	end
+	for _, kind in Monetization.ServerBoosts.Kinds do
+		local store = if boost.sold(kind) then boost.storeOf(kind) else nil
+		if store == nil then
+			continue
+		end
+		local spec = boost.spec(kind)
+		local ok, credits, err = keep.Take(store, player.UserId)
+		if not ok then
+			warn(`[MonetizationService] {player.Name} : Server {kind} gardé pas lu ({err}) : il reste gardé pour le prochain chargement`)
+			continue
+		end
+		if #credits == 0 then
+			continue
+		end
+		if boost.closed then
+			-- Serveur déjà en arrêt (sa file est déjà rendue) : les crédits repartent tels quels.
+			local given, giveErr = keep.Give(store, player.UserId, credits)
+			if not given then
+				warn(`[MonetizationService] {player.Name} : Server {kind} PAS RENDU à l'arrêt ({giveErr}) : {boost.describe(credits)}, à compenser à la main`)
+			end
+			continue
+		end
+		for _, credit in credits do
+			local running = boost.running(kind)
+			table.insert(boost.queues[kind], { multiplier = credit.F, remaining = credit.S, by = player.DisplayName, userId = player.UserId })
+			boost.clocks[kind] = boost.clocks[kind] or os.clock()
+			local after = MonetizationService.Audit.after
+			after(`publication du Server {kind}`, boost.publish, kind)
+			local minutes = keep.Minutes(credit.S)
+			local plain = string.format(Monetization.ServerBoosts.Messages.Resumed, player.DisplayName, `×{credit.F}`, spec.Word, `{minutes} min`)
+			local label = string.format('<font color="#%s">×%d %s</font>', spec.Color, credit.F, spec.Word)
+			local detail = if running and running > credit.F then `Starts after the current ×{running} · {minutes} min` else `{spec.Line} · {minutes} min`
+			after(`annonce de la reprise du Server {kind}`, Announce.send, `{player.DisplayName}'s {label} resumed!`, detail, "", plain)
+		end
+		startBoostLoop()
+		log(`{player.Name} : Server {kind} repris : {boost.describe(credits)} ({#boost.queues[kind]} tranche(s))`)
+	end
+end
+
 -- 14/12 (L-901, Clément : « Lock 10 min dans la base = 30 R$ » ; Features.LockOffersL901 / LockOffersL901Dev : vente, Ready) :
 -- produit Lock10 (Product.LockMinutes). Le reçu, par le chemin idempotent commun, demande à SkillTreeService.LockFor(player,
 -- secondes) -> (boolean, string?) de verrouiller la boutique du joueur (contrat à ajouter dans SkillTreeService, propriétaire
@@ -2289,6 +2612,8 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 		return MonetizationService.X2.problem(data, sale.product) -- 14/12 (L-886) : ×2 Cash, ×2 Speed
 	elseif sale.product.LockMinutes ~= nil then
 		return MonetizationService.Lock10.problem(player, sale.product) -- 14/12 (L-901) : Lock 10 min
+	elseif sale.product.Server ~= nil then
+		return MonetizationService.ServerBoost.problem(sale.product) -- L-950 : Server Cash, Server Speed
 	elseif sale.product.Minutes == nil then
 		return `pas de don codé pour {key}`
 	end
@@ -2380,13 +2705,16 @@ end
 -- Interrupteur coupé (à chaud) : ouverte sans règle (le clic du joueur aboutit).
 local function onPromptServerLuck(player: Player, key: any)
 	local product = if type(key) == "string" then Monetization.ProductByKey[key] else nil
-	if not enabled or product == nil or product.Luck == nil or not product.Ready then
+	-- L-950 : Server Cash et Server Speed passent par le même remote, avec la file de leur famille (MonetizationService.ServerBoost).
+	if not enabled or product == nil or (product.Luck == nil and product.Server == nil) or not product.Ready then
 		return
 	end
-	local missing = stairsMissing(product.Key)
+	local missing = if product.Server ~= nil then MonetizationService.ServerBoost.stairsMissing(product.Key) else stairsMissing(product.Key)
 	if missing then
 		log(`{player.Name} : {product.Key} refusé (escalier L-731 : ×{missing} doit tourner sur le serveur)`)
-		notify(player, string.format(Monetization.ServerLuck.Stairs.Refused, missing))
+		notify(player, if product.Server ~= nil
+			then string.format(Monetization.ServerBoosts.Refused, missing, product.Server)
+			else string.format(Monetization.ServerLuck.Stairs.Refused, missing))
 		return
 	end
 	if product.Id == 0 then
@@ -2395,7 +2723,7 @@ local function onPromptServerLuck(player: Player, key: any)
 	-- Audit du 13/12 (I2, Features.ServerLuckPolicyServer) : objet payant au hasard, la règle Roblox du compte lue par le
 	-- serveur avant de proposer l'achat (yield au 1er appel du joueur seulement) ; autre chose que « allowed » : aucune
 	-- fenêtre (le client montre déjà la raison sur la carte).
-	if MonetizationService.Audit.on("ServerLuckPolicyServer") then
+	if product.Luck ~= nil and MonetizationService.Audit.on("ServerLuckPolicyServer") then -- L-950 : pas pour Cash ni Speed (aucun hasard)
 		local verdict = MonetizationService.PaidRandomPolicy(player)
 		if verdict ~= "allowed" or player.Parent ~= Players then
 			log(`{player.Name} : {product.Key} refusé (objets payants au hasard : {verdict}), aucune fenêtre d'achat`)
@@ -2812,6 +3140,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 		return MonetizationService.X2.grant(player, data, sale.product) -- 14/12 (L-886) : ×2 Cash, ×2 Speed
 	elseif sale.product.LockMinutes ~= nil then
 		return MonetizationService.Lock10.grant(player, sale.product) -- 14/12 (L-901) : Lock 10 min
+	elseif sale.product.Server ~= nil then
+		return MonetizationService.ServerBoost.grant(player, sale.product) -- L-950 : Server Cash, Server Speed
 	end
 	return grantCashPack(player, sale.product)
 end
@@ -3363,6 +3693,7 @@ local function onProfileLoaded(player: Player)
 		log(`{player.Name} : boost ×2 argent {duration(saved)}, pack de départ {if left > 0 then `proposé encore {duration(left)}` else "pas proposé"}`)
 	end
 	task.spawn(luckKeep.resume, player) -- 09/12 (ServerLuckKeep) : Server Luck rendue par un serveur arrêté ; coupé : rien
+	task.spawn(MonetizationService.ServerBoost.resume, player) -- L-950 : de même Server Cash et Server Speed ; pas vendus : rien
 end
 
 -- Départ : dernier moment pour écrire le temps de boost restant.
@@ -3532,7 +3863,8 @@ end
 
 function MonetizationService.GetTemporaryIncomeMultiplier(player: Player): number
 	-- 14/12 (L-886) : ×2 Cash 30 min, temporaire comme le boost ×2 argent (ni hors ligne, ni packs d'argent) ; 1 sans.
-	local x2 = MonetizationService.X2.factor(player, "Cash")
+	-- L-950 : Server Cash, temporaire lui aussi (1 sans).
+	local x2 = MonetizationService.X2.factor(player, "Cash") * MonetizationService.ServerBoost.factor("Cash")
 	if boostActive(player) then
 		return Monetization.CashBoost.Multiplier * x2
 	end
@@ -3755,7 +4087,8 @@ local function installHooks()
 		if vipSpeed and Monetization.VIP.Live and hasPass(player, "VIP") then
 			multiplier *= 1 + finite(vipSpeed)
 		end
-		return baseGain(player, kind) * multiplier * MonetizationService.X2.factor(player, "Speed")
+		-- L-950 : × Server Speed qui tourne sur ce serveur (pour tous ; 1 sans).
+		return baseGain(player, kind) * multiplier * MonetizationService.X2.factor(player, "Speed") * MonetizationService.ServerBoost.factor("Speed")
 	end
 	-- Vague 31 (L-112, Cantin 2026-11-12) : Fast Open raccourcit l'antivol d'un objet posé au sol. Vague 52 (a170) :
 	-- son seul effet (l'accroche UnboxService.GetOpenDelay des colis posés, inerte depuis a158, est retirée).
@@ -3793,7 +4126,7 @@ local boostConnection: RBXScriptConnection? = nil
 local boostElapsed = 0
 
 local function boostsRunning(): boolean
-	if enabled or luckClock ~= nil then
+	if enabled or luckClock ~= nil or MonetizationService.ServerBoost.busy() then -- L-950 : Server Cash, Server Speed
 		return true
 	end
 	for player, state in states do
@@ -3817,6 +4150,12 @@ local function boostStep(dt: number)
 		end)
 		if not ok then
 			warn(`[MonetizationService] chance du serveur : {err}`)
+		end
+	end
+	if MonetizationService.ServerBoost.busy() then -- L-950 : Server Cash, Server Speed en cours
+		local ok, err = pcall(MonetizationService.ServerBoost.step :: any) -- :: any : comme tickPlayer plus bas (ancien solveur)
+		if not ok then
+			warn(`[MonetizationService] Server Cash / Speed : {err}`)
 		end
 	end
 	for player, state in states do
@@ -3935,7 +4274,20 @@ function MonetizationService.Init()
 	-- 09/12 (ServerLuckKeep) : toujours branché, ne fait rien interrupteur coupé (lu à l'arrêt). pcall : faux Roblox.
 	pcall(function()
 		game:BindToClose(function()
+			-- L-950 : Server Cash et Server Speed rendus en parallèle de la Server Luck (même règle, même budget compté depuis
+			-- le même instant) ; rien à rendre : sa tâche finit tout de suite, rien n'attend de plus.
+			local boostsDone = false
+			task.spawn(function()
+				local ok, err = pcall(MonetizationService.ServerBoost.close :: any) -- :: any : ancien solveur (pcall à 2 valeurs)
+				boostsDone = true
+				if not ok then
+					warn(`[MonetizationService] arrêt : Server Cash / Speed : {err}`)
+				end
+			end)
 			luckKeep.close()
+			while not boostsDone do
+				task.wait()
+			end
 		end)
 	end)
 
