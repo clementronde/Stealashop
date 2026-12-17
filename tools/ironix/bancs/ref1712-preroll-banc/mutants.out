@@ -1,0 +1,12 @@
+=== mutant sansplafond : code 1
+  ÉCHEC P4 profil et parcelle chargés quand même à nil s (entre 118 et 121)
+  ÉCHEC P4 avertissement « toujours pas Connected »
+  ÉCHEC P5 à 121 s : chargé sans attendre la fin de la pub
+  ÉCHEC P5 Connected ensuite : même profil, rien de rechargé (une seule session)
+banc ref1712-preroll (pub de chargement, PreRollWait, vue PROD de référence) : 16 vérification(s), 4 échec(s)
+=== mutant nilattend : code 1
+  ÉCHEC P2 Presence nil : chargé en moins de 0,5 s
+banc ref1712-preroll (pub de chargement, PreRollWait, vue PROD de référence) : 16 vérification(s), 1 échec(s)
+=== mutant erreurattend : code 1
+  ÉCHEC P3 lecture de Presence en erreur : chargé en moins de 0,5 s (jamais d'attente sur un doute)
+banc ref1712-preroll (pub de chargement, PreRollWait, vue PROD de référence) : 16 vérification(s), 1 échec(s)
