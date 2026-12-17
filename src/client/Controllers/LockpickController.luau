@@ -84,12 +84,12 @@ local Skin: any = (function(): any
 end)()
 
 -- L-953 suite QTE (Clément 17/12, V29-QTE/Raccord.md ; Features.UnboxV29Qte / UnboxV29QteDev, avec UnboxV29) : CadranPC de
--- Clément (ShelfOpen/V29Qte/CadranPC, importé tel quel) : au clavier, pendant le crochetage de l'ouverture, la roue de son
+-- Clément (ShelfOpen/V29/CadranPC, importé tel quel) : au clavier, pendant le crochetage de l'ouverture, la roue de son
 -- écran est plus petite et à droite (PRESS E compris) ; au tactile, à la manette et à la fermeture, sa géométrie d'avant.
 -- Absent (arbre d'un banc) : nil, rien ne change.
 local CadranPC: any = (function(): any
 	local folder = script.Parent:FindFirstChild("ShelfOpen")
-	local sub = if folder then folder:FindFirstChild("V29Qte") else nil
+	local sub = if folder then folder:FindFirstChild("V29") else nil
 	local module = if sub then sub:FindFirstChild("CadranPC") else nil
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil

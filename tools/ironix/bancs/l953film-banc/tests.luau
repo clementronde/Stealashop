@@ -111,6 +111,15 @@ local v29Modules = {}
 for _, name in { "Rendu", "PartitionArcade", "Sons" } do
 	v29Modules[name] = moduleScript(v29Folder, name, `client/Controllers/ShelfOpen/V29/{name}.luau`)
 end
+-- L-953 suite QTE (UnboxV29Qte / UnboxV29QteDev) : V29 porte le candidat V29-QTE (CadranPC compris) ; le film d'avant (lot D)
+-- est dans V29Avant, joué quand UnboxV29Qte est coupé. Preuves propres au candidat : v29qte-banc. Arbre d'avant : rien.
+if SOURCES["client/Controllers/ShelfOpen/V29Avant/Rendu.luau"] then
+	moduleScript(v29Folder, "CadranPC", "client/Controllers/ShelfOpen/V29/CadranPC.luau")
+	local avantFolder = folder(shelfOpen, "V29Avant")
+	for _, name in { "Rendu", "PartitionArcade" } do
+		moduleScript(avantFolder, name, `client/Controllers/ShelfOpen/V29Avant/{name}.luau`)
+	end
+end
 SOURCES["banc/probe"] = "return game"
 local clientGame = requireModule(moduleScript(folder(ReplicatedStorage, "Banc"), "Probe", "banc/probe"), "client")
 local localPlayer = make("Player", { Name = "Ouvreur", UserId = 1 }, Players)

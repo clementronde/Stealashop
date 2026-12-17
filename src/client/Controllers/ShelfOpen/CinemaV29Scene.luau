@@ -35,9 +35,9 @@
 --     « meuble » : sol, murs et plafond jamais), rendus à la fin ; cuts vide (pièces partagées avec la casse F27).
 -- Troisième argument du film (mouvements réduits) : le réglage du joueur (RevealController.reducedMotion).
 --
--- L-953 suite QTE (Features.UnboxV29Qte / UnboxV29QteDev, avec UnboxV29 ; dossier V29Qte, candidat V29-QTE de Clément importé
--- tel quel) : Rendu et PartitionArcade du candidat pour le film (QteEnabled, ou Input.Qte après un crochetage V29), avec
--- PickScale ; PickStart / PickLuck / PickStop : le crochetage de l'ouvreur peint par Rendu.pick. Coupé : dossier V29.
+-- L-953 suite QTE (Features.UnboxV29Qte / UnboxV29QteDev, avec UnboxV29 ; dossier V29 = candidat V29-QTE de Clément importé
+-- tel quel, Rendu et PartitionArcade remplacés ensemble ; le film d'avant gardé dans V29Avant) : Rendu et PartitionArcade du candidat pour le film (QteEnabled, ou Input.Qte après un crochetage V29), avec
+-- PickScale ; PickStart / PickLuck / PickStop : le crochetage de l'ouvreur peint par Rendu.pick. Coupé : dossier V29Avant.
 -- Film impossible (Options → nil et la raison) : RevealController joue la v22b avec le même résultat.
 -- Une lecture : Start pose la première image tout de suite puis avance à chaque RenderStepped (temps écoulé depuis le
 -- départ) ; Stop ferme tout de suite (caméra, champ de vision, écran et scène rendus par le film, idempotent).
@@ -63,8 +63,9 @@ local Film = require(Shared:WaitForChild("StoreSmash"):WaitForChild("Film")) :: 
 local Lockpick = require(Shared:WaitForChild("Lockpick")) :: any
 local LockpickSettings = require(Config:WaitForChild("Lockpick")) :: any
 
--- Les fichiers de Clément (dossier voisin V29 ; L-953 suite QTE : V29Qte, son candidat du 17/12, Rendu et PartitionArcade
--- remplacés ensemble, CadranPC ; Sons reste celui de V29, identique) ; absents ou en erreur : nil, pas de film V29.
+-- Les fichiers de Clément (dossier voisin V29 : son candidat V29-QTE du 17/12, Rendu et PartitionArcade remplacés ensemble,
+-- CadranPC, Sons gardé ; L-953 suite QTE coupé : V29Avant, le Rendu et la PartitionArcade du lot D) ; absents ou en erreur :
+-- nil, pas de film V29. Shared/StoreSmash/Film lit V29/Rendu.
 local function film(name: string, folderName: string?): any
 	local folder = script.Parent:FindFirstChild(folderName or "V29")
 	local module = if folder then folder:FindFirstChild(name) else nil
@@ -121,9 +122,9 @@ function CinemaV29Scene.TutorialEnabled(): boolean
 end
 
 -- L-953 suite QTE (Clément 17/12, tools/clement/ouverture-v29-f27/V29-QTE/Raccord.md ; Features.UnboxV29Qte /
--- UnboxV29QteDev, lu avec UnboxV29) : le candidat V29-QTE (dossier V29Qte) : crochetage de l'ouvreur peint par Rendu.pick
+-- UnboxV29QteDev, lu avec UnboxV29) : le candidat V29-QTE (dossier V29) : crochetage de l'ouvreur peint par Rendu.pick
 -- (PickStart), film qui part de la caisse en l'air à sa taille de fin de crochetage (PickScale), 4 s au moins, roue plus
--- petite et à droite au clavier (CadranPC, LockpickController). Coupé : le V29 d'avant (dossier V29), exactement.
+-- petite et à droite au clavier (CadranPC, LockpickController). Coupé : le V29 d'avant (dossier V29Avant), exactement.
 function CinemaV29Scene.QteEnabled(): boolean
 	return featureOn("UnboxV29") and featureOn("UnboxV29Qte")
 end
@@ -280,7 +281,7 @@ end
 -- Ce qu'il faut pour une lecture de ce résultat (film préparé, pas encore lancé), ou nil et la raison (la v22b).
 function CinemaV29Scene.Options(input: Input): (any?, string?)
 	local qte = if input.Qte ~= nil then input.Qte == true else CinemaV29Scene.QteEnabled()
-	local folderName = if qte then "V29Qte" else "V29"
+	local folderName = if qte then "V29" else "V29Avant"
 	local Rendu, Arcade, Sons = film("Rendu", folderName), film("PartitionArcade", folderName), film("Sons")
 	if Rendu == nil or Arcade == nil or Sons == nil or type(Rendu.play) ~= "function" then
 		return nil, "film V29 absent"
@@ -553,7 +554,7 @@ export type PickState = {
 -- Le crochetage V29 de l'ouvreur : Rendu.pick de Clément, première image tout de suite puis une à chaque RenderStepped
 -- (temps écoulé depuis le départ, dernière paire confirmée). nil et la raison : la scène de crochetage d'aujourd'hui.
 function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
-	local Rendu = film("Rendu", "V29Qte")
+	local Rendu = film("Rendu", "V29")
 	if Rendu == nil or type(Rendu.pick) ~= "function" then
 		return nil, "crochetage V29 absent"
 	end

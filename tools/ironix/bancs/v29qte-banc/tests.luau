@@ -1,7 +1,7 @@
 --!nocheck
 -- Banc v29qte (L-953 suite QTE ; Features.UnboxV29Qte / UnboxV29QteDev). PASS, VERBOSE et SOURCES posés par run.sh, faux
--- Roblox d'a53 chargé avant (compléments repris de l953film-banc). Vrais ShelfOpen/V29Qte (Rendu, PartitionArcade, CadranPC),
--- ShelfOpen/V29, ShelfOpen/CinemaV29Scene, Config et Shared ; vraies fonctions de RevealController et de LockpickController
+-- Roblox d'a53 chargé avant (compléments repris de l953film-banc). Vrais ShelfOpen/V29 (Rendu, PartitionArcade, CadranPC du
+-- candidat), ShelfOpen/V29Avant, ShelfOpen/CinemaV29Scene, Config et Shared ; vraies fonctions de RevealController et de LockpickController
 -- extraites et jouées avec des faux autour. Attentes en littéraux (Raccord.md de V29-QTE ; CadranPC calculé à la main).
 local ON = PASS == "on"
 
@@ -102,13 +102,13 @@ local controllers = folder(folder(folder(StarterPlayer, "StarterPlayerScripts"),
 local shelfOpen = folder(controllers, "ShelfOpen")
 local sceneModule = moduleScript(shelfOpen, "CinemaV29Scene", "client/Controllers/ShelfOpen/CinemaV29Scene.luau")
 local v29Folder = folder(shelfOpen, "V29")
-local qteFolder = folder(shelfOpen, "V29Qte")
-for _, name in { "Rendu", "PartitionArcade", "CadranPC" } do
-	moduleScript(qteFolder, name, `client/Controllers/ShelfOpen/V29Qte/{name}.luau`)
+local qteFolder = v29Folder -- candidat V29-QTE (Rendu, PartitionArcade, CadranPC, Sons)
+for _, name in { "Rendu", "PartitionArcade", "Sons", "CadranPC" } do
+	moduleScript(v29Folder, name, `client/Controllers/ShelfOpen/V29/{name}.luau`)
 end
-local v29Modules = {}
-for _, name in { "Rendu", "PartitionArcade", "Sons" } do
-	v29Modules[name] = moduleScript(v29Folder, name, `client/Controllers/ShelfOpen/V29/{name}.luau`)
+local avantFolder = folder(shelfOpen, "V29Avant") -- le film d'avant (UnboxV29Qte coupé)
+for _, name in { "Rendu", "PartitionArcade" } do
+	moduleScript(avantFolder, name, `client/Controllers/ShelfOpen/V29Avant/{name}.luau`)
 end
 SOURCES["banc/probe"] = "return game"
 local clientGame = requireModule(moduleScript(folder(ReplicatedStorage, "Banc"), "Probe", "banc/probe"), "client")
@@ -519,8 +519,8 @@ local function newScreen(fallback)
 	s.original = { size = DIAL_SIZE, position = DIAL_POS, button = button.Size }
 	return s
 end
-local cadranSource = SOURCES["client/Controllers/ShelfOpen/V29Qte/CadranPC.luau"]
-local cadranFn = assert(loadstring(cadranSource, "=V29Qte/CadranPC"))
+local cadranSource = SOURCES["client/Controllers/ShelfOpen/V29/CadranPC.luau"]
+local cadranFn = assert(loadstring(cadranSource, "=V29/CadranPC"))
 setfenv(cadranFn, setmetatable({
 	game = { GetService = function(_, name) assert(name == "UserInputService", name) return uis end },
 	UDim2 = { fromOffset = offset },

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Banc v29qte (L-953 suite QTE, Clément 17/12 : candidat V29-QTE raccordé ; Features.UnboxV29Qte / UnboxV29QteDev, lus avec
-# UnboxV29 ; tools/clement/ouverture-v29-f27/V29-QTE/Raccord.md). Vrais ShelfOpen/V29Qte (Rendu, PartitionArcade, CadranPC
-# de Clément), ShelfOpen/V29 (le film d'avant), ShelfOpen/CinemaV29Scene, Config et Shared sur le faux Roblox d'a53 ; vraies
+# UnboxV29 ; tools/clement/ouverture-v29-f27/V29-QTE/Raccord.md). Vrais ShelfOpen/V29 (Rendu, PartitionArcade, CadranPC du
+# candidat de Clément, Sons gardé), ShelfOpen/V29Avant (le film d'avant), ShelfOpen/CinemaV29Scene, Config et Shared sur le faux Roblox d'a53 ; vraies
 # takeCamera, giveCamera, releaseOpener, stopV29, finish, beginV22, beginV29Pick et handOverPick de RevealController, et
 # qteOn, close et openView de LockpickController, extraites et jouées avec des faux autour. Passes :
-#   identique  V29Qte/Rendu, PartitionArcade et CadranPC = ceux de V29-QTE (fins de ligne LF), ni Demo, ni Donnees, ni
-#              Tests, ni Sons ; V29/ inchangé (le film d'avant) et son Sons = celui de V29-QTE ; interrupteurs du fichier ;
+#   identique  V29/Rendu, PartitionArcade, CadranPC et Sons = ceux de V29-QTE (fins de ligne LF), ni Demo, ni Donnees, ni
+#              Tests ; V29Avant/Rendu et PartitionArcade = ceux du lot D (le film d'avant) ; interrupteurs du fichier ;
 #   on         src tel quel, jeu DEV : crochetage V29 de l'ouvreur (cumul, colis +8 % par réussite confirmée jusqu'à +32 %,
 #              paires anciennes ignorées), passage au film dans la même image (crochetage fermé, film à sa taille, au même
 #              pied, avec le même colis, jamais rejoué), durées du film (4,00 / 4,75 / 6,05 / 8,60 / 14,40 s), PickScale = 1
@@ -49,17 +49,19 @@ same() { [ -f "$1" ] && [ -f "$2" ] && [ "$(sha "$1")" = "$(sha "$2")" ]; }
 for PASS in $PASSES; do
 	if [ "$PASS" = "identique" ]; then
 		before=$failed
-		for f in Rendu PartitionArcade CadranPC; do
-			if same "$GAME/V29Qte/$f.luau" "$QTE/$f.luau"; then ok "V29Qte/$f.luau du jeu identique à celui de V29-QTE"; else ko "V29Qte/$f.luau du jeu identique à celui de V29-QTE"; fi
+		for f in Rendu PartitionArcade CadranPC Sons; do
+			if same "$GAME/V29/$f.luau" "$QTE/$f.luau"; then ok "V29/$f.luau du jeu identique à celui de V29-QTE"; else ko "V29/$f.luau du jeu identique à celui de V29-QTE"; fi
 		done
-		n=$(find "$GAME/V29Qte" -type f | wc -l)
-		if [ "$n" = "4" ] && [ -f "$GAME/V29Qte/.luaurc" ]; then ok "dossier V29Qte : Rendu, PartitionArcade, CadranPC et .luaurc seulement (ni Demo, ni Donnees, ni Tests)"; else ko "dossier V29Qte : quatre fichiers attendus ($n)"; fi
-		# Coupé = le V29 d'avant : ses trois fichiers restent ceux du lot D ; Sons (gardé, 25 URI) = celui de V29-QTE.
-		for f in Rendu PartitionArcade Sons; do
-			if same "$GAME/V29/$f.luau" "$OLD/$f.luau"; then ok "V29/$f.luau (film d'avant) inchangé"; else ko "V29/$f.luau (film d'avant) inchangé"; fi
+		n=$(find "$GAME/V29" -type f | wc -l)
+		if [ "$n" = "5" ] && [ -f "$GAME/V29/.luaurc" ]; then ok "dossier V29 : Rendu, PartitionArcade, CadranPC, Sons et .luaurc seulement (ni Demo, ni Donnees, ni Tests)"; else ko "dossier V29 : cinq fichiers attendus ($n)"; fi
+		# Coupé = le V29 d'avant : Rendu et PartitionArcade du lot D dans V29Avant (Sons, identique, reste dans V29).
+		for f in Rendu PartitionArcade; do
+			if same "$GAME/V29Avant/$f.luau" "$OLD/$f.luau"; then ok "V29Avant/$f.luau (film d'avant) inchangé"; else ko "V29Avant/$f.luau (film d'avant) inchangé"; fi
 		done
-		if same "$GAME/V29/Sons.luau" "$QTE/Sons.luau"; then ok "V29/Sons.luau = Sons.luau de V29-QTE (25 URI gardées)"; else ko "V29/Sons.luau = Sons.luau de V29-QTE"; fi
-		if [ "$(sha "$GAME/V29Qte/Rendu.luau")" != "$(sha "$OLD/Rendu.luau")" ]; then ok "V29Qte/Rendu.luau n'est pas l'ancien Rendu"; else ko "V29Qte/Rendu.luau n'est pas l'ancien Rendu"; fi
+		n=$(find "$GAME/V29Avant" -type f | wc -l)
+		if [ "$n" = "3" ] && [ -f "$GAME/V29Avant/.luaurc" ]; then ok "dossier V29Avant : Rendu, PartitionArcade et .luaurc seulement"; else ko "dossier V29Avant : trois fichiers attendus ($n)"; fi
+		if same "$OLD/Sons.luau" "$QTE/Sons.luau"; then ok "Sons.luau du lot D = celui de V29-QTE (25 URI gardées)"; else ko "Sons.luau du lot D = celui de V29-QTE"; fi
+		if [ ! -e "$GAME/V29Qte" ]; then ok "aucun dossier V29Qte (un seul candidat, dans V29)"; else ko "dossier V29Qte encore présent"; fi
 		F="$SRC/shared/Config/Features.luau"
 		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29Qte = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29QteDev = true,"; then ok "Config/Features : UnboxV29Qte = false et UnboxV29QteDev = true"; else ko "Config/Features : UnboxV29Qte = false et UnboxV29QteDev = true"; fi
 		echo "  identique : $total vérification(s), $((failed - before)) échec(s)"
