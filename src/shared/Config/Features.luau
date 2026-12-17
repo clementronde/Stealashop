@@ -3486,7 +3486,7 @@ local Features = {
 	-- serveur. Éteint en PROD (C2) ; false = ×7 gratuite, exactement comme avant.
 	BubbleSevenPaid = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	BubbleSevenPaidDev = false,
+	BubbleSevenPaidDev = true, -- Cantin 17/12 tard : mise à jour monétisation faite maintenant, sortie de la Réserve
 	-- Clément, Cantin (14/12 : « appui plus long, ×2 ») : voler un objet dans la boutique d'un autre joueur demande un appui
 	-- deux fois plus long (Config/PvP.StealGrabTime, 1 s → 2 s ; le serveur le contrôle déjà, PvPService, avec la même valeur).
 	-- Ni les colis des magasins PNJ ni le ramassage au sol ne changent. Lu au chargement de Config/PvP : pris au prochain
@@ -3580,7 +3580,7 @@ local Features = {
 	-- Éteint en PROD (C2 : achat Robux) ; false = durée du verrou comme avant.
 	LongLockFactor = false,
 	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	LongLockFactorDev = false,
+	LongLockFactorDev = true, -- Cantin 17/12 tard : mise à jour monétisation faite maintenant, sortie de la Réserve
 	-- L-901 point 2 (Clément 14/12 : « il doit pas être AFK pour pouvoir tout le temps reset ») : avec LockNoCooldown, plus
 	-- de trou après le verrou (LOCK_GAP 30 → 0 s) : le verrou se relance dès sa fin, toujours à la main (invite ou bouton au
 	-- sol ; au bouton au sol, seulement un personnage qui bouge : un joueur AFK posé dessus ne relance rien). Lu à chaque
@@ -3694,7 +3694,7 @@ local Features = {
 	-- false = 149 / 399 / 999, comme avant.
 	ServerLuckLowPrices = false,
 	-- L-888 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	ServerLuckLowPricesDev = false,
+	ServerLuckLowPricesDev = true, -- Cantin 17/12 tard : mise à jour monétisation faite maintenant, sortie de la Réserve
 	-- L-890 (boutique v8.6, Clément 13/12) : avec RobuxTierCards, la carte unique de chaque échelle (Cash, Speed, Server
 	-- Luck) écrit aussi les éléments v8.6 qu'elle porte (TitleMult, Title, GainFrom, Gain ; au dernier palier « MAX » dans
 	-- Price, RobuxIcon, GainFrom et GainArrow cachés, voile DisabledVeil, achat sans effet) et fait un petit pop (1,06 → 1 en
@@ -3709,7 +3709,7 @@ local Features = {
 	-- Long Lock : Quick Lock, exactement comme avant.
 	LockOffersL901 = false,
 	-- L-901 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	LockOffersL901Dev = false,
+	LockOffersL901Dev = true, -- Cantin 17/12 tard : mise à jour monétisation faite maintenant, sortie de la Réserve
 	-- L-853 (Clément 13/12, UI-022) : les barres que le CODE crée lui-même (repli du tuto : ProgressBar, Goal.GoalBar,
 	-- remplissage du maintien HoldRing.Fill) prennent le style « barre de PV » validé (Config/BarStyle, Controllers/UI/
 	-- BarStyle : coins droits, piste bleu nuit, bord fin, remplissage lime et reflet). Les barres de Clément sont stylées par
@@ -3761,7 +3761,7 @@ local Features = {
 	-- exactement comme avant.
 	TreadmillAd = false,
 	-- L-911 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	TreadmillAdDev = false,
+	TreadmillAdDev = true, -- Cantin 17/12 tard : mise à jour monétisation faite maintenant, sortie de la Réserve
 	-- L-911 (pre-roll, 15/12 ; PREROLL-1712, Cantin 17/12) : un joueur encore devant la pub de chargement (Player.Presence pas
 	-- Connected) a son profil chargé pendant la pub, mais DataService ne le donne au jeu qu'à Connected (au plus
 	-- Shared/PreRoll.MaxWait = 30 s depuis l'arrivée, secours si la fin de pub ne vient jamais), donc ni parcelle (rien à lui
@@ -3895,7 +3895,7 @@ local Features = {
 	-- d'achat, exactement comme avant (un reçu déjà payé reste livré).
 	TreadmillLevelRobux = false,
 	-- L-467 partie 1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	TreadmillLevelRobuxDev = false,
+	TreadmillLevelRobuxDev = true, -- Cantin 17/12 tard : mise à jour monétisation faite maintenant, sortie de la Réserve
 	-- Clément (16/12, L-933) : on voit à travers les murs de certains magasins quand on est collé au mur et qu'on tourne la
 	-- caméra. Controllers/CameraWallController ramène la caméra devant le mur (lancer de sphère, Config/Camera.Wall*,
 	-- Shared/CameraWall). Lu au démarrage du client. Interrupteur PROD : false ; false = exactement comme avant (rien ne
