@@ -1,7 +1,8 @@
 --!strict
 -- LockTrapService (Cantin, 17/12 ; Features.LockTrapGame partout, LockTrapGameDev dans le jeu DEV, relus à chaque passage ;
 -- réglages et textes : Config/LockTrap). Mini-jeu du verrou : le propriétaire qui verrouille sa boutique avec des joueurs
--- dedans a Duration (30) s pour les frapper ; ensuite ils s'échappent en fonçant dans une vitre.
+-- dedans a Duration (15) s pour les frapper ; ensuite ils s'échappent en fonçant dans une vitre. Dedans, ils gardent leurs
+-- actions (vol au présentoir ou au sol, portage, sortie avec l'objet : PvPService garde leur fenêtre de vol, Cantin 17/12).
 --
 -- Le serveur décide tout, à chaque image (rien ne vient du client, aucun remote neuf) :
 --   - Déclencheur : la boutique d'un vrai joueur passe de « pas verrouillée » à « verrouillée » (Shared/ShopGlassExit.Locked :

@@ -577,12 +577,14 @@ local function statusOf(plot: Model): string?
 	if left > 0 then
 		return string.format(STATUS.Cooldown, math.ceil(left))
 	end
-	if plot:GetAttribute(OPEN_ATTRIBUTE) == true then
-		return STATUS.Open -- vague 33 : plus de chrono chez un joueur
-	end
+	-- Cantin 17/12 (mini-jeu du verrou) : la fenêtre de vol reste ouverte pour l'intrus retenu dedans ; de dehors, la
+	-- boutique est verrouillée : le verrou passe avant « OPEN » (avant le 17/12, jamais les deux à la fois).
 	local lockedUntil = plot:GetAttribute(LOCKED_UNTIL_ATTRIBUTE)
 	if type(lockedUntil) == "number" and lockedUntil > Workspace:GetServerTimeNow() then
 		return string.format(STATUS.Locked, math.ceil(lockedUntil - Workspace:GetServerTimeNow()))
+	end
+	if plot:GetAttribute(OPEN_ATTRIBUTE) == true then
+		return STATUS.Open -- vague 33 : plus de chrono chez un joueur
 	end
 	return nil
 end
