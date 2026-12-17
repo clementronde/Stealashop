@@ -81,7 +81,7 @@ Petites corrections de même forme : un seul agent pour toutes.
 3. Conflit hors registres : le résoudre à la main, puis `git add` des fichiers nommés.
 4. Puis `bash .claude/skills/lot-agents/fusion-lot.sh` : garde les deux côtés de `Features`, refuse un interrupteur en double, vérifie et commit. Il s'arrête avec un message à la moindre anomalie : la lire, ne pas forcer.
 5. Jamais `git add -A`, `git add .`, `git add docs` ni `git commit -a` (vidéos de Clément). Relire `git diff --cached --stat`.
-6. Bancs : une passe ciblée sur **l'union des ids** rapportés par les agents (`tools/ironix/bancs/lanceur/bancs.sh lancer --repo …`), puis **une seule** suite complète (`suite.sh`) au calme : aucun agent ne lance de bancs, créneau d'a171, rien ne change dans `src` pendant qu'elle tourne.
+6. Bancs : une passe ciblée sur **l'union des ids** rapportés par les agents (`tools/ironix/bancs/lanceur/bancs.sh lancer --repo …`). Suite complète (`suite.sh`, au calme, aucun agent ne lance de bancs, rien ne change dans `src` pendant qu'elle tourne) seulement pour une version candidate importante ou un changement transversal (Cantin 17/12, CLAUDE.md « Tests et sortie »).
 7. Avant le push : `git merge origin/main` (jamais `rebase`), puis `git status` sans merge ni rebase en cours.
 8. Un lot coupé en deux : la partie restante va tout de suite dans la passation (section 0) avec son numéro.
 

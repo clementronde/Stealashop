@@ -1,5 +1,7 @@
 # Chantier prioritaire : stock de tests et de tâches (Cantin, 16/12/2026)
 
+> **17/12, décision de Cantin (CLAUDE.md « Tests et sortie », texte `docs/claude/organisation/2026-12-17_mission-tests-prioritaires.md`)** : ce chantier sert désormais la prochaine sortie. On part de la version visée et de ses risques (P0 d'abord), puis les fiches restantes par système ; chaque fiche est rapprochée de sa preuve, de son parcours ou de la raison du report (identifiants et verdicts gardés). Plus de course « jusqu'au bout » pour elle-même ; ne pas relancer les études déjà faites.
+
 **À lire en premier par tout chef code qui reprend.** Ce chantier continue jusqu'à son terme : aucune fiche oubliée.
 Demande de Cantin : `agents/tests-1612/mission.md` (copie de « RoundStone-Mission-Claude.md », préparé par l'autre IA) et son message du 16/12 (ci-dessous).
 

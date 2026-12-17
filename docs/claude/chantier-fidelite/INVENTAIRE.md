@@ -1,5 +1,7 @@
 # Chantier de fidélité : inventaire des causes (16/12/2026)
 
+> **17/12, décision de Cantin (CLAUDE.md « Tests et sortie »)** : seuls les écarts P0 bloquent une sortie ; un écart visuel qui trompe sur un prix ou empêche de cliquer est fonctionnel ; P1 à la prochaine correction, P2 à la prochaine intervention sur le composant. Plus de correction des 190 écarts pour eux-mêmes ; la copie conforme des prototypes de Clément reste la règle quand on touche un composant.
+
 Source : audit de fidélité du 16/12 (`agents/audit-1612/consolide.json`, rapport `docs/claude/notes/2026-12-16_audit-fidelite.md`). Code vérifié sur `main` à HEAD `56870949` (aucun commit `src/` depuis `bee07033`, base des vérificateurs de l'audit). La branche `worktree-agent-a6c1d15b182c0ae55` (UnboxV22Fixes) n'est pas fusionnée. Lots et demandes : [LOTS.md](LOTS.md).
 
 Règle de tenue : un identifiant `F-NNN` ne change jamais ; une cause corrigée garde sa ligne avec son nouveau statut et sa preuve. Une anomalie d'origine se cite « domaine + id » (`UIC-` = Interfaces côté code, `UIP-` = Interfaces côté place, les deux domaines ayant des `UI-NN`).

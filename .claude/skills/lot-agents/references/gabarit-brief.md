@@ -47,7 +47,7 @@ Ton worktree part de `main` à `<commit>`. Lance d'abord `git rev-parse HEAD` : 
   - V0 prises et questions pour Cantin ou Clément (une ligne chacune, avec ta V0) ;
   - ce que Clément doit poser ;
   - outils prévus et indisponibles ;
-  - par demande (règle de Cantin du 17/12, CLAUDE.md « Humain ou banc ») : ce que les bancs prouvent (critères AUTO et INTÉGRATION, ids, mutants pour les règles importantes), ce qui demande vraiment un humain (HUMAIN, CRITIQUE), comment provoquer la situation tout de suite (préparation du mode TESTS, commande admin ou crochet), le parcours existant qui la reçoit ; puis, seulement s'il reste de l'humain, la fiche en six rubriques (Préparer · Faire · Observer · Problème si · Déjà vérifié auto · Durée).
+  - par demande (CLAUDE.md « Tests et sortie ») : le risque pour le joueur et sa priorité (P0, P1, P2), ce que les bancs prouvent (ids, mutant pour un cas à fort enjeu), ce qui demande vraiment un humain, comment provoquer la situation tout de suite (commande admin, `ForceNextUnbox`, `/bubble`, crochet `…Test`), le parcours qui la reçoit ; puis, seulement s'il reste de l'humain, la fiche courte (Préparer · Faire · Observer · Problème si · Déjà vérifié auto · Durée).
 - Réponse au chef, 4 lignes : `FAIT` | `FAIT AVEC RÉSERVES` | `BESOIN DE CONTEXTE` | `BLOQUÉ` ; commits ; dossier du lancement ; une question au plus.
 
 ## Lots (qui touche quoi)

@@ -18,7 +18,7 @@ Outils : `tools/ironix/bancs/lanceur/` (`bancs.sh`, `suite.sh`, `recu.pl`, `resu
 - Suite lancée pendant une fusion ou sous charge : les délais s'enchaînent (13 rouges d'a171 le 05/12 étaient des délais). Relancer seul, au calme.
 - Environ 80 scripts de bancs appellent un `coupe.sh` qui remet des interrupteurs à leur valeur d'avant la sortie : vert ne veut pas dire « vert en config PROD » (a27 « prod » ne passe que grâce à lui). Braquage, nuit, tuto, événements : ne pas conclure « marche en PROD » sans un passage sans `coupe.sh`.
 - Un banc vert peut laisser passer le défaut (attribut posé mais jamais lu, faux Roblox trop simple, montant recalculé avec la formule du code) : pour un bug, le banc doit d'abord rougir sur le symptôme.
-- Banc qui dispense Cantin d'un critère de test (règle du 17/12, CLAUDE.md « Humain ou banc ») : vrai code, attentes indépendantes, cas limites et refus serveur, reçu SUCCES sur l'arbre `src` du commit, assertion qui nomme ce critère ; règle importante (argent, dégâts, probabilités, accès) : mutant dans une copie temporaire qui le fait rougir, sortie gardée dans le rapport. Forcer un événement prouve son comportement une fois déclenché, pas sa fréquence : la fréquence a son banc à part.
+- Banc qui dispense Cantin d'un critère de test (CLAUDE.md « Tests et sortie ») : vrai code, attentes indépendantes, cas limites et refus serveur, reçu SUCCES sur l'arbre `src` du commit, assertion qui nomme ce critère ; règle importante (argent, dégâts, probabilités, accès) : mutant dans une copie temporaire qui le fait rougir, sortie gardée dans le rapport. Forcer un événement prouve son comportement une fois déclenché, pas sa fréquence : la fréquence a son banc à part.
 - Typecheck « 0 erreur » sans les 27 de l'ancien solveur = rien vérifié (12/12). Ne pas l'analyser sur `C:\StealAShop` même (même disque : faux « Unknown require ») : copies de `src` dans le scratchpad.
 - Jamais de `find /` sous Git Bash (il parcourt /proc et survit au `TaskStop`) ; après un arrêt, vérifier qu'aucun `luau.exe` ni `find.exe` ne tourne.
 - Banc lancé directement (`bash <script> <dépôt>`) : il ne reçoit pas la préparation du lanceur (faux luau.exe de a265 `etape.pl`, a412, skiptuto…) et peut rougir à tort (tutov3, a107, a169, a467 le 14/12). Pour juger un rouge, toujours `bancs.sh lancer` ; un agent qui n'a pas le droit au lanceur le dit dans son rapport au lieu de conclure « rouge ancien ».
@@ -26,7 +26,7 @@ Outils : `tools/ironix/bancs/lanceur/` (`bancs.sh`, `suite.sh`, `recu.pl`, `resu
 
 ## L'essentiel
 
-1. Un agent lance ses **bancs ciblés** (ceux qu'il touche) et le typecheck. La **suite complète** se lance une seule fois, par le chef, au calme, après les fusions.
+1. Un agent lance ses **bancs ciblés** (ceux qu'il touche) et le typecheck. La **suite complète** se lance seulement pour une version candidate importante, un changement transversal ou une publication qui l'exige (Cantin 17/12, CLAUDE.md « Tests et sortie »), par le chef, au calme ; sinon, les bancs du changement et de ses dépendances.
 2. Un banc n'est vert que si la ligne « Validation » dit OUI **pour l'arbre du commit** testé.
 3. Rouge sur un banc existant : jamais l'affaiblir. Lire le verdict (ci-dessous), puis agir.
 4. Arrêter par `bancs.sh arreter` / `suite.sh arreter`, jamais `TaskStop` seul (il laisse luau.exe et jetons).
