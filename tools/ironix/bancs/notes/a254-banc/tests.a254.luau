@@ -146,6 +146,8 @@ do
 			`A4c « {first and first.args[1]} » / « {first and first.args[2]} »`)
 		check(first ~= nil and first.args[3] == "UI_Icon_DP_ServerLuck8|UI_Icon_DP_Luck3", "A4d icône du produit puis repli")
 		check(second ~= nil and second.args[2] == "Starts after the current ×8 · 15 min" and second.args[3] == "UI_Icon_DP_Luck3", "A4e en file : detail et icône")
+		-- Cantin 17/12 : l'annonce de la chance du serveur reste 5 s à l'écran (Config/Announce.ServerLuckHold).
+		check(first ~= nil and first.args[5] == 5 and second ~= nil and second.args[5] == 5, `A4f durée envoyée 5 s ({first and tostring(first.args[5])})`)
 	end
 end
 check(logCount("tick :", "WARN", "server") == 0, "aucune erreur du tick")

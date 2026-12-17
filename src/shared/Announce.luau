@@ -176,7 +176,8 @@ function Announce.serverLuck(buyer: Player, multiplier: number, minutes: number,
 		then fill(Settings.ServerLuckQueuedDetail, { current = `×{running}`, length = length })
 		else fill(Settings.ServerLuckDetail, { length = length })
 	local icons = if icon then `{icon}|{Settings.ServerLuckIcon}` else Settings.ServerLuckIcon
-	Announce.send(message, detail, icons, plain)
+	-- Cantin 17/12 : cette annonce reste Settings.ServerLuckHold s (5) ; absent (ancien Config) : Hold, comme avant.
+	Announce.send(message, detail, icons, plain, nil, (Settings :: any).ServerLuckHold)
 end
 
 -- a475 (L-372) : annonces de valeur allumées (Features.ValueAnnounce partout, ou ValueAnnounceDev dans le jeu DEV,

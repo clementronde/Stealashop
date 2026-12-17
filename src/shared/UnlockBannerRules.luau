@@ -11,7 +11,8 @@
 --       premier article de `list` (ordre Order) ni possédé, ni retiré, ni gratuit.
 --   Rules.BestAffordable(list, owned, cash) -> Entry?
 --       Cantin 17/12 (Features.BannerBestPick) : dernier article de `list` (Order le plus grand) ni possédé, ni retiré, ni
---       gratuit, que `cash` paie ; nil si aucun.
+--       gratuit, que `cash` paie, et meilleur que le meilleur déjà possédé (Order plus grand : « ça ne sert à rien de
+--       proposer quelque chose de plus nul que ce qu'on a déjà ») ; nil si aucun.
 --   Rules.Pick(input) -> Candidate?
 --       article à montrer : l'arme, puis l'amélioration du tapis, puis le trail (UI-018 v4 : la zone, puis l'arme,
 --       l'amélioration et le trail ; la zone n'est pas un bandeau Unlock) ; seulement si l'argent le paie et s'il n'a pas
@@ -71,9 +72,15 @@ function Rules.NextUnowned(list: { Entry }, owned: { [string]: boolean }): Entry
 end
 
 function Rules.BestAffordable(list: { Entry }, owned: { [string]: boolean }, cash: number): Entry?
+	local floor = -math.huge -- Order du meilleur article déjà possédé
+	for _, entry in list do
+		if owned[entry.Id] and entry.Order > floor then
+			floor = entry.Order
+		end
+	end
 	local best: Entry? = nil
 	for _, entry in list do
-		if not owned[entry.Id] and entry.Retired ~= true and entry.Price > 0 and entry.Price <= cash then
+		if not owned[entry.Id] and entry.Retired ~= true and entry.Price > 0 and entry.Price <= cash and entry.Order > floor then
 			if best == nil or entry.Order > (best :: Entry).Order then
 				best = entry
 			end

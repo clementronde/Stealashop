@@ -184,11 +184,14 @@ local function number(attribute: string): number
 	return if type(value) == "number" and value == value then value else 0
 end
 
--- Cantin 17/12 (BEST, lu à chaque contrôle) : la dernière entrée que l'argent paie ; aucune payable, ou coupé : la
--- suivante non possédée, comme avant (Rules.Pick ne la montre que si l'argent la paie).
+-- Cantin 17/12 (BEST, lu à chaque contrôle) : la dernière entrée que l'argent paie, meilleure que la meilleure déjà
+-- possédée ; aucune : rien (plus de repli sur une moins bonne). Coupé : la suivante non possédée, comme avant
+-- (Rules.Pick ne la montre que si l'argent la paie).
 local function chosen(list: { Rules.Entry }, owned: { [string]: boolean }): Rules.Entry?
-	local best = if LiveFeatures.On(BEST) then Rules.BestAffordable(list, owned, number(CASH)) else nil
-	return best or Rules.NextUnowned(list, owned)
+	if LiveFeatures.On(BEST) then
+		return Rules.BestAffordable(list, owned, number(CASH))
+	end
+	return Rules.NextUnowned(list, owned)
 end
 
 local function nextWeapon(): Rules.Entry?

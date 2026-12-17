@@ -632,6 +632,16 @@ do
 	tick()
 	local wantTrail = if not BEST then (if Cos.Trails21 then "Sweat" else "Dust") elseif Cos.Trails21 then "Foam" else "Dust"
 	check(bt.banner.Attributes.Kind == "Trail" and bt.banner.Attributes.ItemId == wantTrail, `2f : 1 000 $, toutes les armes → trail {wantTrail} (reçu {tostring(bt.banner.Attributes.ItemId)})`)
+	-- 2g. Cantin 17/12 : la meilleure arme (Magma Hammer) et le meilleur trail déjà possédés, 1 000 $ : rien n'est proposé
+	-- (Plunger ou Sweat seraient moins bons) ; coupé (nobest) : la suivante non possédée, comme avant.
+	local topTrail = if Cos.Trails21 then "BlackHole" else "Hyperspace"
+	local bg = bannerWorld({ attributes = { Cash = 1_000, OwnedTools = "Fists,MagmaHammer", OwnedCosmetics = topTrail, TreadmillLevel = 0 } })
+	tick()
+	if BEST then
+		check(bg.banner.Visible == false, `2g : meilleure arme et meilleur trail possédés → aucun bandeau (reçu {tostring(bg.banner.Visible and bg.banner.Attributes.ItemId)})`)
+	else
+		check(bg.banner.Visible == true and bg.banner.Attributes.ItemId == "Plunger", `2g {PASS} : Plunger proposée, comme avant (reçu {tostring(bg.banner.Attributes.ItemId)})`)
+	end
 end
 
 do

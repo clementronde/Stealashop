@@ -61,6 +61,7 @@ local Announce = {
 	ServerLuckText = "{buyer} gave the whole server {luck}!", -- V0
 	ServerLuckDetail = "Rarer boxes for everyone · {length}", -- V0 (exemple de Clément)
 	ServerLuckQueuedDetail = "Starts after the current {current} · {length}", -- V0
+	ServerLuckHold = 5, -- Cantin 17/12 : s à l'écran pour l'achat de la chance du serveur (« au minimum 5 secondes ») ; avant : Hold
 	ServerLuckIcon = "UI_Icon_DP_Luck3", -- repli si l'icône du produit n'est pas livrée (L-240 point 2)
 
 	-- 5. a475 (L-372, Clément 25/11) : objets de grande valeur (Features.ValueAnnounce ou ValueAnnounceDev ;
