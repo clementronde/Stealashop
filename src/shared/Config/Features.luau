@@ -4406,6 +4406,14 @@ local Features = {
 	StoreSmash = false,
 	-- Cantin 17/12 soir : coupé aussi dans le jeu DEV (version candidate) jusqu'après la publication du DEV de référence.
 	StoreSmashDev = false,
+	-- Lot TENU-INFOS (Cantin 17/12 soir : « pour les objets tenus en main, il faudrait qu'on voie leur nom, leur poids, leur
+	-- mutation et leur prix, comme quand ils sont posés ») : l'objet tenu porte le BB_Item de Clément d'un objet exposé (nom,
+	-- rareté, $/s, ligne Mutation, poids ; DisplayService.BuildFloorItem), vu par tous ; BB_HeldIncome se cache pour lui (pas
+	-- deux « $/s »), sauf tant que l'objet est sous antivol (BB_AntiTheft le remplace, comme au sol). Visuel seulement ;
+	-- PROD après banc vert et accord de Cantin. false = comme avant (BB_HeldIncome seul).
+	HeldItemInfo = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HeldItemInfoDev = true,
 }
 
 export type Features = typeof(Features)

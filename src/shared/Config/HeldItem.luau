@@ -103,6 +103,11 @@ local HeldItem = {
 	-- Allumé, la boîte de l'objet ignore aussi ses pièces invisibles (Transparency = 1 : socle, zone de clic…), sauf si
 	-- toutes le sont. Gros objets inchangés (LargeBelowHand, LargeCenterShift, Forward).
 	HandGrip = Features.HeldItemHandGrip == true or (Features.HeldItemHandGripDev == true and ProductIds.IsDev == true),
+	-- Cantin 17/12 soir (Features.HeldItemInfo partout, HeldItemInfoDev dans le jeu DEV) : l'objet tenu porte BB_Item (nom,
+	-- rareté, $/s, mutation, poids) comme un objet exposé (HeldItemService) et HeldIncomeController cache BB_HeldIncome pour
+	-- lui, sauf sous antivol. Coupé : pas de BB_Item en main, BB_HeldIncome seul (comme avant).
+	Info = Features.HeldItemInfo == true or (Features.HeldItemInfoDev == true and ProductIds.IsDev == true),
+	ItemBillboard = "BB_Item", -- billboard de Clément posé par DisplayService (contrat UI 2.2)
 	-- Hauteur de la main dans l'objet, en part de sa hauteur depuis son bas (0 = bas, 0,5 = milieu).
 	GripHeight = 0.2, -- V0 proposé (Cantin 28/11 : « vers 20 % de la hauteur »), absent du doc
 	-- Profondeur de la main dans l'objet, en part de sa profondeur depuis sa face arrière (0 = face arrière, 0,5 = centre).

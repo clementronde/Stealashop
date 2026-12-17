@@ -15,7 +15,8 @@
 --   - le Tool : un modèle construit par DisplayService.BuildFloorItem (le même que sur un présentoir : copie
 --     d'ITM_ ou bloc V0, Model:ScaleTo de la mutation, halo de rareté RarityHalo, attributs ItemId,
 --     MutationSize, MutationEffect…), nommé HeldItem, tag de code CarriedItem (MutationFxController y montre
---     l'effet de la mutation, comme sur un objet porté), sans BB_Item. Ses pièces sont désancrées, sans
+--     l'effet de la mutation, comme sur un objet porté), sans BB_Item (Cantin 17/12, HeldItem.Info : avec le BB_Item d'un
+--     objet exposé, nom, rareté, $/s, mutation et poids, vu par tous). Ses pièces sont désancrées, sans
 --     collision, ni contact, ni requête, sans masse, et soudées à une poignée invisible Handle au centre de
 --     la boîte de l'objet. Tool.Grip suit Config/HeldItem (petit objet au bout de la main, gros objet tenu
 --     par-dessous, centré devant le corps). Attribut HeldItemUid du Tool = son uid ; attribut HeldItem du
@@ -69,7 +70,8 @@ type ItemEntry = ProfileTypes.Item
 
 -- Ce que ce service utilise de DisplayService (chargé au premier appel : pas de require croisé au chargement).
 type DisplayApi = {
-	BuildFloorItem: (ownerUserId: number, pivot: CFrame, itemUid: string, entry: ItemEntry, held: boolean?) -> Model?, -- held : Cantin 29/11 (bug 1)
+	-- held : Cantin 29/11 (bug 1) ; label : Cantin 17/12 (HeldItem.Info, BB_Item sur l'objet tenu)
+	BuildFloorItem: (ownerUserId: number, pivot: CFrame, itemUid: string, entry: ItemEntry, held: boolean?, label: boolean?) -> Model?,
 	IsHeld: (player: Player, itemUid: string) -> boolean,
 	RaritySizeEverywhere: (() -> boolean)?, -- a496 (absent dans les bancs plus anciens : comme avant)
 }
@@ -303,8 +305,10 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 		return nil
 	end
 	-- Cantin 29/11 (bug 1, Config/Weight.HugeSize) : `held` = true, la taille du porté (au plus Weight.CarryMaxScale).
-	local model = if WeightConfig.HugeSize
-		then api.BuildFloorItem(player.UserId, buildPivot(player), uid, entry, true)
+	-- Cantin 17/12 (HeldItem.Info) : avec le BB_Item d'un objet exposé (nom, rareté, $/s, mutation, poids), vu par tous.
+	local model = if HeldItem.Info
+		then api.BuildFloorItem(player.UserId, buildPivot(player), uid, entry, WeightConfig.HugeSize == true, true)
+		elseif WeightConfig.HugeSize then api.BuildFloorItem(player.UserId, buildPivot(player), uid, entry, true)
 		else api.BuildFloorItem(player.UserId, buildPivot(player), uid, entry)
 	if model == nil then
 		return nil
