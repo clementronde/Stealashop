@@ -392,6 +392,7 @@ type Scene = {
 	hostFix: boolean, -- lot A, F-013 / F-011 : Features.RevealHostFix1612, lu au début de la scène
 	device: boolean?, -- lot A, F-018 : appareil faible, lu une fois au début de la scène (nil : coupé, lu en direct)
 	direct: boolean, -- L-941 : ouverture du tuto (Features.TutorialDirectRoll, lu au début de la scène) : tout de suite au défilement
+	tutorial: boolean, -- L-953 suite : ouverture du tuto de l'ouvreur jouée par le film V29 (Features.UnboxV29Tutorial)
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -527,6 +528,20 @@ local function directOn(payload: Payload, handed: Handed?): boolean
 		end
 		local features = require(Config:WaitForChild("Features")) :: any
 		return features.TutorialDirectRoll == true or (features.TutorialDirectRollDev == true and isDevGame())
+	end)
+	return ok and on == true
+end
+-- L-953 suite (Cantin 17/12 tard ; Features.UnboxV29Tutorial / UnboxV29TutorialDev, lu avec UnboxV29 au début de chaque
+-- scène) : ouverture d'un colis pendant le tuto de l'ouvreur (attribut TutorialStep > 0), chez lui seulement : le film V29
+-- à la place de l'ancienne ouverture du tuto (défilement direct ou v22b ; beginV22). Jamais une scène de crochetage ni
+-- celle qui la suit (comme aujourd'hui). Hors tuto, spectateur ou coupé : faux, comme avant.
+local function tutorialFilmOn(payload: Payload, handed: Handed?): boolean
+	if CinemaV29Scene == nil or payload.Opener ~= localPlayer or payload.Pick or handed ~= nil then
+		return false
+	end
+	local ok, on = pcall(function(): boolean
+		local step = localPlayer:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+		return type(step) == "number" and step > 0 and CinemaV29Scene.TutorialEnabled() == true
 	end)
 	return ok and on == true
 end
@@ -2685,7 +2700,8 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	local payload = scene.payload
 	local store = scene.store
 	local loose = store == nil and Everywhere ~= nil and Everywhere.Loose(payload.ShopId) and Everywhere.Enabled()
-	if CinemaV22Scene == nil or Unbox == nil or UnboxPlan == nil or not scene.opener or scene.pick or payload.Plan == nil or (store == nil and not loose) or scene.direct then
+	-- L-953 suite : une ouverture du tuto jouée par le film V29 passe ici même avec le défilement direct (scene.direct).
+	if CinemaV22Scene == nil or Unbox == nil or UnboxPlan == nil or not scene.opener or scene.pick or payload.Plan == nil or (store == nil and not loose) or (scene.direct and not scene.tutorial) then
 		return
 	end
 	local okOn, on = pcall(CinemaV22Scene.Enabled)
@@ -2745,6 +2761,9 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 			sayOnce(`v29:{tostring(why or options)}`, `film V29 impossible ({tostring(why or options)}) : la cinématique v22b`)
 			okOptions, options, why = false, nil, nil
 		end
+	end
+	if options == nil and scene.direct then
+		return -- L-953 suite : film V29 du tuto impossible : le défilement direct du tuto, comme avant
 	end
 	if options == nil then
 		okOptions, options, why = pcall(CinemaV22Scene.Options, {
@@ -2909,6 +2928,7 @@ local function begin(payload: Payload)
 		hostFix = hostFixOn(), -- lot A, F-013 / F-011
 		device = if deviceOn() then lowEndNow() else nil, -- lot A, F-018
 		direct = directOn(payload, handed), -- L-941
+		tutorial = tutorialFilmOn(payload, handed), -- L-953 suite
 	}
 	if scene.device ~= nil and (IS_STUDIO or isDevGame()) then
 		local fps = if lastDt > 0 then math.floor(1 / lastDt + 0.5) else 0

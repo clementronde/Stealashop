@@ -109,6 +109,11 @@ function CinemaV29Scene.Enabled(): boolean
 	return featureOn("UnboxV29")
 end
 
+-- L-953 suite (Features.UnboxV29Tutorial / UnboxV29TutorialDev, lu avec UnboxV29) : le film aussi dans le tuto.
+function CinemaV29Scene.TutorialEnabled(): boolean
+	return featureOn("UnboxV29") and featureOn("UnboxV29Tutorial")
+end
+
 -- Réglage SOUND EFFECTS du joueur (attribut du Player, de 0 à 1) ; absent ou illisible : 1.
 local function sfxVolume(): number
 	local ok, value = pcall(function(): any

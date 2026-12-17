@@ -4489,6 +4489,15 @@ local Features = {
 	-- false = comme avant.
 	ItemLabelScale = false,
 	ItemLabelScaleDev = true,
+	-- L-953 suite (Cantin 17/12 tard : « tu vas remplacer l'ancienne ouverture par la nouvelle dans le tuto, mais seulement dans
+	-- le tuto ») : chez l'ouvreur dont le tuto est en cours (attribut TutorialStep > 0), le film V29 de Clément à la place de
+	-- l'ancienne ouverture du tuto (défilement direct TutorialDirectRoll, ou v22b), avec le résultat du serveur (l'objet du tuto,
+	-- son poids, la cote du plan). RevealController (tutorialFilmOn, beginV22) et ShelfOpen/CinemaV29Scene.TutorialEnabled.
+	-- Lu avec UnboxV29 (les deux allumés), au début de chaque ouverture. Spectateurs, crochetage, camions, fourgons, Fortune
+	-- Vault : inchangés ; film impossible : l'ancienne ouverture du tuto. Première minute du joueur : PROD seulement après un
+	-- test humain (C2). false = comme avant.
+	UnboxV29Tutorial = false,
+	UnboxV29TutorialDev = true,
 }
 
 export type Features = typeof(Features)
