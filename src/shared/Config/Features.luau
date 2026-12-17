@@ -4553,7 +4553,7 @@ local Features = {
 	-- contact des vrais maillages (Shared/StoreSmash/PanneauxZ4, données générées Shared/StoreSmash/SurfacesZ4, hors dépôt :
 	-- tools/ironix/casse-z4). Données absentes ou incomplètes, ou false : la casse R2 (ces coques restent entières jusqu'à
 	-- l'effondrement). Ne joue que si StoreSmash est allumé.
-	StoreSmashZ4 = false,
+	StoreSmashZ4 = true, -- 17/12 tard : allumé aussi pour la PROD (plus de différence DEV / PROD ; données SurfacesZ4 hors dépôt, sans elles : rendu R2)
 	StoreSmashZ4Dev = true,
 }
 
