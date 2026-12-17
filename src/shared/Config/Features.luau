@@ -2538,17 +2538,17 @@ local Features = {
 	LockTimeLeftDev = true,
 	-- L-786 point 2 (Clément) : l'onglet Tabs.TrailsTab de la boutique de trails est masqué à l'exécution quand les auras
 	-- sont retirées (un seul onglet, Visible seulement, StarterGui inchangé). false = onglet visible, comme avant.
-	TrailShopOneTab = false,
+	TrailShopOneTab = true,
 	TrailShopOneTabDev = true,
 	-- L-793 (Clément, 12/12) : classements de vitesse et d'argent jusqu'au top 100 (Config/Leaderboard.Rows 10 -> 100) ; les
 	-- panneaux dont List est une ScrollingFrame montrent les 100, les autres gardent 10 lignes. Éteint en PROD (décision C2) ;
 	-- false = 10 lignes, comme avant.
-	LeaderboardTop100 = false,
+	LeaderboardTop100 = true,
 	LeaderboardTop100Dev = true,
 	-- L-794 (Clément, 12/12) : le son des billets monte d'un cran à chaque plaque prise d'affilée (Config/CashFlash.PitchRamp),
 	-- plafond, retour au ton de base après une pause. Éteint en PROD tant que Clément n'a pas testé ; false = son de plaque
 	-- comme avant (hauteur 1 ± PitchJitter).
-	CashPadPitchRamp = false,
+	CashPadPitchRamp = true,
 	CashPadPitchRampDev = true,
 	-- L-809 (Clément, 12/12 : « retirer le tic fort du tapis de course et laisser seulement le tic faible du ×4 / ×2 ») :
 	-- le son Train_Gain des gains du tapis (Config/TreadmillFX GainPops.Sound et Rhythm.Sound), mis à Volume 0 par Clément
@@ -2574,7 +2574,7 @@ local Features = {
 	-- comme StatsService), joueur encore dedans ou déjà sorti ; dehors, rien ne change (Guard/StoreSpeed.Match,
 	-- GuardService._StoreCap). Lu à chaque pas (rallumable sans republier). Éteint en PROD (décision C2) ; false = comme
 	-- avant, exactement.
-	GuardStoreSpeedMatch = false,
+	GuardStoreSpeedMatch = true,
 	-- L-795 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardStoreSpeedMatchDev = true,
 	-- L-789 (retour de Clément du 12/12 sur L-781, accord de Cantin) : à l'ouverture d'un colis, c'est la caisse qui
@@ -2664,13 +2664,13 @@ local Features = {
 	-- à la fin du tuto. Et personne ne braque sa boutique (TutorialService.IsActive de la victime) : coups sur sa porte,
 	-- prises au présentoir et au sol refusés, avec « This player is still in the tutorial! » (PvPService). Lu à chaque
 	-- coup, prise ou changement d'étape. false = comme avant.
-	TutorialSafe = false,
+	TutorialSafe = true,
 	-- L-824 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialSafeDev = true,
 	-- L-824 point 3 (Clément, 12/12 : les joueurs croient que la batte casse les vitres) : un coup de batte dans le vide
 	-- devant la vitrine intacte d'un magasin PNJ affiche « Use your tool to break windows! » (Bat.Messages.UseTool), au
 	-- plus une fois toutes les Bat.GlassHintInterval s (BatService). Ni dégâts ni arme changés. false = comme avant.
-	BatGlassHint = false,
+	BatGlassHint = true,
 	-- L-824 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BatGlassHintDev = true,
 	-- L-821 (Clément, 12/12 ; V0 du chef 13/12) : un nouveau joueur quitte au tuto, sur le tapis (étape 6), devant des offres
@@ -2680,13 +2680,13 @@ local Features = {
 	-- hub (ExclusiveShowcaseController). Elles reviennent à la fin du tuto ; le bouton de la boutique Robux du menu reste, et
 	-- le serveur ne change rien pour un achat demandé par le joueur. Lu à chaque usage (Monetization.TutorialNoPaidOffers).
 	-- Éteint en PROD (décision C2) ; false = comme avant.
-	TutorialNoPaidOffers = false,
+	TutorialNoPaidOffers = true,
 	-- L-821 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialNoPaidOffersDev = true,
 	-- L-821 : à la fin de l'étape 6 du tuto (le tapis), une petite fête « +X Speed! » avec la Speed gagnée pendant l'étape
 	-- (GainController, BB_Gain et pulsation du compteur existants, aucun visuel neuf). Lu à chaque fin d'étape. Éteint en PROD
 	-- (décision C2) ; false = rien, comme avant.
-	TutorialTrainCheer = false,
+	TutorialTrainCheer = true,
 	-- L-821 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialTrainCheerDev = true,
 	-- L-827 (Clément, 12/12) : aux étapes 1 et 2 du tuto, un repère « SMASH! » rebondit sur la vitrine visée par la flèche
@@ -2699,7 +2699,7 @@ local Features = {
 	-- poser au sol de sa boutique), anneau qui pulse à l'endroit où le poser et, dans sa boutique, grosse invite « Put it down
 	-- to unlock it! » avec le vrai geste (TutorialGuideController, Config/Tutorial.PlaceGuide). Lu à chaque passe. Éteint en
 	-- PROD (décision C2) ; false = rien, comme avant.
-	TutorialPlaceGuide = false,
+	TutorialPlaceGuide = true,
 	-- L-826 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialPlaceGuideDev = true,
 	-- Cantin, 13/12 (« la carte zZz Sleeping Guards, il faudrait que ça soit disponible ») : boost Robux « Sleeping Guards
@@ -2716,7 +2716,7 @@ local Features = {
 	-- descente (ClientMotionController.place), au lieu de Model:PivotTo qui décale une pièce arrivée en route (streaming,
 	-- NightTeleportHome). Seulement avec NightWallClientMotion. Lu au démarrage du client. Éteint en PROD (décision C2) ;
 	-- false = rien, comme avant.
-	NightWallClientSync = false,
+	NightWallClientSync = true,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	NightWallClientSyncDev = true,
 	-- Cantin (13/12 : « un texte qui apparaît pour l'armored van […] sauf qu'il n'apparaît pas ») : l'annonce « The armored
@@ -2724,7 +2724,7 @@ local Features = {
 	-- (ArmoredVanService.LeavesOnTime) ; avant, elle partait aussi quand le fourgon devait attendre le jour suivant (fin du
 	-- jour, nuit, alerte, camion), soit environ un départ sur deux. Départs et règles inchangés. Lu au démarrage du serveur.
 	-- Éteint en PROD (décision C2) ; false = annonce à chaque départ, comme avant.
-	ArmoredVanSpawnFix = false,
+	ArmoredVanSpawnFix = true,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ArmoredVanSpawnFixDev = true,
 	-- Audit 13/12 (EV2, effet de bord de f3db0ddf) : le camion et le fourgon lancés par l'admin en ligne suivent les règles des
@@ -2738,7 +2738,7 @@ local Features = {
 	-- l'inventaire et la boutique d'armes qu'au prochain achat ou à la reconnexion (IndexService.grantItem n'appelait pas
 	-- ShopService.RefreshPlayer, comme le font RewardService et MonetizationService). Allumé : l'attribut OwnedTools est
 	-- republié tout de suite après le don. Éteint en PROD (décision C2) ; false = comme avant.
-	IndexToolRefresh = false,
+	IndexToolRefresh = true,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	IndexToolRefreshDev = true,
 	-- Audit 13/12 n° 8 (Cantin « fais tout ») : frappé à la batte puis attrapé par un vigile, ou l'inverse, le joueur ne
@@ -2746,20 +2746,20 @@ local Features = {
 	-- déjà au sol dans celui de la batte ou de la vitre (la capture garde étourdissement, objet, scène et poussée de secours),
 	-- et BatService.busyReason refuse une cible encore au sol après une capture (CatchRagdoll.IsDown). Lu à chaque capture
 	-- et à chaque coup de batte. Éteint en PROD (décision C2) ; false = les deux ragdolls l'un sur l'autre, comme avant.
-	RagdollStateFix = false,
+	RagdollStateFix = true,
 	-- Audit 13/12 n° 8 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RagdollStateFixDev = true,
 	-- Cantin 13/12 (audit, inventaire I2x ; L-770 1a « écran vide ») : l'état de l'inventaire n'est envoyé au propriétaire que
 	-- s'il change (InventoryService) et, si le client avait manqué le premier envoi, rien ne le lui renvoyait. Allumé : le
 	-- client demande une fois, au démarrage, l'état courant (remote InventoryStateAsk) et le serveur le lui renvoie une
 	-- fois par session. N'agit qu'avec OwnerInventoryState. Éteint en PROD (décision C2) ; false = comme avant.
-	InventoryStateResend = false,
+	InventoryStateResend = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	InventoryStateResendDev = true,
 	-- Audit 13/12 n° 7 (décision de Cantin) : le propriétaire d'une boutique peut frapper à la batte un joueur encore dans son
 	-- tuto quand il se défend (BatService : usages Defend, son voleur, et Intruder, intrus de sa boutique). Thief et Box : la
 	-- cible en tuto reste protégée. Lu à chaque coup. Éteint en PROD (décision C2) ; false = toute cible en tuto refusée, comme avant.
-	TutorialDefendAllowed = false,
+	TutorialDefendAllowed = true,
 	-- Audit 13/12 n° 7 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialDefendAllowedDev = true,
 	-- Cantin 13/12 (audit, récompenses E9) : une erreur pendant le don d'une récompense de quête notait la quête réclamée sans
@@ -2771,13 +2771,13 @@ local Features = {
 	-- Cantin 13/12 (audit, sécurité X2) : ClaimGroupGift relisait le groupe à chaque clic (jusqu'à 360 lectures par minute).
 	-- Allumé : un CLAIM refusé (pas membre) garde sa réponse 10 s, les clics suivants reçoivent le même message sans lecture
 	-- (un joueur qui rejoint le groupe attend au plus 10 s). Éteint en PROD (décision C2) ; false = une lecture par clic.
-	GroupGiftClaimCache = false,
+	GroupGiftClaimCache = true,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GroupGiftClaimCacheDev = true,
 	-- Cantin 13/12 (audit, événements EV7) : si l'abonnement MessagingService échoue au démarrage (AdminAnnounceService,
 	-- CrossServerAnnounce), le serveur ne recevait plus d'annonce jusqu'à sa fermeture. Allumé : l'abonnement est relancé toutes
 	-- les 60 s jusqu'à ce qu'il passe. Éteint en PROD (décision C2) ; false = comme avant.
-	AnnounceResubscribe = false,
+	AnnounceResubscribe = true,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AnnounceResubscribeDev = true,
 	-- Audit 13/12 (X1, sécurité) : un non-admin qui envoie des commandes d'admin en rafale remplissait le journal AdminLog_v1
@@ -2805,7 +2805,7 @@ local Features = {
 	-- d'exposé : « Step on the green pad to collect! » sans flèche ni plaque, l'objet resté au sol oublié. Allumé : quand
 	-- l'argent manque et que rien n'est exposé, l'étape 7 reprend le guidage de l'étape 5 (TakeUnlocked, DisplayUnlocked,
 	-- PlaceItem). Éteint en PROD (décision C2) ; false = comme avant.
-	TutorialStep7Guide = false,
+	TutorialStep7Guide = true,
 	-- Cantin 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialStep7GuideDev = true,
 	-- Cantin 13/12 (audit tuto, T5) : « Sneak into the store! » visait un magasin ouvert par un autre joueur dont le chrono
@@ -2862,7 +2862,7 @@ local Features = {
 	-- était refusé (« Easy there, greedy! ») sur toutes les autres vitrines PNJ tant que l'autre restait dedans. Lu à chaque
 	-- coup sur une vitrine PNJ (StoreHeistService.otherHeist) et à chaque pas (Heist/HeistStores.Ids, ce que sait le client).
 	-- Éteint en PROD (décision C2) ; false = comme avant.
-	HeistGreedyFix = false,
+	HeistGreedyFix = true,
 	-- Audit 13/12 n° 9 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HeistGreedyFixDev = true,
 	-- Audit 13/12 n° 10 (inventaire plein) : un colis (rayon PNJ, ou rayon d'événement : camion, fourgon, Fortune Tower) ne
@@ -2878,7 +2878,7 @@ local Features = {
 	-- l'attribut Income, remis au plus une fois par seconde, par le facteur du moment lu en direct. Allumé : le revenu affiché
 	-- est recalculé au même instant que ce facteur (LeaderboardService.recordIncome, lu à chaque calcul du record). Les
 	-- records déjà gonflés restent (décision de Cantin). Éteint en PROD (décision C2) ; false = l'attribut, comme avant.
-	LeaderboardIncomeNow = false,
+	LeaderboardIncomeNow = true,
 	-- Audit 13/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LeaderboardIncomeNowDev = true,
 	-- Cantin 13/12 (décision n° 1 de l'audit, sa règle du 02/12 « un cadeau ne fait jamais monter ») : la roue et les quêtes
@@ -2978,13 +2978,13 @@ local Features = {
 	-- L-828 point 2 (Cantin, 14/12) : un joueur qui passe sous le sol de la map (Config/AntiCheat.FallMinY - FallMargin) est
 	-- remis à son dernier point au sol, vivant, avec ce qu'il porte, une ligne du journal serveur par chute (AntiCheatService ;
 	-- suppose Features.AntiCheat). false = exactement comme avant. Éteint en PROD (règle C2) ; allumé dans le DEV.
-	FallSafetyNet = false,
+	FallSafetyNet = true,
 	FallSafetyNetDev = true,
 	-- Clément 12/12, accepté par Cantin le 14/12 (L-816 : « ça sert à rien, ça gâche ») : à l'encaissement d'une plaque de sa
 	-- boutique, le gros « +$X » (BB_Gain) qui s'accumule au milieu de l'écran n'est plus créé (GainController.cashGain). Le
 	-- compteur qui défile et son sursaut, les billets et le son de la plaque (L-794) restent. Lu à chaque encaissement. Éteint
 	-- en PROD (décision C2) ; false = le « +$X » comme avant.
-	CollectCashFlyOff = false,
+	CollectCashFlyOff = true,
 	-- Clément 12/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CollectCashFlyOffDev = true,
 	-- L-843 point 2 (Clément, accepté par Cantin le 14/12) : la roue (UI_Wheel) et les récompenses (UI_Rewards), ouvertes
@@ -2992,7 +2992,7 @@ local Features = {
 	-- Config/Hub.ExitMargin), comme le pawn shop et la boutique de trails (WheelController, RewardsController). Ouvertes
 	-- ailleurs (bouton du HUD loin de la zone) : rien ne change. Lu à l'ouverture. Éteint en PROD (décision C2) ; false = les
 	-- écrans restent ouverts quand on sort de la zone, comme avant.
-	WheelRewardsCloseOnLeave = false,
+	WheelRewardsCloseOnLeave = true,
 	-- L-843 point 2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WheelRewardsCloseOnLeaveDev = true,
 	-- L-860 (Clément 13/12, accepté par Cantin le 14/12 ; avec GroupJoinGift et GroupGiftClaim allumés) : le CLAIM du cadeau du
@@ -3008,13 +3008,13 @@ local Features = {
 	-- serveur le valide (faux ou inconnu : refusé), l'enlève et range « kind » dans l'entrée de Feedback_v1 ; « /feedback »
 	-- l'affiche. Lu au démarrage (FeedbackService, FeedbackController) : pris au prochain serveur. Sans effet si FeedbackBox est
 	-- éteint. Éteint en PROD (décision C2) ; false = texte brut sans préfixe et entrées sans « kind », comme avant.
-	FeedbackKind = false,
+	FeedbackKind = true,
 	-- L-858 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FeedbackKindDev = true,
 	-- L-851 (Clément 13/12, UI-016 v4 validée) : chaque boost (admin abuse, événement live, chance du serveur) = un ruban sans
 	-- fond de 10 s en haut, puis une pastille (icône + ×N) en bas à droite avec sa bulle (EventPillsController) ; le carré
 	-- « SPEED WEEKEND » et la bannière de Clément ne montrent plus que le fourgon. Éteint = la bannière d'aujourd'hui.
-	EventPillsV4 = false,
+	EventPillsV4 = true,
 	-- L-851 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	EventPillsV4Dev = true,
 	-- L-835 (Clément, 12/12, PROD) : l'offre « ×N SPEED » du tapis est dans la colonne de droite du HUD, sous DisplayedButton
@@ -3029,7 +3029,7 @@ local Features = {
 	-- retombant d'un saut ou par le haut, fait monter et courir tout de suite, sans condition de bord ni de hauteur de la bande
 	-- (Shared/TrainingZone.zoneEnter). Seul le propriétaire monte ; la descente volontaire bloque comme avant. Lu à chaque
 	-- contrôle. Éteint en PROD (décision C2) ; false = EntryEdges (côtés et arrière) et le cercle d'L-608, exactement comme avant.
-	TreadmillZoneEnter = false,
+	TreadmillZoneEnter = true,
 	-- L-825 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TreadmillZoneEnterDev = true,
 	-- L-843 point 1 (retours PROD de Clément du 12/12, accord de Cantin du 14/12 ; Reveal/UnboxCinema, RevealController,
@@ -3095,7 +3095,7 @@ local Features = {
 	-- Cantin 14/12 (« un tuto ne doit pas être skip ») : plus de bouton Skip dans le tuto (TutorialController le cache) et le
 	-- remote TutorialSkip est refusé (TutorialService). TutorialSkipInStudio (outil de Studio) ne change pas.
 	-- Éteint en PROD (décision C2, première minute) ; false = comme avant.
-	TutorialNoSkip = false,
+	TutorialNoSkip = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialNoSkipDev = true,
 	-- Cantin 14/12 (« on les voit de trop proche, les gens ne voient même pas la chose ») : le panneau au-dessus de la
@@ -3110,14 +3110,14 @@ local Features = {
 	-- les joueurs et les vigiles traversent ; CanCollide reste vrai (le décor cache toujours le voleur au vigile). Au Start
 	-- puis pour chaque pièce ajoutée sous la map ; lu une fois au Start (pris au prochain serveur). Éteint en PROD
 	-- (décision C2) ; false = rien, ni groupe ni pièce touchée, comme avant.
-	DecorNoCollide = false,
+	DecorNoCollide = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	DecorNoCollideDev = true,
 	-- Cantin 14/12 (« tu fais tout ce qu'il a dit », doc de l'autre IA sur le tuto, sections 01, 12, 13) : mesures du tuto (Services/
 	-- TutorialTelemetry : événements TutoAction et TutoDelay, jalons directs, délais en tranches ; rien d'autre ne change). Appelé
 	-- par le tuto ; coupé = rien envoyé, rien suivi. Lu à chaque appel. Éteint en PROD (décision C2 : allumé après un test et
 	-- l'accord de Cantin) ; false = comme avant.
-	TutorialTelemetry = false,
+	TutorialTelemetry = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialTelemetryDev = true,
 	-- Cantin 14/12 (« tu fais tout ce qu'il a dit », retour de l'autre IA sur le tuto, section 11 « 1 · Nuit », décision 12) :
@@ -3128,7 +3128,7 @@ local Features = {
 	-- NightTeleportHome (téléportation de la tombée de la nuit) ; sans elle, rien à rapatrier. NightCycleService, lu à
 	-- chaque tombée de la nuit, joueur par joueur (Config/LiveFeatures.Hot). Éteint en PROD (décision C2) ; false = renvoi
 	-- de nuit d'avant (objet perdu).
-	TutorialNightRescue = false,
+	TutorialNightRescue = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialNightRescueDev = true,
 	-- Cantin 14/12 (« tu fais tout ce qu'il te dit » : refonte du guidage du tuto, docs/claude/notes/2026-12-14_tuto-retour-
@@ -3138,13 +3138,13 @@ local Features = {
 	-- attaquable, brèche, sortie puis ligne SAFE), fin « BREAK WINDOWS FASTER » puis « STEAL ANOTHER ITEM ». Lu à chaque contrôle
 	-- (TutorialService) et à chaque image (TutorialController, TutorialGuideController, TutorialV4Controller). Mêmes étapes,
 	-- mêmes événements. Éteint en PROD (décision C2, première minute) ; false = le tuto d'avant, exactement.
-	TutorialV4 = false,
+	TutorialV4 = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV4Dev = true,
 	-- Cantin 14/12 (décision 10 du document : « tester 5 s au lieu de 10 ») : étape 6, Config/Tutorial.V4.TrainDuration (5 s
 	-- cumulées, progression gardée en descendant) au lieu de TrainDuration (10). Lu à chaque contrôle (TutorialService).
 	-- Variante à arbitrer, indépendante de TutorialV4. Éteint en PROD (décision C2) ; false = 10 s, comme avant.
-	TutorialTrain5 = false,
+	TutorialTrain5 = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialTrain5Dev = true,
 	-- Cantin 14/12 (décision 11.3 : « Reporter la batte au premier équipement ») : avec TutorialV4, la fin du tuto ne parle
@@ -3152,14 +3152,14 @@ local Features = {
 	-- du tuto (TutorialSafe) et son explication courte la première fois qu'il la prend en main dans la session (attribut
 	-- TutorialBatTip du Player, TutorialV4Controller). Prime sur TutorialBatOutro, qui ne change pas. Lu à la fin du tuto.
 	-- Éteint en PROD (décision C2, première minute) ; false = la fin d'avant (BatOutro ou ProtectShop).
-	TutorialBatLater = false,
+	TutorialBatLater = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialBatLaterDev = true,
 	-- Cantin 14/12 (décision 11.2 : réapparition) : aux étapes 1 à 3, sans objet sécurisé, le nouveau apparaît du côté sûr de
 	-- la ligne SAFE, devant l'arche de la zone 1, tourné vers la vitrine visée (PlotService.GetSpawnOverride, remplacé par
 	-- TutorialService), poings en main. Ensuite : chez lui, comme avant. Lu à chaque apparition. Éteint en PROD (décision C2,
 	-- première minute) ; false = apparition dans sa boutique, comme avant.
-	TutorialSpawnSafe = false,
+	TutorialSpawnSafe = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialSpawnSafeDev = true,
 	-- Cantin 14/12 (« tu réduis la difficulté de la zone 2, juste la zone 2 […] après le tuto, elle peut direct aller à la zone
@@ -3167,7 +3167,7 @@ local Features = {
 	-- vigile de jour et marche au panneau recalculés sur cette Speed ; zones 1, 3 à 7, revenus et prix inchangés (Config/Zones,
 	-- ZONE2_EASY). Lu au chargement de Config/Zones (pris au prochain serveur). Éteint en PROD (décision C2 : première minute
 	-- du joueur, allumé après un test humain) ; false = la zone 2 d'avant, exactement.
-	Zone2Easy = false,
+	Zone2Easy = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/GameEnv.IsDevLike, comme Config/Tools).
 	Zone2EasyDev = true,
 	-- Cantin 14/12 (« pour le tuto, il faudrait que le vigile n'attrape jamais le joueur […] il lui reste tout le temps à la
@@ -3176,14 +3176,14 @@ local Features = {
 	-- tient cette distance (GuardService, Guard/TutoHold). Tout autre joueur, zone 1 comprise : rien ne change. Lu à chaque
 	-- image de la poursuite et à chaque capture. Éteint en PROD (décision C2 : allumé après un test et l'accord de Cantin) ;
 	-- false = comme avant.
-	TutorialGuardNoCatch = false,
+	TutorialGuardNoCatch = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialGuardNoCatchDev = true,
 	-- Bug de Cantin (14/12) : après l'ouverture d'un colis depuis les récompenses (daily, temps de jeu), le voile noir de
 	-- Clément (UI_Veil) restait à l'écran et bloquait tous les clics : HudMask l'avait gardé « allumé » pendant
 	-- l'ouverture et le rallumait à sa fin, alors que UiMotionController l'avait éteint entre-temps. Allumé : l'extinction
 	-- du voile passe aussi par HudMask.SetShown (UiMotionController). Éteint en PROD (C2) ; false = comme avant.
-	VeilMaskFix = false,
+	VeilMaskFix = true,
 	-- Bug de Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VeilMaskFixDev = true,
 	-- L-881 (Clément 13/12, Play du DEV ; « Oui, lance L-881 » de Cantin) : récompenses et ouverture du colis propres sur
@@ -3249,7 +3249,7 @@ local Features = {
 	-- seulement si elles existent (WindowController ; réglages : attributs du billboard, défauts Config/Shatter.OnGlass). Lu
 	-- à chaque tour de WindowController (0,2 s). Éteint en PROD (C2) ; false = comme avant (une barre par vitre entamée ou
 	-- proche, au-dessus de la vitre, taille du modèle).
-	WindowHPOnGlass = false,
+	WindowHPOnGlass = true,
 	-- L-889 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WindowHPOnGlassDev = true,
 	-- L-869 (Clément 13/12, VFX-010) : les Decal FX_WindowGlints (reflets, enfants de la pièce Window des magasins PNJ) sont
@@ -3272,7 +3272,7 @@ local Features = {
 	-- Cantin (14/12 : « NEXT ZONE IN 14 seconds, il faut que le 14 secondes soit réactif : 14, 13, 12 ») : le Timer de la jauge du
 	-- fourgon blindé (BB_VanGauge) décompte chaque seconde jusqu'au palier suivant, d'après EndsAt (Shared/VanCountdown, écrit par
 	-- ArmoredVanController chez chaque client). Règles du fourgon inchangées. Éteint en PROD (C2) ; false = texte fixe d'avant.
-	VanCountdown = false,
+	VanCountdown = true,
 	-- Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VanCountdownDev = true,
 	-- Correctifs du 14/12 (relectures profondes du 13/12, point 5 de la passation) : le Starter Pack n'est livré que si
@@ -3353,20 +3353,20 @@ local Features = {
 	-- (NextZoneWall), et part l'arrière sur l'arche de la zone 1 (Shared/VanRoute, ArmoredVanService, lu à chaque départ) ;
 	-- même TravelTime (150 s) et mêmes paliers de 25 s. Éteint en PROD (C2 ; la PROD garde l'ancienne map) ; false = le
 	-- trajet d'arche à arche, comme avant.
-	VanRouteEnd = false,
+	VanRouteEnd = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VanRouteEndDev = true,
 	-- Cantin 14/12 (« la jauge ne bouge pas, il croit que ses coups ne comptent pas ») : le pourcentage de la jauge du fourgon
 	-- V2 avec deux décimales (« 42.37 % », Config/ArmoredVan.V2.ProgressDecimals ; ArmoredVanService, lu à chaque coup).
 	-- Affichage seulement. Éteint en PROD (C2) ; false = « 42 % », comme avant.
-	VanGaugeDecimals = false,
+	VanGaugeDecimals = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VanGaugeDecimalsDev = true,
 	-- Cantin 14/12 : chez le frappeur seulement, un coup qui ajoute moins de 0,3 % de la progression du palier montre
 	-- « TOO WEAK FOR ZONE 6! EASIER IN 14s » au-dessus du fourgon (Config/ArmoredVan.V2.TooWeak ; ArmoredVanService pose
 	-- StepZone et StepThreshold sur le fourgon, ArmoredVanController affiche ; aucun remote de plus). Affichage seulement.
 	-- Éteint en PROD (C2) ; false = aucun attribut, aucun message, comme avant.
-	VanTooWeak = false,
+	VanTooWeak = true,
 	-- Cantin 14/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	VanTooWeakDev = true,
 	-- L-805 (Clément 13/12 au soir : « l'écran de feedback ne fonctionne pas » à la boîte aux lettres) : avec StreamingEnabled,
@@ -3374,7 +3374,7 @@ local Features = {
 	-- l'invite « Send feedback » qu'une fois, sans pièce : aucune invite, écran jamais ouvert. Allumé : l'invite se pose à
 	-- l'arrivée des pièces, va sur PromptAnchor (PrimaryPart) et revient après un aller-retour du streaming. Lu au démarrage
 	-- de FeedbackController (pris au prochain Play ou serveur). Éteint en PROD (C2) ; false = une seule tentative, comme avant.
-	FeedbackPromptStreaming = false,
+	FeedbackPromptStreaming = true,
 	-- L-805 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FeedbackPromptStreamingDev = true,
 	-- L-801 v4 (Clément 13/12 soir, écran UI_Upgrades v4 validé) : UpgradesListController montre BestTag (« BEST », et son contour
@@ -3397,7 +3397,7 @@ local Features = {
 	-- coffre) : les Shard_NN de son WindowFractured (UseDir = true) partent vers l'extérieur selon Dir et Lift, en 4 temps
 	-- (Wave, Config/Shatter.Vault), tombent, se couchent et s'effacent ; BrokenTransparency d'un éclat lu à la place du repli.
 	-- Lu à chaque ouverture et à chaque casse. Éteint en PROD (C2) ; false = comme avant (la porte seule disparaît).
-	FortuneVaultBreak = false,
+	FortuneVaultBreak = true,
 	-- L-796 v3 : la même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FortuneVaultBreakDev = true,
 	-- L-894 (Clément, 13/12 : ouverture du colis v5 d'Astra, VFX-011, validée dans le DEV) : l'ouverture d'un colis avec plan
@@ -3455,7 +3455,7 @@ local Features = {
 	-- ANOTHER ITEM ») est un tirage boosté : chance Tutorial.SecondBoxLuck imposée par l'accroche du tuto
 	-- (StoreHeistService.SetLuckOverride), une seule fois par profil (Tutorial.Gifts.SecondBox), objet tiré, pas garanti
 	-- (TutorialService). Éteint en PROD (C2 : première minute du joueur) ; false = la chance normale, comme avant.
-	TutorialSecondBoxLuck = false,
+	TutorialSecondBoxLuck = true,
 	-- L-882 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialSecondBoxLuckDev = true,
 	-- 14/12 (Cantin : « On va mettre 2 secrets […] Légendaire et épique. ») : les 6 caisses de la Fortune Vault sont
@@ -3557,20 +3557,20 @@ local Features = {
 	-- (une fois par profil). TutorialService, TutorialController, TutorialV4Controller, Shared/TutorialV4 ; lu à chaque contrôle
 	-- et à chaque image. Éteint en PROD (décision C2 : première minute du joueur, argent) ; false = le tuto v4 d'aujourd'hui,
 	-- exactement.
-	TutorialV5 = false,
+	TutorialV5 = true,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV5Dev = true,
 	-- L-905 point 9 (Clément 14/12, même demande que L-816) : quand un objet arrive sur un présentoir, le gros « +$X/s » qui
 	-- vole vers le compteur Cash (GainController, vague 63, a206) n'est plus créé. Les particules de la pose et tout le reste
 	-- ne changent pas. Lu à chaque pose. Hors du tuto aussi. Éteint en PROD (décision C2) ; false = le vol comme avant.
-	PlaceIncomeFlyOff = false,
+	PlaceIncomeFlyOff = true,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PlaceIncomeFlyOffDev = true,
 	-- L-887 règle 2 (Clément 13/12, SON-009) : le $/s qui rentre tout seul (encaissement automatique de la boutique, hausse de
 	-- CashCollected avec CashCollectedAuto, sans plaque touchée) est silencieux : GainController ne joue plus Cash_Collect
 	-- pour lui (ni billets qui volent avec leur son). Le son des plaques, des gains hors ligne et des récompenses ne change
 	-- pas. Lu à chaque encaissement. Éteint en PROD (décision C2) ; false = Cash_Collect comme avant.
-	PassiveIncomeSilent = false,
+	PassiveIncomeSilent = true,
 	-- L-887 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	PassiveIncomeSilentDev = true,
 	-- L-901 point 1 (Clément 14/12, Long Lock) : le gamepass FastOpen (même clé, même Id) double la durée du verrou de la
@@ -3592,13 +3592,13 @@ local Features = {
 	-- de 30 min) a sa pastille en bas à droite (icône, ×N, bulle) tant qu'il dure, et un ruban de 10 s quand il part ou est
 	-- prolongé (EventPillsController, Config/LiveEvents.BoostPills). Indépendant d'EventPillsV4. Lu à chaque seconde.
 	-- Éteint en PROD (décision C2) ; false = comme avant (aucune pastille de boost).
-	BoostPillsAll = false,
+	BoostPillsAll = true,
 	-- L-875 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BoostPillsAllDev = true,
 	-- L-851, fin (Clément 14/12, L-871) : icônes de Clément sur les pastilles qui n'avaient qu'un signe de repli (SPEED,
 	-- WEAK GLASS, TRUCKS, ITEM RAIN ; Config/LiveEvents.PillSources) et, sur PC, pastilles, ruban et bulle aux tailles du
 	-- téléphone (« ne pas agrandir »), pastilles de boost comprises. Éteint en PROD (décision C2) ; false = comme avant.
-	EventPillsV4Finish = false,
+	EventPillsV4Finish = true,
 	-- L-851 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	EventPillsV4FinishDev = true,
 	-- L-901 point 1 (Clément 13/12, 23 h) : onglet unique du panneau Admin à la place d'ABUSE, EVENTS et THEMES, lu dans l'écran
@@ -3714,7 +3714,7 @@ local Features = {
 	-- remplissage du maintien HoldRing.Fill) prennent le style « barre de PV » validé (Config/BarStyle, Controllers/UI/
 	-- BarStyle : coins droits, piste bleu nuit, bord fin, remplissage lime et reflet). Les barres de Clément sont stylées par
 	-- son script. Lu à la création de la barre. Visuel seulement ; false = barres grises et or, exactement comme avant.
-	BarsHpStyle = false,
+	BarsHpStyle = true,
 	-- L-853 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BarsHpStyleDev = true,
 	-- L-900 (audit du DEV en Play, 13/12 ; docs/claude/taches/AUD-002.md) : ce que le code écrivait à tort par-dessus les
@@ -3736,7 +3736,7 @@ local Features = {
 	-- plafond Config/Tutorial.V5.WholeHeight) ; (4) pendant le tuto, ADMIN et les colonnes de boutons du HUD masqués
 	-- (Controllers/UI/HudMask, Tutorial.V5.Mask), rendus à la fin. TutorialController, TutorialV4Controller ; lu à chaque
 	-- image. Éteint en PROD (décision C2 : première minute du joueur) ; false = le tuto v5 d'avant ce correctif, exactement.
-	TutorialV5Fix = false,
+	TutorialV5Fix = true,
 	-- L-905 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV5FixDev = true,
 	-- L-856 (Clément, L-892 point 8 « OK V0 » ; panneau Admin v7, onglet POLLS et écran joueur UI_Poll) : un admin de
@@ -3773,7 +3773,7 @@ local Features = {
 	-- (Config/Bubbles.Client.PaidTints : ×10 violet, ×20 rouge, ×50 et ×100 arc-en-ciel qui tourne en TintSpinSeconds s) sur
 	-- le seul modèle BB_TrainBubblePaid (BubbleController, lu à chaque bulle). Visuel seulement. Éteint en PROD (C2) ;
 	-- false = bulle payante exactement comme avant.
-	BubblePaidTints = false,
+	BubblePaidTints = true,
 	-- L-914 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BubblePaidTintsDev = true,
 	-- L-910 point 8 (Cantin 15/12 : le code s'adapte aux écrans F2R validés de Clément) : IndexController lit l'Index validé
@@ -3807,7 +3807,7 @@ local Features = {
 	-- UI_Offline (5 éléments en cascade, CashIcon qui se balance) ; survol de l'Icon des cartes de UI_Inventory (×1,1, −5°) ;
 	-- « RUN! » : retour 1,18 → 1 en Quad Out et inclinaison à sin(t × 14) (feel2_proto).
 	-- Visuel seulement, aucun remote. Éteint en PROD (C2) ; false = exactement comme avant.
-	ProtoFidelityUi = false,
+	ProtoFidelityUi = true,
 	-- Audit copie conforme 15/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ProtoFidelityUiDev = true,
 	-- L-912 (décision de Cantin du 15/12 : « copie conforme » de la démo v22b validée par Clément le 15/12,
@@ -3827,14 +3827,14 @@ local Features = {
 	-- ShatterController) ; (3) tapis Gold : RunOnly, RunRate et StepEmit de Clément lus (éclat et pièce d'or à chaque apparition
 	-- du gain, tools/clement/tapis_gold_proto.luau, L-460 point 2 ; TreadmillFxController). Visuel seulement, lu à chaque usage.
 	-- Éteint en PROD (C2) ; false = badge, paillettes et tapis exactement comme avant.
-	ProtoFidelityWorld = false,
+	ProtoFidelityWorld = true,
 	-- Audit copie conforme 15/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ProtoFidelityWorldDev = true,
 	-- Audit du 15/12 (anomalie du verrou relancé à distance) : le serveur n'arme le verrou de la boutique (remote LockShop et
 	-- bouton au sol) que pour le propriétaire vivant à au plus SkillTree.LockServerRange (20) studs de sa porte ou de son
 	-- LockButton ; sinon demande ignorée, sans message (SkillTreeService). Le produit « Lock 10 min » (LockFor) n'est pas
 	-- concerné. Lu à chaque demande. Éteint en PROD (C2) ; false = aucun contrôle de position, exactement comme avant.
-	LockShopServerRange = false,
+	LockShopServerRange = true,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	LockShopServerRangeDev = true,
 	-- Audit du 15/12 (droit à l'effacement, RTBF ; agents/fix-1512/rtbf-rapport.md) : plus aucune clé de DataStore partagée ne
@@ -3899,12 +3899,12 @@ local Features = {
 	-- caméra. Controllers/CameraWallController ramène la caméra devant le mur (lancer de sphère, Config/Camera.Wall*,
 	-- Shared/CameraWall). Lu au démarrage du client. Interrupteur PROD : false ; false = exactement comme avant (rien ne
 	-- touche la caméra). Allumé en DEV (et TEST, LAB) par la variante Dev.
-	CameraWallFix = false,
+	CameraWallFix = true,
 	CameraWallFixDev = true,
 	-- Clément (16/12, L-935 point 21) : « les passants sont trop linéaires » : PasserbyService varie leur balade (allure par
 	-- passant et par tronçon, demi-tours, arrêts plus fréquents et plus longs, léger zigzag ; Config/Passerby.
 	-- Variety). Lu à chaque pas du passant (table vivante de LiveFeatures). PROD : false ; false = la balade d'avant, au pas près.
-	CrowdVariety = false,
+	CrowdVariety = true,
 	CrowdVarietyDev = true,
 	-- Lot G du 16/12 (Clément, L-929 point 2, L-935 points 10, 11, 15, 17 et 18 ; Config/HudFixes1612) : (a) les bonus de
 	-- BottomRow (+0 %, ×2 Cash, ×2 Speed, VIP) passent en pastilles d'événement en bas à droite, bulle au survol (EventPills
@@ -3913,7 +3913,7 @@ local Features = {
 	-- (e) un tic pendant le glissement des curseurs MUSIC et SOUND EFFECTS (SettingsController) ; (f) le tic du tapis à
 	-- chaque gain affiché, aussi sans bulle (TreadmillRhythmController). Lu à chaque usage. Éteint en PROD (C2 : visuel et
 	-- confort, banc vert puis accord de Cantin) ; false = exactement comme avant.
-	HudFixes1612 = false,
+	HudFixes1612 = true,
 	-- Lot G : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HudFixes1612Dev = true,
 	-- L-934 (Clément 16/12, tuto v7 validé ; TUT-002 section v7) et constats du Play de L-932 : par-dessus TutorialV5 et
@@ -3925,7 +3925,7 @@ local Features = {
 	-- sous les pieds ; plus de reprise à l'étape 4 pour un ancien objet sous antivol. TutorialService, TutorialController,
 	-- TutorialV4Controller, Shared/TutorialV4 ; lu à chaque contrôle et à chaque passe. Éteint en PROD (décision C2 : première
 	-- minute du joueur) ; false = le tuto v5 d'aujourd'hui, exactement.
-	TutorialV7 = false,
+	TutorialV7 = true,
 	-- L-934 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialV7Dev = true,
 	-- L-929 point 3 et L-935 points 14 et 20 (Clément, 16/12 ; RobuxShopController, lu à chaque appel) : boutique Robux v26.
@@ -3962,7 +3962,7 @@ local Features = {
 	-- (3) SingleGuideArrow : une seule flèche en courant avec l'objet : pendant le tuto, les chevrons du braquage
 	-- (TensionController, FX_ChaseChevron) se taisent et laissent la flèche du tuto. Lu par TensionController (hors du lot C :
 	-- branchement à faire, voir le rapport du lot). Éteint en PROD (C2) ; false = comme avant.
-	SingleGuideArrow = false,
+	SingleGuideArrow = true,
 	-- L-933 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SingleGuideArrowDev = true,
 	-- (4) ChasePingRoundTrip (T-116) : GetNetworkPing donne l'aller-retour (doc Roblox) : retard compensé du vigile calculé avec
@@ -4039,7 +4039,7 @@ local Features = {
 	-- colis du rayon ou son modèle BOX_) garde sa taille : plus de plancher OPEN_BOX_HEIGHT de 3 studs, même sans
 	-- UnboxChestV5. Lu au début de chaque ouverture. Éteint en PROD (C2) ; false (ou colis sans BoxScale) = exactement
 	-- comme avant.
-	UnboxBoxScaleFloor = false,
+	UnboxBoxScaleFloor = true,
 	-- A2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxBoxScaleFloorDev = true,
 	-- Lot A, passe A2 (F-018, première partie) : le niveau « appareil faible » (ShatterController.IsLowEnd : réglage du
@@ -4048,7 +4048,7 @@ local Features = {
 	-- « [Reveal] ouverture … : appareil faible = … (images/s ≈ …) ». La présence des effets validés sur appareil faible et
 	-- leur variante allégée attendent Clément (question 9). RevealController ; éteint en PROD (C2) ; false = relu en direct,
 	-- exactement comme avant.
-	RevealDeviceLevel = false,
+	RevealDeviceLevel = true,
 	-- A2 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	RevealDeviceLevelDev = true,
 	-- Lot A, passe A2 (réponses de Clément du 16/12 sur la v22b, L-922 réponse 3) : (F-007) le colis montré dans le film est
@@ -4070,7 +4070,7 @@ local Features = {
 	-- Lot A, passe A3 (F-019 ; L-386) : à l'ouverture d'aujourd'hui (Reveal/Unbox), la hauteur d'un son de la scène
 	-- (silhouettes, objets jetés, tremblement) est multipliée par celle posée par Clément sur le son, au lieu de la
 	-- remplacer. Lu à chaque son. Éteint en PROD (C2) ; false = hauteur réécrite, exactement comme avant.
-	UnboxSoundScale = false,
+	UnboxSoundScale = true,
 	-- A3 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxSoundScaleDev = true,
 
@@ -4087,23 +4087,23 @@ local Features = {
 	-- dérive), muet quand une cinématique a la caméra (sauf le crochetage), réglage CAMERA SHAKE lu par le module (portée
 	-- d'aujourd'hui : casse et crochetage) ; CameraWall à Camera + 2, après le retour de l'ouverture. Lu à chaque secousse
 	-- (CameraWall : au démarrage). Éteint en PROD (C2) ; false = les quatre copies d'avant, exactement comme avant.
-	CameraShakeOwner = false,
+	CameraShakeOwner = true,
 	-- Lot B1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	CameraShakeOwnerDev = true,
 	-- Lot B1 (F-027) : l'arrêt sur image de la casse passe par AnimationController.FreezePlayer (arrêt partagé StrikeFeel) ;
 	-- une vitesse décidée pendant l'arrêt (rythme du tapis, course portée) est celle rendue à la fin. Lu à chaque arrêt.
 	-- Éteint en PROD (C2) ; false = vitesse notée au départ rendue, exactement comme avant.
-	AnimFreezeFactor = false,
+	AnimFreezeFactor = true,
 	-- Lot B1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AnimFreezeFactorDev = true,
 	-- Lot B1 (F-028) : éclats et petits cubes de la casse en sous-pas de 1/30 s au plus (4 au plus) sous 30 images/s, au lieu
 	-- d'un pas tronqué (ralenti). Lu à chaque image. Éteint en PROD (C2) ; false = exactement comme avant.
-	ShatterSubstep = false,
+	ShatterSubstep = true,
 	-- Lot B1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShatterSubstepDev = true,
 	-- Lot B1 (F-087, L-384) : clic Shop_BuildClick de Clément à chaque pièce de la construction « Lego » (ShopBuild.BuildClickSound ;
 	-- absent : UI_Click). Lu à chaque pièce. Éteint en PROD (C2) ; false = UI_Click, exactement comme avant.
-	ShopBuildClickSound = false,
+	ShopBuildClickSound = true,
 	-- Lot B1 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ShopBuildClickSoundDev = true,
 	-- Chantier de fidélité, lot C (F-074, Cantin 16/12) : un écran que son code éteint pendant un masque du HUD (poursuite,
@@ -4111,7 +4111,7 @@ local Features = {
 	-- UI_AdminAbuseBanner s'écrivent par HudMask.Write (l'intention de leur code est gardée pendant le masque et rendue telle
 	-- quelle), et les anciens correctifs locaux (ZoneBannerController a237, EventBannerController EventBannerResync) ne jouent
 	-- plus. Aucun visuel neuf. Lu à chaque écriture. Éteint en PROD (C2) ; false = exactement comme avant.
-	HudMaskIntent = false,
+	HudMaskIntent = true,
 	-- Lot C : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HudMaskIntentDev = true,
 	-- Lot E (F-050) : si l'Index v18c et la v19 (ZonePanel) sont là ensemble, la v19 gagne, quel que soit l'ordre d'arrivée
@@ -4122,42 +4122,42 @@ local Features = {
 	-- Shared/AlertBadge inchangées) au lieu d'un second UIScale dans le bouton : survol et appui rendus pendant le battement.
 	-- Visuel seulement. Lu à chaque rafraîchissement du HUD. Éteint en PROD (C2) ; false = battement par un UIScale Pulse dans le
 	-- bouton, exactement comme avant.
-	SpeedBoostPulseOwner = false,
+	SpeedBoostPulseOwner = true,
 	-- Lot F : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SpeedBoostPulseOwnerDev = true,
 	-- Lot F, F-052 : Motion.fitLimit mesure un bouton de carte sans la marge du UIPadding TouchPad (zones de toucher de 44 px de
 	-- Clément), donc le survol grossit jusqu'au bord de la carte à partir du bouton dessiné. Lu à chaque mesure. Éteint en PROD (C2) ;
 	-- false = mesure du bouton avec sa marge, exactement comme avant.
-	FitLimitTouchPad = false,
+	FitLimitTouchPad = true,
 	-- Lot F : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FitLimitTouchPadDev = true,
 	-- Lot G du chantier de fidélité (F-043, 16/12) : les pastilles, le ruban et la bulle d'événements sont des clones de l'écran
 	-- de Clément UI_EventPills_F2R (EventPillsController) ; le code n'écrit que textes, image, visibilité et ordre. Écran absent
 	-- ou incomplet : l'écran construit par le code (repli). Lu à chaque création de l'écran. Éteint en PROD (C2 : test T-861,
 	-- avec EventPillsV4, EventPillsV4Finish et BoostPillsAll) ; false = exactement comme avant.
-	EventPillsF2R = false,
+	EventPillsF2R = true,
 	-- Lot G : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	EventPillsF2RDev = true,
 	-- Lot H (chantier de fidélité, 16/12, F-084) : l'explosion du camion et du fourgon blindé est le FX_TruckExplosion de Clément posé
 	-- à BlastPoint, sans son (SFX_TruckExplosion reste seul), au lieu de l'Explosion native de Roblox, qui ne reste que si
 	-- l'effet manque (TruckController, ArmoredVanController, VfxController.Explosion ; lu à chaque explosion). Éteint en PROD
 	-- (C2 : première minute des rayons d'événement non testée) ; false = exactement comme avant.
-	TruckExplosionFx = false,
+	TruckExplosionFx = true,
 	TruckExplosionFxDev = true,
 	-- Lot H (F-088) : le remote Fireworks porte la rareté de l'objet ramené (CelebrationService, lue dans Config/Items) ;
 	-- VfxController teinte les émetteurs RarityTint et saute ceux sous leur MinRarity (réglages de Clément, L-371). false =
 	-- remote sans argument, feux dorés partout, comme avant.
-	FireworksRarity = false,
+	FireworksRarity = true,
 	FireworksRarityDev = true,
 	-- Lot H (F-020) : colis des rayons d'événement (camion, fourgon, Fortune Tower ; ShelfOpenController) : Unbox_OddsTick
 	-- sans montée de hauteur à la place d'UI_Click qui monte, et Unbox_TierNote au passage d'un palier de chance (L-386).
 	-- Lu à chaque tic. false = comme avant.
-	EventShelfSounds = false,
+	EventShelfSounds = true,
 	EventShelfSoundsDev = true,
 	-- Chantier de fidélité, lot I (F-030, 16/12) : la boucle Animations/Boucle des objets exposés et portés démarre à une
 	-- phase tirée de la position de l'objet (ItemLoopController) au lieu de 0 : deux copies du même objet ne bougent plus
 	-- ensemble. Lu à chaque reprise de la boucle. Éteint en PROD (C2) ; false = départ à 0, exactement comme avant.
-	ItemLoopPhase = false,
+	ItemLoopPhase = true,
 	-- Lot I : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ItemLoopPhaseDev = true,
 	-- Lot I (F-037) : le robot de la boutique (BotService) copie l'objet Walk de Assets/Guards/Guard_Z1/Animations au lieu
@@ -4176,7 +4176,7 @@ local Features = {
 	-- Lot D (F-047) : FeedbackController attend l'écran UI_Feedback de Clément : le repli gris construit au démarrage est
 	-- détruit et l'écran de Clément branché dès qu'il arrive dans le PlayerGui (ChildAdded ; aussi un écran recopié à la
 	-- réapparition). Lu au démarrage. Éteint en PROD (C2) ; false = le repli reste branché pour la session, comme avant.
-	FeedbackWaitScreen = false,
+	FeedbackWaitScreen = true,
 	-- Lot D : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	FeedbackWaitScreenDev = true,
 	-- Lot D (F-063, L-338 de Clément, V0 du 24/11) : gerbe d'achat (Controllers/UI/SpendFx) : quand un achat est confirmé
@@ -4184,14 +4184,14 @@ local Features = {
 	-- Roblox fermée sur un achat fait), des copies de UI_HUD.CashFly.SpendBit (RobuxBit pour les Robux) jaillissent du
 	-- bouton cliqué. Jamais au clic, jamais sur un refus, aucune fenêtre d'achat ouverte. Lu à chaque achat. Éteint en PROD
 	-- (C2 : achats) ; false = rien ne part, exactement comme avant.
-	SpendFxL338 = false,
+	SpendFxL338 = true,
 	-- Lot D : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SpendFxL338Dev = true,
 	-- Lot D (F-042, convention L-900 de Clément) : états Relief / Pressed des écrans F2R (Controllers/UI/PressedState) :
 	-- l'onglet ou le choix montre Pressed et cache Relief, les autres l'inverse (UI_Upgrades, onglets de UI_ChanceDetails,
 	-- BUG / IDEA de UI_Feedback, KindRow de l'admin F2R) ; l'anneau SelectRing du code n'est plus créé sur un bouton qui a
 	-- Relief ou Pressed. Lu à chaque changement. Éteint en PROD (C2) ; false = Relief et Pressed figés, comme avant.
-	F2RPressedStates = false,
+	F2RPressedStates = true,
 	-- Lot D : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	F2RPressedStatesDev = true,
 	-- Lot T (L-941 a, décision de Cantin du 16/12 ; avec le tuto v5) : après « TUTORIAL COMPLETE! » (V5.CompleteTime s, alors sans
@@ -4199,7 +4199,7 @@ local Features = {
 	-- (Gifts.EndGift), puis la fin ; TutorialV4Controller l'écrit avec un pop : « YOU GOT A GALAXY PROJECTOR! », dessous
 	-- « +$91,506/s » en vert (couleur d'ObjectiveBonus), puis « UNLOCKS IN 15 MIN ». Relu à chaque contrôle et à chaque image.
 	-- Éteint en PROD (C2 : première minute du joueur) ; false = la fin d'avant, exactement (sous-ligne GIFT: … UNLOCKS IN … MIN).
-	TutorialGiftMessage = false,
+	TutorialGiftMessage = true,
 	-- Lot T : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialGiftMessageDev = true,
 	-- Lot G (L-941, décision de Cantin du 16/12) : la lampe des vigiles de jour selon la zone (Config/Guards.ZoneLight ;
@@ -4214,7 +4214,7 @@ local Features = {
 	-- l'ouverture d'un colis passe tout de suite au défilement des objets : ni film v22b (UnboxCinemaV22), ni ouverture v5
 	-- (UnboxChestV5), ni colis montré, ni coups, ni croissance, ni éclatement (Reveal/Unbox, ctx.Direct). RevealController,
 	-- lu au début de chaque ouverture. Éteint en PROD (C2) ; false (ou hors tuto) = exactement comme avant.
-	TutorialDirectRoll = false,
+	TutorialDirectRoll = true,
 	-- L-941 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialDirectRollDev = true,
 	-- L-941 (Cantin 16/12, lot L : « il faut vraiment que réussir à toucher toutes les zones vertes jusqu'à la fin, ce soit
@@ -4295,7 +4295,7 @@ local Features = {
 	-- mesurent la même chose. Un objet de 48 studs ou moins : inchangé. Lu à chaque prise (serveur) et à chaque invite
 	-- (client, relu toutes les BigItemPrompt.BoxRefresh s). Éteint en PROD (décision C2) ; false = exactement comme avant
 	-- (la boîte entière, de 880 studs pour un trou noir de 10 000 kg).
-	HugeGrabNearFoot = false,
+	HugeGrabNearFoot = true,
 	-- Cantin 16/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	HugeGrabNearFootDev = true,
 	-- Cantin 17/12, L-935 points 30-31 (Clément) : bandeau Unlock (UI_NextPurchase, UnlockBannerController). Cause de « plus
@@ -4338,7 +4338,7 @@ local Features = {
 	-- le bouton à pastille ouvre son écran à l'endroit concerné : Rewards sur l'onglet à réclamer, Upgrades sur l'onglet qui a
 	-- un achat possible, Index sur WORLD et la première zone à réclamer. Lu à chaque appui et à chaque ouverture. Éteint en
 	-- PROD (C2) ; false = exactement comme avant (un appui hors du bouton n'ouvre rien, écrans ouverts sur leur dernier onglet).
-	AlertBadgeOpens = false,
+	AlertBadgeOpens = true,
 	-- L-935 point 28 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AlertBadgeOpensDev = true,
 	-- Cantin 17/12 : ×2 à 49 R$ (d'abord « ×10 à 99 R$ », remplacé le même jour) : DoubleButton de l'écran des gains hors ligne
@@ -4355,7 +4355,7 @@ local Features = {
 	-- TutorialService, SpawnCameraController), une seule fois par session ; ni le point d'apparition ni la caméra ensuite ne
 	-- changent. Lu au démarrage du client et à chaque apparition du tuto. Éteint en PROD (décision C2, première minute) ;
 	-- false = caméra laissée à Roblox, comme avant.
-	TutorialSpawnCamera = false,
+	TutorialSpawnCamera = true,
 	-- Clément 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	TutorialSpawnCameraDev = true,
 	-- Lot BULLE-1 (Cantin 17/12, mission « tests prioritaires », circonstances rares) : commande de chat « /bubble <N> » (admin,
