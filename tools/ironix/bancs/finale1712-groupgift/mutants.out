@@ -1,0 +1,15 @@
+== mutant garde-perpetuelle (code 1)
+  ÉCHEC après 10 s : le groupe est relu (1)
+  ÉCHEC devenu membre : relu, cadeau donné
+  ÉCHEC 2e CLAIM : déjà pris, pas de lecture
+banc finale1712-groupgift : 18 vérification(s), 3 échec(s) (mutation : garde-perpetuelle)
+== mutant deja-ignore (code 1)
+  ÉCHEC 2e CLAIM : déjà pris, pas de lecture
+banc finale1712-groupgift : 18 vérification(s), 1 échec(s) (mutation : deja-ignore)
+== mutant cache-inerte (code 1)
+  ÉCHEC 3 CLAIM refusés de suite : 1 seule lecture (3)
+  ÉCHEC après 10 s : le groupe est relu (4)
+  ÉCHEC devenu membre : relu, cadeau donné
+  ÉCHEC 2e CLAIM : déjà pris, pas de lecture
+banc finale1712-groupgift : 18 vérification(s), 4 échec(s) (mutation : cache-inerte)
+mutants rouges : 3 sur 3
