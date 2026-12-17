@@ -192,6 +192,7 @@ type AppearApi = {
 	Close: (Instance) -> number,
 	Reset: (Instance) -> (),
 	Reduced: () -> boolean,
+	GetPhase: ((Instance) -> string?)?, -- Cantin 17/12 (HoverSlideFix) ; absent d'un faux module : jamais en cours
 }
 local appear: AppearApi = (function(): AppearApi
 	local module = script.Parent:FindFirstChild("Appear")
@@ -1223,10 +1224,37 @@ local function centerShift(object: GuiObject, scale: number): UDim2
 	return UDim2.new(dx * size.X.Scale, dx * size.X.Offset, dy * size.Y.Scale, dy * size.Y.Offset)
 end
 
+-- Cantin 17/12 (Features.HoverSlideFix / …Dev, Shared/LiveFeatures, lu à chaque survol) : cause de « Sleeping Guards
+-- trop haut, sur Display, à moitié hors de l'écran » : le bouton (Appear = SlideRight de Clément) était survolé pendant
+-- son glissement ; le recentrage prenait la Position du glissement, la fin du glissement remettait celle de Clément sous
+-- l'AnchorPoint du centre, puis la sortie du survol retirait le décalage une fois de trop ({1,5 ; 0,63} au lieu de
+-- {1 ; 0,77}). Allumé : pas de recentrage pendant une apparition d'Appear (le survol grossit depuis l'AnchorPoint de
+-- Clément, le temps du glissement) ; une sortie de survol pendant une apparition la finit d'abord (Appear.Reset : état
+-- de Clément), puis rend l'AnchorPoint et la Position. Module absent (ancien arbre, banc) : éteint, comme avant.
+local function hoverSlideFix(): boolean
+	local ok, value = pcall(function(): any
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return false
+		end
+		return (require(module :: any) :: any).On("HoverSlideFix")
+	end)
+	return ok and value == true
+end
+
+local function appearing(object: GuiObject): boolean
+	local phase = appear.GetPhase
+	return phase ~= nil and phase(object) ~= nil and hoverSlideFix()
+end
+
 -- `object` grossit autour de son centre à partir de maintenant (son UIScale vaut `scale`). Sans effet la deuxième fois.
 local function centerOn(object: GuiObject, scale: number)
 	if centerings[object] ~= nil or not UiMotion.Hover.Centered then
 		return
+	end
+	if appearing(object) then
+		return -- HoverSlideFix : une apparition d'Appear déplace l'élément en ce moment
 	end
 	-- Lu sous pcall : un objet sans AnchorPoint (faux Roblox d'un ancien banc) n'est pas recentré.
 	local read, anchor = pcall(function(): Vector2?
@@ -1261,6 +1289,9 @@ local function centerOff(object: GuiObject)
 	local entry = centerings[object]
 	if entry == nil then
 		return
+	end
+	if appearing(object) then
+		appear.Reset(object) -- HoverSlideFix : apparition commencée pendant le recentrage, finie d'abord
 	end
 	centerings[object] = nil
 	local now = object.Position

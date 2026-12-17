@@ -4316,6 +4316,14 @@ local Features = {
 	BannerBestPick = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	BannerBestPickDev = true,
+	-- Cantin 17/12 (Play DEV, couloir) : « Sleeping Guards » (UI_HUD.RightRail.SleepButton, Appear = SlideRight) restait
+	-- trop haut, sur Display et à moitié hors de l'écran après un survol pendant son glissement. Allumé : Motion ne recentre
+	-- pas un élément pendant une apparition d'Appear, et une sortie de survol pendant une apparition la finit d'abord
+	-- (Controllers/UI/Motion, centerOn / centerOff). Lu à chaque survol. Éteint en PROD (visuel, accord de Cantin) ;
+	-- false = exactement comme avant.
+	HoverSlideFix = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	HoverSlideFixDev = true,
 	-- Cantin 17/12, L-929 point 10 (Clément : « liker les meilleurs objets toujours impossible ») : seul en jeu, un joueur n'a
 	-- autour de lui que des parcelles libres et la boutique du bot, où l'invite « Like » restait coupée. Allumé (avec ShopLikes
 	-- ou ShopLikesDev), la boutique du bot se like aussi : ShopLikeController ouvre l'invite, ShopLikeService compte un like

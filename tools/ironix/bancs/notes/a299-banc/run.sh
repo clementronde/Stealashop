@@ -3,7 +3,9 @@
 #   - caisse : faux Roblox du banc a209 (a50, a186, a189, ext-a209) et la tête de a209-banc/tests.luau (modules montés,
 #     aides, buildShop ; ses vérifications S1 à S11 laissées de côté), puis tests.caisse.luau ;
 #   - caisse-bob0 : la même, Config/ShopFx.Crate.Bob mis à 0 dans la source avant le require (Icon figée aussi) ;
-#   - survol : faux Roblox du banc a290 (a50, a186, a189, a222, ext-a290), puis tests.survol.luau.
+#   - survol : faux Roblox du banc a290 (a50, a186, a189, a222, ext-a290), puis tests.survol.luau ;
+#   - survol-nofix (Cantin 17/12) : la même, Features.HoverSlideFixDev coupé : scénario S (survol pendant un glissement
+#     SlideRight) avec le défaut d'avant.
 # Arbre sans a299 (pas de Hover.Centered dans Config/UiMotion) : « SAUTÉ ».
 #   bash run.sh [racine du dépôt]   (défaut : /f/StealAShop)
 set -u
@@ -25,13 +27,22 @@ sources() {
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 total=0; fails=0
-for part in caisse caisse-bob0 survol; do
+for part in caisse caisse-bob0 survol survol-nofix; do
 	OUT="$TMP/run.$part.luau"
 	{
 		echo "WITH_COSMETIC = true"
-		if [ "$part" = "survol" ]; then
+		if [ "$part" = "survol" ] || [ "$part" = "survol-nofix" ]; then
 			cat "$B/stubs.luau" "$B/ext-motion.luau" "$B/ext-a50.luau" "$N/a186-banc/ext-a186.luau" "$N/a189-banc/ext-a189.luau" "$N/a222-banc/ext-a222.luau" "$N/a290-banc/ext-a290.luau"
 			sources
+			if [ "$part" = "survol" ]; then
+				# Cantin 17/12 : le faux Roblox n'est pas le jeu DEV (LiveFeatures lit X seul) : HoverSlideFix allumé ici.
+				echo 'SOURCES["shared/Config/Features.luau"] = (string.gsub(SOURCES["shared/Config/Features.luau"], "\tHoverSlideFix = false,", "\tHoverSlideFix = true,", 1))'
+			fi
+			if [ "$part" = "survol-nofix" ]; then
+				# Cantin 17/12 : HoverSlideFixDev coupé (modèle coupe.sh) : le défaut d'avant doit revenir (scénario S).
+				echo 'NOFIX = true'
+				echo 'SOURCES["shared/Config/Features.luau"] = (string.gsub(SOURCES["shared/Config/Features.luau"], "\tHoverSlideFixDev = true,", "\tHoverSlideFixDev = false,", 1))'
+			fi
 			cat "$B/setup.luau" "$H/tests.survol.luau"
 		else
 			cat "$B/stubs.luau" "$B/ext-motion.luau" "$B/ext-a50.luau" "$N/a186-banc/ext-a186.luau" "$N/a189-banc/ext-a189.luau" "$N/a209-banc/ext-a209.luau"

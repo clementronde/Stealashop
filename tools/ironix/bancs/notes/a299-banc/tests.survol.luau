@@ -340,6 +340,77 @@ do
 	check(dev2 <= 0.5 and sameRest(card, rest), `N2 souris sortie : carte exactement comme Clément ({fmt(dev2)} px)`)
 end
 
+---------------------------------------------------------------- S. Survol pendant un glissement (Cantin 17/12, HoverSlideFix)
+-- Le bouton « Sleeping Guards » de Clément (UI_HUD.RightRail.SleepButton : AnchorPoint (1, 0), Appear = SlideRight,
+-- Hover = Pop) restait à {1,5 ; 0,63} au lieu de {1 ; 0,77} après un survol pendant son glissement. Passe survol :
+-- HoverSlideFixDev tel quel (jeu DEV) ; passe survol-nofix : coupé, le défaut d'avant doit revenir.
+do
+	local FIX = not NOFIX
+	local live = requireModule(ReplicatedStorage.Shared.LiveFeatures, "client")
+	check(live.On("HoverSlideFix") == FIX, `S0 interrupteur HoverSlideFix lu {tostring(live.On("HoverSlideFix"))}, attendu {tostring(FIX)}`)
+	local Appear = requireModule(ui.Appear, "client")
+	-- S1 : survol pendant le glissement, sortie après.
+	local b = makeButton(Vector2.new(1, 0), holder, { Position = UDim2.new(1, 0, 0.770768046, 0), Size = UDim2.new(0.2, 0, 0.1, 0) })
+	b:SetAttribute("Appear", "SlideRight")
+	placeBase(b)
+	local rest = restOf(b)
+	Motion.Button(b)
+	Appear.Play(b)
+	step(0.03)
+	check(Appear.GetPhase(b) == "In", `S1a glissement en cours (phase {tostring(Appear.GetPhase(b))})`)
+	local cx, cy = inHolder(b)
+	pointer(cx, cy)
+	b.MouseEnter:Fire()
+	step(0.02)
+	if FIX then
+		check(not Motion.IsCentered(b), "S1b pas de recentrage pendant le glissement")
+	end
+	watch(b, 0.6, inHolder, 0, 0)
+	pointer(-50, -50)
+	b.MouseLeave:Fire()
+	watch(b, 0.6, inHolder, 0, 0)
+	if FIX then
+		check(sameRest(b, rest), `S1c fin : Position et AnchorPoint de Clément exactement (Position {b.Position.X.Scale} ; {b.Position.Y.Scale}, AnchorPoint {b.AnchorPoint.X} ; {b.AnchorPoint.Y})`)
+	else
+		check(b.Position ~= rest.Position, `S1c coupé : le défaut d'avant revient (Position {b.Position.X.Scale} ; {b.Position.Y.Scale})`)
+	end
+	-- S2 : survolé (recentré) avant que le glissement commence, souris sortie pendant le glissement.
+	local b2 = makeButton(Vector2.new(1, 0), holder, { Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.new(0.2, 0, 0.1, 0) })
+	b2:SetAttribute("Appear", "SlideRight")
+	placeBase(b2)
+	local rest2 = restOf(b2)
+	Motion.Button(b2)
+	local x2, y2 = inHolder(b2)
+	pointer(x2, y2)
+	b2.MouseEnter:Fire()
+	step(0.05)
+	check(Motion.IsCentered(b2), "S2a survolé hors glissement : recentré (comme avant)")
+	Appear.Play(b2)
+	step(0.03)
+	pointer(-50, -50)
+	b2.MouseLeave:Fire()
+	watch(b2, 0.8, inHolder, 0, 0)
+	if FIX then
+		check(sameRest(b2, rest2), `S2b fin : Position et AnchorPoint de Clément exactement (Position {b2.Position.X.Scale} ; {b2.Position.Y.Scale}, AnchorPoint {b2.AnchorPoint.X} ; {b2.AnchorPoint.Y})`)
+	end
+	-- S3 : survol sans glissement : comme avant (recentré, puis repos exact).
+	local b3 = makeButton(Vector2.new(1, 0), holder, { Position = UDim2.new(0.5, 0, 0.2, 0), Size = UDim2.new(0.2, 0, 0.1, 0) })
+	b3:SetAttribute("Appear", "SlideRight")
+	placeBase(b3)
+	local rest3 = restOf(b3)
+	Motion.Button(b3)
+	local x3, y3 = inHolder(b3)
+	pointer(x3, y3)
+	b3.MouseEnter:Fire()
+	step(0.05)
+	check(Motion.IsCentered(b3), "S3a survol sans glissement : recentré (comme avant)")
+	pointer(-50, -50)
+	b3.MouseLeave:Fire()
+	watch(b3, 0.6, inHolder, 0, 0)
+	check(sameRest(b3, rest3), "S3b souris sortie : repos exact")
+	b.Visible, b2.Visible, b3.Visible = false, false, false
+end
+
 ---------------------------------------------------------------- O. Réglage coupé : comme avant (depuis le coin)
 do
 	local b = makeButton(Vector2.new(0, 0))
