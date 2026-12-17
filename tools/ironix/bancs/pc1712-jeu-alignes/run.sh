@@ -14,7 +14,7 @@
 #                   ne change) : le monde que leurs attentes supposent. Leur passe « allumée » (variante Dev, jeu DEV simulé
 #                   ou interrupteur posé par le banc) y exerce le même code que la PROD alignée.
 # Entrées du lanceur (un lancement par groupe, pour tenir sous le délai) : pc1712jeuA (alignement.sh, partie A seule), pc1712jeuvol
-# (vol.sh), pc1712jeututo (tuto.sh), pc1712jeuautres (autres.sh) : partie B sur leur groupe.
+# (vol.sh), pc1712jeututo (tuto.sh), pc1712jeuautres (autres.sh), pc1712jeucompl (complements.sh) : partie B sur leur groupe.
 #   bash run.sh [racine du dépôt]      PC_PARTIES="A B" ; PC_BANCS="volsave l824 …" (défaut : toute la liste) ; VERBOSE=1
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -31,7 +31,7 @@ if [ -z "$NOTES" ]; then
 fi
 B="$ROOT/tools/ironix/bancs"
 # id:script (scripts du dépôt ou des notes, comme dans le lanceur)
-LISTE_DEFAUT="volsave:$NOTES/volsave-banc/run.sh robrules:$NOTES/robrules-banc/run.sh l806:$B/l806-banc/run.sh l824:$B/l824-banc/run.sh greedyfix:$B/greedyfix-banc/run.sh fullguard:$B/fullguard-banc/run.sh murnuit:$B/murnuit-banc/run.sh adminjournal:$B/adminjournal-banc/run.sh stowsave:$B/stowsave-banc/run.sh l860:$B/l860-banc/run.sh l823:$B/l823-banc/run.sh carrynotlost:$B/carrynotlost-banc/run.sh tutonight:$B/tutonight-banc/run.sh tutov4:$B/tutov4-banc/run.sh tutoguard:$B/tutoguard-banc/run.sh tutov5:$B/tutov5-banc/run.sh tutov7:$B/tutov7-banc/run.sh admin1612:$B/admin1612-banc/run.sh t2tuto:$B/t2tuto-banc/run.sh volsimple:$B/vol-simple-banc/run.sh tutogift:$B/tutogift-banc/run.sh eventloot:$B/eventloot-banc/run.sh cinemav22:$B/cinemav22-banc/run.sh l953film:$B/l953film-banc/run.sh p1tuto:$B/preuves1-tuto-banc/run.sh"
+LISTE_DEFAUT="volsave:$NOTES/volsave-banc/run.sh robrules:$NOTES/robrules-banc/run.sh l806:$B/l806-banc/run.sh l824:$B/l824-banc/run.sh greedyfix:$B/greedyfix-banc/run.sh fullguard:$B/fullguard-banc/run.sh murnuit:$B/murnuit-banc/run.sh adminjournal:$B/adminjournal-banc/run.sh stowsave:$B/stowsave-banc/run.sh l860:$B/l860-banc/run.sh l823:$B/l823-banc/run.sh carrynotlost:$B/carrynotlost-banc/run.sh tutonight:$B/tutonight-banc/run.sh tutov4:$B/tutov4-banc/run.sh tutoguard:$B/tutoguard-banc/run.sh tutov5:$B/tutov5-banc/run.sh tutov7:$B/tutov7-banc/run.sh admin1612:$B/admin1612-banc/run.sh t2tuto:$B/t2tuto-banc/run.sh volsimple:$B/vol-simple-banc/run.sh tutogift:$B/tutogift-banc/run.sh eventloot:$B/eventloot-banc/run.sh cinemav22:$B/cinemav22-banc/run.sh l953film:$B/l953film-banc/run.sh p1tuto:$B/preuves1-tuto-banc/run.sh verroupiege:$B/verroupiege-banc/run.sh rtbf:$B/rtbf-banc/run.sh"
 LISTE="${PC_LISTE:-$LISTE_DEFAUT}"
 if [ -n "${PC_BANCS:-}" ]; then
 	sel=""; for e in $LISTE; do for w in $PC_BANCS; do [ "${e%%:*}" = "$w" ] && sel="$sel $e"; done; done; LISTE="$sel"
