@@ -2463,7 +2463,7 @@ local Features = {
 	-- teintés (UI_Unbox.Flash), secousses, assombrissement ; le texte de BB_Reveal vibre avec l'objet aux paliers. Client
 	-- seul, décoratif. Lu au début de chaque ouverture et relu pendant (Config/LiveFeatures.Hot : coupé à chaud, tout est
 	-- retiré). Allumé partout (DEV = PROD, Cantin 11/12, test T- à écrire) ; false = exactement l'ouverture d'avant.
-	UnboxCamera = true,
+	UnboxCamera = false,
 	-- L-768 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	UnboxCameraDev = true,
 	-- Cantin (12/12) : Free Gift par CLAIM (avec GroupJoinGift allumé ; GroupGiftService, page GiftPage de UI_Rewards de
