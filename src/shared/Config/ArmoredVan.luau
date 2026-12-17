@@ -222,9 +222,9 @@ local ArmoredVan = {
 				{ Rule = "BestZone", Count = 4 },
 			} :: { { Rule: string, Count: number } },
 		MinLuck = 3, -- Cantin (27/11) : au moins ×3 de chance à l'ouverture de chaque colis
-		-- Cantin 17/12 tard (Features.EventLootSofter) : colis des camions et du fourgon un peu moins généreux : chance × 0,75
-		-- (jamais sous ×1) et chance minimale du fourgon ×2 au lieu de ×3 (StoreHeistService, rayons d'événement).
-		Softer = { LuckFactor = 0.75, MinLuck = 2 },
+		-- Cantin 17/12 tard (Features.EventLootSofter) : chance minimale du fourgon ×2 au lieu de ×3 (StoreHeistService, rayons
+		-- d'événement). Plus de facteur de chance (Cantin : « tu n'adoucis pas, tu enlèves le ×0,75 »).
+		Softer = { MinLuck = 2 },
 		-- L'objet sort de la zone du palier (les 10 % de zone suivante sont retirés : Cantin, 27/11), sauf les 3 colis NextZone : a530 (Cantin, 28/11), objet tiré dans la zone de leur étiquette « ZONE N+1 » (Shared/BoxZoneTag allumé).
 		-- Jauge au-dessus du fourgon : BB_VanGauge de Clément (Assets/UI, facultatif) ou repli construit par le code :
 		-- Title (TextLabel, « ZONE 6 »), Bar/Fill (GuiObject, progression : part du seuil atteinte), ProgressText (TextLabel,

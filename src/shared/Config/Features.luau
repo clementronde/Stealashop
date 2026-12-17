@@ -4348,10 +4348,9 @@ local Features = {
 	EventBoxesTop4 = false,
 	-- Cantin 17/12 tard : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	EventBoxesTop4Dev = true,
-	-- Cantin 17/12 tard (« réduis légèrement ce qui drop dans les camions et fourgons ») : à l'ouverture d'un colis de rayon
-	-- d'événement (camion, fourgon), chance × 0,75 (jamais sous ×1) et chance minimale du fourgon ×2 au lieu de ×3
-	-- (Config/ArmoredVan.V2.Softer, StoreHeistService). Lu à chaque ouverture. Économie ; PROD avec l'accord de Cantin ;
-	-- false = comme avant.
+	-- Cantin 17/12 tard : à l'ouverture d'un colis du fourgon, chance minimale ×2 au lieu de ×3 (Config/ArmoredVan.V2.Softer,
+	-- StoreHeistService) ; plus de facteur ×0,75 (retiré à sa demande). Lu à chaque ouverture. Économie ; PROD avec l'accord
+	-- de Cantin ; false = comme avant (minimum ×3).
 	EventLootSofter = false,
 	-- Cantin 17/12 tard : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	EventLootSofterDev = true,

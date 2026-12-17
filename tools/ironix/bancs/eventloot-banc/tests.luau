@@ -43,5 +43,6 @@ else
 	check(total(Truck.Boxes) == 12 and count(Truck.Boxes, "Tier", "Standard") == 6, `coupé : camion 12 colis comme avant ({total(Truck.Boxes)})`)
 	check(total(Van.V2.Boxes) == 12 and count(Van.V2.Boxes, "Rule", "Zone") == 5, `coupé : fourgon 12 colis comme avant ({total(Van.V2.Boxes)})`)
 end
-check(Van.V2.Softer ~= nil and Van.V2.Softer.LuckFactor == 0.75 and Van.V2.Softer.MinLuck == 2 and Van.V2.MinLuck == 3, "réglage Softer : × 0,75 et minimum ×2 (MinLuck d'avant gardé à 3)")
+-- Cantin 17/12 tard : plus de ×0,75, seulement le minimum ×2 du fourgon.
+check(Van.V2.Softer ~= nil and Van.V2.Softer.LuckFactor == nil and Van.V2.Softer.MinLuck == 2 and Van.V2.MinLuck == 3, "réglage Softer : minimum ×2 seulement, sans facteur (MinLuck d'avant gardé à 3)")
 print(`{checks} vérification(s), {fails} échec(s)`)
