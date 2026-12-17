@@ -111,6 +111,15 @@ local ShelfBoxes = {
 			return nil
 		end
 		local boost = if luck > 1 and luck < math.huge then luck else 1
+		-- Cantin 17/12 (Features.LuckRecalLockpick, Shared/LuckRecal) : une chance sous ×1 (colis de rayon après une série
+		-- de crochetage incomplète) retire du poids aux raretés au-dessus du seuil ; coupé ou module absent : ×1, comme avant.
+		if luck > 0 and luck < 1 then
+			local ok, low = pcall(function(): any
+				local module = script.Parent.Parent:FindFirstChild("LuckRecal")
+				return if module ~= nil then (require(module :: any) :: any).Boost(luck) else 1
+			end)
+			boost = if ok and type(low) == "number" and low > 0 and low <= 1 then low else 1
+		end
 		local mode = ShelfOpen.LuckBoost
 		local box = Rarities.ById[boxRarity]
 		local threshold: number = lowest

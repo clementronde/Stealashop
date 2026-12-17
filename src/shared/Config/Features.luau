@@ -4555,6 +4555,14 @@ local Features = {
 	-- l'effondrement). Ne joue que si StoreSmash est allumé.
 	StoreSmashZ4 = true, -- 17/12 tard : allumé aussi pour la PROD (plus de différence DEV / PROD ; données SurfacesZ4 hors dépôt, sans elles : rendu R2)
 	StoreSmashZ4Dev = true,
+
+	-- Cantin 17/12 tard : chance des colis de rayon recalée sur l'avant-crochetage (Shared/LuckRecal). Le crochetage garde
+	-- ses règles et ses textes (+1,5 par réussite, +6 au plus) et la chance affichée ne change pas ; seule la chance du TIRAGE
+	-- (rareté et poids de l'objet) d'un colis de rayon ouvert après une série de crochetage devient base × finale ÷ maximale :
+	-- toutes les réussites = le tirage d'avant le crochetage (pour tout le monde), moins de réussites = en dessous. Table du
+	-- ×N, Server Luck, chance perso, cadeau du groupe, camions, fourgon, roue, colis offerts : inchangés. false = comme avant.
+	LuckRecalLockpick = false,
+	LuckRecalLockpickDev = true,
 }
 
 export type Features = typeof(Features)
