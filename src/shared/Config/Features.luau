@@ -4474,6 +4474,14 @@ local Features = {
 	-- objet à 1 stud de large. Visuel : PROD après banc vert et accord de Cantin. false = comme avant.
 	DisplayMinSizeFix = false,
 	DisplayMinSizeFixDev = true,
+
+	-- Cantin 17/12 tard (mini-jeu du verrou ; LockTrapService, LockTrapController, Config/LockTrap) : le propriétaire qui
+	-- verrouille sa boutique avec des joueurs dedans les enferme 30 s (compteur en haut chez lui et chez eux, plus de sortie
+	-- devant la porte par le serveur) ; ensuite ils s'échappent en fonçant dans une vitre (murs traversés de l'intérieur
+	-- seulement, vitre qui éclate), même si le verrou est relancé. Personne dedans : le verrou d'avant. Gameplay : PROD après
+	-- banc vert et accord de Cantin. false = exactement comme avant (sortie par le serveur d'une boutique verrouillée).
+	LockTrapGame = false,
+	LockTrapGameDev = true,
 }
 
 export type Features = typeof(Features)

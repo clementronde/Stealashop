@@ -1,0 +1,165 @@
+--!strict
+-- LockTrapController (client ; Cantin, 17/12 ; Features.LockTrapGame / LockTrapGameDev ; réglages et textes : Config/LockTrap).
+-- Compteur du mini-jeu du verrou. Le serveur décide tout (LockTrapService) : il pose sur le joueur local les attributs
+-- LockTrap.StateAttribute (« Trapped », « Escape », « Hunt », « Escaping ») et LockTrap.EndsAtAttribute (heure serveur). Ce
+-- contrôleur n'envoie rien et ne décide rien : il écrit la phrase et les secondes restantes.
+--   Hunt (propriétaire)   « You have 30 s to hit the thieves in your shop! »   décompte en direct
+--   Trapped (enfermé)     « Locked in! Escape in 30 s »                        décompte en direct
+--   Escape (enfermé)      « Smash through a window to escape! »
+--   Escaping (propriét.)  « They're escaping! »
+-- Où : l'écran de Clément s'il existe (PlayerGui/UI_LockTrap, TextLabel Message, TextLabel Timer facultatif ; le code n'écrit
+-- que Enabled et ces deux textes), sinon une ligne de texte de repli (ScreenGui LockTrapV0, signalée par FallbackSignal),
+-- sous l'emplacement des annonces du haut : elle ne passe pas par la file des annonces (UI/TopSlot) et ne la recouvre pas.
+-- Sans état (ou interrupteur coupé : le serveur ne pose rien) : écran éteint, repli retiré.
+--
+-- API (client ; banc, barre de commande) :
+--   LockTrapController.Text(state, endsAt, now) -> (string?, string)   phrase (nil : rien à montrer) et texte de Timer
+--   LockTrapController.Step()                                          un passage
+--   LockTrapController.GetState() -> { Text: string?, Timer: string, Source: string }   Source : "UI_LockTrap", "V0" ou ""
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local LockTrap = require(Shared:WaitForChild("Config"):WaitForChild("LockTrap"))
+-- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
+local FallbackSignal: any = (function(): any
+	local module = Shared:FindFirstChild("FallbackSignal")
+	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
+end)()
+
+local REFRESH = 0.2 -- s entre deux passages (les secondes affichées changent une fois par seconde)
+local STATES = LockTrap.States
+local TEXTS = LockTrap.Texts
+
+local localPlayer = Players.LocalPlayer
+
+local LockTrapController = {}
+
+local fallbackLabel: TextLabel? = nil
+local shownText: string? = nil
+local shownTimer = ""
+local shownSource = ""
+
+function LockTrapController.Text(state: any, endsAt: any, now: number): (string?, string)
+	local left = if type(endsAt) == "number" then math.max(math.ceil(endsAt - now), 0) else 0
+	if state == STATES.Hunt then
+		return string.format(TEXTS.Hunt, left), string.format(TEXTS.Timer, left)
+	elseif state == STATES.Trapped then
+		return string.format(TEXTS.Trapped, left), string.format(TEXTS.Timer, left)
+	elseif state == STATES.Escape then
+		return TEXTS.Escape, ""
+	elseif state == STATES.Escaping then
+		return TEXTS.Escaping, ""
+	end
+	return nil, ""
+end
+
+local function removeFallback()
+	local label = fallbackLabel
+	fallbackLabel = nil
+	local gui = if label then label.Parent else nil
+	if gui then
+		gui:Destroy()
+	end
+end
+
+local function fallback(playerGui: Instance): TextLabel
+	local label = fallbackLabel
+	if label ~= nil and label.Parent ~= nil and (label.Parent :: Instance).Parent == playerGui then
+		return label
+	end
+	local gui = Instance.new("ScreenGui")
+	gui.Name = LockTrap.FallbackScreen
+	gui.ResetOnSpawn = false
+	gui.IgnoreGuiInset = true
+	local made = Instance.new("TextLabel")
+	made.Name = LockTrap.MessageName
+	made.AnchorPoint = Vector2.new(0.5, 0.5)
+	made.Position = UDim2.fromScale(0.5, LockTrap.FallbackY)
+	made.Size = UDim2.fromScale(LockTrap.FallbackWidth, LockTrap.FallbackHeight)
+	made.BackgroundTransparency = 1
+	made.TextScaled = true
+	made.Font = Enum.Font.GothamBlack
+	made.TextColor3 = Color3.new(1, 1, 1)
+	made.TextStrokeTransparency = 0.3
+	local ratio = Instance.new("UIAspectRatioConstraint")
+	ratio.AspectRatio = 12
+	ratio.Parent = made
+	made.Parent = gui
+	gui.Parent = playerGui
+	fallbackLabel = made
+	return made
+end
+
+function LockTrapController.Step()
+	local playerGui = if localPlayer then localPlayer:FindFirstChildOfClass("PlayerGui") else nil
+	if localPlayer == nil or playerGui == nil then
+		return
+	end
+	local text, timer = LockTrapController.Text(
+		localPlayer:GetAttribute(LockTrap.StateAttribute),
+		localPlayer:GetAttribute(LockTrap.EndsAtAttribute),
+		Workspace:GetServerTimeNow()
+	)
+	local screen = playerGui:FindFirstChild(LockTrap.Screen)
+	local message = if screen and screen:IsA("ScreenGui") then screen:FindFirstChild(LockTrap.MessageName, true) else nil
+	local label: TextLabel? = if message and message:IsA("TextLabel") then message else nil
+	shownText, shownTimer = text, timer
+	if label ~= nil and screen ~= nil then
+		-- Écran de Clément : Enabled et les deux textes, rien d'autre.
+		if fallbackLabel ~= nil then
+			removeFallback()
+			FallbackSignal.Withdraw("LockTrap", `PlayerGui.{LockTrap.Screen}`)
+		end
+		shownSource = if text then LockTrap.Screen else ""
+		local gui = screen :: ScreenGui
+		if gui.Enabled ~= (text ~= nil) then
+			gui.Enabled = text ~= nil
+		end
+		if text ~= nil then
+			if label.Text ~= text then
+				label.Text = text
+			end
+			local timerLabel = gui:FindFirstChild(LockTrap.TimerName, true)
+			if timerLabel and timerLabel:IsA("TextLabel") and timerLabel.Text ~= timer then
+				timerLabel.Text = timer
+			end
+		end
+		return
+	end
+	if text == nil then
+		shownSource = ""
+		removeFallback()
+		return
+	end
+	FallbackSignal.Report(
+		"LockTrap",
+		if screen then `écran incomplet : {LockTrap.MessageName} (TextLabel) manquant (ou pas un ScreenGui)` else "écran absent",
+		`PlayerGui.{LockTrap.Screen}`
+	)
+	shownSource = "V0"
+	local made = fallback(playerGui)
+	if made.Text ~= text then
+		made.Text = text
+	end
+end
+
+function LockTrapController.GetState(): { Text: string?, Timer: string, Source: string }
+	return { Text = shownText, Timer = shownTimer, Source = shownSource }
+end
+
+function LockTrapController.Start()
+	while true do
+		local ok, err = pcall(function()
+			LockTrapController.Step()
+		end)
+		if not ok then
+			warn(`[LockTrapController] {err}`)
+		end
+		task.wait(REFRESH)
+	end
+end
+
+return LockTrapController

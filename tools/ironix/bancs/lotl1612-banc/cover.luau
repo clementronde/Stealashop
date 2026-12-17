@@ -2,6 +2,7 @@
 ---------------------------------------------------------------- lotl1612, passe « couverture » (Luau seul, sources en texte)
 -- Attentes en littéraux : 44 replis branchés et 9 pas encore branchés (fichiers réservés à d'autres lots le 16/12), relevés
 -- à la main le 16/12 dans src/ (rapport agents/protocole/replis-rapport.md).
+-- 17/12 (mini-jeu du verrou, Cantin) : 45, le repli « LockTrap » de LockTrapController s'ajoute (copie d'avant : cover.luau.avant-verroupiege).
 local CHECKS, FAILS = 0, 0
 local function check(cond, label)
 	CHECKS += 1
@@ -16,7 +17,7 @@ local function check(cond, label)
 end
 
 local MODULE = "shared/FallbackSignal.luau"
-local COVERED_COUNT = 44
+local COVERED_COUNT = 45
 local LATER_COUNT = 9
 -- Fichiers client qui construisent un ScreenGui, un BillboardGui ou un SurfaceGui sans être un repli d'un asset de Clément
 -- (création du code assumée, outil de test du DEV ou calque technique), relevés le 16/12. Un nouveau fichier qui en construit

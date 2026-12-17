@@ -1865,6 +1865,20 @@ table.insert(UI.Screens, {
 		{ Path = "Timer", Class = "TextLabel" },
 	} :: { Element },
 })
+-- Mini-jeu du verrou (Cantin 17/12, Features.LockTrapGame / …Dev ; LockTrapController, Config/LockTrap) : compteur sous les
+-- annonces du haut de l'écran. Message reçoit la phrase (« You have 30 s to hit the thieves in your shop! », « Locked in!
+-- Escape in 30 s », « Smash through a window to escape! », « They're escaping! »), Timer les secondes (« 30s », vide sans
+-- décompte). Le code n'écrit que Enabled de l'écran et ces deux textes. Noms proposés à Clément, pas encore livrés ;
+-- absent : une ligne de texte de repli (signalée, FallbackSignal « LockTrap »).
+table.insert(UI.Screens, {
+	Name = "UI_LockTrap",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Message", Class = "TextLabel" },
+		{ Path = "Timer", Class = "TextLabel", Optional = true, Note = "les secondes ne sont écrites que dans la phrase" },
+	} :: { Element },
+})
 -- La tuile va dans l'entrée UI_SkillTree qui existe (a312 : une seule entrée par écran).
 for _, screenDef in UI.Screens do
 	if screenDef.Name == "UI_SkillTree" then
