@@ -468,11 +468,11 @@ local Products: { Product } = {
 	{ Key = "ServerLuck8", Id = 3743231976, Tab = "Boosts", Order = 10, Price = if LUCK_LOW then 99 else 999, Ready = SERVER_LUCK, CardColor = Color3.fromHex("FFB21A"), Luck = 8, LuckMinutes = 30, DisplayName = "×8 Server Luck", Effect = "Whole server · 30 min", Icon = "UI_Icon_DP_Luck3" },
 	-- 14/12 (L-886, Clément ; VipAndX2Boosts) : ×2 Cash et ×2 Speed, 30 min, joueur seul, 19 R$, à côté du Server Luck. Ids à 0
 	-- (pas encore créés : « Soon »). Icônes : celles des gamepasses ×2 Cash et ×2 Speed (V0, en attendant les cartes de Clément).
-	{ Key = "CashX2", Id = 0, Tab = "Boosts", Order = 11, Price = 19, Ready = VIP_X2, CardColor = Color3.fromHex("45D63A"), X2 = "Cash", DisplayName = "×2 Cash", Effect = "×2 income · 30 min", Icon = "UI_Icon_GP_x2Cash" },
-	{ Key = "SpeedX2", Id = 0, Tab = "Boosts", Order = 12, Price = 19, Ready = VIP_X2, CardColor = Color3.fromHex("F2553A"), X2 = "Speed", DisplayName = "×2 Speed", Effect = "×2 treadmill speed · 30 min", Icon = "UI_Icon_SpeedBoost" },
+	{ Key = "CashX2", Id = 3747317444, Tab = "Boosts", Order = 11, Price = 19, Ready = VIP_X2, CardColor = Color3.fromHex("45D63A"), X2 = "Cash", DisplayName = "×2 Cash", Effect = "×2 income · 30 min", Icon = "UI_Icon_GP_x2Cash" },
+	{ Key = "SpeedX2", Id = 3747317525, Tab = "Boosts", Order = 12, Price = 19, Ready = VIP_X2, CardColor = Color3.fromHex("F2553A"), X2 = "Speed", DisplayName = "×2 Speed", Effect = "×2 treadmill speed · 30 min", Icon = "UI_Icon_SpeedBoost" },
 	-- 14/12 (L-901, Clément : « Lock 10 min dans la base = 30 R$ » ; LockOffersL901) : verrou de sa boutique 10 min, vendu
 	-- seulement là où le verrou existe (Features.ShopLock). Id à 0 (pas encore créé : « Soon »). Icône V0 : celle du verrou.
-	{ Key = "Lock10", Id = 0, Tab = "Boosts", Order = 13, Price = 30, Ready = LOCK_OFFERS and SHOP_LOCK, CardColor = Color3.fromHex("2FA8F0"), LockMinutes = 10, DisplayName = "Lock 10 min", Effect = "Your shop locked for 10 min", Icon = "UI_Icon_GP_FastOpen" },
+	{ Key = "Lock10", Id = 3747317540, Tab = "Boosts", Order = 13, Price = 30, Ready = LOCK_OFFERS and SHOP_LOCK, CardColor = Color3.fromHex("2FA8F0"), LockMinutes = 10, DisplayName = "Lock 10 min", Effect = "Your shop locked for 10 min", Icon = "UI_Icon_GP_FastOpen" },
 }
 
 -- L-440 (Features.CosmeticRobuxBuy) : armes et trails en Robux, un produit par objet. Prix de secours : tableau validé
@@ -527,7 +527,7 @@ local BubbleOffers: { BubbleOffer } = {
 -- 14/12 (Features.BubbleSevenPaid, BubbleSevenPaidDev ; Config/Bubbles) : la bulle ×7 payante, 2 R$ (V0). Produit pas encore
 -- créé : Id 0 (PROD ici, DEV dans Config/ProductIds).
 if switchOn("BubbleSevenPaid") then
-	table.insert(BubbleOffers, 1, { Key = "Bubble7", Id = 0, Price = 2 })
+	table.insert(BubbleOffers, 1, { Key = "Bubble7", Id = 3747317560, Price = 2 }) -- 17/12 tard : produit PROD créé par Open Cloud
 end
 local BubbleOfferByKey: { [string]: BubbleOffer } = {}
 for _, offer in BubbleOffers do
@@ -653,7 +653,7 @@ local Monetization = {
 	TreadmillAd = {
 		Live = switchOn("TreadmillAd"),
 		Key = "AdSpeedX2",
-		Id = ProductIds.Pick("AdSpeedX2", 0),
+		Id = ProductIds.Pick("AdSpeedX2", 3747317575), -- 17/12 tard : produit PROD créé par Open Cloud
 		Seconds = 30,
 		Multiplier = 2,
 		Attribute = "AdSpeedX2EndsAt",
@@ -721,11 +721,11 @@ local Monetization = {
 		Key = "LevelSkip",
 		Upgrade = "Treadmill", -- Id de Config/Upgrades : le tapis seulement
 		Tiers = {
-			{ Id = 0, Price = 19, UpTo = 6 },
-			{ Id = 0, Price = 39, UpTo = 11 },
-			{ Id = 0, Price = 79, UpTo = 15 },
-			{ Id = 0, Price = 149, UpTo = 19 },
-			{ Id = 0, Price = 299, UpTo = 24 },
+			{ Id = 3747317637, Price = 19, UpTo = 6 }, -- 17/12 tard : produits PROD créés par Open Cloud
+			{ Id = 3747317645, Price = 39, UpTo = 11 },
+			{ Id = 3747317649, Price = 79, UpTo = 15 },
+			{ Id = 3747317652, Price = 149, UpTo = 19 },
+			{ Id = 3747317658, Price = 299, UpTo = 24 },
 		} :: { LevelSkipTier },
 		-- Relecture du 15/12 (R1, R2 ; V0 du chef code, à dire à Cantin) : durée de vie (s) d'une fenêtre « +1 LEVEL » ouverte
 		-- par le serveur : une seule à la fois par joueur pendant ce temps (sauf fermée sans achat ou servie), et un reçu de
@@ -740,7 +740,7 @@ local Monetization = {
 	-- dans DoubleButton.Content.PriceLabel.
 	OfflineDouble = {
 		Key = "OfflineX2",
-		Id = 0,
+		Id = 3747317551, -- 17/12 tard : produit PROD créé par Open Cloud
 		Price = 49,
 	} :: OfflineDoubleOffer,
 
