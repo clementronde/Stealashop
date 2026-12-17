@@ -1285,7 +1285,9 @@ for _, step in CASH_LADDER do
 end
 -- Décision n° 13 (Features.PaidEffectKept) : CashTiers coupé (paliers plus vendus), un palier ×4 à ×16 possédé garde son
 -- effet : toute l'échelle compte, le plus haut seul (×2 Cash seul possédé : ×2, comme avant).
--- L-950 : avec PaidEffectKept, un palier ×32 ou ×64 possédé compte aussi quand RobuxCatalogL950 est coupé (CASH_PAID_KEYS).
+-- L-950 (relecture du 17/12) : un palier ×32 ou ×64 possédé compte dès que l'échelle compte, RobuxCatalogL950 allumé ou non
+-- (CASH_PAID_KEYS : toute l'échelle jusqu'à ×64) : l'interrupteur ne décide que de la vente et des cartes ; recoupé après une
+-- vente, un joueur qui a payé le ×64 ne retombe jamais à ×16. Sans Id, ces deux paliers ne peuvent pas être possédés.
 local CASH_PAID_KEYS: { string } = table.clone(CASH_TIER_KEYS)
 if not L950 then
 	for _, step in CASH_LADDER_L950 do
@@ -1294,7 +1296,7 @@ if not L950 then
 end
 function Monetization.CashMultiplier(owns: (key: string) -> boolean): number
 	local result = 1
-	local keys: { string } = if PAID_EFFECT_KEPT then CASH_PAID_KEYS elseif CASH_TIERS then CASH_TIER_KEYS else { "DoubleCash" }
+	local keys: { string } = if CASH_TIERS or PAID_EFFECT_KEPT then CASH_PAID_KEYS else { "DoubleCash" }
 	for _, key in keys do
 		if owns(key) then
 			local pass = PassByKey[key]

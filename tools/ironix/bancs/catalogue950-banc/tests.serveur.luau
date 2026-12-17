@@ -46,7 +46,9 @@ do
 end
 
 ---------------------------------------------------------------- 1. ×32 et ×64 Cash
--- Régressions attrapées : ×32 ou ×64 pas appliqué (ou appliqué coupé) ; paliers multipliés entre eux ; gamepass donné sur la
+-- Relecture du 17/12 : interrupteur recoupé après une vente, un palier ×32 ou ×64 payé garde son effet (attentes d'avant, à 16
+-- dans la passe off : tests.serveur.luau.avant-relecture).
+-- Régressions attrapées : ×32 ou ×64 pas appliqué, ou perdu quand la vente est recoupée ; paliers multipliés entre eux ; gamepass donné sur la
 -- seule foi du signal du client (sans possession confirmée par Roblox) ; signal rejoué qui redonne ; acquis perdus au retour.
 section("1 échelle Cash : ×32 puis ×64")
 if IDS then
@@ -61,16 +63,16 @@ if IDS then
 	finishPassPurchase(ana, 9432, true)
 	advance(3)
 	check(MS.HasPass(ana, "CashTier32") == true and ana:GetAttribute("PassCashTier32") == true, "×32 Cash acheté : possédé, attribut PassCashTier32")
-	check(near(income(ana), if ON then 32 else 16), `Ana après ×32 : ×{income(ana)} (attendu {if ON then 32 else 16})`)
+	check(near(income(ana), 32), `Ana après ×32 : ×{income(ana)} (attendu 32, interrupteur coupé compris : un palier payé compte toujours)`)
 	local unlocked = count(ana, "×32 Cash unlocked!")
 	check(unlocked == 1, `message « ×32 Cash unlocked! » une fois ({unlocked})`)
 	finishPassPurchase(ana, 9432, true) -- signal rejoué
 	advance(3)
-	check(count(ana, "×32 Cash unlocked!") == 1 and near(income(ana), if ON then 32 else 16), "signal rejoué : rien de plus")
+	check(count(ana, "×32 Cash unlocked!") == 1 and near(income(ana), 32), "signal rejoué : rien de plus")
 	MARKET.owns[201][9464] = true
 	finishPassPurchase(ana, 9464, true)
 	advance(3)
-	check(near(income(ana), if ON then 64 else 16), `Ana après ×64 : ×{income(ana)} (attendu {if ON then 64 else 16} : le plus haut seul, jamais 32 × 64)`)
+	check(near(income(ana), 64), `Ana après ×64 : ×{income(ana)} (attendu 64 : le plus haut seul, jamais 32 × 64)`)
 	check(near(MS.GetTemporaryIncomeMultiplier(ana), 1), "×64 Cash : permanent (part temporaire ×1)")
 	-- Signal de fin d'achat sans possession chez Roblox (client tricheur) : rien.
 	finishPassPurchase(ben, 9432, true)
@@ -82,7 +84,7 @@ if IDS then
 	advance(2)
 	local back = join("Ana", newProfile8(), 201)
 	advance(3)
-	check(near(income(back), if ON then 64 else 16), `retour d'Ana : ×{income(back)}`)
+	check(near(income(back), 64), `retour d'Ana : ×{income(back)} (64)`)
 	leave(back)
 	leave(ben)
 	advance(2)
@@ -140,6 +142,18 @@ if IDS then
 	lea:SetAttribute("PaidRandomItems", "restricted")
 	check(near(OpenLuck.PersonalFactorOf(lea), 1), "compte restreint : ×1")
 	lea:SetAttribute("PaidRandomItems", "allowed")
+	-- PolicyService en erreur pour un propriétaire du gamepass (règle inchangée, rendue visible) : tant que la règle du compte
+	-- n'est pas lue, pas d'effet (comme la chance du serveur) ; lue à la relecture suivante (20 s), l'effet arrive seul.
+	MARKET.owns[213] = { [9500] = true }
+	A584_FAIL.Pol = true
+	local pol = join("Pol", newProfile8(), 213)
+	advance(3)
+	check(pol:GetAttribute("PassDoubleLuck") == true and pol:GetAttribute("PaidRandomItems") == nil, `PolicyService en erreur : gamepass possédé, règle du compte pas lue ({tostring(pol:GetAttribute("PaidRandomItems"))})`)
+	check(near(OpenLuck.PersonalFactorOf(pol), 1), `PolicyService en erreur : chance personnelle ×{OpenLuck.PersonalFactorOf(pol)} (1 tant que la règle n'est pas lue)`)
+	A584_FAIL.Pol = nil
+	advance(25, 0.5)
+	check(pol:GetAttribute("PaidRandomItems") == "allowed" and near(OpenLuck.PersonalFactorOf(pol), 2), `PolicyService revenu : règle {tostring(pol:GetAttribute("PaidRandomItems"))}, chance ×{OpenLuck.PersonalFactorOf(pol)} (2, sans racheter ni revenir)`)
+	leave(pol)
 	-- Retour : droit gardé.
 	leave(lea)
 	advance(2)
@@ -246,6 +260,45 @@ else
 	check(attr("ServerSpeed") == nil, "pas vendu dans cette passe : aucun Server Speed")
 end
 
+---------------------------------------------------------------- 4b. don en erreur, refait une seule fois
+-- Régressions attrapées : reçu payé dont le don a levé une erreur perdu ; redonné à chaque essai (entrée de PendingGrants
+-- jamais retirée : la tranche s'ajouterait toutes les 60 s) ; redonné par le reçu rejoué ; annoncé plusieurs fois.
+section("4b don de boost serveur en erreur, refait une fois")
+if ON and IDS then
+	local hal = join("Hal", newProfile8(), 235)
+	advance(8, 0.5) -- au-delà du premier essai des dons à refaire (5 s après le profil)
+	local real = MS.ServerBoost.stairsMissing
+	local thrown = 0
+	MS.ServerBoost.stairsMissing = function(key)
+		if thrown == 0 then
+			thrown = 1
+			error("panne posée par le banc")
+		end
+		return real(key)
+	end
+	local d = settle(receipt(hal, 9622, "C950-PEND"))
+	local entry = dataOf(hal).PendingGrants and dataOf(hal).PendingGrants["C950-PEND"]
+	check(thrown == 1 and attr("ServerSpeed") == nil and near(tread(hal), 1), `don en erreur : aucun boost (×{tostring(attr("ServerSpeed"))})`)
+	check(type(entry) == "table" and entry.ProductId == 9622 and entry.Key == "ServerSpeed2" and entry.Tries == 1, `don à refaire gardé dans PendingGrants ({entry and entry.Key}, {entry and entry.Tries} essai)`)
+	check(dataOf(hal).Purchases["C950-PEND"] ~= nil and d == GRANTED, `reçu noté, jamais redonné par Roblox ({decisionName(d)})`)
+	check(count(hal, "Your purchase will be delivered shortly.") == 1, "le joueur est prévenu une fois")
+	advance(70, 0.5) -- un essai toutes les 60 s
+	check(attr("ServerSpeed") == 2 and attr("ServerSpeedBy") == "Hal" and near(left("ServerSpeedEndsAt"), 1770, 35), `refait : ×{tostring(attr("ServerSpeed"))}, encore {math.floor(left("ServerSpeedEndsAt"))} s (une tranche de 1800 s)`)
+	check(dataOf(hal).PendingGrants["C950-PEND"] == nil, "entrée retirée de PendingGrants")
+	check(count(hal, "Hal gave the whole server ×2 SPEED for 30 min!") == 1, "annoncé une fois")
+	advance(200, 0.5) -- trois essais de plus : rien à refaire
+	check(attr("ServerSpeed") == 2 and attr("ServerSpeedQueuedMax") == nil and near(left("ServerSpeedEndsAt"), 1570, 35), `trois essais plus tard : toujours une seule tranche (encore {math.floor(left("ServerSpeedEndsAt"))} s, attendu 1570)`)
+	local again = settle(receipt(hal, 9622, "C950-PEND"))
+	check(again == GRANTED and near(left("ServerSpeedEndsAt"), 1570, 40) and count(hal, "Hal gave the whole server ×2 SPEED for 30 min!") == 1, `reçu rejoué : rien de plus (encore {math.floor(left("ServerSpeedEndsAt"))} s)`)
+	advance(1600, 0.5)
+	check(attr("ServerSpeed") == nil and near(tread(hal), 1), "fin après 30 min, pas 1 h")
+	MS.ServerBoost.stairsMissing = real
+	leave(hal)
+	advance(2)
+else
+	check(attr("ServerSpeed") == nil, "pas vendu dans cette passe : rien à refaire")
+end
+
 ---------------------------------------------------------------- 5. arrêt du serveur
 -- Régressions attrapées : file perdue à l'arrêt alors que la Server Luck est gardée ; crédit écrit dans la DataStore de la
 -- Server Luck ; reprise en double ; BindToClose qui traîne sans rien à rendre ; lecture de DataStore à chaque arrivée alors
@@ -255,7 +308,7 @@ check(#CLOSE_FNS == 1, `un seul BindToClose branché ({#CLOSE_FNS})`)
 if ON and IDS then
 	local fay = join("Fay", newProfile8(), 241)
 	advance(3)
-	check(callsTo("ServerCashCredit") == 12 and callsTo("ServerSpeedCredit") == 12, `une lecture des crédits par famille et par arrivée, 12 arrivées ({callsTo("ServerCashCredit")}, {callsTo("ServerSpeedCredit")})`)
+	check(callsTo("ServerCashCredit") == 14 and callsTo("ServerSpeedCredit") == 14, `une lecture des crédits par famille et par arrivée, 14 arrivées ({callsTo("ServerCashCredit")}, {callsTo("ServerSpeedCredit")})`)
 	settle(receipt(fay, 9618, "C950-K8"))
 	settle(receipt(fay, 9622, "C950-K2"))
 	advance(600, 0.5)
