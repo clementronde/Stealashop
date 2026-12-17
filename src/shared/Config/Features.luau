@@ -4572,7 +4572,7 @@ local Features = {
 	-- et RevealStarted ; le colis tombe au sol, puis le film de Clément (ShelfOpen/V29 : 4 s au moins, tuto compris,
 	-- durée de Rendu.timeline). Le crochetage n'est jamais rejoué. Tirage, luck et mutations inchangés. false = le V29 d'avant
 	-- (dossier ShelfOpen/V29Avant), exactement.
-	UnboxV29Qte = false,
+	UnboxV29Qte = true, -- 17/12 nuit : allumé aussi pour la PROD (plus de différence DEV / PROD ; le film V29 sort avec la prochaine publication)
 	UnboxV29QteDev = true,
 }
 
