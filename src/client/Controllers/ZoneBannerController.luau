@@ -34,6 +34,10 @@
 --   - un bandeau déjà allumé quand l'un des trois apparaît s'efface tout de suite, par son fondu de
 --     sortie (FadeOut, depuis l'opacité en cours), sans revenir après.
 -- Ces trois contrôleurs sont lus au démarrage (require en pcall) : s'il en manque un, sa règle ne joue pas.
+-- Cantin 17/12 (Features.TopAnnounceQueue / …Dev ; Controllers/UI/TopSlot, file du haut des annonces) : V0, l'entrée de zone
+-- est une information du moment : si une annonce (UI_Announce, ruban d'un boost, annonce d'admin) est montrée ou attend, le
+-- passage d'arche ne montre rien, ni pendant ni après ; montrée, elle réserve l'emplacement le temps de son fondu
+-- (FadeIn + Hold + FadeOut) et une annonce arrivée entre-temps attend sa fin, jamais plus. Coupé : comme avant.
 --
 -- API (client) :
 --   ZoneBannerController.Show(zone)   allume le bandeau de la zone (1 à 6), comme un passage d'arche, avec
@@ -166,6 +170,24 @@ local function asks(api: any, method: string): boolean
 	end
 	local fn = api[method]
 	return type(fn) == "function" and fn() == true
+end
+
+-- Cantin 17/12 : la file du haut (Controllers/UI/TopSlot) si Features.TopAnnounceQueue (ou …Dev en DEV) ; nil sinon.
+local function topSlot(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("TopSlot") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	local value: any = result
+	return if ok and type(value) == "table" and value.On() == true then value else nil
+end
+
+-- Une annonce du haut est montrée ou attend (file allumée seulement).
+local function slotTaken(): boolean
+	local slot = topSlot()
+	return slot ~= nil and slot.Busy() == true
 end
 
 -- RUN! ou l'alerte de vol : pas de bandeau du tout.
@@ -304,6 +326,10 @@ local function hide()
 	end
 	alpha, elapsed, fadeFrom = 0, 0, 0
 	shownZone, difficulty = nil, nil
+	local slot = topSlot()
+	if slot then
+		slot.Release("Zone") -- Cantin 17/12 : l'emplacement du haut est libre
+	end
 end
 
 -- Une image du fondu du bandeau allumé.
@@ -342,7 +368,7 @@ local function step(dt: number)
 	local waiting = pending
 	if waiting ~= nil and not heistShown() then
 		pending = nil
-		if not blocked() and ZoneGateController.GetZone() == waiting then
+		if not blocked() and not slotTaken() and ZoneGateController.GetZone() == waiting then
 			display(waiting)
 		end
 	end
@@ -388,6 +414,10 @@ function display(zoneIndex: number)
 	fadeFrom, elapsed = alpha, 0
 	applyAlpha(target, alpha)
 	setEnabled(target.Gui, true) -- F-074
+	local slot = topSlot()
+	if slot then
+		slot.Hold("Zone", FADE_IN + HOLD + FADE_OUT) -- Cantin 17/12 : emplacement du haut réservé, au plus la durée du bandeau
+	end
 	ensureLoop()
 end
 
@@ -406,6 +436,11 @@ function ZoneBannerController.Show(zoneIndex: number)
 		pending = zoneIndex -- attend la fin du chrono (remplace une zone déjà en attente)
 		trace(`zone {zoneIndex} : attend la fin du chrono HEIST`)
 		ensureLoop()
+		return
+	end
+	if slotTaken() then
+		pending = nil -- Cantin 17/12 : une annonce du haut est montrée ou attend : rien, ni pendant ni après
+		trace(`zone {zoneIndex} : rien (annonce du haut à l'écran ou en attente)`)
 		return
 	end
 	trace(`zone {zoneIndex} : bandeau`)

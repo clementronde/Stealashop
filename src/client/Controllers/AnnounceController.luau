@@ -4,6 +4,10 @@
 -- RichText, Detail). Une annonce à la fois : écran allumé (Banner entre par son Appear de Clément, UiMotionController),
 -- Config/Announce.Hold s, puis Motion.Close, puis Gap s avant la suivante. En attente : Config/Announce.MaxQueue au
 -- plus (la plus ancienne part). Rien n'est envoyé au serveur.
+-- Cantin 17/12 (Features.TopAnnounceQueue / …Dev) : allumé, chaque annonce passe par la file du haut (Controllers/UI/TopSlot),
+-- partagée avec le ruban des boosts et les annonces des admins : une seule à la fois, dans l'ordre d'arrivée, la suivante
+-- après la fin de la sortie de Clément (Motion.Close attendue, au plus CLOSE_LIMIT s) et le Gap ; rien n'est jeté avant
+-- Config/Announce.TopQueueMax (MaxQueue ne joue plus). Coupé : comme avant.
 --
 -- Touché : Enabled de l'écran, Text de Message et de Detail, Image d'Icon (première icône livrée parmi celles de
 -- l'annonce, sinon l'image de Clément). Message sans RichText chez Clément : le texte sans balises.
@@ -254,62 +258,108 @@ local function restoreScroll(state: ScrollState?)
 	end
 end
 
+-- Cantin 17/12 (Features.TopAnnounceQueue / …Dev ; Controllers/UI/TopSlot) : l'emplacement du haut, partagé avec le ruban des
+-- boosts et les annonces des admins ; nil coupé ou module absent (comme avant).
+local function topSlot(): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("TopSlot") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok: boolean, result: any = pcall(require, module)
+	return if ok and type(result) == "table" and result.On() == true then result else nil
+end
+
+local CLOSE_LIMIT = 2 -- V0 : s au plus d'attente de la sortie de Clément (Motion.Close) avant la suivante, file du haut
+local CLOSE_POLL = 0.05
+
+-- File du haut : l'écran sort par Motion.Close et on attend la fin de cette sortie (au plus CLOSE_LIMIT s) ; sinon comme
+-- setShown(gui, false).
+local function closeAndWait(gui: ScreenGui)
+	local api = motion()
+	local fn = if api then api.Close else nil
+	if type(fn) ~= "function" then
+		gui.Enabled = false
+		return
+	end
+	local done = false
+	fn(gui, function()
+		done = true
+	end)
+	local waited = 0
+	while not done and waited < CLOSE_LIMIT do
+		task.wait(CLOSE_POLL)
+		waited += CLOSE_POLL
+	end
+end
+
+-- Une annonce, de son entrée à la fin de son Gap. top : file du haut (la sortie est attendue).
+local function showOne(entry: Entry, top: boolean)
+	local function close(gui: ScreenGui)
+		if top then
+			closeAndWait(gui)
+		else
+			setShown(gui, false)
+		end
+	end
+	restoreScroll(pendingScroll) -- a457 (L-379) : Message remis à sa place avant d'être rempli
+	pendingScroll = nil
+	local gui = screen()
+	local bigCard = if gui then fillBig(gui, entry) else nil
+	if gui and bigCard then
+		-- a543 (L-495) : BigAnnounce à la place de Banner, le temps de cette annonce ; tout est remis ensuite.
+		local banner = Find.path(gui, "Banner")
+		local bannerShown = if banner and banner:IsA("GuiObject") then banner.Visible else nil
+		if banner and banner:IsA("GuiObject") then
+			banner.Visible = false
+		end
+		bigCard.Visible = true
+		shown = entry.Plain
+		local hold = math.max(entry.Hold or Settings.Hold, 0)
+		lastHold = hold
+		lastExit = "Close"
+		setShown(gui, true)
+		task.wait(hold)
+		shown = nil
+		if gui.Parent ~= nil then
+			close(gui)
+		end
+		task.wait(math.max(Settings.Gap, 0))
+		stopBig()
+		bigCard.Visible = false
+		if banner and banner:IsA("GuiObject") and bannerShown ~= nil then
+			banner.Visible = bannerShown
+		end
+	elseif gui == nil or not fill(gui, entry) then
+		FallbackSignal.Report(
+			"Announce",
+			if gui == nil then "écran absent" else "écran incomplet : Banner et Banner.Message (TextLabel) attendus",
+			`PlayerGui.{Settings.Screen}`
+		)
+		fallback(entry)
+	else
+		shown = entry.Plain
+		lastHold = math.max(entry.Hold or Settings.Hold, 0)
+		setShown(gui, true)
+		task.wait(math.max(entry.Hold or Settings.Hold, 0)) -- a457 : l'aube a sa propre durée (DawnBoxHold)
+		local scrolled = if entry.Scroll == true and gui.Parent ~= nil then scrollOut(gui) else nil -- a457 (L-379)
+		lastExit = if scrolled then "Scroll" else "Close"
+		shown = nil
+		if gui.Parent ~= nil then
+			close(gui)
+		end
+		pendingScroll = scrolled -- rendu avant la prochaine annonce (le texte reste effacé pendant la fermeture)
+		task.wait(math.max(Settings.Gap, 0))
+	end
+end
+
 local function pump()
 	if running then
 		return
 	end
 	running = true
 	while #queue > 0 do
-		local entry = table.remove(queue, 1) :: Entry
-		restoreScroll(pendingScroll) -- a457 (L-379) : Message remis à sa place avant d'être rempli
-		pendingScroll = nil
-		local gui = screen()
-		local bigCard = if gui then fillBig(gui, entry) else nil
-		if gui and bigCard then
-			-- a543 (L-495) : BigAnnounce à la place de Banner, le temps de cette annonce ; tout est remis ensuite.
-			local banner = Find.path(gui, "Banner")
-			local bannerShown = if banner and banner:IsA("GuiObject") then banner.Visible else nil
-			if banner and banner:IsA("GuiObject") then
-				banner.Visible = false
-			end
-			bigCard.Visible = true
-			shown = entry.Plain
-			local hold = math.max(entry.Hold or Settings.Hold, 0)
-			lastHold = hold
-			lastExit = "Close"
-			setShown(gui, true)
-			task.wait(hold)
-			shown = nil
-			if gui.Parent ~= nil then
-				setShown(gui, false)
-			end
-			task.wait(math.max(Settings.Gap, 0))
-			stopBig()
-			bigCard.Visible = false
-			if banner and banner:IsA("GuiObject") and bannerShown ~= nil then
-				banner.Visible = bannerShown
-			end
-		elseif gui == nil or not fill(gui, entry) then
-			FallbackSignal.Report(
-				"Announce",
-				if gui == nil then "écran absent" else "écran incomplet : Banner et Banner.Message (TextLabel) attendus",
-				`PlayerGui.{Settings.Screen}`
-			)
-			fallback(entry)
-		else
-			shown = entry.Plain
-			lastHold = math.max(entry.Hold or Settings.Hold, 0)
-			setShown(gui, true)
-			task.wait(math.max(entry.Hold or Settings.Hold, 0)) -- a457 : l'aube a sa propre durée (DawnBoxHold)
-			local scrolled = if entry.Scroll == true and gui.Parent ~= nil then scrollOut(gui) else nil -- a457 (L-379)
-			lastExit = if scrolled then "Scroll" else "Close"
-			shown = nil
-			if gui.Parent ~= nil then
-				setShown(gui, false)
-			end
-			pendingScroll = scrolled -- rendu avant la prochaine annonce (le texte reste effacé pendant la fermeture)
-			task.wait(math.max(Settings.Gap, 0))
-		end
+		showOne(table.remove(queue, 1) :: Entry, false)
 	end
 	running = false
 end
@@ -318,7 +368,7 @@ function AnnounceController.Push(message: string, detail: string?, icon: string?
 	if type(message) ~= "string" or message == "" then
 		return
 	end
-	table.insert(queue, {
+	local entry: Entry = {
 		Message = message,
 		Detail = if type(detail) == "string" then detail else "",
 		Icon = if type(icon) == "string" then icon else "",
@@ -327,7 +377,16 @@ function AnnounceController.Push(message: string, detail: string?, icon: string?
 		Hold = if type(hold) == "number" and hold == hold and hold > 0 and hold <= 30 then hold else nil,
 		Scroll = scroll == true, -- a457 (L-379) : sortie qui défile (annonce de l'aube)
 		Big = if type(big) == "table" then big else nil, -- a543 (L-495) : jamais par le remote Announce (6 arguments)
-	})
+	}
+	local slot = topSlot()
+	if slot then
+		-- Cantin 17/12 : file du haut, rien n'est jeté avant Config/Announce.TopQueueMax (TopSlot).
+		slot.Enqueue("Announce", function()
+			showOne(entry, true)
+		end)
+		return
+	end
+	table.insert(queue, entry)
 	while #queue > math.max(Settings.MaxQueue, 1) do
 		table.remove(queue, 1)
 	end
@@ -362,7 +421,16 @@ function AnnounceController.PushBig(
 end
 
 function AnnounceController.GetState(): { Shown: string?, Queue: number, Fallbacks: number }
-	return { Shown = shown, Queue = #queue, Fallbacks = fallbacks }
+	local waiting = 0
+	local slot = topSlot()
+	if slot then -- Cantin 17/12 : annonces en attente dans la file du haut
+		for _, owner in slot.GetState().Waiting do
+			if owner == "Announce" then
+				waiting += 1
+			end
+		end
+	end
+	return { Shown = shown, Queue = #queue + waiting, Fallbacks = fallbacks }
 end
 
 function AnnounceController.GetLastHold(): number?

@@ -4395,6 +4395,15 @@ local Features = {
 	-- coupé : aucune commande, comme avant.
 	BubbleTrigger = false,
 	BubbleTriggerDev = true,
+	-- Cantin 17/12 (« il faut que ça soit à la suite, il ne faut pas que ça se superpose […] on préfère ça ») : une seule file
+	-- pour le haut de l'écran (Controllers/UI/TopSlot, client) : annonces à tout le serveur (UI_Announce : Banner et
+	-- BigAnnounce, AnnounceController), ruban d'un boost (EventPillsController) et annonces des admins
+	-- (AdminAnnouncementController) passent une par une, dans l'ordre d'arrivée, chacune avec sa durée et sa sortie de Clément,
+	-- jusqu'à Config/Announce.TopQueueMax en attente (30) ; l'entrée de zone (ZoneBannerController) ne s'affiche que si
+	-- l'emplacement est libre. Aucun visuel changé, rien côté serveur. Visuel et confort : PROD après banc vert et accord de
+	-- Cantin ; false = comme avant (chaque écran pour lui, MaxQueue = 4 pour les annonces).
+	TopAnnounceQueue = false,
+	TopAnnounceQueueDev = true,
 }
 
 export type Features = typeof(Features)

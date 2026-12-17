@@ -26,6 +26,10 @@ local Announce = {
 	Hold = 4, -- V0 : s à l'écran par annonce (sauf celle du lever du jour : DawnBoxHold)
 	Gap = 0.4, -- V0 : s entre deux annonces
 	MaxQueue = 4, -- V0 : annonces en attente au plus (au-delà, la plus ancienne en attente part)
+	-- Cantin 17/12 (Features.TopAnnounceQueue / …Dev, Controllers/UI/TopSlot) : allumé, une seule file pour tout le haut de
+	-- l'écran (annonces, ruban des boosts, annonces des admins) ; MaxQueue ne joue plus. V0 : 30 en attente au plus (au-delà,
+	-- la plus ancienne en attente part), assez pour ne rien jeter dans un usage normal.
+	TopQueueMax = 30,
 
 	-- Serveur -----------------------------------------------------------------------------------------------------
 	-- Couleur d'une rareté dans Message : <font color="#hex">LEGENDARY</font> (Config/Rarities.Color).
