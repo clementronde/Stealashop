@@ -1,0 +1,110 @@
+=== mutant camera (parties : lecture zones) : code 1
+[lecture]   ÉCHEC R UnboxCamera lu seulement par client/Controllers/Reveal/UnboxCinema.luau (lu par : client/Controllers/Reveal/UnboxCinema.luau, client/Controllers/ShelfOpen/CinemaV22Scene.luau)
+[lecture]   ÉCHEC V client/Controllers/ShelfOpen/CinemaV22Scene.luau : ni UnboxCamera, ni mise en scène L-768, ni ouverture v5, ni montée sur le colis (%f[%w]UnboxCamera%f[^%w])
+  lecture : 42 vérification(s), 2 échec(s)
+[zones]   ÉCHEC DEV, fichier réel (UnboxCinemaV22Dev = true) : allumé
+[zones]   ÉCHEC DEV, fichier réel (UnboxCinemaV22Dev = true) : allumé
+  zones : arrêté avant la fin : 0 vérification(s), 1 échec(s)
+banc ref1712-v22 (ouverture v22b et crochetage dans le DEV de référence, UnboxCamera coupé) : 42 vérification(s), 3 échec(s)
+=== mutant ordre (parties : lecture) : code 1
+[lecture]   ÉCHEC B begin : beginV22 puis « if scene.v22 then return end »
+[lecture]   ÉCHEC B begin : « beginChest(scene » seulement après le retour du film
+[lecture]   ÉCHEC B begin : « RevealGrow.Begin » seulement après le retour du film
+[lecture]   ÉCHEC B begin : « UnboxCinema.Begin » seulement après le retour du film
+[lecture]   ÉCHEC B begin : « UnboxCinema.Enabled() » seulement après le retour du film
+[lecture]   ÉCHEC B begin : « revealOnCrate » seulement après le retour du film
+[lecture]   ÉCHEC B begin : « beginUnbox(scene » seulement après le retour du film
+[lecture]   ÉCHEC B scene.cinema posée (« scene.cinema = if … ») une seule fois, dans begin après le retour du film (1)
+  lecture : 42 vérification(s), 8 échec(s)
+banc ref1712-v22 (ouverture v22b et crochetage dans le DEV de référence, UnboxCamera coupé) : 42 vérification(s), 8 échec(s)
+=== mutant perte (parties : interruptions) : code 1
+[interruptions serie-depart]   ÉCHEC 2 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions serie-depart]   ÉCHEC 2 objet posé sur le rayon, porté par personne
+[interruptions serie-depart]   ÉCHEC 2 parti : objet posé, libre pour tous (réservé jusqu'à nil, maintenant 5002.510190657438)
+[interruptions serie-depart]   ÉCHEC 3 une minute après un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions serie-depart]   ÉCHEC 3 une minute après objet posé sur le rayon, porté par personne
+  interruptions serie-depart : 15 vérification(s), 5 échec(s)
+[interruptions film-depart]   ÉCHEC 2 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions film-depart]   ÉCHEC 2 objet posé sur le rayon, porté par personne
+[interruptions film-depart]   ÉCHEC 2 parti : objet posé, libre pour tous (réservé jusqu'à nil, maintenant 5001.25)
+[interruptions film-depart]   ÉCHEC 3 une minute après un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions film-depart]   ÉCHEC 3 une minute après objet posé sur le rayon, porté par personne
+  interruptions film-depart : 14 vérification(s), 5 échec(s)
+[interruptions serie-mort]   ÉCHEC 2 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions serie-mort]   ÉCHEC 2 objet posé sur le rayon, porté par personne
+[interruptions serie-mort]   ÉCHEC 2 mort : objet réservé à l'ouvreur, protection levée
+[interruptions serie-mort]   ÉCHEC 3 réapparu, il prend son objet réservé
+[interruptions serie-mort]   ÉCHEC 3 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions serie-mort]   ÉCHEC 3 objet porté, rien sur le rayon
+[interruptions serie-mort]   ÉCHEC 4 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions serie-mort]   ÉCHEC 4 objet porté, rien sur le rayon
+  interruptions serie-mort : 19 vérification(s), 8 échec(s)
+[interruptions film-mort]   ÉCHEC 2 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions film-mort]   ÉCHEC 2 objet posé sur le rayon, porté par personne
+[interruptions film-mort]   ÉCHEC 2 mort : objet réservé à l'ouvreur, protection levée
+[interruptions film-mort]   ÉCHEC 3 réapparu, il prend son objet réservé
+[interruptions film-mort]   ÉCHEC 3 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions film-mort]   ÉCHEC 3 objet porté, rien sur le rayon
+[interruptions film-mort]   ÉCHEC 4 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions film-mort]   ÉCHEC 4 objet porté, rien sur le rayon
+  interruptions film-mort : 18 vérification(s), 8 échec(s)
+[interruptions serie-nuit]   ÉCHEC 2 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions serie-nuit]   ÉCHEC 2 objet posé sur le rayon, porté par personne
+[interruptions serie-nuit]   ÉCHEC 3 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions serie-nuit]   ÉCHEC 3 objet posé sur le rayon, porté par personne
+  interruptions serie-nuit : 17 vérification(s), 4 échec(s)
+[interruptions film-nuit]   ÉCHEC 2 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions film-nuit]   ÉCHEC 2 objet posé sur le rayon, porté par personne
+[interruptions film-nuit]   ÉCHEC 3 un seul objet sorti (porté 0, au sol 0, rayon 0), aucun doublon ()
+[interruptions film-nuit]   ÉCHEC 3 objet posé sur le rayon, porté par personne
+  interruptions film-nuit : 16 vérification(s), 4 échec(s)
+=== mutant double (parties : interruptions) : code 1
+  interruptions serie-depart : 15 vérification(s), 0 échec(s)
+  interruptions film-depart : 14 vérification(s), 0 échec(s)
+  interruptions serie-mort : 19 vérification(s), 0 échec(s)
+  interruptions film-mort : 18 vérification(s), 0 échec(s)
+  interruptions serie-nuit : 17 vérification(s), 0 échec(s)
+  interruptions film-nuit : 16 vérification(s), 0 échec(s)
+[interruptions serie-capture]   ÉCHEC 3 un seul objet sorti (porté 1, au sol 0, rayon 1), aucun doublon ()
+[interruptions serie-capture]   ÉCHEC 3 objet porté, rien sur le rayon
+  interruptions serie-capture : 15 vérification(s), 2 échec(s)
+[interruptions film-capture]   ÉCHEC 3 un seul objet sorti (porté 1, au sol 0, rayon 1), aucun doublon ()
+[interruptions film-capture]   ÉCHEC 3 objet porté, rien sur le rayon
+  interruptions film-capture : 14 vérification(s), 2 échec(s)
+[interruptions film-plein]   ÉCHEC 2 inventaire plein pendant le film : un seul objet sorti (porté 1, au sol 0, rayon 1), aucun doublon ()
+[interruptions film-plein]   ÉCHEC 2 inventaire plein pendant le film : objet porté, rien sur le rayon
+  interruptions film-plein : 12 vérification(s), 2 échec(s)
+[interruptions debut-plein]   ÉCHEC 2 un seul objet sorti (porté 1, au sol 0, rayon 1), aucun doublon ()
+[interruptions debut-plein]   ÉCHEC 2 objet porté, rien sur le rayon
+  interruptions debut-plein : 12 vérification(s), 2 échec(s)
+[interruptions film-plafond]   ÉCHEC 2 un seul objet sorti (porté 1, au sol 0, rayon 1), aucun doublon ()
+[interruptions film-plafond]   ÉCHEC 2 objet porté, rien sur le rayon
+[interruptions film-plafond]   ÉCHEC 3 un seul objet sorti (porté 1, au sol 0, rayon 1), aucun doublon ()
+[interruptions film-plafond]   ÉCHEC 3 objet porté, rien sur le rayon
+  interruptions film-plafond : 15 vérification(s), 4 échec(s)
+  interruptions film-reconnexion : 17 vérification(s), 0 échec(s)
+[interruptions film-double]   ÉCHEC 2 deux RevealDone : un seul objet sorti (porté 1, au sol 0, rayon 1), aucun doublon ()
+[interruptions film-double]   ÉCHEC 2 deux RevealDone : objet porté, rien sur le rayon
+  interruptions film-double : 13 vérification(s), 2 échec(s)
+[interruptions nuit-remplissage]   ÉCHEC 3 un seul objet sorti (porté 1, au sol 0, rayon 1), aucun doublon ()
+[interruptions nuit-remplissage]   ÉCHEC 3 objet porté, rien sur le rayon
+  interruptions nuit-remplissage : 10 vérification(s), 2 échec(s)
+banc ref1712-v22 (ouverture v22b et crochetage dans le DEV de référence, UnboxCamera coupé) : 207 vérification(s), 16 échec(s)
+=== mutant reserve (parties : interruptions) : code 1
+[interruptions serie-depart]   ÉCHEC 2 parti : objet posé, libre pour tous (réservé jusqu'à 1000005002.0101906, maintenant 5002.510190657438)
+  interruptions serie-depart : 15 vérification(s), 1 échec(s)
+[interruptions film-depart]   ÉCHEC 2 parti : objet posé, libre pour tous (réservé jusqu'à 1000005000.75, maintenant 5001.25)
+  interruptions film-depart : 14 vérification(s), 1 échec(s)
+  interruptions serie-mort : 19 vérification(s), 0 échec(s)
+  interruptions film-mort : 18 vérification(s), 0 échec(s)
+  interruptions serie-nuit : 17 vérification(s), 0 échec(s)
+  interruptions film-nuit : 16 vérification(s), 0 échec(s)
+  interruptions serie-capture : 15 vérification(s), 0 échec(s)
+  interruptions film-capture : 14 vérification(s), 0 échec(s)
+  interruptions film-plein : 12 vérification(s), 0 échec(s)
+  interruptions debut-plein : 12 vérification(s), 0 échec(s)
+  interruptions film-plafond : 15 vérification(s), 0 échec(s)
+  interruptions film-reconnexion : 17 vérification(s), 0 échec(s)
+  interruptions film-double : 13 vérification(s), 0 échec(s)
+  interruptions nuit-remplissage : 10 vérification(s), 0 échec(s)
+banc ref1712-v22 (ouverture v22b et crochetage dans le DEV de référence, UnboxCamera coupé) : 207 vérification(s), 2 échec(s)

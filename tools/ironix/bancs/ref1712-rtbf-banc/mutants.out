@@ -1,0 +1,37 @@
+=== mutant profilcle (parties : profils) : code 1
+[profils on]   ÉCHEC D tout champ changé a sa règle écrite (25 sans règle)
+[profils on]   ÉCHEC U aucun objet perdu (60 objets, perdus : g51 | g12 | g32 | g19 | g15 | g52 | g59 | g58 | g30 | g31 | g14 | g11 | … (60 en tout))
+[profils on]   ÉCHEC U 60 objets + 1 colis = 0 objets
+[profils on]   ÉCHEC U chaque colisC:/Users/ironi/AppData/Local/Temp/tmp.UUfBCWBiRA/run.profils.lot1.luau:288792: attempt to compare number <= nil
+[profils on]   ÉCHEC U coffre-fort gardé tel quel
+[profils on]   ÉCHEC M argent converti par la courbe des armes (EconomyProfile.ConvertMoney) (27021597764227070 → 0, attendu 2.3497041534110498e+24)
+[profils on]   ÉCHEC M Speed convertie (courbe des panneaux) ou reprise (4200000000 → 0, attendu 42000000000000)
+[profils on]   ÉCHEC M EconomyBackup garde l'argent d'avant (nil ; table 1 → 3)
+[profils on]   ÉCHEC D tout champ changé a sa règle écrite (25 sans règle)
+[profils on]   ÉCHEC U aucun objet perdu (60 objets, perdus : g51 | g12 | g32 | g19 | g15 | g52 | g59 | g58 | g30 | g31 | g14 | g11 | … (60 en tout))
+[profils on]   ÉCHEC U 60 objets + 1 colis = 0 objets
+[profils on]   ÉCHEC U chaque colis devenu exactement un objet, aucun objet en trop (en trop :  ; colis sans objet : Z6_DiamantGeant ×1)
+[profils on]   ÉCHEC U coffre-fort gardé tel quel
+[profils on]   ÉCHEC M argent gardé (27021597764227070 → 0, attendu 27021597764227070)
+[profils on]   ÉCHEC M Speed gardée (4200000000 → 0, attendu 4200000000)
+  profils on : 0 vérification(s), 2 échec(s)
+  profils off : 346 vérification(s), 0 échec(s)
+  ÉCHEC profils lot1 : sauvegardes différentes entre RtbfKeysFix allumé et coupé (ou absentes)
+  ÉCHEC profils lot1 : sorties différentes entre allumé et coupé
+  ÉCHEC profils fichier : sorties différentes entre allumé et coupé
+  ÉCHEC profils : une sauvegarde hors clé Player_
+banc ref1712-rtbf (RtbfKeysFix : anciens profils PROD et anciennes clés) : 353 vérification(s), 7 échec(s)
+=== mutant ecrase (parties : anciennes) : code 1
+[anciennes feedback] ÉCHEC : A1 allumé : l'entrée d'avant gardée telle quelle, uid 101 compris
+[anciennes feedback] ÉCHEC : A1 allumé : nouvelle entrée sans uid
+[anciennes feedback] ÉCHEC : A2 allumé : Latest relit l'ancienne et la nouvelle (New message after the switch | Yesterday entry)
+  anciennes feedback : 16 vérification(s), 3 échec(s)
+  anciennes journal : 35 vérification(s), 0 échec(s)
+banc ref1712-rtbf (RtbfKeysFix : anciens profils PROD et anciennes clés) : 51 vérification(s), 3 échec(s)
+=== mutant lecteur (parties : rtbf) : code 1
+[rtbf (DEV de référence)] ÉCHEC L1 allumé : clés de jour et clés des deux admins, la plus récente d'abord, sans les lignes trop vieilles (MegaLuck,GiveItem)
+[rtbf (DEV de référence)] ÉCHEC L2 allumé : 2 clés de jour + 2 clés d'admin lues (2)
+[rtbf (DEV de référence)] ÉCHEC L3 ligne anonyme de non-admin : « not admin », UserId 0
+[rtbf (DEV de référence)] ÉCHEC L5 copie gardée : aucune nouvelle lecture (2)
+  rtbf (DEV de référence) : 53 vérification(s), 4 échec(s)
+banc ref1712-rtbf (RtbfKeysFix : anciens profils PROD et anciennes clés) : 53 vérification(s), 4 échec(s)
