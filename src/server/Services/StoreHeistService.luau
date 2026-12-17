@@ -734,6 +734,10 @@ StoreHeistService.Priority = PRIORITY
 -- contenu tiré (ni tuto, ni ForceNextUnbox) ; un nombre fini > 1 multiplie la chance, autre chose ne change rien. nil :
 -- aucune accroche, comme avant.
 StoreHeistService.AdminLuckBoost = nil :: ((Player) -> any)?
+-- L-953 (Features.StoreSmash / StoreSmashDev, casse F27) : accroche posée par StoreSmashService quand son interrupteur est
+-- allumé ; nil (coupé) : rien n'est appelé, comme avant. Begin au début de la cinématique d'un colis de rayon de magasin
+-- PNJ (jamais un rayon d'événement ni un contenu imposé par le tuto), Ended à sa fin.
+StoreHeistService.Smash = nil :: any
 -- Cantin 14/12 (Features.TutorialNightRescue, NightCycleService) : marque serveur du premier objet du tuto. Contents :
 -- contenus imposés par l'accroche du tuto (contentFor : seul TutorialService pose SetContentOverride) ; Payloads : les
 -- payloads faits de ces contenus (payloadFor). Clés faibles : rien n'est gardé après l'objet. Champ du module, pas de
@@ -3673,6 +3677,9 @@ local function finishReveal(session: Reveal, why: string, gone: boolean?)
 	revealsById[session.Id] = nil
 	setProtected(player, false)
 	fireReveal("RevealEnded", session.Id)
+	if StoreHeistService.Smash ~= nil then
+		pcall(StoreHeistService.Smash.Ended, player, session.Id) -- L-953
+	end
 	local slot, box = session.Slot, session.Box
 	if box.Model:GetAttribute(ShelfOpenState.RevealIdAttribute) == session.Id then
 		box.Model:SetAttribute(ShelfOpenState.RevealIdAttribute, nil) -- a421 : jamais un colis marqué pour toujours
@@ -4055,6 +4062,10 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	else
 		-- Interrupteur coupé : l'envoi d'avant, à l'identique.
 		fireReveal("RevealStarted", player, store.Id, slot.Name, final.ItemId, final.Rarity, effect, math.min(weight, 1_000_000), math.min(scale, 100), sizeClass, id, plan, revealIncome(final))
+	end
+	if StoreHeistService.Smash ~= nil and not store.Event and not imposed then
+		-- L-953 : session de casse de cette ouverture (StoreSmashService), après RevealStarted.
+		pcall(StoreHeistService.Smash.Begin, player, store.Model, { Id = id, ItemId = final.ItemId, Weight = weight, Mutation = final.Mutation, Slot = slot.Attachment.WorldPosition })
 	end
 	task.delay(maxSeconds, function()
 		finishReveal(session, "plafond de temps")

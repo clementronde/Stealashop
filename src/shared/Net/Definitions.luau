@@ -916,6 +916,62 @@ local List: { RemoteDef } = {
 		Args = { id("revealId") },
 	},
 	{
+		-- L-953 (Clément 17/12, casse F27 ; Features.StoreSmash / StoreSmashDev ; absents du tableau 9.4) : casse d'un magasin
+		-- PNJ par l'objet ouvert puis porté. Quatre remotes serveur → client, jamais envoyés interrupteur coupé. Début d'une
+		-- session, à TOUS les clients, et au joueur qui arrive pendant une session (reprise : suivi de ses impacts dans
+		-- l'ordre, puis de StoreSmashExit s'il y a lieu). opener = l'ouvreur ; shopId = StoreId du magasin ; smashId = id de
+		-- la session (le RevealId de l'ouverture) ; itemId, weight, mutation (mutation d'effet, « » sans) : le résultat du
+		-- serveur ; start = heure du serveur (GetServerTimeNow) du début ; anchor = pied de l'objet pendant sa croissance ;
+		-- seed = graine de la cadence des ouvriers. Durée, avance et variante : Shared/StoreSmash/Volume, des deux côtés.
+		Name = "StoreSmashStarted",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "opener", Kind = "Player" },
+			id("shopId"),
+			id("smashId"),
+			id("itemId"),
+			{ Name = "weight", Kind = "number", Min = 0, Max = 1e12 },
+			{ Name = "mutation", Kind = "string", Min = 0, Max = 32 },
+			{ Name = "start", Kind = "number" },
+			{ Name = "anchor", Kind = "Vector3" },
+			{ Name = "seed", Kind = "int", Min = 0, Max = 2147483647 },
+		},
+	},
+	{
+		-- L-953 : un impact validé par le serveur (volume de l'objet contre le magasin), dans l'ordre. at = secondes depuis
+		-- start ; position, rotation (axe × angle, radians) et size = le volume orienté au moment du contact ; count =
+		-- pièces touchées ; flags = 1 magasin entier, 2 enseigne, 4 vitre, 8 pendant le portage. Jamais une référence de pièce.
+		Name = "StoreSmashImpact",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			id("smashId"),
+			{ Name = "at", Kind = "number", Min = 0 },
+			{ Name = "position", Kind = "Vector3" },
+			{ Name = "rotation", Kind = "Vector3" },
+			{ Name = "size", Kind = "Vector3" },
+			{ Name = "count", Kind = "int", Min = 0, Max = 100000 },
+			{ Name = "flags", Kind = "int", Min = 0, Max = 15 },
+		},
+	},
+	{
+		-- L-953 : le porteur est sorti du magasin après des dégâts, une seule fois par session : les ouvriers réparent à
+		-- partir de at (heure du serveur) ; StoreSmashEnded suit Config/StoreSmash.RepairSeconds s plus tard.
+		Name = "StoreSmashExit",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = { id("smashId"), { Name = "at", Kind = "number" } },
+	},
+	{
+		-- L-953 : fin de la session smashId (réparation finie, aucun dégât, mort, départ, erreur ou nouvelle ouverture) :
+		-- chaque client restaure le magasin et retire son rendu.
+		Name = "StoreSmashEnded",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = { id("smashId") },
+	},
+	{
 		-- Vague 62 (a202, a204 ; L-198) : l'ouvreur a vu sa cinématique jusqu'au bout (marqueur Land, ou fin du
 		-- repli). Le serveur n'accepte que l'ouvreur de cette cinématique, une fois ; sinon il attend son plafond.
 		Name = "RevealDone",
