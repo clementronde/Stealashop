@@ -27,6 +27,9 @@
 -- L-851, fin (Features.EventPillsV4Finish / …Dev) : icônes de Clément (LiveEvents.PillSources : Decal nommé sous
 -- ReplicatedStorage/Assets, ou Icon de « Pill_<Clé> » dans son écran converti UI_EventPills_F2R) à la place des signes de
 -- repli, et sur PC les tailles du téléphone (pastilles, ruban, bulle). Coupé : comme avant.
+-- Cantin 17/12 (Features.TopAnnounceQueue / …Dev) : le ruban attend son tour dans la file du haut (Controllers/UI/TopSlot),
+-- partagée avec les annonces d'UI_Announce et des admins : un ruban à la fois, RIBBON_SECONDS s chacun puis son fondu ; un
+-- boost fini avant son tour n'a plus de ruban (V0). Les pastilles n'attendent pas. Coupé : comme avant.
 --
 -- API (client) :
 --   EventPillsController.On() -> boolean                       interrupteur lu à chaque appel
@@ -67,6 +70,7 @@ export type Entry = {
 }
 
 local RIBBON_SECONDS = 10
+local FADE_SECONDS = 0.45 -- fondu du ruban qui part (écran construit par le code) ; file du haut : attendu avant la suite
 local REFRESH = 1
 local YELLOW = "#FFD23F"
 local LUCK = Monetization.ServerLuck
@@ -757,7 +761,7 @@ local function removeRibbon(key: string, fade: boolean)
 		local ok = pcall(function()
 			local tween = game:GetService("TweenService"):Create(label, TweenInfo.new(0.4), { TextTransparency = 1 })
 			tween:Play()
-			task.delay(0.45, function()
+			task.delay(FADE_SECONDS, function()
 				label:Destroy()
 			end)
 		end)
@@ -769,7 +773,20 @@ local function removeRibbon(key: string, fade: boolean)
 	end
 end
 
-local function addRibbon(entry: Entry)
+-- Cantin 17/12 (Features.TopAnnounceQueue / …Dev ; Controllers/UI/TopSlot) : le ruban passe par la file du haut, partagée
+-- avec les annonces (UI_Announce) et les annonces des admins ; nil coupé ou module absent (comme avant).
+local function topSlot(): any
+	local parent = script.Parent -- absent d'un faux arbre de banc : coupé
+	local folder = if parent then parent:FindFirstChild("UI") else nil
+	local module = if folder then folder:FindFirstChild("TopSlot") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok: boolean, result: any = pcall(require, module)
+	return if ok and type(result) == "table" and result.On() == true then result else nil
+end
+
+local function showRibbon(entry: Entry): any
 	local key = entry.Key
 	if ribbons[key] then
 		removeRibbon(key, false)
@@ -793,6 +810,31 @@ local function addRibbon(entry: Entry)
 	end
 	ribbons[key] = label
 	table.insert(ribbonKeys, key)
+	return label
+end
+
+local function addRibbon(entry: Entry)
+	local key = entry.Key
+	local slot = topSlot()
+	if slot then
+		-- File du haut : le ruban attend son tour, reste RIBBON_SECONDS s, s'efface, puis rend la main. V0 : un boost fini
+		-- (ou l'écran retiré) avant son tour n'a plus de ruban.
+		slot.Enqueue("Ribbon", function()
+			if known[key] == nil or gui == nil or gui.Parent == nil then
+				return
+			end
+			local label = showRibbon(entry)
+			task.wait(RIBBON_SECONDS)
+			if ribbons[key] == label then
+				removeRibbon(key, true)
+				if not f2rMode then
+					task.wait(FADE_SECONDS)
+				end
+			end
+		end)
+		return
+	end
+	local label = showRibbon(entry)
 	task.delay(RIBBON_SECONDS, function()
 		if ribbons[key] == label then
 			removeRibbon(key, true)

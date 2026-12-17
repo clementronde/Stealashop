@@ -22,6 +22,9 @@
 -- sans fond). Chaque ligne vit ChatSeconds s puis s'efface (ChatFade s) ; au plus ChatMaxLines lignes, la plus ancienne part
 -- la première et les autres remontent (UIListLayout de Root). Le bandeau n'est alors plus montré. Coupé : comme avant.
 -- Touché dans UI_AnnounceChat : Enabled, DisplayOrder, copies de Line (Text, Image, transparences pendant l'effacement).
+-- Cantin 17/12 (Features.TopAnnounceQueue / …Dev) : chaque annonce attend son tour dans la file du haut (Controllers/UI/TopSlot),
+-- partagée avec les annonces d'UI_Announce et le ruban des boosts, puis garde l'emplacement ChatSeconds + ChatFade s (ligne de
+-- chat) ou le temps reçu + FadeOut s (bandeau) : une seule à la fois. Coupé : comme avant.
 -- L-895 (Features.AdminAnnounceBig / …Dev, lu à chaque annonce) : Root.FitScale.Scale écrit selon le ViewportSize
 -- (FitScaleFor, bornes Config/AdminAnnounce.FitMin à FitMax ; rien sans FitScale), ChatMaxLinesBig lignes au plus, et le
 -- voile Band s'efface avec sa ligne même sans AdminL880. Coupé : comme avant.
@@ -533,13 +536,27 @@ local function showChat(text: string, by: number?, byName: string?): boolean
 	return true
 end
 
-function AdminAnnouncementController.Show(text: string, seconds: number, by: number?, byName: string?)
+-- Cantin 17/12 (Features.TopAnnounceQueue / …Dev ; Controllers/UI/TopSlot) : l'emplacement du haut, partagé avec les annonces
+-- (UI_Announce) et le ruban des boosts ; nil coupé ou module absent (comme avant).
+local function topSlot(): any
+	local parent = script.Parent -- absent d'un faux arbre de banc : coupé
+	local folder = if parent then parent:FindFirstChild("UI") else nil
+	local module = if folder then folder:FindFirstChild("TopSlot") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok: boolean, result: any = pcall(require, module)
+	return if ok and type(result) == "table" and result.On() == true then result else nil
+end
+
+-- Montre l'annonce ; rend les secondes qu'elle occupe l'écran, sortie comprise (0 : rien de montré).
+local function showNow(text: string, seconds: number, by: number?, byName: string?): number
 	if Settings ~= nil and type(text) == "string" and text ~= "" and panelV5On() and showChat(text, by, byName) then
-		return -- L-856 : ligne de chat
+		return Settings.ChatSeconds + math.max(Settings.ChatFade, 0) -- L-856 : ligne de chat
 	end
 	local shown = current()
 	if shown == nil or type(text) ~= "string" or text == "" or type(seconds) ~= "number" or seconds <= 0 then
-		return
+		return 0
 	end
 	token += 1
 	local mine = token
@@ -569,6 +586,22 @@ function AdminAnnouncementController.Show(text: string, seconds: number, by: num
 			end
 		end)
 	end)
+	return seconds + Settings.FadeOut
+end
+
+function AdminAnnouncementController.Show(text: string, seconds: number, by: number?, byName: string?)
+	local slot = topSlot()
+	if slot then
+		-- File du haut : l'annonce attend son tour, puis garde l'emplacement le temps de sa ligne ou de son bandeau.
+		slot.Enqueue("Admin", function()
+			local busy = showNow(text, seconds, by, byName)
+			if busy > 0 then
+				task.wait(busy)
+			end
+		end)
+		return
+	end
+	showNow(text, seconds, by, byName)
 end
 
 function AdminAnnouncementController.GetState(): { Shown: string?, Count: number, Order: number?, Fallback: boolean? }
