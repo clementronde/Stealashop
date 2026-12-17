@@ -83,6 +83,21 @@ local Skin: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 
+-- L-953 suite QTE (Clément 17/12, V29-QTE/Raccord.md ; Features.UnboxV29Qte / UnboxV29QteDev, avec UnboxV29) : CadranPC de
+-- Clément (ShelfOpen/V29/CadranPC, importé tel quel) : au clavier, pendant le crochetage de l'ouverture, la roue de son
+-- écran est plus petite et à droite (PRESS E compris) ; au tactile, à la manette et à la fermeture, sa géométrie d'avant.
+-- Absent (arbre d'un banc) : nil, rien ne change.
+local CadranPC: any = (function(): any
+	local folder = script.Parent:FindFirstChild("ShelfOpen")
+	local sub = if folder then folder:FindFirstChild("V29") else nil
+	local module = if sub then sub:FindFirstChild("CadranPC") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "function" then result else nil
+end)()
+
 local FEATURE = "Lockpick"
 local OPEN_FEATURE = "LockpickOnOpen" -- L-604, suite : crochetage pendant l'ouverture d'un colis (Config/Lockpick.OnOpen)
 local OPEN = Settings.OnOpen
@@ -147,6 +162,7 @@ local generation = 0
 local promptsWereEnabled: boolean? = nil
 local renderConnection: RBXScriptConnection? = nil
 local streak = 0 -- A0 (L-935, KeepGoing) : réussites d'affilée de la série (un test perdu la remet à 0 ; teinte dorée de la série)
+local cadranRestore: (() -> ())? = nil -- L-953 suite QTE : rend la géométrie posée par CadranPC (nil : rien de posé)
 
 -- L-604, suite : le crochetage de l'ouverture du colis est allumé (lu à chaque fois : LiveFeatures.Hot).
 local function openFeatureOn(): boolean
@@ -161,6 +177,13 @@ local function skinOn(): boolean
 	end
 	local ok, value = pcall(Skin.On)
 	return ok and value == true
+end
+
+-- L-953 suite QTE : candidat V29-QTE allumé (UnboxV29 et UnboxV29Qte, lus à chaque ouverture de la roue).
+local function qteOn(): boolean
+	local okFilm, film = pcall(LiveFeatures.On, "UnboxV29")
+	local okQte, qte = pcall(LiveFeatures.On, "UnboxV29Qte")
+	return okFilm and film == true and okQte and qte == true
 end
 
 -- Crochetage de l'objet sous antivol (invites « Pick Lock ») : coupé quand celui de l'ouverture du colis est allumé.
@@ -574,6 +597,11 @@ local function close()
 	end
 	open = false
 	round = nil
+	local restore = cadranRestore
+	cadranRestore = nil
+	if restore then
+		pcall(restore) -- L-953 suite QTE : géométrie de l'écran de Clément rendue avant de libérer la vue
+	end
 	ContextActionService:UnbindAction(ACTION)
 	if renderConnection then
 		renderConnection:Disconnect()
@@ -640,6 +668,12 @@ local function openView(): boolean
 	-- les masques du HUD (cinématique, poursuite).
 	if resolved.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
 		layoutFallback(resolved.screen, openFeatureOn())
+	end
+	-- L-953 suite QTE : CadranPC une fois, sur la vraie copie d'UI_Lockpick (jamais la version grise), pour le crochetage de
+	-- l'ouverture ; il suit lui-même la taille de l'écran et le mode d'entrée, et close() le rend.
+	if CadranPC and openFeatureOn() and qteOn() and resolved.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true then
+		local okCadran, restore = pcall(CadranPC, resolved.screen)
+		cadranRestore = if okCadran and type(restore) == "function" then restore else nil
 	end
 	spare(resolved.screen)
 	table.insert(resolved.connections, Motion.Activated(resolved.button):Connect(press)) -- règle des écrans (a290) : Motion.Activated

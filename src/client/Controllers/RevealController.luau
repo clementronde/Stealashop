@@ -393,6 +393,7 @@ type Scene = {
 	device: boolean?, -- lot A, F-018 : appareil faible, lu une fois au début de la scène (nil : coupé, lu en direct)
 	direct: boolean, -- L-941 : ouverture du tuto (Features.TutorialDirectRoll, lu au début de la scène) : tout de suite au défilement
 	tutorial: boolean, -- L-953 suite : ouverture du tuto de l'ouvreur jouée par le film V29 (Features.UnboxV29Tutorial)
+	v29pick: any, -- L-953 suite QTE : crochetage V29 de l'ouvreur (CinemaV29Scene.PickStart), nil : celui de Reveal/Unbox
 }
 
 -- L-604 : passage de la scène de crochetage à la cinématique (handOverPick) : place du perso et luck montrée à ce moment
@@ -405,6 +406,11 @@ type Handed = {
 	cameraSubject: Instance?,
 	playerLook: Vector3?,
 	lucks: { [number]: number }?, -- L-912 : vraie luck après 0, 1, 2… réussites du crochetage (Scene.pickLucks)
+	-- L-953 suite QTE : crochetage V29 fermé au passage (handOverPick) : taille du colis à ce moment, son pied et son colis,
+	-- repris par le film V29 dans la même image (nil : pas de crochetage V29).
+	pickScale: number?,
+	pickBase: CFrame?,
+	pickCrate: Instance?,
 }
 
 local RevealController = {}
@@ -1411,6 +1417,9 @@ local function updateCamera(scene: Scene, dt: number)
 	if not scene.cameraTaken or scene.v22 then
 		return -- L-912 : le film v22b mène lui-même la caméra
 	end
+	if scene.v29pick then
+		return -- L-953 suite QTE : le crochetage V29 mène lui-même la caméra
+	end
 	local camera = Workspace.CurrentCamera
 	if camera == nil then
 		return
@@ -2108,6 +2117,9 @@ local function stepStage(scene: Scene, dt: number)
 	if scene.v22 then
 		return -- L-912 : le film v22b avance dans son propre fil (sa fin : step)
 	end
+	if scene.v29pick then
+		return -- L-953 suite QTE : le crochetage V29 avance dans son propre fil (sa fin : handOverPick, RevealEnded, plafond)
+	end
 	if scene.chest and Chest then
 		if scene.stage == "Chest" then
 			local okStep, event = pcall(Chest.Step, scene.chest, dt)
@@ -2320,6 +2332,9 @@ local function stopV29(scene: Scene)
 	if scene.v22 and scene.v22.v29 == true and CinemaV29Scene then
 		pcall(CinemaV29Scene.Stop, scene.v22)
 	end
+	if scene.v29pick and CinemaV29Scene then
+		pcall(CinemaV29Scene.PickStop, scene.v29pick) -- L-953 suite QTE : crochetage V29 fermé (caméra, écran, colis)
+	end
 end
 
 local function finish(scene: Scene, reason: string)
@@ -2448,6 +2463,10 @@ local function step(dt: number)
 			finish(scene, "crochetage sans suite")
 			continue
 		end
+		if scene.v29pick and scene.v29pick.fini then
+			finish(scene, "crochetage V29 arrêté") -- L-953 suite QTE : caméra changée ou erreur du rendu
+			continue
+		end
 		if scene.v22 and (scene.v22.fini or scene.t >= scene.maxT) then
 			v22Land(scene) -- L-912 : film v22b fini, ou plafond du client
 			continue
@@ -2506,7 +2525,19 @@ local function handOverPick(id: string): Handed?
 		cameraSubject = scene.cameraSubject,
 		playerLook = scene.playerLook,
 		lucks = scene.pickLucks, -- L-912
+		pickScale = nil,
+		pickBase = nil,
+		pickCrate = nil,
 	}
+	-- L-953 suite QTE : le crochetage V29 se ferme ici (Raccord.md : pick.close() à la transition, dans la même image que la
+	-- première du film) ; le film reprend sa taille, son pied et son colis.
+	local v29pick = scene.v29pick
+	if v29pick and CinemaV29Scene then
+		local okStop, ratio = pcall(CinemaV29Scene.PickStop, v29pick)
+		handed.pickScale = if okStop and type(ratio) == "number" then ratio else 1
+		handed.pickBase = v29pick.base
+		handed.pickCrate = v29pick.crate
+	end
 	if scene.unbox then
 		local ok, state = pcall(Unbox.GetState, scene.unbox)
 		if ok and type(state) == "table" then
@@ -2734,6 +2765,9 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		base = spot
 	end
 	local handed = scene.handed
+	if handed and typeof(handed.pickBase) == "CFrame" then
+		base = handed.pickBase :: CFrame -- L-953 suite QTE : le pied du crochetage V29 (le colis tombe là où il était)
+	end
 	-- L-953 : le film V29 d'abord (interrupteur allumé ; en magasin ou non, même base que la v22b) ; impossible : la v22b ci-dessous.
 	local film: any = CinemaV22Scene
 	local okOptions: boolean, options: any, why: any = false, nil, nil
@@ -2754,6 +2788,11 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 			ShelfBox = shelfBox,
 			Folder = fxFolder(),
 			Reduced = reducedMotion(),
+			-- L-953 suite QTE : après un crochetage V29, le même candidat, sa taille de sortie et son colis ; sinon
+			-- l'interrupteur et une taille de 1 (tuto, ouvertures sans crochetage). Le crochetage n'est jamais rejoué.
+			Qte = if handed and handed.pickScale ~= nil then true else nil,
+			PickScale = if handed then handed.pickScale else nil,
+			Crate = if handed then handed.pickCrate else nil,
 		})
 		if okOptions and options ~= nil then
 			film = CinemaV29Scene
@@ -2813,6 +2852,75 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		hideLocal(scene, character) -- cinématique sans le joueur (Clément, 15/12)
 	end
 	scene.v22 = film.Start(options) -- L-953 : V29 (state.v29) ou v22b
+end
+
+-- L-953 suite QTE (Clément 17/12, tools/clement/ouverture-v29-f27/V29-QTE/Raccord.md ; Features.UnboxV29Qte / UnboxV29QteDev,
+-- avec UnboxV29 ; CinemaV29Scene.PickStart) : chez l'ouvreur d'un colis de rayon de magasin PNJ, la scène de crochetage est
+-- celle du film V29 (Rendu.pick de Clément) à la place de Reveal/Unbox en mode Pick : le colis en l'air au pied du film,
+-- le cumul « ×N LUCK » qui monte en 240 ms et le colis qui grossit de 8 % à chaque réussite confirmée (RevealPick), jusqu'à
+-- +32 %. Même scène, même masque du HUD, même roue et mêmes remotes ; caméra du film, perso et colis du rayon cachés comme
+-- pendant le film. Au RevealStarted, handOverPick la ferme et le film V29 part dans la même image (le colis tombe au sol).
+-- Spectateurs, interrupteur coupé ou crochetage impossible : la scène de crochetage d'aujourd'hui (Reveal/Unbox).
+local function beginV29Pick(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
+	local payload = scene.payload
+	local store = scene.store
+	if CinemaV29Scene == nil or Unbox == nil or not scene.opener or not scene.pick or store == nil then
+		return
+	end
+	local okOn, on = pcall(CinemaV29Scene.QteEnabled)
+	if not okOn or on ~= true then
+		return
+	end
+	local shelfBox = taggedIn(SHELF_BOX_TAG, store, scene.slot, payload.SlotName)
+	local okPlace, point, aisle = pcall(Unbox.Place, {
+		SlotFrame = slotFrame,
+		AisleHint = aisleDir,
+		Store = store,
+		ShelfBox = shelfBox,
+		Folder = fxFolder(),
+	})
+	if not okPlace or typeof(point) ~= "Vector3" or typeof(aisle) ~= "Vector3" then
+		return
+	end
+	-- Caméra prise avant le premier pas du crochetage : il la rend telle quelle à sa fermeture, le film la reprend.
+	takeCamera(scene)
+	local zone = store:GetAttribute("Zone")
+	local okStart, state, why = pcall(CinemaV29Scene.PickStart, {
+		Base = CFrame.lookAt(point, point + aisle),
+		ShelfBox = shelfBox,
+		Rarity = payload.Rarity,
+		Luck = payload.PickLuck or 1,
+		Scale = scaleOf(payload),
+		Zone = if type(zone) == "number" then zone else nil,
+		Folder = fxFolder(),
+		Reduced = reducedMotion(),
+	})
+	if not okStart or state == nil then
+		giveCamera(scene)
+		sayOnce(`v29pick:{tostring(why or state)}`, `crochetage V29 impossible ({tostring(why or state)}) : la scène de crochetage d'aujourd'hui`)
+		return
+	end
+	scene.v29pick = state
+	scene.stage = "V29Pick"
+	scene.maxT = CinemaV29Scene.PickMaxSeconds()
+	scene.masked = true
+	HudMask.Push(Reveal.MaskKey, { KeepScreens = table.clone(Reveal.KeepScreens) })
+	local character = localPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid then
+		table.insert(scene.connections, humanoid.Died:Connect(function()
+			finish(scene, "mort")
+		end))
+	end
+	table.insert(scene.connections, localPlayer.CharacterRemoving:Connect(function()
+		finish(scene, "personnage retiré")
+	end))
+	if shelfBox then
+		hideLocal(scene, shelfBox)
+	end
+	if character then
+		hideLocal(scene, character)
+	end
 end
 
 local function begin(payload: Payload)
@@ -2929,6 +3037,7 @@ local function begin(payload: Payload)
 		device = if deviceOn() then lowEndNow() else nil, -- lot A, F-018
 		direct = directOn(payload, handed), -- L-941
 		tutorial = tutorialFilmOn(payload, handed), -- L-953 suite
+		v29pick = nil, -- L-953 suite QTE
 	}
 	if scene.device ~= nil and (IS_STUDIO or isDevGame()) then
 		local fps = if lastDt > 0 then math.floor(1 / lastDt + 0.5) else 0
@@ -2947,6 +3056,10 @@ local function begin(payload: Payload)
 	table.insert(order, scene.id)
 	started += 1
 	musicDuck(scene, true) -- Cantin 08/12 (passe son) : la musique baisse pendant l'ouverture
+	beginV29Pick(scene, slotFrame or CFrame.new(at), aisleDir) -- L-953 suite QTE : crochetage V29 de l'ouvreur ; nil : d'aujourd'hui
+	if scene.v29pick then
+		return
+	end
 	beginV22(scene, slotFrame or CFrame.new(at), aisleDir) -- L-912 : avant tout le reste ; nil : l'ouverture d'aujourd'hui
 	if scene.v22 then
 		return
@@ -3152,6 +3265,9 @@ function RevealController.Pick(opener: any, shopId: any, slotName: any, revealId
 		if scene.pick and scene.unbox then
 			Unbox.SetPickLuck(scene.unbox, value, count)
 		end
+		if scene.pick and scene.v29pick and CinemaV29Scene then
+			pcall(CinemaV29Scene.PickLuck, scene.v29pick, value, count) -- L-953 suite QTE : cumul et taille du colis
+		end
 		return
 	end
 	if payload == nil or count > 0 or Unbox == nil then
@@ -3193,6 +3309,7 @@ function RevealController.GetState(): { [string]: any }
 				Focus = scene.focusLeft,
 				Pick = scene.pick, -- L-604 : scène de crochetage
 				Handed = scene.handed ~= nil, -- L-604 : cinématique qui suit une scène de crochetage
+				V29Pick = scene.v29pick ~= nil, -- L-953 suite QTE : crochetage V29
 				Grow = if scene.grow then RevealGrow.GetState(scene.grow) else nil, -- L-706
 				Cinema = if scene.cinema then UnboxCinema.GetState(scene.cinema) else nil, -- L-768
 				-- L-789 : montée sur le colis (On), en cours (Live), texte et blanchiment posés.
