@@ -59,6 +59,15 @@
 --                                                payé dans le profil (sans yield)
 --   BubbleService.GetBubbles(player) -> { { id, multiplier, expiresAt, product?, price? } }   copie des bulles en cours
 --   BubbleService.Step(now)                     un passage de la boucle (Heartbeat), pour les bancs
+--   BubbleService.ForceNext(player, multiplier?) -> boolean
+--                                                lot BULLE-1 (commande /bubble seule, DEV et Studio) : la prochaine bulle
+--                                                de ce joueur vaut ×multiplier au lieu du tirage, prise dans la table en
+--                                                vigueur (une bulle payante garde son produit et son prix) ; elle sort dès
+--                                                qu'une bulle peut sortir (séance sur le tapis, place libre, pas de bonus
+--                                                en cours avec BubbleNoneDuringBoost), sans attendre l'intervalle ; prise,
+--                                                gains et expiration : le vrai code. false (rien de posé) : ×N absent de
+--                                                la table, ou bulle payante pas en vente. nil efface. Jamais appelé : comme
+--                                                avant.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -85,6 +94,7 @@ type Chance = { Multiplier: number, Percent: number, ProductKey: string? }
 local BubbleService = {}
 
 local states: { [Player]: State } = {}
+local forcedNext: { [Player]: number } = {} -- lot BULLE-1 : ×N de la prochaine bulle (ForceNext)
 local serial = 0
 local rng = Random.new()
 
@@ -214,8 +224,29 @@ function BubbleService.Draw(roll: number, player: Player?): (number, string?)
 	return last.Multiplier, last.ProductKey
 end
 
-local function spawnBubble(player: Player, state: State, now: number)
-	local multiplier, key = BubbleService.Draw(rng:NextNumber(0, 100), player)
+-- Lot BULLE-1 : la ligne ×multiplier de la table du tirage en vigueur pour ce joueur (trouvée, et son ProductKey).
+local function chanceOf(player: Player, multiplier: number): (boolean, string?)
+	for _, chance in drawTable(player) do
+		if chance.Multiplier == multiplier then
+			return true, chance.ProductKey
+		end
+	end
+	return false, nil
+end
+
+local function spawnBubble(player: Player, state: State, now: number, forced: number?)
+	local multiplier: number, key: string?
+	if forced ~= nil then
+		-- Lot BULLE-1 : ×N imposé (ForceNext), relu dans la table du moment (sinon sautée, rien ne sort).
+		local found, forcedKey = chanceOf(player, forced)
+		if not found then
+			warn(`[BubbleService] bulle ×{forced} imposée à {player.Name} absente de la table du tirage : sautée`)
+			return
+		end
+		multiplier, key = forced, forcedKey
+	else
+		multiplier, key = BubbleService.Draw(rng:NextNumber(0, 100), player)
+	end
 	local offer = paidOffer(key, player)
 	if key ~= nil and offer == nil then
 		return -- plus en vente (ne devrait pas arriver : le tirage les a écartées) : sautée
@@ -398,6 +429,12 @@ local function stepPlayer(player: Player, now: number)
 		-- Cantin 14/12 : jamais deux bulles à la fois : aucune pendant le bonus d'une bulle (gratuite ou payée) ni quand un
 		-- boost payé attend ; la suivante vient un intervalle après la fin du bonus.
 		current.nextSpawnAt = now + interval()
+	elseif forcedNext[player] ~= nil and #current.bubbles < Bubbles.MaxAtOnce then
+		-- Lot BULLE-1 (ForceNext) : la bulle imposée sort tout de suite ; la suivante, un intervalle plus tard.
+		local forced = forcedNext[player]
+		forcedNext[player] = nil
+		spawnBubble(player, current, now, forced)
+		current.nextSpawnAt = now + interval()
 	elseif now >= current.nextSpawnAt then
 		if #current.bubbles < Bubbles.MaxAtOnce then
 			spawnBubble(player, current, now)
@@ -529,6 +566,20 @@ function BubbleService.PaidGranted(player: Player, multiplier: number)
 	applyOwed(player)
 end
 
+-- Lot BULLE-1 (voir l'en-tête) : ×multiplier pour la prochaine bulle de ce joueur ; nil efface. Sans yield.
+function BubbleService.ForceNext(player: Player, multiplier: number?): boolean
+	if multiplier == nil then
+		forcedNext[player] = nil
+		return true
+	end
+	local found, key = chanceOf(player, multiplier)
+	if not found or (key ~= nil and paidOffer(key, player) == nil) then
+		return false
+	end
+	forcedNext[player] = multiplier
+	return true
+end
+
 function BubbleService.GetBubbles(player: Player): { Bubble }
 	local state = states[player]
 	local copy: { Bubble } = {}
@@ -550,6 +601,7 @@ function BubbleService.Init()
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		states[player] = nil
+		forcedNext[player] = nil
 	end)
 end
 
