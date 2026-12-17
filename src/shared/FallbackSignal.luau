@@ -86,6 +86,7 @@ FallbackSignal.Known = {
 	},
 	{ Id = "Offline", File = C .. "OfflineController.luau", Asset = "UI_Offline", Where = "StarterGui", Class = "ScreenGui" },
 	{ Id = "Invisible", File = C .. "InvisibleController.luau", Asset = "UI_Invisible", Where = "StarterGui", Class = "ScreenGui" },
+	{ Id = "LockTrap", File = C .. "LockTrapController.luau", Asset = "UI_LockTrap", Where = "StarterGui", Class = "ScreenGui", Need = { "Message" } },
 	{ Id = "Caught", File = C .. "CatchSceneController.luau", Asset = "UI_Caught", Where = "StarterGui", Class = "ScreenGui" },
 	{ Id = "Shatter", File = C .. "ShatterController.luau", Asset = "UI_Shatter", Where = "StarterGui", Class = "ScreenGui" },
 	{ Id = "InventoryPotions", File = C .. "InventoryController.luau", Asset = "UI_Inventory.PotionsSection.Cards.Template", Where = "Element" },

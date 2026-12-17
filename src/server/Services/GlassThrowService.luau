@@ -34,6 +34,10 @@
 --   GlassThrowService.Throw(hitter, target, plot, bounds, onDone?) -> boolean   false : rien n'est fait (refus)
 --   GlassThrowService.IsThrown(player) -> boolean                              en vol ou au sol avant le relevé
 --   GlassThrowService.GetHole(pane) -> (Vector3?, number?)                     trou ouvert : centre, fin (os.clock)
+--   Mini-jeu du verrou (Cantin 17/12, LockTrapService ; sans regard pour Features.ShopGlassThrow) :
+--   GlassThrowService.WalkPass(character, plot) -> WalkPass?                    le personnage traverse à pied les murs de la boutique
+--   GlassThrowService.EndWalkPass(pass)                                        groupes d'origine rendus
+--   GlassThrowService.Burst(plot, bounds, from, direction, reach, victim?) -> BasePart?   la vitre atteinte éclate (trou, réparation)
 
 local CollectionService = game:GetService("CollectionService")
 local PhysicsService = game:GetService("PhysicsService")
@@ -311,12 +315,8 @@ local function scheduleRepair(pane: BasePart, hole: Hole, choice: ShopGlass.Choi
 	end)
 end
 
-local function openHole(throw: Throw)
-	if throw.Crossed then
-		return
-	end
-	throw.Crossed = true
-	local choice = throw.Choice
+-- Trou de `choice` : ouvert (fresh) ou prolongé, et annoncé à tous. Renvoie true s'il vient d'être ouvert.
+local function punch(choice: ShopGlass.Choice, victim: Player?, hitter: Player?): boolean
 	local pane = choice.Pane
 	local hole = holes[pane]
 	local fresh = hole == nil
@@ -328,8 +328,18 @@ local function openHole(throw: Throw)
 	else
 		hole.Until = math.max(hole.Until, os.clock() + GlassThrow.HoleDuration)
 	end
-	fire("Hole", choice, (hole :: Hole).Point, throw.Victim, throw.Hitter, fresh)
-	log(`{throw.Victim.Name} passe {pane.Name} ({choice.Side}{if fresh then "" else ", trou déjà ouvert"})`)
+	fire("Hole", choice, (hole :: Hole).Point, victim, hitter, fresh)
+	return fresh
+end
+
+local function openHole(throw: Throw)
+	if throw.Crossed then
+		return
+	end
+	throw.Crossed = true
+	local choice = throw.Choice
+	local fresh = punch(choice, throw.Victim, throw.Hitter)
+	log(`{throw.Victim.Name} passe {choice.Pane.Name} ({choice.Side}{if fresh then "" else ", trou déjà ouvert"})`)
 end
 
 -- Fin du vol ----------------------------------------------------------------------------------------------------
@@ -519,6 +529,77 @@ function GlassThrowService.Throw(
 	log(`{hitter.Name} projette {target.Name} vers {choice.Pane.Name} ({choice.Side}, {if choice.ByRay then "sens du coup" else "la plus proche"})`)
 	step(throw)
 	return true
+end
+
+-- Sortie à pied par les vitres (mini-jeu du verrou, Cantin 17/12 ; LockTrapService décide qui et quand) --------------------
+-- Indépendant de Features.ShopGlassThrow : seul l'appelant décide. Mêmes groupes de collision que le vol (un seul jeu de
+-- groupes : un joueur qui s'échappe et qu'on frappe est projeté sans que ses murs changent de groupe deux fois).
+
+export type WalkPass = { Character: Model, Groups: { [BasePart]: string }, Barriers: { BasePart }, Added: RBXScriptConnection?, Done: boolean }
+
+-- Le personnage `character` traverse les murs invisibles de `plot` (PlotBarrier, Stage_j/Barriers ; les vitres n'ont pas
+-- de collision) jusqu'à EndWalkPass : ses pièces (celles qui arrivent ensuite aussi : outil sorti) passent dans
+-- GroupThrown, les murs dans GroupBarrier (comptés). Pour tous les autres joueurs, rien ne change : les murs restent
+-- solides. nil : groupes de collision impossibles, ou aucun mur à traverser (rien n'est touché).
+function GlassThrowService.WalkPass(character: Model, plot: Model): WalkPass?
+	if #barrierParts(plot) == 0 or not setupGroups() then
+		return nil
+	end
+	local pass: WalkPass = { Character = character, Groups = {}, Barriers = {}, Added = nil, Done = false }
+	local function take(instance: Instance)
+		if instance:IsA("BasePart") and pass.Groups[instance :: BasePart] == nil and (instance :: BasePart).CollisionGroup ~= GlassThrow.GroupThrown then
+			pass.Groups[instance :: BasePart] = (instance :: BasePart).CollisionGroup;
+			(instance :: BasePart).CollisionGroup = GlassThrow.GroupThrown
+		end
+	end
+	for _, part in character:GetDescendants() do
+		take(part)
+	end
+	pass.Added = character.DescendantAdded:Connect(take)
+	pass.Barriers = takeBarriers(plot)
+	return pass
+end
+
+-- Fin du passage : groupes d'origine rendus (pièces et murs, comme à la fin d'un vol). Sans effet au second appel.
+function GlassThrowService.EndWalkPass(pass: WalkPass)
+	if pass.Done then
+		return
+	end
+	pass.Done = true
+	if pass.Added then
+		pass.Added:Disconnect()
+		pass.Added = nil
+	end
+	for part, group in pass.Groups do
+		if part.Parent ~= nil and part.CollisionGroup == GlassThrow.GroupThrown then
+			part.CollisionGroup = group
+		end
+	end
+	table.clear(pass.Groups)
+	releaseBarriers(pass.Barriers)
+	table.clear(pass.Barriers)
+end
+
+-- `victim`, à pied en `from` dans la boutique `plot`, va vers `direction` : la vitre qu'il atteint dans ce sens à
+-- `reach` studs au plus éclate à sa hauteur (même trou, mêmes effets et même réparation qu'un vol : remote GlassThrow
+-- « Hole », puis « Repair »). Renvoie la vitre, ou nil (aucune vitre dans ce sens à cette distance : rien n'est fait).
+function GlassThrowService.Burst(plot: Model, bounds: BasePart, from: Vector3, direction: Vector3, reach: number, victim: Player?): BasePart?
+	local panes = ShopGlass.Collect(plot, CollectionService:GetTagged(ShopGlass.Tag))
+	local open: { [BasePart]: Vector3 } = {}
+	for pane, hole in holes do
+		open[pane] = hole.Point
+	end
+	local choice = ShopGlass.Choose(bounds, panes, from, direction, GlassThrow, open)
+	if choice == nil or not choice.ByRay or choice.Distance > reach then
+		return nil
+	end
+	local frame = choice.Frame
+	if math.abs((from - frame.Center):Dot(frame.V)) > frame.HalfHeight then
+		return nil -- au-dessus ou au-dessous de la vitre
+	end
+	punch(choice, victim, nil)
+	log(`{if victim then victim.Name else "?"} s'échappe par {choice.Pane.Name} ({choice.Side})`)
+	return choice.Pane
 end
 
 function GlassThrowService.Init() end

@@ -533,6 +533,13 @@ local IS_STUDIO = RunService:IsStudio()
 local PvPService = {}
 PvPService.Priority = PRIORITY
 
+-- Mini-jeu du verrou (Cantin 17/12, Features.LockTrapGame / …Dev) : point d'accroche, « non » par défaut (rien ne change).
+-- LockTrapService le remplace : un joueur retenu dans une boutique verrouillée n'est pas sorti devant la porte par les
+-- sorties « porte intacte » et « porte reconstruite » (ejectStep, onRebuilt). Le joueur interdit sort toujours.
+function PvPService.KeepsInside(_player: Player, _plot: Model): boolean
+	return false
+end
+
 local shops: { [Model]: Shop } = {}
 local holds: { [Player]: Hold } = {}
 local thefts: { [Player]: Theft } = {}
@@ -1311,13 +1318,20 @@ local function depositAllowed(plot: Model, point: Vector3): boolean
 	return depositInside.BeforeBack(plot, point, ShopInside.BackWall(plot))
 end
 
+-- Filtre de ejectFrom : ceux que le mini-jeu du verrou ne retient pas dans `plot` (PvPService.KeepsInside).
+local function notKept(plot: Model): (Player) -> boolean
+	return function(player: Player): boolean
+		return not PvPService.KeepsInside(player, plot)
+	end
+end
+
 local function ejectStep()
 	for _, plot in PlotService.GetPlots() do
 		-- Parcelle libre comprise : ses murs et sa porte sont solides pour tous, on y serait enfermé.
 		local owner = PlotService.GetOwner(plot)
 		local windowId = WindowService.GetWindowId(plot)
 		if shops[plot] == nil and windowId ~= nil and not WindowService.IsBroken(windowId) and (intactDoorEject() or ShopInside.Enabled()) and not glassExitWalks(plot) then
-			for _, player in ejectFrom(plot, owner) do
+			for _, player in ejectFrom(plot, owner, notKept(plot)) do
 				notice(player, "NotYourShop", MESSAGES.NotYourShop)
 				log(`{player.Name} sorti de {plot.Name} : porte intacte, ce n'est pas sa boutique`)
 			end
@@ -2481,7 +2495,7 @@ local function onRebuilt(_windowId: string, model: Model)
 	if glassExitWalks(model) then
 		return -- Cantin 11/12 : ceux qui sont dedans sortent à pied à travers la vitre (le joueur interdit : ejectStep)
 	end
-	for _, player in ejectFrom(model, PlotService.GetOwner(model)) do
+	for _, player in ejectFrom(model, PlotService.GetOwner(model), notKept(model)) do
 		notify(player, MESSAGES.DoorBack, "Alert")
 		log(`{player.Name} sorti de {model.Name} : la porte est reconstruite`)
 	end
