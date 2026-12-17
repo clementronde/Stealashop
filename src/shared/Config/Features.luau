@@ -4561,7 +4561,7 @@ local Features = {
 	-- (rareté et poids de l'objet) d'un colis de rayon ouvert après une série de crochetage devient base × finale ÷ maximale :
 	-- toutes les réussites = le tirage d'avant le crochetage (pour tout le monde), moins de réussites = en dessous. Table du
 	-- ×N, Server Luck, chance perso, cadeau du groupe, camions, fourgon, roue, colis offerts : inchangés. false = comme avant.
-	LuckRecalLockpick = false,
+	LuckRecalLockpick = true, -- 17/12 nuit : allumé aussi pour la PROD (plus de différence DEV / PROD ; décision de Cantin)
 	LuckRecalLockpickDev = true,
 }
 
