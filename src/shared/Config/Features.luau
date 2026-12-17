@@ -4468,6 +4468,12 @@ local Features = {
 	-- false = comme avant.
 	PurchaseRibbonOff = false,
 	PurchaseRibbonOffDev = true,
+	-- Cantin 17/12 tard (« des items hyper petits en display, la taille minimale n'est pas respectée », Galaxy Projector) :
+	-- avec l'étage, les places DisplaySlot_09 à _20 de l'ancien gabarit (rayons 3 à 5, jamais montrés) ne comptent plus
+	-- comme voisins d'un présentoir (DisplayService, neighborSlots) ; _09 et _10, à 1 stud de _07 et _08, y réduisaient tout
+	-- objet à 1 stud de large. Visuel : PROD après banc vert et accord de Cantin. false = comme avant.
+	DisplayMinSizeFix = false,
+	DisplayMinSizeFixDev = true,
 }
 
 export type Features = typeof(Features)
