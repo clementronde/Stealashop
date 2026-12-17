@@ -4782,7 +4782,7 @@ local function patrolStep(guard: Guard, now: number)
 			-- suivant comme avant ; aucun de ces deux pivots au plus court ne balaie la vitrine. Intacte ou refaite : la vitrine.
 			local mark: any = GuardService._GlassMark
 			local look = guard.patrolLook
-			if look and guard.store and mark ~= nil and mark.PastGlass ~= nil and mark.PastGlass(guard.store) then
+			if look and guard.store and mark ~= nil and mark.PastGlass(guard.store) == true then
 				look = -look
 			end
 			local toward = if following and now >= guard.pauseUntil - smooth.ResumeTurn() then flat(following - position) else look
@@ -4832,7 +4832,7 @@ local function patrolStep(guard: Guard, now: number)
 			-- Cantin 17/12 tard (Features.GuardRoundPastGlass ; Guard/GlassMark.PastGlass) : vitrine cassée, plus de pas vers
 			-- elle à la pause (ronde d'avant GuardPatrolSmooth) ; ronde fluide : le pivot de la pause s'en charge, plus haut.
 			local mark: any = GuardService._GlassMark
-			if look and not smooth and store and mark ~= nil and mark.PastGlass ~= nil and mark.PastGlass(store) then
+			if look and not smooth and store and mark ~= nil and mark.PastGlass(store) == true then
 				look = nil
 			end
 			if smooth then

@@ -68,7 +68,7 @@ function GlassMark.Show(model: Model): boolean
 end
 
 -- Vitrine de chaque magasin, cherchée une fois (false sans) : PastGlass est lu à chaque pas d'une pause.
-local windows: { [Model]: Instance | false } = setmetatable({}, { __mode = "k" }) :: any
+local windows: { [Model]: any } = setmetatable({}, { __mode = "k" }) :: any
 
 function GlassMark.PastGlass(store: Model): boolean
 	if not Switch.On(ROUND_SWITCH) then
@@ -79,7 +79,7 @@ function GlassMark.PastGlass(store: Model): boolean
 		window = Find.path(store, WINDOW) or false
 		windows[store] = window
 	end
-	return window ~= false and (window :: Instance):GetAttribute("Broken") == true
+	return window ~= false and window:GetAttribute("Broken") == true
 end
 
 return GlassMark
