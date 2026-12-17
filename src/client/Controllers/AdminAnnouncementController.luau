@@ -29,10 +29,17 @@
 -- (FitScaleFor, bornes Config/AdminAnnounce.FitMin à FitMax ; rien sans FitScale), ChatMaxLinesBig lignes au plus, et le
 -- voile Band s'efface avec sa ligne même sans AdminL880. Coupé : comme avant.
 --
+-- Cantin 17/12 tard (Features.AdminAnnounceClear / …Dev, lu à chaque annonce et à chaque retrait) : remote
+-- AdminAnnouncementClear(by) d'AdminAnnounceService → Clear(by) : les lignes de chat de l'admin `by` s'effacent (ChatFade), son
+-- bandeau remonte (FadeOut), ses annonces en attente dans la file du haut sont retirées (TopSlot.Drop) et celle qu'il occupe
+-- libère l'emplacement tout de suite. Les annonces d'un autre admin et les annonces automatiques ne bougent pas. Coupé : comme
+-- avant (le remote n'arrive pas, l'attente d'une annonce reste task.wait).
+--
 -- API (client ; bancs, barre de commande) :
 --   AdminAnnouncementController.Show(text, seconds, by?, byName?)
+--   AdminAnnouncementController.Clear(by)
 --   AdminAnnouncementController.TopOrder(playerGui, except?) -> number
---   AdminAnnouncementController.GetState() -> { Shown: string?, Count: number, Order: number?, Fallback: boolean? }
+--   AdminAnnouncementController.GetState() -> { Shown: string?, Count: number, Order: number?, Fallback: boolean?, Cleared: number }
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -73,6 +80,13 @@ local token = 0
 local tweens: { Tween } = {}
 local shownText: string? = nil
 local count = 0
+-- Cantin 17/12 (AdminAnnounceClear) : auteur du bandeau montré, auteur de chaque ligne de chat, annonces qui occupent la file.
+local shownBy: number? = nil
+local lineBy: { [GuiObject]: number } = setmetatable({}, { __mode = "k" }) :: any
+type Running = { by: number?, stop: boolean }
+local CLEAR_POLL = 0.1 -- s
+local running: { [Running]: boolean } = {}
+local cleared = 0
 
 -- DisplayOrder à prendre : AdminAnnounce.DisplayOrder, ou un de plus que le plus haut autre ScreenGui de `playerGui`.
 function AdminAnnouncementController.TopOrder(playerGui: Instance, except: Instance?): number
@@ -305,6 +319,28 @@ local function bigOn(): boolean
 	return ok and on == true
 end
 
+-- Cantin 17/12 : Features.AdminAnnounceClear (partout) ou AdminAnnounceClearDev (jeu DEV, TEST, LAB), lus à chaque appel ;
+-- sans les modules (faux arbre de banc) : coupé.
+local function clearOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local features = config:FindFirstChild("Features")
+		if features == nil then
+			return false
+		end
+		local flags = (require :: any)(features)
+		if flags.AdminAnnounceClear == true then
+			return true
+		end
+		if flags.AdminAnnounceClearDev ~= true then
+			return false
+		end
+		local ids = config:FindFirstChild("ProductIds")
+		return ids ~= nil and (require :: any)(ids).IsDev == true
+	end)
+	return ok and on == true
+end
+
 -- L-895 : facteur de Root.FitScale pour un écran de width × height (Config/AdminAnnounce : Fit*), 1 sans Config.
 function AdminAnnouncementController.FitScaleFor(width: number, height: number): number
 	if Settings == nil or type(Settings.FitRefWidth) ~= "number" or width <= 0 or height <= 0 then
@@ -521,6 +557,9 @@ local function showChat(text: string, by: number?, byName: string?): boolean
 	line.Visible = true
 	line.Parent = view.line.Parent
 	table.insert(chatLines, line)
+	if by ~= nil then
+		lineBy[line] = by -- Cantin 17/12 : pour Clear(by)
+	end
 	local maxLines: number = if bigOn() and type(Settings.ChatMaxLinesBig) == "number" then Settings.ChatMaxLinesBig else Settings.ChatMaxLines
 	while #chatLines > math.max(1, maxLines) do
 		dropLine(view, chatLines[1], 0)
@@ -549,6 +588,20 @@ local function topSlot(): any
 	return if ok and type(result) == "table" and result.On() == true then result else nil
 end
 
+-- Le bandeau remonte (FadeOut s), puis l'écran s'éteint ; `mine` = jeton de l'annonce qui sort.
+local function hideBanner(shown: View, mine: number)
+	stopTweens()
+	local out = slide(shown.banner, hiddenPosition(shown), Settings.FadeOut)
+	out.Completed:Connect(function(state: Enum.PlaybackState)
+		if token == mine and state == Enum.PlaybackState.Completed then
+			shown.gui.Enabled = false
+			shown.banner.Position = shown.home
+			shownText = nil
+			shownBy = nil
+		end
+	end)
+end
+
 -- Montre l'annonce ; rend les secondes qu'elle occupe l'écran, sortie comprise (0 : rien de montré).
 local function showNow(text: string, seconds: number, by: number?, byName: string?): number
 	if Settings ~= nil and type(text) == "string" and text ~= "" and panelV5On() and showChat(text, by, byName) then
@@ -567,6 +620,7 @@ local function showNow(text: string, seconds: number, by: number?, byName: strin
 	if playerGui then
 		shown.gui.DisplayOrder = AdminAnnouncementController.TopOrder(playerGui, shown.gui)
 	end
+	shownBy = by
 	shown.message.Text = text
 	shown.banner.Visible = true
 	shown.banner.Position = hiddenPosition(shown)
@@ -574,17 +628,9 @@ local function showNow(text: string, seconds: number, by: number?, byName: strin
 	slide(shown.banner, shown.home, Settings.FadeIn)
 	task.delay(seconds, function()
 		if token ~= mine then
-			return -- remplacée par une annonce plus récente
+			return -- remplacée par une annonce plus récente (ou retirée)
 		end
-		stopTweens()
-		local out = slide(shown.banner, hiddenPosition(shown), Settings.FadeOut)
-		out.Completed:Connect(function(state: Enum.PlaybackState)
-			if token == mine and state == Enum.PlaybackState.Completed then
-				shown.gui.Enabled = false
-				shown.banner.Position = shown.home
-				shownText = nil
-			end
-		end)
+		hideBanner(shown, mine)
 	end)
 	return seconds + Settings.FadeOut
 end
@@ -595,20 +641,70 @@ function AdminAnnouncementController.Show(text: string, seconds: number, by: num
 		-- File du haut : l'annonce attend son tour, puis garde l'emplacement le temps de sa ligne ou de son bandeau.
 		slot.Enqueue("Admin", function()
 			local busy = showNow(text, seconds, by, byName)
-			if busy > 0 then
-				task.wait(busy)
+			if busy <= 0 then
+				return
 			end
-		end)
+			if not clearOn() then
+				task.wait(busy)
+				return
+			end
+			-- Cantin 17/12 : Clear(by) libère l'emplacement tout de suite (regard toutes les CLEAR_POLL s, seulement pendant
+			-- qu'une annonce admin l'occupe).
+			local entry: Running = { by = by, stop = false }
+			running[entry] = true
+			local left = busy
+			while left > 0 and not entry.stop do
+				local step = math.min(CLEAR_POLL, left)
+				local waited = task.wait(step)
+				left -= if type(waited) == "number" and waited > 0 then waited else step
+			end
+			running[entry] = nil
+			if entry.stop and left > 0 then
+				task.wait(math.min(left, math.max(Settings.ChatFade, Settings.FadeOut, 0))) -- sa sortie, puis la suivante
+			end
+		end, by)
 		return
 	end
 	showNow(text, seconds, by, byName)
 end
 
-function AdminAnnouncementController.GetState(): { Shown: string?, Count: number, Order: number?, Fallback: boolean? }
+-- Cantin 17/12 (Features.AdminAnnounceClear / …Dev) : retire les annonces écrites par l'admin `by` (lignes de chat, bandeau,
+-- attente dans la file du haut). Les autres annonces ne bougent pas.
+function AdminAnnouncementController.Clear(by: number)
+	if Settings == nil or type(by) ~= "number" or not clearOn() then
+		return
+	end
+	cleared += 1
+	local slot = topSlot()
+	if slot then
+		slot.Drop("Admin", by) -- ses annonces en attente dans la file du haut
+	end
+	for entry in running do
+		if entry.by == by then
+			entry.stop = true
+		end
+	end
+	local lines = chat
+	if lines ~= nil then
+		for _, line in table.clone(chatLines) do
+			if lineBy[line] == by then
+				dropLine(lines, line, Settings.ChatFade)
+			end
+		end
+	end
+	local banner = view
+	if banner ~= nil and shownText ~= nil and shownBy == by then
+		token += 1
+		hideBanner(banner, token)
+	end
+end
+
+function AdminAnnouncementController.GetState(): { Shown: string?, Count: number, Order: number?, Fallback: boolean?, Cleared: number }
 	local known = view
 	return {
 		Shown = shownText,
 		Count = count,
+		Cleared = cleared,
 		Order = if known then known.gui.DisplayOrder else nil,
 		Fallback = if known then known.fallback else nil,
 	}
@@ -628,6 +724,15 @@ function AdminAnnouncementController.Start()
 	net.Client.AdminAnnouncement:Connect(function(text: string, seconds: number, by: number?, byName: string?)
 		AdminAnnouncementController.Show(text, seconds, by, byName)
 	end)
+	-- Cantin 17/12 (AdminAnnounceClear) : retrait des annonces d'un admin ; remote absent (ancien Net) : rien.
+	local found, clearRemote = pcall(function(): any
+		return net.Client.AdminAnnouncementClear
+	end)
+	if found and clearRemote ~= nil then
+		clearRemote:Connect(function(by: number)
+			AdminAnnouncementController.Clear(by)
+		end)
+	end
 	-- L'écran de Clément éteint dès qu'il arrive (il ne s'allume qu'avec une annonce).
 	local playerGui = localPlayer:WaitForChild("PlayerGui")
 	playerGui.ChildAdded:Connect(function(child: Instance)

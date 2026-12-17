@@ -1695,6 +1695,67 @@ local function buildAnnounceSection(gui: ScreenGui): Instance?
 	return section
 end
 
+-- Cantin 17/12 tard (« un bouton suppression de l'annonce actuelle ») : Features.AdminAnnounceClear (partout) ou
+-- AdminAnnounceClearDev (jeu DEV, TEST, LAB), lus à chaque branchement ; sans les modules : coupé.
+local function announceClearOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local flags = require(config:WaitForChild("Features")) :: any
+		if flags.AdminAnnounceClear == true then
+			return true
+		end
+		return flags.AdminAnnounceClearDev == true and (require(config:WaitForChild("ProductIds")) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+
+-- ClearAnnounceButton de la section (Clément), sinon un repli (copie de SendAllButton, au-dessus de lui, à droite de la ligne
+-- des secondes), signalé par FallbackSignal, posé même sur l'écran F2R (outil d'admin seulement, accord du brief du 17/12).
+-- Appui : remote AdminAnnounceClear ; le serveur revérifie tout et répond par AdminResult.
+local function bindAnnounceClear(current: Screen, gui: ScreenGui, section: Instance)
+	if not announceClearOn() then
+		return
+	end
+	local found = Find.path(section, "ClearAnnounceButton")
+	if found == nil then
+		FallbackSignal.Report("AdminAnnounceClear", "bouton absent : copie de SendAllButton", `PlayerGui.{SCREEN}.{ANNOUNCE_SECTION}.ClearAnnounceButton`)
+		local send = Find.path(section, "SendAllButton")
+		if send == nil or not send:IsA("GuiButton") or send.Parent == nil then
+			reportOnce("announce-clear", `[Admin] {ANNOUNCE_SECTION}.SendAllButton introuvable : ClearAnnounceButton pas construit`)
+			return
+		end
+		local model = send :: GuiButton
+		local ok, err = pcall(function()
+			local made = model:Clone()
+			made.Name = "ClearAnnounceButton"
+			made:SetAttribute("F2R", nil) -- copie du code : pas un nœud de la maquette de Clément
+			local width = model.Size.X.Scale * 0.85
+			made.Size = UDim2.new(width, model.Size.X.Offset, model.Size.Y.Scale, model.Size.Y.Offset)
+			made.Position = UDim2.new(
+				model.Position.X.Scale + model.Size.X.Scale - width,
+				model.Position.X.Offset,
+				model.Position.Y.Scale - 1.8 * model.Size.Y.Scale,
+				model.Position.Y.Offset
+			)
+			made.LayoutOrder = model.LayoutOrder + 1
+			setButtonText(made, "CLEAR MY ANNOUNCEMENT")
+			made.Parent = model.Parent
+		end)
+		if not ok then
+			reportOnce("announce-clear-build", `[Admin] repli de ClearAnnounceButton raté : {err}`)
+			return
+		end
+	end
+	onActivated(current, `{ANNOUNCE_SECTION}.ClearAnnounceButton`, function()
+		if net == nil then
+			setStatus("Admin remote unavailable.")
+			return
+		end
+		setStatus(AdminAnnounce.Messages.Clearing)
+		net.Client.AdminAnnounceClear:Fire()
+	end)
+end
+
 -- Branche AnnounceSection (de Clément, sinon le repli) ; avant bindTabs, qui doit voir l'onglet. Le serveur revalide
 -- tout ; ici, seulement ce qui ferait refuser l'appel par Net (texte vide ou trop long, durée hors bornes).
 local function bindAnnounce(current: Screen, gui: ScreenGui)
@@ -1755,6 +1816,7 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 		end
 		net.Client.AdminAnnounce:Fire(text, math.floor(seconds))
 	end)
+	bindAnnounceClear(current, gui, root)
 	showAnnounce(gui)
 end
 

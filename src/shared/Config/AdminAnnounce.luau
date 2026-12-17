@@ -20,6 +20,12 @@ local AdminAnnounce = {
 	DefaultSeconds = 8,
 	-- Limite d'envoi : une annonce au plus toutes les Cooldown s par admin (sur le serveur où il joue).
 	Cooldown = 10,
+	-- Cantin 17/12 (Features.AdminAnnounceNoCooldown / …Dev) : allumé, plus de Cooldown ni de « Wait » ; seul garde-fou, invisible :
+	-- le débit du remote AdminAnnounce (Net/Definitions, RatePerSecond = 1 : un double clic dans la même seconde n'envoie qu'une
+	-- annonce). Coupé : Cooldown, comme avant.
+	-- Cantin 17/12 (Features.AdminAnnounceClear / …Dev) : bouton ClearAnnounceButton de la section ANNOUNCE (remote
+	-- AdminAnnounceClear) : retire tout de suite les annonces écrites de cet admin, montrées ou en attente dans la file du haut,
+	-- sur ce serveur et, si sa dernière annonce est partie à tous les serveurs, partout (message Kind = "Clear" sur Topic).
 	-- MessagingService : sujet et version du format { V, Kind = "Announce", Nonce, Text, Seconds, SentAt, By, ByName, Job }.
 	Topic = "AdminAnnounce_v1",
 	Version = 1,
@@ -67,6 +73,12 @@ local AdminAnnounce = {
 		Sent = "Announcement sent to all servers (%d s).",
 		SentFiltered = "Announcement sent to all servers (%d s). Some words were filtered.",
 		SentLocal = "Announcement shown on THIS server only (%s)",
+		-- Cantin 17/12 (Features.AdminAnnounceClear) : réponses au bouton ClearAnnounceButton.
+		ClearOff = "Clearing announcements is off (Features.AdminAnnounceClear).",
+		Cleared = "Your announcement was removed on all servers.",
+		ClearedLocal = "Your announcement was removed on THIS server.",
+		ClearedLocalFailed = "Your announcement was removed on THIS server only (%s)",
+		Clearing = "Removing your announcement...",
 	},
 }
 

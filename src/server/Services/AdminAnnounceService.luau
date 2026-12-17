@@ -36,6 +36,19 @@
 --   AdminAnnounceService.Step()                        attribut des admins, nonces oubliés
 --   AdminAnnounceService.Connect()                     abonnement (dans Start)
 --   AdminAnnounceService.GetState() -> { Last?, Counts }
+--   AdminAnnounceService.Clear(admin) -> (ok, message)  Cantin 17/12 : retire les annonces écrites de cet admin
+--   AdminAnnounceService.ClearOn() -> boolean / NoCooldownOn() -> boolean
+--
+-- Cantin 17/12 tard :
+--   - Features.AdminAnnounceNoCooldown / …Dev : allumé, plus de Cooldown entre deux annonces d'un admin (plus de « Wait N s ») ;
+--     garde-fous restants, invisibles : le débit du remote AdminAnnounce (1 par seconde, Net) et Busy pendant le filtre.
+--   - Features.AdminAnnounceClear / …Dev : remote AdminAnnounceClear (bouton ClearAnnounceButton) → Clear : admin de UserIds
+--     revérifié ; remote AdminAnnouncementClear(by) à tous les joueurs de ce serveur (le client efface la ligne ou le bandeau de
+--     cet admin et vide ses annonces en attente dans la file du haut) ; si sa dernière annonce depuis ce serveur est partie à
+--     tous les serveurs (ou s'il n'en a pas envoyé d'ici), message { V, Kind = "Clear", Nonce, SentAt, By, ByName, Job } publié
+--     sur Topic : chaque serveur le revalide (ValidateClear : expéditeur admin, heure à ClockSkew près) et efface de même.
+--     Seules les annonces écrites (remote AdminAnnouncement) sont concernées, jamais les annonces automatiques. Coupé : remote
+--     ignoré (réponse ClearOff), message Clear reçu ignoré.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -56,11 +69,12 @@ local MESSAGES = AdminAnnounce.Messages
 local AdminAnnounceService = {}
 
 local lastSentAt: { [number]: number } = {} -- UserId → os.clock() du dernier envoi
+local lastHere: { [number]: boolean } = {} -- Cantin 17/12 : UserId → sa dernière annonce d'ici n'est partie que sur ce serveur
 local sending: { [number]: boolean } = {} -- UserId → filtre en cours
 local seen: { [string]: number } = {} -- Nonce → heure du serveur où l'oublier
 local last: Shown? = nil
 local loopStarted = false
-local counts = { Sent = 0, Received = 0, Shown = 0, Refused = 0, FilterFailed = 0 }
+local counts = { Sent = 0, Received = 0, Shown = 0, Refused = 0, FilterFailed = 0, Cleared = 0 }
 
 local function log(message: string)
 	print(`[AdminAnnounceService] {message}`)
@@ -76,6 +90,20 @@ function AdminAnnounceService.IsOn(): boolean
 		return true
 	end
 	return features.AdminAnnounceDev == true and AdminAbuseService.IsDev()
+end
+
+-- Cantin 17/12 : interrupteur `name` (partout) ou `name`Dev (jeu DEV, TEST, LAB), lu à chaque appel.
+local function flagOn(name: string): boolean
+	local features = Features :: any
+	return features[name] == true or (features[`{name}Dev`] == true and AdminAbuseService.IsDev())
+end
+
+function AdminAnnounceService.NoCooldownOn(): boolean
+	return flagOn("AdminAnnounceNoCooldown")
+end
+
+function AdminAnnounceService.ClearOn(): boolean
+	return flagOn("AdminAnnounceClear")
 end
 
 -- Message nettoyé : caractères de contrôle (retours à la ligne compris) en espaces, balises < > retirées, espaces en
@@ -181,6 +209,9 @@ function AdminAnnounceService.Receive(data: any): boolean
 	if not AdminAnnounceService.IsOn() then
 		return false
 	end
+	if type(data) == "table" and data.Kind == "Clear" then -- Cantin 17/12 : retrait venu d'un autre serveur
+		return AdminAnnounceService.ReceiveClear(data)
+	end
 	local message, why = AdminAnnounceService.Validate(data, now())
 	if message == nil then
 		counts.Refused += 1
@@ -188,6 +219,91 @@ function AdminAnnounceService.Receive(data: any): boolean
 		return false
 	end
 	return show(message, "MessagingService")
+end
+
+------------------------------------------------------------------------------
+-- Retrait (Cantin 17/12 ; Features.AdminAnnounceClear / …Dev)
+------------------------------------------------------------------------------
+
+-- Message Clear d'un autre serveur : version, nonce, expéditeur de Admin.UserIds, heure à ClockSkew près (ni future, ni vieille).
+function AdminAnnounceService.ValidateClear(data: any, t: number): (any, string?)
+	if type(data) ~= "table" or data.V ~= AdminAnnounce.Version or data.Kind ~= "Clear" then
+		return nil, "retrait mal formé"
+	end
+	local nonce = AdminAbuseService.CleanName(data.Nonce)
+	if nonce == nil then
+		return nil, "nonce absent"
+	end
+	local by = AdminAbuseService.Finite(data.By)
+	if by == nil or by ~= math.floor(by) or not AdminAbuseService.IsListed(by) then
+		return nil, `expéditeur pas admin ({data.By})`
+	end
+	local sentAt = AdminAbuseService.Finite(data.SentAt)
+	if sentAt == nil or sentAt > t + AdminAnnounce.ClockSkew or sentAt < t - AdminAnnounce.ClockSkew then
+		return nil, "heure d'envoi fausse"
+	end
+	return { Nonce = nonce, By = by, SentAt = sentAt, ByName = AdminAbuseService.CleanName(data.ByName) or tostring(by) }, nil
+end
+
+-- Efface sur ce serveur les annonces écrites par `by` (montrées ou en attente chez chaque joueur).
+local function clearHere(by: number, byName: string, source: string)
+	Net.Server.AdminAnnouncementClear:FireAll(by)
+	counts.Cleared += 1
+	local current = last
+	if current ~= nil and current.By == by then
+		last = nil
+	end
+	log(`annonces de {byName} retirées ({source})`)
+end
+
+function AdminAnnounceService.ReceiveClear(data: any): boolean
+	if not AdminAnnounceService.ClearOn() then
+		return false
+	end
+	local t = now()
+	local message, why = AdminAnnounceService.ValidateClear(data, t)
+	if message == nil then
+		counts.Refused += 1
+		log(`retrait refusé : {why}`)
+		return false
+	end
+	if seen[message.Nonce] ~= nil then
+		return false -- le sien, revenu par l'abonnement
+	end
+	seen[message.Nonce] = message.SentAt + 2 * AdminAnnounce.ClockSkew
+	clearHere(message.By, message.ByName, "MessagingService")
+	return true
+end
+
+-- Bouton ClearAnnounceButton (remote AdminAnnounceClear) : un admin retire ses annonces écrites, avec la portée de sa dernière.
+function AdminAnnounceService.Clear(admin: Player): (boolean, string)
+	if not AdminAnnounceService.IsOn() or not AdminAnnounceService.ClearOn() then
+		return false, MESSAGES.ClearOff
+	end
+	local userId = admin.UserId
+	if not AdminAbuseService.IsListed(userId) then
+		return false, MESSAGES.NotListed
+	end
+	local message = {
+		V = AdminAnnounce.Version,
+		Kind = "Clear",
+		Nonce = AdminAbuseService.NewNonce(),
+		SentAt = now(),
+		By = userId,
+		ByName = admin.Name,
+		Job = AdminAbuseService.JobId(),
+	}
+	seen[message.Nonce] = message.SentAt + 2 * AdminAnnounce.ClockSkew
+	clearHere(userId, admin.Name, "ce serveur")
+	if lastHere[userId] == true then
+		return true, MESSAGES.ClearedLocal -- sa dernière annonce n'est partie que sur ce serveur
+	end
+	local ok, err = AdminAbuseService.Publish(AdminAnnounce.Topic, message)
+	if not ok then
+		log(`retrait pas envoyé aux autres serveurs : {err}`)
+		return true, string.format(MESSAGES.ClearedLocalFailed, tostring(err))
+	end
+	return true, MESSAGES.Cleared
 end
 
 ------------------------------------------------------------------------------
@@ -226,7 +342,7 @@ function AdminAnnounceService.Command(admin: Player, text: string?, seconds: num
 		return false, string.format(MESSAGES.BadSeconds, AdminAnnounce.MinSeconds, AdminAnnounce.MaxSeconds)
 	end
 	local previous = lastSentAt[userId]
-	if previous ~= nil and os.clock() - previous < AdminAnnounce.Cooldown then
+	if previous ~= nil and not AdminAnnounceService.NoCooldownOn() and os.clock() - previous < AdminAnnounce.Cooldown then
 		return false, string.format(MESSAGES.Cooldown, math.max(1, math.ceil(AdminAnnounce.Cooldown - (os.clock() - previous))))
 	end
 	if sending[userId] then
@@ -241,6 +357,7 @@ function AdminAnnounceService.Command(admin: Player, text: string?, seconds: num
 		return false, MESSAGES.FilterFailed
 	end
 	lastSentAt[userId] = os.clock()
+	lastHere[userId] = here == true
 	local message = {
 		V = AdminAnnounce.Version,
 		Kind = "Announce",
@@ -325,6 +442,17 @@ function AdminAnnounceService.Start()
 	end
 	loopStarted = true
 	AdminAnnounceService.Connect()
+	-- Cantin 17/12 : bouton ClearAnnounceButton ; absent d'un faux Net de banc : rien. Réponse au seul admin (AdminResult).
+	local found, remote = pcall(function(): any
+		return (Net.Server :: any).AdminAnnounceClear
+	end)
+	if found and remote ~= nil then
+		remote:Connect(function(player: Player)
+			local ok, message = AdminAnnounceService.Clear(player)
+			log(`retrait demandé par {player.Name} ({player.UserId}) : {message}`)
+			Net.Server.AdminResult:Fire(player, "AnnounceClear", ok, message)
+		end)
+	end
 	while true do
 		local ok, err = pcall(AdminAnnounceService.Step :: any) -- :: any : l ancien solveur croit que pcall ne renvoie qu une valeur
 		if not ok then

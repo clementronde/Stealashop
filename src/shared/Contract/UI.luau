@@ -2295,6 +2295,9 @@ for _, screenDef in UI.Screens do
 		} :: { Element } do
 			table.insert(screenDef.Elements, { Path = element.Path, Class = element.Class, Optional = true, Note = "AnnounceSection construite par le code (11/12)" })
 		end
+		-- Cantin 17/12 tard (Features.AdminAnnounceClear / …Dev) : bouton « retirer mon annonce » (remote AdminAnnounceClear).
+		-- Nom V0 du code, facultatif : absent, AdminController pose une copie de SendAllButton (repli signalé, FallbackSignal).
+		table.insert(screenDef.Elements, { Path = "AnnounceSection.ClearAnnounceButton", Class = BUTTON, Optional = true, Note = "retrait de l'annonce en cours (17/12), repli du code si absent" })
 	end
 end
 -- L-856 (Clément, UI-019 v5 validée le 13/12 ; Features.AdminPanelV5 / …Dev) : panneau admin v5. Tout est facultatif : absent,

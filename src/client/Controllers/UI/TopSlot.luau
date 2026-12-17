@@ -15,7 +15,10 @@
 --
 -- API (client) :
 --   TopSlot.On() -> boolean                     Features.TopAnnounceQueue, ou TopAnnounceQueueDev dans le jeu DEV (IsDev)
---   TopSlot.Enqueue(owner: string, run: () -> ())   run montre l'annonce et ne rend la main qu'une fois sortie
+--   TopSlot.Enqueue(owner: string, run: () -> (), tag: any?)   run montre l'annonce et ne rend la main qu'une fois sortie
+--   TopSlot.Drop(owner: string, tag: any) -> number   Cantin 17/12 (retrait d'une annonce admin) : retire de l'attente les
+--                                               annonces de `owner` marquées `tag` ; l'ordre et les durées des autres ne
+--                                               changent pas ; rend le nombre retiré
 --   TopSlot.Busy() -> boolean                   une annonce est montrée ou attend
 --   TopSlot.Hold(owner: string, seconds: number)  réserve l'emplacement (entrée de zone), au plus `seconds`
 --   TopSlot.Release(owner: string)              libère la réservation de `owner`
@@ -23,7 +26,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-type Job = { Owner: string, Run: () -> () }
+type Job = { Owner: string, Run: () -> (), Tag: any }
 
 local TopSlot = {}
 
@@ -89,13 +92,25 @@ local function pump()
 	running = false
 end
 
-function TopSlot.Enqueue(owner: string, run: () -> ())
-	table.insert(jobs, { Owner = owner, Run = run })
+function TopSlot.Enqueue(owner: string, run: () -> (), tag: any?)
+	table.insert(jobs, { Owner = owner, Run = run, Tag = tag })
 	while #jobs > maxQueue() do
 		table.remove(jobs, 1)
 		dropped += 1
 	end
 	task.spawn(pump)
+end
+
+function TopSlot.Drop(owner: string, tag: any): number
+	local removed = 0
+	for index = #jobs, 1, -1 do
+		local job = jobs[index]
+		if job.Owner == owner and tag ~= nil and job.Tag == tag then
+			table.remove(jobs, index)
+			removed += 1
+		end
+	end
+	return removed
 end
 
 function TopSlot.Busy(): boolean
