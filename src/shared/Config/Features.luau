@@ -4545,7 +4545,7 @@ local Features = {
 	-- tourne le dos à la vitrine, puis vers le point suivant (Guard/GlassMark.PastGlass, GuardService) ; intacte ou
 	-- refaite : comme avant. Le repérage dans le cône et la poursuite ne changent pas. Lu à chaque pas de pause. false = il se
 	-- tourne vers la vitrine à la pause.
-	GuardRoundPastGlass = false,
+	GuardRoundPastGlass = true, -- 17/12 tard : allumé aussi pour la PROD (plus de différence DEV / PROD ; la PROD ne change qu'à la publication)
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardRoundPastGlassDev = true,
 }
