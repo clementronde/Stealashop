@@ -95,6 +95,8 @@ FallbackSignal.Known = {
 	-- Panneau d'administration (ancien écran seulement : rien n'est construit sur l'écran F2R)
 	{ Id = "AdminAbuseSection", File = C .. "AdminController.luau", Asset = "UI_Admin.AdminAbuseSection", Where = "Element" },
 	{ Id = "AdminAnnounceSection", File = C .. "AdminController.luau", Asset = "UI_Admin.AnnounceSection", Where = "Element" },
+	-- Cantin 17/12 tard (AdminAnnounceClear) : bouton de retrait de l'annonce en cours, à poser par Clément (L-963).
+	{ Id = "AdminAnnounceClear", File = C .. "AdminController.luau", Asset = "UI_Admin.AnnounceSection.ClearAnnounceButton", Where = "Element" },
 	{ Id = "AdminForceSection", File = C .. "AdminController.luau", Asset = "UI_Admin.ForceSection", Where = "Element" },
 	{ Id = "AdminRollSection", File = C .. "AdminController.luau", Asset = "UI_Admin.RollSection", Where = "Element" },
 	-- Billboards (ReplicatedStorage/Assets/UI)

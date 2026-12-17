@@ -17,7 +17,8 @@ local function check(cond, label)
 end
 
 local MODULE = "shared/FallbackSignal.luau"
-local COVERED_COUNT = 45
+-- 17/12 tard (Cantin, annonces admin) : 46, le repli « AdminAnnounceClear » d'AdminController s'ajoute (copie : cover.luau.avant-annonceclear).
+local COVERED_COUNT = 46
 local LATER_COUNT = 9
 -- Fichiers client qui construisent un ScreenGui, un BillboardGui ou un SurfaceGui sans être un repli d'un asset de Clément
 -- (création du code assumée, outil de test du DEV ou calque technique), relevés le 16/12. Un nouveau fichier qui en construit
