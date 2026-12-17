@@ -4539,6 +4539,15 @@ local Features = {
 	-- Un effet payé reste (gamepass possédé, tranche en file). false = comme avant.
 	RobuxCatalogL950 = true, -- 17/12 tard : offres créées chez Roblox (PROD et DEV), allumé partout (plus de différence DEV / PROD)
 	RobuxCatalogL950Dev = true,
+	-- Cantin 17/12 tard (« quand on casse la vitrine, le vigile ne doit plus regarder vers la vitrine qui est cassée, il doit
+	-- continuer sa ronde comme d'habitude ») : la casse ne le fait déjà plus réagir (GuardNoTurnOnGlass), mais sa ronde de jour
+	-- le tourne vers la vitrine à chaque pause, donc vers le voleur posté devant. Vitrine cassée (Broken) : à la pause, il
+	-- tourne le dos à la vitrine, puis vers le point suivant (Guard/GlassMark.PastGlass, GuardService) ; intacte ou
+	-- refaite : comme avant. Le repérage dans le cône et la poursuite ne changent pas. Lu à chaque pas de pause. false = il se
+	-- tourne vers la vitrine à la pause.
+	GuardRoundPastGlass = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardRoundPastGlassDev = true,
 }
 
 export type Features = typeof(Features)
