@@ -33,6 +33,10 @@ end
 local FEATURES: any = optional("Features")
 local NO_POTIONS: boolean = FEATURES.WheelNoPotions == true
 	or (FEATURES.WheelNoPotionsDev == true and optional("ProductIds").IsDev == true)
+-- Cantin 17/12 (Features.WheelMinOnePercent / WheelMinOnePercentDev) : « 0 % c'est jamais possible […] au moins 1 % » :
+-- avec la chance, aucun secteur ne descend sous MinShare du total (le manque est pris sur le plus lourd). Lu au chargement.
+local MIN_ONE_PERCENT: boolean = FEATURES.WheelMinOnePercent == true
+	or (FEATURES.WheelMinOnePercentDev == true and optional("ProductIds").IsDev == true)
 -- Secteurs 4 et 7 (deux tables distinctes : la table est gelée plus bas).
 local SECTOR_4: Sector = if NO_POTIONS
 	then { Label = "30 MIN CASH", Icon = "WHEEL_Cash", Weight = 5, Prize = { Kind = "Cash", Minutes = 30 } } -- Cantin 17/12
@@ -88,6 +92,8 @@ local Wheel = {
 	-- LuckRareMaxWeight (Rare Box, les 2 potions, 60 min de cash) sont multipliés par la chance du serveur × la chance
 	-- personnelle du joueur, pris sur le secteur le plus lourd (5 min de cash) ; vide : le reste ramené à 100 %. Sans plafond.
 	LuckRareMaxWeight = 7,
+	-- Cantin 17/12 (WheelMinOnePercent) : part minimale d'un secteur avec la chance (1 %).
+	MinShare = 0.01,
 
 	-- V0 proposé (Cantin, 20/11) : lot donné à la place d'un lot refusé (inventaire ou stock de potions plein).
 	Fallback = { Kind = "Cash", Minutes = 5 } :: Prize,
@@ -163,9 +169,29 @@ function Wheel.LuckyWeights(luck: any, shift: any): { number }
 		return weights
 	end
 	local apply = shift :: (...any) -> { number }
-	return apply(weights, heaviest, function(index: number): boolean
+	local shifted = apply(weights, heaviest, function(index: number): boolean
 		return weights[index] <= rareMax
 	end, luck)
+	if MIN_ONE_PERCENT and type(shifted) == "table" then
+		-- Cantin 17/12 : plancher de MinShare (1 %) par secteur ; le manque est pris sur le secteur le plus lourd du moment.
+		local total, top = 0, 1
+		for index, weight in shifted do
+			total += math.max(0, weight)
+			if weight > shifted[top] then
+				top = index
+			end
+		end
+		local floor = total * Wheel.MinShare
+		local missing = 0
+		for index, weight in shifted do
+			if index ~= top and weight < floor then
+				missing += floor - weight
+				shifted[index] = floor
+			end
+		end
+		shifted[top] = math.max(floor, shifted[top] - missing)
+	end
+	return shifted
 end
 
 -- a511 : chances en pour cent, à une décimale, des poids `weights`, de somme exactement 100 (plus fort reste : la liste

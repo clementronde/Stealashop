@@ -4,6 +4,7 @@
 #   on    WheelNoPotions forcé à true dans une copie de Features : 8 secteurs, aucune potion, deux « 30 MIN CASH »
 #         (poids 5, Cash 30 min, icône WHEEL_Cash) aux places 4 et 7, les autres secteurs inchangés ;
 #   off   fichier tel quel, jeu non DEV : les deux potions, comme avant.
+#   (17/12, Cantin) WheelMinOnePercent forcé à true en « on » : avec la chance, aucun secteur sous 1 % ; « off » : 0 % possible, comme avant.
 #   bash run.sh [racine du dépôt]
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -23,7 +24,7 @@ for PASS in on off; do
 			[ -f "$SRC/shared/Config/$f.luau" ] || continue
 			printf 'SOURCES["%s"] = [==========[\n' "$f"
 			if [ "$PASS" = "on" ] && [ "$f" = "Features" ]; then
-				tr -d '\r' < "$SRC/shared/Config/$f.luau" | sed 's/^\tWheelNoPotions = false,/\tWheelNoPotions = true,/'
+				tr -d '\r' < "$SRC/shared/Config/$f.luau" | sed 's/^\tWheelNoPotions = false,/\tWheelNoPotions = true,/; s/^\tWheelMinOnePercent = false,/\tWheelMinOnePercent = true,/'
 			else
 				tr -d '\r' < "$SRC/shared/Config/$f.luau"
 			fi

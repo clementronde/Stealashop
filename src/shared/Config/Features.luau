@@ -4336,6 +4336,12 @@ local Features = {
 	SleepWakeAnnounce = false,
 	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	SleepWakeAnnounceDev = true,
+	-- Cantin 17/12 : roue avec chance (Config/Wheel.LuckyWeights, tirage et chances affichées) : aucun secteur sous 1 %
+	-- (Wheel.MinShare), le manque pris sur le plus lourd ; la règle de chance du 25/11 est gardée. Lu au chargement de
+	-- Config/Wheel. Éteint en PROD (argent, accord de Cantin) ; false = un secteur peut tomber à 0 %, comme avant.
+	WheelMinOnePercent = false,
+	-- Cantin 17/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WheelMinOnePercentDev = true,
 	-- Cantin 17/12, L-929 point 10 (Clément : « liker les meilleurs objets toujours impossible ») : seul en jeu, un joueur n'a
 	-- autour de lui que des parcelles libres et la boutique du bot, où l'invite « Like » restait coupée. Allumé (avec ShopLikes
 	-- ou ShopLikesDev), la boutique du bot se like aussi : ShopLikeController ouvre l'invite, ShopLikeService compte un like
