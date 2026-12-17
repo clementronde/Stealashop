@@ -92,7 +92,7 @@ check("balayage : la sphère reste toujours dans le volume, sans vitrine", outsi
 
 -- Interrupteur.
 local Features = configOf(FEATURES_SOURCE, "Features")
-check("Features : CameraStoreWalls éteint en PROD, CameraStoreWallsDev allumé", Features.CameraStoreWalls == false and Features.CameraStoreWallsDev == true)
+check("Features : CameraStoreWalls allumé en PROD aussi (17/12 tard, plus de différence DEV / PROD), CameraStoreWallsDev allumé", Features.CameraStoreWalls == true and Features.CameraStoreWallsDev == true)
 
 -- Contrôleur (texte : le banc n'a pas de caméra).
 local c = CONTROLLER_SOURCE
