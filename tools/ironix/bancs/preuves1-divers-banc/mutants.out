@@ -1,0 +1,85 @@
+Mutants preuves1-divers, arbre src be68398760301ae3815feb455239a0082e57b612 (17/12 13:45)
+T-474 m1 (Skip n'écrit plus LoadingDone) : ROUGE (attendu)
+    [chargement coupee] ÉCHEC T-474 (coupee) clic sur Skip : entrée tout de suite (LoadingDone)
+    [chargement coupee] ÉCHEC T-474 (coupee) clic sur Skip : le tuto et les gains hors ligne ne sont plus retenus (LoadingGate.IsDone vrai à 5.04999999999999 s, bien avant le secours de 60 s)
+      chargement coupee : 13 vérification(s), 2 échec(s)
+    [chargement candidate] ÉCHEC T-474 (candidate) clic sur Skip : entrée tout de suite (LoadingDone)
+    [chargement candidate] ÉCHEC T-474 (candidate) clic sur Skip : le tuto et les gains hors ligne ne sont plus retenus (LoadingGate.IsDone vrai à 5.04999999999999 s, bien avant le secours de 60 s)
+      chargement candidate : 13 vérification(s), 2 échec(s)
+    banc preuves1-divers (T-474, T-539, T-797, T-858) : 26 vérification(s), 4 échec(s)
+T-474 m2 (contrôles pas rendus) : ROUGE (attendu)
+    [chargement coupee] ÉCHEC T-474 (coupee) clic sur Skip : contrôles rendus (2)
+    [chargement coupee] ÉCHEC T-474 (coupee) contrôles rendus une seule fois et jamais recoupés (0)
+      chargement coupee : 13 vérification(s), 2 échec(s)
+    [chargement candidate] ÉCHEC T-474 (candidate) clic sur Skip : contrôles rendus (2)
+    [chargement candidate] ÉCHEC T-474 (candidate) contrôles rendus une seule fois et jamais recoupés (0)
+      chargement candidate : 13 vérification(s), 2 échec(s)
+    banc preuves1-divers (T-474, T-539, T-797, T-858) : 26 vérification(s), 4 échec(s)
+T-474 m3 (Skip à 8 s) : ROUGE (attendu)
+    [chargement coupee] ÉCHEC T-474 (coupee) Skip visible à 5 s
+      chargement coupee : 13 vérification(s), 1 échec(s)
+    [chargement candidate] ÉCHEC T-474 (candidate) Skip visible à 5 s
+      chargement candidate : 13 vérification(s), 1 échec(s)
+    banc preuves1-divers (T-474, T-539, T-797, T-858) : 26 vérification(s), 2 échec(s)
+T-539 m1 (WeaponsV2 ignoré : 9 armes) : ROUGE (attendu)
+    [armes coupee]   ÉCHEC T-539 21 lignes dans la boutique d'armes (7)
+    [armes coupee]   ÉCHEC T-539 21 lignes dans l'ordre de Clément, Order 1 à 21 (Fists,Wrench,Crowbar,Hammer,Sledgehammer,FireAxe,AngleGrinder,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+    [armes coupee]   ÉCHEC T-539 achat : Ventouse possédée
+    [armes coupee]   ÉCHEC T-539 achat : 110 $ débités (0)
+    [armes coupee]   ÉCHEC T-539 achat : la Ventouse, plus forte, est équipée (Fists, attribut Fists)
+    [armes coupee]   ÉCHEC T-539 achat : message « Plunger bought and equipped! »
+    [armes coupee]   ÉCHEC T-539 refus : racheter une arme possédée ne débite rien
+    [armes coupee]   ÉCHEC T-539 EquipTool Plunger : équipée et sauvegardée dans le profil (Fists)
+    [armes coupee]   ÉCHEC T-539 Ventouse : 2 dégâts par coup en zone 1 (1)
+    [armes coupee]   ÉCHEC T-539 vitrine de zone 1 : 15 coups aux poings, 8 à la ventouse (15, 15)
+      armes coupee : 16 vérification(s), 10 échec(s)
+    [armes candidate]   ÉCHEC T-539 21 lignes dans la boutique d'armes (7)
+T-539 m2 (arme achetée jamais équipée) : ROUGE (attendu)
+    [armes coupee]   ÉCHEC T-539 achat : la Ventouse, plus forte, est équipée (Fists, attribut Fists)
+    [armes coupee]   ÉCHEC T-539 achat : message « Plunger bought and equipped! »
+      armes coupee : 16 vérification(s), 2 échec(s)
+    [armes candidate]   ÉCHEC T-539 achat : la Ventouse, plus forte, est équipée (Fists, attribut Fists)
+    [armes candidate]   ÉCHEC T-539 achat : message « Plunger bought and equipped! »
+      armes candidate : 16 vérification(s), 2 échec(s)
+    banc preuves1-divers (T-474, T-539, T-797, T-858) : 32 vérification(s), 4 échec(s)
+T-539 m3 (achat sans être au comptoir) : ROUGE (attendu)
+    [armes coupee]   ÉCHEC T-539 refus : loin de la boutique d'armes, rien acheté ni débité
+      armes coupee : 16 vérification(s), 1 échec(s)
+    [armes candidate]   ÉCHEC T-539 refus : loin de la boutique d'armes, rien acheté ni débité
+      armes candidate : 16 vérification(s), 1 échec(s)
+    banc preuves1-divers (T-474, T-539, T-797, T-858) : 32 vérification(s), 2 échec(s)
+T-797 m1 (lot d'un écran fermé jamais annoncé) : ROUGE (attendu)
+      roue coupee : 13 vérification(s), 0 échec(s)
+    [roue candidate]   ÉCHEC T-797 lot annoncé une fois en notification Info : « rien »
+    [roue candidate]   ÉCHEC T-797 aucune 2e annonce plus tard (0)
+      roue candidate : 14 vérification(s), 2 échec(s)
+    banc preuves1-divers (T-474, T-539, T-797, T-858) : 27 vérification(s), 2 échec(s)
+T-797 m2 (sortie de zone sans fermeture) : ROUGE (attendu)
+      roue coupee : 13 vérification(s), 0 échec(s)
+    [roue candidate]   ÉCHEC T-797 sortie pendant le tour : écran fermé
+    [roue candidate]   ÉCHEC T-797 lot annoncé une fois en notification Info : « rien »
+    [roue candidate]   ÉCHEC T-797 pas de Result sur un écran fermé
+    [roue candidate]   ÉCHEC T-797 aucune 2e annonce plus tard (0)
+      roue candidate : 14 vérification(s), 4 échec(s)
+    banc preuves1-divers (T-474, T-539, T-797, T-858) : 27 vérification(s), 4 échec(s)
+T-858 m1 (Id 0 vendu comme un produit créé) : ROUGE (attendu)
+      boutique coupee : 4 vérification(s), 0 échec(s)
+      boutique candidate : 4 vérification(s), 0 échec(s)
+    [boutique allumee]   ÉCHEC T-858 (allumee) CashX2 : produit pas créé (Id 0), « Soon » à la place du prix (« 19 »)
+    [boutique allumee]   ÉCHEC T-858 (allumee) CashX2 : toujours « Soon » après le clic
+    [boutique allumee]   ÉCHEC T-858 (allumee) SpeedX2 : produit pas créé (Id 0), « Soon » à la place du prix (« 19 »)
+    [boutique allumee]   ÉCHEC T-858 (allumee) SpeedX2 : toujours « Soon » après le clic
+    [boutique allumee]   ÉCHEC T-858 (allumee) Lock10 : produit pas créé (Id 0), « Soon » à la place du prix (« 30 »)
+    [boutique allumee]   ÉCHEC T-858 (allumee) Lock10 : toujours « Soon » après le clic
+      boutique allumee : 10 vérification(s), 6 échec(s)
+      boutique allumee-ids : 7 vérification(s), 0 échec(s)
+    banc preuves1-divers (T-474, T-539, T-797, T-858) : 25 vérification(s), 6 échec(s)
+T-858 m2 (carte ×2 Cash montrée interrupteur éteint) : ROUGE (attendu)
+    [boutique coupee]   ÉCHEC T-858 (coupee) CashX2 : pas de carte, interrupteurs éteints
+      boutique coupee : 4 vérification(s), 1 échec(s)
+    [boutique candidate]   ÉCHEC T-858 (candidate) CashX2 : pas de carte, interrupteurs éteints
+      boutique candidate : 4 vérification(s), 1 échec(s)
+      boutique allumee : 10 vérification(s), 0 échec(s)
+      boutique allumee-ids : 7 vérification(s), 0 échec(s)
+    banc preuves1-divers (T-474, T-539, T-797, T-858) : 25 vérification(s), 2 échec(s)
+bilan : 10 mutant(s) rouge(s), 0 vert(s) ou invalide(s)

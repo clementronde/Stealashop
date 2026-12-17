@@ -1,0 +1,21 @@
+# Sortie de mutants.sh du 17/12 sur l'arbre src be683987 (commit a3bf96a2) ; banc vert au lanceur : .lancements-bancs/20261217-134644-a3bf96a2
+M136a (T-136) : ROUGE comme attendu (3 assertion(s) « T-136 retrait » en échec) — server/Services/DisplayService.luau : \t-- mutant : présentoir jamais libéré
+    [coupee-a53]   ÉCHEC T-136 retrait (mains libres) : le présentoir est libéré
+    [coupee-a53]   ÉCHEC T-136 retrait (mains libres) : l'objet arrive en main, pas en réserve (HeldItem nil)
+    [coupee-a53]   ÉCHEC T-136 retrait, une main déjà prise : l'objet va dans la réserve (HeldItem nil)
+M136b (T-136) : ROUGE comme attendu (2 assertion(s) « T-136 « Display Best » » en échec) — server/Services/DisplayService.luau : \ttable.sort(candidates, function(b: Candidate, a: Candidate): boolean
+    [coupee-a53]   ÉCHEC T-136 « Display Best » : Mythique, Légendaire, Épique et Rare exposés
+    [coupee-a53]   ÉCHEC T-136 « Display Best » : Commun et Peu commun passés en réserve
+M283 (T-283) : ROUGE comme attendu (1 assertion(s) « T-283 le panneau des présentoirs revient » en échec) — client/Controllers/ShopBuildController.luau : \t\tsetBusy(plot, 0)
+    [coupee-a53]   ÉCHEC T-283 le panneau des présentoirs revient (SignGui false, Board 1)
+M318 (T-318) : ROUGE comme attendu (2 assertion(s) « T-318 » en échec) — shared/ShopFloor.luau : \treturn ShopFloor.NextSlot(bought, stands)
+    [coupee-a280]   ÉCHEC T-318 achat 5 → 6 : la construction vise DisplayStand_31 et lui seul (32)
+    [coupee-a280]   ÉCHEC T-318 niveau 6 → 31, niveau 7 → 32, niveau 5 (étage) → aucun présentoir
+M384 (T-384) : ROUGE comme attendu (1 assertion(s) « T-384 mutation Gold » en échec) — shared/Config/Mutations.luau : \tlocal effectFactor = 1
+    [coupee-a53]   ÉCHEC T-384 mutation Gold : le $/s double (L-084 ×2) (6250)
+M561a (T-561) : ROUGE comme attendu (2 assertion(s) « T-561 serveur » en échec) — server/Services/ShopService.luau : local SIGN_REACH = 32
+    [coupee-a53]   ÉCHEC T-561 serveur : à 31 studs du point le plus proche et hors parcelle : achat refusé, rien de débité
+    [coupee-a53]   ÉCHEC T-561 serveur : à 29 studs d'un point de panneau de sa parcelle : achat accepté
+M561b (T-561) : ROUGE comme attendu (1 assertion(s) « T-561 invite de repli » en échec) — client/Controllers/UpgradeController.luau : local PROMPT_DISTANCE = 10
+    [coupee-a53]   ÉCHEC T-561 invite de repli : portée 8 studs (10)
+mutants preuves1-boutique : 7 rouge(s) attendu(s), 0 anomalie(s)
