@@ -4523,6 +4523,13 @@ local Features = {
 	-- d'inventaire).
 	HotbarPhoneFix = true,
 	HotbarPhoneFixDev = true,
+	-- Cantin 17/12 tard (« dans les nouvelles zones, le dézoom permet de voir en dehors du magasin, on ne voit plus notre
+	-- personnage ; il faut que ce soit comme le Mini Mart ») : dans les magasins des zones 2, 4, 5 et 6, les murs et le
+	-- plafond visibles n'ont pas de collision et la coque solide est invisible, la caméra les traverse. Quand la tête du
+	-- joueur est dans le volume Bounds d'un magasin PNJ, CameraWallController garde aussi la caméra dans ce volume, sauf
+	-- par la vitrine (Shared/CameraWall.BoxExit). Lu au démarrage du client, avec CameraWallFix. false = comme avant.
+	CameraStoreWalls = false,
+	CameraStoreWallsDev = true,
 }
 
 export type Features = typeof(Features)
