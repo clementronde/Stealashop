@@ -17,6 +17,7 @@ ne doit jamais les lire.
 import json
 import math
 import os
+import re
 
 # --- constantes de calibrage Figma -> Roblox (à mesurer une fois dans Studio, voir README) -------------
 CALIB = {
@@ -561,7 +562,9 @@ def convert(n, pbox, eff, ctx, top=False):
     forced = n.get("cls") or ctx.button_names.get(n["name"])
     if forced:
         cls = forced
-    elif n["name"].endswith("Button") and cls in ("Frame", "TextLabel", "ImageLabel"):
+    # 17/12 (chantier F2R, L-943) : un nom de bouton suivi d'un numéro (BuyButton1 à 3 de la caisse) est aussi un bouton ;
+    # avant, ils sortaient en Frame (sans survol ni Activated). Seule la boutique a de tels noms (relevé de tous les f2r_ui*.luau).
+    elif re.search(r"Button\d*$", n["name"]) and cls in ("Frame", "TextLabel", "ImageLabel"):
         cls = {"Frame": "TextButton", "TextLabel": "TextButton", "ImageLabel": "ImageButton"}[cls]
 
     pn = new_node(n["name"], cls, (x, y, w, h), (pw, ph), n["id"])

@@ -72,6 +72,8 @@ def spec(pn, depth=0, top=False):
             p.append("AnchorPoint=Vector2.new(%s,%s)" % (num(pn["anchor"]), num(pn["anchor"])))
     if pn["rot"]:
         p.append("Rotation=" + num(pn["rot"]))
+    if pn.get("layout_order") is not None:
+        p.append("LayoutOrder=%d" % pn["layout_order"])
     if not pn["visible"]:
         p.append("Visible=false")
     if pn["clip"]:
@@ -160,7 +162,11 @@ def spec(pn, depth=0, top=False):
         mods.append('{c="UITextSizeConstraint",p={%s}}' % ",".join(cp))
     if pn.get("grid"):
         g = pn["grid"]
-        mods.append('{c="UIGridLayout",p={CellSize=%s,CellPadding=%s,SortOrder=Enum.SortOrder.LayoutOrder,FillDirectionMaxCells=%d}}' % (udim2(g["cw"], 0, g["ch"], 0), udim2(g["px"], 0, g["py"], 0), g["cols"]))
+        ha = ",HorizontalAlignment=Enum.HorizontalAlignment.%s" % g["halign"] if g.get("halign") else ""
+        mods.append('{c="UIGridLayout",p={CellSize=%s,CellPadding=%s,SortOrder=Enum.SortOrder.LayoutOrder,FillDirectionMaxCells=%d%s}}' % (udim2(g["cw"], 0, g["ch"], 0), udim2(g["px"], 0, g["py"], 0), g["cols"], ha))
+    if pn.get("listlayout"):
+        ll = pn["listlayout"]
+        mods.append('{c="UIListLayout",p={FillDirection=Enum.FillDirection.Vertical,SortOrder=Enum.SortOrder.LayoutOrder,HorizontalAlignment=Enum.HorizontalAlignment.Center,Padding=UDim.new(%s,0)}}' % num(ll["pad"]))
     if pn["aspect"]:
         at = ",AspectType=Enum.AspectType.FitWithinMaxSize" if pn.get("fit") else ""
         mods.append('{c="UIAspectRatioConstraint",p={AspectRatio=%s,DominantAxis=Enum.DominantAxis.Width%s}}' % (num(pn["aspect"]), at))
@@ -839,6 +845,151 @@ def studio_report(units):
     return bad
 
 
+# --- Listes qui se referment (17/12, chantier F2R ; option --listes, rien ne change sans elle) -------------------------------------
+# Produit la structure de la boutique v7 de la PROD, que RobuxShopController sait déjà ajuster (fitGrid, fitContent : un bloc caché
+# libère sa place, une grille prend la hauteur de ses cartes ; banc a208, tests.v2) :
+#   conteneur « liste » : UIListLayout vertical (LayoutOrder) + UIAspectRatioConstraint ; chaque bloc : UIAspectRatioConstraint
+#   d'après sa boîte Figma ; un bloc qui a une ombre F2R_Shadow_<Bloc> devient un cadre <Bloc> { Shadow, Card } (comme
+#   boutique_v26_layouts.luau pour les modèles : l'ombre et la carte se cachent ensemble) ; marges haute et basse = cadres
+#   F2R_Spacer_* à rapport fixe ; décor de fond (ex. Panel) sorti du flux, posé dans le canevas à rapport fixe ;
+#   « grille » : UIGridLayout (cellule, écarts et colonnes lus sur les aperçus Preview_n avant --drop-previews), cadre ramené à la
+#   première rangée, modèles Template* enveloppés { Shadow, Card } ; une section qui contient une grille garde son rapport (bloc).
+# Fichier JSON : {"listes": [{"chemin": "Root/Window/List/Content", "decor": ["Panel"]}],
+#                 "grilles": [{"chemin": "Root/Window/List/Content/BoostsSection/Grid", "colonnes": 1}, ...]}
+LIST_NOTES = []
+
+
+def _path_node(root, chemin):
+    cur = root
+    for seg in chemin.split("/"):
+        hits = [k for k in cur["kids"] if k["name"] == seg]
+        if len(hits) != 1:
+            raise SystemExit("--listes : « %s » : %d nœud(s) nommé(s) « %s » (il en faut un seul)" % (chemin, len(hits), seg))
+        cur = hits[0]
+    return cur
+
+
+def _parent_of(root, node):
+    for pn in P.walk(root):
+        if any(k is node for k in pn["kids"]):
+            return pn
+    return None
+
+
+def measure_grid(g, colonnes=None, ecart_y=None):
+    """Avant --drop-previews : géométrie de la grille lue sur ses cartes d'aperçu (sinon sur le modèle)."""
+    cards = [k for k in g["kids"] if k["name"].startswith("Preview_")]
+    models = [k for k in g["kids"] if k["name"].startswith("Template")]
+    ref = cards or models
+    if not ref:
+        raise SystemExit("--listes : grille %s sans Preview_n ni Template" % g["name"])
+    w, h = ref[0]["box"][2], ref[0]["box"][3]
+    top = min(k["box"][1] for k in ref)
+    first_row = sorted((k for k in ref if abs(k["box"][1] - top) < 1.0), key=lambda k: k["box"][0])
+    cols = colonnes or (len(first_row) if cards else 1)
+    gx = (first_row[1]["box"][0] - first_row[0]["box"][0] - w) if len(first_row) > 1 else 0.0
+    ys = sorted({round(k["box"][1], 1) for k in ref})
+    gy = ecart_y if ecart_y is not None else ((ys[1] - ys[0] - h) if len(ys) > 1 else gx)
+    rows = max(1, len(ys))
+    g["_grid_m"] = {"cw": w, "ch": h, "gx": gx, "gy": gy, "cols": cols, "top": top, "rows": rows}
+    LIST_NOTES.append("grille %s : %d colonne(s), cellule %.1f x %.1f, écarts %.1f / %.1f, %d rangée(s) dans la maquette" % (g["name"], cols, w, h, gx, gy, rows))
+
+
+def _wrap(k, shadow):
+    """<Nom> { Shadow, Card } : le cadre garde le nom du contrat et la visibilité ; la carte et l'ombre sont dedans, visibles."""
+    x, y, w, h = k["box"]
+    wrap = P.new_node(k["name"], "Frame", (x, y, w, h), k["parent"], None)
+    wrap["visible"] = k["visible"]
+    wrap["attrs"] = {"F2RRole": "Enveloppe"}
+    sx, sy, sw, sh = shadow["box"]
+    shadow.update(name="Shadow", box=(sx - x, sy - y, sw, sh), parent=(w, h), visible=True)
+    shadow.pop("cons", None)
+    k.update(name="Card", box=(0.0, 0.0, w, h), parent=(w, h), visible=True)
+    k.pop("cons", None)
+    wrap["kids"] = [shadow, k]
+    return wrap
+
+
+def _flow(kids):
+    """Enfants d'un conteneur de flux : chaque élément avec son ombre éventuelle (enveloppés ensemble)."""
+    shadows = {k["name"][len("F2R_Shadow_"):]: k for k in kids if k["name"].startswith("F2R_Shadow_")}
+    out = []
+    for k in kids:
+        if k["name"].startswith("F2R_Shadow_"):
+            continue
+        sh = shadows.pop(k["name"], None)
+        out.append(_wrap(k, sh) if sh is not None else k)
+    for name in shadows:
+        LIST_NOTES.append("ALERTE : ombre F2R_Shadow_%s sans son élément (retirée)" % name)
+    return out
+
+
+def apply_grid(g):
+    m = g.get("_grid_m")
+    if m is None:
+        raise SystemExit("--listes : grille %s non mesurée" % g["name"])
+    x, y, W, H = g["box"]
+    gh = m["rows"] * m["ch"] + (m["rows"] - 1) * m["gy"]
+    g["box"] = (x, y + m["top"], W, gh)
+    g["grid"] = {"cw": round(m["cw"] / W, 6), "ch": round(m["ch"] / gh, 6), "px": round(m["gx"] / W, 6), "py": round(m["gy"] / gh, 6),
+                 "cols": m["cols"], "halign": "Center"}
+    kids = sorted(_flow(g["kids"]), key=lambda k: (round(k["box"][1], 1), k["box"][0]))
+    for i, k in enumerate(kids, start=1):
+        k["layout_order"] = i
+        if not (k["name"].startswith("Template") or k["name"].startswith("Preview_")):
+            LIST_NOTES.append("ALERTE : %s dans la grille %s n'est pas une carte (il prendra une cellule)" % (k["name"], g["name"]))
+    g["kids"] = kids
+    g.pop("cons", None)
+
+
+def apply_list(root, c, decor):
+    lst = _parent_of(root, c)
+    x, y, W, H = c["box"]
+    flow = [k for k in c["kids"] if k["name"] not in decor]
+    deco = [k for k in c["kids"] if k["name"] in decor]
+    blocks = sorted(_flow(flow), key=lambda k: k["box"][1])
+    if not blocks:
+        raise SystemExit("--listes : %s sans bloc" % c["name"])
+    gaps = [b2["box"][1] - (b1["box"][1] + b1["box"][3]) for b1, b2 in zip(blocks, blocks[1:])]
+    gap = sorted(gaps)[len(gaps) // 2] if gaps else 0.0
+    if gaps and max(abs(g_ - gap) for g_ in gaps) > 1.0:
+        LIST_NOTES.append("ALERTE : %s : écarts de la maquette différents (%s px), un seul écart posé (%.1f px)" % (c["name"], ", ".join("%.1f" % g_ for g_ in gaps), gap))
+    top = blocks[0]["box"][1] + min(y, 0.0)          # marge visible au-dessus du premier bloc (le haut de Content peut être sous l'en-tête)
+    bottom = H - (blocks[-1]["box"][1] + blocks[-1]["box"][3])
+    kids = []
+    if top > 0.5:
+        kids.append(P.new_node("F2R_Spacer_Top", "Frame", (0.0, 0.0, W, top), (W, H)))
+    kids += blocks
+    if bottom > 0.5:
+        kids.append(P.new_node("F2R_Spacer_Bottom", "Frame", (0.0, 0.0, W, bottom), (W, H)))
+    new_h = sum(k["box"][3] for k in kids) + gap * (len(blocks) - 1)
+    for i, k in enumerate(kids, start=1):
+        bx, by, bw, bh = k["box"]
+        k["box"] = (0.0, 0.0, bw, bh)
+        k["parent"] = (W, new_h)
+        k["aspect"] = round(bw / bh, 5)
+        k["layout_order"] = i
+        k.pop("cons", None)
+    c["kids"] = kids
+    c["box"] = (x, max(y, 0.0), W, new_h)
+    c["aspect"] = round(W / new_h, 6)
+    c["listlayout"] = {"pad": round(gap / new_h, 6)}
+    if lst is not None and lst["cls"] == "ScrollingFrame":
+        lst["canvas_h"] = new_h
+        for k in lst["kids"]:
+            k["parent"] = (k["parent"][0], new_h)
+        for d in deco:                                  # décor : dans le canevas, derrière le flux, à rapport fixe
+            dx, dy, dw, dh = d["box"]
+            d["box"] = (x + dx, max(y, 0.0) + dy, dw, dh)
+            d["parent"] = (c["parent"][0], new_h)
+            d["aspect"] = round(dw / dh, 6)
+        lst["kids"] = deco + lst["kids"]
+    elif deco:
+        LIST_NOTES.append("ALERTE : décor %s laissé hors liste sans canevas" % ", ".join(d["name"] for d in deco))
+    LIST_NOTES.append("liste %s : %d blocs, écart %.1f px, marges %.1f / %.1f px, hauteur %.1f px (maquette %.1f)" % (
+        c["name"], len(blocks), gap, max(top, 0), max(bottom, 0), new_h, H))
+
+
 def main():
     if hasattr(sys.stdout, 'reconfigure'):
         sys.stdout.reconfigure(encoding='utf-8')
@@ -871,6 +1022,7 @@ def main():
     ap.add_argument("--textbox-scaled", action="store_true", help="champs de saisie en TextScaled, une ligne (taille qui suit la fenêtre)")
     ap.add_argument("--no-wrap2", action="store_true", help="ne pas supposer qu'un texte trop large passe sur 2 lignes (garde la hauteur d'une ligne)")
     ap.add_argument("--canvas-parent", action="store_true", help="CanvasSize en Scale de la hauteur du PARENT (mesuré dans Studio : Roblox prend la hauteur du parent, pas celle de la liste)")
+    ap.add_argument("--listes", help="JSON : conteneurs en liste qui se referme et grilles à UIGridLayout (17/12, chantier F2R ; facultatif)")
     ap.add_argument("--strict", action="store_true", help="échoue (code 3) si un contrôle automatique trouve une erreur ou une alerte")
     a = ap.parse_args()
     if a.backup is None:
@@ -892,9 +1044,18 @@ def main():
     classes = json.load(open(a.classes, encoding="utf-8")) if a.classes else None
     images = json.load(open(a.images, encoding="utf-8")) if a.images else {}
     root, ctx = P.build_plan(data, a.image_dir, calib, a.ref_width, classes)
+    listes = json.load(open(a.listes, encoding="utf-8")) if a.listes else None
+    grids = []
+    if listes:
+        for gconf in listes.get("grilles", []):
+            gnode = _path_node(root, gconf["chemin"])
+            measure_grid(gnode, gconf.get("colonnes"), gconf.get("ecart_y"))
+            grids.append(gnode)
     if a.drop_previews:
         def _drop(pn):
-            pn["kids"] = [k for k in pn["kids"] if not k["name"].startswith("Preview_")]
+            # 17/12 (chantier F2R) : l'ombre d'un aperçu part avec lui (26 F2R_Shadow_Preview_* restaient dans la boutique ;
+            # boutique_v26_layouts.luau point 3b les retirait à la main dans Studio).
+            pn["kids"] = [k for k in pn["kids"] if not k["name"].startswith(("Preview_", "F2R_Shadow_Preview_"))]
             for k in pn["kids"]:
                 _drop(k)
         _drop(root)
@@ -904,6 +1065,15 @@ def main():
     n_grown = adjust_text_boxes(all_units) if a.fit else [0, 0]
     n_gap = gap_fix(all_units) if a.fit else 0
     if a.fit: sync_all_shadows(all_units)
+    if listes:
+        for gnode in grids:
+            apply_grid(gnode)
+        for lconf in listes.get("listes", []):
+            apply_list(root, _path_node(root, lconf["chemin"]), set(lconf.get("decor", [])))
+        P.assign_z(root)
+        print("LISTES (--listes) :")
+        for line in LIST_NOTES:
+            print("  " + line)
     img_lines, decal_lines, published, to_publish = [], [], [], []
     for key in sorted(ctx.images):
         info = ctx.images[key]

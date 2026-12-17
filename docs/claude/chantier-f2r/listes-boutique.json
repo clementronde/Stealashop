@@ -1,0 +1,10 @@
+{
+  "_comment": "Exemple de réglage --listes pour la boutique (chantier F2R, 17/12). Fichier de production de Clément : chemins = noms des calques Figma. Testé sur la géométrie de la v26 archivée (tools/ironix/f2r/bancs/listes/banc_listes.py) ; à reprendre sur la vraie maquette validée.",
+  "listes": [ { "chemin": "Root/Window/List/Content", "decor": ["Panel"] } ],
+  "grilles": [
+    { "chemin": "Root/Window/List/Content/BoostsSection/Grid", "colonnes": 1 },
+    { "chemin": "Root/Window/List/Content/GamepassesSection/Grid" },
+    { "chemin": "Root/Window/List/Content/CashSection/Grid" },
+    { "chemin": "Root/Window/List/Content/SpeedSection/Grid" }
+  ]
+}
