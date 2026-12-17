@@ -120,3 +120,7 @@ Gardée comme **seconde étape du pilote**. Elle commence après la structure, e
 Environnement Python dédié **`C:\Users\ironi\outils\f2r-venv`** (hors dépôt), avec `numpy` 2.5.5 et Pillow 13.0.0, nécessaires au convertisseur (mesure des textes) et au rendu. Le Python du système n'est pas modifié.
 - Lancer : `C:\Users\ironi\outils\f2r-venv\Scripts\python.exe -I -X utf8 f2r_convert.py …`.
 - Les bancs du chantier n'en ont pas besoin (bibliothèque standard).
+
+## 9. Suite (Cantin, 17/12 soir)
+
+Corrections de la branche et réemploi de `fitGrid` validés par Cantin. Appariement : clé de l'offre, variante, identifiants F2R ; l'ordre seulement sur demande explicite. 5e carte de gamepass : Cantin préfère le centrage, Clément décide, non bloquant. Pilote visuel dans le LAB après l'accord de Clément et la vraie maquette : protocole `pilote-lab-longlock-boosts.md`, demande à Clément en liaison L-961.

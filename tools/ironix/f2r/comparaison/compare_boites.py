@@ -6,6 +6,9 @@ Reprend le comparateur proposé par l'autre IA (kit « RoundStone-UI-v26 », com
   - --apparier-ordre (sur demande seulement) : des frères de même nom dont les identifiants F2R diffèrent (aperçu Preview_n de
     Clément contre clone du jeu) sont appariés dans l'ordre du relevé, et le rapport le dit ; sans l'option : INCOMPLET (kit) ;
   - sortie en UTF-8 (console Windows).
+Appariement (consigne de Cantin, 17/12) : d'abord la clé fonctionnelle de l'offre (Card_<Key>) et la variante artistique
+(table offre → variante) pour choisir les cartes, puis les identifiants F2R pour les éléments ; l'ordre du relevé seulement
+sur demande explicite (--apparier-ordre), signalé élément par élément, et jamais tenu pour une validation.
 Sources acceptées : JSON de spec_boxes.py (étape B, constructeur) ou bloc @@F2R@@ … @@FIN@@ de releve_boites_f2r.luau (étapes D, E).
 Chemins : « /Root/… » (séparateur /). Chaque géométrie est ramenée à la largeur de SA carte (seuil 2 % par défaut).
 Contrôles : nombre d'éléments par chemin (manquant, en plus), classe, visibilité locale, visibilité dans la carte, texte coupé
