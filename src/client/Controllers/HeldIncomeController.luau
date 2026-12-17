@@ -18,18 +18,27 @@
 --     comme avant.
 --   - Coût : un billboard par objet tenu au plus, rien par image ; la hauteur est recalculée une fois par image au
 --     plus quand des pièces arrivent (task.defer).
+--   - Cantin 17/12 soir (Config/HeldItem.Info, Features.HeldItemInfo / HeldItemInfoDev) : allumé, le serveur pose sur
+--     l'objet tenu le BB_Item d'un objet exposé (nom, rareté, $/s, mutation, poids ; HeldItemService), vu par tous : la
+--     copie de BB_HeldIncome est éteinte pour cet objet (pas deux « $/s »). Tant que l'objet est sous antivol (attributs
+--     AntiTheft et UnlockAt du modèle, même règle qu'UnboxController : BB_AntiTheft le montre), BB_Item est éteint
+--     (Enabled, en local) et BB_HeldIncome reste comme avant ; à UnlockAt (un task.delay, rien par image), BB_Item se
+--     rallume et BB_HeldIncome s'éteint. BB_Item absent du Tool (pas encore répliqué, pas construit) : BB_HeldIncome,
+--     comme avant. Coupé : rien de tout ça.
 --   - Nettoyage : objet rangé, posé, volé, lâché (Tool sorti du personnage ou détruit par le serveur), nouveau
 --     personnage (mort), joueur parti : la copie est détruite et ses connexions coupées. Elle part aussi avec le Tool.
 -- Rien n'est envoyé au serveur ; seuls la copie, son Adornee, son StudsOffsetWorldSpace, son Enabled et le texte
--- d'Income sont touchés.
+-- d'Income sont touchés (Info allumé : aussi l'Enabled du BB_Item de l'objet tenu, en local).
 --
 -- API (client ; Play, bancs) :
---   HeldIncomeController.GetState() -> { Shown: boolean, Uid: string?, Text: string?, Offset: number? }  (joueur local)
---   HeldIncomeController.GetViews() -> { { Player: string, Uid: string, Shown: boolean, Text: string? } }  (a469 : tous)
+--   HeldIncomeController.GetState() -> { Shown: boolean, Uid: string?, Text: string?, Offset: number?, Info: boolean? }  (joueur local)
+--   HeldIncomeController.GetViews() -> { { Player: string, Uid: string, Shown: boolean, Text: string?, Info: boolean } }  (a469 : tous)
+--     Info (17/12) : le BB_Item de l'objet tenu est allumé à la place de BB_HeldIncome.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -58,6 +67,8 @@ type View = {
 	label: TextLabel?,
 	offset: number,
 	pending: boolean,
+	info: boolean, -- 17/12 (HeldItem.Info) : BB_Item de l'objet allumé, BB_HeldIncome éteint
+	waiting: boolean, -- 17/12 : fin de l'antivol attendue (task.delay)
 	connections: { RBXScriptConnection },
 }
 
@@ -65,6 +76,7 @@ local CONF = HudConfig.HeldIncome
 local HANDLE = "Handle" -- HeldItemService
 local IS_STUDIO = RunService:IsStudio()
 local FOR_ALL = HeldItem.IncomeForAll == true
+local INFO = HeldItem.Info == true -- 17/12 : BB_Item sur l'objet tenu (HeldItemService)
 
 local HeldIncomeController = {}
 
@@ -163,7 +175,54 @@ local function write(view: View)
 			label.Text = text
 		end
 	end
-	view.gui.Enabled = income ~= nil
+	view.gui.Enabled = income ~= nil and not view.info
+end
+
+-- 17/12 (HeldItem.Info) : BB_Item que le serveur a posé sur l'objet tenu, ou nil.
+local function itemBoard(tool: Tool): BillboardGui?
+	local model = tool:FindFirstChild(HeldItem.ModelName)
+	local board = if model then model:FindFirstChild(HeldItem.ItemBillboard) else nil
+	return if board and board:IsA("BillboardGui") then board :: BillboardGui else nil
+end
+
+-- Objet encore sous antivol (même règle qu'UnboxController.refreshHeldView) ; deuxième valeur : l'heure de fin, si connue.
+local function lockedUntil(tool: Tool, now: number): (boolean, number?)
+	local model = tool:FindFirstChild(HeldItem.ModelName)
+	if model == nil or model:GetAttribute(HeldItem.LockedAttribute) ~= true then
+		return false, nil
+	end
+	local unlockAt = model:GetAttribute(HeldItem.UnlockAtAttribute)
+	if type(unlockAt) == "number" and unlockAt == unlockAt then
+		if unlockAt <= now then
+			return false, nil
+		end
+		return true, unlockAt
+	end
+	return true, nil
+end
+
+-- 17/12 (HeldItem.Info) : BB_Item de l'objet allumé (et BB_HeldIncome éteint), sauf sous antivol ou sans BB_Item.
+local function settle(view: View)
+	if not INFO then
+		return
+	end
+	local board = itemBoard(view.tool)
+	local now = Workspace:GetServerTimeNow()
+	local locked, unlockAt = lockedUntil(view.tool, now)
+	view.info = board ~= nil and not locked
+	if board then
+		board.Enabled = not locked
+	end
+	if locked and unlockAt and not view.waiting then
+		view.waiting = true
+		task.delay(unlockAt - now + 0.05, function()
+			view.waiting = false
+			if views[view.tool] == view then
+				settle(view)
+				write(view)
+			end
+		end)
+	end
 end
 
 local function writeLocal()
@@ -224,6 +283,8 @@ local function attach(player: Player, tool: Tool)
 		label = if found and found:IsA("TextLabel") then found :: TextLabel else nil,
 		offset = 0,
 		pending = false,
+		info = false,
+		waiting = false,
 		connections = {},
 	}
 	views[tool] = view
@@ -232,6 +293,11 @@ local function attach(player: Player, tool: Tool)
 	table.insert(
 		view.connections,
 		tool.DescendantAdded:Connect(function(inst: Instance)
+			if INFO and views[tool] == view and inst.Name == HeldItem.ItemBillboard and inst:IsA("BillboardGui") then
+				settle(view) -- 17/12 : BB_Item arrivé après le Tool
+				write(view)
+				return
+			end
 			if views[tool] ~= view or view.pending or not inst:IsA("BasePart") then
 				return
 			end
@@ -254,6 +320,7 @@ local function attach(player: Player, tool: Tool)
 			end)
 		)
 	end
+	settle(view)
 	write(view)
 	gui.Parent = tool
 end
@@ -320,7 +387,7 @@ local function watchPlayer(player: Player)
 	end
 end
 
-function HeldIncomeController.GetState(): { Shown: boolean, Uid: string?, Text: string?, Offset: number? }
+function HeldIncomeController.GetState(): { Shown: boolean, Uid: string?, Text: string?, Offset: number?, Info: boolean? }
 	for _, view in views do
 		if view.player == localPlayer then
 			local label = view.label
@@ -329,6 +396,7 @@ function HeldIncomeController.GetState(): { Shown: boolean, Uid: string?, Text: 
 				Uid = view.uid,
 				Text = if label then label.Text else nil,
 				Offset = view.offset,
+				Info = view.info,
 			}
 		end
 	end
@@ -336,7 +404,7 @@ function HeldIncomeController.GetState(): { Shown: boolean, Uid: string?, Text: 
 end
 
 -- a469 : un billboard par objet tenu, chez tous les joueurs suivis (le joueur local seul si IncomeForAll est coupé).
-function HeldIncomeController.GetViews(): { { Player: string, Uid: string, Shown: boolean, Text: string? } }
+function HeldIncomeController.GetViews(): { { Player: string, Uid: string, Shown: boolean, Text: string?, Info: boolean } }
 	local out = {}
 	for _, view in views do
 		local label = view.label
@@ -345,6 +413,7 @@ function HeldIncomeController.GetViews(): { { Player: string, Uid: string, Shown
 			Uid = view.uid,
 			Shown = view.gui.Enabled and view.gui.Parent ~= nil,
 			Text = if label then label.Text else nil,
+			Info = view.info,
 		})
 	end
 	return out

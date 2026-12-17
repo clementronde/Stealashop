@@ -228,6 +228,8 @@
 --       construit comme un objet exposé (modèle ITM_ ou bloc V0, mutation de taille, halo, attributs), sans
 --       BB_Item (BB_AntiTheft le remplace, côté client), sans tag DisplayItem ni DisplaySlot (ni invite de vol
 --       de présentoir, ni revenu). Nommé FloorItem. À l'appelant de le ranger et de le détruire.
+--       Cantin 17/12 (Features.HeldItemInfo) : `label` = true (objet en main, HeldItemService) : avec le BB_Item d'un objet
+--       exposé (addBillboard, mêmes textes). Absent : sans BB_Item, comme avant.
 -- Objet sous antivol (vague 31, L-112 ; Items[uid].AntiTheft) : PlaceItem (« AntiTheft »,
 -- Notify), PlaceAuto (nil) et Equip Best le refusent ; une entrée de Display qui le montre est retirée.
 --
@@ -1710,7 +1712,8 @@ local function buildItemModel(
 	billboard: boolean,
 	fitSize: Vector3?,
 	neighbors: Vector3?, -- a459b : largeur (X) et profondeur (Z) libres jusqu'aux présentoirs voisins (neighborRoom)
-	cap: number? -- Cantin 29/11 (bug 1) : plafond de Mutations.Scale (objet en main) ; nil : DisplayMaxScale, comme avant
+	cap: number?, -- Cantin 29/11 (bug 1) : plafond de Mutations.Scale (objet en main) ; nil : DisplayMaxScale, comme avant
+	label: boolean? -- Cantin 17/12 (Features.HeldItemInfo) : BB_Item aussi hors présentoir (objet en main) ; nil : comme avant
 ): (Model, number)
 	local rarity = Rarities.ById[def.Rarity]
 	local income = itemIncome(def, entry, uid)
@@ -1810,7 +1813,7 @@ local function buildItemModel(
 
 	local boxCFrame, boxSize = display:GetBoundingBox()
 	RarityHalo.AddDisplayed(display, rarity, boxCFrame, boxSize)
-	if billboard then
+	if billboard or label == true then
 		addBillboard(display, def, rarity, income, boxCFrame, boxSize, mutation, weight, fit)
 	end
 
@@ -3378,7 +3381,7 @@ function DisplayService.SizeScale(model: Model, rarityId: string, weight: number
 	return sizeScale(model, rarityId, weight, floor)
 end
 
-function DisplayService.BuildFloorItem(ownerUserId: number, pivot: CFrame, itemUid: string, entry: ItemEntry, held: boolean?): Model?
+function DisplayService.BuildFloorItem(ownerUserId: number, pivot: CFrame, itemUid: string, entry: ItemEntry, held: boolean?, label: boolean?): Model?
 	local def = if type(entry) == "table" then ItemsConfig.ById[entry.Id] else nil
 	if def == nil or Rarities.ById[def.Rarity] == nil then
 		return nil
@@ -3386,7 +3389,11 @@ function DisplayService.BuildFloorItem(ownerUserId: number, pivot: CFrame, itemU
 	-- Cantin 29/11 (bug 1) : en main, la taille du porté (Weight.CarryMaxScale, ×160 avec HugeSize), pas le ×16 du sol.
 	local cap: number? = if held == true and WeightConfig.HugeSize then WeightConfig.CarryMaxScale else nil
 	local ok: boolean, model: any
-	if cap ~= nil then
+	if label == true then
+		-- Cantin 17/12 (Features.HeldItemInfo, HeldItemService) : le même BB_Item qu'un objet exposé (nom, rareté, $/s,
+		-- mutation, poids), sans rien d'autre du présentoir (ni taille par rareté du présentoir, ni trophée, ni FitSize).
+		ok, model = pcall(buildItemModel :: any, ownerUserId, pivot, FLOOR_ITEM_NAME, itemUid, entry, def, false, nil, nil, cap, true) -- :: any : idem
+	elseif cap ~= nil then
 		ok, model = pcall(buildItemModel :: any, ownerUserId, pivot, FLOOR_ITEM_NAME, itemUid, entry, def, false, nil, nil, cap) -- :: any : idem
 	else
 		ok, model = pcall(buildItemModel :: any, ownerUserId, pivot, FLOOR_ITEM_NAME, itemUid, entry, def, false) -- :: any : idem
