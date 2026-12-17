@@ -7,6 +7,11 @@
 --   sequentiel  le profil ne se charge qu'après la pub (ancien L-911)       → Q1 (session pendant la pub, départ à Connected)
 --   sansgarde   profil donné au jeu même si le joueur est parti pendant la pub → Q6
 --   delai120    secours remis à 120 s                                        → Q0, Q5
+--   logpc       « pub de chargement finie » écrit pour une attente sous PreRoll.Step (joueur PC) → Q3
+--   sansplancher délai restant négatif passé tel quel (math.max retiré)     → Q10
+-- Relecture profonde (17/12) : le faux ProfileStore est complété ici (avant startServer) : EndSession déclenche OnLastSave
+-- (« Manual ») puis OnSessionEnd, comme le vrai ; takeOver(session) simule une reprise par un autre serveur (« External »).
+-- RELEASED[player] compte les appels des écouteurs OnProfileReleasing.
 -- Cas (on) :
 --   Q0 réglages : interrupteur allumé, secours 30 s ;
 --   Q1 pub normale, chargement 3 s : session ouverte et profil chargé pendant la pub, mais rien de donné au jeu (Get nil,
@@ -19,11 +24,33 @@
 --      tuto), aucune parcelle ; revenu : même sauvegarde ;
 --   Q7 départ pendant le chargement : aucune session, sauvegarde intacte ;
 --   Q8 chargement en échec : expulsé, jamais de jeu avec un profil par défaut, sauvegarde intacte ;
---   Q9 session reprise par un autre serveur pendant la pub : rien donné au jeu à Connected.
+--   Q9 session reprise par un autre serveur pendant la pub : expulsé, rien donné au jeu à Connected, aucun écouteur du départ ;
+--   Q10 chargement de 35 s (plus long que le secours), pub jamais finie : donné au jeu dès la fin du chargement (vers 35 s).
 -- Cas (off) : O0 coupé ; O1 profil donné au jeu à la fin du chargement sans attendre la pub ; O2 départ pendant le
 -- chargement : sauvegarde intacte ; O3 chargement en échec : expulsé.
+do
+	local stub = SOURCES["stub/ProfileStore"]
+	local function swap(from, to)
+		local i, j = string.find(stub, from, 1, true)
+		assert(i, "faux ProfileStore : motif introuvable : " .. from)
+		stub = string.sub(stub, 1, i - 1) .. to .. string.sub(stub, j + 1)
+	end
+	swap("OnSessionEnd = newSignal() }", "OnSessionEnd = newSignal(), OnLastSave = newSignal() }")
+	swap("\t\t\tself.active = false\n\t\t\tSAVED[key] = deepCopy(self.Data)", "\t\t\tself.OnLastSave:Fire(\"Manual\")\n\t\t\tself.active = false\n\t\t\tself.OnSessionEnd:Fire()\n\t\t\tSAVED[key] = deepCopy(self.Data)")
+	SOURCES["stub/ProfileStore"] = stub
+end
+local function takeOver(session)
+	session.OnLastSave:Fire("External")
+	session.active = false
+	session.OnSessionEnd:Fire()
+	SAVED[session.Key] = table.clone(session.Data)
+end
 startServer()
 local DS = serverModule("DataService")
+RELEASED = {}
+DS.OnProfileReleasing(function(p)
+	RELEASED[p] = (RELEASED[p] or 0) + 1
+end)
 local PreRoll = sharedModule("PreRoll")
 local LOADED = "Enum.PlayerPresence.Connected"
 local LOADING = "Enum.PlayerPresence.Loading"
@@ -96,6 +123,7 @@ if PASS == "on" then
 	check(SESSIONS["Player_301"] == session, "Q1 une seule session ouverte")
 	check(logHas("pub de chargement finie", nil, "server"), "Q1 ligne « pub de chargement finie »")
 	leave(ana)
+	check(RELEASED[ana] == 1, `Q1 départ en jeu : écouteurs du départ appelés 1 fois ({tostring(RELEASED[ana])}) (compteur du banc vivant)`)
 
 	section("Q2 pub finie avant la fin du chargement")
 	t0 = now()
@@ -108,11 +136,19 @@ if PASS == "on" then
 
 	section("Q3 pub absente ou refusée")
 	clearLog()
+	-- Horloge qui avance comme en vrai : chaque lecture de Enum.PlayerPresence prend 1 ms (os.clock du serveur bouge entre
+	-- le début et la fin de WaitConnected, sans aucune pub).
+	rawset(Enum, "PlayerPresence", setmetatable({}, { __index = function(_, name)
+		simTime += 0.001
+		return `Enum.PlayerPresence.{name}`
+	end }))
 	t0 = now()
 	local cid = arrive("Cid", 303, LOADED)
 	at = untilGiven(cid, t0, 6)
+	rawset(Enum, "PlayerPresence", nil)
 	check(at ~= nil and at >= 2.9 and at <= 3.3, `Q3 Connected dès l'arrivée : donné au jeu à {fmt(at)} s (fin du chargement)`)
 	check(not logHas("toujours pas Connected", "WARN", "server"), "Q3 aucun avertissement d'attente")
+	check(not logHas("pub de chargement finie", nil, "server"), "Q3 joueur sans pub (horloge qui avance) : aucune ligne « pub de chargement finie »")
 	leave(cid)
 
 	section("Q4 Presence absente ou illisible")
@@ -159,6 +195,7 @@ if PASS == "on" then
 	check(saved ~= nil and saved.Lifetime.Heists == 42, `Q6 sauvegarde intacte : 42 braquages ({tostring(saved and saved.Lifetime.Heists)})`)
 	check(saved ~= nil and saved.Lifetime.PlaySeconds == 7200, `Q6 temps de jeu intact, pub pas comptée : 7200 s ({tostring(saved and saved.Lifetime.PlaySeconds)})`)
 	check(saved ~= nil and saved.Tutorial.Done == true, "Q6 tuto fini gardé (pas de profil par défaut écrit)")
+	check(RELEASED[gil] == nil, `Q6 aucun écouteur du départ appelé ({tostring(RELEASED[gil])}), OnLastSave compris`)
 	LOAD_DELAY = 0
 	local gil2 = arrive("Gil", 307, LOADED)
 	at = untilGiven(gil2, now(), 2)
@@ -195,11 +232,29 @@ if PASS == "on" then
 	advance(5)
 	local s10 = SESSIONS["Player_310"]
 	check(s10 ~= nil and s10.active == true, "Q9 session ouverte pendant la pub")
-	if s10 then s10.active = false end -- reprise ailleurs (le vrai ProfileStore expulse aussi par OnSessionEnd)
+	if s10 then
+		takeOver(s10) -- reprise ailleurs : OnLastSave « External », puis OnSessionEnd
+	end
+	advance(0.5)
+	check(kicked(jon), "Q9 reprise : expulsé (OnSessionEnd)")
+	check(RELEASED[jon] == nil, `Q9 reprise : aucun écouteur du départ appelé ({tostring(RELEASED[jon])})`)
 	jon.Presence = LOADED
 	advance(2)
 	check(neutral(jon), "Q9 Connected : rien donné au jeu (session perdue)")
 	leave(jon)
+
+	section("Q10 chargement plus long que le secours")
+	LOAD_DELAY = 35
+	SAVED["Player_311"] = existing(46)
+	t0 = now()
+	local kim = arrive("Kim", 311, LOADING)
+	advance(34.5)
+	check(neutral(kim), `Q10 à {fmt(now() - t0)} s : chargement en cours, rien donné`)
+	at = untilGiven(kim, t0, 40)
+	check(at ~= nil and at >= 34.9 and at <= 35.4, `Q10 donné au jeu à {fmt(at)} s : dès la fin du chargement (35 s), pas 30 s de plus`)
+	check(at ~= nil and DS.Get(kim).Lifetime.Heists == 46, "Q10 sauvegarde existante (46 braquages)")
+	leave(kim)
+	LOAD_DELAY = 0
 else
 	section("O0 coupé")
 	check(PreRoll.On() == false, "O0 PreRollWait et PreRollWaitDev coupés : PreRoll.On() faux")

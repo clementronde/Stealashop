@@ -1054,15 +1054,17 @@ end
 -- Rend true si le joueur est toujours là. Coupé : rien n'est lu, aucune attente, comme avant. Une erreur (module absent ou cassé)
 -- donne le profil au jeu quand même, jamais un chargement bloqué pour toujours.
 local function awaitPreRoll(player: Player, arrived: number): boolean
-	local waitedOk, presence, waited = pcall(function(): (string, number)
+	-- step : une attente plus courte qu'une lecture de Presence (PreRoll.Step) n'est pas une pub (joueur PC, pub refusée).
+	local waitedOk, presence, waited, step = pcall(function(): (string, number, number)
 		local PreRoll = require(ReplicatedStorage.Shared.PreRoll) :: any
-		return PreRoll.WaitConnected(player, math.max(0, PreRoll.MaxWait - (os.clock() - arrived)))
+		local result, seconds = PreRoll.WaitConnected(player, math.max(0, PreRoll.MaxWait - (os.clock() - arrived)))
+		return result, seconds, PreRoll.Step
 	end)
 	if not waitedOk then
 		warn(`[DataService] {player.Name} : attente de la pub de chargement en erreur ({presence}), profil chargé quand même`)
 	elseif presence == "Timeout" then
 		warn(`[DataService] {player.Name} : toujours pas Connected après {math.floor(os.clock() - arrived)} s (pub de chargement ?), profil chargé quand même`)
-	elseif presence == "Connected" and waited > 0 then
+	elseif presence == "Connected" and waited >= step then
 		print(`[DataService] {player.Name} : pub de chargement finie après {string.format("%.1f", os.clock() - arrived)} s, profil déjà chargé`)
 	end
 	return player.Parent == Players

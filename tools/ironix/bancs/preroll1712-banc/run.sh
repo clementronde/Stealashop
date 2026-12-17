@@ -36,6 +36,8 @@ mutate() { # mutate <copie src>
 	sequentiel) file="server/Services/DataService.luau"; from='	local arrived = os.clock() -- PREROLL-1712'; to='	local arrived = os.clock(); awaitPreRoll(player, arrived) -- mutant' ;;
 	sansgarde) file="server/Services/DataService.luau"; from='	if not stays or not profile:IsActive() then'; to='	if false then' ;;
 	delai120) file="shared/PreRoll.luau"; from='PreRoll.MaxWait = 30 '; to='PreRoll.MaxWait = 120 ' ;;
+	logpc) file="server/Services/DataService.luau"; from='presence == "Connected" and waited >= step then'; to='presence == "Connected" and waited > 0 then' ;;
+	sansplancher) file="server/Services/DataService.luau"; from='math.max(0, PreRoll.MaxWait - (os.clock() - arrived))'; to='PreRoll.MaxWait - (os.clock() - arrived)' ;;
 	*) echo "mutant inconnu : $MUTANT"; exit 3 ;;
 	esac
 	perl -pi -e 's/\r$//' "$1/$file"
