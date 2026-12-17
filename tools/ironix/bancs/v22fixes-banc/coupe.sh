@@ -33,6 +33,9 @@ for p in tools/ironix/commun tools/ironix/sortie-v1-candidate.changements.tsv "$
 	fi
 done
 perl -0pi -e 's/^(\s)UnboxV22Fixes = true,/$1UnboxV22Fixes = false,/m; s/^(\s)UnboxV22FixesDev = true,/$1UnboxV22FixesDev = false,/m' "$T/repo/src/shared/Config/Features.luau"
+# L-953 suite QTE (UnboxV29Qte : le film attend la fin du résultat de la roue, StoreHeistService.Pick.FilmHold) : les bancs
+# d'avant lisent le tirage dans l'instant de la fin de la série ; coupé ici aussi (comme avant). Allumé : crochetfilm-banc/run.sh.
+perl -0pi -e 's/^(\s)UnboxV29Qte(Dev)? = true,/$1UnboxV29Qte$2 = false,/mg' "$T/repo/src/shared/Config/Features.luau"
 grep -qE "^\sUnboxV22Fixes(Dev)? = true," "$T/repo/src/shared/Config/Features.luau" \
 	&& { echo "v22fixes coupe : UnboxV22Fixes pas coupé : 0 vérification(s), 1 échec(s)"; exit 1; }
 grep -qE "^\sUnboxV22FixesDev = false," "$T/repo/src/shared/Config/Features.luau" \

@@ -51,12 +51,17 @@ TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 sha() { tr -d '\r' < "$1" | sha256sum | cut -d' ' -f1; }
 for PASS in $PASSES; do
 	if [ "$PASS" = "identique" ]; then
-		for f in Rendu PartitionArcade Sons; do
-			if [ -f "$GAME/$f.luau" ] && [ -f "$V29/$f.luau" ] && [ "$(sha "$GAME/$f.luau")" = "$(sha "$V29/$f.luau")" ]; then ok "$f.luau du jeu identique à celui de Clément"; else ko "$f.luau du jeu identique à celui de Clément"; fi
+		# L-953 suite QTE (Clément 17/12 : « remplacer ensemble Rendu et PartitionArcade ») : le film du lot D est gardé dans
+		# V29Avant (UnboxV29Qte coupé) ; V29 porte le candidat V29-QTE (ses empreintes : v29qte-banc) ; Sons reste dans V29.
+		# Copie d'avant : run.sh.avant-v29qte.
+		AVANT="$SRC/client/Controllers/ShelfOpen/V29Avant"
+		for f in Rendu PartitionArcade; do
+			if [ -f "$AVANT/$f.luau" ] && [ -f "$V29/$f.luau" ] && [ "$(sha "$AVANT/$f.luau")" = "$(sha "$V29/$f.luau")" ]; then ok "V29Avant/$f.luau du jeu identique à celui de Clément (lot D)"; else ko "V29Avant/$f.luau du jeu identique à celui de Clément (lot D)"; fi
 		done
-		if [ -f "$GAME/Rendu.luau" ] && [ "$(sha "$GAME/Rendu.luau")" = "629d347011e92dc06233d595a0b3a6dd2df8bd725bc7ae57446403692c633d45" ]; then ok "Rendu.luau : empreinte de Branchement.md"; else ko "Rendu.luau : empreinte de Branchement.md (629d3470…)"; fi
-		n=$(find "$GAME" -type f | wc -l)
-		if [ "$n" = "4" ] && [ -f "$GAME/.luaurc" ]; then ok "dossier V29 du jeu : les trois fichiers et .luaurc, ni Demo, ni Donnees, ni Tests"; else ko "dossier V29 du jeu : les trois fichiers et .luaurc seulement ($n fichiers)"; fi
+		if [ -f "$GAME/Sons.luau" ] && [ -f "$V29/Sons.luau" ] && [ "$(sha "$GAME/Sons.luau")" = "$(sha "$V29/Sons.luau")" ]; then ok "Sons.luau du jeu identique à celui de Clément"; else ko "Sons.luau du jeu identique à celui de Clément"; fi
+		if [ -f "$AVANT/Rendu.luau" ] && [ "$(sha "$AVANT/Rendu.luau")" = "629d347011e92dc06233d595a0b3a6dd2df8bd725bc7ae57446403692c633d45" ]; then ok "V29Avant/Rendu.luau : empreinte de Branchement.md"; else ko "V29Avant/Rendu.luau : empreinte de Branchement.md (629d3470…)"; fi
+		n=$(find "$GAME" -type f | wc -l); m=$(find "$AVANT" -type f 2>/dev/null | wc -l)
+		if [ "$n" = "5" ] && [ -f "$GAME/.luaurc" ] && [ "$m" = "3" ] && [ -f "$AVANT/.luaurc" ]; then ok "dossiers V29 (candidat, Sons, CadranPC, .luaurc) et V29Avant (Rendu, PartitionArcade, .luaurc), ni Demo, ni Donnees, ni Tests"; else ko "dossiers V29 et V29Avant : 5 et 3 fichiers attendus ($n et $m)"; fi
 		F="$SRC/shared/Config/Features.luau"
 		if grep -qE "^	UnboxV29 = false," "$F" && grep -qE "^	UnboxV29Dev = true," "$F"; then ok "Config/Features : UnboxV29 = false et UnboxV29Dev = true (Cantin 17/12 tard)"; else ko "Config/Features : UnboxV29 = false et UnboxV29Dev = true (Cantin 17/12 tard)"; fi
 		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29 = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29Dev = true,"; then ok "Config/Features : UnboxV29 à false et UnboxV29Dev à true (Cantin 17/12 tard ; 17/12 : la place en fin de table n'est plus exigée, d'autres blocs suivent)"; else ko "Config/Features : UnboxV29 / UnboxV29Dev absents ou allumés"; fi

@@ -13,7 +13,11 @@
 #   film         (L-953 suite, Cantin 17/12 tard) copie de src avec StoreSmash = true et UnboxV29 = true : la casse suit la
 #                chronologie du film V29 (vrai ShelfOpen/V29/Rendu de Clément lu par Shared/StoreSmash/Film), sur le serveur
 #                et le client ; objet hors du film : courbe F27 ; la passe « on » (UnboxV29 coupé) reste la courbe F27 ;
-#   off          src tel quel (StoreSmash et StoreSmashDev à false) : aucune accroche, aucune session, aucun remote, aucune boucle.
+#   off          src tel quel (StoreSmash et StoreSmashDev à false) : aucune accroche, aucune session, aucun remote, aucune boucle ;
+#   z4off        (raccord Z4 de Clément, L-953) StoreSmashZ4 et StoreSmashZ4Dev à false, données présentes : la casse R2 ;
+#                passe « on » : contacts des vrais maillages de la Zone_4 (PanneauxZ4), maillage sans données : repli R2.
+# Modules de rendu : F27, F27-R2 et F27-Z4 de Clément (compare.pl). Les vraies données SurfacesZ4 (générées, hors dépôt)
+# sont retirées de chaque copie : le banc pose les siennes.
 # Rouge sur la base a8ca7a39 (modules absents).
 # Entrée du lanceur :  "l953casse:$REPO/tools/ironix/bancs/l953casse-banc/run.sh:$REPO"
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète
@@ -59,13 +63,17 @@ echo "  ${line:-banc l953casse accroche : arrêté avant la fin : 0 vérificatio
 add "${line:-x}"
 
 # 3. Fonctionnement : on (copie de src, StoreSmash = true), film (en plus UnboxV29 = true), off (src tel quel).
-for pass in on film off; do
+for pass in ${PASSES:-on film off z4off}; do
 	COPY="$TMP/src-$pass"
 	rm -rf "$COPY"; cp -r "$ROOT/src" "$COPY"
+	# Données SurfacesZ4 réelles (générées, hors dépôt) : jamais dans les passes ; tests.luau pose ses propres données.
+	rm -f "$COPY/shared/StoreSmash/SurfacesZ4.luau"
 	F="$COPY/shared/Config/Features.luau"
 	# Cantin 17/12 tard : UnboxV29Dev est à true dans le fichier (film visible au DEV) ; les passes « on » et « off » gardent le
 	# film coupé dans leur copie (courbe F27, comme avant), la passe « film » l'allume. Copie : run.sh.avant-allume.
 	if [ "$pass" != "film" ]; then perl -pi -e 's/^(\t)UnboxV29Dev = true,.*$/${1}UnboxV29Dev = false,/' "$F"; fi
+	# 17/12 tard (f0cd3ef2, PROD alignée sur le DEV) : UnboxV29 est aussi à true dans le fichier ; même règle.
+	if [ "$pass" != "film" ]; then perl -pi -e 's/^(\t)UnboxV29 = true,.*$/${1}UnboxV29 = false,/' "$F"; fi
 	V29OFF=false; [ "$(grep -cE "^	UnboxV29(Dev)? = false," "$F")" = "2" ] && V29OFF=true
 	if [ "$pass" = "film" ]; then
 		perl -pi -e 's/^(\t)UnboxV29 = false,/${1}UnboxV29 = true,/' "$F"
@@ -77,11 +85,31 @@ for pass in on film off; do
 	else
 		# Cantin 17/12 tard : StoreSmashDev est à true dans le fichier ; la passe « off » le coupe dans sa copie (copie : run.sh.avant-cassedev).
 		perl -pi -e 's/^(\t)StoreSmashDev = true,.*$/${1}StoreSmashDev = false,/' "$F"
+		# 17/12 tard (f0cd3ef2, PROD alignée sur le DEV) : StoreSmash est aussi à true dans le fichier ; la passe « off » le coupe.
+		perl -pi -e 's/^(\t)StoreSmash = true,.*$/${1}StoreSmash = false,/' "$F"
 		if [ "$(grep -cE "^	StoreSmash(Dev)? = false," "$F")" != "2" ]; then echo "  off : StoreSmash et StoreSmashDev ne sont pas tous deux à false dans src : 0 vérification(s), 1 échec(s)"; failed=$((failed + 1)); continue; fi
 	fi
+	# Raccord Z4 (StoreSmashZ4) : allumé dans les passes on, film et off (contacts de la Zone_4 du banc) ; z4off le coupe.
+	if [ "$pass" = "z4off" ]; then
+		perl -pi -e 's/^(\t)StoreSmashZ4 = (true|false),/${1}StoreSmashZ4 = false,/; s/^(\t)StoreSmashZ4Dev = (true|false),/${1}StoreSmashZ4Dev = false,/' "$F"
+		Z4OK=$(grep -cE "^	StoreSmashZ4(Dev)? = false," "$F")
+	else
+		perl -pi -e 's/^(\t)StoreSmashZ4 = false,/${1}StoreSmashZ4 = true,/' "$F"
+		Z4OK=$(( $(grep -c "^	StoreSmashZ4 = true," "$F") * 2 ))
+	fi
+	if [ "$Z4OK" != "2" ]; then echo "  $pass : Features.StoreSmashZ4 introuvable : 0 vérification(s), 1 échec(s)"; failed=$((failed + 1)); continue; fi
 	OUT="$TMP/l953casse-$pass.luau"
 	{
-		printf -- '--!nocheck\nSMASH_PASS = "%s"\nFEATURES_FILE_V29_OFF = %s\n' "$pass" "$V29OFF"
+		# Révision du film V29 dans la copie (empreinte LF de ShelfOpen/V29/Rendu) : « v29 » (629d3470, remise du 17/12 soir) ou
+		# « qte » (V29-QTE de Clément, f6e567d1, 17/12 tard : révélation toujours à 2,64 s, plus de 1,74 ni de 2,85 s) ; la passe
+		# « film » prend les repères de cette révision (L-953, Rendu raccordé par un autre agent).
+		RSHA=$(tr -d '\r' < "$COPY/client/Controllers/ShelfOpen/V29/Rendu.luau" 2>/dev/null | sha256sum | cut -c1-64)
+		case "$RSHA" in
+			629d347011e92dc06233d595a0b3a6dd2df8bd725bc7ae57446403692c633d45) RENDU=v29 ;;
+			f6e567d182ac5b3c0be7b0d83c08dbf1c6e39b41233e2bfddd660cd28c4c1088) RENDU=qte ;;
+			*) RENDU=inconnu ;;
+		esac
+		printf -- '--!nocheck\nSMASH_PASS = "%s"\nFEATURES_FILE_V29_OFF = %s\nRENDU_V29 = "%s"\n' "$pass" "$V29OFF" "$RENDU"
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 		tr -d '\r' < "$B53/stubs.luau"
 		(cd "$COPY" && find shared client/Controllers/StoreSmash client/Controllers/ShelfOpen/V29 client/Controllers/StoreSmashController.luau server/Services/StoreSmashService.luau -name '*.luau' | sort) | while read -r f; do

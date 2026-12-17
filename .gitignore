@@ -8,3 +8,6 @@
 /tools/ironix/bancs/notes/**/*.errs
 /tools/ironix/bancs/notes/**/*.norm
 /tools/ironix/bancs/notes/**/arbres/
+
+# L-953, raccord Z4 (tools/ironix/casse-z4) : données de géométrie de la carte générées, hors dépôt (souhait de Clément)
+/src/shared/StoreSmash/SurfacesZ4.luau

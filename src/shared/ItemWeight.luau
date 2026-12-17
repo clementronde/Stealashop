@@ -80,8 +80,20 @@ local function tailAbove(kg: number): number
 	return (Weight.Max / kg) ^ Weight.TailAlpha -- 0 pour math.huge
 end
 
+-- Cantin 17/12 (Features.LuckRecalLockpick, Shared/LuckRecal) : une chance sous ×1 (colis de rayon après une série de
+-- crochetage incomplète) retire du poids aux paliers lourds ; interrupteur coupé ou module absent : ×1, comme avant.
 local function cleanLuck(luck: any): number
-	return if finite(luck) and luck > 1 then luck else 1
+	if not finite(luck) or luck <= 0 then
+		return 1
+	end
+	if luck >= 1 then
+		return luck
+	end
+	local ok, boost = pcall(function(): any
+		local module = script.Parent:FindFirstChild("LuckRecal")
+		return if module ~= nil then (require(module :: any) :: any).Boost(luck) else 1
+	end)
+	return if ok and finite(boost) and boost > 0 then boost else 1
 end
 
 -- Arrondi vers le bas (le poids reste dans son palier) : au dixième sous 100 kg, au kilo au-delà.

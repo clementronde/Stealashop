@@ -4548,6 +4548,32 @@ local Features = {
 	GuardRoundPastGlass = true, -- 17/12 tard : allumé aussi pour la PROD (plus de différence DEV / PROD ; la PROD ne change qu'à la publication)
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GuardRoundPastGlassDev = true,
+	-- L-953, raccord Z4 de Clément (tools/clement/ouverture-v29-f27/F27-Z4/RaccordZ4.md) : la casse F27 (StoreSmash) ouvre aussi
+	-- des brèches locales dans les façades de Mammoth Mart et RexCo (zone 4 : crâne, peaux, coques), par les cellules de
+	-- contact des vrais maillages (Shared/StoreSmash/PanneauxZ4, données générées Shared/StoreSmash/SurfacesZ4, hors dépôt :
+	-- tools/ironix/casse-z4). Données absentes ou incomplètes, ou false : la casse R2 (ces coques restent entières jusqu'à
+	-- l'effondrement). Ne joue que si StoreSmash est allumé.
+	StoreSmashZ4 = true, -- 17/12 tard : allumé aussi pour la PROD (plus de différence DEV / PROD ; données SurfacesZ4 hors dépôt, sans elles : rendu R2)
+	StoreSmashZ4Dev = true,
+
+	-- Cantin 17/12 tard : chance des colis de rayon recalée sur l'avant-crochetage (Shared/LuckRecal). Le crochetage garde
+	-- ses règles et ses textes (+1,5 par réussite, +6 au plus) et la chance affichée ne change pas ; seule la chance du TIRAGE
+	-- (rareté et poids de l'objet) d'un colis de rayon ouvert après une série de crochetage devient base × finale ÷ maximale :
+	-- toutes les réussites = le tirage d'avant le crochetage (pour tout le monde), moins de réussites = en dessous. Table du
+	-- ×N, Server Luck, chance perso, cadeau du groupe, camions, fourgon, roue, colis offerts : inchangés. false = comme avant.
+	LuckRecalLockpick = true, -- 17/12 nuit : allumé aussi pour la PROD (plus de différence DEV / PROD ; décision de Cantin)
+	LuckRecalLockpickDev = true,
+	-- L-953 suite QTE (Clément 17/12, tools/clement/ouverture-v29-f27/V29-QTE/Raccord.md ; Cantin 17/12 tard : « le crochetage du
+	-- colis empiète sur l'animation […] les deux se lancent en même temps ») : le candidat V29-QTE, lu avec UnboxV29 au début
+	-- de chaque ouverture : chez l'ouvreur d'un colis de rayon, une seule série de crochetage peinte par le film (cumul de
+	-- chance et colis qui grossit de 8 % par réussite confirmée, jusqu'à +32 % ; ShelfOpen/CinemaV29Scene.PickStart), roue
+	-- plus petite et à droite au clavier (CadranPC, LockpickController), film qui part à la sortie du crochetage : le serveur
+	-- attend que la roue ait montré son résultat et se soit effacée (1,4 s, StoreHeistService.Pick.FilmHold) avant le tirage
+	-- et RevealStarted ; le colis tombe au sol, puis le film de Clément (ShelfOpen/V29 : 4 s au moins, tuto compris,
+	-- durée de Rendu.timeline). Le crochetage n'est jamais rejoué. Tirage, luck et mutations inchangés. false = le V29 d'avant
+	-- (dossier ShelfOpen/V29Avant), exactement.
+	UnboxV29Qte = true, -- 17/12 nuit : allumé aussi pour la PROD (plus de différence DEV / PROD ; le film V29 sort avec la prochaine publication)
+	UnboxV29QteDev = true,
 }
 
 export type Features = typeof(Features)

@@ -37,17 +37,25 @@ local function prepare(result)
  local odds=result.Odds or (plan and plan.Odds)
  assert(finite(odds) and odds>0,"Server odds")
  local slots={}
- local count=math.min(big and 9 or 5,last)
- for i=1,count do slots[i]=pool[count==1 and last or 1+math.floor((last-1)*(i-1)/(count-1)+.5)] end
- local reveal=if last==1 then .38 else (big and 2.64 or 1.49)
+ -- Pas de raccourci au premier rang. Les aperçus voisins ne changent jamais le résultat.
+ local count=math.clamp(last,4,big and 9 or 5)
+ for i=1,count do
+  local index=1+math.floor((last-1)*(i-1)/(count-1)+.5)
+  if last<4 and i<count then
+   local span=math.min(4,#pool)
+   index=1+(last-1+i-count)%span
+  end
+  slots[i]=table.clone(pool[index])
+ end
+ local reveal=2.64
  local length=reveal+(if kg>=10000 then 11.76 elseif kg>100 then 5.96 elseif kg>10 then 3.41 elseif kg==10 then 2.11 else 1.36)
- local start=big and .68 or .42
+ local start=.68
  for j,u in slots do
   local h=(j-1)/count
   u.at=start+(reveal-start)*(.55*h+.45*h*h*h)
  end
  assert(type(result.ScaleAt)=="function","Missing ScaleAt")
- local q={box=result.ShelfBox,base=result.Base,win=win,kg=kg,big=big,slots=slots,odds=odds,
+ local q={pickScale=math.clamp(result.PickScale or 1,1,1.32),box=result.ShelfBox,base=result.Base,win=win,kg=kg,big=big,slots=slots,odds=odds,
   mut=if type(result.Mutation)=="table" then table.clone(result.Mutation) else result.Mutation,
   plan=plan,r=reveal,len=length,start=start,scaleAt=result.ScaleAt}
  -- Hold each reached decade. The displayed mass never anticipates a stop.
@@ -79,7 +87,7 @@ local function pose(q,t,reduced)
    end
   end
   local beat=if stage>0 then math.exp(-phase*9)*math.sin(phase*26) else 0
-  local slam=if stage>0 and big then math.exp(-phase*11) else 0
+  local slam=if stage>0 and q.big then math.exp(-phase*11) else 0
   local swing=.12*beat+.05*tension
   local shownMass=math.floor(mass*10)/10
   if stage>0 and mass==steps[stage][4] then shownMass=mass end
@@ -88,7 +96,13 @@ local function pose(q,t,reduced)
  if stage==#steps then mass=q.kg shownMass=q.kg end
  local k=q.scaleAt(mass)
  assert(finite(k) and k>0,"ScaleAt must return a positive ratio")
- return {mass=mass,shownMass=shownMass,stage=stage,phase=phase,progress=progress,
+ local slot=0
+ if t<q.r then
+  for i,u in q.slots do if t>=u.at then slot=i end end
+ end
+ local lift=1.28*(1-sat(t/.32)^2)
+ if not reduced and t>.32 and t<.465 then lift=.105*math.sin(math.pi*sat((t-.32)/.145)) end
+ return {lift=lift,slot=slot,indexId=if slot>0 then q.slots[slot].f.Id else nil,mass=mass,shownMass=shownMass,stage=stage,phase=phase,progress=progress,
   tension=tension,beat=beat,slam=slam,swing=swing,k=k,t=t,age=age}
 end
 
@@ -120,7 +134,7 @@ local function cues(q,arcade)
    add(if #q.slots==#rolls then c[1] else slot.at,c[2],c[3])
   end
  end
- local ref=if q.big then 2.64 else 1.49
+ local ref=2.64
  for _,c in score do
   if c[1]>=ref and (c[1]==ref or c[1]<=ref+q.steps[#q.steps][2]+1e-6) then
    add(if q.r==ref then c[1] else c[1]-ref+q.r,c[2],c[3])
@@ -165,8 +179,9 @@ end
 local center=Vector2.new(.5,.5)
  local root=mk("Folder",assert(view.parent,"parent"),{Name="V29Scene"})
 local screen=mk("ScreenGui",gui,{Name="OuvertureV29",IgnoreGuiInset=true,DisplayOrder=9900,ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Global})
+local backdrop=if not q.pick then mk("ScreenGui",gui,{Name="OuvertureV29Fond",ScreenInsets=Enum.ScreenInsets.None,DisplayOrder=9899,ResetOnSpawn=false,ZIndexBehavior=Enum.ZIndexBehavior.Global}) else nil
 local function frame(z,c)
- return mk("Frame",screen,{AnchorPoint=center,Size=U(1,1),Position=U(.5,.5),BorderSizePixel=0,BackgroundColor3=hex(c),ZIndex=z})
+ return mk("Frame",backdrop,{AnchorPoint=center,Size=U(1,1),Position=U(.5,.5),BorderSizePixel=0,BackgroundColor3=hex(c),ZIndex=z})
 end
 local function label(z)
  local function make(depth)
@@ -228,9 +243,40 @@ local function actor(src,black)
 end
  q.crate=actor(q.box,false)
  local m=q.crate.m
+ -- Ombre portée sur le plan de pose, sans collision ni interrogation physique.
+ local shadows={}
+ for i=1,3 do
+  shadows[i]=mk("Part",root,{Name="Appui"..i,Anchored=true,CanCollide=false,CanQuery=false,CanTouch=false,CastShadow=false,Material=Enum.Material.SmoothPlastic,Color=hex("21131B"),Transparency=1})
+ end
+ local function ground(scale,height)
+  local contact=1-sat(height/1.28)
+  local pivot=C(origin)*colorspace*CFrame.Angles(0,.47+math.rad(173),0)
+  for i,shadow in shadows do
+   local width=scale*(.48+.12*i+.10*contact)
+   shadow.Size=V(q.crate.sz.X*width,.006,q.crate.sz.Z*width)
+   shadow.CFrame=pivot*C(0,.014-.003*i,0)
+   shadow.Transparency=1-(.035+.16*contact)*(1.55-.33*i)
+  end
+ end
  q.hinge=m:GetPivot():ToObjectSpace(m.Lid:GetPivot())
  q.tint={}
  for _,v in m:GetDescendants() do if v:IsA("BasePart") then table.insert(q.tint,{v,v.Color}) end end
+ -- Avant le tirage, aucun modèle gagnant ni aucune cote ne sont nécessaires.
+ if q.pick then
+  local total=label(12)
+  local function paintPick(luck,scale,pulse)
+   local axis=V(sin(if reduced then 0 else .24),.19,cos(if reduced then 0 else .24)).Unit
+   local target=origin+V(0,1.22+.47*1.28,0)
+   cam.CameraType=Enum.CameraType.Scriptable
+   cam.FieldOfView=44
+   cam.CFrame=CFrame.lookAt(target+world(axis)*7.1,target)
+   m.Parent=root
+   ground(scale,1.28)
+   q.crate:set(origin+V(0,q.crate.sz.Y*scale*.5+1.28,0),scale,colorspace*CFrame.Angles(0,.47+math.rad(173),0))
+   put(total,"×"..view.short(luck).." LUCK",.134,.075*(1+.12*pulse),"FFF2C2")
+  end
+  return paintPick
+ end
  for _,u in q.slots do u.obj=actor(u.f.Model,true) end
  q.gain=actor(q.win.Model,false)
  local steps=q.steps
@@ -278,20 +324,23 @@ end
   local progress,stage,phase,tension=sample.progress,sample.stage,sample.phase,sample.tension
   local beat,slam,swing,shownMass,k=sample.beat,sample.slam,sample.swing,sample.shownMass,sample.k
   local b=t/start
-  local open=ease((b-.33)/.49)
+  local open=ease((t-.414)/.252)
   local band=.024*ease(t/.12)*(1-ease((t-q.len+.15)/.15))
   top.Size=U(1,band) bot.Size=top.Size top.Position=U(.5,band*.5) bot.Position=U(.5,1-band*.5)
-  local target=origin+V(0,1.22+.45*open,0)
+  local target=origin+V(0,1.22+.45*open+.47*sample.lift,0)
   local distance=7.1
-  local j=0
-  local a=0
-  for i,u in q.slots do if t>=u.at then j=i a=t-u.at end end
+  local j=sample.slot
+  local a=if j>0 then t-q.slots[j].at else 0
   local h=win.sz.Y*k
 
   local decade=progress*#steps
   local theta=if reduced then 0 else .24*cos(t*.81)
   local axis=V(sin(theta),.19+.08*ease(t/start),cos(theta)).Unit
   distance=distance+.32*open-1.35*ease(t/start)+.5*ease((t-start)/1.1)
+  -- Garde le couvercle dans le cadre du dernier coup de clé au flash.
+  local headroom=ease((t-.20)/.37)*(1-ease((t-start)/.26))
+  distance+=headroom*(.32+4.4*(q.pickScale-1))
+  target+=V(0,headroom*.56,0)
   local width=win.sz.X*k
   local span=math.max(width,h*1.6,win.sz.Z*k*.86)
   local centre=origin+V(0,h*(.54+.045*exp(-math.max(age,0)*5)),0)
@@ -327,11 +376,14 @@ end
   dof.FocusDistance=distance dof.InFocusRadius=math.max(3,span*.7)
   local new
 
+  if t>=start then for _,part in shadows do part.Transparency=1 end end
   if t<start and t<r then
    new=box.m
-   local s=math.min(1,distance/6.4)*(1-.075*sin(pi*sat(b/.42))+.21*open)
-   local ang=colorspace*CFrame.Angles(0,.47, .06*sin(t*60)*(1-open))*facing
-   box:set(origin+V(0,box.sz.Y*s*.5,0),s,ang)
+   local squash=if reduced then 0 else .045*math.exp(-((t-.34)/.04)^2)
+   local s=q.pickScale*(1-squash+.035*open)
+   local ang=colorspace*CFrame.Angles(0,.47,0)*facing
+   ground(s,sample.lift)
+   box:set(origin+V(0,box.sz.Y*s*.5+sample.lift,0),s,ang)
    new.Lid:PivotTo(new:GetPivot()*C(q.hinge.Position*s)*q.hinge.Rotation*CFrame.Angles(math.rad(116*open),0,0))
    for _,v in q.tint do v[1].Color=v[2]:Lerp(hex("FFFFFF"),open) end
    light.Brightness=3*open
@@ -372,7 +424,7 @@ end
   grade.Brightness=-.04*power-.115*charge+.065*slam
   grade.Contrast=.04+.08*charge
   glow.Position=centre+world(V(0,h*.4,width*.65))
-  key.Brightness=if age>=0 then (if big then .25 else 1.2)+.64*impactPower+.22*charge else (if t>=start then 1.15 else 0)
+  key.Brightness=if age>=0 then (if big then .25 else .42)+.64*impactPower+.22*charge else (if t>=start then 1.15 else 0)
   for i,v in waves do
    local side=i%2==0 and 1 or -1
    local j=math.floor((i-1)/2)
@@ -481,4 +533,43 @@ local function play(view,result,reduced): Session
  return table.freeze({step=step,close=close,duration=q.len,reveal=q.r})
 end
 
-return table.freeze({play=play,timeline=timeline})
+-- Pas de recalcul des chances. Le contrôleur passe le cumul affiché dans la zone
+-- et le nombre de réussites confirmées. La taille retournée rejoint le premier plan.
+local function pick(view,input,reduced)
+ local stack={}
+ local closed=false
+ local function close()
+  if closed then return end
+  closed=true
+  for i=#stack,1,-1 do pcall(stack[i]) end
+  table.clear(stack)
+ end
+ local ok,paint=pcall(buildView,view,{pick=true,box=input.ShelfBox,base=input.Base},reduced,function(fn) table.insert(stack,fn) end)
+ if not ok then close() error(paint,0) end
+ local oldLuck,newLuck,oldScale,newScale,shown,scale=nil,nil,1,1,nil,1
+ local last,at,hits=-1,0,-1
+ local function update(t,n,luck)
+  assert(finite(t) and t>=last and finite(n) and finite(luck))
+  last=t
+  if n>hits then
+   at=t
+   oldLuck,newLuck=shown or luck,luck
+   oldScale,newScale=scale,1+.08*math.min(4,n)
+   hits=n
+  end
+  local f=if reduced then 1 else sat((t-at)/.24)
+  local p=ease(f)
+  shown=oldLuck+(newLuck-oldLuck)*p
+  if f==1 then shown=newLuck end
+  scale=oldScale+(newScale-oldScale)*p
+  paint(shown,scale,if hits>0 then math.sin(math.pi*f) else 0)
+  return scale
+ end
+ return {close=close,step=function(t,n,luck)
+  if closed then return scale end
+  local success,value=pcall(update,t,n,luck)
+  if not success then close() error(value,0) end
+  return value
+ end}
+end
+return table.freeze({play=play,timeline=timeline,pick=pick})
