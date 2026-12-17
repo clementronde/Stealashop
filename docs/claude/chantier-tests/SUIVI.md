@@ -25,7 +25,10 @@ Demande de Cantin : `agents/tests-1612/mission.md` (copie de « RoundStone-Missi
 | Mode de préparation des tests en DEV | 1 | — | étude faite : `agents/tests-1612/mode-preparation-dev.md` | — | — |
 | Vue DEV seulement (146 / 96) | 1 | — | étude faite : `agents/tests-1612/dev-seulement.md` | — | — |
 | Contrôle final indépendant | 1 | — | après les lots | — | — |
+| **Reclassement par critère (Cantin, 17/12)** : AUTO / INTÉGRATION / HUMAIN / CRITIQUE, preuve existante et manquante, préparation, parcours, minutes avant / après | 8 | 348 (liste du 17/12, `agents/tests-1712-criteres/ids.txt`) | lancé le 17/12 ~10 h 45 (8 agents) | — | — |
+| **Mode TESTS du panneau admin, pilote (lot TESTPREP-1)** : bulles du tapis, ouvertures de colis, récompenses ; DEV et Studio seulement | 1 | — | lancé le 17/12 ~10 h 45 (agent en worktree, base ebfc1b35) | — | relecture profonde à la fin |
 
 ## Point de reprise
+- **17/12 ~10 h 45 : nouvelle règle permanente de Cantin** (CLAUDE.md « Humain ou banc », demande exacte `agents/tests-1712-criteres/demande-cantin.md`). Reclassement par critère des 348 fiches : brief `agents/tests-1712-criteres/brief-commun.md`, lots `lot-0` à `lot-7` (`.ids` en entrée, `.tsv` et `.md` en sortie). Pilote du mode TESTS : brief `agents/testprep/brief-pilote.md`, rapport attendu `agents/testprep/pilote-rapport.md`. Si la conversation change : compter les `lot-N.tsv` présents, relancer seulement les lots manquants avec le même brief ; puis contrôle indépendant (union = `ids.txt`, sans oubli ni doublon), bilan chiffré à Cantin, application des réductions dans la liaison.
 - 16/12 ~18 h : inventaire figé ; workflow de tri lancé (lots dans `agents/tests-1612/lots/`). Si la conversation change : relire ce fichier, compter les fichiers de lots présents, relancer seulement les lots manquants (le workflow se reprend par son runId : voir la ligne suivante).
 - Workflow du tri : run `wf_dc5da60b-246` (script `chantier-tests-1612`, arguments dans `agents/tests-1612/args-workflow.json`). Reprise : Workflow({scriptPath: le script, resumeFromRunId: "wf_dc5da60b-246"}) avec les mêmes arguments ; les lots finis sont gardés.

@@ -10,7 +10,14 @@
 
 **Contrôle à chaque remplacement** : le chef entrant vérifie lui-même, avant toute action, qu'il retrouve dans ce fichier le point de reprise, l'ordre de travail, la preuve qui termine la tâche en cours, les règles en vigueur et les décisions qui restent à Cantin. S'il manque quelque chose, il le signale tout de suite à Cantin et le complète. Cantin n'a pas à demander ce contrôle.
 
-**POINT DE REPRISE ACTUEL : 17/12, ~2 h (fin de la séance A de Cantin ; tout est fusionné et poussé, aucun agent en cours, PC éteint à sa demande ; « on revoit tout demain »).**
+**POINT DE REPRISE ACTUEL : 17/12, ~11 h (conversation « reprend » du 17/12 matin).**
+
+- **Fait et poussé** : L-956 (caméra vers la vitrine visée à l'apparition du tuto, `TutorialSpawnCamera`, DEV ; banc spawncam ; test T-897 à Clément) ; L-957 vérifié (tri déjà fait le 17/12 ; T-771, T-833, T-873 réduites ; T-816 périmée fusionnée dans T-895 ; reprise de T-815 notée ; zone2easy, crochetarbre, tutogift relancés verts).
+- **Règle permanente de Cantin (17/12) « Humain ou banc »** : CLAUDE.md (section des tests), skills `bancs` et `lot-agents` (gabarit), mémoire `feedback-humain-ou-banc`. Demande exacte : `agents/tests-1712-criteres/demande-cantin.md` (8 points : reclassement par critère, bancs à mutants, plus d'attente d'événement rare, mode TESTS admin, préparation par numéro de test, fiches en 6 rubriques, organisation permanente, pilote puis bilan chiffré ; pas de Play à sa place, pas de PROD, aucune preuve historique supprimée).
+- **En cours (agents)** : (1) reclassement par critère des 348 fiches, 8 lots, `agents/tests-1712-criteres/` (voir `docs/claude/chantier-tests/SUIVI.md`, point de reprise) ; (2) pilote du mode TESTS (lot TESTPREP-1 : bulles, colis, récompenses ; brief `agents/testprep/brief-pilote.md`, worktree base ebfc1b35, rapport `agents/testprep/pilote-rapport.md`). **À la fin** : contrôle indépendant de l'union des lots ; relecture profonde du pilote (sauvegardes : agent `relecteur-profond`) puis fusion ; L- à Clément pour le rendu définitif de la fenêtre TESTS ; fiches réduites appliquées dans la liaison ; **bilan chiffré à Cantin** (critères automatisés, à automatiser, humains réels, parcours, minutes gagnées, sans forcer).
+- Le bloc ci-dessous (2 h) reste valable pour les V0 à redire à Cantin, les demandes à Clément et les restes du code.
+
+**Point de reprise précédent : 17/12, ~2 h (fin de la séance A de Cantin ; tout est fusionné et poussé, aucun agent en cours, PC éteint à sa demande ; « on revoit tout demain »).**
 
 Ordre de reprise : (1) lire ce bloc ; (2) faire à Cantin le point des V0 ci-dessous, une fois, groupé ; (3) regarder si Clément a répondu (L-947 à L-955) ; (4) proposer la suite des séances (T-894 à T-896, puis séances B à E du programme du 17/12).
 
