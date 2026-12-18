@@ -252,6 +252,8 @@ if not ON then
 	check(server ~= nil and server.Weights == nil and server.Mutations ~= nil, "vue d'achat Server ×8 : mutations publiées, pas de poids")
 	check(inReveal("\n\telse\n\t\t-- Cantin 17/12 (Features.LuckRecalLockpick)") ~= nil and inReveal("drawShelfContent(box.Rarity, store.Zone, luck, nil, nil, nil, nil, player)") ~= nil, "startReveal : la branche publiée du tirage est toujours là")
 	check(inReveal("\t\t\t\tluck *= boost") ~= nil, "startReveal : méga tirage multiplié quand P3 est coupé (publié)")
+	check(ChanceDetails.EventBox("Legendary", { Dose = 3 }) == nil and ChanceDetails.Rain(3, 8) == nil, "coupé : aucune vue P3 des rayons d'événement ni de la pluie d'objets (tirage publié, ×N tiré)")
+	check(string.find(HEIST, "\t\tluck = drawLuckV2(player, true, Workspace:GetAttribute(\"LiveEventShelfLuck\"))", 1, true) ~= nil and string.find(HEIST, "\t\tlocal luck = drawLuck()\n\t\tlocal content = drawShelfContent(boxRarity, zone, luck)", 1, true) ~= nil, "coupé : les branches publiées de startOpening et de DrawForZone sont toujours là")
 	-- Publié : dose × gamepass (×6), additionné à la Server Luck ; le crochetage vaut +1,5 ; PartsOf ne pose ni Dose ni Admin.
 	do
 		local someone = playerWith({ PaidRandomItems = "allowed", PersonalLuck = 3, PersonalLuckEndsAt = 5000, PassDoubleLuck = true })
@@ -1324,6 +1326,238 @@ do
 		end
 	end
 	check(seen > 50 and odd == 0, `cote « 1 IN N » : une chance entre 0 et 1 pour chaque objet tirable, même Rainbow et Cosmic ({seen} objets)`)
+end
+
+---------------------------------------------------------------- 12. rayons d'événement (camion, fourgon, Fortune Tower) et pluie d'objets
+-- Cantin 18/12 nuit : « toutes les sources de Luck s'additionnent, partout ». Pas de crochetage sur ces sources : coefficient
+-- plein, Luck utile = somme des ×N. Attentes : calculées À LA MAIN depuis Config/ShelfOpen.BoxRarityOdds (colis Légendaire :
+-- Légendaire 56, Mythique 9, Secret 2 ; la caisse est un minimum ; au-dessus × 1,66 × Luck utile), et, pour les mutations
+-- et le poids, les lignes 4/4 de l'étude (même Luck utile).
+print("  12. rayons d'événement et pluie d'objets : mêmes sommes, plus de ×N tiré")
+do
+	check(Rules.RarityReference == 1.66 and loadNode(cfg.ShelfOpen).BoxRarityOdds.Legendary.Legendary == 56 and ShelfOpen.BoxRarityOdds.Legendary.Mythic == 9 and ShelfOpen.BoxRarityOdds.Legendary.Secret == 2 and ShelfOpen.LuckBoost == "AboveBox", "terrain : colis Légendaire 56 / 9 / 2, chance au-dessus de la caisse")
+	local e1, e13, van, van3 = LuckP3.EventLucks(1), LuckP3.EventLucks(13), LuckP3.EventLucks(1, 2), LuckP3.EventLucks(3, 2)
+	check(e1.Rarity == 1 and e1.Weight == 1 and e1.Mutation == 1 and e1.MutationFloor == nil, "source sans crochetage, sans bonus : Luck utile 1 / 1 / 1 (le tirage de référence)")
+	check(e13.Rarity == 13 and e13.Weight == 13 and e13.Mutation == 13 and e13.MutationFloor == 1, "source sans crochetage, ×2 + ×3 + Server ×8 : Luck utile 13 / 13 / 13")
+	check(near(van.Rarity * 1.66, 2, 1e-12) and near(van.Weight * 1.584, 2, 1e-12) and van.Mutation == 1 and van.MutationFloor == nil, "fourgon (chance minimale ×2) sans bonus : chance des tables de rareté et de poids = 2 exactement ; mutations sans bonus")
+	check(van3.Rarity == 3 and van3.Weight == 3 and van3.Mutation == 3, "fourgon avec ×3 Luck : le plancher ne s'ajoute pas (Luck utile 3, pas 5)")
+	check(LuckP3.EventLucks(0 / 0).Rarity == 1 and LuckP3.EventLucks(0.2).Rarity == 1 and LuckP3.EventLucks(5, 0 / 0).Rarity == 5 and LuckP3.EventLucks(5, math.huge).Rarity == 5 and LuckP3.EventLucks(5, -3).Weight == 5, "somme ou plancher illisibles : ×1, plancher ignoré")
+	-- Rareté de l'objet d'un colis Légendaire de rayon d'événement (à la main : 56 / (56 + (9 + 2) × 1,66 × x) …).
+	local EVENT = { -- { libellé, parts, plancher, Légendaire, Mythique, Secret, somme montrée }
+		{ "camion, sans bonus", {}, nil, 75.4107, 20.1185, 4.4708, 1 },
+		{ "camion, ×2 + ×3 + Server ×8", { Pass = 2, Dose = 3, Server = 8 }, nil, 19.0879, 66.2008, 14.7113, 13 },
+		{ "fourgon (×2 au moins), sans bonus", {}, 2, 71.7949, 23.0769, 5.1282, 2 },
+		{ "fourgon (×2 au moins), ×3 Luck", { Dose = 3 }, 2, 50.5506, 40.4586, 8.9908, 3 },
+	}
+	for _, e in EVENT do
+		local view = ChanceDetails.EventBox("Legendary", e[2], e[3])
+		local total = 0
+		for _, line in view.Rarities do
+			total += line.Percent
+		end
+		check(#view.Rarities == 3 and near(percentOf(view.Rarities, "Legendary"), e[4], 6e-5) and near(percentOf(view.Rarities, "Mythic"), e[5], 6e-5) and near(percentOf(view.Rarities, "Secret"), e[6], 6e-5) and near(total, 100, 1e-9) and view.Sum == e[7], string.format("%s : Légendaire %.4f / Mythique %.4f / Secret %.4f %% (à la main %.4f / %.4f / %.4f), « ×%s LUCK »", e[1], percentOf(view.Rarities, "Legendary"), percentOf(view.Rarities, "Mythic"), percentOf(view.Rarities, "Secret"), e[4], e[5], e[6], tostring(e[7])))
+	end
+	-- Mutations et poids d'un rayon d'événement = les lignes 4/4 de l'étude (même Luck utile, littéraux de donnees.luau).
+	local rows = 0
+	for _, m in DATA_MUTATIONS do
+		if m[2] == 4 then
+			local lines = ChanceDetails.EventBox("Legendary", BOOSTS[m[1]]).Mutations
+			local ok = #lines == 8
+			for index, id in EFFECT_IDS do
+				ok = ok and near(percentOf(lines, id), m[2 + index], if id == "None" then 6e-3 else 6e-5)
+			end
+			rows += 1
+			check(ok, `rayon d'événement, {m[1]} : mutations = ligne 4/4 de l'étude`)
+		end
+	end
+	local seenWeights = 0
+	for _, row in DATA_PROFILS do
+		if row[3] == 4 and row[4] == 1 then
+			local weights = ChanceDetails.EventBox("Legendary", BOOSTS[row[1]]).Weights
+			seenWeights += 1
+			check(near(100 - percentOf(weights, "Normal"), row[6], 6e-4), `rayon d'événement, {row[1]} : 250 kg et plus = ligne 4/4 de l'étude ({row[6]} %)`)
+		end
+	end
+	check(rows == 14 and seenWeights == 14, `{rows} lignes de mutations et {seenWeights} de poids de l'étude relues pour les rayons d'événement`)
+	check(near(100 - percentOf(ChanceDetails.EventBox("Legendary", { Server = 2 }).Mutations, "None"), 28.4, 1e-9) and near(100 - percentOf(ChanceDetails.EventBox("Legendary", { Server = 8 }).Mutations, "None"), 100, 1e-9), "rayon d'événement sous Server ×2 / ×8 : 28,4 % et 100 % d'objets mutés (les fréquences d'avant, sans multiplication)")
+	-- Le plancher du fourgon ne touche pas les mutations et ne s'ajoute à rien.
+	check(near(percentOf(ChanceDetails.EventBox("Legendary", {}, 2).Mutations, "None"), 85.8, 1e-9) and ChanceDetails.EventBox("Legendary", { Dose = 3, Server = 8 }, 2).Sum == 11, "fourgon : mutations sans bonus à 14,2 % ; ×3 + Server ×8 = ×11 (le plancher ×2 ne s'ajoute pas)")
+
+	-- Les mêmes sommes que les rayons de magasin : Luck Rush + admin + méga s'additionnent, jamais ×.
+	local attrs = { PaidRandomItems = "allowed", PersonalLuck = 3, PersonalLuckEndsAt = 5000, PassDoubleLuck = true, GiftLuck = 2, GiftLuckEndsAt = 5000 }
+	local someone = playerWith(attrs)
+	ATTR.ServerLuck, ATTR.LiveEventOwnShelfLuck, ATTR.AdminAbuseShelfLuck, ATTR.LiveEventShelfLuck = 8, 3, 2, 6
+	local function eventSum(who)
+		return LuckP3.Boosts(OpenLuck.P3Parts(who, true, true))
+	end
+	check(eventSum(someone) == 18 and ChanceDetails.P3Sum(ChanceDetails.EventPartsOf(someone)) == 18, "rayon d'événement, tirage et vue : ×3 + ×2 + Server ×8 + Luck Rush ×3 + admin ×2 = ×18 (publié : (6 + 8) × 6 = ×84 fois le ×N tiré)")
+	attrs.AdminMegaLuck = 10
+	check(ChanceDetails.P3Sum(ChanceDetails.EventPartsOf(someone)) == 28 and ChanceDetails.EventBox("Legendary", ChanceDetails.EventPartsOf(someone)).Sum == 28, "rayon d'événement : méga tirage ×10 additif (×28)")
+	attrs.AdminMegaLuck = nil
+	-- Luck Rush compté sur ces rayons même si Reveal.EventLuck était coupé (comme le tirage publié de ces rayons).
+	local reveal = ShelfOpen.Reveal
+	check(select(1, OpenLuck.P3Event(true)) == 3 and select(2, OpenLuck.P3Event(true)) == 2, "OpenLuck.P3Event(toujours) : Luck Rush ×3 seul et admin ×2 à part")
+	ATTR.ServerLuck, ATTR.LiveEventOwnShelfLuck, ATTR.AdminAbuseShelfLuck, ATTR.LiveEventShelfLuck = nil, nil, nil, nil
+	check(eventSum(someone) == 5 and eventSum(playerWith({})) == 1, "bonus finis : la somme retombe (×5 ; ×1 sans rien)")
+	check(reveal ~= nil, "Config/ShelfOpen.Reveal lu")
+
+	-- Composition écrite dans le serveur (startOpening, reveal, DrawForZone).
+	local opening = string.match(HEIST, "\nlocal function startOpening%(.-\nend\n") or ""
+	local function inOpening(text)
+		return string.find(opening, text, 1, true)
+	end
+	check(inOpening("local p3Rule: any = if store.Event then StoreHeistService.LuckP3() else nil") ~= nil and inOpening("\t\tp3Parts = OpenLuck.P3Parts(player, true, true)\n\t\tluck = p3Rule.Boosts(p3Parts)") ~= nil, "startOpening : rayon d'événement, chance = somme des ×N (OpenLuck.P3Parts, Luck Rush toujours compté)")
+	check(inOpening("\t\t\t\tp3Parts.Mega = boost\n\t\t\t\tp3Sum = p3Rule.Boosts(p3Parts)") ~= nil and inOpening("\t\t\telse\n\t\t\t\tluck *= boost\n\t\t\tend") ~= nil, "startOpening : méga tirage ajouté à la somme ; multiplié seulement quand P3 est coupé")
+	local sumAt, floorAt = inOpening("local p3Sum = luck"), inOpening("if minLuck and minLuck > luck and minLuck < math.huge then\n\t\tluck = minLuck")
+	check(sumAt ~= nil and floorAt ~= nil and sumAt < floorAt and inOpening("opening.P3 = { Rule = p3Rule, Sum = p3Sum, Min = if minLuck and minLuck < math.huge then minLuck else nil }") ~= nil, "startOpening : somme gardée AVANT le plancher du fourgon, passée au tirage avec le plancher à part")
+	local revealFn = string.match(HEIST, "\nlocal function reveal%(.-\nend\n") or ""
+	check(string.find(revealFn, "local x = held.Rule.EventLucks(math.min(held.Sum, math.max(luck, 1)), held.Min)", 1, true) ~= nil and string.find(revealFn, "p3 = { Rule = held.Rule, Rarity = x.Rarity, Mutation = x.Mutation, MutationFloor = x.MutationFloor, WeightLuck = held.Rule.WeightLuck(x.Weight) }", 1, true) ~= nil and string.find(revealFn, "store.ExactRarity, p3)", 1, true) ~= nil and string.find(revealFn, "StoreHeistService.BoxWeight.Fill(final, if p3 ~= nil then p3.WeightLuck else luck)", 1, true) ~= nil, "reveal : rareté, mutation et poids du rayon d'événement par LuckP3.EventLucks (la fonction de la vue)")
+
+	-- VRAI tirage : drawShelfContent (extrait) comme reveal l'appelle sur un rayon d'événement, contre la vue.
+	local function eventCase(label, zone, box, parts, minLuck)
+		local held = { Rule = LuckP3, Sum = LuckP3.Boosts(parts), Min = minLuck }
+		local x = held.Rule.EventLucks(math.min(held.Sum, math.max(held.Sum, 1)), held.Min)
+		local p3 = { Rule = held.Rule, Rarity = x.Rarity, Mutation = x.Mutation, MutationFloor = x.MutationFloor, WeightLuck = held.Rule.WeightLuck(x.Weight) }
+		local rarities, effects, heavy = {}, {}, 0
+		for _ = 1, N do
+			local content = drawShelfContent(box, zone, held.Sum, nil, true, nil, nil, player, nil, p3)
+			rarities[content.Rarity] = (rarities[content.Rarity] or 0) + 1
+			local effect = if content.Mutation then content.Mutation.Effect else "None"
+			effects[effect] = (effects[effect] or 0) + 1
+			if ItemWeight.Roll(random, p3.WeightLuck) >= 250 then
+				heavy += 1
+			end
+		end
+		local view = ChanceDetails.EventBox(box, parts, minLuck)
+		local worst = 0
+		for _, line in view.Rarities do
+			worst = math.max(worst, math.abs(100 * (rarities[line.Id] or 0) / N - line.Percent))
+		end
+		for id, count in rarities do
+			if lineOf(view.Rarities, id) == nil then
+				worst = math.max(worst, 100 * count / N)
+			end
+		end
+		check(worst < 0.45, string.format("%s : raretés tirées = vue (écart max %.3f point sur %d tirages), jamais sous la caisse", label, worst, N))
+		worst = 0
+		for _, line in view.Mutations do
+			worst = math.max(worst, math.abs(100 * (effects[line.Id] or 0) / N - line.Percent))
+		end
+		check(worst < 0.45, string.format("%s : mutations tirées = vue (écart max %.3f point)", label, worst))
+		local wantHeavy = 100 - percentOf(view.Weights, "Normal")
+		check(math.abs(100 * heavy / N - wantHeavy) < 0.35, string.format("%s : poids de 250 kg et plus %.3f %% = vue %.3f %%", label, 100 * heavy / N, wantHeavy))
+	end
+	eventCase("camion zone 6, colis Légendaire, sans bonus", 6, "Legendary", {}, nil)
+	eventCase("fourgon zone 6, colis Légendaire, ×3 Luck, plancher ×2", 6, "Legendary", { Dose = 3 }, 2)
+	eventCase("camion zone 6, colis Épique, cumul + Luck Rush + admin ×2 (×18)", 6, "Epic", { Pass = 2, Dose = 3, Server = 8, Event = 3, Admin = 2 }, nil)
+
+	-- Propriétés : chaque ×N de plus améliore vraiment le colis d'événement (rareté ou mieux, mutations, poids), toutes caisses.
+	local bad, flat, cases, firstEvent = 0, 0, 0, ""
+	local STEPS = { {}, { Admin = 1.5 }, { Admin = 2 }, { Admin = 2, Pass = 2 }, { Admin = 2, Pass = 2, Dose = 3 }, { Admin = 2, Pass = 2, Dose = 3, Server = 8 }, { Admin = 2, Pass = 2, Dose = 3, Server = 8, Event = 3 }, { Admin = 2, Pass = 2, Dose = 3, Server = 8, Event = 3, Mega = 1000 } }
+	for _, r in Rarities.List do
+		if ShelfOpen.BoxRarityOdds[r.Id] ~= nil and r.Id ~= "Divine" then
+			for _, minLuck in { false, 2 } do
+				local previous = nil
+				for step, parts in STEPS do
+					local view = ChanceDetails.EventBox(r.Id, parts, minLuck or nil)
+					cases += 1
+					if not (valid(view.Rarities) and valid(view.Mutations) and valid(view.Weights)) then
+						bad += 1
+						firstEvent = if firstEvent == "" then `colis {r.Id} barreau {step} : probabilités invalides` else firstEvent
+					end
+					for _, line in view.Rarities do
+						if Rarities.ById[line.Id].Order < r.Order then
+							bad += 1
+						end
+					end
+					local now = { r = tails(view.Rarities, rarityOrder), m = tails(view.Mutations, function(id) return EFFECT_ORDER[id] end), s = tails(view.Weights, function(id) return SIZE_ORDER[id] end) }
+					if previous ~= nil then
+						local okAll = true
+						for _, key in { "r", "m", "s" } do
+							local never, strict = dominates(previous[key], now[key])
+							-- sous le plancher du fourgon, un petit bonus ne dépasse pas encore la chance minimale : rareté et poids égaux, jamais en baisse
+							local underFloor = minLuck and key ~= "m" and 1.66 * ChanceDetails.P3Sum(parts) <= minLuck + 1e-9
+							if not never then
+								bad += 1
+								firstEvent = if firstEvent == "" then `colis {r.Id} barreau {step} : {key} en baisse` else firstEvent
+							elseif not strict and not underFloor and next(previous[key]) ~= nil then
+								okAll = false
+							end
+						end
+						if not okAll then
+							flat += 1
+							firstEvent = if firstEvent == "" then `colis {r.Id} barreau {step}{if minLuck then " (fourgon)" else ""} : sans effet` else firstEvent
+						end
+					end
+					previous = now
+				end
+			end
+		end
+	end
+	check(cases >= 100 and bad == 0, `rayons d'événement : {cases} cas valides, jamais sous la rareté de la caisse, jamais en baisse : {bad} défaut(s) {firstEvent}`)
+	check(flat == 0, `rayons d'événement : chaque ×N de plus (admin ×1,5, ×2, gamepass, dose, Server ×8, Luck Rush, méga) améliore vraiment rareté, mutations et poids : {flat} défaut(s) {firstEvent}`)
+
+	-- Pluie d'objets : VRAI DrawForZone (extrait), contre la vue. Rareté et poids à la référence, mutations à la Server Luck.
+	local rainFn = assert(loadstring(string.sub(chunk, 1, #chunk - #"return drawRarity, drawShelfContent") .. "\n" .. grab(HEIST, "(function StoreHeistService%.DrawForZone%(.-\nend\n)") .. "\nreturn StoreHeistService.DrawForZone", "StoreHeistService (pluie)"))
+	local filled = {}
+	setfenv(rainFn, setmetatable({
+		Items = Items, Rarities = Rarities, ShelfBoxes = ShelfBoxes, ShelfOpen = ShelfOpen, Zones = Zones, OpenLuck = OpenLuck,
+		random = random, warnOnce = function() end, Mutations = Mutations, ItemWeight = ItemWeight, Workspace = FAKES.workspace,
+		drawLuck = function() error("×N tiré sous P3") end,
+		StoreHeistService = { LuckP3 = function() return LuckP3 end, BoxWeight = { Fill = function(content, luck) filled[luck] = (filled[luck] or 0) + 1 end } },
+	}, { __index = _G }))
+	local drawForZone = rainFn()
+	for _, server in { false, 8 } do
+		ATTR.ServerLuck = server or nil
+		table.clear(filled)
+		local rarities, effects, lucks = {}, {}, {}
+		for _ = 1, N do
+			local content, luck = drawForZone(3)
+			rarities[content.Rarity] = (rarities[content.Rarity] or 0) + 1
+			local effect = if content.Mutation then content.Mutation.Effect else "None"
+			effects[effect] = (effects[effect] or 0) + 1
+			lucks[luck] = true
+		end
+		local view = ChanceDetails.Rain(3, server or nil)
+		local mix = {}
+		for _, line in view.Boxes do
+			for _, r in ChanceDetails.Box(3, line.Id, { Picks = 4 }).Rarities do
+				mix[r.Id] = (mix[r.Id] or 0) + line.Percent / 100 * r.Percent
+			end
+		end
+		local worst = 0
+		for id, p in mix do
+			worst = math.max(worst, math.abs(100 * (rarities[id] or 0) / N - p))
+		end
+		local label = if server then "pluie d'objets zone 3 sous Server ×8" else "pluie d'objets zone 3 sans Server Luck"
+		check(worst < 0.45, string.format("%s : raretés tirées = vue (écart max %.3f point)", label, worst))
+		worst = 0
+		for _, line in view.Mutations do
+			worst = math.max(worst, math.abs(100 * (effects[line.Id] or 0) / N - line.Percent))
+		end
+		check(worst < 0.45, string.format("%s : mutations tirées = vue (écart max %.3f point)", label, worst))
+		local onlyReference, count = true, 0
+		for luck in filled do
+			count += 1
+			onlyReference = onlyReference and luck == LuckP3.WeightLuck(1)
+		end
+		check(near(100 - percentOf(view.Weights, "Normal"), 6.394, 6e-4), `{label} : vue, 250 kg et plus = la référence gratuite de l'étude (6,394 %), sans Server Luck dessus`)
+		check(count == 1 and onlyReference and view.Sum == (server or 1) and lucks[server or 1] == true and next(lucks, next(lucks)) == nil, `{label} : poids tiré à la référence, chance rendue = la somme (×{server or 1}), aucun ×N tiré`)
+		if not server then
+			-- Sans Server Luck : exactement le joueur gratuit à 4/4 de l'étude (ADD-rarete.csv, « aucun », zone 3).
+			local okStudy = false
+			for _, row in DATA_RARETE do
+				if row[1] == "aucun" and row[2] == 4 and row[3] == 3 then
+					okStudy = near(mix.Common or 0, row[4], 6e-4) and near(mix.Uncommon or 0, row[5], 6e-4) and near(mix.Rare or 0, row[6], 6e-4)
+				end
+			end
+			check(okStudy and near(percentOf(view.Mutations, "None"), 85.8, 1e-9), "pluie d'objets sans Server Luck : la référence gratuite de l'étude (rareté zone 3, 14,2 % de mutés)")
+		else
+			check(near(percentOf(view.Mutations, "None"), 0, 1e-9) and near(percentOf(view.Mutations, "Rainbow"), 3.0293, 6e-5), "pluie d'objets sous Server ×8 : 100 % de mutés, Rainbow 3,0293 % (ligne Server ×8 de l'étude)")
+		end
+	end
+	ATTR.ServerLuck = nil
+	check(near(100 - percentOf(ChanceDetails.Rain(3, 2).Mutations, "None"), 28.4, 1e-9) and near(100 - percentOf(ChanceDetails.Rain(3, 4).Mutations, "None"), 56.8, 1e-9), "pluie d'objets sous Server ×2 / ×4 : 28,4 % et 56,8 % de mutés")
 end
 
 ---------------------------------------------------------------- 11. mesure du crochetage (LockpickSeries)

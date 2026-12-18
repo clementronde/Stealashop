@@ -6,8 +6,8 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
-names=("sans-D1" "D1-a-l-envers" "reference-rarete" "reference-poids" "coefficient-mutation" "somme-redevient-produit" "base-ajoutee-aux-bonus" "plafond-global-remis" "evenement-ignore" "admin-ignore" "mega-ignore" "mega-multiplie" "luck-utile-sans-moins-un" "luck-utile-multipliee" "poids-sans-bonus" "rayon-ancien-exposant" "rayon-trois-crans" "rayon-ancienne-regle" "mutations-penchant-nul" "mutations-total-ancien" "mutations-boostees-ancienne-formule" "mutations-sans-plancher" "exposant-rainbow" "tirage-mutation-avec-luck-de-rarete" "tirage-mutation-sans-plancher" "tirage-toujours-4-sur-4" "vue-sans-crochetage" "vue-mutations-sans-plancher" "vue-dose-fois-gamepass" "tirage-dose-fois-gamepass" "cadeau-du-groupe-compte" "cadeau-du-groupe-relance" "dose-jamais-finie" "evenement-fois-admin" "evenement-seul-non-publie" "compte-restreint-server-luck" "crochetage-1-5-par-reussite" "crochetage-regle-publiee-gardee" "roue-ancienne-regle" "roue-avec-evenement" "caisse-avec-evenement" "caisse-saturee" "vue-somme-apres-fausse" "cote-ancienne-regle" "texte-gamepass-ancien" "mesure-valeur-fixe" "appareil-non-borne")
-files=("shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "server/Services/StoreHeistService.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/OpenLuck.luau" "shared/Config/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "server/Services/GroupGiftService.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "server/Services/EventService.luau" "shared/OpenLuck.luau" "shared/Config/Lockpick.luau" "shared/Lockpick.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ItemOdds.luau" "shared/Config/Monetization.luau" "server/Services/StoreHeistService.luau" "shared/Net/Definitions.luau")
+names=("sans-D1" "D1-a-l-envers" "reference-rarete" "reference-poids" "coefficient-mutation" "somme-redevient-produit" "base-ajoutee-aux-bonus" "plafond-global-remis" "evenement-ignore" "admin-ignore" "mega-ignore" "mega-multiplie" "luck-utile-sans-moins-un" "luck-utile-multipliee" "poids-sans-bonus" "rayon-ancien-exposant" "rayon-trois-crans" "rayon-ancienne-regle" "mutations-penchant-nul" "mutations-total-ancien" "mutations-boostees-ancienne-formule" "mutations-sans-plancher" "exposant-rainbow" "tirage-mutation-avec-luck-de-rarete" "tirage-mutation-sans-plancher" "tirage-toujours-4-sur-4" "vue-sans-crochetage" "vue-mutations-sans-plancher" "vue-dose-fois-gamepass" "tirage-dose-fois-gamepass" "cadeau-du-groupe-compte" "cadeau-du-groupe-relance" "dose-jamais-finie" "evenement-fois-admin" "evenement-seul-non-publie" "compte-restreint-server-luck" "crochetage-1-5-par-reussite" "crochetage-regle-publiee-gardee" "roue-ancienne-regle" "roue-avec-evenement" "caisse-avec-evenement" "caisse-saturee" "vue-somme-apres-fausse" "cote-ancienne-regle" "texte-gamepass-ancien" "mesure-valeur-fixe" "appareil-non-borne" "event-plancher-s-ajoute" "event-plancher-en-luck-utile" "event-coefficient-0-sur-4" "event-mutations-ancienne-formule" "event-mega-multiplie" "event-plancher-dans-la-somme" "event-tirage-publie" "event-poids-a-la-luck-montree" "event-sans-luck-rush" "pluie-server-sur-la-rarete" "pluie-mutations-sans-server" "pluie-poids-a-la-somme" "pluie-xn-toujours-tire" "vue-event-sous-la-caisse" "vue-pluie-poids-a-la-somme")
+files=("shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "server/Services/StoreHeistService.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/OpenLuck.luau" "shared/Config/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "server/Services/GroupGiftService.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "server/Services/EventService.luau" "shared/OpenLuck.luau" "shared/Config/Lockpick.luau" "shared/Lockpick.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ItemOdds.luau" "shared/Config/Monetization.luau" "server/Services/StoreHeistService.luau" "shared/Net/Definitions.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau")
 froms=(
 	'weights[rarity.Id] = weight * downgrade'
 	'local downgrade = luck ^ -Rules.DowngradeExponent'
@@ -70,6 +70,23 @@ froms=(
 	'Effect = if LUCK_P3_TEXTS then "×2 Luck on shelf boxes, forever · adds up" else'
 	'				}, hits)'
 	'{ Name = "device", Kind = "int", Min = 1, Max = 3, Optional = true },'
+	'rarity = math.max(rarity, minLuck / Rules.RarityReference)'
+	'rarity = math.max(rarity, minLuck / Rules.RarityReference)'
+	'local rarity, weight = s, s'
+	'MutationFloor = if s > 1 then 1 else nil }'
+	'				p3Parts.Mega = boost
+				p3Sum = p3Rule.Boosts(p3Parts)'
+	'opening.P3 = { Rule = p3Rule, Sum = p3Sum,'
+	'nextChance ~= nil or box.Zone ~= nil, opener, store.ExactRarity, p3)'
+	'StoreHeistService.BoxWeight.Fill(final, if p3 ~= nil then p3.WeightLuck else luck)'
+	'		p3Parts = OpenLuck.P3Parts(player, true, true)'
+	'{ Rule = p3Rule, Rarity = base.Rarity, Mutation = boosted.Mutation,'
+	'Mutation = boosted.Mutation, MutationFloor = boosted.MutationFloor })'
+	'StoreHeistService.BoxWeight.Fill(drawn, p3Rule.WeightLuck(base.Weight))'
+	'		if p3Rule ~= nil then
+			local sum = p3Rule.Boosts({ Server = OpenLuck.ServerLuckFor(nil) })'
+	'weight > 0 and rarity.Order >= box.Order then'
+	'Weights = weightLines(rule, base.Weight) }'
 )
 tos=(
 	'weights[rarity.Id] = weight'
@@ -129,6 +146,22 @@ tos=(
 	'Effect = if false then "×2 Luck on shelf boxes, forever · adds up" else'
 	'				}, 1)'
 	'{ Name = "device", Kind = "int", Min = 1, Max = 99, Optional = true },'
+	'rarity = rarity + minLuck / Rules.RarityReference'
+	'rarity = math.max(rarity, minLuck)'
+	'local rarity, weight = s - 0.4, s - 0.2'
+	'MutationFloor = nil }'
+	'				p3Sum *= boost'
+	'opening.P3 = { Rule = p3Rule, Sum = luck,'
+	'nextChance ~= nil or box.Zone ~= nil, opener, store.ExactRarity)'
+	'StoreHeistService.BoxWeight.Fill(final, luck)'
+	'		p3Parts = OpenLuck.P3Parts(player, false)'
+	'{ Rule = p3Rule, Rarity = boosted.Rarity, Mutation = boosted.Mutation,'
+	'Mutation = base.Mutation, MutationFloor = base.MutationFloor })'
+	'StoreHeistService.BoxWeight.Fill(drawn, p3Rule.WeightLuck(boosted.Weight))'
+	'		if false then
+			local sum = p3Rule.Boosts({ Server = OpenLuck.ServerLuckFor(nil) })'
+	'weight > 0 then'
+	'Weights = weightLines(rule, boosted.Weight) }'
 )
 bad=0
 count=0

@@ -353,7 +353,9 @@ function ChanceDetails.EventBox(boxRarity: string, parts: Parts?, minLuck: numbe
 		end
 	end
 	if total <= 0 then
-		lines = { { Id = boxRarity, Rarity = boxRarity, Percent = 100 } } -- comme le tirage : la rareté de la caisse
+		table.clear(lines)
+		local only: Line = { Id = boxRarity, Rarity = boxRarity, Percent = 100 } -- comme le tirage : la rareté de la caisse
+		table.insert(lines, only)
 	else
 		for _, line in lines do
 			line.Percent = 100 * line.Percent / total
