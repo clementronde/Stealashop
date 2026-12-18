@@ -50,7 +50,6 @@ Classement lu par le site RoundStone : `docs/claude/notes/2026-12-17_plan_tests_
 
 #### Sécurité et fonctionnement indispensable
 
-- T-506 | Cantin, DEV publié, vrai téléphone (un 2e joueur sur PC si possible) | Gel du serveur à la tombée de la nuit : le travail de la nuit est prouvé étalé par banc (`nuitgel`) ; reste le temps d'image d'un vrai serveur. Préparer : rejoindre le DEV publié sur le téléphone, aller dans le couloir près d'un vigile (le cycle fait 8 min de jour puis 2 min de nuit ; attendre « NIGHT FALLS IN 30s »). Faire : à la fin du décompte, continuer de marcher avec le joystick et regarder le vigile, le compteur d'argent et, s'il y en a un, l'autre joueur pendant 20 s. Observer : tout continue de bouger ; le perso ne revient pas en arrière d'un coup. Problème si : vigiles, argent ou autre joueur figés plus d'1 s, ou retour en arrière du perso. Déjà vérifié auto : répartition du travail de la nuit. Durée : jusqu'à 10 min d'attente, 1 min d'observation.
 
 ### Clément : validations artistiques (hors tests de Cantin)
 
