@@ -1,0 +1,105 @@
+--!nocheck
+-- Banc poseauto, passe « dedans » (Cantin 18/12 : « c'était censé être dans le magasin qu'on puisse faire ça […] dans la
+-- safe zone, dans le couloir : tous les items se mettent dans mon magasin ») : vrais InventoryController et UnboxService
+-- (harnais de clicpose / a432). Boutique du harnais : Bounds 64 × 80 centré sur l'origine de la parcelle (demi-largeurs 32
+-- et 40). Attentes en littéraux.
+advance(1000)
+startServer()
+local ada = join("Ada", newProfile())
+local bob = join("Bob", newProfile())
+advance(1.5)
+buildInventoryUi(ada)
+buildHotbarUi(ada)
+startClient(ada)
+advance(1)
+local Inventory = clientModule("InventoryController")
+moduleScript(CONTROLLERS, "TutorialController", "stub/TutorialController")
+local Features = sharedModule("Config/Features", "client")
+local OUTSIDE = "Put your item down inside your own shop."
+local function count(name)
+	return #serverCalls(name)
+end
+local function aimVoid(at)
+	AIM_RAY = { Origin = at + Vector3.new(0, 50, 0), Direction = Vector3.new(0, 1, 0) }
+end
+local function click()
+	UserInputServiceStub.InputBegan:Fire({ UserInputType = "Enum.UserInputType.MouseButton1", KeyCode = "Enum.KeyCode.Unknown", Position = Vector3.new(MOUSE.X, MOUSE.Y, 0) }, false)
+	flush()
+	advance(0.6)
+end
+local function shopPoint(player, lx, lz) -- point de la parcelle de `player`, en coordonnées locales (x, z)
+	return refsOfShop(shopOf(player)).origin * Vector3.new(lx, 0.3, lz)
+end
+-- Client menteur : PlaceBox envoyé directement (point dans SA boutique), personnage ailleurs (côté serveur).
+local function liar(uid, standAt, label)
+	moveTo(ada, standAt + Vector3.new(0, 3, 0))
+	advance(0.05)
+	local told = #notifies(ada, OUTSIDE)
+	fireAs(ada, "PlaceBox", uid, shopPoint(ada, 0, 20))
+	flush()
+	advance(0.6)
+	check(dataOf(ada).Items[uid].Spot == nil and floorItemOf(ada, uid) == nil, `{label} : refus serveur, rien posé`)
+	check(#notifies(ada, OUTSIDE) == told + 1, `{label} : message habituel « {OUTSIDE} »`)
+end
+
+section("0. interrupteurs")
+check(Features.AutoFloorPlace == true and Features.AutoFloorPlaceDev == false, "AutoFloorPlace = true, Dev = false")
+check(shopOf(ada) ~= nil and shopOf(bob) ~= nil and shopOf(ada) ~= shopOf(bob), "(banc) Ada et Bob ont chacun leur boutique")
+
+section("1. dans sa boutique : posé (mode pose, clic dans le vide)")
+local u1 = bringItem(ada, "Z3_Smartphone", "Rare", 3)
+check(u1 ~= nil and dataOf(ada).Items[u1].AntiTheft == true and dataOf(ada).Items[u1].Spot == nil, "(banc) objet sous antivol dans l'inventaire")
+Inventory.StartPlacing(u1)
+local t1 = shopPoint(ada, 10, 20)
+standNear(ada, t1)
+aimVoid(t1)
+advance(0.2)
+local n = count("PlaceBox")
+click()
+check(count("PlaceBox") == n + 1, "1a clic : un PlaceBox")
+check(dataOf(ada).Items[u1].Spot ~= nil and floorItemOf(ada, u1) ~= nil, "1b posé au sol de sa boutique")
+
+section("2. dans sa boutique, point préféré hors boutique : posé quand même dans sa boutique (pose automatique active)")
+local u2 = bringItem(ada, "Z3_Smartphone", "Rare", 3)
+standNear(ada, shopPoint(ada, -10, 20))
+fireAs(ada, "PlaceBox", u2, CORRIDOR)
+flush()
+advance(0.6)
+local m2 = floorItemOf(ada, u2)
+check(dataOf(ada).Items[u2].Spot ~= nil and m2 ~= nil, "2a posé (le serveur choisit la place, pas findFloor qui refuserait)")
+check(m2 and refsOfShop(shopOf(ada)).origin:PointToObjectSpace(m2:GetPivot().Position).Z < 40, "2b posé à l'intérieur de sa boutique")
+
+section("3. ailleurs : refus serveur, rien posé (client menteur : point dans sa boutique)")
+local u3 = bringItem(ada, "Z3_Smartphone", "Rare", 3)
+liar(u3, shopPoint(ada, 0, 45), "3a zone safe, à 5 studs devant sa boutique")
+liar(u3, CORRIDOR, "3b couloir")
+liar(u3, shopPoint(bob, 0, 0), "3c dans la boutique de Bob")
+
+section("4. ailleurs, par le client : rien posé")
+Inventory.StartPlacing(u3)
+local safe = shopPoint(ada, 0, 45)
+moveTo(ada, safe + Vector3.new(0, 3, 0))
+aimVoid(safe)
+advance(0.2)
+n = count("PlaceBox")
+click()
+check(count("PlaceBox") == n and dataOf(ada).Items[u3].Spot == nil, "4a zone safe, visée dans le vide : rien envoyé (pas de pose automatique hors de sa boutique)")
+aimAt(shopPoint(ada, 0, 30))
+advance(0.2)
+click()
+check(dataOf(ada).Items[u3].Spot == nil and floorItemOf(ada, u3) == nil, "4b zone safe, visée au sol de sa boutique : rien posé")
+moveTo(ada, CORRIDOR)
+aimAt(shopPoint(ada, 0, 30))
+advance(0.2)
+click()
+check(dataOf(ada).Items[u3].Spot == nil, "4c couloir : rien posé")
+Inventory.StopPlacing()
+
+section("5. revenu dans sa boutique : posé")
+standNear(ada, shopPoint(ada, 0, -20))
+fireAs(ada, "PlaceBox", u3, shopPoint(ada, 0, -20))
+flush()
+advance(0.6)
+check(dataOf(ada).Items[u3].Spot ~= nil and floorItemOf(ada, u3) ~= nil, "5a posé")
+
+summary("banc poseauto dedans")

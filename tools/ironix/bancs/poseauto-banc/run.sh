@@ -3,6 +3,8 @@
 # du bas, et il y aura toujours de la place pour un item » ; Features.AutoFloorPlace / AutoFloorPlaceDev) : le vrai
 # src/shared/AutoFloorSpot.luau et le vrai src/shared/Config/Unbox.luau, chargés tels quels (loadstring), sur le gabarit
 # relevé dans la place (fixture.luau : les 6 parcelles réelles et la boutique complète). Attentes en littéraux (tests.luau).
+# Passe « dedans » (correctif du 18/12 : seulement dans sa boutique) : dedans.sh, jouée à la suite (vrais InventoryController
+# et UnboxService) ; MUTANT=garde ne joue qu'elle (garde retirée, doit rougir). Copie d'avant : run.sh.avant-dedans.
 # Passe coupée : poseauto-banc/coupe.sh (clicpose et etagepose sur une copie où AutoFloorPlace est coupé).
 # Mutants : MUTANT=occupe (objets déjà posés ignorés) ou MUTANT=presentoir (places des présentoirs ignorées) bash run.sh
 # <dépôt> joue le banc sur une copie du module ainsi cassée (il doit rougir).
@@ -25,6 +27,7 @@ MODULE="$TMP/AutoFloorSpot.luau"
 tr -d '\r' < "$SRC/shared/AutoFloorSpot.luau" > "$MODULE"
 case "${MUTANT:-}" in
 	"") ;;
+	garde) exec bash "$H/dedans.sh" "$ROOT" ;;
 	occupe)
 		perl -0pi -e 's/occ\[\(j - 1\) \* cols \+ i\] = 1/occ[(j - 1) * cols + i] = 0/' "$MODULE"
 		grep -qF "occ[(j - 1) * cols + i] = 0" "$MODULE" || { echo "$LABEL : mutant non appliqué : 0 vérification(s), 1 échec(s)"; exit 1; }
@@ -33,7 +36,7 @@ case "${MUTANT:-}" in
 		perl -0pi -e 's/if sy < params\.ClearHeight then/if false then/' "$MODULE"
 		grep -qF "if false then" "$MODULE" || { echo "$LABEL : mutant non appliqué : 0 vérification(s), 1 échec(s)"; exit 1; }
 		LABEL="$LABEL [MUTANT : présentoirs ignorés]" ;;
-	*) echo "$LABEL : MUTANT inconnu (occupe, presentoir) : 0 vérification(s), 1 échec(s)"; exit 1 ;;
+	*) echo "$LABEL : MUTANT inconnu (occupe, presentoir, garde) : 0 vérification(s), 1 échec(s)"; exit 1 ;;
 esac
 OUT="$TMP/poseauto.luau"
 {
@@ -75,6 +78,17 @@ if [ -z "$line" ]; then
 	exit 1
 fi
 if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR" | head -40 || true; fi
+c=$(printf '%s' "$line" | sed -E 's/^([0-9]+) vérif.*/\1/')
 f=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
-echo "$LABEL : $line"
+echo "  module : $line"
+if [ -z "${MUTANT:-}" ]; then
+	d=$(bash "$H/dedans.sh" "$ROOT" 2>&1)
+	printf '%s\n' "$d" | grep -E "ÉCHEC|ERREUR|arrêté" | head -40 || true
+	dl=$(printf '%s\n' "$d" | grep -oE "[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
+	if [ -z "$dl" ]; then dl="0 vérification(s), 1 échec(s)"; fi
+	echo "  dedans : $dl"
+	c=$((c + $(printf '%s' "$dl" | sed -E 's/^([0-9]+) vérif.*/\1/')))
+	f=$((f + $(printf '%s' "$dl" | sed -E 's/.*, ([0-9]+) échec.*/\1/')))
+fi
+echo "$LABEL : $c vérification(s), $f échec(s)"
 exit $((f > 0))
