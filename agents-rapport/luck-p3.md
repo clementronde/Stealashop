@@ -90,6 +90,11 @@ Chaque objet, le 0/4, la zone 6, les rayons et la caisse : dans le fichier.
 
 Catégorie « économie critique et achats » : une ouverture sans boost, une avec ×3 Luck sur le meilleur colis d'une zone (la vue « Odds » doit montrer Now ≠ After), une série de crochetage ratée puis réussie, une caisse exclusive sous boost, sur PC et téléphone. Les nombres eux-mêmes sont prouvés par le banc.
 
-## Résultats des bancs
+## Résultats des bancs (lanceur, commit `343550c7`, arbre `src` identique au commit)
 
-(complété à la fin du lancement : voir la réponse de l'agent)
+- Lancement `.lancements-bancs/20261218-150821-343550c7` : 31 scénarios, **SUCCES 23**, ECHEC_JEU 6, ERREUR_INFRA 2.
+- Verts : `luckp3` (305), `luckrecal`, `chancesvraies`, `oddsconform`, `oddsconformmut`, `odds2`, `robuxcrate`, `crochetfilm`, `v29qte`, `v29selection`, `freegift`, `l795`, `l797`, `evdecisions`, `l885`, `fvloot`, `v22partout`, `catalogue950`, `oddsfix`, `publicationpaires`, `firstheist`, `l811`, `ref1712v22`.
+- Rouges **à l'identique sur la base `e9d6bfc2`** (relancés sur un worktree de la base, mêmes comptes d'échecs) : `promesses` (4), `fullguard` (6), `v22fixes`, `crochetarbre`, `lotl1612` (1), `pc1712jeuA` (1). Seule différence : `pc1712jeuA` cite maintenant `LuckP3` en plus d'`UnboxAudio61` dans les interrupteurs où PROD et DEV diffèrent ; c'est l'exception voulue (DEV allumé, PROD en attente de Cantin), l'attente de ce banc sera à mettre à jour à la fusion.
+- ERREUR_INFRA : `lockpicktiming` et `lockpicktimingcoupe`, scripts absents du dépôt (sans rapport).
+- **Mutants** (`mutants.sh`, lancé directement) : 20 sur 20 rouges (D1 retiré ou inversé, références, coefficient, événement ignoré, plafond ×50 remis, boosts additionnés, K3 sans plafond de crans, ancienne règle de rayon, mutation tirée avec la Luck de rareté, plafond ×100 des mutations remis, vue sans crochetage, cote, exposant Rainbow, tirage toujours à 4/4, caisse saturée, caisse additive, mesure à valeur fixe, appareil non borné).
+- Un rouge que j'avais causé au premier passage (`freegift` : compte des lectures du cadeau dans `StoreHeistService`) est corrigé (lecture des boosts déplacée dans `OpenLuck.P3Boosts`).
