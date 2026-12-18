@@ -4732,6 +4732,11 @@ local Features = {
 	-- cachée sauf case éclairée, objet mis en main tout seul).
 	TutoHotbarOnSafe = true,
 	TutoHotbarOnSafeDev = true,
+	-- Cantin (18/12, des joueurs restent coincés sur le tapis) : tuto v7, sous RUN ON THE TREADMILL « THEN JUMP TO GET OFF », puis,
+	-- l'étape du tapis finie et le joueur encore dessus, la consigne « JUMP TO GET OFF THE TREADMILL » jusqu'à ce qu'il en sorte
+	-- (Config/Tutorial.V7, Shared/TutorialV4, TutorialV4Controller ; textes seulement, UI de Clément inchangée). false = comme avant.
+	TutoJumpHint = true,
+	TutoJumpHintDev = true,
 	-- Cantin 18/12 (« tant que la personne n'a pas passé l'étape de chargement, n'est pas arrivée à 100 %, on ne peut pas la
 	-- voler […] à partir du moment où c'est à 100 %, tout apparaît pour tout le monde ») : à l'arrivée d'un joueur, sa boutique
 	-- se charge côté serveur comme avant (profil, objets exposés, revenus) mais reste cachée et intouchable pour les autres :
