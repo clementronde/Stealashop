@@ -170,6 +170,13 @@
 --                      ouverte par OfflineController (DoubleButton d'UI_Offline) ; le reçu verse Offline.PaidMultiplier × les
 --                      gains hors ligne en attente (OfflineService.ClaimPaid) ; rien en attente : NotProcessedYet, rien donné
 --                      ni noté (MonetizationService.OfflineDouble.problem) ; reçus livrés même interrupteur coupé
+--   Cadeaux           Cantin 18/12 (Features.RobuxGift / RobuxGiftDev, Monetization.Gifts ; GiftService) : un produit développeur
+--                      « cadeau » par offre offrable (Sale.gift). Son reçu ne passe pas par processSale : MonetizationService.Gift
+--                      .receipt (posé par GiftService) le range d'abord dans la DataStore des cadeaux du destinataire, puis note
+--                      le PurchaseId chez l'acheteur ; le destinataire le reçoit par MonetizationService.Gift.grant (le don de
+--                      l'offre, comme un reçu) ou .grantPass. Gamepass offert : Monetization.GiftedPasses[clé] = true dans SON
+--                      profil, pour toujours ; hasPass le lit avant toute réponse de Roblox (un « pas possédé » de
+--                      UserOwnsGamePassAsync ne le retire jamais) : attribut Pass<Clé>, accroches et cache le voient tous
 -- M global des revenus (7.1) : (1 + Premium + les autres bonus en %) × ×2 Argent × boost ×2 argent.
 -- V0 : les bonus en % s'additionnent entre eux (DisplayService.GetIncomeBonus : Premium ici, l'index
 -- dans IndexService ; amis, groupe et VIP viendront de la même façon), les ×2 se multiplient
@@ -301,7 +308,8 @@ type CratePack = Monetization.CratePack
 -- 15/12 (L-911) : ad = la récompense de la pub du tapis (product : MonetizationService.AdReward.productOf).
 -- L-467 partie 1 : levelTier = numéro du palier « +1 LEVEL » du tapis acheté (product : MonetizationService.LevelSkip.productOf).
 -- Cantin 17/12 : offline = le ×2 des gains hors ligne (product : MonetizationService.OfflineDouble.productOf).
-type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer?, ad: boolean?, levelTier: number?, offline: boolean? }
+-- Cantin 18/12 (cadeaux) : gift = l'offre offerte par ce produit cadeau (product : gift.Product ; reçu : MonetizationService.Gift).
+type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer?, ad: boolean?, levelTier: number?, offline: boolean?, gift: Monetization.GiftOffer? }
 
 -- Ce que ce service sait d'un joueur présent.
 type State = {
@@ -501,6 +509,11 @@ end
 -- services) ; rien n'est vendu (ni carte, ni fenêtre d'achat, ni fin d'achat écoutée). Coupé : boutique coupée = aucun
 -- gamepass, comme avant. Les interrupteurs d'une offre (CashTiers, TrainingTiers, VIPPass) : Config/Monetization.
 MonetizationService.Decisions = { passKept = false }
+-- Cantin 18/12 (cadeaux, Features.RobuxGift) : ce que GiftService lit et pose ici (fonctions plus bas, « Cadeaux »).
+-- receipt : traitement du reçu d'un produit cadeau, posé par GiftService.Init ; nil (service absent) : reçu laissé à Roblox.
+MonetizationService.Gift = {
+	receipt = nil :: ((player: Player, offer: Monetization.GiftOffer, productId: number, purchaseId: string, spent: number?) -> Enum.ProductPurchaseDecision)?,
+}
 local luckKeep: any = { closed = false, store = nil, storeTried = false, warned = false }
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
 -- 29/11 (boucle à la demande) : branche le suivi des boosts s'il ne tourne pas (voir « Suivi des boosts », plus bas).
@@ -571,12 +584,18 @@ local function hasPass(player: Player, key: string): boolean
 	if not enabled and not MonetizationService.Decisions.passKept then
 		return false
 	end
+	-- Cantin 18/12 (cadeaux) : gamepass offert par un autre joueur, noté pour toujours dans le profil (GiftedPasses) : possédé,
+	-- quoi que Roblox réponde (il ne connaît pas ce cadeau : UserOwnsGamePassAsync dit « pas possédé »).
+	local monetization = monetizationOf(DataService.Get(player))
+	local gifted = if monetization then (monetization :: any).GiftedPasses else nil
+	if type(gifted) == "table" and gifted[key] == true then
+		return true
+	end
 	local state = states[player]
 	if state and state.known[key] then
 		return state.owned[key] == true
 	end
 	-- Roblox n'a pas encore répondu : la possession vue à la dernière session.
-	local monetization = monetizationOf(DataService.Get(player))
 	local cache = if monetization then (monetization :: any).Passes else nil
 	return type(cache) == "table" and cache[key] == true
 end
@@ -3449,6 +3468,16 @@ local function handleReceipt(receipt: { [string]: any }): Enum.ProductPurchaseDe
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
 	local spent = receipt.CurrencySpent -- 11/12 (Features.PromiseFixes) : RobuxDelivered
+	local gift = sale.gift
+	if gift ~= nil then
+		-- Cantin 18/12 (cadeaux) : le don va à un autre joueur, par GiftService (voir « Cadeaux »).
+		local handler = MonetizationService.Gift.receipt
+		if handler == nil then
+			warn(`[MonetizationService] reçu {purchaseId} : cadeau {sale.product.Key} sans GiftService : pas traité (NotProcessedYet)`)
+			return Enum.ProductPurchaseDecision.NotProcessedYet
+		end
+		return handler(player, gift, productId, purchaseId, if type(spent) == "number" then spent else nil)
+	end
 	return processSale(player, data, sale, productId, purchaseId, if type(spent) == "number" then spent else nil)
 end
 
@@ -3574,6 +3603,77 @@ local function acquirePass(player: Player, pass: Pass, why: string)
 	if not had then
 		onPassAcquired(player, pass)
 	end
+end
+
+-- Cadeaux (Cantin 18/12, Features.RobuxGift ; GiftService) -------------------------------------------------------------------
+-- Ce que GiftService demande pour le DESTINATAIRE d'un cadeau payé par un autre joueur. Rien ici ne note de PurchaseId ni
+-- ne lit de reçu : l'idempotence (une seule fois par PurchaseId) est tenue par GiftService. Tout est sans yield.
+
+-- Garde au plus Receipts.History achats dans Purchases de l'acheteur d'un cadeau, comme après un achat ordinaire.
+function MonetizationService.Gift.prunePurchases(purchases: { [string]: any }, keep: string)
+	prune(purchases, keep)
+end
+
+-- Le destinataire a-t-il déjà ce gamepass (acheté, offert ou vu possédé), ou un palier plus haut qui le rend inutile ?
+function MonetizationService.Gift.covered(player: Player, key: string): boolean
+	return MonetizationService.Gift.coveredBy(player, key) ~= nil
+end
+
+-- La clé du gamepass que le destinataire possède et qui rend `key` inutile (lui-même ou un palier plus haut), ou nil.
+function MonetizationService.Gift.coveredBy(player: Player, key: string): string?
+	return Monetization.GiftCoveredBy(key, function(other: string): boolean
+		return hasPass(player, other)
+	end)
+end
+
+-- Raison de ne pas donner maintenant l'offre `offer` à `player` (profil `data`), ou nil. Gamepass : profil sans Monetization ou
+-- joueur pas encore suivi ; produit : la même que pour un reçu du produit normal (cannotGrant).
+function MonetizationService.Gift.problem(player: Player, data: Data, offer: Monetization.GiftOffer): string?
+	if offer.Kind == "Pass" then
+		if Monetization.PassByKey[offer.Key] == nil then
+			return `gamepass {offer.Key} inconnu de Config/Monetization`
+		end
+		if monetizationOf(data) == nil or states[player] == nil then
+			return "profil sans Monetization ou joueur pas encore suivi"
+		end
+		return nil
+	end
+	local product = Monetization.ProductByKey[offer.Key]
+	if product == nil or not product.Ready then
+		return `produit {offer.Key} inconnu ou pas codé`
+	end
+	return cannotGrant(player, data, { product = product })
+end
+
+-- Donne l'offre `offer` à `player` : le gamepass pour toujours (GiftedPasses de son profil, puis la même suite qu'un achat :
+-- possession, attribut, effets à l'acquisition), ou le don du produit normal (grant). Renvoie le détail ; lève une erreur si
+-- le don échoue (GiftService le garde et le refait). À n'appeler qu'après Gift.problem == nil.
+function MonetizationService.Gift.grant(player: Player, data: Data, offer: Monetization.GiftOffer): string
+	if offer.Kind == "Pass" then
+		local pass = Monetization.PassByKey[offer.Key]
+		local monetization = monetizationOf(data)
+		local state = states[player]
+		if pass == nil or monetization == nil or state == nil then
+			error(`gamepass {offer.Key} : profil ou suivi absent`)
+		end
+		local raw = monetization :: any
+		if type(raw.GiftedPasses) ~= "table" then
+			raw.GiftedPasses = {}
+		end
+		local had = hasPass(player, pass.Key)
+		raw.GiftedPasses[pass.Key] = true -- d'abord : le cadeau est acquis, même si un effet de l'acquisition lève une erreur
+		state.bought[pass.Key] = true
+		setOwned(player, pass, true, "offert par un joueur")
+		if not had then
+			MonetizationService.Audit.after(`effets du gamepass offert {pass.Key}`, onPassAcquired, player, pass)
+		end
+		return `gamepass {pass.Key} offert, gardé dans le profil`
+	end
+	local product = Monetization.ProductByKey[offer.Key]
+	if product == nil then
+		error(`produit {offer.Key} inconnu`)
+	end
+	return grant(player, data, { product = product })
 end
 
 -- a274 (audit a272, H1) : PromptGamePassPurchaseFinished peut être déclenché par un client tricheur sans payer.
@@ -4034,6 +4134,11 @@ local function buildSales(crateOnly: boolean?): (number, number)
 		-- payé est toujours livré ; l'interrupteur ne décide que du bouton et de la fenêtre d'achat, côté client).
 		local offlineProduct = MonetizationService.OfflineDouble.productOf()
 		add(offlineProduct.Id, { product = offlineProduct, tier = nil, offline = true })
+		-- Cantin 18/12 (cadeaux) : un produit cadeau par offre offrable créé (Id ≠ 0), boutique allumée, interrupteur coupé
+		-- compris (un cadeau payé est toujours livré ; l'interrupteur ne décide que des boutons et de la fenêtre d'achat).
+		for _, offer in Monetization.Gifts.Offers do
+			add(offer.Id, { product = offer.Product, tier = nil, gift = offer })
+		end
 	end
 	-- 15/12 (L-911, Features.TreadmillAd) : récompense de la pub du tapis, boutique coupée comprise, seulement si AdRewardService
 	-- la propose sur ce serveur (Live) ; sinon pas enregistrée : son reçu répond NotProcessedYet (produit absent), comme avant.

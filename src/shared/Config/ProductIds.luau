@@ -204,6 +204,39 @@ local Dev: { [string]: number } = {
 	-- Créé le 17/12 au nom du groupe (DEV, tarification gérée coupée), renommé « Offline Cash x2 » à 49 R$ ; PROD dans
 	-- Config/Monetization (pas encore créé).
 	OfflineX2 = 3746924766, -- 49 R$
+	-- Cantin 18/12 (Features.RobuxGift ; Config/Monetization.Gifts) : produits « cadeau », un par offre offrable, clé
+	-- « Gift<clé de l'offre> », au prix de l'offre, nom « Gift: <nom de l'offre> ». Pas encore créés (au nom du groupe) :
+	-- 0 = bouton cadeau caché, rien vendu. PROD dans Config/Monetization (GIFT_PROD_IDS).
+	GiftDoubleCash = 0,
+	GiftDoubleTraining = 0,
+	GiftDoubleSpeed = 0,
+	GiftVIP = 0,
+	GiftAutoCollect = 0,
+	GiftFastOpen = 0,
+	GiftExtraStands = 0,
+	GiftTrainingTier8 = 0,
+	GiftTrainingTier16 = 0,
+	GiftTrainingTier32 = 0,
+	GiftTrainingTier64 = 0,
+	GiftCashTier4 = 0,
+	GiftCashTier8 = 0,
+	GiftCashTier16 = 0,
+	GiftCashTier32 = 0,
+	GiftCashTier64 = 0,
+	GiftCash10 = 0,
+	GiftCash30 = 0,
+	GiftCash60 = 0,
+	GiftCash180 = 0,
+	GiftCash300 = 0,
+	GiftCash720 = 0,
+	GiftSpeed10 = 0,
+	GiftSpeed30 = 0,
+	GiftSpeed60 = 0,
+	GiftSpeed180 = 0,
+	GiftSpeed480 = 0,
+	GiftCashX2 = 0,
+	GiftSpeedX2 = 0,
+	GiftLock10 = 0,
 }
 
 local function currentGameId(): number?

@@ -96,8 +96,11 @@ if V26 then
 		end
 	end
 	check(card("ServerLuck2") ~= nil, "ServerLuck2 : carte présente")
+	-- Cantin 18/12 (Features.RobuxGift, allumé dans le dépôt ; attente d'avant, « gardé » : tests.v26.boutique.luau.avant-cadeau) :
+	-- un bouton cadeau n'est montré que si son offre peut être offerte ; ici aucun produit cadeau n'est créé (Ids à 0) et
+	-- les gamepasses sont en Réserve : caché partout (banc cadeau : montré sur une offre offrable).
 	for _, key in { "Luck3", "Lock10", "CashX2", "VIP", "DoubleCash" } do
-		check(giftVisible(key) == "true", `{key} : GiftButton gardé ({giftVisible(key)})`)
+		check(giftVisible(key) == "false", `{key} : GiftButton caché sans cadeau possible ({giftVisible(key)})`)
 	end
 end
 
