@@ -4601,6 +4601,13 @@ local Features = {
 	-- section des objets) ; titre de colonne ColAfter / ColWhenActive caché sans sa colonne. false = comme avant.
 	OddsViewFix = true,
 	OddsViewFixDev = true,
+	-- Cantin 18/12 (« à peine sorti de l'animation, le vigile m'a déjà attrapé ») : pendant Guards.Stealth.FilmGrace s (1,5)
+	-- après la fin de son film d'ouverture, l'ouvreur n'est repéré par aucun vigile (jour : ni jauge, ni « ? », ni départ
+	-- parce qu'il le voit ; nuit : pas repéré) ; sortir du magasin avec l'objet pendant ce temps fait partir le vigile tout
+	-- de suite, comme d'habitude ; ensuite tout redevient normal. Autres joueurs inchangés. GuardService.SetCarryGrace
+	-- (grâce B), lu à chaque appel. false = comme avant.
+	GuardGraceAfterFilm = true,
+	GuardGraceAfterFilmDev = true,
 }
 
 export type Features = typeof(Features)
