@@ -4796,6 +4796,14 @@ local Features = {
 	AutoFloorPlace = true,
 	-- Cantin 18/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	AutoFloorPlaceDev = true,
+	-- Cantin (18/12 : « faire en priorité l'adaptation du jeu à la console, pour manette » ; check-up agents-rapport/console.md ;
+	-- Shared/Gamepad.SupportOn, avec Gamepad) : à la manette, toute fenêtre de Motion (fermeture de son contrôleur) et les
+	-- vues posées sur la boutique Robux (Config/Gamepad.Popups) reçoivent la sélection et se ferment par ButtonB ; onglets
+	-- cadres des récompenses choisis et validés par ButtonA ; crochetage « PRESS X » au lieu de « PRESS E ». false : comme
+	-- avant (clavier, souris et tactile ne changent jamais).
+	GamepadSupport = true,
+	-- Cantin 18/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GamepadSupportDev = true,
 }
 
 export type Features = typeof(Features)
