@@ -4574,6 +4574,16 @@ local Features = {
 	-- (dossier ShelfOpen/V29Avant), exactement.
 	UnboxV29Qte = true, -- 17/12 nuit : allumé aussi pour la PROD (plus de différence DEV / PROD ; le film V29 sort avec la prochaine publication)
 	UnboxV29QteDev = true,
+	-- Film V29, transitions et murs (Cantin 18/12, retour de Clément : « il faut ease in and ease out l'animation […] il faut
+	-- faire attention qu'entre l'item et la caméra il n'y ait pas de mur […] il faudra le cacher pour l'animation ») ;
+	-- ShelfOpen/FilmEaseWalls, lu au départ de chaque crochetage V29 et de chaque film V29 (ShelfOpen/CinemaV29Scene) :
+	-- caméra du joueur → caméra du film (crochetage V29, ou film sans crochetage) et caméra du film → caméra du joueur (fin
+	-- normale du film) en fondu Sine InOut de 0,35 s au lieu d'une coupe ; ce qui cache le colis ou l'objet à la caméra (murs,
+	-- plafond, pièces de la map) caché chez ce client (UI/LocalHide) pendant le crochetage, le film et le retour, puis remis
+	-- exactement (fin, annulation, mort, départ). Joueur, objet, colis, ouvriers et débris de la casse jamais cachés ; meubles :
+	-- toujours Reveal/HideShelves. Durées, instants et sons du film inchangés. false = coupes sèches et murs visibles, comme avant.
+	FilmEaseWalls = true,
+	FilmEaseWallsDev = true,
 }
 
 export type Features = typeof(Features)
