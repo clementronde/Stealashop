@@ -113,6 +113,9 @@ export type Context = {
 	v7: boolean?,
 	lockpick: boolean?,
 	lockpickKey: string?,
+	-- Cantin (18/12, Features.TutoHotbarOnSafe) : la barre du bas est montrée ; dans sa boutique, toucher l'objet dans la barre
+	-- (CLICK / TAP YOUR ITEM BELOW, flèche sur sa case) avant PLACE IT ON THE FLOOR, plus de mise en main automatique.
+	tapItem: boolean?,
 }
 
 export type Guide = {
@@ -722,6 +725,14 @@ local function v7Bring(ctx: Context): Guide
 		g.Demo = "Steps"
 		return g
 	end
+	-- Cantin (18/12, Features.TutoHotbarOnSafe) : l'objet n'est plus mis en main tout seul : d'abord sa case dans la barre du bas.
+	if ctx.tapItem and not ctx.placing and ctx.slotKey ~= nil then
+		local template = V7.TapItem[ctx.input] or V7.TapItem.Touch
+		local g = v7Guide("SelectItem", TutorialV4.Fill(template, { key = ctx.slotKey }))
+		g.Gui = "Item"
+		g.Demo = if idleAid(ctx) then demoFor(ctx.input, false) else nil
+		return g
+	end
 	local g = v7Guide("PlaceFloor", T7.PlaceFloor)
 	if ctx.placing then
 		g.Demo = if idleAid(ctx) or not ctx.marks then demoFor(ctx.input, false) else nil
@@ -880,6 +891,16 @@ local function resolveV7(ctx: Context): Guide?
 		return v7Buy(ctx)
 	end
 	return nil
+end
+
+-- Cantin (18/12, Features.TutoHotbarOnSafe) : la barre du bas montrée pendant le tuto v7 : dès que l'objet du premier braquage est
+-- rangé en zone safe (étape 4, plus porté, indice PlaceFloorItem), puis jusqu'à la fin (seen : déjà montrée depuis le début du
+-- tuto ; à partir de l'étape 5, l'objet a forcément été ramené). Jamais avant, jamais hors tuto (étape 0).
+function TutorialV4.V7SafeBar(step: number, hint: string?, carrying: boolean, seen: boolean): boolean
+	if step <= 0 then
+		return false
+	end
+	return seen or step >= 5 or (step == 4 and not carrying and hint == "PlaceFloorItem")
 end
 
 -- L-934 (5) : rang de la consigne dans l'ordre du tuto v7 ; nil : pas de coche (indices de nuit, clé inconnue).
