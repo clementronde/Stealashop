@@ -660,9 +660,8 @@ local function openView(): boolean
 			then PRESS_TEXT_TOUCH
 			else PRESS_TEXT_KEYS
 		-- Cantin 18/12 (Features.GamepadSupport) : « PRESS X » à la manette (LockpickSkin.PadText) ; coupé : comme avant.
-		local okPad, pad = pcall(function(): any
-			return if Skin and type(Skin.PadText) == "function" then Skin.PadText() else nil
-		end)
+		local padText: any = if Skin then Skin.PadText else nil
+		local okPad, pad = pcall(padText) -- absent (arbre d'un banc) : pcall rend false
 		if okPad and type(pad) == "string" then
 			button.Text = pad
 		end

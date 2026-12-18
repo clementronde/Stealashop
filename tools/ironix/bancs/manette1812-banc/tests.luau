@@ -522,7 +522,7 @@ liveOn.GamepadSupport = true
 -- 8. Sources : branchements réels
 check(has("client/Controllers/UI/Motion.luau", "function Motion.HasCloser(gui: ScreenGui): boolean\n\treturn closers[gui] ~= nil"), "UI/Motion.HasCloser lit les fermetures de SetCloser")
 check(has("client/Controllers/RewardsController.luau", "Gamepad.Clickable(element :: GuiObject, handler)"), "RewardsController : onglets cadres passés à Gamepad.Clickable")
-check(has("client/Controllers/LockpickController.luau", "Skin.PadText()"), "LockpickController : version grise « PRESS X » à la manette")
+check(has("client/Controllers/LockpickController.luau", "Skin.PadText else nil"), "LockpickController : version grise « PRESS X » à la manette")
 check(has("client/Controllers/LockpickController.luau", "Enum.KeyCode.E, Enum.KeyCode.ButtonX"), "crochetage : ButtonX lié (le texte dit le bon bouton)")
 
 print(`banc manette1812 : {checks} vérification(s), {fails} échec(s)`)

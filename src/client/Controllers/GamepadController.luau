@@ -264,12 +264,15 @@ local function onPadInput(input: InputObject, _processed: boolean): boolean
 		return false
 	end
 	local selected = GuiService.SelectedObject
-	local handler = if selected and not selected:IsA("GuiButton") and shown(selected) then Gamepad.ClickHandler(selected) else nil
-	if handler == nil then
+	if selected == nil or selected:IsA("GuiButton") or not shown(selected) then
 		return false
 	end
-	handler()
-	return true
+	local handler = Gamepad.ClickHandler(selected)
+	if handler then
+		handler()
+		return true
+	end
+	return false
 end
 
 function GamepadController.Update()
