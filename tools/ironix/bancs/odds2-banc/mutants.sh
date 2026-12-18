@@ -52,5 +52,5 @@ for i in "${!names[@]}"; do
 	fi
 	rm -rf "$TMP"
 done
-echo "mutants odds2 : ${#names[@]} mutant(s), $bad non vu(s)"
+echo "mutants odds2 (chaque mutant doit rougir) : ${#names[@]} vérification(s), $bad échec(s)"
 exit $((bad > 0))
