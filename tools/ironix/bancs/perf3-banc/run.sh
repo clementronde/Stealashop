@@ -103,8 +103,8 @@ for PASS in ${P3_PASSES:-on off mutant}; do
 	VALUE=$([ "$PASS" = "off" ] && echo false || echo true)
 	perl -pi -e "s/^(\\t)(CarryVisualOutside|CarryVisualOutsideDev|ItemRainClientFall|ItemRainClientFallDev) = (true|false),/\${1}\${2} = $VALUE,/" "$F"
 	if [ "$PASS" = "mutant" ]; then
-		perl -pi -e 's/^\tif visualOutside\(\) then$/\tif false then/' "$COPY/server/Services/CarryService.luau"
-		perl -pi -e 's/^\tif LiveFeatures\.On\("ItemRainClientFall"\) then$/\tif false then/' "$COPY/server/Services/ItemRainService.luau"
+		perl -pi -e 's/^\tif visualOutside\(\) then(\r?)$/\tif false then$1/' "$COPY/server/Services/CarryService.luau"
+		perl -pi -e 's/^\tif LiveFeatures\.On\("ItemRainClientFall"\) then(\r?)$/\tif false then$1/' "$COPY/server/Services/ItemRainService.luau"
 		f0=$failed; t0=$total; LAST_FAILS=0
 		partPortage "on" "$COPY" >/dev/null 2>&1
 		partPluie "on" "$COPY" >/dev/null 2>&1
