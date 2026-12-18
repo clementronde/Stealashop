@@ -132,6 +132,12 @@ local function finishOn(): boolean
 	return switchOn("EventPillsV4Finish")
 end
 
+-- L-851, 18/12 (Features.EventPillsFix851 / …Dev) : bulle du repli lisible, et repli remplacé par l'écran de Clément dès qu'il
+-- arrive dans PlayerGui. Coupé : comme avant.
+local function fix851On(): boolean
+	return switchOn("EventPillsFix851")
+end
+
 local function finite(value: any): number?
 	return if type(value) == "number" and value == value and value > -math.huge and value < math.huge then value else nil
 end
@@ -509,11 +515,32 @@ local function findF2R(): (any?, any?, any?)
 	return found[1], found[2], found[3]
 end
 
+local removeRibbon: (key: string, fade: boolean) -> ()
+
 local function ensureGui(): boolean
-	if gui ~= nil and gui.Parent ~= nil then
-		return true
-	end
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	if gui ~= nil and gui.Parent ~= nil then
+		-- L-851 : le premier boost (un bonus permanent dès l'arrivée) construit l'écran avant que StarterGui soit copié dans
+		-- PlayerGui ; le repli restait alors toute la partie. Dès que l'écran de Clément est là et complet, le repli est
+		-- retiré (rubans et pastilles ; `known` gardé : pas de ruban rejoué) et l'écran refait en clone.
+		if f2rMode or not fix851On() or playerGui == nil or playerGui:FindFirstChild("UI_EventPills_F2R") == nil then
+			return true
+		end
+		if not EventPillsController.F2ROn() or findF2R() == nil then
+			return true
+		end
+		openKey = nil
+		openToken += 1
+		for key in table.clone(ribbons) do
+			removeRibbon(key, false)
+		end
+		for _, ui in pills do
+			ui.Frame:Destroy()
+		end
+		table.clear(pills)
+		gui:Destroy()
+		gui = nil
+	end
 	if playerGui == nil then
 		return false
 	end
@@ -690,6 +717,7 @@ local function buildPill(entry: Entry): PillUi
 		return ui
 	end
 	local text = if small() then 16 else 22
+	local fix = fix851On()
 	local frame = make("Frame", { Name = `Pill_{entry.Key}`, BackgroundTransparency = 1, Size = UDim2.fromScale(0, 1), ZIndex = 2 }, pillsFrame)
 	-- Largeur 0 + FitWithinMaxSize (le défaut) donnait une pastille de 0 × 0, invisible (Play du 15/12).
 	make("UIAspectRatioConstraint", { AspectRatio = 1, DominantAxis = Enum.DominantAxis.Height, AspectType = Enum.AspectType.ScaleWithParentSize }, frame)
@@ -723,8 +751,9 @@ local function buildPill(entry: Entry): PillUi
 		BackgroundTransparency = 0.05,
 		AnchorPoint = Vector2.new(1, 1),
 		Position = UDim2.new(1, 0, 0, -6),
-		Size = UDim2.fromOffset(0, 0),
-		AutomaticSize = Enum.AutomaticSize.XY,
+		-- L-851 (correctif de Clément, 18/12) : largeur 0 + AutomaticSize XY + retour à la ligne coupait les mots (« LUC »).
+		Size = if fix then UDim2.fromOffset(if small() then 224 else 280, 0) else UDim2.fromOffset(0, 0),
+		AutomaticSize = if fix then Enum.AutomaticSize.Y else Enum.AutomaticSize.XY,
 		ZIndex = 10,
 	}, frame)
 	make("UICorner", { CornerRadius = UDim.new(0, 3) }, bubble)
@@ -739,11 +768,16 @@ local function buildPill(entry: Entry): PillUi
 			LayoutOrder = order,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
-			Size = UDim2.fromOffset(0, 0),
-			AutomaticSize = Enum.AutomaticSize.XY,
+			-- L-851 : trois lignes pour l'effet, une pour le titre et une pour le temps.
+			Size = if fix then UDim2.new(1, 0, 0, (if order == 2 then 3 else 1) * text + 4) else UDim2.fromOffset(0, 0),
+			AutomaticSize = if fix then Enum.AutomaticSize.None else Enum.AutomaticSize.XY,
 			ZIndex = 10,
 		}, bubble)
 		styleText(label, text, hex, 2)
+		if fix then
+			label.TextScaled = true
+			make("UITextSizeConstraint", { MinTextSize = 10, MaxTextSize = text }, label)
+		end
 		return label
 	end
 	local ui: PillUi = {
@@ -778,7 +812,7 @@ local function buildPill(entry: Entry): PillUi
 	return ui
 end
 
-local function removeRibbon(key: string, fade: boolean)
+function removeRibbon(key: string, fade: boolean)
 	local label = ribbons[key]
 	ribbons[key] = nil
 	local at = table.find(ribbonKeys, key)
@@ -1042,6 +1076,20 @@ function EventPillsController.Start()
 	pcall(function()
 		Players.LocalPlayer:GetAttributeChangedSignal("PaidRandomItems"):Connect(onChanged)
 	end)
+	-- L-851 : l'écran de Clément arrive après le premier boost (copie de StarterGui) : il remplace le repli tout de suite
+	-- (ensureGui), sans attendre le tour suivant ; un instant plus tard, le temps que ses enfants arrivent.
+	if fix851On() then
+		pcall(function()
+			local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+			if playerGui then
+				playerGui.ChildAdded:Connect(function(child: Instance)
+					if child.Name == "UI_EventPills_F2R" then
+						task.delay(0.1, onChanged)
+					end
+				end)
+			end
+		end)
+	end
 	onChanged()
 end
 

@@ -48,6 +48,8 @@ chk "Features : EventPillsF2R allumé en PROD (alignement du 17/12 tard)" shared
 chk "Features : EventPillsF2RDev allumé" shared/Config/Features.luau 'EventPillsF2RDev = true,'
 chk "Pastilles : cherche l'écran F2R complet" client/Controllers/EventPillsController.luau 'local function findF2R'
 chk "Pastilles : clone la pastille de Clément" client/Controllers/EventPillsController.luau 'pillTemplate:Clone()'
+chk "Features : EventPillsFix851 allumé (L-851, 18/12)" shared/Config/Features.luau 'EventPillsFix851 = true,'
+chk "Features : EventPillsFix851Dev allumé" shared/Config/Features.luau 'EventPillsFix851Dev = true,'
 chk "Pastilles : clone le ruban de Clément" client/Controllers/EventPillsController.luau 'ribbonTemplate:Clone()'
 tests_ok=$(printf '%s\n' "$line" | sed -E "s/^$NAME : ([0-9]+) vérification\(s\), ([0-9]+) échec\(s\)$/\1 \2/")
 c=${tests_ok% *}
