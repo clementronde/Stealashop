@@ -4706,6 +4706,19 @@ local Features = {
 	-- Config/Monetization). Banc : tools/ironix/bancs/oddsconform-banc. false = comme avant.
 	OddsConform = true,
 	OddsConformDev = true,
+	-- Cantin 18/12 (refonte de la Luck, proposition P3 ; étude docs/claude/notes/luck-1812/SYNTHESE.md ; Shared/LuckP3,
+	-- Config/LuckP3) : Luck déterministe des colis de rayon de magasin PNJ, sans ×N tiré au hasard. Luck d'une ouverture =
+	-- coefficient du crochetage (rareté 60 à 100 %, poids 80 à 100 %, mutations 36 à 100 % selon les réussites ; sans la
+	-- compétence : aucune réussite) × total des boosts (Config/LuckP3.CombineBoosts) ; toutes les réussites sans boost =
+	-- l'équilibrage d'avant le crochetage. La Luck réduit aussi les raretés sous le colis, fait monter les mutations d'effet
+	-- par exposants (Config/LuckP3.ServerMutationRule) et les rayons sous Server Luck suivent la règle par cran
+	-- (OpenLuck.ShelfOdds). Vue des chances (Shared/ChanceDetails) et cote « 1 IN N » (Shared/ItemOdds) par les mêmes
+	-- fonctions. Caisse exclusive, roue, camions, fourgon, Fortune Tower, colis offerts, tuto : inchangés. Change la valeur
+	-- d'offres vendues (×3 Luck, ×2 Luck, Server Luck) : ÉTEINT PARTOUT, DEV compris (exception voulue à DEV = PROD), jusqu'à
+	-- l'accord de Cantin (deux arbitrages en cours) et un test humain. Banc : tools/ironix/bancs/luckp3-banc. false = le
+	-- tirage publié, exactement.
+	LuckP3 = false,
+	LuckP3Dev = false,
 	-- Cantin 18/12 : un joueur qui porte un objet qu'il est en train de voler ne monte pas sur le tapis en passant à côté
 	-- (TrainingService.start). false = comme avant.
 	NoTreadmillWhileStealing = true,

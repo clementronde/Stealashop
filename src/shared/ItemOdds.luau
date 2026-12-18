@@ -15,6 +15,11 @@
 -- Ni le bonus de chance du serveur (ServerLuck, Robux) ni un contenu imposé (tuto) n'y entrent. Un objet TutorialOnly
 -- (que nul tirage ne donne) ou d'une rareté sans zone (Divine) n'a pas de chance : nil.
 --
+-- Luck P3 (Cantin 18/12 ; Features.LuckP3 / LuckP3Dev, éteints ; Shared/LuckP3) : allumé, plus de ×N tiré : la cote est
+-- la chance EXACTE de l'objet au tirage de référence (toutes les réussites au crochetage, aucun boost : Luck relative ×1),
+-- par les fonctions du tirage (LuckP3.ContentWeights, LuckP3.WeightLuck, LuckP3.EffectChances). Elle reste la cote de
+-- l'objet, la même pour tous ses exemplaires, pas celle du joueur qui l'ouvre.
+--
 -- API :
 --   ItemOdds.Chance(itemId, mutation?) -> number?   probabilité entre 0 et 1, nil si inconnue ou nulle
 --   ItemOdds.OneIn(itemId, mutation?) -> number?    1 / Chance, arrondi lisible (Formulas.UnboxOdds), nil sinon
@@ -35,6 +40,16 @@ local GROUPED_UNTIL = 1e15
 local MIN_ONE_IN = 2
 
 local ItemOdds = {}
+
+-- Luck P3 : Shared/LuckP3 si l'interrupteur est allumé, sinon nil (module absent d'un faux arbre : nil aussi).
+local function p3Rule(): any
+	local ok, rule = pcall(function(): any
+		local module = script.Parent:FindFirstChild("LuckP3")
+		local found: any = if module ~= nil then (require :: any)(module) else nil
+		return if type(found) == "table" and found.On() == true then found else nil
+	end)
+	return if ok then rule else nil
+end
 
 local function poolOf(item: Items.Item, zone: number): { Items.Item }?
 	local all = Items.AllZones[item.Rarity]
@@ -93,6 +108,14 @@ function ItemOdds.Chance(itemId: string, mutation: any): number?
 	local effect = if clean and clean.Effect then Mutations.EffectById[clean.Effect] else nil
 	local effectChance = if effect then effect.Chance / 100 else 1 - familyTotal(Mutations.Effects) / 100
 	local lucks: { ShelfOpen.LuckEntry } = if ShelfOpen.Reveal.TableLuck then ShelfOpen.LuckTable else { { Luck = 1, Weight = 1 } }
+	local p3 = p3Rule()
+	if p3 ~= nil then
+		-- Une seule issue, à la Luck relative ×1 : `Luck` ci-dessous devient la Luck de poids de référence.
+		lucks = { { Luck = p3.WeightLuck(1), Weight = 1 } }
+		local chances, none = p3.EffectChances(1)
+		local index = if effect then table.find(Mutations.Effects, effect) else nil
+		effectChance = (if index then chances[index] else none) / 100
+	end
 	local luckTotal, sum = 0, 0
 	for _, entry in lucks do
 		local luckWeight = math.max(entry.Weight, 0)
@@ -100,7 +123,7 @@ function ItemOdds.Chance(itemId: string, mutation: any): number?
 		local boxTotal, rarityChance = 0, 0
 		for boxRarity, percent in boxOdds do
 			boxTotal += percent
-			local weights = ShelfBoxes.ContentWeights(boxRarity, luck, zone)
+			local weights = if p3 ~= nil then p3.ContentWeights(boxRarity, 1, zone) else ShelfBoxes.ContentWeights(boxRarity, luck, zone)
 			if weights and (weights[item.Rarity] or 0) > 0 then
 				local total = 0
 				for _, weight in weights do
