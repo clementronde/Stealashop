@@ -1116,6 +1116,9 @@ local Monetization = {
 	-- (le colis serait prêt avant la fin de l'achat).
 	OpenNow = {
 		MinRemaining = 10,
+		-- Cantin 18/12 (Features.OpenNowPriceSync) : secondes de tolérance du serveur au passage d'un palier à l'autre
+		-- (heure serveur estimée par le client, rafraîchissement de l'étiquette) ; LockedSkipTierOffered.
+		SyncMargin = 1,
 	},
 
 	-- Vague 72 (a247, L-216 point 8) : chance du serveur (produits ServerLuck2, 4 et 8 ; MonetizationService).
@@ -1306,6 +1309,25 @@ function Monetization.LockedSkipTier(remaining: number): OpenNowTier?
 	end
 	local tier = Monetization.OpenNowTier(remaining)
 	return if tier and tier.Id ~= 0 then tier else nil
+end
+
+-- Cantin 18/12 : Features.OpenNowPriceSync (partout) ou OpenNowPriceSyncDev (jeu DEV, TEST, LAB), lus à chaque appel.
+function Monetization.OpenNowPriceSyncOn(): boolean
+	local features = Features :: any
+	return features.OpenNowPriceSync == true or (features.OpenNowPriceSyncDev == true and ProductIds.IsDev == true)
+end
+
+-- Cantin 18/12 : le palier que la fenêtre d'achat ouvre (serveur) pour un objet qui attend encore `remaining` s. Allumé
+-- (OpenNowPriceSyncOn) : le moins cher des paliers de `remaining` et de `remaining - OpenNow.SyncMargin`, pour qu'un client
+-- dont l'heure serveur estimée avance un peu (étiquette déjà passée au palier d'en dessous) ne paie jamais plus que
+-- l'étiquette ; coupé : LockedSkipTier(remaining), comme avant.
+function Monetization.LockedSkipTierOffered(remaining: number): OpenNowTier?
+	local tier = Monetization.LockedSkipTier(remaining)
+	if tier == nil or not Monetization.OpenNowPriceSyncOn() then
+		return tier
+	end
+	local early = Monetization.LockedSkipTier(remaining - Monetization.OpenNow.SyncMargin)
+	return if early and early.Price < tier.Price then early else tier
 end
 
 -- Cantin 17/12 : ×2 des gains hors ligne allumé ? Features.OfflineX2 (partout) ou OfflineX2Dev (jeu DEV, TEST, LAB), lus à

@@ -4727,6 +4727,14 @@ local Features = {
 	-- est à moins de LockTrap.ExitMargin studs de Bounds, retour compris).
 	LockExitNoReentry = true,
 	LockExitNoReentryDev = true,
+	-- Cantin 18/12 (PROD : étiquette « ⏣ 19 », fenêtre à 39 R$) : le prix affiché est celui que la fenêtre ouvre. Le serveur
+	-- (MonetizationService.offerLockedSkip) prend le palier le moins cher de son temps restant et de ce temps moins
+	-- Monetization.OpenNow.SyncMargin (le client peut compter l'heure serveur un peu en avance) : jamais plus cher que l'étiquette.
+	-- L'étiquette d'un objet porté et celle d'un BB_AntiTheft sans palier calculé ne montrent jamais le texte posé par Clément.
+	-- false = exactement comme avant.
+	OpenNowPriceSync = true,
+	-- Cantin 18/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	OpenNowPriceSyncDev = true,
 }
 
 export type Features = typeof(Features)
