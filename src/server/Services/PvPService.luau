@@ -1092,6 +1092,28 @@ local function rebuildGate(_windowId: string, model: Model?): boolean
 	return noIntruder(model)
 end
 
+-- Cantin (18/12, Features.TheftAlertLeavesTreadmill) : toute alerte ACTIVE envoyée à la victime la sort du tapis (comme un saut),
+-- puis la batte arrive côté client. Lu à chaque alerte ; TrainingService et LiveFeatures chargés à l'usage (bancs sans eux : rien).
+local function fireActiveAlert(victim: Player, thief: Player, itemId: string?)
+	pcall(function()
+		local TheftAlertLeave = require(Shared.TheftAlertLeave)
+		local LiveFeatures: any = (require :: any)(Shared.LiveFeatures)
+		local TrainingService: any = (require :: any)((script.Parent :: any).TrainingService)
+		TheftAlertLeave.Apply(victim, true, {
+			On = function(): boolean
+				return LiveFeatures.On("TheftAlertLeavesTreadmill") == true
+			end,
+			IsTraining = function(v: any): boolean
+				return TrainingService.IsTraining(v) == true
+			end,
+			Stop = function(v: any)
+				TrainingService.Stop(v)
+			end,
+		})
+	end)
+	Net.Server.TheftAlert:Fire(victim, true, thief, itemId)
+end
+
 -- Alerte d'intrusion (voir l'en-tête) ---------------------------------------------------------------------
 
 -- Intrus de la boutique `shop` de `victim` maintenant (ordre de Players:GetPlayers).
@@ -1127,7 +1149,7 @@ end
 local function reannounce(victim: Player, list: { Player })
 	Net.Server.TheftAlert:Fire(victim, false)
 	for _, player in list do
-		Net.Server.TheftAlert:Fire(victim, true, player, nil)
+		fireActiveAlert(victim, player, nil)
 	end
 	local ongoing: { Theft } = {}
 	for _, theft in thefts do
@@ -1139,7 +1161,7 @@ local function reannounce(victim: Player, list: { Player })
 		return a.StartedAt < b.StartedAt
 	end)
 	for _, theft in ongoing do
-		Net.Server.TheftAlert:Fire(victim, true, theft.Thief, theft.ItemId)
+		fireActiveAlert(victim, theft.Thief, theft.ItemId)
 	end
 end
 
@@ -1245,7 +1267,7 @@ local function intrusionStep()
 			reannounce(victim, kept)
 		else
 			for _, player in added do
-				Net.Server.TheftAlert:Fire(victim, true, player, nil)
+				fireActiveAlert(victim, player, nil)
 			end
 		end
 		for _, player in added do
@@ -1551,7 +1573,7 @@ local function onCarryStarted(player: Player, payload: any)
 	theft.From = root.Position -- contrôle du dépôt depuis la reprise
 	thefts[player] = theft
 	local name = itemName(theft.ItemId)
-	Net.Server.TheftAlert:Fire(victim, true, player, theft.ItemId)
+	fireActiveAlert(victim, player, theft.ItemId)
 	notify(victim, string.format(MESSAGES.Stealing, player.DisplayName, name), "Alert")
 	notify(player, string.format(MESSAGES.Grabbed, name), "Info")
 	log(`{player.Name} ramasse au sol {theft.ItemId} ({theft.Uid}) de {victim.Name} : il en devient le voleur`)
@@ -2052,7 +2074,7 @@ beginTheft = function(
 	end
 	local name = itemName(def.Id)
 	if victim then
-		Net.Server.TheftAlert:Fire(victim, true, thief, def.Id)
+		fireActiveAlert(victim, thief, def.Id)
 		notify(victim, string.format(MESSAGES.Stealing, thief.DisplayName, name), "Alert")
 	end
 	notify(thief, string.format(MESSAGES.Grabbed, name), "Info")
