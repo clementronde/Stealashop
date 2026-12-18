@@ -1,0 +1,22 @@
+DEV Edit 131580149465482, 18 décembre, origin/main 1c5d94a9. Hors fiche INCOMPLET, aucune exécution Play. v2796 annoncée par save_place, historique confirmé par HistoriqueAdmin.png.
+Seule intervention enregistrée, sous UI_AnnounceChat.Root.Line.Content.TextCol, UIScale AdminTextScale de 0,75. Retour ServerStorage.MapBackups.2026-12-18_Avant_HoverAdmin18.
+AdminAnnouncementController affecte les chaînes AuthorLabel, MessageLabel et Root.FitScale. L’avatar est inchangé. Annonces.jpg montre la copie avant puis après, puis les bulles F2R d’origine, textes de démonstration. Mesures de chaque largeur, avant puis après, message AbsoluteSize, TextBounds, TextFits, taille avatar, taille et TextFits de la bulle, position dans le cadre de comparaison.
+667 247, 44 247, 44 true 60, 60 170, 82 true 361.086609, 725.147583
+667 182, 32 182, 32 true 60, 60 170, 82 true 25.0866394, 237.147614
+844 300, 54 300, 54 true 73.8170319, 73.8170319 181.958374, 84.356781 true 505.983276, 880.335205
+844 225, 40 225, 40 true 73.8170319, 73.8170319 181.958374, 84.356781 true 505.983276, 880.335205
+1366 493, 90 493, 90 true 122.878563, 122.878563 287.074829, 130.345215 true 863.456238, 1248.86768
+1366 365, 66 365, 66 true 122.878563, 122.878563 287.074829, 130.345215 true 458.456299, 160.867554
+1920 665, 122 665, 122 true 168, 168 288.960022, 131.169998 true 1398.21655, 1625.32996
+1920 504, 92 504, 92 true 168, 168 288.960022, 131.169998 true 1398.21655, 1625.32996
+OK ADMIN StarterGui.UI_AnnounceChat.Root.Line.Content.TextCol.AdminTextScale 0.75 []
+
+UI_EventPills_F2R.Pills.Pill_Abuse_Luck est le seul gabarit éligible. Sa Bubble reste inchangée. Le repli généré EventPillsController lignes 719–750 reproduit la coupe de la capture. Sur clones uniquement, 52 px de largeur et LUC au lieu de LUCK. Repli.jpg montre la correction 224/280 sur libellé court. RepliLong.jpg et RepliOffset.jpg montrent la limite d’AutomaticSize XY et Y sur les textes longs. RepliFinal.jpg montre la variante ci-dessous. Le code de jeu n’a pas été modifié.
+Bubble.Size=UDim2.fromOffset(if small() then 224 else 280,0), AutomaticSize=Enum.AutomaticSize.Y.
+Trois labels Size=UDim2.new(1,0,0,(order==2 and 3 or 1)*text+4), AutomaticSize=None.
+Après styleText, appliquer TextWrapped=true puis TextScaled=true et un UITextSizeConstraint (MinTextSize=10, MaxTextSize=text).
+Hauteurs et largeurs mesurées, TextFits des trois labels, taille et TextBounds de la ligne du milieu. Le préfixe 1920 est un repère de la routine de capture. Les quatre cas sont texte 16 avant/après, puis 22 avant/après.
+1920 52, 64 false false false 35, 16 35, 16
+1920 224, 108 true true true 208, 52 207, 48
+1920 49, 82 false false false 32, 22 32, 22
+1920 280, 138 true true true 264, 70 263, 66

@@ -1,0 +1,322 @@
+DEV 131580149465482 • 18 décembre 2026 • Console974
+Édition seule. Versions renvoyées par save_place, historique contrôlé séparément par la direction. Le jeton est rendu à 18 h 18. Aucun Play ni publication.
+Les images montrent des candidats ou des états simulés en Edit, avec chiffres de démonstration. La direction reprend la liaison. Contrôle L-945 sur Rewards, révision 153c068d. Contrôle manuel INCOMPLET sur les éléments hors fiche.
+
+v2778 HUD, onglets Rewards et navigation. v2783 focus blanc 3 px sur fond sombre 5, UI_StarterPack et UI_Poll. La croix du pack utilise NoThanksButton. Prix et heure laissés au contrôleur. Vérifier le retour B et la fermeture du vote avec Ironix. PackTVB.jpg remplace PackTV.jpg. v2784 remplace le sondage pleine page par les quatre carrés centrés en haut, PollHautMobileB.jpg et PollHautTV.jpg.
+v2779 zone, BannerMobile.jpg. v2780 panneau de nom PlotDoor.NameSign.LabelGui_Front.OwnerName vide, PlotSignRemoved actif lors du relevé, écriture réactivée ensuite par Ironix selon L-969. v2781 verrou provisoire remplacé en v2785 par LOCK rouge au fond et texte BillboardGui dans LockButton.Timer.Label. HaloFond.jpg. Aucun obstacle 7/7 hormis volumes globaux Bounds et DepositZone. v2787 échelle au gabarit Floor_2, pivots, truss et collisions inchangés. EchelleFace.jpg et EchelleHaut.jpg.
+v2788 panneaux couchés remplacés en v2789 par StoreReqSign debout largeur 7,36, hauteur 6,4 pied inclus. v2793 position finale des 12 ReqSignPoint côté opposé de la porte, à 17 de l’axe des vitrines. Distance à l’axe de la vitre 12, 15 pour NavireNord. Volumes de 8,4 × 6,35 × 2,4 vides. Flat absent, BB_WindowHP et BB_StoreInfo intacts. PNJFace.jpg, PNJOblique.jpg, PNJNavire.jpg, PNJNord.jpg.
+v2791 panneaux joueur 36 DisplayUpgradePoint. Panneau5.jpg et Panneau35.jpg. ForSlot 8 seul décalé de 4,7 vers entrée, voir Etape8.jpg. À recentrer après correction de la réutilisation de la case 8 pour la vente de l’étage. Les machines extérieures et StageUpgradePoint n'ont pas changé.
+v2792 HUD TopLeftRow, PCIconesFinal.jpg. Icônes mesurées 51 × 51, bouton visible 66 × 66 à partir de 1280. Mesures avant puis après, mêmes cadres. Les téléphones 667, 750 et 844 restent à moins d’un demi-pixel des dimensions d’origine. Interpolation par largeur, tablettes également affectées. FollowTopbarInset intact. Essais de manette, écran tactile, tailles HUD utilisateur et animations en jeu à confirmer.
+Chaque version possède un retour dans ServerStorage.MapBackups, noms consignés au journal Studio. Ne pas rejouer une pose sur le jeu déjà modifié.
+
+post974
+667 RobuxShopButton 15.3549957, 112.598396 62.132, 19.2823448 18, 7 true
+667 DisplayedButton 607.409729, 134.5 44.2352943, 48 36, 10 true
+667 RewardsButton 119.999992, -51.1330032 30.0200005, 44
+667 DailyTab 509.530212, 44.8304367 49.6174316, 44.4202995 43, 18 true
+667 PlaytimeTab 509.530212, 91.5901794 49.6174316, 44.4202995 52, 12 true
+667 GiftTab 509.530212, 138.339478 49.6174316, 44.4202995 50, 12 true
+750 RobuxShopButton 20.75, 114.729599 63.3080063, 19.6473122 18, 7 true
+750 DisplayedButton 685.014771, 137.5 44.2352943, 48 36, 10 true
+750 RewardsButton 119.999992, -50.227005 30.0200005, 44
+750 DailyTab 554.362, 45.697876 50.5565605, 44.4202995 43, 18 true
+750 PlaytimeTab 554.362, 92.4576111 50.5565605, 44.4202995 52, 12 true
+750 GiftTab 554.362, 139.206924 50.5565605, 44.4202995 50, 12 true
+1920 RobuxShopButton 96.7999954, 363.045227 200.255997, 62.1484108 56, 24 true
+1920 DisplayedButton 1733.56604, 462.368866 89.6338577, 97.2622757 76, 22 true
+1920 RewardsButton 120, 55.321991 44, 44
+1920 DailyTab 1350.00122, 260.375702 109.929214, 66.0644608 63, 27 true
+1920 PlaytimeTab 1350.00122, 330.993713 109.929214, 66.0644608 111, 27 true
+1920 GiftTab 1350.00122, 401.596008 109.929214, 66.0644608 107, 27 true
+
+check974
+[Contrôle] place 131580149465482 (attendue 131580149465482), version ouverte 2750 ; contrat 153c068d ; profil candidat
+[Contrôle] NON_MESURE version enregistrée de la place : l'historique des versions ne se lit pas d'ici (à relever dans Studio, Historique des versions)
+[Contrôle] INFO contrat de la place : porte des fiches
+[Contrôle] profil candidat : OK (100 cible(s), 314 mesure(s))
+[Contrôle] NON_MESURE EDIT L-945 | UI_Rewards | attendu : clic réel sur ClaimButton | observé : non mesuré en Edit | responsable : — | preuve : Play : T-889 (parcours récompenses)
+[Contrôle] NON_MESURE EDIT L-945 | UI_Rewards | attendu : rendu et ombres | observé : non mesuré en Edit | responsable : — | preuve : Play : T-889 (parcours récompenses)
+[Contrôle] NON_MESURE EDIT L-945 | UI_Rewards | attendu : téléphone (taille des cases) | observé : non mesuré en Edit | responsable : — | preuve : Play : T-889 (parcours récompenses)
+[Contrôle] NON_MESURE EDIT L-945 | UI_Rewards | attendu : transitions du tableau des états (Play T-889) | observé : non mesuré en Edit | responsable : — | preuve : Play : T-889 (parcours récompenses)
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.List.Template.RewardIcon | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.List.Template : aucun descendant RewardIcon
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Fill | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Fill
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_1.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_1
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_2.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_2
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_3.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_3
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_4.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_4
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_5.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_5
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_6.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_6
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_7.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_7
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.LikeCard.Hint | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.LikeCard : aucun descendant Hint
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.LikeCard.LikedLabel | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.LikeCard : aucun descendant LikedLabel
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.LikeCard.Check | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.LikeCard : aucun descendant Check
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.GroupCard.JoinedLabel | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.GroupCard : aucun descendant JoinedLabel
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.GroupCard.Check | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.GroupCard : aucun descendant Check
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.ClaimedPill | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage : aucun descendant ClaimedPill
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.ClaimFx | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage : aucun descendant ClaimFx
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.Progress | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day1.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day2.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day3.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day4.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day5.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeeklyClaimButton | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeeklyClaimButton.ClaimLabel | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.DailyPage.DailyClaimButton.ClaimedGradient | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.DailyPage.DailyClaimButton : aucun descendant ClaimedGradient
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeeklyClaimButton.ClaimedGradient | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] bilan : OK ; INCOMPLET 0, ECART 0, A_POSER 0, PISTE 0, NON_MESURE 4, INFO 27
+[Contrôle] FIN OK
+
+post968
+667 424.77002, 123.121742 PREHISTORIC VALLEY 357, 36 true Speed 170M 136, 25 true Strength 10K 178, 30 true true 30.2602463, 30.2602463 30.2602463, 30.2602463
+667 424.77002, 123.121742 JAPAN 111, 36 true Speed 3.2Qa 137, 24 true Strength 320K 179, 27 true true 30.2602463, 30.2602463 30.2602463, 30.2602463
+844 479.640015, 139.026093 PREHISTORIC VALLEY 405, 41 true Speed 170M 156, 29 true Strength 10K 195, 33 true true 34.169136, 34.169136 34.169136, 34.169136
+844 479.640015, 139.026093 JAPAN 127, 41 true Speed 3.2Qa 154, 27 true Strength 320K 198, 30 true true 34.169136, 34.169136 34.169136, 34.169136
+1920 780, 226.08696 PREHISTORIC VALLEY 453, 46 true Speed 170M 177, 33 true Strength 10K 195, 33 true true 55.5665245, 55.5665245 55.5665245, 55.5665245
+1920 780, 226.08696 JAPAN 142, 46 true Speed 3.2Qa 187, 33 true Strength 320K 217, 33 true true 55.5665245, 55.5665245 55.5665245, 55.5665245
+
+post969
+PLOT_Shop NameSign 0, 18.899999618530273, -40.70000076293945 16, 4.599999904632568, 0.4000000059604645
+PLOT_Shop_01 NameSign 0, 18.90000343322754, -40.70001220703125 16, 4.599999904632568, 0.4000000059604645
+PLOT_Shop_02 NameSign 0, 18.90000343322754, -40.700008392333984 16, 4.599999904632568, 0.4000000059604645
+PLOT_Shop_03 NameSign -0.000003814697265625, 18.90000343322754, -40.69999694824219 16, 4.599999904632568, 0.4000000059604645
+PLOT_Shop_04 NameSign 0.000003814697265625, 18.90000343322754, -40.69999694824219 16, 4.599999904632568, 0.4000000059604645
+PLOT_Shop_05 NameSign 0, 18.90000343322754, -40.700008392333984 16, 4.599999904632568, 0.4000000059604645
+PLOT_Shop_06 NameSign 0, 18.90000343322754, -40.70001220703125 16, 4.599999904632568, 0.4000000059604645
+ServerStorage.MapBackups.2026-12-18_Avant_Facade969 OK
+
+post973
+PLOT_Shop LockButton -5.5, 0.5699999928474426, -36.25 0.3400000035762787, 4.860000133514404, 4.860000133514404
+PLOT_Shop_01 LockButton -5.5, 0.5699999928474426, -36.25 0.3400000035762787, 4.860000133514404, 4.860000133514404
+PLOT_Shop_02 LockButton -5.500000953674316, 0.5699999928474426, -36.249996185302734 0.3400000035762787, 4.860000133514404, 4.860000133514404
+PLOT_Shop_03 LockButton -5.5, 0.5699999928474426, -36.25 0.3400000035762787, 4.860000133514404, 4.860000133514404
+PLOT_Shop_04 LockButton -5.5, 0.5699999928474426, -36.25 0.3400000035762787, 4.860000133514404, 4.860000133514404
+PLOT_Shop_05 LockButton -5.500000953674316, 0.5699999928474426, -36.249996185302734 0.3400000035762787, 4.860000133514404, 4.860000133514404
+PLOT_Shop_06 LockButton -5.5, 0.5699999928474426, -36.25 0.3400000035762787, 4.860000133514404, 4.860000133514404
+ServerStorage.MapBackups.2026-12-18_Avant_Sol973 OK
+
+sPost
+UI_StarterPack 667 4 600.299988, 130.731995
+NoThanksButton 583.650024, 54.1340027 60, 60
+Timer Ends in 00:59:59 116, 15 true
+BuyButton 507.780304, 152.23822 114.250893, 55.916275
+Amount 99 50, 45 true
+UI_Poll 667 4 448.5, 301.46698
+CloseButton 504.162872, 5.35477257 44.617115, 44.617115
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 402, 38 true
+ChoiceButton1 109.25, 105.14035 448.5, 44.3156471
+ChoiceButton2 109.25, 156.992661 448.5, 44.3156471
+ChoiceButton3 109.25, 208.844986 448.5, 44.3156471
+ChoiceButton4 109.25, 260.697296 448.5, 44.3156471
+UI_Poll 667 2 448.5, 301.46698
+CloseButton 504.162872, 5.35477257 44.617115, 44.617115
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 402, 38 true
+ChoiceButton1 109.25, 105.14035 448.5, 44.3156471
+ChoiceButton2 109.25, 156.992661 448.5, 44.3156471
+UI_StarterPack 844 4 759.599976, 165.423996
+NoThanksButton 751.799988, 44.288002 60, 60
+Timer Ends in 00:59:59 152, 20 true
+BuyButton 642.528564, 154.892151 144.569336, 70.7546234
+Amount 99 63, 57 true
+UI_Poll 844 4 537, 315.731995
+CloseButton 633.031677, 5.60814667 46.7283363, 46.7283363
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 495, 40 true
+ChoiceButton1 153.5, 110.115448 537, 46.4126015
+ChoiceButton2 153.5, 164.421341 537, 46.4126015
+ChoiceButton3 153.5, 218.727249 537, 46.4126015
+ChoiceButton4 153.5, 273.033142 537, 46.4126015
+UI_Poll 844 2 537, 315.731995
+CloseButton 633.031677, 5.60814667 46.7283363, 46.7283363
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 495, 40 true
+ChoiceButton1 153.5, 110.115448 537, 46.4126015
+ChoiceButton2 153.5, 164.421341 537, 46.4126015
+UI_StarterPack 1920 4 952, 207
+NoThanksButton 1386, 368.5 60, 60
+Timer Ends in 00:59:59 188, 25 true
+BuyButton 1235.3147, 494.094971 180.929382, 88.5498352
+Amount 99 78, 71 true
+UI_Poll 1920 4 860, 534
+CloseButton 1293.76807, 239.727997 79.0319977, 79.0319977
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 800, 56 true
+ChoiceButton1 530, 416.481995 860, 78.4980011
+ChoiceButton2 530, 508.330048 860, 78.4980011
+ChoiceButton3 530, 600.177979 860, 78.4980011
+ChoiceButton4 530, 692.026001 860, 78.4980011
+UI_Poll 1920 2 860, 534
+CloseButton 1293.76807, 239.727997 79.0319977, 79.0319977
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 800, 56 true
+ChoiceButton1 530, 416.481995 860, 78.4980011
+ChoiceButton2 530, 508.330048 860, 78.4980011
+
+sReport
+[Contrôle] place 131580149465482 (attendue 131580149465482), version ouverte 2750 ; contrat 153c068d ; profil candidat
+[Contrôle] NON_MESURE version enregistrée de la place : l'historique des versions ne se lit pas d'ici (à relever dans Studio, Historique des versions)
+[Contrôle] INFO contrat de la place : porte des fiches
+[Contrôle] profil candidat : OK (100 cible(s), 314 mesure(s))
+[Contrôle] NON_MESURE EDIT L-945 | UI_Rewards | attendu : clic réel sur ClaimButton | observé : non mesuré en Edit | responsable : — | preuve : Play : T-889 (parcours récompenses)
+[Contrôle] NON_MESURE EDIT L-945 | UI_Rewards | attendu : rendu et ombres | observé : non mesuré en Edit | responsable : — | preuve : Play : T-889 (parcours récompenses)
+[Contrôle] NON_MESURE EDIT L-945 | UI_Rewards | attendu : téléphone (taille des cases) | observé : non mesuré en Edit | responsable : — | preuve : Play : T-889 (parcours récompenses)
+[Contrôle] NON_MESURE EDIT L-945 | UI_Rewards | attendu : transitions du tableau des états (Play T-889) | observé : non mesuré en Edit | responsable : — | preuve : Play : T-889 (parcours récompenses)
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.List.Template.RewardIcon | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.List.Template : aucun descendant RewardIcon
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Fill | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Fill
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_1.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_1
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_2.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_2
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_3.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_3
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_4.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_4
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_5.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_5
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_6.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_6
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.PlaytimePage.Progress.Track.Marker_7.ClaimedBadge | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.PlaytimePage.Progress.Track : aucun descendant Marker_7
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.LikeCard.Hint | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.LikeCard : aucun descendant Hint
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.LikeCard.LikedLabel | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.LikeCard : aucun descendant LikedLabel
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.LikeCard.Check | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.LikeCard : aucun descendant Check
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.GroupCard.JoinedLabel | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.GroupCard : aucun descendant JoinedLabel
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.GroupCard.Check | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage.GroupCard : aucun descendant Check
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.ClaimedPill | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage : aucun descendant ClaimedPill
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.GiftPage.ClaimFx | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.GiftPage : aucun descendant ClaimFx
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.Progress | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day1.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day2.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day3.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day4.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeekDays.Day5.Done | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeeklyClaimButton | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeeklyClaimButton.ClaimLabel | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.DailyPage.DailyClaimButton.ClaimedGradient | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards.Root.Window.DailyPage.DailyClaimButton : aucun descendant ClaimedGradient
+[Contrôle] INFO FACULTATIF_ABSENT L-945 | UI_Rewards.WeeklyChest.WeeklyClaimButton.ClaimedGradient | attendu : facultatif | observé : absent | responsable : Clément | preuve : Voler un magasin [DEV].StarterGui.UI_Rewards : aucun descendant WeeklyChest
+[Contrôle] bilan : OK ; INCOMPLET 0, ECART 0, A_POSER 0, PISTE 0, NON_MESURE 4, INFO 27
+[Contrôle] FIN OK
+
+pollpost
+UI_Poll 667 2 330.09198, 117.889999
+CloseButton 455.866333, 1.09404945 44, 44
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 201, 18 true
+ChoiceButton1 253.240448, 45.6110382 76.62854, 76.6284943
+ChoiceButton2 337.131012, 45.6110382 76.62854, 76.6284943
+UI_Poll 667 4 330.09198, 117.889999
+CloseButton 455.866333, 1.09404945 44, 44
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 201, 18 true
+ChoiceButton1 169.349884, 45.6110382 76.62854, 76.6284943
+ChoiceButton2 253.240448, 45.6110382 76.62854, 76.6284943
+ChoiceButton3 337.131012, 45.6110382 76.62854, 76.6284943
+ChoiceButton4 421.021576, 45.6110382 76.62854, 76.6284943
+UI_Poll 844 2 337.231995, 120.440002
+CloseButton 547.964905, 1.46380043 44, 44
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 221, 20 true
+ChoiceButton1 340.004395, 46.4678421 78.2860489, 78.2859955
+ChoiceButton2 425.709534, 46.4678421 78.2860489, 78.2859955
+UI_Poll 844 4 337.231995, 120.440002
+CloseButton 547.964905, 1.46380043 44, 44
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 221, 20 true
+ChoiceButton1 254.299271, 46.4678421 78.2860489, 78.2859955
+ChoiceButton2 340.004395, 46.4678421 78.2860489, 78.2859955
+ChoiceButton3 425.709564, 46.4678421 78.2860489, 78.2859955
+ChoiceButton4 511.414703, 46.4678421 78.2860489, 78.2859955
+UI_Poll 1920 2 665.671997, 237.740005
+CloseButton 1234.25684, 9.85138893 61.2418251, 61.2418251
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 422, 40 true
+ChoiceButton1 798.146484, 85.8806381 154.531097, 154.530991
+ChoiceButton2 967.322327, 85.8806381 154.531097, 154.530991
+UI_Poll 1920 4 665.671997, 237.740005
+CloseButton 1234.25684, 9.85138893 61.2418251, 61.2418251
+QuestionLabel Which of these rewards should we give everyone for the next community challenge? 422, 40 true
+ChoiceButton1 628.970642, 85.8806381 154.531097, 154.530991
+ChoiceButton2 798.146545, 85.8806381 154.531097, 154.530991
+ChoiceButton3 967.322327, 85.8806381 154.531097, 154.530991
+ChoiceButton4 1136.49829, 85.8806381 154.531097, 154.530991
+
+postRear
+PLOT_Shop -6.099999904632568, 0.5699999928474426, 2.25 BillboardGui LOCK
+PLOT_Shop_01 -6.099998474121094, 0.5699999928474426, 2.25 BillboardGui LOCK
+PLOT_Shop_02 -6.100005149841309, 0.5699999928474426, 2.249997138977051 BillboardGui LOCK
+PLOT_Shop_03 -6.099998474121094, 0.5699999928474426, 2.25 BillboardGui LOCK
+PLOT_Shop_04 -6.099998474121094, 0.5699999928474426, 2.25 BillboardGui LOCK
+PLOT_Shop_05 -6.100005149841309, 0.5699999928474426, 2.249997138977051 BillboardGui LOCK
+PLOT_Shop_06 -6.099998474121094, 0.5699999928474426, 2.25 BillboardGui LOCK
+
+postE
+ClimbTruss_2 1, 12.2999945, 5.6000061, 1, 0, 0, 0, 1, 0, 0, 0, 1 2, 24.00001335144043, 2
+ClimbTruss -1, 12.2999945, 5.6000061, 1, 0, 0, 0, 1, 0, 0, 0, 1 2, 24.00001335144043, 2
+OK Echelle 17
+
+postUp
+STORE_Z1_Kiosque 95.28001403808594, 0.019999980926513672, -59.024993896484375 -0, -0, 1 0
+STORE_Z1_Superette 95.27999877929688, 0.019999980926513672, 59.025001525878906 -0, -0, -1 0
+STORE_Z2_NavireSud 248.66062927246094, 0.019999980926513672, -57.23699951171875 -0, -0, 1 0
+STORE_Z2_NavireNord 248.66064453125, 0.019999980926513672, 57.23699951171875 -0, -0, -1 0
+STORE_Z3_MagasinNord 441.70001220703125, 0.11499977111816406, 59.025001525878906 -0, -0, -1 0.09499989449977875
+STORE_Z3_MagasinSud 440.1089782714844, 0.11500167846679688, -58.07000732421875 -0, -0, 1 0.09499989449977875
+STORE_Z4_MammothMart 654.2000122070312, 0.019999980926513672, 59.025001525878906 -0, -0, -1 0
+STORE_Z4_RexCo 654.2000122070312, 0.019999980926513672, -59.025001525878906 -0, -0, 1 0
+STORE_Z6_Sparte 1124.5174560546875, 0.20000006258487701, -59.025001525878906 -0, -0, 1 0.18000006675720215
+STORE_Z6_Olympus 1124.5174560546875, 0.20000006258487701, 59.025001525878906 -0, -0, -1 0.18000006675720215
+STORE_Z5_Lab51 881.7000122070312, 0.20000006258487701, -59.025001525878906 -0, -0, 1 0.18000006675720215
+STORE_Z5_UfoMart 881.7000122070312, 0.20000006258487701, 59.025001525878906 -0, -0, -1 0.18000006675720215
+OK PNJ DEBOUT 12 7.360000133514404, 6.400000095367432, 1.4399999380111694
+
+postSigns
+6 24, 0.33000001311302185, -13 -0.8637789487838745, -0, -0.5038710832595825
+34 24, 23.700000762939453, -23 -0.6782801151275635, -0, 0.7348034381866455
+38 24, 23.700000762939453, -3 -0.9701426029205322, -0, 0.24253565073013306
+36 24, 23.700000762939453, -13 -0.8320503234863281, -0, 0.5547001957893372
+32 24, 23.700000762939453, -33 -0.5547001957893372, -0, 0.8320502638816833
+8 24, 0.33000001311302185, -7.699999809265137 -0.8637789487838745, -0, -0.5038710832595825
+7 -24, 0.33000001311302185, -3 0.8637789487838745, -0, -0.5038710832595825
+35 -24, 23.700000762939453, -13 0.8320503234863281, -0, 0.5547001957893372
+33 -24, 23.700000762939453, -23 0.6782801151275635, -0, 0.7348034381866455
+5 -24, 0.33000001311302185, -13 0.8637789487838745, -0, -0.5038710832595825
+31 -24, 23.700000762939453, -33 0.5547001957893372, -0, 0.8320502638816833
+37 -24, 23.700000762939453, -3 0.9701426029205322, -0, 0.24253565073013306
+OK PLAYER 36
+
+rowMetrics
+667 158, 44 30.0200005, 44 23.1972733, 23.181818 3.41136169, 9.72729492 7.999988555908203 0
+667 158, 44 30, 44 23.181818, 23.181818 3.40908813, 9.72729492 8 0
+750 158, 44 30.0200005, 44 23.1972733, 23.181818 3.41136169, 9.72729492 7.999988555908203 0
+750 158, 44 30, 44 23.181818, 23.181818 3.40908813, 9.72729492 8 0
+844 165.960007, 44 31.5324001, 44 24.3659458, 23.181818 3.58322906, 9.72729492 7.999994277954102 0
+844 165.52002, 44 31.2076035, 44 24.1149654, 23.181818 3.54631805, 9.72727203 7.999992370605469 0
+1024 182.160004, 44 34.6104012, 44 26.7444, 23.181818 3.93299866, 9.72729492 8.000011444091797 0
+1024 224.920013, 44 46.3546028, 59.728405 35.8194656, 35.3355865 5.26757812, 11.1571045 8.000011444091797 0
+1280 205.200012, 44 38.9880028, 44 30.1270924, 23.181818 4.43045807, 9.72729492 7.999973297119141 0
+1280 302, 44 66, 80 51, 51 7.5, 13 8 0
+1366 212.940002, 44 40.4585991, 44 31.2634621, 23.181818 4.5975647, 9.72729492 7.999988555908203 0
+1366 302, 44 66, 80 51, 51 7.5, 13 8 0
+1440 219.600006, 44 41.723999, 44 32.241272, 23.181818 4.74136353, 9.72729492 8 0
+1440 302, 44 66, 80 51, 51 7.5, 13 8 0
+1920 232, 44 44, 44 34, 23.181818 5, 9.72727966 8 0
+1920 302, 44 66, 80 51, 51 7.5, 13 8 0
+
+postRow
+RewardsButton 30, 44 23.181818, 23.181818
+InviteButton 30, 44 23.181818, 23.181818
+SettingsButton 30, 44 23.181818, 23.181818
+OK HUD
+
+postShift
+STORE_Z1_Kiosque Street [] -29,-29,-30,-30,-29,-28,-32,-28,-29,-27,-30
+STORE_Z1_Superette Street [] 28,29,29,26,27,27,28,28,31,29,28
+STORE_Z2_NavireSud Sable_Plateau [] 30
+STORE_Z2_NavireNord Sable_Plateau [] -31
+STORE_Z3_MagasinNord Neige_Route_05_6 [] 29
+STORE_Z3_MagasinSud Neige_Route_05_1 [] 29
+STORE_Z4_MammothMart Terre_Chaussee [] 29
+STORE_Z4_RexCo Terre_Chaussee [] 29
+STORE_Z6_Sparte Dalle_Sol [] 29
+STORE_Z6_Olympus Dalle_Sol [] 29
+STORE_Z5_Lab51 Dalle_Sol [] 29
+STORE_Z5_UfoMart Dalle_Sol [] 29
+STORE_Z1_Kiosque 101.28001403808594, 0.019999980926513672, -52.524993896484375 5.5 12
+STORE_Z1_Superette 67.27999877929688, 0.019999980926513672, 52.525001525878906 5.5 12
+STORE_Z2_NavireSud 220.66062927246094, 0.019999980926513672, -52.237003326416016 7 11.999996185302734
+STORE_Z2_NavireNord 254.66064453125, 0.019999980926513672, 49.23699951171875 7 15
+STORE_Z3_MagasinNord 413.70001220703125, 0.11499977111816406, 52.525001525878906 5.5 12
+STORE_Z3_MagasinSud 412.1089782714844, 0.11500167846679688, -51.57000732421875 5.5 12
+STORE_Z4_MammothMart 626.2000122070312, 0.019999980926513672, 52.525001525878906 5.5 12
+STORE_Z4_RexCo 626.2000122070312, 0.019999980926513672, -52.525001525878906 5.5 12
+STORE_Z6_Sparte 1096.5174560546875, 0.20000006258487701, -52.525001525878906 5.5 12
+STORE_Z6_Olympus 1096.5174560546875, 0.20000006258487701, 52.525001525878906 5.5 12
+STORE_Z5_Lab51 853.7000122070312, 0.20000006258487701, -52.525001525878906 5.5 12
+STORE_Z5_UfoMart 853.7000122070312, 0.20000006258487701, 52.525001525878906 5.5 12
+OK FINAL 12
