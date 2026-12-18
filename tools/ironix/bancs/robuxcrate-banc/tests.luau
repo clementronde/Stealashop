@@ -227,4 +227,29 @@ local epic = (seen[ITEMS[1].Id] or 0) + (seen[ITEMS[2].Id] or 0)
 check(epic / total > 0.5 and epic / total < 0.7, `Épiques (60 %) : {math.floor(epic / total * 1000) / 10} %`)
 check((seen[ITEMS[6].Id] or 0) / total < 0.04, `Golden Planet (1 %) : {math.floor((seen[ITEMS[6].Id] or 0) / total * 1000) / 10} %`)
 
+-- Cantin 18/12 (Features.CrateLuck) : la caisse tire avec la chance actuelle de l'acheteur. Ici un cadeau du groupe ×3
+-- (attributs GiftLuck / GiftLuckEndsAt, que rien d'autre n'écrit dans ce banc) : à ×3 les deux Épiques tombent à 0 % et les
+-- autres cases font 62,5 / 25 / 10 / 2,5 % (attentes du banc odds2, calculées à part). Régression vue : don qui ignore la
+-- chance affichée (Épiques tirés), ou caisse qui ne donne plus son compte d'objets.
+if sharedModule("Config/Features").CrateLuck == true then
+	section("chance du joueur (CrateLuck) : à ×3, plus aucun Épique, le compte d'objets reste juste")
+	local gus = join("Gus", newProfile8(), 87)
+	advance(2)
+	gus:SetAttribute("GiftLuck", 3)
+	gus:SetAttribute("GiftLuckEndsAt", math.huge)
+	for index = 1, 30 do
+		decision(receipt(gus, 8303, `G-{index}`))
+	end
+	local gusSeen, gusTotal = {}, 0
+	for _, entry in (exclusivesIn(dataOf(gus).Items)) do
+		gusSeen[entry.Id] = (gusSeen[entry.Id] or 0) + 1
+		gusTotal += 1
+	end
+	check(gusTotal == 300, `300 tirages à ×3 ({gusTotal})`)
+	check((gusSeen[ITEMS[1].Id] or 0) == 0 and (gusSeen[ITEMS[2].Id] or 0) == 0, `aucun Épique à ×3 (Disco Ball {gusSeen[ITEMS[1].Id] or 0}, Golden Gramophone {gusSeen[ITEMS[2].Id] or 0})`)
+	local rocket = (gusSeen[ITEMS[3].Id] or 0) / math.max(gusTotal, 1)
+	check(rocket > 0.5 and rocket < 0.75, `Golden Rocket (62,5 % à ×3) : {math.floor(rocket * 1000) / 10} %`)
+	-- Sans chance (Fay, plus haut) : les Épiques restent à 60 %, vérifié dans la section des tirages.
+end
+
 summary("scénario on")

@@ -141,7 +141,10 @@ local AdminTarget = loadNode(cfg.AdminTarget)
 local SkillTree = loadNode(cfg.SkillTree)
 print("  3. vue « Détails des chances » contre le tirage du serveur (100 000 tirages par cas)")
 check(OpenLuck.V2 == true and OpenLuck.Additive == true, `modèle de chance du 13/12 : V2 et additif (V2 {tostring(OpenLuck.V2)}, additif {tostring(OpenLuck.Additive)})`)
-check(ShelfOpen.Reveal.TableLuck == true and ShelfOpen.Reveal.EventLuck == false, "Config du 13/12 : Reveal.TableLuck vrai, Reveal.EventLuck faux (sinon : refaire les attentes)")
+-- 18/12 (odds2) : attentes refaites pour la Config du 18/12, calculées à part (tools/ironix/bancs/odds2-banc/attentes.py :
+-- zone 4, caisse Rare, Server ×2 + ×3 Luck = ×5 additif, BoxLuck sans effet depuis le crochetage (L-941), bonus d'événement
+-- rallumé par LuckRushEffect : Reveal.EventLuck vrai, donc LiveEventShelfLuck compte et AdminAbuseShelfLuck seul ne compte plus).
+check(ShelfOpen.Reveal.TableLuck == true and ShelfOpen.Reveal.EventLuck == true, "Config du 18/12 : Reveal.TableLuck vrai, Reveal.EventLuck vrai (sinon : refaire les attentes)")
 check(AdminAbuse.LuckAttribute == "AdminAbuseShelfLuck" and AdminTarget.LuckAttribute == "AdminMegaLuck", "attributs AdminAbuseShelfLuck (Workspace) et AdminMegaLuck (joueur)")
 
 local src = SOURCES[HEIST]
@@ -228,13 +231,14 @@ end
 
 math.randomseed(1312)
 -- A. Témoin : ni admin abuse ni méga tirage (la vue était déjà juste ici).
-case("A sans admin abuse", 4, "Rare", { ServerLuck = 2 }, nil, 6.6, 7.4)
+case("A sans admin abuse", 4, "Rare", { ServerLuck = 2 }, nil, 5.0, 5.75) -- calcul à part : 5,373 %
 -- B. Admin abuse Luck ×2 (événement en cours, bonus des événements coupé dans la cinématique) : le défaut de l'audit.
 --    LiveEventShelfLuck = 4 en même temps : la vue ne doit pas le prendre (Reveal.EventLuck coupé).
-local partsB = case("B admin abuse ×2", 4, "Rare", { ServerLuck = 2, AdminAbuseShelfLuck = 2, LiveEventShelfLuck = 4 }, nil, 12.1, 12.9)
-check(partsB ~= nil and partsB.Event == 2, `B : PartsOf.Event = 2, la luck de l'admin abuse (lu : {tostring(partsB and partsB.Event)})`)
+--    18/12 : Reveal.EventLuck vrai : c'est LiveEventShelfLuck (×4, qui comprend déjà le boost de l'admin abuse) qui compte.
+local partsB = case("B admin abuse ×2", 4, "Rare", { ServerLuck = 2, AdminAbuseShelfLuck = 2, LiveEventShelfLuck = 4 }, nil, 16.6, 17.55) -- calcul à part : 17,076 %
+check(partsB ~= nil and partsB.Event == 4, `B : PartsOf.Event = 4, le bonus d'événement que startReveal compte (lu : {tostring(partsB and partsB.Event)})`)
 -- C. Admin abuse ×2 et méga tirage ×3 d'un admin sur ce joueur (prochaine ouverture).
-local partsC = case("C admin abuse ×2, méga ×3", 4, "Rare", { ServerLuck = 2, AdminAbuseShelfLuck = 2 }, 3, 26.9, 28.0)
+local partsC = case("C admin abuse ×2, méga ×3", 4, "Rare", { ServerLuck = 2, AdminAbuseShelfLuck = 2 }, 3, 13.2, 14.15) -- calcul à part : 13,685 % (AdminAbuseShelfLuck seul ne compte plus)
 check(partsC ~= nil and partsC.Mega == 3, `C : PartsOf.Mega = 3, le méga tirage en cours (lu : {tostring(partsC and partsC.Mega)})`)
 
 -- D. La vue d'achat (ForOffer, colonne Now) suit le même calcul : offre ×3 Luck, admin abuse ×2, zone 4, caisse Rare.
@@ -253,6 +257,6 @@ for _, box in (view and view.Boxes) or {} do
 		end
 	end
 end
-check(type(epicNow) == "number" and epicNow >= 12.1 and epicNow <= 12.9, `D : offre ×3 Luck, caisse Rare, colonne Now : Épique {tostring(epicNow)} % dans [12.1 ; 12.9] (admin abuse compté)`)
+check(type(epicNow) == "number" and epicNow >= 5.0 and epicNow <= 5.75, `D : offre ×3 Luck, caisse Rare, colonne Now : Épique {tostring(epicNow)} % dans [5.0 ; 5.75] (comme A : AdminAbuseShelfLuck seul ne compte plus)`)
 
 print(`{checks} vérification(s), {fails} échec(s)`)

@@ -4678,6 +4678,22 @@ local Features = {
 	-- payé reste reçu et livré. Aucun produit cadeau d'échelle à créer tant que c'est coupé.
 	RobuxGiftTiers = false,
 	RobuxGiftTiersDev = false,
+	-- Cantin 18/12 (Play : « pour le ×3 chance personnel, il y a le même pourcentage pour maintenant et après ») : vue des
+	-- chances de l'offre ×3 Luck (Shared/ChanceDetails.ForOffer) : la colonne After compte la dose ×3 multipliée par le gamepass
+	-- ×2 Luck permanent du joueur (OpenLuck.PersonalFactorOf), comme le tirage après l'achat ; avant, la dose seule (×3 au lieu
+	-- de ×6 pour un possesseur du gamepass). La meilleure caisse d'une zone garde Now = After : c'est la règle du tirage
+	-- (ShelfOpen.LuckBoost = "AboveBox", aucune rareté de la zone au-dessus d'elle), prouvée par le banc odds2. false = avant.
+	OddsBoostFix = true,
+	OddsBoostFixDev = true,
+	-- Cantin 18/12 (« les odds de l'exclusive crate doivent être en relation avec la chance actuelle du joueur : plus de chance,
+	-- les pourcentages changent ») : la caisse exclusive tire avec la chance actuelle de l'acheteur (Server Luck, ×3 Luck, ×2 Luck
+	-- permanent, cadeau du groupe : OpenLuck.Combine sans ×N tiré, sans crochetage, sans événement) par la règle des colis mis en
+	-- rayon (OpenLuck.StockOdds sur les raretés de la caisse ; Shared/ChanceDetails.CrateWeights) : à ×1, exactement
+	-- Monetization.Crate.Odds (30 / 30 / 25 / 10 / 4 / 1) ; ×2 : 10 / 10 / 50 / 20 / 8 / 2 ; à partir de ×2,5 : 0 / 0 / 62,5 / 25 /
+	-- 10 / 2,5. Les cases Odd_n.Chance (boutique Robux, caisse du hub) et la vue des chances écrivent ces mêmes nombres, suivis
+	-- chaque seconde. La cote « 1 IN N » de l'ouverture reste celle de l'objet (Crate.Odds). false = chances fixes, comme avant.
+	CrateLuck = true,
+	CrateLuckDev = true,
 }
 
 export type Features = typeof(Features)

@@ -71,6 +71,29 @@
 --        qui s'additionnent, ordre conservé), jamais « < » : chaque chance arrondie à 4 décimales après son premier chiffre
 --        non nul (au moins 2 décimales écrites, 10 au plus) ; si la colonne fait 100 % (à 1e-6 près), la plus grande ligne
 --        prend l'écart d'arrondi pour que la somme écrite soit exactement 100 % (aucune autre ligne ne bouge)
+--
+-- Cantin 18/12 (Play : « le ×3 chance personnel, même pourcentage pour maintenant et après » ; « les odds de l'exclusive crate
+-- doivent être en relation avec la chance actuelle du joueur ») :
+--   Features.OddsBoostFix / …Dev : Parts.Pass = le gamepass ×2 Luck permanent du joueur (OpenLuck.PassFactorOf), que la dose
+--        ×3 Luck multiplie (OpenLuck.PersonalFactorOf = dose × gamepass) : la colonne After de l'offre ×3 Luck pose
+--        Personal = dose × Pass, comme le tirage après l'achat (avant : la dose seule, donc ×3 au lieu de ×6 pour un
+--        possesseur du gamepass, et une colonne After plus basse que Now quand il avait déjà sa dose). Coupé : la dose seule.
+--        Rappel de la règle du tirage (ShelfOpen.LuckBoost = "AboveBox") : la chance ne multiplie que les raretés AU-DESSUS de
+--        la caisse ; la meilleure caisse d'une zone n'a aucune rareté de la zone au-dessus d'elle : Now = After y est le vrai
+--        tirage (la chance n'y change que le poids de l'objet). Banc : tools/ironix/bancs/odds2-banc.
+--   Features.CrateLuck / …Dev : la caisse exclusive tire avec la chance actuelle du joueur.
+--        ChanceDetails.CrateLuckOn() -> boolean          l'interrupteur (Shared/LiveFeatures, sinon le fichier)
+--        ChanceDetails.CrateLuck(parts) -> number        chance d'une caisse : OpenLuck.Combine des bonus du joueur (Server,
+--             Skill, Personal, Gift), comme un colis SANS ×N tiré, sans crochetage, sans événement ni méga tirage ; ×1 coupé
+--        ChanceDetails.CrateWeights(luck) -> { number }  poids de chaque case (ordre de Monetization.Crate.Items) : à ×1 (ou
+--             moins) exactement Crate.Odds ; au-dessus, la règle des colis mis en rayon (OpenLuck.StockOdds, donc
+--             OpenLuck.Shift) sur les RARETÉS de la caisse : celles au-dessus de la plus basse × chance, la hausse prise sur
+--             la plus basse (jamais sous 0), chaque objet gardant sa part dans sa rareté. Lu par le tirage
+--             (MonetizationService.grantCrate) et par l'affichage : mêmes nombres.
+--        ChanceDetails.CratePercents(parts) -> { number } les chances en % de chaque case, avec la chance du joueur
+--        ChanceDetails.CrateTexts(parts) -> { string }?   leur texte pour les cases Odd_n.Chance (« 30% », « 62.5% » ;
+--             somme écrite = 100 %) ; nil quand CrateLuck est coupé (le lecteur écrit Crate.Odds comme avant)
+--        ChanceDetails.Crate(parts?) : avec CrateLuck, les lignes à la chance de `parts` (une case tombée à 0 % reste listée).
 
 local Shared = script.Parent
 local Config = Shared:WaitForChild("Config")
@@ -89,8 +112,28 @@ local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) :: any
 
 local ChanceDetails = {}
 
-export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number? } -- Gift : cadeau du groupe (12/12) ; Mega : méga tirage d'un admin (13/12)
+export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number?, Pass: number? } -- Gift : cadeau du groupe (12/12) ; Mega : méga tirage d'un admin (13/12) ; Pass : gamepass ×2 Luck (18/12, compris dans Personal)
 export type Line = { Id: string, Rarity: string?, Percent: number }
+
+-- Interrupteur `name` en vigueur maintenant : Shared/LiveFeatures.On (vrai jeu : la même valeur chez le serveur et chez ses
+-- clients), sinon le fichier Config/Features et Config/ProductIds.IsDev (bancs à liste de modules fixe).
+local function featureOn(name: string): boolean
+	local ok, on = pcall(function(): any
+		local module = Shared:FindFirstChild("LiveFeatures")
+		if module ~= nil then
+			local live = require(module :: any) :: any
+			if type(live) == "table" and type(live.On) == "function" then
+				return (live.On :: any)(name) == true
+			end
+		end
+		local features = require(Config:WaitForChild("Features")) :: any
+		if features[name] == true then
+			return true
+		end
+		return features[name .. "Dev"] == true and (require(Config:WaitForChild("ProductIds")) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
 
 local function orderOf(rarityId: string): number
 	local info = Rarities.ById[rarityId]
@@ -240,6 +283,8 @@ end
 function ChanceDetails.PartsOf(player: Player): Parts
 	local reveal = ShelfOpen.Reveal or {}
 	return {
+		-- 18/12 (OddsBoostFix) : le gamepass ×2 Luck, déjà compris dans Personal ; ForOffer le garde sous la dose achetée.
+		Pass = if OpenLuck.V2 and featureOn("OddsBoostFix") then OpenLuck.PassFactorOf(player) else nil,
 		Server = OpenLuck.ServerLuckFor(player),
 		Skill = OpenLuck.SkillFactorOf(player),
 		Personal = OpenLuck.PersonalFactorOf(player),
@@ -417,25 +462,97 @@ local function merge(now: { Line }, after: { Line }?, active: { Line }?): { Row 
 	return rows
 end
 
-function ChanceDetails.Crate(): { Rarities: { Line }, Items: { Line } }
-	local crate = Monetization.Crate
-	local function weightOf(index: number): number
-		local value = tonumber(crate.Odds[index]) or 0
-		return if value == value and value > 0 then value else 0
+local function crateBase(index: number): number
+	local value = tonumber(Monetization.Crate.Odds[index]) or 0
+	return if value == value and value > 0 and value < math.huge then value else 0
+end
+
+function ChanceDetails.CrateLuckOn(): boolean
+	return featureOn("CrateLuck")
+end
+
+function ChanceDetails.CrateLuck(parts: Parts?): number
+	if parts == nil or not ChanceDetails.CrateLuckOn() then
+		return 1
 	end
+	local combine: any = { Table = 1, Event = nil, Server = parts.Server, Skill = parts.Skill, Gift = parts.Gift }
+	if OpenLuck.V2 then
+		combine.Personal = parts.Personal
+	end
+	local luck = OpenLuck.Combine(combine)
+	return if type(luck) == "number" and luck == luck and luck > 1 and luck < math.huge then luck else 1
+end
+
+function ChanceDetails.CrateWeights(luck: number?): { number }
+	local crate = Monetization.Crate
+	local weights: { number } = {}
+	for index in crate.Items do
+		weights[index] = crateBase(index)
+	end
+	if type(luck) ~= "number" or luck ~= luck or luck <= 1 or luck == math.huge then
+		return weights
+	end
+	local byRarity: { [string]: number } = {}
+	for index, itemId in crate.Items do
+		local item = Items.ById[itemId]
+		if item == nil or Rarities.ById[item.Rarity] == nil then
+			return weights -- objet ou rareté inconnus : chances fixes
+		end
+		byRarity[item.Rarity] = (byRarity[item.Rarity] or 0) + weights[index]
+	end
+	local shifted = OpenLuck.StockOdds(byRarity, Rarities.List, luck)
+	for index, itemId in crate.Items do
+		local rarity = Items.ById[itemId].Rarity
+		local base = byRarity[rarity]
+		weights[index] = if base > 0 then weights[index] * math.max(shifted[rarity] or 0, 0) / base else 0
+	end
+	return weights
+end
+
+function ChanceDetails.CratePercents(parts: Parts?): { number }
+	local weights = ChanceDetails.CrateWeights(ChanceDetails.CrateLuck(parts))
+	local total = 0
+	for _, weight in weights do
+		total += weight
+	end
+	local out: { number } = {}
+	for index, weight in weights do
+		out[index] = if total > 0 then 100 * weight / total else 0
+	end
+	return out
+end
+
+function ChanceDetails.CrateTexts(parts: Parts?): { string }?
+	if not ChanceDetails.CrateLuckOn() then
+		return nil
+	end
+	local texts = ChanceDetails.Texts(ChanceDetails.CratePercents(parts))
+	for index, text in texts do
+		-- « 30.00% » → « 30% », « 62.50% » → « 62.5% » : comme les cases d'avant pour un nombre rond.
+		local number = string.match(text, "^(%d+%.%d+)%%$")
+		if number ~= nil then
+			number = string.gsub(string.gsub(number, "0+$", ""), "%.$", "")
+			texts[index] = number .. "%"
+		end
+	end
+	return texts
+end
+
+function ChanceDetails.Crate(parts: Parts?): { Rarities: { Line }, Items: { Line } }
+	local crate = Monetization.Crate
+	local weights = ChanceDetails.CrateWeights(ChanceDetails.CrateLuck(parts))
 	local total = 0
 	for index in crate.Items do
-		total += weightOf(index)
+		total += weights[index]
 	end
 	local items: { Line } = {}
 	local byRarity: { [string]: number } = {}
 	if total > 0 then
 		for index, itemId in crate.Items do
-			local weight = weightOf(index)
-			if weight > 0 then
+			if crateBase(index) > 0 then -- une case que la chance a vidée reste listée, à 0 %
 				local item = Items.ById[itemId]
 				local rarity: string? = if item then item.Rarity else nil
-				local percent = 100 * weight / total
+				local percent = 100 * weights[index] / total
 				table.insert(items, { Id = itemId, Rarity = rarity, Percent = percent })
 				if rarity then
 					byRarity[rarity] = (byRarity[rarity] or 0) + percent
@@ -478,7 +595,7 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number): OfferVi
 		return nil
 	end
 	if kind == "Crate" then
-		local crate = ChanceDetails.Crate()
+		local crate = ChanceDetails.Crate(now) -- 18/12 (CrateLuck) : à la chance actuelle du joueur ; coupé : chances fixes
 		local crateView: OfferView = {
 			Key = key,
 			Kind = kind,
@@ -514,7 +631,9 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number): OfferVi
 		local dose = ShelfOpen.LuckV2
 		local factor = if type(dose) == "table" and type(dose.PersonalFactor) == "number" then dose.PersonalFactor else 1
 		view.Factor = factor
-		after.Personal = factor
+		-- 18/12 (OddsBoostFix) : après l'achat, PersonalFactorOf = dose × gamepass ×2 Luck (base.Pass ; nil coupé : la dose seule).
+		local pass = base.Pass
+		after.Personal = if type(pass) == "number" and pass == pass and pass > 1 and pass < math.huge then factor * pass else factor
 	end
 	local afterBoxes: { [string]: any } = {}
 	for _, box in ChanceDetails.Shelf(zone, after) do

@@ -2193,6 +2193,16 @@ local function v2State(): string
 end
 
 -- v2 : toutes les sections à la fois, le pack de départ et la caisse.
+-- Cantin 18/12 (Features.CrateLuck) : textes des cases de la caisse à la chance actuelle du joueur
+-- (Shared/ChanceDetails.CrateTexts, les nombres du tirage) ; nil : coupé ou module absent, Crate.Odds comme avant.
+local function crateLuckTexts(): { string }?
+	local ok, texts = pcall(function(): any
+		local details: any = (require :: any)(Shared:WaitForChild("ChanceDetails"))
+		return details.CrateTexts(details.PartsOf(localPlayer))
+	end)
+	return if ok and type(texts) == "table" then texts else nil
+end
+
 local function buildV2(current: Shop)
 	clearCards(current)
 	for _, section in current.sections do
@@ -2251,9 +2261,10 @@ local function buildV2(current: Shop)
 	setVisible(current.crate, showCrate)
 	if showCrate and current.crate then
 		local odds = Monetization.Crate.Odds
+		local lucky = crateLuckTexts() -- 18/12 (CrateLuck) : à la chance actuelle du joueur ; nil : coupé, Crate.Odds
 		for index, chance in odds do
 			local text = if chance == math.floor(chance) then string.format("%d%%", chance) else string.format("%.1f%%", chance)
-			setText(current.crate, `Odd_{index}.Chance`, text)
+			setText(current.crate, `Odd_{index}.Chance`, if lucky and lucky[index] then lucky[index] else text)
 		end
 		-- 14/12 (test de la caisse dans le DEV, Cantin) : chaque case reçoit aussi le nom et le revenu de son objet
 		-- (Monetization.Crate.Items, dans l'ordre d'Odds ; Config/Items.Exclusives) ; avant, seules les chances étaient
@@ -2296,6 +2307,13 @@ refreshCards = function()
 	else
 		for _, card in current.cards do
 			refreshCard(card)
+		end
+		-- 18/12 (CrateLuck) : les chances des cases suivent la chance du joueur (boost commencé ou fini), chaque seconde.
+		local lucky = if current.crate and current.crate.Visible then crateLuckTexts() else nil
+		if lucky and current.crate then
+			for index, text in lucky do
+				setText(current.crate, `Odd_{index}.Chance`, text)
+			end
 		end
 	end
 	refreshTiers() -- L-617 : la vue de tous les paliers suit (chaque seconde, attributs Pass<Clé>, prix lus)
