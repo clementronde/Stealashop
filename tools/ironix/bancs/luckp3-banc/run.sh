@@ -1,21 +1,22 @@
 #!/usr/bin/env bash
-# Banc hors Studio luckp3 (Cantin 18/12 ; Features.LuckP3 / LuckP3Dev, éteints ; Shared/LuckP3, Config/LuckP3 ; étude
-# docs/claude/notes/luck-1812). Vrais Shared/LuckP3, ChanceDetails, OpenLuck, ItemOdds, ItemWeight, Config ; VRAI tirage
-# (drawRarity, drawMutation, drawShelfContent extraits de StoreHeistService ; composition lue dans startReveal).
-# Attentes : des LITTÉRAUX recopiés des CSV de l'étude (S-profils, S-mutations, S-rayons : calculés par le simulateur de
-# l'étude, hors de src/), jamais recalculés par la règle testée.
-# PROPRIÉTÉS (décision définitive de Cantin, 18/12) vérifiées sans la formule : dominance, hausses strictes, validité.
-#   on    LuckP3 et LuckP3Dev passés à true dans une copie de Features : rayons K3, part de la meilleure rareté par colis
-#         (zones 1, 3, 6 ; 0/4 et 4/4 ; sans boost, ×3 Luck, Server ×8, cumul ×48), poids, mutations (0/4 à 4/4 et boosts),
-#         coefficients, boosts multipliés sans plafond (×48, ×144), sans compétence = 0/4, déterminisme, vue = tirage du
-#         serveur (bornes exactes et tirages), vue d'achat, cote « 1 IN N », caisse exclusive sans saturation ;
-#         propriétés, toutes zones, tous colis, Luck ×1 à ×144 et au-delà, 0/4 à 4/4 : P(rareté ≥ r), poids et mutations
-#         jamais en baisse et en vraie hausse, meilleurs colis compris, chaque achat de plus = bénéfice, probabilités
-#         valides (≥ 0, 100 %, ni NaN ni infini) ; mesure LockpickSeries ;
-#   off   les deux coupés : rien de P3 ne s'applique (rayons = StockOdds, vue = publié, aucune ligne de poids) ;
+# Banc hors Studio luckp3 (Cantin 18/12 ; Features.LuckP3 / LuckP3Dev ; Shared/LuckP3, Config/LuckP3 ; études
+# docs/claude/notes/luck-1812 : SYNTHESE.md puis ADDITIF.md). Luck ADDITIVE, règle B (validation finale de Cantin, 18/12 nuit).
+# Vrais Shared/LuckP3, ChanceDetails, OpenLuck, Lockpick, ItemOdds, ItemWeight, Config ; VRAI tirage (drawRarity,
+# drawMutation, drawShelfContent extraits de StoreHeistService ; composition lue dans startReveal) ; vrai chargement du
+# cadeau du groupe (onClaimLoaded extrait de GroupGiftService).
+# Attentes : des LITTÉRAUX recopiés des CSV de l'étude additive (donnees.luau : ADD-x3, ADD-rarete, ADD-profils,
+# ADD-mutations, ADD-rayons, lignes « ADD-B-recommande », calculées par le simulateur de l'étude, hors de src/) et les
+# exemples de Cantin (×5, ×13, ×16, ×20 ; 28,4 / 56,8 / 100 %), jamais recalculés par la règle testée ; plus des
+# PROPRIÉTÉS vérifiées sans la formule (dominance, hausses strictes, validité).
+#   on    LuckP3 et LuckP3Dev passés à true dans une copie de Features : somme des ×N, rayons, les 420 situations « ×3 Luck
+#         contre sans », 252 profils (rareté, poids, mutations, compteur), tirage = vue (tirages et bornes exactes), sans
+#         compétence = 0/4, compteur +1 par réussite, expirations (dose, Server Luck, file, Luck Rush, admin), changements
+#         de Server Luck, anciennes sauvegardes (reste du cadeau du groupe purgé, aucune chance fantôme), achats cumulés (56
+#         états), caisse, roue, vue d'achat et ses sommes, cote « 1 IN N », textes, mesure LockpickSeries ;
+#   off   les deux coupés : rien de P3 ne s'applique (rayons = StockOdds, vue = publié, dose × gamepass, +1,5 par
+#         réussite, méga tirage multiplié, cadeau du groupe relancé comme avant, textes d'avant) ;
 #   depot le fichier tel quel : LuckP3 = false (PROD), LuckP3Dev = true (DEV) : coupé en PROD, allumé dans le jeu DEV.
-#   TABLEAU=1 (variante on) : écrit aussi les tableaux de docs/claude/notes/luck-1812/TABLEAU-FINAL.md (lignes « T| »).
-# Mutants : mutants.sh.
+# Mutants : mutants.sh. Attentes d'avant la Luck additive (P3 multiplicatif) : tests.avant-additif.luau, mutants.avant-additif.sh.
 #   bash run.sh [racine du dépôt]   VARIANTES="on off" ; VERBOSE=1 : lignes ok
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -23,7 +24,7 @@ ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-LABEL="banc luckp3 (Luck déterministe P3 : tirage = valeurs de l'étude, vue = tirage, coupé = publié)"
+LABEL="banc luckp3 (Luck additive, règle B : tirage = valeurs de l'étude, vue = tirage, coupé = publié)"
 if ! grep -q '^	LuckP3 = ' "$SRC/shared/Config/Features.luau" 2>/dev/null; then
 	echo "  ÉCHEC Features.LuckP3 absent de $ROOT"
 	echo "$LABEL : 1 vérification(s), 1 échec(s)"
@@ -37,10 +38,9 @@ for v in ${VARIANTES:-on off depot}; do
 	OUT="$TMP/run.$v.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
-		if [ "${TABLEAU:-}" = "1" ]; then echo "TABLEAU = true"; fi
 		echo "VARIANTE = \"$v\""
 		echo 'SOURCES = {}'
-		for path in shared/Config/*.luau shared/ItemWeight.luau shared/ZoneBoxOdds.luau shared/OpenLuck.luau shared/LuckRecal.luau shared/LuckP3.luau shared/Lockpick.luau shared/ItemOdds.luau shared/Format.luau shared/BoxZoneTag.luau shared/ChanceDetails.luau shared/ZoneBoxEverywhere.luau shared/Net/Definitions.luau server/Services/StoreHeistService.luau server/Services/Reveal/OpenPick.luau client/Controllers/LockpickController.luau; do
+		for path in shared/Config/*.luau shared/ItemWeight.luau shared/ZoneBoxOdds.luau shared/OpenLuck.luau shared/LuckRecal.luau shared/LuckP3.luau shared/Lockpick.luau shared/ItemOdds.luau shared/Format.luau shared/BoxZoneTag.luau shared/ChanceDetails.luau shared/ZoneBoxEverywhere.luau shared/Net/Definitions.luau server/Services/StoreHeistService.luau server/Services/Reveal/OpenPick.luau client/Controllers/LockpickController.luau server/Services/GroupGiftService.luau server/Services/EventService.luau server/Services/WheelService.luau server/Services/MonetizationService.luau client/Controllers/WheelController.luau client/Controllers/RobuxShopController.luau client/Controllers/RobuxShop/ChanceView.luau; do
 			for file in $(cd "$SRC" && ls $path 2>/dev/null); do
 				printf 'SOURCES["%s"] = [==========[\n' "$file"
 				if [ "$v" = "on" ] && [ "$file" = "shared/Config/Features.luau" ]; then
@@ -53,6 +53,7 @@ for v in ${VARIANTES:-on off depot}; do
 				printf '\n]==========]\n'
 			done
 		done
+		tr -d '\r' < "$ME/donnees.luau"
 		tr -d '\r' < "$ME/tests.luau"
 	} > "$OUT"
 	want="true"
@@ -70,7 +71,6 @@ for v in ${VARIANTES:-on off depot}; do
 		failed=$((failed + 1))
 		continue
 	fi
-	if [ "${TABLEAU:-}" = "1" ]; then printf '%s\n' "$out" | grep '^T|' | sed 's/^T|//'; fi
 	if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC" | sed "s/^/[$v] /" | head -60 || true; fi
 	c=$(printf '%s' "$line" | sed -E 's/^([0-9]+) vérif.*/\1/')
 	f=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
