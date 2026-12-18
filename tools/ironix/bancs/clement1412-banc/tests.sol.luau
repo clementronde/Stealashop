@@ -16,7 +16,7 @@ flush()
 
 section("0. Réglages (" .. S_PASS .. ")")
 check(Features.GuardDropForever == ON and Features.GuardDropForeverDev == ON, "0a GuardDropForever et …Dev = " .. tostring(ON))
-check(BatCfg.DroppedLifetime == 15, "0b Bat.DroppedLifetime = 15 (lu " .. tostring(BatCfg.DroppedLifetime) .. ")")
+check(BatCfg.DroppedLifetime == 90, "0b Bat.DroppedLifetime = 90 (Cantin 18/12) (lu " .. tostring(BatCfg.DroppedLifetime) .. ")")
 check(type(Carry._DropForever) == "function" and Carry._DropForever() == ON, "0c CarryService._DropForever() = " .. tostring(ON))
 
 local function payloadOf(n)
@@ -37,11 +37,11 @@ check(dropId ~= nil and Carry.IsFallenDrop(dropId) == true, "1e ramassable par G
 check(dropId ~= nil and Carry.PickUpDrop(A, dropId) == false, "1f Alice, étourdie, ne le reprend pas tout de suite")
 
 section("2. Durée au sol")
-advance(14 - (now() - t0))
-check(dropId ~= nil and Carry.GetDrop(dropId) ~= nil, "2a encore au sol à 14 s")
+advance(89 - (now() - t0))
+check(dropId ~= nil and Carry.GetDrop(dropId) ~= nil, "2a encore au sol à 89 s")
 advance(2)
 if ON then
-	check(Carry.GetDrop(dropId) ~= nil, "2b allumé : encore au sol à 16 s")
+	check(Carry.GetDrop(dropId) ~= nil, "2b allumé : encore au sol à 91 s")
 	advance(600)
 	check(Carry.GetDrop(dropId) ~= nil, "2c allumé : encore au sol après 10 min")
 	local folder = Workspace:FindFirstChild("CarryDrops")
@@ -51,7 +51,7 @@ if ON then
 	Carry.Consume(B)
 	flush()
 else
-	check(Carry.GetDrop(dropId) == nil, "2b coupé : parti à 16 s, comme avant")
+	check(Carry.GetDrop(dropId) == nil, "2b coupé : parti à 91 s, comme avant")
 end
 
 section("3. Coup de batte (pas une capture) : inchangé")
@@ -62,10 +62,10 @@ local t1 = now()
 local batDrop = Carry.Drop(A, Vector3.new(100, 0, 2))
 flush()
 check(batDrop ~= nil and Carry.GetDrop(batDrop) == p2, "3b batte : l'objet tombe")
-advance(14 - (now() - t1))
-check(Carry.GetDrop(batDrop) ~= nil, "3c batte : encore au sol à 14 s")
+advance(89 - (now() - t1))
+check(Carry.GetDrop(batDrop) ~= nil, "3c batte : encore au sol à 89 s")
 advance(2)
-check(Carry.GetDrop(batDrop) == nil, "3d batte : parti à 16 s, allumé comme coupé")
+check(Carry.GetDrop(batDrop) == nil, "3d batte : parti à 91 s, allumé comme coupé")
 
 section("4. Autre raison que « Caught » : inchangé")
 local p3 = payloadOf(3)

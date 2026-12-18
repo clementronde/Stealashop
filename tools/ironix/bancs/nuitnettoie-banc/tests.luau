@@ -20,7 +20,7 @@ local TELEPORT = S ~= "noteleport"
 section(`C0 Réglages ({S})`)
 check(Features.NightClearsCorridor == CLEARS, `C0a Features.NightClearsCorridor = {Features.NightClearsCorridor}`)
 check(Features.NightTeleportHome == TELEPORT, `C0b Features.NightTeleportHome = {Features.NightTeleportHome}`)
-check(Features.GuardDropForever == true, "C0c Features.GuardDropForever = true (objet de capture sans limite de temps)")
+check(Features.GuardDropForever == false, "C0c Features.GuardDropForever = false (Cantin 18/12 : 90 s au sol puis retour)")
 
 local ada = join("Ada", newProfile())
 local bobData = newProfile()

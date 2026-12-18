@@ -3508,9 +3508,10 @@ local Features = {
 	-- ramasse (mêmes règles de ramassage) ou que le serveur s'arrête (CarryService.Fail, CarryService._DropForever, lu à chaque
 	-- capture). Les cas sans chute (dans son magasin, 3e capture) et la batte ne changent pas. Éteint en PROD (C2) ; false =
 	-- Bat.DroppedLifetime s au sol, puis retour au rayon, comme avant.
-	GuardDropForever = true,
+	-- Cantin 18/12 : coupé ; l'objet lâché à une capture reste Bat.DroppedLifetime (90 s) au sol puis retourne à sa source.
+	GuardDropForever = false,
 	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	GuardDropForeverDev = true,
+	GuardDropForeverDev = false,
 	-- Clément (14/12 : « Trop de pv fenetre zone 1 mettre 5 ») : la vitrine des magasins de la zone 1 a 5 PV au lieu de 15
 	-- (vague 61, a198) : Config/Zones, lu au chargement (pris au prochain serveur). Zones 2 à 7 inchangées (toujours plus de
 	-- PV que la zone 1). Éteint en PROD (C2) ; false = 15 PV, comme avant.

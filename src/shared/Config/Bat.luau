@@ -51,7 +51,7 @@ local Bat = {
 	-- Articulations du ragdoll : celles de Config/GlassThrow (RagdollUpperAngle, RagdollTwist), même module Shared/Ragdoll.
 
 	-- Colis au sol après un coup (usage 2)
-	DroppedLifetime = 15, -- sans être ramassé, il retourne sur son rayon d'origine
+	DroppedLifetime = 90, -- Cantin 18/12 : 1 min 30 (avant 15 s) ; sans être ramassé, il retourne sur son rayon d'origine (ou chez sa victime)
 	DroppedGrabTime = 0.5, -- prise en 0,5 s, mains vides, quel que soit le type de colis
 	DroppedGrabMaxDistance = 8, -- GrabDropped (9.4)
 	GrabActionText = "Grab", -- V0 : invite d'un colis tombé au sol, au-dessus de « Premium Box » (comme le camion)
