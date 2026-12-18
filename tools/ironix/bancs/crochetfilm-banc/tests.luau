@@ -98,7 +98,9 @@ if not ON then
 	-- Comme avant : le tirage et RevealStarted dans le même instant que le dernier message de la roue.
 	check(#revealsOf(A) == 1 and serverNow() == endedAt, `C1 coupé : RevealStarted dans le même instant que « {KIND} » ({#revealsOf(A)})`)
 	local plan = Plan.parse(lastOf(revealsOf(A)).args[11])
-	check(plan ~= nil and plan.Luck == base + 6, `C2 coupé : tirage à ×7 (lu ×{plan and plan.Luck})`)
+	-- Luck additive (validation finale de Cantin, 18/12 nuit ; LuckP3 allumé dans le jeu DEV de ce banc) : +1 par réussite, +4 à
+	-- 4/4 (avant : +1,5 et +6 ; copie tests.luau.avant-additif).
+	check(plan ~= nil and plan.Luck == base + 4, `C2 coupé : tirage à ×5 (lu ×{plan and plan.Luck})`)
 	summary(`scénario {MODE}`)
 	return
 end
@@ -128,7 +130,8 @@ flush()
 local started = revealsOf(A)
 check(#started == 1, `5 à {HOLD + 0.15} s (roue fermée) : un seul RevealStarted (lu {#started})`)
 local plan = started[1] and Plan.parse(started[1].args[11])
-check(plan ~= nil and plan.Luck == base + 1.5 * HITS, `6 tirage à la luck gagnée ×{base + 1.5 * HITS}, inchangée par l'attente (lu ×{plan and plan.Luck})`)
+-- Luck additive (18/12 nuit, LuckP3 allumé dans le jeu DEV de ce banc) : +1 par réussite (avant : +1,5 ; copie tests.luau.avant-additif).
+check(plan ~= nil and plan.Luck == base + 1 * HITS, `6 tirage à la luck gagnée ×{base + 1 * HITS}, inchangée par l'attente (lu ×{plan and plan.Luck})`)
 -- Rien en double : la fin tardive (filet de la série) ne relance rien.
 local roundsAtDraw = #rounds(A)
 advance(20)
