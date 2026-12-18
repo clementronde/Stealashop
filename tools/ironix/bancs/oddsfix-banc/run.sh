@@ -6,6 +6,7 @@
 #   on    OddsViewFix comme le dépôt (allumé) : caisse = exactement ses 6 objets aux chances de Monetization.Crate.Odds
 #         (littéraux), aucune ligne de rareté ni d'exemple ; ×2 Server Luck et ×3 Luck = lignes de rareté (Now et After égaux
 #         à ChanceDetails.Box calculé à part), aucune ligne d'objet ; lignes l'une sous l'autre dans leur cadre ;
+#   notint OddsRarityTint coupé : vue corrigée, pastilles de Clément non teintées (L-967).
 #   off   OddsViewFix et OddsViewFixDev coupés : comme avant (exemples de Clément restés, objets sur les offres de Luck).
 # Rouge sur la base 9e9460b8 (pas d'OddsViewFix : arrêt d'emblée) ; mutants : mutants.sh.
 #   bash run.sh [racine du dépôt]   VARIANTES="on off" : variantes choisies ; VERBOSE=1 : lignes ok
@@ -37,7 +38,7 @@ trap 'rm -rf "$TMP"' EXIT
 FILES="shared client/Controllers/UI client/Controllers/RobuxShop client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau"
 total=0
 failed=0
-for v in ${VARIANTES:-on off}; do
+for v in ${VARIANTES:-on off notint}; do
 	OUT="$TMP/run.$v.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi

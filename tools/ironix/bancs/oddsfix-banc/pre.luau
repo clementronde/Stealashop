@@ -9,7 +9,7 @@ end
 local FEATURES = "shared/Config/Features.luau"
 -- Valeurs du dépôt lues avant toute retouche.
 REPO_SWITCHES = {}
-for _, name in { "OddsViewFix", "OddsViewFixDev", "ChanceDetailsView", "ChanceDropScreen", "ChanceHeadingTitles" } do
+for _, name in { "OddsViewFix", "OddsViewFixDev", "OddsRarityTint", "OddsRarityTintDev", "ChanceDetailsView", "ChanceDropScreen", "ChanceHeadingTitles" } do
 	REPO_SWITCHES[name] = string.match(SOURCES[FEATURES], "\n\t" .. name .. " = (%a+),")
 end
 local function turnOn(name)
@@ -31,6 +31,11 @@ end
 if VARIANTE == "off" then
 	turnOff("OddsViewFix")
 	turnOff("OddsViewFixDev")
+end
+-- notint : vue corrigée, mais pastilles non teintées (L-967, OddsRarityTint et …Dev coupés).
+if VARIANTE == "notint" then
+	turnOff("OddsRarityTint")
+	turnOff("OddsRarityTintDev")
 end
 
 -- Faux Net du client (comme l885 : pas de serveur ni de dossier Remotes).

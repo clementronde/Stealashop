@@ -657,7 +657,23 @@ local function placeRows(section: Section, frames: { GuiObject })
 	end
 end
 
-local function cloneRows(current: View, section: Section, lines: { Line }, prefix: string): { GuiObject }
+-- Clément 18/12 (L-967, Features.OddsRarityTint) : la pastille « Pill » de la ligne prend la couleur de sa rareté
+-- (Config/Rarities) ; sans pastille ou rareté inconnue, rien.
+local function tintPill(frame: GuiObject, rarityId: string?)
+	local info = if rarityId ~= nil then Rarities.ById[rarityId] else nil
+	local pill = frame:FindFirstChild("Pill")
+	if info == nil or pill == nil or not pill:IsA("GuiObject") then
+		return
+	end
+	local color: Color3 = info.Color
+	;(pill :: GuiObject).BackgroundColor3 = color
+	local gradient = pill:FindFirstChildWhichIsA("UIGradient")
+	if gradient then
+		gradient.Color = ColorSequence.new(color)
+	end
+end
+
+local function cloneRows(current: View, section: Section, lines: { Line }, prefix: string, rarityOf: ((Line) -> string?)?): { GuiObject }
 	local template = section.template
 	local made: { GuiObject } = {}
 	if template == nil then
@@ -669,6 +685,9 @@ local function cloneRows(current: View, section: Section, lines: { Line }, prefi
 		frame.LayoutOrder = template.LayoutOrder + index
 		frame.Visible = true
 		frame.Parent = template.Parent
+		if rarityOf ~= nil and LiveFeatures.On("OddsRarityTint") then
+			tintPill(frame, rarityOf(line))
+		end
 		table.insert(current.clones, frame)
 		table.insert(made, frame)
 	end
@@ -843,13 +862,13 @@ function ChanceView.Refresh()
 		end
 		if shown then
 			if showRarities then
-				local rarityRows = cloneRows(current, current.rarities, shown.Rarities, "Rarity_")
+				local rarityRows = cloneRows(current, current.rarities, shown.Rarities, "Rarity_", function(line: Line): string? return line.Id end)
 				if fix then
 					placeRows(current.rarities, rarityRows)
 				end
 			end
 			if showItems then
-				local itemRows = cloneRows(current, current.items, shown.Items, "Item_")
+				local itemRows = cloneRows(current, current.items, shown.Items, "Item_", function(line: Line): string? return line.Rarity end)
 				if fix then
 					placeRows(current.items, itemRows)
 				end
