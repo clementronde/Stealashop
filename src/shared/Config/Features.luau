@@ -3523,9 +3523,10 @@ local Features = {
 	-- tuto, ni par-dessus une autre fenêtre ou une ouverture de colis (elle attend qu'elles se ferment), ni si le cadeau du
 	-- groupe est déjà pris (RewardsController, Shared/FreeGiftAutoOpen ; lu à chaque vérification). Éteint en PROD (C2) ;
 	-- false = rien ne s'ouvre seul, comme avant.
-	FreeGiftAutoOpen = false,
+	-- Cantin 18/12 : les offres qui s'ouvrent seules sortent de la Réserve (FreeGiftAutoOpen, StarterPackAuto, AutoOfferQueue).
+	FreeGiftAutoOpen = true,
 	-- Clément (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	FreeGiftAutoOpenDev = false,
+	FreeGiftAutoOpenDev = true,
 	-- Clément 14/12, précisé par Cantin (« on like le magasin de manière générale ») : like d'une boutique de joueur près de son
 	-- socle BEST ITEM (RarestDisplay). Invite « Like » côté client (ShopLikeController, sur LikePrompt du socle, sinon le socle),
 	-- remote LikeShop vérifié par ShopLikeService (un like par joueur et par boutique pour toujours, pas le sien, de près) ;
@@ -3887,16 +3888,16 @@ local Features = {
 	-- (NoThanksButton ferme) ou, sans lui, la boutique Robux (StarterPackOfferController), jamais pendant le tuto, une
 	-- poursuite, une ouverture de colis ou une autre fenêtre. Lu à chaque tour. Éteint en PROD (C2 : achat et sauvegarde, test
 	-- humain) ; false = rien ne s'ouvre seul, rien n'est écrit dans le profil, exactement comme avant.
-	StarterPackAuto = false,
+	StarterPackAuto = true,
 	-- L-467 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	StarterPackAutoDev = false,
+	StarterPackAutoDev = true,
 	-- L-467 (8 ; Cantin 15/12 tard) : une offre ouverte seule à la fois (Shared/AutoOffer) : au moins AutoOffer.Gap (180) s entre
 	-- deux ouvertures automatiques, et le Starter Pack avant le Free Gift quand les deux attendent (FreeGiftAutoOpen,
 	-- RewardsController ; StarterPackOfferController). Client seulement, lu à chaque tour. Éteint en PROD (C2) ; false = chaque
 	-- offre suit sa seule garde, exactement comme avant.
-	AutoOfferQueue = false,
+	AutoOfferQueue = true,
 	-- L-467 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	AutoOfferQueueDev = false,
+	AutoOfferQueueDev = true,
 	-- L-467 partie 1 (Cantin 15/12 tard : « 5 produits +1 LEVEL, 19 à 299 R$ ») : bouton Robux « +1 LEVEL » sur le panneau du
 	-- tapis (RobuxButton, UpgradeController), chez le propriétaire, hors tuto, sous le niveau max et quand le produit du palier
 	-- existe ; le clic demande la fenêtre d'achat au serveur (remote PromptLevelSkip), qui choisit le palier selon le niveau
