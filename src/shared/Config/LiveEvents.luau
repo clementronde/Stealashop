@@ -71,6 +71,34 @@ local SPEED_NAMES: boolean = (function(): boolean
 	return ids ~= nil and ids.IsDev == true
 end)()
 
+-- Luck P3 additive (validation finale de Cantin, 18/12 nuit : « les informations commerciales doivent être parfaitement
+-- exactes » ; étude luck-1812/ADDITIF.md, section 6) : Features.LuckP3, ou LuckP3Dev dans le jeu DEV (Config/ProductIds.IsDev),
+-- lu au chargement : les textes de Luck Rush et des boosts d'admin disent « shelf box » (colis de rayon, magasins et rayons
+-- d'événement : ces deux bonus ne comptent ni pour la roue, ni pour la caisse exclusive, ni pour les colis offerts ; la dose,
+-- le gamepass et la Server Luck, eux, comptent aussi pour la roue et la caisse) et que les bonus s'additionnent. Config/Features ou Config/ProductIds absents (bancs à liste de modules fixe) : coupé, textes d'avant.
+local LUCK_P3_TEXTS: boolean = (function(): boolean
+	local function sibling(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features = sibling("Features")
+	if features == nil then
+		return false
+	elseif features.LuckP3 == true then
+		return true
+	elseif features.LuckP3Dev ~= true then
+		return false
+	end
+	local ids = sibling("ProductIds")
+	return ids ~= nil and ids.IsDev == true
+end)()
+
 export type Format = {
 	Id: string,
 	DisplayName: string, -- titre de la bannière (Title)
@@ -107,7 +135,7 @@ local Formats: { Format } = {
 	-- Un admin distribue des colis dans le hub avec le panel (GiveBox), rien d'automatique.
 	{ Id = "AdminAbuse", DisplayName = "ADMIN ABUSE", Effect = "×2 cash for everyone, trucks every 2-3 min", Duration = 30 * 60, Effects = { Income = 2, TruckDelay = 0.25 } },
 	-- Chance ×3 : la chance tirée à chaque ouverture de colis de rayon est triplée.
-	{ Id = "LuckRush", DisplayName = "LUCK ×3", Effect = "×3 luck on every shelf box", Duration = 15 * 60, Effects = { ShelfLuck = 3 } },
+	{ Id = "LuckRush", DisplayName = "LUCK ×3", Effect = if LUCK_P3_TEXTS then "×3 luck on every shelf box · adds up with your Luck" else "×3 luck on every shelf box", Duration = 15 * 60, Effects = { ShelfLuck = 3 } },
 	-- Nuit des soldes (Partie 2, section 5) : vitrines PNJ à −50 % de PV.
 	{ Id = "SaleNight", DisplayName = "SALE NIGHT", Effect = "Store windows at half health", Duration = 10 * 60, Effects = { WindowHealth = 0.5 } },
 	-- Pluie de potions : 5 fois plus fréquentes.
@@ -324,7 +352,7 @@ export type BoostPill = {
 local CLOVER = "rbxassetid://115034674544322" -- FX_Clover_Single, comme la pastille LUCK
 local BoostPills: { BoostPill } = {
 	{ Key = "Boost_SleepGuards", Holder = "Workspace", EndsAt = "GuardsSleepEndsAt", Name = "GUARDS ASLEEP", Line = "Guards and police won't chase you", Short = "GUARDS ASLEEP", Color = "#5B4BE0", Sources = { "UI_Icon_Sleep" }, Glyph = "zZz" },
-	{ Key = "Boost_Luck3", Holder = "Player", EndsAt = "PersonalLuckEndsAt", FactorAttribute = "PersonalLuck", Name = "%s LUCK", Line = "Rarer boxes for you", Short = "LUCK", Color = "#5CFF4A", Icon = CLOVER },
+	{ Key = "Boost_Luck3", Holder = "Player", EndsAt = "PersonalLuckEndsAt", FactorAttribute = "PersonalLuck", Name = "%s LUCK", Line = if LUCK_P3_TEXTS then "Better items for you" else "Rarer boxes for you", Short = "LUCK", Color = "#5CFF4A", Icon = CLOVER },
 	{ Key = "Boost_GiftLuck", Holder = "Player", EndsAt = "GiftLuckEndsAt", FactorAttribute = "GiftLuck", Name = "%s LUCK (GIFT)", Line = "Rarer boxes for you", Short = "LUCK", Color = "#5CFF4A", Icon = CLOVER },
 	{ Key = "Boost_CashX2", Holder = "Player", EndsAt = "CashX2Until", Factor = "×2", Name = "%s CASH", Line = "Double cash for you", Short = "CASH", Color = "#5CFF4A", Icon = "rbxassetid://70607106051026" },
 	{ Key = "Boost_SpeedX2", Holder = "Player", EndsAt = "SpeedX2Until", Factor = "×2", Name = "%s SPEED", Line = "Double speed for you", Short = "SPEED", Color = "#FFD23F", Sources = { "UI_Icon_SpeedBoost" }, Icon = SPEED_IMAGE, Glyph = "⚡" },
@@ -347,6 +375,10 @@ local LiveEvents = {
 	IdAttribute = "LiveEvent",
 	EndsAtAttribute = "LiveEventEndsAt",
 	EffectPrefix = "LiveEvent",
+	-- Luck P3 additive (Cantin 18/12) : l'effet ShelfLuck de l'événement live SEUL (Luck Rush ×3), sans la surcouche de
+	-- l'admin abuse que EffectPrefix .. "ShelfLuck" comprend déjà : les deux s'additionnent (Shared/OpenLuck.P3Event, qui
+	-- porte le même nom). Absent : ×1.
+	OwnShelfLuckAttribute = "LiveEventOwnShelfLuck",
 	-- V0 : relecture du planning toutes les TickInterval s.
 	TickInterval = 1,
 	-- V0 : lignes gardées dans le journal (qui, quoi, quand).

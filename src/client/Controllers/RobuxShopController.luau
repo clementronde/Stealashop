@@ -1427,7 +1427,7 @@ end
 
 -- 15/12 : cartes hors échelle, qui gardaient le texte d'exemple de la maquette. Pack d'argent ou de Speed : Gain = le montant
 -- (« +$331K », « +230K Speed »), Effect = la durée seule ; sans montant connu (Speed sans gain reçu) : Gain caché.
--- ×2 Cash et ×2 Speed : « DOUBLE Cash! 1x → 2x » ; ×3 Luck : « ×3 Luck! 1x → 3x » ; toute autre carte (Sleeping Guards,
+-- ×2 Cash et ×2 Speed : « DOUBLE Cash! 1x → 2x » ; ×3 Luck : « ×3 Luck! 1x → 3x » (Luck P3 : la vraie somme) ; toute autre carte (Sleeping Guards,
 -- Lock 10 min…) : Title = son nom, TitleMult, GainFrom, flèche et Gain cachés.
 function TIER_V86.plain(card: Card)
 	local frame = card.frame
@@ -1453,9 +1453,25 @@ function TIER_V86.plain(card: Card)
 		mult, word, gain = `×{factor}`, "Luck!", factor
 	end
 	local ranked = mult ~= nil
+	local from: number = 1
+	if offer.key == "Luck3" then
+		-- Luck P3 additive (validation finale de Cantin, 18/12 nuit ; étude ADDITIF.md section 6 : « 1x → 3x » est faux dès
+		-- qu'un autre bonus est actif) : la vraie somme des ×N du joueur, maintenant → avec la dose (Shared/ChanceDetails.P3Sum,
+		-- les lectures du tirage ; ×2 + ×3 = « 2x → 5x »). Interrupteur coupé (P3Sum nil) ou module absent : « 1x → 3x ».
+		pcall(function()
+			local details: any = (require :: any)(Shared:WaitForChild("ChanceDetails"))
+			local parts = details.PartsOf(localPlayer)
+			local now = details.P3Sum(parts)
+			parts.Dose = gain
+			local after = details.P3Sum(parts)
+			if type(now) == "number" and type(after) == "number" then
+				from, gain = now, after
+			end
+		end)
+	end
 	setText(frame, "TitleMult", mult or "")
 	setText(frame, "Title", if ranked then word else offer.displayName)
-	setText(frame, "GainFrom", "1x")
+	setText(frame, "GainFrom", `{from}x`)
 	setText(frame, "Gain", `{gain}x`)
 	setVisible(guiObject(frame, "TitleMult"), ranked)
 	setVisible(guiObject(frame, "GainFrom"), ranked)

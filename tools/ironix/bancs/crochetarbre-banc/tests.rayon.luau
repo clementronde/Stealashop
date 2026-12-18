@@ -154,10 +154,12 @@ for k = 1, 4 do
 	check(rk.args[7] == HALVES[k] and near(rk.args[5], TURNS[k]), `S3 test {k} : demi-zone {HALVES[k]}° envoyée (lu {rk.args[7]}), un tour en {TURNS[k]} s (lu {rk.args[5]})`)
 	play(A, true)
 	local pk = lastOf(picks(A))
-	check(pk.args[6] == base + 1.5 * k and pk.args[7] == k, `S4 test {k} réussi : luck ×{base + 1.5 * k} (lu ×{pk.args[6]})`)
+	-- Luck additive (validation finale de Cantin, 18/12 nuit ; LuckP3 allumé dans le jeu DEV de ce banc) : +1 par réussite, « +4M
+	-- LUCK MAX! » à 4/4 (avant : +1,5 et +6M ; copie tests.rayon.luau.avant-additif).
+	check(pk.args[6] == base + 1 * k and pk.args[7] == k, `S4 test {k} réussi : luck ×{base + 1 * k} (lu ×{pk.args[6]})`)
 end
 -- Jeu DEV : gain MONTRÉ à l'échelle de la zone 4 (L-912, ZoneLuckScale), la vraie luck reste +6 (S6).
-check(lastOf(rounds(A)).args[1] == "Picked" and lastOf(rounds(A)).args[9] == "+6M LUCK MAX!", `S5 4 réussites : Picked, « +6M LUCK MAX! » (lu « {lastOf(rounds(A)).args[9]} »)`)
+check(lastOf(rounds(A)).args[1] == "Picked" and lastOf(rounds(A)).args[9] == "+4M LUCK MAX!", `S5 4 réussites : Picked, « +4M LUCK MAX! » (lu « {lastOf(rounds(A)).args[9]} »)`)
 local ev = lastOf(revealsOf(A))
 local plan = ev and Plan.parse(ev.args[11])
 check(ev ~= nil and plan ~= nil and plan.Luck == base + 6, `S6 tirage après la série à ×7 (base + 6, gains inchangés ; lu ×{plan and plan.Luck})`)

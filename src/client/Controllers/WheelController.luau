@@ -225,7 +225,7 @@ local function boughtLuck(): number
 	end
 	local ok, luck = pcall(function(): any
 		-- 01/12 (L-583) : comme le serveur (OpenLuck.ServerLuckFor : rien pour un compte restreint ou inconnu).
-		return OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(localPlayer), Personal = OpenLuck.PersonalFactorOf(localPlayer) })
+		return OpenLuck.WheelLuck(localPlayer) -- Luck P3 additive (18/12) : la même fonction que WheelService.drawLucky
 	end)
 	return if ok and type(luck) == "number" then luck else 1
 end

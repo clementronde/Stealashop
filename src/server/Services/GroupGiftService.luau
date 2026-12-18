@@ -311,7 +311,13 @@ local function onClaimLoaded(player: Player)
 	end
 	publishClaimed(player, data)
 	local left = luckLeftOf(data)
-	if left > 0 then
+	-- Validation finale de Cantin (18/12 nuit : « supprime l'ancien effet résiduel du cadeau de groupe ») : le cadeau ne donne
+	-- plus qu'un objet (Rewards.GroupGiftItemOn) ; avec la Luck P3 (Features.LuckP3 / LuckP3Dev, lu ici), le reste d'un ancien
+	-- ×2 de 30 min n'est plus relancé à la connexion : il est remis à 0 dans le profil, aucun attribut GiftLuck n'est posé (ni
+	-- chance fantôme, ni pastille). Le cadeau pris (GroupGift), les autres récompenses et les achats ne sont pas touchés.
+	-- Luck P3 coupé (PROD tant que Cantin n'a pas dit oui) : comme avant. Avec la règle allumée, la purge joue que le cadeau
+	-- donne l'objet ou non (GroupGiftItem) : le cadeau n'apporte jamais de Luck sous la Luck additive.
+	if left > 0 and not LiveFeatures.On("LuckP3") then
 		startLuck(player, left)
 	else
 		(data :: any).GroupGiftLuckLeft = 0
@@ -387,7 +393,16 @@ local function onClaim(player: Player)
 		end
 		return
 	end
-	fresh.GroupGift = true;
+	fresh.GroupGift = true
+	if LiveFeatures.On("LuckP3") then
+		-- Luck additive (Cantin 18/12 nuit : « le cadeau de groupe n'apporte aucune Luck ») : même si le cadeau ne donnait pas
+		-- l'objet (GroupGiftItem coupé), le CLAIM ne donne plus de ×2 : cadeau noté pris, aucune chance, message sans « ×2 Luck ».
+		(fresh :: any).GroupGiftLuckLeft = 0
+		publishClaimed(player, fresh)
+		notify(player, CLAIM.Hints.Done, "Success")
+		print(`[GroupGiftService] {player.Name} : cadeau du groupe pris, sans chance (Luck additive)`)
+		return
+	end
 	(fresh :: any).GroupGiftLuckLeft = CLAIM.Seconds
 	startLuck(player, CLAIM.Seconds)
 	publishClaimed(player, fresh)

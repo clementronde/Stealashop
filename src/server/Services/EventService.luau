@@ -107,6 +107,10 @@ local function publish()
 		factor *= overlay[effect] or 1 -- 11/12 : admin abuse
 		Workspace:SetAttribute(LiveEvents.EffectPrefix .. effect, if factor ~= 1 then factor else nil)
 	end
+	-- Luck P3 additive (Cantin 18/12) : la chance de l'événement seul, sans la surcouche de l'admin abuse (les deux
+	-- s'additionnent dans Shared/OpenLuck.P3Event ; rien d'autre ne lit cet attribut).
+	local ownLuck = (if running then running.Format.Effects.ShelfLuck else nil) or 1
+	Workspace:SetAttribute(LiveEvents.OwnShelfLuckAttribute, if ownLuck ~= 1 then ownLuck else nil)
 end
 
 local function telemetry(key: string, running: Running)

@@ -56,6 +56,11 @@ local Lockpick = {
 		-- tests réussis = LuckStep × n, au plus LuckMax (+1,5 ; +3 ; +4,5 ; +6).
 		LuckStep = 1.5,
 		LuckMax = 6,
+		-- Luck P3 additive (validation finale de Cantin, 18/12 nuit : « chaque réussite au crochetage ajoute 1 point de Luck »,
+		-- 4/4 = +4) : tant que Features.LuckP3 / LuckP3Dev est en vigueur, ces deux valeurs remplacent LuckStep et LuckMax
+		-- (Shared/Lockpick : compteur, textes « +1 LUCK » … « +4 LUCK MAX! » ; même nombre de tests). Le tirage, lui, prend les
+		-- coefficients de Config/LuckP3 (Shared/LuckP3.Lucks). Coupé : jamais lu.
+		P3 = { LuckStep = 1, LuckMax = 4 },
 		-- Cantin 07/12 : "Add" = luck de l'ouverture + bonus (joueur à ×1 : ×2,5 / ×4 / ×5,5 / ×7 ; joueur à ×10 : ×11,5 /
 		-- ×13 / ×14,5 / ×16). "Multiply" (gardé en option, pas la règle de Cantin) = luck de l'ouverture × bonus dès la 1re
 		-- réussite (×1,5 / ×3 / ×4,5 / ×6 ; sans réussite : rien ne change).

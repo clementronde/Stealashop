@@ -45,6 +45,34 @@ local BOOST_DECORS: boolean = (function(): boolean
 	return ids ~= nil and ids.IsDev == true
 end)()
 
+-- Luck P3 additive (validation finale de Cantin, 18/12 nuit : « les informations commerciales doivent être parfaitement
+-- exactes » ; étude luck-1812/ADDITIF.md, section 6) : Features.LuckP3, ou LuckP3Dev dans le jeu DEV (Config/ProductIds.IsDev),
+-- lu au chargement : les textes de Luck Rush et des boosts d'admin disent « shelf box » (colis de rayon, magasins et rayons
+-- d'événement : ces deux bonus ne comptent ni pour la roue, ni pour la caisse exclusive, ni pour les colis offerts ; la dose,
+-- le gamepass et la Server Luck, eux, comptent aussi pour la roue et la caisse) et que les bonus s'additionnent. Config/Features ou Config/ProductIds absents (bancs à liste de modules fixe) : coupé, textes d'avant.
+local LUCK_P3_TEXTS: boolean = (function(): boolean
+	local function sibling(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features = sibling("Features")
+	if features == nil then
+		return false
+	elseif features.LuckP3 == true then
+		return true
+	elseif features.LuckP3Dev ~= true then
+		return false
+	end
+	local ids = sibling("ProductIds")
+	return ids ~= nil and ids.IsDev == true
+end)()
+
 export type Boost = {
 	Id: string,
 	Effect: string,
@@ -71,7 +99,7 @@ export type Running = {
 local Boosts: { Boost } = {
 	-- Chance tirée à l'ouverture d'un colis de rayon (ShelfLuck ; comptée même quand ShelfOpen.Reveal.EventLuck est
 	-- coupé, par l'attribut LuckAttribute plus bas).
-	{ Id = "Luck", Effect = "ShelfLuck", Invert = false, Label = "Luck", Short = "%s LUCK", Line = "%s luck on every box!", Name = "LUCK", Color = "#5CFF4A", Icon = "rbxassetid://115034674544322" },
+	{ Id = "Luck", Effect = "ShelfLuck", Invert = false, Label = "Luck", Short = "%s LUCK", Line = if LUCK_P3_TEXTS then "%s luck on every shelf box! Luck bonuses add up." else "%s luck on every box!", Name = "LUCK", Color = "#5CFF4A", Icon = "rbxassetid://115034674544322" },
 	-- Revenus des présentoirs (Income), hors gains hors ligne.
 	{ Id = "Cash", Effect = "Income", Invert = false, Label = "Cash", Short = "%s CASH", Line = "%s cash for everyone!", Name = "CASH", Color = "#5CFF4A", Icon = "rbxassetid://70607106051026" },
 	-- Gains de vitesse du tapis (TrainingGain ; L-644 : « il n'y a plus de training, c'est seulement speed »). Pas la
@@ -120,7 +148,7 @@ export type Theme = {
 
 local Themes: { Theme } = {
 	-- Demande de Clément (12/12) : « x2 luck, trèfles qui tombent, ciel vert » ; 6 min (EVT-001, V0).
-	{ Id = "Cloverfall", DisplayName = "CLOVERFALL", Label = "Cloverfall", Boosts = { { Boost = "Luck", Factor = 2 } }, DefaultMinutes = 6, Line = "Clovers are falling: ×2 luck on every box!", Fx = "FX_Event_Cloverfall" },
+	{ Id = "Cloverfall", DisplayName = "CLOVERFALL", Label = "Cloverfall", Boosts = { { Boost = "Luck", Factor = 2 } }, DefaultMinutes = 6, Line = if LUCK_P3_TEXTS then "Clovers are falling: ×2 luck on every shelf box!" else "Clovers are falling: ×2 luck on every box!", Fx = "FX_Event_Cloverfall" },
 }
 -- L-871 (Features.AdminBoostDecors) : les 4 autres décors validés par Clément le 14/12 (EVT-002, modèles FX_Event_<Id> posés dans
 -- le DEV v2469). Boosts et durée : propositions d'EVT-002 (« à caler avec Clément ») : MONEY RAIN = Cash ×2, SPEED STORM = Speed ×2,
@@ -130,7 +158,7 @@ if BOOST_DECORS then
 	table.insert(Themes, { Id = "MoneyRain", DisplayName = "MONEY RAIN", Label = "Money Rain", Boosts = { { Boost = "Cash", Factor = 2 } }, DefaultMinutes = 6, Line = "It's raining money: ×2 cash for everyone!", Fx = "FX_Event_MoneyRain" })
 	table.insert(Themes, { Id = "SpeedStorm", DisplayName = "SPEED STORM", Label = "Speed Storm", Boosts = { { Boost = "Speed", Factor = 2 } }, DefaultMinutes = 6, Line = "Speed storm: ×2 speed from treadmills!", Fx = "FX_Event_SpeedStorm" })
 	table.insert(Themes, { Id = "Disco", DisplayName = "DISCO", Label = "Disco", Boosts = { { Boost = "Speed", Factor = 1.5 }, { Boost = "Cash", Factor = 1.5 } }, DefaultMinutes = 6, Line = "Disco time: ×1.5 speed and ×1.5 cash!", Fx = "FX_Event_Disco" })
-	table.insert(Themes, { Id = "MeteorShower", DisplayName = "METEOR SHOWER", Label = "Meteor Shower", Boosts = { { Boost = "Luck", Factor = 1.5 } }, DefaultMinutes = 6, Line = "Meteor shower: ×1.5 luck on every box!", Fx = "FX_Event_MeteorShower" })
+	table.insert(Themes, { Id = "MeteorShower", DisplayName = "METEOR SHOWER", Label = "Meteor Shower", Boosts = { { Boost = "Luck", Factor = 1.5 } }, DefaultMinutes = 6, Line = if LUCK_P3_TEXTS then "Meteor shower: ×1.5 luck on every shelf box!" else "Meteor shower: ×1.5 luck on every box!", Fx = "FX_Event_MeteorShower" })
 end
 
 local ThemeById: { [string]: Theme } = {}
