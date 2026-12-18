@@ -111,7 +111,7 @@ prepare() { # prepare <copie> <passe>
 		possede) subst "$G" 1 'or Gift\.covered\(recipient, offer\.Key\) or inboxHas' 'or inboxHas' || return 1 ;;
 		envol) subst "$G" 1 'if flying and flying\[key\] then' 'if false then' || return 1 ;;
 		autocollect) subst "$S" 1 'return hasPass\(player, "AutoCollect"\) or baseAuto\(player\)' 'return baseAuto(player)' || return 1 ;;
-		recoupe) subst "$M" 1 '^\t\tif pass\.Ready then(\r?)$' '\t\tif pass.Ready and switchOn("RobuxGiftPasses") then' || return 1 ;;
+		recoupe) subst "$M" 1 '^\t\tif pass\.Ready then(\r?)$' $'\t\tif pass.Ready and switchOn("RobuxGiftPasses") then' || return 1 ;;
 		interdit) subst "$M" 1 '^\tLock10 = 0,' $'\tLock10 = 0, ServerCash2 = 9799,' || return 1 ;;
 		coupe) subst "$G" 1 'if not Monetization\.GiftsOn\(\) or not MonetizationService\.IsEnabled\(\) or Monetization\.PurchasesDisabled then' 'if not MonetizationService.IsEnabled() or Monetization.PurchasesDisabled then' || return 1 ;;
 		intention) subst "$G" 1 'intents\[offer\.GiftKey\] = nil\r?\n\t\t\tprune\(sent' "prune(sent" || return 1 ;;
