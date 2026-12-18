@@ -13,6 +13,12 @@ ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
 SRC="$ROOT/src"
+# 18/12 (OddsWithoutWith) : ce banc vérifie l'ancien « maintenant / après » ; il tourne sur une copie où l'interrupteur est coupé
+# (la vue « sans / avec » est couverte par oddsconform).
+OWW_TMP="$(mktemp -d)"
+cp -r "$ROOT/src" "$OWW_TMP/src"
+perl -0pi -e 's/^(\s)OddsWithoutWith = true,/$1OddsWithoutWith = false,/m; s/^(\s)OddsWithoutWithDev = true,/$1OddsWithoutWithDev = false,/m' "$OWW_TMP/src/shared/Config/Features.luau"
+SRC="$OWW_TMP/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
 LABEL="banc chancesvraies (vue des chances = tirage du serveur, admin abuse et méga tirage compris ; chances des offres de Luck montrées)"
 if [ ! -f "$SRC/shared/ChanceDetails.luau" ]; then
