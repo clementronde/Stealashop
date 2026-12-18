@@ -67,6 +67,8 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local FX = require(Config:WaitForChild("TreadmillFX")) :: any
 local Settings = require(Config:WaitForChild("Settings")) :: any
+local PerfLite = require(Shared:WaitForChild("PerfLite")) -- Cantin 18/12 (MobilePerfLite)
+local IDLE_VIEW_RADIUS = 20 -- V0 : studs autour du pivot d'un tapis (bande et rouleaux)
 
 -- Audit copie conforme 15/12 : modules chargés s'ils sont là (bancs à liste de modules fixe) ; absents : coupé, comme avant.
 local function optionalModule(parent: Instance, name: string): any
@@ -888,7 +890,11 @@ end
 local function stepIdle(dt: number)
 	local speed = FX.IdleBeltSpeed or 0
 	local reelSpeed = FX.Casino.IdleReelSpeed or 0
-	for _, entry in idles do
+	for model, entry in idles do
+		-- MobilePerfLite (Cantin 18/12) : tapis au repos hors du champ, bande et rouleaux laissés où ils sont.
+		if model:IsA("Model") and PerfLite.OffScreen((model :: Model):GetPivot().Position, IDLE_VIEW_RADIUS) then
+			continue
+		end
 		local tex = entry.texture
 		if tex ~= nil then
 			local tile = if tex.StudsPerTileV > 0 then tex.StudsPerTileV else 1

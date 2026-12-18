@@ -42,6 +42,8 @@ local Monetization = require(Config:WaitForChild("Monetization"))
 local ProductIds = require(Config:WaitForChild("ProductIds"))
 local HubZone = require(Shared:WaitForChild("HubZone"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local PerfLite = require(Shared:WaitForChild("PerfLite")) -- Cantin 18/12 (MobilePerfLite)
+local SHOWCASE_VIEW_RADIUS = 12 -- V0 : studs autour de l'axe (caisse, rotation, flottement)
 
 type CratePack = Monetization.CratePack
 
@@ -501,6 +503,10 @@ local function animate(dt: number)
 			continue
 		end
 		if camera ~= nil and (camera.CFrame.Position - axis).Magnitude > SHOWCASE.AnimDistance then
+			continue
+		end
+		-- MobilePerfLite (Cantin 18/12) : hors du champ, la caisse garde sa pose ; elle repart à la pose de clock.
+		if PerfLite.OffScreen(axis, SHOWCASE_VIEW_RADIUS) then
 			continue
 		end
 		local cframe = CFrame.new(axis.X, axis.Y + lift, axis.Z) * CFrame.Angles(0, angle, 0) * rel

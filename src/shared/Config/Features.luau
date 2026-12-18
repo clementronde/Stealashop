@@ -4873,6 +4873,12 @@ local Features = {
 	-- Tirage, récompense et ramassage restent au serveur. Lu à chaque objet. false = exactement comme avant.
 	ItemRainClientFall = true,
 	ItemRainClientFallDev = true,
+	-- Cantin 18/12 (mobile, traitements permanents inutiles ; Shared/PerfLite) : potions qui flottent, tapis au repos et colis
+	-- de la vitrine exclusive ne sont plus animés hors du champ de la caméra (reprise à l'image où ils y reviennent) ; le
+	-- bord « vu » des vigiles (GuardSeenEdgeController) ne relit plus la liste des vigiles à chaque image (liste tenue par
+	-- les signaux du tag). Dans le champ, rendu identique. false = exactement comme avant.
+	MobilePerfLite = true,
+	MobilePerfLiteDev = true,
 }
 
 export type Features = typeof(Features)

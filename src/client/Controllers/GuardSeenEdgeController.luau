@@ -26,6 +26,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Guards = require(Shared:WaitForChild("Config"):WaitForChild("Guards")) :: any
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
 local WitnessGauge = require(Shared:WaitForChild("WitnessGauge")) :: any
+local PerfLite = require(Shared:WaitForChild("PerfLite")) -- Cantin 18/12 (MobilePerfLite)
 
 local SWITCH = "SeenEdgeSignal"
 local READABLE_SWITCH = "GuardStateReadable"
@@ -102,9 +103,51 @@ local function create(): ScreenGui?
 end
 
 -- Le serveur voit-il CE joueur ? L'état posé pour lui sur un vigile de ronde (tag de Guard/DayAlert).
+local cachedSign: string? = nil
+local function liteSign(): string
+	local name = cachedSign
+	if name == nil then
+		name = WitnessGauge.SignAttributes(player.UserId)
+		cachedSign = name
+	end
+	return name :: string
+end
+
+local guardSet: { [Instance]: boolean }? = nil
+local function liteGuards(): { [Instance]: boolean }
+	local set = guardSet
+	if set == nil then
+		local fresh: { [Instance]: boolean } = {}
+		for _, model in CollectionService:GetTagged(WitnessGauge.GuardTag) do
+			fresh[model] = true
+		end
+		CollectionService:GetInstanceAddedSignal(WitnessGauge.GuardTag):Connect(function(model: Instance)
+			fresh[model] = true
+		end)
+		CollectionService:GetInstanceRemovedSignal(WitnessGauge.GuardTag):Connect(function(model: Instance)
+			fresh[model] = nil
+		end)
+		guardSet = fresh
+		set = fresh
+	end
+	return set :: { [Instance]: boolean }
+end
+
 local function seen(): boolean
 	local c = cfg()
 	if player == nil or c == nil then
+		return false
+	end
+	-- MobilePerfLite (Cantin 18/12) : nom d'attribut et liste des vigiles tenus d'avance (mêmes instances que GetTagged,
+	-- par les signaux du tag) au lieu d'une chaîne et d'une liste neuves à chaque image. Coupé : comme avant.
+	if PerfLite.On() then
+		local signName = liteSign()
+		for model in liteGuards() do
+			local sign = model:GetAttribute(signName)
+			if sign == "Seen" or (sign == "Chase" and c.InChase == true) then
+				return true
+			end
+		end
 		return false
 	end
 	local signName = WitnessGauge.SignAttributes(player.UserId)
