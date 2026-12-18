@@ -1046,6 +1046,8 @@ GuardService._AlertTick = nil :: any -- posé plus bas, après ChaseIntruder (bl
 GuardService._StealthTake = nil :: any -- L-602 (discrétion) : posé plus bas, avec _AlertTick
 GuardService._StealthSees = nil :: any -- L-616 : posés plus bas, avant Start
 GuardService._InGrace = nil :: any
+GuardService._FilmGraceOn = nil :: any -- Cantin 18/12 (GuardGraceAfterFilm) : posés plus bas, avec _InGrace
+GuardService._GraceDelay = nil :: any
 GuardService._StealthSeesAt = nil :: any -- Cantin 06/12 (Guard/ConeMatch, relevé [GuardNotice]) : posés plus bas, avec _StealthSees
 GuardService._StealthBlockers = nil :: any
 GuardService._InLight = nil :: any
@@ -4943,7 +4945,8 @@ local function scan(guard: Guard): Player?
 	local best: Player? = nil
 	local bestDistance = math.huge
 	for _, player in Players:GetPlayers() do
-		if nightChasedBy[player] == nil and not caughtAtNight[player] and not RevealState.IsProtected(player) then
+		if nightChasedBy[player] == nil and not caughtAtNight[player] and not RevealState.IsProtected(player)
+			and not (GuardService._FilmGraceOn() and GuardService._InGrace(player)) then -- Cantin 18/12 (GuardGraceAfterFilm)
 			local root, humanoid = bodyOf(player)
 			if root and humanoid then
 				local offset = root.Position - guard.root.Position
@@ -8173,8 +8176,7 @@ GuardService._ChaseOnTake = function(player: Player, payload: any, store: Model)
 		bindLink(payload, store, chasedBy[player]) -- déjà poursuivi par un vigile de jour : lié à celui-là
 		links[payload].carrier = player
 	end
-	local untilAt = (GuardService :: any)._Grace[player] -- posé plus bas (grâce B)
-	local delay = if type(untilAt) == "number" then math.max(untilAt - os.clock(), 0) else 0
+	local delay = GuardService._GraceDelay(player) -- posé plus bas (grâce B)
 	log(`{player.Name} prend un objet de {store.Name} : un vigile part dans {Format.short(delay)} s, vu ou pas (ChaseOnTake)`)
 	if delay > 0 then
 		task.delay(delay, spawnForCarrier, player, payload, store)
@@ -8259,8 +8261,7 @@ GuardService._ExitWatchTick = function()
 			continue
 		end
 		watch[payload] = nil
-		local untilAt = (GuardService :: any)._Grace[player]
-		local delay = if type(untilAt) == "number" then math.max(untilAt - os.clock(), 0) else 0
+		local delay = GuardService._GraceDelay(player)
 		log(`{player.Name} sort de {store.Name} avec l'objet : un vigile part dans {Format.short(delay)} s (ChaseOnStoreExit)`)
 		if delay > 0 then
 			task.delay(delay, spawnForCarrier, player, payload, store)
@@ -8320,6 +8321,24 @@ GuardService._InGrace = function(player: Player): boolean
 	end
 	return true
 end
+-- Cantin 18/12 (Features.GuardGraceAfterFilm / …Dev, Guards.Stealth.FilmGrace ; « après qu'on est sorti de l'animation du
+-- colis, environ 1,5 seconde d'invincibilité [...] si la personne arrive à sortir dans les 1,5 s, elle se fait quand même
+-- poursuivre ») : allumé, la grâce B posée à la fin du film d'ouverture dure au moins FilmGrace s (ni jauge, ni « ? », ni
+-- départ parce qu'un vigile de jour le voit ; pas repéré par un vigile de nuit) et ne retarde plus aucun départ : sorti du
+-- magasin avec l'objet (ChaseOnStoreExit) ou pris hors de son magasin, le vigile part tout de suite, comme sans grâce.
+-- Coupé : CarryGrace seule, comme avant.
+GuardService._FilmGraceOn = function(): boolean
+	local switch = GuardService._Switch
+	return switch ~= nil and switch.On("GuardGraceAfterFilm") == true
+end
+-- Secondes avant le départ d'un vigile pour ce porteur (prise, sortie) : ce qui reste de la grâce B ; 0 avec GuardGraceAfterFilm.
+GuardService._GraceDelay = function(player: Player): number
+	local untilAt = GuardService._Grace[player]
+	if type(untilAt) ~= "number" or GuardService._FilmGraceOn() then
+		return 0
+	end
+	return math.max(untilAt - os.clock(), 0)
+end
 function GuardService.SetCarryGrace(player: Player)
 	local alert = GuardService._DayAlert
 	if alert == nil or not alert.Stealth() then
@@ -8327,6 +8346,9 @@ function GuardService.SetCarryGrace(player: Player)
 	end
 	local stealth = alert.StealthConfig()
 	local seconds = if stealth and type(stealth.CarryGrace) == "number" then stealth.CarryGrace else 0
+	if GuardService._FilmGraceOn() and stealth and type(stealth.FilmGrace) == "number" then
+		seconds = math.max(seconds, stealth.FilmGrace)
+	end
 	if seconds > 0 then
 		GuardService._Grace[player] = os.clock() + seconds
 		log(`{player.Name} : grâce de {seconds} s après la cinématique (L-616)`)

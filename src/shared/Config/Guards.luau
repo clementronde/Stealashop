@@ -191,6 +191,11 @@ local Guards = {
 		-- vigile de jour de ce magasin ne part pas parce qu'il voit ce porteur pendant ce temps ; ensuite la règle du
 		-- porteur vu reprend (vu dans le magasin : poursuite ; à couvert ou sorti sans être vu : rien). Réglage d'essai.
 		CarryGrace = 0, -- s ; Cantin 06/12 : 1,5 → 0,5 (« mets 0,5 seconde »), puis 0 (« le temps d'attente est trop long après avoir récupéré un item et que le vigile nous course, il faut que ce soit direct ») : poursuite dès la prise (ChaseOnTake), plus de grâce B
+		-- Cantin 18/12 (Features.GuardGraceAfterFilm / …Dev ; GuardService.SetCarryGrace) : « après qu'on est sorti de
+		-- l'animation du colis, environ 1,5 seconde d'invincibilité » : grâce B d'au moins FilmGrace s à la fin du film de
+		-- l'ouvreur (pas repéré par un vigile qui le voit) ; sortir du magasin avec l'objet pendant ce temps fait partir le
+		-- vigile tout de suite, comme d'habitude. Coupé : CarryGrace seule.
+		FilmGrace = 1.5, -- s
 		-- Ouverture d'un colis refusée sous la lampe d'un vigile (Cantin, 05/12) : message, au plus un par NoticeInterval s.
 		OpenLitMessage = "The guard's light is on you! Hide before opening.",
 		NoticeInterval = 1,
