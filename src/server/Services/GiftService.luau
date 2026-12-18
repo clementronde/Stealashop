@@ -82,6 +82,7 @@ local claiming: { [Player]: boolean } = {}
 local claimAgain: { [Player]: boolean } = {}
 local nextPoll: { [Player]: number } = {}
 local fresh: { [Player]: boolean } = {} -- profil chargé, première relecture pas encore faite
+local intentSavedAt: { [Player]: number } = {} -- os.clock() de la dernière sauvegarde demandée pour une intention
 local store: any = nil
 local storeTried = false
 
@@ -536,8 +537,15 @@ local function onGiftPrompt(buyer: Player, key: any, userId: any)
 		warn(`[GiftService] fenêtre d'achat du cadeau {offer.Key} pour {buyer.Name} : {err}`)
 		return
 	end
-	DataService.Save(buyer)
-	windows[buyer] = { offer = offer, to = userId, at = os.clock(), paid = false }
+	-- Sauvegarde demandée pour que l'intention survive à un arrêt du serveur avant le reçu ; au plus une par
+	-- Gifts.IntentSaveSeconds (un client qui ouvre et ferme des fenêtres en rafale ne fait pas écrire le profil à chaque fois ;
+	-- la sauvegarde périodique et celle du départ gardent l'intention de toute façon).
+	local now = os.clock()
+	if now - (intentSavedAt[buyer] or -math.huge) >= GIFTS.IntentSaveSeconds then
+		intentSavedAt[buyer] = now
+		DataService.Save(buyer)
+	end
+	windows[buyer] = { offer = offer, to = userId, at = now, paid = false }
 	if offer.Kind == "Pass" then
 		reserved[userId] = reserved[userId] or {}
 		reserved[userId][offer.Key] = buyer
@@ -666,6 +674,7 @@ function GiftService.Init()
 		reserved[player.UserId] = nil
 		nextPoll[player] = nil
 		fresh[player] = nil
+		intentSavedAt[player] = nil
 	end)
 	if not sold() then
 		print("[GiftService] aucun produit cadeau créé (Ids à 0 dans Config/Monetization et Config/ProductIds) : rien n'est vendu, rien n'est lu")

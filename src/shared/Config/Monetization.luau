@@ -998,10 +998,10 @@ local Monetization = {
 	},
 
 	-- Cantin 18/12 (Features.RobuxGift / RobuxGiftDev ; GiftService, GiftController) : offrir une offre à un joueur du serveur.
-	-- Live : boutons cadeau et fenêtres d'achat (un cadeau déjà payé est toujours livré, interrupteur coupé compris).
+	-- Interrupteur : Monetization.GiftsOn(), lu à chaque appel (boutons cadeau et fenêtres d'achat ; un cadeau déjà payé est
+	-- toujours livré, interrupteur coupé compris).
 	-- Offers / ByKey (clé de l'offre offerte) : voir GiftOffer et GIFT_PROD_IDS plus haut. Valeurs V0 proposées, absentes du doc.
 	Gifts = {
-		Live = switchOn("RobuxGift"),
 		Offers = GiftOffers,
 		ByKey = GiftByKey,
 		-- DataStore des cadeaux payés pas encore reçus, clé « Player_<UserId du destinataire> » (+ DataService.GetDataSuffix()
@@ -1009,6 +1009,7 @@ local Monetization = {
 		StoreName = "GiftInbox",
 		QueueMax = 100, -- cadeaux en attente au plus par destinataire (au-delà, le reçu attend : NotProcessedYet)
 		OfferSeconds = 120, -- s : une fenêtre d'achat de cadeau à la fois par acheteur, oubliée après ce temps sans réponse
+		IntentSaveSeconds = 30, -- s : au plus une sauvegarde demandée par acheteur pour ses intentions (fenêtres ouvertes en rafale)
 		PollSeconds = 300, -- s : relecture des cadeaux en attente d'un joueur présent (cadeau payé sur un autre serveur)
 		FirstDelay = 5, -- s après le chargement du profil : première lecture (les autres services ont posé la boutique)
 		Attempts = 3, -- essais d'écriture ou de lecture de la DataStore
