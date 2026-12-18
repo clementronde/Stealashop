@@ -187,6 +187,17 @@ local UI = require(Shared.Contract.UI)
 local Format = require(Shared.Format)
 local RarityHalo = require(Shared.RarityHalo)
 local CarryTypes = require(Shared.Types.Carry)
+-- Cantin 18/12 (perf phase 3, Features.CarryVisualOutside / …Dev) : visuel porté hors du personnage. Absent d'un faux
+-- arbre de banc : coupé, comme avant.
+local okVisualFind, CarryVisualFind = pcall(function(): any
+	return require(Shared.CarryVisualFind)
+end)
+local okOutsideLive, outsideLive = pcall(function(): any
+	return require(Shared.LiveFeatures)
+end)
+local function visualOutside(): boolean
+	return okVisualFind and okOutsideLive and type(outsideLive) == "table" and outsideLive.On("CarryVisualOutside") == true
+end
 -- a483 (Cantin, 25/11) : contour rouge de l'objet volé pour la victime seule (Shared/StolenOutline). require protégé :
 -- un faux arbre de banc sans ce module garde la règle 6.1 (vu de tous).
 local StolenOutlineModule = Shared:FindFirstChild("StolenOutline")
@@ -250,6 +261,7 @@ type Carry = {
 	humanoid: Humanoid,
 	visual: Visual,
 	connections: { RBXScriptConnection },
+	slot: Folder?, -- CarryVisualOutside : Workspace/CarryVisuals/<UserId>, détruit à la fin du portage
 }
 
 type Drop = {
@@ -821,6 +833,9 @@ local function finish(player: Player, result: EndResult, reason: string): Payloa
 		connection:Disconnect()
 	end
 	carry.visual.model:Destroy()
+	if carry.slot then
+		carry.slot:Destroy() -- CarryVisualOutside : Workspace/CarryVisuals/<UserId>
+	end
 	if result ~= "Dropped" then
 		held[keyOf(carry.payload)] = nil -- un colis tombé au sol reste tenu (Drop)
 	end
@@ -876,9 +891,30 @@ function CarryService.StartCarry(player: Player, payload: Payload): boolean
 
 	local visual = buildVisual(payload)
 	weldToHead(visual, head)
-	visual.model.Parent = character
+	-- Cantin 18/12 (perf phase 3) : allumé, hors du personnage (sa boîte reste celle d'un R15), toujours soudé à la tête.
+	local slot: Folder? = nil
+	if visualOutside() then
+		local folder = Workspace:FindFirstChild(CarryVisualFind.FolderName)
+		if folder == nil then
+			folder = Instance.new("Folder")
+			folder.Name = CarryVisualFind.FolderName
+			folder.Parent = Workspace
+		end
+		local old = (folder :: Instance):FindFirstChild(tostring(player.UserId))
+		if old then
+			old:Destroy() -- reste d'un portage mal fini
+		end
+		local newSlot = Instance.new("Folder")
+		newSlot.Name = tostring(player.UserId)
+		visual.model:SetAttribute(CarryVisualFind.CarrierAttribute, player.UserId)
+		visual.model.Parent = newSlot
+		newSlot.Parent = folder
+		slot = newSlot
+	else
+		visual.model.Parent = character
+	end
 
-	local carry: Carry = { payload = payload, humanoid = humanoid, visual = visual, connections = {} }
+	local carry: Carry = { payload = payload, humanoid = humanoid, visual = visual, connections = {}, slot = slot }
 	carries[player] = carry
 	held[keyOf(payload)] = true
 	player:SetAttribute(CARRYING_ATTRIBUTE, payload.Rarity)

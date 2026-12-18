@@ -23,7 +23,6 @@ local Features = require(Config:WaitForChild("Features")) :: any
 local SEND_EVERY = 10 -- s, au plus un résumé par période
 local SLOW_FRAME = 0.05 -- s, image lente (< 20 images/s)
 local NOTES_MAX = 4 -- pauses détaillées par résumé
-local CARRY_VISUAL = "CarryVisual" -- nom du modèle porté (CarryService, VISUAL_NAME)
 
 local env = (function(): (boolean, boolean)
 	local module = Config:FindFirstChild("ProductIds")
@@ -88,7 +87,7 @@ local function carryText(): string
 		return "perso=aucun"
 	end
 	local box = character:GetExtentsSize()
-	local visual = character:FindFirstChild(CARRY_VISUAL)
+	local visual = require(Shared:WaitForChild("CarryVisualFind") :: ModuleScript).Find(character) :: Instance?
 	if visual == nil or not visual:IsA("Model") then
 		return `porte=non boite={vec(box)}`
 	end
