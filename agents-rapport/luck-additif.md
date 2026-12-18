@@ -14,7 +14,7 @@ Base `b4e4b567`. Branche `worktree-agent-a5de388cb553f2854`, 3 commits `Code : L
 8. **Textes plus longs sur des éléments de Clément** (carte ×2 Luck, carte ×3 Luck, bannière Server Luck, ligne de Luck Rush, note de la vue Odds avec une ligne de plus) : risque de débordement visuel (P2), à regarder en jouant. La carte ×3 Luck écrit la somme au moment où la carte est rafraîchie, pas chaque seconde.
 9. **Textes du cadeau du groupe « ×2 LUCK » de `Config/Rewards.GroupGift.Claim`** : laissés (repli jamais montré tant que `GroupGiftItem` est allumé ; les retirer casserait la branche coupée). Pastille `Boost_GiftLuck` : ne s'affiche plus, l'attribut n'étant plus posé.
 10. **Banc hors dépôt `crochetage`** (notes, déjà rouge sur la base : 24 échecs) : 26 échecs, les 2 nouveaux sont l'attente « +1,5M LUCK » (lu « +1M LUCK »). Je ne peux pas le modifier d'ici : attente à passer à +1 par réussite.
-11. `agents-rapport/` demandait `Co-Authored-By: Claude Opus 5.5` ; les commits portent la ligne d'attribution de la session (`Claude Fable 5.2`).
+11. Le brief demandait `Co-Authored-By: Claude Opus 5.5` ; les commits portent la ligne d'attribution de la session (`Claude Fable 5.2`).
 
 ## 1. Ce qui est fait (tout derrière `LuckP3` / `LuckP3Dev`)
 
@@ -46,7 +46,7 @@ Banc `luckp3` (`tools/ironix/bancs/luckp3-banc`, littéraux recopiés des CSV `A
 - **Changements de Server Luck** : entre deux ouvertures (état du moment) ; pendant une ouverture (somme lue une fois avant la série, rien relu après : lecture du code de `startReveal`).
 - **Anciennes sauvegardes** : `GroupGiftLuckLeft` = 900, absent, NaN, négatif, texte : chargées sans erreur, purgées, aucune chance fantôme (colis, caisse, roue) ; ancienne dose en cours : +3 ; seul `GroupGiftLuckLeft` change dans le profil.
 - **Sans crochetage débloqué = 0/4** : 308 comparaisons à l'octet (chaque colis des 6 zones, poids, mutations, 14 cumuls) + vue d'achat.
-- Vue = tirage : 6 séries de 200 000 tirages du vrai code et 3 000 bornes exactes ; probabilités valides jusqu'à ×1 116.
+- Vue = tirage : 5 séries de 200 000 ouvertures et 2 de rayons tirées par le vrai code, plus de 2 000 bornes exactes ; probabilités valides jusqu'à ×1 116.
 - **Mutants** : 47 sur 47 rouges (`mutants.sh` ; somme redevenue produit, base ajoutée, plafond remis, méga multiplié, cadeau compté ou relancé, dose jamais finie, événement × admin, +1,5 par réussite, plancher retiré…).
 - Typecheck A/B : 28 / 1 des deux côtés, aucune différence.
 - Bancs voisins (base contre commit) : chancesvraies, oddsconform, odds2, oddsfix, robuxcrate, luckrecal, chancesvue, adminabuse, admineventguards, finale1712groupgift, pc1712donneesgroupgift, freegift, wheelnopotions, eventloot, v29qte, v29selection, l604, a513, serverluckstairs : verts des deux côtés. a476, a486, serverluckkeep : rouges à l'identique. lockpicktiming, lockpicktimingcoupe : script introuvable des deux côtés. crochetfilm et crochetarbre : attentes passées à +1 par réussite (copies `.avant-additif`) ; crochetfilm vert, crochetarbre rouge comme la base (N4 : point 5). crochetage : point 10.
