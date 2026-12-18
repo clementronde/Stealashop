@@ -23,9 +23,14 @@
 -- Le vigile en rouge (point 2), DropButton (point 3) et le flash d'arrivée (point 5) sont dans VfxController,
 -- ChaseFeelController et UiFeelController ; « RUN! » plus grand et le bandeau de nuit : faits par Clément dans Studio.
 -- Modèle FX_ChaseChevron absent : pas de chevron (une ligne en Studio, une fois).
+-- L-959 (Clément 18/12 ; Features.StealReturnChevrons / …Dev, lu à chaque image) : hors tuto, chevrons seulement après un
+-- vol identifié à la prise (dans la boutique d'un autre joueur, ou dans un magasin PNJ : Controllers/Tension/Trip) ; vol
+-- PvP : entrée de sa boutique puis DepositZone, arrêt au dépôt ; vol PNJ mis à l'abri en zone safe : guidage prolongé
+-- jusqu'au seuil (Config/HeistTension.Return). Pendant le tuto : la règle d'avant (TutorialArrowsCleanup, SingleGuideArrow).
+-- Coupé : comme avant.
 --
 -- API (client, pour un test dans Studio ou un banc) :
---   TensionController.GetState() -> { Enabled, Active, Chevrons, PathPoints, Computing, Spare, Target }
+--   TensionController.GetState() -> { Enabled, Active, Chevrons, PathPoints, Computing, Spare, Target, Trip }
 
 local CollectionService = game:GetService("CollectionService")
 local PathfindingService = game:GetService("PathfindingService")
@@ -41,7 +46,11 @@ local Vfx = require(Config:WaitForChild("Vfx"))
 local Switch = require(Shared:WaitForChild("HeistTension"))
 local TutorialArrows = require(Shared:WaitForChild("TutorialArrows")) -- 11/12 : plus de chevrons une fois le tuto fini
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) -- L-933 (Features.SingleGuideArrow)
+local SafeZone = require(Shared:WaitForChild("SafeZone")) -- L-959
+local StoreZone = require(Shared:WaitForChild("StoreZone")) -- L-959
+local ShopInside = require(Shared:WaitForChild("ShopInside")) -- L-959
 local Path = require(script.Parent:WaitForChild("Tension"):WaitForChild("Path"))
+local Trip = require(script.Parent:WaitForChild("Tension"):WaitForChild("Trip")) -- L-959
 local HudMask = require(script.Parent:WaitForChild("UI"):WaitForChild("HudMask"))
 
 -- Noms posés par d'autres (mêmes noms là-bas).
@@ -50,9 +59,12 @@ local PLOT_TAG = "PlayerPlot" -- Contract/Tags
 local OWNER_ATTRIBUTE = "OwnerUserId" -- PlotService (ShopLockController, DisplayController)
 local DOOR_NAME = "PlotDoor" -- enfant d'une parcelle (PlotDoorController, OutlineController)
 local DEPOSIT_NAME = "DepositZone" -- Contract/Models.Plot
+local BOUNDS_NAME = "Bounds" -- Contract/Models.Plot (volume de la boutique)
+local RETURN_FEATURE = "StealReturnChevrons" -- L-959
 
 local IS_STUDIO = RunService:IsStudio()
 local CHEVRONS = Tension.Chevrons
+local RETURN = Tension.Return
 
 type ChaseApi = { IsChased: () -> boolean }
 type HeistApi = { GetTimers: () -> { [string]: number } }
@@ -66,6 +78,7 @@ export type State = {
 	Computing: boolean,
 	Spare: boolean, -- le chrono est gardé sous les masques du HUD
 	Target: Vector3?,
+	Trip: string?, -- L-959 : « NPC:Carry », « NPC:Extend », « PvP:Carry » ; nil : aucun trajet de retour
 }
 
 local TensionController = {}
@@ -90,6 +103,10 @@ local clock = 0
 local sinceRefresh = math.huge
 local lift: number? = nil -- hauteur du pivot du modèle au-dessus de son point le plus bas
 local target: Vector3? = nil
+local wasCarrying = false -- L-959 : attribut Carrying à l'image d'avant
+local trip: Trip.Trip? = nil -- L-959 : trajet du retour après un vol identifié
+local guide: Trip.Trip? = nil -- L-959 : trajet suivi par les chevrons (nil : la règle d'avant, porte de sa boutique)
+local sinceTripCheck = math.huge
 
 local function sayOnce(key: string, message: string)
 	if IS_STUDIO and not said[key] then
@@ -192,6 +209,40 @@ local function doorOf(plot: Instance): Vector3?
 	return positionOf(plot:FindFirstChild(DOOR_NAME))
 		or positionOf(plot:FindFirstChild(DEPOSIT_NAME))
 		or positionOf(plot)
+end
+
+-- L-959 : `position` dans le volume Bounds d'une boutique (règle de Shared/ShopInside, marge Return.PlotMargin).
+local function insidePlot(plot: Instance, position: Vector3): boolean
+	local bounds = plot:FindFirstChild(BOUNDS_NAME)
+	if bounds == nil or not bounds:IsA("BasePart") then
+		return false
+	end
+	return ShopInside.Contains(plot, bounds :: BasePart, position, RETURN.PlotMargin)
+end
+
+-- L-959 : vol identifié à la prise : dans la boutique d'un autre joueur (PvP) ou dans un magasin PNJ (NPC) ; sinon nil.
+local function classify(position: Vector3): Trip.Kind?
+	local inOther = false
+	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
+		local owner = plot:GetAttribute(OWNER_ATTRIBUTE)
+		if owner ~= nil and owner ~= localPlayer.UserId and plot:IsDescendantOf(Workspace) and insidePlot(plot, position) then
+			inOther = true
+			break
+		end
+	end
+	return Trip.Classify(StoreZone.Contains(position) ~= nil, inOther)
+end
+
+-- L-959 : chez lui (dans sa boutique), et arrivé au seuil (dedans, ou à Return.ArriveRadius studs à plat de la porte).
+local function homeOf(position: Vector3): (boolean, boolean)
+	local plot = myPlot()
+	if plot == nil then
+		return false, false
+	end
+	local inside = insidePlot(plot, position)
+	local door = doorOf(plot)
+	local near = door ~= nil and Vector3.new(door.X - position.X, 0, door.Z - position.Z).Magnitude <= RETURN.ArriveRadius
+	return inside, inside or near
 end
 
 local function rootOf(): BasePart?
@@ -372,6 +423,10 @@ end
 local function refresh(root: BasePart)
 	local plot = myPlot()
 	local door = if plot then doorOf(plot) else nil
+	local following = guide
+	if plot and following and Trip.Goal(following, insidePlot(plot, root.Position)) == "Deposit" then
+		door = positionOf(plot:FindFirstChild(DEPOSIT_NAME)) or door -- L-959 : vol PvP, dans sa boutique : la DepositZone
+	end
 	target = door
 	if door == nil then
 		sayOnce("plot", "boutique du joueur introuvable (PlayerPlot, OwnerUserId) : pas de chevrons")
@@ -407,10 +462,55 @@ local function animate()
 	end
 end
 
+-- L-959 : suit le trajet du retour. Prise (Carrying posé) : vol identifié ou rien ; fin du portage : prolongé (vol PNJ mis
+-- à l'abri) ou fini ; pendant le prolongement, revu toutes les Chevrons.Refresh s (zone safe, arrivée, durée, mort).
+local function trackTrip(dt: number, root: BasePart?, returnOn: boolean)
+	local carryingNow = localPlayer:GetAttribute(CARRYING_ATTRIBUTE) ~= nil
+	local now = os.clock()
+	if carryingNow ~= wasCarrying then
+		wasCarrying = carryingNow
+		if not returnOn or root == nil then
+			trip = nil
+		elseif carryingNow then
+			trip = Trip.Started(classify(root.Position), now)
+		else
+			local position = root.Position
+			local _, arrived = homeOf(position)
+			trip = Trip.Ended(trip, true, SafeZone.Contains(position), arrived, now)
+		end
+		sinceTripCheck = 0
+		return
+	end
+	local current = trip
+	if current == nil then
+		return
+	end
+	if root == nil or not returnOn then
+		trip = nil
+		return
+	end
+	sinceTripCheck += dt
+	if current.Phase ~= "Extend" or sinceTripCheck < CHEVRONS.Refresh then
+		return
+	end
+	sinceTripCheck = 0
+	local position = root.Position
+	local _, arrived = homeOf(position)
+	trip = Trip.Keep(current, {
+		Carrying = carryingNow,
+		Alive = true,
+		InSafe = SafeZone.Contains(position),
+		Home = arrived,
+		Now = now,
+	}, RETURN.ExtendMax)
+end
+
 local function step(dt: number)
 	enabled = Switch.Enabled()
 	updateSpare()
 	local root = if enabled then rootOf() else nil
+	local returnOn = LiveFeatures.On(RETURN_FEATURE)
+	trackTrip(dt, root, returnOn)
 	local carrying = root ~= nil and localPlayer:GetAttribute(CARRYING_ATTRIBUTE) ~= nil
 	if carrying and TutorialArrows.Enabled() and not TutorialArrows.Active(localPlayer:GetAttribute("TutorialStep")) then
 		carrying = false -- Features.TutorialArrowsCleanup : tuto fini (ou jamais joué), les chevrons ne sont que pour le tuto
@@ -419,6 +519,12 @@ local function step(dt: number)
 	-- tuto, sa flèche (TutorialV4Controller : FX_Tuto_GroundArrows, FX_Tuto_Arrow3D) guide seule ; pas de chevrons du braquage.
 	if carrying and LiveFeatures.On("SingleGuideArrow") and TutorialArrows.Active(localPlayer:GetAttribute("TutorialStep")) then
 		carrying = false
+	end
+	-- L-959 (Features.StealReturnChevrons / …Dev) : hors tuto, seulement le trajet d'un vol identifié (prolongement compris).
+	guide = nil
+	if returnOn and not TutorialArrows.Active(localPlayer:GetAttribute("TutorialStep")) then
+		guide = trip
+		carrying = root ~= nil and guide ~= nil
 	end
 	if not carrying or root == nil then
 		if active or #pool > 0 or folder ~= nil then
@@ -448,6 +554,7 @@ function TensionController.GetState(): State
 		Computing = computing,
 		Spare = spareOn,
 		Target = target,
+		Trip = if trip then `{(trip :: Trip.Trip).Kind}:{(trip :: Trip.Trip).Phase}` else nil,
 	}
 end
 
