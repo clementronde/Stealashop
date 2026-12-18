@@ -17,6 +17,8 @@
 #               première ouverture à froid à 5 crans : I26 jusqu'au bout ;
 #   incomplet   (Secret absent) : sons du kit, P29 quand même ;
 #   sansconfig, horsdev (GameId de la PROD) : sons du kit, aucun P29, sans erreur ;
+#   bloque      préchargement de la configuration qui ne rend jamais la main : film préparé et lancé, un son du kit par
+#               repère (ni doublon ni silence), onCue sans attente, P29 muet ;
 #   off         copie de src, UnboxAudio61Dev = false : comme sansconfig ;
 #   mutant      copie de src où les voix rejouent Sons[name] : le banc doit le voir (rouge attendu).
 # Attentes en littéraux (Raccord.md : crans I26 par ordre, Prize de Common à Secret, +1,8 demi-ton au dernier cran, contact
@@ -26,7 +28,7 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-identique on tardif sansconfig incomplet horsdev off mutant}"
+PASSES="${*:-identique on tardif sansconfig incomplet horsdev bloque off mutant}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc audio61 (sons Audio61 de Clément dans le film V29-Selection, UnboxAudio61, DEV)"
 if [ -z "${NOTES:-}" ]; then
