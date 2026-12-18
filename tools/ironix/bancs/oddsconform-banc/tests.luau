@@ -403,7 +403,7 @@ if ON then
 	setState("none")
 	local view = ChanceDetails.ForOffer("DoubleLuck", ChanceDetails.PartsOf(player), 3)
 	check(view ~= nil and view.Factor == 2 and view.Columns[2] == "After", "×2 Luck permanent : facteur ×2, colonnes Now et After")
-	check(Monetization.ProductByKey.Luck3.Effect == "Better items for 30 min", `carte ×3 Luck : « Better items for 30 min » ({Monetization.ProductByKey.Luck3.Effect})`)
+	check(Monetization.ProductByKey.Luck3.Effect == (if Monetization.LuckP3Texts == true then "Better items for 30 min · wheel & crate too · adds up" else "Better items for 30 min"), `carte ×3 Luck : texte exact selon la Luck additive (18/12 soir) ({Monetization.ProductByKey.Luck3.Effect})`)
 else
 	check(ChanceDetails.OfferKind("DoubleLuck") == nil, "coupé : pas de vue pour le ×2 Luck permanent")
 	skillLevel = 1
@@ -416,7 +416,7 @@ else
 		ok = ok and sameLines(entry.Rarities, "Now", expected(3, entry.Box, "none", nil))
 	end
 	check(ok, "coupé : vue ×3 Luck sans crochetage, comme avant")
-	check(Monetization.ProductByKey.Luck3.Effect == "Rarer boxes for 30 min", "coupé : carte ×3 Luck « Rarer boxes for 30 min »")
+	check(Monetization.ProductByKey.Luck3.Effect == (if Monetization.LuckP3Texts == true then "Better items for 30 min · wheel & crate too · adds up" else "Rarer boxes for 30 min"), "coupé : carte ×3 Luck (texte de la Luck additive si elle est allumée, sinon « Rarer boxes for 30 min »)")
 end
 
 ---------------------------------------------------------------- 5. mutations d'effet (Server Luck)

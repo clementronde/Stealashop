@@ -235,8 +235,14 @@ if sharedModule("Config/Features").CrateLuck == true then
 	section("chance du joueur (CrateLuck) : à ×3, plus aucun Épique, le compte d'objets reste juste")
 	local gus = join("Gus", newProfile8(), 87)
 	advance(2)
-	gus:SetAttribute("GiftLuck", 3)
-	gus:SetAttribute("GiftLuckEndsAt", math.huge)
+	-- 18/12 soir (LuckP3 allumé en PROD) : le cadeau du groupe ne donne plus de chance ; le ×3 vient de la dose personnelle.
+	if sharedModule("Config/Features").LuckP3 == true then
+		gus:SetAttribute("PersonalLuck", 3)
+		gus:SetAttribute("PersonalLuckEndsAt", math.huge)
+	else
+		gus:SetAttribute("GiftLuck", 3)
+		gus:SetAttribute("GiftLuckEndsAt", math.huge)
+	end
 	for index = 1, 30 do
 		decision(receipt(gus, 8303, `G-{index}`))
 	end

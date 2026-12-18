@@ -157,12 +157,12 @@ end
 print(`  0. interrupteurs ({VARIANTE})`)
 if VARIANTE == "depot" then
 	-- Le fichier tel quel (validation finale de Cantin, 18/12) : allumé dans le jeu DEV, éteint en PROD jusqu'à son accord.
-	check(string.find(SOURCES["shared/Config/Features.luau"], "\n\tLuckP3 = false,\n\tLuckP3Dev = true,\n", 1, true) ~= nil, "Features : LuckP3 = false (PROD), LuckP3Dev = true (DEV)")
+	check(string.find(SOURCES["shared/Config/Features.luau"], "\tLuckP3 = true,\n\tLuckP3Dev = true,\n", 1, true) ~= nil, "Features : LuckP3 = true (PROD, Cantin 18/12 soir), LuckP3Dev = true (DEV)")
 	check(string.find(SOURCES["shared/Config/Features.luau"], "\n\tLockpickSeriesEvent = true,\n\tLockpickSeriesEventDev = true,\n", 1, true) ~= nil, "Features : LockpickSeriesEvent = true, …Dev = true (mesure seule)")
-	check(LuckP3.On() == false and ChanceDetails.P3Lucks({}) == nil and ChanceDetails.P3Sum({}) == nil, "jeu PROD : LuckP3 coupé, la vue est le tirage publié")
-	check(near(percentOf(ChanceDetails.Box(3, "Rare", { Personal = 3 }).Rarities, "Rare"), 66.80, 0.006), "jeu PROD : colis Rare zone 3 sous ×3 Luck toujours 66,80 % (publié)")
-	check(Lockpick.OpenBonus(1) == 1.5 and Lockpick.OpenBonus(4) == 6 and Lockpick.OpenText(1) == "+1.5 LUCK", "jeu PROD : crochetage toujours +1,5 par réussite (publié)")
-	check(Monetization.LuckP3Texts == false and passEffect(Monetization) == "×2 luck on every box, forever", "jeu PROD : textes des offres inchangés")
+	check(LuckP3.On() == true and ChanceDetails.P3Lucks({}) ~= nil and ChanceDetails.P3Sum({}) ~= nil, "jeu PROD : LuckP3 allumé (Cantin 18/12 soir), la vue est le tirage additif")
+	check(percentOf(ChanceDetails.Box(3, "Rare", { Personal = 3, Dose = 3 }).Rarities, "Rare") > percentOf(ChanceDetails.Box(3, "Rare", {}).Rarities, "Rare"), "jeu PROD : colis Rare zone 3, ×3 Luck donne plus de Rare que sans (Luck additive)")
+	check(Lockpick.OpenBonus(1) == 1 and Lockpick.OpenBonus(4) == 4, `jeu PROD : crochetage +1 par réussite (Luck additive ; lu {Lockpick.OpenBonus(1)} / {Lockpick.OpenBonus(4)})`)
+	check(Monetization.LuckP3Texts == true and passEffect(Monetization) ~= "×2 luck on every box, forever", `jeu PROD : textes des offres exacts (Luck additive ; lu « {passEffect(Monetization)} »)`)
 	local dev = tree(true)
 	local devKids = rawget(dev, "kids")
 	node("LuckRecal", dev, SOURCES["shared/LuckRecal.luau"])

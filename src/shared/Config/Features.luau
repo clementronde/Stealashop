@@ -4752,7 +4752,8 @@ local Features = {
 	-- fourgon, Fortune Tower, rayons d'événement, colis offerts, tuto : inchangés. Change la valeur d'offres vendues (×3 Luck, ×2 Luck, Server Luck, caisse exclusive) : ALLUMÉ DANS LE JEU
 	-- DEV seulement (Cantin : « terminer l'implémentation dans le DEV ») ; la PROD attend son accord final et un test humain
 	-- (C2). Banc : tools/ironix/bancs/luckp3-banc. false = le tirage publié, exactement.
-	LuckP3 = false,
+	-- Cantin 18/12 soir (publication « dev to prod ») : « Oui, l'allumer en PROD ».
+	LuckP3 = true,
 	LuckP3Dev = true,
 	-- Cantin 18/12 (« la télémétrie du crochetage », validée) : événement LockpickSeries à la fin de chaque série de
 	-- crochetage d'un colis de rayon (réussites, niveau de la compétence, appareil annoncé par le client, fin et zone ;
