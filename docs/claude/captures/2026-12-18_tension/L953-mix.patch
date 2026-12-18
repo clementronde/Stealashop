@@ -1,0 +1,137 @@
+--- a/src/client/Controllers/MusicController.luau
++++ b/src/client/Controllers/MusicController.luau
+@@ -620,12 +620,70 @@
+ 	return ok and on == true
+ end
+
++-- L-953. Seules les scènes locales pilotent ce mix. Aucune écriture sur les SFX.
++local openings: { [string]: boolean } = {}
++local picking = false
++local waiting = false
++local attenuation, pulse, age = 0, 0, 0
++local bed: Sound? = nil
++local bedGain = 0
++local tried = false
++
++function MusicController.Opening(key: string, on: boolean, pick: boolean)
++	if on then
++		openings[key] = pick
++	else
++		openings[key] = nil
++	end
++	picking = false
++	for _, isPick in openings do
++		if isPick then picking = true end
++	end
++end
++
++function MusicController.OpeningDial(active: boolean)
++	waiting = active
++end
++
++local function stepOpening(dt: number)
++	local active = next(openings) ~= nil
++	attenuation = if active then math.min(1, attenuation + dt / 0.15) else math.max(0, attenuation - dt / 0.40)
++	local play = picking and waiting
++	if play then
++		age += dt
++		pulse = math.min(1, pulse + dt / 0.01)
++		if not tried then
++			tried = true
++			local source = findTemplate("MUS_PressE", "attente sans pulsation")
++			if source and source.Archivable and source.SoundId ~= "" then
++				local copy = source:Clone()
++				bedGain = source.Volume
++				copy.Looped = true
++				copy.Volume = 0
++				copy.Parent = SoundService
++				bed = copy
++				copy:Play()
++			end
++		end
++	else
++		pulse = math.max(0, pulse - dt / 0.08)
++	end
++	local copy = bed
++	if pulse <= 0 then
++		if copy then copy:Destroy() end
++		bed, tried, age = nil, false, 0
++	elseif copy then
++		copy.Volume = bedGain * volumeScale * pulse * (0.74 + 0.26 * math.min(1, age / 1.6))
++	end
++end
++
+ -- Gain commun des musiques : baisse de l'ouverture × coupure. 1 au repos (et toujours, passe son éteinte).
+ local function soundGain(): number
++	local openingGain = 1 - 0.96 * attenuation
+ 	if SOUND_PASS == nil then
+-		return 1
+-	end
+-	return (1 - duck * (1 - SOUND_PASS.UnboxVolume)) * silenceGain
++		return openingGain
++	end
++	return openingGain * (1 - duck * (1 - SOUND_PASS.UnboxVolume)) * silenceGain
+ end
+
+ -- Avance la baisse et la coupure de `dt` s.
+@@ -670,6 +728,7 @@
+ end
+
+ local function fade(dt: number)
++	stepOpening(dt)
+ 	stepSoundPass(dt)
+ 	local gain = soundGain()
+ 	local rate = rateOf(dt, Music.FadeTime)
+--- a/src/client/Controllers/RevealController.luau
++++ b/src/client/Controllers/RevealController.luau
+@@ -461,7 +461,9 @@
+ -- juste avant l'éclatement du colis. MusicController lit lui-même l'interrupteur : éteint, ces appels ne font rien.
+ local function musicDuck(scene: Scene, on: boolean)
+ 	local music = sibling("MusicController")
+-	if scene.opener and music and type(music.Duck) == "function" then
++	if scene.opener and music and type(music.Opening) == "function" then
++		pcall(music.Opening, `Reveal:{scene.id}`, on, scene.pick)
++	elseif scene.opener and music and type(music.Duck) == "function" then
+ 		pcall(music.Duck, `Reveal:{scene.id}`, on)
+ 	end
+ end
+--- a/src/client/Controllers/LockpickController.luau
++++ b/src/client/Controllers/LockpickController.luau
+@@ -597,7 +597,18 @@
+ 	end
+ end
+
++local function openingDial(active: boolean)
++	local module = script.Parent:FindFirstChild("MusicController")
++	if module and module:IsA("ModuleScript") then
++		local ok, api = pcall(require, module)
++		if ok and type(api) == "table" and type((api :: any).OpeningDial) == "function" then
++			(api :: any).OpeningDial(active)
++		end
++	end
++end
++
+ local function close()
++	openingDial(false)
+ 	if not open then
+ 		return
+ 	end
+@@ -721,8 +732,10 @@
+ 	local fixes = onOpen and Rule.FixesOn()
+ 	if kind == "Step" or retry then
+ 		if not openView() then
++			openingDial(false)
+ 			return
+ 		end
++		openingDial(onOpen)
+ 		round = { step = step, steps = steps, origin = origin, turn = turn, pressed = false }
+ 		needleOrigin, needleTurn = origin, turn
+ 		-- L-912 (Config/Lockpick.OnOpen.Reverse) : le sens de ce test, le même que celui que le serveur juge (le test n ne
+@@ -765,6 +778,7 @@
+ 		end
+ 		return
+ 	end
++	openingDial(false)
+ 	-- "Picked" ou "Fail" : l'aiguille s'arrête où elle est, le résultat reste ResultHold s.
+ 	round = nil
+ 	if renderConnection then
