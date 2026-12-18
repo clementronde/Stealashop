@@ -1517,8 +1517,14 @@ end
 -- déjà, ou il possède un palier plus haut de la même échelle quand le plus haut palier compte seul (×N Cash, ×N Speed).
 -- Même règle côté serveur (GiftService, refus avant la fenêtre d'achat) et client (liste des joueurs, « Already owned »).
 function Monetization.GiftCovered(key: string, owns: (key: string) -> boolean): boolean
+	return Monetization.GiftCoveredBy(key, owns) ~= nil
+end
+
+-- La clé du gamepass possédé qui rend `key` inutile : `key` lui-même, sinon le plus haut palier possédé au-dessus de lui dans
+-- son échelle ; nil si rien ne le couvre (pour le message « <Nom> already owns <ce qu'il possède vraiment> »).
+function Monetization.GiftCoveredBy(key: string, owns: (key: string) -> boolean): string?
 	if owns(key) then
-		return true
+		return key
 	end
 	local ladders: { { { Key: PassKey, Multiplier: number } } } = {}
 	if CASH_TIERS or PAID_EFFECT_KEPT then
@@ -1541,14 +1547,20 @@ function Monetization.GiftCovered(key: string, owns: (key: string) -> boolean): 
 			end
 		end
 		if mine ~= nil then
+			local best: string? = nil
+			local bestMultiplier = mine
 			for _, step in ladder do
-				if step.Multiplier > mine and owns(step.Key) then
-					return true
+				if step.Multiplier > bestMultiplier and owns(step.Key) then
+					best = step.Key
+					bestMultiplier = step.Multiplier
 				end
+			end
+			if best ~= nil then
+				return best
 			end
 		end
 	end
-	return false
+	return nil
 end
 
 export type Monetization = typeof(Monetization)

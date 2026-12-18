@@ -536,9 +536,14 @@ local function checkPrompt(buyer: Player, offer: GiftOffer, userId: number): (Pl
 		notify(buyer, messages.Busy)
 		return nil, nil
 	end
-	if offer.Kind == "Pass" and (onTheWay(buyer, userId, offer.Key) or Gift.covered(recipient, offer.Key) or inboxHas(recipientData, offer.Key)) then
-		notify(buyer, string.format(messages.Owned, recipient.DisplayName, offer.DisplayName))
-		return nil, nil
+	if offer.Kind == "Pass" then
+		-- « already owns » nomme ce que le destinataire possède vraiment (un palier plus haut de la même échelle).
+		local coveredBy: string? = Gift.coveredBy(recipient, offer.Key)
+		if coveredBy ~= nil or onTheWay(buyer, userId, offer.Key) or inboxHas(recipientData, offer.Key) then
+			local owned = if coveredBy ~= nil then Monetization.PassByKey[coveredBy] else nil
+			notify(buyer, string.format(messages.Owned, recipient.DisplayName, if owned then owned.DisplayName else offer.DisplayName))
+			return nil, nil
+		end
 	end
 	local problem = Gift.problem(recipient, recipientData, offer)
 	if problem then
@@ -570,11 +575,13 @@ local function onGiftPrompt(buyer: Player, key: any, userId: any)
 		notify(buyer, messages.Busy)
 		return
 	end
-	if checkPrompt(buyer, offer, userId) == nil then
+	local firstRecipient, firstMonetization = checkPrompt(buyer, offer, userId)
+	if firstRecipient == nil or firstMonetization == nil then
 		return
 	end
+	local shown = firstRecipient.DisplayName
 	if storeOf() == nil then
-		notify(buyer, string.format(messages.NotNow, tostring(userId), offer.DisplayName))
+		notify(buyer, string.format(messages.NotNow, shown, offer.DisplayName))
 		return
 	end
 	if offer.Kind == "Pass" then
@@ -590,13 +597,11 @@ local function onGiftPrompt(buyer: Player, key: any, userId: any)
 			end
 		end
 		if not ok or waiting then
-			local name = Players:GetPlayerByUserId(userId)
-			local shown = if name then name.DisplayName else tostring(userId)
 			notify(buyer, string.format(if waiting then messages.Owned else messages.NotNow, shown, offer.DisplayName))
 			return
 		end
 	end
-	-- Après le yield éventuel : jamais les tables d'avant, tout est relu.
+	-- Après le yield éventuel : jamais les tables d'avant, tout est relu (un autre acheteur a pu ouvrir sa fenêtre entre-temps).
 	local recipient, buyerMonetization = checkPrompt(buyer, offer, userId)
 	if recipient == nil or buyerMonetization == nil then
 		return
@@ -613,9 +618,19 @@ local function onGiftPrompt(buyer: Player, key: any, userId: any)
 		warn(`[GiftService] fenêtre d'achat du cadeau {offer.Key} pour {buyer.Name} : {err}`)
 		return
 	end
-	-- Sauvegarde demandée à chaque fenêtre ouverte, pour que l'intention survive à un arrêt du serveur avant le reçu (une
-	-- fenêtre à la fois par acheteur et le débit du remote bornent ces demandes).
-	DataService.Save(buyer)
+	-- Sauvegarde demandée à chaque fenêtre ouverte, pour que l'intention survive à un arrêt du serveur avant le reçu ; pas
+	-- redemandée si la dernière sauvegarde contient déjà cette intention (même produit, même destinataire : fenêtres rouvertes
+	-- en rafale pour le même joueur).
+	local giftKey = offer.GiftKey
+	local alreadySaved = DataService.SavedState(buyer, function(last: any): boolean
+		local lastMonetization = monetizationOf(last)
+		local lastIntents = if lastMonetization then lastMonetization.GiftIntents else nil
+		local lastIntent = if type(lastIntents) == "table" then lastIntents[giftKey] else nil
+		return type(lastIntent) == "table" and lastIntent.To == userId
+	end)
+	if alreadySaved ~= true then
+		DataService.Save(buyer)
+	end
 	windows[buyer] = { offer = offer, to = userId, at = os.clock(), paid = false }
 	if offer.Kind == "Pass" then
 		reserved[userId] = reserved[userId] or {}
@@ -751,6 +766,7 @@ function GiftService.Init()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		release(player)
 		reserved[player.UserId] = nil
+		inFlight[player.UserId] = nil -- parti : s'il revient avant de l'avoir reçu, la lecture de sa DataStore refuse le doublon
 		nextPoll[player] = nil
 		fresh[player] = nil
 		asking[player] = nil

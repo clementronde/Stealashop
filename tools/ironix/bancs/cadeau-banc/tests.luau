@@ -329,7 +329,7 @@ do
 		ask(ann, "DoubleCash", 6102)
 		check(prompts(ann) == before and count(ann, "Bob already owns ×2 Cash.") == 1, "Bob l'a déjà reçu en cadeau : refus")
 		ask(ann, "CashTier4", 6104)
-		check(prompts(ann) == before and count(ann, "Dee already owns ×4 Cash.") == 1, "Dee possède ×8 Cash : ×4 refusé (palier plus haut)")
+		check(prompts(ann) == before and count(ann, "Dee already owns ×8 Cash.") == 1 and count(ann, "Dee already owns ×4 Cash.") == 0, "Dee possède ×8 Cash : ×4 refusé, le message nomme ce qu'elle possède (×8 Cash)")
 		ask(ann, "DoubleCash", 6101)
 		check(prompts(ann) == before and count(ann, "You can't gift yourself.") == 1, "soi-même (gamepass) : refus")
 	end
@@ -425,6 +425,38 @@ do
 		check(prompts(ann) == annBefore and count(ann, "Bob already owns Quick Lock.") + count(ann, "Bob already owns Long Lock.") == 1, "cadeau du même gamepass en attente dans la DataStore : refus avant la fenêtre")
 		advance(320)
 		check(MS.HasPass(bob, "FastOpen") == true and #queueOf(6102) == 0, "puis Bob le reçoit à la relecture")
+		-- Deux acheteurs au même instant (les deux demandes partent avant toute réponse de la DataStore) : une seule fenêtre.
+		advance(1.1)
+		local annP, deeP, deeOwned = prompts(ann, 9734), prompts(dee, 9734), count(dee, "Cy already owns +4 Displays.")
+		fireAs(ann, "GiftPrompt", "ExtraStands", 6103)
+		fireAs(dee, "GiftPrompt", "ExtraStands", 6103)
+		check(prompts(ann, 9734) == annP and prompts(dee, 9734) == deeP, "les deux demandes attendent la DataStore : aucune fenêtre encore")
+		advance(1.1)
+		check(prompts(ann, 9734) + prompts(dee, 9734) == annP + deeP + 1, `même gamepass, même destinataire, même instant : une seule fenêtre ({prompts(ann, 9734) - annP} + {prompts(dee, 9734) - deeP})`)
+		check(prompts(ann, 9734) == annP + 1 and count(dee, "Cy already owns +4 Displays.") == deeOwned + 1, "la première (Ann) a la fenêtre, Dee lit « already owns »")
+		finished(ann, 9734, false)
+		-- DataStore illisible : aucune fenêtre pour un gamepass (on ne sait pas si le même cadeau attend déjà).
+		DSS.fail = true
+		local notNow = count(ann, "Cy can't receive +4 Displays right now.")
+		fireAs(ann, "GiftPrompt", "ExtraStands", 6103)
+		flush()
+		advance(5)
+		check(prompts(ann, 9734) == annP + 1 and count(ann, "Cy can't receive +4 Displays right now.") == notNow + 1, "DataStore en panne : aucune fenêtre pour un gamepass, acheteur prévenu avec le nom du joueur")
+		DSS.fail = false
+		-- Écriture du cadeau ratée : le gamepass n'est plus « en route », une nouvelle demande est acceptée.
+		ask(ann, "ExtraStands", 6103)
+		check(prompts(ann, 9734) == annP + 2, "DataStore revenue : fenêtre ouverte")
+		finished(ann, 9734, true)
+		DSS.fail = true
+		local failed = decision(receipt(ann, 9734, "G-W"))
+		DSS.fail = false
+		check(failed == "NotProcessedYet" and DS.Get(ann).Purchases["G-W"] == nil, `écriture ratée : NotProcessedYet, rien noté ({failed})`)
+		ask(dee, "ExtraStands", 6103)
+		check(prompts(dee, 9734) == deeP + 1, "après l'échec d'écriture : nouvelle demande acceptée (plus rien en route)")
+		finished(dee, 9734, false)
+		local again = decision(receipt(ann, 9734, "G-W"))
+		advance(2)
+		check(again == "PurchaseGranted" and MS.HasPass(cy, "ExtraStands") == true, `reçu d'Ann rappelé : Cy reçoit +4 Displays ({again})`)
 	end
 	-- Fenêtre jamais fermée (signal perdu) : oubliée après 120 s.
 	ask(ann, "Cash30", 6103)
@@ -542,7 +574,8 @@ do
 	DS.AddCash = realAdd
 	check(d == "PurchaseGranted", `don en erreur chez le destinataire : reçu accepté, le cadeau est gardé ({d})`)
 	local inbox = mon(dee).GiftInbox or {}
-	check(inbox["G-10"] ~= nil and inbox["G-10"].Tries == 1 and (mon(dee).GiftDone or {})["G-10"] == nil, "gardé dans GiftInbox du profil (1 essai), pas noté donné")
+	-- 1 essai, ou 2 si une relecture périodique tombe pendant la panne (selon l'instant du banc) ; jamais au plafond de 5.
+	check(inbox["G-10"] ~= nil and (inbox["G-10"].Tries == 1 or inbox["G-10"].Tries == 2) and (mon(dee).GiftDone or {})["G-10"] == nil, `gardé dans GiftInbox du profil ({tostring(inbox["G-10"] and inbox["G-10"].Tries)} essai(s)), pas noté donné`)
 	check(cash(dee) == d0, "rien versé")
 	check((savedMon(6104).GiftInbox or {})["G-10"] ~= nil and #queueOf(6104) == 0, "sauvegardé dans le profil, puis retiré de la DataStore")
 	advance(320)

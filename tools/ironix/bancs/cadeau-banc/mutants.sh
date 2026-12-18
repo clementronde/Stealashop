@@ -9,6 +9,9 @@
 #   intention  intention gardée après le reçu (le reçu suivant sans demande part au même joueur)
 #   envol      2e acheteur accepté pendant que le même gamepass est en route pour le même joueur
 #   autocollect  un lecteur (Auto Collect) ne voit plus le gamepass offert
+#   relecture  (m1 du relecteur) demande pas revérifiée après la lecture de la DataStore : deux fenêtres au même instant
+#   lecturepanne  (m2) fenêtre de gamepass ouverte alors que la DataStore est illisible
+#   envolgarde  (m3) gamepass resté « en route » après une écriture ratée : nouvelle demande refusée à tort
 #   recoupe    RobuxGiftPasses recoupé : les offres de gamepass disparaissent (cadeau déjà payé plus livré) ; passe sanspass
 #   bash mutants.sh [racine du dépôt]
 set -u
@@ -16,7 +19,7 @@ ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
 total=0
 failed=0
-for mutant in acheteur deuxfois sansgarde roblox soimeme possede interdit coupe intention envol autocollect recoupe; do
+for mutant in acheteur deuxfois sansgarde roblox soimeme possede interdit coupe intention envol autocollect recoupe relecture lecturepanne envolgarde; do
 	pass=on
 	case "$mutant" in coupe) pass=off ;; recoupe) pass=sanspass ;; esac
 	out=$(CADEAU_MUTANT="$mutant" PARTS=serveur PASSES="$pass" bash "$ME/run.sh" "$ROOT" 2>&1)

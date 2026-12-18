@@ -108,7 +108,10 @@ prepare() { # prepare <copie> <passe>
 		sansgarde) subst "$G" 1 'if not pushed then' 'if false then' || return 1 ;;
 		roblox) subst "$S" 1 'if type\(gifted\) == "table" and gifted\[key\] == true then' 'if false then' || return 1 ;;
 		soimeme) subst "$G" 1 'if userId == buyer\.UserId then' 'if false then' || return 1 ;;
-		possede) subst "$G" 1 'or Gift\.covered\(recipient, offer\.Key\) or inboxHas' 'or inboxHas' || return 1 ;;
+		possede) subst "$G" 1 'local coveredBy: string\? = Gift\.coveredBy\(recipient, offer\.Key\)' 'local coveredBy: string? = nil' || return 1 ;;
+		relecture) subst "$G" 1 'local recipient, buyerMonetization = checkPrompt\(buyer, offer, userId\)' 'local recipient, buyerMonetization = firstRecipient, firstMonetization' || return 1 ;;
+		lecturepanne) subst "$G" 1 'if not ok or waiting then' 'if waiting then' || return 1 ;;
+		envolgarde) subst "$G" 1 'fly\(to, offer\.Key, -1\)' 'fly(to, offer.Key, 0)' || return 1 ;;
 		envol) subst "$G" 1 'if flying and flying\[key\] then' 'if false then' || return 1 ;;
 		autocollect) subst "$S" 1 'return hasPass\(player, "AutoCollect"\) or baseAuto\(player\)' 'return baseAuto(player)' || return 1 ;;
 		recoupe) subst "$M" 1 '^\t\tif pass\.Ready then(\r?)$' $'\t\tif pass.Ready and switchOn("RobuxGiftPasses") then' || return 1 ;;

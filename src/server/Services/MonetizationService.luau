@@ -3616,7 +3616,12 @@ end
 
 -- Le destinataire a-t-il déjà ce gamepass (acheté, offert ou vu possédé), ou un palier plus haut qui le rend inutile ?
 function MonetizationService.Gift.covered(player: Player, key: string): boolean
-	return Monetization.GiftCovered(key, function(other: string): boolean
+	return MonetizationService.Gift.coveredBy(player, key) ~= nil
+end
+
+-- La clé du gamepass que le destinataire possède et qui rend `key` inutile (lui-même ou un palier plus haut), ou nil.
+function MonetizationService.Gift.coveredBy(player: Player, key: string): string?
+	return Monetization.GiftCoveredBy(key, function(other: string): boolean
 		return hasPass(player, other)
 	end)
 end
