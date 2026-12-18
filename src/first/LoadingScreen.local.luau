@@ -23,6 +23,9 @@
 -- la sortie avec les étapes pas finies). Éteint : le déroulé d'a187, inchangé.
 -- À chaque fermeture (et sans UI_Loading ni Root), l'attribut LoadingDone (LoadingConfig.DoneAttribute) passe à true
 -- sur le Player : Shared/LoadingGate le lit pour le tuto et les gains hors ligne.
+-- Cantin 18/12 (Features.ShopHiddenWhileLoading) : à la première fermeture, le remote LoadingFinished (LoadingConfig.ShieldRemote)
+-- part aussi vers le serveur, une seule fois, au plus tôt LoadingConfig.ShieldSignalAfter s de jeu : la boutique du joueur,
+-- cachée et protégée pendant son chargement, apparaît alors pour tout le monde (PvPService, Services/PvP/LoadingShield).
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -36,9 +39,28 @@ local Config = require(configModule) :: any
 
 local player = Players.LocalPlayer
 -- a532 : le jeu peut commencer (lu par Shared/LoadingGate) ; pcall : rien ne doit bloquer ce script.
+local shieldSignalled = false
 local function markDone()
 	pcall(function()
 		player:SetAttribute(Config.DoneAttribute, true)
+	end)
+	if shieldSignalled then
+		return
+	end
+	shieldSignalled = true
+	task.spawn(function()
+		pcall(function()
+			local after = tonumber(Config.ShieldSignalAfter) or 4
+			if time() < after then
+				task.wait(after - time())
+			end
+			local wait = tonumber(Config.ShieldRemoteWait) or 30
+			local remotes = ReplicatedStorage:WaitForChild("Remotes", wait)
+			local remote = if remotes then remotes:WaitForChild(Config.ShieldRemote or "LoadingFinished", wait) else nil
+			if remote ~= nil and remote:IsA("RemoteEvent") then
+				remote:FireServer()
+			end
+		end)
 	end)
 end
 

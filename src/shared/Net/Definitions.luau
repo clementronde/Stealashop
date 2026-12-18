@@ -248,6 +248,17 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 proposé, absent du doc
 	},
 	{
+		-- Cantin 18/12 (Features.ShopHiddenWhileLoading, Services/PvP/LoadingShield) : l'écran de chargement
+		-- (ReplicatedFirst/First/LoadingScreen) annonce sa fermeture. Aucun argument ; PvPService ne l'accepte qu'une fois par
+		-- joueur, pas avant PvP.LoadingShield.MinSeconds s après l'arrivée, Player.Presence Connected ; il ne fait que lever
+		-- la protection de la boutique de l'appelant (jamais celle d'un autre).
+		Name = "LoadingFinished",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1, -- V0 proposé
+	},
+	{
 		-- Tuto v4, tranche 2 (Cantin 14/12, document de l'autre IA, section 15 : mesure ShopOpened) : le client annonce
 		-- l'ouverture de la boutique d'armes (écran UI_WeaponShop) à l'étape 7. Aucun argument ; TutorialService ne le croit
 		-- que pendant le tuto v4, à l'étape 7, près d'un comptoir WeaponShop, et n'en fait qu'une mesure (TutorialTelemetry).

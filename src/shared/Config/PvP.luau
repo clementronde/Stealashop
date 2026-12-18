@@ -109,6 +109,14 @@ local PvP = {
 		Distance = 60,
 		AirTime = 0.6,
 	},
+	-- Cantin 18/12 (Features.ShopHiddenWhileLoading / …Dev, Services/PvP/LoadingShield) : la boutique d'un joueur qui charge est
+	-- cachée et intouchable. MinSeconds : un signal de fin de chargement (remote LoadingFinished) reçu moins de MinSeconds s après
+	-- l'arrivée est refusé (V0) ; MaxSeconds : la protection tombe au plus tard ce nombre de s après l'arrivée, même sans signal
+	-- (V0 du chef : 60, comme LoadingGate.TimeoutSeconds).
+	LoadingShield = {
+		MinSeconds = 3,
+		MaxSeconds = 60,
+	},
 }
 
 export type PvP = typeof(PvP)
