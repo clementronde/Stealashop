@@ -4696,6 +4696,10 @@ local Features = {
 	-- chaque seconde. La cote « 1 IN N » de l'ouverture reste celle de l'objet (Crate.Odds). false = chances fixes, comme avant.
 	CrateLuck = true,
 	CrateLuckDev = true,
+	-- Cantin 18/12 : un joueur qui porte un objet qu'il est en train de voler ne monte pas sur le tapis en passant à côté
+	-- (TrainingService.start). false = comme avant.
+	NoTreadmillWhileStealing = true,
+	NoTreadmillWhileStealingDev = true,
 }
 
 export type Features = typeof(Features)

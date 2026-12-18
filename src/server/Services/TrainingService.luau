@@ -413,6 +413,17 @@ local function start(player: Player, machine: Machine): boolean
 	if root == nil or humanoid == nil or humanoid.SeatPart ~= nil or player.Character == nil then
 		return false
 	end
+	-- Cantin 18/12 (Features.NoTreadmillWhileStealing, lu à chaque montée) : un joueur qui porte un objet qu'il est en train de
+	-- voler (portage de CarryService) ne monte pas sur le tapis en passant à côté. Un objet tenu en main (HeldItem) ne compte pas.
+	if liveFeatures ~= nil and liveFeatures.On("NoTreadmillWhileStealing") == true then
+		local okCarry, carrying = pcall(function(): boolean
+			local CarryService: any = (require :: any)((script.Parent :: any).CarryService)
+			return CarryService.IsCarrying(player) == true
+		end)
+		if okCarry and carrying then
+			return false
+		end
+	end
 	local character = player.Character :: Model
 	-- Le contrôle des zones vient de vérifier qu'il est dans la zone de la machine (serveur seul).
 
