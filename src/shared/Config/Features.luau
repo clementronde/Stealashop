@@ -26,8 +26,8 @@ local DeepFreeze = require(script.Parent.DeepFreeze)
 local Features = {
 	RobuxShop = true, -- MAJ 1, boutique Robux (5.9) : UI_HUD.RobuxShopButton, MonetizationService, RobuxShopController
 	RobuxShopPreview = true, -- L-071 : avec RobuxShop à false, UI_HUD.RobuxShopButton visible et UI_RobuxShop en vitrine (aucun achat)
-	RobuxCrate = false, -- vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (Monetization.Crate) ; false = section Crate cachée (contenu et chances pas décidés)
-	RobuxCrateDev = false, -- a294 (validé par Cantin, 21/11) : la caisse exclusive allumée dans le jeu DEV seulement (Config/ProductIds.IsDev, Monetization.Crate.Live), même boutique coupée ; PROD : RobuxCrate seul (false = cachée, invendue)
+	RobuxCrate = true, -- 18/12 : rallumée (Cantin : « tu réactives dans le dev et je teste l'achat réel »), DEV et PROD (plus de différence) -- vague 63 (L-200, L-204) : caisse exclusive de UI_RobuxShop_v2 (Monetization.Crate) ; false = section Crate cachée (contenu et chances pas décidés)
+	RobuxCrateDev = true, -- a294 (validé par Cantin, 21/11) : la caisse exclusive allumée dans le jeu DEV seulement (Config/ProductIds.IsDev, Monetization.Crate.Live), même boutique coupée ; PROD : RobuxCrate seul (false = cachée, invendue)
 	-- Cantin (06/12 : « les boutons de catégories du shop sont parfois cliquables sans que l'action ne se passe ») : un
 	-- bouton rangé par un layout (onglets Tabs.*Tab de UI_RobuxShop_v2 : UIListLayout centré) est recentré par le layout
 	-- quand Press = Squash le réduit à 0,75 ; Motion prenait ce déplacement pour une liste qui défile et refusait le clic
@@ -3267,8 +3267,8 @@ local Features = {
 	-- Cantin 14/12 (Play DEV) : le bouton ×10 de la caisse exclusive montait beaucoup trop haut au survol : CrateLoop
 	-- (pulsation de BuyRow.BuyButton3) réécrivait sa Position d'origine alors que Motion l'avait recentré. Allumé : la
 	-- Position passe par Motion.Placed. Coupé : comme avant.
-	CrateHoverPlaced = false,
-	CrateHoverPlacedDev = false,
+	CrateHoverPlaced = true, -- 18/12 : rallumée (Cantin : « tu réactives dans le dev et je teste l'achat réel »), DEV et PROD (plus de différence)
+	CrateHoverPlacedDev = true,
 	-- Cantin (14/12 : « NEXT ZONE IN 14 seconds, il faut que le 14 secondes soit réactif : 14, 13, 12 ») : le Timer de la jauge du
 	-- fourgon blindé (BB_VanGauge) décompte chaque seconde jusqu'au palier suivant, d'après EndsAt (Shared/VanCountdown, écrit par
 	-- ArmoredVanController chez chaque client). Règles du fourgon inchangées. Éteint en PROD (C2) ; false = texte fixe d'avant.
@@ -3419,9 +3419,9 @@ local Features = {
 	-- parti : aucun message (objets déjà sauvegardés, comme a297).
 	-- Rien ne change au tirage, aux prix ni aux produits. Lu à chaque don de la caisse.
 	-- Éteint en PROD (décision C2) ; false = une ouverture (l'objet le plus rare) et les messages des autres, comme avant.
-	CrateEachReveal = false,
+	CrateEachReveal = true, -- 18/12 : rallumée (Cantin : « tu réactives dans le dev et je teste l'achat réel »), DEV et PROD (plus de différence)
 	-- Cantin (14/12) : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	CrateEachRevealDev = false,
+	CrateEachRevealDev = true,
 	-- L-898 (UI-021 v4, validée par Clément 13/12 soir ; DEV v2406) : l'alerte de vol et le bloc POLICE de la nouvelle UI. TheftAlertController
 	-- écrit « HIT THEM! » dans Banner.Hint.HintLabel, l'icône (Icons, ICON_<ItemId>) dans ItemIcon et le revenu par seconde de l'objet volé
 	-- dans ItemRate (Format.money/s, comme l'Index) ; ItemChip caché pour une intrusion sans objet ; aucun chrono sur le bandeau ; quand le
