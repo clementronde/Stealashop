@@ -9,7 +9,7 @@ end
 local FEATURES = "shared/Config/Features.luau"
 -- Valeurs du dépôt lues avant toute retouche (PROD coupé, DEV allumé : décision C2).
 REPO_SWITCHES = {}
-for _, name in { "ChanceDetailsView", "ChanceDetailsViewDev", "ChanceDropScreen", "ChanceDropScreenDev" } do
+for _, name in { "ChanceDetailsView", "ChanceDetailsViewDev", "ChanceDropScreen", "ChanceDropScreenDev", "OddsViewFix" } do -- OddsViewFix : 18/12
 	REPO_SWITCHES[name] = string.match(SOURCES[FEATURES], "\n\t" .. name .. " = (%a+),")
 end
 -- Toutes les variantes : boutique ouverte, Server Luck, modèle de chance V2 (×3 Luck en vente) et caisse exclusive

@@ -18,6 +18,9 @@ v2El(V2, "BoostsSection.Grid.Template.Studs").ZIndex = 127
 v2El(V2, "Crate.Title").ZIndex = 90
 
 local CLEMENT = VARIANTE == "clement" or VARIANTE == "clementoff"
+-- 18/12 (Cantin, Features.OddsViewFix allumé dans le dépôt) : offres de Luck sans lignes d'objet, caisse sans lignes de
+-- rareté ; le reste du banc inchangé (banc oddsfix pour le détail).
+local FIX = REPO_SWITCHES.OddsViewFix == "true"
 local ON = VARIANTE == "on" or VARIANTE == "clement" or VARIANTE == "clementoff"
 if CLEMENT then
 	local template = v2El(V2, "BoostsSection.Grid.Template")
@@ -35,7 +38,7 @@ if CLEMENT then
 	make("TextButton", { Name = "NextButton", Text = ">" }, zoneBar)
 	make("TextLabel", { Name = "ZoneName", Text = "Z" }, zoneBar)
 	local tabs = make("Frame", { Name = "BoxTabs" }, root)
-	local tab = make("TextButton", { Name = "Template", Text = "", Visible = false, LayoutOrder = 0 }, tabs)
+	local tab = make("TextButton", { Name = "Template", Text = "", Visible = false, LayoutOrder = 0, Position = UDim2.fromScale(0, 0), Size = UDim2.fromScale(1, 0.2) }, tabs)
 	make("TextLabel", { Name = "BoxName", Text = "box" }, tab)
 	local body = make("ScrollingFrame", { Name = "Body" }, root)
 	for _, pair in { { "Shelf", "BoxName" }, { "Rarities", "RarityName" }, { "Items", "ItemName" } } do
@@ -44,7 +47,8 @@ if CLEMENT then
 		for _, titleName in { "NowTitle", "AfterTitle", "WhenActiveTitle" } do
 			make("TextLabel", { Name = titleName, Text = "t", Visible = true }, heading)
 		end
-		local row = make("Frame", { Name = "Template", Visible = false, LayoutOrder = 1 }, section)
+		-- 18/12 (OddsViewFix) : Position et Size comme tout GuiObject de Roblox (le faux n'en donne pas par défaut).
+		local row = make("Frame", { Name = "Template", Visible = false, LayoutOrder = 1, Position = UDim2.fromScale(0, 0.1), Size = UDim2.fromScale(1, 0.1) }, section)
 		make("TextLabel", { Name = pair[2], Text = "n" }, row)
 		make("TextLabel", { Name = "Now", Text = "0" }, row)
 		make("TextLabel", { Name = "After", Text = "0" }, row)
@@ -289,8 +293,15 @@ for zone = 1, #Zones do
 			end
 		end
 		check(bad == 0, `zone {zone}, caisse {boxId} : aucun « < », que des pourcentages ({bad} texte(s) faux)`)
+		if FIX then
+			check(count(rowsOf("Item_")) == 0, `zone {zone}, {boxId} : OddsViewFix, aucune ligne d'objet sur une offre de Luck ({count(rowsOf("Item_"))})`)
+		end
 		if ON then
-			for _, spec in { { "Shelf_", "Now" }, { "Shelf_", "After" }, { "Rarity_", "Now" }, { "Rarity_", "After" }, { "Item_", "Now" }, { "Item_", "After" } } do
+			local specs = { { "Shelf_", "Now" }, { "Shelf_", "After" }, { "Rarity_", "Now" }, { "Rarity_", "After" }, { "Item_", "Now" }, { "Item_", "After" } }
+			if FIX then
+				specs = { { "Shelf_", "Now" }, { "Shelf_", "After" }, { "Rarity_", "Now" }, { "Rarity_", "After" } }
+			end
+			for _, spec in specs do
 				local sum, rows = 0, rowsOf(spec[1])
 				local valid = count(rows) > 0
 				for _, frame in rows do
@@ -340,8 +351,11 @@ end
 ---------------------------------------------------------------- G caisse exclusive (Now seulement, chances fixes)
 section("G caisse exclusive")
 openFor("Crate")
+if FIX then
+	check(count(rowsOf("Rarity_")) == 0 and count(rowsOf("Item_")) == 6, `caisse : OddsViewFix, 6 lignes d'objet et aucune de rareté ({count(rowsOf("Item_"))}, {count(rowsOf("Rarity_"))})`)
+end
 if ON then
-	for _, prefix in { "Rarity_", "Item_" } do
+	for _, prefix in (if FIX then { "Item_" } else { "Rarity_", "Item_" }) do
 		local sum, rows = 0, rowsOf(prefix)
 		local valid = count(rows) > 0
 		for _, frame in rows do
