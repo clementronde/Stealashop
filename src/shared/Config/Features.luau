@@ -4594,6 +4594,13 @@ local Features = {
 	-- le nom et le revenu de base de l'objet (10 kg, sans mutation), comme la boutique Robux. false = textes de Clément.
 	ShowcaseItemInfo = true,
 	ShowcaseItemInfoDev = true,
+	-- Cantin 18/12 (« les odds […] ne sont pas du tout bonnes ») : vue des chances (RobuxShop/ChanceView) sur l'écran
+	-- UI_ChanceDetails de Clément : ses lignes d'exemple Preview_* (objets de démonstration) retirées de la copie du joueur,
+	-- lignes clonées posées l'une sous l'autre à l'écart de ses exemples (resserrées si elles ne tiennent pas) ; caisse
+	-- exclusive = ses objets seulement (pas de section des raretés) ; Server Luck et ×3 Luck = raretés seulement (pas de
+	-- section des objets) ; titre de colonne ColAfter / ColWhenActive caché sans sa colonne. false = comme avant.
+	OddsViewFix = true,
+	OddsViewFixDev = true,
 }
 
 export type Features = typeof(Features)

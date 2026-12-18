@@ -26,6 +26,13 @@
 -- Chantier de fidélité du 16/12, lot D (F-042, Features.F2RPressedStates / …Dev, Controllers/UI/PressedState) : onglets de
 -- caisse à Relief et Pressed (Template F2R) : l'onglet de la caisse montrée enfoncé, les autres en relief. Coupé, ou
 -- onglets sans Relief / Pressed (version grise) : comme avant.
+-- Cantin 18/12 (Features.OddsViewFix / …Dev) : l'écran de Clément n'a ni UIListLayout ni zone qui défile, et garde ses
+-- lignes d'exemple Preview_* (objets de démonstration étrangers à l'offre), seules visibles avant ce correctif (les clones
+-- s'empilaient sous la première). Allumé : Preview_* retirées de la copie du joueur (onglets, Shelf, Rarities, Items),
+-- clones posés l'un sous l'autre au pas de ses exemples (Preview_2 - Preview_1, sinon la hauteur du Template), resserrés
+-- (pas et hauteur) s'ils dépassent leur cadre ; caisse : section Items seule ; Server Luck et ×3 Luck : Rarities (et
+-- Shelf) seules, aucune ligne d'objet ; ColAfter / ColWhenActive (titres de Clément, frères de Heading) cachés sans leur
+-- colonne. Coupé : comme avant.
 --
 -- API :
 --   ChanceView.ScreenName      "UI_ChanceDetails"
@@ -106,10 +113,12 @@ local TEXT = {
 	Rounding = "Probabilities are rounded to 4 decimal places after the first non-zero digit.",
 }
 local ROUND_NOTE = "RoundNote" -- L-885 : élément facultatif de Clément (hors contrat) ; sinon la mention suit Note
+local PREVIEW_PREFIX = "Preview_" -- OddsViewFix : lignes d'exemple de Clément, à côté du Template
 
 local localPlayer = Players.LocalPlayer
 
-type Section = { frame: GuiObject?, template: GuiObject?, heading: Instance? }
+-- tidied, step : OddsViewFix (Preview_* retirées une fois ; pas entre deux lignes, d'après Preview_1 et Preview_2).
+type Section = { frame: GuiObject?, template: GuiObject?, heading: Instance?, tidied: boolean?, step: number? }
 type View = {
 	screen: ScreenGui,
 	root: GuiObject,
@@ -233,6 +242,11 @@ end
 -- Heading.NowTitle, AfterTitle, WhenActiveTitle. Coupé : les Heading réécrits, Root.Columns, comme avant.
 local function titlesOn(): boolean
 	return LiveFeatures.On("ChanceHeadingTitles")
+end
+
+-- Cantin 18/12 (Features.OddsViewFix / …Dev) : bonnes lignes par sorte d'offre, sans les exemples de Clément.
+local function fixOn(): boolean
+	return LiveFeatures.On("OddsViewFix")
 end
 
 local function buildFallback(name: string, displayOrder: number): ScreenGui
@@ -587,10 +601,67 @@ local function bestZone(current: number?): number
 	return best
 end
 
-local function cloneRows(current: View, section: Section, lines: { Line }, prefix: string)
+-- OddsViewFix : retire (une fois) les lignes d'exemple Preview_* d'une section, après avoir relevé leur pas vertical.
+local function tidySection(section: Section)
 	local template = section.template
-	if template == nil then
+	local parent = if template then template.Parent else nil
+	if parent == nil or section.tidied then
 		return
+	end
+	section.tidied = true
+	local previews: { [number]: GuiObject } = {}
+	local doomed: { Instance } = {}
+	for _, child in parent:GetChildren() do
+		if string.sub(child.Name, 1, #PREVIEW_PREFIX) == PREVIEW_PREFIX then
+			table.insert(doomed, child)
+			local rank = tonumber(string.sub(child.Name, #PREVIEW_PREFIX + 1))
+			if rank ~= nil and child:IsA("GuiObject") then
+				previews[rank] = child
+			end
+		end
+	end
+	local first, second = previews[1], previews[2]
+	if first and second then
+		local step = second.Position.Y.Scale - first.Position.Y.Scale
+		if step > 0 then
+			section.step = step
+		end
+	end
+	for _, child in doomed do
+		child:Destroy()
+	end
+end
+
+-- OddsViewFix : sans UIListLayout (écran de Clément), les clones se posent l'un sous l'autre au pas de ses exemples, à
+-- partir du Template ; s'ils dépassent le bas de leur cadre, pas et hauteur sont resserrés d'autant.
+local function placeRows(section: Section, frames: { GuiObject })
+	local template = section.template
+	local parent = if template then template.Parent else nil
+	if template == nil or parent == nil or #frames == 0 then
+		return
+	end
+	if parent:FindFirstChildWhichIsA("UIListLayout") or parent:FindFirstChildWhichIsA("UIGridLayout") then
+		return -- la mise en page de l'écran (version grise du code, ou Clément s'il en pose une) place les lignes
+	end
+	local origin, size = template.Position, template.Size
+	local height = size.Y.Scale
+	local step = section.step or height
+	local span = (#frames - 1) * step + height
+	local room = 1 - origin.Y.Scale
+	local ratio = if span > room and span > 0 and room > 0 then room / span else 1
+	for index, frame in frames do
+		frame.Position = UDim2.new(origin.X.Scale, origin.X.Offset, origin.Y.Scale + (index - 1) * step * ratio, origin.Y.Offset)
+		if ratio < 1 then
+			frame.Size = UDim2.new(size.X.Scale, size.X.Offset, height * ratio, size.Y.Offset)
+		end
+	end
+end
+
+local function cloneRows(current: View, section: Section, lines: { Line }, prefix: string): { GuiObject }
+	local template = section.template
+	local made: { GuiObject } = {}
+	if template == nil then
+		return made
 	end
 	for index, line in lines do
 		local frame = template:Clone()
@@ -599,7 +670,9 @@ local function cloneRows(current: View, section: Section, lines: { Line }, prefi
 		frame.Visible = true
 		frame.Parent = template.Parent
 		table.insert(current.clones, frame)
+		table.insert(made, frame)
 	end
+	return made
 end
 
 local function rowFrame(section: Section, prefix: string, id: string): GuiObject?
@@ -628,7 +701,7 @@ local function chosenBox(offer: any): any
 end
 
 local function signature(offer: any, shown: any): string
-	local parts = { offer.Key, tostring(zone), tostring(box), table.concat(offer.Columns, ",") }
+	local parts = { offer.Key, tostring(zone), tostring(box), table.concat(offer.Columns, ","), tostring(fixOn()) }
 	for _, entry in offer.Boxes do
 		table.insert(parts, entry.Box)
 	end
@@ -694,6 +767,23 @@ function ChanceView.Refresh()
 	end
 	setVisible(current.tabs.frame, not crate)
 	setVisible(current.shelf.frame, offer.Shelf ~= nil)
+	-- OddsViewFix : caisse = ses objets seulement ; offres de Luck = raretés seulement (ce que la luck change).
+	local fix = fixOn()
+	local showRarities, showItems = not fix or not crate, not fix or crate
+	if fix then
+		for _, section in { current.tabs, current.shelf, current.rarities, current.items } do
+			tidySection(section)
+		end
+		setVisible(current.rarities.frame, showRarities)
+		setVisible(current.items.frame, showItems)
+		for _, section in { current.shelf, current.rarities, current.items } do
+			local frame = section.frame
+			if frame then
+				setVisible(frame:FindFirstChild("ColAfter"), hasColumn(offer, "After"))
+				setVisible(frame:FindFirstChild("ColWhenActive"), hasColumn(offer, "Active"))
+			end
+		end
+	end
 	if titlesOn() and current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true then
 		-- L-583 (UI-025 v2) : les Heading de Clément sont fixes (« ITEM RARITY », « BOX ON SHELF »), jamais réécrits ; seuls
 		-- NowTitle, AfterTitle et WhenActiveTitle (enfants de chaque Heading) sont écrits ou cachés.
@@ -743,11 +833,27 @@ function ChanceView.Refresh()
 			if PressedState ~= nil then
 				tabGroup = PressedState.Group(cloned, "BoxName")
 			end
+			if fix then
+				placeRows(current.tabs, cloned)
+			end
 		end
-		cloneRows(current, current.shelf, offer.Shelf or {}, "Shelf_")
+		local shelfRows = cloneRows(current, current.shelf, offer.Shelf or {}, "Shelf_")
+		if fix then
+			placeRows(current.shelf, shelfRows)
+		end
 		if shown then
-			cloneRows(current, current.rarities, shown.Rarities, "Rarity_")
-			cloneRows(current, current.items, shown.Items, "Item_")
+			if showRarities then
+				local rarityRows = cloneRows(current, current.rarities, shown.Rarities, "Rarity_")
+				if fix then
+					placeRows(current.rarities, rarityRows)
+				end
+			end
+			if showItems then
+				local itemRows = cloneRows(current, current.items, shown.Items, "Item_")
+				if fix then
+					placeRows(current.items, itemRows)
+				end
+			end
 		end
 		built = wanted
 	end
