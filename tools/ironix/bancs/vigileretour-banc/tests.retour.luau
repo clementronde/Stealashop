@@ -104,7 +104,9 @@ local function chaseAway(P, how)
 		return nil, nil
 	end
 	local tEnd = now()
-	if how == "safe" then
+	if how == "none" then
+		stop(P)
+	elseif how == "safe" then
 		place(P, SAFE_SPOT, Vector3.new(-1, 0, 0))
 		stop(P)
 	else
@@ -244,6 +246,32 @@ elseif BASE == "retour" then
 				"R4 coupé : le vigile qui rentrait fait demi-tour depuis le couloir (le bug d'avant)")
 			check(logHas("fait demi-tour pour"), "R5 coupé : journal du demi-tour")
 		end
+	end
+elseif BASE == "pousse" then
+	-- Play de Cantin (18/12, zone 6) : le vigile entre dans la zone safe (course jusqu'à la ligne) avant que la position du
+	-- voleur reçue par le serveur n'y soit : « abandonne … (vigile poussé en zone safe) ». Le voleur, arrêté juste avant la
+	-- ligne côté couloir, voit le vigile pendant tout son retour.
+	advance(3)
+	local P = thief(speedFor(40))
+	local model, tEnd = chaseAway(P, "none")
+	if model then
+		local root = model:FindFirstChild("HumanoidRootPart")
+		place(P, Vector3.new(29, 3, 0), Vector3.new(-1, 0, 0)) -- couloir : x > 25
+		root.CFrame = CFrame.new(Vector3.new(20, root.Position.Y, 0)) -- zone safe : x < 25, à 10 studs du voleur
+		local tPush = now()
+		local rec = follow(model, 9)
+		local tRet = logAt("rentre en marchant", tPush)
+		local tOut = logAt("s'efface en 0.4 s (zone safe", tPush)
+		local tIn = logAt("réapparaît dans STORE_Z1_Superette", tPush)
+		print(string.format("  mesure %s : poussé → marche %s, fondu %s, réapparu %s ; marche → fondu %s s", ST,
+			fmtn(tRet and tRet - tPush), fmtn(tOut and tOut - tPush), fmtn(tIn and tIn - tPush), fmtn(tRet and tOut and tOut - tRet)))
+		check(logHas("abandonne Thief") and logHas("(vigile poussé en zone safe)"), "P1 abandon « vigile poussé en zone safe », voleur encore dans le couloir")
+		check(logHas("vigile en zone safe, il rentre 3 s à pied puis chez lui par fondu"), "P2 ce retour est marqué « par fondu »")
+		check(tRet and tOut and tOut - tRet >= 2.95 and tOut - tRet <= 3.15,
+			"P3 3 s de marche puis le fondu, sans attendre d'être hors de vue (" .. fmtn(tRet and tOut and tOut - tRet) .. " s)")
+		check(not logHas("il attend d'être hors de vue"), "P4 aucun fondu retenu parce qu'un joueur le voit")
+		check(tIn ~= nil and model.Parent ~= nil and model:GetAttribute("GuardPatrol") == true and inStore(model.HumanoidRootPart.Position),
+			"P5 téléporté chez lui : réapparu dans son magasin, il fait sa ronde")
 	end
 elseif BASE == "autre" then
 	advance(3)
