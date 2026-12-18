@@ -4,7 +4,8 @@
 -- aucun yield) : la même règle pour le tirage du serveur (StoreHeistService.startReveal, drawRarity par
 -- OpenLuck.ShelfOdds) et pour l'affichage (Shared/ChanceDetails, Shared/ItemOdds).
 --
---   boosts   = Config/LuckP3.CombineBoosts (dose ×3, gamepass ×2, Server Luck, événement, cadeau du groupe), puis le méga
+--   boosts   = Config/LuckP3.CombineBoosts (dose ×3, gamepass ×2, Server Luck, événement, cadeau du groupe : multipliés
+--              entièrement, aucun plafond ; lus sur un joueur par OpenLuck.P3Boosts), puis le méga
 --              tirage d'un admin multiplié par-dessus par l'appelant ;
 --   x        = coefficient du crochetage (par caractéristique, selon les réussites ; sans série : aucune réussite) × boosts ;
 --   rareté   : ShelfBoxes.ContentWeights(colis, RarityReference × x, zone), puis les raretés SOUS le colis × x ^ -0,5 (D1) ;

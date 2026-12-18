@@ -332,4 +332,18 @@ function OpenLuck.ShelfOdds(odds: { [string]: number }, list: { any }, multiplie
 	return OpenLuck.StockOdds(odds, list, multiplier)
 end
 
+-- Luck P3 : total des boosts qui pèsent sur `player` pour la règle `rule` (Shared/LuckP3, donnée par l'appelant qui a déjà
+-- lu l'interrupteur) : dose ×3 Luck × gamepass ×2 Luck, Server Luck (rien pour un compte restreint), tuile Box Luck, cadeau
+-- du groupe, et `event` (bonus d'événement d'un colis de rayon ; nil : aucun, par exemple pour la caisse exclusive).
+-- Les mêmes lectures que Shared/ChanceDetails.PartsOf.
+function OpenLuck.P3Boosts(rule: any, player: Player, event: any): number
+	return rule.Boosts({
+		Personal = OpenLuck.PersonalFactorOf(player),
+		Server = OpenLuck.ServerLuckFor(player),
+		Skill = OpenLuck.SkillFactorOf(player),
+		Event = event,
+		Gift = OpenLuck.GiftFactorOf(player),
+	})
+end
+
 return OpenLuck

@@ -1253,6 +1253,9 @@ local List: { RemoteDef } = {
 		Args = {
 			{ Name = "step", Kind = "int", Min = 1, Max = 10 },
 			{ Name = "pressTime", Kind = "number", Min = 0 },
+			-- Cantin 18/12 (mesure LockpickSeries) : appareil du joueur, 1 tactile, 2 clavier et souris, 3 manette ; facultatif,
+			-- lu par Reveal/OpenPick pour la mesure seulement (aucun effet en jeu ; une valeur fausse ne fausse que sa statistique).
+			{ Name = "device", Kind = "int", Min = 1, Max = 3, Optional = true },
 		},
 		RatePerSecond = 4, -- V0 proposé (L-604) : une partie fait au plus 3 appuis en ~4 s
 	},

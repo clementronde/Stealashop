@@ -564,7 +564,13 @@ local function press()
 		return
 	end
 	current.pressed = true
-	net.Client.LockpickPress:Fire(current.step, pressedAt)
+	-- Cantin 18/12 (mesure LockpickSeries) : l'appareil préféré du joueur avec l'appui (1 tactile, 2 clavier et souris,
+	-- 3 manette) ; sans la propriété PreferredInput : rien (le serveur note « Unknown »).
+	local okDevice, device = pcall(function(): number?
+		local preferred = UserInputService.PreferredInput
+		return if preferred == Enum.PreferredInput.Touch then 1 elseif preferred == Enum.PreferredInput.KeyboardAndMouse then 2 elseif preferred == Enum.PreferredInput.Gamepad then 3 else nil
+	end)
+	net.Client.LockpickPress:Fire(current.step, pressedAt, if okDevice then device else nil)
 end
 
 local function showResult(text: string, color: Color3?)

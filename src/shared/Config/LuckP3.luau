@@ -7,8 +7,10 @@
 -- x = 1 : joueur à toutes les réussites, sans boost = l'équilibrage d'avant le crochetage (à 2,5 à 6 % près sur le revenu
 -- moyen, écart accepté par Cantin). Plus aucun ×N tiré au hasard. Sans la compétence : aucune réussite (0/4).
 --
--- Deux règles ne sont PAS tranchées (arbitrages en cours) : elles sont isolées dans CombineBoosts et ServerMutationRule,
--- plus bas ; seul leur contenu changera. V0 des deux : la règle M de la synthèse.
+-- Décision définitive de Cantin (18/12, plus tard) : les boosts compatibles se multiplient ENTIÈREMENT (×2 × ×3 × ×8 = ×48 ;
+-- avec un événement ×3 : ×144), sans rendement décroissant ni plafond ; mutations « normales » de P3 (exposants par effet),
+-- sans plafond de Luck. Les deux règles restent isolées dans CombineBoosts et ServerMutationRule, plus bas. Aucun plafond ne
+-- neutralise un boost : seules les distributions elles-mêmes (non linéaires) gardent des probabilités valides.
 --
 -- Origine des valeurs : S = SYNTHESE.md section 7.1 ; A, B, C = études A-reference, B-mutations, C-rayons-meilleur-colis.
 
@@ -40,8 +42,6 @@ local MUTATION_EXPONENTS: { [string]: number } = {
 	Hacked = 0.45,
 	Rainbow = 0.50,
 }
-local MUTATION_LUCK_CAP = 100 -- B, garde-fou : Luck des mutations bornée à ×100
-local BOOST_CAP = 50 -- S, règle M : plafond de la Luck totale des boosts (plus gros cumul vendu : 2 × 3 × 8 = 48)
 
 local LuckP3 = {
 	-- Luck fixes équivalentes à l'ancien ×N tiré (A, section 3) : la Luck passée aux tables de rareté et de poids vaut
@@ -66,26 +66,24 @@ local LuckP3 = {
 	ShelfMaxSteps = 3,
 
 	MutationExponents = MUTATION_EXPONENTS,
-	MutationLuckCap = MUTATION_LUCK_CAP,
-	BoostCap = BOOST_CAP,
 
-	-- ARBITRAGE EN COURS (cumul des boosts : rendement décroissant ou non). Luck totale des boosts d'une ouverture, appliquée
-	-- AVANT les coefficients du crochetage. V0, règle M : tout se multiplie, plafond BoostCap.
+	-- Luck totale des boosts d'une ouverture, appliquée AVANT les coefficients du crochetage (Cantin, décision définitive) :
+	-- multiplication intégrale, aucun plafond.
 	CombineBoosts = function(boosts: Boosts): number
-		local total = factor(boosts.Personal, 1) * factor(boosts.Server, 1) * factor(boosts.Skill, 1) * factor(boosts.Event, 1e-3) * factor(boosts.Gift, 1)
-		return math.min(total, BOOST_CAP)
+		return factor(boosts.Personal, 1) * factor(boosts.Server, 1) * factor(boosts.Skill, 1) * factor(boosts.Event, 1e-3) * factor(boosts.Gift, 1)
 	end,
 
-	-- ARBITRAGE EN COURS (mutations sous Server Luck : plafond à 50 % ou non). Chance, en pour cent, de la mutation d'effet
-	-- `effectId` de chance naturelle `natural` (pour cent, Config/Mutations.Effects) pour la Luck des mutations `x`
-	-- (coefficient × boosts, Server Luck comprise) ; `server` = la Server Luck qui pèse sur l'ouvreur (×1 sans), donnée à
-	-- part pour la variante à l'étude. V0, règle M : exposants par effet, la même formule avec ou sans Server Luck.
+	-- Chance, en pour cent, de la mutation d'effet `effectId` de chance naturelle `natural` (pour cent,
+	-- Config/Mutations.Effects) pour la Luck des mutations `x` (coefficient × boosts, Server Luck comprise) ; `server` = la
+	-- Server Luck qui pèse sur l'ouvreur (×1 sans), non lue : mutations normales de P3, la même formule avec ou sans Server
+	-- Luck (Cantin : sans la variante « MS »), sans plafond de Luck. Si le total des effets dépassait 100 % (Luck au-delà
+	-- d'environ ×1 000), Shared/LuckP3.EffectChances le ramène à 100 % en gardant les proportions.
 	ServerMutationRule = function(effectId: string, natural: number, x: number, _server: number): number
 		local exponent = MUTATION_EXPONENTS[effectId]
 		if exponent == nil then
 			return natural
 		end
-		return natural * math.min(x, MUTATION_LUCK_CAP) ^ exponent
+		return natural * x ^ exponent
 	end,
 }
 

@@ -145,6 +145,23 @@ local TOP = { [1] = "Uncommon", [3] = "Rare", [6] = "Secret" } -- meilleure rare
 
 ---------------------------------------------------------------- 0. le terrain
 print(`  0. interrupteurs ({VARIANTE})`)
+if VARIANTE == "depot" then
+	-- Le fichier tel quel (décision définitive de Cantin, 18/12) : allumé dans le jeu DEV, éteint en PROD jusqu'à son accord.
+	check(string.find(SOURCES["shared/Config/Features.luau"], "\n\tLuckP3 = false,\n\tLuckP3Dev = true,\n", 1, true) ~= nil, "Features : LuckP3 = false (PROD), LuckP3Dev = true (DEV)")
+	check(string.find(SOURCES["shared/Config/Features.luau"], "\n\tLockpickSeriesEvent = true,\n\tLockpickSeriesEventDev = true,\n", 1, true) ~= nil, "Features : LockpickSeriesEvent = true, …Dev = true (mesure seule)")
+	check(LuckP3.On() == false and ChanceDetails.P3Lucks({}) == nil, "jeu PROD : LuckP3 coupé, la vue est le tirage publié")
+	check(near(percentOf(ChanceDetails.Box(3, "Rare", { Personal = 3 }).Rarities, "Rare"), 66.80, 0.006), "jeu PROD : colis Rare zone 3 sous ×3 Luck toujours 66,80 % (publié)")
+	local dev = tree(true)
+	local devKids = rawget(dev, "kids")
+	node("LuckRecal", dev, SOURCES["shared/LuckRecal.luau"])
+	node("Lockpick", dev, SOURCES["shared/Lockpick.luau"])
+	node("LuckP3", dev, SOURCES["shared/LuckP3.luau"])
+	local devDetails = loadNode(devKids.ChanceDetails)
+	check(loadNode(devKids.LuckP3).On() == true and devDetails.P3Lucks({}) ~= nil, "jeu DEV : LuckP3 allumé")
+	check(near(percentOf(devDetails.Box(3, "Rare", { Personal = 3, Picks = 4 }).Rarities, "Rare"), 77.6995, 6e-5), "jeu DEV : colis Rare zone 3 sous ×3 Luck à 4/4 : 77,6995 % (étude)")
+	print(string.format("%d vérification(s), %d échec(s)", checks, fails))
+	return
+end
 check(string.find(SOURCES["shared/Config/Features.luau"], "\n\tLuckP3 = " .. tostring(ON) .. ",\n\tLuckP3Dev = " .. tostring(ON) .. ",", 1, true) ~= nil, `Features.LuckP3 et LuckP3Dev = {tostring(ON)} dans cette variante`)
 check(Features.LuckP3 == ON and Features.LuckP3Dev == ON and LuckP3.On() == ON, `LuckP3.On() = {tostring(ON)}`)
 check(Lockpick.OpenSteps() == 4 and LuckP3.Steps() == 4, "série de crochetage : 4 tests")
@@ -206,8 +223,9 @@ local function boosts(personal, server, event, gift)
 end
 check(boosts(nil, nil, nil, nil) == 1, "aucun boost : ×1")
 check(boosts(2, nil, nil, nil) == 2 and boosts(3, nil, nil, nil) == 3 and boosts(nil, 8, nil, nil) == 8, "un boost seul vaut son étiquette (×2, ×3, ×8)")
-check(boosts(3, 8, nil, nil) == 24 and boosts(6, 8, nil, nil) == 48, "règle M : tout se multiplie (×3 + Server ×8 = ×24 ; ×2 × ×3 × ×8 = ×48)")
-check(boosts(6, 8, 3, nil) == 50 and boosts(6, 8, 3, 2) == 50, "règle M : plafond ×50 (cumul + événement ×3 = ×144 → ×50)")
+check(boosts(3, 8, nil, nil) == 24 and boosts(6, 8, nil, nil) == 48, "multiplication intégrale (×3 + Server ×8 = ×24 ; ×2 × ×3 × ×8 = ×48)")
+check(boosts(6, 8, 3, nil) == 144 and boosts(6, 8, 3, 2) == 288, "aucun plafond : cumul + événement ×3 = ×144 ; avec le cadeau du groupe ×2 : ×288")
+check(Rules.BoostCap == nil and Rules.MutationLuckCap == nil, "Config/LuckP3 : ni plafond des boosts ni plafond de la Luck des mutations")
 local l0, l4 = LuckP3.Lucks(8, 0), LuckP3.Lucks(8, 4)
 check(near(l0.Rarity, 4.8, 1e-12) and near(l0.Weight, 6.4, 1e-12) and near(l0.Mutation, 2.88, 1e-12) and l4.Rarity == 8 and l4.Weight == 8 and l4.Mutation == 8, "Luck = coefficient × boosts, par caractéristique (Server ×8 : 4,8 / 6,4 / 2,88 à 0/4 ; 8 / 8 / 8 à 4/4)")
 
@@ -367,7 +385,6 @@ local MUT = { -- { libellé, parts, réussites, aucune, Shiny, Gold, Neon, Diamo
 	{ "×3 + Server ×8", { Personal = 3, Server = 8 }, 4, 65.645, 11.329, 6.640, 5.189, 4.562, 3.565, 2.090, 0.980 },
 	{ "cumul ×48", { Personal = 6, Server = 8 }, 0, 68.746, 10.609, 6.117, 4.702, 4.067, 3.126, 1.802, 0.831 },
 	{ "cumul ×48", { Personal = 6, Server = 8 }, 4, 57.942, 13.014, 7.896, 6.389, 5.815, 4.704, 2.854, 1.386 },
-	{ "cumul + événement (plafond ×50)", { Personal = 6, Server = 8, Event = 3 }, 4, 57.433, 13.120, 7.977, 6.467, 5.898, 4.782, 2.907, 1.414 },
 	{ "événement ×3 seul", { Event = 3 }, 4, 80.875, 7.474, 3.948, 2.781, 2.203, 1.552, 0.820, 0.346 },
 }
 for _, m in MUT do
@@ -410,15 +427,28 @@ setfenv(fn, setmetatable({
 local drawRarity, drawShelfContent = fn()
 -- Composition écrite dans startReveal : base = total des boosts (les parts du serveur), Luck = coefficients × base selon
 -- les réussites de la série (aucune sans série), les trois tirages par la règle P3, chance imposée du tuto exclue.
-check(inReveal("local p3Rule: any = StoreHeistService.LuckP3()") ~= nil and inReveal("luck = p3Rule.Boosts({") ~= nil, "startReveal : chance de l'ouverture = LuckP3.Boosts quand l'interrupteur est allumé")
-check(inReveal("Personal = OpenLuck.PersonalFactorOf(player),\n\t\t\tServer = OpenLuck.ServerLuckFor(player),\n\t\t\tSkill = OpenLuck.SkillFactorOf(player),") ~= nil and inReveal("Gift = OpenLuck.GiftFactorOf(player),\n\t\t})\n\tend") ~= nil, "startReveal : boosts lus comme la vue (PartsOf) : Personal, Server (règle du compte), Skill, Event, Gift")
+local BOOSTS_LINE = 'luck = OpenLuck.P3Boosts(p3Rule, player, if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else Workspace:GetAttribute("AdminAbuseShelfLuck"))'
+check(inReveal("local p3Rule: any = StoreHeistService.LuckP3()") ~= nil and inReveal(BOOSTS_LINE) ~= nil, "startReveal : chance de l'ouverture = OpenLuck.P3Boosts (même bonus d'événement que le tirage publié) quand l'interrupteur est allumé")
+-- OpenLuck.P3Boosts lit les mêmes bonus que la vue (PartsOf) : joué sur un faux joueur.
+do
+	local attrs = { PaidRandomItems = "allowed", PersonalLuck = 3, PersonalLuckEndsAt = 5000, PassDoubleLuck = true, GiftLuck = 2, GiftLuckEndsAt = 5000 }
+	local someone = { GetAttribute = function(_, k) return attrs[k] end }
+	ATTR.ServerLuck = 8
+	check(OpenLuck.P3Boosts(LuckP3, someone, 3) == 288 and OpenLuck.P3Boosts(LuckP3, someone, nil) == 96, "OpenLuck.P3Boosts : dose ×3 × gamepass ×2 × Server ×8 × cadeau ×2 = ×96 ; avec l'événement ×3 : ×288")
+	local parts = ChanceDetails.PartsOf(someone)
+	parts.Event = 3
+	check(near(ChanceDetails.P3Lucks(parts).Rarity, 0.6 * 288, 1e-9), "la vue (PartsOf puis P3Lucks) lit le même total : 0,6 × 288 à 0/4")
+	attrs.PaidRandomItems = "restricted"
+	check(OpenLuck.P3Boosts(LuckP3, someone, 3) == 18, "compte restreint : ni gamepass ni Server Luck (dose ×3 × cadeau ×2 × événement ×3 = ×18)")
+	ATTR.ServerLuck = nil
+end
 check(inReveal("\telseif p3Rule ~= nil and not luckForced then") ~= nil, "startReveal : tirage P3 sauf chance imposée par le tuto")
 check(inReveal("local x = p3Rule.Lucks(if picked ~= nil then picked.Base else luck, if picked ~= nil then picked.Hits else 0)") ~= nil, "startReveal : Luck = coefficients(réussites de la série, 0 sans série) × base d'avant le crochetage")
 check(inReveal("drawShelfContent(box.Rarity, store.Zone, luck, nil, nil, nil, nil, player, nil, { Rule = p3Rule, Rarity = x.Rarity, Mutation = x.Mutation })") ~= nil, "startReveal : rareté et mutation tirées avec les Luck de rareté et de mutation")
 check(inReveal("local weight = rollWeight(p3Rule.WeightLuck(x.Weight))") ~= nil, "startReveal : poids tiré avec la Luck de poids")
 check(string.find(HEIST, "odds = OpenLuck.ShelfOdds(odds, Rarities.List, serverLuck)", 1, true) ~= nil, "drawRarity : rayons par OpenLuck.ShelfOdds")
 local megaAt = inReveal("pcall(StoreHeistService.AdminLuckBoost :: any, player)")
-check(megaAt ~= nil and megaAt > (inReveal("luck = p3Rule.Boosts({") or math.huge), "startReveal : méga tirage multiplié après le total des boosts (comme la vue)")
+check(megaAt ~= nil and megaAt > (inReveal(BOOSTS_LINE) or math.huge), "startReveal : méga tirage multiplié après le total des boosts (comme la vue)")
 
 local N = 200000
 local function drawCase(label, zone, box, parts, picks)
@@ -527,8 +557,10 @@ do
 	local rainbow = globe and ItemOdds.Chance(globe.Id, { Effect = "Rainbow" })
 	check(rainbow ~= nil and math.abs(rainbow / (0.138157 * (1 - 0.06394) * 0.002) - 1) < 3e-5, "cote de Snow Globe Rainbow : chance naturelle 0,2 % à la référence")
 end
--- Caisse exclusive : sa propre règle (OpenLuck.StockOdds), inchangée par P3 (Features.CrateLuck : 30/30/25/10/4/1 à ×1 ;
--- 10/10/50/20/8/2 à ×2 ; 0/0/62,5/25/10/2,5 à ×2,5 et plus).
+-- Caisse exclusive (décision définitive : aucun ancien plafond ne neutralise un boost). Jusqu'à ×2,5 : les chances publiées
+-- (Features.CrateLuck : 30/30/25/10/4/1 à ×1 ; 10/10/50/20/8/2 à ×2 ; 0/0/62,5/25/10/2,5 à ×2,5). Au-delà, plus de
+-- saturation : la règle continue sur la rareté suivante. Attentes calculées à la main (Épique 60, Légendaire 25, Mythique
+-- 10, Secret 4, Divin 1) : ×3 : Légendaire 62,5 − 7,5 ; ×8 : Mythique 60 ; ×16 ; ×24 ; ×48 ; ×100 et plus : Divin seul.
 do
 	local function crate(luck)
 		local w, total = ChanceDetails.CrateWeights(luck), 0
@@ -539,18 +571,513 @@ do
 		for i, x in w do
 			out[i] = 100 * x / total
 		end
-		return out
+		return out, total
 	end
-	local function same(a, b)
-		for i, x in b do
-			if not near(a[i], x, 1e-9) then
-				return false
+	local CRATE = {
+		{ 1, { 30, 30, 25, 10, 4, 1 } }, { 2, { 10, 10, 50, 20, 8, 2 } }, { 2.5, { 0, 0, 62.5, 25, 10, 2.5 } },
+		{ 3, { 0, 0, 55, 30, 12, 3 } }, { 8, { 0, 0, 0, 60, 32, 8 } }, { 16, { 0, 0, 0, 20, 64, 16 } },
+		{ 24, { 0, 0, 0, 0, 76, 24 } }, { 48, { 0, 0, 0, 0, 52, 48 } }, { 96, { 0, 0, 0, 0, 4, 96 } }, { 100, { 0, 0, 0, 0, 0, 100 } }, { 288, { 0, 0, 0, 0, 0, 100 } },
+	}
+	for _, c in CRATE do
+		local got, total = crate(c[1])
+		local ok = #got == 6 and near(total, 100, 1e-9)
+		for i, x in c[2] do
+			ok = ok and near(got[i], x, 1e-9) and got[i] >= 0
+		end
+		check(ok, string.format("caisse exclusive à ×%s : %s (total des poids %.9f)", tostring(c[1]), table.concat(c[2], " / "), total))
+	end
+	-- Propriété : la meilleure case ne baisse jamais et monte tant qu'elle n'est pas à 100 % ; les cases du bas ne remontent jamais.
+	local last = crate(1)
+	local okUp = true
+	for _, luck in { 1.5, 2, 2.5, 3, 4, 6, 8, 12, 16, 24, 48, 96, 144 } do
+		local got = crate(luck)
+		okUp = okUp and (got[6] > last[6] or last[6] >= 100 - 1e-9) and got[1] <= last[1] + 1e-12 and got[1] >= 0
+		last = got
+	end
+	check(okUp, "caisse exclusive : la meilleure case monte à chaque palier de chance (plus de saturation à ×2,5)")
+	-- Chance de la caisse : les bonus du joueur multipliés (ni événement ni crochetage), comme les colis.
+	check(ChanceDetails.CrateLuck({ Personal = 6, Server = 8, Event = 3, Picks = 0 }) == 48 and ChanceDetails.CrateLuck({ Personal = 3 }) == 3 and ChanceDetails.CrateLuck({}) == 1, "caisse exclusive : chance = bonus multipliés (×2 × ×3 × Server ×8 = ×48), sans événement")
+	local texts = ChanceDetails.CrateTexts({ Personal = 6, Server = 8 })
+	check(texts ~= nil and texts[5] == "52%" and texts[6] == "48%" and texts[1] == "0%", "caisse exclusive : cases écrites à la chance du joueur (×48 : 52 % et 48 %)")
+end
+
+---------------------------------------------------------------- 8. propriétés (décision définitive de Cantin, 18/12)
+-- Aucune valeur de la formule ici : seulement ce que Cantin demande de constater. « Mieux » = dominance : pour toute rareté
+-- r, la chance d'avoir r OU MIEUX ne baisse jamais, et monte vraiment pour au moins une.
+print("  8. propriétés : chaque hausse de Luck améliore vraiment le tirage, probabilités valides")
+local EPS = 1e-10
+local LADDER = { -- les multiplicateurs vendus et leurs cumuls, par Luck croissante
+	{ 1, {} }, { 2, { Personal = 2 } }, { 3, { Personal = 3 } }, { 8, { Server = 8 } }, { 16, { Personal = 2, Server = 8 } },
+	{ 24, { Personal = 3, Server = 8 } }, { 48, { Personal = 6, Server = 8 } }, { 144, { Personal = 6, Server = 8, Event = 3 } },
+	{ 288, { Personal = 6, Server = 8, Event = 3, Gift = 2 } }, { 2880, { Personal = 6, Server = 8, Event = 3, Gift = 2, Mega = 10 } },
+}
+local function valid(lines)
+	local total = 0
+	for _, line in lines do
+		local p = line.Percent
+		if type(p) ~= "number" or p ~= p or p < 0 or p > 100 + 1e-9 or p == math.huge then
+			return false
+		end
+		total += p
+	end
+	return #lines > 0 and math.abs(total - 100) < 1e-9
+end
+-- Cumul « ordre ou mieux » d'une liste de lignes rangées par `order(id)` croissant = meilleur.
+local function tails(lines, order)
+	local sorted = table.clone(lines)
+	table.sort(sorted, function(a, b)
+		return order(a.Id) < order(b.Id)
+	end)
+	local out, acc = {}, 0
+	for i = #sorted, 2, -1 do -- la queue qui part de la plus basse vaut toujours 100 : inutile
+		acc += sorted[i].Percent
+		out[sorted[i].Id] = acc
+	end
+	return out
+end
+-- `after` domine `before` : aucune queue en baisse, au moins une en hausse. Rend (jamais en baisse, hausse stricte).
+local function dominates(before, after)
+	local never, strict = true, false
+	for id, p in before do
+		local q = after[id] or 0
+		if q < p - EPS then
+			never = false
+		elseif q > p + EPS then
+			strict = true
+		end
+	end
+	return never, strict
+end
+local function rarityOrder(id)
+	return Rarities.ById[id].Order
+end
+local EFFECT_ORDER = { None = 0 }
+for index, entry in Mutations.Effects do
+	EFFECT_ORDER[entry.Id] = index -- du plus courant au plus rare : le plus rare rapporte le plus
+	check(index == 1 or entry.IncomeMultiplier > Mutations.Effects[index - 1].IncomeMultiplier, `mutation {entry.Id} : plus rare et plus payante que la précédente (ordre de la dominance)`)
+end
+local SIZE_ORDER = { Normal = 0, Huge = 1, Colossal = 2, Titan = 3, Cosmic = 4 }
+local function tierTails(parts)
+	local tiers = ItemWeight.TierChances(LuckP3.WeightLuck(ChanceDetails.P3Lucks(parts).Weight))
+	local out, acc, total = {}, 0, 0
+	for index = #tiers, 1, -1 do
+		acc += tiers[index]
+		total += tiers[index]
+		if index > 1 then
+			out[index] = acc
+		end
+		if tiers[index] ~= tiers[index] or tiers[index] < 0 then
+			total = 0 / 0
+		end
+	end
+	return out, total
+end
+local function zoneBoxes(zone)
+	local list = {}
+	for _, r in Rarities.List do
+		if (ShelfBoxes.ZoneOdds[zone][r.Id] or 0) > 0 then
+			table.insert(list, r.Id)
+		end
+	end
+	return list
+end
+local stats = { cases = 0, invalid = 0, luckDown = 0, luckFlat = 0, pickDown = 0, pickFlat = 0, bestFlat = 0 }
+local firstBad = ""
+local function note(field, label)
+	stats[field] += 1
+	if firstBad == "" then
+		firstBad = label
+	end
+end
+for zone = 1, 6 do
+	local boxes = zoneBoxes(zone)
+	local best = boxes[#boxes]
+	for _, box in boxes do
+		for picks = 0, 4 do
+			local previous = nil
+			for step, rung in LADDER do
+				local parts = partsWith(rung[2], picks)
+				local view = ChanceDetails.Box(zone, box, parts)
+				stats.cases += 1
+				if view == nil or not valid(view.Rarities) or not valid(view.Items) then
+					note("invalid", `zone {zone} colis {box} ×{rung[1]} {picks}/4 : probabilités invalides`)
+				end
+				local now = view and tails(view.Rarities, rarityOrder) or {}
+				if previous ~= nil then
+					local never, strict = dominates(previous, now)
+					if not never then
+						note("luckDown", `zone {zone} colis {box} {picks}/4 : ×{LADDER[step - 1][1]} → ×{rung[1]} fait baisser une rareté ou mieux`)
+					elseif not strict then
+						note("luckFlat", `zone {zone} colis {box} {picks}/4 : ×{LADDER[step - 1][1]} → ×{rung[1]} ne change rien`)
+					end
+					-- Meilleur colis de la zone : sa propre rareté (la meilleure) monte vraiment (moins de déclassements).
+					if box == best and not ((now[best] or 0) > (previous[best] or 0) + EPS) then
+						note("bestFlat", `zone {zone}, meilleur colis {best} {picks}/4 : ×{LADDER[step - 1][1]} → ×{rung[1]} n'améliore pas la part de {best}`)
+					end
+				end
+				previous = now
 			end
 		end
-		return #a == #b
+		-- Chaque réussite au crochetage, à boosts égaux.
+		for _, rung in LADDER do
+			local previous = nil
+			for picks = 0, 4 do
+				local now = tails(ChanceDetails.Box(zone, box, partsWith(rung[2], picks)).Rarities, rarityOrder)
+				if previous ~= nil then
+					local never, strict = dominates(previous, now)
+					if not never then
+						note("pickDown", `zone {zone} colis {box} ×{rung[1]} : la réussite {picks} fait baisser une rareté ou mieux`)
+					elseif not strict then
+						note("pickFlat", `zone {zone} colis {box} ×{rung[1]} : la réussite {picks} ne change rien`)
+					end
+				end
+				previous = now
+			end
+		end
 	end
-	check(same(crate(1), { 30, 30, 25, 10, 4, 1 }) and same(crate(2), { 10, 10, 50, 20, 8, 2 }) and same(crate(8), { 0, 0, 62.5, 25, 10, 2.5 }), "caisse exclusive : chances publiées (×1, ×2, ×8), la règle K3 ne s'y applique pas")
-	check(string.find(SOURCES["shared/ChanceDetails.luau"], "local shifted = OpenLuck.StockOdds(byRarity, Rarities.List, luck)", 1, true) ~= nil, "ChanceDetails.CrateWeights lit OpenLuck.StockOdds (pas la règle des rayons)")
+end
+check(stats.cases >= 1000, `{stats.cases} cas (zone × colis × Luck × réussites) contrôlés`)
+check(stats.invalid == 0, `probabilités de rareté et d'objet valides partout (≥ 0, total 100 %, ni NaN ni infini), jusqu'à ×2 880 : {stats.invalid} défaut(s) {firstBad}`)
+check(stats.luckDown == 0, `P(rareté ≥ r) ne baisse jamais quand la Luck monte : {stats.luckDown} défaut(s) {firstBad}`)
+check(stats.luckFlat == 0, `chaque palier de Luck améliore vraiment chaque colis de chaque zone : {stats.luckFlat} palier(s) sans effet {firstBad}`)
+check(stats.bestFlat == 0, `le meilleur colis de chaque zone profite de chaque palier de Luck : {stats.bestFlat} défaut(s) {firstBad}`)
+check(stats.pickDown == 0 and stats.pickFlat == 0, `chaque réussite au crochetage améliore vraiment chaque colis : {stats.pickDown} baisse(s), {stats.pickFlat} sans effet {firstBad}`)
+
+-- Poids et mutations (les mêmes dans toutes les zones) : par Luck, puis par réussite.
+do
+	local bad, flat = 0, 0
+	local function compare(label, before, after)
+		for name, pair in { mutations = { before.m, after.m }, tailles = { before.s, after.s }, paliers = { before.t, after.t } } do
+			local never, strict = dominates(pair[1], pair[2])
+			if not never then
+				bad += 1
+				firstBad = if firstBad == "" then `{label} : {name} en baisse` else firstBad
+			elseif not strict then
+				flat += 1
+				firstBad = if firstBad == "" then `{label} : {name} sans effet` else firstBad
+			end
+		end
+		-- Mutation la plus rare, poids de 250 kg et plus, objets mutés : en vraie hausse.
+		if not (after.m.Rainbow > before.m.Rainbow + EPS and after.s.Huge > before.s.Huge + EPS and after.m.Shiny > before.m.Shiny + EPS) and before.m.Shiny < 100 - 1e-6 then
+			flat += 1
+			firstBad = if firstBad == "" then `{label} : Rainbow, 250 kg et plus ou objets mutés sans hausse` else firstBad
+		end
+	end
+	local function snapshot(parts)
+		local mutations, weights = ChanceDetails.Mutations(parts), ChanceDetails.Weights(parts)
+		local t, total = tierTails(parts)
+		if not valid(mutations) or not valid(weights) or math.abs(total - 100) > 1e-9 then
+			bad += 1
+			firstBad = if firstBad == "" then "mutations ou poids invalides" else firstBad
+		end
+		return { m = tails(mutations, function(id) return EFFECT_ORDER[id] end), s = tails(weights, function(id) return SIZE_ORDER[id] end), t = t }
+	end
+	for picks = 0, 4 do
+		local previous = nil
+		for step, rung in LADDER do
+			local now = snapshot(partsWith(rung[2], picks))
+			if previous ~= nil then
+				compare(`{picks}/4, ×{LADDER[step - 1][1]} → ×{rung[1]}`, previous, now)
+			end
+			previous = now
+		end
+	end
+	for _, rung in LADDER do
+		local previous = nil
+		for picks = 0, 4 do
+			local now = snapshot(partsWith(rung[2], picks))
+			if previous ~= nil then
+				compare(`×{rung[1]}, réussite {picks}`, previous, now)
+			end
+			previous = now
+		end
+	end
+	check(bad == 0, `poids et mutations : jamais en baisse, toujours valides (jusqu'à ×2 880) : {bad} défaut(s) {firstBad}`)
+	check(flat == 0, `poids élevés et mutations avantageuses en vraie hausse à chaque palier de Luck et à chaque réussite : {flat} défaut(s) {firstBad}`)
+	-- Aucun plafond ne neutralise un boost : ×144 fait mieux que ×100 (ancien garde-fou des mutations) et que ×50.
+	local at = function(luck) return percentOf(ChanceDetails.Mutations({ Server = luck, Picks = 4 }), "Rainbow") end
+	check(at(144) > at(100) + EPS and at(100) > at(50) + EPS and at(48) < at(50), "mutations : ×50 < ×100 < ×144 (plus de plafond de Luck)")
+	check(percentOf(ChanceDetails.Mutations({ Server = 144, Picks = 4 }), "None") > 30, "mutations à ×144 : jamais systématiques (plus de 30 % d'objets sans mutation)")
+end
+
+-- Chaque achat compatible de plus = un vrai bénéfice, quel que soit ce que le joueur a déjà (gamepass ×2, dose ×3, Server
+-- Luck ×2 / ×4 / ×8, avec ou sans événement ×3) : rareté de chaque colis, poids, mutations ; Server Luck : le rayon aussi.
+do
+	local states, bad = 0, 0
+	local function partsOf(pass, dose, server, event)
+		return { Personal = (if pass then 2 else 1) * (if dose then 3 else 1), Server = if server > 1 then server else nil, Event = if event then 3 else nil }
+	end
+	local function better(label, before, after, serverBefore, serverAfter)
+		states += 1
+		for picks = 0, 4, 2 do
+			local a, b = partsWith(before, picks), partsWith(after, picks)
+			local ok = percentOf(ChanceDetails.Mutations(b), "None") < percentOf(ChanceDetails.Mutations(a), "None") - EPS
+				and percentOf(ChanceDetails.Weights(b), "Normal") < percentOf(ChanceDetails.Weights(a), "Normal") - EPS
+			for zone = 1, 6 do
+				for _, box in zoneBoxes(zone) do
+					local never, strict = dominates(tails(ChanceDetails.Box(zone, box, a).Rarities, rarityOrder), tails(ChanceDetails.Box(zone, box, b).Rarities, rarityOrder))
+					ok = ok and never and strict
+				end
+				if serverAfter ~= serverBefore then
+					local never, strict = dominates(tails(ChanceDetails.ShelfStock(zone, serverBefore), rarityOrder), tails(ChanceDetails.ShelfStock(zone, serverAfter), rarityOrder))
+					ok = ok and never and strict and valid(ChanceDetails.ShelfStock(zone, serverAfter)) and percentOf(ChanceDetails.ShelfStock(zone, serverAfter), zoneBoxes(zone)[1]) > 0
+				end
+			end
+			if not ok then
+				bad += 1
+				firstBad = if firstBad == "" then `{label} à {picks}/4` else firstBad
+			end
+		end
+	end
+	for _, event in { false, true } do
+		for _, server in { 1, 2, 4, 8 } do
+			for _, pass in { false, true } do
+				for _, dose in { false, true } do
+					local here = partsOf(pass, dose, server, event)
+					local name = `{if pass then "×2 " else ""}{if dose then "×3 " else ""}Server ×{server}{if event then " événement" else ""}`
+					if not pass then
+						better(`{name} + gamepass ×2`, here, partsOf(true, dose, server, event), server, server)
+					end
+					if not dose then
+						better(`{name} + ×3 Luck`, here, partsOf(pass, true, server, event), server, server)
+					end
+					if server < 8 then
+						better(`{name} + Server ×{server * 2}`, here, partsOf(pass, dose, server * 2, event), server, server * 2)
+					end
+				end
+			end
+		end
+	end
+	check(states == 56, `{states} achats ajoutés à un état de boosts contrôlés (56 attendus : 2 événements × (8 gamepass + 8 doses + 12 paliers de Server Luck))`)
+	check(bad == 0, `chaque achat compatible de plus améliore vraiment rareté, poids, mutations (et le rayon pour la Server Luck) : {bad} défaut(s) {firstBad}`)
+	-- La caisse exclusive aussi : chaque achat de plus monte la meilleure case.
+	local function top(parts)
+		return ChanceDetails.CratePercents(parts)[6]
+	end
+	check(top({ Personal = 2 }) > top({}) and top({ Personal = 3 }) > top({ Personal = 2 }) and top({ Personal = 6 }) > top({ Personal = 3 }) and top({ Server = 8 }) > top({ Server = 4 }) and top({ Server = 4 }) > top({ Server = 2 }) and top({ Personal = 6, Server = 8 }) > top({ Personal = 3, Server = 8 }) and top({ Personal = 3, Server = 8 }) > top({ Server = 8 }), "caisse exclusive : chaque achat de plus monte la meilleure case (×2, ×3, ×6, Server ×2 / ×4 / ×8, cumuls)")
+end
+
+-- Vue = serveur, EXACTEMENT : les bornes du tirage du serveur (fonctions extraites, hasard remplacé par une valeur posée
+-- juste avant et juste après chaque borne) tombent sur les pourcentages cumulés de la vue. Toutes zones, tous colis.
+do
+	local forced = 0
+	local exact = { NextNumber = function() return forced end, NextInteger = function(_, a) return a end }
+	local exactFn = assert(loadstring(chunk, "StoreHeistService (extrait, bornes)"))
+	setfenv(exactFn, setmetatable({
+		Items = Items, Rarities = Rarities, ShelfBoxes = ShelfBoxes, ShelfOpen = ShelfOpen, Zones = Zones, OpenLuck = OpenLuck,
+		random = exact, warnOnce = function() end, Mutations = Mutations, ItemWeight = ItemWeight, Workspace = FAKES.workspace,
+		drawItemNear = nil,
+	}, { __index = _G }))
+	local _, drawExact = exactFn()
+	local cases, bad = 0, 0
+	for zone = 1, 6 do
+		for _, box in zoneBoxes(zone) do
+			for _, rung in { LADDER[1], LADDER[3], LADDER[4], LADDER[7], LADDER[8] } do
+				for picks = 0, 4, 2 do
+					local parts = partsWith(rung[2], picks)
+					local lucks = ChanceDetails.P3Lucks(parts)
+					ATTR.ServerLuck = parts.Server
+					local p3 = { Rule = LuckP3, Rarity = lucks.Rarity, Mutation = lucks.Mutation }
+					-- raretés : dans l'ordre de Rarities.List, comme drawItemRarity
+					local view = ChanceDetails.Box(zone, box, parts).Rarities
+					local acc = 0
+					for _, r in Rarities.List do
+						local p = percentOf(view, r.Id)
+						if p > 1e-7 then
+							cases += 1
+							forced = (acc + p * 0.5) / 100
+							local content = drawExact(box, zone, 1, nil, nil, nil, nil, player, nil, p3)
+							local inside = content ~= nil and content.Rarity == r.Id
+							forced = math.max(acc + 1e-9, 0) / 100
+							local low = drawExact(box, zone, 1, nil, nil, nil, nil, player, nil, p3)
+							forced = (acc + p - 1e-9) / 100
+							local high = drawExact(box, zone, 1, nil, nil, nil, nil, player, nil, p3)
+							if not (inside and low and low.Rarity == r.Id and high and high.Rarity == r.Id) then
+								bad += 1
+								firstBad = if firstBad == "" then `zone {zone} colis {box} ×{rung[1]} {picks}/4 rareté {r.Id}` else firstBad
+							end
+							acc += p
+						end
+					end
+					-- mutations : dans l'ordre de Mutations.Effects, puis aucune (le même nombre tiré sert à la rareté : on
+					-- lit donc la règle du serveur directement, LuckP3.RollEffect, avec la Server Luck de l'ouvreur)
+					acc = 0
+					local lines = ChanceDetails.Mutations(parts)
+					for _, entry in Mutations.Effects do
+						local p = percentOf(lines, entry.Id)
+						cases += 1
+						forced = (acc + 1e-9) / 100
+						local low = LuckP3.RollEffect(exact, lucks.Mutation, OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(player) }))
+						forced = (acc + p - 1e-9) / 100
+						local high = LuckP3.RollEffect(exact, lucks.Mutation, OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(player) }))
+						if not (low and low.Effect == entry.Id and high and high.Effect == entry.Id) then
+							bad += 1
+							firstBad = if firstBad == "" then `×{rung[1]} {picks}/4 mutation {entry.Id}` else firstBad
+						end
+						acc += p
+					end
+					forced = (acc + 1e-9) / 100
+					if LuckP3.RollEffect(exact, lucks.Mutation, 1) ~= nil then
+						bad += 1
+					end
+				end
+			end
+		end
+	end
+	ATTR.ServerLuck = nil
+	check(cases > 2000 and bad == 0, `vue = tirage du serveur aux bornes exactes : {cases} bornes, {bad} écart(s) {firstBad}`)
+	check(string.find(HEIST, "return p3.Rule.RollEffect(random, p3.Mutation, OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(opener) }))", 1, true) ~= nil and string.find(HEIST, "return p3.Rule.ContentWeights(boxRarity, p3.Rarity, zone)", 1, true) ~= nil, "serveur : rareté par LuckP3.ContentWeights et mutation par LuckP3.RollEffect (les fonctions de la vue)")
+	-- Cotes : finies et positives pour tout objet tirable.
+	local odd, seen = 0, 0
+	for id in Items.ById do
+		local chance = ItemOdds.Chance(id, { Effect = "Rainbow", Size = "Cosmic" })
+		if chance ~= nil then
+			seen += 1
+			if not (chance > 0 and chance <= 1) then
+				odd += 1
+			end
+		end
+	end
+	check(seen > 50 and odd == 0, `cote « 1 IN N » : une chance entre 0 et 1 pour chaque objet tirable, même Rainbow et Cosmic ({seen} objets)`)
+end
+
+---------------------------------------------------------------- 9. mesure du crochetage (LockpickSeries)
+print("  9. mesure LockpickSeries")
+do
+	local DEFS = SOURCES["shared/Net/Definitions.luau"]
+	local pressAt = string.find(DEFS, 'Name = "LockpickPress"', 1, true)
+	local pressBlock = pressAt and string.sub(DEFS, pressAt, pressAt + 900) or ""
+	check(string.find(pressBlock, '{ Name = "device", Kind = "int", Min = 1, Max = 3, Optional = true },', 1, true) ~= nil, "remote LockpickPress : appareil facultatif, entier borné de 1 à 3")
+	check(loadNode(cfg.Telemetry).Events.LockpickSeries == "LockpickSeries", "Config/Telemetry.Events.LockpickSeries")
+	check(string.find(SOURCES["client/Controllers/LockpickController.luau"], "net.Client.LockpickPress:Fire(current.step, pressedAt, if okDevice then device else nil)", 1, true) ~= nil, "client : l'appareil préféré part avec chaque appui")
+	local PICK = SOURCES["server/Services/Reveal/OpenPick.luau"]
+	check(string.find(PICK, "if device ~= nil and DEVICES[device] ~= nil then\n\t\tdevices[player] = DEVICES[device]", 1, true) ~= nil and string.find(PICK, 'return devices[player] or "Unknown"', 1, true) ~= nil, "OpenPick : appareil gardé seulement s'il est connu, sinon Unknown")
+	check(string.find(HEIST, "pick.Hits = hits\n\t\t\t\tStoreHeistService.Pick.Measure(player, hits, reason, store.Zone)", 1, true) ~= nil, "série finie par ses tests : une mesure, avec ses réussites et sa fin")
+	-- La mesure elle-même, jouée : corps de Pick.Measure extrait, faux TelemetryService.
+	local body = string.match(HEIST, "\t\tMeasure = (function%(player: Player, hits: number, reason: string, zone: number%).-\n\t\tend),\n")
+	check(body ~= nil, "StoreHeistService.Pick.Measure trouvé")
+	if body then
+		local sent = {}
+		local live = true
+		local telemetry = { LogEvent = function(who, key, fields, value) table.insert(sent, { who = who, key = key, fields = fields, value = value }) return true end }
+		local fn2 = assert(loadstring("return " .. body, "Pick.Measure"))
+		setfenv(fn2, setmetatable({
+			okLive = true, liveFeatures = { On = function(name) return live and name == "LockpickSeriesEvent" end },
+			StoreHeistService = { Pick = { Module = { Device = function() return "Touch" end } } },
+			script = { Parent = { FindFirstChild = function(_, name) return if name == "TelemetryService" then "telemetry" else nil end } }, require = function(module) return if module == "telemetry" then telemetry else error("module inconnu") end,
+		}, { __index = _G }))
+		local measure = fn2()
+		local someone = { GetAttribute = function(_, k) return if k == "Skill_BoxLuck" then 3 else nil end }
+		measure(someone, 2, "Miss", 3)
+		local e = sent[1]
+		check(#sent == 1 and e.key == "LockpickSeries" and e.value == 2 and e.who == someone and e.fields[1] == "Level - 3" and e.fields[2] == "Device - Touch" and e.fields[3] == "End - Miss_Z3", "mesure : LockpickSeries, valeur = réussites, champs Level, Device, End_Zone")
+		measure(someone, 4, "n'importe quoi", 6)
+		check(#sent == 2 and sent[2].fields[3] == "End - Other_Z6" and sent[2].value == 4, "mesure : une fin inconnue est rangée dans Other (jamais un texte libre)")
+		live = false
+		measure(someone, 1, "Late", 1)
+		check(#sent == 2, "interrupteur LockpickSeriesEvent coupé : rien d'envoyé")
+	end
+end
+
+---------------------------------------------------------------- tableaux pour Cantin (TABLEAU=1)
+if TABLEAU then
+	local COLS = { { "Sans boost", {} }, { "×2", { Personal = 2 } }, { "×3", { Personal = 3 } }, { "×8", { Server = 8 } }, { "×48", { Personal = 6, Server = 8 } }, { "×144", { Personal = 6, Server = 8, Event = 3 } } }
+	local function pct(p)
+		if p <= 0 then
+			return "0 %"
+		end
+		local text = if p >= 10 then string.format("%.1f", p) elseif p >= 0.1 then string.format("%.2f", p) elseif p >= 0.001 then string.format("%.4f", p) else string.format("%.6f", p)
+		return (string.gsub(text, "%.", ",")) .. " %"
+	end
+	local function out(text)
+		print("T|" .. text)
+	end
+	local function header(first)
+		local names, dashes = { first }, { "---" }
+		for _, c in COLS do
+			table.insert(names, c[1])
+			table.insert(dashes, "---")
+		end
+		out("| " .. table.concat(names, " | ") .. " |")
+		out("| " .. table.concat(dashes, " | ") .. " |")
+	end
+	local function row(label, get)
+		local cells = { label }
+		for _, c in COLS do
+			table.insert(cells, pct(get(c[2])))
+		end
+		out("| " .. table.concat(cells, " | ") .. " |")
+	end
+	local RARITY_FR = { Common = "Commun", Uncommon = "Peu commun", Rare = "Rare", Epic = "Épique", Legendary = "Légendaire", Mythic = "Mythique", Secret = "Secret", Divine = "Divin" }
+	local function boxTable(zone, box, picks)
+		header("Objet (rareté)")
+		local base = ChanceDetails.Box(zone, box, { Picks = picks })
+		for _, r in Rarities.List do
+			if lineOf(base.Rarities, r.Id) then
+				row(`**Toute la rareté {RARITY_FR[r.Id]}**`, function(parts)
+					return percentOf(ChanceDetails.Box(zone, box, partsWith(parts, picks)).Rarities, r.Id)
+				end)
+				for _, line in base.Items do
+					if line.Rarity == r.Id then
+						row(`{Items.ById[line.Id].DisplayName} ({RARITY_FR[r.Id]})`, function(parts)
+							return percentOf(ChanceDetails.Box(zone, box, partsWith(parts, picks)).Items, line.Id)
+						end)
+					end
+				end
+			end
+		end
+	end
+	local function sideTable(picks)
+		header("Mutation ou poids")
+		row("Objets mutés (toute mutation)", function(parts)
+			return 100 - percentOf(ChanceDetails.Mutations(partsWith(parts, picks)), "None")
+		end)
+		for _, entry in Mutations.Effects do
+			row(entry.Id, function(parts)
+				return percentOf(ChanceDetails.Mutations(partsWith(parts, picks)), entry.Id)
+			end)
+		end
+		row("Poids de 250 kg et plus", function(parts)
+			return 100 - percentOf(ChanceDetails.Weights(partsWith(parts, picks)), "Normal")
+		end)
+		for _, id in { "Huge", "Colossal", "Titan", "Cosmic" } do
+			row(`dont {id}`, function(parts)
+				return percentOf(ChanceDetails.Weights(partsWith(parts, picks)), id)
+			end)
+		end
+	end
+	for _, picks in { 4, 0 } do
+		out(`SECTION zone 3, colis Peu commun, {picks}/4`)
+		boxTable(3, "Uncommon", picks)
+		out(`SECTION zone 3, meilleur colis (Rare), {picks}/4`)
+		boxTable(3, "Rare", picks)
+		out(`SECTION mutations et poids, {picks}/4`)
+		sideTable(picks)
+	end
+	out("SECTION zone 6, meilleur colis (Secret), 4/4")
+	boxTable(6, "Secret", 4)
+	out("SECTION rayon zone 3 et zone 6 sous Server Luck")
+	out("| Zone, rareté du colis mis en rayon | Sans | Server ×2 | Server ×4 | Server ×8 |")
+	out("| --- | --- | --- | --- | --- |")
+	for _, zone in { 3, 6 } do
+		for _, id in zoneBoxes(zone) do
+			local cells = { `Zone {zone}, {RARITY_FR[id]}` }
+			for _, f in { 1, 2, 4, 8 } do
+				table.insert(cells, pct(percentOf(ChanceDetails.ShelfStock(zone, f), id)))
+			end
+			out("| " .. table.concat(cells, " | ") .. " |")
+		end
+	end
+	out("SECTION caisse exclusive")
+	out("| Case | ×1 | ×2 | ×3 | ×8 | ×48 |")
+	out("| --- | --- | --- | --- | --- | --- |")
+	for index, itemId in Monetization.Crate.Items do
+		local cells = { `{Items.ById[itemId].DisplayName or itemId} ({RARITY_FR[Items.ById[itemId].Rarity]})` }
+		for _, parts in { {}, { Personal = 2 }, { Personal = 3 }, { Server = 8 }, { Personal = 6, Server = 8 } } do
+			table.insert(cells, pct(ChanceDetails.CratePercents(parts)[index]))
+		end
+		out("| " .. table.concat(cells, " | ") .. " |")
+	end
 end
 
 print(string.format("%d vérification(s), %d échec(s)", checks, fails))

@@ -4,11 +4,17 @@
 # (drawRarity, drawMutation, drawShelfContent extraits de StoreHeistService ; composition lue dans startReveal).
 # Attentes : des LITTÉRAUX recopiés des CSV de l'étude (S-profils, S-mutations, S-rayons : calculés par le simulateur de
 # l'étude, hors de src/), jamais recalculés par la règle testée.
+# PROPRIÉTÉS (décision définitive de Cantin, 18/12) vérifiées sans la formule : dominance, hausses strictes, validité.
 #   on    LuckP3 et LuckP3Dev passés à true dans une copie de Features : rayons K3, part de la meilleure rareté par colis
 #         (zones 1, 3, 6 ; 0/4 et 4/4 ; sans boost, ×3 Luck, Server ×8, cumul ×48), poids, mutations (0/4 à 4/4 et boosts),
-#         coefficients, cumul et plafond des boosts, sans compétence = 0/4, déterminisme, vue = tirage du serveur (tirages),
-#         vue d'achat (mutations et poids pour toute offre), cote « 1 IN N », caisse exclusive inchangée ;
-#   off   comme le dépôt : rien de P3 ne s'applique (rayons = StockOdds, vue = publié, aucune ligne de poids).
+#         coefficients, boosts multipliés sans plafond (×48, ×144), sans compétence = 0/4, déterminisme, vue = tirage du
+#         serveur (bornes exactes et tirages), vue d'achat, cote « 1 IN N », caisse exclusive sans saturation ;
+#         propriétés, toutes zones, tous colis, Luck ×1 à ×144 et au-delà, 0/4 à 4/4 : P(rareté ≥ r), poids et mutations
+#         jamais en baisse et en vraie hausse, meilleurs colis compris, chaque achat de plus = bénéfice, probabilités
+#         valides (≥ 0, 100 %, ni NaN ni infini) ; mesure LockpickSeries ;
+#   off   les deux coupés : rien de P3 ne s'applique (rayons = StockOdds, vue = publié, aucune ligne de poids) ;
+#   depot le fichier tel quel : LuckP3 = false (PROD), LuckP3Dev = true (DEV) : coupé en PROD, allumé dans le jeu DEV.
+#   TABLEAU=1 (variante on) : écrit aussi les tableaux de docs/claude/notes/luck-1812/TABLEAU-FINAL.md (lignes « T| »).
 # Mutants : mutants.sh.
 #   bash run.sh [racine du dépôt]   VARIANTES="on off" ; VERBOSE=1 : lignes ok
 set -u
@@ -27,17 +33,20 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 total=0
 failed=0
-for v in ${VARIANTES:-on off}; do
+for v in ${VARIANTES:-on off depot}; do
 	OUT="$TMP/run.$v.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
+		if [ "${TABLEAU:-}" = "1" ]; then echo "TABLEAU = true"; fi
 		echo "VARIANTE = \"$v\""
 		echo 'SOURCES = {}'
-		for path in shared/Config/*.luau shared/ItemWeight.luau shared/ZoneBoxOdds.luau shared/OpenLuck.luau shared/LuckRecal.luau shared/LuckP3.luau shared/Lockpick.luau shared/ItemOdds.luau shared/Format.luau shared/BoxZoneTag.luau shared/ChanceDetails.luau shared/ZoneBoxEverywhere.luau server/Services/StoreHeistService.luau; do
+		for path in shared/Config/*.luau shared/ItemWeight.luau shared/ZoneBoxOdds.luau shared/OpenLuck.luau shared/LuckRecal.luau shared/LuckP3.luau shared/Lockpick.luau shared/ItemOdds.luau shared/Format.luau shared/BoxZoneTag.luau shared/ChanceDetails.luau shared/ZoneBoxEverywhere.luau shared/Net/Definitions.luau server/Services/StoreHeistService.luau server/Services/Reveal/OpenPick.luau client/Controllers/LockpickController.luau; do
 			for file in $(cd "$SRC" && ls $path 2>/dev/null); do
 				printf 'SOURCES["%s"] = [==========[\n' "$file"
 				if [ "$v" = "on" ] && [ "$file" = "shared/Config/Features.luau" ]; then
-					tr -d '\r' < "$SRC/$file" | sed -E 's/^(\t)(LuckP3|LuckP3Dev) = false,/\1\2 = true,/'
+					tr -d '\r' < "$SRC/$file" | sed -E 's/^(\t)(LuckP3|LuckP3Dev) = (true|false),/\1\2 = true,/'
+				elif [ "$v" = "off" ] && [ "$file" = "shared/Config/Features.luau" ]; then
+					tr -d '\r' < "$SRC/$file" | sed -E 's/^(\t)(LuckP3|LuckP3Dev) = (true|false),/\1\2 = false,/'
 				else
 					tr -d '\r' < "$SRC/$file"
 				fi
@@ -46,8 +55,10 @@ for v in ${VARIANTES:-on off}; do
 		done
 		tr -d '\r' < "$ME/tests.luau"
 	} > "$OUT"
-	if [ "$v" = "on" ] && [ "$(grep -cE '^	(LuckP3|LuckP3Dev) = true,' "$OUT")" != "2" ]; then
-		echo "  $v : interrupteurs pas allumés dans la copie"
+	want="true"
+	if [ "$v" = "off" ]; then want="false"; fi
+	if [ "$v" != "depot" ] && [ "$(grep -cE "^	(LuckP3|LuckP3Dev) = $want," "$OUT")" != "2" ]; then
+		echo "  $v : interrupteurs pas posés dans la copie"
 		failed=$((failed + 1))
 		continue
 	fi
@@ -59,6 +70,7 @@ for v in ${VARIANTES:-on off}; do
 		failed=$((failed + 1))
 		continue
 	fi
+	if [ "${TABLEAU:-}" = "1" ]; then printf '%s\n' "$out" | grep '^T|' | sed 's/^T|//'; fi
 	if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC" | sed "s/^/[$v] /" | head -60 || true; fi
 	c=$(printf '%s' "$line" | sed -E 's/^([0-9]+) vérif.*/\1/')
 	f=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')

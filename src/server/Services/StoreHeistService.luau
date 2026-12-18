@@ -1071,6 +1071,32 @@ StoreHeistService.Pick = (function(): any
 			local total = hold + fade
 			return if total == total and total > 0 and total < 10 then total else 0
 		end,
+		-- Cantin 18/12 (Features.LockpickSeriesEvent / …Dev ; étude luck-1812, ARBITRAGES.md point 7) : mesure d'une série de
+		-- crochetage finie par ses tests (jamais une série coupée : joueur parti, colis retiré), pour régler les coefficients
+		-- de la Luck sur de vraies données : événement LockpickSeries, valeur = réussites ; champs Level (tuile Box Luck, lue
+		-- par le serveur), Device (annoncé par le client avec ses appuis, borné par le remote : Reveal/OpenPick.Device) et End
+		-- (Picked, Miss ou Late, puis la zone). Mesure seule, aucun effet en jeu. Coupé, ou TelemetryService absent : rien.
+		Measure = function(player: Player, hits: number, reason: string, zone: number)
+			if not (okLive and type(liveFeatures) == "table" and liveFeatures.On("LockpickSeriesEvent") == true) then
+				return
+			end
+			pcall(function()
+				-- Cherché par son nom, à l'appel : pas de dépendance de chargement vers TelemetryService (qui dépend de ce service).
+				local telemetry: any = (require :: any)(script.Parent:FindFirstChild("TelemetryService"))
+				local module: any = StoreHeistService.Pick.Module
+				local level = player:GetAttribute("Skill_BoxLuck")
+				local device: string = "Unknown"
+				if module ~= nil and type(module.Device) == "function" then
+					device = (module.Device :: any)(player)
+				end
+				local ending = if reason == "Picked" or reason == "Miss" or reason == "Late" then reason else "Other"
+				telemetry.LogEvent(player, "LockpickSeries", {
+					`Level - {if type(level) == "number" and level == level then math.clamp(math.floor(level), 0, 10) else 0}`,
+					`Device - {device}`,
+					`End - {ending}_Z{zone}`,
+				}, hits)
+			end)
+		end,
 		On = function(): boolean
 			local pick = StoreHeistService.Pick
 			if pick.Module == nil or pick.Rule == nil then
@@ -3836,18 +3862,12 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 		luck = drawLuckV2(player, config.TableLuck, if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else Workspace:GetAttribute("AdminAbuseShelfLuck"))
 	end
 	-- Luck P3 (Cantin 18/12 ; StoreHeistService.LuckP3, éteint : nil, rien ne change) : plus de ×N tiré. La chance de
-	-- l'ouverture est le total des boosts (Config/LuckP3.CombineBoosts ; les mêmes parts que ci-dessus), le même pour deux
+	-- l'ouverture est le total des boosts (OpenLuck.P3Boosts, Config/LuckP3.CombineBoosts ; les parts de ci-dessus), le même pour deux
 	-- joueurs aux mêmes boosts ; le méga tirage d'un admin la multiplie plus bas, comme avant. Elle reste la base de la série
 	-- de crochetage et du compteur (mise en scène inchangée) ; le tirage, plus bas, prend les coefficients du crochetage.
 	local p3Rule: any = StoreHeistService.LuckP3()
 	if p3Rule ~= nil then
-		luck = p3Rule.Boosts({
-			Personal = OpenLuck.PersonalFactorOf(player),
-			Server = OpenLuck.ServerLuckFor(player),
-			Skill = OpenLuck.SkillFactorOf(player),
-			Event = if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else Workspace:GetAttribute("AdminAbuseShelfLuck"),
-			Gift = OpenLuck.GiftFactorOf(player),
-		})
+		luck = OpenLuck.P3Boosts(p3Rule, player, if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else Workspace:GetAttribute("AdminAbuseShelfLuck"))
 	end
 	-- a527 : choix de l'admin d'abord (ForceNextUnbox), avant les accroches du tuto (ni sa chance ni son objet ne passent
 	-- par-dessus). L'objet choisi est traité comme un objet tiré : coups, gains visuels, montée de la caisse jusqu'à sa
@@ -4270,6 +4290,7 @@ StoreHeistService.Pick.Wait = function(session: Reveal): any
 		Done = function(hits: number, reason: string)
 			if session.Pick == pick then
 				pick.Hits = hits
+				StoreHeistService.Pick.Measure(player, hits, reason, store.Zone) -- 18/12 : mesure seule (LockpickSeriesEvent)
 				-- L-953 suite QTE : le tirage et le film attendent que la roue ait montré son résultat (FilmHold). Pendant cette
 				-- attente rien ne change (série finie, réussites gardées dans pick.Hits, ouvreur toujours protégé) ; joueur
 				-- parti ou mort, colis retiré, plafond de la série : finishReveal et le filet passent par Resolve, comme avant.

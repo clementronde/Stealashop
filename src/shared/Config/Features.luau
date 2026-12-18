@@ -4713,12 +4713,20 @@ local Features = {
 	-- l'équilibrage d'avant le crochetage. La Luck réduit aussi les raretés sous le colis, fait monter les mutations d'effet
 	-- par exposants (Config/LuckP3.ServerMutationRule) et les rayons sous Server Luck suivent la règle par cran
 	-- (OpenLuck.ShelfOdds). Vue des chances (Shared/ChanceDetails) et cote « 1 IN N » (Shared/ItemOdds) par les mêmes
-	-- fonctions. Caisse exclusive, roue, camions, fourgon, Fortune Tower, colis offerts, tuto : inchangés. Change la valeur
-	-- d'offres vendues (×3 Luck, ×2 Luck, Server Luck) : ÉTEINT PARTOUT, DEV compris (exception voulue à DEV = PROD), jusqu'à
-	-- l'accord de Cantin (deux arbitrages en cours) et un test humain. Banc : tools/ironix/bancs/luckp3-banc. false = le
-	-- tirage publié, exactement.
+	-- fonctions. Décision définitive de Cantin (18/12, plus tard) : les boosts se multiplient entièrement (×2 × ×3 × ×8 =
+	-- ×48, ×144 avec un événement ×3), aucun plafond ; la caisse exclusive suit (bonus multipliés, plus de saturation à
+	-- ×2,5 : ChanceDetails.CrateLuck et CrateWeights). Roue, camions, fourgon, Fortune Tower, colis offerts, tuto :
+	-- inchangés. Change la valeur d'offres vendues (×3 Luck, ×2 Luck, Server Luck, caisse exclusive) : ALLUMÉ DANS LE JEU
+	-- DEV seulement (Cantin : « terminer l'implémentation dans le DEV ») ; la PROD attend son accord final et un test humain
+	-- (C2). Banc : tools/ironix/bancs/luckp3-banc. false = le tirage publié, exactement.
 	LuckP3 = false,
-	LuckP3Dev = false,
+	LuckP3Dev = true,
+	-- Cantin 18/12 (« la télémétrie du crochetage », validée) : événement LockpickSeries à la fin de chaque série de
+	-- crochetage d'un colis de rayon (réussites, niveau de la compétence, appareil annoncé par le client, fin et zone ;
+	-- StoreHeistService.Pick.Measure, Config/Telemetry). Mesure seule : ni argent, ni sauvegarde, ni tirage. Lu à la fin de
+	-- chaque série. false = rien d'envoyé.
+	LockpickSeriesEvent = true,
+	LockpickSeriesEventDev = true,
 	-- Cantin 18/12 : un joueur qui porte un objet qu'il est en train de voler ne monte pas sur le tapis en passant à côté
 	-- (TrainingService.start). false = comme avant.
 	NoTreadmillWhileStealing = true,

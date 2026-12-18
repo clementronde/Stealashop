@@ -126,7 +126,12 @@
 --   ChanceDetails.Weights(parts) -> { Line }   classes de poids (« Normal » : moins que Huge ; Huge, Colossal, Titan, Cosmic :
 --        ItemWeight.SizeChance à la Luck de poids), en %, somme 100 ; vide quand l'interrupteur est coupé ;
 --   ForOffer : view.Mutations et view.Weights pour toutes les offres de chance (elles changent toutes ces tirages).
---   La caisse exclusive (CrateLuck, CrateWeights, OpenLuck.StockOdds) et la roue ne changent pas.
+--   Caisse exclusive (décision définitive de Cantin, 18/12 : aucun ancien plafond ne neutralise un boost vendu) : allumé,
+--        CrateLuck = LuckP3.Boosts des bonus du joueur (multipliés, sans événement) au lieu d'OpenLuck.Combine (additif), et
+--        CrateWeights ne sature plus à ×2,5 : jusqu'à ×2,5 exactement la règle publiée (OpenLuck.StockOdds) ; au-delà, quand
+--        la rareté la plus basse est vidée, la même règle continue sur la suivante avec le reste de la chance (cascade :
+--        ×2,5 : 0 / 0 / 62,5 / 25 / 10 / 2,5 ; puis la rareté de la case 3 fond à son tour, et ainsi de suite). Total
+--        toujours 100 %, jamais une chance en baisse pour la meilleure case. La roue ne change pas.
 
 local Shared = script.Parent
 local Config = Shared:WaitForChild("Config")
@@ -665,6 +670,12 @@ function ChanceDetails.CrateLuck(parts: Parts?): number
 	if parts == nil or not ChanceDetails.CrateLuckOn() then
 		return 1
 	end
+	local rule = p3Rule()
+	if rule ~= nil then
+		-- Luck P3 : les bonus du joueur multipliés (pas d'événement ni de crochetage pour la caisse, comme avant).
+		local boost = rule.Boosts({ Personal = if OpenLuck.V2 then parts.Personal else nil, Server = parts.Server, Skill = parts.Skill, Event = nil, Gift = parts.Gift })
+		return if type(boost) == "number" and boost == boost and boost > 1 and boost < math.huge then boost else 1
+	end
 	local combine: any = { Table = 1, Event = nil, Server = parts.Server, Skill = parts.Skill, Gift = parts.Gift }
 	if OpenLuck.V2 then
 		combine.Personal = parts.Personal
@@ -691,6 +702,36 @@ function ChanceDetails.CrateWeights(luck: number?): { number }
 		byRarity[item.Rarity] = (byRarity[item.Rarity] or 0) + weights[index]
 	end
 	local shifted = OpenLuck.StockOdds(byRarity, Rarities.List, luck)
+	if p3Rule() ~= nil then
+		-- Luck P3 : plus de saturation. Tant que la chance restante vide la rareté la plus basse encore présente, on la vide
+		-- (facteur exact qui la met à 0), puis la même règle repart de la rareté suivante avec le reste de la chance.
+		local left: number = luck
+		shifted = table.clone(byRarity)
+		for _ = 1, #Rarities.List do
+			local baseId: string? = nil
+			local above = 0
+			for _, rarity in Rarities.List do
+				local weight = math.max(shifted[rarity.Id] or 0, 0)
+				if weight > 0 and baseId == nil then
+					baseId = rarity.Id
+				elseif weight > 0 then
+					above += weight
+				end
+			end
+			if baseId == nil or above <= 0 then
+				break -- une seule rareté reste : rien à monter
+			end
+			local empties = 1 + shifted[baseId] / above -- chance qui vide juste la plus basse
+			if left <= empties then
+				shifted = OpenLuck.StockOdds(shifted, Rarities.List, left)
+				break
+			end
+			for rarityId, weight in shifted do
+				shifted[rarityId] = if rarityId == baseId then 0 else weight * empties
+			end
+			left /= empties
+		end
+	end
 	for index, itemId in crate.Items do
 		local rarity = Items.ById[itemId].Rarity
 		local base = byRarity[rarity]
