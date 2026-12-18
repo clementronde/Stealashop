@@ -64,7 +64,7 @@ for PASS in $PASSES; do
 		# Empreintes SHA-256 des deux fichiers du candidat (fins de ligne LF), relevées sur V29-Selection le 18/12.
 		if [ "$(sha "$GAME/V29/Rendu.luau")" = "$(sha "$SEL/Rendu.luau")" ] && [ "$(sha "$SEL/Rendu.luau")" != "$(sha "$QTE/Rendu.luau")" ]; then ok "V29-Selection/Rendu diffère de celui de V29-QTE (vrai nouveau candidat)"; else ko "V29-Selection/Rendu diffère de celui de V29-QTE"; fi
 		n=$(find "$GAME/V29" -type f | wc -l)
-		if [ "$n" = "5" ] && [ -f "$GAME/V29/.luaurc" ]; then ok "dossier V29 : Rendu, PartitionArcade, CadranPC, Sons et .luaurc seulement"; else ko "dossier V29 : cinq fichiers attendus ($n)"; fi
+		if [ "$n" = "6" ] && [ -f "$GAME/V29/.luaurc" ] && [ -f "$GAME/V29/Audio61.luau" ]; then ok "dossier V29 : Rendu, PartitionArcade, CadranPC, Sons, Audio61 (L-953 Audio61) et .luaurc seulement"; else ko "dossier V29 : six fichiers attendus, Audio61 compris ($n)"; fi
 		n=$(find "$GAME/V29Qte" -type f | wc -l)
 		if [ "$n" = "3" ] && [ -f "$GAME/V29Qte/.luaurc" ]; then ok "dossier V29Qte : Rendu, PartitionArcade et .luaurc seulement"; else ko "dossier V29Qte : trois fichiers attendus ($n)"; fi
 		F="$SRC/shared/Config/Features.luau"

@@ -58,7 +58,7 @@ for PASS in $PASSES; do
 			if same "$GAME/V29/$f.luau" "$QTE/$f.luau"; then ok "V29/$f.luau du jeu identique à celui de V29-QTE"; else ko "V29/$f.luau du jeu identique à celui de V29-QTE"; fi
 		done
 		n=$(find "$GAME/V29" -type f | wc -l)
-		if [ "$n" = "5" ] && [ -f "$GAME/V29/.luaurc" ]; then ok "dossier V29 : Rendu, PartitionArcade, CadranPC, Sons et .luaurc seulement (ni Demo, ni Donnees, ni Tests)"; else ko "dossier V29 : cinq fichiers attendus ($n)"; fi
+		if [ "$n" = "6" ] && [ -f "$GAME/V29/.luaurc" ] && [ -f "$GAME/V29/Audio61.luau" ]; then ok "dossier V29 : Rendu, PartitionArcade, CadranPC, Sons, Audio61 (L-953 Audio61) et .luaurc seulement (ni Demo, ni Donnees, ni Tests)"; else ko "dossier V29 : six fichiers attendus, Audio61 compris ($n)"; fi
 		# Coupé = le V29 d'avant : Rendu et PartitionArcade du lot D dans V29Avant (Sons, identique, reste dans V29).
 		for f in Rendu PartitionArcade; do
 			if same "$GAME/V29Avant/$f.luau" "$OLD/$f.luau"; then ok "V29Avant/$f.luau (film d'avant) inchangé"; else ko "V29Avant/$f.luau (film d'avant) inchangé"; fi

@@ -53,6 +53,11 @@
 -- ticket, une seule fois ; après un crochetage, Grounded (la caisse est déjà au sol, même à zéro réussite).
 -- Cantin 18/12 (Features.UnboxV29Everywhere / UnboxV29EverywhereDev, lu avec UnboxV29) : un objet de la caisse exclusive
 -- prend le film avec l'Index des objets de la caisse (Monetization.Crate, cote de chaque case comme le serveur).
+-- L-953 Audio61 (Clément 18/12, tools/clement/ouverture-v29-f27/V29-Audio61/Raccord.md ; Features.UnboxAudio61 /
+-- UnboxAudio61Dev, DEV seulement ; ShelfOpen/V29/Audio61 de Clément, tel quel) : dans le film V29-Selection, onCue passe
+-- chaque repère au routeur de Clément (I26 sur les crans Roll0 à Roll8, R21 à R27 sur Prize selon la rareté gagnée, son,
+-- gain et vitesse) ; identifiants lus dans ReplicatedStorage.SAS61AudioDev (jamais dans Git). Sans configuration, hors DEV
+-- ou coupé : les sons du kit, exactement comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -207,15 +212,14 @@ end
 
 -- Les 25 sons du kit préchargés une fois (comme la démo avant son chronomètre), sans attendre : au chargement du
 -- module si l'interrupteur est allumé, sinon à la première ouverture allumée. Les instances gardées ne sont jamais jouées.
+-- L-953 Audio61 (Features.UnboxAudio61 / UnboxAudio61Dev) : les 16 sons de la configuration privée de Clément
+-- (ReplicatedStorage.SAS61AudioDev, jeu DEV seulement) dans le même préchargement ; configuration arrivée plus tard : son
+-- complément seul, à l'appel suivant (invite, ouverture), sans attendre.
 local warmed: Instance? = nil
-local function warm(sons: any)
-	if warmed ~= nil or type(sons) ~= "table" then
-		return
-	end
-	local holder = Instance.new("Folder")
-	warmed = holder
-	local list: { Instance } = {}
-	for name, id in sons do
+local audio61: any = nil -- routeur de Clément lié à la configuration (Audio61.bind), une fois
+local audio61Warm = false -- ses 16 sons déjà passés au préchargement
+local function addSounds(holder: Instance, entries: any, list: { Instance })
+	for name, id in entries do
 		if type(id) == "string" and id ~= "" then
 			local sound = Instance.new("Sound")
 			sound.Name = tostring(name)
@@ -224,11 +228,63 @@ local function warm(sons: any)
 			table.insert(list, sound)
 		end
 	end
+end
+local function preloadAll(list: { Instance })
 	task.spawn(function()
 		pcall(function()
 			game:GetService("ContentProvider"):PreloadAsync(list)
 		end)
 	end)
+end
+-- Le routeur Audio61 si l'interrupteur est allumé et la configuration complète (dans le jeu DEV), sinon nil (sons du kit).
+local function bindAudio61(): any
+	if not featureOn("UnboxAudio61") then
+		return nil
+	end
+	if audio61 == nil then
+		local config = ReplicatedStorage:FindFirstChild("SAS61AudioDev")
+		local module: any = if config ~= nil then film("Audio61") else nil
+		if module ~= nil and type(module.bind) == "function" then
+			local ok, bound = pcall(module.bind, game.GameId, config)
+			if ok and type(bound) == "table" and type(bound.route) == "function" and type(bound.ids) == "table" then
+				audio61 = bound
+			end
+		end
+	end
+	local holder = warmed
+	if audio61 ~= nil and holder ~= nil and not audio61Warm then
+		audio61Warm = true
+		local list: { Instance } = {}
+		addSounds(holder, audio61.ids, list)
+		preloadAll(list)
+	end
+	return audio61
+end
+local function warm(sons: any)
+	if warmed ~= nil then
+		bindAudio61()
+		return
+	end
+	if type(sons) ~= "table" then
+		return
+	end
+	local extra = bindAudio61()
+	local holder = Instance.new("Folder")
+	warmed = holder
+	local list: { Instance } = {}
+	addSounds(holder, sons, list)
+	if extra ~= nil then
+		audio61Warm = true
+		addSounds(holder, extra.ids, list)
+	end
+	preloadAll(list)
+end
+-- Son préchargé (ContentProvider : en Edit hors scène, IsLoaded reste faux malgré le chargement ; Raccord.md d'Audio61).
+local function soundReady(id: string): boolean
+	local ok, status = pcall(function(): any
+		return game:GetService("ContentProvider"):GetAssetFetchStatus(id)
+	end)
+	return ok and status == Enum.AssetFetchStatus.Success
 end
 if featureOn("UnboxV29") then
 	warm(film("Sons"))
@@ -595,9 +651,26 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 			fields.Warm = takeTicket(box)
 		end
 	end
+	-- L-953 Audio61 (Features.UnboxAudio61 / UnboxAudio61Dev, V29-Selection seulement) : une fermeture de Clément par film,
+	-- qui fige ses replis au départ (roulement entier et Prize, chacun sur le kit si un de ses sons n'est pas chargé) ; nil :
+	-- les sons du kit, comme avant.
+	local route: any = nil
+	local bound: any = if selection then bindAudio61() else nil
+	if bound ~= nil then
+		local okRoute, made = pcall(bound.route, game.GameId, selection, result, item.Rarity, soundReady)
+		route = if okRoute and type(made) == "function" then made else nil
+	end
 	-- Sons : une voix par repère, au gain de la partition × le réglage du joueur ; retirées à la fin de la lecture.
+	-- Audio61 : le routeur choisit son, gain et vitesse avant le test du volume (le cran avance même volume coupé).
 	local voices: Instance? = nil
 	local function onCue(name: string, gain: number)
+		local id, speed = Sons[name], 1
+		if route ~= nil then
+			local okCue, routedId, routedGain, routedSpeed = pcall(route, name, id, gain)
+			if okCue and type(routedId) == "string" and type(routedGain) == "number" and type(routedSpeed) == "number" then
+				id, gain, speed = routedId, routedGain, routedSpeed
+			end
+		end
 		local volume = gain * sfxVolume()
 		if volume <= 0 then
 			return
@@ -612,7 +685,8 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		end
 		local sound = Instance.new("Sound")
 		sound.Name = name
-		sound.SoundId = Sons[name]
+		sound.SoundId = id
+		sound.PlaybackSpeed = speed
 		sound.Volume = volume
 		sound.Looped = false
 		sound.Parent = parent
