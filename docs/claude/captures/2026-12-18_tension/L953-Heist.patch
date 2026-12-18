@@ -1,0 +1,98 @@
+--- a/src/client/Controllers/MusicController.luau
++++ b/src/client/Controllers/MusicController.luau
+@@ -515,6 +515,15 @@
+ end
+ 
+ -- Musique d'événement à jouer, dans l'ordre de priorité, et son événement ; nil : le fond.
++-- L-953 : garder la vraie piste de braquage pendant la scène de l'ouvreur.
++local openingKeys: {[string]: boolean} = {}
++local openingOnly = false
++function MusicController.OpeningHeist(key: string, on: boolean)
++	if game.GameId ~= 10774974820 then return end
++	openingKeys[key] = if on then true else nil
++	sinceCheck = math.huge
++end
++
+ local function eventTrack(position: Vector3?): (string?, EventKind?)
+ 	if STEAL_ON then
+ 		-- a477 (L-385) : MUS_Steal, puis MUS_Victim, avant tout le reste.
+@@ -534,7 +543,9 @@
+ 	if api and api.IsChased() and (chasedFor >= CHASE_DELAY or audible) and ensureTrack(Music.ChaseTrack, CHASE_EFFECT) then
+ 		return Music.ChaseTrack, CHASE
+ 	end
+-	if (heistRunning() or (STEAL_ON and plotHeistRunning(position))) and ensureTrack(Music.HeistTrack, HEIST_EFFECT) then
++	local realHeist = heistRunning() or (STEAL_ON and plotHeistRunning(position))
++	if (realHeist or next(openingKeys) ~= nil) and ensureTrack(Music.HeistTrack, HEIST_EFFECT) then
++		openingOnly = not realHeist
+ 		return Music.HeistTrack, HEIST
+ 	end
+ 	if position then
+@@ -672,14 +683,15 @@
+ local function fade(dt: number)
+ 	stepSoundPass(dt)
+ 	local gain = soundGain()
+-	local rate = rateOf(dt, Music.FadeTime)
++	local opening = next(openingKeys) ~= nil and target == Music.HeistTrack
++	local rate = rateOf(dt, if opening then 0.18 else Music.FadeTime)
+ 	for name, track in tracks do
+ 		local goal = if name == target then 1 else 0
+ 		local level = track.Level
+ 		if level < goal then
+ 			-- a477 (L-385) : les pistes de tension montent en TensionFadeIn s.
+ 			-- Audit copie conforme 15/12 (ProtoFidelityChase) : MUS_Heist monte en ProtoChase.HeistFadeIn s.
+-			local up = if FAST_IN[name]
++			local up = if opening then rate elseif FAST_IN[name]
+ 				then rateOf(dt, STEAL.TensionFadeIn)
+ 				elseif protoHeist and name == Music.HeistTrack then rateOf(dt, PROTO_CHASE.HeistFadeIn)
+ 				else rate
+@@ -712,7 +724,8 @@
+ 		end
+ 	end
+ 	local heistTrack = tracks[Music.HeistTrack]
+-	updateBreath(if heistTrack then heistTrack.Level else 0)
++	-- Le fondu de sortie ne doit pas démarrer une respiration fictive.
++	updateBreath(if heistTrack and not openingOnly then heistTrack.Level else 0)
+ end
+ 
+ local function step(dt: number)
+--- a/src/client/Controllers/RevealController.luau
++++ b/src/client/Controllers/RevealController.luau
+@@ -459,6 +459,14 @@
+ -- Cantin 08/12 (passe son, Features.SoundPass ; MusicController.Duck et Silence, Config/Music.SoundPass) : chez l'ouvreur,
+ -- la musique baisse et s'étouffe du début de la scène (crochetage compris) à la révélation de l'objet, et elle est coupée
+ -- juste avant l'éclatement du colis. MusicController lit lui-même l'interrupteur : éteint, ces appels ne font rien.
++local function openingHeist(scene: Scene, on: boolean)
++	if not scene.opener then return end
++	local music = sibling("MusicController")
++	if music and type(music.OpeningHeist) == "function" then
++		pcall(music.OpeningHeist, `Reveal:{scene.id}`, on)
++	end
++end
++
+ local function musicDuck(scene: Scene, on: boolean)
+ 	local music = sibling("MusicController")
+ 	if scene.opener and music and type(music.Duck) == "function" then
+@@ -2351,6 +2359,7 @@
+ 		finished -= 1 -- L-604 : une scène de crochetage n'est pas une cinématique
+ 		picksFinished += 1
+ 	end
++	openingHeist(scene, false)
+ 	musicDuck(scene, false) -- Cantin 08/12 (passe son)
+ 	stopCinema(scene) -- L-768 : barres, flash, halo et assombrissement retirés, quelle que soit la fin
+ 	stopTrack(scene)
+@@ -3077,6 +3086,7 @@
+ 	scenes[scene.id] = scene
+ 	table.insert(order, scene.id)
+ 	started += 1
++	openingHeist(scene, true)
+ 	musicDuck(scene, true) -- Cantin 08/12 (passe son) : la musique baisse pendant l'ouverture
+ 	beginV29Pick(scene, slotFrame or CFrame.new(at), aisleDir) -- L-953 suite QTE : crochetage V29 de l'ouvreur ; nil : d'aujourd'hui
+ 	if scene.v29pick then
+@@ -3181,6 +3191,7 @@
+ 		-- module absent, New coupé) il n'y a pas de scène du tout (la roue seule) : jamais l'ancienne cinématique sans objet.
+ 		started -= 1
+ 		if scene.unbox == nil then
++			openingHeist(scene, false)
+ 			scenes[scene.id] = nil
+ 			local listed = table.find(order, scene.id)
+ 			if listed then
