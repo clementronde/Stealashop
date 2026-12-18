@@ -46,6 +46,7 @@ Sélection du premier bouton et B pour les écrans du groupe `ScreenGroup`, L1/R
 
 - `manette1812` (neuf, inscrit au lanceur) : 41 vérifications, vrai GamepadController, Shared/Gamepad, Config, LockpickSkin : fenêtre sans ScreenGroup choisie, vue par-dessus qui garde la sélection et se ferme par B (sa Close), retour dans la boutique, B ferme la boutique, onglet cadre choisi puis cliqué par A (une fois, pas sur un vrai bouton, pas caché), PRESS X / PRESS E / TAP!, clavier inchangé, passe coupée = comme avant (menu ScreenGroup d'a419 toujours choisi). Arbre de base : rouge. Mutants rouges : sans HasCloser (5), sans Close des vues (1), A sans clic (4), cadre pas Selectable (2), PRESS X retiré (1).
 - Le faux Roblox suppose que `UserInputService.InputBegan` reçoit ButtonA quand un cadre est sélectionné (vrai chez Roblox, même traité) : seul un Play le confirme (geste 2).
+- Bancs voisins (70 qui chargent GamepadController, Shared/Gamepad, Config/Gamepad, UI/Motion, Rewards ou Lockpick ; lancement 20261218-150627-48ad7d81) : 55 verts, 15 rouges (j2j7, a294, a432, promesses, l821, l860, carrynotlost, l884, l894, clement1412, l467level, v22fixes, fideliteb1, lotl1612, p1divers), tous rouges à l'identique sur la base 0bdac209 (mêmes comptes de vérifications et d'échecs) : aucun lié à ce lot.
 - Typecheck A/B : ancien solveur 28 / 28, nouveau 1 / 1, aucune erreur nouvelle.
 
 ## Choix techniques
