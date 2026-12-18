@@ -118,12 +118,23 @@ local function shownRows(sectionName)
 	local out, n = {}, 0
 	local frame = el("Root." .. sectionName)
 	for _, child in (frame and frame:GetChildren() or {}) do
-		if child:IsA("GuiObject") and not FIXED[child.Name] and shown(child) then
+		-- OddsConform (18/12) : les lignes de mutation (Mutation_<Id>) se comptent à part (mutationRows).
+		if child:IsA("GuiObject") and not FIXED[child.Name] and shown(child) and string.sub(child.Name, 1, 9) ~= "Mutation_" then
 			out[child.Name] = child
 			n += 1
 		end
 	end
 	return out, n
+end
+local function mutationRows()
+	local n = 0
+	local frame = el("Root.Rarities")
+	for _, child in (frame and frame:GetChildren() or {}) do
+		if child:IsA("GuiObject") and string.sub(child.Name, 1, 9) == "Mutation_" and shown(child) then
+			n += 1
+		end
+	end
+	return n
 end
 local function previewsLeft()
 	local n = 0
@@ -301,6 +312,9 @@ for _, spec in { { key = "ServerLuck2", field = "Server", factor = 2 }, { key = 
 			end
 		end
 		check(nRows == wanted and matched == wanted and wanted > 0, `{spec.key}, zone {zone}, colis {chosen} : {wanted} lignes de rareté, Now et After = ChanceDetails.Box ({matched}/{nRows})`)
+		-- OddsConform : la Server Luck montre aussi ses 8 lignes de mutation d'effet (7 effets et « No mutation ») ; ×3 Luck aucune.
+		local wantMutations = if spec.field == "Server" and CD.ConformOn() then 8 else 0
+		check(mutationRows() == wantMutations, `{spec.key} : {wantMutations} ligne(s) de mutation ({mutationRows()})`)
 		local changed = false
 		for id in ids do
 			changed = changed or (nowTexts[id] or "0%") ~= (afterTexts[id] or "0%")

@@ -97,6 +97,8 @@ local SERVER_LUCK = Features.ServerLuck == true or (Features.ServerLuckDev == tr
 local LUCK_V2 = Features.LuckModelV2 == true or (Features.LuckModelV2Dev == true and ProductIds.IsDev == true)
 -- Cantin (07/12) : ×3 Luck en attente d'une décision explicite (Features.Luck3OnHold) : montrée, pas vendue (plus bas).
 local LUCK3_ON_HOLD = (Features :: any).Luck3OnHold == true
+-- Cantin 18/12 (Features.OddsConform) : texte vrai de la carte ×3 Luck (la chance perso ne change pas la rareté des colis).
+local ODDS_CONFORM = (Features :: any).OddsConform == true or ((Features :: any).OddsConformDev == true and ProductIds.IsDev == true)
 
 -- Onglets de l'écran (3.1 : Offres, Gamepasses, Argent, Boosts ; Tabs.OffersTab… de L-047). L-807 : « Speed » = section
 -- BUY SPEED (SpeedSection, sous CashSection ; pas d'onglet à elle : CashTab y mène).
@@ -504,7 +506,7 @@ local Products: { Product } = {
 	-- a486 (Cantin, 25/11 ; note d'a479 : dose personnelle ×3 pendant 30 min ; prix inchangé, à valider par Clément, L-401) :
 	-- 30 min au lieu de 15. Facteur et durée : Config/ShelfOpen.LuckV2 (PersonalFactor, PersonalMinutes), lus par le modèle
 	-- de chance R2 ; le don à l'achat (attributs PersonalLuck et PersonalLuckEndsAt) reste à brancher avec le produit.
-	{ Key = "Luck3", Id = 3736589743, Tab = "Boosts", Order = 6, Price = 79, Ready = LUCK_V2, DisplayName = "×3 Luck", Effect = "Rarer boxes for 30 min", Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "Luck3", Id = 3736589743, Tab = "Boosts", Order = 6, Price = 79, Ready = LUCK_V2, DisplayName = "×3 Luck", Effect = if ODDS_CONFORM then "Better items for 30 min" else "Rarer boxes for 30 min", Icon = "UI_Icon_DP_Luck3" },
 	-- a485 (L-351 question 5, V0 gardé) : Shield30 (« 30 Min Shield », boutique inviolable 30 min) retiré pour de bon. Il
 	-- n'a jamais été créé (Id 0 en DEV et en PROD) : aucun reçu possible. Ne jamais le créer sur le Creator Hub.
 	-- Vague 72 (a247, L-216 point 8) : chance du serveur (comme le ×2, ×4, ×8 de Steal a Brainrot). V0 proposé,

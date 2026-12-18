@@ -132,7 +132,7 @@ for factor, key in SERVER_KEYS do
 end
 check(ChanceDetails.OfferKind("Luck3") == "PersonalLuck" and ShelfOpen.LuckV2.PersonalFactor == 3, "Luck3 : dose ×3")
 check(Monetization.DoubleLuck.Attribute == "PassDoubleLuck" and Monetization.DoubleLuck.Factor == 2, "×2 Luck permanent : attribut PassDoubleLuck, ×2")
-check(ChanceDetails.OfferKind("DoubleLuck") == nil, "×2 Luck permanent : pas de vue d'achat (gamepass ; son effet est dans Now)")
+check(ChanceDetails.OfferKind("DoubleLuck") == (if Features.OddsConform == true then "PersonalLuck" else nil), "×2 Luck permanent : vue d'achat avec OddsConform (banc oddsconform), aucune sans")
 
 ---------------------------------------------------------------- le VRAI tirage (StoreHeistService, MonetizationService)
 local HEIST = SOURCES["server/Services/StoreHeistService.luau"]
