@@ -59,3 +59,6 @@ Vérifie ensuite automatiquement les 420 situations avec le véritable code impl
 Vérifie également qu'un joueur sans crochetage débloqué conserve exactement les mêmes probabilités qu'un joueur à 0/4.
 Fais une dernière simulation légère de la progression des joueurs payants, notamment en zone 2 et dans les zones 4 à 6 sous Server Luck ×8, afin de détecter un éventuel raccourcissement excessif de la durée de vie du jeu. Cette vérification peut tourner en parallèle de l'implémentation.
 Inutile de relancer une nouvelle étude générale de l'équilibrage. Préviens-moi uniquement si tu détectes une incohérence importante ou une conséquence économique réellement problématique. Aucune publication en PROD sans mon accord.
+
+## Cantin (18/12, nuit) : « Oui, les deux »
+Fourgon gratuit : compteur « ×1.2 LUCK » réel (plancher publié ×2 ramené en Luck utile, même rareté qu aujourd hui) ; joueur ×2 Luck « ×2 LUCK ». Pluie d objets : rareté et poids à la référence, mutations à la Server Luck seule (28,4 / 56,8 / 100 %). Validé tel que codé.
