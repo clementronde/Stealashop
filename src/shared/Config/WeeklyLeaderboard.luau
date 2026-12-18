@@ -8,7 +8,7 @@
 -- OrderedDataStore (nom + « _W<semaine> ») : la remise à zéro, c'est le nouveau nom, rien n'est effacé.
 --
 -- Panneaux : ceux du hub (tag Leaderboard, Config/Leaderboard) dont l'attribut Stat vaut une clé de Stats plus bas
--- (WeeklyIncome ou WeeklySteals), remplis par LeaderboardService (AddBoard). Livrés en L-330 (fond du hub), List en
+-- (WeeklyIncome, WeeklySteals ou WeeklyRobux), remplis par LeaderboardService (AddBoard). Livrés en L-330 (fond du hub), List en
 -- ScrollingFrame : LeaderboardScrollController en fait une copie dans le PlayerGui pour qu'on puisse la faire défiler.
 -- Statues du n° 1 (L-331) : Statue plus bas, LeaderboardStatueService.
 
@@ -35,6 +35,7 @@ export type StatSpec = {
 	Store: string, -- préfixe du nom de l'OrderedDataStore (suffixe DEV puis « _W<semaine> »)
 	Log: boolean, -- codage logarithmique du revenu (comme Config/Leaderboard)
 	RankAttribute: string, -- attribut du Player : son rang de la semaine (0 = hors du top)
+	NoReward: boolean?, -- L-975 : aucune récompense de rang pour ce classement
 }
 
 -- Une récompense : rang de MaxRank au plus (le plus petit MaxRank qui convient), un colis de zone (règle de
@@ -54,8 +55,12 @@ local WeeklyLeaderboard = {
 		-- Vols de la semaine : seulement les vols chez un autre joueur (Lifetime.Steals). a430 : réponse (1) de Clément
 		-- en L-325, les braquages de magasins (Lifetime.Heists) ne comptent plus.
 		WeeklySteals = { Title = "Steals this week", Store = "LeaderboardWeek_Steals", Log = false, RankAttribute = "WeeklyStealsRank" },
+		-- Cantin 18/12 (L-975, Features.WeeklyRobuxBoard) : Robux dépensés dans la semaine (reçus livrés et gamepasses achetés,
+		-- au prix de Config/Monetization) ; V0 : aucune récompense de rang.
+		WeeklyRobux = { Title = "TOP ROBUX WEEK", Store = "LeaderboardWeek_Robux", Log = false, RankAttribute = "WeeklyRobuxRank", NoReward = true },
 	} :: { [string]: StatSpec },
-	Order = { "WeeklyIncome", "WeeklySteals" }, -- ordre de traitement (écritures, récompenses)
+	-- ordre de traitement (écritures, récompenses) ; WeeklyRobux retiré par WeeklyLeaderboardService quand son interrupteur est coupé
+	Order = { "WeeklyIncome", "WeeklySteals", "WeeklyRobux" },
 	Top = 100, -- Partie 2 : top 100 (une page de GetSortedAsync, 100 au plus)
 	DevSuffix = "_DEV", -- comme Config/Leaderboard : stores à part dans le jeu DEV
 	DayLength = 86400,
@@ -83,14 +88,14 @@ local WeeklyLeaderboard = {
 		Reward = "Weekly leaderboard (%s): #%d! You get %s: %s %s!", -- classement, rang, colis, rareté, objet
 		Full = "Weekly leaderboard reward waiting: make room in your inventory!",
 	},
-	BoardNames = { WeeklyIncome = "Money/s", WeeklySteals = "Steals" }, -- nom du classement dans Messages.Reward
+	BoardNames = { WeeklyIncome = "Money/s", WeeklySteals = "Steals", WeeklyRobux = "Robux" }, -- nom du classement dans Messages.Reward
 	LogScale = LOG_SCALE,
 
 	-- a430 (L-331, noms proposés par Clément) : statues ENV_Hub_LeaderboardStatue du n° 1 de chaque classement,
 	-- habillées par LeaderboardStatueService (serveur) avec l'avatar du n° 1. Facultatives.
 	Statue = {
 		Tag = "LeaderboardStatue",
-		StatAttribute = "Stat", -- WeeklyIncome ou WeeklySteals, comme les panneaux
+		StatAttribute = "Stat", -- WeeklyIncome, WeeklySteals ou WeeklyRobux, comme les panneaux
 		Rig = "Rig", -- mannequin R15 (Humanoid, HumanoidRootPart seul ancré)
 		NameLabel = "PlayerName", -- TextLabel de Pedestal/Body/Plate
 		Height = 10, -- L-331 (Clément) : hauteur de chaque avatar, en studs, pieds sur le socle ; 18 → 10 le 17/12 (L-944, décision de Clément : statue réduite à 0,55)

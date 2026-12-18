@@ -16,6 +16,12 @@
 --     (leur valeur du moment) ; attributs du Player WeeklyIncomeRank / WeeklyStealsRank (0 = hors du top 100) et
 --     WeeklyBoardEndsAt (os.time de la remise à zéro). Panneaux du hub dont Stat = WeeklyIncome ou WeeklySteals :
 --     remplis par LeaderboardService (AddBoard), facultatifs.
+--   - Cantin 18/12 (L-975, Features.WeeklyRobuxBoard / WeeklyRobuxBoardDev) : classement « TOP ROBUX WEEK » (stat WeeklyRobux,
+--     attribut WeeklyRobuxRank, panneau Stat = WeeklyRobux et statue facultatifs). WeeklyBoard.Robux du profil = Robux dépensés
+--     dans la semaine, ajoutés par AddRobux (MonetizationService : reçu livré, une fois par PurchaseId ; gamepass dont Roblox
+--     confirme l'achat ; prix de Config/Monetization), remis à 0 au changement de semaine. Aucune récompense de rang (NoReward).
+--     Serveur privé (a485) : compté quand même dans le profil (vrai paiement), écrit depuis un serveur public. Coupé : la stat
+--     n'est ni suivie ni affichée, AddRobux ne fait rien, champ Robux jamais créé (comme avant).
 --   - Récompense (a430, L-325 réponse (3) de Clément : elle attend le joueur, jamais perdue) : chaque semaine finie où
 --     le joueur a joué reste dans WeeklyBoard.Pending jusqu'à ce qu'elle soit réglée, même s'il revient des semaines
 --     plus tard. Le top 100 de chaque semaine attendue (et toujours de la semaine précédente) est lu une fois par
@@ -46,6 +52,7 @@
 --   WeeklyLeaderboardService.Rows(stat) -> { Row }            lignes de la semaine (classement fusionné)
 --   WeeklyLeaderboardService.Step(now)                        écrit, lit et récompense ce qui est dû (boucle, bancs)
 --   WeeklyLeaderboardService.Now() -> number                  heure UTC du service (os.time + décalage du test)
+--   WeeklyLeaderboardService.AddRobux(player, amount) -> boolean   L-975 : Robux dépensés (MonetizationService seulement)
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -99,6 +106,29 @@ local NO_PRIVATE: boolean = (function(): boolean
 	local ok, ids = pcall(require, module :: any) -- comme Config/Monetization
 	return ok and type(ids) == "table" and (ids :: any).IsDev == true
 end)()
+-- L-975 : Features.WeeklyRobuxBoard partout, ou WeeklyRobuxBoardDev dans le jeu DEV (même lecture que WeeklyNoPrivate).
+local ROBUX_ON: boolean = (function(): boolean
+	local raw = Features :: any
+	if raw.WeeklyRobuxBoard == true then
+		return true
+	end
+	if raw.WeeklyRobuxBoardDev ~= true then
+		return false
+	end
+	local module = Shared.Config:FindFirstChild("ProductIds")
+	if module == nil then
+		return false
+	end
+	local ok, ids = pcall(require, module :: any)
+	return ok and type(ids) == "table" and (ids :: any).IsDev == true
+end)()
+-- Classements suivis : Config/WeeklyLeaderboard.Order, sans WeeklyRobux quand son interrupteur est coupé.
+local ORDER: { string } = {}
+for _, stat in Weekly.Order do
+	if stat ~= "WeeklyRobux" or ROBUX_ON then
+		table.insert(ORDER, stat)
+	end
+end
 local privateTest = false -- Studio : WeeklyBoardTest = « Private »
 -- [joueur] = { week, count } : vols de la semaine au moment où il est arrivé dans ce serveur privé (gelés).
 local frozenSteals: { [Player]: { week: number, count: number } } = {}
@@ -171,15 +201,21 @@ local function boardOf(data: Data, week: number): any
 	end
 	board.BestIncome = count(board.BestIncome)
 	board.StealsAt = math.min(count(board.StealsAt), steals)
+	if board.Robux ~= nil then
+		board.Robux = count(board.Robux) -- L-975 : champ créé seulement par AddRobux
+	end
 	if board.Week ~= week then
 		local old = board.Week
-		local played = board.BestIncome > 0 or steals > board.StealsAt
+		local played = board.BestIncome > 0 or steals > board.StealsAt or count(board.Robux) > 0
 		if type(old) == "number" and old >= 1 and old < week and played and table.find(board.Pending, old) == nil then
 			table.insert(board.Pending, old)
 		end
 		board.Week = week
 		board.BestIncome = 0
 		board.StealsAt = steals
+		if board.Robux ~= nil then
+			board.Robux = 0
+		end
 	end
 	return board
 end
@@ -191,6 +227,9 @@ function WeeklyLeaderboardService.ValueOf(player: Player, stat: string): number
 	end
 	local week = weekNow()
 	local board = boardOf(data, week)
+	if stat == "WeeklyRobux" then
+		return if ROBUX_ON then count(board.Robux) else 0 -- L-975 : serveur privé compris (vrai paiement)
+	end
 	if privateServer() then
 		-- a485 : serveur privé : le revenu de la semaine ne monte pas ; les vols faits ici sont retirés du compte (StealsAt
 		-- avance avec eux), qui reste celui de l'arrivée (nouvelle semaine : 0).
@@ -220,6 +259,25 @@ function WeeklyLeaderboardService.ValueOf(player: Player, stat: string): number
 		return count(lifetime.Steals) - board.StealsAt -- a430 (L-325 (1)) : vols chez un autre joueur seulement
 	end
 	return 0
+end
+
+-- L-975 : ajoute `amount` Robux dépensés par `player` à sa semaine en cours (WeeklyBoard.Robux du profil, sauvegardé avec lui).
+-- Appelé par MonetizationService, une fois par achat livré ; le montant est un prix de Config/Monetization. Renvoie true si
+-- compté (interrupteur coupé, classements coupés, profil absent, montant invalide : rien). Sans yield.
+function WeeklyLeaderboardService.AddRobux(player: Player, amount: number): boolean
+	if not ENABLED or not ROBUX_ON then
+		return false
+	end
+	if type(amount) ~= "number" or amount ~= amount or amount <= 0 or amount >= math.huge or amount ~= math.floor(amount) then
+		return false
+	end
+	local data = DataService.Get(player)
+	if data == nil then
+		return false
+	end
+	local board = boardOf(data, weekNow())
+	board.Robux = count(board.Robux) + amount
+	return true
 end
 
 local function isDev(): boolean
@@ -268,7 +326,7 @@ end
 
 local function valuesOf(player: Player): { [string]: number }
 	local values: { [string]: number } = {}
-	for _, stat in Weekly.Order do
+	for _, stat in ORDER do
 		values[stat] = Weekly.Encode(stat, WeeklyLeaderboardService.ValueOf(player, stat))
 	end
 	return values
@@ -439,6 +497,9 @@ end
 -- Règle le classement `stat` de la semaine finie `w` pour `player` (voir l'en-tête). Renvoie true si c'est réglé
 -- (colis donné, hors du top, ou déjà fait), false s'il faut réessayer (top pas encore lu, inventaire plein). Sans yield.
 local function settle(player: Player, data: Data, board: any, stat: string, w: number): boolean
+	if Weekly.Stats[stat].NoReward then
+		return true -- L-975 : classement sans récompense de rang
+	end
 	local before = board.Rewarded[stat]
 	local done = if type(before) == "number" then before else 0
 	if done >= w then
@@ -500,7 +561,7 @@ local function rewardPlayer(player: Player)
 	while #pending > 0 do
 		local w: number = pending[1]
 		local settled = true
-		for _, stat in Weekly.Order do
+		for _, stat in ORDER do
 			if not settle(player, data, board, stat, w) then
 				settled = false
 			end
@@ -553,7 +614,7 @@ local function readAll(week: number)
 			end
 		end
 	end
-	for _, stat in Weekly.Order do
+	for _, stat in ORDER do
 		local list = readTop(stat, week)
 		if list then
 			local rows: { Row } = {}
@@ -562,13 +623,15 @@ local function readAll(week: number)
 			end
 			current[stat] = { Week = week, Rows = rows }
 		end
-		for w in wanted do
-			readEnded(stat, w)
+		if not Weekly.Stats[stat].NoReward then -- L-975 : top d'une semaine finie lu seulement pour une récompense
+			for w in wanted do
+				readEnded(stat, w)
+			end
 		end
 	end
 	local endsAt = Weekly.WeekStart(week + 1)
 	local ranks: { [string]: { [number]: number } } = {}
-	for _, stat in Weekly.Order do
+	for _, stat in ORDER do
 		local map: { [number]: number } = {}
 		local rows = WeeklyLeaderboardService.Rows(stat)
 		for _, row in rows do
@@ -586,7 +649,7 @@ local function readAll(week: number)
 	for _, player in Players:GetPlayers() do
 		if DataService.Get(player) ~= nil then
 			player:SetAttribute(Weekly.WeekEndsAttribute, endsAt)
-			for _, stat in Weekly.Order do
+			for _, stat in ORDER do
 				player:SetAttribute(Weekly.Stats[stat].RankAttribute, ranks[stat][player.UserId] or 0)
 			end
 			rewardPlayer(player)
@@ -613,6 +676,8 @@ local function valueText(stat: string): (number) -> string
 	return function(value: number): string
 		if stat == "WeeklyIncome" then
 			return Format.money(value) .. "/s"
+		elseif stat == "WeeklyRobux" then
+			return Format.short(value) .. " R$" -- L-975 (V0)
 		end
 		return Format.short(value)
 	end
@@ -622,7 +687,7 @@ function WeeklyLeaderboardService.Init()
 	if not ENABLED then
 		return
 	end
-	for _, stat in Weekly.Order do
+	for _, stat in ORDER do
 		LeaderboardService.AddBoard(stat, {
 			Title = Weekly.Stats[stat].Title,
 			Rows = function(): { Row }

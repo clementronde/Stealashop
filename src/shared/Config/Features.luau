@@ -4804,6 +4804,13 @@ local Features = {
 	GamepadSupport = true,
 	-- Cantin 18/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	GamepadSupportDev = true,
+	-- Cantin 18/12 (L-975) : classement de la semaine « TOP ROBUX WEEK » (stat WeeklyRobux de Config/WeeklyLeaderboard) :
+	-- Robux dépensés dans la semaine, comptés par MonetizationService au reçu livré (une fois par PurchaseId) et à l'achat d'un
+	-- gamepass confirmé par Roblox, au prix de Config/Monetization ; panneau du hub (tag Leaderboard, Stat = WeeklyRobux) et
+	-- statue facultatifs, aucune récompense de rang. false : comme avant (rien compté, aucun panneau rempli).
+	WeeklyRobuxBoard = true,
+	-- Cantin 18/12 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
+	WeeklyRobuxBoardDev = true,
 }
 
 export type Features = typeof(Features)

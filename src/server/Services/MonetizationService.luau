@@ -450,6 +450,29 @@ MonetizationService.Promise = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Cantin 18/12 (L-975, Features.WeeklyRobuxBoard ; sur la table du module, plafond de 200 registres) : classement « TOP ROBUX
+-- WEEK ». `source` = la vente livrée (lot de la caisse, palier, sinon le produit) ou le gamepass acheté : son prix de
+-- Config/Monetization va à WeeklyLeaderboardService.AddRobux (jamais une valeur du reçu ni du client). Récompense d'une pub :
+-- rien (aucune vente). Appelé une fois par achat livré, sans yield ; service absent ou en erreur : rien (l'achat n'en dépend pas).
+function MonetizationService.WeeklyRobux(player: Player, source: any)
+	if type(source) ~= "table" or source.ad then
+		return
+	end
+	local priced: any = if source.product == nil then source elseif source.pack ~= nil then source.pack elseif source.tier ~= nil then source.tier else source.product
+	local price = if type(priced) == "table" then priced.Price else nil
+	if type(price) ~= "number" then
+		return
+	end
+	local ok, problem = pcall(function()
+		local module = script.Parent:FindFirstChild("WeeklyLeaderboardService")
+		if module ~= nil then
+			(require :: any)(module).AddRobux(player, price)
+		end
+	end)
+	if not ok then
+		warn(`[MonetizationService] classement TOP ROBUX WEEK : {problem}`)
+	end
+end
 -- L-804 (Features.VIPPass, Monetization.VIP ; sur la table du module, plafond de 200 registres) : offre VIP. Services
 -- voisins cherchés au premier besoin, sans require croisé au chargement (absents d'un banc : rien) : PlayerTitleService
 -- (titre VIP) et SkillTreeService (verrou). Fonctions plus bas (« Offre VIP »).
@@ -3417,6 +3440,7 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 		prune(purchases, purchaseId)
 		if ok then
 			log(`{player.Name} : {key} donné, reçu {purchaseId} : {detail}`)
+			MonetizationService.WeeklyRobux(player, sale) -- L-975 : une fois par PurchaseId (noté ci-dessus, même exécution)
 			if promiseOn and not sale.ad then
 				-- 11/12 (Features.PromiseFixes) : livraison réussie, une fois par reçu (un reçu rappelé est « déjà donné »).
 				-- 15/12 (L-911) : pas pour la récompense d'une pub (aucune vente : pas de RobuxDelivered à 0 R$).
@@ -3548,6 +3572,7 @@ local function retryPending(player: Player, onLoad: boolean)
 			delivered += 1
 			print(`[MonetizationService] {player.Name} : don à refaire de {key} (reçu {purchaseId}) donné au {tries + 1}e essai : {detail}`)
 			logPending(player, key, "Delivered", tries)
+			MonetizationService.WeeklyRobux(player, sale) -- L-975 : don refait, entrée retirée ci-dessus (une seule fois)
 			local promise = MonetizationService.Promise
 			if promise ~= nil and promise.On() and not sale.ad then
 				-- 11/12 (Features.PromiseFixes) : livraison réussie (entrée retirée ci-dessus : une seule fois).
@@ -3728,7 +3753,11 @@ local function verifyPurchase(player: Player, pass: Pass)
 		local retryFalse = ok and owns ~= true and fix ~= nil and fix.On()
 		if ok and not retryFalse then
 			if owns == true then
+				local counted = not hasPass(player, pass.Key) -- L-975 : un gamepass déjà possédé n'est jamais recompté
 				acquirePass(player, pass, "acheté, confirmé par Roblox")
+				if counted then
+					MonetizationService.WeeklyRobux(player, pass)
+				end
 			else
 				warn(`[MonetizationService] {player.Name} : fin d'achat du gamepass {pass.Key} sans possession confirmée par Roblox : rien donné`)
 			end
