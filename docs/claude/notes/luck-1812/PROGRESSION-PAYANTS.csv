@@ -1,0 +1,111 @@
+modele;cas;zone;mediane_arrivee_s;Q1_s;Q3_s;duree_zone_mediane_s;revenu_median_a_l_arrivee;part_colis_sous_server
+PROD;Gratuit sans competence;2;472;455;490;472;102;0.000
+PROD;Gratuit sans competence;3;2240;1839;2743;1780;24548;0.000
+PROD;Gratuit sans competence;4;6333;5794;6991;4050;1.77825e+06;0.000
+PROD;Gratuit sans competence;5;21651;18983;24378;14999;6.12479e+08;0.000
+PROD;Gratuit sans competence;6;69088;62157;81047;48561;5.64734e+11;0.000
+ADD-B;Gratuit sans competence;2;464;456;489;464;77;0.000
+ADD-B;Gratuit sans competence;3;2740;1918;2792;2246;14593;0.000
+ADD-B;Gratuit sans competence;4;6644;6041;7247;3922;1.23936e+06;0.000
+ADD-B;Gratuit sans competence;5;22845;20029;25848;16388;4.18655e+08;0.000
+ADD-B;Gratuit sans competence;6;78085;64253;94566;53989;4.47102e+11;0.000
+PROD;Gratuit 0/4;2;471;459;489;471;58;0.000
+PROD;Gratuit 0/4;3;2743;2207;2776;2250;13155;0.000
+PROD;Gratuit 0/4;4;7241;6180;7844;4500;738734;0.000
+PROD;Gratuit 0/4;5;27084;22848;29816;19568;2.88536e+08;0.000
+PROD;Gratuit 0/4;6;97290;86496;108099;70205;3.26082e+11;0.000
+ADD-B;Gratuit 0/4;2;464;456;489;464;77;0.000
+ADD-B;Gratuit 0/4;3;2740;1918;2792;2246;14593;0.000
+ADD-B;Gratuit 0/4;4;6644;6041;7247;3922;1.23936e+06;0.000
+ADD-B;Gratuit 0/4;5;22845;20029;25848;16388;4.18655e+08;0.000
+ADD-B;Gratuit 0/4;6;78085;64253;94566;53989;4.47102e+11;0.000
+PROD;Gratuit reussite moyenne;2;469;455;492;469;91;0.000
+PROD;Gratuit reussite moyenne;3;2738;1995;2779;2188;13896;0.000
+PROD;Gratuit reussite moyenne;4;6388;5733;7244;3954;1.1058e+06;0.000
+PROD;Gratuit reussite moyenne;5;24061;21181;28292;16327;3.47082e+08;0.000
+PROD;Gratuit reussite moyenne;6;81096;72960;94563;58748;3.92517e+11;0.000
+ADD-B;Gratuit reussite moyenne;2;476;456;492;476;199;0.000
+ADD-B;Gratuit reussite moyenne;3;2554;1843;2750;2082;17136;0.000
+ADD-B;Gratuit reussite moyenne;4;6513;5861;7241;4201;1.45303e+06;0.000
+ADD-B;Gratuit reussite moyenne;5;22581;19444;26445;15383;4.2952e+08;0.000
+ADD-B;Gratuit reussite moyenne;6;78363;67263;89493;55746;4.99497e+11;0.000
+PROD;Gratuit 4/4;2;472;455;490;472;102;0.000
+PROD;Gratuit 4/4;3;2240;1839;2743;1780;24548;0.000
+PROD;Gratuit 4/4;4;6333;5794;6991;4050;1.77825e+06;0.000
+PROD;Gratuit 4/4;5;21651;18983;24378;14999;6.12479e+08;0.000
+PROD;Gratuit 4/4;6;69088;62157;81047;48561;5.64734e+11;0.000
+ADD-B;Gratuit 4/4;2;464;453;489;464;96;0.000
+ADD-B;Gratuit 4/4;3;2442;1839;2779;1932;17146;0.000
+ADD-B;Gratuit 4/4;4;6085;5580;6719;3737;2.36595e+06;0.000
+ADD-B;Gratuit 4/4;5;21728;18974;25245;15739;4.48904e+08;0.000
+ADD-B;Gratuit 4/4;6;66154;54093;84673;45921;5.26911e+11;0.000
+PROD;Gamepass x2;2;465;445;489;465;186;0.000
+PROD;Gamepass x2;3;2439;1587;2745;1953;19840;0.000
+PROD;Gamepass x2;4;6041;5453;6641;3628;2.36739e+06;0.000
+PROD;Gamepass x2;5;21489;18983;24387;15004;6.16975e+08;0.000
+PROD;Gamepass x2;6;67981;56715;76983;44499;5.87924e+11;0.000
+ADD-B;Gamepass x2;2;466;436;493;466;295;0.000
+ADD-B;Gamepass x2;3;2067;1587;2445;1601;29010;0.000
+ADD-B;Gamepass x2;4;5697;5253;6250;3671;2.8487e+06;0.000
+ADD-B;Gamepass x2;5;18985;17448;21829;13323;8.20199e+08;0.000
+ADD-B;Gamepass x2;6;56246;45958;67566;37264;7.79854e+11;0.000
+PROD;x3 Luck en continu;2;474;439;491;474;364;0.000
+PROD;x3 Luck en continu;3;1919;1400;2443;1534;27888;0.000
+PROD;x3 Luck en continu;4;5618;5122;6079;3595;3.65246e+06;0.000
+PROD;x3 Luck en continu;5;19008;17604;21687;13779;1.13896e+09;0.000
+PROD;x3 Luck en continu;6;58854;47501;66727;38070;9.593e+11;0.000
+ADD-B;x3 Luck en continu;2;463;431;490;463;390;0.000
+ADD-B;x3 Luck en continu;3;1842;1279;2113;1408;44668;0.000
+ADD-B;x3 Luck en continu;4;5214;4841;5784;3379;6.197e+06;0.000
+ADD-B;x3 Luck en continu;5;18327;15661;19845;12739;1.82688e+09;0.000
+ADD-B;x3 Luck en continu;6;48650;40715;57328;30322;1.22454e+12;0.000
+PROD;Server x8 30 min en zone 2;2;472;458;493;472;1727;0.002
+PROD;Server x8 30 min en zone 2;3;1239;1018;1242;601;394677;0.002
+PROD;Server x8 30 min en zone 2;4;6041;4841;6644;5014;2.79998e+06;0.002
+PROD;Server x8 30 min en zone 2;5;24517;20654;27936;18613;5.10516e+08;0.002
+PROD;Server x8 30 min en zone 2;6;81676;70338;94560;57639;4.4295e+11;0.002
+ADD-B;Server x8 30 min en zone 2;2;479;459;495;479;5838;0.002
+ADD-B;Server x8 30 min en zone 2;3;1239;1007;1239;615;492330;0.002
+ADD-B;Server x8 30 min en zone 2;4;5447;4841;6047;4242;3.73849e+06;0.002
+ADD-B;Server x8 30 min en zone 2;5;22894;19845;26021;16897;6.23657e+08;0.002
+ADD-B;Server x8 30 min en zone 2;6;76887;64273;87685;54645;5.17401e+11;0.002
+PROD;Server x8 30 min a l'arrivee en zones 4, 5, 6;2;469;455;492;469;91;0.029
+PROD;Server x8 30 min a l'arrivee en zones 4, 5, 6;3;2738;1995;2779;2188;13896;0.029
+PROD;Server x8 30 min a l'arrivee en zones 4, 5, 6;4;6391;5735;7247;3954;3.11716e+06;0.029
+PROD;Server x8 30 min a l'arrivee en zones 4, 5, 6;5;14744;12970;19119;8087;2.50702e+09;0.029
+PROD;Server x8 30 min a l'arrivee en zones 4, 5, 6;6;52265;38863;60688;35069;1.44419e+12;0.029
+ADD-B;Server x8 30 min a l'arrivee en zones 4, 5, 6;2;476;456;492;476;199;0.055
+ADD-B;Server x8 30 min a l'arrivee en zones 4, 5, 6;3;2554;1843;2750;2082;17136;0.055
+ADD-B;Server x8 30 min a l'arrivee en zones 4, 5, 6;4;6519;5867;7244;4207;8.1698e+06;0.055
+ADD-B;Server x8 30 min a l'arrivee en zones 4, 5, 6;5;13251;10549;14883;6604;5.66305e+09;0.055
+ADD-B;Server x8 30 min a l'arrivee en zones 4, 5, 6;6;38498;34269;56766;24569;2.15613e+12;0.055
+PROD;Server x8 en continu (rachete);2;347;328;453;347;7580;1.000
+PROD;Server x8 en continu (rachete);3;1107;642;1242;639;430779;1.000
+PROD;Server x8 en continu (rachete);4;3046;3041;3323;2199;5.51051e+07;1.000
+PROD;Server x8 en continu (rachete);5;10548;9258;12266;7502;1.89262e+10;1.000
+PROD;Server x8 en continu (rachete);6;30656;27525;33770;19205;7.79559e+12;1.000
+ADD-B;Server x8 en continu (rachete);2;349;319;412;349;12399;1.000
+ADD-B;Server x8 en continu (rachete);3;804;643;1242;427;643187;1.000
+ADD-B;Server x8 en continu (rachete);4;3046;2796;3049;1906;6.44023e+07;1.000
+ADD-B;Server x8 en continu (rachete);5;9090;7845;10081;6247;2.9816e+10;1.000
+ADD-B;Server x8 en continu (rachete);6;26171;24669;27511;16817;1.03524e+13;1.000
+PROD;Tout-achat : x2 + x3 + Server x8 en continu;2;326;298;380;326;16116;1.000
+PROD;Tout-achat : x2 + x3 + Server x8 en continu;3;645;642;1239;360;1.12672e+06;1.000
+PROD;Tout-achat : x2 + x3 + Server x8 en continu;4;2796;2444;3044;1805;1.80581e+08;1.000
+PROD;Tout-achat : x2 + x3 + Server x8 en continu;5;8451;7848;9648;6007;5.65157e+10;1.000
+PROD;Tout-achat : x2 + x3 + Server x8 en continu;6;26147;24728;27889;17540;2.52184e+13;1.000
+ADD-B;Tout-achat : x2 + x3 + Server x8 en continu;2;341;308;374;341;18422;1.000
+ADD-B;Tout-achat : x2 + x3 + Server x8 en continu;3;684;642;1242;384;879104;1.000
+ADD-B;Tout-achat : x2 + x3 + Server x8 en continu;4;2855;2447;3046;1808;1.5699e+08;1.000
+ADD-B;Tout-achat : x2 + x3 + Server x8 en continu;5;8020;7251;9051;5186;6.5038e+10;1.000
+ADD-B;Tout-achat : x2 + x3 + Server x8 en continu;6;24855;23473;26326;16356;1.78037e+13;1.000
+PROD;Tout-achat + Luck Rush x3 en continu;2;326;297;335;326;155018;1.000
+PROD;Tout-achat + Luck Rush x3 en continu;3;645;642;645;340;3.2688e+06;1.000
+PROD;Tout-achat + Luck Rush x3 en continu;4;1847;1843;2262;1202;4.6389e+08;1.000
+PROD;Tout-achat + Luck Rush x3 en continu;5;6206;5540;6874;4204;1.62585e+11;1.000
+PROD;Tout-achat + Luck Rush x3 en continu;6;21976;21328;22709;15548;4.61006e+13;1.000
+ADD-B;Tout-achat + Luck Rush x3 en continu;2;335;311;360;335;33292;1.000
+ADD-B;Tout-achat + Luck Rush x3 en continu;3;645;642;882;348;1.08436e+06;1.000
+ADD-B;Tout-achat + Luck Rush x3 en continu;4;2669;2444;3044;1805;1.94387e+08;1.000
+ADD-B;Tout-achat + Luck Rush x3 en continu;5;7706;6869;8453;5026;7.53595e+10;1.000
+ADD-B;Tout-achat + Luck Rush x3 en continu;6;23863;23026;24952;15857;2.38293e+13;1.000
