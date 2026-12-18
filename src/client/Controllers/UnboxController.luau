@@ -102,6 +102,19 @@ local function openNowPriceTagOn(): boolean
 	local okOn, on = pcall((live :: any).On, "OpenNowPriceTag")
 	return okOn and on == true
 end
+-- Cantin 18/12 : même lecture protégée pour OpenNowPriceSync (prix affiché = palier que la fenêtre ouvre).
+local function openNowPriceSyncOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, live = pcall(require, module :: any)
+	if not ok or type(live) ~= "table" or type((live :: any).On) ~= "function" then
+		return false
+	end
+	local okOn, on = pcall((live :: any).On, "OpenNowPriceSync")
+	return okOn and on == true
+end
 local UnboxFolder = script.Parent:WaitForChild("Unbox")
 -- Vague 34 : module d'aide des chaînes ; absent (faux arbres des bancs d'avant la vague 34), pas de chaînes.
 -- L-467 partie 2 : module du prix ; absent (faux arbres des bancs d'avant), pas de prix.
@@ -375,6 +388,9 @@ local function refreshFloorView(view: FloorView, now: number, origin: Vector3?)
 	if OpenNowPrice and view.openNowPrice and openNowPriceTagOn() then
 		local tier = if view.mine and not unlocked and LockedSkip ~= nil then LockedSkip.LockedSkipTier(remaining) else nil
 		OpenNowPrice.Apply(view.openNowPrice, tier ~= nil, tier)
+	elseif OpenNowPrice and view.openNowPrice and openNowPriceSyncOn() then
+		-- Cantin 18/12 : sans palier calculé, jamais le prix posé par Clément (il ne serait pas celui de la fenêtre).
+		OpenNowPrice.Apply(view.openNowPrice, false, nil)
 	end
 	local stealPrompt = view.stealPrompt
 	if stealPrompt then
@@ -635,6 +651,10 @@ local function addHeldView(inst: Instance)
 		if rarity then
 			itemLabel.TextColor3 = rarity.Color
 		end
+	end
+	-- Cantin 18/12 (OpenNowPriceSync) : aucun Open Now sur un objet porté : le prix posé par Clément ne s'y montre jamais.
+	if OpenNowPrice and openNowPriceSyncOn() then
+		OpenNowPrice.Apply(floorLabel(gui, OPEN_NOW_PRICE), false, nil)
 	end
 	gui.Parent = part
 	local view: HeldView = { model = model, gui = gui, point = point, timeLabel = floorLabel(gui, "TimeLabel"), connection = nil }
