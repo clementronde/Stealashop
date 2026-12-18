@@ -620,19 +620,11 @@ local function onGiftPrompt(buyer: Player, key: any, userId: any)
 		warn(`[GiftService] fenêtre d'achat du cadeau {offer.Key} pour {buyer.Name} : {err}`)
 		return
 	end
-	-- Sauvegarde demandée à chaque fenêtre ouverte, pour que l'intention survive à un arrêt du serveur avant le reçu ; pas
-	-- redemandée si la dernière sauvegarde contient déjà cette intention (même produit, même destinataire : fenêtres rouvertes
-	-- en rafale pour le même joueur).
-	local giftKey = offer.GiftKey
-	local alreadySaved = DataService.SavedState(buyer, function(last: any): boolean
-		local lastMonetization = monetizationOf(last)
-		local lastIntents = if lastMonetization then lastMonetization.GiftIntents else nil
-		local lastIntent = if type(lastIntents) == "table" then lastIntents[giftKey] else nil
-		return type(lastIntent) == "table" and lastIntent.To == userId
-	end)
-	if alreadySaved ~= true then
-		DataService.Save(buyer)
-	end
+	-- Sauvegarde demandée à CHAQUE fenêtre ouverte, pour que l'intention survive à un arrêt du serveur avant le reçu.
+	-- 3e relecture (18/12) : ne pas la sauter quand la dernière sauvegarde terminée contient déjà cette intention : une
+	-- écriture lancée par un reçu peut être en cours et figer le profil d'avant ; le débit du remote (1 par seconde) et la règle
+	-- d'une fenêtre à la fois bornent déjà ces écritures.
+	DataService.Save(buyer)
 	windows[buyer] = { offer = offer, to = userId, at = os.clock(), paid = false }
 	if offer.Kind == "Pass" then
 		reserved[userId] = reserved[userId] or {}
@@ -768,7 +760,8 @@ function GiftService.Init()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		release(player)
 		reserved[player.UserId] = nil
-		inFlight[player.UserId] = nil -- parti : s'il revient avant de l'avoir reçu, la lecture de sa DataStore refuse le doublon
+		-- 3e relecture (18/12) : inFlight n'est PAS vidé au départ du destinataire : s'il revient sur ce serveur pendant
+		-- l'écriture du cadeau dans sa file, la lecture faite avant la fenêtre ne le verrait pas encore ; deliver le vide.
 		nextPoll[player] = nil
 		fresh[player] = nil
 		asking[player] = nil
