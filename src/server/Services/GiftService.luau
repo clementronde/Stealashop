@@ -310,7 +310,11 @@ local function fly(userId: number, key: string, delta: number?)
 	if delta ~= nil then
 		count = (mine[key] or 0) + delta
 	end
-	mine[key] = if count > 0 then count else nil
+	if count > 0 then
+		mine[key] = count
+	else
+		(mine :: { [string]: any })[key] = nil
+	end
 	if next(mine) == nil then
 		inFlight[userId] = nil
 	end
