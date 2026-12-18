@@ -38,11 +38,9 @@ Classement lu par le site RoundStone : `docs/claude/notes/2026-12-17_plan_tests_
 
 #### Achats et monétisation
 
-- T-868 | Cantin, PROD après publication (ou DEV publié avec la clé Configs `Feature_DevPublishedPurchases = true` : sans elle la carte « Watch ad » n'apparaît pas au DEV publié), téléphone | Pub récompensée du tapis et pub de chargement : **la logique est prouvée par banc le 17/12 tard** (`pc1712-achats-l911`, 192 vérifications). Préparer : être sur son tapis. Faire : (1) regarder la pub jusqu'au bout ; (2) rejoindre le jeu. Observer : (1) ×2 vitesse pendant 30 s, une seule fois ; (2) s'il y a une pub de chargement, le tuto et la boutique ne démarrent qu'après. Problème si : pub vue sans récompense, récompense en double, tuto lancé sous la pub. Déjà vérifié auto : tout sauf la vraie pub de Roblox. Durée : 2 min.
 
 #### Récompenses
 
-- T-798 | Cantin, DEV publié, compte hors du groupe (le vrai groupe Roblox, non simulable) | Free Gift avec le vrai groupe Roblox : **le reste est prouvé par banc le 17/12 tard** (`pc1712-donnees-groupgift` : JOIN, CLAIM trop tôt refusé, CLAIM après 10 s, Golden Reindeer une seule fois ; mutants rouges). Préparer : un compte hors du groupe. Faire : toucher JOIN et accepter, attendre 10 s, CLAIM ; puis FAVORITE. Observer : « Rare Item: Golden Reindeer », la fenêtre de favori de Roblox s'ouvre, le bouton passe à FAVORITED!. Problème si : rien n'est donné après un vrai JOIN, ou donné deux fois. Déjà vérifié auto : tout sauf la lecture du groupe chez Roblox et la fenêtre de favori. Durée : 1 min.
 
 #### Sauvegardes et données
 
@@ -52,7 +50,7 @@ Classement lu par le site RoundStone : `docs/claude/notes/2026-12-17_plan_tests_
 
 #### Sécurité et fonctionnement indispensable
 
-- T-506 | Cantin, DEV publié, vrai téléphone | Gel du serveur à la tombée de la nuit : **le travail de la nuit est prouvé étalé par banc** (`nuitgel`, 17/12 nuit) ; seul le temps d'image d'un vrai serveur ne se mesure pas hors jeu. Préparer : être en jeu sur le téléphone avant la fin du jour. Faire : regarder la tombée de la nuit. Observer : l'image ne se fige pas plus d'1 s. Problème si : gel de plusieurs secondes. Déjà vérifié auto : répartition du travail de la nuit. Durée : 2 min.
+- T-506 | Cantin, DEV publié, vrai téléphone (un 2e joueur sur PC si possible) | Gel du serveur à la tombée de la nuit : le travail de la nuit est prouvé étalé par banc (`nuitgel`) ; reste le temps d'image d'un vrai serveur. Préparer : rejoindre le DEV publié sur le téléphone, aller dans le couloir près d'un vigile (le cycle fait 8 min de jour puis 2 min de nuit ; attendre « NIGHT FALLS IN 30s »). Faire : à la fin du décompte, continuer de marcher avec le joystick et regarder le vigile, le compteur d'argent et, s'il y en a un, l'autre joueur pendant 20 s. Observer : tout continue de bouger ; le perso ne revient pas en arrière d'un coup. Problème si : vigiles, argent ou autre joueur figés plus d'1 s, ou retour en arrière du perso. Déjà vérifié auto : répartition du travail de la nuit. Durée : jusqu'à 10 min d'attente, 1 min d'observation.
 
 ### Clément : validations artistiques (hors tests de Cantin)
 
