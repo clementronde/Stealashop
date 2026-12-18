@@ -2457,8 +2457,11 @@ local function refresh()
 	local v7 = TutorialV4.On(Features, isDev, "TutorialV5") and TutorialV4.On(Features, isDev, "TutorialV7")
 	-- Cantin (18/12, Features.TutoHotbarOnSafe) : barre du bas dès l'arrivée en zone safe avec l'objet du premier braquage.
 	V7S.SafeBar = v7 and TutorialV4.On(Features, isDev, "TutoHotbarOnSafe")
+	-- Cantin (18/12, Features.TutoJumpHint) : sauter pour sortir du tapis.
+	local jumpHint = v7 and TutorialV4.On(Features, isDev, "TutoJumpHint")
 	V7S.SafeBarSeen = V7S.SafeBar and TutorialV4.V7SafeBar(step, hint, carrying, V7S.SafeBarSeen)
 	ctx.tapItem = V7S.SafeBarSeen
+	ctx.jumpHint = jumpHint
 	if step == 1 or step == 2 or (v7 and (hint == "StealAnother" or hint == "BreakFaster")) then
 		local window, store = nil, nil
 		if target then

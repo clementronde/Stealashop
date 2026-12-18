@@ -860,7 +860,11 @@ local Tutorial = {
 			WaitOne = "WAIT 1 SECOND",
 			Treadmill = "RUN ON THE TREADMILL", -- étape 11 : STEP ON, STAY ON et BACK ON fusionnés
 			GetCash = "GET ${price}", -- étape 12 : COLLECT MORE CASH
+			-- Cantin (18/12, Features.TutoJumpHint) : l'étape du tapis finie et le joueur encore dessus : on en sort en sautant.
+			JumpOff = "JUMP TO GET OFF THE TREADMILL",
 		} :: { [string]: string },
+		-- Cantin (18/12, Features.TutoJumpHint) : sous RUN ON THE TREADMILL, en petit : ce qu'il faudra faire ensuite.
+		JumpSub = "THEN JUMP TO GET OFF",
 		-- Cantin (18/12, Features.TutoHotbarOnSafe) : dans sa boutique, avant PLACE IT ON THE FLOOR, toucher l'objet dans la
 		-- barre du bas (flèche du tuto sur sa case). {key} : la touche de la manette (Config/Gamepad.HotbarNext). V0.
 		TapItem = {
@@ -886,7 +890,7 @@ local Tutorial = {
 		Order = {
 			GoToStore = 1, StealAnother = 1, FindOpenStore = 1, WaitWindow = 1, Smash = 2, GoToBox = 3, OpenBox = 3,
 			OutOfLight = 3, Lockpick = 4, Opening = 4, TakeItem = 5, RunToSafety = 6, GoToShop = 6, SelectItem = 6.5, PlaceFloor = 7,
-			Unlocking = 8, TakeUnlocked = 9, DisplayItem = 10, StepOnPad = 11, StepOnTreadmill = 12, StayOnTreadmill = 12,
+			Unlocking = 8, TakeUnlocked = 9, DisplayItem = 10, StepOnPad = 11, StepOnTreadmill = 12, StayOnTreadmill = 12, JumpOff = 12,
 			CollectMore = 13, GoToToolShop = 14, OpenShop = 14, BuyTool = 15, TutorialComplete = 99,
 		} :: { [string]: number },
 		-- Tic de la coche : le premier son d'Assets/Sounds qui existe (UI_Tuto_Check s'il est livré, sinon UI_Click, le tic

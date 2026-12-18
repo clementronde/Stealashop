@@ -116,6 +116,9 @@ export type Context = {
 	-- Cantin (18/12, Features.TutoHotbarOnSafe) : la barre du bas est montrée ; dans sa boutique, toucher l'objet dans la barre
 	-- (CLICK / TAP YOUR ITEM BELOW, flèche sur sa case) avant PLACE IT ON THE FLOOR, plus de mise en main automatique.
 	tapItem: boolean?,
+	-- Cantin (18/12, Features.TutoJumpHint) : « THEN JUMP TO GET OFF » sous la consigne du tapis, et JUMP TO GET OFF THE TREADMILL
+	-- (étape du tapis finie, encore dessus).
+	jumpHint: boolean?,
 }
 
 export type Guide = {
@@ -785,6 +788,9 @@ local function v7Train(ctx: Context, bar: boolean): Guide
 	if ctx.onTreadmill then
 		g = v7Guide("StayOnTreadmill", T7.Treadmill)
 		g.Gestures = false
+		if ctx.jumpHint then
+			g.Sub = V7.JumpSub
+		end
 	else
 		g = v7Guide("StepOnTreadmill", T7.Treadmill)
 		g.Corners = true
@@ -888,6 +894,12 @@ local function resolveV7(ctx: Context): Guide?
 	elseif step == 6 then
 		return v7Train(ctx, true)
 	elseif step == 7 then
+		if ctx.jumpHint and ctx.onTreadmill then
+			-- Cantin (18/12) : l'étape du tapis est finie, le joueur est encore dessus : il saute pour en sortir.
+			local g = v7Guide("JumpOff", T7.JumpOff)
+			g.Gestures = false
+			return g
+		end
 		return v7Buy(ctx)
 	end
 	return nil
