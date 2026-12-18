@@ -125,6 +125,12 @@ PRELOADED = {}
 NOTREADY = {}
 local contentProvider = {
 	PreloadAsync = function(_, list)
+		if PASS == "bloque" and #PRELOADS >= 1 then
+			-- Passe bloque : le préchargement de la configuration ne rend jamais la main (réseau perdu), rien n'est chargé.
+			table.insert(PRELOADS, { ids = {}, list = list, hung = true })
+			coroutine.yield()
+			return
+		end
 		local ids = {}
 		for _, inst in list do
 			table.insert(ids, inst.SoundId)
@@ -224,6 +230,51 @@ section("Interrupteurs (" .. PASS .. ")")
 local ON = PASS ~= "off"
 check(FEATURES.UnboxAudio61 == false and FEATURES.UnboxAudio61Dev == ON, "UnboxAudio61 = false, UnboxAudio61Dev = " .. tostring(ON) .. " dans cette passe")
 check(Scene.SelectionEnabled() == true, "film V29-Selection allumé (Audio61 n'agit que dedans)")
+
+if PASS == "bloque" then
+	-- L-953 (Clément 18/12, « sans blocage de l'ouverture ») : préchargement de la configuration qui ne revient jamais.
+	section("D. préchargement bloqué : l'ouverture continue")
+	check(Scene ~= nil and #PRELOADS == 2 and PRELOADS[2].hung == true, "module chargé alors que le préchargement de la configuration ne rend jamais la main")
+	local optionsB = {
+		ItemId = "Z2_Kraken", Weight = 1.6, Effect = "", Plan = { Steps = { { Rarity = "Rare" } }, Odds = 10000, Luck = 2 },
+		Base = BASE, Store = STORE, Exclude = {}, ShelfBox = SHELF, Folder = FX, Reduced = false,
+	}
+	local okB, o = pcall(Scene.Options, optionsB)
+	check(okB and o ~= nil, `Options prépare le film malgré le préchargement bloqué ({tostring(o)})`)
+	if okB and o then
+		table.clear(PLAYED)
+		local co = coroutine.create(function()
+			for _, name in { "Roll0", "Roll1", "Roll2", "Roll3", "Prize" } do
+				o.view.onCue(name, 1)
+			end
+		end)
+		local okCo = coroutine.resume(co)
+		check(okCo and coroutine.status(co) == "dead", "onCue ne s'arrête jamais en attente d'un son (cinq repères joués d'un trait)")
+		local kit = #PLAYED == 5
+		for i, name in { "Roll0", "Roll1", "Roll2", "Roll3", "Prize" } do
+			kit = kit and PLAYED[i] ~= nil and PLAYED[i].id == Sons[name] and PLAYED[i].speed == 1
+		end
+		check(kit, `sons pas chargés : un son du kit par repère, ni doublon ni silence ({#PLAYED} joué(s))`)
+		table.clear(PLAYED)
+		local t0 = now()
+		local st = Scene.Start(o)
+		check(st ~= nil, "film lancé")
+		advance(3)
+		local p29 = 0
+		for _, e in PLAYED do
+			if e.id == P29 then
+				p29 += 1
+			end
+		end
+		check(p29 == 0, "P29 pas chargé au contact : silence, le film continue")
+		check(now() - t0 >= 3 - 1e-6, "le film avance (3 s simulées)")
+		if st then
+			Scene.Stop(st)
+		end
+	end
+	summary("banc audio61 " .. PASS)
+	return
+end
 
 local function has(list, id)
 	for _, v in list do
