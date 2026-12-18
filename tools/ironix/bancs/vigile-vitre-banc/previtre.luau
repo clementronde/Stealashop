@@ -4,4 +4,7 @@
 local SVITREpre = A193_SCENARIO
 if SVITREpre == "pause" or SVITREpre == "intacte" then
 	softPatch518("shared/Config/Features.luau", "\tGuardRoundPastGlass = false,", "\tGuardRoundPastGlass = true,")
+elseif SVITREpre == "pausecoupe" then
+	-- 18/12 : GuardRoundPastGlass est allumé dans le fichier (plus de différence DEV / PROD) ; la passe coupée le coupe sur sa copie.
+	softPatch518("shared/Config/Features.luau", "\tGuardRoundPastGlass = true,", "\tGuardRoundPastGlass = false,")
 end
