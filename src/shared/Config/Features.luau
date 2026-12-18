@@ -2209,6 +2209,15 @@ local Features = {
 	-- (rallumable sans republier). sans variante Dev ;
 	-- false = exactement comme avant.
 	NightTeleportHome = true,
+	-- Cantin 18/12 (« si un item est seul dans le couloir et que la nuit passe, il faut que la nuit réinitialise tout ce
+	-- qu'il y a dans le couloir ») : à chaque tombée de la nuit (NightCycleService), tout objet au sol non porté côté couloir
+	-- (lâché, tombé à une capture même sans limite de temps, pluie d'objets, objet volé lâché) disparaît comme à la fin de sa
+	-- durée de vie (CarryService.ExpireDropsWhere), et les rayons d'événement côté couloir (caisses du camion, du fourgon,
+	-- de la Fortune Tower, objets sortis non pris) sont retirés (StoreHeistService.RemoveEventShelvesWhere). Objets portés,
+	-- zone safe et boutiques : rien ne change. Lu à chaque tombée de la nuit (rallumable sans republier). false = comme avant.
+	NightClearsCorridor = true,
+	-- Cantin 18/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	NightClearsCorridorDev = true,
 	-- Cantin 09/12 (« au départ la roue est à l'endroit, mais une fois qu'on tourne, il y a des choses à l'endroit et
 	-- d'autres à l'envers ») : la Rotation de Wheel fait tourner aussi ses descendants, et les segments de Clément sont
 	-- inclinés (±22,5° ou ±67,5°) pour être lisibles roue à 0 seulement. Allumé : WheelController contre-tourne chaque

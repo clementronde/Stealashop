@@ -112,6 +112,10 @@
 --       listener(dropId, payload, position) quand un colis reste au sol sans être ramassé :
 --       Bat.DroppedLifetime secondes (6.2 : 15 s). Le modèle est déjà retiré et GetDrop(dropId) vaut nil.
 --       StoreHeistService remet alors sur son rayon un objet de magasin (vol depuis `position`).
+--   CarryService.ExpireDropsWhere(where) -> number
+--       Cantin 18/12 (NightClearsCorridor, NightCycleService à la tombée de la nuit) : chaque objet au sol dont le point
+--       vérifie where(position) expire tout de suite, par le même chemin que la fin de sa durée de vie (modèle retiré,
+--       OnDropExpired : rayon, présentoir de la victime, vigile, invite) ; sans limite de temps compris. Renvoie leur nombre.
 --   CarryService.Transfer(from, to, reason) -> boolean
 --       a428 (L-328 point 7, DisguiseService : la police d'une dénonciation attrape le voleur) : l'objet NPCItem porté
 --       par `from` passe tel quel (même table) sur la tête de `to`, comme une chute suivie d'un ramassage immédiat :
@@ -1322,6 +1326,26 @@ function CarryService.Transfer(from: Player, to: Player, reason: string): boolea
 	-- Secours (tout est vérifié plus haut) : l'objet tombe aux pieds de `from`, à reprendre comme après une chute.
 	CarryService.PlaceItemDrop(payload, feet, Bat.DroppedLifetime)
 	return false
+end
+
+-- Cantin 18/12 (NightClearsCorridor) : voir l'en-tête. Le minuteur est annulé avant (aucune seconde expiration).
+function CarryService.ExpireDropsWhere(where: (position: Vector3) -> boolean): number
+	local list: { string } = {}
+	for dropId, drop in drops do
+		local ok, inside = pcall(where, drop.position)
+		if ok and inside == true then
+			table.insert(list, dropId)
+		end
+	end
+	for _, dropId in list do
+		local drop = drops[dropId]
+		local timer = if drop then drop.timer else nil
+		if timer and timer ~= coroutine.running() then
+			pcall(task.cancel, timer)
+		end
+		expire(dropId)
+	end
+	return #list
 end
 
 function CarryService.OnDropExpired(listener: DropExpiredListener): () -> ()
