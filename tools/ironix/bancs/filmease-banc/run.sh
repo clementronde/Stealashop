@@ -12,7 +12,10 @@
 #             cachée ailleurs et meubles de HideShelves jamais pris ; au plus 18 rayons par image ;
 #   off       copie, FilmEaseWalls et FilmEaseWallsDev = false : coupes sèches, aucun mur caché, aucun rayon ;
 #   mutant-ease   copie, courbe linéaire (attendu : rouge) ;
-#   mutant-garde  copie, PNJ et persos non protégés (attendu : rouge).
+#   mutant-garde  copie, PNJ et persos non protégés (attendu : rouge) ;
+#   mutant-zone   copie, test de segment sur le magasin seul, comme avant le 18/12 (attendu : rouge, section J).
+# Section J (vidéo de Cantin du 18/12) : géométrie réelle du fond de STORE_Z6_Sparte et des collines de Zone_6
+# (sparte-z6.luau, relevée dans la place DEV), film de 1 040 kg au pied du présentoir 8.
 # Attentes en littéraux (0,35 s ; Sine InOut : 0,5 à mi-course, 0,1464466 au quart ; durée 4,00 s et révélation 2,64 s
 # du film de 1,6 kg, Raccord.md de V29-QTE).
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
@@ -20,7 +23,7 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-on off mutant-ease mutant-garde}"
+PASSES="${*:-on off mutant-ease mutant-garde mutant-zone}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 LABEL="banc filmease (film V29 : fondus et murs, FilmEaseWalls)"
 if [ -z "${NOTES:-}" ]; then
@@ -57,6 +60,10 @@ for PASS in $PASSES; do
 			perl -pi -e 's/return 0\.5 - 0\.5 \* math\.cos\(math\.pi \* x\)/return x/' "$FE"
 			if tr -d '\r' < "$FE" | grep -q "math.cos(math.pi \* x)"; then echo "  $PASS : mutant pas posé"; failed=$((failed + 1)); continue; fi
 			;;
+		mutant-zone)
+			perl -pi -e 's/for _, d in areaOf\(store\):GetDescendants\(\) do/for _, d in store:GetDescendants() do/' "$FE"
+			if tr -d '\r' < "$FE" | grep -q "areaOf(store):GetDescendants()"; then echo "  $PASS : mutant pas posé"; failed=$((failed + 1)); continue; fi
+			;;
 		mutant-garde)
 			perl -0pi -e 's/if at:IsA\("Model"\) and at:FindFirstChildOfClass\("Humanoid"\) ~= nil then\r?\n\t\t\treturn true/if false then\r\n\t\t\treturn true/' "$FE"
 			if tr -d '\r' < "$FE" | grep -q 'if at:IsA("Model") and at:FindFirstChildOfClass("Humanoid") ~= nil then'; then echo "  $PASS : mutant pas posé"; failed=$((failed + 1)); continue; fi
@@ -71,6 +78,7 @@ for PASS in $PASSES; do
 			printf 'SOURCES["%s"] = [==========[\n' "$f"; tr -d '\r' < "$COPY/$f"; printf '\n]==========]\n'
 		done
 		echo "SOURCES[\"shared/Config/ProductIds.luau\"] = \"return { IsDev = true, IsTest = false, PurchasesDisabled = true }\""
+		tr -d '\r' < "$H/sparte-z6.luau"
 		tr -d '\r' < "$H/tests.luau"
 	} > "$OUT"
 	w="$OUT"; command -v cygpath >/dev/null 2>&1 && w="$(cygpath -w "$OUT")"
