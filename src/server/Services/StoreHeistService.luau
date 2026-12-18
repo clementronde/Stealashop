@@ -3399,7 +3399,11 @@ local function reveal(slot: Slot, box: ShelfBox, luck: number)
 			local x = held.Rule.EventLucks(math.min(held.Sum, math.max(luck, 1)), held.Min)
 			p3 = { Rule = held.Rule, Rarity = x.Rarity, Mutation = x.Mutation, MutationFloor = x.MutationFloor, WeightLuck = held.Rule.WeightLuck(x.Weight) }
 		end
-		final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil, opener, store.ExactRarity, p3)
+		if p3 ~= nil then
+			final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil, opener, store.ExactRarity, p3)
+		else
+			final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil, opener, store.ExactRarity)
+		end
 		-- Cantin 06/12 (Features.WeightAllBoxes) : l'objet d'un colis de rayon d'événement reçoit son poids, tiré après
 		-- lui avec la chance de cette ouverture (BoxWeight.Fill, plus haut) ; coupé : sans poids, comme avant.
 		if final ~= nil then
