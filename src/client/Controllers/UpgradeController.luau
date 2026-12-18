@@ -66,6 +66,8 @@
 -- DisplayService), le panneau des présentoirs s'arrête à 8 en bas, propose l'étage (« Build 2nd floor », invite au
 -- DisplaySlot_08), puis ses places DisplaySlot_31 à _38 : prix, prochain présentoir et « Stands 9/16 » par
 -- Shared/ShopFloor, comme le serveur.
+-- L-607 (Clément 18/12, Features.UpgradeSignFloorStep / …Dev) : pour l'achat de l'étage, panneau et invite de repli sur
+-- `StageUpgradePoint` (près de la future échelle) au lieu du DisplaySlot_08 déjà occupé ; point absent ou coupé : comme avant.
 -- a406 (L-297) : le panneau des présentoirs est caché pendant la construction « en mode Lego » de la partie neuve
 -- (ShopBuildController, attribut local ShopBuild.BusyAttribute de la parcelle) et revient avec un pop.
 --
@@ -332,13 +334,29 @@ local function nextSlot(plotModel: Instance, level: number): Attachment?
 	return if index then attachmentIn(plotModel, string.format(SLOT_FORMAT, index)) else nil
 end
 
--- Point de l'invite de repli (comme avant L-082).
+-- L-607 (Clément 18/12, Features.UpgradeSignFloorStep / …Dev, relu à chaque passage) : à l'achat de l'étage
+-- (ShopFloor.IsFloorStep pour le propriétaire de la parcelle), panneau et invite de repli sur `StageUpgradePoint` (PlotFloor,
+-- près de la future échelle), plus sur le 8e présentoir du bas déjà occupé. nil : coupé, autre palier ou point absent
+-- (comme avant).
+local function floorStepPoint(plotModel: Instance, level: number): Attachment?
+	if not (Features.UpgradeSignFloorStep == true or (Features.UpgradeSignFloorStepDev == true and ProductIds.IsDev == true)) then
+		return nil
+	end
+	local id = plotModel:GetAttribute(OWNER_ATTRIBUTE)
+	local owner = if type(id) == "number" and id > 0 then Players:GetPlayerByUserId(id) else nil
+	if not ShopFloor.IsFloorStep(level, floorStandsOf(owner)) then
+		return nil
+	end
+	return attachmentIn(plotModel, STAGE_POINT_NAME)
+end
+
+-- Point de l'invite de repli (comme avant L-082 ; L-607 : l'achat de l'étage au point de l'étage).
 local function promptTarget(offer: Offer, plotModel: Instance, level: number): Attachment?
 	if offer.kind == "Machine" then
 		local machine = machineOf(offer, plotModel)
 		return if machine then machinePoint(machine) else nil
 	end
-	return nextSlot(plotModel, level)
+	return floorStepPoint(plotModel, level) or nextSlot(plotModel, level)
 end
 
 -- Point du panneau : celui de l'invite pour une machine ; pour les présentoirs, le point du niveau
@@ -385,6 +403,10 @@ end
 local function signTarget(offer: Offer, plotModel: Instance, level: number): Attachment?
 	if offer.kind == "Machine" then
 		return promptTarget(offer, plotModel, level)
+	end
+	local floorStep = floorStepPoint(plotModel, level) -- L-607 : avant pointAtNextSlot (le 8e est occupé)
+	if floorStep then
+		return floorStep
 	end
 	if signAtUpgrade() then
 		local atSlot = pointAtNextSlot(plotModel, level)

@@ -7,6 +7,8 @@
 #   T-318  niveau 6 : DisplayStand_31 construit, CollectPad_31 avec lui, places 32 à 38 cachées ;
 #   T-384  une mutation augmente le $/s (facteur littéral de L-084), attributs de mutation et nom sur l'objet exposé ;
 #   T-561  SignAtUpgrade : portée d'achat du serveur et invite de repli inchangées, panneau devant le présentoir suivant.
+#   L-607  UpgradeSignFloorStep (18/12) : achat de l'étage, panneau et invite de repli sur StageUpgradePoint ; passe en plus
+#          « coupee-l607off » (monde a53, interrupteurs coupés) : au 8e présentoir, comme avant.
 # Deux mondes, chacun en deux passes (tools/ironix/bancs/preuves1-commun/passe.sh : vue PROD de l'arbre testé « coupee »,
 # et la même avec les 106 interrupteurs de la candidate du 17/12 « candidate ») :
 #   a53   vrais DataService, ShopService, DisplayService, InventoryService, HeldItemService, PlotService, UnboxService
@@ -64,14 +66,16 @@ sources() { # sources <racine src> <liste de chemins sous src>
 
 FILES53="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau server/Services/HeldItemService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox client/Controllers/UpgradeController.luau client/Controllers/ShopBuildController.luau"
 FILES280="shared server/Services/RayonService.luau server/Services/ShopStageService.luau server/Services/ShopWallsService.luau client/Controllers/UpgradeController.luau"
-for PASS in ${P1B_PASSES:-coupee candidate}; do
-	COPY="$TMP/src-$PASS"
+for PASS in ${P1B_PASSES:-coupee candidate coupee-l607off}; do
+	L607=on
+	case "$PASS" in *-l607off) L607=off; PASS="${PASS%-l607off}"; P1B_MONDES_PASS=a53 ;; *) P1B_MONDES_PASS="${P1B_MONDES:-a53 a280}" ;; esac
+	COPY="$TMP/src-$PASS-$L607"
 	if ! out=$(bash "$PASSE" "$SRC" "$COPY" "$PASS" 2>&1); then echo "  $PASS : copie impossible ($out)"; failed=$((failed + 1)); continue; fi
-	for MONDE in ${P1B_MONDES:-a53 a280}; do
-		OUT="$TMP/p1b.$PASS.$MONDE.luau"
+	for MONDE in $P1B_MONDES_PASS; do
+		OUT="$TMP/p1b.$PASS.$L607.$MONDE.luau"
 		if [ "$MONDE" = "a53" ]; then
 			{
-				printf -- '--!nocheck\nP1B_PASS = "%s"\n' "$PASS"
+				printf -- '--!nocheck\nP1B_PASS = "%s"\nP1B_L607 = "%s"\n' "$PASS" "$L607"
 				if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
 				cat "$P584/pre.luau"
 				cat "$B53/stubs.luau" "$B53/ext29.luau" "$B53/ext38.luau" "$B53/ext46.luau" "$B53/stub-anticheat.luau" "$B53/ext51.luau" "$B53/ext53.luau" | sed -E 's/^(\t\tContentProvider = ContentProvider,)\r?$/\1 PolicyService = SERVER_POLICY, GuiService = { ReducedMotionEnabled = false },/'
@@ -88,7 +92,7 @@ for PASS in ${P1B_PASSES:-coupee candidate}; do
 				tr -d '\r' < "$ME/tests-a280.luau"
 			} > "$OUT"
 		fi
-		run "$PASS-$MONDE" "$OUT"
+		run "$PASS-$MONDE$(if [ "$L607" = off ]; then echo -l607off; fi)" "$OUT"
 	done
 done
 

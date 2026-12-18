@@ -7,6 +7,13 @@ local PASS = P1B_PASS
 -- Revenu de base ($/s, sans mutation ni poids) du Rare de la zone 2 choisi (Z2_CoffreAuTresor, « Treasure Chest »), relevé à
 -- la main le 17/12 (économie table 2) : un changement d économie doit rougir ici et se décider.
 P1B_RARE_INCOME = 6250
+-- L-607 : passe supplémentaire P1B_L607 = "off" (run.sh) : Features.UpgradeSignFloorStep et …Dev coupés dans la copie lue.
+local L607_OFF = P1B_L607 == "off"
+if L607_OFF then
+	local text, n = string.gsub(SOURCES["shared/Config/Features.luau"], "\n(%s+)(UpgradeSignFloorStep%a*) = true,", "\n%1%2 = false,")
+	assert(n == 2, `Features.UpgradeSignFloorStep / …Dev introuvables ({n})`)
+	SOURCES["shared/Config/Features.luau"] = text
+end
 
 moduleScript(SERVICES, "HeldItemService", "server/Services/HeldItemService.luau")
 moduleScript(CONTROLLERS, "UpgradeController", "client/Controllers/UpgradeController.luau")
@@ -433,6 +440,69 @@ for level = 2, 4 do
 	advance(6)
 	local ok, why = signAt(level + 5)
 	check(Data.Get(cid).Upgrades.DisplaySlots == level and ok, `T-561 niveau {level} : panneau devant le prochain présentoir ({level + 5}) ({why})`)
+end
+
+-- L-607 (Clément 18/12, Features.UpgradeSignFloorStep) : au niveau 4 avec l'étage (FloorStands 8, posé ici côté client
+-- seulement : le faux monde n'a pas de Floor_2), le prochain achat est l'étage ; le panneau et l'invite de repli vont sur
+-- StageUpgradePoint (x 20, z 30, PlotFloor), jamais sur le point du 8e présentoir déjà occupé (ForSlot 8). Passe L607 off
+-- (interrupteurs coupés) : au 8e, comme avant. Sans StageUpgradePoint : au 8e. Le faux ne relance pas le client sur le
+-- retrait du gabarit ni d'un point : StageLevel est rebasculé pour forcer un passage (poke). Tout est remis ensuite.
+do
+	check(Data.Get(cid).Upgrades.DisplaySlots == 4, `L-607 mise en place : niveau 4 (trouvé {Data.Get(cid).Upgrades.DisplaySlots})`)
+	local stageBefore = cplot:GetAttribute("StageLevel")
+	local function poke()
+		cplot:SetAttribute("StageLevel", if cplot:GetAttribute("StageLevel") == 1 then 2 else 1)
+		flush()
+		advance(0.5)
+	end
+	local function signNear(position)
+		local _, board = displaySign()
+		if board == nil then
+			return false, "aucun panneau des présentoirs"
+		end
+		local d = flatDistance(board.Position, position)
+		return d <= 1, string.format("%.1f stud(s)", d)
+	end
+	local function upgradePrompt()
+		for _, inst in cplot:GetDescendants() do
+			if inst.Name == "UpgradePrompt" and inst:IsA("ProximityPrompt") then
+				return inst
+			end
+		end
+		return nil
+	end
+	local stage = make("Attachment", { Name = "StageUpgradePoint" }, floorPart)
+	stage.CFrame = CFrame.new(20, 0.15, 30)
+	local floorBefore = cid:GetAttribute("FloorStands")
+	cid:SetAttribute("FloorStands", 8)
+	flush()
+	poke()
+	local okStage, whyStage = signNear(stage.WorldPosition)
+	local okSlot, whySlot = signNear(POINT[8].WorldPosition)
+	local template = ASSETS.UI:FindFirstChild("UpgradeSign")
+	template.Parent = nil
+	poke()
+	local prompt = upgradePrompt()
+	check(prompt ~= nil and string.sub(prompt.ActionText, 1, 16) == "Build 2nd floor ", `L-607 invite de repli : « Build 2nd floor (…) » ({prompt and prompt.ActionText})`)
+	if L607_OFF then
+		check(okSlot, `L-607 coupé : panneau au point du 8e présentoir, comme avant ({whySlot})`)
+		check(prompt ~= nil and prompt.Parent.Name == "DisplaySlot_08", `L-607 coupé : invite de repli sur DisplaySlot_08, comme avant ({prompt and prompt.Parent.Name})`)
+	else
+		check(okStage, `L-607 achat de l'étage : panneau sur StageUpgradePoint ({whyStage})`)
+		check(not okSlot, `L-607 achat de l'étage : panneau pas sur le point du 8e présentoir occupé ({whySlot})`)
+		check(prompt ~= nil and prompt.Parent == stage, `L-607 invite de repli : sur StageUpgradePoint ({prompt and prompt.Parent.Name})`)
+	end
+	template.Parent = ASSETS.UI
+	stage.Parent = nil
+	poke()
+	local okNo, whyNo = signNear(POINT[8].WorldPosition)
+	check(okNo, `L-607 sans StageUpgradePoint : panneau au 8e présentoir, comme avant ({whyNo})`)
+	cid:SetAttribute("FloorStands", floorBefore)
+	cplot:SetAttribute("StageLevel", stageBefore)
+	flush()
+	advance(0.5)
+	local okBack, whyBack = signAt(9)
+	check(okBack, `L-607 sans étage : panneau devant le présentoir 9, comme avant ({whyBack})`)
 end
 
 -- T-561 (P0) : portée d'achat du serveur inchangée (ShopService : dans sa parcelle, ou à 30 studs au plus d'un point de
