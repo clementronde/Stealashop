@@ -1425,6 +1425,12 @@ local Features = {
 	SignAtUpgrade = true,
 	-- L-607 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
 	SignAtUpgradeDev = true,
+	-- L-607 (Clément 18/12, DEV v2791) : à l'achat de l'étage (ShopFloor.IsFloorStep), UpgradeController pose le panneau des
+	-- présentoirs et l'invite de repli sur StageUpgradePoint (PlotFloor, près de la future échelle) au lieu du 8e présentoir du bas
+	-- déjà occupé ; point absent : comme avant. Interrupteur PROD (partout) : true ; false = panneau au 8e présentoir, comme avant.
+	UpgradeSignFloorStep = true,
+	-- L-607 : la même chose allumée dans le jeu DEV (et TEST) seulement (Config/ProductIds.IsDev).
+	UpgradeSignFloorStepDev = true,
 	-- L-548 (Clément, 28/11) : caisse exclusive du hub (ENV_Hub_ExclusiveShowcase, ExclusiveShowcaseController) : billboard
 	-- BB_ExclusiveShowcase (prix du lot de 3 et chances de Config/Monetization.Crate), achat du lot de 3 en marchant sur
 	-- PromptPart (même fenêtre d'achat et même reçu que la boutique Robux), ExclusiveCrate qui tourne et flotte (client).

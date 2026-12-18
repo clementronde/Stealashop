@@ -4,9 +4,14 @@
 --   off         coupé, mêmes boutons : rien ne change (contact sans effet, Timer intact, LockShop comme avant) ;
 --   sansbouton  allumé, aucun LockButton : LockShop comme avant, aucune erreur ;
 --   verrouoff   allumé, mais Features.ShopLock = false : contact sans effet.
--- Attentes en littéraux : 30 s de verrou (Lock.BaseDuration), 60 s au niveau 1 de Curtain (liste d.améliorations L-801, Features.UpgradesList = true), 120 s de recharge après la fin.
+-- Attentes en littéraux : 30 s de verrou (Lock.BaseDuration), 35 s au niveau 1 de Curtain (L-801 et LockPlusFive, Clément 14/12 :
+-- 30 + 5 par niveau), 120 s de recharge après la fin.
+-- L-973 (Cantin 18/12 : « on garde les deux », bouton au sol ET invite de la porte) : avec la dalle, l'invite LockPrompt reste sur
+-- la porte ; porte et dalle arment le même verrou (pas de second verrou, même recharge). Le personnage est placé sur la dalle
+-- avant chaque contact et devant la porte avant chaque LockShop (Features.LockShopServerRange, allumé comme dans le jeu).
 -- Régressions attrapées : bouton qui verrouille la boutique d'un autre (ou celle du toucheur) ; recharge ou verrou en cours
--- ignorés ; amélioration oubliée ; contact compté coupé ; Timer écrit coupé ou jamais remis ; erreur sans bouton.
+-- ignorés ; amélioration oubliée ; contact compté coupé ; Timer écrit coupé ou jamais remis ; erreur sans bouton ; invite de
+-- la porte retirée quand la dalle existe ; porte qui arme un second verrou ou ignore la recharge de la dalle.
 
 local FEATURES = "shared/Config/Features.luau"
 local function setFeature(name, value)
@@ -80,16 +85,43 @@ local function lastNote(player)
 	local l = notifies(player)
 	return if #l > 0 then l[#l].args[1] else nil
 end
+-- Point local (x, y, z) d'une boutique (pivot au sol, avant vers −Z local) ; vitre PlotDoor/Window d'a32 à z −39,5.
+local function at(shopModel, x, y, z)
+	return (shopModel.PrimaryPart.CFrame * CFrame.new(0, -0.15, 0)) * Vector3.new(x, y, z)
+end
 local function touch(player, button)
+	moveTo(player, button.Position + Vector3.new(0, 3, 0))
+	flush()
 	button.Touched:Fire(rootOf(player))
 	flush()
+end
+-- LockShop envoyé par l'invite de la porte, le personnage à 5 studs devant sa vitre.
+local function doorLock(player, shopModel)
+	moveTo(player, at(shopModel, 0, 3, -44.5))
+	flush()
+	fireAs(player, "LockShop")
+	flush()
+end
+local function doorPrompt(shopModel)
+	local door = shopModel:FindFirstChild("PlotDoor")
+	for _, d in (if door then door:GetDescendants() else {}) do
+		if d.Name == "LockPrompt" and d:IsA("ProximityPrompt") then
+			return d
+		end
+	end
+	return nil
 end
 
 section(`configuration (passe {SCENARIO})`)
 check(adaShop == SHOPS[1].model, "Ada a la boutique 1")
 check(bobShop ~= nil and bobShop ~= adaShop, "Bob a une autre boutique")
 check(SkillTree.Lock.BaseDuration == 30 and SkillTree.Lock.Cooldown == 120, `Lock : 30 s, recharge 120 (trouvé {SkillTree.Lock.BaseDuration}, {SkillTree.Lock.Cooldown})`)
-check(SkillTree.ById.Curtain.Effects[1] == 60, `Curtain niveau 1 = 60 s (L-801) (trouvé {SkillTree.ById.Curtain.Effects[1]})`)
+check(SkillTree.ById.Curtain.Effects[1] == 35, `Curtain niveau 1 = 35 s (L-801, LockPlusFive) (trouvé {SkillTree.ById.Curtain.Effects[1]})`)
+if SCENARIO == "verrouoff" then
+	check(doorPrompt(adaShop) == nil, "verrou éteint : aucune invite sur la porte")
+else
+	check(doorPrompt(adaShop) ~= nil, "invite LockPrompt sur la porte d'Ada (gardée avec ou sans dalle, L-973)")
+end
 
 if SCENARIO == "on" then
 	section("un autre joueur touche le bouton d'Ada")
@@ -120,6 +152,12 @@ if SCENARIO == "on" then
 	touch(ada, adaButton)
 	check(lastNote(ada) == "Your shop is already locked.", `déjà verrouillée : « {lastNote(ada)} »`)
 	check(adaShop:GetAttribute("LockedUntil") == untilBefore, "verrou inchangé")
+	local readyBefore = ada:GetAttribute("LockReadyAt")
+	doorLock(ada, adaShop)
+	check(lastNote(ada) == "Your shop is already locked.", `L-973 : la porte pendant le verrou de la dalle : « {lastNote(ada)} »`)
+	check(adaShop:GetAttribute("LockedUntil") == untilBefore and ada:GetAttribute("LockReadyAt") == readyBefore, "L-973 : porte : aucun second verrou, recharge inchangée")
+	local adaPrompt = doorPrompt(adaShop)
+	check(adaPrompt ~= nil and string.find(adaPrompt.ActionText, "^Locked %d+s$") ~= nil, `L-973 : invite de la porte gardée, même minuteur (« {adaPrompt and adaPrompt.ActionText} »)`)
 
 	section("recharge respectée")
 	advance(29)
@@ -129,20 +167,28 @@ if SCENARIO == "on" then
 	touch(ada, adaButton)
 	check(string.find(lastNote(ada) or "", "Lock recharging: ", 1, true) == 1, `en recharge : refusé (« {lastNote(ada)} »)`)
 	check(adaShop:GetAttribute("LockedUntil") == nil, "pas de verrou pendant la recharge")
+	doorLock(ada, adaShop)
+	check(string.find(lastNote(ada) or "", "Lock recharging: ", 1, true) == 1, `L-973 : porte en recharge de la dalle : refusé (« {lastNote(ada)} »)`)
+	check(adaShop:GetAttribute("LockedUntil") == nil, "L-973 : porte : pas de verrou pendant la recharge")
 	advance(120)
 	check(adaLabel.Text == "LOCK", `recharge finie : texte de Clément remis (« {adaLabel.Text} »)`)
 	touch(ada, adaButton)
 	check(math.abs(lockLeft(adaShop) - 30) < 0.2, `recharge finie : nouveau verrou de 30 s (trouvé {lockLeft(adaShop)})`)
 
-	section("Bob, bouton posé après le démarrage, Curtain niveau 1")
+	section("Bob, bouton posé après le démarrage, Curtain niveau 1 ; verrou par la porte d'abord (L-973)")
 	touch(ada, bobButton)
 	check(bobShop:GetAttribute("LockedUntil") == nil, "Ada sur le bouton de Bob : rien")
-	touch(bob, bobButton)
-	check(math.abs(lockLeft(bobShop) - 60) < 0.2, `verrou de 60 s (trouvé {lockLeft(bobShop)})`)
-	check(math.abs(readyIn(bob) - 180) < 0.2, `LockReadyAt de Bob = fin + 120 s (dans {readyIn(bob)} s)`)
-	check(lastNote(bob) == "Shop locked for 60s!", `message « {lastNote(bob)} »`)
+	doorLock(bob, bobShop)
+	check(math.abs(lockLeft(bobShop) - 35) < 0.2, `porte : verrou de 35 s (trouvé {lockLeft(bobShop)})`)
+	check(math.abs(readyIn(bob) - 155) < 0.2, `LockReadyAt de Bob = fin + 120 s (dans {readyIn(bob)} s)`)
+	check(lastNote(bob) == "Shop locked for 35s!", `message « {lastNote(bob)} »`)
 	advance(0.3)
-	check(bobLabel.Text == "Locked 60s", `Timer de Bob vu par le client d'Ada : « Locked 60s » (trouvé « {bobLabel.Text} »)`)
+	check(bobLabel.Text == "Locked 35s", `verrou de la porte affiché sur la dalle de Bob, vu par le client d'Ada : « Locked 35s » (trouvé « {bobLabel.Text} »)`)
+	local bobUntil = bobShop:GetAttribute("LockedUntil")
+	advance(2.1)
+	touch(bob, bobButton)
+	check(lastNote(bob) == "Your shop is already locked.", `dalle pendant le verrou de la porte : « {lastNote(bob)} »`)
+	check(bobShop:GetAttribute("LockedUntil") == bobUntil, "dalle : aucun second verrou")
 else
 	section("contact du propriétaire sans effet, ou pas de bouton")
 	local notes = #notifies(ada)
@@ -154,8 +200,7 @@ else
 		check(bobShop:GetAttribute("LockedUntil") == nil, "contact de Bob : pas de verrou")
 	end
 	section("l'invite LockShop, comme avant")
-	fireAs(ada, "LockShop")
-	flush()
+	doorLock(ada, adaShop)
 	if SCENARIO == "verrouoff" then
 		check(adaShop:GetAttribute("LockedUntil") == nil and #notifies(ada) == notes, "verrou éteint : LockShop ignoré, comme avant")
 	else
