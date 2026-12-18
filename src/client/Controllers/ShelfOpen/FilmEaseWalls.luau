@@ -22,7 +22,8 @@
 --    caméra montrée et ce qu'elle filme (le point visé sur son axe à la profondeur du colis, le colis, le milieu de
 --    l'objet ; au retour, la tête du perso) est caché chez ce client par UI/LocalHide (une clé par séance : valeur d'avant
 --    remise exactement à la fin, même si un autre système cache la même pièce). Deux recherches par ligne : un lancer de
---    rayon (au plus MaxHits pièces, toute la map) et, pour le magasin de l'ouverture, un test de segment contre les pièces
+--    rayon (au plus MaxHits pièces, toute la map) et, pour la zone du magasin de l'ouverture (dossier de la zone sous la
+--    map, collines et décor hors du magasin compris), un test de segment contre les pièces
 --    visibles mesurées une fois par séance (beaucoup de murs des zones 2 et 4 ont CanQuery coupé : le rayon ne les voit
 --    pas). Jamais cachés : les exclus de la séance (scène du film, colis du rayon), les persos et PNJ (modèle avec un
 --    Humanoid), les dossiers de la casse (StoreSmash_<id> : débris et ouvriers), une pièce déjà transparente
@@ -130,7 +131,7 @@ export type Walls = {
 
 local serial = 0
 
--- spec : store (le magasin de l'ouverture : ses pièces visibles sont testées même sans CanQuery ; nil : rayon seul),
+-- spec : store (le magasin de l'ouverture : les pièces visibles de sa zone sont testées même sans CanQuery ; nil : rayon seul),
 -- exclude (jamais cachés : scène du film, colis du rayon…), skip (pièce laissée à un autre système, les meubles).
 function FilmEaseWalls.Walls(spec: { store: Instance?, exclude: { Instance? }?, skip: ((BasePart) -> boolean)? }): Walls
 	serial += 1
@@ -232,7 +233,23 @@ local function boxOf(part: BasePart): Candidate
 	return { part = part, x0 = p.X - hx, y0 = p.Y - hy, z0 = p.Z - hz, x1 = p.X + hx, y1 = p.Y + hy, z1 = p.Z + hz }
 end
 
--- Les pièces visibles du magasin, mesurées une fois par séance (la map ne bouge pas pendant le film).
+-- Cantin 18/12 (vidéo, film V29 au fond de STORE_Z6_Sparte) : la caméra du film recule à travers le mur du fond et
+-- entre dans les collines de Map/Zone_6/Retouches_03 (Cotes, CanQuery coupé), hors du modèle du magasin : ni le rayon ni
+-- le magasin seul ne les voyaient. Le test de segment porte donc sur toute la zone qui contient le magasin : son ancêtre
+-- juste sous le dossier de la map (Map/Zone_6, Map/Zone_2 pour un navire), le magasin lui-même s'il est posé plus haut.
+local function areaOf(store: Instance): Instance
+	local at = store
+	while true do
+		local parent = at.Parent
+		local above = if parent ~= nil then parent.Parent else nil
+		if parent == nil or parent == Workspace or above == nil or above == Workspace then
+			return at
+		end
+		at = parent
+	end
+end
+
+-- Les pièces visibles de la zone du magasin, mesurées une fois par séance (la map ne bouge pas pendant le film).
 local function candidatesOf(walls: Walls): { Candidate }
 	local list = walls.candidates
 	if list ~= nil then
@@ -242,7 +259,7 @@ local function candidatesOf(walls: Walls): { Candidate }
 	local store = walls.store
 	if store ~= nil then
 		pcall(function()
-			for _, d in store:GetDescendants() do
+			for _, d in areaOf(store):GetDescendants() do
 				if d:IsA("BasePart") and (d :: BasePart).Transparency < FilmEaseWalls.SeeThrough and not guarded(walls, d) then
 					table.insert(found, boxOf(d :: BasePart))
 				end
@@ -298,7 +315,6 @@ function FilmEaseWalls.Clear(walls: Walls, from: Vector3, targets: { Vector3 }, 
 			table.insert(ignore, player.Character)
 		end
 	end
-	local candidates = candidatesOf(walls)
 	for _, target in targets do
 		local offset = target - from
 		if offset.Magnitude < 0.05 then
@@ -327,18 +343,34 @@ function FilmEaseWalls.Clear(walls: Walls, from: Vector3, targets: { Vector3 }, 
 				hide(walls, inst :: BasePart)
 			end
 		end
-		-- Magasin : ses pièces visibles, CanQuery coupé ou non (boîte du segment d'abord, puis le pavé).
-		if #candidates > 0 then
-			local x0, x1 = math.min(from.X, target.X), math.max(from.X, target.X)
-			local y0, y1 = math.min(from.Y, target.Y), math.max(from.Y, target.Y)
-			local z0, z1 = math.min(from.Z, target.Z), math.max(from.Z, target.Z)
-			for _, c in candidates do
-				if c.x0 <= x1 and c.x1 >= x0 and c.y0 <= y1 and c.y1 >= y0 and c.z0 <= z1 and c.z1 >= z0 then
-					local part = c.part
-					if not walls.held[part] and part.Parent ~= nil and crosses(part, from, offset) and blocks(walls, part) then
-						hide(walls, part)
-					end
-				end
+	end
+	-- Zone du magasin : ses pièces visibles, CanQuery coupé ou non. Une pièce hors de la boîte qui contient tous les
+	-- segments est écartée d'un seul test (des milliers de pièces par zone) ; sinon la boîte de chaque segment, puis le pavé.
+	local candidates = candidatesOf(walls)
+	if #candidates == 0 then
+		return
+	end
+	local lo, hi = from, from
+	for _, target in targets do
+		lo = Vector3.new(math.min(lo.X, target.X), math.min(lo.Y, target.Y), math.min(lo.Z, target.Z))
+		hi = Vector3.new(math.max(hi.X, target.X), math.max(hi.Y, target.Y), math.max(hi.Z, target.Z))
+	end
+	for _, c in candidates do
+		if c.x0 > hi.X or c.x1 < lo.X or c.y0 > hi.Y or c.y1 < lo.Y or c.z0 > hi.Z or c.z1 < lo.Z then
+			continue
+		end
+		local part = c.part
+		for _, target in targets do
+			local offset = target - from
+			if walls.held[part] or offset.Magnitude < 0.05 then
+				continue
+			end
+			if c.x0 <= math.max(from.X, target.X) and c.x1 >= math.min(from.X, target.X)
+				and c.y0 <= math.max(from.Y, target.Y) and c.y1 >= math.min(from.Y, target.Y)
+				and c.z0 <= math.max(from.Z, target.Z) and c.z1 >= math.min(from.Z, target.Z)
+				and part.Parent ~= nil and crosses(part, from, offset) and blocks(walls, part)
+			then
+				hide(walls, part)
 			end
 		end
 	end

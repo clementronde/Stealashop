@@ -573,4 +573,152 @@ section("I. RevealController")
 check(string.find(RC, "\t\tStore = store, -- Cantin 18/12 (FilmEaseWalls) : murs entre la caméra et le colis cachés en local\n\t\tExclude = { shelfBox, localPlayer.Character } :: { any },", 1, true) ~= nil,
 	"beginV29Pick : magasin, colis du rayon et perso donnés au crochetage V29")
 
+---------------------------------------------------------------- J. vidéo de Cantin (18/12) : fond de STORE_Z6_Sparte
+-- « animation toujours cachée par les murs » : ouverture au pied du présentoir 8 de Sparte (Z6), Hermes' Winged Sandals
+-- (Rare, 4,5 × 2,62 × 3,27 studs), 1 040 kg ; pendant la montée du poids la caméra du film recule à travers le mur du
+-- fond et entre dans les collines de Map/Zone_6/Retouches_03/Cotes (CanQuery coupé, hors du modèle du magasin). Géométrie
+-- réelle relevée dans la place DEV (sparte-z6.luau). Oracle indépendant : pavés de la géométrie traversés par la ligne
+-- caméra → point visé (caméra dedans comprise), pièces visibles seulement (Transparency et LocalTransparencyModifier < 0,5).
+section("J. film au fond de Sparte (Z6) : collines hors du magasin")
+do
+	giveBack()
+	local herm = itemsFolder:FindFirstChild("ITM_Z6_SandalesDHermes")
+	herm.PrimaryPart.Size = Vector3.new(4.5, 2.618, 3.272)
+	herm.PrimaryPart.CFrame = CFrame.new(0, 1.309, 0)
+	local map = folder(Workspace, "Map")
+	local zone = folder(map, "Zone_6")
+	local sparte = make("Model", { Name = "STORE_Z6_Sparte" }, zone)
+	sparte:SetAttribute("Zone", 6)
+	local nodes = { [""] = zone, STORE_Z6_Sparte = sparte }
+	local function nodeFor(path)
+		if nodes[path] == nil then
+			local parentPath, name = string.match(path, "^(.-)%.?([^%.]+)$")
+			nodes[path] = folder(nodeFor(parentPath), name)
+		end
+		return nodes[path]
+	end
+	local parts, byName = {}, {}
+	for _, r in SPARTE_Z6 do
+		local path, _, cq, cc, tr, px, py, pz, rx, ry, rz, sx, sy, sz = table.unpack(r)
+		local parentPath, name = string.match(path, "^(.-)%.([^%.]+)$")
+		local cf = CFrame.new(px, py, pz) * CFrame.Angles(0, ry, 0) * CFrame.Angles(rx, 0, 0) * CFrame.Angles(0, 0, rz)
+		local p = make("Part", { Name = name, Size = Vector3.new(sx, sy, sz), CFrame = cf, CanQuery = cq, CanCollide = cc, Transparency = tr }, nodeFor(parentPath))
+		parts[p] = path
+		byName[path] = p
+	end
+	local HILL = byName["Retouches_03.Cotes.ColS3_A_VN"]
+	local GROUND = { byName["Sol.Dalle_Sol"], byName["Sol.Herbe_7"], byName["Sol.Herbe_11"], byName["Sol.Herbe_5"], byName["STORE_Z6_Sparte.Floor"] }
+	-- Le colis au sol : 4,5 studs devant le présentoir 8 (ShelfSlot_08 en (1121,917 ; 1,8 ; −136,525), face −Z), Unbox.Place.
+	local point = Vector3.new(1121.917, 0.45, -141.025)
+	local base = CFrame.lookAt(point, point + Vector3.new(0, 0, -1))
+	local shelfBox = make("Part", { Name = "ShelfBox", Size = Vector3.new(2, 2, 2), CFrame = CFrame.new(1121.917, 3, -136.525) }, sparte)
+	local function inside(part, at)
+		local o = part.CFrame:PointToObjectSpace(at)
+		local h = part.Size / 2
+		return math.abs(o.X) <= h.X and math.abs(o.Y) <= h.Y and math.abs(o.Z) <= h.Z
+	end
+	local function crossed(part, a, b)
+		local o = part.CFrame:PointToObjectSpace(a)
+		local d = part.CFrame:PointToObjectSpace(b) - o
+		local h = part.Size / 2
+		local t0, t1 = 0, 1
+		for _, k in { "X", "Y", "Z" } do
+			local oa, da, ha = o[k], d[k], h[k]
+			if math.abs(da) < 1e-9 then
+				if oa < -ha or oa > ha then
+					return false
+				end
+			else
+				local x, y = (-ha - oa) / da, (ha - oa) / da
+				if x > y then
+					x, y = y, x
+				end
+				t0, t1 = math.max(t0, x), math.min(t1, y)
+				if t0 > t1 then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	local o = optionsFor(1040, { ItemId = "Z6_SandalesDHermes", Base = base, Store = sparte, Exclude = { shelfBox, character }, ShelfBox = shelfBox })
+	local mass = 0
+	local pose = o.view.onPose
+	o.view.onPose = function(sample)
+		mass = sample.shownMass or mass
+		return pose(sample)
+	end
+	local s = start(o)
+	local t0 = now()
+	local inHill, blockedFrames, firstBlock, heldMax, hillHidden = 0, 0, nil, 0, false
+	local inHillMass = {}
+	local raysMax = 0
+	while not s.fini and now() - t0 < 12 do
+		local before = RAYCASTS
+		advance(1 / 30)
+		raysMax = math.max(raysMax, RAYCASTS - before)
+		if now() - t0 < 0.4 then
+			continue -- fondu d'entrée depuis la caméra du joueur, loin dans la map
+		end
+		local eye = camera.CFrame.Position
+		if inside(HILL, eye) then
+			inHill += 1
+			inHillMass[#inHillMass + 1] = mass
+		end
+		hillHidden = hillHidden or hidden(HILL)
+		if o.walls then
+			heldMax = math.max(heldMax, o.walls.count)
+		end
+		local seen = nil
+		for part, path in parts do
+			if part.Transparency < 0.5 and part.LocalTransparencyModifier < 0.5 then
+				for _, aim in o.aims(camera.CFrame) do
+					if crossed(part, eye, aim) then
+						seen = path
+						break
+					end
+				end
+			end
+			if seen then
+				break
+			end
+		end
+		if seen then
+			blockedFrames += 1
+			firstBlock = firstBlock or string.format("%.2f s, %.0f kg : %s", now() - t0, mass, seen)
+		end
+	end
+	check(inHill > 0 and #inHillMass > 0 and inHillMass[1] >= 5 and inHillMass[1] <= 100,
+		`cas de la vidéo reproduit : la caméra du film entre dans la colline ColS3_A_VN pendant la montée du poids ({inHill} image(s), dès {inHillMass[1] or 0} kg)`)
+	if ON then
+		check(blockedFrames == 0, `aucune pièce visible entre la caméra et l'objet pendant tout le film ({blockedFrames} image(s) masquée(s) ; première : {firstBlock or "aucune"})`)
+		check(hillHidden, "la colline ColS3_A_VN (hors du magasin, CanQuery coupé) est cachée en local pendant le film")
+		check(heldMax > 0 and heldMax <= 40, `au plus 40 pièces cachées par séance (lu {heldMax})`)
+		check(raysMax <= 18, `coût : au plus 18 lancers de rayon par image (lu {raysMax})`)
+	else
+		check(not hillHidden and o.walls == nil, "coupé : la colline n'est pas cachée, comme avant")
+	end
+	local taken = {}
+	for _, g in GROUND do
+		if hidden(g) or g.LocalTransparencyModifier ~= 0 then
+			table.insert(taken, g.Name)
+		end
+	end
+	check(#taken == 0, `sol de la zone et du magasin jamais caché (pris : {table.concat(taken, ", ")})`)
+	-- Fin : le retour en fondu rend les murs ; les meubles de HideShelves reviennent en 0,3 s ; puis chaque pièce exactement
+	-- comme avant.
+	Ease.Cancel()
+	giveBack()
+	advance(0.5)
+	local left = {}
+	for part, path in parts do
+		if hidden(part) or part.LocalTransparencyModifier ~= 0 then
+			table.insert(left, path)
+		end
+	end
+	check(#left == 0, `fin du film : chaque pièce de la zone remise à 0 (restées : {table.concat(left, ", ")})`)
+	check(HILL.Transparency == 0 and HILL.CanQuery == false and HILL.CanCollide == false and HILL.Parent ~= nil,
+		"la map n'est pas modifiée (Transparency, CanQuery, collisions, parent de la colline)")
+end
+
 summary("banc filmease " .. PASS)
