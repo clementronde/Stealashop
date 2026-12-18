@@ -242,6 +242,7 @@ local PlayerGui = new("PlayerGui", "PlayerGui")
 local player = new("Player", "Player")
 PlayerGui.Parent = player
 local ReplicatedStorage = new("Folder", "ReplicatedStorage")
+local decoded: { [string]: any } = {} -- L-974 : faux HttpService.JSONDecode (états PollState)
 local services: { [string]: any } = {
 	Players = { LocalPlayer = player },
 	ReplicatedStorage = ReplicatedStorage,
@@ -249,7 +250,13 @@ local services: { [string]: any } = {
 		return false
 	end },
 	UserInputService = UserInputService,
-	Workspace = { CurrentCamera = {} },
+	Workspace = { CurrentCamera = {}, GetServerTimeNow = function(_self: any): number
+		return 1000
+	end },
+	MarketplaceService = { PromptProductPurchase = function() end },
+	HttpService = { JSONDecode = function(_self: any, text: string): any
+		return decoded[text]
+	end },
 	GuiService = GuiService,
 	ContextActionService = ContextActionService,
 }
@@ -321,6 +328,12 @@ module("Motion", UIFolder, nil, {
 	HasCloser = function(gui: any): boolean
 		return closers[gui] ~= nil
 	end,
+	Close = function(gui: any) -- L-974 : StarterPackOfferController.close
+		gui.Enabled = false
+	end,
+	Open = function(gui: any)
+		gui.Enabled = true
+	end,
 	Dismiss = function(gui: any)
 		table.insert(dismissed, gui)
 		local c = closers[gui]
@@ -335,6 +348,14 @@ module("TrainingTiers", RobuxShopFolder, nil, { Close = function()
 	tierCloses += 1
 end })
 local PadController = module("GamepadController", Controllers, "client/Controllers/GamepadController.luau")
+-- L-974 : vrais contrôleurs de l'offre Starter Pack et du sondage (fermetures appelées par ButtonB).
+module("Boosts", ConfigFolder, "shared/Config/Boosts.luau")
+module("Monetization", ConfigFolder, "shared/Config/Monetization.luau")
+local PollState = signal()
+local NetFolder = new("Folder", "Net", Shared)
+module("Net", NetFolder, nil, { Client = { PollState = PollState, PollVote = { Fire = function() end } } })
+local StarterModule = module("StarterPackOfferController", Controllers, "client/Controllers/StarterPackOfferController.luau")
+local PollModule = module("PollController", Controllers, "client/Controllers/PollController.luau")
 local SkinModule = module("LockpickSkin", UIFolder, "client/Controllers/UI/LockpickSkin.luau")
 
 local Features = fakeRequire(FeaturesModule)
@@ -518,6 +539,99 @@ legacy.Enabled = true
 Pad.Update()
 check(GuiService.SelectedObject == legacyFirst, "coupé : menu ScreenGroup toujours choisi (a419)")
 liveOn.GamepadSupport = true
+
+-- 9. L-974 : offre Starter Pack et sondage (Clément 18/12, v2783 / v2784), ouverts seuls par-dessus le jeu
+local Starter = fakeRequire(StarterModule)
+local Poll = fakeRequire(PollModule)
+check(GamepadCfg.Popups.UI_StarterPack.Module == "StarterPackOfferController" and GamepadCfg.Popups.UI_Poll.Module == "PollController"
+	and GamepadCfg.Popups.UI_Poll_F2R.Module == "PollController", "Config/Gamepad.Popups : UI_StarterPack, UI_Poll et UI_Poll_F2R")
+local starter = screen("UI_StarterPack", 9)
+local card = new("Frame", "Card", starter, { Visible = true })
+local noThanks = button("NoThanksButton", starter, 600, 0) -- croix rouge en haut à droite, plus haut que le bouton d'achat
+local starterBuy = button("BuyButton", card, 300, 300)
+local poll = screen("UI_Poll", 9)
+local pollRoot = new("Frame", "Root", poll, { Visible = true })
+local pollClose = button("CloseButton", pollRoot, 700, 0)
+pollClose.Activated = signal()
+local choices = new("Frame", "Choices", pollRoot, { Visible = true })
+local choiceButtons = {}
+for i = 1, 4 do
+	local b = button(`ChoiceButton{i}`, choices, 100 * i, 20)
+	b.Activated = signal()
+	choiceButtons[i] = b
+end
+local function closeAll2()
+	closeAll()
+	starter.Enabled = false
+	poll.Enabled = false
+end
+
+-- 9a. Starter Pack à la manette : bouton d'achat choisi (pas la croix) ; ButtonB = NO THANKS
+setInput("Gamepad")
+closeAll2()
+starter.Enabled = true
+Pad.Update()
+check(GuiService.SelectedObject == starterBuy, `Starter Pack ouvert : BuyButton choisi, pas NoThanksButton ({GuiService.SelectedObject and GuiService.SelectedObject.Name})`)
+check(Pad.GetState().Menu == "UI_StarterPack", "Starter Pack compté comme fenêtre")
+local r1 = bindings.GamepadBack.fn("GamepadBack", Enum.UserInputState.Begin, input("ButtonB"))
+check(r1 == Enum.ContextActionResult.Sink and starter.Enabled == false, "ButtonB : Starter Pack fermé (StarterPackOfferController.Close), appui pris")
+Pad.Update()
+check(GuiService.SelectedObject == nil, "Starter Pack fermé : sélection rendue")
+check(type(Starter.Close) == "function", "StarterPackOfferController.Close exposée")
+Starter.Close() -- déjà fermé : rien ne casse
+
+-- 9b. Sondage : premier choix choisi ; ButtonB ferme jusqu'au sondage suivant (closedId), comme CloseButton
+PlayerGui.ChildAdded = signal()
+Poll.Start()
+decoded.p1 = { Id = "p1", Question = "Q", Answers = { "a", "b", "c", "d" }, Counts = { 0, 0, 0, 0 }, Total = 0, Mine = 0, EndsAt = 1060 }
+decoded.p1b = { Id = "p1", Question = "Q", Answers = { "a", "b", "c", "d" }, Counts = { 1, 0, 0, 0 }, Total = 1, Mine = 0, EndsAt = 1060 }
+decoded.p2 = { Id = "p2", Question = "Q2", Answers = { "x", "y" }, Counts = { 0, 0 }, Total = 0, Mine = 0, EndsAt = 1120 }
+closeAll2()
+PollState:Fire("p1")
+check(poll.Enabled == true, "sondage p1 reçu : UI_Poll ouvert")
+Pad.Update()
+check(GuiService.SelectedObject == choiceButtons[1], `sondage : ChoiceButton1 choisi, pas la croix ({GuiService.SelectedObject and GuiService.SelectedObject.Name})`)
+local r2 = bindings.GamepadBack.fn("GamepadBack", Enum.UserInputState.Begin, input("ButtonB"))
+check(r2 == Enum.ContextActionResult.Sink and poll.Enabled == false, "ButtonB : sondage fermé sans vote, appui pris")
+PollState:Fire("p1b")
+check(poll.Enabled == false, "ButtonB : le même sondage ne se rouvre pas au vote suivant (closedId)")
+PollState:Fire("p2")
+check(poll.Enabled == true, "sondage suivant : UI_Poll rouvert")
+
+-- 9c. Souris / tactile : la croix du sondage marche comme avant ; aucune sélection posée
+setInput("KeyboardAndMouse")
+GuiService.SelectedObject = nil
+Pad.Update()
+check(GuiService.SelectedObject == nil, "clavier : sondage ouvert sans sélection posée")
+pollClose.Activated:Fire()
+check(poll.Enabled == false, "CloseButton (souris) : sondage fermé")
+PollState:Fire("p2")
+check(poll.Enabled == false, "CloseButton : même sondage pas rouvert (closedId)")
+
+-- 9d. Coupé (GamepadSupport) : comme avant (ButtonB passe, l'offre reste)
+liveOn.GamepadSupport = false
+setInput("Gamepad")
+closeAll2()
+starter.Enabled = true
+local r3 = bindings.GamepadBack.fn("GamepadBack", Enum.UserInputState.Begin, input("ButtonB"))
+check(r3 == Enum.ContextActionResult.Pass and starter.Enabled == true, "coupé : ButtonB ne ferme pas le Starter Pack (Pass)")
+Pad.Update()
+check(GuiService.SelectedObject == nil, "coupé : aucune sélection sur le Starter Pack")
+liveOn.GamepadSupport = true
+closeAll2()
+
+-- 9e. Onglets des récompenses devenus TextButton (v2778) : bouton natif, choisi à la manette, cliqué par Roblox
+local tabButton = button("GiftTab", tabs, 5, 1)
+check(tabButton.Selectable == true and Gamepad.ClickHandler(tabButton) == nil, "onglet TextButton : Selectable, laissé au clic de Roblox (pas de Clickable)")
+setInput("Gamepad")
+rewards.Enabled = true
+Pad.Update()
+check(GuiService.SelectedObject == tabButton, "récompenses : onglet TextButton choisi en premier")
+check(Pad.PressA(input("ButtonA")) == false, "ButtonA sur l'onglet TextButton : laissé à Roblox (pas de double clic)")
+tabButton.Parent = nil
+closeAll2()
+check(has("client/Controllers/RewardsController.luau", "if element:IsA(\"GuiButton\") then\n\t\treturn Motion.Activated(element :: GuiButton)"),
+	"RewardsController : onglet bouton branché par Motion.Activated (clic de A)")
 
 -- 8. Sources : branchements réels
 check(has("client/Controllers/UI/Motion.luau", "function Motion.HasCloser(gui: ScreenGui): boolean\n\treturn closers[gui] ~= nil"), "UI/Motion.HasCloser lit les fermetures de SetCloser")
