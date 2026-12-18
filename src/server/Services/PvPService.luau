@@ -90,6 +90,12 @@
 -- L-824 (Clément, 12/12 ; Features.TutorialSafe / …Dev) : la boutique d'un joueur dans son tuto (TutorialService.IsActive)
 -- ne se braque pas : coups sur sa porte (canBeHit) et prises au présentoir ou au sol (shopRefusal) refusés, Notify
 -- « This player is still in the tutorial! » au voleur (au plus un par NOTICE_INTERVAL s). Le bot n'est jamais concerné.
+-- Cantin 18/12 (Features.ShopHiddenWhileLoading / …Dev, Services/PvP/LoadingShield) : la boutique d'un joueur qui charge
+-- encore ne se braque pas non plus (mêmes deux points, Notify « This player is still loading! ») et ses objets exposés
+-- restent hors de la map (DisplayService.SetHidden). Protection posée à l'arrivée, levée au remote LoadingFinished de
+-- l'écran de chargement (une fois, pas trop tôt), au plus tard PvP.LoadingShield.MaxSeconds s après l'arrivée, ou tout
+-- de suite quand le joueur frappe une vitre, tente une prise ou sort de sa boutique (vu dedans, puis dehors) : alors
+-- tout réapparaît pour tout le monde en même temps.
 --
 -- Défense par le propriétaire (Cantin, 2026-11-12) : BatService.IsIntruder est remplacé ici : le
 -- propriétaire frappe à la batte tout autre joueur qui est dans le volume Bounds de SA boutique, même
@@ -499,6 +505,15 @@ local RobRules: any = (function(): any
 	return if ok and type(module) == "table" and type(module.HitOn) == "function" then module else nil
 end)()
 
+-- Cantin 18/12 (Features.ShopHiddenWhileLoading, Services/PvP/LoadingShield) : boutique protégée pendant le chargement de
+-- son propriétaire. require protégé : absent (faux arbre d'un banc ancien), coupé, comme avant.
+local LoadingShield: any = (function(): any
+	local ok, module = pcall(function(): any
+		return (require :: any)((script.Parent :: any).PvP.LoadingShield)
+	end)
+	return if ok and type(module) == "table" and type(module.IsShielded) == "function" then module else nil
+end)()
+
 -- Messages lus par les joueurs (Notify), en anglais (L-036) ; nombres par Shared/Format.
 local MESSAGES: { [string]: string } = {
 	DoorSmashed = "%s smashed your shop door! Defend your shop!",
@@ -530,6 +545,7 @@ local MESSAGES: { [string]: string } = {
 	DroppedThief = "You dropped the %s!", -- au voleur frappé par un autre que le propriétaire
 	DroppedVictim = "Your %s fell on the ground: grab it back!", -- au propriétaire
 	TutorialSafe = "This player is still in the tutorial!", -- L-824 (Features.TutorialSafe), V0 : voleur refusé
+	LoadingSafe = "This player is still loading!", -- Cantin 18/12 (Features.ShopHiddenWhileLoading), V0 : voleur refusé
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -941,8 +957,27 @@ local function tutorialSafe(victim: Player?): boolean
 	return ok and active == true
 end
 
+-- Cantin 18/12 (Features.ShopHiddenWhileLoading) : `victim` (un vrai joueur ; le bot ne charge pas) charge encore.
+local function loadingSafe(victim: Player?): boolean
+	local shield = LoadingShield
+	return victim ~= nil and shield ~= nil and shield.IsShielded(victim, os.clock()) == true
+end
+
+-- La protection de chargement de `player` tombe (signal, action de jeu, délai) : ses objets exposés réapparaissent.
+local function showShop(player: Player, why: string)
+	pcall(DisplayService.SetHidden, player, false)
+	log(`{player.Name} : boutique visible et volable ({why})`)
+end
+local function lowerShield(player: Player, why: string)
+	local shield = LoadingShield
+	if shield ~= nil and shield.Drop(player) then
+		showShop(player, why)
+	end
+end
+
 -- Remplace WindowService.CanBeHit (voir l'en-tête).
 local function canBeHit(player: Player, windowId: string): boolean
+	lowerShield(player, "coup sur une vitre") -- Cantin 18/12 : une action de jeu lève sa propre protection
 	local plot = plotOfWindow(windowId)
 	if plot then
 		local victim = PlotService.GetOwner(plot)
@@ -958,6 +993,10 @@ local function canBeHit(player: Player, windowId: string): boolean
 		end
 		if tutorialSafe(victim) then
 			notice(player, "TutorialSafe", MESSAGES.TutorialSafe) -- L-824
+			return false
+		end
+		if loadingSafe(victim) then
+			notice(player, "LoadingSafe", MESSAGES.LoadingSafe) -- Cantin 18/12
 			return false
 		end
 		local left = banLeft(player, plot)
@@ -1769,6 +1808,9 @@ local function shopRefusal(player: Player, plot: Model): (string?, string?, stri
 	if tutorialSafe(victim) then
 		return "victime dans son tuto (L-824)", "TutorialSafe", MESSAGES.TutorialSafe
 	end
+	if loadingSafe(victim) then
+		return "victime encore en chargement (ShopHiddenWhileLoading)", "LoadingSafe", MESSAGES.LoadingSafe
+	end
 	local left = banLeft(player, plot)
 	if left > 0 then
 		return `interdit de voler cette boutique encore {math.ceil(left)} s (sorti par le propriétaire ou mort dedans)`,
@@ -2045,6 +2087,7 @@ local function onStealItem(player: Player, plotIndex: number, slotIndex: number,
 		end
 		return
 	end
+	lowerShield(player, "prise d'un objet") -- Cantin 18/12 : une action de jeu lève sa propre protection
 	if not AntiCheatService.Verify(player) then
 		refuse(player, what, "déplacement sanctionné par l'anti-triche (audit 9.8)")
 		return
@@ -2104,6 +2147,7 @@ local function onStealFloorItem(player: Player, plotIndex: number, itemUid: stri
 		end
 		return
 	end
+	lowerShield(player, "prise d'un objet au sol") -- Cantin 18/12
 	if not AntiCheatService.Verify(player) then
 		refuse(player, what, "déplacement sanctionné par l'anti-triche (audit 9.8)")
 		return
@@ -2373,6 +2417,12 @@ local function watchCharacter(player: Player, character: Model)
 end
 
 local function watchPlayer(player: Player)
+	-- Cantin 18/12 (Features.ShopHiddenWhileLoading) : protégé dès l'arrivée ; boutique déjà installée : objets cachés.
+	local shield = LoadingShield
+	if shield ~= nil and shield.Start(player, os.clock()) then
+		pcall(DisplayService.SetHidden, player, true)
+		log(`{player.Name} : boutique cachée et protégée pendant son chargement`)
+	end
 	player.CharacterAdded:Connect(function(character: Model)
 		watchCharacter(player, character)
 	end)
@@ -2409,6 +2459,45 @@ end
 
 local function warnSubStep(err: any)
 	warn(`[PvPService] tick : {err}\n{debug.traceback()}`)
+end
+
+-- Cantin 18/12 (Features.ShopHiddenWhileLoading), 10 fois par seconde : protections finies par le délai (ou interrupteur
+-- coupé), et sortie de sa boutique (vu dans son volume Bounds, puis dehors, vivant) qui lève la protection.
+local function shieldStep()
+	local shield = LoadingShield
+	if shield == nil then
+		return
+	end
+	for _, player in shield.Due(os.clock()) do
+		showShop(player, "délai de chargement passé ou interrupteur coupé")
+	end
+	for _, player in shield.Pending() do
+		local plot = PlotService.GetPlot(player)
+		local bounds = if plot then refsFor(plot).Bounds else nil
+		local root = rootOf(player)
+		if plot == nil or bounds == nil or root == nil then
+			continue
+		end
+		if ShopInside.Contains(plot, bounds, root.Position) then
+			shield.MarkInside(player)
+		elseif shield.SeenInside(player) then
+			lowerShield(player, "sorti de sa boutique")
+		end
+	end
+end
+
+-- Remote LoadingFinished (écran de chargement fermé) : lève la protection de l'appelant, une fois, pas trop tôt.
+local function onLoadingFinished(player: Player)
+	local shield = LoadingShield
+	if shield == nil then
+		return
+	end
+	local accepted, why = shield.Signal(player, os.clock())
+	if accepted then
+		showShop(player, "chargement fini")
+	elseif why ~= "NotShielded" then
+		refuse(player, "LoadingFinished", if why == "TooEarly" then "signal trop tôt" else "Player.Presence pas Connected")
+	end
 end
 
 local function step()
@@ -2465,6 +2554,7 @@ local function step()
 		xpcall(sub, warnSubStep)
 	end
 	xpcall(markStep, warnSubStep) -- L-605 : marques (à part, même protection)
+	xpcall(shieldStep, warnSubStep) -- Cantin 18/12 : protection de chargement
 	publishCount += 1
 	if publishCount >= PUBLISH_EVERY then
 		publishCount = 0
@@ -2544,6 +2634,9 @@ local function onPlayerRemoving(player: Player)
 	end
 	robBans[player] = nil
 	marks[player] = nil -- L-605
+	if LoadingShield ~= nil then
+		LoadingShield.Forget(player) -- Cantin 18/12
+	end
 	lastNotice[player] = nil
 	lastRefusal[player] = nil
 end
@@ -2647,6 +2740,21 @@ function PvPService.Init()
 		end)
 		if not wired then
 			log(`StealFloorItem pas branché : {err}`)
+		end
+	end
+	-- Cantin 18/12 (Features.ShopHiddenWhileLoading) : boutique installée pendant la protection, objets cachés tout de suite
+	-- (point d'accroche de DisplayService ; celui d'avant gardé). Remote absent d'un ancien Net/Definitions (bancs) : la
+	-- protection ne tombe qu'au délai ou à une action.
+	if LoadingShield ~= nil then
+		local previousHidden = DisplayService.IsHidden
+		DisplayService.IsHidden = function(player: Player): boolean
+			return LoadingShield.IsShielded(player, os.clock()) == true or previousHidden(player)
+		end
+		local wired, err = pcall(function()
+			Net.Server.LoadingFinished:Connect(onLoadingFinished)
+		end)
+		if not wired then
+			log(`LoadingFinished pas branché : {err}`)
 		end
 	end
 	Players.PlayerAdded:Connect(watchPlayer)

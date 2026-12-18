@@ -86,6 +86,12 @@ local LoadingConfig: LoadingConfig = {
 	-- Attribut du Player posé à la fermeture de l'écran (Skip, fin, MaxWait, écran absent) ; même nom que
 	-- Shared/LoadingGate.Attribute (lu par le tuto et l'écran des gains hors ligne).
 	DoneAttribute = "LoadingDone",
+	-- Cantin 18/12 (Features.ShopHiddenWhileLoading) : à la fermeture, le remote ReplicatedStorage/Remotes/<ShieldRemote> part
+	-- vers le serveur (sa boutique devient visible et volable), au plus tôt ShieldSignalAfter s de jeu (time()) : le serveur
+	-- refuse un signal reçu moins de PvP.LoadingShield.MinSeconds (3) s après l'arrivée. ShieldRemoteWait : attente du remote.
+	ShieldRemote = "LoadingFinished",
+	ShieldSignalAfter = 4,
+	ShieldRemoteWait = 30,
 	ProfileAttribute = "ProfileLoaded", -- posé par DataService (serveur) quand le profil est chargé
 	StepOrder = { "Screen", "Game", "Profile", "Character", "Screens", "Stream", "Assets" },
 	-- Part de la barre de chaque étape (somme 1), V0.

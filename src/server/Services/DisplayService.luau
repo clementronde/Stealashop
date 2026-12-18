@@ -212,6 +212,10 @@
 --   DisplayService.HasAutoCollect(player) -> boolean
 --       true : les plaques se vident toutes seules dans l'argent du joueur à chaque mise à jour (une fois par
 --       seconde), où qu'il soit (source « Auto », sans ligne dans la sortie) ; false par défaut.
+--   DisplayService.IsHidden(player) -> boolean
+--       Cantin 18/12 (Features.ShopHiddenWhileLoading ; branché par PvPService) : lu quand la boutique du joueur s'installe ;
+--       true = dossier DisplayItems hors de la map ; false par défaut. Sans être une accroche :
+--   DisplayService.SetHidden(player, hidden) -> boolean   cache ou montre ses objets exposés (Parent du dossier).
 -- Et, sans être une accroche :
 --   DisplayService.GetGlobalMultiplier(player) -> number
 --       Le M global du joueur, lu tout de suite dans les accroches (bonus compris) : $/s des plaques
@@ -2424,7 +2428,10 @@ local function install(player: Player, plot: Model)
 
 	local folder = Instance.new("Folder")
 	folder.Name = FOLDER_NAME
-	folder.Parent = plot
+	-- Cantin 18/12 (Features.ShopHiddenWhileLoading) : propriétaire encore en chargement, le dossier reste hors de la map
+	-- (rien n'est répliqué) jusqu'à SetHidden(player, false).
+	local okHidden, hidden = pcall(DisplayService.IsHidden, player)
+	folder.Parent = if okHidden and hidden == true then nil else plot
 	views[plot] = { owner = player, folder = folder, visuals = {} }
 
 	local current = accounts[player] or newAccount()
@@ -3441,6 +3448,29 @@ end
 
 function DisplayService.HasAutoCollect(_player: Player): boolean
 	return false
+end
+
+-- Cantin 18/12 (Features.ShopHiddenWhileLoading, PvPService et Services/PvP/LoadingShield) : point d'accroche lu quand la
+-- boutique du joueur s'installe ; true = ses objets exposés (dossier DisplayItems, halos et étiquettes BB_Item compris)
+-- restent hors de la map. Par défaut : visibles, comme avant. Ne doit pas yield.
+function DisplayService.IsHidden(_player: Player): boolean
+	return false
+end
+
+-- Cache (true) ou montre (false) les objets exposés de la boutique du joueur : le dossier DisplayItems quitte la parcelle
+-- (Parent nil : rien n'est répliqué aux clients) ou y revient. Le profil, les revenus, les plaques et le suivi des
+-- présentoirs ne changent pas. true si la boutique est installée. Sans yield.
+function DisplayService.SetHidden(player: Player, hidden: boolean): boolean
+	local plot = PlotService.GetPlot(player)
+	local view = if plot then views[plot] else nil
+	if plot == nil or view == nil or view.owner ~= player then
+		return false
+	end
+	local wanted: Instance? = if hidden then nil else plot
+	if view.folder.Parent ~= wanted then
+		view.folder.Parent = wanted
+	end
+	return true
 end
 
 function DisplayService.Init()

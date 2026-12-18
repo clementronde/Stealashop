@@ -4696,6 +4696,17 @@ local Features = {
 	-- chaque seconde. La cote « 1 IN N » de l'ouverture reste celle de l'objet (Crate.Odds). false = chances fixes, comme avant.
 	CrateLuck = true,
 	CrateLuckDev = true,
+	-- Cantin 18/12 (« tant que la personne n'a pas passé l'étape de chargement, n'est pas arrivée à 100 %, on ne peut pas la
+	-- voler […] à partir du moment où c'est à 100 %, tout apparaît pour tout le monde ») : à l'arrivée d'un joueur, sa boutique
+	-- se charge côté serveur comme avant (profil, objets exposés, revenus) mais reste cachée et intouchable pour les autres :
+	-- objets exposés et leurs étiquettes hors de la map (DisplayService.SetHidden), porte non cassable, aucune prise (PvPService,
+	-- message « This player is still loading! »). Tout apparaît en même temps pour tout le monde au signal de fin de l'écran de
+	-- chargement (remote LoadingFinished : une seule fois, pas avant PvP.LoadingShield.MinSeconds s, Player.Presence Connected),
+	-- au plus tard PvP.LoadingShield.MaxSeconds (60) s après l'arrivée, ou tout de suite à une action de jeu du joueur (coup
+	-- sur une vitre, prise d'un objet, sortie de sa boutique). Revenus et reste du jeu du propriétaire inchangés. Lu à chaque
+	-- appel (Services/PvP/LoadingShield). false = comme avant.
+	ShopHiddenWhileLoading = true,
+	ShopHiddenWhileLoadingDev = true,
 }
 
 export type Features = typeof(Features)
