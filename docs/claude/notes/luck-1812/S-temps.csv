@@ -1,0 +1,71 @@
+cas;zone;premier_braquage_Q1_s;mediane_s;Q3_s;mediane_lisible;revenu_median_a_l_arrivee;objectif_s
+Ancien = publie sans competence;2;455;478;507;8 min;122;540
+Ancien = publie sans competence;3;1839;2113;2591;35 min;17845;2460
+Ancien = publie sans competence;4;5447;5847;6341;1 h 37;2.10592e+06;6660
+Ancien = publie sans competence;5;18978;21645;24377;6 h 01;6.08968e+08;23640
+Ancien = publie sans competence;6;59447;70986;83583;19 h 43;5.40833e+11;81060
+Publie, competence, 0/4 toujours;2;455;470;489;8 min;58;540
+Publie, competence, 0/4 toujours;3;1881;2555;2756;43 min;11903;2460
+Publie, competence, 0/4 toujours;4;6044;6682;7841;1 h 51;661176;6660
+Publie, competence, 0/4 toujours;5;21808;26448;29774;7 h 21;2.92413e+08;23640
+Publie, competence, 0/4 toujours;6;83760;94890;105366;26 h 21;3.43804e+11;81060
+Publie, competence, hyp. niveau 1;2;455;467;493;8 min;91;540
+Publie, competence, hyp. niveau 1;3;1842;2479;2761;41 min;12648;2460
+Publie, competence, hyp. niveau 1;4;5595;6082;6884;1 h 41;988338;6660
+Publie, competence, hyp. niveau 1;5;20000;24045;28369;6 h 41;3.4528e+08;23640
+Publie, competence, hyp. niveau 1;6;72661;81695;97296;22 h 42;4.46757e+11;81060
+Publie, competence, hyp. niveau 5;2;436;471;502;8 min;116;540
+Publie, competence, hyp. niveau 5;3;1839;2138;2669;36 min;16480;2460
+Publie, competence, hyp. niveau 5;4;5511;6114;6887;1 h 42;1.64854e+06;6660
+Publie, competence, hyp. niveau 5;5;19851;23318;27045;6 h 29;4.63396e+08;23640
+Publie, competence, hyp. niveau 5;6;65234;78066;91847;21 h 41;4.98433e+11;81060
+P1 Douce, sans competence (0/4);2;441;467;489;8 min;78;540
+P1 Douce, sans competence (0/4);3;1839;2183;2761;36 min;15017;2460
+P1 Douce, sans competence (0/4);4;5547;6047;6647;1 h 41;1.27594e+06;6660
+P1 Douce, sans competence (0/4);5;19113;21684;24648;6 h 01;4.28044e+08;23640
+P1 Douce, sans competence (0/4);6;59502;70296;89448;19 h 32;4.54333e+11;81060
+P1 Douce, hyp. niveau 1;2;436;475;494;8 min;172;540
+P1 Douce, hyp. niveau 1;3;1839;2439;2740;41 min;17405;2460
+P1 Douce, hyp. niveau 1;4;5749;6075;6972;1 h 41;1.42208e+06;6660
+P1 Douce, hyp. niveau 1;5;19361;22248;27045;6 h 11;5.74299e+08;23640
+P1 Douce, hyp. niveau 1;6;63816;75132;86453;20 h 52;5.02582e+11;81060
+P2 Moyenne, sans competence (0/4);2;455;472;489;8 min;76;540
+P2 Moyenne, sans competence (0/4);3;1880;2516;2776;42 min;13243;2460
+P2 Moyenne, sans competence (0/4);4;5689;6276;6921;1 h 45;1.02545e+06;6660
+P2 Moyenne, sans competence (0/4);5;19897;23445;27045;6 h 31;3.95375e+08;23640
+P2 Moyenne, sans competence (0/4);6;64890;83751;97296;23 h 16;4.02648e+11;81060
+P2 Moyenne, hyp. niveau 1;2;438;475;494;8 min;132;540
+P2 Moyenne, hyp. niveau 1;3;1842;2439;2741;41 min;16550;2460
+P2 Moyenne, hyp. niveau 1;4;5709;6177;7003;1 h 43;1.01534e+06;6660
+P2 Moyenne, hyp. niveau 1;5;19851;22845;27051;6 h 21;5.03005e+08;23640
+P2 Moyenne, hyp. niveau 1;6;64890;78363;89169;21 h 46;4.6969e+11;81060
+P2 Moyenne, hyp. niveau 5;2;448;475;493;8 min;114;540
+P2 Moyenne, hyp. niveau 5;3;1842;2159;2742;36 min;15933;2460
+P2 Moyenne, hyp. niveau 5;4;5481;6047;7032;1 h 41;1.10309e+06;6660
+P2 Moyenne, hyp. niveau 5;5;18978;21651;25411;6 h 01;4.65938e+08;23640
+P2 Moyenne, hyp. niveau 5;6;68501;77715;84826;21 h 35;5.36837e+11;81060
+P3 Par caracteristique, sans competence (0/4);2;447;467;488;8 min;77;540
+P3 Par caracteristique, sans competence (0/4);3;1842;2513;2774;42 min;13434;2460
+P3 Par caracteristique, sans competence (0/4);4;5546;6093;7040;1 h 42;1.18201e+06;6660
+P3 Par caracteristique, sans competence (0/4);5;19251;21811;25845;6 h 04;4.20066e+08;23640
+P3 Par caracteristique, sans competence (0/4);6;64847;78360;94884;21 h 46;4.54897e+11;81060
+P3 Par caracteristique, hyp. niveau 1;2;435;475;495;8 min;199;540
+P3 Par caracteristique, hyp. niveau 1;3;1840;2439;2710;41 min;16897;2460
+P3 Par caracteristique, hyp. niveau 1;4;5599;6085;7062;1 h 41;1.39574e+06;6660
+P3 Par caracteristique, hyp. niveau 1;5;19374;21690;27045;6 h 01;4.71264e+08;23640
+P3 Par caracteristique, hyp. niveau 1;6;65035;75693;89157;21 h 02;4.97279e+11;81060
+Forte, sans competence (0/4);2;455;470;490;8 min;63;540
+Forte, sans competence (0/4);3;1990;2744;2781;46 min;10311;2460
+Forte, sans competence (0/4);4;6041;6641;7364;1 h 51;594121;6660
+Forte, sans competence (0/4);5;21684;25848;28926;7 h 11;3.08995e+08;23640
+Forte, sans competence (0/4);6;75647;94560;113447;26 h 16;3.52131e+11;81060
+Forte, hyp. niveau 1;2;446;475;507;8 min;132;540
+Forte, hyp. niveau 1;3;1843;2443;2745;41 min;15308;2460
+Forte, hyp. niveau 1;4;5741;6286;7241;1 h 45;911546;6660
+Forte, hyp. niveau 1;5;20059;24374;27091;6 h 46;3.74392e+08;23640
+Forte, hyp. niveau 1;6;68067;81090;97290;22 h 31;4.4796e+11;81060
+Propositions, 4/4 toujours;2;450;469;489;8 min;96;540
+Propositions, 4/4 toujours;3;1506;2142;2747;36 min;16850;2460
+Propositions, 4/4 toujours;4;5482;6041;6641;1 h 41;1.49115e+06;6660
+Propositions, 4/4 toujours;5;18981;21512;24378;5 h 59;5.20018e+08;23640
+Propositions, 4/4 toujours;6;53160;66070;83766;18 h 21;5.28815e+11;81060
