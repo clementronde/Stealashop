@@ -50,6 +50,8 @@ end
 local ItemOdds: any = optional(Shared, "ItemOdds")
 local Weight: any = optional(Config, "Weight")
 local HideShelves: any = optional(script.Parent, "HideShelves")
+-- Perf phase 2 (18/12) : Unbox_Open chargée une fois par Animator du perso puis rejouée (Features.AnimTrackCache).
+local TrackCache: any = optional(Shared:WaitForChild("Anim"), "TrackCache")
 
 local New = UnboxConfig.New
 local Vfx = UnboxConfig.RevealVfx
@@ -1126,7 +1128,10 @@ function Chest.Begin(ctx: Context): (State?, string?)
 			local folder = findIn(assets(), { "Animations", "Player" })
 			local animation = if folder then folder:FindFirstChild(New.OpenSequence.Action.Anim) else nil
 			if animator and animation and animation:IsA("Animation") then
-				local okTrack, track = pcall(function(): AnimationTrack
+				local okTrack, track = pcall(function(): AnimationTrack?
+					if TrackCache then
+						return TrackCache.Load(animator, animation)
+					end
 					return animator:LoadAnimation(animation)
 				end)
 				if okTrack and track then

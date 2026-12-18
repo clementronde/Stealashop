@@ -16,6 +16,11 @@
 -- tirée de la position de l'objet, donc stable pour un objet qui ne bouge pas et différente d'une copie à l'autre. Aucune
 -- durée ni courbe neuve : seul le point de départ dans la boucle de Clément change. Coupé : départ à 0, comme avant.
 --
+-- Perf phase 2 (Cantin 18/12, Features.AnimTrackCache / AnimTrackCacheDev) : la boucle est chargée une seule fois par
+-- Animator (Shared/Anim/TrackCache) puis rejouée à chaque retour près de la caméra ; arrêtée sans être détruite ; ses
+-- pistes sont libérées quand l'objet n'est plus suivi (détruit, remplacé, tag retiré). Coupé : chargée à chaque retour et
+-- détruite à chaque arrêt, comme avant.
+--
 -- API (client) :
 --   ItemLoopController.GetStats() -> { Tracked: number, Playing: number }   pour les tests
 --   ItemLoopController.PhaseOf(position: Vector3) -> number                  phase 0 <= p < 1 (pour les tests)
@@ -28,6 +33,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemIdle = require(Shared:WaitForChild("Config"):WaitForChild("ItemIdle"))
 local Animations = require(Shared:WaitForChild("Contract"):WaitForChild("Animations"))
 local Features = require(Shared:WaitForChild("Config"):WaitForChild("Features")) :: any
+local TrackCache = require(Shared:WaitForChild("Anim"):WaitForChild("TrackCache"))
 
 local TAGS = { "DisplayItem", "CarriedItem" } -- posés par DisplayService, CarryService et HeldItemService (mêmes noms)
 local FOLDER: string = Animations.FolderName
@@ -91,7 +97,9 @@ local function stop(entry: Entry)
 		local active: AnimationTrack = current
 		pcall(function()
 			active:Stop(FADE)
-			active:Destroy()
+			if not TrackCache.Enabled() then
+				active:Destroy()
+			end
 		end)
 	end
 end
@@ -100,19 +108,18 @@ local function play(entry: Entry)
 	if entry.track ~= nil then
 		return
 	end
-	local ok, loaded = pcall(function(): AnimationTrack
-		return entry.animator:LoadAnimation(entry.animation)
-	end)
-	if not ok then
+	local found = TrackCache.Load(entry.animator, entry.animation)
+	if found == nil then
 		return
 	end
+	local loaded: AnimationTrack = found
 	loaded.Looped = true
 	loaded:Play(FADE)
 	entry.track = loaded
 	if phaseOn() then
 		local phase = ItemLoopController.PhaseOf(entry.model:GetPivot().Position)
 		local function apply()
-			if loaded.Length > 0 and entry.track == loaded then
+			if loaded.Length > 0 and rawequal(entry.track, loaded) then
 				loaded.TimePosition = phase * loaded.Length
 			end
 		end
@@ -136,6 +143,7 @@ local function untrack(model: Instance)
 	if entry then
 		entries[model :: Model] = nil
 		stop(entry)
+		TrackCache.Release(entry.animator)
 	end
 end
 

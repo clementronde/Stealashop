@@ -1090,7 +1090,12 @@ local function giftCelebrate()
 		local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 		local animator = if humanoid then humanoid:FindFirstChildOfClass("Animator") else nil
 		if animation and animator then
-			animator:LoadAnimation(animation):Play()
+			-- Perf phase 2 (18/12) : chargée une fois par Animator du perso puis rejouée (Features.AnimTrackCache).
+			local TrackCache = require(Shared:WaitForChild("Anim"):WaitForChild("TrackCache")) :: any
+			local track = TrackCache.Load(animator, animation)
+			if track then
+				track:Play()
+			end
 		end
 	end)
 	if not ok then

@@ -110,6 +110,16 @@ local List: { RemoteDef } = {
 		Jitter = 0.5,
 	},
 	{
+		-- Perf phase 2 (Cantin 18/12), TEMPORAIRE : résumé texte du diagnostic client (PerfDiagController), DEV et Studio
+		-- seulement (Features.PerfDiag / PerfDiagDev) ; PerfDiagService l'imprime dans la sortie du serveur, rien d'autre.
+		-- Le client envoie au plus un résumé toutes les 10 s (et un à la fin d'une poursuite).
+		Name = "PerfDiagReport",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { { Name = "text", Kind = "string", Max = 900 } },
+		RatePerSecond = 1,
+	},
+	{
 		Name = "GrabItem",
 		Direction = "ClientToServer",
 		Reliable = true,

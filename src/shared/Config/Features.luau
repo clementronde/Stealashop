@@ -4849,6 +4849,18 @@ local Features = {
 	StealReturnChevrons = true,
 	-- L-959 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	StealReturnChevronsDev = true,
+	-- Perf phase 2 (Cantin, 18/12) : chaque animation est chargée une seule fois par Animator puis rejouée (Shared/Anim/
+	-- TrackCache) dans ItemLoopController, Reveal/Chest et RewardsController ; pistes libérées quand l'Animator quitte le
+	-- jeu (objet détruit ou remplacé, réapparition). false = comme avant (un LoadAnimation à chaque lecture).
+	AnimTrackCache = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AnimTrackCacheDev = true,
+	-- Perf phase 2 (Cantin, 18/12) : diagnostic temporaire des pauses de streaming (Player.GameplayPaused), temps d'image,
+	-- objet porté, poursuite, corrections de l'antitriche et Heartbeat serveur (PerfDiagController + PerfDiagService) ;
+	-- résumé agrégé envoyé au plus toutes les 10 s, une ligne [PerfDiag] dans la sortie du serveur. Jamais en PROD.
+	PerfDiag = false,
+	-- Allumé dans le jeu DEV (et TEST, LAB) et dans Studio seulement.
+	PerfDiagDev = true,
 }
 
 export type Features = typeof(Features)
