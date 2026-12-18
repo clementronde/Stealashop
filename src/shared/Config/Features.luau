@@ -4717,6 +4717,14 @@ local Features = {
 	-- Config/Monetization). Banc : tools/ironix/bancs/oddsconform-banc. false = comme avant.
 	OddsConform = true,
 	OddsConformDev = true,
+	-- Cantin 18/12 (Play DEV : « dans les odds, avant et après, c'est toujours la même chose… il faut que tu mettes réellement
+	-- les stats, avant la luck et après la luck ») : la vue des chances d'une offre de chance (×3 Luck, ×2 Luck permanent,
+	-- Server Luck) montre SANS ce boost puis AVEC ce boost (Shared/ChanceDetails.ForOffer, en-têtes « WITHOUT » / « WITH » de
+	-- RobuxShop/ChanceView), même quand le joueur l'a déjà : tout le reste identique (Server Luck, crochetage, événements) ;
+	-- Server Luck : sans aucune Server Luck, puis avec ce facteur. Chaque colonne = le tirage du serveur pour ces bonus. Aucune
+	-- règle de tirage changée. Banc : tools/ironix/bancs/oddsconform-banc. false = maintenant / après l'achat, comme avant.
+	OddsWithoutWith = true,
+	OddsWithoutWithDev = true,
 	-- Cantin 18/12 (refonte de la Luck, proposition P3 ; étude docs/claude/notes/luck-1812/SYNTHESE.md ; Shared/LuckP3,
 	-- Config/LuckP3) : Luck déterministe des colis de rayon de magasin PNJ, sans ×N tiré au hasard. Luck d'une ouverture =
 	-- coefficient du crochetage (rareté 60 à 100 %, poids 80 à 100 %, mutations 36 à 100 % selon les réussites ; sans la

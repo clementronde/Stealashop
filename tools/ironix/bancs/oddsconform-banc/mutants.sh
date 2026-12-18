@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Mutants du banc oddsconform (copie temporaire de src, jamais le dépôt) : chaque mutant doit faire rougir la variante « on ».
+# Mutants du banc oddsconform (copie temporaire de src, jamais le dépôt) : chaque mutant doit faire rougir la variante « on » ou « ancien » (OddsWithoutWith coupé : chemin d'avant).
 #   bash mutants.sh [racine du dépôt]
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
 D="shared/ChanceDetails.luau"
-names=("vue-sans-crochetage" "sans-recalage" "double-luck-sans-gamepass" "defaut-4-sur-4" "competence-ignoree" "pas-de-vue-double-luck" "mutations-sans-server-luck" "mutations-sans-plafond")
-files=("$D" "$D" "$D" "$D" "$D" "$D" "$D" "$D")
+names=("vue-sans-crochetage" "sans-recalage" "double-luck-sans-gamepass" "defaut-4-sur-4" "competence-ignoree" "pas-de-vue-double-luck" "mutations-sans-server-luck" "mutations-sans-plafond" "sansavec-gauche-actuelle" "sansavec-dose-gardee" "sansavec-pass-garde")
+files=("$D" "$D" "$D" "$D" "$D" "$D" "$D" "$D" "$D" "$D" "$D")
 froms=(
 	'luck = ChanceDetails.PickDrawLuck(luck, parts.Picks)'
 	'local okDraw, drawn = pcall(recal.DrawLuck, base, luck)'
@@ -18,6 +18,9 @@ froms=(
 	'if key == "Luck3" or (key == "DoubleLuck" and ChanceDetails.ConformOn()) then'
 	'local value = OpenLuck.Bought({ Server = p.Server })'
 	'local total = math.max(boosted, 100)'
+	'base, after = without, with'
+	'without.Dose = nil'
+	'without.Pass = nil'
 )
 tos=(
 	'luck = luck'
@@ -29,6 +32,9 @@ tos=(
 	'if key == "Luck3" then'
 	'local value = 1'
 	'local total = 100'
+	'after = with'
+	'without.Dose = base.Dose'
+	'without.Pass = base.Pass'
 )
 bad=0
 for i in "${!names[@]}"; do
@@ -38,7 +44,7 @@ for i in "${!names[@]}"; do
 	if [ $? -ne 0 ]; then
 		echo "  mutant ${names[$i]} : remplacement introuvable"
 		bad=$((bad + 1))
-	elif VARIANTES="on" bash "$H/run.sh" "$TMP" >"$TMP/out.txt" 2>&1; then
+	elif VARIANTES="on ancien" bash "$H/run.sh" "$TMP" >"$TMP/out.txt" 2>&1; then
 		echo "  mutant ${names[$i]} : VERT (le banc ne le voit pas)"
 		bad=$((bad + 1))
 	else
