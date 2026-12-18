@@ -4833,6 +4833,13 @@ local Features = {
 	WeeklyRobuxBoard = true,
 	-- Cantin 18/12 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev).
 	WeeklyRobuxBoardDev = true,
+	-- L-851 (Clément 18/12, jeu publié) : 1) bulle du repli (écran construit par le code) en largeur fixe 224 ou 280 px, trois
+	-- lignes pour l'effet, une pour le titre et une pour le temps (plus de « LUC », « ×3 ») ; 2) l'écran de Clément
+	-- UI_EventPills_F2R remplace le repli dès qu'il arrive dans PlayerGui (au premier boost, souvent avant la copie de
+	-- StarterGui, le repli restait jusqu'au bout). EventPillsController ; false : comme avant.
+	EventPillsFix851 = true,
+	-- L-851 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	EventPillsFix851Dev = true,
 }
 
 export type Features = typeof(Features)

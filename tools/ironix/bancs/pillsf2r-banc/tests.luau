@@ -291,7 +291,7 @@ local function newWorld(opts)
 	end
 	local fakes = {
 		Monetization = { ServerLuck = { Enabled = true, Attribute = "ServerLuck", EndsAtAttribute = "ServerLuckEndsAt", Banner = { Title = "SERVER LUCK %s", Effect = "Rarer boxes for everyone" } } },
-		Features = { EventPillsV4 = opts.v4 == true, EventPillsV4Dev = opts.v4dev == true, EventPillsF2R = opts.f2r == true, EventPillsF2RDev = opts.f2rdev == true, ArmoredVanBanner = true },
+		Features = { EventPillsV4 = opts.v4 == true, EventPillsV4Dev = opts.v4dev == true, EventPillsF2R = opts.f2r == true, EventPillsF2RDev = opts.f2rdev == true, EventPillsFix851 = opts.fix == true, EventPillsFix851Dev = opts.fixdev == true, ArmoredVanBanner = true },
 		ProductIds = { IsDev = opts.isDev == true },
 		ArmoredVan = { StateAttribute = "VanState", EndsAtAttribute = "VanEndsAt", Banner = { Soon = { Title = "ARMORED VAN", Effect = "Heist soon" } } },
 	}
@@ -544,6 +544,55 @@ for _, case in {
 	local g = gui(w)
 	check(case.label .. " : l'écran du code, comme avant (Ribbon liste, taille 40, couleur de l'événement)", g ~= nil and rawget(g, "tracked") ~= true and g:FindFirstChild("Ribbon").ClassName == "Frame" and ribbonLabels(w)[1] ~= nil and ribbonLabels(w)[1].TextSize == 40 and ribbonLabels(w)[1].TextColor3.hex == "#5CFF4A")
 	check(case.label .. " : écran de Clément intact et éteint", w.playerGui:FindFirstChild("UI_EventPills_F2R").Enabled == false)
+end
+
+
+---------------------------------------------------------------- L-851 (18/12) : écran de Clément arrivé APRÈS le premier boost
+-- En ligne, le premier boost arrive avant la copie de StarterGui dans PlayerGui : le repli était gardé toute la partie.
+for _, case in {
+	{ label = "fix851 allumé (Dev en DEV)", opts = { v4dev = true, f2rdev = true, isDev = true, fixdev = true }, upgrade = true },
+	{ label = "fix851 allumé (PROD)", opts = { v4 = true, f2r = true, isDev = false, fix = true }, upgrade = true },
+	{ label = "fix851 coupé", opts = { v4dev = true, f2rdev = true, isDev = true }, upgrade = false },
+	{ label = "fix851 coupé en PROD (Dev seul allumé)", opts = { v4 = true, f2r = true, isDev = false, fixdev = true }, upgrade = false },
+} do
+	CLOCK.t = 1000000
+	local w = newWorld(case.opts)
+	w.Pills.Start()
+	abuse(w, "Luck", 3, 5)
+	local first = gui(w)
+	check(case.label .. " : sans écran de Clément, le repli", first ~= nil and rawget(first, "tracked") ~= true)
+	-- bulle du repli : largeur fixe (PC sans EventPillsV4Finish : 280 px, texte 22), hauteur automatique
+	local fb = pillFrames(w)[1]
+	local fbBubble = fb and fb:FindFirstChild("Bubble")
+	local fbLine = fbBubble and fbBubble:FindFirstChild("BubbleLine")
+	local fbName = fbBubble and fbBubble:FindFirstChild("BubbleName")
+	if case.upgrade then
+		check(case.label .. " : bulle du repli 280 px de large, hauteur automatique (Y)", fbBubble and fbBubble.Size.ox == 280 and fbBubble.Size.sx == 0 and fbBubble.AutomaticSize == "Enum.AutomaticSize.Y", fbBubble and fbBubble.Size.ox)
+		check(case.label .. " : effet sur 3 lignes (70 px), titre sur 1 (26 px), pleine largeur, texte ajusté (10 à 22)", fbLine and fbLine.Size.sx == 1 and fbLine.Size.oy == 70 and fbName.Size.oy == 26 and fbLine.AutomaticSize == "Enum.AutomaticSize.None" and fbLine.TextScaled == true and fbLine:FindFirstChild("UITextSizeConstraint") ~= nil and fbLine:FindFirstChild("UITextSizeConstraint").MinTextSize == 10 and fbLine:FindFirstChild("UITextSizeConstraint").MaxTextSize == 22, fbLine and fbLine.Size.oy)
+	else
+		check(case.label .. " : bulle du repli comme avant (0 × 0, AutomaticSize XY)", fbBubble and fbBubble.Size.ox == 0 and fbBubble.AutomaticSize == "Enum.AutomaticSize.XY" and fbLine.AutomaticSize == "Enum.AutomaticSize.XY" and fbLine.TextScaled ~= true)
+	end
+	advance(11) -- le ruban du repli est passé
+	f2rScreen(w) -- copie de StarterGui, après coup
+	advance(0.3)
+	local g = gui(w)
+	local count = 0
+	for _, c in w.playerGui.kids do
+		if c.Name == "UI_EventPills" then
+			count += 1
+		end
+	end
+	if case.upgrade then
+		check(case.label .. " : l'écran de Clément remplace le repli (clone), un seul écran", g ~= nil and g ~= first and rawget(g, "tracked") == true and count == 1 and first.Parent == nil, count)
+		local frames = pillFrames(w)
+		check(case.label .. " : la pastille est celle de Clément, ×3, bulle de la maquette", #frames == 1 and rawget(frames[1], "tracked") == true and frames[1]:FindFirstChild("FactorLabel").Text == "×3" and frames[1]:FindFirstChild("Bubble").Size.sx == 4.7, #frames)
+		check(case.label .. " : pas de ruban rejoué au changement d'écran", #ribbonLabels(w) == 0 and #w.Pills.GetState().Ribbons == 0)
+		local bubble = frames[1] and frames[1]:FindFirstChild("Bubble")
+		frames[1]:FindFirstChild("Hit").MouseEnter:Fire()
+		check(case.label .. " : survol, bulle de Clément avec « LUCK » entier", bubble and bubble.Visible == true and textOf(bubble, "BubbleName") == "LUCK")
+	else
+		check(case.label .. " : le repli reste, comme avant", g == first and count == 1)
+	end
 end
 
 print(`banc pillsf2r : {checks} vérification(s), {fails} échec(s)`)
