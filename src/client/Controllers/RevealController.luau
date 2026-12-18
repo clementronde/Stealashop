@@ -2405,9 +2405,12 @@ local function v22Land(scene: Scene)
 	end
 	local camera = Workspace.CurrentCamera
 	local from = scene.blendFrom
-	if scene.hostFix and scene.cameraTaken and camera and from then
+	local easing = scene.v22 ~= nil and scene.v22.easeOut == true
+	if scene.hostFix and scene.cameraTaken and camera and from and not easing then
 		-- Lot A, F-011 : seul écrivain de la place de la caméra en fin de film (le film ne rend que le champ de vision) ;
 		-- type et sujet dans la même image (finish → giveCamera). Coupe sèche d'aujourd'hui (retour doux : choix de Clément).
+		-- Cantin 18/12 (Features.FilmEaseWalls, film V29 fini normalement : easing) : le retour en fondu de
+		-- ShelfOpen/FilmEaseWalls tient l'image et rend à la caméra du jeu celle d'avant le film, ici rien n'est écrit.
 		pcall(function()
 			camera.CFrame = from
 		end)
@@ -2894,6 +2897,8 @@ local function beginV29Pick(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		Zone = if type(zone) == "number" then zone else nil,
 		Folder = fxFolder(),
 		Reduced = reducedMotion(),
+		Store = store, -- Cantin 18/12 (FilmEaseWalls) : murs entre la caméra et le colis cachés en local
+		Exclude = { shelfBox, localPlayer.Character } :: { any },
 	})
 	if not okStart or state == nil then
 		giveCamera(scene)
@@ -2938,6 +2943,9 @@ local function begin(payload: Payload)
 			end
 		end
 		endReturn() -- f70c4 : un retour au jeu encore en cours finit d'un coup (caméra du jeu rendue avant d'être reprise)
+		if CinemaV29Scene then
+			pcall(CinemaV29Scene.EndEase) -- Cantin 18/12 (FilmEaseWalls) : de même pour le retour en fondu du film V29
+		end
 	end
 	local store = findStore(payload.ShopId)
 	local slot = Logic.slotAttachment(payload.SlotName)

@@ -41,6 +41,10 @@
 -- Film impossible (Options → nil et la raison) : RevealController joue la v22b avec le même résultat.
 -- Une lecture : Start pose la première image tout de suite puis avance à chaque RenderStepped (temps écoulé depuis le
 -- départ) ; Stop ferme tout de suite (caméra, champ de vision, écran et scène rendus par le film, idempotent).
+-- Cantin 18/12 (Features.FilmEaseWalls / FilmEaseWallsDev, ShelfOpen/FilmEaseWalls) : après chaque image du crochetage V29
+-- et du film, l'image montrée glisse en 0,35 s de la caméra du joueur vers celle du film (pas après un crochetage : même
+-- plan) ; à la fin normale du film, retour en fondu vers la caméra du jeu (state.easeOut) ; murs entre la caméra et le
+-- colis ou l'objet cachés en local, rendus à la fin, à l'annulation ou à la fin du retour. Le film avance à son heure.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -79,6 +83,17 @@ end
 local HideShelves: any = (function(): any
 	local folder = script.Parent.Parent:FindFirstChild("Reveal")
 	local module = if folder then folder:FindFirstChild("HideShelves") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+-- ShelfOpen/FilmEaseWalls (module voisin, Features.FilmEaseWalls / FilmEaseWallsDev, Cantin 18/12) : fondus d'entrée et
+-- de sortie, murs cachés entre la caméra et ce qu'elle filme ; absent (arbre d'un banc) : nil, comme avant.
+local FilmEaseWalls: any = (function(): any
+	local module = script.Parent:FindFirstChild("FilmEaseWalls")
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil
 	end
@@ -127,6 +142,29 @@ end
 -- petite et à droite au clavier (CadranPC, LockpickController). Coupé : le V29 d'avant (dossier V29Avant), exactement.
 function CinemaV29Scene.QteEnabled(): boolean
 	return featureOn("UnboxV29") and featureOn("UnboxV29Qte")
+end
+
+-- Cantin 18/12 (Features.FilmEaseWalls / FilmEaseWallsDev, lu au départ de chaque crochetage et de chaque film) : fondus
+-- et murs de ShelfOpen/FilmEaseWalls. Coupé (ou module absent) : coupes sèches et murs visibles, comme avant.
+local function easeOn(): boolean
+	if FilmEaseWalls == nil then
+		return false
+	end
+	local ok, on = pcall(FilmEaseWalls.Enabled)
+	return ok and on == true
+end
+
+-- Point que la caméra `cf` filme : sur son axe, à la profondeur de `anchor` (le colis, l'objet).
+local function aimOf(cf: CFrame, anchor: Vector3): Vector3
+	local look = cf.LookVector
+	return cf.Position + look * math.max((anchor - cf.Position):Dot(look), 0.5)
+end
+
+-- Un retour en fondu encore en cours finit tout de suite (nouvelle ouverture : RevealController.begin).
+function CinemaV29Scene.EndEase()
+	if FilmEaseWalls ~= nil then
+		pcall(FilmEaseWalls.Cancel)
+	end
 end
 
 -- Réglage SOUND EFFECTS du joueur (attribut du Player, de 0 à 1) ; absent ou illisible : 1.
@@ -419,8 +457,32 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 			end
 		end)
 	end
+	-- Cantin 18/12 (FilmEaseWalls) : murs entre la caméra montrée et le colis, puis l'objet ; les meubles restent à
+	-- Reveal/HideShelves (sa règle), jamais pris par cette séance.
+	local ease = easeOn()
+	local middle = foot + Vector3.new(0, 1.2, 0)
+	local walls: any = nil
+	if ease then
+		local exclude: { Instance? } = { input.Folder }
+		local given = input.Exclude
+		if given ~= nil then
+			for _, inst in given do
+				table.insert(exclude, inst)
+			end
+		end
+		walls = FilmEaseWalls.Walls({
+			store = input.Store,
+			exclude = exclude,
+			skip = function(part: BasePart): boolean
+				local session = hide
+				return session ~= nil and HideShelves ~= nil and HideShelves.Resolve(session, part) ~= nil
+			end,
+		})
+	end
 	local function onPose(sample: any)
 		dress(sample)
+		local k = if type(sample) == "table" and type(sample.k) == "number" then sample.k else 1
+		middle = foot + Vector3.new(0, math.max(1.2, winnerHeight * k * 0.5), 0)
 		local store = input.Store
 		if HideShelves == nil or store == nil or hideFailed then
 			return
@@ -435,8 +497,6 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 				hide = HideShelves.New({ store = store, floorY = foot.Y, keep = { foot }, exclude = input.Exclude or {} })
 			end
 			if hide ~= nil then
-				local k = if type(sample) == "table" and type(sample.k) == "number" then sample.k else 1
-				local middle = foot + Vector3.new(0, math.max(1.2, winnerHeight * k * 0.5), 0)
 				HideShelves.Claim(hide, from, { foot + Vector3.new(0, 1.2, 0), middle })
 			end
 		end)
@@ -454,6 +514,9 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		hide = nil
 		if session ~= nil then
 			pcall(HideShelves.Release, session)
+		end
+		if walls ~= nil and not walls.keep then
+			FilmEaseWalls.Release(walls) -- fin, arrêt ou erreur ; fin normale : rendus à la fin du retour en fondu
 		end
 	end
 	local view = {
@@ -485,6 +548,23 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		result = result,
 		maxSeconds = session.duration + CinemaV29Scene.Margin,
 		qte = qte,
+		-- Cantin 18/12 (FilmEaseWalls) : fondus et murs ; handed : le film suit le crochetage V29 (même plan, sans fondu
+		-- d'entrée) ; aims : ce que la caméra `cf` filme (le colis, puis le milieu de l'objet).
+		ease = ease,
+		walls = walls,
+		handed = qte and input.Crate ~= nil,
+		aims = function(cf: CFrame): { Vector3 }
+			return { aimOf(cf, foot + Vector3.new(0, 1.5, 0)), foot + Vector3.new(0, 1.2, 0), middle }
+		end,
+		-- Meubles et décor que Reveal/HideShelves tient en ce moment (toutes ouvertures) : jamais pris par les murs.
+		shelves = function(): { Instance }?
+			local session = hide
+			if session == nil or HideShelves == nil then
+				return nil
+			end
+			local ok, list = pcall(HideShelves.Look, session, foot, {}, 0)
+			return if ok and type(list) == "table" then list else nil
+		end,
 	}, nil
 end
 
@@ -536,6 +616,8 @@ export type PickInput = {
 	Zone: number?, -- zone des objets préchargés (attribut Zone du magasin)
 	Folder: Instance,
 	Reduced: boolean?,
+	Store: Instance?, -- Cantin 18/12 (FilmEaseWalls) : le magasin de l'ouverture (ses murs testés même sans CanQuery)
+	Exclude: { Instance? }?, -- jamais cachés par les murs (colis du rayon, perso)
 }
 -- fini : le crochetage a rendu la main (fermé ou en erreur) ; ratio : taille du colis (1 à 1,32) ; hits et luck : la
 -- dernière paire confirmée (RevealPick), luck à l'échelle de la zone (celle du compteur de Reveal/Unbox).
@@ -597,6 +679,21 @@ function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
 	end
 	local connection: RBXScriptConnection? = nil
 	local state: PickState
+	-- Cantin 18/12 (FilmEaseWalls) : entrée en fondu depuis la caméra du joueur ; murs entre la caméra et le colis en l'air.
+	local entry: any = nil
+	local walls: any = nil
+	if easeOn() then
+		entry = FilmEaseWalls.In(camera)
+		local exclude: { Instance? } = { input.Folder }
+		local given = input.Exclude
+		if given ~= nil then
+			for _, inst in given do
+				table.insert(exclude, inst)
+			end
+		end
+		walls = FilmEaseWalls.Walls({ store = input.Store, exclude = exclude })
+	end
+	local crateAt = input.Base.Position + Vector3.new(0, 2, 0)
 	local function close()
 		if state.fini then
 			return
@@ -609,6 +706,9 @@ function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
 		local ok, err = pcall(session.close)
 		if not ok then
 			warn(`[CinemaV29] sortie du crochetage incomplète : {tostring(err)}`)
+		end
+		if walls ~= nil then
+			FilmEaseWalls.Release(walls) -- passage au film (qui reprend ses murs dans la même image), annulation, fin
 		end
 	end
 	state = ({
@@ -631,13 +731,22 @@ function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
 			close()
 			return
 		end
-		local ok, value = pcall(session.step, math.max(os.clock() - epoch, 0), state.hits, state.luck)
+		local elapsed = math.max(os.clock() - epoch, 0)
+		local ok, value = pcall(session.step, elapsed, state.hits, state.luck)
 		if not ok then
 			state.erreur = tostring(value)
 			warn(`[CinemaV29] crochetage arrêté : {state.erreur}`)
 			close()
+			return
 		elseif type(value) == "number" then
 			state.ratio = value
+		end
+		local shot = camera.CFrame
+		if entry ~= nil then
+			pcall(FilmEaseWalls.ApplyIn, entry, camera, elapsed)
+		end
+		if walls ~= nil then
+			pcall(FilmEaseWalls.Clear, walls, camera.CFrame.Position, { aimOf(shot, crateAt), crateAt })
 		end
 	end
 	frame()
@@ -665,14 +774,20 @@ end
 
 -- Lecture ------------------------------------------------------------------------------------------------------------
 
--- fini : le film a rendu la main (fini, arrêté ou en erreur) ; v29 : marque de ce film pour RevealController.
-export type State = { fini: boolean, erreur: string?, arrete: boolean, v29: boolean, duree: number, fermer: () -> () }
+-- fini : le film a rendu la main (fini, arrêté ou en erreur) ; v29 : marque de ce film pour RevealController ; easeOut
+-- (Cantin 18/12, FilmEaseWalls) : fin normale suivie du retour en fondu, qui tient la caméra jusqu'à ce que la caméra du
+-- jeu reprenne (RevealController ne repose pas la caméra d'avant le film).
+export type State = { fini: boolean, erreur: string?, arrete: boolean, v29: boolean, duree: number, fermer: () -> (), easeOut: boolean? }
 
 function CinemaV29Scene.Start(options: any): State
 	local session: any = options.session
 	local camera = options.view.camera
 	local connection: RBXScriptConnection? = nil
 	local state: State
+	-- Cantin 18/12 (FilmEaseWalls) : entrée en fondu depuis la caméra du joueur (pas après un crochetage V29 : même plan).
+	local ease = options.ease == true and FilmEaseWalls ~= nil
+	local walls: any = if ease then options.walls else nil
+	local entry: any = if ease and options.handed ~= true then FilmEaseWalls.In(camera) else nil
 	local function close()
 		if state.fini then
 			return
@@ -697,13 +812,41 @@ function CinemaV29Scene.Start(options: any): State
 			close() -- la caméra du joueur a changé : le film n'écrit plus dedans
 			return
 		end
-		local ok, done = pcall(session.step, math.max(os.clock() - epoch, 0))
+		local elapsed = math.max(os.clock() - epoch, 0)
+		local ok, done = pcall(session.step, elapsed)
 		if not ok then
 			state.erreur = tostring(done)
 			warn(`[CinemaV29] film arrêté : {state.erreur}`)
 			close()
+		elseif done and ease then
+			-- Fin normale : le dernier plan, puis le retour en fondu vers la caméra du jeu (murs gardés jusqu'à sa fin).
+			local last, lastFov = camera.CFrame, camera.FieldOfView
+			if walls ~= nil then
+				walls.keep = true
+			end
+			close()
+			local okOut, out = pcall(FilmEaseWalls.Out, {
+				camera = camera,
+				from = last,
+				fov = lastFov,
+				home = camera.CFrame, -- la caméra d'avant le film, que le film vient de rendre
+				homeFov = camera.FieldOfView,
+				walls = walls,
+			})
+			state.easeOut = okOut and out == true
+			if not okOut and walls ~= nil then
+				FilmEaseWalls.Release(walls)
+			end
 		elseif done then
 			close()
+		elseif ease then
+			local shot = camera.CFrame
+			if entry ~= nil then
+				pcall(FilmEaseWalls.ApplyIn, entry, camera, elapsed)
+			end
+			if walls ~= nil then
+				pcall(FilmEaseWalls.Clear, walls, camera.CFrame.Position, options.aims(shot), options.shelves())
+			end
 		end
 	end
 	frame() -- première image tout de suite (scène, caméra et écran posés)
