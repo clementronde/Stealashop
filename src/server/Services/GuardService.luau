@@ -2267,10 +2267,16 @@ GuardService._SafeReturnMark = function(guard: Guard, player: Player?, state: Gu
 	then
 		return
 	end
+	-- Play de Cantin (18/12, zone 6) : « abandonne … (vigile poussé en zone safe) » : le vigile court jusqu'à la ligne
+	-- (ChaseToSafeLine) et y entre avant que la position du voleur reçue par le serveur ne soit dedans (retard du réseau) :
+	-- vigile en zone safe = poursuite finie par la zone safe, comme le voleur dedans (objet rangé à sa base compris).
 	local body = bodyOf(player)
-	if body and isInSafeZone(body.Position) then
+	local why = if body and isInSafeZone(body.Position) then `{player.Name} en zone safe`
+		elseif isInSafeZone(guard.root.Position) then "vigile en zone safe"
+		else nil
+	if why then
 		guard.safeReturn = "Walk"
-		log(`{guard.label} : {player.Name} en zone safe, il rentre {Format.short(module.WalkTime())} s à pied puis chez lui par fondu`)
+		log(`{guard.label} : {why}, il rentre {Format.short(module.WalkTime())} s à pied puis chez lui par fondu`)
 	end
 end
 

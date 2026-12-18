@@ -9,6 +9,8 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 #                          ronde ; coupé : retour à pied d'avant (pas de fondu à 3 s)
 #   retour / retourcoupe   le voleur revient aussitôt voler dans le même magasin : allumé, le vigile qui part pour lui part
 #                          du magasin (pas de demi-tour depuis le couloir) ; coupé : demi-tour depuis le couloir (le bug)
+#   pousse                 Play de Cantin 18/12 : « vigile poussé en zone safe » (voleur encore dans le couloir pour le
+#                          serveur, qui voit le vigile) : marqué, 3 s de marche, fondu sans attendre, chez lui
 #   autre                  fin de poursuite hors zone safe (objet perdu dans le couloir) : retour à pied, sans fondu
 # Mécanisme seulement (faux Roblox : ni rendu ni réseau) ; le ressenti se juge en Play. Pas de « SAUTÉ » : sur un arbre
 # d'avant, le banc rougit (U0).
@@ -21,7 +23,7 @@ shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
 NOTES="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"
-SCENARIOS="${*:-safe safecoupe retour retourcoupe autre}"
+SCENARIOS="${*:-safe safecoupe retour retourcoupe pousse autre}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 total_checks=0
