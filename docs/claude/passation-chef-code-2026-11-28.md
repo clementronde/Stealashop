@@ -12,6 +12,8 @@
 
 **POINT DE REPRISE ACTUEL : 18/12, nuit (fin de la conversation « reprend » du 17/12 ; tout est poussé ; PC éteint à la demande de Cantin, « on revoit tout ça demain »).**
 
+- **Décision de Cantin (18/12 après-midi)** : le gamepass FastOpen (ancien « Quick Lock », antivol 2× plus court) devient **Long Lock seul** (verrou de boutique 2× plus long) ; ses acheteurs ne gardent PAS l'antivol court (« Non, Long Lock seul »).
+
 Ordre de reprise : (1) lire ce bloc ; (2) `git pull`, liaison (Clément : L-953 PoseV29, rendu V29-QTE et casse Z4) ; (3) faire à Cantin le point ci-dessous, une fois, groupé ; (4) publication : Cantin publie le DEV puis la PROD (procédure `docs/claude/notes/2026-12-17_publication-candidate.md`), gestes « À la publication » plus bas.
 
 - **DEV = PROD (Cantin, 17/12 tard, « plus aucune différence »)** : f0cd3ef2 a passé ~210 interrupteurs à `X = true` ; tout ce qui a été ajouté ensuite est aussi à `X = true` : `RobuxCatalogL950`, `CameraStoreWalls`, `GuardRoundPastGlass`, `StoreSmashZ4`, `LuckRecalLockpick`, `UnboxV29Qte`. Seuls `AdminForceUnbox`, `BubbleTrigger`, `FallbackSignal` restent au DEV (banc `pc1712jeuA` le vérifie). La PROD ne change qu'à la publication. Écran `ApercuUnlockV9` retiré par Clément (L-964, DEV v2741) : plus de blocage de son côté.
