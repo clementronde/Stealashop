@@ -48,6 +48,11 @@
 --     l'étage (bas de Bounds + hauteur de l'étage), mêmes contrôles, places de l'étage comprises ; Spot garde la hauteur
 --     (remis à l'étage au retour du joueur). Étage parti (niveau rendu, interrupteur coupé) : l'objet retombe au
 --     rez-de-chaussée à l'aplomb (settleUpperItems), ou revient dans l'inventaire s'il tombe sur un présentoir.
+--     Cantin 18/12 (Features.AutoFloorPlace / AutoFloorPlaceDev, Shared/AutoFloorSpot, Config/Unbox.Auto) : à la place de
+--     findFloor, le serveur choisit lui-même la place au sol du rez-de-chaussée (autoFloor) : la plus proche du point visé
+--     ramené au sol (hors de Bounds : de l'entrée), libre de décor, de vitres, de la porte et des présentoirs, à la taille de
+--     l'objet et sans chevaucher les objets déjà posés ; repli garanti (voir le module). Ni portée ni étage ; le reste
+--     (MaxPlacedBoxes, antivol, Spot, vol au sol) ne change pas.
 --   - Fini : un Notify au propriétaire ; OpenBox(itemUid) le reprend (antivol retiré) et, vague 44 (a152), le
 --     met en main (HeldItemService.Give, mains libres), sinon dans l'inventaire ; jamais tout seul sur un
 --     présentoir.
@@ -196,6 +201,14 @@ local UpperFloorPlace: any = (function(): any
 	end)
 	return if ok and type(module) == "table" and type(module.Level) == "function" then module else nil
 end)()
+-- Cantin 18/12 (Features.AutoFloorPlace / AutoFloorPlaceDev ; Shared/AutoFloorSpot) : la pose d'un objet sous antivol au sol
+-- du rez-de-chaussée, à la place libre choisie par le serveur. Protégé : absent (faux arbre d'un banc), tout comme avant.
+local AutoFloorSpot: any = (function(): any
+	local ok, module = pcall(function(): any
+		return require(Shared.AutoFloorSpot)
+	end)
+	return if ok and type(module) == "table" and type(module.Choose) == "function" then module else nil
+end)()
 -- Cantin 06/12 (« le poids pour tous les colis du jeu » ; Features.WeightAllBoxes / WeightAllBoxesDev) : Prize/Weigh, le
 -- tirage du poids commun à tous les colis (celui d'un colis de rayon de magasin). Protégé : absent (faux arbre d'un
 -- banc), les objets offerts restent sans poids, comme avant.
@@ -301,6 +314,7 @@ type CarryStart = { Payload: any, From: Vector3, At: number }
 -- Contrat (10.4).
 local BOUNDS = "Bounds"
 local SAFE_ZONE_TAG = "SafeZone"
+local SHOP_GLASS_TAG = "ShopGlass" -- vitres des boutiques (contrat 2.1, facultatif) : la pose automatique s'en écarte
 local INBOX_NAME = "_INBOX_CLEMENT"
 -- Attribut de la parcelle posé par PlotService : UserId du propriétaire, 0 = libre.
 local OWNER_ATTRIBUTE = "OwnerUserId"
@@ -1068,6 +1082,70 @@ local function findFloor(player: Player, session: Session, aim: Vector3): (Vecto
 	return point, nil
 end
 
+-- Cantin 18/12 (Features.AutoFloorPlace, Shared/AutoFloorSpot) : allumé ?
+local function autoFloorOn(): boolean
+	return AutoFloorSpot ~= nil and AutoFloorSpot.On() == true
+end
+
+-- Cantin 18/12 (Features.AutoFloorPlace, Shared/AutoFloorSpot ; règle dans l'en-tête du module) : point du sol du
+-- rez-de-chaussée de SA boutique où poser l'objet `entry`, choisi par le serveur ; `aim` (le point visé par le client)
+-- n'est qu'une préférence. Ni portée, ni étage, ni refus « pas de place ». nil et la clé du refus seulement sans Bounds ou
+-- sans aucun sol lisible. Sans yield.
+local function autoFloor(player: Player, session: Session, itemUid: string, entry: any, aim: Vector3): (Vector3?, string?)
+	local plot = session.plot
+	local bounds = boundsOf(plot)
+	if bounds == nil then
+		warnOnce(`bounds:{plot:GetFullName()}`, `{plot:GetFullName()} : pas de {BOUNDS} (contrat 10.4), aucun objet ne s'y pose`)
+		return nil, "OutsideShop"
+	end
+	-- Taille de l'objet : son modèle de sol, construit à part puis jeté (tourné comme la parcelle une fois posé).
+	local sizeX, sizeZ = Unbox.BoxFootprint.X, Unbox.BoxFootprint.Z
+	local probe = buildFloorItemModel(player, itemUid, entry, CFrame.identity, 0)
+	local ok, _, size = pcall(probe.GetBoundingBox, probe)
+	if ok and typeof(size) == "Vector3" then
+		sizeX, sizeZ = (size :: Vector3).X, (size :: Vector3).Z
+	end
+	probe:Destroy()
+	-- Objets déjà posés au rez-de-chaussée (ceux de l'étage et ceux qu'un voleur porte ne prennent pas de place en bas).
+	local rotation = plot:GetPivot().Rotation
+	local occupied: { any } = {}
+	for _, shown in session.items do
+		if not shown.upper and not shown.held then
+			local cf, box = boxOfModel(shown.model)
+			if cf == nil or box == nil then
+				local footprint = Unbox.BoxFootprint
+				cf, box = CFrame.new(shown.base.Position + Vector3.new(0, footprint.Y / 2, 0)) * rotation, footprint
+			end
+			table.insert(occupied, (AutoFloorSpot.Box(cf, box)))
+		end
+	end
+	local slots = {}
+	for _, slot in session.slots do
+		local p = slot.WorldPosition
+		table.insert(slots, { p.X, p.Y, p.Z })
+	end
+	local parts, door = AutoFloorSpot.Collect(plot, bounds, SHOP_GLASS_TAG)
+	local world, pass = AutoFloorSpot.Choose(
+		AutoFloorSpot.Params(),
+		AutoFloorSpot.Box(bounds.CFrame, bounds.Size),
+		parts,
+		door,
+		slots,
+		occupied,
+		sizeX,
+		sizeZ,
+		{ aim.X, aim.Y, aim.Z }
+	)
+	if world == nil then
+		return nil, "NotFloor"
+	end
+	local point = Vector3.new(world[1], world[2], world[3])
+	if pass ~= 1 then
+		log(`{player.Name} : pose automatique en repli (passe {pass}) : boutique pleine ou objet trop grand`)
+	end
+	return floorHit(plot, point) or point, nil
+end
+
 -- Cantin 10/12 au soir (Features.PlaceOnUpperFloor) : les objets posés à l'étage restent tant que l'étage est là
 -- (interrupteur allumé, Floor_2 montré, objet à la hauteur de son sol). Sinon, l'étage manquant depuis UPPER_GRACE s
 -- (tout de suite avec l'interrupteur coupé), chacun retombe au rez-de-chaussée, à l'aplomb (Spot gardé dans le profil) ;
@@ -1481,9 +1559,23 @@ local function placeFloorItem(player: Player, data: Data, session: Session, item
 		notify(player, MESSAGES.ItemTooMany)
 		return
 	end
-	local floor, why = findFloor(player, session, point)
+	-- Cantin 18/12 (Features.AutoFloorPlace) : la place est choisie par le serveur au rez-de-chaussée ; coupé : comme avant.
+	local floor: Vector3?, why: string? = nil, nil
+	local auto = false
+	if autoFloorOn() then
+		-- Protégé : une erreur (boutique illisible) ne bloque jamais la pose ; la règle d'avant prend le relais.
+		local ok, spot, reason = pcall(autoFloor, player, session, itemUid, entry, point)
+		if ok then
+			auto, floor, why = true, spot :: Vector3?, reason :: string?
+		else
+			warnOnce(`autofloor:{session.plot:GetFullName()}`, `pose automatique en erreur ({player.Name}) : {spot}, pose d'avant`)
+		end
+	end
+	if not auto then
+		floor, why = findFloor(player, session, point)
+	end
 	if floor == nil then
-		local key = "Item" .. (why or "NotFloor")
+		local key = "Item" .. tostring(why or "NotFloor")
 		log(`{player.Name} : {what} refusé : {why or "NotFloor"}`)
 		notify(player, (MESSAGES :: any)[key] or MESSAGES.ItemNotFloor)
 		return
