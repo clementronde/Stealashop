@@ -4840,6 +4840,14 @@ local Features = {
 	EventPillsFix851 = true,
 	-- L-851 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	EventPillsFix851Dev = true,
+	-- L-959 (Clément 18/12, remplace le choix (a) du 17/12) : après un vol identifié (objet pris dans un magasin PNJ ou dans
+	-- la boutique d'un autre joueur), chevrons FX_ChaseChevron au sol jusqu'à SA boutique, hors tuto (pendant le tuto : la
+	-- flèche du tuto seule, TutorialArrowsCleanup et SingleGuideArrow inchangés) ; vol PNJ mis à l'abri en zone safe : guidage
+	-- prolongé jusqu'au seuil de sa boutique ; vol PvP : entrée puis DepositZone, arrêt au dépôt (TensionController,
+	-- Controllers/Tension/Trip, Config/HeistTension.Return). Lu à chaque image. false = comme avant (aucun chevron hors tuto).
+	StealReturnChevrons = true,
+	-- L-959 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	StealReturnChevronsDev = true,
 }
 
 export type Features = typeof(Features)

@@ -42,6 +42,13 @@ local HeistTension = {
 		Folder = "ChaseChevrons", -- V0 : dossier local du Workspace, créé et vidé par TensionController
 	},
 
+	-- 1 bis. L-959 (Features.StealReturnChevrons / …Dev) : chevrons du retour après un vol identifié, hors tuto.
+	Return = {
+		PlotMargin = 2, -- V0 : marge (studs) du volume Bounds d'une boutique pour juger « dans la boutique » (vol PvP, arrivée)
+		ArriveRadius = 6, -- V0 : vol PNJ mis à l'abri : guidage fini à 6 studs à plat de la porte (seuil) ou dans sa boutique
+		ExtendMax = 30, -- V0 : vol PNJ mis à l'abri : guidage prolongé 30 s au plus (pas de fléchage permanent)
+	},
+
 	-- 2. Le vigile qui poursuit le joueur, en rouge à travers les murs (L-340) : copie de Assets/FX/HL_ChaseGuard
 	-- (Clément) à la place de FX_ChaseHighlight (VfxController) ; le Highlight V0 du code (HeistFeel.Highlight,
 	-- ChaseFeelController) n'est plus posé, pour n'en avoir qu'un.
