@@ -273,6 +273,19 @@ export type OfflineDoubleOffer = {
 	Price: number, -- Robux (prix du code = prix de Roblox)
 }
 
+-- Cantin 18/12 (Features.RobuxGift, GiftService) : une offre de la boutique Robux qu'un joueur peut offrir à un autre joueur
+-- du serveur (bouton GiftButton de sa carte). Roblox ne vend ni gamepass ni produit « pour un autre » : chaque offre offrable
+-- a son produit développeur « cadeau », au même prix, dont le reçu donne l'effet au destinataire (Gifts plus bas).
+export type GiftOffer = {
+	Key: string, -- clé de l'offre offerte (PassKey ou ProductKey)
+	GiftKey: string, -- clé du produit cadeau dans Config/ProductIds : « Gift<Key> »
+	Kind: "Pass" | "Product",
+	Id: number, -- produit développeur cadeau de ce jeu ; 0 = pas créé : bouton cadeau caché, rien vendu
+	Price: number, -- Robux : le prix de l'offre offerte (jamais une autre valeur)
+	DisplayName: string, -- nom de l'offre offerte (« ×2 Cash »)
+	Product: Product, -- le produit cadeau (Sale.product de MonetizationService : clé GiftKey, « Gift: ×2 Cash »)
+}
+
 -- a485 (L-351) : interrupteurs de ce jeu, posés avant le gel comme Crate.Live (X partout, ou XDev dans le jeu DEV).
 local function switchOn(name: string): boolean
 	local raw = Features :: any
@@ -619,6 +632,91 @@ for _, product in Products do
 	ProductByKey[product.Key] = product
 end
 
+-- Cantin 18/12 (Features.RobuxGift / RobuxGiftDev) : offres offrables. Décisions de Cantin : les offres consommables à bouton
+-- cadeau de la boutique, sauf les boosts du serveur (Server Luck, Server Cash, Server Speed : ils profitent déjà à tous) et la
+-- caisse exclusive (achat au hasard). Offres permanentes (gamepasses) : « tu le mets dans la réserve pour l'instant » (Cantin
+-- 18/12) : codées, derrière Features.RobuxGiftPasses / RobuxGiftPassesDev (false : aucun gamepass offrable, bouton caché).
+-- V0 du code, à confirmer : pas non plus les offres qui changent des chances au hasard (×3 Luck, gamepass ×2 Luck : règle des
+-- objets payants au hasard du compte du DESTINATAIRE), ni Open Now (son prix dépend de l'objet qui attend chez le
+-- destinataire), ni le pack de départ (offre unique de la première heure), ni Sleeping Guards et Invisible (boosts du HUD à
+-- effet immédiat). Une offre pas Ready dans ce jeu n'est pas offrable.
+-- Ids PROD des produits cadeau (clé = clé de l'offre) : 0 tant qu'ils ne sont pas créés (au nom du groupe, au prix de
+-- l'offre, nom « Gift: <nom de l'offre> ») ; Ids DEV dans Config/ProductIds, clé « Gift<Key> ». Un Id posé ne se supprime ni
+-- ne se réutilise.
+local GIFT_PASSES = switchOn("RobuxGiftPasses") -- Réserve (Cantin 18/12) : gamepasses offrables, coupé pour l'instant
+local GIFT_PROD_IDS: { [string]: number } = {
+	-- Gamepasses (Réserve, Features.RobuxGiftPasses : produits à ne pas créer tant qu'elle n'est pas rallumée)
+	DoubleCash = 0,
+	DoubleTraining = 0,
+	DoubleSpeed = 0,
+	VIP = 0,
+	AutoCollect = 0,
+	FastOpen = 0,
+	ExtraStands = 0,
+	TrainingTier8 = 0,
+	TrainingTier16 = 0,
+	TrainingTier32 = 0,
+	TrainingTier64 = 0,
+	CashTier4 = 0,
+	CashTier8 = 0,
+	CashTier16 = 0,
+	CashTier32 = 0,
+	CashTier64 = 0,
+	-- Produits
+	Cash10 = 0,
+	Cash30 = 0,
+	Cash60 = 0,
+	Cash180 = 0,
+	Cash300 = 0,
+	Cash720 = 0,
+	Speed10 = 0,
+	Speed30 = 0,
+	Speed60 = 0,
+	Speed180 = 0,
+	Speed480 = 0,
+	CashX2 = 0,
+	SpeedX2 = 0,
+	Lock10 = 0,
+}
+local GIFT_KEY_PREFIX = "Gift"
+local GIFT_NAME = "Gift: %s"
+local GiftOffers: { GiftOffer } = {}
+local GiftByKey: { [string]: GiftOffer } = {}
+do
+	local function add(key: string, kind: "Pass" | "Product", price: number, displayName: string)
+		local prodId = GIFT_PROD_IDS[key]
+		if prodId == nil then
+			return
+		end
+		local giftKey = GIFT_KEY_PREFIX .. key
+		local id = ProductIds.Pick(giftKey, prodId)
+		local product: any = {
+			Key = giftKey,
+			Tab = "Offers",
+			Order = 0,
+			DisplayName = string.format(GIFT_NAME, displayName),
+			Effect = "",
+			Icon = "",
+			Price = price,
+			Id = id,
+			Ready = true,
+		}
+		local offer: GiftOffer = { Key = key, GiftKey = giftKey, Kind = kind, Id = id, Price = price, DisplayName = displayName, Product = product }
+		table.insert(GiftOffers, offer)
+		GiftByKey[key] = offer
+	end
+	for _, pass in Passes do
+		if pass.Ready and GIFT_PASSES then
+			add(pass.Key, "Pass", pass.Price, pass.DisplayName)
+		end
+	end
+	for _, product in Products do
+		if product.Ready then
+			add(product.Key, "Product", product.Price, product.DisplayName)
+		end
+	end
+end
+
 local Monetization = {
 	Passes = Passes,
 	Products = Products,
@@ -897,6 +995,44 @@ local Monetization = {
 		-- degrés autour de la caisse, un aller-retour en PreviewSwayPeriod s (fiche Throw a Seed reprise par Clément).
 		PreviewSway = 12,
 		PreviewSwayPeriod = 3.5,
+	},
+
+	-- Cantin 18/12 (Features.RobuxGift / RobuxGiftDev ; GiftService, GiftController) : offrir une offre à un joueur du serveur.
+	-- Live : boutons cadeau et fenêtres d'achat (un cadeau déjà payé est toujours livré, interrupteur coupé compris).
+	-- Offers / ByKey (clé de l'offre offerte) : voir GiftOffer et GIFT_PROD_IDS plus haut. Valeurs V0 proposées, absentes du doc.
+	Gifts = {
+		Live = switchOn("RobuxGift"),
+		Offers = GiftOffers,
+		ByKey = GiftByKey,
+		-- DataStore des cadeaux payés pas encore reçus, clé « Player_<UserId du destinataire> » (+ DataService.GetDataSuffix()
+		-- du jeu TEST) ; valeur : liste { Id = PurchaseId, Key, From, FromName, At }. Ne jamais renommer (cadeaux oubliés).
+		StoreName = "GiftInbox",
+		QueueMax = 100, -- cadeaux en attente au plus par destinataire (au-delà, le reçu attend : NotProcessedYet)
+		OfferSeconds = 120, -- s : une fenêtre d'achat de cadeau à la fois par acheteur, oubliée après ce temps sans réponse
+		PollSeconds = 300, -- s : relecture des cadeaux en attente d'un joueur présent (cadeau payé sur un autre serveur)
+		FirstDelay = 5, -- s après le chargement du profil : première lecture (les autres services ont posé la boutique)
+		Attempts = 3, -- essais d'écriture ou de lecture de la DataStore
+		RetryDelay = 1, -- s entre deux essais
+		SentHistory = 100, -- cadeaux envoyés gardés dans le profil de l'acheteur (PurchaseId → destinataire)
+		DoneHistory = 300, -- cadeaux reçus gardés dans le profil du destinataire (jamais deux fois le même PurchaseId)
+		Messages = { -- en anglais (L-036)
+			Received = "%s gifted you %s!", -- au destinataire : acheteur, offre
+			Sent = "Your gift %s is on its way to %s!", -- à l'acheteur : offre, destinataire
+			Announce = "%s gifted %s to %s!", -- à tout le serveur : acheteur, offre, destinataire
+			Self = "You can't gift yourself.",
+			Gone = "This player left the server.",
+			Owned = "%s already owns %s.", -- destinataire, offre
+			Busy = "A gift purchase is already open.",
+			NotNow = "%s can't receive %s right now.", -- destinataire, offre
+			OnHold = "Your gift is on hold. It will be delivered shortly.",
+		},
+		-- Textes de l'écran de choix (UI_GiftPicker ; version grise du code tant que Clément n'a pas livré le sien).
+		Picker = {
+			Title = "Gift %s to…", -- offre
+			Owned = "Already owned",
+			Empty = "No other player on this server",
+			Close = "Close",
+		},
 	},
 
 	-- Achats de produits (9.6).
@@ -1346,6 +1482,62 @@ function Monetization.CashPackAmount(incomePerSecond: number, minutes: number): 
 		then incomePerSecond
 		else 0
 	return math.floor(math.max(income * 60 * minutes, Monetization.CashPacks.MinPerMinute * minutes))
+end
+
+-- Cantin 18/12 : cadeaux allumés ? Features.RobuxGift (partout) ou RobuxGiftDev (jeu DEV, TEST, LAB), lus à chaque appel
+-- (surcharges sans republier, Shared/LiveFeatures).
+function Monetization.GiftsOn(): boolean
+	local features = Features :: any
+	return features.RobuxGift == true or (features.RobuxGiftDev == true and ProductIds.IsDev == true)
+end
+
+-- Cantin 18/12 : l'offre `key` peut-elle être offerte maintenant ? Son GiftOffer, ou nil : boutique Robux coupée, interrupteur
+-- coupé, achats fermés (jeu TEST, DEV publié coupé, client sans l'état du serveur), offre pas offrable ou produit cadeau pas
+-- créé (Id à 0). Bouton cadeau côté client et demande côté serveur lisent la même règle ; le serveur revérifie tout le reste.
+function Monetization.GiftOfferFor(key: string): GiftOffer?
+	if (Features :: any).RobuxShop ~= true or not Monetization.GiftsOn() or (Monetization.PurchasesBlocked()) then
+		return nil
+	end
+	local offer = Monetization.Gifts.ByKey[key]
+	return if offer ~= nil and offer.Id ~= 0 then offer else nil
+end
+
+-- Cantin 18/12 (cadeaux) : le gamepass `key` n'apporterait rien à un joueur dont `owns(clé)` dit la possession : il l'a
+-- déjà, ou il possède un palier plus haut de la même échelle quand le plus haut palier compte seul (×N Cash, ×N Speed).
+-- Même règle côté serveur (GiftService, refus avant la fenêtre d'achat) et client (liste des joueurs, « Already owned »).
+function Monetization.GiftCovered(key: string, owns: (key: string) -> boolean): boolean
+	if owns(key) then
+		return true
+	end
+	local ladders: { { { Key: PassKey, Multiplier: number } } } = {}
+	if CASH_TIERS or PAID_EFFECT_KEPT then
+		local cash = table.clone(CASH_LADDER)
+		if not L950 then -- coupé : un ×32 ou ×64 possédé compte quand même (CASH_PAID_KEYS)
+			for _, step in CASH_LADDER_L950 do
+				table.insert(cash, step)
+			end
+		end
+		table.insert(ladders, cash)
+	end
+	if TRAINING_X4 or TRAINING_TIERS then
+		table.insert(ladders, TRAINING_LADDER)
+	end
+	for _, ladder in ladders do
+		local mine: number? = nil
+		for _, step in ladder do
+			if step.Key == key then
+				mine = step.Multiplier
+			end
+		end
+		if mine ~= nil then
+			for _, step in ladder do
+				if step.Multiplier > mine and owns(step.Key) then
+					return true
+				end
+			end
+		end
+	end
+	return false
 end
 
 export type Monetization = typeof(Monetization)

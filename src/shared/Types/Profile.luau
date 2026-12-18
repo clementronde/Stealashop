@@ -131,6 +131,18 @@ export type Monetization = {
 	-- sans changement de version (ancien profil : absent). Écrit par MonetizationService seulement.
 	StarterAutoShown: boolean?,
 	OpenNowCredit: number, -- secondes d'« Ouvrir maintenant » payées sans colis à ouvrir, retirées des prochains colis posés
+	-- Cantin 18/12 (cadeaux Robux, Features.RobuxGift ; GiftService et MonetizationService.Gift). Tous absents d'un ancien
+	-- profil et créés au premier besoin, sans changement de version ; rangés ici parce que la remise à zéro d'un profil garde
+	-- Monetization entier (AdminService : un achat Robux honoré n'est jamais effacé).
+	GiftedPasses: { [string]: boolean }?, -- [clé du gamepass] = true : offert par un joueur, possédé pour toujours (hasPass)
+	-- Destinataire : cadeaux payés arrivés, pas encore donnés ([PurchaseId] = { Key, From, FromName, At, Tries }), et cadeaux
+	-- déjà donnés ([PurchaseId] = os.time() du don : jamais deux fois le même, au plus Gifts.DoneHistory).
+	GiftInbox: { [string]: any }?,
+	GiftDone: { [string]: number }?,
+	-- Acheteur : destinataire choisi avant la fenêtre d'achat ([clé du produit cadeau] = { To, Name, At }), puis lié au reçu
+	-- dès qu'il arrive ([PurchaseId] = { Key, To, Name, At }, au plus Gifts.SentHistory).
+	GiftIntents: { [string]: any }?,
+	GiftSent: { [string]: any }?,
 }
 
 -- 29/11 (don raté) : un achat Robux payé dont le don a levé une erreur, à redonner (MonetizationService, PendingGrants).

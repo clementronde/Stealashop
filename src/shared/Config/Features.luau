@@ -4594,6 +4594,23 @@ local Features = {
 	-- le nom et le revenu de base de l'objet (10 kg, sans mutation), comme la boutique Robux. false = textes de Clément.
 	ShowcaseItemInfo = true,
 	ShowcaseItemInfoDev = true,
+	-- Cantin 18/12 (« le petit bouton cadeau […] pour permettre d'offrir cette chose-là à un autre joueur ») : cadeaux Robux
+	-- (Config/Monetization.Gifts, GiftService, GiftController). Le bouton GiftButton d'une carte offrable de la boutique Robux
+	-- ouvre le choix d'un joueur du serveur (UI_GiftPicker), puis la fenêtre d'achat du produit « cadeau » de l'offre ; le reçu
+	-- donne l'effet au destinataire, une seule fois, même parti (gardé et donné à son retour). Pas offrables : boosts du serveur,
+	-- caisse exclusive, offres de chance, Open Now, pack de départ. Sans produit créé (Ids à 0), rien n'est vendable et les
+	-- boutons restent cachés. Un cadeau déjà payé est toujours livré, interrupteur coupé compris. false = boutons cadeau comme
+	-- avant (aucun don), aucune fenêtre d'achat de cadeau.
+	RobuxGift = true, -- 18/12 : plus de différence DEV / PROD
+	RobuxGiftDev = true,
+	-- Réserve (Cantin 18/12 : « pour les offres permanentes, tu le mets dans la réserve pour l'instant ») : avec RobuxGift, les
+	-- gamepasses (VIP, ×N Cash, ×N Speed, Auto Collect, Quick Lock, +4 Displays) deviennent offrables : un produit cadeau par
+	-- gamepass, au même prix, qui le donne au destinataire pour toujours dans son profil (Monetization.GiftedPasses, lu par
+	-- MonetizationService.hasPass) ; refusé avant la fenêtre d'achat s'il le possède déjà. Lu au chargement
+	-- (Config/Monetization.Gifts.Offers). false = aucun gamepass offrable, bouton cadeau de leurs cartes caché, aucun produit
+	-- cadeau de gamepass à créer.
+	RobuxGiftPasses = false,
+	RobuxGiftPassesDev = false,
 }
 
 export type Features = typeof(Features)

@@ -768,6 +768,19 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 (comme PromptExtraStands)
 	},
 	{
+		-- Cantin 18/12 (Features.RobuxGift), absent du tableau 9.4 : un joueur choisi dans UI_GiftPicker pour lui offrir une
+		-- offre de la boutique Robux (GiftController). key = clé de l'offre offerte (Config/Monetization.Gifts.ByKey), userId =
+		-- UserId du destinataire. GiftService vérifie tout (interrupteur, achats permis, offre offrable et créée, destinataire
+		-- présent sur ce serveur, profil chargé, différent de l'acheteur, qui ne possède pas déjà l'offre, une seule fenêtre à
+		-- la fois), note l'intention dans le profil de l'acheteur, puis ouvre la fenêtre d'achat du produit cadeau ; sinon
+		-- refus et message. Rien n'est donné ici : le reçu le fait. Aucun prix ni Id ne vient du client.
+		Name = "GiftPrompt",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { id("key"), { Name = "userId", Kind = "int", Min = 1 } },
+		RatePerSecond = 1, -- V0 (comme PromptExtraStands)
+	},
+	{
 		-- Vague 46 (Cantin, 2026-11-14, agent a154), absent du tableau 9.4 : l'objet sorti d'un colis que portait le
 		-- joueur vient d'être mis à l'abri en zone safe (UnboxService, rangé sous antivol). UiFeelController joue
 		-- l'arrivée en zone safe (UI_Escape) avec l'icône et le nom de l'objet. Rien de sensible : l'objet est déjà

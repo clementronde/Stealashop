@@ -343,6 +343,9 @@ type Card = {
 	cloned: boolean,
 	locked: boolean?, -- L-731 : carte peinte en Stairs.LockedColor (palier de Server Luck manquant)
 	foreign: boolean?, -- L-950 : copie d'un modèle de Clément hors de l'écran (UI_Gamepasses_v26, UI_ServerBoosts_v26)
+	-- Cantin 18/12 (cadeaux) : GiftButton de la carte et son ombre, cherchés une fois (RobuxShopController.Gift.bind)
+	gift: GuiObject?,
+	giftShadow: GuiObject?,
 }
 
 -- Hauteurs d'une section de la v2, en largeurs de la section, lues au branchement (fitGrid).
@@ -566,6 +569,93 @@ local motionLoop: RBXScriptConnection? = nil
 local motionStart = 0
 local reducedAt = -math.huge
 local reducedNow = false
+
+-- Cantin 18/12 (Features.RobuxGift / RobuxGiftDev, Monetization.GiftsOn lu à chaque appel ; GiftController, GiftService) :
+-- bouton cadeau des cartes. Allumé : le GiftButton d'une carte n'est montré (avec son ombre F2R_Shadow_GiftButton) que si
+-- son offre peut être offerte maintenant (Monetization.GiftOfferFor : offre offrable, produit cadeau créé, achats permis) ;
+-- son clic ouvre le choix du joueur (GiftController.Open). Jamais sur un boost du serveur, la caisse exclusive ni une offre de
+-- chance (pas dans Monetization.Gifts). Coupé : rien n'est touché ni branché, comme avant. Sur la table du module (plafond
+-- de variables locales du fichier).
+RobuxShopController.Gift = { controller = nil :: any, tried = false }
+
+function RobuxShopController.Gift.on(): boolean
+	local on: (() -> boolean)? = (Monetization :: any).GiftsOn
+	return on ~= nil and on() == true
+end
+
+-- GiftController (frère), chargé au premier besoin, sans require statique (absent d'un banc : aucun cadeau).
+function RobuxShopController.Gift.module(): any
+	local self = RobuxShopController.Gift
+	if not self.tried then
+		self.tried = true
+		local module = script.Parent:FindFirstChild("GiftController")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require :: any, module)
+			if ok and type(result) == "table" then
+				self.controller = result
+			end
+		end
+	end
+	return self.controller
+end
+
+-- L'offre de la carte peut-elle être offerte maintenant ? (gamepass ou produit seulement)
+function RobuxShopController.Gift.offered(offer: any): boolean
+	local find: ((key: string) -> any)? = (Monetization :: any).GiftOfferFor
+	return (offer.pass ~= nil or offer.product ~= nil) and find ~= nil and find(offer.key) ~= nil and RobuxShopController.Gift.module() ~= nil
+end
+
+-- Visibilité du bouton cadeau de la carte (et de son ombre) ; interrupteur coupé : rien.
+function RobuxShopController.Gift.refresh(card: any)
+	local button: GuiObject? = card.gift
+	if button == nil or not RobuxShopController.Gift.on() then
+		return
+	end
+	local shown = RobuxShopController.Gift.offered(card.offer)
+	if button.Visible ~= shown then
+		button.Visible = shown
+	end
+	local shadow: GuiObject? = card.giftShadow
+	if shadow and shadow.Visible ~= shown then
+		shadow.Visible = shown
+	end
+end
+
+-- Branche le bouton cadeau de la carte (interrupteur allumé au branchement) ; renvoie la connexion du clic, ou nil.
+function RobuxShopController.Gift.bind(card: any, displayOrder: number): RBXScriptConnection?
+	if not RobuxShopController.Gift.on() then
+		return nil
+	end
+	local button = Find.path(card.frame, "GiftButton")
+	if button == nil or not button:IsA("GuiObject") then
+		return nil
+	end
+	local shadow = if button.Parent then button.Parent:FindFirstChild("F2R_Shadow_" .. button.Name) else nil
+	card.gift = button
+	card.giftShadow = if shadow and shadow:IsA("GuiObject") then shadow else nil
+	RobuxShopController.Gift.refresh(card)
+	local function open()
+		local controller = RobuxShopController.Gift.module()
+		if controller and RobuxShopController.Gift.on() and RobuxShopController.Gift.offered(card.offer) then
+			controller.Open(card.offer.key, displayOrder)
+		end
+	end
+	if button:IsA("GuiButton") then
+		return button.Activated:Connect(open)
+	end
+	return button.InputBegan:Connect(function(input: InputObject)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			open()
+		end
+	end)
+end
+
+function RobuxShopController.Gift.close()
+	local controller = RobuxShopController.Gift.controller
+	if controller then
+		controller.Close()
+	end
+end
 
 -- Une ligne de sortie par sujet, en Studio seulement.
 local function reportOnce(key: string, message: string)
@@ -1509,6 +1599,7 @@ local function refreshCard(card: Card)
 	end
 	TIER_V86.refresh(card) -- 14/12 (L-890, RobuxTierCardsV86) : carte v8.6 d'une échelle ; sans TitleMult ou coupé : rien
 	refreshExtras(card, price)
+	RobuxShopController.Gift.refresh(card) -- Cantin 18/12 : bouton cadeau ; interrupteur coupé ou carte sans bouton : rien
 end
 
 local function clearCards(current: Shop)
@@ -1892,6 +1983,7 @@ local function cloneCard(current: Shop, template: GuiObject, offer: Offer, paren
 	onClick(card.buy, function()
 		buy(card)
 	end)
+	RobuxShopController.Gift.bind(card, current.gui.DisplayOrder) -- Cantin 18/12 : bouton cadeau (connexion détruite avec la carte)
 	if TRAINING_PICKER or Find.path(frame, TIERS_BUTTON) ~= nil then
 		bindTiersButton(frame, offer) -- L-617 ; interrupteur coupé : TiersButton de Clément caché, rien d'autre
 	end
@@ -2437,6 +2529,7 @@ local function closeShop()
 	isOpen = false
 	closeTiers() -- L-617 : la vue de tous les paliers se ferme avec la boutique
 	closeChances() -- L-583 : la vue des chances aussi
+	RobuxShopController.Gift.close() -- Cantin 18/12 : le choix du joueur d'un cadeau aussi
 	setCrateRainbow(false)
 	local current = shop
 	if current then
@@ -2620,6 +2713,7 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 				buy(card)
 			end
 		end))
+		keep(RobuxShopController.Gift.bind(card, gui.DisplayOrder)) -- Cantin 18/12 : bouton cadeau de la carte VIP du haut
 	end
 	local crate = guiObject(gui, "Crate")
 	current.crate = crate
