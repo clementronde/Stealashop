@@ -110,8 +110,31 @@ if ON then
 		check(card(key) == nil or vis(key, "GiftButton") ~= "true", `{key} : jamais de bouton cadeau`)
 	end
 else
-	-- Coupé : comme avant (les boutons de Clément ne sont pas touchés) ; id0 : allumé, rien de vendable : tous cachés.
-	local expected = if PASS == "off" then "true" else "false"
+	-- Coupé (Réserve, réglage du dépôt) : aucun bouton cadeau visible, ceux que la maquette laisse visibles compris (attente
+	-- d'avant, « pas touchés » : tests.boutique.luau.avant-reserve) ; id0 : allumé, rien de vendable : tous cachés.
+	local expected = "false"
+	for _, key in { "Cash10", "Cash60", "DoubleCash", "AutoCollect", "VIP", "CashX2", "Speed10" } do
+		if card(key) then
+			check(vis(key, "GiftButton") == "false" and vis(key, "F2R_Shadow_GiftButton") == "false", `{key} : bouton cadeau et ombre cachés ({vis(key, "GiftButton")})`)
+		end
+	end
+	local visible = 0
+	for _, d in V2:GetDescendants() do
+		if d.Name == "GiftButton" and d.Visible and d:FindFirstAncestorWhichIsA("ScreenGui") == V2 then
+			local hidden = false
+			local p = d.Parent
+			while p and p ~= V2 do
+				if p:IsA("GuiObject") and not p.Visible then
+					hidden = true
+				end
+				p = p.Parent
+			end
+			if not hidden then
+				visible += 1
+			end
+		end
+	end
+	check(visible == 0, `aucun bouton cadeau visible à l'écran ({visible})`)
 	check(vis("Cash10", "GiftButton") == expected, `Cash10 : GiftButton Visible = {expected} ({vis("Cash10", "GiftButton")})`)
 	check(vis("DoubleCash", "GiftButton") == expected, `×2 Cash : GiftButton Visible = {expected} ({vis("DoubleCash", "GiftButton")})`)
 	check(vis("CashX2", "GiftButton") == "false", "CashX2 : caché (comme dans le modèle)")

@@ -3,7 +3,8 @@
 # Features.RobuxGift / RobuxGiftDev). Vrais GiftService, MonetizationService, DataService, DisplayService, Net et
 # Config/Monetization sur le faux Roblox d'a53 (comme catalogue950), fausse DataStore des cadeaux (pre.luau). Sur des copies de
 # src où les Ids de banc des produits cadeau sont posés (le dépôt les garde à 0) :
-#   on    interrupteurs du dépôt (RobuxGift et RobuxGiftPasses allumés, RobuxGiftTiers coupé : une carte d'échelle ×N Cash ou
+#   on    cadeau allumé (RobuxGift et RobuxGiftPasses ; le dépôt les garde coupés, Réserve du 18/12 tard : passe off),
+#         RobuxGiftTiers coupé : une carte d'échelle ×N Cash ou
 #         ×N Speed n'offre rien, VIP, Auto Collect, Long Lock et +4 Displays offrables ; un cadeau d'échelle déjà payé reste
 #         livré) ; passe « paliers » : la même avec RobuxGiftTiers allumé (Réserve), échelles comprises. Les deux : produit et
 #         gamepass offerts au bon joueur une seule
@@ -20,7 +21,8 @@
 # Attentes en littéraux. CADEAU_MUTANT=<nom> : pose un défaut dans la copie (mutants.sh : chaque mutant doit rougir).
 # Partie boutique (vrais RobuxShopController et GiftController sur le faux Roblox d'a39, écran v26 de catalogue950) : boutons
 # cadeau montrés seulement sur une offre offrable, écran de choix UI_GiftPicker (version grise), demande GiftPrompt ; passes on,
-# sanspass (bouton caché sur un gamepass), off (boutons de Clément pas touchés), id0.
+# sanspass (bouton caché sur un gamepass), off (réglage du dépôt, Réserve : aucun bouton cadeau visible, ceux de la maquette
+# compris), id0.
 #   bash run.sh [racine du dépôt]      PARTS="serveur boutique" ; PASSES="on off …" ; VERBOSE=1 : sortie complète
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -99,7 +101,7 @@ prepare() { # prepare <copie> <passe>
 	# 18/12 (produits cadeau créés, vrais Ids dans le dépôt ; run.sh d'avant : run.sh.avant-ids) : chaque passe repart d'Ids
 	# cadeau à 0 sur sa copie (table GIFT_PROD_IDS), puis pose ses Ids de banc ; la passe id0 les laisse à 0.
 	perl -0pi -e 's{(local GIFT_PROD_IDS: \{ \[string\]: number \} = \{\r?\n)(.*?)(\n\})}{my ($h, $b, $t) = ($1, $2, $3); $b =~ s/^(\t[A-Za-z0-9]+ = )\d+,/${1}0,/mg; "$h$b$t"}se' "$M"
-	if perl -0ne 'exit((/local GIFT_PROD_IDS: \{ \[string\]: number \} = \{\r?\n(.*?)\n\}/s && $1 !~ /^\t[A-Za-z0-9]+ = [1-9]/m && ($1 =~ /^\tCash10 = 0,/m)) ? 1 : 0)' "$M"; then echo "  Ids cadeau du dépôt pas remis à 0 (GIFT_PROD_IDS)"; return 1; fi
+	if ! perl -0ne 'my $ok = (/local GIFT_PROD_IDS: \{ \[string\]: number \} = \{\r?\n(.*?)\n\}/s && $1 !~ /^\t[A-Za-z0-9]+ = [1-9]/m && $1 =~ /^\tCash10 = 0,/m); print $ok ? "ok" : "non"' "$M" | grep -q "^ok$"; then echo "  Ids cadeau du dépôt pas remis à 0 (GIFT_PROD_IDS)"; return 1; fi
 	if [ "$PASS" != "id0" ]; then
 		for pair in DoubleCash:9701 CashTier4:9704 AutoCollect:9705 FastOpen:9706 TrainingTier8:9708 ExtraStands:9734 VIP:9749 Cash10:9710 Cash30:9730 CashX2:9719; do
 			key="${pair%%:*}"; id="${pair##*:}"
