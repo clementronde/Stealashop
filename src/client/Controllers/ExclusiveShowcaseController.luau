@@ -112,6 +112,7 @@ local function purchasesOff(): boolean
 end
 -- Achats fermés à la dernière écriture des prix : quand ça change (état du serveur enfin reçu), `step` les réécrit.
 local paintedOff = false
+local paintedOdds = "" -- 18/12 (CrateLuck) : les chances écrites dans les cases (textes joints), pour ne réécrire qu'au changement
 
 -- Raison pour laquelle le lot ne se vend pas maintenant, ou nil.
 local function notForSale(pack: CratePack?): string?
@@ -213,9 +214,21 @@ local function setText(root: Instance, path: string, text: string)
 	end
 end
 
+-- Cantin 18/12 (Features.CrateLuck) : textes des cases à la chance actuelle du joueur (Shared/ChanceDetails.CrateTexts, les
+-- nombres du tirage) ; nil : coupé ou module absent, Crate.Odds comme avant.
+local function luckTexts(): { string }?
+	local ok, texts = pcall(function(): any
+		local details: any = (require :: any)(Shared:WaitForChild("ChanceDetails"))
+		return details.CrateTexts(details.PartsOf(localPlayer))
+	end)
+	return if ok and type(texts) == "table" then texts else nil
+end
+
 local function paintBillboard(billboard: BillboardGui)
 	local pack = packOf()
 	paintedOff = purchasesOff()
+	local lucky = luckTexts()
+	paintedOdds = if lucky then table.concat(lucky, "|") else ""
 	local price = if paintedOff
 		then SHOWCASE.TestText
 		elseif notForSale(pack) ~= nil or pack == nil then SHOWCASE.SoonText
@@ -223,7 +236,7 @@ local function paintBillboard(billboard: BillboardGui)
 	setText(billboard, SHOWCASE.Price, price)
 	for index, chance in CRATE.Odds do
 		local text = if chance == math.floor(chance) then string.format("%d%%", chance) else string.format("%.1f%%", chance)
-		setText(billboard, string.format(SHOWCASE.Odd, index), text)
+		setText(billboard, string.format(SHOWCASE.Odd, index), if lucky and lucky[index] then lucky[index] else text)
 	end
 	-- Cantin 18/12 (L-966, Features.ShowcaseItemInfo) : chaque case du billboard reçoit aussi le nom et le revenu de base de
 	-- son objet (10 kg, sans mutation : Formulas.ItemIncome), comme les cases de la boutique Robux ; les icônes restent celles
@@ -448,6 +461,11 @@ local function step()
 	stateRoot = root
 	-- 07/12 : les achats viennent de s'ouvrir ou de se fermer (état du serveur enfin reçu) : prix réécrits.
 	local repaint = purchasesOff() ~= paintedOff
+	-- 18/12 (CrateLuck) : la chance du joueur a changé (boost commencé ou fini) : chances des cases réécrites.
+	if not repaint then
+		local lucky = luckTexts()
+		repaint = (if lucky then table.concat(lucky, "|") else "") ~= paintedOdds
+	end
 	for model, showcase in showcases do
 		if not model:IsDescendantOf(Workspace) then
 			dropBillboard(showcase)

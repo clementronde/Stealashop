@@ -914,14 +914,17 @@ local function crateProblem(): string?
 end
 
 -- Un tirage de la caisse : un ItemId, chacun avec sa chance (Odds, en %, total quelconque).
-local function drawCrate(): string
+-- Cantin 18/12 (Features.CrateLuck) : `luckOdds` = les poids de chaque case à la chance de l'acheteur
+-- (Shared/ChanceDetails.CrateWeights, les nombres affichés) ; nil (coupé) : Crate.Odds, comme avant.
+local function drawCrate(luckOdds: { number }?): string
+	local source: { number } = luckOdds or CRATE.Odds
 	local total = 0
 	for index in CRATE.Items do
-		total += math.max(finite(CRATE.Odds[index]), 0)
+		total += math.max(finite(source[index]), 0)
 	end
 	local roll = crateRandom:NextNumber() * total
 	for index, id in CRATE.Items do
-		local odds = math.max(finite(CRATE.Odds[index]), 0)
+		local odds = math.max(finite(source[index]), 0)
 		if roll < odds then
 			return id
 		end
@@ -1382,8 +1385,26 @@ local function grantCrate(player: Player, data: Data, pack: CratePack): string
 	local items = (data :: any).Items :: { [string]: any }
 	local now = os.time()
 	local got: { string } = {}
+	-- Cantin 18/12 (Features.CrateLuck, lu à chaque don) : la caisse tire avec la chance actuelle de l'acheteur, par les mêmes
+	-- fonctions que l'affichage (Shared/ChanceDetails : PartsOf, CrateLuck, CrateWeights). Coupé, module absent ou en erreur :
+	-- Crate.Odds, comme avant.
+	local luckOdds: { number }? = nil
+	local crateLuck = 1
+	local chance = lazy("ChanceDetails", Shared, "ChanceDetails")
+	if chance and type(chance.CrateLuckOn) == "function" and (chance.CrateLuckOn :: any)() then
+		local luck: any = nil
+		local ok, odds = pcall(function(): any
+			luck = chance.CrateLuck(chance.PartsOf(player))
+			return chance.CrateWeights(luck)
+		end)
+		if ok and type(luck) == "number" and type(odds) == "table" and #odds == #CRATE.Items then
+			crateLuck, luckOdds = luck, odds
+		else
+			warn(`[MonetizationService] {player.Name} : chance de la caisse illisible ({odds}), chances de base`)
+		end
+	end
 	for _ = 1, pack.Count do
-		table.insert(got, drawCrate())
+		table.insert(got, drawCrate(luckOdds))
 	end
 	local weigh = lazy("Weigh", script.Parent:FindFirstChild("Prize"), "Weigh")
 	local weights: { [number]: number } = {}
@@ -1418,7 +1439,7 @@ local function grantCrate(player: Player, data: Data, pack: CratePack): string
 			notifyCrateItems(player, got)
 		end
 	end)
-	return `caisse ×{pack.Count} : {table.concat(got, ", ")}`
+	return `caisse ×{pack.Count} : {table.concat(got, ", ")}{if crateLuck > 1 then ` (chance ×{crateLuck})` else ""}`
 end
 
 -- L-440 (Features.CosmeticRobuxBuy, Monetization.ItemRobux) : armes et trails en Robux. Une seule table (plafond de 200
