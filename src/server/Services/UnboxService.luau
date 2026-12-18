@@ -1108,7 +1108,7 @@ local function autoFloor(player: Player, session: Session, itemUid: string, entr
 	probe:Destroy()
 	-- Objets déjà posés au rez-de-chaussée (ceux de l'étage et ceux qu'un voleur porte ne prennent pas de place en bas).
 	local rotation = plot:GetPivot().Rotation
-	local occupied = {}
+	local occupied: { any } = {}
 	for _, shown in session.items do
 		if not shown.upper and not shown.held then
 			local cf, box = boxOfModel(shown.model)
@@ -1116,7 +1116,7 @@ local function autoFloor(player: Player, session: Session, itemUid: string, entr
 				local footprint = Unbox.BoxFootprint
 				cf, box = CFrame.new(shown.base.Position + Vector3.new(0, footprint.Y / 2, 0)) * rotation, footprint
 			end
-			table.insert(occupied, AutoFloorSpot.Box(cf, box))
+			table.insert(occupied, (AutoFloorSpot.Box(cf, box)))
 		end
 	end
 	local slots = {}
@@ -1560,13 +1560,13 @@ local function placeFloorItem(player: Player, data: Data, session: Session, item
 		return
 	end
 	-- Cantin 18/12 (Features.AutoFloorPlace) : la place est choisie par le serveur au rez-de-chaussée ; coupé : comme avant.
-	local floor: Vector3?, why: string?
+	local floor: Vector3?, why: string? = nil, nil
 	local auto = false
 	if autoFloorOn() then
 		-- Protégé : une erreur (boutique illisible) ne bloque jamais la pose ; la règle d'avant prend le relais.
 		local ok, spot, reason = pcall(autoFloor, player, session, itemUid, entry, point)
 		if ok then
-			auto, floor, why = true, spot, reason
+			auto, floor, why = true, spot :: Vector3?, reason :: string?
 		else
 			warnOnce(`autofloor:{session.plot:GetFullName()}`, `pose automatique en erreur ({player.Name}) : {spot}, pose d'avant`)
 		end
@@ -1575,7 +1575,7 @@ local function placeFloorItem(player: Player, data: Data, session: Session, item
 		floor, why = findFloor(player, session, point)
 	end
 	if floor == nil then
-		local key = "Item" .. (why or "NotFloor")
+		local key = "Item" .. tostring(why or "NotFloor")
 		log(`{player.Name} : {what} refusé : {why or "NotFloor"}`)
 		notify(player, (MESSAGES :: any)[key] or MESSAGES.ItemNotFloor)
 		return

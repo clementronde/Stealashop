@@ -413,7 +413,7 @@ function AutoFloorSpot.Collect(plot: Instance, bounds: BasePart, glassTag: strin
 					Collide = part.CanCollide,
 					Query = part.CanQuery,
 					Glass = glass,
-				})
+				} :: Part)
 			end
 		end
 	end
