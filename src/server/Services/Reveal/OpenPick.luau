@@ -139,10 +139,22 @@ local function finish(player: Player, run: Run, kind: string, message: string, r
 	run.callbacks.Done(run.hits, reason)
 end
 
-local function onPress(player: Player, step: number, pressTime: number)
+-- Cantin 18/12 (mesure LockpickSeries, StoreHeistService.Pick.Measure) : dernier appareil annoncé par le client avec un
+-- appui (3e argument facultatif de LockpickPress, entier de 1 à 3 borné par Net/Definitions). Sert à la mesure seulement.
+local DEVICES = { "Touch", "KeyboardMouse", "Gamepad" }
+local devices: { [Player]: string } = setmetatable({}, { __mode = "k" }) :: any
+
+function OpenPick.Device(player: Player): string
+	return devices[player] or "Unknown"
+end
+
+local function onPress(player: Player, step: number, pressTime: number, device: number?)
 	local run = runs[player]
 	if run == nil then
 		return
+	end
+	if device ~= nil and DEVICES[device] ~= nil then
+		devices[player] = DEVICES[device]
 	end
 	local verdict = Lockpick.Press(run.session, step, pressTime, now(), rng, run.settings or Lockpick.OpenSettings())
 	if verdict == "Hit" or verdict == "Picked" then

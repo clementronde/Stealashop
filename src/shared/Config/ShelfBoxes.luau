@@ -93,7 +93,9 @@ local ShelfBoxes = {
 	-- ShelfOpen.ShelfStepUp par cran (vague 76, Cantin 20/11). Poids relatifs (le tirage les ramène à 100). nil si
 	-- la caisse n'a pas de table ou si rien ne reste. Config/ShelfOpen n'est chargé qu'ici, au premier appel :
 	-- ShelfBoxes reste lisible sans lui.
-	ContentWeights = function(boxRarity: string, luck: number, zone: number?): { [string]: number }?
+	-- Luck P3 (Cantin 18/12, Shared/LuckP3) : `exact` = true : `luck` multiplie telle quelle, même sous ×1, sans lire
+	-- LuckRecal (Luck déterministe : référence × coefficient × boosts). Absent : comme avant.
+	ContentWeights = function(boxRarity: string, luck: number, zone: number?, exact: boolean?): { [string]: number }?
 		local ShelfOpen = require(script.Parent.ShelfOpen)
 		local odds = ShelfOpen.BoxRarityOdds[boxRarity]
 		local allowed = if zone then ALLOWED[zone] else nil
@@ -113,7 +115,9 @@ local ShelfBoxes = {
 		local boost = if luck > 1 and luck < math.huge then luck else 1
 		-- Cantin 17/12 (Features.LuckRecalLockpick, Shared/LuckRecal) : une chance sous ×1 (colis de rayon après une série
 		-- de crochetage incomplète) retire du poids aux raretés au-dessus du seuil ; coupé ou module absent : ×1, comme avant.
-		if luck > 0 and luck < 1 then
+		if exact == true then
+			boost = if luck > 0 and luck < math.huge then luck else 1
+		elseif luck > 0 and luck < 1 then
 			local ok, low = pcall(function(): any
 				local module = script.Parent.Parent:FindFirstChild("LuckRecal")
 				return if module ~= nil then (require(module :: any) :: any).Boost(luck) else 1

@@ -125,6 +125,8 @@ local TEXT = {
 	NoPick = "No lockpick skill: these are your odds",
 	Mutation = "Mutation: %s",
 	NoMutation = "No mutation",
+	-- Cantin 18/12 (Features.LuckP3) : classes de poids de l'objet tiré (ChanceDetails.Weights)
+	Weights = { Normal = "Weight: under 250 kg", Huge = "Weight: Huge (250 kg+)", Colossal = "Weight: Colossal (2.5 t+)", Titan = "Weight: Titan (50 t+)", Cosmic = "Weight: Cosmic (100 t+)" },
 }
 local ROUND_NOTE = "RoundNote" -- L-885 : élément facultatif de Clément (hors contrat) ; sinon la mention suit Note
 local PREVIEW_PREFIX = "Preview_" -- OddsViewFix : lignes d'exemple de Clément, à côté du Template
@@ -738,12 +740,25 @@ local function chosenBox(offer: any): any
 	return best
 end
 
+-- Luck P3 (offer.Weights) : les classes de poids à la suite des mutations d'effet, dans les mêmes lignes « Mutation_<Id> »
+-- (Ids distincts : Normal, Huge… contre Shiny…, None). Sans elles : les mutations seules, comme avant.
+local function extraLines(offer: any): { Line }
+	if offer.Weights == nil then
+		return offer.Mutations or {}
+	end
+	local out: { Line } = table.clone(offer.Mutations or {})
+	for _, line in offer.Weights do
+		table.insert(out, line)
+	end
+	return out
+end
+
 local function signature(offer: any, shown: any): string
 	local parts = { offer.Key, tostring(zone), tostring(box), table.concat(offer.Columns, ","), tostring(fixOn()), tostring(offer.PickSteps) }
 	for _, entry in offer.Boxes do
 		table.insert(parts, entry.Box)
 	end
-	for _, list in { offer.Shelf or {}, if shown then shown.Rarities else {}, if shown then shown.Items else {}, offer.Mutations or {} } do
+	for _, list in { offer.Shelf or {}, if shown then shown.Rarities else {}, if shown then shown.Items else {}, extraLines(offer) } do
 		local ids = {}
 		for _, line in list do
 			table.insert(ids, line.Id)
@@ -915,7 +930,7 @@ function ChanceView.Refresh()
 			if showRarities then
 				local rarityRows = cloneRows(current, current.rarities, shown.Rarities, "Rarity_", function(line: Line): string? return line.Id end)
 				-- OddsConform : mutations d'effet (Server Luck) sous les raretés, même gabarit.
-				for _, frame in cloneRows(current, current.rarities, offer.Mutations or {}, "Mutation_") do
+				for _, frame in cloneRows(current, current.rarities, extraLines(offer), "Mutation_") do
 					frame.LayoutOrder += #shown.Rarities
 					table.insert(rarityRows, frame)
 				end
@@ -990,13 +1005,16 @@ function ChanceView.Refresh()
 				writeRow(frame, "RarityName", rarityName(line.Id), line, offer, rarityTexts)
 			end
 		end
-		local mutationLines: { Line } = if showRarities then offer.Mutations or {} else {}
-		local mutationTexts = if drop then textsOf(mutationLines) else nil
-		for _, line in mutationLines do
-			local frame = rowFrame(current.rarities, "Mutation_", line.Id)
-			if frame then
-				local label = if line.Id == "None" then TEXT.NoMutation else string.format(TEXT.Mutation, line.Id)
-				writeRow(frame, "RarityName", label, line, offer, mutationTexts)
+		-- Mutations d'effet, puis classes de poids (Luck P3) : deux familles, chacune écrite pour faire 100 % par colonne.
+		for _, family in { offer.Mutations or {}, offer.Weights or {} } do
+			local mutationLines: { Line } = if showRarities then family else {}
+			local mutationTexts = if drop then textsOf(mutationLines) else nil
+			for _, line in mutationLines do
+				local frame = rowFrame(current.rarities, "Mutation_", line.Id)
+				if frame then
+					local label = TEXT.Weights[line.Id] or (if line.Id == "None" then TEXT.NoMutation else string.format(TEXT.Mutation, line.Id))
+					writeRow(frame, "RarityName", label, line, offer, mutationTexts)
+				end
 			end
 		end
 		local itemTexts = if drop then textsOf(shown.Items) else nil

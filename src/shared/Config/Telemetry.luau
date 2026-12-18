@@ -127,6 +127,11 @@ local Events: { [string]: string } = {
 	-- ZoneReached) ; champs Zone (du magasin), Rebirths (renaissances faites), Origin (New : tous les braquages du profil
 	-- sont suivis ; Old : profil qui avait déjà braqué avant le suivi, ce premier braquage mesuré peut ne pas être le vrai).
 	FirstHeistZone = "FirstHeistZone",
+	-- Cantin 18/12 (Features.LockpickSeriesEvent / …Dev, StoreHeistService.Pick.Measure) : série de crochetage de l'ouverture
+	-- d'un colis de rayon finie par ses tests ; valeur = réussites (0 à 4) ; champs Level (niveau de la tuile Box Luck, lu
+	-- par le serveur), Device (Touch, KeyboardMouse, Gamepad ou Unknown : annoncé par le client, borné), End (Picked, Miss
+	-- ou Late, puis la zone : « Miss_Z3 »). Au plus 11 × 4 × 18 combinaisons ; sert à régler les coefficients de la Luck P3.
+	LockpickSeries = "LockpickSeries",
 	-- Cantin 12/12 (Features.ToolBoughtEvent / ToolBoughtEventDev, TelemetryService) : outil acheté à la boutique d'armes
 	-- (ShopService.OnPurchase, genre Tool ; le prix est déjà dans la dépense d'économie Tool, SKU = Id) ; valeur = temps de
 	-- jeu cumulé (s) ; champs Tool (Id), Zone (plus haute zone atteinte, ZonesReached ; 0 : jamais entré dans le couloir),

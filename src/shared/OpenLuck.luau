@@ -56,6 +56,7 @@
 --        tirage ramène le total à 100 %. factor ≤ 1 ou illisible : une copie inchangée.
 --   OpenLuck.LuckTable(entries, bought) -> entries           la table du ×N de la règle R2
 --   OpenLuck.StockOdds(odds, list, factor) -> odds          rareté des colis en rayon avec la chance du serveur
+--   OpenLuck.ShelfOdds(odds, list, factor) -> odds          Luck P3 (18/12) : la même pour les RAYONS seuls : K3 allumé, StockOdds coupé
 --   OpenLuck.Additive: boolean                              a513 : bonus additifs (Features.LuckAdditive, LuckAdditiveDev
 --        en DEV et TEST) : Bought = somme des bonus actifs (×1 sans aucun) et Combine = Table × Event × Bought ; coupé : les produits
 --
@@ -313,6 +314,36 @@ function OpenLuck.StockOdds(odds: { [string]: number }, list: { any }, multiplie
 		end
 	end
 	return out
+end
+
+-- Luck P3 (Cantin 18/12 ; Features.LuckP3 / LuckP3Dev, Shared/LuckP3) : rareté des colis MIS EN RAYON sous la chance du
+-- serveur, à part de StockOdds (que la caisse exclusive garde seule : Shared/ChanceDetails.CrateWeights, chances d'une offre
+-- vendue). Allumé : la règle K3 (chaque cran au-dessus de la plus basse × multiplier ^ 0,4, 3 crans comptés au plus ; la plus
+-- basse n'est jamais vidée). Coupé, ou Shared/LuckP3 absent (banc à liste de modules fixe) : StockOdds, comme avant.
+-- Lu par StoreHeistService.drawRarity (tirage) et Shared/ChanceDetails.ShelfStock (affichage) : mêmes nombres.
+function OpenLuck.ShelfOdds(odds: { [string]: number }, list: { any }, multiplier: any): { [string]: number }
+	local ok, rule = pcall(function(): any
+		local module = script.Parent:FindFirstChild("LuckP3")
+		return if module ~= nil then (require(module :: any) :: any) else nil
+	end)
+	if ok and type(rule) == "table" and rule.On() == true then
+		return rule.ShelfOdds(odds, list, multiplier)
+	end
+	return OpenLuck.StockOdds(odds, list, multiplier)
+end
+
+-- Luck P3 : total des boosts qui pèsent sur `player` pour la règle `rule` (Shared/LuckP3, donnée par l'appelant qui a déjà
+-- lu l'interrupteur) : dose ×3 Luck × gamepass ×2 Luck, Server Luck (rien pour un compte restreint), tuile Box Luck, cadeau
+-- du groupe, et `event` (bonus d'événement d'un colis de rayon ; nil : aucun, par exemple pour la caisse exclusive).
+-- Les mêmes lectures que Shared/ChanceDetails.PartsOf.
+function OpenLuck.P3Boosts(rule: any, player: Player, event: any): number
+	return rule.Boosts({
+		Personal = OpenLuck.PersonalFactorOf(player),
+		Server = OpenLuck.ServerLuckFor(player),
+		Skill = OpenLuck.SkillFactorOf(player),
+		Event = event,
+		Gift = OpenLuck.GiftFactorOf(player),
+	})
 end
 
 return OpenLuck

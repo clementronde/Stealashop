@@ -115,6 +115,23 @@
 --             la règle de Roll (chaque chance × la Server Luck, prise sur « aucune », ramenée à 100 % au-delà) ;
 --        ForOffer d'une Server Luck : view.Mutations (Now, After, Active). Les autres offres ne changent pas les mutations.
 --   Coupé : comme avant (pas de vue pour DoubleLuck, Picks ignoré, PartsOf sans Lockpick, PassNow ni PassBuy, pas de Mutations).
+--
+-- Luck P3 (Cantin 18/12 ; Features.LuckP3 / LuckP3Dev, éteints ; Shared/LuckP3, Config/LuckP3) : allumé, un colis de rayon
+-- n'a plus de ×N tiré et la vue refait le tirage de StoreHeistService.startReveal avec les mêmes fonctions :
+--   ChanceDetails.P3Lucks(parts) -> { Rarity, Weight, Mutation }?   les trois Luck de l'ouverture : coefficient du crochetage
+--        (Parts.Picks ; nil = aucune réussite : sans la compétence, ou le minimum garanti) × LuckP3.Boosts (Personal, Server,
+--        Skill, Event, Gift) × méga tirage ; nil quand l'interrupteur est coupé
+--   Box : LuckP3.ContentWeights(caisse, Luck de rareté, zone), une seule issue ; ShelfStock : OpenLuck.ShelfOdds (K3) ;
+--   Mutations : LuckP3.EffectChances (toute la Luck des mutations, pas la Server Luck seule) ;
+--   ChanceDetails.Weights(parts) -> { Line }   classes de poids (« Normal » : moins que Huge ; Huge, Colossal, Titan, Cosmic :
+--        ItemWeight.SizeChance à la Luck de poids), en %, somme 100 ; vide quand l'interrupteur est coupé ;
+--   ForOffer : view.Mutations et view.Weights pour toutes les offres de chance (elles changent toutes ces tirages).
+--   Caisse exclusive (décision définitive de Cantin, 18/12 : aucun ancien plafond ne neutralise un boost vendu) : allumé,
+--        CrateLuck = LuckP3.Boosts des bonus du joueur (multipliés, sans événement) au lieu d'OpenLuck.Combine (additif), et
+--        CrateWeights ne sature plus à ×2,5 : jusqu'à ×2,5 exactement la règle publiée (OpenLuck.StockOdds) ; au-delà, quand
+--        la rareté la plus basse est vidée, la même règle continue sur la suivante avec le reste de la chance (cascade :
+--        ×2,5 : 0 / 0 / 62,5 / 25 / 10 / 2,5 ; puis la rareté de la case 3 fond à son tour, et ainsi de suite). Total
+--        toujours 100 %, jamais une chance en baisse pour la meilleure case. La roue ne change pas.
 
 local Shared = script.Parent
 local Config = Shared:WaitForChild("Config")
@@ -217,9 +234,62 @@ function ChanceDetails.LockpickOf(player: Player): boolean
 	return ok and allowed == true
 end
 
+-- Luck P3 : Shared/LuckP3 si l'interrupteur est allumé, sinon nil.
+local function p3Rule(): any
+	local rule = sibling("LuckP3")
+	local ok, on = pcall(function(): any
+		return rule.On()
+	end)
+	return if ok and on == true then rule else nil
+end
+
+function ChanceDetails.P3Lucks(parts: Parts?): { Rarity: number, Weight: number, Mutation: number }?
+	local rule = p3Rule()
+	if rule == nil then
+		return nil
+	end
+	local p: Parts = parts or ({} :: Parts)
+	local mega = p.Mega
+	local boost = rule.Boosts({ Personal = p.Personal, Server = p.Server, Skill = p.Skill, Event = p.Event, Gift = p.Gift })
+	if type(mega) == "number" and mega > 1 and mega < math.huge then
+		boost *= mega -- comme startReveal : luck *= boost, après le total des boosts
+	end
+	return rule.Lucks(boost, p.Picks)
+end
+
+-- Luck P3 : classes de poids de l'objet tiré (ItemWeight.SizeMutationFor), à la Luck de poids de l'ouverture.
+local WEIGHT_SIZES: { string } = { "Huge", "Colossal", "Titan", "Cosmic" }
+function ChanceDetails.Weights(parts: Parts?): { Line }
+	local out: { Line } = {}
+	local rule, lucks, weigh = p3Rule(), ChanceDetails.P3Lucks(parts), sibling("ItemWeight")
+	if rule == nil or lucks == nil or weigh == nil then
+		return out
+	end
+	local luck = rule.WeightLuck(lucks.Weight)
+	local sized = 0
+	for _, id in WEIGHT_SIZES do
+		local percent = weigh.SizeChance(id, luck)
+		sized += percent
+		table.insert(out, { Id = id, Percent = percent })
+	end
+	table.insert(out, 1, { Id = "Normal", Percent = math.max(0, 100 - sized) })
+	return out
+end
+
 -- Comme drawMutation puis Mutations.Roll : la Server Luck seule (V2), chaque effet × elle, pris sur « aucune ».
+-- Luck P3 allumé : comme drawMutation avec `p3` (LuckP3.RollEffect) : LuckP3.EffectChances à la Luck des mutations.
 function ChanceDetails.Mutations(parts: Parts?): { Line }
 	local p: Parts = parts or ({} :: Parts)
+	local lucks = ChanceDetails.P3Lucks(p)
+	if lucks ~= nil then
+		local chances, none = p3Rule().EffectChances(lucks.Mutation, OpenLuck.Bought({ Server = p.Server }))
+		local lines: { Line } = {}
+		for index, entry in MutationRules.Effects do
+			table.insert(lines, { Id = entry.Id, Percent = chances[index] })
+		end
+		table.insert(lines, { Id = "None", Percent = none })
+		return lines
+	end
 	local luck = 1
 	if OpenLuck.V2 then
 		local value = OpenLuck.Bought({ Server = p.Server })
@@ -356,8 +426,11 @@ function ChanceDetails.Box(zone: number, boxRarity: string, parts: Parts?): { Ra
 	end
 	local p: Parts = parts or ({} :: Parts)
 	local rarities: { [string]: number } = {}
-	for _, outcome in luckOutcomes(p) do
-		local weights = ShelfBoxes.ContentWeights(boxRarity, outcome.luck, zone)
+	-- Luck P3 : une seule issue (plus de ×N), la Luck de rareté de l'ouverture dans la règle du tirage (LuckP3.ContentWeights).
+	local lucks = ChanceDetails.P3Lucks(p)
+	local outcomes: { { p: number, luck: number } } = if lucks ~= nil then { { p = 1, luck = lucks.Rarity } } else luckOutcomes(p)
+	for _, outcome in outcomes do
+		local weights = if lucks ~= nil then p3Rule().ContentWeights(boxRarity, outcome.luck, zone) else ShelfBoxes.ContentWeights(boxRarity, outcome.luck, zone)
 		if weights then
 			local total = 0
 			for _, weight in weights do
@@ -460,7 +533,7 @@ function ChanceDetails.ShelfStock(zone: number, serverLuck: number?): { Line }
 	-- Comme StoreHeistService.drawRarity.
 	local multiplier = if OpenLuck.V2 then OpenLuck.Bought({ Server = serverLuck }) else 1
 	if type(multiplier) == "number" and multiplier > 1 then
-		odds = OpenLuck.StockOdds(odds, Rarities.List, multiplier)
+		odds = OpenLuck.ShelfOdds(odds, Rarities.List, multiplier) -- Luck P3 (18/12) : K3 allumé ; coupé : StockOdds
 	end
 	local total = 0
 	for _, rarity in Rarities.List do
@@ -547,6 +620,7 @@ export type OfferView = {
 	Shelf: { Row }?, -- Server Luck : prochain colis mis en rayon dans la zone
 	Boxes: { BoxView },
 	Mutations: { Row }?, -- OddsConform : Server Luck, mutation d'effet de chaque objet tiré (ordre de Mutations.Effects)
+	Weights: { Row }?, -- Luck P3 : classes de poids de l'objet tiré (Normal, Huge, Colossal, Titan, Cosmic)
 	Picks: number?, -- OddsConform : réussites au crochetage de toutes les colonnes (nil : pas de crochetage)
 	PickSteps: number?, -- OddsConform : réussites d'une série complète
 }
@@ -596,6 +670,12 @@ function ChanceDetails.CrateLuck(parts: Parts?): number
 	if parts == nil or not ChanceDetails.CrateLuckOn() then
 		return 1
 	end
+	local rule = p3Rule()
+	if rule ~= nil then
+		-- Luck P3 : les bonus du joueur multipliés (pas d'événement ni de crochetage pour la caisse, comme avant).
+		local boost = rule.Boosts({ Personal = if OpenLuck.V2 then parts.Personal else nil, Server = parts.Server, Skill = parts.Skill, Event = nil, Gift = parts.Gift })
+		return if type(boost) == "number" and boost == boost and boost > 1 and boost < math.huge then boost else 1
+	end
 	local combine: any = { Table = 1, Event = nil, Server = parts.Server, Skill = parts.Skill, Gift = parts.Gift }
 	if OpenLuck.V2 then
 		combine.Personal = parts.Personal
@@ -622,6 +702,36 @@ function ChanceDetails.CrateWeights(luck: number?): { number }
 		byRarity[item.Rarity] = (byRarity[item.Rarity] or 0) + weights[index]
 	end
 	local shifted = OpenLuck.StockOdds(byRarity, Rarities.List, luck)
+	if p3Rule() ~= nil then
+		-- Luck P3 : plus de saturation. Tant que la chance restante vide la rareté la plus basse encore présente, on la vide
+		-- (facteur exact qui la met à 0), puis la même règle repart de la rareté suivante avec le reste de la chance.
+		local left: number = luck
+		shifted = table.clone(byRarity)
+		for _ = 1, #Rarities.List do
+			local baseId: string? = nil
+			local above = 0
+			for _, rarity in Rarities.List do
+				local weight = math.max(shifted[rarity.Id] or 0, 0)
+				if weight > 0 and baseId == nil then
+					baseId = rarity.Id
+				elseif weight > 0 then
+					above += weight
+				end
+			end
+			if baseId == nil or above <= 0 then
+				break -- une seule rareté reste : rien à monter
+			end
+			local empties = 1 + shifted[baseId] / above -- chance qui vide juste la plus basse
+			if left <= empties then
+				shifted = OpenLuck.StockOdds(shifted, Rarities.List, left)
+				break
+			end
+			for rarityId, weight in shifted do
+				shifted[rarityId] = if rarityId == baseId then 0 else weight * empties
+			end
+			left /= empties
+		end
+	end
 	for index, itemId in crate.Items do
 		local rarity = Items.ById[itemId].Rarity
 		local base = byRarity[rarity]
@@ -710,6 +820,22 @@ function ChanceDetails.OfferKind(key: string): string?
 	return nil
 end
 
+-- Lignes de `lines(parts)` (même ordre dans chaque colonne, pas triées par rareté) en colonnes Now, After et Active.
+local function sameOrder(lines: (Parts?) -> { Line }, now: Parts, after: Parts, active: Parts?): { Row }
+	local nowLines, afterLines = lines(now), lines(after)
+	local activeLines = if active ~= nil then lines(active) else nil
+	local rows: { Row } = {}
+	for index, line in nowLines do
+		table.insert(rows, {
+			Id = line.Id,
+			Now = line.Percent,
+			After = afterLines[index].Percent,
+			Active = if activeLines then activeLines[index].Percent else nil,
+		})
+	end
+	return rows
+end
+
 function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: number?): OfferView?
 	local kind = ChanceDetails.OfferKind(key)
 	if kind == nil then
@@ -751,20 +877,8 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: n
 			table.insert(view.Columns, "Active")
 			activeShelf = ChanceDetails.ShelfStock(zone, factor)
 		end
-		if ChanceDetails.ConformOn() then
-			-- Mutations : même ordre que la règle (pas trié par rareté) ; Active : la Server Luck achetée elle-même.
-			local nowLines, afterLines = ChanceDetails.Mutations(base), ChanceDetails.Mutations(after)
-			local activeLines = if active ~= nil then ChanceDetails.Mutations(active) else nil
-			local rows: { Row } = {}
-			for index, line in nowLines do
-				table.insert(rows, {
-					Id = line.Id,
-					Now = line.Percent,
-					After = afterLines[index].Percent,
-					Active = if activeLines then activeLines[index].Percent else nil,
-				})
-			end
-			view.Mutations = rows
+		if ChanceDetails.ConformOn() and p3Rule() == nil then
+			view.Mutations = sameOrder(ChanceDetails.Mutations, base, after, active)
 		end
 		view.Shelf = merge(
 			ChanceDetails.ShelfStock(zone, ChanceDetails.ServerLuckNow()),
@@ -785,6 +899,11 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: n
 		-- 18/12 (OddsBoostFix) : après l'achat, PersonalFactorOf = dose × gamepass ×2 Luck (base.Pass ; nil coupé : la dose seule).
 		local pass = base.Pass
 		after.Personal = if type(pass) == "number" and pass == pass and pass > 1 and pass < math.huge then factor * pass else factor
+	end
+	if p3Rule() ~= nil then
+		-- Luck P3 : toute offre de chance change les mutations et le poids de l'objet tiré.
+		view.Mutations = sameOrder(ChanceDetails.Mutations, base, after, active)
+		view.Weights = sameOrder(ChanceDetails.Weights, base, after, active)
 	end
 	local afterBoxes: { [string]: any } = {}
 	for _, box in ChanceDetails.Shelf(zone, after) do
