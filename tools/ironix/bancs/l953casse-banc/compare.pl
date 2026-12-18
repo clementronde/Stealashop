@@ -88,11 +88,17 @@ my @folder = sort map { s{.*/}{}r } glob("$root/src/client/Controllers/StoreSmas
 check("@folder" eq "Cadence.luau Contacts.luau Decoupe.luau FacadeZ4.luau Fragments.luau Navire.luau Nuage.luau Ouvriers.luau Son.luau SurfaceZ4.luau Volume.luau",
 	"dossier du rendu : les neuf modules de Clément et les deux renvois (Volume, Contacts), rien d'autre (lu @folder)");
 my @shared = sort grep { $_ ne "SurfacesZ4.luau" } map { s{.*/}{}r } glob("$root/src/shared/StoreSmash/*.luau");
-check("@shared" eq "Contacts.luau Decor.luau Film.luau Frame.luau PanneauxZ4.luau Volume.luau",
-	"Shared/StoreSmash : Contacts, Decor, Film, Frame, PanneauxZ4, Volume (et SurfacesZ4 généré, hors dépôt), rien d'autre (lu @shared)");
+# Cantin 18/12 (banc cassecolis, Features.SmashKeepShelves) : Shelves, raccord de Contacts (colis et étagères jamais cassés),
+# au serveur et dans le renvoi Contacts ; copie d'avant : compare.pl.avant-cassecolis.
+check("@shared" eq "Contacts.luau Decor.luau Film.luau Frame.luau PanneauxZ4.luau Shelves.luau Volume.luau",
+	"Shared/StoreSmash : Contacts, Decor, Film, Frame, PanneauxZ4, Shelves, Volume (et SurfacesZ4 généré, hors dépôt), rien d'autre (lu @shared)");
 for my $name (qw(Volume Contacts)) {
 	my @fwd = grep { !/^\s*--/ && /\S/ } lines("$root/src/client/Controllers/StoreSmash/$name.luau");
 	check((grep { /Shared\.StoreSmash\.$name\)/ } @fwd) == 1 && @fwd <= 12, "renvoi $name : lit Shared/StoreSmash/$name, sans autre logique (" . scalar(@fwd) . " lignes de code)");
+	if ($name eq "Contacts") {
+		check((grep { /Shared\.StoreSmash\.Shelves\)/ } @fwd) == 1 && (grep { /return Shelves\.Wrap\(shop, contacts\(shop\)\)/ } @fwd) == 1,
+			"renvoi Contacts : ses retours passent par Shared/StoreSmash/Shelves.Wrap, comme au serveur, rien d'autre");
+	}
 }
 
 # 2. Volume et Contacts : blocs ADAPT déclarés, le reste ligne pour ligne.
