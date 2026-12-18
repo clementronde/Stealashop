@@ -277,13 +277,13 @@ end
 
 -- Luck P3 : classes de poids de l'objet tiré (ItemWeight.SizeMutationFor), à la Luck de poids de l'ouverture.
 local WEIGHT_SIZES: { string } = { "Huge", "Colossal", "Titan", "Cosmic" }
-function ChanceDetails.Weights(parts: Parts?): { Line }
+local function weightLines(rule: any, x: number): { Line }
 	local out: { Line } = {}
-	local rule, lucks, weigh = p3Rule(), ChanceDetails.P3Lucks(parts), sibling("ItemWeight")
-	if rule == nil or lucks == nil or weigh == nil then
+	local weigh = sibling("ItemWeight")
+	if weigh == nil then
 		return out
 	end
-	local luck = rule.WeightLuck(lucks.Weight)
+	local luck = rule.WeightLuck(x)
 	local sized = 0
 	for _, id in WEIGHT_SIZES do
 		local percent = weigh.SizeChance(id, luck)
@@ -294,19 +294,95 @@ function ChanceDetails.Weights(parts: Parts?): { Line }
 	return out
 end
 
+function ChanceDetails.Weights(parts: Parts?): { Line }
+	local rule, lucks = p3Rule(), ChanceDetails.P3Lucks(parts)
+	if rule == nil or lucks == nil then
+		return {}
+	end
+	return weightLines(rule, lucks.Weight)
+end
+
+local function effectLines(rule: any, x: number, floor: number?): { Line }
+	local chances, none = rule.EffectChances(x, floor)
+	local lines: { Line } = {}
+	for index, entry in MutationRules.Effects do
+		table.insert(lines, { Id = entry.Id, Percent = chances[index] })
+	end
+	table.insert(lines, { Id = "None", Percent = none })
+	return lines
+end
+
+-- Luck P3 additive, sources SANS crochetage (Cantin 18/12 nuit : « toutes les sources s'additionnent, partout ») : les
+-- vraies chances d'un colis de rayon d'ÉVÉNEMENT (camion, fourgon blindé, Fortune Tower), par les fonctions du tirage
+-- (StoreHeistService.startOpening et reveal : OpenLuck.P3Parts avec Luck Rush toujours compté, Shared/LuckP3.EventLucks).
+--   ChanceDetails.EventPartsOf(player) -> Parts   comme PartsOf, Event = Luck Rush seul, toujours compté sur ces rayons
+--   ChanceDetails.EventBox(boxRarity, parts, minLuck?) -> { Sum, Rarities, Mutations, Weights }?   nil si l'interrupteur est
+--        coupé (le tirage publié de ces rayons garde son ×N tiré : aucune vue) ou si la caisse est inconnue. Sum = la somme
+--        des ×N (« ×N LUCK » montré, au moins minLuck) ; Rarities : rareté de l'objet, la rareté de la caisse est un minimum
+--        (avant le repli sur une rareté présente dans la zone du colis) ; Mutations ; Weights (un colis à tailles imposées,
+--        Fortune Tower, tire sa taille dans ses propres chances) ; minLuck : chance minimale du rayon (fourgon), un plancher.
+--   ChanceDetails.Rain(zone, serverLuck?) -> { Sum, Boxes, Mutations, Weights }?   pluie d'objets (StoreHeistService.DrawForZone) :
+--        Boxes = ShelfStock(zone, serverLuck) (rareté de la caisse tirée), le contenu de chaque caisse = Box(zone, caisse,
+--        toutes les réussites) (référence ×1), Mutations à la somme = la Server Luck seule, Weights à la référence.
+function ChanceDetails.EventPartsOf(player: Player): Parts
+	local parts = ChanceDetails.PartsOf(player)
+	if p3Rule() ~= nil then
+		parts.Event, parts.Admin = OpenLuck.P3Event(true)
+	end
+	return parts
+end
+
+function ChanceDetails.EventBox(boxRarity: string, parts: Parts?, minLuck: number?): { Sum: number, Rarities: { Line }, Mutations: { Line }, Weights: { Line } }?
+	local rule = p3Rule()
+	local box = Rarities.ById[boxRarity]
+	if rule == nil or box == nil then
+		return nil
+	end
+	local sum = ChanceDetails.P3Sum(parts) :: number
+	local lucks = rule.EventLucks(sum, minLuck)
+	local weights: { [string]: number }? = rule.ContentWeights(boxRarity, lucks.Rarity, nil)
+	local lines: { Line } = {}
+	local total = 0
+	if weights ~= nil then
+		for _, rarity in Rarities.List do
+			local weight = weights[rarity.Id]
+			if weight ~= nil and weight > 0 and rarity.Order >= box.Order then -- la rareté de la caisse est un minimum (drawItemRarity, floor)
+				total += weight
+				table.insert(lines, { Id = rarity.Id, Rarity = rarity.Id, Percent = weight })
+			end
+		end
+	end
+	if total <= 0 then
+		lines = { { Id = boxRarity, Rarity = boxRarity, Percent = 100 } } -- comme le tirage : la rareté de la caisse
+	else
+		for _, line in lines do
+			line.Percent = 100 * line.Percent / total
+		end
+	end
+	table.sort(lines, function(a: Line, b: Line): boolean -- du plus rare au plus commun, comme Box
+		return Rarities.ById[a.Id].Order > Rarities.ById[b.Id].Order
+	end)
+	local shown = if type(minLuck) == "number" and minLuck > sum and minLuck < math.huge then minLuck else sum
+	return { Sum = shown, Rarities = lines, Mutations = effectLines(rule, lucks.Mutation, lucks.MutationFloor), Weights = weightLines(rule, lucks.Weight) }
+end
+
+function ChanceDetails.Rain(zone: number, serverLuck: number?): { Sum: number, Boxes: { Line }, Mutations: { Line }, Weights: { Line } }?
+	local rule = p3Rule()
+	if rule == nil or Zones[zone] == nil then
+		return nil
+	end
+	local sum = rule.Boosts({ Server = serverLuck })
+	local base, boosted = rule.EventLucks(1), rule.EventLucks(sum)
+	return { Sum = sum, Boxes = ChanceDetails.ShelfStock(zone, serverLuck), Mutations = effectLines(rule, boosted.Mutation, boosted.MutationFloor), Weights = weightLines(rule, base.Weight) }
+end
+
 -- Comme drawMutation puis Mutations.Roll : la Server Luck seule (V2), chaque effet × elle, pris sur « aucune ».
 -- Luck P3 allumé : comme drawMutation avec `p3` (LuckP3.RollEffect) : LuckP3.EffectChances à la Luck des mutations.
 function ChanceDetails.Mutations(parts: Parts?): { Line }
 	local p: Parts = parts or ({} :: Parts)
 	local lucks = ChanceDetails.P3Lucks(p)
 	if lucks ~= nil then
-		local chances, none = p3Rule().EffectChances(lucks.Mutation, lucks.MutationFloor)
-		local lines: { Line } = {}
-		for index, entry in MutationRules.Effects do
-			table.insert(lines, { Id = entry.Id, Percent = chances[index] })
-		end
-		table.insert(lines, { Id = "None", Percent = none })
-		return lines
+		return effectLines(p3Rule(), lucks.Mutation, lucks.MutationFloor)
 	end
 	local luck = 1
 	if OpenLuck.V2 then

@@ -454,6 +454,7 @@ type Opening = {
 	Luck: number, -- chance tirée (≥ 1)
 	OpenAt: number, -- heure serveur du lancement
 	Cinematic: boolean?, -- vague 62 : cinématique (Reveal), sans montée de chance ni sortie différée
+	P3: any?, -- Luck P3 additive, rayon d'événement : { Rule = Shared/LuckP3, Sum = somme des ×N, Min = chance minimale } (startOpening)
 }
 
 -- Colis posé sur un rayon, ou en vol vers lui.
@@ -3388,11 +3389,21 @@ local function reveal(slot: Slot, box: ShelfBox, luck: number)
 		if box.Zone then
 			zones = { box.Zone }
 		end
-		final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil, opener, store.ExactRarity)
+		-- Luck P3 additive (Cantin 18/12 nuit : « toutes les sources s'additionnent, partout » ; opening.P3 posé par
+		-- startOpening sur un rayon d'événement, interrupteur allumé) : rareté, mutation et poids par Shared/LuckP3.EventLucks
+		-- (somme des ×N, sans crochetage ; plancher de chance du fourgon). `luck` = la chance montrée, ou celle atteinte si la
+		-- montée a été coupée : la somme comptée ne la dépasse jamais. Absent : le tirage publié, juste en dessous.
+		local p3: any = nil
+		local held: any = opening.P3
+		if held ~= nil then
+			local x = held.Rule.EventLucks(math.min(held.Sum, math.max(luck, 1)), held.Min)
+			p3 = { Rule = held.Rule, Rarity = x.Rarity, Mutation = x.Mutation, MutationFloor = x.MutationFloor, WeightLuck = held.Rule.WeightLuck(x.Weight) }
+		end
+		final, drawnRarity = drawShelfContent(box.Rarity, itemZone, luck, zones, store.Event, store.SizeOdds, nextChance ~= nil or box.Zone ~= nil, opener, store.ExactRarity, p3)
 		-- Cantin 06/12 (Features.WeightAllBoxes) : l'objet d'un colis de rayon d'événement reçoit son poids, tiré après
 		-- lui avec la chance de cette ouverture (BoxWeight.Fill, plus haut) ; coupé : sans poids, comme avant.
 		if final ~= nil then
-			StoreHeistService.BoxWeight.Fill(final, luck)
+			StoreHeistService.BoxWeight.Fill(final, if p3 ~= nil then p3.WeightLuck else luck)
 		end
 	end
 	box.Model:SetAttribute(ShelfOpenState.StateAttribute, "Revealed")
@@ -3443,6 +3454,17 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 	if OpenLuck.V2 then
 		luck = drawLuckV2(player, true, Workspace:GetAttribute("LiveEventShelfLuck"))
 	end
+	-- Luck P3 additive (Cantin 18/12 nuit : « toutes les sources de Luck s'additionnent, partout » ; StoreHeistService.LuckP3,
+	-- éteint : nil, rien ne change) : rayon d'événement (camion, fourgon blindé, Fortune Tower) : plus de ×N tiré, la chance
+	-- de l'ouverture est la SOMME des ×N actifs (OpenLuck.P3Parts : dose, gamepass, Server Luck, Luck Rush, boost d'admin,
+	-- chacun à part ; ×1 sans aucun) ; le méga tirage d'un admin s'y ajoute plus bas. Pas de crochetage ici : le tirage
+	-- (reveal) prend Shared/LuckP3.EventLucks, coefficient plein.
+	local p3Rule: any = if store.Event then StoreHeistService.LuckP3() else nil
+	local p3Parts: any = nil
+	if p3Rule ~= nil then
+		p3Parts = OpenLuck.P3Parts(player, true, true)
+		luck = p3Rule.Boosts(p3Parts)
+	end
 	local forced = luckOverride
 	if forced and not store.Event then -- vague 42 : pas d'accroche du tuto sur un rayon d'événement
 		-- Accroche du tuto (a107, SetLuckOverride) : une chance finie ≥ 1, sinon le tirage normal.
@@ -3467,6 +3489,7 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 	if minLuck and softer ~= nil and type(softer.MinLuck) == "number" then
 		minLuck = math.min(minLuck, softer.MinLuck)
 	end
+	local p3Sum = luck -- Luck P3 : la somme (adoucie) d'avant le plancher de chance du fourgon, qui n'est pas une source
 	if minLuck and minLuck > luck and minLuck < math.huge then
 		luck = minLuck
 	end
@@ -3474,7 +3497,17 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 	if not (forced and not store.Event) and StoreHeistService.AdminLuckBoost ~= nil then
 		local okBoost, boost = pcall(StoreHeistService.AdminLuckBoost :: any, player)
 		if okBoost and type(boost) == "number" and boost > 1 and boost < math.huge then
-			luck *= boost
+			if p3Parts ~= nil then
+				-- Luck P3 additive (Cantin : « tous les boosts administrateurs additifs ») : un ×N de plus dans la somme.
+				p3Parts.Mega = boost
+				p3Sum = p3Rule.Boosts(p3Parts)
+				if softer ~= nil and type(softer.LuckFactor) == "number" then
+					p3Sum = math.max(1, p3Sum * softer.LuckFactor)
+				end
+				luck = if minLuck and minLuck > p3Sum and minLuck < math.huge then minLuck else p3Sum
+			else
+				luck *= boost
+			end
 		end
 	end
 	-- 14/12 (ExactRarity, Fortune Vault) : la chance ne change pas la rareté : ni montée ni « ×N LUCK » montrées (×1) ; elle
@@ -3483,6 +3516,9 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 	local delay = ShelfOpenState.revealDelay(shownLuck)
 	local openAt = Workspace:GetServerTimeNow()
 	local opening: Opening = { ByUserId = player.UserId, Luck = luck, OpenAt = openAt }
+	if p3Parts ~= nil then
+		opening.P3 = { Rule = p3Rule, Sum = p3Sum, Min = if minLuck and minLuck < math.huge then minLuck else nil }
+	end
 	box.Opening = opening
 	local model = box.Model
 	model:SetAttribute(ShelfOpenState.ByAttribute, player.UserId)
@@ -5447,6 +5483,20 @@ end
 function StoreHeistService.DrawForZone(zone: number): (Content?, number)
 	local boxRarity = drawRarity(zone)
 	if boxRarity then
+		-- Luck P3 additive (Cantin 18/12 nuit : « partout ») : plus de ×N tiré. Aucun joueur n'ouvre : rareté et poids au
+		-- tirage de référence (×1 : aucun bonus ne pesait sur eux dans le tirage publié), mutations à la somme des ×N du
+		-- serveur, donc la Server Luck seule (elle les multipliait ; maintenant la règle B : total naturel × Server Luck, au
+		-- plus 100 %, qualité en plus). Rend la Server Luck comme chance de l'objet. Coupé : le tirage publié, en dessous.
+		local p3Rule: any = StoreHeistService.LuckP3()
+		if p3Rule ~= nil then
+			local sum = p3Rule.Boosts({ Server = OpenLuck.ServerLuckFor(nil) })
+			local base, boosted = p3Rule.EventLucks(1), p3Rule.EventLucks(sum)
+			local drawn = drawShelfContent(boxRarity, zone, sum, nil, nil, nil, nil, nil, nil, { Rule = p3Rule, Rarity = base.Rarity, Mutation = boosted.Mutation, MutationFloor = boosted.MutationFloor })
+			if drawn ~= nil then
+				StoreHeistService.BoxWeight.Fill(drawn, p3Rule.WeightLuck(base.Weight))
+			end
+			return drawn, sum
+		end
 		local luck = drawLuck()
 		local content = drawShelfContent(boxRarity, zone, luck)
 		-- Cantin 06/12 (Features.WeightAllBoxes) : poids tiré après l'objet, avec la même chance (BoxWeight.Fill).

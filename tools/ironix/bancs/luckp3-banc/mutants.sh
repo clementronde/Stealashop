@@ -43,7 +43,7 @@ froms=(
 	'return p3.Rule.RollEffect(random, p3.Mutation, p3.MutationFloor)'
 	'if picked ~= nil then picked.Hits else 0)'
 	'return rule.Lucks(ChanceDetails.P3Sum(p), p.Picks)'
-	'EffectChances(lucks.Mutation, lucks.MutationFloor)'
+	'return effectLines(p3Rule(), lucks.Mutation, lucks.MutationFloor)'
 	'		Dose = p.Dose,
 		Pass = p.Pass,'
 	'		Dose = OpenLuck.DoseFactorOf(player),
@@ -102,7 +102,7 @@ tos=(
 	'return p3.Rule.RollEffect(random, p3.Mutation, nil)'
 	'if picked ~= nil then 4 else 4)'
 	'return rule.Lucks(ChanceDetails.P3Sum(p), 4)'
-	'EffectChances(lucks.Mutation, nil)'
+	'return effectLines(p3Rule(), lucks.Mutation, nil)'
 	'		Dose = (p.Dose or 1) * (p.Pass or 1),
 		Pass = nil,'
 	'		Dose = OpenLuck.PersonalFactorOf(player),

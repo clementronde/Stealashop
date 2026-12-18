@@ -349,21 +349,23 @@ end
 --               Config/ShelfOpen.Reveal.EventLuck le compte (comme le tirage publié) ;
 --   admin     : attribut AdminAbuseShelfLuck du Workspace (AdminAbuseService), toujours.
 OpenLuck.OwnShelfLuckAttribute = "LiveEventOwnShelfLuck"
-function OpenLuck.P3Event(): (any, any)
+function OpenLuck.P3Event(always: boolean?): (any, any)
 	local reveal = ShelfOpen.Reveal
-	local counted = type(reveal) == "table" and reveal.EventLuck == true
+	-- `always` : rayon d'événement (camion, fourgon, Fortune Tower), où le tirage publié compte toujours l'événement.
+	local counted = always == true or (type(reveal) == "table" and reveal.EventLuck == true)
 	return if counted then (workspace :: any):GetAttribute(OpenLuck.OwnShelfLuckAttribute) else nil, (workspace :: any):GetAttribute("AdminAbuseShelfLuck")
 end
 
 -- Luck P3 additive : les ×N qui pèsent sur `player` pour un colis de rayon de magasin (Config/LuckP3.Boosts : chacun
 -- compté à part, leur somme est faite par Shared/LuckP3.Boosts) : dose ×3 Luck, gamepass ×2 Luck et Server Luck (ces deux-là :
 -- rien pour un compte restreint), Luck Rush, boost d'admin. Ni la tuile Box Luck, ni le cadeau du groupe (Cantin : il ne
--- donne qu'un objet). `events` = false : sans événement ni admin (caisse exclusive, roue). Le méga tirage d'un admin se
+-- donne qu'un objet). `events` = false : sans événement ni admin (caisse exclusive, roue) ; `always` = true : rayon
+-- d'événement (Luck Rush toujours compté, comme le tirage publié de ces rayons). Le méga tirage d'un admin se
 -- pose ensuite dans .Mega (StoreHeistService.startReveal). Les mêmes lectures que Shared/ChanceDetails.PartsOf.
-function OpenLuck.P3Parts(player: Player, events: boolean?): any
+function OpenLuck.P3Parts(player: Player, events: boolean?, always: boolean?): any
 	local event: any, admin: any = nil, nil
 	if events ~= false then
-		event, admin = OpenLuck.P3Event()
+		event, admin = OpenLuck.P3Event(always)
 	end
 	return {
 		Dose = OpenLuck.DoseFactorOf(player),
