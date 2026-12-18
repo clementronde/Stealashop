@@ -542,6 +542,9 @@ type Guard = {
 	t677Until: number?, -- T-677 (Studio) : relevé [T677] de la reprise jusqu'à cette heure (os.clock)
 	t677At: number?, -- T-677 (Studio) : dernière ligne [T677] de la reprise
 	returnSeenAt: number?, -- Cantin 10/12 : dernière fois qu'un joueur l'a vu pendant un fondu retenu (rayons refaits toutes les 0,25 s)
+	-- Cantin 18/12 (Features.GuardSafeReturnFade, Guard/SafeReturn) : retour après une poursuite finie en zone safe : « Walk »
+	-- (essoufflement puis marche), « Out » (fondu de disparition), « In » (réapparu chez lui, fondu inverse) ; nil sinon.
+	safeReturn: ("Walk" | "Out" | "In")?,
 }
 
 -- Noms du contrat (2.1, 10.4) lus ici.
@@ -857,6 +860,14 @@ GuardService._FeelChasers = setmetatable({}, { __mode = "k" }) :: any
 GuardService._DayAlert = (function(): any
 	local ok, result = pcall(function(): any
 		return require((script.Parent :: any).Guard.DayAlert)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+-- Cantin 18/12 (Features.GuardSafeReturnFade ; Guard/SafeReturn) : retour par fondu après une poursuite finie en zone safe
+-- (_SafeReturnMark, _SafeReturnStep, _SafeReturnFade). Absent (faux arbres des bancs plus anciens) : comme avant.
+GuardService._SafeReturn = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.SafeReturn)
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
@@ -2008,6 +2019,9 @@ local function setState(guard: Guard, state: GuardState)
 	guard.holdTarget = nil
 	guard.holdStepAt = nil
 	guard.pathFailures = 0
+	if state ~= "Tired" and state ~= "Return" and state ~= "Fade" then
+		guard.safeReturn = nil -- Cantin 18/12 (GuardSafeReturnFade) : demi-tour, capture, ronde : plus de retour par fondu
+	end
 end
 
 -- ChaseState du joueur : le vigile de jour qui le poursuit, sinon celui de nuit ; ChaseState(false)
@@ -2199,7 +2213,9 @@ local function startFade(guard: Guard, now: number, reason: string, stepTo: Vect
 			guard.fadeDecals[decal] = decal.Transparency
 		end
 	end
-	local duration = fadeDuration()
+	-- Cantin 18/12 (GuardSafeReturnFade) : fondu de disparition du retour chez lui, sa durée propre ; à 0, fadeStep le fait.
+	local safeOut = guard.safeReturn == "Out" and GuardService._SafeReturn ~= nil
+	local duration = if safeOut then GuardService._SafeReturn.FadeOut() else fadeDuration()
 	local distance = if stepTo then flat(stepTo - guard.root.Position).Magnitude else 0
 	if stepTo and duration > 0 and distance > 0.5 then
 		guard.anims:Stop("Run")
@@ -2212,13 +2228,16 @@ local function startFade(guard: Guard, now: number, reason: string, stepTo: Vect
 		guard.anims:Stop("Walk")
 	end
 	log(`{guard.label} : s'efface en {Format.short(duration)} s ({reason})`)
-	if duration <= 0 then
+	if duration <= 0 and not safeOut then
 		despawn(guard, reason)
 	end
 end
 
 -- Pendant le fondu : transparence de chaque pièce entre la sienne et 1 ; à la fin, il disparaît.
 local function fadeStep(guard: Guard, now: number)
+	if (guard.safeReturn == "Out" or guard.safeReturn == "In") and GuardService._SafeReturnFade(guard, now) then
+		return -- Cantin 18/12 (GuardSafeReturnFade) : fondus du retour chez lui, réglages propres
+	end
 	local duration = fadeDuration()
 	local alpha = if duration > 0 then math.clamp((now - guard.fadeStartedAt) / duration, 0, 1) else 1
 	for part, base in guard.fadeParts do
@@ -2230,6 +2249,110 @@ local function fadeStep(guard: Guard, now: number)
 	if alpha >= 1 then
 		despawn(guard, guard.fadeReason)
 	end
+end
+
+-- Retour chez lui par fondu (Cantin 18/12, Features.GuardSafeReturnFade, Guard/SafeReturn, Config/Guards.SafeReturn) ---------
+-- « si celui qu'il pourchassait est arrivé dans la zone safe, tu le fais marcher 3 secondes vers son magasin, puis un fondu
+-- de disparition et tu le téléportes directement dans son magasin » (bug : revenu voler dans le même magasin, le vigile
+-- encore dans le couloir le pourchassait depuis le couloir). Vigile de jour seulement (ni nuit, ni policier, ni camion).
+-- Champs et non locales : limite des 200 locales du fichier.
+
+-- giveUp, avant la fin de la poursuite : sa cible `player` (poursuite ou attente de départ) est en zone safe : retour par
+-- fondu (« Walk » : essoufflement, puis WalkTime s de marche). Toute autre fin : nil, le retour à pied d'avant.
+GuardService._SafeReturnMark = function(guard: Guard, player: Player?, state: GuardState)
+	guard.safeReturn = nil
+	local module: any = GuardService._SafeReturn
+	if module == nil or player == nil or guard.kind ~= "Day" or guard.driver ~= nil or guard.store == nil
+		or (state ~= "Chase" and state ~= "Wait") or not module.On()
+	then
+		return
+	end
+	local body = bodyOf(player)
+	if body and isInSafeZone(body.Position) then
+		guard.safeReturn = "Walk"
+		log(`{guard.label} : {player.Name} en zone safe, il rentre {Format.short(module.WalkTime())} s à pied puis chez lui par fondu`)
+	end
+end
+
+-- dayReturnStep, à chaque pas : après WalkTime s de marche, fondu de disparition (il garde son dernier pas). true : fait.
+GuardService._SafeReturnStep = function(guard: Guard, now: number): boolean
+	if guard.safeReturn ~= "Walk" then
+		return false
+	end
+	local module: any = GuardService._SafeReturn
+	if module == nil or not module.On() then
+		guard.safeReturn = nil -- coupé en cours de route : le retour à pied d'avant
+		return false
+	end
+	if now - guard.returnedAt < module.WalkTime() then
+		return false
+	end
+	local waypoints = guard.waypoints
+	local stepTo = if waypoints and waypoints[guard.waypointIndex] then waypoints[guard.waypointIndex].Position else nil
+	guard.safeReturn = "Out"
+	startFade(guard, now, "zone safe : il rentre chez lui par fondu", stepTo)
+	return true
+end
+
+-- fadeStep, phases « Out » et « In » : transparences entre les siennes et 1. Fin de « Out » : s'il peut reprendre la ronde de
+-- son magasin (ronde de jour allumée, personne d'autre n'y tourne), il réapparaît à son GuardSpawn (« In ») ; sinon il
+-- disparaît, comme à son arrivée. Fin de « In » : sa ronde (_ResumePatrol), sinon le fondu d'arrivée d'avant. true : fait.
+GuardService._SafeReturnFade = function(guard: Guard, now: number): boolean
+	local module: any = GuardService._SafeReturn
+	local phase = guard.safeReturn
+	if module == nil then
+		guard.safeReturn = nil
+		return false
+	end
+	local duration = if phase == "Out" then module.FadeOut() else module.FadeIn()
+	local alpha = if duration > 0 then math.clamp((now - guard.fadeStartedAt) / duration, 0, 1) else 1
+	local hidden = if phase == "Out" then alpha else 1 - alpha
+	for part, base in guard.fadeParts do
+		part.Transparency = base + (1 - base) * hidden
+	end
+	for decal, base in guard.fadeDecals do
+		decal.Transparency = base + (1 - base) * hidden
+	end
+	if alpha < 1 then
+		return true
+	end
+	local store = guard.store
+	if phase == "Out" then
+		local day: any = GuardService._DayPatrol
+		local free = store ~= nil and day ~= nil and day.On()
+		for _, other in guards do
+			if free and other ~= guard and other.alive and other.store == store and other.state == "Patrol" then
+				free = false
+			end
+		end
+		if not free or store == nil then
+			despawn(guard, "rentré chez lui par fondu (zone safe)")
+			return true
+		end
+		local root = guard.root
+		local offset = guard.model:GetPivot():ToObjectSpace(root.CFrame)
+		guard.model:PivotTo(spawnFrame(store) * CFrame.new(0, guard.rootHeight, 0) * offset:Inverse())
+		stop(guard)
+		guard.anims:Stop("Walk")
+		guard.anims:Stop("Run")
+		guard.progressPos = root.Position
+		guard.progressAt = now
+		guard.safeReturn = "In"
+		guard.fadeStartedAt = now
+		log(`{guard.label} : réapparaît dans {store.Name} (GuardSpawn) en {Format.short(module.FadeIn())} s`)
+		return true
+	end
+	guard.safeReturn = nil
+	for part, base in guard.fadeParts do
+		part.Transparency = base
+	end
+	for decal, base in guard.fadeDecals do
+		decal.Transparency = base
+	end
+	if not (GuardService :: any)._ResumePatrol(guard, now) then -- défini plus bas (champ)
+		startFade(guard, now, "rentré", nil) -- un autre y fait la ronde depuis : il s'efface, comme avant
+	end
+	return true
 end
 
 -- Poursuite à distance (Cantin, 2026-11-14, vague 45 ; Config/Chase) ---------------------------
@@ -3354,6 +3477,7 @@ local function giveUp(guard: Guard, reason: string)
 		return
 	end
 	local player = guard.target
+	GuardService._SafeReturnMark(guard, player, state) -- Cantin 18/12 (GuardSafeReturnFade) : cible en zone safe ?
 	endChase(guard)
 	releaseFollow(guard)
 	if state == "Follow" then
@@ -5276,6 +5400,9 @@ GuardService._ReturnFade = function(guard: Guard, now: number, reason: string, s
 end
 
 local function dayReturnStep(guard: Guard, now: number)
+	if GuardService._SafeReturnStep(guard, now) then
+		return -- Cantin 18/12 (GuardSafeReturnFade) : poursuite finie en zone safe, WalkTime s de marche puis fondu
+	end
 	local position = guard.root.Position
 	local atDoor = guard.returnTo == "Door"
 	local arrive = if atDoor then DOOR_ARRIVE_DISTANCE else ARRIVE_DISTANCE
@@ -6713,7 +6840,9 @@ GuardService._SingleChaser = function(player: Player, store: Model, zone: number
 			local state = other.state
 			if state == "Wait" or state == "Chase" or state == "Catch" or state == "Follow" then
 				busy = other
-			elseif (state == "Tired" or state == "Return") and back == nil then
+			elseif (state == "Tired" or state == "Return") and back == nil and other.safeReturn == nil then
+				-- Cantin 18/12 (GuardSafeReturnFade) : celui qui rentre chez lui par fondu ne fait pas demi-tour depuis le
+				-- couloir ; le vol fait partir le vigile du magasin (règle d'avant : ronde réveillée ou GuardSpawn).
 				back = other
 			end
 		end

@@ -517,6 +517,15 @@ local Guards = {
 		-- Plus loin, il revient comme dans la poursuite V3 (Chase.V3.ReturnGain, au plus (1 + ReturnSurplusFactor) × la marche du
 		-- joueur) : il le rejoint même quand le vigile lent du tuto (Tutorial.GuardSpeed) est moins rapide que lui.
 	},
+
+	-- Cantin 18/12 (Features.GuardSafeReturnFade / …Dev ; Guard/SafeReturn) : poursuite finie parce que le voleur est en
+	-- zone safe : le vigile de jour (après son essoufflement) marche WalkTime s vers son magasin, s'efface en FadeOut s,
+	-- réapparaît à son GuardSpawn en FadeIn s et reprend sa ronde. Il ne repère personne pendant ce temps. V0, à juger en Play.
+	SafeReturn = {
+		WalkTime = 3, -- s de marche (Cantin : « marcher pendant 3 secondes vers son magasin »)
+		FadeOut = 0.4, -- s, fondu de disparition (V0)
+		FadeIn = 0.4, -- s, fondu de réapparition dans son magasin (V0)
+	},
 }
 
 -- L-933 (Features.GuardSightRadiusV2, ou …Dev dans le jeu DEV) : portée de repérage réduite (SightRadiusV2 plus haut).

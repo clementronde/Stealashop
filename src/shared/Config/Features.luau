@@ -4617,6 +4617,14 @@ local Features = {
 	-- couleur de sa rareté (Config/Rarities) ; sans pastille dans la ligne, rien. false = fond neutre de Clément.
 	OddsRarityTint = true,
 	OddsRarityTintDev = true,
+	-- Cantin 18/12 (« comme il était encore dans le couloir, il venait me pourchasser du couloir, je me faisais attraper tout
+	-- le temps ») : poursuite d'un vigile de jour finie parce que le voleur est en zone safe : après son essoufflement, il marche
+	-- Guards.SafeReturn.WalkTime s (3) vers son magasin, s'efface, réapparaît à son GuardSpawn (fondus FadeOut / FadeIn) et
+	-- reprend sa ronde (sans ronde de jour : il disparaît, comme à son arrivée) ; pendant ce retour, SingleChaser ne le fait
+	-- plus faire demi-tour (un nouveau vol : le vigile part du magasin). Autres fins de poursuite inchangées (retour à pied).
+	-- Guard/SafeReturn, GuardService._SafeReturnMark / _SafeReturnStep / _SafeReturnFade. false = comme avant.
+	GuardSafeReturnFade = true,
+	GuardSafeReturnFadeDev = true,
 }
 
 export type Features = typeof(Features)
