@@ -283,6 +283,7 @@ export type GiftOffer = {
 	Id: number, -- produit développeur cadeau de ce jeu ; 0 = pas créé : bouton cadeau caché, rien vendu
 	Price: number, -- Robux : le prix de l'offre offerte (jamais une autre valeur)
 	DisplayName: string, -- nom de l'offre offerte (« ×2 Cash »)
+	Ladder: boolean, -- gamepass d'une échelle à paliers (×N Cash, ×N Speed) : proposé seulement avec Features.RobuxGiftTiers
 	Product: Product, -- le produit cadeau (Sale.product de MonetizationService : clé GiftKey, « Gift: ×2 Cash »)
 }
 
@@ -637,6 +638,8 @@ end
 -- caisse exclusive (achat au hasard). Offres permanentes (gamepasses, VIP compris) : offrables (Cantin 18/12), derrière
 -- Features.RobuxGiftPasses / RobuxGiftPassesDev (Monetization.GiftPassesOn, lu à chaque demande ; coupé : aucun gamepass
 -- proposé, mais leurs offres restent dans Offers / ByKey pour qu'un cadeau déjà payé soit toujours reçu et livré).
+-- Cartes à paliers (échelles ×N Cash et ×N Speed) : Réserve (Cantin 18/12), derrière Features.RobuxGiftTiers /
+-- RobuxGiftTiersDev (Monetization.GiftTiersOn), de la même façon : pas proposées, mais reçues et livrées si déjà payées.
 -- V0 du code, à confirmer : pas non plus les offres qui changent des chances au hasard (×3 Luck, gamepass ×2 Luck : règle des
 -- objets payants au hasard du compte du DESTINATAIRE), ni Open Now (son prix dépend de l'objet qui attend chez le
 -- destinataire), ni le pack de départ (offre unique de la première heure), ni Sleeping Guards et Invisible (boosts du HUD à
@@ -645,7 +648,8 @@ end
 -- l'offre, nom « Gift: <nom de l'offre> ») ; Ids DEV dans Config/ProductIds, clé « Gift<Key> ». Un Id posé ne se supprime ni
 -- ne se réutilise.
 local GIFT_PROD_IDS: { [string]: number } = {
-	-- Gamepasses (proposés avec Features.RobuxGiftPasses)
+	-- Gamepasses (proposés avec Features.RobuxGiftPasses ; ceux des échelles Cash et Speed : avec RobuxGiftTiers aussi,
+	-- Réserve : leurs produits ne sont pas à créer pour l'instant)
 	DoubleCash = 0,
 	DoubleTraining = 0,
 	DoubleSpeed = 0,
@@ -683,6 +687,13 @@ local GIFT_NAME = "Gift: %s"
 local GiftOffers: { GiftOffer } = {}
 local GiftByKey: { [string]: GiftOffer } = {}
 do
+	-- Clés des échelles à paliers, tous paliers compris quels que soient les interrupteurs des échelles.
+	local ladderKeys: { [string]: boolean } = {}
+	for _, ladder in { TRAINING_LADDER, CASH_LADDER, CASH_LADDER_L950 } do
+		for _, step in ladder do
+			ladderKeys[step.Key] = true
+		end
+	end
 	local function add(key: string, kind: "Pass" | "Product", price: number, displayName: string)
 		local prodId = GIFT_PROD_IDS[key]
 		if prodId == nil then
@@ -701,7 +712,7 @@ do
 			Id = id,
 			Ready = true,
 		}
-		local offer: GiftOffer = { Key = key, GiftKey = giftKey, Kind = kind, Id = id, Price = price, DisplayName = displayName, Product = product }
+		local offer: GiftOffer = { Key = key, GiftKey = giftKey, Kind = kind, Id = id, Price = price, DisplayName = displayName, Ladder = kind == "Pass" and ladderKeys[key] == true, Product = product }
 		table.insert(GiftOffers, offer)
 		GiftByKey[key] = offer
 	end
@@ -1498,8 +1509,24 @@ function Monetization.GiftPassesOn(): boolean
 	return features.RobuxGiftPasses == true or (features.RobuxGiftPassesDev == true and ProductIds.IsDev == true)
 end
 
+-- Cantin 18/12 : gamepasses des échelles à paliers (×N Cash, ×N Speed) proposés en cadeau ? Features.RobuxGiftTiers (partout)
+-- ou RobuxGiftTiersDev (jeu DEV, TEST, LAB), lus à chaque appel. Comme GiftPassesOn : ne décide que de la proposition.
+function Monetization.GiftTiersOn(): boolean
+	local features = Features :: any
+	return features.RobuxGiftTiers == true or (features.RobuxGiftTiersDev == true and ProductIds.IsDev == true)
+end
+
+-- Cantin 18/12 : l'offre `offer` est-elle proposée en cadeau par les interrupteurs (gamepass : RobuxGiftPasses ; palier d'une
+-- échelle : RobuxGiftTiers en plus) ? La même règle pour le bouton (GiftOfferFor) et la demande (GiftService).
+function Monetization.GiftProposed(offer: GiftOffer): boolean
+	if offer.Kind == "Pass" and not Monetization.GiftPassesOn() then
+		return false
+	end
+	return not offer.Ladder or Monetization.GiftTiersOn()
+end
+
 -- Cantin 18/12 : l'offre `key` peut-elle être offerte maintenant ? Son GiftOffer, ou nil : boutique Robux coupée, interrupteur
--- coupé (RobuxGift ; pour un gamepass, RobuxGiftPasses aussi), achats fermés (jeu TEST, DEV publié coupé, client sans l'état
+-- coupé (RobuxGift ; pour un gamepass, RobuxGiftPasses aussi ; pour un palier d'échelle, RobuxGiftTiers aussi), achats fermés (jeu TEST, DEV publié coupé, client sans l'état
 -- du serveur), offre pas offrable ou produit cadeau pas créé (Id à 0). Bouton cadeau côté client et demande côté serveur
 -- lisent la même règle ; le serveur revérifie tout le reste.
 function Monetization.GiftOfferFor(key: string): GiftOffer?
@@ -1507,7 +1534,7 @@ function Monetization.GiftOfferFor(key: string): GiftOffer?
 		return nil
 	end
 	local offer = Monetization.Gifts.ByKey[key]
-	if offer == nil or offer.Id == 0 or (offer.Kind == "Pass" and not Monetization.GiftPassesOn()) then
+	if offer == nil or offer.Id == 0 or not Monetization.GiftProposed(offer) then
 		return nil
 	end
 	return offer

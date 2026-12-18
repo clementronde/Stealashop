@@ -9,7 +9,10 @@ local PASS = CADEAU_PASS
 -- « sanspass » : comme « on », avec Features.RobuxGiftPasses coupé (aucun gamepass proposé ; un cadeau de gamepass déjà payé
 -- reste livré). RES = gamepasses proposés (réglage du dépôt depuis la décision de Cantin du 18/12).
 local RES = PASS ~= "sanspass"
-local ON = PASS == "on" or PASS == "sanspass" -- interrupteur allumé, produits créés, achats permis
+-- « paliers » : comme « on », avec la Réserve des cartes à paliers allumée (Features.RobuxGiftTiers : échelles ×N Cash et
+-- ×N Speed offrables). « on » = réglage du dépôt : paliers pas proposés, VIP, Auto Collect, Long Lock et +4 Displays offrables.
+local TIERS = PASS == "paliers"
+local ON = PASS == "on" or PASS == "sanspass" or TIERS -- interrupteur allumé, produits créés, achats permis
 local IDS = ON or PASS == "off" -- produits cadeau créés (un cadeau payé est livré)
 local G = { DoubleCash = 9701, CashTier4 = 9704, AutoCollect = 9705, Cash10 = 9710, Cash30 = 9730, CashX2 = 9719 }
 
@@ -97,6 +100,13 @@ do
 	check(Mon.GiftsOn() == (PASS ~= "off"), `GiftsOn() = {tostring(PASS ~= "off")}`)
 	check(#gifts.Offers == 30, `30 offres (16 gamepasses, 14 produits) ({#gifts.Offers})`)
 	check(Mon.GiftPassesOn() == RES, `GiftPassesOn() = {tostring(RES)}`)
+	check(Mon.GiftTiersOn() == TIERS, `GiftTiersOn() = {tostring(TIERS)}`)
+	for _, key in { "DoubleCash", "CashTier4", "CashTier8", "CashTier16", "CashTier32", "CashTier64", "DoubleSpeed", "DoubleTraining", "TrainingTier8", "TrainingTier16", "TrainingTier32", "TrainingTier64" } do
+		check(gifts.ByKey[key].Ladder == true, `{key} : palier d'une échelle`)
+	end
+	for _, key in { "VIP", "AutoCollect", "FastOpen", "ExtraStands", "Cash10", "Speed10", "CashX2", "SpeedX2", "Lock10" } do
+		check(gifts.ByKey[key].Ladder == false, `{key} : pas un palier`)
+	end
 	local passes = {
 		{ "DoubleCash", "Pass", 19, "×2 Cash" },
 		{ "CashTier4", "Pass", 49, "×4 Cash" },
@@ -123,8 +133,11 @@ do
 	for _, key in { "DoubleCash", "DoubleTraining", "DoubleSpeed", "VIP", "AutoCollect", "FastOpen", "ExtraStands", "TrainingTier8", "TrainingTier64", "CashTier4", "CashTier64" } do
 		check(gifts.ByKey[key] ~= nil, `{key} : offre de gamepass connue`)
 	end
-	for _, key in { "DoubleCash", "CashTier4", "AutoCollect", "VIP" } do
+	for _, key in { "AutoCollect", "FastOpen", "ExtraStands", "VIP" } do
 		check((Mon.GiftOfferFor(key) ~= nil) == (ON and RES), `{key} : GiftOfferFor {if ON and RES then "proposé" else "nil"}`)
+	end
+	for _, key in { "DoubleCash", "CashTier4", "TrainingTier8" } do
+		check((Mon.GiftOfferFor(key) ~= nil) == (ON and RES and TIERS), `{key} (palier) : GiftOfferFor {if ON and RES and TIERS then "proposé" else "nil"}`)
 	end
 	for _, row in expected do
 		local offer = gifts.ByKey[row[1]]
@@ -263,13 +276,15 @@ end
 -- Régressions attrapées : gamepass offert perdu quand Roblox répond « pas possédé » (à l'arrivée ou au retour) ; effet absent
 -- (accroche des revenus, attribut du client, cache) ; donné à l'acheteur ; redonné ; pas sauvegardé.
 section("2 gamepass offert")
-if not RES then
-	-- RobuxGiftPasses coupé : demande ignorée (ni fenêtre, ni intention).
-	ask(ann, "DoubleCash", 6102)
-	ask(ann, "AutoCollect", 6102)
-	ask(ann, "VIP", 6102)
-	check(prompts(ann, 9701) == 0 and prompts(ann, 9705) == 0 and prompts(ann, 9749) == 0, "gamepass : aucune fenêtre d'achat (RobuxGiftPasses coupé)")
-	check(mon(ann).GiftIntents == nil or (mon(ann).GiftIntents.GiftDoubleCash == nil and mon(ann).GiftIntents.GiftAutoCollect == nil), "aucune intention")
+if not (RES and TIERS) then
+	-- RobuxGiftPasses coupé (aucun gamepass) ou RobuxGiftTiers coupé (aucun palier d'échelle) : demande ignorée (ni fenêtre,
+	-- ni intention).
+	local promptsBefore = prompts(ann)
+	for _, key in (if RES then { "DoubleCash", "CashTier4", "TrainingTier8", "DoubleSpeed", "DoubleTraining", "CashTier64" } else { "DoubleCash", "AutoCollect", "VIP" }) do
+		ask(ann, key, 6102)
+	end
+	check(prompts(ann) == promptsBefore and prompts(ann, 9701) == 0 and prompts(ann, 9704) == 0 and prompts(ann, 9708) == 0, `{if RES then "palier d'une échelle" else "gamepass"} : aucune fenêtre d'achat ({prompts(ann) - promptsBefore})`)
+	check(mon(ann).GiftIntents == nil or next(mon(ann).GiftIntents) == nil, "aucune intention")
 	local d = decision(receipt(ann, 9701, "R-1"))
 	check(d == "NotProcessedYet" and DS.Get(ann).Purchases["R-1"] == nil and MS.HasPass(bob, "DoubleCash") == false, `reçu d'un produit cadeau de gamepass sans demande : rien noté, rien donné ({d})`)
 	-- Retour arrière (interrupteur recoupé après une vente) : un cadeau de gamepass déjà payé reste reçu et livré.
@@ -323,7 +338,7 @@ end
 section("3 refus")
 do
 	local before = prompts(ann)
-	if RES then
+	if RES and TIERS then
 		ask(ann, "DoubleCash", 6103)
 		check(prompts(ann) == before and count(ann, "Cy already owns ×2 Cash.") == 1, "Cy possède déjà ×2 Cash (Roblox) : refus et message")
 		ask(ann, "DoubleCash", 6102)
@@ -502,7 +517,7 @@ do
 	local d2 = decision(receipt(ann, 9730, "G-5"))
 	advance(400)
 	check(d2 == "PurchaseGranted" and cash(cy) == c1 and #queueOf(6103) == 0, "reçu rappelé après coup : rien de plus")
-	if RES then
+	if RES and TIERS then
 		-- Gamepass offert à un joueur parti : possédé à son retour, pour toujours.
 		ask(ann, "CashTier4", 6103)
 		finished(ann, 9704, true)
@@ -613,11 +628,16 @@ if RES then
 	check(DispS.HasAutoCollect(fay) == true, "Auto Collect : DisplayService.HasAutoCollect")
 	give("ExtraStands", 9734)
 	check(DispS.GetExtraSlots(fay) == 4, `+4 Displays : DisplayService.GetExtraSlots = 4 ({DispS.GetExtraSlots(fay)})`)
-	give("TrainingTier8", 9708)
-	check(near(TS.GetGainMultiplier(fay, "Treadmill"), 8), `×8 Speed : gains du tapis ×8 ({TS.GetGainMultiplier(fay, "Treadmill")})`)
+	-- Passe « paliers » : ×8 Speed offert d'abord (gains ×8, puis 8 × 1,15 = 9,2 avec le VIP) ; sinon ×1 puis ×1,15.
+	local withVip = 1.15
+	if TIERS then
+		give("TrainingTier8", 9708)
+		check(near(TS.GetGainMultiplier(fay, "Treadmill"), 8), `×8 Speed : gains du tapis ×8 ({TS.GetGainMultiplier(fay, "Treadmill")})`)
+		withVip = 9.2
+	end
 	give("VIP", 9749)
 	check(near(DispS.GetIncomeBonus(fay) - bonus0, 0.15), `VIP : +15 % de revenus ({DispS.GetIncomeBonus(fay) - bonus0})`)
-	check(near(TS.GetGainMultiplier(fay, "Treadmill"), 9.2), `VIP : gains du tapis ×1,15 de plus (8 × 1,15 = 9,2 ; {TS.GetGainMultiplier(fay, "Treadmill")})`)
+	check(near(TS.GetGainMultiplier(fay, "Treadmill"), withVip), `VIP : gains du tapis ×1,15 (attendu {withVip} ; {TS.GetGainMultiplier(fay, "Treadmill")})`)
 	give("FastOpen", 9706)
 	-- Quick / Long Lock : SkillTreeService et UnboxService lisent MonetizationService.HasPass(player, "FastOpen") (vérifié ci-dessus).
 	check(DispS.HasAutoCollect(ann) == false and DispS.GetExtraSlots(ann) == 0 and near(TS.GetGainMultiplier(ann, "Treadmill"), 1), "l'acheteuse n'a aucun de ces effets")
@@ -625,7 +645,7 @@ if RES then
 	leave(fay)
 	fay = join("Fay", nil, 6106)
 	advance(6)
-	check(DispS.HasAutoCollect(fay) == true and DispS.GetExtraSlots(fay) == 4 and near(TS.GetGainMultiplier(fay, "Treadmill"), 9.2) and MS.HasPass(fay, "VIP") and MS.HasPass(fay, "FastOpen"), "au retour, après la réponse de Roblox : tous les effets gardés")
+	check(DispS.HasAutoCollect(fay) == true and DispS.GetExtraSlots(fay) == 4 and near(TS.GetGainMultiplier(fay, "Treadmill"), withVip) and MS.HasPass(fay, "VIP") and MS.HasPass(fay, "FastOpen"), "au retour, après la réponse de Roblox : tous les effets gardés")
 end
 
 summary(`banc cadeau (passe {PASS})`)

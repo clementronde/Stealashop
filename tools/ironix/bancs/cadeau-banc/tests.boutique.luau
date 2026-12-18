@@ -56,7 +56,7 @@ moduleScript(CONTROLLERS, "GiftController", "client/Controllers/GiftController.l
 -- Autres joueurs du serveur : Bo (possède ×2 Cash), Cléo, et Ada elle-même (joueur local).
 local bo = make("Player", { Name = "Bo", DisplayName = "Bo", UserId = 202 }, Players)
 local cleo = make("Player", { Name = "Cleo", DisplayName = "Cleo", UserId = 203 }, Players)
-bo:SetAttribute("PassDoubleCash", true)
+bo:SetAttribute("PassAutoCollect", true)
 Players.GetUserThumbnailAsync = Players.GetUserThumbnailAsync or function(_, userId)
 	return `rbxthumb://{userId}`, true
 end
@@ -102,7 +102,9 @@ if ON then
 	check(vis("Cash10", "GiftButton") == "true" and vis("Cash10", "F2R_Shadow_GiftButton") == "true", `Cash10 (produit cadeau créé) : bouton et ombre montrés ({vis("Cash10", "GiftButton")})`)
 	check(vis("CashX2", "GiftButton") == "true" and vis("CashX2", "F2R_Shadow_GiftButton") == "true", `CashX2 (bouton caché dans le modèle des boosts) : montré ({vis("CashX2", "GiftButton")})`)
 	check(vis("Cash60", "GiftButton") == "false" and vis("Cash60", "F2R_Shadow_GiftButton") == "false", `Cash60 (produit cadeau pas créé) : caché ({vis("Cash60", "GiftButton")})`)
-	check(vis("DoubleCash", "GiftButton") == tostring(RES), `×2 Cash (gamepass) : bouton {if RES then "montré" else "caché (RobuxGiftPasses coupé)"} ({vis("DoubleCash", "GiftButton")})`)
+	check(card("AutoCollect") ~= nil and vis("AutoCollect", "GiftButton") == tostring(RES), `Auto Collect (gamepass) : bouton {if RES then "montré" else "caché (RobuxGiftPasses coupé)"} ({vis("AutoCollect", "GiftButton")})`)
+	-- Carte d'une échelle (Réserve, Features.RobuxGiftTiers coupé) : jamais de bouton cadeau, produit cadeau créé ou non.
+	check(vis("DoubleCash", "GiftButton") == "false", `×2 Cash (carte à paliers, Réserve) : caché ({vis("DoubleCash", "GiftButton")})`)
 	check(vis("SpeedX2", "GiftButton") == "false" and vis("Lock10", "GiftButton") ~= "true", "boosts sans produit cadeau créé : cachés")
 	for _, key in { "ServerLuck2", "ServerCash2", "ServerSpeed2" } do
 		check(card(key) == nil or vis(key, "GiftButton") ~= "true", `{key} : jamais de bouton cadeau`)
@@ -163,20 +165,29 @@ else
 	advance(0.2)
 	if RES then
 		-- Gamepass : un joueur qui l'a déjà est marqué « Already owned » et sa ligne ne se clique pas.
-		click(card("DoubleCash"):FindFirstChild("GiftButton", true))
+		click(card("AutoCollect"):FindFirstChild("GiftButton", true))
 		advance(0.3)
-		check(gui.Enabled == true and root.Title.Text == "Gift ×2 Cash to…", `choix ouvert pour le gamepass ×2 Cash ({root.Title.Text})`)
-		check(list.Player_202.Owned.Visible == true and list.Player_202.Owned.Text == "Already owned", "Bo possède ×2 Cash : « Already owned »")
+		check(gui.Enabled == true and root.Title.Text == "Gift Auto Collect to…", `choix ouvert pour le gamepass Auto Collect ({root.Title.Text})`)
+		check(list.Player_202.Owned.Visible == true and list.Player_202.Owned.Text == "Already owned", "Bo possède Auto Collect : « Already owned »")
 		click(list.Player_202)
 		advance(0.3)
 		check(#fires() == 1 and gui.Enabled == true, "clic sur un joueur qui l'a déjà : rien envoyé, écran gardé")
 	else
-		click(card("DoubleCash"):FindFirstChild("GiftButton", true))
+		click(card("AutoCollect"):FindFirstChild("GiftButton", true))
 		advance(0.3)
 		check(gui.Enabled == false and #fires() == 1, "gamepass, RobuxGiftPasses coupé : clic sans effet")
 		click(card("CashX2"):FindFirstChild("GiftButton", true))
 		advance(0.3)
 	end
+	-- Carte d'une échelle : clic sur son bouton caché sans effet.
+	local firesBefore = #fires()
+	click(root.CloseButton)
+	advance(0.2)
+	click(card("DoubleCash"):FindFirstChild("GiftButton", true))
+	advance(0.3)
+	check(gui.Enabled == false and #fires() == firesBefore, "carte à paliers : clic sans effet (ni écran, ni demande)")
+	click(card("CashX2"):FindFirstChild("GiftButton", true))
+	advance(0.3)
 	click(hudButton(HUD, "RobuxShopButton"))
 	advance(1.5)
 	flush()

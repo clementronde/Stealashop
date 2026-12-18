@@ -29,35 +29,22 @@ Statut : **FAIT AVEC RÉSERVES** (codé, vérifié auto ; rien de vendable tant 
 5. **Sans produit créé** (état du dépôt, et jeu TEST) : ni DataStore ouverte, ni lecture, ni boucle, ni écriture de profil, boutons cachés.
 6. **Gamepasses offrables, VIP compris** (Cantin 18/12 ; `RobuxGiftPasses = true` / `RobuxGiftPassesDev = true`, lus à chaque demande par `Monetization.GiftPassesOn`) : cadeau noté pour toujours dans `Monetization.GiftedPasses` du destinataire, lu par `hasPass` avant toute réponse de Roblox (donc attribut `Pass<Clé>`, accroches des revenus et du tapis, Auto Collect, présentoirs, cache). Refus « Already owned » avant la fenêtre d'achat : gamepass possédé, palier plus haut de la même échelle, même cadeau déjà dans son profil, dans sa DataStore (lue avant la fenêtre), en fenêtre chez un autre acheteur, ou payé sur ce serveur et pas encore donné. Recoupé : aucun gamepass proposé (bouton caché, demande ignorée), mais les offres restent connues : un cadeau de gamepass déjà payé est toujours reçu et livré.
 
-## Offres offrables (30) — produits à créer par le chef
+## État final (Cantin 18/12, dernière décision)
 
-Au nom du groupe, tarification régionale et gérée coupée, dans le DEV (`Config/ProductIds`, clé de gauche) et la PROD (`Config/Monetization`, table `GIFT_PROD_IDS`, clé sans « Gift »). Le prix du code vient de l'offre offerte (jamais écrit deux fois) : le prix Roblox doit être celui du tableau. Le nom Roblox est celui que l'acheteur lit dans la fenêtre d'achat (« permanent » et « 30 min » ajoutés là où deux offres portent le même nom).
+- `RobuxGift = true`, `RobuxGiftPasses = true` (et `…Dev`) : cadeau allumé, gamepasses hors échelle offrables (VIP, Auto Collect, Long Lock, +4 Displays).
+- `RobuxGiftTiers = false` / `RobuxGiftTiersDev = false` : **Réserve** — cartes à paliers (×2 à ×64 Cash, ×2 à ×64 Speed) pas offrables : bouton caché, demande refusée ; un cadeau d'échelle déjà payé reste reçu et livré. À décider avant de rallumer : la carte d'une échelle montre le palier suivant de l'acheteur, pas celui du destinataire.
+- Ligne de Réserve à écrire par le chef dans `docs/claude/RESERVE-prochaines-MAJ.md` : « Cadeau des cartes à paliers — `RobuxGiftTiers`, `RobuxGiftTiersDev` — Cantin 18/12 : “pour les cartes à paliers ×2 ×4 ×8 Cash et Speed, ça on met en réserve” — manque : règle du palier proposé, 12 produits cadeau d'échelle à créer — banc `cadeau`, passe paliers ».
 
-Gamepasses (16) :
+## Produits à créer par le chef (18)
+
+Au nom du groupe, tarification régionale et gérée coupée, dans le DEV (`Config/ProductIds`, clé de gauche) et la PROD (`Config/Monetization`, table `GIFT_PROD_IDS`, clé sans « Gift »). Le prix du code vient de l'offre offerte : le prix Roblox doit être celui du tableau.
 
 | Clé DEV | Nom Roblox | Prix (R$) |
 | --- | --- | --- |
-| GiftDoubleCash | Gift: ×2 Cash (permanent) | 19 |
-| GiftCashTier4 | Gift: ×4 Cash | 49 |
-| GiftCashTier8 | Gift: ×8 Cash | 99 |
-| GiftCashTier16 | Gift: ×16 Cash | 199 |
-| GiftCashTier32 | Gift: ×32 Cash | 399 |
-| GiftCashTier64 | Gift: ×64 Cash | 799 |
-| GiftDoubleSpeed | Gift: ×2 Speed (permanent) | 19 |
-| GiftDoubleTraining | Gift: ×4 Speed | 49 |
-| GiftTrainingTier8 | Gift: ×8 Speed | 99 |
-| GiftTrainingTier16 | Gift: ×16 Speed | 199 |
-| GiftTrainingTier32 | Gift: ×32 Speed | 399 |
-| GiftTrainingTier64 | Gift: ×64 Speed | 799 |
 | GiftVIP | Gift: VIP | 249 |
 | GiftAutoCollect | Gift: Auto Collect | 99 |
 | GiftFastOpen | Gift: Long Lock | 99 |
 | GiftExtraStands | Gift: +4 Displays | 349 |
-
-Produits (14) :
-
-| Clé DEV | Nom Roblox | Prix (R$) |
-| --- | --- | --- |
 | GiftCash10 | Gift: 10 Minutes of Cash | 29 |
 | GiftCash30 | Gift: 30 Minutes of Cash | 69 |
 | GiftCash60 | Gift: 1 Hour of Cash | 119 |
@@ -73,7 +60,8 @@ Produits (14) :
 | GiftSpeedX2 | Gift: ×2 Speed (30 min) | 19 |
 | GiftLock10 | Gift: Lock 10 min | 30 |
 
-Les prix des gamepasses sont ceux de `Config/Monetization.Passes` relus dans le fichier ; le banc en vérifie 7 en littéraux (×2 Cash 19, ×4 Cash 49, ×64 Cash 799, VIP 249, Auto Collect 99, +4 Displays 349, ×64 Speed 799) : relis les 9 autres chez Roblox avant de créer. Pas de produit cadeau pour ×2 Luck ni Hydraulic Gloves.
+Vérifiés en littéraux par le banc : VIP 249, Auto Collect 99, +4 Displays 349, Cash10 29, Cash720 699, Speed10 19, Speed480 399, ×2 Cash 19, ×2 Speed 19, Lock 10 min 30. Les 8 autres prix (Long Lock 99, Cash30 à Cash300, Speed30 à Speed180) sont relus dans `Config/Monetization` : à recouper avec les produits normaux chez Roblox en créant.
+À ne pas créer (Réserve) : les 12 produits des échelles (`GiftDoubleCash`, `GiftCashTier4` à `64`, `GiftDoubleSpeed`, `GiftDoubleTraining`, `GiftTrainingTier8` à `64`). Pas de produit pour ×2 Luck, ×3 Luck, Open Now, Starter Pack, Sleeping Guards, Invisible.
 
 ## V0 et écarts à trancher
 
@@ -85,6 +73,12 @@ Les prix des gamepasses sont ceux de `Config/Monetization.Passes` relus dans le 
 5. **Limite connue** : signal de fin de fenêtre perdu + achat payé + reçu en retard de plus de 120 s + même offre offerte entre-temps à un autre joueur : le premier reçu va au second destinataire, le second attend. Rien n'est donné deux fois ni accepté sans don.
 6. Deux messages chez le destinataire d'un produit (« +$500 added to your cash! » du don, puis « Ann gifted you … »).
 7. L'entrée de la DataStore du destinataire contient l'UserId et le nom affiché de l'acheteur (à savoir pour une demande d'effacement de données).
+
+## 2e relecture (corrections du 18/12)
+
+- 3 mutants du relecteur ajoutés et rouges (`relecture`, `lecturepanne`, `envolgarde`) avec leurs vérifications en section 4 : deux demandes au même instant = une seule fenêtre ; DataStore illisible = aucune fenêtre pour un gamepass ; écriture ratée puis nouvelle demande acceptée.
+- Mineurs : profil pas resauvegardé si la même intention est déjà dans la dernière sauvegarde ; « can't receive » avec le nom du joueur ; « already owns » nomme le palier réellement possédé ; `inFlight` vidé au départ du destinataire.
+- Règle du palier proposé par une carte d'échelle : pas changée (Réserve).
 
 ## Relecture profonde (corrections du 18/12)
 
@@ -128,7 +122,7 @@ Voisins verts sur le commit `0612de04` : catalogue950, achats1312, achatsdecisio
 
 Fiche (catégorie achats) — deux comptes sur le même serveur DEV, 10 min.
 
-- Préparer : compte A (acheteur), compte B qui n'a pas Auto Collect ; produits `GiftCash10`, `GiftCashX2` et `GiftAutoCollect` créés.
+- Préparer : compte A (acheteur), compte B qui n'a pas Auto Collect ; produits `GiftCash10`, `GiftCashX2` et `GiftAutoCollect` créés (Ids posés, DEV publié). Sur les cartes ×N Cash et ×N Speed, aucun bouton cadeau (Réserve).
 - Faire : A ouvre la boutique, bouton cadeau de « 10 Minutes of Cash », choisit B, paie. Puis bouton cadeau de « ×2 Cash » 30 min, choisit B, B quitte le jeu avant que A paie, A paie, B revient. Puis bouton cadeau d'Auto Collect, choisit B, paie ; B quitte et revient.
 - Observer : B reçoit l'argent et « A gifted you 10 Minutes of Cash! », annonce en haut ; A ne reçoit rien ; au retour de B, le ×2 Cash démarre une seule fois ; Auto Collect marche chez B, sa carte dit « Owned », encore après son retour ; A ne peut pas le lui offrir une 2e fois (B grisé « Already owned »).
 - Problème si : A reçoit l'effet, B le reçoit deux fois ou jamais, Robux pris sans cadeau.
@@ -136,8 +130,8 @@ Fiche (catégorie achats) — deux comptes sur le même serveur DEV, 10 min.
 
 ## À faire par le chef
 
-1. Créer les 30 produits (DEV puis PROD) et poser les Ids.
-2. Plus de ligne de Réserve à écrire (gamepasses allumés).
+1. Créer les 18 produits (DEV puis PROD) et poser les Ids.
+2. Ligne de Réserve des cartes à paliers (texte dans « État final »).
 3. Doc partagé : remote `GiftPrompt` (9.4), écran `UI_GiftPicker` (2.2), journal des décisions.
 4. Demande à Clément (liaison), texte ci-dessous.
 

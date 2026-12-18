@@ -5,6 +5,8 @@
 -- Offres offrables : les consommables de la boutique (packs de Cash et de Speed, ×2 Cash et ×2 Speed de 30 min, Lock 10 min)
 -- et les gamepasses, VIP compris (Cantin 18/12 ; Features.RobuxGiftPasses / RobuxGiftPassesDev, Monetization.GiftPassesOn lu
 -- à chaque demande : coupé, aucun gamepass n'est proposé, mais un cadeau de gamepass déjà payé reste reçu et livré).
+-- Cartes à paliers (échelles ×N Cash et ×N Speed) : Réserve (Cantin 18/12, Features.RobuxGiftTiers / RobuxGiftTiersDev à
+-- false, Monetization.GiftProposed) : pas proposées ; restent offrables VIP, Auto Collect, Long Lock et +4 Displays.
 --
 -- Pourquoi un produit « cadeau » par offre : Roblox ne vend ni gamepass ni produit « pour un autre », et un reçu ne porte
 -- aucune note. Avec le produit normal, un reçu rappelé plus tard (acheteur parti, autre serveur) ne se distinguerait pas d'un
@@ -563,7 +565,7 @@ local function onGiftPrompt(buyer: Player, key: any, userId: any)
 		return
 	end
 	local offer = GIFTS.ByKey[key]
-	if offer == nil or offer.Id == 0 or (offer.Kind == "Pass" and not Monetization.GiftPassesOn()) then
+	if offer == nil or offer.Id == 0 or not Monetization.GiftProposed(offer) then
 		return -- offre pas offrable, pas créée ou pas proposée : le client honnête ne montre pas de bouton
 	end
 	local messages = GIFTS.Messages

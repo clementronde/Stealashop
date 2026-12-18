@@ -4611,6 +4611,15 @@ local Features = {
 	-- proposé en cadeau (bouton de leurs cartes caché, demande refusée) ; un cadeau de gamepass déjà payé reste livré.
 	RobuxGiftPasses = true, -- 18/12 : plus de différence DEV / PROD
 	RobuxGiftPassesDev = true,
+	-- Réserve (Cantin 18/12 : « pour les cartes à paliers ×2 ×4 ×8 Cash et Speed […] ça on met en réserve » ; « je veux seulement
+	-- mettre les paliers de côté et garder le reste du cadeau ») : avec RobuxGift et RobuxGiftPasses, les gamepasses des échelles
+	-- (×2 à ×64 Cash : DoubleCash, CashTier4 à CashTier64 ; ×2 à ×64 Speed : DoubleSpeed, DoubleTraining, TrainingTier8 à
+	-- TrainingTier64) deviennent offrables. À décider avant de rallumer : la carte d'une échelle ne montre que le palier suivant
+	-- de l'acheteur, pas celui du destinataire. Lu à chaque demande (Monetization.GiftTiersOn). false = bouton cadeau caché sur
+	-- ces cartes et demande refusée ; VIP, Auto Collect, Long Lock et +4 Displays restent offrables ; un cadeau d'échelle déjà
+	-- payé reste reçu et livré. Aucun produit cadeau d'échelle à créer tant que c'est coupé.
+	RobuxGiftTiers = false,
+	RobuxGiftTiersDev = false,
 }
 
 export type Features = typeof(Features)
