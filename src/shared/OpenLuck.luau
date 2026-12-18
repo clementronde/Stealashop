@@ -56,7 +56,9 @@
 --        tirage ramène le total à 100 %. factor ≤ 1 ou illisible : une copie inchangée.
 --   OpenLuck.LuckTable(entries, bought) -> entries           la table du ×N de la règle R2
 --   OpenLuck.StockOdds(odds, list, factor) -> odds          rareté des colis en rayon avec la chance du serveur
---   OpenLuck.ShelfOdds(odds, list, factor) -> odds          Luck P3 (18/12) : la même pour les RAYONS seuls : K3 allumé, StockOdds coupé
+--   OpenLuck.ShelfOdds(odds, list, factor) -> odds          Luck P3 (18/12) : la même pour les RAYONS seuls : règle par cran allumée, StockOdds coupé
+--   Luck P3 ADDITIVE (validation finale de Cantin, 18/12 nuit ; Shared/LuckP3) : DoseFactorOf, P3Event, P3Parts, P3Rule,
+--        WheelLuck (plus bas) : chaque ×N lu à part, leur SOMME faite par Shared/LuckP3.Boosts ; ni Skill ni Gift.
 --   OpenLuck.Additive: boolean                              a513 : bonus additifs (Features.LuckAdditive, LuckAdditiveDev
 --        en DEV et TEST) : Bought = somme des bonus actifs (×1 sans aucun) et Combine = Table × Event × Bought ; coupé : les produits
 --
@@ -185,7 +187,8 @@ function OpenLuck.PassFactorOf(player: Player): number
 	return factor(doubleLuck.Factor, 1)
 end
 
-function OpenLuck.PersonalFactorOf(player: Player): number
+-- Luck P3 additive (18/12) : la dose ×3 Luck de 30 min SEULE (×1 sans V2, sans dose ou dose finie), à part du gamepass.
+function OpenLuck.DoseFactorOf(player: Player): number
 	if not OpenLuck.V2 then
 		return 1
 	end
@@ -194,8 +197,18 @@ function OpenLuck.PersonalFactorOf(player: Player): number
 		return 1
 	end
 	local now = (workspace :: any):GetServerTimeNow()
-	local dose = OpenLuck.PersonalFactor(player:GetAttribute(config.PersonalAttribute), player:GetAttribute(config.PersonalEndsAtAttribute), now)
-	return dose * OpenLuck.PassFactorOf(player) -- L-950 : la dose ×3 de 30 min et le gamepass ×2 se multiplient (V0)
+	return OpenLuck.PersonalFactor(player:GetAttribute(config.PersonalAttribute), player:GetAttribute(config.PersonalEndsAtAttribute), now)
+end
+
+function OpenLuck.PersonalFactorOf(player: Player): number
+	if not OpenLuck.V2 then
+		return 1
+	end
+	if type(ShelfOpen.LuckV2) ~= "table" then
+		return 1
+	end
+	-- L-950 : la dose ×3 de 30 min et le gamepass ×2 se multiplient (V0 ; tirage publié. Luck P3 : ils s'additionnent, P3Parts)
+	return OpenLuck.DoseFactorOf(player) * OpenLuck.PassFactorOf(player)
 end
 
 -- 12/12 : chance du cadeau du groupe de `player` (×1 sans cadeau en cours) ; avec ou sans V2.
@@ -318,32 +331,66 @@ end
 
 -- Luck P3 (Cantin 18/12 ; Features.LuckP3 / LuckP3Dev, Shared/LuckP3) : rareté des colis MIS EN RAYON sous la chance du
 -- serveur, à part de StockOdds (que la caisse exclusive garde seule : Shared/ChanceDetails.CrateWeights, chances d'une offre
--- vendue). Allumé : la règle K3 (chaque cran au-dessus de la plus basse × multiplier ^ 0,4, 3 crans comptés au plus ; la plus
--- basse n'est jamais vidée). Coupé, ou Shared/LuckP3 absent (banc à liste de modules fixe) : StockOdds, comme avant.
+-- vendue). Allumé : la règle par cran (chaque cran au-dessus de la plus basse × multiplier ^ 1,1, 2 crans comptés au plus ;
+-- la plus basse n'est jamais vidée ; Config/LuckP3.ShelfExponent, ShelfMaxSteps). Coupé, ou Shared/LuckP3 absent (banc à liste de modules fixe) : StockOdds, comme avant.
 -- Lu par StoreHeistService.drawRarity (tirage) et Shared/ChanceDetails.ShelfStock (affichage) : mêmes nombres.
 function OpenLuck.ShelfOdds(odds: { [string]: number }, list: { any }, multiplier: any): { [string]: number }
-	local ok, rule = pcall(function(): any
-		local module = script.Parent:FindFirstChild("LuckP3")
-		return if module ~= nil then (require(module :: any) :: any) else nil
-	end)
-	if ok and type(rule) == "table" and rule.On() == true then
+	local rule = OpenLuck.P3Rule()
+	if rule ~= nil then
 		return rule.ShelfOdds(odds, list, multiplier)
 	end
 	return OpenLuck.StockOdds(odds, list, multiplier)
 end
 
--- Luck P3 : total des boosts qui pèsent sur `player` pour la règle `rule` (Shared/LuckP3, donnée par l'appelant qui a déjà
--- lu l'interrupteur) : dose ×3 Luck × gamepass ×2 Luck, Server Luck (rien pour un compte restreint), tuile Box Luck, cadeau
--- du groupe, et `event` (bonus d'événement d'un colis de rayon ; nil : aucun, par exemple pour la caisse exclusive).
--- Les mêmes lectures que Shared/ChanceDetails.PartsOf.
-function OpenLuck.P3Boosts(rule: any, player: Player, event: any): number
-	return rule.Boosts({
-		Personal = OpenLuck.PersonalFactorOf(player),
+-- Luck P3 additive (validation finale de Cantin, 18/12 nuit) : les ×N d'événement d'un colis de rayon de magasin, À PART
+-- l'un de l'autre (ils s'additionnent) : (Luck Rush, boost Luck d'un admin).
+--   Luck Rush : l'effet ShelfLuck de l'événement live seul (attribut OwnShelfLuckAttribute du Workspace, EventService ;
+--               LiveEventShelfLuck, lui, est déjà multiplié par le boost de l'admin), seulement quand
+--               Config/ShelfOpen.Reveal.EventLuck le compte (comme le tirage publié) ;
+--   admin     : attribut AdminAbuseShelfLuck du Workspace (AdminAbuseService), toujours.
+OpenLuck.OwnShelfLuckAttribute = "LiveEventOwnShelfLuck"
+function OpenLuck.P3Event(): (any, any)
+	local reveal = ShelfOpen.Reveal
+	local counted = type(reveal) == "table" and reveal.EventLuck == true
+	return if counted then (workspace :: any):GetAttribute(OpenLuck.OwnShelfLuckAttribute) else nil, (workspace :: any):GetAttribute("AdminAbuseShelfLuck")
+end
+
+-- Luck P3 additive : les ×N qui pèsent sur `player` pour un colis de rayon de magasin (Config/LuckP3.Boosts : chacun
+-- compté à part, leur somme est faite par Shared/LuckP3.Boosts) : dose ×3 Luck, gamepass ×2 Luck et Server Luck (ces deux-là :
+-- rien pour un compte restreint), Luck Rush, boost d'admin. Ni la tuile Box Luck, ni le cadeau du groupe (Cantin : il ne
+-- donne qu'un objet). `events` = false : sans événement ni admin (caisse exclusive, roue). Le méga tirage d'un admin se
+-- pose ensuite dans .Mega (StoreHeistService.startReveal). Les mêmes lectures que Shared/ChanceDetails.PartsOf.
+function OpenLuck.P3Parts(player: Player, events: boolean?): any
+	local event: any, admin: any = nil, nil
+	if events ~= false then
+		event, admin = OpenLuck.P3Event()
+	end
+	return {
+		Dose = OpenLuck.DoseFactorOf(player),
+		Pass = OpenLuck.PassFactorOf(player),
 		Server = OpenLuck.ServerLuckFor(player),
-		Skill = OpenLuck.SkillFactorOf(player),
 		Event = event,
-		Gift = OpenLuck.GiftFactorOf(player),
-	})
+		Admin = admin,
+	}
+end
+
+-- Shared/LuckP3 si l'interrupteur est allumé (lu maintenant), sinon nil (module absent d'un faux arbre : nil aussi).
+function OpenLuck.P3Rule(): any
+	local ok, rule = pcall(function(): any
+		local module = script.Parent:FindFirstChild("LuckP3")
+		return if module ~= nil then (require(module :: any) :: any) else nil
+	end)
+	return if ok and type(rule) == "table" and rule.On() == true then rule else nil
+end
+
+-- Chance de la roue de `player` (WheelService.drawLucky, WheelController) : Luck P3 allumé : la somme de sa dose, de son
+-- gamepass et de la Server Luck qui pèse sur lui ; coupé : Bought({ Server, Personal }), comme avant.
+function OpenLuck.WheelLuck(player: Player): number
+	local rule = OpenLuck.P3Rule()
+	if rule ~= nil then
+		return rule.Boosts(OpenLuck.P3Parts(player, false))
+	end
+	return OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(player), Personal = OpenLuck.PersonalFactorOf(player) })
 end
 
 return OpenLuck

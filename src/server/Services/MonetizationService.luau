@@ -363,7 +363,8 @@ local MESSAGES = {
 	-- a485 (L-351, Cantin le 25/11) : achat de +4 Displays refusé tant que l'étage de la boutique n'est pas acheté. V0.
 	ExtraStandsFloor = "Buy your shop's 2nd floor first!",
 	-- a489 : dose de chance personnelle Luck3 donnée (facteur, minutes). V0 proposé, absent du doc.
-	PersonalLuck = "×%s Luck for %s min: rarer boxes!",
+	-- Luck P3 additive (18/12, Monetization.LuckP3Texts) : la dose ne change pas les colis du rayon, seulement leur contenu.
+	PersonalLuck = if (Monetization :: any).LuckP3Texts == true then "×%s Luck for %s min: better items! Luck bonuses add up." else "×%s Luck for %s min: rarer boxes!",
 	-- 29/11 (don raté) : achat payé dont le don a échoué, gardé dans PendingGrants et redonné plus tard. V0 proposé.
 	PurchasePending = "Your purchase will be delivered shortly.",
 	-- 01/12 (L-583) : V0 proposés. Reçu d'un objet payant au hasard tant que la règle du compte n'a pas pu être lue.

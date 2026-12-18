@@ -1385,7 +1385,7 @@ local function drawRarity(zone: number): string?
 	-- le contenu tiré à l'ouverture, lui, suit la chance de l'ouvreur (rien pour un compte restreint).
 	local serverLuck = if OpenLuck.V2 then OpenLuck.Bought({ Server = Workspace:GetAttribute("ServerLuck") }) else 1
 	if serverLuck > 1 then
-		odds = OpenLuck.ShelfOdds(odds, Rarities.List, serverLuck) -- Luck P3 (18/12) : K3 allumé ; coupé : StockOdds, comme avant
+		odds = OpenLuck.ShelfOdds(odds, Rarities.List, serverLuck) -- Luck P3 (18/12) : règle par cran allumée ; coupé : StockOdds, comme avant
 	end
 	local total = 0
 	for _, rarity in Rarities.List do
@@ -1419,15 +1419,15 @@ end
 -- Mutation d'un objet sorti (DEV-131, L-084 point 3), tirée à la sortie (vague 32), jamais pour un objet
 -- TutorialOnly (qu'aucun tirage ne donne : garde-fou). L'ancien tirage du contenu à la mise en rayon
 -- (drawContent) est parti avec Features.ShelfOpen (vague 53).
--- Luck P3 (18/12) : `p3` (colis de rayon de magasin, interrupteur allumé : { Rule = Shared/LuckP3, Rarity, Mutation } de
--- startReveal) : l'effet est tiré par la règle P3 avec la Luck des mutations de l'ouverture ; absent : comme avant.
+-- Luck P3 (18/12) : `p3` (colis de rayon de magasin, interrupteur allumé : { Rule = Shared/LuckP3, Rarity, Mutation,
+-- MutationFloor } de startReveal) : l'effet est tiré par la règle P3 avec la Luck des mutations de l'ouverture ; absent : comme avant.
 local function drawMutation(itemId: string, opener: Player?, p3: any): Mutations.Mutation?
 	local item = Items.ById[itemId]
 	if item == nil or item.TutorialOnly then
 		return nil
 	end
 	if p3 ~= nil then
-		return p3.Rule.RollEffect(random, p3.Mutation, OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(opener) }))
+		return p3.Rule.RollEffect(random, p3.Mutation, p3.MutationFloor)
 	end
 	-- a486 (chance « R2 », OpenLuck.V2) : les mutations d'effet × la chance du serveur (Config/Mutations.Roll).
 	if OpenLuck.V2 then
@@ -3863,13 +3863,17 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	if OpenLuck.V2 then
 		luck = drawLuckV2(player, config.TableLuck, if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else Workspace:GetAttribute("AdminAbuseShelfLuck"))
 	end
-	-- Luck P3 (Cantin 18/12 ; StoreHeistService.LuckP3, éteint : nil, rien ne change) : plus de ×N tiré. La chance de
-	-- l'ouverture est le total des boosts (OpenLuck.P3Boosts, Config/LuckP3.CombineBoosts ; les parts de ci-dessus), le même pour deux
-	-- joueurs aux mêmes boosts ; le méga tirage d'un admin la multiplie plus bas, comme avant. Elle reste la base de la série
-	-- de crochetage et du compteur (mise en scène inchangée) ; le tirage, plus bas, prend les coefficients du crochetage.
+	-- Luck P3 additive (validation finale de Cantin, 18/12 nuit ; StoreHeistService.LuckP3, éteint : nil, rien ne change) :
+	-- plus de ×N tiré. La chance de l'ouverture est la SOMME des ×N actifs (OpenLuck.P3Parts : dose, gamepass, Server Luck,
+	-- Luck Rush, boost d'admin, chacun à part ; Shared/LuckP3.Boosts ; ×1 sans aucun), la même pour deux joueurs aux mêmes
+	-- bonus ; le méga tirage d'un admin s'y ajoute plus bas. Elle est lue ICI, une fois : un bonus qui finit ou change
+	-- pendant la série de crochetage ne change plus cette ouverture. Elle reste la base de la série et du compteur (mise en
+	-- scène inchangée, +1 par réussite) ; le tirage, plus bas, y ajoute les coefficients du crochetage.
 	local p3Rule: any = StoreHeistService.LuckP3()
+	local p3Parts: any = nil
 	if p3Rule ~= nil then
-		luck = OpenLuck.P3Boosts(p3Rule, player, if config.EventLuck then Workspace:GetAttribute("LiveEventShelfLuck") else Workspace:GetAttribute("AdminAbuseShelfLuck"))
+		p3Parts = OpenLuck.P3Parts(player)
+		luck = p3Rule.Boosts(p3Parts)
 	end
 	-- a527 : choix de l'admin d'abord (ForceNextUnbox), avant les accroches du tuto (ni sa chance ni son objet ne passent
 	-- par-dessus). L'objet choisi est traité comme un objet tiré : coups, gains visuels, montée de la caisse jusqu'à sa
@@ -3897,7 +3901,13 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 	if not adminContent and not imposed and not luckForced and StoreHeistService.AdminLuckBoost ~= nil then
 		local okBoost, boost = pcall(StoreHeistService.AdminLuckBoost :: any, player)
 		if okBoost and type(boost) == "number" and boost > 1 and boost < math.huge then
-			luck *= boost
+			if p3Parts ~= nil then
+				-- Luck P3 additive (Cantin : « tous les boosts administrateurs additifs ») : un ×N de plus dans la somme.
+				p3Parts.Mega = boost
+				luck = p3Rule.Boosts(p3Parts)
+			else
+				luck *= boost
+			end
 		end
 	end
 	-- L-604 (LockpickOnOpen ; StoreHeistService.Pick) : série de crochetage AVANT le tirage. La chance tirée ci-dessus est
@@ -3964,12 +3974,12 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 			StoreHeistService.TutorialMark.Contents[content] = true
 		end
 	elseif p3Rule ~= nil and not luckForced then
-		-- Luck P3 (Cantin 18/12) : Luck de rareté, de poids et de mutation = coefficient du crochetage (réussites de la
-		-- série ; sans série, donc sans la compétence : aucune réussite) × total des boosts (la base de l'ouverture, avant le
-		-- crochetage). Aucun autre hasard que les tirages de rareté, d'objet, de poids et de mutation. Une chance imposée par
-		-- le tuto (luckForced) garde le tirage d'avant, juste en dessous.
+		-- Luck P3 additive (Cantin 18/12) : Luck de rareté, de poids et de mutation = (somme des ×N − 1) + coefficient du
+		-- crochetage (réussites de la série ; sans série, donc sans la compétence : aucune réussite, exactement comme 0/4). La
+		-- somme est la base de l'ouverture, d'avant le crochetage. Aucun autre hasard que les tirages de rareté, d'objet, de
+		-- poids et de mutation. Une chance imposée par le tuto (luckForced) garde le tirage d'avant, juste en dessous.
 		local x = p3Rule.Lucks(if picked ~= nil then picked.Base else luck, if picked ~= nil then picked.Hits else 0)
-		local drawn, wanted = drawShelfContent(box.Rarity, store.Zone, luck, nil, nil, nil, nil, player, nil, { Rule = p3Rule, Rarity = x.Rarity, Mutation = x.Mutation })
+		local drawn, wanted = drawShelfContent(box.Rarity, store.Zone, luck, nil, nil, nil, nil, player, nil, { Rule = p3Rule, Rarity = x.Rarity, Mutation = x.Mutation, MutationFloor = x.MutationFloor })
 		drawnRarity = wanted
 		if drawn then
 			local weight = rollWeight(p3Rule.WeightLuck(x.Weight))

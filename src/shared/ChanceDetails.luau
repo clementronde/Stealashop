@@ -118,16 +118,19 @@
 --
 -- Luck P3 (Cantin 18/12 ; Features.LuckP3 / LuckP3Dev, éteints ; Shared/LuckP3, Config/LuckP3) : allumé, un colis de rayon
 -- n'a plus de ×N tiré et la vue refait le tirage de StoreHeistService.startReveal avec les mêmes fonctions :
---   ChanceDetails.P3Lucks(parts) -> { Rarity, Weight, Mutation }?   les trois Luck de l'ouverture : coefficient du crochetage
---        (Parts.Picks ; nil = aucune réussite : sans la compétence, ou le minimum garanti) × LuckP3.Boosts (Personal, Server,
---        Skill, Event, Gift) × méga tirage ; nil quand l'interrupteur est coupé
---   Box : LuckP3.ContentWeights(caisse, Luck de rareté, zone), une seule issue ; ShelfStock : OpenLuck.ShelfOdds (K3) ;
---   Mutations : LuckP3.EffectChances (toute la Luck des mutations, pas la Server Luck seule) ;
+--   ChanceDetails.P3Lucks(parts) -> { Rarity, Weight, Mutation, MutationFloor }?   les trois Luck de l'ouverture, Luck
+--        ADDITIVE (validation finale de Cantin, 18/12 nuit) : (P3Sum − 1) + coefficient du crochetage (Parts.Picks ; nil =
+--        aucune réussite : sans la compétence, ou le minimum garanti) ; nil quand l'interrupteur est coupé
+--   ChanceDetails.P3Sum(parts, events?) -> number?   la somme des ×N : Parts.Dose, Pass, Server, Event (Luck Rush seul), Admin
+--        (boost d'admin) et Mega ; Personal, Skill et Gift n'y entrent pas ; PartsOf les lit comme le tirage (OpenLuck.P3Parts)
+--   Box : LuckP3.ContentWeights(caisse, Luck de rareté, zone), une seule issue ; ShelfStock : OpenLuck.ShelfOdds (par cran) ;
+--   Mutations : LuckP3.EffectChances (toute la Luck des mutations, pas la Server Luck seule) ; Wheel : P3Sum sans événement ;
+--   ForOffer : view.Sums = la somme des ×N de chaque colonne ;
 --   ChanceDetails.Weights(parts) -> { Line }   classes de poids (« Normal » : moins que Huge ; Huge, Colossal, Titan, Cosmic :
 --        ItemWeight.SizeChance à la Luck de poids), en %, somme 100 ; vide quand l'interrupteur est coupé ;
 --   ForOffer : view.Mutations et view.Weights pour toutes les offres de chance (elles changent toutes ces tirages).
 --   Caisse exclusive (décision définitive de Cantin, 18/12 : aucun ancien plafond ne neutralise un boost vendu) : allumé,
---        CrateLuck = LuckP3.Boosts des bonus du joueur (multipliés, sans événement) au lieu d'OpenLuck.Combine (additif), et
+--        CrateLuck = P3Sum des bonus du joueur (dose + gamepass + Server Luck, sans événement) au lieu d'OpenLuck.Combine, et
 --        CrateWeights ne sature plus à ×2,5 : jusqu'à ×2,5 exactement la règle publiée (OpenLuck.StockOdds) ; au-delà, quand
 --        la rareté la plus basse est vidée, la même règle continue sur la suivante avec le reste de la chance (cascade :
 --        ×2,5 : 0 / 0 / 62,5 / 25 / 10 / 2,5 ; puis la rareté de la case 3 fond à son tour, et ainsi de suite). Total
@@ -151,7 +154,7 @@ local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) :: any
 
 local ChanceDetails = {}
 
-export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number?, Pass: number?, Lockpick: boolean?, Picks: number?, PassNow: number?, PassBuy: number? } -- Gift : cadeau du groupe (12/12) ; Mega : méga tirage d'un admin (13/12) ; Pass : gamepass ×2 Luck (18/12, compris dans Personal)
+export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number?, Pass: number?, Lockpick: boolean?, Picks: number?, PassNow: number?, PassBuy: number?, Dose: number?, Admin: number? } -- Gift : cadeau du groupe (12/12) ; Mega : méga tirage d'un admin (13/12) ; Pass : gamepass ×2 Luck (18/12, compris dans Personal) ; Luck P3 additive : Dose (dose ×3 seule), Pass, Server, Event (Luck Rush seul), Admin (boost d'admin) et Mega s'additionnent
 export type Line = { Id: string, Rarity: string?, Percent: number }
 
 -- Interrupteur `name` en vigueur maintenant : Shared/LiveFeatures.On (vrai jeu : la même valeur chez le serveur et chez ses
@@ -243,18 +246,33 @@ local function p3Rule(): any
 	return if ok and on == true then rule else nil
 end
 
-function ChanceDetails.P3Lucks(parts: Parts?): { Rarity: number, Weight: number, Mutation: number }?
+function ChanceDetails.P3Lucks(parts: Parts?): { Rarity: number, Weight: number, Mutation: number, MutationFloor: number? }?
 	local rule = p3Rule()
 	if rule == nil then
 		return nil
 	end
 	local p: Parts = parts or ({} :: Parts)
-	local mega = p.Mega
-	local boost = rule.Boosts({ Personal = p.Personal, Server = p.Server, Skill = p.Skill, Event = p.Event, Gift = p.Gift })
-	if type(mega) == "number" and mega > 1 and mega < math.huge then
-		boost *= mega -- comme startReveal : luck *= boost, après le total des boosts
+	return rule.Lucks(ChanceDetails.P3Sum(p), p.Picks)
+end
+
+-- Luck P3 additive : la somme des ×N de `parts` pour un colis de rayon (comme startReveal : OpenLuck.P3Parts puis le méga
+-- tirage, Shared/LuckP3.Boosts), ×1 sans aucun ; `events` = false : sans événement, boost d'admin ni méga tirage (caisse
+-- exclusive, roue). nil quand l'interrupteur est coupé. C'est le « ×N » que montre le compteur avant le crochetage.
+function ChanceDetails.P3Sum(parts: Parts?, events: boolean?): number?
+	local rule = p3Rule()
+	if rule == nil then
+		return nil
 	end
-	return rule.Lucks(boost, p.Picks)
+	local p: Parts = parts or ({} :: Parts)
+	local counted = events ~= false
+	return rule.Boosts({
+		Dose = p.Dose,
+		Pass = p.Pass,
+		Server = p.Server,
+		Event = if counted then p.Event else nil,
+		Admin = if counted then p.Admin else nil,
+		Mega = if counted then p.Mega else nil,
+	})
 end
 
 -- Luck P3 : classes de poids de l'objet tiré (ItemWeight.SizeMutationFor), à la Luck de poids de l'ouverture.
@@ -282,7 +300,7 @@ function ChanceDetails.Mutations(parts: Parts?): { Line }
 	local p: Parts = parts or ({} :: Parts)
 	local lucks = ChanceDetails.P3Lucks(p)
 	if lucks ~= nil then
-		local chances, none = p3Rule().EffectChances(lucks.Mutation, OpenLuck.Bought({ Server = p.Server }))
+		local chances, none = p3Rule().EffectChances(lucks.Mutation, lucks.MutationFloor)
 		local lines: { Line } = {}
 		for index, entry in MutationRules.Effects do
 			table.insert(lines, { Id = entry.Id, Percent = chances[index] })
@@ -469,19 +487,29 @@ function ChanceDetails.PartsOf(player: Player): Parts
 		local factor = if type(pass) == "table" and type(pass.Factor) == "number" and pass.Factor >= 1 then pass.Factor else 1
 		passBuy = if player:GetAttribute("PaidRandomItems") == "allowed" then factor else 1 -- comme OpenLuck.PassFactorOf
 	end
+	local event: any = (workspace :: any):GetAttribute(if reveal.EventLuck then "LiveEventShelfLuck" else AdminAbuse.LuckAttribute)
+	local dose: number?, admin: number? = nil, nil
+	local pass: number? = if OpenLuck.V2 and featureOn("OddsBoostFix") then OpenLuck.PassFactorOf(player) else nil
+	if p3Rule() ~= nil then
+		-- Luck P3 additive : chaque ×N à part, par les lectures du tirage (OpenLuck.P3Parts, P3Event).
+		dose, pass = OpenLuck.DoseFactorOf(player), OpenLuck.PassFactorOf(player)
+		event, admin = OpenLuck.P3Event()
+	end
 	return {
+		Dose = dose,
+		Admin = admin,
 		-- 18/12 (OddsConform) : crochetage à chaque ouverture (C2), gamepass ×2 Luck maintenant et après son achat (C1).
 		Lockpick = if conform and ChanceDetails.LockpickOf(player) then true else nil,
 		PassNow = if conform and OpenLuck.V2 then OpenLuck.PassFactorOf(player) else nil,
 		PassBuy = passBuy,
 		-- 18/12 (OddsBoostFix) : le gamepass ×2 Luck, déjà compris dans Personal ; ForOffer le garde sous la dose achetée.
-		Pass = if OpenLuck.V2 and featureOn("OddsBoostFix") then OpenLuck.PassFactorOf(player) else nil,
+		Pass = pass,
 		Server = OpenLuck.ServerLuckFor(player),
 		Skill = OpenLuck.SkillFactorOf(player),
 		Personal = OpenLuck.PersonalFactorOf(player),
 		Gift = OpenLuck.GiftFactorOf(player), -- 12/12 : cadeau du groupe (GroupGiftClaim)
 		-- 13/12 (audit, colis P3) : le bonus que startReveal passe à drawLuckV2 ; l'admin abuse quand EventLuck est coupé.
-		Event = (workspace :: any):GetAttribute(if reveal.EventLuck then "LiveEventShelfLuck" else AdminAbuse.LuckAttribute),
+		Event = event,
 		Mega = (player :: any):GetAttribute(AdminTarget.LuckAttribute), -- 13/12 : méga tirage d'un admin (prochaine ouverture)
 	}
 end
@@ -575,7 +603,10 @@ end
 function ChanceDetails.Wheel(parts: Parts?, bestZone: number): { any }
 	local p: Parts = parts or ({} :: Parts)
 	local luck = 1
-	if OpenLuck.V2 then
+	local sum = ChanceDetails.P3Sum(p, false) -- Luck P3 additive : comme OpenLuck.WheelLuck (dose + gamepass + Server Luck)
+	if sum ~= nil then
+		luck = sum
+	elseif OpenLuck.V2 then
 		local value = OpenLuck.Bought({ Server = p.Server, Personal = p.Personal })
 		luck = if type(value) == "number" and value >= 1 then value else 1
 	end
@@ -621,6 +652,7 @@ export type OfferView = {
 	Boxes: { BoxView },
 	Mutations: { Row }?, -- OddsConform : Server Luck, mutation d'effet de chaque objet tiré (ordre de Mutations.Effects)
 	Weights: { Row }?, -- Luck P3 : classes de poids de l'objet tiré (Normal, Huge, Colossal, Titan, Cosmic)
+	Sums: { Now: number, After: number, Active: number? }?, -- Luck P3 additive : somme des ×N de chaque colonne (×1 sans aucun)
 	Picks: number?, -- OddsConform : réussites au crochetage de toutes les colonnes (nil : pas de crochetage)
 	PickSteps: number?, -- OddsConform : réussites d'une série complète
 }
@@ -670,11 +702,11 @@ function ChanceDetails.CrateLuck(parts: Parts?): number
 	if parts == nil or not ChanceDetails.CrateLuckOn() then
 		return 1
 	end
-	local rule = p3Rule()
-	if rule ~= nil then
-		-- Luck P3 : les bonus du joueur multipliés (pas d'événement ni de crochetage pour la caisse, comme avant).
-		local boost = rule.Boosts({ Personal = if OpenLuck.V2 then parts.Personal else nil, Server = parts.Server, Skill = parts.Skill, Event = nil, Gift = parts.Gift })
-		return if type(boost) == "number" and boost == boost and boost > 1 and boost < math.huge then boost else 1
+	local boost = ChanceDetails.P3Sum(parts, false)
+	if boost ~= nil then
+		-- Luck P3 additive : la somme des bonus du joueur (dose, gamepass, Server Luck ; ni événement ni crochetage pour la
+		-- caisse, comme avant).
+		return if boost == boost and boost > 1 and boost < math.huge then boost else 1
 	end
 	local combine: any = { Table = 1, Event = nil, Server = parts.Server, Skill = parts.Skill, Gift = parts.Gift }
 	if OpenLuck.V2 then
@@ -892,6 +924,8 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: n
 		local personal = if type(base.Personal) == "number" and base.Personal > 0 then base.Personal else 1
 		view.Factor = passBuy
 		after.Personal = personal / passNow * math.max(passNow, passBuy)
+		-- Luck P3 additive : le gamepass est un ×N à part (déjà possédé : rien ne change).
+		after.Pass = math.max(if type(base.Pass) == "number" and base.Pass >= 1 then base.Pass else 1, passBuy)
 	else
 		local dose = ShelfOpen.LuckV2
 		local factor = if type(dose) == "table" and type(dose.PersonalFactor) == "number" then dose.PersonalFactor else 1
@@ -899,11 +933,14 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: n
 		-- 18/12 (OddsBoostFix) : après l'achat, PersonalFactorOf = dose × gamepass ×2 Luck (base.Pass ; nil coupé : la dose seule).
 		local pass = base.Pass
 		after.Personal = if type(pass) == "number" and pass == pass and pass > 1 and pass < math.huge then factor * pass else factor
+		after.Dose = factor -- Luck P3 additive : la dose est un ×N à part (déjà en cours : un rachat la prolonge, même ×N)
 	end
 	if p3Rule() ~= nil then
 		-- Luck P3 : toute offre de chance change les mutations et le poids de l'objet tiré.
 		view.Mutations = sameOrder(ChanceDetails.Mutations, base, after, active)
 		view.Weights = sameOrder(ChanceDetails.Weights, base, after, active)
+		-- Luck P3 additive : la somme des ×N de chaque colonne (« Luck bonuses add up: ×5 → ×8 »), sans le crochetage.
+		view.Sums = { Now = ChanceDetails.P3Sum(base) :: number, After = ChanceDetails.P3Sum(after) :: number, Active = if active ~= nil then ChanceDetails.P3Sum(active) else nil }
 	end
 	local afterBoxes: { [string]: any } = {}
 	for _, box in ChanceDetails.Shelf(zone, after) do

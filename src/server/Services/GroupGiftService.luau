@@ -311,7 +311,12 @@ local function onClaimLoaded(player: Player)
 	end
 	publishClaimed(player, data)
 	local left = luckLeftOf(data)
-	if left > 0 then
+	-- Validation finale de Cantin (18/12 nuit : « supprime l'ancien effet résiduel du cadeau de groupe ») : le cadeau ne donne
+	-- plus qu'un objet (Rewards.GroupGiftItemOn) ; avec la Luck P3 (Features.LuckP3 / LuckP3Dev, lu ici), le reste d'un ancien
+	-- ×2 de 30 min n'est plus relancé à la connexion : il est remis à 0 dans le profil, aucun attribut GiftLuck n'est posé (ni
+	-- chance fantôme, ni pastille). Le cadeau pris (GroupGift), les autres récompenses et les achats ne sont pas touchés.
+	-- Luck P3 coupé (PROD tant que Cantin n'a pas dit oui) : comme avant.
+	if left > 0 and not (Rewards.GroupGiftItemOn == true and LiveFeatures.On("LuckP3")) then
 		startLuck(player, left)
 	else
 		(data :: any).GroupGiftLuckLeft = 0

@@ -290,8 +290,35 @@ local function finite(value: any, fallback: number): number
 	return if type(value) == "number" and value == value and value > -math.huge and value < math.huge then value else fallback
 end
 
+-- Luck P3 additive (validation finale de Cantin, 18/12 nuit : « chaque réussite au crochetage ajoute 1 point de Luck ») :
+-- tant que Features.LuckP3 est en vigueur (Shared/LuckP3.On, lu à l'appel ; module absent d'un faux arbre : coupé), les
+-- réglages du jeu (config absente, ou Config/Lockpick.OnOpen lui-même) prennent LuckStep et LuckMax de
+-- Config/Lockpick.OnOpen.P3 (+1 par réussite, +4 au plus : « +1 LUCK » … « +4 LUCK MAX! ») ; tout le reste est inchangé
+-- (même nombre de tests, mêmes textes, même mise en scène). Une config donnée par un banc n'est jamais touchée.
+local p3Open: any = nil
+local function openConfig(config: any?): any
+	if config ~= nil and config ~= Config.OnOpen then
+		return config
+	end
+	local values: any = (Config.OnOpen :: any).P3
+	if type(values) ~= "table" then
+		return Config.OnOpen
+	end
+	local ok, on = pcall(function(): boolean
+		local module = script.Parent:FindFirstChild("LuckP3")
+		return module ~= nil and (require(module :: any) :: any).On() == true
+	end)
+	if not (ok and on) then
+		return Config.OnOpen
+	end
+	if p3Open == nil then
+		p3Open = setmetatable({ LuckStep = values.LuckStep, LuckMax = values.LuckMax }, { __index = Config.OnOpen })
+	end
+	return p3Open
+end
+
 function Lockpick.OpenSteps(config: any?): number
-	local c: any = config or Config.OnOpen
+	local c: any = openConfig(config)
 	local step = finite(c.LuckStep, 0)
 	local max = finite(c.LuckMax, 0)
 	if step <= 0 or max <= 0 then
@@ -301,7 +328,7 @@ function Lockpick.OpenSteps(config: any?): number
 end
 
 function Lockpick.OpenBonus(hits: number, config: any?): number
-	local c: any = config or Config.OnOpen
+	local c: any = openConfig(config)
 	local n = math.floor(finite(hits, 0))
 	if n <= 0 then
 		return 0
@@ -323,7 +350,7 @@ function Lockpick.OpenUnit(zone: number?, config: any?): number?
 end
 
 function Lockpick.OpenLuck(luck: number, hits: number, config: any?): number
-	local c: any = config or Config.OnOpen
+	local c: any = openConfig(config)
 	local bonus = Lockpick.OpenBonus(hits, c)
 	if bonus <= 0 then
 		return luck
@@ -370,7 +397,7 @@ function Lockpick.Short(value: number): string
 end
 
 function Lockpick.OpenText(hits: number, config: any?, zone: number?): string
-	local c: any = config or Config.OnOpen
+	local c: any = openConfig(config)
 	local bonus = Lockpick.OpenBonus(hits, c)
 	if bonus <= 0 then
 		return ""

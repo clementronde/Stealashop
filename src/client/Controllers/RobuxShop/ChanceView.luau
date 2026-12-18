@@ -126,6 +126,9 @@ local TEXT = {
 	Mutation = "Mutation: %s",
 	NoMutation = "No mutation",
 	-- Cantin 18/12 (Features.LuckP3) : classes de poids de l'objet tiré (ChanceDetails.Weights)
+	-- Luck P3 additive (validation finale de Cantin, 18/12 nuit) : règle de cumul et somme des ×N de chaque colonne (offer.Sums)
+	Sums = "Luck bonuses add up: ×%s now → ×%s after",
+	SumsActive = "Luck bonuses add up: ×%s now → ×%s after → ×%s when active",
 	Weights = { Normal = "Weight: under 250 kg", Huge = "Weight: Huge (250 kg+)", Colossal = "Weight: Colossal (2.5 t+)", Titan = "Weight: Titan (50 t+)", Cosmic = "Weight: Cosmic (100 t+)" },
 }
 local ROUND_NOTE = "RoundNote" -- L-885 : élément facultatif de Clément (hors contrat) ; sinon la mention suit Note
@@ -790,8 +793,18 @@ function ChanceView.Refresh()
 	elseif not crate and ChanceDetails.ConformOn() and LiveFeatures.On("LockpickOnOpen") then
 		pickLine = TEXT.NoPick
 	end
+	-- Luck P3 additive : la règle de cumul et la vraie somme des ×N, maintenant → après l'achat, en tête de la note.
+	local sums = offer.Sums
+	local sumLine: string? = nil
+	if sums ~= nil then
+		local function x(value: number): string
+			return string.format("%g", math.floor(value * 100 + 0.5) / 100)
+		end
+		sumLine = if sums.Active ~= nil then string.format(TEXT.SumsActive, x(sums.Now), x(sums.After), x(sums.Active)) else string.format(TEXT.Sums, x(sums.Now), x(sums.After))
+	end
 	local function withPick(text: string): string
-		return if pickLine then text .. "\n" .. pickLine else text
+		local full = if sumLine then sumLine .. "\n" .. text else text
+		return if pickLine then full .. "\n" .. pickLine else full
 	end
 	if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
 		local body = Find.path(current.screen, "Root.Body")

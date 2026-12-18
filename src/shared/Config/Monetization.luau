@@ -99,6 +99,10 @@ local LUCK_V2 = Features.LuckModelV2 == true or (Features.LuckModelV2Dev == true
 local LUCK3_ON_HOLD = (Features :: any).Luck3OnHold == true
 -- Cantin 18/12 (Features.OddsConform) : texte vrai de la carte ×3 Luck (la chance perso ne change pas la rareté des colis).
 local ODDS_CONFORM = (Features :: any).OddsConform == true or ((Features :: any).OddsConformDev == true and ProductIds.IsDev == true)
+-- Luck P3 additive (validation finale de Cantin, 18/12 nuit : informations commerciales exactes ; étude luck-1812/ADDITIF.md,
+-- section 6) : Features.LuckP3, ou LuckP3Dev dans le jeu DEV, lu au chargement : textes des offres de Luck (les bonus
+-- s'additionnent ; « shelf boxes » : ni la roue ni les colis offerts). Coupé : les textes d'avant.
+local LUCK_P3_TEXTS = (Features :: any).LuckP3 == true or ((Features :: any).LuckP3Dev == true and ProductIds.IsDev == true)
 
 -- Onglets de l'écran (3.1 : Offres, Gamepasses, Argent, Boosts ; Tabs.OffersTab… de L-047). L-807 : « Speed » = section
 -- BUY SPEED (SpeedSection, sous CashSection ; pas d'onglet à elle : CashTab y mène).
@@ -383,7 +387,7 @@ local Passes: { Pass } = {
 	-- (Shared/OpenLuck.PersonalFactorOf, modèle de chance R2 : vendu seulement là où il est lu, comme Luck3), multiplié avec la
 	-- dose ×3 Luck de 30 min (V0). Droit propre : gamepass, attribut PassDoubleLuck ; jamais les reçus de Luck3. Carte verte
 	-- Template_DoubleLuck de Clément (RobuxShopController). Id à 0 : pas encore créé : « Soon ». Rang V0 : après les autres.
-	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = "×2 luck on every box, forever", Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = if LUCK_P3_TEXTS then "×2 Luck on shelf boxes, forever · adds up" else "×2 luck on every box, forever", Icon = "UI_Icon_DP_Luck3" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
@@ -506,7 +510,7 @@ local Products: { Product } = {
 	-- a486 (Cantin, 25/11 ; note d'a479 : dose personnelle ×3 pendant 30 min ; prix inchangé, à valider par Clément, L-401) :
 	-- 30 min au lieu de 15. Facteur et durée : Config/ShelfOpen.LuckV2 (PersonalFactor, PersonalMinutes), lus par le modèle
 	-- de chance R2 ; le don à l'achat (attributs PersonalLuck et PersonalLuckEndsAt) reste à brancher avec le produit.
-	{ Key = "Luck3", Id = 3736589743, Tab = "Boosts", Order = 6, Price = 79, Ready = LUCK_V2, DisplayName = "×3 Luck", Effect = if ODDS_CONFORM then "Better items for 30 min" else "Rarer boxes for 30 min", Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "Luck3", Id = 3736589743, Tab = "Boosts", Order = 6, Price = 79, Ready = LUCK_V2, DisplayName = "×3 Luck", Effect = if LUCK_P3_TEXTS then "Better items for 30 min · adds up" elseif ODDS_CONFORM then "Better items for 30 min" else "Rarer boxes for 30 min", Icon = "UI_Icon_DP_Luck3" },
 	-- a485 (L-351 question 5, V0 gardé) : Shield30 (« 30 Min Shield », boutique inviolable 30 min) retiré pour de bon. Il
 	-- n'a jamais été créé (Id 0 en DEV et en PROD) : aucun reçu possible. Ne jamais le créer sur le Creator Hub.
 	-- Vague 72 (a247, L-216 point 8) : chance du serveur (comme le ×2, ×4, ×8 de Steal a Brainrot). V0 proposé,
@@ -744,6 +748,8 @@ local Monetization = {
 	-- Cantin (07/12, Features.Luck3OnHold) : true = la dose ×3 Luck est en attente d'une décision : montrée avec
 	-- « Soon », jamais vendue (son Id est lu 0, voir la fin du module).
 	Luck3OnHold = LUCK3_ON_HOLD,
+	-- Luck P3 additive (18/12) : textes de Luck exacts allumés dans ce jeu (LUCK_P3_TEXTS plus haut ; lu par MonetizationService).
+	LuckP3Texts = LUCK_P3_TEXTS,
 	-- a485 (L-351 question 2) : true (Features.TrainingX4 dans ce jeu) = les gains du tapis prennent le plus fort de
 	-- ×2 Speed et ×4 Training, sans les cumuler ; false = leur produit, comme avant (TrainingMultiplier plus bas).
 	-- L-547 : vrai aussi avec Features.TrainingTiers (le plus haut palier possédé compte seul).
@@ -1171,7 +1177,7 @@ local Monetization = {
 		-- « Rarer boxes for everyone », « 14:59 ») ; %s = le facteur (« ×2 »).
 		Banner = {
 			Title = "SERVER LUCK %s",
-			Effect = "Rarer boxes for everyone",
+			Effect = if LUCK_P3_TEXTS then "Rarer boxes, more mutations for everyone" else "Rarer boxes for everyone",
 		},
 		-- L-731 (Clément et Cantin, 10/12 ; Features.ServerLuckStairs / ServerLuckStairsDev, Shared/ServerLuckStairs) : achat en
 		-- escalier. Needs : facteur qui doit TOURNER sur le serveur pour acheter l'offre (règle de L-731). Textes et gris : V0.

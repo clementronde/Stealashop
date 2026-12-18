@@ -4724,10 +4724,17 @@ local Features = {
 	-- l'équilibrage d'avant le crochetage. La Luck réduit aussi les raretés sous le colis, fait monter les mutations d'effet
 	-- par exposants (Config/LuckP3.ServerMutationRule) et les rayons sous Server Luck suivent la règle par cran
 	-- (OpenLuck.ShelfOdds). Vue des chances (Shared/ChanceDetails) et cote « 1 IN N » (Shared/ItemOdds) par les mêmes
-	-- fonctions. Décision définitive de Cantin (18/12, plus tard) : les boosts se multiplient entièrement (×2 × ×3 × ×8 =
-	-- ×48, ×144 avec un événement ×3), aucun plafond ; la caisse exclusive suit (bonus multipliés, plus de saturation à
-	-- ×2,5 : ChanceDetails.CrateLuck et CrateWeights). Roue, camions, fourgon, Fortune Tower, colis offerts, tuto :
-	-- inchangés. Change la valeur d'offres vendues (×3 Luck, ×2 Luck, Server Luck, caisse exclusive) : ALLUMÉ DANS LE JEU
+	-- fonctions.
+	-- VALIDATION FINALE de Cantin (18/12, nuit ; docs/claude/notes/luck-1812/DECISION-CANTIN-ADDITIF.md, étude ADDITIF.md,
+	-- règle B ; REMPLACE la multiplication décrite ci-dessus) : Luck ADDITIVE. Somme des ×N actifs (dose ×3, gamepass ×2,
+	-- Server Luck, Luck Rush ×3, boost d'admin, méga tirage d'un admin), ×1 sans aucun : ×2 + ×3 = ×5, + Server ×8 = ×13,
+	-- + Luck Rush = ×16, ×20 au compteur à 4/4 (+1 par réussite, Config/Lockpick.OnOpen.P3). Luck utile = (somme − 1) +
+	-- coefficient du crochetage. Mutations d'un joueur boosté : total naturel × Luck utile, au plus 100 % (Server ×2 / ×4 /
+	-- ×8 à 4/4 : 28,4 / 56,8 / 100 %), qualité qui monte encore au-delà. Rayons : chaque cran × Server Luck ^ 1,1, 2 crans.
+	-- Aucun plafond. La caisse exclusive et la roue prennent la somme dose + gamepass + Server Luck (plus de saturation de la
+	-- caisse à ×2,5 : ChanceDetails.CrateLuck et CrateWeights). Le reste d'un ancien ×2 du cadeau du groupe n'est plus relancé
+	-- (GroupGiftService). Textes de Luck exacts (Config/Monetization, LiveEvents, AdminAbuse : LUCK_P3_TEXTS). Camions,
+	-- fourgon, Fortune Tower, rayons d'événement, colis offerts, tuto : inchangés. Change la valeur d'offres vendues (×3 Luck, ×2 Luck, Server Luck, caisse exclusive) : ALLUMÉ DANS LE JEU
 	-- DEV seulement (Cantin : « terminer l'implémentation dans le DEV ») ; la PROD attend son accord final et un test humain
 	-- (C2). Banc : tools/ironix/bancs/luckp3-banc. false = le tirage publié, exactement.
 	LuckP3 = false,

@@ -213,7 +213,8 @@ local function drawLucky(player: Player): number?
 		return nil
 	end
 	-- 01/12 (L-583) : chance du serveur seulement pour un compte permis (OpenLuck.ServerLuckFor).
-	local luck = OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(player), Personal = OpenLuck.PersonalFactorOf(player) })
+	-- Luck P3 additive (Cantin 18/12) : OpenLuck.WheelLuck (allumé : dose + gamepass + Server Luck ; coupé : comme avant).
+	local luck = OpenLuck.WheelLuck(player)
 	local rareMax = (Wheel :: any).LuckRareMaxWeight
 	if luck <= 1 or type(rareMax) ~= "number" then
 		return nil
