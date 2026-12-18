@@ -18,17 +18,26 @@
 --     sous-fenêtre montrée → son annulation (UI_Displayed : DisplayedController.CancelSell, comme NoButton) ; sinon le
 --     menu se ferme comme par sa croix (Motion.Dismiss : la fermeture de son contrôleur) et la sélection est rendue.
 --     Aucun menu, ou un menu de KeepOnBack (UI_Offline, sans croix) : l'appui passe.
+-- Cantin 18/12 (Features.GamepadSupport, Shared/Gamepad.SupportOn ; check-up agents-rapport/console.md) :
+--   - menu aussi : un ScreenGui allumé qui a une fermeture de contrôleur (Motion.HasCloser : boutique Robux, récompenses,
+--     Index… qui n'ont pas l'attribut ScreenGroup dans la place), ou une vue de Config/Gamepad.Popups (paliers
+--     d'entraînement, vue des chances, cadeau, posés par-dessus la boutique Robux) : la sélection y va ; ButtonB ferme
+--     une vue de Popups par la fonction de son module (comme sa croix) ;
+--   - un cadre de Shared/Gamepad.Clickable (onglet cadre de Clément) compte comme un bouton : il peut être choisi, et
+--     ButtonA sur lui (sélectionné) appelle son clic.
 -- Seul est touché : GuiService.SelectedObject. Aucun visuel, rien de créé dans l'UI.
 --
 -- API (client ; bancs, barre de commande) :
 --   GamepadController.Update()                 revoit la sélection tout de suite (comme à chaque Tick)
 --   GamepadController.Back() -> boolean        comme ButtonB ; true si une confirmation ou un menu a été fermé
+--   GamepadController.PressA(input) -> boolean comme ButtonA (GamepadSupport) ; true si un cadre de Clickable a cliqué
 --   GamepadController.GetState() -> { Active: boolean, Menu: string?, Selected: string? }
 
 local Players = game:GetService("Players")
 -- GuiService et ContextActionService : pris au démarrage, et seulement avec Features.Gamepad (voir Start).
 local GuiService: GuiService = nil :: any
 local ContextActionService: ContextActionService = nil :: any
+local UserInputService = game:GetService("UserInputService")
 
 local Gamepad = require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Gamepad"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
@@ -50,7 +59,10 @@ local siblings: { [string]: any } = {}
 local function sibling(name: string): any
 	local found = siblings[name]
 	if found == nil then
-		local module = script.Parent:FindFirstChild(name)
+		local module: Instance? = script.Parent
+		for _, part in string.split(name, "/") do -- « RobuxShop/TrainingTiers » : sous-dossier des contrôleurs
+			module = if module then module:FindFirstChild(part) else nil
+		end
 		local ok, result = false, nil
 		if module and module:IsA("ModuleScript") then
 			ok, result = pcall(require, module)
@@ -75,9 +87,24 @@ local function shown(object: Instance): boolean
 	return false
 end
 
+-- GamepadSupport : vue de Config/Gamepad.Popups (son module et sa fermeture), sinon nil.
+local function popupOf(gui: Instance): { Module: string, Close: string }?
+	local popups = settings.Popups
+	if popups == nil or not Gamepad.SupportOn() then
+		return nil
+	end
+	return popups[gui.Name]
+end
+
 local function isMenu(gui: Instance): boolean
+	if not gui:IsA("ScreenGui") then
+		return false
+	end
 	local group = gui:GetAttribute(settings.MenuAttribute)
-	return gui:IsA("ScreenGui") and type(group) == "string" and group ~= ""
+	if type(group) == "string" and group ~= "" then
+		return true
+	end
+	return Gamepad.SupportOn() and (Motion.HasCloser(gui :: ScreenGui) or popupOf(gui) ~= nil)
 end
 
 local function inMenu(object: Instance): boolean
@@ -114,10 +141,10 @@ local function modalOf(gui: ScreenGui): GuiObject?
 end
 
 local function usable(object: Instance): boolean
-	if not object:IsA("GuiButton") then
+	if not object:IsA("GuiButton") and not (object:IsA("GuiObject") and Gamepad.ClickHandler(object) ~= nil) then
 		return false
 	end
-	local button = object :: GuiButton
+	local button = object :: GuiObject
 	if not button.Selectable or (button :: any).Interactable == false or table.find(settings.Skip, button.Name) ~= nil then
 		return false
 	end
@@ -126,15 +153,15 @@ local function usable(object: Instance): boolean
 end
 
 -- Le premier bouton utile : le plus haut, puis le plus à gauche (même ligne à RowTolerance px près).
-local function firstIn(layer: Instance): GuiButton?
+local function firstIn(layer: Instance): GuiObject?
 	local tolerance = settings.RowTolerance
-	local best: GuiButton? = nil
+	local best: GuiObject? = nil
 	local bestX, bestY = 0, 0
 	for _, descendant in layer:GetDescendants() do
 		if usable(descendant) then
-			local point = (descendant :: GuiButton).AbsolutePosition
+			local point = (descendant :: GuiObject).AbsolutePosition
 			if best == nil or point.Y < bestY - tolerance or (math.abs(point.Y - bestY) <= tolerance and point.X < bestX) then
-				best, bestX, bestY = descendant :: GuiButton, point.X, point.Y
+				best, bestX, bestY = descendant :: GuiObject, point.X, point.Y
 			end
 		end
 	end
@@ -193,6 +220,19 @@ local function back(): boolean
 	if menu == nil or table.find(settings.KeepOnBack, menu.Name) ~= nil then
 		return false
 	end
+	local popup = popupOf(menu)
+	if popup then
+		local api = sibling(popup.Module)
+		local fn = if api then api[popup.Close] else nil
+		if type(fn) == "function" then
+			local selected = GuiService.SelectedObject
+			if selected and selected:IsDescendantOf(menu) then
+				select(nil)
+			end
+			fn()
+			return true
+		end
+	end
 	if modalOf(menu) then
 		local cancel = CANCELS[menu.Name]
 		local api = if cancel then sibling(cancel.module) else nil
@@ -218,12 +258,30 @@ local function onBack(_action: string, state: Enum.UserInputState, _input: Input
 	return if back() then Enum.ContextActionResult.Sink else Enum.ContextActionResult.Pass
 end
 
+-- GamepadSupport : ButtonA sur un cadre de Shared/Gamepad.Clickable sélectionné (Roblox ne clique que les GuiButton).
+local function onPadInput(input: InputObject, _processed: boolean): boolean
+	if settings == nil or input.KeyCode ~= Enum.KeyCode.ButtonA or not Gamepad.SupportOn() then
+		return false
+	end
+	local selected = GuiService.SelectedObject
+	local handler = if selected and not selected:IsA("GuiButton") and shown(selected) then Gamepad.ClickHandler(selected) else nil
+	if handler == nil then
+		return false
+	end
+	handler()
+	return true
+end
+
 function GamepadController.Update()
 	update()
 end
 
 function GamepadController.Back(): boolean
 	return back()
+end
+
+function GamepadController.PressA(input: InputObject): boolean -- bancs : comme l'appui de ButtonA (UserInputService)
+	return onPadInput(input, true)
 end
 
 function GamepadController.GetState(): { Active: boolean, Menu: string?, Selected: string? }
@@ -251,6 +309,12 @@ function GamepadController.Start()
 		return
 	end
 	settings = wanted
+	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
+		local ok, message = pcall(onPadInput, input, processed)
+		if not ok then
+			warn(`[Gamepad] ButtonA sur un cadre : {message}`)
+		end
+	end)
 	Gamepad.OnChanged(function(active: boolean)
 		if active then
 			update()

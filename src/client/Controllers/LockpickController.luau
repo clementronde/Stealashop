@@ -659,6 +659,13 @@ local function openView(): boolean
 		button.Text = if UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 			then PRESS_TEXT_TOUCH
 			else PRESS_TEXT_KEYS
+		-- Cantin 18/12 (Features.GamepadSupport) : « PRESS X » à la manette (LockpickSkin.PadText) ; coupé : comme avant.
+		local okPad, pad = pcall(function(): any
+			return if Skin and type(Skin.PadText) == "function" then Skin.PadText() else nil
+		end)
+		if okPad and type(pad) == "string" then
+			button.Text = pad
+		end
 	end
 	-- L-749 : PressButton.Label et LabelShadow de l'écran de Clément : « PRESS E », ou « TAP! » au tactile.
 	if skinOn() then

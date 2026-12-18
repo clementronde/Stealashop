@@ -45,6 +45,8 @@ local CameraShake: any = optional(script.Parent, "CameraShake")
 local contract = Shared:FindFirstChild("Contract")
 local Find: any = optional(contract, "Find")
 local UI: any = optional(contract, "UI")
+-- Cantin 18/12 (Features.GamepadSupport) : « PRESS X » à la manette (Shared/Gamepad) ; absent : comme avant.
+local GamepadShared: any = optional(Shared, "Gamepad")
 
 local SKIN: any = if LockpickConfig then LockpickConfig.Skin else nil
 local FEATURE = "LockpickSkin"
@@ -283,11 +285,31 @@ local function preferredInput(): string?
 	return if ok and type(name) == "string" then name else nil
 end
 
+-- Cantin 18/12 (Features.GamepadSupport) : à la manette, Config/Gamepad.Texts.LockpickPress avec le bouton du crochetage
+-- (ButtonX, nom lu sur la manette branchée) ; nil sinon (coupé, clavier, tactile, module absent).
+function LockpickSkin.PadText(): string?
+	if GamepadShared == nil then
+		return nil
+	end
+	local ok, text = pcall(function(): string?
+		if not GamepadShared.SupportOn() or not GamepadShared.IsActive() then
+			return nil
+		end
+		local format = GamepadShared.Config().Texts.LockpickPress
+		return if type(format) == "string" then string.format(format, string.upper(GamepadShared.KeyText(Enum.KeyCode.ButtonX))) else nil
+	end)
+	return if ok then text else nil
+end
+
 function LockpickSkin.Press(button: Instance?)
 	if button == nil or SKIN == nil then
 		return
 	end
 	local text = Curves.pressText(preferredInput(), UserInputService.TouchEnabled, UserInputService.KeyboardEnabled, SKIN)
+	local pad = LockpickSkin.PadText()
+	if pad then
+		text = pad
+	end
 	for _, name in { "Label", "LabelShadow" } do
 		local label = textOf(button:FindFirstChild(name))
 		if label then

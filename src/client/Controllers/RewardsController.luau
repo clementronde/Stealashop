@@ -95,6 +95,7 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Icons = require(Shared:WaitForChild("Contract"):WaitForChild("Icons")) -- L-862 : ICON_<ItemId> de l'objet fixe
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
+local Gamepad = require(Shared:WaitForChild("Gamepad")) -- Cantin 18/12 (GamepadSupport) : onglets cadres à la manette
 local Format = require(Shared:WaitForChild("Format"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local Items = require(Config:WaitForChild("Items")) -- L-788 : nom et revenu de l'objet fixe (Kind « Item »)
@@ -512,6 +513,9 @@ local function onClick(element: Instance?, handler: () -> ()): RBXScriptConnecti
 		Motion.AlertClicks(element :: GuiObject, function()
 			handler()
 		end)
+		-- Cantin 18/12 (Features.GamepadSupport) : à la manette, le cadre (onglets DailyTab, PlaytimeTab, GiftTab de Clément)
+		-- se choisit et ButtonA le clique (GamepadController) ; coupé : rien.
+		Gamepad.Clickable(element :: GuiObject, handler)
 		return (element :: GuiObject).InputBegan:Connect(function(input: InputObject)
 			local inputType = input.UserInputType
 			if inputType == Enum.UserInputType.MouseButton1 or inputType == Enum.UserInputType.Touch then

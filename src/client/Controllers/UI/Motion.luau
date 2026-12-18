@@ -1015,6 +1015,11 @@ function Motion.SetCloser(gui: ScreenGui, close: (() -> ())?)
 	end
 end
 
+-- Cantin 18/12 (Features.GamepadSupport, GamepadController) : `gui` a une fermeture de contrôleur (SetCloser).
+function Motion.HasCloser(gui: ScreenGui): boolean
+	return closers[gui] ~= nil
+end
+
 -- Vague 75 (a260, L-262 point 3) : ferme les autres écrans allumés du groupe de `gui`, comme Motion.Open, pour un
 -- écran que son contrôleur allume lui-même (UI_Displayed, Enabled). Sans attribut ScreenGroup : rien.
 function Motion.CloseGroup(gui: ScreenGui)

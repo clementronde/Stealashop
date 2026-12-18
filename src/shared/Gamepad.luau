@@ -14,6 +14,13 @@
 --                                                 UserInputService:GetStringForKeyCode sans « Button » : « A », « Cross »,
 --                                                 « RB », « R1 »… (sinon le nom du KeyCode)
 --   Gamepad.Config() -> Config/Gamepad?           nil sans Features.Gamepad ou sans Config/Gamepad
+-- Manette, suite (Cantin 18/12 : « adaptation du jeu à la console, pour manette, en priorité » ; Features.GamepadSupport,
+-- GamepadSupportDev dans le jeu DEV ; coupé : rien de ce qui suit, comme avant) :
+--   Gamepad.SupportOn() -> boolean                Config() présent et GamepadSupport allumé (LiveFeatures.On)
+--   Gamepad.Clickable(element, handler)           cadre cliqué par le code hors GuiButton (onglet cadre…) : devient
+--                                                 Selectable, et ButtonA sur lui (sélectionné) appelle handler
+--                                                 (GamepadController) ; coupé : rien
+--   Gamepad.ClickHandler(object) -> (() -> ())?   le handler d'un cadre de Clickable (GamepadController, bancs)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -50,6 +57,45 @@ function Gamepad.Config(): any
 		return nil
 	end
 	return configModule("Gamepad")
+end
+
+local liveFeatures: any = nil -- Shared/LiveFeatures (false : absent, faux arbre d'un banc)
+
+function Gamepad.SupportOn(): boolean
+	if Gamepad.Config() == nil then
+		return false
+	end
+	if liveFeatures == nil then
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
+		local ok, result = false, nil
+		if module and module:IsA("ModuleScript") then
+			ok, result = pcall(require, module)
+		end
+		liveFeatures = if ok and type(result) == "table" and type(result.On) == "function" then result else false
+	end
+	if liveFeatures then
+		local ok, on = pcall(liveFeatures.On, "GamepadSupport")
+		if ok then
+			return on == true
+		end
+	end
+	local features = configModule("Features")
+	return features ~= nil and features.GamepadSupport == true
+end
+
+local clickHandlers: { [Instance]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
+
+function Gamepad.Clickable(element: GuiObject, handler: () -> ())
+	if not Gamepad.SupportOn() or element:IsA("GuiButton") then
+		return
+	end
+	clickHandlers[element] = handler
+	element.Selectable = true
+end
+
+function Gamepad.ClickHandler(object: Instance): (() -> ())?
+	return clickHandlers[object]
 end
 
 function Gamepad.IsActive(): boolean

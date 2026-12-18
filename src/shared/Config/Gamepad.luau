@@ -39,7 +39,21 @@ local Gamepad = {
 	},
 	Texts = {
 		RebirthConfirm = "Press %s again to rebirth", -- au lieu de « Tap again to rebirth »
+		-- Cantin 18/12 (Features.GamepadSupport) : bouton du crochetage (PressButton) à la manette, au lieu de « PRESS E » ;
+		-- %s = le bouton de LockpickController (ButtonX : « X » sur Xbox, « Square » sur PlayStation). V0.
+		LockpickPress = "PRESS %s",
 	},
+	-- Cantin 18/12 (Features.GamepadSupport) : vues ouvertes par-dessus une fenêtre (boutique Robux) sans fermeture de Motion :
+	-- comptées comme fenêtres (la sélection y va, elle ne retourne plus dans la boutique dessous) ; ButtonB appelle la
+	-- fermeture de leur module (chemin sous Controllers, fonction), comme leur croix.
+	Popups = {
+		UI_TrainingTiers = { Module = "RobuxShop/TrainingTiers", Close = "Close" },
+		UI_TrainingTiersFallback = { Module = "RobuxShop/TrainingTiers", Close = "Close" },
+		UI_ChanceDetails = { Module = "RobuxShop/ChanceView", Close = "Close" },
+		UI_ChanceDetailsFallback = { Module = "RobuxShop/ChanceView", Close = "Close" },
+		UI_GiftPicker = { Module = "GiftController", Close = "Close" },
+		UI_GiftPickerFallback = { Module = "GiftController", Close = "Close" },
+	} :: { [string]: { Module: string, Close: string } },
 }
 
 export type Gamepad = typeof(Gamepad)
