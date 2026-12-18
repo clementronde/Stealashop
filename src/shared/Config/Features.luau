@@ -3082,9 +3082,10 @@ local Features = {
 	-- de PlotService (setupSign) : allumé, il ne cherche, ne crée et n'écrit plus rien sur la plaque, avec ou sans elle (le nom, le
 	-- revenu et la vie de la porte restent dans BB_ShopInfo). Éteint en PROD tant que les plaques ne sont pas retirées des places ;
 	-- false = comme avant (OwnerSign créé, avertissement si la plaque manque).
-	PlotSignRemoved = true,
+	-- L-969 (Cantin et Clément, 18/12) : Clément a remis l'enseigne d'origine (PlotDoor.NameSign.LabelGui_Front.OwnerName, DEV v2780) : on réécrit le nom.
+	PlotSignRemoved = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	PlotSignRemovedDev = true,
+	PlotSignRemovedDev = false,
 	-- L-842 (Clément, 12/12) : refus « inventaire plein » au moment où le joueur essaie de prendre ou de recevoir un objet
 	-- (colis ouvert, objet au sol ou de rayon d'événement, vol, rangement en zone safe, récompense, quête, roue, cadeau,
 	-- reprise d'un présentoir) : le serveur envoie son Notify avec le genre « InventoryFull » au lieu de « Warning »

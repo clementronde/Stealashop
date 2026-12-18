@@ -55,6 +55,10 @@ run_pass() {
 	total_fails=$((total_fails + f))
 }
 run_pass coupe "$T/coupe/src"
-run_pass allume "$ROOT/src"
+# L-969 (18/12) : le dépôt remet l'écriture de la plaque (PlotSignRemoved = false) ; la passe « allume » se fait sur une copie forcée à true.
+mkdir -p "$T/allume"
+cp -r "$ROOT/src" "$T/allume/src"
+perl -0pi -e 's/^(\s)PlotSignRemoved = false,/$1PlotSignRemoved = true,/m; s/^(\s)PlotSignRemovedDev = false,/$1PlotSignRemovedDev = true,/m' "$T/allume/src/shared/Config/Features.luau"
+run_pass allume "$T/allume/src"
 echo "$NAME (plaque des boutiques retirée) : $total_checks vérification(s), $total_fails échec(s)"
 exit $((total_fails > 0))
