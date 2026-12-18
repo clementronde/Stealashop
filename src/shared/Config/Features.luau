@@ -4718,6 +4718,15 @@ local Features = {
 	-- appel (Services/PvP/LoadingShield). false = comme avant.
 	ShopHiddenWhileLoading = true,
 	ShopHiddenWhileLoadingDev = true,
+	-- Cantin 18/12 (bug vu en PROD : « il ne faut pas que la personne expulsée ni toute autre personne puisse re-rentrer
+	-- par le trou ») : mini-jeu du verrou (LockTrapService), le passage à travers les murs de celui qui s'échappe ne va que
+	-- vers dehors. Dès qu'il est passé hors des murs (Bounds et mur du fond posé), il le perd s'il revient vers la boutique
+	-- (plus de Shared/ShopGlassExit.ReturnSlack studs) ; revenu dedans entre deux relevés, il n'est plus retenu et le
+	-- serveur le sort devant la porte, comme tout joueur de dehors. Le trou visuel reste jusqu'à sa réparation. Les autres
+	-- joueurs : murs toujours solides, sortis par le serveur comme avant. false = comme avant (passage gardé tant qu'il
+	-- est à moins de LockTrap.ExitMargin studs de Bounds, retour compris).
+	LockExitNoReentry = true,
+	LockExitNoReentryDev = true,
 }
 
 export type Features = typeof(Features)

@@ -17,6 +17,10 @@
 --     (GlassThrowService.Burst : même trou et même réparation qu'une projection). De dehors, les murs restent solides
 --     pour tous : le passage ne va que de l'intérieur vers l'extérieur, et il se referme derrière lui dès qu'il est à
 --     ExitMargin studs hors de la boutique (ensuite il est un joueur de dehors comme les autres).
+--     Cantin 18/12 (Features.LockExitNoReentry / …Dev) : sans retour. Passé hors des murs (Bounds, mur du fond posé), il
+--     perd son passage dès qu'il revient de plus de Shared/ShopGlassExit.ReturnSlack studs vers la boutique ; revenu
+--     dedans entre deux relevés, il n'est plus retenu (le serveur le sort devant la porte). Coupé : passage gardé tant
+--     qu'il est à moins de ExitMargin studs de Bounds, retour compris (il rentrait par le trou et restait retenu).
 --   - Pas de blocage sans fin : le décompte d'un joueur ne repart jamais tant qu'il n'est pas ressorti de la boutique. Un
 --     verrou relancé (ou prolongé) ne l'enferme pas de nouveau : décompte fini, il garde sa sortie par les vitres.
 --   - Fin de la situation : sorti, mort, nouveau personnage, départ (lui ou le propriétaire), boutique rendue : tout est
@@ -67,6 +71,7 @@ type Record = {
 	Last: Vector3?, -- position au passage d'avant
 	LastAt: number,
 	BurstAt: number,
+	Peak: number, -- LockExitNoReentry : plus grande distance hors des murs depuis que son passage est ouvert (0 dedans)
 }
 
 type Wanted = { State: string, EndsAt: number? }
@@ -163,6 +168,7 @@ local function sync(plot: Model, now: number): boolean
 				Last = nil,
 				LastAt = 0,
 				BurstAt = -math.huge,
+				Peak = 0,
 			}
 			log(`{player.Name} enfermé {LockTrap.Duration} s dans {plot.Name} (verrou de {owner.Name})`)
 		end
@@ -206,6 +212,36 @@ local function burst(record: Record, box: BasePart, position: Vector3)
 	if GlassThrowService.Burst(record.Plot, box, position, move, LockTrap.BurstDistance, record.Player) ~= nil then
 		record.BurstAt = clock
 	end
+end
+
+-- LockExitNoReentry (Cantin 18/12) : de combien `point` est hors des murs de la boutique, à plat (négatif : dedans) :
+-- côtés et façade de Bounds, et le mur du fond posé (Shared/ShopInside.BackWall, repère de la boutique) s'il y en a un.
+local function outsideBy(plot: Model, box: BasePart, point: Vector3): number
+	local p = box.CFrame:PointToObjectSpace(point)
+	local h = box.Size / 2
+	local out = math.max(math.abs(p.X) - h.X, math.abs(p.Z) - h.Z)
+	local back = ShopInside.BackWall(plot)
+	if back ~= nil then
+		out = math.max(out, plot:GetPivot():PointToObjectSpace(point).Z - back)
+	end
+	return out
+end
+
+-- LockExitNoReentry : le passage ne va que vers dehors. Renvoie la raison de le fermer (nil : il garde son passage).
+-- Passé hors des murs, il le perd en revenant de plus de ReturnSlack studs vers la boutique ; revenu dedans entre deux
+-- relevés, aussi (il n'est plus retenu : PvPService le sort devant la porte comme tout joueur de dehors).
+local function turnsBack(record: Record, box: BasePart, position: Vector3): string?
+	local out = outsideBy(record.Plot, box, position)
+	local slack = ShopGlassExit.ReturnSlack
+	if out > 0 then
+		if out < record.Peak - slack then
+			return "revient vers la boutique après en être sorti"
+		end
+		record.Peak = math.max(record.Peak, out)
+	elseif record.Peak >= slack then
+		return "rentré par l'ouverture"
+	end
+	return nil
 end
 
 local function apply(wanted: { [Player]: Wanted })
@@ -296,7 +332,15 @@ function LockTrapService.Step()
 				continue
 			end
 			record.Pass = pass
+			record.Peak = 0
 			log(`{player.Name} peut s'échapper de {plot.Name} par les vitres`)
+		end
+		if record.Pass ~= nil and not flying and LiveFeatures.On("LockExitNoReentry") then
+			local why = turnsBack(record, box, root.Position)
+			if why ~= nil then
+				drop(record, why)
+				continue
+			end
 		end
 		wanted[player] = { State = STATES.Escape }
 		if owners[record.Owner] == nil then
