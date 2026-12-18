@@ -4574,6 +4574,12 @@ local Features = {
 	-- (dossier ShelfOpen/V29Avant), exactement.
 	UnboxV29Qte = true, -- 17/12 nuit : allumé aussi pour la PROD (plus de différence DEV / PROD ; le film V29 sort avec la prochaine publication)
 	UnboxV29QteDev = true,
+	-- L-953, casse F27 (StoreSmash, Cantin 18/12 : « les trucs qu'il ne faut pas qui se cassent, c'est tout ce qui est colis dans le
+	-- magasin, et […] la petite étagère ») : les colis du rayon (dossier ShelfBoxes, prompts compris) et le présentoir de
+	-- chaque ShelfSlot (Config/StoreSmash.Keep…) ne sont jamais découpés, cachés ni comptés par la casse, chez personne
+	-- (Shared/StoreSmash/Shelves, raccord de Contacts côté serveur et client). Le reste de la casse ne change pas. false = comme avant.
+	SmashKeepShelves = true, -- 18/12 : plus de différence DEV / PROD
+	SmashKeepShelvesDev = true,
 }
 
 export type Features = typeof(Features)

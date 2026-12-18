@@ -27,6 +27,8 @@
 --   - fin immédiate (StoreSmashEnded, les clients restaurent) : mort, départ, cinématique finie sans portage, erreur,
 --     nouvelle ouverture du même joueur.
 -- Un joueur qui arrive reçoit chaque session en cours : StoreSmashStarted, ses impacts dans l'ordre, StoreSmashExit.
+-- Colis du rayon et étagères (Cantin 18/12, Features.SmashKeepShelves) : jamais touchés, ni ici ni chez les clients
+-- (Shared/StoreSmash/Shelves enveloppe Contacts des deux côtés).
 --
 -- API (StoreHeistService, bancs) :
 --   StoreSmashService.On() -> boolean
@@ -44,6 +46,7 @@ local Config = require(Shared.Config.StoreSmash) :: any
 local LiveFeatures = require(Shared.LiveFeatures) :: any
 local Net = require(Shared.Net.Net) :: any
 local Frame = require(Shared.StoreSmash.Frame) :: any
+local Shelves = require(Shared.StoreSmash.Shelves) :: any -- Cantin 18/12 (SmashKeepShelves) : colis et étagères jamais cassés
 local CarryService = require(script.Parent.CarryService) :: any
 local StoreHeistService = require(script.Parent.StoreHeistService) :: any
 
@@ -296,7 +299,7 @@ function StoreSmashService.Begin(player: Player, shop: Model, info: any): boolea
 		local film = (require(Shared.StoreSmash.Film) :: any).For(info.ItemId, info.Weight) -- nil : courbe F27
 		return {
 			Shape = volume(info.ItemId, info.Weight, frame, if effect ~= "" then effect else nil, { Anchor = anchor, Mutation = mutation, Film = film }),
-			Scan = (contacts(shop)),
+			Scan = (Shelves.Wrap(shop, contacts(shop))),
 		}
 	end)
 	if not ok or type(built) ~= "table" or type(built.Shape) ~= "table" or type(built.Scan) ~= "function" then

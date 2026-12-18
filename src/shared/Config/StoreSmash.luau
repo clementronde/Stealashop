@@ -24,6 +24,16 @@ local StoreSmash = {
 	-- Son du chantier de Clément (F27-R2, Controllers/StoreSmash/Son) : spatialisé, portée des émetteurs 3D (RollOffMaxDistance)
 	-- en studs ; créé pour chaque session chez tous les clients (V0, à régler par Clément).
 	HearDistance = 150,
+	-- Colis et étagères jamais cassés (Cantin 18/12 ; Features.SmashKeepShelves, Shared/StoreSmash/Shelves) : tout le dossier
+	-- ShelfBoxes du magasin (colis, objets posés) et chaque pièce du présentoir d'un ShelfSlot : pièce dont le centre est à
+	-- KeepRadius studs au plus du ShelfSlot à l'horizontale, entre KeepBelow studs sous lui et KeepAbove au-dessus, et dont
+	-- le plus grand côté fait KeepMaxSize studs au plus (jamais le sol, les murs ni une coque). V0 techniques mesurées dans
+	-- la place DEV (18/12) : présentoirs de 5,3 studs au plus, pièces à 2,8 studs du ShelfSlot au plus, de 2,2 sous lui
+	-- à 2,9 au-dessus ; deux ShelfSlot d'un magasin à 15 studs au moins.
+	KeepRadius = 4,
+	KeepBelow = 5,
+	KeepAbove = 4,
+	KeepMaxSize = 8,
 }
 
 export type StoreSmash = typeof(StoreSmash)
