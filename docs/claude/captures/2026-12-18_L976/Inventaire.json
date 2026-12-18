@@ -1,0 +1,24 @@
+{
+  "avant": {
+    "lights": 69,
+    "shadow": 10478,
+    "dynamic": 586,
+    "rate": 340.8596457839012,
+    "hiddenShadow": 773,
+    "sg": 106,
+    "unlimited": 26,
+    "particles": 39,
+    "parts": 38183
+  },
+  "apres": {
+    "lights": 65,
+    "sg": 106,
+    "parts": 37677,
+    "dynamic": 541,
+    "particles": 39,
+    "shadow": 8132,
+    "rate": 340.8596457839012,
+    "hiddenShadow": 554,
+    "unlimited": 0
+  }
+}
