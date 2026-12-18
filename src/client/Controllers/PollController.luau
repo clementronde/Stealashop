@@ -15,6 +15,7 @@
 -- API (bancs) :
 --   PollController.Apply(gui, data)        remplit l'écran d'après un état (table décodée)
 --   PollController.Choices(gui) -> { GuiButton }
+--   PollController.Close()                 L-974 : comme CloseButton (ButtonB, Config/Gamepad.Popups)
 
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -144,6 +145,19 @@ local function clicked(button: GuiButton): RBXScriptSignal
 	return button.Activated
 end
 
+-- CloseButton (ou ButtonB, L-974) : fermé jusqu'au sondage suivant.
+local function closeScreen(gui: ScreenGui)
+	closedId = if current then current.Id else nil
+	gui.Enabled = false
+end
+
+function PollController.Close()
+	local gui = screen()
+	if gui and gui.Enabled then
+		closeScreen(gui)
+	end
+end
+
 local function bind(gui: ScreenGui)
 	if bound[gui] then
 		return
@@ -165,8 +179,7 @@ local function bind(gui: ScreenGui)
 	local close = Find.path(gui, "CloseButton")
 	if close and close:IsA("GuiButton") then
 		clicked(close):Connect(function()
-			closedId = if current then current.Id else nil
-			gui.Enabled = false
+			closeScreen(gui)
 		end)
 	end
 end

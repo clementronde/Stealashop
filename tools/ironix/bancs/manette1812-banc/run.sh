@@ -3,6 +3,7 @@
 # Gamepad, Features, Lockpick, Shared/Gamepad, Contract/Find, Controllers/GamepadController et Controllers/UI/LockpickSkin sur
 # un faux arbre Roblox ; passe allumée et passe coupée (LiveFeatures.On faux) dans tests.luau (pas de banc manette d'avant :
 # a419 n'en a pas). Échoue sur l'arbre d'avant (pas de GamepadSupport, de Popups ni de Gamepad.Clickable).
+# L-974 : vrais StarterPackOfferController et PollController (B ferme l'offre et le sondage) ; banc d'avant : tests.luau.avant-l974.
 # Usage : bash run.sh <racine du dépôt>
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -10,7 +11,7 @@ ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
 LUAU="$HOME/.rokit/bin/luau.exe"
 OUT="$(mktemp -d)/manette1812.luau"
-FILES="shared/Config/DeepFreeze.luau shared/Config/Gamepad.luau shared/Config/Features.luau shared/Config/Lockpick.luau shared/Gamepad.luau shared/Contract/Find.luau client/Controllers/GamepadController.luau client/Controllers/UI/LockpickSkin.luau client/Controllers/UI/Motion.luau client/Controllers/RewardsController.luau client/Controllers/LockpickController.luau"
+FILES="shared/Config/DeepFreeze.luau shared/Config/Gamepad.luau shared/Config/Features.luau shared/Config/Lockpick.luau shared/Gamepad.luau shared/Contract/Find.luau client/Controllers/GamepadController.luau client/Controllers/UI/LockpickSkin.luau client/Controllers/UI/Motion.luau client/Controllers/RewardsController.luau client/Controllers/LockpickController.luau client/Controllers/StarterPackOfferController.luau client/Controllers/PollController.luau shared/Config/Monetization.luau shared/Config/Boosts.luau"
 for f in $FILES; do
 	if [ ! -f "$ROOT/src/$f" ]; then
 		echo "banc manette1812 : $f absent : 0 vérification(s), 1 échec(s)"

@@ -23,6 +23,7 @@
 -- pack cesse de passer avant le Free Gift.
 --
 -- API : StarterPackOfferController.Start() (Loader).
+--       StarterPackOfferController.Close()   L-974 : ferme UI_StarterPack comme NoThanksButton (ButtonB, Config/Gamepad.Popups).
 
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -261,6 +262,15 @@ local function begin()
 		end
 		running = false
 	end)
+end
+
+-- L-974 : refus sans achat, comme NoThanksButton (GamepadController, ButtonB).
+function StarterPackOfferController.Close()
+	local gui = playerGui()
+	local screen = if gui then gui:FindFirstChild(SCREEN) else nil
+	if screen and screen:IsA("ScreenGui") and screen.Enabled then
+		close(screen)
+	end
 end
 
 function StarterPackOfferController.Start()

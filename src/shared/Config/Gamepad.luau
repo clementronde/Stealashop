@@ -12,7 +12,8 @@ local Gamepad = {
 	-- comme sa croix (Motion.Dismiss) ; fermé, la sélection est rendue (le perso remarche).
 	MenuAttribute = "ScreenGroup",
 	-- Jamais choisis d'office : la croix (ButtonB la remplace).
-	Skip = { "CloseButton", "CloseArrowButton" },
+	-- L-974 (Cantin 18/12) : NoThanksButton, la croix rouge d'UI_StarterPack (L-928).
+	Skip = { "CloseButton", "CloseArrowButton", "NoThanksButton" },
 	-- Menus que ButtonB ne ferme pas : UI_Offline n'a pas de croix (choix de Clément), il se ferme par Claim.
 	KeepOnBack = { "UI_Offline" },
 	-- Sous-fenêtre d'un menu (Visible) : la sélection y va tant qu'elle est montrée (la confirmation YES / NO d'UI_Displayed).
@@ -53,6 +54,11 @@ local Gamepad = {
 		UI_ChanceDetailsFallback = { Module = "RobuxShop/ChanceView", Close = "Close" },
 		UI_GiftPicker = { Module = "GiftController", Close = "Close" },
 		UI_GiftPickerFallback = { Module = "GiftController", Close = "Close" },
+		-- L-974 (Clément 18/12, v2783 / v2784) : offre Starter Pack et sondage, ouverts seuls par-dessus le jeu ; ButtonB les
+		-- ferme comme leur croix (NoThanksButton : refus sans achat ; CloseButton : fermé jusqu'au sondage suivant, closedId).
+		UI_StarterPack = { Module = "StarterPackOfferController", Close = "Close" },
+		UI_Poll = { Module = "PollController", Close = "Close" },
+		UI_Poll_F2R = { Module = "PollController", Close = "Close" },
 	} :: { [string]: { Module: string, Close: string } },
 }
 
