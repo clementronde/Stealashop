@@ -10,7 +10,7 @@ local function bind(universeId: number, folder: Instance?)
   ids[key] = value
   seen[value] = true
  end
- local Audio = {}
+ local Audio: any = {}
 Audio.ids = table.freeze(ids)
 
 function Audio.route(universe: number, enabled: boolean, result: any, rarity: string, ready: (string) -> boolean)
@@ -28,22 +28,25 @@ function Audio.route(universe: number, enabled: boolean, result: any, rarity: st
  end
  if not found then return nil end
  local count = math.clamp(rank, 4, if result.Weight >= 10 then 9 else 5)
- -- Figer les deux replis au départ. Ne pas changer de timbre en plein roulement.
- local spin = true
- for i = 1, count do
-  if not ready(ids["I26_" .. i]) then spin = false break end
- end
- local prize = ids[rarity]
- if prize and not ready(prize) then prize = nil end
+ -- Décider au premier cran, puis garder le même timbre jusqu’au dernier.
+ local spin: boolean? = nil
+ local prize: string? = ids[rarity]
  local i = 0
  return function(name: string, original: string, gain: number): (string, number, number)
-  if spin and string.match(name, "^Roll[0-8]$") and i < count then
+  if string.match(name, "^Roll[0-8]$") and i < count then
+   if spin == nil then
+    spin = true
+    for j = 1, count do
+     if not ready(ids["I26_" .. j]) then spin = false break end
+    end
+   end
+   if not spin then return original, gain, 1 end
    -- La partition courte peut répéter Roll3. Les WAV sont précalés pour neuf crans.
    i += 1
    local src, dst = (i - 1) / 8, (i - 1) / (count - 1)
    return ids["I26_" .. i], 0.7 * 0.78 * (0.8 + 0.2 * dst) / (0.8 + 0.2 * src), 2 ^ (1.8 * (dst - src) / 12)
   end
-  if name == "Prize" and prize then return prize, gain, 1 end
+  if name == "Prize" and prize and ready(prize) then return prize, gain, 1 end
   return original, gain, 1
  end
 end

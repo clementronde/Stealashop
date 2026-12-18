@@ -57,7 +57,9 @@
 -- UnboxAudio61Dev, DEV seulement ; ShelfOpen/V29/Audio61 de Clément, tel quel) : dans le film V29-Selection, onCue passe
 -- chaque repère au routeur de Clément (I26 sur les crans Roll0 à Roll8, R21 à R27 sur Prize selon la rareté gagnée, son,
 -- gain et vitesse) ; identifiants lus dans ReplicatedStorage.SAS61AudioDev (jamais dans Git). Sans configuration, hors DEV
--- ou coupé : les sons du kit, exactement comme avant.
+-- ou coupé : les sons du kit, exactement comme avant. P29 (même dossier) au contact du colis, une fois : PickStart à
+-- PickContact (0,54 s), chute directe du film à DropContact (0,32 s), rien après un crochetage (Grounded). Les 17 sons
+-- préchargés dès l'arrivée de la configuration (Sound muets gardés sous SoundService).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -119,6 +121,10 @@ local CinemaV29Scene = {}
 
 -- Marge du plafond client d'une scène (s) après la durée du film (14,40 s au plus).
 CinemaV29Scene.Margin = 5
+-- L-953 Audio61 (Raccord.md, « Contact du colis ») : contact du colis avec le sol, P29 joué une fois en le franchissant
+-- (temps de session.step) : chute directe du film 0,32 s ; crochetage V29-Selection 0,22 s de levée + 0,32 s de chute.
+CinemaV29Scene.DropContact = 0.32
+CinemaV29Scene.PickContact = 0.54
 -- La caméra du film doit avoir bougé d'autant (studs) pour un nouveau balayage des meubles.
 CinemaV29Scene.SweepStep = 1
 -- Ce que MutationFxController lit sur un objet à habiller (mêmes noms que RevealController.buildItem).
@@ -212,38 +218,80 @@ end
 
 -- Les 25 sons du kit préchargés une fois (comme la démo avant son chronomètre), sans attendre : au chargement du
 -- module si l'interrupteur est allumé, sinon à la première ouverture allumée. Les instances gardées ne sont jamais jouées.
--- L-953 Audio61 (Features.UnboxAudio61 / UnboxAudio61Dev) : les 16 sons de la configuration privée de Clément
--- (ReplicatedStorage.SAS61AudioDev, jeu DEV seulement) dans le même préchargement ; configuration arrivée plus tard : son
--- complément seul, à l'appel suivant (invite, ouverture), sans attendre.
 local warmed: Instance? = nil
-local audio61: any = nil -- routeur de Clément lié à la configuration (Audio61.bind), une fois
-local audio61Warm = false -- ses 16 sons déjà passés au préchargement
-local function addSounds(holder: Instance, entries: any, list: { Instance })
+local function addSounds(holder: Instance, entries: any, list: { Instance }, done: { [string]: boolean }?)
 	for name, id in entries do
-		if type(id) == "string" and id ~= "" then
+		if type(id) == "string" and id ~= "" and not (done ~= nil and done[id]) then
 			local sound = Instance.new("Sound")
 			sound.Name = tostring(name)
 			sound.SoundId = id
+			sound.Volume = 0
 			sound.Parent = holder
 			table.insert(list, sound)
+			if done ~= nil then
+				done[id] = true
+			end
 		end
 	end
 end
 local function preloadAll(list: { Instance })
+	if #list == 0 then
+		return
+	end
 	task.spawn(function()
 		pcall(function()
 			game:GetService("ContentProvider"):PreloadAsync(list)
 		end)
 	end)
 end
--- Le routeur Audio61 si l'interrupteur est allumé et la configuration complète (dans le jeu DEV), sinon nil (sons du kit).
-local function bindAudio61(): any
+local function warm(sons: any)
+	if warmed ~= nil or type(sons) ~= "table" then
+		return
+	end
+	local holder = Instance.new("Folder")
+	warmed = holder
+	local list: { Instance } = {}
+	addSounds(holder, sons, list)
+	preloadAll(list)
+end
+
+-- L-953 Audio61 (Features.UnboxAudio61 / UnboxAudio61Dev, jeu DEV seulement) : configuration privée de Clément
+-- (ReplicatedStorage.SAS61AudioDev : I26_1 à I26_9, sept raretés, P29), jamais dans Git. Dès que la configuration est là
+-- (chargement du module, son arrivée, ou à défaut l'invite et l'ouverture suivantes), ses 17 sons sont des Sound clients
+-- muets et jamais joués, gardés dans un dossier local sous SoundService, et préchargés sans attendre (un son déjà passé
+-- ne repasse pas). Le routeur de Clément (Audio61.bind) relit leur chargement au premier cran et à Prize.
+local AUDIO61_CONFIG = "SAS61AudioDev"
+local audio61: any = nil -- routeur de Clément lié à la configuration, une fois
+local audio61Holder: Instance? = nil
+local audio61Done: { [string]: boolean } = {}
+local function audio61On(): boolean
 	if not featureOn("UnboxAudio61") then
+		return false
+	end
+	local ok, dev = pcall(function(): boolean
+		return (require(Config:WaitForChild("GameEnv")) :: any).IsDevFor(game.GameId) == true
+	end)
+	return ok and dev == true
+end
+-- P29 (contact du colis) : identifiant de la configuration, ou nil ; indépendant du routeur (Raccord.md, « Contact »).
+local function contactId(config: Instance?): string?
+	local value = if config ~= nil then config:GetAttribute("P29") else nil
+	if type(value) == "string" and string.match(value, "^rbxassetid://[1-9]%d*$") then
+		return value
+	end
+	return nil
+end
+-- Lie le routeur si possible et précharge ce qui ne l'est pas encore. Rend la configuration (ou nil : sons du kit).
+local function bindAudio61(): Instance?
+	if not audio61On() then
+		return nil
+	end
+	local config = ReplicatedStorage:FindFirstChild(AUDIO61_CONFIG)
+	if config == nil then
 		return nil
 	end
 	if audio61 == nil then
-		local config = ReplicatedStorage:FindFirstChild("SAS61AudioDev")
-		local module: any = if config ~= nil then film("Audio61") else nil
+		local module: any = film("Audio61")
 		if module ~= nil and type(module.bind) == "function" then
 			local ok, bound = pcall(module.bind, game.GameId, config)
 			if ok and type(bound) == "table" and type(bound.route) == "function" and type(bound.ids) == "table" then
@@ -251,33 +299,25 @@ local function bindAudio61(): any
 			end
 		end
 	end
-	local holder = warmed
-	if audio61 ~= nil and holder ~= nil and not audio61Warm then
-		audio61Warm = true
-		local list: { Instance } = {}
-		addSounds(holder, audio61.ids, list)
-		preloadAll(list)
+	local entries: { [string]: string } = {}
+	if audio61 ~= nil then
+		for key, id in audio61.ids do
+			entries[key] = id
+		end
 	end
-	return audio61
-end
-local function warm(sons: any)
-	if warmed ~= nil then
-		bindAudio61()
-		return
+	entries.P29 = contactId(config) :: any
+	local holder = audio61Holder
+	if holder == nil then
+		local created = Instance.new("Folder")
+		created.Name = "SAS61AudioDevSons"
+		created.Parent = game:GetService("SoundService")
+		audio61Holder = created
+		holder = created
 	end
-	if type(sons) ~= "table" then
-		return
-	end
-	local extra = bindAudio61()
-	local holder = Instance.new("Folder")
-	warmed = holder
 	local list: { Instance } = {}
-	addSounds(holder, sons, list)
-	if extra ~= nil then
-		audio61Warm = true
-		addSounds(holder, extra.ids, list)
-	end
+	addSounds(holder :: Instance, entries, list, audio61Done)
 	preloadAll(list)
+	return config
 end
 -- Son préchargé (ContentProvider : en Edit hors scène, IsLoaded reste faux malgré le chargement ; Raccord.md d'Audio61).
 local function soundReady(id: string): boolean
@@ -288,6 +328,18 @@ local function soundReady(id: string): boolean
 end
 if featureOn("UnboxV29") then
 	warm(film("Sons"))
+end
+if audio61On() then
+	-- Chargement dès l'arrivée de la configuration, sans attendre la sélection d'un colis.
+	if bindAudio61() == nil then
+		local waiting: RBXScriptConnection? = nil
+		waiting = ReplicatedStorage.ChildAdded:Connect(function(child: Instance)
+			if child.Name == AUDIO61_CONFIG and bindAudio61() ~= nil and waiting ~= nil then
+				waiting:Disconnect()
+				waiting = nil
+			end
+		end)
+	end
 end
 
 -- Échelle de portage -------------------------------------------------------------------------------------------------
@@ -520,6 +572,7 @@ function CinemaV29Scene.Target(shelf: Instance, zone: number?, folder: Instance)
 		return
 	end
 	warm(film("Sons"))
+	bindAudio61()
 	local entries: { any } = {}
 	for _, model in zoneModels(zone) do
 		table.insert(entries, { Model = model })
@@ -652,29 +705,20 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		end
 	end
 	-- L-953 Audio61 (Features.UnboxAudio61 / UnboxAudio61Dev, V29-Selection seulement) : une fermeture de Clément par film,
-	-- qui fige ses replis au départ (roulement entier et Prize, chacun sur le kit si un de ses sons n'est pas chargé) ; nil :
-	-- les sons du kit, comme avant.
+	-- qui relit le chargement de ses sons au premier cran (roulement entier, même timbre jusqu'au bout) et à Prize ; nil :
+	-- les sons du kit, comme avant. P29 : contact du colis dans la chute directe (0,32 s du film), jamais après un
+	-- crochetage (Grounded : la caisse est déjà posée).
 	local route: any = nil
-	local bound: any = if selection then bindAudio61() else nil
-	if bound ~= nil then
-		local okRoute, made = pcall(bound.route, game.GameId, selection, result, item.Rarity, soundReady)
+	local config = if selection then bindAudio61() else nil
+	if config ~= nil and audio61 ~= nil then
+		local okRoute, made = pcall(audio61.route, game.GameId, selection, result, item.Rarity, soundReady)
 		route = if okRoute and type(made) == "function" then made else nil
 	end
+	local contact = if config ~= nil and (result :: any).Grounded ~= true then contactId(config) else nil
 	-- Sons : une voix par repère, au gain de la partition × le réglage du joueur ; retirées à la fin de la lecture.
 	-- Audio61 : le routeur choisit son, gain et vitesse avant le test du volume (le cran avance même volume coupé).
 	local voices: Instance? = nil
-	local function onCue(name: string, gain: number)
-		local id, speed = Sons[name], 1
-		if route ~= nil then
-			local okCue, routedId, routedGain, routedSpeed = pcall(route, name, id, gain)
-			if okCue and type(routedId) == "string" and type(routedGain) == "number" and type(routedSpeed) == "number" then
-				id, gain, speed = routedId, routedGain, routedSpeed
-			end
-		end
-		local volume = gain * sfxVolume()
-		if volume <= 0 then
-			return
-		end
+	local function voice(name: string, id: string, volume: number, speed: number)
 		local parent = voices
 		if parent == nil then
 			local created = Instance.new("Folder")
@@ -691,6 +735,27 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		sound.Looped = false
 		sound.Parent = parent
 		sound:Play()
+	end
+	local function onCue(name: string, gain: number)
+		local id, speed = Sons[name], 1
+		if route ~= nil then
+			local okCue, routedId, routedGain, routedSpeed = pcall(route, name, id, gain)
+			if okCue and type(routedId) == "string" and type(routedGain) == "number" and type(routedSpeed) == "number" then
+				id, gain, speed = routedId, routedGain, routedSpeed
+			end
+		end
+		local volume = gain * sfxVolume()
+		if volume <= 0 then
+			return
+		end
+		voice(name, id, volume, speed)
+	end
+	-- P29 au contact (Start, une fois) : pas chargé ou volume coupé : silence pour ce geste.
+	local function onContact()
+		local volume = sfxVolume()
+		if contact ~= nil and volume > 0 and soundReady(contact) then
+			voice("P29", contact, volume, 1)
+		end
 	end
 	-- Meubles qui coupent la vue : balayage depuis la caméra du film vers le pied et le milieu de l'objet.
 	local hide: any = nil
@@ -816,6 +881,9 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		result = result,
 		maxSeconds = session.duration + CinemaV29Scene.Margin,
 		qte = qte,
+		-- L-953 Audio61 : instant du contact du colis dans le film (chute directe), nil : aucun son de contact.
+		contactAt = if contact ~= nil then CinemaV29Scene.DropContact else nil,
+		onContact = onContact,
 		-- Cantin 18/12 (FilmEaseWalls) : fondus et murs ; handed : le film suit le crochetage V29 (même plan, sans fondu
 		-- d'entrée) ; aims : ce que la caméra `cf` filme (le colis, puis le milieu de l'objet).
 		ease = ease,
@@ -929,6 +997,9 @@ function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
 	end
 	warm(film("Sons"))
 	preload(input.Zone, box :: Instance)
+	-- L-953 Audio61 : P29 au contact du colis (PickContact), une fois, V29-Selection seulement.
+	local config = if selection then bindAudio61() else nil
+	local contact = contactId(config)
 	local view = { parent = input.Folder, gui = gui, camera = camera, colors = colors, short = Lockpick.Short }
 	local pickInput: any = { ShelfBox = box, Base = input.Base }
 	if selection then
@@ -1018,6 +1089,21 @@ function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
 		elseif type(value) == "number" then
 			state.ratio = value
 		end
+		if contact ~= nil and elapsed >= CinemaV29Scene.PickContact then
+			local id = contact
+			contact = nil
+			local volume = sfxVolume()
+			if volume > 0 and soundReady(id) then
+				local sound = Instance.new("Sound")
+				sound.Name = "P29"
+				sound.SoundId = id
+				sound.Volume = volume
+				sound.Looped = false
+				sound.Parent = input.Folder
+				sound:Play()
+				game:GetService("Debris"):AddItem(sound, 2)
+			end
+		end
 		local shot = camera.CFrame
 		if entry ~= nil then
 			pcall(FilmEaseWalls.ApplyIn, entry, camera, elapsed)
@@ -1089,6 +1175,7 @@ function CinemaV29Scene.Start(options: any): State
 	end
 	state = ({ fini = false, erreur = nil, arrete = false, v29 = true, duree = session.duration, fermer = close } :: any) :: State
 	local epoch = os.clock()
+	local contactAt: number? = if type(options.contactAt) == "number" then options.contactAt else nil
 	local function frame()
 		if state.fini then
 			return
@@ -1099,6 +1186,11 @@ function CinemaV29Scene.Start(options: any): State
 		end
 		local elapsed = math.max(os.clock() - epoch, 0)
 		local ok, done = pcall(session.step, elapsed)
+		local at = contactAt
+		if ok and at ~= nil and elapsed >= at then
+			contactAt = nil -- L-953 Audio61 : P29 au contact de la chute directe, une fois
+			pcall(options.onContact)
+		end
 		if not ok then
 			state.erreur = tostring(done)
 			warn(`[CinemaV29] film arrêté : {state.erreur}`)

@@ -1,22 +1,26 @@
 #!/usr/bin/env bash
-# Banc audio61 (L-953 Audio61, Clément 18/12 : tools/clement/ouverture-v29-f27/V29-Audio61/Raccord.md ; Features.UnboxAudio61
+# Banc audio61 (L-953 Audio61 et P29, Clément 18/12 : tools/clement/ouverture-v29-f27/V29-Audio61/Raccord.md ; Features.UnboxAudio61
 # = false / UnboxAudio61Dev = true, DEV seulement). Vrais ShelfOpen/V29 (Rendu, PartitionArcade, Sons, Audio61 de Clément),
 # V29Avant, CinemaV29Scene, Config et Shared sur le faux Roblox d'a53 ; configuration privée remplacée par de faux
-# identifiants (rbxassetid://9000001 à 9000009 pour I26_1 à I26_9, 9100001 à 9100007 de Common à Secret) ; les vrais ne
-# sont jamais dans Git. Passes :
-#   identique   V29/Audio61 du jeu = celui de Clément (empreinte LF relevée le 18/12), interrupteurs du fichier, aucun
+# identifiants (rbxassetid://9000001 à 9000009 pour I26_1 à I26_9, 9100001 à 9100007 de Common à Secret, 9200001 pour P29) ;
+# les vrais ne sont jamais dans Git. ContentProvider simulé : un son n'est chargé (Success) qu'après son préchargement. Passes :
+#   identique   V29/Audio61 du jeu = celui de Clément (empreinte LF de la remise P29), interrupteurs du fichier, aucun
 #               identifiant sonore dans CinemaV29Scene ni dans Audio61 ;
-#   on          src tel quel, jeu DEV, configuration posée avant le chargement : préchargement 25 + 16 en une fois ; crans
-#               → I26_1, I26_2… (4 crans au rang 1, 5 au dernier rang sous 10 kg, 9 au dernier rang à 500 kg ; Roll3 répété
-#               = cran suivant ; cran compté même volume coupé), dernier cran à +1,8 demi-ton, Prize → R de la rareté gagnée,
-#               autres repères et crans en trop → kit ; son pas chargé : repli du roulement entier ou de Prize seul ; film
-#               hors V29-Selection : kit ;
-#   tardif      configuration posée après le chargement : complément de 16 sons seul à l'ouverture suivante, puis routage ;
-#   sansconfig, incomplet (Secret absent), horsdev (GameId de la PROD) : sons du kit, sans erreur ;
-#   off         copie de src, UnboxAudio61Dev = false : sons du kit, aucun préchargement de la configuration ;
-#   mutant      copie de src où onCue rejoue Sons[name] : le banc doit le voir (rouge attendu).
-# Attentes en littéraux (Raccord.md : crans I26 par ordre, Prize de Common à Secret, +1,8 demi-ton au dernier cran ;
-# gain d'un cran au départ de la progression 0,7 × 0,78 = 0,546).
+#   on          src tel quel, jeu DEV, configuration posée avant le chargement : 25 sons du kit puis les 17 de la
+#               configuration (P29 compris) préchargés au chargement, Sound muets gardés sous SoundService ; crans → I26_1,
+#               I26_2… (4 au rang 1, 5 au dernier rang sous 10 kg, 9 à 500 kg ; Roll3 répété = cran suivant ; cran compté
+#               volume coupé), dernier cran à +1,8 demi-ton, Prize → R de la rareté gagnée ; chargement relu au premier cran
+#               et à Prize ; son pas chargé : repli du roulement entier ou de Prize seul ; film hors V29-Selection : kit ;
+#               P29 une fois à 0,32 s (chute directe) et à 0,54 s (crochetage), rien après un crochetage, silence s'il n'est
+#               pas chargé ou volume coupé ;
+#   tardif      configuration posée après le chargement : ses 17 sons préchargés à son arrivée, sans attendre une ouverture ;
+#               première ouverture à froid à 5 crans : I26 jusqu'au bout ;
+#   incomplet   (Secret absent) : sons du kit, P29 quand même ;
+#   sansconfig, horsdev (GameId de la PROD) : sons du kit, aucun P29, sans erreur ;
+#   off         copie de src, UnboxAudio61Dev = false : comme sansconfig ;
+#   mutant      copie de src où les voix rejouent Sons[name] : le banc doit le voir (rouge attendu).
+# Attentes en littéraux (Raccord.md : crans I26 par ordre, Prize de Common à Secret, +1,8 demi-ton au dernier cran, contact
+# à 0,32 s et 0,54 s ; gain d'un cran au départ de la progression 0,7 × 0,78 = 0,546).
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -52,7 +56,7 @@ for PASS in $PASSES; do
 		before=$failed
 		if [ -f "$GAME/V29/Audio61.luau" ] && [ "$(sha "$GAME/V29/Audio61.luau")" = "$(sha "$CLEM/Audio61.luau")" ]; then ok "V29/Audio61.luau du jeu identique à celui de Clément"; else ko "V29/Audio61.luau du jeu identique à celui de Clément"; fi
 		# Empreinte SHA-256 (fins de ligne LF) relevée sur la remise de Clément le 18/12.
-		if [ -f "$GAME/V29/Audio61.luau" ] && [ "$(sha "$GAME/V29/Audio61.luau")" = "3c2ddd000d9b689cf0cecaec58c9af16dd699e13d63171455b86650eef2d4864" ]; then ok "V29/Audio61.luau : empreinte 3c2ddd00… de la remise"; else ko "V29/Audio61.luau : empreinte 3c2ddd00… de la remise"; fi
+		if [ -f "$GAME/V29/Audio61.luau" ] && [ "$(sha "$GAME/V29/Audio61.luau")" = "6b0f1bf3d3c6e6a9e405c0c5d4cc064870838b27de051ae7a63a9db397c99145" ]; then ok "V29/Audio61.luau : empreinte 6b0f1bf3… de la remise P29"; else ko "V29/Audio61.luau : empreinte 6b0f1bf3… de la remise P29"; fi
 		F="$SRC/shared/Config/Features.luau"
 		if tr -d '\r' < "$F" | grep -qE "^	UnboxAudio61 = false,$"; then ok "Config/Features : UnboxAudio61 = false (DEV seulement, demande de Clément)"; else ko "Config/Features : UnboxAudio61 = false"; fi
 		if tr -d '\r' < "$F" | grep -qE "^	UnboxAudio61Dev = true,$"; then ok "Config/Features : UnboxAudio61Dev = true"; else ko "Config/Features : UnboxAudio61Dev = true"; fi
