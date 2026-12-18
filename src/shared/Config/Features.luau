@@ -4657,18 +4657,20 @@ local Features = {
 	-- ouvre le choix d'un joueur du serveur (UI_GiftPicker), puis la fenêtre d'achat du produit « cadeau » de l'offre ; le reçu
 	-- donne l'effet au destinataire, une seule fois, même parti (gardé et donné à son retour). Pas offrables : boosts du serveur,
 	-- caisse exclusive, offres de chance, Open Now, pack de départ. Sans produit créé (Ids à 0), rien n'est vendable et les
-	-- boutons restent cachés. Un cadeau déjà payé est toujours livré, interrupteur coupé compris. false = boutons cadeau comme
-	-- avant (aucun don), aucune fenêtre d'achat de cadeau.
-	RobuxGift = true, -- 18/12 : plus de différence DEV / PROD
-	RobuxGiftDev = true,
+	-- boutons restent cachés. Un cadeau déjà payé est toujours livré, interrupteur coupé compris. false = aucun bouton cadeau
+	-- visible dans la boutique (ceux de la maquette compris), aucune fenêtre d'achat de cadeau.
+	-- Réserve (Cantin 18/12 tard : « on le met en réserve finalement […] il ne faut plus que le bouton cadeau pour offrir sur le
+	-- shop soit visible ») : DEV et PROD coupés pour cette publication ; à rallumer avec l'écran UI_GiftPicker de Clément.
+	RobuxGift = false,
+	RobuxGiftDev = false,
 	-- Cantin 18/12 (d'abord « tu le mets dans la réserve », puis « tu peux ajouter les offres permanentes […] qu'on puisse aussi
 	-- offrir le VIP ») : avec RobuxGift, les gamepasses (VIP, ×N Cash, ×N Speed, Auto Collect, Quick Lock, +4 Displays) sont
 	-- offrables : un produit cadeau par gamepass, au même prix, qui le donne au destinataire pour toujours dans son profil
 	-- (Monetization.GiftedPasses, lu par MonetizationService.hasPass) ; refusé avant la fenêtre d'achat s'il le possède déjà ou
 	-- si ce cadeau est déjà en route pour lui. Lu à chaque demande (Monetization.GiftPassesOn). false = aucun gamepass
 	-- proposé en cadeau (bouton de leurs cartes caché, demande refusée) ; un cadeau de gamepass déjà payé reste livré.
-	RobuxGiftPasses = true, -- 18/12 : plus de différence DEV / PROD
-	RobuxGiftPassesDev = true,
+	RobuxGiftPasses = false, -- Réserve (Cantin 18/12 tard), avec RobuxGift
+	RobuxGiftPassesDev = false,
 	-- Réserve (Cantin 18/12 : « pour les cartes à paliers ×2 ×4 ×8 Cash et Speed […] ça on met en réserve » ; « je veux seulement
 	-- mettre les paliers de côté et garder le reste du cadeau ») : avec RobuxGift et RobuxGiftPasses, les gamepasses des échelles
 	-- (×2 à ×64 Cash : DoubleCash, CashTier4 à CashTier64 ; ×2 à ×64 Speed : DoubleSpeed, DoubleTraining, TrainingTier8 à

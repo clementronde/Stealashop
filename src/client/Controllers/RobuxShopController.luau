@@ -571,11 +571,12 @@ local reducedAt = -math.huge
 local reducedNow = false
 
 -- Cantin 18/12 (Features.RobuxGift / RobuxGiftDev, Monetization.GiftsOn lu à chaque appel ; GiftController, GiftService) :
--- bouton cadeau des cartes. Allumé : le GiftButton d'une carte n'est montré (avec son ombre F2R_Shadow_GiftButton) que si
--- son offre peut être offerte maintenant (Monetization.GiftOfferFor : offre offrable, produit cadeau créé, achats permis) ;
--- son clic ouvre le choix du joueur (GiftController.Open). Jamais sur un boost du serveur, la caisse exclusive ni une offre de
--- chance (pas dans Monetization.Gifts). Coupé : rien n'est touché ni branché, comme avant. Sur la table du module (plafond
--- de variables locales du fichier).
+-- bouton cadeau des cartes. Le GiftButton d'une carte n'est montré (avec son ombre F2R_Shadow_GiftButton) que si son offre
+-- peut être offerte maintenant (interrupteur allumé et Monetization.GiftOfferFor : offre offrable, produit cadeau créé,
+-- achats permis) ; son clic ouvre le choix du joueur (GiftController.Open). Jamais sur un boost du serveur, la caisse
+-- exclusive ni une offre de chance (pas dans Monetization.Gifts). Coupé (Réserve, Cantin 18/12 : « il ne faut plus que le
+-- bouton cadeau […] soit visible ») : aucun bouton cadeau visible sur aucune carte, ceux que la maquette laisse visibles
+-- compris, et aucun clic branché. Sur la table du module (plafond de variables locales du fichier).
 RobuxShopController.Gift = { controller = nil :: any, tried = false }
 
 function RobuxShopController.Gift.on(): boolean
@@ -605,13 +606,13 @@ function RobuxShopController.Gift.offered(offer: any): boolean
 	return (offer.pass ~= nil or offer.product ~= nil) and find ~= nil and find(offer.key) ~= nil and RobuxShopController.Gift.module() ~= nil
 end
 
--- Visibilité du bouton cadeau de la carte (et de son ombre) ; interrupteur coupé : rien.
+-- Visibilité du bouton cadeau de la carte (et de son ombre) ; interrupteur coupé : caché.
 function RobuxShopController.Gift.refresh(card: any)
 	local button: GuiObject? = card.gift
-	if button == nil or not RobuxShopController.Gift.on() then
+	if button == nil then
 		return
 	end
-	local shown = RobuxShopController.Gift.offered(card.offer)
+	local shown = RobuxShopController.Gift.on() and RobuxShopController.Gift.offered(card.offer)
 	if button.Visible ~= shown then
 		button.Visible = shown
 	end
@@ -621,11 +622,9 @@ function RobuxShopController.Gift.refresh(card: any)
 	end
 end
 
--- Branche le bouton cadeau de la carte (interrupteur allumé au branchement) ; renvoie la connexion du clic, ou nil.
+-- Trouve le bouton cadeau de la carte, règle sa visibilité et branche son clic (sans effet tant que l'offre n'est pas
+-- offrable) ; renvoie la connexion du clic, ou nil sans bouton.
 function RobuxShopController.Gift.bind(card: any, displayOrder: number): RBXScriptConnection?
-	if not RobuxShopController.Gift.on() then
-		return nil
-	end
 	local button = Find.path(card.frame, "GiftButton")
 	if button == nil or not button:IsA("GuiObject") then
 		return nil
@@ -1599,7 +1598,7 @@ local function refreshCard(card: Card)
 	end
 	TIER_V86.refresh(card) -- 14/12 (L-890, RobuxTierCardsV86) : carte v8.6 d'une échelle ; sans TitleMult ou coupé : rien
 	refreshExtras(card, price)
-	RobuxShopController.Gift.refresh(card) -- Cantin 18/12 : bouton cadeau ; interrupteur coupé ou carte sans bouton : rien
+	RobuxShopController.Gift.refresh(card) -- Cantin 18/12 : bouton cadeau montré seulement sur une offre offrable (coupé : caché)
 end
 
 local function clearCards(current: Shop)

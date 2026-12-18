@@ -3,7 +3,8 @@
 # Features.RobuxGift / RobuxGiftDev). Vrais GiftService, MonetizationService, DataService, DisplayService, Net et
 # Config/Monetization sur le faux Roblox d'a53 (comme catalogue950), fausse DataStore des cadeaux (pre.luau). Sur des copies de
 # src où les Ids de banc des produits cadeau sont posés (le dépôt les garde à 0) :
-#   on    interrupteurs du dépôt (RobuxGift et RobuxGiftPasses allumés, RobuxGiftTiers coupé : une carte d'échelle ×N Cash ou
+#   on    cadeau allumé (RobuxGift et RobuxGiftPasses ; le dépôt les garde coupés, Réserve du 18/12 tard : passe off),
+#         RobuxGiftTiers coupé : une carte d'échelle ×N Cash ou
 #         ×N Speed n'offre rien, VIP, Auto Collect, Long Lock et +4 Displays offrables ; un cadeau d'échelle déjà payé reste
 #         livré) ; passe « paliers » : la même avec RobuxGiftTiers allumé (Réserve), échelles comprises. Les deux : produit et
 #         gamepass offerts au bon joueur une seule
@@ -15,12 +16,13 @@
 #   sanspass  comme on, RobuxGiftPasses coupé : aucun gamepass proposé ; un cadeau de gamepass déjà payé (reçu, DataStore)
 #         reste livré (retour arrière sans perte) ;
 #   off   interrupteur coupé, produits créés : aucune fenêtre ; un cadeau déjà payé (reçu, DataStore) est livré ;
-#   id0   Ids du dépôt (0) : rien vendu, aucune DataStore ouverte ni lue, aucune écriture de profil ;
+#   id0   Ids cadeau à 0 (posés par la passe sur sa copie, comme avant la création des produits) : rien vendu, aucune DataStore ouverte ni lue, aucune écriture de profil ;
 #   test  achats coupés (jeu TEST) : comme id0.
 # Attentes en littéraux. CADEAU_MUTANT=<nom> : pose un défaut dans la copie (mutants.sh : chaque mutant doit rougir).
 # Partie boutique (vrais RobuxShopController et GiftController sur le faux Roblox d'a39, écran v26 de catalogue950) : boutons
 # cadeau montrés seulement sur une offre offrable, écran de choix UI_GiftPicker (version grise), demande GiftPrompt ; passes on,
-# sanspass (bouton caché sur un gamepass), off (boutons de Clément pas touchés), id0.
+# sanspass (bouton caché sur un gamepass), off (réglage du dépôt, Réserve : aucun bouton cadeau visible, ceux de la maquette
+# compris), id0.
 #   bash run.sh [racine du dépôt]      PARTS="serveur boutique" ; PASSES="on off …" ; VERBOSE=1 : sortie complète
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -96,6 +98,10 @@ prepare() { # prepare <copie> <passe>
 		perl -pi -e "s/^(\\t)$name = (true|false),/\${1}$name = true,/" "$F"
 		grep -qE "^	$name = true," "$F" || { echo "  interrupteur $name pas posé"; return 1; }
 	done
+	# 18/12 (produits cadeau créés, vrais Ids dans le dépôt ; run.sh d'avant : run.sh.avant-ids) : chaque passe repart d'Ids
+	# cadeau à 0 sur sa copie (table GIFT_PROD_IDS), puis pose ses Ids de banc ; la passe id0 les laisse à 0.
+	perl -0pi -e 's{(local GIFT_PROD_IDS: \{ \[string\]: number \} = \{\r?\n)(.*?)(\n\})}{my ($h, $b, $t) = ($1, $2, $3); $b =~ s/^(\t[A-Za-z0-9]+ = )\d+,/${1}0,/mg; "$h$b$t"}se' "$M"
+	if ! perl -0ne 'my $ok = (/local GIFT_PROD_IDS: \{ \[string\]: number \} = \{\r?\n(.*?)\n\}/s && $1 !~ /^\t[A-Za-z0-9]+ = [1-9]/m && $1 =~ /^\tCash10 = 0,/m); print $ok ? "ok" : "non"' "$M" | grep -q "^ok$"; then echo "  Ids cadeau du dépôt pas remis à 0 (GIFT_PROD_IDS)"; return 1; fi
 	if [ "$PASS" != "id0" ]; then
 		for pair in DoubleCash:9701 CashTier4:9704 AutoCollect:9705 FastOpen:9706 TrainingTier8:9708 ExtraStands:9734 VIP:9749 Cash10:9710 Cash30:9730 CashX2:9719; do
 			key="${pair%%:*}"; id="${pair##*:}"
@@ -130,10 +136,6 @@ prepare() { # prepare <copie> <passe>
 	return 0
 }
 
-# Ids du dépôt : tous les produits cadeau à 0 tant que le chef ne les a pas créés (rien de vendable avant).
-if grep -E "^	Gift[A-Za-z0-9]+ = [0-9]+," "$SRC/shared/Config/ProductIds.luau" | grep -qvE " = 0,"; then
-	echo "  note : des Ids DEV de produits cadeau sont posés dans Config/ProductIds (attendu une fois les produits créés)"
-fi
 FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/GiftService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox client/Controllers/VipChatTagController.luau"
 CFILES="shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau client/Controllers/GiftController.luau"
 for PART in ${PARTS:-serveur boutique}; do
