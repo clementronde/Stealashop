@@ -4861,6 +4861,18 @@ local Features = {
 	PerfDiag = false,
 	-- Allumé dans le jeu DEV (et TEST, LAB) et dans Studio seulement.
 	PerfDiagDev = true,
+	-- Cantin 18/12 (perf phase 3, ralentissements avérés) : le modèle porté sur la tête (CarryService, CarryVisual) n'est
+	-- plus rangé dans le personnage mais dans Workspace/CarryVisuals/<UserId> (attribut CarrierUserId), toujours soudé à la
+	-- tête : la boîte englobante du personnage reste celle d'un R15 (streaming, PauseOutsideLoadedArea), même pour un objet
+	-- géant. Rendu, taille, mutation, halo, étiquette et contour identiques ; les lecteurs passent par Shared/CarryVisualFind.
+	-- Lu à chaque prise. false = exactement comme avant (modèle dans le personnage).
+	CarryVisualOutside = true,
+	CarryVisualOutsideDev = true,
+	-- Cantin 18/12 (perf phase 3) : la chute d'un objet de la pluie (ItemRainService.fall) est jouée par chaque client
+	-- (Shared/ClientMotion, comme le fourgon) au lieu d'un PivotTo serveur à chaque image ; même hauteur, durée et courbe.
+	-- Tirage, récompense et ramassage restent au serveur. Lu à chaque objet. false = exactement comme avant.
+	ItemRainClientFall = true,
+	ItemRainClientFallDev = true,
 }
 
 export type Features = typeof(Features)

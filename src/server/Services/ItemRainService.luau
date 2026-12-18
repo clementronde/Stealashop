@@ -62,6 +62,8 @@ local ItemRain = require(Shared.Config.ItemRain)
 local LiveEvents = require(Shared.Config.LiveEvents)
 local Zones = require(Shared.Config.Zones)
 local Net = require(Shared.Net.Net)
+local ClientMotion = require(Shared.ClientMotion) -- Cantin 18/12 (Features.ItemRainClientFall) : chute jouée par les clients
+local LiveFeatures = require(Shared.LiveFeatures)
 local SafeZone = require(Shared.SafeZone)
 local CarryTypes = require(Shared.Types.Carry)
 
@@ -311,6 +313,13 @@ local function fall(model: Model)
 		return
 	end
 	local landed = model:GetPivot()
+	-- Cantin 18/12 (Features.ItemRainClientFall / …Dev, perf phase 3) : même chute (QuadIn = height × (1 − alpha²) plus
+	-- bas), jouée par chaque client (ClientMotionController) comme le fourgon ; le serveur pose l'objet tout de suite au
+	-- sol (une seule réplication de ses pièces). Tirage, récompense et ramassage restent au serveur. Coupé : comme avant.
+	if LiveFeatures.On("ItemRainClientFall") then
+		ClientMotion.Start(model, landed + Vector3.new(0, height, 0), landed, duration, "QuadIn")
+		return
+	end
 	local started = os.clock()
 	while model.Parent ~= nil do
 		local alpha = math.min((os.clock() - started) / duration, 1)

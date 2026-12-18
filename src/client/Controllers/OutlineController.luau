@@ -576,7 +576,9 @@ local function pinnedRank(candidate: Candidate, character: Instance?, inSafe: bo
 	if kind == "Tool" then
 		return 0
 	elseif kind == "Carried" then
-		return if character ~= nil and target:IsDescendantOf(character) then 0 else nil
+		-- Cantin 18/12 (CarryVisualOutside) : le sien peut être hors du personnage (attribut CarrierUserId, CarryService).
+		local mine = (character ~= nil and target:IsDescendantOf(character)) or target:GetAttribute("CarrierUserId") == userId
+		return if mine then 0 else nil
 	elseif not inSafe then
 		return nil
 	elseif kind == "Stall" then

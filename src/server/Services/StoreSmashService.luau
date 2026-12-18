@@ -44,6 +44,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = (ReplicatedStorage :: any).Shared
 local Config = require(Shared.Config.StoreSmash) :: any
 local LiveFeatures = require(Shared.LiveFeatures) :: any
+local CarryVisualFind = require(Shared.CarryVisualFind) :: any -- Cantin 18/12 (CarryVisualOutside)
 local Net = require(Shared.Net.Net) :: any
 local Frame = require(Shared.StoreSmash.Frame) :: any
 local Shelves = require(Shared.StoreSmash.Shelves) :: any -- Cantin 18/12 (SmashKeepShelves) : colis et étagères jamais cassés
@@ -51,7 +52,6 @@ local CarryService = require(script.Parent.CarryService) :: any
 local StoreHeistService = require(script.Parent.StoreHeistService) :: any
 
 local SWITCH = "StoreSmash"
-local CARRY_VISUAL = "CarryVisual" -- modèle porté sur la tête (CarryService)
 local FLAG_FULL, FLAG_SIGN, FLAG_GLASS, FLAG_CARRIED = 1, 2, 4, 8
 
 export type Impact = { At: number, CFrame: CFrame, Size: Vector3, Count: number, Flags: number }
@@ -250,7 +250,7 @@ local function step(session: Session, now: number)
 			end
 		else
 			local character = player.Character
-			local visual = if character then character:FindFirstChild(CARRY_VISUAL) else nil
+			local visual = CarryVisualFind.Find(character)
 			if visual ~= nil and visual:IsA("Model") then
 				local cf, size = visual:GetBoundingBox()
 				sweep(session, cf, size, true)

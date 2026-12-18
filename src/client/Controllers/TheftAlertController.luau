@@ -72,6 +72,7 @@ local Config = Shared:WaitForChild("Config")
 local Items = require(Config:WaitForChild("Items"))
 local PvP = require(Config:WaitForChild("PvP"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local CarryVisualFind = require(Shared:WaitForChild("CarryVisualFind")) -- Cantin 18/12 (CarryVisualOutside)
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local Formulas = require(Config:WaitForChild("Formulas"))
@@ -130,7 +131,6 @@ local STOLEN_OUTLINE = "StolenOutline"
 -- voleurs (modèle CARRY_VISUAL du personnage, CarryService), sans limite de nombre et sans le couper sous la
 -- surbrillance. Retiré dès que le vol n'est plus annoncé. Module cherché à chaque revue tant qu'il n'est pas chargé
 -- (absent : règle 6.1, rien ici).
-local CARRY_VISUAL = "CarryVisual" -- CarryService VISUAL_NAME
 local stolenOutlineApi: { VictimOnly: () -> boolean, LocalName: string, Color: Color3 }? = nil
 local function stolenOutline(): { VictimOnly: () -> boolean, LocalName: string, Color: Color3 }?
 	if stolenOutlineApi == nil then
@@ -617,7 +617,7 @@ local function syncItemMarks()
 	if on then
 		for _, theft in thefts do
 			local character = theft.Thief.Character
-			local model = if theft.ItemId ~= "" and character then character:FindFirstChild(CARRY_VISUAL) else nil
+			local model = if theft.ItemId ~= "" and character then CarryVisualFind.Find(character) else nil
 			if model and model:IsA("Model") then
 				wanted[theft.Thief] = model
 			end

@@ -33,6 +33,8 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Chase = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("Chase")) :: any
+-- Cantin 18/12 (CarryVisualOutside) : le visuel porté peut être hors du personnage (Workspace/CarryVisuals/<UserId>).
+local CarryVisualFind = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CarryVisualFind")) :: any
 
 export type CarryApi = {
 	IsCarrying: (player: Player) -> boolean,
@@ -65,7 +67,6 @@ type Pending = {
 	connections: { RBXScriptConnection },
 }
 
-local VISUAL_NAME = "CarryVisual" -- CarryService
 local CAUGHT = "Caught"
 local PICKUP = "PickUp"
 local GRAB = "Grab"
@@ -205,7 +206,7 @@ end
 -- rangé dans Workspace (CarryService le détruit toujours à la fin du portage, où qu'il soit).
 local function detach(player: Player): Model?
 	local character = player.Character
-	local found = if character then character:FindFirstChild(VISUAL_NAME) else nil
+	local found = CarryVisualFind.Find(character)
 	if found == nil or not found:IsA("Model") then
 		return nil
 	end

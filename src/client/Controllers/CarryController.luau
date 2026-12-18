@@ -34,6 +34,8 @@ local RunService = game:GetService("RunService")
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local Balance = require(Config:WaitForChild("Balance"))
+-- Cantin 18/12 (CarryVisualOutside) : le visuel porté peut être hors du personnage (Workspace/CarryVisuals/<UserId>).
+local CarryVisualFind = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("CarryVisualFind"))
 local Rarities = require(Config:WaitForChild("Rarities"))
 local WeightConfig = require(Config:WaitForChild("Weight")) -- a220 : objet porté énorme translucide chez le porteur
 
@@ -49,6 +51,7 @@ local RAINBOW_TAG = "CarryRainbow"
 local TINT = "Tint"
 local RARITY_LABEL = "Rarity"
 local VISUAL_NAME = "CarryVisual"
+local CARRIED_TAG = "CarriedItem" -- CarryService CARRIED_ITEM_TAG (Contract/Tags.CodeTags)
 -- V0 proposé, absent du doc : durée d'un tour complet de l'arc-en-ciel, en secondes.
 local RAINBOW_PERIOD = 2
 
@@ -230,8 +233,7 @@ local function holdUntilGrab()
 		return -- pas de Grab en cours : le colis se voit tout de suite
 	end
 	holding = true
-	local character = localPlayer.Character
-	local visual = if character then character:FindFirstChild(VISUAL_NAME) else nil
+	local visual = CarryVisualFind.Find(localPlayer.Character)
 	if visual then
 		hideVisual(visual)
 	end
@@ -247,6 +249,13 @@ local function applyJump()
 	end
 end
 
+local function onVisualAdded(child: Instance)
+	if holding then
+		hideVisual(child) -- le colis arrive après l'attribut Carrying
+	end
+	fadeBig(child) -- a220
+end
+
 local function watchCharacter(character: Model)
 	if characterConnection then
 		characterConnection:Disconnect()
@@ -255,10 +264,7 @@ local function watchCharacter(character: Model)
 		if carrying and child:IsA("Tool") then
 			task.defer(stowTools) -- pas pendant l'événement : Roblox refuse de changer le parent
 		elseif child.Name == VISUAL_NAME then
-			if holding then
-				hideVisual(child) -- le colis arrive après l'attribut Carrying
-			end
-			fadeBig(child) -- a220
+			onVisualAdded(child)
 		end
 	end)
 	applyJump()
@@ -278,8 +284,7 @@ local function onCarryingChanged()
 	if now then
 		stowTools()
 		holdUntilGrab()
-		local character = localPlayer.Character
-		local visual = if character then character:FindFirstChild(VISUAL_NAME) else nil
+		local visual = CarryVisualFind.Find(localPlayer.Character)
 		if visual then
 			fadeBig(visual) -- a220
 		end
@@ -396,6 +401,12 @@ function CarryController.Start()
 
 	localPlayer:GetAttributeChangedSignal(CARRYING_ATTRIBUTE):Connect(onCarryingChanged)
 	localPlayer.CharacterAdded:Connect(watchCharacter)
+	-- Cantin 18/12 (CarryVisualOutside) : visuel rangé hors du personnage, reconnu par son attribut CarrierUserId.
+	CollectionService:GetInstanceAddedSignal(CARRIED_TAG):Connect(function(model: Instance)
+		if model.Name == VISUAL_NAME and model:GetAttribute(CarryVisualFind.CarrierAttribute) == localPlayer.UserId then
+			onVisualAdded(model)
+		end
+	end)
 	local character = localPlayer.Character
 	if character then
 		watchCharacter(character)
