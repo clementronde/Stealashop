@@ -1,0 +1,277 @@
+zone;colis;evenement;ref_xN_partage_pct;xN_independants_pct;rapport_ref_sur_independant;L_fixe_1_pct;L_fixe_moy_pct;un_sur_ref
+1;Common;rarete au-dessus du colis;0.834442;0.834442;1.000;0.50397;0.838798;119.841
+1;Common;rarete au-dessus du colis ET >= 250 kg;0.0651274;0.0522893;1.246;0.0254505;0.055107;1535.45
+1;Common;rarete au-dessus du colis ET >= 1 t;0.0285429;0.0210334;1.357;0.00932345;0.0221339;3503.5
+1;Common;rarete au-dessus du colis ET >= 10 t;0.00395625;0.00259955;1.522;0.00100794;0.00268118;25276.4
+1;Common;meilleure rarete de la zone;0.834442;0.834442;1.000;0.50397;0.838798;119.841
+1;Common;meilleure rarete ET >= 250 kg;0.0651274;0.0522893;1.246;0.0254505;0.055107;1535.45
+1;Common;meilleure rarete ET >= 1 t;0.0285429;0.0210334;1.357;0.00932345;0.0221339;3503.5
+1;Common;meilleure rarete ET >= 10 t;0.00395625;0.00259955;1.522;0.00100794;0.00268118;25276.4
+1;Common;meilleure rarete ET effet (tous);0.118491;0.118491;1.000;0.0715638;0.119109;843.948
+1;Common;meilleure rarete ET >= 1 t ET effet (tous);0.00405309;0.00298675;1.357;0.00132393;0.00314301;24672.5
+1;Common;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;6.72563e-05;4.41924e-05;1.522;1.7135e-05;4.558e-05;1.48685e+06
+1;Common;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+1;Uncommon;meilleure rarete de la zone;73.651;73.651;1.000;73.651;73.651;1.35775
+1;Uncommon;meilleure rarete ET >= 250 kg;4.61526;4.61526;1.000;3.71938;4.8387;21.6673
+1;Uncommon;meilleure rarete ET >= 1 t;1.85649;1.85649;1.000;1.36254;1.94348;53.8651
+1;Uncommon;meilleure rarete ET >= 10 t;0.229446;0.229446;1.000;0.147302;0.235422;435.832
+1;Uncommon;meilleure rarete ET effet (tous);10.4584;10.4584;1.000;10.4584;10.4584;9.56165
+1;Uncommon;meilleure rarete ET >= 1 t ET effet (tous);0.263622;0.263622;1.000;0.193481;0.275974;379.331
+1;Uncommon;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.00390059;0.00390059;1.000;0.00250414;0.00400218;25637.2
+1;Uncommon;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+1;Rayon (colis au hasard);meilleure rarete de la zone;3.01894;3.01894;1.000;2.69838;3.02317;33.1242
+1;Rayon (colis au hasard);meilleure rarete ET >= 250 kg;0.201631;0.189178;1.066;0.136268;0.198615;495.955
+1;Rayon (colis au hasard);meilleure rarete ET >= 1 t;0.0833813;0.0760971;1.096;0.0499201;0.0797742;1199.31
+1;Rayon (colis au hasard);meilleure rarete ET >= 10 t;0.010721;0.00940495;1.140;0.00539677;0.00966341;9327.53
+1;Rayon (colis au hasard);meilleure rarete ET effet (tous);0.428689;0.428689;1.000;0.38317;0.429289;233.269
+1;Rayon (colis au hasard);meilleure rarete ET >= 1 t ET effet (tous);0.0118401;0.0108058;1.096;0.00708865;0.0113279;8445.84
+1;Rayon (colis au hasard);meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.000182256;0.000159884;1.140;9.1745e-05;0.000164278;548678
+1;Rayon (colis au hasard);toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+2;Common;rarete au-dessus du colis;0.842673;0.842673;1.000;0.508984;0.847115;118.67
+2;Common;rarete au-dessus du colis ET >= 250 kg;0.0657669;0.0528052;1.245;0.0257037;0.0556534;1520.52
+2;Common;rarete au-dessus du colis ET >= 1 t;0.0288226;0.0212409;1.357;0.00941621;0.0223534;3469.49
+2;Common;rarete au-dessus du colis ET >= 10 t;0.00399494;0.00262519;1.522;0.00101797;0.00270776;25031.6
+2;Common;meilleure rarete de la zone;0.0083433;0.0083433;1.000;0.00503945;0.00838728;11985.7
+2;Common;meilleure rarete ET >= 250 kg;0.000651157;0.000522823;1.245;0.000254492;0.000551024;153573
+2;Common;meilleure rarete ET >= 1 t;0.000285373;0.000210306;1.357;9.32298e-05;0.00022132;350419
+2;Common;meilleure rarete ET >= 10 t;3.95539e-05;2.5992e-05;1.522;1.00789e-05;2.68095e-05;2.5282e+06
+2;Common;meilleure rarete ET effet (tous);0.00118475;0.00118475;1.000;0.000715602;0.00119099;84406.1
+2;Common;meilleure rarete ET >= 1 t ET effet (tous);4.05229e-05;2.98634e-05;1.357;1.32386e-05;3.14275e-05;2.46774e+06
+2;Common;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;6.72416e-07;4.41864e-07;1.522;1.71341e-07;4.55762e-07;1.48717e+08
+2;Common;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+2;Uncommon;rarete au-dessus du colis;0.941981;0.941981;1.000;0.569541;0.947518;106.159
+2;Uncommon;rarete au-dessus du colis ET >= 250 kg;0.0734773;0.0590282;1.245;0.0287618;0.0622497;1360.96
+2;Uncommon;rarete au-dessus du colis ET >= 1 t;0.0321952;0.0237441;1.356;0.0105365;0.0250028;3106.05
+2;Uncommon;rarete au-dessus du colis ET >= 10 t;0.00446122;0.00293457;1.520;0.00113908;0.0030287;22415.4
+2;Uncommon;meilleure rarete de la zone;0.941981;0.941981;1.000;0.569541;0.947518;106.159
+2;Uncommon;meilleure rarete ET >= 250 kg;0.0734773;0.0590282;1.245;0.0287618;0.0622497;1360.96
+2;Uncommon;meilleure rarete ET >= 1 t;0.0321952;0.0237441;1.356;0.0105365;0.0250028;3106.05
+2;Uncommon;meilleure rarete ET >= 10 t;0.00446122;0.00293457;1.520;0.00113908;0.0030287;22415.4
+2;Uncommon;meilleure rarete ET effet (tous);0.133761;0.133761;1.000;0.0808748;0.134548;747.6
+2;Uncommon;meilleure rarete ET >= 1 t ET effet (tous);0.00457173;0.00337166;1.356;0.00149618;0.00355039;21873.6
+2;Uncommon;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;7.58407e-05;4.98877e-05;1.520;1.93644e-05;5.14878e-05;1.31855e+06
+2;Uncommon;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+2;Rare;meilleure rarete de la zone;66.7951;66.7951;1.000;66.7951;66.7951;1.49712
+2;Rare;meilleure rarete ET >= 250 kg;4.18564;4.18564;1.000;3.37315;4.38828;23.8912
+2;Rare;meilleure rarete ET >= 1 t;1.68368;1.68368;1.000;1.23571;1.76257;59.3939
+2;Rare;meilleure rarete ET >= 10 t;0.208088;0.208088;1.000;0.13359;0.213507;480.566
+2;Rare;meilleure rarete ET effet (tous);9.4849;9.4849;1.000;9.4849;9.4849;10.5431
+2;Rare;meilleure rarete ET >= 1 t ET effet (tous);0.239082;0.239082;1.000;0.175471;0.250284;418.267
+2;Rare;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.00353749;0.00353749;1.000;0.00227103;0.00362963;28268.6
+2;Rare;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+2;Rayon (colis au hasard);meilleure rarete de la zone;1.04133;1.04133;1.000;0.946517;1.04273;96.0314
+2;Rayon (colis au hasard);meilleure rarete ET >= 250 kg;0.0689319;0.0652535;1.056;0.0477991;0.068505;1450.71
+2;Rayon (colis au hasard);meilleure rarete ET >= 1 t;0.0283997;0.0262483;1.082;0.0175106;0.0275153;3521.16
+2;Rayon (colis au hasard);meilleure rarete ET >= 10 t;0.00363271;0.00324406;1.120;0.00189303;0.00333305;27527.7
+2;Rayon (colis au hasard);meilleure rarete ET effet (tous);0.147868;0.147868;1.000;0.134405;0.148068;676.277
+2;Rayon (colis au hasard);meilleure rarete ET >= 1 t ET effet (tous);0.00403276;0.00372726;1.082;0.0024865;0.00390717;24796.9
+2;Rayon (colis au hasard);meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;6.1756e-05;5.51491e-05;1.120;3.21816e-05;5.66618e-05;1.61928e+06
+2;Rayon (colis au hasard);toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+3;Common;rarete au-dessus du colis;0.842673;0.842673;1.000;0.508984;0.847115;118.67
+3;Common;rarete au-dessus du colis ET >= 250 kg;0.0657669;0.0528052;1.245;0.0257037;0.0556534;1520.52
+3;Common;rarete au-dessus du colis ET >= 1 t;0.0288226;0.0212409;1.357;0.00941621;0.0223534;3469.49
+3;Common;rarete au-dessus du colis ET >= 10 t;0.00399494;0.00262519;1.522;0.00101797;0.00270776;25031.6
+3;Common;meilleure rarete de la zone;0.0083433;0.0083433;1.000;0.00503945;0.00838728;11985.7
+3;Common;meilleure rarete ET >= 250 kg;0.000651157;0.000522823;1.245;0.000254492;0.000551024;153573
+3;Common;meilleure rarete ET >= 1 t;0.000285373;0.000210306;1.357;9.32298e-05;0.00022132;350419
+3;Common;meilleure rarete ET >= 10 t;3.95539e-05;2.5992e-05;1.522;1.00789e-05;2.68095e-05;2.5282e+06
+3;Common;meilleure rarete ET effet (tous);0.00118475;0.00118475;1.000;0.000715602;0.00119099;84406.1
+3;Common;meilleure rarete ET >= 1 t ET effet (tous);4.05229e-05;2.98634e-05;1.357;1.32386e-05;3.14275e-05;2.46774e+06
+3;Common;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;6.72416e-07;4.41864e-07;1.522;1.71341e-07;4.55762e-07;1.48717e+08
+3;Common;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+3;Uncommon;rarete au-dessus du colis;0.941981;0.941981;1.000;0.569541;0.947518;106.159
+3;Uncommon;rarete au-dessus du colis ET >= 250 kg;0.0734773;0.0590282;1.245;0.0287618;0.0622497;1360.96
+3;Uncommon;rarete au-dessus du colis ET >= 1 t;0.0321952;0.0237441;1.356;0.0105365;0.0250028;3106.05
+3;Uncommon;rarete au-dessus du colis ET >= 10 t;0.00446122;0.00293457;1.520;0.00113908;0.0030287;22415.4
+3;Uncommon;meilleure rarete de la zone;0.941981;0.941981;1.000;0.569541;0.947518;106.159
+3;Uncommon;meilleure rarete ET >= 250 kg;0.0734773;0.0590282;1.245;0.0287618;0.0622497;1360.96
+3;Uncommon;meilleure rarete ET >= 1 t;0.0321952;0.0237441;1.356;0.0105365;0.0250028;3106.05
+3;Uncommon;meilleure rarete ET >= 10 t;0.00446122;0.00293457;1.520;0.00113908;0.0030287;22415.4
+3;Uncommon;meilleure rarete ET effet (tous);0.133761;0.133761;1.000;0.0808748;0.134548;747.6
+3;Uncommon;meilleure rarete ET >= 1 t ET effet (tous);0.00457173;0.00337166;1.356;0.00149618;0.00355039;21873.6
+3;Uncommon;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;7.58407e-05;4.98877e-05;1.520;1.93644e-05;5.14878e-05;1.31855e+06
+3;Uncommon;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+3;Rare;meilleure rarete de la zone;66.7951;66.7951;1.000;66.7951;66.7951;1.49712
+3;Rare;meilleure rarete ET >= 250 kg;4.18564;4.18564;1.000;3.37315;4.38828;23.8912
+3;Rare;meilleure rarete ET >= 1 t;1.68368;1.68368;1.000;1.23571;1.76257;59.3939
+3;Rare;meilleure rarete ET >= 10 t;0.208088;0.208088;1.000;0.13359;0.213507;480.566
+3;Rare;meilleure rarete ET effet (tous);9.4849;9.4849;1.000;9.4849;9.4849;10.5431
+3;Rare;meilleure rarete ET >= 1 t ET effet (tous);0.239082;0.239082;1.000;0.175471;0.250284;418.267
+3;Rare;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.00353749;0.00353749;1.000;0.00227103;0.00362963;28268.6
+3;Rare;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+3;Rayon (colis au hasard);meilleure rarete de la zone;1.95094;1.95094;1.000;1.70777;1.95456;51.2573
+3;Rayon (colis au hasard);meilleure rarete ET >= 250 kg;0.131688;0.122254;1.077;0.0862422;0.12841;759.371
+3;Rayon (colis au hasard);meilleure rarete ET >= 1 t;0.0546946;0.0491766;1.112;0.0315937;0.0515761;1828.33
+3;Rayon (colis au hasard);meilleure rarete ET >= 10 t;0.0070746;0.00607781;1.164;0.00341553;0.00624765;14135.1
+3;Rayon (colis au hasard);meilleure rarete ET effet (tous);0.277034;0.277034;1.000;0.242503;0.277547;360.967
+3;Rayon (colis au hasard);meilleure rarete ET >= 1 t ET effet (tous);0.00776663;0.00698308;1.112;0.0044863;0.00732381;12875.6
+3;Rayon (colis au hasard);meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.000120268;0.000103323;1.164;5.80641e-05;0.00010621;831475
+3;Rayon (colis au hasard);toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+4;Common;rarete au-dessus du colis;0.842742;0.842742;1.000;0.509026;0.847184;118.66
+4;Common;rarete au-dessus du colis ET >= 250 kg;0.0657722;0.0528095;1.245;0.0257058;0.055658;1520.4
+4;Common;rarete au-dessus du colis ET >= 1 t;0.028825;0.0212426;1.357;0.00941698;0.0223552;3469.21
+4;Common;rarete au-dessus du colis ET >= 10 t;0.00399527;0.00262541;1.522;0.00101805;0.00270798;25029.6
+4;Common;meilleure rarete de la zone;6.95274e-05;6.95274e-05;1.000;4.19954e-05;6.98939e-05;1.43828e+06
+4;Common;meilleure rarete ET >= 250 kg;5.4263e-06;4.35686e-06;1.245;2.12077e-06;4.59186e-06;1.84288e+07
+4;Common;meilleure rarete ET >= 1 t;2.3781e-06;1.75255e-06;1.357;7.76915e-07;1.84434e-06;4.20503e+07
+4;Common;meilleure rarete ET >= 10 t;3.29615e-07;2.166e-07;1.522;8.39908e-08;2.23413e-07;3.03384e+08
+4;Common;meilleure rarete ET effet (tous);9.87289e-06;9.87289e-06;1.000;5.96334e-06;9.92494e-06;1.01287e+07
+4;Common;meilleure rarete ET >= 1 t ET effet (tous);3.37691e-07;2.48862e-07;1.357;1.10322e-07;2.61896e-07;2.96129e+08
+4;Common;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;5.60346e-09;3.6822e-09;1.522;1.42784e-09;3.79802e-09;1.78461e+10
+4;Common;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+4;Uncommon;rarete au-dessus du colis;0.952648;0.952648;1.000;0.576053;0.95831;104.971
+4;Uncommon;rarete au-dessus du colis ET >= 250 kg;0.0743051;0.0596966;1.245;0.0290907;0.0629587;1345.8
+4;Uncommon;rarete au-dessus du colis ET >= 1 t;0.0325572;0.024013;1.356;0.010657;0.0252875;3071.51
+4;Uncommon;rarete au-dessus du colis ET >= 10 t;0.00451125;0.0029678;1.520;0.00115211;0.00306319;22166.8
+4;Uncommon;meilleure rarete de la zone;0.0108309;0.0108309;1.000;0.00654929;0.0108953;9232.84
+4;Uncommon;meilleure rarete ET >= 250 kg;0.000844793;0.000678706;1.245;0.000330739;0.000715793;118372
+4;Uncommon;meilleure rarete ET >= 1 t;0.000370151;0.00027301;1.356;0.000121162;0.0002875;270160
+4;Uncommon;meilleure rarete ET >= 10 t;5.12895e-05;3.37417e-05;1.520;1.30986e-05;3.48262e-05;1.94972e+06
+4;Uncommon;meilleure rarete ET effet (tous);0.00153799;0.00153799;1.000;0.000929999;0.00154713;65020
+4;Uncommon;meilleure rarete ET >= 1 t ET effet (tous);5.25615e-05;3.87674e-05;1.356;1.7205e-05;4.08251e-05;1.90253e+06
+4;Uncommon;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;8.71922e-07;5.73609e-07;1.520;2.22676e-07;5.92046e-07;1.14689e+08
+4;Uncommon;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+4;Rare;rarete au-dessus du colis;0.86766;0.86766;1.000;0.524209;0.872366;115.253
+4;Rare;rarete au-dessus du colis ET >= 250 kg;0.0677077;0.0543709;1.245;0.0264726;0.0573124;1476.94
+4;Rare;rarete au-dessus du colis ET >= 1 t;0.0296717;0.0218707;1.357;0.00969787;0.0230197;3370.22
+4;Rare;rarete au-dessus du colis ET >= 10 t;0.00411235;0.00270304;1.521;0.00104842;0.00278848;24317
+4;Rare;meilleure rarete de la zone;0.86766;0.86766;1.000;0.524209;0.872366;115.253
+4;Rare;meilleure rarete ET >= 250 kg;0.0677077;0.0543709;1.245;0.0264726;0.0573124;1476.94
+4;Rare;meilleure rarete ET >= 1 t;0.0296717;0.0218707;1.357;0.00969787;0.0230197;3370.22
+4;Rare;meilleure rarete ET >= 10 t;0.00411235;0.00270304;1.521;0.00104842;0.00278848;24317
+4;Rare;meilleure rarete ET effet (tous);0.123208;0.123208;1.000;0.0744377;0.123876;811.638
+4;Rare;meilleure rarete ET >= 1 t ET effet (tous);0.00421338;0.00310564;1.357;0.0013771;0.0032688;23733.9
+4;Rare;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;6.991e-05;4.59516e-05;1.521;1.78231e-05;4.74041e-05;1.43041e+06
+4;Rare;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+4;Epic;meilleure rarete de la zone;65.0113;65.0113;1.000;65.0113;65.0113;1.53819
+4;Epic;meilleure rarete ET >= 250 kg;4.07386;4.07386;1.000;3.28307;4.27109;24.5468
+4;Epic;meilleure rarete ET >= 1 t;1.63871;1.63871;1.000;1.20271;1.7155;61.0235
+4;Epic;meilleure rarete ET >= 10 t;0.202531;0.202531;1.000;0.130023;0.207806;493.752
+4;Epic;meilleure rarete ET effet (tous);9.2316;9.2316;1.000;9.2316;9.2316;10.8324
+4;Epic;meilleure rarete ET >= 1 t ET effet (tous);0.232697;0.232697;1.000;0.170785;0.2436;429.743
+4;Epic;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.00344302;0.00344302;1.000;0.00221038;0.00353269;29044.2
+4;Epic;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+4;Rayon (colis au hasard);meilleure rarete de la zone;2.00835;2.00835;1.000;1.93392;2.00937;49.7922
+4;Rayon (colis au hasard);meilleure rarete ET >= 250 kg;0.128741;0.125851;1.023;0.097663;0.132011;776.754
+4;Rayon (colis au hasard);meilleure rarete ET >= 1 t;0.0523141;0.0506236;1.033;0.0357775;0.0530226;1911.53
+4;Rayon (colis au hasard);meilleure rarete ET >= 10 t;0.00656204;0.00625664;1.049;0.00386784;0.00642286;15239.2
+4;Rayon (colis au hasard);meilleure rarete ET effet (tous);0.285185;0.285185;1.000;0.274617;0.285331;350.649
+4;Rayon (colis au hasard);meilleure rarete ET >= 1 t ET effet (tous);0.0074286;0.00718855;1.033;0.00508041;0.0075292;13461.5
+4;Rayon (colis au hasard);meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.000111555;0.000106363;1.049;6.57533e-05;0.000109189;896421
+4;Rayon (colis au hasard);toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+5;Uncommon;rarete au-dessus du colis;1.28657;1.28657;1.000;0.780595;1.29681;77.7261
+5;Uncommon;rarete au-dessus du colis ET >= 250 kg;0.100168;0.0806214;1.242;0.03942;0.0851974;998.323
+5;Uncommon;rarete au-dessus du colis ET >= 1 t;0.0438595;0.03243;1.352;0.014441;0.0342198;2280.01
+5;Uncommon;rarete au-dessus du colis ET >= 10 t;0.00607195;0.00400807;1.515;0.00156119;0.0041452;16469.2
+5;Uncommon;meilleure rarete de la zone;0.000108106;0.000108106;1.000;6.55907e-05;0.000108967;925018
+5;Uncommon;meilleure rarete ET >= 250 kg;8.41677e-06;6.77434e-06;1.242;3.31233e-06;7.15884e-06;1.1881e+07
+5;Uncommon;meilleure rarete ET >= 1 t;3.68536e-06;2.72498e-06;1.352;1.21343e-06;2.87537e-06;2.71344e+07
+5;Uncommon;meilleure rarete ET >= 10 t;5.10205e-07;3.36784e-07;1.515;1.31181e-07;3.48307e-07;1.96e+08
+5;Uncommon;meilleure rarete ET effet (tous);1.53511e-05;1.53511e-05;1.000;9.31388e-06;1.54732e-05;6.51421e+06
+5;Uncommon;meilleure rarete ET >= 1 t ET effet (tous);5.23321e-07;3.86947e-07;1.352;1.72307e-07;4.08303e-07;1.91087e+08
+5;Uncommon;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;8.67349e-09;5.72534e-09;1.515;2.23008e-09;5.92121e-09;1.15294e+10
+5;Uncommon;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+5;Rare;rarete au-dessus du colis;0.966996;0.966996;1.000;0.584814;0.972827;103.413
+5;Rare;rarete au-dessus du colis ET >= 250 kg;0.0754182;0.0605957;1.245;0.0295331;0.0639124;1325.94
+5;Rare;rarete au-dessus du colis ET >= 1 t;0.033044;0.0243746;1.356;0.010819;0.0256706;3026.27
+5;Rare;rarete au-dessus du colis ET >= 10 t;0.00457852;0.0030125;1.520;0.00116963;0.0031096;21841.1
+5;Rare;meilleure rarete de la zone;0.0107958;0.0107958;1.000;0.00652902;0.0108609;9262.86
+5;Rare;meilleure rarete ET >= 250 kg;0.00084199;0.000676507;1.245;0.000329715;0.000713536;118766
+5;Rare;meilleure rarete ET >= 1 t;0.000368912;0.000272125;1.356;0.000120787;0.000286594;271067
+5;Rare;meilleure rarete ET >= 10 t;5.11159e-05;3.36324e-05;1.520;1.3058e-05;3.47164e-05;1.95634e+06
+5;Rare;meilleure rarete ET effet (tous);0.001533;0.001533;1.000;0.000927121;0.00154225;65231.4
+5;Rare;meilleure rarete ET >= 1 t ET effet (tous);5.23855e-05;3.86418e-05;1.356;1.71517e-05;4.06963e-05;1.90892e+06
+5;Rare;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;8.6897e-07;5.7175e-07;1.520;2.21987e-07;5.90178e-07;1.15079e+08
+5;Rare;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+5;Epic;rarete au-dessus du colis;0.875079;0.875079;1.000;0.528732;0.879865;114.275
+5;Epic;rarete au-dessus du colis ET >= 250 kg;0.0682838;0.0548358;1.245;0.0267009;0.057805;1464.48
+5;Epic;rarete au-dessus du colis ET >= 1 t;0.0299237;0.0220577;1.357;0.00978154;0.0232176;3341.83
+5;Epic;rarete au-dessus du colis ET >= 10 t;0.0041472;0.00272615;1.521;0.00105746;0.00281245;24112.7
+5;Epic;meilleure rarete de la zone;0.875079;0.875079;1.000;0.528732;0.879865;114.275
+5;Epic;meilleure rarete ET >= 250 kg;0.0682838;0.0548358;1.245;0.0267009;0.057805;1464.48
+5;Epic;meilleure rarete ET >= 1 t;0.0299237;0.0220577;1.357;0.00978154;0.0232176;3341.83
+5;Epic;meilleure rarete ET >= 10 t;0.0041472;0.00272615;1.521;0.00105746;0.00281245;24112.7
+5;Epic;meilleure rarete ET effet (tous);0.124261;0.124261;1.000;0.0750799;0.124941;804.756
+5;Epic;meilleure rarete ET >= 1 t ET effet (tous);0.00424917;0.0031322;1.357;0.00138898;0.00329689;23534
+5;Epic;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;7.05024e-05;4.63445e-05;1.521;1.79769e-05;4.78116e-05;1.41839e+06
+5;Epic;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+5;Legendary;meilleure rarete de la zone;64.3678;64.3678;1.000;64.3678;64.3678;1.55357
+5;Legendary;meilleure rarete ET >= 250 kg;4.03354;4.03354;1.000;3.25057;4.22881;24.7921
+5;Legendary;meilleure rarete ET >= 1 t;1.62249;1.62249;1.000;1.1908;1.69852;61.6336
+5;Legendary;meilleure rarete ET >= 10 t;0.200526;0.200526;1.000;0.128736;0.205749;498.688
+5;Legendary;meilleure rarete ET effet (tous);9.14023;9.14023;1.000;9.14023;9.14023;10.9406
+5;Legendary;meilleure rarete ET >= 1 t ET effet (tous);0.230394;0.230394;1.000;0.169094;0.241189;434.039
+5;Legendary;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.00340894;0.00340894;1.000;0.00218851;0.00349773;29334.6
+5;Legendary;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+5;Rayon (colis au hasard);meilleure rarete de la zone;1.99016;1.99016;1.000;1.91581;1.99119;50.2473
+5;Rayon (colis au hasard);meilleure rarete ET >= 250 kg;0.127598;0.124711;1.023;0.0967482;0.130816;783.714
+5;Rayon (colis au hasard);meilleure rarete ET >= 1 t;0.0518535;0.050165;1.034;0.0354424;0.0525427;1928.51
+5;Rayon (colis au hasard);meilleure rarete ET >= 10 t;0.00650501;0.00619997;1.049;0.00383161;0.00636473;15372.8
+5;Rayon (colis au hasard);meilleure rarete ET effet (tous);0.282602;0.282602;1.000;0.272044;0.282748;353.854
+5;Rayon (colis au hasard);meilleure rarete ET >= 1 t ET effet (tous);0.0073632;0.00712343;1.034;0.00503282;0.00746106;13581
+5;Rayon (colis au hasard);meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.000110585;0.000105399;1.049;6.51374e-05;0.0001082;904280
+5;Rayon (colis au hasard);toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+6;Rare;rarete au-dessus du colis;1.30447;1.30447;1.000;0.791595;1.31499;76.6597
+6;Rare;rarete au-dessus du colis ET >= 250 kg;0.101552;0.0817429;1.242;0.0399756;0.0863917;984.721
+6;Rare;rarete au-dessus du colis ET >= 1 t;0.0444637;0.0328811;1.352;0.0146445;0.0346995;2249.03
+6;Rare;rarete au-dessus du colis ET >= 10 t;0.00615531;0.00406383;1.515;0.00158319;0.0042033;16246.1
+6;Rare;meilleure rarete de la zone;8.66798e-07;8.66798e-07;1.000;5.26003e-07;8.73791e-07;1.15367e+08
+6;Rare;meilleure rarete ET >= 250 kg;6.74795e-08;5.43169e-08;1.242;2.65632e-08;5.7406e-08;1.48193e+09
+6;Rare;meilleure rarete ET >= 1 t;2.95454e-08;2.1849e-08;1.352;9.73106e-09;2.30573e-08;3.38462e+09
+6;Rare;meilleure rarete ET >= 10 t;4.09011e-09;2.70035e-09;1.515;1.05201e-09;2.79303e-09;2.44492e+10
+6;Rare;meilleure rarete ET effet (tous);1.23085e-07;1.23085e-07;1.000;7.46924e-08;1.24078e-07;8.12444e+08
+6;Rare;meilleure rarete ET >= 1 t ET effet (tous);4.19545e-09;3.10256e-09;1.352;1.38181e-09;3.27414e-09;2.38353e+10
+6;Rare;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;6.95319e-11;4.5906e-11;1.515;1.78841e-11;4.74816e-11;1.43819e+12
+6;Rare;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+6;Epic;rarete au-dessus du colis;0.974404;0.974404;1.000;0.589338;0.980324;102.627
+6;Epic;rarete au-dessus du colis ET >= 250 kg;0.0759929;0.0610599;1.245;0.0297616;0.0644049;1315.91
+6;Epic;rarete au-dessus du colis ET >= 1 t;0.0332953;0.0245614;1.356;0.0109028;0.0258684;3003.43
+6;Epic;rarete au-dessus du colis ET >= 10 t;0.00461325;0.00303558;1.520;0.00117868;0.00313356;21676.7
+6;Epic;meilleure rarete de la zone;7.94286e-05;7.94286e-05;1.000;4.80399e-05;7.99112e-05;1.25899e+06
+6;Epic;meilleure rarete ET >= 250 kg;6.19457e-06;4.9773e-06;1.245;2.42602e-06;5.24998e-06;1.61432e+07
+6;Epic;meilleure rarete ET >= 1 t;2.71407e-06;2.00212e-06;1.356;8.88739e-07;2.10867e-06;3.68451e+07
+6;Epic;meilleure rarete ET >= 10 t;3.7605e-07;2.47445e-07;1.520;9.60799e-08;2.55432e-07;2.65922e+08
+6;Epic;meilleure rarete ET effet (tous);1.12789e-05;1.12789e-05;1.000;6.82167e-06;1.13474e-05;8.86614e+06
+6;Epic;meilleure rarete ET >= 1 t ET effet (tous);3.85398e-07;2.84302e-07;1.356;1.26201e-07;2.99431e-07;2.59472e+08
+6;Epic;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;6.39284e-09;4.20657e-09;1.520;1.63336e-09;4.34235e-09;1.56425e+10
+6;Epic;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+6;Legendary;rarete au-dessus du colis;0.891509;0.891509;1.000;0.538748;0.896474;112.169
+6;Legendary;rarete au-dessus du colis ET >= 250 kg;0.0695596;0.0558654;1.245;0.0272068;0.0588962;1437.62
+6;Legendary;rarete au-dessus du colis ET >= 1 t;0.0304818;0.0224719;1.356;0.00996685;0.0236558;3280.65
+6;Legendary;rarete au-dessus du colis ET >= 10 t;0.00422436;0.00277733;1.521;0.0010775;0.00286554;23672.2
+6;Legendary;meilleure rarete de la zone;0.0097968;0.0097968;1.000;0.00592031;0.00985136;10207.4
+6;Legendary;meilleure rarete ET >= 250 kg;0.000764391;0.000613905;1.245;0.000298976;0.000647211;130823
+6;Legendary;meilleure rarete ET >= 1 t;0.000334965;0.000246944;1.356;0.000109526;0.000259954;298539
+6;Legendary;meilleure rarete ET >= 10 t;4.64215e-05;3.05201e-05;1.521;1.18406e-05;3.14894e-05;2.15417e+06
+6;Legendary;meilleure rarete ET effet (tous);0.00139115;0.00139115;1.000;0.000840684;0.00139889;71883.2
+6;Legendary;meilleure rarete ET >= 1 t ET effet (tous);4.7565e-05;3.5066e-05;1.356;1.55527e-05;3.69135e-05;2.10239e+06
+6;Legendary;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;7.89165e-07;5.18842e-07;1.521;2.01291e-07;5.3532e-07;1.26716e+08
+6;Legendary;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+6;Mythic;rarete au-dessus du colis;0.842308;0.842308;1.000;0.508762;0.846746;118.721
+6;Mythic;rarete au-dessus du colis ET >= 250 kg;0.0657385;0.0527823;1.245;0.0256925;0.0556292;1521.18
+6;Mythic;rarete au-dessus du colis ET >= 1 t;0.0288102;0.0212317;1.357;0.0094121;0.0223436;3470.99
+6;Mythic;rarete au-dessus du colis ET >= 10 t;0.00399323;0.00262406;1.522;0.00101752;0.00270659;25042.4
+6;Mythic;meilleure rarete de la zone;0.842308;0.842308;1.000;0.508762;0.846746;118.721
+6;Mythic;meilleure rarete ET >= 250 kg;0.0657385;0.0527823;1.245;0.0256925;0.0556292;1521.18
+6;Mythic;meilleure rarete ET >= 1 t;0.0288102;0.0212317;1.357;0.0094121;0.0223436;3470.99
+6;Mythic;meilleure rarete ET >= 10 t;0.00399323;0.00262406;1.522;0.00101752;0.00270659;25042.4
+6;Mythic;meilleure rarete ET effet (tous);0.119608;0.119608;1.000;0.0722442;0.120238;836.066
+6;Mythic;meilleure rarete ET >= 1 t ET effet (tous);0.00409106;0.0030149;1.357;0.00133652;0.0031728;24443.6
+6;Mythic;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;6.78849e-05;4.4609e-05;1.522;1.72979e-05;4.60119e-05;1.47308e+06
+6;Mythic;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+6;Secret;meilleure rarete de la zone;63.4518;63.4518;1.000;63.4518;63.4518;1.576
+6;Secret;meilleure rarete ET >= 250 kg;3.97613;3.97613;1.000;3.20431;4.16863;25.1501
+6;Secret;meilleure rarete ET >= 1 t;1.5994;1.5994;1.000;1.17386;1.67434;62.5234
+6;Secret;meilleure rarete ET >= 10 t;0.197672;0.197672;1.000;0.126904;0.202821;505.888
+6;Secret;meilleure rarete ET effet (tous);9.01015;9.01015;1.000;9.01015;9.01015;11.0986
+6;Secret;meilleure rarete ET >= 1 t ET effet (tous);0.227115;0.227115;1.000;0.166688;0.237757;440.305
+6;Secret;meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;0.00336043;0.00336043;1.000;0.00215736;0.00344795;29758.1
+6;Secret;toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497
+6;Rayon (colis au hasard);meilleure rarete de la zone;0.0344945;0.0344945;1.000;0.0321426;0.0345265;2899.01
+6;Rayon (colis au hasard);meilleure rarete ET >= 250 kg;0.00225289;0.00216156;1.042;0.0016232;0.00226831;44387.4
+6;Rayon (colis au hasard);meilleure rarete ET >= 1 t;0.000922912;0.000869488;1.061;0.000594638;0.000911074;108353
+6;Rayon (colis au hasard);meilleure rarete ET >= 10 t;0.000117113;0.000107461;1.090;6.42852e-05;0.000110362;853877
+6;Rayon (colis au hasard);meilleure rarete ET effet (tous);0.00489822;0.00489822;1.000;0.00456425;0.00490277;20415.6
+6;Rayon (colis au hasard);meilleure rarete ET >= 1 t ET effet (tous);0.000131054;0.000123467;1.061;8.44386e-05;0.000129373;763047
+6;Rayon (colis au hasard);meilleure rarete ET >= 10 t ET Glitch/Hacked/Rainbow;1.99092e-06;1.82684e-06;1.090;1.09285e-06;1.87616e-06;5.02281e+07
+6;Rayon (colis au hasard);toutes raretes ET >= 10 t ET Rainbow;0.000623063;0.000623063;1.000;0.0004;0.000639291;160497

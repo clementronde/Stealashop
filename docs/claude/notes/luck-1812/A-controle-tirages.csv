@@ -1,0 +1,34 @@
+cas;mesure;exact;tire_300000
+zone 3, colis Uncommon;revenu moyen (queue lourde : bruit);66260.9;67369.4
+zone 3, colis Uncommon;quantile 10 %;115.327;114.95
+zone 3, colis Uncommon;quantile 50 %;2622.33;2601.5
+zone 3, colis Uncommon;quantile 75 %;8202.57;8200
+zone 3, colis Uncommon;quantile 90 %;30876.5;30750
+zone 3, colis Uncommon;quantile 99 %;1.06727e+06;1.04484e+06
+zone 3, colis Uncommon;meilleure rareté de la zone (%);0.941981;0.975667
+zone 3, colis Uncommon;meilleure rareté ET >= 1 t (%);0.0321952;0.0343333
+zone 3, colis Uncommon;>= 250 kg (%);6.26639;6.26567
+zone 3, colis Uncommon;>= 10 t (%);0.311532;0.293
+zone 3, colis Uncommon;objet avec effet (%);14.2;14.1333
+zone 6, colis Legendary;revenu moyen (queue lourde : bruit);9.52482e+11;8.61878e+11
+zone 6, colis Legendary;quantile 10 %;4.78972e+08;4.6793e+08
+zone 6, colis Legendary;quantile 50 %;3.15755e+10;3.11953e+10
+zone 6, colis Legendary;quantile 75 %;1.05187e+11;1.04688e+11
+zone 6, colis Legendary;quantile 90 %;3.96268e+11;3.99395e+11
+zone 6, colis Legendary;quantile 99 %;1.41634e+13;1.42852e+13
+zone 6, colis Legendary;meilleure rareté de la zone (%);0.0097968;0.00733333
+zone 6, colis Legendary;meilleure rareté ET >= 1 t (%);0.000334965;0
+zone 6, colis Legendary;>= 250 kg (%);6.26639;6.27667
+zone 6, colis Legendary;>= 10 t (%);0.311532;0.308
+zone 6, colis Legendary;objet avec effet (%);14.2;14.2587
+zone 1, colis Common;revenu moyen (queue lourde : bruit);37.4903;35.8193
+zone 1, colis Common;quantile 10 %;0.395255;0.386522
+zone 1, colis Common;quantile 50 %;2.03048;2.01
+zone 1, colis Common;quantile 75 %;5.70692;5.59813
+zone 1, colis Common;quantile 90 %;22.2397;21.9
+zone 1, colis Common;quantile 99 %;699.711;673.944
+zone 1, colis Common;meilleure rareté de la zone (%);0.834442;0.855
+zone 1, colis Common;meilleure rareté ET >= 1 t (%);0.0285429;0.0266667
+zone 1, colis Common;>= 250 kg (%);6.26639;6.19733
+zone 1, colis Common;>= 10 t (%);0.311532;0.300667
+zone 1, colis Common;objet avec effet (%);14.2;14.1023

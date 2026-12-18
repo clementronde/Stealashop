@@ -1,0 +1,331 @@
+zone;colis;objet;nom;rarete;rang;revenu_10kg;part_dans_rarete_pct;ref_pct;L_fixe_1_pct;L_fixe_moy_pct;cote_reelle_1_sur
+1;Common;Z1_ChocolatDeDubai;Dubai Chocolate;Common;1;1;15.79;15.65378;15.70595;15.65310;
+1;Common;Z1_BoissonSigma;Sigma Drink;Common;2;1.1;14.35;14.23071;14.27814;14.23009;
+1;Common;Z1_Canette67;"67" Can;Common;3;1.21;13.05;12.93701;12.98012;12.93644;
+1;Common;Z1_BananeScotchee;Taped Banana;Common;4;1.331;11.86;11.76092;11.80011;11.76040;
+1;Common;Z1_ChipsMystere;Mystery Chips;Common;5;1.4641;10.78;10.69174;10.72737;10.69127;
+1;Common;Z1_PouletALunettes;Cool Fried Chicken;Common;6;1.61051;9.80;9.71977;9.75216;9.71934;
+1;Common;Z1_GlaceArcEnCiel;Rainbow Ice Cream;Common;7;1.77156;8.91;8.83615;8.86560;8.83576;
+1;Common;Z1_SachetSurprise;Mystery Bag;Common;8;1.94872;8.10;8.03287;8.05964;8.03251;
+1;Common;Z1_PastequeMewing;Mewing Watermelon;Common;9;2.14359;7.36;7.30261;7.32694;7.30228;
+1;Common;Z2_OursGelifieGeant;Giant Gummy Bear;Uncommon;1;25;36.56;0.30504;0.18423;0.30663;
+1;Common;Z2_MachineABonbons;Candy Machine;Uncommon;2;27.5;33.23;0.27731;0.16748;0.27875;
+1;Common;Z2_BusEnGelatine;Jelly Double-Decker;Uncommon;3;30.25;30.21;0.25210;0.15226;0.25341;
+1;Uncommon;Z1_ChocolatDeDubai;Dubai Chocolate;Common;1;1;15.79;4.15931;4.15931;4.15931;
+1;Uncommon;Z1_BoissonSigma;Sigma Drink;Common;2;1.1;14.35;3.78120;3.78120;3.78120;
+1;Uncommon;Z1_Canette67;"67" Can;Common;3;1.21;13.05;3.43745;3.43745;3.43745;
+1;Uncommon;Z1_BananeScotchee;Taped Banana;Common;4;1.331;11.86;3.12495;3.12495;3.12495;
+1;Uncommon;Z1_ChipsMystere;Mystery Chips;Common;5;1.4641;10.78;2.84087;2.84087;2.84087;
+1;Uncommon;Z1_PouletALunettes;Cool Fried Chicken;Common;6;1.61051;9.80;2.58261;2.58261;2.58261;
+1;Uncommon;Z1_GlaceArcEnCiel;Rainbow Ice Cream;Common;7;1.77156;8.91;2.34782;2.34782;2.34782;
+1;Uncommon;Z1_SachetSurprise;Mystery Bag;Common;8;1.94872;8.10;2.13439;2.13439;2.13439;
+1;Uncommon;Z1_PastequeMewing;Mewing Watermelon;Common;9;2.14359;7.36;1.94035;1.94035;1.94035;
+1;Uncommon;Z2_OursGelifieGeant;Giant Gummy Bear;Uncommon;1;25;36.56;26.92380;26.92380;26.92380;
+1;Uncommon;Z2_MachineABonbons;Candy Machine;Uncommon;2;27.5;33.23;24.47618;24.47618;24.47618;
+1;Uncommon;Z2_BusEnGelatine;Jelly Double-Decker;Uncommon;3;30.25;30.21;22.25107;22.25107;22.25107;
+1;Rayon (colis au hasard);Z1_ChocolatDeDubai;Dubai Chocolate;Common;1;1;15.79;15.30895;15.35955;15.30828;8.12106
+1;Rayon (colis au hasard);Z1_BoissonSigma;Sigma Drink;Common;2;1.1;14.35;13.91723;13.96323;13.91662;8.93316
+1;Rayon (colis au hasard);Z1_Canette67;"67" Can;Common;3;1.21;13.05;12.65202;12.69384;12.65147;9.82648
+1;Rayon (colis au hasard);Z1_BananeScotchee;Taped Banana;Common;4;1.331;11.86;11.50184;11.53986;11.50134;10.8091
+1;Rayon (colis au hasard);Z1_ChipsMystere;Mystery Chips;Common;5;1.4641;10.78;10.45622;10.49078;10.45576;11.89
+1;Rayon (colis au hasard);Z1_PouletALunettes;Cool Fried Chicken;Common;6;1.61051;9.80;9.50565;9.53707;9.50524;13.079
+1;Rayon (colis au hasard);Z1_GlaceArcEnCiel;Rainbow Ice Cream;Common;7;1.77156;8.91;8.64150;8.67007;8.64113;14.3869
+1;Rayon (colis au hasard);Z1_SachetSurprise;Mystery Bag;Common;8;1.94872;8.10;7.85591;7.88188;7.85557;15.8256
+1;Rayon (colis au hasard);Z1_PastequeMewing;Mewing Watermelon;Common;9;2.14359;7.36;7.14174;7.16534;7.14143;17.4082
+1;Rayon (colis au hasard);Z2_OursGelifieGeant;Giant Gummy Bear;Uncommon;1;25;36.56;1.10360;0.98642;1.10515;113.167
+1;Rayon (colis au hasard);Z2_MachineABonbons;Candy Machine;Uncommon;2;27.5;33.23;1.00327;0.89674;1.00468;124.484
+1;Rayon (colis au hasard);Z2_BusEnGelatine;Jelly Double-Decker;Uncommon;3;30.25;30.21;0.91207;0.81522;0.91334;136.932
+2;Common;Z2_ChapeauDePirate;Pirate Tricorn;Common;1;10;28.68;28.43749;28.53319;28.43622;
+2;Common;Z2_Boussole;Brass Compass;Common;2;11;26.07;25.85227;25.93927;25.85111;
+2;Common;Z2_CarteAuTresor;Treasure Map;Common;3;12.1;23.70;23.50206;23.58115;23.50101;
+2;Common;Z2_TonneauDeRhum;Rum Barrel;Common;4;13.31;21.55;21.36551;21.43741;21.36455;
+2;Common;Z2_LongueVue;Brass Spyglass;Uncommon;1;250;28.68;0.23928;0.14453;0.24054;
+2;Common;Z2_SabreDeCorsaire;Corsair Cutlass;Uncommon;2;275;26.07;0.21753;0.13139;0.21867;
+2;Common;Z2_BateauEnBouteille;Ship in a Bottle;Uncommon;3;302.5;23.70;0.19775;0.11944;0.19879;
+2;Common;Z2_PerroquetPirate;Pirate Parrot;Uncommon;4;332.75;21.55;0.17977;0.10859;0.18072;
+2;Common;Z2_CoffreAuTresor;Treasure Chest;Rare;1;6250;28.68;0.00239;0.00145;0.00241;
+2;Common;Z2_BateauPirate;Pirate Galleon;Rare;2;6875;26.07;0.00218;0.00131;0.00219;
+2;Common;Z2_CoeurMaudit;Cursed Heart;Rare;3;7562.5;23.70;0.00198;0.00119;0.00199;
+2;Common;Z2_Kraken;Kraken;Rare;4;8318.75;21.55;0.00180;0.00109;0.00181;
+2;Uncommon;Z2_ChapeauDePirate;Pirate Tricorn;Common;1;10;28.68;7.48548;7.51362;7.48506;
+2;Uncommon;Z2_Boussole;Brass Compass;Common;2;11;26.07;6.80498;6.83056;6.80460;
+2;Uncommon;Z2_CarteAuTresor;Treasure Map;Common;3;12.1;23.70;6.18634;6.20960;6.18600;
+2;Uncommon;Z2_TonneauDeRhum;Rum Barrel;Common;4;13.31;21.55;5.62395;5.64509;5.62364;
+2;Uncommon;Z2_LongueVue;Brass Spyglass;Uncommon;1;250;28.68;20.92353;21.00220;20.92237;
+2;Uncommon;Z2_SabreDeCorsaire;Corsair Cutlass;Uncommon;2;275;26.07;19.02140;19.09291;19.02033;
+2;Uncommon;Z2_BateauEnBouteille;Ship in a Bottle;Uncommon;3;302.5;23.70;17.29218;17.35719;17.29121;
+2;Uncommon;Z2_PerroquetPirate;Pirate Parrot;Uncommon;4;332.75;21.55;15.72016;15.77927;15.71928;
+2;Uncommon;Z2_CoffreAuTresor;Treasure Chest;Rare;1;6250;28.68;0.27015;0.16334;0.27174;
+2;Uncommon;Z2_BateauPirate;Pirate Galleon;Rare;2;6875;26.07;0.24559;0.14849;0.24704;
+2;Uncommon;Z2_CoeurMaudit;Cursed Heart;Rare;3;7562.5;23.70;0.22327;0.13499;0.22458;
+2;Uncommon;Z2_Kraken;Kraken;Rare;4;8318.75;21.55;0.20297;0.12272;0.20416;
+2;Rare;Z2_ChapeauDePirate;Pirate Tricorn;Common;1;10;28.68;2.69761;2.69761;2.69761;
+2;Rare;Z2_Boussole;Brass Compass;Common;2;11;26.07;2.45237;2.45237;2.45237;
+2;Rare;Z2_CarteAuTresor;Treasure Map;Common;3;12.1;23.70;2.22943;2.22943;2.22943;
+2;Rare;Z2_TonneauDeRhum;Rum Barrel;Common;4;13.31;21.55;2.02675;2.02675;2.02675;
+2;Rare;Z2_LongueVue;Brass Spyglass;Uncommon;1;250;28.68;6.82528;6.82528;6.82528;
+2;Rare;Z2_SabreDeCorsaire;Corsair Cutlass;Uncommon;2;275;26.07;6.20480;6.20480;6.20480;
+2;Rare;Z2_BateauEnBouteille;Ship in a Bottle;Uncommon;3;302.5;23.70;5.64072;5.64072;5.64072;
+2;Rare;Z2_PerroquetPirate;Pirate Parrot;Uncommon;4;332.75;21.55;5.12793;5.12793;5.12793;
+2;Rare;Z2_CoffreAuTresor;Treasure Chest;Rare;1;6250;28.68;19.15628;19.15628;19.15628;
+2;Rare;Z2_BateauPirate;Pirate Galleon;Rare;2;6875;26.07;17.41480;17.41480;17.41480;
+2;Rare;Z2_CoeurMaudit;Cursed Heart;Rare;3;7562.5;23.70;15.83163;15.83163;15.83163;
+2;Rare;Z2_Kraken;Kraken;Rare;4;8318.75;21.55;14.39239;14.39239;14.39239;
+2;Rayon (colis au hasard);Z2_ChapeauDePirate;Pirate Tricorn;Common;1;10;28.68;22.93251;23.01031;22.93147;5.42131
+2;Rayon (colis au hasard);Z2_Boussole;Brass Compass;Common;2;11;26.07;20.84774;20.91846;20.84679;5.96345
+2;Rayon (colis au hasard);Z2_CarteAuTresor;Treasure Map;Common;3;12.1;23.70;18.95249;19.01679;18.95163;6.55979
+2;Rayon (colis au hasard);Z2_TonneauDeRhum;Rum Barrel;Common;4;13.31;21.55;17.22954;17.28799;17.22875;7.21577
+2;Rayon (colis au hasard);Z2_LongueVue;Brass Spyglass;Uncommon;1;250;28.68;5.44801;5.39740;5.44865;22.8322
+2;Rayon (colis au hasard);Z2_SabreDeCorsaire;Corsair Cutlass;Uncommon;2;275;26.07;4.95273;4.90673;4.95332;25.1154
+2;Rayon (colis au hasard);Z2_BateauEnBouteille;Ship in a Bottle;Uncommon;3;302.5;23.70;4.50248;4.46066;4.50302;27.6269
+2;Rayon (colis au hasard);Z2_PerroquetPirate;Pirate Parrot;Uncommon;4;332.75;21.55;4.09317;4.05515;4.09365;30.3896
+2;Rayon (colis au hasard);Z2_CoffreAuTresor;Treasure Chest;Rare;1;6250;28.68;0.29864;0.27145;0.29905;417.93
+2;Rayon (colis au hasard);Z2_BateauPirate;Pirate Galleon;Rare;2;6875;26.07;0.27149;0.24678;0.27186;459.723
+2;Rayon (colis au hasard);Z2_CoeurMaudit;Cursed Heart;Rare;3;7562.5;23.70;0.24681;0.22434;0.24715;505.695
+2;Rayon (colis au hasard);Z2_Kraken;Kraken;Rare;4;8318.75;21.55;0.22438;0.20395;0.22468;556.265
+3;Common;Z3_BouleDeNoel;Glass Ornament;Common;1;100;28.68;28.43749;28.53319;28.43622;
+3;Common;Z3_ChaussetteGarnie;Stuffed Stocking;Common;2;110;26.07;25.85227;25.93927;25.85111;
+3;Common;Z3_CouronneDeHoux;Holly Wreath;Common;3;121;23.70;23.50206;23.58115;23.50101;
+3;Common;Z3_ClocheDoree;Golden Bell;Common;4;133.1;21.55;21.36551;21.43741;21.36455;
+3;Common;Z3_BouleANeige;Snow Globe;Uncommon;1;2500;28.68;0.23928;0.14453;0.24054;
+3;Common;Z3_CasseNoisette;Nutcracker;Uncommon;2;2750;26.07;0.21753;0.13139;0.21867;
+3;Common;Z3_BonhommeDeNeige;Snowman;Uncommon;3;3025;23.70;0.19775;0.11944;0.19879;
+3;Common;Z3_HotteDeCadeaux;Gift Sack;Uncommon;4;3327.5;21.55;0.17977;0.10859;0.18072;
+3;Common;Z3_SapinDecore;Decorated Tree;Rare;1;62500;28.68;0.00239;0.00145;0.00241;
+3;Common;Z3_RenneDore;Golden Reindeer;Rare;2;68750;26.07;0.00218;0.00131;0.00219;
+3;Common;Z3_FloconDeCristal;Crystal Snowflake;Rare;3;75625;23.70;0.00198;0.00119;0.00199;
+3;Common;Z3_TraineauDuPereNoel;Santa's Sleigh;Rare;4;83187.5;21.55;0.00180;0.00109;0.00181;
+3;Uncommon;Z3_BouleDeNoel;Glass Ornament;Common;1;100;28.68;7.48548;7.51362;7.48506;
+3;Uncommon;Z3_ChaussetteGarnie;Stuffed Stocking;Common;2;110;26.07;6.80498;6.83056;6.80460;
+3;Uncommon;Z3_CouronneDeHoux;Holly Wreath;Common;3;121;23.70;6.18634;6.20960;6.18600;
+3;Uncommon;Z3_ClocheDoree;Golden Bell;Common;4;133.1;21.55;5.62395;5.64509;5.62364;
+3;Uncommon;Z3_BouleANeige;Snow Globe;Uncommon;1;2500;28.68;20.92353;21.00220;20.92237;
+3;Uncommon;Z3_CasseNoisette;Nutcracker;Uncommon;2;2750;26.07;19.02140;19.09291;19.02033;
+3;Uncommon;Z3_BonhommeDeNeige;Snowman;Uncommon;3;3025;23.70;17.29218;17.35719;17.29121;
+3;Uncommon;Z3_HotteDeCadeaux;Gift Sack;Uncommon;4;3327.5;21.55;15.72016;15.77927;15.71928;
+3;Uncommon;Z3_SapinDecore;Decorated Tree;Rare;1;62500;28.68;0.27015;0.16334;0.27174;
+3;Uncommon;Z3_RenneDore;Golden Reindeer;Rare;2;68750;26.07;0.24559;0.14849;0.24704;
+3;Uncommon;Z3_FloconDeCristal;Crystal Snowflake;Rare;3;75625;23.70;0.22327;0.13499;0.22458;
+3;Uncommon;Z3_TraineauDuPereNoel;Santa's Sleigh;Rare;4;83187.5;21.55;0.20297;0.12272;0.20416;
+3;Rare;Z3_BouleDeNoel;Glass Ornament;Common;1;100;28.68;2.69761;2.69761;2.69761;
+3;Rare;Z3_ChaussetteGarnie;Stuffed Stocking;Common;2;110;26.07;2.45237;2.45237;2.45237;
+3;Rare;Z3_CouronneDeHoux;Holly Wreath;Common;3;121;23.70;2.22943;2.22943;2.22943;
+3;Rare;Z3_ClocheDoree;Golden Bell;Common;4;133.1;21.55;2.02675;2.02675;2.02675;
+3;Rare;Z3_BouleANeige;Snow Globe;Uncommon;1;2500;28.68;6.82528;6.82528;6.82528;
+3;Rare;Z3_CasseNoisette;Nutcracker;Uncommon;2;2750;26.07;6.20480;6.20480;6.20480;
+3;Rare;Z3_BonhommeDeNeige;Snowman;Uncommon;3;3025;23.70;5.64072;5.64072;5.64072;
+3;Rare;Z3_HotteDeCadeaux;Gift Sack;Uncommon;4;3327.5;21.55;5.12793;5.12793;5.12793;
+3;Rare;Z3_SapinDecore;Decorated Tree;Rare;1;62500;28.68;19.15628;19.15628;19.15628;
+3;Rare;Z3_RenneDore;Golden Reindeer;Rare;2;68750;26.07;17.41480;17.41480;17.41480;
+3;Rare;Z3_FloconDeCristal;Crystal Snowflake;Rare;3;75625;23.70;15.83163;15.83163;15.83163;
+3;Rare;Z3_TraineauDuPereNoel;Santa's Sleigh;Rare;4;83187.5;21.55;14.39239;14.39239;14.39239;
+3;Rayon (colis au hasard);Z3_BouleDeNoel;Glass Ornament;Common;1;100;28.68;14.30388;14.35376;14.30319;8.69162
+3;Rayon (colis au hasard);Z3_ChaussetteGarnie;Stuffed Stocking;Common;2;110;26.07;13.00353;13.04887;13.00290;9.56078
+3;Rayon (colis au hasard);Z3_CouronneDeHoux;Holly Wreath;Common;3;121;23.70;11.82139;11.86261;11.82082;10.5169
+3;Rayon (colis au hasard);Z3_ClocheDoree;Golden Bell;Common;4;133.1;21.55;10.74672;10.78419;10.74620;11.5685
+3;Rayon (colis au hasard);Z3_BouleANeige;Snow Globe;Uncommon;1;2500;28.68;13.81577;13.83563;13.81542;8.99946
+3;Rayon (colis au hasard);Z3_CasseNoisette;Nutcracker;Uncommon;2;2750;26.07;12.55979;12.57785;12.55947;9.89941
+3;Rayon (colis au hasard);Z3_BonhommeDeNeige;Snowman;Uncommon;3;3025;23.70;11.41799;11.43441;11.41770;10.8894
+3;Rayon (colis au hasard);Z3_HotteDeCadeaux;Gift Sack;Uncommon;4;3327.5;21.55;10.37999;10.39491;10.37973;11.9783
+3;Rayon (colis au hasard);Z3_SapinDecore;Decorated Tree;Rare;1;62500;28.68;0.55951;0.48977;0.56055;223.384
+3;Rayon (colis au hasard);Z3_RenneDore;Golden Reindeer;Rare;2;68750;26.07;0.50865;0.44525;0.50959;245.723
+3;Rayon (colis au hasard);Z3_FloconDeCristal;Crystal Snowflake;Rare;3;75625;23.70;0.46241;0.40477;0.46326;270.295
+3;Rayon (colis au hasard);Z3_TraineauDuPereNoel;Santa's Sleigh;Rare;4;83187.5;21.55;0.42037;0.36797;0.42115;297.324
+4;Common;Z4_FeuDeCamp;Campfire;Common;1;1000;28.68;28.43747;28.53318;28.43620;
+4;Common;Z4_Fossile;Fossil;Common;2;1100;26.07;25.85225;25.93925;25.85109;
+4;Common;Z4_OeufDeDinosaure;Dino Egg;Common;3;1210;23.70;23.50204;23.58114;23.50099;
+4;Common;Z4_Crane;Dino Skull;Common;4;1331;21.55;21.36549;21.43740;21.36454;
+4;Common;Z4_AmbreMoustique;Amber Mosquito;Uncommon;1;25000;28.68;0.23928;0.14453;0.24054;
+4;Common;Z4_TigreDentsDeSabre;Sabertooth Tiger;Uncommon;2;27500;26.07;0.21753;0.13139;0.21867;
+4;Common;Z4_Pterodactyle;Pterodactyl;Uncommon;3;30250;23.70;0.19775;0.11944;0.19879;
+4;Common;Z4_Volcan;Volcano;Uncommon;4;33275;21.55;0.17977;0.10859;0.18072;
+4;Common;Z4_Mammouth;Mammoth;Rare;1;625000;36.56;0.00305;0.00184;0.00307;
+4;Common;Z4_Triceratops;Triceratops;Rare;2;687500;33.23;0.00277;0.00167;0.00279;
+4;Common;Z4_Brachiosaure;Brachiosaurus;Rare;3;756250;30.21;0.00252;0.00152;0.00253;
+4;Common;Z4_TRex;T-Rex;Epic;1;1.5625e+07;100.00;0.00007;0.00004;0.00007;
+4;Uncommon;Z4_FeuDeCamp;Campfire;Common;1;1000;28.68;7.48467;7.51313;7.48424;
+4;Uncommon;Z4_Fossile;Fossil;Common;2;1100;26.07;6.80425;6.83012;6.80386;
+4;Uncommon;Z4_OeufDeDinosaure;Dino Egg;Common;3;1210;23.70;6.18568;6.20920;6.18532;
+4;Uncommon;Z4_Crane;Dino Skull;Common;4;1331;21.55;5.62334;5.64472;5.62302;
+4;Uncommon;Z4_AmbreMoustique;Amber Mosquito;Uncommon;1;25000;28.68;20.92128;21.00083;20.92009;
+4;Uncommon;Z4_TigreDentsDeSabre;Sabertooth Tiger;Uncommon;2;27500;26.07;19.01935;19.09166;19.01826;
+4;Uncommon;Z4_Pterodactyle;Pterodactyl;Uncommon;3;30250;23.70;17.29032;17.35606;17.28933;
+4;Uncommon;Z4_Volcan;Volcano;Uncommon;4;33275;21.55;15.71847;15.77823;15.71757;
+4;Uncommon;Z4_Mammouth;Mammoth;Rare;1;625000;36.56;0.34429;0.20819;0.34634;
+4;Uncommon;Z4_Triceratops;Triceratops;Rare;2;687500;33.23;0.31299;0.18926;0.31485;
+4;Uncommon;Z4_Brachiosaure;Brachiosaurus;Rare;3;756250;30.21;0.28454;0.17206;0.28623;
+4;Uncommon;Z4_TRex;T-Rex;Epic;1;1.5625e+07;100.00;0.01083;0.00655;0.01090;
+4;Rare;Z4_FeuDeCamp;Campfire;Common;1;1000;28.68;2.67420;2.68347;2.67408;
+4;Rare;Z4_Fossile;Fossil;Common;2;1100;26.07;2.43109;2.43952;2.43098;
+4;Rare;Z4_OeufDeDinosaure;Dino Egg;Common;3;1210;23.70;2.21009;2.21774;2.20998;
+4;Rare;Z4_Crane;Dino Skull;Common;4;1331;21.55;2.00917;2.01613;2.00907;
+4;Rare;Z4_AmbreMoustique;Amber Mosquito;Uncommon;1;25000;28.68;6.76606;6.78950;6.76574;
+4;Rare;Z4_TigreDentsDeSabre;Sabertooth Tiger;Uncommon;2;27500;26.07;6.15096;6.17227;6.15067;
+4;Rare;Z4_Pterodactyle;Pterodactyl;Uncommon;3;30250;23.70;5.59178;5.61116;5.59152;
+4;Rare;Z4_Volcan;Volcano;Uncommon;4;33275;21.55;5.08344;5.10105;5.08320;
+4;Rare;Z4_Mammouth;Mammoth;Rare;1;625000;36.56;24.20568;24.28955;24.20454;
+4;Rare;Z4_Triceratops;Triceratops;Rare;2;687500;33.23;22.00517;22.08141;22.00412;
+4;Rare;Z4_Brachiosaure;Brachiosaurus;Rare;3;756250;30.21;20.00470;20.07401;20.00375;
+4;Rare;Z4_TRex;T-Rex;Epic;1;1.5625e+07;100.00;0.86766;0.52421;0.87237;
+4;Epic;Z4_FeuDeCamp;Campfire;Common;1;1000;28.68;0.97108;0.97108;0.97108;
+4;Epic;Z4_Fossile;Fossil;Common;2;1100;26.07;0.88280;0.88280;0.88280;
+4;Epic;Z4_OeufDeDinosaure;Dino Egg;Common;3;1210;23.70;0.80254;0.80254;0.80254;
+4;Epic;Z4_Crane;Dino Skull;Common;4;1331;21.55;0.72959;0.72959;0.72959;
+4;Epic;Z4_AmbreMoustique;Amber Mosquito;Uncommon;1;25000;28.68;2.58954;2.58954;2.58954;
+4;Epic;Z4_TigreDentsDeSabre;Sabertooth Tiger;Uncommon;2;27500;26.07;2.35413;2.35413;2.35413;
+4;Epic;Z4_Pterodactyle;Pterodactyl;Uncommon;3;30250;23.70;2.14012;2.14012;2.14012;
+4;Epic;Z4_Volcan;Volcano;Uncommon;4;33275;21.55;1.94556;1.94556;1.94556;
+4;Epic;Z4_Mammouth;Mammoth;Rare;1;625000;36.56;8.25189;8.25189;8.25189;
+4;Epic;Z4_Triceratops;Triceratops;Rare;2;687500;33.23;7.50172;7.50172;7.50172;
+4;Epic;Z4_Brachiosaure;Brachiosaurus;Rare;3;756250;30.21;6.81975;6.81975;6.81975;
+4;Epic;Z4_TRex;T-Rex;Epic;1;1.5625e+07;100.00;65.01129;65.01129;65.01129;
+4;Rayon (colis au hasard);Z4_FeuDeCamp;Campfire;Common;1;1000;28.68;14.34930;14.39878;14.34862;8.66412
+4;Rayon (colis au hasard);Z4_Fossile;Fossil;Common;2;1100;26.07;13.04482;13.08980;13.04420;9.53054
+4;Rayon (colis au hasard);Z4_OeufDeDinosaure;Dino Egg;Common;3;1210;23.70;11.85893;11.89982;11.85837;10.4836
+4;Rayon (colis au hasard);Z4_Crane;Dino Skull;Common;4;1331;21.55;10.78084;10.81802;10.78033;11.5319
+4;Rayon (colis au hasard);Z4_AmbreMoustique;Amber Mosquito;Uncommon;1;25000;28.68;9.44451;9.44283;9.44448;13.1656
+4;Rayon (colis au hasard);Z4_TigreDentsDeSabre;Sabertooth Tiger;Uncommon;2;27500;26.07;8.58592;8.58439;8.58589;14.4822
+4;Rayon (colis au hasard);Z4_Pterodactyle;Pterodactyl;Uncommon;3;30250;23.70;7.80538;7.80400;7.80536;15.9304
+4;Rayon (colis au hasard);Z4_Volcan;Volcano;Uncommon;4;33275;21.55;7.09580;7.09454;7.09578;17.5234
+4;Rayon (colis au hasard);Z4_Mammouth;Mammoth;Rare;1;625000;36.56;5.49294;5.45922;5.49347;22.6424
+4;Rayon (colis au hasard);Z4_Triceratops;Triceratops;Rare;2;687500;33.23;4.99358;4.96292;4.99406;24.9067
+4;Rayon (colis au hasard);Z4_Brachiosaure;Brachiosaurus;Rare;3;756250;30.21;4.53962;4.51175;4.54006;27.3973
+4;Rayon (colis au hasard);Z4_TRex;T-Rex;Epic;1;1.5625e+07;100.00;2.00835;1.93392;2.00937;62.0077
+5;Uncommon;Z5_PistoletLaser;Ray Gun;Uncommon;1;250000;28.68;28.31019;28.45530;28.30725;
+5;Uncommon;Z5_RobotDore;Golden Robot;Uncommon;2;275000;26.07;25.73653;25.86845;25.73386;
+5;Uncommon;Z5_EtoileTombee;Fallen Star;Uncommon;3;302500;23.70;23.39685;23.51677;23.39442;
+5;Uncommon;Z5_RoverSpatial;Space Rover;Uncommon;4;332750;21.55;21.26986;21.37889;21.26766;
+5;Uncommon;Z5_Meteorite;Meteorite;Rare;1;6.25e+06;28.68;0.36475;0.22130;0.36766;
+5;Uncommon;Z5_CombinaisonDoree;Golden Space Suit;Rare;2;6.875e+06;26.07;0.33159;0.20119;0.33423;
+5;Uncommon;Z5_EpeePlasma;Plasma Sword;Rare;3;7.5625e+06;23.70;0.30145;0.18290;0.30385;
+5;Uncommon;Z5_Fusee;Golden Rocket;Rare;4;8.31875e+06;21.55;0.27404;0.16627;0.27622;
+5;Uncommon;Z5_SoucoupeVolante;Flying Saucer;Epic;1;1.5625e+08;36.56;0.00535;0.00324;0.00539;
+5;Uncommon;Z5_AlienEnBocal;Alien Specimen;Epic;2;1.71875e+08;33.23;0.00486;0.00295;0.00490;
+5;Uncommon;Z5_PlaneteAnneaux;Ringed Planet;Epic;3;1.89063e+08;30.21;0.00442;0.00268;0.00445;
+5;Uncommon;Z5_TrouNoir;Black Hole;Legendary;1;3.90625e+09;100.00;0.00011;0.00007;0.00011;
+5;Rare;Z5_PistoletLaser;Ray Gun;Uncommon;1;250000;28.68;7.46108;7.48987;7.46064;
+5;Rare;Z5_RobotDore;Golden Robot;Uncommon;2;275000;26.07;6.78280;6.80897;6.78240;
+5;Rare;Z5_EtoileTombee;Fallen Star;Uncommon;3;302500;23.70;6.16618;6.18998;6.16582;
+5;Rare;Z5_RoverSpatial;Space Rover;Uncommon;4;332750;21.55;5.60562;5.62725;5.60529;
+5;Rare;Z5_Meteorite;Meteorite;Rare;1;6.25e+06;28.68;20.94076;21.02157;20.93953;
+5;Rare;Z5_CombinaisonDoree;Golden Space Suit;Rare;2;6.875e+06;26.07;19.03705;19.11052;19.03593;
+5;Rare;Z5_EpeePlasma;Plasma Sword;Rare;3;7.5625e+06;23.70;17.30641;17.37320;17.30539;
+5;Rare;Z5_Fusee;Golden Rocket;Rare;4;8.31875e+06;21.55;15.73310;15.79382;15.73218;
+5;Rare;Z5_SoucoupeVolante;Flying Saucer;Epic;1;1.5625e+08;36.56;0.34955;0.21140;0.35166;
+5;Rare;Z5_AlienEnBocal;Alien Specimen;Epic;2;1.71875e+08;33.23;0.31777;0.19218;0.31969;
+5;Rare;Z5_PlaneteAnneaux;Ringed Planet;Epic;3;1.89063e+08;30.21;0.28888;0.17471;0.29062;
+5;Rare;Z5_TrouNoir;Black Hole;Legendary;1;3.90625e+09;100.00;0.01080;0.00653;0.01086;
+5;Epic;Z5_PistoletLaser;Ray Gun;Uncommon;1;250000;28.68;2.65684;2.66612;2.65671;
+5;Epic;Z5_RobotDore;Golden Robot;Uncommon;2;275000;26.07;2.41531;2.42375;2.41519;
+5;Epic;Z5_EtoileTombee;Fallen Star;Uncommon;3;302500;23.70;2.19574;2.20341;2.19563;
+5;Epic;Z5_RoverSpatial;Space Rover;Uncommon;4;332750;21.55;1.99612;2.00310;1.99603;
+5;Epic;Z5_Meteorite;Meteorite;Rare;1;6.25e+06;28.68;6.64210;6.66531;6.64178;
+5;Epic;Z5_CombinaisonDoree;Golden Space Suit;Rare;2;6.875e+06;26.07;6.03827;6.05937;6.03798;
+5;Epic;Z5_EpeePlasma;Plasma Sword;Rare;3;7.5625e+06;23.70;5.48934;5.50852;5.48908;
+5;Epic;Z5_Fusee;Golden Rocket;Rare;4;8.31875e+06;21.55;4.99031;5.00775;4.99007;
+5;Epic;Z5_SoucoupeVolante;Flying Saucer;Epic;1;1.5625e+08;36.56;24.38310;24.46830;24.38192;
+5;Epic;Z5_AlienEnBocal;Alien Specimen;Epic;2;1.71875e+08;33.23;22.16646;22.24391;22.16539;
+5;Epic;Z5_PlaneteAnneaux;Ringed Planet;Epic;3;1.89063e+08;30.21;20.15132;20.22173;20.15035;
+5;Epic;Z5_TrouNoir;Black Hole;Legendary;1;3.90625e+09;100.00;0.87508;0.52873;0.87986;
+5;Legendary;Z5_PistoletLaser;Ray Gun;Uncommon;1;250000;28.68;0.98894;0.98894;0.98894;
+5;Legendary;Z5_RobotDore;Golden Robot;Uncommon;2;275000;26.07;0.89903;0.89903;0.89903;
+5;Legendary;Z5_EtoileTombee;Fallen Star;Uncommon;3;302500;23.70;0.81730;0.81730;0.81730;
+5;Legendary;Z5_RoverSpatial;Space Rover;Uncommon;4;332750;21.55;0.74300;0.74300;0.74300;
+5;Legendary;Z5_Meteorite;Meteorite;Rare;1;6.25e+06;28.68;2.63716;2.63716;2.63716;
+5;Legendary;Z5_CombinaisonDoree;Golden Space Suit;Rare;2;6.875e+06;26.07;2.39742;2.39742;2.39742;
+5;Legendary;Z5_EpeePlasma;Plasma Sword;Rare;3;7.5625e+06;23.70;2.17947;2.17947;2.17947;
+5;Legendary;Z5_Fusee;Golden Rocket;Rare;4;8.31875e+06;21.55;1.98134;1.98134;1.98134;
+5;Legendary;Z5_SoucoupeVolante;Flying Saucer;Epic;1;1.5625e+08;36.56;8.40365;8.40365;8.40365;
+5;Legendary;Z5_AlienEnBocal;Alien Specimen;Epic;2;1.71875e+08;33.23;7.63968;7.63968;7.63968;
+5;Legendary;Z5_PlaneteAnneaux;Ringed Planet;Epic;3;1.89063e+08;30.21;6.94517;6.94517;6.94517;
+5;Legendary;Z5_TrouNoir;Black Hole;Legendary;1;3.90625e+09;100.00;64.36782;64.36782;64.36782;
+5;Rayon (colis au hasard);Z5_PistoletLaser;Ray Gun;Uncommon;1;250000;28.68;14.33957;14.40848;14.33825;8.66952
+5;Rayon (colis au hasard);Z5_RobotDore;Golden Robot;Uncommon;2;275000;26.07;13.03598;13.09862;13.03477;9.53647
+5;Rayon (colis au hasard);Z5_EtoileTombee;Fallen Star;Uncommon;3;302500;23.70;11.85089;11.90783;11.84979;10.4901
+5;Rayon (colis au hasard);Z5_RoverSpatial;Space Rover;Uncommon;4;332750;21.55;10.77353;10.82530;10.77254;11.5391
+5;Rayon (colis au hasard);Z5_Meteorite;Meteorite;Rare;1;6.25e+06;28.68;9.46263;9.44229;9.46322;13.1415
+5;Rayon (colis au hasard);Z5_CombinaisonDoree;Golden Space Suit;Rare;2;6.875e+06;26.07;8.60239;8.58390;8.60293;14.4556
+5;Rayon (colis au hasard);Z5_EpeePlasma;Plasma Sword;Rare;3;7.5625e+06;23.70;7.82035;7.80355;7.82084;15.9012
+5;Rayon (colis au hasard);Z5_Fusee;Golden Rocket;Rare;4;8.31875e+06;21.55;7.10941;7.09413;7.10986;17.4913
+5;Rayon (colis au hasard);Z5_SoucoupeVolante;Flying Saucer;Epic;1;1.5625e+08;36.56;5.48890;5.45417;5.48946;22.6592
+5;Rayon (colis au hasard);Z5_AlienEnBocal;Alien Specimen;Epic;2;1.71875e+08;33.23;4.98991;4.95834;4.99042;24.9252
+5;Rayon (colis au hasard);Z5_PlaneteAnneaux;Ringed Planet;Epic;3;1.89063e+08;30.21;4.53628;4.50758;4.53675;27.4177
+5;Rayon (colis au hasard);Z5_TrouNoir;Black Hole;Legendary;1;3.90625e+09;100.00;1.99016;1.91581;1.99119;62.5753
+6;Rare;Z6_Amphore;Amphora;Rare;1;6.25e+07;28.68;28.30505;28.45214;28.30204;
+6;Rare;Z6_Colonne;Greek Column;Rare;2;6.875e+07;26.07;25.73187;25.86558;25.72912;
+6;Rare;Z6_CasqueSpartiate;Spartan Helmet;Rare;3;7.5625e+07;23.70;23.39261;23.51417;23.39011;
+6;Rare;Z6_SandalesDHermes;Hermes' Winged Sandals;Rare;4;8.31875e+07;21.55;21.26601;21.37651;21.26374;
+6;Rare;Z6_ArmureSpartiate;Spartan Armor;Epic;1;1.5625e+09;28.68;0.36990;0.22447;0.37289;
+6;Rare;Z6_BouclierDAthena;Athena's Shield;Epic;2;1.71875e+09;26.07;0.33628;0.20406;0.33899;
+6;Rare;Z6_Meduse;Medusa;Epic;3;1.89063e+09;23.70;0.30570;0.18551;0.30817;
+6;Rare;Z6_Parthenon;Parthenon;Epic;4;2.07969e+09;21.55;0.27791;0.16865;0.28016;
+6;Rare;Z6_Pegase;Pegasus;Legendary;1;3.90625e+10;36.56;0.00532;0.00323;0.00537;
+6;Rare;Z6_Cerbere;Cerberus;Legendary;2;4.29688e+10;33.23;0.00484;0.00294;0.00488;
+6;Rare;Z6_ChevalDeTroie;Trojan Horse;Legendary;3;4.72656e+10;30.21;0.00440;0.00267;0.00443;
+6;Rare;Z6_FoudreDeZeus;Zeus' Lightning Bolt;Mythic;1;9.76562e+11;100.00;0.00011;0.00007;0.00011;
+6;Rare;Secret_ToilettesEnOr;Solid Gold Toilet;Secret;1;2.44141e+13;100.00;0.00000;0.00000;0.00000;
+6;Epic;Z6_Amphore;Amphora;Rare;1;6.25e+07;28.68;7.31951;7.34798;7.31908;
+6;Epic;Z6_Colonne;Greek Column;Rare;2;6.875e+07;26.07;6.65410;6.67998;6.65371;
+6;Epic;Z6_CasqueSpartiate;Spartan Helmet;Rare;3;7.5625e+07;23.70;6.04918;6.07271;6.04882;
+6;Epic;Z6_SandalesDHermes;Hermes' Winged Sandals;Rare;4;8.31875e+07;21.55;5.49926;5.52064;5.49893;
+6;Epic;Z6_ArmureSpartiate;Spartan Armor;Epic;1;1.5625e+09;28.68;21.08020;21.16217;21.07894;
+6;Epic;Z6_BouclierDAthena;Athena's Shield;Epic;2;1.71875e+09;26.07;19.16382;19.23834;19.16267;
+6;Epic;Z6_Meduse;Medusa;Epic;3;1.89063e+09;23.70;17.42165;17.48940;17.42061;
+6;Epic;Z6_Parthenon;Parthenon;Epic;4;2.07969e+09;21.55;15.83787;15.89945;15.83692;
+6;Epic;Z6_Pegase;Pegasus;Legendary;1;3.90625e+10;36.56;0.35230;0.21308;0.35444;
+6;Epic;Z6_Cerbere;Cerberus;Legendary;2;4.29688e+10;33.23;0.32027;0.19371;0.32222;
+6;Epic;Z6_ChevalDeTroie;Trojan Horse;Legendary;3;4.72656e+10;30.21;0.29116;0.17610;0.29293;
+6;Epic;Z6_FoudreDeZeus;Zeus' Lightning Bolt;Mythic;1;9.76562e+11;100.00;0.01059;0.00641;0.01065;
+6;Epic;Secret_ToilettesEnOr;Solid Gold Toilet;Secret;1;2.44141e+13;100.00;0.00008;0.00005;0.00008;
+6;Legendary;Z6_Amphore;Amphora;Rare;1;6.25e+07;28.68;2.70700;2.71663;2.70686;
+6;Legendary;Z6_Colonne;Greek Column;Rare;2;6.875e+07;26.07;2.46091;2.46967;2.46078;
+6;Legendary;Z6_CasqueSpartiate;Spartan Helmet;Rare;3;7.5625e+07;23.70;2.23719;2.24515;2.23708;
+6;Legendary;Z6_SandalesDHermes;Hermes' Winged Sandals;Rare;4;8.31875e+07;21.55;2.03381;2.04105;2.03371;
+6;Legendary;Z6_ArmureSpartiate;Spartan Armor;Epic;1;1.5625e+09;28.68;6.76750;6.79158;6.76716;
+6;Legendary;Z6_BouclierDAthena;Athena's Shield;Epic;2;1.71875e+09;26.07;6.15227;6.17417;6.15196;
+6;Legendary;Z6_Meduse;Medusa;Epic;3;1.89063e+09;23.70;5.59297;5.61288;5.59269;
+6;Legendary;Z6_Parthenon;Parthenon;Epic;4;2.07969e+09;21.55;5.08452;5.10262;5.08427;
+6;Legendary;Z6_Pegase;Pegasus;Legendary;1;3.90625e+10;36.56;24.15333;24.23930;24.15212;
+6;Legendary;Z6_Cerbere;Cerberus;Legendary;2;4.29688e+10;33.23;21.95757;22.03573;21.95647;
+6;Legendary;Z6_ChevalDeTroie;Trojan Horse;Legendary;3;4.72656e+10;30.21;19.96143;20.03248;19.96043;
+6;Legendary;Z6_FoudreDeZeus;Zeus' Lightning Bolt;Mythic;1;9.76562e+11;100.00;0.88171;0.53283;0.88662;
+6;Legendary;Secret_ToilettesEnOr;Solid Gold Toilet;Secret;1;2.44141e+13;100.00;0.00980;0.00592;0.00985;
+6;Mythic;Z6_Amphore;Amphora;Rare;1;6.25e+07;28.68;0.96946;0.97272;0.96942;
+6;Mythic;Z6_Colonne;Greek Column;Rare;2;6.875e+07;26.07;0.88133;0.88430;0.88129;
+6;Mythic;Z6_CasqueSpartiate;Spartan Helmet;Rare;3;7.5625e+07;23.70;0.80121;0.80390;0.80117;
+6;Mythic;Z6_SandalesDHermes;Hermes' Winged Sandals;Rare;4;8.31875e+07;21.55;0.72837;0.73082;0.72834;
+6;Mythic;Z6_ArmureSpartiate;Spartan Armor;Epic;1;1.5625e+09;28.68;2.58524;2.59393;2.58512;
+6;Mythic;Z6_BouclierDAthena;Athena's Shield;Epic;2;1.71875e+09;26.07;2.35021;2.35812;2.35011;
+6;Mythic;Z6_Meduse;Medusa;Epic;3;1.89063e+09;23.70;2.13656;2.14375;2.13646;
+6;Mythic;Z6_Parthenon;Parthenon;Epic;4;2.07969e+09;21.55;1.94233;1.94886;1.94224;
+6;Mythic;Z6_Pegase;Pegasus;Legendary;1;3.90625e+10;36.56;8.23818;8.26589;8.23781;
+6;Mythic;Z6_Cerbere;Cerberus;Legendary;2;4.29688e+10;33.23;7.48925;7.51444;7.48892;
+6;Mythic;Z6_ChevalDeTroie;Trojan Horse;Legendary;3;4.72656e+10;30.21;6.80841;6.83131;6.80811;
+6;Mythic;Z6_FoudreDeZeus;Zeus' Lightning Bolt;Mythic;1;9.76562e+11;100.00;64.22714;64.44319;64.22427;
+6;Mythic;Secret_ToilettesEnOr;Solid Gold Toilet;Secret;1;2.44141e+13;100.00;0.84231;0.50876;0.84675;
+6;Secret;Z6_Amphore;Amphora;Rare;1;6.25e+07;28.68;0.58232;0.58232;0.58232;
+6;Secret;Z6_Colonne;Greek Column;Rare;2;6.875e+07;26.07;0.52938;0.52938;0.52938;
+6;Secret;Z6_CasqueSpartiate;Spartan Helmet;Rare;3;7.5625e+07;23.70;0.48125;0.48125;0.48125;
+6;Secret;Z6_SandalesDHermes;Hermes' Winged Sandals;Rare;4;8.31875e+07;21.55;0.43750;0.43750;0.43750;
+6;Secret;Z6_ArmureSpartiate;Spartan Armor;Epic;1;1.5625e+09;28.68;1.01906;1.01906;1.01906;
+6;Secret;Z6_BouclierDAthena;Athena's Shield;Epic;2;1.71875e+09;26.07;0.92642;0.92642;0.92642;
+6;Secret;Z6_Meduse;Medusa;Epic;3;1.89063e+09;23.70;0.84220;0.84220;0.84220;
+6;Secret;Z6_Parthenon;Parthenon;Epic;4;2.07969e+09;21.55;0.76563;0.76563;0.76563;
+6;Secret;Z6_Pegase;Pegasus;Legendary;1;3.90625e+10;36.56;3.15457;3.15457;3.15457;
+6;Secret;Z6_Cerbere;Cerberus;Legendary;2;4.29688e+10;33.23;2.86779;2.86779;2.86779;
+6;Secret;Z6_ChevalDeTroie;Trojan Horse;Legendary;3;4.72656e+10;30.21;2.60708;2.60708;2.60708;
+6;Secret;Z6_FoudreDeZeus;Zeus' Lightning Bolt;Mythic;1;9.76562e+11;100.00;22.33503;22.33503;22.33503;
+6;Secret;Secret_ToilettesEnOr;Solid Gold Toilet;Secret;1;2.44141e+13;100.00;63.45178;63.45178;63.45178;
+6;Rayon (colis au hasard);Z6_Amphore;Amphora;Rare;1;6.25e+07;28.68;14.33534;14.40527;14.33398;8.67205
+6;Rayon (colis au hasard);Z6_Colonne;Greek Column;Rare;2;6.875e+07;26.07;13.03213;13.09570;13.03089;9.53926
+6;Rayon (colis au hasard);Z6_CasqueSpartiate;Spartan Helmet;Rare;3;7.5625e+07;23.70;11.84739;11.90518;11.84626;10.4932
+6;Rayon (colis au hasard);Z6_SandalesDHermes;Hermes' Winged Sandals;Rare;4;8.31875e+07;21.55;10.77036;10.82289;10.76933;11.5425
+6;Rayon (colis au hasard);Z6_ArmureSpartiate;Spartan Armor;Epic;1;1.5625e+09;28.68;9.46850;9.44764;9.46912;13.1333
+6;Rayon (colis au hasard);Z6_BouclierDAthena;Athena's Shield;Epic;2;1.71875e+09;26.07;8.60773;8.58877;8.60829;14.4467
+6;Rayon (colis au hasard);Z6_Meduse;Medusa;Epic;3;1.89063e+09;23.70;7.82521;7.80797;7.82572;15.8913
+6;Rayon (colis au hasard);Z6_Parthenon;Parthenon;Epic;4;2.07969e+09;21.55;7.11383;7.09815;7.11429;17.4805
+6;Rayon (colis au hasard);Z6_Pegase;Pegasus;Legendary;1;3.90625e+10;36.56;6.01989;5.98935;6.02039;20.6595
+6;Rayon (colis au hasard);Z6_Cerbere;Cerberus;Legendary;2;4.29688e+10;33.23;5.47263;5.44486;5.47308;22.7255
+6;Rayon (colis au hasard);Z6_ChevalDeTroie;Trojan Horse;Legendary;3;4.72656e+10;30.21;4.97511;4.94987;4.97553;24.998
+6;Rayon (colis au hasard);Z6_FoudreDeZeus;Zeus' Lightning Bolt;Mythic;1;9.76562e+11;100.00;0.49738;0.41220;0.49859;251.777
+6;Rayon (colis au hasard);Secret_ToilettesEnOr;Solid Gold Toilet;Secret;1;2.44141e+13;100.00;0.03449;0.03214;0.03453;3614.9

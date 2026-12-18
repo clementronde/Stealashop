@@ -1,0 +1,10 @@
+critere;valeur_reference;luck_fixe_equivalente
+poids moyen;183.2 kg;1.584
+P(poids >= 50 kg);17.9997 %;1.480
+P(poids >= 100 kg);11.1914 %;1.498
+P(poids >= 250 kg);6.2664 %;1.523
+P(poids >= 1000 kg);2.5207 %;1.563
+P(poids >= 2500 kg);1.4982 %;1.583
+P(poids >= 10000 kg);0.3115 %;1.623
+quantile 90 %;124.8 kg;1.503
+quantile 99 %;4157.3 kg;1.595
