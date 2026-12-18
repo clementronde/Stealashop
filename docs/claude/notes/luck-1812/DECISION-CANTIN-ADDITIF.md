@@ -62,3 +62,6 @@ Inutile de relancer une nouvelle étude générale de l'équilibrage. Préviens-
 
 ## Cantin (18/12, nuit) : « Oui, les deux »
 Fourgon gratuit : compteur « ×1.2 LUCK » réel (plancher publié ×2 ramené en Luck utile, même rareté qu aujourd hui) ; joueur ×2 Luck « ×2 LUCK ». Pluie d objets : rareté et poids à la référence, mutations à la Server Luck seule (28,4 / 56,8 / 100 %). Validé tel que codé.
+
+## Cantin (18/12, nuit) : caisse exclusive sans plafond
+« On retire le plafond. Il n y a plus de plafond de ×2,5 de chance. Pas de cap, jusqu à l infini. » Déjà le cas avec LuckP3 allumé (ChanceDetails.CrateWeights : plus de saturation, la Luck additive vide les raretés basses une à une) ; part en PROD avec la Luck additive.
