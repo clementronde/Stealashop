@@ -223,6 +223,30 @@ local function paintBillboard(billboard: BillboardGui)
 		local text = if chance == math.floor(chance) then string.format("%d%%", chance) else string.format("%.1f%%", chance)
 		setText(billboard, string.format(SHOWCASE.Odd, index), text)
 	end
+	-- Cantin 18/12 (L-966, Features.ShowcaseItemInfo) : chaque case du billboard reçoit aussi le nom et le revenu de base de
+	-- son objet (10 kg, sans mutation : Formulas.ItemIncome), comme les cases de la boutique Robux ; les icônes restent celles
+	-- de Clément. Coupé ou objet inconnu : textes de Clément inchangés.
+	if Features.ShowcaseItemInfo == true then
+		local ok, err = pcall(function()
+			local Items: any = (require :: any)(Config:WaitForChild("Items"))
+			local Formulas: any = (require :: any)(Config:WaitForChild("Formulas"))
+			local Format: any = (require :: any)(Shared:WaitForChild("Format"))
+			for index, itemId in CRATE.Items do
+				local def = Items.ById[itemId]
+				local odd = Find.path(billboard, string.format("Root.Odds.Odd_%d", index))
+				if def and odd then
+					setText(odd, "ItemName", def.DisplayName)
+					local okIncome, income = pcall(Formulas.ItemIncome, itemId, nil)
+					if okIncome and type(income) == "number" and income == income then
+						setText(odd, "Income", `+{Format.money(income)}/s`)
+					end
+				end
+			end
+		end)
+		if not ok then
+			warn(`[ExclusiveShowcase] cases de la caisse : {err}`)
+		end
+	end
 end
 
 local function dropBillboard(showcase: Showcase)

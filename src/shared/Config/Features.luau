@@ -4590,6 +4590,10 @@ local Features = {
 	-- toujours Reveal/HideShelves. Durées, instants et sons du film inchangés. false = coupes sèches et murs visibles, comme avant.
 	FilmEaseWalls = true,
 	FilmEaseWallsDev = true,
+	-- Cantin 18/12 (L-966) : la caisse exclusive du hub (ExclusiveShowcaseController) écrit dans chaque case de son billboard
+	-- le nom et le revenu de base de l'objet (10 kg, sans mutation), comme la boutique Robux. false = textes de Clément.
+	ShowcaseItemInfo = true,
+	ShowcaseItemInfoDev = true,
 }
 
 export type Features = typeof(Features)
