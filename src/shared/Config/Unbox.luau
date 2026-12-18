@@ -65,6 +65,19 @@ local Unbox = {
 	-- fantôme BoxGhost d'InventoryController) ; un clic, un appui ou R2 pose au point visé, le serveur revérifie tout
 	-- (PlaceBox) et répond par un Notify « Warning » (toast et son UI_Deny) en cas de refus.
 	PlaceGhost = false, -- V0 proposé (Cantin, 24/11) : interrupteur ; true = l'aperçu vert ou rouge d'avant
+	-- Cantin 18/12 (Features.AutoFloorPlace / AutoFloorPlaceDev, Shared/AutoFloorSpot) : dans SA boutique, un clic ou un appui
+	-- n'importe où pose l'objet sous antivol au sol du rez-de-chaussée, à la place libre la plus proche du point visé (sinon
+	-- de l'entrée), choisie par le serveur. Studs ; tout V0.
+	Auto = {
+		Cell = 1, -- V0 : côté d'une case de la grille du sol
+		Gap = 1, -- V0 : écart entre deux objets posés (les boîtes ne se collent pas)
+		Lift = 0.1, -- V0 : un décor plus bas que ça au-dessus du sol (tapis de sol, dalle) ne gêne pas
+		ClearHeight = 5, -- V0 : un décor solide qui descend sous cette hauteur gêne (mur, meuble, présentoir, échelle)
+		GlassClearance = 1, -- V0 : écart avec une vitre ShopGlass (celles que l'on traverse quand on est projeté)
+		DoorMargin = 1, -- V0 : passage de la porte élargi de chaque côté
+		DoorClearance = 6, -- V0 : passage de la porte prolongé vers l'intérieur
+		EntranceDepth = 3, -- V0 : visée de repli (clic hors boutique) : au-delà du passage, vers l'intérieur
+	},
 
 	-- Annonce à tout le serveur (5.7, étape 6 : Légendaire et plus, Rarities.Announce) -----------
 	AnnounceKind = "Announce", -- V0 : catégorie du Notify envoyé aux autres joueurs

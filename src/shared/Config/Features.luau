@@ -4735,6 +4735,16 @@ local Features = {
 	OpenNowPriceSync = true,
 	-- Cantin 18/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	OpenNowPriceSyncDev = true,
+	-- Cantin 18/12 (« des nouveaux joueurs ont du mal à poser l'item par terre […] quand une personne va cliquer, l'objet va
+	-- automatiquement se mettre sur le sol, à l'étage du bas, et il y aura toujours de la place pour un item ») : dans SA
+	-- boutique, un objet sous antivol (mode pose, ou en main) se pose au premier clic ou appui n'importe où, et dès son
+	-- bouton PlaceButton : le serveur (UnboxService, Shared/AutoFloorSpot, Config/Unbox.Auto) choisit la place libre du sol du
+	-- rez-de-chaussée la plus proche du point visé (sinon de l'entrée), loin des présentoirs, murs, vitres et porte, sans
+	-- chevaucher les objets déjà posés ; repli garanti si tout est plein. Lu à chaque pose. false = comme avant (pose sous
+	-- les pieds avec ClickToPlace, ou au point visé avec ses refus « pas de place »).
+	AutoFloorPlace = true,
+	-- Cantin 18/12 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	AutoFloorPlaceDev = true,
 }
 
 export type Features = typeof(Features)

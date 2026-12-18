@@ -74,6 +74,11 @@
 --     habituel). Hors de sa boutique, tuto en cours (attribut TutorialStep > 0) dont l'indice (TutorialController) n'est pas
 --     PlaceFloorItem pour le sol ou DisplayUnlocked pour le présentoir, manette (R2 : centre de l'écran), interrupteur
 --     coupé : comme avant ;
+--     Cantin 18/12 (Features.AutoFloorPlace / AutoFloorPlaceDev, lu à chaque pose ; prioritaire sur ClickToPlace pour le
+--     sol) : dans SA boutique (hors tuto, ou indice PlaceFloorItem), un objet sous antivol se pose au premier clic, appui
+--     ou R2 (mode pose, ou en main) avec le point visé (ses pieds s'il ne vise rien) comme simple préférence, et dès son
+--     PlaceButton (PlaceItem compris) avec ses pieds, sans mode pose ; le serveur choisit la place au rez-de-chaussée
+--     (UnboxService, Shared/AutoFloorSpot). Aucun aperçu au sol. Hors de sa boutique ou coupé : comme avant ;
 --   - outil de casse mis en main tout seul près d'une vitrine (L-092 point 2c, réponse de Clément du
 --     2026-11-11 : sur téléphone, sans barre Roblox, on ne le sortait que par l'écran). Toutes les TICK s,
 --     si le HumanoidRootPart arrive à Balance.Hit.Range (portée d'un coup) ou moins de la boîte d'une
@@ -1002,7 +1007,8 @@ local function updateAim()
 		return
 	end
 	lastAimValid = looksValid(point, normal)
-	if Unbox.PlaceGhost == true then
+	-- Cantin 18/12 (AutoFloorPlace) : la place est choisie par le serveur, l'aperçu au point visé tromperait : caché.
+	if Unbox.PlaceGhost == true and not LiveFeatures.On("AutoFloorPlace") then
 		showGhost(point, lastAimValid)
 	else
 		hideGhost() -- a432 (Cantin, 24/11) : plus de carré au sol ; Aim et AimValid restent lus (GetState)
@@ -1052,10 +1058,8 @@ local function tutorialHint(): string?
 	return if ok and type(hint) == "string" then hint else nil
 end
 
-local function clickPlaceOn(tutorialWants: string): boolean
-	if not LiveFeatures.On("ClickToPlace") then
-		return false
-	end
+-- Dans SA boutique (HumanoidRootPart dans l'emprise de Bounds, étage compris), hors tuto ou à l'étape qui attend cette pose.
+local function shopPlaceOn(tutorialWants: string): boolean
 	local bounds = boundsOf(plot)
 	local character = localPlayer.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -1073,6 +1077,18 @@ local function clickPlaceOn(tutorialWants: string): boolean
 		return tutorialHint() == tutorialWants
 	end
 	return true
+end
+
+local function clickPlaceOn(tutorialWants: string): boolean
+	return LiveFeatures.On("ClickToPlace") and shopPlaceOn(tutorialWants)
+end
+
+-- Cantin 18/12 (Features.AutoFloorPlace / AutoFloorPlaceDev, lu à chaque pose) : dans SA boutique, l'objet sous antivol se
+-- pose au premier clic ou appui n'importe où (et dès son PlaceButton) ; le serveur choisit la place au sol du
+-- rez-de-chaussée, le point visé n'est qu'une préférence. Faux (coupé, hors de sa boutique, étape du tuto qui attend autre
+-- chose) : comme avant.
+local function autoPlaceOn(): boolean
+	return LiveFeatures.On("AutoFloorPlace") and shopPlaceOn(CLICK_FLOOR_HINT)
 end
 
 -- Point du sol sous les pieds du personnage (le serveur cherche lui-même le sol à l'aplomb).
@@ -1099,8 +1115,31 @@ local function sendFloorPlace(uid: string, point: Vector3)
 	playAnimation("Place")
 end
 
+-- Cantin 18/12 (AutoFloorPlace) : PlaceButton d'un objet sous antivol dans sa boutique : posé tout de suite, sans mode pose
+-- (préférence : ses pieds ; le serveur choisit la place). false : rien d'envoyé, le mode pose d'avant.
+local function autoPlaceNow(uid: string): boolean
+	if not isAntiTheftItem(uid) or isCarrying() or not autoPlaceOn() then
+		return false
+	end
+	local feet = feetPoint()
+	if feet == nil then
+		return false
+	end
+	stopPlacing()
+	sendFloorPlace(uid, feet)
+	return true
+end
+
 local function placeAt(current: Placing, x: number?, y: number?)
 	if placing ~= current or net == nil then
+		return
+	end
+	if autoPlaceOn() then
+		-- Cantin 18/12 (AutoFloorPlace) : le point visé (ou ses pieds, visée dans le vide) n'est qu'une préférence.
+		local preferred = aim(x, y) or feetPoint()
+		if preferred ~= nil then
+			sendFloorPlace(current.uid, preferred)
+		end
 		return
 	end
 	if x ~= nil and clickPlaceOn(CLICK_FLOOR_HINT) then
@@ -1490,7 +1529,9 @@ local function paintItem(view: CardView, entry: InventoryState.ItemEntry, free: 
 		if antiTheft then
 			-- Vague 31 (L-112) : sous antivol, il se pose au sol de sa boutique (mode pose, comme un colis).
 			close()
-			startPlacing(uid)
+			if not autoPlaceNow(uid) then -- Cantin 18/12 (AutoFloorPlace) : dans sa boutique, posé tout de suite
+				startPlacing(uid)
+			end
 			return
 		end
 		placeItem(uid)
@@ -2088,6 +2129,13 @@ local function clickHeld()
 		return
 	end
 	if isAntiTheftItem(uid) then
+		if autoPlaceOn() then
+			local preferred = aim() or feetPoint() -- Cantin 18/12 (AutoFloorPlace) : préférence, le serveur choisit
+			if preferred ~= nil then
+				sendFloorPlace(uid, preferred)
+			end
+			return
+		end
 		local feet = if clickPlaceOn(CLICK_FLOOR_HINT) then feetPoint() else nil
 		if feet ~= nil then
 			sendFloorPlace(uid, feet)
@@ -2318,7 +2366,13 @@ end
 
 function InventoryController.PlaceItem(itemUid: string)
 	if isAntiTheftItem(itemUid) then
-		InventoryController.StartPlacing(itemUid) -- vague 31 : sous antivol, il se pose au sol
+		readState()
+		if isOpen then
+			close()
+		end
+		if not autoPlaceNow(itemUid) then -- Cantin 18/12 (AutoFloorPlace) : dans sa boutique, posé tout de suite
+			startPlacing(itemUid) -- vague 31 : sous antivol, il se pose au sol
+		end
 		return
 	end
 	placeItem(itemUid)
