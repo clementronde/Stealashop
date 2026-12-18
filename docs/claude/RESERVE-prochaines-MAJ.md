@@ -50,6 +50,8 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 
 ## 3. Idées et demandes en attente (pas encore codées)
 
+- **[BUG] Verrou de boutique vu différemment selon les joueurs** (Cantin, 18/12 soir : « quand quelqu'un a lock son magasin, parfois c'est lock pour un joueur, mais pas pour tous les joueurs. Il y a des joueurs qui peuvent quand même taper, alors que pour un autre joueur c'est lock. Il n'est pas censé avoir ces différences. ») : à reproduire (plusieurs joueurs, verrou par la porte et par la dalle au sol L-973, avec et sans Long Lock, au changement de serveur ou à l'arrivée pendant un verrou) ; vérifier que la porte refuse les coups côté serveur pour tous (`WindowService.AddHitGate`, attribut `LockedUntil` de la parcelle, `SkillTree.Lock`) et que l'affichage suit l'état du serveur. Skill `debugging`.
+
 - **[EN COURS 18/12, priorité de Cantin]** **Adapter le jeu pour console** (Cantin, 17/12 tard : « mets en réserve, pour se souvenir qu'il faut adapter le jeu pour console ») : manette (`UserInputService.PreferredInput` = Gamepad, Input Action System), navigation des écrans à la manette, tailles et zone sûre de la télé (10 pieds) ; Console est aujourd'hui décochée dans les appareils du jeu (L-934 : « pas encore adaptés »). Rien de codé. Test à rejouer à ce moment-là : T-733 (manette, console et VR), archivée dans `docs/Liaison-Historique.md`.
 
 - **Difficulté des vigiles selon la zone** (Cantin, 14/12 : « réduire la difficulté des vigiles en fonction des zones […] zone 1, 2 […] je vais mieux te dire par la suite […] on reprendra ça quand j'aurai les crédits ») : simple note, rien de décidé ni de codé ; les détails viendront de Cantin.
