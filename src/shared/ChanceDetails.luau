@@ -733,6 +733,7 @@ export type OfferView = {
 	Sums: { Now: number, After: number, Active: number? }?, -- Luck P3 additive : somme des ×N de chaque colonne (×1 sans aucun)
 	Picks: number?, -- OddsConform : réussites au crochetage de toutes les colonnes (nil : pas de crochetage)
 	PickSteps: number?, -- OddsConform : réussites d'une série complète
+	WithoutWith: boolean?, -- OddsWithoutWith : Now = sans ce boost, After = avec ce boost (ChanceView : WITHOUT / WITH)
 }
 
 -- Lignes Now, After et Active réunies par Id (0 quand une ligne manque d'un côté), triées comme sortLines.
@@ -973,7 +974,50 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: n
 	local after: Parts = table.clone(base)
 	local active: Parts? = nil
 	local view: OfferView = { Key = key, Kind = kind, Columns = { "Now", "After" }, Boxes = {}, Picks = base.Picks, PickSteps = pickSteps }
-	if kind == "ServerLuck" then
+	if featureOn("OddsWithoutWith") then
+		-- Cantin 18/12 (Play DEV : « avant et après, toujours les mêmes stats ») : colonne Now = les chances SANS ce boost (retiré
+		-- des parts du joueur, tout le reste identique : Server, crochetage, événements), After = AVEC ce boost ; la différence
+		-- se voit que le joueur l'ait déjà ou non. Server Luck : sans aucune Server Luck, puis avec ce facteur (pas de colonne
+		-- Active : « avec » est déjà le facteur qui tourne). Chaque colonne = le tirage du serveur pour ces parts.
+		local without: Parts = table.clone(base)
+		local with: Parts = table.clone(base)
+		view.WithoutWith = true
+		local function valid(value: number?): number
+			return if type(value) == "number" and value == value and value >= 1 and value < math.huge then value else 1
+		end
+		if kind == "ServerLuck" then
+			local factor = Monetization.ProductByKey[key].Luck :: number
+			view.Factor = factor
+			view.Queue = ChanceDetails.ServerLuckQueue(factor)
+			without.Server = nil
+			with.Server = factor
+			if ChanceDetails.ConformOn() and p3Rule() == nil then
+				view.Mutations = sameOrder(ChanceDetails.Mutations, without, with)
+			end
+			view.Shelf = merge(ChanceDetails.ShelfStock(zone, nil), ChanceDetails.ShelfStock(zone, factor))
+		elseif key == "DoubleLuck" then
+			-- Personal = dose × gamepass (OpenLuck.PersonalFactorOf) : sans = la dose seule, avec = la dose × le gamepass.
+			local passNow = valid(base.PassNow)
+			local passBuy = valid(base.PassBuy)
+			local dose = valid(base.Personal) / passNow
+			view.Factor = passBuy
+			without.Personal = dose
+			with.Personal = dose * passBuy
+			without.Pass = nil -- Luck P3 additive : le gamepass est un ×N à part
+			with.Pass = passBuy
+		else
+			local config = ShelfOpen.LuckV2
+			local factor = if type(config) == "table" and type(config.PersonalFactor) == "number" then config.PersonalFactor else 1
+			-- Le gamepass ×2 Luck du joueur reste (Pass avec OddsBoostFix, sinon PassNow) ; seule la dose change.
+			local pass = if base.Pass ~= nil then valid(base.Pass) else valid(base.PassNow)
+			view.Factor = factor
+			without.Personal = pass
+			with.Personal = factor * pass
+			without.Dose = nil -- Luck P3 additive : la dose est un ×N à part
+			with.Dose = factor
+		end
+		base, after = without, with
+	elseif kind == "ServerLuck" then
 		local factor = Monetization.ProductByKey[key].Luck :: number
 		local queue = ChanceDetails.ServerLuckQueue(factor)
 		view.Factor = factor

@@ -129,6 +129,10 @@ local TEXT = {
 	-- Luck P3 additive (validation finale de Cantin, 18/12 nuit) : règle de cumul et somme des ×N de chaque colonne (offer.Sums)
 	Sums = "Luck bonuses add up: ×%s now → ×%s after",
 	SumsActive = "Luck bonuses add up: ×%s now → ×%s after → ×%s when active",
+	-- Cantin 18/12 (Features.OddsWithoutWith : offer.WithoutWith) : colonnes sans / avec le boost de l'offre
+	Without = "WITHOUT",
+	WithBoost = "WITH",
+	SumsWith = "Luck bonuses add up: ×%s without → ×%s with",
 	Weights = { Normal = "Weight: under 250 kg", Huge = "Weight: Huge (250 kg+)", Colossal = "Weight: Colossal (2.5 t+)", Titan = "Weight: Titan (50 t+)", Cosmic = "Weight: Cosmic (100 t+)" },
 }
 local ROUND_NOTE = "RoundNote" -- L-885 : élément facultatif de Clément (hors contrat) ; sinon la mention suit Note
@@ -556,6 +560,9 @@ local function noteOf(offer: any): string
 end
 
 local function columnTitle(offer: any, column: string): string
+	if offer.WithoutWith == true and (column == "Now" or column == "After") then
+		return if column == "Now" then TEXT.Without else TEXT.WithBoost
+	end
 	if column == "Now" then
 		return if offer.Kind == "Crate" then TEXT.Chance else TEXT.Now
 	elseif column == "After" then
@@ -800,7 +807,8 @@ function ChanceView.Refresh()
 		local function x(value: number): string
 			return string.format("%g", math.floor(value * 100 + 0.5) / 100)
 		end
-		sumLine = if sums.Active ~= nil then string.format(TEXT.SumsActive, x(sums.Now), x(sums.After), x(sums.Active)) else string.format(TEXT.Sums, x(sums.Now), x(sums.After))
+		sumLine = if offer.WithoutWith == true then string.format(TEXT.SumsWith, x(sums.Now), x(sums.After))
+			elseif sums.Active ~= nil then string.format(TEXT.SumsActive, x(sums.Now), x(sums.After), x(sums.Active)) else string.format(TEXT.Sums, x(sums.Now), x(sums.After))
 	end
 	local function withPick(text: string): string
 		local full = if sumLine then sumLine .. "\n" .. text else text

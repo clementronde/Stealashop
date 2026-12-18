@@ -8,7 +8,12 @@
 #         caisses, sans bonus, ×3 Luck, Server ×2 / ×8, ×2 Luck, ×2 + ×3 ; vrai tirage après une série = vue ; vues d'achat
 #         ×3 Luck, Server ×2 / ×4 / ×8, ×2 Luck permanent (C1 : vue présente, After = dose × gamepass, déjà possédé, compte
 #         restreint) pour chaque résultat 0/4 à 4/4, défaut 0/4, sans compétence (pas de série) ; texte de la carte ×3 Luck ;
-#   off   OddsConform et …Dev coupés : comme avant (pas de vue ×2 Luck, pas de crochetage dans la vue, ancien texte).
+#   off   OddsConform, OddsWithoutWith et leurs …Dev coupés : comme avant (pas de vue ×2 Luck, pas de crochetage dans la
+#         vue, ancien texte).
+#   ancien OddsWithoutWith et …Dev coupés seuls : vues d'achat « maintenant / après l'achat », comme avant (Cantin 18/12).
+# OddsWithoutWith (Cantin 18/12, « avant la luck et après la luck ») : variante on, colonne Now = le tirage SANS le boost de
+# l'offre (état du joueur sans ce boost), After = AVEC ; section 6 : même chose sur le jeu DEV (Luck P3 additive, vrai
+# Shared/LuckP3), joueur de Cantin (dose ×3, gamepass ×2, Server ×2) : sommes 4 → 7, 5 → 7, 5 → 13.
 # Mutants : mutants.sh.
 #   bash run.sh [racine du dépôt]   VARIANTES="on off" ; VERBOSE=1 : lignes ok
 set -u
@@ -27,17 +32,19 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 total=0
 failed=0
-for v in ${VARIANTES:-on off}; do
+for v in ${VARIANTES:-on ancien off}; do
 	OUT="$TMP/run.$v.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
 		echo "VARIANTE = \"$v\""
 		echo 'SOURCES = {}'
-		for path in shared/Config/*.luau shared/ItemWeight.luau shared/ZoneBoxOdds.luau shared/OpenLuck.luau shared/LuckRecal.luau shared/Lockpick.luau shared/ItemOdds.luau shared/Format.luau shared/BoxZoneTag.luau shared/ChanceDetails.luau shared/ZoneBoxEverywhere.luau server/Services/StoreHeistService.luau server/Services/Reveal/OpenPick.luau; do
+		for path in shared/Config/*.luau shared/ItemWeight.luau shared/ZoneBoxOdds.luau shared/OpenLuck.luau shared/LuckRecal.luau shared/Lockpick.luau shared/ItemOdds.luau shared/Format.luau shared/BoxZoneTag.luau shared/ChanceDetails.luau shared/LuckP3.luau shared/ZoneBoxEverywhere.luau server/Services/StoreHeistService.luau server/Services/Reveal/OpenPick.luau; do
 			for file in $(cd "$SRC" && ls $path 2>/dev/null); do
 				printf 'SOURCES["%s"] = [==========[\n' "$file"
 				if [ "$v" = "off" ] && [ "$file" = "shared/Config/Features.luau" ]; then
-					tr -d '\r' < "$SRC/$file" | sed -E 's/^(\t)(OddsConform|OddsConformDev) = true,/\1\2 = false,/'
+					tr -d '\r' < "$SRC/$file" | sed -E 's/^(\t)(OddsConform|OddsConformDev|OddsWithoutWith|OddsWithoutWithDev) = true,/\1\2 = false,/'
+				elif [ "$v" = "ancien" ] && [ "$file" = "shared/Config/Features.luau" ]; then
+					tr -d '\r' < "$SRC/$file" | sed -E 's/^(\t)(OddsWithoutWith|OddsWithoutWithDev) = true,/\1\2 = false,/'
 				else
 					tr -d '\r' < "$SRC/$file"
 				fi
@@ -46,7 +53,12 @@ for v in ${VARIANTES:-on off}; do
 		done
 		tr -d '\r' < "$ME/tests.luau"
 	} > "$OUT"
-	if [ "$v" = "off" ] && [ "$(grep -cE '^	(OddsConform|OddsConformDev) = false,' "$OUT")" != "2" ]; then
+	if [ "$v" = "off" ] && [ "$(grep -cE '^	(OddsConform|OddsConformDev|OddsWithoutWith|OddsWithoutWithDev) = false,' "$OUT")" != "4" ]; then
+		echo "  $v : interrupteurs pas coupés"
+		failed=$((failed + 1))
+		continue
+	fi
+	if [ "$v" = "ancien" ] && [ "$(grep -cE '^	(OddsWithoutWith|OddsWithoutWithDev) = false,' "$OUT")" != "2" ]; then
 		echo "  $v : interrupteurs pas coupés"
 		failed=$((failed + 1))
 		continue

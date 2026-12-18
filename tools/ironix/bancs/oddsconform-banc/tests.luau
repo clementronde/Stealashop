@@ -96,7 +96,8 @@ FAKES.game = setmetatable({ GameId = 0, PlaceId = 0 }, { __index = function() re
 local ATTR = {}
 FAKES.workspace = { GetAttribute = function(_, k) return ATTR[k] end, GetServerTimeNow = function() return 1000 end }
 
-local ON = VARIANTE == "on"
+local ON = VARIANTE ~= "off" -- OddsConform
+local WW = VARIANTE == "on" -- OddsWithoutWith : Now = sans le boost de l'offre, After = avec
 local shared = tree(false)
 local kids = rawget(shared, "kids")
 node("LuckRecal", shared, SOURCES["shared/LuckRecal.luau"])
@@ -118,6 +119,7 @@ local SkillTree = loadNode(cfg.SkillTree)
 ---------------------------------------------------------------- 0. le terrain
 print(`  0. interrupteurs et règles ({VARIANTE})`)
 check(Features.OddsConform == ON and Features.OddsConformDev == ON, `Features.OddsConform et …Dev = {tostring(ON)}`)
+check(Features.OddsWithoutWith == WW and Features.OddsWithoutWithDev == WW, `Features.OddsWithoutWith et …Dev = {tostring(WW)}`)
 check(ChanceDetails.ConformOn() == ON, `ChanceDetails.ConformOn() = {tostring(ON)}`)
 check(Features.LockpickOnOpen == true and Features.LockpickSkill == true and Features.LuckRecalLockpick == true and LuckRecal.On() == true, "crochetage à l'ouverture, compétence et recalage allumés (le cas à rendre conforme)")
 local OnOpen = loadNode(cfg.Lockpick).OnOpen
@@ -350,8 +352,13 @@ local OFFERS = {
 	{ "ServerLuck8", "luck3", "luck3", nil }, -- After : Server ×8 et dose ×3 (scénario construit plus bas)
 	{ "DoubleLuck", "none", "none", "pass2" },
 	{ "DoubleLuck", "luck3", "luck3", "pass2luck3" },
-	{ "DoubleLuck", "pass2", "pass2", "pass2" }, -- déjà possédé : rien ne change
+	{ "DoubleLuck", "pass2", if WW then "none" else "pass2", "pass2" }, -- déjà possédé : sans / avec (avant : rien ne change)
 	{ "DoubleLuck", "restricted", "none", "none" }, -- compte restreint : le gamepass n'a pas d'effet (PassFactorOf)
+	-- OddsWithoutWith : le boost déjà actif ou possédé est retiré de la colonne Now, tout le reste identique.
+	{ "Luck3", "luck3", if WW then "none" else "luck3", "luck3" },
+	{ "Luck3", "pass2luck3", if WW then "pass2" else "pass2luck3", "pass2luck3" },
+	{ "DoubleLuck", "pass2luck3", if WW then "luck3" else "pass2luck3", "pass2luck3" },
+	{ "Luck3", "server2luck3", if WW then "server2" else "server2luck3", "server2luck3" },
 }
 STATES.server8luck3 = { PersonalLuck = 3, PersonalLuckEndsAt = 5000, ws = { ServerLuck = 8 } }
 OFFERS[5][4] = "server8luck3"
@@ -467,7 +474,10 @@ end
 check(math.abs((SWEEP[1].None or 0) - 85.8) < 0.01 and math.abs((SWEEP[8].None or 0) - 0) < 0.01 and math.abs((SWEEP[8].Rainbow or 0) - 0.2 * 8 / 113.6 * 100) < 0.01,
 	string.format("ordres de grandeur : ×1 aucune %.2f %% (85,8), ×8 aucune %.2f %% (0), Rainbow %.3f %% (1,408)", SWEEP[1].None or 0, SWEEP[8].None or 0, SWEEP[8].Rainbow or 0))
 -- Vues d'achat Server Luck : Now, After, Active.
-for _, case in { { "ServerLuck2", "none", 1, 2, nil }, { "ServerLuck4", "none", 1, 4, nil }, { "ServerLuck8", "none", 1, 8, nil }, { "ServerLuck8", "server2", 2, 8, nil }, { "ServerLuck2", "server4", 4, 4, 2 } } do
+local MUTCASES = if WW
+	then { { "ServerLuck2", "none", 1, 2, nil }, { "ServerLuck4", "none", 1, 4, nil }, { "ServerLuck8", "none", 1, 8, nil }, { "ServerLuck8", "server2", 1, 8, nil }, { "ServerLuck2", "server4", 1, 2, nil }, { "ServerLuck8", "server8", 1, 8, nil } }
+	else { { "ServerLuck2", "none", 1, 2, nil }, { "ServerLuck4", "none", 1, 4, nil }, { "ServerLuck8", "none", 1, 8, nil }, { "ServerLuck8", "server2", 2, 8, nil }, { "ServerLuck2", "server4", 4, 4, 2 } }
+for _, case in MUTCASES do
 	setState(case[2])
 	local view = ChanceDetails.ForOffer(case[1], ChanceDetails.PartsOf(player), 3)
 	if ON then
@@ -490,5 +500,105 @@ end
 setState("none")
 local luckView = ChanceDetails.ForOffer("Luck3", ChanceDetails.PartsOf(player), 3)
 check(luckView ~= nil and luckView.Mutations == nil, "×3 Luck : pas de mutations (la chance perso ne les change pas)")
+if WW then
+	setState("server4")
+	local v = ChanceDetails.ForOffer("ServerLuck2", ChanceDetails.PartsOf(player), 3)
+	check(v ~= nil and v.WithoutWith == true and #v.Columns == 2 and v.Columns[2] == "After" and v.Queue ~= "Active", "Server ×2 pendant un ×4 : colonnes sans / avec seulement (pas d'Active), file toujours dite")
+	local okShelf = v ~= nil and v.Shelf ~= nil
+	for _, row in (v and v.Shelf) or {} do
+		local wantNow, wantAfter = 0, 0
+		for _, line in ChanceDetails.ShelfStock(3, nil) do
+			if line.Id == row.Id then wantNow = line.Percent end
+		end
+		for _, line in ChanceDetails.ShelfStock(3, 2) do
+			if line.Id == row.Id then wantAfter = line.Percent end
+		end
+		okShelf = okShelf and near(row.Now, wantNow) and near(row.After, wantAfter)
+	end
+	check(okShelf, "Server ×2 pendant un ×4 : rayon sans Server Luck puis sous ×2")
+else
+	setState("none")
+	local v = ChanceDetails.ForOffer("Luck3", ChanceDetails.PartsOf(player), 3)
+	check(v ~= nil and v.WithoutWith == nil, "OddsWithoutWith coupé : vue « maintenant / après » (pas de WithoutWith)")
+end
+
+---------------------------------------------------------------- 6. jeu DEV, Luck P3 additive : sans / avec le boost
+print("  6. jeu DEV (Luck P3 additive) : vues ×3 Luck, ×2 Luck, Server ×8 = tirage sans le boost, puis avec")
+if ON then -- coupé (OddsConform) : pas de vue ×2 Luck ni de crochetage dans la vue, voir section 4
+	local dev = tree(true)
+	local devKids = rawget(dev, "kids")
+	node("LuckRecal", dev, SOURCES["shared/LuckRecal.luau"])
+	node("Lockpick", dev, SOURCES["shared/Lockpick.luau"])
+	node("LuckP3", dev, SOURCES["shared/LuckP3.luau"])
+	local D = loadNode(devKids.ChanceDetails)
+	check(D.P3Sum({}) ~= nil, "jeu DEV : Luck P3 allumé (la vue refait le tirage additif)")
+	-- Joueur de Cantin (Play DEV du 18/12) : dose ×3 active, gamepass ×2 possédé, Server ×2 ; et un joueur sans rien.
+	STATES.cantin = { PassDoubleLuck = true, PersonalLuck = 3, PersonalLuckEndsAt = 5000, ws = { ServerLuck = 2 } }
+	STATES.pass2server2 = { PassDoubleLuck = true, ws = { ServerLuck = 2 } }
+	STATES.pass2server8luck3 = { PassDoubleLuck = true, PersonalLuck = 3, PersonalLuckEndsAt = 5000, ws = { ServerLuck = 8 } }
+	-- Sommes attendues écrites à la main : ×N actifs additionnés (×1 sans aucun) ; colonne gauche sans le boost de l'offre.
+	local CASES = {
+		{ "Luck3", "cantin", "pass2server2", "cantin", 4, 7 },
+		{ "DoubleLuck", "cantin", "server2luck3", "cantin", 5, 7 },
+		{ "ServerLuck8", "cantin", "pass2luck3", "pass2server8luck3", 5, 13 },
+		{ "Luck3", "none", "none", "luck3", 1, 3 },
+		{ "DoubleLuck", "none", "none", "pass2", 1, 2 },
+		{ "ServerLuck8", "none", "none", "server8", 1, 8 },
+	}
+	local function rowsOf(zone, box, state, picks)
+		setState(state)
+		local parts = D.PartsOf(player)
+		parts.Picks = picks
+		local out = {}
+		for _, line in D.Box(zone, box, parts).Rarities do
+			out[line.Id] = line.Percent
+		end
+		return out
+	end
+	for _, level in { 0, 1 } do -- 0 : pas de crochetage
+		for _, case in CASES do
+			local key, state, without, with, sumWithout, sumWith = case[1], case[2], case[3], case[4], case[5], case[6]
+			for _, picks in (if level >= 1 then { 0, 4 } else { 0 }) do
+				skillLevel = level
+				local wantPicks = if level >= 1 then picks else nil
+				local okAll, why, differs = true, "", false
+				local sums = nil
+				for zone = 1, 6 do
+					skillLevel = level
+					setState(state)
+					local view = D.ForOffer(key, D.PartsOf(player), zone, picks)
+					if view == nil then
+						okAll, why = false, "aucune vue"
+						break
+					end
+					sums = view.Sums
+					local nowWW = if WW then view.WithoutWith == true else view.WithoutWith == nil
+					if not nowWW then
+						okAll, why = false, "WithoutWith"
+					end
+					for _, entry in view.Boxes do
+						local wantNow = rowsOf(zone, entry.Box, if WW then without else state, wantPicks)
+						local wantAfter = rowsOf(zone, entry.Box, with, wantPicks)
+						local ok1, w1 = sameLines(entry.Rarities, "Now", wantNow)
+						local ok2, w2 = sameLines(entry.Rarities, "After", wantAfter)
+						if not (ok1 and ok2) then
+							okAll, why = false, `zone {zone} {entry.Box} : {w1}{w2}`
+						end
+						for _, row in entry.Rarities do
+							differs = differs or math.abs((row.Now or 0) - (row.After or 0)) > 1e-6
+						end
+					end
+				end
+				local label = `DEV {key}, joueur « {state} », Box Luck {tostring(level)}, crochetage {picks}`
+				check(okAll, `{label} : Now = tirage {if WW then without else state}, After = tirage {with} {why}`)
+				if WW then
+					check(sums ~= nil and sums.Now == sumWithout and sums.After == sumWith and sums.Active == nil, `{label} : sommes ×{sumWithout} → ×{sumWith} ({sums and sums.Now} → {sums and sums.After})`)
+					check(differs, `{label} : gauche ≠ droite`)
+				end
+			end
+		end
+	end
+	skillLevel = nil
+end
 
 print(`{checks} vérification(s), {fails} échec(s)`)
