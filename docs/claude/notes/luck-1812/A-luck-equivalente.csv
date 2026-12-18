@@ -1,0 +1,178 @@
+zone;colis;critere;valeur_reference;luck_fixe_equivalente
+1;Common;revenu moyen;37.4903;1.692
+1;Common;revenu median;2.03048;1.469
+1;Common;revenu P90;22.2397;1.520
+1;Common;revenu P99;699.711;1.614
+1;Common;P(rarete au-dessus du colis);0.834442 %;1.661
+1;Common;P(rarete au-dessus du colis) ET >= 1 t;0.0285429 %;1.943
+1;Common;revenu moyen a 10 kg (rarete seule);1.63762;1.661
+1;Uncommon;revenu moyen;449.51;1.584
+1;Uncommon;revenu median;25.0493;1.473
+1;Uncommon;revenu P90;267.142;1.502
+1;Uncommon;revenu P99;8988.78;1.585
+1;Uncommon;revenu moyen a 10 kg (rarete seule);20.5672;aucune
+1;Rayon (colis au hasard);revenu moyen;49.8509;1.665
+1;Rayon (colis au hasard);revenu median;2.10695;1.469
+1;Rayon (colis au hasard);revenu P90;27.0361;1.523
+1;Rayon (colis au hasard);revenu P99;800.608;1.610
+1;Rayon (colis au hasard);P(meilleure rarete de la zone);3.01894 %;1.661
+1;Rayon (colis au hasard);P(meilleure rarete de la zone) ET >= 1 t;0.0833813 %;1.749
+1;Rayon (colis au hasard);revenu moyen a 10 kg (rarete seule);2.20551;1.661
+2;Common;revenu moyen;336.643;1.735
+2;Common;revenu median;16.8082;1.469
+2;Common;revenu P90;184.792;1.521
+2;Common;revenu P99;5812.67;1.618
+2;Common;P(rarete au-dessus du colis);0.842673 %;1.661
+2;Common;P(rarete au-dessus du colis) ET >= 1 t;0.0288226 %;1.943
+2;Common;revenu moyen a 10 kg (rarete seule);14.366;1.661
+2;Uncommon;revenu moyen;6626.09;1.752
+2;Uncommon;revenu median;262.233;1.490
+2;Uncommon;revenu P90;3087.65;1.524
+2;Uncommon;revenu P99;106727;1.618
+2;Uncommon;P(rarete au-dessus du colis);0.941981 %;1.660
+2;Uncommon;P(rarete au-dessus du colis) ET >= 1 t;0.0321952 %;1.942
+2;Uncommon;revenu moyen a 10 kg (rarete seule);279.768;1.660
+2;Rare;revenu moyen;106184;1.584
+2;Rare;revenu median;5165.03;1.479
+2;Rare;revenu P90;60432.4;1.498
+2;Rare;revenu P99;2.04563e+06;1.582
+2;Rare;revenu moyen a 10 kg (rarete seule);4858.4;aucune
+2;Rayon (colis au hasard);revenu moyen;3166.59;1.692
+2;Rayon (colis au hasard);revenu median;25.2362;1.472
+2;Rayon (colis au hasard);revenu P90;804.847;1.532
+2;Rayon (colis au hasard);revenu P99;23997.1;1.592
+2;Rayon (colis au hasard);P(meilleure rarete de la zone);1.04133 %;1.660
+2;Rayon (colis au hasard);P(meilleure rarete de la zone) ET >= 1 t;0.0283997 %;1.728
+2;Rayon (colis au hasard);revenu moyen a 10 kg (rarete seule);138.314;1.660
+3;Common;revenu moyen;3366.43;1.735
+3;Common;revenu median;168.082;1.469
+3;Common;revenu P90;1847.92;1.521
+3;Common;revenu P99;58126.7;1.618
+3;Common;P(rarete au-dessus du colis);0.842673 %;1.661
+3;Common;P(rarete au-dessus du colis) ET >= 1 t;0.0288226 %;1.943
+3;Common;revenu moyen a 10 kg (rarete seule);143.66;1.661
+3;Uncommon;revenu moyen;66260.9;1.752
+3;Uncommon;revenu median;2622.33;1.490
+3;Uncommon;revenu P90;30876.5;1.524
+3;Uncommon;revenu P99;1.06727e+06;1.618
+3;Uncommon;P(rarete au-dessus du colis);0.941981 %;1.660
+3;Uncommon;P(rarete au-dessus du colis) ET >= 1 t;0.0321952 %;1.942
+3;Uncommon;revenu moyen a 10 kg (rarete seule);2797.68;1.660
+3;Rare;revenu moyen;1.06184e+06;1.584
+3;Rare;revenu median;51650.3;1.479
+3;Rare;revenu P90;604324;1.498
+3;Rare;revenu P99;2.04563e+07;1.582
+3;Rare;revenu moyen a 10 kg (rarete seule);48584;aucune
+3;Rayon (colis au hasard);revenu moyen;65417.2;1.705
+3;Rayon (colis au hasard);revenu median;1079.98;1.501
+3;Rayon (colis au hasard);revenu P90;22338.1;1.525
+3;Rayon (colis au hasard);revenu P99;774578;1.602
+3;Rayon (colis au hasard);P(meilleure rarete de la zone);1.95094 %;1.660
+3;Rayon (colis au hasard);P(meilleure rarete de la zone) ET >= 1 t;0.0546946 %;1.770
+3;Rayon (colis au hasard);revenu moyen a 10 kg (rarete seule);2837.58;1.660
+4;Common;revenu moyen;33908.6;1.738
+4;Common;revenu median;1680.82;1.469
+4;Common;revenu P90;18479.4;1.521
+4;Common;revenu P99;581248;1.618
+4;Common;P(rarete au-dessus du colis);0.842742 %;1.661
+4;Common;P(rarete au-dessus du colis) ET >= 1 t;0.028825 %;1.943
+4;Common;revenu moyen a 10 kg (rarete seule);1444.83;1.661
+4;Uncommon;revenu moyen;703871;1.771
+4;Uncommon;revenu median;26229.2;1.491
+4;Uncommon;revenu P90;308977;1.524
+4;Uncommon;revenu P99;1.07421e+07;1.618
+4;Uncommon;P(rarete au-dessus du colis);0.952648 %;1.660
+4;Uncommon;P(rarete au-dessus du colis) ET >= 1 t;0.0325572 %;1.941
+4;Uncommon;revenu moyen a 10 kg (rarete seule);29368.4;1.660
+4;Rare;revenu moyen;1.40619e+07;1.746
+4;Rare;revenu median;507095;1.496
+4;Rare;revenu P90;6.33788e+06;1.521
+4;Rare;revenu P99;2.24366e+08;1.614
+4;Rare;P(rarete au-dessus du colis);0.86766 %;1.661
+4;Rare;P(rarete au-dessus du colis) ET >= 1 t;0.0296717 %;1.943
+4;Rare;revenu moyen a 10 kg (rarete seule);596301;1.661
+4;Epic;revenu moyen;2.2545e+08;1.584
+4;Epic;revenu median;1.06363e+07;1.479
+4;Epic;revenu P90;1.27818e+08;1.497
+4;Epic;revenu P99;4.30936e+09;1.581
+4;Epic;revenu moyen a 10 kg (rarete seule);1.03154e+07;aucune
+4;Rayon (colis au hasard);revenu moyen;9.57071e+06;1.647
+4;Rayon (colis au hasard);revenu median;13413.2;1.506
+4;Rayon (colis au hasard);revenu P90;1.28749e+06;1.530
+4;Rayon (colis au hasard);revenu P99;6.1702e+07;1.572
+4;Rayon (colis au hasard);P(meilleure rarete de la zone);2.00835 %;1.661
+4;Rayon (colis au hasard);P(meilleure rarete de la zone) ET >= 1 t;0.0523141 %;1.642
+4;Rayon (colis au hasard);revenu moyen a 10 kg (rarete seule);426816;1.661
+5;Uncommon;revenu moyen;9.72318e+06;1.777
+5;Uncommon;revenu median;423010;1.474
+5;Uncommon;revenu P90;4.83599e+06;1.528
+5;Uncommon;revenu P99;1.51764e+08;1.629
+5;Uncommon;P(rarete au-dessus du colis);1.28657 %;1.657
+5;Uncommon;P(rarete au-dessus du colis) ET >= 1 t;0.0438595 %;1.937
+5;Uncommon;revenu moyen a 10 kg (rarete seule);403575;1.657
+5;Rare;revenu moyen;1.76746e+08;1.772
+5;Rare;revenu median;6.57186e+06;1.491
+5;Rare;revenu P90;7.74914e+07;1.524
+5;Rare;revenu P99;2.69346e+09;1.618
+5;Rare;P(rarete au-dessus du colis);0.966996 %;1.660
+5;Rare;P(rarete au-dessus du colis) ET >= 1 t;0.033044 %;1.941
+5;Rare;revenu moyen a 10 kg (rarete seule);7.37002e+06;1.660
+5;Epic;revenu moyen;3.54138e+09;1.746
+5;Epic;revenu median;1.28709e+08;1.496
+5;Epic;revenu P90;1.5999e+09;1.521
+5;Epic;revenu P99;5.66486e+10;1.614
+5;Epic;P(rarete au-dessus du colis);0.875079 %;1.661
+5;Epic;P(rarete au-dessus du colis) ET >= 1 t;0.0299237 %;1.943
+5;Epic;revenu moyen a 10 kg (rarete seule);1.50166e+08;1.661
+5;Legendary;revenu moyen;5.58289e+10;1.584
+5;Legendary;revenu median;2.60181e+09;1.479
+5;Legendary;revenu P90;3.15732e+10;1.497
+5;Legendary;revenu P99;1.06182e+12;1.581
+5;Legendary;revenu moyen a 10 kg (rarete seule);2.55443e+09;aucune
+5;Rayon (colis au hasard);revenu moyen;2.37694e+09;1.648
+5;Rayon (colis au hasard);revenu median;3.35937e+06;1.510
+5;Rayon (colis au hasard);revenu P90;3.20856e+08;1.532
+5;Rayon (colis au hasard);revenu P99;1.5337e+10;1.573
+5;Rayon (colis au hasard);P(meilleure rarete de la zone);1.99016 %;1.661
+5;Rayon (colis au hasard);P(meilleure rarete de la zone) ET >= 1 t;0.0518535 %;1.642
+5;Rayon (colis au hasard);revenu moyen a 10 kg (rarete seule);1.05979e+08;1.661
+6;Rare;revenu moyen;2.44509e+09;1.779
+6;Rare;revenu median;1.05781e+08;1.474
+6;Rare;revenu P90;1.21118e+09;1.528
+6;Rare;revenu P99;3.80014e+10;1.630
+6;Rare;P(rarete au-dessus du colis);1.30447 %;1.656
+6;Rare;P(rarete au-dessus du colis) ET >= 1 t;0.0444637 %;1.937
+6;Rare;revenu moyen a 10 kg (rarete seule);1.01381e+08;1.656
+6;Epic;revenu moyen;4.49784e+10;1.775
+6;Epic;revenu median;1.66295e+09;1.490
+6;Epic;revenu P90;1.95607e+10;1.524
+6;Epic;revenu P99;6.78867e+11;1.619
+6;Epic;P(rarete au-dessus du colis);0.974404 %;1.660
+6;Epic;P(rarete au-dessus du colis) ET >= 1 t;0.0332953 %;1.941
+6;Epic;revenu moyen a 10 kg (rarete seule);1.87148e+09;1.660
+6;Legendary;revenu moyen;9.52482e+11;1.771
+6;Legendary;revenu median;3.15755e+10;1.497
+6;Legendary;revenu P90;3.96268e+11;1.521
+6;Legendary;revenu P99;1.41634e+13;1.615
+6;Legendary;P(rarete au-dessus du colis);0.891509 %;1.661
+6;Legendary;P(rarete au-dessus du colis) ET >= 1 t;0.0304818 %;1.942
+6;Legendary;revenu moyen a 10 kg (rarete seule);3.97367e+10;1.661
+6;Mythic;revenu moyen;1.99852e+13;1.755
+6;Mythic;revenu median;6.73404e+11;1.498
+6;Mythic;revenu P90;8.696e+12;1.520
+6;Mythic;revenu P99;3.09778e+14;1.614
+6;Mythic;P(rarete au-dessus du colis);0.842308 %;1.661
+6;Mythic;P(rarete au-dessus du colis) ET >= 1 t;0.0288102 %;1.943
+6;Mythic;revenu moyen a 10 kg (rarete seule);8.42678e+11;1.661
+6;Secret;revenu moyen;3.43419e+14;1.584
+6;Secret;revenu median;1.55457e+13;1.480
+6;Secret;revenu P90;1.92589e+14;1.496
+6;Secret;revenu P99;6.48969e+15;1.580
+6;Secret;revenu moyen a 10 kg (rarete seule);1.5713e+13;aucune
+6;Rayon (colis au hasard);revenu moyen;4.86634e+11;1.718
+6;Rayon (colis au hasard);revenu median;8.40686e+08;1.510
+6;Rayon (colis au hasard);revenu P90;7.07049e+10;1.531
+6;Rayon (colis au hasard);revenu P99;2.31306e+12;1.583
+6;Rayon (colis au hasard);P(meilleure rarete de la zone);0.0344945 %;1.661
+6;Rayon (colis au hasard);P(meilleure rarete de la zone) ET >= 1 t;0.000922912 %;1.695
+6;Rayon (colis au hasard);revenu moyen a 10 kg (rarete seule);2.0961e+10;1.661

@@ -1,0 +1,10 @@
+effet;multiplicateur_revenu;reference_pct;server_x2_pct;server_x4_pct;server_x8_pct
+None;1;85.800;71.600;43.200;0.000
+Shiny;1.5;6.000;12.000;24.000;42.254
+Gold;2;3.000;6.000;12.000;21.127
+Neon;2.5;2.000;4.000;8.000;14.085
+Diamond;3;1.500;3.000;6.000;10.563
+Glitch;4;1.000;2.000;4.000;7.043
+Hacked;6;0.500;1.000;2.000;3.521
+Rainbow;10;0.200;0.400;0.800;1.409
+multiplicateur moyen;;1.1930;1.3860;1.7720;2.3592
