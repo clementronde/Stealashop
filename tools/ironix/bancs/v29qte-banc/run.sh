@@ -49,7 +49,12 @@ same() { [ -f "$1" ] && [ -f "$2" ] && [ "$(sha "$1")" = "$(sha "$2")" ]; }
 for PASS in $PASSES; do
 	if [ "$PASS" = "identique" ]; then
 		before=$failed
-		for f in Rendu PartitionArcade CadranPC Sons; do
+		# L-953 V29-Selection (18/12) : Rendu et PartitionArcade de V29-QTE gardés dans V29Qte (UnboxV29Selection coupé), CadranPC
+		# et Sons toujours dans V29.
+		for f in Rendu PartitionArcade; do
+			if same "$GAME/V29Qte/$f.luau" "$QTE/$f.luau"; then ok "V29Qte/$f.luau du jeu identique à celui de V29-QTE"; else ko "V29Qte/$f.luau du jeu identique à celui de V29-QTE"; fi
+		done
+		for f in CadranPC Sons; do
 			if same "$GAME/V29/$f.luau" "$QTE/$f.luau"; then ok "V29/$f.luau du jeu identique à celui de V29-QTE"; else ko "V29/$f.luau du jeu identique à celui de V29-QTE"; fi
 		done
 		n=$(find "$GAME/V29" -type f | wc -l)
@@ -61,7 +66,8 @@ for PASS in $PASSES; do
 		n=$(find "$GAME/V29Avant" -type f | wc -l)
 		if [ "$n" = "3" ] && [ -f "$GAME/V29Avant/.luaurc" ]; then ok "dossier V29Avant : Rendu, PartitionArcade et .luaurc seulement"; else ko "dossier V29Avant : trois fichiers attendus ($n)"; fi
 		if same "$OLD/Sons.luau" "$QTE/Sons.luau"; then ok "Sons.luau du lot D = celui de V29-QTE (25 URI gardées)"; else ko "Sons.luau du lot D = celui de V29-QTE"; fi
-		if [ ! -e "$GAME/V29Qte" ]; then ok "aucun dossier V29Qte (un seul candidat, dans V29)"; else ko "dossier V29Qte encore présent"; fi
+		n=$(find "$GAME/V29Qte" -type f 2>/dev/null | wc -l)
+		if [ "$n" = "3" ] && [ -f "$GAME/V29Qte/.luaurc" ]; then ok "dossier V29Qte : Rendu, PartitionArcade et .luaurc seulement"; else ko "dossier V29Qte : trois fichiers attendus ($n)"; fi
 		F="$SRC/shared/Config/Features.luau"
 		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29Qte = true," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29QteDev = true,"; then ok "Config/Features : UnboxV29Qte = true (PROD aussi, 18/12) et UnboxV29QteDev = true"; else ko "Config/Features : UnboxV29Qte = false et UnboxV29QteDev = true"; fi
 		echo "  identique : $total vérification(s), $((failed - before)) échec(s)"
@@ -72,6 +78,9 @@ for PASS in $PASSES; do
 	cp -r "$SRC/client/Controllers/ShelfOpen" "$COPY/client/Controllers/ShelfOpen"
 	cp "$SRC/client/Controllers/RevealController.luau" "$SRC/client/Controllers/LockpickController.luau" "$COPY/client/Controllers/"
 	CF="$COPY/shared/Config/Features.luau"
+	# L-953 V29-Selection (18/12) : ce banc garde le V29-QTE (dossier V29Qte) : UnboxV29Selection coupé dans chaque copie.
+	perl -pi -e 's/^(\t)UnboxV29Selection(Dev)? = true,/${1}UnboxV29Selection${2} = false,/' "$CF"
+	if ! tr -d '\r' < "$CF" | grep -qE "^	UnboxV29SelectionDev = false,"; then echo "  $PASS : UnboxV29SelectionDev pas coupé dans la copie"; failed=$((failed + 1)); continue; fi
 	if [ "$PASS" = "off" ]; then
 		perl -pi -e 's/^(\t)UnboxV29Qte(Dev)? = true,/${1}UnboxV29Qte${2} = false,/' "$CF"
 		if ! tr -d '\r' < "$CF" | grep -qE "^	UnboxV29QteDev = false,"; then echo "  $PASS : UnboxV29QteDev pas coupé dans la copie"; failed=$((failed + 1)); continue; fi

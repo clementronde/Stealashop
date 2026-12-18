@@ -2758,14 +2758,24 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 		return
 	end
 	local base = CFrame.lookAt(point, point + aisle)
+	-- Cantin 18/12 (Features.UnboxV29Everywhere) : sans côté dégagé, le film V29 seul, posé devant l'ouvreur (Unbox.Place).
+	local v29Only = false
 	if loose then
 		local first = plan.Steps[1]
 		local okSpot, spot = pcall(Everywhere.Spot, point, aisle, Everywhere.Height(if first then first.Rarity else ""))
 		if not okSpot or typeof(spot) ~= "CFrame" then
-			sayOnce("v22:spot", "cinématique v22b sans magasin : aucun côté dégagé pour la caméra du film, l'ouverture d'aujourd'hui")
-			return
+			local okAll, all = false, false
+			if CinemaV29Scene ~= nil then
+				okAll, all = pcall(CinemaV29Scene.EverywhereEnabled)
+			end
+			if not okAll or all ~= true then
+				sayOnce("v22:spot", "cinématique v22b sans magasin : aucun côté dégagé pour la caméra du film, l'ouverture d'aujourd'hui")
+				return
+			end
+			v29Only = true
+		else
+			base = spot
 		end
-		base = spot
 	end
 	local handed = scene.handed
 	if handed and typeof(handed.pickBase) == "CFrame" then
@@ -2806,6 +2816,10 @@ local function beginV22(scene: Scene, slotFrame: CFrame, aisleDir: Vector3)
 	end
 	if options == nil and scene.direct then
 		return -- L-953 suite : film V29 du tuto impossible : le défilement direct du tuto, comme avant
+	end
+	if options == nil and v29Only then
+		sayOnce("v22:spot", "cinématique v22b sans magasin : aucun côté dégagé pour la caméra du film, l'ouverture d'aujourd'hui")
+		return -- UnboxV29Everywhere : pas de côté dégagé pour la v22b, film V29 impossible : l'ouverture d'aujourd'hui
 	end
 	if options == nil then
 		okOptions, options, why = pcall(CinemaV22Scene.Options, {
@@ -3363,6 +3377,26 @@ local function unwatchStore(inst: Instance)
 	end
 end
 
+-- L-953 V29-Selection (Raccord.md, point 1 ; Features.UnboxV29Selection, lu par CinemaV29Scene.Target) : l'invite
+-- « Open » d'un colis de rayon (HeistController : GrabPrompt sur l'Attachment ShelfSlot_xx de son magasin NPCStore)
+-- s'affiche : son colis (tag ShelfBox, attribut Slot) est préparé hors champ pour le film. Autres invites : rien.
+local SHELF_PROMPT_NAME = "GrabPrompt" -- HeistController.PROMPT_NAME (même nom là-bas)
+local function shelfOfPrompt(prompt: Instance): (Instance?, number?)
+	local slot = prompt.Parent
+	if prompt.Name ~= SHELF_PROMPT_NAME or slot == nil or not slot:IsA("Attachment") then
+		return nil, nil
+	end
+	local store: Instance? = slot.Parent
+	while store ~= nil and not CollectionService:HasTag(store, STORE_TAG) do
+		store = store.Parent
+	end
+	if store == nil or not store:IsA("Model") then
+		return nil, nil
+	end
+	local zone = store:GetAttribute("Zone")
+	return taggedIn(SHELF_BOX_TAG, store :: Model, slot.Name, ""), if type(zone) == "number" then zone else nil
+end
+
 function RevealController.Start()
 	local ok, loaded = pcall(function()
 		return require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
@@ -3403,6 +3437,23 @@ function RevealController.Start()
 	end
 	CollectionService:GetInstanceAddedSignal(STORE_TAG):Connect(watchStore)
 	CollectionService:GetInstanceRemovedSignal(STORE_TAG):Connect(unwatchStore)
+	-- L-953 V29-Selection : colis du rayon préparé dès que son invite s'affiche (CinemaV29Scene.Target).
+	if CinemaV29Scene ~= nil then
+		pcall(function()
+			local prompts = game:GetService("ProximityPromptService")
+			prompts.PromptShown:Connect(function(prompt: ProximityPrompt)
+				local shelf, zone = shelfOfPrompt(prompt)
+				if shelf ~= nil then
+					pcall(CinemaV29Scene.Target, shelf, zone, fxFolder())
+				end
+			end)
+			prompts.PromptHidden:Connect(function(prompt: ProximityPrompt)
+				if prompt.Name == SHELF_PROMPT_NAME then
+					pcall(CinemaV29Scene.Untarget)
+				end
+			end)
+		end)
+	end
 	RunService.RenderStepped:Connect(step)
 end
 

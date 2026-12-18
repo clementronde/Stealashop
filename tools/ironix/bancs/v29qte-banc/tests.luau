@@ -102,9 +102,14 @@ local controllers = folder(folder(folder(StarterPlayer, "StarterPlayerScripts"),
 local shelfOpen = folder(controllers, "ShelfOpen")
 local sceneModule = moduleScript(shelfOpen, "CinemaV29Scene", "client/Controllers/ShelfOpen/CinemaV29Scene.luau")
 local v29Folder = folder(shelfOpen, "V29")
-local qteFolder = v29Folder -- candidat V29-QTE (Rendu, PartitionArcade, CadranPC, Sons)
 for _, name in { "Rendu", "PartitionArcade", "Sons", "CadranPC" } do
 	moduleScript(v29Folder, name, `client/Controllers/ShelfOpen/V29/{name}.luau`)
+end
+-- L-953 V29-Selection (18/12) : le candidat V29-QTE (Rendu, PartitionArcade) gardé dans V29Qte, UnboxV29Selection coupé
+-- par run.sh dans chaque copie ; CadranPC et Sons restent dans V29.
+local qteFolder = folder(shelfOpen, "V29Qte")
+for _, name in { "Rendu", "PartitionArcade" } do
+	moduleScript(qteFolder, name, `client/Controllers/ShelfOpen/V29Qte/{name}.luau`)
 end
 local avantFolder = folder(shelfOpen, "V29Avant") -- le film d'avant (UnboxV29Qte coupé)
 for _, name in { "Rendu", "PartitionArcade" } do

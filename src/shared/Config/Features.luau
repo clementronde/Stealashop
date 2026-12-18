@@ -4625,6 +4625,22 @@ local Features = {
 	-- Guard/SafeReturn, GuardService._SafeReturnMark / _SafeReturnStep / _SafeReturnFade. false = comme avant.
 	GuardSafeReturnFade = true,
 	GuardSafeReturnFadeDev = true,
+	-- L-953 (Clément 18/12, tools/clement/ouverture-v29-f27/V29-Selection/Raccord.md, remplace V29-Chute) : le candidat
+	-- V29-Selection, lu avec UnboxV29 et UnboxV29Qte au début de chaque ouverture (ShelfOpen/V29 : Rendu et PartitionArcade
+	-- de Clément importés tels quels). Une seule chute dès la sélection du colis : la caisse part du vrai colis du rayon
+	-- (Rendu.capture), se dégage, tombe et reste au sol pendant le crochetage (QTE) ; le film qui suit part de la caisse au
+	-- sol (Grounded, même à zéro réussite) ; sans crochetage (tuto) la chute directe de 0,32 s depuis le rayon ; clone du
+	-- colis préparé hors champ dès que l'invite du rayon s'affiche (Rendu.prime) ; couvercle à 0,414 s. Tirage, QTE, sons,
+	-- casse et grâce du vigile inchangés. false = le V29-QTE d'avant (dossier ShelfOpen/V29Qte), exactement.
+	UnboxV29Selection = true,
+	UnboxV29SelectionDev = true,
+	-- Cantin 18/12 (« pour l'exclusive crate, l'animation n'est toujours pas la bonne ») : le film V29 sur toutes les
+	-- ouvertures chez l'ouvreur sauf camions, fourgon et Fortune Vault (qui n'en ont pas) : la caisse exclusive (lots ×1, ×3,
+	-- ×10) prend le film avec l'Index de ses objets (Monetization.Crate, cote de chaque case) ; une ouverture sans magasin
+	-- (caisse, colis offerts, roue) sans côté dégagé pour la caméra de la v22b prend quand même le film V29, posé devant
+	-- l'ouvreur (Unbox.Place). Lu à chaque ouverture, avec UnboxV29. false = comme avant (caisse : l'ouverture d'avant).
+	UnboxV29Everywhere = true,
+	UnboxV29EverywhereDev = true,
 }
 
 export type Features = typeof(Features)

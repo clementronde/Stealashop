@@ -45,6 +45,14 @@
 -- et du film, l'image montrée glisse en 0,35 s de la caméra du joueur vers celle du film (pas après un crochetage : même
 -- plan) ; à la fin normale du film, retour en fondu vers la caméra du jeu (state.easeOut) ; murs entre la caméra et le
 -- colis ou l'objet cachés en local, rendus à la fin, à l'annulation ou à la fin du retour. Le film avance à son heure.
+-- L-953 V29-Selection (Clément 18/12, tools/clement/ouverture-v29-f27/V29-Selection/Raccord.md ; Features.UnboxV29Selection
+-- / UnboxV29SelectionDev, lu avec UnboxV29 et UnboxV29Qte ; dossier V29 = Rendu et PartitionArcade du candidat, tels quels ;
+-- coupé : le V29-QTE d'avant, dossier V29Qte) : Target, à l'affichage de l'invite d'un colis de rayon, prépare le clone du
+-- colis hors champ (Rendu.prime : un seul ticket, celui de la cible courante, renouvelé avant ses 12 s) ; PickStart et
+-- Options (sans crochetage) lui passent PickFrom (Rendu.capture du vrai colis du rayon, avant qu'il soit caché) et le
+-- ticket, une seule fois ; après un crochetage, Grounded (la caisse est déjà au sol, même à zéro réussite).
+-- Cantin 18/12 (Features.UnboxV29Everywhere / UnboxV29EverywhereDev, lu avec UnboxV29) : un objet de la caisse exclusive
+-- prend le film avec l'Index des objets de la caisse (Monetization.Crate, cote de chaque case comme le serveur).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -67,9 +75,10 @@ local Film = require(Shared:WaitForChild("StoreSmash"):WaitForChild("Film")) :: 
 local Lockpick = require(Shared:WaitForChild("Lockpick")) :: any
 local LockpickSettings = require(Config:WaitForChild("Lockpick")) :: any
 
--- Les fichiers de Clément (dossier voisin V29 : son candidat V29-QTE du 17/12, Rendu et PartitionArcade remplacés ensemble,
--- CadranPC, Sons gardé ; L-953 suite QTE coupé : V29Avant, le Rendu et la PartitionArcade du lot D) ; absents ou en erreur :
--- nil, pas de film V29. Shared/StoreSmash/Film lit V29/Rendu.
+-- Les fichiers de Clément (dossier voisin V29 : son candidat V29-Selection du 18/12, Rendu et PartitionArcade remplacés
+-- ensemble, CadranPC et Sons gardés ; V29-Selection coupé : V29Qte, le Rendu et la PartitionArcade du V29-QTE du 17/12 ;
+-- L-953 suite QTE coupé : V29Avant, ceux du lot D) ; absents ou en erreur : nil, pas de film V29. Shared/StoreSmash/Film
+-- lit V29/Rendu (chronologie de la masse et de la taille, la même dans V29-QTE et V29-Selection).
 local function film(name: string, folderName: string?): any
 	local folder = script.Parent:FindFirstChild(folderName or "V29")
 	local module = if folder then folder:FindFirstChild(name) else nil
@@ -142,6 +151,23 @@ end
 -- petite et à droite au clavier (CadranPC, LockpickController). Coupé : le V29 d'avant (dossier V29Avant), exactement.
 function CinemaV29Scene.QteEnabled(): boolean
 	return featureOn("UnboxV29") and featureOn("UnboxV29Qte")
+end
+
+-- L-953 V29-Selection (Features.UnboxV29Selection / UnboxV29SelectionDev, lu avec UnboxV29 et UnboxV29Qte) : dossier V29
+-- (candidat V29-Selection) ; coupé : dossier V29Qte (le V29-QTE d'avant), exactement.
+function CinemaV29Scene.SelectionEnabled(): boolean
+	return CinemaV29Scene.QteEnabled() and featureOn("UnboxV29Selection")
+end
+
+-- Cantin 18/12 (Features.UnboxV29Everywhere / UnboxV29EverywhereDev, lu avec UnboxV29) : caisse exclusive dans le film,
+-- ouvertures sans magasin sans côté dégagé pour la v22b quand même au film V29.
+function CinemaV29Scene.EverywhereEnabled(): boolean
+	return featureOn("UnboxV29") and featureOn("UnboxV29Everywhere")
+end
+
+-- Dossier des fichiers de Clément pour un film ou un crochetage : V29 (Selection), V29Qte (QTE d'avant) ou V29Avant.
+local function folderFor(qte: boolean, selection: boolean): string
+	return if not qte then "V29Avant" elseif selection then "V29" else "V29Qte"
 end
 
 -- Cantin 18/12 (Features.FilmEaseWalls / FilmEaseWallsDev, lu au départ de chaque crochetage et de chaque film) : fondus
@@ -316,10 +342,163 @@ function CinemaV29Scene.Index(models: Instance, winner: any): { any }?
 	return Film.Pool(models, winner)
 end
 
+-- Cantin 18/12 (UnboxV29Everywhere) : l'Index de la caisse exclusive, même forme que Film.Pool : ses objets
+-- (Monetization.Crate.Items) avec un modèle, cote de chaque case comme le serveur (MonetizationService.crateOdds :
+-- Formulas.UnboxOdds de sa chance sur le total), triés par cote croissante puis identifiant ; nil si le gagnant n'y
+-- est pas une fois.
+function CinemaV29Scene.CrateIndex(models: Instance, winner: any): { any }?
+	local ok, crate, formulas = pcall(function(): (any, any)
+		return (require(Config:WaitForChild("Monetization")) :: any).Crate, require(Config:WaitForChild("Formulas")) :: any
+	end)
+	if not ok or type(crate) ~= "table" or type(crate.Items) ~= "table" or type(crate.Odds) ~= "table" then
+		return nil
+	end
+	local total = 0
+	for index in crate.Items do
+		local odds = crate.Odds[index]
+		if type(odds) == "number" and odds > 0 and odds < math.huge then
+			total += odds
+		end
+	end
+	local pool: { any } = {}
+	local found = 0
+	for index, id in crate.Items do
+		local item = Items.ById[id]
+		local chance = crate.Odds[index]
+		if item ~= nil and item.Exclusive and type(chance) == "number" and chance > 0 and chance < math.huge and total > 0 then
+			local okOdds, odds = pcall(formulas.UnboxOdds, chance / total)
+			local model = models:FindFirstChild(item.Asset, true)
+			if okOdds and type(odds) == "number" and odds > 0 and model ~= nil and model:IsA("Model") then
+				table.insert(pool, { Id = item.Id, DisplayName = item.DisplayName, Rarity = item.Rarity, Odds = odds, Model = model })
+				if item.Id == winner.Id then
+					found += 1
+				end
+			end
+		end
+	end
+	if found ~= 1 then
+		return nil
+	end
+	table.sort(pool, function(a: any, b: any): boolean
+		if a.Odds == b.Odds then
+			return a.Id < b.Id
+		end
+		return a.Odds < b.Odds
+	end)
+	return pool
+end
+
+-- L-953 V29-Selection : clone du colis préparé hors champ (Rendu.prime) ---------------------------------------------
+
+-- Un seul ticket : celui de la cible courante (le colis du rayon dont l'invite s'affiche). Renouvelé avant ses 12 s
+-- tant que l'invite reste affichée ; fermé au changement de cible ; passé une seule fois (crochetage, ou film sans
+-- crochetage), puis oublié ici (le film le consomme, sinon il se nettoie seul au bout de 12 s).
+CinemaV29Scene.PrimeRenew = 10
+local preloaded: { [number]: boolean } = {} -- zones dont les modèles sont déjà chargés (une fois par zone)
+local ticket: any = nil
+local ticketShelf: Instance? = nil
+local ticketShown = false
+local ticketSerial = 0
+local ticketAt = 0
+
+local function dropTicket()
+	local old = ticket
+	ticket = nil
+	ticketShelf = nil
+	if old ~= nil and type(old.close) == "function" then
+		pcall(old.close)
+	end
+end
+
+-- Le ticket préparé pour le modèle catalogue `box`, une seule fois ; nil : aucun (le film clone le colis, comme avant).
+local function takeTicket(box: Instance?): any
+	local current = ticket
+	if current == nil or box == nil or current.source ~= box or current.model == nil or current.model.Parent == nil then
+		return nil
+	end
+	ticket = nil
+	ticketShelf = nil
+	return current
+end
+
+-- Modèles des objets de la zone `zone` (ceux que le film peut montrer), une fois par zone ; {} ensuite.
+local function zoneModels(zone: number?): { Instance }
+	local list: { Instance } = {}
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local models = if assets then assets:FindFirstChild("Items") else nil
+	if type(zone) == "number" and models ~= nil and not preloaded[zone] then
+		preloaded[zone] = true
+		for _, item in Items.List do
+			if item.Zone == zone and inDraw(item) then
+				local model = models:FindFirstChild(item.Asset, true)
+				if model ~= nil then
+					table.insert(list, model)
+				end
+			end
+		end
+	end
+	return list
+end
+
+-- L'invite du colis de rayon `shelf` (vrai modèle du rayon, attributs BoxRarity et BoxModelZone) s'affiche : son modèle
+-- de zone (BoxModel.Pick, comme PickStart) cloné hors champ sous le sol dans `folder` (dossier local qui vit jusqu'à la
+-- prise en charge), modèles de la zone `zone` chargés une fois. Même cible encore préparée : rien. Interrupteur coupé : rien.
+function CinemaV29Scene.Target(shelf: Instance, zone: number?, folder: Instance)
+	if not CinemaV29Scene.SelectionEnabled() then
+		return
+	end
+	ticketShown = true
+	local current = ticket
+	if shelf == ticketShelf and current ~= nil and current.model ~= nil and os.clock() - ticketAt < CinemaV29Scene.PrimeRenew then
+		return
+	end
+	dropTicket()
+	local Rendu = film("Rendu", "V29")
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local boxes = if assets then assets:FindFirstChild("Boxes") else nil
+	if Rendu == nil or type(Rendu.prime) ~= "function" or boxes == nil or not shelf:IsA("Model") then
+		return
+	end
+	local okPick, picked = pcall(BoxModel.Pick, boxes, shelf:GetAttribute(BoxModel.ZoneAttribute), shelf:GetAttribute("BoxRarity"))
+	if not okPick or typeof(picked) ~= "Instance" or not (picked :: Instance):IsA("Model") then
+		return
+	end
+	warm(film("Sons"))
+	local entries: { any } = {}
+	for _, model in zoneModels(zone) do
+		table.insert(entries, { Model = model })
+	end
+	local okPrime, made = pcall(Rendu.prime, game:GetService("ContentProvider"), picked, entries, {
+		parent = folder,
+		position = (shelf :: Model):GetPivot().Position,
+	})
+	if not okPrime or type(made) ~= "table" then
+		return
+	end
+	ticket = made
+	ticketShelf = shelf
+	ticketAt = os.clock()
+	ticketSerial += 1
+	local serial = ticketSerial
+	task.delay(CinemaV29Scene.PrimeRenew, function()
+		-- Toujours la même cible, invite encore affichée et ticket pas encore passé : renouvelé avant ses 12 s.
+		if ticketSerial == serial and ticket == made and ticketShown then
+			dropTicket()
+			CinemaV29Scene.Target(shelf, zone, folder)
+		end
+	end)
+end
+
+-- L'invite s'est cachée (joueur parti, roue du crochetage) : plus de renouvellement ; le ticket finit ses 12 s.
+function CinemaV29Scene.Untarget()
+	ticketShown = false
+end
+
 -- Ce qu'il faut pour une lecture de ce résultat (film préparé, pas encore lancé), ou nil et la raison (la v22b).
 function CinemaV29Scene.Options(input: Input): (any?, string?)
 	local qte = if input.Qte ~= nil then input.Qte == true else CinemaV29Scene.QteEnabled()
-	local folderName = if qte then "V29" else "V29Avant"
+	local selection = qte and CinemaV29Scene.SelectionEnabled()
+	local folderName = folderFor(qte, selection)
 	local Rendu, Arcade, Sons = film("Rendu", folderName), film("PartitionArcade", folderName), film("Sons")
 	if Rendu == nil or Arcade == nil or Sons == nil or type(Rendu.play) ~= "function" then
 		return nil, "film V29 absent"
@@ -340,7 +519,9 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 	if item == nil then
 		return nil, "objet inconnu"
 	end
-	if not inDraw(item) then
+	-- Cantin 18/12 (UnboxV29Everywhere) : un objet de la caisse exclusive passe, avec l'Index de la caisse.
+	local crateItem = item.Exclusive == true and CinemaV29Scene.EverywhereEnabled()
+	if not inDraw(item) and not crateItem then
 		return nil, "objet hors tirage"
 	end
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -349,7 +530,7 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 	if models == nil or boxes == nil then
 		return nil, "assets absents"
 	end
-	local index = CinemaV29Scene.Index(models, item)
+	local index: { any }? = if crateItem then CinemaV29Scene.CrateIndex(models, item) else CinemaV29Scene.Index(models, item)
 	if index == nil then
 		return nil, "objet sans modèle ou sans cote"
 	end
@@ -401,6 +582,19 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		-- L-953 suite QTE : taille du colis à la sortie du crochetage (le film la reprend et la borne) ; sans crochetage : 1.
 		PickScale = if qte then (if type(input.PickScale) == "number" then input.PickScale else 1) else nil,
 	}
+	-- L-953 V29-Selection (Raccord.md, point 3) : après un crochetage, la caisse est déjà au sol (Grounded, même à zéro
+	-- réussite) ; sans crochetage (tuto, ouvertures sans magasin), la chute directe part du vrai colis du rayon (PickFrom,
+	-- lu avant qu'il soit caché ; absent : au-dessus du sol) avec le clone préparé (ticket passé une seule fois).
+	if selection then
+		local fields: any = result
+		local handed = qte and input.Crate ~= nil
+		fields.Grounded = handed
+		if not handed then
+			local okFrom, from = pcall(Rendu.capture, input.ShelfBox)
+			fields.PickFrom = if okFrom then from else nil
+			fields.Warm = takeTicket(box)
+		end
+	end
 	-- Sons : une voix par repère, au gain de la partition × le réglage du joueur ; retirées à la fin de la lecture.
 	local voices: Instance? = nil
 	local function onCue(name: string, gain: number)
@@ -571,8 +765,8 @@ end
 -- Crochetage V29 (L-953 suite QTE) ------------------------------------------------------------------------------------
 
 -- Modèles des objets de la zone `zone` (ceux que le film peut montrer) et le colis, chargés pendant le crochetage sans
--- attendre (Raccord.md : sans eux, la première copie du tricorne s'est montrée blanche). Une fois par zone.
-local preloaded: { [number]: boolean } = {}
+-- attendre (Raccord.md : sans eux, la première copie du tricorne s'est montrée blanche). Une fois par zone (zones déjà
+-- chargées par Target comprises).
 local function preload(zone: number?, box: Instance)
 	local list: { Instance } = { box }
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -636,7 +830,8 @@ export type PickState = {
 -- Le crochetage V29 de l'ouvreur : Rendu.pick de Clément, première image tout de suite puis une à chaque RenderStepped
 -- (temps écoulé depuis le départ, dernière paire confirmée). nil et la raison : la scène de crochetage d'aujourd'hui.
 function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
-	local Rendu = film("Rendu", "V29")
+	local selection = CinemaV29Scene.SelectionEnabled()
+	local Rendu = film("Rendu", folderFor(true, selection))
 	if Rendu == nil or type(Rendu.pick) ~= "function" then
 		return nil, "crochetage V29 absent"
 	end
@@ -661,7 +856,15 @@ function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
 	warm(film("Sons"))
 	preload(input.Zone, box :: Instance)
 	local view = { parent = input.Folder, gui = gui, camera = camera, colors = colors, short = Lockpick.Short }
-	local okSession, made = pcall(Rendu.pick, view, { ShelfBox = box, Base = input.Base }, input.Reduced == true)
+	local pickInput: any = { ShelfBox = box, Base = input.Base }
+	if selection then
+		-- L-953 V29-Selection (Raccord.md, point 2) : départ sur le vrai colis du rayon (lu avant qu'il soit caché), clone
+		-- préparé à l'affichage de l'invite (Target) ; absent : le film clone le colis, comme avant.
+		local okFrom, from = pcall(Rendu.capture, input.ShelfBox)
+		pickInput.PickFrom = if okFrom then from else nil
+		pickInput.Warm = takeTicket(box)
+	end
+	local okSession, made = pcall(Rendu.pick, view, pickInput, input.Reduced == true)
 	local session: any = made
 	if not okSession or type(session) ~= "table" then
 		return nil, `crochetage V29 refusé ({tostring(session)})`
@@ -746,7 +949,15 @@ function CinemaV29Scene.PickStart(input: PickInput): (PickState?, string?)
 			pcall(FilmEaseWalls.ApplyIn, entry, camera, elapsed)
 		end
 		if walls ~= nil then
-			pcall(FilmEaseWalls.Clear, walls, camera.CFrame.Position, { aimOf(shot, crateAt), crateAt })
+			-- L-953 V29-Selection : la caisse là où le film la peint (session.center), sinon au-dessus du pied.
+			local aim = crateAt
+			if type(session.center) == "function" then
+				local okCenter, center = pcall(session.center)
+				if okCenter and typeof(center) == "Vector3" then
+					aim = center
+				end
+			end
+			pcall(FilmEaseWalls.Clear, walls, camera.CFrame.Position, { aimOf(shot, aim), aim })
 		end
 	end
 	frame()
