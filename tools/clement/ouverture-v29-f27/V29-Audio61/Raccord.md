@@ -55,7 +55,7 @@ Lire séparément l’attribut chaîne `P29` sur le même dossier privé en DEV.
 
 Au premier essai client, le parcours à quatre crans utilisait I26, ceux à cinq crans et plus revenaient au kit initial. Après préchargement dans la scène, 48 crans et 7 révélations ont donné un signal sur sept simulations avec Rendu et PartitionArcade. Le test ne permet pas de départager délai de chargement et cycle de vie des Sound.
 
-Lancer le chargement à l’arrivée de la configuration, sans attendre la sélection. Revoir la disponibilité au premier cran avant de figer le choix de roulette, puis à Prize pour la révélation. La fermeture route fournie fige les deux choix dès sa création. Adapter ce point côté code pour ne pas figer un échec transitoire. Conserver un timbre cohérent sur toute la série, sans double son ni blocage de l’ouverture. Sur le parcours commun, confirmer la première ouverture à froid avec au moins cinq crans et le contact unique du colis.
+Lancer le chargement à l’arrivée de la configuration, sans attendre la sélection. Revoir la disponibilité au premier cran avant de figer le choix de roulette, puis à Prize pour la révélation. La fermeture route révisée vérifie ces deux états au moment des repères concernés. Synchroniser cette révision et traiter le préchargement côté hôte. Conserver un timbre cohérent sur toute la série, sans double son ni blocage de l’ouverture. Sur le parcours commun, confirmer la première ouverture à froid avec au moins cinq crans et le contact unique du colis.
 
 ## État de la remise
 
