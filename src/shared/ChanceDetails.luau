@@ -318,7 +318,7 @@ end
 --   ChanceDetails.EventPartsOf(player) -> Parts   comme PartsOf, Event = Luck Rush seul, toujours compté sur ces rayons
 --   ChanceDetails.EventBox(boxRarity, parts, minLuck?) -> { Sum, Rarities, Mutations, Weights }?   nil si l'interrupteur est
 --        coupé (le tirage publié de ces rayons garde son ×N tiré : aucune vue) ou si la caisse est inconnue. Sum = la somme
---        des ×N (« ×N LUCK » montré, au moins minLuck) ; Rarities : rareté de l'objet, la rareté de la caisse est un minimum
+--        des ×N, ou le plancher du fourgon en Luck utile (le « ×N LUCK » montré, la vraie Luck du tirage) ; Rarities : rareté de l'objet, la rareté de la caisse est un minimum
 --        (avant le repli sur une rareté présente dans la zone du colis) ; Mutations ; Weights (un colis à tailles imposées,
 --        Fortune Tower, tire sa taille dans ses propres chances) ; minLuck : chance minimale du rayon (fourgon), un plancher.
 --   ChanceDetails.Rain(zone, serverLuck?) -> { Sum, Boxes, Mutations, Weights }?   pluie d'objets (StoreHeistService.DrawForZone) :
@@ -364,8 +364,8 @@ function ChanceDetails.EventBox(boxRarity: string, parts: Parts?, minLuck: numbe
 	table.sort(lines, function(a: Line, b: Line): boolean -- du plus rare au plus commun, comme Box
 		return Rarities.ById[a.Id].Order > Rarities.ById[b.Id].Order
 	end)
-	local shown = if type(minLuck) == "number" and minLuck > sum and minLuck < math.huge then minLuck else sum
-	return { Sum = shown, Rarities = lines, Mutations = effectLines(rule, lucks.Mutation, lucks.MutationFloor), Weights = weightLines(rule, lucks.Weight) }
+	-- Sum : la chance montrée = la vraie Luck utile de rareté et de poids (somme, ou plancher du fourgon).
+	return { Sum = lucks.Rarity, Rarities = lines, Mutations = effectLines(rule, lucks.Mutation, lucks.MutationFloor), Weights = weightLines(rule, lucks.Weight) }
 end
 
 function ChanceDetails.Rain(zone: number, serverLuck: number?): { Sum: number, Boxes: { Line }, Mutations: { Line }, Weights: { Line } }?

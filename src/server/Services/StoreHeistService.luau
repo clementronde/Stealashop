@@ -3313,7 +3313,9 @@ local function drawShelfContent(
 				-- sans taille, tout le poids). Absent ou en erreur : pas de poids, la taille d'avant.
 				local roller = (ItemWeight :: any).RollForSize
 				local ok, kg = pcall(function(): any
-					return roller(random, luck, if mutation then mutation.Size else nil)
+					-- Luck P3 additive (rayon d'événement à tailles imposées, Fortune Tower) : le poids dans son palier à la Luck
+					-- de poids de l'ouverture (p3.WeightLuck = 1,584 × Luck utile, posé par reveal) ; sans p3 : `luck`, comme avant.
+					return roller(random, if p3 ~= nil and p3.WeightLuck ~= nil then p3.WeightLuck else luck, if mutation then mutation.Size else nil)
 				end)
 				if ok and type(kg) == "number" and kg > 0 and kg < math.huge then
 					content.Weight = kg
@@ -3494,7 +3496,12 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 		minLuck = math.min(minLuck, softer.MinLuck)
 	end
 	local p3Sum = luck -- Luck P3 : la somme (adoucie) d'avant le plancher de chance du fourgon, qui n'est pas une source
-	if minLuck and minLuck > luck and minLuck < math.huge then
+	if p3Parts ~= nil then
+		-- Luck P3 : la chance MONTRÉE est la vraie Luck utile de l'ouverture (Shared/LuckP3.EventLucks : la somme, au moins la
+		-- chance minimale du fourgon ramenée en Luck utile, MinLuck ÷ 1,66) : deux joueurs qui lisent le même « ×N LUCK » ont
+		-- le même tirage de rareté et de poids.
+		luck = p3Rule.EventLucks(p3Sum, minLuck).Rarity
+	elseif minLuck and minLuck > luck and minLuck < math.huge then
 		luck = minLuck
 	end
 	-- L-797 : méga tirage d'un admin (accroche AdminLuckBoost), comme dans startReveal (ici : rayons d'événement).
@@ -3508,7 +3515,7 @@ local function startOpening(player: Player, slot: Slot, box: ShelfBox)
 				if softer ~= nil and type(softer.LuckFactor) == "number" then
 					p3Sum = math.max(1, p3Sum * softer.LuckFactor)
 				end
-				luck = if minLuck and minLuck > p3Sum and minLuck < math.huge then minLuck else p3Sum
+				luck = p3Rule.EventLucks(p3Sum, minLuck).Rarity
 			else
 				luck *= boost
 			end

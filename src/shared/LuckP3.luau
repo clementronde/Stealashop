@@ -126,15 +126,16 @@ end
 -- rayons d'événement (camion, fourgon blindé, Fortune Tower ; StoreHeistService.startOpening et reveal) et pluie d'objets
 -- (StoreHeistService.DrawForZone). Même règle B, sans série de tests : le coefficient plein (celui de toutes les
 -- réussites), donc Luck utile = (S − 1) + 1 = S, et ×1 sans bonus = le tirage de référence (l'ancien ×N tiré, fixé).
--- `minLuck` (fourgon : « au moins ×N de chance », Config/ArmoredVan) reste un PLANCHER, jamais une source qui s'ajoute, sur
--- la chance passée aux tables de rareté et de poids (comme avant : la chance tirée, sinon minLuck) ; il ne touche pas les
--- mutations.
+-- `minLuck` (fourgon : « au moins ×N de chance », Config/ArmoredVan, en unités de l'ancien ×N tiré) reste un PLANCHER,
+-- jamais une source qui s'ajoute : ramené en Luck utile (minLuck ÷ RarityReference : ×2 d'avant = Luck utile 1,2), il borne
+-- la Luck de rareté et de poids, la même pour les deux, et c'est elle que le compteur montre (« ×1.2 LUCK » sans bonus au
+-- fourgon : la vraie Luck du tirage). Il ne touche pas les mutations (comme avant).
 function LuckP3.EventLucks(sum: any, minLuck: any): Lucks
 	local s = if finite(sum) and sum > 1 then sum else 1
 	local rarity, weight = s, s
 	if finite(minLuck) and minLuck > 0 then
 		rarity = math.max(rarity, minLuck / Rules.RarityReference)
-		weight = math.max(weight, minLuck / Rules.WeightReference)
+		weight = rarity
 	end
 	return { Rarity = rarity, Weight = weight, Mutation = s, MutationFloor = if s > 1 then 1 else nil }
 end

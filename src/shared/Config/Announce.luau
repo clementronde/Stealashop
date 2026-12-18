@@ -17,6 +17,33 @@
 -- Écran absent chez le joueur : le même texte, sans balises, part dans Notify (repli du client).
 -- Tout est V0 (L-240 : seuils et textes à proposer à Clément). Textes en anglais.
 
+-- Luck P3 additive (validation finale de Cantin, 18/12 nuit : « les informations commerciales doivent être parfaitement
+-- exactes » ; étude luck-1812/ADDITIF.md, section 6) : Features.LuckP3, ou LuckP3Dev dans le jeu DEV (Config/ProductIds.IsDev),
+-- lu au chargement : l'annonce de l'achat d'une Server Luck dit aussi les mutations (comme la bannière,
+-- Config/Monetization.ServerLuck.Banner). Config/Features ou Config/ProductIds absents (bancs à liste de modules fixe) : coupé, textes d'avant.
+local LUCK_P3_TEXTS: boolean = (function(): boolean
+	local function sibling(name: string): any
+		local found, module = pcall(function(): any
+			return script.Parent:FindFirstChild(name)
+		end)
+		if not found or module == nil then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local features = sibling("Features")
+	if features == nil then
+		return false
+	elseif features.LuckP3 == true then
+		return true
+	elseif features.LuckP3Dev ~= true then
+		return false
+	end
+	local ids = sibling("ProductIds")
+	return ids ~= nil and ids.IsDev == true
+end)()
+
 local Announce = {
 	Enabled = true, -- interrupteur ; false = comme avant (Notify)
 	Screen = "UI_Announce",
@@ -63,7 +90,7 @@ local Announce = {
 	-- 4. Chance du serveur. {buyer}, {luck} = « ×8 LUCK » en couleur, {length} = « 15 min », {current} = « ×8 ».
 	ServerLuckColor = "2FBF71", -- CardColor de la carte « SERVER LUCK » de Clément (L-240 point 2)
 	ServerLuckText = "{buyer} gave the whole server {luck}!", -- V0
-	ServerLuckDetail = "Rarer boxes for everyone · {length}", -- V0 (exemple de Clément)
+	ServerLuckDetail = if LUCK_P3_TEXTS then "Rarer boxes, more mutations for everyone · {length}" else "Rarer boxes for everyone · {length}", -- V0 (exemple de Clément)
 	ServerLuckQueuedDetail = "Starts after the current {current} · {length}", -- V0
 	ServerLuckHold = 5, -- Cantin 17/12 : s à l'écran pour l'achat de la chance du serveur (« au minimum 5 secondes ») ; avant : Hold
 	ServerLuckIcon = "UI_Icon_DP_Luck3", -- repli si l'icône du produit n'est pas livrée (L-240 point 2)

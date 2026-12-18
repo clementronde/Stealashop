@@ -101,7 +101,8 @@ local LUCK3_ON_HOLD = (Features :: any).Luck3OnHold == true
 local ODDS_CONFORM = (Features :: any).OddsConform == true or ((Features :: any).OddsConformDev == true and ProductIds.IsDev == true)
 -- Luck P3 additive (validation finale de Cantin, 18/12 nuit : informations commerciales exactes ; étude luck-1812/ADDITIF.md,
 -- section 6) : Features.LuckP3, ou LuckP3Dev dans le jeu DEV, lu au chargement : textes des offres de Luck (les bonus
--- s'additionnent ; « shelf boxes » : ni la roue ni les colis offerts). Coupé : les textes d'avant.
+-- s'additionnent ; gamepass, dose et Server Luck comptent pour les colis de rayon, la roue et la caisse exclusive, pas pour
+-- les colis offerts). Coupé : les textes d'avant.
 local LUCK_P3_TEXTS = (Features :: any).LuckP3 == true or ((Features :: any).LuckP3Dev == true and ProductIds.IsDev == true)
 
 -- Onglets de l'écran (3.1 : Offres, Gamepasses, Argent, Boosts ; Tabs.OffersTab… de L-047). L-807 : « Speed » = section
@@ -387,7 +388,7 @@ local Passes: { Pass } = {
 	-- (Shared/OpenLuck.PersonalFactorOf, modèle de chance R2 : vendu seulement là où il est lu, comme Luck3), multiplié avec la
 	-- dose ×3 Luck de 30 min (V0). Droit propre : gamepass, attribut PassDoubleLuck ; jamais les reçus de Luck3. Carte verte
 	-- Template_DoubleLuck de Clément (RobuxShopController). Id à 0 : pas encore créé : « Soon ». Rang V0 : après les autres.
-	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = if LUCK_P3_TEXTS then "×2 Luck on shelf boxes, forever · adds up" else "×2 luck on every box, forever", Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = if LUCK_P3_TEXTS then "×2 Luck: shelf boxes, wheel & crate, forever · adds up" else "×2 luck on every box, forever", Icon = "UI_Icon_DP_Luck3" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
@@ -510,7 +511,7 @@ local Products: { Product } = {
 	-- a486 (Cantin, 25/11 ; note d'a479 : dose personnelle ×3 pendant 30 min ; prix inchangé, à valider par Clément, L-401) :
 	-- 30 min au lieu de 15. Facteur et durée : Config/ShelfOpen.LuckV2 (PersonalFactor, PersonalMinutes), lus par le modèle
 	-- de chance R2 ; le don à l'achat (attributs PersonalLuck et PersonalLuckEndsAt) reste à brancher avec le produit.
-	{ Key = "Luck3", Id = 3736589743, Tab = "Boosts", Order = 6, Price = 79, Ready = LUCK_V2, DisplayName = "×3 Luck", Effect = if LUCK_P3_TEXTS then "Better items for 30 min · adds up" elseif ODDS_CONFORM then "Better items for 30 min" else "Rarer boxes for 30 min", Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "Luck3", Id = 3736589743, Tab = "Boosts", Order = 6, Price = 79, Ready = LUCK_V2, DisplayName = "×3 Luck", Effect = if LUCK_P3_TEXTS then "Better items for 30 min · wheel & crate too · adds up" elseif ODDS_CONFORM then "Better items for 30 min" else "Rarer boxes for 30 min", Icon = "UI_Icon_DP_Luck3" },
 	-- a485 (L-351 question 5, V0 gardé) : Shield30 (« 30 Min Shield », boutique inviolable 30 min) retiré pour de bon. Il
 	-- n'a jamais été créé (Id 0 en DEV et en PROD) : aucun reçu possible. Ne jamais le créer sur le Creator Hub.
 	-- Vague 72 (a247, L-216 point 8) : chance du serveur (comme le ×2, ×4, ×8 de Steal a Brainrot). V0 proposé,

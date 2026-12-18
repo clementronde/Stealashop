@@ -6,8 +6,8 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
-names=("sans-D1" "D1-a-l-envers" "reference-rarete" "reference-poids" "coefficient-mutation" "somme-redevient-produit" "base-ajoutee-aux-bonus" "plafond-global-remis" "evenement-ignore" "admin-ignore" "mega-ignore" "mega-multiplie" "luck-utile-sans-moins-un" "luck-utile-multipliee" "poids-sans-bonus" "rayon-ancien-exposant" "rayon-trois-crans" "rayon-ancienne-regle" "mutations-penchant-nul" "mutations-total-ancien" "mutations-boostees-ancienne-formule" "mutations-sans-plancher" "exposant-rainbow" "tirage-mutation-avec-luck-de-rarete" "tirage-mutation-sans-plancher" "tirage-toujours-4-sur-4" "vue-sans-crochetage" "vue-mutations-sans-plancher" "vue-dose-fois-gamepass" "tirage-dose-fois-gamepass" "cadeau-du-groupe-compte" "cadeau-du-groupe-relance" "dose-jamais-finie" "evenement-fois-admin" "evenement-seul-non-publie" "compte-restreint-server-luck" "crochetage-1-5-par-reussite" "crochetage-regle-publiee-gardee" "roue-ancienne-regle" "roue-avec-evenement" "caisse-avec-evenement" "caisse-saturee" "vue-somme-apres-fausse" "cote-ancienne-regle" "texte-gamepass-ancien" "mesure-valeur-fixe" "appareil-non-borne" "event-plancher-s-ajoute" "event-plancher-en-luck-utile" "event-coefficient-0-sur-4" "event-mutations-ancienne-formule" "event-mega-multiplie" "event-plancher-dans-la-somme" "event-tirage-publie" "event-poids-a-la-luck-montree" "event-sans-luck-rush" "pluie-server-sur-la-rarete" "pluie-mutations-sans-server" "pluie-poids-a-la-somme" "pluie-xn-toujours-tire" "vue-event-sous-la-caisse" "vue-pluie-poids-a-la-somme")
-files=("shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "server/Services/StoreHeistService.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/OpenLuck.luau" "shared/Config/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "server/Services/GroupGiftService.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "server/Services/EventService.luau" "shared/OpenLuck.luau" "shared/Config/Lockpick.luau" "shared/Lockpick.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ItemOdds.luau" "shared/Config/Monetization.luau" "server/Services/StoreHeistService.luau" "shared/Net/Definitions.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau")
+names=("sans-D1" "D1-a-l-envers" "reference-rarete" "reference-poids" "coefficient-mutation" "somme-redevient-produit" "base-ajoutee-aux-bonus" "plafond-global-remis" "evenement-ignore" "admin-ignore" "mega-ignore" "mega-multiplie" "luck-utile-sans-moins-un" "luck-utile-multipliee" "poids-sans-bonus" "rayon-ancien-exposant" "rayon-trois-crans" "rayon-ancienne-regle" "mutations-penchant-nul" "mutations-total-ancien" "mutations-boostees-ancienne-formule" "mutations-sans-plancher" "exposant-rainbow" "tirage-mutation-avec-luck-de-rarete" "tirage-mutation-sans-plancher" "tirage-toujours-4-sur-4" "vue-sans-crochetage" "vue-mutations-sans-plancher" "vue-dose-fois-gamepass" "tirage-dose-fois-gamepass" "cadeau-du-groupe-compte" "cadeau-du-groupe-relance" "dose-jamais-finie" "evenement-fois-admin" "evenement-seul-non-publie" "compte-restreint-server-luck" "crochetage-1-5-par-reussite" "crochetage-regle-publiee-gardee" "roue-ancienne-regle" "roue-avec-evenement" "caisse-avec-evenement" "caisse-saturee" "vue-somme-apres-fausse" "cote-ancienne-regle" "texte-gamepass-ancien" "mesure-valeur-fixe" "appareil-non-borne" "event-plancher-s-ajoute" "event-plancher-en-luck-utile" "event-coefficient-0-sur-4" "event-mutations-ancienne-formule" "event-mega-multiplie" "event-plancher-dans-la-somme" "event-tirage-publie" "event-poids-a-la-luck-montree" "event-sans-luck-rush" "pluie-server-sur-la-rarete" "pluie-mutations-sans-server" "pluie-poids-a-la-somme" "pluie-xn-toujours-tire" "vue-event-sous-la-caisse" "vue-pluie-poids-a-la-somme" "fortune-poids-a-la-somme-brute" "fourgon-montre-le-plancher-publie" "fourgon-poids-plancher-a-part" "vue-fourgon-montre-le-plancher-publie" "claim-donne-encore-la-chance" "annonce-server-luck-ancienne")
+files=("shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "server/Services/StoreHeistService.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/Config/LuckP3.luau" "shared/OpenLuck.luau" "shared/Config/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/Config/LuckP3.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "server/Services/GroupGiftService.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "server/Services/EventService.luau" "shared/OpenLuck.luau" "shared/Config/Lockpick.luau" "shared/Lockpick.luau" "shared/OpenLuck.luau" "shared/OpenLuck.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "shared/ItemOdds.luau" "shared/Config/Monetization.luau" "server/Services/StoreHeistService.luau" "shared/Net/Definitions.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "shared/LuckP3.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "shared/ChanceDetails.luau" "shared/ChanceDetails.luau" "server/Services/StoreHeistService.luau" "server/Services/StoreHeistService.luau" "shared/LuckP3.luau" "shared/ChanceDetails.luau" "server/Services/GroupGiftService.luau" "shared/Config/Announce.luau")
 froms=(
 	'weights[rarity.Id] = weight * downgrade'
 	'local downgrade = luck ^ -Rules.DowngradeExponent'
@@ -50,7 +50,7 @@ froms=(
 		Pass = OpenLuck.PassFactorOf(player),'
 	'		Dose = OpenLuck.DoseFactorOf(player),
 		Pass = OpenLuck.PassFactorOf(player),'
-	'if left > 0 and not (Rewards.GroupGiftItemOn == true and LiveFeatures.On("LuckP3")) then'
+	'if left > 0 and not LiveFeatures.On("LuckP3") then'
 	'if type(endsAt) ~= "number" or endsAt ~= endsAt or endsAt <= now then'
 	'(workspace :: any):GetAttribute(OpenLuck.OwnShelfLuckAttribute) else nil'
 	'Workspace:SetAttribute(LiveEvents.OwnShelfLuckAttribute, if ownLuck ~= 1 then ownLuck else nil)'
@@ -67,7 +67,7 @@ froms=(
 		-- Luck P3 : plus de saturation.'
 	'		after.Dose = factor -- Luck P3 additive'
 	'local weights = if p3 ~= nil then p3.ContentWeights(boxRarity, 1, zone) else ShelfBoxes.ContentWeights(boxRarity, luck, zone)'
-	'Effect = if LUCK_P3_TEXTS then "×2 Luck on shelf boxes, forever · adds up" else'
+	'Effect = if LUCK_P3_TEXTS then "×2 Luck: shelf boxes, wheel & crate, forever · adds up" else'
 	'				}, hits)'
 	'{ Name = "device", Kind = "int", Min = 1, Max = 3, Optional = true },'
 	'rarity = math.max(rarity, minLuck / Rules.RarityReference)'
@@ -87,6 +87,14 @@ froms=(
 			local sum = p3Rule.Boosts({ Server = OpenLuck.ServerLuckFor(nil) })'
 	'weight > 0 and rarity.Order >= box.Order then'
 	'Weights = weightLines(rule, base.Weight) }'
+	'return roller(random, if p3 ~= nil and p3.WeightLuck ~= nil then p3.WeightLuck else luck, if mutation'
+	'		luck = p3Rule.EventLucks(p3Sum, minLuck).Rarity
+	elseif'
+	'		weight = rarity'
+	'	return { Sum = lucks.Rarity,'
+	'	fresh.GroupGift = true
+	if LiveFeatures.On("LuckP3") then'
+	'ServerLuckDetail = if LUCK_P3_TEXTS then'
 )
 tos=(
 	'weights[rarity.Id] = weight'
@@ -143,7 +151,7 @@ tos=(
 		-- Luck P3 : plus de saturation.'
 	'		after.Dose = factor * (base.Pass or 1) -- Luck P3 additive'
 	'local weights = ShelfBoxes.ContentWeights(boxRarity, luck, zone)'
-	'Effect = if false then "×2 Luck on shelf boxes, forever · adds up" else'
+	'Effect = if false then "×2 Luck: shelf boxes, wheel & crate, forever · adds up" else'
 	'				}, 1)'
 	'{ Name = "device", Kind = "int", Min = 1, Max = 99, Optional = true },'
 	'rarity = rarity + minLuck / Rules.RarityReference'
@@ -162,6 +170,14 @@ tos=(
 			local sum = p3Rule.Boosts({ Server = OpenLuck.ServerLuckFor(nil) })'
 	'weight > 0 then'
 	'Weights = weightLines(rule, boosted.Weight) }'
+	'return roller(random, luck, if mutation'
+	'		luck = math.max(p3Sum, minLuck or 1)
+	elseif'
+	'		weight = math.max(weight, minLuck / Rules.WeightReference)'
+	'	return { Sum = math.max(sum, minLuck or 1),'
+	'	fresh.GroupGift = true
+	if false then'
+	'ServerLuckDetail = if false then'
 )
 bad=0
 count=0

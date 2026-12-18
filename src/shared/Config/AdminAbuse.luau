@@ -47,8 +47,9 @@ end)()
 
 -- Luck P3 additive (validation finale de Cantin, 18/12 nuit : « les informations commerciales doivent être parfaitement
 -- exactes » ; étude luck-1812/ADDITIF.md, section 6) : Features.LuckP3, ou LuckP3Dev dans le jeu DEV (Config/ProductIds.IsDev),
--- lu au chargement : les textes de Luck disent « shelf box » (ni la roue, ni les colis offerts) et que les bonus
--- s'additionnent. Config/Features ou Config/ProductIds absents (bancs à liste de modules fixe) : coupé, textes d'avant.
+-- lu au chargement : les textes de Luck Rush et des boosts d'admin disent « shelf box » (colis de rayon, magasins et rayons
+-- d'événement : ces deux bonus ne comptent ni pour la roue, ni pour la caisse exclusive, ni pour les colis offerts ; la dose,
+-- le gamepass et la Server Luck, eux, comptent aussi pour la roue et la caisse) et que les bonus s'additionnent. Config/Features ou Config/ProductIds absents (bancs à liste de modules fixe) : coupé, textes d'avant.
 local LUCK_P3_TEXTS: boolean = (function(): boolean
 	local function sibling(name: string): any
 		local found, module = pcall(function(): any
