@@ -63,6 +63,13 @@
 -- d'être annulée, puis même rapatriement ; une ouverture sans objet tiré est annulée comme avant (l'accroche du tuto n'a
 -- rien consommé). Une seule fois par joueur et par serveur (UserId). Coupé, hors tuto ou déjà rapatrié : comme avant.
 --
+-- Cantin 18/12 (Features.NightClearsCorridor / …Dev, lu à chaque tombée de la nuit) : juste après le passage et la
+-- téléportation, avant le nouveau tirage des rayons, tout ce qui reste abandonné côté couloir disparaît comme à la fin de
+-- sa durée de vie : objets au sol (CarryService.ExpireDropsWhere : lâchés, tombés à une capture même sans limite, pluie
+-- d'objets, objet volé lâché, qui retourne chez sa victime) et rayons d'événement (StoreHeistService.RemoveEventShelvesWhere :
+-- caisses du camion, du fourgon et de la Fortune Tower, objets sortis non pris). Les objets portés, la zone safe et les
+-- boutiques ne bougent pas ; rien n'est sauvegardé. Coupé : comme avant.
+--
 -- Bouclier débutant (6.4 : 10 premières minutes de jeu cumulées, PvP.BeginnerShieldDuration) :
 -- NightCycleService.IsShielded(player), point d'accroche que PvPService (DEV-044) pourra remplacer
 -- (NightCycleService.IsShielded = function(player) ... end). Par défaut : temps des sessions passées
@@ -156,6 +163,7 @@ type CarryApi = {
 	IsCarrying: (player: Player) -> boolean,
 	GetPayload: (player: Player) -> any, -- Cantin 14/12 (TutorialNightRescue) : objet porté, rapatrié avec le joueur
 	Fail: (player: Player, reason: string) -> boolean,
+	ExpireDropsWhere: ((where: (position: Vector3) -> boolean) -> number)?, -- Cantin 18/12 (NightClearsCorridor)
 }
 local CarryService: CarryApi = require(script.Parent.CarryService) :: any
 local PlotService = require(script.Parent.PlotService)
@@ -830,6 +838,48 @@ local function nightTeleportOn(): boolean
 	return (Features :: any).NightTeleportHome == true
 end
 
+-- Cantin 18/12 (Features.NightClearsCorridor partout, NightClearsCorridorDev en DEV avec Config/ProductIds.IsDev).
+local function clearsCorridorOn(): boolean
+	local f = Features :: any
+	local on = f.NightClearsCorridor == true
+	if not on and f.NightClearsCorridorDev == true then
+		pcall(function()
+			on = (require(Shared.Config.ProductIds) :: any).IsDev == true
+		end)
+	end
+	return on
+end
+
+-- Cantin 18/12 (NightClearsCorridor) : voir l'en-tête. Renvoie le texte du journal (vide si coupé).
+local function clearCorridor(): string
+	if not clearsCorridorOn() then
+		return ""
+	end
+	local function corridor(position: Vector3): boolean
+		return sideOf(position) ~= "Safe"
+	end
+	local drops, shelves = 0, 0
+	local expireDrops = CarryService.ExpireDropsWhere
+	if expireDrops then
+		local ok, count = pcall(expireDrops, corridor)
+		if ok then
+			drops = count
+		else
+			warn(`[NightCycleService] ExpireDropsWhere : {count}`)
+		end
+	end
+	local removeShelves = (StoreHeistService :: any).RemoveEventShelvesWhere
+	if type(removeShelves) == "function" then
+		local ok, count = pcall(removeShelves, corridor)
+		if ok then
+			shelves = count
+		else
+			warn(`[NightCycleService] RemoveEventShelvesWhere : {count}`)
+		end
+	end
+	return `, couloir vidé : {drops} objet(s) au sol, {shelves} rayon(s) d'événement (NightClearsCorridor)`
+end
+
 -- ======================================================================================================================
 -- Cantin 11/12 (Features.NightTeleportHome) : solution provisoire, valable seulement en attendant de refaire les vigiles
 -- de nuit ; à retirer quand ils sont refaits.
@@ -978,6 +1028,8 @@ local function nightfall()
 			task.spawn(teleportHomeAtNightfall, player)
 		end
 	end
+	-- Cantin 18/12 (NightClearsCorridor) : après la téléportation (portages déjà perdus), avant le nouveau tirage.
+	local cleared = clearCorridor()
 	local ok, stores = pcall(StoreHeistService.RefillAll, true, window)
 	if not ok then
 		warn(`[NightCycleService] RefillAll : {stores}`)
@@ -1003,7 +1055,7 @@ local function nightfall()
 		end
 	end
 	log(
-		`la nuit tombe : mur levé, {inCorridor} joueur(s) dans le couloir avec le passage{if teleport then ` ({#teleported} téléporté(s) chez eux, NightTeleportHome)` else ""}, rayons de {if ok then stores else "?"} magasin(s) remplis un par image, {if not guardsOn then "vigiles de nuit coupés (NightGuards)" elseif guardsOk then `{guards} vigile(s) de nuit` else "? vigile(s) de nuit"}{if window then ` (NightFreezeFix : répartis sur {window} s)` else ""}`
+		`la nuit tombe : mur levé, {inCorridor} joueur(s) dans le couloir avec le passage{if teleport then ` ({#teleported} téléporté(s) chez eux, NightTeleportHome)` else ""}, rayons de {if ok then stores else "?"} magasin(s) remplis un par image, {if not guardsOn then "vigiles de nuit coupés (NightGuards)" elseif guardsOk then `{guards} vigile(s) de nuit` else "? vigile(s) de nuit"}{if window then ` (NightFreezeFix : répartis sur {window} s)` else ""}{cleared}`
 	)
 end
 

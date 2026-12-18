@@ -299,6 +299,8 @@
 --       garde le tirage de LuckTable. nil retire l'accroche. drawn comme pour SetContentOverride
 --       (Rarity = rareté de la caisse, ItemId = "").
 --   StoreHeistService.AddEventShelf(options) -> Model? et RemoveEventShelf(id) -> boolean  (vague 42, a148)
+--   StoreHeistService.RemoveEventShelvesWhere(where) -> number  (Cantin 18/12, NightClearsCorridor : chaque rayon
+--       d'événement dont le point vérifie where(position) est retiré tout de suite, comme à la fin de sa durée de vie)
 --       Rayon d'événement : colis du coffre de la Fortune Tower (et du camion) ouverts sur place comme sur
 --       un rayon (voir « Rayons d'événement », plus bas dans ce fichier).
 --   StoreHeistService.GetStoreId(model) -> string? et GetStoreModel(storeId) -> Model?
@@ -5216,6 +5218,25 @@ function StoreHeistService.RemoveEventShelf(id: string): boolean
 	end
 	removeEventStore(store, "retiré par son événement")
 	return true
+end
+
+-- Cantin 18/12 (NightClearsCorridor, NightCycleService à la tombée de la nuit) : retire chaque rayon d'événement (camion,
+-- fourgon, Fortune Tower) dont l'ancre vérifie where(position) : colis fermés, ouvertures en cours, objets sortis non pris.
+function StoreHeistService.RemoveEventShelvesWhere(where: (position: Vector3) -> boolean): number
+	local list: { Store } = {}
+	for _, store in eventStores do
+		local model = store.Model
+		local anchor = model.PrimaryPart
+		local position = if anchor then anchor.Position else model:GetPivot().Position
+		local ok, inside = pcall(where, position)
+		if ok and inside == true then
+			table.insert(list, store)
+		end
+	end
+	for _, store in list do
+		removeEventStore(store, "la nuit vide le couloir (NightClearsCorridor)")
+	end
+	return #list
 end
 
 -- Vague 69 (a229) : change à chaque RefillAll, pour arrêter un remplissage étalé encore en cours.
