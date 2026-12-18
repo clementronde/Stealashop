@@ -4646,7 +4646,10 @@ local Features = {
 	-- de l'objet gagné (ShelfOpen/V29/Audio61 de Clément, importé tel quel). Les identifiants viennent de la configuration
 	-- privée ReplicatedStorage.SAS61AudioDev posée par Clément dans la place DEV (jamais dans Git) ; le module ne route que
 	-- dans le jeu DEV (GameId 10774974820). Sans configuration complète, hors DEV, son pas chargé ou coupé : les 25 sons du
-	-- kit (Sons.luau), comme avant. Exception assumée à « DEV = PROD » (Clément : DEV seulement) : X reste false.
+	-- kit (Sons.luau), comme avant. P29 (attribut P29 du même dossier) : contact du colis, une fois (0,54 s au crochetage
+	-- V29-Selection, 0,32 s en chute directe, rien après un crochetage) ; absent ou pas chargé : silence pour ce geste. Les 17
+	-- sons sont préchargés dès l'arrivée de la configuration. Exception assumée à « DEV = PROD » (Clément : DEV seulement) :
+	-- X reste false.
 	UnboxAudio61 = false,
 	UnboxAudio61Dev = true,
 	-- Cantin 18/12 (« le petit bouton cadeau […] pour permettre d'offrir cette chose-là à un autre joueur ») : cadeaux Robux

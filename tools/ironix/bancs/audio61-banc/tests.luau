@@ -40,7 +40,7 @@ do
 end
 PLAYED = {}
 Methods.Play = function(self)
-	table.insert(PLAYED, { name = self.Name, volume = self.Volume, id = self.SoundId, speed = rawget(self, "PlaybackSpeed") or self.PlaybackSpeed })
+	table.insert(PLAYED, { t = now(), name = self.Name, volume = self.Volume, id = self.SoundId, speed = rawget(self, "PlaybackSpeed") or self.PlaybackSpeed })
 	self.IsPlaying = true
 end
 Methods.Stop = function(self) self.IsPlaying = false end
@@ -118,19 +118,22 @@ make("Part", { Name = "HumanoidRootPart", Size = Vector3.new(2, 2, 1), CFrame = 
 localPlayer.Character = character
 local playersService = setmetatable({ LocalPlayer = localPlayer }, { __index = Players })
 local lighting = folder(ReplicatedStorage, "FauxLighting")
--- ContentProvider : préchargements notés ; statut Success sauf pour les identifiants de NOTREADY.
+-- ContentProvider : préchargements notés (identifiants et instances) ; statut Success seulement pour un son déjà passé
+-- au préchargement (à froid, rien n'est chargé) et absent de NOTREADY.
 PRELOADS = {}
+PRELOADED = {}
 NOTREADY = {}
 local contentProvider = {
 	PreloadAsync = function(_, list)
 		local ids = {}
 		for _, inst in list do
 			table.insert(ids, inst.SoundId)
+			PRELOADED[inst.SoundId] = true
 		end
-		table.insert(PRELOADS, ids)
+		table.insert(PRELOADS, { ids = ids, list = list })
 	end,
 	GetAssetFetchStatus = function(_, id)
-		return if NOTREADY[id] then "Enum.AssetFetchStatus.Loading" else "Enum.AssetFetchStatus.Success"
+		return if PRELOADED[id] and not NOTREADY[id] then "Enum.AssetFetchStatus.Success" else "Enum.AssetFetchStatus.Loading"
 	end,
 }
 local extra = { Players = playersService, Lighting = lighting, ContentProvider = contentProvider }
@@ -166,7 +169,8 @@ for _, item in Items.List do
 	end
 end
 
--- Configuration privée (faux identifiants) : I26_1 à I26_9 = 9000001 à 9000009, Common à Secret = 9100001 à 9100007.
+-- Configuration privée (faux identifiants) : I26_1 à I26_9 = 9000001 à 9000009, Common à Secret = 9100001 à 9100007,
+-- P29 = 9200001. Dossier rempli puis posé (comme la réplication : attributs présents à l'arrivée).
 local I26 = {}
 for i = 1, 9 do
 	I26[i] = "rbxassetid://900000" .. i
@@ -180,8 +184,10 @@ local PRIZE = {
 	Mythic = "rbxassetid://9100006",
 	Secret = "rbxassetid://9100007",
 }
+local P29 = "rbxassetid://9200001"
 local function placeConfig()
-	local config = make("Folder", { Name = "SAS61AudioDev" }, ReplicatedStorage)
+	local config = make("Folder", { Name = "SAS61AudioDev" })
+	config:SetAttribute("P29", P29)
 	for i = 1, 9 do
 		config:SetAttribute("I26_" .. i, I26[i])
 	end
@@ -190,6 +196,7 @@ local function placeConfig()
 			config:SetAttribute(rarity, id)
 		end
 	end
+	config.Parent = ReplicatedStorage
 	return config
 end
 if PASS ~= "sansconfig" and PASS ~= "tardif" then
@@ -211,6 +218,7 @@ make("Attachment", { Name = "ShelfSlot_01" }, shelfPart)
 local BASE = CFrame.lookAt(Vector3.new(40, 0, 0), Vector3.new(41, 0, 0))
 
 local ROUTED = PASS == "on" or PASS == "tardif" or PASS == "mutant"
+local CONTACT = ROUTED or PASS == "incomplet" -- P29 indépendant du routeur (configuration incomplète : P29 quand même)
 
 section("Interrupteurs (" .. PASS .. ")")
 local ON = PASS ~= "off"
@@ -275,13 +283,34 @@ end
 
 ---------------------------------------------------------------- A. préchargement
 section("A. préchargement")
+local function listOf(i)
+	return if PRELOADS[i] then PRELOADS[i].ids else {}
+end
+local function configSounds()
+	local holder = SoundService:FindFirstChild("SAS61AudioDevSons")
+	return if holder then holder:GetChildren() else {}
+end
+check(#PRELOADS >= 1 and #listOf(1) == 25 and has(listOf(1), Sons.Roll0) and not has(listOf(1), I26[1]), "au chargement : les 25 sons du kit")
 if PASS == "tardif" then
-	check(#PRELOADS == 1 and #PRELOADS[1] == 25 and not has(PRELOADS[1], I26[1]), "au chargement, sans configuration : les 25 sons du kit seulement")
+	check(#PRELOADS == 1 and #configSounds() == 0, "sans configuration : rien d'autre")
 	placeConfig()
+	advance(0.1)
+	check(#PRELOADS == 2 and #listOf(2) == 17 and hasAllConfig(listOf(2)) and has(listOf(2), P29), "configuration arrivée : ses 17 sons (P29 compris) préchargés tout de suite, sans attendre une ouverture")
 elseif ROUTED then
-	check(#PRELOADS == 1 and #PRELOADS[1] == 41 and hasAllConfig(PRELOADS[1]), "au chargement : un seul préchargement, 25 sons du kit + 16 de la configuration")
+	check(#PRELOADS == 2 and #listOf(2) == 17 and hasAllConfig(listOf(2)) and has(listOf(2), P29), "configuration présente : ses 17 sons (P29 compris) préchargés au chargement")
+elseif PASS == "incomplet" then
+	check(#PRELOADS == 2 and #listOf(2) == 1 and listOf(2)[1] == P29, "configuration incomplète (Secret absent) : P29 seul préchargé, aucun son du routeur")
 else
-	check(#PRELOADS == 1 and #PRELOADS[1] == 25 and not has(PRELOADS[1], I26[1]) and not has(PRELOADS[1], PRIZE.Rare), "au chargement : les 25 sons du kit seulement (rien de la configuration)")
+	check(#PRELOADS == 1 and #configSounds() == 0, "rien de la configuration préchargé")
+end
+if CONTACT then
+	local sounds = configSounds()
+	local mute = #sounds == #listOf(2)
+	for _, sound in sounds do
+		mute = mute and sound:IsA("Sound") and sound.Volume == 0 and sound.IsPlaying ~= true and has(listOf(2), sound.SoundId)
+	end
+	check(mute and PRELOADS[2] and PRELOADS[2].list[1] and PRELOADS[2].list[1].Parent == SoundService:FindFirstChild("SAS61AudioDevSons"),
+		"Sound préchargés : muets, jamais joués, gardés dans SoundService.SAS61AudioDevSons")
 end
 
 -- L'Index de la zone 2 (gagnant Z2_Kraken) : premier et dernier rang.
@@ -293,12 +322,13 @@ check(#index >= 9, `Index de la zone 2 : au moins 9 objets ({#index})`)
 local FIRST, LAST = index[1] and index[1].Id, index[#index] and index[#index].Id
 local firstRarity = FIRST and Items.ById[FIRST].Rarity
 local lastRarity = LAST and Items.ById[LAST].Rarity
+local preloadsBefore = #PRELOADS
 if PASS == "tardif" then
-	check(#PRELOADS == 2 and #PRELOADS[2] == 16 and hasAllConfig(PRELOADS[2]), "configuration arrivée après le chargement : complément de 16 sons seul à l'ouverture suivante")
-	local again = optionsFor("Z2_Kraken", 1.6)
-	advance(0.1)
-	close(again)
-	check(#PRELOADS == 2, "aucun second complément")
+	-- Première ouverture à froid après l'arrivée de la configuration : dernier rang sous 10 kg, 5 crans, tous en I26.
+	local cold = optionsFor(LAST, 1.6)
+	local p = cues(cold, { "Roll0", "Roll1", "Roll2", "Roll3", "Roll4" })
+	check(#p == 5 and p[1].id == I26[1] and p[5].id == I26[5], "à froid, 5 crans : roulette I26 jusqu'au bout, pas de retour au kit")
+	close(cold)
 end
 
 ---------------------------------------------------------------- B. routage
@@ -361,6 +391,23 @@ if ROUTED then
 	check(after[1] and after[1].id == I26[1] and near(after[1].volume, 0.273, 1e-9), "réglage SOUND EFFECTS à 0,5 appliqué au son routé (0,546 × 0,5 = 0,273)")
 	close(o)
 
+	-- Chargement relu au premier cran et à Prize (pas à la préparation du film).
+	NOTREADY[I26[5]] = true
+	NOTREADY[PRIZE[lastRarity]] = true
+	o = optionsFor(LAST, 1.6)
+	NOTREADY[I26[5]] = nil
+	p = cues(o, { "Roll0", "Roll1", "Roll2", "Roll3", "Roll4" })
+	check(#p == 5 and p[1].id == I26[1] and p[5].id == I26[5], "I26_5 chargé entre la préparation du film et le premier cran : roulette I26 (relu au premier cran)")
+	local early = cues(o, { "Prize" })
+	close(o)
+	check(early[1] and early[1].id == Sons.Prize, "Prize pas encore chargé à son repère : kit")
+	o = optionsFor(LAST, 1.6)
+	cues(o, { "Roll0" })
+	NOTREADY[PRIZE[lastRarity]] = nil
+	p = cues(o, { "Prize" })
+	check(p[1] and p[1].id == PRIZE[lastRarity], "Prize chargé entre le premier cran et la révélation : R de la rareté (relu à Prize)")
+	close(o)
+
 	-- Son pas chargé : repli du roulement entier, Prize indépendant ; puis Prize seul.
 	NOTREADY[I26[2]] = true
 	o = optionsFor(FIRST, 1.6)
@@ -395,5 +442,90 @@ else
 	check(p[1] and p[1].id == Sons.Roll0 and p[2] and p[2].id == Sons.Prize, "500 kg : kit aussi")
 	close(o2)
 end
+
+---------------------------------------------------------------- C. P29, contact du colis
+section("C. P29 au contact du colis")
+local function p29s(from)
+	local out = {}
+	for _, e in PLAYED do
+		if e.id == P29 and e.t >= from - 1e-9 then
+			table.insert(out, e)
+		end
+	end
+	return out
+end
+-- Chute directe (sans crochetage) : film lu par Start, contact à 0,32 s.
+local direct = optionsFor(FIRST, 1.6)
+table.clear(PLAYED)
+local t0 = now()
+local st = direct and Scene.Start(direct)
+advance(1.2)
+local hits = p29s(t0)
+if CONTACT then
+	check(direct and direct.contactAt == 0.32, "chute directe : contact prévu à 0,32 s")
+	check(#hits == 1 and hits[1].t - t0 >= 0.32 - 1e-9 and hits[1].t - t0 <= 0.32 + FRAME + 1e-6 and near(hits[1].volume, 1, 1e-12),
+		`chute directe : P29 une seule fois, à la première image après 0,32 s ({#hits} ; {hits[1] and hits[1].t - t0})`)
+else
+	check(direct and direct.contactAt == nil and #hits == 0, "aucun P29 (pas de configuration utilisable ou coupé)")
+end
+if st then
+	Scene.Stop(st)
+end
+advance(0.2)
+-- Après un crochetage (Grounded) : la caisse est déjà posée, rien.
+local handed = optionsFor(LAST, 500, { Qte = true, PickScale = 1, Crate = boxes:FindFirstChild("BOX_Z2_Uncommon") })
+table.clear(PLAYED)
+t0 = now()
+st = handed and Scene.Start(handed)
+advance(1.2)
+check(handed and handed.contactAt == nil and #p29s(t0) == 0, "film après crochetage (Grounded) : aucun P29, pas de doublon")
+if st then
+	Scene.Stop(st)
+end
+advance(0.2)
+-- Crochetage V29-Selection : levée 0,22 s puis chute 0,32 s, contact à 0,54 s.
+table.clear(PLAYED)
+t0 = now()
+local okPick, pick, why = pcall(Scene.PickStart, { Base = BASE, ShelfBox = SHELF, Rarity = "Rare", Luck = 1, Zone = 2, Folder = FX, Store = STORE, Exclude = {} })
+check(okPick and pick ~= nil, `crochetage V29 lancé ({tostring(if okPick then why else pick)})`)
+advance(1.5)
+hits = p29s(t0)
+if CONTACT then
+	check(#hits == 1 and hits[1].t - t0 >= 0.54 - 1e-9 and hits[1].t - t0 <= 0.54 + FRAME + 1e-6,
+		`crochetage : P29 une seule fois, à la première image après 0,54 s ({#hits} ; {hits[1] and hits[1].t - t0})`)
+else
+	check(#hits == 0, "crochetage : aucun P29")
+end
+if okPick and pick then
+	Scene.PickStop(pick)
+end
+advance(0.2)
+if CONTACT then
+	-- P29 pas chargé, ou volume coupé : silence pour ce geste (rien d'autre ne change).
+	NOTREADY[P29] = true
+	local o = optionsFor(FIRST, 1.6)
+	table.clear(PLAYED)
+	t0 = now()
+	st = o and Scene.Start(o)
+	advance(1.0)
+	check(#p29s(t0) == 0, "P29 pas chargé au contact : silence")
+	if st then
+		Scene.Stop(st)
+	end
+	NOTREADY[P29] = nil
+	advance(0.2)
+	localPlayer:SetAttribute("SfxVolume", 0)
+	o = optionsFor(FIRST, 1.6)
+	table.clear(PLAYED)
+	t0 = now()
+	st = o and Scene.Start(o)
+	advance(1.0)
+	localPlayer:SetAttribute("SfxVolume", 1)
+	check(#p29s(t0) == 0, "volume SOUND EFFECTS à 0 : P29 muet")
+	if st then
+		Scene.Stop(st)
+	end
+end
+check(#PRELOADS == preloadsBefore, "aucun nouveau préchargement pendant les ouvertures (tout est passé à l'arrivée de la configuration)")
 
 summary("banc audio61 " .. PASS)
