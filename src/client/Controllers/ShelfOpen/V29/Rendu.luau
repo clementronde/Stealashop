@@ -55,7 +55,7 @@ local function prepare(result)
   u.at=start+(reveal-start)*(.55*h+.45*h*h*h)
  end
  assert(type(result.ScaleAt)=="function","Missing ScaleAt")
- local q={pickScale=math.clamp(result.PickScale or 1,1,1.32),box=result.ShelfBox,base=result.Base,win=win,kg=kg,big=big,slots=slots,odds=odds,
+ local q={warm=result.Warm,grounded=result.Grounded==true,from=result.PickFrom,pickScale=math.clamp(result.PickScale or 1,1,1.32),box=result.ShelfBox,base=result.Base,win=win,kg=kg,big=big,slots=slots,odds=odds,
   mut=if type(result.Mutation)=="table" then table.clone(result.Mutation) else result.Mutation,
   plan=plan,r=reveal,len=length,start=start,scaleAt=result.ScaleAt}
  -- Hold each reached decade. The displayed mass never anticipates a stop.
@@ -100,9 +100,12 @@ local function pose(q,t,reduced)
  if t<q.r then
   for i,u in q.slots do if t>=u.at then slot=i end end
  end
- local lift=1.28*(1-sat(t/.32)^2)
- if not reduced and t>.32 and t<.465 then lift=.105*math.sin(math.pi*sat((t-.32)/.145)) end
- return {lift=lift,slot=slot,indexId=if slot>0 then q.slots[slot].f.Id else nil,mass=mass,shownMass=shownMass,stage=stage,phase=phase,progress=progress,
+ -- V29-QTE • arrivée au sol sans cassure de vitesse, caméra indépendante du rebond.
+ local u=sat(t/.32)
+ local fall=if q.grounded then 0 else 1.28*(1-u)^2*(1+2*u+3*u*u)
+ local v=sat((t-.32)/.094)
+ local lift=fall+(if q.grounded or reduced then 0 else .035*16*v*v*(1-v)^2)
+ return {fall=fall,lift=lift,slot=slot,indexId=if slot>0 then q.slots[slot].f.Id else nil,mass=mass,shownMass=shownMass,stage=stage,phase=phase,progress=progress,
   tension=tension,beat=beat,slam=slam,swing=swing,k=k,t=t,age=age}
 end
 
@@ -141,6 +144,64 @@ local function cues(q,arcade)
   end
  end
  return selected
+end
+
+-- À la mise en évidence du rayon. Le chargement ne suspend jamais le moteur de rendu.
+local function prime(provider,box,index,stage)
+ local assets,seen={},{}
+ local function take(o)
+  if typeof(o)~="Instance" or seen[o] then return end
+  seen[o]=true
+  table.insert(assets,o)
+  for _,p in o:GetDescendants() do
+   if p:IsA("MeshPart") or p:IsA("SurfaceAppearance") or p:IsA("SpecialMesh") then
+    table.insert(assets,p)
+   end
+  end
+ end
+ take(box)
+ for _,entry in index or {} do take(entry.Model) end
+ local ticket={done=false,failures=0,source=box}
+ -- Le chargement du contenu ne garantit pas la première image du MeshPart.
+ -- Garder le vrai clone graphique près du rayon, sous le sol, jusqu'au choix.
+ local function release()
+  local copy=ticket.model
+  ticket.model=nil
+  if copy then copy:Destroy() end
+ end
+ ticket.close=release
+ if stage and box and box:IsA("Model") and box.Archivable then
+  local m=box:Clone()
+  for _,p in m:GetDescendants() do
+   if p:IsA("BasePart") then
+    p.Anchored=true p.CanCollide=false p.CanTouch=false p.CanQuery=false p.LocalTransparencyModifier=0
+   elseif p:IsA("LuaSourceContainer") or p:IsA("LayerCollector") or p:IsA("Light") or p:IsA("ParticleEmitter") or p:IsA("Beam") or p:IsA("Trail") or p:IsA("Highlight") or p:IsA("Sound") then
+    p:Destroy()
+   end
+  end
+  m:PivotTo(CFrame.new(stage.position-Vector3.new(0,65,0))*m:GetPivot().Rotation)
+  ticket.model=m
+  m.Parent=stage.parent
+  task.delay(12,release)
+ end
+ task.spawn(function()
+  local ok=pcall(function()
+   provider:PreloadAsync(assets,function(_,status)
+    if status~=Enum.AssetFetchStatus.Success then ticket.failures+=1 end
+   end)
+  end)
+  if not ok then ticket.failures+=1 end
+  ticket.done=true
+ end)
+ return ticket
+end
+
+-- Ne pas prendre le pivot du modèle catalogue pour celui de la caisse sélectionnée.
+local function capture(shelf)
+ if typeof(shelf)~="Instance" or not shelf:IsA("Model") or not shelf:IsDescendantOf(workspace) then return nil end
+ local cf,size=shelf:GetBoundingBox()
+ if size.Y<=0 then return nil end
+ return {cf=cf,height=size.Y}
 end
 
 local function buildView(view,q,reduced,own)
@@ -228,7 +289,14 @@ local function clean(m,black)
  end
 end
 local function actor(src,black)
- local m=assert(src:Clone(),"Non-clonable model")
+ local warmed=q.warm
+ local m
+ if src==q.box and not black and warmed and warmed.source==src and warmed.model and warmed.model.Parent then
+  m=warmed.model
+  warmed.model=nil
+ else
+  m=assert(src:Clone(),"Non-clonable model")
+ end
   own(function() m:Destroy() end)
   clean(m,black)
  local cf,sz=m:GetBoundingBox()
@@ -248,9 +316,9 @@ end
  for i=1,3 do
   shadows[i]=mk("Part",root,{Name="Appui"..i,Anchored=true,CanCollide=false,CanQuery=false,CanTouch=false,CastShadow=false,Material=Enum.Material.SmoothPlastic,Color=hex("21131B"),Transparency=1})
  end
- local function ground(scale,height)
+ local function ground(scale,height,center)
   local contact=1-sat(height/1.28)
-  local pivot=C(origin)*colorspace*CFrame.Angles(0,.47+math.rad(173),0)
+  local pivot=C(center or origin)*colorspace*CFrame.Angles(0,.47+math.rad(173),0)
   for i,shadow in shadows do
    local width=scale*(.48+.12*i+.10*contact)
    shadow.Size=V(q.crate.sz.X*width,.006,q.crate.sz.Z*width)
@@ -262,22 +330,56 @@ end
  q.tint={}
  for _,v in m:GetDescendants() do if v:IsA("BasePart") then table.insert(q.tint,{v,v.Color}) end end
  -- Avant le tirage, aucun modèle gagnant ni aucune cote ne sont nécessaires.
+ local endRot=colorspace*CFrame.Angles(0,.47+math.rad(173),0)
+ local from=q.from
+ if from and (typeof(from.cf)~="CFrame" or not finite(from.height) or (from.cf.Position-origin).Magnitude>30) then from=nil end
+ local startRatio=if from then math.clamp(from.height/q.crate.sz.Y,.2,3) else 1
+ local foot=if from then from.cf.Position-V(0,from.height*.5,0) else origin+V(0,2.1,0)
+ local offset=foot-origin
+ local lateral=V(offset.X,0,offset.Z)
+ local function place(t,scale,selecting)
+  -- Dégager la caisse du rayon avant de la laisser tomber. La pointe de l'arc
+  -- reste lisible sur une étagère basse, même pendant le fondu d'entrée.
+  local lead=if selecting then .22 else 0
+  local u=sat((t-lead)/.32)
+  local v=sat((t-lead-.32)/.094)
+  local d=ease(t/(lead+.22))
+  local high=math.max(0,offset.Y)
+  local peak=if selecting then math.max(high,if reduced then 1.3 else 2.1) else high
+  local lift=(high+(peak-high)*ease(t/.22))*(1-u)^2*(1+2*u+3*u*u)
+  local bounce=if reduced then 0 else .035*16*v*v*(1-v)^2
+  local compression=if reduced or not selecting then 0 else .038*16*v*v*(1-v)^2
+  local k=(startRatio+(scale-startRatio)*d)*(1-compression)
+  local pos=origin+lateral*(1-d)
+  local rot=if from then from.cf.Rotation:Lerp(endRot,d) else endRot
+  local center=pos+V(0,q.crate.sz.Y*k*.5+lift+bounce,0)
+  ground(k,lift+bounce,pos)
+  q.crate:set(center,k,rot)
+  return center,pos,lift
+ end
  if q.pick then
   local total=label(12)
-  local function paintPick(luck,scale,pulse)
+  local function paintPick(luck,scale,pulse,t)
    local axis=V(sin(if reduced then 0 else .24),.19,cos(if reduced then 0 else .24)).Unit
-   local target=origin+V(0,1.22+.47*1.28,0)
+   local center,pos,lift=place(t,scale,true)
+   local delta=pos-origin
+   local target=pos-delta*math.min(.6,1.1/math.max(.001,delta.Magnitude))+V(0,1.22+.47*lift,0)
    cam.CameraType=Enum.CameraType.Scriptable
    cam.FieldOfView=44
    cam.CFrame=CFrame.lookAt(target+world(axis)*7.1,target)
-   m.Parent=root
-   ground(scale,1.28)
-   q.crate:set(origin+V(0,q.crate.sz.Y*scale*.5+1.28,0),scale,colorspace*CFrame.Angles(0,.47+math.rad(173),0))
+   if m.Parent~=root then m.Parent=root end
    put(total,"×"..view.short(luck).." LUCK",.134,.075*(1+.12*pulse),"FFF2C2")
+   return center
   end
   return paintPick
  end
- for _,u in q.slots do u.obj=actor(u.f.Model,true) end
+ -- Les silhouettes entrent dans le monde hors champ dès le début de la chute.
+ -- Le premier tic ne paie plus le coût de la première insertion du maillage.
+ for _,u in q.slots do
+  u.obj=actor(u.f.Model,true)
+  u.obj.m:PivotTo(C(origin-V(0,100,0)))
+  u.obj.m.Parent=root
+ end
  q.gain=actor(q.win.Model,false)
  local steps=q.steps
  local big,r,start=q.big,q.r,q.start
@@ -327,7 +429,10 @@ end
   local open=ease((t-.414)/.252)
   local band=.024*ease(t/.12)*(1-ease((t-q.len+.15)/.15))
   top.Size=U(1,band) bot.Size=top.Size top.Position=U(.5,band*.5) bot.Position=U(.5,1-band*.5)
-  local target=origin+V(0,1.22+.45*open+.47*sample.lift,0)
+  local target=origin+V(0,1.22+.45*open+.47*sample.fall,0)
+  if from and not q.grounded and t<.32 then
+   target+=lateral*(1-ease(t/.22))*(1-math.min(.6,1.1/math.max(.001,lateral.Magnitude)))+V(0,.47*sample.fall*(math.max(offset.Y,0)/1.28-1),0)
+  end
   local distance=7.1
   local j=sample.slot
   local a=if j>0 then t-q.slots[j].at else 0
@@ -379,11 +484,15 @@ end
   if t>=start then for _,part in shadows do part.Transparency=1 end end
   if t<start and t<r then
    new=box.m
-   local squash=if reduced then 0 else .045*math.exp(-((t-.34)/.04)^2)
+   local squash=if q.grounded or reduced then 0 else .045*math.exp(-((t-.34)/.04)^2)
    local s=q.pickScale*(1-squash+.035*open)
    local ang=colorspace*CFrame.Angles(0,.47,0)*facing
-   ground(s,sample.lift)
-   box:set(origin+V(0,box.sz.Y*s*.5+sample.lift,0),s,ang)
+   if from and not q.grounded and t<.414 then
+    place(t,s,false)
+   else
+    ground(s,sample.lift)
+    box:set(origin+V(0,box.sz.Y*s*.5+sample.lift,0),s,ang)
+   end
    new.Lid:PivotTo(new:GetPivot()*C(q.hinge.Position*s)*q.hinge.Rotation*CFrame.Angles(math.rad(116*open),0,0))
    for _,v in q.tint do v[1].Color=v[2]:Lerp(hex("FFFFFF"),open) end
    light.Brightness=3*open
@@ -544,9 +653,10 @@ local function pick(view,input,reduced)
   for i=#stack,1,-1 do pcall(stack[i]) end
   table.clear(stack)
  end
- local ok,paint=pcall(buildView,view,{pick=true,box=input.ShelfBox,base=input.Base},reduced,function(fn) table.insert(stack,fn) end)
+ local ok,paint=pcall(buildView,view,{pick=true,warm=input.Warm,from=input.PickFrom,box=input.ShelfBox,base=input.Base},reduced,function(fn) table.insert(stack,fn) end)
  if not ok then close() error(paint,0) end
  local oldLuck,newLuck,oldScale,newScale,shown,scale=nil,nil,1,1,nil,1
+ local center
  local last,at,hits=-1,0,-1
  local function update(t,n,luck)
   assert(finite(t) and t>=last and finite(n) and finite(luck))
@@ -562,14 +672,14 @@ local function pick(view,input,reduced)
   shown=oldLuck+(newLuck-oldLuck)*p
   if f==1 then shown=newLuck end
   scale=oldScale+(newScale-oldScale)*p
-  paint(shown,scale,if hits>0 then math.sin(math.pi*f) else 0)
+  center=paint(shown,scale,if hits>0 then math.sin(math.pi*f) else 0,t)
   return scale
  end
- return {close=close,step=function(t,n,luck)
+ return {close=close,center=function() return center end,step=function(t,n,luck)
   if closed then return scale end
   local success,value=pcall(update,t,n,luck)
   if not success then close() error(value,0) end
   return value
  end}
 end
-return table.freeze({play=play,timeline=timeline,pick=pick})
+return table.freeze({play=play,timeline=timeline,pick=pick,prime=prime,capture=capture})

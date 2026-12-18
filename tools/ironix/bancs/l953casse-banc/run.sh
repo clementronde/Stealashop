@@ -107,6 +107,9 @@ for pass in ${PASSES:-on film off z4off}; do
 		case "$RSHA" in
 			629d347011e92dc06233d595a0b3a6dd2df8bd725bc7ae57446403692c633d45) RENDU=v29 ;;
 			f6e567d182ac5b3c0be7b0d83c08dbf1c6e39b41233e2bfddd660cd28c4c1088) RENDU=qte ;;
+			# L-953 V29-Selection (Clément 18/12) : même chronologie que V29-QTE (révélation, masse, taille, durée) ; seuls la chute
+			# et le départ sur le rayon changent (sample.fall, lift), que la casse ne lit pas.
+			98ba02463292b4281f6d6c6cf00f56bc0dd0c8282801d8810bee1ea5613c043f) RENDU=qte ;;
 			*) RENDU=inconnu ;;
 		esac
 		printf -- '--!nocheck\nSMASH_PASS = "%s"\nFEATURES_FILE_V29_OFF = %s\nRENDU_V29 = "%s"\n' "$pass" "$V29OFF" "$RENDU"
