@@ -48,6 +48,8 @@ local Config = Shared:WaitForChild("Config")
 local Potions = require(Config:WaitForChild("Potions"))
 local Settings = require(Config:WaitForChild("Settings"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local PerfLite = require(Shared:WaitForChild("PerfLite")) -- Cantin 18/12 (MobilePerfLite)
+local POTION_VIEW_RADIUS = 8 -- V0 : studs autour du pivot au repos (potion, flottement, effets)
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -664,7 +666,10 @@ end
 local function step(dt: number)
 	clock += dt
 	for _, entry in shown do
-		place(entry, 0)
+		-- MobilePerfLite (Cantin 18/12) : hors du champ, la potion garde sa pose ; elle repart à la pose de clock.
+		if not PerfLite.OffScreen(entry.Base.Position, POTION_VIEW_RADIUS) then
+			place(entry, 0)
+		end
 	end
 	stepPopping(dt)
 	checkContact()
