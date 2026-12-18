@@ -2,9 +2,9 @@
 -- GiftService (Cantin 18/12 : « dans le shop, il y a le petit bouton cadeau […] pour permettre d'offrir cette chose-là à un
 -- autre joueur ») : cadeaux Robux. Interrupteur Features.RobuxGift / RobuxGiftDev (Monetization.GiftsOn, lu à chaque
 -- demande) ; offres, Ids, textes et réglages : Config/Monetization.Gifts ; écran : GiftController, côté client.
--- Offres offrables : les consommables de la boutique (packs de Cash et de Speed, ×2 Cash et ×2 Speed de 30 min, Lock 10 min).
--- Gamepasses : Réserve (Cantin 18/12, Features.RobuxGiftPasses / RobuxGiftPassesDev à false) : tout ce qui suit sur les
--- gamepasses est codé et au banc (passe « reserve »), mais aucune offre de gamepass n'existe tant qu'elle n'est pas rallumée.
+-- Offres offrables : les consommables de la boutique (packs de Cash et de Speed, ×2 Cash et ×2 Speed de 30 min, Lock 10 min)
+-- et les gamepasses, VIP compris (Cantin 18/12 ; Features.RobuxGiftPasses / RobuxGiftPassesDev, Monetization.GiftPassesOn lu
+-- à chaque demande : coupé, aucun gamepass n'est proposé, mais un cadeau de gamepass déjà payé reste reçu et livré).
 --
 -- Pourquoi un produit « cadeau » par offre : Roblox ne vend ni gamepass ni produit « pour un autre », et un reçu ne porte
 -- aucune note. Avec le produit normal, un reçu rappelé plus tard (acheteur parti, autre serveur) ne se distinguerait pas d'un
@@ -14,7 +14,8 @@
 -- Demande (remote GiftPrompt(key, userId), tout est revérifié ici, rien de sensible ne vient du client) :
 --   interrupteur allumé, boutique allumée, achats permis, offre offrable et créée (Id ≠ 0), destinataire présent sur ce
 --   serveur, profil chargé, différent de l'acheteur, qui ne possède pas déjà le gamepass (ni un palier plus haut de la même
---   échelle, ni ce cadeau en attente, ni une fenêtre d'achat déjà ouverte pour lui par un autre), et à qui le don du produit
+--   échelle, ni ce cadeau en attente dans son profil ou dans sa DataStore (lue avant la fenêtre), ni une fenêtre d'achat déjà
+--   ouverte pour lui par un autre, ni ce cadeau payé sur ce serveur et pas encore donné), et à qui le don du produit
 --   est possible maintenant (la même règle qu'un reçu) ; une seule fenêtre de cadeau à la fois par acheteur
 --   (Gifts.OfferSeconds). Refus : message à l'acheteur, rien d'autre. Accepté : GiftIntents[clé du produit cadeau] =
 --   { To, Name, At } dans Monetization du profil de l'acheteur (sauvegarde demandée), puis PromptProductPurchase.
@@ -82,7 +83,9 @@ local claiming: { [Player]: boolean } = {}
 local claimAgain: { [Player]: boolean } = {}
 local nextPoll: { [Player]: number } = {}
 local fresh: { [Player]: boolean } = {} -- profil chargé, première relecture pas encore faite
-local intentSavedAt: { [Player]: number } = {} -- os.clock() de la dernière sauvegarde demandée pour une intention
+local asking: { [Player]: boolean } = {} -- demande de cadeau en cours de vérification (lecture de la DataStore)
+-- [UserId du destinataire][clé du gamepass] = nombre de cadeaux de ce gamepass payés sur ce serveur et pas encore donnés
+local inFlight: { [number]: { [string]: number } } = {}
 local store: any = nil
 local storeTried = false
 
@@ -292,6 +295,27 @@ end
 -- Réception (destinataire)
 ------------------------------------------------------------------------------
 
+-- Compte des cadeaux du gamepass `key` en route pour `userId` (voir inFlight) : +1 au reçu, -1 à l'échec de l'écriture ;
+-- `delta` nil : remis à zéro (le destinataire vient de le recevoir).
+local function fly(userId: number, key: string, delta: number?)
+	local mine = inFlight[userId]
+	if mine == nil then
+		if delta == nil or delta <= 0 then
+			return
+		end
+		mine = {}
+		inFlight[userId] = mine
+	end
+	local count = 0
+	if delta ~= nil then
+		count = (mine[key] or 0) + delta
+	end
+	mine[key] = if count > 0 then count else nil
+	if next(mine) == nil then
+		inFlight[userId] = nil
+	end
+end
+
 local function announce(fromName: string, offerName: string, recipient: Player)
 	local messages = GIFTS.Messages
 	notify(recipient, string.format(messages.Received, fromName, offerName))
@@ -354,6 +378,9 @@ local function deliver(player: Player, onLoad: boolean)
 			inbox[id] = nil
 			done[id] = os.time()
 			prune(done, GIFTS.DoneHistory, id)
+			if offer.Kind == "Pass" then
+				fly(player.UserId, offer.Key, nil) -- reçu : la possession (GiftedPasses) refuse désormais les suivants
+			end
 			delivered += 1
 			print(`[GiftService] {player.Name} : cadeau {offer.Key} ({id}) de {tostring(entry.FromName)} ({tostring(entry.From)}) donné : {detail}`)
 			announce(if type(entry.FromName) == "string" then entry.FromName else "Someone", offer.DisplayName, player)
@@ -468,6 +495,56 @@ local function inboxHas(data: any, key: string): boolean
 	return false
 end
 
+-- Le gamepass `key` est-il déjà en route pour `userId` : fenêtre d'achat ouverte par un autre acheteur, ou cadeau payé sur
+-- ce serveur pas encore donné (inFlight) ?
+local function onTheWay(buyer: Player, userId: number, key: string): boolean
+	local flying = inFlight[userId]
+	if flying and flying[key] then
+		return true
+	end
+	local holders = reserved[userId]
+	local other: Player? = if holders then holders[key] else nil
+	if other ~= nil and other ~= buyer then
+		return windowOf(other) ~= nil
+	end
+	return false
+end
+
+-- Tout ce qui se vérifie sans yield pour la demande de `buyer` (offre `offer`, destinataire `userId`). Renvoie le
+-- destinataire et la table Monetization de l'acheteur, ou nil après avoir prévenu l'acheteur du refus.
+local function checkPrompt(buyer: Player, offer: GiftOffer, userId: number): (Player?, any)
+	local messages = GIFTS.Messages
+	local recipient = Players:GetPlayerByUserId(userId)
+	if recipient == nil or recipient.Parent ~= Players then
+		notify(buyer, messages.Gone)
+		return nil, nil
+	end
+	local buyerMonetization = monetizationOf(DataService.Get(buyer))
+	local recipientData = DataService.Get(recipient)
+	if buyerMonetization == nil or buyer.Parent ~= Players then
+		return nil, nil
+	end
+	if recipientData == nil then
+		notify(buyer, string.format(messages.NotNow, recipient.DisplayName, offer.DisplayName))
+		return nil, nil
+	end
+	if windowOf(buyer) ~= nil then
+		notify(buyer, messages.Busy)
+		return nil, nil
+	end
+	if offer.Kind == "Pass" and (onTheWay(buyer, userId, offer.Key) or Gift.covered(recipient, offer.Key) or inboxHas(recipientData, offer.Key)) then
+		notify(buyer, string.format(messages.Owned, recipient.DisplayName, offer.DisplayName))
+		return nil, nil
+	end
+	local problem = Gift.problem(recipient, recipientData, offer)
+	if problem then
+		log(`{buyer.Name} → {recipient.Name} : cadeau {offer.Key} refusé ({problem})`)
+		notify(buyer, string.format(messages.NotNow, recipient.DisplayName, offer.DisplayName))
+		return nil, nil
+	end
+	return recipient, buyerMonetization
+end
+
 -- Remote GiftPrompt. Rien de donné ici : le reçu le fait.
 local function onGiftPrompt(buyer: Player, key: any, userId: any)
 	if type(key) ~= "string" or type(userId) ~= "number" then
@@ -477,52 +554,47 @@ local function onGiftPrompt(buyer: Player, key: any, userId: any)
 		return
 	end
 	local offer = GIFTS.ByKey[key]
-	if offer == nil or offer.Id == 0 then
-		return -- offre pas offrable ou pas créée : le client honnête ne montre pas de bouton
+	if offer == nil or offer.Id == 0 or (offer.Kind == "Pass" and not Monetization.GiftPassesOn()) then
+		return -- offre pas offrable, pas créée ou pas proposée : le client honnête ne montre pas de bouton
 	end
 	local messages = GIFTS.Messages
 	if userId == buyer.UserId then
 		notify(buyer, messages.Self)
 		return
 	end
-	local recipient = Players:GetPlayerByUserId(userId)
-	if recipient == nil or recipient.Parent ~= Players then
-		notify(buyer, messages.Gone)
-		return
-	end
-	local buyerMonetization = monetizationOf(DataService.Get(buyer))
-	local recipientData = DataService.Get(recipient)
-	if buyerMonetization == nil then
-		return
-	end
-	if recipientData == nil then
-		notify(buyer, string.format(messages.NotNow, recipient.DisplayName, offer.DisplayName))
-		return
-	end
-	if windowOf(buyer) ~= nil then
+	if asking[buyer] then
 		notify(buyer, messages.Busy)
 		return
 	end
-	if offer.Kind == "Pass" then
-		local holders = reserved[userId]
-		local other: Player? = if holders then holders[offer.Key] else nil
-		local taken = false
-		if other ~= nil and other ~= buyer then
-			taken = windowOf(other) ~= nil
-		end
-		if taken or Gift.covered(recipient, offer.Key) or inboxHas(recipientData, offer.Key) then
-			notify(buyer, string.format(messages.Owned, recipient.DisplayName, offer.DisplayName))
-			return
-		end
-	end
-	local problem = Gift.problem(recipient, recipientData, offer)
-	if problem then
-		log(`{buyer.Name} → {recipient.Name} : cadeau {offer.Key} refusé ({problem})`)
-		notify(buyer, string.format(messages.NotNow, recipient.DisplayName, offer.DisplayName))
+	if checkPrompt(buyer, offer, userId) == nil then
 		return
 	end
 	if storeOf() == nil then
-		notify(buyer, string.format(messages.NotNow, recipient.DisplayName, offer.DisplayName))
+		notify(buyer, string.format(messages.NotNow, tostring(userId), offer.DisplayName))
+		return
+	end
+	if offer.Kind == "Pass" then
+		-- Gamepass : un cadeau du même gamepass attend peut-être encore dans la DataStore du destinataire (payé sur un autre
+		-- serveur, pas encore relu ici) : lu avant d'ouvrir la fenêtre (yield), puis tout est revérifié.
+		asking[buyer] = true
+		local ok, list = read(userId)
+		asking[buyer] = nil
+		local waiting = false
+		for _, entry in list do
+			if entry.Key == offer.Key then
+				waiting = true
+			end
+		end
+		if not ok or waiting then
+			local name = Players:GetPlayerByUserId(userId)
+			local shown = if name then name.DisplayName else tostring(userId)
+			notify(buyer, string.format(if waiting then messages.Owned else messages.NotNow, shown, offer.DisplayName))
+			return
+		end
+	end
+	-- Après le yield éventuel : jamais les tables d'avant, tout est relu.
+	local recipient, buyerMonetization = checkPrompt(buyer, offer, userId)
+	if recipient == nil or buyerMonetization == nil then
 		return
 	end
 	-- Intention écrite avant la fenêtre, sans yield, et sauvegarde demandée : le reçu saura à qui donner.
@@ -537,15 +609,10 @@ local function onGiftPrompt(buyer: Player, key: any, userId: any)
 		warn(`[GiftService] fenêtre d'achat du cadeau {offer.Key} pour {buyer.Name} : {err}`)
 		return
 	end
-	-- Sauvegarde demandée pour que l'intention survive à un arrêt du serveur avant le reçu ; au plus une par
-	-- Gifts.IntentSaveSeconds (un client qui ouvre et ferme des fenêtres en rafale ne fait pas écrire le profil à chaque fois ;
-	-- la sauvegarde périodique et celle du départ gardent l'intention de toute façon).
-	local now = os.clock()
-	if now - (intentSavedAt[buyer] or -math.huge) >= GIFTS.IntentSaveSeconds then
-		intentSavedAt[buyer] = now
-		DataService.Save(buyer)
-	end
-	windows[buyer] = { offer = offer, to = userId, at = now, paid = false }
+	-- Sauvegarde demandée à chaque fenêtre ouverte, pour que l'intention survive à un arrêt du serveur avant le reçu (une
+	-- fenêtre à la fois par acheteur et le débit du remote bornent ces demandes).
+	DataService.Save(buyer)
+	windows[buyer] = { offer = offer, to = userId, at = os.clock(), paid = false }
 	if offer.Kind == "Pass" then
 		reserved[userId] = reserved[userId] or {}
 		reserved[userId][offer.Key] = buyer
@@ -622,9 +689,17 @@ local function onReceipt(buyer: Player, offer: GiftOffer, _productId: number, pu
 		end
 		local to: number = bound.To
 		local toName = tostring(bound.Name)
+		-- Gamepass : en route pour ce destinataire dès maintenant (avant le yield de l'écriture), pour qu'un autre acheteur
+		-- soit refusé tant qu'il n'est pas donné ; retiré si l'écriture échoue, et quand le destinataire l'a reçu (deliver).
+		if offer.Kind == "Pass" then
+			fly(to, offer.Key, 1)
+		end
 		-- Durable d'abord : le cadeau dans la DataStore du destinataire (yield), avant d'accepter les Robux.
 		local pushed, pushErr = push(to, { Id = purchaseId, Key = offer.Key, From = buyer.UserId, FromName = buyer.DisplayName, At = finite(bound.At) })
 		if not pushed then
+			if offer.Kind == "Pass" then
+				fly(to, offer.Key, -1)
+			end
 			warn(`[GiftService] {buyer.Name} : cadeau {offer.Key} pour {to} pas gardé ({pushErr}) : reçu {purchaseId} laissé à Roblox (NotProcessedYet)`)
 			held(buyer, offer, "GiftStore")
 			return NOT_YET
@@ -635,8 +710,8 @@ local function onReceipt(buyer: Player, offer: GiftOffer, _productId: number, pu
 			log(`{buyer.Name} : reçu {purchaseId} ({offer.GiftKey}) : profil fermé pendant l'écriture, NotProcessedYet (cadeau gardé, reçu rappelé au retour)`)
 			return NOT_YET
 		end
-		-- Les plus anciens PurchaseId partent au prochain achat ordinaire (MonetizationService, Receipts.History).
 		purchases[purchaseId] = os.time()
+		Gift.prunePurchases(purchases, purchaseId) -- au plus Receipts.History achats, comme un achat ordinaire
 		print(`[GiftService] {buyer.Name} ({buyer.UserId}) : cadeau {offer.Key} pour {toName} ({to}) gardé, reçu {purchaseId} noté`)
 		notify(buyer, string.format(GIFTS.Messages.Sent, offer.DisplayName, toName))
 		local promise = MonetizationService.Promise
@@ -674,7 +749,7 @@ function GiftService.Init()
 		reserved[player.UserId] = nil
 		nextPoll[player] = nil
 		fresh[player] = nil
-		intentSavedAt[player] = nil
+		asking[player] = nil
 	end)
 	if not sold() then
 		print("[GiftService] aucun produit cadeau créé (Ids à 0 dans Config/Monetization et Config/ProductIds) : rien n'est vendu, rien n'est lu")

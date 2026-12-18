@@ -3609,6 +3609,11 @@ end
 -- Ce que GiftService demande pour le DESTINATAIRE d'un cadeau payé par un autre joueur. Rien ici ne note de PurchaseId ni
 -- ne lit de reçu : l'idempotence (une seule fois par PurchaseId) est tenue par GiftService. Tout est sans yield.
 
+-- Garde au plus Receipts.History achats dans Purchases de l'acheteur d'un cadeau, comme après un achat ordinaire.
+function MonetizationService.Gift.prunePurchases(purchases: { [string]: any }, keep: string)
+	prune(purchases, keep)
+end
+
 -- Le destinataire a-t-il déjà ce gamepass (acheté, offert ou vu possédé), ou un palier plus haut qui le rend inutile ?
 function MonetizationService.Gift.covered(player: Player, key: string): boolean
 	return Monetization.GiftCovered(key, function(other: string): boolean

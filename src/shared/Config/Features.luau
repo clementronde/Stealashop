@@ -4603,14 +4603,14 @@ local Features = {
 	-- avant (aucun don), aucune fenêtre d'achat de cadeau.
 	RobuxGift = true, -- 18/12 : plus de différence DEV / PROD
 	RobuxGiftDev = true,
-	-- Réserve (Cantin 18/12 : « pour les offres permanentes, tu le mets dans la réserve pour l'instant ») : avec RobuxGift, les
-	-- gamepasses (VIP, ×N Cash, ×N Speed, Auto Collect, Quick Lock, +4 Displays) deviennent offrables : un produit cadeau par
-	-- gamepass, au même prix, qui le donne au destinataire pour toujours dans son profil (Monetization.GiftedPasses, lu par
-	-- MonetizationService.hasPass) ; refusé avant la fenêtre d'achat s'il le possède déjà. Lu au chargement
-	-- (Config/Monetization.Gifts.Offers). false = aucun gamepass offrable, bouton cadeau de leurs cartes caché, aucun produit
-	-- cadeau de gamepass à créer.
-	RobuxGiftPasses = false,
-	RobuxGiftPassesDev = false,
+	-- Cantin 18/12 (d'abord « tu le mets dans la réserve », puis « tu peux ajouter les offres permanentes […] qu'on puisse aussi
+	-- offrir le VIP ») : avec RobuxGift, les gamepasses (VIP, ×N Cash, ×N Speed, Auto Collect, Quick Lock, +4 Displays) sont
+	-- offrables : un produit cadeau par gamepass, au même prix, qui le donne au destinataire pour toujours dans son profil
+	-- (Monetization.GiftedPasses, lu par MonetizationService.hasPass) ; refusé avant la fenêtre d'achat s'il le possède déjà ou
+	-- si ce cadeau est déjà en route pour lui. Lu à chaque demande (Monetization.GiftPassesOn). false = aucun gamepass
+	-- proposé en cadeau (bouton de leurs cartes caché, demande refusée) ; un cadeau de gamepass déjà payé reste livré.
+	RobuxGiftPasses = true, -- 18/12 : plus de différence DEV / PROD
+	RobuxGiftPassesDev = true,
 }
 
 export type Features = typeof(Features)

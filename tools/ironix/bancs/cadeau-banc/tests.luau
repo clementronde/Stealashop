@@ -3,12 +3,13 @@
 -- DisplayService, Net (remote GiftPrompt) et Config/Monetization sur le faux Roblox d'a53 ; fausse DataStore des cadeaux
 -- (pre.luau). Attentes en littéraux (Ids de banc, prix, textes, montants écrits à la main), jamais recalculées depuis Config.
 -- Chaque section dit quelle régression elle attrape.
--- Ids de banc des produits cadeau : ×2 Cash 9701, ×4 Cash 9704, Auto Collect 9705, 10 min de Cash 9710, 30 min de Cash 9730,
--- ×2 Cash 30 min 9719. Produit normal « 10 Minutes of Cash » : celui du dépôt (lu, jamais attendu).
+-- Ids de banc des produits cadeau : ×2 Cash 9701, ×4 Cash 9704, Auto Collect 9705, Quick / Long Lock 9706, ×8 Speed 9708,
+-- +4 Displays 9734, VIP 9749, 10 min de Cash 9710, 30 min de Cash 9730, ×2 Cash 30 min 9719. Produit normal « 10 Minutes of Cash » : celui du dépôt (lu, jamais attendu).
 local PASS = CADEAU_PASS
--- « reserve » : comme « on », avec la Réserve allumée (Features.RobuxGiftPasses : gamepasses offrables).
-local RES = PASS == "reserve"
-local ON = PASS == "on" or RES -- interrupteur allumé, produits créés, achats permis
+-- « sanspass » : comme « on », avec Features.RobuxGiftPasses coupé (aucun gamepass proposé ; un cadeau de gamepass déjà payé
+-- reste livré). RES = gamepasses proposés (réglage du dépôt depuis la décision de Cantin du 18/12).
+local RES = PASS ~= "sanspass"
+local ON = PASS == "on" or PASS == "sanspass" -- interrupteur allumé, produits créés, achats permis
 local IDS = ON or PASS == "off" -- produits cadeau créés (un cadeau payé est livré)
 local G = { DoubleCash = 9701, CashTier4 = 9704, AutoCollect = 9705, Cash10 = 9710, Cash30 = 9730, CashX2 = 9719 }
 
@@ -94,7 +95,8 @@ section(`0 réglages (passe {PASS})`)
 do
 	local gifts = Mon.Gifts
 	check(Mon.GiftsOn() == (PASS ~= "off"), `GiftsOn() = {tostring(PASS ~= "off")}`)
-	check(#gifts.Offers == (if RES then 30 else 14), `{if RES then 30 else 14} offres offrables ({#gifts.Offers})`)
+	check(#gifts.Offers == 30, `30 offres (16 gamepasses, 14 produits) ({#gifts.Offers})`)
+	check(Mon.GiftPassesOn() == RES, `GiftPassesOn() = {tostring(RES)}`)
 	local passes = {
 		{ "DoubleCash", "Pass", 19, "×2 Cash" },
 		{ "CashTier4", "Pass", 49, "×4 Cash" },
@@ -113,15 +115,16 @@ do
 		{ "SpeedX2", "Product", 19, "×2 Speed" },
 		{ "Lock10", "Product", 30, "Lock 10 min" },
 	}
-	if RES then
-		for _, row in passes do
-			table.insert(expected, row)
-		end
-	else
-		-- Réserve (Cantin 18/12) : aucun gamepass offrable.
-		for _, key in { "DoubleCash", "DoubleTraining", "DoubleSpeed", "VIP", "AutoCollect", "FastOpen", "ExtraStands", "TrainingTier8", "TrainingTier64", "CashTier4", "CashTier64" } do
-			check(gifts.ByKey[key] == nil and Mon.GiftOfferFor(key) == nil, `{key} : gamepass pas offrable (Réserve)`)
-		end
+	-- Les offres de gamepass existent toujours (reçus et livraison d'un cadeau déjà payé) ; RobuxGiftPasses ne décide que de
+	-- la proposition (GiftOfferFor, demande).
+	for _, row in passes do
+		table.insert(expected, row)
+	end
+	for _, key in { "DoubleCash", "DoubleTraining", "DoubleSpeed", "VIP", "AutoCollect", "FastOpen", "ExtraStands", "TrainingTier8", "TrainingTier64", "CashTier4", "CashTier64" } do
+		check(gifts.ByKey[key] ~= nil, `{key} : offre de gamepass connue`)
+	end
+	for _, key in { "DoubleCash", "CashTier4", "AutoCollect", "VIP" } do
+		check((Mon.GiftOfferFor(key) ~= nil) == (ON and RES), `{key} : GiftOfferFor {if ON and RES then "proposé" else "nil"}`)
 	end
 	for _, row in expected do
 		local offer = gifts.ByKey[row[1]]
@@ -135,13 +138,11 @@ do
 	end
 	local ids = `{gifts.ByKey.Cash10.Id},{gifts.ByKey.Cash30.Id},{gifts.ByKey.CashX2.Id}`
 	check(ids == (if IDS then "9710,9730,9719" else "0,0,0"), `Ids de la passe : {ids}`)
-	if RES then
-		local passIds = `{gifts.ByKey.DoubleCash.Id},{gifts.ByKey.CashTier4.Id},{gifts.ByKey.AutoCollect.Id},{gifts.ByKey.VIP.Id}`
-		check(passIds == "9701,9704,9705,0", `Ids des gamepasses offerts : {passIds}`)
-	end
+	local passIds = `{gifts.ByKey.DoubleCash.Id},{gifts.ByKey.CashTier4.Id},{gifts.ByKey.AutoCollect.Id},{gifts.ByKey.FastOpen.Id},{gifts.ByKey.TrainingTier8.Id},{gifts.ByKey.ExtraStands.Id},{gifts.ByKey.VIP.Id}`
+	check(passIds == (if IDS then "9701,9704,9705,9706,9708,9734,9749" else "0,0,0,0,0,0,0"), `Ids des gamepasses offerts : {passIds}`)
 	check(gifts.ByKey.Cash720.Id == 0 and gifts.ByKey.Lock10.Id == 0, "offre sans produit créé : Id 0")
 	check((Mon.GiftOfferFor("Cash10") ~= nil) == ON, `GiftOfferFor(Cash10) {if ON then "proposé" else "nil"}`)
-	check(Mon.GiftOfferFor("VIP") == nil and Mon.GiftOfferFor("ServerCash2") == nil and Mon.GiftOfferFor("nimporte") == nil, "GiftOfferFor : nil sans produit créé, pour une offre interdite, pour une clé inconnue")
+	check(Mon.GiftOfferFor("CashTier64") == nil and Mon.GiftOfferFor("Cash720") == nil and Mon.GiftOfferFor("ServerCash2") == nil and Mon.GiftOfferFor("DoubleLuck") == nil and Mon.GiftOfferFor("nimporte") == nil, "GiftOfferFor : nil sans produit créé, pour une offre interdite, pour une clé inconnue")
 	local function covered(key, owned)
 		return Mon.GiftCovered(key, function(k)
 			return owned[k] == true
@@ -205,6 +206,7 @@ if not ON then
 	advance(12)
 	check(cash(eve) - e0 == 1500, `Eve reçoit à son arrivée 30 min = 1 500 $ ({cash(eve) - e0})`)
 	check(count(eve, "Zed gifted you 30 Minutes of Cash!") == 1, "message du destinataire")
+	check(MS.HasPass(eve, "CashTier4") == true and MS.GetIncomeMultiplier(eve) == 4, `Eve reçoit aussi le gamepass ×4 Cash gardé pour elle ({MS.GetIncomeMultiplier(eve)})`)
 	advance(700)
 	check(cash(eve) - e0 == 1500 and #queueOf(6105) == 0, "une seule fois, DataStore vidée")
 	summary(`banc cadeau (passe {PASS})`)
@@ -262,13 +264,25 @@ end
 -- (accroche des revenus, attribut du client, cache) ; donné à l'acheteur ; redonné ; pas sauvegardé.
 section("2 gamepass offert")
 if not RES then
-	-- Réserve coupée : demande ignorée (ni fenêtre, ni intention), et un reçu de ce produit n'est connu de personne.
+	-- RobuxGiftPasses coupé : demande ignorée (ni fenêtre, ni intention).
 	ask(ann, "DoubleCash", 6102)
 	ask(ann, "AutoCollect", 6102)
-	check(prompts(ann, 9701) == 0 and prompts(ann, 9705) == 0, "gamepass : aucune fenêtre d'achat (Réserve)")
+	ask(ann, "VIP", 6102)
+	check(prompts(ann, 9701) == 0 and prompts(ann, 9705) == 0 and prompts(ann, 9749) == 0, "gamepass : aucune fenêtre d'achat (RobuxGiftPasses coupé)")
 	check(mon(ann).GiftIntents == nil or (mon(ann).GiftIntents.GiftDoubleCash == nil and mon(ann).GiftIntents.GiftAutoCollect == nil), "aucune intention")
 	local d = decision(receipt(ann, 9701, "R-1"))
-	check(d == "NotProcessedYet" and DS.Get(ann).Purchases["R-1"] == nil and MS.HasPass(bob, "DoubleCash") == false, `reçu d'un produit cadeau de gamepass : inconnu, rien noté, rien donné ({d})`)
+	check(d == "NotProcessedYet" and DS.Get(ann).Purchases["R-1"] == nil and MS.HasPass(bob, "DoubleCash") == false, `reçu d'un produit cadeau de gamepass sans demande : rien noté, rien donné ({d})`)
+	-- Retour arrière (interrupteur recoupé après une vente) : un cadeau de gamepass déjà payé reste reçu et livré.
+	-- Intention d'avant la coupure (écrite à la main) : le reçu est accepté et Bob reçoit ×2 Cash.
+	mon(ann).GiftIntents = { GiftDoubleCash = { To = 6102, Name = "Bob", At = 5 } }
+	local d2 = decision(receipt(ann, 9701, "R-2"))
+	advance(2)
+	check(d2 == "PurchaseGranted" and MS.HasPass(bob, "DoubleCash") == true and MS.GetIncomeMultiplier(bob) == 2, `gamepass payé avant la coupure : livré ({d2}, ×{MS.GetIncomeMultiplier(bob)})`)
+	-- Cadeau de gamepass gardé dans la DataStore par un autre serveur (CADEAU_QUEUE du run.sh) : livré à l'arrivée.
+	local eve = join("Eve", newProfile8(), 6105)
+	advance(12)
+	check(MS.HasPass(eve, "CashTier4") == true and eve:GetAttribute("PassCashTier4") == true and MS.GetIncomeMultiplier(eve) == 4, `gamepass gardé dans la DataStore : livré à l'arrivée (×{MS.GetIncomeMultiplier(eve)})`)
+	check(#queueOf(6105) == 0 and size(mon(eve).GiftInbox) == 0, "DataStore vidée, rien resté en attente")
 else
 	check(MS.HasPass(bob, "DoubleCash") == false and bob:GetAttribute("PassDoubleCash") == nil, "départ : Bob n'a pas ×2 Cash")
 	check(MS.GetIncomeMultiplier(bob) == 1, `départ : revenus ×1 ({MS.GetIncomeMultiplier(bob)})`)
@@ -322,7 +336,7 @@ do
 	local selfBefore = count(ann, "You can't gift yourself.")
 	ask(ann, "Cash10", 6101)
 	check(prompts(ann) == before and count(ann, "You can't gift yourself.") == selfBefore + 1, "soi-même : refus")
-	for _, key in { "ServerCash2", "ServerSpeed8", "ServerLuck2", "Crate1", "Crate", "Luck3", "DoubleLuck", "OpenNow", "StarterPack", "GiftCash10", "nimporte", "VIP" } do
+	for _, key in { "ServerCash2", "ServerSpeed8", "ServerLuck2", "Crate1", "Crate", "Luck3", "DoubleLuck", "OpenNow", "StarterPack", "GiftCash10", "nimporte", "CashTier64", "Cash720" } do
 		ask(ann, key, 6102)
 	end
 	check(prompts(ann) == before, `offres interdites, inconnues ou pas créées : aucune fenêtre ({prompts(ann) - before})`)
@@ -348,11 +362,12 @@ do
 	check(mon(ann).GiftIntents == nil or next(mon(ann).GiftIntents) == nil, "aucune intention laissée par un refus")
 	-- Reçu d'un produit cadeau sans intention (jamais demandé au serveur) : rien donné, rien noté.
 	local c0, a0 = cash(cy), cash(ann)
+	local heldBefore = count(ann, "Your gift is on hold. It will be delivered shortly.")
 	local d = decision(receipt(ann, 9730, "G-X"))
 	advance(2)
 	check(d == "NotProcessedYet", `reçu sans destinataire connu : NotProcessedYet ({d})`)
 	check(DS.Get(ann).Purchases["G-X"] == nil and cash(cy) == c0 and cash(ann) == a0 and #queueOf(6103) == 0, "rien noté, rien donné à personne")
-	check(count(ann, "Your gift is on hold. It will be delivered shortly.") == 1, "acheteur prévenu")
+	check(count(ann, "Your gift is on hold. It will be delivered shortly.") == heldBefore + 1, "acheteur prévenu")
 end
 
 ---------------------------------------------------------------- 4. une fenêtre à la fois, fenêtre fermée sans achat
@@ -388,6 +403,28 @@ do
 		ask(dee, "AutoCollect", 6103)
 		check(prompts(dee, 9705) == 1, "Dee : acceptée après l'abandon d'Ann")
 		finished(dee, 9705, false)
+		-- Ann paie ; pendant l'écriture de son cadeau (yield de la DataStore, cadeau pas encore dans le profil de Cy), Dee
+		-- demande le même gamepass pour Cy : refusée (sinon ses Robux seraient perdus).
+		ask(ann, "AutoCollect", 6103)
+		finished(ann, 9705, true)
+		local deeBefore, ownedBefore = prompts(dee), count(dee, "Cy already owns Auto Collect.")
+		local paid = receipt(ann, 9705, "G-F")
+		check(not paid.done and (mon(cy).GiftInbox or {})["G-F"] == nil and MS.HasPass(cy, "AutoCollect") == false, "reçu d'Ann en cours d'écriture : Cy n'a encore rien")
+		fireAs(dee, "GiftPrompt", "AutoCollect", 6103)
+		flush()
+		check(prompts(dee) == deeBefore and count(dee, "Cy already owns Auto Collect.") == ownedBefore + 1, "Dee pendant l'écriture : refusée, « already owns »")
+		check(decision(paid) == "PurchaseGranted", "reçu d'Ann accepté")
+		advance(2)
+		check(MS.HasPass(cy, "AutoCollect") == true and serverModule("DisplayService").HasAutoCollect(cy) == true, "Cy a reçu Auto Collect")
+		ask(dee, "AutoCollect", 6103)
+		check(prompts(dee) == deeBefore, "Dee après la réception : toujours refusée (possédé)")
+		-- Même gamepass déjà gardé pour Bob dans la DataStore (payé sur un autre serveur, pas encore relu ici) : refusé.
+		DSS.data.GiftInbox.Player_6102 = { { Id = "W-1", Key = "FastOpen", From = 7000, FromName = "Zed", At = 2 } }
+		local annBefore = prompts(ann)
+		ask(ann, "FastOpen", 6102)
+		check(prompts(ann) == annBefore and count(ann, "Bob already owns Quick Lock.") + count(ann, "Bob already owns Long Lock.") == 1, "cadeau du même gamepass en attente dans la DataStore : refus avant la fenêtre")
+		advance(320)
+		check(MS.HasPass(bob, "FastOpen") == true and #queueOf(6102) == 0, "puis Bob le reçoit à la relecture")
 	end
 	-- Fenêtre jamais fermée (signal perdu) : oubliée après 120 s.
 	ask(ann, "Cash30", 6103)
@@ -513,6 +550,49 @@ do
 	advance(700)
 	check(cash(dee) - d0 == 500, `une seule fois ({cash(dee) - d0})`)
 	local _ = DispS
+end
+
+---------------------------------------------------------------- 8. effets d'un gamepass offert, lecteur par lecteur
+-- Régressions attrapées : gamepass offert « possédé » sur la carte mais sans effet dans un des services qui le lisent (bonus
+-- et gains du VIP, encaissement automatique, présentoirs en plus, échelle Speed, Quick / Long Lock).
+section("8 effets des gamepasses offerts")
+if RES then
+	local DispS = serverModule("DisplayService")
+	local TS = serverModule("TrainingService")
+	local fay = join("Fay", newProfile8(), 6106)
+	advance(4)
+	local n = 0
+	local function give(key, id)
+		n += 1
+		ask(ann, key, 6106)
+		check(prompts(ann, id) >= 1, `{key} : fenêtre d'achat du produit cadeau {id}`)
+		finished(ann, id, true)
+		local d = decision(receipt(ann, id, `E-{n}`))
+		advance(2)
+		check(d == "PurchaseGranted" and MS.HasPass(fay, key) == true and fay:GetAttribute("Pass" .. key) == true, `{key} offert à Fay : possédé, attribut Pass{key} ({d})`)
+	end
+	local function near(a, b)
+		return type(a) == "number" and math.abs(a - b) < 1e-6
+	end
+	local bonus0, gain0 = DispS.GetIncomeBonus(fay), TS.GetGainMultiplier(fay, "Treadmill")
+	check(DispS.HasAutoCollect(fay) == false and DispS.GetExtraSlots(fay) == 0 and near(gain0, 1), `départ : ni Auto Collect, ni présentoir en plus, gains du tapis ×1 ({tostring(gain0)})`)
+	give("AutoCollect", 9705)
+	check(DispS.HasAutoCollect(fay) == true, "Auto Collect : DisplayService.HasAutoCollect")
+	give("ExtraStands", 9734)
+	check(DispS.GetExtraSlots(fay) == 4, `+4 Displays : DisplayService.GetExtraSlots = 4 ({DispS.GetExtraSlots(fay)})`)
+	give("TrainingTier8", 9708)
+	check(near(TS.GetGainMultiplier(fay, "Treadmill"), 8), `×8 Speed : gains du tapis ×8 ({TS.GetGainMultiplier(fay, "Treadmill")})`)
+	give("VIP", 9749)
+	check(near(DispS.GetIncomeBonus(fay) - bonus0, 0.15), `VIP : +15 % de revenus ({DispS.GetIncomeBonus(fay) - bonus0})`)
+	check(near(TS.GetGainMultiplier(fay, "Treadmill"), 9.2), `VIP : gains du tapis ×1,15 de plus (8 × 1,15 = 9,2 ; {TS.GetGainMultiplier(fay, "Treadmill")})`)
+	give("FastOpen", 9706)
+	-- Quick / Long Lock : SkillTreeService et UnboxService lisent MonetizationService.HasPass(player, "FastOpen") (vérifié ci-dessus).
+	check(DispS.HasAutoCollect(ann) == false and DispS.GetExtraSlots(ann) == 0 and near(TS.GetGainMultiplier(ann, "Treadmill"), 1), "l'acheteuse n'a aucun de ces effets")
+	-- Départ, retour, « pas possédé » de Roblox : tous gardés.
+	leave(fay)
+	fay = join("Fay", nil, 6106)
+	advance(6)
+	check(DispS.HasAutoCollect(fay) == true and DispS.GetExtraSlots(fay) == 4 and near(TS.GetGainMultiplier(fay, "Treadmill"), 9.2) and MS.HasPass(fay, "VIP") and MS.HasPass(fay, "FastOpen"), "au retour, après la réponse de Roblox : tous les effets gardés")
 end
 
 summary(`banc cadeau (passe {PASS})`)

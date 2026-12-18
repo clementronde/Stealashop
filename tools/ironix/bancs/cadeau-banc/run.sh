@@ -3,19 +3,21 @@
 # Features.RobuxGift / RobuxGiftDev). Vrais GiftService, MonetizationService, DataService, DisplayService, Net et
 # Config/Monetization sur le faux Roblox d'a53 (comme catalogue950), fausse DataStore des cadeaux (pre.luau). Sur des copies de
 # src où les Ids de banc des produits cadeau sont posés (le dépôt les garde à 0) :
-#   on    interrupteur allumé, Réserve coupée (réglage du dépôt) : produit offert au bon joueur une seule fois (reçu rappelé,
-#         DataStore rejouée), refus avant la fenêtre d'achat (soi-même, offre interdite, gamepass, joueur absent, arguments
-#         faux), une fenêtre à la fois, destinataire parti puis revenu, DataStore en panne, don en erreur refait une fois ;
-#   reserve  comme on, avec la Réserve allumée (Features.RobuxGiftPasses, Cantin 18/12 : gamepasses offrables plus tard) :
-#         gamepass offert vu par toutes les lectures de possession (Roblox « pas possédé » compris, départ et retour), refusé
-#         si déjà possédé ou couvert par un palier plus haut, deux acheteurs pour le même joueur ;
+#   on    interrupteurs du dépôt (RobuxGift et RobuxGiftPasses allumés) : produit et gamepass offerts au bon joueur une seule
+#         fois (reçu rappelé, DataStore rejouée), gamepass offert vu par toutes les lectures de possession (Roblox « pas
+#         possédé » compris, départ et retour) et effet par effet (VIP, Auto Collect, +4 Displays, ×8 Speed), refus avant la
+#         fenêtre d'achat (déjà possédé, palier plus haut, cadeau du même gamepass en route ou gardé dans la DataStore,
+#         soi-même, offre interdite, joueur absent, arguments faux), une fenêtre à la fois, destinataire parti puis revenu,
+#         DataStore en panne, don en erreur refait une fois ;
+#   sanspass  comme on, RobuxGiftPasses coupé : aucun gamepass proposé ; un cadeau de gamepass déjà payé (reçu, DataStore)
+#         reste livré (retour arrière sans perte) ;
 #   off   interrupteur coupé, produits créés : aucune fenêtre ; un cadeau déjà payé (reçu, DataStore) est livré ;
 #   id0   Ids du dépôt (0) : rien vendu, aucune DataStore ouverte ni lue, aucune écriture de profil ;
 #   test  achats coupés (jeu TEST) : comme id0.
 # Attentes en littéraux. CADEAU_MUTANT=<nom> : pose un défaut dans la copie (mutants.sh : chaque mutant doit rougir).
 # Partie boutique (vrais RobuxShopController et GiftController sur le faux Roblox d'a39, écran v26 de catalogue950) : boutons
 # cadeau montrés seulement sur une offre offrable, écran de choix UI_GiftPicker (version grise), demande GiftPrompt ; passes on,
-# off (boutons de Clément pas touchés), id0.
+# sanspass (bouton caché sur un gamepass), off (boutons de Clément pas touchés), id0.
 #   bash run.sh [racine du dépôt]      PARTS="serveur boutique" ; PASSES="on off …" ; VERBOSE=1 : sortie complète
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -80,16 +82,16 @@ prepare() { # prepare <copie> <passe>
 	V=true; [ "$PASS" = "off" ] && V=false
 	perl -pi -e "s/^(\\t)(RobuxGift|RobuxGiftDev) = (true|false),/\${1}\${2} = $V,/" "$F"
 	if [ "$(grep -cE "^	(RobuxGift|RobuxGiftDev) = $V," "$F")" != "2" ]; then echo "  interrupteur RobuxGift pas posé"; return 1; fi
-	V=false; [ "$PASS" = "reserve" ] && V=true
+	V=true; [ "$PASS" = "sanspass" ] && V=false
 	perl -pi -e "s/^(\\t)(RobuxGiftPasses|RobuxGiftPassesDev) = (true|false),/\${1}\${2} = $V,/" "$F"
 	if [ "$(grep -cE "^	(RobuxGiftPasses|RobuxGiftPassesDev) = $V," "$F")" != "2" ]; then echo "  interrupteur RobuxGiftPasses pas posé"; return 1; fi
 	# Le reste du jeu comme la prochaine sortie : boutique, échelles, ×2 de 30 min, dons en dernier.
-	for name in RobuxShop CashTiers TrainingTiers VipAndX2Boosts RobuxCatalogL950 GrantEffectLast; do
+	for name in RobuxShop CashTiers TrainingTiers VIPPass VipAndX2Boosts RobuxCatalogL950 GrantEffectLast; do
 		perl -pi -e "s/^(\\t)$name = (true|false),/\${1}$name = true,/" "$F"
 		grep -qE "^	$name = true," "$F" || { echo "  interrupteur $name pas posé"; return 1; }
 	done
 	if [ "$PASS" != "id0" ]; then
-		for pair in DoubleCash:9701 CashTier4:9704 AutoCollect:9705 Cash10:9710 Cash30:9730 CashX2:9719; do
+		for pair in DoubleCash:9701 CashTier4:9704 AutoCollect:9705 FastOpen:9706 TrainingTier8:9708 ExtraStands:9734 VIP:9749 Cash10:9710 Cash30:9730 CashX2:9719; do
 			key="${pair%%:*}"; id="${pair##*:}"
 			perl -pi -e "s/^(\\t)$key = 0,/\${1}$key = $id,/" "$M"
 			grep -qE "^	$key = $id," "$M" || { echo "  Id de banc $id pas posé (GIFT_PROD_IDS.$key)"; return 1; }
@@ -106,7 +108,10 @@ prepare() { # prepare <copie> <passe>
 		sansgarde) subst "$G" 1 'if not pushed then' 'if false then' || return 1 ;;
 		roblox) subst "$S" 1 'if type\(gifted\) == "table" and gifted\[key\] == true then' 'if false then' || return 1 ;;
 		soimeme) subst "$G" 1 'if userId == buyer\.UserId then' 'if false then' || return 1 ;;
-		possede) subst "$G" 1 'if taken or Gift\.covered\(recipient, offer\.Key\) or inboxHas\(recipientData, offer\.Key\) then' 'if taken or inboxHas(recipientData, offer.Key) then' || return 1 ;;
+		possede) subst "$G" 1 'or Gift\.covered\(recipient, offer\.Key\) or inboxHas' 'or inboxHas' || return 1 ;;
+		envol) subst "$G" 1 'if flying and flying\[key\] then' 'if false then' || return 1 ;;
+		autocollect) subst "$S" 1 'return hasPass\(player, "AutoCollect"\) or baseAuto\(player\)' 'return baseAuto(player)' || return 1 ;;
+		recoupe) subst "$M" 1 '^\t\tif pass\.Ready then(\r?)$' '\t\tif pass.Ready and switchOn("RobuxGiftPasses") then' || return 1 ;;
 		interdit) subst "$M" 1 '^\tLock10 = 0,' $'\tLock10 = 0, ServerCash2 = 9799,' || return 1 ;;
 		coupe) subst "$G" 1 'if not Monetization\.GiftsOn\(\) or not MonetizationService\.IsEnabled\(\) or Monetization\.PurchasesDisabled then' 'if not MonetizationService.IsEnabled() or Monetization.PurchasesDisabled then' || return 1 ;;
 		intention) subst "$G" 1 'intents\[offer\.GiftKey\] = nil\r?\n\t\t\tprune\(sent' "prune(sent" || return 1 ;;
@@ -122,11 +127,11 @@ fi
 FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/GiftService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox client/Controllers/VipChatTagController.luau"
 CFILES="shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau client/Controllers/GiftController.luau"
 for PART in ${PARTS:-serveur boutique}; do
-	LIST="on reserve off id0 test"
-	[ "$PART" = "boutique" ] && LIST="on off id0"
+	LIST="on sanspass off id0 test"
+	[ "$PART" = "boutique" ] && LIST="on sanspass off id0"
 	for PASS in ${PASSES:-$LIST}; do
 		if [ "$PART" = "boutique" ]; then
-			case "$PASS" in on | off | id0) ;; *) continue ;; esac
+			case "$PASS" in on | sanspass | off | id0) ;; *) continue ;; esac
 			COPY="$TMP/src-b-$PASS"
 			if ! prepare "$COPY" "$PASS"; then failed=$((failed + 1)); continue; fi
 			for name in RobuxTierCards UiMatchMockups RobuxShopFixes1612 RobuxShopV26Fixes1612; do
@@ -153,7 +158,10 @@ for PART in ${PARTS:-serveur boutique}; do
 		{
 			printf -- '--!nocheck\nCADEAU_PASS = "%s"\n' "$PASS"
 			if [ "$PASS" = "off" ]; then
-				echo 'CADEAU_QUEUE = { GiftInbox = { Player_6105 = { { Id = "Q-1", Key = "Cash30", From = 7000, FromName = "Zed", At = 3 } } } }'
+				echo 'CADEAU_QUEUE = { GiftInbox = { Player_6105 = { { Id = "Q-1", Key = "Cash30", From = 7000, FromName = "Zed", At = 3 }, { Id = "Q-2", Key = "CashTier4", From = 7000, FromName = "Zed", At = 4 } } } }'
+			fi
+			if [ "$PASS" = "sanspass" ]; then
+				echo 'CADEAU_QUEUE = { GiftInbox = { Player_6105 = { { Id = "Q-3", Key = "CashTier4", From = 7000, FromName = "Zed", At = 4 } } } }'
 			fi
 			if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
 			cat "$P584/pre.luau"

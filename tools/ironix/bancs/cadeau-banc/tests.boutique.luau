@@ -3,9 +3,11 @@
 -- Vrais RobuxShopController et GiftController sur le faux Roblox d'a39, écran v26 refait comme dans catalogue950 (cartes à
 -- GiftButton et son ombre F2R_Shadow_GiftButton ; BoostsSection : boutons cachés par Clément, comme dans le DEV du 18/12),
 -- faux Net du client (pre.boutique.luau de boutique1412 : NET_FIRES). Passe CADEAU_PASS : « on » (Ids de banc 9710 Cash10,
--- 9730 Cash30, 9719 CashX2 ; Cash60 et les autres à 0 ; Réserve coupée), « off » (interrupteur coupé, mêmes Ids), « id0 » (Ids du dépôt). Attentes en littéraux.
+-- 9730 Cash30, 9719 CashX2, 9701 gamepass ×2 Cash ; Cash60 et les autres à 0), « sanspass » (comme on, RobuxGiftPasses coupé),
+-- « off » (interrupteur coupé, mêmes Ids), « id0 » (Ids du dépôt). Attentes en littéraux.
 local PASS = CADEAU_PASS
-local ON = PASS == "on"
+local ON = PASS == "on" or PASS == "sanspass"
+local RES = PASS == "on" -- gamepasses proposés en cadeau
 local HUD = buildHud(PLAYER_GUI)
 local V2 = buildRobuxShopV2(PLAYER_GUI)
 local function buyButton(parent)
@@ -100,7 +102,7 @@ if ON then
 	check(vis("Cash10", "GiftButton") == "true" and vis("Cash10", "F2R_Shadow_GiftButton") == "true", `Cash10 (produit cadeau créé) : bouton et ombre montrés ({vis("Cash10", "GiftButton")})`)
 	check(vis("CashX2", "GiftButton") == "true" and vis("CashX2", "F2R_Shadow_GiftButton") == "true", `CashX2 (bouton caché dans le modèle des boosts) : montré ({vis("CashX2", "GiftButton")})`)
 	check(vis("Cash60", "GiftButton") == "false" and vis("Cash60", "F2R_Shadow_GiftButton") == "false", `Cash60 (produit cadeau pas créé) : caché ({vis("Cash60", "GiftButton")})`)
-	check(vis("DoubleCash", "GiftButton") == "false", `×2 Cash (gamepass, Réserve) : caché ({vis("DoubleCash", "GiftButton")})`)
+	check(vis("DoubleCash", "GiftButton") == tostring(RES), `×2 Cash (gamepass) : bouton {if RES then "montré" else "caché (RobuxGiftPasses coupé)"} ({vis("DoubleCash", "GiftButton")})`)
 	check(vis("SpeedX2", "GiftButton") == "false" and vis("Lock10", "GiftButton") ~= "true", "boosts sans produit cadeau créé : cachés")
 	for _, key in { "ServerLuck2", "ServerCash2", "ServerSpeed2" } do
 		check(card(key) == nil or vis(key, "GiftButton") ~= "true", `{key} : jamais de bouton cadeau`)
@@ -157,6 +159,24 @@ else
 	flush()
 	advance(0.2)
 	check(list:FindFirstChild("Player_203") == nil and list:FindFirstChild("Player_202") ~= nil, "joueur parti : ligne retirée")
+	click(root.CloseButton)
+	advance(0.2)
+	if RES then
+		-- Gamepass : un joueur qui l'a déjà est marqué « Already owned » et sa ligne ne se clique pas.
+		click(card("DoubleCash"):FindFirstChild("GiftButton", true))
+		advance(0.3)
+		check(gui.Enabled == true and root.Title.Text == "Gift ×2 Cash to…", `choix ouvert pour le gamepass ×2 Cash ({root.Title.Text})`)
+		check(list.Player_202.Owned.Visible == true and list.Player_202.Owned.Text == "Already owned", "Bo possède ×2 Cash : « Already owned »")
+		click(list.Player_202)
+		advance(0.3)
+		check(#fires() == 1 and gui.Enabled == true, "clic sur un joueur qui l'a déjà : rien envoyé, écran gardé")
+	else
+		click(card("DoubleCash"):FindFirstChild("GiftButton", true))
+		advance(0.3)
+		check(gui.Enabled == false and #fires() == 1, "gamepass, RobuxGiftPasses coupé : clic sans effet")
+		click(card("CashX2"):FindFirstChild("GiftButton", true))
+		advance(0.3)
+	end
 	click(hudButton(HUD, "RobuxShopButton"))
 	advance(1.5)
 	flush()
