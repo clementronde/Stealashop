@@ -404,7 +404,9 @@ end
 
 ---------------------------------------------------------------- branchements (sources)
 -- (1) masque v7.
-check(has(VC, "setTutorialMask(step > 0, if result.Gui == \"Tool\" or result.Gui == \"Item\" then \"v7bar\" else \"v7\")"), "(1) masque v7 pendant le tuto, barre d'objets seulement quand une case est éclairée")
+-- Cantin (18/12, Features.TutoHotbarOnSafe) : forme v7 / v7bar inchangée, remplacée par v7safe une fois la barre vue en zone safe
+-- (banc tutohotbar).
+check(has(VC, "local shape = if result.Gui == \"Tool\" or result.Gui == \"Item\" then \"v7bar\" else \"v7\"") and has(VC, "setTutorialMask(step > 0, if V7S.SafeBarSeen then \"v7safe\" else shape)"), "(1) masque v7 pendant le tuto, barre d'objets seulement quand une case est éclairée")
 check(has(VC, "pcall(hudMask.Push, spec.Key, { HideScreens = screens })") and has(VC, "table.insert(screens, Tutorial.V7.Mask.Hotbar)"), "(1) masque inverse : les écrans de V7.Mask (et la barre), clé Tutorial")
 check(has(VC, "setTutorialMask(fix and step > 0)"), "(1) coupé : le masque du correctif v5 comme avant")
 check(has(VC, "V7S.Rank, V7S.HoldUntil, V7S.BonusUntil = nil, 0, 0"), "(1) fin du tuto : état v7 remis (et le masque retiré par hideAll)")

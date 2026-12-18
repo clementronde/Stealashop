@@ -2025,6 +2025,10 @@ end
 -- mise en main automatique, plaque du premier encaissement et « +$X » posé dessus.
 local V7S = {
 	MaskShape = "", -- "" : aucun masque ; "v5" : celui du correctif v5 ; "v7" / "v7bar" : le masque v7 (sans / avec la barre)
+	-- Cantin (18/12, Features.TutoHotbarOnSafe) : "v7safe" : barre montrée, cases de V7.SafeBar.HideSlots cachées (la batte) ;
+	-- SafeBar : interrupteur de la passe ; SafeBarSeen : barre déjà montrée depuis le début de ce tuto (rendue à l'étape 0).
+	SafeBar = false,
+	SafeBarSeen = false,
 	Rank = nil :: number?,
 	Step = 0,
 	HoldUntil = 0,
@@ -2075,7 +2079,12 @@ local function setTutorialMask(want: boolean, shape: string?)
 		return
 	end
 	local spec = Tutorial.V5.Mask
-	if wanted == "v7" or wanted == "v7bar" then
+	if wanted == "v7safe" then
+		pcall(hudMask.Push, spec.Key, {
+			HideScreens = table.clone(Tutorial.V7.Mask.Screens),
+			HideParts = { [Tutorial.V7.Mask.Hotbar] = table.clone(Tutorial.V7.SafeBar.HideSlots) },
+		})
+	elseif wanted == "v7" or wanted == "v7bar" then
 		local screens = table.clone(Tutorial.V7.Mask.Screens)
 		if wanted == "v7" then
 			table.insert(screens, Tutorial.V7.Mask.Hotbar)
@@ -2446,6 +2455,10 @@ local function refresh()
 	local worldObject: Instance? = if typeof(tutorial.WorldObject) == "Instance" then tutorial.WorldObject else nil
 	-- L-934 (tuto v7, Features.TutorialV7 par-dessus le v5) : relu à chaque passe ; le second vol a les consignes des étapes 1 et 2.
 	local v7 = TutorialV4.On(Features, isDev, "TutorialV5") and TutorialV4.On(Features, isDev, "TutorialV7")
+	-- Cantin (18/12, Features.TutoHotbarOnSafe) : barre du bas dès l'arrivée en zone safe avec l'objet du premier braquage.
+	V7S.SafeBar = v7 and TutorialV4.On(Features, isDev, "TutoHotbarOnSafe")
+	V7S.SafeBarSeen = V7S.SafeBar and TutorialV4.V7SafeBar(step, hint, carrying, V7S.SafeBarSeen)
+	ctx.tapItem = V7S.SafeBarSeen
 	if step == 1 or step == 2 or (v7 and (hint == "StealAnother" or hint == "BreakFaster")) then
 		local window, store = nil, nil
 		if target then
@@ -2548,11 +2561,15 @@ local function refresh()
 		ctx.placing = inventory.Placing ~= nil
 		ctx.aimValid = if inventory.Placing ~= nil and type(inventory.AimValid) == "boolean" then inventory.AimValid else nil
 	end
+	local itemRank, itemSlot, toolRank, toolSlot, bag, slotItemId, boughtSlot = hotbarTargets(hint == "PlaceFloorItem", v5)
 	-- L-934 (3, tuto v7) : plus d'OPEN YOUR INVENTORY ni de SELECT YOUR ITEM. Dans sa boutique, l'objet du tuto (sous antivol)
 	-- est mis en main et le mode pose démarre ; un objet libre sans présentoir (PlaceItem) est mis en main. Comme un appui du
 	-- joueur sur sa case (InventoryController.HoldItem) ; relancé au plus toutes les V7.AutoHoldRetry s.
 	if v7 and not carrying and clock >= V7S.AutoAt then
-		local antiTheft = (step == 4 or hint == "PlaceFloorItem") and ctx.insideShop == true and ctx.placing ~= true
+		-- Cantin (18/12, Features.TutoHotbarOnSafe) : l'objet sous antivol se prend par sa case de la barre (ctx.tapItem), tant
+		-- qu'elle est à l'écran ; sans case montrée, la mise en main d'avant (le tuto ne bloque jamais).
+		local tapSlot = ctx.tapItem == true and itemRank ~= nil
+		local antiTheft = (step == 4 or hint == "PlaceFloorItem") and ctx.insideShop == true and ctx.placing ~= true and not tapSlot
 		if antiTheft or hint == "PlaceItem" then
 			local api = sibling("InventoryController")
 			if api and type(api.GetInventory) == "function" and type(api.HoldItem) == "function" and type(api.GetHeldItem) == "function" then
@@ -2566,7 +2583,6 @@ local function refresh()
 			end
 		end
 	end
-	local itemRank, itemSlot, toolRank, toolSlot, bag, slotItemId, boughtSlot = hotbarTargets(hint == "PlaceFloorItem", v5)
 	-- Manette : la case suivante de la barre (R1, Features.Gamepad) ; sinon le chiffre de la case.
 	if input == "Gamepad" then
 		ctx.slotKey = if itemRank then nextKey else nil
@@ -2682,7 +2698,8 @@ local function refresh()
 	local shownText, shownSub = result.Text, result.Sub
 	local instant = false
 	if v7 then
-		setTutorialMask(step > 0, if result.Gui == "Tool" or result.Gui == "Item" then "v7bar" else "v7")
+		local shape = if result.Gui == "Tool" or result.Gui == "Item" then "v7bar" else "v7"
+		setTutorialMask(step > 0, if V7S.SafeBarSeen then "v7safe" else shape)
 		local rank = TutorialV4.V7Rank(step, hint, result.Key)
 		if result.Text ~= wantedText and wantedText ~= "" and rank ~= nil and V7S.Rank ~= nil and rank > (V7S.Rank :: number) and clock >= V7S.HoldUntil then
 			V7S.HoldUntil = clock + V4.CheckTime

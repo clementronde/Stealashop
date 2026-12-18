@@ -4700,6 +4700,13 @@ local Features = {
 	-- (TrainingService.start). false = comme avant.
 	NoTreadmillWhileStealing = true,
 	NoTreadmillWhileStealingDev = true,
+	-- Cantin (18/12) : tuto v7, la barre du bas (UI_Hotbar) montrée dès que le joueur arrive en zone safe avec l'objet de son
+	-- premier braquage, puis jusqu'à la fin du tuto, la case de la batte (Slot_Bat) cachée (Config/Tutorial.V7.SafeBar) ; dans
+	-- sa boutique, plus de mise en main automatique de l'objet sous antivol : CLICK / TAP YOUR ITEM BELOW (flèche sur sa case),
+	-- puis PLACE IT ON THE FLOOR, la suite inchangée (TutorialV4Controller, Shared/TutorialV4). false = comme avant (barre
+	-- cachée sauf case éclairée, objet mis en main tout seul).
+	TutoHotbarOnSafe = true,
+	TutoHotbarOnSafeDev = true,
 }
 
 export type Features = typeof(Features)
