@@ -251,6 +251,7 @@ export type WeeklyBoard = {
 	StealsAt: number, -- Lifetime.Steals au début de la semaine (vols de la semaine = écart)
 	Rewarded: { [string]: number }, -- [classement] = dernière semaine réglée (récompense donnée, ou rien à donner)
 	Pending: { number }, -- a430 (L-325 (3)) : semaines finies jouées dont la récompense attend encore d'être réglée
+	Robux: number?, -- L-975 (Features.WeeklyRobuxBoard) : Robux dépensés dans la semaine ; absent tant que rien n'est compté
 }
 
 export type Settings = {
