@@ -54,6 +54,7 @@ type Showcase = {
 	adornee: Instance?,
 	promptPart: BasePart?,
 	inside: boolean,
+	tip: GuiObject?, -- Tooltip de case ouvert (ShowcaseTooltip), un seul à la fois
 }
 
 local SHOWCASE = Hub.Showcase
@@ -68,6 +69,7 @@ local clock = 0
 local prompts = 0 -- fenêtres d'achat ouvertes (GetState)
 local shopOpens = 0 -- L-935 point 33 : boutique ouverte sur la caisse (GetState)
 local said: { [string]: boolean } = {}
+local claimed: { [InputObject]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- toucher posé sur une case (ShowcaseTooltip)
 
 local ExclusiveShowcaseController = {}
 
@@ -250,12 +252,85 @@ local function paintBillboard(billboard: BillboardGui)
 end
 
 local function dropBillboard(showcase: Showcase)
+	showcase.tip = nil
 	local billboard = showcase.billboard
 	if billboard then
 		billboard:Destroy()
 	end
 	showcase.billboard = nil
 	showcase.adornee = nil
+end
+
+-- Clément 18/12 (L-966, Features.ShowcaseTooltip, …Dev dans le jeu DEV ; lu à chaque événement) : survol (souris) ou toucher
+-- (téléphone) d'une case Root.Odds.Odd_n du billboard ouvre son Tooltip (nom et revenu de l'objet), les autres restent
+-- cachés ; sortie du survol, ou toucher ailleurs, le ferme. Aucun achat : BuyButton et PromptPart ne sont pas touchés.
+local function tooltipOn(): boolean
+	return Features.ShowcaseTooltip == true or (Features.ShowcaseTooltipDev == true and ProductIds.IsDev == true)
+end
+
+local function setTip(showcase: Showcase, tip: GuiObject?)
+	local open = showcase.tip
+	if open == tip then
+		return
+	end
+	if open ~= nil then
+		open.Visible = false
+	end
+	if tip ~= nil then
+		tip.Visible = true
+	end
+	showcase.tip = tip
+end
+
+local function closeAllTips()
+	for _, showcase in showcases do
+		setTip(showcase, nil)
+	end
+end
+
+-- UserInputService lu à la demande (un faux Roblox de banc peut ne pas l'avoir) ; absent : pas de survol ni de toucher ailleurs.
+local function inputService(): any?
+	local ok, service = pcall(function(): any
+		return game:GetService("UserInputService")
+	end)
+	return if ok then service else nil
+end
+
+-- Dernier appareil utilisé : au doigt, Roblox émet aussi MouseEnter / MouseLeave, qui ne doivent pas refermer le Tooltip.
+local function touching(): boolean
+	local ok, last = pcall(function(): any
+		return (inputService() :: any):GetLastInputType()
+	end)
+	return ok and last == Enum.UserInputType.Touch
+end
+
+local function wireTooltips(showcase: Showcase, billboard: BillboardGui)
+	for index = 1, #CRATE.Odds do
+		local odd = Find.path(billboard, string.format("Root.Odds.Odd_%d", index))
+		local tip = if odd then odd:FindFirstChild("Tooltip") else nil
+		if odd == nil or tip == nil or not odd:IsA("GuiObject") or not tip:IsA("GuiObject") then
+			continue
+		end
+		local cell, bubble = odd :: GuiObject, tip :: GuiObject
+		cell.MouseEnter:Connect(function()
+			if tooltipOn() and not touching() then
+				setTip(showcase, bubble)
+			end
+		end)
+		cell.MouseLeave:Connect(function()
+			if showcase.tip == bubble and not touching() then
+				setTip(showcase, nil)
+			end
+		end)
+		cell.InputBegan:Connect(function(input: InputObject)
+			if input.UserInputType == Enum.UserInputType.Touch then
+				claimed[input] = true
+				if tooltipOn() then
+					setTip(showcase, bubble)
+				end
+			end
+		end)
+	end
 end
 
 local function makeBillboard(showcase: Showcase, adornee: Instance)
@@ -276,6 +351,7 @@ local function makeBillboard(showcase: Showcase, adornee: Instance)
 	billboard.Active = true -- le bouton reçoit les clics
 	billboard.ResetOnSpawn = false
 	paintBillboard(billboard)
+	wireTooltips(showcase, billboard)
 	local button = Find.path(billboard, SHOWCASE.BuyButton)
 	if button and button:IsA("GuiButton") then
 		clicked(button :: GuiButton):Connect(use)
@@ -452,6 +528,21 @@ function ExclusiveShowcaseController.Start()
 		return -- coupé : rien n'est branché
 	end
 	readPolicy()
+	-- Toucher ailleurs que sur une case : le Tooltip ouvert se ferme (le toucher d'une case est noté dans `claimed`).
+	pcall(function()
+		(inputService() :: any).InputBegan:Connect(function(input: InputObject)
+			if input.UserInputType ~= Enum.UserInputType.Touch then
+				return
+			end
+			task.defer(function()
+				if claimed[input] then
+					claimed[input] = nil
+				else
+					closeAllTips()
+				end
+			end)
+		end)
+	end)
 	Workspace.DescendantAdded:Connect(considerModel)
 	for _, instance in Workspace:GetDescendants() do
 		considerModel(instance)

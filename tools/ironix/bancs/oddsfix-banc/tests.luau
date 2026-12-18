@@ -15,7 +15,8 @@ moduleScript(CONTROLLERS, "ZoneGateController", "oddsfix/ZoneGateController")
 v2El(V2, "BoostsSection.Grid.Template.Studs").ZIndex = 127
 v2El(V2, "Crate.Title").ZIndex = 90
 
-local FIX = VARIANTE == "on"
+local FIX = VARIANTE == "on" or VARIANTE == "notint"
+local TINT = VARIANTE == "on"
 
 -- ChancesButton de Clément (carte des boosts et caisse), comme dans UI_RobuxShop_v2 du DEV.
 make("TextButton", { Name = "ChancesButton", Text = "", Visible = true }, v2El(V2, "BoostsSection.Grid.Template"))
@@ -178,6 +179,7 @@ end
 ---------------------------------------------------------------- A interrupteurs
 section("A interrupteurs")
 check(REPO_SWITCHES.OddsViewFix == "true" and REPO_SWITCHES.OddsViewFixDev == "true", `dépôt : OddsViewFix et OddsViewFixDev à true (plus de différence DEV / PROD) ({REPO_SWITCHES.OddsViewFix}, {REPO_SWITCHES.OddsViewFixDev})`)
+check(REPO_SWITCHES.OddsRarityTint == "true" and REPO_SWITCHES.OddsRarityTintDev == "true", `dépôt : OddsRarityTint et OddsRarityTintDev à true ({REPO_SWITCHES.OddsRarityTint}, {REPO_SWITCHES.OddsRarityTintDev})`)
 
 click(hudButton(HUD, "RobuxShopButton"))
 advance(1.2)
@@ -338,6 +340,41 @@ for _, spec in { { key = "ServerLuck2", field = "Server", factor = 2 }, { key = 
 		check(nItems > 0, `coupé : {spec.key} montre des objets, comme avant ({nItems})`)
 		check(previewsLeft() == 11, `coupé : exemples de Clément restés ({previewsLeft()})`)
 	end
+end
+
+---------------------------------------------------------------- C2 pastilles de rareté (L-967)
+if FIX then
+	section("C2 pastilles de rareté")
+	openFor("ServerLuck2")
+	local rows, n = shownRows("Rarities")
+	-- Couleurs en littéraux (planche de Clément, Config/Rarities) pour les deux raretés les plus fréquentes.
+	local LITERAL = { Common = Color3.fromHex("#B0B7C3"), Uncommon = Color3.fromHex("#2FE08F") }
+	local neutral = el("Root.Rarities.Template.Pill").BackgroundColor3
+	local tinted, plain, literal = 0, 0, 0
+	for name, row in rows do
+		local id = string.match(name, "^Rarity_(.+)$")
+		local pill = row:FindFirstChild("Pill")
+		if pill and pill.BackgroundColor3 == Rarities.ById[id].Color then
+			tinted += 1
+		end
+		if pill and pill.BackgroundColor3 == neutral then
+			plain += 1
+		end
+		if LITERAL[id] and pill and pill.BackgroundColor3 == LITERAL[id] then
+			literal += 1
+		end
+	end
+	if TINT then
+		check(n > 1 and tinted == n, `pastilles : chaque ligne de rareté prend la couleur de sa rareté ({tinted}/{n})`)
+		check(literal >= 1, `pastilles : couleur littérale de Common / Uncommon ({literal})`)
+		check(el("Root.Rarities.Template.Pill").BackgroundColor3 == neutral, "pastilles : le gabarit de Clément reste intact")
+	else
+		check(plain == n and n > 1, `pastilles coupées : fond neutre de Clément gardé ({plain}/{n})`)
+	end
+	-- Caisse : lignes d'objet sans pastille, rien ne casse.
+	openFor("Crate")
+	local _, nItems = shownRows("Items")
+	check(nItems == 6, `pastilles : la caisse montre toujours ses 6 objets, sans pastille ({nItems})`)
 end
 
 ---------------------------------------------------------------- D zone 6 (le plus de colis et de raretés)

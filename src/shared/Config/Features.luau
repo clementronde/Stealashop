@@ -4608,6 +4608,15 @@ local Features = {
 	-- (grâce B), lu à chaque appel. false = comme avant.
 	GuardGraceAfterFilm = true,
 	GuardGraceAfterFilmDev = true,
+	-- Clément (18/12, L-966) : caisse exclusive du hub : survol (souris) ou toucher (téléphone) d'une case de son billboard
+	-- ouvre le Tooltip de la case (nom et revenu de l'objet), un seul à la fois ; sortie du survol ou toucher ailleurs le
+	-- ferme ; jamais d'achat (BuyButton et PromptPart inchangés). false = comme avant (Tooltip toujours caché).
+	ShowcaseTooltip = true,
+	ShowcaseTooltipDev = true,
+	-- Clément (18/12, L-967) : vue des chances (RobuxShop/ChanceView) : la pastille (Pill) de chaque ligne clonée prend la
+	-- couleur de sa rareté (Config/Rarities) ; sans pastille dans la ligne, rien. false = fond neutre de Clément.
+	OddsRarityTint = true,
+	OddsRarityTintDev = true,
 }
 
 export type Features = typeof(Features)
