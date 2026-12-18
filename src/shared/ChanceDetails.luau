@@ -94,6 +94,27 @@
 --        ChanceDetails.CrateTexts(parts) -> { string }?   leur texte pour les cases Odd_n.Chance (« 30% », « 62.5% » ;
 --             somme écrite = 100 %) ; nil quand CrateLuck est coupé (le lecteur écrit Crate.Odds comme avant)
 --        ChanceDetails.Crate(parts?) : avec CrateLuck, les lignes à la chance de `parts` (une case tombée à 0 % reste listée).
+--
+-- Cantin 18/12 (Features.OddsConform / …Dev ; règle Roblox des objets payants au hasard : chances exactes, toutes les
+-- conditions, effet d'un modificateur chiffré avant l'achat ; étude luck-1812, partie D, C1 et C2) :
+--   C1 : OfferKind("DoubleLuck") = "PersonalLuck" (le gamepass ×2 Luck permanent a sa vue Odds) ; After = la chance
+--        personnelle après l'achat, comme OpenLuck.PersonalFactorOf : dose en cours × gamepass (Parts.PassNow, Parts.PassBuy :
+--        Monetization.DoubleLuck.Factor, ×1 pour un compte restreint, comme PassFactorOf).
+--   C2 : un joueur qui a le crochetage (ChanceDetails.LockpickOf : LockpickOnOpen, tuile Box Luck ≥ 1 avec LockpickSkill,
+--        règle de Reveal/OpenPick.Windows) ouvre chaque colis de rayon par une série : le tirage prend
+--        LuckRecal.DrawLuck(base, Lockpick.OpenLuck(base, réussites)) (StoreHeistService.startReveal et Pick.Resolve). Parts.Lockpick
+--        (PartsOf) le dit ; Parts.Picks = réussites (0 à Lockpick.OpenSteps()) applique cette traduction à chaque ×N de
+--        luckOutcomes ; ForOffer(key, now, zone, picks?) pose Picks (0 par défaut : le minimum garanti) dans toutes ses
+--        colonnes et rend view.Picks et view.PickSteps (nil : pas de crochetage, la vue est déjà le vrai tirage).
+--        ChanceDetails.PickDrawLuck(base, picks) -> number   chance du tirage après une série de `picks` réussites
+--        ChanceDetails.PickSteps() -> number                 réussites d'une série complète (Lockpick.OpenSteps)
+--        ChanceDetails.ConformOn() -> boolean                l'interrupteur
+--   Mutations (même interrupteur ; étude luck-1812, partie B) : la Server Luck multiplie aussi les mutations d'effet de
+--        chaque objet tiré d'un colis (StoreHeistService.drawMutation : Config/Mutations.Roll(random, Bought({ Server }))) :
+--        ChanceDetails.Mutations(parts) -> { Line }   chaque effet (Mutations.Effects) et « None », en %, somme 100, avec
+--             la règle de Roll (chaque chance × la Server Luck, prise sur « aucune », ramenée à 100 % au-delà) ;
+--        ForOffer d'une Server Luck : view.Mutations (Now, After, Active). Les autres offres ne changent pas les mutations.
+--   Coupé : comme avant (pas de vue pour DoubleLuck, Picks ignoré, PartsOf sans Lockpick, PassNow ni PassBuy, pas de Mutations).
 
 local Shared = script.Parent
 local Config = Shared:WaitForChild("Config")
@@ -107,12 +128,13 @@ local Rewards = require(Config:WaitForChild("Rewards")) :: any
 local Monetization = require(Config:WaitForChild("Monetization")) :: any
 local AdminAbuse = require(Config:WaitForChild("AdminAbuse")) :: any
 local AdminTarget = require(Config:WaitForChild("AdminTarget")) :: any
+local MutationRules = require(Config:WaitForChild("Mutations")) :: any
 local OpenLuck = require(Shared:WaitForChild("OpenLuck")) :: any
 local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) :: any
 
 local ChanceDetails = {}
 
-export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number?, Pass: number? } -- Gift : cadeau du groupe (12/12) ; Mega : méga tirage d'un admin (13/12) ; Pass : gamepass ×2 Luck (18/12, compris dans Personal)
+export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number?, Pass: number?, Lockpick: boolean?, Picks: number?, PassNow: number?, PassBuy: number? } -- Gift : cadeau du groupe (12/12) ; Mega : méga tirage d'un admin (13/12) ; Pass : gamepass ×2 Luck (18/12, compris dans Personal)
 export type Line = { Id: string, Rarity: string?, Percent: number }
 
 -- Interrupteur `name` en vigueur maintenant : Shared/LiveFeatures.On (vrai jeu : la même valeur chez le serveur et chez ses
@@ -133,6 +155,87 @@ local function featureOn(name: string): boolean
 		return features[name .. "Dev"] == true and (require(Config:WaitForChild("ProductIds")) :: any).IsDev == true
 	end)
 	return ok and on == true
+end
+
+function ChanceDetails.ConformOn(): boolean
+	return featureOn("OddsConform")
+end
+
+-- Module voisin de Shared (Lockpick, LuckRecal), nil s'il manque (faux arbre d'un banc).
+local function sibling(name: string): any
+	local ok, result = pcall(function(): any
+		local module = Shared:FindFirstChild(name)
+		return if module ~= nil then (require(module :: any) :: any) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end
+
+function ChanceDetails.PickSteps(): number
+	local rule = sibling("Lockpick")
+	local ok, steps = pcall(function(): any
+		return rule.OpenSteps()
+	end)
+	return if ok and type(steps) == "number" and steps >= 1 then steps else 1
+end
+
+-- Comme StoreHeistService.Pick.Resolve (luck finale = Lockpick.OpenLuck(base, réussites), jamais sous la base) puis le
+-- tirage de startReveal (LuckRecal.DrawLuck(base, finale)).
+function ChanceDetails.PickDrawLuck(base: number, picks: number): number
+	local rule, recal = sibling("Lockpick"), sibling("LuckRecal")
+	if rule == nil or recal == nil then
+		return base
+	end
+	local okLuck, final = pcall(rule.OpenLuck, base, picks)
+	local luck = if okLuck and type(final) == "number" and final >= base and final < math.huge then final else base
+	local okDraw, drawn = pcall(recal.DrawLuck, base, luck)
+	return if okDraw and type(drawn) == "number" then drawn else luck
+end
+
+-- Le joueur ouvre ses colis de rayon par une série de crochetage : comme StoreHeistService.Pick.On et Allowed
+-- (Reveal/OpenPick.Windows, lu ici dans les mêmes attributs répliqués).
+function ChanceDetails.LockpickOf(player: Player): boolean
+	if not featureOn("LockpickOnOpen") then
+		return false
+	end
+	local ok, allowed = pcall(function(): boolean
+		local module = Config:FindFirstChild("SkillTree")
+		local tree: any = if module ~= nil then (require :: any)(module) else nil
+		if type(tree) ~= "table" or tree.LockpickSkill ~= true then
+			return true
+		end
+		local skill = tree.ById.BoxLuck
+		if skill == nil then
+			return false
+		end
+		local level = player:GetAttribute(tree.AttributePrefix .. skill.Id)
+		if type(level) ~= "number" or level ~= level then
+			return false
+		end
+		local rule = sibling("Lockpick")
+		return rule ~= nil and rule.SkillWindows(math.min(level, skill.Coded, skill.MaxLevel)) ~= nil
+	end)
+	return ok and allowed == true
+end
+
+-- Comme drawMutation puis Mutations.Roll : la Server Luck seule (V2), chaque effet × elle, pris sur « aucune ».
+function ChanceDetails.Mutations(parts: Parts?): { Line }
+	local p: Parts = parts or ({} :: Parts)
+	local luck = 1
+	if OpenLuck.V2 then
+		local value = OpenLuck.Bought({ Server = p.Server })
+		luck = if type(value) == "number" and value == value and value > 1 and value < math.huge then value else 1
+	end
+	local boosted = 0
+	for _, entry in MutationRules.Effects do
+		boosted += entry.Chance * luck
+	end
+	local total = math.max(boosted, 100)
+	local out: { Line } = {}
+	for _, entry in MutationRules.Effects do
+		table.insert(out, { Id = entry.Id, Percent = 100 * entry.Chance * luck / total })
+	end
+	table.insert(out, { Id = "None", Percent = 100 * math.max(0, 100 - boosted) / total })
+	return out
 end
 
 local function orderOf(rarityId: string): number
@@ -237,7 +340,11 @@ local function luckOutcomes(parts: Parts): { { p: number, luck: number } }
 			if OpenLuck.V2 then
 				combineParts.Personal = parts.Personal
 			end
-			table.insert(out, { p = weight / total, luck = OpenLuck.Combine(combineParts) * boost })
+			local luck = OpenLuck.Combine(combineParts) * boost
+			if type(parts.Picks) == "number" then
+				luck = ChanceDetails.PickDrawLuck(luck, parts.Picks) -- OddsConform (C2) : la série de crochetage, puis le recalage
+			end
+			table.insert(out, { p = weight / total, luck = luck })
 		end
 	end
 	return out
@@ -282,7 +389,18 @@ end
 
 function ChanceDetails.PartsOf(player: Player): Parts
 	local reveal = ShelfOpen.Reveal or {}
+	local conform = ChanceDetails.ConformOn()
+	local passBuy: number? = nil
+	if conform then
+		local pass = Monetization.DoubleLuck
+		local factor = if type(pass) == "table" and type(pass.Factor) == "number" and pass.Factor >= 1 then pass.Factor else 1
+		passBuy = if player:GetAttribute("PaidRandomItems") == "allowed" then factor else 1 -- comme OpenLuck.PassFactorOf
+	end
 	return {
+		-- 18/12 (OddsConform) : crochetage à chaque ouverture (C2), gamepass ×2 Luck maintenant et après son achat (C1).
+		Lockpick = if conform and ChanceDetails.LockpickOf(player) then true else nil,
+		PassNow = if conform and OpenLuck.V2 then OpenLuck.PassFactorOf(player) else nil,
+		PassBuy = passBuy,
 		-- 18/12 (OddsBoostFix) : le gamepass ×2 Luck, déjà compris dans Personal ; ForOffer le garde sous la dose achetée.
 		Pass = if OpenLuck.V2 and featureOn("OddsBoostFix") then OpenLuck.PassFactorOf(player) else nil,
 		Server = OpenLuck.ServerLuckFor(player),
@@ -428,6 +546,9 @@ export type OfferView = {
 	Columns: { string }, -- "Now", puis "After" et "Active" s'il y a lieu
 	Shelf: { Row }?, -- Server Luck : prochain colis mis en rayon dans la zone
 	Boxes: { BoxView },
+	Mutations: { Row }?, -- OddsConform : Server Luck, mutation d'effet de chaque objet tiré (ordre de Mutations.Effects)
+	Picks: number?, -- OddsConform : réussites au crochetage de toutes les colonnes (nil : pas de crochetage)
+	PickSteps: number?, -- OddsConform : réussites d'une série complète
 }
 
 -- Lignes Now, After et Active réunies par Id (0 quand une ligne manque d'un côté), triées comme sortLines.
@@ -570,7 +691,7 @@ function ChanceDetails.Crate(parts: Parts?): { Rarities: { Line }, Items: { Line
 end
 
 function ChanceDetails.OfferKind(key: string): string?
-	if key == "Luck3" then
+	if key == "Luck3" or (key == "DoubleLuck" and ChanceDetails.ConformOn()) then
 		return "PersonalLuck"
 	end
 	local product = Monetization.ProductByKey[key]
@@ -589,7 +710,7 @@ function ChanceDetails.OfferKind(key: string): string?
 	return nil
 end
 
-function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number): OfferView?
+function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: number?): OfferView?
 	local kind = ChanceDetails.OfferKind(key)
 	if kind == nil then
 		return nil
@@ -605,9 +726,17 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number): OfferVi
 		return crateView
 	end
 	local base: Parts = table.clone(now or ({} :: Parts))
+	base.Picks = nil
+	local pickSteps: number? = nil
+	if ChanceDetails.ConformOn() and base.Lockpick == true then
+		-- C2 : chaque colonne au même résultat de crochetage (0 par défaut : le minimum garanti).
+		pickSteps = ChanceDetails.PickSteps()
+		local wanted = if type(picks) == "number" and picks == picks then math.floor(picks) else 0
+		base.Picks = math.clamp(wanted, 0, pickSteps :: number)
+	end
 	local after: Parts = table.clone(base)
 	local active: Parts? = nil
-	local view: OfferView = { Key = key, Kind = kind, Columns = { "Now", "After" }, Boxes = {} }
+	local view: OfferView = { Key = key, Kind = kind, Columns = { "Now", "After" }, Boxes = {}, Picks = base.Picks, PickSteps = pickSteps }
 	if kind == "ServerLuck" then
 		local factor = Monetization.ProductByKey[key].Luck :: number
 		local queue = ChanceDetails.ServerLuckQueue(factor)
@@ -622,11 +751,33 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number): OfferVi
 			table.insert(view.Columns, "Active")
 			activeShelf = ChanceDetails.ShelfStock(zone, factor)
 		end
+		if ChanceDetails.ConformOn() then
+			-- Mutations : même ordre que la règle (pas trié par rareté) ; Active : la Server Luck achetée elle-même.
+			local nowLines, afterLines = ChanceDetails.Mutations(base), ChanceDetails.Mutations(after)
+			local activeLines = if active ~= nil then ChanceDetails.Mutations(active) else nil
+			local rows: { Row } = {}
+			for index, line in nowLines do
+				table.insert(rows, {
+					Id = line.Id,
+					Now = line.Percent,
+					After = afterLines[index].Percent,
+					Active = if activeLines then activeLines[index].Percent else nil,
+				})
+			end
+			view.Mutations = rows
+		end
 		view.Shelf = merge(
 			ChanceDetails.ShelfStock(zone, ChanceDetails.ServerLuckNow()),
 			ChanceDetails.ShelfStock(zone, ChanceDetails.ServerLuckAfter(factor)),
 			activeShelf
 		)
+	elseif key == "DoubleLuck" then
+		-- C1 : après l'achat du gamepass, PersonalFactorOf = dose en cours × gamepass (déjà possédé : rien ne change).
+		local passNow = if type(base.PassNow) == "number" and base.PassNow >= 1 then base.PassNow else 1
+		local passBuy = if type(base.PassBuy) == "number" and base.PassBuy >= 1 then base.PassBuy else 1
+		local personal = if type(base.Personal) == "number" and base.Personal > 0 then base.Personal else 1
+		view.Factor = passBuy
+		after.Personal = personal / passNow * math.max(passNow, passBuy)
 	else
 		local dose = ShelfOpen.LuckV2
 		local factor = if type(dose) == "table" and type(dose.PersonalFactor) == "number" then dose.PersonalFactor else 1

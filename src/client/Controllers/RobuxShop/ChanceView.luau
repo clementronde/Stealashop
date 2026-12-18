@@ -33,6 +33,13 @@
 -- (pas et hauteur) s'ils dépassent leur cadre ; caisse : section Items seule ; Server Luck et ×3 Luck : Rarities (et
 -- Shelf) seules, aucune ligne d'objet ; ColAfter / ColWhenActive (titres de Clément, frères de Heading) cachés sans leur
 -- colonne. Coupé : comme avant.
+-- Cantin 18/12 (Features.OddsConform / …Dev ; Shared/ChanceDetails, C1 et C2) : vue du gamepass ×2 Luck permanent (note
+-- « Only you · forever ») ; pour un joueur qui a le crochetage, onglets « Lockpick 0/4 » à « 4/4 » clonés du Template des
+-- onglets de caisse (BoxTabs, mêmes gabarit, attribut Selected et PressedState, après les caisses ; Pick_<n>), 0/4 au
+-- départ : toutes les colonnes au résultat choisi (ChanceDetails.ForOffer(…, picks)) et une note qui le dit ; sans la
+-- compétence, la note « No lockpick ». Server Luck : lignes de mutation d'effet (offer.Mutations : « Mutation: Shiny »…,
+-- « No mutation ») clonées du Template de Rarities sous les raretés (Mutation_<Id>), leurs pourcentages écrits à part (somme
+-- 100 % par colonne). Coupé : comme avant.
 --
 -- API :
 --   ChanceView.ScreenName      "UI_ChanceDetails"
@@ -111,6 +118,13 @@ local TEXT = {
 	-- L-885 (Features.ChanceDropScreen)
 	DropTitle = "DROP CHANCES (%)",
 	Rounding = "Probabilities are rounded to 4 decimal places after the first non-zero digit.",
+	-- Cantin 18/12 (Features.OddsConform)
+	Forever = "Only you · forever",
+	PickTab = "Lockpick %d/%d",
+	PickNote = "Lockpick result %d/%d (each opening: odds depend on lockpick tests passed)",
+	NoPick = "No lockpick skill: these are your odds",
+	Mutation = "Mutation: %s",
+	NoMutation = "No mutation",
 }
 local ROUND_NOTE = "RoundNote" -- L-885 : élément facultatif de Clément (hors contrat) ; sinon la mention suit Note
 local PREVIEW_PREFIX = "Preview_" -- OddsViewFix : lignes d'exemple de Clément, à côté du Template
@@ -147,6 +161,8 @@ local view: View? = nil
 local currentKey: string? = nil
 local zone = 1
 local box: string? = nil
+local picks = 0 -- OddsConform : résultat de crochetage montré (onglets Pick_<n>)
+local pickGroup: any = nil -- OddsConform : groupe PressedState des onglets de crochetage
 local built = "" -- lignes clonées pour cette signature (offre, zone, caisse, colonnes, Id des lignes)
 local tabGroup: any = nil -- lot D (F-042) : groupe PressedState des onglets clonés
 
@@ -501,7 +517,7 @@ local function boxName(id: string): string
 end
 
 local function offerName(key: string): string
-	local product = Monetization.ProductByKey[key]
+	local product = Monetization.ProductByKey[key] or Monetization.PassByKey[key] -- OddsConform : gamepass ×2 Luck
 	if product then
 		return product.DisplayName
 	end
@@ -511,6 +527,9 @@ end
 local function noteOf(offer: any): string
 	if offer.Kind == "Crate" then
 		return TEXT.Crate
+	end
+	if offer.Kind == "PersonalLuck" and offer.Key == "DoubleLuck" then
+		return TEXT.Forever
 	end
 	if offer.Kind == "PersonalLuck" then
 		local dose = ShelfOpen.LuckV2
@@ -720,11 +739,11 @@ local function chosenBox(offer: any): any
 end
 
 local function signature(offer: any, shown: any): string
-	local parts = { offer.Key, tostring(zone), tostring(box), table.concat(offer.Columns, ","), tostring(fixOn()) }
+	local parts = { offer.Key, tostring(zone), tostring(box), table.concat(offer.Columns, ","), tostring(fixOn()), tostring(offer.PickSteps) }
 	for _, entry in offer.Boxes do
 		table.insert(parts, entry.Box)
 	end
-	for _, list in { offer.Shelf or {}, if shown then shown.Rarities else {}, if shown then shown.Items else {} } do
+	for _, list in { offer.Shelf or {}, if shown then shown.Rarities else {}, if shown then shown.Items else {}, offer.Mutations or {} } do
 		local ids = {}
 		for _, line in list do
 			table.insert(ids, line.Id)
@@ -739,7 +758,7 @@ function ChanceView.Refresh()
 	if current == nil or key == nil or not current.screen.Enabled then
 		return
 	end
-	local offer = ChanceDetails.ForOffer(key, ChanceDetails.PartsOf(localPlayer), zone)
+	local offer = ChanceDetails.ForOffer(key, ChanceDetails.PartsOf(localPlayer), zone, picks)
 	if offer == nil then
 		ChanceView.Close()
 		return
@@ -749,6 +768,16 @@ function ChanceView.Refresh()
 	local name = if shown and not crate then boxName(shown.Box) else ""
 
 	local drop = dropOn()
+	-- OddsConform (C2) : le résultat de crochetage montré, ou l'absence de compétence, dit dans la note.
+	local pickLine: string? = nil
+	if offer.PickSteps ~= nil then
+		pickLine = string.format(TEXT.PickNote, offer.Picks or 0, offer.PickSteps)
+	elseif not crate and ChanceDetails.ConformOn() and LiveFeatures.On("LockpickOnOpen") then
+		pickLine = TEXT.NoPick
+	end
+	local function withPick(text: string): string
+		return if pickLine then text .. "\n" .. pickLine else text
+	end
 	if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
 		local body = Find.path(current.screen, "Root.Body")
 		if body and body:IsA("GuiObject") then
@@ -757,7 +786,7 @@ function ChanceView.Refresh()
 	end
 	setText(current.title, if drop then TEXT.DropTitle else string.format(TEXT.Title, offerName(key)))
 	if drop then
-		local noteText = noteOf(offer)
+		local noteText = withPick(noteOf(offer))
 		local roundNote = current.roundNote
 		if roundNote then
 			setText(current.note, noteText)
@@ -767,7 +796,7 @@ function ChanceView.Refresh()
 			setText(current.note, noteText .. "\n" .. TEXT.Rounding)
 		end
 	else
-		setText(current.note, noteOf(offer))
+		setText(current.note, withPick(noteOf(offer)))
 		setVisible(current.roundNote, false)
 	end
 	setVisible(current.zoneBar, not crate)
@@ -828,6 +857,7 @@ function ChanceView.Refresh()
 	if wanted ~= built then
 		dropClones(current)
 		tabGroup = nil
+		pickGroup = nil
 		if not crate then
 			local tabs = current.tabs
 			local template = tabs.template
@@ -852,6 +882,27 @@ function ChanceView.Refresh()
 			if PressedState ~= nil then
 				tabGroup = PressedState.Group(cloned, "BoxName")
 			end
+			-- OddsConform (C2) : onglets de résultat de crochetage, après ceux des caisses, au même gabarit.
+			local pickTabs: { GuiObject } = {}
+			if template and offer.PickSteps ~= nil then
+				for count = 0, offer.PickSteps do
+					local tab = template:Clone()
+					tab.Name = "Pick_" .. count
+					tab.LayoutOrder = template.LayoutOrder + #offer.Boxes + 1 + count
+					tab.Visible = true
+					tab.Parent = template.Parent
+					table.insert(current.clones, tab)
+					table.insert(cloned, tab)
+					table.insert(pickTabs, tab)
+					connectClick(tab, function()
+						if picks ~= count then
+							picks = count
+							ChanceView.Refresh()
+						end
+					end)
+				end
+			end
+			pickGroup = if PressedState ~= nil and #pickTabs > 0 then PressedState.Group(pickTabs, "BoxName") else nil
 			if fix then
 				placeRows(current.tabs, cloned)
 			end
@@ -863,6 +914,11 @@ function ChanceView.Refresh()
 		if shown then
 			if showRarities then
 				local rarityRows = cloneRows(current, current.rarities, shown.Rarities, "Rarity_", function(line: Line): string? return line.Id end)
+				-- OddsConform : mutations d'effet (Server Luck) sous les raretés, même gabarit.
+				for _, frame in cloneRows(current, current.rarities, offer.Mutations or {}, "Mutation_") do
+					frame.LayoutOrder += #shown.Rarities
+					table.insert(rarityRows, frame)
+				end
 				if fix then
 					placeRows(current.rarities, rarityRows)
 				end
@@ -898,6 +954,26 @@ function ChanceView.Refresh()
 	if tabGroup ~= nil then
 		PressedState.Set(tabGroup, chosenTab) -- lot D (F-042) : rien sans l'interrupteur
 	end
+	local chosenPick: GuiObject? = nil
+	for count = 0, (if crate then -1 else offer.PickSteps or -1) do
+		local tab = rowFrame(current.tabs, "Pick_", tostring(count))
+		if tab then
+			local selected = count == offer.Picks
+			if selected then
+				chosenPick = tab
+			end
+			setText(Find.path(tab, "BoxName") or tab, string.format(TEXT.PickTab, count, offer.PickSteps))
+			if tab:GetAttribute(SELECTED_ATTRIBUTE) ~= selected then
+				tab:SetAttribute(SELECTED_ATTRIBUTE, selected)
+			end
+			if grey then
+				tab.BackgroundColor3 = if selected then SELECTED else GREY
+			end
+		end
+	end
+	if pickGroup ~= nil then
+		PressedState.Set(pickGroup, chosenPick)
+	end
 	local shelfLines: { Line } = offer.Shelf or {}
 	local shelfTexts = if drop then textsOf(shelfLines) else nil
 	for _, line in shelfLines do
@@ -912,6 +988,15 @@ function ChanceView.Refresh()
 			local frame = rowFrame(current.rarities, "Rarity_", line.Id)
 			if frame then
 				writeRow(frame, "RarityName", rarityName(line.Id), line, offer, rarityTexts)
+			end
+		end
+		local mutationLines: { Line } = if showRarities then offer.Mutations or {} else {}
+		local mutationTexts = if drop then textsOf(mutationLines) else nil
+		for _, line in mutationLines do
+			local frame = rowFrame(current.rarities, "Mutation_", line.Id)
+			if frame then
+				local label = if line.Id == "None" then TEXT.NoMutation else string.format(TEXT.Mutation, line.Id)
+				writeRow(frame, "RarityName", label, line, offer, mutationTexts)
 			end
 		end
 		local itemTexts = if drop then textsOf(shown.Items) else nil
@@ -970,6 +1055,7 @@ function ChanceView.Open(key: string, api: Api)
 		zone = if wanted ~= nil and Zones[wanted] ~= nil then wanted else 1
 	end
 	box = nil
+	picks = 0 -- OddsConform : le minimum garanti d'abord
 	currentKey = key
 	current.screen.Enabled = true
 	ChanceView.Refresh()

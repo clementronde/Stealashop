@@ -4696,6 +4696,16 @@ local Features = {
 	-- chaque seconde. La cote « 1 IN N » de l'ouverture reste celle de l'objet (Crate.Odds). false = chances fixes, comme avant.
 	CrateLuck = true,
 	CrateLuckDev = true,
+	-- Cantin 18/12 (règle Roblox des objets payants au hasard ; étude luck-1812, partie D, C1 et C2 ; on corrige au DEV puis
+	-- republication) : la vue des chances égale le tirage. (1) Le gamepass ×2 Luck permanent a sa vue « Odds » (After = dose
+	-- × gamepass, OpenLuck.PersonalFactorOf). (2) Pour un joueur qui a le crochetage, les vues ×3 Luck, Server Luck ×2 / ×4 /
+	-- ×8 et ×2 Luck montrent les chances selon le résultat de la série (onglets « Lockpick 0/4 » à « 4/4 », 0/4 d'abord :
+	-- LuckRecal.DrawLuck(base, Lockpick.OpenLuck(base, réussites)), comme startReveal) ; sans la compétence, une mention
+	-- « no lockpick ». (3) Carte ×3 Luck : « Better items for 30 min » (au lieu de « Rarer boxes », faux : la chance perso ne
+	-- change pas la rareté des colis du rayon). Aucune règle de tirage changée (Shared/ChanceDetails, RobuxShop/ChanceView,
+	-- Config/Monetization). Banc : tools/ironix/bancs/oddsconform-banc. false = comme avant.
+	OddsConform = true,
+	OddsConformDev = true,
 	-- Cantin 18/12 : un joueur qui porte un objet qu'il est en train de voler ne monte pas sur le tapis en passant à côté
 	-- (TrainingService.start). false = comme avant.
 	NoTreadmillWhileStealing = true,

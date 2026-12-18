@@ -1849,7 +1849,7 @@ local function bindChancesButton(frame: GuiObject, key: string, onCrate: boolean
 	local chances = if CHANCE_VIEW then chanceDetailsView() else nil
 	local button = guiObject(frame, CHANCES_BUTTON)
 	local product = Monetization.ProductByKey[key]
-	local luckOffer = key == "Luck3" or (product ~= nil and type(product.Luck) == "number")
+	local luckOffer = key == "Luck3" or key == "DoubleLuck" or (product ~= nil and type(product.Luck) == "number")
 	if chances == nil or not chances.Concerns(key) or (LUCK_ODDS_HIDDEN and luckOffer and not onCrate) then
 		setVisible(button, false)
 		return nil
