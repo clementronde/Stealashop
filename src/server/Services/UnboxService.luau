@@ -52,7 +52,8 @@
 --     findFloor, le serveur choisit lui-même la place au sol du rez-de-chaussée (autoFloor) : la plus proche du point visé
 --     ramené au sol (hors de Bounds : de l'entrée), libre de décor, de vitres, de la porte et des présentoirs, à la taille de
 --     l'objet et sans chevaucher les objets déjà posés ; repli garanti (voir le module). Ni portée ni étage ; le reste
---     (MaxPlacedBoxes, antivol, Spot, vol au sol) ne change pas.
+--     (MaxPlacedBoxes, antivol, Spot, vol au sol) ne change pas. Correctif (Cantin 18/12) : seulement le joueur dans sa
+--     boutique (HumanoidRootPart du serveur dans l'emprise de Bounds) ; ailleurs, refus OutsideShop (message habituel).
 --   - Fini : un Notify au propriétaire ; OpenBox(itemUid) le reprend (antivol retiré) et, vague 44 (a152), le
 --     met en main (HeldItemService.Give, mains libres), sinon dans l'inventaire ; jamais tout seul sur un
 --     présentoir.
@@ -1089,13 +1090,19 @@ end
 
 -- Cantin 18/12 (Features.AutoFloorPlace, Shared/AutoFloorSpot ; règle dans l'en-tête du module) : point du sol du
 -- rez-de-chaussée de SA boutique où poser l'objet `entry`, choisi par le serveur ; `aim` (le point visé par le client)
--- n'est qu'une préférence. Ni portée, ni étage, ni refus « pas de place ». nil et la clé du refus seulement sans Bounds ou
--- sans aucun sol lisible. Sans yield.
+-- n'est qu'une préférence. Ni portée, ni étage, ni refus « pas de place ». nil et la clé du refus seulement sans Bounds,
+-- joueur hors de sa boutique ou sans aucun sol lisible. Sans yield.
 local function autoFloor(player: Player, session: Session, itemUid: string, entry: any, aim: Vector3): (Vector3?, string?)
 	local plot = session.plot
 	local bounds = boundsOf(plot)
 	if bounds == nil then
 		warnOnce(`bounds:{plot:GetFullName()}`, `{plot:GetFullName()} : pas de {BOUNDS} (contrat 10.4), aucun objet ne s'y pose`)
+		return nil, "OutsideShop"
+	end
+	-- Cantin 18/12 (correctif) : seulement le joueur DANS sa boutique (HumanoidRootPart du serveur dans l'emprise de Bounds,
+	-- étage compris), jamais d'après le point envoyé par le client ; ailleurs : refus, message habituel.
+	local root = rootOf(player)
+	if root == nil or not insideFootprint(bounds, root.Position, 0) then
 		return nil, "OutsideShop"
 	end
 	-- Taille de l'objet : son modèle de sol, construit à part puis jeté (tourné comme la parcelle une fois posé).
