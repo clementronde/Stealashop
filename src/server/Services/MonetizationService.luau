@@ -515,6 +515,21 @@ function MonetizationService.Audit.on(name: string): boolean
 	return live ~= nil and live.On(name) == true
 end
 -- 14/12 (L-901) : FastOpen est-il Long Lock maintenant (Features.LongLockFactor et LockOffersL901 allumés) ? Sinon Quick Lock.
+-- Cantin 20/12 (Features.GrantedPasses) : gamepasses offerts par le studio (Config/GrantedPasses, par UserId), possédés comme
+-- s'ils étaient achetés ; module absent ou interrupteur coupé : rien, comme avant. Sur la table du module (plafond des registres).
+MonetizationService.Granted = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.Config:FindFirstChild("GrantedPasses") :: any)
+	end)
+	return if ok and type(result) == "table" then result else {}
+end)()
+function MonetizationService.IsGranted(player: Player, key: string): boolean
+	if not MonetizationService.Audit.on("GrantedPasses") then
+		return false
+	end
+	local entry = MonetizationService.Granted[player.UserId]
+	return type(entry) == "table" and entry[key] == true
+end
 function MonetizationService.Audit.longLock(): boolean
 	return MonetizationService.Audit.on("LongLockFactor") and MonetizationService.Audit.on("LockOffersL901")
 end
@@ -615,6 +630,9 @@ local function hasPass(player: Player, key: string): boolean
 	if type(gifted) == "table" and gifted[key] == true then
 		return true
 	end
+	if MonetizationService.IsGranted(player, key) then
+		return true
+	end
 	local state = states[player]
 	if state and state.known[key] then
 		return state.owned[key] == true
@@ -693,7 +711,7 @@ local function checkPasses(player: Player)
 			end
 			if ok then
 				table.remove(pending, index)
-				setOwned(player, pass, owns == true, "réponse de Roblox à l'arrivée")
+				setOwned(player, pass, owns == true or MonetizationService.IsGranted(player, pass.Key), "réponse de Roblox à l'arrivée")
 			end
 		end
 		if #pending > 0 then

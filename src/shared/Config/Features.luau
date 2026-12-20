@@ -4879,6 +4879,10 @@ local Features = {
 	-- les signaux du tag). Dans le champ, rendu identique. false = exactement comme avant.
 	MobilePerfLite = true,
 	MobilePerfLiteDev = true,
+	-- Cantin 20/12 : gamepasses offerts par le studio (Config/GrantedPasses : VIP de Thepogo17, concours) ; lu par
+	-- MonetizationService (checkPasses, hasPass) à chaque arrivée. false = rien d'offert, comme avant.
+	GrantedPasses = true,
+	GrantedPassesDev = true,
 }
 
 export type Features = typeof(Features)
