@@ -31,3 +31,9 @@ Base `3f8cec58`, branche `worktree-agent-a9697710f11e61a95`, rien poussé. Inter
 - Rouges déjà sur la base (scénarios « coupe » qui attendent des interrupteurs PROD à `false`) : vitrepnj 8, vitrine1612 4,
   volsimple 20.
 - Pour Clément : juger le nuage des ouvriers utilisé seul, sans façade cassée ; un son de réparation s'il en veut un.
+
+## Preuves (vérifié auto, rien joué)
+
+- Banc vitrine2112 : 133 vérifications, 0 échec (interrupteurs allumés et coupés ; sans la réparation, il rougit : 3 échecs).
+- 14 bancs voisins sur ce lot et sur la base : 3 verts, 11 rouges, mêmes échecs ligne à ligne des deux côtés.
+- Typecheck : 30 / 2 des deux côtés sur des copies `git archive` (28 / 1 annoncé au brief), aucune erreur ajoutée.
