@@ -1,6 +1,6 @@
 # Lot N7 : série de vols et meilleur défenseur de la semaine (Cantin 21/12)
 
-Statut : **Codé** ; preuves en bas. Rien poussé. Base `6cbd7d10`.
+Statut : **Codé · Vérifié auto**. Rien poussé, rien joué. Base `6cbd7d10`.
 
 ## Fait
 
@@ -35,3 +35,10 @@ Statut : **Codé** ; preuves en bas. Rien poussé. Base `6cbd7d10`.
 
 Aucune ligne dans les fichiers des autres lots : `WeeklyLeaderboardService` enveloppe `RobRules.Recover` après `PvPService.Init`.
 Bancs inscrits au lanceur : `streakdef`, `streakdefmut`.
+
+## Preuves
+
+- Banc `streakdef` : 178 vérifications, 0 échec (on, off, valeurs livrées) ; `streakdefmut` : 10 défauts posés, 10 vus.
+  Les événements de batte, de vigile et de vol entre joueurs y sont tirés par le banc, pas joués par les vrais services.
+- Voisins verts : robuxweek, robuxweekmut, giftvan, giftzone, l6record, adminv6b, t578, a409, a430, a161, cadeau.
+- Typecheck : 30 / 2 des deux côtés, aucune erreur nouvelle.

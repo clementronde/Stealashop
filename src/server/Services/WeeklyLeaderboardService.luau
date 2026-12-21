@@ -91,6 +91,8 @@ local UnboxService = require(script.Parent.UnboxService)
 
 type Row = LeaderboardService.Row
 type Data = any
+-- Ce que ce service lit de BatService (absent d'un banc à liste de modules fixe).
+type BatApi = { OnHit: ((listener: (hitter: Player, target: Player, usage: string) -> ()) -> () -> ())? }
 
 local INCOME_ATTRIBUTE = "Income" -- attribut du Player posé par DisplayService (comme LeaderboardService)
 local TEST_ATTRIBUTE = "WeeklyBoardTest" -- Studio seulement
@@ -352,8 +354,8 @@ local function watchDefenses()
 		local ok, result = pcall(require, module :: any)
 		return if ok and type(result) == "table" then result else nil
 	end
-	local bat: any = sibling(script.Parent, "BatService")
-	if bat ~= nil and bat.OnHit ~= nil then
+	local bat: BatApi? = sibling(script.Parent, "BatService")
+	if bat and bat.OnHit then
 		bat.OnHit(function(hitter: Player, target: Player, usage: string)
 			if Weekly.Defense.HitUsages[usage] then
 				WeeklyLeaderboardService.AddDefense(hitter, target.UserId)
