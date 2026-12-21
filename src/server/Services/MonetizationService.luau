@@ -519,7 +519,7 @@ end
 -- s'ils étaient achetés ; module absent ou interrupteur coupé : rien, comme avant. Sur la table du module (plafond des registres).
 MonetizationService.Granted = (function(): any
 	local ok, result = pcall(function(): any
-		return require(Shared.Config:FindFirstChild("GrantedPasses") :: any)
+		return (require :: any)(Shared.Config:FindFirstChild("GrantedPasses"))
 	end)
 	return if ok and type(result) == "table" then result else {}
 end)()

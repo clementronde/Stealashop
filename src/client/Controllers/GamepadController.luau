@@ -301,7 +301,7 @@ end
 -- window »). Seulement sur console (IsTenFootInterface) : un PC avec une manette garde son chat. Même interrupteur que le
 -- reste de la manette (GamepadSupport). Renvoie vrai si le chat a été caché.
 function GamepadController.HideConsoleChat(): boolean
-	if not Gamepad.SupportOn() or GuiService == nil or GuiService:IsTenFootInterface() ~= true then
+	if not Gamepad.SupportOn() or (GuiService :: any) == nil or GuiService:IsTenFootInterface() ~= true then
 		return false
 	end
 	local chat = game:GetService("TextChatService")
