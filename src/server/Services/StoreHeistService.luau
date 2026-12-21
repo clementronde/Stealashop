@@ -886,6 +886,7 @@ StoreHeistService.CatchRepair = (function(): any
 		return require(Shared.LiveFeatures)
 	end)
 	return {
+		Attribute = "WindowRepairAt", -- sur le magasin : heure serveur de la réparation, lue par WindowRepairController (ouvriers)
 		Pending = setmetatable({}, { __mode = "k" }) :: any, -- [store] = { [Player] = { At = os.clock(), RegenAt = casse } }
 		On = function(): boolean
 			return ok and type(live) == "table" and live.On("NpcCatchRepair") == true and StoreHeistService.Regen.On()
@@ -5014,6 +5015,7 @@ StoreHeistService.StepCatchRepair = function(store: Store)
 		if entry.RegenAt ~= nil and windowId ~= nil and store.Model:GetAttribute(StoreHeistService.Regen.Attribute) == entry.RegenAt
 			and WindowService.Rebuild(windowId)
 		then
+			store.Model:SetAttribute(StoreHeistService.CatchRepair.Attribute, Workspace:GetServerTimeNow())
 			log(`{store.Id} : vitrine refaite tout de suite, {player.Name} attrapé dedans (NpcCatchRepair)`)
 		end
 	end

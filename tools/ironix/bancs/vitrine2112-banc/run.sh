@@ -2,7 +2,7 @@
 # Banc vitrine2112 (Cantin 21/12) : vitrine PNJ refaite 10 s après la casse dans tous les cas, et tout de suite quand un
 # joueur est attrapé dans le magasin (Features.NpcCatchRepair, StoreHeistService.CatchRepair). Harnais de vitrepnj-banc
 # (assemble.sh), interrupteurs de la PROD posés par pre.luau. « mutant » : le code sans la réparation, sur une copie, doit
-# rougir. Scénarios client : client.sh (vitre refaite mais restée cachée chez un joueur).
+# rougir. « vitre », « vitrecoupe » : côté client (vitre.luau, Features.WindowGlassUnstick), vitrine refaite mais invisible.
 #   bash run.sh [racine du dépôt] [scénarios…]   VERBOSE=1 : lignes ok
 # Vieux harnais : interrupteurs d'avant la sortie remis par sortie-lot1-banc/coupe.sh, puis ceux du scénario par pre.luau.
 if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
@@ -16,14 +16,28 @@ TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 total_checks=0; total_fails=0
 # Le pre.luau de ce banc remplace celui de vitrepnj : copie de son dossier.
 cp "$H/../vitrepnj-banc/assemble.sh" "$TMP/assemble.sh"; cp "$H/pre.luau" "$TMP/pre.luau"
-play() { # <src> <scénario> : pose c, f et out
-	bash "$TMP/assemble.sh" "$1" "$H/tests.luau" "$2" "$NOTES" > "$TMP/run.luau"
-	out=$(timeout 400 "$LUAU" "$(cygpath -w "$TMP/run.luau")" 2>&1)
-	line=$(printf '%s\n' "$out" | grep -E "^[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
-	if [ -z "$line" ]; then printf '%s\n' "$out" | tail -20; echo "scénario $2 : arrêté avant la fin"; c=0; f=1; stopped=1; return; fi
-	stopped=0; c=${line%% *}; f=$(printf '%s' "$line" | grep -oE "[0-9]+ échec" | grep -oE "[0-9]+")
+A16="$H/../notes/a44-banc/autres-bancs/a16-banc"
+client() { # <scénario> : fichier assemblé dans $TMP/run.luau
+	local on=true; [ "$1" = vitrecoupe ] && on=false
+	{
+		echo "VITRE_MODE = \"$1\""
+		tr -d '\r' < "$A16/stubs.luau" | sed '0,/StudsOffset = /s/StudsOffset = /SizeOffset = Vector2.new(0, 0), StudsOffset = /; 0,/FieldOfView = /s/FieldOfView = /ViewportSize = Vector2.new(1280, 720), FieldOfView = /'; tr -d '\r' < "$A16/../../ext-carve.luau"
+		(cd "$SRC" && find shared server/Services/WindowService.luau client/Controllers/WindowController.luau client/Controllers/ShatterController.luau client/Controllers/UI/LocalHide.luau -name '*.luau' | sort) | awk -v root="$SRC" -v on="$on" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); sub(/\n\tWindowGlassUnstick = [a-z]+,/, "\n\tWindowGlassUnstick = " on ",", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
+		tr -d '\r' < "$A16/tests.luau" | awk '/^-+ démarrage$/ { exit } { print }'
+		tr -d '\r' < "$H/vitre.luau"
+	} > "$TMP/run.luau"
 }
-for name in ${*:-chemins capture capturecoupe mutant}; do
+play() { # <src> <scénario> : pose c, f et out
+	case "$2" in
+	vitre*) client "$2" ;;
+	*) bash "$TMP/assemble.sh" "$1" "$H/tests.luau" "$2" "$NOTES" > "$TMP/run.luau" ;;
+	esac
+	out=$(timeout 150 "$LUAU" "$(cygpath -w "$TMP/run.luau")" 2>&1)
+	line=$(printf '%s\n' "$out" | grep -E "^(.* : )?[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
+	if [ -z "$line" ]; then printf '%s\n' "$out" | tail -20; echo "scénario $2 : arrêté avant la fin"; c=0; f=1; stopped=1; return; fi
+	stopped=0; c=$(printf '%s' "$line" | grep -oE "[0-9]+ vérification" | grep -oE "[0-9]+"); f=$(printf '%s' "$line" | grep -oE "[0-9]+ échec" | grep -oE "[0-9]+")
+}
+for name in ${*:-chemins capture capturecoupe vitre vitrecoupe mutant}; do
 	if [ "$name" = mutant ]; then
 		mkdir -p "$TMP/m"; cp -r "$SRC" "$TMP/m/src"
 		M="$TMP/m/src/server/Services/StoreHeistService.luau"

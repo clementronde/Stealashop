@@ -4891,6 +4891,17 @@ local Features = {
 	-- lu à chaque capture). false = vitrine cassée jusqu'aux 10 s et joueur ressorti à chaque entrée, comme avant.
 	NpcCatchRepair = true,
 	NpcCatchRepairDev = true,
+	-- Cantin 21/12 (« la vitrine se répare tout de suite avec les ouvriers ») : à cette réparation, les ouvriers et le nuage
+	-- de la casse F27 de Clément (tels quels, 5 s, sans son) jouent devant la vitrine (WindowRepairController). Visuel
+	-- seulement, la vitre est déjà refaite. Lu à chaque réparation. false = vitrine refaite sans ouvriers.
+	NpcCatchWorkers = true,
+	NpcCatchWorkersDev = true,
+	-- Cantin 21/12 (« parfois la vitrine reste cassée longtemps ») : chez un joueur, une vitrine creusée par un coup pendant
+	-- qu'un autre effet la cachait en local (film d'ouverture, plan de capture) gardait « cachée » comme valeur à remettre :
+	-- refaite par le serveur, elle restait invisible chez lui. Allumé : la vitre creusée rend toujours une vraie vitre
+	-- visible, et une vitrine refaite est montrée si plus aucun effet ne la tient (ShatterController). false = comme avant.
+	WindowGlassUnstick = true,
+	WindowGlassUnstickDev = true,
 }
 
 export type Features = typeof(Features)
