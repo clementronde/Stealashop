@@ -252,6 +252,7 @@ export type WeeklyBoard = {
 	Rewarded: { [string]: number }, -- [classement] = dernière semaine réglée (récompense donnée, ou rien à donner)
 	Pending: { number }, -- a430 (L-325 (3)) : semaines finies jouées dont la récompense attend encore d'être réglée
 	Robux: number?, -- L-975 (Features.WeeklyRobuxBoard) : Robux dépensés dans la semaine ; absent tant que rien n'est compté
+	Defense: number?, -- Cantin 21/12 (Features.WeeklyDefenseBoard) : défenses réussies de la semaine ; absent tant que rien n'est compté
 }
 
 export type Settings = {

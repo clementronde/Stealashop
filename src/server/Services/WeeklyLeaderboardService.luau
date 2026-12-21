@@ -22,6 +22,13 @@
 --     confirme l'achat ; prix de Config/Monetization), remis à 0 au changement de semaine. Aucune récompense de rang (NoReward).
 --     Serveur privé (a485) : compté quand même dans le profil (vrai paiement), écrit depuis un serveur public. Coupé : la stat
 --     n'est ni suivie ni affichée, AddRobux ne fait rien, champ Robux jamais créé (comme avant).
+--   - Cantin 21/12 (Features.WeeklyDefenseBoard / WeeklyDefenseBoardDev) : classement « TOP DEFENDER WEEK » (stat WeeklyDefense,
+--     attribut WeeklyDefenseRank, panneau Stat = WeeklyDefense et statue facultatifs). WeeklyBoard.Defense du profil = défenses
+--     réussies de la semaine : voleur frappé dans sa boutique ou en fuite avec son objet (BatService.OnHit, usages de
+--     Weekly.Defense), objet volé repris au sol par son propriétaire (PvP/RobRules.Recover, enveloppé ici). Au plus 1 point
+--     par voleur (UserId) toutes les Defense.SameThiefSeconds s, toutes défenses confondues, même s'il part et revient sur
+--     ce serveur. Serveur privé (a485) : rien n'est compté. Aucune récompense de rang (NoReward). Coupé : aucun écouteur,
+--     aucun champ Defense, comme avant.
 --   - Récompense (a430, L-325 réponse (3) de Clément : elle attend le joueur, jamais perdue) : chaque semaine finie où
 --     le joueur a joué reste dans WeeklyBoard.Pending jusqu'à ce qu'elle soit réglée, même s'il revient des semaines
 --     plus tard. Le top 100 de chaque semaine attendue (et toujours de la semaine précédente) est lu une fois par
@@ -53,6 +60,7 @@
 --   WeeklyLeaderboardService.Step(now)                        écrit, lit et récompense ce qui est dû (boucle, bancs)
 --   WeeklyLeaderboardService.Now() -> number                  heure UTC du service (os.time + décalage du test)
 --   WeeklyLeaderboardService.AddRobux(player, amount) -> boolean   L-975 : Robux dépensés (MonetizationService seulement)
+--   WeeklyLeaderboardService.AddDefense(owner, thiefUserId) -> boolean   Cantin 21/12 : une défense réussie (true si comptée)
 
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -122,9 +130,28 @@ local ROBUX_ON: boolean = (function(): boolean
 	local ok, ids = pcall(require, module :: any)
 	return ok and type(ids) == "table" and (ids :: any).IsDev == true
 end)()
--- Classements suivis : Config/WeeklyLeaderboard.Order, sans WeeklyRobux quand son interrupteur est coupé.
+-- Cantin 21/12 : Features.WeeklyDefenseBoard partout, ou WeeklyDefenseBoardDev dans le jeu DEV (même lecture).
+local DEFENSE_ON: boolean = (function(): boolean
+	local raw = Features :: any
+	if raw.WeeklyDefenseBoard == true then
+		return true
+	end
+	if raw.WeeklyDefenseBoardDev ~= true then
+		return false
+	end
+	local module = Shared.Config:FindFirstChild("ProductIds")
+	if module == nil then
+		return false
+	end
+	local ok, ids = pcall(require, module :: any)
+	return ok and type(ids) == "table" and (ids :: any).IsDev == true
+end)()
+-- Classements suivis : Config/WeeklyLeaderboard.Order, sans WeeklyRobux ni WeeklyDefense quand leur interrupteur est coupé.
 local ORDER: { string } = {}
 for _, stat in Weekly.Order do
+	if stat == "WeeklyDefense" and not DEFENSE_ON then
+		continue
+	end
 	if stat ~= "WeeklyRobux" or ROBUX_ON then
 		table.insert(ORDER, stat)
 	end
@@ -154,6 +181,7 @@ local stores: { [string]: any } = {} -- [nom] = OrderedDataStore
 local written: { [number]: { [string]: string } } = {} -- [UserId][stat] = « semaine:valeur codée » écrite
 local current: { [string]: { Week: number, Rows: { Row } } } = {} -- top lu de la semaine en cours
 local ended: { [string]: { [number]: { [number]: number } } } = {} -- a430 : [classement][semaine finie] = { [UserId] = rang }, lu une fois
+local defended: { [string]: number } = {} -- Cantin 21/12 : [« propriétaire:voleur » (UserId)] = os.clock du dernier point
 local fullSaid: { [Player]: boolean } = {}
 local said: { [string]: boolean } = {}
 local offset = 0 -- décalage de l'horloge (crochet de test, Studio)
@@ -204,6 +232,9 @@ local function boardOf(data: Data, week: number): any
 	if board.Robux ~= nil then
 		board.Robux = count(board.Robux) -- L-975 : champ créé seulement par AddRobux
 	end
+	if board.Defense ~= nil then
+		board.Defense = count(board.Defense) -- champ créé seulement par AddDefense
+	end
 	if board.Week ~= week then
 		local old = board.Week
 		local played = board.BestIncome > 0 or steals > board.StealsAt or count(board.Robux) > 0
@@ -215,6 +246,9 @@ local function boardOf(data: Data, week: number): any
 		board.StealsAt = steals
 		if board.Robux ~= nil then
 			board.Robux = 0
+		end
+		if board.Defense ~= nil then
+			board.Defense = 0
 		end
 	end
 	return board
@@ -229,6 +263,8 @@ function WeeklyLeaderboardService.ValueOf(player: Player, stat: string): number
 	local board = boardOf(data, week)
 	if stat == "WeeklyRobux" then
 		return if ROBUX_ON then count(board.Robux) else 0 -- L-975 : serveur privé compris (vrai paiement)
+	elseif stat == "WeeklyDefense" then
+		return if DEFENSE_ON then count(board.Defense) else 0 -- rien n'y est ajouté dans un serveur privé (AddDefense)
 	end
 	if privateServer() then
 		-- a485 : serveur privé : le revenu de la semaine ne monte pas ; les vols faits ici sont retirés du compte (StealsAt
@@ -278,6 +314,76 @@ function WeeklyLeaderboardService.AddRobux(player: Player, amount: number): bool
 	local board = boardOf(data, weekNow())
 	board.Robux = count(board.Robux) + amount
 	return true
+end
+
+-- Cantin 21/12 : une défense réussie de `owner` contre le voleur `thiefUserId` (WeeklyBoard.Defense du profil). Au plus un point
+-- par voleur toutes les Weekly.Defense.SameThiefSeconds s. Renvoie true si compté. Sans yield.
+function WeeklyLeaderboardService.AddDefense(owner: Player, thiefUserId: number): boolean
+	if not ENABLED or not DEFENSE_ON or privateServer() or owner.UserId == thiefUserId then
+		return false
+	end
+	local data = DataService.Get(owner)
+	if data == nil then
+		return false
+	end
+	local now = os.clock()
+	for key, at in table.clone(defended) do
+		if now - at >= Weekly.Defense.SameThiefSeconds then
+			defended[key] = nil
+		end
+	end
+	local pair = `{owner.UserId}:{thiefUserId}`
+	if defended[pair] ~= nil then
+		return false
+	end
+	defended[pair] = now
+	local board = boardOf(data, weekNow())
+	board.Defense = count(board.Defense) + 1
+	return true
+end
+
+-- Branche les défenses (Init, interrupteur allumé). Services cherchés sans erreur : absents d'un banc à liste fixe.
+local function watchDefenses()
+	local function sibling(folder: Instance, name: string): any
+		local module = folder:FindFirstChild(name)
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		local ok, result = pcall(require, module :: any)
+		return if ok and type(result) == "table" then result else nil
+	end
+	local bat = sibling(script.Parent, "BatService")
+	if bat ~= nil and type(bat.OnHit) == "function" then
+		bat.OnHit(function(hitter: Player, target: Player, usage: string)
+			if Weekly.Defense.HitUsages[usage] then
+				WeeklyLeaderboardService.AddDefense(hitter, target.UserId)
+			end
+		end)
+	end
+	-- Objet volé tombé au sol (CarryService « Dropped ») puis repris par son propriétaire : RobRules.Recover est posé par
+	-- PvPService.Init (Priority 120, avant ce service) et lu par BatService à chaque ramassage.
+	local carry = sibling(script.Parent, "CarryService")
+	local pvpFolder = script.Parent:FindFirstChild("PvP")
+	local rules = if pvpFolder then sibling(pvpFolder, "RobRules") else nil
+	if carry == nil or rules == nil or type(carry.GetDrop) ~= "function" or type(rules.Recover) ~= "function" then
+		return
+	end
+	local droppedBy: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any -- [payload] = UserId du dernier voleur
+	carry.OnCarryEnded(function(player: Player, payload: any, result: string)
+		if result == "Dropped" and type(payload) == "table" and payload.Kind == "PlayerItem" then
+			droppedBy[payload] = player.UserId
+		end
+	end)
+	local recover = rules.Recover
+	rules.Recover = function(owner: Player, dropId: string): boolean
+		local payload = carry.GetDrop(dropId) -- avant : la reprise le retire du sol
+		local recovered = recover(owner, dropId)
+		local thief = if payload ~= nil then droppedBy[payload] else nil
+		if recovered == true and thief ~= nil then
+			WeeklyLeaderboardService.AddDefense(owner, thief)
+		end
+		return recovered
+	end
 end
 
 local function isDev(): boolean
@@ -696,6 +802,9 @@ function WeeklyLeaderboardService.Init()
 			Text = valueText(stat),
 			MaxRows = Weekly.Top,
 		})
+	end
+	if DEFENSE_ON then
+		watchDefenses()
 	end
 	DataService.OnProfileLoaded(function(player: Player)
 		WeeklyLeaderboardService.ValueOf(player, "WeeklyIncome")
