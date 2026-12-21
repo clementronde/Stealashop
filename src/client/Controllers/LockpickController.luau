@@ -38,6 +38,14 @@
 -- …) = test raté ou trop lent, la série continue (Reveal/OpenPick) : « Missed! » ou « Too slow! » en rouge, son et
 -- secousse du raté d'aujourd'hui, puis le test suivant comme un "Step" (la roue reste ouverte) ; teinte de la série selon
 -- les réussites d'affilée. Coupé : "Retry" n'est jamais envoyé, tout exactement comme avant.
+--
+-- Cantin 21/12 (Features.LockpickSnap ; « on appuie sur E et l'aiguille continue de partir ») : l'aiguille ne s'arrêtait qu'à la
+-- réponse du serveur, l'heure envoyée n'était pas celle de l'image vue, et au doigt l'appui partait au relâché. Allumé :
+--   - à l'appui, l'aiguille reste à l'angle de la dernière image dessinée, et c'est l'heure de cette image qui part ;
+--   - au doigt et à la souris, l'appui compte dès qu'on touche le bouton (InputBegan) ;
+--   - un test démarre chez le joueur quand il le reçoit, à l'angle où l'aiguille est figée (Shared/Lockpick.StartOf, ShiftOf) ;
+--     son heure est décalée d'autant, le serveur la borne ;
+--   - sans appui, l'aiguille s'arrête à la limite du test ; un appui à moins de PressGuard s du départ est ignoré.
 
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
@@ -135,6 +143,15 @@ type Round = {
 	origin: number,
 	turn: number,
 	pressed: boolean,
+	seen: Seen?, -- 21/12 (LockpickSnap) : ce que le joueur voit de ce test ; nil : interrupteur coupé
+}
+
+type Seen = {
+	startAt: number, -- heure serveur du départ de l'aiguille
+	deadline: number,
+	shift: number, -- s de retard de l'affichage chez ce joueur
+	guard: number,
+	shown: number?, -- heure (décalée) de la dernière image dessinée ; nil : aucune
 }
 
 type View = {
@@ -145,6 +162,7 @@ type View = {
 	stepLabel: TextLabel?,
 	resultLabel: TextLabel?,
 	connections: { RBXScriptConnection },
+	touchWired: boolean?, -- 21/12 (LockpickSnap) : InputBegan du bouton branché
 }
 
 local LockpickController = {}
@@ -551,12 +569,32 @@ end
 
 -- Partie ------------------------------------------------------------------------------------------------------------
 
-local function press()
+local function isPointer(input: any): boolean
+	local ok, kind = pcall(function(): any
+		return input.UserInputType
+	end)
+	return ok and kind ~= nil and (kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1)
+end
+
+-- `input` : seulement par Motion.Activated (clic complet du bouton).
+local function press(input: any?)
 	local current = round
 	if current == nil or current.pressed or net == nil then
 		return
 	end
 	local pressedAt = Workspace:GetServerTimeNow()
+	local seen = current.seen
+	if seen then
+		-- 21/12 (LockpickSnap) : au doigt et à la souris, InputBegan a déjà compté (wireTouch) ; le relâché ne vaut rien.
+		if input ~= nil and isPointer(input) then
+			return
+		end
+		local shown = seen.shown
+		if shown == nil or shown < seen.startAt + seen.guard then
+			return
+		end
+		pressedAt = shown
+	end
 	if openFeatureOn() and pressedAt <= current.origin then
 		-- L-604, suite : pendant l'ouverture d'un colis, la roue apparaît alors que le joueur vient de tenir E sur le
 		-- colis. Un appui avant le départ de l'aiguille (LeadIn) n'est pas envoyé : le serveur le compterait raté
@@ -640,7 +678,16 @@ local function ensureRender()
 	if renderConnection == nil then
 		renderConnection = RunService.RenderStepped:Connect(function()
 			local current = view
-			if current then
+			local test = round
+			local seen = if test then test.seen else nil
+			if current and test and seen then
+				-- 21/12 (LockpickSnap) : figée dès l'appui, arrêtée à la limite du test.
+				if not test.pressed then
+					local shown = math.max(Workspace:GetServerTimeNow() - seen.shift, seen.shown or seen.startAt) -- jamais en arrière
+					seen.shown = shown
+					current.needle.Rotation = Rule.AngleAt(needleOrigin, needleTurn, math.min(shown, seen.deadline), needleDir)
+				end
+			elseif current then
 				current.needle.Rotation = Rule.AngleAt(needleOrigin, needleTurn, Workspace:GetServerTimeNow(), needleDir)
 			end
 		end)
@@ -707,7 +754,20 @@ local function openView(): boolean
 	return true
 end
 
-local function onRound(kind: string, step: number, steps: number, origin: number, turn: number, center: number, half: number, _deadline: number, message: string)
+-- 21/12 (LockpickSnap) : l'appui part quand le doigt (ou la souris) touche le bouton, pas au relâché (Activated).
+local function wireTouch(current: View)
+	if current.touchWired then
+		return
+	end
+	current.touchWired = true
+	table.insert(current.connections, current.button.InputBegan:Connect(function(input: InputObject)
+		if isPointer(input) and input.UserInputState == Enum.UserInputState.Begin then
+			press()
+		end
+	end))
+end
+
+local function onRound(kind: string, step: number, steps: number, origin: number, turn: number, center: number, half: number, deadline: number, message: string)
 	generation += 1
 	local onOpen = openFeatureOn() -- L-604, suite : série jouée pendant l'ouverture d'un colis (Config/Lockpick.OnOpen)
 	local skin = skinOn()
@@ -723,12 +783,24 @@ local function onRound(kind: string, step: number, steps: number, origin: number
 		if not openView() then
 			return
 		end
-		round = { step = step, steps = steps, origin = origin, turn = turn, pressed = false }
+		local test: Round = { step = step, steps = steps, origin = origin, turn = turn, pressed = false }
+		round = test
 		needleOrigin, needleTurn = origin, turn
 		-- L-912 (Config/Lockpick.OnOpen.Reverse) : le sens de ce test, le même que celui que le serveur juge (le test n ne
 		-- vient qu'après n − 1 réussites) ; crochetage de l'antivol : toujours horaire.
 		needleDir = Rule.Dir(if onOpen then Rule.OpenSettings() else Settings, step)
 		local current = view :: View
+		if onOpen and Rule.SnapOn() then
+			local settings = Rule.OpenSettings()
+			local startAt = Rule.StartOf(deadline, turn, settings)
+			test.seen = {
+				startAt = startAt,
+				deadline = deadline,
+				shift = Rule.ShiftOf(startAt, Workspace:GetServerTimeNow(), settings),
+				guard = settings.PressGuard,
+			}
+			wireTouch(current)
+		end
 		current.zone.Rotation = center
 		if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
 			drawZone(current.zone, half) -- version grise : l'arc à la largeur de ce test
