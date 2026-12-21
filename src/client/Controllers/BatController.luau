@@ -194,7 +194,8 @@ local function predictHit()
 		return
 	end
 	local look = flat(mine.CFrame.LookVector)
-	local best: Player?, bestRoot: BasePart?, bestDistance = nil, nil, Bat.Range
+	local best: { Player: Player, Root: BasePart }? = nil
+	local bestDistance = Bat.Range
 	local characters: { Instance } = {}
 	for _, other in Players:GetPlayers() do
 		if other.Character then
@@ -210,21 +211,23 @@ local function predictHit()
 			or look.Magnitude < 1e-3
 			or away.Unit:Dot(look.Unit) >= math.cos(math.rad(Bat.FrontHalfAngle))
 		if away.Magnitude <= bestDistance and math.abs(offset.Y) <= Bat.Range and inFront then
-			best, bestRoot, bestDistance = other, root, away.Magnitude
+			best = { Player = other, Root = root }
+			bestDistance = away.Magnitude
 		end
 	end
-	if best == nil or bestRoot == nil then
+	local target = best
+	if target == nil then
 		return
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = characters
 	params.RespectCanCollide = true
-	if Workspace:Raycast(mine.Position, bestRoot.Position - mine.Position, params) then
+	if Workspace:Raycast(mine.Position, target.Root.Position - mine.Position, params) then
 		return
 	end
-	predicted[best] = os.clock()
-	MarkerSounds.play(Bat.HitSound, bestRoot)
+	predicted[target.Player] = os.clock()
+	MarkerSounds.play(Bat.HitSound, target.Root)
 end
 
 local function fireSwing()
