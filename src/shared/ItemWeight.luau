@@ -31,6 +31,8 @@
 --   ItemWeight.LegacyFor(sizeId?) -> number            poids d'un objet d'avant le poids (Config/Weight.Legacy)
 --   ItemWeight.Effective(weight?, sizeId?) -> number   le poids s'il est lisible, sinon LegacyFor(sizeId)
 --   ItemWeight.CappedScale(kg, cap) -> number          ScaleFor(kg), au plus cap
+--   ItemWeight.CarryFactors(kg) -> (number, number)    Cantin 21/12 : parts de la vitesse et de la hauteur de saut gardées en
+--                                                      portant kg (Config/Weight.CarryPhysics)
 --   ItemWeight.Migrate(items) -> number                Items du profil : Weight posé là où il manque, Tiny et Big retirées (DataService)
 --   ItemWeight.Format(kg) -> string                    « 3.4 kg », « 12 kg », « 1,250 kg » ; au-dessus de 10 000 kg (et
 --                                                      dès Weight.ShortFormatFrom avec Weight.Tail) : « 10K kg »,
@@ -326,6 +328,14 @@ end
 function ItemWeight.Effective(weight: any, sizeId: any): number
 	local clean = ItemWeight.Sanitize(weight)
 	return if clean then clean else ItemWeight.LegacyFor(sizeId)
+end
+
+-- Cantin 21/12 (Features.CarryWeightPhysics) : parts (0 à 1) de la vitesse et de la hauteur de saut gardées par un porteur.
+function ItemWeight.CarryFactors(kg: any): (number, number)
+	local rule = Weight.CarryPhysics
+	local t = math.clamp(math.log(cleanKg(kg) / rule.FromKg) / math.log(rule.ToKg / rule.FromKg), 0, 1)
+	local load = t * t * (3 - 2 * t)
+	return 1 - (1 - rule.MinSpeed) * load, 1 - (1 - rule.MinJump) * load
 end
 
 -- Profil (DataService, au chargement, sans changement de version) : chaque objet sans poids lisible reçoit celui

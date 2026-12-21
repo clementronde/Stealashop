@@ -4928,6 +4928,22 @@ local Features = {
 	-- sur le tapis ou dans le tuto (BatService, usage « Push »). false = coup refusé en zone safe, comme avant.
 	SafeZoneBat = true,
 	SafeZoneBatDev = true,
+	-- Cantin 21/12 (« transparence obligatoire quand quelqu'un tient un objet, en main ou pendant un vol ») : un gros objet
+	-- (échelle Weight.CarryFadeFromScale ou plus) porté sur la tête OU tenu en main est translucide (Weight.CarryFade) chez
+	-- TOUS les joueurs (CarryController) ; un petit objet reste plein, un objet au sol ou exposé aussi. false = comme avant
+	-- (seul le porteur voit son objet porté translucide, l'objet en main reste plein).
+	CarryFadeForAll = true,
+	CarryFadeForAllDev = true,
+	-- Cantin 21/12 : la rangée des réglages « OTHERS' TRAILS » (OthersFxRow) retirée : cachée, et la valeur sauvegardée ignorée
+	-- (les trails des autres toujours montrés). ÉTEINT : cette rangée ne règle que les trails, aucune rangée ne règle les
+	-- objets des autres ; Cantin dit d'abord si c'est bien elle qu'il veut retirer. false = comme avant.
+	SettingsOthersRemoved = false,
+	SettingsOthersRemovedDev = false,
+	-- Cantin 21/12 (« un objet de 50 000 kg ne doit pas donner la même vitesse ni la même hauteur de saut qu'un objet de
+	-- 5 kg ») : vitesse et saut du porteur réduits selon le poids (Config/Weight.CarryPhysics, ItemWeight.CarryFactors ;
+	-- CarryService, StatsService.SetCarryLoad). Lu à chaque prise. ÉTEINT : Cantin valide d'abord les valeurs. false = comme avant.
+	CarryWeightPhysics = false,
+	CarryWeightPhysicsDev = false,
 }
 
 export type Features = typeof(Features)

@@ -63,6 +63,10 @@
 --       Pose une vitesse fixe (nombre fini ≥ 0) qui remplace tout le calcul, sauf un modificateur à 0, ou la
 --       retire avec nil, puis recalcule. Posée et retirée par CarryService (objet volé à un joueur).
 --       safeZoneWalkSpeed (a426) : la valeur utilisée à sa place dans une zone safe (sans elle : walkSpeed).
+--   StatsService.SetCarryLoad(player, factor?, floor?)
+--       Cantin 21/12 (Features.CarryWeightPhysics) : ralentissement par le poids porté, posé et retiré (nil) par CarryService.
+--       La vitesse calculée (fixe comprise) × factor ; hors zone safe et magasin, jamais ramenée sous `floor` studs/s
+--       (une vitesse déjà plus basse reste telle quelle).
 --   StatsService.InStore(player) -> boolean
 --       Cantin 09/12 (Features.StoreSpeedCap) : dans un magasin PNJ au dernier contrôle (faux, interrupteur coupé).
 --   StatsService.GetSpeedBoost(player) -> number
@@ -103,6 +107,7 @@ local modifiers: { [Player]: { [string]: number } } = {}
 local aboveCapKeys: { [Player]: { [string]: boolean } } = {} -- clés appliquées après le plafond (aucune aujourd'hui)
 local fixedSpeeds: { [Player]: number? } = {} -- vitesse fixe (SetFixedSpeed)
 local fixedSafeSpeeds: { [Player]: number? } = {} -- a426 : sa valeur dans une zone safe
+local carryLoads: { [Player]: { factor: number, floor: number }? } = {} -- Cantin 21/12 : poids porté (SetCarryLoad)
 local applied: { [Player]: number } = {} -- dernière vitesse calculée pour le Humanoid
 local guards: { [Player]: RBXScriptConnection } = {}
 local inSafeZone: { [Player]: boolean } = {} -- a426 : dans une zone safe au dernier contrôle
@@ -298,6 +303,12 @@ function StatsService.Refresh(player: Player)
 			end
 		end
 	end
+	-- Cantin 21/12 (Features.CarryWeightPhysics) : poids porté ; le plancher ne vaut que dans le couloir (la poursuite).
+	local load = carryLoads[player]
+	if load ~= nil then
+		local slowed = value * load.factor
+		value = if safe or store then slowed else math.max(slowed, math.min(value, load.floor))
+	end
 	-- L-755 point 2 : rampe en cours (entrée ou sortie d'un magasin) ; un joueur immobilisé (étourdi, tapis) n'est jamais ralenti en douceur.
 	local ramp = easing[player]
 	if ramp ~= nil then
@@ -415,6 +426,15 @@ function StatsService.SetFixedSpeed(player: Player, walkSpeed: number?, safeZone
 	StatsService.Refresh(player)
 end
 
+-- Cantin 21/12 : voir l'API.
+function StatsService.SetCarryLoad(player: Player, factor: number?, floor: number?)
+	if not tracked[player] or (factor ~= nil and not isFiniteNonNegative(factor)) then
+		return
+	end
+	carryLoads[player] = if factor ~= nil then { factor = factor, floor = if isFiniteNonNegative(floor) then floor :: number else 0 } else nil
+	StatsService.Refresh(player)
+end
+
 -- a426 : qui est dans une zone safe ? Recalcule ceux qui y entrent ou en sortent (mort = dehors).
 -- Cantin 09/12 (Features.StoreSpeedCap) : et qui est dans un magasin PNJ (interrupteur lu ici, à chaque contrôle).
 local function checkSafeZones()
@@ -521,6 +541,7 @@ local function onPlayerRemoving(player: Player)
 	aboveCapKeys[player] = nil
 	fixedSpeeds[player] = nil
 	fixedSafeSpeeds[player] = nil
+	carryLoads[player] = nil
 	inSafeZone[player] = nil
 	inStore[player] = nil
 	easing[player] = nil
