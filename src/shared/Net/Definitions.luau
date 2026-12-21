@@ -12,8 +12,8 @@
 --   Jitter        facultatif (vague 40) : débit régulier. Le remote passe RatePerSecond appels par seconde sur
 --                 la durée, et un appel peut arriver jusqu'à Jitter / RatePerSecond s en avance sur ce rythme
 --                 sans être perdu (seau à jetons de RateLimiter, au lieu de la fenêtre glissante)
---   SmoothJitter  facultatif (Cantin 21/12) : remplace Jitter quand Features.WindowHitSmooth est allumé (lu par Net au
---                 premier appel de chaque joueur)
+--   SmoothDebt    facultatif (Cantin 21/12), avec Jitter : appels en avance gardés jusqu'à leur tour au lieu d'être perdus,
+--                 quand Features.WindowHitSmooth est allumé (lu par Net au premier appel de chaque joueur)
 --   Budget        facultatif (a276) : nom d'un budget de Budgets (plus bas), partagé avec d'autres remotes. Un
 --                 appel qui passe son débit et la forme des arguments prend aussi un jeton dans ce budget du
 --                 joueur ; budget vide : appel ignoré (refus « Budget »)
@@ -48,7 +48,7 @@ export type RemoteDef = {
 	Args: { ArgSpec },
 	RatePerSecond: number?,
 	Jitter: number?,
-	SmoothJitter: number?,
+	SmoothDebt: number?,
 	Budget: string?,
 }
 
@@ -111,9 +111,9 @@ local List: { RemoteDef } = {
 		-- seconde sur la durée. Sans cela, des coups se perdent et un joueur au plafond tombe sous les 4,42
 		-- coups par seconde qu'il faut pour casser une vitrine à son niveau (Config/Zones).
 		Jitter = 0.5,
-		-- Cantin 21/12 (Features.WindowHitSmooth), V0 : 0,4 s d'avance au lieu de 0,1. Un paquet retenu
-		-- par le réseau fait arriver 2 ou 3 coups ensemble : au-delà de 0,1 s, un coup vu était perdu. Même débit sur la durée.
-		SmoothJitter = 2,
+		-- Cantin 21/12 (Features.WindowHitSmooth), V0 : un paquet retenu par le réseau fait arriver 2 ou 3 coups ensemble ;
+		-- ceux en avance de plus de 0,1 s étaient perdus. 2 au plus attendent leur tour, au même débit.
+		SmoothDebt = 2,
 	},
 	{
 		-- Perf phase 2 (Cantin 18/12), TEMPORAIRE : résumé texte du diagnostic client (PerfDiagController), DEV et Studio

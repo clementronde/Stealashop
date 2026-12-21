@@ -15,9 +15,10 @@ chaque joueur : pris au prochain serveur, pas à chaud). Banc : `tools/ironix/ba
 
 ## Fait
 
-- Débit : 3 coups groupés acceptés (`SmoothJitter = 2`), toujours 5 par seconde sur la durée ; porte : le 3e coup groupé attend son tour (0,125 s), plafond de 8 par seconde inchangé.
-- Portée : places du joueur gardées 0,5 s par le serveur (`RewindSeconds`) ; coup reçu trop loin gardé 0,25 s au plus (`HoldSeconds`),
-  puis tous les contrôles refaits. Zone safe, capture, mort, outil en main : jugés comme avant.
+- Débit : les coups arrivés trop tôt attendent leur tour (2 au plus, `SmoothDebt`) au lieu d'être perdus ; 5 par seconde et
+  plafond des portes inchangés. Après un paquet retenu, un coup peut compter jusqu'à 0,4 s plus tard ; la barre le montre avant.
+- Portée : places du joueur gardées 0,8 s par le serveur (`RewindSeconds`) ; coup reçu trop loin gardé 0,25 s au plus
+  (`HoldSeconds`), puis tous les contrôles refaits. Zone safe, capture, mort, outil en main : jugés comme avant.
 - Client : cible cherchée à l'impact si rien au clic ; barre de PV baissée à l'impact, soldée par les PV du serveur, coup jamais
   compté rendu après 1 s, jamais 0 d'avance.
 
@@ -31,6 +32,7 @@ Ces valeurs sont des V0 (`Config/Balance.Hit.Smooth`, `Net/Definitions`).
 
 ## Limites
 
-- Un tricheur gagne au plus 1 ou 2 coups d'avance après une pause (7 s de spam : 37 comptés, 36 avant), rien sur la durée.
+- Tricheur : 60 envois par seconde pendant 7 s donnent 36 coups, comme avant. Il peut frapper une vitre près de laquelle il
+  était vraiment il y a moins de 0,8 s.
 - Le chiffre de dégâts flottant attend toujours le serveur.
 - Deux voleurs sur la même porte : le plafond commun de 8 coups par seconde reste.

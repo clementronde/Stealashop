@@ -155,8 +155,8 @@ local Balance = {
 		-- Cantin 21/12 (Features.WindowHitSmooth), V0 : la vitrine est visée au clic, le coup part au marqueur Impact (0,3 s au
 		-- plus, Shatter.Hit.ImpactMaxWait) et la place du joueur arrive au serveur par un autre chemin que le coup.
 		Smooth = {
-			RewindSeconds = 0.5, -- places du joueur gardées par le serveur : à portée de l'une d'elles, le coup compte
-			HoldSeconds = 0.25, -- coup reçu trop loin, ou de trop sur une porte (PvP.DoorMaxHitsPerSecond) : attend ce temps au plus
+			RewindSeconds = 0.8, -- places du joueur gardées par le serveur : à portée de l'une d'elles, le coup compte
+			HoldSeconds = 0.25, -- coup reçu trop loin : gardé ce temps au plus, compté si le joueur arrive à portée
 			PredictSeconds = 1, -- client : un coup montré d'avance dans la barre de PV et jamais compté est rendu après ce temps
 		},
 	},

@@ -14,9 +14,9 @@ do
 		patch("shared/Config/Features.luau", "\tWindowHitSmooth = true,\n", "\tWindowHitSmooth = false,\n")
 		patch("shared/Config/Features.luau", "\tWindowHitSmoothDev = true,\n", "\tWindowHitSmoothDev = false,\n")
 	elseif VC_MODE == "mut_debit" then
-		patch("shared/Net/Definitions.luau", "SmoothJitter = 2,", "SmoothJitter = 0.5,")
+		patch("shared/Net/Definitions.luau", "SmoothDebt = 2,", "SmoothDebt = 0,")
 	elseif VC_MODE == "mut_place" then
-		patch("shared/Config/Balance.luau", "RewindSeconds = 0.5,", "RewindSeconds = 0,")
+		patch("shared/Config/Balance.luau", "RewindSeconds = 0.8,", "RewindSeconds = 0,")
 	elseif VC_MODE == "mut_attente" then
 		patch("shared/Config/Balance.luau", "HoldSeconds = 0.25,", "HoldSeconds = 0,")
 	elseif VC_MODE == "mut_tard" then

@@ -4909,7 +4909,7 @@ local Features = {
 	WindowGlassUnstick = true,
 	WindowGlassUnstickDev = true,
 	-- Cantin 21/12 (« quand on tape sur la vitrine, bugs de réseau ») : un coup vu compte. Serveur : HitWindow supporte la gigue
-	-- du réseau (Net, SmoothJitter ; même débit de 5 coups/s sur la durée), la portée se juge aussi sur les places que le
+	-- du réseau (Net, SmoothDebt ; débit de 5 coups/s inchangé), la portée se juge aussi sur les places que le
 	-- joueur vient d'avoir ou atteint juste après (Balance.Hit.Smooth). Client : vitrine atteinte en courant pendant le geste
 	-- frappée à l'impact, barre de PV qui baisse à l'impact et rejoint les PV du serveur. false = exactement comme avant.
 	WindowHitSmooth = true,

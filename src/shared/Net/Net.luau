@@ -175,17 +175,17 @@ end
 
 local windows: { [Player]: { [string]: Window } } = {}
 
--- Cantin 21/12 : marge de gigue de `def`, SmoothJitter si Features.WindowHitSmooth est allumé. Shared/LiveFeatures absent
--- (faux arbre d'un banc) : Jitter, comme avant.
-local function jitterOf(def: RemoteDef): number?
-	local smooth = def.SmoothJitter
-	if smooth == nil then
-		return def.Jitter
+-- Cantin 21/12 : appels en avance gardés pour `def` (SmoothDebt) si Features.WindowHitSmooth est allumé. Shared/LiveFeatures
+-- absent (faux arbre d'un banc) : aucun, comme avant.
+local function debtOf(def: RemoteDef): number?
+	local debt = def.SmoothDebt
+	if debt == nil then
+		return nil
 	end
 	local ok, on = pcall(function(): boolean
 		return (require(script.Parent.Parent.LiveFeatures) :: any).On("WindowHitSmooth")
 	end)
-	return if ok and on == true then smooth else def.Jitter
+	return if ok and on == true then debt else nil
 end
 
 local function getWindow(player: Player, def: RemoteDef): Window
@@ -197,7 +197,7 @@ local function getWindow(player: Player, def: RemoteDef): Window
 	local window = perPlayer[def.Name]
 	if window == nil then
 		-- Remote serveur → client : limite 0, tout appel du client est refusé.
-		window = RateLimiter.new(def.RatePerSecond or 0, jitterOf(def))
+		window = RateLimiter.new(def.RatePerSecond or 0, def.Jitter, debtOf(def))
 		perPlayer[def.Name] = window
 	end
 	return window
@@ -238,7 +238,8 @@ local function makeServerRemote(def: RemoteDef, instance: any): ServerRemote
 			reportFlood(player, name, window, now, "WrongDirection")
 			return
 		end
-		if not RateLimiter.allow(window, now) then
+		local wait = RateLimiter.reserve(window, now)
+		if wait == nil then
 			reportFlood(player, name, window, now, "RateLimit")
 			return
 		end
@@ -255,6 +256,17 @@ local function makeServerRemote(def: RemoteDef, instance: any): ServerRemote
 				reportFlood(player, name, budget, now, "Budget")
 				return
 			end
+		end
+		if wait > 0 then
+			-- Appel en avance (SmoothDebt) : traité à son tour.
+			task.delay(wait, function(...: any)
+				if player.Parent == Players then
+					for _, handler in handlers do
+						task.spawn(handler, player, ...)
+					end
+				end
+			end, ...)
+			return
 		end
 		for _, handler in handlers do
 			task.spawn(handler, player, ...)
