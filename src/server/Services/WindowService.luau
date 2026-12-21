@@ -1432,7 +1432,12 @@ function WindowService.Init()
 end
 
 function WindowService.Start()
-	RunService.Heartbeat:Connect(recordTrails) -- Cantin 21/12 (WindowHitSmooth)
+	task.spawn(function() -- Cantin 21/12 (WindowHitSmooth) : une place par image
+		while true do
+			task.wait()
+			recordTrails()
+		end
+	end)
 	while true do
 		local dt = task.wait(SYNC_INTERVAL)
 		local ok, err = pcall(step, dt)
