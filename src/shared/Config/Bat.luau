@@ -38,9 +38,10 @@ local Bat = {
 		ViewSeconds = 0.12, -- l'image d'un autre joueur chez le frappeur, en plus de son ping (aller-retour)
 		UpSeconds = 0.22, -- le personnage du frappeur, copie du serveur en retard sur son coup
 		MaxSeconds = 0.4, -- V0 : retour en arrière au plus (ping de 280 ms) ; au-delà, un ping gonflé exprès ne gagne rien
-		WindowSeconds = 0.05, -- V0 : incertitude des deux tampons, essayée de part et d'autre
+		WindowSeconds = 0.025, -- V0 : incertitude des deux tampons, essayée de part et d'autre ; plus : moins de coups vus refusés, plus de coups vus ratés comptés (banc batrewind)
 		PaceSeconds = 0.1, -- V0 : chemin récent d'où vient l'allure du frappeur
 		JumpStuds = 10, -- V0 : saut entre deux relevés au-delà de 1,5 fois sa marche + ça = téléportation, relevé vidé
+		StallSeconds = 0.2, -- V0 : trou de réseau au plus compté dans ce saut (un joueur resté immobile, puis téléporté)
 		CooldownSlack = 0.25, -- V0 : un coup peut arriver en avance d'autant (gigue) ; la cadence moyenne reste 1 par Cooldown
 		PredictMemory = 1, -- V0 : s pendant lesquelles le son joué d'avance chez le frappeur remplace celui de la confirmation
 	},

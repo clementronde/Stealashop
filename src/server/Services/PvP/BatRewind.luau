@@ -77,7 +77,7 @@ local function record(player: Player, root: BasePart, now: number): Track
 	local track = tracks[player]
 	if track ~= nil and track.Root == root then
 		local moved = flat(place - track.Places[track.Last]).Magnitude
-		if moved > Bat.Rewind.JumpStuds + 1.5 * walkSpeedOf(root) * (now - track.MovedAt) then
+		if moved > Bat.Rewind.JumpStuds + 1.5 * walkSpeedOf(root) * math.min(now - track.MovedAt, Bat.Rewind.StallSeconds) then
 			track = nil :: any -- téléporté
 		elseif moved > TINY then
 			track.MovedAt = now
