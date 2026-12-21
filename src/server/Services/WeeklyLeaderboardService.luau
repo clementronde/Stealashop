@@ -354,8 +354,8 @@ local function watchDefenses()
 	end
 	local bat: any = sibling(script.Parent, "BatService")
 	local onHit: any = if bat ~= nil then bat.OnHit else nil
-	if type(onHit) == "function" then
-		onHit(function(hitter: Player, target: Player, usage: string)
+	if onHit ~= nil then
+		(onHit :: any)(function(hitter: Player, target: Player, usage: string)
 			if Weekly.Defense.HitUsages[usage] then
 				WeeklyLeaderboardService.AddDefense(hitter, target.UserId)
 			end
