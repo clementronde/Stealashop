@@ -61,6 +61,7 @@ if S == "chemins" then
 		check(WIN:GetAttribute("Broken") == true, name .. " : encore cassée à 9,7 s")
 		till(at + 10.3)
 		check(whole(), name .. " : entière à 10,3 s (visible, solide)")
+		check(STORE_A:GetAttribute("WindowRepairAt") == nil, name .. " : pas d'ouvriers sans capture")
 		calm()
 	end
 	case("casseur dedans", function(P)
@@ -154,6 +155,8 @@ else
 	if S == "capture" then
 		check(serverNow() < at + 9.5 and whole(), "B3 sorti : vitrine entière tout de suite, avant les 10 s")
 		check(STORE_A:GetAttribute("WindowRegenAt") == nil, "B4 décompte retiré")
+		local repairAt = STORE_A:GetAttribute("WindowRepairAt")
+		check(type(repairAt) == "number" and math.abs(repairAt - serverNow()) < 0.5, "B4b heure de la réparation publiée (ouvriers)")
 		check(insideA(Q), "B5 l'autre joueur dedans y reste")
 		till(at + 10.5)
 		check(insideA(Q) and whole(), "B6 toujours dedans après les 10 s, rien ne le ressort")
