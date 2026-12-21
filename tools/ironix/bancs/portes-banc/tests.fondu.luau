@@ -254,17 +254,30 @@ local function is(m, value, what)
 end
 local FADED = if ON then 0.55 else 0
 
-local theirs = model("CarryVisual", 4)
-theirs:SetAttribute("CarrierUserId", 2)
-is(show(theirs), FADED, "1 gros objet porté par un autre")
-is(show(model("HeldItem", 30)), FADED, "2 gros objet en main d'un joueur")
+-- CarryVisualOutside (18/12) : le modèle porté est dans Workspace/CarryVisuals/<UserId>, pas dans le personnage.
+local CarryVisualFind = req(RS.Shared.CarryVisualFind)
+local visuals = Workspace:Add(inst("Folder", "CarryVisuals"))
+local function outside(player, scale)
+	local m = model("CarryVisual", scale)
+	m:SetAttribute("CarrierUserId", player.UserId)
+	visuals:Add(inst("Folder", tostring(player.UserId))):Add(m)
+	return m
+end
+local theirs = outside(other, 4)
+check(theirs.Parent.Parent == visuals and CarryVisualFind.Find(other.Character) == theirs, "1a porté hors du personnage, retrouvé par CarryVisualFind")
+is(show(theirs), FADED, "1b gros objet porté par un autre, hors de son personnage")
+local third = inst("Model", "Perso")
+local within = third:Add(model("CarryVisual", 4))
+is(show(within), FADED, "1c gros objet porté par un autre, dans son personnage (CarryVisualOutside coupé)")
+local tool = other.Character:Add(inst("Tool", "Objet"))
+is(show(tool:Add(model("HeldItem", 30))), FADED, "2 gros objet en main d'un autre (Tool)")
 is(show(model("CarryVisual", 3.9)), 0, "3 petit objet porté : plein")
 is(show(model("HeldItem", 1)), 0, "4 petit objet en main : plein")
 is(show(model("Drop_7", 100)), 0, "5 gros objet au sol : plein")
 is(show(model("CarryVisual", 7, 3.57)), 0, "6 modèle livré à ×3,57, poids ×1,96 : plein")
 is(show(model("CarryVisual", 15, 3.57)), FADED, "7 modèle livré à ×3,57, poids ×4,2 : translucide")
-local mine = model("CarryVisual", 10)
-mine:SetAttribute("CarrierUserId", 1)
+local mine = outside(me, 10)
+check(CarryVisualFind.Find(me.Character) == mine, "8a le sien retrouvé hors du personnage")
 is(show(mine), 0.55, "8 le porteur voit le sien translucide, comme avant")
 if ON then
 	theirs.Corps.LocalTransparencyModifier = 1

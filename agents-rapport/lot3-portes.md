@@ -49,6 +49,8 @@ porteur sous la base du vigile de la zone (`Zones.PanelCarrySpeed`). Terrain per
 ## Preuves
 - Banc neuf `portes` (`tools/ironix/bancs/portes-banc`, inscrit au lanceur) : vrais CarryService, StatsService, CarryController,
   SettingsController et SettingsService ; passe allumée, passe coupée (comme avant), 6 mutants qui rougissent.
+- Objet porté hors du personnage (`CarryVisualOutside`, `Workspace/CarryVisuals/<UserId>`) : le fondu suit le tag `CarriedItem`, où que
+  soit le modèle ; le banc couvre le sien et celui d'un autre, hors du personnage (`CarryVisualFind`) et dedans.
 - Voisins verts : perf3, a203, a220, a426, storespeed, ease, couloir, reglages, hotbar, invisible, l755, carrynotlost, l795,
   mobileperf, a491. Sans vérification (désactivés) : a17-carry, a41-carry.
 - Rouges à l'identique sur la base d2e9d180 : a312 (2), grosobjets (8, `HugeGrabNearFoot` attendu à false), a41-anim (le faux
