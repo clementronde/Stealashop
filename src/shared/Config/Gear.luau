@@ -12,7 +12,7 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
-export type GearId = "Speed" | "Springs" | "Invisible" | "Slap"
+export type GearId = "Speed" | "Springs" | "Invisible" | "Slap" | "Trap"
 
 export type Gear = {
 	Id: GearId,
@@ -30,6 +30,9 @@ export type Gear = {
 	HalfAngle: number?, -- degrés : cible à cet angle au plus du regard (comme Bat.FrontHalfAngle)
 	Throw: number?, -- studs parcourus par la cible projetée (BatService.Fling)
 	AirTime: number?, -- s de vol de cette projection
+	Radius: number?, -- studs : piège, à plat
+	ArmTime: number?, -- s avant que le piège morde
+	Lifetime: number?, -- s : piège jamais déclenché, retiré
 }
 
 local List: { Gear } = {
@@ -85,6 +88,21 @@ local List: { Gear } = {
 		Throw = 30, -- la batte : environ 10
 		AirTime = 0.6,
 	},
+	{
+		-- Piège posé à ses pieds, hors zone safe, un seul à la fois ; le premier joueur que la batte accepterait est immobilisé
+		-- Duration s. Rien ne tombe. Sauter par-dessus l'évite.
+		Id = "Trap",
+		DisplayName = "Bear Trap",
+		Price = 50_000,
+		Cooldown = 20,
+		Hand = true,
+		Model = "TOOL_Trap",
+		Color = Color3.fromRGB(150, 150, 150),
+		Duration = 2,
+		Radius = 3,
+		ArmTime = 1,
+		Lifetime = 60,
+	},
 }
 
 local ById: { [string]: Gear } = {}
@@ -95,6 +113,12 @@ end
 local Gear = {
 	List = List,
 	ById = ById,
+	-- Un joueur immobilisé ou attrapé par un équipement ne peut plus l'être de nouveau pendant ce temps (s, dès le début de
+	-- l'effet) : pas d'immobilisation en chaîne. La batte et la gifle, elles, gardent leurs propres règles.
+	HoldImmunity = 8,
+	TrapTick = 0.1, -- s entre deux contrôles des pièges (le trajet entier est testé, comme Config/Traps)
+	TrapHeight = 5, -- studs : HumanoidRootPart plus haut que ça au-dessus du piège, il passe par-dessus
+	TrapSweepMax = 30, -- studs : trajet plus long entre deux contrôles (téléport), pas testé
 	MissCooldown = 1, -- s : coup dans le vide, la recharge entière n'est pas perdue
 	ToolAttribute = "GearId", -- Tool donné par GearService
 	OwnedAttribute = "GearOwned", -- Player : Id possédés, séparés par des virgules (absent : profil pas chargé, ou coupé)
@@ -104,6 +128,8 @@ local Gear = {
 	Messages = {
 		Bought = "%s unlocked!",
 		NotEnoughCash = "You need %s for the %s.",
+		Caught = "You got caught by a %s!",
+		NotHere = "You can't place this here.",
 		HandsFull = "You can't use this while carrying an item.",
 		NoSpeedStolen = "A stolen item is too heavy to speed up!",
 	},

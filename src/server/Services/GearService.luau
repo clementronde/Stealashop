@@ -13,6 +13,7 @@
 -- sol, attrapée, défense de sa boutique…), à la portée et dans l'angle de l'équipement, sans mur entre eux ; en plus, jamais
 -- un débutant protégé ni un joueur en tuto, quel que soit le cas. Main qui gifle : l'effet entier de la batte
 -- (BatService._Gear.Apply, puis ses écouteurs OnHit) : l'objet tombe ou revient comme sur un coup de batte, rien de plus.
+-- Piège : hors zone safe seulement, rien ne tombe, puis Gear.HoldImmunity s sans nouvelle prise.
 --
 -- Attributs du Player : Config/Gear (OwnedAttribute, ReadyAttribute, EffectAttribute), pour l'affichage seulement.
 -- Effets retirés à la réapparition et au départ.
@@ -26,6 +27,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local Bat = require(Shared.Config.Bat)
 local CatchReach = require(Shared.CatchReach)
 local Format = require(Shared.Format)
 local Gear = require(Shared.Config.Gear)
@@ -49,7 +51,10 @@ type Handler = (player: Player, root: BasePart, humanoid: Humanoid, gear: GearDe
 local SPEED_KEY = "GearSpeed" -- StatsService.SetSpeedModifier
 local MISS = "miss"
 local KNOCKBACK_NAME = "BatKnockback" -- BatService : recul de la batte, retiré quand la gifle projette déjà
-local PROBE_DISTANCE = 2 -- studs : sous Bat.PointBlankRange (3)
+local HOLD_KEY = "GearHold" -- StatsService.SetSpeedModifier
+local TRAPS_FOLDER = "GearTraps" -- Workspace, posé au premier piège
+local TRAP_SIZE = Vector3.new(3, 0.4, 3) -- bloc de repli, V0
+local GROUND_RAY = 12 -- studs sous le HumanoidRootPart : au-delà, pas de piège en l'air
 local HANDLE_SIZE = Vector3.new(0.8, 0.8, 1.6) -- bloc de repli, V0
 
 local GearService = {}
@@ -59,6 +64,11 @@ local speedTokens: { [Player]: number } = {}
 -- Ressorts en cours : le saut d'avant, à remettre.
 type Jump = { Humanoid: Humanoid, Height: number, Power: number }
 local jumps: { [Player]: Jump } = {}
+local holdTokens: { [Player]: number } = {}
+local holdImmuneUntil: { [Player]: number } = {} -- os.clock()
+type Trap = { Model: Instance, Position: Vector3, ArmedAt: number, EndsAt: number }
+local traps: { [Player]: Trap } = {} -- un par poseur
+local lastSeen: { [Player]: Vector3 } = {} -- place au contrôle d'avant, tant qu'un piège est posé
 local HANDLERS: { [string]: Handler } = {}
 
 local function log(message: string)
@@ -272,19 +282,45 @@ local function shielded(player: Player): boolean
 end
 
 -- `other` peut-il subir un équipement de `user` à cet endroit ? Les règles sont celles de la batte : on lui demande son avis
--- depuis un point collé à la cible (portée et angle de la batte toujours bons), la portée de l'équipement est vue avant.
+-- depuis la place de la cible elle-même (portée, angle et mur toujours bons) ; ceux de l'équipement sont vus par l'appelant.
 local function eligible(user: Player, userSafe: boolean, other: Player): Target?
 	local root = bodyOf(other)
 	if other == user or root == nil or shielded(other) or TutorialService.IsActive(other) then
 		return nil
 	end
-	local probe: any = { Position = root.Position - Vector3.new(PROBE_DISTANCE, 0, 0), CFrame = CFrame.new(root.Position) }
-	-- Le mur est contrôlé par l'appelant depuis sa vraie place ; ici le point est rapproché encore si un mur les sépare.
-	if not CatchReach.CanTouch(probe.Position, root, BatService._Gear.RayParams()) then
-		probe.Position = root.Position
-	end
-	local target: any = BatService._Gear.Candidate(user, probe, userSafe, other, os.clock())
+	local target: any = BatService._Gear.Candidate(user, root, userSafe, other, os.clock())
 	return target
+end
+
+-- Pareil pour une prise (piège) : la cible hors zone safe, pas un intrus de sa boutique (affaire de la batte), pas déjà prise
+-- il y a peu.
+local HOLD_USAGES: { [string]: boolean } = { Free = true, Box = true, Thief = true, Defend = true }
+local function holdable(target: Target): boolean
+	return HOLD_USAGES[target.usage] == true
+		and not BatService._Gear.InSafeZone(target.root.Position)
+		and os.clock() >= (holdImmuneUntil[target.player] or -math.huge)
+end
+
+-- Immobile `seconds` s (marche à 0, attribut EffectAttribute) ; rien ne tombe.
+local function clearHold(player: Player)
+	holdTokens[player] = nil
+	StatsService.SetSpeedModifier(player, HOLD_KEY, nil)
+	player:SetAttribute(Gear.EffectAttribute, nil)
+end
+
+local function hold(target: Target, gear: GearDef)
+	local player = target.player
+	local token = (holdTokens[player] or 0) + 1
+	holdTokens[player] = token
+	holdImmuneUntil[player] = os.clock() + Gear.HoldImmunity
+	StatsService.SetSpeedModifier(player, HOLD_KEY, 0)
+	player:SetAttribute(Gear.EffectAttribute, gear.Id)
+	notify(player, string.format(Gear.Messages.Caught, gear.DisplayName), "Alert")
+	task.delay(gear.Duration, function()
+		if holdTokens[player] == token then
+			clearHold(player)
+		end
+	end)
 end
 
 -- La cible la plus proche dans la portée et l'angle de `gear`, sans mur ; nil : personne.
@@ -304,7 +340,7 @@ local function pickTarget(user: Player, root: BasePart, gear: GearDef): Target?
 		local distance = offset.Magnitude
 		if distance >= bestDistance then
 			continue
-		elseif distance > PROBE_DISTANCE and look.Magnitude > 1e-3 and offset.Unit:Dot(look.Unit) < minDot then
+		elseif distance >= Bat.PointBlankRange and look.Magnitude > 1e-3 and offset.Unit:Dot(look.Unit) < minDot then
 			continue -- pas devant lui
 		elseif distance > 1e-3 and not CatchReach.CanTouch(root.Position, otherRoot, BatService._Gear.RayParams()) then
 			continue -- un mur entre eux
@@ -343,6 +379,91 @@ function HANDLERS.Slap(player: Player, root: BasePart, _humanoid: Humanoid, gear
 		knock:Destroy()
 	end
 	return true, `{target.player.Name} giflé ({target.usage})`
+end
+
+-- Piège --------------------------------------------------------------------------------------------------
+
+local function removeTrap(owner: Player)
+	local trap = traps[owner]
+	if trap ~= nil then
+		traps[owner] = nil
+		trap.Model:Destroy()
+	end
+	if next(traps) == nil then
+		table.clear(lastSeen)
+	end
+end
+
+function HANDLERS.Trap(player: Player, root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
+	local ground = Workspace:Raycast(root.Position, Vector3.new(0, -GROUND_RAY, 0), BatService._Gear.RayParams())
+	if ground == nil or BatService._Gear.InSafeZone(root.Position) then
+		notify(player, Gear.Messages.NotHere, "Warning")
+		return false, "zone safe ou pas de sol"
+	end
+	removeTrap(player)
+	local folder = Workspace:FindFirstChild(TRAPS_FOLDER)
+	if folder == nil then
+		folder = Instance.new("Folder")
+		folder.Name = TRAPS_FOLDER
+		folder.Parent = Workspace
+	end
+	local part = Instance.new("Part")
+	part.Name = gear.Model
+	part.Size = TRAP_SIZE
+	part.Color = gear.Color
+	part.Material = Enum.Material.SmoothPlastic
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CFrame = CFrame.new(ground.Position + Vector3.new(0, TRAP_SIZE.Y / 2, 0))
+	part.Parent = folder
+	local now = os.clock()
+	traps[player] = { Model = part, Position = ground.Position, ArmedAt = now + (gear.ArmTime or 0), EndsAt = now + (gear.Lifetime or 0) }
+	return true, "piège posé"
+end
+
+-- Le trajet à plat de `from` à `to` passe-t-il à `radius` studs au plus de `center`, assez bas pour le toucher ?
+local function crosses(center: Vector3, from: Vector3?, to: Vector3, radius: number): boolean
+	local height = to.Y - center.Y
+	if height < 0 or height > Gear.TrapHeight then
+		return false
+	end
+	local finish = flat(to - center)
+	local start = if from ~= nil and flat(to - from).Magnitude <= Gear.TrapSweepMax then flat(from - center) else finish
+	local path = finish - start
+	local length = path:Dot(path)
+	local t = if length > 1e-6 then math.clamp(-start:Dot(path) / length, 0, 1) else 1
+	return (start + path * t).Magnitude <= radius
+end
+
+local function stepTraps()
+	local now = os.clock()
+	local gear = Gear.ById.Trap
+	for owner, trap in table.clone(traps) do
+		if now >= trap.EndsAt then
+			removeTrap(owner)
+		elseif now >= trap.ArmedAt then
+			for _, other in Players:GetPlayers() do
+				local root = bodyOf(other)
+				if other ~= owner and root ~= nil and crosses(trap.Position, lastSeen[other], root.Position, gear.Radius or 0) then
+					local target = eligible(owner, false, other)
+					if target ~= nil and holdable(target) then
+						removeTrap(owner)
+						hold(target, gear)
+						log(`{other.Name} pris dans le piège de {owner.Name}`)
+						break
+					end
+				end
+			end
+		end
+	end
+	if next(traps) ~= nil then
+		for _, other in Players:GetPlayers() do
+			local root = bodyOf(other)
+			lastSeen[other] = (if root then root.Position else nil) :: any
+		end
+	end
 end
 
 -- Usage ----------------------------------------------------------------------------------------------
@@ -413,6 +534,7 @@ end
 local function clearEffects(player: Player)
 	clearSpeed(player)
 	clearJump(player)
+	clearHold(player)
 end
 
 local function onPlayerAdded(player: Player)
@@ -442,10 +564,25 @@ function GearService.Init()
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		clearEffects(player)
+		removeTrap(player)
 		readyAt[player] = nil
+		holdImmuneUntil[player] = nil
+		lastSeen[player] = nil
 	end)
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
+	end
+end
+
+function GearService.Start()
+	if not Gear.On() then
+		return
+	end
+	while true do
+		task.wait(Gear.TrapTick)
+		xpcall(stepTraps, function(err: any)
+			warn(`[GearService] pièges : {err}\n{debug.traceback()}`)
+		end)
 	end
 end
 
