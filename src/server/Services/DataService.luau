@@ -1514,10 +1514,10 @@ end
 function DataService.BackupAsync(player: Player, by: number, action: string): (string?, string?, Data?)
 	local data = DataService.Get(player)
 	if data == nil then
-		return nil, "profile not loaded"
+		return nil, "profile not loaded", nil
 	end
 	if not isSaving() then
-		return nil, "no save access on this server"
+		return nil, "no save access on this server", nil
 	end
 	local at = os.time()
 	local key = os.date("!%Y%m%d-%H%M%S", at) :: string
@@ -1534,14 +1534,14 @@ function DataService.BackupAsync(player: Player, by: number, action: string): (s
 	end)
 	if ok == nil then
 		warn(`[DataService] {player.Name} : copie du profil {key} sans réponse en {BACKUP_TIMEOUT} s, abandonnée`)
-		return nil, `no answer in {BACKUP_TIMEOUT} s`
+		return nil, `no answer in {BACKUP_TIMEOUT} s`, nil
 	elseif not ok then
 		warn(`[DataService] {player.Name} : copie du profil {key} ratée : {result}`)
-		return nil, "save error"
+		return nil, "save error", nil
 	elseif taken then
-		return nil, "try again"
+		return nil, "try again", nil
 	elseif type(result) ~= "table" or type(result.Data) ~= "table" then
-		return nil, "not written"
+		return nil, "not written", nil
 	end
 	print(`[DataService] {player.Name} ({player.UserId}) : profil copié dans « {BACKUP_STORE}{player.UserId} », clé {key}`)
 	return key, nil, record.Data
