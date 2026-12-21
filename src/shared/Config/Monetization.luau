@@ -491,18 +491,13 @@ local Products: { Product } = {
 		Icon = "UI_Icon_DP_OpenNow",
 		-- V0 proposé, absent du doc : 4 paliers, de l'attente d'un Rare (45 s) à celle d'un Secret
 		-- (15 min, table 7.3), au prix du doc (19 à 99).
-		-- a485 (25/11, Cantin : 2 paliers seulement ; l'antivol le plus long fait 180 s, ShelfOpen.AntiTheft) : les paliers
-		-- 1 et 2 restent en vente (19 et 39 R$).
 		Tiers = {
-			{ Id = 3735789930, Price = 19, Skip = 60 }, -- jusqu'à 1 min (Commun à Rare)
-			{ Id = 3735790062, Price = 39, Skip = 180 }, -- jusqu'à 3 min (Épique, Légendaire)
-		},
-		-- a485 (25/11, Cantin) : paliers 3 et 4 COUPÉS (vente coupée sur le Creator Hub), JAMAIS RÉUTILISER NI SUPPRIMER
-		-- leurs Ids (PROD 3735790266 et 3735790374 ; DEV : OpenNow3 et OpenNow4 de Config/ProductIds). Plus jamais proposés ;
-		-- un reçu en attente de l'un d'eux est encore livré (même don, Skip s retirées), jamais perdu.
-		RetiredTiers = {
-			[3] = { Id = 3735790266, Price = 59, Skip = 480 }, -- coupé, ne jamais réutiliser ni supprimer
-			[4] = { Id = 3735790374, Price = 99, Skip = 900 }, -- coupé, ne jamais réutiliser ni supprimer
+			{ Id = 3735789930, Price = 19, Skip = 60 }, -- jusqu'à 1 min
+			{ Id = 3735790062, Price = 39, Skip = 180 }, -- jusqu'à 3 min
+			-- Cantin 21/12 (antivol allongé jusqu'à 24 min) : paliers 3 et 4 de nouveau proposés, mêmes Ids et prix. Le 4 retire
+			-- 24 min (avant 15) pour finir l'antivol le plus long ; nom et description à changer chez Roblox (« 15 min »).
+			{ Id = 3735790266, Price = 59, Skip = 480 }, -- jusqu'à 8 min
+			{ Id = 3735790374, Price = 99, Skip = 1440 }, -- jusqu'à 24 min
 		},
 	},
 	-- Pas codés (Ready = false) : voir l'en-tête de MonetizationService.

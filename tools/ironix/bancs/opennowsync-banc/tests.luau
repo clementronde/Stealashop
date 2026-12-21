@@ -76,7 +76,9 @@ local M_DEV, F_DEV = world(DEV_GAME, features({ { "\tDevPublishedPurchases = fal
 local function expectedPrice(remaining)
 	if remaining <= 10 then return nil end
 	if remaining <= 60 then return 19 end
-	return 39
+	if remaining <= 180 then return 39 end
+	if remaining <= 480 then return 59 end -- Cantin 21/12 : paliers 3 et 4 de nouveau vendus
+	return 99
 end
 local function priceOf(tier) return if tier then tier.Price else nil end
 
@@ -152,7 +154,7 @@ for _, factor in { 1, 0.5 } do
 	local unlockAt = 1000 + 400 * factor
 	for r10 = 110, 2000 do
 		local r = r10 / 10
-		local nearSwitch = (r > 60 and r <= 61) or (r > 10 and r <= 11)
+		local nearSwitch = (r > 60 and r <= 61) or (r > 180 and r <= 181) or (r > 10 and r <= 11)
 		if not nearSwitch then
 			local shown, opened = scenario(M_ON, unlockAt, unlockAt - r, 0, 0)
 			exact += 1
@@ -165,8 +167,13 @@ for _, factor in { 1, 0.5 } do
 end
 check(exact > 3000 and bad == 0, `affiché = ouvert = attendu hors marge ({exact} cas, {bad} écarts)`)
 -- Dans la marge (60 s < r ≤ 61 s) : le palier ouvert est le moins cher (19), jamais 39 ; l'étiquette (39) passe à 19 à 60 s.
+-- Cantin 21/12 : aucun antivol ne dépasse ce que retire le dernier palier (sinon 99 R$ payés sans déverrouiller).
 check(priceOf(M_ON.LockedSkipTierOffered(60.5)) == 19 and priceOf(M_ON.LockedSkipTierOffered(61.5)) == 39, "marge : 60,5 s → 19 R$, 61,5 s → 39 R$")
 -- Sous le minimum : rien de proposé, ni affiché ni ouvert (la marge ne fait pas tomber sous MinRemaining une offre existante).
+for _, e in { { 181.5, 59 }, { 480, 59 }, { 481.5, 99 }, { 960, 99 }, { 1440, 99 } } do -- Légendaire, Mythique, Secret, Divin
+	local tier = M_ON.LockedSkipTierOffered(e[1])
+	check(priceOf(tier) == e[2] and tier.Skip >= e[1], `antivol long : {e[1]} s → {e[2]} R$, et tout est déverrouillé (retire {tier and tier.Skip} s)`)
+end
 check(M_ON.LockedSkipTierOffered(10) == nil and priceOf(M_ON.LockedSkipTierOffered(10.5)) == 19, "minimum : 10 s rien, 10,5 s → 19 R$")
 
 -- Coupé = comme avant : LockedSkipTierOffered = LockedSkipTier partout.

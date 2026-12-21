@@ -151,15 +151,17 @@ local ShelfOpen = {
 	},
 
 	-- L-112 (Cantin) : durée de l'antivol en base, par rareté (Id de Config/Rarities) ; volable pendant ce temps.
+	-- Cantin 21/12 : bien plus long (avant 5, 10, 20, 30, 60, 90, 120 et 180 s). L'objet du tuto garde ses 5 s
+	-- (Config/Tutorial.AntiTheftDelay). La plus longue doit rester couverte par le dernier palier d'Open Now (Config/Monetization).
 	AntiTheft = {
-		Common = 5,
-		Uncommon = 10,
-		Rare = 20,
-		Epic = 30,
-		Legendary = 60,
-		Mythic = 90,
-		Secret = 120,
-		Divine = 180,
+		Common = 10,
+		Uncommon = 20,
+		Rare = 45,
+		Epic = 3 * 60,
+		Legendary = 6 * 60,
+		Mythic = 10 * 60,
+		Secret = 16 * 60,
+		Divine = 24 * 60,
 	} :: { [string]: number },
 
 	-- a486 (Cantin, 25/11 ; note d'a479, section 5 : règle « R2, sans plafond ») : modèle de chance allumé par
