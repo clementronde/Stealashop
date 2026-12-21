@@ -1631,6 +1631,35 @@ local function glintsHide(): boolean
 		or (FeaturesCfg.WindowGlintsHideDev == true and ProductIdsCfg.IsDev == true)
 end
 
+-- Cantin 21/12 (Features.WindowGlassUnstick, ou …Dev dans le jeu DEV) : au repos, une vitre n'a aucun masque local ; un
+-- masque présent quand on la creuse est celui d'un effet passager (UI/LocalHide, plan de capture), jamais à remettre.
+local LocalHide: any = (function(): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("LocalHide") else nil
+	return if module and module:IsA("ModuleScript") then (require :: any)(module) else nil
+end)()
+
+local function glassUnstick(): boolean
+	return FeaturesCfg.WindowGlassUnstick == true
+		or (FeaturesCfg.WindowGlassUnstickDev == true and ProductIdsCfg.IsDev == true)
+end
+
+-- Vitrine refaite : un masque local que plus aucun effet ne tient est retiré.
+local function unstickGlass(windowId: string)
+	local api = windowApi
+	local window = if api then api.GetWindow(windowId) else nil
+	if window == nil or not glassUnstick() then
+		return
+	end
+	local parts = window:GetDescendants()
+	table.insert(parts, window)
+	for _, part in parts do
+		if part:IsA("BasePart") and part.LocalTransparencyModifier > 0 and (LocalHide == nil or LocalHide.Holders(part) == 0) then
+			part.LocalTransparencyModifier = 0
+		end
+	end
+end
+
 -- Vitre remise à neuf (casse, reconstruction, sortie du streaming) : le verre creusé disparaît tout
 -- de suite et la vraie vitre revient. Les éclats déjà en vol finissent leur course.
 local function resetCarve(windowId: string)
@@ -1737,13 +1766,14 @@ local function carveState(windowId: string): CarveState?
 	local hidden: { Hidden } = {}
 	local glints: { HiddenGlint } = {}
 	local hideGlints = glintsHide()
+	local unstick = glassUnstick()
 	for _, part in parts do
-		table.insert(hidden, { Part = part, Modifier = part.LocalTransparencyModifier })
+		table.insert(hidden, { Part = part, Modifier = if unstick then 0 else part.LocalTransparencyModifier })
 		part.LocalTransparencyModifier = 1
 		if hideGlints then
 			for _, child in part:GetChildren() do
 				if child.Name == Config.GlintsDecal and child:IsA("Decal") then
-					table.insert(glints, { Decal = child, Modifier = child.LocalTransparencyModifier })
+					table.insert(glints, { Decal = child, Modifier = if unstick then 0 else child.LocalTransparencyModifier })
 					child.LocalTransparencyModifier = 1
 				end
 			end
@@ -2517,6 +2547,7 @@ local function onRebuilt(windowId: string)
 	brokenWindows[windowId] = nil
 	preCut[windowId] = nil -- Cantin 08/12 (passe son)
 	resetCarve(windowId)
+	unstickGlass(windowId) -- Cantin 21/12
 	stopWindowGroups(windowId)
 end
 
