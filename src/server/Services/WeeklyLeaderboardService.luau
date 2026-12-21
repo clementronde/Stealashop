@@ -352,7 +352,7 @@ local function watchDefenses()
 		local ok, result = pcall(require, module :: any)
 		return if ok and type(result) == "table" then result else nil
 	end
-	local bat = sibling(script.Parent, "BatService")
+	local bat: any = sibling(script.Parent, "BatService")
 	if bat ~= nil and type(bat.OnHit) == "function" then
 		bat.OnHit(function(hitter: Player, target: Player, usage: string)
 			if Weekly.Defense.HitUsages[usage] then
