@@ -1702,7 +1702,7 @@ local function safeReset(call: Call): (boolean, string)
 		return false, "Profile not loaded."
 	end
 	resetBusy[target] = true
-	local ok, done, message = pcall(function(): (boolean, string)
+	local function prepare(): (boolean, string)
 		local fresh: any = nil
 		local restored = (data :: any).ResetBackup
 		if restore then
@@ -1726,7 +1726,8 @@ local function safeReset(call: Call): (boolean, string)
 		end
 		pendingSafe[target] = { fresh = fresh, backup = backup }
 		return true, string.format(if restore then texts.RestoreDone else texts.ResetDone, name, if restore then restored else backup)
-	end)
+	end
+	local ok, done, message = pcall(prepare :: any) -- :: any : sinon l'ancien solveur croit que pcall ne renvoie qu'une valeur
 	if not ok or not done then
 		resetBusy[target] = nil
 		if not ok then
