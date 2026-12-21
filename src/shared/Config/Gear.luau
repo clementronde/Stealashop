@@ -1,0 +1,77 @@
+--!strict
+-- Équipements « à la Brainrot » (liste de Cantin du 21/12 : vitesse ×1,5, ressorts, invisibilité, main qui gifle, piège,
+-- taser, menottes, lasso ; le grappin a été retiré le même jour). Lu par GearService (serveur, décide tout) et GearController
+-- (client, panneau gris V0). Interrupteurs Features.Gear / GearDev, coupés tous les deux tant que Cantin n'a pas fixé les
+-- prix et que Clément n'a pas livré les modèles : aucun outil donné, aucun panneau, remotes ignorés.
+--
+-- Donnés par Cantin : la liste et les deux « × 1,5 ». TOUT LE RESTE EST V0, à valider par lui (durées, recharges, portées,
+-- prix, textes anglais). Prix en argent du jeu ; un équipement acheté est gardé (renaissance comprise). Unités : s, studs.
+--
+-- Règles communes (GearService) : jamais pendant un tuto (joueur ou cible), jamais sur un débutant protégé, cible choisie par
+-- le serveur avec les règles de la batte (BatService), pas d'équipement tenu en main pendant un portage (comme la batte).
+
+local DeepFreeze = require(script.Parent.DeepFreeze)
+
+export type GearId = "Speed"
+
+export type Gear = {
+	Id: GearId,
+	DisplayName: string,
+	Price: number, -- $ du jeu
+	Cooldown: number, -- s entre deux usages réussis
+	-- true : outil tenu en main (Tool gris au nom de Model tant que Clément n'a pas livré), on tape l'écran pour s'en servir.
+	-- false : effet sur soi, lancé par son bouton, permis pendant un portage quand l'effet a un sens.
+	Hand: boolean,
+	Model: string, -- ReplicatedStorage/Assets/Tools
+	Color: Color3, -- bloc de repli
+	Duration: number?, -- s d'effet
+	Multiplier: number?, -- vitesse ou hauteur de saut
+}
+
+local List: { Gear } = {
+	{
+		-- × 1,5 sur la marche (StatsService : plafond du jeu, étourdissement et antitriche suivent). Sans effet avec un objet volé
+		-- à un joueur (vitesse fixe) : refusé alors, sans consommer la recharge.
+		-- Face au vigile de jour (loi de poursuite V3, banc equipements) : l'avance gagnée fond après l'effet, l'écart d'avant revient.
+		Id = "Speed",
+		DisplayName = "Speed Soda",
+		Price = 25_000,
+		Cooldown = 30,
+		Hand = false,
+		Model = "TOOL_Speed",
+		Color = Color3.fromRGB(90, 200, 255),
+		Duration = 5,
+		Multiplier = 1.5, -- Cantin
+	},
+}
+
+local ById: { [string]: Gear } = {}
+for _, gear in List do
+	ById[gear.Id] = gear
+end
+
+local Gear = {
+	List = List,
+	ById = ById,
+	MissCooldown = 1, -- s : coup dans le vide, la recharge entière n'est pas perdue
+	ToolAttribute = "GearId", -- Tool donné par GearService
+	OwnedAttribute = "GearOwned", -- Player : Id possédés, séparés par des virgules (absent : profil pas chargé, ou coupé)
+	ReadyAttribute = "GearReady_%s", -- Player : heure serveur où l'équipement est de nouveau prêt
+	EffectAttribute = "GearEffect", -- Player immobilisé : Id de l'équipement (pour l'animation à venir)
+	-- Textes (V0, anglais, L-036).
+	Messages = {
+		Bought = "%s unlocked!",
+		NotEnoughCash = "You need %s for the %s.",
+		HandsFull = "You can't use this while carrying an item.",
+		NoSpeedStolen = "A stolen item is too heavy to speed up!",
+	},
+	-- Allumé ? (Shared/LiveFeatures.On : Gear partout, GearDev dans le jeu DEV et TEST)
+	On = function(): boolean
+		local ok, on = pcall(function(): any
+			return (require(script.Parent.Parent.LiveFeatures) :: any).On("Gear")
+		end)
+		return ok and on == true
+	end,
+}
+
+return DeepFreeze(Gear)

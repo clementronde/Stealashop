@@ -1,0 +1,317 @@
+--!strict
+-- GearService (Cantin, 21/12 : équipements « à la Brainrot » ; Features.Gear / GearDev ; valeurs et textes : Config/Gear).
+-- Coupé : Init et Start ne font rien (aucun outil, attribut, écouteur ni boucle ; les deux remotes n'ont pas d'écouteur).
+--
+-- Le client ne donne qu'un Id. Le serveur décide de tout :
+--   BuyGear(gearId)   allumé, hors tuto, Id connu, pas déjà possédé, assez d'argent (DataService.SpendCash) ; l'Id entre dans le
+--                     champ facultatif Gear du profil (gardé à la renaissance) et l'outil est donné tout de suite ;
+--   UseGear(gearId)   possédé, rechargé, vivant, hors tuto, ni étourdi, ni au sol, ni projeté, ni immobilisé, ni en ouverture
+--                     de colis, déplacement validé par l'anti-triche ; équipement tenu en main (Hand) : le bon outil en main et
+--                     rien de porté. Un usage réussi lance Cooldown, un coup dans le vide MissCooldown.
+--
+-- Attributs du Player : Config/Gear (OwnedAttribute, ReadyAttribute, EffectAttribute), pour l'affichage seulement.
+-- Effets retirés à la réapparition et au départ.
+--
+-- API (serveur) : GearService.Buy(player, id) -> boolean ; GearService.Use(player, id) -> (boolean, string)  (raison, pour les
+-- bancs et la sortie) ; GearService.Owns(player, id) -> boolean
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage.Shared
+local Format = require(Shared.Format)
+local Gear = require(Shared.Config.Gear)
+local Net = require(Shared.Net.Net)
+
+local AntiCheatService = require(script.Parent.AntiCheatService)
+local BatService = require(script.Parent.BatService)
+local CarryService = require(script.Parent.CarryService)
+local DataService = require(script.Parent.DataService)
+local GlassThrowService = require(script.Parent.GlassThrowService)
+local GuardService = require(script.Parent.GuardService)
+local StatsService = require(script.Parent.StatsService)
+local TutorialService = require(script.Parent.TutorialService)
+
+type GearDef = Gear.Gear
+-- Un usage : true (Cooldown), ou false et la raison ; « miss » : MissCooldown.
+type Handler = (player: Player, root: BasePart, humanoid: Humanoid, gear: GearDef) -> (boolean, string)
+
+local SPEED_KEY = "GearSpeed" -- StatsService.SetSpeedModifier
+local MISS = "miss"
+local HANDLE_SIZE = Vector3.new(0.8, 0.8, 1.6) -- bloc de repli, V0
+
+local GearService = {}
+
+local readyAt: { [Player]: { [string]: number } } = {} -- os.clock()
+local speedTokens: { [Player]: number } = {}
+local HANDLERS: { [string]: Handler } = {}
+
+local function log(message: string)
+	if RunService:IsStudio() then
+		print(`[GearService] {message}`)
+	end
+end
+
+local function notify(player: Player, message: string, kind: string)
+	Net.Server.Notify:Fire(player, message, kind)
+end
+
+local function bodyOf(player: Player): (BasePart?, Humanoid?)
+	local character = player.Character
+	if character == nil or not character:IsDescendantOf(Workspace) then
+		return nil, nil
+	end
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local root = character:FindFirstChild("HumanoidRootPart")
+	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
+		return nil, nil
+	end
+	return root :: BasePart, humanoid
+end
+
+-- Possession et outils ------------------------------------------------------------------------------
+
+-- Les Id possédés et encore connus (champ du profil absent ou abîmé : aucun). nil : profil pas chargé.
+local function ownedOf(player: Player): { string }?
+	local data = DataService.Get(player)
+	if data == nil then
+		return nil
+	end
+	local out: { string } = {}
+	local stored: any = data.Gear
+	if type(stored) == "table" then
+		for _, id in stored do
+			if type(id) == "string" and Gear.ById[id] ~= nil and table.find(out, id) == nil then
+				table.insert(out, id)
+			end
+		end
+	end
+	return out
+end
+
+function GearService.Owns(player: Player, id: string): boolean
+	local owned = ownedOf(player)
+	return owned ~= nil and table.find(owned, id) ~= nil
+end
+
+-- Le Tool d'un équipement tenu en main : modèle de Clément (Assets/Tools/<Model>, vidé de tout script), sinon un bloc gris.
+local function buildTool(gear: GearDef): Tool
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild("Tools") else nil
+	local asset = if folder then folder:FindFirstChild(gear.Model) else nil
+	local tool = Instance.new("Tool")
+	local handle: BasePart? = nil
+	if asset ~= nil then
+		for _, child in asset:Clone():GetChildren() do
+			child.Parent = tool
+		end
+		for _, item in tool:GetDescendants() do
+			if item:IsA("LuaSourceContainer") then
+				item:Destroy()
+			elseif item:IsA("BasePart") then
+				local part = item :: BasePart
+				part.Anchored = false
+				part.CanCollide = false
+				part.Massless = true
+			end
+		end
+		local found = tool:FindFirstChild("Handle")
+		handle = if found and found:IsA("BasePart") then found else nil
+	end
+	if handle == nil then
+		local part = Instance.new("Part")
+		part.Name = "Handle"
+		part.Size = HANDLE_SIZE
+		part.Color = gear.Color
+		part.Material = Enum.Material.SmoothPlastic
+		part.CanCollide = false
+		part.Massless = true
+		part.Parent = tool
+	end
+	tool.Name = gear.Model
+	tool.ToolTip = gear.DisplayName
+	tool.RequiresHandle = true
+	tool.CanBeDropped = false
+	tool:SetAttribute(Gear.ToolAttribute, gear.Id)
+	return tool
+end
+
+local function holds(container: Instance?, id: string): boolean
+	if container ~= nil then
+		for _, child in container:GetChildren() do
+			if child:IsA("Tool") and child:GetAttribute(Gear.ToolAttribute) == id then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Publie ce qu'il possède et lui donne les outils qui manquent (achat, profil chargé, nouveau Backpack).
+local function sync(player: Player)
+	local owned = ownedOf(player)
+	if owned == nil or player.Parent ~= Players then
+		return
+	end
+	player:SetAttribute(Gear.OwnedAttribute, table.concat(owned, ","))
+	local backpack = player:FindFirstChildOfClass("Backpack")
+	if backpack == nil then
+		return
+	end
+	for _, id in owned do
+		local gear = Gear.ById[id]
+		if gear.Hand and not holds(backpack, id) and not holds(player.Character, id) then
+			buildTool(gear).Parent = backpack
+		end
+	end
+end
+
+function GearService.Buy(player: Player, id: string): boolean
+	local gear = Gear.ById[id]
+	local owned = ownedOf(player)
+	if not Gear.On() or gear == nil or owned == nil or table.find(owned, id) ~= nil or TutorialService.IsActive(player) then
+		return false
+	end
+	if not DataService.SpendCash(player, gear.Price) then
+		notify(player, string.format(Gear.Messages.NotEnoughCash, Format.money(gear.Price), gear.DisplayName), "Warning")
+		return false
+	end
+	table.insert(owned, id)
+	local data: any = DataService.Get(player) -- chargé : SpendCash vient de réussir, sans yield
+	data.Gear = owned
+	sync(player)
+	notify(player, string.format(Gear.Messages.Bought, gear.DisplayName), "Info")
+	log(`{player.Name} : {id} acheté {Format.money(gear.Price)}`)
+	return true
+end
+
+-- Équipements sur soi ----------------------------------------------------------------------------------
+
+local function clearSpeed(player: Player)
+	speedTokens[player] = nil
+	StatsService.SetSpeedModifier(player, SPEED_KEY, nil)
+end
+
+function HANDLERS.Speed(player: Player, _root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
+	local payload = CarryService.GetPayload(player)
+	if payload ~= nil and payload.Kind == "PlayerItem" then
+		notify(player, Gear.Messages.NoSpeedStolen, "Warning")
+		return false, "objet volé à un joueur : vitesse fixe"
+	end
+	local token = (speedTokens[player] or 0) + 1
+	speedTokens[player] = token
+	StatsService.SetSpeedModifier(player, SPEED_KEY, gear.Multiplier)
+	task.delay(gear.Duration, function()
+		if speedTokens[player] == token then
+			clearSpeed(player)
+		end
+	end)
+	return true, "vitesse"
+end
+
+-- Usage ----------------------------------------------------------------------------------------------
+
+-- Pourquoi `player` ne peut rien utiliser maintenant (nil : il peut).
+local function blocked(player: Player): string?
+	if TutorialService.IsActive(player) then
+		return "tuto"
+	elseif player:GetAttribute("RevealProtected") == true then
+		return "ouverture d'un colis"
+	elseif BatService.IsStunned(player) or BatService.IsRagdolled(player) then
+		return "étourdi par la batte"
+	elseif GuardService.IsStunned(player) then
+		return "attrapé"
+	elseif GlassThrowService.IsThrown(player) then
+		return "projeté"
+	elseif player:GetAttribute(Gear.EffectAttribute) ~= nil then
+		return "immobilisé"
+	end
+	return nil
+end
+
+function GearService.Use(player: Player, id: string): (boolean, string)
+	local gear = Gear.ById[id]
+	if not Gear.On() or gear == nil or not GearService.Owns(player, id) then
+		return false, "coupé, inconnu ou pas possédé"
+	end
+	local ready = readyAt[player]
+	if ready == nil then
+		ready = {}
+		readyAt[player] = ready
+	end
+	local now = os.clock()
+	if now < (ready[id] or -math.huge) then
+		return false, "recharge"
+	end
+	local root, humanoid = bodyOf(player)
+	if root == nil or humanoid == nil then
+		return false, "pas de personnage vivant"
+	end
+	local reason = blocked(player)
+	if reason ~= nil then
+		return false, reason
+	end
+	if gear.Hand then
+		if CarryService.IsCarrying(player) then
+			notify(player, Gear.Messages.HandsFull, "Warning")
+			return false, "porte quelque chose"
+		elseif not holds(player.Character, id) then
+			return false, "pas en main"
+		end
+	end
+	if not AntiCheatService.Verify(player) then
+		return false, "déplacement sanctionné"
+	end
+	local used, detail = HANDLERS[id](player, root, humanoid, gear)
+	local wait = if used then gear.Cooldown elseif detail == MISS then Gear.MissCooldown else nil
+	if wait ~= nil then
+		ready[id] = now + wait
+		player:SetAttribute(string.format(Gear.ReadyAttribute, id), Workspace:GetServerTimeNow() + wait)
+	end
+	log(`{player.Name} : {id} {if used then "utilisé" else "sans effet"} ({detail})`)
+	return used, detail
+end
+
+-- Démarrage ---------------------------------------------------------------------------------------------
+
+local function clearEffects(player: Player)
+	clearSpeed(player)
+end
+
+local function onPlayerAdded(player: Player)
+	player.CharacterAdded:Connect(function()
+		clearEffects(player)
+	end)
+	-- Le Backpack est refait à chaque apparition : outils redonnés après elle (defer, comme ToolService).
+	player.ChildAdded:Connect(function(child: Instance)
+		if child:IsA("Backpack") then
+			task.defer(sync, player)
+		end
+	end)
+	sync(player)
+end
+
+function GearService.Init()
+	if not Gear.On() then
+		return
+	end
+	Net.Server.UseGear:Connect(function(player: Player, id: string)
+		GearService.Use(player, id)
+	end)
+	Net.Server.BuyGear:Connect(function(player: Player, id: string)
+		GearService.Buy(player, id)
+	end)
+	DataService.OnProfileLoaded(sync)
+	Players.PlayerAdded:Connect(onPlayerAdded)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		clearEffects(player)
+		readyAt[player] = nil
+	end)
+	for _, player in Players:GetPlayers() do
+		onPlayerAdded(player)
+	end
+end
+
+return GearService

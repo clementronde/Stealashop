@@ -306,6 +306,7 @@ export type Data = {
 	Settings: Settings?, -- réglages du joueur (L-095 point 2 ; SettingsService, Config/Settings). Champ
 	-- facultatif, sans changement de version : absent = réglages par défaut ; un champ invalide reprend
 	-- sa valeur par défaut au chargement (Settings.Sanitize).
+	Gear: { string }?, -- Cantin 21/12 : Id des équipements achetés (GearService, Config/Gear) ; facultatif, sans changement de version
 	Hotbar: { string }?, -- vague 25 : disposition de la barre du bas UI_Hotbar choisie par le joueur
 	-- (HotbarService, Shared/HotbarLayout) : 6 identifiants dans l'ordre des cases, "Tool", "Bat", uid
 	-- d'un colis ou d'un objet, "" pour une case vide (jamais de trou). Champ facultatif, sans changement de

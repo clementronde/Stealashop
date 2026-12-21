@@ -4890,6 +4890,11 @@ local Features = {
 	-- (LockpickController, Shared/Lockpick.SnapOn, Reveal/OpenPick). false = exactement comme avant.
 	LockpickSnap = true,
 	LockpickSnapDev = true,
+	-- Cantin 21/12 : équipements « à la Brainrot » (Config/Gear, GearService, GearController). Coupés PARTOUT, jeu DEV compris
+	-- (exception demandée) : rien ne s'allume avant les prix de Cantin et les modèles de Clément. false = aucun outil, aucun
+	-- panneau, remotes UseGear et BuyGear sans écouteur. Lu au démarrage du serveur et du client.
+	Gear = false,
+	GearDev = false,
 }
 
 export type Features = typeof(Features)
