@@ -747,7 +747,7 @@ local Tutorial = {
 			SelectSlot = { Keyboard = "PRESS {key}", Touch = "TAP YOUR ITEM", Gamepad = "PRESS {key}" },
 			SelectFists = { Keyboard = "PRESS {key}", Touch = "TAP YOUR FISTS", Gamepad = "PRESS {key}" },
 			PlaceFloor = { Keyboard = "CLICK THE FLOOR", Touch = "TAP THE FLOOR", Gamepad = "PRESS {key}" },
-			OpenBag = { Keyboard = "CLICK THE BAG", Touch = "TAP THE BAG" },
+			OpenBag = { Keyboard = "CLICK THE BAG", Touch = "TAP THE BAG", Gamepad = "PRESS SELECT, THEN THE BAG" }, -- 21/12 : manette (Select entre dans les boutons du HUD)
 		} :: { [string]: { [string]: string } },
 	},
 

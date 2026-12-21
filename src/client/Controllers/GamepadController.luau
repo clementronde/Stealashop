@@ -297,6 +297,23 @@ function GamepadController.GetState(): { Active: boolean, Menu: string?, Selecte
 	}
 end
 
+-- Cantin 21/12 (joueurs console) : sur console, Roblox demande de cacher la fenêtre de chat (console-guidelines, « No chat
+-- window »). Seulement sur console (IsTenFootInterface) : un PC avec une manette garde son chat. Même interrupteur que le
+-- reste de la manette (GamepadSupport). Renvoie vrai si le chat a été caché.
+function GamepadController.HideConsoleChat(): boolean
+	if not Gamepad.SupportOn() or GuiService == nil or GuiService:IsTenFootInterface() ~= true then
+		return false
+	end
+	local chat = game:GetService("TextChatService")
+	for _, className in { "ChatWindowConfiguration", "ChatInputBarConfiguration" } do
+		local found = chat:FindFirstChildOfClass(className)
+		if found then
+			(found :: any).Enabled = false
+		end
+	end
+	return true
+end
+
 function GamepadController.Start()
 	local wanted = Gamepad.Config()
 	if wanted == nil then
@@ -312,6 +329,10 @@ function GamepadController.Start()
 		return
 	end
 	settings = wanted
+	local chatOk, chatMessage = pcall(GamepadController.HideConsoleChat)
+	if not chatOk then
+		warn(`[Gamepad] chat de la console non caché : {chatMessage}`)
+	end
 	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
 		local ok, message = pcall(onPadInput, input, processed)
 		if not ok then

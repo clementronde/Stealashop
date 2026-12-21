@@ -11,7 +11,7 @@ ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
 LUAU="$HOME/.rokit/bin/luau.exe"
 OUT="$(mktemp -d)/manette1812.luau"
-FILES="shared/Config/DeepFreeze.luau shared/Config/Gamepad.luau shared/Config/Features.luau shared/Config/Lockpick.luau shared/Gamepad.luau shared/Contract/Find.luau client/Controllers/GamepadController.luau client/Controllers/UI/LockpickSkin.luau client/Controllers/UI/Motion.luau client/Controllers/RewardsController.luau client/Controllers/LockpickController.luau client/Controllers/StarterPackOfferController.luau client/Controllers/PollController.luau shared/Config/Monetization.luau shared/Config/Boosts.luau"
+FILES="shared/Config/Tutorial.luau shared/Config/DeepFreeze.luau shared/Config/Gamepad.luau shared/Config/Features.luau shared/Config/Lockpick.luau shared/Gamepad.luau shared/Contract/Find.luau client/Controllers/GamepadController.luau client/Controllers/UI/LockpickSkin.luau client/Controllers/UI/Motion.luau client/Controllers/RewardsController.luau client/Controllers/LockpickController.luau client/Controllers/StarterPackOfferController.luau client/Controllers/PollController.luau shared/Config/Monetization.luau shared/Config/Boosts.luau"
 for f in $FILES; do
 	if [ ! -f "$ROOT/src/$f" ]; then
 		echo "banc manette1812 : $f absent : 0 vérification(s), 1 échec(s)"

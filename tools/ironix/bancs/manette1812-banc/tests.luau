@@ -228,7 +228,11 @@ end
 function UserInputService.GetStringForKeyCode(_self: any, key: any): string
 	return key.Name -- comme une manette Xbox : « ButtonX » → KeyText « X »
 end
-local GuiService: any = { SelectedObject = nil }
+local tenFoot = false -- 21/12 : console (GuiService:IsTenFootInterface)
+local GuiService: any = { SelectedObject = nil, IsTenFootInterface = function(_self: any): boolean
+	return tenFoot
+end }
+local chatParts: { [string]: any } = { ChatWindowConfiguration = { Enabled = true }, ChatInputBarConfiguration = { Enabled = true } }
 local bindings: { [string]: any } = {}
 local ContextActionService = {
 	BindActionAtPriority = function(_self: any, name: string, fn: any, _touch: boolean, _priority: number, ...: any)
@@ -259,6 +263,9 @@ local services: { [string]: any } = {
 	end },
 	GuiService = GuiService,
 	ContextActionService = ContextActionService,
+	TextChatService = { FindFirstChildOfClass = function(_self: any, className: string): any
+		return chatParts[className]
+	end },
 }
 local game = { GetService = function(_self: any, name: string): any
 	return assert(services[name], "service " .. name)
@@ -638,5 +645,23 @@ check(has("client/Controllers/UI/Motion.luau", "function Motion.HasCloser(gui: S
 check(has("client/Controllers/RewardsController.luau", "Gamepad.Clickable(element :: GuiObject, handler)"), "RewardsController : onglets cadres passés à Gamepad.Clickable")
 check(has("client/Controllers/LockpickController.luau", "Skin.PadText else nil"), "LockpickController : version grise « PRESS X » à la manette")
 check(has("client/Controllers/LockpickController.luau", "Enum.KeyCode.E, Enum.KeyCode.ButtonX"), "crochetage : ButtonX lié (le texte dit le bon bouton)")
+
+-- 9. Console (21/12) : chat caché sur console seulement ; consigne du sac à la manette
+local function chatShown(): boolean
+	return chatParts.ChatWindowConfiguration.Enabled and chatParts.ChatInputBarConfiguration.Enabled
+end
+liveOn.GamepadSupport = true
+tenFoot = false
+check(Pad.HideConsoleChat() == false and chatShown(), "PC avec une manette : le chat reste")
+liveOn.GamepadSupport = false
+tenFoot = true
+check(Pad.HideConsoleChat() == false and chatShown(), "coupé, sur console : le chat reste, comme avant")
+liveOn.GamepadSupport = true
+check(Pad.HideConsoleChat() == true and chatParts.ChatWindowConfiguration.Enabled == false and chatParts.ChatInputBarConfiguration.Enabled == false, "console : fenêtre et barre du chat cachées")
+chatParts.ChatWindowConfiguration = nil
+check(pcall(Pad.HideConsoleChat), "console sans ChatWindowConfiguration : aucune erreur")
+tenFoot = false
+check(has("client/Controllers/GamepadController.luau", "pcall(GamepadController.HideConsoleChat)"), "GamepadController.Start cache le chat de la console")
+check(has("shared/Config/Tutorial.luau", 'Gamepad = "PRESS SELECT, THEN THE BAG"'), "tuto : consigne du sac à la manette")
 
 print(`banc manette1812 : {checks} vérification(s), {fails} échec(s)`)
