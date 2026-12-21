@@ -42,6 +42,17 @@ export type Click = { Id: string, DisplayName: string }
 export type Toggle = { Row: string, Key: string, Attribute: string, Default: boolean }
 export type HudSize = { Id: string, DisplayName: string, Scale: number }
 
+-- Cantin 21/12 (Features.SettingsOthersRemoved / …Dev, éteint) : la rangée OthersFxRow retirée. Modules absents (bancs à
+-- liste de modules fixe) : comme avant.
+local OTHERS_REMOVED: boolean = (function(): boolean
+	local ok, on = pcall(function(): boolean
+		local features = (require :: any)(script.Parent.Features)
+		return features.SettingsOthersRemoved == true
+			or (features.SettingsOthersRemovedDev == true and (require :: any)(script.Parent.ProductIds).IsDev == true)
+	end)
+	return ok and on == true
+end)()
+
 local Settings = {
 	-- Attributs du Player, posés par SettingsService (chargement, sauvegarde acceptée) et par
 	-- SettingsController (aussitôt, côté client).
@@ -92,6 +103,8 @@ local Settings = {
 		{ Row = "FovRow", Key = "Fov", Attribute = "FovFx", Default = true }, -- zoom de caméra en poursuite
 		{ Row = "FlashRow", Key = "Flash", Attribute = "FlashFx", Default = true }, -- éclair d'écran à la casse
 	} :: { Toggle },
+	-- Rangées retirées : cachées par SettingsController, valeur sauvegardée gardée mais ignorée (Flag : leur Default).
+	RemovedRows = (if OTHERS_REMOVED then { OthersFxRow = true } else {}) :: { [string]: boolean },
 	-- HUD SIZE (HudSizeRow : PrevButton, NextButton, ChoiceLabel, comme ClickRow) : un UIScale HudScaleName posé par
 	-- le code dans chaque bloc HudParts de UI_HUD (mis à l'échelle autour de son AnchorPoint ; un bloc qui a déjà un
 	-- UIScale est laissé). Noms de la maquette (L-432 : SMALL / NORMAL / LARGE) ; échelles V0, absentes du doc.
@@ -174,6 +187,9 @@ end
 function Settings.Flag(player: Instance?, key: string): boolean
 	for _, toggle in Settings.Toggles do
 		if toggle.Key == key then
+			if Settings.RemovedRows[toggle.Row] then
+				return toggle.Default
+			end
 			local value = if player then player:GetAttribute(toggle.Attribute) else nil
 			return if type(value) == "boolean" then value else toggle.Default
 		end

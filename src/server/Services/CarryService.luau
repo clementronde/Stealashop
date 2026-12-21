@@ -262,6 +262,7 @@ type Carry = {
 	visual: Visual,
 	connections: { RBXScriptConnection },
 	slot: Folder?, -- CarryVisualOutside : Workspace/CarryVisuals/<UserId>, détruit à la fin du portage
+	unload: (() -> ())?, -- Cantin 21/12 (CarryWeightPhysics) : remet la vitesse et le saut d'avant (applyLoad)
 }
 
 type Drop = {
@@ -362,6 +363,36 @@ local function applySpeed(player: Player, payload: Payload)
 		StatsService.SetFixedSpeed(player, Balance.Carry.StolenItemWalkSpeed, STOLEN_SAFE_ZONE_SPEED)
 	else
 		StatsService.SetSpeedModifier(player, SPEED_KEY, Balance.Carry.NPCBoxSpeedMultiplier)
+	end
+end
+
+-- Cantin 21/12 (Features.CarryWeightPhysics, lu à chaque prise ; éteint : rien n'est touché) : le poids porté réduit la
+-- vitesse (StatsService.SetCarryLoad, plancher = la base du vigile de la zone du magasin) et la hauteur de saut du
+-- Humanoid. Renvoie ce qu'il faut remettre à la fin du portage (nil : rien). À appeler après applySpeed.
+local function applyLoad(player: Player, humanoid: Humanoid, payload: Payload): (() -> ())?
+	if not okOutsideLive or type(outsideLive) ~= "table" or outsideLive.On("CarryWeightPhysics") ~= true then
+		return nil
+	end
+	local mutation: any = payload.Mutation
+	local kg = ItemWeight.Effective(payload.Weight, if type(mutation) == "table" then mutation.Size else nil)
+	local speed, jump = ItemWeight.CarryFactors(kg)
+	local zone = if payload.Kind == "NPCItem" then Zones[payload.Zone] else nil
+	StatsService.SetCarryLoad(player, speed, if zone then zone.PanelCarrySpeed * WeightConfig.CarryPhysics.ChaseFloor else 0)
+	-- JumpPower est une vitesse : la hauteur suit son carré.
+	local usesPower = humanoid.UseJumpPower
+	local before = if usesPower then humanoid.JumpPower else humanoid.JumpHeight
+	if usesPower then
+		humanoid.JumpPower = before * math.sqrt(jump)
+	else
+		humanoid.JumpHeight = before * jump
+	end
+	return function()
+		if usesPower then
+			humanoid.JumpPower = before
+		else
+			humanoid.JumpHeight = before
+		end
+		StatsService.SetCarryLoad(player, nil)
 	end
 end
 
@@ -845,6 +876,9 @@ local function finish(player: Player, result: EndResult, reason: string): Payloa
 	else
 		StatsService.SetSpeedModifier(player, SPEED_KEY, nil)
 	end
+	if carry.unload then
+		carry.unload() -- Cantin 21/12 (CarryWeightPhysics) : vitesse et saut d'avant
+	end
 	if IS_STUDIO then
 		print(`[CarryService] {player.Name} : fin du portage, {result} ({reason})`)
 	end
@@ -919,6 +953,7 @@ function CarryService.StartCarry(player: Player, payload: Payload): boolean
 	held[keyOf(payload)] = true
 	player:SetAttribute(CARRYING_ATTRIBUTE, payload.Rarity)
 	applySpeed(player, payload)
+	carry.unload = applyLoad(player, humanoid, payload)
 	humanoid:UnequipTools()
 
 	local connections = carry.connections

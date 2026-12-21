@@ -315,7 +315,21 @@ local Weight = {
 	-- a418, V0 (décision de Cantin 23/11, variante A2) : 4 garde à peu près les mêmes objets translucides qu'avant (≥ 86 kg,
 	-- 7,5 % des tirages à ×1 ; avant 2,5, ≥ 91 kg, 6,8 %) ; 2,5 rendrait translucides tous ceux de 20 kg et plus.
 	CarryFadeFromScale = 4,
+	-- Cantin 21/12 (Features.CarryFadeForAll) : mêmes seuil et fondu chez tous les joueurs, porté sur la tête ou tenu en main.
 	CarryFade = 0.55,
+	-- Cantin 21/12 (Features.CarryWeightPhysics, éteint) : vitesse et hauteur de saut du porteur selon le poids. ×1 jusqu'à
+	-- FromKg, puis une courbe douce (lissée aux deux bouts, en échelle logarithmique du poids) jusqu'à ToKg, puis plus rien
+	-- ne baisse (ItemWeight.CarryFactors). Toutes les valeurs sont des V0 à valider par Cantin, sauf 5 et 50 000 kg.
+	CarryPhysics = {
+		FromKg = 5, -- Cantin : « 5 kg = comme aujourd'hui »
+		ToKg = 50000, -- Cantin : l'exemple de l'objet énorme
+		MinSpeed = 0.6, -- V0 : part de la vitesse gardée à ToKg et plus
+		MinJump = 0.5, -- V0 : part de la hauteur de saut gardée à ToKg et plus
+		-- V0 : dans le couloir, un objet pris dans un magasin PNJ ne fait jamais descendre le porteur sous cette part de la
+		-- marche du porteur au panneau de la zone du magasin (Zones.PanelCarrySpeed, la vitesse de base du vigile) : qui pouvait
+		-- tenir son écart le peut encore. 0 : pas de plancher.
+		ChaseFloor = 1,
+	},
 	-- V0 : objet tenu à deux mains (AnimationController, HoldItem) à partir de ce poids (l'ancien Big = 80 kg).
 	TwoHandsFrom = 50,
 

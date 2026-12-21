@@ -17,6 +17,9 @@
 --     Le serveur fait de même et fait foi ; ici, c'est pour que l'outil ne s'affiche pas en main ;
 --   - saut : autorisé (Balance.Carry.CanJump = true, 5.6), rien à faire. Si CanJump passe à false,
 --     le saut est coupé pendant le portage ;
+--   - gros objets translucides chez tous (Cantin 21/12, Features.CarryFadeForAll) : tout objet porté sur la tête ou tenu en
+--     main par un joueur, d'échelle Weight.CarryFadeFromScale ou plus, garde au moins Weight.CarryFade de transparence
+--     locale (pièces et décalques) tant qu'il est porté ou tenu ;
 --   - colis et objets Secret, portés ou au sol (tag CarryRainbow posé par CarryService) : anime en
 --     local leur arc-en-ciel (RainbowColors de la rareté) sur les pièces Tint, la lumière du halo
 --     et le texte Rarity de l'étiquette (BB_Box ou BB_Carry). Colis Secret d'un rayon : le tag est
@@ -51,6 +54,7 @@ local RAINBOW_TAG = "CarryRainbow"
 local TINT = "Tint"
 local RARITY_LABEL = "Rarity"
 local VISUAL_NAME = "CarryVisual"
+local HELD_NAME = "HeldItem" -- Config/HeldItem.ModelName (HeldItemService)
 local CARRIED_TAG = "CarriedItem" -- CarryService CARRIED_ITEM_TAG (Contract/Tags.CodeTags)
 -- V0 proposé, absent du doc : durée d'un tour complet de l'arc-en-ciel, en secondes.
 local RAINBOW_PERIOD = 2
@@ -189,10 +193,9 @@ end
 -- a220 (L-210 point 3) : l'objet porté a la taille de son poids (CarryService, au plus CarryMaxScale). Chez le porteur seulement,
 -- un objet d'échelle Weight.CarryFadeFromScale ou plus devient translucide (Weight.CarryFade) : il cache sinon le perso et
 -- la rue derrière la caméra. Pièces et décalques encore cachés jusqu'au Grab : leur valeur à remettre devient le fondu.
-local function fadeBig(model: Instance)
-	local fade = WeightConfig.CarryFade
-	if not model:IsA("Model") or fade <= 0 then
-		return
+local function isBig(model: Instance): boolean
+	if not model:IsA("Model") or WeightConfig.CarryFade <= 0 then
+		return false
 	end
 	local ok, scale = pcall(function()
 		return (model :: Model):GetScale()
@@ -200,8 +203,22 @@ local function fadeBig(model: Instance)
 	-- a491 (L-429 point 1) : seuil compté depuis l'échelle propre du modèle livré (attribut posé par CarryService, absent = 1).
 	local okBase, base = pcall(model.GetAttribute, model, WeightConfig.BaseScaleAttribute)
 	local from = WeightConfig.CarryFadeFromScale * (if okBase and type(base) == "number" and base > 0 and base < math.huge then base else 1)
-	if not ok or type(scale) ~= "number" or scale < from then
-		return
+	return ok and type(scale) == "number" and scale >= from
+end
+
+-- Cantin 21/12 (Features.CarryFadeForAll) : tous les gros objets portés ou tenus, chez tous (fadeForAll) ; lu à chaque objet.
+-- Modules absents (bancs à liste de modules fixe) : éteint.
+local function fadeAllOn(): boolean
+	local ok, on = pcall(function(): any
+		return (require(ReplicatedStorage.Shared:FindFirstChild("LiveFeatures") :: any) :: any).On("CarryFadeForAll")
+	end)
+	return ok and on == true
+end
+
+local function fadeBig(model: Instance)
+	local fade = WeightConfig.CarryFade
+	if fadeAllOn() or not isBig(model) then
+		return -- allumé : fadeForAll s'en charge, pour le porteur aussi
 	end
 	local record = hidden[model]
 	for _, d in model:GetDescendants() do
@@ -213,6 +230,47 @@ local function fadeBig(model: Instance)
 				target.LocalTransparencyModifier = fade
 			end
 		end
+	end
+end
+
+local fadedAll: { [Instance]: { RBXScriptConnection } } = {}
+
+local function unfade(model: Instance)
+	local connections = fadedAll[model]
+	if connections then
+		fadedAll[model] = nil
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+	end
+end
+
+-- `model` : objet qui vient de recevoir le tag CarriedItem (CarryService, HeldItemService). Porté (CarryVisual) ou en main
+-- (HeldItem) seulement : au sol, son nom est Drop_<n>, il reste plein. Le fondu est un minimum : un effet qui cache la pièce
+-- (Grab, cinématique, potion d'invisibilité) passe devant, et le fondu revient quand cet effet la remet à 0.
+local function fadeForAll(model: Instance)
+	if fadedAll[model] or (model.Name ~= VISUAL_NAME and model.Name ~= HELD_NAME) or not fadeAllOn() or not isBig(model) then
+		return
+	end
+	local fade = WeightConfig.CarryFade
+	local connections: { RBXScriptConnection } = {}
+	fadedAll[model] = connections
+	local function fadeOne(d: Instance)
+		if not (d:IsA("BasePart") or d:IsA("Decal")) then
+			return
+		end
+		local target = d :: any
+		local function apply()
+			if target.LocalTransparencyModifier < fade then
+				target.LocalTransparencyModifier = fade
+			end
+		end
+		table.insert(connections, d:GetPropertyChangedSignal("LocalTransparencyModifier"):Connect(apply))
+		apply()
+	end
+	table.insert(connections, model.DescendantAdded:Connect(fadeOne))
+	for _, d in model:GetDescendants() do
+		fadeOne(d)
 	end
 end
 
@@ -407,6 +465,12 @@ function CarryController.Start()
 			onVisualAdded(model)
 		end
 	end)
+	-- Cantin 21/12 (CarryFadeForAll) : objets portés ou tenus par tous les joueurs.
+	CollectionService:GetInstanceAddedSignal(CARRIED_TAG):Connect(fadeForAll)
+	CollectionService:GetInstanceRemovedSignal(CARRIED_TAG):Connect(unfade)
+	for _, model in CollectionService:GetTagged(CARRIED_TAG) do
+		fadeForAll(model)
+	end
 	local character = localPlayer.Character
 	if character then
 		watchCharacter(character)
