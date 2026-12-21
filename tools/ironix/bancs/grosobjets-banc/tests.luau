@@ -204,7 +204,7 @@ check(nearOn(PROD_ON) == true, "PROD, HugeGrabNearFoot allumé : allumé")
 check(DEV.Weight.GrabBoxMaxSide == 48, "Weight.GrabBoxMaxSide = 48 studs (V0)")
 check(DEV.Weight.GrabBoxFrom == 8 and DEV.Bat.DroppedGrabMaxDistance == 8 and DEV.PvP.StealMaxDistance == 8,
 	"portées : gros dès 8 studs, prise au sol et vol à 8 studs")
-check(DEV.ItemWeight.ScaleFor(10000) == 160, "10 000 kg : ×160 (HugeWeightSize, courbe de la variante A)")
+check(math.abs(DEV.ItemWeight.ScaleFor(10000) - 320 / 3) < 1e-9, "10 000 kg : ×106,7 (HugeWeightSize, courbe de la variante A)")
 check(DEV.Huge.GrabOn() == true and PROD.Huge.GrabOn() == true, "prise à la boîte allumée en DEV et en PROD (HugeWeightSize, BigItemPrompt)")
 
 -- 2. Le trou noir de Cantin ------------------------------------------------------------------------------------------

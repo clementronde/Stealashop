@@ -34,15 +34,18 @@ export type ScalePoint = {
 -- objet de 2,5 studs) ; rien ne change de 1 à 10 kg ; points de 1 000, 2 500 et 5 000 kg ajoutés. Avant : 100 kg ×4,2,
 -- 500 kg ×7, 10 000 kg ×16 (1 000 kg ≈ ×8,5, 2 500 kg ≈ ×10,9, 5 000 kg ≈ ×13,2 sur la droite).
 -- Seulement avec Features.HugeWeightSize / HugeWeightSizeDev (Weight.HugeSize, plus bas) ; coupé : LEGACY_SCALE_CURVE.
+-- Cantin 21/12 (« réduire la taille, on va essayer 1,5 fois ») : de 500 à 10 000 kg, la taille est divisée par 1,5 (×160 → ×106,7) ;
+-- 100 kg ×5 → ×4,2 (raccord progressif, la valeur de la courbe d'avant) ; 1 et 10 kg inchangés (déjà petits). Présentoir : plafond ×16 inchangé, donc seul un objet de 250 à 1 300 kg environ y rapetisse un peu.
+local HUGE_SIZE_CUT = 1.5
 local HUGE_SCALE_CURVE: { ScalePoint } = {
 	{ Kg = 1, Scale = 2 * 0.1 ^ (1 / 3) }, -- décision de Cantin 23/11, variante A2 (≈ ×0,93)
 	{ Kg = 10, Scale = 2 }, -- décision de Cantin 23/11, variante A2
-	{ Kg = 100, Scale = 5 }, -- Cantin 28/11, variante A (avant : 4.2)
-	{ Kg = 500, Scale = 12 }, -- Cantin 28/11, variante A (avant : 7)
-	{ Kg = 1000, Scale = 20 }, -- Cantin 28/11, variante A (point ajouté ; avant ≈ 8,5)
-	{ Kg = 2500, Scale = 40 }, -- Cantin 28/11, variante A (point ajouté ; avant ≈ 10,9)
-	{ Kg = 5000, Scale = 80 }, -- Cantin 28/11, variante A (point ajouté ; avant ≈ 13,2)
-	{ Kg = 10000, Scale = 160 }, -- Cantin 28/11, variante A (avant : 16)
+	{ Kg = 100, Scale = 4.2 }, -- Cantin 21/12 (avant : 5)
+	{ Kg = 500, Scale = 12 / HUGE_SIZE_CUT }, -- Cantin 28/11, variante A (avant : 7)
+	{ Kg = 1000, Scale = 20 / HUGE_SIZE_CUT }, -- Cantin 28/11, variante A (point ajouté ; avant ≈ 8,5)
+	{ Kg = 2500, Scale = 40 / HUGE_SIZE_CUT }, -- Cantin 28/11, variante A (point ajouté ; avant ≈ 10,9)
+	{ Kg = 5000, Scale = 80 / HUGE_SIZE_CUT }, -- Cantin 28/11, variante A (point ajouté ; avant ≈ 13,2)
+	{ Kg = 10000, Scale = 160 / HUGE_SIZE_CUT }, -- Cantin 28/11, variante A (avant : 16)
 }
 
 -- Cantin 28/11, variante A : la courbe d'avant (a418). Courbe de la taille quand HugeSize est coupé (tout comme
@@ -285,8 +288,8 @@ local Weight = {
 	-- au sol à sa taille jusqu'à ×160, invite de l'objet tombé posée au sol, place de fin de l'ouverture bornée à
 	-- Unbox.New.EndStandMax). Coupé : ScaleCurve, MaxVisualScale et CarryMaxScale d'avant.
 	HugeSize = HUGE_WEIGHT_SIZE,
-	HugeMaxVisualScale = 160, -- Cantin 28/11, variante A : Titan et Cosmic restent à la taille de 10 000 kg
-	HugeCarryMaxScale = 160, -- Cantin 28/11, variante A : le haut de la nouvelle ScaleCurve
+	HugeMaxVisualScale = 160 / HUGE_SIZE_CUT, -- Cantin 28/11, variante A : Titan et Cosmic restent à la taille de 10 000 kg
+	HugeCarryMaxScale = 160 / HUGE_SIZE_CUT, -- Cantin 28/11, variante A : le haut de la nouvelle ScaleCurve
 	-- Cantin 29/11, avec HugeSize seulement (Shared/HugeItems) :
 	-- bug 1 : en main, l'objet suit sa vraie taille comme porté (au plus CarryMaxScale, ×160) : ni HeldMaxScale, ni le
 	-- plafond ×16 de l'objet au sol (HeldItemService, DisplayService.BuildFloorItem avec `held`).

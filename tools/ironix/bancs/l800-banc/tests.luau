@@ -102,14 +102,14 @@ local function markHighlight(p)
 end
 
 section(`valeurs (passe {SCENARIO})`)
-check(PvP.AttackerMarkDuration == 20 and PvP.DefenseFling.Distance == 60 and PvP.DefenseFling.AirTime == 0.6, "Config/PvP : marque 20 s, projection 60 studs en 0,6 s (V0)")
+check(PvP.AttackerMarkDuration == 10 and PvP.DefenseFling.Distance == 60 and PvP.DefenseFling.AirTime == 0.6, "Config/PvP : marque 10 s, projection 60 studs en 0,6 s (V0)")
 check(PvP.KickRobCooldown == 60, "interdiction de 60 s (ShopDefenseMark coupé)")
 
 section("un coup sur la porte marque Bob")
 hitDoor(bob, 1)
 local endsAt = bob:GetAttribute(MARK)
 if ON then
-	check(type(endsAt) == "number" and endsAt > serverNow() + 18 and endsAt <= serverNow() + 20, `marque de 20 s (fin dans {type(endsAt) == "number" and string.format("%.1f", endsAt - serverNow()) or "?"} s)`)
+	check(type(endsAt) == "number" and endsAt > serverNow() + 8 and endsAt <= serverNow() + 10, `marque de 10 s (fin dans {type(endsAt) == "number" and string.format("%.1f", endsAt - serverNow()) or "?"} s)`)
 	check(cy:GetAttribute(MARK) == nil, "Cy pas marquée")
 	advance(0.5)
 	check(markHighlight(bob) ~= nil, "contour rouge sur Bob chez Ada (ShopMarkController)")
@@ -138,11 +138,11 @@ else
 	check(not hitBob, "coupé : Ada ne peut pas frapper Bob loin de la porte")
 end
 
-section("marque finie après 20 s")
+section("marque finie après 10 s")
 advance(3.5)
 hitDoor(dan, 2)
 moveTo(dan, FAR + Vector3.new(12, 0, 0), S.front * -1)
-advance(20.5)
+advance(10.5)
 check(dan:GetAttribute(MARK) == nil, "plus de marque sur Dan")
 check(not adaSwings(dan), "Ada ne peut plus frapper Dan")
 
