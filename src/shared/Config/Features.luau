@@ -4884,6 +4884,12 @@ local Features = {
 	-- MonetizationService (checkPasses, hasPass) à chaque arrivée. false = rien d'offert, comme avant.
 	GrantedPasses = true,
 	GrantedPassesDev = true,
+	-- Cantin 21/12 (« on appuie sur E et l'aiguille continue de partir » ; crochetage pendant l'ouverture d'un colis) : l'aiguille
+	-- se fige à l'image de l'appui, le serveur juge l'angle que le joueur voyait (heure de cette image, bornée à Config/
+	-- Lockpick.OnOpen.Snap.MaxLag), le test suivant repart de cet angle, au doigt et à la souris l'appui compte dès qu'on touche
+	-- (LockpickController, Shared/Lockpick.SnapOn, Reveal/OpenPick). false = exactement comme avant.
+	LockpickSnap = true,
+	LockpickSnapDev = true,
 }
 
 export type Features = typeof(Features)

@@ -35,9 +35,13 @@ wrap() { # $1 clé du module, $2 fichier
 sources() { # $1 racine src, $2 liste de fichiers et de dossiers
 	(cd "$1" && find $2 -name '*.luau' 2>/dev/null | sort) | awk -v root="$1" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 }
+# LockpickSnap (Cantin 21/12 : borne de l'heure d'appui 0,7 s) coupé dans ce banc, qui attend 0,3 s ; allumé : crochetsnap-banc.
+AVANT="$TMP/src-avant"
+cp -r "$ROOT/src" "$AVANT"
+perl -pi -e 's/^(\t)LockpickSnap(Dev)? = true,/${1}LockpickSnap${2} = false,/' "$AVANT/shared/Config/Features.luau"
 # Copie de src où UnboxV22FixesDev = false (passes off).
 COUPE="$TMP/src-off"
-cp -r "$ROOT/src" "$COUPE"
+cp -r "$AVANT" "$COUPE"
 perl -pi -e 's/^(\t)UnboxV22FixesDev = true,/${1}UnboxV22FixesDev = false,/' "$COUPE/shared/Config/Features.luau"
 grep -q "^	UnboxV22FixesDev = false," "$COUPE/shared/Config/Features.luau" || echo "  (copie coupée : UnboxV22FixesDev introuvable)"
 
@@ -61,7 +65,7 @@ run() { # $1 nom de la passe, $2 fichier assemblé, $3 motif de la ligne de rés
 
 for pass in regle-on regle-prod regle-off; do
 	mode="${pass#regle-}"
-	SRC="$ROOT/src"
+	SRC="$AVANT"
 	[ "$mode" = off ] && SRC="$COUPE"
 	OUT="$TMP/$pass.luau"
 	{

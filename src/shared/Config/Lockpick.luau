@@ -115,6 +115,20 @@ local Lockpick = {
 		-- zone suivante est posée devant elle dans son nouveau sens (Shared/Lockpick.Dir). false : toujours horaire.
 		Reverse = true,
 		MaxLag = 0.3, -- V0 : s ; l'heure d'appui que le client annonce est bornée à [réception − MaxLag, réception]
+		-- Cantin 21/12 (Features.LockpickSnap : « on appuie sur E et l'aiguille continue de partir ») : le joueur est jugé sur
+		-- l'angle qu'il voyait. Coupé : ce bloc n'est jamais lu. V0 (agent, 21/12).
+		Snap = {
+			-- s ; remplace MaxLag : retard d'affichage du test (MaxShift au plus) + trajet de l'appui + une image. Tient un aller de
+			-- 250 ms avec de la gigue. Annoncer une vieille heure ne donne rien de plus qu'appuyer au bon moment : la zone et
+			-- l'aiguille sont déjà connues du client ; jamais dans le futur, jamais avant le début du test.
+			MaxLag = 0.7,
+			-- s ; le test suivant démarre chez le joueur quand il le reçoit (aiguille repartie de l'angle figé, sans saut) : ce
+			-- décalage au plus ; au-delà, l'aiguille rejoint l'heure du serveur.
+			MaxShift = 0.35,
+			-- s ; un appui aussi près du départ d'un test est ignoré (double appui, rebond) : la zone n'y est jamais (elle commence
+			-- à 30 % du tour, 0,39 s au test le plus rapide).
+			PressGuard = 0.15,
+		},
 		ResultHold = 1.2, -- V0 : s pendant lesquelles le dernier résultat reste à l'écran avant que la roue se ferme
 		-- Textes montrés au joueur sur la roue (anglais, L-036), V0. %s = le bonus gagné (« 1.5 », « 3 », « 4.5 », « 6 » ;
 		-- L-912 : à l'échelle de la zone, « 150 », « 15K », « 1.5M »…).

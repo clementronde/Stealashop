@@ -62,12 +62,19 @@
 --   Lockpick.SkillWindows(level, config?) -> { number }?   largeurs des zones au niveau `level` (borné au dernier niveau) ;
 --                                                    nil au niveau 0 (ou illisible) : pas de crochetage
 --   OpenSettings(config?, fixes?, windows?) : `windows` (liste) remplace WindowDegrees pour cette série (jamais en cache).
+--
+-- Cantin 21/12 (Features.LockpickSnap / LockpickSnapDev ; Config/Lockpick.OnOpen.Snap) : jugé sur l'angle vu.
+--   Lockpick.SnapOn() -> boolean                     l'interrupteur, lu maintenant ; OpenSettings prend alors Snap (MaxLag,
+--                                                    MaxShift, PressGuard) : le test suivant part de l'angle de l'appui
+--                                                    jugé, pas de celui où l'aiguille serait à la réception
+--   Lockpick.StartOf(deadline, turn, settings) -> number   heure serveur du départ de l'aiguille d'un test reçu
+--   Lockpick.ShiftOf(startAt, now, settings) -> number     retard d'affichage de ce test chez le joueur, reçu à `now`
 
 local Config = require(script.Parent.Config.Lockpick)
 
--- L-932 / L-935 : Features.UnboxV22Fixes, ou UnboxV22FixesDev dans le jeu DEV (Config/ProductIds.IsDev) ; modules absents
--- (faux arbre d'un banc) : coupé.
-local function fixesOn(): boolean
+-- Interrupteur `name` de Config/Features, ou `name`Dev dans le jeu DEV (Config/ProductIds.IsDev) ; modules absents (faux
+-- arbre d'un banc) : coupé.
+local function flagOn(name: string): boolean
 	local ok, on = pcall(function(): boolean
 		local folder = script.Parent.Config
 		local module = folder:FindFirstChild("Features")
@@ -75,16 +82,26 @@ local function fixesOn(): boolean
 			return false
 		end
 		local features = require(module :: any) :: any
-		if features.UnboxV22Fixes == true then
+		if features[name] == true then
 			return true
 		end
-		if features.UnboxV22FixesDev ~= true then
+		if features[name .. "Dev"] ~= true then
 			return false
 		end
 		local ids = folder:FindFirstChild("ProductIds")
 		return ids ~= nil and (require(ids :: any) :: any).IsDev == true
 	end)
 	return ok and on == true
+end
+
+-- L-932 / L-935 : Features.UnboxV22Fixes.
+local function fixesOn(): boolean
+	return flagOn("UnboxV22Fixes")
+end
+
+-- Cantin 21/12 : Features.LockpickSnap.
+local function snapOn(): boolean
+	return flagOn("LockpickSnap")
 end
 
 -- L-912 : Shared/ZoneLuckScale (échelle d'affichage de la zone) ; absent (faux arbre d'un banc) : pas d'échelle.
@@ -117,6 +134,7 @@ export type Verdict = "Stale" | "Closed" | "Hit" | "Picked" | "Miss" | "Late" | 
 local Lockpick = {}
 
 Lockpick.FixesOn = fixesOn
+Lockpick.SnapOn = snapOn
 
 local function turnFor(settings: any, step: number): number
 	local list = settings.TurnSeconds
@@ -191,6 +209,22 @@ local function placeStep(session: Session, settings: any, startAt: number, needl
 	session.Deadline = math.max(startAt, session.Origin) + settings.MaxTurns * turn
 end
 
+-- Angle d'où part le test suivant : à la réception ; avec LockpickSnap, celui de l'appui jugé (`seen`), où l'aiguille est
+-- figée chez le joueur (au plus tard celui de la limite du test, où elle s'arrête).
+local function restAngle(session: Session, settings: any, seen: number, received: number): number
+	local t = if settings.Snap == true then math.min(seen, session.Deadline) else received
+	return Lockpick.AngleAt(session.Origin, session.Turn, t, session.Dir)
+end
+
+-- Départ de l'aiguille d'un test, d'après sa limite (placeStep : départ + MaxTurns tours).
+function Lockpick.StartOf(deadline: number, turn: number, settings: any): number
+	return deadline - settings.MaxTurns * turn
+end
+
+function Lockpick.ShiftOf(startAt: number, now: number, settings: any): number
+	return math.clamp(now - startAt, 0, math.max(settings.MaxShift or 0, 0))
+end
+
 function Lockpick.New(now: number, rng: () -> number, settings: any?): Session
 	local s: any = settings or Config
 	local session: Session = {
@@ -234,7 +268,7 @@ function Lockpick.Press(session: Session, step: number, claimed: number, receive
 			session.Done = true
 			return verdict
 		end
-		local needle = Lockpick.AngleAt(session.Origin, session.Turn, received, session.Dir)
+		local needle = restAngle(session, s, t, received)
 		session.Step += 1
 		placeStep(session, s, received, needle, rng)
 		return next
@@ -256,7 +290,7 @@ function Lockpick.Press(session: Session, step: number, claimed: number, receive
 	end
 	-- Étape suivante, posée à la réception (le client ne voit la nouvelle zone qu'après) ; l'aiguille garde son angle
 	-- (L-912 : et repart dans l'autre sens si Reverse).
-	local needle = Lockpick.AngleAt(session.Origin, session.Turn, received, session.Dir)
+	local needle = restAngle(session, s, t, received)
 	session.Step += 1
 	placeStep(session, s, received, needle, rng)
 	return "Hit"
@@ -278,7 +312,7 @@ function Lockpick.Skip(session: Session, now: number, rng: () -> number, setting
 		session.Done = true
 		return false
 	end
-	local needle = Lockpick.AngleAt(session.Origin, session.Turn, now, session.Dir)
+	local needle = restAngle(session, s, now, now)
 	session.Step += 1
 	placeStep(session, s, now, needle, rng)
 	return true
@@ -413,26 +447,28 @@ function Lockpick.OpenText(hits: number, config: any?, zone: number?): string
 end
 
 -- Réglages de la série, de la forme attendue par New, Press et Expired : une étape par test, autant que OpenSteps.
-local openSettings: any = nil
-local openSettingsFixed: any = nil -- L-932 / L-935 : réglages de la série avec Features.UnboxV22Fixes
+local openCache: { [string]: any } = {} -- une table par état de UnboxV22Fixes (L-932 / L-935) et de LockpickSnap (21/12)
 
 -- `fixes` (L-932 / L-935) : true ou false impose l'interrupteur (bancs) ; nil : Lockpick.FixesOn(), lu maintenant.
+-- `snap` (21/12) : de même pour Lockpick.SnapOn() ; une config de banc (autre que celle du jeu) reste telle quelle sans lui.
 -- `windows` (L-941) : largeurs des zones de cette série (Lockpick.SkillWindows) à la place de WindowDegrees ; jamais en cache.
-function Lockpick.OpenSettings(config: any?, fixes: boolean?, windows: { number }?): any
+function Lockpick.OpenSettings(config: any?, fixes: boolean?, windows: { number }?, snap: boolean?): any
 	if windows ~= nil then
-		local settings = table.clone(Lockpick.OpenSettings(config, fixes))
+		local settings = table.clone(Lockpick.OpenSettings(config, fixes, nil, snap))
 		settings.WindowDegrees = windows
 		return settings
 	end
 	local fixed = if fixes == nil then fixesOn() else fixes
+	local snapped = if snap ~= nil then snap else (config == nil or config == Config.OnOpen) and snapOn()
+	local key = `{fixed}/{snapped}`
 	if config == nil then
-		local cached = if fixed then openSettingsFixed else openSettings
+		local cached = openCache[key]
 		if cached ~= nil then
 			return cached
 		end
 	end
 	local c: any = config or Config.OnOpen
-	local settings = {
+	local settings: any = {
 		Steps = Lockpick.OpenSteps(c),
 		TurnSeconds = c.TurnSeconds,
 		WindowDegrees = c.WindowDegrees,
@@ -451,12 +487,15 @@ function Lockpick.OpenSettings(config: any?, fixes: boolean?, windows: { number 
 		settings.LeadIn = v22.LeadIn
 		settings.KeepGoing = v22.KeepGoing == true
 	end
+	local seen: any = c.Snap
+	if snapped and type(seen) == "table" then
+		settings.Snap = true
+		settings.MaxLag = seen.MaxLag
+		settings.MaxShift = seen.MaxShift
+		settings.PressGuard = seen.PressGuard
+	end
 	if config == nil then
-		if fixed then
-			openSettingsFixed = settings
-		else
-			openSettings = settings
-		end
+		openCache[key] = settings
 	end
 	return settings
 end
