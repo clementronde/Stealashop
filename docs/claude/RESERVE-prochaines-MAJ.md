@@ -70,7 +70,7 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
   - **Onglet « Mises à jour »** (C pour l'écran, I pour le contenu) : toutes les mises à jour et nouveautés, anciennes comprises.
   - **UI des joueurs qui ont un gros objet**, sur notre serveur et sur tous les serveurs (C+I).
   - **Annonces de l'admin panel plus impressionnantes** (C) : un x10, x50 lock… doit être spectaculaire et rester visible ; revoir aussi l'UI quand des joueurs paient des boosts de serveur (Server Luck…) pour qu'elle donne envie.
-  - **Équipements à la Brainrot** (confirmé par Cantin le 21/12 : cette liste est la base) : invisibilité, main qui gifle (slap), vitesse ×1,5, ressorts / saut ×1,5, menottes, taser, piège, lasso, **grappin** (ajouté le 21/12). Code : Ironix, avec des modèles gris en attendant ; modèles et icônes : Clément ; prix : à proposer à Cantin.
+  - **Équipements à la Brainrot** (confirmé par Cantin le 21/12 : cette liste est la base) : invisibilité, main qui gifle (slap), vitesse ×1,5, ressorts / saut ×1,5, menottes, taser, piège, lasso. Pas de grappin (retiré par Cantin le 21/12). Code : Ironix, avec des modèles gris en attendant ; modèles et icônes : Clément ; prix : à proposer à Cantin.
   - **Inventaire et barre du bas plus simples** (C pour l'UI, I pour le code) : l'ensemble barre du bas + inventaire n'est pas assez intuitif.
   - **Protection débutant** (I ; texte sur la vitre : C) : tant qu'un joueur n'a pas cassé complètement la vitre d'un autre joueur, ou pendant ses 15 premières minutes, personne ne peut le braquer ; « ce joueur est débutant, vous ne pouvez pas le braquer » écrit sur sa vitre. But : éviter qu'il se fasse tout voler dès le début.
   - **Revoir le modèle du crochetage** (C).
