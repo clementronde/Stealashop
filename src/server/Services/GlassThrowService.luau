@@ -50,6 +50,7 @@ local Shared = ReplicatedStorage.Shared
 local Features = require(Shared.Config.Features)
 local GlassThrow = require(Shared.Config.GlassThrow)
 local ShopGlass = require(Shared.ShopGlass)
+local LiveFeatures = require(Shared.LiveFeatures)
 local Net = require(Shared.Net.Net)
 local Ragdoll = require(Shared.Ragdoll) -- a503 : ragdoll commun avec BatService
 -- Config/ProductIds chargé s'il est là (comme TrapService, a296) ; sans lui, IsDev faux (PROD).
@@ -139,6 +140,30 @@ function GlassThrowService.GetHole(pane: BasePart): (Vector3?, number?)
 		return nil, nil
 	end
 	return hole.Point, hole.Until
+end
+
+-- Vitres de `plot` où passe un joueur en `from` : Shared/ShopGlass.Collect ; allumé (Features.UpperGlassBurst, Cantin 21/12)
+-- et étage posé : plus celles de l'étage (pas taguées), et seulement celles à sa hauteur. `floorPanes` : vitres de chaque
+-- étage, lues une fois (Burst est appelé à chaque image).
+local floorPanes: { [Instance]: { BasePart } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function panesFor(plot: Model, bounds: BasePart, from: Vector3): { BasePart }
+	local panes = ShopGlass.Collect(plot, CollectionService:GetTagged(ShopGlass.Tag))
+	local floor = if LiveFeatures.On("UpperGlassBurst") then ShopGlass.Floor(plot) else nil
+	if floor == nil then
+		return panes
+	end
+	local upper = floorPanes[floor]
+	if upper == nil then
+		upper = ShopGlass.FloorPanes(floor)
+		floorPanes[floor] = upper
+	end
+	for _, pane in upper do
+		if pane:IsDescendantOf(floor) and ShopGlass.Shown(pane) and table.find(panes, pane) == nil then
+			table.insert(panes, pane)
+		end
+	end
+	return ShopGlass.AtHeight(bounds, panes, from)
 end
 
 local function fire(kind: string, choice: ShopGlass.Choice, point: Vector3, victim: Player?, hitter: Player?, fresh: boolean?)
@@ -474,7 +499,7 @@ function GlassThrowService.Throw(
 	if (direction - up * direction:Dot(up)).Magnitude < 1e-3 then
 		direction = hitterRoot.CFrame.LookVector
 	end
-	local panes = ShopGlass.Collect(plot, CollectionService:GetTagged(ShopGlass.Tag))
+	local panes = panesFor(plot, bounds, root.Position)
 	local open: { [BasePart]: Vector3 } = {}
 	for pane, hole in holes do
 		open[pane] = hole.Point
@@ -584,7 +609,7 @@ end
 -- `reach` studs au plus éclate à sa hauteur (même trou, mêmes effets et même réparation qu'un vol : remote GlassThrow
 -- « Hole », puis « Repair »). Renvoie la vitre, ou nil (aucune vitre dans ce sens à cette distance : rien n'est fait).
 function GlassThrowService.Burst(plot: Model, bounds: BasePart, from: Vector3, direction: Vector3, reach: number, victim: Player?): BasePart?
-	local panes = ShopGlass.Collect(plot, CollectionService:GetTagged(ShopGlass.Tag))
+	local panes = panesFor(plot, bounds, from)
 	local open: { [BasePart]: Vector3 } = {}
 	for pane, hole in holes do
 		open[pane] = hole.Point

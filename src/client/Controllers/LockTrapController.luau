@@ -7,6 +7,10 @@
 --   Trapped (enfermé)     « Locked in! Escape in 15 s »                        décompte en direct
 --   Escape (enfermé)      « Smash through a window to escape! »
 --   Escaping (propriét.)  « They're escaping! »
+--   Chase (propriétaire)  « Jump through a window to chase them! »  (Cantin 21/12, OwnerWindowExit : le serveur pose l'état)
+-- Cantin 21/12 (Features.LockChase / …Dev, relu à chaque passage ; Config/LockTrap.Chase) : textes de l'intrus qui parlent de la
+-- vitre, secondes en grand dans le repli, et HUD allégé (UI/HudMask, masque inverse : seulement les écrans listés) pendant le
+-- décompte et HideAfter s après, puis tout est rendu. Coupé : rien de tout cela.
 -- Où : l'écran de Clément s'il existe (PlayerGui/UI_LockTrap, TextLabel Message, TextLabel Timer facultatif ; le code n'écrit
 -- que Enabled et ces deux textes), sinon une ligne de texte de repli (ScreenGui LockTrapV0, signalée par FallbackSignal),
 -- sous l'emplacement des annonces du haut : elle ne passe pas par la file des annonces (UI/TopSlot) et ne la recouvre pas.
@@ -23,6 +27,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LockTrap = require(Shared:WaitForChild("Config"):WaitForChild("LockTrap"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 -- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
 local FallbackSignal: any = (function(): any
 	local module = Shared:FindFirstChild("FallbackSignal")
@@ -32,6 +37,8 @@ end)()
 local REFRESH = 0.2 -- s entre deux passages (les secondes affichées changent une fois par seconde)
 local STATES = LockTrap.States
 local TEXTS = LockTrap.Texts
+local CHASE = LockTrap.Chase
+local MASK_KEY = "LockTrap"
 
 local localPlayer = Players.LocalPlayer
 
@@ -41,9 +48,18 @@ local fallbackLabel: TextLabel? = nil
 local shownText: string? = nil
 local shownTimer = ""
 local shownSource = ""
+local maskUntil = -math.huge -- heure serveur : fin du HUD allégé
+local masked = false
 
 function LockTrapController.Text(state: any, endsAt: any, now: number): (string?, string)
 	local left = if type(endsAt) == "number" then math.max(math.ceil(endsAt - now), 0) else 0
+	if LiveFeatures.On("LockChase") then
+		if state == STATES.Trapped then
+			return string.format(CHASE.Trapped, left), string.format(TEXTS.Timer, left)
+		elseif state == STATES.Escape then
+			return CHASE.Escape, ""
+		end
+	end
 	if state == STATES.Hunt then
 		return string.format(TEXTS.Hunt, left), string.format(TEXTS.Timer, left)
 	elseif state == STATES.Trapped then
@@ -52,8 +68,52 @@ function LockTrapController.Text(state: any, endsAt: any, now: number): (string?
 		return TEXTS.Escape, ""
 	elseif state == STATES.Escaping then
 		return TEXTS.Escaping, ""
+	elseif state == STATES.Chase then
+		return TEXTS.Chase, ""
 	end
 	return nil, ""
+end
+
+-- HUD allégé (LockChase) : `state` est l'état du joueur local à l'heure serveur `now`.
+local function mask(state: any, now: number)
+	if state == STATES.Trapped or state == STATES.Hunt then
+		maskUntil = now + CHASE.HideAfter
+	end
+	local want = state ~= nil and now < maskUntil and LiveFeatures.On("LockChase")
+	if want == masked then
+		return
+	end
+	masked = want
+	-- Chargé au premier besoin : interrupteur coupé, HudMask n'est jamais touché par ce contrôleur.
+	local HudMask = (require :: any)(script.Parent:WaitForChild("UI"):WaitForChild("HudMask"))
+	if want then
+		HudMask.Push(MASK_KEY, { HideScreens = CHASE.HideScreens, HideParts = { [CHASE.HudScreen] = CHASE.HideHud } })
+	else
+		HudMask.Pop(MASK_KEY)
+	end
+end
+
+-- Repli de LockChase : les secondes en grand sous la phrase (retiré sans décompte).
+local function bigTimer(message: TextLabel, timer: string)
+	local gui = message.Parent :: Instance
+	local label = gui:FindFirstChild(LockTrap.TimerName) :: TextLabel?
+	if timer == "" or not LiveFeatures.On("LockChase") then
+		if label ~= nil then
+			label:Destroy()
+		end
+		return
+	end
+	if label == nil then
+		local made = message:Clone()
+		made.Name = LockTrap.TimerName
+		made.Position = UDim2.fromScale(0.5, CHASE.TimerY)
+		made.Size = UDim2.fromScale(LockTrap.FallbackWidth, CHASE.TimerHeight)
+		made.Parent = gui
+		label = made
+	end
+	if (label :: TextLabel).Text ~= timer then
+		(label :: TextLabel).Text = timer
+	end
 end
 
 local function removeFallback()
@@ -98,11 +158,9 @@ function LockTrapController.Step()
 	if localPlayer == nil or playerGui == nil then
 		return
 	end
-	local text, timer = LockTrapController.Text(
-		localPlayer:GetAttribute(LockTrap.StateAttribute),
-		localPlayer:GetAttribute(LockTrap.EndsAtAttribute),
-		Workspace:GetServerTimeNow()
-	)
+	local state, now = localPlayer:GetAttribute(LockTrap.StateAttribute), Workspace:GetServerTimeNow()
+	local text, timer = LockTrapController.Text(state, localPlayer:GetAttribute(LockTrap.EndsAtAttribute), now)
+	mask(state, now)
 	local screen = playerGui:FindFirstChild(LockTrap.Screen)
 	local message = if screen and screen:IsA("ScreenGui") then screen:FindFirstChild(LockTrap.MessageName, true) else nil
 	local label: TextLabel? = if message and message:IsA("TextLabel") then message else nil
@@ -144,6 +202,7 @@ function LockTrapController.Step()
 	if made.Text ~= text then
 		made.Text = text
 	end
+	bigTimer(made, timer)
 end
 
 function LockTrapController.GetState(): { Text: string?, Timer: string, Source: string }

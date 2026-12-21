@@ -24,14 +24,21 @@ local LockTrap = {
 	BurstDistance = 1.5,
 	-- Vitesse minimale vers la vitre pour qu'elle éclate (studs/s ; V0 : 2, un joueur immobile contre la vitre ne la casse pas).
 	BurstSpeed = 2,
+	-- Cantin 21/12 (Features.UpperGlassBurst) : la vitre passée entre deux relevés éclate aussi, si le pas ne dépasse pas
+	-- BurstMaxStep studs (V0 : 12, soit 360 studs/s à 30 relevés par seconde ; plus long : une téléportation).
+	BurstMaxStep = 12,
+	-- Cantin 21/12 (Features.OwnerWindowExit) : le propriétaire garde sa sortie par les vitres OwnerExitTime s après le
+	-- départ du dernier intrus qui s'échappait (V0 : 10).
+	OwnerExitTime = 10,
 
 	-- Attributs du Player, posés par le serveur, lus par LockTrapController.
 	--   StateAttribute : "Trapped" (enfermé, décompte), "Escape" (il peut sortir par les vitres),
-	--                    "Hunt" (propriétaire : décompte), "Escaping" (propriétaire : ils s'échappent) ; absent : rien.
+	--                    "Hunt" (propriétaire : décompte), "Escaping" (propriétaire : ils s'échappent), "Chase"
+	--                    (propriétaire, OwnerWindowExit : il peut sortir par les vitres lui aussi) ; absent : rien.
 	--   EndsAtAttribute : heure serveur de fin du décompte (états Trapped et Hunt).
 	StateAttribute = "LockTrapState",
 	EndsAtAttribute = "LockTrapEndsAt",
-	States = { Trapped = "Trapped", Escape = "Escape", Hunt = "Hunt", Escaping = "Escaping" },
+	States = { Trapped = "Trapped", Escape = "Escape", Hunt = "Hunt", Escaping = "Escaping", Chase = "Chase" },
 
 	-- Textes (V0, anglais). %d : secondes restantes, arrondies au-dessus.
 	Texts = {
@@ -39,6 +46,7 @@ local LockTrap = {
 		Trapped = "Locked in! Escape in %d s",
 		Escape = "Smash through a window to escape!",
 		Escaping = "They're escaping!",
+		Chase = "Jump through a window to chase them!", -- V0 (21/12, OwnerWindowExit)
 		Timer = "%ds", -- élément Timer de l'écran de Clément (vide sans décompte)
 	},
 
@@ -52,6 +60,32 @@ local LockTrap = {
 	FallbackY = 0.22,
 	FallbackWidth = 0.7,
 	FallbackHeight = 0.06,
+
+	-- Mini-jeu complet (Cantin 21/12, Features.LockChase) : textes de l'intrus, compteur de repli et écrans masqués.
+	Chase = {
+		Trapped = "Locked in! Escape through the window in %d s", -- V0
+		Escape = "Escape through the window!", -- Cantin 21/12
+		-- Repli : les secondes en grand sous la phrase (parts de l'écran).
+		TimerY = 0.31, -- V0
+		TimerHeight = 0.1, -- V0
+		-- HUD allégé pendant le décompte et HideAfter s après (V0 : 10 ; un intrus qui reste dedans ne garde pas son HUD caché).
+		HideAfter = 10,
+		-- Masque inverse (UI/HudMask) : seulement ces écrans et ces parties du HUD (V0). Restent : barre d'outils (batte),
+		-- bouton pour lâcher l'objet, chrono, messages, fenêtres ouvertes, boutique Robux.
+		HideScreens = {
+			"UI_NextPurchase",
+			"UI_NextPurchase_F2R",
+			"UI_TreadmillAd",
+			"UI_EventPills_F2R",
+			"UI_EventBanner",
+			"UI_ZoneBanner",
+			"UI_Displayed",
+			"UI_HelpInvite",
+			"UI_Poll",
+		},
+		HudScreen = "UI_HUD",
+		HideHud = { "NightCountdown", "BottomLeft", "TopLeftRow", "LeftRail", "LeftRailTouch", "RightRail", "RightRailTouch" },
+	},
 }
 
 export type LockTrap = typeof(LockTrap)
