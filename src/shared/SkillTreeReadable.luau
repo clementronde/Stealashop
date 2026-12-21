@@ -3,7 +3,7 @@
 -- ce que son prochain achat va lui apporter » ; Features.SkillTreeReadable / SkillTreeReadableDev, SkillTreeController).
 -- Textes de l'arbre de compétences tirés des valeurs que le serveur applique vraiment, jamais d'un nombre recopié :
 --   Hits     Reinforced Door (GlassThickness) : PvP.DoorHits + Effects[n] (SkillTreeService → WindowService.GetPlotDoorHits) ;
---            Door Breaker allumé (Cantin 09/12) : en « HP » (« 50 HP »), et Summary « 30 base + 20 from upgrades »
+--            Door Breaker allumé (Cantin 09/12) : en « HP » (« 40 HP »), et Summary « 30 base + 10 from upgrades »
 --   Regen    Door Repair (GlassRegen) : Effects[n], sinon Balance.Window.RegenPerSecond (WindowService.GetPlotRegen), en %/s
 --   Seconds  Lock (Curtain) : Effects[n], sinon SkillTree.Lock.BaseDuration (SkillTreeService, verrou)
 --   Spawn    Potion Luck : délai des potions × Effects[n] (PotionService) ; écrit « +25% » (1 / 0,8 − 1)

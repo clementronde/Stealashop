@@ -153,7 +153,7 @@ local DEV_ONLY = { BubblesPaid = true, BubblesPaidDev = true, BubbleSevenPaid = 
 
 print("  1. valeurs du fichier (littéraux)")
 local F = SOURCES["shared/Config/Features.luau"]
-for _, line in { "BubbleSevenPaid = true,", "BubbleSevenPaidDev = true,", "StealHoldLonger = true,", "StealHoldLongerDev = true," } do -- alignement du 17/12 tard : PROD allumée (avant : false, .avant-alignement)
+for _, line in { "BubbleSevenPaid = true,", "BubbleSevenPaidDev = true,", "StealHoldLonger = false,", "StealHoldLongerDev = false," } do -- alignement du 17/12 tard : PROD allumée (avant : false, .avant-alignement)
 	check(string.find(F, "\n\t" .. line, 1, true) ~= nil, "Features : " .. line)
 end
 check(string.find(SOURCES["shared/Config/ProductIds.luau"], "\n\tBubble7 = 3746305060,", 1, true) ~= nil, "ProductIds (DEV) : Bubble7 = 3746305060 (créé le 15/12)")

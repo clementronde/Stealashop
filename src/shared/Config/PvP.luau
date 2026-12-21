@@ -46,7 +46,7 @@ local PvP = {
 	-- sert plus qu'aux vitrines des magasins PNJ et aux événements. Reinforced Door (GlassThickness) ajoute des
 	-- coups (Config/SkillTree). V0 à valider par Cantin :
 	-- Cantin (09/12, Features.DoorBreaker) : 30 PV ; un coup compté retire les dégâts Door Breaker du frappeur (1 de base,
-	-- jusqu'à 2 ; Config/SkillTree, WindowService.GetDoorDamage) ; Reinforced Door +4 par niveau (50 au plus). Coupé : 40, comme avant.
+	-- jusqu'à 2 ; Config/SkillTree, WindowService.GetDoorDamage) ; Reinforced Door +2 par niveau (40 au plus, Cantin 21/12). Coupé : 40, comme avant.
 	DoorHits = if DOOR_BREAKER then 30 else 40, -- coups de base : 8 s seul à Balance.Hit.MaxHitsPerSecond (5), hors réparation
 	-- La porte encaisse au plus ce nombre de coups par seconde, tous voleurs confondus (un coup compté au plus
 	-- toutes les 1/8 s) : à deux ou plus, 40 coups en 5 s environ (hors réparation). Les coups en trop sont ignorés.

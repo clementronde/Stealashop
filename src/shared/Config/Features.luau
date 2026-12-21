@@ -3507,9 +3507,10 @@ local Features = {
 	-- deux fois plus long (Config/PvP.StealGrabTime, 1 s → 2 s ; le serveur le contrôle déjà, PvPService, avec la même valeur).
 	-- Ni les colis des magasins PNJ ni le ramassage au sol ne changent. Lu au chargement de Config/PvP : pris au prochain
 	-- serveur. Éteint en PROD (C2) ; false = 1 s, comme avant.
-	StealHoldLonger = true,
+	-- Cantin 21/12 : coupé, retour à 1 s.
+	StealHoldLonger = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	StealHoldLongerDev = true,
+	StealHoldLongerDev = false,
 	-- Clément (14/12 : « Laisser objet infiniment au sol quand attraper par guard ») : l'objet NPCItem qui tombe quand un
 	-- vigile (de jour, de nuit, policier) attrape son porteur reste au sol sans limite de temps, jusqu'à ce que quelqu'un le
 	-- ramasse (mêmes règles de ramassage) ou que le serveur s'arrête (CarryService.Fail, CarryService._DropForever, lu à chaque

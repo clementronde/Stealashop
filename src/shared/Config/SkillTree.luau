@@ -502,8 +502,8 @@ if ECO ~= nil then
 end
 
 -- Cantin (09/12, Features.DoorBreaker / DoorBreakerDev) : tuile d'attaque contre la porte des boutiques des autres joueurs.
---   - porte d'une boutique : Config/PvP.DoorHits = 30 PV (au lieu de 40) ; Reinforced Door (GlassThickness) +4 par niveau,
---     34 / 38 / 42 / 46 / 50 (au lieu de +8), écrit en « HP » (tuile « 50 HP », détail « 30 base + 20 from upgrades »,
+--   - porte d'une boutique : Config/PvP.DoorHits = 30 PV (au lieu de 40) ; Reinforced Door (GlassThickness) +2 par niveau,
+--     32 / 34 / 36 / 38 / 40 (Cantin 21/12), écrit en « HP » (tuile « 40 HP », détail « 30 base + 10 from upgrades »,
 --     Shared/SkillTreeReadable) ; prix inchangés ; un niveau déjà acheté garde son rang, sans remboursement ;
 --   - Door Breaker (Tile_DoorBreaker, facultative tant que Clément ne l'a pas livrée ; en face de Reinforced Door) :
 --     5 niveaux aux prix de Reinforced Door (table active), ouverte dès le début, sans renaissance. Effects[n] = dégâts
@@ -512,8 +512,8 @@ end
 -- Placée juste après Reinforced Door dans List, avant l'arbre révisé (qui la garde).
 if DOOR_BREAKER then
 	local door = ById.GlassThickness
-	door.Effects = { 4, 8, 12, 16, 20 }
-	door.Labels = { [0] = "30 HP", "34 HP", "38 HP", "42 HP", "46 HP", "50 HP" } -- unité « HP » (Cantin 09/12)
+	door.Effects = { 2, 4, 6, 8, 10 } -- Cantin 21/12 : 40 PV au plus (avant +4 par niveau, 50 au plus)
+	door.Labels = { [0] = "30 HP", "32 HP", "34 HP", "36 HP", "38 HP", "40 HP" } -- unité « HP » (Cantin 09/12)
 	door.Stat = "Door HP"
 	-- Cantin (10/12, essai des fiches UI) : en PV, jamais en coups (avec Door Breaker, un coup retire 1 à 2 PV).
 	door.Description = "Your shop door gets more HP before it breaks."
