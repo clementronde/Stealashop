@@ -63,6 +63,7 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 
 ## Jamais
 
+- **Jamais une scène où l'on ne comprend pas qu'on vole un magasin** (21/12, lot v3 refusé alors qu'Astra le notait 9,1) : pas une simple fenêtre, ni un coffre posé seul sur le sol, ni deux personnages sur un fond vide. Le magasin se lit d'un coup d'œil : rayons et produits, vitrine de présentation, caisse, vitre cassée vue de l'intérieur, ou coffre-fort de banque. Le style reste Roblox et simple. Le sol à tenons n'est pas obligatoire : le sol du magasin fait mieux. Dans chaque grille de notation, une miniature sans magasin lisible ne dépasse pas 6/10.
 - **Jamais une miniature réaliste ou trop détaillée** (21/12, lot Gemini refusé) : il faut un vrai style Roblox, avec un **sol de baseplate à tenons**, un **fond simple** (ciel ou couleur unie, sans bâtiments détaillés) et peu d'éléments, comme les anciennes gagnantes c5 et c6 (4 à 4,2 % de CTR). **Pas de texte sur les miniatures pour l'instant** (21/12). Les prompts viennent de ChatGPT, nourri d'un benchmark d'une centaine de vraies miniatures.
 - **Jamais de personnage Lego** (obligatoire), jamais de mannequin du gabarit à visage dessiné par script (11/12 : « les personnages sont horribles »), jamais un voleur à peau jaune.
 - **Jamais de miniature en voxel** (12/12 nuit) ; jamais « fait trop IA » : les 23 de ChatGPT directes (11/12), le même rendu pastel sur 34 images (12/12).
