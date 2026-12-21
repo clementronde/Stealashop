@@ -4884,6 +4884,13 @@ local Features = {
 	-- MonetizationService (checkPasses, hasPass) à chaque arrivée. false = rien d'offert, comme avant.
 	GrantedPasses = true,
 	GrantedPassesDev = true,
+	-- Cantin 21/12 (« quand on est repéré et attrapé, la vitrine se répare tout de suite […] au lieu de nous TP dehors en
+	-- boucle quand on veut rentrer ») : avec NpcWindowRegen, un joueur attrapé DANS un magasin PNJ est sorti après le coup,
+	-- et la vitrine de cette casse est refaite à ce moment-là (PV pleins, plus fermé pour lui) : il la recasse pour rentrer.
+	-- Les autres joueurs dedans y restent et sortent à travers la vitre, comme après les 10 s (StoreHeistService.CatchRepair,
+	-- lu à chaque capture). false = vitrine cassée jusqu'aux 10 s et joueur ressorti à chaque entrée, comme avant.
+	NpcCatchRepair = true,
+	NpcCatchRepairDev = true,
 }
 
 export type Features = typeof(Features)

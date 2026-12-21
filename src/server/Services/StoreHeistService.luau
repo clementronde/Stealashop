@@ -875,6 +875,23 @@ StoreHeistService.ReentryFree = (function(): () -> boolean
 		return ok and type(live) == "table" and live.On("StoreReentryFree") == true and StoreHeistService.Regen.On()
 	end
 end)()
+-- Cantin 21/12 (Features.NpcCatchRepair / …Dev, avec NpcWindowRegen) : attrapé DANS le magasin, il en est sorti après le
+-- coup (Balance.Guard.CatchStunDuration s) et la vitrine est refaite dans le même pas, si c'est encore la même casse
+-- (recassée par un autre joueur entre-temps : laissée cassée). Avant : elle restait cassée jusqu'aux 10 s et stepLocks le
+-- ressortait à chaque entrée. Personne d'autre n'est sorti (RegenRebuilt). Une capture est suivie à part de Locked :
+-- une vitrine refaite pendant le coup (unlockAll) n'annule plus sa sortie. Sur la table du module (plafond de 200 registres).
+-- Coupé : rien n'est noté, exactement comme avant.
+StoreHeistService.CatchRepair = (function(): any
+	local ok, live = pcall(function(): any
+		return require(Shared.LiveFeatures)
+	end)
+	return {
+		Pending = setmetatable({}, { __mode = "k" }) :: any, -- [store] = { [Player] = { At = os.clock(), RegenAt = casse } }
+		On = function(): boolean
+			return ok and type(live) == "table" and live.On("NpcCatchRepair") == true and StoreHeistService.Regen.On()
+		end,
+	}
+end)()
 -- Cantin 17/12 tard (Features.EventLootSofter) : réglage Config/ArmoredVan.V2.Softer s'il est allumé, sinon nil. Sur la table
 -- du module (plafond de 200 registres). Lu à chaque ouverture d'un colis de rayon d'événement.
 StoreHeistService.EventSofter = (function(): () -> any
@@ -4977,6 +4994,34 @@ StoreHeistService.HeistStores = (function(): any
 	return if ok and type(module) == "table" and type(module.Publish) == "function" then module else nil
 end)()
 
+-- Cantin 21/12 (NpcCatchRepair) : le coup est donné, il est sorti du magasin et la vitrine de cette casse est refaite.
+StoreHeistService.StepCatchRepair = function(store: Store)
+	local pending = StoreHeistService.CatchRepair.Pending[store]
+	if pending == nil then
+		return
+	end
+	for player, entry in table.clone(pending) do
+		if os.clock() < entry.At then
+			continue
+		end
+		pending[player] = nil
+		local root, humanoid = rootOf(player)
+		if root and humanoid and store.Bounds ~= nil and inside(store.Bounds, root.Position) then
+			moveOut(store, player, root, humanoid)
+			log(`{player.Name} sorti de {store.Id} (attrapé dedans)`)
+		end
+		local windowId = WindowService.GetWindowId(store.Model)
+		if entry.RegenAt ~= nil and windowId ~= nil and store.Model:GetAttribute(StoreHeistService.Regen.Attribute) == entry.RegenAt
+			and WindowService.Rebuild(windowId)
+		then
+			log(`{store.Id} : vitrine refaite tout de suite, {player.Name} attrapé dedans (NpcCatchRepair)`)
+		end
+	end
+	if next(pending) == nil then
+		StoreHeistService.CatchRepair.Pending[store] = nil
+	end
+end
+
 local function step()
 	local now = os.clock()
 	stepReveals() -- vague 62
@@ -5001,6 +5046,7 @@ local function step()
 		end
 	end
 	for _, store in stores do
+		StoreHeistService.StepCatchRepair(store) -- Cantin 21/12
 		stepLocks(store)
 		if store.Open then
 			-- L-118 : fermé quand le chrono est fini et que plus personne n'est dedans (ouvertures finies).
@@ -5631,6 +5677,10 @@ function StoreHeistService.Init()
 			store.Locked[player] = nil
 			store.Entered[player] = nil
 			store.KickAfter[player] = nil
+			local caught = StoreHeistService.CatchRepair.Pending[store]
+			if caught ~= nil then
+				caught[player] = nil
+			end
 		end
 	end)
 	-- require protégé : sans GuardService (bancs), pas de vigile à la fin du chrono.
@@ -5683,6 +5733,14 @@ function StoreHeistService.Init()
 			end
 			for _, store in stores do
 				local bounds = store.Bounds
+				if bounds ~= nil and inside(bounds, root.Position) and StoreHeistService.CatchRepair.On() then
+					local pending = StoreHeistService.CatchRepair.Pending
+					pending[store] = pending[store] or {}
+					pending[store][player] = {
+						At = os.clock() + Balance.Guard.CatchStunDuration,
+						RegenAt = store.Model:GetAttribute(StoreHeistService.Regen.Attribute),
+					}
+				end
 				if bounds ~= nil and inside(bounds, root.Position) and store.Locked[player] ~= "Closed" then
 					store.Locked[player] = "Closed"
 					store.KickAfter[player] = os.clock() + Balance.Guard.CatchStunDuration
