@@ -48,4 +48,4 @@ socle), `Shared/ItemOdds` (cote d'une mutation d'événement).
 - Non couvert : la cote écrite par `MonetizationService.grantCrate` (caisse Robux) n'est vérifiée que par lecture et par le calcul pur.
 - Rien joué en jeu.
 
-Reste côté code : rien. Prochaine étape : fusionner dcdcd472 et la suite (sans eux, luckp3 est rouge sur main), puis Clément pour les visuels.
+Reste côté code : rien (cc725dfd et dcdcd472 déjà dans origin/main) ; à fusionner : ce rapport et les copies d'avant de luckp3.
