@@ -103,6 +103,11 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 
 
 
+- **OUVERTURE AUX CONSOLES : à faire tout à la fin, dans cet ordre** (Cantin, 21/12 : « on fera ça à la fin, mais il faut bien penser à le noter ; d'abord on fait tout ce qui est adaptation console ») — **à rappeler à Cantin dès que l'adaptation est finie** :
+  - **Avant (adaptation)** : [x] manette (`GamepadSupport`, 18/12) ; [x] chat caché sur console et consigne du sac à la manette (21/12, `0ac0ede3`) ; [ ] marges télé 96 / 54 px (Clément, L-980) ; [ ] infobulles de la caisse du hub sans souris (décision de Clément, L-980) ; [ ] ces changements publiés en DEV ; [ ] essai de Cantin à la manette sur PC (8 min, 5 gestes de `agents-rapport/console.md`), y compris sur l'écran console de Studio en « Fit to window ».
+  - **À la fin (ouverture)** : 1) [ ] publier la PROD avec ces adaptations ; 2) [ ] Cantin vérifie ou remplit la classification d'âge sur le Creator Hub (exigée par Roblox pour les consoles) ; 3) [ ] description du jeu : « Supports desktop, mobile, tablet and console » (Claude, sur accord) ; 4) [ ] Cantin coche « Console » (lu le 21/12 : `consoleEnabled = false` en PROD ; L-934) ; 5) [ ] surveiller les stats console les premiers jours, décocher si ça se passe mal.
+  - **Impossible à vérifier sans console** : fluidité réelle et lisibilité à 3 m.
+
 - **[EN COURS 18/12, priorité de Cantin]** **Adapter le jeu pour console** (Cantin, 17/12 tard : « mets en réserve, pour se souvenir qu'il faut adapter le jeu pour console ») : manette (`UserInputService.PreferredInput` = Gamepad, Input Action System), navigation des écrans à la manette, tailles et zone sûre de la télé (10 pieds) ; Console est aujourd'hui décochée dans les appareils du jeu (L-934 : « pas encore adaptés »). Rien de codé. Test à rejouer à ce moment-là : T-733 (manette, console et VR), archivée dans `docs/Liaison-Historique.md`.
 
 - **Difficulté des vigiles selon la zone** (Cantin, 14/12 : « réduire la difficulté des vigiles en fonction des zones […] zone 1, 2 […] je vais mieux te dire par la suite […] on reprendra ça quand j'aurai les crédits ») : simple note, rien de décidé ni de codé ; les détails viendront de Cantin.
