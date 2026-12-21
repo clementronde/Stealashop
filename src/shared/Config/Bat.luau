@@ -38,6 +38,14 @@ local Bat = {
 	KnockbackVerticalSpeed = 20, -- V0 proposé, absent du doc : studs/s vers le haut
 	KnockbackDuration = 0.15, -- V0 : durée de la poussée (celle du coup du vigile)
 
+	-- Cantin 21/12 (Features.SafeZoneBat / …Dev) : coup léger entre deux joueurs en zone safe, une petite poussée et rien
+	-- d'autre. V0 : environ 2,4 studs dans le sens du coup.
+	SafePush = {
+		HorizontalSpeed = 16,
+		VerticalSpeed = 6,
+		Duration = 0.15,
+	},
+
 	-- a503 (décision de Cantin du 26/11) : PvP libre à la batte dans le couloir, sous Features.BatFreePvP (PROD) ou
 	-- Features.BatFreePvPDev (jeu DEV). Hors zone safe, n'importe qui frappe n'importe qui (usage « Free » : cible qui
 	-- ne porte rien), plus d'immunité après un coup (HitImmunity ignorée), et chaque coup dans le couloir éjecte la

@@ -142,6 +142,13 @@
 --     GettingUp), assommé jusqu'à Bat.StunDuration. Ce qui tombe ne change pas (colis PNJ au sol, objet volé rendu).
 --     BatStun : « Knockback » (Box, Free) ou « Stun » (les autres), mêmes animations et même son (SwingBat_Hit)
 --     chez les clients.
+--
+-- Cantin 21/12 (Features.SafeZoneBat / …Dev, lu à chaque coup) : usage « Push », frappeur et cible tous deux en zone safe, là où
+-- le coup était refusé (« zone safe »), qu'elle porte quelque chose ou non : une petite poussée (Bat.SafePush) et rien d'autre
+-- (ni étourdissement, ni immunité, ni objet qui tombe, ni OnHit). Refusé si l'un des deux est sur le tapis
+-- (TrainingService.IsTraining) ou dans le tuto, ou si la cible est occupée (busyReason). Defend, Intruder et le voleur frappé
+-- par tous (looseThief) gardent leurs règles et passent avant lui dans le choix de la cible. Attribut PUSH_ATTRIBUTE de la
+-- cible (heure serveur) : son du coup chez les clients (BatController).
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -226,7 +233,7 @@ local ToolService = require(script.Parent.ToolService)
 
 type Payload = CarryTypes.Payload
 
-export type Usage = "Defend" | "Box" | "Intruder" | "Thief" | "Unmask" | "Free" -- a503 : « Free », PvP libre
+export type Usage = "Defend" | "Box" | "Intruder" | "Thief" | "Unmask" | "Free" | "Push" -- a503 : « Free », PvP libre ; 21/12 : « Push », coup léger en zone safe
 export type HitListener = (hitter: Player, target: Player, usage: Usage, payload: Payload?) -> ()
 export type BotHitListener = (plot: Model, target: Player, usage: Usage, payload: Payload?) -> ()
 
@@ -265,6 +272,7 @@ local DROPS_FOLDER = "CarryDrops" -- CarryService
 -- Posés par ce service, lus par BatController (mêmes noms là-bas).
 local STUN_ATTRIBUTE = "BatStun"
 local KNOCKBACK_NAME = "BatKnockback"
+local PUSH_ATTRIBUTE = "BatPush" -- 21/12 : heure serveur du dernier coup léger reçu
 -- Modificateur de vitesse de StatsService pendant l'étourdissement.
 local STUN_KEY = "BatStun"
 -- Portage d'un objet volé au bot : VictimUserId 0 (PvPService).
@@ -518,6 +526,27 @@ local function busyReason(target: Player, byBot: boolean, tutoDefend: boolean): 
 	return nil
 end
 
+-- Cantin 21/12 (Features.SafeZoneBat, ou SafeZoneBatDev dans le jeu DEV), lu à chaque coup.
+local function safeZoneBatOn(): boolean
+	local features = Features
+	if features == nil then
+		return false
+	end
+	return features.SafeZoneBat == true or (features.SafeZoneBatDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
+-- Raison pour laquelle `hitter` ne peut pas pousser `target` en zone safe, sinon nil (voir l'en-tête, usage « Push »).
+local function pushRefusal(hitter: Player, target: Player): string?
+	local training = service("TrainingService")
+	if says(training, "IsTraining", target) or says(training, "IsTraining", hitter) then
+		return "zone safe : l'un des deux est sur le tapis"
+	end
+	if says(service("TutorialService"), "IsActive", hitter) then
+		return "zone safe : le frappeur est dans le tuto"
+	end
+	return busyReason(target, false, false)
+end
+
 -- Point d'accroche (voir l'en-tête), remplacé par PvPService.
 function BatService.IsIntruder(_hitter: Player, _target: Player): boolean
 	return false
@@ -583,6 +612,12 @@ end
 
 -- Le coup ----------------------------------------------------------------------------------------
 
+-- Ordre de choix entre plusieurs cibles : le voleur du frappeur, puis les autres coups, puis le coup léger (21/12) ; à
+-- rang égal, la plus proche.
+local function rankOf(usage: Usage): number
+	return if usage == "Defend" then 2 elseif usage == "Push" then 0 else 1
+end
+
 -- `other` peut-il recevoir le coup de `hitter` ? Renvoie la cible, ou la raison du refus. `hitter` nil : le
 -- bot (BotSwing), dont la boutique a le volume `botBounds`.
 local function candidateFor(
@@ -647,6 +682,12 @@ local function candidateFor(
 		usage = "Defend" -- usage 1 : même en zone safe
 	elseif isIntruder(hitter, other) then
 		usage = "Intruder" -- dans la boutique du frappeur : même en zone safe, même mains vides
+	elseif hitterSafe and safeZoneBatOn() and isInSafeZone(root.Position) and not looseThief(other) then
+		local refusal = pushRefusal(hitter, other)
+		if refusal then
+			return nil, refusal
+		end
+		usage = "Push" -- Cantin 21/12 : coup léger en zone safe
 	elseif payload == nil and not hitterSafe and not isInSafeZone(root.Position) and select(2, pcall(BatService.IsDisguised, other)) == true then
 		usage = "Unmask" -- a411 (L-113 point 5) : faux passant démasqué
 	elseif payload == nil then
@@ -703,8 +744,10 @@ local function groundBelow(root: BasePart, humanoid: Humanoid): Vector3
 end
 
 -- Poussée dans le sens du coup : une LinearVelocity posée par le serveur, que le client de la cible
--- simule (il possède son personnage), retirée après Bat.KnockbackDuration s.
-local function knockback(root: BasePart, direction: Vector3)
+-- simule (il possède son personnage), retirée après Bat.KnockbackDuration s. `push` : Bat.SafePush à la place.
+local function knockback(root: BasePart, direction: Vector3, push: typeof(Bat.SafePush)?)
+	local horizontal = if push then push.HorizontalSpeed else Bat.KnockbackHorizontalSpeed
+	local vertical = if push then push.VerticalSpeed else Bat.KnockbackVerticalSpeed
 	local attachment = Instance.new("Attachment")
 	attachment.Name = KNOCKBACK_NAME
 	local mover = Instance.new("LinearVelocity")
@@ -713,10 +756,10 @@ local function knockback(root: BasePart, direction: Vector3)
 	mover.RelativeTo = Enum.ActuatorRelativeTo.World
 	mover.VelocityConstraintMode = Enum.VelocityConstraintMode.Vector
 	mover.MaxForce = math.huge
-	mover.VectorVelocity = direction * Bat.KnockbackHorizontalSpeed + Vector3.new(0, Bat.KnockbackVerticalSpeed, 0)
+	mover.VectorVelocity = direction * horizontal + Vector3.new(0, vertical, 0)
 	mover.Parent = attachment
 	attachment.Parent = root
-	Debris:AddItem(attachment, Bat.KnockbackDuration)
+	Debris:AddItem(attachment, if push then push.Duration else Bat.KnockbackDuration)
 end
 
 -- Étourdi Bat.StunDuration s : vitesse à 0, attribut pour son client ; un nouvel appel remplace le
@@ -876,7 +919,8 @@ local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, no
 	-- a503 : PvP libre, plus d'immunité ; la cible hors zone safe part en ragdoll (sauf l'intrus, que PvPService
 	-- sort de la boutique comme avant, et le faux passant démasqué, que DisguiseService rhabille : ApplyDescription).
 	local free = freePvP()
-	if not free then
+	local push = target.usage == "Push" -- Cantin 21/12 : une poussée et rien d'autre, pas d'immunité donnée non plus
+	if not free and not push then
 		immuneUntil[player] = now + Bat.HitImmunity
 	end
 	local eject = free and target.usage ~= "Intruder" and target.usage ~= "Unmask" and not isInSafeZone(target.root.Position)
@@ -886,7 +930,12 @@ local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, no
 	end
 	direction = if direction.Magnitude > 1e-3 then direction.Unit else Vector3.new(0, 0, -1)
 	local payload = target.payload
-	if target.usage == "Box" and payload then
+	if push then
+		AntiCheatService.Allow(player, Bat.SafePush.Duration, "BatService (coup léger)") -- poussée du code (DEV-060)
+		knockback(target.root, direction, Bat.SafePush)
+		player:SetAttribute(PUSH_ATTRIBUTE, Workspace:GetServerTimeNow())
+		log(`{who} pousse {player.Name} (zone safe)`)
+	elseif target.usage == "Box" and payload then
 		local dropId = CarryService.Drop(player, groundBelow(target.root, target.humanoid))
 		if dropId then
 			batDrops[dropId] = true
@@ -1023,11 +1072,8 @@ local function onSwingBat(player: Player)
 			local current = best
 			if
 				current == nil
-				or (candidate.usage == "Defend" and current.usage ~= "Defend")
-				or (
-					(candidate.usage == "Defend") == (current.usage == "Defend")
-					and candidate.distance < current.distance
-				)
+				or rankOf(candidate.usage) > rankOf(current.usage)
+				or (rankOf(candidate.usage) == rankOf(current.usage) and candidate.distance < current.distance)
 			then
 				best = candidate
 			end
@@ -1054,6 +1100,9 @@ local function onSwingBat(player: Player)
 		return
 	end
 	applyHit(player.Name, root, target, now)
+	if target.usage == "Push" then
+		return -- Cantin 21/12 : ni défense, ni démasquage, ni statistique
+	end
 	for _, listener in table.clone(hitListeners) do
 		task.spawn(listener, player, target.player, target.usage, target.payload)
 	end

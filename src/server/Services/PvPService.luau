@@ -545,6 +545,8 @@ local MESSAGES: { [string]: string } = {
 	DroppedThief = "You dropped the %s!", -- au voleur frappé par un autre que le propriétaire
 	DroppedVictim = "Your %s fell on the ground: grab it back!", -- au propriétaire
 	TutorialSafe = "This player is still in the tutorial!", -- L-824 (Features.TutorialSafe), V0 : voleur refusé
+	BeginnerSafe = "This player is new: you can't rob them yet!", -- Cantin 21/12 (Features.BeginnerRobShield), V0 : voleur refusé
+	BeginnerOver = "New player protection is over: other players can rob your shop now!", -- Cantin 21/12, V0 : au débutant
 	LoadingSafe = "This player is still loading!", -- Cantin 18/12 (Features.ShopHiddenWhileLoading), V0 : voleur refusé
 }
 
@@ -957,6 +959,67 @@ local function tutorialSafe(victim: Player?): boolean
 	return ok and active == true
 end
 
+-- Protection débutant (Cantin 21/12 ; Features.BeginnerRobShield, ou …Dev dans le jeu DEV, relus à chaque appel) : tant qu'un
+-- joueur n'a pas cassé la porte d'un autre joueur (profil, BrokePlayerDoor ; la boutique du bot ne compte pas) ET que ses
+-- PvP.BeginnerRobShieldDuration (900) premières s de jeu cumulées ne sont pas passées, personne ne casse sa porte ni ne prend
+-- ses objets (présentoirs et sol). Temps de jeu : NightCycleService.GetShieldPlayed (profil + session), cherché au premier
+-- besoin ; absent (faux arbre d'un banc) ou profil pas chargé : pas protégé ici. Publié 2 fois par seconde sur la parcelle
+-- (attribut NEW_PLAYER_ATTRIBUTE = true) : texte du panneau (PvPController), coup refusé sans impact (Shared/RefusedHit).
+-- À part du bouclier de 10 min de NightCycleService.IsShielded (colis PNJ porté, coup libre), inchangé.
+local NEW_PLAYER_ATTRIBUTE = "NewPlayerShield"
+local function beginnerOn(): boolean
+	local features = markFeatures
+	return features ~= nil
+		and (features.BeginnerRobShield == true or (features.BeginnerRobShieldDev == true and markInDevGame))
+end
+local nightApi: any = nil
+local function beginnerSafe(victim: Player?): boolean
+	if victim == nil or not beginnerOn() then
+		return false
+	end
+	local data = DataService.Get(victim)
+	if data == nil or data.BrokePlayerDoor == true then
+		return false
+	end
+	if nightApi == nil then
+		local module = script.Parent:FindFirstChild("NightCycleService")
+		local ok, result = pcall(function(): any
+			return if module ~= nil then (require :: any)(module) else nil
+		end)
+		nightApi = if ok and type(result) == "table" and type(result.GetShieldPlayed) == "function" then result else false
+	end
+	if nightApi == false then
+		return false
+	end
+	local ok, played = pcall(nightApi.GetShieldPlayed, victim)
+	return ok and type(played) == "number" and played < PvP.BeginnerRobShieldDuration
+end
+
+-- `breaker` a cassé la porte d'un autre joueur : sa propre protection tombe pour de bon.
+local function endBeginner(breaker: Player)
+	if beginnerSafe(breaker) then
+		local data = DataService.Get(breaker)
+		if data then
+			data.BrokePlayerDoor = true
+			log(`{breaker.Name} a cassé la porte d'un joueur : fin de sa protection débutant`)
+		end
+	end
+end
+
+local function publishBeginners()
+	for _, plot in PlotService.GetPlots() do
+		local owner = PlotService.GetOwner(plot)
+		local shielded = beginnerSafe(owner)
+		if (plot:GetAttribute(NEW_PLAYER_ATTRIBUTE) == true) == shielded then
+			continue
+		end
+		plot:SetAttribute(NEW_PLAYER_ATTRIBUTE, if shielded then true else nil)
+		if not shielded and owner and present(owner) and beginnerOn() then
+			notify(owner, MESSAGES.BeginnerOver, "Alert")
+		end
+	end
+end
+
 -- Cantin 18/12 (Features.ShopHiddenWhileLoading) : `victim` (un vrai joueur ; le bot ne charge pas) charge encore.
 local function loadingSafe(victim: Player?): boolean
 	local shield = LoadingShield
@@ -997,6 +1060,10 @@ local function canBeHit(player: Player, windowId: string): boolean
 		end
 		if loadingSafe(victim) then
 			notice(player, "LoadingSafe", MESSAGES.LoadingSafe) -- Cantin 18/12
+			return false
+		end
+		if beginnerSafe(victim) then
+			notice(player, "BeginnerSafe", MESSAGES.BeginnerSafe) -- Cantin 21/12
 			return false
 		end
 		local left = banLeft(player, plot)
@@ -1833,6 +1900,9 @@ local function shopRefusal(player: Player, plot: Model): (string?, string?, stri
 	if loadingSafe(victim) then
 		return "victime encore en chargement (ShopHiddenWhileLoading)", "LoadingSafe", MESSAGES.LoadingSafe
 	end
+	if beginnerSafe(victim) then
+		return "victime débutante (BeginnerRobShield)", "BeginnerSafe", MESSAGES.BeginnerSafe
+	end
 	local left = banLeft(player, plot)
 	if left > 0 then
 		return `interdit de voler cette boutique encore {math.ceil(left)} s (sorti par le propriétaire ou mort dedans)`,
@@ -2581,6 +2651,7 @@ local function step()
 	if publishCount >= PUBLISH_EVERY then
 		publishCount = 0
 		banStep()
+		xpcall(publishBeginners, warnSubStep) -- Cantin 21/12 : débutants protégés
 	end
 end
 
@@ -2599,6 +2670,7 @@ local function onBroken(info: WindowService.BreakInfo)
 		return
 	end
 	openShop(plot, victim, info.WindowId, info.Breaker)
+	endBeginner(info.Breaker) -- Cantin 21/12
 	-- L'alarme de base (6.1, point 2).
 	notify(victim, string.format(MESSAGES.DoorSmashed, info.Breaker.DisplayName), "Alert")
 end
@@ -2665,6 +2737,7 @@ end
 
 -- Le propriétaire part : les interdictions sur sa boutique tombent (elle servira à un autre joueur).
 local function onPlotReleased(_owner: Player, plot: Model)
+	plot:SetAttribute(NEW_PLAYER_ATTRIBUTE, nil) -- Cantin 21/12 : le suivant n'en hérite pas
 	for player, byPlot in table.clone(robBans) do
 		if byPlot[plot] ~= nil then
 			clearBan(player, plot)
@@ -2695,6 +2768,11 @@ end
 
 function PvPService.GetRobCooldown(player: Player, plot: Model): number
 	return banLeft(player, plot)
+end
+
+-- Cantin 21/12 : `player` est-il un débutant qu'on ne peut pas voler (Features.BeginnerRobShield) ? Sans yield.
+function PvPService.IsBeginnerProtected(player: Player): boolean
+	return beginnerSafe(player)
 end
 
 function PvPService.GetIntruders(victim: Player): { Player }

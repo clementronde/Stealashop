@@ -92,6 +92,7 @@ type DropWatch = {
 -- Posés par le serveur (mêmes noms dans ToolService, BatService et CarryService).
 local BAT_ATTRIBUTE = "BatTool"
 local STUN_ATTRIBUTE = "BatStun"
+local PUSH_ATTRIBUTE = "BatPush" -- Cantin 21/12 : coup léger en zone safe (BatService), le son seulement
 local CARRYING_ATTRIBUTE = "Carrying"
 local DROPS_FOLDER = "CarryDrops"
 local DROP_ID_ATTRIBUTE = "DropId"
@@ -430,14 +431,16 @@ end
 
 -- BatStun apparaît sur un joueur = un coup de batte confirmé par le serveur : SwingBat_Hit sur lui (3D).
 local function watchHits(other: Player)
-	other:GetAttributeChangedSignal(STUN_ATTRIBUTE):Connect(function()
-		if other:GetAttribute(STUN_ATTRIBUTE) == nil then
-			return
-		end
-		local character = other.Character
-		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-		MarkerSounds.play(Bat.HitSound, if root and root:IsA("BasePart") then root else nil)
-	end)
+	for _, attribute in { STUN_ATTRIBUTE, PUSH_ATTRIBUTE } do
+		other:GetAttributeChangedSignal(attribute):Connect(function()
+			if other:GetAttribute(attribute) == nil then
+				return
+			end
+			local character = other.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			MarkerSounds.play(Bat.HitSound, if root and root:IsA("BasePart") then root else nil)
+		end)
+	end
 end
 
 -- Démarrage ----------------------------------------------------------------------------------------

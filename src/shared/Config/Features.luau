@@ -4890,6 +4890,21 @@ local Features = {
 	-- (LockpickController, Shared/Lockpick.SnapOn, Reveal/OpenPick). false = exactement comme avant.
 	LockpickSnap = true,
 	LockpickSnapDev = true,
+	-- Cantin 21/12 (réserve du 18/12, « protection débutant ») : tant qu'un joueur n'a pas cassé la porte d'un autre joueur et
+	-- que ses PvP.BeginnerRobShieldDuration premières s de jeu ne sont pas passées, sa porte refuse les coups et ses objets ne
+	-- se volent pas (PvPService) ; texte sur le panneau de sa boutique (PvPController). false = comme avant, aucune écriture.
+	BeginnerRobShield = true,
+	BeginnerRobShieldDev = true,
+	-- Cantin 21/12 (« verrou vu différemment selon les joueurs ») : l'interdiction de revoler une boutique (RobCooldown, un seul
+	-- joueur) ne fait plus tomber la grille du verrou chez lui (ShopLockGateController) ; son panneau dit « You can't rob this
+	-- shop: 0:23 », et le vrai verrou s'affiche pareil pour tous (PvPController). false = comme avant.
+	RobBanDistinct = true,
+	RobBanDistinctDev = true,
+	-- Cantin 21/12 (réserve du 18/12, « coups permis partout en zone safe, sauf sur le tapis ») : entre deux joueurs en zone
+	-- safe, un coup de batte pousse légèrement (Bat.SafePush), sans étourdir ni rien faire tomber ; jamais si l'un des deux est
+	-- sur le tapis ou dans le tuto (BatService, usage « Push »). false = coup refusé en zone safe, comme avant.
+	SafeZoneBat = true,
+	SafeZoneBatDev = true,
 }
 
 export type Features = typeof(Features)

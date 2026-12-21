@@ -87,6 +87,9 @@ local PvP = {
 	-- immunité après un vol subi, ni anti-racket ; plus de coffre-fort depuis le 2026-11-15). Restent : les 3 s d'immunité aux
 	-- coups de batte (Bat.HitImmunity) et le bouclier débutant sur le colis PNJ porté.
 	BeginnerShieldDuration = 10 * 60, -- 10 premières minutes de jeu cumulées : son colis PNJ ne tombe pas à la batte
+	-- Cantin 21/12 (Features.BeginnerRobShield / …Dev, PvPService) : 15 premières minutes de jeu cumulées : porte incassable
+	-- et objets non volables, sauf s'il a déjà cassé la porte d'un autre joueur (profil, BrokePlayerDoor).
+	BeginnerRobShieldDuration = 15 * 60,
 	-- Défense par le propriétaire (Cantin, 2026-11-12) : un joueur frappé à la batte par le propriétaire
 	-- dans sa boutique (ou en fuite avec un de ses objets), ou mort dans la boutique d'un autre, est sorti
 	-- et ne peut plus voler CETTE boutique pendant ce nombre de secondes (porte et objets).
