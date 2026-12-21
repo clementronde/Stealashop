@@ -111,8 +111,8 @@ local List: { RemoteDef } = {
 		-- seconde sur la durée. Sans cela, des coups se perdent et un joueur au plafond tombe sous les 4,42
 		-- coups par seconde qu'il faut pour casser une vitrine à son niveau (Config/Zones).
 		Jitter = 0.5,
-		-- Cantin 21/12 (Features.WindowHitSmooth), V0 : 0,4 s d'avance au lieu de 0,1. Le client envoie au marqueur Impact,
-		-- qui varie de 0,1 s d'un coup à l'autre, et la gigue du réseau s'y ajoute : au-delà de 0,1 s, un coup vu était perdu.
+		-- Cantin 21/12 (Features.WindowHitSmooth), V0 : 0,4 s d'avance au lieu de 0,1. Un paquet retenu
+		-- par le réseau fait arriver 2 ou 3 coups ensemble : au-delà de 0,1 s, un coup vu était perdu. Même débit sur la durée.
 		SmoothJitter = 2,
 	},
 	{
