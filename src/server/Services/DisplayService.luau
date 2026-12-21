@@ -1932,6 +1932,17 @@ local function padClientText(): boolean
 		or (features.PadClientTextDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
 end
 
+-- N3 (Cantin 21/12, Features.RegisterAttributeOff / …Dev) : l'attribut CashRegister de la parcelle, réécrit chaque seconde
+-- vers tous les joueurs, n'est lu par aucun écran : plus écrit (sauf la remise à 0). Lu à chaque mise à jour.
+local function registerAttributeOff(): boolean
+	local features = Features
+	return features ~= nil
+		and (
+			features.RegisterAttributeOff == true
+			or (features.RegisterAttributeOffDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+		)
+end
+
 -- Cantin (11/12, Features.DisplayBestFloor / DisplayBestFloorDev) : Equip Best prend aussi les objets au sol déverrouillés.
 -- Lu à chaque appui.
 local function displayBestFloor(): boolean
@@ -2084,7 +2095,7 @@ local function publish(player: Player, account: Account, data: Data?)
 			showPads(set, account)
 		end
 		local shown = math.floor(pendingTotal(account))
-		if shown ~= account.shownRegister then
+		if shown ~= account.shownRegister and not registerAttributeOff() then
 			account.shownRegister = shown
 			plot:SetAttribute(REGISTER_ATTRIBUTE, shown)
 		end

@@ -98,6 +98,9 @@ type Watch = {
 	Right: { BasePart },
 	Blinking: boolean,
 	Exploded: boolean,
+	TextEndsAt: number?, -- VanBarsLite : EndsAt du dernier texte du Timer ; nil : à recalculer
+	TextFrom: number, -- heures serveur entre lesquelles ce texte ne change pas
+	TextUntil: number,
 	Connection: RBXScriptConnection?,
 }
 
@@ -117,6 +120,10 @@ local REST_SPEED = 4
 local SOUND_MAX_LIFETIME = 10
 -- Billboard (Cantin 06/12) : la taille tenue au plancher ou au plafond n'est réécrite que si elle bouge de plus de 1 %.
 local BAR_FACTOR_STEP = 0.01
+-- N3 (Cantin 21/12, Features.VanBarsLite / …Dev) : au-delà de MaxDistance + LITE_MARGIN studs, la jauge n'est pas dessinée,
+-- sa taille n'est plus réécrite (elle l'est à l'image où elle revient dans cette marge) ; le texte du Timer n'est
+-- recalculé que quand il doit changer. Coupé : comme avant, à chaque image.
+local LITE_MARGIN = 30 -- V0
 -- Coup trop faible (Cantin 14/12) : attributs posés par ArmoredVanService (StepZone, StepThreshold) et WindowService
 -- (WindowId) ; le billboard du message ; sa hauteur n'est réécrite que si elle bouge de plus de LIFT_STEP studs.
 local TOO_WEAK_SWITCH = "VanTooWeak"
@@ -138,6 +145,10 @@ type Weak = {
 }
 
 local ArmoredVanController = {}
+
+local barsLite: () -> boolean = function(): boolean
+	return false
+end
 
 local watches: { [Model]: Watch } = {}
 local weak: Weak? = nil
@@ -271,6 +282,9 @@ local function sizeBar(bar: Bar, force: boolean)
 	local factor = 1
 	if camera and position then
 		local distance = (camera.CFrame.Position - position).Magnitude
+		if not force and barsLite() and distance > bar.Gui.MaxDistance + LITE_MARGIN then
+			return -- pas dessinée à cette distance
+		end
 		factor = VanBillboard.Factor(bar.LowerLimit, bar.UpperLimit, distance)
 	end
 	if not force and math.abs(factor - bar.Factor) <= BAR_FACTOR_STEP * bar.Factor then
@@ -336,6 +350,7 @@ local function addBar(watch: Watch, instance: Instance)
 		TimerText = nil,
 	}
 	watch.Bars[instance] = bar
+	watch.TextEndsAt = nil
 	refreshBar(bar, VanBillboard.On())
 end
 
@@ -346,16 +361,31 @@ local function updateCountdown(watch: Watch)
 	if watch.Exploded or type(endsAt) ~= "number" then
 		return
 	end
+	local now = Workspace:GetServerTimeNow()
+	local lite = barsLite()
+	if lite and watch.TextEndsAt == endsAt and now >= watch.TextFrom and now < watch.TextUntil then
+		return
+	end
 	local v2 = (ArmoredVan :: any).V2
-	local text = VanCountdown.Text(endsAt - Workspace:GetServerTimeNow(), ArmoredVan.TravelTime, v2.StepTime, #v2.StepZones, v2.Countdown)
+	local text = VanCountdown.Text(endsAt - now, ArmoredVan.TravelTime, v2.StepTime, #v2.StepZones, v2.Countdown)
+	local written = true
 	for _, bar in watch.Bars do
 		if bar.TimerText ~= text then
 			local timer = bar.Gui:FindFirstChild("Timer", true)
 			if timer and timer:IsA("TextLabel") then
 				(timer :: TextLabel).Text = text
 				bar.TimerText = text
+			else
+				written = false -- Timer pas encore arrivé (streaming) : cherché de nouveau à l'image suivante
 			end
 		end
+	end
+	if lite and written then
+		watch.TextEndsAt = endsAt
+		watch.TextFrom = now
+		watch.TextUntil = now + VanCountdown.NextChange(endsAt - now, ArmoredVan.TravelTime, v2.StepTime, #v2.StepZones)
+	else
+		watch.TextEndsAt = nil
 	end
 end
 
@@ -656,6 +686,9 @@ local function track(instance: Instance)
 		Right = beaconParts(model, ArmoredVan.Beacons.Right),
 		Blinking = true,
 		Exploded = false,
+		TextEndsAt = nil,
+		TextFrom = 0,
+		TextUntil = 0,
 		Connection = nil,
 	}
 	watches[model] = watch
@@ -729,6 +762,9 @@ function ArmoredVanController.Start()
 	if (Features :: any).ArmoredVan ~= true then
 		return
 	end
+	pcall(function() -- facultatif (faux arbres des bancs) : absent, comme avant
+		barsLite = (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Watch("VanBarsLite")
+	end)
 	for _, instance in CollectionService:GetTagged(TAG) do
 		track(instance)
 	end

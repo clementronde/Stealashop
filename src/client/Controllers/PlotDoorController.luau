@@ -42,6 +42,11 @@ local LEAVES: { [string]: number } = { Leaf_L = -1, Leaf_R = 1 } -- sens du coul
 local OPEN_DISTANCE = 10
 local SLIDE = 5.7
 local SLIDE_TIME = 0.35
+-- N3 (Cantin 21/12, Features.PlotDoorLite / …Dev) : porte fermée et joueur loin, la distance n'est relue qu'après le temps
+-- qu'il lui faudrait pour arriver à OPEN_DISTANCE à LITE_SPEED studs/s, au plus LITE_MAX_WAIT s (borne d'une
+-- téléportation). La porte s'ouvre donc à la même image qu'avant en courant. Coupé : relue à chaque image.
+local LITE_SPEED = 400 -- V0
+local LITE_MAX_WAIT = 0.1 -- V0
 
 local player = Players.LocalPlayer
 
@@ -53,11 +58,16 @@ type Mine = {
 	parts: { [BasePart]: RBXScriptConnection },
 	leaves: { Leaf },
 	open: number, -- 0 fermé, 1 ouvert
+	center: Vector3?, -- milieu des vantaux fermés (nil : à recalculer)
+	wait: number, -- PlotDoorLite : secondes avant la prochaine lecture de la distance
 }
 
 local PlotDoorController = {}
 
 local mine: Mine? = nil
+local doorLite: () -> boolean = function(): boolean
+	return false
+end
 local wallsSolid = false -- a456 (L-334) : murs invisibles solides pour moi aussi (lu une fois, au Start)
 
 -- a456 : Features.OwnerSolidWalls (partout) ou OwnerSolidWallsDev dans le jeu DEV (Config/ProductIds.IsDev).
@@ -126,6 +136,8 @@ local function collectLeaves(state: Mine, window: Instance)
 			end
 			if not known then
 				table.insert(state.leaves, { model = leaf, sign = sign, base = leaf:GetPivot() })
+				state.center = nil
+				state.wait = 0
 			end
 		end
 	end
@@ -183,7 +195,7 @@ local function adopt(plot: Model)
 		return
 	end
 	release()
-	local state: Mine = { plot = plot, connections = {}, parts = {}, leaves = {}, open = 0 }
+	local state: Mine = { plot = plot, connections = {}, parts = {}, leaves = {}, open = 0, center = nil, wait = 0 }
 	mine = state
 	scan(state)
 	-- Streaming et porte refaite : une nouvelle pièce relance le relevé au tour suivant.
@@ -250,17 +262,31 @@ local function step(dt: number)
 	if state == nil or #state.leaves == 0 then
 		return
 	end
+	local lite = doorLite()
+	if lite and state.wait > 0 then
+		state.wait -= dt
+		if state.wait > 0 then
+			return
+		end
+	end
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	local target = 0
 	if root and root:IsA("BasePart") then
-		local center = Vector3.zero
-		for _, leaf in state.leaves do
-			center += leaf.base.Position
+		local center = state.center
+		if center == nil then
+			local sum = Vector3.zero
+			for _, leaf in state.leaves do
+				sum += leaf.base.Position
+			end
+			center = sum / #state.leaves
+			state.center = center
 		end
-		center /= #state.leaves
-		if (root.Position - center).Magnitude <= OPEN_DISTANCE then
+		local distance = (root.Position - (center :: Vector3)).Magnitude
+		if distance <= OPEN_DISTANCE then
 			target = 1
+		elseif lite and state.open == 0 then
+			state.wait = math.min((distance - OPEN_DISTANCE) / LITE_SPEED, LITE_MAX_WAIT)
 		end
 	end
 	if state.open == target then
@@ -278,6 +304,10 @@ end
 
 function PlotDoorController.Start()
 	wallsSolid = solidWallsEnabled()
+	pcall(function() -- facultatif (faux arbres des bancs) : absent, comme avant
+		local shared = ReplicatedStorage:FindFirstChild("Shared") :: any
+		doorLite = (require(shared:FindFirstChild("PerfLite")) :: any).Watch("PlotDoorLite")
+	end)
 	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
 		track(plot)
 	end
