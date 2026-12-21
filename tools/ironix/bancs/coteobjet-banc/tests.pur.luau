@@ -64,20 +64,18 @@ check(Mutations.Label({ Effect = "Disco" }) == "DISCO" and Mutations.ItemName("S
 check(#Mutations.Effects == 7, "les 7 effets ordinaires seuls dans les tirages et l'index")
 
 -- 3. tirage : la fonction du serveur, extraite
-local body = string.match(SOURCES["server/Services/StoreHeistService.luau"], "(StoreHeistService%.EventMutation = function%(.-\nend\n)")
-check(body ~= nil, "StoreHeistService.EventMutation trouvée")
-check(string.find(SOURCES["server/Services/StoreHeistService.luau"], "local mutation = StoreHeistService.EventMutation(itemId, drawMutation(itemId, opener, p3))", 1, true) ~= nil, "branchée sur le tirage de tous les rayons")
+local body = string.match(SOURCES["server/Services/StoreHeistService.luau"], "(local function drawMutation%(.-\nend\n)")
+check(body ~= nil, "StoreHeistService.drawMutation trouvée")
 local draws, state = 0, 7
 local rng = { NextNumber = function()
 	draws += 1
 	state = (state * 16807) % 2147483647
 	return state / 2147483647
 end }
-local service = {}
 local Items = loadNode(cfg.Items)
-local fn = assert(loadstring(body))
-setfenv(fn, setmetatable({ StoreHeistService = service, Shared = shared, Items = Items, random = rng, require = fakeRequire }, { __index = _G }))
-fn()
+local fn = assert(loadstring(body .. "\nreturn drawMutation"))
+setfenv(fn, setmetatable({ Items = Items, Mutations = Mutations, OpenLuck = { V2 = false }, random = rng }, { __index = _G }))
+local drawMutation = fn()
 local ITEM = "Z1_ChocolatDeDubai"
 local NATURAL = { Shiny = 6, Gold = 3, Neon = 2, Diamond = 1.5, Glitch = 1, Hacked = 0.5, Rainbow = 0.2, None = 85.8 }
 local EXPECTED = {
@@ -107,7 +105,7 @@ for _, theme in { "Disco", "MeteorShower", "MoneyRain", "" } do
 	local count = {}
 	draws = 0
 	for _ = 1, 100000 do
-		local got = service.EventMutation(ITEM, Mutations.Roll(rng))
+		local got = drawMutation(ITEM)
 		local id = if got then got.Effect else "None"
 		count[id] = (count[id] or 0) + 1
 	end
@@ -123,7 +121,7 @@ for _, theme in { "Disco", "MeteorShower", "MoneyRain", "" } do
 	check(worst < 0.4, `{name} : 100 000 tirages = la vue (écart max {worst} point)`)
 	check(draws == (if want == NATURAL then 100000 else 200000), `{name} : {if want == NATURAL then "aucun tirage en plus" else "un tirage en plus"}`)
 	if TUTORIAL then
-		check(service.EventMutation(TUTORIAL, nil) == nil, `{name} : jamais sur l'objet du tuto`)
+		check(drawMutation(TUTORIAL) == nil, `{name} : jamais sur l'objet du tuto`)
 	end
 end
 ATTR.AdminAbuseTheme = "Disco"
@@ -132,6 +130,16 @@ if ON then
 	check(EventMutations.Roll(zero, { Effect = "Rainbow" }).Effect == "Rainbow", "Rainbow (×10) jamais remplacé")
 	local got = EventMutations.Roll(zero, { Size = "Huge", Effect = "Gold" })
 	check(got.Effect == "Disco" and got.Size == "Huge", "Gold remplacé, la taille reste")
+end
+
+-- le même tirage avec Luck P3 (règle fausse, effet connu) : l'événement passe aussi
+do
+	local seen = {}
+	for _ = 1, 2000 do
+		local got = drawMutation(ITEM, nil, { Rule = { RollEffect = function() return { Effect = "Gold" } end }, Mutation = 1 })
+		seen[got.Effect] = true
+	end
+	check((seen.Disco == true) == ON and seen.Gold == true, "colis de magasin (Luck additive) : l'événement passe aussi")
 end
 
 -- 4. cote de référence d'un objet Disco : sa chance (4,915 %) sur celle d'un objet sans mutation (85,8 %)

@@ -32,6 +32,7 @@
 --   Mutations.Roll(rng, luck?) -> Mutation?            un tirage des deux familles ; nil = aucune (a486 : luck = chance
 --                                                      du serveur du modèle R2, chances d'effet × luck)
 --   Mutations.EventEffects: { Entry }                  mutations d'événement (Disco, Meteor), hors des tirages ordinaires
+--   Mutations.WithEvent(rng, mutation?) -> Mutation?   mutation tirée, puis celle de l'événement en cours (StoreHeistService)
 --   Mutations.EventReplaces(event, effectId?) -> boolean   l'événement remplace-t-il cet effet (pas s'il rapporte plus)
 --   Mutations.Sanitize(value) -> Mutation?             copie propre d'une mutation lue (profil,
 --                                                      payload) : Id inconnus retirés ; nil si vide
@@ -206,6 +207,13 @@ end
 function Mutations.EventReplaces(event: Entry, effectId: string?): boolean
 	local current = if effectId ~= nil then EFFECT_BY_ID[effectId] else nil
 	return current == nil or current.IncomeMultiplier <= event.IncomeMultiplier
+end
+
+-- `mutation` tirée, puis celle de l'événement en cours (Shared/EventMutations.Roll) ; coupé, sans événement ou module
+-- absent : `mutation` telle quelle.
+function Mutations.WithEvent(rng: Random, mutation: Mutation?): Mutation?
+	local module = script.Parent.Parent:FindFirstChild("EventMutations")
+	return if module then (require :: any)(module).Roll(rng, mutation) else mutation
 end
 
 -- Copie propre d'une mutation venue du profil ou d'un payload : seuls les Id connus restent. nil si

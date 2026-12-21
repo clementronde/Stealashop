@@ -1441,35 +1441,25 @@ end
 -- (drawContent) est parti avec Features.ShelfOpen (vague 53).
 -- Luck P3 (18/12) : `p3` (colis de rayon de magasin, interrupteur allumé : { Rule = Shared/LuckP3, Rarity, Mutation,
 -- MutationFloor } de startReveal) : l'effet est tiré par la règle P3 avec la Luck des mutations de l'ouverture ; absent : comme avant.
+-- Cantin 21/12 (Features.EventMutations) : puis celle de l'événement DISCO ou METEOR SHOWER (Mutations.WithEvent) ; coupé ou
+-- sans événement : la même, aucun tirage en plus.
 local function drawMutation(itemId: string, opener: Player?, p3: any): Mutations.Mutation?
 	local item = Items.ById[itemId]
 	if item == nil or item.TutorialOnly then
 		return nil
 	end
 	if p3 ~= nil then
-		return p3.Rule.RollEffect(random, p3.Mutation, p3.MutationFloor)
+		return Mutations.WithEvent(random, p3.Rule.RollEffect(random, p3.Mutation, p3.MutationFloor))
 	end
 	-- a486 (chance « R2 », OpenLuck.V2) : les mutations d'effet × la chance du serveur (Config/Mutations.Roll).
 	if OpenLuck.V2 then
 		-- 01/12 (L-583) : celle qui pèse sur l'ouvreur (OpenLuck.ServerLuckFor : rien pour un compte restreint).
 		local serverLuck = OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(opener) })
 		if serverLuck > 1 then
-			return Mutations.Roll(random, serverLuck)
+			return Mutations.WithEvent(random, Mutations.Roll(random, serverLuck))
 		end
 	end
-	return Mutations.Roll(random)
-end
-
--- Cantin 21/12 (Features.EventMutations ; sur la table du module : plafond de 200 registres) : `mutation` tirée ci-dessus,
--- puis celle de l'événement DISCO ou METEOR SHOWER (Shared/EventMutations). Coupé, sans événement ou module absent :
--- `mutation` telle quelle, aucun tirage en plus. Jamais pour un objet TutorialOnly.
-StoreHeistService.EventMutation = function(itemId: string, mutation: Mutations.Mutation?): Mutations.Mutation?
-	local module = Shared:FindFirstChild("EventMutations")
-	local item = Items.ById[itemId]
-	if module == nil or item == nil or item.TutorialOnly then
-		return mutation
-	end
-	return (require(module :: any) :: any).Roll(random, mutation)
+	return Mutations.WithEvent(random, Mutations.Roll(random))
 end
 
 -- Vague 76 : apparence d'un colis de rareté `rarity` sans modèle BOX_<Rareté> : l'ancien type de même temps de prise
@@ -3320,7 +3310,7 @@ local function drawShelfContent(
 			if order < info.Order and not zonesOnly then
 				warnOnce(`nowhere.{wanted}`, `aucun objet {wanted} tirable dans aucune zone (Config/Items) : un objet {rarityId} sort à la place`)
 			end
-			local mutation = StoreHeistService.EventMutation(itemId, drawMutation(itemId, opener, p3))
+			local mutation = drawMutation(itemId, opener, p3)
 			if sizeOdds then
 				local total, size = 0, nil
 				for _, entry in Mutations.Sizes do

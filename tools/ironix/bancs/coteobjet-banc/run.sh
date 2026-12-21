@@ -7,7 +7,7 @@
 #   vol        vrais PvPService, CarryService, DisplayService (a32) : la cote passe de la victime au voleur ;
 #   presentoir vrai DisplayService (a53) : attribut OpenedOdds du modèle exposé ;
 #   socle      vrai VfxController (a161) : texte « 1 in N » du grand socle ;
-#   pur        vrais KeptOdds, EventMutations, Mutations, LuckP3, ChanceDetails, ItemOdds et la fonction EventMutation de
+#   pur        vrais KeptOdds, EventMutations, Mutations, LuckP3, ChanceDetails, ItemOdds et drawMutation de
 #              StoreHeistService : bornes, règle de l'événement, tirage = vue (100 000 tirages), coupé = aucun tirage en plus.
 # Passes : on (ItemKeepsOdds), off (coupé : comme avant) ; pur : EventMutations allumé puis coupé.
 # Mutants : mutants.sh. Entrée du lanceur : "coteobjet:$REPO/tools/ironix/bancs/coteobjet-banc/run.sh:$REPO"

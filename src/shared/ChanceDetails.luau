@@ -303,7 +303,7 @@ function ChanceDetails.Weights(parts: Parts?): { Line }
 end
 
 -- Cantin 21/12 (Features.EventMutations) : pendant DISCO ou METEOR SHOWER, les chances avec la mutation de l'événement, comme
--- le tirage (StoreHeistService.EventMutation) ; coupé, sans événement ou module absent : les mêmes lignes.
+-- le tirage (StoreHeistService.drawMutation) ; coupé, sans événement ou module absent : les mêmes lignes.
 local function withEvent(lines: { Line }): { Line }
 	local module = Shared:FindFirstChild("EventMutations")
 	return if module then (require(module :: any) :: any).Lines(lines) else lines
