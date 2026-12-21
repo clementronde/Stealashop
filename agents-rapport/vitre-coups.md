@@ -36,3 +36,16 @@ Ces valeurs sont des V0 (`Config/Balance.Hit.Smooth`, `Net/Definitions`).
   était vraiment il y a moins de 0,8 s.
 - Le chiffre de dégâts flottant attend toujours le serveur.
 - Deux voleurs sur la même porte : le plafond commun de 8 coups par seconde reste.
+
+## Preuves (vérifié auto, rien joué)
+
+- Banc vitrecoups : 150 vérifications, 0 échec (allumé, coupé, 5 mutants rouges). Vrais Net, WindowService, HitController et
+  WindowController ; effets de verre remplacés par un témoin.
+- 28 bancs voisins contre la base : 12 verts des deux côtés, 14 rouges à l'identique, 2 rouges différents (a08, a284) : 2 et 1
+  échecs de plus net, car le refus « trop loin » s'écrit jusqu'à 0,25 s plus tard et 2 des 15 coups simultanés comptent à leur
+  tour. Interrupteur coupé, a08, a284 et a16 donnent les mêmes échecs que la base. Attentes de ces bancs non modifiées.
+- Typecheck : 30 / 2 des deux côtés, aucune erreur ajoutée.
+
+## Reste
+
+- Ligne du lanceur à ajouter à la fusion : `"vitrecoups:$REPO/tools/ironix/bancs/vitrecoups-banc/run.sh:$REPO"`.
