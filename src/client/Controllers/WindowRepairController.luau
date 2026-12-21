@@ -75,11 +75,12 @@ local function play(store: Instance)
 end
 
 local function watch(store: Instance)
-	if watched[store] == nil then
-		watched[store] = store:GetAttributeChangedSignal(REPAIR_AT_ATTRIBUTE):Connect(function()
-			play(store)
-		end)
+	if watched[store] then
+		return
 	end
+	watched[store] = store:GetAttributeChangedSignal(REPAIR_AT_ATTRIBUTE):Connect(function()
+		play(store)
+	end)
 end
 
 function WindowRepairController.Start()
