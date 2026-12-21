@@ -1094,7 +1094,7 @@ end
 -- Cantin 21/12 (Shared/KeptOdds) : N du « 1 IN N » de l'ouverture, posé par DisplayService ; nil : cote de Shared/ItemOdds.
 local function keptOdds(source: Instance): number?
 	local module = Shared:FindFirstChild("KeptOdds")
-	local rule: any = if module then require(module :: any) else nil
+	local rule: any = if module then (require :: any)(module) else nil
 	return if rule then rule.Sanitize(source:GetAttribute(rule.Attribute)) else nil
 end
 

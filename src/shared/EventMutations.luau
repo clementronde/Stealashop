@@ -23,7 +23,7 @@ local EventMutations = {}
 
 function EventMutations.Current(): Mutations.Entry?
 	local ok, entry = pcall(function(): any
-		if (require(Shared:FindFirstChild("LiveFeatures") :: any) :: any).On("EventMutations") ~= true then
+		if ((require :: any)(Shared:FindFirstChild("LiveFeatures"))).On("EventMutations") ~= true then
 			return nil
 		end
 		local theme = Workspace:GetAttribute((require(Shared.Config.AdminAbuse) :: any).ThemeAttribute)
@@ -48,15 +48,16 @@ function EventMutations.Roll(rng: Random, mutation: Mutations.Mutation?): Mutati
 	return { Size = if mutation then mutation.Size else nil, Effect = event.Id }
 end
 
-function EventMutations.Lines(lines: { any }): { any }
+export type Line = { Id: string, Rarity: string?, Percent: number }
+function EventMutations.Lines(lines: { Line }): { Line }
 	local event = EventMutations.Current()
 	if event == nil then
 		return lines
 	end
-	local out: { any } = {}
+	local out: { Line } = {}
 	local taken = 0
 	for _, line in lines do
-		local copy = table.clone(line)
+		local copy: Line = { Id = line.Id, Rarity = line.Rarity, Percent = line.Percent }
 		if Mutations.EventReplaces(event, copy.Id) then
 			local part = copy.Percent * event.Chance / 100
 			taken += part

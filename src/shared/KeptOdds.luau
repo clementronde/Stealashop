@@ -25,7 +25,7 @@ local MIN = 2 -- « 1/1 ça n'existe pas » (Cantin, 11/12), comme Formulas.Unbo
 
 function KeptOdds.On(): boolean
 	local ok, on = pcall(function(): any
-		return (require(Shared:FindFirstChild("LiveFeatures") :: any) :: any).On("ItemKeepsOdds")
+		return ((require :: any)(Shared:FindFirstChild("LiveFeatures"))).On("ItemKeepsOdds")
 	end)
 	return ok and on == true
 end
@@ -46,7 +46,7 @@ function KeptOdds.Shown(oneIn: any, scaleZone: number?): number?
 		return raw
 	end
 	local ok, scaled = pcall(function(): any
-		return (require(Shared:FindFirstChild("ZoneLuckScale") :: any) :: any).odds(scaleZone, oneIn)
+		return ((require :: any)(Shared:FindFirstChild("ZoneLuckScale"))).odds(scaleZone, oneIn)
 	end)
 	return if ok then KeptOdds.Sanitize(scaled) else raw
 end
@@ -59,7 +59,7 @@ function KeptOdds.Gift(percent: any, zone: any): number?
 		local Formulas = require(Shared.Config.Formulas) :: any
 		local oneIn = Formulas.UnboxOdds(math.min(percent / 100, 1))
 		local module = Shared:FindFirstChild("ZoneLuckScale")
-		local scale: any = if module then require(module :: any) else nil
+		local scale: any = if module then (require :: any)(module) else nil
 		return KeptOdds.Shown(oneIn, if scale and scale.on() then scale.zone(zone) else nil)
 	end)
 	return if ok then shown else nil
