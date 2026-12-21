@@ -34,7 +34,7 @@ mutant() { # mutant <nom> <fichier sous src> <expression perl>
 	local out line
 	out="$(joue on "$TMP/mut")"; line="$(bilan "$out")"
 	if [ -n "$line" ] && ! printf '%s' "$line" | grep -q ", 0 échec"; then
-		echo "  mutant $1 : rouge ($line) : $(printf '%s\n' "$out" | grep -m1 'ÉCHEC' | sed 's/^ *//')"
+		echo "  mutant $1 : rouge, règle vue par $(printf '%s\n' "$out" | grep -m1 'ÉCHEC' | sed 's/^ *ÉCHEC //')"
 	else
 		echo "  ÉCHEC mutant $1 : pas vu (${line:-arrêté avant la fin})"; fails=$((fails + 1))
 	fi

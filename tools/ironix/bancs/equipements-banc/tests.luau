@@ -125,7 +125,7 @@ do
 		setup(); place(A, v(-100, 3, 0), v(1, 0, 0)); place(B, v(-100 + d, 3, 0))
 		check((use(A, id)) == false, `P6 {id} : zone safe`)
 		if id == "Handcuffs" or id == "Lasso" then
-			setup(); place(A, v(-54 + d, 3, 0), v(-1, 0, 0)); place(B, v(-54, 3, 0)); PAYLOAD[B] = { Kind = "PlayerItem", ItemId = "V", Rarity = "Rare", VictimUserId = 1 }
+			setup(); place(A, v(-52 + d, 3, 0), v(-1, 0, 0)); place(B, v(-52, 3, 0)); PAYLOAD[B] = { Kind = "PlayerItem", ItemId = "V", Rarity = "Rare", VictimUserId = 1 }
 			check((use(A, id)) == false, `P6b {id} : son voleur déjà en zone safe, lui dehors : pas de prise`)
 		end
 		setup(); place(B, v(10 + ({ Slap = 7.5, Handcuffs = 7.5, Taser = 20.5, Lasso = 25.5 })[id], 3, 0))
