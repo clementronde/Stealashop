@@ -63,6 +63,8 @@
 --       Derniers PV reçus ; nil tant que la vitrine n'a jamais été touchée.
 --   WindowController.GetFraction(windowId) -> number
 --       PV / PV max : 1 sans nouvelles (vitre pleine), 0 si elle est cassée.
+--   WindowController.PredictHit(windowId)
+--       Cantin 21/12 : un coup du joueur local vient de partir ; la barre de PV baisse tout de suite.
 --   WindowController.GetWindow(windowId) -> (window: Instance?, model: Model?)
 --       L'objet `Window` (Part, MeshPart ou Model) et son magasin ou sa parcelle, s'ils sont là.
 --   WindowController.OnHP(fn(windowId, hp, maxHp)) -> déconnexion
@@ -102,6 +104,9 @@ local function optionalConfig(name: string): any
 end
 local FeaturesCfg: any = optionalConfig("Features") or {}
 local ProductIdsCfg: any = optionalConfig("ProductIds") or {}
+-- Cantin 21/12 : Config/Balance.Hit.Smooth.PredictSeconds (Balance absent d'un faux arbre de banc : jamais atteint).
+local BalanceCfg: any = optionalConfig("Balance")
+local PREDICT_SECONDS: number = if BalanceCfg and BalanceCfg.Hit and BalanceCfg.Hit.Smooth then BalanceCfg.Hit.Smooth.PredictSeconds else 1
 
 type HPListener = (windowId: string, hp: number, maxHp: number) -> ()
 type HitListener = (windowId: string, point: Vector3, hitter: Player?) -> ()
@@ -232,13 +237,59 @@ local function maxHpOf(entry: Entry): number
 	return if type(value) == "number" then value else 0
 end
 
--- PV connus de la vitrine (les PV max si aucun coup n'a encore été reçu).
+-- Cantin 21/12 (Features.WindowHitSmooth ; PredictHit, appelé par HitController à l'envoi du coup) : coups du joueur local
+-- pas encore vus dans les PV du serveur, montrés d'avance dans la barre seulement (GetHP, GetFraction et OnHP restent ceux
+-- du serveur). Un WindowHP plus bas que le précédent les solde, du plus ancien au plus récent : la barre rejoint le serveur
+-- sans remonter. Jamais comptés (refusés) : rendus après Balance.Hit.Smooth.PredictSeconds s.
+type Predicted = { At: number, Damage: number }
+local predicted: { [string]: { Predicted } } = {}
+-- Dégâts du dernier coup compté du joueur local, par sorte de vitrine, et son attribut Damage à ce moment.
+type OwnDamage = { Damage: number, Base: any }
+local ownDamage: { [boolean]: OwnDamage } = {}
+
+-- Dégâts attendus d'un coup : ceux du dernier coup compté (potion et Door Breaker compris) si l'arme n'a pas changé ;
+-- sinon l'attribut Damage (magasin PNJ) ou 1 (porte de boutique).
+local function expectedDamage(entry: Entry): number
+	local base = player:GetAttribute("Damage")
+	local last = ownDamage[entry.IsPlot]
+	if last and (entry.IsPlot or last.Base == base) then
+		return last.Damage
+	end
+	return if entry.IsPlot then 1 elseif type(base) == "number" then base else 0
+end
+
+-- Solde des coups montrés d'avance : les PV du serveur ont baissé de `drop`. Un coup est soldé dès la moitié de ses dégâts
+-- (la vitre se répare un peu entre deux envois).
+local function settle(windowId: string, drop: number)
+	local list = predicted[windowId]
+	while list and #list > 0 and drop >= list[1].Damage / 2 do
+		drop -= list[1].Damage
+		table.remove(list, 1)
+	end
+end
+
+-- PV connus de la vitrine (les PV max si aucun coup n'a encore été reçu), moins les coups montrés d'avance.
 local function hpOf(entry: Entry, maxHp: number): number
 	local known = hpById[entry.Id]
-	if known == nil then
-		return maxHp
+	local hp = if known == nil then maxHp else math.min(known.hp, maxHp)
+	local list = predicted[entry.Id]
+	if list == nil then
+		return hp
 	end
-	return math.min(known.hp, maxHp)
+	local now = os.clock()
+	while #list > 0 and now - list[1].At > PREDICT_SECONDS do
+		table.remove(list, 1)
+	end
+	if #list == 0 then
+		predicted[entry.Id] = nil
+		return hp
+	end
+	local shown = hp
+	for _, hit in list do
+		shown -= hit.Damage
+	end
+	-- Jamais 0 d'avance : c'est le serveur qui casse la vitre.
+	return math.max(shown, math.min(hp, math.max(1, maxHp * 0.01)))
 end
 
 ------------------------------------------------------------------------------
@@ -1095,6 +1146,7 @@ local function addEntry(id: string, window: Instance, model: Model)
 			local rebuilt = entry.WasBroken and not broken
 			entry.WasBroken = broken
 			if rebuilt then
+				predicted[id] = nil
 				local maxHp = maxHpOf(entry)
 				hpById[id] = { hp = maxHp, maxHp = maxHp }
 				emitId(rebuiltListeners, id)
@@ -1184,6 +1236,22 @@ function WindowController.GetHP(windowId: string): (number?, number?)
 	return entry.hp, entry.maxHp
 end
 
+-- Cantin 21/12 : coup du joueur local parti à l'instant sur `windowId` ; sa barre baisse sans attendre le serveur.
+function WindowController.PredictHit(windowId: string)
+	local entry = entries[windowId]
+	if entry == nil or entry.Window:GetAttribute(BROKEN_ATTRIBUTE) == true then
+		return
+	end
+	local damage = expectedDamage(entry)
+	if damage <= 0 then
+		return
+	end
+	local list = predicted[windowId] or {}
+	predicted[windowId] = list
+	table.insert(list, { At = os.clock(), Damage = damage })
+	refresh(entry, rootPosition())
+end
+
 function WindowController.GetFraction(windowId: string): number
 	local entry = entries[windowId]
 	if entry and entry.Window:GetAttribute(BROKEN_ATTRIBUTE) == true then
@@ -1239,6 +1307,8 @@ function WindowController.Start()
 	local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
 
 	Net.Client.WindowHP:Connect(function(windowId: string, hp: number, maxHp: number)
+		local before = hpById[windowId]
+		settle(windowId, (if before then before.hp else maxHp) - hp) -- Cantin 21/12
 		hpById[windowId] = { hp = hp, maxHp = maxHp }
 		for _, listener in table.clone(hpListeners) do
 			task.spawn(listener, windowId, hp, maxHp)
@@ -1249,9 +1319,13 @@ function WindowController.Start()
 		end
 	end)
 
-	Net.Client.WindowHit:Connect(function(windowId: string, point: Vector3, hitter: Player?)
-		if entries[windowId] == nil then
+	Net.Client.WindowHit:Connect(function(windowId: string, point: Vector3, hitter: Player?, damage: number?)
+		local hitEntry = entries[windowId]
+		if hitEntry == nil then
 			return -- cible d'événement (camion) ou vitrine pas encore là : rien à creuser
+		end
+		if hitter == player and damage ~= nil then
+			ownDamage[hitEntry.IsPlot] = { Damage = damage, Base = player:GetAttribute("Damage") } -- Cantin 21/12
 		end
 		for _, listener in table.clone(hitListeners) do
 			task.spawn(listener, windowId, point, hitter)
@@ -1266,6 +1340,7 @@ function WindowController.Start()
 		if known then
 			known.hp = 0
 		end
+		predicted[windowId] = nil
 		local entry = entries[windowId]
 		if entry then
 			entry.WasBroken = true

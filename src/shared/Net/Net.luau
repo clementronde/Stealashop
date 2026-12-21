@@ -175,6 +175,19 @@ end
 
 local windows: { [Player]: { [string]: Window } } = {}
 
+-- Cantin 21/12 : marge de gigue de `def`, SmoothJitter si Features.WindowHitSmooth est allumé. Shared/LiveFeatures absent
+-- (faux arbre d'un banc) : Jitter, comme avant.
+local function jitterOf(def: RemoteDef): number?
+	local smooth = def.SmoothJitter
+	if smooth == nil then
+		return def.Jitter
+	end
+	local ok, on = pcall(function(): boolean
+		return (require(script.Parent.Parent.LiveFeatures) :: any).On("WindowHitSmooth")
+	end)
+	return if ok and on == true then smooth else def.Jitter
+end
+
 local function getWindow(player: Player, def: RemoteDef): Window
 	local perPlayer = windows[player]
 	if perPlayer == nil then
@@ -184,7 +197,7 @@ local function getWindow(player: Player, def: RemoteDef): Window
 	local window = perPlayer[def.Name]
 	if window == nil then
 		-- Remote serveur → client : limite 0, tout appel du client est refusé.
-		window = RateLimiter.new(def.RatePerSecond or 0, def.Jitter)
+		window = RateLimiter.new(def.RatePerSecond or 0, jitterOf(def))
 		perPlayer[def.Name] = window
 	end
 	return window

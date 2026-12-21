@@ -56,6 +56,10 @@
 -- camion, et la lecture est muette à son marqueur Impact (son de MarkerSounds et arrêt sur image, AnimationController).
 -- Coupé ou module absent : comme avant.
 --
+-- Coup vu = coup compté (Cantin 21/12, Features.WindowHitSmooth) : aucune vitrine à portée au clic, mais une au marqueur
+-- Impact (joueur qui court vers elle pendant le geste) : elle est frappée à ce moment, avec son retour local. Et la barre
+-- de PV baisse dès l'envoi du coup (WindowController.PredictHit), sans attendre le serveur. Coupé : comme avant.
+--
 -- Lu sur les objets (rien n'est cherché par chemin) :
 --   Tool de casse : attribut ToolId (ToolService). La batte (slot 2, attribut BatTool, jamais
 --   ToolId) est ignorée ici : son coup est à BatController ;
@@ -105,6 +109,19 @@ local hitVariants: HitVariantsApi? = (function(): HitVariantsApi?
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result :: any else nil
 end)()
+
+-- Cantin 21/12 : Features.WindowHitSmooth ; Shared/LiveFeatures absent (faux arbre d'un banc) : coupé.
+local function smooth(): boolean
+	local ok, on = pcall(function(): boolean
+		return (require(Shared:FindFirstChild("LiveFeatures") :: any) :: any).On("WindowHitSmooth")
+	end)
+	return ok and on == true
+end
+
+-- Ce que ce contrôleur utilise de WindowController (Cantin 21/12).
+type WindowApi = {
+	PredictHit: (windowId: string) -> (),
+}
 
 -- Ce que ce contrôleur utilise d'AnimationController (a09).
 type AnimationApi = {
@@ -157,6 +174,7 @@ type PendingHit = {
 	Character: Model,
 	Sent: boolean, -- déjà parti (ou abandonné) : plus rien ne le renvoie
 	Connection: RBXScriptConnection?, -- marqueur Impact de la piste jouée pour ce clic
+	Late: boolean, -- Cantin 21/12 : rien à portée au clic, cible cherchée au moment de l'envoi
 	Track: AnimationTrack?, -- piste du coup (arrêtée si la capture l'interrompt)
 }
 
@@ -166,6 +184,7 @@ local Net: any = nil
 local animation: AnimationApi? = nil
 local shatter: ShatterApi? = nil
 local truck: TruckApi? = nil
+local windowApi: WindowApi? = nil
 local lastHitAt = -math.huge -- heure « de rythme » du dernier coup (voir onActivated)
 local queuedClick = false -- un clic trop tôt attend la fin de l'intervalle (voir l'en-tête)
 local pending: PendingHit? = nil -- un seul à la fois
@@ -302,6 +321,10 @@ end
 -- du coup sur le camion), sauf coup refusé prévu (`quiet`). Les vitres ont le leur dans ShatterController.LocalHit.
 local function strike(windowId: string, point: Vector3, isWindow: boolean, quiet: boolean)
 	Net.Client.HitWindow:Fire(windowId)
+	local bars = windowApi
+	if bars and isWindow and not quiet and smooth() then
+		pcall(bars.PredictHit, windowId) -- Cantin 21/12 : la barre de PV baisse tout de suite
+	end
 	local api = truck
 	if api and not isWindow and not quiet then
 		pcall(api.LocalHit, windowId, point)
@@ -311,6 +334,47 @@ end
 -- 29/11 : le joueur local est attrapé (attribut GuardStunned, règle NoHitWhenCaught allumée).
 local function isCaught(): boolean
 	return player:GetAttribute(CAUGHT_ATTRIBUTE) ~= nil
+end
+
+-- Cantin 11/12 (Shared/RefusedHit) : true si le serveur refusera ce coup avec son message.
+local function isRefused(root: BasePart, windowId: string, model: Instance, kind: string): boolean
+	local refusal = refusedHit
+	if refusal == nil or not refusal.on() then
+		return false
+	end
+	local ok, reason = pcall(function(): string?
+		return refusal.windowRefused({
+			Player = player,
+			Model = model,
+			Kind = kind,
+			WindowId = windowId,
+			Position = root.Position,
+			Now = Workspace:GetServerTimeNow(),
+		})
+	end)
+	return ok and reason ~= nil
+end
+
+-- Cantin 21/12 (WindowHitSmooth) : coup lancé hors de portée ; à l'impact, la vitrine alors à portée est frappée.
+local function strikeLate(hit: PendingHit)
+	local root = hit.Character:FindFirstChild("HumanoidRootPart")
+	if root == nil or not root:IsA("BasePart") then
+		return
+	end
+	local windowId, point, isWindow, model, kind = findTarget(root :: BasePart)
+	if windowId == nil or point == nil or model == nil then
+		return -- vraiment dans le vide
+	end
+	local quiet = isRefused(root :: BasePart, windowId, model, kind)
+	local refusal = refusedHit
+	if refusal and hit.Track then
+		pcall(refusal.setMuted, hit.Track, quiet)
+	end
+	strike(windowId, point, isWindow, quiet)
+	local api = shatter
+	if api and isWindow and not quiet then
+		pcall(api.LocalHit, windowId, point, nil) -- l'impact, c'est maintenant
+	end
 end
 
 -- Envoie le coup en attente `hit`, une seule fois, quel que soit celui qui l'appelle en premier
@@ -337,7 +401,12 @@ local function sendHit(hit: PendingHit)
 		end
 		return
 	end
-	if canStrike(hit.Tool, hit.Character) then
+	if not canStrike(hit.Tool, hit.Character) then
+		return
+	end
+	if hit.Late then
+		strikeLate(hit)
+	else
 		strike(hit.WindowId, hit.Point, hit.IsWindow, hit.Quiet)
 	end
 end
@@ -358,7 +427,8 @@ local function deferHit(
 	quiet: boolean,
 	tool: Tool,
 	character: Model,
-	track: AnimationTrack
+	track: AnimationTrack,
+	late: boolean
 )
 	local hit: PendingHit = {
 		WindowId = windowId,
@@ -369,6 +439,7 @@ local function deferHit(
 		Character = character,
 		Sent = false,
 		Connection = nil,
+		Late = late,
 		Track = track,
 	}
 	pending = hit
@@ -425,18 +496,7 @@ local function onActivated(tool: Tool, due: boolean?)
 	local refusal = refusedHit
 	if refusal then
 		if windowId and model and refusal.on() then
-			local target = model
-			local ok, reason = pcall(function(): string?
-				return refusal.windowRefused({
-					Player = player,
-					Model = target,
-					Kind = kind,
-					WindowId = windowId,
-					Position = (root :: BasePart).Position,
-					Now = Workspace:GetServerTimeNow(),
-				})
-			end)
-			quiet = ok and reason ~= nil
+			quiet = isRefused(root :: BasePart, windowId, model, kind)
 		end
 		if track then
 			pcall(refusal.setMuted, track, quiet)
@@ -444,7 +504,7 @@ local function onActivated(tool: Tool, due: boolean?)
 	end
 	if windowId and point then
 		if track then
-			deferHit(windowId, point, isWindow, quiet, tool, character, track)
+			deferHit(windowId, point, isWindow, quiet, tool, character, track, false)
 		else
 			strike(windowId, point, isWindow, quiet) -- pas d'animation : le coup part au clic
 		end
@@ -452,6 +512,8 @@ local function onActivated(tool: Tool, due: boolean?)
 		if api and isWindow and not quiet then
 			pcall(api.LocalHit, windowId, point, track) -- retour de verre : vitres seulement
 		end
+	elseif track and smooth() then
+		deferHit("", (root :: BasePart).Position, false, false, tool, character, track, true) -- Cantin 21/12 : cible à l'impact
 	end
 end
 
@@ -498,6 +560,13 @@ function HitController.Start()
 		local ok, result = pcall(require, truckModule)
 		if ok and type(result) == "table" and type((result :: any).LocalHit) == "function" then
 			truck = result :: any
+		end
+	end
+	local windowModule = script.Parent:FindFirstChild("WindowController")
+	if windowModule and windowModule:IsA("ModuleScript") then
+		local ok, result = pcall(require, windowModule)
+		if ok and type(result) == "table" and type((result :: any).PredictHit) == "function" then
+			windowApi = result :: any
 		end
 	end
 	-- 29/11 : la capture interrompt tout de suite le coup en attente (sans attendre son marqueur Impact).
