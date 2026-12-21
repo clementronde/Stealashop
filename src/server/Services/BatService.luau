@@ -1254,6 +1254,8 @@ local function step()
 	end
 end
 
+BatService._Gear = { Candidate = candidateFor, Apply = applyHit, Listeners = hitListeners, InSafeZone = isInSafeZone, RayParams = rayParams } -- Cantin 21/12 : GearService (équipements) suit les règles et l'effet de la batte
+
 -- Démarrage --------------------------------------------------------------------------------------
 
 function BatService.Init()

@@ -12,7 +12,7 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
-export type GearId = "Speed" | "Springs" | "Invisible"
+export type GearId = "Speed" | "Springs" | "Invisible" | "Slap"
 
 export type Gear = {
 	Id: GearId,
@@ -26,6 +26,10 @@ export type Gear = {
 	Color: Color3, -- bloc de repli
 	Duration: number?, -- s d'effet
 	Multiplier: number?, -- vitesse ou hauteur de saut
+	Range: number?, -- studs, à plat, entre les deux HumanoidRootPart
+	HalfAngle: number?, -- degrés : cible à cet angle au plus du regard (comme Bat.FrontHalfAngle)
+	Throw: number?, -- studs parcourus par la cible projetée (BatService.Fling)
+	AirTime: number?, -- s de vol de cette projection
 }
 
 local List: { Gear } = {
@@ -66,6 +70,20 @@ local List: { Gear } = {
 		Model = "TOOL_Invisible",
 		Color = Color3.fromRGB(200, 200, 230),
 		Duration = 10,
+	},
+	{
+		-- Un coup de batte (mêmes cibles, même chute d'objet, même étourdissement) qui envoie trois fois plus loin.
+		Id = "Slap",
+		DisplayName = "Slap Hand",
+		Price = 100_000,
+		Cooldown = 8,
+		Hand = true,
+		Model = "TOOL_Slap",
+		Color = Color3.fromRGB(255, 200, 150),
+		Range = 7, -- celle de la batte
+		HalfAngle = 60,
+		Throw = 30, -- la batte : environ 10
+		AirTime = 0.6,
 	},
 }
 

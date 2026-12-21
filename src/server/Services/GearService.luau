@@ -9,6 +9,11 @@
 --                     de colis, déplacement validé par l'anti-triche ; équipement tenu en main (Hand) : le bon outil en main et
 --                     rien de porté. Un usage réussi lance Cooldown, un coup dans le vide MissCooldown.
 --
+-- Cibles : la plus proche de celles que la batte accepterait (BatService._Gear.Candidate : zone safe, ouverture d'un colis, au
+-- sol, attrapée, défense de sa boutique…), à la portée et dans l'angle de l'équipement, sans mur entre eux ; en plus, jamais
+-- un débutant protégé ni un joueur en tuto, quel que soit le cas. Main qui gifle : l'effet entier de la batte
+-- (BatService._Gear.Apply, puis ses écouteurs OnHit) : l'objet tombe ou revient comme sur un coup de batte, rien de plus.
+--
 -- Attributs du Player : Config/Gear (OwnedAttribute, ReadyAttribute, EffectAttribute), pour l'affichage seulement.
 -- Effets retirés à la réapparition et au départ.
 --
@@ -21,6 +26,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
+local CatchReach = require(Shared.CatchReach)
 local Format = require(Shared.Format)
 local Gear = require(Shared.Config.Gear)
 local Net = require(Shared.Net.Net)
@@ -32,6 +38,7 @@ local DataService = require(script.Parent.DataService)
 local GlassThrowService = require(script.Parent.GlassThrowService)
 local GuardService = require(script.Parent.GuardService)
 local InvisibleService = require(script.Parent.InvisibleService)
+local NightCycleService = require(script.Parent.NightCycleService)
 local StatsService = require(script.Parent.StatsService)
 local TutorialService = require(script.Parent.TutorialService)
 
@@ -41,6 +48,8 @@ type Handler = (player: Player, root: BasePart, humanoid: Humanoid, gear: GearDe
 
 local SPEED_KEY = "GearSpeed" -- StatsService.SetSpeedModifier
 local MISS = "miss"
+local KNOCKBACK_NAME = "BatKnockback" -- BatService : recul de la batte, retiré quand la gifle projette déjà
+local PROBE_DISTANCE = 2 -- studs : sous Bat.PointBlankRange (3)
 local HANDLE_SIZE = Vector3.new(0.8, 0.8, 1.6) -- bloc de repli, V0
 
 local GearService = {}
@@ -246,6 +255,94 @@ function HANDLERS.Invisible(player: Player, _root: BasePart, _humanoid: Humanoid
 		return false, "porte quelque chose"
 	end
 	return InvisibleService.Grant(player, gear.Duration)
+end
+
+-- Équipements sur un autre joueur --------------------------------------------------------------------------
+
+-- Une cible acceptée par BatService (type Candidate là-bas).
+type Target = { player: Player, root: BasePart, humanoid: Humanoid, payload: any, usage: string, distance: number }
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+local function shielded(player: Player): boolean
+	local ok, value = pcall(NightCycleService.IsShielded, player)
+	return not ok or value == true
+end
+
+-- `other` peut-il subir un équipement de `user` à cet endroit ? Les règles sont celles de la batte : on lui demande son avis
+-- depuis un point collé à la cible (portée et angle de la batte toujours bons), la portée de l'équipement est vue avant.
+local function eligible(user: Player, userSafe: boolean, other: Player): Target?
+	local root = bodyOf(other)
+	if other == user or root == nil or shielded(other) or TutorialService.IsActive(other) then
+		return nil
+	end
+	local probe: any = { Position = root.Position - Vector3.new(PROBE_DISTANCE, 0, 0), CFrame = CFrame.new(root.Position) }
+	-- Le mur est contrôlé par l'appelant depuis sa vraie place ; ici le point est rapproché encore si un mur les sépare.
+	if not CatchReach.CanTouch(probe.Position, root, BatService._Gear.RayParams()) then
+		probe.Position = root.Position
+	end
+	local target: any = BatService._Gear.Candidate(user, probe, userSafe, other, os.clock())
+	return target
+end
+
+-- La cible la plus proche dans la portée et l'angle de `gear`, sans mur ; nil : personne.
+local function pickTarget(user: Player, root: BasePart, gear: GearDef): Target?
+	local range = gear.Range or 0
+	local minDot = math.cos(math.rad(gear.HalfAngle or 0))
+	local look = flat(root.CFrame.LookVector)
+	local safe = BatService._Gear.InSafeZone(root.Position)
+	local best: Target? = nil
+	local bestDistance = math.huge
+	for _, other in Players:GetPlayers() do
+		local otherRoot = bodyOf(other)
+		if other == user or otherRoot == nil or not CatchReach.InRange(root.Position, otherRoot.Position, range) then
+			continue
+		end
+		local offset = flat(otherRoot.Position - root.Position)
+		local distance = offset.Magnitude
+		if distance >= bestDistance then
+			continue
+		elseif distance > PROBE_DISTANCE and look.Magnitude > 1e-3 and offset.Unit:Dot(look.Unit) < minDot then
+			continue -- pas devant lui
+		elseif distance > 1e-3 and not CatchReach.CanTouch(root.Position, otherRoot, BatService._Gear.RayParams()) then
+			continue -- un mur entre eux
+		end
+		local target = eligible(user, safe, other)
+		if target ~= nil then
+			best, bestDistance = target, distance
+		end
+	end
+	return best
+end
+
+-- L'effet entier d'un coup de batte sur `target`, écouteurs prévenus (défense réussie, faux passant démasqué…).
+local function batHit(user: Player, root: BasePart, target: Target)
+	BatService._Gear.Apply(user.Name, root, target :: any, os.clock())
+	for _, listener in table.clone(BatService._Gear.Listeners) do
+		task.spawn(listener, user, target.player, target.usage :: any, target.payload)
+	end
+end
+
+function HANDLERS.Slap(player: Player, root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
+	local target = pickTarget(player, root, gear)
+	if target == nil then
+		return false, MISS
+	end
+	-- Hors zone safe : projeté d'abord (BatService.Fling s'arrête devant un mur) ; le coup de batte ne le projette alors plus,
+	-- et son recul de secours est retiré. Intrus et faux passant : sortis ou démasqués par la batte, sans projection.
+	local flung = false
+	if target.usage ~= "Intruder" and target.usage ~= "Unmask" and not BatService._Gear.InSafeZone(target.root.Position) then
+		local away = flat(target.root.Position - root.Position)
+		flung = BatService.Fling(target.player, if away.Magnitude > 1e-3 then away else flat(root.CFrame.LookVector), gear.Throw or 0, gear.AirTime or 0)
+	end
+	batHit(player, root, target)
+	local knock = if flung then target.root:FindFirstChild(KNOCKBACK_NAME) else nil
+	if knock ~= nil then
+		knock:Destroy()
+	end
+	return true, `{target.player.Name} giflé ({target.usage})`
 end
 
 -- Usage ----------------------------------------------------------------------------------------------
