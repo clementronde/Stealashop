@@ -18,4 +18,14 @@ return DeepFreeze({
 	WallMaxChecks = 4,
 	-- Comme Poppercam : une pièce au moins aussi transparente ne cache pas.
 	WallIgnoreTransparency = 0.25,
+	-- Cantin 21/12 : dézoom selon l'objet porté ou tenu (Controllers/CarryZoomController, Features.CarryZoom). Tailles en
+	-- studs : plus grande dimension du modèle tel qu'on le voit (taille du poids, Config/Weight). Toutes les valeurs : V0.
+	Carry = {
+		FromSize = 10, -- en dessous : rien (environ 100 kg et plus au-dessus)
+		MaxPerStud = 1.5, -- studs de dézoom permis en plus par stud d'objet au-delà de FromSize
+		MaxDistance = 600, -- borne du dézoom permis
+		AutoPerStud = 1.2, -- recul tout seul : distance = taille × ceci
+		AutoDistance = 150, -- borne du recul tout seul (« un peu »)
+		RampTime = 1, -- s du recul et du retour, en douceur
+	},
 })

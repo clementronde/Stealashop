@@ -4908,6 +4908,11 @@ local Features = {
 	-- visible, et une vitrine refaite est montrée si plus aucun effet ne la tient (ShatterController). false = comme avant.
 	WindowGlassUnstick = true,
 	WindowGlassUnstickDev = true,
+	-- Cantin 21/12 : plus l'objet porté ou tenu est gros, plus le joueur peut dézoomer, et la caméra recule un peu toute
+	-- seule, puis revient au dépôt (CarryZoomController, Config/Camera.Carry). Rien pendant une ouverture ou le tuto.
+	-- false = exactement comme avant.
+	CarryZoom = true,
+	CarryZoomDev = true,
 }
 
 export type Features = typeof(Features)
