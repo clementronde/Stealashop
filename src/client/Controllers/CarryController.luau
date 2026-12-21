@@ -203,7 +203,10 @@ local function isBig(model: Instance): boolean
 	-- a491 (L-429 point 1) : seuil compté depuis l'échelle propre du modèle livré (attribut posé par CarryService, absent = 1).
 	local okBase, base = pcall(model.GetAttribute, model, WeightConfig.BaseScaleAttribute)
 	local from = WeightConfig.CarryFadeFromScale * (if okBase and type(base) == "number" and base > 0 and base < math.huge then base else 1)
-	return ok and type(scale) == "number" and scale >= from
+	if not ok or type(scale) ~= "number" or scale < from then
+		return false
+	end
+	return true
 end
 
 -- Cantin 21/12 (Features.CarryFadeForAll) : tous les gros objets portés ou tenus, chez tous (fadeForAll) ; lu à chaque objet.
