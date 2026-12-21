@@ -26,3 +26,10 @@ Textes ; casser la porte du bot ne compte pas ; poussée 16 studs/s à plat et 6
 - `BB_ShopInfo.Status` (30 % de la largeur) est calibrée pour « LOCKED 23s » : les deux textes longs y seront petits ou sur deux lignes. Élargir la pastille, et une couleur à part pour « NEW PLAYER » et « You can't rob ».
 
 ## Preuves
+- Banc neuf `pvp2112` (inscrit au lanceur, copie d'avant `.avant-pvp2112`) : 108 vérifications, 0 échec ; passes `on` et `off`, 8 mutants rouges. Reçu SUCCES sur l'arbre `src` e5010ed5. Le temps de jeu, le tuto et le tapis y sont des bouchons ; la prise au sol passe par le même contrôle (`shopRefusal`) mais n'y est pas jouée.
+- 77 bancs lancés (75 voisins, `l606` et `pvp2112`) : 49 verts, 28 rouges, dont 26 aux mêmes échecs sur la base d2e9d180 (`volsave` : la base a dépassé le délai avant sa 3e passe, les deux premières ont les mêmes échecs). Les 2 autres, `a99` et `a185`, attendaient l'ancien texte « ROB AGAIN IN ».
+- `a99`, `a185` et `l606` (hors dépôt, copies `.avant-pvp2112`) tournent maintenant avec `RobBanDistinct` coupé, attentes inchangées : verts.
+- Typecheck A/B : 30 / 2 des deux côtés, aucune différence.
+
+## Reste
+Relecture profonde (champ de profil), fusion par le chef, message à Clément. Cantin regarde en jeu : la poussée (trop faible, trop forte ?), et le panneau d'un compte secondaire neuf.
