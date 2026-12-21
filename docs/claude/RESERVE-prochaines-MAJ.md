@@ -51,8 +51,7 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 ## 3. Idées et demandes en attente (pas encore codées)
 
 - **Liste de Cantin du 21/12 (dictée, répartie Clément / Ironix ; « C » = Clément, « I » = Ironix, « C+I » = les deux)** :
-  - **Verrou avec un intrus dedans = vrai mini-jeu** (C+I) : quand on verrouille alors qu'un joueur est dans la boutique, une UI claire avec un vrai compteur et un texte qui explique qu'on peut sortir par la vitre ; animation « home run » (C) quand le dernier joueur est sorti ; à la fin du compteur, **le propriétaire aussi peut sortir par la vitre** pour pourchasser les voleurs (I).
-  - **Retirer toutes les UI inutiles** (C+I), sauf une offre Robux du type « voler instantanément » ou « ramener à la base » (idée à préciser).
+  - **Verrou avec un intrus dedans = vrai mini-jeu** (C+I) : quand on verrouille alors qu'un joueur est dans la boutique, une UI claire avec un vrai compteur et un texte qui explique qu'on peut sortir par la vitre ; animation « home run » (C) quand le dernier joueur est sorti ; à la fin du compteur, **le propriétaire aussi peut sortir par la vitre** pour pourchasser les voleurs (I). **Pendant ce mini-jeu seulement** (précision de Cantin, 21/12) : masquer les UI qui ne servent pas au mini-jeu pour rester concentré, sauf une offre Robux du type « voler instantanément » ou « ramener à la base » (à préciser). On ne retire aucune UI du jeu en dehors du mini-jeu.
   - **UI « WANTED » des joueurs présents dans notre base** (C+I) ; quand l'intrus est sorti de la base, une **croix rouge** façon « contrat signé » (C).
   - **[BUG] Vitrine des magasins PNJ qui reste cassée** (I) : vérifier qu'elle se refait bien 10 s après la casse (`NpcWindowRegen`) ; parfois elle reste cassée longtemps. À la réparation, **animation des ouvriers qui réparent** (C pour l'animation, I pour le branchement).
   - **Camions toujours trop forts** (I, valeurs à Cantin) : revoir les événements camion.
