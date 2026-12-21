@@ -873,6 +873,9 @@ function PanelV5.BindReset(ctx: any)
 			else
 				text.Text = `Type {Admin.ResetConfirm} to reset {labels[id]} of @{who.Name}`
 			end
+			if id == "Profile" and PanelV5.FlagOn("ProdProfileReset") then
+				text.Text ..= "\n" .. string.format(Admin.ProdSafety.ResetMessages.RestoreHint, Admin.RestoreConfirm) -- N9
+			end
 		end
 		if box and box:IsA("TextBox") then
 			box.Text = ""
@@ -905,6 +908,16 @@ function PanelV5.BindReset(ctx: any)
 			return
 		end
 		local typed = if box and box:IsA("TextBox") then trimmed(box) else ""
+		-- N9 (Cantin 21/12, Features.ProdProfileReset) : tout le profil : le mot tapé (RESET, ou RESTORE pour la dernière copie) et
+		-- le nom de la cible de cette fenêtre partent au serveur, qui les vérifie.
+		if id == "Profile" and pendingWho ~= nil and PanelV5.FlagOn("ProdProfileReset") and ctx.chosen() == pendingWho then
+			if typed == Admin.ResetConfirm or typed == Admin.RestoreConfirm then
+				local name = (pendingWho :: Player).Name
+				close()
+				ctx.send("ResetProfile", nil, typed, name)
+				return
+			end
+		end
 		if typed ~= Admin.ResetConfirm then
 			ctx.setStatus(Admin.PanelV5.Messages.ConfirmFirst)
 			return

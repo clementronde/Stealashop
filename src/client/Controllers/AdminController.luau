@@ -205,6 +205,15 @@ local function v5On(): boolean
 	return ok and on == true
 end
 
+-- N9 (Cantin 21/12) : un interrupteur X / XDev lu par PanelV5.FlagOn ; sans le module : coupé.
+local function v5Flag(name: string): boolean
+	if PanelV5 == nil then
+		return false
+	end
+	local ok, on = pcall(PanelV5.FlagOn, name)
+	return ok and on == true
+end
+
 -- L-880 : Features.AdminL880 (partout) ou AdminL880Dev (jeu DEV, TEST, LAB), lus à chaque construction ; sans les modules : coupé.
 local function l880On(): boolean
 	local ok, on = pcall(function(): boolean
@@ -547,6 +556,9 @@ local function prodAllows(commandId: string, text: string?): boolean
 	local v5 = (Admin :: any).PanelV5
 	if v5 ~= nil and table.find(v5.ProdGive, commandId) ~= nil and v5On() then
 		return table.find(Admin.UserIds, localPlayer.UserId) ~= nil -- Cantin 14/12 : dons permis en PROD aux admins de la liste
+	end
+	if commandId == "ResetProfile" and v5Flag("ProdProfileReset") then
+		return table.find(Admin.UserIds, localPlayer.UserId) ~= nil -- N9 (Cantin 21/12) : RESET permis en PROD, copie d'abord
 	end
 	if table.find(SAFETY.Allowed, commandId) == nil then
 		return false

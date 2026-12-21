@@ -334,6 +334,7 @@ check("F : MailList remplie", #copies(find(gui, "MailList")) == 1)
 click(find(days[1], "DayButton"))
 check("F : jour demandé", PANEL[#PANEL].tab == "Mail" and PANEL[#PANEL].a == "2026-12-14", PANEL[#PANEL].a)
 
+-- N9 (Cantin 21/12, ProdProfileResetDev) : le nom de la cible part avec RESET ; coupé : adminf2r-banc.avant-n9 par prodreset-banc/coupe.sh.
 -- RESET : une ligne par poste, confirmation en tapant RESET ; RESET WHOLE PROFILE ouvre la même confirmation ---------------------
 local confirm = find(gui, "ResetConfirm")
 check("F : ResetConfirm caché", confirm.Visible == false)
@@ -349,13 +350,13 @@ find(confirm, "ConfirmBox").Text = "RESET"
 click(find(confirm, "ConfirmButton"))
 check("F : ResetStat confirmé", last(SENT) == "ResetStat|nil|nil|Cash|RESET" and confirm.Visible == false, last(SENT))
 click(find(gui, "ResetProfileButton"))
-check("F : RESET WHOLE PROFILE ouvre la confirmation", confirm.Visible == true and find(confirm, "ConfirmText").Text == 'Reset WHOLE PROFILE of Admin?\nType <font color="#FF6B86">RESET</font> to confirm.', find(confirm, "ConfirmText").Text)
+check("F : RESET WHOLE PROFILE ouvre la confirmation", confirm.Visible == true and find(confirm, "ConfirmText").Text == 'Reset WHOLE PROFILE of Admin?\nType <font color="#FF6B86">RESET</font> to confirm.\nBought cash, speed and treadmill levels are lost too.\nRESTORE = bring back the last copy', find(confirm, "ConfirmText").Text)
 click(find(confirm, "CancelButton"))
 check("F : CANCEL ferme, rien ne part", confirm.Visible == false and last(SENT) == "ResetStat|nil|nil|Cash|RESET", last(SENT))
 click(find(gui, "ResetProfileButton"))
 find(confirm, "ConfirmBox").Text = "RESET"
 click(find(confirm, "ConfirmButton"))
-check("F : ResetProfile confirmé", last(SENT) == "ResetProfile|nil|nil|RESET|nil", last(SENT))
+check("F : ResetProfile confirmé", last(SENT) == "ResetProfile|nil|nil|RESET|Admin", last(SENT))
 
 -- Cible : soi jusqu'ici ---------------------------------------------------------------------------------------------------------
 check("F : cible = soi", last(SENT) ~= nil and SENT[#SENT].who == nil)

@@ -128,7 +128,9 @@ local Commands: { Command } = {
 	{ Id = "Teleport", Section = "Teleport", Target = true, Args = "value = zone (0 to 6)" },
 	-- DangerSection : text = ResetConfirm (le client l'envoie au second clic). Le joueur est renvoyé du serveur,
 	-- son profil est vidé juste avant la sauvegarde (achats Robux gardés).
-	{ Id = "ResetProfile", Section = "Danger", Target = true, Args = "text = ResetConfirm" },
+	-- N9 (Cantin 21/12, Features.ProdProfileReset / …Dev) : text2 = nom de la cible, permise en PROD aux admins de UserIds, copie
+	-- du profil d'abord ; text = RestoreConfirm rend la dernière copie.
+	{ Id = "ResetProfile", Section = "Danger", Target = true, Args = "text = ResetConfirm (or RestoreConfirm), text2 = target name" },
 	-- a527 (Cantin, 28/11, pour une vidéo ; Features.AdminForceUnbox / AdminForceUnboxDev) : ForceSection. Le prochain colis
 	-- que l'admin ouvre LUI-MÊME (rayon PNJ ou d'événement) donne cet objet, à ce poids, avec cette mutation d'effet ;
 	-- une seule fois, puis effacé (aussi au départ du joueur). text = ForceClear : choix effacé.
@@ -197,6 +199,8 @@ local Admin = {
 	MaxAmount = 1e15,
 	-- Mot envoyé par le client au second clic de ResetProfileButton.
 	ResetConfirm = "RESET",
+	-- N9 (Features.ProdProfileReset) : mot tapé à la place de ResetConfirm pour rendre au joueur la dernière copie de son profil.
+	RestoreConfirm = "RESTORE",
 	-- a527 : texte de ForceNextUnbox qui efface le choix (ClearButton de ForceSection) ; jamais un ItemId (banc a527).
 	ForceClear = "Clear",
 	-- Événements de StartEvent (Rain plus tard). Vague 39 : Fortune (une vitrine de la Fortune Tower tout de suite,
@@ -261,6 +265,24 @@ local Admin = {
 		LogTextMax = 120,
 		Messages = {
 			Refused = "Not allowed on the live game (PROD).",
+		},
+		-- N9 (Cantin 21/12, Features.ProdProfileReset / …Dev) : réponses de ResetProfile (%s = raison ou nom), et message au joueur
+		-- renvoyé du serveur après une restauration.
+		ResetMessages = {
+			ListedOnly = "Only a listed admin can do this.",
+			Busy = "Already in progress for this player.",
+			CopyFailed = "Copy failed (%s): nothing erased.",
+			NoCopy = "No copy to restore (%s): nothing changed.",
+			Left = "%s left: nothing erased.",
+			Bought = "%s: a purchase came in during the copy, nothing erased. Try again.",
+			ResetDone = "%s: profile copied (%s), resetting now",
+			RestoreDone = "%s: restoring the last copy (%s) now",
+			-- Au départ du joueur (journal ; NotDone aussi à l'admin). %s = nom, puis clé de la copie du profil remplacé, ou raison.
+			Done = "%s: reset done, copy %s",
+			Restored = "%s: restore done, copy of the replaced profile %s",
+			NotDone = "%s NOT changed (%s): profile kept as it was.",
+			KickedRestore = "An admin restored your progress. Rejoin to get it back!",
+			RestoreHint = "Bought cash, speed and treadmill levels are lost too.\n%s = bring back the last copy",
 		},
 	},
 	-- Textes du jeu (anglais).
