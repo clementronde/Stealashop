@@ -1494,6 +1494,23 @@ local List: { RemoteDef } = {
 		Reliable = true,
 		Args = { { Name = "by", Kind = "number", Min = 0 } },
 	},
+	{
+		-- Cantin 21/12 (Features.Gear) : se servir d'un équipement (Config/Gear). Le serveur (GearService) vérifie possession,
+		-- recharge, outil en main, et choisit lui-même la cible.
+		Name = "UseGear",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { id("gearId") },
+		RatePerSecond = 4, -- V0
+	},
+	{
+		-- Cantin 21/12 (Features.Gear) : acheter un équipement en argent du jeu (prix et argent vérifiés par GearService).
+		Name = "BuyGear",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { id("gearId") },
+		RatePerSecond = 2, -- V0
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

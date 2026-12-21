@@ -32,6 +32,7 @@ local CODE_ONLY = {
 	["client/Controllers/HotbarController.luau"] = "calque du glisser-déposer de la barre",
 	["client/Controllers/PotionController.luau"] = "affichage V0 des potions, aucun asset de Clément prévu",
 	["client/Controllers/UI/InventoryFullAlert.luau"] = "alerte « inventaire plein » du code (police d'UI_Toast empruntée)",
+	["client/Controllers/GearController.luau"] = "panneau gris V0 des équipements (21/12, Features.Gear coupé), écran à demander à Clément",
 	["client/Controllers/Reveal/Unbox.luau"] = "fichier réservé au lot ouverture du 16/12 (panneau de l'ouverture, non relu)",
 }
 
