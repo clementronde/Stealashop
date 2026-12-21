@@ -5,9 +5,9 @@
 # sur l'arbre d'aujourd'hui sans que le jeu ait changé pour un joueur du DEV (la variante Dev, déjà allumée, est le code
 # que la PROD fait désormais tourner). Ce banc ne touche à aucun de ces bancs :
 #   A. alignement   (attentes en dur) : dans Config/Features de l'arbre, chaque X qui a une variante XDev vaut XDev, sauf
-#                   les trois outils de test AdminForceUnbox, BubbleTrigger, FallbackSignal (false en PROD, true au DEV) ;
-#                   les interrupteurs des fiches valent true ; Config/PvP.StealGrabTime vaut 2 s quand StealHoldLonger est
-#                   allumé ; et le vrai PvPService refuse un vol tenu 1 s (« maintien trop court (1 s sur 2 s) », lu dans
+#                   les six voulus au DEV seulement (liste en dur plus bas : outils de test et essais en cours) ;
+#                   les interrupteurs des fiches valent true ; StealHoldLonger est coupé (Cantin 21/12 : appui de 1 s) ;
+#                   et le vrai PvPService accepte un vol tenu 1 s (objet pris, aucun « maintien trop court », lu dans
 #                   la sortie du banc l824 lancé tel quel sur l'arbre).
 #   B. avant        chaque banc de la liste tourne sur une copie de l'arbre où SEULS les 210 interrupteurs du commit f0cd3ef2
 #                   reprennent leur valeur d'avant (patch inverse de f0cd3ef2 sur Config/Features ; aucun autre fichier de src
@@ -51,19 +51,24 @@ if [[ " $PARTIES " == *" A "* ]]; then
 echo "--- A. alignement de la PROD sur le DEV (Config/Features de l'arbre)"
 perl -ne 'if (/^\s(\w+) = (true|false),/) { $v{$1}=$2 } END { for $k (sort keys %v) { next if $k =~ /Dev$/; next unless exists $v{$k."Dev"}; print "$k\n" if $v{$k} ne $v{$k."Dev"} } }' "$F" | tr -d '\r' > "$T/ecarts.txt"
 ecarts="$(tr '\n' ' ' < "$T/ecarts.txt" | sed 's/ $//')"
-expect '[ "$ecarts" = "AdminForceUnbox BubbleTrigger FallbackSignal" ]' "seuls AdminForceUnbox, BubbleTrigger et FallbackSignal diffèrent de leur variante Dev (lu : ${ecarts:-aucun})"
+# 21/12 : trois exceptions voulues de plus, au DEV seulement : PerfDiag (diagnostic temporaire, 18/12), ProdProfileReset (N9, avant
+# l'essai de Cantin), UnboxAudio61 (L-953, demande de Clément).
+expect '[ "$ecarts" = "AdminForceUnbox BubbleTrigger FallbackSignal PerfDiag ProdProfileReset UnboxAudio61" ]' "seuls les 6 interrupteurs voulus au DEV seulement diffèrent de leur variante Dev (lu : ${ecarts:-aucun})"
 nb_paires=$(perl -ne 'if (/^\s(\w+) = (true|false),/) { $v{$1}=1 } END { $n=0; for $k (keys %v) { $n++ if $k !~ /Dev$/ && exists $v{$k."Dev"} } print $n }' "$F")
 expect '[ "$nb_paires" -ge 210 ]' "au moins 210 paires X / XDev lues ($nb_paires)"
 for x in StealSaveVictimFirst ThiefHitByAnyone ShopGlassRebuildWithInside ShopLockNoReentry ShopLikes CarryNeverLost UnboxFullInventoryGuard \
 	FortuneTower PlaceOnUpperFloor DisplayBestFloor TutorialV5 TutorialV5Fix TutorialNightRescue TutorialSafe TreadmillZoneEnter \
-	AdminTargetBoosts AdminPanelV5 AdminF2R AdminProdSafety NightFreezeFix NightWallClientMotion UnboxV29 HeistGreedyFix StealHoldLonger RtbfKeysFix NightWallClientSync; do
+	AdminTargetBoosts AdminPanelV5 AdminF2R AdminProdSafety NightFreezeFix NightWallClientMotion UnboxV29 HeistGreedyFix RtbfKeysFix NightWallClientSync; do
 	expect "grep -qE '^\\s$x = true,' '$F'" "Features.$x = true (PROD)"
 done
+# Cantin 21/12 : appui du vol entre joueurs revenu de 2 s à 1 s.
+expect "grep -qE '^\\sStealHoldLonger = false,' '$F' && grep -qE '^\\sStealHoldLongerDev = false,' '$F'" "StealHoldLonger coupé en PROD et au DEV (Cantin 21/12)"
 expect "grep -qE '^\\s*StealGrabTime = if STEAL_HOLD_LONGER then 2\\.0 else 1\\.0,' '$SRC/shared/Config/PvP.luau'" "Config/PvP.StealGrabTime : 2 s allumé, 1 s coupé"
 if [ -f "$B/l824-banc/run.sh" ]; then
 	out=$(VERBOSE=1 bash "$B/l824-banc/run.sh" "$ROOT" on 2>&1)
-	n=$(printf '%s\n' "$out" | grep -c "StealItem(1, 1) de Bob refusé : maintien trop court (1 s sur 2 s)")
-	expect '[ "$n" -ge 1 ]' "vrai PvPService, arbre tel quel : un vol tenu 1 s est refusé, « maintien trop court (1 s sur 2 s) » ($n ligne(s))"
+	n=$(printf '%s\n' "$out" | grep -c "maintien trop court")
+	pris=$(printf '%s\n' "$out" | grep -c "Ada : .* sur le présentoir 1 tenu par un voleur")
+	expect '[ "$n" -eq 0 ] && [ "$pris" -ge 1 ]' "vrai PvPService, arbre tel quel : un vol tenu 1 s passe (refus « trop court » : $n ; objet pris : $pris)"
 	n=$(printf '%s\n' "$out" | grep -c "refusé : victime dans son tuto (L-824)")
 	expect '[ "$n" -ge 1 ]' "vrai PvPService, arbre tel quel : victime dans son tuto, vol refusé ($n ligne(s))"
 else
