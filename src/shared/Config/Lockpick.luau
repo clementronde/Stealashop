@@ -121,10 +121,10 @@ local Lockpick = {
 			-- s ; remplace MaxLag : retard d'affichage du test (MaxShift au plus) + trajet de l'appui + une image. Tient un aller de
 			-- 250 ms avec de la gigue. Annoncer une vieille heure ne donne rien de plus qu'appuyer au bon moment : la zone et
 			-- l'aiguille sont déjà connues du client ; jamais dans le futur, jamais avant le début du test.
-			MaxLag = 0.65,
+			MaxLag = 0.7,
 			-- s ; le test suivant démarre chez le joueur quand il le reçoit (aiguille repartie de l'angle figé, sans saut) : ce
 			-- décalage au plus ; au-delà, l'aiguille rejoint l'heure du serveur.
-			MaxShift = 0.3,
+			MaxShift = 0.35,
 			-- s ; un appui aussi près du départ d'un test est ignoré (double appui, rebond) : la zone n'y est jamais (elle commence
 			-- à 30 % du tour, 0,39 s au test le plus rapide).
 			PressGuard = 0.15,
