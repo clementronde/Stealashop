@@ -46,6 +46,9 @@
 --     confirmée par le serveur et étourdissement pas fini (GuardService.IsStunned : vigile de jour ou de nuit, policier,
 --     conducteur), y compris un coup lancé avant la capture dont le HitWindow arrive après (refus à la réception).
 --     Vaut pour toute cible de HitWindow (vitrines PNJ, portes de boutique, cibles d'événement).
+--     Cantin 21/12 (Features.WindowHitSmooth) : la distance se juge aussi sur les places du joueur des dernières
+--     Balance.Hit.Smooth.RewindSeconds s (vitrine visée au clic, coup parti à l'impact : en courant, il est déjà plus
+--     loin) ; trop loin quand même, le coup attend HoldSeconds s que sa place, en retard sur le coup, arrive à portée.
 --     Le débit (≤ 5 coups/s depuis le 2026-11-14, Balance.Hit.MaxHitsPerSecond) est déjà limité par Net. Dégâts = ToolService.GetHitDamage (porte de boutique : 1, L-163).
 --   - Une vitrine à la fois (Cantin, 06/12 ; Features.OneWindowAtATime, ou OneWindowAtATimeDev dans le jeu DEV et TEST, lu
 --     à chaque coup), magasins PNJ seulement : dès le premier coup compté d'un joueur sur la vitrine d'un magasin A, ses
@@ -196,6 +199,17 @@ local RefusedHit: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 
+-- Cantin 21/12 : Features.WindowHitSmooth (ou …Dev en DEV et TEST), lu à chaque coup ; Config absent (faux arbres) : coupé.
+local HitSmooth: any = (Balance.Hit :: any).Smooth
+local function hitSmooth(): boolean
+	local features = Features
+	if features == nil or HitSmooth == nil then
+		return false
+	end
+	return features.WindowHitSmooth == true
+		or (features.WindowHitSmoothDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
 export type WindowKind = "NPC" | "Plot" | "Event"
 
 export type BreakInfo = {
@@ -278,6 +292,7 @@ local IS_STUDIO = RunService:IsStudio()
 local BREAK_TOO_SLOW = "Too slow! The glass repaired itself. Hit harder!"
 
 local WindowService = {}
+WindowService._Hit = nil :: any -- posé plus bas, avec onHitWindow
 WindowService._Occupied = nil :: any -- L-616 : posé plus bas, avec AddOccupiedCheck
 
 local windows: { [string]: Window } = {}
@@ -780,7 +795,69 @@ local function startedElsewhere(player: Player, window: Window): boolean
 	return true
 end
 
-local function onHitWindow(player: Player, windowId: string)
+-- Cantin 21/12 (Features.WindowHitSmooth) : places récentes de chaque joueur vues par le serveur, une par image, gardées
+-- Balance.Hit.Smooth.RewindSeconds s. `Root` : un nouveau personnage repart de zéro.
+type Trail = { Root: BasePart, Times: { number }, Points: { Vector3 } }
+local trails: { [Player]: Trail } = {}
+
+local function recordTrails()
+	if not hitSmooth() then
+		if next(trails) ~= nil then
+			table.clear(trails)
+		end
+		return
+	end
+	local now = os.clock()
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root == nil or not root:IsA("BasePart") then
+			trails[player] = nil
+			continue
+		end
+		local trail = trails[player]
+		if trail == nil or trail.Root ~= root then
+			trail = { Root = root :: BasePart, Times = {}, Points = {} }
+			trails[player] = trail
+		end
+		local times, points = trail.Times, trail.Points
+		while #times > 0 and now - times[1] > HitSmooth.RewindSeconds do
+			table.remove(times, 1)
+			table.remove(points, 1)
+		end
+		table.insert(times, now)
+		table.insert(points, (root :: BasePart).Position)
+	end
+end
+
+-- Point de la vitre le plus proche du joueur et sa distance : depuis sa place actuelle ; hors de portée (WindowHitSmooth),
+-- depuis la plus récente de ses places gardées qui était à portée.
+local function reach(player: Player, root: BasePart, window: Window): (Vector3, number)
+	local cf, size = windowBox(window)
+	local position = root.Position
+	local point = closestPoint(cf, size, position)
+	local distance = (point - position).Magnitude
+	local trail = trails[player]
+	if distance <= Balance.Hit.ServerMaxDistance or trail == nil or trail.Root ~= root or not hitSmooth() then
+		return point, distance
+	end
+	local now = os.clock()
+	for index = #trail.Points, 1, -1 do
+		if now - trail.Times[index] > HitSmooth.RewindSeconds then
+			break
+		end
+		local past = trail.Points[index]
+		local pastPoint = closestPoint(cf, size, past)
+		local pastDistance = (pastPoint - past).Magnitude
+		if pastDistance <= Balance.Hit.ServerMaxDistance then
+			return pastPoint, pastDistance
+		end
+	end
+	return point, distance
+end
+
+-- `held` : coup déjà gardé HoldSeconds s (WindowHitSmooth) ; jamais donné par Net (contrôle des arguments).
+local function onHitWindow(player: Player, windowId: string, held: boolean?)
 	local window = windows[windowId]
 	if window == nil then
 		refuse(player, windowId, "vitrine inconnue")
@@ -810,10 +887,23 @@ local function onHitWindow(player: Player, windowId: string)
 		return
 	end
 	local position = (root :: BasePart).Position
-	local cf, size = windowBox(window)
-	local impactPoint = closestPoint(cf, size, position)
-	local distance = (impactPoint - position).Magnitude
+	local impactPoint, distance = reach(player, root :: BasePart, window)
 	if distance > Balance.Hit.ServerMaxDistance then
+		if not held and hitSmooth() then
+			-- Sa place arrive après le coup quand il court vers la vitre : tous les contrôles sont refaits une seule fois,
+			-- à portée ou à la fin de l'attente. Au plus 1 ou 2 coups gardés par joueur (débit de Net).
+			task.spawn(function()
+				local untilAt = os.clock() + HitSmooth.HoldSeconds
+				repeat
+					task.wait()
+					local _, left = reach(player, root :: BasePart, window)
+				until left <= Balance.Hit.ServerMaxDistance or os.clock() >= untilAt
+				if player.Parent == Players and windows[windowId] == window then
+					WindowService._Hit(player, windowId, true)
+				end
+			end)
+			return
+		end
 		refuse(player, windowId, `trop loin ({math.round(distance * 10) / 10} studs)`)
 		return
 	end
@@ -1327,6 +1417,7 @@ function WindowService.Init()
 		lastRefusal[player] = nil
 		started[player] = nil -- 06/12 (une vitrine à la fois) : le verrou tombe au départ
 		startedNoticeAt[player] = nil
+		trails[player] = nil
 	end)
 
 	local stores, plots = 0, 0
@@ -1341,6 +1432,7 @@ function WindowService.Init()
 end
 
 function WindowService.Start()
+	RunService.Heartbeat:Connect(recordTrails) -- Cantin 21/12 (WindowHitSmooth)
 	while true do
 		local dt = task.wait(SYNC_INTERVAL)
 		local ok, err = pcall(step, dt)
