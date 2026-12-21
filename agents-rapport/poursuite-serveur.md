@@ -34,7 +34,7 @@ Le réglage, pas l'architecture : `Chase.ClientView.BaseSeconds` = 0,34 s a ét�
 
 Limites du banc : retard constant (ni gigue ni perte), zones du banc toutes avec le magasin de la zone 1, entrée en zone safe et vigile de nuit pas mesurés. Le contrôle `Chase.V3` du harnais (anciennes distances) est retiré de la copie : ses valeurs ont été réglées depuis. À 266 ms, le banc accepte la limite connue ci-dessus (une par zone, 10 studs au plus).
 
-LANCEUR
+Lanceur officiel, commit `1f312c8b` : `captureretard`, `a416`, `a433` SUCCES, validation OUI (`/c/StealAShop/.lancements-bancs/20261221-232011-1f312c8b`). Le tableau (6 zones) vient du même banc lancé directement avec `RETARD_ZONES="1 2 3 4 5 6"`. Pas de typecheck : `src/` inchangé.
 
 ## Server Authority complet (pas codé)
 
