@@ -210,11 +210,11 @@ local ArmoredVan = {
 		-- Cantin (27/11) : 12 colis, règles de Config/Rewards.ZoneBox comme les colis de zone du camion (TierZoneBox), zone de
 		-- référence = celle du palier : NextZone (zone au-dessus, ses 3 meilleures raretés 60/30/10, jamais Secret ; zone 6 :
 		-- les 3 meilleures de la zone 6), Zone (les chances des rayons), BestZone (meilleure rareté de la zone × 1,5).
-		-- Cantin 17/12 tard (EventBoxesTop4) : les 4 meilleurs des 12 : les 3 NextZone et 1 BestZone.
+		-- Cantin 17/12 tard (EventBoxesTop4) : les 4 meilleurs des 12 : les 3 NextZone et 1 BestZone. Cantin 21/12 : 2 et 2.
 		Boxes = if TOP4
 			then {
-				{ Rule = "NextZone", Count = 3 },
-				{ Rule = "BestZone", Count = 1 },
+				{ Rule = "NextZone", Count = 2 },
+				{ Rule = "BestZone", Count = 2 },
 			} :: { { Rule: string, Count: number } }
 			else {
 				{ Rule = "NextZone", Count = 3 },

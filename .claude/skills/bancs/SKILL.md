@@ -45,7 +45,7 @@ Doit afficher `[OK]`, « inconnus du lanceur : aucun » et « Scripts introuvabl
 ```
 bash tools/ironix/bancs/lanceur/bancs.sh lancer --repo <dépôt ou worktree> id1 id2 …
 ```
-- Sans id : refus (`lancer --tout` seulement exprès). `--jobs N` règle le parallélisme ; `F104_DELAI=<s>` (600 par défaut) rallonge le délai d'un banc long.
+- Sans id : refus (`lancer --tout` seulement exprès). `--jobs N` règle le parallélisme ; au plus 14 bancs tournent à la fois sur la machine, tous agents confondus (`jeton.sh`) : si des agents prennent toutes les places, le chef met `R1_JETONS=20` devant sa commande et passe sans attendre (Cantin, 21/12) ; `F104_DELAI=<s>` (600 par défaut) rallonge le délai d'un banc long.
 - Dossier du lancement : `.lancements-bancs/<date>-<commit>[-k]/` ; le relire plus tard : `bancs.sh etat <dossier>`.
 - Lancer **après le commit** : le reçu note l'arbre `src` réel (modifications locales comprises). Rien ne doit changer dans `src` pendant le lancement.
 - Code de sortie 0 = tout SUCCES ou DESACTIVE, au moins un SUCCES, `src` inchangé.
