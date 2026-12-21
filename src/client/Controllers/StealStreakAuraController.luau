@@ -30,8 +30,11 @@ local localPlayer = Players.LocalPlayer
 local built: { [Player]: { Instance } } = {}
 
 local function clear(player: Player)
-	for _, instance in built[player] or {} do
-		instance:Destroy()
+	local made = built[player]
+	if made then
+		for _, instance in made do
+			instance:Destroy()
+		end
 	end
 	built[player] = nil
 end

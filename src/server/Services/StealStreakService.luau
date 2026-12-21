@@ -37,7 +37,11 @@ local function set(player: Player, value: number)
 	if player.Parent ~= Players or (streaks[player] or 0) == value then
 		return
 	end
-	streaks[player] = if value > 0 then value else nil
+	if value > 0 then
+		streaks[player] = value
+	else
+		streaks[player] = nil
+	end
 	local tier = 0
 	for index, needed in Config.Tiers do
 		if value >= needed then

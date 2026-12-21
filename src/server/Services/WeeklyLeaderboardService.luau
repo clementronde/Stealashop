@@ -362,10 +362,11 @@ local function watchDefenses()
 	end
 	-- Objet volé tombé au sol (CarryService « Dropped ») puis repris par son propriétaire : RobRules.Recover est posé par
 	-- PvPService.Init (Priority 120, avant ce service) et lu par BatService à chaque ramassage.
-	local carry = sibling(script.Parent, "CarryService")
+	local carry: any = sibling(script.Parent, "CarryService")
 	local pvpFolder = script.Parent:FindFirstChild("PvP")
-	local rules = if pvpFolder then sibling(pvpFolder, "RobRules") else nil
-	if carry == nil or rules == nil or type(carry.GetDrop) ~= "function" or type(rules.Recover) ~= "function" then
+	local rules: any = if pvpFolder then sibling(pvpFolder, "RobRules") else nil
+	local wired = carry ~= nil and rules ~= nil and type(carry.GetDrop) == "function" and type(rules.Recover) == "function"
+	if not wired then
 		return
 	end
 	local droppedBy: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any -- [payload] = UserId du dernier voleur
