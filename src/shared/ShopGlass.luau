@@ -11,12 +11,17 @@
 -- Right, Pane_F… = Front, Pane_B… = Back), sinon sa position dans Bounds (avant de la boutique vers −Z, gauche vers
 -- −X, comme le gabarit de Clément).
 --
+-- Étage (Cantin 21/12, Features.UpperGlassBurst) : les vitres de Floor_2 ne sont pas taguées, alors que celles du bas le
+-- sont : Collect ne les voyait jamais. FloorPanes les donne ; AtHeight garde les vitres à la hauteur d'un point (celles du
+-- bas et de l'étage sont l'une au-dessus de l'autre, et Choose ne regarde pas la hauteur).
+--
 -- Choix (Choose) : la vitre que coupe en premier le rayon du coup (du frappeur vers l'intrus, à plat) ; sinon la plus
 -- proche de l'intrus. Seulement une vitre verticale, que l'intrus voit de l'intérieur, et qui donne dehors : de
 -- l'autre côté, le bord de Bounds est à MaxExitDistance au plus.
 
 -- Noms du contrat (Contract/Models.ShopGlass, Contract/Tags, Contract/Attributes.GlassSide), jamais recopiés.
-local Contract = require(script.Parent:WaitForChild("Contract"):WaitForChild("Models")).ShopGlass
+local Models = require(script.Parent:WaitForChild("Contract"):WaitForChild("Models"))
+local Contract = Models.ShopGlass
 
 local ShopGlass = {}
 
@@ -76,6 +81,7 @@ ShopGlass.IsSide = isSide
 local function shown(part: BasePart): boolean
 	return part.Transparency < 1
 end
+ShopGlass.Shown = shown
 
 -- Les vitres de `plot` : celles de `tagged` (CollectionService:GetTagged(ShopGlass)) qui sont dans la boutique, ou,
 -- s'il n'y en a aucune, ses BasePart « Pane_* ». Renvoie aussi true si la liste vient du tag.
@@ -96,6 +102,44 @@ function ShopGlass.Collect(plot: Instance, tagged: { Instance }): ({ BasePart },
 		end
 	end
 	return panes, false
+end
+
+-- Étage de `plot` posé en ce moment, ou nil.
+function ShopGlass.Floor(plot: Instance): Instance?
+	return plot:FindFirstChild(Models.Floor2.Names[1])
+end
+
+-- Toutes les vitres « Pane_* » de l'étage `floor`, taguées ou non, montrées ou non.
+function ShopGlass.FloorPanes(floor: Instance): { BasePart }
+	local panes: { BasePart } = {}
+	local prefix = ShopGlass.NamePrefix
+	for _, instance in floor:GetDescendants() do
+		if instance:IsA("BasePart") and string.sub(instance.Name, 1, #prefix) == prefix then
+			table.insert(panes, instance :: BasePart)
+		end
+	end
+	return panes
+end
+
+-- Parmi `panes`, celles à la hauteur de `point` (haut de `bounds`) ; aucune à cette hauteur : les plus proches en hauteur.
+function ShopGlass.AtHeight(bounds: BasePart, panes: { BasePart }, point: Vector3): { BasePart }
+	local kept: { BasePart } = {}
+	local best = math.huge
+	for _, pane in panes do
+		local frame = ShopGlass.FrameOf(bounds, pane)
+		if frame == nil then
+			continue
+		end
+		local gap = math.max(math.abs((point - frame.Center):Dot(frame.V)) - frame.HalfHeight, 0)
+		if gap < best - 0.01 then
+			best = gap
+			table.clear(kept)
+		end
+		if gap <= best + 0.01 then
+			table.insert(kept, pane)
+		end
+	end
+	return kept
 end
 
 -- Repère de `pane` (voir Frame), ou nil si la vitre n'est pas verticale dans la boutique.

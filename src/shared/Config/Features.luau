@@ -4928,6 +4928,22 @@ local Features = {
 	-- sur le tapis ou dans le tuto (BatService, usage « Push »). false = coup refusé en zone safe, comme avant.
 	SafeZoneBat = true,
 	SafeZoneBatDev = true,
+	-- Cantin 21/12 (« l'éclat de la vitre aussi à l'étage ») : les vitres de l'étage (Floor_2, « Pane_* » sans tag ShopGlass)
+	-- comptent comme celles du bas : elles éclatent quand un joueur les traverse (évadé du verrou, intrus projeté), à la hauteur
+	-- où il est (GlassThrowService, Shared/ShopGlass) ; et une vitre passée entre deux relevés du serveur (joueur rapide) éclate
+	-- aussi, en haut comme en bas (LockTrapService). Relu à chaque appel. false = seules les vitres taguées, comme avant.
+	UpperGlassBurst = true,
+	UpperGlassBurstDev = true,
+	-- Cantin 21/12 (« le propriétaire aussi peut sortir par la vitre pour pourchasser les voleurs ») : mini-jeu du verrou, à la fin
+	-- du décompte, le propriétaire dans sa boutique traverse aussi ses vitres, vers dehors seulement, tant qu'un intrus s'échappe
+	-- et LockTrap.OwnerExitTime s après (LockTrapService). false = seuls les intrus sortent par les vitres, comme avant.
+	OwnerWindowExit = true,
+	OwnerWindowExitDev = true,
+	-- Cantin 21/12 (« vrai mini-jeu : compteur, texte, UI inutiles masquées pendant ce mini-jeu seulement ») : textes de fuite,
+	-- grand compteur de repli et HUD allégé (LockTrapController, Config/LockTrap.Chase). ÉTEINT : l'écran UI_LockTrap de
+	-- Clément manque. false = la ligne de texte d'avant, aucun écran masqué.
+	LockChase = false,
+	LockChaseDev = false,
 }
 
 export type Features = typeof(Features)

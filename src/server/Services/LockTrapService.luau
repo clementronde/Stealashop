@@ -33,6 +33,10 @@
 --   enfermé « Trapped » + fin ; puis « Escape » ; propriétaire « Hunt » + fin la plus tardive de ses enfermés, puis
 --   « Escaping » tant qu'un joueur a sa sortie ouverte dans sa boutique verrouillée. Un joueur enfermé ailleurs voit son
 --   propre état, pas celui de sa boutique.
+-- Propriétaire (Cantin 21/12, Features.OwnerWindowExit / …Dev) : décompte fini, tant qu'un intrus s'échappe et OwnerExitTime s
+--   après, lui aussi traverse les murs invisibles de SA boutique depuis l'intérieur (même passage, même éclat de la vitre,
+--   refermé derrière lui) ; état « Chase » tant qu'il l'a. Verrou fini, mort, départ : retiré. Coupé : « Escaping », comme avant.
+-- Vitre passée entre deux relevés (Features.UpperGlassBurst) : elle éclate aussi (voir `burst`).
 -- Coupé : rien n'est posé, l'accroche répond toujours non, tout ce qui était en cours est retiré au passage suivant.
 --
 -- API (serveur ; bancs) :
@@ -80,6 +84,8 @@ local LockTrapService = {}
 LockTrapService.Priority = 125 -- après GlassThrowService (115) et PvPService (120)
 
 local records: { [Player]: Record } = {}
+-- OwnerWindowExit : sortie par les vitres des propriétaires (même Record : Player = Owner, EndsAt = fin de la sortie).
+local chases: { [Player]: Record } = {}
 local lockedBefore: { [Model]: boolean? } = {}
 local marked: { [Player]: boolean } = {} -- joueurs qui portent nos attributs
 local boundsOf: { [Model]: BasePart? } = setmetatable({}, { __mode = "k" }) :: any
@@ -131,6 +137,9 @@ end
 local function drop(record: Record, why: string)
 	if records[record.Player] == record then
 		records[record.Player] = nil
+	end
+	if chases[record.Player] == record then
+		chases[record.Player] = nil
 	end
 	closePass(record)
 	log(`{record.Player.Name} : fin dans {record.Plot.Name} ({why})`)
@@ -195,7 +204,8 @@ function LockTrapService.GetState(player: Player): { Plot: Model, EndsAt: number
 	return { Plot = record.Plot, EndsAt = record.EndsAt, Escaping = record.Pass ~= nil }
 end
 
--- La vitre vers laquelle il fonce éclate (une fois par BURST_GAP).
+-- La vitre vers laquelle il fonce éclate (une fois par BURST_GAP). UpperGlassBurst : cherchée depuis sa position d'avant,
+-- sur tout le pas : un joueur rapide passe d'avant la vitre à derrière elle entre deux relevés, et rien n'éclatait.
 local function burst(record: Record, box: BasePart, position: Vector3)
 	local clock = os.clock()
 	local last, lastAt = record.Last, record.LastAt
@@ -209,7 +219,11 @@ local function burst(record: Record, box: BasePart, position: Vector3)
 	if move.Magnitude / (clock - lastAt) < LockTrap.BurstSpeed then
 		return
 	end
-	if GlassThrowService.Burst(record.Plot, box, position, move, LockTrap.BurstDistance, record.Player) ~= nil then
+	local from, reach = position, LockTrap.BurstDistance
+	if LiveFeatures.On("UpperGlassBurst") and move.Magnitude <= LockTrap.BurstMaxStep then
+		from, reach = last, reach + move.Magnitude
+	end
+	if GlassThrowService.Burst(record.Plot, box, from, move, reach, record.Player) ~= nil then
 		record.BurstAt = clock
 	end
 end
@@ -244,6 +258,72 @@ local function turnsBack(record: Record, box: BasePart, position: Vector3): stri
 	return nil
 end
 
+-- OwnerWindowExit : la sortie du propriétaire, à chaque passage. `owners` : l'état de chaque propriétaire à ce passage (« Escaping » :
+-- décompte fini, un intrus s'échappe) ; remplacé par « Chase » tant que les vitres lui sont ouvertes.
+local function chaseStep(owners: { [Player]: Wanted }, plots: { [Player]: Model }, locked: { [Model]: boolean }, now: number)
+	if LiveFeatures.On("OwnerWindowExit") then
+		for owner, want in owners do
+			local plot = plots[owner]
+			if want.State ~= STATES.Escaping or plot == nil then
+				continue
+			end
+			local character = body(owner)
+			local chase = chases[owner]
+			if chase ~= nil and (chase.Plot ~= plot or chase.Character ~= character) then
+				drop(chase, "nouveau personnage")
+				chase = nil
+			end
+			if chase ~= nil then
+				chase.EndsAt = now + LockTrap.OwnerExitTime
+			elseif character ~= nil then
+				chases[owner] = {
+					Player = owner,
+					Character = character,
+					Plot = plot,
+					Owner = owner,
+					EndsAt = now + LockTrap.OwnerExitTime,
+					Pass = nil,
+					Free = false,
+					Last = nil,
+					LastAt = 0,
+					BurstAt = -math.huge,
+					Peak = 0,
+				}
+			end
+		end
+	end
+	for _, chase in table.clone(chases) do
+		local owner, plot = chase.Player, chase.Plot
+		local character, root = body(owner)
+		local box = bounds(plot)
+		local want = owners[owner]
+		if not LiveFeatures.On("OwnerWindowExit") then
+			drop(chase, "interrupteur coupé")
+		elseif character ~= chase.Character or root == nil or box == nil or PlotService.GetOwner(plot) ~= owner then
+			drop(chase, "propriétaire mort ou boutique rendue")
+		elseif locked[plot] ~= true or now >= chase.EndsAt or (want ~= nil and want.State ~= STATES.Escaping) then
+			drop(chase, "fin de la sortie du propriétaire")
+		elseif chase.Free then
+			continue
+		elseif chase.Pass == nil then
+			chase.Last = nil
+			if ShopInside.Contains(plot, box, root.Position) then
+				chase.Pass = GlassThrowService.WalkPass(chase.Character, plot)
+				chase.Free = chase.Pass == nil -- murs impossibles à ouvrir : il sort par sa porte, comme avant
+				chase.Peak = 0
+			end
+		else
+			burst(chase, box, root.Position)
+			if not ShopInside.Contains(plot, box, root.Position, LockTrap.ExitMargin) or turnsBack(chase, box, root.Position) ~= nil then
+				closePass(chase) -- dehors : ses murs redeviennent solides pour lui (il rentre par sa porte)
+			end
+		end
+		if chase.Pass ~= nil then
+			owners[owner] = { State = STATES.Chase }
+		end
+	end
+end
+
 local function apply(wanted: { [Player]: Wanted })
 	for player in marked do
 		if wanted[player] == nil then
@@ -267,9 +347,12 @@ end
 
 function LockTrapService.Step()
 	if not LockTrapService.IsOn() then
-		if next(records) ~= nil or next(marked) ~= nil then
+		if next(records) ~= nil or next(marked) ~= nil or next(chases) ~= nil then
 			for _, record in table.clone(records) do
 				drop(record, "interrupteur coupé")
+			end
+			for _, chase in table.clone(chases) do
+				drop(chase, "interrupteur coupé")
 			end
 			apply({})
 		end
@@ -281,11 +364,12 @@ function LockTrapService.Step()
 	for _, plot in PlotService.GetPlots() do
 		locked[plot] = sync(plot, now)
 	end
-	if next(records) == nil and next(marked) == nil then
+	if next(records) == nil and next(marked) == nil and next(chases) == nil then
 		return
 	end
 	local wanted: { [Player]: Wanted } = {}
 	local owners: { [Player]: Wanted } = {}
+	local plots: { [Player]: Model } = {}
 	for _, record in table.clone(records) do
 		local player, plot = record.Player, record.Plot
 		local character, root = body(player)
@@ -302,6 +386,9 @@ function LockTrapService.Step()
 		end
 		local flying = thrown(player)
 		if not flying and not ShopInside.Contains(plot, box, root.Position, LockTrap.ExitMargin) then
+			if record.Pass ~= nil and locked[plot] == true and LiveFeatures.On("UpperGlassBurst") then
+				burst(record, box, root.Position) -- sorti d'un bond entre deux relevés
+			end
 			drop(record, "dehors")
 			continue
 		end
@@ -345,11 +432,13 @@ function LockTrapService.Step()
 		wanted[player] = { State = STATES.Escape }
 		if owners[record.Owner] == nil then
 			owners[record.Owner] = { State = STATES.Escaping }
+			plots[record.Owner] = plot
 		end
 		if record.Pass ~= nil and not flying then
 			burst(record, box, root.Position)
 		end
 	end
+	chaseStep(owners, plots, locked, now)
 	for owner, want in owners do
 		if wanted[owner] == nil then
 			wanted[owner] = want
@@ -370,12 +459,21 @@ function LockTrapService.Init()
 				drop(record, "propriétaire parti")
 			end
 		end
+		local chase = chases[player]
+		if chase ~= nil then
+			drop(chase, "propriétaire parti")
+		end
 	end)
 	PlotService.OnPlotReleased(function(_owner: Player, plot: Model)
 		lockedBefore[plot] = nil
 		for _, record in table.clone(records) do
 			if record.Plot == plot then
 				drop(record, "boutique rendue")
+			end
+		end
+		for _, chase in table.clone(chases) do
+			if chase.Plot == plot then
+				drop(chase, "boutique rendue")
 			end
 		end
 	end)

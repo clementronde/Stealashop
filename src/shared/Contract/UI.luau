@@ -1867,7 +1867,8 @@ table.insert(UI.Screens, {
 })
 -- Mini-jeu du verrou (Cantin 17/12, Features.LockTrapGame / …Dev ; LockTrapController, Config/LockTrap) : compteur sous les
 -- annonces du haut de l'écran. Message reçoit la phrase (« You have 30 s to hit the thieves in your shop! », « Locked in!
--- Escape in 30 s », « Smash through a window to escape! », « They're escaping! »), Timer les secondes (« 30s », vide sans
+-- Escape in 30 s », « Smash through a window to escape! », « They're escaping! », et depuis le 21/12 « Jump through a window to
+-- chase them! », « Escape through the window! » avec Features.LockChase), Timer les secondes (« 30s », vide sans
 -- décompte). Le code n'écrit que Enabled de l'écran et ces deux textes. Noms proposés à Clément, pas encore livrés ;
 -- absent : une ligne de texte de repli (signalée, FallbackSignal « LockTrap »).
 table.insert(UI.Screens, {
