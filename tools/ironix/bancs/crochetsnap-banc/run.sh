@@ -44,7 +44,7 @@ for PASS in $PASSES; do
 		done <<'M'
 client/Controllers/LockpickController.luau|if not test.pressed then|if true then|l'aiguille continue après l'appui
 client/Controllers/LockpickController.luau|pressedAt = shown|pressedAt = pressedAt|heure de l'appui au lieu de l'image vue
-client/Controllers/LockpickController.luau|if input ~= nil and isPointer(input) then|if false then|le relâché du doigt compte
+client/Controllers/LockpickController.luau|if round and round.seen and input ~= nil and isPointer(input) then|if false then|le relâché du doigt compte
 shared/Lockpick.luau|if settings.Snap == true then math.min(seen, session.Deadline) else received|received|test suivant posé à la réception
 shared/Lockpick.luau|settings.MaxLag = seen.MaxLag|settings.MaxLag = 0.3|borne d'avant (0,3 s)
 shared/Lockpick.luau|return math.clamp(now - startAt, 0, math.max(settings.MaxShift or 0, 0))|return 0|aucun décalage d'affichage

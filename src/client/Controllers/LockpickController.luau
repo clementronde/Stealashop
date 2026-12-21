@@ -576,8 +576,7 @@ local function isPointer(input: any): boolean
 	return ok and kind ~= nil and (kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1)
 end
 
--- `input` : seulement par Motion.Activated (clic complet du bouton).
-local function press(input: any?)
+local function press()
 	local current = round
 	if current == nil or current.pressed or net == nil then
 		return
@@ -585,10 +584,7 @@ local function press(input: any?)
 	local pressedAt = Workspace:GetServerTimeNow()
 	local seen = current.seen
 	if seen then
-		-- 21/12 (LockpickSnap) : au doigt et à la souris, InputBegan a déjà compté (wireTouch) ; le relâché ne vaut rien.
-		if input ~= nil and isPointer(input) then
-			return
-		end
+		-- 21/12 (LockpickSnap) : l'heure de l'image que le joueur voyait.
 		local shown = seen.shown
 		if shown == nil or shown < seen.startAt + seen.guard then
 			return
@@ -609,6 +605,15 @@ local function press(input: any?)
 		return if preferred == Enum.PreferredInput.Touch then 1 elseif preferred == Enum.PreferredInput.KeyboardAndMouse then 2 elseif preferred == Enum.PreferredInput.Gamepad then 3 else nil
 	end)
 	net.Client.LockpickPress:Fire(current.step, pressedAt, if okDevice then device else nil)
+end
+
+-- Clic complet du bouton (Motion.Activated). 21/12 (LockpickSnap) : au doigt et à la souris, InputBegan a déjà compté
+-- (wireTouch) ; le relâché ne vaut rien.
+local function clicked(input: any?)
+	if round and round.seen and input ~= nil and isPointer(input) then
+		return
+	end
+	press()
 end
 
 local function showResult(text: string, color: Color3?)
@@ -735,7 +740,7 @@ local function openView(): boolean
 		cadranRestore = if okCadran and type(restore) == "function" then restore else nil
 	end
 	spare(resolved.screen)
-	table.insert(resolved.connections, Motion.Activated(resolved.button):Connect(press)) -- règle des écrans (a290) : Motion.Activated
+	table.insert(resolved.connections, Motion.Activated(resolved.button):Connect(clicked)) -- règle des écrans (a290) : Motion.Activated
 	ContextActionService:BindActionAtPriority(ACTION, function(_name: string, state: Enum.UserInputState, _input: InputObject)
 		if state == Enum.UserInputState.Begin then
 			press()
