@@ -5015,6 +5015,13 @@ local Features = {
 	-- Clément manque. false = la ligne de texte d'avant, aucun écran masqué.
 	LockChase = false,
 	LockChaseDev = false,
+	-- Cantin 21/12 (« coups de batte entre joueurs imprécis (réseau) ») : le serveur juge le coup de batte sur ce que le
+	-- frappeur voyait (places relevées par le serveur, retour en arrière borné ; Services/PvP/BatRewind, Config/Bat.Rewind), et
+	-- le son du coup part tout de suite chez lui (BatController). false = portée et marge d'avant, aucun relevé.
+	-- ÉTEINT, choix de Cantin attendu : banc batrewind (réseau simulé, joueurs en course), coups vus touchés refusés 85 % → 23 %,
+	-- mais coups vus ratés comptés 6,5 % → 23 %, et la victime voit son frappeur à 50 studs en moyenne au lieu de 13.
+	BatServerRewind = false,
+	BatServerRewindDev = false,
 }
 
 export type Features = typeof(Features)

@@ -149,6 +149,11 @@
 -- (TrainingService.IsTraining) ou dans le tuto, ou si la cible est occupée (busyReason). Defend, Intruder et le voleur frappé
 -- par tous (looseThief) gardent leurs règles et passent avant lui dans le choix de la cible. Attribut PUSH_ATTRIBUTE de la
 -- cible (heure serveur) : son du coup chez les clients (BatController).
+--
+-- Cantin 21/12 (Features.BatServerRewind / …Dev, lu à chaque coup ; Services/PvP/BatRewind) : portée, angle et mur d'un coup de
+-- joueur jugés sur la scène que le frappeur voyait (places relevées ici, retour en arrière borné), au lieu des places présentes
+-- et de la marge de ReachV2 ; le recul suit la même scène. Les règles (usages, zone safe, protections) gardent la place
+-- présente. Recharge : un coup arrivé en avance (gigue) passe, la cadence moyenne reste d'un coup par Bat.Cooldown. Bot : inchangé.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -219,6 +224,11 @@ local RobRules: any = optional(function(): Instance?
 	local folder = script.Parent:FindFirstChild("PvP")
 	return if folder then folder:FindFirstChild("RobRules") else nil
 end)
+-- Cantin 21/12 (Features.BatServerRewind) : absent (faux arbre d'un banc) ou coupé, le jugement d'avant.
+local BatRewind: any = optional(function(): Instance?
+	local folder = script.Parent:FindFirstChild("PvP")
+	return if folder then folder:FindFirstChild("BatRewind") else nil
+end)
 -- ThiefHitByAnyone : `target` est-il un voleur d'un joueur sorti de la boutique volée (frappé par tous, objet au sol) ?
 local function looseThief(target: Player): boolean
 	local rules = RobRules
@@ -245,6 +255,7 @@ type Candidate = {
 	payload: Payload?, -- nil : un intrus qui ne porte rien
 	usage: Usage,
 	distance: number,
+	push: Vector3?, -- BatServerRewind : du frappeur à la cible, tels que le frappeur les voyait
 }
 
 type Hold = { DropId: string, StartedAt: number }
@@ -311,6 +322,7 @@ local IS_STUDIO = RunService:IsStudio()
 local BatService = {}
 
 local lastSwingAt: { [Player]: number } = {}
+local nextSwingAt: { [Player]: number } = {} -- BatServerRewind : fin de recharge, cumulée d'un coup à l'autre
 local immuneUntil: { [Player]: number } = {}
 local stunTokens: { [Player]: number } = {}
 local batDrops: { [string]: boolean } = {} -- colis posés au sol par un coup de batte, encore au sol
@@ -627,7 +639,8 @@ local function candidateFor(
 	other: Player,
 	now: number,
 	botBounds: BasePart?,
-	botPlot: Model?
+	botPlot: Model?,
+	view: any? -- BatServerRewind : la scène vue par le frappeur (BatRewind.ViewOf)
 ): (Candidate?, string)
 	local root, humanoid = bodyOf(other)
 	if root == nil or humanoid == nil then
@@ -653,13 +666,22 @@ local function candidateFor(
 	local distance = offset.Magnitude
 	-- Audit du 2026-11-14 (a146, shared/CatchReach) : à l'horizontale, avec un écart en hauteur toléré.
 	local v2 = hitter ~= nil and reachV2() -- le bot garde la portée d'avant
+	local seen: Vector3? = nil
+	if view ~= nil then
+		local refusal: string
+		seen, refusal = BatRewind.Seen(view, other, root, if v2 then FRONT_MIN_DOT_V2 else FRONT_MIN_DOT, now)
+		if seen == nil then
+			return nil, refusal
+		end
+		distance = (seen - view.From).Magnitude
+	end
 	local range = if v2 and hitter then Bat.Range + batPad(hitter, root) else Bat.Range
-	if not CatchReach.InRange(hitterRoot.Position, root.Position, range) then
+	if seen == nil and not CatchReach.InRange(hitterRoot.Position, root.Position, range) then
 		return nil, `trop loin ({math.round(distance * 10) / 10} studs)`
 	end
 	local flatOffset = flat(offset)
 	local look = flat(hitterRoot.CFrame.LookVector)
-	if flatOffset.Magnitude >= Bat.PointBlankRange and look.Magnitude > 1e-3 then
+	if seen == nil and flatOffset.Magnitude >= Bat.PointBlankRange and look.Magnitude > 1e-3 then
 		if flatOffset.Unit:Dot(look.Unit) < (if v2 then FRONT_MIN_DOT_V2 else FRONT_MIN_DOT) then
 			return nil, "pas devant le frappeur"
 		end
@@ -719,7 +741,12 @@ local function candidateFor(
 		return nil, `immunité de {Bat.HitImmunity} s`
 	end
 	-- Mur entre eux : la cible reste touchée, perchée sur un meuble bas ou dans un mur (shared/CatchReach).
-	if distance > 1e-3 and not CatchReach.CanTouch(hitterRoot.Position, root, rayParams()) then
+	if seen ~= nil then
+		local params = rayParams()
+		if not BatRewind.Clear(view, seen, params) and select(2, CatchReach.CanTouch(hitterRoot.Position, root, params)) ~= "dans une pièce" then
+			return nil, "un mur entre eux"
+		end
+	elseif distance > 1e-3 and not CatchReach.CanTouch(hitterRoot.Position, root, rayParams()) then
 		return nil, "un mur entre eux"
 	end
 	return {
@@ -729,6 +756,7 @@ local function candidateFor(
 		payload = payload,
 		usage = usage,
 		distance = distance,
+		push = if seen then seen - view.From else nil,
 	},
 		""
 end
@@ -924,7 +952,7 @@ local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, no
 		immuneUntil[player] = now + Bat.HitImmunity
 	end
 	local eject = free and target.usage ~= "Intruder" and target.usage ~= "Unmask" and not isInSafeZone(target.root.Position)
-	local direction = flat(target.root.Position - hitterRoot.Position)
+	local direction = flat(target.push or target.root.Position - hitterRoot.Position)
 	if direction.Magnitude < 1e-3 then
 		direction = flat(hitterRoot.CFrame.LookVector)
 	end
@@ -1032,7 +1060,14 @@ end
 
 local function onSwingBat(player: Player)
 	local now = os.clock()
-	if now - (lastSwingAt[player] or -math.huge) + COOLDOWN_TOLERANCE < Bat.Cooldown then
+	local rewind = BatRewind ~= nil and BatRewind.On() == true
+	local early: boolean
+	if rewind then
+		early = now + Bat.Rewind.CooldownSlack < (nextSwingAt[player] or -math.huge)
+	else
+		early = now - (lastSwingAt[player] or -math.huge) + COOLDOWN_TOLERANCE < Bat.Cooldown
+	end
+	if early then
 		refuse(player, "SwingBat refusé : recharge")
 		return
 	end
@@ -1057,7 +1092,9 @@ local function onSwingBat(player: Player)
 		return
 	end
 	lastSwingAt[player] = now
+	nextSwingAt[player] = math.max(now, nextSwingAt[player] or -math.huge) + Bat.Cooldown
 
+	local view: any = if rewind then BatRewind.ViewOf(player, root, now, rayParams()) else nil
 	local hitterSafe = isInSafeZone(root.Position)
 	local best: Candidate? = nil
 	local refusals: { string } = {} -- joueurs à portée refusés, pour la sortie
@@ -1067,7 +1104,7 @@ local function onSwingBat(player: Player)
 		if other == player then
 			continue
 		end
-		local candidate, reason = candidateFor(player, root, hitterSafe, other, now)
+		local candidate, reason = candidateFor(player, root, hitterSafe, other, now, nil, nil, view)
 		if candidate then
 			local current = best
 			if
@@ -1311,8 +1348,17 @@ function BatService.Init()
 	Net.Server.SwingBat:Connect(onSwingBat)
 	Net.Server.GrabDropped:Connect(onGrabDropped)
 	CarryService.OnDropExpired(onDropExpired)
+	if BatRewind then
+		RunService.Heartbeat:Connect(function()
+			BatRewind.Record(os.clock())
+		end)
+	end
 	Players.PlayerRemoving:Connect(function(player: Player)
 		lastSwingAt[player] = nil
+		nextSwingAt[player] = nil
+		if BatRewind then
+			BatRewind.Forget(player)
+		end
 		immuneUntil[player] = nil
 		stunTokens[player] = nil
 		holds[player] = nil
