@@ -65,7 +65,7 @@ mutant() { # $1 = nom, $2 = passe, $3 = fichier visé (AS ou DS), $4 = programme
 		echo "  mutant $1 : PAS ROUGE sur « $5 »"; printf '%s\n' "$out" | tail -4; fails=$((fails + 1))
 	fi
 }
-mutant copie-ratee-ignoree dev AS 's/if backup == nil then\n\t\t\treturn false, string\.format\(texts\.CopyFailed.*?\n\t\tend/backup = backup or "x"/s' "B copie ratée puis départ : sauvegarde entière"
+mutant copie-ratee-ignoree dev AS 's/if backup == nil or copied == nil then\n\t\t\treturn false, string\.format\(texts\.CopyFailed.*?\n\t\tend/backup, copied = backup or "x", copied or DataService.Get(target)/s' "B copie ratée puis départ : sauvegarde entière"
 mutant sans-dettes dev AS 's/"PendingGrants", "HeldReceipts"/"HeldReceipts"/' "D : dette d'achat gardée"
 mutant sans-cadeaux dev AS 's/"Purchases", "Monetization"/"Purchases"/' "D : gamepasses (achetés, offerts)"
 mutant achats-de-la-copie dev AS 's/\t\tfresh\[field\] = live\[field\]/\t\tif next(fresh.Items) == nil or field ~= "PendingGrants" then fresh[field] = live[field] end/' "E dette déjà livrée"
@@ -73,13 +73,22 @@ mutant exclusifs-en-double dev AS 's/fresh\.Items\[uid\] = nil -- copie rendue/l
 mutant double-clic dev AS 's/if resetBusy\[target\] then/if false then/' "D double clic : le 2e refusé"
 mutant tout-admin dev AS 's/if table\.find\(Admin\.UserIds, call\.admin\.UserId\) == nil then\n\t\treturn false, texts\.ListedOnly/if false then\n\t\treturn false, texts.ListedOnly/' "A admin par le seul rang : refusé"
 mutant copie-orpheline-rendue dev DS 's/(\tlocal taken = false\n)/$1\t(data :: any).ResetBackup = key\n/' "C la copie qui n'a pas servi"
-mutant copie-vide dev DS 's/By = by, Data = deepCopy\(data\)/By = by, Data = deepCopy(TEMPLATE)/' "D copie : l'ancien profil entier"
-mutant sans-journal prod AS 's/logged = prodRules or/logged = false or/; s/logged = true -- N9/logged = false -- N9/' "G journal PROD : 5 commandes acceptées"
+mutant copie-vide dev DS 's/Action = action, Data = deepCopy\(data\)/Action = action, Data = deepCopy(TEMPLATE)/' "D copie : l'ancien profil entier"
+mutant sans-journal prod AS 's/logged = prodRules or/logged = false or/; s/logged = true -- N9/logged = false -- N9/' "G journal PROD : 7 commandes acceptées"
+mutant objet-vole-en-double dev AS 's/table\.insert\(gone, uid\)/local _ = uid/' "E objets volés entre la copie et l'effacement"
+mutant liste-pas-lue dev AS 's/\(copy :: any\)\.Items\[uid\] = nil/local _ = uid/' "E objets volés entre la copie et l'effacement"
+mutant sans-delai dev DS 's/if os\.clock\(\) >= deadline then\n\t\t\treturn nil, nil/if false then\n\t\t\treturn nil, nil/' "T copie sans réponse : refus"
+mutant reponse-tardive-ecrite dev DS 's/if taken or expired\(\) then/if taken then/' "T réponse tardive : aucune copie écrite"
+mutant sans-rang-paye dev AS 's/\t\tboard\.Robux = spent\.Robux\n//' "D rang payé de la semaine gardé"
+mutant achat-pendant-copie dev AS 's/(\t)return added\(live\.Purchases/$1if true then return false end\n\t\treturn added(live.Purchases/' "P achat pendant la copie : refus"
+mutant echec-dit-reussi prod AS 's/safeOutcome\(player, safe, false, string\.format\(texts\.NotDone, player\.Name, "error"\)\)/safeOutcome(player, safe, true, string.format(texts.Done, player.Name, safe.backup))/' "N error : dit à l'admin"
 
 chk() { total=$((total + 1)); if grep -qF -- "$3" "$SRC/$2"; then :; else echo "ÉCHEC lu : $1"; fails=$((fails + 1)); fi; }
 chk "PROD éteinte dans le fichier" $FE '	ProdProfileReset = false,'
 chk "DEV allumé" $FE '	ProdProfileResetDev = true,'
 chk "client : le mot tapé et le nom de la cible partent" client/Controllers/Admin/PanelV5.luau 'ctx.send("ResetProfile", nil, typed, name)'
+chk "vol en cours au renvoi : dépôt refusé, l'objet n'est plus dans le profil" server/Services/PvPService.luau 'same = entry ~= nil and entry.Id == theft.ItemId'
+chk "client : la confirmation dit ce qui part" shared/Config/Admin.luau 'Bought cash, speed and treadmill levels are lost too.'
 chk "client : bouton RESET montré en PROD seulement avec l'interrupteur" client/Controllers/AdminController.luau 'v5Flag("ProdProfileReset")'
 echo "$NAME : $total vérification(s), $fails échec(s)"
 [ "$fails" -eq 0 ]

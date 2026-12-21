@@ -274,10 +274,15 @@ local Admin = {
 			CopyFailed = "Copy failed (%s): nothing erased.",
 			NoCopy = "No copy to restore (%s): nothing changed.",
 			Left = "%s left: nothing erased.",
-			ResetDone = "%s: profile copied (%s), then reset",
-			RestoreDone = "%s: last copy (%s) restored",
+			Bought = "%s: a purchase came in during the copy, nothing erased. Try again.",
+			ResetDone = "%s: profile copied (%s), resetting now",
+			RestoreDone = "%s: restoring the last copy (%s) now",
+			-- Au départ du joueur (journal ; NotDone aussi à l'admin). %s = nom, puis clé de la copie du profil remplacé, ou raison.
+			Done = "%s: reset done, copy %s",
+			Restored = "%s: restore done, copy of the replaced profile %s",
+			NotDone = "%s NOT changed (%s): profile kept as it was.",
 			KickedRestore = "An admin restored your progress. Rejoin to get it back!",
-			RestoreHint = "%s = bring back the last copy",
+			RestoreHint = "Bought cash, speed and treadmill levels are lost too.\n%s = bring back the last copy",
 		},
 	},
 	-- Textes du jeu (anglais).

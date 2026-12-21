@@ -428,6 +428,8 @@ export type Data = {
 	-- profil remplacé : une copie qui n'a servi à rien n'est jamais rendue. Champ facultatif, sans changement de version, absent
 	-- du gabarit : absent = aucune copie à rendre.
 	ResetBackup: string?,
+	-- N9 : uid des objets de cette copie partis (volés, vendus) avant l'effacement : jamais rendus avec elle. Absent = aucun.
+	ResetBackupGone: { string }?,
 	-- Partie 2 : Defenses, Rebirths, ajoutés par migration (Version = 9 et suivantes : la v2 est prise
 	-- par le catalogue d'objets v2, la v3 par la boutique Robux, la v4 par l'index, la v5 par les colis
 	-- sur les présentoirs, la v6 par les gains hors ligne, la v7 par les colis dans l'inventaire, la v8

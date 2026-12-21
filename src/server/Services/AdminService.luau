@@ -813,7 +813,14 @@ local rankReadAt: { [Player]: number } = {} -- os.clock() de la dernière lectur
 local pendingReset: { [Player]: boolean } = {}
 -- N9 (Features.ProdProfileReset) : profil qui remplacera celui du joueur à son départ, et clé de la copie déjà écrite ; joueurs
 -- dont la copie ou le renvoi est en cours (une seule commande à la fois).
-local pendingSafe: { [Player]: { fresh: any, backup: string } } = {}
+type SafeReset = {
+	admin: Player,
+	action: string, -- Admin.ResetConfirm ou Admin.RestoreConfirm
+	fresh: any, -- profil qui remplacera l'actuel
+	backup: string, -- clé de la copie
+	copied: any, -- profil copié (lecture seule)
+}
+local pendingSafe: { [Player]: SafeReset } = {}
 local resetBusy: { [Player]: boolean } = {}
 local random = Random.new()
 
@@ -1680,6 +1687,23 @@ handlers.Teleport = function(call: Call): (boolean, string)
 	return true, `{call.target.Name} sent to zone {zone}`
 end
 
+-- N9 : un reçu, un cadeau ou une dette d'achat (don à refaire, reçu retenu) livré depuis la copie ? Un pack consommable (argent, vitesse, tapis) serait effacé sans être dans la
+-- copie : la commande est alors refusée.
+local function newPurchase(live: any, copied: any): boolean
+	local function added(now: any, before: any): boolean
+		for id in if type(now) == "table" then now else {} do
+			if type(before) ~= "table" or before[id] == nil then
+				return true
+			end
+		end
+		return false
+	end
+	return added(live.Purchases, copied.Purchases)
+		or added((live.Monetization or {}).GiftDone, (copied.Monetization or {}).GiftDone)
+		or added(copied.PendingGrants, live.PendingGrants)
+		or added(copied.HeldReceipts, live.HeldReceipts)
+end
+
 -- N9 (Cantin 21/12, Features.ProdProfileReset / …Dev) : remise à zéro ou restauration (Admin.RestoreConfirm) avec copie d'abord.
 -- Yield (copie). Rien n'est changé dans le profil ici : le remplacement se fait au départ du joueur (onProfileReleasing), d'un
 -- seul tenant, seulement si la copie est écrite et que le joueur est encore là.
@@ -1704,7 +1728,7 @@ local function safeReset(call: Call): (boolean, string)
 	resetBusy[target] = true
 	local function prepare(): (boolean, string)
 		local fresh: any = nil
-		local restored = (data :: any).ResetBackup
+		local restored, gone = (data :: any).ResetBackup, (data :: any).ResetBackupGone
 		if restore then
 			if type(restored) ~= "string" then
 				return false, string.format(texts.NoCopy, "never reset")
@@ -1713,25 +1737,34 @@ local function safeReset(call: Call): (boolean, string)
 			if copy == nil then
 				return false, string.format(texts.NoCopy, tostring(why))
 			end
+			for _, uid in if type(gone) == "table" then gone else {} do
+				(copy :: any).Items[uid] = nil -- chez un autre joueur (ou vendu) entre la copie et l'effacement : jamais en double
+			end
 			fresh = copy
 		else
 			fresh = DataService.NewData()
 		end
-		local backup, why = DataService.BackupAsync(target, call.admin.UserId)
-		if backup == nil then
+		local backup, why, copied = DataService.BackupAsync(target, call.admin.UserId, call.text :: string)
+		if backup == nil or copied == nil then
 			return false, string.format(texts.CopyFailed, tostring(why))
 		end
-		if target.Parent ~= Players or DataService.Get(target) == nil then
+		local live = DataService.Get(target)
+		if target.Parent ~= Players or live == nil then
 			return false, string.format(texts.Left, name)
+		elseif newPurchase(live, copied) then
+			return false, string.format(texts.Bought, name)
 		end
-		pendingSafe[target] = { fresh = fresh, backup = backup }
+		pendingSafe[target] = { admin = call.admin, action = call.text :: string, fresh = fresh, backup = backup, copied = copied }
 		return true, string.format(if restore then texts.RestoreDone else texts.ResetDone, name, if restore then restored else backup)
 	end
-	local ok, done, message = pcall(prepare :: any) -- :: any : sinon l'ancien solveur croit que pcall ne renvoie qu'une valeur
+	local done, message = false, ""
+	local ok, err = pcall(function()
+		done, message = prepare()
+	end)
 	if not ok or not done then
 		resetBusy[target] = nil
 		if not ok then
-			error(done)
+			error(err)
 		end
 		return false, message
 	end
@@ -1939,7 +1972,7 @@ end
 -- N9 (Features.ProdProfileReset) : met dans `fresh` (profil neuf, ou copie rendue) tout ce qui vient d'un achat Robux dans `live`
 -- (le profil d'aujourd'hui, seul à jour : un reçu arrivé pendant la copie compte, une dette déjà livrée ne revient pas) :
 --   - champs entiers : reçus, gamepasses (offerts compris), cadeaux, dons à refaire, reçus retenus, bulles payées, boosts, roue
---     (tours achetés) ;
+--     (tours achetés) ; et de WeeklyBoard, seulement les Robux dépensés dans la semaine (rang payé, L-975) ;
 --   - objets de la caisse exclusive (Items.Exclusive, vendus en Robux seulement) ;
 --   - outil du pack de départ acheté. Une arme ou un trail en vente en Robux ne dit pas comment il a été payé : gardé dès que le
 --     profil a un reçu ou un cadeau (V0 : garder un objet de trop plutôt qu'effacer un achat).
@@ -1949,6 +1982,19 @@ local PURCHASE_FIELDS = { "Purchases", "Monetization", "PendingGrants", "HeldRec
 local function keepPurchases(live: any, fresh: any)
 	for _, field in PURCHASE_FIELDS do
 		fresh[field] = live[field]
+	end
+	local spent, board = live.WeeklyBoard, fresh.WeeklyBoard
+	if type(spent) == "table" and spent.Robux ~= nil then
+		if board.Week ~= spent.Week then
+			-- Copie d'une semaine finie : même passage de semaine que WeeklyLeaderboardService (boardOf), sa récompense reste à régler.
+			local steals = fresh.Lifetime.Steals
+			local played = board.BestIncome > 0 or steals > board.StealsAt or (board.Robux or 0) > 0
+			if board.Week >= 1 and played and table.find(board.Pending, board.Week) == nil then
+				table.insert(board.Pending, board.Week)
+			end
+			board.Week, board.BestIncome, board.StealsAt = spent.Week, 0, steals
+		end
+		board.Robux = spent.Robux
 	end
 	local monetization: any = if type(live.Monetization) == "table" then live.Monetization else {}
 	local gifts = monetization.GiftDone
@@ -2005,24 +2051,48 @@ local function replaceData(old: any, fresh: any)
 	end
 end
 
+-- N9 : ce qui s'est vraiment passé au départ, au journal (2e ligne de la commande) ; un échec est aussi dit à l'admin.
+local function safeOutcome(player: Player, safe: SafeReset, ok: boolean, message: string)
+	log(`{safe.action} de {player.Name} ({player.UserId}), copie {safe.backup} : {message}`)
+	journal(safe.admin, "ResetProfile", player, safe.action, ok, message, (envState()))
+	if not ok and safe.admin.Parent == Players then
+		Net.Server.AdminResult:Fire(safe.admin, "ResetProfile", false, message)
+	end
+end
+
 -- Juste avant la sauvegarde de départ : profil neuf, achats Robux gardés.
 local function onProfileReleasing(player: Player)
 	local safe = pendingSafe[player]
 	if safe ~= nil then
 		pendingSafe[player] = nil
+		local texts = SAFETY.ResetMessages
 		local live = DataService.Get(player) :: any
 		if live == nil then
+			safeOutcome(player, safe, false, string.format(texts.NotDone, player.Name, "profile already closed"))
+			return
+		elseif newPurchase(live, safe.copied) then
+			safeOutcome(player, safe, false, string.format(texts.NotDone, player.Name, "a purchase came in"))
 			return
 		end
 		-- Préparé à part : une erreur ici laisse le profil exactement comme il était.
-		local ok, err = pcall(keepPurchases, live, safe.fresh)
+		local ok, err = pcall(keepPurchases :: any, live, safe.fresh)
 		if not ok then
 			warn(`[AdminService] profil de {player.Name} ({player.UserId}) PAS remplacé, gardé tel quel : {err}`)
+			safeOutcome(player, safe, false, string.format(texts.NotDone, player.Name, "error"))
 			return
 		end
+		-- Volable jusqu'à son départ : un objet de la copie qui n'est plus chez lui (déposé par un voleur) ne reviendra pas avec elle.
+		-- Un vol encore en cours : l'objet est toujours dans Items, il part avec le profil et le dépôt est refusé (PvPService).
+		local gone: { string } = {}
+		for uid in safe.copied.Items do
+			if live.Items[uid] == nil then
+				table.insert(gone, uid)
+			end
+		end
 		safe.fresh.ResetBackup = safe.backup
+		safe.fresh.ResetBackupGone = if #gone > 0 then gone else nil
 		replaceData(live, safe.fresh)
-		log(`profil de {player.Name} ({player.UserId}) remplacé (achats Robux gardés), copie d'avant : {safe.backup}`)
+		safeOutcome(player, safe, true, string.format(if safe.action == Admin.RestoreConfirm then texts.Restored else texts.Done, player.Name, safe.backup))
 		return
 	end
 	if not pendingReset[player] then
