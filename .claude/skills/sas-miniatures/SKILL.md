@@ -63,6 +63,7 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 
 ## Jamais
 
+- **Jamais une miniature réaliste ou trop détaillée** (21/12, lot Gemini refusé) : il faut un vrai style Roblox, avec un **sol de baseplate à tenons**, un **fond simple** (ciel ou couleur unie, sans bâtiments détaillés) et peu d'éléments, comme les anciennes gagnantes c5 et c6 (4 à 4,2 % de CTR). **Pas de texte sur les miniatures pour l'instant** (21/12). Les prompts viennent de ChatGPT, nourri d'un benchmark d'une centaine de vraies miniatures.
 - **Jamais de personnage Lego** (obligatoire), jamais de mannequin du gabarit à visage dessiné par script (11/12 : « les personnages sont horribles »), jamais un voleur à peau jaune.
 - **Jamais de miniature en voxel** (12/12 nuit) ; jamais « fait trop IA » : les 23 de ChatGPT directes (11/12), le même rendu pastel sur 34 images (12/12).
 - **Jamais des mots HOT!, RUN!, YOU! comme accroche**, jamais un texte posé à plat sur une scène en première personne, jamais une carte d'UI à fond et contour rouge (12/12) ; jamais de flèche longue ou mal faite ; pour l'instant pas de flèche quand le chiffre est le billboard du jeu (12/12 « pas de flèche pour le moment », voir contradictions).
@@ -100,5 +101,5 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 
 ## Arbitrages par la date (la plus récente retenue)
 
-- **Texte et flèche sur les miniatures** : 29/11 et 11/12 « +$X/s avec une flèche » ; 12/12 « les versions flèche + texte à plat sont refusées » et « pas de flèche pour le moment » (le chiffre = billboard du jeu) ; 14/12 références avec flèche rouge courbe « YOU! » et texte en haut entre le voleur et le vigile. Règle retenue ici : la plus récente (14/12) ; à confirmer.
+- **Texte et flèche sur les miniatures** : 29/11 et 11/12 « +$X/s avec une flèche » ; 12/12 « les versions flèche + texte à plat sont refusées » et « pas de flèche pour le moment » (le chiffre = billboard du jeu) ; 14/12 références avec flèche rouge courbe « YOU! » et texte en haut entre le voleur et le vigile. **21/12 : pas de texte sur les miniatures pour l'instant** (règle retenue, la plus récente).
 - **Première personne** : 11/12 « plus de vue à la première personne » ; 12/12 « de nouveau voulue ». Retenu : voulue (12/12).
