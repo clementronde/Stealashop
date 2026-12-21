@@ -34,4 +34,18 @@ Base `6cbd7d10`, branche `worktree-agent-ae2b66e1ced3a2a6b`, rien poussé. Banc 
 `UnboxService` (rangement, colis offert), `PvPService` (une ligne au dépôt), `MonetizationService` (caisse), `VfxController` (texte du
 socle), `Shared/ItemOdds` (cote d'une mutation d'événement).
 
-PREUVES
+## Preuves (code cc725dfd, arbre src 3697ba15 ; banc luckp3 adapté en dcdcd472)
+
+- Banc neuf `coteobjet` : 140 vérifications, 0 échec (passes allumée et coupée) ; 11 mutants sur 11 rouges.
+- Typecheck A/B contre 6cbd7d10 : 30 / 2 des deux côtés, aucune différence.
+- Voisins verts : a119 a161 a178 a196 a203 a204 a262 a297 a410 carrynotlost chancesvraies eventloot firstheist giftzone indexf2r l824
+  luckp3 luckrecal odds2 oddsconform offlinex2 robuxcrate stowsave v29selection.
+- Voisins rouges, mêmes lignes en échec sur la base 6cbd7d10 (15) : a294 a309 a462 a486 a487 clement1412 evdecisions freegift fullguard
+  fvloot grosobjets l885 oddsfix promesses tenuinfos.
+- `luckp3` était rouge sur cc725dfd (1 contrôle de texte : la ligne exacte `return p3.Rule.RollEffect(...)` de `drawMutation`, désormais
+  dans `Mutations.WithEvent`) ; attente et 2 mutants suivis en dcdcd472, copies d'avant `*.avant-mutationev.*`. Les 2 mutants modifiés
+  sont rouges ; les autres mutants de luckp3 n'ont pas tous été relancés.
+- Non couvert : la cote écrite par `MonetizationService.grantCrate` (caisse Robux) n'est vérifiée que par lecture et par le calcul pur.
+- Rien joué en jeu.
+
+Reste côté code : rien (cc725dfd et dcdcd472 déjà dans origin/main) ; à fusionner : ce rapport et les copies d'avant de luckp3.
