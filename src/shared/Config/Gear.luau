@@ -12,7 +12,7 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
-export type GearId = "Speed" | "Springs" | "Invisible" | "Slap" | "Trap" | "Taser"
+export type GearId = "Speed" | "Springs" | "Invisible" | "Slap" | "Trap" | "Taser" | "Handcuffs"
 
 export type Gear = {
 	Id: GearId,
@@ -114,6 +114,19 @@ local List: { Gear } = {
 		Color = Color3.fromRGB(255, 230, 60),
 		Range = 20,
 		HalfAngle = 25, -- plus loin que la batte, donc plus étroit
+	},
+	{
+		-- Au contact : immobile Duration s, debout. Mêmes cibles que la batte, mais rien ne tombe.
+		Id = "Handcuffs",
+		DisplayName = "Handcuffs",
+		Price = 5_000_000,
+		Cooldown = 25,
+		Hand = true,
+		Model = "TOOL_Handcuffs",
+		Color = Color3.fromRGB(190, 200, 215),
+		Range = 7,
+		HalfAngle = 60,
+		Duration = 3,
 	},
 }
 

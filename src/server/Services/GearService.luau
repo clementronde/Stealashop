@@ -13,7 +13,7 @@
 -- sol, attrapée, défense de sa boutique…), à la portée et dans l'angle de l'équipement, sans mur entre eux ; en plus, jamais
 -- un débutant protégé ni un joueur en tuto, quel que soit le cas. Main qui gifle et taser : l'effet entier de la batte
 -- (BatService._Gear.Apply, puis ses écouteurs OnHit) : l'objet tombe ou revient comme sur un coup de batte, rien de plus.
--- Piège : hors zone safe seulement, rien ne tombe, puis Gear.HoldImmunity s sans nouvelle prise.
+-- Piège et menottes : hors zone safe seulement, rien ne tombe, puis Gear.HoldImmunity s sans nouvelle prise.
 --
 -- Attributs du Player : Config/Gear (OwnedAttribute, ReadyAttribute, EffectAttribute), pour l'affichage seulement.
 -- Effets retirés à la réapparition et au départ.
@@ -292,7 +292,7 @@ local function eligible(user: Player, userSafe: boolean, other: Player): Target?
 	return target
 end
 
--- Pareil pour une prise (piège) : la cible hors zone safe, pas un intrus de sa boutique (affaire de la batte), pas déjà prise
+-- Pareil pour une prise (piège, menottes) : la cible hors zone safe, pas un intrus de sa boutique (affaire de la batte), pas déjà prise
 -- il y a peu.
 local HOLD_USAGES: { [string]: boolean } = { Free = true, Box = true, Thief = true, Defend = true }
 local function holdable(target: Target): boolean
@@ -323,8 +323,8 @@ local function hold(target: Target, gear: GearDef)
 	end)
 end
 
--- La cible la plus proche dans la portée et l'angle de `gear`, sans mur ; nil : personne.
-local function pickTarget(user: Player, root: BasePart, gear: GearDef): Target?
+-- La cible la plus proche dans la portée et l'angle de `gear`, sans mur, que `accept` (facultatif) garde ; nil : personne.
+local function pickTarget(user: Player, root: BasePart, gear: GearDef, accept: ((Target) -> boolean)?): Target?
 	local range = gear.Range or 0
 	local minDot = math.cos(math.rad(gear.HalfAngle or 0))
 	local look = flat(root.CFrame.LookVector)
@@ -346,7 +346,7 @@ local function pickTarget(user: Player, root: BasePart, gear: GearDef): Target?
 			continue -- un mur entre eux
 		end
 		local target = eligible(user, safe, other)
-		if target ~= nil then
+		if target ~= nil and (accept == nil or accept(target)) then
 			best, bestDistance = target, distance
 		end
 	end
@@ -388,6 +388,15 @@ function HANDLERS.Taser(player: Player, root: BasePart, _humanoid: Humanoid, gea
 	end
 	batHit(player, root, target)
 	return true, `{target.player.Name} électrocuté ({target.usage})`
+end
+
+function HANDLERS.Handcuffs(player: Player, root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
+	local target = if BatService._Gear.InSafeZone(root.Position) then nil else pickTarget(player, root, gear, holdable)
+	if target == nil then
+		return false, MISS
+	end
+	hold(target, gear)
+	return true, `{target.player.Name} menotté`
 end
 
 -- Piège --------------------------------------------------------------------------------------------------
