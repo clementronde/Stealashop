@@ -4,6 +4,7 @@
 # simulé de 0 à 267 ms d'aller-retour. Compare la capture du jeu (retour en arrière borné : Guard/ClientView, Guard/Close)
 # à un serveur sans retour en arrière, sur les mêmes courses (tests.retard.luau). Harnais : close-banc des notes.
 #   bash run.sh [racine du dépôt] [scénarios…]   scénario : retard_<aller simple, images>_<erreur de tampon, images>_<zone>
+#   Défaut : zones 1, 3 et 6 aux 4 latences (limite du lanceur) ; RETARD_ZONES="1 2 3 4 5 6" : toutes.
 #   VERBOSE=1 : sortie entière ; RETARD_SRC_PATCH=<script perl> : mutant sur la copie de src
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -12,8 +13,8 @@ B="${NOTES_BANCS:-}"
 if [ -z "$B" ]; then for d in "$(cygpath -u "$LOCALAPPDATA")"/Claude-Data/*/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3; do [ -d "$d/close-banc" ] && B="$d"; done; fi
 [ -d "$B/close-banc" ] || { echo "banc captureretard : INCOMPLET, notes des bancs introuvables (0 vérification(s), 1 échec(s))"; exit 1; }
 SCENARIOS="$*"
-if [ -z "$SCENARIOS" ]; then for l in 0 2 4 8; do for z in ${RETARD_ZONES:-1 2 3 4 5 6}; do SCENARIOS="$SCENARIOS retard_${l}_0_$z"; done; done; fi
-JOBS="${RETARD_JOBS:-6}"
+if [ -z "$SCENARIOS" ]; then for l in 0 2 4 8; do for z in ${RETARD_ZONES:-1 3 6}; do SCENARIOS="$SCENARIOS retard_${l}_0_$z"; done; done; fi
+JOBS="${RETARD_JOBS:-4}"
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 cp -r "$ROOT/src" "$T/src"
 perl -pi -e 's/^(\s*)BaseSeconds = 0\.34,/${1}BaseSeconds = 0.25,/' "$T/src/shared/Config/Chase.luau" # tampons du faux réseau : 0,25 s
