@@ -86,11 +86,13 @@ local function run(features: any, opts: any)
 	local state = { CameraMinZoomDistance = 0.5, CameraMaxZoomDistance = 250 }
 	local model = {
 		IsA = function() return true end,
-		IsDescendantOf = function() return true end,
+		IsDescendantOf = function() return opts.carrier == nil end, -- porté (CarryVisualOutside) : hors du personnage
+		GetAttribute = function(_, name) return if name == "CarrierUserId" then opts.carrier else nil end,
 		GetExtentsSize = function() return { X = 20, Y = 50, Z = 10 } end,
 	}
 	local player = setmetatable({
 		Character = {},
+		UserId = 7,
 		GetAttribute = function() return opts.step end,
 	}, {
 		__index = state,
@@ -159,6 +161,9 @@ writes, state, hooks = run({ CarryZoom = false, CarryZoomDev = true }, { dev = f
 check(hooks == 0, "variante Dev hors DEV : coupé")
 writes, state = run(on, {})
 check(near(state.CameraMaxZoomDistance, 310) and near(state.CameraMinZoomDistance, 0.5) and writes > 0, "allumé : maximum 310 avec 50 studs")
+writes, state = run(on, { carrier = 7 })
+check(writes > 0 and near(state.CameraMaxZoomDistance, 310), "objet porté rangé hors du personnage (Workspace/CarryVisuals) : dézoom")
+check(run(on, { carrier = 8 }) == 0, "objet porté par un autre joueur : rien")
 check(run(on, { step = 3 }) == 0, "tuto : rien")
 check(run(on, { cameraType = "Scriptable" }) == 0, "cinématique : rien")
 check(run(on, { mask = "Reveal" }) == 0, "ouverture (masque Reveal) : rien")

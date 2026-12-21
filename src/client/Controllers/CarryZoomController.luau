@@ -19,6 +19,7 @@ local CarryZoomController = {}
 
 local CARRIED_TAG = "CarriedItem" -- CarryService CARRIED_ITEM_TAG (Contract/Tags.CodeTags)
 local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep" -- TutorialService (> 0 : tuto en cours)
+local CARRIER_ATTRIBUTE = "CarrierUserId" -- Shared/CarryVisualFind.CarrierAttribute
 local SIZE_EVERY = 0.2 -- s entre deux mesures de l'objet
 
 local function featureOn(): boolean
@@ -72,7 +73,10 @@ function CarryZoomController.Start()
 		local size = 0
 		if character then
 			for _, model in CollectionService:GetTagged(CARRIED_TAG) do
-				if model:IsA("Model") and model:IsDescendantOf(character) then
+				-- tenu en main : dans le personnage ; porté : hors de lui depuis CarryVisualOutside (18/12), au nom de son porteur
+				-- (attribut CarrierUserId, Shared/CarryVisualFind)
+				local mine = model:IsDescendantOf(character) or model:GetAttribute(CARRIER_ATTRIBUTE) == player.UserId
+				if model:IsA("Model") and mine then
 					local extents = model:GetExtentsSize()
 					size = math.max(size, extents.X, extents.Y, extents.Z)
 				end
