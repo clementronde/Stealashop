@@ -12,7 +12,29 @@ Base `6cbd7d10`. Aucun fichier de `src/` changé. Rien poussé.
 - Vigile : simulé par le serveur (`GuardService`) ; le client l'affiche en retard, freiné ou en « fantôme » d'interception (`GuardViewController`, `Shared/GuardView`, `Shared/ChaseClose`). Affichage seulement.
 - Capture : le serveur seul. `Guard/ClientView.Seen` (23/11) reprend la place du vigile un retard plus tôt : 0,34 s de tampons + ping mesuré par Roblox, 0,6 s au plus. `Guard/Close.Seen` (07/12) rejoue en plus le fantôme affiché au client. Rien ne vient du client.
 
-RESULTATS
+## Mesure (banc neuf `captureretard`)
+
+Vrai `GuardService` + image du client, vitesses de marche réelles des 6 zones avec l'objet (40 à 125 studs/s), 5 gestes par zone (arrêt, demi-tour, cercle serré tenu, quart de tour, large esquive), soit 30 courses par latence. « Injuste » : la capture arrive alors que le joueur n'a pas encore vu le vigile à 5 studs ou moins. « Fuite injuste » : l'image touche le joueur et aucune capture n'arrive dans les 0,6 s.
+
+| Aller-retour | Jeu : captures injustes | Jeu : fuites injustes | Jeu : attente max après le contact | Sans retour en arrière : captures injustes | Sans retour : fuites injustes |
+| --- | --- | --- | --- | --- | --- |
+| 0 ms | 0 sur 24 | 0 | 150 ms | 6 sur 24 | 0 |
+| 66 ms | 0 sur 24 | 0 | 283 ms | 9 sur 27 | 0 |
+| 133 ms | 0 sur 24 | 0 | 417 ms | 30 sur 30 | 0 |
+| 266 ms | 3 sur 24 | 0 | 500 ms | 2 sur 4 | 22 sur 24 |
+
+- « Sans retour » est jugé sur les mêmes courses, où le vrai vigile vise déjà en avance : c'est une comparaison, pas un jeu complet sans compensation.
+- Contre-épreuve dans le vrai code : retour en arrière neutralisé dans une copie (`ClientView.Seen`), 133 ms, zones 1, 3 et 6 : le banc rougit (21 échecs), le voleur est attrapé en ligne droite avant même son geste.
+- Les 3 cas à 266 ms : cercle serré tenu, dans les zones rapides ; le joueur avait vu le vigile à 8,3 studs au pire. Le fantôme rejoué par le serveur s'écarte un peu de celui du client. Un second retour en arrière n'y changerait rien.
+- L'attente après le contact est masquée par la retenue au contact (`Chase.V3.ContactHold`) : le joueur ne repart pas.
+
+## Ce qui peut encore se voir en jeu
+
+Le réglage, pas l'architecture : `Chase.ClientView.BaseSeconds` = 0,34 s a été mesuré dans Studio, à ping presque nul, jamais avec un vrai ping. Si les tampons réels sont 100 ms plus courts, 2 captures sur 12 deviennent injustes (cercles, zones 3 et 6, image encore à 13 et 22 studs) ; 100 ms plus longs : 0 sur 12, mais jusqu'à 350 ms d'attente. Prochaine étape utile si Cantin voit encore des captures de trop loin : le mesurer sur le DEV publié (recette dans `Config/Chase`, T-1560 / T-1564), puis changer ce seul nombre. Rien changé ici.
+
+Limites du banc : retard constant (ni gigue ni perte), zones du banc toutes avec le magasin de la zone 1, entrée en zone safe et vigile de nuit pas mesurés. Le contrôle `Chase.V3` du harnais (anciennes distances) est retiré de la copie : ses valeurs ont été réglées depuis. À 266 ms, le banc accepte la limite connue ci-dessus (une par zone, 10 studs au plus).
+
+LANCEUR
 
 ## Server Authority complet (pas codé)
 
