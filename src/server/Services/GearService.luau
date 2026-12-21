@@ -11,7 +11,7 @@
 --
 -- Cibles : la plus proche de celles que la batte accepterait (BatService._Gear.Candidate : zone safe, ouverture d'un colis, au
 -- sol, attrapée, défense de sa boutique…), à la portée et dans l'angle de l'équipement, sans mur entre eux ; en plus, jamais
--- un débutant protégé ni un joueur en tuto, quel que soit le cas. Main qui gifle : l'effet entier de la batte
+-- un débutant protégé ni un joueur en tuto, quel que soit le cas. Main qui gifle et taser : l'effet entier de la batte
 -- (BatService._Gear.Apply, puis ses écouteurs OnHit) : l'objet tombe ou revient comme sur un coup de batte, rien de plus.
 -- Piège : hors zone safe seulement, rien ne tombe, puis Gear.HoldImmunity s sans nouvelle prise.
 --
@@ -379,6 +379,15 @@ function HANDLERS.Slap(player: Player, root: BasePart, _humanoid: Humanoid, gear
 		knock:Destroy()
 	end
 	return true, `{target.player.Name} giflé ({target.usage})`
+end
+
+function HANDLERS.Taser(player: Player, root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
+	local target = pickTarget(player, root, gear)
+	if target == nil then
+		return false, MISS
+	end
+	batHit(player, root, target)
+	return true, `{target.player.Name} électrocuté ({target.usage})`
 end
 
 -- Piège --------------------------------------------------------------------------------------------------

@@ -12,7 +12,7 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
-export type GearId = "Speed" | "Springs" | "Invisible" | "Slap" | "Trap"
+export type GearId = "Speed" | "Springs" | "Invisible" | "Slap" | "Trap" | "Taser"
 
 export type Gear = {
 	Id: GearId,
@@ -102,6 +102,18 @@ local List: { Gear } = {
 		Radius = 3,
 		ArmTime = 1,
 		Lifetime = 60,
+	},
+	{
+		-- Un coup de batte à distance : mêmes cibles, même chute d'objet, même étourdissement et même projection.
+		Id = "Taser",
+		DisplayName = "Taser",
+		Price = 25_000_000,
+		Cooldown = 25,
+		Hand = true,
+		Model = "TOOL_Taser",
+		Color = Color3.fromRGB(255, 230, 60),
+		Range = 20,
+		HalfAngle = 25, -- plus loin que la batte, donc plus étroit
 	},
 }
 
