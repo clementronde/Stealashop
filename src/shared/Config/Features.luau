@@ -4908,6 +4908,14 @@ local Features = {
 	-- visible, et une vitrine refaite est montrée si plus aucun effet ne la tient (ShatterController). false = comme avant.
 	WindowGlassUnstick = true,
 	WindowGlassUnstickDev = true,
+	-- N9, Cantin 21/12 (RESET d'un profil en PROD, sauvegardes réelles) : la commande admin ResetProfile devient sûre et permise en
+	-- PROD : admins de Admin.UserIds seulement, mot tapé, copie datée du profil AVANT l'effacement (copie ratée = refus, rien
+	-- n'est effacé), tout ce qui vient d'un achat Robux gardé, journal, et retour à la dernière copie (mot RESTORE).
+	-- AdminService (safeReset), DataService (BackupAsync, ReadBackupAsync), lu à chaque commande. Éteint en PROD jusqu'à
+	-- l'accord de Cantin après son test ; false = PROD refusée et RESET d'avant ailleurs, exactement.
+	ProdProfileReset = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	ProdProfileResetDev = true,
 }
 
 export type Features = typeof(Features)

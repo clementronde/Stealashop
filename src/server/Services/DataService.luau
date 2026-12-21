@@ -63,6 +63,14 @@
 --       ou si le champ manque ou est invalide. Lecture seule : aucun gain ni achat encore.
 --   DataService.NewData() -> Data
 --       Copie neuve du modèle d'un nouveau profil (remise à zéro du panel admin, AdminService).
+--   DataService.BackupAsync(player, by) -> (string?, string?)
+--       Yield. N9 (Cantin 21/12, Features.ProdProfileReset, AdminService) : copie le profil chargé, tel qu'à l'appel, dans une
+--       DataStore à part, « ProfileBackup_<UserId> » (droit à l'effacement : modèle de DataStore ProfileBackup_{UserId}), clé =
+--       date UTC « 20261221-183012 », valeur { UserId, Store, At, By (UserId de l'admin), Data }. Une clé déjà prise n'est jamais
+--       réécrite. Renvoie la clé, ou nil et la raison (rien d'écrit de sûr : l'appelant n'efface rien). Ne touche pas au profil.
+--   DataService.ReadBackupAsync(player, key) -> (Data?, string?)
+--       Yield. Le profil de cette copie, à la version et au catalogue d'objets courants ; nil et la raison si elle est absente,
+--       illisible, d'un autre joueur ou d'une autre DataStore de profils. N'écrit rien.
 --   DataService.GetStoreName() -> string
 --       Nom de la DataStore des profils de ce serveur (vague 40 : « PlayerData » en PROD, Balance.Profiles.
 --       DevStoreName dans le jeu DEV).
@@ -1469,6 +1477,85 @@ end
 -- remise à zéro d'AdminService. Sans yield.
 function DataService.NewData(): Data
 	return deepCopy(TEMPLATE)
+end
+
+-- N9 (Cantin 21/12) : copie et relecture d'un profil avant une remise à zéro par un admin (voir l'en-tête).
+local BACKUP_STORE = "ProfileBackup_" -- + UserId ; ne jamais renommer (copies oubliées)
+
+local function backupStore(player: Player): any
+	return (game:GetService("DataStoreService") :: any):GetDataStore(BACKUP_STORE .. tostring(player.UserId))
+end
+
+function DataService.BackupAsync(player: Player, by: number): (string?, string?)
+	local data = DataService.Get(player)
+	if data == nil then
+		return nil, "profile not loaded"
+	end
+	if not isSaving() then
+		return nil, "no save access on this server"
+	end
+	local at = os.time()
+	local key = os.date("!%Y%m%d-%H%M%S", at) :: string
+	local record = { UserId = player.UserId, Store = STORE_NAME, At = at, By = by, Data = deepCopy(data) }
+	local taken = false
+	local ok, result = pcall(function(): any
+		return backupStore(player):UpdateAsync(key, function(old: any): ...any
+			taken = old ~= nil
+			if taken then
+				return nil
+			end
+			return record, if player.UserId > 0 then { player.UserId } else nil
+		end)
+	end)
+	if not ok then
+		warn(`[DataService] {player.Name} : copie du profil {key} ratée : {result}`)
+		return nil, "save error"
+	elseif taken then
+		return nil, "try again"
+	elseif type(result) ~= "table" or type(result.Data) ~= "table" then
+		return nil, "not written"
+	end
+	print(`[DataService] {player.Name} ({player.UserId}) : profil copié dans « {BACKUP_STORE}{player.UserId} », clé {key}`)
+	return key, nil
+end
+
+function DataService.ReadBackupAsync(player: Player, key: string): (Data?, string?)
+	if not isSaving() then
+		return nil, "no save access on this server"
+	end
+	local ok, record = pcall(function(): any
+		return backupStore(player):GetAsync(key)
+	end)
+	if not ok then
+		warn(`[DataService] {player.Name} : copie {key} illisible : {record}`)
+		return nil, "read error"
+	end
+	if type(record) ~= "table" or type(record.Data) ~= "table" then
+		return nil, "copy missing"
+	elseif record.UserId ~= player.UserId or record.Store ~= STORE_NAME then
+		return nil, "copy of another profile"
+	end
+	local data = deepCopy(record.Data)
+	local function copyLog(message: string, warning: boolean?)
+		local line = `[DataService] {player.Name}, copie {key} : {message}`
+		if warning then
+			warn(line)
+		else
+			print(line)
+		end
+	end
+	local migrated, status = pcall(function(): string
+		local result = migrate(data, copyLog)
+		if result == "Ok" then
+			switchCatalog(data, copyLog)
+		end
+		return result
+	end)
+	if not migrated or status ~= "Ok" then
+		warn(`[DataService] {player.Name} : copie {key} pas mise à jour : {status}`)
+		return nil, "copy from another version"
+	end
+	return data, nil
 end
 
 function DataService.Init()

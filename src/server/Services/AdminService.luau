@@ -63,6 +63,13 @@
 --                                      profil est remplacé par DataService.NewData() juste avant sa sauvegarde
 --                                      (OnProfileReleasing, abonné en dernier), en gardant Purchases et
 --                                      Monetization (achats Robux : idempotence, 9.6)
+--                                      N9 (Cantin 21/12, Features.ProdProfileReset / …Dev ; coupé : les lignes d'avant) :
+--                                      admins de Admin.UserIds seulement, permise en PROD, text2 = nom de la cible ;
+--                                      le profil est d'abord copié (DataService.BackupAsync ; copie ratée ou joueur
+--                                      parti : refus, rien n'est effacé), puis effacé au départ en gardant tout ce qui
+--                                      vient d'un achat Robux (keepPurchases) ; text = Admin.RestoreConfirm : la
+--                                      dernière copie est rendue au joueur, son profil du moment copié avant, les
+--                                      achats restant ceux d'aujourd'hui ; toujours au journal
 --   ForceNextUnbox (a527)              text = ItemId (tout le catalogue) ou Admin.ForceClear, value = kg
 --                                      (ItemWeight.IsValidKg), text2 = mutation d'effet (facultative ; une taille est
 --                                      refusée : elle suit le poids). Pour l'admin lui-même : son prochain colis ouvert
@@ -414,6 +421,9 @@ local function prodAllows(commandId: string, text: string?, admin: Player?): boo
 	if table.find(Admin.PanelV5.ProdGive, commandId) ~= nil and panelV5On() then
 		-- Cantin 14/12 : don d'argent et de vitesse permis en PROD, admins de UserIds seulement (montant revalidé par le handler)
 		return admin ~= nil and table.find(Admin.UserIds, admin.UserId) ~= nil
+	end
+	if commandId == "ResetProfile" and switchOn("ProdProfileReset") then
+		return admin ~= nil and table.find(Admin.UserIds, admin.UserId) ~= nil -- N9 (Cantin 21/12) : safeReset revérifie tout
 	end
 	if commandId == "AdminAbuse" then
 		return true -- 11/12 : jeu public, AdminAbuseService décide (interrupteur, admins de la liste)
@@ -801,6 +811,10 @@ local forcedUnbox: { [Player]: ForcedUnbox } = {}
 local groupRanks: { [Player]: number } = {}
 local rankReadAt: { [Player]: number } = {} -- os.clock() de la dernière lecture réussie du rang
 local pendingReset: { [Player]: boolean } = {}
+-- N9 (Features.ProdProfileReset) : profil qui remplacera celui du joueur à son départ, et clé de la copie déjà écrite ; joueurs
+-- dont la copie ou le renvoi est en cours (une seule commande à la fois).
+local pendingSafe: { [Player]: { fresh: any, backup: string } } = {}
+local resetBusy: { [Player]: boolean } = {}
 local random = Random.new()
 
 ------------------------------------------------------------------------------
@@ -1666,7 +1680,73 @@ handlers.Teleport = function(call: Call): (boolean, string)
 	return true, `{call.target.Name} sent to zone {zone}`
 end
 
+-- N9 (Cantin 21/12, Features.ProdProfileReset / …Dev) : remise à zéro ou restauration (Admin.RestoreConfirm) avec copie d'abord.
+-- Yield (copie). Rien n'est changé dans le profil ici : le remplacement se fait au départ du joueur (onProfileReleasing), d'un
+-- seul tenant, seulement si la copie est écrite et que le joueur est encore là.
+local function safeReset(call: Call): (boolean, string)
+	local texts = SAFETY.ResetMessages
+	local target = call.target
+	local name = target.Name
+	local restore = call.text == Admin.RestoreConfirm
+	if table.find(Admin.UserIds, call.admin.UserId) == nil then
+		return false, texts.ListedOnly
+	end
+	if (call.text ~= Admin.ResetConfirm and not restore) or call.text2 ~= name then
+		return false, Admin.PanelV5.Messages.ConfirmFirst
+	end
+	if resetBusy[target] then
+		return false, texts.Busy
+	end
+	local data = DataService.Get(target)
+	if data == nil then
+		return false, "Profile not loaded."
+	end
+	resetBusy[target] = true
+	local ok, done, message = pcall(function(): (boolean, string)
+		local fresh: any = nil
+		local restored = (data :: any).ResetBackup
+		if restore then
+			if type(restored) ~= "string" then
+				return false, string.format(texts.NoCopy, "never reset")
+			end
+			local copy, why = DataService.ReadBackupAsync(target, restored)
+			if copy == nil then
+				return false, string.format(texts.NoCopy, tostring(why))
+			end
+			fresh = copy
+		else
+			fresh = DataService.NewData()
+		end
+		local backup, why = DataService.BackupAsync(target, call.admin.UserId)
+		if backup == nil then
+			return false, string.format(texts.CopyFailed, tostring(why))
+		end
+		if target.Parent ~= Players or DataService.Get(target) == nil then
+			return false, string.format(texts.Left, name)
+		end
+		pendingSafe[target] = { fresh = fresh, backup = backup }
+		return true, string.format(if restore then texts.RestoreDone else texts.ResetDone, name, if restore then restored else backup)
+	end)
+	if not ok or not done then
+		resetBusy[target] = nil
+		if not ok then
+			error(done)
+		end
+		return false, message
+	end
+	-- Après la réponse : l'admin peut se viser lui-même. resetBusy reste posé jusqu'au départ (double clic refusé).
+	task.defer(function()
+		if target.Parent == Players then
+			target:Kick(if restore then texts.KickedRestore else Admin.Messages.Kicked)
+		end
+	end)
+	return true, message
+end
+
 handlers.ResetProfile = function(call: Call): (boolean, string)
+	if switchOn("ProdProfileReset") then
+		return safeReset(call)
+	end
 	if call.text ~= Admin.ResetConfirm then
 		return false, "Reset not confirmed."
 	end
@@ -1721,7 +1801,7 @@ handlers.ResetStat = function(call: Call): (boolean, string)
 		return false, v5.Messages.ConfirmFirst
 	end
 	if stat == "Profile" then
-		return handlers.ResetProfile({ admin = call.admin, target = call.target, text = Admin.ResetConfirm })
+		return handlers.ResetProfile({ admin = call.admin, target = call.target, text = Admin.ResetConfirm, text2 = call.target.Name })
 	end
 	local target = call.target
 	local data = DataService.Get(target)
@@ -1855,8 +1935,95 @@ function AdminService.PeekForcedUnbox(player: Player): ForcedUnbox?
 	return forcedUnbox[player]
 end
 
+-- N9 (Features.ProdProfileReset) : met dans `fresh` (profil neuf, ou copie rendue) tout ce qui vient d'un achat Robux dans `live`
+-- (le profil d'aujourd'hui, seul à jour : un reçu arrivé pendant la copie compte, une dette déjà livrée ne revient pas) :
+--   - champs entiers : reçus, gamepasses (offerts compris), cadeaux, dons à refaire, reçus retenus, bulles payées, boosts, roue
+--     (tours achetés) ;
+--   - objets de la caisse exclusive (Items.Exclusive, vendus en Robux seulement) ;
+--   - outil du pack de départ acheté. Une arme ou un trail en vente en Robux ne dit pas comment il a été payé : gardé dès que le
+--     profil a un reçu ou un cadeau (V0 : garder un objet de trop plutôt qu'effacer un achat).
+-- Consommé et donc effacé avec la progression (rien ne le distingue du reste) : argent, vitesse et niveaux de tapis achetés.
+local PURCHASE_FIELDS = { "Purchases", "Monetization", "PendingGrants", "HeldReceipts", "PaidBubbleBoosts", "Boosts", "Wheel" }
+
+local function keepPurchases(live: any, fresh: any)
+	for _, field in PURCHASE_FIELDS do
+		fresh[field] = live[field]
+	end
+	local monetization: any = if type(live.Monetization) == "table" then live.Monetization else {}
+	local gifts = monetization.GiftDone
+	local paid = (type(live.Purchases) == "table" and next(live.Purchases) ~= nil) or (type(gifts) == "table" and next(gifts) ~= nil)
+	local bought: { [string]: boolean } = {}
+	if paid then
+		for _, offer in Monetization.ItemRobux.Offers do
+			bought[offer.ItemId] = true
+		end
+	end
+	if monetization.StarterPack == true then
+		bought[Monetization.StarterPack.Tool] = true
+	end
+	local function keepOwned(from: any, to: any)
+		for _, id in if type(from) == "table" then from else {} do
+			if bought[id] and table.find(to, id) == nil then
+				table.insert(to, id)
+			end
+		end
+	end
+	keepOwned(live.Tools.Owned, fresh.Tools.Owned)
+	keepOwned(live.Cosmetics.Trails, fresh.Cosmetics.Trails)
+	local function exclusive(item: any): boolean
+		local def = if type(item) == "table" and type(item.Id) == "string" then Items.ById[item.Id] else nil
+		return def ~= nil and (def :: any).Exclusive == true
+	end
+	for uid, item in table.clone(fresh.Items) do
+		if exclusive(item) then
+			fresh.Items[uid] = nil -- copie rendue : volé ou vendu depuis, il ne revient pas en double
+		end
+	end
+	for uid, item in live.Items do
+		if exclusive(item) then
+			fresh.Items[uid] = item
+		end
+	end
+	for _, places in { fresh.Display, fresh.Vault } do
+		for place, uid in table.clone(places) do
+			if fresh.Items[uid] == nil then
+				places[place] = nil
+			end
+		end
+	end
+	fresh.ItemCatalog = live.ItemCatalog -- ItemId gardés : au catalogue du profil d'aujourd'hui (la copie y est déjà)
+end
+
+-- Remplace le contenu du profil (la table reste la même : ProfileStore la sauvegarde).
+local function replaceData(old: any, fresh: any)
+	for key in table.clone(old) do
+		old[key] = nil
+	end
+	for key, value in fresh do
+		old[key] = value
+	end
+end
+
 -- Juste avant la sauvegarde de départ : profil neuf, achats Robux gardés.
 local function onProfileReleasing(player: Player)
+	local safe = pendingSafe[player]
+	if safe ~= nil then
+		pendingSafe[player] = nil
+		local live = DataService.Get(player) :: any
+		if live == nil then
+			return
+		end
+		-- Préparé à part : une erreur ici laisse le profil exactement comme il était.
+		local ok, err = pcall(keepPurchases, live, safe.fresh)
+		if not ok then
+			warn(`[AdminService] profil de {player.Name} ({player.UserId}) PAS remplacé, gardé tel quel : {err}`)
+			return
+		end
+		safe.fresh.ResetBackup = safe.backup
+		replaceData(live, safe.fresh)
+		log(`profil de {player.Name} ({player.UserId}) remplacé (achats Robux gardés), copie d'avant : {safe.backup}`)
+		return
+	end
 	if not pendingReset[player] then
 		return
 	end
@@ -1926,6 +2093,9 @@ function AdminService.Run(admin: Player, commandId: string, target: Player?, val
 	local logged = prodRules or commandId == "AdminAbuse" or commandId == "Announce" -- 11/12 : annonces aussi
 	if commandId == "AdminAbuseHere" or commandId == "ResetStat" then
 		logged = true -- L-856 : l'admin abuse de ce serveur et le RESET d'un poste, toujours au journal
+	end
+	if commandId == "ResetProfile" and switchOn("ProdProfileReset") then
+		logged = true -- N9 (Cantin 21/12) : remise à zéro et restauration d'un profil, toujours au journal
 	end
 	if commandId == "StartEventAll" and eventsAllOn() then
 		logged = true -- L-901 point 3 : un événement sur tous les serveurs, toujours au journal, comme Announce
@@ -2042,6 +2212,8 @@ function AdminService.Init()
 		-- pendingReset est vidé par onProfileReleasing (avant ou après ce signal) ; sans profil, au tour suivant.
 		task.defer(function()
 			pendingReset[player] = nil
+			pendingSafe[player] = nil
+			resetBusy[player] = nil
 		end)
 	end)
 	for _, player in Players:GetPlayers() do

@@ -548,6 +548,9 @@ local function prodAllows(commandId: string, text: string?): boolean
 	if v5 ~= nil and table.find(v5.ProdGive, commandId) ~= nil and v5On() then
 		return table.find(Admin.UserIds, localPlayer.UserId) ~= nil -- Cantin 14/12 : dons permis en PROD aux admins de la liste
 	end
+	if commandId == "ResetProfile" and PanelV5 ~= nil and PanelV5.FlagOn ~= nil and PanelV5.FlagOn("ProdProfileReset") then
+		return table.find(Admin.UserIds, localPlayer.UserId) ~= nil -- N9 (Cantin 21/12) : RESET permis en PROD, copie d'abord
+	end
 	if table.find(SAFETY.Allowed, commandId) == nil then
 		return false
 	end
