@@ -1323,7 +1323,7 @@ do
 	end
 	ATTR.ServerLuck = nil
 	check(cases > 2000 and bad == 0, `vue = tirage du serveur aux bornes exactes : {cases} bornes, {bad} écart(s) {firstBad}`)
-	check(string.find(HEIST, "return p3.Rule.RollEffect(random, p3.Mutation, p3.MutationFloor)", 1, true) ~= nil and string.find(HEIST, "return p3.Rule.ContentWeights(boxRarity, p3.Rarity, zone)", 1, true) ~= nil, "serveur : rareté par LuckP3.ContentWeights et mutation par LuckP3.RollEffect (les fonctions de la vue)")
+	check(string.find(HEIST, "return Mutations.WithEvent(random, p3.Rule.RollEffect(random, p3.Mutation, p3.MutationFloor))", 1, true) ~= nil and string.find(HEIST, "return p3.Rule.ContentWeights(boxRarity, p3.Rarity, zone)", 1, true) ~= nil, "serveur : rareté par LuckP3.ContentWeights et mutation par LuckP3.RollEffect (les fonctions de la vue)")
 	local odd, seen = 0, 0
 	for id in Items.ById do
 		local chance = ItemOdds.Chance(id, { Effect = "Rainbow", Size = "Cosmic" })
