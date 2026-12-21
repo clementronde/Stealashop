@@ -468,7 +468,11 @@ function InvisibleController.GetState(): { Enabled: boolean, Cloaked: number, Se
 end
 
 function InvisibleController.Start()
-	if CFG == nil or CFG.Live ~= true or localPlayer == nil then
+	-- Cantin 21/12 : ou l'équipement « Invisible » (Config/Gear ; module absent d'un banc, ou coupé : comme avant).
+	local okGear, gearOn = pcall(function(): any
+		return ((require :: any)(Config:FindFirstChild("Gear"))).On()
+	end)
+	if CFG == nil or (CFG.Live ~= true and not (okGear and gearOn == true)) or localPlayer == nil then
 		return -- coupé : rien n'est branché
 	end
 	enabled = true

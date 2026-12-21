@@ -31,6 +31,7 @@ local CarryService = require(script.Parent.CarryService)
 local DataService = require(script.Parent.DataService)
 local GlassThrowService = require(script.Parent.GlassThrowService)
 local GuardService = require(script.Parent.GuardService)
+local InvisibleService = require(script.Parent.InvisibleService)
 local StatsService = require(script.Parent.StatsService)
 local TutorialService = require(script.Parent.TutorialService)
 
@@ -236,6 +237,15 @@ function HANDLERS.Springs(player: Player, _root: BasePart, humanoid: Humanoid, g
 		end
 	end)
 	return true, "ressorts"
+end
+
+-- Se termine tout seul (attribut d'InvisibleService) et ne raccourcit jamais une invisibilité achetée plus longue.
+function HANDLERS.Invisible(player: Player, _root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
+	if CarryService.IsCarrying(player) then
+		notify(player, Gear.Messages.HandsFull, "Warning")
+		return false, "porte quelque chose"
+	end
+	return InvisibleService.Grant(player, gear.Duration)
 end
 
 -- Usage ----------------------------------------------------------------------------------------------

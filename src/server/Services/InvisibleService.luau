@@ -14,7 +14,7 @@
 --
 -- API (serveur) :
 --   InvisibleService.Config -> Boost?                       l'entrée Invisible de Config/Boosts (nil : absente)
---   InvisibleService.Grant(player) -> (boolean, string)     invisible Duration s, ou fin remise à Duration s (rachat) ;
+--   InvisibleService.Grant(player, gearSeconds?) -> (boolean, string)     invisible Duration s, ou fin remise à Duration s (rachat) ;
 --                                                           false sans Config, coupé (Live faux) ou joueur absent. Sans yield
 --   InvisibleService.EndsAt(player) -> number?              heure serveur de fin en cours, nil sinon
 --   InvisibleService.Hidden(player) -> boolean              caché maintenant (fin pas passée, aucun objet tenu ni porté)
@@ -28,6 +28,15 @@ local Boosts = require((ReplicatedStorage :: any).Shared.Config.Boosts) :: any
 local KEY = "Invisible"
 local HELD_ATTRIBUTE = "HeldItem" -- HeldItemService (Config/HeldItem.PlayerAttribute) : objet en main
 local CARRYING_ATTRIBUTE = "Carrying" -- CarryService : objet porté (colis, objet volé)
+
+-- Cantin 21/12 : l'équipement « Invisible » (Config/Gear, GearService) prête cet effet même quand le boost Robux est coupé.
+-- Module absent (faux arbres des bancs) ou Features.Gear coupé : faux, comme avant.
+local function gearOn(): boolean
+	local ok, on = pcall(function(): any
+		return ((require :: any)((ReplicatedStorage :: any).Shared.Config.Gear)).On()
+	end)
+	return ok and on == true
+end
 
 local InvisibleService = {}
 
@@ -62,21 +71,22 @@ end
 -- main (HeldItem) ni objet porté (Carrying). Coupé (Live faux) : jamais. Lu par les vigiles (Guard/Invisible).
 function InvisibleService.Hidden(player: Player): boolean
 	local cfg = InvisibleService.Config
-	if cfg == nil or cfg.Live ~= true or InvisibleService.EndsAt(player) == nil then
+	if cfg == nil or InvisibleService.EndsAt(player) == nil or (cfg.Live ~= true and not gearOn()) then
 		return false
 	end
 	return player:GetAttribute(HELD_ATTRIBUTE) == nil and player:GetAttribute(CARRYING_ATTRIBUTE) == nil
 end
 
-function InvisibleService.Grant(player: Player): (boolean, string)
+-- `gearSeconds` : durée de l'équipement (GearService seulement) ; sans elle, le boost Robux.
+function InvisibleService.Grant(player: Player, gearSeconds: number?): (boolean, string)
 	local cfg = InvisibleService.Config
 	if cfg == nil then
 		return false, `Config/Boosts sans {KEY}`
 	end
-	if cfg.Live ~= true then
+	if cfg.Live ~= true and not (gearSeconds ~= nil and gearOn()) then
 		return false, "coupé (Features.InvisibleBoost, InvisibleBoostDev en DEV)"
 	end
-	local duration = positive(cfg.Duration)
+	local duration = positive(gearSeconds or cfg.Duration)
 	local name = attributeName()
 	if duration <= 0 or name == nil then
 		return false, `{KEY} mal réglé (Duration > 0, EndsAtAttribute)`
@@ -84,7 +94,11 @@ function InvisibleService.Grant(player: Player): (boolean, string)
 	if player.Parent ~= Players then
 		return false, "joueur absent"
 	end
-	local again = InvisibleService.EndsAt(player) ~= nil
+	local current = InvisibleService.EndsAt(player)
+	if gearSeconds ~= nil and current ~= nil and current - Workspace:GetServerTimeNow() >= duration then
+		return false, "déjà invisible plus longtemps"
+	end
+	local again = current ~= nil
 	-- Un rachat pendant l'invisibilité remet la fin à `duration` s d'ici (pas de cumul).
 	local endsAt = Workspace:GetServerTimeNow() + duration
 	player:SetAttribute(name :: string, endsAt)

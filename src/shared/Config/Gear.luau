@@ -12,7 +12,7 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
-export type GearId = "Speed" | "Springs"
+export type GearId = "Speed" | "Springs" | "Invisible"
 
 export type Gear = {
 	Id: GearId,
@@ -54,6 +54,18 @@ local List: { Gear } = {
 		Color = Color3.fromRGB(120, 230, 120),
 		Duration = 8,
 		Multiplier = 1.5, -- Cantin
+	},
+	{
+		-- L'invisibilité du boost Robux (InvisibleService, InvisibleController), même règle : caché aux joueurs et aux vigiles
+		-- tant qu'il ne tient ni ne porte d'objet (d'où le refus pendant un portage) ; plus courte que les 120 s du boost.
+		Id = "Invisible",
+		DisplayName = "Invisibility Cloak",
+		Price = 100_000_000,
+		Cooldown = 60,
+		Hand = false,
+		Model = "TOOL_Invisible",
+		Color = Color3.fromRGB(200, 200, 230),
+		Duration = 10,
 	},
 }
 
