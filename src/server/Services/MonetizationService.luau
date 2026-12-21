@@ -1469,6 +1469,7 @@ local function grantCrate(player: Player, data: Data, pack: CratePack): string
 	end
 	local weigh = lazy("Weigh", script.Parent:FindFirstChild("Prize"), "Weigh")
 	local weights: { [number]: number } = {}
+	local keptOdds = lazy("KeptOdds", Shared, "KeptOdds") -- Cantin 21/12 (Features.ItemKeepsOdds) : la cote que l'ouverture montre
 	for index, id in got do
 		local weight: number?, mutation: any = nil, nil
 		if weigh and type(weigh.Forgotten) == "function" then
@@ -1480,7 +1481,7 @@ local function grantCrate(player: Player, data: Data, pack: CratePack): string
 				warn(`[MonetizationService] {player.Name} : poids de l'objet de la caisse impossible ({kg}), objet sans poids`)
 			end
 		end
-		items[newItemUid(items)] = { Id = id, Source = "NPC", At = now, Mutation = mutation, Weight = weight }
+		items[newItemUid(items)] = { Id = id, Source = "NPC", At = now, Mutation = mutation, Weight = weight, Odds = if keptOdds then keptOdds.Shown(crateOdds(table.find(CRATE.Items, id) or 0)) else nil }
 		if weight ~= nil then
 			weights[index] = weight
 		end

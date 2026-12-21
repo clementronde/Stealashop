@@ -446,7 +446,8 @@ type WitnessApi = {
 -- Mutation (DEV-131) : nil = aucune ; jamais pour l'accroche du tuto.
 -- Vague 62 : Weight = poids tiré à l'ouverture (kg) ; nil dans l'ouverture d'avant d'un rayon d'événement, sauf taille garantie
 -- et, Cantin 06/12, sauf Features.WeightAllBoxes (BoxWeight.Fill : poids tiré aussi sur un rayon d'événement et pour la pluie).
-type Content = { Rarity: string, ItemId: string, Mutation: Mutations.Mutation?, Weight: number? }
+-- Cantin 21/12 (Shared/KeptOdds) : Odds = N du « 1 IN N » montré par la cinématique ; nil : pas de cote montrée, ou coupé.
+type Content = { Rarity: string, ItemId: string, Mutation: Mutations.Mutation?, Weight: number?, Odds: number? }
 
 -- Ouverture en cours d'un colis sur son rayon (L-112).
 type Opening = {
@@ -1457,6 +1458,18 @@ local function drawMutation(itemId: string, opener: Player?, p3: any): Mutations
 		end
 	end
 	return Mutations.Roll(random)
+end
+
+-- Cantin 21/12 (Features.EventMutations ; sur la table du module : plafond de 200 registres) : `mutation` tirée ci-dessus,
+-- puis celle de l'événement DISCO ou METEOR SHOWER (Shared/EventMutations). Coupé, sans événement ou module absent :
+-- `mutation` telle quelle, aucun tirage en plus. Jamais pour un objet TutorialOnly.
+StoreHeistService.EventMutation = function(itemId: string, mutation: Mutations.Mutation?): Mutations.Mutation?
+	local module = Shared:FindFirstChild("EventMutations")
+	local item = Items.ById[itemId]
+	if module == nil or item == nil or item.TutorialOnly then
+		return mutation
+	end
+	return (require(module :: any) :: any).Roll(random, mutation)
 end
 
 -- Vague 76 : apparence d'un colis de rareté `rarity` sans modèle BOX_<Rareté> : l'ancien type de même temps de prise
@@ -3050,6 +3063,7 @@ local function payloadFor(slot: Slot, info: ItemInfo): NPCItemPayload
 		SlotId = slot.Id,
 		Luck = info.Luck,
 		Weight = content.Weight,
+		Odds = content.Odds, -- Cantin 21/12 (Shared/KeptOdds)
 	}
 	if StoreHeistService.TutorialMark.Contents[content] then
 		StoreHeistService.TutorialMark.Payloads[payload] = true -- Cantin 14/12 : premier objet du tuto (TutorialNightRescue)
@@ -3306,7 +3320,7 @@ local function drawShelfContent(
 			if order < info.Order and not zonesOnly then
 				warnOnce(`nowhere.{wanted}`, `aucun objet {wanted} tirable dans aucune zone (Config/Items) : un objet {rarityId} sort à la place`)
 			end
-			local mutation = drawMutation(itemId, opener, p3)
+			local mutation = StoreHeistService.EventMutation(itemId, drawMutation(itemId, opener, p3))
 			if sizeOdds then
 				local total, size = 0, nil
 				for _, entry in Mutations.Sizes do
@@ -4260,6 +4274,16 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 			return if ZoneLuckScale.on() then ZoneLuckScale.zone(box.Zone or store.Zone) else nil
 		end)
 		scaleZone = if ok and type(zone) == "number" then zone else nil
+	end
+	-- Cantin 21/12 (Features.ItemKeepsOdds) : l'objet garde le N que la cinématique va montrer (cote du plan, échelle de la
+	-- zone) ; jamais un contenu imposé par le tuto (sa cote est décorative). Coupé : nil, comme avant.
+	local keptOdds = Shared:FindFirstChild("KeptOdds")
+	if plan ~= nil and not imposed and keptOdds then
+		local ok, value = pcall(function(): any
+			local parsed = (require(planModule) :: any).parse(plan)
+			return (require(keptOdds :: any) :: any).Shown(parsed.Odds, scaleZone)
+		end)
+		final.Odds = if ok then value else nil
 	end
 	if scaleZone ~= nil then
 		-- boxZone (13e) : rien sur un colis de rayon (le client lit son attribut BoxZone, a517).

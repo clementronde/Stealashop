@@ -31,6 +31,8 @@
 --   Mutations.SizeById, Mutations.EffectById: { [Id]: Entry }
 --   Mutations.Roll(rng, luck?) -> Mutation?            un tirage des deux familles ; nil = aucune (a486 : luck = chance
 --                                                      du serveur du modèle R2, chances d'effet × luck)
+--   Mutations.EventEffects: { Entry }                  mutations d'événement (Disco, Meteor), hors des tirages ordinaires
+--   Mutations.EventReplaces(event, effectId?) -> boolean   l'événement remplace-t-il cet effet (pas s'il rapporte plus)
 --   Mutations.Sanitize(value) -> Mutation?             copie propre d'une mutation lue (profil,
 --                                                      payload) : Id inconnus retirés ; nil si vide
 --   Mutations.IsValid(value) -> boolean                nil, ou table aux seuls champs Size/Effect connus
@@ -46,7 +48,7 @@ local ItemWeight = require(script.Parent.Parent.ItemWeight)
 local Weight = require(script.Parent.Weight)
 
 export type SizeId = "Tiny" | "Big" | "Huge" | "Colossal" | "Titan" | "Cosmic" -- a528 : Titan, Cosmic
-export type EffectId = "Shiny" | "Gold" | "Neon" | "Diamond" | "Glitch" | "Hacked" | "Rainbow"
+export type EffectId = "Shiny" | "Gold" | "Neon" | "Diamond" | "Glitch" | "Hacked" | "Rainbow" | "Disco" | "Meteor"
 
 -- Mutation d'un objet ou d'un colis, telle qu'elle est sauvegardée (Types/Profile, Types/Carry).
 export type Mutation = {
@@ -61,6 +63,7 @@ export type Entry = {
 	IncomeMultiplier: number,
 	Scale: number, -- échelle du modèle exposé (1 pour un effet)
 	Chance: number, -- pour cent
+	Theme: string?, -- mutation d'événement : Id du thème (Config/AdminAbuse.Themes) pendant lequel elle se tire
 }
 
 local SIZES: { Entry } = {
@@ -87,6 +90,15 @@ local EFFECTS: { Entry } = {
 	{ Id = "Rainbow", DisplayName = "Rainbow", DisplayNameUpper = "RAINBOW", Scale = 1, IncomeMultiplier = 10, Chance = 0.2 }, -- L-084 ; chance L-084c
 }
 
+-- Cantin 21/12 : mutations d'événement (Features.EventMutations ; tirage et vue des chances : Shared/EventMutations). À part
+-- d'Effects : les tirages ordinaires, l'index et Shared/LuckP3 ne les voient pas. Toujours connues d'EffectById, même
+-- interrupteur coupé : un objet qui en porte une garde son étiquette et son revenu. V0, à côté de Diamond (×3, 1,5 %) et de
+-- Glitch (×4, 1 %) : plus fréquentes, parce qu'elles n'existent que pendant les 6 min de leur événement.
+local EVENT_EFFECTS: { Entry } = {
+	{ Id = "Disco", DisplayName = "Disco", DisplayNameUpper = "DISCO", Scale = 1, IncomeMultiplier = 3, Chance = 5, Theme = "Disco" }, -- V0
+	{ Id = "Meteor", DisplayName = "Meteor", DisplayNameUpper = "METEOR", Scale = 1, IncomeMultiplier = 4, Chance = 4, Theme = "MeteorShower" }, -- V0
+}
+
 -- V0 : séparateur des deux familles sur l'étiquette BB_Box (« BIG · GOLD »), comme l'exemple de la
 -- consigne ; ordre affiché : taille, puis effet.
 local LABEL_SEPARATOR = " · "
@@ -101,6 +113,9 @@ end
 
 local SIZE_BY_ID = byId(SIZES)
 local EFFECT_BY_ID = byId(EFFECTS)
+for _, entry in EVENT_EFFECTS do
+	EFFECT_BY_ID[entry.Id] = entry
+end
 
 -- Une mutation de la famille `list`, ou nil (pour cent ; le reste de 100 = aucune).
 local function rollFamily(list: { Entry }, rng: Random): string?
@@ -168,6 +183,7 @@ end
 local Mutations = {
 	Sizes = SIZES,
 	Effects = EFFECTS,
+	EventEffects = EVENT_EFFECTS,
 	SizeById = SIZE_BY_ID,
 	EffectById = EFFECT_BY_ID,
 }
@@ -183,6 +199,13 @@ function Mutations.Roll(rng: Random, luck: number?): Mutation?
 		return nil
 	end
 	return { Effect = effect }
+end
+
+-- La mutation d'événement `event` prend-elle la place de l'effet ordinaire `effectId` (ou d'aucun : nil, « None ») ? Oui
+-- sauf si cet effet rapporte plus.
+function Mutations.EventReplaces(event: Entry, effectId: string?): boolean
+	local current = if effectId ~= nil then EFFECT_BY_ID[effectId] else nil
+	return current == nil or current.IncomeMultiplier <= event.IncomeMultiplier
 end
 
 -- Copie propre d'une mutation venue du profil ou d'un payload : seuls les Id connus restent. nil si
