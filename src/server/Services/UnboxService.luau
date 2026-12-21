@@ -1385,6 +1385,7 @@ local function stowItem(player: Player, data: Data, payload: any)
 		Zone = payload.Zone,
 		Mutation = if def.TutorialOnly then nil else Mutations.Sanitize(payload.Mutation),
 		Weight = if def.TutorialOnly then nil else ItemWeight.Sanitize(payload.Weight), -- vague 62 (a203) : le poids suit l'objet
+		Odds = if payload.Odds ~= nil then (require(Shared.KeptOdds) :: any).Sanitize(payload.Odds) else nil, -- Cantin 21/12 : le « 1 IN N » de son ouverture
 		AntiTheft = true,
 	}
 	local heists = countHeist(player, data) -- d'un seul tenant avec l'objet : sauvegardés ensemble
@@ -2124,6 +2125,12 @@ export type ZoneBoxGift = {
 	Weight: number?, -- Cantin 06/12 (Features.WeightAllBoxes) : poids tiré de l'objet (kg), montré par l'ouverture ; nil : coupé
 }
 
+-- Cantin 21/12 (Features.ItemKeepsOdds) : le « 1 IN N » que l'ouverture de ce colis montre (Shared/KeptOdds.Gift) ; nil : coupé.
+local function giftOdds(percent: number, zone: number): number?
+	local module = Shared:FindFirstChild("KeptOdds")
+	return if module then (require(module :: any) :: any).Gift(percent, zone) else nil
+end
+
 -- a309 : objet d'un colis de zone offert (paliers de temps de jeu, voir l'en-tête), donné tout de suite.
 function UnboxService.GiveZoneBoxItem(player: Player, rule: ZoneBoxOdds.Rule, bestZone: number): (string?, string?, string?, ZoneBoxGift?)
 	local data = DataService.Get(player)
@@ -2154,7 +2161,7 @@ function UnboxService.GiveZoneBoxItem(player: Player, rule: ZoneBoxOdds.Rule, be
 	weight, mutation = giftWeight(item, mutation)
 	local itemUid = newUid(data.Items)
 	-- Zone gardée pour le revenu du Secret, qui n'a pas de zone au catalogue (DisplayService la lit).
-	data.Items[itemUid] = { Id = item.Id, Source = "NPC", At = os.time(), Zone = zone, Mutation = mutation, Weight = weight }
+	data.Items[itemUid] = { Id = item.Id, Source = "NPC", At = os.time(), Zone = zone, Mutation = mutation, Weight = weight, Odds = giftOdds(drawn.Chance, zone) }
 	local mutated = Mutations.Label(mutation)
 	log(`{player.Name} : colis de zone offert, zone {zone} : {item.Id} ({drawn.Id}, {string.format("%.3f", drawn.Chance)} %{if mutated then ", mutation " .. mutated else ""}{weightNote(weight)}) mis dans l'inventaire ({itemUid})`)
 	discover(player, item.Id)

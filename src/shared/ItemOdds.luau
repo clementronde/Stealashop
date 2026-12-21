@@ -116,6 +116,16 @@ function ItemOdds.Chance(itemId: string, mutation: any): number?
 		local index = if effect then table.find(Mutations.Effects, effect) else nil
 		effectChance = (if index then chances[index] else none) / 100
 	end
+	-- Mutation d'événement (Shared/EventMutations) : sa chance pendant l'événement, hors des effets qu'elle ne remplace pas.
+	if effect and effect.Theme ~= nil then
+		local kept = 0
+		for index, other in Mutations.Effects do
+			if not Mutations.EventReplaces(effect, other.Id) then
+				kept += if p3 ~= nil then p3.EffectChances(1)[index] else other.Chance
+			end
+		end
+		effectChance = effect.Chance / 100 * (1 - kept / 100)
+	end
 	local luckTotal, sum = 0, 0
 	for _, entry in lucks do
 		local luckWeight = math.max(entry.Weight, 0)

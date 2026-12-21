@@ -446,7 +446,8 @@ type WitnessApi = {
 -- Mutation (DEV-131) : nil = aucune ; jamais pour l'accroche du tuto.
 -- Vague 62 : Weight = poids tiré à l'ouverture (kg) ; nil dans l'ouverture d'avant d'un rayon d'événement, sauf taille garantie
 -- et, Cantin 06/12, sauf Features.WeightAllBoxes (BoxWeight.Fill : poids tiré aussi sur un rayon d'événement et pour la pluie).
-type Content = { Rarity: string, ItemId: string, Mutation: Mutations.Mutation?, Weight: number? }
+-- Cantin 21/12 (Shared/KeptOdds) : Odds = N du « 1 IN N » montré par la cinématique ; nil : pas de cote montrée, ou coupé.
+type Content = { Rarity: string, ItemId: string, Mutation: Mutations.Mutation?, Weight: number?, Odds: number? }
 
 -- Ouverture en cours d'un colis sur son rayon (L-112).
 type Opening = {
@@ -1440,23 +1441,25 @@ end
 -- (drawContent) est parti avec Features.ShelfOpen (vague 53).
 -- Luck P3 (18/12) : `p3` (colis de rayon de magasin, interrupteur allumé : { Rule = Shared/LuckP3, Rarity, Mutation,
 -- MutationFloor } de startReveal) : l'effet est tiré par la règle P3 avec la Luck des mutations de l'ouverture ; absent : comme avant.
+-- Cantin 21/12 (Features.EventMutations) : puis celle de l'événement DISCO ou METEOR SHOWER (Mutations.WithEvent) ; coupé ou
+-- sans événement : la même, aucun tirage en plus.
 local function drawMutation(itemId: string, opener: Player?, p3: any): Mutations.Mutation?
 	local item = Items.ById[itemId]
 	if item == nil or item.TutorialOnly then
 		return nil
 	end
 	if p3 ~= nil then
-		return p3.Rule.RollEffect(random, p3.Mutation, p3.MutationFloor)
+		return Mutations.WithEvent(random, p3.Rule.RollEffect(random, p3.Mutation, p3.MutationFloor))
 	end
 	-- a486 (chance « R2 », OpenLuck.V2) : les mutations d'effet × la chance du serveur (Config/Mutations.Roll).
 	if OpenLuck.V2 then
 		-- 01/12 (L-583) : celle qui pèse sur l'ouvreur (OpenLuck.ServerLuckFor : rien pour un compte restreint).
 		local serverLuck = OpenLuck.Bought({ Server = OpenLuck.ServerLuckFor(opener) })
 		if serverLuck > 1 then
-			return Mutations.Roll(random, serverLuck)
+			return Mutations.WithEvent(random, Mutations.Roll(random, serverLuck))
 		end
 	end
-	return Mutations.Roll(random)
+	return Mutations.WithEvent(random, Mutations.Roll(random))
 end
 
 -- Vague 76 : apparence d'un colis de rareté `rarity` sans modèle BOX_<Rareté> : l'ancien type de même temps de prise
@@ -3050,6 +3053,7 @@ local function payloadFor(slot: Slot, info: ItemInfo): NPCItemPayload
 		SlotId = slot.Id,
 		Luck = info.Luck,
 		Weight = content.Weight,
+		Odds = content.Odds, -- Cantin 21/12 (Shared/KeptOdds)
 	}
 	if StoreHeistService.TutorialMark.Contents[content] then
 		StoreHeistService.TutorialMark.Payloads[payload] = true -- Cantin 14/12 : premier objet du tuto (TutorialNightRescue)
@@ -4260,6 +4264,16 @@ local function startReveal(player: Player, slot: Slot, box: ShelfBox)
 			return if ZoneLuckScale.on() then ZoneLuckScale.zone(box.Zone or store.Zone) else nil
 		end)
 		scaleZone = if ok and type(zone) == "number" then zone else nil
+	end
+	-- Cantin 21/12 (Features.ItemKeepsOdds) : l'objet garde le N que la cinématique va montrer (cote du plan, échelle de la
+	-- zone) ; jamais un contenu imposé par le tuto (sa cote est décorative). Coupé : nil, comme avant.
+	local keptOdds = Shared:FindFirstChild("KeptOdds")
+	if plan ~= nil and not imposed and keptOdds then
+		local ok, value = pcall(function(): any
+			local parsed = (require(planModule) :: any).parse(plan)
+			return (require(keptOdds :: any) :: any).Shown(parsed.Odds, scaleZone)
+		end)
+		final.Odds = if ok then value else nil
 	end
 	if scaleZone ~= nil then
 		-- boxZone (13e) : rien sur un colis de rayon (le client lit son attribut BoxZone, a517).

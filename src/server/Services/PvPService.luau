@@ -1788,6 +1788,7 @@ local function deposit(theft: Theft, root: BasePart)
 		Zone = zone,
 		Mutation = mutation,
 		Weight = if entry then entry.Weight else nil, -- vague 62 (a203) : le poids suit l'objet, comme sa mutation
+		Odds = if entry then entry.Odds else nil, -- Cantin 21/12 (Shared/KeptOdds) : le « 1 IN N » de son ouverture aussi
 		AntiTheft = if theft.Floor then true else nil,
 	}
 	local slot = if theft.Floor or toHand then nil else DisplayService.PlaceAuto(thief, theft.Uid, root.Position)

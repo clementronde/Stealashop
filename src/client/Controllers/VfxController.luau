@@ -34,7 +34,7 @@
 --      Vague 50 (a161, L-165 point 5) : si la parcelle a le grand socle RarestDisplay (Vfx.RarestDisplay), il
 --      remplace RarestPedestal : BB_RarestDisplay (sinon BB_Rarest) sur LabelPoint, avec Rarity, ItemName,
 --      Mutation (« BIG · GOLD », caché sans mutation) et Odds (« 1 in 5,300,000,000 », chance de référence de
---      Shared/ItemOdds) ; l'objet sur ItemPoint, à sa taille réelle, tourné comme ItemPoint. Sans RarestDisplay :
+--      Shared/ItemOdds ; Cantin 21/12 : celle de l'ouverture si l'objet l'a gardée, Shared/KeptOdds) ; l'objet sur ItemPoint, à sa taille réelle, tourné comme ItemPoint. Sans RarestDisplay :
 --      l'ancien socle, comme avant (Odds caché).
 --      Vague 60 (a196, Cantin, T-096) : « BEST ITEM » : le socle montre l'objet exposé au plus gros revenu (attribut
 --      Income de DisplayService ; Vfx.Rarest.Pick), titre Vfx.Rarest.Title dans Header / Title, revenu/s dans Income
@@ -1091,6 +1091,13 @@ local function mutationOf(source: Instance): Mutations.Mutation?
 	return Mutations.Sanitize({ Size = source:GetAttribute("MutationSize"), Effect = source:GetAttribute("MutationEffect") })
 end
 
+-- Cantin 21/12 (Shared/KeptOdds) : N du « 1 IN N » de l'ouverture, posé par DisplayService ; nil : cote de Shared/ItemOdds.
+local function keptOdds(source: Instance): number?
+	local module = Shared:FindFirstChild("KeptOdds")
+	local rule: any = if module then (require :: any)(module) else nil
+	return if rule then rule.Sanitize(source:GetAttribute(rule.Attribute)) else nil
+end
+
 local function textOf(gui: Instance, name: string): TextLabel?
 	local found = gui:FindFirstChild(name, true)
 	if found and found:IsA("TextLabel") then
@@ -1159,7 +1166,8 @@ local function refreshRarest()
 		local current = entry :: RarestEntry
 		local chosen = best :: Best
 		local mutation = mutationOf(chosen.Source)
-		local key = `{chosen.ItemId}|{chosen.Rarity.Id}|{Mutations.Label(mutation) or ""}|{chosen.Income}|{tostring(chosen.Source:GetAttribute(WeightConfig.Attribute))}`
+		local kept = keptOdds(chosen.Source)
+		local key = `{tostring(kept)}|{chosen.ItemId}|{chosen.Rarity.Id}|{Mutations.Label(mutation) or ""}|{chosen.Income}|{tostring(chosen.Source:GetAttribute(WeightConfig.Attribute))}`
 		if current.Key ~= key then
 			current.Key = key
 			-- a196 (Cantin, T-096) : « BEST ITEM » dans le titre de Clément, et le revenu/s de l'objet dans Income
@@ -1197,7 +1205,7 @@ local function refreshRarest()
 				odds.Text = Format.income(chosen.Income)
 				odds.Visible = true
 			elseif odds then
-				local oneIn = if current.Large then ItemOdds.OneIn(chosen.ItemId, mutation) else nil
+				local oneIn = if current.Large then kept or ItemOdds.OneIn(chosen.ItemId, mutation) else nil
 				odds.Visible = oneIn ~= nil
 				if oneIn then
 					odds.Text = ItemOdds.Format(oneIn)

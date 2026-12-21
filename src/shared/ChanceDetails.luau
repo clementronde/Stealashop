@@ -302,6 +302,13 @@ function ChanceDetails.Weights(parts: Parts?): { Line }
 	return weightLines(rule, lucks.Weight)
 end
 
+-- Cantin 21/12 (Features.EventMutations) : pendant DISCO ou METEOR SHOWER, les chances avec la mutation de l'événement, comme
+-- le tirage (StoreHeistService.drawMutation) ; coupé, sans événement ou module absent : les mêmes lignes.
+local function withEvent(lines: { Line }): { Line }
+	local module = Shared:FindFirstChild("EventMutations")
+	return if module then (require(module :: any) :: any).Lines(lines) else lines
+end
+
 local function effectLines(rule: any, x: number, floor: number?): { Line }
 	local chances, none = rule.EffectChances(x, floor)
 	local lines: { Line } = {}
@@ -309,7 +316,7 @@ local function effectLines(rule: any, x: number, floor: number?): { Line }
 		table.insert(lines, { Id = entry.Id, Percent = chances[index] })
 	end
 	table.insert(lines, { Id = "None", Percent = none })
-	return lines
+	return withEvent(lines)
 end
 
 -- Luck P3 additive, sources SANS crochetage (Cantin 18/12 nuit : « toutes les sources s'additionnent, partout ») : les
@@ -401,7 +408,7 @@ function ChanceDetails.Mutations(parts: Parts?): { Line }
 		table.insert(out, { Id = entry.Id, Percent = 100 * entry.Chance * luck / total })
 	end
 	table.insert(out, { Id = "None", Percent = 100 * math.max(0, 100 - boosted) / total })
-	return out
+	return withEvent(out)
 end
 
 local function orderOf(rarityId: string): number

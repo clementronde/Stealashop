@@ -1834,6 +1834,13 @@ local function buildItemModel(
 	display:SetAttribute(MUTATION_EFFECT_ATTRIBUTE, if mutation then mutation.Effect else nil)
 	-- Vague 62 (a203) : poids (kg) lu par les contrôleurs (deux mains, socle « BEST ITEM »), absent sans le poids.
 	display:SetAttribute(WeightConfig.Attribute, weight)
+	-- Cantin 21/12 (Features.ItemKeepsOdds, Shared/KeptOdds) : N du « 1 IN N » de l'ouverture, lu par le grand socle
+	-- (VfxController) ; absent sans cote gardée ou interrupteur coupé : cote de Shared/ItemOdds.
+	local keptModule = if entry.Odds ~= nil then ReplicatedStorage.Shared:FindFirstChild("KeptOdds") else nil
+	if keptModule then
+		local KeptOdds = require(keptModule :: any) :: any
+		display:SetAttribute(KeptOdds.Attribute, if KeptOdds.On() then KeptOdds.Sanitize(entry.Odds) else nil)
+	end
 	return display, income
 end
 

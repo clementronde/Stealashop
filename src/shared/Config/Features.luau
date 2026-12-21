@@ -4983,6 +4983,16 @@ local Features = {
 	-- Defense) ; panneau du hub (tag Leaderboard, Stat = WeeklyDefense) et statue facultatifs. false = comme avant.
 	WeeklyDefenseBoard = true,
 	WeeklyDefenseBoardDev = true,
+	-- Cantin 21/12 (« la chance sur N du présentoir ne correspond pas à celle qu'on a eue dans le colis ») : l'objet garde le
+	-- « 1 IN N » montré à son ouverture (Items[uid].Odds, Shared/KeptOdds), il le suit au vol, et le grand socle l'affiche ;
+	-- objet d'avant : la cote de Shared/ItemOdds. Lu à chaque ouverture. false = rien d'écrit, cote d'avant partout.
+	ItemKeepsOdds = true,
+	ItemKeepsOddsDev = true,
+	-- Cantin 21/12 (mutations Disco et Meteor pendant ces événements ; Shared/EventMutations, Config/Mutations.EventEffects) :
+	-- ÉTEINT, il manque les visuels de Clément (FX_Mutation_Disco et _Meteor, MutationStyles/Disco et Meteor). false =
+	-- aucun tirage ni ligne en plus ; un objet qui porte déjà une de ces mutations la garde.
+	EventMutations = false,
+	EventMutationsDev = false,
 }
 
 export type Features = typeof(Features)

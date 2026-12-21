@@ -72,6 +72,10 @@ export type Item = {
 	-- Facultatif, sans changement de version : absent = posé au chargement par DataService (ItemWeight.Migrate, selon
 	-- l'ancienne mutation de taille ; au moins le revenu d'avant).
 	Weight: number?,
+	-- Cantin 21/12 (Features.ItemKeepsOdds, Shared/KeptOdds) : N du « 1 IN N » montré à l'ouverture de l'objet, entier de 2 à
+	-- 1e15, pour l'affichage seulement ; suit l'objet au vol. Facultatif, sans changement de version : absent = cote de
+	-- Shared/ItemOdds.
+	Odds: number?,
 }
 
 -- Mutation d'un objet ou d'un colis (DEV-131, L-084 point 3 ; Config/Mutations) : une par famille au
