@@ -6,6 +6,8 @@
 --
 --   PerfLite.On() -> boolean                              l'interrupteur, lu à chaque appel (LiveFeatures)
 --   PerfLite.OffScreen(center, radius) -> boolean          vrai seulement si l'interrupteur est allumé et la sphère hors champ
+--   PerfLite.Watch(name) -> () -> boolean               lecteur d'un autre interrupteur, gardé en mémoire et tenu à jour par
+--                                                         LiveFeatures.OnChanged (appelé à chaque image sans coût)
 --   PerfLite.Hidden(on, x, y, depth, radius, tanH, tanV)   le calcul pur (repère de la caméra), lu par le banc
 
 local PerfLite = {}
@@ -30,6 +32,32 @@ function PerfLite.On(): boolean
 	end
 	local ok, on = pcall(module.On, SWITCH)
 	return ok and on == true
+end
+
+-- N3 (Cantin 21/12) : l'interrupteur `name` lu une fois puis à chacun de ses changements. Sans LiveFeatures : coupé.
+function PerfLite.Watch(name: string): () -> boolean
+	local module = liveFeatures()
+	if not module then
+		return function(): boolean
+			return false
+		end
+	end
+	local on = false
+	local function read()
+		local ok, value = pcall(module.On, name)
+		on = ok and value == true
+	end
+	read()
+	pcall(function()
+		module.OnChanged(function(changed: string)
+			if changed == name or changed == name .. "Dev" then
+				read()
+			end
+		end)
+	end)
+	return function(): boolean
+		return on
+	end
 end
 
 -- Sphère (centre dans le repère de la caméra : x à droite, y en haut, depth devant) hors du cône de vue élargi du rayon.

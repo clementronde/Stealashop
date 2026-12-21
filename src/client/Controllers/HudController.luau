@@ -159,6 +159,13 @@ local STRENGTH_POTION = Potions.ById.Strength
 local STRENGTH_POTION_ATTRIBUTE = Potions.AttributePrefix .. STRENGTH_POTION.Id
 local strengthPotionOn = false -- dernier état écrit dans Damage
 
+-- N3 (Cantin 21/12, Features.HudIdleLite / …Dev) : fin de la potion gardée au changement d'attribut (update).
+local strengthPotionEndsAt: number? = nil
+local function readStrengthPotion()
+	local endsAt = Players.LocalPlayer:GetAttribute(STRENGTH_POTION_ATTRIBUTE)
+	strengthPotionEndsAt = if type(endsAt) == "number" then endsAt else nil
+end
+
 local function strengthPotionActive(): boolean
 	local endsAt = Players.LocalPlayer:GetAttribute(STRENGTH_POTION_ATTRIBUTE)
 	return type(endsAt) == "number" and endsAt > Workspace:GetServerTimeNow()
@@ -862,12 +869,38 @@ local function bind(gui: ScreenGui)
 	end
 end
 
+-- N3 (Features.HudIdleLite / …Dev) : sans chrono, sans retenue et sans jauge montrée, update ne fait plus que comparer
+-- l'heure serveur (lue une fois) aux deux échéances connues (fin de la potion, seconde suivante du compte à rebours).
+-- Mêmes textes à la même image. Coupé : comme avant.
+local idleLite: () -> boolean = function(): boolean
+	return false
+end
+
+local function updateLite(current: Hud)
+	local now = Workspace:GetServerTimeNow()
+	local potion = strengthPotionEndsAt
+	if (potion ~= nil and potion > now) ~= strengthPotionOn then
+		writeStat(DAMAGE_STAT)
+	end
+	if shownSeconds ~= nil or shownPolice or next(timers) ~= nil then
+		updateHeistTimer(current)
+	end
+	if SHOW_GUARD_METER then
+		updateGuardMeter(current)
+	end
+	updateNightCountdown(current, now)
+end
+
 local function update()
 	expireHolds()
 	local api = chase
 	setHeartbeat(api ~= nil and api.IsClose())
 	local current = hud
 	if current == nil or current.gui.Parent == nil then
+		return
+	end
+	if idleLite() then
+		updateLite(current)
 		return
 	end
 	-- Vague 42 : fin (ou début) de la potion de force sans nouvel attribut : Damage réécrit.
@@ -894,7 +927,12 @@ function HudController.Start()
 			writeStat(stat)
 		end)
 	end
+	pcall(function() -- facultatif (faux arbres des bancs) : absent, comme avant
+		idleLite = (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Watch("HudIdleLite")
+	end)
+	readStrengthPotion()
 	localPlayer:GetAttributeChangedSignal(STRENGTH_POTION_ATTRIBUTE):Connect(function()
+		readStrengthPotion()
 		writeStat(DAMAGE_STAT)
 	end)
 

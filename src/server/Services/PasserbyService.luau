@@ -92,6 +92,14 @@ local MarkerSounds: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 
+-- N3 (Cantin 21/12, Features.NpcFarPace) : cadence en balade loin de tout joueur. Absent (faux arbres) : comme avant.
+local FarPace = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Npc.FarPace)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+
 type AnimPlayerT = AnimPlayer.AnimPlayer
 
 export type Mode = "Walk" | "Pause" | "Look" | "Flee" | "Shout"
@@ -138,6 +146,7 @@ type Npc = {
 	turnFrom: number,
 	turnBy: number,
 	hiddenParent: Instance?, -- la nuit : où le remettre à l'aube
+	steppedAt: number, -- os.clock de son dernier pas (Npc/FarPace)
 }
 
 local STORE_TAG = "NPCStore"
@@ -649,6 +658,7 @@ local function step()
 		return
 	end
 	nextStepAt = now + Passerby.StepInterval
+	local far = if FarPace then FarPace.Players() else nil
 	for _, n in table.clone(npcs) do
 		if n.hiddenParent then
 			continue -- la nuit
@@ -657,6 +667,12 @@ local function step()
 			remove(n, "sorti du jeu")
 			continue
 		end
+		if far and n.mode == "Walk" and n.moving ~= nil
+			and FarPace.Skip(n.steppedAt, n.root.Position, pointsOf(n)[n.pathIndex], now, far)
+		then
+			continue
+		end
+		n.steppedAt = now
 		local ok, err = pcall(update :: any, n, now)
 		if not ok then
 			warnOnce(`update:{n.label}`, `{n.label} : {err}`)
@@ -905,6 +921,7 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 				turnFrom = 0,
 				turnBy = 0,
 				hiddenParent = nil,
+				steppedAt = 0,
 			}
 			n.anims:Play("Idle")
 			if n.shout then

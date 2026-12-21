@@ -4908,6 +4908,26 @@ local Features = {
 	-- visible, et une vitrine refaite est montrée si plus aucun effet ne la tient (ShatterController). false = comme avant.
 	WindowGlassUnstick = true,
 	WindowGlassUnstickDev = true,
+	-- N3, réseau et téléphone (Cantin 21/12 ; suite de perf-1812) : cinq corrections de coût, rendu identique, un interrupteur
+	-- chacune. false = exactement comme avant.
+	-- HudController.update (chaque image) : ni attribut lu ni chrono parcouru tant qu'il n'y a rien à changer.
+	HudIdleLite = true,
+	HudIdleLiteDev = true,
+	-- Jauge du fourgon blindé (ArmoredVanController) : texte du Timer recalculé seulement quand il change, taille plus
+	-- réécrite tant qu'elle est trop loin pour être dessinée.
+	VanBarsLite = true,
+	VanBarsLiteDev = true,
+	-- PlotDoorController : porte fermée et joueur loin, distance relue moins souvent (0,1 s au plus).
+	PlotDoorLite = true,
+	PlotDoorLiteDev = true,
+	-- Passants et témoins en balade à plus de 200 studs de tout joueur : boucle serveur à 0,5 s au lieu de 0,1 s
+	-- (Services/Npc/FarPace). Virages, pauses, fuites, « ? » et appels : cadence d'avant.
+	NpcFarPace = true,
+	NpcFarPaceDev = true,
+	-- DisplayService : attribut CashRegister des parcelles (1 écriture par seconde et par boutique, envoyée à tous), lu par
+	-- aucun écran, plus écrit.
+	RegisterAttributeOff = true,
+	RegisterAttributeOffDev = true,
 }
 
 export type Features = typeof(Features)

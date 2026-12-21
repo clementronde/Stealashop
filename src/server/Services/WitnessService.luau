@@ -202,6 +202,14 @@ local function playSound(name: string, at: Instance?)
 	end
 end
 
+-- N3 (Cantin 21/12, Features.NpcFarPace) : cadence en balade loin de tout joueur. Absent (faux arbres) : comme avant.
+local FarPace = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Npc.FarPace)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+
 type AnimPlayerT = AnimPlayer.AnimPlayer
 type GaugeState = WitnessGauge.State
 
@@ -297,6 +305,7 @@ type WitnessNpc = {
 	goalSince: number,
 	skipped: number,
 	narrowPass: number,
+	steppedAt: number, -- os.clock de son dernier pas (Npc/FarPace)
 	passerby: boolean, -- L-656 (Features.WitnessPasserby) : passant seulement, sans CallPolice : balade, jamais d'appel
 }
 
@@ -1807,6 +1816,18 @@ local function frameStep(now: number)
 	end
 end
 
+-- N3 (Npc/FarPace) : en marche vers un point de sa voie, rien d'autre en cours (ni « ? », ni fuite, ni photo, ni écart, ni
+-- dégagement, ni attente à un passage étroit).
+local function farStroll(w: WitnessNpc, now: number, far: { Vector3 }): boolean
+	if w.state ~= "Stroll" or not w.walking or not w.laneReady or w.fleeUntil > 0 or w.filming or w.approaching
+		or w.avoiding or w.unstickUntil > 0 or w.narrowWaitUntil > 0
+	then
+		return false
+	end
+	local goal = (w.lane or w.path)[w.pathIndex]
+	return goal ~= nil and FarPace.Skip(w.steppedAt, w.root.Position, goal, now, far)
+end
+
 local function step()
 	local now = os.clock()
 	frameStep(now)
@@ -1814,6 +1835,7 @@ local function step()
 		return
 	end
 	nextStepAt = now + Witness.StepInterval
+	local far = if FarPace then FarPace.Players() else nil
 	for _, w in table.clone(witnesses) do
 		if w.hiddenParent then
 			continue -- la nuit
@@ -1822,6 +1844,10 @@ local function step()
 			remove(w, "sorti du jeu")
 			continue
 		end
+		if far and farStroll(w, now, far) then
+			continue
+		end
+		w.steppedAt = now
 		local ok, err = pcall(update :: any, w, now)
 		if not ok then
 			warnOnce(`update:{w.label}`, `{w.label} : {err}`)
@@ -2010,6 +2036,7 @@ local function add(model: Model)
 		goalSince = 0,
 		skipped = 0,
 		narrowPass = 0,
+		steppedAt = 0,
 		passerby = passerby,
 	}
 	if NpcAvoid then
