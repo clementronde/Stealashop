@@ -21,6 +21,7 @@
 --   - interdiction de voler une boutique (PvPService.canBeHit, « You can rob this shop again in %ds. », après un coup du
 --     propriétaire ou une mort dedans) : porte d'une boutique dont l'attribut RobCooldown_<PlotIndex> du joueur est encore
 --     dans le futur ;
+--   - débutant protégé (PvPService.canBeHit, Cantin 21/12) : porte dont la parcelle a l'attribut NewPlayerShield ;
 --   - boutique verrouillée (SkillTreeService.lockGate, « This shop is locked! Opens in %ds. ») : porte d'une boutique dont
 --     l'attribut SkillTree.Lock.UntilAttribute est dans le futur, verrou allumé (SkillTree.LockOn).
 -- Une prévision fausse dans un sens ou dans l'autre ne change que l'effet local : le serveur décide toujours.
@@ -63,6 +64,7 @@ RefusedHit.Separator = ","
 RefusedHit.MuteMax = 0.5
 
 local ROB_COOLDOWN_FORMAT = "RobCooldown_%d" -- sur le Player, posé par PvPService
+local NEW_PLAYER_ATTRIBUTE = "NewPlayerShield" -- sur la parcelle, posé par PvPService
 local PLOT_INDEX_ATTRIBUTE = "PlotIndex" -- sur la parcelle, posé par PlotService
 local STORE_ID_ATTRIBUTE = "StoreId" -- sur le magasin PNJ, posé par StoreHeistService
 
@@ -177,6 +179,8 @@ function RefusedHit.windowRefused(target: Target): string?
 	elseif target.Kind == "Plot" then
 		if robBanned(target) then
 			return "RobCooldown"
+		elseif attribute(target.Model, NEW_PLAYER_ATTRIBUTE) == true then
+			return "NewPlayer"
 		elseif locked(target) then
 			return "Locked"
 		end

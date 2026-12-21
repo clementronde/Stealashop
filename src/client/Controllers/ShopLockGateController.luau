@@ -8,6 +8,8 @@
 --   - interdiction du joueur local sur cette boutique (attribut RobCooldown_<PlotIndex> du joueur local, heure serveur de
 --     fin, posé par PvPService ; le « ROB AGAIN IN 42s » du panneau BB_ShopInfo) : la grille est vue par lui seul, même
 --     porte cassée (il ne peut ni entrer ni voler).
+--     Cantin 21/12 (Features.RobBanDistinct / …Dev, relu à chaque tour) : plus de grille pour cette interdiction, qui
+--     passait pour un verrou « vu par un seul joueur » ; la grille = le vrai verrou, le même pour tous (panneau : PvPController).
 --   Le serveur ne pose rien de plus : ces deux attributs suffisent (réponse à la question de L-606).
 -- Interrupteur : Features.ShopLockGate (partout) ou ShopLockGateDev (jeu DEV, Config/ProductIds.IsDev), relu à chaque tour
 -- (rallumable sans republier). Éteint : aucune grille (les grilles posées remontent), exactement comme avant.
@@ -101,6 +103,9 @@ local function shutFor(plot: Model, now: number): boolean
 	local lockedUntil = numberAttribute(plot, SkillTree.Lock.UntilAttribute)
 	if lockedUntil and lockedUntil > now then
 		return true
+	end
+	if Features.RobBanDistinct == true or (Features.RobBanDistinctDev == true and ProductIds.IsDev == true) then
+		return false
 	end
 	local index = numberAttribute(plot, PLOT_INDEX_ATTRIBUTE)
 	local endsAt = if index then numberAttribute(localPlayer, string.format(ROB_COOLDOWN_FORMAT, index)) else nil

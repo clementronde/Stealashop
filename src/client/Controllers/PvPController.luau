@@ -30,6 +30,8 @@
 --       Status     caché, sauf : « ROB AGAIN IN 42s » (interdiction du joueur local sur cette
 --                  boutique), sinon « OPEN » (porte cassée, fenêtre de vol ouverte ; vague 33 : sans
 --                  chrono, le voleur a tout son temps), sinon « LOCKED 23s » (verrou du propriétaire, L-163).
+--                  Cantin 21/12 : « NEW PLAYER · CAN'T BE ROBBED YET » d'abord (débutant protégé, attribut
+--                  NewPlayerShield) ; Features.RobBanDistinct : le verrou, puis « You can't rob this shop: 0:23 ».
 --     Copie du billboard BB_ShopInfo de Clément (ReplicatedStorage/Assets/UI, mêmes 4 éléments, livré
 --     le 2026-11-15, L-169 Q6 ; tailles et SizeOffset gardés tels quels) dès qu'il existe, sinon un
 --     panneau V0 gris. Status peut être une pastille (cadre + texte) : le cadre est caché ou montré.
@@ -164,7 +166,10 @@ local STATUS = {
 	Cooldown = "ROB AGAIN IN %ds", -- V0, à valider par Clément
 	Open = "OPEN", -- V0, vague 33 : sans chrono (avant « OPEN: %ds »)
 	Locked = "LOCKED %ds", -- V0, L-163 : boutique verrouillée par son propriétaire (SkillTreeService)
+	Banned = "You can't rob this shop: %d:%02d", -- Cantin 21/12 (Features.RobBanDistinct), à la place de Cooldown
+	NewPlayer = "NEW PLAYER · CAN'T BE ROBBED YET", -- Cantin 21/12 (Features.BeginnerRobShield), V0
 }
+local NEW_PLAYER_ATTRIBUTE = "NewPlayerShield" -- sur la parcelle, posé par PvPService (débutant protégé)
 local LOCKED_UNTIL_ATTRIBUTE = "LockedUntil" -- Config/SkillTree.Lock.UntilAttribute, posé sur la parcelle
 
 -- V0 proposé, absent du doc : invites et panneaux revus 5 fois par seconde.
@@ -572,9 +577,19 @@ local function doorHP(door: Instance): number
 	return maxHp
 end
 
+-- Cantin 21/12 (Features.RobBanDistinct / …Dev), relu à chaque tour : l'interdiction du joueur local ne ressemble plus à un
+-- verrou, et le vrai verrou passe avant elle : il s'affiche pareil chez tous les joueurs.
+local function banDistinct(): boolean
+	return FeaturesCfg.RobBanDistinct == true or (FeaturesCfg.RobBanDistinctDev == true and ProductIdsCfg.IsDev == true)
+end
+
 local function statusOf(plot: Model): string?
+	if plot:GetAttribute(NEW_PLAYER_ATTRIBUTE) == true then
+		return STATUS.NewPlayer
+	end
+	local distinct = banDistinct()
 	local left = cooldownLeft(plot)
-	if left > 0 then
+	if left > 0 and not distinct then
 		return string.format(STATUS.Cooldown, math.ceil(left))
 	end
 	-- Cantin 17/12 (mini-jeu du verrou) : la fenêtre de vol reste ouverte pour l'intrus retenu dedans ; de dehors, la
@@ -582,6 +597,10 @@ local function statusOf(plot: Model): string?
 	local lockedUntil = plot:GetAttribute(LOCKED_UNTIL_ATTRIBUTE)
 	if type(lockedUntil) == "number" and lockedUntil > Workspace:GetServerTimeNow() then
 		return string.format(STATUS.Locked, math.ceil(lockedUntil - Workspace:GetServerTimeNow()))
+	end
+	if left > 0 then
+		local seconds = math.ceil(left)
+		return string.format(STATUS.Banned, seconds // 60, seconds % 60)
 	end
 	if plot:GetAttribute(OPEN_ATTRIBUTE) == true then
 		return STATUS.Open -- vague 33 : plus de chrono chez un joueur
