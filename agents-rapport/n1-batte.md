@@ -30,3 +30,11 @@ Favoriser le frappeur (allumer) ou la victime (laisser éteint) ? Recommandation
 
 ## V0
 Retour 0,4 s au plus ; fenêtre ± 0,025 s ; saut de téléportation 10 studs + 1,5 × la marche ; avance de recharge tolérée 0,25 s ; valeurs dans `Config/Bat.Rewind`.
+
+## Preuves (commit d8967edb)
+- Banc `batrewind` (inscrit) : 61 vérifications, 0 échec ; 2 passes allumées, 1 coupée, 6 mutants rouges (retour, avance, borne, saut, cadence, son). Client menteur : ping gonflé, vitesse déclarée, téléportation, coups en rafale, rien de gagné au-delà du retour de 0,4 s.
+- Voisins : `pvp2112`, `a503`, `a146` verts ; `l605` (1 échec), `a159` (12), `l800` (6), `tutodefend` (3) rouges à l'identique sur la base 26766c77.
+- Typecheck A/B : 30 / 2 des deux côtés, aucune erreur nouvelle.
+
+## Reste
+La réponse de Cantin ; si allumé, un essai à deux joueurs réels (les tampons du banc sont supposés). Réglage : `UpSeconds`, `ViewSeconds`, `WindowSeconds`.
