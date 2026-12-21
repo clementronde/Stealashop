@@ -70,6 +70,8 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 
 ## Jamais
 
+- **Jamais un tapis voxel du moteur folk présenté sans concept validé** (21/12) : le fourgon blindé ArmoredTruck, noté 9/10 par Astra, est jugé « horrible » par Clément. Le concept se fait d'abord avec ChatGPT, et Clément le valide avant toute fabrication. Une note d'IA ne remplace pas son œil.
+- **Jamais un objet iconique méconnaissable** (21/12) : le marteau de Thor doit être le Mjölnir qu'on reconnaît tout de suite (tête rectangulaire massive, manche court avec lanière), pas une forme en T.
 - **Jamais de fausse entrée** : porte décorative, « OPEN 24/7 », élément qui ressemble à une porte, même sur les bateaux (12/12, 13/12) ; la Part `Door` du contrat reste invisible. Des joueurs ont quitté le jeu pour avoir tenté d'entrer par la porte décorative.
 - **Jamais de magasin en Parts pour un thème** (09/12) ; jamais « les magasins ne ressemblent pas aux images » ; jamais un crâne low-poly refait sommet par sommet en 11 passes (REX v11, « catastrophique », 10/12) : changer de méthode.
 - **Jamais de tenons sur le décor des zones** ni de rondins décalés, d'ancre en rectangles croisés, de palmiers en WedgeParts, de rochers en boîtes empilées (09/12, 08/11).
@@ -90,6 +92,8 @@ Chaque retour de Clément sur ce domaine s'ajoute ici dans le même tour (Toujou
 
 ## Validé
 
+- **21/12** : animaux de la zone 9 Viking en **low poly à facettes, couleurs plates**, faits par la chaîne TikTok (ChatGPT écrit le prompt de la planche multi-vues puis la génère ; `_Vault/Modeles/Recette_animaux_studs_TikTok.md`) : corbeau à l'anneau d'or, serpent de mer en S à tête de proue, loup à crinière de glace. Même chaîne pour tous les animaux du jeu (« all animals »).
+- **21/12 : objets Viking (zone 9)** : chope d'hydromel, corne à boire, pierre runique, bouclier rond, casque, hache, drakkar, valkyrie, en style « miniature de collection » (`Items/Zone_9_Viking/planches/`). Les animaux (corbeau, serpent, loup) sont à revoir.
 - **Objets** : caisse exclusive en studs (20/11), recette v5.2 (02/12), objets de Z3 Noël, Z4 Préhistoire, Z5 Espace (alien bocal v2), Z6 Grèce, Z7 Japon (12/12, 12 objets, publiés) ; armes : échelle de tailles (10/12).
 - **Colis** : 14 dessins (11/12), 20 colis de zone publiés, tailles v2 (13/12).
 - **Magasins** : Banque (29/11), immeuble et arbre en briques de `_PROTO_VIDEO_MAP` v2 (29/11), MAMMOTH MART v11 publié (10/12), REX & CO. v17b publié (10/12, « Franchement, le T-Rex c'est top »), navire court (12/12), Fortune Vault v3 (13/12).
