@@ -15,13 +15,13 @@ chaque joueur : pris au prochain serveur, pas à chaud). Banc : `tools/ironix/ba
 
 ## Fait
 
-- Débit : 3 coups groupés acceptés (`SmoothJitter = 2`), toujours 5 par seconde sur la durée ; porte alignée (`DoorBurst = 3`).
-- Portée : places du joueur gardées 0,5 s par le serveur (`RewindSeconds`) ; coup reçu trop loin gardé 0,25 s (`HoldSeconds`),
+- Débit : 3 coups groupés acceptés (`SmoothJitter = 2`), toujours 5 par seconde sur la durée ; porte : le 3e coup groupé attend son tour (0,125 s), plafond de 8 par seconde inchangé.
+- Portée : places du joueur gardées 0,5 s par le serveur (`RewindSeconds`) ; coup reçu trop loin gardé 0,25 s au plus (`HoldSeconds`),
   puis tous les contrôles refaits. Zone safe, capture, mort, outil en main : jugés comme avant.
 - Client : cible cherchée à l'impact si rien au clic ; barre de PV baissée à l'impact, soldée par les PV du serveur, coup jamais
   compté rendu après 1 s, jamais 0 d'avance.
 
-Ces quatre valeurs sont des V0 (`Config/Balance.Hit.Smooth`, `Net/Definitions`).
+Ces valeurs sont des V0 (`Config/Balance.Hit.Smooth`, `Net/Definitions`).
 
 ## Non prouvé
 

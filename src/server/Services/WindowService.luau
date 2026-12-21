@@ -48,7 +48,8 @@
 --     Vaut pour toute cible de HitWindow (vitrines PNJ, portes de boutique, cibles d'événement).
 --     Cantin 21/12 (Features.WindowHitSmooth) : la distance se juge aussi sur les places du joueur des dernières
 --     Balance.Hit.Smooth.RewindSeconds s (vitrine visée au clic, coup parti à l'impact : en courant, il est déjà plus
---     loin) ; trop loin quand même, le coup attend HoldSeconds s que sa place, en retard sur le coup, arrive à portée.
+--     loin) ; trop loin quand même, le coup attend HoldSeconds s que sa place, en retard sur le coup, arrive à portée. Un
+--     coup au-delà du plafond d'une porte attend de même son tour (le plafond, lui, ne change pas).
 --     Le débit (≤ 5 coups/s depuis le 2026-11-14, Balance.Hit.MaxHitsPerSecond) est déjà limité par Net. Dégâts = ToolService.GetHitDamage (porte de boutique : 1, L-163).
 --   - Une vitrine à la fois (Cantin, 06/12 ; Features.OneWindowAtATime, ou OneWindowAtATimeDev dans le jeu DEV et TEST, lu
 --     à chaque coup), magasins PNJ seulement : dès le premier coup compté d'un joueur sur la vitrine d'un magasin A, ses
@@ -856,7 +857,26 @@ local function reach(player: Player, root: BasePart, window: Window): (Vector3, 
 	return point, distance
 end
 
--- `held` : coup déjà gardé HoldSeconds s (WindowHitSmooth) ; jamais donné par Net.
+-- Jetons du plafond de coups d'une porte de boutique à l'instant `now`.
+local function doorTokens(window: Window, now: number): number
+	return math.min(DOOR_BURST, (window.DoorTokens or DOOR_BURST) + (now - (window.DoorTokensAt or now)) * PvP.DoorMaxHitsPerSecond)
+end
+
+-- Cantin 21/12 (WindowHitSmooth) : garde un coup jusqu'à ce que `ready` soit vrai, HoldSeconds s au plus, puis refait tous
+-- les contrôles une seule fois. Au plus 1 ou 2 coups gardés par joueur (débit de Net).
+local function holdHit(player: Player, window: Window, ready: () -> boolean)
+	task.spawn(function()
+		local untilAt = os.clock() + HitSmooth.HoldSeconds
+		repeat
+			task.wait()
+		until ready() or os.clock() >= untilAt
+		if player.Parent == Players and windows[window.Id] == window then
+			WindowService._Hit(player, window.Id, true)
+		end
+	end)
+end
+
+-- `held` : coup déjà gardé par holdHit ; jamais donné par Net (contrôle des arguments).
 local function onHitWindow(player: Player, windowId: string, held: boolean?)
 	local window = windows[windowId]
 	if window == nil then
@@ -890,17 +910,10 @@ local function onHitWindow(player: Player, windowId: string, held: boolean?)
 	local impactPoint, distance = reach(player, root :: BasePart, window)
 	if distance > Balance.Hit.ServerMaxDistance then
 		if not held and hitSmooth() then
-			-- Sa place arrive après le coup quand il court vers la vitre : tous les contrôles sont refaits à portée (ou à la
-			-- fin de l'attente, et le coup est alors refusé). Au plus 1 ou 2 coups gardés par joueur (débit de Net).
-			task.spawn(function()
-				local untilAt = os.clock() + HitSmooth.HoldSeconds
-				repeat
-					task.wait()
-					local _, left = reach(player, root :: BasePart, window)
-				until left <= Balance.Hit.ServerMaxDistance or os.clock() >= untilAt
-				if player.Parent == Players and windows[windowId] == window then
-					WindowService._Hit(player, windowId, true)
-				end
+			-- Sa place arrive après le coup quand il court vers la vitre.
+			holdHit(player, window, function(): boolean
+				local _, left = reach(player, root :: BasePart, window)
+				return left <= Balance.Hit.ServerMaxDistance
 			end)
 			return
 		end
@@ -926,15 +939,15 @@ local function onHitWindow(player: Player, windowId: string, held: boolean?)
 		-- DOOR_BURST jetons : deux voleurs qui frappent en alternance à 5 coups/s comptent bien 8 coups/s) : le
 		-- coup en trop est ignoré, sans rien envoyer (comme un coup refusé).
 		local now = os.clock()
-		-- Cantin 21/12 (WindowHitSmooth) : autant de coups groupés que Net en laisse passer à un joueur.
-		local burst = if hitSmooth() then HitSmooth.DoorBurst else DOOR_BURST
-		local tokens = math.min(
-			burst,
-			(window.DoorTokens or burst) + (now - (window.DoorTokensAt or now)) * PvP.DoorMaxHitsPerSecond
-		)
+		local tokens = doorTokens(window, now)
 		window.DoorTokensAt = now
 		if tokens < 1 then
 			window.DoorTokens = tokens
+			if not held and hitSmooth() then
+				holdHit(player, window, function(): boolean -- paquet retenu par le réseau : 3 coups arrivés ensemble
+					return doorTokens(window, os.clock()) >= 1
+				end)
+			end
 			return
 		end
 		window.DoorTokens = tokens - 1

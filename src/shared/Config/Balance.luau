@@ -156,8 +156,7 @@ local Balance = {
 		-- plus, Shatter.Hit.ImpactMaxWait) et la place du joueur arrive au serveur par un autre chemin que le coup.
 		Smooth = {
 			RewindSeconds = 0.5, -- places du joueur gardées par le serveur : à portée de l'une d'elles, le coup compte
-			HoldSeconds = 0.25, -- coup reçu trop loin : gardé ce temps, compté si le joueur arrive à portée
-			DoorBurst = 3, -- porte de boutique : coups groupés acceptés (1 + SmoothJitter de HitWindow, Net/Definitions)
+			HoldSeconds = 0.25, -- coup reçu trop loin, ou de trop sur une porte (PvP.DoorMaxHitsPerSecond) : attend ce temps au plus
 			PredictSeconds = 1, -- client : un coup montré d'avance dans la barre de PV et jamais compté est rendu après ce temps
 		},
 	},
