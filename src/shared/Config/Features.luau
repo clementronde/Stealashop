@@ -4969,6 +4969,20 @@ local Features = {
 	-- aucun écran, plus écrit.
 	RegisterAttributeOff = true,
 	RegisterAttributeOffDev = true,
+	-- Cantin 21/12 (« une aura pour les séries de vols sans se faire choper ni taper ») : vols réussis d'affilée, comptés par le
+	-- serveur (StealStreakService, Config/StealStreak), remis à zéro au premier coup reçu, à la capture et à la mort ; attributs
+	-- StealStreak et StealStreakTier du Player. Lu au démarrage du serveur. false = rien compté, aucun attribut, comme avant.
+	StealStreak = true,
+	StealStreakDev = true,
+	-- Cantin 21/12 : aura du palier de la série, vue par tous (StealStreakAuraController ; repli provisoire du code tant que les
+	-- modèles FX_StealStreak_1 à _3 de Clément manquent). Éteinte jusqu'à son visuel. false = aucune aura.
+	StealStreakAura = false,
+	StealStreakAuraDev = false,
+	-- Cantin 21/12 (« classement du meilleur défenseur ») : classement de la semaine « TOP DEFENDER WEEK » (stat WeeklyDefense) :
+	-- 1 point par défense réussie, au plus 1 par voleur toutes les 5 min (WeeklyLeaderboardService, Config/WeeklyLeaderboard.
+	-- Defense) ; panneau du hub (tag Leaderboard, Stat = WeeklyDefense) et statue facultatifs. false = comme avant.
+	WeeklyDefenseBoard = true,
+	WeeklyDefenseBoardDev = true,
 }
 
 export type Features = typeof(Features)

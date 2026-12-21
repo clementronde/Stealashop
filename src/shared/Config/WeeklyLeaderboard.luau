@@ -8,7 +8,7 @@
 -- OrderedDataStore (nom + « _W<semaine> ») : la remise à zéro, c'est le nouveau nom, rien n'est effacé.
 --
 -- Panneaux : ceux du hub (tag Leaderboard, Config/Leaderboard) dont l'attribut Stat vaut une clé de Stats plus bas
--- (WeeklyIncome, WeeklySteals ou WeeklyRobux), remplis par LeaderboardService (AddBoard). Livrés en L-330 (fond du hub), List en
+-- (WeeklyIncome, WeeklySteals, WeeklyRobux ou WeeklyDefense), remplis par LeaderboardService (AddBoard). Livrés en L-330 (fond du hub), List en
 -- ScrollingFrame : LeaderboardScrollController en fait une copie dans le PlayerGui pour qu'on puisse la faire défiler.
 -- Statues du n° 1 (L-331) : Statue plus bas, LeaderboardStatueService.
 
@@ -58,9 +58,12 @@ local WeeklyLeaderboard = {
 		-- Cantin 18/12 (L-975, Features.WeeklyRobuxBoard) : Robux dépensés dans la semaine (reçus livrés et gamepasses achetés,
 		-- au prix de Config/Monetization) ; V0 : aucune récompense de rang.
 		WeeklyRobux = { Title = "TOP ROBUX WEEK", Store = "LeaderboardWeek_Robux", Log = false, RankAttribute = "WeeklyRobuxRank", NoReward = true },
+		-- Cantin 21/12 (Features.WeeklyDefenseBoard) : défenses réussies de sa boutique dans la semaine (Defense plus bas) ; V0 :
+		-- aucune récompense de rang, comme WeeklyRobux.
+		WeeklyDefense = { Title = "TOP DEFENDER WEEK", Store = "LeaderboardWeek_Defense", Log = false, RankAttribute = "WeeklyDefenseRank", NoReward = true },
 	} :: { [string]: StatSpec },
-	-- ordre de traitement (écritures, récompenses) ; WeeklyRobux retiré par WeeklyLeaderboardService quand son interrupteur est coupé
-	Order = { "WeeklyIncome", "WeeklySteals", "WeeklyRobux" },
+	-- ordre de traitement (écritures, récompenses) ; WeeklyRobux et WeeklyDefense retirés par WeeklyLeaderboardService quand leur interrupteur est coupé
+	Order = { "WeeklyIncome", "WeeklySteals", "WeeklyRobux", "WeeklyDefense" },
 	Top = 100, -- Partie 2 : top 100 (une page de GetSortedAsync, 100 au plus)
 	DevSuffix = "_DEV", -- comme Config/Leaderboard : stores à part dans le jeu DEV
 	DayLength = 86400,
@@ -88,14 +91,22 @@ local WeeklyLeaderboard = {
 		Reward = "Weekly leaderboard (%s): #%d! You get %s: %s %s!", -- classement, rang, colis, rareté, objet
 		Full = "Weekly leaderboard reward waiting: make room in your inventory!",
 	},
-	BoardNames = { WeeklyIncome = "Money/s", WeeklySteals = "Steals", WeeklyRobux = "Robux" }, -- nom du classement dans Messages.Reward
+	BoardNames = { WeeklyIncome = "Money/s", WeeklySteals = "Steals", WeeklyRobux = "Robux", WeeklyDefense = "Defenses" }, -- nom du classement dans Messages.Reward
 	LogScale = LOG_SCALE,
+
+	-- Cantin 21/12 (WeeklyDefenseBoard) : ce qui vaut un point de défense au propriétaire. Usages de BatService.OnHit : « Intruder »
+	-- (frappé dans sa boutique, ou casseur de sa porte) et « Defend » (en fuite avec son objet) ; plus son objet volé ramassé
+	-- au sol par lui (PvP/RobRules.Recover).
+	Defense = {
+		HitUsages = { Intruder = true, Defend = true } :: { [string]: boolean },
+		SameThiefSeconds = 300, -- Cantin 21/12 : au plus 1 point par voleur toutes les 5 min (deux amis ne gonflent pas le compte)
+	},
 
 	-- a430 (L-331, noms proposés par Clément) : statues ENV_Hub_LeaderboardStatue du n° 1 de chaque classement,
 	-- habillées par LeaderboardStatueService (serveur) avec l'avatar du n° 1. Facultatives.
 	Statue = {
 		Tag = "LeaderboardStatue",
-		StatAttribute = "Stat", -- WeeklyIncome, WeeklySteals ou WeeklyRobux, comme les panneaux
+		StatAttribute = "Stat", -- WeeklyIncome, WeeklySteals, WeeklyRobux ou WeeklyDefense, comme les panneaux
 		Rig = "Rig", -- mannequin R15 (Humanoid, HumanoidRootPart seul ancré)
 		NameLabel = "PlayerName", -- TextLabel de Pedestal/Body/Plate
 		Height = 10, -- L-331 (Clément) : hauteur de chaque avatar, en studs, pieds sur le socle ; 18 → 10 le 17/12 (L-944, décision de Clément : statue réduite à 0,55)
