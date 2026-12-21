@@ -12,7 +12,7 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
-export type GearId = "Speed"
+export type GearId = "Speed" | "Springs"
 
 export type Gear = {
 	Id: GearId,
@@ -41,6 +41,18 @@ local List: { Gear } = {
 		Model = "TOOL_Speed",
 		Color = Color3.fromRGB(90, 200, 255),
 		Duration = 5,
+		Multiplier = 1.5, -- Cantin
+	},
+	{
+		-- × 1,5 sur la HAUTEUR du saut : 7,2 → 10,8 studs, sous le seuil de vol de l'antitriche (AntiCheat.FlyHeight, 12).
+		Id = "Springs",
+		DisplayName = "Spring Boots",
+		Price = 10_000,
+		Cooldown = 30,
+		Hand = false,
+		Model = "TOOL_Springs",
+		Color = Color3.fromRGB(120, 230, 120),
+		Duration = 8,
 		Multiplier = 1.5, -- Cantin
 	},
 }

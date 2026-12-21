@@ -46,6 +46,9 @@ local GearService = {}
 
 local readyAt: { [Player]: { [string]: number } } = {} -- os.clock()
 local speedTokens: { [Player]: number } = {}
+-- Ressorts en cours : le saut d'avant, à remettre.
+type Jump = { Humanoid: Humanoid, Height: number, Power: number }
+local jumps: { [Player]: Jump } = {}
 local HANDLERS: { [string]: Handler } = {}
 
 local function log(message: string)
@@ -211,6 +214,30 @@ function HANDLERS.Speed(player: Player, _root: BasePart, _humanoid: Humanoid, ge
 	return true, "vitesse"
 end
 
+local function clearJump(player: Player)
+	local jump = jumps[player]
+	if jump ~= nil then
+		jumps[player] = nil
+		jump.Humanoid.JumpHeight = jump.Height
+		jump.Humanoid.JumpPower = jump.Power
+	end
+end
+
+function HANDLERS.Springs(player: Player, _root: BasePart, humanoid: Humanoid, gear: GearDef): (boolean, string)
+	clearJump(player)
+	local jump: Jump = { Humanoid = humanoid, Height = humanoid.JumpHeight, Power = humanoid.JumpPower }
+	jumps[player] = jump
+	local multiplier = gear.Multiplier or 1
+	humanoid.JumpHeight = jump.Height * multiplier
+	humanoid.JumpPower = jump.Power * math.sqrt(multiplier) -- UseJumpPower : la hauteur suit le carré de la vitesse
+	task.delay(gear.Duration, function()
+		if jumps[player] == jump then
+			clearJump(player)
+		end
+	end)
+	return true, "ressorts"
+end
+
 -- Usage ----------------------------------------------------------------------------------------------
 
 -- Pourquoi `player` ne peut rien utiliser maintenant (nil : il peut).
@@ -278,6 +305,7 @@ end
 
 local function clearEffects(player: Player)
 	clearSpeed(player)
+	clearJump(player)
 end
 
 local function onPlayerAdded(player: Player)

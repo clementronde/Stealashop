@@ -77,16 +77,15 @@ local function button(text: string, size: UDim2, parent: Instance): TextButton
 	return made
 end
 
--- Outil en main : chaque appui sur l'écran le sert.
+-- Outil en main : chaque appui sur l'écran le sert (branché une seule fois par outil).
+local wired: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local function watchCharacter(character: Model)
 	local function onChild(child: Instance)
 		local id = if child:IsA("Tool") then child:GetAttribute(Gear.ToolAttribute) else nil
-		if type(id) == "string" then
-			local connection = (child :: Tool).Activated:Connect(function()
+		if type(id) == "string" and not wired[child] then
+			wired[child] = true;
+			(child :: Tool).Activated:Connect(function()
 				Net.Client.UseGear:Fire(id)
-			end)
-			child.AncestryChanged:Once(function()
-				connection:Disconnect() -- rangé : rebranché à la prochaine mise en main
 			end)
 		end
 	end
