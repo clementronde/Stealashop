@@ -4997,7 +4997,7 @@ end)()
 
 -- Cantin 21/12 (NpcCatchRepair) : le coup est donné, il est sorti du magasin et la vitrine de cette casse est refaite.
 StoreHeistService.StepCatchRepair = function(store: Store)
-	local pending = StoreHeistService.CatchRepair.Pending[store]
+	local pending: { [Player]: { At: number, RegenAt: any } }? = StoreHeistService.CatchRepair.Pending[store]
 	if pending == nil then
 		return
 	end

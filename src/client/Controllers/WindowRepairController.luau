@@ -43,12 +43,12 @@ local function play(store: Instance)
 	local folder = Instance.new("Folder")
 	folder.Name = `StoreSmash_Repair_{store.Name}` -- préfixe des dossiers de la casse : jamais caché par FilmEaseWalls
 	folder.Parent = Workspace
-	local connection: RBXScriptConnection? = nil
+	local connections: { RBXScriptConnection } = {}
 	local function stop()
-		if connection then
+		for _, connection in connections do
 			connection:Disconnect()
-			connection = nil
 		end
+		table.clear(connections)
 		folder:Destroy()
 		if running[store] == stop then
 			running[store] = nil
@@ -66,12 +66,12 @@ local function play(store: Instance)
 		stop()
 		return
 	end
-	connection = RunService.RenderStepped:Connect(function()
+	table.insert(connections, RunService.RenderStepped:Connect(function()
 		local age = Workspace:GetServerTimeNow() - at
 		if age >= Config.RepairSeconds or not pcall(update, math.max(age, 0)) then
 			stop()
 		end
-	end)
+	end))
 end
 
 local function watch(store: Instance)
