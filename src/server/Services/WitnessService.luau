@@ -1824,8 +1824,10 @@ local function farStroll(w: WitnessNpc, now: number, far: { Vector3 }): boolean
 	then
 		return false
 	end
-	local goal = (w.lane or w.path)[w.pathIndex]
-	return goal ~= nil and FarPace.Skip(w.steppedAt, w.root.Position, goal, now, far)
+	if #w.path == 0 then
+		return false
+	end
+	return FarPace.Skip(w.steppedAt, w.root.Position, (w.lane or w.path)[w.pathIndex], now, far)
 end
 
 local function step()
