@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Banc equipements (Cantin 21/12, Features.Gear / GearDev, Config/Gear) : vrais GearService, BatService, InvisibleService,
+# Guard/ChaseLaw et shared/ ; faux Roblox et faux services voisins du banc tutodefend (stubs.luau, début de ses tests).
+#   off      les interrupteurs du fichier (coupés, jeu DEV) : aucun écouteur, aucun outil, aucun attribut, invisibilité refusée
+#   on       GearDev allumé : achats, refus communs, les huit équipements, écart au vigile de jour avec la vitesse × 1,5
+#   mutants  une règle cassée à la fois dans une copie du code : la passe « on » doit rougir
+#   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
+set -u
+H="$(cd "$(dirname "$0")" && pwd)"
+B="$H/../tutodefend-banc"
+ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; shift || true
+SRC="$ROOT/src"
+PASSES="${*:-off on mutants}"
+if [ ! -f "$SRC/server/Services/GearService.luau" ]; then echo "banc equipements SAUTÉ : pas de GearService"; echo "0 vérification(s), 0 échec(s)"; exit 0; fi
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+checks=0; fails=0
+joue() { # joue <passe on|off> <src> : sortie de luau
+	{
+		sed -E 's/PlatformStand = false \}/PlatformStand = false, JumpHeight = 7.2, JumpPower = 50 }/; s/^(\tTool = \{ "BackpackItem" \},)/\1\n\tBackpack = {},/' "$B/stubs.luau" | tr -d '\r'
+		echo "SCENARIO = \"on\"; GEAR_PASS = \"$1\""
+		(cd "$2" && { find shared -name '*.luau'; printf '%s\n' server/Services/{Bat,Gear,Invisible}Service.luau server/Services/Guard/ChaseLaw.luau; } | sort) | awk -v root="$2" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
+		tr -d '\r' < "$H/pre.luau"
+		tr -d '\r' < "$B/tests.tutodefend.luau" | awk '/^local ON = SCENARIO/ { exit } { print }'
+		tr -d '\r' < "$H/tests.luau"
+	} > "$TMP/run.luau"
+	timeout 300 "$HOME/.rokit/bin/luau.exe" "$(cygpath -w "$TMP/run.luau")" 2>&1
+}
+bilan() { printf '%s\n' "$1" | grep -E "^[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1; }
+mutant() { # mutant <nom> <fichier sous src> <expression perl>
+	rm -rf "$TMP/mut"; cp -r "$SRC" "$TMP/mut"
+	perl -0pi -e "$3" "$TMP/mut/$2"
+	checks=$((checks + 1))
+	if cmp -s "$SRC/$2" "$TMP/mut/$2"; then echo "  ÉCHEC mutant $1 : rien n'a changé dans $2"; fails=$((fails + 1)); return; fi
+	local out line
+	out="$(joue on "$TMP/mut")"; line="$(bilan "$out")"
+	if [ -n "$line" ] && ! printf '%s' "$line" | grep -q ", 0 échec"; then
+		echo "  mutant $1 : rouge ($line) : $(printf '%s\n' "$out" | grep -m1 'ÉCHEC' | sed 's/^ *//')"
+	else
+		echo "  ÉCHEC mutant $1 : pas vu (${line:-arrêté avant la fin})"; fails=$((fails + 1))
+	fi
+}
+for pass in $PASSES; do
+	if [ "$pass" = mutants ]; then
+		G=server/Services/GearService.luau
+		mutant "débutant protégé oublié" $G 's/ or shielded\(other\)//'
+		mutant "tuto de la cible oublié" $G 's/ or TutorialService\.IsActive\(other\)//'
+		mutant "recharge oubliée" $G 's/if now < \(ready\[id\] or -math\.huge\) then/if false then/'
+		mutant "possession oubliée" $G 's/ or not GearService\.Owns\(player, id\)//'
+		mutant "outil pas en main accepté" $G 's/not holds\(player\.Character, id\) then/false then/'
+		mutant "achat gratuit" $G 's/if not DataService\.SpendCash\(player, gear\.Price\) then/if false then/'
+		mutant "mur traversé" $G 's/distance > 1e-3 and not CatchReach\.CanTouch/false and not CatchReach.CanTouch/'
+		mutant "prises en chaîne" $G 's/and os\.clock\(\) >= \(holdImmuneUntil\[target\.player\] or -math\.huge\)//'
+		mutant "zone safe oubliée (prises)" $G 's/\t\tand not BatService\._Gear\.InSafeZone\(target\.root\.Position\)\r?\n//'
+		mutant "vitesse jamais rendue" $G 's/if speedTokens\[player\] == token then/if false then/'
+		mutant "immunité à 0" shared/Config/Gear.luau 's/HoldImmunity = 8/HoldImmunity = 0/'
+		continue
+	fi
+	out="$(joue "$pass" "$SRC")"
+	[ -n "${VERBOSE:-}" ] && printf '%s\n' "$out"
+	printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR|attempt to|^  mesure" | head -40
+	line="$(bilan "$out")"
+	if [ -z "$line" ]; then printf '%s\n' "$out" | tail -20; echo "passe $pass : arrêtée avant la fin"; fails=$((fails + 1)); continue; fi
+	echo "passe $pass : $line"
+	checks=$((checks + $(echo "$line" | sed -E 's/^([0-9]+) .*/\1/')))
+	fails=$((fails + $(echo "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')))
+done
+echo "$checks vérification(s), $fails échec(s)"
+[ "$fails" -eq 0 ]
