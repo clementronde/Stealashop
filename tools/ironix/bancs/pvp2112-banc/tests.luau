@@ -122,7 +122,7 @@ if ON then
 	check(not broken, "porte d'Ada intacte après 120 coups")
 	check(#notifies(bob, REFUSED) >= 1, "message à Bob")
 	PLAYED[ada] = 899
-	check(not breakDoor(bob, plotA, 60), "899 s de jeu : encore protégée")
+	check(not breakDoor(bob, plotA, 120), "899 s de jeu : encore protégée")
 	-- Porte ouverte de force : la prise est refusée aussi.
 	local real = WindowService.CanBeHit
 	WindowService.CanBeHit = function() return true end
