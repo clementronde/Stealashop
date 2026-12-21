@@ -26,6 +26,9 @@ local ON = SCENARIO == "on"
 setFeature("ShopLock", true)
 setFeature("LockTrapGame", ON)
 setFeature("LockTrapGameDev", false)
+-- Cantin 21/12 : la sortie du propriétaire par la vitre a son banc (lockchase) ; ici, coupée : la règle d'avant, inchangée.
+setFeature("OwnerWindowExit", false, true)
+setFeature("OwnerWindowExitDev", false, true)
 for _, name in { "LongLockFactor", "LockPlusFive", "ShopLockFloorButton", "ShopGlassThrow", "LockShopServerRange", "ShopInsideBackWall" } do
 	both(name, false)
 end

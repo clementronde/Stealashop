@@ -106,7 +106,7 @@ end
 
 -- Étage de `plot` posé en ce moment, ou nil.
 function ShopGlass.Floor(plot: Instance): Instance?
-	return plot:FindFirstChild(Models.Floor2.Names[1])
+	return plot:FindFirstChild((Models.Floor2.Names :: { string })[1])
 end
 
 -- Toutes les vitres « Pane_* » de l'étage `floor`, taguées ou non, montrées ou non.

@@ -263,12 +263,12 @@ end
 local function chaseStep(owners: { [Player]: Wanted }, plots: { [Player]: Model }, locked: { [Model]: boolean }, now: number)
 	if LiveFeatures.On("OwnerWindowExit") then
 		for owner, want in owners do
-			local plot = plots[owner]
+			local plot: Model? = plots[owner]
 			if want.State ~= STATES.Escaping or plot == nil then
 				continue
 			end
 			local character = body(owner)
-			local chase = chases[owner]
+			local chase: Record? = chases[owner]
 			if chase ~= nil and (chase.Plot ~= plot or chase.Character ~= character) then
 				drop(chase, "nouveau personnage")
 				chase = nil
