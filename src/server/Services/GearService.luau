@@ -13,7 +13,7 @@
 -- sol, attrapée, défense de sa boutique…), à la portée et dans l'angle de l'équipement, sans mur entre eux ; en plus, jamais
 -- un débutant protégé ni un joueur en tuto, quel que soit le cas. Main qui gifle et taser : l'effet entier de la batte
 -- (BatService._Gear.Apply, puis ses écouteurs OnHit) : l'objet tombe ou revient comme sur un coup de batte, rien de plus.
--- Piège et menottes : hors zone safe seulement, rien ne tombe, puis Gear.HoldImmunity s sans nouvelle prise.
+-- Piège, menottes et lasso : hors zone safe seulement, rien ne tombe, puis Gear.HoldImmunity s sans nouvelle prise.
 --
 -- Attributs du Player : Config/Gear (OwnedAttribute, ReadyAttribute, EffectAttribute), pour l'affichage seulement.
 -- Effets retirés à la réapparition et au départ.
@@ -292,7 +292,7 @@ local function eligible(user: Player, userSafe: boolean, other: Player): Target?
 	return target
 end
 
--- Pareil pour une prise (piège, menottes) : la cible hors zone safe, pas un intrus de sa boutique (affaire de la batte), pas déjà prise
+-- Pareil pour une prise (piège, menottes, lasso) : la cible hors zone safe, pas un intrus de sa boutique (affaire de la batte), pas déjà prise
 -- il y a peu.
 local HOLD_USAGES: { [string]: boolean } = { Free = true, Box = true, Thief = true, Defend = true }
 local function holdable(target: Target): boolean
@@ -397,6 +397,21 @@ function HANDLERS.Handcuffs(player: Player, root: BasePart, _humanoid: Humanoid,
 	end
 	hold(target, gear)
 	return true, `{target.player.Name} menotté`
+end
+
+function HANDLERS.Lasso(player: Player, root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
+	local target = if BatService._Gear.InSafeZone(root.Position) then nil else pickTarget(player, root, gear, holdable)
+	if target == nil then
+		return false, MISS
+	end
+	local pull = flat(root.Position - target.root.Position)
+	local distance = pull.Magnitude - (gear.StopAt or 0)
+	if distance <= 0 or not BatService.Fling(target.player, pull, distance, gear.AirTime or 0) then
+		return false, MISS -- déjà à côté de lui
+	end
+	holdImmuneUntil[target.player] = os.clock() + Gear.HoldImmunity
+	notify(target.player, string.format(Gear.Messages.Caught, gear.DisplayName), "Alert")
+	return true, `{target.player.Name} attrapé au lasso`
 end
 
 -- Piège --------------------------------------------------------------------------------------------------

@@ -12,7 +12,7 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
-export type GearId = "Speed" | "Springs" | "Invisible" | "Slap" | "Trap" | "Taser" | "Handcuffs"
+export type GearId = "Speed" | "Springs" | "Invisible" | "Slap" | "Trap" | "Taser" | "Handcuffs" | "Lasso"
 
 export type Gear = {
 	Id: GearId,
@@ -30,6 +30,7 @@ export type Gear = {
 	HalfAngle: number?, -- degrés : cible à cet angle au plus du regard (comme Bat.FrontHalfAngle)
 	Throw: number?, -- studs parcourus par la cible projetée (BatService.Fling)
 	AirTime: number?, -- s de vol de cette projection
+	StopAt: number?, -- studs : lasso, la cible est lancée pour tomber à cette distance de soi
 	Radius: number?, -- studs : piège, à plat
 	ArmTime: number?, -- s avant que le piège morde
 	Lifetime: number?, -- s : piège jamais déclenché, retiré
@@ -127,6 +128,20 @@ local List: { Gear } = {
 		Range = 7,
 		HalfAngle = 60,
 		Duration = 3,
+	},
+	{
+		-- Tire la cible vers soi, en ragdoll (BatService.Fling : s'arrête devant un mur). Rien ne tombe.
+		Id = "Lasso",
+		DisplayName = "Lasso",
+		Price = 1_000_000,
+		Cooldown = 20,
+		Hand = true,
+		Model = "TOOL_Lasso",
+		Color = Color3.fromRGB(190, 140, 80),
+		Range = 25,
+		HalfAngle = 25,
+		AirTime = 0.5,
+		StopAt = 5,
 	},
 }
 
