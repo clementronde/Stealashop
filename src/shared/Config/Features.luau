@@ -4928,6 +4928,11 @@ local Features = {
 	-- sur le tapis ou dans le tuto (BatService, usage « Push »). false = coup refusé en zone safe, comme avant.
 	SafeZoneBat = true,
 	SafeZoneBatDev = true,
+	-- Cantin 21/12 (« coups de batte entre joueurs imprécis (réseau) ») : le serveur juge le coup de batte sur ce que le
+	-- frappeur voyait (places relevées par le serveur, retour en arrière borné ; Services/PvP/BatRewind, Config/Bat.Rewind), et
+	-- le son du coup part tout de suite chez lui (BatController). false = portée et marge d'avant, aucun relevé.
+	BatServerRewind = true,
+	BatServerRewindDev = true,
 }
 
 export type Features = typeof(Features)

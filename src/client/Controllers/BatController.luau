@@ -15,7 +15,9 @@
 --     Même dans le vide : c'est le serveur qui choisit la cible. Le son du coup est celui du
 --     marqueur (MarkerSounds : SwingBat_Impact, un souffle, joué par AnimationController). Coup qui
 --     touche (vague 26) : Bat.HitSound (SwingBat_Hit) en 3D sur la cible, chez chaque client, quand
---     l'attribut BatStun d'un joueur apparaît (BatService le pose à chaque coup réussi).
+--     l'attribut BatStun d'un joueur apparaît (BatService le pose à chaque coup réussi). Cantin 21/12
+--     (Features.BatServerRewind / …Dev) : chez le frappeur, ce son part dès l'Impact sur le joueur qu'il voit
+--     touché (predictHit), et la confirmation du serveur ne le rejoue pas. Le son seulement : l'effet est au serveur.
 --   - Étourdi par un coup (attribut BatStun du joueur local, posé par BatService) : « Knockback »
 --     → Knockback, puis Stunned tant que l'attribut reste ; « Stun » → Stunned tant qu'il reste.
 --     Fin (attribut retiré) : Stunned s'arrête. Animations pas livrées : rien ne se joue.
@@ -41,6 +43,17 @@ local Bat = require(Config:WaitForChild("Bat"))
 local Items = require(Config:WaitForChild("Items"))
 local Mutations = require(Config:WaitForChild("Mutations"))
 local PvP = require(Config:WaitForChild("PvP"))
+-- Cantin 21/12 : lus sans faire échouer un faux arbre de banc plus ancien (absents : son à la confirmation, comme avant).
+local function optionalConfig(name: string): any
+	local module = Config:FindFirstChild(name)
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+local Features: any = optionalConfig("Features")
+local ProductIds: any = optionalConfig("ProductIds")
 -- Cantin 28/11, variante A : Config/Weight.HugeSize (Features.HugeWeightSize / HugeWeightSizeDev) ; illisible : coupé.
 local HUGE_SIZE: boolean = (function(): boolean
 	local ok, on = pcall(function(): boolean
@@ -158,6 +171,67 @@ end
 
 -- Le coup ------------------------------------------------------------------------------------------
 
+local predicted: { [Player]: number } = {} -- son déjà joué d'avance sur ce joueur (os.clock)
+
+local function rootOf(other: Player): BasePart?
+	local character = other.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then root else nil
+end
+
+local function flat(v: Vector3): Vector3
+	return Vector3.new(v.X, 0, v.Z)
+end
+
+-- Cantin 21/12 (Features.BatServerRewind) : le son du coup tout de suite, sur le joueur le plus proche que l'écran montre
+-- touché (portée et cône de Config/Bat, rien entre eux, ni au sol ni en pleine ouverture). Le serveur juge le coup à part.
+local function predictHit()
+	if Features == nil or not (Features.BatServerRewind == true or (Features.BatServerRewindDev == true and ProductIds ~= nil and ProductIds.IsDev == true)) then
+		return
+	end
+	local mine = rootOf(player)
+	if mine == nil then
+		return
+	end
+	local look = flat(mine.CFrame.LookVector)
+	local best: Player?, bestRoot: BasePart?, bestDistance = nil, nil, Bat.Range
+	local characters: { Instance } = {}
+	for _, other in Players:GetPlayers() do
+		if other.Character then
+			table.insert(characters, other.Character)
+		end
+		local root = if other ~= player then rootOf(other) else nil
+		if root == nil or other:GetAttribute(STUN_ATTRIBUTE) ~= nil or other:GetAttribute("RevealProtected") == true then
+			continue
+		end
+		local offset = root.Position - mine.Position
+		local away = flat(offset)
+		local inFront = away.Magnitude < Bat.PointBlankRange
+			or look.Magnitude < 1e-3
+			or away.Unit:Dot(look.Unit) >= math.cos(math.rad(Bat.FrontHalfAngle))
+		if away.Magnitude <= bestDistance and math.abs(offset.Y) <= Bat.Range and inFront then
+			best, bestRoot, bestDistance = other, root, away.Magnitude
+		end
+	end
+	if best == nil or bestRoot == nil then
+		return
+	end
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = characters
+	params.RespectCanCollide = true
+	if Workspace:Raycast(mine.Position, bestRoot.Position - mine.Position, params) then
+		return
+	end
+	predicted[best] = os.clock()
+	MarkerSounds.play(Bat.HitSound, bestRoot)
+end
+
+local function fireSwing()
+	Net.Client.SwingBat:Fire()
+	predictHit()
+end
+
 -- Personnage vivant, batte en main : le coup peut partir.
 local function canStrike(tool: Tool, character: Model): boolean
 	if player.Character ~= character or tool.Parent ~= character then
@@ -182,7 +256,7 @@ local function sendSwing(swing: PendingSwing)
 		pending = nil
 	end
 	if canStrike(swing.Tool, swing.Character) then
-		Net.Client.SwingBat:Fire()
+		fireSwing()
 	end
 end
 
@@ -202,7 +276,7 @@ local function onActivated(tool: Tool)
 	end
 	local track = play(SWING_ANIMATION)
 	if track == nil then
-		Net.Client.SwingBat:Fire() -- pas d'animation : le coup part au clic
+		fireSwing() -- pas d'animation : le coup part au clic
 		return
 	end
 	local swing: PendingSwing = { Tool = tool, Character = character, Sent = false, Connection = nil }
@@ -436,9 +510,12 @@ local function watchHits(other: Player)
 			if other:GetAttribute(attribute) == nil then
 				return
 			end
-			local character = other.Character
-			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-			MarkerSounds.play(Bat.HitSound, if root and root:IsA("BasePart") then root else nil)
+			local at = predicted[other]
+			predicted[other] = nil
+			if at ~= nil and os.clock() - at <= Bat.Rewind.PredictMemory then
+				return -- déjà entendu, à l'instant du coup
+			end
+			MarkerSounds.play(Bat.HitSound, rootOf(other))
 		end)
 	end
 end
@@ -470,6 +547,9 @@ function BatController.Start()
 		watchHits(other)
 	end
 	Players.PlayerAdded:Connect(watchHits)
+	Players.PlayerRemoving:Connect(function(other: Player)
+		predicted[other] = nil
+	end)
 
 	local folder = Workspace:FindFirstChild(DROPS_FOLDER)
 	if folder then

@@ -31,6 +31,19 @@ local Bat = {
 		PadMax = 6, -- studs, V0 (portée au plus 13 studs)
 		FrontHalfAngle = 75, -- V0 : cône de 150° au lieu de 120°
 	},
+	-- Cantin 21/12 (Features.BatServerRewind / …Dev, Services/PvP/BatRewind) : le coup jugé comme le frappeur l'a vu, sans la
+	-- marge de ReachV2 (le cône reste le sien). Secondes ; UpSeconds et ViewSeconds : tampons de réplication de Roblox mesurés le
+	-- 24/11 (Config/Chase.ClientView : 0,34 s en tout, dont 0,12 d'affichage), qui restent à ping 0.
+	Rewind = {
+		ViewSeconds = 0.12, -- l'image d'un autre joueur chez le frappeur, en plus de son ping (aller-retour)
+		UpSeconds = 0.22, -- le personnage du frappeur, copie du serveur en retard sur son coup
+		MaxSeconds = 0.4, -- V0 : retour en arrière au plus (ping de 280 ms) ; au-delà, un ping gonflé exprès ne gagne rien
+		WindowSeconds = 0.05, -- V0 : incertitude des deux tampons, essayée de part et d'autre
+		PaceSeconds = 0.1, -- V0 : chemin récent d'où vient l'allure du frappeur
+		JumpStuds = 10, -- V0 : saut entre deux relevés au-delà de 1,5 fois sa marche + ça = téléportation, relevé vidé
+		CooldownSlack = 0.25, -- V0 : un coup peut arriver en avance d'autant (gigue) ; la cadence moyenne reste 1 par Cooldown
+		PredictMemory = 1, -- V0 : s pendant lesquelles le son joué d'avance chez le frappeur remplace celui de la confirmation
+	},
 	ImpactMaxWait = 0.3, -- V0 : le coup part au marqueur Impact de SwingBat, au plus tard 0,3 s après le clic (comme les vitrines)
 
 	-- Knockback du porteur de colis (usage 2) : force absente du doc
