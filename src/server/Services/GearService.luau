@@ -289,6 +289,9 @@ local function eligible(user: Player, userSafe: boolean, other: Player): Target?
 		return nil
 	end
 	local target: any = BatService._Gear.Candidate(user, root, userSafe, other, os.clock())
+	if target ~= nil and target.usage == "Push" then
+		return nil -- coup léger de la batte en zone safe (SafeZoneBat) : un équipement n'y touche personne
+	end
 	return target
 end
 
