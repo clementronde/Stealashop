@@ -70,7 +70,6 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
   - **Onglet « Mises à jour »** (C pour l'écran, I pour le contenu) : toutes les mises à jour et nouveautés, anciennes comprises.
   - **UI des joueurs qui ont un gros objet**, sur notre serveur et sur tous les serveurs (C+I).
   - **Annonces de l'admin panel plus impressionnantes** (C) : un x10, x50 lock… doit être spectaculaire et rester visible ; revoir aussi l'UI quand des joueurs paient des boosts de serveur (Server Luck…) pour qu'elle donne envie.
-  - **« Mettre ChatGPT »** (à préciser par Cantin).
   - **Équipements à la Brainrot** (C pour modèles et icônes, I pour le code, Cantin pour les prix) : invisibilité, main qui gifle (slap), vitesse ×1,5, ressorts / saut ×1,5, menottes, taser, piège, lasso.
   - **Inventaire et barre du bas plus simples** (C pour l'UI, I pour le code) : l'ensemble barre du bas + inventaire n'est pas assez intuitif.
   - **Protection débutant** (I ; texte sur la vitre : C) : tant qu'un joueur n'a pas cassé complètement la vitre d'un autre joueur, ou pendant ses 15 premières minutes, personne ne peut le braquer ; « ce joueur est débutant, vous ne pouvez pas le braquer » écrit sur sa vitre. But : éviter qu'il se fasse tout voler dès le début.
