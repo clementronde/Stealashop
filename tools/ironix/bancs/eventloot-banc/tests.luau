@@ -36,7 +36,7 @@ local Van = load("ArmoredVan")
 local function count(list, key, value) local n = 0 for _, e in list do if e[key] == value then n += e.Count end end return n end
 local function total(list) local n = 0 for _, e in list do n += e.Count end return n end
 if PASS == "on" then
-	check(total(Truck.Boxes) == 4 and count(Truck.Boxes, "Tier", "Luxe") == 2 and count(Truck.Boxes, "Tier", "Premium") == 2 and count(Truck.Boxes, "Tier", "Standard") == 0, `camion : 4 colis, 2 Luxe + 2 Premium ({total(Truck.Boxes)})`)
+	check(total(Truck.Boxes) == 4 and count(Truck.Boxes, "Tier", "Luxe") == 1 and count(Truck.Boxes, "Tier", "Premium") == 1 and count(Truck.Boxes, "Tier", "Standard") == 2, `camion : 4 colis, 1 Luxe + 1 Premium + 2 Standard (Cantin 21/12) ({total(Truck.Boxes)})`)
 	local vb = Van.V2.Boxes
 	check(total(vb) == 4 and count(vb, "Rule", "NextZone") == 3 and count(vb, "Rule", "BestZone") == 1 and count(vb, "Rule", "Zone") == 0, `fourgon : 4 colis, 3 NextZone + 1 BestZone ({total(vb)})`)
 else

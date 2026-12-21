@@ -59,10 +59,12 @@ local TruckEvent = {
 	-- a440 (Features.ZoneBoxEverywhere) : chaque type devient un colis de zone (règle Config/Rewards.TierZoneBox : Standard
 	-- → Zone, Premium → BestZone, Luxe → NextZone), zone de référence = celle du camion ; mêmes nombres.
 	-- Cantin 17/12 tard (EventBoxesTop4) : les 4 meilleurs des 12 : les 2 Luxe (NextZone) et 2 Premium (BestZone).
+	-- Cantin 21/12 (« camions trop forts ») : toujours 4 colis, mais 2 de la zone, 1 BestZone et 1 NextZone.
 	Boxes = (if TOP4
 		then {
-			{ Tier = "Premium", Count = 2 },
-			{ Tier = "Luxe", Count = 2 },
+			{ Tier = "Standard", Count = 2 },
+			{ Tier = "Premium", Count = 1 },
+			{ Tier = "Luxe", Count = 1 },
 		}
 		else {
 			{ Tier = "Standard", Count = 6 }, -- V0 provisoire, décision d'Ironix du 2026-11-07
