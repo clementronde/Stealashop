@@ -90,7 +90,7 @@ do
 
 	print("-- Refus communs")
 	clean(); duel(B)
-	check((use(B, "Slap")) == false, "R1 pas possédé")
+	check((use(B, "Slap")) == false and (use(B, "Speed")) == false and SPEED[B].GearSpeed == nil, "R1 pas possédé")
 	check((use(A, "Slap")) == false, "R2 outil pas en main")
 	for _, id in ids do take(A, id) end
 	take(D, "Handcuffs"); take(D, "Lasso"); take(D, "Trap")
@@ -112,6 +112,8 @@ do
 		end
 		setup(); SHIELDED[B] = true
 		check((use(A, id)) == false and SPEED[B].GearHold == nil and not Service.IsRagdolled(B), `P1 {id} : débutant protégé, rien`)
+		setup(); SHIELDED[B] = true; PAYLOAD[B] = { Kind = "PlayerItem", ItemId = "V", Rarity = "Rare", VictimUserId = 1 }
+		check((use(A, id)) == false and PAYLOAD[B] ~= nil, `P1b {id} : débutant protégé qui a volé A (la batte le frapperait), rien`)
 		setup(); TUTO[B] = true
 		check((use(A, id)) == false, `P2 {id} : cible en tuto, rien`)
 		setup(); TUTO[B] = true; PAYLOAD[B] = { Kind = "PlayerItem", ItemId = "V", Rarity = "Rare", VictimUserId = 1 }
@@ -122,6 +124,10 @@ do
 		check((use(A, id)) == false, `P5 {id} : dos à la cible`)
 		setup(); place(A, v(-100, 3, 0), v(1, 0, 0)); place(B, v(-100 + d, 3, 0))
 		check((use(A, id)) == false, `P6 {id} : zone safe`)
+		if id == "Handcuffs" or id == "Lasso" then
+			setup(); place(A, v(-54 + d, 3, 0), v(-1, 0, 0)); place(B, v(-54, 3, 0)); PAYLOAD[B] = { Kind = "PlayerItem", ItemId = "V", Rarity = "Rare", VictimUserId = 1 }
+			check((use(A, id)) == false, `P6b {id} : son voleur déjà en zone safe, lui dehors : pas de prise`)
+		end
 		setup(); place(B, v(10 + ({ Slap = 7.5, Handcuffs = 7.5, Taser = 20.5, Lasso = 25.5 })[id], 3, 0))
 		check((use(A, id)) == false, `P7 {id} : hors de portée`)
 		setup()
