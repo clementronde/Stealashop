@@ -606,7 +606,7 @@ local function breakWindow(window: Window, breaker: Player, impactPoint: Vector3
 	local token = window.RebuildToken
 	hideGlass(window)
 	window.Object:SetAttribute(BROKEN_ATTRIBUTE, true)
-	Net.Server.WindowBroken:FireAll(window.Id, impactPoint)
+	Net.Server.WindowBroken:FireAll(window.Id, impactPoint, breaker) -- breaker : L-988, Cantin 22/12
 	local workers = WindowService.Workers
 	if workers.On() then
 		window.Model:SetAttribute(workers.Attribute, nil) -- recassée pendant la réparation : les ouvriers s'arrêtent

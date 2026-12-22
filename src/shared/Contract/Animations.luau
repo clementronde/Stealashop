@@ -149,6 +149,22 @@ Animations.Player = {
 	-- joueur prend le cadeau du groupe (CLAIM de UI_Rewards.GiftPage) ; corps entier, sans boucle, aucun marqueur lu.
 	-- Absente : rien ne se joue (orange au ContractChecker).
 	{ Name = "ClaimGift", Loop = false, Priority = "Action" },
+	-- Lot I (Cantin 22/12). L-988 (Clément) : coups corps entier (Config/Tools.HitAnimationsFull) et coup qui casse suivi de la joie
+	-- (FinishAnimation ; marqueurs CheerStart à 0,50 s et Cheer à 0,633 s en plus). Shared/Anim/BodyHits, Features.FullBodyHits.
+	-- Absentes : la série d'avant.
+	{ Name = "Hit_Fists_Jab_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Fists_Hook_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Plunger_Stick_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Plunger_Jab_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Plunger_Swat_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Fists_Finish", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Plunger_Finish", Loop = false, Priority = "Action", Marker = "Impact" },
+	-- L-986 (Clément) : coup de batte reçu en zone safe, sans bouger (BatController, Features.SafeHitInPlace) ; 0,40 s, Hit à
+	-- 0,033 s. Absentes : l'effet et le son seulement.
+	{ Name = "Pushed", Loop = false, Priority = "Action", Marker = "Hit", UpperBodyOnly = true },
+	{ Name = "Pushed_Mirror", Loop = false, Priority = "Action", Marker = "Hit", UpperBodyOnly = true },
+	{ Name = "Pushed_Hands", Loop = false, Priority = "Action", Marker = "Hit", UpperBodyOnly = true },
+	{ Name = "Pushed_Hands_Mirror", Loop = false, Priority = "Action", Marker = "Hit", UpperBodyOnly = true },
 } :: { Anim }
 
 -- 5 animations dans chaque modèle de vigile, de jour comme de nuit (mêmes noms) ; plus PickUp pour les vigiles de

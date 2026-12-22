@@ -37,6 +37,14 @@ local SOUND_MAX_LIFETIME = 10
 -- modèle <Animation>_<Marqueur> ; DEV-051 peut faire pointer plusieurs entrées vers le même son.
 MarkerSounds.Player = {
 	{ Anim = "HitWindow", Marker = "Impact", Sound = "HitWindow_Impact" },
+	-- L-988 (22/12) : coups corps entier et coup qui casse, le son des autres coups légers. `Cheer` : aucun son livré.
+	{ Anim = "Hit_Fists_Jab_Full", Marker = "Impact", Sound = "HitWindow_Impact" },
+	{ Anim = "Hit_Fists_Hook_Full", Marker = "Impact", Sound = "HitWindow_Impact" },
+	{ Anim = "Hit_Plunger_Stick_Full", Marker = "Impact", Sound = "HitWindow_Impact" },
+	{ Anim = "Hit_Plunger_Jab_Full", Marker = "Impact", Sound = "HitWindow_Impact" },
+	{ Anim = "Hit_Plunger_Swat_Full", Marker = "Impact", Sound = "HitWindow_Impact" },
+	{ Anim = "Hit_Fists_Finish", Marker = "Impact", Sound = "HitWindow_Impact" },
+	{ Anim = "Hit_Plunger_Finish", Marker = "Impact", Sound = "HitWindow_Impact" },
 	{ Anim = "HitWindowHeavy", Marker = "Impact", Sound = "HitWindowHeavy_Impact" },
 	-- a538 (L-505) : coups variés, même son de casse que le coup d'avant (légers : HitWindow_Impact ; lourds et disqueuse :
 	-- HitWindowHeavy_Impact).

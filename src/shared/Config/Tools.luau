@@ -69,6 +69,10 @@ export type Tool = {
 	-- Éteint, ou coup pas encore livré : HitAnimation, comme avant. 02/12 (L-573) : Marteau, Masse, Hache et Disqueuse ont
 	-- leurs propres coups ; les clics sur les vitrines gardent leur cadence (5 coups par seconde au plus).
 	HitAnimations: { string },
+	-- L-988 (Clément, 22/12 ; Features.FullBodyHits, Shared/Anim/BodyHits) : la série corps entier, jouée à l'arrêt à la place de
+	-- HitAnimations quand toutes ses animations sont posées, et le coup qui casse la vitre, suivi de la joie. Absents : comme avant.
+	HitAnimationsFull: { string }?,
+	FinishAnimation: string?,
 	-- L-562 (suite de L-510, Clément 29/11) : tenue de l'arme en main hors coups, ToolIdle_<Idle> (Contract/Animations.Player)
 	-- jouée à la place de la pose toolnone de Roblox (Features.ToolIdle / ToolIdleDev). nil : toolnone, comme avant (poings ;
 	-- clé à molette, outil droit au Grip par défaut, L-510). Familles fixées par L-562 : Marteau, Masse, Hache d'incendie →
@@ -90,8 +94,8 @@ export type Tool = {
 -- simulateur (RAPPORT=v2 COURT=1 bash tools/ironix/equilibrage/run.sh). Avant : 40, 300, 2 500, 20 000 de puissance ;
 -- 40 K$, 1 M$, 20 M$, 250 M$, 5 B$ de prix.
 local List: { Tool } = {
-	{ Id = "Fists", Order = 1, DisplayName = "Fists", Power = 1, Price = 0, TargetZones = { 1, 1 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Fists_Jab", "Hit_Fists_Hook", "Hit_Fists_Kick" }, Asset = nil },
-	{ Id = "Plunger", Order = 2, DisplayName = "Plunger", Power = 2, Price = 81, TargetZones = { 1, 1 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Plunger_Stick", "Hit_Plunger_Jab", "Hit_Plunger_Swat" }, Idle = "Shoulder", Asset = "TOOL_Ventouse", New = true },
+	{ Id = "Fists", Order = 1, DisplayName = "Fists", Power = 1, Price = 0, TargetZones = { 1, 1 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Fists_Jab", "Hit_Fists_Hook", "Hit_Fists_Kick" }, HitAnimationsFull = { "Hit_Fists_Jab_Full", "Hit_Fists_Hook_Full" }, FinishAnimation = "Hit_Fists_Finish", Asset = nil },
+	{ Id = "Plunger", Order = 2, DisplayName = "Plunger", Power = 2, Price = 81, TargetZones = { 1, 1 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Plunger_Stick", "Hit_Plunger_Jab", "Hit_Plunger_Swat" }, HitAnimationsFull = { "Hit_Plunger_Stick_Full", "Hit_Plunger_Jab_Full", "Hit_Plunger_Swat_Full" }, FinishAnimation = "Hit_Plunger_Finish", Idle = "Shoulder", Asset = "TOOL_Ventouse", New = true },
 	{ Id = "FryingPan", Order = 3, DisplayName = "Frying Pan", Power = 3, Price = 140, TargetZones = { 1, 1 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Pan_Flat", "Hit_Pan_Overhead", "Hit_Pan_Backhand" }, Idle = "Shoulder", Asset = "TOOL_PoeleAFrire", New = true },
 	{ Id = "Wrench", Order = 4, DisplayName = "Wrench", Power = 5, Price = 300, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Light_Overhead", "Hit_Light_Side", "Hit_Light_Backhand" }, Asset = "TOOL_CleAMolette" },
 	{ Id = "Machete", Order = 5, DisplayName = "Machete", Power = 11, Price = 550, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Light_Overhead", "Hit_Light_Side", "Hit_Light_Backhand" }, Idle = "Machete", Asset = "TOOL_Machette", New = true },

@@ -60,6 +60,18 @@ local Bat = {
 		Duration = 0.15,
 	},
 
+	-- L-986 (Cantin 22/12 ; Features.SafeHitInPlace / …Dev) : le coup léger ne déplace plus la cible, SafePush ne sert plus. Elle
+	-- encaisse sur place (animations Pushed*), avec l'effet et le son de Clément ; pas encore posés : Bat.HitSound seul.
+	SafeHit = {
+		Effect = "FX_PlayerHit", -- Model de ReplicatedStorage/Assets/FX ; ses attributs Arret et Duration l'emportent
+		Sound = "Batte_Coup", -- Sound de ReplicatedStorage/Assets/Sounds
+		Stop = 0.04, -- s : arrêt sur image du frappeur et de la cible
+		Duration = 0.4, -- s : vie de l'effet
+		SwingLead = 2, -- studs : la batte arrive de la droite du frappeur, d'autant (côté touché)
+		HeadGap = 0.12, -- studs : l'effet à côté de la tête
+		HeadLift = 0.1,
+	},
+
 	-- a503 (décision de Cantin du 26/11) : PvP libre à la batte dans le couloir, sous Features.BatFreePvP (PROD) ou
 	-- Features.BatFreePvPDev (jeu DEV). Hors zone safe, n'importe qui frappe n'importe qui (usage « Free » : cible qui
 	-- ne porte rien), plus d'immunité après un coup (HitImmunity ignorée), et chaque coup dans le couloir éjecte la

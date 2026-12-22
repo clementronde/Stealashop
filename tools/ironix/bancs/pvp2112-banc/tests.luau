@@ -9,6 +9,7 @@ local function S0(S, n)
 end
 local MUTANT = string.match(SCENARIO, "^mut%-(.+)$")
 local ON = SCENARIO ~= "off"
+local PLACE = SCENARIO == "place" or MUTANT == "bouge" or MUTANT == "cote" -- L-986 (22/12) : la cible ne bouge plus
 local function patch(key, from, to)
 	local source = string.gsub(SOURCES[key], "\r", "")
 	local at, stop = string.find(source, from, 1, true)
@@ -25,6 +26,8 @@ for _, name in { "BeginnerRobShield", "RobBanDistinct", "SafeZoneBat" } do
 	setFeature(name, ON)
 	setFeature(name .. "Dev", false)
 end
+setFeature("SafeHitInPlace", PLACE)
+setFeature("SafeHitInPlaceDev", false)
 for _, name in { "ShopLock", "ShopLockGate", "BatFreePvP", "ThiefHitByAnyone", "TutorialSafe", "ShopAttackerMark" } do
 	setFeature(name, true)
 end
@@ -37,6 +40,8 @@ local MUTANTS = {
 	grille = { "client/Controllers/ShopLockGateController.luau", "if Features.RobBanDistinct == true or", "if false and" },
 	tapis = { BAT, 'if says(training, "IsTraining", target)', 'if false and says(training, "IsTraining", target)' },
 	etourdi = { BAT, "knockback(target.root, direction, Bat.SafePush)", 'knockback(target.root, direction, Bat.SafePush) stun(player, "Stun")' },
+	bouge = { BAT, "player:SetAttribute(PUSH_SIDE_ATTRIBUTE,", "knockback(target.root, direction, Bat.SafePush) player:SetAttribute(PUSH_SIDE_ATTRIBUTE," },
+	cote = { BAT, 'if from:Dot(target.root.CFrame.RightVector) > 0 then "Right"', 'if from:Dot(target.root.CFrame.RightVector) < 0 then "Right"' },
 	priorite = { BAT, 'elseif usage == "Push" then 0 else 1', 'elseif usage == "Push" then 1 else 1' },
 }
 if MUTANT then
@@ -235,7 +240,26 @@ advance(40) -- étourdissements, marques et verrou finis
 moveTo(bob, HUB_A)
 swing(dan, bob)
 local mover = pushOf(bob)
-check((mover ~= nil) == ON, "Dan pousse Bob dans le hub (allumé seulement)")
+check((mover ~= nil) == (ON and not PLACE), if PLACE then "Bob touché sans être déplacé" else "Dan pousse Bob dans le hub (allumé seulement)")
+check((bob:GetAttribute("BatPush") ~= nil) == ON, "attribut BatPush : coup compté (allumé seulement)")
+check((bob:GetAttribute("BatPushSide") ~= nil) == PLACE, "attribut BatPushSide (sur place seulement)")
+if PLACE then
+	-- Dan frappe de face, du côté droit de Bob puis du gauche : place, vitesse et côté.
+	for _, case in { { Vector3.new(4, 0, 0), "Right" }, { Vector3.new(-4, 0, 0), "Left" } } do
+		advance(1)
+		moveTo(bob, HUB_A, Vector3.new(0, 0, -1)) -- regarde vers -Z : sa droite est +X
+		moveTo(dan, HUB_A + case[1], -case[1].Unit)
+		if not holdsBat(dan) then
+			humanoidOf(dan):EquipTool(batOf(dan))
+		end
+		local place = rootOf(bob).Position
+		fireAs(dan, "SwingBat")
+		flush()
+		check(bob:GetAttribute("BatPushSide") == case[2], `côté touché : {bob:GetAttribute("BatPushSide")} (attendu {case[2]})`)
+		advance(0.5)
+		check((rootOf(bob).Position - place).Magnitude < 1e-3 and pushOf(bob) == nil, "Bob n'a pas bougé")
+	end
+end
 if ON and mover then
 	local v = mover.VectorVelocity
 	check(math.abs(v.X + 16) < 1e-3 and math.abs(v.Y - 6) < 1e-3, `poussée légère : {v.X}, {v.Y} (attendu -16, 6)`)
@@ -249,8 +273,9 @@ check(pushOf(bob) == nil, "poussée finie")
 for _, case in { { "la cible est sur le tapis", bob, ON_TREADMILL }, { "le frappeur est sur le tapis", dan, ON_TREADMILL }, { "la cible est dans le tuto", bob, IN_TUTO }, { "le frappeur est dans le tuto", dan, IN_TUTO } } do
 	case[3][case[2]] = true
 	moveTo(bob, HUB_A)
+	local counted = bob:GetAttribute("BatPush")
 	swing(dan, bob)
-	check(pushOf(bob) == nil, `refusé : {case[1]}`)
+	check(bob:GetAttribute("BatPush") == counted and pushOf(bob) == nil, `refusé : {case[1]}`)
 	case[3][case[2]] = nil
 	advance(0.3)
 end
@@ -259,15 +284,20 @@ local payload = { Kind = "NPCItem", ItemId = "Z1_Donut", Rarity = "Common", Zone
 local started = CarryService.StartCarry(bob, payload)
 check(started ~= false and CarryService.IsCarrying(bob), "Bob porte un objet de magasin")
 moveTo(bob, HUB_A)
+advance(1)
+local countedBefore = bob:GetAttribute("BatPush")
 swing(dan, bob)
-check((pushOf(bob) ~= nil) == ON and CarryService.IsCarrying(bob), "poussé, il garde son objet")
+check((bob:GetAttribute("BatPush") ~= countedBefore) == ON and (pushOf(bob) ~= nil) == (ON and not PLACE), "porteur : touché")
+check(CarryService.IsCarrying(bob), "il garde son objet")
 advance(0.5)
 CarryService.Fail(bob, "Bat")
 advance(0.3)
 -- À cheval sur la limite : refusé, comme avant.
 moveTo(bob, Vector3.new(298.5, 3, 0))
+advance(1)
+countedBefore = bob:GetAttribute("BatPush")
 swing(dan, bob, 3)
-check(pushOf(bob) == nil and not BatService.IsStunned(bob), "frappeur dehors, cible en zone safe : refusé comme avant")
+check(bob:GetAttribute("BatPush") == countedBefore and pushOf(bob) == nil and not BatService.IsStunned(bob), "frappeur dehors, cible en zone safe : refusé comme avant")
 -- Couloir : le coup libre d'avant.
 moveTo(bob, HUB_B)
 swing(dan, bob)

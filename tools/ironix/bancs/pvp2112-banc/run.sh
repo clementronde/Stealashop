@@ -7,7 +7,8 @@
 # CarryService, PvPController et ShopLockGateController (un exemplaire par joueur) sur le faux Roblox d'a32. Bouchons : temps de
 # jeu (NightCycleService), tuto, tapis.
 #   on, off      les trois interrupteurs allumés ou coupés ;
-#   mut-<nom>    « on » avec une ligne du vrai code cassée : au moins un échec attendu.
+#   place        comme « on », coup en zone safe sans aucun déplacement (Features.SafeHitInPlace, Cantin 22/12) ;
+#   mut-<nom>    « on » (bouge et cote : « place ») avec une ligne du vrai code cassée : au moins un échec attendu.
 #   bash run.sh [racine du dépôt] [scénarios…]      VERBOSE=1 : sortie complète
 if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
 set -u
@@ -23,7 +24,7 @@ ROOT="${ROOT%/src}"
 shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on off mut-porte mut-prise mut-duree mut-casse mut-grille mut-tapis mut-etourdi mut-priorite}"
+SCENARIOS="${*:-on off place mut-porte mut-prise mut-duree mut-casse mut-grille mut-tapis mut-etourdi mut-priorite mut-bouge mut-cote}"
 LABEL="banc pvp2112 (débutant protégé, interdiction de revoler, coup léger en zone safe)"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
 if ! grep -q "BeginnerRobShield = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then

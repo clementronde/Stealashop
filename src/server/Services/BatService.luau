@@ -149,6 +149,9 @@
 -- (TrainingService.IsTraining) ou dans le tuto, ou si la cible est occupée (busyReason). Defend, Intruder et le voleur frappé
 -- par tous (looseThief) gardent leurs règles et passent avant lui dans le choix de la cible. Attribut PUSH_ATTRIBUTE de la
 -- cible (heure serveur) : son du coup chez les clients (BatController).
+-- L-986, Cantin 22/12 (Features.SafeHitInPlace / …Dev, lu à chaque coup ; « aucune poussée à la batte en zone safe ») : même coup
+-- « Push », mêmes refus, mais la cible n'est plus déplacée du tout. Attribut PUSH_SIDE_ATTRIBUTE (« Left » ou « Right », posé
+-- avant l'autre) : le côté du corps touché, pour l'animation et l'effet chez les clients. Defend, Intruder, couloir : inchangés.
 --
 -- Cantin 21/12 (Features.BatServerRewind / …Dev, lu à chaque coup ; Services/PvP/BatRewind) : portée, angle et mur d'un coup de
 -- joueur jugés sur la scène que le frappeur voyait (places relevées ici, retour en arrière borné), au lieu des places présentes
@@ -283,6 +286,7 @@ local DROPS_FOLDER = "CarryDrops" -- CarryService
 -- Posés par ce service, lus par BatController (mêmes noms là-bas).
 local STUN_ATTRIBUTE = "BatStun"
 local KNOCKBACK_NAME = "BatKnockback"
+local PUSH_SIDE_ATTRIBUTE = "BatPushSide" -- L-986 : côté du corps touché par ce coup léger
 local PUSH_ATTRIBUTE = "BatPush" -- 21/12 : heure serveur du dernier coup léger reçu
 -- Modificateur de vitesse de StatsService pendant l'étourdissement.
 local STUN_KEY = "BatStun"
@@ -545,6 +549,13 @@ local function safeZoneBatOn(): boolean
 		return false
 	end
 	return features.SafeZoneBat == true or (features.SafeZoneBatDev == true and ProductIds ~= nil and ProductIds.IsDev == true)
+end
+
+-- L-986 (Features.SafeHitInPlace, ou SafeHitInPlaceDev dans le jeu DEV), lu à chaque coup.
+local function safeHitInPlace(): boolean
+	local features = Features
+	return features ~= nil
+		and (features.SafeHitInPlace == true or (features.SafeHitInPlaceDev == true and ProductIds ~= nil and ProductIds.IsDev == true))
 end
 
 -- Raison pour laquelle `hitter` ne peut pas pousser `target` en zone safe, sinon nil (voir l'en-tête, usage « Push »).
@@ -958,7 +969,12 @@ local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, no
 	end
 	direction = if direction.Magnitude > 1e-3 then direction.Unit else Vector3.new(0, 0, -1)
 	local payload = target.payload
-	if push then
+	if push and safeHitInPlace() then
+		local from = hitterRoot.Position + hitterRoot.CFrame.RightVector * Bat.SafeHit.SwingLead - target.root.Position
+		player:SetAttribute(PUSH_SIDE_ATTRIBUTE, if from:Dot(target.root.CFrame.RightVector) > 0 then "Right" else "Left")
+		player:SetAttribute(PUSH_ATTRIBUTE, Workspace:GetServerTimeNow())
+		log(`{who} touche {player.Name} sans le pousser (zone safe)`)
+	elseif push then
 		AntiCheatService.Allow(player, Bat.SafePush.Duration, "BatService (coup léger)") -- poussée du code (DEV-060)
 		knockback(target.root, direction, Bat.SafePush)
 		player:SetAttribute(PUSH_ATTRIBUTE, Workspace:GetServerTimeNow())

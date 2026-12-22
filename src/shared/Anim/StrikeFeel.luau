@@ -8,9 +8,10 @@
 --   StrikeFeel.isStrike(name) -> boolean      animation du joueur au marqueur Impact, sans boucle (Contract/Animations)
 --   StrikeFeel.fade(name, fallback?) -> number?  allumé et coup : AnimFeel.StrikeFade ; sinon `fallback`
 --   StrikeFeel.impact(name, track)            allumé et coup : arrêt sur image de la seule piste `track` (AnimFeel.Hitstop)
---   StrikeFeel.hold(track, duration)          arrêt sur image partagé, toujours actif (ShatterController s'en sert aussi) :
+--   StrikeFeel.hold(track, duration, rate?)   arrêt sur image partagé (`rate` : ralenti à cette vitesse au lieu de 0, L-988), toujours actif (ShatterController s'en sert aussi) :
 --                                             plusieurs arrêts en même temps se cumulent, la vitesse d'avant revient
 --                                             après le dernier
+--   StrikeFeel.isSlowed(name) -> boolean      L-988 : coup ralenti à l'impact au lieu d'être figé (AnimFeel.BodyHits.FinishStop)
 --   StrikeFeel.setSpeed(track, speed)         vitesse de lecture ; pendant un arrêt, elle reviendra à la fin
 --   StrikeFeel.runRate(name, groundSpeed) -> number?  allumé et course (AnimFeel.Run.Names) : vitesse de lecture calée
 --                                             sur la vitesse au sol ; sinon nil (ne rien toucher)
@@ -65,7 +66,7 @@ end
 type Hold = { count: number, speed: number }
 local holds: { [AnimationTrack]: Hold } = setmetatable({}, { __mode = "k" }) :: any
 
-function StrikeFeel.hold(track: AnimationTrack, duration: number)
+function StrikeFeel.hold(track: AnimationTrack, duration: number, rate: number?)
 	if duration <= 0 then
 		return
 	end
@@ -75,7 +76,7 @@ function StrikeFeel.hold(track: AnimationTrack, duration: number)
 	else
 		entry = { count = 1, speed = track.Speed }
 		holds[track] = entry
-		track:AdjustSpeed(0)
+		track:AdjustSpeed(rate or 0)
 	end
 	local held: Hold = entry
 	task.delay(duration, function()
@@ -88,6 +89,10 @@ function StrikeFeel.hold(track: AnimationTrack, duration: number)
 			track:AdjustSpeed(held.speed)
 		end
 	end)
+end
+
+function StrikeFeel.isSlowed(name: string): boolean
+	return AnimFeel.BodyHits.FinishStop[name] ~= nil
 end
 
 function StrikeFeel.setSpeed(track: AnimationTrack, speed: number)
@@ -103,6 +108,12 @@ function StrikeFeel.impact(name: string, track: AnimationTrack)
 	if not strikes[name] or not StrikeFeel.on() then
 		return
 	end
+	-- L-988 : le coup qui casse est ralenti plus longtemps, pas figé.
+	local finish = AnimFeel.BodyHits.FinishStop[name]
+	if finish then
+		StrikeFeel.hold(track, finish, AnimFeel.BodyHits.FinishRate)
+		return
+	end
 	local hitstop = AnimFeel.Hitstop
 	StrikeFeel.hold(track, hitstop[name] or hitstop.Default)
 end
@@ -112,7 +123,8 @@ function StrikeFeel.runRate(name: string, groundSpeed: number): number?
 		return nil
 	end
 	local run = AnimFeel.Run
-	return math.clamp(groundSpeed / run.RefSpeed, run.MinRate, run.MaxRate)
+	local fullBody = Features.FullBodyHits == true or (Features.FullBodyHitsDev == true and isDev) -- L-988
+	return math.clamp(groundSpeed / run.RefSpeed, run.MinRate, if fullBody then AnimFeel.BodyHits.RunMaxRate else run.MaxRate)
 end
 
 return StrikeFeel

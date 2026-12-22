@@ -18,6 +18,10 @@
 --     l'attribut BatStun d'un joueur apparaît (BatService le pose à chaque coup réussi). Cantin 21/12
 --     (Features.BatServerRewind / …Dev) : chez le frappeur, ce son part dès l'Impact sur le joueur qu'il voit
 --     touché (predictHit), et la confirmation du serveur ne le rejoue pas. Le son seulement : l'effet est au serveur.
+--     L-986 (Cantin 22/12, Features.SafeHitInPlace / …Dev) : coup léger en zone safe (BatPush, BatPushSide) : la cible encaisse
+--     sur place (Pushed, _Hands avec un outil ou un objet porté, _Mirror touchée à droite) ; effet Bat.SafeHit.Effect au côté
+--     de sa tête et son Bat.SafeHit.Sound chez tous ; arrêt sur image chez elle et chez le frappeur, qui voit et entend tout
+--     dès l'Impact (predictPush). Pas encore livrés : Bat.HitSound seul.
 --   - Étourdi par un coup (attribut BatStun du joueur local, posé par BatService) : « Knockback »
 --     → Knockback, puis Stunned tant que l'attribut reste ; « Stun » → Stunned tant qu'il reste.
 --     Fin (attribut retiré) : Stunned s'arrête. Animations pas livrées : rien ne se joue.
@@ -33,6 +37,8 @@
 -- Carrying (Player, CarryService), BatStun (Player, BatService), DropId, BoxRarity et BatDrop (colis au
 -- sol, CarryService) ; ItemId, MutationSize, MutationEffect (objet NPCItem au sol, L-112 : son nom sur l'invite). API (client) : aucune.
 
+local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -84,8 +90,9 @@ local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSou
 
 -- Ce que ce contrôleur utilise d'AnimationController (a09).
 type AnimationApi = {
-	PlayPlayer: (name: string) -> AnimationTrack?,
-	StopPlayer: (name: string) -> (),
+	PlayPlayer: (name: string, fadeTime: number?) -> AnimationTrack?,
+	StopPlayer: (name: string, fadeTime: number?) -> (),
+	HoldPlayer: ((duration: number) -> ())?, -- L-986
 }
 
 -- Coup d'un clic qui attend le marqueur Impact de SwingBat.
@@ -106,6 +113,8 @@ type DropWatch = {
 local BAT_ATTRIBUTE = "BatTool"
 local STUN_ATTRIBUTE = "BatStun"
 local PUSH_ATTRIBUTE = "BatPush" -- Cantin 21/12 : coup léger en zone safe (BatService), le son seulement
+local PUSH_SIDE_ATTRIBUTE = "BatPushSide" -- L-986 : « Right » ou « Left », posé avant BatPush
+local PUSHED_ANIMATIONS = { "Pushed", "Pushed_Mirror", "Pushed_Hands", "Pushed_Hands_Mirror" }
 local CARRYING_ATTRIBUTE = "Carrying"
 local DROPS_FOLDER = "CarryDrops"
 local DROP_ID_ATTRIBUTE = "DropId"
@@ -158,14 +167,14 @@ local function play(name: string): AnimationTrack?
 	if api == nil then
 		return nil
 	end
-	local ok, track = pcall(api.PlayPlayer, name)
+	local ok, track = pcall(api.PlayPlayer, name, nil)
 	return if ok then track else nil
 end
 
 local function stopAnimation(name: string)
 	local api = animation
 	if api then
-		pcall(api.StopPlayer, name)
+		pcall(api.StopPlayer, name, nil)
 	end
 end
 
@@ -183,16 +192,14 @@ local function flat(v: Vector3): Vector3
 	return Vector3.new(v.X, 0, v.Z)
 end
 
--- Cantin 21/12 (Features.BatServerRewind) : le son du coup tout de suite, sur le joueur le plus proche que l'écran montre
--- touché (portée et cône de Config/Bat, rien entre eux, ni au sol ni en pleine ouverture). Le serveur juge le coup à part.
-local function predictHit()
-	if Features == nil or not (Features.BatServerRewind == true or (Features.BatServerRewindDev == true and ProductIds ~= nil and ProductIds.IsDev == true)) then
-		return
-	end
-	local mine = rootOf(player)
-	if mine == nil then
-		return
-	end
+local function featureOn(name: string): boolean
+	return Features ~= nil
+		and (Features[name] == true or (Features[name .. "Dev"] == true and ProductIds ~= nil and ProductIds.IsDev == true))
+end
+
+-- Le joueur le plus proche que l'écran montre touché (portée et cône de Config/Bat, rien entre eux, ni au sol ni en pleine
+-- ouverture), ou nil.
+local function aimed(mine: BasePart): { Player: Player, Root: BasePart }?
 	local look = flat(mine.CFrame.LookVector)
 	local best: { Player: Player, Root: BasePart }? = nil
 	local bestDistance = Bat.Range
@@ -217,22 +224,165 @@ local function predictHit()
 	end
 	local target = best
 	if target == nil then
-		return
+		return nil
 	end
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
 	params.FilterDescendantsInstances = characters
 	params.RespectCanCollide = true
-	if Workspace:Raycast(mine.Position, target.Root.Position - mine.Position, params) then
-		return
+	return if Workspace:Raycast(mine.Position, target.Root.Position - mine.Position, params) then nil else target
+end
+
+-- Cantin 21/12 (Features.BatServerRewind) : le son du coup tout de suite. Le serveur juge le coup à part.
+local function predictHit()
+	local mine = rootOf(player)
+	local target = if mine and featureOn("BatServerRewind") then aimed(mine) else nil
+	if target then
+		predicted[target.Player] = os.clock()
+		MarkerSounds.play(Bat.HitSound, target.Root)
 	end
-	predicted[target.Player] = os.clock()
-	MarkerSounds.play(Bat.HitSound, target.Root)
+end
+
+-- Coup léger en zone safe (L-986) -------------------------------------------------------------------
+
+local pushPredicted: { [Player]: number } = {} -- effet et son déjà joués d'avance sur ce joueur (os.clock)
+
+-- Shared/SafeZone et Shared/ShopInside, protégés (faux arbre d'un banc : pas d'avance, tout attend le serveur).
+local function sharedModule(name: string): any
+	local module = Shared:FindFirstChild(name)
+	if module == nil then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+local SafeZone: any = sharedModule("SafeZone")
+local ShopInside: any = sharedModule("ShopInside")
+
+local function hitEffect(): Model?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild("FX") else nil
+	local effect = if folder then folder:FindFirstChild(Bat.SafeHit.Effect) else nil
+	return if effect and effect:IsA("Model") and effect:FindFirstChild("Root") then effect else nil
+end
+
+local function numberOf(instance: Instance?, attribute: string, fallback: number): number
+	local value = if instance then instance:GetAttribute(attribute) else nil
+	return if type(value) == "number" then value else fallback
+end
+
+-- L'effet de Clément au côté touché de la tête et le son, sur `other`.
+local function showPush(other: Player, side: string)
+	local root = rootOf(other)
+	local character = other.Character
+	local head = if character then character:FindFirstChild("Head") else nil
+	local template = hitEffect()
+	if template and root and head and head:IsA("BasePart") then
+		pcall(function()
+			local sign = if side == "Right" then 1 else -1
+			local contact = head.CFrame * Vector3.new(sign * (head.Size.X / 2 + Bat.SafeHit.HeadGap), Bat.SafeHit.HeadLift, 0)
+			local effect = template:Clone()
+			Debris:AddItem(effect, numberOf(template, "Duration", Bat.SafeHit.Duration))
+			effect:PivotTo(root.CFrame.Rotation + contact)
+			effect.Parent = Workspace
+			local suffix = if side == "Right" then "Droite" else "Gauche"
+			for _, name in { "Lumiere", "Grains_" .. suffix, "Fumee_" .. suffix } do
+				local group = (effect :: any).Root:FindFirstChild(name)
+				for _, emitter in if group then group:GetChildren() else {} do
+					if emitter:IsA("ParticleEmitter") then
+						emitter:Emit(numberOf(emitter, "EmitCount", 0))
+					end
+				end
+			end
+		end)
+	end
+	MarkerSounds.play(if MarkerSounds.find(Bat.SafeHit.Sound) then Bat.SafeHit.Sound else Bat.HitSound, root)
+end
+
+local function holdFrame()
+	local api = animation
+	if api and api.HoldPlayer then
+		pcall(api.HoldPlayer, numberOf(hitEffect(), "Arret", Bat.SafeHit.Stop))
+	end
+end
+
+-- Cible dans la boutique du joueur local : c'est une défense (le serveur étourdit), pas un coup léger.
+local function inMyShop(position: Vector3): boolean
+	for _, plot in CollectionService:GetTagged("PlayerPlot") do
+		if plot:GetAttribute("OwnerUserId") == player.UserId then
+			local bounds = plot:FindFirstChild("Bounds")
+			return bounds ~= nil and ShopInside.Contains(plot, bounds, position)
+		end
+	end
+	return false
+end
+
+-- Le frappeur voit et entend son coup léger dès l'Impact, sans attendre le serveur. false : ce n'en est pas un à coup sûr (hors
+-- zone safe, tapis, tuto, cible qui porte un objet, chez lui) : l'effet viendra de la confirmation.
+local function predictPush(): boolean
+	local mine = rootOf(player)
+	if mine == nil or SafeZone == nil or ShopInside == nil or not (featureOn("SafeZoneBat") and featureOn("SafeHitInPlace")) then
+		return false
+	end
+	local step = player:GetAttribute("TutorialStep")
+	if player:GetAttribute("TrainingMachine") ~= nil or (type(step) == "number" and step > 0) or not SafeZone.Contains(mine.Position) then
+		return false
+	end
+	local target = aimed(mine)
+	if target == nil then
+		return false
+	end
+	local other, root = target.Player, target.Root
+	if
+		other:GetAttribute("TrainingMachine") ~= nil
+		or other:GetAttribute(CARRYING_ATTRIBUTE) ~= nil
+		or not SafeZone.Contains(root.Position)
+		or inMyShop(root.Position)
+	then
+		return false
+	end
+	pushPredicted[other] = os.clock()
+	local from = mine.Position + mine.CFrame.RightVector * Bat.SafeHit.SwingLead - root.Position -- comme BatService
+	showPush(other, if from:Dot(root.CFrame.RightVector) > 0 then "Right" else "Left")
+	if hitEffect() then
+		holdFrame()
+	end
+	return true
+end
+
+-- BatPush d'un joueur a changé : le serveur a compté un coup léger sur lui.
+local function onPushed(other: Player)
+	if other == player then
+		local character = player.Character
+		local name = "Pushed"
+			.. (if isCarrying() or (character and character:FindFirstChildOfClass("Tool")) then "_Hands" else "")
+			.. (if player:GetAttribute(PUSH_SIDE_ATTRIBUTE) == "Right" then "_Mirror" else "")
+		local api = animation
+		if api then
+			for _, before in PUSHED_ANIMATIONS do
+				if before ~= name then
+					pcall(api.StopPlayer, before, 0)
+				end
+			end
+			local ok, track = pcall(api.PlayPlayer, name, 0) -- fondu 0 : le coup reste sec
+			if ok and track then
+				holdFrame()
+			end
+		end
+	end
+	local at = pushPredicted[other]
+	pushPredicted[other] = nil
+	if at == nil or os.clock() - at > Bat.Rewind.PredictMemory then
+		showPush(other, if other:GetAttribute(PUSH_SIDE_ATTRIBUTE) == "Right" then "Right" else "Left")
+	end
 end
 
 local function fireSwing()
 	Net.Client.SwingBat:Fire()
-	predictHit()
+	local ok, shown = pcall(predictPush)
+	if not (ok and shown) then
+		predictHit()
+	end
 end
 
 -- Personnage vivant, batte en main : le coup peut partir.
@@ -513,6 +663,11 @@ local function watchHits(other: Player)
 			if other:GetAttribute(attribute) == nil then
 				return
 			end
+			if attribute == PUSH_ATTRIBUTE and featureOn("SafeHitInPlace") then
+				predicted[other] = nil
+				onPushed(other)
+				return
+			end
 			local at = predicted[other]
 			predicted[other] = nil
 			if at ~= nil and os.clock() - at <= Bat.Rewind.PredictMemory then
@@ -552,6 +707,7 @@ function BatController.Start()
 	Players.PlayerAdded:Connect(watchHits)
 	Players.PlayerRemoving:Connect(function(other: Player)
 		predicted[other] = nil
+		pushPredicted[other] = nil
 	end)
 
 	local folder = Workspace:FindFirstChild(DROPS_FOLDER)

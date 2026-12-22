@@ -5095,6 +5095,17 @@ local Features = {
 	-- donné son oui à l'écoute des trois phrases. false = il sifflote sans bruit (animation et notes).
 	GuardWhistleSound = false,
 	GuardWhistleSoundDev = false,
+	-- L-988, Cantin 22/12 (coups et joie validés par Clément) : poings et ventouse frappent de tout le corps à l'arrêt, du haut du
+	-- corps en mouvement ; le joueur dont le coup casse la vitre, lui seul, lève les bras (Shared/Anim/BodyHits, HitController ;
+	-- Config/Tools.HitAnimationsFull et FinishAnimation, Config/AnimFeel.BodyHits) ; course portée jouée au plus à 2 fois sa
+	-- vitesse (AnimFeel.BodyHits.RunMaxRate). Sans effet tant que les *_Full d'une arme ne sont pas posées. false = comme avant.
+	FullBodyHits = true,
+	FullBodyHitsDev = true,
+	-- L-986, Cantin 22/12 (« aucune poussée à la batte en zone safe ») : le coup léger de SafeZoneBat ne déplace plus la cible ;
+	-- son corps encaisse sur place (Pushed*), effet, son et arrêt de 0,04 s (BatService, BatController, Config/Bat.SafeHit).
+	-- Couloir et défense de sa boutique : inchangés. false = la petite poussée d'avant (Bat.SafePush).
+	SafeHitInPlace = true,
+	SafeHitInPlaceDev = true,
 }
 
 export type Features = typeof(Features)

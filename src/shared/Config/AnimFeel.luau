@@ -60,6 +60,12 @@ local AnimFeel = {
 		Hit_Chainsaw_Cut = 0.1,
 		Hit_Chainsaw_Sweep = 0.1,
 		Hit_Chainsaw_Rise = 0.1,
+		-- L-988 (Clément, 22/12) : coups corps entier, 40 ms. Les deux *_Finish : BodyHits.FinishStop, plus bas.
+		Hit_Fists_Jab_Full = 0.04,
+		Hit_Fists_Hook_Full = 0.04,
+		Hit_Plunger_Stick_Full = 0.04,
+		Hit_Plunger_Jab_Full = 0.04,
+		Hit_Plunger_Swat_Full = 0.04,
 		SwingBat = 0.07, -- V0 : moyen
 		Unbox_Kick = 0.07, -- V0 : moyen
 		Unbox_Stomp = 0.07, -- V0 : moyen
@@ -72,6 +78,31 @@ local AnimFeel = {
 		Replace = {
 			Hit_Fists_Kick = { "Hit_Fists_Jab", "Hit_Fists_Hook" }, -- L-562 : le seul coup qui garde ses jambes
 		} :: { [string]: { string } },
+	},
+	-- L-988 (Clément, 22/12 ; Features.FullBodyHits / …Dev, Shared/Anim/BodyHits) : coups corps entier et joie sur la casse.
+	-- « L-988 » : valeurs de sa note ; « V0 » : proposées ici.
+	BodyHits = {
+		-- L-988 : chaque coup corps entier et sa version haut du corps, jouée en mouvement ou quand le perso se met à marcher.
+		Upper = {
+			Hit_Fists_Jab_Full = "Hit_Fists_Jab",
+			Hit_Fists_Hook_Full = "Hit_Fists_Hook",
+			Hit_Plunger_Stick_Full = "Hit_Plunger_Stick",
+			Hit_Plunger_Jab_Full = "Hit_Plunger_Jab",
+			Hit_Plunger_Swat_Full = "Hit_Plunger_Swat",
+			Hit_Fists_Finish = "Hit_Fists_Jab", -- V0 : le coup qui continue si le joueur part avant CheerStart
+			Hit_Plunger_Finish = "Hit_Plunger_Stick", -- V0
+		} :: { [string]: string },
+		FinishStop = { Hit_Fists_Finish = 0.2, Hit_Plunger_Finish = 0.2 } :: { [string]: number }, -- L-988 : s, à l'Impact
+		FinishRate = 0.07, -- L-988 : vitesse de la piste pendant cet arrêt (« pas figée net »)
+		FinishShift = 0.067, -- s : Impact des *_Finish (0,20) moins celui du haut du corps (0,133)
+		CheerStart = 0.5, -- L-988 : s ; seulement si l'image clé « CheerStart » n'est pas trouvée
+		NoCheerFade = 0.1, -- L-988 : fondu d'arrêt sans joie
+		CheerFade = 0.15, -- L-988 : fondu d'entrée de la joie après un coup normal, et de sortie si le joueur marche
+		SwapFade = 0.05, -- V0 : fondu du corps entier vers le haut du corps (celui de VariantStopFade)
+		DecideMaxWait = 1, -- V0 : marqueur CheerStart jamais venu (0,69 s d'habitude, arrêt compris) : pas de joie
+		MaxSeconds = 2, -- V0 : plus rien ne bloque les coups après ce temps, animation chargée ou non
+		StrikeMemory = 2, -- V0 : la casse d'un coup normal confirmée plus tard que ça ne donne plus de joie
+		RunMaxRate = 2, -- L-988 : borne haute de Run à la place de MaxRate
 	},
 	-- Course portée (CarryRun, haut du corps) : vitesse de lecture = vitesse au sol / RunRefSpeed, bornée.
 	Run = {
