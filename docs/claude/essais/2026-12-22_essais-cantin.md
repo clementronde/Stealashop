@@ -73,6 +73,16 @@ Allumé au DEV seulement tant que ce n'est pas joué : sans bouton E, on ne peut
 - **T-910** · ×2 hors ligne, 70 s d'attente sur la fenêtre d'achat.
 - **Zone 4 plus tôt** : le panneau de la zone 4 dit 60M, et le Hammer coûte 250M $ à la boutique d'armes. À 60 M de Speed, avec le Hammer, tu dois casser une vitrine de la zone 4 et rentrer sans être rattrapé. Problème si le vigile te rattrape alors que le panneau est vert.
 
+**Ajouté dans la nuit du 22 au 23/12 (si le DEV publié date d'après) :**
+
+- **T-912** · anti-triche plus juste : une partie normale de 10 min, tapis, vol, coup de batte reçu, retour à la base, si possible
+  une fois en 4G. Problème si un objet porté disparaît ou revient en magasin sans raison.
+- Fermer l'aide, un sondage ou une offre pendant qu'une fenêtre s'ouvre · elle ne revient pas ensuite.
+- Upgrades sans assez d'argent · prix lisible, message rouge au clic. Index · on atteint la dernière carte au doigt.
+- Roue · la part gagnante clignote. Alerte de vol · l'objet volé en 3D. Annonce d'un gros objet · « Bob GOT », fond à la couleur
+  de la rareté.
+- La liste des joueurs de Roblox n'est plus en haut à droite · inviter et signaler marchent toujours par le menu Échap.
+
 ## 6. Quand Clément a posé ses pièces
 
 - Coups · casser une vitre à l'arrêt en cliquant sans arrêt : une seule joie, à la casse. Partir en marchant pendant un coup :

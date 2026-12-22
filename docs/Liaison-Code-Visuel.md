@@ -30,7 +30,7 @@ C'est **la seule liste des tests en jeu**, pour les deux Claude. Le sommaire (`b
 
 Avant de commencer, relance le Play : un Play déjà lancé garde l'ancien code. À deux joueurs : dans Studio, onglet Test > Clients and Servers, 2 joueurs (Clément peut être le 2e). Sur téléphone : Test > Device, un téléphone, puis Play ; ensuite, sur un vrai téléphone.
 
-Prochain numéro : **T-910**.
+Prochain numéro : **T-913**.
 
 Classement lu par le site RoundStone : `docs/claude/notes/2026-12-17_plan_tests_remise-a-zero.md` (le collecteur lit la note « plan_tests » la plus récente).
 
@@ -63,6 +63,7 @@ Classement lu par le site RoundStone : `docs/claude/notes/2026-12-17_plan_tests_
 - T-902 | Cantin, compte neuf, jeu DEV | Première partie complète : Pourquoi : un blocage du tuto ou d'une récompense perd le joueur. Faire : tuto, premier vol, cadeau de fin, premier cadeau à 1 min, zone 2. Observer : rien ne bloque, une seule fenêtre à la fois, chaque récompense une fois. Déjà vérifié auto : étapes, montants, une seule réclamation. Durée : 25 min. Détail : [parcours du 22/12](claude/essais/2026-12-22_essais-cantin.md), 1.
 - T-903 | Cantin, PC et téléphone, jeu DEV | Bouton E dynamique : Pourquoi : sans lui, on ne peut plus rien voler. Faire : ouvrir des colis et poser, de près et de loin. Observer : il se voit et répond à chaque fois. Déjà vérifié auto : affichage, taille, appui. Durée : 5 min. Détail : [parcours du 22/12](claude/essais/2026-12-22_essais-cantin.md), 2.
 - T-911 | Cantin, compte neuf au téléphone, jeu DEV | Arrivée, l'avatar casse l'écran de chargement : Pourquoi : c'est la première chose que voit un joueur, un blocage ici l'empêche de jouer. Faire : entrer sans rien toucher ; quitter et revenir ; revenir encore et toucher SKIP pendant le demi-tour. Observer : ton avatar casse l'écran, la caméra passe derrière lui, puis le tuto commence ; au retour, le demi-tour seul. Problème si : écran bloqué, caméra ou boutons morts, personnage invisible ou en double, HUD absent. Déjà vérifié auto : fin, SKIP, erreur et garde-fou de 9 s rendent toujours la main. Durée : 3 min
+- T-912 | Cantin, jeu DEV | Anti-triche plus juste (`AntiCheat2212`) : Pourquoi : une erreur ferait perdre l'objet porté à un joueur honnête. Faire : une partie normale de 10 min, tapis, vol, coup de batte reçu, retour à la base, si possible une fois en 4G. Observer : l'objet porté arrive toujours à la boutique. Problème si : un objet porté disparaît ou retourne au magasin sans raison. Déjà vérifié auto : 2 950 trajets honnêtes, aucun refusé. Durée : 10 min
 
 
 ### Clément : validations artistiques (hors tests de Cantin)
