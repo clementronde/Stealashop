@@ -17,7 +17,7 @@
 --   son Template caché, cloné par le code (les lignes Preview_<Id> d'exemple sont cachées) ; dans le Template :
 --   IconTile.Icon (image de Config/SkillTree si Icon), SkillName, Pips.Pip_1 à Pip_5 (chacun avec Fill, visible si le
 --   niveau est acheté ; pastilles au-delà de MaxLevel cachées), LevelLabel (« LV 1/4 »), ValueLabel (« 60s → 90s »,
---   « 150s » au dernier niveau), BuyButton (PriceLabel, Shade visible quand l'argent manque), MaxBadge (MaxLabel),
+--   « 150s » au dernier niveau), BuyButton (PriceLabel, Shade visible quand l'argent manque, jamais avec SmallScreens2212), MaxBadge (MaxLabel),
 --   LockedBadge (LockedLabel : « OPENS AFTER REINFORCED DOOR LV 1 », « REACH REBIRTH 1 », « SOON »). Un élément absent
 --   est sauté. Seuls Visible, Text, Icon.Image et (L-1001) la couleur du UIGradient des lignes clonées sont écrits.
 --   L-1001 (Cantin, 22/12 ; Features.UpgradesBoardLook / …Dev, lu à chaque construction des lignes et à chaque
@@ -190,6 +190,11 @@ local function boardOn(): boolean
 	return features.UpgradesBoardLook == true or (features.UpgradesBoardLookDev == true and isDevGame)
 end
 
+-- L-801 (Clément 14/12 : « le bouton n'est jamais grisé », l'alerte vient après le clic ; Features.SmallScreens2212 / …Dev).
+local function neverGrey(): boolean
+	return features.SmallScreens2212 == true or (features.SmallScreens2212Dev == true and isDevGame)
+end
+
 -- Nom d'une compétence sur cet écran.
 local function nameOf(skill: Skill): string
 	if not boardOn() then
@@ -336,7 +341,7 @@ local function fillRow(row: Row)
 		if slotsOn() then
 			setText(Find.path(buy, SHADOW_PREFIX .. "PriceLabel"), priceText) -- ombre du prix de l'écran F2R
 		end
-		setVisible(Find.path(buy, "Shade"), state == "Need")
+		setVisible(Find.path(buy, "Shade"), state == "Need" and not neverGrey())
 	end
 	local maxBadge = Find.path(frame, "MaxBadge")
 	setVisible(maxBadge, state == "Max")
@@ -375,15 +380,18 @@ local function onBuy(row: Row)
 			return
 		end
 	end
-	if stateOf(skill) ~= "Buy" then
-		return -- argent manquant, ligne fermée ou au maximum : le serveur refuserait
+	local state = stateOf(skill)
+	-- L-801 : argent manquant, la demande part quand même : le serveur refuse et prévient (Notify « Warning », texte rouge et
+	-- son d'erreur) ; au plus une par PENDING_TIMEOUT s, comme un achat.
+	if state ~= "Buy" and not (state == "Need" and neverGrey()) then
+		return -- ligne fermée ou au maximum (et argent manquant, coupé) : le serveur refuserait
 	end
 	local sentAt = pending[skill.Id]
 	if sentAt ~= nil and os.clock() - sentAt < PENDING_TIMEOUT then
 		return -- réponse du serveur pas encore arrivée
 	end
 	pending[skill.Id] = os.clock()
-	if SpendFx ~= nil then
+	if SpendFx ~= nil and state == "Buy" then
 		local button = Find.path(row.frame, "BuyButton")
 		if button ~= nil and button:IsA("GuiObject") then
 			SpendFx.Ask(`Skill:{skill.Id}`, button) -- lot D (F-063) : rien sans l'interrupteur

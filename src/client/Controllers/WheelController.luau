@@ -632,6 +632,50 @@ local function showResult(message: string)
 	end)
 end
 
+-- L-350 c (Clément ; Features.SmallScreens2212 / …Dev, lu à l'arrêt de la roue) : Segment_NN.WinGlow de la part gagnante
+-- clignote WIN_BLINKS fois, puis reste caché. Un nouveau tour ou la fermeture l'éteint tout de suite. Absent ou coupé : rien.
+local WIN_BLINKS = 3 -- « 2 ou 3 clignotements »
+local WIN_BLINK_ON = 0.2 -- s, V0
+local WIN_BLINK_OFF = 0.15 -- s, V0
+local winGlow: GuiObject? = nil
+local winToken = 0
+
+local function stopWinGlow()
+	winToken += 1
+	local glow = winGlow
+	winGlow = nil
+	setVisible(glow, false)
+end
+
+local function blinkWinGlow(current: Screen, index: number)
+	stopWinGlow()
+	if not (Features.SmallScreens2212 == true or (Features.SmallScreens2212Dev == true and isDev())) then
+		return
+	end
+	local segment = current.segments[index]
+	local found = if segment then segment:FindFirstChild("WinGlow") else nil
+	if not isOpen or screen ~= current or found == nil or not found:IsA("GuiObject") then
+		return
+	end
+	local glow = found :: GuiObject
+	winGlow = glow
+	local token = winToken
+	task.spawn(function()
+		for _ = 1, WIN_BLINKS do
+			setVisible(glow, true)
+			task.wait(WIN_BLINK_ON)
+			if token ~= winToken then
+				return
+			end
+			setVisible(glow, false)
+			task.wait(WIN_BLINK_OFF)
+			if token ~= winToken then
+				return
+			end
+		end
+	end)
+end
+
 local function onWheelResult(index: number, message: string)
 	if Wheel.Sectors[index] == nil then
 		return
@@ -659,6 +703,7 @@ local function onWheelResult(index: number, message: string)
 			showResult(message)
 		end
 		refresh()
+		blinkWinGlow(current, index)
 	end)
 	tween:Play()
 end
@@ -672,6 +717,7 @@ local function spin()
 		resultToken += 1
 		setVisible(current.result, false)
 	end
+	stopWinGlow() -- L-350 c
 	spinning = true
 	askedAt = os.clock()
 	lastSector = nil
@@ -715,6 +761,7 @@ end
 
 local function close()
 	isOpen = false
+	stopWinGlow() -- L-350 c
 	openZone = nil
 	local current = screen
 	if current then

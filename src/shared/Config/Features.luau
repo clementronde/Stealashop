@@ -5298,6 +5298,17 @@ local Features = {
 	-- DEV seul. Lu au démarrage. false = rien ne bouge, comme avant.
 	WindSway = false,
 	WindSwayDev = true,
+	-- Lot petits-ecrans du 22/12 (demandes de Clément jamais finies) : L-801 (Upgrades : prix jamais grisé, le serveur prévient),
+	-- L-930 (Index : hauteur de défilement calculée), L-337 (caisse exclusive : rayons sans saut), L-456 point 3 (bulle : le dégradé
+	-- de Shine tourne), L-607 (pas de contour sur le présentoir 08 à l'achat de l'étage), L-489 point 1 (TitleShadow du fourgon),
+	-- L-927 (GIVE : noms entiers), L-350 c (WinGlow clignote), L-898 (objet volé en 3D). Lu à chaque usage. false = comme avant.
+	SmallScreens2212 = true,
+	SmallScreens2212Dev = true,
+	-- L-456 point 2 : la copie de BB_TrainBubble prend la taille de Config/Bubbles (disque de 11,8 % de la hauteur de l'écran,
+	-- 48 px au moins) au lieu des 150 px du modèle. Sur téléphone la bulle devient PLUS PETITE (disque de 100 à 48 px), plus grande
+	-- sur PC : éteint partout jusqu'au choix de Cantin. Lu à chaque bulle. false = la taille du modèle.
+	BubbleScreenSize = false,
+	BubbleScreenSizeDev = false,
 }
 
 export type Features = typeof(Features)

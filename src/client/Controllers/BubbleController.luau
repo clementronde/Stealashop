@@ -24,7 +24,9 @@
 --     repli doré avec un liseré et le prix. Un clic envoie ClaimBubble (au plus un par Bubbles.PaidPromptGap s) : le
 --     serveur ouvre la fenêtre d'achat ; la bulle reste (petit rebond) et ne part qu'au reçu (BubbleGone « Claimed ») ou
 --     à son expiration. Le client ne décide de rien (prix affiché seulement) ;
---   - grosses valeurs (N ≥ ShineFrom) : le premier UIGradient du bouton tourne (ShineDegreesPerSecond) ;
+--   - grosses valeurs (N ≥ ShineFrom) : le premier UIGradient du bouton tourne (ShineDegreesPerSecond) ; L-456 point 3
+--     (Features.SmallScreens2212) : celui de Shine d'abord, l'ordre des enfants n'étant pas garanti ;
+--   - L-456 point 2 (Features.BubbleScreenSize) : la copie du modèle prend la taille de ScreenFraction, comme le repli ;
 --   - L-914 (Features.BubblePaidTints, lu à chaque bulle) : une bulle payante dont le ×N est dans Bubbles.Client.PaidTints
 --     prend la couleur de son icône : sur la copie, le dégradé Fill du bouton (ou son premier UIGradient) est recoloré et
 --     Shine caché ; couleur unie immobile (×10, ×20) ou arc-en-ciel qui fait un tour en TintSpinSeconds s (×50, ×100) ;
@@ -291,6 +293,12 @@ local function firstGradient(root: Instance): UIGradient?
 	return nil
 end
 
+-- L-456 point 3 : le dégradé de Shine s'il en a un, sinon le premier du bouton.
+local function shineGradient(button: Instance): UIGradient?
+	local shineObject = if LiveFeatures.On("SmallScreens2212") then button:FindFirstChild(SHINE_NAME, true) else nil
+	return (if shineObject then firstGradient(shineObject) else nil) or firstGradient(button)
+end
+
 local function stopSpinnerIfIdle()
 	for _, view in views do
 		if view.shine and view.gradient then
@@ -505,6 +513,9 @@ local function onSpawn(id: string, multiplier: number, lifetime: number, price: 
 	local gui: BillboardGui
 	if model then
 		gui = model:Clone()
+		if LiveFeatures.On("BubbleScreenSize") then
+			gui.Size = UDim2.fromOffset(math.ceil(size * 1.5), math.ceil(size * 1.5)) -- L-456 point 2 : disque = 2/3 du BillboardGui
+		end
 		local label = gui:FindFirstChild(LABEL_NAME, true)
 		if label and label:IsA("TextLabel") then
 			label.Text = string.format(MULTIPLIER_TEXT, multiplier)
@@ -563,7 +574,7 @@ local function onSpawn(id: string, multiplier: number, lifetime: number, price: 
 	end
 
 	-- L-914 (BubblePaidTints) : couleur de l'icône du ×N (sur la copie seulement). Coupé ou ×N absent : comme avant.
-	local gradient: UIGradient? = if shine then firstGradient(button) else nil
+	local gradient: UIGradient? = if shine then shineGradient(button) else nil
 	local spin: number? = nil
 	local tint = if paidPrice ~= nil and LiveFeatures.On("BubblePaidTints") then SPEC.PaidTints[multiplier] else nil
 	if tint then
