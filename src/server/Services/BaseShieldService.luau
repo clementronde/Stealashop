@@ -14,9 +14,11 @@
 --     sortent à pied par la vitre (Shared/ShopGlassExit), verrou en plus : par ses règles à lui. Un vol déjà parti continue.
 --   - Le bouclier tombe si son propriétaire casse la porte d'un autre joueur (pas celle du bot). Son premier coup sur cette
 --     porte est retenu et l'avertit (WarnGap) : personne ne perd son bouclier sans avoir été prévenu.
---   - La parcelle porte l'heure de fin (Config/BaseShield.UntilAttribute) ; retirée à la fin et au départ du joueur.
--- Aucune boucle : un seul task.delay par bouclier. Interrupteur coupé (Features.BaseShield / BaseShieldDev) : aucun attribut,
--- aucun coup refusé, aucune écriture de profil, exactement comme avant.
+--   - Il tombe aussi s'il prend un objet dans une boutique dont il a cassé la porte AVANT de recevoir son bouclier
+--     (PvPService.BreakerSteals) ; sa première prise est retenue et l'avertit. Porte cassée par un autre : il le garde.
+--   - La parcelle et le Player portent l'heure de fin (Config/BaseShield.UntilAttribute) ; retirée à la fin et au départ.
+-- Aucune boucle : un seul task.delay par bouclier, annulé au départ, à la chute et à chaque prolongation. Interrupteur coupé (Features.BaseShield / BaseShieldDev) : aucun attribut,
+-- aucun coup refusé, aucune écriture de profil sauf un temps déjà payé (GrantFor), exactement comme avant.
 --
 -- API :
 --   BaseShieldService.IsOn() -> boolean
@@ -24,6 +26,7 @@
 --   BaseShieldService.IsShielded(player) -> boolean
 --   BaseShieldService.GrantFor(player, seconds) -> (boolean, string?)   reçu d'achat, sans yield ; false : rien n'est changé ;
 --       true : le temps est écrit (jamais d'erreur après). L'appelant sauvegarde : le reçu et le temps partent ensemble.
+--       Interrupteur coupé : le temps payé est écrit quand même, sans effet ni message tant qu'il l'est.
 --   BaseShieldService.TestAllowed() -> boolean          Studio (place DEV ou non publiée) ou jeu DEV ; jamais en PROD, TEST ni LAB
 --   BaseShieldService.Handle(player, text) -> (boolean, string)     commande de chat d'un admin, sur lui-même, là où TestAllowed :
 --       /shield trial (l'essai, comme après un vol ; tuto et protection débutant ignorés), /shield reset (plus de bouclier, essai
@@ -51,11 +54,11 @@ local MESSAGES = BaseShield.Messages
 local BaseShieldService = {}
 BaseShieldService.Priority = 130 -- après PvPService (120) : accroches posées par-dessus les siennes
 
--- Jeton du délai de fin en cours : un bouclier prolongé, tombé ou remis à zéro rend le délai d'avant sans effet.
-local timers: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- Délai de fin en cours.
+local timers: { [Player]: thread } = setmetatable({}, { __mode = "k" }) :: any
 local noticeAt: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
--- Dernier coup de `player`, sous bouclier, sur la porte d'un autre joueur (os.clock) : il est prévenu pour celle-là.
-local warned: { [Player]: { WindowId: string, At: number } } = setmetatable({}, { __mode = "k" }) :: any
+-- Dernier avertissement de `player`, sous bouclier (os.clock) : Key = WindowId de la porte frappée, ou « Steal » + WindowId.
+local warned: { [Player]: { Key: string, At: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function serverNow(): number
 	return Workspace:GetServerTimeNow()
@@ -92,11 +95,22 @@ function BaseShieldService.IsShielded(player: Player): boolean
 	return BaseShieldService.TimeLeft(player) > 0
 end
 
--- Retire le bouclier du profil et de la parcelle, et le dit. Sans yield.
+local function stopTimer(player: Player)
+	local timer = timers[player]
+	timers[player] = nil
+	if timer then
+		task.cancel(timer)
+	end
+end
+
+-- Retire le bouclier du profil, de la parcelle et du Player, et le dit. Sans yield.
 local function clear(player: Player, data: any, message: string?, kind: string)
 	data.BaseShieldUntil = nil
-	timers[player] = (timers[player] or 0) + 1
+	stopTimer(player)
 	warned[player] = nil
+	for _, name in { BaseShield.UntilAttribute, BaseShield.WarnedAttribute, BaseShield.WarnedUntilAttribute } do
+		player:SetAttribute(name, nil)
+	end
 	local plot = PlotService.GetPlot(player)
 	if plot then
 		plot:SetAttribute(BaseShield.UntilAttribute, nil)
@@ -107,15 +121,17 @@ local function clear(player: Player, data: any, message: string?, kind: string)
 	DataService.Save(player)
 end
 
-local function watchEnd(player: Player, token: number, seconds: number)
-	task.delay(seconds, function()
+local function watchEnd(player: Player, seconds: number)
+	stopTimer(player)
+	timers[player] = task.delay(seconds, function()
+		timers[player] = nil -- en cours : plus rien à annuler
 		local data: any = DataService.Get(player)
-		if timers[player] ~= token or data == nil then
+		if data == nil then
 			return
 		end
 		local left = (finite(data.BaseShieldUntil) or 0) - serverNow()
 		if left > 0 then
-			watchEnd(player, token, left) -- réveillé un peu tôt : l'heure du serveur fait foi
+			watchEnd(player, left) -- réveillé un peu tôt : l'heure du serveur fait foi
 		else
 			clear(player, data, MESSAGES.Ended, "Warning")
 		end
@@ -134,9 +150,8 @@ local function refresh(player: Player)
 		clear(player, data, MESSAGES.EndedAway, "Warning")
 		return
 	end
-	local token = (timers[player] or 0) + 1
-	timers[player] = token
-	watchEnd(player, token, left)
+	watchEnd(player, left)
+	player:SetAttribute(BaseShield.UntilAttribute, endAt)
 	local plot = PlotService.GetPlot(player)
 	if plot == nil then
 		return -- pas encore de parcelle : OnPlotAssigned
@@ -155,7 +170,9 @@ local function extend(player: Player, data: any, seconds: number, text: string)
 	data.BaseShieldUntil = math.max(serverNow(), finite(data.BaseShieldUntil) or 0) + seconds
 	local ok, err = pcall(function()
 		refresh(player)
-		notify(player, string.format(text, BaseShield.FormatTime(BaseShieldService.TimeLeft(player))), "Success")
+		if BaseShieldService.IsOn() then
+			notify(player, string.format(text, BaseShield.FormatTime(BaseShieldService.TimeLeft(player))), "Success")
+		end
 	end)
 	if not ok then
 		warn(`[BaseShieldService] {player.Name} : bouclier écrit, mais {err}`)
@@ -163,9 +180,6 @@ local function extend(player: Player, data: any, seconds: number, text: string)
 end
 
 function BaseShieldService.GrantFor(player: Player, seconds: number): (boolean, string?)
-	if not BaseShieldService.IsOn() then
-		return false, "shield disabled"
-	end
 	local duration = finite(seconds)
 	if duration == nil or duration <= 0 then
 		return false, "bad duration"
@@ -200,6 +214,31 @@ local function onTheftEnded(_thief: Player, victim: Player, _itemId: string, res
 	giveTrial(victim)
 end
 
+-- `player`, sous bouclier, est-il déjà averti pour `key` (moins de WarnGap s) ? Sinon il l'est maintenant (`message`).
+local function warnedFor(player: Player, key: string, message: string): boolean
+	local now = os.clock()
+	local last = warned[player]
+	local known = last ~= nil and last.Key == key and now - last.At <= BaseShield.WarnGap
+	warned[player] = { Key = key, At = now }
+	player:SetAttribute(BaseShield.WarnedAttribute, key)
+	player:SetAttribute(BaseShield.WarnedUntilAttribute, serverNow() + BaseShield.WarnGap)
+	if not known then
+		notify(player, message, "Warning")
+	end
+	return known
+end
+
+-- Point d'accroche de PvPService : `thief` prend un objet (taken) ou va le prendre dans la boutique dont il a cassé la porte.
+local function breakerSteals(thief: Player, plot: Model, taken: boolean): boolean
+	if not BaseShieldService.IsShielded(thief) then
+		return true
+	elseif taken then
+		clear(thief, DataService.Get(thief), MESSAGES.Dropped, "Warning")
+		return true
+	end
+	return warnedFor(thief, `Steal {WindowService.GetWindowId(plot)}`, MESSAGES.StealWarning)
+end
+
 -- Point d'accroche de WindowService : chaque coup sur la porte d'une boutique.
 local function hitGate(player: Player, windowId: string, kind: string, model: Model): boolean
 	if kind ~= "Plot" or not BaseShieldService.IsOn() then
@@ -218,16 +257,7 @@ local function hitGate(player: Player, windowId: string, kind: string, model: Mo
 		end
 		return false
 	end
-	if BaseShieldService.IsShielded(player) then
-		local last = warned[player]
-		local known = last ~= nil and last.WindowId == windowId and now - last.At <= BaseShield.WarnGap
-		warned[player] = { WindowId = windowId, At = now }
-		if not known then
-			notify(player, MESSAGES.Warning, "Warning")
-			return false
-		end
-	end
-	return true
+	return not BaseShieldService.IsShielded(player) or warnedFor(player, windowId, MESSAGES.Warning)
 end
 
 local function onBroken(info: WindowService.BreakInfo)
@@ -323,14 +353,16 @@ function BaseShieldService.Init()
 	WindowService.AddHitGate(hitGate)
 	WindowService.OnBroken(onBroken)
 	PvPService.OnTheftEnded(onTheftEnded)
+	PvPService.BreakerSteals = breakerSteals
 	PlotService.OnPlotAssigned(function(player: Player, _plot: Model)
 		refresh(player)
 	end)
 	PlotService.OnPlotReleased(function(player: Player, plot: Model)
-		timers[player] = (timers[player] or 0) + 1
+		stopTimer(player)
 		plot:SetAttribute(BaseShield.UntilAttribute, nil)
 	end)
 	DataService.OnProfileLoaded(refresh)
+	DataService.OnProfileReleasing(stopTimer) -- sans parcelle aussi
 	if BaseShieldService.TestAllowed() then
 		createCommand()
 	end

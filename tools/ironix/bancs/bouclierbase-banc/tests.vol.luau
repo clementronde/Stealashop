@@ -7,6 +7,7 @@
 local MUTANT = string.match(SCENARIO, "^vol%-mut%-(.+)$")
 local OFF = SCENARIO == "vol-off"
 local REVENGE = SCENARIO == "vol-revenge"
+local ACHAT = SCENARIO == "vol-achat" -- vrai MonetizationService : le bouclier arrive par un reçu
 local PVP = "server/Services/PvPService.luau"
 local function patch(key, from, to)
 	local source = string.gsub(SOURCES[key], "\r", "")
@@ -50,10 +51,26 @@ if REVENGE then
 	patch("shared/Config/Monetization.luau", '{ Id = 0, Price = 19, Rarities', '{ Id = 9919, Price = 19, Rarities')
 	setFeature("RobuxShop", true)
 end
+if ACHAT then
+	patch("shared/Config/Monetization.luau", "BaseShield72h = 0", "BaseShield72h = 9103")
+	setFeature("RobuxShop", true)
+	setFeature("BaseShieldShop", true)
+	-- Ce que le reçu demande au profil en plus du faux DataService d'a32 : sauvegarde confirmée tout de suite.
+	patch("stub/DataService", "function DataService._load(", [==[
+function DataService.SaveAsync(player, isSaved)
+	return DataService.Save(player) and isSaved(DataService.saves[#DataService.saves].snapshot) == true
+end
+function DataService.GetDataSuffix() return "" end
+function DataService._load(]==])
+end
 local MUTANTS = {
 	prises = { PVP, "if victim then shieldLeft(plot) else 0", "0" },
 	reste = { PVP, "elseif shieldLeft(shop.Plot) > 0 then", "elseif false then" },
 	sortie = { "shared/ShopGlassExit.luau", "return ShopGlassExit.On() and not ShopGlassExit.Locked(plot, now)", "return ShopGlassExit.On() and not ShopGlassExit.Locked(plot, now) and ((plot:GetAttribute(\"BaseShieldUntil\") :: any) or 0) <= now" },
+	casseur = { PVP, "shop.BrokenBy ~= player.UserId", "true" },
+	autrui = { PVP, "or shop.BrokenBy ~= player.UserId then", "then" },
+	dedans = { PVP, "\t\t\tshop.Breaker = nil\n\t\t\tlog(", "\t\t\tshop.Breaker, shop.BrokenBy = nil, nil\n\t\t\tlog(" },
+	surprise = { "server/Services/BaseShieldService.luau", "return warnedFor(thief,", "return true or warnedFor(thief," },
 	accroche = { PVP, "\n\temitEnded(theft, \"Stolen\", \"Deposited\")", "\n\tif PvPService.AfterSteal == nil then emitEnded(theft, \"Stolen\", \"Deposited\") end" },
 }
 if MUTANT then
@@ -82,8 +99,16 @@ function U.TakeFloorItem(owner, uid) FLOOR[uid] = nil return true end
 function U.IsFloorHeld(owner, uid) local f = of(owner, uid) return f ~= nil and f.Held == true end
 return U
 ]==]
+if ACHAT then
+	-- Voisins de MonetizationService sans rôle ici : toute fonction demandée existe et ne fait rien.
+	SOURCES["stub/Muet"] = "return setmetatable({ Priority = 100 }, { __index = function() return function() return nil end end })"
+	moduleScript(SERVICES, "ShopService", "stub/Muet")
+	moduleScript(SERVICES, "TrainingService", "stub/Muet")
+	SOURCES["stub/UnboxService"] = string.gsub(SOURCES["stub/UnboxService"], "return U%s*$", "U.Priority = 100 return setmetatable(U, { __index = function() return function() return nil end end })")
+	SOURCES["stub/ToolService"] = string.gsub(SOURCES["stub/ToolService"], "return ToolService%s*$", "ToolService.Priority = 100 return setmetatable(ToolService, { __index = function() return function() return nil end end })")
+end
 for _, name in { "TelemetryService", "TutorialService", "AdminService", "MonetizationService", "UnboxService" } do
-	moduleScript(SERVICES, name, `stub/{name}`)
+	moduleScript(SERVICES, name, if name == "MonetizationService" and ACHAT then "server/Services/MonetizationService.luau" else `stub/{name}`)
 end
 for _, name in { "SkillTreeService", "GlassThrowService", "LockTrapService", "BaseShieldService", "RevengeService" } do
 	moduleScript(SERVICES, name, `server/Services/{name}.luau`)
@@ -92,10 +117,16 @@ moduleScript(CONTROLLERS, "ShopGlassExitController", "client/Controllers/ShopGla
 -- Faux Roblox d'a32 complété : fenêtres d'achat (RevengeService s'y abonne), groupes de collision (GlassThrowService).
 do
 	local base = games.server
-	local market = { PromptProductPurchaseFinished = newSignal(), PromptProductPurchase = function() end }
+	MARKET = {
+		PromptProductPurchaseFinished = newSignal(),
+		PromptGamePassPurchaseFinished = newSignal(),
+		PromptProductPurchase = function() end,
+		UserOwnsGamePassAsync = function() return false end,
+		GetProductInfoAsync = function() return { PriceInRobux = 0 } end,
+	}
 	games.server = setmetatable({
 		GetService = function(_, name)
-			return if name == "MarketplaceService" then market else base:GetService(name)
+			return if name == "MarketplaceService" then MARKET else base:GetService(name)
 		end,
 	}, { __index = base })
 end
@@ -196,13 +227,46 @@ local function walkOut(player)
 	return passable
 end
 
-if OFF then
+if ACHAT then
+	section("achat reçu pendant son propre braquage, vraies portes, vrai reçu")
+	local bobData = STORE[bob.UserId]
+	bobData.Purchases, bobData.Monetization = {}, { Passes = {} }
+	local plotB = shopOf(bob)
+	open(eve) -- la porte de Bob, cassée par Eve pendant qu'il braque Ada
+	WindowService.Rebuild(id)
+	check(breakDoor(eve, plotB, 400), "(porte de Bob cassée par Eve)")
+	open(bob)
+	moveTo(bob, S.center)
+	local function receipt(purchaseId)
+		local decision
+		taskLib.spawn(function()
+			decision = MARKET.ProcessReceipt({ PlayerId = bob.UserId, ProductId = 9103, PurchaseId = purchaseId, CurrencySpent = 199 })
+		end)
+		advance(1)
+		return if type(decision) == "table" then decision.Name else string.match(tostring(decision), "[^%.]+$")
+	end
+	check(receipt("R1") == "PurchaseGranted" and Shield.TimeLeft(bob) > 259190 and Shield.TimeLeft(bob) <= 259200, "reçu accepté : 72 h")
+	check(plotB:GetAttribute("BaseShieldUntil") == bobData.BaseShieldUntil and not WindowService.IsBroken(windowIdOf(plotB)), "sa boutique est protégée, sa porte refaite")
+	check(WindowService.IsBroken(id) and isInside(bob), "la porte d'Ada reste cassée, Bob dedans")
+	check(not breakDoor(eve, plotB, 60), "Eve ne casse plus la porte de Bob")
+	check(not take(bob, 1) and Shield.IsShielded(bob) and #notifies(bob, "Stealing here will end YOUR shield! Grab again to do it.") == 1, "première prise : retenue, averti, 72 h gardées")
+	check(receipt("R1") == "PurchaseGranted" and Shield.TimeLeft(bob) <= 259200, "reçu rejoué pendant le braquage : rien de plus")
+	check(take(bob, 1) and bobData.BaseShieldUntil == nil and plotB:GetAttribute("BaseShieldUntil") == nil, "deuxième prise : acceptée, bouclier tombé")
+	check(#notifies(bob, "You broke a player's door: your shield is gone!") == 1, "Bob prévenu")
+	runHome(bob, plot)
+	check(adaData.Items["v-soda"] == nil and bobData.Items["v-soda"] ~= nil, "le vol va au bout")
+	check(receipt("R1") == "PurchaseGranted" and not Shield.IsShielded(bob), "reçu rejoué après la chute : bouclier pas rendu")
+	check(breakDoor(eve, plotB, 400), "la porte de Bob se casse de nouveau")
+elseif OFF then
 	section("coupé : l'attribut seul ne protège rien, prises et intrus comme avant")
-	check(Shield.GrantFor(ada, 600) == false and plot:GetAttribute("BaseShieldUntil") == nil, "aucun bouclier posé")
+	check(Shield.GrantFor(ada, 600) == true and plot:GetAttribute("BaseShieldUntil") == nil and #notifies(ada, "hield") == 0, "temps payé écrit, aucun bouclier posé ni annoncé")
 	open(eve)
+	Shield.GrantFor(eve, 600)
+	local eveUntil = STORE[eve.UserId].BaseShieldUntil
 	plot:SetAttribute("BaseShieldUntil", Workspace:GetServerTimeNow() + 600) -- interrupteur coupé en route : attribut resté
 	FLOOR["f-1"] = { Owner = ada, Position = P(5, 0, 0) }
-	check(take(eve, 1), "présentoir : pris")
+	check(take(eve, 1), "présentoir : pris du premier coup, même par une casseuse qui a du temps payé")
+	check(STORE[eve.UserId].BaseShieldUntil == eveUntil, "son temps payé reste")
 	check(takeFloor(bob, "f-1"), "sol : pris")
 	check(#notifies(eve, "shield") == 0 and #notifies(bob, "shield") == 0, "aucun message de bouclier")
 	WindowService.Rebuild(id)
@@ -348,6 +412,70 @@ else
 	Shield.GrantFor(ada, 600)
 	advance(0.3)
 	check(PvPService.KickOut(plot, dan, "banc") == true and not isInside(dan), "Dan sorti devant la porte")
+
+	local WARNING = "Stealing here will end YOUR shield! Grab again to do it."
+	local DROPPED = "You broke a player's door: your shield is gone!"
+	local bobData = STORE[bob.UserId]
+	local function reset() -- Bob mort (son objet rentre), sans bouclier ; interdiction de 60 s passée ; porte d'Ada refaite
+		kill(bob)
+		advance(1)
+		spawnCharacter(bob, HUB_CENTER)
+		defaultGroups()
+		Shield.Handle(bob, "/shield reset")
+		advance(61)
+		WindowService.Rebuild(id)
+		advance(1)
+	end
+	Shield.Handle(ada, "/shield reset")
+	adaData.BaseShieldTrial = true
+	FLOOR["f-1"].Held = false
+	reset()
+
+	section("9. bouclier reçu en plein braquage : la première prise est retenue, la suivante le fait tomber")
+	open(bob)
+	Shield.GrantFor(bob, 259200)
+	check(not take(bob, 4) and Shield.TimeLeft(bob) > 259190, "première prise refusée, 72 h gardées")
+	check(#notifies(bob, WARNING) == 1 and #notifies(bob, DROPPED) == 0, "Bob averti")
+	check(take(bob, 4), "deuxième prise : acceptée")
+	check(bobData.BaseShieldUntil == nil and shopOf(bob):GetAttribute("BaseShieldUntil") == nil, "bouclier tombé, profil et parcelle propres")
+	check(#notifies(bob, DROPPED) == 1 and #notifies(bob, WARNING) == 1, "même message que pour la porte")
+	reset()
+
+	section("10. pareil : porte refaite avec lui dedans, objet au sol, bouclier reçu pendant le maintien")
+	open(bob)
+	moveTo(bob, S.center)
+	advance(0.3)
+	WindowService.Rebuild(id)
+	advance(0.3)
+	check(not WindowService.IsBroken(id) and plot:GetAttribute("StealOpen") ~= nil, "(porte refaite, Bob dedans peut encore voler)")
+	Shield.GrantFor(bob, 3600)
+	check(not takeFloor(bob, "f-1") and Shield.IsShielded(bob), "au sol : première prise refusée")
+	check(takeFloor(bob, "f-1") and not Shield.IsShielded(bob), "au sol : la suivante compte, bouclier tombé")
+	reset()
+	FLOOR["f-1"] = { Owner = ada, Position = P(5, 0, 0) }
+	open(bob)
+	standBy(bob, plot, 5)
+	fireAs(bob, "StealItem", index, 5, "Begin")
+	advance(0.5)
+	Shield.GrantFor(bob, 3600)
+	advance(0.5)
+	fireAs(bob, "StealItem", index, 5, "End")
+	flush()
+	check(not CarryService.IsCarrying(bob) and Shield.IsShielded(bob) and #notifies(bob, WARNING) == 3, "maintien commencé avant le bouclier : retenu et averti")
+	reset()
+
+	section("11. gardé : porte cassée par un autre, bot ou objet déjà pris")
+	open(dan)
+	moveTo(dan, S.outside)
+	Shield.GrantFor(bob, 3600)
+	check(take(bob, 5) and Shield.IsShielded(bob) and #notifies(bob, WARNING) == 3, "porte de Dan : pris du premier coup, bouclier gardé")
+	reset()
+	open(bob)
+	check(take(bob, 5), "(pris sans bouclier)")
+	moveTo(bob, S.outside)
+	Shield.GrantFor(bob, 3600)
+	runHome(bob, plot)
+	check(adaData.Items["v-banana"] == nil and Shield.IsShielded(bob), "bouclier reçu pendant la fuite : gardé, le vol va au bout")
 end
 
 section("sortie")

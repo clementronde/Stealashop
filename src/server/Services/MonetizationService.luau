@@ -2771,8 +2771,14 @@ end
 
 -- L-981 (Cantin 22/12 ; Features.BaseShieldShop) : bouclier de base (Product.ShieldSeconds), même chemin que Lock10. Le temps
 -- s'écrit dans le profil (BaseShieldService.GrantFor, sans sauvegarde à lui) dans la même exécution que le PurchaseId : ils
--- partent dans la même sauvegarde. Bouclier coupé ou service absent : reçu laissé à Roblox. Pas besoin de boutique.
+-- partent dans la même sauvegarde. Un achat payé est toujours livré, vente ou bouclier coupés compris (deliverable) : les
+-- interrupteurs ne décident que de la carte, de la fenêtre d'achat (Ready) et de l'effet. Service absent : reçu laissé à Roblox.
 MonetizationService.BaseShield = {}
+
+-- Le reçu ou le don à refaire de ce produit se livre-t-il ? Tous : produit en vente (Ready) ; bouclier : dès que son Id existe.
+function MonetizationService.BaseShield.deliverable(product: Product): boolean
+	return product.Ready or (product.ShieldSeconds ~= nil and product.Id ~= 0)
+end
 
 function MonetizationService.BaseShield.problem(product: Product): string?
 	if finite(product.ShieldSeconds) <= 0 then
@@ -2782,7 +2788,7 @@ function MonetizationService.BaseShield.problem(product: Product): string?
 	if shield == nil or type(shield.GrantFor) ~= "function" then
 		return "BaseShieldService absent"
 	end
-	return if shield.IsOn() then nil else "bouclier de base coupé dans ce jeu (Features.BaseShield)"
+	return nil
 end
 
 function MonetizationService.BaseShield.grant(player: Player, product: Product): string
@@ -3717,7 +3723,7 @@ local function handleReceipt(receipt: { [string]: any }): Enum.ProductPurchaseDe
 		warn(`[MonetizationService] reçu {purchaseId} : produit {productId} absent de Config/Monetization, pas traité`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	if not sale.product.Ready then
+	if not MonetizationService.BaseShield.deliverable(sale.product) then
 		warn(`[MonetizationService] reçu {purchaseId} : {sale.product.Key} pas encore codé, pas traité`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
@@ -3774,7 +3780,7 @@ local function retryPending(player: Player, onLoad: boolean)
 			continue
 		end
 		local sale = if type(entry.ProductId) == "number" then salesById[entry.ProductId] else nil
-		if sale == nil or not sale.product.Ready then
+		if sale == nil or not MonetizationService.BaseShield.deliverable(sale.product) then
 			log(`{player.Name} : don à refaire {key} (reçu {purchaseId}) : produit pas vendu sur ce serveur, gardé pour plus tard`)
 			continue
 		end

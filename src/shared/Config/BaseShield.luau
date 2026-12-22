@@ -26,8 +26,12 @@ local BaseShield = {
 		{ Key = "BaseShield72h", Seconds = 259200, Price = 199 },
 	} :: { Offer },
 	-- Le premier coup du propriétaire sur la porte d'un autre joueur est retenu et l'avertit ; WarnGap s sans frapper cette
-	-- porte : il est averti de nouveau.
+	-- porte : il est averti de nouveau. Pareil pour sa première prise dans une boutique dont il a cassé la porte.
 	WarnGap = 30,
+	-- Sur le Player, en plus de UntilAttribute : ce dont il est averti (WindowId d'une porte) et jusqu'à quelle heure du serveur.
+	-- Shared/RefusedHit y lit que son premier coup sera retenu.
+	WarnedAttribute = "BaseShieldWarned",
+	WarnedUntilAttribute = "BaseShieldWarnedUntil",
 	-- Au plus un message de refus par joueur toutes les NoticeInterval s.
 	NoticeInterval = 3,
 	PanelText = "SHIELDED %s", -- panneau de la boutique ; %s : temps restant (FormatTime)
@@ -38,6 +42,7 @@ local BaseShield = {
 		EndedAway = "Your shield ended while you were away: other players can rob your shop again!",
 		Refused = "This shop has a shield! It ends in %s.",
 		Warning = "Breaking this door will end YOUR shield! Hit again to do it.",
+		StealWarning = "Stealing here will end YOUR shield! Grab again to do it.",
 		Dropped = "You broke a player's door: your shield is gone!",
 	},
 }
@@ -73,7 +78,7 @@ local function switchedOff(): boolean
 	return live ~= false and live.On("BaseShield") ~= true
 end
 
--- Secondes de bouclier restantes sur la parcelle `plot` à l'heure serveur `now` ; 0 = aucun, ou interrupteur coupé en route.
+-- Secondes de bouclier restantes sur la parcelle `plot` (ou sur le Player de son propriétaire) à l'heure serveur `now` ; 0 = aucun, ou interrupteur coupé en route.
 function BaseShield.Left(plot: Instance, now: number): number
 	local untilAt = plot:GetAttribute(BaseShield.UntilAttribute)
 	return if type(untilAt) == "number" and untilAt > now and not switchedOff() then untilAt - now else 0

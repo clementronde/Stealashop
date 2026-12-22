@@ -6,9 +6,9 @@
 #   on      bouclier et vente allumés : reçu rejoué, deux achats à la suite, erreur avant et après l'écriture du temps, départ
 #           avant la confirmation, serveur perdu, autre serveur, bouclier coupé en route ;
 #   id0     vente allumée, Ids à 0 : ni carte ni achat ;
-#   off     vente coupée, produits créés : ni carte ni achat, rien d'écrit ;
-#   coupe   bouclier coupé, vente allumée, produits créés : pareil ;
-#   depot   le dépôt tel quel, jeu PROD : pareil ;
+#   off     vente coupée, produits créés : ni carte ni fenêtre d'achat, mais un reçu payé et une dette sont livrés, une fois ;
+#   coupe   bouclier coupé, vente allumée, produits créés : pareil, temps écrit sans effet ni message ;
+#   depot   le dépôt tel quel, jeu PROD : ni carte ni achat, rien d'écrit ;
 #   mut-*   la passe visée avec une ligne du vrai code cassée : au moins un échec attendu.
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
@@ -70,7 +70,9 @@ prepare() { # prepare <copie> <passe> <mutant>
 		deuxfois) subst "$B" '\tif not ok then\r?\n\t\twarn\(`\[BaseShieldService\] \{player\.Name\} : bouclier écrit' $'\tif not ok then\n\t\terror(err)\n\t\twarn(`[BaseShieldService] {player.Name} : bouclier écrit' ;;
 		sauvetot) subst "$B" '\textend\(player, data, duration, MESSAGES\.Added\)' $'\textend(player, data, duration, MESSAGES.Added)\n\tDataService.Save(player)' ;;
 		perdu) subst "$S" 'if ok ~= true then\r?\n\t\terror\(`BaseShieldService' $'if false then\n\t\terror(`BaseShieldService' ;;
-		coupure) subst "$S" 'return if shield\.IsOn\(\) then nil else' 'return if true then nil else' ;;
+		recu) subst "$S" 'if not MonetizationService\.BaseShield\.deliverable\(sale\.product\) then' 'if not sale.product.Ready then' ;;
+		dette) subst "$S" 'or not MonetizationService\.BaseShield\.deliverable\(sale\.product\) then' 'or not sale.product.Ready then' ;;
+		coupure) subst "$B" '\tlocal duration = finite\(seconds\)' $'\tif not BaseShieldService.IsOn() then\n\t\treturn false, "coupé"\n\tend\n\tlocal duration = finite(seconds)' ;;
 		duree) subst "$S" 'GrantFor\(player, product\.ShieldSeconds :: number\)' 'GrantFor(player, 3600)' ;;
 		ecrase) subst "$B" 'math\.max\(serverNow\(\), finite\(data\.BaseShieldUntil\) or 0\) \+ seconds' 'serverNow() + seconds' ;;
 		soon) subst "$M" 'if product\.ShieldSeconds ~= nil and product\.Id == 0 then' 'if false then' ;;
@@ -80,13 +82,15 @@ prepare() { # prepare <copie> <passe> <mutant>
 	esac
 }
 FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/BaseShieldService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
-for NAME in ${*:-on id0 off coupe depot mut-deuxfois mut-sauvetot mut-perdu mut-coupure mut-duree mut-ecrase mut-soon mut-vente mut-sanslui}; do
+for NAME in ${*:-on id0 off coupe depot mut-deuxfois mut-sauvetot mut-perdu mut-recu mut-dette mut-coupure mut-duree mut-ecrase mut-soon mut-vente mut-sanslui}; do
 	MUT=""
 	PASS="$NAME"
 	case "$NAME" in
 		mut-soon) MUT=soon; PASS=id0 ;;
 		mut-vente) MUT=vente; PASS=off ;;
 		mut-sanslui) MUT=sanslui; PASS=coupe ;;
+		mut-recu | mut-dette) MUT="${NAME#mut-}"; PASS=off ;;
+		mut-coupure) MUT=coupure; PASS=coupe ;;
 		mut-*) MUT="${NAME#mut-}"; PASS=on ;;
 	esac
 	COPY="$TMP/src-$NAME"
