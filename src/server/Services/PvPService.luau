@@ -240,6 +240,15 @@ local Items = require(Shared.Config.Items)
 local Formulas = require(Shared.Config.Formulas) -- a502 : revenu de l'objet déposé (ItemSecured)
 local Mutations = require(Shared.Config.Mutations)
 local PvP = require(Shared.Config.PvP)
+-- L-981 (Features.BaseShield) : bouclier de base, lu sur la parcelle (BaseShieldService pose l'attribut). Protégé : module
+-- absent (faux arbre d'un banc) = aucun bouclier, comme avant.
+local BaseShield: any = (function(): any
+	local module = Shared.Config:FindFirstChild("BaseShield")
+	local ok, result = pcall(function(): any
+		return if module ~= nil and module:IsA("ModuleScript") then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local ShopGrowth = require(Shared.Config.ShopGrowth) -- a280 : places du 2e étage (Floor_2)
 local Find = require(Shared.Contract.Find)
 local Format = require(Shared.Format)
@@ -687,6 +696,11 @@ local HugeItems: any = (function(): any
 	end)
 	return if ok and type(module) == "table" and type(module.GrabDistance) == "function" then module else nil
 end)()
+
+-- L-981 : secondes de bouclier restantes sur la boutique `plot`, 0 sans bouclier.
+local function shieldLeft(plot: Model): number
+	return if BaseShield ~= nil then BaseShield.Left(plot, Workspace:GetServerTimeNow()) else 0
+end
 
 -- Dans l'emprise au sol de la pièce (sa hauteur n'est pas lue) : la DepositZone « couvre tout le sol
 -- intérieur » (relevé Studio), sa hauteur exacte ne compte pas ; le volume Bounds dit qu'on est dedans.
@@ -1293,6 +1307,9 @@ local function sealedStep()
 		end
 		if next(inside) == nil then
 			closeShop(shop, "plus aucun intrus dedans après la reconstruction")
+		elseif shieldLeft(shop.Plot) > 0 then
+			-- L-981 : ils sortent à pied par la vitre, sans pouvoir attendre dedans la fin du bouclier pour voler.
+			closeShop(shop, "boutique sous bouclier")
 		elseif not glassExitWalks(shop.Plot) and next(keptOnly(inside, shop.Plot)) == nil then
 			closeShop(shop, "vitre verrouillée après la reconstruction")
 		end
@@ -1892,6 +1909,12 @@ local function shopRefusal(player: Player, plot: Model): (string?, string?, stri
 	end
 	if victim == player then
 		return "sa propre boutique", nil, nil
+	end
+	-- L-981 : aucune prise, au présentoir ni au sol, quelle que soit l'ouverture (porte cassée, intrus resté dedans, mini-jeu
+	-- du verrou). Un vol déjà parti ne repasse pas ici : il continue.
+	local shield = if victim then shieldLeft(plot) else 0
+	if shield > 0 then
+		return "boutique sous bouclier (L-981)", "BaseShield", string.format(BaseShield.Messages.Refused, BaseShield.FormatTime(shield))
 	end
 	local shop = shops[plot]
 	if shop == nil or shop.Victim ~= victim then

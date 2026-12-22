@@ -1,7 +1,7 @@
 --!strict
 -- Bouclier de base (L-981, Cantin 22/12 ; Features.BaseShield / BaseShieldDev, achats sous Features.BaseShieldShop /
--- BaseShieldShopDev). Lu par BaseShieldService (règles, profil), PvPController (panneau de la boutique), Shared/RefusedHit
--- (coup refusé sans impact) et le futur dôme de Clément.
+-- BaseShieldShopDev). Lu par BaseShieldService (règles, profil), PvPService (prises refusées), Config/Monetization (offres),
+-- PvPController (panneau de la boutique), Shared/RefusedHit (coup refusé sans impact) et le futur dôme de Clément.
 --
 -- Différent du verrou (Config/SkillTree.Lock, attribut LockedUntil), qui ne change pas. Temps en heures réelles : la fin
 -- est une date (heure du serveur, secondes Unix) ; elle passe aussi quand le propriétaire est déconnecté.
@@ -60,10 +60,23 @@ function BaseShield.FormatTime(seconds: number): string
 	return `{left}s`
 end
 
--- Secondes de bouclier restantes sur la parcelle `plot` à l'heure serveur `now` ; 0 = aucun.
+-- Interrupteur lu à l'usage (Shared/LiveFeatures lit Config/Features : pas de require au chargement d'un Config) ; absent (faux
+-- arbre d'un banc) : l'attribut seul, posé seulement interrupteur allumé, fait foi.
+local live: any = nil
+local function switchedOff(): boolean
+	if live == nil then
+		local ok, module = pcall(function(): any
+			return (require :: any)((script.Parent :: any).Parent.LiveFeatures)
+		end)
+		live = if ok and type(module) == "table" then module else false
+	end
+	return live ~= false and live.On("BaseShield") ~= true
+end
+
+-- Secondes de bouclier restantes sur la parcelle `plot` à l'heure serveur `now` ; 0 = aucun, ou interrupteur coupé en route.
 function BaseShield.Left(plot: Instance, now: number): number
 	local untilAt = plot:GetAttribute(BaseShield.UntilAttribute)
-	return if type(untilAt) == "number" and untilAt > now then untilAt - now else 0
+	return if type(untilAt) == "number" and untilAt > now and not switchedOff() then untilAt - now else 0
 end
 
 return DeepFreeze(BaseShield)

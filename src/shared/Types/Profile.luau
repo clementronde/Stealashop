@@ -447,6 +447,10 @@ export type Data = {
 	-- sa protection de débutant, qui tombe alors pour de bon. Champ facultatif, sans changement de version, absent du gabarit ;
 	-- rien n'est écrit interrupteur coupé ni une fois ses 15 minutes passées.
 	BrokePlayerDoor: boolean?,
+	-- L-981 (Features.BaseShield, BaseShieldService) : bouclier de base. Deux champs facultatifs, sans changement de version,
+	-- absents du gabarit ; rien n'est lu ni écrit interrupteur coupé.
+	BaseShieldUntil: number?, -- fin du bouclier (secondes Unix, heure du serveur) ; absent = aucun ; gardé par un RESET (payé)
+	BaseShieldTrial: boolean?, -- true : essai offert déjà donné (une seule fois), écrit en même temps que la fin
 	-- Clément 14/12 (Features.ShopLikes, ShopLikeService, Config/ShopLikes) : deux champs facultatifs, sans changement de version,
 	-- absents du gabarit (un profil d'avant se charge tel quel ; rien n'est écrit interrupteur coupé ni avant le premier like) :
 	ShopLikes: number?, -- likes reçus par la boutique de ce joueur (entier ≥ 0) ; absent = 0

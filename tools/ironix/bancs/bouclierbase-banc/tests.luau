@@ -34,7 +34,7 @@ local MUTANTS = {
 	tuto = { SHIELD, " or TutorialService.IsActive(victim)", "" },
 	debutant = { SHIELD, "PvPService.IsBeginnerProtected(victim) or ", "" },
 	rendu = { SHIELD, 'result ~= "Stolen" or ', "" },
-	ajout = { SHIELD, "math.max(now, finite(data.BaseShieldUntil) or 0) + seconds", "now + seconds" },
+	ajout = { SHIELD, "math.max(serverNow(), finite(data.BaseShieldUntil) or 0) + seconds", "serverNow() + seconds" },
 	porte = { SHIELD, "if left > 0 then\n\t\tif now", "if false then\n\t\tif now" },
 	avertir = { SHIELD, "if not known then", "if false then" },
 	chute = { SHIELD, "or not BaseShieldService.IsShielded(breaker) then", "or true then" },

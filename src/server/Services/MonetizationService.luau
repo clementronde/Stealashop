@@ -2769,6 +2769,30 @@ function MonetizationService.OfflineDouble.grant(player: Player): string
 	return `{Format.money(paid)} de gains hors ligne versés`
 end
 
+-- L-981 (Cantin 22/12 ; Features.BaseShieldShop) : bouclier de base (Product.ShieldSeconds), même chemin que Lock10. Le temps
+-- s'écrit dans le profil (BaseShieldService.GrantFor, sans sauvegarde à lui) dans la même exécution que le PurchaseId : ils
+-- partent dans la même sauvegarde. Bouclier coupé ou service absent : reçu laissé à Roblox. Pas besoin de boutique.
+MonetizationService.BaseShield = {}
+
+function MonetizationService.BaseShield.problem(product: Product): string?
+	if finite(product.ShieldSeconds) <= 0 then
+		return `{product.Key} mal réglé (ShieldSeconds)`
+	end
+	local shield = MonetizationService.VIP.service("BaseShieldService")
+	if shield == nil or type(shield.GrantFor) ~= "function" then
+		return "BaseShieldService absent"
+	end
+	return if shield.IsOn() then nil else "bouclier de base coupé dans ce jeu (Features.BaseShield)"
+end
+
+function MonetizationService.BaseShield.grant(player: Player, product: Product): string
+	local ok, detail = MonetizationService.VIP.service("BaseShieldService").GrantFor(player, product.ShieldSeconds :: number)
+	if ok ~= true then
+		error(`BaseShieldService.GrantFor refusé ({tostring(detail)})`)
+	end
+	return `bouclier de base prolongé de {product.ShieldSeconds} s`
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
@@ -2846,6 +2870,8 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 		return MonetizationService.X2.problem(data, sale.product) -- 14/12 (L-886) : ×2 Cash, ×2 Speed
 	elseif sale.product.LockMinutes ~= nil then
 		return MonetizationService.Lock10.problem(player, sale.product) -- 14/12 (L-901) : Lock 10 min
+	elseif sale.product.ShieldSeconds ~= nil then
+		return MonetizationService.BaseShield.problem(sale.product) -- L-981 : bouclier de base
 	elseif sale.product.Server ~= nil then
 		return MonetizationService.ServerBoost.problem(sale.product) -- L-950 : Server Cash, Server Speed
 	elseif sale.product.Minutes == nil then
@@ -3393,6 +3419,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 		return MonetizationService.X2.grant(player, data, sale.product) -- 14/12 (L-886) : ×2 Cash, ×2 Speed
 	elseif sale.product.LockMinutes ~= nil then
 		return MonetizationService.Lock10.grant(player, sale.product) -- 14/12 (L-901) : Lock 10 min
+	elseif sale.product.ShieldSeconds ~= nil then
+		return MonetizationService.BaseShield.grant(player, sale.product) -- L-981 : bouclier de base
 	elseif sale.product.Server ~= nil then
 		return MonetizationService.ServerBoost.grant(player, sale.product) -- L-950 : Server Cash, Server Speed
 	end

@@ -10,8 +10,8 @@
 --     vrai joueur, objet déposé) après sa protection débutant et son tuto. Le drapeau et la fin s'écrivent ensemble, sans yield :
 --     jamais l'un sans l'autre dans une sauvegarde. Bouclier déjà actif : essai gardé pour un vol suivant.
 --   - Achat (GrantFor) : la durée s'ajoute à la fin en cours.
---   - Activation : porte cassée refaite, comme SkillTreeService.LockFor ; les intrus sont sortis par PvPService. Un vol déjà
---     parti avec l'objet continue.
+--   - Activation : porte cassée refaite, comme SkillTreeService.LockFor. Ceux qui sont dedans ne peuvent plus rien prendre et
+--     sortent à pied par la vitre (Shared/ShopGlassExit), verrou en plus : par ses règles à lui. Un vol déjà parti continue.
 --   - Le bouclier tombe si son propriétaire casse la porte d'un autre joueur (pas celle du bot). Son premier coup sur cette
 --     porte est retenu et l'avertit (WarnGap) : personne ne perd son bouclier sans avoir été prévenu.
 --   - La parcelle porte l'heure de fin (Config/BaseShield.UntilAttribute) ; retirée à la fin et au départ du joueur.
@@ -22,7 +22,8 @@
 --   BaseShieldService.IsOn() -> boolean
 --   BaseShieldService.TimeLeft(player) -> number        secondes restantes, 0 sans bouclier
 --   BaseShieldService.IsShielded(player) -> boolean
---   BaseShieldService.GrantFor(player, seconds) -> (boolean, string?)   reçu d'achat, sans yield ; false : rien n'est changé
+--   BaseShieldService.GrantFor(player, seconds) -> (boolean, string?)   reçu d'achat, sans yield ; false : rien n'est changé ;
+--       true : le temps est écrit (jamais d'erreur après). L'appelant sauvegarde : le reçu et le temps partent ensemble.
 --   BaseShieldService.TestAllowed() -> boolean          Studio (place DEV ou non publiée) ou jeu DEV ; jamais en PROD, TEST ni LAB
 --   BaseShieldService.Handle(player, text) -> (boolean, string)     commande de chat d'un admin, sur lui-même, là où TestAllowed :
 --       /shield trial (l'essai, comme après un vol ; tuto et protection débutant ignorés), /shield reset (plus de bouclier, essai
@@ -140,7 +141,7 @@ local function refresh(player: Player)
 	if plot == nil then
 		return -- pas encore de parcelle : OnPlotAssigned
 	end
-	-- L'attribut d'abord : PvPService sort les intrus en voyant la porte refaite d'une boutique sous bouclier.
+	-- L'attribut d'abord : à la porte refaite, PvPService voit déjà le bouclier.
 	plot:SetAttribute(BaseShield.UntilAttribute, endAt)
 	local windowId = WindowService.GetWindowId(plot)
 	if windowId and WindowService.IsBroken(windowId) then
@@ -148,10 +149,17 @@ local function refresh(player: Player)
 	end
 end
 
-local function extend(player: Player, data: any, seconds: number)
-	local now = serverNow()
-	data.BaseShieldUntil = math.max(now, finite(data.BaseShieldUntil) or 0) + seconds
-	refresh(player)
+-- Ajoute `seconds` à la fin en cours et le dit (`text` : %s = temps restant). Une fois le temps écrit, une erreur ne remonte
+-- plus : un achat serait refait (PendingGrants) et donné deux fois. Sans yield.
+local function extend(player: Player, data: any, seconds: number, text: string)
+	data.BaseShieldUntil = math.max(serverNow(), finite(data.BaseShieldUntil) or 0) + seconds
+	local ok, err = pcall(function()
+		refresh(player)
+		notify(player, string.format(text, BaseShield.FormatTime(BaseShieldService.TimeLeft(player))), "Success")
+	end)
+	if not ok then
+		warn(`[BaseShieldService] {player.Name} : bouclier écrit, mais {err}`)
+	end
 end
 
 function BaseShieldService.GrantFor(player: Player, seconds: number): (boolean, string?)
@@ -166,9 +174,7 @@ function BaseShieldService.GrantFor(player: Player, seconds: number): (boolean, 
 	if data == nil then
 		return false, "profile not loaded"
 	end
-	extend(player, data, duration)
-	notify(player, string.format(MESSAGES.Added, BaseShield.FormatTime(BaseShieldService.TimeLeft(player))), "Success")
-	DataService.Save(player)
+	extend(player, data, duration, MESSAGES.Added)
 	return true, nil
 end
 
@@ -179,8 +185,7 @@ local function giveTrial(player: Player): boolean
 		return false
 	end
 	data.BaseShieldTrial = true
-	extend(player, data, BaseShield.TrialSeconds)
-	notify(player, string.format(MESSAGES.Trial, BaseShield.FormatTime(BaseShield.TrialSeconds)), "Success")
+	extend(player, data, BaseShield.TrialSeconds, MESSAGES.Trial)
 	DataService.Save(player)
 	return true
 end
@@ -280,6 +285,7 @@ function BaseShieldService.Handle(player: Player, text: string): (boolean, strin
 		return false, "Usage: /shield trial, /shield reset or /shield <seconds>."
 	end
 	local ok, why = BaseShieldService.GrantFor(player, seconds)
+	DataService.Save(player)
 	return ok, if ok then `Shield +{BaseShield.FormatTime(seconds)}.` else `Not added ({why}).`
 end
 
