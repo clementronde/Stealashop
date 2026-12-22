@@ -27,6 +27,9 @@
 | **Sondages admin** | `AdminPollsTab` : éteint · `AdminTitlesTab` : allumé | Réserve du 17/12 ; les titres sortent seuls | `UI_Poll` | L-913 |
 | **Sifflotement du vigile**, le son | `GuardWhistleSound` : éteint | — | L'oui de Clément après l'écoute des trois phrases | — |
 | **Pièges des magasins, zones 7 à 12** : caméra, rayon, dalle | `StoreHazards` : éteint | Cantin 18/12 | Zones 7 à 12, dossiers `Hazards` de Clément, accord sur la répartition et les V0 | banc `pieges-magasins` |
+| **Vitre sur les présentoirs**, 5 niveaux dans Upgrades | `DisplayGlass` : éteint | Cantin 21/12 | Branchements (`vitrepresentoir-banc/pose.patch`) après le bouclier ; valeurs à valider ; `WIN_Plot_DisplayGlass` et icône de Clément ; relecture et essai | banc `vitrepresentoir` |
+| **Plus gros objets**, du serveur et de tous les serveurs | `TopItems` : éteint | Cantin 21/12 | `UI_TopItems` et son bouton ; modèle d'effacement `User_{UserId}` au Creator Hub ; valeurs à valider | banc `topitems2212` |
+| **Onglet des mises à jour** | `UpdateLogTab` : éteint | Cantin 21/12 | `UI_UpdateLog` et son bouton ; textes à relire par Cantin | banc `topitems2212` |
 
 ## B. Codé, attend un essai ou un choix de Cantin
 
@@ -84,15 +87,14 @@
 |---|---|---|---|---|
 | **VOL ET VIGILES** | | | | |
 | **Home run, Smash** : le dernier voleur, ou un PNJ du dehors, frappé à la batte s'envole et finit en étoile (Team Rocket), son « Faaaah », puis le joueur est dans son magasin | rien, **aucun code avant l'animation** | Cantin 18/12 (PNJ) : « une modification purement esthétique, pour un côté drôle » ; 21/12, dernier mot : « tu vas rien coder du tout. Il y aura juste l'animation qui va se lancer, et après la personne va se retrouver dans son magasin. On voit une fois que Clément aura fait l'animation » | Animation de Clément, puis en reparler ; pour les PNJ : lesquels, et leur réapparition | L-982 |
-| **Vols plus difficiles** dans les prochaines zones | rien | Cantin 18/12 : « dans les prochaines zones, on va rajouter des mécaniques encore plus difficiles pour pouvoir voler dans le magasin : caméras, éventuellement lasers, petits mini-jeux dans le magasin (attendre le bon moment, des choses qui se déclenchent), des pièges… juste des idées générales pour plus tard » | Conception, visuels, code. Pièges et caméras existent côté joueur (section C) | — |
+| **Vols plus difficiles** dans les prochaines zones | en partie : pièges des magasins, section A | Cantin 18/12 : « dans les prochaines zones, on va rajouter des mécaniques encore plus difficiles pour pouvoir voler dans le magasin : caméras, éventuellement lasers, petits mini-jeux dans le magasin (attendre le bon moment, des choses qui se déclenchent), des pièges… juste des idées générales pour plus tard » | Conception, visuels, code. Pièges et caméras existent côté joueur (section C) | — |
 | **Difficulté des vigiles selon la zone** | rien | Cantin 14/12 : « réduire la difficulté des vigiles en fonction des zones […] zone 1, 2 […] je vais mieux te dire par la suite […] on reprendra ça quand j'aurai les crédits » | Les détails de Cantin | — |
 | **Ralentir un autre joueur** | rien | Cantin 18/12 : « on peut acheter un truc pour ralentir un joueur, genre sa vitesse ralentie, avec un prochain item ou gadget » | Forme, durée, parade, prix, règles PvP et zone safe ; voir le taser et le lasso des équipements | — |
 | **Modèle du crochetage** à revoir | rien | Cantin 21/12 | Clément | — |
 | **BOUTIQUE DU JOUEUR** | | | | |
-| **Vitre sur les présentoirs** : une boule de verre autour de l'objet, dans Upgrades, à casser avant de le prendre | rien | Cantin 21/12 | Modèle (Clément) ; règle, PV, prix | — |
 | **Personnaliser le socle « best item »** dehors | rien (`ShopLikes` : allumé) | Cantin 14/12, pour une prochaine mise à jour | Tout ; les likes à côté sont faits | L-906 |
 | **OFFRES ROBUX** | | | | |
-| **Bouclier de base** 10 h, 24 h, 72 h | rien | Cantin 21/12 | Prix et apparence (Clément) | L-981 |
+| **Bouclier de base** 1 h, 24 h, 72 h, en heures réelles, et 10 min offertes après le premier vol subi | `BaseShield` et `BaseShieldShop` : code en cours (22/12) | Cantin 21 et 22/12 | Fin du code et relecture ; durées et prix à valider ; dôme (Clément) ; produits à créer | L-981 |
 | **Lock 30 min** à 19 R$ et **casser la porte d'un coup** à 19 R$, selon l'endroit | rien | Cantin 14/12 : « je suis d'accord … ce sera pour le prochain [mise à jour], tu ne le fais pas maintenant, mais tu te le notes » | Produits hors vente au nom du groupe, code, relecture profonde | L-817 |
 | **Quick Grab** (prendre sans rester appuyé) et **vitrine cassée d'un coup** | rien | Clément 14/12 ; Cantin 14/12 : « pour le quick grab et vitre d'un coup, ça sera pour une prochaine mise à jour, tu la mets en réserve » | Achat permanent ou pour N coups, prix | L-905 |
 | **Rare Box de la roue** : montée de zone comme le fourgon, en plus lent | rien | V0 du 07/12 : la laisser comme elle est | Décision de Cantin | — |
@@ -104,7 +106,6 @@
 | **Alerte de la victime** (`UI_TheftAlert`) à refaire : entrée du voleur, puis prise d'un objet | rien | Cantin 21/12 : « lorsqu'on se fait braquer, qu'on rentre dans la vitrine et qu'une personne prend un objet, il faut changer l'UI parce que l'UI est dégueulasse » | Écran (Clément), puis `TheftAlertController` ; à lier à « WANTED » | — |
 | **Inventaire et barre du bas** plus simples | rien | Cantin 21/12 : pas assez intuitif | UI (Clément), code | — |
 | **Onglet « Mises à jour »**, anciennes comprises | rien | Cantin 21/12 | Écran (Clément), contenu (code) | — |
-| **Joueurs qui ont un gros objet**, sur le serveur et sur tous les serveurs | rien | Cantin 21/12 | Écran (Clément), code | — |
 | **Annonces admin et boosts de serveur** spectaculaires, qui restent visibles et donnent envie | rien | Cantin 21/12 : un x10, un x50 lock… | Clément | — |
 | **Mode lent** dans le HUD : marcher à la vitesse de la zone sûre, un second appui rend la vitesse | rien | Clément 13/12 : « à faire après cette mise à jour » | Bouton et icône (Clément) ; code, et la règle dans le couloir pendant une fuite | L-899 |
 | **Icônes des 9 badges** | rien | — | Clément, puis pose au Creator Hub | L-763 |

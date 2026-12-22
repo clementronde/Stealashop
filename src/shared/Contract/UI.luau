@@ -1814,6 +1814,56 @@ table.insert(UI.Screens, {
 		{ Path = "WheelButton.WheelAlert", Optional = true, Note = "pas de pastille pour le tour gratuit" },
 	} :: { Element },
 })
+
+-- Cantin 21/12 (Features.TopItems, Features.UpdateLogTab) : gros objets (TopItemsController) et mises à jour (UpdateLogController).
+table.insert(UI.Screens, {
+	Name = "UI_TopItems",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "CloseButton", Class = BUTTON },
+		{ Path = "Tabs.ServerTab", Class = BUTTON },
+		{ Path = "Tabs.ServerTab.Selected" },
+		{ Path = "Tabs.WorldTab", Class = BUTTON },
+		{ Path = "Tabs.WorldTab.Selected" },
+		{ Path = "List", Class = "ScrollingFrame" },
+		{ Path = "List.Template", Template = true },
+		{ Path = "List.Template.RankLabel", Class = "TextLabel" },
+		{ Path = "List.Template.PlayerName", Class = "TextLabel" },
+		{ Path = "List.Template.ItemName", Class = "TextLabel" },
+		{ Path = "List.Template.ValueLabel", Class = "TextLabel" },
+		{ Path = "List.Template.WhereLabel", Class = "TextLabel", Optional = true, Note = "on ne dit pas où est l'objet" },
+		{ Path = "List.Template.RarityLabel", Class = "TextLabel", Optional = true, Note = "pas de rareté" },
+		{ Path = "List.Template.WeightLabel", Class = "TextLabel", Optional = true, Note = "pas de poids" },
+		{ Path = "List.Template.Avatar", Class = "ImageLabel", Optional = true, Note = "pas de portrait" },
+		{ Path = "List.Template.Icon", Class = "ImageLabel", Optional = true, Note = "pas d'icône d'objet" },
+		{ Path = "List.Template.You", Optional = true, Note = "sa propre ligne n'est pas marquée" },
+		{ Path = "EmptyLabel", Class = "TextLabel", Optional = true, Note = "liste vide sans texte" },
+	} :: { Element },
+})
+table.insert(UI.Screens, {
+	Name = "UI_UpdateLog",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "CloseButton", Class = BUTTON },
+		{ Path = "List", Class = "ScrollingFrame" },
+		{ Path = "List.Template", Template = true },
+		{ Path = "List.Template.UpdateTitle", Class = "TextLabel" },
+		{ Path = "List.Template.LinesLabel", Class = "TextLabel" },
+		{ Path = "List.Template.NumberLabel", Class = "TextLabel", Optional = true, Note = "pas de numéro" },
+		{ Path = "List.Template.Latest", Optional = true, Note = "la plus récente n'est pas marquée" },
+	} :: { Element },
+})
+table.insert(UI.Screens, {
+	Name = "UI_HUD",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "TopItemsButton", Class = BUTTON, Optional = true, Note = "les gros objets ne s'ouvrent pas" },
+		{ Path = "UpdatesButton", Class = BUTTON, Optional = true, Note = "les mises à jour ne s'ouvrent pas depuis le HUD" },
+	} :: { Element },
+})
 -- a317 (L-299, Clément, 2026-11-23 ; tools/clement/cash_flash_build.luau) : voile vert sur les bords de l'écran à chaque
 -- plaque CollectPad_xx vidée par le joueur local (GainController, Config/CashFlash). Enabled = false au repos ; la
 -- BackgroundTransparency posée de chaque bande est le voile à son plus fort. Facultatif : sans lui, pas de voile.
