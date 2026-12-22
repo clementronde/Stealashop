@@ -6,8 +6,8 @@
 # (AddEventShelf, comme le camion, le fourgon et la Fortune Tower : ouverture d'avant).
 #   on      UnboxFullInventoryGuard = true : inventaire plein, aucune ouverture ni cinématique, colis resté sur le rayon,
 #           un seul message pour le début et la fin du maintien ; place faite : l'ouverture part
-#   dev     fichier tel quel, jeu DEV simulé (ProductIds.IsDev vrai) : UnboxFullInventoryGuardDev allume la garde
-#   coupe   fichier tel quel (PROD : UnboxFullInventoryGuard = false, hors DEV) : l'ouverture part comme avant, sans message
+#   dev     X à false, …Dev tel quel, jeu DEV simulé (ProductIds.IsDev vrai) : UnboxFullInventoryGuardDev allume la garde
+#   coupe   UnboxFullInventoryGuard = false, hors DEV : l'ouverture part comme avant, sans message
 # Interrupteurs posés par le banc (pre.luau) : pas d'enveloppe sortie-lot1-banc/coupe.sh.
 # Arbre sans UnboxFullInventoryGuard (base) : « on » et « dev » rougissent (défaut reproduit).
 # Entrée du lanceur à ajouter par le chef :  "fullguard:$REPO/tools/ironix/bancs/fullguard-banc/run.sh:$REPO"

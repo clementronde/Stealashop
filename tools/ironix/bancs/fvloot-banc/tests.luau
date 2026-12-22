@@ -67,8 +67,15 @@ local function openAll(boxes, prefix)
 	return items, shown
 end
 
+-- Chance d'un événement live de ×n, comme la pose EventService : LiveEventShelfLuck, et depuis Luck P3 (Cantin 18/12 : les
+-- sources s'additionnent, chacune à part) LiveEventOwnShelfLuck, le seul lu par OpenLuck.P3Event. nil : aucun événement.
+local function eventLuck(n)
+	Workspace:SetAttribute("LiveEventShelfLuck", n)
+	Workspace:SetAttribute("LiveEventOwnShelfLuck", n)
+end
+
 local function casse(luck)
-	Workspace:SetAttribute("LiveEventShelfLuck", if luck > 1 then luck else nil)
+	eventLuck(if luck > 1 then luck else nil)
 	local okS = Fortune.Force("Spawn")
 	flush()
 	local okO, msg = Fortune.Force("Open")
@@ -177,7 +184,7 @@ for _, luck in { 1, 30 } do
 end
 
 section("2. Rayon de camion (sans ExactRarity) à ×30 : la rareté monte toujours")
-Workspace:SetAttribute("LiveEventShelfLuck", 30)
+eventLuck(30)
 local above, total, shown30 = 0, 0, true
 for round = 1, 4 do
 	local id = "Truck_FVCheck_" .. round
@@ -207,5 +214,5 @@ print(`  camion ×30 : {above} objets au-dessus de Commun sur {total}`)
 check(total == 24, "2a 24 caisses Communes de camion ouvertes (lu " .. total .. ")")
 check(above >= 12, "2b au moins la moitié des objets au-dessus de Commun : la montée reste (lu " .. above .. ")")
 check(shown30, "2c chance montrée au moins ×30 sur les caisses du camion (« ×N LUCK » gardé)")
-Workspace:SetAttribute("LiveEventShelfLuck", nil)
+eventLuck(nil)
 summary("banc fvloot " .. FV_PASS)
