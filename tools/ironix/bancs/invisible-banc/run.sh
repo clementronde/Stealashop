@@ -16,7 +16,7 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 #   gardeinv    vigiles (vrai GuardService, harnais de sleepguards) : intrus invisible sans objet perdu, jamais attrapé, ni vigile
 #               ni policier ; objet en main : repéré ; voleur qui porte : poursuite qui continue ; invisible qui braque : vigile
 #   gardeinvoff même déroulé coupé : poursuite qui continue (mesure « avant »)
-#   statique    lecteurs serveur de l invisibilité limités à InvisibleService, MonetizationService, GuardService, GearService (équipement du 21/12) et
+#   statique    lecteurs serveur de l invisibilité limités à InvisibleService, MonetizationService, GuardService, GearService (équipement du 21/12), StoreHazardService (pièges des magasins au repos pour un invisible) et
 #               Guard/Invisible ; HudMenuController ne connaît que OnTreadmill et InCorridor (ShowWhen = "Never" : aucun bouton)
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
@@ -137,7 +137,7 @@ for PASS in $PASSES; do
 		c=0; f=0
 		hits=$(grep -rlE "InvisibleEndsAt|InvisibleService|InvisibleBoost|_Invisible" "$SRC/server" 2>/dev/null | sed "s#^$SRC/##" | sort | tr '\n' ' ')
 		c=$((c + 1))
-		if [ "$hits" != "server/Services/GearService.luau server/Services/Guard/Invisible.luau server/Services/GuardService.luau server/Services/InvisibleService.luau server/Services/MonetizationService.luau " ]; then
+		if [ "$hits" != "server/Services/GearService.luau server/Services/Guard/Invisible.luau server/Services/GuardService.luau server/Services/InvisibleService.luau server/Services/MonetizationService.luau server/Services/StoreHazardService.luau " ]; then
 			echo "[statique] ÉCHEC : fichiers serveur qui lisent l'invisibilité : $hits"; f=$((f + 1))
 		fi
 		h="$SRC/client/Controllers/HudMenuController.luau"
