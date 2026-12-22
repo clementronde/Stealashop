@@ -438,7 +438,7 @@ local function clearItem3D()
 		current.model:Destroy()
 	end
 	if current.camera then
-		current.viewport.CurrentCamera = nil
+		(current.viewport :: any).CurrentCamera = nil
 		current.camera:Destroy()
 	end
 end
@@ -482,11 +482,11 @@ local function showItem3D(viewport: ViewportFrame, itemId: string): boolean
 	clearItem3D()
 	local made: Item3D = { viewport = viewport, itemId = itemId, model = nil, camera = nil }
 	item3D = made
-	local ok, err = pcall(function()
+	local ok, err = pcall(function(): any
 		local settings = Config:FindFirstChild("SecuredCard")
 		local model = if settings then itemCopy(itemId) else nil
 		if model == nil then
-			return
+			return nil
 		end
 		local spec = (require(settings :: any) :: any).Preview
 		model:PivotTo(CFrame.new())
@@ -501,6 +501,7 @@ local function showItem3D(viewport: ViewportFrame, itemId: string): boolean
 		viewport.CurrentCamera = camera
 		made.model = model
 		made.camera = camera
+		return nil
 	end)
 	if not ok then
 		once("item3d", `objet {itemId} en 3D impossible, l'icône reste : {err}`)
