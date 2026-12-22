@@ -28,7 +28,7 @@ Journal détaillé du 21 et du 22/12 (hors git) : `agents/reserve-2112/ETAT.md`.
 - Bonus de Speed à la première fois de chaque rareté dans chaque zone : 150 / 15K / 300K / 3M / 250M / 6B, **pour la personne qui ramène l'objet en dernier**, peu importe qui l'a porté entre.
 - Fin de tuto : Hoverboard, verrou 3 min. Premier cadeau de temps de jeu à 1 min. Tuto à 8 consignes : dans la mise à jour **d'après** celle-ci.
 - Caisse exclusive à 5 objets : 60 / 25 / 10 / 4 / 1 % ; les Gramophones déjà possédés passent aussi à ×25. Une fois allumée en PROD, ne plus l'éteindre.
-- Zones : bonus ×3 à vie dès la zone 6, vitrines faisables seul dès la zone 7 (la zone 6 reste à deux), cinq armes neuves pour les zones 8 à 12.
+- Zones : **pas** de bonus ×3 de Speed (annulé le 22/12 au soir), seulement la prime fixe par nouvelle rareté ; vitrines faisables seul dès la zone 7 (la zone 6 reste à deux), cinq armes neuves pour les zones 8 à 12.
 - Ouvriers à chaque réparation, boutiques des joueurs comprises. Prix des équipements et valeurs du poids gardés, à juger en jeu. Batte jugée côté frappeur (`BatServerRewind`) : plus tard. « OTHERS' TRAILS » : la rangée reste.
 
 ## 3. Ce qui attend Cantin
