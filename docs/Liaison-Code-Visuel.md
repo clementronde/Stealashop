@@ -34,12 +34,13 @@ Prochain numéro : **T-910**.
 
 Classement lu par le site RoundStone : `docs/claude/notes/2026-12-17_plan_tests_remise-a-zero.md` (le collecteur lit la note « plan_tests » la plus récente).
 
-### Cantin : parcours critiques (7 fiches, environ 60 min)
+### Cantin : parcours critiques (9 fiches, environ 65 min)
 
 #### Achats et monétisation
 
 - T-907 | Cantin, jeu DEV, quand les écrans à 5 cases sont posés | Caisse exclusive à 5 objets : Pourquoi : un acheteur ne doit jamais recevoir autre chose que ce qui est montré. Faire : ouvrir des caisses. Observer : 5 objets, 60, 25, 10, 4 et 1 % ; objet reçu = objet montré ; fusée déjà possédée toujours là. Déjà vérifié auto : tirage, vente et reçus. Durée : 5 min. Détail : [parcours du 22/12](claude/essais/2026-12-22_essais-cantin.md), 6.
 - T-909 | Cantin, jeu DEV | Carte PURCHASED : Pourquoi : un acheteur doit recevoir ce qu'il a payé et le voir. Faire : acheter « 10 Minutes of Cash ». Observer : l'argent arrive, la carte montre le même montant, puis elle part. Problème si : argent absent, reçu deux fois, ou carte qui reste. Déjà vérifié auto : argent donné avant l'affichage, une seule fois. Durée : 2 min
+- T-910 | Cantin, jeu DEV | ×2 des gains hors ligne : Pourquoi : un ×2 payé ne doit pas être perdu si on traîne sur la fenêtre d'achat. Préparer : quitter le jeu 10 min, objets exposés. Faire : au retour, toucher ×2, attendre 70 s sur la fenêtre de Roblox, puis acheter. Observer : CLAIM ne répond pas pendant l'achat, puis l'argent doublé arrive une fois. Problème si : argent simple, double versement, ou CLAIM bloqué après l'achat. Déjà vérifié auto : 10 scénarios d'attente, d'annulation et de reçu. Durée : 3 min
 - T-908 | Cantin, PROD, après la publication | Essai gratuit de ×2 Cash : Pourquoi : un essai fini ne doit ni rester actif ni bloquer l'achat. Faire : prendre l'essai, attendre la fin, acheter. Observer : l'effet s'arrête, puis revient avec l'achat. Déjà vérifié auto : début, fin et panne sur un faux Roblox. Durée : 5 min. Détail : [parcours du 22/12](claude/essais/2026-12-22_essais-cantin.md), 7.
 
 

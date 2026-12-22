@@ -39,6 +39,9 @@ Allumé au DEV seulement tant que ce n'est pas joué : sans bouton E, on ne peut
 - Voler un objet très lourd et rentrer · le voleur garde une chance.
 - Un gros objet porté · translucide aussi chez l'autre joueur.
 
+- Pièges de boutique (DEV) · acheter « Traps » dans Upgrades, onglet Defense ; l'autre joueur entre (rien ne se passe), vole un
+  objet et ressort : il est arrêté 1 à 1,5 s, une seule fois, et garde l'objet. Le saut par-dessus est-il trop facile ?
+
 ## 4. Sauvegardes, compte secondaire (15 min) — avant d'allumer le reset en PROD
 
 - **T-905** · RESET, quitter, revenir, RESTORE, quitter, revenir · tout est rendu, achats Robux gardés.
@@ -62,6 +65,9 @@ Allumé au DEV seulement tant que ce n'est pas joué : sans bouton E, on ne peut
 - « 1 IN N » du présentoir = celui de l'ouverture.
 - Gros objet porté · la caméra recule.
 - Antivol par rareté (10 s à 24 min) et Open Now à 19, 39, 59 ou 99 R$.
+
+- Sondage (panneau Admin, onglet POLLS) · poser une question, voter, regarder le résultat.
+- **T-910** · ×2 hors ligne, 70 s d'attente sur la fenêtre d'achat.
 
 ## 6. Quand Clément a posé ses pièces
 
