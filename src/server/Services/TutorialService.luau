@@ -495,6 +495,9 @@ local function telemetry(): any
 	return if telemetryModule == false then nil else telemetryModule
 end
 local function variant(): string
+	if v7() and auditOn("TutorialShort") then
+		return "V4Short" -- L-995 point 5 : tuto à 8 consignes, à comparer aux « V4 » d'avant
+	end
 	return if v4() then "V4" else "V3"
 end
 local function tAction(player: Player, action: string, label: string?)

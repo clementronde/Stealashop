@@ -5112,6 +5112,13 @@ local Features = {
 	-- Cantin et Clément jugent d'abord dans le DEV. false = les invites de Roblox, exactement comme avant.
 	PromptDynamic = false,
 	PromptDynamicDev = true,
+	-- L-995 point 5, L-997 (Clément et Cantin, 22/12 ; « Oui, fusionne ») : tuto à 8 consignes, par-dessus le tuto v7 : les textes
+	-- fusionnés de Config/Tutorial.Short sur les mêmes étapes, clés, flèches et conditions (Shared/TutorialV4, TutorialV4Controller) ;
+	-- main tout de suite sur la case, JUMP TO GET OFF THE TREADMILL en secours, une coche par consigne, mesures « V4Short ». Lu à
+	-- chaque passe. Éteint aussi dans le DEV : sort dans la mise à jour suivante, après l'accord de Clément sur les textes.
+	-- false = les textes d'aujourd'hui, exactement.
+	TutorialShort = false,
+	TutorialShortDev = false,
 }
 
 export type Features = typeof(Features)

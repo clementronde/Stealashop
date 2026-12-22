@@ -2069,6 +2069,11 @@ local V7S = {
 	BonusText = "",
 	Format = nil :: any, -- Shared/Format, chargé au premier « +$X » (false : absent)
 	Key = nil :: string?, -- consigne de la passe d'avant
+	-- L-995 point 5 (Features.TutorialShort, tuto à 8 consignes) : interrupteur de la passe ; étape passée à cette passe (la coche
+	-- seulement si la consigne change) ; début de l'étape 7 (secours du saut, Tutorial.Short.JumpDelay s après).
+	Short = false,
+	Passed = false,
+	TrainDoneAt = nil :: number?,
 	-- L-941 (a) : message du cadeau (indice TutorialGift) : pop déjà joué ; revenu de base de l'objet offert (nil : pas encore
 	-- calculé, false : inconnu) ; RichText de SubLabel avant le message (nil : pas touché) ; Controllers/UI/Motion (chargé
 	-- une fois, false : absent).
@@ -2379,6 +2384,7 @@ local function hideAll()
 	hide3d()
 	setTutorialMask(false) -- L-905 correctif (4) : le HUD rendu
 	V7S.Rank, V7S.HoldUntil, V7S.BonusUntil = nil, 0, 0 -- L-934
+	V7S.TrainDoneAt = nil -- L-995 point 5
 	Demo.Name = nil
 	wantedText, wantedSub, textChangedAt = "", nil, nil
 	updateShopSign(false)
@@ -2433,10 +2439,15 @@ local function refresh()
 	local carrying = localPlayer:GetAttribute("Carrying") ~= nil
 
 	-- Étape passée (ou fin du tuto) : la coche ; rangement à la ligne SAFE : « ITEM SECURED ».
-	if step > lastStep and lastStep > 0 then
-		checkUntil = clock + V4.CheckTime
-	elseif hint ~= lastHint and (hint == "BreakFaster" or hint == "BatOutro" or hint == "ProtectShop") then
-		checkUntil = clock + V4.CheckTime
+	-- L-995 point 5 (tuto à 8 consignes) : décidé plus bas, seulement si la consigne change avec l'étape.
+	V7S.Short = TutorialV4.On(Features, isDev, "TutorialV5") and TutorialV4.On(Features, isDev, "TutorialV7") and TutorialV4.On(Features, isDev, "TutorialShort")
+	V7S.Passed = false
+	if (step > lastStep and lastStep > 0) or (hint ~= lastHint and (hint == "BreakFaster" or hint == "BatOutro" or hint == "ProtectShop")) then
+		if V7S.Short then
+			V7S.Passed = true
+		else
+			checkUntil = clock + V4.CheckTime
+		end
 	end
 	if wasCarrying and not carrying and hint == "PlaceFloorItem" then
 		securedUntil = clock + V4.SecuredTime
@@ -2490,6 +2501,10 @@ local function refresh()
 	V7S.SafeBarSeen = V7S.SafeBar and TutorialV4.V7SafeBar(step, hint, carrying, V7S.SafeBarSeen)
 	ctx.tapItem = V7S.SafeBarSeen
 	ctx.jumpHint = jumpHint
+	-- L-995 point 5 : JUMP TO GET OFF THE TREADMILL seulement s'il est encore dessus JumpDelay s après la fin de l'étape du tapis.
+	V7S.TrainDoneAt = if step == 7 then V7S.TrainDoneAt or clock else nil
+	ctx.short = V7S.Short
+	ctx.jumpLate = V7S.TrainDoneAt ~= nil and clock - V7S.TrainDoneAt >= Tutorial.Short.JumpDelay
 	if step == 1 or step == 2 or (v7 and (hint == "StealAnother" or hint == "BreakFaster")) then
 		local window, store = nil, nil
 		if target then
@@ -2731,7 +2746,10 @@ local function refresh()
 	if v7 then
 		local shape = if result.Gui == "Tool" or result.Gui == "Item" then "v7bar" else "v7"
 		setTutorialMask(step > 0, if V7S.SafeBarSeen then "v7safe" else shape)
-		local rank = TutorialV4.V7Rank(step, hint, result.Key)
+		local rank = TutorialV4.V7Rank(step, hint, result.Key, V7S.Short)
+		if V7S.Passed and result.Text ~= wantedText then
+			checkUntil = clock + V4.CheckTime -- L-995 point 5
+		end
 		if result.Text ~= wantedText and wantedText ~= "" and rank ~= nil and V7S.Rank ~= nil and rank > (V7S.Rank :: number) and clock >= V7S.HoldUntil then
 			V7S.HoldUntil = clock + V4.CheckTime
 			V7S.HoldText, V7S.HoldSub = wantedText, wantedSub
