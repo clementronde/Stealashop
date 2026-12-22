@@ -225,12 +225,14 @@ end
 
 -- Features.ScreenFixes2212 : Controllers/UI/HudMask, par qui l'écran se lit et s'écrit ; nil coupé ou sans lui (Enabled, comme avant).
 local function maskApi(): any
-	local ui = script.Parent:FindFirstChild("UI")
-	local module = if ui then ui:FindFirstChild("HudMask") else nil
-	if module == nil or not module:IsA("ModuleScript") then
-		return nil
-	end
-	local ok, api = pcall(require, module :: any)
+	local ok, api = pcall(function(): any
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("HudMask") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		return (require :: any)(module)
+	end)
 	return if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
 end
 
