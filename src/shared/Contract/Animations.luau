@@ -13,6 +13,7 @@ export type Anim = {
 	Loop: boolean,
 	Priority: string,
 	Marker: string?,
+	Start: string?, -- marqueur facultatif du début du contact (L-989) ; absent de l'animation : comportement d'avant
 	UpperBodyOnly: boolean?, -- n'anime que le haut du corps (ContractChecker : rouge si une Pose de jambe a un poids > 0)
 }
 
@@ -70,10 +71,10 @@ Animations.Player = {
 	{ Name = "Hit_Axe_DiagBack", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
 	{ Name = "Hit_Axe_DiagUp", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
 	{ Name = "Hit_Grinder_Rise", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
-	{ Name = "Grab", Loop = false, Priority = "Action", Marker = "Grab" },
+	{ Name = "Grab", Loop = false, Priority = "Action", Marker = "Grab", Start = "Lift" }, -- L-989 : les mains touchent l'objet
 	{ Name = "CarryIdle", Loop = true, Priority = "Action", UpperBodyOnly = true },
 	{ Name = "CarryRun", Loop = true, Priority = "Action", UpperBodyOnly = true },
-	{ Name = "Place", Loop = false, Priority = "Action", Marker = "Release" },
+	{ Name = "Place", Loop = false, Priority = "Action", Marker = "Release", Start = "Lower" }, -- L-989 : l'objet quitte la tête
 	{ Name = "TreadmillRun", Loop = true, Priority = "Movement" },
 	-- Rééquilibrage v2 (Cantin, 2026-11-14) : plus de banc. BenchLift (marqueur Top) et BenchIdle sortent du
 	-- contrat : le code ne les charge plus ; les objets Animation de Clément peuvent rester dans le dossier.

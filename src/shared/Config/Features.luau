@@ -5030,6 +5030,12 @@ local Features = {
 	ProdProfileReset = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ProdProfileResetDev = true,
+	-- L-989 (Clément 22/12, accepté par Cantin le 22/12) : prendre et poser, l'objet reste dans les mains. Chez le joueur qui
+	-- prend : l'objet reste visible à sa place jusqu'à Lift, suit les mains jusqu'à Grab ; à la pose, trajet inverse jusqu'à
+	-- Release (CarryController, Carry/HandPath, lu à chaque geste). Chez tous : l'objet porté garde sa face vers l'arrière du
+	-- porteur (CarryService.weldToHead, lu à chaque prise). false = objet caché jusqu'à Grab et sens d'avant, exactement.
+	CarryInHands = true,
+	CarryInHandsDev = true,
 }
 
 export type Features = typeof(Features)
