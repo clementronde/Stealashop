@@ -1,6 +1,11 @@
 --!nocheck
 -- Rapport « rythme » (MODE=rythme ; étude v2 du 12/12) : les 30 premières minutes, les zones 2 à 6 et les braquages par zone.
 -- Assemblé par sim.sh après etudes/variantes-2026-12-12.luau (V = VARIANTE, ARMES = ACHATS=armes). PROFIL = moyen | debutant.
+if OPTIONS.SeuilZ2 > 0 then -- étude du 22/12 : autre Speed au panneau de la zone 2
+	local n
+	SOURCES["Config/Zones"], n = string.gsub(SOURCES["Config/Zones"], "local ZONE2_SIGN_SPEED = [%d_]+", `local ZONE2_SIGN_SPEED = {OPTIONS.SeuilZ2}`)
+	assert(n == 1, "Config/Zones : ZONE2_SIGN_SPEED introuvable")
+end
 local Jeu = charge("Outil/jeu")
 local Joueur = charge("Outil/joueur")
 local J = Jeu.Monde({ Env = "prod" })
@@ -46,7 +51,7 @@ end
 local G = OPTIONS.Graines
 local marks, runs = {}, {}
 for seed = 1, G do
-	local o = { Vitesse = "panneau", Force = "panneau", Timeline = {}, TimelineMax = 1800, Arbre = arbreList, ArbreSecondes = 300, Tuto = true, TutoSpec = { Mode = OPTIONS.TutoMode, Id = OPTIONS.TutoId, Kg = OPTIONS.TutoKg }, Guide = OPTIONS.Guide, ArmesSecondes = if ARMES then 300 else nil }
+	local o = { Vitesse = "panneau", Force = "panneau", Timeline = {}, TimelineMax = 1800, Arbre = arbreList, ArbreSecondes = 300, Tuto = true, TutoSpec = { Mode = OPTIONS.TutoMode, Id = OPTIONS.TutoId, Kg = OPTIONS.TutoKg }, Guide = OPTIONS.Guide, CadeauFin = if OPTIONS.CadeauFin ~= "" then { Id = OPTIONS.CadeauFin, T = OPTIONS.CadeauFinS } else nil, ArmesSecondes = if ARMES then 300 else nil }
 	local out = Joueur.Jouer(Jeu, J, P, seed, o)
 	runs[seed] = out
 	for _, snap in o.Timeline do
