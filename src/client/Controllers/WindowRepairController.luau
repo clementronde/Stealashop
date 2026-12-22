@@ -199,7 +199,7 @@ local function onRepairAt(model: Instance)
 		end
 		return
 	end
-	if not all and LiveFeatures.On("NpcCatchWorkers") ~= true then
+	if not all and (LiveFeatures.On("NpcCatchWorkers") ~= true or CollectionService:HasTag(model, PLOT_TAG)) then
 		return
 	end
 	local function start()

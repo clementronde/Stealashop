@@ -21,6 +21,14 @@ local function visibleWorkers()
 	end
 	return count
 end
+do -- 22/12 : UserInputService et les remotes, lus par WindowRepairController, absents du faux Roblox d'a53
+	local g = requireModule(probe, "client")
+	local before = g.GetService
+	g.GetService = function(self, name)
+		return if name == "UserInputService" then { PreferredInput = Enum.PreferredInput.KeyboardAndMouse } else before(self, name)
+	end
+	shared("Net/Net", "server")
+end
 requireModule(repairModule, "client").Start()
 advance(0.2)
 check(scene() == nil, "O1 rien avant une réparation")

@@ -10,3 +10,10 @@ for _, name in { "GuardAlert", "StoreStealth", "StoreNoLateEntry", "GuardThrough
 	setVt(name, true)
 end
 setVt("NpcCatchRepair", A193_SCENARIO ~= "capturecoupe")
+-- 22/12 : avec WindowRepairWorkers, les ouvriers viennent à chaque réparation (banc ouvriers2212). Ici, la règle du 21/12 :
+-- interrupteur coupé, attentes inchangées.
+for _, name in { "WindowRepairWorkers", "WindowRepairWorkersDev" } do
+	if string.find(SOURCES["shared/Config/Features.luau"], "\n\t" .. name .. " = ") then
+		setVt(name, false)
+	end
+end
