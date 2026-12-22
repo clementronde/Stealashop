@@ -18,6 +18,11 @@
 # la zone 2) ; variantes v6a, v6b, v6c. Note : docs/claude/notes/2026-12-12_equilibrage-debut-v4.md.
 # Étude du 22/12 (L-977, L-979) : CADEAU_FIN (ItemId du cadeau de fin de tuto) exposé CADEAU_FIN_S s (200) après l'objet du
 # tuto ; SEUIL_Z2 (Speed du panneau de la zone 2, 0 = celle du jeu).
+# Étude du 22/12, seuils (L-995 ; agents-rapport/seuils-2212.md), MODE=rythme : SEUIL_Z3 et SEUIL_Z4 (Speed des panneaux, 0 = celles
+# du jeu) ; KIT_Z3 (prix total de l'arme et de l'aura fusionnée de la zone 3, 0 = celui du jeu) ; DECOUVERTE ("150,1000,…" : Speed
+# donnée au premier objet volé de chaque sorte, par zone de l'objet ; vide = rien) ;
+# PART_VOL (0 = celle du profil, 0,25) : part du temps passée à voler plutôt qu'au tapis.
+# HEURE=true : chaque partie commence à une heure différente du cycle jour / nuit (sinon toutes au lever du jour).
 # Il ne modifie rien : il assemble les vraies sources (src/shared/Config/*, ItemWeight, OpenLuck, EconomyProfile,
 # Format), le chargeur commun et les fichiers de ce dossier en un Luau temporaire, et l'exécute avec le luau de rokit.
 set -eu
@@ -42,7 +47,7 @@ emit() { # emit <clé> <fichier>
 {
   echo "--!nocheck"
   echo "SOURCES = {}"
-  echo "OPTIONS = { Mode = \"${MODE:-temps}\", Graines = ${GRAINES:-101}, Graine = ${GRAINE:-0}, Env = \"${ENV:-v1}\", Profil = \"${PROFIL:-moyen}\", Vitesse = \"${VITESSE:-panneau}\", Force = \"${FORCE:-panneau}\", CadeauZone = ${CADEAU_ZONE:-2}, Achats = \"${ACHATS:-indispensables}\", Variante = \"${VARIANTE:-base}\", TutoMode = \"${TUTO:-tire}\", TutoId = \"${TUTO_ID:-}\", TutoKg = ${TUTO_KG:-0}, Guide = ${GUIDE:-false}, CadeauFin = \"${CADEAU_FIN:-}\", CadeauFinS = ${CADEAU_FIN_S:-200}, SeuilZ2 = ${SEUIL_Z2:-0}, Commit = \"$COMMIT\", Sale = \"$SALE\" }"
+  echo "OPTIONS = { Mode = \"${MODE:-temps}\", Graines = ${GRAINES:-101}, Graine = ${GRAINE:-0}, Env = \"${ENV:-v1}\", Profil = \"${PROFIL:-moyen}\", Vitesse = \"${VITESSE:-panneau}\", Force = \"${FORCE:-panneau}\", CadeauZone = ${CADEAU_ZONE:-2}, Achats = \"${ACHATS:-indispensables}\", Variante = \"${VARIANTE:-base}\", TutoMode = \"${TUTO:-tire}\", TutoId = \"${TUTO_ID:-}\", TutoKg = ${TUTO_KG:-0}, Guide = ${GUIDE:-false}, CadeauFin = \"${CADEAU_FIN:-}\", CadeauFinS = ${CADEAU_FIN_S:-200}, SeuilZ2 = ${SEUIL_Z2:-0}, SeuilZ3 = ${SEUIL_Z3:-0}, SeuilZ4 = ${SEUIL_Z4:-0}, PartVol = ${PART_VOL:-0}, Heure = ${HEURE:-false}, KitZ3 = ${KIT_Z3:-0}, Decouverte = { ${DECOUVERTE:-} }, Commit = \"$COMMIT\", Sale = \"$SALE\" }"
   for f in "$S"/Config/*.luau; do
     emit "Config/$(basename "$f" .luau)" "$f"
   done

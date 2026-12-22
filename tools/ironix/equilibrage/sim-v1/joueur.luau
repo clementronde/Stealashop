@@ -96,9 +96,10 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 	local H = Joueur.Hypotheses
 	local zoneCount = #J.Zones
 	local cycleLength = J.Night.DayDuration + J.Night.NightDuration
+	local lever = o.Heure or 0 -- s déjà écoulées du cycle jour / nuit quand la partie commence (étude du 22/12)
 	local maxSeconds = (o.MaxHeures or 3000) * 3600
 	local s = { t = 0, away = 0, cash = 0, speed = 0, level = 0, tools = { [1] = true }, auras = {}, trail = 0, standLevel = 0, stands = {}, zone = 1, boxes = 0, cycle = -1, heistTime = 0, trainTime = 0, session = 0, spent = 0, n = 0, gifts = 0 }
-	local out = { Z = {}, Achats = {}, Braquages = 0, Rattrape = 0, Cadeau = nil, Graine = seed, Journal = {}, Events = {}, Heists = {}, RefIncome = 0, Tree = {} }
+	local out = { Z = {}, Achats = {}, Braquages = 0, Rattrape = 0, Cadeau = nil, Graine = seed, Journal = {}, Events = {}, Heists = {}, RefIncome = 0, Tree = {}, Vus = {}, Bonus = {} }
 	local function event(kind)
 		table.insert(out.Events, { T = s.t, Kind = kind })
 	end
@@ -344,6 +345,13 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 			table.insert(out.Journal, { N = s.n, T = s.t, Zone = zone, Id = item.Id, Revenu = item.Revenu })
 		end
 		place(item)
+		-- Étude du 22/12 (L-995 point 4) : o.Decouverte[zone de l'objet] = Speed donnée au premier vol de chaque objet.
+		if o.Decouverte and not out.Vus[item.Id] then
+			out.Vus[item.Id] = true
+			local bonus = o.Decouverte[item.Zone] or 0
+			s.speed += bonus
+			table.insert(out.Bonus, { T = s.t, Zone = item.Zone, Speed = bonus })
+		end
 		note(item.Zone, "PremierObjet", { T = s.t, Source = "braquage", Id = item.Id })
 		if out.Z[zone].PremierBraquage == nil then
 			out.Z[zone].PremierBraquage = { T = s.t, Jours = (s.t + s.away) / 86400, Aide = if team(zone) then `à {J.Balance.WindowHP.LastZoneTeamSize} (partenaire au kit)` else "seul", Speed = shown(), Tapis = s.level + 1, Presentoirs = slots(), Revenu = income(), Degats = damage(), Argent = s.cash, Braquages = out.Braquages }
@@ -396,12 +404,12 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 				out.RefIncome = income()
 			end
 		end
-		local cycle = s.t // cycleLength
+		local cycle = (s.t + lever) // cycleLength
 		if cycle ~= s.cycle then
 			s.cycle = cycle
 			s.boxes = math.floor(J.ColisParNuit[s.zone] * p.Part + 0.5)
 		end
-		local isDay = s.t % cycleLength < J.Night.DayDuration
+		local isDay = (s.t + lever) % cycleLength < J.Night.DayDuration
 		local target = if s.zone < zoneCount then s.zone + 1 else nil
 
 		local need, kitCost, choice = 0, 0, nil
@@ -539,7 +547,7 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 		if target == nil then
 			wantHeist = true
 			if not isDay or s.boxes <= 0 then
-				advance(math.max(1, cycleLength - s.t % cycleLength), true)
+				advance(math.max(1, cycleLength - (s.t + lever) % cycleLength), true)
 				continue
 			end
 		end
@@ -561,7 +569,7 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 					end
 				end
 			end
-			local inCycle = s.t % cycleLength
+			local inCycle = (s.t + lever) % cycleLength
 			local boundary = if inCycle < J.Night.DayDuration then J.Night.DayDuration - inCycle else cycleLength - inCycle
 			seconds = math.max(1, math.min(seconds, boundary / p.Flanerie))
 			advance(seconds, true)
