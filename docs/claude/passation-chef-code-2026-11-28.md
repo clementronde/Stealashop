@@ -38,7 +38,7 @@ Journal détaillé du 21 et du 22/12 (hors git) : `agents/reserve-2112/ETAT.md`.
 2. Un RESET garde-t-il les packs d'argent, de vitesse et de tapis payés ? (Aujourd'hui perdus, la fenêtre le dit.)
 3. Allumer RESET en PROD après T-905 et T-906 ? Allumer le bouton E dynamique en PROD après T-903 ?
 4. Zone 7 : cinq points écrits dans la Réserve (ligne « Zone 7 »).
-5. Chance sur la meilleure caisse de chaque zone, et plafond de la caisse exclusive (Réserve).
+5. Force de la Luck sur la meilleure caisse : réglé le 18/12 au soir (`LuckP3`) ; document prêt pour l'autre IA, conseil : garder (Réserve).
 6. L-999.
 7. Changer de conversation à une frontière de travail plutôt qu'à 350 K ?
 
