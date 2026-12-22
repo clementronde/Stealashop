@@ -2468,8 +2468,8 @@ local Features = {
 	-- (exception à la règle DEV = PROD, 12/12) : la map et les modèles de la zone 7 ne sont pas encore posés ; on l'allume
 	-- quand Clément les aura posés. false = exactement le jeu d'avant (6 zones).
 	-- Cantin 22/12 (docs/claude/notes/2026-12-22_calage_zones_7_a_12.md) : tout le reste de la zone 7 suit cet interrupteur, rien
-	-- d'autre à coder le jour de l'allumage : tapis niveau 26 (Config/Upgrades), trail × 40 (Config/Cosmetics), bonus de Speed
-	-- × 3 par zone braquée dès la zone 6 (Formulas.ZoneSpeedBonus), vitrine cassable seul, seuil des annonces (Config/Announce).
+	-- d'autre à coder le jour de l'allumage : tapis niveau 26 (Config/Upgrades), trail × 40 (Config/Cosmetics), vitrine
+	-- cassable seul, seuil des annonces (Config/Announce). Plus de bonus × 3 par zone braquée (Cantin, 22/12 au soir).
 	Zone7 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Éteinte aussi (voir Zone7).
 	Zone7Dev = false,
@@ -5370,6 +5370,60 @@ local Features = {
 	-- (CovetedFxController). Sauvegardes : DEV seul jusqu'au test joué. Lu à chaque vol. false = comme avant, champs existants gardés.
 	CovetedItems = false,
 	CovetedItemsDev = true,
+	-- L-953 (Clément 18/12) : la musique de braquage (MUS_Heist) tient chez l'ouvreur pendant l'ouverture d'un colis, crochetage
+	-- compris, et ne repart pas du début à la fuite (MusicController.OpeningHeist, RevealController). Lu au début de chaque scène.
+	-- false = le fond revient pendant l'ouverture, comme avant.
+	OpeningHeistMusic = true,
+	OpeningHeistMusicDev = true,
+	-- L-532, L-464 point 4 (Clément) : la réussite d'un achat ou d'une récompense (saut du bouton, son) se joue à la réponse du
+	-- serveur ; au clic, le seul son de clic ; annulé ou refusé, rien (Config/UiMotion.SuccessOnConfirm, Motion.SuccessMode,
+	-- UiFeelController). Lu à chaque clic. Ni prix, ni achat, ni reçu ne changent. false = réussite au clic, comme avant.
+	SuccessOnConfirm = true,
+	SuccessOnConfirmDev = true,
+	-- L-404 (Clément 25/11, L-430) : la barre du bas se cache aussi sous la fenêtre Display (Config/UiMotion.HudHide.Keep). Demande
+	-- InventoryScreen (le bouton de la barre n'ouvre plus Display). Lu au chargement. false = la barre reste, comme avant.
+	DisplayHidesHotbar = true,
+	DisplayHidesHotbarDev = true,
+	-- L-432 (Clément 26/11) : tic doux quand la liste des réglages défile (SettingsController, Config/UiMotion.ScrollTick). Lu à
+	-- chaque tic. false = aucun son, comme avant.
+	SettingsScrollTick = true,
+	SettingsScrollTickDev = true,
+	-- Lot dix-minutes (22/12, docs dans agents-rapport/dix-minutes-2212.md ; valeurs et textes : Config/Tutorial.After et Fixes) :
+	-- trois interrupteurs séparés, pour comparer leurs effets. Première minute du joueur : DEV seul jusqu'au test joué.
+	-- 1. Après le tuto, une seule consigne et sa flèche : reprendre et exposer l'objet offert (aussi pendant le second vol),
+	-- gains hors ligne et cadeau du lendemain dits une fois, puis le tapis et l'arche de la zone 2. Seulement un joueur qui
+	-- finit le tuto allumé (Tutorial.Gifts.AfterGuide). TutorialService, TutorialV4Controller, TreadmillGoalController. Relu à
+	-- chaque contrôle. false = rien après le tuto, comme avant.
+	TutoAfterGuide = false,
+	TutoAfterGuideDev = true,
+	-- 2. Corrections du tuto : alerte avant la nuit (la consigne ne change qu'à Fixes.NightSoon s de la nuit), magasin sans
+	-- colis jamais visé, « UNLOCKS IN 3 MIN » écrit sans SubLabel, argent et Speed visibles pendant le second vol, second vol
+	-- de Fixes.SecondSteal s au plus. Relu à chaque contrôle. false = comme avant, exactement.
+	TutoFixes2212 = false,
+	TutoFixes2212Dev = true,
+	-- 3. Mesures : l'objet offert repris puis exposé (TutoAction GiftTaken et GiftDisplayed ; entonnoir TutoGift, étapes Taken
+	-- et Displayed si Config/Funnels les a). Rien ne change pour le joueur. false = pas de ces deux mesures.
+	TutoGiftMeasures = true,
+	TutoGiftMeasuresDev = true,
+	-- 4. Cantin 22/12 au soir : le Starter Pack ne s'ouvre seul qu'une fois le Hoverboard du tuto exposé (acquis ensuite), en plus
+	-- des conditions d'avant ; qui ne l'a pas ou plus : la règle d'avant. MonetizationService.StarterAuto. La carte de la boutique
+	-- Robux ne change pas. Relu à chaque seconde. false = comme avant, exactement.
+	StarterPackAfterGift = false,
+	StarterPackAfterGiftDev = true,
+	-- Zones 8 à 12 (Cantin 22/12 ; notes 2026-12-21_plan_zones_7_a_12.md et 2026-12-22_calage_zones_7_a_12.md) : Animalerie,
+	-- Viking, Égypte, Chevalier, Atlantide, prêtes comme Zone7 : 12 objets, chances, Speed du panneau, niveau de tapis, trail,
+	-- récompense d'Index. Lus au chargement par Config/Rarities (prochain serveur) ; une zone ne s'ouvre que si la précédente
+	-- est ouverte. Tous éteints : le jeu d'avant, exactement. À allumer un par un, quand la map et les modèles sont livrés.
+	Zone8 = false,
+	Zone8Dev = false, -- …Dev : jeu DEV (et TEST, LAB) seulement
+	Zone9 = false,
+	Zone9Dev = false,
+	Zone10 = false,
+	Zone10Dev = false,
+	Zone11 = false,
+	Zone11Dev = false,
+	Zone12 = false,
+	Zone12Dev = false,
 }
 
 export type Features = typeof(Features)

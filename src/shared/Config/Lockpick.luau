@@ -72,7 +72,7 @@ local Lockpick = {
 		-- zone, Config/ShelfOpen.ZoneDisplay.LuckBounds ; à garder pareil). Zone 4 : +1,5M, +3M, +4,5M, +6M ; zone 1 : +1,5 …
 		-- +6. Le compteur de la série montre la luck de la base dans la zone + ce gain rond : toujours sous ou égal à la luck
 		-- montrée de la vraie luck (que montre la cinématique qui suit), jamais plus belle. V0 (agent L-912, 15/12).
-		ZoneUnits = { 1, 100, 10_000, 1_000_000, 100_000_000, 10_000_000_000, 1_000_000_000_000 },
+		ZoneUnits = { 1, 100, 10_000, 1_000_000, 100_000_000, 10_000_000_000, 1_000_000_000_000, 1e14, 1e16, 1e18, 1e20, 1e22 },
 		-- V0 proposé (07/12) : « plus les tests de précision passent, plus c'est dur ». Durée d'un tour de l'aiguille au
 		-- test 1, 2, 3, 4 (la dernière valeur au-delà). Avec WindowDegrees plus bas, la zone comptée (zone + GraceDegrees de
 		-- chaque côté : 58°, 54°, 50°, 46°) est traversée en 0,26 s, 0,20 s, 0,15 s puis 0,11 s. L-912 (Cantin 15/12 : « une

@@ -162,7 +162,8 @@ if ON then
 	check(where("DoubleLuck") == "GamepassesSection.Grid/Template_DoubleLuck", `carte dans GamepassesSection.Grid, modèle de Clément ({where("DoubleLuck")})`)
 	check(card("DoubleLuck") ~= nil and card("DoubleLuck").Visible == true, "carte montrée (le modèle est masqué)")
 	check(text("DoubleLuck", "ItemName") == "×2 Luck" and text("DoubleLuck", "F2R_Shadow_ItemName") == "×2 Luck", `ItemName et son ombre : « {text("DoubleLuck", "ItemName")} », « {text("DoubleLuck", "F2R_Shadow_ItemName")} »`)
-	check(text("DoubleLuck", "Effect") == "×2 luck on every box, forever" and text("DoubleLuck", "F2R_Shadow_Effect") == "×2 luck on every box, forever", `Effect et son ombre : « {text("DoubleLuck", "Effect")} »`)
+	-- Texte de LuckP3 (Cantin 18/12 : le gamepass joue sur les rayons, la roue et la caisse, et s'additionne).
+	check(text("DoubleLuck", "Effect") == "×2 Luck: shelf boxes, wheel & crate, forever · adds up" and text("DoubleLuck", "F2R_Shadow_Effect") == "×2 Luck: shelf boxes, wheel & crate, forever · adds up", `Effect et son ombre : « {text("DoubleLuck", "Effect")} »`)
 	local price = if IDS then "199" else "Soon"
 	check(text("DoubleLuck", "Price") == price and text("DoubleLuck", "F2R_Shadow_Price") == price, `Price et son ombre : « {text("DoubleLuck", "Price")} » (attendu « {price} »)`)
 	check(el("DoubleLuck", "Icon").Image == "rbxassetid://Template_DoubleLuck" and el("DoubleLuck", "Watermark").Image == "rbxassetid://wmTemplate_DoubleLuck", "image et filigrane du modèle gardés")

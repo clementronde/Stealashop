@@ -989,6 +989,40 @@ local Tutorial = {
 		} :: { [string]: number },
 	},
 
+	-- Lot dix-minutes (22/12) : corrections du tuto (Features.TutoFixes2212). V0.
+	Fixes = {
+		NightSoon = 8, -- s avant la nuit : la consigne passe à « rentre » (couloir) ou au tapis (zone safe), puis ne bouge plus
+		SecondSteal = 120, -- s : second vol guidé (V5.SecondStealTimeout sans les corrections)
+		SecondStealMax = 300, -- s : la même limite tant qu'il porte un objet, est dans le couloir ou un magasin, ou reprend l'objet offert
+		EmptyConfirm = 1, -- s : magasin ouvert resté sans colis ni objet pour lui avant d'en viser un autre
+		RefillRetry = 10, -- s entre deux demandes de colis quand tous les magasins de la zone du tuto sont vides
+	},
+	-- Lot dix-minutes (22/12) : la consigne après le tuto (Features.TutoAfterGuide). TutorialStep reste à 0 : le serveur pose ces
+	-- attributs du Player (clé de Texts, point visé, messages à dire), TutorialV4Controller les montre dans ObjectiveLabel. Tous
+	-- les textes et valeurs sont des V0 (8 mots au plus, à valider par Clément). {name} : l'objet offert ; {hours} :
+	-- Config/Offline.MaxHours ; {zone} : GoalZone.
+	After = {
+		KeyAttribute = "TutoAfter",
+		TargetAttribute = "TutoAfterTarget",
+		TellAttribute = "TutoAfterTell",
+		Texts = {
+			TakeGift = "TAKE YOUR {name}!",
+			TakeGiftJump = "JUMP OFF, TAKE YOUR {name}!", -- sur le tapis : seul un saut en fait descendre
+			PlaceGift = "PLACE YOUR {name} ON THE FLOOR", -- jamais posé, resté dans l'inventaire
+			DisplayGift = "DISPLAY YOUR {name}!",
+			Train = "RUN ON THE TREADMILL",
+			NightTrain = "NIGHT! TRAIN UNTIL DAWN", -- assez de Speed, mais la rue est fermée
+			GoZone = "GO TO ZONE {zone}!",
+			GoZoneJump = "JUMP OFF, GO TO ZONE {zone}!",
+		} :: { [string]: string },
+		Tell = { "YOUR SHOP EARNS OFFLINE, UP TO {hours}H!", "COME BACK TOMORROW FOR A FREE GIFT!" } :: { string },
+		TellTime = 5, -- s à l'écran pour chaque message (le temps caché ne compte pas)
+		TellMark = 30, -- s après l'envoi : dits une fois pour toutes (parti avant : redits à son retour)
+		Settle = 0.5, -- s : une consigne nouvelle attend (l'annonce « ZONE 2 OPEN » passe d'abord)
+		HoldRange = 10, -- studs du présentoir : l'objet offert est mis en main, une fois par approche
+		GiveUp = 600, -- s de consigne en tout : il a choisi autre chose, plus rien
+	},
+
 	-- Cantin (10/12 au soir : « refais le tuto comme s'il n'existait plus ») : Features.BotShop = false, plus de boutique du
 	-- bot. Les étapes du vol sur le bot (BotSteps : 11, 12, 13 et 14) ne se jouent jamais : le tuto finit au même moment
 	-- qu'aujourd'hui sans bot sur le serveur (après l'aura, ou l'outil quand les auras sont retirées ; TutorialService), sans

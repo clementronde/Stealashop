@@ -1004,6 +1004,35 @@ function MonetizationService.StarterAuto.dueAt(player: Player, state: State, fre
 	return offers.StarterDueAt(state.starterCashAt, state.starterFreeAt, state.starterReturning)
 end
 
+-- Cantin 22/12 au soir (Features.StarterPackAfterGift) : l'offre attend-elle que l'objet offert du tuto (Tutorial.V5.Gift) soit
+-- exposé ? Vu sur un présentoir une fois : noté dans Tutorial.Gifts.EndGiftShown, acquis même s'il est retiré, vendu ou volé.
+-- N'attend jamais un joueur qui ne peut pas l'exposer (la règle d'avant) : cadeau du premier encaissement éteint
+-- (TutorialGiftEarly), jamais reçu (Gifts.EndGift absent : profil d'avant, tuto passé), ou plus aucun dans son profil.
+function MonetizationService.StarterAuto.waitsGift(data: Data): boolean
+	local ok, gift = pcall(function(): any
+		return (require :: any)(Shared.Config:FindFirstChild("Tutorial")).V5.Gift
+	end)
+	local tutorial = (data :: any).Tutorial
+	local gifts: any = if type(tutorial) == "table" then tutorial.Gifts else nil
+	if not ok or type(gift) ~= "table" or gift.Early ~= true or type(gifts) ~= "table" or gifts.EndGift ~= true or gifts.EndGiftShown == true then
+		return false
+	end
+	local items: any = data.Items
+	for _, uid in data.Display :: any do
+		local item = items[uid]
+		if type(item) == "table" and item.Id == gift.ItemId then
+			gifts.EndGiftShown = true
+			return false
+		end
+	end
+	for _, item in items do
+		if type(item) == "table" and item.Id == gift.ItemId then
+			return true
+		end
+	end
+	return false
+end
+
 function MonetizationService.StarterAuto.tick(player: Player, state: State, data: Data)
 	local delay = MonetizationService.StarterAuto.delay
 	if state.starterAutoDone or state.starterEndsAt == nil or delay == nil or not MonetizationService.Audit.on("StarterPackAuto") then
@@ -1014,6 +1043,7 @@ function MonetizationService.StarterAuto.tick(player: Player, state: State, data
 		state.starterAutoDone = true
 		return
 	end
+	local waits = MonetizationService.Audit.on("StarterPackAfterGift") and MonetizationService.StarterAuto.waitsGift(data)
 	local at = state.starterAutoAt
 	local tutorial = (data :: any).Tutorial
 	local step = player:GetAttribute("TutorialStep")
@@ -1031,7 +1061,7 @@ function MonetizationService.StarterAuto.tick(player: Player, state: State, data
 		end
 		return
 	end
-	if os.clock() < at then
+	if os.clock() < at or waits then
 		return
 	end
 	state.starterAutoDone = true
@@ -1869,9 +1899,7 @@ function MonetizationService.SpeedPacks.gain(player: Player): number?
 	if type(base) ~= "number" then
 		return nil
 	end
-	-- Cantin 22/12 : bonus des zones braquées, comme TrainingService (1 zone 7 éteinte).
-	local zoneBonus: any = formulas.ZoneSpeedBonus
-	local value: number = base * multiplier * (if type(zoneBonus) == "function" then (zoneBonus :: any)((data :: any).BestHeistZone) else 1)
+	local value: number = base * multiplier
 	return if value == value and value > 0 and value < math.huge then value else nil
 end
 

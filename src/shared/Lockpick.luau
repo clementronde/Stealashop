@@ -416,6 +416,10 @@ end
 
 -- L-912 : suffixes K, M, B, T comme le compteur « ×N LUCK » (« 15K », « 1.5M », « 60B ») ; sous 1 000 : plain.
 local SUFFIXES: { { Size: number, Letter: string } } = {
+	{ Size = 1e24, Letter = "Sp" }, -- zones 8 à 12
+	{ Size = 1e21, Letter = "Sx" },
+	{ Size = 1e18, Letter = "Qi" },
+	{ Size = 1e15, Letter = "Qa" },
 	{ Size = 1e12, Letter = "T" },
 	{ Size = 1e9, Letter = "B" },
 	{ Size = 1e6, Letter = "M" },

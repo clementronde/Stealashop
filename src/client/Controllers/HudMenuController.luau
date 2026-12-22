@@ -281,9 +281,7 @@ local function bonusState(key: string, now: number): (boolean, string, string)
 	-- (Features.TrainingX4), « x4 » avec ×4 Training, « x2 » avec ×2 Speed seul, « x4 » avec les deux (le plus fort) :
 	-- le calcul du serveur (Monetization.TrainingMultiplier). L-547, L-644 (Features.TrainingTiers) : le plus haut palier
 	-- de l'échelle Speed possédé, seul (« x64 » avec ×64 et ×2 Speed).
-	-- Cantin 22/12 : × le bonus des zones braquées (attribut de TrainingService, nil zone 7 éteinte), comme le gain du tapis.
-	local zoneBonus = localPlayer:GetAttribute("ZoneSpeedBonus")
-	local multiplier = Monetization.TrainingMultiplier(hasPass) * (if type(zoneBonus) == "number" then zoneBonus else 1)
+	local multiplier = Monetization.TrainingMultiplier(hasPass)
 	return multiplier > 1, string.format(BONUS.MultiplierText, multiplier), ""
 end
 

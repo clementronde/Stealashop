@@ -12,9 +12,8 @@ end
 for _, name in { "GuardAlert", "StoreStealth", "StoreNoLateEntry", "GuardThroughShutter", "GuardReturnThroughShutter" } do
 	softPatchVp("\t" .. name .. " = false,", "\t" .. name .. " = true,")
 end
-if A193_SCENARIO ~= "coupe" then
-	softPatchVp("\tNpcWindowRegen = false,", "\tNpcWindowRegen = true,")
-end
+-- 22/12 : vaut true partout depuis PROD = DEV (Cantin 17/12, f0cd3ef2) : posé dans tous les scénarios.
+softPatchVp("\tNpcWindowRegen = %a+,", "\tNpcWindowRegen = " .. tostring(A193_SCENARIO ~= "coupe") .. ",")
 -- coince : chrono du braquage porté à 14 s (Balance.Heist.Duration) pour que l'entrée soit encore permise quand la vitrine
 -- revient à 10 s (avec 10 s, celui qui entre à ce moment arrive après le chrono et la règle StoreNoLateEntry le ressort).
 if A193_SCENARIO == "coince" then

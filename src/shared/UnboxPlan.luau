@@ -1507,9 +1507,18 @@ local function trim(text: string): string
 	return (string.gsub(text, "%.0$", ""))
 end
 
+-- Zones 8 à 12 : au-delà de « 999T ».
+local ODDS_STEPS: { { Size: number, Letter: string } } =
+	{ { Size = 1e24, Letter = "Sp" }, { Size = 1e21, Letter = "Sx" }, { Size = 1e18, Letter = "Qi" }, { Size = 1e15, Letter = "Qa" } }
+
 -- « 2.4 », « 37 », « 1.2K », « 60K », « 1.5M ». Vague 76 : « 23B » au-delà du milliard. L-538 (variante B) : « 1.2T » au-delà
 -- du millier de milliards (cotes à l'échelle de la zone, Shared/ZoneLuckScale).
 function UnboxPlan.formatOdds(value: number): string
+	for _, step in ODDS_STEPS do
+		if value >= step.Size * 0.9995 then
+			return trim(string.format("%.1f", value / step.Size)) .. step.Letter
+		end
+	end
 	if value >= 999_500_000_000 then
 		return trim(string.format("%.1f", value / 1_000_000_000_000)) .. "T"
 	elseif value >= 999_500_000 then

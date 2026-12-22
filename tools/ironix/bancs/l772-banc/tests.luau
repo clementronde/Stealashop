@@ -87,6 +87,7 @@ template.Parent = AssetsUI
 PROPS.BillboardGui.StudsOffset = Vector3.new(0, 1, 0)
 PROPS.BillboardGui.Adornee = NONE
 PROPS.BillboardGui.ResetOnSpawn = true
+PROPS.BillboardGui.MaxDistance = 60 -- 23/12 : lu par StoreInfoFar (Cantin 14/12, panneau vu 2 fois plus loin), allumé en PROD le 17/12
 local info = new("BillboardGui", "BB_StoreInfo", AssetsUI)
 for _, name in { "StoreName", "HP", "Damage", "Speed" } do
 	new("TextLabel", name, info).Text = name

@@ -364,6 +364,10 @@ local function onBuy(player: Player, theftId: any)
 		answer(player, theftId, "Expired", MESSAGES.Expired)
 		return
 	end
+	if Monetization.TutorialNoPaidOffers(player) then -- L-821 : aucune fenêtre d'achat pendant le tuto ; l'offre reste ouverte
+		answer(player, theftId, "Retry", MESSAGES.Retry)
+		return
+	end
 	if askedOf(player, DataService.Get(player)) ~= nil then
 		answer(player, theftId, "Busy", MESSAGES.Busy)
 		return

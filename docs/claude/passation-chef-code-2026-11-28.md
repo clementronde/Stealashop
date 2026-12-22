@@ -28,7 +28,7 @@ Journal détaillé du 21 et du 22/12 (hors git) : `agents/reserve-2112/ETAT.md`.
 - Bonus de Speed à la première fois de chaque rareté dans chaque zone : 150 / 15K / 300K / 3M / 250M / 6B, **pour la personne qui ramène l'objet en dernier**, peu importe qui l'a porté entre.
 - Fin de tuto : Hoverboard, verrou 3 min. Premier cadeau de temps de jeu à 1 min. Tuto à 8 consignes : dans la mise à jour **d'après** celle-ci.
 - Caisse exclusive à 5 objets : 60 / 25 / 10 / 4 / 1 % ; les Gramophones déjà possédés passent aussi à ×25. Une fois allumée en PROD, ne plus l'éteindre.
-- Zones : bonus ×3 à vie dès la zone 6, vitrines faisables seul dès la zone 7 (la zone 6 reste à deux), cinq armes neuves pour les zones 8 à 12.
+- Zones : **pas** de bonus ×3 de Speed (annulé le 22/12 au soir), seulement la prime fixe par nouvelle rareté ; vitrines faisables seul dès la zone 7 (la zone 6 reste à deux), cinq armes neuves pour les zones 8 à 12.
 - Ouvriers à chaque réparation, boutiques des joueurs comprises. Prix des équipements et valeurs du poids gardés, à juger en jeu. Batte jugée côté frappeur (`BatServerRewind`) : plus tard. « OTHERS' TRAILS » : la rangée reste.
 
 ## 3. Ce qui attend Cantin
@@ -108,6 +108,6 @@ Les 46 bancs de l'ancienne liste relus un par un le 22/12 (`agents-rapport/bancs
 
 - **a312** : 2 échecs, `UI_GiftPicker` et `UI_LockTrap`, écrans ajoutés depuis la photo du contrat de novembre. Un troisième est à examiner.
 
-**En cours de tri le 23/12** : 81 autres bancs rouges sur `main` entre le 18 et le 22/12, jamais jugés (rapports `agents-rapport/rouges-a-2312.md`, `-b`, `-c`).
+Les 81 autres rouges trouvés sur `main` (18 au 22/12) jugés à leur tour dans la nuit du 23/12 : aucun vrai défaut du jeu, tous corrigés (`agents-rapport/rouges-a-2312.md`, `-b`, `-c`). `a247` et `a285` comptent les produits Robux reliés au nombre exact : ils rougiront au prochain produit créé, c'est voulu.
 
 Nouveau rouge après une décision : l'attente se corrige dans le même lot que la règle, avec la date de la décision. Un interrupteur neuf à `X = true` rougit les bancs d'avant : couper X **et** XDev dans leur copie (`tools/ironix/bancs/notes/bancs-rouges-2212/enveloppe.sh`). Bancs hors dépôt : leurs attentes à jour sont dans ce même dossier.

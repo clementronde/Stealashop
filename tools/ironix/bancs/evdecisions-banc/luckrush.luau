@@ -42,7 +42,7 @@ local function drop(parent, name)
 		cache[old] = nil
 	end
 end
-local GAME
+local GAME, SERVICES
 local function req(m)
 	if cache[m] ~= nil then
 		return cache[m]
@@ -52,7 +52,7 @@ local function req(m)
 		return m._value
 	end
 	local fn = assert(loadstring(assert(SOURCES[m._key], m._key), m._key))
-	setfenv(fn, setmetatable({ script = m, require = req, game = GAME, print = function() end }, { __index = _G }))
+	setfenv(fn, setmetatable({ script = m, require = req, game = GAME, workspace = SERVICES.Workspace, print = function() end }, { __index = _G }))
 	local v = fn()
 	cache[m] = v
 	return v
@@ -76,7 +76,7 @@ local ReplicatedStorage = node("ReplicatedStorage")
 local Shared = node("Shared", ReplicatedStorage)
 local Config = node("Config", Shared)
 local Services = node("Services")
-local SERVICES = {
+SERVICES = {
 	Players = { GetPlayers = function()
 		return {}
 	end },
@@ -161,6 +161,11 @@ end
 local CHANCES = SOURCES["shared/ChanceDetails.luau"]
 local partsBody = string.match(CHANCES, "\nfunction ChanceDetails%.PartsOf%(.-\nend\n") or ""
 local viewExpr = string.match(partsBody, "\n%s*Event = ([^\n]+),")
+-- Luck P3 (Cantin 18/12, 34f1fea9) : l'expression est rangée dans une variable locale, que la règle P3 remplace (V4 à V6) ; ici,
+-- la règle d'avant.
+if viewExpr == "event" then
+	viewExpr = string.match(partsBody, "\n%s*local event: any = ([^\n]+)\n")
+end
 check("X3 ChanceDetails.PartsOf : part Event trouvée", viewExpr ~= nil)
 local function viewEvent(reveal)
 	local fn = assert(loadstring("return " .. (viewExpr or "nil"), "vue"))
@@ -211,6 +216,16 @@ check("R4 LUCK ×3 et admin abuse Luck ×2 : LiveEventShelfLuck = 6 (EventServic
 check("R5 coupé, les deux : ×2 (le boost de l'admin abuse seul, comme avant)", npcEvent(OFF) == 2, npcEvent(OFF))
 check("R6 allumé, les deux : ×6, le ×2 compté une seule fois (pas ×12)", npcEvent(ON) == 6, npcEvent(ON))
 check("V2 LUCK ×3 et admin abuse ×2 : la vue montre le bonus du tirage (allumé ×6, coupé ×2)", viewMatches(ON, OFF) and viewEvent(ON) == 6 and viewEvent(OFF) == 2)
+-- Règle d'aujourd'hui (Luck P3, Cantin 18/12 : les sources s'additionnent) : tirage et vue lisent OpenLuck.P3Event, chaque ×N à part.
+local function p3Event(features)
+	setup(features)
+	local rush, admin = req(Shared.OpenLuck).P3Event()
+	return tostring(rush) .. " / " .. tostring(admin)
+end
+check("V4 Luck P3, LUCK ×3 et admin abuse ×2 : 3 et 2, chacun à part (pas 6)", p3Event({ LuckRushEffect = true }) == "3 / 2", p3Event({ LuckRushEffect = true }))
+check("V5 Luck P3, LuckRushEffect coupé : l'admin abuse seul", p3Event({ LuckRushEffect = false }) == "nil / 2", p3Event({ LuckRushEffect = false }))
+check("V6 Luck P3 : la vue lit P3Event, le tirage P3Parts (qui lit P3Event)", string.find(partsBody, "event, admin = OpenLuck.P3Event()", 1, true) ~= nil
+	and string.find(REVEAL, "OpenLuck.P3Parts(player", 1, true) ~= nil and string.find(SOURCES["shared/OpenLuck.luau"], "event, admin = OpenLuck.P3Event(always)", 1, true) ~= nil)
 -- C : LUCK ×3 arrêté, admin abuse seul : rien ne change pour l'admin abuse.
 Events.Stop("banc")
 check("R7 LUCK ×3 arrêté : bannière retirée, LiveEventShelfLuck = 2 (admin abuse seul)", attrs.LiveEvent == nil and attrs.LiveEventShelfLuck == 2, attrs.LiveEventShelfLuck)

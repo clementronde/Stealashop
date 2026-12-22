@@ -2,8 +2,10 @@
 # Banc preuves1-tuto (lot PREUVES-1, 17/12 : critères du suivi technique à prouver avant la version candidate du tuto v7 ;
 # docs/claude/chantier-tests/suivi-technique.tsv). Deux passes, chacune sur une copie de src faite par
 # tools/ironix/bancs/preuves1-commun/passe.sh (vue PROD : chaque XDev = X ; jamais de coupe.sh) :
-#   coupee     src de l'arbre testé (main) tel qu'en PROD : la fonction éteinte garde le comportement d'avant ;
-#   candidate  en plus les 106 interrupteurs de la branche candidate/1712 à true (chaîne du tuto v7 et ensembles prêts) : le critère est prouvé.
+#   coupee     src de l'arbre testé avec toute la chaîne du tuto v4 à v7 et ses voisins remis à false (COUPES plus bas) : la
+#              fonction éteinte garde le comportement d'avant (23/12 : main les a tous à true depuis le 17/12, f0cd3ef2, Cantin :
+#              « je ne veux plus aucune différence entre dev et prod ») ;
+#   candidate  le jeu d'aujourd'hui, avec les 106 interrupteurs de la branche candidate/1712 à true (chaîne du tuto v7 et ensembles prêts) : le critère est prouvé.
 # Trois parties par passe, attentes écrites à la main (littéraux), chaque vérification nomme son T- :
 #   1. pure.luau : T-776 (1) relevé de tous les appels Prompt*Purchase et de leur déclencheur, gardes du tuto ; T-776 (2)
 #      GainController._onTutorialStep extrait (« +X Speed! ») ; T-857 consignes (Shared/TutorialV4), HeistHint caché
@@ -12,7 +14,7 @@
 #      jamais SneakIn après la casse, T-776 (2) étape 6 → 7, T-813 (1) arrivée après le chrono, T-501 vieux profils ;
 #   3. défense : harnais et tests du banc tutodefend (vrai BatService) sur la copie : T-813 (2) le propriétaire frappe
 #      l'intrus en tuto (candidate : scénario « on » ; coupée : « off », seule différence : l'assertion de la coupe du
-#      tutodefend accepte un XDev déjà à false).
+#      tutodefend, X et XDev étant déjà à false dans la copie).
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète ; KEEP=1 : fichiers assemblés gardés
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -61,11 +63,19 @@ sources() { # sources <racine src> <chemins sous src>
 	(cd "$1" && find $2 -name '*.luau' | sort) | awk -v root="$1" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 }
 
-PURE_FILES="shared client/Controllers/ExclusiveShowcaseController.luau client/Controllers/HudMenuController.luau client/Controllers/OfflineController.luau client/Controllers/RobuxShopController.luau client/Controllers/TreadmillTierButtonController.luau client/Controllers/StarterPackOfferController.luau client/Controllers/BubbleController.luau client/Controllers/UpgradeController.luau client/Controllers/WeaponShopController.luau client/Controllers/AuraShopController.luau client/Controllers/GainController.luau client/Controllers/ChaseController.luau client/Controllers/TutorialController.luau client/Controllers/TutorialV4Controller.luau client/Controllers/TutorialGuideController.luau server/Services/BubbleService.luau server/Services/MonetizationService.luau server/Services/UnboxService.luau"
+PURE_FILES="shared client/Controllers/ExclusiveShowcaseController.luau client/Controllers/HudMenuController.luau client/Controllers/OfflineController.luau client/Controllers/RobuxShopController.luau client/Controllers/TreadmillTierButtonController.luau client/Controllers/StarterPackOfferController.luau client/Controllers/BubbleController.luau client/Controllers/UpgradeController.luau client/Controllers/WeaponShopController.luau client/Controllers/AuraShopController.luau client/Controllers/GainController.luau client/Controllers/ChaseController.luau client/Controllers/TutorialController.luau client/Controllers/TutorialV4Controller.luau client/Controllers/TutorialGuideController.luau client/Controllers/HelpInviteController.luau client/Controllers/GiftController.luau client/Controllers/UI/OfferGate.luau server/Services/GiftService.luau server/Services/RevengeService.luau server/Services/BubbleService.luau server/Services/MonetizationService.luau server/Services/UnboxService.luau"
+COUPES="TutorialV4 TutorialTrain5 TutorialBatLater TutorialSpawnSafe TutorialBatOutro TutorialNoSkip TutorialSecondBoxLuck TutorialV5 TutorialV5Fix TutorialV7 TutorialGiftMessage TutorialGiftEarly TutorialDirectRoll TutorialSpawnCamera TutorialStep7Guide TutorialStoreClosedSkip TutorialNoPaidOffers TutorialTrainCheer TutorialSafe TutorialDefendAllowed TutorialPlaceGuide TutorialSmashHint"
 for pass in coupee candidate; do
 	COPY="$T/src-$pass"
 	if ! bash "$PASSE" "$SRC" "$COPY" "$pass"; then
 		echo "$NAME : passe $pass, copie de src impossible : 0 vérification(s), 1 échec(s)"; total_f=$((total_f + 1)); continue
+	fi
+	if [ "$pass" = "coupee" ]; then
+		F="$COPY/shared/Config/Features.luau"
+		for f in $COUPES; do
+			perl -0pi -e "s/^(\\t$f(?:Dev)?) = (?:true|false),/\$1 = false,/mg" "$F"
+			[ "$(grep -cE "^	$f(Dev)? = false," "$F")" = 2 ] || { echo "$NAME : passe coupee, $f pas coupé : 0 vérification(s), 1 échec(s)"; total_f=$((total_f + 1)); }
+		done
 	fi
 	# 1. Partie pure (relevé des appels Prompt*Purchase de toute la copie, hors lignes de commentaire).
 	{
@@ -111,7 +121,7 @@ for pass in coupee candidate; do
 		echo "SCENARIO = \"$scen\""
 		sources "$COPY" "shared server/Services/BatService.luau"
 		if [ "$scen" = "off" ]; then
-			tr -d '\r' < "$DEF/tests.tutodefend.luau" | sed 's/assert(n == 1, "TutorialDefendAllowedDev introuvable dans Features")/assert(n <= 1, "TutorialDefendAllowedDev introuvable dans Features")/'
+			tr -d '\r' < "$DEF/tests.tutodefend.luau" | sed 's/assert(n == 2, "TutorialDefendAllowed et TutorialDefendAllowedDev/assert(n == 0, "déjà coupés par la passe : TutorialDefendAllowed et TutorialDefendAllowedDev/'
 		else
 			tr -d '\r' < "$DEF/tests.tutodefend.luau"
 		fi
