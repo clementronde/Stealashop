@@ -108,6 +108,6 @@ Les 46 bancs de l'ancienne liste relus un par un le 22/12 (`agents-rapport/bancs
 
 - **a312** : 2 échecs, `UI_GiftPicker` et `UI_LockTrap`, écrans ajoutés depuis la photo du contrat de novembre. Un troisième est à examiner.
 
-**En cours de tri le 23/12** : 81 autres bancs rouges sur `main` entre le 18 et le 22/12, jamais jugés (rapports `agents-rapport/rouges-a-2312.md`, `-b`, `-c`).
+Les 81 autres rouges trouvés sur `main` (18 au 22/12) jugés à leur tour dans la nuit du 23/12 : aucun vrai défaut du jeu, tous corrigés (`agents-rapport/rouges-a-2312.md`, `-b`, `-c`). `a247` et `a285` comptent les produits Robux reliés au nombre exact : ils rougiront au prochain produit créé, c'est voulu.
 
 Nouveau rouge après une décision : l'attente se corrige dans le même lot que la règle, avec la date de la décision. Un interrupteur neuf à `X = true` rougit les bancs d'avant : couper X **et** XDev dans leur copie (`tools/ironix/bancs/notes/bancs-rouges-2212/enveloppe.sh`). Bancs hors dépôt : leurs attentes à jour sont dans ce même dossier.
