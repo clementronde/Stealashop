@@ -67,6 +67,7 @@ for name in $SCENARIOS; do
 	fi
 	if [ "${name#*mut-}" != "$name" ]; then
 		total_checks=$((total_checks + 1))
+		if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; fi
 		if printf '%s' "$line" | grep -q ", 0 échec(s)$"; then
 			echo "  ÉCHEC mutant $name : resté vert"
 			total_fails=$((total_fails + 1))
