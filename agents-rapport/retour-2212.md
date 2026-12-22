@@ -86,9 +86,9 @@ Manquait : entre le tuto et la zone 2. L'entonnoir `ZoneTwo` est à part, car in
 
 ## Preuves
 
-- Banc neuf `retour2212` (dans le lanceur) : RETOUR_CHIFFRES. Scénarios file, nouveau, tapis, capture, bouton, essai, notifs, vides, off (tout coupé).
+- Banc neuf `retour2212` (dans le lanceur) : 171 vérifications, 0 échec. Scénarios file, nouveau, tapis, capture, bouton, essai, notifs, vides, off (tout coupé).
 - 9 mutants, 9 rouges : `R2212_MUTANTS=1 bash tools/ironix/bancs/retour2212-banc/run.sh`.
-- Voisins : VOISINS_CHIFFRES
+- Voisins : l467offres 113, bandeaux 99, l911 192, a256 23, a410 39, a414 111, tous à 0 échec, sur l'arbre du commit 8a59d319 (`.lancements-bancs/20261222-154034-8a59d319`). a598 : 5 rouges, les mêmes lignes que sur la base (il n'est pas dans la liste des rouges anciens de commun.md).
 - `l467offres` : une ligne ajoutée à son `run.sh`, qui coupe `StarterPackAfterCash` et `OneOfferAtATime`. Il prouve toujours la règle d'avant (3 min) ; sans elle, 4 attentes de 3 min sont fausses, comme voulu.
 - Typecheck A/B dans un dossier propre au lot : 28 / 1 des deux côtés, aucune différence.
 - Pas prouvé par un banc : le bandeau « Unlock » dans la file commune (relu, et `bandeaux` vert), les vraies fenêtres de Roblox, les écrans de Clément.
