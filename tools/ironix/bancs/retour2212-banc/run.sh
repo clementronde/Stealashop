@@ -117,6 +117,8 @@ mutant() { # mutant <nom>
 		sansduree) F=shared/AutoOffer.luau; E='s/^AutoOffer.MaxHold = 90/AutoOffer.MaxHold = math.huge/' ;;
 		accordavant) F=server/Services/NotificationService.luau; E='s/^(\t\t\t)player:SetAttribute\(Notifications.AskAttribute, Notifications.AskNow\)/\1data.NotificationAsked = os.time() player:SetAttribute(Notifications.AskAttribute, Notifications.AskNow)/' ;;
 		essaicompte) F=server/Services/FunnelService.luau; E='s/if ok and not bought then/if false then/' ;;
+		recompte) F=server/Services/MonetizationService.luau; E='s/note\(state, pass.Key, trial, entry == nil or entry.count\)/note(state, pass.Key, trial, true)/' ;;
+		enchaine) F=shared/AutoOffer.luau; E='s/^\t\tlastMove = now -- .*$//' ;;
 		essaijamaisrelu) F=server/Services/MonetizationService.luau; E='s/if state.trial ~= nil and os.clock\(\)/if false and os.clock()/' ;;
 		deuxparjour) F=server/Services/NotificationService.luau; E='s/math.min\(giftAt \+ DAY \+ Notifications.DayGap, latest\)/giftAt + 3600/' ;;
 		demaindeuxfois) F=server/Services/RewardService.luau; E='s/^(\t);\(data :: any\).TomorrowTold = os.time\(\)/\1local _ = 0/' ;;
@@ -131,7 +133,7 @@ mutant() { # mutant <nom>
 if [ "${R2212_MUTANTS:-}" = "1" ]; then
 	bad=0
 	# mutant:scénarios qui doivent le voir
-	for spec in "sansecart:file nouveau" "cartereste:tapis" "sansordre:nouveau" "pendanttuto:file" "essaigarde:essai" "essaijamaisrelu:essai" "pannegarde:panne" "unvide:essai" "cacheperdu:panne" "boutiquepossede:boutique" "bandeauperdu:ecran" "carteperdue:ecran" "sansduree:file" "accordavant:accord" "essaicompte:essai" "deuxparjour:notifs" "demaindeuxfois:nouveau" "speedpartout:capture"; do
+	for spec in "sansecart:file nouveau" "cartereste:tapis" "sansordre:nouveau" "pendanttuto:file" "essaigarde:essai" "essaijamaisrelu:essai" "pannegarde:panne" "unvide:essai" "cacheperdu:panne" "recompte:panne" "enchaine:file" "boutiquepossede:boutique" "bandeauperdu:ecran" "carteperdue:ecran" "sansduree:file" "accordavant:accord" "essaicompte:essai" "deuxparjour:notifs" "demaindeuxfois:nouveau" "speedpartout:capture"; do
 		m="${spec%%:*}"
 		r=$(R2212_MUTANTS= R2212_MUTANT=$m R2212_SCENARIOS="${spec#*:}" bash "$0" "$ROOT" 2>&1)
 		n=$(printf '%s\n' "$r" | tail -1 | sed -nE 's/.*, ([0-9]+) échec.*/\1/p')

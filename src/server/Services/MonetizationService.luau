@@ -330,7 +330,7 @@ type State = {
 	starterReturning: boolean?, -- 22/12 : tuto déjà fini au premier relevé de la séance
 	trial: { [string]: TrialEntry }?, -- 22/12 : [clé] : effet donné sans achat prouvé (Trials)
 	trialAt: number?, -- 22/12 : os.clock() de la prochaine relecture des essais
-	trialBusy: boolean?, -- 22/12 : relecture en cours
+	trialBusy: number?, -- 22/12 : os.clock() du début de la relecture en cours
 	starterAutoDone: boolean?, -- L-467 : plus rien à prévoir dans cette séance (ouvert, déjà montré, offre finie)
 	pendingAt: number?, -- 29/11 : os.clock() du prochain essai des dons à refaire (PendingGrants) ; nil avant le profil
 	pendingLoad: boolean?, -- 29/11 : true jusqu'au 1er essai après le chargement du profil
@@ -667,7 +667,7 @@ end
 -- profil reste tel qu'il était, et on relit jusqu'à « Owned » ; retiré seulement après deux réponses « plus rien » de suite
 -- (doute : UserOwnsGamePassAsync doit le dire aussi), jamais sur une panne. Attribut PassTrial<Clé> : essai certain, la boutique laisse acheter. Coupé :
 -- possédé, comme avant. Aucun reçu n'est touché.
-MonetizationService.Trials = { Recheck = 60, Confirm = 10 } -- V0 : 60 s, comme PassCheck.SlowRetry ; 10 s avant la 2e réponse vide
+MonetizationService.Trials = { Recheck = 60, Confirm = 10, BusyMax = 300 } -- V0 : 60 s, comme PassCheck.SlowRetry ; 10 s avant la 2e réponse vide ; une relecture bloquée est reprise après 300 s
 function MonetizationService.Trials.entry(state: State?, key: string): TrialEntry?
 	local trial = if state then state.trial else nil
 	return if trial then trial[key] else nil
@@ -3820,7 +3820,9 @@ function MonetizationService.Trials.start(player: Player, pass: Pass, trial: boo
 	if had and not MonetizationService.Trials.on(state, pass.Key) then
 		return -- déjà à lui (acheté, offert par un joueur ou par le studio) : rien à donner ni à compter
 	end
-	MonetizationService.Trials.note(state, pass.Key, trial, true)
+	-- Un doute né à l'arrivée (count = false) le reste : Roblox le disait déjà à lui, un signal de fin d'achat ne le fait pas recompter.
+	local entry = MonetizationService.Trials.entry(state, pass.Key)
+	MonetizationService.Trials.note(state, pass.Key, trial, entry == nil or entry.count)
 	setOwned(player, pass, true, if trial then "essai gratuit" else "pas encore confirmé acheté par Roblox")
 	if not had then
 		onPassAcquired(player, pass)
@@ -3840,10 +3842,21 @@ end
 -- 22/12 : relit ce qui n'est pas prouvé acheté (Trials.Recheck). Réglé entre-temps (achat) : pas repris. Yield.
 function MonetizationService.Trials.recheck(player: Player)
 	local state = states[player]
-	if state == nil or state.trial == nil or state.trialBusy or not MonetizationService.Audit.on("PassTrials") then
+	local busy = if state then state.trialBusy else nil
+	if state == nil or state.trial == nil or (busy ~= nil and os.clock() - busy < MonetizationService.Trials.BusyMax) or not MonetizationService.Audit.on("PassTrials") then
 		return
 	end
-	state.trialBusy = true
+	local started = os.clock()
+	state.trialBusy = started
+	local ok, err = pcall(MonetizationService.Trials.recheckAll, player, state)
+	if state.trialBusy == started then
+		state.trialBusy = nil
+	end
+	if not ok then
+		warn(`[MonetizationService] {player.Name} : relecture des essais arrêtée : {err}`)
+	end
+end
+function MonetizationService.Trials.recheckAll(player: Player, state: State)
 	local keys: { string } = {}
 	for key in state.trial :: { [string]: TrialEntry } do
 		table.insert(keys, key)
@@ -3879,7 +3892,6 @@ function MonetizationService.Trials.recheck(player: Player)
 			setOwned(player, pass, false, "essai gratuit fini")
 		end
 	end
-	state.trialBusy = nil
 end
 
 -- Pour FunnelService : la fin d'achat de ce gamepass est-elle un achat prouvé ? (un essai commencé n'en est pas un) Yield.

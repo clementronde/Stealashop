@@ -120,6 +120,7 @@ end
 function AutoOffer.Turn(key: string, now: number): boolean
 	if current ~= nil and AutoOffer.Yields[current :: string] ~= true and now - currentAt >= AutoOffer.MaxHold then
 		current = nil
+		lastMove = now -- l'offre suivante attend Between, comme après une fermeture
 	end
 	local shown = current
 	if shown == key then

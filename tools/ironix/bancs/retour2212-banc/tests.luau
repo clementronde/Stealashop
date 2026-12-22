@@ -125,7 +125,7 @@ if SCENARIO == "file" then
 	check(not Q.Turn("TreadmillAd", 100), "la carte ne prend la place de personne")
 	Q.Reset()
 	Q.Show("FreeGift", 1000)
-	check(not Q.Turn("UnlockBanner", 1089) and Q.Turn("UnlockBanner", 1090), "jamais refermée : sa place est rendue après 90 s")
+	check(not Q.Turn("UnlockBanner", 1089) and not Q.Turn("UnlockBanner", 1090) and not Q.Turn("UnlockBanner", 1109) and Q.Turn("UnlockBanner", 1110), "jamais refermée : sa place est rendue après 90 s, l'offre suivante 20 s plus tard")
 	section("heure du Starter Pack")
 	check(Q.StarterDueAt(10, nil, false) == nil, "tuto en cours : jamais")
 	check(Q.StarterDueAt(10, 300, false) == 300, "encaissé pendant le tuto : dès sa fin")
@@ -304,12 +304,14 @@ if SCENARIO == "panne" then
 	advance(197)
 	check(r:GetAttribute("PassDoubleSpeed") == true and dataOf(r).Monetization.Passes.DoubleSpeed == true, "effet et cache d'avant gardés")
 	check(MonetizationService.Gift.coveredBy(r, "DoubleSpeed") == "DoubleSpeed" and r:GetAttribute("PassTrialDoubleSpeed") == nil, "toujours à lui : pas de cadeau, « Owned » dans la boutique")
+	finishPassPurchase(r, SPEED.Id, true) -- signal de fin d'achat envoyé sans achat : Roblox le disait déjà à lui à l'arrivée
+	advance(5)
 	OWNERSHIP_FAILS, OWNERSHIP_EMPTY = 0, true
 	advance(300)
 	check(r:GetAttribute("PassDoubleSpeed") == true and dataOf(r).Monetization.Passes.DoubleSpeed == true, "réponses vides : effet et cache gardés")
 	OWNERSHIP_EMPTY = false
 	advance(75)
-	check(dataOf(r).Monetization.Passes.DoubleSpeed == true and #WEEKLY == 1, "confirmé : rien au classement (acheté avant cette séance)")
+	check(dataOf(r).Monetization.Passes.DoubleSpeed == true and #WEEKLY == 1, "confirmé : rien au classement (acheté avant cette séance, faux signal de fin d'achat compris)")
 	summary("scénario retour2212-panne")
 	return
 end
