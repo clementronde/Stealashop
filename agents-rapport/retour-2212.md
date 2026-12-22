@@ -101,7 +101,7 @@ Manquait : entre le tuto et la zone 2. L'entonnoir `ZoneTwo` est à part, car in
 
 ## Preuves
 
-- Banc `retour2212` : 247 vérifications, 0 échec, 13 scénarios. Neufs à la relecture : panne (essai commencé pendant une panne, puis réponse vide ; acheteur pendant une panne), boutique (le vrai `RobuxShopController` pendant un essai), ecran (écran détruit, puis le Starter Pack s'ouvre), accord (fenêtre refusée, redemandée). 18 mutants, 18 rouges.
+- Banc `retour2212` : 246 vérifications, 0 échec, 13 scénarios. Neufs à la relecture : panne (essai commencé pendant une panne, puis réponse vide ; acheteur pendant une panne), boutique (le vrai `RobuxShopController` pendant un essai), ecran (écran détruit, puis le Starter Pack s'ouvre), accord (fenêtre refusée, redemandée). 18 mutants, 18 rouges.
 - Lanceur, commit f68d5061, « Validation : OUI » : retour2212, robuxweek, l804, l467offres, bandeaux, l911, a410, a414 (`.lancements-bancs/20261222-161731-f68d5061`).
 - Lancés seuls sur le même code : l807 45, achatsdecisions 129, recompenses1412 123, cadeau 988, tous à 0 échec. catalogue950 : 3 rouges (texte « ×2 Luck »), les mêmes que sur la base.
 - `robuxweek` : son faux Roblox répond maintenant à `GetPassOwnershipAsync`. Un banc dont le faux ne la connaît pas voit une panne : effet donné, mais ni cache ni classement.
