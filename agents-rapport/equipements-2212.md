@@ -29,7 +29,9 @@ La batte simple n'a pas changé : elle ne donne ni ne lit l'immunité. Batte pui
 
 Un mutant par correctif : 28 mutants, 28 rouges (12 anciens, 16 neufs). Achat à 50 Qa avec le vrai `DataService` : débit exact, session rouverte, rien de perdu. Mort et départ essayés avec chaque effet.
 
-Typecheck : 28 / 1 avant et après, aucune différence. Bancs voisins (batte, PvP, invisibilité) : lancement en cours, dossier `.lancements-bancs/20261222-205027-c01f00b7`.
+Typecheck : 28 / 1 avant et après, aucune différence.
+
+Bancs voisins (lanceur, un à la fois, arbre `src` 74935e7f du commit c01f00b7, dossier `.lancements-bancs/20261222-205027-c01f00b7`) : 11 verts sur 19, dont `equipements` (350 s sous charge), `pvp2112`, `coups2212`, `batrewind`, `refusedhit`, `a503`. **8 rouges, donc « Validation : NON »** : `a124` (3), `a159` (12), `a177` (1), `a411` (1), `l800` (6), `ragdollstate` (8), `tutodefend` (3), `invisible` (1). Les mêmes, relancés sur la base 8f79323e (`20261222-212727-8f79323e`), donnent exactement les mêmes lignes d'échec : **aucun nouvel échec**. `invisible` rougit parce que `StoreHazardService` (pièges des magasins) manque à sa liste de lecteurs de l'invisibilité : à ajouter par le chef.
 
 ## Trois décisions pour Cantin (rien n'a changé)
 Chaque option a été essayée sur une copie : elle fait ce qui est écrit, les passes `on` et `defauts` restent vertes, sauf mention.
@@ -58,7 +60,7 @@ Pour l'interdire avec tout objet volé, `HANDLERS.Speed` : `if payload ~= nil an
 Pour l'interdire, `GearService`, fonction `holdable`, avant `and notImmune(target)` : `and not GuardService.IsChased(target.player)`. Seule la poursuite du vigile de jour est couverte (`GuardService:6708`) ; pour la nuit, ajouter `IsNightChased` (non essayé).
 
 ## Lignes pour le chef
-Aucune n'est nécessaire. Facultatif : `Config/Telemetry`, table `Economy`, après `Tool` : `Gear = { Flow = "Sink", Transaction = "Shop" },`, puis `"Tool"` devient `"Gear"` dans `GearService:218`, pour séparer équipements et armes dans les chiffres.
+Aucune n'est nécessaire au jeu. Facultatif : `Config/Telemetry`, table `Economy`, après `Tool` : `Gear = { Flow = "Sink", Transaction = "Shop" },`, puis `"Tool"` devient `"Gear"` dans `GearService:218`, pour séparer équipements et armes dans les chiffres.
 
 ## Ce qui reste ouvert
 - Changer de serveur remet les recharges à zéro (60 s au plus) : les garder demande un champ de profil.
