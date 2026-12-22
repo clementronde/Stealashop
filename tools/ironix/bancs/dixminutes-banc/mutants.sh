@@ -8,6 +8,7 @@ E=server/Services/TutorialTelemetry.luau
 C=client/Controllers/TutorialV4Controller.luau
 G=client/Controllers/TreadmillGoalController.luau
 K=shared/Config/Tutorial.luau
+M=server/Services/MonetizationService.luau
 # nom|passe|fichier|perl
 LISTE="
 guide-jamais|on|$S|s/marks\.AfterGuide = true/marks.AfterGuide = nil/
@@ -23,11 +24,15 @@ alerte-trop-tot|on|$K|s/NightSoon = 8/NightSoon = 30/
 magasin-vide-vise|on|$S|s/function Late\.stocked\(([^\n]*)\n/function Late.stocked(\$1\n\tif true then return true end\n/
 second-vol-sans-fin|on|$K|s/SecondSteal = 120/SecondSteal = 300/
 antivol-pas-dit|on|$C|s/string\.gsub\(shownSub :: string, \"\\\\n\", \" · \"\)/string.match(shownSub :: string, \"^[^\\\\n]+\")/
-hud-cache|on|$C|s/shape \.\.= \"\+hud\"/shape ..= \"\"/
+hud-cache|on|$C|s/wanted \.\.= \"\+hud\"/wanted ..= \"\"/
 deux-consignes|on|$G|s/guide == \"Shown\"/false/; s/busy = busy or \(guide ~= nil and opened == nil\)//
 par-dessus-tout|on|$C|s/if V7S\.Blocked or covered\(\) then/if covered() then/
 clignote|on|$K|s/Settle = 0\.5/Settle = 0/
 message-interminable|on|$K|s/TellTime = 5/TellTime = 12/
+starter-sans-attente|starter|$M|s/< at or waits then/< at then/
+starter-pas-acquis|starter|$M|s/gifts\.EndGiftShown = true/local _ = 0/
+starter-bloque|starter|$M|s/(\t\t\treturn true\r?\n\t\tend\r?\n\tend\r?\n\treturn )false(\r?\nend\r?\n\r?\nfunction MonetizationService\.StarterAuto\.tick)/\${1}true\$2/
+starter-toujours|starteroff|$M|s/MonetizationService\.Audit\.on\(\"StarterPackAfterGift\"\) and //
 toujours-allume|off|$C|s/TutorialV4\.On\(Features, isDev, \"TutoAfterGuide\"\)/true/
 toujours-corrige|off|$C|s/TutorialV4\.On\(Features, isDev, \"TutoFixes2212\"\)/true/g
 "

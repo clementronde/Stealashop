@@ -207,7 +207,7 @@ do
 	local dernier = masks[#masks].spec
 	check((table.find(dernier.HideScreens, "UI_HUD") == nil) == FIXES, "second vol : UI_HUD visible seulement avec les corrections")
 	if FIXES then
-		local parts = table.concat(if dernier.HideParts then dernier.HideParts.UI_HUD else {}, " ")
+		local parts = table.concat((dernier.HideParts or {}).UI_HUD or {}, " ")
 		check(parts == "AdminButton LeftRail LeftRailTouch RightRail RightRailTouch", `second vol : ADMIN et colonnes toujours cachés ({parts})`)
 		check(table.find(dernier.HideScreens, "UI_RobuxShop") ~= nil and table.find(dernier.HideScreens, "UI_Rewards") ~= nil, "second vol : boutique Robux et récompenses toujours cachées")
 	end

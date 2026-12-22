@@ -4,13 +4,15 @@
 #                 nuit à chaque quart de minute, départ et mort à chaque étape, magasins vidés, anciens joueurs ;
 #   ecran.luau    vrais TutorialV4Controller et TreadmillGoalController rejouant ces parties : ce qui est écrit à l'écran, seconde
 #                 par seconde, sans trou de plus de 10 s ni aller-retour, une seule consigne à la fois.
+#   starter.luau  vrai MonetizationService (mise en place de retour2212) : le Starter Pack ne s'ouvre seul qu'une fois le Hoverboard
+#                 exposé (StarterPackAfterGift) ; passes starter, starteroff (coupé), startertard (TutorialGiftEarly éteint).
 # Passes : on (les trois), court (les trois et TutorialShort), guide, fixes (seuls), off (les trois coupés).
 #   bash run.sh [racine] [passes…]   VERBOSE=1 ; LISTE=1 : la consigne seconde par seconde (VOIR=<partie> : une autre aussi) ;
 #   MUTATION=<nom> (mutants.sh) ; BASE=<racine d'un autre arbre> : passe off identique, serveur et écran, trame par trame.
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; shift || true
-PASSES="${*:-on court guide fixes off}"
+PASSES="${*:-on court guide fixes off starter starteroff startertard}"
 LUAU="$HOME/.rokit/bin/luau.exe"
 NAME="banc dixminutes"
 NOTES="${NOTES_BANCS:-}"
@@ -78,7 +80,32 @@ ecran() { # <src> <passe> <sortie du serveur> <sortie>
 	regler "$T/ecran.luau" "$2"
 	"$LUAU" "$(cygpath -w "$T/ecran.luau")" > "$4" 2>&1
 }
+starter() { # <src> <scénario> <sortie> : assemblage de retour2212-banc/run.sh (scenario)
+	local R="$ROOT/tools/ironix/bancs" B="$NOTES/a150-banc/autres-bancs/a53-banc" x f=()
+	for x in RewardService GroupGiftService InventoryService IndexService MonetizationService DataService DisplayService PlotService TrainingService UnboxService StatsService ToolService ShopService NotificationService FunnelService; do f+=("server/Services/$x.luau"); done
+	for x in RewardsController.luau StarterPackOfferController.luau NotificationController.luau HelpInviteController.luau UnlockBannerController.luau TreadmillAdController.luau UI UnboxController.luau InventoryController.luau Unbox; do [ -e "$1/client/Controllers/$x" ] && f+=("client/Controllers/$x"); done
+	{
+		printf 'SCENARIO = "%s"\n%s\n' "$2" "$V"
+		tr -d '\r' < "$R/l884-banc/stub.luau"; tr -d '\r' < "$R/retour2212-banc/stub.luau"
+		cat "$B/stubs.luau" "$B/ext29.luau" "$B/ext38.luau" "$B/ext46.luau" "$B/stub-anticheat.luau" "$B/ext51.luau" "$B/ext53.luau"
+		sources "$1" shared "${f[@]}"
+		cat "$B/features.luau" "$B/setup51.luau" "$B/setup53.luau" "$NOTES/a166-banc/setup166.luau"
+		tr -d '\r' < "$R/retour2212-banc/tests.luau" | awk '/^if SCENARIO == "vides" then/ { exit } { print }'
+		tr -d '\r' < "$H/starter.luau"
+	} > "$T/starter.luau"
+	local e=()
+	r() { e+=(-e "s/^\t$1 = [a-z]*,/\t$1 = $2,/" -e "s/^\t$1Dev = [a-z]*,/\t$1Dev = false,/"); }
+	for x in Traps Bodyguards DoorGuard CameraRadar Cameras StarterPackAuto StarterPackAfterCash AutoOfferQueue OneOfferAtATime RobuxShop Analytics; do r $x true; done
+	r StarterPackAfterGift "$([ "$2" = off ] && echo false || echo true)"
+	r TutorialGiftEarly "$([ "$2" = tard ] && echo false || echo true)"
+	sed -i -E -e "s/^(\t\tContentProvider = ContentProvider,)\r?$/\1 GroupService = GroupServiceStub, AvatarEditorService = AvatarEditorStub, MemoryStoreService = MemoryStoreStub, ExperienceNotificationService = OptInStub, AnalyticsService = AnalyticsStub,/" -e "s/^(\t)GroupId = 0,/\1GroupId = 777,/" "$T/starter.luau"
+	sed -i "${e[@]}" "$T/starter.luau"
+	"$LUAU" "$(cygpath -w "$T/starter.luau")" > "$3" 2>&1
+}
 for nom in $PASSES; do
+	case "$nom" in starter*)
+		x="${nom#starter}"; starter "$SRC" "${x:-on}" "$T/$nom.out"; bilan "$nom" "$T/$nom.out"; continue ;;
+	esac
 	passe=$nom; COURT=0; [ "$nom" = court ] && { passe=on; COURT=1; }
 	serveur "$SRC" "$passe" "$T/serveur.$passe.out"
 	bilan "serveur $nom" "$T/serveur.$passe.out"

@@ -2104,6 +2104,7 @@ local V7S = {
 	-- en main à cette approche.
 	AfterState = nil :: string?, -- "Shown", "Wait" (demandée, pas encore à l'écran)
 	ClearSince = 0,
+	MaskHud = false,
 	AfterKey = nil :: string?,
 	AfterSince = 0,
 	TellIndex = 0,
@@ -2122,6 +2123,9 @@ local maskPushed = false
 local function setTutorialMask(want: boolean, shape: string?)
 	want = want and not V7S.RewardDone
 	local wanted = if want then shape or "v5" else ""
+	if want and shape and V7S.MaskHud then
+		wanted ..= "+hud"
+	end
 	if wanted == V7S.MaskShape then
 		return
 	end
@@ -2934,11 +2938,8 @@ local function refresh()
 	local instant = false
 	if v7 then
 		local shape = if result.Gui == "Tool" or result.Gui == "Item" then "v7bar" else "v7"
-		shape = if V7S.SafeBarSeen then "v7safe" else shape
-		if step >= 8 and TutorialV4.On(Features, isDev, "TutoFixes2212") then
-			shape ..= "+hud" -- lot dix-minutes (9) : second vol, son argent et sa Speed se voient
-		end
-		setTutorialMask(step > 0, shape)
+		V7S.MaskHud = step >= 8 and TutorialV4.On(Features, isDev, "TutoFixes2212") -- lot dix-minutes (9) : argent et Speed au second vol
+		setTutorialMask(step > 0, if V7S.SafeBarSeen then "v7safe" else shape)
 		local rank = TutorialV4.V7Rank(step, hint, result.Key)
 		if V7S.Short then -- L-995 point 5 : une coche par consigne, pas par geste ni par étape
 			rank = TutorialV4.V7Rank(step, hint, result.Key, true)

@@ -81,6 +81,10 @@ end
 
 local N = 0
 local TRAMES = {}
+local function expose(data)
+	for _, uid in data.Display do if data.Items[uid] and data.Items[uid].Id == GIFT then return true end end
+	return false
+end
 -- opts : duree, alerte (s du début de l'alerte ; nil : pas de nuit), nuit (durée), faits = { { t, fn(j) } }, profil(data), boite (bool)
 local function partie(nom, opts)
 	neuf()
@@ -271,6 +275,7 @@ local function partie(nom, opts)
 			agit(PAS)
 			if next(data.Display) ~= nil then j.argent += 30 * PAS end
 			if j.p:GetAttribute("TrainingMachine") then j.vitesse += TAPIS * PAS j.p:SetAttribute("ShownSpeed", math.floor(j.vitesse)) end
+			if j.exposeA == nil and expose(data) then j.exposeA = j.t end
 			if j.pos.X > 101 and data.ZonesReached == nil then data.ZonesReached = { ["2"] = 1 } end
 		end
 		step(PAS, 4)
@@ -314,10 +319,6 @@ local function allersRetours(trames)
 end
 local function quand(trames, test) for _, f in trames do if test(f) then return f.t end end return nil end
 local function dure(trames, test) local n = 0 for _, f in trames do if test(f) then n += PAS end end return n end
-local function expose(data)
-	for _, uid in data.Display do if data.Items[uid] and data.Items[uid].Id == GIFT then return true end end
-	return false
-end
 SHELF = requireModule(SharedFolder.ShelfOpenState, "server")
 
 print(`== A. compte neuf, 12 minutes, sans nuit puis nuit à 7 min 30 (passe {PASSE})`)
@@ -359,13 +360,14 @@ end
 
 print("== B. la nuit au pire moment : l'alerte commence à chaque quart de minute")
 do
-	local mauvais, pire, sansZone = {}, 0, {}
+	local mauvais, pire, sansZone, tot, tard = {}, 0, {}, math.huge, 0
 	for a = 5, 485, 15 do
 		local j = partie("nuit" .. a, { duree = 720, alerte = a })
 		local liste = allersRetours(j.trames)
 		if #liste > 0 then table.insert(mauvais, `alerte à {a} s : {liste[1]}`) end
 		pire = math.max(pire, #liste)
 		if GUIDE and not (expose(j.data) and j.data.ZonesReached) then table.insert(sansZone, a) end
+		if j.exposeA then tot, tard = math.min(tot, j.exposeA), math.max(tard, j.exposeA) end
 	end
 	if FIXES then
 		check(#mauvais == 0, `B1 33 départs d'alerte : aucun aller-retour ({table.concat(mauvais, " | ")})`)
@@ -373,6 +375,9 @@ do
 		check(#mauvais > 0, `B1 sans les corrections : des allers-retours (le défaut n° 3 ; {#mauvais} départs sur 33)`)
 	end
 	if GUIDE and FIXES then check(#sansZone == 0, `B2 Hoverboard exposé et zone 2 atteinte dans les 33 cas ({table.concat(sansZone, ", ")})`) end
+	if GUIDE then -- l'offre du Starter Pack dure 3600 s de jeu (Config/Monetization.StarterPack.Window)
+		check(tard > 0 and tard <= 900, `B3 Hoverboard exposé entre {tot} et {tard} s : il reste au moins {3600 - tard} s d'offre du Starter Pack`)
+	end
 end
 
 if FIXES then

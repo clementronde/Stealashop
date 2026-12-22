@@ -5212,6 +5212,11 @@ local Features = {
 	-- et Displayed si Config/Funnels les a). Rien ne change pour le joueur. false = pas de ces deux mesures.
 	TutoGiftMeasures = true,
 	TutoGiftMeasuresDev = true,
+	-- 4. Cantin 22/12 au soir : le Starter Pack ne s'ouvre seul qu'une fois le Hoverboard du tuto exposé (acquis ensuite), en plus
+	-- des conditions d'avant ; qui ne l'a pas ou plus : la règle d'avant. MonetizationService.StarterAuto. La carte de la boutique
+	-- Robux ne change pas. Relu à chaque seconde. false = comme avant, exactement.
+	StarterPackAfterGift = false,
+	StarterPackAfterGiftDev = true,
 }
 
 export type Features = typeof(Features)
