@@ -117,8 +117,6 @@ FallbackSignal.Known = {
 	{ Id = "StoreReqSign", File = C .. "StoreReqSignController.luau", Asset = "StoreReqSign", Where = "Billboards", Class = "Model" },
 	-- Modèles et textures
 	{ Id = "LockGate", File = C .. "ShopLockGateController.luau", Asset = "WIN_Plot_LockGate", Where = "Assets", Class = "Model" },
-	-- Cantin 21/12 (Features.DisplayGlass) : « Element » = dit seulement en jeu, donc jamais tant que l'interrupteur est coupé.
-	{ Id = "DisplayGlass", File = "server/Services/DisplayGlassService.luau", Asset = "WIN_Plot_DisplayGlass", Where = "Element" },
 	{ Id = "BoxTrail", File = C .. "TruckController.luau", Asset = "FX_BoxTrail", Where = "Assets" },
 	{ Id = "WitnessSearchIcon", File = C .. "WitnessController.luau", Asset = "bulle du vigile, icône de recherche", Where = "Element" },
 	-- Une ligne par texture : Report("CosmeticTexture:<nom>").
