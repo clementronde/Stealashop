@@ -46,12 +46,15 @@ local MUTANTS = {
 	retour = { SHIELD, "PlotService.OnPlotAssigned(function(player: Player, _plot: Model)\n\t\trefresh(player)", "PlotService.OnPlotAssigned(function(player: Player, _plot: Model)" },
 	fin = { SHIELD, "if data == nil then\n\t\t\treturn\n\t\tend\n\t\tlocal left = (finite", "if true then\n\t\t\treturn\n\t\tend\n\t\tlocal left = (finite" },
 	minuteur = { SHIELD, "\tstopTimer(player)\n\ttimers[player] = task.delay", "\ttimers[player] = task.delay" },
-	depart = { SHIELD, "\tif timer then\n", "\tif timer and player.Character then\n" },
+	depart = { SHIELD, "\t\tstopTimer(player)\n\t\tplot:", "\t\tplot:", SHIELD, "DataService.OnProfileReleasing(stopTimer)", "" },
 	impact = { "shared/RefusedHit.luau", "return not known", "return false" },
 	refaite = { SHIELD, "WindowService.Rebuild(windowId)", "" },
 }
 if MUTANT then
-	patch(table.unpack((assert(MUTANTS[MUTANT], "mutant inconnu"))))
+	local steps = assert(MUTANTS[MUTANT], "mutant inconnu")
+	for i = 1, #steps, 3 do
+		patch(steps[i], steps[i + 1], steps[i + 2])
+	end
 end
 
 SOURCES["stub/TelemetryService"] = "local T = {} function T.LogEconomy() end function T.LogEvent() end return T"

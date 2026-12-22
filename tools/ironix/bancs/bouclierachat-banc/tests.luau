@@ -43,7 +43,7 @@ local function left(player)
 	return (untilOf(player) or 0) - serverTime()
 end
 local function near(a, b)
-	return math.abs(a - b) < 0.01
+	return a ~= nil and b ~= nil and math.abs(a - b) < 0.01
 end
 local function pendingCount(player)
 	return countKeys(DS.Get(player).PendingGrants or {})
@@ -69,8 +69,8 @@ if PASS == "off" or PASS == "coupe" then
 	check(decision(receipt(ann, 9101, "X1")) == "PurchaseGranted" and left(ann) > 3590 and left(ann) <= 3600, "reçu accepté, 1 h écrite")
 	check((shopOf(ann):GetAttribute("BaseShieldUntil") ~= nil) == (PASS == "off"), "effet seulement si le bouclier est allumé")
 	check(#notifies(ann, "Shield on!") == messages, `messages d'achat : {messages}`)
-	local first = untilOf(ann)
-	check(saved(ann).BaseShieldUntil == first and saved(ann).Purchases.X1 ~= nil, "temps et reçu écrits ensemble")
+	local first = untilOf(ann) or 0
+	check(saved(ann) ~= nil and saved(ann).BaseShieldUntil == first and saved(ann).Purchases.X1 ~= nil, "temps et reçu écrits ensemble")
 	check(decision(receipt(ann, 9101, "X1")) == "PurchaseGranted" and untilOf(ann) == first, "reçu rejoué : rien de plus")
 
 	section("3. dette, vente coupée, retour : temps donné une fois")
