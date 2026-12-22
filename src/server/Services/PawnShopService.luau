@@ -35,10 +35,11 @@
 -- et (RemoteGuards, 08/12, interrupteur allumé seulement) contrôle immédiat de l'anti-triche passé (AntiCheatService.Verify).
 -- Loin du stand ou profil pas chargé : ignoré (une ligne en Studio). Vente refusée parce que l'offre a changé :
 -- PawnSold(0, 0) puis la nouvelle PawnOffer.
--- 22/12 (Features.MoneyFixes2212) : « tout vendre » exige aussi les MÊMES objets aux mêmes prix que l'offre de ce nombre envoyée au
--- joueur (shown). Le client garde sa confirmation ouverte quand l'offre se rafraîchit et ne renvoie que le nombre : si deux
+-- 22/12 (Features.MoneyFixes2212) : « tout vendre » exige aussi les MÊMES objets aux mêmes prix que l'offre confirmée. PawnOffer
+-- porte un numéro (offerId), qui ne change que si les objets ou les prix de « tout vendre » changent ; le client renvoie celui
+-- de l'offre que le joueur a confirmée. Sans numéro (client d'avant) : le contenu de l'offre de ce nombre (ByCount) ; si deux
 -- offres du même nombre ont différé depuis la dernière réponse à une vente, on ne sait pas laquelle il a lue, donc refus et
--- nouvelle offre. Coupé : le nombre seul, comme avant.
+-- nouvelle offre. Coupé : le nombre seul, sans numéro, comme avant.
 -- Vente : l'objet tenu en main, s'il est vendu, est d'abord rangé (HeldItemService.Stow) ; chaque objet est
 -- retiré de Items du profil, puis l'argent est versé par DataService.AddCash, dans la même exécution, sans yield
 -- (pas de vente en double). Puis InventoryService.Refresh (écran et barre du bas). HeldItemService est chargé au
@@ -266,8 +267,9 @@ local function computeOffer(player: Player, data: Data): Offer
 	}
 end
 
--- [joueur][nombre d'objets] = contenu de l'offre envoyée ; false : deux offres de ce nombre ont différé (voir l'en-tête).
-local shown: { [Player]: { [number]: string | false } } = {}
+-- Dernière offre envoyée (Id, Content) ; ByCount[nombre d'objets] = contenu, false : deux offres de ce nombre ont différé.
+type Shown = { Id: number, Content: string, ByCount: { [number]: string | false } }
+local shown: { [Player]: Shown } = {}
 
 -- 22/12 (Features.MoneyFixes2212 / MoneyFixes2212Dev) : lu à chaque appel ; module absent d'un banc : coupé, comme avant.
 local function moneyFixes(): boolean
@@ -291,14 +293,20 @@ end
 -- `answered` : juste après PawnSold (le client a oublié sa confirmation) : les offres d'avant ne comptent plus.
 local function sendOffer(player: Player, offer: Offer, answered: boolean?)
 	if moneyFixes() then
-		local mine = shown[player]
-		if mine == nil or answered then
-			mine = {}
-			shown[player] = mine
-		end
-		local sent: { [number]: string | false } = mine :: any
 		local count, content = #offer.AllUids, contentOf(player, offer)
+		local mine: Shown = shown[player] or { Id = 0, Content = "", ByCount = {} }
+		shown[player] = mine
+		if mine.Id == 0 or mine.Content ~= content then
+			mine.Id += 1
+			mine.Content = content
+		end
+		if answered then
+			mine.ByCount = {}
+		end
+		local sent = mine.ByCount
 		sent[count] = if sent[count] == nil or sent[count] == content then content else false
+		Net.Server.PawnOffer:Fire(player, offer.HeldUid or "", offer.HeldItemId or "", offer.HeldPrice, count, offer.AllPrice, mine.Id)
+		return
 	end
 	Net.Server.PawnOffer:Fire(player, offer.HeldUid or "", offer.HeldItemId or "", offer.HeldPrice, #offer.AllUids, offer.AllPrice)
 end
@@ -542,14 +550,26 @@ local function onSellHeld(player: Player, itemUid: string)
 	sendOffer(player, computeOffer(player, data), true)
 end
 
-local function onSellAll(player: Player, count: number)
+-- true si l'offre du moment n'est pas celle que le joueur a confirmée (numéro `offerId`, ou nombre seul sans numéro).
+local function offerChanged(player: Player, offer: Offer, count: number, offerId: number?): boolean
+	local mine = shown[player]
+	if mine == nil then
+		return true
+	end
+	local content = contentOf(player, offer)
+	if offerId ~= nil then
+		return offerId ~= mine.Id or content ~= mine.Content
+	end
+	return mine.ByCount[count] ~= content
+end
+
+local function onSellAll(player: Player, count: number, offerId: number?)
 	local data = checked(player, "PawnSellAll")
 	if data == nil then
 		return
 	end
 	local offer = computeOffer(player, data)
-	local mine = shown[player]
-	local changed = moneyFixes() and (mine == nil or mine[count] ~= contentOf(player, offer))
+	local changed = moneyFixes() and offerChanged(player, offer, count, offerId)
 	if #offer.AllUids == 0 or #offer.AllUids ~= count or changed then
 		log(`{player.Name} : PawnSellAll({count}) refusé, {#offer.AllUids} objet(s) vendable(s){if changed then ", contenu différent de l'offre" else ""}`)
 		Net.Server.PawnSold:Fire(player, 0, 0)

@@ -100,7 +100,10 @@ local function dataStoreService(server)
 						table.insert(list, { key = k, value = v })
 					end
 					table.sort(list, function(a, b)
-						return a.value > b.value
+						if a.value ~= b.value then
+							return a.value > b.value
+						end
+						return if server.tieDown then a.key > b.key else a.key < b.key -- égalités : ordre propre à chaque lecture
 					end)
 					while #list > size do
 						table.remove(list)
@@ -165,7 +168,7 @@ local function node(module)
 	})
 	return self
 end
-local function newServer(name, skew, owner)
+local function newServer(name, skew, owner, off)
 	local server = { name = name, skew = skew or 0, budget = 100, players = {}, data = {}, owner = owner or 0, dead = false, notifies = {}, gives = {}, giveMode = "ok" }
 	local results = {}
 	local function mod(value)
@@ -263,7 +266,9 @@ local function newServer(name, skew, owner)
 	config.Rarities = mod({ ById = { Rare = { DisplayName = "Rare" } } })
 	config.Zones = mod({ {}, {}, {}, {}, {}, {} })
 	shared.Format = mod({ money = tostring, short = tostring })
-	shared.LiveFeatures = mod({ On = function(key) return require_(config.Features)[key] == true end })
+	-- off : ce serveur-là tourne encore avec l'interrupteur coupé (publication en cours).
+	shared.LiveFeatures = mod({ On = function(key) return require_(config.Features)[key] == true and not (off and key == "MoneyFixes2212") end })
+	under(shared, "SilentFailFix", "shared/SilentFailFix.luau")
 	shared.Net = node()
 	shared.Net.Net = mod({ Server = { Notify = { Fire = function(_, player, message, kind)
 		table.insert(server.notifies, { player = player, message = message, kind = kind })
@@ -564,6 +569,89 @@ do
 	check(total == 0, `rien de changé depuis la dernière écriture : aucune écriture finale ({total})`)
 end
 
+section(`A6.8 (R1) écriture du départ ratée, arrivée ailleurs après minuit ({CA_PASS})`)
+do
+	resetWorld(-300)
+	local a, b = newServer("A"), newServer("B")
+	local ann = newPlayer(91)
+	a.join(ann, newData(100, 2))
+	advanceTo(-10)
+	a.data[ann].Lifetime.Steals += 7
+	a.budget = 0
+	local data = a.leave(ann)
+	advanceTo(5)
+	b.join(ann, data)
+	advanceTo(900)
+	fixed(steals(2950, ann) == 9, steals(2950, ann) == 2, `9 vols au profil, 9 au classement ({tostring(steals(2950, ann))})`)
+	check(rewards(b, ann) == 1, "une récompense")
+end
+
+if ON then
+	section("A6.9 serveur en avance de 50 s, écriture finale à 235 s")
+	resetWorld(-168) -- lectures vers 200 et 320 s réelles
+	local ahead, a, b = newServer("Avance", 50), newServer("A"), newServer("B")
+	local ann, bob = newPlayer(101), newPlayer(102)
+	ahead.join(ann, newData(100, 8))
+	b.join(bob, newData(100, 6))
+	advanceTo(-10)
+	b.budget = 0
+	b.data[bob].Lifetime.Steals += 4
+	local data = b.leave(bob)
+	advanceTo(234)
+	a.join(bob, data)
+	advanceTo(239)
+	check(steals(2950, bob) == 10, `écrit avant 240 s ({tostring(steals(2950, bob))})`)
+	advanceTo(900)
+	check(string.find(rewardLine(ahead, ann, "Steals"), "#2!", 1, true) ~= nil, `serveur en avance : Ann 2e ({rewardLine(ahead, ann, "Steals")})`)
+	check(string.find(rewardLine(a, bob, "Steals"), "#1!", 1, true) ~= nil, `serveur à l'heure : Bob 1er ({rewardLine(a, bob, "Steals")})`)
+
+	section("A6.10 un serveur allumé, un serveur encore coupé")
+	resetWorld(-300)
+	local new, old = newServer("Neuf"), newServer("Ancien", 0, 0, true)
+	ann, bob = newPlayer(103), newPlayer(104)
+	new.join(ann, newData(100, 4))
+	old.join(bob, newData(100, 6))
+	advanceTo(-10)
+	new.data[ann].Lifetime.Steals += 4
+	new.budget = 0 -- valeur finale écrite tard : l'ancien serveur a déjà lu
+	advanceTo(150)
+	new.budget = 100
+	advanceTo(900)
+	check(steals(2950, ann) == 8, "le serveur neuf écrit sa valeur finale")
+	-- Limite connue, raison de la consigne de publication : deux premiers.
+	check(string.find(rewardLine(new, ann, "Steals"), "#1!", 1, true) ~= nil and string.find(rewardLine(old, bob, "Steals"), "#1!", 1, true) ~= nil, "limite : l'ancien serveur a lu trop tôt, deux premiers")
+	local dataAnn, dataBob = new.leave(ann), old.leave(bob)
+	old.join(ann, dataAnn)
+	new.join(bob, dataBob)
+	advanceTo(2000)
+	check(rewards(new, ann) + rewards(old, ann) == 1 and rewards(new, bob) + rewards(old, bob) == 1, "une seule récompense chacun, même en changeant de serveur")
+end
+
+section(`A6.11 égalités ({CA_PASS})`)
+do
+	resetWorld(-300)
+	local a, b = newServer("A"), newServer("B")
+	b.tieDown = true -- la DataStore rend les égalités dans l'autre ordre
+	local list = { newPlayer(203), newPlayer(201), newPlayer(202) }
+	a.join(list[1], newData(100, 5))
+	b.join(list[2], newData(100, 5))
+	b.join(list[3], newData(100, 5))
+	advanceTo(900)
+	check(string.find(rewardLine(b, list[2], "Steals"), "#1!", 1, true) ~= nil and string.find(rewardLine(b, list[3], "Steals"), "#2!", 1, true) ~= nil and string.find(rewardLine(a, list[1], "Steals"), "#3!", 1, true) ~= nil, "mêmes rangs partout : le plus petit UserId d'abord")
+	-- 105 joueurs à égalité, 100 places : le 105e n'a rien, et sa semaine est réglée.
+	resetWorld(-300)
+	STORE[STEALS .. 2950] = {}
+	for i = 1, 104 do
+		STORE[STEALS .. 2950][tostring(1000 + i)] = 5
+	end
+	local s = newServer("A")
+	local last = newPlayer(1105)
+	local data = newData(100, 5)
+	s.join(last, data)
+	advanceTo(900)
+	check(rewards(s, last) == 0 and #data.WeeklyBoard.Pending == 0, `105e à égalité : rien, semaine réglée ({rewards(s, last)}, {#data.WeeklyBoard.Pending})`)
+end
+
 ---------------------------------------------------------------- A7
 local function rewardCase(mode)
 	resetWorld(-300)
@@ -595,9 +683,9 @@ do
 	fixed(n == 1 and #data.WeeklyBoard.Pending == 0, n == 0, `une seule fois ({n})`)
 	check(ann ~= nil, "joueur présent")
 end
-for _, mode in { "error-after", "error-before" } do
-	section(`A7.2 don qui lève une erreur : {mode} ({CA_PASS})`)
-	local s, ann, data = rewardCase(mode)
+section(`A7.2 don qui lève une erreur après l'objet ({CA_PASS})`)
+do
+	local s, ann, data = rewardCase("error-after")
 	s.giveMode = "ok"
 	advanceTo(1500)
 	local back = s.leave(ann)
@@ -608,7 +696,7 @@ for _, mode in { "error-after", "error-before" } do
 	for _ in data.Items do
 		n += 1
 	end
-	check(n == (if mode == "error-after" then 1 else 0), `jamais redonné, même après un changement de serveur ({n} objet)`)
+	check(n == 1, `jamais redonné, même après un changement de serveur ({n} objet)`)
 	check(rewards(s, ann) + rewards(s2, ann) == 1, "un seul essai de don")
 	local told = 0
 	for _, e in s.notifies do
@@ -617,6 +705,71 @@ for _, mode in { "error-after", "error-before" } do
 		end
 	end
 	fixed(told == 1, told == 0, `joueur prévenu une fois ({told})`)
+end
+local function countOf(items)
+	local n = 0
+	for _ in items do
+		n += 1
+	end
+	return n
+end
+section(`A7.2 bis (R4) don qui lève une erreur avant l'objet ({CA_PASS})`)
+do
+	local s, ann, data = rewardCase("error-before")
+	check(countOf(data.Items) == 0, "rien créé")
+	fixed(data.WeeklyBoard.Rewarded.WeeklySteals == nil and data.WeeklyBoard.Pending[1] == 2950, data.WeeklyBoard.Rewarded.WeeklySteals == 2950, "la semaine attend")
+	advanceTo(3000) -- bien plus de 5 essais : rien d'autre n'attend, elle n'est jamais abandonnée
+	fixed(data.WeeklyBoard.Pending[1] == 2950 and data.WeeklyBoard.Failed == nil and #s.gives > 10, countOf(data.Items) == 0, `toujours gardée après {#s.gives} essais`)
+	s.giveMode = "ok"
+	advanceTo(3300)
+	fixed(countOf(data.Items) == 1, countOf(data.Items) == 0, `donnée quand l'erreur passe ({countOf(data.Items)})`)
+	local back = s.leave(ann)
+	local s2 = newServer("B")
+	s2.join(ann, back)
+	advanceTo(4500)
+	fixed(countOf(data.Items) == 1 and #data.WeeklyBoard.Pending == 0, countOf(data.Items) == 0, "une seule fois, même ailleurs")
+end
+section(`A7.4 (R3) refus permanent ({CA_PASS})`)
+for _, mode in { "Invalid", "error-before", "NoContent" } do
+	resetWorld(-300)
+	STORE[STEALS .. 2949] = { ["93"] = 5 }
+	local s = newServer("A")
+	local ann = newPlayer(93)
+	local data = newData(100, 5)
+	data.WeeklyBoard.Pending = { 2949 }
+	s.giveMode = mode
+	s.join(ann, data)
+	local board = data.WeeklyBoard
+	advanceTo(1200)
+	local failed = board.Failed or {}
+	fixed(failed[1] ~= nil and failed[1].Week == 2949 and failed[1].Stat == "WeeklySteals" and failed[1].Rank == 1 and #failed[1].Reason > 0, board.Failed == nil, `{mode} : la récompense due reste lisible dans le profil`)
+	fixed(table.find(board.Pending, 2949) == nil, true, `{mode} : la semaine 2949 ne bloque plus`)
+	local told = 0
+	for _, e in s.notifies do
+		told += if string.find(e.message, "(Steals): #1! Something went wrong", 1, true) then 1 else 0
+	end
+	fixed(told == #failed, told == 0, `{mode} : joueur prévenu une fois par récompense refusée ({told})`)
+	s.giveMode = "ok"
+	advanceTo(1500)
+	fixed(countOf(data.Items) == (if mode == "Invalid" then 0 else 1), true, `{mode} : semaine 2950 donnée si elle attend encore ({countOf(data.Items)})`)
+	fixed(#board.Pending == 0 and #failed == (if mode == "Invalid" then 2 else 1), true, `{mode} : rien d'autre en attente, {#failed} dans Failed`)
+end
+section(`A7.5 deux joueurs refusés, deux lignes dans le journal ({CA_PASS})`)
+do
+	resetWorld(-300)
+	local s = newServer("A")
+	for _, id in { 94, 95 } do
+		s.join(newPlayer(id), newData(100, 5))
+	end
+	s.giveMode = "NoContent"
+	advanceTo(2000)
+	local seen = { ["(94,"] = 0, ["(95,"] = 0 }
+	for _, line in s.log do
+		for id in seen do
+			seen[id] += if string.find(line, id, 1, true) then 1 else 0
+		end
+	end
+	fixed(seen["(94,"] == 1 and seen["(95,"] == 1, true, `chaque joueur nommé une fois ({seen["(94,"]}, {seen["(95,"]})`)
 end
 section(`A7.3 inventaire plein, comme avant ({CA_PASS})`)
 do

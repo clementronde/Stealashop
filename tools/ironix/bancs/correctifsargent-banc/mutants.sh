@@ -3,9 +3,9 @@
 ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; shift || true
 survivors=0
-for m in ${*:-finale lecture abandon depart cheval retard rien doubledon muet quetes quetesborne temps tempsborne receleur rafraichi claiming boucle coupe}; do
+for m in ${*:-finale lecture abandon depart cheval retard rien doubledon muet quetes quetesborne temps tempsborne receleur rafraichi claiming boucle coupe arrivee marge egalite empreinte invalide essais renonce efface nom uncadeau numero contenu numeroneuf client}; do
 	part=don; pass=on
-	case "$m" in finale|lecture|abandon|depart|cheval|retard|rien|doubledon|muet) part=semaine ;; coupe) part="semaine don"; pass=off ;; esac
+	case "$m" in finale|lecture|abandon|depart|cheval|retard|rien|doubledon|muet|arrivee|marge|egalite|empreinte|invalide|essais|renonce|efface|nom) part=semaine ;; client) part=client ;; coupe) part="semaine don"; pass=off ;; esac
 	out=$(CORRECTIFSARGENT_MUTANT="$m" PARTS="$part" PASSES="$pass" bash "$ME/run.sh" "$ROOT" 2>&1)
 	if printf '%s' "$out" | grep -qE "mutant :|mutant inconnu|arrêté avant la fin"; then echo "$m : PAS POSÉ ou banc arrêté"; printf '%s\n' "$out" | tail -8; survivors=$((survivors + 1))
 	elif printf '%s' "$out" | grep -q "ÉCHEC"; then echo "$m : attrapé ($(printf '%s\n' "$out" | grep -c "ÉCHEC") échecs) :$(printf '%s\n' "$out" | grep -m1 "ÉCHEC" | sed 's/.*ÉCHEC//')"

@@ -177,6 +177,54 @@ do
 	data.Items["u_" .. C] = nil
 	ask()
 	check(sellAll(2) == 2, "offres de nombres différents : la dernière confirmée est vendue")
+	-- Client du jour : il renvoie le numéro de l'offre confirmée (6e argument de PawnOffer).
+	local function offerId()
+		local list = remotes("PawnOffer", function(e) return e.to == cal end)
+		return list[#list].args[6]
+	end
+	local function sellOffer(count, id)
+		advance(0.6)
+		local before = #remotes("PawnSold", function(e) return e.to == cal end)
+		fireAs(cal, "PawnSellAll", count, id)
+		flush()
+		local list = remotes("PawnSold", function(e) return e.to == cal end)
+		return if #list > before then list[#list].args[2] else nil
+	end
+	put(A, B)
+	ask()
+	local first = offerId()
+	if ON then
+		check(type(first) == "number", "offre numérotée")
+		ask()
+		check(offerId() == first, "même offre redemandée : même numéro")
+		put(A, C) -- parti sans vendre, revenu avec autant d'objets, mais d'autres
+		ask()
+		local second = offerId()
+		check(second ~= first, "autres objets : autre numéro")
+		check(sellOffer(2, second) == 2 and next(data.Items) == nil, "revenu avec autant d'objets différents : vendu du premier coup")
+		put(A, B)
+		ask()
+		local old = offerId()
+		put(A, C)
+		ask()
+		cash = data.Cash
+		check(sellOffer(2, old) == 0 and data.Items["u_" .. C] ~= nil and data.Cash == cash, "confirmation de l'ancienne offre : pas vendu")
+		put(A, B)
+		ask()
+		put(A, C)
+		check(sellOffer(2, offerId()) == 0 and data.Items["u_" .. C] ~= nil, "objet remplacé sans nouvelle offre : pas vendu")
+		local now = offerId()
+		for _, id in { 0, -1, 1.5, 1e12, 0 / 0, "7", true } do
+			check(sellOffer(2, id) == nil and data.Items["u_" .. C] ~= nil, `numéro {tostring(id)} : refusé par Net`)
+		end
+		check(sellOffer(2, 999) == 0, "numéro inventé : pas vendu")
+		check(sellOffer(2, now) == 2 and data.Cash > cash, "bon numéro : vendu")
+		check(sellOffer(2, now) == 0, "numéro rejoué : rien de plus")
+	else
+		check(first == nil, "coupé : offre sans numéro, comme avant")
+		put(A, C)
+		check(sellOffer(2, 5) == 2, "coupé : numéro ignoré, le nombre seul compte")
+	end
 	put(A, B)
 	check(sellAll(3) == 0 and data.Items["u_" .. A] ~= nil, "nombre faux : refusé")
 	leave(cal)
@@ -211,7 +259,8 @@ do
 	broken[dan] = true
 	advance(20)
 	check(not given(dan, "G-1"), "livraison en erreur : rien donné")
-	check(#queueOf(8104) == 1, "le cadeau reste dans la DataStore")
+	local inbox = dataOf(dan).Monetization.GiftInbox
+	check(#queueOf(8104) == 1 or (inbox ~= nil and inbox["G-1"] ~= nil), "le cadeau reste gardé (DataStore ou profil)")
 	broken[dan] = nil
 	local eve = join("Eve", newProfile8(), 8105)
 	advance(2)
@@ -243,6 +292,72 @@ do
 	local back = join("Eve", nil, 8105)
 	advance(POLL + 30)
 	fixed(given(back, "G-5") and #queueOf(8105) == 0, true, "départ en cours de lecture : donné au retour")
+	-- (R6) Un cadeau en erreur ne retient pas les autres : donnés, sauvegardés, retirés de la DataStore ; lui reste gardé.
+	local bad = nil
+	for key, offer in sharedModule("Config/Monetization").Gifts.ByKey do
+		if offer.Kind == "Pass" and (bad == nil or key < bad) then
+			bad = key
+		end
+	end
+	MS.Gift.problem = function(player, data, offer)
+		if offer.Key == bad then
+			error("boom d'une seule offre")
+		end
+		return realProblem(player, data, offer)
+	end
+	if ON then
+		DSS.data.GiftInbox["Player_8190"] = {
+			{ Id = "R-1", Key = bad, From = 1, FromName = "Zed", At = 3 },
+			{ Id = "R-2", Key = "Cash10", From = 1, FromName = "Zed", At = 4 },
+		}
+		local rex = join("Rex", newProfile8(), 8190)
+		advance(POLL * 2 + 15)
+		check(given(rex, "R-2") and #queueOf(8190) == 0, `le bon cadeau est donné et retiré de la DataStore ({#queueOf(8190)} en file)`)
+		check(not given(rex, "R-1") and dataOf(rex).Monetization.GiftInbox["R-1"] ~= nil, "le cadeau en erreur reste dans le profil")
+		advance(5)
+		leave(rex)
+		advance(2)
+		local saved = SAVED["Player_8190"]
+		local text = if saved then saved else nil
+		check(text ~= nil, "profil sauvegardé")
+		rex = join("Rex", nil, 8190)
+		advance(POLL + 10)
+		check(given(rex, "R-2") and dataOf(rex).Monetization.GiftInbox["R-1"] ~= nil, "au retour : R-2 toujours noté donné, R-1 toujours gardé")
+		local cashNow = dataOf(rex).Cash
+		MS.Gift.problem = realProblem
+		advance(POLL * 2 + 15)
+		check(given(rex, "R-1") and dataOf(rex).Cash == cashNow, "l'erreur passe : R-1 donné, R-2 pas redonné")
+
+		-- Erreur hors d'un cadeau (sauvegarde) : ni témoin bloqué, ni boucle arrêtée.
+		local DS = serverModule("DataService")
+		local realAsync, realSave = DS.SaveAsync, DS.Save
+		DS.SaveAsync = function(player, ...)
+			if player == rex then
+				error("boom de la sauvegarde")
+			end
+			return realAsync(player, ...)
+		end
+		gift(8190, "R-3")
+		advance(POLL + 10)
+		check(#queueOf(8190) == 1, "sauvegarde en erreur : le cadeau reste dans la DataStore")
+		DS.SaveAsync = realAsync
+		advance(POLL * 2 + 15)
+		check(given(rex, "R-3") and #queueOf(8190) == 0, "puis retiré : le passage suivant a eu lieu")
+		DS.Save = function(player, ...)
+			if player == rex then
+				error("boom de la sauvegarde")
+			end
+			return realSave(player, ...)
+		end
+		dataOf(rex).Monetization.GiftInbox["R-4"] = { Key = "Cash10", From = 1, FromName = "Zed", At = 5, Tries = 0 }
+		advance(POLL + 10)
+		check(given(rex, "R-4"), "R-4 donné, sa sauvegarde lève une erreur")
+		DS.Save = realSave
+		gift(8190, "R-5")
+		advance(POLL * 2 + 15)
+		check(given(rex, "R-5"), "la relecture continue pour tout le monde")
+		leave(rex)
+	end
 	MS.Gift.problem = realProblem
 	-- Coupé : l'erreur remonte et arrête la boucle, une seule fois (attendue ici, retirée du compte du harnais).
 	local raised = FAILS - checkFails - taskErrors

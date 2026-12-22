@@ -53,9 +53,13 @@
 --     FINAL_WRITE_SECONDS s. Le classement fini n'est lu qu'à FINAL_READ_SECONDS s, quand plus aucun serveur n'y écrit : tous
 --     lisent le même (récompenses 5 à 7 min après minuit, avant : 2 min au plus). Rien n'attend à la fermeture d'un serveur
 --     (écritures en tâche de fond, comme au départ d'un joueur). Une écriture va toujours dans la semaine des compteurs du
---     profil ; un serveur en retard d'une semaine ne remet plus à zéro les compteurs déjà commencés ailleurs. Récompense :
---     « rien donné » n'est plus noté (elle attend, comme inventaire plein) ; don en erreur : noté (jamais deux fois), joueur
---     prévenu. Coupé : comme avant.
+--     profil ; un serveur en retard d'une semaine ne remet plus à zéro les compteurs déjà commencés ailleurs. Un joueur qui
+--     arrive avec les compteurs de la semaine finie les fait écrire aussi (l'écriture de son départ a pu rater). Récompense :
+--     « rien donné » n'est plus noté (elle attend, comme inventaire plein), don en erreur non plus si le profil n'a pas changé
+--     (SilentFailFix.Mark) ; profil changé : noté, jamais deux fois, joueur prévenu. Refus permanent (« Invalid », ou GIVE_TRIES
+--     essais ratés alors qu'une autre semaine attend) : la semaine laisse passer les suivantes, le joueur est prévenu, et la
+--     récompense due reste dans le profil : WeeklyBoard.Failed = { { Stat, Week, Rank, Reason, At } }, à compenser à la main.
+--     Coupé : comme avant.
 --
 -- Crochet de test, STUDIO SEULEMENT, barre de commande serveur :
 --   workspace:SetAttribute("WeeklyBoardTest", "Rollover")  -- avance l'horloge du service d'une semaine : la semaine en
@@ -203,6 +207,15 @@ local FINAL_RETRY_SECONDS = 15 -- entre deux essais d'écriture
 local ERROR_MESSAGE = "Weekly leaderboard (%s): #%d! Something went wrong with your reward. If it's missing, ask for help in our Roblox group."
 local finals: { [number]: { Week: number, Values: { [string]: number } } } = {} -- [UserId] = valeurs finales pas encore écrites
 local nextFinal = 0
+local GIVE_TRIES = 5 -- dons ratés d'une même récompense (une session) avant de laisser passer les semaines suivantes
+local giveTries: { [Player]: { [string]: number } } = {} -- [joueur]["stat:semaine"] = dons ratés
+-- Empreinte du profil (comme QuestService) ; module absent d'un banc : nil, un don en erreur est toujours noté.
+local SilentFix: any = (function(): any
+	local ok, result = pcall(function(): any
+		return require(Shared.SilentFailFix)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local seenWeek: number? = nil -- dernière semaine vue par Step
 
 -- 22/12 (Features.MoneyFixes2212 / MoneyFixes2212Dev) : lu à chaque appel ; module absent d'un banc : coupé, comme avant.
@@ -256,9 +269,9 @@ local function keepFinal(userId: number, week: number, board: any, steals: numbe
 end
 
 -- Compteurs de la semaine `week` du profil, créés, réparés et remis à zéro au changement de semaine. a430 (L-325 (3)) :
--- la semaine qui se ferme va dans Pending si le joueur y a un revenu ou un vol (elle attend sa récompense). `userId` : joueur
--- déjà suivi sur ce serveur, ses valeurs finales sont gardées (keepFinal) ; nil : profil qui arrive, écrit à son départ d'ailleurs.
-local function boardOf(data: Data, week: number, userId: number?): any
+-- la semaine qui se ferme va dans Pending si le joueur y a un revenu ou un vol (elle attend sa récompense) ; 22/12 : ses valeurs
+-- finales sont gardées pour être écrites (keepFinal).
+local function boardOf(data: Data, week: number, userId: number): any
 	local lifetime: any = if type(data.Lifetime) == "table" then data.Lifetime else {}
 	local steals = count(lifetime.Steals)
 	local board: any = data.WeeklyBoard
@@ -285,7 +298,7 @@ local function boardOf(data: Data, week: number, userId: number?): any
 	end
 	if board.Week ~= week then
 		local old = board.Week
-		if userId ~= nil and old == week - 1 and moneyFixes() then
+		if old == week - 1 and moneyFixes() then
 			keepFinal(userId, old, board, steals)
 		end
 		local played = board.BestIncome > 0 or steals > board.StealsAt or count(board.Robux) > 0
@@ -711,21 +724,39 @@ local function settle(player: Player, data: Data, board: any, stat: string, w: n
 	if tier == nil or rank == nil then
 		return true
 	end
+	local fixes = moneyFixes()
+	local mark = if fixes and SilentFix ~= nil then SilentFix.Mark(data) else nil
 	local ok, itemUid, reason, itemId = pcall(function(): (string?, string?, string?)
 		local uid, why, id = UnboxService.GiveZoneBoxItem(player, tier.Rule, bestZone(data))
 		return uid, why, id
 	end)
-	if moneyFixes() then
-		if not ok then
+	if fixes and (not ok or (itemUid == nil and reason ~= "InventoryFull")) then
+		local what = `récompense {stat} de {player.Name} ({player.UserId}, #{rank}, semaine {w})`
+		local why = string.sub(tostring(if ok then reason else itemUid), 1, 200)
+		local message = string.format(ERROR_MESSAGE, (Weekly.BoardNames :: any)[stat] or stat, rank)
+		if not ok and (mark == nil or SilentFix.Mark(data) ~= mark) then
 			-- L'objet a pu être créé avant l'erreur : jamais redonné, le joueur sait à qui demander.
-			warn(`[WeeklyLeaderboardService] récompense {stat} de {player.Name} ({player.UserId}, #{rank}, semaine {w}) en erreur ({tostring(itemUid)}) : notée, à compenser à la main si rien n'est arrivé`)
-			notify(player, string.format(ERROR_MESSAGE, (Weekly.BoardNames :: any)[stat] or stat, rank), "Warning")
+			warn(`[WeeklyLeaderboardService] {what} en erreur ({why}) : notée, à compenser à la main si rien n'est arrivé`)
+			notify(player, message, "Warning")
 			return true
-		elseif itemUid == nil and reason ~= "InventoryFull" then
+		end
+		local tries = giveTries[player] or {}
+		giveTries[player] = tries
+		local key = `{stat}:{w}`
+		tries[key] = (tries[key] or 0) + 1
+		if reason ~= "Invalid" and (tries[key] < GIVE_TRIES or #board.Pending <= 1) then
 			board.Rewarded[stat] = before -- rien de donné : elle attend, nouvel essai à la prochaine lecture ou connexion
-			sayOnce(`give:{stat}:{tostring(reason)}`, `récompense {stat} de {player.Name} (#{rank}) pas donnée ({tostring(reason)}) : gardée, nouvel essai plus tard`)
+			sayOnce(`give:{key}:{player.UserId}`, `{what} pas donnée ({why}) : gardée, nouvel essai plus tard`)
 			return false
 		end
+		-- Refus permanent : les semaines suivantes passent, celle-ci reste écrite dans le profil.
+		if type(board.Failed) ~= "table" then
+			board.Failed = {}
+		end
+		table.insert(board.Failed, { Stat = stat, Week = w, Rank = rank, Reason = why, At = WeeklyLeaderboardService.Now() })
+		warn(`[WeeklyLeaderboardService] {what} refusée ({why}) : gardée dans WeeklyBoard.Failed, à compenser à la main`)
+		notify(player, message, "Warning")
+		return true
 	end
 	if ok and itemUid == nil and reason == "InventoryFull" then
 		board.Rewarded[stat] = before -- rien de donné : nouvel essai à la prochaine lecture ou connexion
@@ -929,10 +960,6 @@ function WeeklyLeaderboardService.Init()
 		watchDefenses()
 	end
 	DataService.OnProfileLoaded(function(player: Player)
-		local data = DataService.Get(player)
-		if data ~= nil then
-			boardOf(data, weekNow()) -- profil qui arrive : semaine fermée sans écrire (déjà écrite à son départ)
-		end
 		WeeklyLeaderboardService.ValueOf(player, "WeeklyIncome")
 		player:GetAttributeChangedSignal(INCOME_ATTRIBUTE):Connect(function()
 			WeeklyLeaderboardService.ValueOf(player, "WeeklyIncome")
@@ -945,6 +972,7 @@ function WeeklyLeaderboardService.Init()
 		local userId, now, values = player.UserId, weekNow(), valuesOf(player)
 		local week = writeWeek(player, now)
 		fullSaid[player] = nil
+		giveTries[player] = nil
 		frozenSteals[player] = nil -- a485 : StealsAt déjà posé par valuesOf (serveur privé), sauvegardé avec le profil
 		task.spawn(function()
 			writeFinal(userId) -- minuit vient de passer : la semaine finie d'abord (rien de gardé : rien)

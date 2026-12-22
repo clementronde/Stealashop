@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Banc correctifs-argent (22/12, Features.MoneyFixes2212 / MoneyFixes2212Dev ; défauts de agents/essaim-2212/bugs-argent.md).
 #   semaine  vrai WeeklyLeaderboardService sur plusieurs faux serveurs (horloges décalées, DataStore commune et lente) : A6, A7 ;
+#   client   vrai PawnShopController (numéro de l'offre confirmée) ;
 #   don      vrais QuestService, RewardService, PawnShopService, GiftService sur le faux Roblox d'a53 : A8, receleur, cadeaux.
 # Passes (copie de src) : on = interrupteur allumé ; off = coupé (X et XDev à false) : le défaut d'avant est attendu, comme avant.
 # Sur un arbre d'avant le lot, la passe on rougit sur chaque défaut (reproduction).
 # CORRECTIFSARGENT_MUTANT=<nom> pose un défaut dans la copie (mutants.sh : chacun doit rougir).
-#   bash run.sh [racine du dépôt]      PARTS="semaine don" ; PASSES="on off" ; VERBOSE=1 : sortie complète
+#   bash run.sh [racine du dépôt]      PARTS="semaine client don" ; PASSES="on off" ; VERBOSE=1 : sortie complète
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
 if [ -z "${NOTES:-}" ]; then
@@ -75,12 +76,12 @@ prepare() { # prepare <copie> <passe>
 	return 0
 }
 
-SFILES="shared/Config/DeepFreeze.luau shared/Config/Features.luau shared/Config/WeeklyLeaderboard.luau server/Services/WeeklyLeaderboardService.luau"
+SFILES="shared/Config/DeepFreeze.luau shared/Config/Features.luau shared/Config/WeeklyLeaderboard.luau shared/SilentFailFix.luau server/Services/WeeklyLeaderboardService.luau"
 DFILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/GiftService.luau server/Services/PawnShopService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
 for PASS in ${PASSES:-on off}; do
 	COPY="$TMP/src-$PASS"
 	if ! prepare "$COPY" "$PASS"; then failed=$((failed + 1)); continue; fi
-	for PART in ${PARTS:-semaine don}; do
+	for PART in ${PARTS:-semaine client don}; do
 		OUT="$TMP/$PART.$PASS.luau"
 		{
 			printf -- '--!nocheck\nCA_PASS = "%s"\n' "$PASS"
@@ -89,6 +90,10 @@ for PASS in ${PASSES:-on off}; do
 				echo "SOURCES = {}"
 				sources "$COPY" "$SFILES"
 				tr -d '\r' < "$ME/semaine.luau"
+			elif [ "$PART" = "client" ]; then
+				echo "SOURCES = {}"
+				sources "$COPY" "client/Controllers/PawnShopController.luau"
+				tr -d '\r' < "$ME/client.luau"
 			else
 				cat "$P584/pre.luau"
 				cat "$B53/stubs.luau" "$B53/ext29.luau" "$B53/ext38.luau" "$B53/ext46.luau" "$B53/stub-anticheat.luau" "$B53/ext51.luau" "$B53/ext53.luau" | sed -E 's/^(\t\tContentProvider = ContentProvider,)\r?$/\1 PolicyService = SERVER_POLICY,/'

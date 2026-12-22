@@ -362,30 +362,30 @@ local function deliver(player: Player, onLoad: boolean)
 	end
 	table.sort(ids)
 	local delivered = 0
-	for _, id in ids do
+	local function giveOne(id: string)
 		local entry = inbox[id]
 		if done[id] ~= nil then
 			inbox[id] = nil -- déjà donné (reçu ou DataStore rejoués) : jamais deux fois
-			continue
+			return
 		end
 		local offer = if type(entry) == "table" then GIFTS.ByKey[entry.Key] else nil
 		if offer == nil then
 			if onLoad then
 				warn(`[GiftService] {player.Name} : cadeau {id} illisible ou offre inconnue ({tostring(if type(entry) == "table" then entry.Key else entry)}), gardé : à compenser à la main`)
 			end
-			continue
+			return
 		end
 		local tries = finite(entry.Tries)
 		if tries >= maxTries then
 			if onLoad then
 				warn(`[GiftService] {player.Name} : cadeau {offer.Key} ({id}) toujours en erreur après {tries} essais, gardé dans GiftInbox : à compenser à la main`)
 			end
-			continue
+			return
 		end
 		local problem = Gift.problem(player, data, offer)
 		if problem then
 			log(`{player.Name} : cadeau {offer.Key} ({id}) pas possible maintenant ({problem}), gardé pour plus tard`)
-			continue
+			return
 		end
 		local ok, detail = pcall(Gift.grant, player, data, offer)
 		if ok then
@@ -401,6 +401,18 @@ local function deliver(player: Player, onLoad: boolean)
 		else
 			entry.Tries = tries + 1
 			warn(`[GiftService] {player.Name} : cadeau {offer.Key} ({id}) en erreur ({detail}), essai {tries + 1}/{maxTries} : gardé dans GiftInbox`)
+		end
+	end
+	for _, id in ids do
+		if moneyFixes() then
+			-- 22/12 : une erreur ne touche que ce cadeau : il reste dans GiftInbox (nouvel essai au prochain passage), les autres sont
+			-- donnés, sauvegardés et retirés de la DataStore.
+			local ok, err = (pcall :: any)(giveOne, id)
+			if not ok then
+				warn(`[GiftService] {player.Name} ({player.UserId}) : cadeau {id} en erreur ({err}), nouvel essai plus tard`)
+			end
+		else
+			giveOne(id)
 		end
 	end
 	if delivered > 0 then
