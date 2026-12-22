@@ -30,7 +30,7 @@ run() { # run <test> <ON> <MODE> <silencieux>
 		return
 	fi
 	c=${line%% *}; f=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/'); LAST=$f
-	if [ -n "${4:-}" ]; then printf '%s\n' "$out" | grep "ÉCHEC" | head -2; return; fi
+	if [ -n "${4:-}" ]; then printf '%s\n' "$out" | grep "ÉCHEC" | head -2 | sed "s/ÉCHEC/règle vue :/"; return; fi
 	if [ "${VERBOSE:-}" = 1 ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|mesure" | head -40; fi
 	echo "  $1 $3 : $c vérification(s), $f échec(s)"
 	total=$((total + c)); failed=$((failed + f))
