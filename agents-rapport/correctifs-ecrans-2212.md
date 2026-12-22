@@ -110,3 +110,20 @@ si l'écran est recopié (n'arrive pas : `ResetOnSpawn` faux).
 - Le dernier correctif (recherche de `HudMask` dans `FeedbackController`) est venu après ces 50 bancs : `feedback`, `l805` et `l467offres` rejoués dessus, verts.
 
 Limite : le faux Roblox ne joue ni la mise en page ni les vraies durées de rendu.
+
+## Suite (22/12, après fusion dans `integration-2212`, base `124f43a8`)
+
+- `Motion.Close` (ligne 2 posée par le chef) : banc au vrai `Motion`, `PanelFocus` coupé puis allumé, interrupteur allumé et coupé. Masque
+  arrivé pendant la sortie : la fenêtre ne revient pas, la suite `after` est jouée une fois. Rouverte pendant la sortie, avant ou après
+  l'arrivée du masque : elle reste ouverte, et la suite de la fermeture annulée n'est pas jouée.
+- Section 4 posée : `RobuxShop/ChanceView`, `RobuxShop/TrainingTiers`, `GiftController`, `AdminAnnouncementController` lisent `IsShown` et
+  s'éteignent par `SetShown`, sous `ScreenFixes2212`. **Reste** : `UiFeelController:785`, laissé au chef.
+- Retiré, rendu inutile par `Motion.Close` : la suite `SetShown` de `HelpInviteController.hide` et de `StarterPackOfferController.close`, et la
+  surveillance de l'état `Closed` dans son minuteur. Leurs cas de banc restent, et rougissent avec le mutant `motion`.
+- **Vérifié auto** : `correctifsecrans` 206 vérifications, 0 échec (103 allumé, 103 coupé) ; 15 mutants, 15 rouges, dont `motion`, `chances`,
+  `paliers`, `cadeau`, `annonce` ; typecheck A/B 28 / 1, aucune erreur neuve.
+- **Bancs voisins** : 29, comparés à `124f43a8` : 22 verts (`cadeau` au deuxième passage, 988 / 0 : le premier avait dépassé les 600 s,
+  machine chargée) ; 7 rouges avec les mêmes échecs que la base : `a597`, `adminannonce`, `boutiquev26`, `catalogue950`, `l617`, `l885`,
+  `oddsfix`.
+- Limite : `adminannonce` s'arrête avant sa première vérification, sur la base aussi (« interrupteur pas coupé ») ; pour les annonces,
+  la preuve vient de `adminannounce`, `fileannonces` et des cas A1 à A4 du banc neuf.
