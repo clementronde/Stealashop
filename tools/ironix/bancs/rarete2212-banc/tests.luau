@@ -213,13 +213,10 @@ gain(lea, "Z6", "Z6_LingotGeant", "Rare", 6000000000, "son propre vol en zone 6,
 gain(lea, "Z2", "Z2_Boussole", "Common", 15000, "son propre Commun de la zone 2, ensuite")
 
 goodbye(lea)
-if ON then
-	leave(hal) -- des sections 8 et 9 : la place pour la suite
-	for _, p in Players:GetPlayers() do
-		leave(p)
-	end
-	advance(1)
+for _, p in Players:GetPlayers() do -- restés des sections 8 et 9
+	leave(p)
 end
+advance(1)
 
 section("11 objet exclusif de la caisse Robux : aucun couple pris")
 local DISCO = "Exclusive_DiscoBall"
