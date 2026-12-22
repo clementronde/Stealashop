@@ -5179,6 +5179,16 @@ local Features = {
 	-- false = comme avant, exactement.
 	WeaponOwnAnims = true,
 	WeaponOwnAnimsDev = true,
+	-- Cantin 21/12 (« les joueurs qui ont un gros objet, sur le serveur et sur tous les serveurs ») : TopItemsService relève le
+	-- meilleur objet exposé de chacun, publie deux listes en attributs du Workspace et range un entier par joueur dans un
+	-- OrderedDataStore (Config/TopItems) ; TopItemsController remplit UI_TopItems. Écran de Clément pas encore livré : coupé
+	-- partout. Lu au démarrage : pris au prochain serveur. false = aucun store ouvert, aucun attribut, rien de branché.
+	TopItems = false,
+	TopItemsDev = false,
+	-- Cantin 21/12 (« onglet Mises à jour, anciennes comprises ») : UpdateLogController remplit UI_UpdateLog avec
+	-- Config/UpdateLog. Écran de Clément pas encore livré : coupé partout. Lu au démarrage. false = rien de branché.
+	UpdateLogTab = false,
+	UpdateLogTabDev = false,
 }
 
 export type Features = typeof(Features)
