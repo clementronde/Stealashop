@@ -229,6 +229,8 @@ local LiveFeatures = {
 		ServerOffersHiddenDev = true,
 		RarityDiscoverySpeed = true, -- Cantin 22/12 : IndexService.rarityFindsOn, à chaque rangement et chargement de profil (serveur seul)
 		RarityDiscoverySpeedDev = true,
+		StoreHazards = true, -- Cantin 18/12 : StoreHazardService à chaque contrôle, StoreHazardController toutes les 0,5 s
+		StoreHazardsDev = true,
 	} ::{ [string]: boolean },
 	-- Interrupteurs réglés par le fichier Config/Features seulement : leur clé ConfigService est ignorée (une ligne dans la
 	-- console), parce qu'ils doivent changer dans la même publication que la place.

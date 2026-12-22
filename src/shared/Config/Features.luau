@@ -3401,9 +3401,11 @@ local Features = {
 	-- si rien n'est payable), et ComingSoon (« MORE UPGRADES COMING SOON ») quand l'onglet a moins de 4 lignes. Prix et effets
 	-- des améliorations inchangés. Lu à chaque rafraîchissement (rallumable sans republier). Éteint en PROD (C2) ; false =
 	-- BestTag et ComingSoon restent cachés, comme avant.
-	UpgradesBestTag = true,
+	-- L-1001 (Clément, 22/12 : « y a pas de best ») : éteint des deux côtés, Clément a retiré BestTag de son écran.
+	-- ComingSoon ne dépend plus de cet interrupteur : il reste montré sous 4 lignes.
+	UpgradesBestTag = false,
 	-- L-801 v4 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	UpgradesBestTagDev = true,
+	UpgradesBestTagDev = false,
 	-- L-884 (décision de Clément 13/12 soir : « FAVORITE et JOIN : uniquement les fenêtres natives de Roblox ») : FavoritePopup est
 	-- abandonnée ; RewardsController ne l'ouvre plus (erreur ou réponse Failed de la fenêtre de favori de Roblox : l'étape est
 	-- faite tout de suite, comme sans fenêtre posée). LikePopup inchangée. Lu au branchement de la page. Éteint en PROD (C2) ;
@@ -5189,6 +5191,49 @@ local Features = {
 	-- durées et prix à confirmer avec Clément. Demande aussi BaseShield. false = aucune offre affichée ni achetable.
 	BaseShieldShop = false,
 	BaseShieldShopDev = false,
+	-- L-999 (Clément et Cantin, 22/12) : objet ramené d'un magasin PNJ (remote ItemSecured, from = "Store"), le bandeau
+	-- UI_Escape.SecuredBanner tombe du haut 2 s à la place de Card, Banner, Veil et SecuredFx (UiFeelController,
+	-- Escape/SecuredBanner). Lu à chaque arrivée. Un objet volé à un joueur garde la carte. false = la carte, comme avant.
+	SecuredBanner = true,
+	SecuredBannerDev = true,
+	-- L-999 (Clément et Cantin, 22/12) : achat Robux d'un pack d'argent donné par le serveur, la carte UI_Obtained montre le
+	-- montant à la place du message (MonetizationService.CashPackShown, remote PurchaseShown, PurchasedCardController). Lu par le
+	-- serveur à chaque don. false = le message, comme avant. Écran d'achat : DEV seul jusqu'au test joué (Cantin, 22/12).
+	PurchasedCard = false,
+	PurchasedCardDev = true,
+	-- L-1001 (accord de Cantin, 22/12) : l'écran Upgrades (UI_Upgrades) suit la planche de Clément : noms en capitales
+	-- (« DOOR HP », « LOCK TIME »), prix sans « $ », textes courts de Luck Pick, lignes d'ATTACK et de MONEY à la couleur
+	-- de ses lignes d'exemple (UpgradesListController, lu à chaque construction des lignes et à chaque rafraîchissement).
+	-- Cet écran seulement ; prix, effets et achats inchangés. false = comme avant, exactement.
+	UpgradesBoardLook = true,
+	UpgradesBoardLookDev = true,
+	-- Roi de la colline (Cantin 21/12) : événement live, un drapeau dans le couloir, celui qui y tient seul le plus longtemps gagne
+	-- un objet (HillService, HillController, Config/Hill ; format HillKing de Config/LiveEvents, lancé au panel admin). Éteint
+	-- partout tant que la zone (tag HillZone) de Clément n'est pas posée. Lu au démarrage : pris au prochain serveur.
+	-- false = ni format, ni service, comme avant.
+	HillEvent = false,
+	HillEventDev = false,
+	-- Cantin 18/12 (« dans les prochaines zones […] caméras, éventuellement lasers […] des pièges ») : pièges des magasins PNJ des
+	-- zones 7 à 12, serveur (StoreHazardService) et image (StoreHazardController) ; réglages et répartition :
+	-- Config/StoreHazards. Lu à chaque contrôle. Éteint partout : attend les zones et les pièces de Clément (dossier
+	-- `Hazards` d'un magasin). Demande StoreStealth et GuardAlert. false = comme avant, exactement ; zones 1 à 6 jamais touchées.
+	StoreHazards = false,
+	StoreHazardsDev = false,
+	-- L-1003 (Clément, écran validé ; accord de Cantin 22/12) : quand le tuto offre son objet, l'écran UI_TutoReward (OK, ou 8 s) à la
+	-- place du message en ligne de TutorialGiftMessage, qui doit être allumé (TutorialV4Controller, Controllers/UI/TutoReward,
+	-- Config/Tutorial.V5.Reward). Lu à chaque passe du tuto. Écran absent : le message en ligne. Première minute du joueur :
+	-- DEV seul jusqu'au test joué. false = le message en ligne, exactement.
+	TutoRewardScreen = false,
+	TutoRewardScreenDev = true,
+	-- L-1002 (Cantin, 22/12) : après un vol réussi entre joueurs, la victime peut acheter en Robux une copie exacte de l'objet
+	-- (RevengeService ; Config/Monetization.Revenge). Lu à chaque vol et à chaque demande. false = rien, comme avant (un reçu
+	-- payé reste livré). Achat : éteint partout jusqu'à son test par Cantin.
+	Revenge = false,
+	RevengeDev = false,
+	-- L-1002 : le voleur reçoit qui il a volé (remote StealWin, RevengeService), pour l'écran UI_StealWin. Lu à chaque vol.
+	-- false = rien n'est envoyé. Éteint jusqu'au branchement des écrans.
+	StealWin = false,
+	StealWinDev = false,
 }
 
 export type Features = typeof(Features)

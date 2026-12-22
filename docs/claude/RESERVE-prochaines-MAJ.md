@@ -26,6 +26,7 @@
 | **Invisible 2 min** (boost Robux, 79 R$) : invisible aux joueurs et aux vigiles, visible dès qu'on tient un objet ; aucun bouton à l'écran. Rien à voir avec l'invisibilité des équipements | `InvisibleBoost` : éteint | Cantin 14/12 : « pour cette tâche-là, on va pas la sortir maintenant en prod. Tu la mets en réserve aux prochaines mises à jour » | Icône `UI_Icon_Invisible` ; créer les produits DEV et PROD au nom du groupe, hors vente (Id à 0 aujourd'hui) ; essai à deux (vu ou pas vu, vigiles, objet pris) | L-832 |
 | **Sondages admin** | `AdminPollsTab` : éteint · `AdminTitlesTab` : allumé | Réserve du 17/12 ; les titres sortent seuls | `UI_Poll` | L-913 |
 | **Sifflotement du vigile**, le son | `GuardWhistleSound` : éteint | — | L'oui de Clément après l'écoute des trois phrases | — |
+| **Pièges des magasins, zones 7 à 12** : caméra, rayon, dalle | `StoreHazards` : éteint | Cantin 18/12 | Zones 7 à 12, dossiers `Hazards` de Clément, accord sur la répartition et les V0 | banc `pieges-magasins` |
 
 ## B. Codé, attend un essai ou un choix de Cantin
 
@@ -62,6 +63,7 @@
 | **Renaissance** : bouton, écran, avertissement, bonus permanent | `Rebirth`, `RebirthBT`, `RebirthKeepAll`, `RebirthCashWarning` : éteint | Cantin 10/12 | Décider ce qu'elle remet à zéro (seul l'argent ? L-545) | T-605, T-635 |
 | **Potions** : au sol, onglet, tuiles PotionLuck et PotionTime | `Potions` : éteint · `WheelNoPotions` : allumé | Cantin 10/12 ; 17/12 : « je pense pas qu'on va remettre des potions » | Rien | L-738 · T-701 |
 | **Cabine d'essayage** et sa tuile | `FittingRoom` : éteint | Cantin 10/12 | Rien de technique | T-686 |
+| **Étiquette « BEST »** de l'écran Upgrades | `UpgradesBestTag` : éteint | Clément 22/12 : « y a pas de best » ; accord de Cantin | Retiré pour de bon : `BestTag` n'est plus au contrat | L-1001 |
 | **« View all tiers »** : tous les paliers de Speed dans la boutique Robux | `TrainingTierPicker` : éteint | Cantin 11/12 : « pas beau » | UI de Clément | L-653 · T-618 |
 | **Cartes à paliers v8.6** | `RobuxTierCardsV86` : éteint | Reste coupé comme le demande Clément (17/12) | Une demande de Clément | L-890 |
 | **Vigiles de nuit** et leurs rondes | `NightGuards`, `NightRoutes` : éteint · `NightTeleportHome` : allumé | Cantin 11/12 : « en attendant de refaire les vigiles de nuit » ; à la place, chacun rentre à sa boutique | Les refaire ; points de ronde de Clément ; éteindre alors le retour à la boutique | L-679 · T-650 |
@@ -95,7 +97,7 @@
 | **Quick Grab** (prendre sans rester appuyé) et **vitrine cassée d'un coup** | rien | Clément 14/12 ; Cantin 14/12 : « pour le quick grab et vitre d'un coup, ça sera pour une prochaine mise à jour, tu la mets en réserve » | Achat permanent ou pour N coups, prix | L-905 |
 | **Rare Box de la roue** : montée de zone comme le fourgon, en plus lent | rien | V0 du 07/12 : la laisser comme elle est | Décision de Cantin | — |
 | **MAP ET ÉVÉNEMENTS** | | | | |
-| **Roi de la colline** : une zone et un drapeau, on éjecte les autres à la batte, retour rapide ; le plus longtemps dedans gagne un objet (événement admin ou temporaire) | rien | Cantin 21/12 | Map et visuels (Clément) ; règles et code | — |
+| **Roi de la colline** : une zone et un drapeau, on éjecte les autres à la batte, retour rapide ; le plus longtemps dedans gagne un objet (événement admin ou temporaire) | `HillEvent` : false / false | Cantin 21/12 | Map et visuels (Clément) ; règles et code | — |
 | **Jouer avec le décor**, par exemple un ballon à prendre en main | rien | Cantin 18/12 | Choix des objets (Clément), règles, code | — |
 | **Taille des colis** qui grandit avec la rareté | rien | Cantin 21/12 : un Commun plus petit qu'un Légendaire | Clément | — |
 | **ÉCRANS** | | | | |

@@ -813,6 +813,58 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 (comme PromptExtraStands)
 	},
 	{
+		-- L-1002 (Features.Revenge), absent du tableau 9.4 : à la victime, au moment du dépôt : un joueur lui a volé un objet
+		-- dont elle peut acheter une copie (RevengeService, écran UI_Revenge). theftId = le seul argument de RevengeBuy ; le reste
+		-- est pour l'affichage (income = $/s, entier, mutation et poids compris ; price = Robux ; effect = Id d'effet de
+		-- Config/Mutations). Pas envoyé : aucune offre.
+		Name = "RevengeOffer",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			id("theftId"),
+			{ Name = "thiefUserId", Kind = "int" },
+			{ Name = "thiefName", Kind = "string", Max = 64 },
+			id("itemId"),
+			{ Name = "income", Kind = "int", Min = 0 },
+			{ Name = "price", Kind = "int", Min = 1 },
+			{ Name = "weight", Kind = "number", Min = 0, Optional = true },
+			{ Name = "effect", Kind = "string", Max = 64, Optional = true },
+		},
+	},
+	{
+		-- L-1002, absent du tableau 9.4 : clic sur « GET IT BACK ». Le client n'envoie que l'identifiant du vol ; RevengeService
+		-- vérifie tout (vol de ce joueur sur ce serveur, délai, limite du jour, une fenêtre à la fois), sauvegarde la fiche, puis
+		-- ouvre la fenêtre d'achat. Réponse : RevengeState.
+		Name = "RevengeBuy",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { id("theftId") },
+		RatePerSecond = 1, -- V0 (comme PromptExtraStands)
+	},
+	{
+		-- L-1002, absent du tableau 9.4 : suite d'une offre, à la victime. state : « Opened » (fenêtre d'achat ouverte),
+		-- « Cancelled » (fermée sans achat : l'offre peut être redemandée), « Busy » ou « Retry » (pas ouverte maintenant, de même),
+		-- « Limit » ou « Expired » (offre finie), « Display » ou « Inventory » (copie livrée, et où ; peut arriver à un joueur
+		-- revenu sur un autre serveur, sans RevengeOffer avant).
+		Name = "RevengeState",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = { id("theftId"), { Name = "state", Kind = "string", Max = 16 } },
+	},
+	{
+		-- L-1002 (Features.StealWin), absent du tableau 9.4 : au voleur d'un vrai joueur, au dépôt, juste avant ItemSecured du
+		-- même objet : qui il a volé (écran UI_StealWin). Vol au bot ou à un magasin : pas envoyé.
+		Name = "StealWin",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "victimUserId", Kind = "int" },
+			{ Name = "victimName", Kind = "string", Max = 64 },
+			id("itemId"),
+			{ Name = "income", Kind = "int", Min = 0 },
+		},
+	},
+	{
 		-- Vague 46 (Cantin, 2026-11-14, agent a154), absent du tableau 9.4 : l'objet sorti d'un colis que portait le
 		-- joueur vient d'être mis à l'abri en zone safe (UnboxService, rangé sous antivol). UiFeelController joue
 		-- l'arrivée en zone safe (UI_Escape) avec l'icône et le nom de l'objet. Rien de sensible : l'objet est déjà
@@ -831,6 +883,9 @@ local List: { RemoteDef } = {
 			-- a521 (L-405, Features.SecuredCardV2) : coup de chance (Shared/SecuredTier.LuckyFor, calculé par le serveur) :
 			-- la carte passe au grand palier, « LUCKY! » ; absent : false.
 			{ Name = "lucky", Kind = "boolean", Optional = true },
+			-- L-999 (22/12, Features.SecuredBanner) : d'où vient l'objet, "Store" (magasin PNJ, UnboxService) ou "Player" (volé à
+			-- un joueur ou au bot, PvPService). Le bandeau ne joue que pour "Store" ; absent : la carte.
+			{ Name = "from", Kind = "string", Max = 8, Optional = true },
 		},
 	},
 	{
@@ -1543,6 +1598,19 @@ local List: { RemoteDef } = {
 			{ Name = "name", Kind = "string", Max = MAX_ID_LENGTH },
 			{ Name = "inside", Kind = "boolean" },
 			{ Name = "holding", Kind = "boolean" },
+		},
+	},
+	{
+		-- L-999 (22/12, Features.PurchasedCard) : un pack d'argent acheté en Robux vient d'être donné à ce joueur
+		-- (MonetizationService.CashPackShown) ; PurchasedCardController montre la carte UI_Obtained. Affichage seulement :
+		-- amount = l'argent déjà ajouté ; message = la ligne d'avant, pour une place sans la carte.
+		Name = "PurchaseShown",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			id("key"),
+			{ Name = "amount", Kind = "number", Min = 0 },
+			{ Name = "message", Kind = "string", Max = MAX_MESSAGE_LENGTH },
 		},
 	},
 }

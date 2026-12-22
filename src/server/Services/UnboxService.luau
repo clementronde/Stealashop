@@ -1405,7 +1405,7 @@ local function stowItem(player: Player, data: Data, payload: any)
 	local secured, securedErr = pcall(function()
 		-- a521 (L-405) : et son poids (Card.Weight), et le coup de chance (Shared/SecuredTier, Features.SecuredCardV2).
 		local stowed: any = data.Items[itemUid] or {}
-		Net.Server.ItemSecured:Fire(player, def.Id, if okIncome then income else nil, stowed.Weight, luckyOf(player, def.Id, stowed.Mutation))
+		Net.Server.ItemSecured:Fire(player, def.Id, if okIncome then income else nil, stowed.Weight, luckyOf(player, def.Id, stowed.Mutation), "Store")
 	end)
 	if not secured then
 		warn(`[UnboxService] ItemSecured vers {player.Name} : {securedErr}`)

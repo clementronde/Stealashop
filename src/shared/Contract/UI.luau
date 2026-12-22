@@ -2538,11 +2538,10 @@ local upgradesElements = {
 	{ Path = "Window.List.Template.Pips", Optional = true, Note = "pas de pastilles de niveau (LevelLabel seul)" },
 	{ Path = "Window.List.Template.MaxBadge", Optional = true, Note = "au niveau max, la ligne n'a plus de bouton ni de plaque" },
 	{ Path = "Window.List.Template.MaxBadge.MaxLabel", Class = "TextLabel", Optional = true, Note = "« MAX » pas écrit par le code" },
-	-- L-801 v4 (Features.UpgradesBestTag) : « BEST » sur la meilleure ligne achetable (une seule par onglet) ; BestOutline : son
-	-- contour doré (GuiObject ou UIStroke, nom proposé) ; ComingSoon : cadre « MORE UPGRADES COMING SOON » des onglets courts.
-	{ Path = "Window.List.Template.BestTag", Optional = true, Note = "pas d'étiquette BEST sur la meilleure ligne" },
-	{ Path = "Window.List.Template.BestTag.BestLabel", Class = "TextLabel", Optional = true, Note = "texte BEST de l'étiquette (non écrit par le code)" },
-	{ Path = "Window.List.Template.BestOutline", Optional = true, Note = "pas de contour doré sur la meilleure ligne" },
+	-- L-1001 (Features.UpgradesBoardLook) : les lignes d'ATTACK et de MONEY prennent la couleur de ces exemples de Clément.
+	{ Path = "Window.List.AttackPreview.Preview_DoorBreaker.UIGradient", Class = "UIGradient", Optional = true, Note = "les lignes d'ATTACK gardent la couleur du Template" },
+	{ Path = "Window.List.MoneyPreview.Preview_BoxLuck.UIGradient", Class = "UIGradient", Optional = true, Note = "les lignes de MONEY gardent la couleur du Template" },
+	-- L-801 v4 : ComingSoon, cadre « MORE UPGRADES COMING SOON » des onglets courts.
 	{ Path = "Window.List.ComingSoon", Optional = true, Note = "pas de cadre « MORE UPGRADES COMING SOON »" },
 	{ Path = "Window.List.ComingSoon.ComingSoonLabel", Class = "TextLabel", Optional = true, Note = "texte du cadre (non écrit par le code)" },
 	{ Path = "Window.List.Template.LockedBadge", Optional = true, Note = "une ligne fermée n'a ni cadenas ni motif" },
@@ -2807,6 +2806,26 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- « Roi de la colline » (Cantin 21/12 ; Features.HillEvent, HillController) : classement de la manche, une copie de List.Template
+-- par joueur qui a marqué. Écran demandé à Clément, pas encore livré : facultatif (absent : rien). Enabled = false au repos.
+table.insert(UI.Screens, {
+	Name = "UI_Hill",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Timer", Class = "TextLabel" },
+		{ Path = "Status", Class = "TextLabel" },
+		{ Path = "List", Class = "GuiObject" },
+		{ Path = "List.Template", Class = "GuiObject", Template = true },
+		{ Path = "List.Template.Rank", Class = "TextLabel" },
+		{ Path = "List.Template.Avatar", Class = "ImageLabel" },
+		{ Path = "List.Template.PlayerName", Class = "TextLabel" },
+		{ Path = "List.Template.Score", Class = "TextLabel" },
+		{ Path = "List.Template.Crown", Class = "GuiObject" },
+		{ Path = "List.Template.You", Class = "GuiObject" },
+	} :: { Element },
+})
+
 -- L-467 (Robux au bon moment, 15/12, Cantin) : éléments facultatifs de Clément, lus par le code quand ils sont posés.
 -- UI_Displayed.Dock.Panel.MoreSlots : « +1 DISPLAY » en argent quand tous les présentoirs sont pris (DisplayedController,
 -- DisplaySlotOffer) ; BB_AntiTheft.OpenNowPrice : prix Open Now du palier (UnboxController, OpenNowPriceTag).
@@ -2844,6 +2863,38 @@ for _, screenDef in UI.Screens do
 	if screenDef.Name == "UI_TutorialObjective" then
 		table.insert(screenDef.Elements, { Path = "ObjectiveBonus", Class = "TextLabel", Optional = true, Note = "pas de « +$X » sur la plaque au premier encaissement (tuto v7)" })
 	end
+end
+
+-- L-1003 (Clément, écran validé ; Features.TutoRewardScreen) : cadeau du tuto, lu par Controllers/UI/TutoReward ; noms de
+-- docs/claude/notes/2026-12-22_ecran_cadeau_tuto.md. Le code écrit textes, images et mouvements, puis remet tout à la fermeture.
+-- Item et ItemShadow : attributs <ItemId> (image) et Scale_<ItemId> (leur UIScale) ; Tiles : attribut StepScale. Facultatif : sans
+-- lui, ou sans l'un des éléments « message en ligne », le message d'avant.
+do
+	local online = "message en ligne à la place de l'écran"
+	table.insert(UI.Screens, {
+		Name = "UI_TutoReward",
+		Class = "ScreenGui",
+		Optional = true,
+		Elements = {
+			{ Path = "Stage", Class = "GuiObject", Optional = true, Note = online },
+			{ Path = "Stage.Title", Class = "TextLabel", Optional = true, Note = online },
+			{ Path = "Stage.ItemName", Class = "TextLabel", Optional = true, Note = online },
+			{ Path = "Stage.Gain", Class = "TextLabel", Optional = true, Note = online },
+			{ Path = "Stage.Item", Class = "ImageLabel", Optional = true, Note = online },
+			{ Path = "Stage.ItemShadow", Class = "ImageLabel", Optional = true, Note = online },
+			{ Path = "Stage.LockTag.Time", Class = "TextLabel", Optional = true, Note = "le temps de l'antivol n'est pas écrit" },
+			{ Path = "Stage.OkButton", Class = BUTTON, Optional = true, Note = "le seul bouton de l'écran, sinon fermeture au bout de 8 s" },
+			{ Path = "Stage.Band", Class = "GuiObject", Optional = true, Note = "le parent de BandRays s'ouvre à sa place" },
+			{ Path = "Stage.BandRays", Class = "GuiObject", Optional = true, Note = "pas de rayons qui tournent dans la bande" },
+			{ Path = "Stage.ObjectRays", Class = "GuiObject", Optional = true, Note = "pas de rayons qui tournent derrière l'objet" },
+			{ Path = "Stage.FilmTop.Tiles", Class = "GuiObject", Optional = true, Note = "le film du haut ne défile pas" },
+			{ Path = "Stage.FilmBottom.Tiles", Class = "GuiObject", Optional = true, Note = "le film du bas ne défile pas" },
+			{ Path = "Stage.Separator", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+			{ Path = "Stage.BonusLabel", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+			{ Path = "Stage.CashPill", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+			{ Path = "Stage.SpeedPill", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+		} :: { Element },
+	})
 end
 
 -- L-931 / L-933 (16/12 ; Features.GuardNoTurnOnGlass) : « ? » au-dessus du vigile qui a entendu la vitrine, facultatif (Clément).
@@ -2988,6 +3039,35 @@ table.insert(UI.Billboards, {
 		{ Path = "Card.Key", Class = "TextLabel", Optional = true, Note = "la touche du clavier n'est pas écrite" },
 		{ Path = "Card.KeyIcon", Class = "ImageLabel", Optional = true, Note = "ni doigt ni bouton de manette" },
 		{ Path = "Card.HoldBar.HoldFill", Class = "GuiObject", Optional = true, Note = "le maintien ne se voit pas" },
+	} :: { Element },
+})
+
+-- L-999 (Clément 22/12, note docs/claude/notes/2026-12-22_bandeau_objet_vole.md) : le bandeau d'un objet ramené d'un magasin
+-- PNJ (UI_Escape, facultatif : sans lui, Card et Banner) et la carte d'un pack d'argent acheté (sans elle, le message).
+for _, screen in UI.Screens do
+	if screen.Name == "UI_Escape" then
+		local note = "sans lui, l'ancien écran « ITEM SECURED »"
+		table.insert(screen.Elements, { Path = "SecuredBanner", Class = "GuiObject", Optional = true, Note = note })
+		for _, name in { "StyleCommon", "StyleUncommon", "StyleRare", "StyleEpic", "StyleLegendary", "StyleMythic", "StyleSecret", "Glow", "ItemIcon" } do
+			table.insert(screen.Elements, { Path = `SecuredBanner.{name}`, Class = "ImageLabel", Optional = true })
+		end
+		for _, name in { "ItemName", "Rarity", "Income" } do
+			table.insert(screen.Elements, { Path = `SecuredBanner.{name}`, Class = "TextLabel", Optional = true })
+		end
+	end
+end
+table.insert(UI.Screens, {
+	Name = "UI_Obtained",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Dim", Class = "GuiObject", Optional = true, Note = "la carte ne se ferme que par OkButton" },
+		{ Path = "Card.Icon", Class = "ImageLabel", Optional = true, Note = "pas d'image du pack" },
+		{ Path = "Card.Tag", Class = "TextLabel", Optional = true, Note = "« CASH PACK » n'est pas écrit" },
+		{ Path = "Card.ItemName", Class = "TextLabel", Optional = true, Note = "le nom du pack n'est pas écrit" },
+		{ Path = "Card.GainIcon", Class = "GuiObject", Optional = true, Note = "le montant est seul" },
+		{ Path = "Card.Gain", Class = "TextLabel" },
+		{ Path = "Card.OkButton", Class = BUTTON },
 	} :: { Element },
 })
 

@@ -148,6 +148,18 @@ local Formats: { Format } = {
 	{ Id = "TrainingWeekend", DisplayName = if SPEED_NAMES then "SPEED WEEKEND" else "TRAINING WEEKEND", Effect = "×2 treadmill gains", Duration = 48 * 3600, Effects = { TrainingGain = 2 } },
 }
 
+-- Roi de la colline (Cantin 21/12 ; HillService, Config/Hill) : le format n'existe qu'avec Features.HillEvent (ou HillEventDev
+-- dans le jeu DEV), lu au chargement. Shared/LiveFeatures absent (bancs à liste de modules fixe) : coupé.
+local HILL_EVENT: boolean = (function(): boolean
+	local ok, on = pcall(function(): any
+		return (require(script.Parent.Parent.LiveFeatures) :: any).On("HillEvent")
+	end)
+	return ok and on == true
+end)()
+if HILL_EVENT then
+	table.insert(Formats, { Id = "HillKing", DisplayName = "KING OF THE HILL", Effect = "Stay alone at the flag the longest to win an item", Duration = 3 * 60, Effects = {} } :: Format)
+end
+
 -- Le rendez-vous du samedi, 16 h à Paris (L-216 point 6), 30 min (V0), chaque semaine ; c'est aussi l'heure de la MAJ.
 local Weekly: { Weekly } = {
 	{ Event = "AdminAbuse", Weekday = 6, Time = "16:00", Zone = "Paris", Duration = 30 * 60 },
@@ -310,6 +322,9 @@ local Pills: { [string]: { Factor: string?, Short: string, Color: string, Icon: 
 	TrainingWeekend = { Factor = "×2", Short = "SPEED", Color = "#FFD23F", Glyph = "⚡" },
 	ServerLuck = { Short = "LUCK", Color = "#5CFF4A", Icon = "rbxassetid://115034674544322" },
 }
+if HILL_EVENT then
+	Pills.HillKing = { Short = "KING OF THE HILL", Color = "#FFD23F", Glyph = "👑" }
+end
 for id in Pills do
 	assert(ById[id] ~= nil or id == "ServerLuck", `Config.LiveEvents : pastille sur un format inconnu {id}`)
 end

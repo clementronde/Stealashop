@@ -59,6 +59,7 @@ local Gamepad = {
 		UI_StarterPack = { Module = "StarterPackOfferController", Close = "Close" },
 		UI_Poll = { Module = "PollController", Close = "Close" },
 		UI_Poll_F2R = { Module = "PollController", Close = "Close" },
+		UI_Obtained = { Module = "PurchasedCardController", Close = "Close" }, -- L-999 (22/12) : carte d'un pack d'argent acheté
 	} :: { [string]: { Module: string, Close: string } },
 }
 

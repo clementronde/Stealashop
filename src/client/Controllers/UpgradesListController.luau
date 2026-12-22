@@ -19,12 +19,18 @@
 --   niveau est acheté ; pastilles au-delà de MaxLevel cachées), LevelLabel (« LV 1/4 »), ValueLabel (« 60s → 90s »,
 --   « 150s » au dernier niveau), BuyButton (PriceLabel, Shade visible quand l'argent manque), MaxBadge (MaxLabel),
 --   LockedBadge (LockedLabel : « OPENS AFTER REINFORCED DOOR LV 1 », « REACH REBIRTH 1 », « SOON »). Un élément absent
---   est sauté. Seuls Visible, Text et Icon.Image sont écrits.
+--   est sauté. Seuls Visible, Text, Icon.Image et (L-1001) la couleur du UIGradient des lignes clonées sont écrits.
+--   L-1001 (Cantin, 22/12 ; Features.UpgradesBoardLook / …Dev, lu à chaque construction des lignes et à chaque
+--   rafraîchissement) : les textes et les couleurs de la planche de Clément, dans CET écran seulement : noms en capitales
+--   (« DOOR HP », « LOCK TIME », aussi dans « OPENS AFTER … »), prix sans « $ » (« 2.6K »), textes courts de Luck Pick ;
+--   lignes d'ATTACK et de MONEY à la couleur du UIGradient des lignes d'exemple de Clément (ROW_SAMPLES), lue au moment
+--   de l'affichage. Exemple absent : la ligne garde la couleur du Template. Coupé : comme avant.
 --   L-801 v4 (Features.UpgradesBestTag / …Dev, lu à chaque rafraîchissement ; coupé : ces éléments ne sont jamais montrés) :
 --   BestTag (> BestLabel) dans une ligne, « BEST », visible sur UNE seule ligne par onglet : la moins chère que le joueur peut
 --   payer maintenant (état Buy ; aucune si rien n'est payable ; à prix égal, la première de la liste) ; BestOutline (le
---   contour doré, GuiObject ou UIStroke, facultatif : sans lui, rien) suit BestTag. ComingSoon (> ComingSoonLabel) dans List,
---   montré quand l'onglet a moins de COMING_SOON_BELOW lignes (son LayoutOrder passe après les lignes s'il est plus bas).
+--   contour doré, GuiObject ou UIStroke, facultatif : sans lui, rien) suit BestTag. L-1001 : éteint (« y a pas de best », Clément).
+--   ComingSoon (> ComingSoonLabel) dans List, sans interrupteur depuis L-1001 (il ne part pas
+--   avec BEST), montré quand l'onglet a moins de COMING_SOON_BELOW lignes (son LayoutOrder passe après les lignes s'il est plus bas).
 -- Chantier de fidélité du 16/12, lot D :
 --   - F-042 (Features.F2RPressedStates / …Dev, Controllers/UI/PressedState) : onglets F2R à Relief et Pressed : l'onglet
 --     choisi enfoncé (Pressed), les autres en relief, texte Label entre ses deux places de la maquette ; Selected comme avant ;
@@ -140,6 +146,16 @@ local TEXT = {
 	Tabs = { Defense = "DEFENSE", Attack = "ATTACK", Money = "MONEY" } :: { [string]: string },
 }
 
+-- L-1001 : noms de la planche qui ne sont pas le DisplayName en capitales ; textes courts de Luck Pick (V0 : ceux de
+-- Config/SkillTree débordent de la ligne, « Even bigger zone → Huge zone ») ; ligne d'exemple de Clément dont chaque
+-- onglet prend les couleurs (Defense : celles du Template).
+local BOARD_NAMES: { [string]: string } = { GlassThickness = "DOOR HP", Curtain = "LOCK TIME" }
+local BOARD_PICK: { [number]: string } = { [0] = "Locked", "Open", "Big zone", "Bigger", "Huge", "Max zone" }
+local ROW_SAMPLES: { [string]: string } = {
+	Attack = "AttackPreview.Preview_DoorBreaker",
+	Money = "MoneyPreview.Preview_BoxLuck",
+}
+
 local localPlayer = Players.LocalPlayer
 
 -- Jeu DEV (Config/ProductIds.IsDev) : variantes …Dev des interrupteurs. Module absent ou en erreur : non.
@@ -167,6 +183,19 @@ end
 -- Cantin 16/12 (Features.UpgradesListSlots / …Dev) : lignes aux places de la maquette, clic seulement sur un vrai bouton.
 local function slotsOn(): boolean
 	return features.UpgradesListSlots == true or (features.UpgradesListSlotsDev == true and isDevGame)
+end
+
+-- L-1001 (Features.UpgradesBoardLook / …Dev) : textes et couleurs de la planche de Clément.
+local function boardOn(): boolean
+	return features.UpgradesBoardLook == true or (features.UpgradesBoardLookDev == true and isDevGame)
+end
+
+-- Nom d'une compétence sur cet écran.
+local function nameOf(skill: Skill): string
+	if not boardOn() then
+		return skill.DisplayName
+	end
+	return BOARD_NAMES[skill.Id] or string.upper(skill.DisplayName)
 end
 
 local UpgradesListController = {}
@@ -240,7 +269,7 @@ local function stateOf(skill: Skill): (RowState, number?, string?)
 	local opens = skill.OpensWhen
 	if opens and levelOf(opens.Id) < opens.Level then
 		local neighbour = SkillTree.ById[opens.Id]
-		local name = string.upper(if neighbour then neighbour.DisplayName else opens.Id)
+		local name = string.upper(if neighbour then nameOf(neighbour) else opens.Id)
 		return "Locked", nil, string.format(TEXT.Opens, name, opens.Level)
 	end
 	local nextLevel = level + 1
@@ -260,6 +289,9 @@ local function escapeRich(text: string): string
 end
 
 local function labelAt(skill: Skill, level: number): string
+	if skill.Id == "BoxLuck" and SkillTree.LockpickSkill == true and boardOn() and BOARD_PICK[level] then
+		return BOARD_PICK[level]
+	end
 	return skill.Labels[level] or (if level == 0 then TEXT.None else `level {level}`)
 end
 
@@ -268,7 +300,7 @@ local function fillRow(row: Row)
 	local level = math.min(levelOf(skill.Id), skill.MaxLevel)
 	local state, price, reason = stateOf(skill)
 	row.state = state :: any -- :: any : l'ancien solveur lit les états en string
-	setText(Find.path(frame, "SkillName"), skill.DisplayName)
+	setText(Find.path(frame, "SkillName"), nameOf(skill))
 	setText(Find.path(frame, "LevelLabel"), string.format(TEXT.Level, level, skill.MaxLevel))
 	-- UpgradesListSlots : le texte riche du Template de la maquette autour des deux valeurs (nil : texte brut, comme avant).
 	local current = screen
@@ -299,9 +331,10 @@ local function fillRow(row: Row)
 	local buy = Find.path(frame, "BuyButton")
 	setVisible(buy, state == "Buy" or state == "Need")
 	if buy and price then
-		setText(Find.path(buy, "PriceLabel"), Format.money(price))
+		local priceText = if boardOn() then Format.short(price) else Format.money(price) -- L-1001 : sans « $ »
+		setText(Find.path(buy, "PriceLabel"), priceText)
 		if slotsOn() then
-			setText(Find.path(buy, SHADOW_PREFIX .. "PriceLabel"), Format.money(price)) -- ombre du prix de l'écran F2R
+			setText(Find.path(buy, SHADOW_PREFIX .. "PriceLabel"), priceText) -- ombre du prix de l'écran F2R
 		end
 		setVisible(Find.path(buy, "Shade"), state == "Need")
 	end
@@ -381,7 +414,8 @@ local function slotY(current: Screen, n: number): UDim
 end
 
 -- L-801 v4 : BestTag sur la seule ligne la moins chère parmi celles que le joueur peut payer (aucune si rien n'est payable),
--- son contour doré avec elle ; ComingSoon quand l'onglet a peu de lignes. Coupé : tout reste caché.
+-- son contour doré avec elle ; coupé : BestTag et contour restent cachés. ComingSoon quand l'onglet a peu de lignes (L-1001 :
+-- plus lié à l'interrupteur de BEST).
 local function applyBest(current: Screen)
 	local on = bestOn()
 	local best: Row? = nil
@@ -401,7 +435,7 @@ local function applyBest(current: Screen)
 	end
 	local soon = Find.path(current.list, "ComingSoon")
 	if soon and soon:IsA("GuiObject") then
-		local show = on and #current.rows < COMING_SOON_BELOW
+		local show = #current.rows < COMING_SOON_BELOW
 		if show and (soon :: GuiObject).LayoutOrder <= #current.rows then
 			(soon :: GuiObject).LayoutOrder = #current.rows + 1
 		end
@@ -434,6 +468,21 @@ local function hidePreviewShadows(current: Screen)
 		if string.sub(child.Name, 1, #SHADOW_PREFIX + #PREVIEW_PREFIX) == SHADOW_PREFIX .. PREVIEW_PREFIX then
 			setVisible(child, false)
 		end
+	end
+end
+
+-- L-1001 : la ligne clonée prend la couleur de la ligne d'exemple de Clément de son onglet (seule la couleur du
+-- UIGradient est copiée ; exemple ou gradient absent : la couleur du Template reste).
+local function paintRow(current: Screen, frame: GuiObject)
+	local path = ROW_SAMPLES[tab]
+	if path == nil or not boardOn() then
+		return
+	end
+	local sample = Find.path(current.list, path)
+	local source = if sample then sample:FindFirstChild("UIGradient") else nil
+	local target = frame:FindFirstChild("UIGradient")
+	if source and source:IsA("UIGradient") and target and target:IsA("UIGradient") then
+		(target :: UIGradient).Color = (source :: UIGradient).Color
 	end
 end
 
@@ -472,6 +521,7 @@ local function buildRows(current: Screen)
 				onBuy(row)
 			end)
 		end
+		paintRow(current, frame)
 		fillRow(row)
 		frame.Parent = current.list
 		table.insert(current.rows, row)
