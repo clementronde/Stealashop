@@ -59,11 +59,12 @@ end
 
 local function seriesOf(player: Player): Series
 	local current = series[player]
-	if current == nil then
-		current = { Victims = {}, Repeats = 0, Seconds = nil, Announced = 0 }
-		series[player] = current
+	if current ~= nil then
+		return current
 	end
-	return current :: Series
+	local fresh: Series = { Victims = {}, Repeats = 0, Seconds = nil, Announced = 0 }
+	series[player] = fresh
+	return fresh
 end
 
 -- Primes du jour de ce joueur ; table neuve (pas encore dans le profil) un autre jour, ou si le champ manque ou est abîmé.
