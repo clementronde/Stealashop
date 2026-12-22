@@ -265,6 +265,7 @@ if SCENARIO == "panne" then
 		check(dataOf(p).Monetization.Passes.DoubleCash == nil and #WEEKLY == 0, when .. " : ni cache ni classement")
 	end
 	clean("panne")
+	check(MonetizationService.GetTemporaryIncomeMultiplier(p) == 1 and MonetizationService.Gift.coveredBy(p, "DoubleCash") == "DoubleCash", "doute : compté en entier, comme un acheteur (packs, cadeaux)")
 	advance(300)
 	clean("panne de 5 min")
 	OWNERSHIP_FAILS, OWNERSHIP_EMPTY = 0, true

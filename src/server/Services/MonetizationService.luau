@@ -676,18 +676,16 @@ function MonetizationService.Trials.on(state: State?, key: string): boolean
 	return MonetizationService.Trials.entry(state, key) ~= nil
 end
 
--- L'effet ne tient qu'à un essai (ou à un doute sur un gamepass jamais vu possédé) : un gamepass offert par un joueur
--- (GiftedPasses, inconnu de Roblox) ou déjà dans le cache d'une séance d'avant pendant une panne reste au joueur.
+-- L'effet ne tient qu'à un essai certain : un gamepass offert par un joueur (GiftedPasses, inconnu de Roblox) reste à lui, et
+-- dans le doute il compte en entier (packs, gains hors ligne, cadeau refusé) : peut-être un acheteur.
 function MonetizationService.Trials.only(player: Player, key: string): boolean
 	local entry = MonetizationService.Trials.entry(states[player], key)
-	if entry == nil then
+	if entry == nil or entry.kind ~= "Trial" then
 		return false
 	end
 	local monetization: any = monetizationOf(DataService.Get(player))
 	local gifted = if monetization then monetization.GiftedPasses else nil
-	local cache = if monetization then monetization.Passes else nil
 	return not (type(gifted) == "table" and gifted[key] == true)
-		and (entry.kind == "Trial" or not (type(cache) == "table" and cache[key] == true))
 end
 
 -- Acheté (« Owned »), en essai (« Trial »), « None » : ni l'un ni l'autre ; « Unsure » : pas de réponse après PassCheck.Attempts
@@ -762,8 +760,7 @@ end
 
 local function publishPass(player: Player, key: string)
 	setAttribute(player, PASS_ATTRIBUTE_PREFIX .. key, if hasPass(player, key) then true else nil)
-	local entry = MonetizationService.Trials.entry(states[player], key)
-	setAttribute(player, "PassTrial" .. key, if entry ~= nil and entry.kind == "Trial" and MonetizationService.Trials.only(player, key) then true else nil)
+	setAttribute(player, "PassTrial" .. key, if MonetizationService.Trials.only(player, key) then true else nil)
 end
 
 -- Note la réponse de Roblox (ou un achat) pour `pass`.

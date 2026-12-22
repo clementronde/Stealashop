@@ -6,12 +6,6 @@
 -- Revue pr-test-analyzer : chaque section dit quelle régression elle attrape.
 local PASS = L807_PASS
 local ON = PASS == "on"
--- 22/12 (Features.PassTrials) : le service demande aussi GetPassOwnershipAsync (acheté ou essai) ; ce faux Roblox n'a pas d'essai.
-function MarketplaceStub.GetPassOwnershipAsync(_self, player, passId)
-	local list = MARKET.owns[player.UserId]
-	local owned = list ~= nil and list[passId] == true
-	return { Owned = owned, Active = owned }
-end
 advance(1000)
 startServer()
 local MS = serverModule("MonetizationService")
