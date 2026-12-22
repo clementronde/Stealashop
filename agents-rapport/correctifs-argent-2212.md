@@ -3,7 +3,7 @@
 Base `8f79323e`, branche `worktree-agent-ac4437721789bdae9`, rien poussé, ni Studio ni Play. Point de départ :
 `C:\StealAShop\agents\essaim-2212\bugs-argent.md`.
 
-Interrupteur unique `MoneyFixes2212` : false / true (`Config/Features.luau:5345`). Argent et sauvegardes : essai de Cantin avant la PROD.
+Interrupteur unique `MoneyFixes2212` : false / true (`Config/Features.luau:5418`). Argent et sauvegardes : essai de Cantin avant la PROD.
 Aucune valeur de récompense ni de prix changée, version du profil inchangée. Un champ facultatif neuf : `WeeklyBoard.Failed`, créé seulement
 quand une récompense de semaine est refusée pour de bon.
 
