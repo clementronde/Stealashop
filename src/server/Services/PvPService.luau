@@ -197,6 +197,8 @@
 --   PvPService.GetIntruders(victim) -> { Player }
 --       Vague 33 : intrus annoncés à `victim` (voir « Alerte d'intrusion »), dans l'ordre d'arrivée ; une
 --       copie, vide sans intrus. Pour la réannonce de TheftAlertService.
+--   PvPService.IsInside(player, plot, margin?) -> boolean
+--       Cantin 21/12 : `player`, là et vivant, est dans la boutique `plot` (Shared/ShopInside). Pour WantedService.
 --   PvPService.KickOut(plot, target, why) -> boolean
 --       a408 : sortie et interdiction sur `plot` comme après un coup du propriétaire (agent de sécurité de l'arbre).
 --   PvPService.OnTheftStarted(listener) -> déconnexion     listener(thief, victim, itemId)
@@ -2774,6 +2776,14 @@ end
 -- Cantin 21/12 : `player` est-il un débutant qu'on ne peut pas voler (Features.BeginnerRobShield) ? Sans yield.
 function PvPService.IsBeginnerProtected(player: Player): boolean
 	return beginnerSafe(player)
+end
+
+-- Cantin 21/12 (WantedService) : `player`, là et vivant, est-il dans la boutique `plot` (Bounds, étage compris, Shared/ShopInside),
+-- à `margin` studs près ? Sans yield.
+function PvPService.IsInside(player: Player, plot: Model, margin: number?): boolean
+	local bounds = refsFor(plot).Bounds
+	local root = if present(player) then rootOf(player) else nil
+	return bounds ~= nil and root ~= nil and ShopInside.Contains(plot, bounds, root.Position, margin)
 end
 
 function PvPService.GetIntruders(victim: Player): { Player }
