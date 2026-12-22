@@ -41,7 +41,7 @@ passe() { # passe <copie> <on|off> <partie> -> "vérifications échecs"
 			tr -d '\r' < "$H/client.luau"
 		else
 			src FARPACE "$C/server/Services/Npc/FarPace.luau"
-			tr -d '\r' < "$C/server/Services/WitnessService.luau" | sed -n '/^local function farStroll/,/^end/p' > "$TMP/stroll.luau"
+			tr -d '\r' < "$C/server/Services/WitnessService.luau" | sed -n '/^local function strolling/,/^end/p; /^local function farStroll/,/^end/p' > "$TMP/stroll.luau"
 			src STROLL "$TMP/stroll.luau"
 			echo "SOURCES = {}"
 			for f in server/Services/PasserbyService server/Services/Npc/NpcAvoid shared/Config/DeepFreeze shared/Config/Features shared/Config/Passerby shared/Config/Witness shared/Contract/Animations shared/Contract/Find; do

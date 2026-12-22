@@ -3,9 +3,10 @@
 -- témoins (WitnessService) en simple balade, loin de tout joueur. Leur boucle (0,1 s) passe à INTERVAL tant qu'aucun
 -- joueur n'est à moins de NEAR studs ET que le point visé est à plus de GOAL_MARGIN studs : virages, pauses, passages
 -- étroits, « ? », appels, photos et fuites gardent la cadence d'avant. Le Humanoid marche tout seul entre deux pas : rien
--- ne change à l'écran. La physique et sa réplication ne changent pas non plus. Lu à chaque pas ; coupé : comme avant.
+-- ne change à l'écran. La physique et sa réplication ne changent pas non plus (au-delà de 300 studs : Npc/FarFreeze). Lu à chaque pas ; coupé : comme avant.
 --
 --   FarPace.Players() -> { Vector3 }?                          positions des joueurs, une fois par pas ; nil : coupé
+--   FarPace.Positions() -> { Vector3 }                         les mêmes, interrupteur coupé ou pas (Npc/FarFreeze)
 --   FarPace.Skip(last, position, goal, now, players) -> boolean   vrai : ce PNJ attend (last = os.clock de son dernier pas)
 
 local Players = game:GetService("Players")
@@ -25,10 +26,7 @@ local function flatDistance(a: Vector3, b: Vector3): number
 	return math.sqrt(x * x + z * z)
 end
 
-function FarPace.Players(): { Vector3 }?
-	if LiveFeatures.On(SWITCH) ~= true then
-		return nil
-	end
+function FarPace.Positions(): { Vector3 }
 	local list: { Vector3 } = {}
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
@@ -38,6 +36,10 @@ function FarPace.Players(): { Vector3 }?
 		end
 	end
 	return list
+end
+
+function FarPace.Players(): { Vector3 }?
+	return if LiveFeatures.On(SWITCH) == true then FarPace.Positions() else nil
 end
 
 function FarPace.Skip(last: number, position: Vector3, goal: Vector3, now: number, players: { Vector3 }): boolean
