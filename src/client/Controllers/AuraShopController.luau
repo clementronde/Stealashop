@@ -309,7 +309,7 @@ end
 
 -- Boutons et texte d'équipement de chaque ligne, d'après les attributs du Player.
 -- Vague 72 (a246, L-229 B) : Shop_Buy quand le serveur confirme un achat demandé ici (l'aura ou le trail arrive dans
--- OWNED_ATTRIBUTE au plus BUY_SOUND_WAIT s après la demande ; V0). UI_Success, lui, reste au clic (Motion.Success).
+-- OWNED_ATTRIBUTE au plus BUY_SOUND_WAIT s après la demande ; V0). UI_Success, lui, reste au clic seulement si Features.SuccessOnConfirm est coupé (Motion.Success).
 local BUY_SOUND = "Shop_Buy"
 local BUY_SOUND_WAIT = 5
 local asked: { [string]: number } = {} -- id -> os.clock() de la demande
