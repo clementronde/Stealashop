@@ -428,6 +428,7 @@ type CarryApi = {
 	StartCarry: (player: Player, payload: NPCItemPayload) -> boolean,
 	IsCarrying: (player: Player) -> boolean,
 	GetPayload: (player: Player) -> any,
+	FailNoDrop: (player: Player, reason: string) -> boolean,
 	OnCarryEnded: (listener: (player: Player, payload: any, result: string, reason: string) -> ()) -> any,
 	OnDropExpired: (listener: (dropId: string, payload: any, position: Vector3) -> ()) -> any,
 	AttachBoxLabel: (model: Model, rarityId: string, itemId: string?, mutation: Mutations.Mutation?) -> BillboardGui?,
