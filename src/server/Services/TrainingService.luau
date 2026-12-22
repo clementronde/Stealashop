@@ -326,8 +326,8 @@ end
 local ZONE_BONUS_ATTRIBUTE = "ZoneSpeedBonus"
 local ZONE_BONUS_TEXT = "Zone %d robbed! x%d Speed forever!"
 local function publishZoneBonus()
-	if #Zones <= Training.ZoneBonus.FromZone then
-		return
+	if Formulas.ZoneSpeedBonus(#Zones) == 1 then
+		return -- zone 7 éteinte : aucun attribut
 	end
 	for _, player in Players:GetPlayers() do
 		local data = DataService.Get(player)

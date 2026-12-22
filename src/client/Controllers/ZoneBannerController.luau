@@ -12,7 +12,7 @@
 --   Advice.Damage    « Damage 40K » } choix de Cantin (L-132, revient sur L-127 point 1) ; mêmes valeurs,
 --                                     même règle et mêmes couleurs que les panneaux des magasins (Shared/AdvicePanel) ;
 --   Advice.SpeedBonus  Cantin 22/12, facultatif (Contract/UI) : bonus de Speed de la zone, écrit pour une zone qui en donne un
---                    (Training.ZoneBonus), zone 7 allumée ; caché sinon ;
+--                    (Formulas.ZoneSpeedBonus), zone 7 allumée ; caché sinon ;
 --   Difficulty       « Easy », « Medium » ou « Hard » : la moins bonne des deux couleurs du joueur
 --                    (vert, orange, rouge), et le texte prend cette couleur.
 -- Les couleurs sont refaites si les attributs Damage ou WalkSpeed du joueur changent pendant que le
