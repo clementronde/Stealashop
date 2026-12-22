@@ -109,6 +109,7 @@ UI.Screens = {
 			-- L-898 (UI-021 v4, Features.TheftAlertV4) : l'objet volé, son revenu par seconde, le repère « HIT THEM! ».
 			{ Path = "ItemChip", Optional = true, Note = "pas de pastille de l'objet volé (L-898)" },
 			{ Path = "ItemIcon", Class = "ImageLabel", Optional = true, Note = "pas d'icône de l'objet volé (L-898)" },
+			{ Path = "ItemViewport", Class = "ViewportFrame", Optional = true, Note = "pas d'objet volé en 3D (L-898)" },
 			{ Path = "ItemRate", Class = "TextLabel", Optional = true, Note = "pas de revenu par seconde de l'objet volé (L-898)" },
 			{ Path = "Hint", Optional = true, Note = "pas de repère « HIT THEM! » (L-898)" },
 			{ Path = "Hint.HintLabel", Class = "TextLabel", Optional = true, Note = "pas de texte « HIT THEM! » (L-898)" },
@@ -1792,6 +1793,7 @@ for n = 1, 8 do
 	table.insert(wheelElements, { Path = `{segment}.Amount` })
 	table.insert(wheelElements, { Path = `{segment}.Icon`, Class = "ImageLabel", Optional = true, Note = "l'icône d'exemple de Clément reste" })
 	table.insert(wheelElements, { Path = `{segment}.Chance`, Class = "TextLabel", Optional = true, Note = "la chance du lot n'est pas écrite" })
+	table.insert(wheelElements, { Path = `{segment}.WinGlow`, Class = "GuiObject", Optional = true, Note = "la part gagnante ne clignote pas (L-350)" })
 end
 table.insert(UI.Screens, {
 	Name = "UI_Wheel",
@@ -1812,6 +1814,56 @@ table.insert(UI.Screens, {
 		{ Path = "QuestsButton.QuestsAlert", Optional = true, Note = "pas de pastille pour une quête finie" },
 		{ Path = "WheelButton", Class = BUTTON, Optional = true, Note = "la roue ne s'ouvre que par sa zone du hub (WheelZone)" },
 		{ Path = "WheelButton.WheelAlert", Optional = true, Note = "pas de pastille pour le tour gratuit" },
+	} :: { Element },
+})
+
+-- Cantin 21/12 (Features.TopItems, Features.UpdateLogTab) : gros objets (TopItemsController) et mises à jour (UpdateLogController).
+table.insert(UI.Screens, {
+	Name = "UI_TopItems",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "CloseButton", Class = BUTTON },
+		{ Path = "Tabs.ServerTab", Class = BUTTON },
+		{ Path = "Tabs.ServerTab.Selected" },
+		{ Path = "Tabs.WorldTab", Class = BUTTON },
+		{ Path = "Tabs.WorldTab.Selected" },
+		{ Path = "List", Class = "ScrollingFrame" },
+		{ Path = "List.Template", Template = true },
+		{ Path = "List.Template.RankLabel", Class = "TextLabel" },
+		{ Path = "List.Template.PlayerName", Class = "TextLabel" },
+		{ Path = "List.Template.ItemName", Class = "TextLabel" },
+		{ Path = "List.Template.ValueLabel", Class = "TextLabel" },
+		{ Path = "List.Template.WhereLabel", Class = "TextLabel", Optional = true, Note = "on ne dit pas où est l'objet" },
+		{ Path = "List.Template.RarityLabel", Class = "TextLabel", Optional = true, Note = "pas de rareté" },
+		{ Path = "List.Template.WeightLabel", Class = "TextLabel", Optional = true, Note = "pas de poids" },
+		{ Path = "List.Template.Avatar", Class = "ImageLabel", Optional = true, Note = "pas de portrait" },
+		{ Path = "List.Template.Icon", Class = "ImageLabel", Optional = true, Note = "pas d'icône d'objet" },
+		{ Path = "List.Template.You", Optional = true, Note = "sa propre ligne n'est pas marquée" },
+		{ Path = "EmptyLabel", Class = "TextLabel", Optional = true, Note = "liste vide sans texte" },
+	} :: { Element },
+})
+table.insert(UI.Screens, {
+	Name = "UI_UpdateLog",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "CloseButton", Class = BUTTON },
+		{ Path = "List", Class = "ScrollingFrame" },
+		{ Path = "List.Template", Template = true },
+		{ Path = "List.Template.UpdateTitle", Class = "TextLabel" },
+		{ Path = "List.Template.LinesLabel", Class = "TextLabel" },
+		{ Path = "List.Template.NumberLabel", Class = "TextLabel", Optional = true, Note = "pas de numéro" },
+		{ Path = "List.Template.Latest", Optional = true, Note = "la plus récente n'est pas marquée" },
+	} :: { Element },
+})
+table.insert(UI.Screens, {
+	Name = "UI_HUD",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "TopItemsButton", Class = BUTTON, Optional = true, Note = "les gros objets ne s'ouvrent pas" },
+		{ Path = "UpdatesButton", Class = BUTTON, Optional = true, Note = "les mises à jour ne s'ouvrent pas depuis le HUD" },
 	} :: { Element },
 })
 -- a317 (L-299, Clément, 2026-11-23 ; tools/clement/cash_flash_build.luau) : voile vert sur les bords de l'écran à chaque
@@ -3070,5 +3122,19 @@ table.insert(UI.Screens, {
 		{ Path = "Card.OkButton", Class = BUTTON },
 	} :: { Element },
 })
+
+-- L-1004 (Clément et Cantin 22/12, Features.LoadingBreak) : la vitre de l'écran de chargement. UI_Loading vit dans
+-- ReplicatedFirst (src/first/LoadingScreen), pas dans StarterGui : le ContractChecker ne la lit pas, cette fiche dit seulement
+-- les noms attendus par src/first/LoadingBreak. Tout est facultatif : sans elle, l'écran se ferme sans casse.
+UI.First = {
+	{
+		Name = "UI_Loading",
+		Elements = {
+			{ Path = "Root.Shards", Class = "Frame", Optional = true, Note = "pas de casse (attribut Impact : Vector2, parts du cadre)" },
+			{ Path = "Root.Shards.Shard_01", Class = "ImageLabel", Optional = true, Note = "01 à 74 ; attributs Coup (1 à 3), Saisi (0 à 3), Fissure (1 ou 2)" },
+			{ Path = "Root.Shards.Shard_01.Edge", Class = "GuiObject", Optional = true, Note = "pas de trait de fissure sur ce morceau" },
+		} :: { Element },
+	},
+}
 
 return UI

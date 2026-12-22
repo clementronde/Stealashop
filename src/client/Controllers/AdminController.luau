@@ -844,6 +844,42 @@ local function repaintSelection(list: List?, isChosen: (string) -> boolean)
 	end
 end
 
+-- L-927 (Clément 16/12 : « afficher le nom entier sur deux lignes » ; Features.SmallScreens2212 / …Dev, lu à chaque liste) : sur
+-- téléphone, EntryName des cartes de GIVE est trop bas pour deux lignes et le nom était coupé au premier mot. Sur les copies
+-- d'un nom de plusieurs mots seulement : l'étiquette monte jusque sous ItemIcon (bas inchangé), interligne 1, texte jusqu'à
+-- FULL_NAME_MIN_TEXT px. Le Template de Clément n'est pas touché. Pas d'ItemIcon, ou pas de place dessous : rien.
+local FULL_NAME_MIN_TEXT = 6 -- px, V0 (8 dans l'écran : « CHOCOLATE » ne tient pas à 667 px de large)
+
+local function showFullNames(list: List)
+	local ok, on = pcall(function(): any
+		return (require(Shared:WaitForChild("LiveFeatures")) :: any).On("SmallScreens2212")
+	end)
+	if not ok or on ~= true then
+		return
+	end
+	for _, copy in list.copies do
+		local label = Find.path(copy, "EntryName")
+		local icon = Find.path(copy, "ItemIcon")
+		if label and label:IsA("TextLabel") and icon and icon:IsA("GuiObject") and string.find(label.Text, "%S%s+%S") then
+			local position, size = label.Position, label.Size
+			local top = icon.Position.Y.Scale + (1 - icon.AnchorPoint.Y) * icon.Size.Y.Scale
+			local anchor = label.AnchorPoint.Y
+			local bottom = position.Y.Scale + (1 - anchor) * size.Y.Scale
+			local height = bottom - top
+			if height > size.Y.Scale then
+				label.Size = UDim2.new(size.X.Scale, size.X.Offset, height, size.Y.Offset)
+				label.Position = UDim2.new(position.X.Scale, position.X.Offset, top + anchor * height, position.Y.Offset)
+				label.TextWrapped = true
+				label.LineHeight = 1
+				local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
+				if limit and limit.MinTextSize > FULL_NAME_MIN_TEXT then
+					limit.MinTextSize = FULL_NAME_MIN_TEXT
+				end
+			end
+		end
+	end
+end
+
 local function chooseTarget(current: Screen, id: string)
 	local userId = tonumber(id)
 	local chosen: Player? = nil
@@ -925,6 +961,9 @@ refreshChoices = function(current: Screen)
 	end)
 	-- Lot D (L-929 point 1) : l'icône de chaque carte (ItemIcon), quand elle existe ; sinon l'image de la maquette reste.
 	local choices = current.choices
+	if choices then
+		showFullNames(choices)
+	end
 	if choices and fixesOn() then
 		for _, copy in choices.copies do
 			local id = copy:GetAttribute("EntryId")

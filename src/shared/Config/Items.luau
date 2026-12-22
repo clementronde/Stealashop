@@ -1257,7 +1257,7 @@ local written: { [string]: Written } = {}
 for zone, categories in CATALOG do
 	for _, category in categories do
 		for _, entry in category.Items do
-			assert(string.sub(entry.Id, 1, 3) == `Z{zone}_`, `Config.Items : {entry.Id} écrit en zone {zone}`)
+			assert(string.sub(entry.Id, 1, #`Z{zone}_`) == `Z{zone}_`, `Config.Items : {entry.Id} écrit en zone {zone}`)
 			assert(written[entry.Id] == nil, `Config.Items : ItemId en double {entry.Id}`)
 			written[entry.Id] = { entry = entry, category = category, zone = zone }
 		end

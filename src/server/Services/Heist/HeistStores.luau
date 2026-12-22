@@ -10,10 +10,13 @@
 -- Interrupteur coupé : attribut retiré, rien d'autre.
 -- Audit 13/12 n° 9 (Features.HeistGreedyFix / …Dev, lu à chaque appel d'Ids, comme otherHeist) : un magasin dont le chrono
 -- est fini (ChronoOver) n'en fait plus partie, même resté ouvert pour un autre joueur dedans. Coupé : comme avant.
+-- 22/12 (Features.HeistFixes2212 / …Dev, lu à chaque appel d'Ids) : un magasin dont il est sorti librement
+-- (HeistStores.IsOut, StoreReentryFree) n'en fait plus partie, comme otherHeist depuis le 16/12. Coupé : comme avant.
 --
 -- API (serveur) :
 --   HeistStores.Ids(player, stores, payload) -> { string }   magasins de son braquage en cours (non triés, doublons possibles)
 --   HeistStores.Publish(stores, getPayload)                  pour chaque joueur présent ; sans yield
+--   HeistStores.IsOut = (store, player) -> boolean            posé par StoreHeistService ; absent : personne n'est sorti
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -28,11 +31,16 @@ local UNKNOWN_STORE = "?" -- même repli qu'otherHeist
 
 local HeistStores = {}
 
+HeistStores.IsOut = nil :: ((store: any, player: Player) -> boolean)?
+
 function HeistStores.Ids(player: Player, stores: { [any]: StoreLike }, payload: any): { string }
 	local ids: { string } = {}
 	local chronoRule = LiveFeatures.On("HeistGreedyFix") -- audit 13/12 n° 9
+	local isOut = if LiveFeatures.On("HeistFixes2212") then HeistStores.IsOut else nil -- 22/12
 	for _, store in stores do
-		if store.Open and store.Breaker == player and not store.Locked[player] and not (chronoRule and store.ChronoOver == true) then
+		if store.Open and store.Breaker == player and not store.Locked[player] and not (chronoRule and store.ChronoOver == true)
+			and not (isOut ~= nil and isOut(store, player))
+		then
 			table.insert(ids, store.Id)
 		end
 	end

@@ -2475,6 +2475,41 @@ local function buildF2RSections(current: F2R)
 	end
 end
 
+-- L-930 (Clément 17/12 ; Features.SmallScreens2212 / …Dev, lu à l'ouverture et à chaque mesure) : hauteur du canevas de List = la
+-- hauteur réelle de son contenu (UIListLayout.AbsoluteContentSize), quel que soit le nombre de zones ; AutomaticCanvasSize.Y de
+-- l'écran coupait les dernières rangées. Coupé : les valeurs de l'écran, comme avant.
+local f2rCanvasBase: { [ScrollingFrame]: { size: UDim2, auto: Enum.AutomaticSize } } = setmetatable({}, { __mode = "k" }) :: any
+
+local function fitF2RCanvas(current: F2R)
+	local list = current.list
+	local layout = if list then list:FindFirstChildOfClass("UIListLayout") else nil
+	if list == nil or layout == nil then
+		return
+	end
+	local base = f2rCanvasBase[list]
+	local flags = Features :: any
+	if not (flags.SmallScreens2212 == true or (flags.SmallScreens2212Dev == true and isDevGame)) then
+		if base then
+			f2rCanvasBase[list] = nil
+			list.AutomaticCanvasSize = base.auto
+			list.CanvasSize = base.size
+		end
+		return
+	end
+	local height = math.ceil(layout.AbsoluteContentSize.Y)
+	if height <= 0 then
+		return -- pas encore mesuré : le signal suivant
+	end
+	if base == nil then
+		f2rCanvasBase[list] = { size = list.CanvasSize, auto = list.AutomaticCanvasSize }
+		list.AutomaticCanvasSize = Enum.AutomaticSize.None
+	end
+	local wanted = UDim2.new(0, 0, 0, height)
+	if list.CanvasSize ~= wanted then
+		list.CanvasSize = wanted
+	end
+end
+
 -- ScrollThumb suit la liste : hauteur = part visible, place = avancée du défilement (dans ScrollTrack).
 local function updateF2RThumb(current: F2R)
 	local thumb = current.thumb
@@ -2693,6 +2728,7 @@ local function showF2R(current: F2R)
 	if list then
 		list.CanvasPosition = Vector2.new(0, 0)
 	end
+	fitF2RCanvas(current)
 	updateF2RThumb(current)
 	updateF2RPanel(current)
 end
@@ -2843,6 +2879,15 @@ local function bindF2R(gui: ScreenGui)
 		end
 	end))
 	if list then
+		-- L-930 : contenu mesuré autrement (zone de plus, écran redimensionné, fin de l'animation d'ouverture).
+		local layout = list:FindFirstChildOfClass("UIListLayout")
+		if layout then
+			keep(layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+				if f2r == current then
+					fitF2RCanvas(current)
+				end
+			end))
+		end
 		for _, property in { "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize" } do
 			keep(list:GetPropertyChangedSignal(property):Connect(function()
 				if f2r == current then

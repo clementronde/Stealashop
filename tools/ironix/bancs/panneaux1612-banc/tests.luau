@@ -788,7 +788,7 @@ do
 		g = at(20)
 		check(labelOf(g) == "20 / 3K" and textOf(g, "Title") == "ZONE 2", `allumé, 20 : « ZONE 2 », « 20 / 3K » (reçu « {tostring(textOf(g, "Title"))} », « {tostring(labelOf(g))} »)`)
 		g = at(300000)
-		check(labelOf(g) == "300K / 170M" and textOf(g, "Title") == "ZONE 4", `allumé, 300 000 : « ZONE 4 », « 300K / 170M » (reçu « {tostring(textOf(g, "Title"))} », « {tostring(labelOf(g))} »)`)
+		check(labelOf(g) == "300K / 60M" and textOf(g, "Title") == "ZONE 4", `allumé, 300 000 : « ZONE 4 », « 300K / 60M » (reçu « {tostring(textOf(g, "Title"))} », « {tostring(labelOf(g))} »)`)
 		g = at(1e30)
 		check(textOf(g, "Title") == "ALL ZONES OPEN" and textOf(g, "Hint") == "SOON", "allumé, tout ouvert : « ALL ZONES OPEN », « SOON »")
 		check(g:FindFirstChild("Progress", true).Visible == false, "allumé, tout ouvert : barre cachée")

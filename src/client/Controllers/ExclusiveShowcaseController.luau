@@ -45,6 +45,40 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local PerfLite = require(Shared:WaitForChild("PerfLite")) -- Cantin 18/12 (MobilePerfLite)
 local SHOWCASE_VIEW_RADIUS = 12 -- V0 : studs autour de l'axe (caisse, rotation, flottement)
 
+-- Cantin 22/12 (mobile, ClientRepeatLite) : au-delà de MaxDistance + LUCK_MARGIN studs, le billboard n'est pas dessiné : la
+-- chance du joueur n'est pas recalculée à chaque pas ; elle l'est à l'image même où la caméra revient en deçà (animate).
+local LUCK_MARGIN = 60 -- V0, studs
+
+-- Cantin 22/12 (mobile ; Features.ClientScanQuery / ClientScanQueryDev, lu à chaque parcours) : recherche faite par le moteur
+-- (QueryDescendants : #Nom ou classes, IsA) au lieu de lire toute la map en Luau ; coupé, module ou méthode absents :
+-- GetDescendants, comme avant. L'appelant refait toujours son propre test.
+local scanQuery: () -> boolean = function(): boolean
+	return false
+end
+pcall(function()
+	scanQuery = (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Watch("ClientScanQuery")
+end)
+local function scan(selector: string): { Instance }
+	if scanQuery() then
+		local ok, found = pcall(function(): any
+			return (Workspace :: any):QueryDescendants(selector)
+		end)
+		if ok and type(found) == "table" then
+			return found
+		end
+	end
+	return Workspace:GetDescendants()
+end
+
+-- Cantin 22/12 (mobile ; Features.ClientRepeatLite / ClientRepeatLiteDev) : chances des cases pas recalculées tant que la
+-- caisse est trop loin pour être lue.
+local repeatLite: () -> boolean = function(): boolean
+	return false
+end
+pcall(function() -- facultatif (faux arbres des bancs) : absent, comme avant
+	repeatLite = (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Watch("ClientRepeatLite")
+end)
+
 type CratePack = Monetization.CratePack
 
 type Showcase = {
@@ -69,6 +103,7 @@ local showcases: { [Instance]: Showcase } = {}
 local policy: "unknown" | "allowed" | "restricted" = "unknown"
 local stateRoot: BasePart? = nil
 local clock = 0
+local luckAsleep = false -- ClientRepeatLite : chances pas recalculées au dernier pas (caisse trop loin)
 local prompts = 0 -- fenêtres d'achat ouvertes (GetState)
 local shopOpens = 0 -- L-935 point 33 : boutique ouverte sur la caisse (GetState)
 local said: { [string]: boolean } = {}
@@ -479,6 +514,24 @@ local function rootPart(): BasePart?
 	return root :: BasePart
 end
 
+-- Un billboard de la caisse peut-il être vu d'ici ? Sans caméra ni portée connue (0, infinie) : oui.
+local function readable(): boolean
+	local camera = Workspace.CurrentCamera
+	for _, showcase in showcases do
+		local billboard, axis = showcase.billboard, showcase.axis
+		if billboard ~= nil then
+			local reach = (billboard :: any).MaxDistance
+			if camera == nil or axis == nil or type(reach) ~= "number" or reach <= 0 then
+				return true
+			end
+			if (camera.CFrame.Position - axis).Magnitude <= reach + LUCK_MARGIN then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 -- Toutes les Hub.Tick s : modèles relus, entrée sur PromptPart.
 local function step()
 	local root = rootPart()
@@ -488,7 +541,8 @@ local function step()
 	-- 07/12 : les achats viennent de s'ouvrir ou de se fermer (état du serveur enfin reçu) : prix réécrits.
 	local repaint = purchasesOff() ~= paintedOff
 	-- 18/12 (CrateLuck) : la chance du joueur a changé (boost commencé ou fini) : chances des cases réécrites.
-	if not repaint then
+	luckAsleep = repeatLite() and not readable()
+	if not repaint and not luckAsleep then
 		local lucky = luckTexts()
 		repaint = (if lucky then table.concat(lucky, "|") else "") ~= paintedOdds
 	end
@@ -515,9 +569,19 @@ local function step()
 	end
 end
 
+local function runStep()
+	local ok, err = pcall(step :: any) -- :: any : sans lui, l'ancien solveur croit que pcall ne renvoie qu'une valeur
+	if not ok then
+		sayOnce("step", `pas de la caisse du hub : {err}`)
+	end
+end
+
 -- Chaque image : la caisse tourne et flotte, à moins de AnimDistance studs de la caméra.
 local function animate(dt: number)
 	clock += dt
+	if luckAsleep and readable() then
+		runStep() -- la caisse redevient lisible : chances à jour dans cette image
+	end
 	local camera = Workspace.CurrentCamera
 	local angle = 2 * math.pi * clock / math.max(SHOWCASE.SpinPeriod, 0.1)
 	local lift = SHOWCASE.FloatHeight * math.sin(2 * math.pi * clock / math.max(SHOWCASE.FloatPeriod, 0.1))
@@ -592,7 +656,7 @@ function ExclusiveShowcaseController.Start()
 		end)
 	end)
 	Workspace.DescendantAdded:Connect(considerModel)
-	for _, instance in Workspace:GetDescendants() do
+	for _, instance in scan("#" .. SHOWCASE.Model) do
 		considerModel(instance)
 	end
 	RunService.Heartbeat:Connect(animate)
@@ -603,10 +667,7 @@ function ExclusiveShowcaseController.Start()
 			return
 		end
 		elapsed = 0
-		local ok, err = pcall(step :: any) -- :: any : sans lui, l'ancien solveur croit que pcall ne renvoie qu'une valeur
-		if not ok then
-			sayOnce("step", `pas de la caisse du hub : {err}`)
-		end
+		runStep()
 	end)
 end
 

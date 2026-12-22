@@ -1146,7 +1146,7 @@ local Monetization = {
 		Ready = REVENGE_READY,
 		Offers = RevengeOffers,
 		OfferSeconds = 600, -- s après le vol : au-delà, la copie ne se demande plus
-		MaxThefts = 10, -- fiches de vol gardées par profil (les plus anciennes jamais demandées partent)
+		MaxThefts = 10, -- fiches de vol jamais demandées, gardées par profil (les plus anciennes partent)
 		SaveWait = 15, -- s : attente au plus de la sauvegarde de la fiche avant d'ouvrir la fenêtre d'achat
 		-- s après l'arrivée du joueur : une demande d'une séance précédente restée sans reçu ne bloque plus une nouvelle demande
 		-- (Roblox rappelle un reçu en attente à l'arrivée).
@@ -1742,7 +1742,8 @@ function Monetization.GiftCoveredBy(key: string, owns: (key: string) -> boolean)
 	return nil
 end
 
--- L-1002 : copie d'un objet volé allumée ? Features.Revenge (partout) ou RevengeDev (jeu DEV, TEST, LAB), lus à chaque appel.
+-- L-1002 : copie d'un objet volé allumée ? Features.Revenge (partout) ou RevengeDev (jeu DEV, TEST, LAB), valeur fixée au
+-- démarrage du serveur.
 -- Ne décide que de l'offre et de la fenêtre d'achat : un reçu payé est livré interrupteur coupé compris.
 function Monetization.RevengeOn(): boolean
 	local features = Features :: any

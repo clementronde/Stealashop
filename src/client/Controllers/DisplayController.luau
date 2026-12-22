@@ -886,15 +886,34 @@ local function clearSlots()
 	table.clear(slotPrompts)
 end
 
+-- Cantin 22/12 (mobile ; Features.ClientRepeatLite / ClientRepeatLiteDev) : inventaire relu seulement quand son texte ou
+-- l'objet tenu change (heldIsAntiTheft, appelé 5 fois par seconde un objet en main).
+local repeatLite: () -> boolean = function(): boolean
+	return false
+end
+pcall(function() -- facultatif (faux arbres des bancs) : absent, comme avant
+	repeatLite = (require((ReplicatedStorage:FindFirstChild("Shared") :: any):FindFirstChild("PerfLite")) :: any).Watch("ClientRepeatLite")
+end)
+
+local antiTheftText: any = nil
+local antiTheftUid: string? = nil
+local antiTheftHeld = false
+
 -- L'objet tenu est-il sous antivol (il se pose au sol, pas sur un présentoir) ?
 local function heldIsAntiTheft(uid: string): boolean
-	local state = InventoryState.Decode(localPlayer:GetAttribute(InventoryState.Attribute))
-	for _, item in state.Items do
+	local text = localPlayer:GetAttribute(InventoryState.Attribute)
+	if repeatLite() and uid == antiTheftUid and text == antiTheftText then
+		return antiTheftHeld
+	end
+	local held = false
+	for _, item in InventoryState.Decode(text).Items do
 		if item.Uid == uid then
-			return item.AntiTheft == true
+			held = item.AntiTheft == true
+			break
 		end
 	end
-	return false
+	antiTheftText, antiTheftUid, antiTheftHeld = text, uid, held
+	return held
 end
 
 -- Nom de l'objet tenu (nom du Tool de HeldItemService : mutation devant).

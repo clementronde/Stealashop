@@ -59,6 +59,12 @@
 -- créés au départ ; au plus MaxPinned contours « toujours » (outil et objet porté, puis stands, puis boutique par
 -- distance), au plus MaxOutlines contours de près (blanc compris), jamais plus que la réserve.
 --
+-- L-443 (Clément, 27/11 ; Features.OutlineOwnShopOff / …Dev, lu à chaque tri) : le joueur local dans SA boutique (volume
+-- Bounds et mur du fond, Shared/ShopInside) ne voit plus le contour des portes de boutique (la sienne, vitre comprise),
+-- des comptoirs du hub (WeaponShop, AuraShop, RobuxShop, PawnShop), des stands ENV_Hub_* ni des vendeurs, ni de près ni
+-- « toujours » ; ce qui est dans sa boutique (tapis, objets exposés, présentoir, panneaux) garde le sien. Dehors, tout
+-- revient au tri suivant (RefreshInterval).
+--
 -- API (client) :
 --   OutlineController.GetStats() -> { Enabled, Pool, Candidates, Active, Focused, Pinned, Template }
 --       Compteurs, pour un test dans Studio (barre de commande côté client) : Pool = Highlight de la réserve (fixe),
@@ -145,6 +151,11 @@ local toolTarget: Instance? = nil
 local CARRIED_TAG = "CarriedItem" -- CarryService, HeldItemService (Config/HeldItem.CarriedTag)
 local OWNER_ATTRIBUTE = "OwnerUserId" -- PlotService (parcelle), DisplayService (objet exposé)
 local PINNED_HUB_NAMES: { [string]: boolean } = {} -- ENV_Hub_FreeGift et ENV_Hub_Wheel (Contract/Models)
+-- L-443 : genres sans contour tant que le joueur est dans sa boutique.
+local HIDDEN_IN_OWN_SHOP: { [string]: boolean } = { PlotDoor = true, Stall = true, Hub = true, Vendor = true }
+local BOUNDS_NAME = "Bounds" -- volume d'une boutique (contrat 10.4)
+local liveApi: any = nil -- Shared/LiveFeatures
+local shopInsideApi: any = nil -- Shared/ShopInside
 local OWN_KINDS: { [string]: boolean } = { PlotDoor = true, Treadmill = true, DisplayItem = true, Rarest = true } -- L-609 : Rarest
 
 -- Noms et tags du contrat (Contract/Models), lus au départ.
@@ -603,6 +614,27 @@ local function localInSafeZone(): boolean
 	return ok and inside == true
 end
 
+-- L-443 : le joueur local est-il dans sa boutique ? Interrupteur coupé ou modules absents : jamais.
+local function inOwnShop(): boolean
+	local live, inside = liveApi, shopInsideApi
+	local player = Players.LocalPlayer
+	if live == nil or inside == nil or player == nil or live.On("OutlineOwnShopOff") ~= true then
+		return false
+	end
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return false
+	end
+	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
+		if plot:GetAttribute(OWNER_ATTRIBUTE) == player.UserId and plot:IsDescendantOf(Workspace) then
+			local bounds = plot:FindFirstChild(BOUNDS_NAME)
+			return bounds ~= nil and bounds:IsA("BasePart") and inside.Contains(plot, bounds :: BasePart, (root :: BasePart).Position)
+		end
+	end
+	return false
+end
+
 local function refreshStand()
 	local api = standApi
 	if api == nil then
@@ -650,13 +682,14 @@ local function refresh(cameraPosition: Vector3)
 	end
 	local list: { Candidate } = {}
 	local maxDistance = Outlines.MaxDistance
+	local atHome = inOwnShop() -- L-443
 	for target, candidate in candidates do
 		if target.Parent == nil then
 			unregister(target)
 			continue
 		end
 		local wanted = false
-		if target:IsDescendantOf(Workspace) then
+		if target:IsDescendantOf(Workspace) and not (atHome and HIDDEN_IN_OWN_SHOP[candidate.Kind]) then
 			local position = positionOf(target)
 			local distance = if position then (position - cameraPosition).Magnitude else math.huge
 			candidate.Distance = distance
@@ -824,6 +857,20 @@ function OutlineController.Start()
 		TAGS[CARRIED_TAG] = "Carried"
 	end
 
+	-- L-443 : modules partagés, absents dans des bancs à liste de modules fixe (aucun contour retiré alors).
+	local function shared(name: string): any
+		local module = Shared:FindFirstChild(name)
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(require, module)
+			if ok and type(result) == "table" then
+				return result
+			end
+		end
+		return nil
+	end
+	liveApi = shared("LiveFeatures")
+	shopInsideApi = shared("ShopInside")
+
 	-- Réserve fixe : créée une fois, jamais agrandie ni détruite (a473 : MaxPinned places de plus).
 	local folder = Instance.new("Folder")
 	folder.Name = OUTLINE_FOLDER
@@ -862,7 +909,11 @@ function OutlineController.Start()
 		end
 	end
 	Workspace.DescendantAdded:Connect(consider)
-	for _, descendant in Workspace:GetDescendants() do
+	-- Lot perf-client (22/12, ClientScanQuery) : recherche par le moteur ; PerfLite absent : toute la map, comme avant.
+	local okScan, scanned = pcall(function(): any
+		return (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Scan(`Model, Highlight, #{WINDOW_NAME}, #{PLOT_DOOR_NAME}`)
+	end)
+	for _, descendant in (if okScan and type(scanned) == "table" then scanned else Workspace:GetDescendants()) :: { Instance } do
 		consider(descendant)
 	end
 

@@ -21,6 +21,9 @@ autres se regardent en jouant et ne bloquent rien. Joue normalement ; dis seulem
 8. Zone 3 · le panneau dit 300K. Un joueur à 200 000 s'échappe déjà souvent : trop facile ou non ?
 9. La protection du débutant s'affiche.
 
+10. **T-911** · en tout premier, au téléphone : ton avatar casse l'écran de chargement, puis la caméra passe derrière lui.
+    Quitter et revenir : le demi-tour seul. Revenir encore : SKIP donne la main tout de suite.
+
 ## 2. Bouton E, PC puis téléphone (5 min) — T-903
 
 Allumé au DEV seulement tant que ce n'est pas joué : sans bouton E, on ne peut plus rien voler.
@@ -38,6 +41,9 @@ Allumé au DEV seulement tant que ce n'est pas joué : sans bouton E, on ne peut
 - Attendre 30 s devant la porte cassée, dehors puis dedans · le nuage des ouvriers ne gêne pas pour sortir.
 - Voler un objet très lourd et rentrer · le voleur garde une chance.
 - Un gros objet porté · translucide aussi chez l'autre joueur.
+
+- Pièges de boutique (DEV) · acheter « Traps » dans Upgrades, onglet Defense ; l'autre joueur entre (rien ne se passe), vole un
+  objet et ressort : il est arrêté 1 à 1,5 s, une seule fois, et garde l'objet. Le saut par-dessus est-il trop facile ?
 
 ## 4. Sauvegardes, compte secondaire (15 min) — avant d'allumer le reset en PROD
 
@@ -62,6 +68,10 @@ Allumé au DEV seulement tant que ce n'est pas joué : sans bouton E, on ne peut
 - « 1 IN N » du présentoir = celui de l'ouverture.
 - Gros objet porté · la caméra recule.
 - Antivol par rareté (10 s à 24 min) et Open Now à 19, 39, 59 ou 99 R$.
+
+- Sondage (panneau Admin, onglet POLLS) · poser une question, voter, regarder le résultat.
+- **T-910** · ×2 hors ligne, 70 s d'attente sur la fenêtre d'achat.
+- **Zone 4 plus tôt** : le panneau de la zone 4 dit 60M, et le Hammer coûte 250M $ à la boutique d'armes. À 60 M de Speed, avec le Hammer, tu dois casser une vitrine de la zone 4 et rentrer sans être rattrapé. Problème si le vigile te rattrape alors que le panneau est vert.
 
 ## 6. Quand Clément a posé ses pièces
 

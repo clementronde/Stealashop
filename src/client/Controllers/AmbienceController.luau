@@ -195,7 +195,11 @@ function AmbienceController.Start()
 	isNight = readNight()
 	Workspace:GetAttributeChangedSignal(PHASE_ATTRIBUTE):Connect(onPhaseChanged)
 	Workspace.DescendantAdded:Connect(track)
-	for _, descendant in Workspace:GetDescendants() do
+	-- Lot perf-client (22/12, ClientScanQuery) : recherche par le moteur ; PerfLite absent : toute la map, comme avant.
+	local okScan, scanned = pcall(function(): any
+		return (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Scan("Sound")
+	end)
+	for _, descendant in (if okScan and type(scanned) == "table" then scanned else Workspace:GetDescendants()) :: { Instance } do
 		track(descendant)
 	end
 end

@@ -332,7 +332,8 @@ local function publishZoneBonus()
 	end
 	for _, player in Players:GetPlayers() do
 		local data = DataService.Get(player)
-		if data ~= nil then
+		-- Record pas encore connu (vieux profil, rempli par RewardService) : rien, sinon un faux « Zone 6 robbed! ».
+		if data ~= nil and type((data :: any).BestHeistZone) == "number" then
 			local bonus = zoneBonusOf(player)
 			local before = player:GetAttribute(ZONE_BONUS_ATTRIBUTE)
 			if before ~= bonus then

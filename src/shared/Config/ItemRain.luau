@@ -42,6 +42,11 @@ local ItemRain = {
 	-- V0 proposé (Cantin, 23/11 ; audit a271 point 13) : sans rue StreetName dans la map, ItemRainService arrête de
 	-- parcourir le Workspace après ce nombre de recherches vaines d'affilée (une toutes les 10 s).
 	StreetScanTries = 3,
+	-- L-186 (Cantin 22/12, Features.ItemRainGround) : une zone sans rue StreetName prend l'espace entre ses magasins qui se
+	-- font face, à EdgeMargin studs de leurs façades. V0, à régler en jeu.
+	GroundTolerance = 1.5, -- studs : écart permis entre le sol touché et le bas des magasins (ou le dessus de la rue)
+	DecorHeight = 1, -- studs : décor sans collision permis au-dessus du sol (neige, marquages) ; plus haut = un toit
+	SideHeight = 1.5, -- studs au-dessus du sol des rayons qui cherchent un mur à Clearance studs autour
 
 	-- Relevé de l'événement et du rythme.
 	TickInterval = 0.5,
@@ -55,6 +60,8 @@ local ItemRain = {
 	Messages = {
 		Started = "ITEM RAIN! Items are falling in the street for %s: grab them!",
 		Ended = "The item rain is over.",
+		-- L-186 : réponse à l'admin quand l'événement est refusé (rien n'est annoncé aux joueurs).
+		NoGround = "ITEM RAIN can't start: no free ground found in the street.",
 	},
 }
 

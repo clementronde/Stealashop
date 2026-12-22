@@ -90,7 +90,7 @@ end
 -- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md, 1.1) : zone 7 allumée (Config/Rarities.ZoneOdds[7]) avec la table 2,
 -- un 25e achat : niveau affiché 26, 13 Qa. Éteinte : les niveaux et prix de la table, exactement.
 local ZONE7: boolean = ECO ~= nil and type(optional("Rarities").ZoneOdds) == "table" and optional("Rarities").ZoneOdds[7] ~= nil
-local ZONE7_TREADMILL_COST = 13_000_000_000_000_000
+local ZONE_TREADMILL_COSTS: { number } = { 13_000_000_000_000_000 } -- [zone − 6] : un niveau de plus par zone ouverte
 
 -- a486 : niveaux et prix pris dans la table active de l'économie (Config/Economy). Table 2 : tapis à 24 achats (25
 -- niveaux affichés, gain × 2 par niveau, 6 crédits par seconde au niveau 1), prix par zone avec un grand saut à l'entrée
@@ -103,7 +103,7 @@ if ECO ~= nil then
 			upgrade.Costs = ECO.TreadmillCosts
 			if ZONE7 then
 				local costs: { number } = table.clone(ECO.TreadmillCosts)
-				table.insert(costs, ZONE7_TREADMILL_COST)
+				table.move(ZONE_TREADMILL_COSTS, 1, #optional("Rarities").ZoneOdds - 6, #costs + 1, costs)
 				upgrade.Costs = costs
 				upgrade.MaxLevel = #costs
 			end
