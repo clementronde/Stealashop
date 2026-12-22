@@ -2990,10 +2990,10 @@ local function refresh()
 		local giftInLabel = giftKeyShown and objective.sub == nil and type(shownSub) == "string"
 		if giftInLabel then
 			-- Lot dix-minutes (6) : l'antivol aussi, sur la même ligne que le revenu.
-			local line = if TutorialV4.On(Features, isDev, "TutoFixes2212")
-				then (string.gsub(shownSub :: string, "\n", " · "))
-				else string.match(shownSub :: string, "^[^\n]+") or (shownSub :: string)
-			shownText = shownText .. "\n" .. line
+			if TutorialV4.On(Features, isDev, "TutoFixes2212") then
+				shownSub = string.gsub(shownSub :: string, "\n", " · ")
+			end
+			shownText = shownText .. "\n" .. (string.match(shownSub :: string, "^[^\n]+") or (shownSub :: string))
 		end
 		if objective.label then
 			if giftInLabel then
