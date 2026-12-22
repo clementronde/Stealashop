@@ -99,7 +99,7 @@ end
 section(`vol d'un objet avec icône ({SCENARIO})`)
 check(Features.TheftAlertV4 == ON and Features.TheftAlertV4Dev == false, "interrupteur posé comme voulu")
 check(breakDoor(bob, adaShop), "porte d'Ada cassée par Bob")
-frame()
+advance(0.15) -- 22/12 : l'alerte part au contrôle suivant, plus à l'image même
 local intr = state()
 check(intr.Active and intr.ItemName == "SHOP" and intr.ItemId == "", "porte cassée : alerte d'intrusion, sans objet")
 if ON then
