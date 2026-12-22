@@ -42,7 +42,7 @@
 -- (FadeIn + Hold + FadeOut) et une annonce arrivée entre-temps attend sa fin, jamais plus. Coupé : comme avant.
 --
 -- API (client) :
---   ZoneBannerController.Show(zone)   allume le bandeau de la zone (1 à 6), comme un passage d'arche, avec
+--   ZoneBannerController.Show(zone)   allume le bandeau de la zone (Config/Zones), comme un passage d'arche, avec
 --                                     les mêmes règles (essai dans Studio, barre de commande côté client ;
 --                                     pendant le chrono, il n'apparaîtra que si le joueur est dans cette zone).
 --   ZoneBannerController.GetState() -> { Zone: number?, Shown: boolean, Alpha: number, Difficulty: Level?,
@@ -321,18 +321,23 @@ local function recolor()
 end
 
 -- Cantin 22/12 : « x3 Speed forever! » pour une zone pas encore braquée qui donne un bonus, « x3 Speed » une fois gagné.
+-- V0 : le total, comme le message du serveur, la pastille du HUD et le panneau du tapis (zone 7 : x9, pas le x3 de l'étape).
 local function writeSpeedBonus(target: Screen, zoneIndex: number)
 	local bonusLabel = target.SpeedBonus
 	if bonusLabel == nil or not bonusLabel:IsA("TextLabel") then
 		return
 	end
 	local Formulas = require(Config:WaitForChild("Formulas"))
-	local gives = Formulas.ZoneSpeedBonus(zoneIndex) / Formulas.ZoneSpeedBonus(zoneIndex - 1)
-	bonusLabel.Visible = gives > 1
-	if gives > 1 then
+	local total = Formulas.ZoneSpeedBonus(zoneIndex)
+	local gives = total > Formulas.ZoneSpeedBonus(zoneIndex - 1)
+	bonusLabel.Visible = gives
+	if gives then
 		local owned = localPlayer:GetAttribute("ZoneSpeedBonus")
-		local won = type(owned) == "number" and owned >= Formulas.ZoneSpeedBonus(zoneIndex)
-		bonusLabel.Text = string.format(if won then "x%d Speed" else "First heist: x%d Speed forever!", gives)
+		if type(owned) == "number" and owned >= total then
+			bonusLabel.Text = string.format("x%d Speed", owned)
+		else
+			bonusLabel.Text = string.format("First heist: x%d Speed forever!", total)
+		end
 	end
 end
 

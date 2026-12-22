@@ -2,7 +2,7 @@
 # Banc zone7prep (Cantin 22/12 ; note 2026-12-22_calage_zones_7_a_12.md, « une seule fois, avant la zone 7 ») : Secret de zone,
 # bonus de Speed × 3 par zone braquée, tapis 26 et trail × 40, vitrine de zone 7 cassable seul, seuil des annonces. Vrais modules de
 # src/shared, vrais TrainingService et MachineVariantService, vraies fonctions extraites de MonetizationService, HudMenuController,
-# UpgradeController et ZoneBannerController. Zone7 éteinte (le fichier) puis allumée. Attendus en littéraux, d'après la note.
+# UpgradeController et ZoneBannerController ; vrai IndexService (22/12, lot zone7-suite). Zone7 éteinte (le fichier) puis allumée. Attendus en littéraux, d'après la note.
 #   bash run.sh [racine du dépôt]   VERBOSE=1 ; MUTATION=<nom> (mutants.sh ; sur la copie assemblée, jamais dans le dépôt)
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -12,6 +12,15 @@ NAME="banc zone7prep"
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 cp -r "$ROOT/src" "$T/src"; SRC="$T/src"
 FIN=""
+# Lot zone7-suite : correctif proposé pour TrainingService (faux « Zone 6 robbed! » d'un vieux profil), posé par le chef code. Pas
+# encore dans src/ : posé sur la copie, et dit à chaque lancement.
+TS="$SRC/server/Services/TrainingService.luau"
+POSE='if data ~= nil and type((data :: any).BestHeistZone) == "number" then'
+if ! grep -qF "$POSE" "$TS"; then
+	POSE="$POSE" perl -0pi -e 's/\r//g; my $a = "\t\tif data ~= nil then\n\t\t\tlocal bonus = zoneBonusOf(player)"; my $n = () = /\Q$a\E/g; die "motif trouvé $n fois\n" unless $n == 1; s/\Q$a\E/\t\t$ENV{POSE}\n\t\t\tlocal bonus = zoneBonusOf(player)/' "$TS" \
+		|| { echo "$NAME : correctif de TrainingService inapplicable : 0 vérification(s), 1 échec(s)"; exit 1; }
+	echo "ATTENTION : le correctif de TrainingService (publishZoneBonus) n'est pas dans le dépôt ; le banc l'a posé sur sa copie"
+fi
 if [ -n "${MUTATION:-}" ]; then
 	case "$MUTATION" in
 		secret) f=shared/Config/Items.luau; a='if shared == nil or (own ~= nil and #own > 0) then'; b='if shared == nil then' ;;
@@ -26,6 +35,11 @@ if [ -n "${MUTATION:-}" ]; then
 	for'; b='ZONE7 = false
 if ECO ~= nil then
 	for' ;;
+		prime) f=shared/Config/Index.luau; a='6_000_000_000, 100_000_000_000 }'; b='6_000_000_000 }' ;;
+		vieux) f=shared/Config/Index.luau; a='(own == nil or #own == 0)'; b='true' ;;
+		fermee) f=shared/Config/Index.luau; a='math.min(#FIND_SPEED, ZONE_COUNT)'; b='#FIND_SPEED' ;;
+		bandeau) f=client/Controllers/ZoneBannerController.luau; a='local total = Formulas.ZoneSpeedBonus(zoneIndex)'; b='local total = Formulas.ZoneSpeedBonus(zoneIndex) / Formulas.ZoneSpeedBonus(zoneIndex - 1)' ;;
+		faux) f=server/Services/TrainingService.luau; a="$POSE"; b='if data ~= nil then' ;;
 		*) echo "$NAME : mutation inconnue $MUTATION : 0 vérification(s), 1 échec(s)"; exit 1 ;;
 	esac
 	A="$a" R="$b" perl -0pi -e 's/\r//g; my $n = () = /\Q$ENV{A}\E/g; die "motif trouvé $n fois\n" unless $n == 1; s/\Q$ENV{A}\E/$ENV{R}/' "$SRC/$f" \
@@ -36,7 +50,7 @@ fi
 	echo "--!nocheck"
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "SOURCES = {}"
-	(cd "$SRC" && { find shared -name '*.luau' | sort; for s in TrainingService MachineVariantService MonetizationService; do echo "server/Services/$s.luau"; done
+	(cd "$SRC" && { find shared -name '*.luau' | sort; for s in TrainingService MachineVariantService MonetizationService IndexService; do echo "server/Services/$s.luau"; done
 		for c in HudMenuController UpgradeController ZoneBannerController; do echo "client/Controllers/$c.luau"; done; }) | while read -r f; do
 		printf 'SOURCES["%s"] = [==========[\n' "$f"; tr -d '\r' < "$SRC/$f"; printf '\n]==========]\n'
 	done

@@ -21,7 +21,7 @@
 --                                               texte suivent : « $4.7K », l'icône d'argent de la roue (CashIcon), « +$4.7K »
 --   Index.Attribute    « IndexDiscovered » : attribut du Player posé par IndexService, lu par
 --                       IndexController (texte d'Index.Encode)
---   Index.ZoneCount     6 : les zones du couloir (Config/Zones), onglets Zone1Tab à Zone6Tab
+--   Index.ZoneCount     les zones ouvertes du couloir (Config/Zones), onglets Zone1Tab à Zone6Tab
 --   Index.Total         objets du catalogue, Secrets compris (83) : le compteur « 23 / 83 discovered »
 --                       (a497 : sans les objets hors tirage, Items.Item.OutOfDraw ; Index.Listed = ces objets)
 --   Index.ByZone[zone]  objets de la zone, dans l'ordre du catalogue, objet du tuto compris (le Pot de
@@ -44,12 +44,12 @@
 --   Index.DecodeZones(text) -> { [number]: true }        l'inverse ; zone hors de 1..ZoneCount ignorée
 --   Index.ClaimableZones(discovered, claimed) -> { number }  zones complètes pas encore réclamées
 --   Première rareté rapportée d'une zone (Cantin 22/12, L-995 point 4 ; Features.RarityDiscoverySpeed, IndexService) :
---   Index.RarityFinds   { Speed = { [zone] = Speed de base versée }, Message }
+--   Index.RarityFinds   { Speed = { [zone ouverte] = Speed de base versée }, Message }
 --   Index.FindZone(item, storeZone) -> number            zone du couple : celle de l'objet, au plus celle du magasin
 --                                                        (colis « zone suivante », Secret sans zone : celle du magasin)
 --   Index.FindKey(zone, rarity) -> string                clé du profil (RarityFinds), « 3:Rare »
---   Index.FindsFromIndex(discovered) -> { [clé]: true }  couples d'un Index d'avant la règle (un Secret : dans chaque zone ;
---                                                        ni objet de la caisse Robux, ni objet hors tirage, donné en cadeau)
+--   Index.FindsFromIndex(discovered) -> { [clé]: true }  couples d'un Index d'avant la règle (un Secret sans zone : dans
+--                                                        chaque zone qui n'en range pas un à elle ; ni objet de la caisse Robux, ni objet hors tirage, donné en cadeau)
 -- discovered : table [ItemId] = valeur vraie (dans le profil : os.time() de la découverte).
 -- Index complet (les 83) : l'aura « Collectionneur » du doc 3.4 est abandonnée (Clément, 2026-11-10,
 -- L-083 point 7) ; ce sont les zones complètes qui récompensent (un objet chacune, L-192).
@@ -148,26 +148,25 @@ end
 -- Objets gardés par Clément (L-192, 2026-11-15) ; choisis par a191 (V0) : un objet visé par la zone suivante
 -- (Kit de Config/Zones ou TargetZones), deux de chaque sorte : Wrench (300 $), Flame (120 K$), Turbo (4 M$),
 -- Sledgehammer (120 M$), Galaxy (1,5 B$), Hyperspace (3 B$) (prix de la vague 68). Déjà possédé : rien de plus (ni doublon, ni
--- argent à la place).
-local ZONE_REWARDS: { [number]: ZoneReward } = {
+-- argent à la place). Une zone de plus = une ligne de plus : obligatoire pour chaque zone ouverte (assert ci-dessous) ; la
+-- ligne d'une zone fermée est ignorée.
+local REWARDS: { ZoneReward } = {
 	{ Item = { Kind = "Weapon", Id = "Wrench" } },
 	{ Item = { Kind = "Aura", Id = "Flame" } },
 	{ Item = { Kind = "Trail", Id = "Turbo" } },
 	{ Item = { Kind = "Weapon", Id = "Sledgehammer" } },
 	{ Item = { Kind = "Aura", Id = "Galaxy" } },
 	{ Item = { Kind = "Trail", Id = "Hyperspace" } },
+	-- L-771 (12/12), V0 : zone 7 « Japan », la traînée Void (BlackHole, Features.Trails21) ; sans elle, l'aura Royal.
+	if Cosmetics.ById.BlackHole ~= nil
+		then { Item = { Kind = "Trail" :: RewardKind, Id = "BlackHole" } }
+		else { Item = { Kind = "Aura" :: RewardKind, Id = "Royal" } },
 }
--- L-771 (12/12), V0 : zone 7 « Japan » (Features.Zone7, seulement si elle est allumée) : pas de zone suivante à viser, la
--- meilleure traînée (Void, BlackHole, Features.Trails21) ; sans elle, l'aura Royal (kit des zones 6 et 7).
-if ZONE_COUNT >= 7 then
-	local void = Cosmetics.ById.BlackHole
-	ZONE_REWARDS[7] = if void ~= nil and void.Kind == "Trail"
-		then { Item = { Kind = "Trail", Id = "BlackHole" } }
-		else { Item = { Kind = "Aura", Id = "Royal" } }
-end
+local ZONE_REWARDS: { [number]: ZoneReward } = {}
 for zone = 1, ZONE_COUNT do
-	local reward = ZONE_REWARDS[zone]
+	local reward = REWARDS[zone]
 	assert(reward ~= nil, `Config.Index : pas de récompense pour la zone {zone}`)
+	ZONE_REWARDS[zone] = reward
 	local item = reward.Item
 	if item.Kind == "Weapon" then
 		assert(Tools.ById[item.Id] ~= nil, `Config.Index : arme {item.Id} (zone {zone}) absente de Config/Tools`)
@@ -371,8 +370,10 @@ function Index.ClaimableZones(discovered: Discovered, claimed: { [number]: boole
 end
 
 -- Montants de Cantin (22/12), environ une minute de tapis au moment de la zone ; zone absente : rien.
+-- V0 zone 7 (même règle) : 1 min du tapis niveau 26 (12,1 B) × 9 du bonus des zones braquées = 109 B, arrondi à 100 B.
+local FIND_SPEED: { number } = { 150, 15_000, 300_000, 3_000_000, 250_000_000, 6_000_000_000, 100_000_000_000 }
 Index.RarityFinds = {
-	Speed = { 150, 15_000, 300_000, 3_000_000, 250_000_000, 6_000_000_000 } :: { number },
+	Speed = table.move(FIND_SPEED, 1, math.min(#FIND_SPEED, ZONE_COUNT), 1, {} :: { number }), -- zones ouvertes seulement
 	Message = "NEW RARITY! +%s Speed", -- V0 : la Speed ajoutée au HUD, trail compris (Format.short)
 }
 
@@ -390,7 +391,9 @@ function Index.FindsFromIndex(discovered: Discovered): { [string]: boolean }
 		local item = Items.ById[id]
 		if item ~= nil and not item.Exclusive and not item.OutOfDraw then
 			for zone in Index.RarityFinds.Speed do
-				if item.Zone == nil or item.Zone == zone then
+				-- Un Secret sans zone ne tombe pas dans une zone qui range le sien (Items.PoolFor) : couple pas trouvé.
+				local own = Items.ByZone[zone][item.Rarity]
+				if item.Zone == zone or (item.Zone == nil and (own == nil or #own == 0)) then
 					finds[Index.FindKey(zone, item.Rarity)] = true
 				end
 			end
