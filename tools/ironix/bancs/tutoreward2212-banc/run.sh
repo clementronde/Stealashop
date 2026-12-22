@@ -81,7 +81,7 @@ if [ "${MUTANTS:-}" = 1 ]; then
 	mutant ok-tout-de-suite $K 's/OkAt = 2,/OkAt = 1,/'
 	mutant suite-bavarde $C 's/if rewarded then\r?\n\t\tshownText, shownSub = "", nil/if false then\n\t\tshownText, shownSub = "", nil/'
 	mutant consigne-devant $C 's/if V7S\.Reward and V7S\.Reward\.IsOpen\(\) then/if false then/'
-	mutant hud-tarde $C 's/step > 0 and not rewardDone/step > 0/' fin
+	mutant hud-tarde $C 's/want = want and not V7S\.RewardDone/want = want/' fin
 	mutant repli-image $W 's/return nil, nil/return "", 1/'
 	mutant repli-echelle $W 's/ or type\(scale\) ~= "number" or scale <= 0 then/ then/'
 	mutant sans-objet $W 's/due = state ~= "Idle" or owned\(\)/due = true/' fin

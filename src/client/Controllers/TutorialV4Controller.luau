@@ -2083,7 +2083,9 @@ local V7S = {
 	-- Cantin (17/12) : RichText d'ObjectiveLabel avant le message du cadeau quand l'écran n'a pas de SubLabel (nil : pas touché).
 	LabelRich = nil :: boolean?,
 	-- L-1003 (Features.TutoRewardScreen) : Controllers/UI/TutoReward (chargé une fois, false : absent).
+	-- RewardDone : écran du cadeau de la fin fermé, le HUD revient sans attendre la fin du tuto (setTutorialMask).
 	Reward = nil :: any,
+	RewardDone = false,
 	Motion = (function(): any
 		return false
 	end) :: () -> any,
@@ -2095,6 +2097,7 @@ local V7S = {
 local hudMask: any = nil -- false : module absent (banc)
 local maskPushed = false
 local function setTutorialMask(want: boolean, shape: string?)
+	want = want and not V7S.RewardDone
 	local wanted = if want then shape or "v5" else ""
 	if wanted == V7S.MaskShape then
 		return
@@ -2762,10 +2765,9 @@ local function refresh()
 	end
 	lastGuide = result
 
-	-- L-1003 (Features.TutoRewardScreen) : l'écran UI_TutoReward à la place du message du cadeau. Cadeau de la fin, une fois l'écran
-	-- fermé : le HUD revient sans attendre la fin du tuto.
+	-- L-1003 (Features.TutoRewardScreen) : l'écran UI_TutoReward à la place du message du cadeau.
 	local rewarded = ctx.giftMessage == true and TutorialV4.On(Features, isDev, "TutoRewardScreen") and V7S.RewardShown(hint)
-	local rewardDone = rewarded and not Tutorial.V5.Gift.Early and V7S.Reward.GetState() == "Done"
+	V7S.RewardDone = rewarded and not Tutorial.V5.Gift.Early and V7S.Reward.GetState() == "Done"
 
 	-- L-934 (tuto v7) : (1) le masque v7, la barre d'objets montrée seulement quand la consigne en éclaire une case ; (5) une
 	-- consigne réussie (plus loin dans V7.Order) : coche V4.CheckTime s et tic, l'ancienne consigne gardée jusque-là (le passage
@@ -2774,7 +2776,7 @@ local function refresh()
 	local instant = false
 	if v7 then
 		local shape = if result.Gui == "Tool" or result.Gui == "Item" then "v7bar" else "v7"
-		setTutorialMask(step > 0 and not rewardDone, if V7S.SafeBarSeen then "v7safe" else shape)
+		setTutorialMask(step > 0, if V7S.SafeBarSeen then "v7safe" else shape)
 		local rank = TutorialV4.V7Rank(step, hint, result.Key)
 		if V7S.Short then -- L-995 point 5 : une coche par consigne, pas par geste ni par étape
 			rank = TutorialV4.V7Rank(step, hint, result.Key, true)
