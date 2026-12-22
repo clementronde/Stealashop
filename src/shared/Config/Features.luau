@@ -5030,6 +5030,13 @@ local Features = {
 	ProdProfileReset = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ProdProfileResetDev = true,
+	-- L-984 (Clément 22/12 : « on retire la luck du serveur pour le moment », « tout ce qui est double server, retire » ; accepté
+	-- par Cantin) : Server Luck, Server Cash et Server Speed (×2, ×4, ×8) ni montrés ni proposés : cartes et achat
+	-- (RobuxShopController), vue des chances (RobuxShop/ChanceView), fenêtre d'achat refusée par le serveur (MonetizationService,
+	-- PromptServerLuck) ; règle : Monetization.ServerOfferHidden, lue à chaque appel (à chaud). Un reçu payé est livré, une
+	-- tranche achetée ou gardée d'un serveur à l'autre tourne et s'affiche jusqu'au bout. false = les offres comme avant.
+	ServerOffersHidden = true,
+	ServerOffersHiddenDev = true,
 }
 
 export type Features = typeof(Features)
