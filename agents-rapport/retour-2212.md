@@ -50,11 +50,24 @@ Défauts trouvés dans notre code, corrigés :
 - ×2 Cash d'essai restait dans les gains hors ligne ;
 - un joueur en essai ne pouvait pas recevoir le gamepass en cadeau (fonction en Réserve).
 
-Maintenant : relu toutes les 60 s. Acheté pendant l'essai : gardé, compté une fois. Roblox muet : compté possédé comme avant, un acheteur n'est jamais privé.
-Reste, normal : la Speed gagnée au tapis pendant l'essai est gardée.
+Maintenant : relu toutes les 60 s. Acheté pendant l'essai : gardé, compté une fois. Un essai est retiré après deux réponses « plus rien » de suite (75 s au plus).
+**Dans le doute** (Roblox muet ou réponse vide) : effet donné, mais ni acheté, ni sauvegardé, ni compté au classement, et relu jusqu'à « Owned ». Un acheteur d'avant garde son effet et sa sauvegarde. Il compte en entier (packs, cadeaux du jour, gains hors ligne) : mieux vaut un essai trop généreux pendant une panne qu'un acheteur moins payé.
+L'effet part dès que Roblox dit « possédé », sans attendre la réponse « achat ou essai » (elle pouvait le retarder de 4 s par gamepass pendant une panne).
+**Notre boutique pendant un essai** : carte, palier et bouton comme s'il ne l'avait pas, donc achetable (attribut `PassTrial<Clé>`). Dans le doute, elle affiche « Owned » : on ne revend pas ce qui est peut-être déjà payé.
+**Rien de durable** : ×2 Cash et les 15 % du VIP d'essai sont hors des gains hors ligne ; un pack de Speed, et le cadeau de Speed du calendrier (même calcul), ne sont pas doublés par un ×2 Speed d'essai.
+Reste, normal : la Speed gagnée au tapis pendant l'essai est gardée. L'écran des cadeaux (Réserve) grise encore, chez le client, un gamepass en essai ; le serveur l'accepterait (`GiftController`, hors du lot).
+Limite : achat fait pendant une panne et joueur parti avant la réponse de Roblox : gamepass gardé (relu à l'arrivée), mais pas compté à TOP ROBUX WEEK.
 
 Gestes de Cantin, **après la publication de ce code seulement** : Creator Hub > le jeu > Monetization > Shop > Free Trials, allumer seulement ×2 Cash et ×2 Speed. **Pas les autres** : +4 Displays, VIP et les autres n'ont pas été vérifiés à la fin d'un essai.
 À vérifier avec un vrai essai : `GetPassOwnershipAsync` est dans le guide Roblox, pas encore dans la page de référence. Le banc prouve notre code sur un faux Roblox, pas la réponse du vrai.
+
+## Relecture du 22/12, corrigé
+
+- Essais : les quatre paragraphes ci-dessus.
+- File commune : place rendue si l'écran du bandeau « Unlock » est détruit, si la carte après capture est absente ou en erreur, si l'écran du Starter Pack ou de la pub du tapis manque. Durée maximale : 90 s (`AutoOffer.MaxHold`) ; une fenêtre encore ouverte fait toujours attendre les autres.
+- `NotificationAsked` est noté juste avant la fenêtre de Roblox, par un nouveau remote `NotificationPrompted` (`Net/Definitions`, hors de la liste du lot). Fenêtre refusée d'avance ou joueur parti avant : redemandé à la séance suivante.
+- Entonnoir RobuxShop : « Bought » seulement si Roblox dit « Owned » (un achat fait pendant une panne n'y est pas compté).
+- Texte de l'offre après capture : « Not fast enough? ×2 Speed doubles your treadmill gains. »
 
 ## « Où partent-ils » (point 8 de L-977)
 
@@ -76,8 +89,10 @@ Manquait : entre le tuto et la zone 2. L'entonnoir `ZoneTwo` est à part, car in
 | Demande d'accord, tuto déjà fini | 60 s | pas à la seconde de l'arrivée |
 | Attente au plus d'une offre après capture | 20 s | au-delà, elle n'a plus de rapport |
 | Relecture d'un essai | 60 s | comme la relecture des passes |
+| 2e réponse vide avant de retirer un essai | 10 s après la 1re | un essai fini ne traîne pas |
+| Durée maximale d'une sollicitation dans la file | 90 s | au-dessus des 60 s de la fenêtre d'accord |
 | « ton cadeau est prêt » | même heure le lendemain | dans le bon jour UTC, heure où il joue |
-| Textes | « Claim your daily gift! », « In 3h: … », les deux notifications, « Not fast enough? Get ×2 Speed on your treadmill, forever! » | anglais, courts |
+| Textes | « Claim your daily gift! », « In 3h: … », les deux notifications, « Not fast enough? ×2 Speed doubles your treadmill gains. » | anglais, courts |
 
 ## Demande à Clément
 
@@ -86,12 +101,14 @@ Manquait : entre le tuto et la zone 2. L'entonnoir `ZoneTwo` est à part, car in
 
 ## Preuves
 
-- Banc neuf `retour2212` (dans le lanceur) : 171 vérifications, 0 échec. Scénarios file, nouveau, tapis, capture, bouton, essai, notifs, vides, off (tout coupé).
-- 9 mutants, 9 rouges : `R2212_MUTANTS=1 bash tools/ironix/bancs/retour2212-banc/run.sh`.
-- Voisins : l467offres 113, bandeaux 99, l911 192, a256 23, a410 39, a414 111, tous à 0 échec, sur l'arbre du commit 8a59d319 (`.lancements-bancs/20261222-154034-8a59d319`). a598 : 5 rouges, les mêmes lignes que sur la base (il n'est pas dans la liste des rouges anciens de commun.md).
+- Banc `retour2212` : 247 vérifications, 0 échec, 13 scénarios. Neufs à la relecture : panne (essai commencé pendant une panne, puis réponse vide ; acheteur pendant une panne), boutique (le vrai `RobuxShopController` pendant un essai), ecran (écran détruit, puis le Starter Pack s'ouvre), accord (fenêtre refusée, redemandée). 18 mutants, 18 rouges.
+- Lanceur, commit f68d5061, « Validation : OUI » : retour2212, robuxweek, l804, l467offres, bandeaux, l911, a410, a414 (`.lancements-bancs/20261222-161731-f68d5061`).
+- Lancés seuls sur le même code : l807 45, achatsdecisions 129, recompenses1412 123, cadeau 988, tous à 0 échec. catalogue950 : 3 rouges (texte « ×2 Luck »), les mêmes que sur la base.
+- `robuxweek` : son faux Roblox répond maintenant à `GetPassOwnershipAsync`. Un banc dont le faux ne la connaît pas voit une panne : effet donné, mais ni cache ni classement.
+- a256 et a598 n'ont pas été relancés à la relecture (a598 : 5 rouges anciens, les mêmes que sur la base).
 - `l467offres` : une ligne ajoutée à son `run.sh`, qui coupe `StarterPackAfterCash` et `OneOfferAtATime`. Il prouve toujours la règle d'avant (3 min) ; sans elle, 4 attentes de 3 min sont fausses, comme voulu.
 - Typecheck A/B dans un dossier propre au lot : 28 / 1 des deux côtés, aucune différence.
-- Pas prouvé par un banc : le bandeau « Unlock » dans la file commune (relu, et `bandeaux` vert), les vraies fenêtres de Roblox, les écrans de Clément.
+- Pas prouvé par un banc : les vraies fenêtres de Roblox, les écrans de Clément.
 
 ## Ce que Cantin regarde en jeu (DEV publié, compte neuf)
 
