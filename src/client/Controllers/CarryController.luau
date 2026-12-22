@@ -13,6 +13,10 @@
 --     (GRAB_MAX_WAIT d'AnimationController). Pièces et décalques : LocalTransparencyModifier ;
 --     étiquette, halo et contours : Enabled (Visible pour une SelectionBox). Rien n'attend côté
 --     serveur, et les autres joueurs voient le colis dès la prise ;
+--   - objet dans les mains (L-989, Clément 22/12 ; Features.CarryInHands, lu à chaque geste) : au lieu d'être caché, l'objet
+--     pris reste à sa place jusqu'au marqueur Lift, suit les mains jusqu'à Grab, puis se pose sur la tête ; à la pose, une
+--     copie locale fait le trajet inverse et l'objet posé ne se montre qu'à Release (Carry/HandPath). Le geste Place se joue
+--     aussi à l'invite « Display » d'un présentoir. Coupé, ou cas que HandPath refuse : caché jusqu'à Grab, comme ci-dessus ;
 --   - pendant le portage, range tout outil que le joueur sort (5.6 : ni outil ni batte en main).
 --     Le serveur fait de même et fait foi ; ici, c'est pour que l'outil ne s'affiche pas en main ;
 --   - saut : autorisé (Balance.Carry.CanJump = true, 5.6), rien à faire. Si CanJump passe à false,
@@ -34,6 +38,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local Balance = require(Config:WaitForChild("Balance"))
@@ -46,6 +51,8 @@ type AnimationApi = {
 	SetCarrying: (carrying: boolean) -> (),
 	-- Absent d'un AnimationController plus ancien : le colis n'est jamais caché.
 	AfterGrab: ((callback: (fromGrab: boolean) -> ()) -> boolean)?,
+	PlayPlayer: ((name: string, fadeTime: number?) -> AnimationTrack?)?,
+	OnMarker: ((animName: string, markerName: string, callback: () -> ()) -> () -> ())?,
 }
 
 -- Mêmes noms que CarryService.
@@ -168,26 +175,34 @@ local function hideVisual(model: Instance)
 	end)
 end
 
+local function reveal(model: Instance)
+	local record = hidden[model]
+	if record == nil then
+		return
+	end
+	hidden[model] = nil
+	local added = record.added
+	if added then
+		added:Disconnect()
+	end
+	for inst, value in record.modifiers do
+		if inst.Parent ~= nil then
+			(inst :: any).LocalTransparencyModifier = value
+		end
+	end
+	for _, switch in record.switches do
+		if switch.inst.Parent ~= nil then
+			(switch.inst :: any)[switch.prop] = true
+		end
+	end
+end
+
 -- Remet tout ce que hideVisual a caché (sur un visuel encore là ; un colis déjà retiré est oublié).
 local function revealAll()
 	holding = false
-	for _, record in hidden do
-		local added = record.added
-		if added then
-			added:Disconnect()
-		end
-		for inst, value in record.modifiers do
-			if inst.Parent ~= nil then
-				(inst :: any).LocalTransparencyModifier = value
-			end
-		end
-		for _, switch in record.switches do
-			if switch.inst.Parent ~= nil then
-				(switch.inst :: any)[switch.prop] = true
-			end
-		end
+	for model in table.clone(hidden) do
+		reveal(model)
 	end
-	table.clear(hidden)
 end
 
 -- a220 (L-210 point 3) : l'objet porté a la taille de son poids (CarryService, au plus CarryMaxScale). Chez le porteur seulement,
@@ -277,7 +292,238 @@ local function fadeForAll(model: Instance)
 	end
 end
 
--- Début du portage : si Grab joue encore, le colis reste caché jusqu'à ce qu'il l'ait posé.
+-- Objet dans les mains (L-989, Features.CarryInHands ; Carry/HandPath) --------------------------
+
+local GRAB_ANIMATION = "Grab"
+local PLACE_ANIMATION = "Place"
+local LIFT_MARKER = "Lift" -- Contract/Animations (Grab, Start)
+local RELEASE_MARKER = "Release" -- Contract/Animations (Place, Marker)
+local PLACE_PROMPT = "DisplayHeldPrompt" -- DisplayController : « Display » sur un présentoir libre
+local SOURCE_TAGS = { "ShelfItem", "DisplayItem", "FloorItem", CARRIED_TAG } -- rayon, présentoir, sol de boutique, tombé
+local PLACED_TAGS = { "DisplayItem", "FloorItem" }
+local SOURCE_KEEP = 1.5 -- s : place d'un objet gardée après l'appui (GRAB_MAX_WAIT d'AnimationController)
+
+type Press = { source: any, at: number, lifted: boolean }
+type Placing = { uid: string, track: AnimationTrack, at: number, held: Model?, frame: CFrame? }
+
+local handPath: any = nil -- nil : module absent (bancs à liste fixe), comme avant
+local press: Press? = nil -- dernier objet dont l'invite a été validée
+local grabTrack: AnimationTrack? = nil
+local placingNow: Placing? = nil
+local session: any = nil -- prise ou pose en cours (HandPath.Session), une à la fois
+local stepConnection: RBXScriptConnection? = nil
+
+local function handsOn(): boolean
+	if handPath == nil then
+		return false
+	end
+	local ok, on = pcall(function(): any
+		return (require(ReplicatedStorage.Shared:FindFirstChild("LiveFeatures") :: any) :: any).On("CarryInHands")
+	end)
+	return ok and on == true
+end
+
+local function onFrame(dt: number)
+	local place = placingNow
+	if place then
+		local held = place.held
+		if held and held:IsDescendantOf(Workspace) then
+			place.frame = held:GetPivot() -- dernière place vue avant que le serveur ne retire l'objet tenu
+		end
+		if not place.track.IsPlaying then
+			placingNow = nil
+		end
+	end
+	local current = session
+	if current and not handPath.Step(current, dt) and session == current then
+		session = nil
+	end
+	local connection = stepConnection
+	if session == nil and placingNow == nil and connection then
+		connection:Disconnect()
+		stepConnection = nil
+	end
+end
+
+local function watchFrames()
+	if stepConnection == nil then
+		stepConnection = RunService.RenderStepped:Connect(onFrame)
+	end
+end
+
+local function stopSession()
+	local current = session
+	session = nil
+	if current then
+		handPath.Stop(current)
+	end
+end
+
+local function sourceOf(prompt: Instance): Model?
+	local node = prompt.Parent
+	while node and node ~= Workspace do
+		if node:IsA("Model") then
+			for _, tag in SOURCE_TAGS do
+				if CollectionService:HasTag(node, tag) then
+					return node :: Model
+				end
+			end
+		end
+		node = node.Parent
+	end
+	return nil
+end
+
+local function onPrompt(prompt: ProximityPrompt)
+	if not handsOn() then
+		return
+	end
+	if prompt.Name == PLACE_PROMPT then
+		local play = if animation then animation.PlayPlayer else nil
+		if play then
+			play(PLACE_ANIMATION)
+		end
+		return
+	end
+	local model = sourceOf(prompt)
+	press = if model
+		then { source = { frame = model:GetPivot(), scale = model:GetScale() }, at = os.clock(), lifted = false }
+		else nil
+end
+
+local function onTrack(track: AnimationTrack)
+	local source = track.Animation
+	local name = if source then source.Name else ""
+	if name == GRAB_ANIMATION then
+		grabTrack = track
+	elseif name == PLACE_ANIMATION and handsOn() then
+		local uid = localPlayer:GetAttribute("HeldItem") -- Config/HeldItem.PlayerAttribute
+		local character = localPlayer.Character
+		if type(uid) ~= "string" or character == nil then
+			return
+		end
+		local held: Model? = nil
+		for _, tool in character:GetChildren() do
+			if tool:IsA("Tool") and tool:GetAttribute("HeldItemUid") == uid then
+				held = tool:FindFirstChild(HELD_NAME) :: Model?
+			end
+		end
+		placingNow = { uid = uid, track = track, at = os.clock(), held = held, frame = if held then held:GetPivot() else nil }
+		watchFrames()
+	end
+end
+
+-- L'objet posé par le serveur arrive pendant Place : caché, une copie locale fait le trajet jusqu'à Release.
+local function onPlaced(model: Instance)
+	local place = placingNow
+	local character = localPlayer.Character
+	if
+		place == nil
+		or character == nil
+		or not model:IsA("Model")
+		or model:GetAttribute("ItemUid") ~= place.uid
+		or model:GetAttribute("OwnerUserId") ~= localPlayer.UserId
+	then
+		return
+	end
+	placingNow = nil
+	stopSession()
+	session = handPath.StartPlace({
+		character = character,
+		track = place.track,
+		real = model,
+		held = place.frame,
+		age = os.clock() - place.at,
+		onDone = function()
+			reveal(model)
+		end,
+	})
+	if session then
+		hideVisual(model)
+		watchFrames()
+	end
+end
+
+local function onReleased()
+	placingNow = nil -- un objet posé qui arrive après Release se montre tout de suite
+	if session and session.kind == "Place" then
+		stopSession()
+	end
+end
+
+-- Début du portage avec la place de l'objet pris : true, il reste visible et rejoint les mains.
+local function startHands(character: Model?, deferred: boolean): boolean
+	local taken = press
+	press = nil
+	if taken == nil or character == nil or os.clock() - taken.at > SOURCE_KEEP or not handsOn() then
+		return false
+	end
+	stopSession()
+	session = handPath.StartGrab({
+		character = character,
+		track = grabTrack,
+		source = taken.source,
+		lifted = taken.lifted,
+		grabbed = not deferred,
+		onOld = function() -- marqueur Lift absent : caché jusqu'à Grab, comme avant
+			local visual = CarryVisualFind.Find(localPlayer.Character)
+			if carrying then
+				holding = true
+				if visual then
+					hideVisual(visual)
+				end
+			end
+		end,
+	})
+	if session == nil then
+		return false
+	end
+	watchFrames()
+	return true
+end
+
+local function bindHands()
+	local parent = script.Parent
+	local folder = if parent then parent:FindFirstChild("Carry") else nil
+	local module = if folder then folder:FindFirstChild("HandPath") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return
+	end
+	handPath = (require :: any)(module)
+	game:GetService("ProximityPromptService").PromptTriggered:Connect(onPrompt)
+	for _, tag in PLACED_TAGS do
+		CollectionService:GetInstanceAddedSignal(tag):Connect(onPlaced)
+	end
+	local onMarker = if animation then animation.OnMarker else nil
+	if onMarker then
+		onMarker(GRAB_ANIMATION, LIFT_MARKER, function()
+			if press then
+				press.lifted = true
+			end
+			if session and session.kind == "Grab" then
+				handPath.Lift(session)
+			end
+		end)
+		onMarker(PLACE_ANIMATION, RELEASE_MARKER, onReleased)
+	end
+end
+
+local function watchTracks(character: Model)
+	if handPath == nil then
+		return
+	end
+	stopSession()
+	press, grabTrack, placingNow = nil, nil, nil
+	task.spawn(function()
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		local animator = if humanoid then humanoid:WaitForChild("Animator", 10) else nil
+		if animator and animator:IsA("Animator") then
+			animator.AnimationPlayed:Connect(onTrack)
+		end
+	end)
+end
+
+-- Début du portage : si Grab joue encore, le colis reste caché jusqu'à ce qu'il l'ait posé (ou suit les mains, ci-dessus).
 local function holdUntilGrab()
 	local anim = animation
 	local afterGrab = if anim then anim.AfterGrab else nil
@@ -288,8 +534,15 @@ local function holdUntilGrab()
 	local deferred = afterGrab(function(_fromGrab: boolean)
 		if token == holdToken then
 			revealAll()
+			if session and session.kind == "Grab" then
+				handPath.Grabbed(session)
+			end
 		end
 	end)
+	if startHands(localPlayer.Character, deferred) then
+		session.visual = CarryVisualFind.Find(localPlayer.Character)
+		return
+	end
 	if not deferred then
 		return -- pas de Grab en cours : le colis se voit tout de suite
 	end
@@ -313,6 +566,8 @@ end
 local function onVisualAdded(child: Instance)
 	if holding then
 		hideVisual(child) -- le colis arrive après l'attribut Carrying
+	elseif session and session.kind == "Grab" and session.visual == nil then
+		session.visual = child
 	end
 	fadeBig(child) -- a220
 end
@@ -329,6 +584,7 @@ local function watchCharacter(character: Model)
 		end
 	end)
 	applyJump()
+	watchTracks(character)
 end
 
 local function onCarryingChanged()
@@ -350,6 +606,9 @@ local function onCarryingChanged()
 			fadeBig(visual) -- a220
 		end
 	else
+		if session and session.kind == "Grab" then
+			stopSession()
+		end
 		revealAll()
 	end
 	applyJump()
@@ -459,6 +718,11 @@ end
 
 function CarryController.Start()
 	animation = loadAnimationController()
+	local bound, problem = pcall(bindHands :: any)
+	if not bound then
+		handPath = nil
+		warn(`[CarryController] objet dans les mains : {problem}`)
+	end
 
 	localPlayer:GetAttributeChangedSignal(CARRYING_ATTRIBUTE):Connect(onCarryingChanged)
 	localPlayer.CharacterAdded:Connect(watchCharacter)

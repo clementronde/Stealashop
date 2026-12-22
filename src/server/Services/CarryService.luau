@@ -836,13 +836,16 @@ end
 -- Soude le point d'accroche du visuel juste au-dessus de la tête (5.6 : soudé à la tête).
 local function weldToHead(visual: Visual, head: BasePart)
 	local headTop = CFrame.new(0, head.Size.Y / 2 + HEAD_GAP, 0)
-	place(visual, head.CFrame * headTop)
+	-- L-989 (Features.CarryInHands) : demi-tour fixe, l'objet garde sur la tête sa face vers celui qui le prend.
+	local turned = okOutsideLive and type(outsideLive) == "table" and outsideLive.On("CarryInHands") == true
+	local offset = if turned then visual.offset * CFrame.Angles(0, math.pi, 0) else visual.offset
+	place({ model = visual.model, anchor = visual.anchor, offset = offset }, head.CFrame * headTop)
 	local weld = Instance.new("Weld")
 	weld.Name = WELD_NAME
 	weld.Part0 = head
 	weld.Part1 = visual.anchor
 	weld.C0 = headTop
-	weld.C1 = visual.offset
+	weld.C1 = offset
 	weld.Parent = visual.anchor
 end
 
