@@ -7,12 +7,15 @@
 # DisplayGlassController sur le faux Roblox d'a32.
 #   on           le vol entier, vitre comprise (bulle du code) ;
 #   modele       le modèle de Clément, étiré à l'objet, fissures, socle ;
+#   revue        relecture du 23/12 : vitre achetée pendant un vol, deux voleurs, distance, dégâts énormes, objet sans pièce ;
+#   prix         les cinq prix du vrai Config livré (source sans la coupe ci-dessous) ;
+#   ancien       chargement d'un serveur d'avant ce lot : le niveau est effacé, d'où l'ordre d'allumage de la Réserve ;
 #   off          interrupteur coupé, lignes posées : aucun effet ;
 #   dedans       porte refaite avec le voleur dedans, porte recassée, puis verrou du propriétaire ;
 #   sanslignes   interrupteur allumé, accroches de PvPService retirées : service inerte ;
 #   mut-<nom>    « on » avec une ligne du vrai code cassée : au moins un échec attendu.
 #   bash run.sh [racine du dépôt] [scénarios…]      VERBOSE=1 : sortie complète
-if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
+if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then export VITRE_LIVRE="${1:-/c/StealAShop}"; L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 NOTES="${NOTES_BANCS:-}"
@@ -26,7 +29,7 @@ ROOT="${ROOT%/src}"
 shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on modele dedans off sanslignes mut-coup mut-prise mut-droit mut-echange mut-fermeture mut-tri mut-profil mut-ordre mut-recasse}"
+SCENARIOS="${*:-on modele dedans revue prix ancien off sanslignes mut-coup mut-prise mut-droit mut-echange mut-fermeture mut-tri mut-profil mut-ordre mut-recasse mut-achat mut-cible mut-halo mut-pv}"
 LABEL="banc vitrepresentoir (vitre à casser sur un objet exposé)"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
 if ! grep -q "DisplayGlass = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then
@@ -51,7 +54,7 @@ for name in $SCENARIOS; do
 		echo "SCENARIO = \"$name\""
 		cat "$O/stubs.luau" "$O/ext29.luau" "$O/ext32.luau"
 		cat "$O/../stub-anticheat.luau"
-		sources
+		if [ "$name" = "prix" ] && [ -n "${VITRE_LIVRE:-}" ]; then SRC="${VITRE_LIVRE%/src}/src" sources; else sources; fi
 		cat "$O/setup.luau"
 		tr -d '\r' < "$H/tests.luau"
 	} > "$OUT"
