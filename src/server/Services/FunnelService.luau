@@ -58,7 +58,9 @@ local Find = require(Shared.Contract.Find)
 local Features = require(Shared.Config.Features)
 local FunnelConfig = require(Shared.Config.Funnels)
 local Telemetry = require(Shared.Config.Telemetry)
-local Zones = require(Shared.Config.Zones)
+-- Speed du panneau de la zone 2 (ZoneTwo, 22/12) ; module absent (bancs à liste de modules fixe) : étape jamais atteinte.
+local zonesModule = Shared.Config:FindFirstChild("Zones")
+local ZONE2_SPEED: number = if zonesModule then (require :: any)(zonesModule)[2].SpeedRequired else math.huge
 local CarryTypes = require(Shared.Types.Carry)
 local ProfileTypes = require(Shared.Types.Profile)
 
@@ -436,7 +438,7 @@ local function pollPlayer(player: Player)
 			stepOnce(player, "ZoneTwo", "Start")
 		end
 		local speed = player:GetAttribute("ShownSpeed")
-		if type(speed) == "number" and speed >= Zones[2].SpeedRequired then
+		if type(speed) == "number" and speed >= ZONE2_SPEED then
 			stepOnce(player, "ZoneTwo", "Speed")
 		end
 		if reached and reached["2"] ~= nil then

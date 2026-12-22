@@ -93,16 +93,16 @@ local function askAtGift()
 			while offerGate.Busy() or not offerGate.Turn(OFFER_KEY) do
 				task.wait(0.5)
 			end
-			offerGate.Show(OFFER_KEY)
 			local connection: RBXScriptConnection? = nil
 			pcall(function()
 				connection = (game:GetService("ExperienceNotificationService" :: any) :: any).OptInPromptClosed:Connect(closed)
 			end)
-			if not prompt() then
-				closed()
-			else
+			if prompt() then -- refusée d'avance par Roblox (déjà inscrit, moins de 13 ans) : rien à l'écran, son tour est rendu
+				offerGate.Show(OFFER_KEY)
 				task.wait(Notifications.AskTimeout)
 				closed()
+			else
+				offerGate.Want(OFFER_KEY, false)
 			end
 			if connection then
 				connection:Disconnect()
