@@ -1051,7 +1051,20 @@ function Motion.Close(gui: ScreenGui, after: (() -> ())?)
 			api.NoteClosed(gui)
 		end)
 	end
-	leave(gui, CLOSE, after)
+	leave(gui, CLOSE, function()
+		-- 22/12 (Features.ScreenFixes2212) : masque arrivé pendant la sortie : la fenêtre ne revient pas quand il s'en va.
+		if masked(gui) then
+			local api: any = hudMask
+			pcall(function()
+				if api.FixesOn() then
+					api.NoteClosed(gui)
+				end
+			end)
+		end
+		if after then
+			after()
+		end
+	end)
 	if closing then
 		Motion.PlaySound(UiMotion.Sounds.Close)
 	end
