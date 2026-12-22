@@ -71,6 +71,7 @@ Allumé au DEV seulement tant que ce n'est pas joué : sans bouton E, on ne peut
 
 - Sondage (panneau Admin, onglet POLLS) · poser une question, voter, regarder le résultat.
 - **T-910** · ×2 hors ligne, 70 s d'attente sur la fenêtre d'achat.
+- **Zone 4 plus tôt** : le panneau de la zone 4 dit 60M, et le Hammer coûte 250M $ à la boutique d'armes. À 60 M de Speed, avec le Hammer, tu dois casser une vitrine de la zone 4 et rentrer sans être rattrapé. Problème si le vigile te rattrape alors que le panneau est vert.
 
 ## 6. Quand Clément a posé ses pièces
 
