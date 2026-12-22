@@ -5221,12 +5221,13 @@ local Features = {
 	TutoRewardScreen = false,
 	TutoRewardScreenDev = true,
 	-- L-1002 (Cantin, 22/12) : après un vol réussi entre joueurs, la victime peut acheter en Robux une copie exacte de l'objet
-	-- (RevengeService ; Config/Monetization.Revenge). Lu à chaque vol et à chaque demande. false = rien, comme avant (un reçu
-	-- payé reste livré). Achat : éteint partout jusqu'à son test par Cantin.
+	-- (RevengeService ; Config/Monetization.Revenge). Valeur fixée au démarrage du serveur (ce fichier, ou la clé Configs
+	-- Feature_Revenge) : un changement ne vaut que pour les serveurs suivants. false = rien, comme avant (un reçu payé reste
+	-- livré). Achat : éteint partout jusqu'à son test par Cantin.
 	Revenge = false,
 	RevengeDev = false,
-	-- L-1002 : le voleur reçoit qui il a volé (remote StealWin, RevengeService), pour l'écran UI_StealWin. Lu à chaque vol.
-	-- false = rien n'est envoyé. Éteint jusqu'au branchement des écrans.
+	-- L-1002 : le voleur reçoit qui il a volé (remote StealWin, RevengeService), pour l'écran UI_StealWin. Fixé au
+	-- démarrage du serveur, comme Revenge. false = rien n'est envoyé. Éteint jusqu'au branchement des écrans.
 	StealWin = false,
 	StealWinDev = false,
 	-- Cantin (21/12, réserve) : vitre à casser sur les objets exposés qui rapportent le plus, achetée dans Upgrades (DisplayGlass). Lu
