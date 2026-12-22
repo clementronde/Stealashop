@@ -5083,6 +5083,15 @@ local Features = {
 	-- tranche achetée ou gardée d'un serveur à l'autre tourne et s'affiche jusqu'au bout. false = les offres comme avant.
 	ServerOffersHidden = true,
 	ServerOffersHiddenDev = true,
+	-- L-985 (Clément 22/12 ; Cantin 22/12 : « on passe à 5 objets comme Clément le propose ») : caisse exclusive à 5 objets, Disco
+	-- Ball 60 %, Golden Gramophone 25 % (devient Légendaire, ×25 de revenu pour ceux qui en ont), Crystal Skull 10 %, Neon Jukebox
+	-- 4 %, Golden Planet 1 % ; plus de Golden Rocket (celles déjà possédées restent entières). Config/Items (rareté) et
+	-- Config/Monetization.Crate (Odds, Items), donc le tirage, la boutique, la caisse du hub, la vue des chances et
+	-- l'ouverture. Lu au chargement : pris au prochain serveur. ÉTEINT DES DEUX CÔTÉS EXPRÈS : à allumer (les deux) dans la même
+	-- publication que l'écran v33 et BB_ExclusiveShowcase à 5 cases de Clément ; avec les anciens écrans, les icônes
+	-- des cases 3 à 5 ne seraient pas celles des objets. false = la caisse à 6 objets, exactement.
+	ExclusiveCrateFive = false,
+	ExclusiveCrateFiveDev = false,
 }
 
 export type Features = typeof(Features)

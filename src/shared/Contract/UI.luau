@@ -1484,7 +1484,12 @@ do
 		table.insert(elements, { Path = `Crate.BuyRow.BuyButton{index}`, Class = BUTTON, Optional = true, Note = "ce lot de caisses ne s'achète pas" })
 	end
 	for index = 1, 6 do
-		table.insert(elements, { Path = `Crate.Odd_{index}.Chance`, Optional = true, Note = "la chance de cette case n'est pas écrite" })
+		-- L-985 : Odd_6 n'existe plus dans l'écran à 5 cases (v33), lu avec Features.ExclusiveCrateFive ; à retirer d'ici quand
+		-- l'ancien écran aura disparu.
+		local note = if index == 6
+			then "normal avec l'écran à 5 cases (L-985, ExclusiveCrateFive) ; avec la caisse à 6 objets, sa chance n'est pas écrite"
+			else "la chance de cette case n'est pas écrite"
+		table.insert(elements, { Path = `Crate.Odd_{index}.Chance`, Optional = true, Note = note })
 	end
 	table.insert(UI.Screens, {
 		Name = "UI_RobuxShop_v2",

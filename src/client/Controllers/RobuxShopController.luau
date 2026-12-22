@@ -2284,6 +2284,9 @@ local function buildV2(current: Shop)
 			local text = if chance == math.floor(chance) then string.format("%d%%", chance) else string.format("%.1f%%", chance)
 			setText(current.crate, `Odd_{index}.Chance`, if lucky and lucky[index] then lucky[index] else text)
 		end
+		for index = #odds + 1, 6 do -- L-985 : caisse à 5 objets, une Odd_6 restée de l'ancien écran montrerait une fausse chance
+			setVisible(Find.path(current.crate, `Odd_{index}`) :: GuiObject?, false)
+		end
 		-- 14/12 (test de la caisse dans le DEV, Cantin) : chaque case reçoit aussi le nom et le revenu de son objet
 		-- (Monetization.Crate.Items, dans l'ordre d'Odds ; Config/Items.Exclusives) ; avant, seules les chances étaient
 		-- posées et les cases gardaient « ITEM NAME » et « +$0/s ». Les icônes des cases restent celles de Clément.

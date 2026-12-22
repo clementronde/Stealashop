@@ -240,6 +240,10 @@ local function paintBillboard(billboard: BillboardGui)
 		local text = if chance == math.floor(chance) then string.format("%d%%", chance) else string.format("%.1f%%", chance)
 		setText(billboard, string.format(SHOWCASE.Odd, index), if lucky and lucky[index] then lucky[index] else text)
 	end
+	local spare = if #CRATE.Odds < 6 then Find.path(billboard, "Root.Odds.Odd_6") else nil
+	if spare and spare:IsA("GuiObject") then
+		spare.Visible = false -- L-985 : caisse à 5 objets, une Odd_6 restée de l'ancien billboard montrerait une fausse chance
+	end
 	-- Cantin 18/12 (L-966, Features.ShowcaseItemInfo) : chaque case du billboard reçoit aussi le nom et le revenu de base de
 	-- son objet (10 kg, sans mutation : Formulas.ItemIncome), comme les cases de la boutique Robux ; les icônes restent celles
 	-- de Clément. Coupé ou objet inconnu : textes de Clément inchangés.
