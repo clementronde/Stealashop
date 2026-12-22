@@ -570,7 +570,7 @@ do
 	end)
 	for index, offer in if ok and type(shield) == "table" then shield.Offers else {} do
 		local hours = `{offer.Seconds // 3600}h`
-		table.insert(Products, {
+		local product: Product = {
 			Key = offer.Key,
 			Id = prodIds[offer.Key] or 0,
 			Tab = "Boosts",
@@ -582,7 +582,8 @@ do
 			DisplayName = `{hours} Shield`,
 			Effect = `Your shop can't be robbed for {hours}`,
 			Icon = "UI_Icon_GP_FastOpen",
-		})
+		}
+		table.insert(Products, product)
 	end
 end
 

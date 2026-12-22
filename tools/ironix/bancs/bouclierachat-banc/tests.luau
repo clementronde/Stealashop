@@ -92,9 +92,17 @@ else
 	local total = untilOf(ann)
 
 	section("4. jamais de sauvegarde du temps sans son reçu")
-	local calls = SAVE_CALLS
+	local session = SESSIONS[`Player_{ann.UserId}`]
+	local realSave, calls = session.Save, 0
+	session.Save = function(...)
+		calls += 1
+		return realSave(...)
+	end
 	Shield.GrantFor(ann, 100)
-	check(SAVE_CALLS == calls, "GrantFor ne sauvegarde pas lui-même")
+	check(calls == 0, "GrantFor ne sauvegarde pas lui-même : c'est le reçu qui le fait")
+	DS.Save(ann)
+	check(calls == 1, "(contrôle : une sauvegarde se voit)")
+	session.Save = realSave
 	total += 100
 
 	section("5. erreur après l'écriture du temps : donné une fois, pas à refaire")
