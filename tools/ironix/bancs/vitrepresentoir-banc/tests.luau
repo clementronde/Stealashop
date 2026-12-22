@@ -31,7 +31,7 @@ if SCENARIO == "sanslignes" then
 end
 local MUTANTS = {
 	coup = { GLASS, "glass.Hits - 1, 0)", "glass.Hits - _damage, 0)" }, -- la puissance de l'arme compterait
-	prise = { GLASS, "if glass and glass.Hits > 0 then\n\t\treturn `sous", "if false and glass then\n\t\treturn `sous" },
+	prise = { GLASS, "if glass and glass.Id ~= nil then\n\t\treturn `sous", "if false and glass then\n\t\treturn `sous" },
 	droit = { GLASS, "api.CanRobInside(player, entry.Shop.Plot)\nend", "true\nend" },
 	echange = { GLASS, "\tif glass.Item ~= item then\n", "\tif glass.Item ~= item then\n\t\tglass.Hits = glass.Max\n" }, -- vitre neuve à chaque objet
 	fermeture = { GLASS, "clear(current) -- vol fini", "current.Armed = false -- vol fini" },
