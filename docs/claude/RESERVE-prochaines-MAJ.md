@@ -49,6 +49,7 @@ Le code, les modèles et l'UI sont toujours dans le jeu : rien n'est à refaire.
 | Écran du mini-jeu du verrou | Grand compteur, textes de fuite, HUD allégé pendant le mini-jeu seulement | `LockChase` | Jamais allumé (nuit du 21/12) | `UI_LockTrap` de Clément (L-983) ; offre Robux à garder visible : à préciser par Cantin | Banc `lockchase` |
 | Batte jugée sur ce que voit le frappeur | Coups entre joueurs en course bien plus souvent comptés | `BatServerRewind` (allumable à chaud) | Jamais allumé (nuit du 21/12) | **À faire plus tard (Cantin 22/12)** : essai à deux en DEV, puis son choix ; favorise le frappeur, mais la victime le voit parfois loin | Banc `batrewind` |
 | Reset d'un profil en PROD | Commande admin RESET et RESTORE sur un vrai profil | `ProdProfileReset` (PROD) | Jamais allumé (nuit du 21/12) | Essai à deux comptes en DEV publié, puis accord explicite de Cantin ; **décision en réserve (Cantin 22/12)** : un RESET garde-t-il l'argent et la vitesse achetés en Robux ? (aujourd'hui : perdus, dit dans la confirmation) | Banc `prodreset` |
+| Offres de serveur Robux (L-984) | Server Luck, Server Cash et Server Speed (×2, ×4, ×8) dans la boutique ; un achat déjà payé est toujours livré | `ServerOffersHidden` et `…Dev` (à `false` = offres de retour, à chaud) | 22/12, Clément : « on retire la luck du serveur pour le moment », accepté par Cantin | Décision de Cantin ; produits remis en vente s'ils ont été retirés chez Roblox | Banc `offres984` |
 
 ## 2. Outils de développement éteints (ne concernent pas les joueurs)
 
