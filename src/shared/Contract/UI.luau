@@ -827,7 +827,6 @@ table.insert(UI.Screens, {
 		{ Path = "Banner.ZoneName", Class = "TextLabel" },
 		{ Path = "Advice.Speed", Class = "TextLabel" },
 		{ Path = "Advice.Damage", Class = "TextLabel" },
-		{ Path = "Advice.SpeedBonus", Class = "TextLabel", Optional = true, Note = "pas de texte du bonus de Speed de la zone (zones 6 et 7, zone 7 allumée ; Cantin 22/12)" },
 		{ Path = "Difficulty", Class = "TextLabel" },
 	} :: { Element },
 })

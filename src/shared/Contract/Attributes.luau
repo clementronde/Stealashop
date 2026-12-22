@@ -5,8 +5,8 @@ local Attributes = {
 	-- Numéro de zone d'un magasin PNJ ou d'une arche : entier de 1 à 6 ; 7 depuis L-771 (12/12 : zone 7 « Japan »,
 	-- Features.Zone7). Le contrat accepte 7 tout de suite, pour que Clément pose la zone 7 avant qu'on l'allume : tant que
 	-- l'interrupteur est éteint, le code ignore ce qui porte Zone = 7 (Config/Zones[7] absent) et le ContractChecker ne le
-	-- compte pas.
-	Zone = { Name = "Zone", Min = 1, Max = 7 },
+	-- compte pas. Pareil pour les zones 8 à 12 (22/12, Features.Zone8 à Zone12).
+	Zone = { Name = "Zone", Min = 1, Max = 12 },
 	-- Passants (L-1008 point 2, 22/12) : facultatifs, sur le modèle NPC_Passerby_Z<n>_<NN>. WalkSpeed : sa vitesse de balade ;
 	-- WalkAnimSpeed : la vitesse au sol pour laquelle sa Walk est faite. Studs/s ; hors bornes : ramenés (Config/Passerby.Life).
 	WalkSpeed = { Name = "WalkSpeed", Min = 1.5, Max = 10 },

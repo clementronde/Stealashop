@@ -180,7 +180,7 @@ for _, case in { { "DEV", DEV_GAME }, { "PROD", 0 } } do
 	check(m and m.Name == "BOX_Epic" and z == nil, tag .. " éteint : zone 7 → repli BOX_Epic")
 	check(argMax(W, "RevealStarted", "scaleZone") == 6 and argMax(W, "RevealPick", "scaleZone") == 6 and argMax(W, "Disguise", "zone") == 6, tag .. " éteint : remotes bornés à 6")
 	check(W.Index.ZoneCount == 6 and W.Index.ZoneRewards[7] == nil, tag .. " éteint : Index à 6 zones")
-	check(W.Attributes.Zone.Min == 1 and W.Attributes.Zone.Max == 7, tag .. " : le contrat accepte Zone = 7 (pose avant l'allumage)")
+	check(W.Attributes.Zone.Min == 1 and W.Attributes.Zone.Max == 12, tag .. " : le contrat accepte Zone = 7 à 12 (pose avant l'allumage)")
 	-- Fins du couloir : la zone 6 reste, la 7 est rangée.
 	local map = inst("Map", W.workspace)
 	local end6 = inst("Fin6", map, { Zone = 6 })
