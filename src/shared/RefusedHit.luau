@@ -22,6 +22,8 @@
 --     propriétaire ou une mort dedans) : porte d'une boutique dont l'attribut RobCooldown_<PlotIndex> du joueur est encore
 --     dans le futur ;
 --   - débutant protégé (PvPService.canBeHit, Cantin 21/12) : porte dont la parcelle a l'attribut NewPlayerShield ;
+--   - bouclier de base (BaseShieldService, L-981) : porte dont la parcelle a l'attribut Config/BaseShield.UntilAttribute dans
+--     le futur ;
 --   - boutique verrouillée (SkillTreeService.lockGate, « This shop is locked! Opens in %ds. ») : porte d'une boutique dont
 --     l'attribut SkillTree.Lock.UntilAttribute est dans le futur, verrou allumé (SkillTree.LockOn).
 -- Une prévision fausse dans un sens ou dans l'autre ne change que l'effet local : le serveur décide toujours.
@@ -51,6 +53,7 @@ local Features: any = optional(ConfigFolder, "Features")
 local ProductIds: any = optional(ConfigFolder, "ProductIds")
 local SkillTree: any = optional(ConfigFolder, "SkillTree")
 local SafeZone: any = optional(Shared, "SafeZone")
+local BaseShield: any = optional(ConfigFolder, "BaseShield")
 
 local RefusedHit = {}
 
@@ -181,6 +184,8 @@ function RefusedHit.windowRefused(target: Target): string?
 			return "RobCooldown"
 		elseif attribute(target.Model, NEW_PLAYER_ATTRIBUTE) == true then
 			return "NewPlayer"
+		elseif BaseShield ~= nil and BaseShield.Left(target.Model, target.Now) > 0 then
+			return "Shielded"
 		elseif locked(target) then
 			return "Locked"
 		end

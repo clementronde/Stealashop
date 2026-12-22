@@ -1,0 +1,69 @@
+--!strict
+-- Bouclier de base (L-981, Cantin 22/12 ; Features.BaseShield / BaseShieldDev, achats sous Features.BaseShieldShop /
+-- BaseShieldShopDev). Lu par BaseShieldService (règles, profil), PvPController (panneau de la boutique), Shared/RefusedHit
+-- (coup refusé sans impact) et le futur dôme de Clément.
+--
+-- Différent du verrou (Config/SkillTree.Lock, attribut LockedUntil), qui ne change pas. Temps en heures réelles : la fin
+-- est une date (heure du serveur, secondes Unix) ; elle passe aussi quand le propriétaire est déconnecté.
+-- Durées, prix, essai et textes : V0, changeables ici en une ligne. Textes en anglais, avec « shield », jamais « lock ».
+
+local DeepFreeze = require(script.Parent.DeepFreeze)
+
+export type Offer = {
+	Key: string, -- clé du produit (Config/Monetization, Config/ProductIds) ; un produit à Id 0 n'est ni affiché ni vendu
+	Seconds: number,
+	Price: number, -- Robux
+}
+
+local BaseShield = {
+	-- Sur la parcelle : heure serveur de fin (Workspace:GetServerTimeNow()) ; absent = pas de bouclier. C'est ce que lit le dôme.
+	UntilAttribute = "BaseShieldUntil",
+	-- Essai offert une seule fois par joueur, après son premier vol subi (s).
+	TrialSeconds = 600,
+	Offers = {
+		{ Key = "BaseShield1h", Seconds = 3600, Price = 49 },
+		{ Key = "BaseShield24h", Seconds = 86400, Price = 99 },
+		{ Key = "BaseShield72h", Seconds = 259200, Price = 199 },
+	} :: { Offer },
+	-- Le premier coup du propriétaire sur la porte d'un autre joueur est retenu et l'avertit ; WarnGap s sans frapper cette
+	-- porte : il est averti de nouveau.
+	WarnGap = 30,
+	-- Au plus un message de refus par joueur toutes les NoticeInterval s.
+	NoticeInterval = 3,
+	PanelText = "SHIELDED %s", -- panneau de la boutique ; %s : temps restant (FormatTime)
+	Messages = {
+		Trial = "You got robbed! Here's a FREE shield: nobody can rob your shop for %s.",
+		Added = "Shield on! Nobody can rob your shop for %s.",
+		Ended = "Your shield is over: other players can rob your shop again!",
+		EndedAway = "Your shield ended while you were away: other players can rob your shop again!",
+		Refused = "This shop has a shield! It ends in %s.",
+		Warning = "Breaking this door will end YOUR shield! Hit again to do it.",
+		Dropped = "You broke a player's door: your shield is gone!",
+	},
+}
+
+local function units(big: number, bigUnit: string, small: number, smallUnit: string): string
+	return if small > 0 then `{big}{bigUnit} {small}{smallUnit}` else `{big}{bigUnit}`
+end
+
+-- « 2d 23h », « 23h 59m », « 9m 12s », « 10m », « 45s » : arrondi à la seconde du dessus (à un millième près : les heures Unix
+-- ne portent pas plus de précision utile).
+function BaseShield.FormatTime(seconds: number): string
+	local left = math.max(0, math.ceil(seconds - 0.001))
+	if left >= 86400 then
+		return units(left // 86400, "d", left % 86400 // 3600, "h")
+	elseif left >= 3600 then
+		return units(left // 3600, "h", left % 3600 // 60, "m")
+	elseif left >= 60 then
+		return units(left // 60, "m", left % 60, "s")
+	end
+	return `{left}s`
+end
+
+-- Secondes de bouclier restantes sur la parcelle `plot` à l'heure serveur `now` ; 0 = aucun.
+function BaseShield.Left(plot: Instance, now: number): number
+	local untilAt = plot:GetAttribute(BaseShield.UntilAttribute)
+	return if type(untilAt) == "number" and untilAt > now then untilAt - now else 0
+end
+
+return DeepFreeze(BaseShield)
