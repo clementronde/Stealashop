@@ -9,7 +9,7 @@
 --   ni vitesse, ni diamants (la prime et la Vitesse d'a191 sont retirées, comme les pourcentages d'avant) :
 --   Index.ZoneRewards[zone]  { Item = { Kind, Id } } : un objet de boutique donné
 --                            (Kind = "Weapon" : Config/Tools ; "Aura" ou "Trail" : Config/Cosmetics),
---                            ou { Cash = montant } : de l'argent (zone 7, Cantin 22/12)
+--                            ou { Cash = montant } : de l'argent (zones 7 à 12, Cantin 22/12)
 --   Index.ZoneReward(zone) -> ZoneReward?       la ligne de ZoneRewards (nil pour une zone inconnue)
 --   Index.ZoneRewardName(zone) -> string        nom de l'objet donné (« Wrench »), "" sans récompense
 --   Index.ZoneRewardIcon(zone) -> string?       nom à passer à Contract/Icons.get pour l'icône de boutique
@@ -162,11 +162,11 @@ local REWARDS: { ZoneReward } = {
 	{ Item = { Kind = "Trail", Id = "Hyperspace" } },
 	{ Cash = 6e15 }, -- zone 7 « Japan » : 6 Qa (Cantin 22/12 au soir ; avant : la traînée Void, toujours en boutique)
 }
--- Zones 8 à 12, V0 (22/12) : le trail de la zone (Config/Cosmetics) ; zone fermée ou sans les 21 trails : ligne sans effet ou Royal.
-for index, id in { "Paws", "Runes", "Scarabs", "DragonFire", "Tide" } do
-	REWARDS[index + 7] = if Cosmetics.ById[id] ~= nil
-		then { Item = { Kind = "Trail" :: RewardKind, Id = id } }
-		else { Item = { Kind = "Aura" :: RewardKind, Id = "Royal" } }
+-- Zones 8 à 12 : de l'argent aussi (Cantin 22/12 : le trail de la zone est déjà acheté). V0, même règle que les 6 Qa de la zone 7 :
+-- environ 4 minutes du revenu médian à l'ouverture de la zone (sim-v1/etudes/tapis-2212 : 24,2 T $/s en zone 7, puis 3,7 Qa,
+-- 64,8 Qa, 581 Qa, 6,7 Qi et 80,4 Qi).
+for index, cash in { 900e15, 15e18, 150e18, 1.5e21, 20e21 } do
+	REWARDS[index + 7] = { Cash = cash }
 end
 local ZONE_REWARDS: { [number]: ZoneReward } = {}
 for zone = 1, ZONE_COUNT do

@@ -92,32 +92,32 @@ end
 -- Attendus par zone ----------------------------------------------------------------------------------------------------
 -- Items : ItemId sans « Z<n>_ », nom, $/s de base (ordre de l'Index : 4 Épiques, 4 Légendaires, 3 Mythiques, le gros lot).
 local WANT = {
-	[7] = { Speed = 120e12, Walk = 143, TapisCost = 13e15, Gain = 550e6, Find = 30e9, Variant = "Japan", Trail = { "Sakura", 40, 20e15 }, ReqAnnounce = 9765625e6, LuckLow = 1e12, LuckHigh = 1e14, OddsLow = 5e11, OddsHigh = 5e13 },
-	[8] = { Speed = 800e12, Walk = 150, TapisCost = 2.5e18, Gain = 3.2e9, Find = 200e9, Variant = "PetShop", Trail = { "Paws", 64, 3.5e18 }, Reward = "Paws", ReqAnnounce = 97.65625e12, LuckLow = 1e14, LuckHigh = 1e16, OddsLow = 5e13, OddsHigh = 5e15,
+	[7] = { Speed = 120e12, Walk = 143, TapisCost = 13e15, Gain = 550e6, Find = 30e9, Variant = "Japan", Trail = { "Sakura", 40, 20e15 }, Reward = 6e15, RewardText = "+$6Qa", ReqAnnounce = 9765625e6, LuckLow = 1e12, LuckHigh = 1e14, OddsLow = 5e11, OddsHigh = 5e13 },
+	[8] = { Speed = 800e12, Walk = 150, TapisCost = 2.5e18, Gain = 3.2e9, Find = 200e9, Variant = "PetShop", Trail = { "Paws", 64, 3.5e18 }, Reward = 900e15, RewardText = "+$900Qa", ReqAnnounce = 97.65625e12, LuckLow = 1e14, LuckHigh = 1e16, OddsLow = 5e13, OddsHigh = 5e15,
 		Stores = "PetPalace,ExoticPets", Theme = "Pet Shop", Items = {
 			{ "Hamster", "Hamster", 156.25e9 }, { "Lapin", "Bunny", 171.875e9 }, { "Fennec", "Fennec Fox", 189.0625e9 }, { "Chiot", "Puppy", 207.96875e9 },
 			{ "Husky", "Husky", 3.90625e12 }, { "PandaRoux", "Red Panda", 4.296875e12 }, { "Paon", "Peacock", 4.7265625e12 }, { "Cameleon", "Chameleon", 5.19921875e12 },
 			{ "BebeTigreBlanc", "White Tiger Cub", 97.65625e12 }, { "BebePanda", "Baby Panda", 107.421875e12 }, { "AxolotlDore", "Golden Axolotl", 118.1640625e12 },
 			{ "BebeLicorne", "Baby Unicorn", 2.44140625e15 } } },
-	[9] = { Speed = 6e15, Walk = 157, TapisCost = 75e18, Gain = 18e9, Find = 1e12, Variant = "Viking", Trail = { "Runes", 100, 110e18 }, Reward = "Runes", ReqAnnounce = 976.5625e12, LuckLow = 1e16, LuckHigh = 1e18, OddsLow = 5e15, OddsHigh = 5e17,
+	[9] = { Speed = 6e15, Walk = 157, TapisCost = 75e18, Gain = 18e9, Find = 1e12, Variant = "Viking", Trail = { "Runes", 100, 110e18 }, Reward = 15e18, RewardText = "+$15Qi", ReqAnnounce = 976.5625e12, LuckLow = 1e16, LuckHigh = 1e18, OddsLow = 5e15, OddsHigh = 5e17,
 		Stores = "LonghouseTraders,RuneForge", Theme = "Viking", Items = {
 			{ "ChopeDHydromel", "Mead Tankard", 1.5625e12 }, { "CorneABoire", "Drinking Horn", 1.71875e12 }, { "PierreRunique", "Rune Stone", 1.890625e12 }, { "BouclierRond", "Round Shield", 2.0796875e12 },
 			{ "CasqueViking", "Viking Helmet", 39.0625e12 }, { "Hache", "Bearded Axe", 42.96875e12 }, { "CorbeauDOdin", "Odin's Raven", 47.265625e12 }, { "SerpentDeMer", "Sea Serpent", 51.9921875e12 },
 			{ "Drakkar", "Longship", 976.5625e12 }, { "LoupGeant", "Giant Wolf", 1074.21875e12 }, { "Valkyrie", "Valkyrie Statue", 1181.640625e12 },
 			{ "MarteauDeThor", "Thor's Hammer", 24.4140625e15 } } },
-	[10] = { Speed = 60e15, Walk = 166, TapisCost = 850e18, Gain = 100e9, Find = 6e12, Variant = "Egypt", Trail = { "Scarabs", 160, 1.3e21 }, Reward = "Scarabs", ReqAnnounce = 9.765625e15, LuckLow = 1e18, LuckHigh = 1e20, OddsLow = 5e17, OddsHigh = 5e19,
+	[10] = { Speed = 60e15, Walk = 166, TapisCost = 850e18, Gain = 100e9, Find = 6e12, Variant = "Egypt", Trail = { "Scarabs", 160, 1.3e21 }, Reward = 150e18, RewardText = "+$150Qi", ReqAnnounce = 9.765625e15, LuckLow = 1e18, LuckHigh = 1e20, OddsLow = 5e17, OddsHigh = 5e19,
 		Stores = "PharaohsBazaar,TombTreasures", Theme = "Ancient Egypt", Items = {
 			{ "Ankh", "Ankh", 15.625e12 }, { "ScarabeeSacre", "Sacred Scarab", 17.1875e12 }, { "OeilDHorus", "Eye of Horus", 18.90625e12 }, { "ChatEgyptien", "Egyptian Cat", 20.796875e12 },
 			{ "Cobra", "Cobra", 390.625e12 }, { "Chameau", "Camel", 429.6875e12 }, { "SceptreDuPharaon", "Pharaoh's Scepter", 472.65625e12 }, { "Momie", "Mummy", 519.921875e12 },
 			{ "Sarcophage", "Sarcophagus", 9.765625e15 }, { "Sphinx", "Sphinx", 10.7421875e15 }, { "PyramideDOr", "Golden Pyramid", 11.81640625e15 },
 			{ "MasqueDeToutankhamon", "Mask of Tutankhamun", 244.140625e15 } } },
-	[11] = { Speed = 900e15, Walk = 175, TapisCost = 8.5e21, Gain = 600e9, Find = 40e12, Variant = "Knights", Trail = { "DragonFire", 250, 13e21 }, Reward = "DragonFire", ReqAnnounce = 97.65625e15, LuckLow = 1e20, LuckHigh = 1e22, OddsLow = 5e19, OddsHigh = 5e21,
+	[11] = { Speed = 900e15, Walk = 175, TapisCost = 8.5e21, Gain = 600e9, Find = 40e12, Variant = "Knights", Trail = { "DragonFire", 250, 13e21 }, Reward = 1.5e21, RewardText = "+$1.5Sx", ReqAnnounce = 97.65625e15, LuckLow = 1e20, LuckHigh = 1e22, OddsLow = 5e19, OddsHigh = 5e21,
 		Stores = "RoyalArmory,DragonsRoost", Theme = "Knights", Items = {
 			{ "Bouclier", "Knight's Shield", 156.25e12 }, { "Epee", "Knight's Sword", 171.875e12 }, { "Grimoire", "Spellbook", 189.0625e12 }, { "Couronne", "Royal Crown", 207.96875e12 },
 			{ "Armure", "Knight's Armor", 3.90625e15 }, { "ChevalEnArmure", "Armored Horse", 4.296875e15 }, { "Graal", "Holy Grail", 4.7265625e15 }, { "ChateauMiniature", "Miniature Castle", 5.19921875e15 },
 			{ "Trone", "Royal Throne", 97.65625e15 }, { "Princesse", "Princess", 107.421875e15 }, { "DragonDeGlace", "Ice Dragon", 118.1640625e15 },
 			{ "DragonDeFeu", "Fire Dragon", 2.44140625e18 } } },
-	[12] = { Speed = 8e18, Walk = 183, TapisCost = 90e21, Gain = 4e12, Find = 200e12, Variant = "Atlantis", Trail = { "Tide", 400, 140e21 }, Reward = "Tide", ReqAnnounce = 976.5625e15, LuckLow = 1e22, LuckHigh = 1e24, OddsLow = 5e21, OddsHigh = 5e23,
+	[12] = { Speed = 8e18, Walk = 183, TapisCost = 90e21, Gain = 4e12, Find = 200e12, Variant = "Atlantis", Trail = { "Tide", 400, 140e21 }, Reward = 20e21, RewardText = "+$20Sx", ReqAnnounce = 976.5625e15, LuckLow = 1e22, LuckHigh = 1e24, OddsLow = 5e21, OddsHigh = 5e23,
 		Stores = "PearlVault,CoralPalace", Theme = "Atlantis", Items = {
 			{ "Corail", "Coral", 1.5625e15 }, { "CoquillageAPerle", "Pearl Shell", 1.71875e15 }, { "Meduse", "Jellyfish", 1.890625e15 }, { "Hippocampe", "Seahorse", 2.0796875e15 },
 			{ "Tortue", "Sea Turtle", 39.0625e15 }, { "Scaphandre", "Diving Suit", 42.96875e15 }, { "Requin", "Shark", 47.265625e15 }, { "EpaveDeBateau", "Shipwreck", 51.9921875e15 },
@@ -310,12 +310,10 @@ for _, state in STATES do
 		same(Index.RarityFinds.Speed[zone], want.Find, here .. " : prime d'une nouvelle rareté")
 		local trail = Cosmetics.Trails[15 + zone]
 		check(trail.Id == want.Trail[1] and trail.Multiplier == want.Trail[2] and trail.Price == want.Trail[3] and trail.Order == 15 + zone and Cosmetics.ById[trail.Id] == trail and trail.TargetZones[1] == zone, `{here} : trail {trail.Id} × {trail.Multiplier} à {trail.Price}`)
-		if zone == 7 then
-			same(Index.ZoneRewardCash(7), 6000000000000000, here .. " : 6 Qa d'argent")
-		else
-			local reward = Index.ZoneRewards[zone].Item
-			check(reward.Kind == "Trail" and reward.Id == want.Reward and Index.ZoneRewardCash(zone) == nil, `{here} : récompense de l'Index {reward.Id}`)
-		end
+		same(Index.ZoneRewardCash(zone), want.Reward, here .. " : argent de l'Index")
+		same(Index.ZoneRewardText(zone), want.RewardText, here .. " : texte de la récompense")
+		same(Index.ZoneRewardIcon(zone), "WHEEL_Cash", here .. " : icône de la récompense")
+		same(Index.ZoneRewards[zone].Item, nil, here .. " : aucun trail donné")
 		near(ZoneLuckScale.luck(zone, 1, 1), want.LuckLow, here .. " : bas de la Luck montrée")
 		near(ZoneLuckScale.luck(zone, 40, 1), want.LuckHigh, here .. " : haut de la Luck montrée")
 		near(ZoneLuckScale.odds(zone, 1), want.OddsLow, here .. " : bas de la cote montrée")

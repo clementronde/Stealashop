@@ -29,6 +29,7 @@ if [ -n "${MUTATION:-}" ]; then
 		ouvert) f=$C/Items.luau; a='for zone, category in LATER_ZONES_V3 do
 	if Rarities.ZoneOdds[zone] ~= nil then'; b='for zone, category in LATER_ZONES_V3 do
 	if zone == 8 or Rarities.ZoneOdds[zone] ~= nil then' ;;
+		recompense) f=$C/Index.luau; a='150e18, 1.5e21'; b='15e18, 1.5e21' ;;
 		prime) f=$C/Index.luau; a='30e9, 200e9, 1e12'; b='30e9, 1e12, 200e9' ;;
 		echelle) f=$C/ShelfOpen.luau; a='			{ 1e18, 1e20 },
 '; b='' ;;

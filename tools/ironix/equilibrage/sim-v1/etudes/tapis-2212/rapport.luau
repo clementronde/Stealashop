@@ -36,13 +36,14 @@ local profils = Joueur.Profils(J)
 local P = if OPTIONS.Profil == "debutant" then profils.Debutant else profils.Moyen
 local F, trajets = J.Format, {}
 for zone = 7, 12 do trajets[zone] = Monde.Distances[zone] end
-local arrivees, tapis = {}, {}
-for zone = 1, 12 do arrivees[zone], tapis[zone] = {}, {} end
+local arrivees, tapis, revenus = {}, {}, {}
+for zone = 1, 12 do arrivees[zone], tapis[zone], revenus[zone] = {}, {}, {} end
 for seed = 1, OPTIONS.Graines do
 	local out = Joueur.Jouer(Jeu, J, P, seed, { Vitesse = "panneau", Force = "panneau", Trajets = trajets, MaxHeures = 400 })
 	for zone = 1, 12 do
 		local b = out.Z[zone].PremierBraquage
 		table.insert(arrivees[zone], if b then b.T / 3600 else math.huge)
+		table.insert(revenus[zone], out.Z[zone].RevenuAvant)
 	end
 	for _, achat in out.Achats do
 		local niveau = if achat.Kind == "Tapis" then tonumber(string.match(achat.Name, "%d+")) else nil
@@ -60,9 +61,9 @@ local function heures(h)
 	return string.format("%d h %02d", m // 60, m % 60)
 end
 print(`## {P.Id}, {OPTIONS.Graines} parties, bonus × {OPTIONS.Bonus}, gains {OPTIONS.Gains}`)
-print("| Zone | Gain du tapis /s | Prix du tapis | Tapis acheté (médiane) | 1er braquage (médiane) | P10 | P90 |")
-print("|---|---|---|---|---|---|---|")
+print("| Zone | Gain du tapis /s | Prix du tapis | Tapis acheté (médiane) | 1er braquage (médiane) | P10 | P90 | Revenu $/s à l'ouverture |")
+print("|---|---|---|---|---|---|---|---|")
 for zone = 6, 12 do
 	local niveau = zone + 19
-	print(`| {zone} | niv. {niveau} : {F.short(J.Gain(niveau - 1))} | {F.short(J.TapisCouts[niveau - 1])} | {if zone >= 7 then heures(pct(tapis[zone], 0.5)) else "—"} | {heures(pct(arrivees[zone], 0.5))} | {heures(pct(arrivees[zone], 0.1))} | {heures(pct(arrivees[zone], 0.9))} |`)
+	print(`| {zone} | niv. {niveau} : {F.short(J.Gain(niveau - 1))} | {F.short(J.TapisCouts[niveau - 1])} | {if zone >= 7 then heures(pct(tapis[zone], 0.5)) else "—"} | {heures(pct(arrivees[zone], 0.5))} | {heures(pct(arrivees[zone], 0.1))} | {heures(pct(arrivees[zone], 0.9))} | {F.short(pct(revenus[zone], 0.5))} |`)
 end
