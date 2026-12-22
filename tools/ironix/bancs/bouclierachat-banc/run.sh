@@ -74,7 +74,7 @@ prepare() { # prepare <copie> <passe> <mutant>
 		dette) subst "$S" 'or not MonetizationService\.BaseShield\.deliverable\(sale\.product\) then' 'or not sale.product.Ready then' ;;
 		coupure) subst "$B" '\tlocal duration = finite\(seconds\)' $'\tif not BaseShieldService.IsOn() then\n\t\treturn false, "coupé"\n\tend\n\tlocal duration = finite(seconds)' ;;
 		duree) subst "$S" 'GrantFor\(player, product\.ShieldSeconds :: number\)' 'GrantFor(player, 3600)' ;;
-		ecrase) subst "$B" 'math\.max\(serverNow\(\), finite\(data\.BaseShieldUntil\) or 0\) \+ seconds' 'serverNow() + seconds' ;;
+		ecrase) subst "$B" 'math\.max\(serverNow\(\), before\) \+ seconds' 'serverNow() + seconds' ;;
 		soon) subst "$M" 'if product\.ShieldSeconds ~= nil and product\.Id == 0 then' 'if false then' ;;
 		vente) subst "$M" 'switchOn\("BaseShield"\) and switchOn\("BaseShieldShop"\)' 'switchOn("BaseShield")' ;;
 		sanslui) subst "$M" 'switchOn\("BaseShield"\) and switchOn\("BaseShieldShop"\)' 'switchOn("BaseShieldShop")' ;;

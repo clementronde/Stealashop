@@ -34,7 +34,11 @@ local MUTANTS = {
 	tuto = { SHIELD, " or TutorialService.IsActive(victim)", "" },
 	debutant = { SHIELD, "PvPService.IsBeginnerProtected(victim) or ", "" },
 	rendu = { SHIELD, 'result ~= "Stolen" or ', "" },
-	ajout = { SHIELD, "math.max(serverNow(), finite(data.BaseShieldUntil) or 0) + seconds", "serverNow() + seconds" },
+	ajout = { SHIELD, "math.max(serverNow(), before) + seconds", "serverNow() + seconds" },
+	palier = { SHIELD, "math.max(BaseShield.TierOf(seconds), if", "math.max(BaseShield.TierOf(seconds), if false and" },
+	palierfin = { SHIELD, "data.BaseShieldUntil, data.BaseShieldTier = nil, nil", "data.BaseShieldUntil = nil" },
+	palierexpire = { SHIELD, "if before > serverNow() then finite(data.BaseShieldTier) or 1 else 1", "finite(data.BaseShieldTier) or 1" },
+	palierheritier = { SHIELD, "plot:SetAttribute(BaseShield.UntilAttribute, nil)\n\t\tplot:SetAttribute(BaseShield.TierAttribute, nil)\n\tend)", "plot:SetAttribute(BaseShield.UntilAttribute, nil)\n\tend)" },
 	porte = { SHIELD, "if left > 0 then\n\t\tif now", "if false then\n\t\tif now" },
 	avertir = { SHIELD, "return known\nend", "return true\nend" },
 	chute = { SHIELD, "or not BaseShieldService.IsShielded(breaker) then", "or true then" },
@@ -178,7 +182,7 @@ elseif not ON then
 	check(STORE[ada.UserId].BaseShieldTrial == nil and STORE[ada.UserId].BaseShieldUntil == before, "profil : champs du bouclier intacts")
 	check(#notifies(ada, "shield") == 0 and #notifies(bob, "shield") == 0, "aucun message de bouclier")
 	check(Shield.GrantFor(ada, 3600) == true and math.abs(STORE[ada.UserId].BaseShieldUntil - before - 3600) < 0.01, "temps payé : écrit quand même")
-	check(untilOf(ada) == nil and ada:GetAttribute("BaseShieldUntil") == nil and not Shield.IsShielded(ada) and #notifies(ada, "hield") == 0, "sans effet ni message")
+	check(shopOf(ada):GetAttribute("BaseShieldTier") == nil and untilOf(ada) == nil and ada:GetAttribute("BaseShieldUntil") == nil and not Shield.IsShielded(ada) and #notifies(ada, "hield") == 0, "sans effet ni message")
 	check(longTimers(3000) == 0, "aucun délai")
 	check(Shield.Handle(ada, "/shield trial") == false and STORE[ada.UserId].BaseShieldTrial == nil, "/shield refusé")
 	check(breakDoor(ada, shopOf(bob), 300) and #notifies(ada, WARNING) == 0, "Ada casse une porte sans avertissement")
@@ -355,7 +359,39 @@ else
 	end
 	check(Shield.Handle(cy, "/shield 60") == false and untilOf(cy) == nil, "pas admin : refusé")
 
-	section("9. textes de durée")
+	section("9. palier (couleur du dôme) : le plus grand reçu tant que le bouclier dure")
+	local function tier(player)
+		return shopOf(player):GetAttribute("BaseShieldTier")
+	end
+	check(tier(ada) == nil and STORE[ada.UserId].BaseShieldTier == nil, "sans bouclier : aucun palier")
+	Shield.Handle(ada, "/shield trial")
+	check(tier(ada) == 1 and STORE[ada.UserId].BaseShieldTier == nil, "essai : 1 (rien d'écrit de plus au profil)")
+	Shield.GrantFor(ada, 86400)
+	check(tier(ada) == 2 and STORE[ada.UserId].BaseShieldTier == 2, "essai puis 24 h : 2")
+	Shield.GrantFor(ada, 259200)
+	check(tier(ada) == 3, "puis 72 h : 3")
+	Shield.GrantFor(ada, 3600)
+	check(tier(ada) == 3 and STORE[ada.UserId].BaseShieldTier == 3, "puis 1 h : reste 3")
+	local tierPlot, tierEnd = shopOf(ada), untilOf(ada)
+	leave(ada)
+	advance(0.2)
+	check(tierPlot:GetAttribute("BaseShieldTier") == nil, "parcelle rendue sans palier")
+	ada = rejoin(ada)
+	check(tier(ada) == 3 and untilOf(ada) == tierEnd, "retour sur un autre serveur : même palier, même fin")
+	Shield.GrantFor(ada, 86400)
+	check(tier(ada) == 3, "24 h après le retour : reste 3")
+	skipClock(left(ada) - 2)
+	leave(ada)
+	ada = rejoin(ada)
+	advance(4)
+	check(untilOf(ada) == nil and tier(ada) == nil and STORE[ada.UserId].BaseShieldTier == nil, "fin : palier parti avec le bouclier")
+	Shield.GrantFor(ada, 3600)
+	check(tier(ada) == 1 and STORE[ada.UserId].BaseShieldTier == nil, "nouvel achat 1 h : 1")
+	STORE[ada.UserId].BaseShieldUntil, STORE[ada.UserId].BaseShieldTier = serverNow() - 5, 3
+	Shield.GrantFor(ada, 3600)
+	check(tier(ada) == 1, "vieux palier d'un bouclier déjà fini : pas repris")
+
+	section("10. textes de durée")
 	local format = sharedModule("Config/BaseShield").FormatTime
 	for seconds, expected in { [45] = "45s", [59.2] = "1m", [600] = "10m", [599] = "9m 59s", [3600] = "1h", [86399] = "23h 59m", [86400] = "1d", [259199] = "2d 23h", [0] = "0s" } do
 		check(format(seconds) == expected, `{seconds} s : « {format(seconds)} », attendu « {expected} »`)

@@ -84,6 +84,7 @@ if PASS == "off" or PASS == "coupe" then
 	Shield.GrantFor = grantFor
 	ann = join("Ann", nil, ann.UserId)
 	advance(70)
+	check(DS.Get(ann).BaseShieldTier == 2, "24 h : palier 2")
 	check(near(untilOf(ann), first + 86400) and pendingCount(ann) == 0, "retour : 24 h données, dette réglée")
 	leave(ann)
 	ann = join("Ann", nil, ann.UserId)
@@ -116,6 +117,7 @@ else
 	local one, two = receipt(ann, 9101, "A3"), receipt(ann, 9103, "A4")
 	check(decision(one) == "PurchaseGranted" and decision(two) == "PurchaseGranted", "deux reçus en même temps acceptés")
 	check(near(untilOf(ann), first + 86400 + 3600 + 259200), "+ 1 h + 72 h")
+	check(shopOf(ann):GetAttribute("BaseShieldTier") == 3 and saved(ann).BaseShieldTier == 3, "palier 3 (72 h) sur la parcelle, sauvegardé avec le temps")
 	local total = untilOf(ann)
 
 	section("4. jamais de sauvegarde du temps sans son reçu")
@@ -142,6 +144,7 @@ else
 	ann = join("Ann", nil, ann.UserId)
 	advance(5)
 	check(near(untilOf(ann), total) and shopOf(ann):GetAttribute("BaseShieldUntil") == untilOf(ann), "autre serveur : même date de fin, pas redonnée")
+	check(shopOf(ann):GetAttribute("BaseShieldTier") == 3, "autre serveur : même palier")
 
 	section("6. erreur avant l'écriture : dette gardée, donnée une seule fois")
 	local grantFor = Shield.GrantFor

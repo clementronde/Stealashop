@@ -29,7 +29,7 @@ ROOT="${ROOT%/src}"
 shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on off dev prod mut-unefois mut-drapeau mut-tuto mut-debutant mut-rendu mut-ajout mut-porte mut-avertir mut-chute mut-heritier mut-retour mut-fin mut-refaite mut-minuteur mut-depart mut-impact vol vol-revenge vol-achat vol-off vol-mut-prises vol-mut-reste vol-mut-sortie vol-mut-accroche vol-mut-casseur vol-mut-autrui vol-mut-dedans vol-mut-surprise}"
+SCENARIOS="${*:-on off dev prod mut-unefois mut-drapeau mut-tuto mut-debutant mut-rendu mut-ajout mut-porte mut-avertir mut-chute mut-heritier mut-retour mut-fin mut-refaite mut-minuteur mut-depart mut-impact mut-palier mut-palierfin mut-palierexpire mut-palierheritier vol vol-revenge vol-achat vol-off vol-mut-prises vol-mut-reste vol-mut-sortie vol-mut-accroche vol-mut-casseur vol-mut-autrui vol-mut-dedans vol-mut-surprise}"
 LABEL="banc bouclierbase (bouclier de base, L-981)"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
 if ! grep -q "BaseShield = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then

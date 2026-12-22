@@ -13,17 +13,21 @@ export type Offer = {
 	Key: string, -- clé du produit (Config/Monetization, Config/ProductIds) ; un produit à Id 0 n'est ni affiché ni vendu
 	Seconds: number,
 	Price: number, -- Robux
+	Tier: number, -- couleur du dôme (TierAttribute)
 }
 
 local BaseShield = {
 	-- Sur la parcelle : heure serveur de fin (Workspace:GetServerTimeNow()) ; absent = pas de bouclier. C'est ce que lit le dôme.
 	UntilAttribute = "BaseShieldUntil",
+	-- Sur la parcelle, avec UntilAttribute : 1 (1 h, essai), 2 (24 h) ou 3 (72 h), le plus grand palier reçu depuis que ce
+	-- bouclier dure ; retiré avec lui. Pour la couleur du dôme (Clément, 22/12).
+	TierAttribute = "BaseShieldTier",
 	-- Essai offert une seule fois par joueur, après son premier vol subi (s).
 	TrialSeconds = 600,
 	Offers = {
-		{ Key = "BaseShield1h", Seconds = 3600, Price = 49 },
-		{ Key = "BaseShield24h", Seconds = 86400, Price = 99 },
-		{ Key = "BaseShield72h", Seconds = 259200, Price = 199 },
+		{ Key = "BaseShield1h", Seconds = 3600, Price = 49, Tier = 1 },
+		{ Key = "BaseShield24h", Seconds = 86400, Price = 99, Tier = 2 },
+		{ Key = "BaseShield72h", Seconds = 259200, Price = 199, Tier = 3 },
 	} :: { Offer },
 	-- Le premier coup du propriétaire sur la porte d'un autre joueur est retenu et l'avertit ; WarnGap s sans frapper cette
 	-- porte : il est averti de nouveau. Pareil pour sa première prise dans une boutique dont il a cassé la porte.
@@ -63,6 +67,16 @@ function BaseShield.FormatTime(seconds: number): string
 		return units(left // 60, "m", left % 60, "s")
 	end
 	return `{left}s`
+end
+
+-- Palier d'une durée achetée ; 1 pour une durée hors des offres (essai, commande d'essai).
+function BaseShield.TierOf(seconds: number): number
+	for _, offer in BaseShield.Offers do
+		if offer.Seconds == seconds then
+			return offer.Tier
+		end
+	end
+	return 1
 end
 
 -- Interrupteur lu à l'usage (Shared/LiveFeatures lit Config/Features : pas de require au chargement d'un Config) ; absent (faux

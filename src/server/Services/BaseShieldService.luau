@@ -16,6 +16,7 @@
 --     porte est retenu et l'avertit (WarnGap) : personne ne perd son bouclier sans avoir été prévenu.
 --   - Il tombe aussi s'il prend un objet dans une boutique dont il a cassé la porte AVANT de recevoir son bouclier
 --     (PvPService.BreakerSteals) ; sa première prise est retenue et l'avertit. Porte cassée par un autre : il le garde.
+--   - Palier (profil et parcelle : BaseShieldTier) : le plus grand reçu depuis que le bouclier dure, effacé avec lui.
 --   - La parcelle et le Player portent l'heure de fin (Config/BaseShield.UntilAttribute) ; retirée à la fin et au départ.
 -- Aucune boucle : un seul task.delay par bouclier, annulé au départ, à la chute et à chaque prolongation. Interrupteur coupé (Features.BaseShield / BaseShieldDev) : aucun attribut,
 -- aucun coup refusé, aucune écriture de profil sauf un temps déjà payé (GrantFor), exactement comme avant.
@@ -105,7 +106,7 @@ end
 
 -- Retire le bouclier du profil, de la parcelle et du Player, et le dit. Sans yield.
 local function clear(player: Player, data: any, message: string?, kind: string)
-	data.BaseShieldUntil = nil
+	data.BaseShieldUntil, data.BaseShieldTier = nil, nil
 	stopTimer(player)
 	warned[player] = nil
 	for _, name in { BaseShield.UntilAttribute, BaseShield.WarnedAttribute, BaseShield.WarnedUntilAttribute } do
@@ -114,6 +115,7 @@ local function clear(player: Player, data: any, message: string?, kind: string)
 	local plot = PlotService.GetPlot(player)
 	if plot then
 		plot:SetAttribute(BaseShield.UntilAttribute, nil)
+		plot:SetAttribute(BaseShield.TierAttribute, nil)
 	end
 	if message then
 		notify(player, message, kind)
@@ -156,6 +158,7 @@ local function refresh(player: Player)
 	if plot == nil then
 		return -- pas encore de parcelle : OnPlotAssigned
 	end
+	plot:SetAttribute(BaseShield.TierAttribute, finite(data.BaseShieldTier) or 1) -- avant la fin : le dôme s'allume à la bonne couleur
 	-- L'attribut d'abord : à la porte refaite, PvPService voit déjà le bouclier.
 	plot:SetAttribute(BaseShield.UntilAttribute, endAt)
 	local windowId = WindowService.GetWindowId(plot)
@@ -167,7 +170,10 @@ end
 -- Ajoute `seconds` à la fin en cours et le dit (`text` : %s = temps restant). Une fois le temps écrit, une erreur ne remonte
 -- plus : un achat serait refait (PendingGrants) et donné deux fois. Sans yield.
 local function extend(player: Player, data: any, seconds: number, text: string)
-	data.BaseShieldUntil = math.max(serverNow(), finite(data.BaseShieldUntil) or 0) + seconds
+	local before = finite(data.BaseShieldUntil) or 0
+	local tier = math.max(BaseShield.TierOf(seconds), if before > serverNow() then finite(data.BaseShieldTier) or 1 else 1)
+	data.BaseShieldUntil = math.max(serverNow(), before) + seconds
+	data.BaseShieldTier = if tier > 1 then tier else nil
 	local ok, err = pcall(function()
 		refresh(player)
 		if BaseShieldService.IsOn() then
@@ -360,6 +366,7 @@ function BaseShieldService.Init()
 	PlotService.OnPlotReleased(function(player: Player, plot: Model)
 		stopTimer(player)
 		plot:SetAttribute(BaseShield.UntilAttribute, nil)
+		plot:SetAttribute(BaseShield.TierAttribute, nil)
 	end)
 	DataService.OnProfileLoaded(refresh)
 	DataService.OnProfileReleasing(stopTimer) -- sans parcelle aussi
