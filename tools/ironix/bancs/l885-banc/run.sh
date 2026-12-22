@@ -7,6 +7,7 @@
 #            d'ouverture = meilleure zone, colonne de colis complète (ZoneOdds), textes sans « < » et à 100 % exactement,
 #            mention d'arrondi, pastille Odds de 44 px ;
 #   clement  allumé, écran de Clément sans RoundNote : la mention suit Note ; ses éléments ne sont pas retouchés ;
+#   clementavant  le même, OddsWithoutWith coupé (avant Cantin 18/12) : colonnes « Now » / « After buying » au lieu de « WITHOUT » / « WITH » ;
 #   off      interrupteur comme le dépôt (coupé en PROD) : titre « Real chances (%) », zone de départ d'avant, textes de
 #            ChanceDetails.Text, aucune mention, bouton de 0 px de large mini.
 # Rouge sur la base 671f0ee6 (pas de ChanceDropScreen : une vérification échoue d'emblée).
@@ -39,7 +40,7 @@ trap 'rm -rf "$TMP"' EXIT
 FILES="shared client/Controllers/UI client/Controllers/RobuxShop client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau"
 total=0
 failed=0
-for v in ${VARIANTES:-on clement clementoff off}; do
+for v in ${VARIANTES:-on clement clementavant clementoff off}; do
 	OUT="$TMP/run.$v.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi

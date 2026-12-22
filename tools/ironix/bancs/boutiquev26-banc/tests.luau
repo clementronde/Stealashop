@@ -126,13 +126,13 @@ advance(0.2)
 local last = MARKET.prompts[#MARKET.prompts]
 check(#MARKET.prompts == before + 1 and last and last.id == 2098559046, `clic : une fenêtre du gamepass ×2 Cash ({#MARKET.prompts - before}, {if last then last.id else "aucune"})`)
 
-section(`S3 derniers paliers possédés : ×16 Cash et ×64 Speed ({BV26_PASS})`)
-for _, key in { "DoubleCash", "CashTier4", "CashTier8", "CashTier16", "DoubleSpeed", "DoubleTraining", "TrainingTier8", "TrainingTier16", "TrainingTier32", "TrainingTier64", "AutoCollect", "FastOpen" } do
+section(`S3 derniers paliers possédés : {LAST_CASH} et ×64 Speed ({BV26_PASS})`)
+for _, key in { "DoubleCash", "CashTier4", "CashTier8", "CashTier16", if LAST_CASH == "CashTier64" then "CashTier32" else "CashTier16", LAST_CASH, "DoubleSpeed", "DoubleTraining", "TrainingTier8", "TrainingTier16", "TrainingTier32", "TrainingTier64", "AutoCollect", "FastOpen" } do
 	P1:SetAttribute("Pass" .. key, true)
 end
 settle()
 settle()
-for _, key in { "CashTier16", "TrainingTier64" } do
+for _, key in { LAST_CASH, "TrainingTier64" } do
 	local c = v2Card(V2, key)
 	check(c ~= nil and c.Parent == gpGrid, `{key} : carte dans GamepassesSection.Grid`)
 	check(vis(key, "BuyButton") == (if ON then "true" else "false"), `{key} : BuyButton {if ON then "montré (MAX)" else "caché (comme avant)"} ({vis(key, "BuyButton")})`)
@@ -146,7 +146,7 @@ for _, key in { "CashTier16", "TrainingTier64" } do
 	advance(0.2)
 	check(#MARKET.prompts == before, `{key} : clic sur MAX sans fenêtre ({#MARKET.prompts - before})`)
 end
-check(v2Card(V2, "CashTier8") == nil and v2Card(V2, "DoubleCash") == nil, "une seule carte de l'échelle Cash (×16)")
+check(v2Card(V2, "CashTier8") == nil and v2Card(V2, "DoubleCash") == nil and (LAST_CASH == "CashTier16" or v2Card(V2, "CashTier16") == nil and v2Card(V2, "CashTier32") == nil), `une seule carte de l'échelle Cash ({LAST_CASH})`)
 -- Auto Collect possédé : la v26 n'a pas d'état « possédé » (ni Owned) : bouton caché, comme avant (demande à Clément).
 check(vis("AutoCollect", "BuyButton") == "false", `Auto Collect possédé : BuyButton caché ({vis("AutoCollect", "BuyButton")})`)
 check(txt("AutoCollect", "Price") ~= "MAX", `Auto Collect possédé : pas de « MAX » inventé ({txt("AutoCollect", "Price")})`)
@@ -155,7 +155,7 @@ click(v2El(V2, "CloseButton"))
 settle()
 click(hudButton(HUD, "RobuxShopButton"))
 settle()
-check(vis("CashTier16", "BuyButton") == (if ON then "true" else "false") and (not ON or txt("CashTier16", "Price") == "MAX"), `rouverte : ×16 Cash {vis("CashTier16", "BuyButton")}, « {txt("CashTier16", "Price")} »`)
+check(vis(LAST_CASH, "BuyButton") == (if ON then "true" else "false") and (not ON or txt(LAST_CASH, "Price") == "MAX"), `rouverte : {LAST_CASH} {vis(LAST_CASH, "BuyButton")}, « {txt(LAST_CASH, "Price")} »`)
 check(#MARKET.prompts == before, `aucune fenêtre d'achat sans clic ({#MARKET.prompts - before})`)
 
 summary(`boutiquev26 {BV26_PASS}`)

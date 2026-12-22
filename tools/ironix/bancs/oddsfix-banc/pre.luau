@@ -32,6 +32,11 @@ end
 for _, name in { "RobuxShop", "RobuxCrate", "ServerLuck", "LuckModelV2", "ChanceDetailsView" } do
 	turnOn(name)
 end
+-- avantp3 : la vue corrigée avec les chances d'avant LuckP3 (Cantin 18/12 soir) ; mêmes contrôles que « on ».
+if VARIANTE == "avantp3" then
+	turnOff("LuckP3")
+	turnOff("LuckP3Dev")
+end
 if VARIANTE == "off" then
 	turnOff("OddsViewFix")
 	turnOff("OddsViewFixDev")

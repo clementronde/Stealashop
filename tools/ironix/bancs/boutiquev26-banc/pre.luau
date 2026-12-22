@@ -22,6 +22,12 @@ for _, name in { "RobuxShop", "VIPPass", "TrainingTiers", "CashTiers", "RobuxTie
 	switch(name, true)
 end
 local ON = BV26_PASS ~= "off"
+-- L-950 (Cantin 17/12) : ×32 et ×64 Cash en vente, ×64 devient le dernier palier de l'échelle Cash.
+LAST_CASH = if BV26_PASS == "avant950" then "CashTier16" else "CashTier64"
+if BV26_PASS == "avant950" then
+	switch("RobuxCatalogL950", false)
+	switch("RobuxCatalogL950Dev", false)
+end
 FIX_PRESENT = switch("RobuxShopV26Fixes1612", ON, true)
 switch("RobuxShopV26Fixes1612Dev", ON, true)
 
