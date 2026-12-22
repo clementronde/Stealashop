@@ -61,7 +61,6 @@
 --   UiFeelController.RevealFlash()                    flash et zoom de la révélation, sans bannière
 --   UiFeelController.GetEscapeState()                 { Count, Active, Escaping, Reveals, Kind } (banc)
 
-local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -1203,6 +1202,7 @@ function UiFeelController.Start()
 		localPlayer.AttributeChanged:Connect(onAttribute)
 	end)
 	pcall(function()
+		local MarketplaceService = game:GetService("MarketplaceService")
 		MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, _productId: number, isPurchased: boolean)
 			if userId == localPlayer.UserId then
 				onPromptFinished(isPurchased)
