@@ -446,7 +446,7 @@ end
 
 local function onReleased()
 	placingNow = nil -- un objet posé qui arrive après Release se montre tout de suite
-	if session and session.kind == "Place" then
+	if session and session.kind == "Place" and not session.direct then -- direct : très gros objet, il finit son trajet
 		stopSession()
 	end
 end

@@ -3,20 +3,22 @@
 -- le joueur local le prend (Grab) ou le pose (Place). Visuel seulement, chez lui seulement : rien n'est envoyé, le serveur et
 -- les autres joueurs ne changent pas. Référence : docs/claude/notes/2026-12-22_prendre_poser.md.
 --
+-- Trajet de Clément : sa réponse chiffrée du 22/12 (liaison, L-989), puis `TRAJET.Haut` et `objet` de
+-- tools/clement/gestes_scene_lab_2026-12-22.luau pour ce qu'elle ne dit pas. Elle remplace `TRAJET.Fond` : l'avance est la
+-- même du début à la fin de la montée, et le recul part d'une hauteur, pas d'un instant.
 -- Prise (Grab), sur le vrai CarryVisual, par le C0 local de sa soudure (rendu au serveur à la fin) :
 --   avant Lift       l'objet est à sa place ; il glisse vers les mains dans les Approach s d'avant ;
---   Lift -> Grab     le dessous de l'objet suit le milieu de LeftHand et RightHand, droit, sans tourner ;
---   après Grab       glissé court (SettleTime) jusqu'à la pose du serveur, sur la tête ;
---   Carrying en retard : l'objet part de sa place et rejoint les mains (JoinTime), ou la tête si Grab est déjà passé.
--- Pose (Place) : même trajet à l'envers sur une copie locale de l'objet posé, le vrai restant caché jusqu'à Release. La copie
--- part de la place de l'objet tenu en main ; elle est détruite à Release, à la fin de Place, ou au plus tard à LateWait.
+--   Lift -> Grab     il suit le milieu de LeftHand et RightHand, droit, sans tourner, avancé de profondeur / 2 + 0,18 ; à Lift les
+--                    mains le tiennent à la hauteur où il est posé, à Grab par le dessous (Rise) ;
+--   bas > ClearAt    (au-dessus des pieds) il recule sur la tête, à BackSpeed ; au plus tard à Grab ;
+--   Carrying en retard : l'objet part de sa place et rejoint ce trajet (JoinTime).
+-- Pose (Place) : l'inverse, sur une copie locale de l'objet posé, le vrai restant caché jusqu'à Release : il avance dès le début
+-- de Place, puis descend. La copie part de la place de l'objet tenu en main ; elle est détruite à Release, à la fin de Place,
+-- ou au plus tard à LateWait.
+-- Plus de MaxDepth studs de profondeur : pas de trajet dans les mains, tout droit en DirectTime s (prise : dès Lift ; pose : dès
+-- que l'objet posé arrive, donc un peu après Release).
 -- Cas gardés comme avant : première personne, personnage sans LeftHand ni RightHand, place de départ inconnue, trop loin, ou
 -- marqueur Lift absent (ancienne animation) : l'objet est caché jusqu'au marqueur Grab (CarryController).
---
--- Mesuré le 22/12 dans la place DEV (Grab 136776053617645, Rig_Player) : à Grab, le milieu des mains est à 0,84 stud
--- au-dessus du centre de la tête, soit le C0 du serveur (demi-tête 0,59 + Balance.Carry.HeadGap 0,25). Le trajet est donc lu
--- sur les mains, jamais recopié en chiffres. `TRAJET` et `objet` (tools/clement/gestes_scene_lab_2026-12-22.luau, cités par
--- la note) ne sont pas dans le dépôt : à comparer quand Clément les aura poussés.
 --
 --   HandPath.Lift(session)                 marqueur Lift passé
 --   HandPath.Grabbed(session)              marqueur Grab passé (ou fin de Grab)
@@ -33,15 +35,31 @@ local HandPath = {}
 HandPath.Values = {
 	-- Note de Clément. Les instants servent seulement à anticiper : le marqueur fait foi dès qu'il arrive.
 	LiftAt = 0.1, -- s : marqueur Lift dans Grab
+	GrabAt = 0.233, -- s : marqueur Grab dans Grab
+	LowerAt = 0.067, -- s : marqueur Lower dans Place
 	ReleaseAt = 0.2, -- s : marqueur Release dans Place
 	Approach = 0.05, -- s : glissé entre la place de l'objet et les mains
+	-- Réponse chiffrée de Clément (22/12).
+	Ahead = 0.18, -- studs : avance devant les mains = profondeur / 2 + Ahead, sans plafond
+	ClearAt = 5.45, -- studs au-dessus des pieds : le bas de l'objet doit les dépasser avant de reculer
+	BackSpeed = 60, -- studs/s : durée du recul = avance / BackSpeed…
+	BackMin = 0.03, -- s : … au moins
+	BackMax = 0.25, -- s : … au plus
+	MaxDepth = 20, -- studs : au-delà, tout droit
+	DirectTime = 0.25, -- s
+	-- TRAJET.U et TRAJET.Haut : part de l'écart de hauteur entre l'objet et les mains déjà rattrapée, de Lift (0) à Grab (1).
+	RiseU = { 0, 0.25, 0.5, 0.625, 0.75, 0.875, 1 },
+	Rise = { 0, 0.17, 0.33, 0.51, 0.78, 0.94, 1 },
+	-- Milieu des mains au-dessus des pieds, mesuré dans les animations publiées (X.ecarts : contact et depot).
+	LiftHands = 2.64, -- studs, à Lift
+	ReleaseHands = 2.52, -- studs, à Release
+	RootHeight = 3, -- studs : HumanoidRootPart au-dessus des pieds de l'avatar mesuré ; les hauteurs suivent la taille du joueur
 	-- V0, absents de la note.
-	JoinTime = 0.08, -- s : glissé vers les mains quand l'objet arrive en retard, ou depuis la main avant Lower
-	SettleTime = 0.1, -- s : « glissé court jusqu'à la tête »
+	HeadReach = 1.62, -- studs : devant du visage au plus loin pendant Grab et Place (tête penchée de 1,04, demi-tête 0,58)
+	JoinTime = 0.08, -- s : glissé vers le trajet quand l'objet arrive en retard, ou depuis la main à la pose
 	LateWait = 0.05, -- s : retard toléré d'un marqueur ; au-delà, il est tenu pour absent
 	MaxReach = 40, -- studs : place de l'objet plus loin des mains, comme avant
 	FirstPerson = 1.5, -- studs entre la caméra et la tête : en dessous, première personne
-	PushMax = 4, -- studs : avancée au plus d'un objet profond pour ne pas traverser la tête
 	MaxTime = 2, -- s : durée au plus d'une session
 }
 
@@ -62,11 +80,13 @@ export type Session = {
 	weld: Weld?,
 	home: CFrame, -- C0 du serveur
 	start: CFrame?, -- place de départ (point d'accroche de l'objet, monde)
-	settle: number,
-	settleFrom: CFrame?,
-	last: CFrame?, -- dernière place voulue, sans l'avancée
-	depth: number,
-	height: number,
+	back: number, -- 0 : devant les mains, 1 : sur la tête
+	direct: boolean, -- plus de MaxDepth : tout droit
+	ahead: number, -- avance devant les mains, studs
+	backTime: number, -- durée du recul (ou de l'avancée à la pose), s
+	reach: number, -- distance (devant le joueur) où l'objet est tout entier devant le visage, studs
+	under: boolean, -- posé, l'objet avance jusque sous la tête du joueur
+	contact: number, -- hauteur de l'objet par rapport aux mains quand elles le touchent (Lift, Release), studs, <= 0
 	onOld: (() -> ())?, -- marqueur Lift absent : reprendre le comportement d'avant
 	-- pose
 	real: Model?,
@@ -88,14 +108,22 @@ local function partOf(character: Instance, name: string): BasePart?
 	return if found and found:IsA("BasePart") then found :: BasePart else nil
 end
 
--- Avancée (studs) qui garde un objet devant la tête : `y` et `ahead` = dessous de l'objet par rapport au centre de la tête (haut,
--- devant), `head` = taille de la tête. Nulle quand l'objet est sous la tête ou posé dessus.
-function HandPath.Push(y: number, ahead: number, depth: number, height: number, head: Vector3, top: number): number
-	local half = head.Y / 2
-	local over = if top > half then clamp01((top - y) / (top - half)) else (if y < half then 1 else 0)
-	local under = clamp01((y + height + half) / half)
-	local need = head.Z / 2 + depth / 2 - ahead
-	return math.clamp(need, 0, V.PushMax) * over * under
+-- Pieds du joueur (Y, monde) et taille par rapport à l'avatar mesuré.
+local function feetOf(character: Model): (number, number)
+	local root = partOf(character, "HumanoidRootPart") :: BasePart
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local above = root.Size.Y / 2 + (if humanoid then humanoid.HipHeight else 2)
+	return root.Position.Y - above, above / V.RootHeight
+end
+
+local function riseAt(u: number): number
+	for i = 2, #V.RiseU do
+		if u <= V.RiseU[i] then
+			local a, b = V.RiseU[i - 1], V.RiseU[i]
+			return V.Rise[i - 1] + (V.Rise[i] - V.Rise[i - 1]) * (math.max(u, 0) - a) / (b - a)
+		end
+	end
+	return 1
 end
 
 -- Milieu des mains, droit, dans le sens du personnage. nil : personnage sans mains R15.
@@ -108,15 +136,22 @@ local function handsFrame(character: Model): CFrame?
 	return root.CFrame.Rotation + (left.Position + right.Position) / 2
 end
 
-local function pushed(session: Session, target: CFrame): CFrame
-	local head, root = partOf(session.character, "Head"), partOf(session.character, "HumanoidRootPart")
-	if head == nil or root == nil then
-		return target
+-- Place de l'objet dans les mains, sans le recul ; `u` : 0 au contact (Lift, Release), 1 sur la tête (Grab, Lower).
+local function carried(session: Session, hands: CFrame, u: number): CFrame
+	local up = Vector3.new(0, session.contact * (1 - riseAt(u)), 0)
+	return hands + hands.LookVector * session.ahead + up
+end
+
+-- De `spot` (là où l'objet est posé ou tenu) à `path` (le trajet de Clément), `k` de 0 à 1. Droit ; si l'objet passe sous la tête du
+-- joueur (`look` donné : son regard), il s'avance d'abord et monte ensuite, sinon il la traverserait (V0).
+local function join(spot: CFrame, path: CFrame, k: number, look: Vector3?): CFrame
+	local straight = spot:Lerp(path, k)
+	if look == nil then
+		return straight
 	end
-	local look = root.CFrame.LookVector
-	local rel = target.Position - head.Position
-	local top = head.Size.Y / 2 + math.max(session.home.Position.Y - head.Size.Y / 2, 0)
-	return target + look * HandPath.Push(rel.Y, rel:Dot(look), session.depth, session.height, head.Size, top)
+	local way = path.Position - spot.Position
+	local out, up = 1 - (1 - k) ^ 4, k ^ 4
+	return straight.Rotation + spot.Position + way * up + look * way:Dot(look) * (out - up)
 end
 
 function HandPath.FirstPerson(character: Model): boolean
@@ -140,6 +175,19 @@ local function measure(model: Instance, frame: CFrame): (number, number)
 	return depth, height
 end
 
+-- Mesures de l'objet pour le trajet ; `spot` : place où il est posé (monde), `handsAt` : hauteur des mains au contact. Les mains
+-- touchent toujours l'objet : son bas n'est ni au-dessus d'elles, ni plus bas que sa propre hauteur.
+local function prepare(session: Session, depth: number, height: number, spot: Vector3, handsAt: number)
+	local root = (partOf(session.character, "HumanoidRootPart") :: BasePart).CFrame
+	local feet, size = feetOf(session.character)
+	session.ahead = depth / 2 + V.Ahead
+	session.backTime = math.clamp(session.ahead / V.BackSpeed, V.BackMin, V.BackMax)
+	session.direct = depth > V.MaxDepth + 0.001 -- mesure en virgule flottante
+	session.reach = V.HeadReach * size + depth / 2
+	session.under = (spot - root.Position):Dot(root.LookVector) < session.reach
+	session.contact = math.clamp(spot.Y - (feet + handsAt * size), -height, 0)
+end
+
 local function newSession(kind: "Grab" | "Place", character: Model, track: AnimationTrack?): Session
 	return {
 		kind = kind,
@@ -155,11 +203,13 @@ local function newSession(kind: "Grab" | "Place", character: Model, track: Anima
 		weld = nil,
 		home = CFrame.identity,
 		start = nil,
-		settle = 0,
-		settleFrom = nil,
-		last = nil,
-		depth = 0,
-		height = 0,
+		back = 0,
+		direct = false,
+		ahead = 0,
+		backTime = 0,
+		reach = 0,
+		under = false,
+		contact = 0,
 		onOld = nil,
 		real = nil,
 		ghost = nil,
@@ -227,8 +277,10 @@ local function bind(session: Session): boolean
 			local rel = model:GetPivot():ToObjectSpace(grip)
 			session.weld = weld
 			session.home = weld.C0
-			session.start = source.frame * (rel.Rotation + rel.Position * (if scale > 0 then source.scale / scale else 1))
-			session.depth, session.height = measure(visual, grip)
+			local start = source.frame * (rel.Rotation + rel.Position * (if scale > 0 then source.scale / scale else 1))
+			session.start = start
+			local depth, height = measure(visual, grip)
+			prepare(session, depth, height, start.Position, V.LiftHands)
 			return true
 		end
 	end
@@ -246,40 +298,46 @@ local function stepGrab(session: Session, dt: number): boolean
 		return false
 	end
 	local t = timeOf(session)
-	if session.grabbed then
-		local from = session.settleFrom
-		if from == nil then
-			from = head.CFrame:ToObjectSpace(session.last or start)
-			session.settleFrom = from
-		end
-		session.settle = clamp01(session.settle + dt / V.SettleTime)
-		local s = session.settle
-		if s >= 1 then
-			return false
-		end
-		-- Il monte avant d'avancer : il passe devant le visage, puis au-dessus.
-		local a, b, home = (from :: CFrame).Position, session.home.Position, session.home
-		local rise, slide = 1 - (1 - s) * (1 - s), s * s
-		local position = Vector3.new(a.X + (b.X - a.X) * slide, a.Y + (b.Y - a.Y) * rise, a.Z + (b.Z - a.Z) * slide)
-		local target = head.CFrame * ((from :: CFrame).Rotation:Lerp(home.Rotation, s) + position)
-		weld.C0 = head.CFrame:ToObjectSpace(pushed(session, target))
-		return true
-	end
-	if session.lifted then
-		session.blend = clamp01(session.blend + dt / (if session.late then V.JoinTime else V.Approach))
-	elseif t > V.LiftAt + V.LateWait then
+	local home = head.CFrame * session.home
+	local lifted = session.lifted or session.grabbed
+	if not lifted and t > V.LiftAt + V.LateWait then
 		local onOld = session.onOld
 		HandPath.Stop(session)
 		if onOld then
 			onOld()
 		end
 		return false
+	end
+	if session.direct then
+		if lifted then
+			session.back += dt / V.DirectTime
+		end
+		weld.C0 = head.CFrame:ToObjectSpace(start:Lerp(home, clamp01(session.back)))
+		return session.back < 1
+	end
+	if session.back > 0 then
+		session.back += dt / session.backTime
+		if session.back >= 1 then
+			return false -- sur la tête : la soudure du serveur est rendue
+		end
+	elseif lifted then
+		session.blend = clamp01(session.blend + dt / (if session.late then V.JoinTime else V.Approach))
 	else
 		session.blend = math.max(session.blend, clamp01((t - (V.LiftAt - V.Approach)) / V.Approach))
 	end
-	local target = start:Lerp(hands, session.blend)
-	session.last = target
-	weld.C0 = head.CFrame:ToObjectSpace(if session.blend > 0 then start:Lerp(pushed(session, hands), session.blend) else target)
+	-- Objet arrivé après Grab : la tête se penche déjà plus loin que les mains, il passe devant elle.
+	local late = if session.late and session.grabbed then session.reach else 0
+	local target = carried(session, hands, if session.grabbed then 1 else (t - V.LiftAt) / (V.GrabAt - V.LiftAt))
+	local root = (partOf(session.character, "HumanoidRootPart") :: BasePart).CFrame
+	target += root.LookVector * math.max(late - (target.Position - root.Position):Dot(root.LookVector), 0)
+	if session.back == 0 and session.blend >= 1 then
+		local feet, size = feetOf(session.character)
+		if session.grabbed or target.Position.Y - feet > V.ClearAt * size then
+			session.back = 1e-6 -- le recul part de cette image
+		end
+	end
+	local look = if session.late and session.under then root.LookVector else nil
+	weld.C0 = head.CFrame:ToObjectSpace(join(start, target:Lerp(home, session.back), session.blend, look))
 	return true
 end
 
@@ -324,8 +382,8 @@ local function copyOf(real: Model): Model?
 end
 
 function HandPath.StartPlace(env: PlaceEnv): Session?
-	local hands = handsFrame(env.character)
-	if hands == nil or HandPath.FirstPerson(env.character) then
+	local hands, head = handsFrame(env.character), partOf(env.character, "Head")
+	if hands == nil or head == nil or HandPath.FirstPerson(env.character) then
 		return nil
 	end
 	if (env.real:GetPivot().Position - hands.Position).Magnitude > V.MaxReach then
@@ -342,20 +400,30 @@ function HandPath.StartPlace(env: PlaceEnv): Session?
 	session.start = env.held
 	session.blend = if env.held then 0 else 1
 	session.onDone = env.onDone
-	session.depth, session.height = measure(env.real, env.real:GetPivot())
-	local head = partOf(env.character, "Head")
-	if head then
-		session.home = CFrame.new(0, head.Size.Y / 2 + 0.25, 0) -- dessus de la tête (Balance.Carry.HeadGap)
+	local spot = env.real:GetPivot()
+	-- Profondeur et hauteur vues par le joueur : l'objet est déjà tourné comme il sera posé.
+	local depth, height = measure(env.real, hands.Rotation + spot.Position)
+	prepare(session, depth, height, spot.Position, V.ReleaseHands)
+	session.home = CFrame.new(0, head.Size.Y / 2 + 0.25, 0) -- dessus de la tête (Balance.Carry.HeadGap)
+	if session.direct and session.start == nil then
+		session.start = spot.Rotation + (head.CFrame * session.home).Position
 	end
-	ghost:PivotTo(env.held or hands)
+	ghost:PivotTo(session.start or hands)
 	ghost.Parent = Workspace
 	return session
 end
 
 local function stepPlace(session: Session, dt: number): boolean
-	local ghost, real, hands = session.ghost, session.real, handsFrame(session.character)
-	if ghost == nil or real == nil or hands == nil or not real:IsDescendantOf(Workspace) then
+	local ghost, real = session.ghost, session.real
+	local hands, head = handsFrame(session.character), partOf(session.character, "Head")
+	if ghost == nil or real == nil or hands == nil or head == nil or not real:IsDescendantOf(Workspace) then
 		return false
+	end
+	local goal, start = real:GetPivot(), session.start
+	if session.direct and start then
+		session.back += dt / V.DirectTime
+		ghost:PivotTo(start:Lerp(goal, clamp01(session.back)))
+		return session.back < 1
 	end
 	local track = session.track
 	if session.released or (track ~= nil and not track.IsPlaying) then
@@ -366,11 +434,24 @@ local function stepPlace(session: Session, dt: number): boolean
 		return false -- marqueur Release absent
 	end
 	session.blend = clamp01(session.blend + dt / V.JoinTime)
-	local goal = real:GetPivot()
-	local carried = goal.Rotation + pushed(session, hands).Position -- déjà dans le sens où il sera posé
-	local start = session.start
-	local target = if start then start:Lerp(carried, session.blend) else carried
-	ghost:PivotTo(target:Lerp(goal, clamp01((t - (V.ReleaseAt - V.Approach)) / V.Approach)))
+	-- Il avance dès le début de Place, puis descend avec les mains.
+	local out = session.backTime
+	local position = carried(session, hands, 1 - (t - V.LowerAt) / (V.ReleaseAt - V.LowerAt)).Position
+	if out > V.LowerAt and t > V.LowerAt then
+		-- Objet profond (plus de 7,7 studs) : les mains descendent avant la fin de l'avancée. Il attend au-dessus de la tête, puis
+		-- les rattrape en Approach (V0, non chiffré par Clément).
+		local feet, size = feetOf(session.character)
+		local wait = math.max(feet + V.ClearAt * size - position.Y, 0) * (1 - clamp01((t - out) / V.Approach))
+		position += Vector3.new(0, wait, 0)
+	end
+	position = (head.CFrame * session.home).Position:Lerp(position, clamp01(t / out))
+	local target = goal.Rotation + position -- déjà dans le sens où il sera posé
+	local look = if session.under then hands.LookVector else nil
+	if start then
+		target = join(start, target, session.blend, hands.LookVector)
+	end
+	local from = math.max(V.ReleaseAt - V.Approach, out)
+	ghost:PivotTo(join(goal, target, 1 - clamp01((t - from) / (V.ReleaseAt - from)), look))
 	return true
 end
 

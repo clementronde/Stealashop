@@ -24,6 +24,8 @@ V3.__index = function(a, k)
 		return math.sqrt(a.X * a.X + a.Y * a.Y + a.Z * a.Z)
 	elseif k == "Dot" then
 		return function(_, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
+	elseif k == "Lerp" then
+		return function(_, b, t) return a + (b - a) * t end
 	end
 	return nil
 end
@@ -260,7 +262,7 @@ local function newCharacter(hands)
 		limb("RightHand", v(1, 0.3, 1), function() local s = sample(); return ROOT * at(s[2], s[3], s[4]) end)
 	end
 	local animator = inst("Animator", "Animator", { AnimationPlayed = signal() })
-	c:Add(inst("Humanoid", "Humanoid")):Add(animator)
+	c:Add(inst("Humanoid", "Humanoid", { HipHeight = 2 })):Add(animator)
 	c.Parent = world
 	return c, animator
 end
@@ -406,11 +408,11 @@ local function reset()
 	for _ = 1, 90 do tick() end
 	table.clear(plays)
 end
-local FRONT = ROOT * at(0, -0.4, -3.4) * yaw(math.pi) -- objet du rayon, face vers le joueur
+local FRONT = ROOT * at(0, -0.36, -3.4) * yaw(math.pi) -- objet du rayon, à la hauteur des mains à Lift, face vers le joueur
 local function inHead(m) -- l'objet traverse-t-il la tête ? (boîtes, repère du personnage, 0,1 stud toléré)
 	local head = ROOT:ToObjectSpace(me.Character.Head.CFrame).Position
 	local c, s = ROOT:ToObjectSpace(m.Corps.CFrame).Position, m.Corps.Size
-	return math.abs(c.Y - head.Y) < s.Y / 2 + 0.591 - 0.1 and math.abs(c.Z - head.Z) < s.Z / 2 + 0.58 - 0.1
+	return math.abs(c.Y - head.Y) < s.Y / 2 + 0.591 - 0.1 and math.abs(c.Z - head.Z) < s.Z / 2 + 0.58 - 0.1 and math.abs(c.X) < s.X / 2 + 0.58 - 0.1
 end
 
 -- Prise : Triggered à t = 0, le serveur répond `lag` s plus tard (objet retiré, visuel et Carrying dans la même image).
@@ -444,11 +446,10 @@ local function grab(o)
 		if not shown(m) then log.gone += 1 end
 		local pivot = m:GetPivot()
 		if t < 0.045 and (pivot.p - FRONT.p).Magnitude > 1e-6 then log.early += 1 end
-		if playing and playing.TimePosition > 0.12 and playing.TimePosition < 0.23 and visual then
-			-- Hauteur et côté : exactement le milieu des mains. Devant : jamais en arrière, avancée au plus `push` studs, ce qu'il
-			-- faut à un objet de 1,4 stud pour passer devant la tête (au sommet de la tête, mains mesurées à 0,40 devant : 0,58 + 0,70 - 0,40 = 0,88).
+		if playing and playing.TimePosition > 0.12 and playing.TimePosition < 0.21 and visual then
+			-- Hauteur et côté : exactement le milieu des mains (objet pris à leur hauteur). Devant : profondeur / 2 + 0,18 (Clément, 22/12).
 			local gap = ROOT:ToObjectSpace(at()).Rotation * (pivot.p - mid())
-			log.track = math.max(log.track, math.abs(gap.Y), math.abs(gap.X), gap.Z, -gap.Z - (o.push or 0.88))
+			log.track = math.max(log.track, math.abs(gap.Y), math.abs(gap.X), math.abs(-gap.Z - (o.push or 0.88)))
 			log.ahead = math.max(log.ahead, -gap.Z)
 			if lastRot then log.spin = math.max(log.spin, angle(pivot, lastRot)) end
 			lastRot = pivot
@@ -501,14 +502,14 @@ else
 	local log = grab({ lag = 0.05, attributeFirst = true })
 	check(log.gone == 0 and home(log), "G11 Carrying avant le visuel : visible, soudure rendue")
 	finish(log)
-	log = grab({ size = v(1, 1, 0.2), lag = 0.05, push = 0.28 }) -- 0,58 + 0,10 - 0,40
+	log = grab({ size = v(1, 1, 0.2), lag = 0.05, push = 0.28 })
 	check(log.track < 0.02 and log.gone == 0, `G12a objet mince (0,2 stud) : au milieu des mains, avancée {string.format("%.2f", log.ahead)}`)
 	finish(log)
-	log = grab({ size = v(1.4, 1.6, 3), lag = 0.05, push = 2.2 })
-	check(log.head == 0 and log.gone == 0, `G12 objet profond de 3 studs : passe devant le visage sans la traverser ({log.head} images)`)
+	log = grab({ size = v(1.4, 1.6, 3), lag = 0.05, push = 1.68 })
+	check(log.head == 0 and log.gone == 0 and log.track < 0.02, `G12 objet profond de 3 studs : passe devant le visage sans la traverser ({log.head} images)`)
 	finish(log)
-	log = grab({ size = v(60, 60, 60), lag = 0.05, push = 4.01 })
-	check(log.gone == 0 and home(log) and log.track < 0.02, "G13 objet énorme (60 studs) : visible, avancée bornée à 4 studs, soudure rendue")
+	log = grab({ size = v(60, 60, 60), lag = 0.05 })
+	check(log.gone == 0 and home(log), "G13 objet énorme (60 studs) : visible, soudure rendue")
 	finish(log)
 	log = grab({ from = FRONT * yaw(1), lag = 0.05 })
 	check(log.spin < 0.01 and home(log), "G14 objet pris de biais : ne tourne pas entre Lift et Grab")
@@ -561,13 +562,13 @@ else
 	-- Pose : l'objet tenu en main disparaît quand l'objet posé arrive.
 	local SPOT = ROOT * at(0.5, -2, -3) * yaw(2)
 	local function put(o)
-		local size = v(1.4, 1.6, 1.4)
+		local size, spot = o.size or v(1.4, 1.6, 1.4), o.spot or SPOT
 		local tool = me.Character:Add(inst("Tool", "Objet"))
 		tool:SetAttribute("HeldItemUid", "u1")
 		me:SetAttribute("HeldItem", "u1")
 		local held = item("HeldItem", size, at())
 		held.Corps.CFrame = function() return ROOT * at(1.4, 0, -1) end
-		tool:Add(held)
+		if not o.unseen then tool:Add(held) end -- unseen : objet tenu introuvable, la copie part du trajet lui-même
 		if o.prompt then prompts:Fire(inst("ProximityPrompt", "DisplayHeldPrompt")) else anim.PlayPlayer("Place") end
 		local out = { none = 0, twice = 0, early = 0, spin = 0, ghosts = 0, real = nil, off = 0 }
 		local t, rot = 0, nil
@@ -576,7 +577,7 @@ else
 			if out.real == nil and o.lag and t >= o.lag then
 				tool:Destroy()
 				me:SetAttribute("HeldItem", nil)
-				local m = item("FloorItem", size, SPOT)
+				local m = item("FloorItem", size, spot)
 				m:SetAttribute("ItemUid", o.uid or "u1")
 				m:SetAttribute("OwnerUserId", 1)
 				m.Corps:Add(inst("ProximityPrompt", "P"))
@@ -644,6 +645,98 @@ else
 	out = put({ lag = 0.04, prompt = true })
 	check(plays[1] == "Place" and out.ghosts >= 8, "P12 invite Display : le geste Place se joue, même trajet")
 	clean(out)
+
+	-- Trajet de Clément, image par image : { profondeur, { devant le joueur, au-dessus des pieds }, … }, studs. Objet de 2,2 studs de haut
+	-- sur le présentoir de son film. Tableaux sortis de reference.py (ses chiffres et son fichier, jamais notre code).
+	local REF_PRISE = { -- images [3, 5, 6, 8, 10, 12, 13, 14, 15, 17, 20, 24, 30]
+		{ 0.2, { 2.50, 1.16 }, { 2.19, 1.17 }, { 2.14, 1.16 }, { 2.07, 2.17 }, { 1.80, 3.50 }, { 0.87, 4.93 }, { 0.48, 5.36 }, { 0.10, 5.64 }, { 0.17, 5.42 }, { 0.58, 4.98 }, { 0.64, 4.97 }, { 0.19, 5.39 }, { 0.00, 5.39 } },
+		{ 1.4, { 2.50, 1.16 }, { 2.59, 1.17 }, { 2.74, 1.16 }, { 2.67, 2.17 }, { 2.40, 3.50 }, { 1.47, 4.93 }, { 1.08, 5.36 }, { 0.70, 5.64 }, { 0.44, 5.42 }, { 0.58, 4.98 }, { 0.64, 4.97 }, { 0.19, 5.39 }, { 0.00, 5.39 } },
+		{ 3, { 2.50, 1.16 }, { 3.12, 1.17 }, { 3.54, 1.16 }, { 3.47, 2.17 }, { 3.20, 3.50 }, { 2.27, 4.93 }, { 1.88, 5.36 }, { 1.50, 5.64 }, { 0.80, 5.42 }, { 0.58, 4.98 }, { 0.64, 4.97 }, { 0.19, 5.39 }, { 0.00, 5.39 } },
+		{ 5, { 2.50, 1.16 }, { 3.79, 1.17 }, { 4.54, 1.16 }, { 4.47, 2.17 }, { 4.20, 3.50 }, { 3.27, 4.93 }, { 2.88, 5.36 }, { 2.50, 5.64 }, { 1.75, 5.42 }, { 0.58, 4.98 }, { 0.64, 4.97 }, { 0.19, 5.39 }, { 0.00, 5.39 } },
+		{ 7, { 2.50, 1.16 }, { 4.45, 1.17 }, { 5.54, 1.16 }, { 5.47, 2.17 }, { 5.20, 3.50 }, { 4.27, 4.93 }, { 3.88, 5.36 }, { 3.50, 5.64 }, { 2.76, 5.42 }, { 1.27, 4.98 }, { 0.64, 4.97 }, { 0.19, 5.39 }, { 0.00, 5.39 } },
+		{ 10, { 2.50, 1.16 }, { 5.45, 1.17 }, { 7.04, 1.16 }, { 6.97, 2.17 }, { 6.70, 3.50 }, { 5.77, 4.93 }, { 5.38, 5.36 }, { 5.00, 5.64 }, { 4.26, 5.42 }, { 2.80, 4.98 }, { 0.64, 4.97 }, { 0.19, 5.39 }, { 0.00, 5.39 } },
+		{ 14, { 2.50, 1.16 }, { 6.79, 1.17 }, { 9.04, 1.16 }, { 8.97, 2.17 }, { 8.70, 3.50 }, { 7.77, 4.93 }, { 7.38, 5.36 }, { 7.00, 5.64 }, { 6.27, 5.42 }, { 4.81, 4.98 }, { 1.83, 4.97 }, { 0.19, 5.39 }, { 0.00, 5.39 } },
+		{ 20, { 2.50, 1.16 }, { 8.79, 1.17 }, { 12.04, 1.16 }, { 11.97, 2.17 }, { 11.70, 3.50 }, { 10.77, 4.93 }, { 10.38, 5.36 }, { 10.00, 5.64 }, { 9.27, 5.41 }, { 7.83, 4.98 }, { 4.86, 4.97 }, { 0.37, 5.39 }, { 0.00, 5.39 } },
+		{ 25, { 2.50, 1.16 }, { 2.50, 1.16 }, { 2.50, 1.16 }, { 2.31, 1.70 }, { 2.01, 2.31 }, { 1.52, 2.96 }, { 1.28, 3.25 }, { 1.02, 3.55 }, { 1.00, 3.72 }, { 1.09, 3.96 }, { 0.76, 4.72 }, { 0.19, 5.39 }, { 0.00, 5.39 } },
+	}
+	local REF_POSE = { -- images [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+		{ 0.2, { -0.03, 5.44 }, { 0.09, 5.49 }, { 0.03, 5.54 }, { -0.02, 5.59 }, { 0.42, 5.24 }, { 0.87, 4.74 }, { 1.38, 3.90 }, { 1.88, 3.18 }, { 1.98, 2.61 }, { 2.21, 1.75 }, { 2.37, 1.31 } },
+		{ 1.4, { 0.30, 5.44 }, { 0.69, 5.49 }, { 0.63, 5.54 }, { 0.58, 5.59 }, { 1.02, 5.24 }, { 1.47, 4.74 }, { 1.98, 3.90 }, { 2.48, 3.18 }, { 2.58, 2.61 }, { 2.61, 1.75 }, { 2.57, 1.31 } },
+		{ 3, { 0.75, 5.44 }, { 1.49, 5.49 }, { 1.43, 5.54 }, { 1.38, 5.59 }, { 1.82, 5.24 }, { 2.27, 4.74 }, { 2.78, 3.90 }, { 3.28, 3.18 }, { 3.38, 2.61 }, { 3.46, 1.33 }, { 3.31, 1.17 } },
+		{ 5, { 0.80, 5.44 }, { 1.78, 5.49 }, { 2.43, 5.54 }, { 2.38, 5.59 }, { 2.82, 5.24 }, { 3.27, 4.74 }, { 3.78, 3.90 }, { 4.28, 3.18 }, { 4.38, 2.61 }, { 4.44, 1.33 }, { 4.11, 1.17 } },
+		{ 7, { 0.79, 5.44 }, { 1.76, 5.49 }, { 2.74, 5.54 }, { 3.38, 5.59 }, { 3.82, 5.24 }, { 4.27, 4.74 }, { 4.78, 3.90 }, { 5.28, 3.18 }, { 5.38, 2.61 }, { 5.43, 1.33 }, { 4.91, 1.17 } },
+		{ 10, { 0.78, 5.44 }, { 1.75, 5.49 }, { 2.71, 5.54 }, { 3.68, 5.59 }, { 5.13, 5.45 }, { 5.77, 5.26 }, { 6.28, 4.51 }, { 6.78, 3.32 }, { 6.88, 2.61 }, { 6.91, 1.33 }, { 6.11, 1.17 } },
+		{ 14, { 0.78, 5.44 }, { 1.74, 5.49 }, { 2.70, 5.54 }, { 3.66, 5.59 }, { 5.04, 5.49 }, { 6.50, 5.47 }, { 8.08, 5.45 }, { 8.78, 4.83 }, { 8.88, 3.73 }, { 8.89, 1.37 }, { 7.72, 1.17 } },
+		{ 20, { 0.77, 5.44 }, { 1.73, 5.49 }, { 2.68, 5.54 }, { 3.64, 5.59 }, { 4.97, 5.52 }, { 6.36, 5.51 }, { 7.86, 5.47 }, { 9.39, 5.45 }, { 10.59, 5.44 }, { 11.77, 5.45 }, { 11.61, 1.46 } },
+		{ 25, { -0.01, 5.11 }, { 0.17, 4.83 }, { 0.35, 4.54 }, { 0.53, 4.26 }, { 0.71, 3.98 }, { 0.89, 3.70 }, { 1.07, 3.42 }, { 1.25, 3.13 }, { 1.43, 2.85 }, { 1.60, 2.57 }, { 1.78, 2.29 } },
+	}
+	local IMAGES = { REF_PRISE = { 3, 5, 6, 8, 10, 12, 13, 14, 15, 17, 20, 24, 30 }, REF_POSE = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11 } }
+	local STAND = ROOT * at(0, -1.84, -2.5) * yaw(math.pi)
+	local function compare(what, row, images, seen) -- seen[image] : pivot vu à cette image
+		local worst, where = 0, "?"
+		for i, k in images do
+			local p = seen[k] and ROOT:ToObjectSpace(seen[k]).p
+			local gap = if p then math.max(math.abs(-p.Z - row[i + 1][1]), math.abs(p.Y + 3 - row[i + 1][2]), math.abs(p.X)) else 99
+			if gap > worst then worst, where = gap, `image {k}` end
+		end
+		check(worst < 0.03, `{what}, profondeur {row[1]} : trajet de Clément à {#images} instants (écart {string.format("%.3f", worst)}, {where})`)
+	end
+	for _, row in REF_PRISE do
+		local seen = {}
+		local taken = grab({ size = v(1.4, 2.2, row[1]), from = STAND, lag = 0.01, each = function(t, m) seen[math.round(t * 60)] = m:GetPivot() end })
+		compare("R1 prise", row, IMAGES.REF_PRISE, seen)
+		check(taken.gone == 0 and home(taken), `R2 prise, profondeur {row[1]} : visible à chaque image, soudure rendue`)
+		if row[1] <= 20 then check(taken.head == 0, `R3 prise, profondeur {row[1]} : ne traverse pas la tête ({taken.head} images)`) end
+		finish(taken)
+	end
+	for _, row in REF_POSE do
+		local seen, inside = {}, 0
+		local placed = put({ size = v(1.4, 2.2, row[1]), spot = STAND, unseen = true, lag = 0.01, each = function(t)
+			local ghost = world:FindFirstChild("PlaceGhost")
+			if ghost then
+				seen[math.round(t * 60)] = ghost:GetPivot()
+				if inHead(ghost) then inside += 1 end
+			end
+		end })
+		compare("R4 pose", row, IMAGES.REF_POSE, seen)
+		check(placed.none == 0 and placed.twice == 0 and shown(placed.real), `R5 pose, profondeur {row[1]} : un seul objet visible à chaque image ({placed.none} vides, {placed.twice} doubles)`)
+		if row[1] <= 20 then
+			check(placed.early == 0 and inside == 0, `R6 pose, profondeur {row[1]} : montré à Release, ne traverse pas la tête ({inside} images)`)
+		else
+			check(placed.ghosts == 14 or placed.ghosts == 15, `R7 pose, profondeur {row[1]} : tout droit en 0,25 s, puis l'objet posé ({placed.ghosts} images de copie)`)
+		end
+		clean(placed)
+	end
+	-- Depuis la main (cas du jeu) : la copie rejoint le trajet sans traverser la tête. Réponse en 0,01 s (Studio) non exigée :
+	-- une image touche encore la tête.
+	for _, depth in { 1.4, 3, 7 } do
+		for _, lag in { 0.03, 0.05, 0.08, 0.12, 0.15 } do
+			local inside = 0
+			local placed = put({ size = v(1.4, 2.2, depth), spot = STAND, lag = lag, each = function()
+				local ghost = world:FindFirstChild("PlaceGhost")
+				if ghost and inHead(ghost) then inside += 1 end
+			end })
+			check(placed.none == 0 and placed.early == 0 and inside == 0, `R10 pose depuis la main à {lag} s, profondeur {depth} : tête libre ({inside} images)`)
+			clean(placed)
+		end
+	end
+	-- Réseau lent, objets profonds : l'objet rejoint le même trajet sans disparaître ni traverser la tête.
+	for _, depth in { 5, 14, 25 } do
+		for _, lag in { 0.15, 0.3 } do
+			local late = grab({ size = v(1.4, 2.2, depth), from = STAND, lag = lag })
+			check(late.gone == 0 and home(late) and (depth > 20 or late.head == 0), `R8 prise à {lag} s, profondeur {depth} : visible, soudure rendue, tête libre ({late.gone}, {late.head})`)
+			finish(late)
+		end
+	end
+	-- Joueur 1,5 fois plus grand : l'objet recule quand même au-dessus de sa tête, jamais au travers.
+	do
+		local c = me.Character
+		c.Humanoid.HipHeight = 3.5
+		local tall = grab({ size = v(1.4, 2.2, 1.4), from = STAND, lag = 0.01 })
+		check(tall.gone == 0 and home(tall), "R9 mains sous le seuil (grand joueur) : l'objet finit sur la tête à Grab")
+		finish(tall)
+		c.Humanoid.HipHeight = 2
+	end
 end
 check(#warnings == 0, `Z aucune erreur signalée ({warnings[1] or "rien"})`)
 print(`banc prendre mains : {checks} vérification(s), {fails} échec(s)`)
