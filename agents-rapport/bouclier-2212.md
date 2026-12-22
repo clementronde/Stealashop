@@ -25,7 +25,7 @@ Base de la phase 2 : 5f27496f. Statut : `Codé`, `Vérifié auto` ; ni joué ni 
 ## Écarts au plan de la phase 1
 
 - **`ShopGlassExit` et `ShopGlassExitController` ne changent pas.** Le plan faisait éjecter les intrus comme sous le verrou. Or la vitre se traverse déjà de l'intérieur vers dehors, sans retour, porte intacte : sous bouclier seul, l'intrus sort à pied, sans être téléporté. Verrou en plus : ce sont ses règles (piège de 15 s, puis vitres ouvertes). `ShopGlassExitThrough` coupé : l'éjection d'avant.
-- **Achat avec le bouclier coupé** : le reçu reste chez Roblox, qui le rappelle, comme Lock 10 min. Rien n'est noté ni perdu.
+- **Vente ou bouclier coupés, achat déjà payé** : toujours livré, une fois. `Ready` ne décide que de la carte et de la fenêtre d'achat. Bouclier coupé : le temps est écrit, sans effet ni message, et il court quand même (heures réelles). Boutique Robux entière coupée (`RobuxShop`) : le reçu attend chez Roblox, comme pour les autres produits.
 - **« Ses amis entrent comme avant »** : je n'ai trouvé aucune règle d'entrée pour les amis dans le code (ils ne comptent que pour des bonus). Un ami est donc traité comme tout visiteur, avec ou sans bouclier.
 
 ## Façons d'ouvrir ou de vider une boutique
@@ -43,11 +43,11 @@ Base de la phase 2 : 5f27496f. Statut : `Codé`, `Vérifié auto` ; ni joué ni 
 
 ## Preuves
 
-- `bouclierbase` (vrais `BaseShieldService`, `PvPService`, `WindowService`, `PlotService`, `CarryService`, et pour les passes `vol` : `LockTrapService`, `GlassThrowService`, `SkillTreeService`, `RevengeService`, `ShopGlassExitController`). Bouchons : profil, tuto, objets au sol, bot. Passes `on`, `off`, `dev`, `prod`, `vol`, `vol-revenge` (Revenge allumé), `vol-off` ; 17 mutants.
-- `bouclierachat` (vrais `MonetizationService`, `DataService`, `BaseShieldService`, `Config`) : reçu rejoué ; deux achats de suite, puis en même temps ; erreur avant l'écriture (dette, donnée une fois) et après (aucune dette) ; départ avant la confirmation ; serveur perdu ; autre serveur ; bouclier coupé puis rallumé ; Id 0, vente coupée, bouclier coupé, dépôt tel quel. 9 mutants. Bouchons : porte, vol.
-- `prodreset` : temps payé gardé par le RESET (deux chemins), pas doublé par RESTORE ; 3 mutants de plus.
+- `bouclierbase` (vrais `BaseShieldService`, `PvPService`, `WindowService`, `PlotService`, `CarryService`, et pour les passes `vol` : `LockTrapService`, `GlassThrowService`, `SkillTreeService`, `RevengeService`, `ShopGlassExitController`). Bouchons : profil, tuto, objets au sol, bot. Passes `on`, `off`, `dev`, `prod`, `vol`, `vol-revenge` (Revenge allumé), `vol-achat`, `vol-off` ; 28 mutants.
+- `bouclierachat` (vrais `MonetizationService`, `DataService`, `BaseShieldService`, `Config`) : reçu rejoué ; deux achats de suite, puis en même temps ; erreur avant l'écriture (dette, donnée une fois) et après (aucune dette) ; départ avant la confirmation ; serveur perdu ; autre serveur ; bouclier coupé puis rallumé ; vente coupée ou bouclier coupé (reçu et dette livrés une fois) ; Id 0 ; dépôt tel quel. 11 mutants. Bouchons : porte, vol.
+- `prodreset` : temps payé gardé par le RESET (deux chemins), pas doublé par RESTORE ; marque de l'essai et palier gardés ; 9 mutants de plus.
 
-Lancement du commit 96fea879 (lanceur, 34 bancs, deux à la fois) :
+Premier lancement, commit 96fea879, avant les corrections (lanceur, 34 bancs, deux à la fois) :
 
 - verts : `bouclierbase` 212 vérifications, `bouclierachat` 137, `prodreset`, `prodresetcoupe`, `pvp2112`, `refusedhit`, `verroupiege`, `wanted2212`, `vitreferme`, `vitresortie`, `l823`, `l824`, `trouexpulsion`, `lockchase`, `robrules`, `a442`, `achats1312`, `achatsdecisions`, `boutique1412`, `robuxweek`, `robuxcrate`, `offres984`, `l911`, les quatre `pc1712achats…` ; `cadeau` (988) au second lancement, délai porté à 1800 s ;
 - rouges, rejoués sur 5f27496f avec exactement les mêmes échecs : `lockfor` 1, `l440` 2, `longlock` 59, `catalogue950` 3, `volsave` 6 ;
@@ -58,7 +58,38 @@ Typecheck 5f27496f / phase 2 : ancien solveur 28 / 28, nouveau 1 / 1, require in
 
 Non prouvé : deux vrais serveurs (simulés par un départ puis un retour avec le profil sauvegardé) ; la physique réelle de la vitre et des portes (faux Roblox) ; un vrai achat Roblox (aucun produit créé).
 
-Limite connue : l'essai offert (`BaseShieldTrial`) n'est pas gardé par un RESET. Un joueur remis à zéro par un admin peut donc recevoir un nouvel essai de 10 min.
+## Corrections de la relecture (22/12)
+
+1. RESET (deux chemins) et RESTORE gardent la marque de l'essai offert. `/shield reset` reste le moyen de le rejouer.
+2. Celui qui a cassé la porte **avant** de recevoir son bouclier le perd s'il prend un objet dans cette boutique (présentoir ou sol, porte refaite avec lui dedans comprise). Sa première prise est refusée avec « Stealing here will end YOUR shield! Grab again to do it. » (texte V0), la suivante compte. Vaut pour l'essai comme pour l'achat : le profil ne garde qu'une date, il ne les distingue pas. La mémoire du casseur dure ce braquage (UserId, donc une reconnexion ne l'efface pas) ; une nouvelle casse la remplace. Porte cassée par un autre, ou objet pris avant le bouclier : gardé.
+3. Achat payé livré vente coupée : voir « Écarts ».
+4. Délai de fin annulé au départ, à la chute et à chaque prolongation : un seul par bouclier.
+5. Premier coup retenu : pas d'impact chez le client (`RefusedHit`, raison « ShieldWarning », attributs du joueur).
+6. Bout en bout : reçu traité par le vrai `MonetizationService` pendant son propre braquage, avec les vraies portes (passe `vol-achat`).
+
+## Palier du bouclier (Clément, 22/12) : couleur du dôme
+
+Attribut `BaseShieldTier` sur la parcelle : 1 (1 h et essai), 2 (24 h), 3 (72 h). Le plus grand palier reçu depuis que le bouclier dure ; il ne redescend pas et disparaît avec lui. Posé juste avant `BaseShieldUntil`, donc déjà bon quand le dôme s'allume. Au profil : `BaseShieldTier`, facultatif, absent = 1, écrit et effacé avec la fin, gardé par RESET et RESTORE. Le palier vient de la durée exacte de l'offre (`Config/BaseShield.Offers`) : `/shield 86400` et `/shield 259200` montrent donc les paliers 2 et 3, toute autre durée le palier 1. Aucun visuel posé par le code.
+
+Lignes à coller dans `Contract/Attributes.Read`, partie « Posé par le code, lu par le client » (fichier pas touché) :
+
+```lua
+		{ Name = "BaseShieldUntil", On = "parcelle PlayerPlot sous bouclier de base (et Player de son propriétaire) : heure serveur de fin (Workspace:GetServerTimeNow()) ; absent = pas de bouclier (L-981)", By = "BaseShieldService, PvPService, PvPController, RefusedHit, dôme de Clément" },
+		{ Name = "BaseShieldTier", On = "parcelle PlayerPlot sous bouclier de base : 1 (1 h, essai offert), 2 (24 h) ou 3 (72 h), couleur du dôme ; absent = pas de bouclier (L-981)", By = "BaseShieldService, dôme de Clément" },
+```
+
+Notés, pas traités (demande du chef) : l'ancien chemin du RESET efface `PendingGrants` (défaut antérieur) ; la sauvegarde du bouclier ne passe pas par la file `VictimFirst` du vol.
+
+Bancs après les corrections (lanceur) :
+
+- commit 9c98b1d8 (`src` du rendu) : `bouclierbase` 284 vérifications et `bouclierachat` 149, 0 échec, « Validation : OUI ». Ces deux bancs sont longs (environ 12 min machine chargée) : les lancer avec `F104_DELAI=2400` ;
+- commit 3c9c243f, même `src` : `prodreset` 211 vérifications, `prodresetcoupe`, `pvp2112`, `refusedhit`, `offres984` verts ;
+- commit f399734f, avant l'attribut de palier : `verroupiege`, `wanted2212`, `vitresortie`, `l823`, `robrules`, `lockchase`, `trouexpulsion`, `achats1312`, `achatsdecisions`, `l911`, `robuxcrate` verts ; `l440` (2) et `volsave` (6) rouges, mêmes échecs que sur 5f27496f ;
+- `revenge2212`, lancé à la main sur f399734f : 212 vérifications, 0 échec.
+
+Pas rejoués depuis les corrections : `lockfor`, `longlock`, `catalogue950` (rouges anciens), `cadeau`, `cadeaumut`, `boutique1412`, `robuxweek`, `vitreferme`, `l824`, `a442`, `pc1712achats…`.
+
+Typecheck `integration-2212` (c3fe0518) / rendu : ancien solveur 28 / 28, nouveau 1 / 1, aucune différence. Fusion avec la tête actuelle d'`integration-2212` : sans conflit (essai à blanc).
 
 ## Risque pour le joueur
 
