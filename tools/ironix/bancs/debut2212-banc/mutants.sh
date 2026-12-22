@@ -15,6 +15,9 @@ double tuto
 attente tuto
 bloque tuto
 heure sol
+index valeurs
+promesse tuto
+volable tuto
 L
 echo "banc debut2212 (mutants) : $c vérification(s), $f échec(s)"
 exit $((f > 0))

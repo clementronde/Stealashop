@@ -140,7 +140,11 @@ function AuraMerge.AuraCash(cosmeticId: string): number?
 	if def == nil or def.Kind ~= "Aura" then
 		return nil
 	end
-	return def.Price
+	-- 22/12 (Features.EarlyPrices) : le prix du début baisse, pas la récompense (Economy.AuraRewardCash).
+	local ok, kept = pcall(function(): any
+		return (require :: any)(script.Parent:FindFirstChild("Economy")).AuraRewardCash[def.Id]
+	end)
+	return if ok and type(kept) == "number" then kept else def.Price
 end
 
 function AuraMerge.OnChanged(fn: () -> ()): () -> ()

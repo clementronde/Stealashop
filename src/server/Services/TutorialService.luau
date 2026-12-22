@@ -246,7 +246,7 @@
 -- Cadeau tôt (L-977, Cantin 22/12 ; Features.TutorialGiftEarly, Config/Tutorial.V5.Gift.Early). Éteint : le cadeau à la fin,
 -- exactement. Allumé, avec le v5 : donné au premier encaissement (étape 6 ou plus : le premier vol est fini), le reste du tuto
 -- et le second vol guidé suivent sans l'attendre ; message TutorialGift V5.GiftTime s à ce moment (la nuit dans le couloir
--- passe avant), plus de message à la fin ; posé tout seul au sol de sa boutique dès qu'il y est (UnboxService.PlaceLocked) ;
+-- passe avant), plus de message à la fin ; posé tout seul au sol de sa boutique dès qu'il y est (UnboxService.PlaceLocked), tant qu'on ne peut pas le voler ;
 -- tant qu'il est verrouillé, aucune consigne ne le vise. Inventaire plein : retenté toutes les GIFT_RETRY s, puis à la fin et à
 -- la reprise comme avant. Toujours une fois par profil (Gifts.EndGift) : un ancien Galaxy Projector reste tel quel, sans second don.
 -- Mesures (agent B, server/Services/TutorialTelemetry, chargé s'il est là : sinon rien) : Action ControlTaken, HitTried,
@@ -1816,8 +1816,19 @@ local function placeEndGift(player: Player, uid: string)
 	if entry == nil or entry.Spot ~= nil or not lockedGift(entry) then
 		return
 	end
+	-- Au sol, un objet sous antivol se vole : jamais posé sans son geste dans une boutique que rien ne protège.
+	local tutorial = (data :: any).Tutorial
+	local inTutorial = type(tutorial) == "table" and tutorial.Done ~= true
+	local safe, protected = pcall(function(): boolean
+		return (require :: any)(script.Parent:FindFirstChild("PvPService")).IsBeginnerProtected(player)
+	end)
+	if not inTutorial and not (safe and protected == true) then
+		return
+	end
 	local ok, placed = pcall(UnboxService.PlaceLocked, player, uid)
-	if not (ok and placed == true) then
+	if ok and placed == true then
+		giftFunnel(player, "Placed")
+	else
 		task.delay(GIFT_RETRY, placeEndGift, player, uid)
 	end
 end
@@ -1870,7 +1881,7 @@ local function giveEndGift(player: Player, data: Data): boolean
 	giftFunnel(player, "Given")
 	watchGiftUnlock(player, data)
 	if spec.Early then
-		task.delay(0, placeEndGift, player, uid) -- pas ici : la pose relance evaluate (onItemPlaced)
+		task.delay(0, placeEndGift, player, uid)
 	end
 	return true
 end
@@ -2759,7 +2770,7 @@ local function installHooks()
 		end
 		-- L-905 (8) : l'objet offert à la fin garde son heure promise (UnlockAt du don) : la pose au sol prend la plus tôt des
 		-- deux heures (UnboxService), donc l'attente rendue ici couvre au moins le temps qui reste. Profil sans ce don : rien.
-		if itemId == Tutorial.V5.Gift.ItemId then
+		if Tutorial.V5.Gift.Promised[itemId] then
 			local data = DataService.Get(player)
 			if data and gifted(data, GIFT_END) then
 				local now = serverNow()

@@ -12,9 +12,6 @@ FakeUnbox.PlaceLocked = function(player, uid)
 		return false
 	end
 	entry.Spot = { X = 9, Y = 0, Z = 0 }
-	for _, listener in table.clone(ITEM_PLACED) do
-		taskLib.spawn(listener, player, uid, entry.Id)
-	end
 	return true
 end
 local function gifts(data)
@@ -162,12 +159,16 @@ if ON then
 		end, 10)
 		step(5)
 		check(gifts(data) == 0 and data.Items.g ~= nil and data.Items.g.AntiTheft == true, "E1 ancien Galaxy Projector verrouillé : gardé, pas de second don")
+		local reste = FakeUnbox.GetAntiTheftDelay(p, "Z3_ProjecteurGalaxie")
+		check(reste >= 590 and reste <= 600, `E1b posé à la main, il garde son heure promise (environ 595 s, vu {reste})`)
 		local q, dq = ready("Fay", 1006, function(d)
 			d.Tutorial.Done = true
 			d.Tutorial.Gifts = { EndGiftPending = true }
 		end, 10)
 		step(3)
 		check(gifts(dq) == 1 and dq.Tutorial.Gifts.EndGiftPending == nil, "E2 parti pendant le second vol avant la mise à jour : le cadeau à la reprise")
+		local _, cadeau = gifts(dq)
+		check(cadeau and cadeau.Spot == nil and cadeau.AntiTheft == true, "E2b tuto fini, boutique sans protection : jamais posé tout seul (il serait volable)")
 		local r, dr = ready("Gus", 1007, function(d) d.Tutorial.Done = true end, 10)
 		step(3)
 		check(gifts(dr) == 0, "E3 tuto déjà fini sans cadeau attendu : rien, comme avant")

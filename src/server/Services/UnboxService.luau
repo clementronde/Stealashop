@@ -1729,7 +1729,8 @@ end
 -- L-977 (Cantin, 22/12 ; TutorialService, cadeau de fin de tuto) : pose tout seul au sol de SA boutique un objet sous antivol
 -- de l'inventaire, à une place choisie par le serveur (autoFloor), avec son heure promise (UnlockAt gardée, jamais
 -- raccourcie) : le compte à rebours BB_AntiTheft se voit au-dessus. false sans rien changer ni dire : hors de sa boutique,
--- sol plein (MaxPlacedBoxes), pose automatique coupée, objet déjà posé ou sans heure. Sans yield.
+-- sol plein (MaxPlacedBoxes), pose automatique coupée, objet déjà posé ou sans heure. OnItemPlaced n'est pas émis : ce n'est
+-- pas un geste du joueur (ni mesure du tuto, ni crédit Open Now payé dépensé). Sans yield.
 function UnboxService.PlaceLocked(player: Player, itemUid: string): boolean
 	local data, session = DataService.Get(player), sessions[player]
 	if data == nil or session == nil or not ownsPlot(player, session.plot) or not autoFloorOn() then
@@ -1751,7 +1752,6 @@ function UnboxService.PlaceLocked(player: Player, itemUid: string): boolean
 	showItem(player, session, itemUid, entry)
 	refreshInventory(player)
 	log(`{player.Name} : objet {entry.Id} posé tout seul au sol ({itemUid})`)
-	emitItem(itemPlacedListeners, player, itemUid, entry.Id)
 	return true
 end
 

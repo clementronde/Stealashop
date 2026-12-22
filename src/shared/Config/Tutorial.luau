@@ -854,6 +854,7 @@ local Tutorial = {
 			ItemId = if GIFT_EARLY then "Z3_Hoverboard" else "Z3_ProjecteurGalaxie",
 			LockSeconds = if GIFT_EARLY then 180 else 900,
 			Early = GIFT_EARLY,
+			Promised = { Z3_Hoverboard = true, Z3_ProjecteurGalaxie = true } :: { [string]: boolean }, -- 22/12 : les deux cadeaux donnés jusqu'ici gardent leur heure promise à la pose
 		},
 	},
 

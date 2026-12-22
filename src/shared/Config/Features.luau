@@ -5063,7 +5063,7 @@ local Features = {
 	CarryInHandsDev = true,
 	-- L-977 point 1 (Cantin, 22/12) : cadeau de fin de tuto donné dès le premier vol fini (premier encaissement), sans attendre le
 	-- second vol ni ses 300 s ; Hoverboard au lieu du Galaxy Projector, antivol de 180 s au lieu de 900, posé tout seul au
-	-- sol de sa boutique avec le compte à rebours de l'antivol (Config/Tutorial.V5.Gift, TutorialService, UnboxService.PlaceGift).
+	-- sol de sa boutique avec le compte à rebours de l'antivol (Config/Tutorial.V5.Gift, TutorialService, UnboxService.PlaceLocked).
 	-- Avec le tuto v5. Lu au chargement : pris au prochain serveur. false = le cadeau d'avant, à la fin, exactement.
 	TutorialGiftEarly = true,
 	TutorialGiftEarlyDev = true,

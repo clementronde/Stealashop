@@ -40,6 +40,9 @@ if [ -n "${MUTATION:-}" ]; then
 		attente) f=server/Services/TutorialService.luau; a='session.step >= STEP_TRAIN and not gifted'; b='session.step >= STEP_SHIELD and not gifted' ;;
 		bloque) f=server/Services/TutorialService.luau; a='== placed and not lockedGift(entry) then'; b='== placed then' ;;
 		heure) f=server/Services/UnboxService.luau; a=$'\tentry.Spot = spotFrom(session.plot, floor :: Vector3)\n'; b=$'\tentry.UnlockAt = serverNow() + 20\n\tentry.Spot = spotFrom(session.plot, floor :: Vector3)\n' ;;
+		index) f=shared/Config/AuraMerge.luau; a='type(kept) == "number" then kept'; b='false then kept' ;;
+		promesse) f=server/Services/TutorialService.luau; a='if Tutorial.V5.Gift.Promised[itemId] then'; b='if itemId == Tutorial.V5.Gift.ItemId then' ;;
+		volable) f=server/Services/TutorialService.luau; a='if not inTutorial and not (safe and protected == true) then'; b='if false then' ;;
 		*) rate "mutation inconnue $MUTATION" ;;
 	esac
 	A="$a" R="$b" perl -0pi -e 's/\r//g; my $n = () = /\Q$ENV{A}\E/g; die "motif trouvé $n fois\n" unless $n == ($ENV{MUTATION} eq "double" ? 1 : 1); s/\Q$ENV{A}\E/$ENV{R}/' "$SRC/$f" || rate "mutation $MUTATION non appliquée"

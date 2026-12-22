@@ -77,6 +77,7 @@ local function world(gameId, subs)
 		Economy = req(shared.Config.Economy),
 		Tools = req(shared.Config.Tools),
 		AuraMerge = req(shared.Config.AuraMerge),
+		Index = req(shared.Config.Index),
 		Chase = req(shared.Config.Chase),
 		AdvicePanel = req(shared.AdvicePanel),
 		Weight = req(shared.Config.Weight),
@@ -128,6 +129,7 @@ for _, cas in ON do
 	eq(T.ToolPrices.Shovel, 4700000, tag .. " Shovel")
 	eq(T.CosmeticPrices.Fire, 400000, tag .. " Fire")
 	eq(T.CosmeticPrices.Flame, 400000, tag .. " Flame")
+	eq(W.Index.ZoneRewardCash(2), 1100000, tag .. " : récompense de l'Index de la zone 2 pas baissée")
 	liste(T.SkillPrices.GlassThickness, { 1000, 15000, 7700000 }, tag .. " GlassThickness")
 	liste(T.SkillPrices.GlassRegen, { 1500, 60000, 11000000 }, tag .. " GlassRegen")
 	liste(T.SkillPrices.BoxLuck, { 5000, 250000, 940000000 }, tag .. " BoxLuck")
@@ -171,6 +173,7 @@ for _, cas in AVANT do
 	eq(T.Floor2Costs[1], 6200000, tag .. " étage 1")
 	eq(T.ToolPrices.Crowbar, 1900000, tag .. " Crowbar")
 	eq(T.CosmeticPrices.Fire, 1100000, tag .. " Fire")
+	eq(W.Index.ZoneRewardCash(2), 1100000, tag .. " : récompense de l'Index de la zone 2")
 	liste(T.SkillPrices.GlassThickness, { 2600, 140000 }, tag .. " GlassThickness")
 	liste(T.SkillPrices.GlassRegen, { 3500, 1100000 }, tag .. " GlassRegen")
 	liste(T.SkillPrices.BoxLuck, { 22000, 4600000 }, tag .. " BoxLuck")
