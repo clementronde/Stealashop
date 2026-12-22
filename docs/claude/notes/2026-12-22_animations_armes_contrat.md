@@ -154,3 +154,56 @@ Objets dans `ReplicatedStorage/Assets/Animations/Player`, sans le préfixe `Play
 | `ToolIdle_TikiClub_Full` | 102815358612975 |
 | `ToolIdle_Wrench` | 124650442109046 |
 | `ToolIdle_Wrench_Full` | 104005269527012 |
+
+## Pioche et rame : noms à ajouter au contrat (texte pour la liaison, sans numéro)
+
+**Validées par Clément le 22/12 sur film du LAB.** 16 animations : 15 noms neufs, plus `ToolIdle_ShipOar` (même nom, nouvel ID). Mêmes règles que le premier lot d'armes : `_Full` = corps entier, à l'arrêt ; sans `_Full` = haut du corps, quand le joueur bouge.
+
+### 1. `Contract/Animations.luau`, liste du joueur
+```lua
+	{ Name = "ToolIdle_Pickaxe", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_Pickaxe_Full", Loop = true, Priority = "Action" },
+	{ Name = "ToolIdle_ShipOar_Full", Loop = true, Priority = "Action" },
+	{ Name = "Hit_Pickaxe_Dig", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Pickaxe_Side", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Pickaxe_Rip", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Pickaxe_Dig_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Pickaxe_Side_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Pickaxe_Rip_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Oar_Row", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Oar_Slap", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Oar_Push", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Oar_Row_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Oar_Slap_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Oar_Push_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+```
+Marqueurs : `Impact` sur les 12 coups, et `SwingStart` (début du voile) juste avant.
+
+### 2. `Config/Tools`
+- `Pickaxe` : `Idle = "Pickaxe"`, `HitAnimations = { "Hit_Pickaxe_Dig", "Hit_Pickaxe_Side", "Hit_Pickaxe_Rip" }`.
+- `ShipOar` : `Idle` inchangé (`ShipOar`), `HitAnimations = { "Hit_Oar_Row", "Hit_Oar_Slap", "Hit_Oar_Push" }`.
+- Même durée et même instant d'`Impact` que les `Hit_Sledge_*` qu'elles jouent aujourd'hui.
+
+### 3. Les ID
+Ils viendront au registre après la publication par Clément. Rien n'est posé avant.
+
+### ID de la pioche et de la rame
+
+| Nom | ID |
+| --- | --- |
+| `Hit_Oar_Push` | 78642886221123 |
+| `Hit_Oar_Push_Full` | 91530271923181 |
+| `Hit_Oar_Row` | 127119822648826 |
+| `Hit_Oar_Row_Full` | 136803804250098 |
+| `Hit_Oar_Slap` | 93165261857987 |
+| `Hit_Oar_Slap_Full` | 123307317236049 |
+| `Hit_Pickaxe_Dig` | 113610532318628 |
+| `Hit_Pickaxe_Dig_Full` | 125988849817371 |
+| `Hit_Pickaxe_Rip` | 116941226308820 |
+| `Hit_Pickaxe_Rip_Full` | 107804728302951 |
+| `Hit_Pickaxe_Side` | 135054631368929 |
+| `Hit_Pickaxe_Side_Full` | 70624799472848 |
+| `ToolIdle_Pickaxe` | 108144762391141 |
+| `ToolIdle_Pickaxe_Full` | 105022694799103 |
+| `ToolIdle_ShipOar` | 107210044996038 |
+| `ToolIdle_ShipOar_Full` | 115445529106424 |
