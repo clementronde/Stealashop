@@ -107,6 +107,24 @@ local ZONE2_EASY: boolean = (function(): boolean
 	return on and ECO ~= nil and Tools.ById[ZONE2_EASY_TOOL] ~= nil
 end)()
 
+-- L-979 (Cantin, 22/12 : les sujets de Clément du 21/12, dont « 15 000 n'est pas un vrai verrou ») : le panneau de la zone 2 dit
+-- vrai et baisse (Features.Zone2Sign / Zone2SignDev, table 2 seulement, lu au chargement : pris au prochain serveur). La
+-- rampe du vigile couvre alors la zone 2 (Config/Chase.V3.Ramp, même interrupteur) : dessous, il attrape ; au panneau, une
+-- fuite propre réussit. Seuil choisi au simulateur (agents-rapport/debut-2212.md). Remplace les 15K du
+-- 17/12, qu'aucune règle n'appliquait. Coupé : les lignes d'avant.
+local ZONE2_SIGN_SPEED = 5_000
+local ZONE2_SIGN: boolean = ECO ~= nil and (function(): boolean
+	local ok, on = pcall(function(): boolean
+		local features = require(script.Parent:FindFirstChild("Features") :: any) :: any
+		if features.Zone2Sign == true then
+			return true
+		end
+		local env = require(script.Parent:FindFirstChild("GameEnv") :: any) :: any
+		return features.Zone2SignDev == true and env.IsDevLike == true
+	end)
+	return ok and on == true
+end)()
+
 -- Clément (14/12 : « Trop de pv fenetre zone 1 mettre 5 » ; Features.Zone1WindowHP5 / Zone1WindowHP5Dev, lu au chargement :
 -- pris au prochain serveur) : la vitrine de la zone 1 a ZONE1_WINDOW_HP PV au lieu des 15 de la vague 61 (5 coups aux
 -- poings, 3 à la ventouse). Zones 2 à 7 inchangées, toujours au-dessus (54 ou 272 PV en zone 2). Modules absents (bancs à
@@ -314,6 +332,9 @@ end
 -- Zone 2 facile (voir ZONE2_EASY plus haut) : la Speed du tuto, avant le calcul de la marche et du vigile.
 if ZONE2_EASY then
 	List[2].SpeedRequired = ZONE2_EASY_SPEED
+end
+if ZONE2_SIGN then
+	List[2].SpeedRequired = ZONE2_SIGN_SPEED -- L-979 (voir ZONE2_SIGN plus haut)
 end
 -- Vitrine de la zone 1 à 5 PV (voir ZONE1_HP5 plus haut).
 if ZONE1_HP5 then

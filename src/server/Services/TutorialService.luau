@@ -243,6 +243,12 @@
 --   - un objet sous antivol de l'inventaire ne fait passer à l'étape 4 que s'il est l'objet du tuto ou rangé pendant cette
 --     session (v7Stored : plus de reprise à l'étape 4 après une remise à zéro, L-932) ;
 --   - premier encaissement (étape 5) : son montant dans l'attribut Tutorial.V7.CashGainAttribute du Player (« +$X » du client).
+-- Cadeau tôt (L-977, Cantin 22/12 ; Features.TutorialGiftEarly, Config/Tutorial.V5.Gift.Early). Éteint : le cadeau à la fin,
+-- exactement. Allumé, avec le v5 : donné au premier encaissement (étape 6 ou plus : le premier vol est fini), le reste du tuto
+-- et le second vol guidé suivent sans l'attendre ; message TutorialGift V5.GiftTime s à ce moment (la nuit dans le couloir
+-- passe avant), plus de message à la fin ; posé tout seul au sol de sa boutique dès qu'il y est (UnboxService.PlaceLocked) ;
+-- tant qu'il est verrouillé, aucune consigne ne le vise. Inventaire plein : retenté toutes les GIFT_RETRY s, puis à la fin et à
+-- la reprise comme avant. Toujours une fois par profil (Gifts.EndGift) : un ancien Galaxy Projector reste tel quel, sans second don.
 -- Mesures (agent B, server/Services/TutorialTelemetry, chargé s'il est là : sinon rien) : Action ControlTaken, HitTried,
 -- HitAccepted (variante = la vitre), OwnBreak, AssistedEntry, SafeReached, Placed, Displayed, TreadmillEnter, TreadmillLeave,
 -- Collected, Bought, SecondSteal, ShopOpened (tranche 2 : remote TutorialShopOpened du client, tuto v4 seulement, étape 7,
@@ -415,6 +421,8 @@ type Session = {
 	secondDone: boolean,
 	completeUntil: number,
 	giftShown: boolean, -- L-941 (a) : message du cadeau (TutorialGift) déjà envoyé, completeUntil repoussé de V5.GiftTime s
+	giftUntil: number, -- L-977 (cadeau tôt) : message du cadeau montré jusque-là (os.clock)
+	giftRetryAt: number, -- L-977 : prochain essai du don (inventaire plein)
 	-- L-934 (tuto v7) : os.time() du début de cette session (objets rangés depuis : ceux du tuto).
 	startedTime: number,
 }
@@ -936,13 +944,22 @@ local function isAntiTheft(entry: any): boolean
 	return type(entry) == "table" and entry.AntiTheft == true
 end
 
+-- L-977 (cadeau tôt) : l'objet offert encore verrouillé ; aucune consigne ne l'attend (180 s). Éteint : jamais vrai.
+local function lockedGift(entry: any): boolean
+	return Tutorial.V5.Gift.Early
+		and isAntiTheft(entry)
+		and entry.Id == Tutorial.V5.Gift.ItemId
+		and type(entry.UnlockAt) == "number"
+		and serverNow() < entry.UnlockAt
+end
+
 -- Objet sous antivol posé au sol (`placed` = true) ou dans l'inventaire (false),
 -- l'objet du tuto (le Pot de nouilles) d'abord, sinon celui de plus petit uid : (uid, objet).
 local function findAntiTheftItem(data: Data, placed: boolean): (string?, any)
 	local foundUid: string? = nil
 	local found: any = nil
 	for uid, entry in data.Items do
-		if isAntiTheft(entry) and ((entry :: any).Spot ~= nil) == placed then
+		if isAntiTheft(entry) and ((entry :: any).Spot ~= nil) == placed and not lockedGift(entry) then
 			if entry.Id == Tutorial.GuaranteedItemId then
 				return uid, entry
 			end
@@ -1669,7 +1686,12 @@ end
 
 -- Étapes 5 et 7 : plus aucun objet (ni au sol, ni exposé, ni dans l'inventaire, ni porté).
 local function nothingLeft(player: Player, data: Data): boolean
-	return next(data.Items) == nil and npcPayload(player) == nil
+	for _, entry in data.Items do
+		if not lockedGift(entry) then
+			return false
+		end
+	end
+	return npcPayload(player) == nil
 end
 
 -- Fin du tuto (fini, passé) : plus rien pour ce joueur, tout est caché chez lui.
@@ -1739,7 +1761,9 @@ local function endByGame(session: Session, data: Data, why: string)
 			data.Tutorial.Gifts = gifts
 		end
 		local marks = gifts :: { [string]: boolean }
-		marks[GIFT_END_PENDING] = true
+		if not (Tutorial.V5.Gift.Early and gifted(data, GIFT_END)) then -- L-977 : déjà donné au premier encaissement
+			marks[GIFT_END_PENDING] = true
+		end
 		log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), second vol guidé (tuto v5)`)
 		-- L-934 (7) : tuto v7, plus de BREAK WINDOWS FASTER (3 s sans action) : le second vol dès le contrôle suivant
 		-- (Tutorial.Tick s au plus, evaluateSecond).
@@ -1780,6 +1804,21 @@ local function watchGiftUnlock(player: Player, data: Data)
 			end)
 			return
 		end
+	end
+end
+
+-- L-977 (cadeau tôt) : pose l'objet offert au sol de sa boutique dès que le joueur y est ; essais jusqu'au déverrouillage
+-- (après, ou posé par lui : plus rien à faire). Profil relu à chaque essai.
+local GIFT_RETRY = 2 -- s
+local function placeEndGift(player: Player, uid: string)
+	local data = if player.Parent ~= nil then DataService.Get(player) else nil
+	local entry = if data then (data.Items :: { [string]: any })[uid] else nil
+	if entry == nil or entry.Spot ~= nil or not lockedGift(entry) then
+		return
+	end
+	local ok, placed = pcall(UnboxService.PlaceLocked, player, uid)
+	if not (ok and placed == true) then
+		task.delay(GIFT_RETRY, placeEndGift, player, uid)
 	end
 end
 
@@ -1830,6 +1869,9 @@ local function giveEndGift(player: Player, data: Data): boolean
 	log(`{player.Name} : objet offert de fin {def.Id} ({uid}), déverrouillé dans {spec.LockSeconds} s`)
 	giftFunnel(player, "Given")
 	watchGiftUnlock(player, data)
+	if spec.Early then
+		task.delay(0, placeEndGift, player, uid) -- pas ici : la pose relance evaluate (onItemPlaced)
+	end
 	return true
 end
 
@@ -1911,7 +1953,10 @@ local function evaluateSecond(session: Session, data: Data, position: Vector3?)
 		return
 	end
 	if session.secondDone or os.clock() >= session.secondUntil then
-		giveEndGift(player, data)
+		local given = giveEndGift(player, data)
+		if Tutorial.V5.Gift.Early and not given then
+			session.giftShown = true -- L-977 : donné et annoncé au premier encaissement
+		end
 		session.completeUntil = os.clock() + Tutorial.V5.CompleteTime
 		log(`{player.Name} : tuto complet ({if session.secondDone then "second objet rapporté" else "second vol pas fait à temps"})`)
 		send(session, session.step, "TutorialComplete", nil)
@@ -2403,6 +2448,14 @@ local function evaluate(session: Session)
 		setStep(session, data, nextStep, why or "")
 	end
 
+	-- L-977 (cadeau tôt, voir l'en-tête) : premier vol fini, objet offert.
+	if Tutorial.V5.Gift.Early and v5() and session.step >= STEP_TRAIN and not gifted(data, GIFT_END) and os.clock() >= session.giftRetryAt then
+		session.giftRetryAt = os.clock() + GIFT_RETRY
+		if giveEndGift(player, data) and auditOn("TutorialGiftMessage") then
+			session.giftUntil = os.clock() + Tutorial.V5.GiftTime
+		end
+	end
+
 	-- Vague 61 (a199) : sans WaitShieldEnd, l'étape 10 finit tout de suite (pas de bot : la transition n'est pas passée à 11).
 	if session.step == STEP_SHIELD and (not Tutorial.WaitShieldEnd or session.shielded == false) then
 		if Tutorial.WaitShieldEnd and not session.shieldShown then
@@ -2464,6 +2517,9 @@ local function evaluate(session: Session)
 			end
 		end
 	end
+	if os.clock() < session.giftUntil and hint ~= "Night" then
+		hint, target, have, need = "TutorialGift", nil, nil, nil -- L-977 : le message du cadeau, V5.GiftTime s
+	end
 	send(session, session.step, hint, target, have, need)
 end
 
@@ -2505,6 +2561,8 @@ local function newSession(player: Player, step: number): Session
 		secondDone = false,
 		completeUntil = 0,
 		giftShown = false,
+		giftUntil = 0,
+		giftRetryAt = 0,
 	}
 end
 

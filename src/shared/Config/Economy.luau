@@ -50,6 +50,8 @@
 --   Economy.ProfileKey: number         la table de profil de ce serveur (1, 2 ou 3)
 --   Economy.ProfileKeyFor(features, gameId) -> number le même choix pour des interrupteurs et un GameId donnés
 --   Economy.WeightV2Key: number        3, la table 2 « poids » parmi ProfileTables
+--   Economy.WeightTierChances: { [number]: number }?   L-977 : chances (%) des paliers de Config/Weight.TiersV2 changées
+--                                      par les prix du début (par leur rang) ; nil : aucune
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
@@ -425,6 +427,40 @@ TABLE_2_WEIGHT_V2.Trails21Prices = WEIGHT_V2_PRICES.Trails21Prices
 TABLE_2_WEIGHT_V2.SkillPrices = WEIGHT_V2_PRICES.SkillPrices
 TABLE_2_WEIGHT_V2.RebirthCash = WEIGHT_V2_PRICES.RebirthCash
 
+-- L-977 point 3 (Cantin, 22/12 ; accord de Clément, L-802) : prix du début, variante 6b de l'étude du 12/12 (docs/claude/
+-- notes/2026-12-12_equilibrage-debut-v4.md, section 4 ; valeurs de etudes/variantes-2026-12-12.luau, « v6b »), par-dessus la
+-- table 2 « poids » (Features.EarlyPrices / EarlyPricesDev, lus au chargement : pris au prochain serveur). Seulement ce qui
+-- change ; dans une liste, la clé est le rang. Tout ce qui coûte plus de 10M reste. Deux revenus montent, tous les prix
+-- baissent : aucun profil n'est converti ni ne perd. ProfileTables garde la table d'avant : un ancien profil converti
+-- (Shared/EconomyProfile) reçoit exactement l'argent qu'il recevait, et achète plus avec.
+local EARLY_PRICES: { [string]: any } = {
+	Income = { Common = 3, Uncommon = 30 }, -- avant : 1 et 25
+	TreadmillCosts = { [3] = 6_000, [4] = 10_000, [5] = 30_000, [6] = 100_000, [7] = 250_000, [8] = 500_000, [9] = 1_000_000 }, -- niveaux 4 à 10
+	DisplaySlotCosts = { [3] = 6_000, [4] = 20_000 },
+	Floor2Cost = 900_000,
+	Floor2Costs = { [1] = 1_600_000 },
+	ToolPrices = { Crowbar = 600_000 }, -- kit de la zone 3 : 600K + l'aura fusionnée 400K = 1M (avant 3M)
+	CosmeticPrices = { Fire = 400_000, Flame = 400_000 },
+	SkillPrices = {
+		GlassThickness = { [1] = 1_000, [2] = 15_000 },
+		GlassRegen = { [1] = 1_500, [2] = 60_000 },
+		BoxLuck = { [1] = 5_000, [2] = 250_000 },
+		OfflineTime1 = { [1] = 10_000_000 },
+	},
+}
+-- Même variante : moins d'objets minuscules (1 à 2 kg 6 % -> 2, 2 à 5 kg 14 -> 8, 10 à 20 kg 24 -> 34 ; total inchangé).
+local EARLY_WEIGHT_TIERS: { [number]: number } = { [1] = 2, [2] = 8, [4] = 34 }
+
+-- Copie de `base` avec les valeurs de `changes` ; `base` n'est jamais modifiée. Une clé inconnue est une faute de frappe.
+local function overlay(base: any, changes: any): any
+	local copy = table.clone(base)
+	for key, value in changes do
+		assert(base[key] ~= nil, `Config/Economy : EARLY_PRICES, clé inconnue {tostring(key)}`)
+		copy[key] = if type(value) == "table" then overlay(base[key], value) else value
+	end
+	return copy
+end
+
 local TABLES: { Table } = { TABLE_1, TABLE_2 }
 
 -- a500 : Config/GameEnv chargé s'il est là (voir l'en-tête) ; sans lui, le jeu DEV seul, comme avant.
@@ -472,8 +508,14 @@ local function weightV2For(features: any, gameId: number?): boolean
 		and (features.WeightIncomeV2 == true or (features.WeightIncomeV2Dev == true and isDevGame(gameId)))
 end
 local WEIGHT_V2 = weightV2For(Features, GAME_ID)
+-- L-977 : les prix du début (EARLY_PRICES), avec la table 2 « poids » seulement ; le même choix pour des interrupteurs donnés.
+local function earlyPricesFor(features: any, gameId: number?): boolean
+	return weightV2For(features, gameId) and (features.EarlyPrices == true or (features.EarlyPricesDev == true and isDevGame(gameId)))
+end
+local EARLY = earlyPricesFor(Features, GAME_ID)
+local ACTIVE_WEIGHT_V2: Table = if EARLY then overlay(TABLE_2_WEIGHT_V2, EARLY_PRICES) else TABLE_2_WEIGHT_V2
 if WEIGHT_V2 then
-	TABLES[2] = TABLE_2_WEIGHT_V2
+	TABLES[2] = ACTIVE_WEIGHT_V2
 end
 
 -- 09/12 (banc des anciens profils, A9 ; décision de Cantin) : la table 2 « poids » change les prix (armes jusqu'à × 5)
@@ -506,7 +548,10 @@ local Economy = {
 	-- a513 : le poids V2 est allumé sur ce serveur (table 2 et Features.WeightIncomeV2 / WeightIncomeV2Dev) ; la table 2
 	-- remise à l'échelle (Tables[2] quand WeightIncomeV2 est vrai) ; le même choix pour des interrupteurs donnés (bancs).
 	WeightIncomeV2 = WEIGHT_V2,
-	WeightV2Table = TABLE_2_WEIGHT_V2,
+	WeightV2Table = ACTIVE_WEIGHT_V2,
+	EarlyPrices = EARLY,
+	EarlyPricesFor = earlyPricesFor,
+	WeightTierChances = (if EARLY then EARLY_WEIGHT_TIERS else nil) :: { [number]: number }?,
 	WeightV2For = weightV2For,
 	ProfileTables = PROFILE_TABLES,
 	ProfileKey = profileKeyFor(Features, GAME_ID),

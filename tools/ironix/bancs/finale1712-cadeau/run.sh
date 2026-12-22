@@ -42,6 +42,9 @@ OUT="$T/run.luau"
 	tr -d '\r' < "$H/tests.luau"
 ) > "$OUT" || { echo "$NAME : assemblage raté : 0 vérification(s), 1 échec(s)"; exit 1; }
 
+# 22/12 (L-977) : cadeau tôt coupé (TutorialGiftEarly) : ce banc garde la preuve du cadeau de la fin ; allumé : debut2212-banc.
+sed -i 's/^\tTutorialGiftEarly = true,/\tTutorialGiftEarly = false,/; s/^\tTutorialGiftEarlyDev = true,/\tTutorialGiftEarlyDev = false,/' "$OUT"
+
 # Mutants (preuve du rouge) : un motif exact, trouvé une seule fois dans le TutorialService du faux arbre.
 if [ -n "${MUTATION:-}" ]; then
 	MUTATION="$MUTATION" perl -0pi -e '

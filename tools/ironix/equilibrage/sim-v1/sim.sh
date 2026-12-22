@@ -16,6 +16,8 @@
 # d'étude jouent en PROD (Env prod), avec l'arbre, l'objet du tuto et le profil de PROFIL.
 # Étude v4 (12/12, L-810) : TUTO (tire | jeu), TUTO_ID (ItemId), TUTO_KG (kg), GUIDE (true : joueur guidé par l'objectif de
 # la zone 2) ; variantes v6a, v6b, v6c. Note : docs/claude/notes/2026-12-12_equilibrage-debut-v4.md.
+# Étude du 22/12 (L-977, L-979) : CADEAU_FIN (ItemId du cadeau de fin de tuto) exposé CADEAU_FIN_S s (200) après l'objet du
+# tuto ; SEUIL_Z2 (Speed du panneau de la zone 2, 0 = celle du jeu).
 # Il ne modifie rien : il assemble les vraies sources (src/shared/Config/*, ItemWeight, OpenLuck, EconomyProfile,
 # Format), le chargeur commun et les fichiers de ce dossier en un Luau temporaire, et l'exécute avec le luau de rokit.
 set -eu
@@ -40,7 +42,7 @@ emit() { # emit <clé> <fichier>
 {
   echo "--!nocheck"
   echo "SOURCES = {}"
-  echo "OPTIONS = { Mode = \"${MODE:-temps}\", Graines = ${GRAINES:-101}, Graine = ${GRAINE:-0}, Env = \"${ENV:-v1}\", Profil = \"${PROFIL:-moyen}\", Vitesse = \"${VITESSE:-panneau}\", Force = \"${FORCE:-panneau}\", CadeauZone = ${CADEAU_ZONE:-2}, Achats = \"${ACHATS:-indispensables}\", Variante = \"${VARIANTE:-base}\", TutoMode = \"${TUTO:-tire}\", TutoId = \"${TUTO_ID:-}\", TutoKg = ${TUTO_KG:-0}, Guide = ${GUIDE:-false}, Commit = \"$COMMIT\", Sale = \"$SALE\" }"
+  echo "OPTIONS = { Mode = \"${MODE:-temps}\", Graines = ${GRAINES:-101}, Graine = ${GRAINE:-0}, Env = \"${ENV:-v1}\", Profil = \"${PROFIL:-moyen}\", Vitesse = \"${VITESSE:-panneau}\", Force = \"${FORCE:-panneau}\", CadeauZone = ${CADEAU_ZONE:-2}, Achats = \"${ACHATS:-indispensables}\", Variante = \"${VARIANTE:-base}\", TutoMode = \"${TUTO:-tire}\", TutoId = \"${TUTO_ID:-}\", TutoKg = ${TUTO_KG:-0}, Guide = ${GUIDE:-false}, CadeauFin = \"${CADEAU_FIN:-}\", CadeauFinS = ${CADEAU_FIN_S:-200}, SeuilZ2 = ${SEUIL_Z2:-0}, Commit = \"$COMMIT\", Sale = \"$SALE\" }"
   for f in "$S"/Config/*.luau; do
     emit "Config/$(basename "$f" .luau)" "$f"
   done

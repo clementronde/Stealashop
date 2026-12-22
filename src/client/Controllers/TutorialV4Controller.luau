@@ -2471,7 +2471,7 @@ local function refresh()
 	end
 
 	-- Contexte de TutorialV4.Resolve.
-	local ctx: TutorialV4.Context = ({ step = step, hint = hint, input = input } :: any) :: TutorialV4.Context
+	local ctx: TutorialV4.Context = ({ step = if hint == "TutorialGift" then 10 else step, hint = hint, input = input } :: any) :: TutorialV4.Context
 	ctx.reach = Balance.Hit.Range
 	ctx.holdingTool = holdingTool()
 	ctx.carrying = carrying

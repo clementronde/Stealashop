@@ -21,6 +21,9 @@
 -- s'il a pris du retard), monté en Seconds s, jamais négatif ; M(r) = AtPanel − Slope × (1 − r), pour tout r (au panneau,
 -- une bonne fuite arrive de justesse ; dessous, M négatif = capture avant la safe ; au-dessus, la marge grandit).
 --
+-- Margin.LawSlack (22/12, L-979, zone 2) : LawSlack propre à la zone, facultatif. Grand : la rampe part dès que le vigile
+-- est lancé, sans attendre la croisière stable (trajet de 4 s, trop court pour elle).
+--
 -- API :
 --   ChaseRamp.Step(state, cfg, zone, ratio, lawSpeed, base, walk, groundSpeed, flee, now, gap?, rest?) -> (number, boolean)
 --       Vitesse du vigile, et vrai à l'image où la rampe se déclenche. `state.rampAt` (os.clock du déclenchement) est
@@ -29,7 +32,7 @@
 
 local ChaseRamp = {}
 
-export type Margin = { AtPanel: number, Slope: number }
+export type Margin = { AtPanel: number, Slope: number, LawSlack: number? }
 
 export type Config = {
 	Zones: { [number]: boolean },
@@ -75,7 +78,8 @@ function ChaseRamp.Step(
 	end
 	local started = false
 	if state.rampAt == nil then
-		if flee >= 1 and lawSpeed <= math.max(base, walk) + cfg.LawSlack and groundSpeed >= walk - cfg.SpeedSlack then
+		local slack = if margin ~= nil and finite(margin.LawSlack) then margin.LawSlack :: number else cfg.LawSlack
+		if flee >= 1 and lawSpeed <= math.max(base, walk) + slack and groundSpeed >= walk - cfg.SpeedSlack then
 			state.rampAt = now
 			started = true
 		else

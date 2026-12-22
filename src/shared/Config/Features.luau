@@ -5061,6 +5061,21 @@ local Features = {
 	-- porteur (CarryService.weldToHead, lu à chaque prise). false = objet caché jusqu'à Grab et sens d'avant, exactement.
 	CarryInHands = true,
 	CarryInHandsDev = true,
+	-- L-977 point 1 (Cantin, 22/12) : cadeau de fin de tuto donné dès le premier vol fini (premier encaissement), sans attendre le
+	-- second vol ni ses 300 s ; Hoverboard au lieu du Galaxy Projector, antivol de 180 s au lieu de 900, posé tout seul au
+	-- sol de sa boutique avec le compte à rebours de l'antivol (Config/Tutorial.V5.Gift, TutorialService, UnboxService.PlaceGift).
+	-- Avec le tuto v5. Lu au chargement : pris au prochain serveur. false = le cadeau d'avant, à la fin, exactement.
+	TutorialGiftEarly = true,
+	TutorialGiftEarlyDev = true,
+	-- L-977 point 3, L-802 (Cantin, 22/12 ; accord de Clément) : prix du début, variante 6b (Config/Economy.EARLY_PRICES : tapis 4
+	-- à 10, présentoirs 3 et 4, étage, kit de la zone 3, arbre, revenus Commun et Peu commun, poids volés). Lu au
+	-- chargement : pris au prochain serveur ; aucun profil converti. false = les prix d'avant, exactement.
+	EarlyPrices = true,
+	EarlyPricesDev = true,
+	-- L-979 points 1 (Cantin, 22/12) : le panneau de la zone 2 dit vrai : seuil baissé (Config/Zones.ZONE2_SIGN_SPEED) et rampe du
+	-- vigile en zone 2 (Config/Chase.V3.Ramp). Lu au chargement : pris au prochain serveur. false = 15K, sans rampe.
+	Zone2Sign = true,
+	Zone2SignDev = true,
 }
 
 export type Features = typeof(Features)

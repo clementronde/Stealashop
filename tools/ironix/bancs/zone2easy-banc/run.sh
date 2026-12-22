@@ -18,6 +18,8 @@ OUT="$(mktemp -d)/zone2easy.luau"
 	done
 	tr -d '\r' < "$H/tests.luau"
 } > "$OUT"
+# 22/12 (L-979) : Zone2Sign coupé : ce banc garde la preuve du 15K d'avant ; allumé (5 000, rampe) : debut2212-banc.
+sed -i 's/^\tZone2Sign = true,/\tZone2Sign = false,/; s/^\tZone2SignDev = true,/\tZone2SignDev = false,/' "$OUT"
 out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)
 if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR|error|Error" || true; fi
 line=$(printf '%s\n' "$out" | grep -E "^banc zone2easy : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)

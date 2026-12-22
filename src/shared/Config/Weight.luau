@@ -153,6 +153,7 @@ local WEIGHT_V2: boolean = (function(): boolean
 	local ok, economy = pcall(require, module :: any)
 	return ok and type(economy) == "table" and (economy :: any).WeightIncomeV2 == true
 end)()
+for index, chance in (if WEIGHT_V2 then optional("Economy").WeightTierChances else nil) or {} do TIERS_V2[index].Chance = chance end -- L-977 : prix du début (Economy.EARLY_WEIGHT_TIERS)
 
 local Weight = {
 	Min = 1, -- Cantin : de 1 kg…

@@ -386,7 +386,7 @@ local Chase = {
 		-- monte alors en Seconds s jusqu'à la marche du porteur + Gain × (1 − r) (0,5 × : + 7,5 studs/s). Valeurs de
 		-- l'essai, à trancher après (valeur et autres zones) ; simulation : tools/ironix/poursuite/traces-zone3.py.
 		Ramp = {
-			Zones = { [3] = true, [6] = true }, -- zone 3 : référence (Cantin, 01/12) ; zone 6 : Play ciblé de la carte actuelle (01/12)
+			Zones = { [3] = true, [6] = true } :: { [number]: boolean }, -- zone 3 : référence (Cantin, 01/12) ; zone 6 : Play ciblé de la carte actuelle (01/12)
 			Gain = 15, -- studs/s de rapprochement total à r = 0 (0,5 × : 7,5 ; 0,75 × : 3,75 ; 0,9 × : 1,5)
 			Seconds = 1, -- montée de la rampe (s)
 			LawSlack = 1.5, -- studs/s au-dessus de la base du vigile, au plus, pour le déclenchement
@@ -399,7 +399,7 @@ local Chase = {
 			-- rampe-zones-simulation.md, tools/ironix/poursuite/rampe-zone6.py).
 			Margin = {
 				[6] = { AtPanel = 3.8, Slope = 120 },
-			},
+			} :: { [number]: { AtPanel: number, Slope: number, LawSlack: number? } },
 		},
 		-- 03/12 (Cantin, Features.ChaseCloseFactor / …Dev) : sous le panneau, le vigile de magasin de jour se rapproche
 		-- CloseFactor fois plus vite à même écart de Speed (vitesse = marche du porteur + CloseFactor × (loi et rampe −
@@ -875,6 +875,15 @@ end
 -- retard compensé = ping × 1 (GuardService, Guard/ClientView, Shared/ChaseIntercept et ChaseClose). Éteint : × 2.
 if ROUND_TRIP then
 	Chase.LagPingFactor = Chase.LagPingFactorRoundTrip
+end
+
+-- L-979 (Cantin, 22/12 ; Features.Zone2Sign / Zone2SignDev, table 2 seulement, comme le seuil de Config/Zones.ZONE2_SIGN) :
+-- la rampe couvre aussi la zone 2, avec une marge visée comme la zone 6. LawSlack propre à la zone : le trajet dure
+-- 4 s, le vigile n'y atteint presque jamais sa croisière stable ; il règle donc sa course dès qu'il est lancé. V0 réglés au
+-- modèle (tools/ironix/poursuite/rampe-zone2.sh) : au panneau, la zone safe avec une petite avance ; dessous, attrapé.
+if ECO ~= nil and switchOn("Zone2Sign") then
+	Chase.V3.Ramp.Zones[2] = true
+	Chase.V3.Ramp.Margin[2] = { AtPanel = 18, Slope = 180, LawSlack = 1_000 }
 end
 
 -- L-873 (Features.ShortCorridor / ShortCorridorDev, Balance.ShortCorridor) : map courte ; voir V3.HoldDistance plus haut.

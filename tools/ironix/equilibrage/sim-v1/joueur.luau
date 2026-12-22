@@ -374,11 +374,26 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 		out.RefIncome = income()
 		out.TutoRevenu = item.Revenu
 	end
+	-- Étude du 22/12 (L-977) : o.CadeauFin = { Id = ItemId, T = s } : le cadeau de fin de tuto, déverrouillé puis exposé T s après
+	-- l'objet du tuto (sans mutation ni poids, comme TutorialService.giveEndGift).
+	local cadeauFin = o.CadeauFin
+	if cadeauFin then
+		assert(J.Items.ById[cadeauFin.Id], `cadeau de fin inconnu : {cadeauFin.Id}`)
+	end
 
 	while s.t < maxSeconds and out.Z[zoneCount].PremierBraquage == nil do
 		for z = 2, zoneCount do
 			if out.Z[z].Panneau == nil and shown() >= J.Zones[z].SpeedRequired then
 				out.Z[z].Panneau = s.t
+			end
+		end
+		if cadeauFin and s.t >= cadeauFin.T then
+			placeRaw({ Id = cadeauFin.Id, Zone = J.Items.ById[cadeauFin.Id].Zone or 1, Revenu = J.IncomeOf(cadeauFin.Id, nil, nil), Source = "tuto" })
+			out.CadeauFin = s.t
+			cadeauFin = nil
+			if income() >= 1.25 * out.RefIncome then
+				event("Revenu")
+				out.RefIncome = income()
 			end
 		end
 		local cycle = s.t // cycleLength
