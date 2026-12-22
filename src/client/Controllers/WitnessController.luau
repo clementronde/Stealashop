@@ -827,6 +827,9 @@ local function update()
 			state = "Stroll"
 		end
 		local bubble: Bubble? = bubbles[model]
+		if model:GetAttribute("GuardLife") == "Sleep" then
+			state = "Stroll" -- L-987 (Features.GuardLife, Guard/Life) : endormi sur sa chaise, ni loupe ni « ! »
+		end
 		if state == "Stroll" or not model:IsDescendantOf(Workspace) then
 			if bubble then
 				destroyBubble(model)

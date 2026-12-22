@@ -5083,6 +5083,18 @@ local Features = {
 	-- tranche achetée ou gardée d'un serveur à l'autre tourne et s'affiche jusqu'au bout. false = les offres comme avant.
 	ServerOffersHidden = true,
 	ServerOffersHiddenDev = true,
+
+	-- L-987 (Clément, 22/12, accepté par Cantin ; Guard/Life, GuardLifeController, Config/Guards.Life) : vigile de magasin
+	-- vivant : il sifflote pendant ses pauses de ronde, sursaute quand il remarque quelqu'un, siffle au départ de la poursuite
+	-- et dort sur une chaise pendant Sleeping Guards. Apparence seulement : détection, poursuite, vitesses et chronos
+	-- inchangés. Rien tant que les animations de Clément ne sont pas dans les modèles. false = comme avant.
+	GuardLife = true,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	GuardLifeDev = true,
+	-- Son du sifflotement (Audio API, étouffé derrière la vitre), avec GuardLife. Éteint partout : Clément n'a pas encore
+	-- donné son oui à l'écoute des trois phrases. false = il sifflote sans bruit (animation et notes).
+	GuardWhistleSound = false,
+	GuardWhistleSoundDev = false,
 }
 
 export type Features = typeof(Features)

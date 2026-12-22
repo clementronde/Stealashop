@@ -176,6 +176,24 @@ table.insert(Animations.Guard, { Name = "PickUp", Loop = false, Priority = "Acti
 -- ContractChecker, Run se joue à sa place. Boucle et priorité comme Run.
 table.insert(Animations.Guard, { Name = "Sprint", Loop = true, Priority = "Movement" })
 
+-- L-987 (Clément, validées et publiées le 22/12 ; Features.GuardLife) : vie du vigile de magasin (pas les vigiles de nuit) :
+-- il sifflote, sursaute, siffle au départ de la poursuite et dort sur une chaise. Jouées par GuardLifeController (client).
+-- Pas encore posées dans les modèles : orange au ContractChecker, le vigile fait comme avant. GuardStroll et Whistle ne
+-- sont pas jouées (variante neutre du 22/12 : ronde à 10 avec Walk, départ sans arrêt avec WhistleRun).
+for _, anim in {
+	{ Name = "GuardStroll", Loop = true, Priority = "Movement", Marker = "Beat" },
+	{ Name = "GuardStrollIdle", Loop = true, Priority = "Idle", Marker = "Beat" },
+	{ Name = "GuardHuh", Loop = false, Priority = "Action", Marker = "Freeze" }, -- aussi Question et Resume
+	{ Name = "GuardHush", Loop = true, Priority = "Action" }, -- visage seul
+	{ Name = "Whistle", Loop = false, Priority = "Action", Marker = "Whistle" }, -- aussi Go
+	{ Name = "WhistleRun", Loop = false, Priority = "Action", Marker = "Whistle", UpperBodyOnly = true },
+	{ Name = "WhistleGiant", Loop = false, Priority = "Action", Marker = "Whistle", UpperBodyOnly = true },
+	{ Name = "GuardDoze", Loop = true, Priority = "Idle", Marker = "Snore" }, -- aussi Startle et Asleep
+	{ Name = "GuardWake", Loop = false, Priority = "Action", Marker = "Wake" }, -- aussi Stand
+} :: { Anim } do
+	table.insert(Animations.Guard, anim)
+end
+
 -- 2 animations dans chaque vendeur (Vendor_* des comptoirs du hub). Jouées par VendorService (vague 39) :
 -- Idle en boucle, Wave quand un joueur approche (Config/Vendors).
 Animations.Vendor = {

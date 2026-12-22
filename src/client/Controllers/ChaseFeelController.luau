@@ -24,6 +24,8 @@
 --      client dans le modèle du vigile, que lui seul voit ; il part avec la bulle.
 --   a465 (L-340, tension du braquage, Shared/HeistTension) : allumée, ce Highlight V0 n'est plus posé (le vigile porte
 --      HL_ChaseGuard, VfxController) et UI_HUD garde aussi Config/HeistTension.ExtraKeepHud (DropButton).
+--   22/12 (L-987, Features.GuardLife) : si ce vigile siffle par son animation (GuardLifeController), Chase_Whistle part à son
+--      marqueur Whistle au lieu de WhistleDelay, une seule fois ; marqueur jamais arrivé : WHISTLE_FALLBACK s après le départ.
 -- À la fin de la poursuite (fin, capture, mort, renvoi : ChaseState(false)) : bulle et Highlight détruits, le HUD
 -- revient. Un son ou BB_GuardShout absent : rien (une ligne en Studio, une fois).
 -- Rien n'est envoyé au serveur. Ne touche ni aux écrans de StarterGui ni aux modèles de Clément.
@@ -378,14 +380,29 @@ end
 
 -- Départ et fin ----------------------------------------------------------------------------------------------
 
+-- L-987 : GuardLifeController, s'il est là (bancs plus anciens sans lui : comme avant).
+local WHISTLE_FALLBACK = 2.5 -- V0, s : départ du vigile (Chase.StartDelay, 1 s) + marqueur (0,27 s) + réseau
+local guardLife: any = nil
+local whistled = 0 -- chaseToken du dernier sifflet
+
+local function whistle(token: number)
+	if token == chaseToken and active and whistled ~= token then
+		whistled = token
+		playOnce(ChaseFeel.Sounds.Whistle)
+	end
+end
+
 local function begin()
 	active = true
 	chaseToken += 1
 	local token = chaseToken
 	playOnce(ChaseFeel.Sounds.Grab)
 	task.delay(ChaseFeel.WhistleDelay, function()
-		if token == chaseToken and active then
-			playOnce(ChaseFeel.Sounds.Whistle)
+		local api = chase
+		if guardLife and api and whistled ~= token and guardLife.WillWhistle(api.GetGuard()) then
+			task.delay(WHISTLE_FALLBACK - ChaseFeel.WhistleDelay, whistle, token)
+		else
+			whistle(token)
 		end
 	end)
 	maskHud()
@@ -439,6 +456,19 @@ function ChaseFeelController.Start()
 	if chase == nil then
 		sayOnce("chase", "ChaseController introuvable : pas d'ambiance de poursuite")
 		return
+	end
+	local lifeModule = script.Parent:FindFirstChild("GuardLifeController")
+	if lifeModule and lifeModule:IsA("ModuleScript") then
+		local ok, result = pcall(require, lifeModule)
+		if ok and type(result) == "table" then
+			guardLife = result
+			guardLife.OnWhistle(function(model: Model)
+				local api = chase
+				if api and api.GetGuard() == model then
+					whistle(chaseToken)
+				end
+			end)
+		end
 	end
 	local function onError(err: any) -- a283 (audit a271 point 12) : définie une fois, pas une fermeture par image
 		sayOnce(`error:{err}`, tostring(err))
