@@ -11,6 +11,7 @@
 --   StrikeFeel.hold(track, duration, rate?)   arrêt sur image partagé (`rate` : ralenti à cette vitesse au lieu de 0, L-988), toujours actif (ShatterController s'en sert aussi) :
 --                                             plusieurs arrêts en même temps se cumulent, la vitesse d'avant revient
 --                                             après le dernier
+--   StrikeFeel.isSlowed(name) -> boolean      L-988 : coup ralenti à l'impact au lieu d'être figé (AnimFeel.BodyHits.FinishStop)
 --   StrikeFeel.setSpeed(track, speed)         vitesse de lecture ; pendant un arrêt, elle reviendra à la fin
 --   StrikeFeel.runRate(name, groundSpeed) -> number?  allumé et course (AnimFeel.Run.Names) : vitesse de lecture calée
 --                                             sur la vitesse au sol ; sinon nil (ne rien toucher)
@@ -88,6 +89,10 @@ function StrikeFeel.hold(track: AnimationTrack, duration: number, rate: number?)
 			track:AdjustSpeed(held.speed)
 		end
 	end)
+end
+
+function StrikeFeel.isSlowed(name: string): boolean
+	return AnimFeel.BodyHits.FinishStop[name] ~= nil
 end
 
 function StrikeFeel.setSpeed(track: AnimationTrack, speed: number)

@@ -52,7 +52,6 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AnimFolder = Shared:WaitForChild("Anim")
 local AnimPlayer = require(AnimFolder:WaitForChild("AnimPlayer"))
-local AnimFeel = require(Shared:WaitForChild("Config"):WaitForChild("AnimFeel"))
 local MarkerSounds = require(AnimFolder:WaitForChild("MarkerSounds"))
 local Animations = require(Shared:WaitForChild("Contract"):WaitForChild("Animations"))
 
@@ -65,6 +64,7 @@ type StrikeFeel = {
 	isStrike: (name: string) -> boolean,
 	impact: (name: string, track: AnimationTrack) -> (),
 	hold: (track: AnimationTrack, duration: number, rate: number?) -> (),
+	isSlowed: (name: string) -> boolean,
 	setSpeed: (track: AnimationTrack, speed: number) -> (),
 	runRate: (name: string, groundSpeed: number) -> number?,
 }
@@ -343,15 +343,17 @@ end
 -- vitesse notée au départ. Renvoie false (rien n'est fait, l'appelant fait comme avant) si coupé ou sans StrikeFeel.
 -- L-988 : un *_Finish n'est pas figé, il a déjà son ralenti (AnimFeel.BodyHits.FinishRate).
 function AnimationController.FreezePlayer(duration: number): boolean
-	if strikeFeel == nil or not freezeFactorOn() then
+	local feel = strikeFeel
+	if feel == nil or not freezeFactorOn() then
 		return false
 	end
 	local anims = current
 	local spared: { [AnimationTrack]: boolean } = {}
-	for name in AnimFeel.BodyHits.FinishStop do
-		local track = if anims then anims.tracks[name] else nil
-		if track then
-			spared[track] = true
+	if anims then
+		for name, track in anims.tracks do
+			if feel.isSlowed(name) then
+				spared[track] = true
+			end
 		end
 	end
 	AnimationController.HoldPlayer(duration, spared)
