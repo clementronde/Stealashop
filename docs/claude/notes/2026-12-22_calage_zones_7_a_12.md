@@ -201,7 +201,7 @@ Effort : S = quelques lignes et un banc ; M = plusieurs fichiers ; L = plusieurs
 | 7 | Allumer avec les valeurs calées ; objets déjà au catalogue | S |
 | 8, 9, 11 | Catalogue de 12 objets, cotes, Speed, kit, tapis, trail, arme, récompense d'Index | M chacune |
 | 10 | Comme les autres, plus `Items.luau:1262` : il lit 3 caractères et refuse `Z10_` (trouvé par l'étude) | M |
-| 12 | Premier Divin : tirage, cotes, Index, annonces, ouverture. Exclure aussi `Divine` des colis « zone suivante » (`Rewards.luau:225`, `WeeklyLeaderboard.luau:81-82`, `ArmoredVan.luau:76`, `FortuneTower.luau:118`), sinon ils le donnent à **10 %** et plus | L |
+| 12 | Premier Divin : tirage, cotes, Index, annonces, ouverture. Exclure aussi `Divine` des colis « zone suivante » (`Rewards.luau:225`, `WeeklyLeaderboard.luau:81-82`, `ArmoredVan.luau:76` ; `FortuneTower.luau:118` le fait déjà), sinon ils le donnent à **10 %** et plus | L |
 
 **À garder en tête** : la renaissance est éteinte. Ses 10 prix (250 Qa à 300 Qi) seraient tous payables avant la fin de la zone 9 : à recaler si on la rallume.
 
