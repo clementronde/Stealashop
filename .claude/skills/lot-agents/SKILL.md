@@ -91,7 +91,7 @@ Le rapport d'un agent est une liste d'affirmations : chacune se prouve (`fichier
 
 - **Léger** (texte, doc, log, nom du contrat) : `git diff --stat` limité aux fichiers du lot ; rien dans `src/` hors périmètre.
 - **Moyen** (gameplay sans argent) : léger, plus le reçu des bancs pertinents (bon arbre `src`, plus de 0 vérification, passe « coupé » présente), les appelants de chaque fonction modifiée (`Grep`), les deux nombres du typecheck.
-- **Profond** (argent, sauvegardes, achats Robux, sécurité, PROD) : moyen, plus l'agent `relecteur-profond` (`.claude/agents/relecteur-profond.md`), à qui le chef donne le diff `BASE..HEAD`, le brief et les règles métier, jamais le raisonnement de l'agent ; le chef tranche chacun de ses points.
+- **Profond** (argent, sauvegardes, achats Robux, récompenses, formule de progression partagée par plusieurs équipements, sécurité, PROD ; Cantin, 08/12) : moyen, plus l'agent `relecteur-profond` (`.claude/agents/relecteur-profond.md`), à qui le chef donne le diff `BASE..HEAD`, le brief et les règles métier, jamais le raisonnement de l'agent ; le chef tranche chacun de ses points.
 
 Un retour de relecteur se vérifie avant d'être appliqué et ne passe jamais au-dessus d'une décision de Cantin ou de Clément.
 
@@ -100,3 +100,9 @@ Un retour de relecteur se vérifie avant d'être appliqué et ne passe jamais au
 `Codé` (commit) · `Vérifié auto` (dossier du reçu, arbre `src`) · `Validé T-0NN` (qui, date) · `En PROD` (publication).
 
 « Sans objet » quand une étape ne s'applique pas (doc : pas de banc). Code en PROD ne veut pas dire actif en PROD : l'interrupteur `X` peut être à `false` (skill `interrupteurs-publication`).
+
+## Outils natifs et audits (Cantin, 15 et 17/12)
+
+- Attendre une session par `notify_when_idle` et les événements de fin, jamais par des relances ; passer par les messages entre sessions quand ça accélère. Avant de refaire un choix déjà tranché, chercher dans les anciennes conversations (`search_session_transcripts`). Efforts des agents inchangés tant qu'une comparaison n'a pas montré mieux.
+- Risques d'une sortie : agents de lecture indépendants, consolidés par le chef ; pas de nouvelle chaîne d'audit.
+- Dynamic Workflow, seulement sur demande explicite de Cantin : chercheurs indépendants, vérificateurs qui cherchent à réfuter, consolidation par le chef, lecture seule.

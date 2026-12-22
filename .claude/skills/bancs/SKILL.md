@@ -16,10 +16,10 @@ Outils : `tools/ironix/bancs/lanceur/` (`bancs.sh`, `suite.sh`, `recu.pl`, `resu
 ## Pièges
 
 - Suite lancée pendant une fusion ou sous charge : les délais s'enchaînent (13 rouges d'a171 le 05/12 étaient des délais). Relancer seul, au calme.
-- Environ 80 scripts de bancs appellent un `coupe.sh` qui remet des interrupteurs à leur valeur d'avant la sortie : vert ne veut pas dire « vert en config PROD » (a27 « prod » ne passe que grâce à lui). Braquage, nuit, tuto, événements : ne pas conclure « marche en PROD » sans un passage sans `coupe.sh`.
+- Plus de 140 scripts de bancs appellent un `coupe.sh` qui remet des interrupteurs à leur valeur d'avant la sortie : vert ne veut pas dire « vert en config PROD » (a27 « prod » ne passe que grâce à lui). Braquage, nuit, tuto, événements : ne pas conclure « marche en PROD » sans un passage sans `coupe.sh`.
 - Un banc vert peut laisser passer le défaut (attribut posé mais jamais lu, faux Roblox trop simple, montant recalculé avec la formule du code) : pour un bug, le banc doit d'abord rougir sur le symptôme.
 - Banc qui dispense Cantin d'un critère de test (CLAUDE.md « Tests et sortie ») : vrai code, attentes indépendantes, cas limites et refus serveur, reçu SUCCES sur l'arbre `src` du commit, assertion qui nomme ce critère ; règle importante (argent, dégâts, probabilités, accès) : mutant dans une copie temporaire qui le fait rougir, sortie gardée dans le rapport. Forcer un événement prouve son comportement une fois déclenché, pas sa fréquence : la fréquence a son banc à part.
-- Typecheck « 0 erreur » sans les 27 de l'ancien solveur = rien vérifié (12/12). Ne pas l'analyser sur `C:\StealAShop` même (même disque : faux « Unknown require ») : copies de `src` dans le scratchpad.
+- Typecheck « 0 erreur » sans les 28 de l'ancien solveur = rien vérifié (12/12). Ne pas l'analyser sur `C:\StealAShop` même (même disque : faux « Unknown require ») : copies de `src` dans le scratchpad.
 - Jamais de `find /` sous Git Bash (il parcourt /proc et survit au `TaskStop`) ; après un arrêt, vérifier qu'aucun `luau.exe` ni `find.exe` ne tourne.
 - Banc lancé directement (`bash <script> <dépôt>`) : il ne reçoit pas la préparation du lanceur (faux luau.exe de a265 `etape.pl`, a412, skiptuto…) et peut rougir à tort (tutov3, a107, a169, a467 le 14/12). Pour juger un rouge, toujours `bancs.sh lancer` ; un agent qui n'a pas le droit au lanceur le dit dans son rapport au lieu de conclure « rouge ancien ».
 - Ne recopier aucune commande ou durée de banc en mémoire ni dans un brief (« run-all-bancs.sh, ~140 s » a envoyé un diagnostic sur la mauvaise entrée) : renvoyer à ce skill.
@@ -91,7 +91,7 @@ bash tools/ironix/bancs/lanceur/suite.sh lancer [--repo D] [--jobs N] [--forcer]
 - Un banc calcule ses attentes en **littéraux**, jamais avec la formule qu'il teste.
 - Une décision change exprès une attente : mettre l'attente à jour (garder une copie `.avant-<id>`), jamais l'affaiblir ni retirer le contrôle.
 - Un banc doit afficher un nombre de vérifications réelles ; « 0 vérification » n'est pas un succès.
-- Bancs hors dépôt connus pour tromper : **a181** (ECHEC_JEU : K21 à passer en SAUTÉ), **a96** (ERREUR_BANC : fichiers absents), a92 (`coupe.sh` ligne 57), **a71** (ne vérifie plus rien depuis le 13/11), a540 (compte 1). Les trois premiers rougissent la suite tant qu'ils ne sont pas corrigés : le dire, ne pas les masquer.
+- Bancs hors dépôt connus pour tromper : **a181** (ECHEC_JEU : K21 à passer en SAUTÉ), **a96** (ERREUR_BANC : fichiers absents), a92 (`coupe.sh` ligne 57), **a71** (ne vérifie plus rien depuis le 13/11), a540 (compte 1). Les trois premiers rougissent la suite tant qu'ils ne sont pas corrigés : le dire, ne pas les masquer. Rouges anciens connus : liste de la passation, tenue là seulement.
 
 ## Typecheck A/B
 
@@ -100,6 +100,6 @@ Deux copies du code (avant, après) :
 git archive <rev> src | tar -x -C <A>      # idem <B>
 bash /c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3/typecheck.sh <A> <B>
 ```
-- Référence au 13/12 : ancien solveur 27, nouveau 0, « require inconnus : 0 ». Il ne faut pas de nouvelle erreur entre A et B.
+- Référence au 22/12 : ancien solveur 28, nouveau 1 (`Audio61.luau` de Clément), « require inconnus : 0 ». Il ne faut pas de nouvelle erreur entre A et B.
 - Ne pas se fier à `tools/ironix/bancs/notes/typecheck.sh` (copie du dépôt) tant qu'elle n'est pas réparée : elle sort des milliers d'« Unknown require » (code 4). Code 3 = analyse plantée ou coupée : rien n'a été vérifié.
 - Un dossier de travail par agent : `TYPECHECK_DIR=<dossier>`.
