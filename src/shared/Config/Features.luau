@@ -5298,6 +5298,16 @@ local Features = {
 	-- DEV seul. Lu au démarrage. false = rien ne bouge, comme avant.
 	WindSway = false,
 	WindSwayDev = true,
+	-- L-1005 (Clément ; Cantin 22/12 : « si c'est une disposition de Clément, oui ») : places et tailles du HUD selon l'appareil
+	-- (UI/HudDevice, Config/Hud.PerDevice) : compteurs, DROP et « Night in » au doigt, barre d'objets au téléphone, marges télé
+	-- sur console. Rien ne bouge avant la pose de Clément (tools/clement/hud_v2_pose_2026-12-22.luau). Lu quand l'écran est
+	-- branché. false = comme avant.
+	HudPerDevice = true,
+	HudPerDeviceDev = true,
+	-- L-1005 point 7 (Cantin 22/12) : la liste des joueurs de Roblox, qui s'ouvre en haut à droite, est cachée (HudController ;
+	-- le jeu n'a pas de leaderstats ; menu de Roblox, invitation et signalement inchangés). Lu au démarrage. false = comme avant.
+	HidePlayerList = true,
+	HidePlayerListDev = true,
 }
 
 export type Features = typeof(Features)

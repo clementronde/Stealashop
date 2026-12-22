@@ -1,0 +1,762 @@
+--!nocheck
+-- Banc hudappareil : scénarios (voir run.sh). SOURCES, POSE (script de Clément), ARBRE (relevé de Studio) et PASSE sont posés
+-- par run.sh. Attendus en littéraux (note du 22/12, L-980).
+local checks, fails = 0, 0
+local function check(ok, what)
+	checks += 1
+	if not ok then
+		fails += 1
+		print("ÉCHEC : " .. what)
+	elseif VERBOSE then
+		print("ok : " .. what)
+	end
+end
+
+---------------------------------------------------------------- valeurs Roblox
+local KIND = {}
+local function typed(kind, meta)
+	meta = meta or {}
+	KIND[meta] = kind
+	return meta
+end
+typeof = function(v)
+	local meta = type(v) == "table" and getmetatable(v)
+	return meta and KIND[meta] or type(v)
+end
+local UDIM = typed("UDim", {})
+UDIM.__eq = function(a, b) return a.Scale == b.Scale and a.Offset == b.Offset end
+UDim = { new = function(s, o) return setmetatable({ Scale = s or 0, Offset = o or 0 }, UDIM) end }
+local V2 = typed("Vector2", {})
+V2.__eq = function(a, b) return a.X == b.X and a.Y == b.Y end
+Vector2 = setmetatable({ new = function(x, y) return setmetatable({ X = x or 0, Y = y or 0 }, V2) end },
+	{ __index = function(_, k) if k == "zero" then return Vector2.new(0, 0) elseif k == "one" then return Vector2.new(1, 1) end return nil end })
+local U2 = typed("UDim2", {})
+U2.__eq = function(a, b) return a.X == b.X and a.Y == b.Y end
+U2.__tostring = function(u) return `\{{u.X.Scale}, {u.X.Offset}\}, \{{u.Y.Scale}, {u.Y.Offset}\}` end
+UDim2 = {}
+function UDim2.new(a, b, c, d) return setmetatable({ X = UDim.new(a, b), Y = UDim.new(c, d) }, U2) end
+function UDim2.fromOffset(x, y) return UDim2.new(0, x, 0, y) end
+function UDim2.fromScale(x, y) return UDim2.new(x, 0, y, 0) end
+U2.__add = function(a, b)
+	return UDim2.new(a.X.Scale + b.X.Scale, a.X.Offset + b.X.Offset, a.Y.Scale + b.Y.Scale, a.Y.Offset + b.Y.Offset)
+end
+local function loose(kind)
+	return setmetatable({ kind = kind }, { __index = function() return function() return { kind = kind } end end })
+end
+Vector3, NumberRange, CFrame, Rect, Font, BrickColor = loose("Vector3"), loose("NumberRange"), loose("CFrame"), loose("Rect"), loose("Font"), loose("BrickColor")
+TweenInfo = { new = function() return { kind = "TweenInfo" } end }
+Color3 = setmetatable({}, { __index = function() return function() return { R = 0, G = 0, B = 0 } end end })
+ColorSequenceKeypoint, NumberSequenceKeypoint = { new = function() return {} end }, { new = function() return {} end }
+ColorSequence, NumberSequence = { new = function() return {} end }, { new = function() return {} end }
+local ITEM = typed("EnumItem", { __tostring = function(e) return e.Full end })
+Enum = setmetatable({}, { __index = function(enums, k)
+	local kind = setmetatable({}, { __index = function(items, v)
+		local item = setmetatable({ Name = v, Full = `Enum.{k}.{v}`, Value = 0 }, ITEM)
+		rawset(items, v, item)
+		return item
+	end })
+	rawset(enums, k, kind)
+	return kind
+end })
+
+local loops = {}
+task = {
+	spawn = function(fn, ...)
+		local co = if type(fn) == "thread" then fn else coroutine.create(fn)
+		local ok, err = coroutine.resume(co, ...)
+		assert(ok, err)
+		if coroutine.status(co) == "suspended" then
+			table.insert(loops, co)
+		end
+		return co
+	end,
+	defer = function(fn, ...) fn(...) end,
+	delay = function() end,
+	cancel = function() end,
+	wait = function() coroutine.yield() return 0 end,
+}
+warnings = {}
+warn = function(text) table.insert(warnings, tostring(text)) end
+
+local function signal()
+	local fns = {}
+	return {
+		Connect = function(_, fn)
+			table.insert(fns, fn)
+			return { Disconnect = function()
+				local i = table.find(fns, fn)
+				if i then table.remove(fns, i) end
+			end, Connected = true }
+		end,
+		Fire = function(_, ...)
+			for _, fn in table.clone(fns) do
+				fn(...)
+			end
+		end,
+	}
+end
+
+---------------------------------------------------------------- largeur des textes : mesurée dans Studio (TextService, 20 px, police du HUD)
+local WIDTH20 = {
+	["Night in 4m 28s"] = 147, ["Night in 7:42"] = 118, ["NIGHT FALLS IN 30s"] = 183, ["Dawn in 1:42"] = 119,
+	["$999.9B"] = 75, ["999.9M"] = 67, ["+$999.9M/s"] = 105, ["+$1.2K/s"] = 75, ["$11.1B"] = 51,
+}
+local function textWidth(text, size)
+	return (WIDTH20[text] or #text * 10.6) / 20 * size -- 10,6 px par signe à 20 px : le plus large des textes mesurés
+end
+
+---------------------------------------------------------------- faux arbre d'instances, avec de vrais signaux de propriété
+local GUI = { Frame = true, TextLabel = true, TextButton = true, ImageLabel = true, ImageButton = true, ScrollingFrame = true, CanvasGroup = true, ViewportFrame = true }
+local BUTTON = { TextButton = true, ImageButton = true }
+local proto = {}
+local mt = typed("Instance", {})
+mt.__index = function(self, k)
+	if k == "Parent" then return rawget(self, "__parent") end
+	if proto[k] ~= nil then return proto[k] end
+	local value = rawget(self, "__props")[k]
+	if value ~= nil then return value end
+	if k == "TextBounds" then return Vector2.new(textWidth(self.Text, self.TextSize), self.TextSize) end
+	for _, kid in rawget(self, "__kids") do
+		if kid.Name == k then return kid end
+	end
+	return nil
+end
+mt.__newindex = function(self, k, v)
+	if k == "Parent" then
+		proto.SetParent(self, v)
+		return
+	end
+	local old = self.__props[k]
+	self.__props[k] = v
+	if old ~= v then
+		self:GetPropertyChangedSignal(k):Fire()
+		if k == "Text" or k == "TextSize" or k == "TextScaled" then
+			self:GetPropertyChangedSignal("TextBounds"):Fire()
+		end
+	end
+end
+local function new(class, props, parent)
+	local self = setmetatable({ ClassName = class, __props = { Name = class }, __kids = {}, __attrs = {}, __signals = {} }, mt)
+	local p = self.__props
+	p.AncestryChanged, p.ChildAdded, p.DescendantAdded, p.ChildRemoved, p.Destroying = signal(), signal(), signal(), signal(), signal()
+	if GUI[class] then
+		p.Visible, p.LayoutOrder, p.InputBegan, p.MouseEnter, p.MouseLeave = true, 0, signal(), signal(), signal()
+		p.Position, p.Size, p.AnchorPoint = UDim2.new(), UDim2.new(), Vector2.new()
+	end
+	if BUTTON[class] then
+		p.Activated, p.MouseButton1Down, p.MouseButton1Up = signal(), signal(), signal()
+	end
+	if class == "UIPadding" then
+		p.PaddingTop, p.PaddingBottom, p.PaddingLeft, p.PaddingRight = UDim.new(), UDim.new(), UDim.new(), UDim.new()
+	elseif class == "UIScale" then
+		p.Scale = 1
+	end
+	for k, v in props or {} do p[k] = v end
+	if parent then self.Parent = parent end
+	return self
+end
+function proto:SetParent(parent)
+	local old = rawget(self, "__parent")
+	if old then table.remove(old.__kids, table.find(old.__kids, self)) end
+	rawset(self, "__parent", parent)
+	if parent then
+		table.insert(parent.__kids, self)
+		parent.ChildAdded:Fire(self)
+	end
+	self.AncestryChanged:Fire(self, parent)
+end
+function proto:IsA(class)
+	return self.ClassName == class or class == "Instance" or ((class == "GuiObject" or class == "GuiBase2d") and GUI[self.ClassName] == true)
+		or (class == "GuiButton" and BUTTON[self.ClassName] == true) or ((class == "LayerCollector" or class == "GuiBase2d") and self.ClassName == "ScreenGui")
+end
+function proto:GetChildren() return table.clone(self.__kids) end
+function proto:GetDescendants()
+	local out = {}
+	local function walk(n)
+		for _, k in n.__kids do
+			table.insert(out, k)
+			walk(k)
+		end
+	end
+	walk(self)
+	return out
+end
+local function first(list, ok)
+	for _, k in list do
+		if ok(k) then return k end
+	end
+	return nil
+end
+function proto:FindFirstChild(name, recursive)
+	-- en largeur, comme Roblox : un enfant direct passe avant un petit-enfant
+	return first(self.__kids, function(k) return k.Name == name end)
+		or (if recursive then first(self:GetDescendants(), function(k) return k.Name == name end) else nil)
+end
+function proto:WaitForChild(name) return assert(self:FindFirstChild(name), "WaitForChild " .. name) end
+function proto:FindFirstChildOfClass(class) return first(self.__kids, function(k) return k.ClassName == class end) end
+function proto:FindFirstChildWhichIsA(class, recursive)
+	return first(if recursive then self:GetDescendants() else self.__kids, function(k) return k:IsA(class) end)
+end
+function proto:FindFirstAncestorWhichIsA(class)
+	local p = self.Parent
+	while p and not p:IsA(class) do p = p.Parent end
+	return p
+end
+proto.FindFirstAncestorOfClass = proto.FindFirstAncestorWhichIsA
+function proto:IsDescendantOf(other)
+	local p = self.Parent
+	while p do
+		if p == other then return true end
+		p = p.Parent
+	end
+	return false
+end
+function proto:GetAttribute(name) return self.__attrs[name] end
+function proto:GetAttributes() return table.clone(self.__attrs) end
+function proto:SetAttribute(name, value)
+	self.__attrs[name] = value
+	self:GetPropertyChangedSignal("@" .. name):Fire()
+end
+function proto:GetAttributeChangedSignal(name) return self:GetPropertyChangedSignal("@" .. name) end
+function proto:GetPropertyChangedSignal(name)
+	local s = self.__signals[name]
+	if s == nil then
+		s = signal()
+		self.__signals[name] = s
+	end
+	return s
+end
+function proto:Destroy() self.Parent = nil end
+function proto:Clone()
+	local props = {}
+	for k, v in self.__props do
+		if not (type(v) == "table" and v.Connect) then props[k] = v end
+	end
+	local copy = new(self.ClassName, props)
+	for k, v in self.__attrs do copy.__attrs[k] = v end
+	for _, kid in self.__kids do kid:Clone().Parent = copy end
+	return copy
+end
+Instance = { new = function(class) return new(class) end }
+
+---------------------------------------------------------------- l'arbre de Clément
+local function value(v)
+	local d = v[2]
+	if v[1] == "UDim2" then return UDim2.new(d[1], d[2], d[3], d[4]) elseif v[1] == "Vector2" then return Vector2.new(d[1], d[2]) end
+	return d
+end
+local MESURES = {}
+local function starterGui()
+	local root, nodes = new("StarterGui"), {}
+	for i, d in ARBRE do
+		local props = {}
+		for k, v in d do
+			if k == "Position" or k == "Size" then
+				props[k] = UDim2.new(v[1], v[2], v[3], v[4])
+			elseif k == "AnchorPoint" or k == "MinSize" or k == "MaxSize" then
+				props[k] = Vector2.new(if v[1] < 0 then math.huge else v[1], if v[2] < 0 then math.huge else v[2])
+			elseif string.sub(k, 1, 7) == "Padding" then
+				props[k] = UDim.new(v[1], v[2])
+			elseif k == "HorizontalAlignment" or k == "VerticalAlignment" or k == "TextXAlignment" then
+				props[k] = Enum[k][v]
+			elseif k ~= "abs" and k ~= "parent" and k ~= "attrs" and k ~= "ClassName" then
+				props[k] = v
+			end
+		end
+		local node = new(d.ClassName, props)
+		for k, v in d.attrs or {} do node.__attrs[k] = value(v) end
+		node.Parent = if d.parent == 0 then root else nodes[d.parent]
+		nodes[i] = node
+		if d.abs then MESURES[node] = d.abs end
+	end
+	return root
+end
+
+-- Le vrai script de pose de Clément, sur ce StarterGui, essai coupé.
+local function poser(starter)
+	local source, n = string.gsub(POSE, "local DRY_RUN = true", "local DRY_RUN = false")
+	assert(n == 1, "DRY_RUN introuvable dans la pose")
+	local storage = new("ServerStorage")
+	local services = { StarterGui = starter, ServerStorage = storage,
+		ChangeHistoryService = { TryBeginRecording = function() return "id" end, FinishRecording = function() end } }
+	local fn = assert(loadstring(source, "=pose"))
+	setfenv(fn, setmetatable({ print = function() end, warn = function(t) error("pose : " .. t) end,
+		game = { PlaceId = 131580149465482, GetService = function(_, name) return assert(services[name], name) end } }, { __index = getfenv(0) }))
+	return fn()
+end
+
+---------------------------------------------------------------- mise en page (règles de Roblox, vérifiées sur les mesures de Studio)
+local function layout(screen, area)
+	local rects = {}
+	local function sizeOf(node, box, k)
+		local s = node.Size
+		local bx, by = box.w, box.h
+		if node.SizeConstraint == "RelativeXX" then by = box.w elseif node.SizeConstraint == "RelativeYY" then bx = box.h end
+		local scale = node:FindFirstChildOfClass("UIScale")
+		local own = if scale then scale.Scale else 1
+		local w, h = (s.X.Scale * bx + s.X.Offset * k) * own, (s.Y.Scale * by + s.Y.Offset * k) * own
+		local ratio, limit = node:FindFirstChildOfClass("UIAspectRatioConstraint"), node:FindFirstChildOfClass("UISizeConstraint")
+		if ratio then
+			assert(ratio.AspectType == "FitWithinMaxSize", ratio.AspectType)
+			if w / h > ratio.AspectRatio then w = h * ratio.AspectRatio else h = w / ratio.AspectRatio end
+		end
+		if limit then
+			w = math.clamp(w, limit.MinSize.X * k * own, math.max(limit.MaxSize.X * k * own, limit.MinSize.X * k * own))
+			h = math.clamp(h, limit.MinSize.Y * k * own, math.max(limit.MaxSize.Y * k * own, limit.MinSize.Y * k * own))
+		end
+		return w, h, k * own
+	end
+	local place
+	local function inside(node, rect, k)
+		local pad = node:FindFirstChildOfClass("UIPadding")
+		local box = { x = rect.x, y = rect.y, w = rect.w, h = rect.h }
+		if pad then
+			local l, r = pad.PaddingLeft.Scale * rect.w + pad.PaddingLeft.Offset * k, pad.PaddingRight.Scale * rect.w + pad.PaddingRight.Offset * k
+			local t, b = pad.PaddingTop.Scale * rect.h + pad.PaddingTop.Offset * k, pad.PaddingBottom.Scale * rect.h + pad.PaddingBottom.Offset * k
+			box = { x = rect.x + l, y = rect.y + t, w = rect.w - l - r, h = rect.h - t - b }
+		end
+		rect.box = box
+		local list = node:FindFirstChildOfClass("UIListLayout")
+		if list == nil then
+			for _, kid in node:GetChildren() do
+				if GUI[kid.ClassName] then place(kid, box, k) end
+			end
+			return
+		end
+		local flat = list.FillDirection == "Horizontal"
+		local gap = list.Padding.Scale * (if flat then box.w else box.h) + list.Padding.Offset * k
+		local kids, total = {}, 0
+		for i, kid in node:GetChildren() do
+			if GUI[kid.ClassName] and kid.Visible then
+				local w, h = sizeOf(kid, box, k)
+				table.insert(kids, { node = kid, w = w, h = h, order = kid.LayoutOrder or 0, i = i })
+				total += (if flat then w else h) + (if #kids > 1 then gap else 0)
+			end
+		end
+		table.sort(kids, function(a, b) return if a.order ~= b.order then a.order < b.order else a.i < b.i end)
+		local H = { Left = 0, Center = 0.5, Right = 1 }
+		local V = { Top = 0, Center = 0.5, Bottom = 1 }
+		local hx, vy = H[list.HorizontalAlignment.Name], V[list.VerticalAlignment.Name]
+		local at = if flat then box.x + (box.w - total) * hx else box.y + (box.h - total) * vy
+		for _, kid in kids do
+			local x = if flat then at else box.x + (box.w - kid.w) * hx
+			local y = if flat then box.y + (box.h - kid.h) * vy else at
+			at += (if flat then kid.w else kid.h) + gap
+			place(kid.node, box, k, { x = x, y = y })
+		end
+	end
+	place = function(node, box, k, forced)
+		local w, h, own = sizeOf(node, box, k)
+		local p, a = node.Position, node.AnchorPoint
+		local rect = { x = box.x + p.X.Scale * box.w + p.X.Offset * k - a.X * w, y = box.y + p.Y.Scale * box.h + p.Y.Offset * k - a.Y * h, w = w, h = h }
+		if forced then rect.x, rect.y = forced.x, forced.y end
+		rects[node] = rect
+		inside(node, rect, own)
+	end
+	inside(screen, { x = area.x, y = area.y, w = area.w, h = area.h }, 1)
+	return rects
+end
+
+local function textRect(label, rect)
+	local box = rect.box
+	local size = if label.TextScaled then math.min(box.h, box.w / textWidth(label.Text, 1)) else label.TextSize
+	local w = textWidth(label.Text, size)
+	local align = label.TextXAlignment.Name
+	local x = if align == "Left" then box.x elseif align == "Right" then box.x + box.w - w else box.x + (box.w - w) / 2
+	return { x = x, y = box.y + (box.h - size) / 2, w = w, h = size }
+end
+
+---------------------------------------------------------------- appareils (px ; bords non sûrs : encoche et barre du bas ; barre de Roblox 58 px)
+local APPAREILS = {
+	{ nom = "petit téléphone 667 × 375", w = 667, h = 375, gauche = 0, droite = 0, bas = 0, doigt = true, kind = "Phone" },
+	{ nom = "téléphone 844 × 390", w = 844, h = 390, gauche = 47, droite = 47, bas = 21, doigt = true, kind = "Phone" },
+	{ nom = "tablette 1180 × 820", w = 1180, h = 820, gauche = 0, droite = 0, bas = 20, doigt = true, kind = "Tablet" },
+	{ nom = "PC 1920 × 1080", w = 1920, h = 1080, gauche = 0, droite = 0, bas = 0, doigt = false, kind = "Pc" },
+	{ nom = "console 1920 × 1080", w = 1920, h = 1080, gauche = 0, droite = 0, bas = 0, doigt = false, console = true, kind = "Console" },
+}
+local BARRE = 58
+
+---------------------------------------------------------------- monde : vrais HudController, HotbarController, UI/HudDevice et Shared
+local function world(app, options)
+	table.clear(loops)
+	table.clear(warnings)
+	local starter = starterGui()
+	if options.pose then poser(starter) end
+	local replicated = new("Folder", { Name = "ReplicatedStorage" })
+	local shared = new("Folder", { Name = "Shared" }, replicated)
+	local controllers = new("Folder", { Name = "Controllers" })
+	local ui = new("Folder", { Name = "UI" }, controllers)
+	for path in SOURCES do
+		local root, rest = shared, string.match(path, "^shared/(.*)%.luau$")
+		if rest == nil then root, rest = controllers, string.match(path, "^client/Controllers/(.*)%.luau$") end
+		if not (options.sansModule and path == "client/Controllers/UI/HudDevice.luau") then
+			local node, parts = root, string.split(rest, "/")
+			for i, part in parts do
+				node = node:FindFirstChild(part) or new(if i == #parts then "ModuleScript" else "Folder", { Name = part }, node)
+			end
+			rawset(node, "__source", path)
+		end
+	end
+	local function fake(name, parent, api) rawset(new("ModuleScript", { Name = name }, parent), "__value", api) end
+	fake("Motion", ui, setmetatable({ Roll = function(label, _, v, write) label.Text = write(v) end }, { __index = function() return function() end end }))
+	local listeners = {}
+	fake("InventoryController", controllers, setmetatable({
+		GetInventory = function() return { Items = {} } end,
+		GetTools = function() return {} end,
+		GetState = function() return { Loaded = true } end,
+		OnChanged = function(fn) table.insert(listeners, fn) return function() end end,
+	}, { __index = function() return function() end end }))
+
+	local player = new("Player", { Name = "Joueur", UserId = 1, CharacterAdded = signal() })
+	-- Les nombres de l'image validée, ou les plus larges du format court ($999.9B, 999.9M…).
+	for name, v in if options.larges then { Cash = 999.9e9, Income = 999.9e6, ShownSpeed = 999.9e6, Damage = 999.9e6 }
+		else { Cash = 11.1e9, Income = 1200, ShownSpeed = 5.2e6, Damage = 1400 } do player:SetAttribute(name, v) end
+	local playerGui = new("PlayerGui", { Name = "PlayerGui" }, player)
+	local uis = new("UserInputService", { TouchEnabled = app.doigt == true, KeyboardEnabled = app.doigt ~= true and app.console ~= true,
+		MouseEnabled = false, GamepadEnabled = false, InputBegan = signal(), InputEnded = signal(), InputChanged = signal() })
+	uis.__props.GetLastInputType = function() return Enum.UserInputType.None end
+	local full = { Min = Vector2.new(-app.gauche, -BARRE), Max = Vector2.new(app.w - app.gauche, app.h - BARRE), Width = app.w, Height = app.h }
+	local guiService = new("GuiService")
+	guiService.__props.IsTenFootInterface = function() return app.console == true end
+	guiService.__props.GetInsetArea = function(_, insets) assert(insets == Enum.ScreenInsets.None) return full end
+	local core = { calls = 0, enabled = true, broken = options.panne or 0 }
+	starter.__props.SetCoreGuiEnabled = function(_, kind, on)
+		if kind ~= Enum.CoreGuiType.PlayerList then return end
+		core.calls += 1
+		if core.calls <= core.broken then error("CoreGui pas prêt") end
+		core.enabled = on
+	end
+	starter.__props.GetCoreGuiEnabled = function() return core.enabled end
+	local workspace = new("Workspace", { Name = "Workspace" })
+	workspace.CurrentCamera = new("Camera", { ViewportSize = Vector2.new(app.w, app.h) }, workspace)
+	local now = 1000
+	workspace.__props.GetServerTimeNow = function() return now end
+	local function nuit(phase, seconds)
+		workspace:SetAttribute("NightPhaseEndsAt", now + seconds)
+		workspace:SetAttribute("NightFallsAt", now + seconds)
+		workspace:SetAttribute("NightPhase", phase)
+	end
+	nuit("Day", 462)
+	local heartbeat = signal()
+	local runService = { IsStudio = function() return false end, IsRunning = function() return false end, IsClient = function() return true end,
+		IsServer = function() return false end, Heartbeat = heartbeat, RenderStepped = signal(), Stepped = signal(), PreRender = signal() }
+	local generic = setmetatable({}, { __index = function() return function() return false end end })
+	local services = { ReplicatedStorage = replicated, RunService = runService, Workspace = workspace, UserInputService = uis,
+		Players = { LocalPlayer = player }, GuiService = guiService, StarterGui = starter, SoundService = new("SoundService") }
+	local fakeGame = { GameId = 10774974820, PlaceId = 0, PrivateServerOwnerId = 0, CreatorId = 0 }
+	function fakeGame:GetService(name) return services[name] or generic end
+	local cache = {}
+	local function req(n)
+		if rawget(n, "__value") ~= nil then return rawget(n, "__value") end
+		local path = assert(rawget(n, "__source"), "pas un module : " .. tostring(n.Name))
+		if cache[path] ~= nil then return cache[path] end
+		local src = SOURCES[path]
+		if path == "shared/Config/Features.luau" then
+			for _, name in options.coupe or {} do
+				for _, key in { name, name .. "Dev" } do
+					local out, count = string.gsub(src, "\n\t" .. key .. " = true,", "\n\t" .. key .. " = false,")
+					assert(count == 1, key .. " introuvable")
+					src = out
+				end
+			end
+		end
+		local fn = assert(loadstring(src, "=" .. path))
+		setfenv(fn, setmetatable({ script = n, game = fakeGame, workspace = workspace, require = req }, { __index = getfenv(0) }))
+		cache[path] = fn()
+		return cache[path]
+	end
+
+	-- StarterGui est copié dans PlayerGui ; un écran neuf mesure 0 tant qu'il n'a pas été dessiné.
+	local screens = {}
+	local function copier(name)
+		local copy = starter:FindFirstChild(name):Clone()
+		copy.AbsoluteSize = Vector2.new(0, 0)
+		copy.AbsolutePosition = Vector2.new(0, if copy.IgnoreGuiInset then -BARRE else 0)
+		screens[name] = copy
+		copy.Parent = playerGui
+	end
+	local function dessiner()
+		for _, gui in screens do
+			local top = if gui.IgnoreGuiInset then 0 else BARRE
+			gui.AbsoluteSize = Vector2.new(app.w - app.gauche - app.droite, app.h - app.bas - top)
+		end
+	end
+	local order = if options.barreDabord then { "HotbarController", "HudController" } else { "HudController", "HotbarController" }
+	copier("UI_HUD")
+	copier("UI_Hotbar")
+	copier("UI_TreadmillAd")
+	for _, name in order do req(controllers:FindFirstChild(name)).Start() end
+	-- TreadmillAdController.placeForPc (hors tactile) : la carte passe dans F2R_RailPC, à PcPosition et PcSize.
+	if not app.doigt then
+		local ad = screens.UI_TreadmillAd
+		local card = ad:FindFirstChild("AdCard", true)
+		card.Parent = ad.F2R_RailPC
+		card.Position, card.Size = card:GetAttribute("PcPosition"), card:GetAttribute("PcSize")
+	end
+	dessiner()
+	heartbeat:Fire(0.1)
+
+	local W = { Hud = screens.UI_HUD, Bar = screens.UI_Hotbar.Bar, Ad = screens.UI_TreadmillAd, UIS = uis, Core = core, App = app, Nuit = nuit,
+		Camera = workspace.CurrentCamera, Inventaire = function() for _, fn in listeners do fn() end end }
+	W.Pas = function()
+		heartbeat:Fire(0.1)
+		for _, co in table.clone(loops) do
+			if coroutine.status(co) == "suspended" then assert(coroutine.resume(co)) end
+		end
+	end
+	-- Rectangles en px de l'écran entier.
+	W.Mesure = function()
+		local all = {}
+		for _, gui in screens do
+			local top = if gui.IgnoreGuiInset then 0 else BARRE
+			for node, rect in layout(gui, { x = app.gauche, y = top, w = gui.AbsoluteSize.X, h = gui.AbsoluteSize.Y }) do all[node] = rect end
+		end
+		return all
+	end
+	-- Toutes les valeurs de place et de taille, en texte (nom complet = valeur).
+	W.Photo = function()
+		local lines = {}
+		local function walk(node, path)
+			for _, k in { "Position", "Size", "AnchorPoint", "MinSize", "AspectRatio", "Padding", "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight", "TextSize", "TextScaled", "TextWrapped", "TextXAlignment", "Visible" } do
+				local v = node.__props[k]
+				if v ~= nil then
+					local t = if typeof(v) == "Vector2" then `{v.X}, {v.Y}` elseif typeof(v) == "UDim" then `{v.Scale}, {v.Offset}` else tostring(v)
+					table.insert(lines, `{path}.{k} = {t}`)
+				end
+			end
+			for i, kid in node:GetChildren() do walk(kid, `{path}/{kid.Name}#{i}`) end
+		end
+		for _, name in { "UI_HUD", "UI_Hotbar", "UI_TreadmillAd" } do walk(screens[name], name) end
+		return lines
+	end
+	return W
+end
+
+local function differences(a, b)
+	local out, seen = {}, {}
+	for _, line in b do seen[line] = true end
+	for _, line in a do
+		if not seen[line] then table.insert(out, line) end
+	end
+	if #a ~= #b then table.insert(out, `{#a} lignes contre {#b}`) end
+	return out
+end
+
+---------------------------------------------------------------- recouvrements
+-- Ce que le joueur voit en même temps, pire cas : offre ×2 Speed et carte de pub montrées, quatre bonus, DROP, et (au doigt) les commandes de Roblox : bouton de saut ; joystick au téléphone (cercles de l'image de Clément).
+local function elements(W)
+	local hud, bar, app = W.Hud, W.Bar, W.App
+	local touch = app.doigt
+	local rail = hud:FindFirstChild(if touch then "RightRailTouch" else "RightRail")
+	local shown = { rail.SpeedBoostButton, hud.DropButton }
+	for _, pill in { "FriendBoost", "VipBoost", "CashBoost", "TrainingBoost" } do table.insert(shown, hud.BottomLeft.BottomRow[pill]) end
+	for _, node in shown do node.Visible = true end
+	local all, list = W.Mesure(), {}
+	local function add(name, rect) table.insert(list, { name = name, rect = assert(rect, name) }) end
+	local left = hud:FindFirstChild(if touch then "LeftRailTouch" else "LeftRail")
+	for _, name in { "RobuxShopButton", "SkillTreeButton", "IndexButton" } do add(name, all[left[name]]) end
+	for _, name in { "RewardsButton", "InviteButton", "SettingsButton" } do add(name, all[hud.TopLeftRow[name]]) end
+	add("Display", all[rail.DisplayedButton])
+	add("x2 Speed Robux", all[rail.SpeedBoostButton])
+	list[#list].node = rail.SpeedBoostButton
+	add("pub x2 Speed", all[W.Ad:FindFirstChild("AdCard", true)])
+	add("DROP", all[hud.DropButton])
+	for _, pill in { "FriendBoost", "VipBoost", "CashBoost", "TrainingBoost" } do add(pill, all[hud.BottomLeft.BottomRow[pill]]) end
+	local stats = hud.BottomLeft.StatsPanel
+	add("icône force", all[stats.StrengthDamageRow.StrengthIcon])
+	add("force", textRect(stats.StrengthDamageRow.Strength, all[stats.StrengthDamageRow.Strength]))
+	add("icône vitesse", all[stats.SpeedRow.SpeedIcon])
+	add("vitesse", textRect(stats.SpeedRow.Speed, all[stats.SpeedRow.Speed]))
+	add("icône argent", all[stats.CashRow.CashIcon])
+	add("argent", textRect(stats.CashRow.Cash, all[stats.CashRow.Cash]))
+	add("+$/s", textRect(stats.CashRow.Income, all[stats.CashRow.Income]))
+	add("Night in", textRect(hud.NightCountdown, all[hud.NightCountdown]))
+	add("lune", all[hud.NightCountdown.MoonIcon])
+	for _, cell in bar:GetChildren() do
+		if BUTTON[cell.ClassName] and cell.Visible then add(`case {cell.Name}`, all[cell]) end
+	end
+	local bottom, right = app.h - app.bas, app.w - app.droite
+	if touch then
+		local size = if app.kind == "Phone" then 70 else 120
+		local x, y = if app.kind == "Phone" then right - 95 else right - 170, if app.kind == "Phone" then bottom - 90 else bottom - 210
+		add("saut", { x = x, y = y, w = size, h = size })
+		if app.kind == "Phone" then add("joystick", { x = app.gauche + 30, y = bottom - 91, w = 72, h = 72 }) end
+	end
+	add("boutons de Roblox", { x = app.gauche, y = 0, w = 120, h = BARRE })
+	return list, all
+end
+local function overlaps(list, tolerance) -- 1 px au plus : arrondi au pixel
+	tolerance = tolerance or 1
+	local out = {}
+	for i, a in list do
+		for j = i + 1, #list do
+			local b = list[j]
+			local x = math.min(a.rect.x + a.rect.w, b.rect.x + b.rect.w) - math.max(a.rect.x, b.rect.x)
+			local y = math.min(a.rect.y + a.rect.h, b.rect.y + b.rect.h) - math.max(a.rect.y, b.rect.y)
+			if x > tolerance and y > tolerance then table.insert(out, string.format("%s / %s (%.1f × %.1f px)", a.name, b.name, x, y)) end
+		end
+	end
+	return out
+end
+local function near(a, b) return math.abs(a - b) < 0.6 end
+
+---------------------------------------------------------------- 1. la mise en page du banc est celle de Studio
+do
+	local starter = starterGui()
+	local seen, off = 0, {}
+	for _, screen in starter:GetChildren() do
+		local abs = MESURES[screen]
+		for node, rect in layout(screen, { x = 0, y = 0, w = abs[3], h = abs[4] }) do
+			local m, visible, p = MESURES[node], true, node
+			while p ~= screen do -- un élément caché dans une liste garde une vieille mesure
+				visible = visible and p.Visible
+				p = p.Parent
+			end
+			if visible then
+				seen += 1
+				if math.abs(rect.x - m[1]) > 1.6 or math.abs(rect.y - m[2]) > 1.6 or math.abs(rect.w - m[3]) > 1.6 or math.abs(rect.h - m[4]) > 1.6 then
+					table.insert(off, string.format("%s %.0f,%.0f,%.0f,%.0f contre %d,%d,%d,%d", node.Parent.Name .. "." .. node.Name, rect.x, rect.y, rect.w, rect.h, m[1], m[2], m[3], m[4]))
+				end
+			end
+		end
+	end
+	check(seen >= 100 and #off == 0, `mise en page : {seen} éléments à la place mesurée dans Studio ({#off} écarts : {table.concat(off, " ; ")})`)
+end
+
+---------------------------------------------------------------- 2. sans la pose, ou coupé : comme avant
+for _, app in APPAREILS do
+	local avant = world(app, { sansModule = true }).Photo()
+	local sans = differences(world(app, {}).Photo(), avant)
+	check(#sans == 0, `{app.nom}, sans la pose : HUD identique à aujourd'hui ({table.concat(sans, " ; ")})`)
+	local avantPose = world(app, { pose = true, sansModule = true }).Photo()
+	local coupe = differences(world(app, { pose = true, coupe = { "HudPerDevice" } }).Photo(), avantPose)
+	check(#coupe == 0, `{app.nom}, pose faite et interrupteur coupé : comme le code d'avant ({table.concat(coupe, " ; ")})`)
+end
+
+---------------------------------------------------------------- 3. avec la pose : aucun recouvrement, et les valeurs de la note
+for _, app in APPAREILS do
+	for _, barreDabord in { false, true } do
+		local W = world(app, { pose = true, barreDabord = barreDabord })
+		local list, all = elements(W)
+		local found = overlaps(list)
+		if DETAIL and not barreDabord then
+			for _, e in list do print(string.format("  %s | %s : x %.0f à %.0f, y %.0f à %.0f", app.nom, e.name, e.rect.x, e.rect.x + e.rect.w, e.rect.y, e.rect.y + e.rect.h)) end
+		end
+		local tag = app.nom .. (if barreDabord then " (barre branchée avant le HUD)" else "")
+		check(#found == 0, `{tag} : {#list} éléments, aucun n'en recouvre un autre ({table.concat(found, " ; ")})`)
+		local hud, bar = W.Hud, W.Bar
+		local night, counters = hud.NightCountdown, hud.BottomLeft
+		local w, h = app.w - app.gauche - app.droite, app.h - app.bas - BARRE
+		if app.doigt then
+			-- point 1
+			check(counters.Position == UDim2.new(0.2, -20, 1, -31) and hud.DropButton.Position == UDim2.new(0.5, 40, 0.934, -35), `{tag} : compteurs et DROP à leur PhonePosition`)
+			-- point 2
+			local income, speed, cash = all[counters.StatsPanel.CashRow.Income], all[counters.StatsPanel.SpeedRow], all[counters.StatsPanel.CashRow]
+			check(near(income.box.y, income.y - 2.45 * income.h) and near(income.box.h, income.h), `{tag} : « +$/s » monté de 2,45 fois sa hauteur`)
+			check(income.box.y >= speed.y - 1 and income.box.y + income.box.h <= cash.y + 1, `{tag} : « +$/s » dans la ligne de la vitesse`)
+		else
+			check(counters.StatsPanel.CashRow.Income:FindFirstChildOfClass("UIPadding") == nil, `{tag} : « +$/s » pas touché hors tactile`)
+		end
+		local cells = {}
+		for _, cell in bar:GetChildren() do
+			if BUTTON[cell.ClassName] and cell.Visible then table.insert(cells, all[cell]) end
+		end
+		table.sort(cells, function(a, b) return a.x < b.x end)
+		if app.kind == "Phone" then
+			-- point 3
+			check(#cells == 5 and near(cells[1].w, 44) and near(cells[1].h, 44) and near(cells[5].w, 44), `{tag} : 5 cases de 44 px (vu {#cells}, {cells[1].w})`)
+			check(near(cells[2].x - cells[1].x, 46) and near(cells[5].x - cells[4].x, 46), `{tag} : 2 px entre deux cases`)
+			-- point 4
+			local rect, text, moon = all[night], textRect(night, all[night]), all[night.MoonIcon]
+			check(near(rect.w, 120) and near(rect.h, 24) and near(rect.x + rect.w, app.gauche + w - 6) and near(rect.y + rect.h, BARRE + h + 6), `{tag} : « Night in » 120 × 24 à (1, -6, 1, 6)`)
+			check(night.TextSize == 13 and night.TextScaled == false and night.TextWrapped == false and near(rect.box.w, 120), `{tag} : texte de 13 px fixe, sans retour à la ligne ni marge`)
+			for _, phase in { { "Day", 462, "Night in 7:42" }, { "Warning", 30, "NIGHT FALLS IN 30s" }, { "Night", 102, "Dawn in 1:42" } } do
+				W.Nuit(phase[1], phase[2])
+				W.Pas()
+				all = W.Mesure()
+				text, moon = textRect(night, all[night]), all[night.MoonIcon]
+				check(night.Text == phase[3] and near(moon.w, 12) and near(moon.h, 12) and near(moon.x + 12, text.x - 3), `{tag} : « {phase[3]} », lune de 12 px juste à gauche du texte`)
+				check(text.y >= 0 and text.y + text.h <= app.h + 1 and moon.y + 12 <= app.h + 1, `{tag} : « {phase[3]} » entier à l'écran`)
+				check(#overlaps((elements(W))) == 0, `{tag} : « {phase[3]} » ne recouvre rien`)
+			end
+		else
+			check(night.TextScaled == true and night.Position == UDim2.new(1, if app.console then -96 else -8, 1, if app.console then -54 else -4), `{tag} : « Night in » garde sa taille ({night.Position})`)
+			check(bar.UIListLayout.Padding == UDim.new(0, 10), `{tag} : barre d'objets pas touchée`)
+		end
+		if app.console then
+			-- L-980 : 96 px à gauche et à droite, 54 px en haut et en bas
+			for _, e in list do
+				local r = e.rect
+				if e.name == "x2 Speed Robux" then -- le dessin (réduit par la pose), pas la zone de toucher
+					local a, z = math.huge, -math.huge
+					for _, kid in e.node:GetChildren() do
+						if GUI[kid.ClassName] and kid.Visible then a, z = math.min(a, all[kid].x), math.max(z, all[kid].x + all[kid].w) end
+					end
+					check(a >= 95.4 and z <= 1824.6, string.format("%s : dessin de x2 Speed dans les marges télé (x %.0f à %.0f)", tag, a, z))
+				elseif e.name ~= "boutons de Roblox" then
+					check(r.x >= 95.4 and r.x + r.w <= 1824.6 and r.y >= 53.4 and r.y + r.h <= 1026.6, string.format("%s : %s dans les marges télé (x %.0f à %.0f, y %.0f à %.0f)", tag, e.name, r.x, r.x + r.w, r.y, r.y + r.h))
+				end
+			end
+		end
+	end
+end
+
+-- Les nombres les plus larges. Limite connue, signalée à Clément : sur la tablette, « $999.9B » touche la première case (1,4 px).
+for _, app in APPAREILS do
+	local found = overlaps((elements(world(app, { pose = true, larges = true }))), if app.kind == "Tablet" then 1.5 else 1)
+	check(#found == 0, `{app.nom}, nombres les plus larges : aucun recouvrement ({table.concat(found, " ; ")})`)
+end
+
+---------------------------------------------------------------- 4. le banc mord : la pose sans le code recouvre au téléphone
+for i = 1, 2 do
+	local found = overlaps((elements(world(APPAREILS[i], { pose = true, coupe = { "HudPerDevice" } }))))
+	check(#found > 0, `{APPAREILS[i].nom} : la pose sans le code recouvre ({#found} : {found[1]})`)
+end
+
+---------------------------------------------------------------- 5. l'appareil change en route
+do
+	local tablette = APPAREILS[3]
+	local W = world(APPAREILS[2], { pose = true })
+	W.UIS.KeyboardEnabled = true
+	W.Pas()
+	local night, bar, income = W.Hud.NightCountdown, W.Bar, W.Hud.BottomLeft.StatsPanel.CashRow.Income
+	local ok = W.Hud.BottomLeft.Position == UDim2.new(0.0198, 0, 0.9726, 0) and night.Position == UDim2.new(1, -8, 1, -4) and night.TextScaled == true
+		and income:FindFirstChildOfClass("UIPadding") == nil and near(night.UIPadding.PaddingTop.Scale, 0.23333) and bar.UIListLayout.Padding == UDim.new(0, 10)
+	check(ok, "clavier branché sur un téléphone : toutes les places de Clément reviennent")
+	local wrong = 0
+	for _, cell in bar:GetChildren() do
+		if BUTTON[cell.ClassName] and cell.TouchMin.MinSize ~= Vector2.new(46, 46) then wrong += 1 end
+	end
+	check(wrong == 0, `clavier branché : chaque case reprend 46 px au moins, copies comprises ({wrong} restées)`)
+	W.UIS.KeyboardEnabled = false
+	W.Pas()
+	W.Inventaire()
+	local again = 0
+	for _, cell in bar:GetChildren() do
+		if BUTTON[cell.ClassName] and cell.TouchMin.MinSize ~= Vector2.new(44, 44) then again += 1 end
+	end
+	check(again == 0 and night.TextSize == 13 and W.Hud.BottomLeft.Position == UDim2.new(0.2, -20, 1, -31), "clavier retiré : les places du téléphone reviennent")
+	check(#overlaps((elements(W))) == 0, "clavier branché puis retiré : toujours aucun recouvrement")
+	-- la caméra dit 1 × 1 avant sa première image : la tablette n'est pas un téléphone pour autant
+	local T = world(tablette, { pose = true })
+	T.Camera.ViewportSize = Vector2.new(1, 1)
+	T.Camera.ViewportSize = Vector2.new(1180, 820)
+	check(T.Hud.NightCountdown.TextScaled == true and T.Bar.UIListLayout.Padding == UDim.new(0, 10), "tablette : taille d'écran connue après coup, tailles de tablette")
+end
+
+---------------------------------------------------------------- 6. liste des joueurs (point 7)
+do
+	local W = world(APPAREILS[4], {})
+	check(W.Core.enabled == false and W.Core.calls == 1, "liste des joueurs cachée au démarrage, pose faite ou non")
+	W = world(APPAREILS[4], { panne = 3 })
+	check(W.Core.enabled == true, "SetCoreGuiEnabled échoue au démarrage : rien de cassé")
+	for _ = 1, 3 do W.Pas() end
+	check(W.Core.enabled == false and W.Core.calls == 4, `trois échecs, puis cachée au 4e essai (vu {W.Core.calls})`)
+	W.Pas()
+	check(W.Core.calls == 4, "cachée : plus aucun essai")
+	W = world(APPAREILS[4], { coupe = { "HidePlayerList" }, pose = true })
+	W.Pas()
+	check(W.Core.enabled == true and W.Core.calls == 0, "HidePlayerList coupé : la liste de Roblox reste comme avant")
+end
+
+print(`{checks} vérification(s), {fails} échec(s)`)

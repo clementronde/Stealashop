@@ -74,8 +74,8 @@
 -- (ligne 23 de la liste), ScrollingEnabled de la liste de l'inventaire pendant un glisser, et l'écran
 -- HotbarDrag de ce code. Écran recréé (ResetOnSpawn) : rebranché.
 --
--- À voir avec Clément (L-095 point 6, ligne 25) : sur un petit téléphone (667 × 375), la barre touche
--- l'argent. Le code ne déplace rien.
+-- L-1005 (Features.HudPerDevice) : une fois la pose de Clément faite, la taille des cases au téléphone et les marges télé
+-- viennent de UI/HudDevice (avant, sur un petit téléphone de 667 × 375, la barre touchait l'argent : L-095 point 6).
 --
 -- API (client) :
 --   HotbarController.Use(index)        l'action de la case `index` (barre de commande, bancs)
@@ -113,6 +113,19 @@ local Contract = Shared:WaitForChild("Contract")
 local Find = require(Contract:WaitForChild("Find"))
 local Icons = require(Contract:WaitForChild("Icons"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+-- L-1005 : places du HUD par appareil (UI/HudDevice ; facultatif : faux arbres des bancs).
+local HudDevice: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("HudDevice") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	if not ok then
+		warn(`[Hotbar] UI/HudDevice en erreur : {result}`)
+	end
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 -- Ce que la barre utilise d'InventoryController.
 type CardDrag = {
@@ -1241,6 +1254,9 @@ local function bind(gui: ScreenGui)
 	unbind()
 	local template = found :: GuiButton
 	template.Visible = false
+	if HudDevice then
+		HudDevice.Bind(gui) -- avant les copies du Template : elles prennent sa taille de téléphone
+	end
 	local icon = Find.path(template, "Icon")
 	local current: Screen = {
 		gui = gui,

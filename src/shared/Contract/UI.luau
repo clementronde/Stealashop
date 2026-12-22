@@ -1591,6 +1591,9 @@ table.insert(UI.Billboards, {
 
 -- Vague 70 (a230, L-189 points 2 et 6) : bonus de BottomRow (HudMenuController, Config/Hud.BottomRow), tout facultatif.
 -- NightCountdown lit aussi ses attributs PhonePosition et PhoneAnchorPoint sur téléphone (pas des éléments).
+-- L-1005 (UI/HudDevice) : BottomLeft et DropButton les lisent aussi, sur téléphone et tablette. PhonePosition sur BottomLeft
+-- dit que la pose du 22/12 est faite : sans lui, le HUD reste comme avant, sur tous les appareils. Le code trouve encore, sans
+-- les exiger : CashRow.Income, NightCountdown.Band et MoonIcon, et les UISizeConstraint et UIListLayout de UI_Hotbar.Bar.
 -- Entrée à part, facultative, comme TrainGainFly : la liste d'UI_HUD ne change pas.
 do
 	local elements: { Element } = {}
