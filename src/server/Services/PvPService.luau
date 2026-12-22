@@ -1806,7 +1806,8 @@ local function deposit(theft: Theft, root: BasePart)
 	end)
 	local secured, securedErr = pcall(function()
 		-- a521 (L-405) : et son poids (Card.Weight) ; pas de coup de chance pour un objet volé.
-		Net.Server.ItemSecured:Fire(thief, theft.ItemId, if okIncome then income else nil, stolen.Weight)
+		-- L-999 : "Player" = volé à un joueur (ou au bot) : l'écran d'arrivée garde sa carte, pas le bandeau des magasins.
+		Net.Server.ItemSecured:Fire(thief, theft.ItemId, if okIncome then income else nil, stolen.Weight, nil, "Player")
 	end)
 	if not secured then
 		warn(`[PvPService] ItemSecured vers {thief.Name} : {securedErr}`)

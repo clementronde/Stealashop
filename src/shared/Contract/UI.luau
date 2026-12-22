@@ -2991,4 +2991,33 @@ table.insert(UI.Billboards, {
 	} :: { Element },
 })
 
+-- L-999 (Clément 22/12, note docs/claude/notes/2026-12-22_bandeau_objet_vole.md) : le bandeau d'un objet ramené d'un magasin
+-- PNJ (UI_Escape, facultatif : sans lui, Card et Banner) et la carte d'un pack d'argent acheté (sans elle, le message).
+for _, screen in UI.Screens do
+	if screen.Name == "UI_Escape" then
+		local note = "sans lui, l'ancien écran « ITEM SECURED »"
+		table.insert(screen.Elements, { Path = "SecuredBanner", Class = "GuiObject", Optional = true, Note = note })
+		for _, name in { "StyleCommon", "StyleUncommon", "StyleRare", "StyleEpic", "StyleLegendary", "StyleMythic", "StyleSecret", "Glow", "ItemIcon" } do
+			table.insert(screen.Elements, { Path = `SecuredBanner.{name}`, Class = "ImageLabel", Optional = true })
+		end
+		for _, name in { "ItemName", "Rarity", "Income" } do
+			table.insert(screen.Elements, { Path = `SecuredBanner.{name}`, Class = "TextLabel", Optional = true })
+		end
+	end
+end
+table.insert(UI.Screens, {
+	Name = "UI_Obtained",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Dim", Class = "GuiObject", Optional = true, Note = "la carte ne se ferme que par OkButton" },
+		{ Path = "Card.Icon", Class = "ImageLabel", Optional = true, Note = "pas d'image du pack" },
+		{ Path = "Card.Tag", Class = "TextLabel", Optional = true, Note = "« CASH PACK » n'est pas écrit" },
+		{ Path = "Card.ItemName", Class = "TextLabel", Optional = true, Note = "le nom du pack n'est pas écrit" },
+		{ Path = "Card.GainIcon", Class = "GuiObject", Optional = true, Note = "le montant est seul" },
+		{ Path = "Card.Gain", Class = "TextLabel" },
+		{ Path = "Card.OkButton", Class = BUTTON },
+	} :: { Element },
+})
+
 return UI

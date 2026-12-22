@@ -5171,6 +5171,16 @@ local Features = {
 	-- false = la caisse à 6 objets, exactement.
 	ExclusiveCrateFive = false,
 	ExclusiveCrateFiveDev = false,
+	-- L-999 (Clément et Cantin, 22/12) : objet ramené d'un magasin PNJ (remote ItemSecured, from = "Store"), le bandeau
+	-- UI_Escape.SecuredBanner tombe du haut 2 s à la place de Card, Banner, Veil et SecuredFx (UiFeelController,
+	-- Escape/SecuredBanner). Lu à chaque arrivée. Un objet volé à un joueur garde la carte. false = la carte, comme avant.
+	SecuredBanner = true,
+	SecuredBannerDev = true,
+	-- L-999 (Clément et Cantin, 22/12) : achat Robux d'un pack d'argent donné par le serveur, la carte UI_Obtained montre le
+	-- montant à la place du message (MonetizationService.CashPackShown, remote PurchaseShown, PurchasedCardController). Lu par le
+	-- serveur à chaque don. false = le message, comme avant. Écran d'achat : DEV seul jusqu'au test joué (Cantin, 22/12).
+	PurchasedCard = false,
+	PurchasedCardDev = true,
 }
 
 export type Features = typeof(Features)
