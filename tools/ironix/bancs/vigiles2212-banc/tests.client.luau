@@ -220,6 +220,10 @@ post(g, "Chase")
 advance(0.2)
 check(playing(g, "WhistleRun") ~= nil and lamp.LocalTransparencyModifier == 1 and blade.LocalTransparencyModifier == 1, "E2 WhistleRun, lampe et objet cachés")
 check((clientFolder("Sifflet") ~= nil) == ACCESSOIRES, "E3 sifflet en main")
+if ACCESSOIRES then
+	local handle = clientFolder("Sifflet").Handle
+	check(handle.Anchored == false and handle.CanCollide == false and near((handle.Position - g.RightHand.Position).Magnitude, 0), "E3b sifflet dans la main droite, ni ancré ni solide (il ne retient pas le vigile)")
+end
 check(#sfx("Chase_Whistle") == 0, "E4 pas de son avant le marqueur")
 advance(0.15)
 check(#sfx("Chase_Whistle") == 1, "E5 son au marqueur Whistle (0,27 s)")

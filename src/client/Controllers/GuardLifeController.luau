@@ -570,26 +570,22 @@ local function holdWhistle(rec: Rec)
 	if copy == nil or hand == nil or not hand:IsA("BasePart") or handle == nil or not handle:IsA("BasePart") then
 		return
 	end
-	local parts: { BasePart } = {}
-	for _, inst in copy:GetDescendants() do
-		if inst:IsA("BasePart") then
-			table.insert(parts, inst)
+	-- Déjà dans la main et plus ancré avant d'entrer dans le jeu : une pièce ancrée soudée à sa main retiendrait le vigile.
+	copy:PivotTo(hand.CFrame * handle.CFrame:Inverse() * copy:GetPivot())
+	for _, part in copy:GetDescendants() do
+		if part:IsA("BasePart") then
+			part.Anchored = false
+			if part ~= handle then
+				local link = Instance.new("WeldConstraint")
+				link.Part0, link.Part1 = handle, part
+				link.Parent = part
+			end
 		end
 	end
 	local weld = Instance.new("Weld")
-	for _, part in parts do
-		if part ~= handle then
-			local link = Instance.new("WeldConstraint")
-			link.Part0, link.Part1 = handle, part
-			link.Parent = part
-		end
-	end
 	weld.Part0, weld.Part1 = hand, handle -- sans décalage (note)
 	weld.Parent = handle
 	put(copy)
-	for _, part in parts do
-		part.Anchored = false
-	end
 	rec.whistle = copy
 end
 
