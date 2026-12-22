@@ -31,6 +31,11 @@ local TABLE = {
 	{ "Mythic", "Z6_FoudreDeZeus", 10, 3.900, 7, 2, 250, 4.420, 4.700, 4.800, 5.660, 6.200, 35 },
 	{ "Secret", "Secret_ToilettesEnOr", 11, 4.500, 6, 2, 3600, 5.140, 5.420, 5.520, 6.400, 6.940, 35 },
 }
+-- 23/12 : cote du jeu depuis LuckP3 (Cantin 18/12 : la chance exacte au tirage de référence, plus de ×N tiré) ; le reste du tableau
+-- est la démo de la doc v5, jouée avec ses cotes à elle. Kraken, calcul à la main avec les tables de la zone 2 : colis Rare 1,2 % × 58,94 / 88,24
+-- + Peu commun 24,8 % × 0,83 / 88,12 + Commun 74 % × 0,00747 / 89,60 = 1,0413 % de Rares ; × 0,7513 / 3,4869 (son poids parmi les 4 Rares)
+-- × 85,8 % (sans effet) × 93,61 % (sans taille) = 1 sur 554,9, montré 550.
+local ODDS_NOW = { Rare = 550 }
 local EPS = 0.0015 -- la doc arrondit au millième
 
 -- Plan « du serveur » : texte relu par UnboxPlan.parse, cote = celle du témoin, luck 1.00, six gains au niveau 1 (la démo).
@@ -43,7 +48,8 @@ for _, row in TABLE do
 	local rarity, id, tier = row[1], row[2], row[3]
 	local kg = Weight.Tiers[tier].Min
 	local oneIn = ItemOdds.OneIn(id, nil)
-	check(oneIn == row[7], `{rarity} : cote du témoin {id} = 1 IN {row[7]} (lu : {tostring(oneIn)})`)
+	local wantOdds = ODDS_NOW[rarity] or row[7]
+	check(oneIn == wantOdds, `{rarity} : cote du témoin {id} = 1 IN {wantOdds} (lu : {tostring(oneIn)})`)
 	local plan = serverPlan(rarity, row[7])
 	check(plan ~= nil and plan.Odds == row[7] and plan.Luck == 1 and #plan.Hits == 6, `{rarity} : plan du serveur relu`)
 	local target = ChestPlan.Target(plan, nil)
@@ -191,8 +197,10 @@ check(fits, "la partition tient sous les plafonds du serveur et du client (une a
 ------------------------------------------------------------------------------
 -- 4. Interrupteur et branchement (coupé = l'ouverture d'aujourd'hui)
 ------------------------------------------------------------------------------
-check(Features.UnboxChestV5 == false and Features.UnboxChestV5Dev == true, "UnboxChestV5 : éteint en PROD, allumé dans le jeu DEV")
-check(Features.CrateEachReveal == false and Features.CrateEachRevealDev == true, "CrateEachReveal : éteint en PROD, allumé dans le jeu DEV")
+-- 23/12 : ouverture v5 en Réserve depuis le 17/12 (cae6bbca : remplacée par la v22b) ; CrateEachReveal rallumé partout le 18/12
+-- (ded7b422, Cantin : achat réel de la caisse exclusive).
+check(Features.UnboxChestV5 == false and Features.UnboxChestV5Dev == false, "UnboxChestV5 : en Réserve, coupé partout")
+check(Features.CrateEachReveal == true and Features.CrateEachRevealDev == true, "CrateEachReveal : allumé en PROD et dans le jeu DEV")
 local function chestEnabled(features, isDev)
 	OVERRIDE["shared/Config/Features"] = features
 	OVERRIDE["shared/Config/ProductIds"] = { IsDev = isDev }

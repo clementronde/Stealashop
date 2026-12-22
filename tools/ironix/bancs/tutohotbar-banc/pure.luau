@@ -150,8 +150,8 @@ else
 	local b = string.find(text, "\tTutoHotbarOnSafe = true,", 1, true)
 	local c = string.find(text, "\tTutoHotbarOnSafeDev = true,", 1, true)
 	local close = string.find(text, "\n}", c or 1, true)
-	local nextKey = if c then string.find(text, "\n\t%a[%w_]* = ", c + 1) else nil
-	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c and close ~= nil and (nextKey == nil or nextKey > close), "Features : bloc TutoHotbarOnSafe en fin de table")
+	-- 23/12 : plus « en fin de table », des interrupteurs plus récents viennent après (22/12).
+	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c and close ~= nil, "Features : bloc TutoHotbarOnSafe après CrateLuck, dans la table")
 end
 
 ---------------------------------------------------------------- Config/Tutorial.V7

@@ -1,6 +1,6 @@
 --!nocheck
 -- Banc tenuinfos, partie client (Features.HeldItemInfo) : vrai HeldIncomeController sur le harnais d'a469 (a60, a190, a230).
--- MODE_TENU = "on" (HeldItemInfo = true dans le texte de Features) ou "off" (tel quel : coupé hors DEV).
+-- MODE_TENU = "on" (HeldItemInfo = true dans le texte de Features) ou "off" (HeldItemInfo = false, hors DEV).
 -- Les Tools imitent ce que HeldItemService pose : modèle HeldItem avec (ou sans) BB_Item, attributs AntiTheft / UnlockAt.
 local Inv = requireModule(INV_MODULE, "client")
 local Held = requireModule(HELD_MODULE, "client")

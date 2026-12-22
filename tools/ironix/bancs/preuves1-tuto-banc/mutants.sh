@@ -30,7 +30,7 @@ mutant appelneuf client/Controllers/StarterPackOfferController.luau 's/(local fu
 # T-776 (2) : la fête du tapis affiche la Speed totale au lieu du gain.
 mutant fete client/Controllers/GainController.luau 's/local gain = speed - base/local gain = speed/' "T-776 \(2\) candidate"
 # T-813 (1) : le tuto v4 ne saute plus le magasin dont le chrono est fini.
-mutant sneak server/Services/TutorialService.luau 's/local skipClosed = auditOn\("TutorialStoreClosedSkip"\) or v4\(\)/local skipClosed = auditOn("TutorialStoreClosedSkip")/' "T-813 \(1\) candidate"
+mutant sneak server/Services/TutorialService.luau 's/local skipClosed = auditOn\("TutorialStoreClosedSkip"\) or v4\(\)/local skipClosed = false/' "T-813 \(1\) candidate"
 # T-857 (1) : le tuto v5 renvoie SneakIn (GO INSIDE) après la casse.
 mutant goinside server/Services/TutorialService.luau 's/if v5\(\) then\r?\n(\t+)return nil, stableBox\(session, store, position\) or breachPoint\(store\), nil, nil/if false then\n$1return nil, stableBox(session, store, position) or breachPoint(store), nil, nil/' "T-857 \(1\) candidate"
 # T-501 : l'objet exposé ne ferme plus le tuto aux étapes 1 à 4.

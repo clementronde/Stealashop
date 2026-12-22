@@ -15,6 +15,13 @@ local ON = SCENARIO == "on"
 setFeature("ShopLock", true)
 setFeature("LockNoCooldown", ON)
 setFeature("LockNoCooldownDev", false)
+-- 23/12 : LockShopServerRange coupé (audit 15/12, 9e752d85 : verrou seulement près de sa porte, allumé partout le 17/12 ; ici, personne
+-- n'a de corps devant la boutique). Allumé : banc lockshoprange.
+setFeature("LockShopServerRange", false)
+setFeature("LockShopServerRangeDev", false)
+-- LockNoGap coupé : le trou de 30 s testé ici a été retiré ensuite (L-901 point 2, Clément 14/12). Allumé : banc longlock.
+setFeature("LockNoGap", false)
+setFeature("LockNoGapDev", false)
 
 -- SkillTreeService (vrai) et TelemetryService (bouchon) ajoutés au faux arbre d'a32.
 SOURCES["stub/TelemetryService"] = [==[
