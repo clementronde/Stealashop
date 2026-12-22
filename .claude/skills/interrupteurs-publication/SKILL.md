@@ -20,8 +20,9 @@ description: À utiliser quand on ajoute ou change un interrupteur de Config/Fea
 ## L'essentiel
 
 - **Jamais de publication PROD sans l'accord explicite de Cantin**, dans le chat, pour cette publication-là. Les autres jeux : seulement quand Cantin le demande. Le LAB, jamais (atelier de Clément).
-- **DEV = version candidate** (Cantin 11/12, confirmé et précisé le 17/12 ; CLAUDE.md « Les 4 jeux ») : ce qui est allumé dans le DEV part en PROD. Une fonction en test peut rester `XDev = true` ; avant chaque publication, elle est validée (`X = true`) ou rangée dans la Réserve (`XDev = false`). Pas de copie candidate avec une autre configuration (essai du 17/12, branche `candidate/1712` gardée pour mémoire).
-- **Décision C2** (CLAUDE.md) : en PROD, seul ce qui a passé un test humain est allumé ; le reste est éteint et se rallume sans republier.
+- **DEV = version candidate** (Cantin 11/12, précisé le 17/12) : ce qui est allumé dans le DEV part en PROD ; ce qui n'est pas fini ou ne sort pas encore est coupé (Réserve) ou reste au LAB. Seules différences permises : identifiants des produits, sauvegardes, droits admin, outils de test (inertes hors DEV et Studio). Toute autre différence de jeu se nomme et se justifie.
+- Cantin teste le DEV publié, sur PC et téléphone, une seule fois par fonction. Un contrôle à part (TEST, copie locale) seulement pour un risque précis d'achat, de sauvegarde, de droits ou de publication, limité à ce périmètre. Pas de copie candidate avec une autre configuration (essai du 17/12, branche `candidate/1712` gardée pour mémoire).
+- **Décision C2** (24/11, précisée le 13/12) : en PROD, ce qui touche l'argent, les achats, les sauvegardes ou la première minute du joueur ne s'allume qu'après un test humain passé ; le reste après un banc vert et l'accord de Cantin. Tout ce qui est éteint doit pouvoir se rallumer sans republier.
 - Les 4 jeux (PROD, DEV, LAB, TEST) et leurs Id sont dans CLAUDE.md, section « Les 4 jeux, sécurité et publication ».
 
 ## Ajouter un interrupteur
@@ -30,20 +31,18 @@ Un bloc **en fin de table** de `src/shared/Config/Features.luau` (outil Edit : f
 
 ```lua
 	-- L-NNN (qui, date) : ce que ça fait, où c'est lu (service, fonction). Lu à chaque <moment>.
-	-- Éteint en PROD (décision C2) ; false = rien, comme avant.
-	MaFonction = false,
-	-- L-NNN : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	-- false = rien, comme avant.
+	MaFonction = true,
 	MaFonctionDev = true,
 ```
 
+- **Valeur à la fusion** (Cantin, 17/12 tard : plus de différence entre DEV et PROD) : `X = true` et `XDev = true`. Exceptions : ce qui touche l'argent, les achats, les sauvegardes ou la première minute reste à `X = false`, `XDev = true` jusqu'à son test joué (C2) ; ce qui attend un visuel, une valeur ou un choix est à `false` partout, avec sa ligne dans la Réserve.
 - Lecture dans le code neuf : `LiveFeatures.On("MaFonction")` (`X`, ou `XDev` dans le jeu DEV, valeur à chaud comprise). Le code ancien lit `X or (XDev and IsDev)` : ne pas le migrer en passant.
 - Coupé = exactement le comportement d'avant ; éteint = inerte (ni minuteur, ni écriture de profil, ni achat ouvert). Le banc le prouve : passe allumée, passe coupée.
 - À chaud (`LiveFeatures.Hot`, `/feature X on|off`) seulement après avoir vérifié que chaque lecture se fait au moment de l'action.
 - Agent d'un lot : il n'ajoute que son bloc ; le chef règle les deux côtés de `Features` à la fusion (skill `lot-agents`).
 
-## Profil « V1 candidate » : supprimé (Cantin, 14/12)
-
-Plus de `Config/LaunchProfile`, de `LaunchMode`, d'attribut `LaunchProfile` ni de plugin : le DEV habituel reste tel quel. Ne pas le recréer ; une place « comme la PROD » viendra plus tard, sur décision de Cantin. La soupape des achats du DEV publié s'appelle désormais `DevPublishedPurchases` (clé `Feature_DevPublishedPurchases`).
+Profil « V1 candidate » (`LaunchProfile`) : supprimé, ne pas le recréer (Cantin, 14/12). La soupape des achats du DEV publié s'appelle `DevPublishedPurchases` (clé `Feature_DevPublishedPurchases`).
 
 ## Retirer une fonction : la Réserve
 
@@ -63,9 +62,9 @@ Rallumer : la procédure est en tête de la Réserve. Quand Cantin demande « qu
 ## Avant une publication (DEV, TEST ou PROD)
 
 1. L'accord : la demande de Cantin ; pour la PROD, son oui explicite.
-2. `bash .claude/skills/interrupteurs-publication/xdev-sans-prod.sh` : chaque nom listé est validé (T- passé) ou rangé dans la Réserve. Sortie 0 avant de dire « tu peux publier ».
+2. `bash .claude/skills/interrupteurs-publication/xdev-sans-prod.sh` : chaque nom listé est validé (banc vert et accord de Cantin ; T- passée si une fiche existe), rangé dans la Réserve, ou dit à Cantin comme resté au DEV seul. Relire aussi les fiches T- ouvertes : un interrupteur déjà à `true` n'est pas dans cette liste.
 3. ContractChecker **sans ligne rouge** dans la sortie d'un Play sur la version à publier (le Play, c'est Cantin qui le lance ou l'autorise).
-4. Offres Robux : créées hors vente, mises en vente seulement quand leur interrupteur s'allume. **Prix du code (`Config/Monetization`) = prix Roblox**, tarification régionale et gérée coupée. Recette Open Cloud : [references/prix-robux.md](references/prix-robux.md).
+4. Offres Robux : créées hors vente, mises en vente seulement quand leur interrupteur s'allume. **Prix du code (`Config/Monetization`) = prix Roblox**, tarification régionale et gérée coupée. Recette Open Cloud : [references/prix-robux.md](references/prix-robux.md). Achat payé mais bloqué : [references/achat-bloque.md](references/achat-bloque.md).
 5. TEST : achats Robux et badges coupés (`ProductIds.PurchasesDisabled`) ; une version TEST plus ancienne que DEV se dit.
 6. Ligne de publication, écrite dans le compte rendu : `cible · révision des scripts (commit) · version de la place · ContractChecker · version publiée confirmée`.
 

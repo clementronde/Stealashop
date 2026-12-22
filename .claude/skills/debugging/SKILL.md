@@ -52,7 +52,7 @@ description: À utiliser pour un bug de Steal a Shop dont la cause n'est pas év
 
 ## Revue de complexité
 
-Quand plusieurs correctifs **réussis** s'accumulent sur un même système (exemple : 44 interrupteurs `Chase`, `Guard`, `Catch` pour la poursuite au 12/12, `GuardService.luau` passé de 5 224 à 8 247 lignes depuis le 29/11).
+Quand plusieurs correctifs **réussis** s'accumulent sur un même système (exemple : 55 interrupteurs `Chase`, `Guard`, `Catch` pour la poursuite au 22/12, `GuardService.luau` passé de 5 224 à 8 585 lignes depuis le 29/11).
 
 Mesurer : `git log` du système sur 7 jours, interrupteurs par préfixe dans `Config/Features`, taille des fichiers. Puis chercher :
 

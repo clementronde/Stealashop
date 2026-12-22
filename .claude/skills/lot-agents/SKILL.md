@@ -100,3 +100,9 @@ Un retour de relecteur se vérifie avant d'être appliqué et ne passe jamais au
 `Codé` (commit) · `Vérifié auto` (dossier du reçu, arbre `src`) · `Validé T-0NN` (qui, date) · `En PROD` (publication).
 
 « Sans objet » quand une étape ne s'applique pas (doc : pas de banc). Code en PROD ne veut pas dire actif en PROD : l'interrupteur `X` peut être à `false` (skill `interrupteurs-publication`).
+
+## Outils natifs et audits (Cantin, 15 et 17/12)
+
+- Attendre une session par `notify_when_idle` et les événements de fin, jamais par des relances ; passer par les messages entre sessions quand ça accélère. Avant de refaire un choix déjà tranché, chercher dans les anciennes conversations (`search_session_transcripts`). Efforts des agents inchangés tant qu'une comparaison n'a pas montré mieux.
+- Risques d'une sortie : agents de lecture indépendants, consolidés par le chef ; pas de nouvelle chaîne d'audit.
+- Dynamic Workflow, seulement sur demande explicite de Cantin : chercheurs indépendants, vérificateurs qui cherchent à réfuter, consolidation par le chef, lecture seule.

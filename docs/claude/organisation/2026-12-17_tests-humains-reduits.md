@@ -48,3 +48,9 @@ conséquence concrète pour le joueur.
   n'est identifié et que les contrôles proportionnés sont satisfaisants. Le retrait d'une fiche n'autorise jamais seul une
   publication ; une fonction ne reste pas non plus coupée au seul motif qu'une ancienne fiche n'a jamais été jouée. PROD
   toujours avec l'accord de Cantin.
+
+## 4. Précisions reprises de CLAUDE.md (17/12)
+
+- Avant chaque parcours, Claude vérifie que le DEV publié contient les fonctions à tester ; sinon il le dit et demande la publication.
+- Profils débutants sur un compte secondaire, jamais de reset du profil principal. Claude ne demande jamais de recompter, de chronométrer ni de refaire ce qu'un banc démontre.
+- Circonstances rares : commandes admin existantes, `ForceNextUnbox`, `/bubble` (prochaine bulle du tapis), crochets `…Test` ; forcer seulement l'entrée du tirage, le reste est le vrai code ; Studio ou DEV, admins seulement, jamais en PROD. Pas de grand menu TESTS (branche du pilote abandonné gardée, non fusionnée).

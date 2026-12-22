@@ -6,7 +6,7 @@ Tiré du brief réel du lot du tuto (`agents/brief-1312-tuto.md`, 13/12), compl�
 
 # Règles communes : lot <nom> (<date>, demandes de <qui>, accord de Cantin)
 
-Tu codes pour le jeu Roblox « Steal a Shop » (Luau `--!strict`, serveur autoritaire). Écris en français.
+Tu codes pour le jeu Roblox « Steal a Shop » (Luau `--!strict`, serveur autoritaire).
 
 ## Base
 
@@ -14,24 +14,22 @@ Ton worktree part de `main` à `<commit>`. Lance d'abord `git rev-parse HEAD` : 
 
 ## Avant de coder
 
-- Lis `C:\StealAShop\CLAUDE.md` (règles du projet).
-- Lis tes lignes de la liaison : `grep -m1 "^| L-NNN |" docs/Liaison-Code-Visuel.md`. Jamais tout le fichier (plus de 500 Ko).
+- Lis tes lignes de la liaison : `grep -m1 "^| L-NNN |" docs/Liaison-Code-Visuel.md`. Jamais tout le fichier (2 Mo).
 - Un point flou : prends la V0 (les mots de Clément, sinon ce que propose la ligne). Note chaque V0 et chaque question dans ton rapport ; ne bloque pas dessus.
 - Cherche d'abord ce qui existe (`Grep`). Les valeurs viennent de `src/shared/Config` ; une valeur inventée est écrite « V0 » dans le rapport.
 - Écris tes critères « Fini quand » avant de coder s'ils manquent.
 
 ## Règles de code
 
-- Fonction nouvelle ou comportement changé : derrière un interrupteur neuf, bloc `X = false` / `XDev = true` **en fin de table** de `Config/Features` (skill `interrupteurs-publication`).
+- Fonction nouvelle ou comportement changé : derrière un interrupteur neuf, bloc **en fin de table** de `Config/Features`, `X = true` / `XDev = true`, sauf argent, achats, sauvegardes et première minute : `X = false` / `XDev = true` (skill `interrupteurs-publication`).
 - Fichiers de `src/` en CRLF : outil Edit, jamais sed, awk ni `grep -v` pour écrire.
 - `<pièges connus du lot : fichier à 0 locale de marge, module à ne pas toucher…>`
 - Aucun visuel (couleurs, tailles, positions). S'il manque un élément d'UI, repli simple et rapport « ce que Clément doit poser » (noms dans `src/shared/Contract/UI.luau`).
-- Chaque remote est validé côté serveur.
 - Ne touche à aucun fichier d'un autre lot (liste en bas).
 
 ## Vérifier (après ton commit)
 
-- Typecheck A/B : `git archive <commit de base> src | tar -x -C <A>` et `cp -r src <B>`, puis `bash /c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3/typecheck.sh <A> <B>` : aucune erreur nouvelle (référence : ancien solveur 27, nouveau 0). Jamais typecheck2 sur le dépôt.
+- Typecheck A/B : `git archive <commit de base> src | tar -x -C <A>` et `cp -r src <B>`, puis `bash /c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3/typecheck.sh <A> <B>` : aucune erreur nouvelle (référence dans le skill `bancs`). Jamais typecheck2 sur le dépôt.
 - Banc de la demande : `tools/ironix/bancs/<id>-banc/run.sh` (modèle : un banc récent, `l806-banc`, `l807-banc`), interrupteur allumé = nouveau comportement, coupé = comme avant ; attentes en littéraux, jamais recalculées par la formule testée.
 - Bancs de ce que tu touches : ids trouvés par grep de tes fichiers dans le lanceur (`run-all-bancs.finale.sh`, cité en tête de `bancs.sh`), puis `bash tools/ironix/bancs/lanceur/bancs.sh lancer --repo <ton worktree> <ids…>`. Une seule passe, à la fin.
 - Un banc existant qui rate seulement parce que ta demande change exprès son attente : dis lequel et quelle attente, ne le modifie pas.
