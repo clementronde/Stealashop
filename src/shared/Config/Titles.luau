@@ -34,6 +34,7 @@ export type Title = {
 	Label: string, -- repli du texte au-dessus de la tête (attribut Label du style d'abord)
 	Desc: string, -- TitleDesc de la carte de l'inventaire
 	Weekly: boolean?, -- L-856 : titre de la semaine (AWARD de l'admin, AdminTitlesService), absent = titre ordinaire
+	Event: boolean?, -- titre de fête (Config/Countdown, CountdownService) : gagné par la présence, gardé pour toujours
 }
 
 -- Ce que le serveur sait d'un joueur pour décider (PlayerTitleService) : rang et nom de rôle dans le groupe du
@@ -89,6 +90,20 @@ do
 		table.insert(List, { Id = "BestThief", Label = "BEST THIEF", Desc = "Best thief of the week", Weekly = true })
 	end
 end
+
+-- Idée 8 du 22/12 (Features.CelebrationCountdown / …Dev ; cherchés sans erreur, absents d'un banc = coupé) : titres de fête
+-- (Config/Countdown.Titles), en fin de liste, notés dans TitlesGranted par CountdownService. Weekly = true aussi : jamais proposés
+-- ni donnés par GIVE TITLE ; Event = true : lus dans le profil et gardés. Coupé : la liste d'avant ; le profil garde le titre.
+pcall(function()
+	local features: any = (require :: any)(script.Parent:FindFirstChild("Features"))
+	local products = script.Parent:FindFirstChild("ProductIds")
+	local dev = products ~= nil and (require :: any)(products).IsDev == true
+	if features.CelebrationCountdown == true or (features.CelebrationCountdownDev == true and dev) then
+		for _, title in (require :: any)(script.Parent:FindFirstChild("Countdown")).Titles do
+			table.insert(List, { Id = title.Id, Label = title.Label, Desc = title.Desc, Weekly = true, Event = true })
+		end
+	end
+end)
 
 local ById: { [string]: Title } = {}
 for _, title in List do

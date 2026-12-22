@@ -93,11 +93,22 @@ local function savedTitles(value: any): { string }
 	end
 	for _, id in value do
 		local title = if type(id) == "string" then Titles.ById[id] else nil
-		if title ~= nil and title.Weekly ~= true and id ~= "Owner" and table.find(list, id) == nil and #list < #Titles.List then
+		if title ~= nil and (title.Weekly ~= true or title.Event == true) and id ~= "Owner" and table.find(list, id) == nil and #list < #Titles.List then
 			table.insert(list, id)
 		end
 	end
 	return list
+end
+
+-- Titres de fête (Config/Titles, Event ; CountdownService) : ce qu'un retrait des titres par un admin laisse dans TitlesGranted.
+local function eventTitles(value: any): { string }?
+	local list: { string } = {}
+	for _, id in savedTitles(value) do
+		if Titles.ById[id].Event == true then
+			table.insert(list, id)
+		end
+	end
+	return if #list > 0 then list else nil
 end
 
 local function log(message: string)
@@ -290,7 +301,7 @@ function PlayerTitleService.AdminGrant(player: Player, titleId: string?): (boole
 	if titleId == nil then
 		granted[player] = nil
 		if saved then
-			(data :: any).TitlesGranted = nil -- L-856 : REMOVE TITLE retire aussi les titres donnés pour toujours
+			(data :: any).TitlesGranted = eventTitles((data :: any).TitlesGranted) -- L-856 : REMOVE TITLE retire aussi les titres donnés pour toujours
 		end
 		data.Title = ""
 		compute(player)
@@ -343,7 +354,7 @@ function PlayerTitleService.AdminClearGranted(player: Player): (boolean, string?
 		for _, id in savedTitles((data :: any).TitlesGranted) do
 			table.insert(given, id)
 		end
-		(data :: any).TitlesGranted = nil
+		(data :: any).TitlesGranted = eventTitles((data :: any).TitlesGranted)
 	end
 	local list = compute(player) or {}
 	local title = data.Title
