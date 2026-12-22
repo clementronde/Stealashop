@@ -143,6 +143,12 @@ if ON then
 		assignPlot(p, plot)
 		step(1)
 		check(p:GetAttribute("TutorialStep") == 7 and p:GetAttribute("TutorialHint") == "StealAgain", `D1 plus rien à exposer : revoler, sans attendre le cadeau ({tostring(p:GetAttribute("TutorialHint"))})`)
+		data.Items.zzz = { Id = "Z1_HotDog", Source = "NPC", At = 0, Zone = 1, AntiTheft = true, UnlockAt = Workspace:GetServerTimeNow() - 1, Spot = { X = 1, Y = 0, Z = 0 } }
+		step(1)
+		check(p:GetAttribute("TutorialHint") == "TakeUnlocked", `D3 un autre objet au sol, prêt : le prendre, pas attendre le cadeau ({tostring(p:GetAttribute("TutorialHint"))})`)
+		data.Items.zzz = nil
+		step(1)
+		check(p:GetAttribute("TutorialHint") == "StealAgain", "D4 parti : revoler")
 		step(182)
 		check(p:GetAttribute("TutorialHint") == "TakeUnlocked", `D2 cadeau déverrouillé : le prendre et l'exposer ({tostring(p:GetAttribute("TutorialHint"))})`)
 	end

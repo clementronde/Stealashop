@@ -36,6 +36,8 @@ total_c=0
 total_f=0
 run_one() { # $1 = étiquette, $2 = fichier assemblé, $3 = motif de la ligne de résumé
 	local out line c f
+	# 22/12 (L-977) : cadeau tôt coupé (TutorialGiftEarly) : ce banc garde la preuve du cadeau de la fin ; allumé : debut2212-banc.
+	sed -i 's/^\tTutorialGiftEarly = true,/\tTutorialGiftEarly = false,/; s/^\tTutorialGiftEarlyDev = true,/\tTutorialGiftEarlyDev = false,/' "$2"
 	out=$("$LUAU" "$(cygpath -w "$2")" 2>&1)
 	line=$(printf '%s\n' "$out" | grep -E "$3" | tail -1)
 	if [ -z "$line" ]; then
