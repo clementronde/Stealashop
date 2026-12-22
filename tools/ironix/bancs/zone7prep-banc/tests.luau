@@ -260,7 +260,7 @@ for _, on in { false, true } do
 	same(factor, if on then 240 else 80, tag .. " : facteur du panneau du tapis (trail × 40, ×2 Speed, record 6)")
 	-- Bandeau de zone.
 	local lineLabel = { Text = "maquette", Visible = true, IsA = function(_, class) return class == "TextLabel" end }
-	local write = W.extract("client/Controllers/ZoneBannerController.luau", "local function writeSpeedBonus(", "\nend\n", { Formulas = Formulas, localPlayer = screenPlayer }, "\nreturn writeSpeedBonus")
+	local write = W.extract("client/Controllers/ZoneBannerController.luau", "local function writeSpeedBonus(", "\nend\n", { Config = { WaitForChild = function() return Formulas end }, require = function(value) return value end, localPlayer = screenPlayer }, "\nreturn writeSpeedBonus")
 	local BANNER = if on
 		then { [5] = false, [6] = "x3 Speed", [7] = "First heist: x3 Speed forever!" }
 		else { [5] = false, [6] = false }

@@ -59,7 +59,6 @@ local UiMotion = require(Config:WaitForChild("UiMotion"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local AdvicePanel = require(Shared:WaitForChild("AdvicePanel"))
 local Format = require(Shared:WaitForChild("Format"))
-local Formulas = require(Config:WaitForChild("Formulas"))
 local ZoneGateController = require(script.Parent:WaitForChild("ZoneGateController"))
 
 export type Level = AdvicePanel.Level
@@ -327,6 +326,7 @@ local function writeSpeedBonus(target: Screen, zoneIndex: number)
 	if bonusLabel == nil or not bonusLabel:IsA("TextLabel") then
 		return
 	end
+	local Formulas = require(Config:WaitForChild("Formulas"))
 	local gives = Formulas.ZoneSpeedBonus(zoneIndex) / Formulas.ZoneSpeedBonus(zoneIndex - 1)
 	bonusLabel.Visible = gives > 1
 	if gives > 1 then
