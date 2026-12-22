@@ -28,7 +28,8 @@
 --
 -- API (client) :
 --   CrateLoop.Start()                       suit les écrans de Config/ShopFx.Crate.Screens du PlayerGui
---   CrateLoop.Sample(t) -> Pose             la pose de la boucle au temps t (s, ramené dans la boucle) : bancs
+--   CrateLoop.Sample(t, smooth?) -> Pose    la pose de la boucle au temps t (s, ramené dans la boucle ; smooth, L-337 :
+--                                           Rays continue de tourner d'une boucle à l'autre) : bancs
 --   CrateLoop.GetTime(gui) -> number?       temps dans la boucle de cet écran (nil : pas de boucle en cours)
 --   CrateLoop.IsMoving(gui) -> boolean      la boucle écrit sur la caisse en ce moment
 
@@ -57,6 +58,26 @@ local HOVER_PLACED = (function(): boolean
 	end)
 	return ok and on == true
 end)()
+
+-- L-337 (Features.SmallScreens2212 / …Dev) : les rayons tournent en continu (360°, plus de retour à 0 toutes les Period s) ; un
+-- Rays que UI/FramewispFx tourne déjà (attribut FigmaSpin, même règle que RobuxShopController.figmaSpun) lui est laissé.
+-- Coupé : comme avant.
+local function isOn(name: string): boolean
+	local ok, on = pcall(function(): boolean
+		local features: any = require(Config:WaitForChild("Features"))
+		if features[name] == true then
+			return true
+		end
+		local ids: any = require(Config:WaitForChild("ProductIds"))
+		return features[name .. "Dev"] == true and ids.IsDev == true
+	end)
+	return ok and on == true
+end
+
+local function framewispTurns(rays: Instance): boolean
+	local value = rays:GetAttribute("FigmaSpin")
+	return value ~= nil and value ~= false and value ~= 0 and isOn("FramewispFx") and isOn("UiAttrFx") and isOn("RobuxShopRaysOwner")
+end
 
 local SPEC = ShopFx.Crate
 local TAU = 2 * math.pi
@@ -98,6 +119,7 @@ type Decoration = { item: Item, cell: number, x: number }
 
 type Rig = {
 	crate: GuiObject,
+	smooth: boolean, -- L-337 : rayons en continu (Features.SmallScreens2212, lu au départ de la boucle)
 	rays: Item?,
 	fade: UIGradient?,
 	fadeRotation: number,
@@ -142,7 +164,7 @@ local function bump(t: number, start: number, time: number): number
 	return math.sin(math.pi * u)
 end
 
-function CrateLoop.Sample(time: number): Pose
+function CrateLoop.Sample(time: number, smooth: boolean?): Pose
 	local period = SPEC.Period
 	local t = time % period
 	local bob = -math.sin(TAU * t / SPEC.BobPeriod) -- monte d'abord
@@ -166,7 +188,7 @@ function CrateLoop.Sample(time: number): Pose
 		button = math.max(button, bump(t, at - SPEC.ButtonTime / 2, SPEC.ButtonTime))
 	end
 	return {
-		Rays = SPEC.RaysTurn * t / period,
+		Rays = if smooth then (SPEC.RaysTurn * time / period) % 360 else SPEC.RaysTurn * t / period,
 		Glow = SPEC.GlowTo + (SPEC.GlowFrom - SPEC.GlowTo) * (0.5 + 0.5 * math.cos(TAU * t / period)),
 		IconY = SPEC.Bob * bob,
 		IconRotation = iconRotation,
@@ -275,11 +297,17 @@ local function setCascade(gui: ScreenGui)
 end
 
 local function buildRig(crate: GuiObject): Rig
-	local rays = item(pick(crate, "Rays"), false)
+	local smooth = isOn("SmallScreens2212")
+	local raysFound = pick(crate, "Rays")
+	if raysFound and smooth and framewispTurns(raysFound) then
+		raysFound = nil -- L-337 : FramewispFx seul écrit sa Rotation
+	end
+	local rays = item(raysFound, false)
 	local fadeFound = if rays then rays.object:FindFirstChild(SPEC.FadeName) else nil
 	local fade: UIGradient? = if fadeFound and fadeFound:IsA("UIGradient") then fadeFound :: UIGradient else nil
 	local rig: Rig = {
 		crate = crate,
+		smooth = smooth,
 		rays = rays,
 		fade = fade,
 		fadeRotation = if fade then fade.Rotation else 0,
@@ -514,7 +542,7 @@ local function step()
 					rig = buildRig(crate)
 					screen.rig = rig
 				end
-				applyRig(rig :: Rig, CrateLoop.Sample(now - openedAt))
+				applyRig(rig :: Rig, CrateLoop.Sample(now - openedAt, (rig :: Rig).smooth))
 			end
 		end
 	end

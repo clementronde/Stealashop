@@ -50,6 +50,9 @@
 -- L-898 (UI-021 v4, Features.TheftAlertV4 / …Dev) : écran de Clément seulement ; « HIT THEM! » dans Hint.HintLabel, l'icône de l'objet
 -- (Contract/Icons) dans ItemIcon, son revenu « $X/s » dans ItemRate (ItemChip caché sans objet), aucun chrono ; bloc POLICE visible
 -- (HudController.IsPoliceTimerShown) : Banner posé à l'attribut Banner@PoliceStackY. Coupé : rien de tout cela.
+-- L-898 (alerte v14, Features.SmallScreens2212 / …Dev) : ItemChip.ItemViewport (ViewportFrame) reçoit une copie de l'objet volé et une
+-- caméra de face, ItemIcon caché ; une seule copie à la fois, faite une fois par objet, détruite à la fermeture de l'écran.
+-- ItemViewport ou modèle absent, ou coupé : l'icône, comme avant.
 -- La batte s'équipe toute seule à l'alerte (6.2) : c'est BatController (PvP.AutoEquipBatOnAlert).
 --
 -- API (client) :
@@ -98,6 +101,7 @@ type View = {
 	arrow: GuiObject?, -- ImageLabel au contrat : seules sa Rotation et sa visibilité changent
 	itemChip: GuiObject?, -- L-898 (Features.TheftAlertV4) : pastille de l'objet volé, facultative
 	itemIcon: GuiObject?, -- ImageLabel : ICON_<ItemId>
+	itemViewport: ViewportFrame?, -- L-898 v14 : l'objet volé en 3D, facultatif
 	itemRate: GuiObject?, -- TextLabel : revenu par seconde de l'objet
 	hintLabel: GuiObject?, -- Hint > HintLabel : « HIT THEM! »
 	headline: TextLabel?, -- repli V0 seulement : la phrase entière
@@ -121,6 +125,7 @@ local ARROW = "Arrow"
 -- L-898 (UI-021 v4, posés par Clément dans le DEV v2406) : tous facultatifs, lus seulement avec Features.TheftAlertV4.
 local ITEM_CHIP = "ItemChip"
 local ITEM_ICON = "ItemIcon"
+local ITEM_VIEWPORT = "ItemViewport"
 local ITEM_RATE = "ItemRate"
 local HINT_LABEL = "Hint.HintLabel"
 local POLICE_STACK_ATTRIBUTE = "Banner@PoliceStackY" -- attribut de Banner : hauteur (échelle) quand le bloc POLICE est là
@@ -203,16 +208,21 @@ local function once(key: string, message: string)
 	end
 end
 
--- L-898 : Features.TheftAlertV4 / …Dev par Shared/LiveFeatures, lu à chaque affichage ; absent : coupé.
-local function v4On(): boolean
+-- Un interrupteur (ou sa variante …Dev) par Shared/LiveFeatures, lu à chaque affichage ; absent : coupé.
+local function liveOn(name: string): boolean
 	local module = Shared:FindFirstChild("LiveFeatures")
 	if module == nil or not module:IsA("ModuleScript") then
 		return false
 	end
 	local ok, on = pcall(function(): any
-		return (require(module :: any) :: any).On("TheftAlertV4")
+		return (require(module :: any) :: any).On(name)
 	end)
 	return ok and on == true
+end
+
+-- L-898 : Features.TheftAlertV4 / …Dev.
+local function v4On(): boolean
+	return liveOn("TheftAlertV4")
 end
 
 local function playerGui(): Instance?
@@ -284,6 +294,7 @@ local function guiObject(root: Instance, name: string): GuiObject?
 end
 
 local function clementView(screen: ScreenGui): View
+	local viewport = guiObject(screen, ITEM_VIEWPORT)
 	return {
 		gui = screen,
 		banner = guiObject(screen, BANNER),
@@ -292,6 +303,7 @@ local function clementView(screen: ScreenGui): View
 		arrow = guiObject(screen, ARROW),
 		itemChip = guiObject(screen, ITEM_CHIP),
 		itemIcon = guiObject(screen, ITEM_ICON),
+		itemViewport = if viewport and viewport:IsA("ViewportFrame") then viewport :: ViewportFrame else nil,
 		itemRate = guiObject(screen, ITEM_RATE),
 		hintLabel = guiObject(screen, HINT_LABEL),
 		headline = nil,
@@ -359,6 +371,7 @@ local function makeFallback(gui: Instance): View
 		arrow = nil,
 		itemChip = nil,
 		itemIcon = nil,
+		itemViewport = nil,
 		itemRate = nil,
 		hintLabel = nil,
 		headline = headline,
@@ -408,6 +421,93 @@ local function rateText(itemId: string): string?
 	return `{Format.money(income)}/s`
 end
 
+-- L-898 v14 : l'objet volé en 3D dans ItemViewport. Une seule copie (gardée tant que l'objet et l'écran sont les mêmes) ;
+-- model = nil : modèle introuvable, pas recherché à chaque passe.
+type Item3D = { viewport: ViewportFrame, itemId: string, model: Instance?, camera: Camera? }
+local item3D: Item3D? = nil
+-- Rien de ce qu'un ViewportFrame ne dessine pas (un Sound y jouerait quand même).
+local NOT_DRAWN = { "LuaSourceContainer", "Sound", "ParticleEmitter", "Trail", "Beam", "Light", "LayerCollector", "Highlight", "ProximityPrompt" }
+
+local function clearItem3D()
+	local current = item3D
+	item3D = nil
+	if current == nil then
+		return
+	end
+	if current.model then
+		current.model:Destroy()
+	end
+	if current.camera then
+		current.viewport.CurrentCamera = nil
+		current.camera:Destroy()
+	end
+end
+
+local function itemCopy(itemId: string): Model?
+	local def = Items.ById[itemId]
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild("Items") else nil
+	local template = if folder and def then folder:FindFirstChild(def.Asset, true) else nil
+	if template == nil or not (template:IsA("Model") or template:IsA("BasePart")) then
+		return nil
+	end
+	local copy: Instance? = template:Clone()
+	if copy == nil then
+		return nil -- Archivable = false
+	end
+	for _, descendant in copy:GetDescendants() do
+		for _, class in NOT_DRAWN do
+			if descendant:IsA(class) then
+				descendant:Destroy()
+				break
+			end
+		end
+	end
+	if copy:IsA("Model") then
+		return copy :: Model
+	end
+	local model = Instance.new("Model")
+	copy.Parent = model
+	model.PrimaryPart = copy :: BasePart
+	return model
+end
+
+-- Montre `itemId` dans `viewport` ; true s'il y est. Caméra de Config/SecuredCard.Preview (carte de l'objet sauvé, UI_Escape) :
+-- de face (−Z du pivot), un peu au-dessus, à une distance qui montre tout l'objet.
+local function showItem3D(viewport: ViewportFrame, itemId: string): boolean
+	local current = item3D
+	if current and current.viewport == viewport and current.itemId == itemId then
+		return current.model ~= nil
+	end
+	clearItem3D()
+	local made: Item3D = { viewport = viewport, itemId = itemId, model = nil, camera = nil }
+	item3D = made
+	local ok, err = pcall(function()
+		local settings = Config:FindFirstChild("SecuredCard")
+		local model = if settings then itemCopy(itemId) else nil
+		if model == nil then
+			return
+		end
+		local spec = (require(settings :: any) :: any).Preview
+		model:PivotTo(CFrame.new())
+		local center, size = model:GetBoundingBox()
+		local camera = Instance.new("Camera")
+		camera.FieldOfView = spec.FieldOfView
+		local distance = math.max(size.Magnitude / 2, 0.1) / math.tan(math.rad(spec.FieldOfView / 2)) * spec.Margin
+		local focus = center.Position
+		camera.CFrame = CFrame.lookAt(focus + Vector3.new(0, size.Y * spec.Lift, -distance), focus)
+		camera.Parent = viewport
+		model.Parent = viewport
+		viewport.CurrentCamera = camera
+		made.model = model
+		made.camera = camera
+	end)
+	if not ok then
+		once("item3d", `objet {itemId} en 3D impossible, l'icône reste : {err}`)
+	end
+	return made.model ~= nil
+end
+
 -- L-898 : « HIT THEM! », l'icône de l'objet volé et son revenu par seconde ; aucun chrono sur le bandeau. Une alerte
 -- d'intrusion (sans objet) ou un objet sans icône livrée cache ce qui n'a rien à montrer.
 local function showItem(target: View, theft: Theft)
@@ -415,11 +515,18 @@ local function showItem(target: View, theft: Theft)
 	local hasItem = theft.ItemId ~= ""
 	local icon = target.itemIcon
 	local texture = if hasItem then Icons.get(theft.ItemId) else nil
+	local viewport = target.itemViewport
+	local in3D = false
+	if viewport and hasItem and liveOn("SmallScreens2212") then
+		in3D = showItem3D(viewport, theft.ItemId)
+	else
+		clearItem3D()
+	end
 	if icon and icon:IsA("ImageLabel") then
 		if texture and (icon :: ImageLabel).Image ~= texture then
 			(icon :: ImageLabel).Image = texture
 		end
-		setVisible(icon, texture ~= nil)
+		setVisible(icon, texture ~= nil and not in3D)
 	end
 	local rate = if hasItem then rateText(theft.ItemId) else nil
 	if rate then
@@ -491,6 +598,10 @@ local function hideScreens()
 	end
 	if fallback and fallback.gui.Enabled then
 		Motion.Close(fallback.gui)
+	end
+	-- L-898 v14 : la copie 3D part une fois l'écran éteint (relu à chaque passe : la sortie animée finie).
+	if item3D and not (screen and screen:IsA("ScreenGui") and screen.Enabled) then
+		clearItem3D()
 	end
 end
 

@@ -17,7 +17,8 @@ local ShopFx = {
 		Element = "Crate",
 		Period = 4, -- L-204 : « boucle de 4 s »
 		DesignHeight = 372, -- hauteur de Crate dans la maquette (px)
-		-- Backdrop.Rays : −45° en 4 s, linéaire (16 rayons : la boucle ne saute pas) ; son UIGradient Fade tourne à
+		-- Backdrop.Rays : −45° en 4 s, linéaire (L-337, Features.SmallScreens2212 : sans retour à 0, l'image n'étant pas
+		-- régulière, le saut se voyait) ; son UIGradient Fade tourne à
 		-- l'inverse (L-203 a : Fade.Rotation = −Rays.Rotation), sinon le fondu tourne avec les rayons.
 		RaysTurn = -45, -- L-204
 		FadeName = "Fade",
