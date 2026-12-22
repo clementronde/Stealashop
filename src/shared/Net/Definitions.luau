@@ -335,7 +335,12 @@ local List: { RemoteDef } = {
 		Name = "WindowBroken",
 		Direction = "ServerToClient",
 		Reliable = true,
-		Args = { id("windowId"), { Name = "impactPoint", Kind = "Vector3" } },
+		-- breaker (L-988, Cantin 22/12) : le joueur dont le coup a cassé la vitre (sa joie, HitController).
+		Args = {
+			id("windowId"),
+			{ Name = "impactPoint", Kind = "Vector3" },
+			{ Name = "breaker", Kind = "Player", Optional = true },
+		},
 	},
 	{
 		-- Chaque coup validé (liaison L-028 a, DEV-016), pour que chacun voie les fissures des autres :

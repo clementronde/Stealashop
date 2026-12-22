@@ -65,13 +65,16 @@
 --       PV / PV max : 1 sans nouvelles (vitre pleine), 0 si elle est cassée.
 --   WindowController.PredictHit(windowId)
 --       Cantin 21/12 : un coup du joueur local vient de partir ; la barre de PV baisse tout de suite.
+--   WindowController.WouldBreak(windowId) -> boolean
+--       L-988 (Cantin 22/12) : le prochain coup du joueur local doit casser la vitre (PV connus, moins ses coups en route, au
+--       plus les dégâts attendus). Une prévision : seul WindowBroken dit qui a cassé.
 --   WindowController.GetWindow(windowId) -> (window: Instance?, model: Model?)
 --       L'objet `Window` (Part, MeshPart ou Model) et son magasin ou sa parcelle, s'ils sont là.
 --   WindowController.OnHP(fn(windowId, hp, maxHp)) -> déconnexion
 --   WindowController.OnHit(fn(windowId, point, hitter: Player?)) -> déconnexion
 --       Coups validés sur une vitrine du registre, celui qui casse compris (envoyé juste avant
 --       WindowBroken, mais non fiable : il peut aussi arriver juste après OnBroken).
---   WindowController.OnBroken(fn(windowId, impactPoint)) -> déconnexion
+--   WindowController.OnBroken(fn(windowId, impactPoint, breaker: Player?)) -> déconnexion     breaker : qui a cassé (L-988)
 --   WindowController.OnRebuilt(fn(windowId)) -> déconnexion        Broken repasse à false
 --   WindowController.OnRemoved(fn(windowId)) -> déconnexion        vitrine sortie de la map
 
@@ -110,7 +113,7 @@ local PREDICT_SECONDS: number = if BalanceCfg and BalanceCfg.Hit and BalanceCfg.
 
 type HPListener = (windowId: string, hp: number, maxHp: number) -> ()
 type HitListener = (windowId: string, point: Vector3, hitter: Player?) -> ()
-type BrokenListener = (windowId: string, impactPoint: Vector3) -> ()
+type BrokenListener = (windowId: string, impactPoint: Vector3, breaker: Player?) -> ()
 type IdListener = (windowId: string) -> ()
 -- L-889 : transparence d'origine d'un élément de la barre suivie.
 type Fade = { Object: Instance, Property: string, Value: number }
@@ -268,20 +271,29 @@ local function settle(windowId: string, drop: number)
 	end
 end
 
--- PV connus de la vitrine (les PV max si aucun coup n'a encore été reçu), moins les coups montrés d'avance.
-local function hpOf(entry: Entry, maxHp: number): number
-	local known = hpById[entry.Id]
-	local hp = if known == nil then maxHp else math.min(known.hp, maxHp)
-	local list = predicted[entry.Id]
+-- Coups montrés d'avance encore en route (les plus vieux que PREDICT_SECONDS sont rendus), ou nil.
+local function inFlight(windowId: string): { Predicted }?
+	local list = predicted[windowId]
 	if list == nil then
-		return hp
+		return nil
 	end
 	local now = os.clock()
 	while #list > 0 and now - list[1].At > PREDICT_SECONDS do
 		table.remove(list, 1)
 	end
 	if #list == 0 then
-		predicted[entry.Id] = nil
+		predicted[windowId] = nil
+		return nil
+	end
+	return list
+end
+
+-- PV connus de la vitrine (les PV max si aucun coup n'a encore été reçu), moins les coups montrés d'avance.
+local function hpOf(entry: Entry, maxHp: number): number
+	local known = hpById[entry.Id]
+	local hp = if known == nil then maxHp else math.min(known.hp, maxHp)
+	local list = inFlight(entry.Id)
+	if list == nil then
 		return hp
 	end
 	local shown = hp
@@ -1252,6 +1264,24 @@ function WindowController.PredictHit(windowId: string)
 	refresh(entry, rootPosition())
 end
 
+function WindowController.WouldBreak(windowId: string): boolean
+	local entry = entries[windowId]
+	if entry == nil or entry.Window:GetAttribute(BROKEN_ATTRIBUTE) == true then
+		return false
+	end
+	local maxHp = maxHpOf(entry)
+	local damage = expectedDamage(entry)
+	if maxHp <= 0 or damage <= 0 then
+		return false
+	end
+	local known = hpById[windowId]
+	local hp = if known == nil then maxHp else math.min(known.hp, maxHp)
+	for _, hit in inFlight(windowId) or {} do
+		hp -= hit.Damage
+	end
+	return hp <= damage
+end
+
 function WindowController.GetFraction(windowId: string): number
 	local entry = entries[windowId]
 	if entry and entry.Window:GetAttribute(BROKEN_ATTRIBUTE) == true then
@@ -1335,7 +1365,7 @@ function WindowController.Start()
 		end
 	end)
 
-	Net.Client.WindowBroken:Connect(function(windowId: string, impactPoint: Vector3)
+	Net.Client.WindowBroken:Connect(function(windowId: string, impactPoint: Vector3, breaker: Player?)
 		local known = hpById[windowId]
 		if known then
 			known.hp = 0
@@ -1347,7 +1377,7 @@ function WindowController.Start()
 			refresh(entry, rootPosition())
 		end
 		for _, listener in table.clone(brokenListeners) do
-			task.spawn(listener, windowId, impactPoint)
+			task.spawn(listener, windowId, impactPoint, breaker)
 		end
 	end)
 

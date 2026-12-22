@@ -35,6 +35,10 @@
 --   AnimationController.NeedsTwoHands(character) -> boolean   objet tenu Big, Huge ou Colossal (HoldItem, vague 56)
 --   AnimationController.AdjustPlayer(name, speed) -> boolean  vitesse de lecture d'une piste en cours (voir plus bas)
 --   AnimationController.FreezePlayer(duration) -> boolean     arrêt sur image du perso local (F-027, voir plus bas)
+--   AnimationController.HoldPlayer(duration)                  le même arrêt, sans interrupteur (coup en zone safe, L-986)
+--   AnimationController.HasPlayer(name) -> boolean            l'animation est livrée (posée, avec un AnimationId)
+--   AnimationController.PlayPlayerAt(name, at, fadeTime?) -> AnimationTrack?   jouée à partir de `at(piste)` s (L-988)
+--   AnimationController.SwapPlayer(from, to, shift, fadeTime) `to` prend la suite de `from` au même moment du geste (L-988)
 --   AnimationController.AfterGrab(callback) -> boolean
 --     callback(fromGrab) quand le Grab en cours a posé le colis (voir plus haut) : fromGrab = true.
 --     Sans Grab en cours, tout de suite, avant le retour : callback(false), et AfterGrab renvoie
@@ -48,6 +52,7 @@ local RunService = game:GetService("RunService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local AnimFolder = Shared:WaitForChild("Anim")
 local AnimPlayer = require(AnimFolder:WaitForChild("AnimPlayer"))
+local AnimFeel = require(Shared:WaitForChild("Config"):WaitForChild("AnimFeel"))
 local MarkerSounds = require(AnimFolder:WaitForChild("MarkerSounds"))
 local Animations = require(Shared:WaitForChild("Contract"):WaitForChild("Animations"))
 
@@ -59,7 +64,7 @@ type StrikeFeel = {
 	fade: (name: string, fallback: number?) -> number?,
 	isStrike: (name: string) -> boolean,
 	impact: (name: string, track: AnimationTrack) -> (),
-	hold: (track: AnimationTrack, duration: number) -> (),
+	hold: (track: AnimationTrack, duration: number, rate: number?) -> (),
 	setSpeed: (track: AnimationTrack, speed: number) -> (),
 	runRate: (name: string, groundSpeed: number) -> number?,
 }
@@ -187,6 +192,13 @@ local function impactMuted(name: string): boolean
 	return ok and result == true
 end
 
+-- L-988 (SwapPlayer) : `shadows[to] = from`, `to` a pris la suite de `from`, qui joue encore sans se voir (`dimmed`) : c'est le
+-- marqueur Impact de `from` qui fait partir le coup et son son, `to` reste muette.
+local shadows: { [string]: string } = {}
+local dimmed: { [string]: boolean } = {}
+-- Poids de la piste relayée : pas 0, une piste sans poids ne donne plus ses marqueurs.
+local DIMMED_WEIGHT = 0.01
+
 local carryAnim: string? = nil
 -- Grab lancés (PlayPlayer) et dernier Grab qui a posé son colis ; appels d'AfterGrab en attente.
 local grabPlays = 0
@@ -241,11 +253,56 @@ function AnimationController.PlayPlayer(name: string, fadeTime: number?): Animat
 		return nil
 	end
 	local feel = strikeFeel
-	local track = anims:Play(name, if feel then feel.fade(name, fadeTime) else fadeTime)
+	-- L-988 : relancée après un SwapPlayer, elle retrouve son poids.
+	local weight = if dimmed[name] then 1 else nil
+	dimmed[name] = nil
+	shadows[name] = nil
+	local track = anims:Play(name, if feel then feel.fade(name, fadeTime) else fadeTime, weight)
 	if track and name == GRAB_ANIMATION then
 		onGrabStarted(track)
 	end
 	return track
+end
+
+function AnimationController.HasPlayer(name: string): boolean
+	return AnimPlayer.findAnimation(playerFolder, name) ~= nil
+end
+
+-- L-988 : joue `name` depuis `at(piste)` s, au fondu `fadeTime` tel quel (pas celui des coups).
+function AnimationController.PlayPlayerAt(name: string, at: (track: AnimationTrack) -> number, fadeTime: number?): AnimationTrack?
+	local anims = current
+	if anims == nil then
+		return nil
+	end
+	local weight = if dimmed[name] then 1 else nil
+	dimmed[name] = nil
+	shadows[name] = nil
+	local track = anims:Play(name, fadeTime, weight)
+	if track then
+		track.TimePosition = at(track)
+	end
+	return track
+end
+
+-- L-988 : le perso se met à marcher pendant un coup corps entier : `to` (haut du corps) continue le geste où `from` en est,
+-- `shift` s plus tôt ; `from` s'efface sans s'arrêter (voir `shadows`). `to` pas livrée : `from` s'arrête.
+function AnimationController.SwapPlayer(from: string, to: string, shift: number, fadeTime: number)
+	local anims = current
+	local source = if anims then anims.tracks[from] else nil
+	if anims == nil or source == nil or not source.IsPlaying then
+		return
+	end
+	local at = math.max(source.TimePosition - shift, 0)
+	local track = anims:Play(to, fadeTime, if dimmed[to] then 1 else nil)
+	if track == nil then
+		source:Stop(fadeTime)
+		return
+	end
+	track.TimePosition = at
+	dimmed[to] = nil
+	shadows[to] = from
+	dimmed[from] = true
+	source:AdjustWeight(DIMMED_WEIGHT, fadeTime)
 end
 
 -- Voir l'en-tête.
@@ -283,21 +340,37 @@ end
 -- tient l'arrêt : chaque piste passe par l'arrêt partagé (StrikeFeel.hold, cumulé avec l'arrêt au marqueur Impact) et ses
 -- vitesses décidées pendant l'arrêt (AdjustPlayer : rythme du tapis ; course portée) sont rendues à la fin, au lieu de la
 -- vitesse notée au départ. Renvoie false (rien n'est fait, l'appelant fait comme avant) si coupé ou sans StrikeFeel.
+-- L-988 : un *_Finish n'est pas figé, il a déjà son ralenti (AnimFeel.BodyHits.FinishRate).
 function AnimationController.FreezePlayer(duration: number): boolean
-	local feel = strikeFeel
-	if feel == nil or not freezeFactorOn() then
+	if strikeFeel == nil or not freezeFactorOn() then
 		return false
 	end
+	local anims = current
+	local spared: { [AnimationTrack]: boolean } = {}
+	for name in AnimFeel.BodyHits.FinishStop do
+		local track = if anims then anims.tracks[name] else nil
+		if track then
+			spared[track] = true
+		end
+	end
+	AnimationController.HoldPlayer(duration, spared)
+	return true
+end
+
+-- Arrêt sur image de toutes les pistes en cours du personnage local, sauf `spared` (L-986 : coup de batte en zone safe).
+function AnimationController.HoldPlayer(duration: number, spared: { [AnimationTrack]: boolean }?)
+	local feel = strikeFeel
 	local character = player.Character
 	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
 	local animator = if humanoid then humanoid:FindFirstChildOfClass("Animator") else nil
-	if animator == nil then
-		return true
+	if feel == nil or animator == nil then
+		return
 	end
 	for _, track in (animator :: Animator):GetPlayingAnimationTracks() do
-		feel.hold(track, duration)
+		if spared == nil or not spared[track] then
+			feel.hold(track, duration)
+		end
 	end
-	return true
 end
 
 function AnimationController.StopPlayer(name: string, fadeTime: number?)
@@ -553,6 +626,8 @@ local function clearCharacter()
 	end
 	carryAnim = nil
 	holdPlaying = false
+	table.clear(shadows)
+	table.clear(dimmed)
 end
 
 local function onCharacter(character: Model)
@@ -640,8 +715,8 @@ function AnimationController.Start()
 	end
 	for _, entry in MarkerSounds.Player do
 		AnimationController.OnMarker(entry.Anim, entry.Marker, function()
-			if impactMuted(entry.Anim) then
-				return -- Cantin 11/12 : coup refusé, pas de son d'impact
+			if impactMuted(entry.Anim) or shadows[entry.Anim] then
+				return -- Cantin 11/12 : coup refusé, pas de son d'impact ; L-988 : le son vient de la piste relayée
 			end
 			MarkerSounds.play(entry.Sound, rootPart())
 		end)
@@ -659,7 +734,8 @@ function AnimationController.Start()
 				AnimationController.OnMarker(name, spec.Marker or "Impact", function()
 					local anims = current
 					local track = if anims then anims.tracks[name] else nil
-					if track and not impactMuted(name) then -- Cantin 11/12 : coup refusé, pas d'arrêt sur image
+					local source = shadows[name] -- L-988 : la piste relayée dit si le coup est refusé
+					if track and not impactMuted(source or name) then -- Cantin 11/12 : coup refusé, pas d'arrêt sur image
 						feel.impact(name, track)
 					end
 				end)

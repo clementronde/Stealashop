@@ -574,7 +574,7 @@ local function breakWindow(window: Window, breaker: Player, impactPoint: Vector3
 	local token = window.RebuildToken
 	hideGlass(window)
 	window.Object:SetAttribute(BROKEN_ATTRIBUTE, true)
-	Net.Server.WindowBroken:FireAll(window.Id, impactPoint)
+	Net.Server.WindowBroken:FireAll(window.Id, impactPoint, breaker) -- breaker : L-988, Cantin 22/12
 	task.delay(rebuildDelay(window), function()
 		-- Points d'attente (AddRebuildGate) : le magasin ne se rouvre pas tant que ses vigiles ne
 		-- sont pas rentrés (GuardService). Au plus GATE_MAX_WAIT s d'attente en plus, par sécurité.

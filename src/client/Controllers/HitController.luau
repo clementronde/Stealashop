@@ -60,6 +60,12 @@
 -- Impact (joueur qui court vers elle pendant le geste) : elle est frappée à ce moment, avec son retour local. Et la barre
 -- de PV baisse dès l'envoi du coup (WindowController.PredictHit), sans attendre le serveur. Coupé : comme avant.
 --
+-- Coups corps entier et joie sur la casse (L-988, Cantin 22/12, Features.FullBodyHits ; règle complète et réglages :
+-- Shared/Anim/BodyHits) : à l'arrêt, la série *_Full de l'arme ; en mouvement, le haut du corps ; un coup qui doit casser la
+-- vitre (WindowController.WouldBreak, vraie vitre, coup pas refusé, perso à l'arrêt) est un *_Finish, dont la joie ne continue
+-- que si WindowBroken dit que ce joueur a cassé. Pendant ce coup-là puis pendant la joie, un clic ne fait rien (il n'est pas
+-- gardé). Module absent, coupé, ou animations pas livrées : comme avant.
+--
 -- Lu sur les objets (rien n'est cherché par chemin) :
 --   Tool de casse : attribut ToolId (ToolService). La batte (slot 2, attribut BatTool, jamais
 --   ToolId) est ignorée ici : son coup est à BatController ;
@@ -71,11 +77,13 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Balance = require(Config:WaitForChild("Balance"))
+local AnimFeel = require(Config:WaitForChild("AnimFeel"))
 local Shatter = require(Config:WaitForChild("Shatter"))
 local Tools = require(Config:WaitForChild("Tools"))
 -- a538 (L-505) : coups variés (Shared/Anim/HitVariants, Features.HitVariants / HitVariantsDev, séries de Config/Tools).
@@ -110,6 +118,24 @@ local hitVariants: HitVariantsApi? = (function(): HitVariantsApi?
 	return if ok and type(result) == "table" then result :: any else nil
 end)()
 
+-- L-988 : Shared/Anim/BodyHits (types ouverts : le module est facultatif) ; absent : comme avant.
+type BodySession = {
+	Launch: (self: BodySession, name: string, windowId: string?) -> AnimationTrack?,
+	Struck: (self: BodySession, windowId: string, tool: Tool, character: Model) -> (),
+	Broken: (self: BodySession, windowId: string, mine: boolean) -> (),
+	Blocks: (self: BodySession) -> boolean,
+	Stop: (self: BodySession, fade: number) -> (),
+}
+local bodyHits: any = (function(): any
+	local anim = Shared:FindFirstChild("Anim")
+	local module = if anim then anim:FindFirstChild("BodyHits") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 -- Cantin 21/12 : Features.WindowHitSmooth ; Shared/LiveFeatures absent (faux arbre d'un banc) : coupé.
 local function smooth(): boolean
 	local ok, on = pcall(function(): boolean
@@ -121,6 +147,8 @@ end
 -- Ce que ce contrôleur utilise de WindowController (Cantin 21/12).
 type WindowApi = {
 	PredictHit: (windowId: string) -> (),
+	WouldBreak: ((windowId: string) -> boolean)?, -- L-988
+	OnBroken: ((listener: (windowId: string, impactPoint: Vector3, breaker: Player?) -> ()) -> () -> ())?,
 }
 
 -- Ce que ce contrôleur utilise d'AnimationController (a09).
@@ -185,6 +213,7 @@ local animation: AnimationApi? = nil
 local shatter: ShatterApi? = nil
 local truck: TruckApi? = nil
 local windowApi: WindowApi? = nil
+local body: BodySession? = nil -- L-988 ; nil : module absent ou AnimationController trop ancien
 local lastHitAt = -math.huge -- heure « de rythme » du dernier coup (voir onActivated)
 local queuedClick = false -- un clic trop tôt attend la fin de l'intervalle (voir l'en-tête)
 local pending: PendingHit? = nil -- un seul à la fois
@@ -272,8 +301,52 @@ local function moveMagnitude(): number
 	return if humanoid then humanoid.MoveDirection.Magnitude else 0
 end
 
--- Joue l'animation du coup ; renvoie sa piste (nil si l'animation n'est pas encore livrée).
-local function playHit(tool: Tool): AnimationTrack?
+-- L-988 : l'animation du joueur `name` est livrée.
+local function hasAnimation(name: string): boolean
+	local ok, has = pcall((animation :: any).HasPlayer, name)
+	return ok and has == true
+end
+
+local function isMoving(): boolean
+	return moveMagnitude() > AnimFeel.MovingKick.MoveThreshold
+end
+
+-- L-988 : coup corps entier ou haut du corps de l'arme `def` ; `breaking` : la vitre que ce coup doit casser. nil : pas de
+-- version corps entier (coupé, pas livrée, autre arme), la série d'avant se joue.
+local function playBodyHit(def: any, breaking: string?): AnimationTrack?
+	local session = body
+	local variants = hitVariants
+	if session == nil or variants == nil or not variants.on() then
+		return nil
+	end
+	local moving = isMoving()
+	local series: { string }? = bodyHits.names(def, moving, hasAnimation)
+	if series == nil then
+		return nil
+	end
+	if breaking and not moving then
+		local finish = bodyHits.finish(def, hasAnimation)
+		if finish then
+			local track = session:Launch(finish, breaking)
+			if track then
+				return track
+			end
+		end
+	end
+	local name = variants.pick(series, bodyHits.alike(series, lastVariant))
+	if name == nil then
+		return nil
+	end
+	local previous = lastVariant
+	if previous and previous ~= name then
+		pcall((animation :: AnimationApi).StopPlayer, previous, variants.StopFade)
+	end
+	lastVariant = name
+	return session:Launch(name)
+end
+
+-- Joue l'animation du coup ; renvoie sa piste (nil si l'animation n'est pas encore livrée). `breaking` : voir playBodyHit.
+local function playHit(tool: Tool, breaking: string?): AnimationTrack?
 	local api = animation
 	if api == nil then
 		return nil
@@ -281,6 +354,12 @@ local function playHit(tool: Tool): AnimationTrack?
 	local toolId = tool:GetAttribute(TOOL_ID_ATTRIBUTE)
 	local def = if type(toolId) == "string" then Tools.ById[toolId] else nil
 	local fallback = if def then def.HitAnimation else DEFAULT_ANIMATION
+	if def then
+		local ok, track = pcall(playBodyHit, def, breaking)
+		if ok and track then
+			return track
+		end
+	end
 	-- a538 (L-505) : allumé, un coup de la série de l'arme tiré au hasard, jamais le même deux fois de suite ; le coup
 	-- d'avant, s'il joue encore, s'arrête (une autre piste ne repart pas du début comme la même). Pas livré : le repli.
 	local series = if def then def.HitAnimations else nil
@@ -331,6 +410,14 @@ local function strike(windowId: string, point: Vector3, isWindow: boolean, quiet
 	end
 end
 
+-- L-988 : un coup part sur une vitre ; s'il la casse, la joie de ce joueur (cas 3 de BodyHits).
+local function noteStrike(windowId: string, isWindow: boolean, tool: Tool, character: Model)
+	local session = body
+	if session and isWindow then
+		session:Struck(windowId, tool, character)
+	end
+end
+
 -- 29/11 : le joueur local est attrapé (attribut GuardStunned, règle NoHitWhenCaught allumée).
 local function isCaught(): boolean
 	return player:GetAttribute(CAUGHT_ATTRIBUTE) ~= nil
@@ -370,6 +457,7 @@ local function strikeLate(hit: PendingHit)
 	if refusal and hit.Track then
 		pcall(refusal.setMuted, hit.Track, quiet)
 	end
+	noteStrike(windowId, isWindow, hit.Tool, hit.Character)
 	strike(windowId, point, isWindow, quiet)
 	local api = shatter
 	if api and isWindow and not quiet then
@@ -399,6 +487,9 @@ local function sendHit(hit: PendingHit)
 				track:Stop(CAUGHT_FADE)
 			end)
 		end
+		if body then
+			body:Stop(CAUGHT_FADE)
+		end
 		return
 	end
 	if not canStrike(hit.Tool, hit.Character) then
@@ -407,6 +498,7 @@ local function sendHit(hit: PendingHit)
 	if hit.Late then
 		strikeLate(hit)
 	else
+		noteStrike(hit.WindowId, hit.IsWindow, hit.Tool, hit.Character)
 		strike(hit.WindowId, hit.Point, hit.IsWindow, hit.Quiet)
 	end
 end
@@ -455,8 +547,50 @@ local function deferHit(
 	task.delay(IMPACT_MAX_WAIT, sendHit, hit)
 end
 
+-- L-988 : le coup en attente sur la vitre `windowId` (ou sans cible) est abandonné : elle est déjà cassée et la joie prend sa
+-- place, sans son ni arrêt à son marqueur. false : il vise autre chose, il reste.
+local function cancelPending(windowId: string): boolean
+	local hit = pending
+	if hit == nil then
+		return true
+	end
+	if hit.WindowId ~= windowId and not hit.Late then
+		return false
+	end
+	hit.Sent = true
+	pending = nil
+	local connection = hit.Connection
+	hit.Connection = nil
+	if connection then
+		connection:Disconnect()
+	end
+	local track = hit.Track
+	if track then
+		if refusedHit then
+			pcall(refusedHit.setMuted, track, true)
+		end
+		pcall(function()
+			track:Stop(AnimFeel.BodyHits.CheerFade)
+		end)
+	end
+	return true
+end
+
+-- L-988 : le *_Finish à jouer si la joie est possible maintenant : outil en main, vivant, à l'arrêt, pas attrapé.
+local function cheerName(tool: Tool, character: Model): string?
+	if not canStrike(tool, character) or isCaught() or isMoving() then
+		return nil
+	end
+	local toolId = tool:GetAttribute(TOOL_ID_ATTRIBUTE)
+	local def = if type(toolId) == "string" then Tools.ById[toolId] else nil
+	return if def then bodyHits.finish(def, hasAnimation) else nil
+end
+
 -- `due` : le clic gardé, qui part à l'heure prévue (son attente est finie : pas de nouveau contrôle).
 local function onActivated(tool: Tool, due: boolean?)
+	if body and body:Blocks() then
+		return -- L-988 : le coup qui casse n'a pas fini, ou la joie se joue
+	end
 	local now = os.clock()
 	local wait = MIN_INTERVAL - (now - lastHitAt)
 	if wait > 0 and not due then
@@ -488,7 +622,6 @@ local function onActivated(tool: Tool, due: boolean?)
 	local planned = lastHitAt + MIN_INTERVAL
 	lastHitAt = if now - planned <= MIN_INTERVAL / 4 then planned else now
 	flushPending()
-	local track = playHit(tool)
 	local windowId, point, isWindow, model, kind = findTarget(root :: BasePart)
 	-- Cantin 11/12 (Shared/RefusedHit) : coup que le serveur refusera avec son message : le geste et HitWindow restent,
 	-- l'impact non (lecture muette au marqueur, pas de retour local). Chaque lecture est réglée, refusée ou non.
@@ -498,14 +631,18 @@ local function onActivated(tool: Tool, due: boolean?)
 		if windowId and model and refusal.on() then
 			quiet = isRefused(root :: BasePart, windowId, model, kind)
 		end
-		if track then
-			pcall(refusal.setMuted, track, quiet)
-		end
+	end
+	local bars = windowApi
+	local breaks = isWindow and not quiet and body ~= nil and bars ~= nil and bars.WouldBreak ~= nil and bars.WouldBreak(windowId :: string)
+	local track = playHit(tool, if breaks then windowId else nil)
+	if refusal and track then
+		pcall(refusal.setMuted, track, quiet)
 	end
 	if windowId and point then
 		if track then
 			deferHit(windowId, point, isWindow, quiet, tool, character, track, false)
 		else
+			noteStrike(windowId, isWindow, tool, character)
 			strike(windowId, point, isWindow, quiet) -- pas d'animation : le coup part au clic
 		end
 		local api = shatter
@@ -569,11 +706,38 @@ function HitController.Start()
 			windowApi = result :: any
 		end
 	end
+	-- L-988 : la joie de ce joueur, et de lui seul, sur le coup qui casse la vitre.
+	local anims: any = animation
+	local bars = windowApi
+	if bodyHits and anims and type(anims.SwapPlayer) == "function" and bars and bars.OnBroken then
+		local session: BodySession = bodyHits.new({
+			Play = anims.PlayPlayer,
+			PlayAt = anims.PlayPlayerAt,
+			Stop = anims.StopPlayer,
+			Swap = anims.SwapPlayer,
+			Moving = isMoving,
+			CheerName = cheerName,
+			CancelPending = cancelPending,
+			Step = function(callback: () -> ()): () -> ()
+				local connection = RunService.Heartbeat:Connect(callback)
+				return function()
+					connection:Disconnect()
+				end
+			end,
+		})
+		body = session
+		bars.OnBroken(function(windowId: string, _impactPoint: Vector3, breaker: Player?)
+			session:Broken(windowId, breaker == player)
+		end)
+	end
 	-- 29/11 : la capture interrompt tout de suite le coup en attente (sans attendre son marqueur Impact).
 	player:GetAttributeChangedSignal(CAUGHT_ATTRIBUTE):Connect(function()
 		local hit = pending
 		if hit and isCaught() then
 			sendHit(hit)
+		end
+		if body and isCaught() then
+			body:Stop(CAUGHT_FADE) -- L-988 : la joie aussi
 		end
 	end)
 	player.CharacterAdded:Connect(watchCharacter)
