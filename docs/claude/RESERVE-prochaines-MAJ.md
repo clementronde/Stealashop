@@ -54,7 +54,7 @@
 
 **Zone 7, le reste**
 - **Code** : fini le 22/12 ; à juger en jeu, la poursuite au panneau de la zone 7.
-- **Clément** : map et modèles, tapis et objets, `PLOT_Treadmill_Japan`, `FX_Trail_Sakura`, `ICON_Trail_Sakura`, 3 couleurs d'Index, `UI_Icon_Zone7`.
+- **Clément** : map et modèles, tapis et objets, `PLOT_Treadmill_Japan`, `FX_Trail_Sakura`, `ICON_Trail_Sakura`, 3 couleurs d’Index (`UI_Icon_Zone7` est posée).
 - **Le jour même** : fermer les anciens serveurs, ne pas éteindre ensuite (packs payés en attente).
 - Rapport : `agents-rapport/zone7-2212.md` ; fiche d'origine de T-757 : `docs/claude/notes/2026-12-15_tests-retires-2.md`.
 
