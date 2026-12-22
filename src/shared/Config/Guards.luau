@@ -526,6 +526,45 @@ local Guards = {
 		FadeOut = 0.4, -- s, fondu de disparition (V0)
 		FadeIn = 0.4, -- s, fondu de réapparition dans son magasin (V0)
 	},
+
+	-- L-987 (Features.GuardLife / …Dev ; Guard/Life pose l'état, GuardLifeController le montre). Valeurs de la note de Clément
+	-- (docs/claude/notes/2026-12-22_vigile_sifflote.md) sauf les lignes « V0 ». Apparence seulement.
+	Life = {
+		Range = 80, -- studs : au-delà, rien n'est joué ni monté chez ce joueur (MaxDistance des signes)
+		RangeKeep = 90, -- V0 : gardé jusque-là une fois monté (pas de clignotement à la limite)
+		Fade = 0.3, -- s, marche et pause, endormissement
+		HushFade = 0.25, -- s, GuardHush
+		WhistleFade = 0.12, -- s
+		-- Phrases : Beats battements (une note chacun), Time s avec le son. Sound : objet Sound de Clément dans Assets/Sounds.
+		Beat = 0.6, -- s (100 battements par minute)
+		Phrases = {
+			{ Sound = "Guard_Hum_1", Beats = 4, Time = 2.7 },
+			{ Sound = "Guard_Hum_2", Beats = 4, Time = 2.5 },
+			{ Sound = "Guard_Hum_3", Beats = 6, Time = 4 },
+		},
+		SilenceMin = 6, -- s
+		SilenceMax = 15,
+		-- Son du sifflotement (Features.GuardWhistleSound).
+		Muffled = { Frequency = 1100, Volume = 0.6 }, -- vitre pas cassée
+		Clear = { Frequency = 20000, Volume = 1 },
+		FilterQ = 0.707,
+		BreakTime = 0.2, -- s, étouffé → clair
+		RepairTime = 0.5, -- s, clair → étouffé
+		CutTime = 0.08, -- s, mélodie coupée à Freeze
+		SoundRange = 75, -- studs : au-delà, la phrase n'est pas lancée
+		Rolloff = { [0] = 1, [15] = 1, [30] = 0.6, [50] = 0.25, [75] = 0 },
+		-- Notes de musique (gabarit BB_GuardNote).
+		Notes = { Max = 3, Life = 1.6, Rise = 2.5, FreezeHold = 0.2, FallEnd = 1.5 },
+		-- « ZZZ » (gabarit BB_GuardSnore), V0 : l'écart et les tailles de signes_v2 ne sont pas dans le dépôt.
+		Snore = { Scales = { 0.6, 0.8, 1 }, Every = 0.25, Life = 1.6, Side = 1.2, Step = 0.7, Rise = 0.6, PopTime = 0.15, PopScale = 1.5 },
+		SignDistance = 80, -- MaxDistance des notes et des « ZZZ »
+		-- Objets en main cachés (nom → caché), rendus en poursuite après le sifflet.
+		LeftHand = { "ACC_Z1_Hachoir", "ACC_Z2_Sabre", "ACC_Z4_Massue", "ACC_Z6_Bouclier" },
+		Accessories = "Vigile_Accessoires", -- dossier de Assets/Guards
+		Whistle = { Name = "Sifflet", ShowAt = 0.1, HideAt = 0.83 }, -- s de WhistleRun
+		Chair = { Name = "Chaise", SlideDistance = 2.9, FallFrom = 0.1, FallTo = 0.43, GoneAfter = 2 },
+		WakeLead = 0.867, -- s : GuardWake finit avec le boost
+	},
 }
 
 -- L-933 (Features.GuardSightRadiusV2, ou …Dev dans le jeu DEV) : portée de repérage réduite (SightRadiusV2 plus haut).

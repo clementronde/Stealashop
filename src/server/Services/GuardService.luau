@@ -835,6 +835,14 @@ GuardService._Sleep = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
+-- L-987 (22/12, Features.GuardLife / …Dev) : ce que fait le vigile de jour (ronde, pause, repérage, sommeil, départ), posé en
+-- attributs pour GuardLifeController (Guard/Life ; apparence seulement). Absent (faux arbres des vieux bancs) : rien.
+GuardService._Life = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Guard.Life)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
 -- L-832 (Cantin 14/12, Features.InvisibleBoost / …Dev, boost Robux « Invisible ») : joueur invisible sans objet tenu ni porté,
 -- pas vu des vigiles, policiers et conducteurs (Guard/Invisible : hiddenFromNight, spawnGuard, StartDriverChase, update).
 -- Absent (faux arbres des bancs plus anciens) : personne n'est caché, comme avant.
@@ -5648,6 +5656,13 @@ local function step()
 					local tracked, failure = pcall(GuardService._Nav.Track, guard, now)
 					if not tracked then
 						warnOnce("nav", `[GuardService] Guard/Nav.Track : {failure}`)
+					end
+				end
+				if ok and guard.alive and GuardService._Life and guard.kind == "Day" then
+					-- L-987 (Guard/Life) : lecture seule de l'état du vigile ; une erreur ne touche pas à sa marche.
+					local shown, why = pcall(GuardService._Life.Tick, guard, now, GuardService._Notices[guard.model], GuardService._Inspections[guard.model], GuardService._Sleep)
+					if not shown then
+						warnOnce("life", `[GuardService] Guard/Life.Tick : {why}`)
 					end
 				end
 			end
