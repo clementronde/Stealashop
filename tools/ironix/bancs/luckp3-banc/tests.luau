@@ -928,9 +928,19 @@ do
 		{ 3, { 0, 0, 55, 30, 12, 3 } }, { 5, { 0, 0, 25, 50, 20, 5 } }, { 8, { 0, 0, 0, 60, 32, 8 } }, { 13, { 0, 0, 0, 35, 52, 13 } }, { 16, { 0, 0, 0, 20, 64, 16 } },
 		{ 24, { 0, 0, 0, 0, 76, 24 } }, { 100, { 0, 0, 0, 0, 0, 100 } },
 	}
+	-- L-985 (Cantin 22/12) : ExclusiveCrateFive allumé, 5 cases (60 / 25 / 10 / 4 / 1), calculées à la main par la même règle.
+	local FIVE = Features.ExclusiveCrateFive == true
+	if FIVE then
+		CRATE = {
+			{ 1, { 60, 25, 10, 4, 1 } }, { 2, { 20, 50, 20, 8, 2 } }, { 2.5, { 0, 62.5, 25, 10, 2.5 } },
+			{ 3, { 0, 55, 30, 12, 3 } }, { 5, { 0, 25, 50, 20, 5 } }, { 8, { 0, 0, 60, 32, 8 } }, { 13, { 0, 0, 35, 52, 13 } }, { 16, { 0, 0, 20, 64, 16 } },
+			{ 24, { 0, 0, 0, 76, 24 } }, { 100, { 0, 0, 0, 0, 100 } },
+		}
+	end
+	local last = if FIVE then 5 else 6
 	for _, c in CRATE do
 		local got, total = crate(c[1])
-		local ok = #got == 6 and near(total, 100, 1e-9)
+		local ok = #got == last and near(total, 100, 1e-9)
 		for i, x in c[2] do
 			ok = ok and near(got[i], x, 1e-9) and got[i] >= 0
 		end
@@ -938,9 +948,9 @@ do
 	end
 	check(ChanceDetails.CrateLuck({ Dose = 3, Pass = 2, Server = 8, Event = 3, Admin = 2, Mega = 100, Picks = 4 }) == 13 and ChanceDetails.CrateLuck({ Dose = 3 }) == 3 and ChanceDetails.CrateLuck({}) == 1 and ChanceDetails.CrateLuck({ Dose = 3, Pass = 2 }) == 5, "caisse exclusive : chance = somme dose + gamepass + Server Luck (×13 ; ×5), sans événement, admin ni crochetage")
 	local texts = ChanceDetails.CrateTexts({ Dose = 3, Pass = 2, Server = 8 })
-	check(texts ~= nil and texts[4] == "35%" and texts[5] == "52%" and texts[6] == "13%" and texts[1] == "0%", "caisse exclusive : cases écrites à la chance du joueur (×13 : 35 %, 52 %, 13 %)")
+	check(texts ~= nil and texts[last - 2] == "35%" and texts[last - 1] == "52%" and texts[last] == "13%" and texts[1] == "0%", "caisse exclusive : cases écrites à la chance du joueur (×13 : 35 %, 52 %, 13 %)")
 	local function top(parts)
-		return ChanceDetails.CratePercents(parts)[6]
+		return ChanceDetails.CratePercents(parts)[last]
 	end
 	check(top({ Pass = 2 }) > top({}) and top({ Dose = 3 }) > top({ Pass = 2 }) and top({ Dose = 3, Pass = 2 }) > top({ Dose = 3 }) and top({ Server = 8 }) > top({ Server = 4 }) and top({ Server = 4 }) > top({ Server = 2 }) and top({ Dose = 3, Pass = 2, Server = 8 }) > top({ Dose = 3, Server = 8 }) and top({ Dose = 3, Server = 8 }) > top({ Server = 8 }), "caisse exclusive : chaque achat de plus monte la meilleure case")
 	-- Le serveur tire la caisse avec la même fonction que l'affichage.

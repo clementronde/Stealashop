@@ -36,9 +36,9 @@ end
 addPlay(ada, 7.5 * 60 - played() * 60)
 advance(0.6)
 if ON then
-	-- 7,5 min : entre le centre du repère 1 (0,070330) et celui du repère 2 (0,228572), à mi-chemin de 5 à 10 min.
+	-- 7,5 min : entre le centre du repère 1 (0,070330) et celui du repère 2 (0,228572), à 6,5 / 9 du chemin de 1 à 10 min.
 	local p = played()
-	local want = 0.0703295 + (0.2285715 - 0.0703295) * (p - 5) / 5
+	local want = 0.0703295 + (0.2285715 - 0.0703295) * (p - 1) / 9
 	check(near(fill.Size.X.Scale, want, 0.005), `7,5 min : remplissage {fill.Size.X.Scale} ~ {want} (minutes {p})`)
 	check(fill.Size.Y.Scale == 0.411765 and gloss.Size.Y.Scale == 0.173529, "hauteurs de Clément gardées (Fill 0,411765, FillGloss 0,173529)")
 	check(gloss.Size.X.Scale == fill.Size.X.Scale, "FillGloss suit Fill")
@@ -47,7 +47,7 @@ if ON then
 	check(near(fill.Size.X.Scale, 0.5450535, 0.005), `20 min : au centre du repère 4 (0,545054 ; reçu {fill.Size.X.Scale})`)
 	addPlay(ada, 3700)
 	advance(0.6)
-	for _, minutes in { 5, 10, 15, 20, 30, 45, 60 } do
+	for _, minutes in { 1, 10, 15, 20, 30, 45, 60 } do
 		claimPlay(ada, minutes)
 	end
 	advance(0.6)

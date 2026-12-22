@@ -4,7 +4,7 @@
 -- L'écran porte des mots d'état partout où une maquette peut en laisser : « READY! » dans Preview_3.RewardName (défaut réel
 -- du 16/12) et son ombre, dans Template.RewardName, dans le Timer visible de chaque case d'exemple ; contour Today_Preview_3
 -- et coche Claimed de Preview_2 visibles. Le code ne décide jamais sur ces textes ni sur Visible : au départ aucune case ne
--- dit « READY! », rien ne se réclame au toucher ; à 300 s de jeu, seule la case de 5 min est prête et se prend une fois.
+-- dit « READY! », rien ne se réclame au toucher ; à 60 s de jeu, seule la case de 1 min est prête et se prend une fois (L-995).
 -- Attentes en littéraux.
 do
 	local mt = getmetatable(make("Frame", {}))
@@ -34,7 +34,7 @@ end
 
 section("config")
 check(Features.RewardsReadyLabel == true and Features.RewardsReadyLabelDev == true, "RewardsReadyLabel et …Dev allumés (comme le DEV)")
-check(#Rewards.Playtime == 7 and Rewards.Playtime[1].Minutes == 5 and Rewards.Playtime[3].Minutes == 15, "sept paliers : 5 min en 1er, 15 min en 3e")
+check(#Rewards.Playtime == 7 and Rewards.Playtime[1].Minutes == 1 and Rewards.Playtime[3].Minutes == 15, "sept paliers : 1 min en 1er, 15 min en 3e")
 
 local u = join("Ecran", profile(), 6101)
 advance(1.5)
@@ -47,6 +47,7 @@ end
 make("TextLabel", { Name = "RewardDesc", Text = "" }, UI.template)
 local templateName = UI.template:FindFirstChild("RewardName", true)
 templateName.Text = "READY!"
+-- L-995 : la 1re case passe à 1 min ; le titre posé par Clément (Preview_1) dit encore « 5 MIN » et le code le reprend.
 local TITLES = { "5 MIN", "10 MIN", "READY!", "20 MIN", "30 MIN", "45 MIN", "1 HOUR" }
 for n = 1, 7 do
 	local f = make("Frame", { Name = `Preview_{n}`, Visible = true }, UI.list)
@@ -64,7 +65,7 @@ local Controller = clientModule("RewardsController")
 Controller.Open()
 advance(1)
 
-local MINUTES = { 5, 10, 15, 20, 30, 45, 60 }
+local MINUTES = { 1, 10, 15, 20, 30, 45, 60 }
 local EXPECTED = { "5 MIN", "10 MIN", "15 MIN", "20 MIN", "30 MIN", "45 MIN", "1 HOUR" }
 local function part(minutes, name)
 	local f = UI.list:FindFirstChild(`Tier_{minutes}`)
@@ -100,21 +101,21 @@ for _, m in MINUTES do
 end
 check(claimedList(u) == "", `les 7 cases touchées à 0 s : rien de réclamé ({claimedList(u)})`)
 
-section("300 s de jeu : seule la case de 5 min est prête, prise une fois")
-for _ = 1, 300 do
+section("60 s de jeu : seule la case de 1 min est prête, prise une fois")
+for _ = 1, 60 do
 	advance(1)
 end
-check(title(5) == "READY!", `Tier_5 prête : « {title(5)} »`)
+check(title(1) == "READY!", `Tier_1 prête : « {title(1)} »`)
 check(title(10) == "10 MIN" and title(15) == "15 MIN", `10 et 15 min pas prêtes : « {title(10)} », « {title(15)} »`)
 tap(10)
 tap(15)
 check(claimedList(u) == "", `10 et 15 min touchées : rien de réclamé ({claimedList(u)})`)
-tap(5)
-check(claimedList(u) == "5", `5 min touchée : réclamée ({claimedList(u)})`)
-tap(5)
-check(claimedList(u) == "5", `5 min retouchée : pas de seconde prise ({claimedList(u)})`)
+tap(1)
+check(claimedList(u) == "1", `1 min touchée : réclamée ({claimedList(u)})`)
+tap(1)
+check(claimedList(u) == "1", `1 min retouchée : pas de seconde prise ({claimedList(u)})`)
 advance(1)
-check(title(5) == "5 MIN", `5 min prise : « {title(5)} »`)
+check(title(1) == "5 MIN", `1 min prise : « {title(1)} »`)
 
 check(not logHas("[RewardsController]", "ERROR"), "aucune erreur du contrôleur")
 summary("scénario protocole1612-recompenses")

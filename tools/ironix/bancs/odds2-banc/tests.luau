@@ -408,11 +408,24 @@ check(ChanceDetails.PartsOf(player).Pass == (if ON then 1 else nil), "sans gamep
 print("  5. caisse exclusive : chance du joueur, vue = tirage")
 local CRATE_IDS = { "Exclusive_DiscoBall", "Exclusive_GoldenGramophone", "Exclusive_GoldenRocket", "Exclusive_CrystalSkull", "Exclusive_NeonJukebox", "Exclusive_GoldenPlanet" }
 local crate = Monetization.Crate
-local sameConfig = #crate.Items == 6 and #crate.Odds == 6
-for index, want in { 30, 30, 25, 10, 4, 1 } do
+-- L-985 (Cantin 22/12) : ExclusiveCrateFive allumé, 5 cases. Mêmes totaux par rareté : la Disco Ball porte les 60 % d'Épique, le
+-- Golden Gramophone les 25 % de Légendaire ; attentes et textes écrits à la main.
+local FIVE = Features.ExclusiveCrateFive == true
+local BASE = { 30, 30, 25, 10, 4, 1 }
+if FIVE then
+	CRATE_IDS = { "Exclusive_DiscoBall", "Exclusive_GoldenGramophone", "Exclusive_CrystalSkull", "Exclusive_NeonJukebox", "Exclusive_GoldenPlanet" }
+	BASE = { 60, 25, 10, 4, 1 }
+	CRATE = {
+		[1] = { 60, 25, 10, 4, 1 }, [1.5] = { 40, 37.5, 15, 6, 1.5 }, [2] = { 20, 50, 20, 8, 2 }, [2.5] = { 0, 62.5, 25, 10, 2.5 },
+		[3] = { 0, 62.5, 25, 10, 2.5 }, [5] = { 0, 62.5, 25, 10, 2.5 }, [6] = { 0, 62.5, 25, 10, 2.5 }, [8] = { 0, 62.5, 25, 10, 2.5 },
+	}
+end
+local CELLS = #BASE
+local sameConfig = #crate.Items == CELLS and #crate.Odds == CELLS
+for index, want in BASE do
 	sameConfig = sameConfig and crate.Odds[index] == want and crate.Items[index] == CRATE_IDS[index]
 end
-check(sameConfig, "Monetization.Crate : 6 cases à 30 / 30 / 25 / 10 / 4 / 1")
+check(sameConfig, `Monetization.Crate : {CELLS} cases à {table.concat(BASE, " / ")}`)
 -- Le vrai tirage : drawCrate, et le bloc de grantCrate qui lui donne ses poids, extraits de MonetizationService.
 local drawCrate = (function()
 	local f = assert(loadstring(grab(MONEY, "(local function drawCrate%(.-\nend\n)") .. "\nreturn drawCrate", "drawCrate"))
@@ -438,6 +451,9 @@ local TEXTS = {
 	[2] = { "10%", "10%", "50%", "20%", "8%", "2%" },
 	[3] = { "0%", "0%", "62.5%", "25%", "10%", "2.5%" },
 }
+if FIVE then
+	TEXTS = { [1] = { "60%", "25%", "10%", "4%", "1%" }, [2] = { "20%", "50%", "20%", "8%", "2%" }, [3] = { "0%", "62.5%", "25%", "10%", "2.5%" } }
+end
 TEXTS[5], TEXTS[6], TEXTS[8] = TEXTS[3], TEXTS[3], TEXTS[3]
 -- état → chance de la caisse attendue (avec CrateLuck) : bonus additifs, cadeau du groupe multiplié, compte restreint sans
 -- Server Luck, dose finie sans effet.
@@ -454,18 +470,18 @@ for _, case in CRATE_CASES do
 	local parts = ChanceDetails.PartsOf(player)
 	check(ChanceDetails.CrateLuck(parts) == luck, `caisse, joueur « {state} » : chance ×{luck} ({tostring(ChanceDetails.CrateLuck(parts))})`)
 	local percents = ChanceDetails.CratePercents(parts)
-	local okPercents = #percents == 6
-	for index = 1, 6 do
+	local okPercents = #percents == CELLS
+	for index = 1, CELLS do
 		okPercents = okPercents and near(percents[index], want[index])
 	end
 	check(okPercents, `caisse, « {state} » : chances de chaque case = attentes ({table.concat(percents, " / ")})`)
 	if luck == 1 then
 		local weights = ChanceDetails.CrateWeights(ChanceDetails.CrateLuck(parts))
 		local exact = true
-		for index, base in { 30, 30, 25, 10, 4, 1 } do
+		for index, base in BASE do
 			exact = exact and weights[index] == base and percents[index] == base
 		end
-		check(exact, `caisse, « {state} » : à ×1, exactement 30 / 30 / 25 / 10 / 4 / 1`)
+		check(exact, `caisse, « {state} » : à ×1, exactement {table.concat(BASE, " / ")}`)
 	end
 	local texts = ChanceDetails.CrateTexts(parts)
 	if ON then
@@ -477,7 +493,7 @@ for _, case in CRATE_CASES do
 	for _, key in { "Crate1", "Crate3", "Crate10" } do
 		local view = ChanceDetails.ForOffer(key, parts, 1)
 		local box = view and view.Boxes[1]
-		local okView = view ~= nil and view.Kind == "Crate" and #view.Columns == 1 and view.Columns[1] == "Now" and box ~= nil and #box.Items == 6
+		local okView = view ~= nil and view.Kind == "Crate" and #view.Columns == 1 and view.Columns[1] == "Now" and box ~= nil and #box.Items == CELLS
 		local seen = 0
 		for _, row in (box and box.Items) or {} do
 			local index = table.find(CRATE_IDS, row.Id)
@@ -485,7 +501,7 @@ for _, case in CRATE_CASES do
 				seen += 1
 			end
 		end
-		check(okView and seen == 6, `{key}, « {state} » : vue d'achat = 6 objets aux chances attendues, colonne Now seule ({seen})`)
+		check(okView and seen == CELLS, `{key}, « {state} » : vue d'achat = {CELLS} objets aux chances attendues, colonne Now seule ({seen})`)
 	end
 	-- Le vrai tirage, avec les poids que grantCrate lui passe.
 	local odds, crateLuck = grantOdds(player)
@@ -516,7 +532,7 @@ for _, luck in { 1.5, 2.5 } do
 		total += weight
 	end
 	local okAll = true
-	for index = 1, 6 do
+	for index = 1, CELLS do
 		okAll = okAll and near(100 * weights[index] / total, CRATE[luck][index])
 	end
 	check(okAll, `caisse, chance ×{luck} : poids = attentes`)

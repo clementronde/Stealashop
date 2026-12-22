@@ -25,7 +25,7 @@
 --   bas ; packs d'argent et pack de départ, SKU = clé du produit), seulement quand Features.RobuxShop
 --   est vrai.
 --   DailyReward et PlaytimeReward (récompenses, DEV-101) : appelés par RewardService pour les gains en
---   argent (« X min de revenus »), SKU Day1 à Day7, Playtime5 à Playtime60.
+--   argent (« X min de revenus »), SKU Day1 à Day7, Playtime1 à Playtime60.
 --   IndexReward (prime d'une zone complète de l'Index, L-083 point 7) : appelé par IndexService, SKU
 --   IndexZone1 à IndexZone6.
 --   a414 (vague GC7, avec Features.Analytics) : Fence (receleur et vente depuis l'écran Display, PawnShopService, SKU =
@@ -68,7 +68,7 @@
 --       attrapé la nuit sans rien porter ne passe pas par CarryService : il est compté par
 --       GuardService.OnCatch, avec la Zone du vigile, Phase Night et Rarity None.
 --   RewardClaim (RewardClaimed)  chaque récompense réclamée (RewardService, DEV-101), argent, colis ou
---       boost ; champs : Source (Daily, Playtime), Sku (Day1 à Day7, Playtime5…), Gift (Cash, Box, Boost).
+--       boost ; champs : Source (Daily, Playtime), Sku (Day1 à Day7, Playtime1…), Gift (Cash, Box, Boost).
 --   DefenseBought  pas encore codé (défenses, MAJ 2) : point d'accroche LogEvent.
 --   PotionPicked  potion ramassée (PotionService, vague 28) ; champ : Potion (Money, Strength, Invisibility ; Speed retirée le 2026-11-14).
 --   Vague 41 (audit de sécurité du 14/11) :

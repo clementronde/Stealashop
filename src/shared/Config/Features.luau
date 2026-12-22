@@ -1614,7 +1614,7 @@ local Features = {
 	-- L-738 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	DailyJ2J7Dev = true,
 	-- L-732 / L-741 (Cantin, 11/12 : les 7 cases de la page Playtime) : sept paliers de temps de jeu au lieu de quatre
-	-- (Config/Rewards.PlaytimeV2 : 5 min 2 min de revenus, 10 min 5 min de revenus, 15 min colis de la meilleure zone, 20 min boost ×2 argent 10 min, 30 min 25 min de revenus, 45 min colis Rare de la zone de référence ou, sinon, de la première zone qui a des Rares (RareBestZone), 60 min colis Épique de la même façon (EpicBestZone)). Rewards.Playtime prend PlaytimeV2 au chargement. Un palier déjà réclamé aujourd'hui garde sa
+	-- (Config/Rewards.PlaytimeV2 : 1 min 2 min de revenus, 10 min 5 min de revenus, 15 min colis de la meilleure zone, 20 min boost ×2 argent 10 min, 30 min 25 min de revenus, 45 min colis Rare de la zone de référence ou, sinon, de la première zone qui a des Rares (RareBestZone), 60 min colis Épique de la même façon (EpicBestZone)). Rewards.Playtime prend PlaytimeV2 au chargement. Un palier déjà réclamé aujourd'hui garde sa
 	-- clé (les minutes) : rien n'est donné deux fois, aucun palier n'est perdu. Allumé en PROD (true fait foi) ; false = les 4
 	-- paliers d'avant (5, 15, 30, 60), exactement.
 	Playtime7 = true,
@@ -5157,6 +5157,20 @@ local Features = {
 	-- false = les textes d'aujourd'hui, exactement.
 	TutorialShort = false,
 	TutorialShortDev = false,
+	-- L-985 (Clément 22/12 ; Cantin 22/12 : « on passe à 5 objets comme Clément le propose ») : caisse exclusive à 5 objets, Disco
+	-- Ball 60 %, Golden Gramophone 25 % (devient Légendaire, ×25 de revenu pour ceux qui en ont), Crystal Skull 10 %, Neon Jukebox
+	-- 4 %, Golden Planet 1 % ; plus de Golden Rocket (celles déjà possédées restent entières). Config/Items (rareté) et
+	-- Config/Monetization.Crate (Odds, Items), donc le tirage, la boutique, la caisse du hub, la vue des chances et
+	-- l'ouverture. Lu au chargement : pris au prochain serveur. ÉTEINT DES DEUX CÔTÉS EXPRÈS : à allumer (les deux) dans la même
+	-- publication que l'écran v33 et BB_ExclusiveShowcase à 5 cases de Clément ; avec les anciens écrans, les icônes
+	-- des cases 3 à 5 ne seraient pas celles des objets : tant que l'écran n'a pas une case par objet, la caisse n'est pas vendue.
+	-- PAR CE FICHIER SEULEMENT, jamais par la clé Configs Feature_ExclusiveCrateFive (refusée : Config/LiveFeatures.FileOnly) :
+	-- elle changerait la caisse sans l'écran. Retour arrière sans republier : Feature_RobuxCrate = false (caisse retirée au
+	-- prochain serveur ; dans le jeu DEV, Feature_RobuxCrateDev = false aussi) ; à garder court : une caisse déjà payée n'est livrée
+	-- qu'une fois la caisse rallumée. Le jour de l'allumage, fermer les anciens serveurs (ils tirent encore 6 objets).
+	-- false = la caisse à 6 objets, exactement.
+	ExclusiveCrateFive = false,
+	ExclusiveCrateFiveDev = false,
 }
 
 export type Features = typeof(Features)

@@ -296,7 +296,7 @@ local List: { RemoteDef } = {
 	},
 	{
 		-- Ajout de la vague 19 (DEV-101) : ClaimButton d'un palier de temps de jeu de UI_Rewards. minutes =
-		-- le palier (Config/Rewards.Playtime : 5, 15, 30, 60) ; RewardService vérifie qu'il existe, que le
+		-- le palier (Config/Rewards.Playtime, en minutes) ; RewardService vérifie qu'il existe, que le
 		-- temps de jeu du jour (compté par le serveur) l'atteint et qu'il n'est pas déjà réclamé.
 		Name = "ClaimPlaytime",
 		Direction = "ClientToServer",

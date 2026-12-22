@@ -228,6 +228,12 @@ local LiveFeatures = {
 		ServerOffersHidden = true, -- L-984 (22/12) : Monetization.ServerOfferHidden, à chaque carte et clic (client), à chaque demande d'achat (serveur)
 		ServerOffersHiddenDev = true,
 	} ::{ [string]: boolean },
+	-- Interrupteurs réglés par le fichier Config/Features seulement : leur clé ConfigService est ignorée (une ligne dans la
+	-- console), parce qu'ils doivent changer dans la même publication que la place.
+	FileOnly = {
+		ExclusiveCrateFive = true, -- L-985 : caisse à 5 objets, avec l'écran v33 et le billboard à 5 cases de Clément
+		ExclusiveCrateFiveDev = true,
+	} :: { [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas
 	-- de liste à part ici (décision du 25/11).

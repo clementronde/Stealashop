@@ -61,8 +61,8 @@ if ON then
 		end
 	end
 	check(same, "allumé : chaque ligne est celle du 1er branchement (reprise, pas recopiée)")
-	local r5 = UI.list:FindFirstChild("Tier_5")
-	check(r5 ~= nil and r5.Visible == true and r5.LayoutOrder == 1, "allumé : Tier_5 visible, 1er rang")
+	local r1 = UI.list:FindFirstChild("Tier_1")
+	check(r1 ~= nil and r1.Visible == true and r1.LayoutOrder == 1, "allumé : Tier_1 visible, 1er rang")
 	local name60 = UI.list:FindFirstChild("Tier_60") and UI.list.Tier_60:FindFirstChild("RewardName")
 	check(name60 ~= nil and string.find(name60.Text, "60", 1, true) ~= nil, `allumé : texte de la case 60 gardé ({name60 and name60.Text})`)
 else

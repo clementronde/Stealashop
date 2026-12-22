@@ -68,7 +68,7 @@
 -- télémétrie : RewardClaim, Source Weekly, Sku Week<numéro>.
 --
 -- Télémétrie (Partie 1, 14.2) : chaque gain d'argent part en économie (TelemetryService.LogEconomy,
--- genres DailyReward et PlaytimeReward, SKU Day1 à Day7, Playtime5 à Playtime60) ; chaque réclamation,
+-- genres DailyReward et PlaytimeReward, SKU Day1 à Day7, Playtime1 à Playtime60) ; chaque réclamation,
 -- argent, colis ou boost, part en événement RewardClaimed (champs Source, Sku, Gift).
 --
 -- Attributs du Player (Config/Rewards.Attributes, lus par RewardsController ; le serveur ne les lit
