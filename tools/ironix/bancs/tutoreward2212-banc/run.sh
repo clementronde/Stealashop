@@ -21,6 +21,7 @@ W=client/Controllers/UI/TutoReward.luau
 N=client/Controllers/NotifyController.luau
 K=shared/Config/Tutorial.luau
 total=0; failed=0
+cp -r "$SRC" "$TMP/depart"; SRC="$TMP/depart"; perl -pi -e 's/^(\tTutoFixes2212(?:Dev)? = )true,/${1}false,/' "$SRC/$F" # lot dix-minutes : le texte d'avant ; le nouveau : banc dixminutes
 regler() { # <copie> <interrupteur> <valeur>
 	perl -pi -e "s/^(\\t$2(?:Dev)? = )(?:true|false),/\${1}$3,/" "$1/$F"
 	[ "$(grep -cE "^	$2(Dev)? = $3," "$1/$F")" = 2 ] || { echo "$2 pas réglé"; failed=$((failed + 1)); }

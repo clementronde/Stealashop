@@ -5557,6 +5557,17 @@ end
 -- T-506 (Features.NightFreezeFix, passé par NightCycleService) : `window` s > 0 avec `spread` : magasin n° i à
 -- window × (i − ½) / n s après l'appel, aucun dans l'image de l'appel ; l'annonce des colis rares de la nuit attend la
 -- fin du remplissage (une seule annonce, comme avant).
+-- Lot dix-minutes (TutoFixes2212) : remplit un magasin (TutorialService, quand tous ceux de la zone du tuto sont vides).
+function StoreHeistService.RefillStore(storeId: string): boolean
+	for _, store in stores do
+		if store.Id == storeId then
+			refillStore(store)
+			return true
+		end
+	end
+	return false
+end
+
 function StoreHeistService.RefillAll(spread: boolean?, window: number?): number
 	refillToken += 1
 	local token = refillToken

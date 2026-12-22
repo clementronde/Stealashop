@@ -93,7 +93,7 @@ local OPEN_TIME = 4
 local RESIZE_TIME = 0.25
 local TEXT_OPEN = "ZONE %d OPEN"
 -- Écrans du haut de l'écran sans contrôleur à interroger (sondage, annonces façon chat et leur repli).
-local TOP_SCREENS = { "UI_Poll", "UI_Poll_F2R", "UI_AnnounceChat", "UI_AnnounceChat_Code" }
+local TOP_SCREENS = { "UI_Wanted", "UI_Poll", "UI_Poll_F2R", "UI_AnnounceChat", "UI_AnnounceChat_Code" }
 
 local TreadmillGoalController = {}
 
@@ -315,7 +315,20 @@ local function hide()
 end
 
 -- L-905 : le cadre du HUD, copie du contenu de BB_TreadmillGoal (taille en pixels du modèle), caché au-dessus de l'écran.
-local HUD_REST = UDim2.new(0.5, 0, 0, HUD_TOP)
+-- L-1005 point 5 (note du 22/12) : une fois la pose de Clément faite, taille par appareil et place dans la barre de Roblox.
+local DEVICE_SCALE = { Phone = 1, Tablet = 1.2, Pc = 1.27, Console = 1.27 }
+local function device(): string?
+	local api = helper(script.Parent:FindFirstChild("UI"), "HudDevice")
+	return if api and api.Ready() == true then api.Kind() else nil
+end
+
+local function hudTop(): number
+	local kind = device()
+	if kind == nil or kind == "Console" then
+		return HUD_TOP -- 4 px, la valeur de la note sur console
+	end
+	return game:GetService("GuiService"):GetInsetArea(Enum.ScreenInsets.None).Min.Y + 8
+end
 
 -- Lot H : échelle du cadre (UIScale NextZoneScale), 1 sans elle.
 local function hudScale(frame: Frame): number
@@ -324,7 +337,7 @@ local function hudScale(frame: Frame): number
 end
 
 local function hudAway(frame: Frame): UDim2
-	return UDim2.new(0.5, 0, 0, -(frame.Size.Y.Offset * hudScale(frame) + HUD_TOP + 8))
+	return UDim2.new(0.5, 0, 0, math.min(hudTop(), 0) - (frame.Size.Y.Offset * hudScale(frame) + HUD_TOP + 8))
 end
 
 -- Lot H (SignsFix1612) : le cadre prend la largeur du bandeau UI_NextPurchase.Banner de Clément (mesurée, même caché) ;
@@ -333,8 +346,9 @@ end
 local fitGoal = 0
 local function fitHud(frame: Frame, factor: number)
 	local current = frame:FindFirstChild(HUD_SCALE)
-	local k: number? = nil
-	if fixOn() and frame.Size.X.Offset > 0 then
+	local kind = device()
+	local k: number? = if kind then DEVICE_SCALE[kind] else nil
+	if k == nil and fixOn() and frame.Size.X.Offset > 0 then
 		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 		local screen = if playerGui then playerGui:FindFirstChild(BANNER_SCREEN) else nil
 		local banner = if screen then Find.path(screen, BANNER) else nil
@@ -342,7 +356,7 @@ local function fitHud(frame: Frame, factor: number)
 			k = (banner :: GuiObject).AbsoluteSize.X / frame.Size.X.Offset
 		end
 	end
-	if factor ~= 1 then
+	if factor ~= 1 and kind == nil then
 		k = (k or 1) * factor
 	end
 	if k == nil then
@@ -436,7 +450,7 @@ local function showHud(frame: Frame)
 	hudShown = true
 	frame.Position = hudAway(frame)
 	frame.Visible = true
-	slideHud(frame, HUD_REST, HUD_ENTER, Enum.EasingDirection.Out, nil)
+	slideHud(frame, UDim2.new(0.5, 0, 0, hudTop()), HUD_ENTER, Enum.EasingDirection.Out, nil)
 end
 
 local function hideHud()

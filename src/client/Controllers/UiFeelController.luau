@@ -866,7 +866,15 @@ local function closeEscapeLater(state: Escape, delay: number)
 		end
 		resetEscape()
 		if state.screen.Parent ~= nil then
-			state.screen.Enabled = false
+			-- 23/12 (ScreenFixes2212) : éteint aussi pour HudMask, sinon un masque en cours le rendrait en partant.
+			local ok = pcall(function()
+				local HudMask = require((script.Parent :: any).UI.HudMask) :: any
+				assert(HudMask.FixesOn())
+				HudMask.SetShown(state.screen, false)
+			end)
+			if not ok then
+				state.screen.Enabled = false
+			end
 		end
 	end)
 end
