@@ -46,8 +46,8 @@
 --   objets possédés (Items) sont relus. Attribut IndexMutations.Attribute (« IndexMutations ») du Player, posé au
 --   chargement puis à chaque effet nouveau. Aucune récompense (V0), noté même à Features.Index = false.
 -- Première rareté rapportée d'une zone (Cantin 22/12, L-995 point 4 ; Features.RarityDiscoverySpeed / …Dev, lu à chaque fois) :
---   PayRarityFind, appelé par UnboxService quand un objet volé dans un magasin de la map est rangé par son porteur, et par lui
---   seul (cadeau, admin, vol entre joueurs, camion, fourgon, pluie, caisse Robux : ni prime, ni couple pris). Profil :
+--   PayRarityFind, appelé par UnboxService quand un objet pris sur le rayon d'un magasin de la map est rangé par celui qui l'a
+--   pris (payload.TakenBy), et par lui seul (objet ramassé par un autre, cadeau, admin, vol entre joueurs, camion, fourgon, pluie, caisse Robux : ni prime, ni couple pris). Profil :
 --   RarityFinds[« zone:rareté »] = true, une fois à vie ; absent au chargement (ou au premier rangement après l'allumage) : rempli
 --   depuis l'Index, sans rien verser. Illisible : rien n'est versé. Coupé : ni lu ni écrit.
 -- Features.Index à false (MAJ 2 pas ouverte) : les découvertes sont notées et l'attribut posé quand
@@ -382,7 +382,6 @@ local function discover(player: Player, itemId: string, delay: number?): boolean
 	return true
 end
 
--- Chargement du profil : filet (objets possédés absents de l'Index), puis attribut et zones réclamées.
 -- Première rareté rapportée d'une zone : voir l'en-tête. Shared/LiveFeatures absent (faux arbre d'un banc) : coupé.
 local function rarityFindsOn(): boolean
 	local ok, on = pcall(function(): any
@@ -432,6 +431,7 @@ local function payRarityFind(player: Player, itemId: string, storeZone: number):
 	return amount
 end
 
+-- Chargement du profil : filet (objets possédés absents de l'Index), puis attribut et zones réclamées.
 local function onProfileLoaded(player: Player)
 	local data = DataService.Get(player)
 	if data == nil then

@@ -38,21 +38,22 @@ end
 local function speed(p) return dataOf(p).Stats.Speed end
 local function finds(p) return dataOf(p).RarityFinds end
 local function bonuses(p) return notifies(p, "NEW RARITY!") end
--- Du couloir à sa boutique (zone safe) avec un objet du magasin `store` : Speed gagnée.
-local function bring(p, store, itemId, rarity)
+-- Du couloir à sa boutique (zone safe) avec un objet du magasin `store` : Speed gagnée. `by` : UserId de celui qui
+-- l'a pris sur le rayon (p par défaut ; false : champ absent).
+local function bring(p, store, itemId, rarity, by)
 	moveTo(p, CORRIDOR)
 	advance(0.05)
 	local before = speed(p)
-	CarryService.Give(p, { Kind = "NPCItem", ItemId = itemId, Rarity = rarity, Zone = 1, StoreId = store, SlotId = store .. "/01", Weight = 10 })
+	CarryService.Give(p, { Kind = "NPCItem", ItemId = itemId, Rarity = rarity, Zone = 1, StoreId = store, SlotId = store .. "/01", Weight = 10, TakenBy = if by == nil then p.UserId elseif by == false then nil else by })
 	advance(0.3)
 	moveTo(p, refsOfShop(shopOf(p)).center)
 	advance(0.6)
 	flush()
 	return speed(p) - before
 end
-local function gain(p, store, itemId, rarity, voulu, quoi)
+local function gain(p, store, itemId, rarity, voulu, quoi, by)
 	local items = countKeys(dataOf(p).Items)
-	local vu = bring(p, store, itemId, rarity)
+	local vu = bring(p, store, itemId, rarity, by)
 	check(countKeys(dataOf(p).Items) == items + 1, `{quoi} : objet rangé`)
 	voulu = if ON then voulu else 0
 	check(vu == voulu, `{quoi} : +{voulu} de Speed (vu +{vu})`)
@@ -200,5 +201,14 @@ if ON then
 	gain(kim, "Z1", "Z1_BoissonSigma", "Common", 0, "allumé en cours de séance : le Commun de l'Index n'est pas payé")
 	gain(kim, "Z1", "Z2_OursGelifieGeant", "Uncommon", 150, "allumé en cours de séance : une nouvelle rareté, oui")
 end
+
+section("10 seulement pour celui qui a pris l'objet sur le rayon")
+local lea = newcomer("Lea", 812)
+gain(lea, "Z6", "Z6_LingotGeant", "Rare", 0, "objet de zone 6 pris par un ami, ramassé et rangé par Lea", 899)
+gain(lea, "Z2", "Z2_ChapeauDePirate", "Common", 0, "payload sans preneur", false)
+check(#bonuses(lea) == 0 and next(finds(lea) or {}) == nil, "ni message ni couple pris")
+check(dataOf(lea).BestHeistZone == 6, `record de zone : le porteur, comme avant (lu {dataOf(lea).BestHeistZone})`)
+gain(lea, "Z6", "Z6_LingotGeant", "Rare", 6000000000, "son propre vol en zone 6, ensuite")
+gain(lea, "Z2", "Z2_Boussole", "Common", 15000, "son propre Commun de la zone 2, ensuite")
 
 summary(`banc rarete2212 ({RD_PASS})`)

@@ -20,6 +20,10 @@ refus on
 trail on
 sauvegarde on
 coupe off
+porteur on
+absent on
+note prise
+ramasseur prise
 L
 echo "banc rarete2212 (mutants) : $c vérification(s), $f échec(s)"
 exit $((f > 0))

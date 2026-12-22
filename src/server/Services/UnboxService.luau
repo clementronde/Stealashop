@@ -1411,8 +1411,9 @@ local function stowItem(player: Player, data: Data, payload: any)
 		warn(`[UnboxService] ItemSecured vers {player.Name} : {securedErr}`)
 	end
 	-- Cantin 22/12 (Features.RarityDiscoverySpeed) : première rareté rapportée de cette zone, Speed versée dans la même exécution que
-	-- l'objet ; avant l'Index, qui sert de point de départ à un profil d'avant la règle.
-	local storeZone = storeZoneOf(payload)
+	-- l'objet ; avant l'Index, qui sert de point de départ à un profil d'avant la règle. Seulement pour celui qui a pris l'objet sur
+	-- le rayon : un joueur avancé ne peut pas la donner en lâchant un objet devant un débutant.
+	local storeZone = if payload.TakenBy == player.UserId then storeZoneOf(payload) else nil
 	if storeZone ~= nil then
 		callIndex("PayRarityFind", player, def.Id, storeZone)
 	end

@@ -5,7 +5,9 @@
 #        après, trail, éteint puis rallumé ;
 #   dev  le même par …Dev (IsDev forcé) ;
 #   off  les deux coupés : aucune Speed, aucun champ, aucun message.
-#   bash run.sh [racine du dépôt]   PASSES="on dev off" ; VERBOSE=1 ; MUTATION=<nom> (mutants.sh)
+#   prise  tests.prise.luau : le vrai chemin de la prise (ouverture, chute, ramassage, retour au rayon, réservation) ; TakenBy
+#          est celui qui a pris l'objet sur le rayon.
+#   bash run.sh [racine du dépôt]   PASSES="on dev off prise" ; VERBOSE=1 ; MUTATION=<nom> (mutants.sh)
 # Entrée du lanceur :  "rarete2212:$REPO/tools/ironix/bancs/rarete2212-banc/run.sh:$REPO"
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -19,11 +21,27 @@ fi
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 rate() { echo "$LABEL : $1 : 0 vérification(s), 1 échec(s)"; exit 1; }
 total=0; failed=0
-for PASS in ${PASSES:-on dev off}; do
+prise() { # faux Roblox d'a202 (assemblage de coteobjet, partie ouverture)
+	local N="$NOTES" B202="$NOTES/a66-banc/autres-bancs/a30-banc" f o="$T/prise.luau"
+	{
+		[ "${VERBOSE:-}" = 1 ] && echo "VERBOSE = true"
+		cat "$B202/stubs.luau" "$B202/../stub-anticheat.luau"
+		(cd "$T/repo/src" && find shared server/Services/{Bat,Carry,Guard,StoreHeist,Window,Tool,Stats,TruckEvent}Service.luau client/Controllers/{Bat,Hit,Truck}Controller.luau -name '*.luau' | sort) | while read -r f; do
+			printf 'SOURCES["%s"] = [==========[\n' "$f"; tr -d '\r' < "$T/repo/src/$f"; printf '\n]==========]\n'
+		done
+		cat "$N/a134-banc/levier-force.luau" "$N/a134-banc/coups-en-rafale.luau" "$N/a202-banc/pre.luau"
+		tr -d '\r' < "$ROOT/tools/ironix/bancs/carrynotlost-banc/pre.prise.luau"
+		cat "$B202/setup.luau" "$N/a114-banc/autres-bancs/a103-banc/head.luau" "$N/a202-banc/head.luau" "$N/a453-banc/harnais/head453.luau"
+		tr -d '\r' < "$H/tests.prise.luau"
+	} > "$o"
+	sed -E -i -f "$N/f56-banc/patches/a202.sed" "$o"
+	"$HOME/.rokit/bin/luau.exe" "$(cygpath -w "$o")" 2>&1 | tr -d "\r"
+}
+for PASS in ${PASSES:-on dev off prise}; do
 	rm -rf "$T/repo" "$T/banc"; mkdir -p "$T/repo" "$T/banc"
 	cp -r "$ROOT/src" "$T/repo/src"
 	F="$T/repo/src/shared/Config/Features.luau"
-	case "$PASS" in on) X=true D=false ;; dev) X=false D=true ;; off) X=false D=false ;; *) rate "passe $PASS inconnue" ;; esac
+	case "$PASS" in on|prise) X=true D=false ;; dev) X=false D=true ;; off) X=false D=false ;; *) rate "passe $PASS inconnue" ;; esac
 	perl -pi -e "s/^(\\tRarityDiscoverySpeed) = \\w+,/\$1 = $X,/; s/^(\\tRarityDiscoverySpeedDev) = \\w+,/\$1 = $D,/" "$F"
 	grep -q "^	RarityDiscoverySpeed = $X," "$F" && grep -q "^	RarityDiscoverySpeedDev = $D," "$F" || rate "interrupteurs pas posés ($PASS)"
 	if [ "$PASS" = dev ]; then
@@ -45,14 +63,23 @@ for PASS in ${PASSES:-on dev off}; do
 			trail) f=server/Services/IndexService.luau; a='Format.short(amount * factor)'; b='Format.short(amount)' ;;
 			coupe) f=server/Services/IndexService.luau; a='return ok and on == true'; b='return true' ;;
 			sauvegarde) f=server/Services/UnboxService.luau; a='callIndex("PayRarityFind", player, def.Id, storeZone)'; b='task.delay(5, callIndex, "PayRarityFind", player, def.Id, storeZone)' ;;
+			porteur) f=server/Services/UnboxService.luau; a='if payload.TakenBy == player.UserId then'; b='if true then' ;;
+			absent) f=server/Services/UnboxService.luau; a='if payload.TakenBy == player.UserId then'; b='if payload.TakenBy == nil or payload.TakenBy == player.UserId then' ;;
+			note) f=server/Services/StoreHeistService.luau; a='TakenBy = player.UserId,'; b='' ;;
+			ramasseur) f=server/Services/CarryService.luau; a='	if not CarryService.StartCarry(player, drop.payload) then'; b='	(drop.payload :: any).TakenBy = player.UserId
+	if not CarryService.StartCarry(player, drop.payload) then' ;;
 			*) rate "mutation inconnue $MUTATION" ;;
 		esac
 		A="$a" R="$b" perl -0pi -e 's/\r//g; my $n = () = /\Q$ENV{A}\E/g; die "motif trouvé $n fois\n" unless $n == 1; s/\Q$ENV{A}\E/$ENV{R}/' "$T/repo/src/$f" || rate "mutation $MUTATION non appliquée"
 	fi
+	if [ "$PASS" = prise ]; then
+		out=$(prise)
+	else
 	# Le harnais de stowsave (passe on : sauvegarde immédiate), avec nos essais.
 	cp "$ROOT/tools/ironix/bancs/stowsave-banc/run.sh" "$T/banc/run.sh"
 	{ printf 'RD_PASS = "%s"\n' "$PASS"; tr -d '\r' < "$H/tests.luau"; } > "$T/banc/tests.luau"
 	out=$(STOWSAVE_PASSES=on bash "$T/banc/run.sh" "$T/repo" 2>&1)
+	fi
 	line=$(printf '%s\n' "$out" | grep -oE "[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 	c=${line%% *}; f=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
 	if [ -z "$line" ] || [ "$c" = 0 ]; then printf '%s\n' "$out" | tail -25; echo "  $PASS : arrêté avant la fin"; failed=$((failed + 1)); continue; fi
