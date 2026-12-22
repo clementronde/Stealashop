@@ -5106,6 +5106,12 @@ local Features = {
 	-- Couloir et défense de sa boutique : inchangés. false = la petite poussée d'avant (Bat.SafePush).
 	SafeHitInPlace = true,
 	SafeHitInPlaceDev = true,
+	-- Clément et Cantin 22/12 (« que le bouton E soit dynamique comme les PV des magasins ») : toutes les invites E au point de
+	-- l'objet le plus proche du joueur, taille et opacité selon la distance, comme la barre de PV des vitres (L-889). Client
+	-- seul : PromptDynamicController (Config/PromptDynamic ; modèle facultatif BB_Prompt). Lu au démarrage. Éteint en PROD :
+	-- Cantin et Clément jugent d'abord dans le DEV. false = les invites de Roblox, exactement comme avant.
+	PromptDynamic = false,
+	PromptDynamicDev = true,
 }
 
 export type Features = typeof(Features)
