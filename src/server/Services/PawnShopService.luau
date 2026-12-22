@@ -35,6 +35,10 @@
 -- et (RemoteGuards, 08/12, interrupteur allumé seulement) contrôle immédiat de l'anti-triche passé (AntiCheatService.Verify).
 -- Loin du stand ou profil pas chargé : ignoré (une ligne en Studio). Vente refusée parce que l'offre a changé :
 -- PawnSold(0, 0) puis la nouvelle PawnOffer.
+-- 22/12 (Features.MoneyFixes2212) : « tout vendre » exige aussi les MÊMES objets aux mêmes prix que l'offre de ce nombre envoyée au
+-- joueur (shown). Le client garde sa confirmation ouverte quand l'offre se rafraîchit et ne renvoie que le nombre : si deux
+-- offres du même nombre ont différé depuis la dernière réponse à une vente, on ne sait pas laquelle il a lue, donc refus et
+-- nouvelle offre. Coupé : le nombre seul, comme avant.
 -- Vente : l'objet tenu en main, s'il est vendu, est d'abord rangé (HeldItemService.Stow) ; chaque objet est
 -- retiré de Items du profil, puis l'argent est versé par DataService.AddCash, dans la même exécution, sans yield
 -- (pas de vente en double). Puis InventoryService.Refresh (écran et barre du bas). HeldItemService est chargé au
@@ -64,6 +68,7 @@
 --   PawnShopService.SellOne(player, itemUid) -> (number?, string?)     a314 : vend l'objet (argent versé), mêmes refus
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
@@ -261,7 +266,40 @@ local function computeOffer(player: Player, data: Data): Offer
 	}
 end
 
-local function sendOffer(player: Player, offer: Offer)
+-- [joueur][nombre d'objets] = contenu de l'offre envoyée ; false : deux offres de ce nombre ont différé (voir l'en-tête).
+local shown: { [Player]: { [number]: string | false } } = {}
+
+-- 22/12 (Features.MoneyFixes2212 / MoneyFixes2212Dev) : lu à chaque appel ; module absent d'un banc : coupé, comme avant.
+local function moneyFixes(): boolean
+	local ok, on = pcall(function(): any
+		return (require :: any)(Shared.LiveFeatures).On("MoneyFixes2212")
+	end)
+	return ok and on == true
+end
+
+-- Contenu d'une offre « tout vendre » : ses objets et leurs prix, dans un ordre fixe.
+local function contentOf(player: Player, offer: Offer): string
+	local data = DataService.Get(player)
+	local list: { string } = {}
+	for _, uid in offer.AllUids do
+		table.insert(list, `{uid}={tostring(if data then priceOfEntry(data.Items[uid]) else nil)}`)
+	end
+	table.sort(list)
+	return table.concat(list, "|")
+end
+
+-- `answered` : juste après PawnSold (le client a oublié sa confirmation) : les offres d'avant ne comptent plus.
+local function sendOffer(player: Player, offer: Offer, answered: boolean?)
+	if moneyFixes() then
+		local mine = shown[player]
+		if mine == nil or answered then
+			mine = {}
+			shown[player] = mine
+		end
+		local sent: { [number]: string | false } = mine :: any
+		local count, content = #offer.AllUids, contentOf(player, offer)
+		sent[count] = if sent[count] == nil or sent[count] == content then content else false
+	end
 	Net.Server.PawnOffer:Fire(player, offer.HeldUid or "", offer.HeldItemId or "", offer.HeldPrice, #offer.AllUids, offer.AllPrice)
 end
 
@@ -495,13 +533,13 @@ local function onSellHeld(player: Player, itemUid: string)
 	if offer.HeldUid == nil or offer.HeldUid ~= itemUid then
 		log(`{player.Name} : PawnSellHeld({itemUid}) refusé, l'objet tenu est {offer.HeldUid or "aucun"}`)
 		Net.Server.PawnSold:Fire(player, 0, 0)
-		sendOffer(player, offer)
+		sendOffer(player, offer, true)
 		return
 	end
 	local amount = sell(player, data, { itemUid })
 	log(`{player.Name} a vendu {offer.HeldItemId} ({itemUid}) au receleur pour ${amount}`)
 	Net.Server.PawnSold:Fire(player, amount, 1)
-	sendOffer(player, computeOffer(player, data))
+	sendOffer(player, computeOffer(player, data), true)
 end
 
 local function onSellAll(player: Player, count: number)
@@ -510,16 +548,18 @@ local function onSellAll(player: Player, count: number)
 		return
 	end
 	local offer = computeOffer(player, data)
-	if #offer.AllUids == 0 or #offer.AllUids ~= count then
-		log(`{player.Name} : PawnSellAll({count}) refusé, {#offer.AllUids} objet(s) vendable(s)`)
+	local mine = shown[player]
+	local changed = moneyFixes() and (mine == nil or mine[count] ~= contentOf(player, offer))
+	if #offer.AllUids == 0 or #offer.AllUids ~= count or changed then
+		log(`{player.Name} : PawnSellAll({count}) refusé, {#offer.AllUids} objet(s) vendable(s){if changed then ", contenu différent de l'offre" else ""}`)
 		Net.Server.PawnSold:Fire(player, 0, 0)
-		sendOffer(player, offer)
+		sendOffer(player, offer, true)
 		return
 	end
 	local amount = sell(player, data, offer.AllUids)
 	log(`{player.Name} a vendu {count} objet(s) au receleur pour ${amount}`)
 	Net.Server.PawnSold:Fire(player, amount, count)
-	sendOffer(player, computeOffer(player, data))
+	sendOffer(player, computeOffer(player, data), true)
 end
 
 ------------------------------------------------------------------------------
@@ -560,6 +600,9 @@ function PawnShopService.Init()
 	-- a314 : vente depuis l'écran Display.
 	Net.Server.DisplayedSellAsk:Connect(onDisplayedAsk)
 	Net.Server.DisplayedSell:Connect(onDisplayedSell)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		shown[player] = nil
+	end)
 end
 
 return PawnShopService

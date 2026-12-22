@@ -47,6 +47,15 @@
 --     n'y monte pas ; les vols faits là ne comptent pas (StealsAt suit Lifetime.Steals : le compte de la semaine reste
 --     celui de l'arrivée, sauvegardé tel quel). Les panneaux et les récompenses dues des semaines finies restent lus et
 --     donnés (gagnés ailleurs). Coupé : comme avant.
+--   - 22/12 (Features.MoneyFixes2212 / MoneyFixes2212Dev) : fin de semaine. Au changement de semaine, les dernières valeurs de
+--     chaque joueur présent sont gardées (keepFinal) puis écrites dans le classement fini, seulement celles qui ont changé
+--     depuis la dernière écriture ; budget trop bas ou panne : nouvel essai toutes les FINAL_RETRY_SECONDS s, abandon à
+--     FINAL_WRITE_SECONDS s. Le classement fini n'est lu qu'à FINAL_READ_SECONDS s, quand plus aucun serveur n'y écrit : tous
+--     lisent le même (récompenses 5 à 7 min après minuit, avant : 2 min au plus). Rien n'attend à la fermeture d'un serveur
+--     (écritures en tâche de fond, comme au départ d'un joueur). Une écriture va toujours dans la semaine des compteurs du
+--     profil ; un serveur en retard d'une semaine ne remet plus à zéro les compteurs déjà commencés ailleurs. Récompense :
+--     « rien donné » n'est plus noté (elle attend, comme inventaire plein) ; don en erreur : noté (jamais deux fois), joueur
+--     prévenu. Coupé : comme avant.
 --
 -- Crochet de test, STUDIO SEULEMENT, barre de commande serveur :
 --   workspace:SetAttribute("WeeklyBoardTest", "Rollover")  -- avance l'horloge du service d'une semaine : la semaine en
@@ -187,6 +196,22 @@ local said: { [string]: boolean } = {}
 local offset = 0 -- décalage de l'horloge (crochet de test, Studio)
 local nextWrite = 0
 local nextRead = 0
+-- 22/12 (MoneyFixes2212), V0 : secondes après la remise à zéro.
+local FINAL_WRITE_SECONDS = 240 -- dernière écriture permise dans le classement fini
+local FINAL_READ_SECONDS = 300 -- première lecture du classement fini (60 s de marge : appels en cours, horloges décalées)
+local FINAL_RETRY_SECONDS = 15 -- entre deux essais d'écriture
+local ERROR_MESSAGE = "Weekly leaderboard (%s): #%d! Something went wrong with your reward. If it's missing, ask for help in our Roblox group."
+local finals: { [number]: { Week: number, Values: { [string]: number } } } = {} -- [UserId] = valeurs finales pas encore écrites
+local nextFinal = 0
+local seenWeek: number? = nil -- dernière semaine vue par Step
+
+-- 22/12 (Features.MoneyFixes2212 / MoneyFixes2212Dev) : lu à chaque appel ; module absent d'un banc : coupé, comme avant.
+local function moneyFixes(): boolean
+	local ok, on = pcall(function(): any
+		return (require :: any)(Shared.LiveFeatures).On("MoneyFixes2212")
+	end)
+	return ok and on == true
+end
 
 local function sayOnce(key: string, message: string)
 	if not said[key] then
@@ -211,9 +236,29 @@ local function weekNow(): number
 	return Weekly.WeekOf(WeeklyLeaderboardService.Now())
 end
 
+-- 22/12 (MoneyFixes2212) : garde les valeurs finales de la semaine `week` (compteurs du profil avant leur remise à zéro).
+local function keepFinal(userId: number, week: number, board: any, steals: number)
+	if WeeklyLeaderboardService.Now() - Weekly.WeekStart(week + 1) >= FINAL_WRITE_SECONDS then
+		return
+	end
+	local raw: { [string]: number } = {
+		WeeklyIncome = board.BestIncome,
+		WeeklySteals = steals - board.StealsAt,
+		WeeklyRobux = count(board.Robux),
+		WeeklyDefense = count(board.Defense),
+	}
+	local values: { [string]: number } = {}
+	for _, stat in ORDER do
+		values[stat] = Weekly.Encode(stat, raw[stat] or 0)
+	end
+	finals[userId] = { Week = week, Values = values }
+	nextFinal = 0
+end
+
 -- Compteurs de la semaine `week` du profil, créés, réparés et remis à zéro au changement de semaine. a430 (L-325 (3)) :
--- la semaine qui se ferme va dans Pending si le joueur y a un revenu ou un vol (elle attend sa récompense).
-local function boardOf(data: Data, week: number): any
+-- la semaine qui se ferme va dans Pending si le joueur y a un revenu ou un vol (elle attend sa récompense). `userId` : joueur
+-- déjà suivi sur ce serveur, ses valeurs finales sont gardées (keepFinal) ; nil : profil qui arrive, écrit à son départ d'ailleurs.
+local function boardOf(data: Data, week: number, userId: number?): any
 	local lifetime: any = if type(data.Lifetime) == "table" then data.Lifetime else {}
 	local steals = count(lifetime.Steals)
 	local board: any = data.WeeklyBoard
@@ -235,8 +280,14 @@ local function boardOf(data: Data, week: number): any
 	if board.Defense ~= nil then
 		board.Defense = count(board.Defense) -- champ créé seulement par AddDefense
 	end
+	if board.Week == week + 1 and moneyFixes() then
+		return board -- horloge de ce serveur en retard : semaine déjà commencée ailleurs, compteurs gardés
+	end
 	if board.Week ~= week then
 		local old = board.Week
+		if userId ~= nil and old == week - 1 and moneyFixes() then
+			keepFinal(userId, old, board, steals)
+		end
 		local played = board.BestIncome > 0 or steals > board.StealsAt or count(board.Robux) > 0
 		if type(old) == "number" and old >= 1 and old < week and played and table.find(board.Pending, old) == nil then
 			table.insert(board.Pending, old)
@@ -260,7 +311,7 @@ function WeeklyLeaderboardService.ValueOf(player: Player, stat: string): number
 		return 0
 	end
 	local week = weekNow()
-	local board = boardOf(data, week)
+	local board = boardOf(data, week, player.UserId)
 	if stat == "WeeklyRobux" then
 		return if ROBUX_ON then count(board.Robux) else 0 -- L-975 : serveur privé compris (vrai paiement)
 	elseif stat == "WeeklyDefense" then
@@ -311,7 +362,7 @@ function WeeklyLeaderboardService.AddRobux(player: Player, amount: number): bool
 	if data == nil then
 		return false
 	end
-	local board = boardOf(data, weekNow())
+	local board = boardOf(data, weekNow(), player.UserId)
 	board.Robux = count(board.Robux) + amount
 	return true
 end
@@ -337,7 +388,7 @@ function WeeklyLeaderboardService.AddDefense(owner: Player, thiefUserId: number)
 		return false
 	end
 	defended[pair] = now
-	local board = boardOf(data, weekNow())
+	local board = boardOf(data, weekNow(), owner.UserId)
 	board.Defense = count(board.Defense) + 1
 	return true
 end
@@ -440,13 +491,26 @@ local function valuesOf(player: Player): { [string]: number }
 	return values
 end
 
-local function writePlayer(userId: number, week: number, values: { [string]: number })
+-- 22/12 (MoneyFixes2212) : semaine où écrire les valeurs que valuesOf vient de lire : celle des compteurs du profil (minuit a pu
+-- passer pendant l'écriture des joueurs précédents). Coupé : `week`, comme avant.
+local function writeWeek(player: Player, week: number): number
+	if not moneyFixes() then
+		return week
+	end
+	local data: any = DataService.Get(player)
+	local board = if data ~= nil then data.WeeklyBoard else nil
+	return if type(board) == "table" and type(board.Week) == "number" then board.Week else week
+end
+
+-- Renvoie true si plus rien n'est à écrire (tout est écrit, ou rien ne doit l'être), false si une écriture a manqué.
+local function writePlayer(userId: number, week: number, values: { [string]: number }): boolean
 	if privateServer() then
-		return -- a485 : serveur privé : rien n'est écrit dans les classements de la semaine
+		return true -- a485 : serveur privé : rien n'est écrit dans les classements de la semaine
 	end
 	if isHidden(userId) then
-		return -- Cantin (05/12) : compte de développeur
+		return true -- Cantin (05/12) : compte de développeur
 	end
+	local complete = true
 	for stat, encoded in values do
 		local key = `{week}:{encoded}`
 		local mine = written[userId]
@@ -455,9 +519,11 @@ local function writePlayer(userId: number, week: number, values: { [string]: num
 		end
 		local store = storeOf(stat, week)
 		if store == nil then
+			complete = false
 			continue
 		end
 		if not budgetOk(Enum.DataStoreRequestType.SetIncrementSortedAsync) then
+			complete = false
 			sayOnce("budget:write", "budget DataStore trop bas : écriture du classement de la semaine repoussée")
 			continue
 		end
@@ -469,8 +535,29 @@ local function writePlayer(userId: number, week: number, values: { [string]: num
 			entry[stat] = key
 			written[userId] = entry
 		else
+			complete = false
 			sayOnce(`write:{stat}`, `écriture du classement {stat} ratée ({tostring(problem)})`)
 		end
+	end
+	return complete
+end
+
+-- 22/12 (MoneyFixes2212) : écrit les valeurs finales gardées de `userId` ; abandonnées passé FINAL_WRITE_SECONDS (le classement
+-- fini ne bouge plus quand les serveurs le lisent). Yield.
+local function writeFinal(userId: number)
+	local final = finals[userId]
+	if final == nil then
+		return
+	end
+	local late = WeeklyLeaderboardService.Now() - Weekly.WeekStart(final.Week + 1) >= FINAL_WRITE_SECONDS
+	if late then
+		warn(`[WeeklyLeaderboardService] valeurs finales de la semaine {final.Week} pas écrites à temps pour {userId}`)
+	end
+	if (late or writePlayer(userId, final.Week, final.Values)) and finals[userId] == final then
+		finals[userId] = nil
+	end
+	if Players:GetPlayerByUserId(userId) == nil then
+		written[userId] = nil -- joueur parti
 	end
 end
 
@@ -628,6 +715,18 @@ local function settle(player: Player, data: Data, board: any, stat: string, w: n
 		local uid, why, id = UnboxService.GiveZoneBoxItem(player, tier.Rule, bestZone(data))
 		return uid, why, id
 	end)
+	if moneyFixes() then
+		if not ok then
+			-- L'objet a pu être créé avant l'erreur : jamais redonné, le joueur sait à qui demander.
+			warn(`[WeeklyLeaderboardService] récompense {stat} de {player.Name} ({player.UserId}, #{rank}, semaine {w}) en erreur ({tostring(itemUid)}) : notée, à compenser à la main si rien n'est arrivé`)
+			notify(player, string.format(ERROR_MESSAGE, (Weekly.BoardNames :: any)[stat] or stat, rank), "Warning")
+			return true
+		elseif itemUid == nil and reason ~= "InventoryFull" then
+			board.Rewarded[stat] = before -- rien de donné : elle attend, nouvel essai à la prochaine lecture ou connexion
+			sayOnce(`give:{stat}:{tostring(reason)}`, `récompense {stat} de {player.Name} (#{rank}) pas donnée ({tostring(reason)}) : gardée, nouvel essai plus tard`)
+			return false
+		end
+	end
 	if ok and itemUid == nil and reason == "InventoryFull" then
 		board.Rewarded[stat] = before -- rien de donné : nouvel essai à la prochaine lecture ou connexion
 		if not fullSaid[player] then
@@ -658,7 +757,7 @@ local function rewardPlayer(player: Player)
 	if data == nil or type((data :: any).Items) ~= "table" then
 		return
 	end
-	local board = boardOf(data, weekNow())
+	local board = boardOf(data, weekNow(), player.UserId)
 	local pending: { any } = board.Pending
 	for index = #pending, 1, -1 do
 		if type(pending[index]) ~= "number" then
@@ -684,7 +783,8 @@ end
 local function writeAll(week: number)
 	for _, player in Players:GetPlayers() do
 		if DataService.Get(player) ~= nil then
-			writePlayer(player.UserId, week, valuesOf(player))
+			local values = valuesOf(player)
+			writePlayer(player.UserId, writeWeek(player, week), values)
 		end
 	end
 end
@@ -698,6 +798,9 @@ local function readEnded(stat: string, w: number)
 	end
 	if byWeek[w] ~= nil then
 		return
+	end
+	if WeeklyLeaderboardService.Now() - Weekly.WeekStart(w + 1) < FINAL_READ_SECONDS and moneyFixes() then
+		return -- des serveurs écrivent encore leurs valeurs finales : à une prochaine lecture
 	end
 	local list = readTop(stat, w)
 	if list then
@@ -715,7 +818,7 @@ local function readAll(week: number)
 	for _, player in Players:GetPlayers() do
 		local data = DataService.Get(player)
 		if data ~= nil then
-			for _, w in boardOf(data, week).Pending do
+			for _, w in boardOf(data, week, player.UserId).Pending do
 				if type(w) == "number" and w < week then
 					wanted[w] = true
 				end
@@ -770,6 +873,23 @@ function WeeklyLeaderboardService.Step(now: number)
 		return
 	end
 	local week = weekNow()
+	if moneyFixes() then
+		if week ~= seenWeek then
+			seenWeek = week
+			for _, player in Players:GetPlayers() do
+				local data = DataService.Get(player)
+				if data ~= nil then
+					boardOf(data, week, player.UserId) -- minuit : semaine fermée tout de suite, valeurs finales gardées
+				end
+			end
+		end
+		if next(finals) ~= nil and now >= nextFinal then
+			nextFinal = now + FINAL_RETRY_SECONDS
+			for userId in table.clone(finals) do
+				writeFinal(userId)
+			end
+		end
+	end
 	if now >= nextWrite then
 		nextWrite = now + Weekly.WriteInterval
 		writeAll(week)
@@ -809,6 +929,10 @@ function WeeklyLeaderboardService.Init()
 		watchDefenses()
 	end
 	DataService.OnProfileLoaded(function(player: Player)
+		local data = DataService.Get(player)
+		if data ~= nil then
+			boardOf(data, weekNow()) -- profil qui arrive : semaine fermée sans écrire (déjà écrite à son départ)
+		end
 		WeeklyLeaderboardService.ValueOf(player, "WeeklyIncome")
 		player:GetAttributeChangedSignal(INCOME_ATTRIBUTE):Connect(function()
 			WeeklyLeaderboardService.ValueOf(player, "WeeklyIncome")
@@ -818,10 +942,12 @@ function WeeklyLeaderboardService.Init()
 	end)
 	DataService.OnProfileReleasing(function(player: Player)
 		-- Pas de yield ici : valeurs lues maintenant, écrites en tâche de fond.
-		local userId, week, values = player.UserId, weekNow(), valuesOf(player)
+		local userId, now, values = player.UserId, weekNow(), valuesOf(player)
+		local week = writeWeek(player, now)
 		fullSaid[player] = nil
 		frozenSteals[player] = nil -- a485 : StealsAt déjà posé par valuesOf (serveur privé), sauvegardé avec le profil
 		task.spawn(function()
+			writeFinal(userId) -- minuit vient de passer : la semaine finie d'abord (rien de gardé : rien)
 			writePlayer(userId, week, values)
 			written[userId] = nil
 		end)

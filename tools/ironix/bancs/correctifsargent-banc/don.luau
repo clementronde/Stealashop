@@ -3,6 +3,14 @@
 -- GiftService, MonetizationService, DataService, DisplayService, InventoryService, UnboxService sur le faux Roblox d'a53 (harnais
 -- du banc cadeau). Attentes en littéraux.
 local ON = CA_PASS == "on"
+-- Compte à part les échecs de check et les erreurs de tâche (le harnais met les deux dans FAILS).
+local harnessCheck, checkFails = check, 0
+local function check(cond, label)
+	if not cond then
+		checkFails += 1
+	end
+	harnessCheck(cond, label)
+end
 local function fixed(good, before, label)
 	if ON then
 		check(good, label)
@@ -64,23 +72,23 @@ do
 	addPlay(bea, 400)
 	local cash = dataOf(bea).Cash
 	local keys = itemKeys(bea)
-	claimPlay(bea, 5)
+	claimPlay(bea, 1)
 	local play = dataOf(bea).Rewards.Playtime
-	check(play.Claimed["5"] ~= nil and play.Day == 100, "palier de 5 min réclamé au jour 100")
+	check(play.Claimed["1"] ~= nil and play.Day == 100, "palier de 1 min réclamé au jour 100")
 	check(dataOf(bea).Cash > cash or #giftsSince(bea, keys) == 1, "cadeau reçu")
 	cash, keys = dataOf(bea).Cash, itemKeys(bea)
 	play.Day = 101
 	advance(2.5)
-	fixed(play.Day == 101 and play.Claimed["5"] ~= nil and play.Seconds >= 400, play.Day == 100 and play.Claimed["5"] == nil, "temps et paliers gardés")
+	fixed(play.Day == 101 and play.Claimed["1"] ~= nil and play.Seconds >= 400, play.Day == 100 and play.Claimed["1"] == nil, "temps et paliers gardés")
 	addPlay(bea, 400)
-	claimPlay(bea, 5)
+	claimPlay(bea, 1)
 	local again = dataOf(bea).Cash > cash or #giftsSince(bea, keys) > 0
-	fixed(not again, again, "le palier de 5 min ne se redonne pas")
+	fixed(not again, again, "le palier de 1 min ne se redonne pas")
 	days(1)
 	advance(1)
-	fixed(play.Day == 101 and play.Claimed["5"] ~= nil, true, "minuit ici : toujours réclamé")
+	fixed(play.Day == 101 and play.Claimed["1"] ~= nil, true, "minuit ici : toujours réclamé")
 	for _, day in { 103, 5000, 0 / 0, 100 } do
-		play.Day, play.Seconds, play.Claimed = day, 900, { ["5"] = 1 }
+		play.Day, play.Seconds, play.Claimed = day, 900, { ["1"] = 1 }
 		advance(1.5)
 		check(play.Day == 101 and play.Seconds < 10 and next(play.Claimed) == nil, `jour enregistré {day} : remis à zéro au jour 101 ({play.Day})`)
 	end
@@ -156,6 +164,9 @@ do
 	data.Items["u_" .. B].Weight = 50 -- même objet, autre prix
 	sold = sellAll(2)
 	fixed(sold == 0, sold == 2, "prix d'un objet changé : pas vendu à l'ancien accord")
+	if ON then
+		check(sellAll(2) == 2, "nouveau prix confirmé : vendu")
+	end
 	put(A, B)
 	ask()
 	ask()
@@ -194,6 +205,7 @@ do
 		end
 		return realProblem(player, ...)
 	end
+	local taskErrors = FAILS - checkFails
 	gift(8104, "G-1")
 	local dan = join("Dan", newProfile8(), 8104)
 	broken[dan] = true
@@ -232,6 +244,10 @@ do
 	advance(POLL + 30)
 	fixed(given(back, "G-5") and #queueOf(8105) == 0, true, "départ en cours de lecture : donné au retour")
 	MS.Gift.problem = realProblem
+	-- Coupé : l'erreur remonte et arrête la boucle, une seule fois (attendue ici, retirée du compte du harnais).
+	local raised = FAILS - checkFails - taskErrors
+	FAILS -= raised
+	fixed(raised == 0, raised == 1, `erreurs qui remontent jusqu'à la tâche : {raised}`)
 	leave(dan)
 	leave(back)
 end

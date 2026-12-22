@@ -113,6 +113,14 @@ local function notify(player: Player, message: string)
 	end
 end
 
+-- 22/12 (Features.MoneyFixes2212 / MoneyFixes2212Dev) : lu à chaque appel ; module absent d'un banc : coupé, comme avant.
+local function moneyFixes(): boolean
+	local ok, on = pcall(function(): any
+		return (require :: any)(Shared.LiveFeatures).On("MoneyFixes2212")
+	end)
+	return ok and on == true
+end
+
 local function finite(value: any): number
 	return if type(value) == "number" and value == value and math.abs(value) < math.huge then value else 0
 end
@@ -401,13 +409,8 @@ local function deliver(player: Player, onLoad: boolean)
 end
 
 -- Lit les cadeaux en attente de `player`, les range dans son profil, les donne, puis les retire de la DataStore une fois
--- son profil sauvegardé avec eux. Un seul passage à la fois par joueur (une demande pendant un passage en relance un). Yield.
-local function claim(player: Player)
-	if claiming[player] then
-		claimAgain[player] = true
-		return
-	end
-	claiming[player] = true
+-- son profil sauvegardé avec eux. Appelé par claim seulement. Yield.
+local function claimNow(player: Player)
 	repeat
 		claimAgain[player] = nil
 		local ok, list, err = read(player.UserId)
@@ -454,6 +457,25 @@ local function claim(player: Player)
 			warn(`[GiftService] {player.Name} : cadeaux reçus pas retirés de la DataStore ({removeErr}) : retirés à la prochaine lecture`)
 		end
 	until not claimAgain[player]
+end
+
+-- Un seul passage à la fois par joueur (une demande pendant un passage en relance un). 22/12 (MoneyFixes2212) : une erreur pendant
+-- le passage rend quand même le témoin `claiming` (avant : plus aucun cadeau relu pour ce joueur). Rien n'est redonné : un cadeau
+-- donné est déjà dans GiftDone (même exécution que le don), les autres sont relus au prochain passage. Yield.
+local function claim(player: Player)
+	if claiming[player] then
+		claimAgain[player] = true
+		return
+	end
+	claiming[player] = true
+	if moneyFixes() then
+		local ok, err = pcall(claimNow, player)
+		if not ok then
+			warn(`[GiftService] {player.Name} ({player.UserId}) : livraison des cadeaux en erreur ({err}), nouvel essai plus tard`)
+		end
+	else
+		claimNow(player)
+	end
 	claiming[player] = nil
 	claimAgain[player] = nil
 end
@@ -798,7 +820,15 @@ function GiftService.Start()
 				local first = fresh[player] == true
 				fresh[player] = nil
 				nextPoll[player] = now + GIFTS.PollSeconds
-				deliver(player, first) -- cadeaux déjà rangés dans le profil, pas encore donnés
+				-- cadeaux déjà rangés dans le profil, pas encore donnés
+				if moneyFixes() then
+					local ok, err = pcall(deliver, player, first) -- une erreur n'arrête plus la relecture de tous les joueurs
+					if not ok then
+						warn(`[GiftService] {player.Name} ({player.UserId}) : cadeaux du profil en erreur ({err}), nouvel essai plus tard`)
+					end
+				else
+					deliver(player, first)
+				end
 				task.spawn(claim, player)
 			end
 		end

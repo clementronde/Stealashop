@@ -294,9 +294,19 @@ local function dailyStatus(daily: ProfileTypes.DailyRewards, day: number): (numb
 	return base + 1, false
 end
 
--- Un autre jour UTC : le temps de jeu et ses paliers repartent à zéro. true si c'est fait.
+-- 22/12 (Features.MoneyFixes2212 / MoneyFixes2212Dev) : lu à chaque appel ; module absent d'un banc : coupé, comme avant.
+local function moneyFixes(): boolean
+	local ok, on = pcall(function(): any
+		return (require :: any)(Shared.LiveFeatures).On("MoneyFixes2212")
+	end)
+	return ok and on == true
+end
+
+-- Un autre jour UTC : le temps de jeu et ses paliers repartent à zéro. true si c'est fait. 22/12 (MoneyFixes2212) : pas si le
+-- profil est déjà au lendemain (horloge de ce serveur en retard) ; plus loin que demain : profil abîmé, remis à zéro.
 local function rollover(playtime: ProfileTypes.PlaytimeRewards, day: number): boolean
-	if playtime.Day == day then
+	local stored: any = playtime.Day
+	if stored == day or (type(stored) == "number" and stored > day and stored <= day + 1 and moneyFixes()) then
 		return false
 	end
 	playtime.Day = day
