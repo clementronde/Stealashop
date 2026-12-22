@@ -100,6 +100,14 @@ local FarPace = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
 
+-- Cantin 22/12 (Features.NpcFarFreeze) : figé en balade à plus de 300 studs de tout joueur. Absent (faux arbres) : comme avant.
+local FarFreeze = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Npc.FarFreeze)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+
 type AnimPlayerT = AnimPlayer.AnimPlayer
 
 export type Mode = "Walk" | "Pause" | "Look" | "Flee" | "Shout"
@@ -147,6 +155,8 @@ type Npc = {
 	turnBy: number,
 	hiddenParent: Instance?, -- la nuit : où le remettre à l'aube
 	steppedAt: number, -- os.clock de son dernier pas (Npc/FarPace)
+	frozen: any, -- Npc/FarFreeze ; nil : pas figé
+	farSince: number,
 }
 
 local STORE_TAG = "NPCStore"
@@ -389,6 +399,13 @@ local function resetProgress(n: Npc, now: number)
 	n.nextMoveAt = now
 end
 
+-- Npc/FarFreeze : réveillé avant toute autre chose, il repart d'où il était.
+local function wake(n: Npc, now: number)
+	if n.frozen ~= nil and FarFreeze.Thaw(n) then
+		resetProgress(n, now)
+	end
+end
+
 -- Balade variée, à un point atteint (`reached` : son indice) : parfois demi-tour (il repart par le tronçon qu'il vient de
 -- faire), puis l'allure du tronçon.
 local function varyLeg(n: Npc, reached: number)
@@ -523,6 +540,7 @@ local function stopLook(n: Npc)
 end
 
 local function startLook(n: Npc, window: Vector3, now: number)
+	wake(n, now)
 	if n.mode == "Flee" or n.mode == "Shout" then
 		return -- il s'enfuit ou il crie : un coup ne le dérange pas
 	end
@@ -541,6 +559,7 @@ local function stopShout(n: Npc)
 end
 
 local function startFlee(n: Npc, window: Vector3, now: number)
+	wake(n, now)
 	if n.mode == "Look" then
 		stopLook(n)
 	elseif n.mode == "Shout" then
@@ -577,6 +596,7 @@ end
 -- Vitrine cassée, passant pirate : il s'arrête, se tourne vers la vitrine et crie (Shout) ShoutTime s, puis reprend sa
 -- balade. Animation Shout absente : il s'enfuit comme avant (startFlee). Chaque casse relance la durée.
 local function startShout(n: Npc, window: Vector3, now: number)
+	wake(n, now)
 	if n.mode == "Flee" then
 		return
 	end
@@ -659,6 +679,7 @@ local function step()
 	end
 	nextStepAt = now + Passerby.StepInterval
 	local far = if FarPace then FarPace.Players() else nil
+	local freezeFor = if FarFreeze then FarFreeze.Players(far) else nil
 	for _, n in table.clone(npcs) do
 		if n.hiddenParent then
 			continue -- la nuit
@@ -667,6 +688,10 @@ local function step()
 			remove(n, "sorti du jeu")
 			continue
 		end
+		if FarFreeze and FarFreeze.Hold(n, n.mode == "Walk" and n.moving == "Walk" and not n.turning, freezeFor, now) then
+			continue
+		end
+		wake(n, now)
 		if far and n.mode == "Walk" and n.moving ~= nil
 			and FarPace.Skip(n.steppedAt, n.root.Position, pointsOf(n)[n.pathIndex], now, far)
 		then
@@ -686,6 +711,7 @@ local function setNight(night: boolean)
 	local changed = 0
 	for _, n in npcs do
 		if night and n.hiddenParent == nil and n.model.Parent ~= nil then
+			wake(n, now)
 			if n.mode == "Look" then
 				stopLook(n)
 			elseif n.mode == "Shout" then
@@ -922,6 +948,8 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 				turnBy = 0,
 				hiddenParent = nil,
 				steppedAt = 0,
+				frozen = nil,
+				farSince = 0,
 			}
 			n.anims:Play("Idle")
 			if n.shout then

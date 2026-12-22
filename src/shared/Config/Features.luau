@@ -4934,18 +4934,14 @@ local Features = {
 	-- (seul le porteur voit son objet porté translucide, l'objet en main reste plein).
 	CarryFadeForAll = true,
 	CarryFadeForAllDev = true,
-	-- Cantin 21/12 : la rangée des réglages « OTHERS' TRAILS » (OthersFxRow) retirée : cachée, et la valeur sauvegardée ignorée
-	-- (les trails des autres toujours montrés). ÉTEINT : cette rangée ne règle que les trails, aucune rangée ne règle les
-	-- objets des autres ; Cantin dit d'abord si c'est bien elle qu'il veut retirer. false = comme avant.
-	SettingsOthersRemoved = false,
-	SettingsOthersRemovedDev = false,
 	-- Cantin 21/12 (« un objet de 50 000 kg ne doit pas donner la même vitesse ni la même hauteur de saut qu'un objet de
 	-- 5 kg ») : vitesse et saut du porteur réduits selon le poids (Config/Weight.CarryPhysics, ItemWeight.CarryFactors ;
-	-- CarryService, StatsService.SetCarryLoad). Lu à chaque prise. ÉTEINT : Cantin valide d'abord les valeurs. false = comme avant.
+	-- CarryService, StatsService.SetCarryLoad). Lu à chaque prise, jamais pendant le tuto ; s'applique aussi à un objet volé à un
+	-- joueur (Cantin 22/12). Allumé dans le jeu DEV seulement : Cantin y juge les valeurs (V0). false = comme avant.
 	CarryWeightPhysics = false,
-	CarryWeightPhysicsDev = false,
+	CarryWeightPhysicsDev = true,
 	-- Cantin 21/12 : équipements « à la Brainrot » (Config/Gear, GearService, GearController). Coupés PARTOUT, jeu DEV compris
-	-- (exception demandée) : rien ne s'allume avant les prix de Cantin et les modèles de Clément. false = aucun outil, aucun
+	-- (exception demandée) : rien ne s'allume avant les modèles de Clément (prix refaits le 22/12). false = aucun outil, aucun
 	-- panneau, remotes UseGear et BuyGear sans écouteur. Lu au démarrage du serveur et du client.
 	Gear = false,
 	GearDev = false,
@@ -5054,6 +5050,11 @@ local Features = {
 	WindowRepairWorkers = true,
 	-- La même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WindowRepairWorkersDev = true,
+	-- Cantin 22/12 (« fige les PNJ à plus de 300 studs, vas-y ») : passants et témoins en simple balade, sans aucun joueur à
+	-- moins de 300 studs : ancrés, Humanoid et animations arrêtés (Services/Npc/FarFreeze), réveillés dès qu'un joueur approche
+	-- ou qu'il se passe quelque chose. Jamais vigiles, police ni camion. Relu à chaque pas ; false = comme avant.
+	NpcFarFreeze = true,
+	NpcFarFreezeDev = true,
 }
 
 export type Features = typeof(Features)

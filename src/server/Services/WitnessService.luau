@@ -210,6 +210,14 @@ local FarPace = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)() :: any
 
+-- Cantin 22/12 (Features.NpcFarFreeze) : figé en balade à plus de 300 studs de tout joueur. Absent (faux arbres) : comme avant.
+local FarFreeze = (function(): any
+	local ok, result = pcall(function(): any
+		return require((script.Parent :: any).Npc.FarFreeze)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)() :: any
+
 type AnimPlayerT = AnimPlayer.AnimPlayer
 type GaugeState = WitnessGauge.State
 
@@ -306,6 +314,8 @@ type WitnessNpc = {
 	skipped: number,
 	narrowPass: number,
 	steppedAt: number, -- os.clock de son dernier pas (Npc/FarPace)
+	frozen: any, -- Npc/FarFreeze ; nil : pas figé
+	farSince: number,
 	passerby: boolean, -- L-656 (Features.WitnessPasserby) : passant seulement, sans CallPolice : balade, jamais d'appel
 }
 
@@ -438,6 +448,18 @@ local function setGauge(w: WitnessNpc, state: GaugeState, fill: number, rate: nu
 end
 
 -- Balade -----------------------------------------------------------------------------------------
+
+-- Npc/FarFreeze : réveillé avant toute autre chose, il repart d'où il était (son MoveTo est redonné au pas suivant).
+local function wake(w: WitnessNpc, now: number)
+	if w.frozen ~= nil and FarFreeze.Thaw(w) then
+		w.progressPos = w.root.Position
+		w.progressAt = now
+		w.stillPos = w.root.Position
+		w.stillAt = now
+		w.goalSince = now
+		w.nextMoveAt = now
+	end
+end
 
 -- `fade` (f70c2) : fondu de sortie de la marche et de la course (nil : celui de Roblox).
 local function stopWalking(w: WitnessNpc, fade: number?)
@@ -1226,6 +1248,7 @@ local function raise(w: WitnessNpc, suspect: Player?, fillTime: number, now: num
 	if w.hiddenParent or now < w.fleeUntil then
 		return false -- caché la nuit, ou en fuite
 	end
+	wake(w, now)
 	if w.filming then
 		if suspect then
 			w.suspects[suspect] = now -- L-172 : il filme ; celui qui frappe compte comme voleur
@@ -1617,6 +1640,7 @@ local function flee(w: WitnessNpc, now: number)
 	if store == nil or w.state == "Call" or w.filming then
 		return -- au téléphone : il finit son appel ; L-172 : il filme la casse
 	end
+	wake(w, now)
 	toStroll(w, now)
 	local position = w.root.Position
 	local away = flat(position - windowPosition(store))
@@ -1684,6 +1708,7 @@ local function setNight(night: boolean)
 	local changed = 0 -- a269g (Play f81f) : la ligne seulement au vrai passage (pas à chaque phase Warning)
 	for _, w in witnesses do
 		if night and w.hiddenParent == nil and w.model.Parent ~= nil then
+			wake(w, now)
 			if w.state ~= "Call" then
 				toStroll(w, now)
 			end
@@ -1816,15 +1841,14 @@ local function frameStep(now: number)
 	end
 end
 
--- N3 (Npc/FarPace) : en marche vers un point de sa voie, rien d'autre en cours (ni « ? », ni fuite, ni photo, ni écart, ni
--- dégagement, ni attente à un passage étroit).
+-- N3 (Npc/FarPace, Npc/FarFreeze) : en marche vers un point de sa voie, rien d'autre en cours (ni « ? », ni fuite, ni photo,
+-- ni écart, ni dégagement, ni attente à un passage étroit).
+local function strolling(w: WitnessNpc): boolean
+	return w.state == "Stroll" and w.walking and w.laneReady and w.fleeUntil <= 0 and not w.filming and not w.approaching
+		and not w.avoiding and w.unstickUntil <= 0 and w.narrowWaitUntil <= 0 and #w.path > 0
+end
 local function farStroll(w: WitnessNpc, now: number, far: { Vector3 }): boolean
-	if w.state ~= "Stroll" or not w.walking or not w.laneReady or w.fleeUntil > 0 or w.filming or w.approaching
-		or w.avoiding or w.unstickUntil > 0 or w.narrowWaitUntil > 0
-	then
-		return false
-	end
-	if #w.path == 0 then
+	if not strolling(w) then
 		return false
 	end
 	return FarPace.Skip(w.steppedAt, w.root.Position, (w.lane or w.path)[w.pathIndex], now, far)
@@ -1838,6 +1862,7 @@ local function step()
 	end
 	nextStepAt = now + Witness.StepInterval
 	local far = if FarPace then FarPace.Players() else nil
+	local freezeFor = if FarFreeze then FarFreeze.Players(far) else nil
 	for _, w in table.clone(witnesses) do
 		if w.hiddenParent then
 			continue -- la nuit
@@ -1846,6 +1871,10 @@ local function step()
 			remove(w, "sorti du jeu")
 			continue
 		end
+		if FarFreeze and FarFreeze.Hold(w, strolling(w), freezeFor, now) then
+			continue
+		end
+		wake(w, now)
 		if far and farStroll(w, now, far) then
 			continue
 		end
@@ -2039,6 +2068,8 @@ local function add(model: Model)
 		skipped = 0,
 		narrowPass = 0,
 		steppedAt = 0,
+		frozen = nil,
+		farSince = 0,
 		passerby = passerby,
 	}
 	if NpcAvoid then

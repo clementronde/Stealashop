@@ -9,7 +9,7 @@ do
 	local USE, BUY = {}, {}
 	FAKE_NET.Server.UseGear = { Connect = function(_, fn) table.insert(USE, fn) end }
 	FAKE_NET.Server.BuyGear = { Connect = function(_, fn) table.insert(BUY, fn) end }
-	local PRICES = { Speed = 25_000, Springs = 10_000, Invisible = 100_000_000, Slap = 100_000, Trap = 50_000, Taser = 25_000_000, Handcuffs = 5_000_000, Lasso = 1_000_000 }
+	local PRICES = { Speed = 5e9, Springs = 5e4, Invisible = 5e16, Slap = 5e7, Trap = 1e6, Taser = 2e15, Handcuffs = 5e13, Lasso = 5e11 }
 	local HAND = { Slap = true, Trap = true, Taser = true, Handcuffs = true, Lasso = true }
 	local packs = {}
 	for _, p in { A, B, C, D } do
@@ -65,16 +65,20 @@ do
 		check(PRICES[gear.Id] == gear.Price and gear.Hand == (HAND[gear.Id] == true), `L1 {gear.Id} : prix et usage attendus`)
 	end
 	check(#ids == 8 and Gear.ById.Grapple == nil and Gear.ById.Grappin == nil, "L2 huit équipements, pas de grappin")
-	PROFILES[A].Cash = 24_999
-	check(G.Buy(A, "Speed") == false and PROFILES[A].Cash == 24_999 and not G.Owns(A, "Speed"), "L3 1 $ de moins : refusé, rien débité")
+	local Format = requireModule(MODULES["shared/Format.luau"], "server")
+	for id, text in { Springs = "$50K", Trap = "$1M", Slap = "$50M", Speed = "$5B", Lasso = "$500B", Handcuffs = "$50T", Taser = "$2Qa", Invisible = "$50Qa" } do
+		check(Format.money(Gear.ById[id].Price) == text, `L2b {id} affiché {text} (lu {Format.money(Gear.ById[id].Price)})`)
+	end
+	PROFILES[A].Cash = 4_999_999_999
+	check(G.Buy(A, "Speed") == false and PROFILES[A].Cash == 4_999_999_999 and not G.Owns(A, "Speed"), "L3 1 $ de moins : refusé, rien débité")
 	TUTO[A] = true
-	PROFILES[A].Cash = 25_000
-	check(G.Buy(A, "Speed") == false and PROFILES[A].Cash == 25_000, "L4 en tuto : pas d'achat")
+	PROFILES[A].Cash = 5e9
+	check(G.Buy(A, "Speed") == false and PROFILES[A].Cash == 5e9, "L4 en tuto : pas d'achat")
 	TUTO[A] = nil
 	BUY[1](A, "Speed")
 	check(PROFILES[A].Cash == 0 and PROFILES[A].Gear[1] == "Speed" and A:GetAttribute("GearOwned") == "Speed", "L5 acheté, débité, dans le profil")
-	PROFILES[A].Cash = 25_000
-	check(G.Buy(A, "Speed") == false and PROFILES[A].Cash == 25_000, "L6 déjà possédé : pas payé deux fois")
+	PROFILES[A].Cash = 5e9
+	check(G.Buy(A, "Speed") == false and PROFILES[A].Cash == 5e9, "L6 déjà possédé : pas payé deux fois")
 	check(G.Buy(A, "Inconnu") == false, "L7 Id inconnu")
 	for _, id in ids do
 		if id ~= "Speed" then

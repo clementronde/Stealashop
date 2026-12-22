@@ -20,7 +20,14 @@ joue() { # joue <passe on|off> <src> : sortie de luau
 		echo "SCENARIO = \"on\"; GEAR_PASS = \"$1\""
 		(cd "$2" && { find shared -name '*.luau'; printf '%s\n' server/Services/{Bat,Gear,Invisible}Service.luau server/Services/Guard/ChaseLaw.luau; } | sort) | awk -v root="$2" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 		tr -d '\r' < "$H/pre.luau"
-		tr -d '\r' < "$B/tests.tutodefend.luau" | awk '/^local ON = SCENARIO/ { exit } { print }'
+		# Faux StatsService du banc tutodefend, avec la vraie SetJumpFactor (ressorts, Cantin 22/12).
+		tr -d '\r' < "$2/server/Services/StatsService.luau" | sed -n '/^function StatsService.SetJumpFactor/,/^end/p' > "$TMP/saut.luau"
+		tr -d '\r' < "$B/tests.tutodefend.luau" | awk -v saut="$TMP/saut.luau" '/^local ON = SCENARIO/ { exit }
+			/^return \{ SetSpeedModifier = / { sub(/^return /, "local StatsService: any = "); print
+				print "local jumpStates: any, tracked: any = {}, setmetatable({}, { __index = function() return true end })"
+				while ((getline ligne < saut) > 0) print ligne
+				print "return StatsService"; next }
+			{ print }'
 		tr -d '\r' < "$H/tests.luau"
 	} > "$TMP/run.luau"
 	timeout 300 "$HOME/.rokit/bin/luau.exe" "$(cygpath -w "$TMP/run.luau")" 2>&1
@@ -52,6 +59,7 @@ for pass in $PASSES; do
 		mutant "prises en chaîne" $G 's/and os\.clock\(\) >= \(holdImmuneUntil\[target\.player\] or -math\.huge\)//'
 		mutant "zone safe oubliée (prises)" $G 's/\t\tand not BatService\._Gear\.InSafeZone\(target\.root\.Position\)\r?\n//'
 		mutant "vitesse jamais rendue" $G 's/if speedTokens\[player\] == token then/if false then/'
+		mutant "saut jamais rendu" $G 's/if jumps\[player\] == jump then/if false then/'
 		mutant "immunité à 0" shared/Config/Gear.luau 's/HoldImmunity = 8/HoldImmunity = 0/'
 		continue
 	fi

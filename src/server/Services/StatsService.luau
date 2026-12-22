@@ -67,6 +67,10 @@
 --       Cantin 21/12 (Features.CarryWeightPhysics) : ralentissement par le poids porté, posé et retiré (nil) par CarryService.
 --       La vitesse calculée (fixe comprise) × factor ; hors zone safe et magasin, jamais ramenée sous `floor` studs/s
 --       (une vitesse déjà plus basse reste telle quelle).
+--   StatsService.SetJumpFactor(player, humanoid, key, factor?)
+--       Cantin 22/12 : hauteur de saut du Humanoid × le produit des facteurs posés (poids porté : CarryService ; ressorts :
+--       GearService), retiré avec nil. La hauteur d'avant est gardée au premier facteur et rendue au dernier : l'ordre de
+--       pose et de retrait ne change rien.
 --   StatsService.InStore(player) -> boolean
 --       Cantin 09/12 (Features.StoreSpeedCap) : dans un magasin PNJ au dernier contrôle (faux, interrupteur coupé).
 --   StatsService.GetSpeedBoost(player) -> number
@@ -108,6 +112,7 @@ local aboveCapKeys: { [Player]: { [string]: boolean } } = {} -- clés appliquée
 local fixedSpeeds: { [Player]: number? } = {} -- vitesse fixe (SetFixedSpeed)
 local fixedSafeSpeeds: { [Player]: number? } = {} -- a426 : sa valeur dans une zone safe
 local carryLoads: { [Player]: { factor: number, floor: number }? } = {} -- Cantin 21/12 : poids porté (SetCarryLoad)
+local jumpStates: { [Player]: { humanoid: Humanoid, height: number, power: number, factors: { [string]: number } } } = {} -- SetJumpFactor
 local applied: { [Player]: number } = {} -- dernière vitesse calculée pour le Humanoid
 local guards: { [Player]: RBXScriptConnection } = {}
 local inSafeZone: { [Player]: boolean } = {} -- a426 : dans une zone safe au dernier contrôle
@@ -435,6 +440,28 @@ function StatsService.SetCarryLoad(player: Player, factor: number?, floor: numbe
 	StatsService.Refresh(player)
 end
 
+-- Cantin 22/12 : voir l'API. JumpPower est une vitesse : la hauteur suit son carré.
+function StatsService.SetJumpFactor(player: Player, humanoid: Humanoid, key: string, factor: number?)
+	local state = jumpStates[player]
+	if state == nil or state.humanoid ~= humanoid then
+		if factor == nil or not tracked[player] then
+			return -- rien à retirer (personnage remplacé), ou joueur parti
+		end
+		state = { humanoid = humanoid, height = humanoid.JumpHeight, power = humanoid.JumpPower, factors = {} }
+		jumpStates[player] = state
+	end
+	state.factors[key] = factor :: number
+	local product = 1
+	for _, value in state.factors do
+		product *= value
+	end
+	humanoid.JumpHeight = state.height * product
+	humanoid.JumpPower = state.power * math.sqrt(product)
+	if next(state.factors) == nil then
+		jumpStates[player] = nil
+	end
+end
+
 -- a426 : qui est dans une zone safe ? Recalcule ceux qui y entrent ou en sortent (mort = dehors).
 -- Cantin 09/12 (Features.StoreSpeedCap) : et qui est dans un magasin PNJ (interrupteur lu ici, à chaque contrôle).
 local function checkSafeZones()
@@ -542,6 +569,7 @@ local function onPlayerRemoving(player: Player)
 	fixedSpeeds[player] = nil
 	fixedSafeSpeeds[player] = nil
 	carryLoads[player] = nil
+	jumpStates[player] = nil
 	inSafeZone[player] = nil
 	inStore[player] = nil
 	easing[player] = nil

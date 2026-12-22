@@ -3,7 +3,8 @@
 #   poids    vrais CarryService et StatsService (faux Roblox d'a202, comme perf3) : Features.CarryWeightPhysics, vitesse et
 #            saut selon le poids, plancher de poursuite, remise en état ;
 #   fondu    vrai CarryController, Weight, Features dans un petit faux monde : Features.CarryFadeForAll ;
-#   reglages vrais SettingsController et SettingsService (harnais du banc reglages) : Features.SettingsOthersRemoved.
+#   reglages vrais SettingsController et SettingsService (harnais du banc reglages) : la rangée OTHERS' TRAILS reste
+#            montrée et suivie (Cantin 22/12).
 # Passes : on (interrupteurs du lot à true dans une copie de src), off (à false : comme avant), mutants (une copie abîmée
 # par règle : le banc doit rougir).
 # Entrée du lanceur :  "portes:$REPO/tools/ironix/bancs/portes-banc/run.sh:$REPO"
@@ -93,7 +94,7 @@ partReglages() { # partReglages <passe> <copie de src>
 copie() { # copie <true|false> : nouvelle copie de src, interrupteurs du lot à cette valeur ; chemin dans COPY
 	COPY="$(mktemp -d "$TMP/copie.XXXXXX")/src"
 	cp -r "$SRC" "$COPY"
-	perl -pi -e "s/^(\\t)((CarryFadeForAll|SettingsOthersRemoved|CarryWeightPhysics)(Dev)?) = (true|false),/\${1}\${2} = $1,/" "$COPY/shared/Config/Features.luau"
+	perl -pi -e "s/^(\\t)((CarryFadeForAll|CarryWeightPhysics)(Dev)?) = (true|false),/\${1}\${2} = $1,/" "$COPY/shared/Config/Features.luau"
 }
 mutant() { # mutant <partie> <fichier> <perl> <texte>
 	copie true
@@ -116,7 +117,10 @@ for PASS in ${PO_PASSES:-on off mutants}; do
 		mutant partPoids server/Services/CarryService.luau 's/\t\tcarry\.unload\(\)/\t\t-- rien/' "rien n'est remis à la fin"
 		mutant partFondu client/Controllers/CarryController.luau 's/ and model\.Name ~= HELD_NAME//' "objet en main oublié"
 		mutant partFondu client/Controllers/CarryController.luau 's/:Connect\(apply\)/:Connect(function() end)/' "fondu non rendu après un autre effet"
-		mutant partReglages client/Controllers/SettingsController.luau 's/if Settings\.RemovedRows\[spec\.Row\]/if false/' "rangée encore montrée"
+		mutant partPoids server/Services/CarryService.luau 's/payload\.Kind == "PlayerItem"\)/false)/' "objet volé à un joueur aussi dur qu'un objet de PNJ"
+		mutant partPoids server/Services/CarryService.luau 's/if type\(tutorialStep\) == "number" and tutorialStep > 0 then/if false then/' "poids senti pendant le tuto"
+		mutant partPoids server/Services/StatsService.luau 's/state\.height \* product/humanoid.JumpHeight * product/' "saut calculé sur le saut déjà réduit"
+		mutant partReglages shared/Config/Settings.luau 's/return if type\(value\) == "boolean" then value else toggle\.Default/return toggle.Default/' "OTHERS' TRAILS ignoré"
 		continue
 	fi
 	copie "$([ "$PASS" = on ] && echo true || echo false)"
