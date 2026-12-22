@@ -30,6 +30,7 @@ StoreHeistService.A595 = (function(): { Motion: any }
 		local gap, offset = 0, 0
 "],
 );
+for my $p (@c) { s/\r//g for @$p } # copie de travail en CRLF
 my $n = 0;
 for my $p (@c) { $n++; my @m = $t =~ /\Q$p->[0]\E/g; die "bloc $n : trouvé ".scalar(@m)." fois (attendu 1)\n" unless @m == 1; $t =~ s/\Q$p->[0]\E/$p->[1]/; }
 $t =~ s/\n/\r\n/g if $crlf; print $t;
