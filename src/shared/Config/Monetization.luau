@@ -97,6 +97,10 @@ local SERVER_LUCK = Features.ServerLuck == true or (Features.ServerLuckDev == tr
 local LUCK_V2 = Features.LuckModelV2 == true or (Features.LuckModelV2Dev == true and ProductIds.IsDev == true)
 -- Cantin (07/12) : ×3 Luck en attente d'une décision explicite (Features.Luck3OnHold) : montrée, pas vendue (plus bas).
 local LUCK3_ON_HOLD = (Features :: any).Luck3OnHold == true
+-- L-985 (Cantin, 22/12) : caisse exclusive à 5 objets, lu au chargement (même lecture que Config/Items, qui change la rareté
+-- du Golden Gramophone). Coupé : les 6 objets d'avant.
+local CRATE_FIVE: boolean = (Features :: any).ExclusiveCrateFive == true
+	or ((Features :: any).ExclusiveCrateFiveDev == true and ProductIds.IsDev == true)
 -- Cantin 18/12 (Features.OddsConform) : texte vrai de la carte ×3 Luck (la chance perso ne change pas la rareté des colis).
 local ODDS_CONFORM = (Features :: any).OddsConform == true or ((Features :: any).OddsConformDev == true and ProductIds.IsDev == true)
 -- Luck P3 additive (validation finale de Cantin, 18/12 nuit : informations commerciales exactes ; étude luck-1812/ADDITIF.md,
@@ -966,17 +970,28 @@ local Monetization = {
 		-- a294 (L-276) : jamais sous Épique, total 100. Cases de UI_RobuxShop_v2 : Disco Ball (Épique) 30, Golden
 		-- Gramophone (Épique) 30, Golden Rocket (Légendaire) 25, Crystal Skull (Mythique) 10, Neon Jukebox (Secret) 4,
 		-- Golden Planet (Divine) 1.
-		Odds = { 30, 30, 25, 10, 4, 1 } :: { number }, -- validé par Cantin, 21/11
+		-- L-985 (Cantin, 22/12 ; Features.ExclusiveCrateFive) : 5 cases, Disco Ball (Épique) 60, Golden Gramophone (Légendaire)
+		-- 25, Crystal Skull 10, Neon Jukebox 4, Golden Planet 1 : mêmes totaux par rareté, plus de Golden Rocket. Odds et Items
+		-- gardent toujours la même longueur.
+		Odds = (if CRATE_FIVE then { 60, 25, 10, 4, 1 } else { 30, 30, 25, 10, 4, 1 }) :: { number }, -- 6 cases : validé par Cantin, 21/11
 		-- a285 (21/11) : ItemId de chaque case, dans l'ordre d'Odds (Odd_1 à Odd_6 ; noms des icônes ICON_Exclusive_*
 		-- de Clément, L-247 et L-252). Objets de Config/Items.Exclusives, jamais tirés d'un colis.
-		Items = {
-			"Exclusive_DiscoBall",
-			"Exclusive_GoldenGramophone",
-			"Exclusive_GoldenRocket",
-			"Exclusive_CrystalSkull",
-			"Exclusive_NeonJukebox",
-			"Exclusive_GoldenPlanet",
-		} :: { string },
+		Items = (if CRATE_FIVE
+			then {
+				"Exclusive_DiscoBall",
+				"Exclusive_GoldenGramophone",
+				"Exclusive_CrystalSkull",
+				"Exclusive_NeonJukebox",
+				"Exclusive_GoldenPlanet",
+			}
+			else {
+				"Exclusive_DiscoBall",
+				"Exclusive_GoldenGramophone",
+				"Exclusive_GoldenRocket",
+				"Exclusive_CrystalSkull",
+				"Exclusive_NeonJukebox",
+				"Exclusive_GoldenPlanet",
+			}) :: { string },
 		-- a285 : objets reçus même au-delà de la place de l'inventaire (Balance.Display.InventoryMax) : le joueur a
 		-- payé. V0 proposé le 2026-11-21, absent du doc.
 		IgnoreInventoryMax = true,

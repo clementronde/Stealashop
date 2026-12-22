@@ -100,6 +100,9 @@ local XMAS_SPACE: boolean = V3
 -- la v3 ; indépendant de XMAS_SPACE.
 local PREHISTO_GREECE: boolean = V3
 	and (Features.ItemsPrehistoGreece == true or (Features.ItemsPrehistoGreeceDev == true and ProductIds.IsDev == true))
+-- L-985 : caisse exclusive à 5 objets (même lecture que Config/Monetization) ; ici, la seule rareté du Golden Gramophone.
+local CRATE_FIVE: boolean = Features.ExclusiveCrateFive == true
+	or (Features.ExclusiveCrateFiveDev == true and ProductIds.IsDev == true)
 
 export type Item = {
 	Id: string, -- ItemId
@@ -436,9 +439,12 @@ local DIVINE_CATEGORY_ID = "Divine" -- V0 proposé, absent du doc
 -- d'un colis, absents de l'index et d'Items.List : on ne les a qu'en achetant la caisse (MonetizationService).
 -- Modèle ITM_Exclusive_<Nom> (repli : bloc à la couleur de la rareté, DisplayService), icône ICON_Exclusive_<Nom>.
 -- a294 (L-276) : la Disco Ball passe de Rare à Épique, la caisse payante donne toujours au moins un Épique.
+-- L-985 (Cantin, 22/12 ; Features.ExclusiveCrateFive) : le Golden Gramophone passe Légendaire, y compris ceux déjà possédés (le
+-- revenu est recalculé, ×25). Le Golden Rocket sort de la caisse, mais sa ligne reste TOUJOURS ici : sans elle, une fusée déjà
+-- possédée ne serait plus ni visible, ni exposable, ni vendable (DataService).
 local EXCLUSIVES: { Entry } = {
 	{ Id = "Exclusive_DiscoBall", Name = "Disco Ball", Rarity = "Epic" }, -- validé par Cantin, 21/11 (a294 ; avant : Rare)
-	{ Id = "Exclusive_GoldenGramophone", Name = "Golden Gramophone", Rarity = "Epic" },
+	{ Id = "Exclusive_GoldenGramophone", Name = "Golden Gramophone", Rarity = if CRATE_FIVE then "Legendary" else "Epic" },
 	{ Id = "Exclusive_GoldenRocket", Name = "Golden Rocket", Rarity = "Legendary" },
 	{ Id = "Exclusive_CrystalSkull", Name = "Crystal Skull", Rarity = "Mythic" },
 	{ Id = "Exclusive_NeonJukebox", Name = "Neon Jukebox", Rarity = "Secret" },

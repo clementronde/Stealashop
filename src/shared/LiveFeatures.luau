@@ -96,6 +96,7 @@ local current: Live? = nil
 function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 	local settings = env.settings
 	local hot: { [string]: boolean } = settings.Hot or {}
+	local fileOnly: { [string]: boolean } = settings.FileOnly or {} -- L-985 : clé ConfigService ignorée
 	local messages = settings.Messages
 	local effective: { [string]: any } = table.clone(raw)
 	local fromConfig: { [string]: boolean } = {} -- valeurs de ConfigService en vigueur sur ce serveur
@@ -178,6 +179,8 @@ function LiveFeatures.new(raw: { [string]: any }, env: Env): Live
 				end)
 				if not ok then
 					warnOnce(`read:{key}`, `[LiveFeatures] ConfigService : {key} illisible ({value}) : le fichier`)
+				elseif value ~= nil and fileOnly[name] == true then
+					warnOnce(`file:{key}`, `[LiveFeatures] ConfigService : {key} ignorée : {name} se règle dans Config/Features seulement (Config/LiveFeatures.FileOnly) ; retirer la clé`)
 				elseif type(value) == "boolean" then
 					out[name] = value
 				elseif value ~= nil then

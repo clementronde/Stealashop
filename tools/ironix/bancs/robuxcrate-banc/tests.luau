@@ -25,6 +25,18 @@ local ITEMS = {
 	{ Id = "Exclusive_NeonJukebox", Name = "Neon Jukebox", Rarity = "Secret", Odds = 4 },
 	{ Id = "Exclusive_GoldenPlanet", Name = "Golden Planet", Rarity = "Divine", Odds = 1 },
 }
+-- L-985 (Cantin 22/12) : Features.ExclusiveCrateFive allumé, 5 objets (attentes écrites d'après sa décision, pas d'après Config).
+local FIVE = sharedModule("Config/Features").ExclusiveCrateFive == true
+if FIVE then
+	ITEMS = {
+		{ Id = "Exclusive_DiscoBall", Name = "Disco Ball", Rarity = "Epic", Odds = 60 },
+		{ Id = "Exclusive_GoldenGramophone", Name = "Golden Gramophone", Rarity = "Legendary", Odds = 25 },
+		{ Id = "Exclusive_CrystalSkull", Name = "Crystal Skull", Rarity = "Mythic", Odds = 10 },
+		{ Id = "Exclusive_NeonJukebox", Name = "Neon Jukebox", Rarity = "Secret", Odds = 4 },
+		{ Id = "Exclusive_GoldenPlanet", Name = "Golden Planet", Rarity = "Divine", Odds = 1 },
+	}
+end
+local CELLS = if FIVE then 5 else 6
 local PACKS = { { Count = 1, Price = 99, Id = 8301 }, { Count = 3, Price = 249, Id = 8302 }, { Count = 10, Price = 799, Id = 8303 } }
 local IN_CRATE = {}
 for _, entry in ITEMS do
@@ -66,7 +78,7 @@ section(`contenu et prix ({PASS}) : une case, un objet, une rareté, un prix cha
 check(Crate.DisplayName == "Exclusive Crate" and Crate.KeyPrefix == "Crate" and Crate.Ready == true, "nom « Exclusive Crate », préfixe Crate, don codé (Ready)")
 check(Crate.Live == ON, `Crate.Live = {tostring(ON)} (RobuxCrate {if ON then "allumé" else "coupé"}, jeu vu comme la PROD)`)
 check(ProductIds.IsDev == false, "jeu vu comme la PROD (IsDev faux) : Ids de PROD lus")
-check(#Crate.Items == 6 and #Crate.Odds == 6, `6 cases, 6 chances ({#Crate.Items}, {#Crate.Odds})`)
+check(#Crate.Items == CELLS and #Crate.Odds == CELLS, `{CELLS} cases, {CELLS} chances ({#Crate.Items}, {#Crate.Odds})`)
 local oddsTotal = 0
 for index, want in ITEMS do
 	local def = Items.ById[want.Id]
@@ -124,7 +136,7 @@ local d10 = decision(receipt(ada, 8303, "CR-10"))
 check(d10 == "PurchaseGranted" and owned(ada) == 14, `×10 : 10 objets de plus, 14 en tout ({d10}, {owned(ada)})`)
 check(decision(receipt(ada, 8303, "CR-10")) == "PurchaseGranted" and owned(ada) == 14, "×10 rejoué : rien de plus")
 local list, unknown = exclusivesIn(dataOf(ada).Items)
-check(unknown == 0, "chaque objet reçu est l'un des 6 de la caisse")
+check(unknown == 0, `chaque objet reçu est l'un des {CELLS} de la caisse`)
 local sources = true
 for _, entry in list do
 	if entry.Source ~= "NPC" or type(entry.At) ~= "number" then
@@ -220,12 +232,12 @@ for _, entry in (exclusivesIn(dataOf(fay).Items)) do
 	total += 1
 end
 check(total == 600, `600 tirages ({total})`)
-for index = 1, 5 do
+for index = 1, CELLS - 1 do
 	check((seen[ITEMS[index].Id] or 0) > 0, `{ITEMS[index].Id} tiré au moins une fois ({seen[ITEMS[index].Id] or 0})`)
 end
-local epic = (seen[ITEMS[1].Id] or 0) + (seen[ITEMS[2].Id] or 0)
+local epic = (seen.Exclusive_DiscoBall or 0) + (if FIVE then 0 else seen.Exclusive_GoldenGramophone or 0)
 check(epic / total > 0.5 and epic / total < 0.7, `Épiques (60 %) : {math.floor(epic / total * 1000) / 10} %`)
-check((seen[ITEMS[6].Id] or 0) / total < 0.04, `Golden Planet (1 %) : {math.floor((seen[ITEMS[6].Id] or 0) / total * 1000) / 10} %`)
+check((seen.Exclusive_GoldenPlanet or 0) / total < 0.04, `Golden Planet (1 %) : {math.floor((seen.Exclusive_GoldenPlanet or 0) / total * 1000) / 10} %`)
 
 -- Cantin 18/12 (Features.CrateLuck) : la caisse tire avec la chance actuelle de l'acheteur. Ici un cadeau du groupe ×3
 -- (attributs GiftLuck / GiftLuckEndsAt, que rien d'autre n'écrit dans ce banc) : à ×3 les deux Épiques tombent à 0 % et les
@@ -252,9 +264,10 @@ if sharedModule("Config/Features").CrateLuck == true then
 		gusTotal += 1
 	end
 	check(gusTotal == 300, `300 tirages à ×3 ({gusTotal})`)
-	check((gusSeen[ITEMS[1].Id] or 0) == 0 and (gusSeen[ITEMS[2].Id] or 0) == 0, `aucun Épique à ×3 (Disco Ball {gusSeen[ITEMS[1].Id] or 0}, Golden Gramophone {gusSeen[ITEMS[2].Id] or 0})`)
-	local rocket = (gusSeen[ITEMS[3].Id] or 0) / math.max(gusTotal, 1)
-	check(rocket > 0.5 and rocket < 0.75, `Golden Rocket (62,5 % à ×3) : {math.floor(rocket * 1000) / 10} %`)
+	check((gusSeen.Exclusive_DiscoBall or 0) == 0 and (FIVE or (gusSeen.Exclusive_GoldenGramophone or 0) == 0), `aucun Épique à ×3 (Disco Ball {gusSeen.Exclusive_DiscoBall or 0}, Golden Gramophone {gusSeen.Exclusive_GoldenGramophone or 0})`)
+	local legendary = if FIVE then ITEMS[2] else ITEMS[3] -- le seul Légendaire de la caisse
+	local rocket = (gusSeen[legendary.Id] or 0) / math.max(gusTotal, 1)
+	check(rocket > 0.5 and rocket < 0.75, `{legendary.Name} (55 % à ×3 avec LuckP3, 62,5 % sans) : {math.floor(rocket * 1000) / 10} %`)
 	-- Sans chance (Fay, plus haut) : les Épiques restent à 60 %, vérifié dans la section des tirages.
 end
 

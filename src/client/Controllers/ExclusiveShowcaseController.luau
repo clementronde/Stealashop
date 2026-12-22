@@ -62,6 +62,7 @@ type Showcase = {
 local SHOWCASE = Hub.Showcase
 local CRATE = Monetization.Crate
 local ASSETS = "Assets"
+local CELLS_KEY = "cells" -- L-985 : clé de sayOnce, billboard qui ne correspond pas à la caisse
 
 local localPlayer = Players.LocalPlayer
 local showcases: { [Instance]: Showcase } = {}
@@ -99,8 +100,26 @@ end
 -- La caisse se montre ici : comme la section Crate de la boutique Robux. 01/12 (L-583) : et seulement si le SERVEUR a
 -- lu la règle Roblox du compte et qu'elle permet les objets payants au hasard (attribut PaidRandomItems de
 -- MonetizationService = « allowed » ; relu à chaque pas de la caisse, Hub.Tick).
+-- L-985 (22/12) : et seulement si le billboard de Clément a exactement une case Odd_<n> par objet de la caisse (même règle
+-- que la boutique) : un objet tirable pas affiché, ou une case en trop, fausserait l'information d'achat.
+local cellsFit = false -- vu bon une fois ; tant que non, recompté (gabarit pas encore arrivé)
 local function shown(): boolean
-	return CRATE.Live == true and #CRATE.Odds > 0 and policy == "allowed" and localPlayer:GetAttribute("PaidRandomItems") == "allowed"
+	if not (CRATE.Live == true and #CRATE.Odds > 0 and policy == "allowed" and localPlayer:GetAttribute("PaidRandomItems") == "allowed") then
+		return false
+	end
+	if not cellsFit then
+		local assets = ReplicatedStorage:FindFirstChild(ASSETS)
+		local template = if assets then Find.path(assets, SHOWCASE.Billboard) else nil
+		local fits, count = false, 0
+		if template then
+			fits, count = Find.numbered(template, "Odd_", #CRATE.Odds)
+		end
+		cellsFit = fits
+		if not fits then
+			sayOnce(CELLS_KEY, `caisse du hub retirée de la vente : {count} case(s) Odd_<n> dans {SHOWCASE.Billboard}, {#CRATE.Odds} objets dans Monetization.Crate (Features.ExclusiveCrateFive et le billboard vont ensemble)`)
+		end
+	end
+	return cellsFit
 end
 
 -- Chef code (07/12) : achats Robux fermés MAINTENANT (Monetization.PurchasesBlocked : jeu TEST, séance V1 candidate du
@@ -175,6 +194,9 @@ local function opensShop(): boolean
 end
 
 local function use()
+	if said[CELLS_KEY] and not shown() then
+		return -- L-985 : déjà dit, une seule ligne
+	end
 	if not opensShop() then
 		buy()
 		return
