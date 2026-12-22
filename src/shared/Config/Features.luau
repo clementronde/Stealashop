@@ -5424,6 +5424,13 @@ local Features = {
 	Zone11Dev = false,
 	Zone12 = false,
 	Zone12Dev = false,
+	-- Chasse aux bugs du 22/12 (A6, A7, A8, receleur, cadeaux), lu à chaque usage : fin de semaine écrite puis lue une fois pour
+	-- toutes (WeeklyLeaderboardService) ; récompense de semaine « rien donné » gardée, erreur dite au joueur ; quêtes et temps de
+	-- jeu pas relancés par une horloge en retard (QuestService, RewardService) ; « tout vendre » du receleur : mêmes objets que
+	-- l'offre (PawnShopService) ; erreur de livraison d'un cadeau sans blocage (GiftService). Argent et sauvegardes : PROD après
+	-- l'essai de Cantin. false = comme avant.
+	MoneyFixes2212 = false,
+	MoneyFixes2212Dev = true,
 }
 
 export type Features = typeof(Features)
