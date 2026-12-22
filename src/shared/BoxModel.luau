@@ -11,7 +11,7 @@
 --   BoxModel.ByZone                              { [zone] = { raretés livrées } } (les 20 modèles du contrat)
 --   BoxModel.Enabled() -> boolean
 --   BoxModel.NameFor(zone, rarity) -> string     "BOX_Z3_Rare"
---   BoxModel.Names() -> { string }                les 20 noms du contrat (facultatifs) ; 23 avec la zone 7 (L-771)
+--   BoxModel.Names() -> { string }                les 20 noms du contrat (facultatifs) ; 23 avec la zone 7 (L-771), 41 avec les 12
 --   BoxModel.Pick(source, zone, rarity) -> (Instance?, number?)
 --       source : un dossier (cherché en profondeur) ou une fonction nom -> Instance?. Rend le modèle et la zone prise
 --       (nil si c'est le BOX_<rareté> de repli), ou nil, nil si aucun des deux n'existe.
@@ -46,11 +46,12 @@ BoxModel.ByZone = {
 	[6] = { "Rare", "Epic", "Legendary", "Mythic" },
 	-- L-771 (12/12) : zone 7 « Japan », lue seulement si elle est allumée (Features.Zone7 : Config/Rarities.ZoneOdds[7]).
 	[7] = { "Epic", "Legendary", "Mythic" },
-	-- Zones 8 à 12 (22/12) : pareil, lues seulement ouvertes.
-	[8] = { "Epic", "Legendary", "Mythic" },
+	-- Zones 8 à 12 (22/12, L-1009) : pareil, lues seulement ouvertes ; BOX_Z<n>_Secret livré pour 8, 10 et 11 (son Tint porte
+	-- une texture arc-en-ciel : ni CarryService, ni CarryController, ni Reveal/Unbox ne la recolorent, banc zones8a12).
+	[8] = { "Epic", "Legendary", "Mythic", "Secret" },
 	[9] = { "Epic", "Legendary", "Mythic" },
-	[10] = { "Epic", "Legendary", "Mythic" },
-	[11] = { "Epic", "Legendary", "Mythic" },
+	[10] = { "Epic", "Legendary", "Mythic", "Secret" },
+	[11] = { "Epic", "Legendary", "Mythic", "Secret" },
 	[12] = { "Epic", "Legendary", "Mythic" },
 } :: { [number]: { string } }
 

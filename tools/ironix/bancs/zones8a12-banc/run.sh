@@ -2,7 +2,7 @@
 # Banc zones8a12 (Cantin 22/12 ; notes 2026-12-21_plan_zones_7_a_12.md et 2026-12-22_calage_zones_7_a_12.md) : zones 8 à 12, éteintes
 # puis allumées l'une après l'autre (Features.Zone7 à Zone12) : catalogue, revenus, chances (tirage contre cotes montrées), panneaux,
 # tapis, trails, Index, colis de zone ; aucune table rangée par zone lue hors de ses bornes ; objet d'une zone refermée gardé.
-# Vrais modules de src/shared, vrai MachineVariantService, fonction extraite de DataService. Attendus en littéraux, d'après la note.
+# Vrais modules de src/shared, vrai MachineVariantService, fonctions extraites de DataService, CarryService, CarryController et Reveal/Unbox. Attendus en littéraux, d'après la note.
 #   bash run.sh [racine du dépôt]   VERBOSE=1 ; MUTATION=<nom> (mutants.sh ; sur la copie assemblée, jamais dans le dépôt)
 # base.sh [révision] : éteint, tout Config comparé à une révision d'avant (à la demande, pas dans la suite).
 set -u
@@ -19,7 +19,12 @@ if [ -n "${MUTATION:-}" ]; then
 		trou) f=$C/Rarities.luau; a='if ZONE_ODDS[zone - 1] == nil or not on then'; b='if not on then' ;;
 		dev) f=$C/Rarities.luau; a='FEATURES[name .. "Dev"] == true and PRODUCT_IDS.IsDev == true'; b='FEATURES[name .. "Dev"] == true' ;;
 		divin) f=$C/Rarities.luau; a='if zone == 12 then "Divine" else "Secret"'; b='"Secret"' ;;
-		colis) f=shared/BoxModel.luau; a='	[10] = { "Epic", "Legendary", "Mythic" },'; b='' ;;
+		colis) f=shared/BoxModel.luau; a='	[10] = { "Epic", "Legendary", "Mythic", "Secret" },'; b='' ;;
+		secret) f=shared/BoxModel.luau; a='	[11] = { "Epic", "Legendary", "Mythic", "Secret" },'; b='	[11] = { "Epic", "Legendary", "Mythic" },' ;;
+		etiquette) f=server/Services/CarryService.luau; a='CollectionService:AddTag(gui, RAINBOW_TAG)'; b='CollectionService:AddTag(model, RAINBOW_TAG)' ;;
+		scotch) f=client/Controllers/Reveal/Unbox.luau; a='	local color = colorOf(rarity)
+	if not swapBox(state, rarity) then'; b='	local color = colorOf(rarity)
+	if swapBox(state, rarity) then' ;;
 		suivante) f=$C/Rewards.luau; a='Exclude = { "Secret", "Divine" }'; b='Exclude = { "Secret" }' ;;
 		fourgon) f=$C/ArmoredVan.luau; a='Exclude = { "Secret", "Divine" }'; b='Exclude = { "Secret" }' ;;
 		tapis) f=$C/Upgrades.luau; a='13_000_000_000_000_000, 2.5e18, 75e18'; b='13_000_000_000_000_000, 75e18, 2.5e18' ;;
@@ -44,7 +49,7 @@ fi
 	echo "--!nocheck"
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "SOURCES = {}"
-	(cd "$SRC" && { find shared -name '*.luau' | sort; echo server/Services/MachineVariantService.luau; echo server/Services/DataService.luau; }) | while read -r f; do
+	(cd "$SRC" && { find shared -name '*.luau' | sort; echo server/Services/MachineVariantService.luau; echo server/Services/DataService.luau; echo server/Services/CarryService.luau; echo client/Controllers/CarryController.luau; echo client/Controllers/Reveal/Unbox.luau; }) | while read -r f; do
 		printf 'SOURCES["%s"] = [==========[\n' "$f"; tr -d '\r' < "$SRC/$f"; printf '\n]==========]\n'
 	done
 	tr -d '\r' < "$H/tests.luau"

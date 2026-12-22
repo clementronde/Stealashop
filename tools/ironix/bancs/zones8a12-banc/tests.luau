@@ -142,7 +142,7 @@ local function bounds(W, last, tag)
 	same(loose, 0, tag .. " : rien au-delà de la dernière zone ouverte")
 	same(#Index.RarityFinds.Speed, last, tag .. " : une prime de rareté par zone ouverte")
 	same(#Index.ZoneRewards, last, tag .. " : une récompense d'Index par zone ouverte")
-	same(#BoxModel.Names(), if last == 6 then 20 else 20 + 3 * (last - 6), tag .. " : noms de colis")
+	same(#BoxModel.Names(), ({ [6] = 20, [7] = 23, [8] = 27, [9] = 30, [10] = 34, [11] = 38, [12] = 41 })[last], tag .. " : noms de colis")
 	same(Upgrades.ById.Treadmill.MaxLevel, 18 + last, tag .. " : achats du tapis")
 	same(#Upgrades.ById.Treadmill.Costs, 18 + last, tag .. " : un prix par achat du tapis")
 	same(#Cosmetics.Trails, 15 + last, tag .. " : nombre de trails")
@@ -365,5 +365,107 @@ same(bare.ZoneRewardText(7), "+$6Qa", "sans AuraMerge : 6 Qa en zone 7")
 same(bare.ZoneRewardIcon(7), "WHEEL_Cash", "sans AuraMerge : icône de l'argent")
 same(bare.ZoneRewardText(2), "+FLAME", "sans AuraMerge : l'aura de la zone 2")
 same(world({}, 0, "shared/Config/AuraMerge.luau").config("Index").ZoneRewardText(7), "", "sans AuraMerge, zone 7 éteinte : rien")
+
+-- 4. Colis des zones 7 à 12 (L-1009) ------------------------------------------------------------------------------------------
+do
+	local warned = 0
+	local twelve = world(ALL)
+	local BoxModel = twelve.shared("BoxModel")
+	local listed = {}
+	for _, name in BoxModel.Names() do listed[name] = true end
+	for zone = 7, 12 do
+		for _, rarity in { "Epic", "Legendary", "Mythic" } do check(listed[`BOX_Z{zone}_{rarity}`], `colis BOX_Z{zone}_{rarity} au contrat`) end
+	end
+	for zone, wanted in { [7] = false, [8] = true, [9] = false, [10] = true, [11] = true, [12] = false } do
+		same(listed[`BOX_Z{zone}_Secret`] == true, wanted, `colis BOX_Z{zone}_Secret au contrat`)
+	end
+	-- Une pièce dont chaque écriture de couleur est comptée.
+	local painted = 0
+	local function part(name)
+		return setmetatable({ Name = name, IsA = function(_, class) return class == "BasePart" or class == "MeshPart" end }, {
+			__newindex = function(self, key, value)
+				if key == "Color" then painted += 1 end
+				rawset(self, key, nil)
+			end,
+		})
+	end
+	local function box(name)
+		local kids = { part("Body"), part("Tint") }
+		local model = { Name = name, From = name, Kids = kids }
+		function model:IsA(class) return class == "Model" end
+		function model:GetDescendants() return self.Kids end
+		function model:FindFirstChild(child) for _, kid in self.Kids do if kid.Name == child then return kid end end return nil end
+		function model:Clone() return box(name) end
+		function model:Destroy() end
+		function model:GetPivot() return {} end
+		function model:GetExtentsSize() return { Y = 4 } end
+		return model
+	end
+	local function folder(names)
+		local held = {}
+		for _, name in names do held[name] = box(name) end
+		return { IsA = function(_, class) return class == "Folder" end, FindFirstChild = function(_, name) return held[name] end }
+	end
+	-- Modèle livré : pris ; absent : le BOX_<Rareté> d'aujourd'hui, sans zone ni avertissement, autant de fois qu'on veut.
+	local env = getfenv(BoxModel.Pick)
+	rawset(env, "warn", function() warned += 1 end)
+	for _, zone in { 8, 10, 11 } do
+		local found, from = BoxModel.Pick(folder({ "BOX_Secret", `BOX_Z{zone}_Secret` }), zone, "Secret")
+		check(found ~= nil and found.Name == `BOX_Z{zone}_Secret` and from == zone, `zone {zone} : colis Secret de la zone pris`)
+		for _ = 1, 50 do found, from = BoxModel.Pick(folder({ "BOX_Secret" }), zone, "Secret") end
+		check(found ~= nil and found.Name == "BOX_Secret" and from == nil, `zone {zone} : sans modèle livré, BOX_Secret`)
+	end
+	same(warned, 0, "colis absent : aucun avertissement")
+	local closed = world({}).shared("BoxModel")
+	local kept, keptZone = closed.Pick(folder({ "BOX_Secret", "BOX_Z8_Secret" }), 8, "Secret")
+	check(kept ~= nil and kept.Name == "BOX_Secret" and keptZone == nil, "zone 8 éteinte : BOX_Secret, même si BOX_Z8_Secret est posé")
+
+	-- Le Tint texturé des _Secret : aucune couleur écrite. Serveur : l'étiquette du colis de rayon (AttachBoxLabel) ne marque
+	-- que l'étiquette pour l'arc-en-ciel du client.
+	local carry, client, reveal = "server/Services/CarryService.luau", "client/Controllers/CarryController.luau", "client/Controllers/Reveal/Unbox.luau"
+	local tagged = {}
+	local attach = twelve.extract(carry, "function CarryService.AttachBoxLabel(", "\nend\n", {
+		CarryService = {}, Rarities = twelve.config("Rarities"), Items = twelve.config("Items"), Mutations = {}, RAINBOW_TAG = "CarryRainbow",
+		anchorOf = function(model) return model.Kids[1], setmetatable({}, { __mul = function(a) return a end }) end,
+		labelPoint = function() return {} end, boxLabel = function() return { IsLabel = true } end,
+		CollectionService = { AddTag = function(_, target) table.insert(tagged, target) end },
+	}, "\nreturn CarryService.AttachBoxLabel")
+	local shelf = box("BOX_Z8_Secret")
+	check(attach(shelf, "Secret", nil, nil) ~= nil, "colis Secret de rayon : étiquette posée")
+	check(#tagged == 1 and tagged[1].IsLabel == true, "colis Secret de rayon : l'arc-en-ciel marque l'étiquette, pas le colis")
+	-- Client : ce que l'arc-en-ciel de CarryController suit dans l'étiquette seule : son texte de rareté, aucune pièce.
+	local collect = twelve.extract(client, "local colorable = 0", "\treturn rainbow\nend\n", { TINT = "Tint", RARITY_LABEL = "Rarity" }, "\nreturn collect")
+	local text = { Name = "Rarity", IsA = function(_, class) return class == "TextLabel" end }
+	local seen = collect({ GetDescendants = function() return { text } end })
+	check(#seen.labels == 1 and #seen.tints == 0, "arc-en-ciel du client : le texte suivi, aucune pièce Tint du colis")
+	-- Ouverture : la rareté monte de Mythique à Secret, le colis devient BOX_Z8_Secret (vrais swapBox, adoptBox et swellStage).
+	local quiet = function() end
+	local function climb(names, climbs)
+		painted = 0
+		local assets = folder(names)
+		local plan = { Steps = { { Rarity = "Mythic" }, { Rarity = "Secret" } } }
+		local uenv = {
+			UnboxPlan = { boxClimbs = function() return climbs end, swellStep = function() return 2 end, swellLuck = quiet },
+			boxTemplate = function(rarity, zone) return (BoxModel.Pick(assets, zone, rarity)) end, boxZoneOf = function() return 8 end,
+			copyOf = function(source) return if source then source:Clone() else nil end, New = { TapeNames = twelve.config("Unbox").New.TapeNames, Fx = {}, UpgradeShow = 1 },
+			inert = quiet, scaleOf = function() return 1 end, scaleTo = quiet, extents = function() return { Y = 4 } end,
+			partsOf = function(model) return model.Kids end, colorOf = function() return "couleur" end, rollLuck = quiet, rollOdds = quiet, showRarity = quiet,
+			spawnFx = quiet, vfx = quiet, flash = quiet, sound = quiet, boxTop = quiet, UP = 1, CFrame = { identity = 0, new = quiet },
+		}
+		local adopt = twelve.extract(reveal, "local function adoptBox(", "\nend\n", uenv, "\nreturn adoptBox")
+		uenv.adoptBox = adopt
+		uenv.swapBox = twelve.extract(reveal, "local function swapBox(", "\nend\n", uenv, "\nreturn swapBox")
+		local swell = twelve.extract(reveal, "local function swellStage(", "\nend\n", uenv, "\nreturn swellStage")
+		local state = { ctx = { Plan = plan, Folder = {} }, swellCount = 1, luckShown = true, tapes = {}, created = {}, tier = "Mythic", floor = {}, grown = true }
+		adopt(state, box("BOX_Z8_Mythic"), nil)
+		swell(state, 1)
+		return state
+	end
+	local state = climb({ "BOX_Secret", "BOX_Z8_Mythic", "BOX_Z8_Secret" }, true)
+	check(state.tier == "Secret" and state.box.From == "BOX_Z8_Secret", "ouverture : Mythique vers Secret, le colis devient BOX_Z8_Secret")
+	same(painted, 0, "ouverture : le Tint de BOX_Z8_Secret n'est pas recoloré")
+	state = climb({ "BOX_Z8_Mythic" }, false)
+	check(state.box.From == "BOX_Z8_Mythic" and painted == 1, "ouverture : le compteur voit bien le recoloriage d'un colis qui ne change pas de modèle")
+end
 
 print(`banc zones8a12 : {checks} vérification(s), {fails} échec(s)`)
