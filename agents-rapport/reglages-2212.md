@@ -49,7 +49,7 @@ Fuite d'une boutique à l'autre (calcul : distance entre portes + 40 studs dans 
 | 5 000 kg | 4,2 s (1,4 / 2,0) | 7,3 s (2,3 / 3,3) | 10,2 s (3,2 / 4,6) | 14,0 s (4,3 / 6,2) |
 | 50 000 kg | 4,4 s (1,6 / 2,2) | 7,6 s (2,6 / 3,6) | 10,6 s (3,6 / 5,0) | 14,5 s (4,8 / 6,8) |
 
-Aucun vigile ne poursuit dans le hub (gardes du corps coupés) : seule la victime compte. Avec l'ancienne valeur (0,6), 50 000 kg demandait 7,6 s d'avance sur le plus long trajet au lieu de 4,8.
+Aucun vigile ne poursuit dans le hub (gardes du corps coupés) : seule la victime compte. Avec l'ancienne valeur (0,6), 50 000 kg demandait 9,7 s d'avance sur le plus long trajet au lieu de 4,8.
 
 Défaut trouvé et corrigé : ressorts et charge gardaient chacun « le saut d'avant » de l'autre ; selon l'ordre de fin, le joueur gardait un saut faux. Un seul endroit s'en occupe : `StatsService.SetJumpFactor`.
 
