@@ -263,6 +263,10 @@
 --     après son dernier ramassage avant d'être ramassée de nouveau ; un joueur qui y revient plus tôt
 --     la ramasse dès la fin du délai s'il y est encore. Une autre plaque n'attend pas. Une plaque donne
 --     des dollars entiers, les centimes restent sur elle. Seul le propriétaire ramasse ;
+--     L-979 point 4 (Cantin 22/12, Features.TutoPadCash / …Dev) : pendant le tuto seulement (attribut TutorialStep > 0),
+--     le joueur resté debout sur sa plaque est payé quand elle porte au moins $1 depuis PAD_COOLDOWN s, puis de nouveau
+--     tant qu'il y reste. Avant : arrivé sur une plaque vide, son arrivée comptait (onSlot) sans rien donner, et il
+--     fallait sortir et revenir. Hors du tuto ou coupé : un seul ramassage par arrivée, comme avant ;
 --   - plaques cherchées dans toute la parcelle (CollectPad_01 à _20 ; ceux des rayons 2 à 5 n'y sont
 --     que quand RayonService a posé le rayon) : à l'installation, quand le nombre de présentoirs
 --     débloqués change, quand une plaque connue disparaît, et toutes les PAD_RESCAN_INTERVAL s tant
@@ -549,6 +553,7 @@ type Account = {
 	padSeenAt: number, -- os.clock() du dernier signe de présence sur onSlot (zone de sortie, Touched)
 	padCollectedAt: { [number]: number }, -- os.clock() du dernier ramassage de chaque plaque (PAD_COOLDOWN)
 	padWaiting: boolean, -- arrivé sur onSlot pendant son délai : ramassée dès la fin du délai
+	padLitAt: number?, -- L-979 (TutoPadCash) : os.clock() où la plaque sous le joueur a porté $1, au tuto
 	shownRegister: number?,
 	shownSlots: number?,
 	shownFloor: number?, -- a280 : dernier FloorStands écrit
@@ -2383,6 +2388,32 @@ local function collectPad(player: Player, account: Account, slot: number, now: n
 	end
 end
 
+-- L-979 point 4 (TutoPadCash, voir l'en-tête) : debout sur sa plaque pendant le tuto, payé sans sortir ni revenir.
+local function collectStanding(player: Player, account: Account, slot: number, now: number)
+	local features = Features
+	local step = player:GetAttribute("TutorialStep")
+	if
+		features == nil
+		or not (features.TutoPadCash == true or (features.TutoPadCashDev == true and ProductIds ~= nil and ProductIds.IsDev == true))
+		or type(step) ~= "number"
+		or step <= 0
+	then
+		account.padLitAt = nil
+		return
+	end
+	accrue(account, now)
+	if (account.pending[slot] or 0) < 1 then
+		account.padLitAt = nil
+		return
+	end
+	local litAt = account.padLitAt or now
+	account.padLitAt = litAt
+	if now - litAt >= PAD_COOLDOWN then
+		account.padLitAt = nil
+		collectPad(player, account, slot, now)
+	end
+end
+
 -- Touched d'une plaque (branché par scanPads) : ramassage immédiat quand le personnage du
 -- propriétaire y arrive.
 onPadTouched = function(plot: Model, slot: number, part: BasePart, hit: BasePart)
@@ -2419,6 +2450,7 @@ onPadTouched = function(plot: Model, slot: number, part: BasePart, hit: BasePart
 	end
 	account.onSlot = slot -- checkPads le remet à nil quand il en est vraiment sorti
 	account.padSeenAt = now
+	account.padLitAt = nil
 	collectPad(owner, account, slot, now)
 end
 
@@ -2628,6 +2660,8 @@ local function checkPads()
 			account.padSeenAt = now -- encore sur sa plaque : elle garde la priorité sur une voisine
 			if account.padWaiting then
 				collectPad(player, account, onSlot, now) -- arrivé pendant le délai : ramassée à sa fin
+			else
+				collectStanding(player, account, onSlot, now)
 			end
 			continue
 		end
@@ -2636,6 +2670,7 @@ local function checkPads()
 			-- Arrivée sur une plaque (ou passage direct sur une autre) : un seul ramassage.
 			account.onSlot = slot
 			account.padSeenAt = now
+			account.padLitAt = nil
 			collectPad(player, account, slot, now)
 		elseif onSlot then
 			if root and current and current.part.Parent ~= nil and isNearPad(root.Position, current.part) then

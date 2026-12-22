@@ -5036,6 +5036,17 @@ local Features = {
 	WantedList = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WantedListDev = false,
+	-- L-977 point 2, Cantin 22/12 (« but toujours visible ») : l'objectif « ZONE n, vitesse / requise » reste sur le HUD hors du
+	-- tapis aussi, en plus petit ; caché pendant tuto, ouverture, braquage, portage, fuite, mini-jeu, fenêtre ou annonce ; zone
+	-- atteinte : « ZONE n OPEN », puis la suivante (TreadmillGoalController). Remplace la limite au tapis demandée par Clément le
+	-- 14/12 (L-905). Sans effet si NextZoneTreadmillOnly est coupé. false = seulement sur le tapis, comme avant.
+	NextZoneAlways = true,
+	NextZoneAlwaysDev = true,
+	-- L-979 point 4, Cantin 22/12 (« GET $110 » du tuto) : la flèche du tuto montre la dalle dès qu'elle porte de l'argent
+	-- (TutorialV4Controller), et le joueur resté debout dessus pendant le tuto est payé sans sortir ni revenir (DisplayService).
+	-- Lu à chaque passage. false = ni flèche ni paiement sur place, un seul ramassage par arrivée, comme avant.
+	TutoPadCash = true,
+	TutoPadCashDev = true,
 }
 
 export type Features = typeof(Features)
