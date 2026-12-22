@@ -237,6 +237,9 @@ Animations.Player = {
 	{ Name = "Hit_Oar_Row_Full", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Hit_Oar_Slap_Full", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Hit_Oar_Push_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	-- L-1004 (Clément, 22/12) : arrivée dans le jeu, le joueur casse l'écran de chargement (note
+	-- docs/claude/notes/2026-12-22_arrivee_casse_chargement.md). Marqueurs Impact, Grab et Release, répétés, comptés dans l'ordre.
+	{ Name = "LoadingBreak", Loop = false, Priority = "Action", Marker = "Impact" },
 } :: { Anim }
 
 -- 5 animations dans chaque modèle de vigile, de jour comme de nuit (mêmes noms) ; plus PickUp pour les vigiles de
