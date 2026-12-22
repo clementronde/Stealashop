@@ -16,7 +16,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 3. **L-999, bandeau des objets volés et carte PURCHASED** : demande neuve, à présenter à Cantin avant tout agent.
 4. Question de Clément dans L-983 : `Assets/Workers`, `Assets/Construction` et `GuiAnimatorPlugin` peuvent-ils sortir ? Aucun chemin trouvé dans `src` ; vérifier d'où viennent les ouvriers de `WindowRepairWorkers` avant de dire oui.
 5. Catalogue des zones 8 à 12 et objets de la zone 9 à coder (L-990).
-6. Finir la remise à plat des documents.
+6. **`CLAUDE.md` neuf** : l'oui de Cantin est donné (22/12), celui de Clément est demandé (L-1000). Texte prêt : `docs/claude/organisation/2026-12-22_CLAUDE-propose.md` ; à son oui, il remplace `CLAUDE.md`. Ancienne mémoire : `agents/memoire-avant-2212/` (hors git).
 
 **À jouer par Cantin** : `docs/claude/essais/2026-12-22_essais-cantin.md` ; fiches critiques T-902 à T-908 dans la liaison.
 
@@ -40,7 +40,7 @@ Journal détaillé du 21 et du 22/12 (hors git) : `agents/reserve-2112/ETAT.md`.
 4. Zone 7 : cinq points écrits dans la Réserve (ligne « Zone 7 »).
 5. Chance sur la meilleure caisse de chaque zone, et plafond de la caisse exclusive (Réserve).
 6. L-999.
-7. Règles de travail, depuis le 28/11 : push permis avec « aucun nouvel échec inexpliqué » au lieu de « 0 échec » ? Changer de conversation à une frontière de travail plutôt qu'à 350 K ?
+7. Changer de conversation à une frontière de travail plutôt qu'à 350 K ?
 
 **À lui dire**
 - À 200 000 de Speed, le vigile de la zone 3 n'attrape que 2 fois sur 5. Un creux s'allonge après 11 min de jeu.
@@ -80,6 +80,7 @@ Procédure : skill `interrupteurs-publication`, puis `docs/claude/notes/2026-12-
 ## 6. Règles qui ne sont pas dans CLAUDE.md
 
 - Quand une règle écrite et une décision plus récente de Cantin se contredisent, la plus récente gagne ; corriger l'écrit dans le même tour.
+- **Confirmé par Cantin le 22/12** : on pousse quand il n'y a aucun nouvel échec de banc (les anciens : section 8). Une fonction neuve qui touche argent, achats, sauvegardes ou première minute reste au DEV seul jusqu'à ce qu'il l'ait jouée. `EarlyPrices`, `RarityDiscoverySpeed` et `TomorrowGift` sont déjà à `true` : T-902 et T-904 à jouer avant la PROD.
 - N'écrire à Cantin que quand c'est fini, pour une question ou un blocage. Dans le compte rendu, dire d'abord les choix faits sans lui.
 - Une demande neuve de Clément se présente à Cantin avant tout agent. « En réserve pour Clément » : rappel à Cantin, section F de la Réserve.
 - Aucun Play lancé par Claude ; aucun essai au LAB (atelier de Clément).
