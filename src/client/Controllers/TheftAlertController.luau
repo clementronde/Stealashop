@@ -686,9 +686,11 @@ local function keepGlow(thief: Player)
 		glows[thief] = created
 		glow = created
 	end
+	-- L'objet porté est rangé hors du personnage (CarryVisualOutside) : son contour se cherche dans le modèle porté.
+	local holder: Instance = CarryVisualFind.Find(character) or character
 	local outline = glow.outline
-	if outline == nil or not outline:IsDescendantOf(character) then
-		local found = character:FindFirstChild(STOLEN_OUTLINE, true)
+	if outline == nil or not outline:IsDescendantOf(holder) then
+		local found = holder:FindFirstChild(STOLEN_OUTLINE, true)
 		outline = if found and found:IsA("Highlight") then found :: Highlight else nil
 		glow.outline = outline
 		glow.outlineOff = false
