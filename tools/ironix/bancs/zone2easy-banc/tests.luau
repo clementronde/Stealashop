@@ -84,10 +84,10 @@ local function world(gameId, subs)
 	}
 end
 
-local PROD_ON = { { "\n\tZone2Easy = false,", "\n\tZone2Easy = true," } }
-local DEV_OFF = { { "\n\tZone2EasyDev = true,", "\n\tZone2EasyDev = false," } }
+-- Zone2Easy est allumé partout depuis le 17/12 (f0cd3ef2, 17/12, Cantin : plus aucune différence entre DEV et PROD).
+local PROD_CUT = { { "\n\tZone2Easy = true,", "\n\tZone2Easy = false," } }
+local DEV_OFF = { PROD_CUT[1], { "\n\tZone2EasyDev = true,", "\n\tZone2EasyDev = false," } }
 local NO_WEAPONS_V2 = {
-	{ "\n\tZone2Easy = false,", "\n\tZone2Easy = true," },
 	{ "\n\tWeaponsV2 = true,", "\n\tWeaponsV2 = false," },
 	{ "\n\tWeaponsV2Dev = true,", "\n\tWeaponsV2Dev = false," },
 }
@@ -108,10 +108,10 @@ local BEFORE = {
 -- relevés à 15K, jamais recalculés ici).
 local Z2_ON = { 15000, 2, 54, 61.601, 58.24, 55.441 }
 -- Clément 14/12 (Features.Zone1WindowHP5Dev = true du fichier, banc clement1412) : dans les jeux DEV et TEST, la vitrine de la
--- zone 1 a 5 PV ; le reste de la zone 1 ne change pas. PROD (jeu 0) : 15, comme avant.
+-- zone 1 a 5 PV ; le reste de la zone 1 ne change pas. PROD (jeu 0) aussi depuis le 17/12 (Zone1WindowHP5 = true, f0cd3ef2).
 local Z1_HP5 = { 0, 1, 5, 44.8, 37.52, 40.32 }
-local function zone1Row(gameId)
-	return if gameId == 0 then BEFORE[1] else Z1_HP5
+local function zone1Row(_gameId)
+	return Z1_HP5
 end
 
 local function zoneIs(W, z, row, tag)
@@ -158,18 +158,20 @@ local function increasing(W, tag)
 	return AP
 end
 
--- 1. PROD (fichier) : coupé, la zone 2 d'avant.
+-- 1. PROD, Zone2Easy remis à false (retour arrière) : la zone 2 d'avant.
 do
-	local W = world(0)
-	check(W.Features.Zone2Easy == false and W.Features.Zone2EasyDev == true, "fichier : Zone2Easy = false, Zone2EasyDev = true")
-	for z = 1, 6 do zoneIs(W, z, BEFORE[z], "PROD coupé") end
+	local file = world(0).Features
+	check(file.Zone2Easy == true and file.Zone2EasyDev == true, "fichier : Zone2Easy = true, Zone2EasyDev = true")
+	local W = world(0, PROD_CUT)
+	zoneIs(W, 1, zone1Row(0), "PROD coupé")
+	for z = 2, 6 do zoneIs(W, z, BEFORE[z], "PROD coupé") end
 	common(W, "PROD coupé")
 	increasing(W, "PROD coupé")
 	check(W.AdvicePanel.speedText(W.Zones[2]) == "Speed 15K" and W.AdvicePanel.strengthText(W.Zones[2]) == "Strength 10", "PROD coupé : panneau « Speed 15K », « Strength 10 »")
 	check(W.Format.hp(W.Zones[2].WindowHP) == "272", "PROD coupé : vitrine « 272 » PV")
 end
 
--- 2. DEV et TEST avec Zone2EasyDev = false : coupé aussi.
+-- 2. DEV et TEST avec Zone2Easy et Zone2EasyDev = false : coupé aussi.
 for _, case in { { "DEV, Zone2EasyDev coupé", DEV_GAME } } do
 	local W = world(case[2], DEV_OFF)
 	zoneIs(W, 1, zone1Row(case[2]), case[1])
@@ -177,8 +179,8 @@ for _, case in { { "DEV, Zone2EasyDev coupé", DEV_GAME } } do
 	common(W, case[1])
 end
 
--- 3. Allumé : DEV et TEST (Zone2EasyDev du fichier), PROD avec Zone2Easy = true.
-for _, case in { { "DEV (fichier)", DEV_GAME, nil }, { "TEST (fichier)", TEST_GAME, nil }, { "PROD + Zone2Easy", 0, PROD_ON } } do
+-- 3. Allumé : DEV et TEST (Zone2EasyDev du fichier), PROD (fichier).
+for _, case in { { "DEV (fichier)", DEV_GAME, nil }, { "TEST (fichier)", TEST_GAME, nil }, { "PROD (fichier)", 0, nil } } do
 	local tag, W = case[1], world(case[2], case[3])
 	zoneIs(W, 2, Z2_ON, tag)
 	zoneIs(W, 1, zone1Row(case[2]), tag)
@@ -190,7 +192,7 @@ for _, case in { { "DEV (fichier)", DEV_GAME, nil }, { "TEST (fichier)", TEST_GA
 		`{tag} : panneaux « Speed 0 », « Speed 15K », « Speed 1.6M » (vu {AP.speedText(W.Zones[2])}, {AP.speedText(W.Zones[3])})`)
 	check(AP.strengthText(W.Zones[1]) == "Strength 1" and AP.strengthText(W.Zones[2]) == "Strength 2" and AP.strengthText(W.Zones[3]) == "Strength 300",
 		`{tag} : panneaux « Strength 1 », « Strength 2 », « Strength 300 »`)
-	local z1Text = if case[2] == 0 then "15" else "5" -- Clément 14/12 : Zone1WindowHP5Dev
+	local z1Text = "5" -- Clément 14/12, partout depuis le 17/12 : Zone1WindowHP5
 	check(W.Format.hp(W.Zones[1].WindowHP) == z1Text and W.Format.hp(W.Zones[2].WindowHP) == "54" and W.Format.hp(W.Zones[3].WindowHP) == "8159",
 		`{tag} : vitrines « {z1Text} », « 54 », « 8159 » PV`)
 	-- Cantin 17/12 : la force reste celle du tuto (ventouse au vert), la Speed ne l'est plus : 30 et 60 de Speed (sortie du

@@ -142,14 +142,15 @@ local TC = "client/Controllers/TutorialController.luau"
 local GC = "client/Controllers/TutorialGuideController.luau"
 local VC = "client/Controllers/TutorialV4Controller.luau"
 
----------------------------------------------------------------- interrupteurs (décision C2 : éteints en PROD, allumés au DEV)
--- Régressions attrapées : tuto v4 allumé en PROD ; une variante qui ne s'allume pas au DEV ; un interrupteur jamais lu.
+---------------------------------------------------------------- interrupteurs (partout depuis le 17/12, f0cd3ef2 : plus aucune différence entre DEV et PROD)
+-- Régressions attrapées : tuto v4 éteint en PROD ; une variante qui ne s'allume pas au DEV ; un interrupteur jamais lu.
 for _, name in { "TutorialV4", "TutorialTrain5", "TutorialBatLater", "TutorialSpawnSafe" } do
-	check(has(F, `\t{name} = false,`) and has(F, `\t{name}Dev = true,`), `Features : {name} = false, {name}Dev = true`)
-	check(Features[name] == false and Features[name .. "Dev"] == true, `Config/Features chargé : {name} éteint en PROD, allumé au DEV`)
-	check(V4.On(Features, false, name) == false and V4.On(Features, true, name) == true, `{name} : PROD éteint, DEV allumé`)
+	check(has(F, `\t{name} = true,`) and has(F, `\t{name}Dev = true,`), `Features : {name} = true, {name}Dev = true`)
+	check(Features[name] == true and Features[name .. "Dev"] == true, `Config/Features chargé : {name} allumé en PROD et au DEV`)
+	check(V4.On(Features, false, name) == true and V4.On(Features, true, name) == true, `{name} : PROD et DEV allumés`)
+	check(V4.On({ [name] = false, [name .. "Dev"] = true }, false, name) == false, `{name} coupé en PROD (retour arrière) : éteint`)
 end
-check(V4.On(Features, true) == true and V4.On(Features, false) == false, "On() sans nom : TutorialV4")
+check(V4.On(Features, true) == true and V4.On(Features, false) == true, "On() sans nom : TutorialV4")
 check(V4.On({ TutorialV4 = true }, false) == true, "TutorialV4 partout : allumé en PROD")
 check(V4.On({ TutorialV4 = false, TutorialV4Dev = false }, true) == false, "DEV, Dev coupé : éteint")
 check(has(S, 'return auditOn("TutorialV4")') and has(S, 'auditOn("TutorialBatLater")') and has(S, 'auditOn("TutorialTrain5")') and has(S, 'auditOn("TutorialSpawnSafe")'), "TutorialService lit les quatre interrupteurs (relus à chaque appel)")

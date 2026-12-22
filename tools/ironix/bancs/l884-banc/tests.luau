@@ -8,7 +8,7 @@
 --             après LIKE et FAVORITE, donné une seule fois au membre ;
 --   nopopup   allumé, sans LikePopup ni FavoritePopup : LIKE coché au toucher, FAVORITE en erreur ou Failed → fait ;
 --   off       coupé : LIKE coché au toucher (comme avant), FAVORITE sans effet, fenêtre cachée.
--- Dans les trois : textes de la case 1 HOUR (Flying Saucer, pas « Epic box ») et du Day 7 (« Legendary Box », pas
+-- Dans les trois : textes de la case 1 HOUR (Flying Saucer, pas « Epic box ») et du Day 7 (« Dragon Egg », L-904, pas
 -- « LUXURY BOX · EPIC+ ») écrits par le code par-dessus les textes d'exemple de Clément.
 -- « Quelle régression passerait encore au vert ? » couvert ici : LIKE ou FAVORITE qui débloque le CLAIM ou le cadeau ;
 -- « CHECKING » trop court, absent ou sans fin ; fenêtre fermée ou page quittée qui valide quand même l'étape ; FAVORITE sur
@@ -128,7 +128,8 @@ end
 section("textes de la case 1 HOUR et du Day 7 (code par-dessus les exemples de Clément)")
 click(UI.button)
 advance(0.5)
-check(UI.days[7].frame.RewardName.Text == "Legendary Box", `Day 7 : « Legendary Box » (lu : « {UI.days[7].frame.RewardName.Text} »)`)
+-- L-904 (Clément 14/12, choix final ; DailyDragonEgg allumé partout le 17/12, f0cd3ef2) : le Dragon Egg remplace Legendary Box.
+check(UI.days[7].frame.RewardName.Text == "Dragon Egg", `Day 7 : « Dragon Egg » (lu : « {UI.days[7].frame.RewardName.Text} »)`)
 local row60 = UI.list:FindFirstChild("Tier_60")
 local desc60 = row60 and row60:FindFirstChild("RewardDesc")
 check(desc60 ~= nil and desc60.Text == "Flying Saucer\n156M/s", `1 HOUR : « Flying Saucer / 156M/s » (lu : « {desc60 and desc60.Text} »)`)
@@ -214,16 +215,33 @@ if SCENARIO == "on" then
 	check(#JOIN_CALLS == 1 and JOIN_CALLS[1] == 777, "JOIN : PromptJoinAsync(groupe du studio)")
 	check(#FAVORITE_CALLS == 2 and popup.Visible == false, "JOIN : ni favori ni LikePopup")
 	check(shade.Visible == false and joinedLabel.Visible == true, "membre : CLAIM débloqué")
+	-- Audit du 13/12 (GroupGiftClaimCache, partout depuis le 17/12) : un CLAIM refusé garde sa réponse 10 s, même si le joueur
+	-- rejoint le groupe entre-temps ; ensuite le cadeau est donné. L-860 (Cantin 14/12) : le cadeau est le Golden Reindeer.
+	local function reindeers()
+		local n = 0
+		for _, item in dataOf(p).Items do
+			if item.Id == "Z3_RenneDore" then
+				n += 1
+			end
+		end
+		return n
+	end
+	local reindeersBefore = reindeers()
 	advance(1.1)
 	click(claimButton)
 	advance(1)
+	check(dataOf(p).GroupGift ~= true and #notifies(p, CLAIM.Messages.NotMember) == 2 and reindeers() == reindeersBefore, "moins de 10 s après le refus : même réponse, rien de donné")
+	advance(10)
+	click(claimButton)
+	advance(1)
+	check(reindeers() == reindeersBefore + 1, "membre : un Golden Reindeer de plus (L-860)")
 	check(dataOf(p).GroupGift == true and p:GetAttribute(CLAIM.ClaimedAttribute) == true, "membre : cadeau donné")
 	local luck = p:GetAttribute("GiftLuckEndsAt")
 	advance(1.1)
 	fireAs(p, "ClaimGroupGift") -- 2e demande, sans passer par la page
 	flush()
 	advance(1)
-	check(#notifies(p, CLAIM.Messages.Already) == 1 and p:GetAttribute("GiftLuckEndsAt") == luck, "2e CLAIM : « already claimed », rien de redonné")
+	check(#notifies(p, CLAIM.Messages.Already) == 1 and p:GetAttribute("GiftLuckEndsAt") == luck and reindeers() == reindeersBefore + 1, "2e CLAIM : « already claimed », rien de redonné")
 elseif SCENARIO == "nested" or SCENARIO == "nestoff" then
 	-- L-884 : clics sur Pill (dans ConfirmButton) et CrossArt (dans CancelButton).
 	local allowed = SCENARIO == "nested"

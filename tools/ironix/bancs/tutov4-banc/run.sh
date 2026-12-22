@@ -93,6 +93,13 @@ for pass in off on; do
 	# Le jeu d'aujourd'hui, partout (PROD et DEV) : tuto v3, 21 armes (ventouse), auras retirées, pas de boutique du bot. La coupe
 	# du lot 1 (sortie-lot1-banc) les remet à leur valeur d'avant ; les deux passes les reprennent comme dans le jeu.
 	sed -i 's/^\tTutorialV3 = false,/\tTutorialV3 = true,/; s/^\tWeaponsV2 = false,/\tWeaponsV2 = true,/; s/^\tAurasRemoved = false,/\tAurasRemoved = true,/; s/^\tBotShop = true,/\tBotShop = false,/' "$OUT"
+	# 22/12 : ces passes prouvent le palier v4. Les paliers d'après, allumés partout depuis le 17/12 (f0cd3ef2, Cantin : plus aucune
+	# différence entre DEV et PROD), ont leurs bancs (tutov5, tutov7, tutogift, debut2212) : coupés ici, les quatre du v4 aussi avant
+	# la passe « on ». Un nom absent du fichier est une erreur : la passe serait fausse sans le dire.
+	for f in TutorialV4 TutorialTrain5 TutorialBatLater TutorialSpawnSafe TutorialBatOutro TutorialNoSkip TutorialSecondBoxLuck TutorialV5 TutorialV5Fix TutorialV7 TutorialGiftMessage TutorialGiftEarly TutorialDirectRoll TutorialSpawnCamera TutorialStep7Guide TutorialStoreClosedSkip; do
+		grep -qE "^\s$f = (true|false)," "$OUT" || { echo "$NAME : interrupteur $f introuvable : 0 vérification(s), 1 échec(s)"; total_f=$((total_f + 1)); }
+		sed -i "s/^\t$f = true,/\t$f = false,/" "$OUT"
+	done
 	if [ "$pass" = "on" ]; then
 		sed -i 's/^\tTutorialV4 = false,/\tTutorialV4 = true,/; s/^\tTutorialTrain5 = false,/\tTutorialTrain5 = true,/; s/^\tTutorialBatLater = false,/\tTutorialBatLater = true,/; s/^\tTutorialSpawnSafe = false,/\tTutorialSpawnSafe = true,/' "$OUT"
 		n=$(grep -cE "^\s(TutorialV4|TutorialTrain5|TutorialBatLater|TutorialSpawnSafe) = true," "$OUT")
