@@ -10,7 +10,7 @@ local FeatR = sharedModule("Config/Features")
 local HeistR = serverModule("StoreHeistService")
 
 check(FeatR.StoreReentryFreeDev == true and (FeatR.StoreReentryFree == true) == ONR and FeatR.NpcWindowRegen == true,
-	"R0 Features : StoreReentryFreeDev allumé ; StoreReentryFree " .. (if ONR then "allumé par le banc" else "à false (fichier)") .. " ; NpcWindowRegen allumé")
+	"R0 Features : StoreReentryFreeDev allumé ; StoreReentryFree " .. (if ONR then "allumé par le banc" else "à false (banc)") .. " ; NpcWindowRegen allumé")
 check(type(HeistR.ReentryFree) == "function" and HeistR.ReentryFree() == ONR, "R0b StoreHeistService.ReentryFree() = " .. tostring(ONR))
 
 local function insideA(player)

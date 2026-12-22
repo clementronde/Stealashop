@@ -2,7 +2,7 @@
 # Banc vitrine1612 (Cantin, 16/12, lot K) : avec NpcWindowRegen, la vitrine refaite d'un magasin PNJ est invisible et traversable
 # sur le seul client du joueur resté DEDANS, normale dehors (Features.WindowRegenHiddenInside / …Dev, NpcGlassController).
 # Faux Roblox du banc a11 ; vrais Features, Shatter, NpcWindowRegen, ShopGlassExit, Contract/Find, NpcGlassController.
-# Scénarios : allume (DEV allumé), coupe (interrupteur Dev coupé : comme avant), base (contrôleur d'avant, BASE_REV : doit ÉCHOUER).
+# Scénarios : allume (DEV allumé), coupe (interrupteur et …Dev coupés : comme avant), base (contrôleur d'avant, BASE_REV : doit ÉCHOUER).
 #   bash run.sh [racine du dépôt]        BASE_REV=<commit d'avant> (défaut 067c7631)
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -37,8 +37,8 @@ run() { # nom fichier -> imprime la ligne bilan
 # allume
 run allume "$(build allume)"; echo "  allume : $c contrôles, $f raté(s)"; total_checks=$((total_checks + c)); total_fails=$((total_fails + f))
 # coupe : Features.WindowRegenHiddenInsideDev = false
-sed 's/WindowRegenHiddenInsideDev = true/WindowRegenHiddenInsideDev = false/' "$SRC/shared/Config/Features.luau" > "$TMP/Features.off.luau"
-grep -q 'WindowRegenHiddenInsideDev = false' "$TMP/Features.off.luau" || { echo "WindowRegenHiddenInsideDev introuvable"; total_fails=$((total_fails + 1)); }
+sed -E 's/^(\s)WindowRegenHiddenInside(Dev)? = true/\1WindowRegenHiddenInside\2 = false/' "$SRC/shared/Config/Features.luau" > "$TMP/Features.off.luau"
+[ "$(grep -cE '^\sWindowRegenHiddenInside(Dev)? = false' "$TMP/Features.off.luau")" = 2 ] || { echo "WindowRegenHiddenInside et …Dev introuvables"; total_fails=$((total_fails + 1)); }
 run coupe "$(build coupe "" "$TMP/Features.off.luau")"; echo "  coupe : $c contrôles, $f raté(s)"; total_checks=$((total_checks + c)); total_fails=$((total_fails + f))
 # base : contrôleur d'avant, interrupteur allumé : le banc doit être rouge
 git -C "$ROOT" show "$BASE_REV:src/client/Controllers/NpcGlassController.luau" > "$TMP/Base.luau" 2>/dev/null || { echo "base $BASE_REV introuvable"; total_fails=$((total_fails + 1)); }
