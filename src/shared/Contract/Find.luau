@@ -30,6 +30,26 @@ function Find.path(root: Instance, path: string): Instance?
 	return current
 end
 
+-- L-985 (22/12) : les descendants de `root` nommés exactement `<prefix><nombre>` (« Odd_3 », jamais « F2R_Shadow_Odd_3 »)
+-- sont-ils `<prefix>1` à `<prefix><count>`, ni plus ni moins ? Rend aussi leur nombre.
+function Find.numbered(root: Instance, prefix: string, count: number): (boolean, number)
+	local total = 0
+	local seen: { [number]: boolean } = {}
+	for _, descendant in root:GetDescendants() do
+		local number = string.match(descendant.Name, `^{prefix}(%d+)$`)
+		if number then
+			total += 1
+			seen[tonumber(number) :: number] = true
+		end
+	end
+	for index = 1, count do
+		if not seen[index] then
+			return false, total
+		end
+	end
+	return total == count, total
+end
+
 -- a436 (lot101, check-up a417 I12) : « dans la map jouée », la règle commune à tout le code et au ContractChecker.
 -- Vrai si `instance` est dans le Workspace et que ni lui ni aucun de ses ancêtres sous le Workspace n'a un nom qui
 -- commence par « _ » : les dossiers de travail (_INBOX_CLEMENT, _SANDBOX_IRONIX, _SHOWROOM_CLEMENT, _PROTO_*,

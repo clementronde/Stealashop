@@ -397,6 +397,7 @@ type Shop = {
 	featuredCard: Card?,
 	crate: GuiObject?,
 	crateCards: { Card },
+	crateCells: boolean, -- L-985 : une case Odd_<n> par objet de la caisse, vu (crateShown)
 	-- L-929 / L-935 (Features.RobuxShopFixes1612) : carte VIP du haut de GamepassesSection (écran v26), nil sans elle ou sans VIP
 	-- en vente.
 	vipCard: Card?,
@@ -790,8 +791,25 @@ end
 -- Vague 63 : caisse montrée (interrupteur, chances décidées, règle Roblox du pays du joueur). 01/12 (L-583) : la règle
 -- lue par le SERVEUR doit aussi la permettre (attribut PaidRandomItems = « allowed » ; carte cachée sinon, revue à son
 -- changement).
+-- L-985 (22/12) : et seulement si l'écran a exactement une case Odd_<n> par objet de la caisse : un objet tirable pas affiché,
+-- ou une case en trop, fausserait l'information d'achat. Vu une fois par écran, une seule ligne dans la console.
+local crateCellsSaid = false
 local function crateShown(): boolean
-	return CRATE_FEATURE and #Monetization.Crate.Odds > 0 and cratePolicy == "allowed" and localPlayer:GetAttribute("PaidRandomItems") == "allowed"
+	if not (CRATE_FEATURE and #Monetization.Crate.Odds > 0 and cratePolicy == "allowed" and localPlayer:GetAttribute("PaidRandomItems") == "allowed") then
+		return false
+	end
+	local current = shop
+	local crate = if current then current.crate else nil
+	if current == nil or crate == nil or current.crateCells then
+		return true
+	end
+	local fits, count = Find.numbered(crate, "Odd_", #Monetization.Crate.Odds)
+	current.crateCells = fits
+	if not fits and not crateCellsSaid then
+		crateCellsSaid = true
+		warn(`[RobuxShop] caisse retirée de la vente : {count} case(s) Odd_<n> dans UI_RobuxShop_v2, {#Monetization.Crate.Odds} objets dans Monetization.Crate (Features.ExclusiveCrateFive et l'écran vont ensemble)`)
+	end
+	return fits
 end
 
 local function owns(offer: Offer): boolean
@@ -2284,9 +2302,6 @@ local function buildV2(current: Shop)
 			local text = if chance == math.floor(chance) then string.format("%d%%", chance) else string.format("%.1f%%", chance)
 			setText(current.crate, `Odd_{index}.Chance`, if lucky and lucky[index] then lucky[index] else text)
 		end
-		for index = #odds + 1, 6 do -- L-985 : caisse à 5 objets, une Odd_6 restée de l'ancien écran montrerait une fausse chance
-			setVisible(Find.path(current.crate, `Odd_{index}`) :: GuiObject?, false)
-		end
 		-- 14/12 (test de la caisse dans le DEV, Cantin) : chaque case reçoit aussi le nom et le revenu de son objet
 		-- (Monetization.Crate.Items, dans l'ordre d'Odds ; Config/Items.Exclusives) ; avant, seules les chances étaient
 		-- posées et les cases gardaient « ITEM NAME » et « +$0/s ». Les icônes des cases restent celles de Clément.
@@ -2816,6 +2831,7 @@ local function bind(gui: ScreenGui)
 		featuredCard = nil,
 		crate = nil,
 		crateCards = {},
+		crateCells = false,
 		vipCard = nil,
 		state = nil,
 	}
