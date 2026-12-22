@@ -5115,6 +5115,31 @@ local Features = {
 	-- Cantin et Clément jugent d'abord dans le DEV. false = les invites de Roblox, exactement comme avant.
 	PromptDynamic = false,
 	PromptDynamicDev = true,
+
+	-- Lot « retour » (Cantin 22/12 ; L-977 points 4, 5 et 7, L-979 point 3) --------------------------------------------------
+	-- Après le tuto, une seule sollicitation du jeu à la fois, ordre fixe, 20 s entre deux et 3 min entre deux offres
+	-- (Shared/AutoOffer, Controllers/UI/OfferGate). Coupé : AutoOfferQueue seul, comme avant.
+	OneOfferAtATime = true,
+	OneOfferAtATimeDev = true,
+	-- « Tomorrow: Zone 3 item! » dès que le J1 est réclamable, une fois par profil (RewardService, Rewards.Preview).
+	TomorrowGift = true,
+	TomorrowGiftDev = true,
+	-- Accord des notifications demandé au cadeau de fin de tuto, une fois par profil ; coupé : 4 min après l'arrivée.
+	NotificationAskAtGift = true,
+	NotificationAskAtGiftDev = true,
+	-- Notifications GiftUnlocked et DailyReady (Config/Notifications). Inertes tant que leurs MessageId sont vides.
+	ReturnNotifications = true,
+	ReturnNotificationsDev = true,
+	-- Starter Pack 45 s après le premier encaissement, tuto fini ; coupé : 3 min après le tuto (StarterPackAuto l'ouvre toujours).
+	StarterPackAfterCash = true,
+	StarterPackAfterCashDev = true,
+	-- Attrapé en zone 2 faute de Speed : offre du gamepass ×2 Speed, une fois par séance (Config/HelpInvite.SpeedOffer).
+	SpeedOfferOnCatch = true,
+	SpeedOfferOnCatchDev = true,
+	-- Essais gratuits des gamepasses (Creator Hub) : un essai n'est ni gardé après sa fin, ni sauvegardé, ni compté comme un achat
+	-- (MonetizationService.Trials). N'active aucun essai chez Roblox. Coupé : un essai compte comme un achat, comme avant.
+	PassTrials = true,
+	PassTrialsDev = true,
 }
 
 export type Features = typeof(Features)

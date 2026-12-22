@@ -2,7 +2,7 @@
 -- Funnels (a414, vague GC7, 23/11 ; demande de Cantin : « des funnels dans le jeu ») : les entonnoirs envoyés à
 -- AnalyticsService par FunnelService. Le tutoriel garde l'entonnoir d'onboarding de Roblox (TutorialService, étapes
 -- Config/Tutorial.FunnelSteps, inchangé : c'est le parcours de chaque nouveau joueur, et ses bancs restent justes).
--- Lus dans le Creator Hub : tableau de bord de l'expérience > Analytics > Funnels (un onglet par entonnoir : 8 avec
+-- Lus dans le Creator Hub : tableau de bord de l'expérience > Analytics > Funnels (un onglet par entonnoir : 9 avec
 -- l'onboarding, sur 10 permis). Le joueur ne les voit jamais.
 --
 -- Interrupteurs : Features.Analytics et Config/Telemetry.Enabled ; l'un des deux à false = rien n'est envoyé.
@@ -120,6 +120,18 @@ local Funnels: { [string]: Funnel } = {
 			{ Key = "Given", Name = "Cadeau de fin reçu" }, -- giveEndGift
 			{ Key = "Placed", Name = "Cadeau de fin posé" }, -- UnboxService.OnItemPlaced, l'objet offert
 			{ Key = "Unlocked", Name = "Cadeau de fin déverrouillé" }, -- en jeu à l'heure du déverrouillage, ou revenu après
+		},
+	},
+	-- 8. Cantin (22/12, L-977 point 8 : « où partent-ils ») : du tuto à la zone 2, une fois par nouveau profil. À part de
+	-- Progression : un numéro d'étape = son rang, déjà noté dans les profils ; l'insérer entre Zone1 et Zone2 décalerait tout.
+	ZoneTwo = {
+		Name = "ZoneTwo",
+		Mode = "Once",
+		NewOnly = true,
+		Steps = {
+			{ Key = "Start", Name = "Tuto fini" }, -- Tutorial.Done du profil
+			{ Key = "Speed", Name = "Speed de la zone 2 atteinte" }, -- attribut ShownSpeed ≥ Zones[2].SpeedRequired (le panneau)
+			{ Key = "Enter", Name = "Zone 2 atteinte" }, -- ZonesReached du profil, comme Progression
 		},
 	},
 }

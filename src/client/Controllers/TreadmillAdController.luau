@@ -17,6 +17,10 @@
 -- Touché dans l'écran : Enabled (par HudMask.SetShown, 17/12), Visible de AdButton et Timer, Text de Timer ; hors tactile :
 -- Parent, Position et Size de AdCard.
 
+-- Cantin 22/12 (Features.OneOfferAtATime, Controllers/UI/OfferGate) : la carte prend son tour dans la file commune, en dernier,
+-- et s'efface quand une autre sollicitation s'ouvre ; elle revient à son tour tant que le joueur est sur le tapis. Pendant le
+-- boost (Timer), elle n'est plus une offre : montrée tout de suite, hors de la file. Coupé : comme avant.
+
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -94,6 +98,27 @@ end
 
 local function motion(): any
 	return uiModule("Motion")
+end
+
+local OFFER_KEY = "TreadmillAd" -- Shared/AutoOffer.Order
+local turnWatch = false
+
+-- File commune : est-ce le tour de la carte ? Sinon, redemandé chaque seconde tant qu'elle pourrait se montrer.
+local function hasTurn(wanted: boolean): boolean
+	local gate = uiModule("OfferGate")
+	if gate == nil or not gate.On() then
+		return true
+	end
+	if not wanted then
+		gate.Hide(OFFER_KEY)
+		return false
+	end
+	local mine = gate.Mine(OFFER_KEY)
+	if not mine and not gate.Busy() and gate.Turn(OFFER_KEY) then
+		gate.Show(OFFER_KEY)
+		mine = true
+	end
+	return mine
 end
 
 -- Cantin (17/12, carte vue hors du tapis juste après le tuto) : l'écran est caché par le masque du HUD (tuto, fenêtre,
@@ -195,12 +220,22 @@ end
 refresh = function()
 	local gui = screen()
 	if gui == nil then
+		hasTurn(false) -- écran parti : la place de la carte est rendue
 		return
 	end
 	bind(gui)
 	local left = boostLeft()
 	local boosting = left > 0
-	local show = live() and onTreadmill() and not closed and (boosting or (available and not waiting))
+	local offering = live() and onTreadmill() and not closed and not boosting and available and not waiting
+	local show = (live() and onTreadmill() and not closed and boosting) or (hasTurn(offering) and offering)
+	local gate = uiModule("OfferGate")
+	if offering and not turnWatch and gate ~= nil and gate.On() then
+		turnWatch = true
+		task.delay(1, function()
+			turnWatch = false
+			refresh() -- son tour, ou sa place prise par une autre
+		end)
+	end
 	local card = Find.path(gui, "AdCard")
 	local m = if show and not isShown(gui) then motion() else nil
 	setShown(gui, show)

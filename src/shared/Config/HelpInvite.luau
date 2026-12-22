@@ -25,6 +25,21 @@ local HelpInvite = {
 	-- Décision de Cantin du 18/11 (B5, « la nuit devrait mettre le message quand meme ») : le conseil aussi après une
 	-- arrestation de nuit (avant : false, V0).
 	Night = true,
+
+	-- Cantin 22/12 (L-977 point 7 ; Features.SpeedOfferOnCatch) : attrapé de jour dans la zone Zone, Speed affichée sous celle du
+	-- panneau : l'offre ×2 Speed à la place du conseil, une fois par séance. Le gamepass à vie (19 R$), pas le ×2 de 30 min
+	-- (SpeedX2) vendu au même prix : à prix égal, on ne propose que le meilleur des deux.
+	SpeedOffer = {
+		Zone = 2,
+		PassKey = "DoubleSpeed", -- Config/Monetization.PassByKey
+		-- Bouton facultatif de Clément dans la carte (Price.Amount = le prix), montré seulement pour l'offre. Absent : la boutique
+		-- Robux de Clément s'ouvre sur l'onglet ShopTab, où est la carte ×2 Speed.
+		Button = "Card.SpeedButton",
+		Price = "Card.SpeedButton.Price.Amount",
+		Text = '<font color="#FFD23A">Not fast enough?</font> ×2 Speed doubles your treadmill gains.', -- V0
+		ShopTab = "Gamepasses",
+		ShopScreen = "UI_RobuxShop_v2",
+	},
 }
 
 export type HelpInvite = typeof(HelpInvite)

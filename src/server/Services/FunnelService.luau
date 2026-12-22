@@ -58,6 +58,9 @@ local Find = require(Shared.Contract.Find)
 local Features = require(Shared.Config.Features)
 local FunnelConfig = require(Shared.Config.Funnels)
 local Telemetry = require(Shared.Config.Telemetry)
+-- Speed du panneau de la zone 2 (ZoneTwo, 22/12) ; module absent (bancs à liste de modules fixe) : étape jamais atteinte.
+local zonesModule = Shared.Config:FindFirstChild("Zones")
+local ZONE2_SPEED: number = if zonesModule then (require :: any)(zonesModule)[2].SpeedRequired else math.huge
 local CarryTypes = require(Shared.Types.Carry)
 local ProfileTypes = require(Shared.Types.Profile)
 
@@ -430,6 +433,18 @@ local function pollPlayer(player: Player)
 		end
 	end
 	local reached = data.ZonesReached
+	if marks.New then -- Cantin 22/12 : du tuto à la zone 2 (Config/Funnels.ZoneTwo)
+		if (data :: any).Tutorial and (data :: any).Tutorial.Done == true then
+			stepOnce(player, "ZoneTwo", "Start")
+		end
+		local speed = player:GetAttribute("ShownSpeed")
+		if type(speed) == "number" and speed >= ZONE2_SPEED then
+			stepOnce(player, "ZoneTwo", "Speed")
+		end
+		if reached and reached["2"] ~= nil then
+			stepOnce(player, "ZoneTwo", "Enter")
+		end
+	end
 	if reached then
 		for zone = 1, MAX_ZONE do
 			if reached[tostring(zone)] ~= nil then
@@ -500,7 +515,16 @@ function FunnelService.Init()
 	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, _productId: number, purchased: boolean)
 		onRobuxBought(Players:GetPlayerByUserId(userId), purchased)
 	end)
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, _passId: number, purchased: boolean)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)
+		if purchased then -- Cantin 22/12 : un essai gratuit commencé finit comme un achat, il n'en est pas un (Trials)
+			local module = script.Parent:FindFirstChild("MonetizationService")
+			local ok, bought = pcall(function(): boolean
+				return (require :: any)(module).Trials.isBought(player, passId)
+			end)
+			if ok and not bought then
+				return
+			end
+		end
 		onRobuxBought(player, purchased)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)

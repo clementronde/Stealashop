@@ -10,6 +10,13 @@
 --     {event} = nom du format (« ADMIN ABUSE ») ;
 --   - ShopStolen : tout de suite, quand un objet est volé dans la boutique d'un joueur dont la fenêtre du jeu n'est
 --     pas au premier plan (remote ReportFocus du client), au plus une fois par StolenCooldown s ; {item} = son nom.
+-- Cantin 22/12 (L-977 points 4 et 5) :
+--   - GiftUnlocked, DailyReady (Features.ReturnNotifications) : au départ, l'objet offert à la fin du tuto encore verrouillé :
+--     à son UnlockAt ; tuto fini : le cadeau du jour suivant (RewardService.NextGiftText). Roblox ne livre qu'une notification
+--     par jour et par joueur : NotificationService.Plan choisit (objet, puis cadeau du jour, puis gains hors ligne). MessageId
+--     vides : ni planifiés ni envoyés, et les autres moments partent exactement comme avant ;
+--   - demande d'accord au cadeau de fin de tuto (Features.NotificationAskAtGift) : attribut Notifications.AskAttribute du
+--     Player ; NotificationAsked du profil noté quand la fenêtre va être montrée : jamais deux fois. Coupé : ni attribut ni note.
 -- Le retour du joueur (PlayerAdded, n'importe quel serveur) retire ses notifications planifiées.
 --
 -- File partagée (MemoryStoreService, carte triée MapName) : clé « <moment>:<userId> », valeur { u, m, p } (UserId,
@@ -17,14 +24,15 @@
 -- une ligne est prise par UpdateAsync (champ c = JobId, sortée hors de la plage, expire après ClaimSeconds) :
 -- un seul serveur l'envoie. Une erreur de MemoryStore ou de HTTP n'arrête rien : avertissement, notification perdue.
 --
--- Sécurité : le seul remote, ReportFocus(focused), ne fait que choisir si le vol d'un objet de ce joueur lui est
--- signalé hors du jeu ; aucune valeur venue du client n'entre dans un envoi. La clé d'API vit dans les secrets du
+-- Sécurité : NotificationPrompted() ne fait que noter la demande de ce joueur ; ReportFocus(focused) ne fait que choisir si
+-- le vol d'un objet de ce joueur lui est signalé hors du jeu ; aucune valeur venue du client n'entre dans un envoi. La clé d'API vit dans les secrets du
 -- jeu (HttpService:GetSecret), jamais dans le code.
 --
 -- API (côté serveur) :
 --   NotificationService.Send(userId, momentId, parameters) -> boolean   envoi immédiat (Studio : écrit si StudioDryRun)
 --   NotificationService.Schedule(userId, momentId, at, parameters) -> boolean   planifié (Unix), remplace le précédent
 --   NotificationService.Cancel(userId)                                  retire les moments planifiés du joueur
+--   NotificationService.Plan(now, giftAt, offlineAt) -> (dailyAt, offlineAt?)   heures d'envoi le jour du départ (sans effet)
 
 local HttpService = game:GetService("HttpService")
 local MemoryStoreService = game:GetService("MemoryStoreService")
@@ -48,6 +56,8 @@ local PvPService = require(script.Parent.PvPService)
 local IS_STUDIO = RunService:IsStudio()
 local STOLEN = "Stolen" -- PvPService.TheftResult : objet déposé chez le voleur
 local SCHEDULED = { "OfflineFull", "SaturdayEvent" } -- moments planifiés au départ, retirés au retour
+local RETURN_MOMENTS = { "GiftUnlocked", "DailyReady" } -- 22/12 : les mêmes, s'ils sont branchés
+local DAY = 86400
 local MAX_EXPIRATION = 45 * 24 * 3600 -- MemoryStore : 45 jours au plus
 
 type Parameters = { [string]: string }
@@ -175,11 +185,25 @@ local function schedule(userId: number, momentId: string, at: number, parameters
 	return true
 end
 
+local function switchOn(name: string): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	local ok, live = pcall(function(): any
+		return (require :: any)(module)
+	end)
+	return ok and type(live) == "table" and live.On(name) == true
+end
+
 local function cancel(userId: number)
 	if map == nil then
 		return
 	end
-	for _, momentId in SCHEDULED do
+	local list = table.clone(SCHEDULED)
+	for _, momentId in RETURN_MOMENTS do
+		if momentOf(momentId) ~= nil then -- interrupteur coupé entre-temps : une ligne déjà planifiée est retirée quand même
+			table.insert(list, momentId)
+		end
+	end
+	for _, momentId in list do
 		local ok, err = pcall(function()
 			map:RemoveAsync(keyOf(momentId, userId))
 		end)
@@ -232,6 +256,52 @@ local function poll()
 	end
 end
 
+-- 22/12 : heures d'envoi au départ, une par jour. giftAt : l'objet offert se déverrouille (nil : rien) ; offlineAt : gains hors
+-- ligne au plafond (nil : rien). Le cadeau du jour part un jour après la notification d'avant, dans le jour UTC suivant (au-delà,
+-- le calendrier reculerait) ; sans place pour les deux, les gains hors ligne cèdent. Sans effet.
+local function plan(now: number, giftAt: number?, offlineAt: number?): (number, number?)
+	local latest = (now // DAY + 2) * DAY - Notifications.DayMargin
+	if giftAt ~= nil then
+		return math.min(giftAt + DAY + Notifications.DayGap, latest), nil
+	end
+	if offlineAt ~= nil then
+		local after = offlineAt + DAY + Notifications.DayGap
+		if after <= latest then
+			return after, offlineAt
+		end
+	end
+	return math.min(now + DAY, latest), nil
+end
+
+-- L'objet offert à la fin du tuto (Config/Tutorial.V5.Gift), encore verrouillé : son nom et son heure, sinon nil.
+local function lockedGift(data: any, now: number): (string?, number?)
+	local gifts = if type(data.Tutorial) == "table" then data.Tutorial.Gifts else nil
+	if type(gifts) ~= "table" or gifts.EndGift ~= true or type(data.Items) ~= "table" then
+		return nil, nil
+	end
+	local ok, giftId = pcall(function(): any
+		return (require :: any)(Shared.Config:FindFirstChild("Tutorial")).V5.Gift.ItemId
+	end)
+	local def = if ok and type(giftId) == "string" then Items.ById[giftId] else nil
+	if def == nil then
+		return nil, nil
+	end
+	for _, item in data.Items do
+		if item.Id == giftId and type(item.UnlockAt) == "number" and item.UnlockAt > now then
+			return def.DisplayName, math.ceil(item.UnlockAt)
+		end
+	end
+	return nil, nil
+end
+
+-- Le cadeau du jour suivant de ce joueur (RewardService), nil : tuto pas fini ou service absent.
+local function nextDailyGift(player: Player): string?
+	local ok, text = pcall(function(): any
+		return (require :: any)(script.Parent:FindFirstChild("RewardService")).NextGiftText(player)
+	end)
+	return if ok and type(text) == "string" then text else nil
+end
+
 -- Départ du joueur : moments planifiés d'après son profil (encore lisible pendant la libération).
 local function onProfileReleasing(player: Player)
 	if not enabled then
@@ -255,9 +325,31 @@ local function onProfileReleasing(player: Player)
 	if format then
 		eventName = format.DisplayName
 	end
+	local offlineAt: number? = if amount >= 1 then now + seconds else nil
+	local giftName: string?, giftAt: number? = nil, nil
+	local daily: string?, dailyAt: number? = nil, nil
+	if data and switchOn("ReturnNotifications") then
+		if momentOf("GiftUnlocked") ~= nil then
+			giftName, giftAt = lockedGift(data, now)
+		end
+		if momentOf("DailyReady") ~= nil then
+			daily = nextDailyGift(player)
+		end
+		if daily ~= nil then
+			dailyAt, offlineAt = plan(now, giftAt, offlineAt)
+		elseif giftAt ~= nil then
+			offlineAt = nil -- la notification du jour est prise par l'objet
+		end
+	end
 	task.spawn(function()
-		if amount >= 1 then
-			schedule(userId, "OfflineFull", now + seconds, { amount = Format.money(amount) })
+		if giftName ~= nil and giftAt ~= nil then
+			schedule(userId, "GiftUnlocked", giftAt, { item = giftName })
+		end
+		if daily ~= nil and dailyAt ~= nil then
+			schedule(userId, "DailyReady", dailyAt, { gift = daily })
+		end
+		if offlineAt ~= nil then
+			schedule(userId, "OfflineFull", offlineAt, { amount = Format.money(amount) })
 		end
 		if nextEvent ~= nil and eventName ~= nil and nextEvent - Notifications.LeadSeconds > now then
 			schedule(userId, "SaturdayEvent", nextEvent - Notifications.LeadSeconds, { event = eventName })
@@ -310,13 +402,49 @@ local function onTestAttribute()
 		warn(`[NotificationService] {Notifications.TestAttribute} = « {text} » : « <moment> <joueur> » attendu`)
 		return
 	end
-	local parameters: Parameters = { amount = "$1.2M", event = "ADMIN ABUSE", item = "Soda Can" }
+	local parameters: Parameters = { amount = "$1.2M", event = "ADMIN ABUSE", item = "Soda Can", gift = "Zone 3 item" }
 	send((target :: Player).UserId, momentId, parameters)
+end
+
+-- 22/12 (Features.NotificationAskAtGift) : quand demander l'accord. Tuto pas fini : AskSoon (le client réserve son tour) ; tuto fini
+-- et refermé (attribut TutorialStep à 0 ou absent, cadeau de fin donné) : AskNow ; tuto déjà fini à l'arrivée : AskNow après
+-- AskReturning s. Un contrôle par seconde, arrêté dès que la demande est due. NotificationAsked est noté juste avant que le client
+-- montre la fenêtre (remote NotificationPrompted) : parti avant, ou fenêtre refusée d'avance par Roblox, redemandé à la séance suivante.
+local function askLoop(player: Player)
+	local data: any = DataService.Get(player)
+	if data == nil or data.NotificationAsked ~= nil or not switchOn("NotificationAskAtGift") then
+		return
+	end
+	local function done(): boolean
+		local step = player:GetAttribute("TutorialStep")
+		return type(data.Tutorial) == "table" and data.Tutorial.Done == true and (step == nil or step == 0)
+	end
+	if done() then
+		task.wait(Notifications.AskReturning)
+	else
+		player:SetAttribute(Notifications.AskAttribute, Notifications.AskSoon)
+	end
+	while player.Parent ~= nil and DataService.Get(player) == data do
+		if done() then
+			player:SetAttribute(Notifications.AskAttribute, Notifications.AskNow)
+			return
+		end
+		task.wait(1)
+	end
+end
+
+local function onPrompted(player: Player)
+	local data: any = DataService.Get(player)
+	if data ~= nil and data.NotificationAsked == nil and player:GetAttribute(Notifications.AskAttribute) == Notifications.AskNow then
+		data.NotificationAsked = os.time()
+	end
 end
 
 ------------------------------------------------------------------------------
 -- API
 ------------------------------------------------------------------------------
+
+NotificationService.Plan = plan
 
 function NotificationService.Send(userId: number, momentId: string, parameters: Parameters): boolean
 	return send(userId, momentId, parameters)
@@ -346,6 +474,12 @@ function NotificationService.Init()
 		warn(`[NotificationService] MemoryStore indisponible ({result}) : seuls les envois immédiats partent`)
 	end
 	DataService.OnProfileReleasing(onProfileReleasing)
+	pcall(function() -- faux Net d'un banc
+		(Net.Server :: any).NotificationPrompted:Connect(onPrompted)
+	end)
+	pcall(DataService.OnProfileLoaded :: any, function(player: Player) -- pcall : faux DataService d'un banc
+		task.spawn(askLoop, player)
+	end)
 	PvPService.OnTheftEnded(onTheftEnded)
 	Players.PlayerAdded:Connect(function(player: Player)
 		local userId = player.UserId

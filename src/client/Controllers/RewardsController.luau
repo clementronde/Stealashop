@@ -1959,7 +1959,21 @@ local function maskActive(): boolean
 	return hudMask ~= false and hudMask.IsActive() == true
 end
 
+-- Cantin 22/12 (Features.OneOfferAtATime) : file commune, Controllers/UI/OfferGate ; nil s'il manque.
+local offerGate: any = (function(): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("OfferGate") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local function autoOpenGift()
+	if offerGate ~= nil and not isOpen then
+		offerGate.Hide(AUTO_OFFER_KEY) -- page ouverte seule puis fermée ; sans effet sinon
+	end
 	if giftAutoDone or FreeGiftAutoOpen == nil or not (features.FreeGiftAutoOpen == true or (features.FreeGiftAutoOpenDev == true and isDevGame)) then
 		return
 	end
@@ -1978,7 +1992,16 @@ local function autoOpenGift()
 	})
 	-- L-467 (8 ; Features.AutoOfferQueue / AutoOfferQueueDev, lu à chaque vérification) : une offre ouverte seule à la fois
 	-- (Shared/AutoOffer : 3 min après la précédente, après le Starter Pack s'il attend). Coupé : comme avant.
-	local queue = due and AutoOffer ~= nil and (features.AutoOfferQueue == true or (features.AutoOfferQueueDev == true and isDevGame))
+	-- Cantin 22/12 : file commune allumée, elle décide seule (20 s après la précédente, 3 min entre deux offres, ordre fixe).
+	local shared = offerGate ~= nil and offerGate.On()
+	if shared then
+		due = due and not offerGate.Busy(if current then current.gui else nil)
+		offerGate.Want(AUTO_OFFER_KEY, due)
+		if not due or not offerGate.Turn(AUTO_OFFER_KEY) then
+			return
+		end
+	end
+	local queue = not shared and due and AutoOffer ~= nil and (features.AutoOfferQueue == true or (features.AutoOfferQueueDev == true and isDevGame))
 	if queue and not AutoOffer.CanOpen(AUTO_OFFER_KEY, os.clock()) then
 		return
 	end
@@ -1988,6 +2011,8 @@ local function autoOpenGift()
 		giftAutoDone = isOpen -- écran absent : on réessaie au tour suivant
 		if queue and isOpen then
 			AutoOffer.Opened(AUTO_OFFER_KEY, os.clock())
+		elseif shared and isOpen then
+			offerGate.Show(AUTO_OFFER_KEY)
 		end
 	end
 end
