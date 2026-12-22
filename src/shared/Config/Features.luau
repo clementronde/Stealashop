@@ -5195,6 +5195,23 @@ local Features = {
 	-- DEV seul jusqu'au test joué. false = le message en ligne, exactement.
 	TutoRewardScreen = false,
 	TutoRewardScreenDev = true,
+	-- Lot dix-minutes (22/12, docs dans agents-rapport/dix-minutes-2212.md ; valeurs et textes : Config/Tutorial.After et Fixes) :
+	-- trois interrupteurs séparés, pour comparer leurs effets. Première minute du joueur : DEV seul jusqu'au test joué.
+	-- 1. Après le tuto, une seule consigne et sa flèche : reprendre et exposer l'objet offert (aussi pendant le second vol),
+	-- gains hors ligne et cadeau du lendemain dits une fois, puis le tapis et l'arche de la zone 2. Seulement un joueur qui
+	-- finit le tuto allumé (Tutorial.Gifts.AfterGuide). TutorialService, TutorialV4Controller, TreadmillGoalController. Relu à
+	-- chaque contrôle. false = rien après le tuto, comme avant.
+	TutoAfterGuide = false,
+	TutoAfterGuideDev = true,
+	-- 2. Corrections du tuto : alerte avant la nuit (la consigne ne change qu'à Fixes.NightSoon s de la nuit), magasin sans
+	-- colis jamais visé, « UNLOCKS IN 3 MIN » écrit sans SubLabel, argent et Speed visibles pendant le second vol, second vol
+	-- de Fixes.SecondSteal s au plus. Relu à chaque contrôle. false = comme avant, exactement.
+	TutoFixes2212 = false,
+	TutoFixes2212Dev = true,
+	-- 3. Mesures : l'objet offert repris puis exposé (TutoAction GiftTaken et GiftDisplayed ; entonnoir TutoGift, étapes Taken
+	-- et Displayed si Config/Funnels les a). Rien ne change pour le joueur. false = pas de ces deux mesures.
+	TutoGiftMeasures = true,
+	TutoGiftMeasuresDev = true,
 }
 
 export type Features = typeof(Features)
