@@ -78,6 +78,8 @@ prepare() { # prepare <copie> <passe>
 	local COPY="$1" PASS="$2" F M P G S V name pair key id
 	rm -rf "$COPY"
 	cp -r "$SRC" "$COPY"
+	# L-984 (Cantin 22/12) : ce banc teste les offres de serveur, retirées de la boutique ; il les remet sur sa copie.
+	perl -pi -e 's/^(\t(?:ServerOffersHidden|ServerOffersHiddenDev) = )true,/${1}false,/' "$COPY/shared/Config/Features.luau"
 	F="$COPY/shared/Config/Features.luau"
 	M="$COPY/shared/Config/Monetization.luau"
 	P="$COPY/shared/Config/ProductIds.luau"

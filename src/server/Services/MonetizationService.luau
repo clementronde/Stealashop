@@ -2789,7 +2789,7 @@ end
 local function onPromptServerLuck(player: Player, key: any)
 	local product = if type(key) == "string" then Monetization.ProductByKey[key] else nil
 	-- L-950 : Server Cash et Server Speed passent par le même remote, avec la file de leur famille (MonetizationService.ServerBoost).
-	if not enabled or product == nil or (product.Luck == nil and product.Server == nil) or not product.Ready then
+	if not enabled or product == nil or (product.Luck == nil and product.Server == nil) or not product.Ready or Monetization.ServerOfferHidden(product.Key) then -- L-984 : offres de serveur retirées
 		return
 	end
 	local missing = if product.Server ~= nil then MonetizationService.ServerBoost.stairsMissing(product.Key) else stairsMissing(product.Key)

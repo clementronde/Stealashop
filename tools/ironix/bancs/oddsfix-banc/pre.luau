@@ -7,6 +7,10 @@ local function replaceIn(key, from, to)
 	SOURCES[key] = string.sub(SOURCES[key], 1, first - 1) .. to .. string.sub(SOURCES[key], last + 1)
 end
 local FEATURES = "shared/Config/Features.luau"
+-- L-984 (Cantin 22/12) : ce banc teste les offres de serveur, retirées de la boutique ; il les remet dans ses sources.
+for _, name in { "ServerOffersHidden", "ServerOffersHiddenDev" } do
+	SOURCES[FEATURES] = string.gsub(SOURCES[FEATURES], "\n\t" .. name .. " = true,", "\n\t" .. name .. " = false,")
+end
 -- Valeurs du dépôt lues avant toute retouche.
 REPO_SWITCHES = {}
 for _, name in { "OddsViewFix", "OddsViewFixDev", "OddsRarityTint", "OddsRarityTintDev", "ChanceDetailsView", "ChanceDropScreen", "ChanceHeadingTitles" } do

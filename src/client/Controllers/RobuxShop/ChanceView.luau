@@ -784,7 +784,7 @@ function ChanceView.Refresh()
 		return
 	end
 	local offer = ChanceDetails.ForOffer(key, ChanceDetails.PartsOf(localPlayer), zone, picks)
-	if offer == nil then
+	if offer == nil or not ChanceView.Concerns(key) then
 		ChanceView.Close()
 		return
 	end
@@ -1056,7 +1056,7 @@ local function setZone(value: number)
 end
 
 function ChanceView.Open(key: string, api: Api)
-	if ChanceDetails.OfferKind(key) == nil then
+	if not ChanceView.Concerns(key) then
 		return
 	end
 	local existing = view
@@ -1114,7 +1114,7 @@ function ChanceView.IsOpen(): boolean
 end
 
 function ChanceView.Concerns(key: string): boolean
-	return ChanceDetails.OfferKind(key) ~= nil
+	return ChanceDetails.OfferKind(key) ~= nil and not Monetization.ServerOfferHidden(key) -- L-984 : offres de serveur retirées
 end
 
 function ChanceView.Key(): string?

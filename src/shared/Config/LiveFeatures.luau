@@ -225,6 +225,8 @@ local LiveFeatures = {
 		StowSaveNowDev = true,
 		LockShopServerRange = true, -- audit 15/12 : SkillTree.LockServerRange, à chaque demande de verrou (SkillTreeService, serveur seulement)
 		LockShopServerRangeDev = true,
+		ServerOffersHidden = true, -- L-984 (22/12) : Monetization.ServerOfferHidden, à chaque carte et clic (client), à chaque demande d'achat (serveur)
+		ServerOffersHiddenDev = true,
 	} ::{ [string]: boolean },
 	-- Qui peut se servir de la commande d'admin : la même règle que le panneau admin (AdminService.IsAdmin, réglée
 	-- dans Config/Admin : tout le monde en Studio, Admin.UserIds, rang Admin.MinGroupRank du groupe du studio) ; pas

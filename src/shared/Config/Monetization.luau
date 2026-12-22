@@ -1298,6 +1298,18 @@ function Monetization.OpenNowShopHidden(): boolean
 	return features.OpenNowShopHidden == true or (features.OpenNowShopHiddenDev == true and ProductIds.IsDev == true)
 end
 
+-- L-984 (Clément 22/12) : l'offre `key` est-elle une offre de serveur retirée (Server Luck, Server Cash, Server Speed) ?
+-- Features.ServerOffersHidden (partout) ou ServerOffersHiddenDev (jeu DEV, TEST, LAB), lus à chaque appel. Ne décide que de la
+-- proposition (carte, chances, fenêtre d'achat) : Ready ne change pas, un reçu payé est toujours livré.
+function Monetization.ServerOfferHidden(key: string): boolean
+	local features = Features :: any
+	if features.ServerOffersHidden ~= true and not (features.ServerOffersHiddenDev == true and ProductIds.IsDev == true) then
+		return false
+	end
+	local product = ProductByKey[key]
+	return product ~= nil and (product.Luck ~= nil or product.Server ~= nil)
+end
+
 -- a520 (L-410) : le palier d'Open Now que E propose pour un objet qui attend encore `remaining` s, ou nil (rien de
 -- proposé) : boutique Robux allumée (Features.RobuxShop), OpenNowOnLocked, achats permis sur ce serveur (pas le jeu
 -- TEST), Open Now codé (Ready) et un palier créé (Id ≠ 0) au-delà de OpenNow.MinRemaining. Même règle côté client

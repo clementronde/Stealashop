@@ -1083,7 +1083,7 @@ end
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
+		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not Monetization.ServerOfferHidden(offer.key) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
 			table.insert(list, offer)
 		end
 	end
@@ -1665,6 +1665,9 @@ local function buy(card: Card)
 	if purchasesOff() then
 		return -- 07/12 : jeu DEV publié, état du serveur pas reçu ou profil reçu en retard (dit une fois, purchasesOff)
 	end
+	if Monetization.ServerOfferHidden(offer.key) then
+		return -- L-984 : offre de serveur retirée à chaud, carte pas encore refaite (au plus REFRESH_INTERVAL s)
+	end
 	local id, isPass = purchaseOf(offer)
 	local product = offer.product
 	if id == nil and product and product.Tiers and not notForSale(offer, id) then
@@ -2196,7 +2199,7 @@ local function v2State(): string
 	-- L-547 : la carte Training montrée (palier suivant) : les cartes sont refaites quand elle change (achat d'un palier).
 	local hidden = ""
 	for _, offer in offers do
-		if stairsHidden(offer) then
+		if stairsHidden(offer) or Monetization.ServerOfferHidden(offer.key) then -- L-984 : offres de serveur retirées, à chaud
 			hidden ..= offer.key -- Cantin 11/12 : cartes refaites quand un palier de Server Luck apparaît ou disparaît
 		end
 	end
