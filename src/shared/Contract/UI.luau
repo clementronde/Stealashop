@@ -3121,4 +3121,18 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-1004 (Clément et Cantin 22/12, Features.LoadingBreak) : la vitre de l'écran de chargement. UI_Loading vit dans
+-- ReplicatedFirst (src/first/LoadingScreen), pas dans StarterGui : le ContractChecker ne la lit pas, cette fiche dit seulement
+-- les noms attendus par src/first/LoadingBreak. Tout est facultatif : sans elle, l'écran se ferme sans casse.
+UI.First = {
+	{
+		Name = "UI_Loading",
+		Elements = {
+			{ Path = "Root.Shards", Class = "Frame", Optional = true, Note = "pas de casse (attribut Impact : Vector2, parts du cadre)" },
+			{ Path = "Root.Shards.Shard_01", Class = "ImageLabel", Optional = true, Note = "01 à 74 ; attributs Coup (1 à 3), Saisi (0 à 3), Fissure (1 ou 2)" },
+			{ Path = "Root.Shards.Shard_01.Edge", Class = "GuiObject", Optional = true, Note = "pas de trait de fissure sur ce morceau" },
+		} :: { Element },
+	},
+}
+
 return UI

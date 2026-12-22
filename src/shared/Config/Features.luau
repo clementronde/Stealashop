@@ -5265,6 +5265,13 @@ local Features = {
 	-- false = comme avant.
 	OfflineDoubleFix = false,
 	OfflineDoubleFixDev = true,
+	-- L-1004 (Clément, validé sur film ; Cantin 22/12 : « Oui, au DEV ») : arrivée dans le jeu. Première visite, l'avatar du joueur
+	-- casse l'écran de chargement à 90 % (ReplicatedFirst/First/LoadingBreak, Root/Shards de Clément, animation LoadingBreak),
+	-- puis demi-tour de caméra ; visites suivantes, le demi-tour seul. ArrivalService tient « déjà vue » dans le profil. Lu à
+	-- l'arrivée du joueur ; demande LoadingReal. Première minute du joueur : DEV seul jusqu'au test joué.
+	-- false = l'écran de chargement d'aujourd'hui, à l'identique, et aucun champ de profil écrit.
+	LoadingBreak = false,
+	LoadingBreakDev = true,
 }
 
 export type Features = typeof(Features)

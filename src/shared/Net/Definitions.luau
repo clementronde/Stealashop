@@ -275,6 +275,15 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 proposé
 	},
 	{
+		-- L-1004 (Cantin 22/12, Features.LoadingBreak, Services/ArrivalService) : le joueur a vu son avatar casser l'écran de
+		-- chargement ; il ne la reverra plus. Aucun argument ; mentir ne change que sa propre arrivée.
+		Name = "LoadingBreakSeen",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1, -- V0 proposé
+	},
+	{
 		-- Tuto v4, tranche 2 (Cantin 14/12, document de l'autre IA, section 15 : mesure ShopOpened) : le client annonce
 		-- l'ouverture de la boutique d'armes (écran UI_WeaponShop) à l'étape 7. Aucun argument ; TutorialService ne le croit
 		-- que pendant le tuto v4, à l'étape 7, près d'un comptoir WeaponShop, et n'en fait qu'une mesure (TutorialTelemetry).

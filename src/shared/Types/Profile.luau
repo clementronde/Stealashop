@@ -412,6 +412,9 @@ export type Data = {
 	-- Cantin (12/12, Features.GroupGiftClaim) : secondes de jeu qui restent sur la chance ×2 du cadeau du groupe (GroupGiftService),
 	-- décomptées en ligne seulement ; 0 dans le gabarit (absent = 0). Sans changement de version.
 	GroupGiftLuckLeft: number?,
+	-- L-1004 (Cantin 22/12, Features.LoadingBreak) : ce joueur a vu son avatar casser l'écran de chargement (ArrivalService) ;
+	-- false dans le gabarit (absent = false : un ancien profil la voit une fois). Sans changement de version.
+	LoadingBreakSeen: boolean?,
 	-- a598 (Cantin, 02/12), trois champs facultatifs, sans changement de version, absents du gabarit :
 	GiftPreview: number?, -- aperçu du cadeau du jour (Features.GiftPreview, RewardService) : os.time() du message ; 0 = jamais
 	-- montré (profil qui avait déjà exposé un objet quand l'aperçu est arrivé) ; absent = pas encore décidé
