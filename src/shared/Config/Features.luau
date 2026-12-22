@@ -308,7 +308,7 @@ local Features = {
 	-- NewTraps / NewTrapsDev (disposition) ne comptent que si les pièges sont allumés.
 	Traps = false,
 	-- a467 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
-	TrapsDev = false,
+	TrapsDev = true,
 	-- Vague 80 (a266, DEV-132, UI-130) : quêtes quotidiennes (Config/Quests, QuestService, QuestController ; écran UI_Quests et
 	-- bouton UI_HUD.QuestsButton de Clément, facultatifs) ; false = rien n'est compté, aucun attribut, bouton caché.
 	Quests = true,
@@ -5242,10 +5242,10 @@ local Features = {
 	-- Lot defenses (22/12, « on peut commencer à faire les défenses » ; TrapService, Config/Traps.SlotLayoutThief) : les pièges de
 	-- boutique ne prennent qu'un voleur chargé d'un objet de cette boutique, une fois par vol, jamais juste après un autre arrêt ;
 	-- colle, banane, portique, arrêt de 1 à 1,5 s, rien d'autre. À allumer toujours avec Traps (TrapsDev en DEV) : Traps seul
-	-- arrête aussi les visiteurs. ÉTEINT DES DEUX CÔTÉS : proposition, à décider par Cantin (agents-rapport/defenses-2212.md).
+	-- arrête aussi les visiteurs. DEV seulement (Cantin 22/12) jusqu'à ce qu'il l'ait joué ; agents-rapport/defenses-2212.md.
 	-- Lu au démarrage et à chaque contrôle. false = comme avant, exactement.
 	TrapsThiefOnly = false,
-	TrapsThiefOnlyDev = false,
+	TrapsThiefOnlyDev = true,
 }
 
 export type Features = typeof(Features)

@@ -60,7 +60,8 @@
 
 | Quoi | Interrupteur et état | Décision | Ce qui manque | L- / tests |
 |---|---|---|---|---|
-| **Défense de la boutique** : pièges, caméras, radar, marquage du frappeur, barre de PV de la vitre | `Traps`, `NewTraps`, `Cameras`, `CameraRadar`, `ShopDefenseMark`, `GlassHealthBar` : éteint | Cantin 10/12 ; Clément 07/12 : défense plus tard | Décider l'équilibre de la défense | T-570, T-571 |
+| **Pièges de la boutique** : colle, banane, portique ; un voleur, une fois par vol | `Traps`, `TrapsThiefOnly` : DEV seulement, à allumer ensemble | Cantin 22/12 : « on peut commencer à faire les défenses » | Son essai ; prix 1,8M / 56M / 31B à valider | banc `defenses` |
+| **Autres défenses** : caméras, radar, marquage, agent, garde, filet, trappe ; barre de PV de la vitre | `NewTraps`, `Cameras`, `CameraRadar`, `ShopDefenseMark`, `Bodyguards`, `DoorGuard`, `GlassHealthBar` : éteint | Cantin 22/12 : « on va juste retirer quelques trucs » | Accord de Cantin pour les abandonner (doublons, ou vol annulé) ; la barre de PV, plus tard | T-570, T-571 |
 | **Gardes de la boutique** : agent qui poursuit le voleur, garde à la porte | `Bodyguards`, `DoorGuard` : éteint | Retirés pour la V1, Cantin 27/11 | Avec la défense | L-163 |
 | **Renaissance** : bouton, écran, avertissement, bonus permanent | `Rebirth`, `RebirthBT`, `RebirthKeepAll`, `RebirthCashWarning` : éteint | Cantin 10/12 | Décider ce qu'elle remet à zéro (seul l'argent ? L-545) | T-605, T-635 |
 | **Potions** : au sol, onglet, tuiles PotionLuck et PotionTime | `Potions` : éteint · `WheelNoPotions` : allumé | Cantin 10/12 ; 17/12 : « je pense pas qu'on va remettre des potions » | Rien | L-738 · T-701 |
