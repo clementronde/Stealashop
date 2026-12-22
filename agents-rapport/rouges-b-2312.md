@@ -60,6 +60,7 @@ diff run-all-bancs.finale.sh.avant-rougesb run-all-bancs.finale.sh | grep -c '^>
 - Scénario : sur téléphone, le joueur appuie au bord de GIFT ; le bouton rétrécit sous le doigt (`UiFeelController`), il relâche hors du
   bouton rétréci, et rien ne se passe. C'est le défaut de L-270, réglé ailleurs par `Motion.Activated`.
 - Où : `RobuxShopController.luau:644` et `GiftController.luau:219` (tous les boutons de `UI_GiftPicker`).
+- Trouvé par le banc `a290` et la lecture du code, pas reproduit sur un écran.
 - Correctif : `Motion.Activated(bouton):Connect(...)`. Le banc `a290` rougit si `RobuxGift` est rallumé sans lui.
 
 **P2 n° 2, sans effet aujourd'hui : contour rouge en double chez la victime.** `TheftAlertController.luau:691` cherche `StolenOutline` dans le
@@ -77,8 +78,8 @@ sans la place du corps (meuble effleuré 0,08 s). Aucun blocage. À regarder seu
 - **Portée** : une passe coupée ne prouve pas la règle du jour. Bancs de la règle allumée relancés sur le même arbre : verts
   `gracefilm`, `defenses`, `l898`, `vitres889`, `hudoffres`, `clement1412`, `robuxcrate`, `perf3`, `luckp3`, `v29selection`, `retour2212`
   (`20261223-002755-d03381d6`).
-  Rouges : `zonelight` et `l873`, **hors de ma liste et de celle des 81**, seulement dans leurs passes coupées (« fichier à false »,
-  PROD = DEV) ; leurs passes allumées sont vertes. Laissés : un autre agent a `zonelight` ouvert dans son arbre.
+  Rouges : `zonelight` et `l873`, **hors de ma liste et de celle des 81**, dans leurs passes coupées (« fichier à false »,
+  PROD = DEV) ; les passes allumées de `zonelight` sont vertes, `l873` s'arrête avant la fin et reste à juger. Laissés : un autre agent a `zonelight` ouvert dans son arbre.
 - **Attentes assouplies : une**, a290 : quatre fichiers admis, ligne par ligne ; toute autre ligne y rougit encore.
 - **Changement de scénario : un**, l953casse : l'objet de la session pèse 380 kg et non plus 237, pour toucher encore deux pièces.
 - **Pas fait** : la suite complète, ni le typecheck (aucune ligne de `src/`).
