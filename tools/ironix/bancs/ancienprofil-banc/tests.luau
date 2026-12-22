@@ -435,6 +435,9 @@ partie("deploiement", function()
 				-- tout ce qui était écrit est là, à l'identique, sauf ce qui se compte (heure, temps de jeu, revenu montré)
 				local want = avec(avant, MESURES)
 				want.Offline = { Income = libre, LastSeenAt = libre, Pending = libre, IncomeEconomy = libre }
+				if avant.LoadingBreakSeen == nil then
+					want.LoadingBreakSeen = false -- L-1004 : ajouté par le code d'aujourd'hui à un profil de la PROD du 20/12
+				end
 				want.Rewards.Playtime, want.Rewards.Weekly = libre, libre
 				want.Boosts.Cash = entre(avant.Boosts.Cash - 10, avant.Boosts.Cash)
 				-- records de revenu : ne font que monter (un Commun rapporte 3 $ avec EarlyPrices, 1 $ dans la PROD du 20/12)
