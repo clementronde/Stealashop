@@ -120,6 +120,10 @@ local function rejoue(nom)
 		pose(t, f, home)
 		t.play(0.5)
 		local texte, panneau = net(t.now()), t.board()
+		if PASSE == "off" then -- comparé à l'arbre de départ (BASE)
+			local e = t.controller.GetState()
+			print(`VU|{nom}|{f.t}|{texte}|{tostring(panneau)}|{tostring(e.Sub)}|{tostring(e.Mask)}|{tostring(e.Gui)}|{tostring(e.Demo)}|{tostring(e.Edge)}`)
+		end
 		if texte ~= "" and panneau then out.deux += 1 out.quoi = `{f.t} s : {texte} + {panneau}` end
 		local lu = if texte ~= "" then texte elseif panneau and (f.machine or string.find(panneau, "OPEN")) then "[tapis] " .. panneau else ""
 		table.insert(out.lignes, { t = f.t, texte = lu, f = f })

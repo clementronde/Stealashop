@@ -6,7 +6,7 @@
 #                 par seconde, sans trou de plus de 10 s ni aller-retour, une seule consigne à la fois.
 # Passes : on (les trois), court (les trois et TutorialShort), guide, fixes (seuls), off (les trois coupés).
 #   bash run.sh [racine] [passes…]   VERBOSE=1 ; LISTE=1 : la consigne seconde par seconde (VOIR=<partie> : une autre aussi) ;
-#   MUTATION=<nom> (mutants.sh) ; BASE=<racine d'un autre arbre> : parties de la passe off identiques, trame par trame.
+#   MUTATION=<nom> (mutants.sh) ; BASE=<racine d'un autre arbre> : passe off identique, serveur et écran, trame par trame.
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; shift || true
@@ -46,8 +46,8 @@ regler() { # <fichier> <passe>
 bilan() { # <étiquette> <fichier de sortie>
 	local line c f
 	line=$(grep -oE "[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" "$2" | tail -1)
-	if [ -z "$line" ]; then grep -v '^TRAME' "$2" | tail -20 | sed "s/^/[$1] /"; echo "[$1] arrêté avant la fin"; total_f=$((total_f + 1)); return; fi
-	if [ "${VERBOSE:-}" = 1 ]; then grep -vE '^TRAME|^LISTE' "$2"; else grep -E "ÉCHEC|ERREUR" "$2" | sed "s/^/[$1] /" | head -30; fi
+	if [ -z "$line" ]; then grep -vE '^TRAME|^VU' "$2" | tail -20 | sed "s/^/[$1] /"; echo "[$1] arrêté avant la fin"; total_f=$((total_f + 1)); return; fi
+	if [ "${VERBOSE:-}" = 1 ]; then grep -vE '^TRAME|^LISTE|^VU' "$2"; else grep -E "ÉCHEC|ERREUR" "$2" | sed "s/^/[$1] /" | head -30; fi
 	[ "${LISTE:-}" = 1 ] && grep '^LISTE' "$2"
 	c=${line%% *}; f=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
 	echo "  $1 : $c vérification(s), $f échec(s)"
@@ -66,27 +66,30 @@ serveur() { # <src> <passe> <sortie>
 	regler "$T/serveur.luau" "$2"
 	"$LUAU" "$(cygpath -w "$T/serveur.luau")" > "$3" 2>&1
 }
+ecran() { # <src> <passe> <sortie du serveur> <sortie>
+	{
+		printf -- '--!nocheck\n%s\nPASS = "off"\nTRACE = false\nPASSE = "%s"\nCOURT = %s\nSOURCES = {}\nVOIR = "%s"\n' "$V" "$2" "$([ "$COURT" = 1 ] && echo true || echo false)" "${VOIR:-}"
+		sources "$1" shared client/Controllers/TutorialV4Controller.luau client/Controllers/TreadmillGoalController.luau
+		awk '/^local HOME, STREET/ { exit } { print }' "$COURT_TESTS" | tr -d '\r'
+		echo "V, SCENES = vec, {}"
+		grep '^TRAME|' "$3" | sed 's/^TRAME|//'
+		tr -d '\r' < "$H/ecran.luau"
+	} > "$T/ecran.luau"
+	regler "$T/ecran.luau" "$2"
+	"$LUAU" "$(cygpath -w "$T/ecran.luau")" > "$4" 2>&1
+}
 for nom in $PASSES; do
 	passe=$nom; COURT=0; [ "$nom" = court ] && { passe=on; COURT=1; }
 	serveur "$SRC" "$passe" "$T/serveur.$passe.out"
 	bilan "serveur $nom" "$T/serveur.$passe.out"
-	[ "${SANS_ECRAN:-}" = 1 ] || {
-		{
-			printf -- '--!nocheck\n%s\nPASS = "off"\nTRACE = false\nPASSE = "%s"\nCOURT = %s\nSOURCES = {}\nVOIR = "%s"\n' "$V" "$passe" "$([ "$COURT" = 1 ] && echo true || echo false)" "${VOIR:-}"
-			sources "$SRC" shared client/Controllers/TutorialV4Controller.luau client/Controllers/TreadmillGoalController.luau
-			awk '/^local HOME, STREET/ { exit } { print }' "$COURT_TESTS" | tr -d '\r'
-			echo "V, SCENES = vec, {}"
-			grep '^TRAME|' "$T/serveur.$passe.out" | sed 's/^TRAME|//'
-			tr -d '\r' < "$H/ecran.luau"
-		} > "$T/ecran.luau"
-		regler "$T/ecran.luau" "$passe"
-		"$LUAU" "$(cygpath -w "$T/ecran.luau")" > "$T/ecran.$passe.out" 2>&1
-		bilan "écran $nom" "$T/ecran.$passe.out"
-	}
+	[ "${SANS_ECRAN:-}" = 1 ] || { ecran "$SRC" "$passe" "$T/serveur.$passe.out" "$T/ecran.$passe.out"; bilan "écran $nom" "$T/ecran.$passe.out"; }
 	if [ "$passe" = off ] && [ -n "${BASE:-}" ]; then
-		serveur "${BASE%/src}/src" off "$T/base.out"
-		a=$(grep -c '^TRAME|' "$T/base.out")
-		if [ "$a" -gt 1000 ] && cmp -s <(grep '^TRAME|' "$T/base.out") <(grep '^TRAME|' "$T/serveur.off.out"); then echo "  coupé = avant : $a trames identiques"; total_c=$((total_c + 1)); else echo "ÉCHEC : coupé, trames différentes de l'arbre de départ ($a)"; total_f=$((total_f + 1)); fi
+		pareil() { # <quoi> <motif> <avant> <maintenant>
+			local a; a=$(grep -c "^$2" "$3")
+			if [ "$a" -gt 1000 ] && cmp -s <(grep "^$2" "$3") <(grep "^$2" "$4"); then echo "  coupé = avant, $1 : $a trames identiques"; total_c=$((total_c + 1)); else echo "ÉCHEC : coupé, $1 : trames différentes de l'arbre de départ ($a)"; total_f=$((total_f + 1)); fi
+		}
+		serveur "${BASE%/src}/src" off "$T/base.out"; pareil serveur 'TRAME|' "$T/base.out" "$T/serveur.off.out"
+		ecran "${BASE%/src}/src" off "$T/base.out" "$T/ebase.out"; pareil écran 'VU|' "$T/ebase.out" "$T/ecran.off.out"
 	fi
 done
 echo "$NAME : $total_c vérification(s), $total_f échec(s)${MUTATION:+ (mutation : $MUTATION)}"
