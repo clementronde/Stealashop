@@ -157,8 +157,8 @@ end
 local Gear = {
 	List = List,
 	ById = ById,
-	-- Un joueur immobilisé ou attrapé par un équipement ne peut plus l'être de nouveau pendant ce temps (s, dès le début de
-	-- l'effet) : pas d'immobilisation en chaîne. La batte et la gifle, elles, gardent leurs propres règles.
+	-- Un joueur touché par la gifle, le taser, le piège, les menottes ou le lasso ne peut plus l'être par aucun des cinq pendant
+	-- ce temps (s, dès le début de l'effet) : pas d'immobilisation en chaîne. La batte garde ses propres règles.
 	HoldImmunity = 8,
 	TrapTick = 0.1, -- s entre deux contrôles des pièges (le trajet entier est testé, comme Config/Traps)
 	TrapHeight = 5, -- studs : HumanoidRootPart plus haut que ça au-dessus du piège, il passe par-dessus

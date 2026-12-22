@@ -145,7 +145,7 @@ do
 	end
 	clean(); duel(B); swing(A); step(2.3)
 	check(free(B) and apply(D, "Handcuffs", 20), "N3 batte puis menottes : possible, comme avant (la batte ne donne pas d'immunité)")
-	clean(); apply(A, "Handcuffs", 20); place(C, v(18, 3, 3), v(0, 0, -1)); place(D, v(18, 3, 0), v(0, 0, 1))
+	clean(); apply(A, "Handcuffs", 20); place(A, v(20, 3, 200)); place(C, v(18, 3, 3), v(0, 0, -1)); place(D, v(18, 3, 0), v(0, 0, 1))
 	check((G.Use(D, "Slap")) == true and HITS[#HITS].target == C, "N4 cible immunisée à côté : la gifle prend l'autre joueur")
 
 	print("-- Retenu : ni coup de batte, ni ramassage")

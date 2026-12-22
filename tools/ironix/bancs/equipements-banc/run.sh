@@ -67,11 +67,29 @@ for pass in $PASSES; do
 		mutant "outil pas en main accepté" $G 's/not holds\(player\.Character, id\) then/false then/'
 		mutant "achat gratuit" $G 's/if not DataService\.SpendCash\(player, gear\.Price\) then/if false then/'
 		mutant "mur traversé" $G 's/distance > 1e-3 and not CatchReach\.CanTouch/false and not CatchReach.CanTouch/'
-		mutant "prises en chaîne" $G 's/and os\.clock\(\) >= \(holdImmuneUntil\[target\.player\] or -math\.huge\)//'
+		mutant "prises en chaîne" $G 's/\t\tand notImmune\(target\)\r?\n//'
 		mutant "zone safe oubliée (prises)" $G 's/\t\tand not BatService\._Gear\.InSafeZone\(target\.root\.Position\)\r?\n//'
 		mutant "vitesse jamais rendue" $G 's/if speedTokens\[player\] == token then/if false then/'
 		mutant "saut jamais rendu" $G 's/if jumps\[player\] == jump then/if false then/'
 		mutant "immunité à 0" shared/Config/Gear.luau 's/HoldImmunity = 8/HoldImmunity = 0/'
+		# 22/12 : un mutant par défaut corrigé.
+		BATTE=server/Services/BatService.luau
+		mutant "gifle : immunité pas lue" $G 's/(function HANDLERS\.Slap.*?pickTarget\(player, root, gear), notImmune/$1/s' defauts
+		mutant "taser : immunité pas lue" $G 's/(function HANDLERS\.Taser.*?pickTarget\(player, root, gear), notImmune/$1/s' defauts
+		mutant "gifle et taser : immunité pas posée" $G 's/(local function batHit[^\n]*\n)\tholdImmuneUntil[^\n]*\n/$1/' defauts
+		mutant "retenu, il frappe" $BATTE 's/if BatService\.IsHeld\(player\) then(\r?\n\t\trefuse)/if false then$1/' defauts
+		mutant "retenu, il ramasse" $BATTE 's/if BatService\.IsHeld\(player\) then(\r?\n\t\treturn "retenu)/if false then$1/' defauts
+		mutant "lasso oublié (retenu)" $G 's/(GetAttribute\(Gear\.EffectAttribute\) ~= nil) or BatService\.IsRagdolled\(player\)/$1/' defauts
+		mutant "coupé : retenu quand même" $BATTE 's/(function BatService\.IsHeld\()_player(: Player\): boolean\r?\n\treturn )false/$1player$2player:GetAttribute("GearEffect") ~= nil or fallen[player] ~= nil/' repos
+		mutant "Id inconnus effacés à l'achat" $G 's/table\.insert\(data\.Gear, id\)/table.insert(owned, id); data.Gear = owned/' achat
+		mutant "invisible après la mort" $G 's/\tclearInvisible\(player\)\r?\n//' defauts
+		mutant "boost Robux pas rendu" $G 's/if before ~= nil and before > Workspace:GetServerTimeNow\(\) then before else nil/nil/' defauts
+		mutant "boost Robux effacé à la mort" $G 's/ and endsAt == cloak\.EndsAt then/ then/' defauts
+		mutant "invisible, objet en main" $G 's/ or player:GetAttribute\(HeldItem\.PlayerAttribute\) ~= nil then/ then/' defauts
+		mutant "recharges effacées au départ" $G 's/forgetReady\(player\.UserId\)/readyAt[player.UserId] = nil/' defauts
+		mutant "recharges plus affichées au retour" $G 's/for id, at in readyAt\[player\.UserId\] or \{\} do/for id, at in {} :: any do/' defauts
+		mutant "achat hors télémétrie" $G 's/\tpcall\(TelemetryService\.LogEconomy[^\n]*\n//' defauts
+		mutant "télémétrie en panne bloque l'achat" $G 's/pcall\(TelemetryService\.LogEconomy, /TelemetryService.LogEconomy(/' defauts
 		continue
 	fi
 	out="$(joue "$pass" "$SRC")"

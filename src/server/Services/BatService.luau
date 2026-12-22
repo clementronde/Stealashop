@@ -115,6 +115,9 @@
 --       listener(plot, target, usage, payload?) après chaque coup réussi du bot (PvPService : sortie de
 --       la boutique et PvP.KickRobCooldown s sans la voler, comme après un coup du propriétaire). Les
 --       écouteurs d'OnHit ne sont pas appelés : le bot n'est pas un Player.
+--   BatService.IsHeld(player) -> boolean
+--       22/12 : point d'accroche, `player` est-il retenu par un équipement (piège, menottes, lasso) ? Il ne frappe pas et ne
+--       ramasse rien. false par défaut ; GearService le remplace (Features.Gear). Appelé à chaque coup et ramassage, sans yield.
 --   BatService.IsRagdolled(player) -> boolean   a503 : au sol après un coup de batte libre (avant le relevé)
 --   BatService.Fling(player, direction, distance, airTime) -> boolean
 --       L-800 b : projection en ragdoll vers `direction` (voir la fonction) ; PvPService l'appelle (Features.ShopDefenseFling).
@@ -613,6 +616,11 @@ function BatService.IsRagdolled(player: Player): boolean
 	return fallen[player] ~= nil
 end
 
+-- 22/12 : point d'accroche (voir l'en-tête), remplacé par GearService.
+function BatService.IsHeld(_player: Player): boolean
+	return false
+end
+
 function BatService.OnHit(listener: HitListener): () -> ()
 	table.insert(hitListeners, listener)
 	return function()
@@ -1107,6 +1115,10 @@ local function onSwingBat(player: Player)
 		refuse(player, "SwingBat refusé : étourdi")
 		return
 	end
+	if BatService.IsHeld(player) then
+		refuse(player, "SwingBat refusé : retenu par un équipement")
+		return
+	end
 	lastSwingAt[player] = now
 	nextSwingAt[player] = math.max(now, nextSwingAt[player] or -math.huge) + Bat.Cooldown
 
@@ -1215,6 +1227,9 @@ local function grabRefusal(player: Player, dropId: string, lenient: boolean): st
 	end
 	if stunTokens[player] ~= nil then
 		return "étourdi"
+	end
+	if BatService.IsHeld(player) then
+		return "retenu par un équipement"
 	end
 	if isInSafeZone(root.Position) and not (RobRules ~= nil and RobRules.StolenGrabAnywhere(payload) == true) then
 		return "en zone safe" -- Cantin 11/12 (ThiefHitByAnyone) : sauf l'objet volé à un joueur, tombé d'un coup
