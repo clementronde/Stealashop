@@ -10,7 +10,7 @@ end
 local Balance, Formulas, Zones, Chase = charge("Config/Balance"), charge("Config/Formulas"), charge("Config/Zones"), charge("Config/Chase")
 local Law, Ramp = charge("Guard/ChaseLaw"), charge("Guard/ChaseRamp")
 local V3, CV, zone = Chase.V3, Chase.ClientView, Zones[2]
-local LAG, REACH = CV.BaseSeconds + 0.05 * Chase.LagPingFactor, CV.ContactReach or Balance.Guard.CatchDistance -- 50 ms de ping
+local LAG, REACH = CV.BaseSeconds + (OPTIONS.Ping or 50) / 1000 * Chase.LagPingFactor, CV.ContactReach or Balance.Guard.CatchDistance -- PING, 50 ms par défaut
 local ROUTE = 190 -- studs, courses mesurées le 21/12 : 3,7 à 4,4 s à 45 à 55 studs/s (vitrine -> bord de la zone safe : 214)
 local margin = V3.Ramp.Margin[2]
 if margin and (OPTIONS.Avance > 0 or OPTIONS.Pente > 0) then
@@ -69,7 +69,7 @@ end
 print(`Zone 2 : panneau {zone.SpeedRequired}, marche avec l'objet au panneau {string.format("%.1f", walkOf(zone.SpeedRequired))}, rampe {tostring(RAMP.Zones[2] == true)}, avance visée {margin and margin.AtPanel}, retard {LAG} s, capture {REACH}`)
 print("S = safe et écart vu à l'arrivée ; P = pris, à n studs de la safe")
 print("Speed  | vigile à 66 studs, sortie 1 s | 66, 2 s | 90, 1 s | 90, 2 s | 99, 3 s | 90, 2 s et 0,3 s d'arrêt")
-for _, speed in { 100, 420, 1000, 2000, 3000, 4000, 4500, 5000, 5500, 7500, 10000, 15000 } do
+for _, speed in OPTIONS.Vitesses or { 100, 420, 1000, 1500, 2000, 2500, 3000, 4000, 4500, 5000, 5500, 7500, 10000, 15000 } do
 	local cells = {}
 	for _, c in { { 66, 1 }, { 66, 2 }, { 90, 1 }, { 90, 2 }, { 99, 3 }, { 90, 2, 0.3 } } do
 		local k, x = fuite(speed, c[1], c[2], if c[3] then { S = c[3], Fin = math.huge } else nil)

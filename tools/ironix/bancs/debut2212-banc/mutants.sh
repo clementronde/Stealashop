@@ -11,6 +11,8 @@ prix valeurs
 conversion valeurs
 rampe fuite
 avance fuite
+pente fuite
+seuil valeurs
 double tuto
 attente tuto
 bloque tuto

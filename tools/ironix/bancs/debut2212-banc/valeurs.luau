@@ -144,10 +144,10 @@ for _, cas in ON do
 	for _, t in W.Weight.TiersV2 do somme += t.Chance end
 	check(near(somme, 100, 1e-6), `{tag} : somme des chances de poids 100 (vu {somme})`)
 	-- panneau et rampe
-	eq(W.Zones[2].SpeedRequired, 5000, tag .. " panneau zone 2")
+	eq(W.Zones[2].SpeedRequired, 3000, tag .. " panneau zone 2")
 	liste({ W.Zones[1].SpeedRequired, W.Zones[3].SpeedRequired, W.Zones[4].SpeedRequired, W.Zones[5].SpeedRequired, W.Zones[6].SpeedRequired }, { 0, 1600000, 170000000, 19000000000, 30000000000000 }, tag .. " autres panneaux")
-	eq(W.AdvicePanel.speedText(W.Zones[2]), "Speed 5K", tag .. " texte du panneau")
-	check(W.AdvicePanel.levelOf(5000, W.Zones[2].SpeedRequired) == "Green" and W.AdvicePanel.levelOf(420, W.Zones[2].SpeedRequired) ~= "Green", tag .. " : 5 000 au vert, 420 non")
+	eq(W.AdvicePanel.speedText(W.Zones[2]), "Speed 3K", tag .. " texte du panneau")
+	check(W.AdvicePanel.levelOf(3000, W.Zones[2].SpeedRequired) == "Green" and W.AdvicePanel.levelOf(420, W.Zones[2].SpeedRequired) ~= "Green", tag .. " : 3 000 au vert, 420 non")
 	check(W.Zones[1].GuardSpeed < W.Zones[2].GuardSpeed and W.Zones[2].GuardSpeed < W.Zones[3].GuardSpeed, tag .. " : vigile z1 < z2 < z3")
 	local R = W.Chase.V3.Ramp
 	check(R.Zones[2] == true and R.Zones[3] == true and R.Zones[6] == true and R.Zones[1] == nil and R.Zones[4] == nil and R.Zones[5] == nil, tag .. " : rampe en zones 2, 3 et 6 seulement")

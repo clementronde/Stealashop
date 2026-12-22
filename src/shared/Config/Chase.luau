@@ -880,10 +880,11 @@ end
 -- L-979 (Cantin, 22/12 ; Features.Zone2Sign / Zone2SignDev, table 2 seulement, comme le seuil de Config/Zones.ZONE2_SIGN) :
 -- la rampe couvre aussi la zone 2, avec une marge visée comme la zone 6. LawSlack propre à la zone : le trajet dure
 -- 4 s, le vigile n'y atteint presque jamais sa croisière stable ; il règle donc sa course dès qu'il est lancé. V0 réglés au
--- modèle (tools/ironix/poursuite/rampe-zone2.sh) : au panneau, la zone safe avec une petite avance ; dessous, attrapé.
+-- modèle (tools/ironix/poursuite/rampe-zone2.sh) : au panneau, la zone safe avec une vingtaine de studs d'avance au
+-- pire départ mesuré ; aux 9/10 du panneau, attrapé si le vigile sort en 1 s. Réglé pour le panneau à 3 000 (L-995).
 if ECO ~= nil and switchOn("Zone2Sign") then
 	Chase.V3.Ramp.Zones[2] = true
-	Chase.V3.Ramp.Margin[2] = { AtPanel = 18, Slope = 180, LawSlack = 1_000 }
+	Chase.V3.Ramp.Margin[2] = { AtPanel = 18, Slope = 260, LawSlack = 1_000 }
 end
 
 -- L-873 (Features.ShortCorridor / ShortCorridorDev, Balance.ShortCorridor) : map courte ; voir V3.HoldDistance plus haut.

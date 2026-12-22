@@ -110,9 +110,9 @@ end)()
 -- L-979 (Cantin, 22/12 : les sujets de Clément du 21/12, dont « 15 000 n'est pas un vrai verrou ») : le panneau de la zone 2 dit
 -- vrai et baisse (Features.Zone2Sign / Zone2SignDev, table 2 seulement, lu au chargement : pris au prochain serveur). La
 -- rampe du vigile couvre alors la zone 2 (Config/Chase.V3.Ramp, même interrupteur) : dessous, il attrape ; au panneau, une
--- fuite propre réussit. Seuil choisi au simulateur (agents-rapport/debut-2212.md). Remplace les 15K du
--- 17/12, qu'aucune règle n'appliquait. Coupé : les lignes d'avant.
-local ZONE2_SIGN_SPEED = 5_000
+-- fuite propre réussit. 3 000 : Cantin, 22/12 (L-995 point 1 ; agents-rapport/seuils-2212.md), à la place des 5 000 du
+-- même jour et des 15K du 17/12, qu'aucune règle n'appliquait. Coupé : les lignes d'avant.
+local ZONE2_SIGN_SPEED = 3_000
 local ZONE2_SIGN: boolean = ECO ~= nil and (function(): boolean
 	local ok, on = pcall(function(): boolean
 		local features = require(script.Parent:FindFirstChild("Features") :: any) :: any
