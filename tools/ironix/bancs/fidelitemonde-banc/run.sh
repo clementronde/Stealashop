@@ -7,7 +7,7 @@
 #            10 valeurs des paillettes d'un coup du prototype vitre_creuse_prototype.luau (118 à 127), 24 paillettes ;
 #   tapis    vrai TreadmillFxController (monde.luau) : RunOnly, RunRate, StepEmit du Gold, éclat et pièce à chaque apparition
 #            du gain (6 par crédit, 12 au rythme ×2, plafond 20 au téléphone), rien sans gain, tout rendu à l'arrêt.
-# Passe allumée (on : ProtoFidelityWorld = true) et passe coupée (off : fichiers tels quels, hors DEV, comme avant).
+# Passe allumée (on : ProtoFidelityWorld = true) et passe coupée (off : ProtoFidelityWorld = false, hors DEV, comme avant).
 # Attentes en littéraux. Arbre d'avant (06c0523e) : rouge (interrupteur absent, badge flottant, valeurs d'avant).
 #   bash run.sh [racine du dépôt]     VERBOSE=1 : sortie complète
 set -u
@@ -21,15 +21,15 @@ LABEL="banc fidelitemonde (effets du monde, copie conforme 15/12)"
 for f in "$A16/stubs.luau" "$A16/tests.luau" "$A16/../../ext-carve.luau" "$H/monde.luau" "$H/antivol.luau" "$H/vitre.luau" "$H/tapis.luau"; do
 	[ -f "$f" ] || { echo "$LABEL : fichier absent $f : 0 vérification(s), 1 échec(s)"; exit 1; }
 done
-if ! grep -q "ProtoFidelityWorld = false," "$SRC/shared/Config/Features.luau"; then
+if ! grep -qE "^\sProtoFidelityWorld = (true|false)," "$SRC/shared/Config/Features.luau"; then
 	echo "$LABEL : Features sans ProtoFidelityWorld (arbre d'avant l'audit) : 0 vérification(s), 1 échec(s)"
 	exit 1
 fi
-src() { # SOURCES["chemin"] = contenu (CR retirés), ProtoFidelityWorld allumé si $2 = on
+src() { # SOURCES["chemin"] = contenu (CR retirés), ProtoFidelityWorld allumé si $2 = on, coupé sinon
 	local c
 	c=$(tr -d '\r' < "$SRC/$1")
-	if [ "$1" = "shared/Config/Features.luau" ] && [ "$2" = "on" ]; then
-		c=$(printf '%s' "$c" | sed 's/^\tProtoFidelityWorld = false,$/\tProtoFidelityWorld = true,/')
+	if [ "$1" = "shared/Config/Features.luau" ]; then # 22/12 : vaut true partout depuis PROD = DEV (Cantin 17/12, f0cd3ef2) : posé dans les deux passes
+		c=$(printf '%s' "$c" | sed -E "s/^\tProtoFidelityWorld = (true|false),$/\tProtoFidelityWorld = $([ "$2" = on ] && echo true || echo false),/")
 	fi
 	printf 'SOURCES["%s"] = [==========[\n%s\n]==========]\n' "$1" "$c"
 }
@@ -75,7 +75,7 @@ for MODE in on off; do
 		[ "${VERBOSE:-}" = "1" ] && echo "VERBOSE = true"
 		echo "MODE = \"$MODE\""
 		echo "SOURCES = {}"
-		for f in shared/Config/Features.luau shared/Config/DeepFreeze.luau shared/Config/Music.luau shared/Config/Settings.luau shared/Config/TreadmillFX.luau shared/TreadmillRhythm.luau client/Controllers/TreadmillFxController.luau; do src "$f" "$MODE"; done
+		for f in shared/Config/Features.luau shared/Config/DeepFreeze.luau shared/Config/Music.luau shared/Config/Settings.luau shared/Config/TreadmillFX.luau shared/TreadmillRhythm.luau shared/PerfLite.luau client/Controllers/TreadmillFxController.luau; do src "$f" "$MODE"; done
 		tr -d '\r' < "$H/monde.luau"
 		tr -d '\r' < "$H/tapis.luau"
 	} > "$OUT"

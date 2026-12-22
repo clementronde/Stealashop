@@ -4,7 +4,7 @@
 -- takeCamera, giveCamera, releaseOpener, finish et beginV22 de RevealController, extraites et jouées avec des faux autour
 -- (film v22b, Reveal/Unbox, UnboxPlan.parse, HudMask). Attentes en littéraux :
 --   durées et repères sonores : tableau de Branchement.md (Kraken 500 kg : révélation 2,64 s, fin 8,60 s, 18 repères ;
---   Kraken 10 000 kg : fin 14,40 s, 24 repères) ; échelles de portage : ses prises (×12 à 500 kg, ×160 à 10 000 kg) ;
+--   Kraken 10 000 kg : fin 14,40 s, 24 repères) ; échelles de portage : ses prises (×8 à 500 kg, ×106,667 à 10 000 kg : gros objets 1,5 fois plus petits, Cantin 21/12, ec4c1021) ;
 --   gains de la partition (Unlock 0,56) ; identifiant du son Unlock (Sons.luau).
 -- L-953 suite : passe tutocoupe = film V29 allumé, UnboxV29TutorialDev coupé (le tuto garde son ancienne ouverture).
 local ON = PASS == "on" or PASS == "tutocoupe"
@@ -170,10 +170,10 @@ local Scene = requireModule(sceneModule, "client")
 local RC = SOURCES["client/Controllers/RevealController.luau"]
 
 section("Interrupteur (" .. PASS .. ")")
-check(FEATURES.UnboxV29 == false, "UnboxV29 = false (PROD éteint)")
+check(FEATURES.UnboxV29 == false, "UnboxV29 = false (coupé par la passe)")
 check(FEATURES.UnboxV29Dev == (PASS ~= "off"), "UnboxV29Dev = " .. tostring(PASS ~= "off") .. " dans cette passe")
 check(type(Scene) == "table" and Scene.Enabled() == ON, "CinemaV29Scene.Enabled() = " .. tostring(ON))
-check(FEATURES.UnboxV29Tutorial == false, "UnboxV29Tutorial = false (PROD éteint, C2 : première minute du joueur)")
+check(FEATURES.UnboxV29Tutorial == false, "UnboxV29Tutorial = false (coupé par la passe)")
 check(FEATURES.UnboxV29TutorialDev == (PASS ~= "tutocoupe"), "UnboxV29TutorialDev = " .. tostring(PASS ~= "tutocoupe") .. " dans cette passe")
 check(Scene.TutorialEnabled() == TUTO, "CinemaV29Scene.TutorialEnabled() = " .. tostring(TUTO) .. " (lu avec UnboxV29)")
 
@@ -413,13 +413,13 @@ do
 end
 check(r.ShelfBox == boxes:FindFirstChild("BOX_Z2_Rare"), "colis : modèle de la zone du colis du rayon (BOX_Z2_Rare, attribut BoxModelZone = 2)")
 check(cfClose(r.Base, CFrame.lookAt(Vector3.new(40, 0, 0), Vector3.new(41, 0, 0)), 1e-6) and r.Store == STORE, "Base et Store de l'ouverture")
-check(near(r.ScaleAt(500), 12, 1e-6), string.format("ScaleAt(Weight) à 500 kg = ×12, la taille portée (%.4f)", r.ScaleAt(500)))
+check(near(r.ScaleAt(500), 8, 1e-6), string.format("ScaleAt(Weight) à 500 kg = ×8, la taille portée (%.4f)", r.ScaleAt(500)))
 check(r.Mutation ~= nil and r.Mutation.Size == "Huge" and r.Mutation.Effect == nil, "Mutation : taille du poids (Huge à 500 kg), aucun effet")
 check(o500.view.formatOdds(1234) == "1 in 1,234" and o500.view.formatWeight(500) == "500 kg", "formateurs du jeu : « 1 in 1,234 », « 500 kg »")
 check(o500.view.cuts == nil and o500.view.observe == nil and type(o500.view.onCue) == "function", "vue : cuts vide, pas d'observe, sons par onCue")
 check(near(o500.session.duration, 8.60, 1e-6) and near(o500.session.reveal, 2.64, 1e-6) and near(o500.maxSeconds, 13.60, 1e-6), "film de 500 kg : révélation 2,64 s, fin 8,60 s, plafond du client 13,60 s")
 local o10k = optionsFor(CASE_10000)
-check(o10k ~= nil and near(o10k.result.ScaleAt(10000), 160, 1e-6), "ScaleAt(Weight) à 10 000 kg = ×160, la taille portée")
+check(o10k ~= nil and near(o10k.result.ScaleAt(10000), 106.66667, 1e-4), "ScaleAt(Weight) à 10 000 kg = ×106,667, la taille portée")
 check(o10k ~= nil and o10k.result.Mutation.Size == "Colossal" and o10k.result.Mutation.Effect == "Gold" and o10k.result.Odds == 32000, "10 000 kg Gold : Mutation { Colossal, Gold }, cote du serveur 32 000")
 check(o10k ~= nil and near(o10k.session.duration, 14.40, 1e-6), "film de 10 000 kg : fin 14,40 s")
 do
@@ -435,7 +435,7 @@ do
 	end
 	local gold, plain = winnerOf(o10k), winnerOf(o500)
 	check(plain ~= nil and plain.Model == template and gold ~= nil and gold.Model == template, "avec ou sans mutation d'effet : l'Index donne le gabarit (la silhouette du défilement en est tirée aussi)")
-	check(near(o10k.result.ScaleAt(10000), 160, 1e-6) and o10k.result.Mutation.Size == "Colossal", "mutation de taille : elle ne passe que par ScaleAt (×160, pas doublée)")
+	check(near(o10k.result.ScaleAt(10000), 106.66667, 1e-4) and o10k.result.Mutation.Size == "Colossal", "mutation de taille : elle ne passe que par ScaleAt (×106,667, pas doublée)")
 	check(template:GetAttribute("MutationEffect") == nil and template:GetAttribute("MutationSize") == nil and not template:HasTag("RevealItem"), "le gabarit d'Assets/Items n'est jamais marqué")
 	local others = 0
 	for _, entry in o10k.result.Index do

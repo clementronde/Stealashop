@@ -6,7 +6,7 @@
 #   musique-off  coupé : MUS_Heist monte et descend en 2 s (Music.FadeTime d'avant), comme avant
 #   phrases-on   allumé : phrases du vigile = liste du proto (proto:47) avec « COME HERE! », répétitions possibles (proto:843)
 #   phrases-off  coupé : « COME BACK HERE! », jamais deux fois la même d'affilée, comme avant
-#   wiring       interrupteurs : ProtoFidelityChase = false (PROD, C2), ProtoFidelityChaseDev = true
+#   wiring       interrupteurs : ProtoFidelityChase = true (PROD = DEV, Cantin 17/12), ProtoFidelityChaseDev = true
 # Faux Roblox : celui d'a42 (musique, comme le banc a477) et celui d'a68 (bulle, comme le banc a71), dans les notes de bancs.
 #   bash run.sh [racine du dépôt] [scénarios…]     VERBOSE=1 : lignes ok ; KEEP=<dossier> : garde les fichiers assemblés
 set -u
@@ -61,7 +61,7 @@ for name in $SCENARIOS; do
 		FEA="$SRC/shared/Config/Features.luau"
 		{
 			echo "local FILES = {"
-			echo "	Prod = $(count '^\sProtoFidelityChase = false,' "$FEA"),"
+			echo "	Prod = $(count '^\sProtoFidelityChase = true,' "$FEA"),"
 			echo "	Dev = $(count '^\sProtoFidelityChaseDev = true,' "$FEA"),"
 			echo "}"
 			cat "$H/tests.wiring.luau"
