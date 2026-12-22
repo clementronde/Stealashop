@@ -5050,6 +5050,13 @@ StoreHeistService.StepCatchRepair = function(store: Store)
 			moveOut(store, player, root, humanoid)
 			log(`{player.Name} sorti de {store.Id} (attrapé dedans)`)
 		end
+		-- 23/12 : son braquage ici est fini, comme quand il sort à pied (stepEntries ne le note pas : la capture l'a retiré
+		-- d'Entered). Sans ça, plus aucun dégât sur un autre magasin jusqu'à la fin du chrono (otherHeist, HeistStores).
+		if StoreHeistService.ReentryFree() then
+			local out = StoreHeistService.ReentryOut[store] or {}
+			out[player] = true
+			StoreHeistService.ReentryOut[store] = out
+		end
 		local windowId = WindowService.GetWindowId(store.Model)
 		if entry.RegenAt ~= nil and windowId ~= nil and store.Model:GetAttribute(StoreHeistService.Regen.Attribute) == entry.RegenAt
 			and WindowService.Rebuild(windowId)

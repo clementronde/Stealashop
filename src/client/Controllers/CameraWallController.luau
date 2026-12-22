@@ -94,6 +94,14 @@ local function shakeOwnerOn(): boolean
 	return ok and on == true
 end
 
+-- Distance voulue par la caméra de Roblox avant qu'un mur ne la rapproche, à cette image ; nil : rien ne la gêne (23/12 :
+-- CarryZoomController garderait sinon la distance raccourcie et la rendrait au dépôt de l'objet).
+local wantedDistance: number? = nil
+
+function CameraWallController.WantedDistance(): number?
+	return wantedDistance
+end
+
 function CameraWallController.Start()
 	if not featureOn() then
 		return
@@ -165,6 +173,7 @@ function CameraWallController.Start()
 	end
 
 	local function step()
+		wantedDistance = nil
 		local camera = Workspace.CurrentCamera
 		if camera == nil or camera.CameraType ~= Enum.CameraType.Custom then
 			return
@@ -198,6 +207,7 @@ function CameraWallController.Start()
 			end
 		end
 		if resolved < distance then
+			wantedDistance = distance
 			local rotation = camera.CFrame - camera.CFrame.Position
 			camera.CFrame = CFrame.new(origin + direction * resolved) * rotation
 		end

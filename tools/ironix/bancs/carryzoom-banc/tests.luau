@@ -81,8 +81,9 @@ local function signal()
 	local list = {}
 	return { list = list, Connect = function(_, f) table.insert(list, f) end }
 end
+local WALL = { IsA = function() return true end } -- module CameraWallController
 local function run(features: any, opts: any)
-	local writes = 0
+	local writes, lowestMax, frames = 0, math.huge, 0
 	local state = { CameraMinZoomDistance = 0.5, CameraMaxZoomDistance = 250 }
 	local model = {
 		IsA = function() return true end,
@@ -99,6 +100,9 @@ local function run(features: any, opts: any)
 		__newindex = function(_, key, value)
 			writes += 1
 			state[key] = value
+			if key == "CameraMaxZoomDistance" then
+				lowestMax = math.min(lowestMax, value)
+			end
 		end,
 	})
 	local render, wheel = signal(), signal()
@@ -108,15 +112,20 @@ local function run(features: any, opts: any)
 		Focus = { Position = 0 },
 	}
 	-- |CFrame.Position - Focus.Position| : un faux vecteur à une dimension.
-	camera.CFrame.Position = setmetatable({}, { __sub = function() return { Magnitude = 12 } end })
+	camera.CFrame.Position = setmetatable({}, { __sub = function() return { Magnitude = opts.seen or 12 } end })
 	local services = {
-		CollectionService = { GetTagged = function() return { model } end },
+		CollectionService = { GetTagged = function() return if opts.dropAfter and frames > opts.dropAfter then {} else { model } end },
 		Players = { LocalPlayer = player },
 		RunService = { RenderStepped = render },
 		UserInputService = { InputChanged = wheel, TouchPinch = signal(), InputBegan = signal() },
 	}
 	local folder
 	folder = setmetatable({}, { __index = function(_, key)
+		if key == "FindFirstChild" then
+			return function(_, name)
+				return if name == "CameraWallController" and opts.wanted then WALL else nil
+			end
+		end
 		if key == "WaitForChild" then
 			return function(_, name)
 				if name == "Features" then return "Features" end
@@ -145,14 +154,16 @@ local function run(features: any, opts: any)
 		KeyCode = { I = "I", O = "O", ButtonR3 = "R3" },
 	}
 	local game = { GetService = function(_, name) return services[name] end }
+	modules[WALL] = { WantedDistance = function() return opts.wanted end }
 	local controller = CONTROLLER(game, function(name) return modules[name] end, { Parent = folder }, Enum, { CurrentCamera = camera })
 	controller.Start()
 	for _, f in render.list do
-		for _ = 1, 20 do
+		for _ = 1, opts.frames or 20 do
+			frames += 1
 			f(0.1)
 		end
 	end
-	return writes, state, #render.list
+	return writes, state, #render.list, lowestMax
 end
 local on = { CarryZoom = true, CarryZoomDev = true }
 local writes, state, hooks = run({ CarryZoom = false, CarryZoomDev = false }, { dev = true })
@@ -163,6 +174,12 @@ writes, state = run(on, {})
 check(near(state.CameraMaxZoomDistance, 310) and near(state.CameraMinZoomDistance, 0.5) and writes > 0, "allumé : maximum 310 avec 50 studs")
 writes, state = run(on, { carrier = 7 })
 check(writes > 0 and near(state.CameraMaxZoomDistance, 310), "objet porté rangé hors du personnage (Workspace/CarryVisuals) : dézoom")
+-- 23/12 : dos à un mur à la prise, la caméra est vue à 3 studs alors que le joueur l'a réglée à 20 : 20 est rendu au dépôt.
+local lowest
+writes, state, hooks, lowest = run(on, { seen = 3, wanted = 20, dropAfter = 20, frames = 60 })
+check(writes > 0 and near(lowest, 20), `mur à la prise : jamais sous les 20 studs du joueur ({lowest})`)
+writes, state, hooks, lowest = run(on, { seen = 12, dropAfter = 20, frames = 60 })
+check(near(lowest, 12), `sans mur : sa distance de 12 rendue ({lowest})`)
 check(run(on, { carrier = 8 }) == 0, "objet porté par un autre joueur : rien")
 check(run(on, { step = 3 }) == 0, "tuto : rien")
 check(run(on, { cameraType = "Scriptable" }) == 0, "cinématique : rien")
