@@ -33,6 +33,12 @@ local CODE_ONLY = {
 	["client/Controllers/PotionController.luau"] = "affichage V0 des potions, aucun asset de Clément prévu",
 	["client/Controllers/UI/InventoryFullAlert.luau"] = "alerte « inventaire plein » du code (police d'UI_Toast empruntée)",
 	["client/Controllers/GearController.luau"] = "panneau gris V0 des équipements (21/12, Features.Gear coupé), écran à demander à Clément",
+	-- 22/12 : cadeau Robux rangé en Réserve faute d'écran (Cantin 18/12, L-972 : « repli gris jugé insuffisant »). Valable tant
+	-- que RobuxGift est coupé (contrôlé plus bas) ; à le rallumer, l'écran de Clément remplace ce repli ou celui-ci se signale.
+	["client/Controllers/GiftController.luau"] = "version grise d'UI_GiftPicker, fonction coupée (RobuxGift), écran attendu de Clément (L-972)",
+	-- 22/12 (L-996, accord de Cantin : « Sans ton modèle, il garde le dessin de Roblox ») : repli voulu et annoncé, aspect de Roblox.
+	["client/Controllers/PromptDynamicController.luau"] = "écran des invites, partagé avec celui de Roblox (L-996)",
+	["client/Controllers/PromptDynamic/Look.luau"] = "invite E au dessin de Roblox tant que BB_Prompt n'est pas posé (L-996)",
 	["client/Controllers/Reveal/Unbox.luau"] = "fichier réservé au lot ouverture du 16/12 (panneau de l'ouverture, non relu)",
 }
 
@@ -147,6 +153,7 @@ end
 
 section("interrupteurs et ContractChecker")
 local features = SOURCES["shared/Config/Features.luau"] or ""
+check(string.find(features, "\n\tRobuxGift = false,", 1, true) ~= nil and string.find(features, "\n\tRobuxGiftDev = false,", 1, true) ~= nil, "GiftController : déclaré ici seulement tant que RobuxGift est coupé (L-972) ; rallumé, le brancher sur FallbackSignal")
 check(string.find(features, "\n\tFallbackSignal = false,", 1, true) ~= nil, "Features.FallbackSignal = false (PROD)")
 check(string.find(features, "\n\tFallbackSignalDev = true,", 1, true) ~= nil, "Features.FallbackSignalDev = true (DEV)")
 local checker = SOURCES["server/Services/ContractChecker.luau"] or ""
