@@ -5034,7 +5034,11 @@ StoreHeistService.HeistStores = (function(): any
 	local ok, module = pcall(function(): any
 		return require(script.Parent.Heist.HeistStores) :: any
 	end)
-	return if ok and type(module) == "table" and type(module.Publish) == "function" then module else nil
+	if ok and type(module) == "table" and type(module.Publish) == "function" then
+		module.IsOut = StoreHeistService.IsOut -- 22/12 (HeistFixes2212)
+		return module
+	end
+	return nil
 end)()
 
 -- Cantin 21/12 (NpcCatchRepair) : le coup est donné, il est sorti du magasin et la vitrine de cette casse est refaite.
@@ -5119,7 +5123,7 @@ local function step()
 	StoreHeistService.StealthStep() -- L-616
 	local heistStores = StoreHeistService.HeistStores -- Cantin 11/12
 	if heistStores then
-		pcall(heistStores.Publish, stores, CarryService.GetPayload, StoreHeistService.IsOut)
+		pcall(heistStores.Publish, stores, CarryService.GetPayload)
 	end
 end
 

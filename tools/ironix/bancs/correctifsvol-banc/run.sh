@@ -121,7 +121,7 @@ if [ "${CV_MUTANTS:-1}" = "1" ]; then
 	mutant "B1 (retrait sans attendre l'ouverture)" evenement "$SH" 's/if opening ~= nil then(\r?\n\t\t\treturn Players:GetPlayerByUserId)/if false then$1/'
 	mutant "B1 (plafond d attente retiré)" evenement "$SH" 's/os\.clock\(\) < limit/true/'
 	mutant "B2 (capture pas regardée)" capture "server/Services/UnboxService.luau" 's/player:GetAttribute\("CatchPickUp"\) == true/false/'
-	mutant "B3 (sortie libre pas regardée)" vitrine "server/Services/Heist/HeistStores.luau" 's/not \(outRule and /not (false and /'
+	mutant "B3 (sortie libre pas regardée)" vitrine "server/Services/Heist/HeistStores.luau" 's/not \(isOut ~= nil and /not (false and /'
 	mutant "C3 (portage à moitié inscrit laissé)" evenement "$SH" 's/CarryService\.FailNoDrop\(player, "StartCarryError"\)/local _ = nil/'
 fi
 echo "$LABEL : $total vérification(s), $failed échec(s)"

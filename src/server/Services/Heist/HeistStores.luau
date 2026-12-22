@@ -10,12 +10,13 @@
 -- Interrupteur coupé : attribut retiré, rien d'autre.
 -- Audit 13/12 n° 9 (Features.HeistGreedyFix / …Dev, lu à chaque appel d'Ids, comme otherHeist) : un magasin dont le chrono
 -- est fini (ChronoOver) n'en fait plus partie, même resté ouvert pour un autre joueur dedans. Coupé : comme avant.
--- 22/12 (Features.HeistFixes2212 / …Dev, lu à chaque appel d'Ids) : un magasin dont il est sorti librement (isOut =
--- StoreHeistService.IsOut, StoreReentryFree) n'en fait plus partie, comme otherHeist depuis le 16/12. Coupé : comme avant.
+-- 22/12 (Features.HeistFixes2212 / …Dev, lu à chaque appel d'Ids) : un magasin dont il est sorti librement
+-- (HeistStores.IsOut, StoreReentryFree) n'en fait plus partie, comme otherHeist depuis le 16/12. Coupé : comme avant.
 --
 -- API (serveur) :
---   HeistStores.Ids(player, stores, payload, isOut?) -> { string }   magasins de son braquage en cours (non triés, doublons possibles)
---   HeistStores.Publish(stores, getPayload, isOut?)                  pour chaque joueur présent ; sans yield
+--   HeistStores.Ids(player, stores, payload) -> { string }   magasins de son braquage en cours (non triés, doublons possibles)
+--   HeistStores.Publish(stores, getPayload)                  pour chaque joueur présent ; sans yield
+--   HeistStores.IsOut = (store, player) -> boolean            posé par StoreHeistService ; absent : personne n'est sorti
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,19 +27,19 @@ local LiveFeatures = require(ReplicatedStorage.Shared.LiveFeatures)
 -- Ce qui est lu d'un magasin de StoreHeistService (ChronoOver absent : chrono pas fini).
 export type StoreLike = { Id: string, Open: boolean, Breaker: Player?, Locked: { [Player]: any }, ChronoOver: boolean? }
 
-type IsOut = (store: any, player: Player) -> boolean
-
 local UNKNOWN_STORE = "?" -- même repli qu'otherHeist
 
 local HeistStores = {}
 
-function HeistStores.Ids(player: Player, stores: { [any]: StoreLike }, payload: any, isOut: IsOut?): { string }
+HeistStores.IsOut = nil :: ((store: any, player: Player) -> boolean)?
+
+function HeistStores.Ids(player: Player, stores: { [any]: StoreLike }, payload: any): { string }
 	local ids: { string } = {}
 	local chronoRule = LiveFeatures.On("HeistGreedyFix") -- audit 13/12 n° 9
-	local outRule = isOut ~= nil and LiveFeatures.On("HeistFixes2212") -- 22/12
+	local isOut = if LiveFeatures.On("HeistFixes2212") then HeistStores.IsOut else nil -- 22/12
 	for _, store in stores do
 		if store.Open and store.Breaker == player and not store.Locked[player] and not (chronoRule and store.ChronoOver == true)
-			and not (outRule and (isOut :: IsOut)(store, player))
+			and not (isOut ~= nil and isOut(store, player))
 		then
 			table.insert(ids, store.Id)
 		end
@@ -49,14 +50,14 @@ function HeistStores.Ids(player: Player, stores: { [any]: StoreLike }, payload: 
 	return ids
 end
 
-function HeistStores.Publish(stores: { [any]: StoreLike }, getPayload: (Player) -> any, isOut: IsOut?)
+function HeistStores.Publish(stores: { [any]: StoreLike }, getPayload: (Player) -> any)
 	local on = RefusedHit.on()
 	local name = RefusedHit.HeistStoresAttribute
 	for _, player in Players:GetPlayers() do
 		local value: string? = nil
 		if on then
 			local ok, payload = pcall(getPayload, player)
-			value = RefusedHit.encodeStores(HeistStores.Ids(player, stores, if ok then payload else nil, isOut))
+			value = RefusedHit.encodeStores(HeistStores.Ids(player, stores, if ok then payload else nil))
 		end
 		if player:GetAttribute(name) ~= value then
 			player:SetAttribute(name, value)
