@@ -134,14 +134,16 @@ local function remove(entry: Entry)
 end
 
 local function onWanted(userId: number, name: string, inside: boolean, holding: boolean)
-	local entry = entries[userId]
+	local found: Entry? = entries[userId]
 	if inside then
-		if entry == nil then
+		local current: Entry
+		if found then
+			current = found
+		else
 			counter += 1
-			entry = { UserId = userId, Name = name, Holding = holding, Crossed = false, Order = counter, Visit = 0, Row = nil }
-			entries[userId] = entry
+			current = { UserId = userId, Name = name, Holding = holding, Crossed = false, Order = counter, Visit = 0 } :: Entry
+			entries[userId] = current
 		end
-		local current = entry :: Entry
 		if current.Crossed then
 			current.Crossed = false
 			current.Visit += 1
@@ -151,9 +153,10 @@ local function onWanted(userId: number, name: string, inside: boolean, holding: 
 		refreshScreen()
 		return
 	end
-	if entry == nil or entry.Crossed then
+	if found == nil or found.Crossed then
 		return
 	end
+	local entry: Entry = found
 	entry.Crossed = true
 	entry.Holding = holding
 	paint(entry)
