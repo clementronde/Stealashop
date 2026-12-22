@@ -3268,7 +3268,7 @@ local function offerLockedSkip(player: Player, itemUid: string, remaining: numbe
 		return false
 	end
 	-- Cantin 18/12 (Features.OpenNowPriceSync) : jamais plus cher que l'étiquette ; coupé : LockedSkipTier, comme avant.
-	local tier = Monetization.LockedSkipTierOffered(remaining)
+	local tier = Monetization.LockedSkipTierOffered(remaining, player)
 	if tier == nil then
 		return false
 	end

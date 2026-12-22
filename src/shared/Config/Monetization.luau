@@ -1397,7 +1397,11 @@ end
 -- TEST), Open Now codé (Ready) et un palier créé (Id ≠ 0) au-delà de OpenNow.MinRemaining. Même règle côté client
 -- (invite) et serveur (fenêtre d'achat, MonetizationService), qui seul décide. 07/12 : « achats permis » lu par
 -- PurchasesBlocked() (côté serveur : PurchasesDisabled, comme avant ; côté client : aussi sans l'état du serveur).
-function Monetization.LockedSkipTier(remaining: number): OpenNowTier?
+-- 23/12 (L-821, Features.TutorialNoPaidOffers) : `player` dans son tuto : rien de proposé (le cadeau du tuto attend 3 min au sol).
+function Monetization.LockedSkipTier(remaining: number, player: Instance?): OpenNowTier?
+	if player ~= nil and Monetization.TutorialNoPaidOffers(player) then
+		return nil
+	end
 	if (Features :: any).RobuxShop ~= true or not Monetization.OpenNowOnLocked() or (Monetization.PurchasesBlocked()) then
 		return nil
 	end
@@ -1419,8 +1423,8 @@ end
 -- (OpenNowPriceSyncOn) : le moins cher des paliers de `remaining` et de `remaining - OpenNow.SyncMargin`, pour qu'un client
 -- dont l'heure serveur estimée avance un peu (étiquette déjà passée au palier d'en dessous) ne paie jamais plus que
 -- l'étiquette ; coupé : LockedSkipTier(remaining), comme avant.
-function Monetization.LockedSkipTierOffered(remaining: number): OpenNowTier?
-	local tier = Monetization.LockedSkipTier(remaining)
+function Monetization.LockedSkipTierOffered(remaining: number, player: Instance?): OpenNowTier?
+	local tier = Monetization.LockedSkipTier(remaining, player)
 	if tier == nil or not Monetization.OpenNowPriceSyncOn() then
 		return tier
 	end
