@@ -11,7 +11,7 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 #                          coupé : vu dans sa lampe, il part tout de suite
 #   prisedirect            allumé, ChaseOnStoreExit coupé : il part dès la prise (ChaseOnTake)
 #   zone3                  zone 3 : portée 10 (pas vu à 13 studs, vu à 7 ; faisceau et tache dans les 10 studs)
-# « …coupe » : GuardZoneLight à sa valeur du fichier (PROD : false ; le jeu du banc n'est pas DEV), le code d'avant ; les
+# « …coupe » : GuardZoneLight à false (le jeu du banc n'est pas DEV), le code d'avant ; les
 # autres : allumé dans la copie des sources (prezone.luau). Pas de « SAUTÉ » : sur un arbre d'avant le lot, le banc rougit (U0).
 #   bash run.sh [racine du dépôt] [scénarios…]   VERBOSE=1 : sortie complète
 set -u
