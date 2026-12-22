@@ -111,7 +111,9 @@ function CarryZoomController.Start()
 	do
 		local module = script.Parent:FindFirstChild("CameraWallController")
 		if module and module:IsA("ModuleScript") then
-			local ok, result = pcall(require, module :: any)
+			local ok, result = pcall(function(): any
+				return require(module :: any) :: any
+			end)
 			wall = if ok and type(result) == "table" and type(result.WantedDistance) == "function" then result else nil
 		end
 	end

@@ -270,7 +270,7 @@ end
 
 function HudDevice.Bind(gui: ScreenGui)
 	screens[gui.Name] = gui
-	local ok, err = pcall(apply) -- une erreur ici ne doit jamais empêcher le HUD de se brancher
+	local ok, err = pcall(apply :: any) -- une erreur ici ne doit jamais empêcher le HUD de se brancher
 	if not ok then
 		warn(`[HudDevice] places par appareil non posées : {err}`)
 	end
