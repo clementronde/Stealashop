@@ -27,4 +27,10 @@ done
 perl -0pi -e 's/^(\s)ShopGlassRebuildWithInside = true,/$1ShopGlassRebuildWithInside = false,/m; s/^(\s)ShopGlassRebuildWithInsideDev = true,/$1ShopGlassRebuildWithInsideDev = false,/m' "$T/repo/src/shared/Config/Features.luau"
 grep -qE "^\sShopGlassRebuildWithInside(Dev)? = true," "$T/repo/src/shared/Config/Features.luau" \
 	&& { echo "vitreferme coupe : ShopGlassRebuildWithInside pas coupé : 0 vérification(s), 1 échec(s)"; exit 1; }
+# 22/12 : COUPE_PLUS="X Y" coupe en plus X, XDev, Y, YDev sur la copie (une décision postérieure au banc rejoué).
+for x in ${COUPE_PLUS:-}; do
+	x="$x" perl -0pi -e 's/^(\s)\Q$ENV{x}\E(Dev)? = true,/$1$ENV{x}$2 = false,/mg' "$T/repo/src/shared/Config/Features.luau"
+	[ "$(grep -cE "^\s$x(Dev)? = false," "$T/repo/src/shared/Config/Features.luau")" = 2 ] \
+		|| { echo "vitreferme coupe : $x et ${x}Dev pas coupés : 0 vérification(s), 1 échec(s)"; exit 1; }
+done
 bash "$NOTES/$ENTREE" "$T/repo"

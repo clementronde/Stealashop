@@ -171,6 +171,7 @@ moveTo(eve, S.center)
 advance(0.3)
 check(WindowService.IsBroken(id) and plot:GetAttribute("StealOpen") == true, "porte cassée, boutique ouverte au vol")
 ada:SetAttribute("LockReadyAt", nil)
+moveTo(ada, S.outside) -- LockShopServerRange (audit du 15/12, allumé partout le 17/12) : le verrou se pose devant sa porte
 fireAs(ada, "LockShop")
 flush()
 advance(0.3)

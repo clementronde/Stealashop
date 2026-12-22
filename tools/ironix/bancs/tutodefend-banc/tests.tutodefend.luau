@@ -2,14 +2,15 @@
 -- Banc tutodefend (audit 13/12 n° 7, Features.TutorialDefendAllowed / …Dev) : le propriétaire frappe à la batte une cible encore
 -- dans son tuto quand il se défend (Defend, Intruder) ; Thief, Box, Free : la cible en tuto reste protégée. Harnais du banc a503
 -- (vrai BatService et shared/, bouchons des services voisins). SCENARIO (posé par run.sh) : "on" (…Dev allumé, jeu DEV) ou
--- "off" (…Dev coupé : la batte d'avant, toute cible en tuto refusée).
+-- "off" (X et …Dev coupés : la batte d'avant, toute cible en tuto refusée).
 print("== Banc tutodefend, scénario " .. SCENARIO)
 
 local v = Vector3.new
 if SCENARIO == "off" then
 	local src = SOURCES["shared/Config/Features.luau"]
-	local patched, n = string.gsub(src, "TutorialDefendAllowedDev = true", "TutorialDefendAllowedDev = false")
-	assert(n == 1, "TutorialDefendAllowedDev introuvable dans Features")
+	-- 22/12 : TutorialDefendAllowed vaut true partout depuis l'alignement PROD = DEV (Cantin 17/12, f0cd3ef2) : X et …Dev coupés.
+	local patched, n = string.gsub(src, "(\n%s+TutorialDefendAllowed%w*) = true", "%1 = false")
+	assert(n == 2, "TutorialDefendAllowed et TutorialDefendAllowedDev introuvables dans Features")
 	SOURCES["shared/Config/Features.luau"] = patched
 end
 
