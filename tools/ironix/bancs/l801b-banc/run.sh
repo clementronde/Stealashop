@@ -5,7 +5,7 @@
 if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
 # Banc l801b (13/12, L-801 v4 ; Features.UpgradesBestTag) : UpgradesListController sur le repli gris (BestTag, BestOutline, ComingSoon).
 #   on   allumé : BEST sur une seule ligne par onglet (la moins chère payable), aucune si rien n'est payable ; ComingSoon sous 4 lignes ;
-#   off  coupé : BestTag et ComingSoon jamais montrés.
+#   off  coupé : BestTag jamais montré ; ComingSoon reste (sans interrupteur depuis L-1001, 22/12).
 # (base : copie de run.sh de l801 ; 12/12, L-801, UPG-001 : améliorations en liste ; Features.UpgradesList / UpgradesListDev) : Config/SkillTree,
 # Config/Offline, vrais SkillTreeService, PvPService, WindowService… et le client UpgradesListController (repli gris) sur le
 # faux Roblox d'a32 (a37-banc/autres-bancs/a32-banc), TelemetryService en bouchon.

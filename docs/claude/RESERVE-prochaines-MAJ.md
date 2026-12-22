@@ -62,6 +62,7 @@
 | **Renaissance** : bouton, écran, avertissement, bonus permanent | `Rebirth`, `RebirthBT`, `RebirthKeepAll`, `RebirthCashWarning` : éteint | Cantin 10/12 | Décider ce qu'elle remet à zéro (seul l'argent ? L-545) | T-605, T-635 |
 | **Potions** : au sol, onglet, tuiles PotionLuck et PotionTime | `Potions` : éteint · `WheelNoPotions` : allumé | Cantin 10/12 ; 17/12 : « je pense pas qu'on va remettre des potions » | Rien | L-738 · T-701 |
 | **Cabine d'essayage** et sa tuile | `FittingRoom` : éteint | Cantin 10/12 | Rien de technique | T-686 |
+| **Étiquette « BEST »** de l'écran Upgrades | `UpgradesBestTag` : éteint | Clément 22/12 : « y a pas de best » ; accord de Cantin | Retiré pour de bon : `BestTag` n'est plus au contrat | L-1001 |
 | **« View all tiers »** : tous les paliers de Speed dans la boutique Robux | `TrainingTierPicker` : éteint | Cantin 11/12 : « pas beau » | UI de Clément | L-653 · T-618 |
 | **Cartes à paliers v8.6** | `RobuxTierCardsV86` : éteint | Reste coupé comme le demande Clément (17/12) | Une demande de Clément | L-890 |
 | **Vigiles de nuit** et leurs rondes | `NightGuards`, `NightRoutes` : éteint · `NightTeleportHome` : allumé | Cantin 11/12 : « en attendant de refaire les vigiles de nuit » ; à la place, chacun rentre à sa boutique | Les refaire ; points de ronde de Clément ; éteindre alors le retour à la boutique | L-679 · T-650 |

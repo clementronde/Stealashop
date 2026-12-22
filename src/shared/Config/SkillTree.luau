@@ -201,7 +201,7 @@ local List: { Skill } = {
 		Effects = { 8, 16, 24, 32, 40 },
 		Labels = { [0] = "40 hits", "48 hits", "56 hits", "64 hits", "72 hits", "80 hits" }, -- a431 : unité ajoutée
 		Coded = 5,
-		Icon = "rbxassetid://101463818389249",
+		Icon = "rbxassetid://76731488222083", -- L-1001 : icône de la planche de Clément (22/12)
 	},
 	{
 		-- Effects[n] = réparation de la porte en part de son maximum par seconde (Partie 2 : base 3 %, +1 % par
@@ -219,7 +219,7 @@ local List: { Skill } = {
 		Effects = { 0.04, 0.05, 0.06, 0.07, 0.08 },
 		Labels = { [0] = "3%/s", "4%/s", "5%/s", "6%/s", "7%/s", "8%/s" },
 		Coded = 5,
-		Icon = "rbxassetid://126487278824716",
+		Icon = "rbxassetid://120997592155023", -- L-1001 (Clément, 22/12)
 	},
 	{
 		-- Partie 2 : N1 alerte dès le 1er coup sur la vitrine ; N2 voleur surligné à travers les murs 30 s ;
@@ -298,7 +298,7 @@ local List: { Skill } = {
 		Coded = 2,
 		OpensWhen = { Id = "GlassThickness", Level = 1 },
 		RequiresRebirth = 1, -- V0 (L-173) : les 30 s offertes restent sans renaissance
-		Icon = "rbxassetid://135129985966759",
+		Icon = "rbxassetid://135651071720087", -- L-1001 (Clément, 22/12)
 	},
 	{
 		-- L-163 : « un garde à la porte qui repousse le voleur toutes les X s ». a408 (vague GC6) : Effects[1] = X (s) ;
@@ -530,6 +530,7 @@ if DOOR_BREAKER then
 		Effects = { 1.2, 1.4, 1.6, 1.8, 2 },
 		Labels = { [0] = "1 dmg", "1.2 dmg", "1.4 dmg", "1.6 dmg", "1.8 dmg", "2 dmg" },
 		Coded = 5,
+		Icon = "rbxassetid://113262613203600", -- L-1001 (Clément, 22/12) : sans elle, la ligne gardait le cadenas
 	}
 	table.insert(List, (table.find(List, door) :: number) + 1, breaker)
 	ById.DoorBreaker = breaker

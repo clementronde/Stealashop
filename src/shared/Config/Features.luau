@@ -3401,9 +3401,11 @@ local Features = {
 	-- si rien n'est payable), et ComingSoon (« MORE UPGRADES COMING SOON ») quand l'onglet a moins de 4 lignes. Prix et effets
 	-- des améliorations inchangés. Lu à chaque rafraîchissement (rallumable sans republier). Éteint en PROD (C2) ; false =
 	-- BestTag et ComingSoon restent cachés, comme avant.
-	UpgradesBestTag = true,
+	-- L-1001 (Clément, 22/12 : « y a pas de best ») : éteint des deux côtés, Clément a retiré BestTag de son écran.
+	-- ComingSoon ne dépend plus de cet interrupteur : il reste montré sous 4 lignes.
+	UpgradesBestTag = false,
 	-- L-801 v4 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	UpgradesBestTagDev = true,
+	UpgradesBestTagDev = false,
 	-- L-884 (décision de Clément 13/12 soir : « FAVORITE et JOIN : uniquement les fenêtres natives de Roblox ») : FavoritePopup est
 	-- abandonnée ; RewardsController ne l'ouvre plus (erreur ou réponse Failed de la fenêtre de favori de Roblox : l'étape est
 	-- faite tout de suite, comme sans fenêtre posée). LikePopup inchangée. Lu au branchement de la page. Éteint en PROD (C2) ;
@@ -5189,6 +5191,12 @@ local Features = {
 	-- serveur à chaque don. false = le message, comme avant. Écran d'achat : DEV seul jusqu'au test joué (Cantin, 22/12).
 	PurchasedCard = false,
 	PurchasedCardDev = true,
+	-- L-1001 (accord de Cantin, 22/12) : l'écran Upgrades (UI_Upgrades) suit la planche de Clément : noms en capitales
+	-- (« DOOR HP », « LOCK TIME »), prix sans « $ », textes courts de Luck Pick, lignes d'ATTACK et de MONEY à la couleur
+	-- de ses lignes d'exemple (UpgradesListController, lu à chaque construction des lignes et à chaque rafraîchissement).
+	-- Cet écran seulement ; prix, effets et achats inchangés. false = comme avant, exactement.
+	UpgradesBoardLook = true,
+	UpgradesBoardLookDev = true,
 }
 
 export type Features = typeof(Features)
