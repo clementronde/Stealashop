@@ -1747,7 +1747,7 @@ function UnboxService.PlaceLocked(player: Player, itemUid: string): boolean
 	if not ok or floor == nil then
 		return false
 	end
-	entry.Spot = spotFrom(session.plot, floor :: Vector3)
+	entry.Spot = spotFrom(session.plot, (floor :: any) :: Vector3)
 	showItem(player, session, itemUid, entry)
 	refreshInventory(player)
 	log(`{player.Name} : objet {entry.Id} posé tout seul au sol ({itemUid})`)
