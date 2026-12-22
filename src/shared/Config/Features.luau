@@ -5277,6 +5277,14 @@ local Features = {
 	-- false = l'écran de chargement d'aujourd'hui, à l'identique, et aucun champ de profil écrit.
 	LoadingBreak = false,
 	LoadingBreakDev = true,
+	-- 22/12 (lot correctifs-vol, corrections de bugs) : quatre défauts du trajet d'un objet volé. Rayon d'événement (camion,
+	-- fourgon, Fortune Tower) : à son heure, une ouverture commencée va au bout et l'objet se prend, plus d'ouverture neuve
+	-- (StoreHeistService._EndEventStore). Capture : l'objet repris par le vigile ne se range plus chez le joueur projeté en
+	-- zone safe (UnboxService). Magasin quitté librement (StoreReentryFree) : plus de coups muets sur la vitrine suivante
+	-- (Heist/HeistStores). Portage planté à mi-chemin : un seul exemplaire (StoreHeistService.UndoCarry). Lu à chaque appel.
+	-- false = comme avant, exactement.
+	HeistFixes2212 = true,
+	HeistFixes2212Dev = true,
 }
 
 export type Features = typeof(Features)

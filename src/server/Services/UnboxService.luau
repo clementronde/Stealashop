@@ -1443,10 +1443,23 @@ local function stow(player: Player)
 	end
 end
 
+-- 22/12 (Features.HeistFixes2212 / …Dev, lu à chaque pas) : l'objet de `player` est repris par le vigile (attribut
+-- CatchPickUp, server/Services/Guard/CatchPickUp) : encore porté 2,2 s au plus, mais perdu ; il ne se range pas, même si la
+-- projection finit en zone safe. Coupé ou Shared/LiveFeatures absent (faux arbre d'un banc) : comme avant.
+UnboxService._LostToGuard = function(player: Player): boolean
+	if player:GetAttribute("CatchPickUp") == true then
+		local ok, on = pcall(function(): any
+			return (require(Shared.LiveFeatures) :: any).On("HeistFixes2212")
+		end)
+		return ok and on == true
+	end
+	return false
+end
+
 -- Porteurs entrés dans la zone safe : leur objet (NPCItem) va dans l'inventaire, sous antivol.
 local function stowArrivals()
 	for _, player in Players:GetPlayers() do
-		if CarryService.IsCarrying(player) then
+		if CarryService.IsCarrying(player) and not UnboxService._LostToGuard(player) then
 			local root = rootOf(player)
 			if root and isInSafeZone(root.Position) then
 				local ok, err = pcall(stow :: any, player) -- :: any : idem
