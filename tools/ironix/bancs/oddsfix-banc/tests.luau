@@ -209,10 +209,21 @@ local CRATE = {
 	Exclusive_NeonJukebox = "4.00%",
 	Exclusive_GoldenPlanet = "1.00%",
 }
+local CELLS = 6
+if sharedModule("Config/Features").ExclusiveCrateFive == true then -- L-985 (Cantin 22/12) : 5 objets, sans la fusée
+	CELLS = 5
+	CRATE = {
+		Exclusive_DiscoBall = "60.00%",
+		Exclusive_GoldenGramophone = "25.00%",
+		Exclusive_CrystalSkull = "10.00%",
+		Exclusive_NeonJukebox = "4.00%",
+		Exclusive_GoldenPlanet = "1.00%",
+	}
+end
 local itemRows, itemCount = shownRows("Items")
 local rarityRows, rarityCount = shownRows("Rarities")
 if FIX then
-	check(itemCount == 6, `caisse : exactement 6 lignes d'objet montrées ({itemCount})`)
+	check(itemCount == CELLS, `caisse : exactement {CELLS} lignes d'objet montrées ({itemCount})`)
 	local good = 0
 	for id, text in CRATE do
 		local row = itemRows["Item_" .. id]
@@ -225,7 +236,7 @@ if FIX then
 			check(false, `caisse : {id} = {text}, nom {def and def.DisplayName} (lu : {now and now.Text}, {name and name.Text})`)
 		end
 	end
-	check(good == 6, `caisse : les 6 objets de Monetization.Crate.Items, chances 30, 30, 25, 10, 4, 1 % ({good}/6)`)
+	check(good == CELLS, `caisse : les {CELLS} objets de Monetization.Crate.Items aux chances attendues ({good}/{CELLS})`)
 	check(rarityCount == 0 and el("Root.Rarities").Visible == false, `caisse : aucune ligne de rareté montrée ({rarityCount})`)
 	check(previewsLeft() == 0, `caisse : aucune ligne d'exemple Preview_* restante ({previewsLeft()})`)
 	local texts = visibleTexts()
@@ -388,7 +399,7 @@ if FIX then
 	-- Caisse : lignes d'objet sans pastille, rien ne casse.
 	openFor("Crate")
 	local _, nItems = shownRows("Items")
-	check(nItems == 6, `pastilles : la caisse montre toujours ses 6 objets, sans pastille ({nItems})`)
+	check(nItems == CELLS, `pastilles : la caisse montre toujours ses {CELLS} objets, sans pastille ({nItems})`)
 end
 
 ---------------------------------------------------------------- D zone 6 (le plus de colis et de raretés)

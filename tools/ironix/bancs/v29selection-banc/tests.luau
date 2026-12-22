@@ -551,6 +551,11 @@ local crateConfig = Monetization.Crate
 check(crateConfig.Reveal.ShopId == "ExclusiveCrate", "Config/Monetization.Crate.Reveal.ShopId = « ExclusiveCrate » (caisse, colis offerts et roue)")
 -- Cotes « 1 IN N » des cases, calculées à la main (30, 30, 25, 10, 4, 1 %) : 3, 3, 4, 10, 25, 100.
 local expected = { Exclusive_DiscoBall = 3, Exclusive_GoldenGramophone = 3, Exclusive_GoldenRocket = 4, Exclusive_CrystalSkull = 10, Exclusive_NeonJukebox = 25, Exclusive_GoldenPlanet = 100 }
+local crateCells = 6
+if sharedModule("Config/Features").ExclusiveCrateFive == true then -- L-985 (Cantin 22/12) : 60, 25, 10, 4, 1 % ; 100 / 60 = 1,67 → 2
+	expected = { Exclusive_DiscoBall = 2, Exclusive_GoldenGramophone = 4, Exclusive_CrystalSkull = 10, Exclusive_NeonJukebox = 25, Exclusive_GoldenPlanet = 100 }
+	crateCells = 5
+end
 for id, odds in expected do
 	local options, why = optionsFor(10, {
 		ItemId = id,
@@ -559,7 +564,7 @@ for id, odds in expected do
 	})
 	if ALL then
 		local index = if options then options.result.Index else {}
-		local ordered = #index == 6
+		local ordered = #index == crateCells
 		for i = 2, #index do
 			ordered = ordered and index[i - 1].Odds <= index[i].Odds
 		end
@@ -569,7 +574,7 @@ for id, odds in expected do
 				mine = e.Odds
 			end
 		end
-		check(options ~= nil and ordered and mine == odds, `{id} : film V29 avec l'Index des 6 objets de la caisse, cote 1 IN {odds} (lu {tostring(mine)}, {tostring(why)})`)
+		check(options ~= nil and ordered and mine == odds, `{id} : film V29 avec l'Index des {crateCells} objets de la caisse, cote 1 IN {odds} (lu {tostring(mine)}, {tostring(why)})`)
 	else
 		check(options == nil and why == "objet hors tirage", `coupé : {id} hors du film V29, comme avant ({tostring(why)})`)
 	end
