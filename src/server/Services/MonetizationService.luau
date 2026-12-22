@@ -330,6 +330,7 @@ type State = {
 	starterReturning: boolean?, -- 22/12 : tuto déjà fini au premier relevé de la séance
 	trial: { [string]: TrialEntry }?, -- 22/12 : [clé] : effet donné sans achat prouvé (Trials)
 	trialAt: number?, -- 22/12 : os.clock() de la prochaine relecture des essais
+	trialBusy: boolean?, -- 22/12 : relecture en cours
 	starterAutoDone: boolean?, -- L-467 : plus rien à prévoir dans cette séance (ouvert, déjà montré, offre finie)
 	pendingAt: number?, -- 29/11 : os.clock() du prochain essai des dons à refaire (PendingGrants) ; nil avant le profil
 	pendingLoad: boolean?, -- 29/11 : true jusqu'au 1er essai après le chargement du profil
@@ -811,19 +812,14 @@ local function checkPasses(player: Player)
 			end
 			if ok then
 				table.remove(pending, index)
-				if owns == true and not MonetizationService.IsGranted(player, pass.Key) then -- 22/12 : acheté, ou en essai ?
-					local kind = MonetizationService.Trials.read(player, pass)
-					local current = states[player]
-					if current == nil or player.Parent ~= Players then
-						return
-					end
-					if kind ~= "Owned" and not current.bought[pass.Key] then
-						MonetizationService.Trials.note(current, pass.Key, kind == "Trial", false)
-					end
+				local current = states[player]
+				if owns == true and current ~= nil and not current.bought[pass.Key] and MonetizationService.Audit.on("PassTrials") and not MonetizationService.IsGranted(player, pass.Key) then
+					MonetizationService.Trials.note(current, pass.Key, false, false) -- 22/12 : acheté ou en essai ? l'effet d'abord, relu juste après
 				end
 				setOwned(player, pass, owns == true or MonetizationService.IsGranted(player, pass.Key), "réponse de Roblox à l'arrivée")
 			end
 		end
+		task.spawn(MonetizationService.Trials.recheck, player)
 		if #pending > 0 then
 			if attempt == check.Attempts then
 				local names: { string } = {}
@@ -3845,9 +3841,10 @@ end
 -- 22/12 : relit ce qui n'est pas prouvé acheté (Trials.Recheck). Réglé entre-temps (achat) : pas repris. Yield.
 function MonetizationService.Trials.recheck(player: Player)
 	local state = states[player]
-	if state == nil or state.trial == nil or not MonetizationService.Audit.on("PassTrials") then
+	if state == nil or state.trial == nil or state.trialBusy or not MonetizationService.Audit.on("PassTrials") then
 		return
 	end
+	state.trialBusy = true
 	local keys: { string } = {}
 	for key in state.trial :: { [string]: TrialEntry } do
 		table.insert(keys, key)
@@ -3883,6 +3880,7 @@ function MonetizationService.Trials.recheck(player: Player)
 			setOwned(player, pass, false, "essai gratuit fini")
 		end
 	end
+	state.trialBusy = nil
 end
 
 -- Pour FunnelService : la fin d'achat de ce gamepass est-elle un achat prouvé ? (un essai commencé n'en est pas un) Yield.
@@ -3992,14 +3990,17 @@ local function verifyPurchase(player: Player, pass: Pass)
 		local retryFalse = ok and owns ~= true and fix ~= nil and fix.On()
 		if ok and not retryFalse then
 			if owns == true then
-				local kind = MonetizationService.Trials.read(player, pass) -- 22/12
+				if MonetizationService.Audit.on("PassTrials") then -- 22/12 : l'effet d'abord, puis acheté ou en essai ?
+					MonetizationService.Trials.start(player, pass, false)
+				end
+				local kind = MonetizationService.Trials.read(player, pass)
 				if player.Parent ~= Players then
 					break
 				end
 				if kind == "Owned" then
 					MonetizationService.Trials.bought(player, pass, "acheté, confirmé par Roblox")
-				else
-					MonetizationService.Trials.start(player, pass, kind == "Trial")
+				elseif kind == "Trial" then
+					MonetizationService.Trials.start(player, pass, true)
 				end
 			else
 				warn(`[MonetizationService] {player.Name} : fin d'achat du gamepass {pass.Key} sans possession confirmée par Roblox : rien donné`)

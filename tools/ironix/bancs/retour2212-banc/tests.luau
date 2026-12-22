@@ -257,7 +257,9 @@ if SCENARIO == "panne" then
 	TRIAL[5101] = { [CASH.Id] = true }
 	OWNERSHIP_FAILS = 1e9
 	finishPassPurchase(p, CASH.Id, true)
-	advance(15)
+	advance(1)
+	check(MonetizationService.GetIncomeMultiplier(p) == 2, "l'effet tout de suite, sans attendre les 3 essais de lecture")
+	advance(14)
 	local function clean(when)
 		check(MonetizationService.GetIncomeMultiplier(p) == 2 and p:GetAttribute("PassDoubleCash") == true, when .. " : effet donné")
 		check(dataOf(p).Monetization.Passes.DoubleCash == nil and #WEEKLY == 0, when .. " : ni cache ni classement")
@@ -294,8 +296,11 @@ if SCENARIO == "panne" then
 	old.Monetization.Passes.DoubleSpeed = true
 	MARKET.owns[5103] = { [SPEED.Id] = true }
 	OWNERSHIP_FAILS = 1e9
+	MARKET.owns[5103][CASH.Id] = true -- jamais vu possédé avant (autre jeu de sauvegarde, achat hors du jeu)
 	local r = join("Ancien", old, 5103)
-	advance(200)
+	advance(3)
+	check(MonetizationService.GetIncomeMultiplier(r) == 2 and dataOf(r).Monetization.Passes.DoubleCash == nil, "gamepass jamais vu : effet dès l'arrivée, pas encore gardé")
+	advance(197)
 	check(r:GetAttribute("PassDoubleSpeed") == true and dataOf(r).Monetization.Passes.DoubleSpeed == true, "effet et cache d'avant gardés")
 	check(MonetizationService.Gift.coveredBy(r, "DoubleSpeed") == "DoubleSpeed" and r:GetAttribute("PassTrialDoubleSpeed") == nil, "toujours à lui : pas de cadeau, « Owned » dans la boutique")
 	OWNERSHIP_FAILS, OWNERSHIP_EMPTY = 0, true
