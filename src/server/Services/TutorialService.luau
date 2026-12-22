@@ -285,6 +285,17 @@
 --   TutorialService.IsActive(player) -> boolean  tuto en cours (résultats garantis possibles)
 --   TutorialService.Reset(player) -> boolean     STUDIO SEULEMENT, voir le crochet de test
 --   TutorialService.OnStepChanged(player, step, outcome)  L-811 : point d'accroche des changements d'étape (voir plus bas)
+--
+-- Lot dix-minutes (22/12 ; table Late plus bas, valeurs : Config/Tutorial.Fixes et After) :
+--   - Features.TutoFixes2212 : alerte avant la nuit, la consigne normale reste jusqu'à NightSoon s de la nuit, puis Night (couloir,
+--     sans objet ni ouverture à lui) ou NightTrain (zone safe) jusqu'à l'aube ; un magasin sans colis, ouverture ni objet pour
+--     lui n'est jamais visé (tous vides : le tapis, et StoreHeistService.RefillStore si elle existe) ; second vol SecondSteal s ;
+--   - Features.TutoAfterGuide : le guide d'après, par attributs du Player (After.KeyAttribute, TargetAttribute,
+--     TellAttribute), TutorialStep restant à 0 : objet offert déverrouillé (à reprendre, à poser, à exposer ; aussi pendant le
+--     second vol quand il est en zone safe), deux messages dits une fois, puis le tapis et l'arche de GoalZone. Réservé aux
+--     profils qui finissent le tuto par le jeu avec l'interrupteur allumé (Gifts.AfterGuide), repris à la reconnexion, fini à la
+--     zone GoalZone atteinte ou après GiveUp s de consigne ;
+--   - Features.TutoGiftMeasures : l'objet offert repris (GiftTaken) puis exposé (GiftDisplayed), une fois par profil (Gifts.GiftWatch).
 
 local AnalyticsService = game:GetService("AnalyticsService")
 local CollectionService = game:GetService("CollectionService")
@@ -849,6 +860,10 @@ local function windowDistance(store: Model, position: Vector3): number?
 	return ((cframe:PointToWorldSpace(clamped)) - position).Magnitude
 end
 
+-- Lot dix-minutes (22/12, voir l'en-tête) : fonctions et états du lot en une table (limite des 200 variables locales du module),
+-- remplie avant finish ; lue à l'appel seulement.
+local Late: any = {}
+
 -- Un magasin de la zone du tuto ouvert (chrono de 10 s) dont la vitrine est à StoreNearRadius studs
 -- au plus de `position` : son StoreId, le plus proche.
 local function openStoreNear(position: Vector3?, player: Player): string?
@@ -860,7 +875,7 @@ local function openStoreNear(position: Vector3?, player: Player): string?
 	local skipClosed = auditOn("TutorialStoreClosedSkip") or v4() -- tuto v4 : jamais une entrée fermée pour lui (décision 7)
 	for _, store in tutorialStores() do
 		local id = StoreHeistService.GetStoreId(store)
-		if id and StoreHeistService.IsOpen(id) then
+		if id and StoreHeistService.IsOpen(id) and Late.stocked(store, player) then
 			-- Audit 13/12 (T5) : magasin ouvert par un autre, chrono fini (HeistEndsAt passé), où ce joueur ne peut plus
 			-- entrer (StoreNoLateEntry) et où il n'est pas (StealthStore) : pas une cible pour « Sneak into the store! ».
 			if skipClosed and StoreHeistService.NoLateEntry() then
@@ -1562,7 +1577,7 @@ end
 -- Décision 7 : magasin attaquable par lui : ouvert et où il peut entrer, sinon vitrine intacte.
 local function attackable(store: Model, player: Player): boolean
 	local id = StoreHeistService.GetStoreId(store)
-	if id == nil then
+	if id == nil or not Late.stocked(store, player) then
 		return false
 	end
 	if StoreHeistService.IsOpen(id) then
@@ -1697,6 +1712,308 @@ local function nothingLeft(player: Player, data: Data): boolean
 	return npcPayload(player) == nil
 end
 
+-- Lot dix-minutes (22/12, voir l'en-tête) ----------------------------------------------------------------------------------
+
+function Late.fixes(): boolean
+	return auditOn("TutoFixes2212")
+end
+
+function Late.after(): boolean
+	return v5() and auditOn("TutoAfterGuide")
+end
+
+-- Ce magasin a de quoi être volé par lui : un colis fermé (posé, ou qui vole vers son rayon), son colis qui s'ouvre, ou un objet
+-- sorti qui n'est pas réservé à un autre. Corrections coupées : toujours vrai, comme avant.
+function Late.stocked(store: Model, player: Player): boolean
+	if not Late.fixes() then
+		return true
+	end
+	for _, box in CollectionService:GetTagged(SHELF_BOX_TAG) do
+		if box:IsDescendantOf(store) then
+			local state = box:GetAttribute(ShelfOpenState.StateAttribute)
+			if state == nil or (state == "Opening" and box:GetAttribute(ShelfOpenState.ByAttribute) == player.UserId) then
+				return true
+			end
+		end
+	end
+	for _, item in CollectionService:GetTagged(ShelfOpenState.ItemTag) do
+		if item:IsDescendantOf(store) then
+			local reservedUntil = item:GetAttribute(ShelfOpenState.ReservedUntilAttribute)
+			if item:GetAttribute(ShelfOpenState.ReservedByAttribute) == player.UserId or type(reservedUntil) ~= "number" or serverNow() >= reservedUntil then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- Étape 3 : le magasin de son braquage est vide pour lui depuis EmptyConfirm s (entre deux états d'un colis, un contrôle peut
+-- tomber sur rien).
+Late.emptySince = setmetatable({}, { __mode = "k" }) :: any
+function Late.emptied(session: Session, id: string): boolean
+	local store = StoreHeistService.GetStoreModel(id)
+	if store == nil or Late.stocked(store, session.player) then
+		Late.emptySince[session] = nil
+		return false
+	end
+	local since = Late.emptySince[session] or os.clock()
+	Late.emptySince[session] = since
+	return os.clock() - since >= Tutorial.Fixes.EmptyConfirm
+end
+
+-- Aucun magasin attaquable : WaitWindow (la vitrine revient en quelques secondes), ou, tous vides (les rayons ne se remplissent
+-- qu'à la nuit), le tapis. RefillStore(id) : proposée au chef pour StoreHeistService, facultative.
+Late.refillAt = 0
+function Late.noStore(player: Player): (string?, Vector3?)
+	for _, store in tutorialStores() do
+		if Late.stocked(store, player) then
+			return "WaitWindow", nil
+		end
+	end
+	local store = defaultStore()
+	local refill = (StoreHeistService :: any).RefillStore
+	if store and type(refill) == "function" and os.clock() >= Late.refillAt then
+		Late.refillAt = os.clock() + Tutorial.Fixes.RefillRetry
+		pcall(refill, StoreHeistService.GetStoreId(store))
+	end
+	return "NightTrain", machinePoint(player, TREADMILL_TAG)
+end
+
+-- La nuit est là, ou à NightSoon s au plus.
+function Late.nightSoon(): boolean
+	local phase = NightCycleService.GetPhase()
+	if phase ~= "Warning" then
+		return phase == "Night"
+	end
+	local ok, endsAt = pcall((NightCycleService :: any).GetPhaseEndsAt)
+	return ok and type(endsAt) == "number" and endsAt - serverNow() <= Tutorial.Fixes.NightSoon
+end
+
+-- Indice de nuit du tuto avec les corrections (nil : la consigne normale). `thief` : la consigne en cours vise le couloir.
+function Late.night(session: Session, position: Vector3?, thief: boolean): (string?, Vector3?)
+	local player = session.player
+	if not Late.nightSoon() or npcPayload(player) ~= nil then
+		return nil, nil -- objet sur la tête : RUN TO YOUR SHOP! le dit déjà
+	end
+	if position and NightCycleService.IsInCorridor(position) then
+		local id = session.storeId
+		local store = if id then StoreHeistService.GetStoreModel(id) else nil
+		if store then
+			local _, _, pending = shelfState(store, player, position)
+			if pending then
+				return nil, nil -- son colis s'ouvre, ou son objet l'attend
+			end
+		end
+		return "Night", positionOf(plotPart(player, SPAWN_POINT)) or positionOf(PlotService.GetPlot(player))
+	end
+	if thief and (v7() or NightCycleService.GetPhase() == "Night") then
+		return "NightClosed", nil -- v7Night en fait le tapis
+	end
+	return nil, nil
+end
+
+-- Le second vol se termine : SecondSteal s, sauf objet sur la tête, dans le couloir (il casse ou il y va : jamais lâché en pleine
+-- rue), dans un magasin, ou objet offert à reprendre (SecondStealMax).
+function Late.secondOver(session: Session, busyWithGift: boolean, position: Vector3?): boolean
+	if not Late.fixes() then
+		return os.clock() >= session.secondUntil
+	end
+	local since = os.clock() - session.outroStart
+	local player = session.player
+	local street = position ~= nil and NightCycleService.IsInCorridor(position)
+	local busy = busyWithGift or street or npcPayload(player) ~= nil or type(player:GetAttribute("StealthStore")) == "string"
+	return since >= (if busy then Tutorial.Fixes.SecondStealMax else Tutorial.Fixes.SecondSteal)
+end
+
+local function giftMarks(data: Data): { [string]: boolean }
+	local gifts = data.Tutorial.Gifts
+	if type(gifts) ~= "table" then
+		gifts = {}
+		data.Tutorial.Gifts = gifts
+	end
+	return gifts :: { [string]: boolean }
+end
+
+-- L'objet offert dans le profil : "None" (pas donné, vendu ou volé), "Locked", "Floor" (déverrouillé, au sol), "Bag" (déverrouillé,
+-- jamais posé), "Free" (repris), "Displayed", "Vault".
+function Late.giftState(data: Data): (string, string?)
+	for uid, entry in data.Items do
+		local item = entry :: any
+		if type(item) == "table" and item.Id == Tutorial.V5.Gift.ItemId then
+			for _, placed in data.Display do
+				if placed == uid then
+					return "Displayed", uid
+				end
+			end
+			for _, placed in data.Vault do
+				if placed == uid then
+					return "Vault", uid
+				end
+			end
+			if not isAntiTheft(item) then
+				return "Free", uid
+			elseif type(item.UnlockAt) == "number" and serverNow() < item.UnlockAt then
+				return "Locked", uid
+			end
+			return if item.Spot ~= nil then "Floor" else "Bag", uid
+		end
+	end
+	return "None", nil
+end
+
+-- Consigne de l'objet offert déverrouillé : (clé de After.Texts, point), nil sans rien à faire.
+function Late.giftGuide(player: Player, data: Data): (string?, Vector3?)
+	local state, uid = Late.giftState(data)
+	if state == "Floor" and uid then
+		local at = floorItemTarget(player, uid)
+		if at == nil then
+			return nil, nil -- pas affiché, ou un voleur l'a en main
+		end
+		return if player:GetAttribute(MACHINE_ATTRIBUTE) ~= nil then "TakeGiftJump" else "TakeGift", at
+	elseif state == "Bag" then
+		return "PlaceGift", shopTarget(player)
+	elseif state == "Free" then
+		local count = unlockedCount(Balance.Display.StartSlots, data.Upgrades.DisplaySlots, Balance.Display.MaxSlots)
+		for index = 1, count do
+			if data.Display[tostring(index)] == nil then
+				return "DisplayGift", freeSlotTarget(player, data)
+			end
+		end
+	end
+	return nil, nil -- plus de présentoir libre : à lui de choisir ce qu'il retire
+end
+
+-- Occupé par un vol : objet porté (le sien ou celui d'un joueur), ou dans un magasin.
+function Late.busy(player: Player): boolean
+	return npcPayload(player) ~= nil or player:GetAttribute("Carrying") ~= nil or type(player:GetAttribute("StealthStore")) == "string"
+end
+
+-- Guide d'après en cours, par joueur : secondes de consigne déjà montrées, heure de l'envoi des deux messages.
+Late.guides = {} :: { [Player]: { shown: number, tellAt: number? } }
+
+-- Attributs du Player, écrits seulement quand ils changent (le point : à plus d'un demi-stud).
+function Late.post(player: Player, key: string?, target: Vector3?)
+	local after = Tutorial.After
+	if player:GetAttribute(after.KeyAttribute) ~= key then
+		player:SetAttribute(after.KeyAttribute, key)
+	end
+	local last = player:GetAttribute(after.TargetAttribute)
+	if (last == nil) ~= (target == nil) or (last ~= nil and target ~= nil and ((last :: any) - target).Magnitude > 0.5) then
+		player:SetAttribute(after.TargetAttribute, target)
+	end
+end
+
+function Late.clear(player: Player)
+	Late.guides[player] = nil
+	Late.post(player, nil, nil)
+	if player:GetAttribute(Tutorial.After.TellAttribute) ~= nil then
+		player:SetAttribute(Tutorial.After.TellAttribute, nil)
+	end
+end
+
+-- La zone GoalZone a été atteinte, dans une partie d'avant ou maintenant.
+function Late.zoneReached(data: Data, position: Vector3?): boolean
+	local reached = (data :: any).ZonesReached
+	if type(reached) == "table" and reached[tostring(Tutorial.GoalZone)] ~= nil then
+		return true
+	end
+	return position ~= nil and pastGate(position, Tutorial.GoalZone)
+end
+
+-- Vers la zone GoalZone : le tapis jusqu'à la Speed demandée (dessus : le panneau « SPEED REQUIRED » suffit), puis l'arche ; la nuit,
+-- ou juste avant, en zone safe : le tapis jusqu'à l'aube.
+function Late.zoneGuide(player: Player, position: Vector3): (string?, Vector3?)
+	local onTreadmill = player:GetAttribute(MACHINE_ATTRIBUTE) ~= nil
+	local corridor = NightCycleService.IsInCorridor(position)
+	local speed = player:GetAttribute("ShownSpeed")
+	local zone = Zones[Tutorial.GoalZone]
+	local ready = type(speed) == "number" and zone ~= nil and speed >= zone.SpeedRequired
+	local night = Late.nightSoon()
+	if ready and not night then
+		return if onTreadmill then "GoZoneJump" else "GoZone", positionOf(taggedInMap(GATE_TAG, Tutorial.GoalZone))
+	end
+	local treadmill = machinePoint(player, TREADMILL_TAG)
+	if onTreadmill or corridor or treadmill == nil then
+		return nil, nil -- déjà dessus, ou dans la rue pour autre chose
+	end
+	return if ready then "NightTrain" else "Train", treadmill
+end
+
+-- Un contrôle du guide d'après (tick) ; `dt` : secondes depuis le précédent.
+function Late.step(player: Player, dt: number)
+	local guide = Late.guides[player]
+	local data = DataService.Get(player)
+	if guide == nil or data == nil or sessions[player] ~= nil then
+		return
+	end
+	local marks: any = giftMarks(data)
+	if not Late.after() or not marks.AfterGuide then
+		Late.clear(player)
+		return
+	end
+	local root = rootOf(player)
+	local position = if root then root.Position else nil
+	local reached = Late.zoneReached(data, position)
+	local gift = Late.giftState(data)
+	local settled = gift == "Displayed" or gift == "Vault" or (gift == "None" and not gifted(data, GIFT_END_PENDING))
+	if settled and guide.tellAt == nil and not marks.AfterTold and next(data.Display) ~= nil then
+		guide.tellAt = os.clock()
+		player:SetAttribute(Tutorial.After.TellAttribute, true)
+	end
+	if guide.tellAt and os.clock() - guide.tellAt >= Tutorial.After.TellMark then
+		marks.AfterTold = true
+	end
+	if (settled and reached and marks.AfterTold) or guide.shown >= Tutorial.After.GiveUp then
+		marks.AfterGuide = nil
+		Late.clear(player)
+		log(`{player.Name} : guide d'après fini ({if reached then "zone atteinte" else "abandonné"})`)
+		return
+	end
+	local key: string?, target: Vector3? = nil, nil
+	if position and not Late.busy(player) then
+		key, target = Late.giftGuide(player, data)
+		if key == nil and not reached then
+			key, target = Late.zoneGuide(player, position)
+		end
+	end
+	if key ~= nil then
+		guide.shown += dt
+	end
+	Late.post(player, key, target)
+end
+
+-- Début du guide d'après : fin du tuto, ou retour d'un joueur qui l'avait en cours.
+function Late.begin(player: Player, data: Data)
+	if Late.after() and giftMarks(data).AfterGuide then
+		Late.guides[player] = { shown = 0, tellAt = nil }
+		Late.step(player, 0)
+	end
+end
+
+-- Mesures de l'objet offert (Features.TutoGiftMeasures), tant que Gifts.GiftWatch est posé.
+Late.watched = {} :: { [Player]: boolean }
+function Late.measure(player: Player)
+	local data = DataService.Get(player)
+	if data == nil or not auditOn("TutoGiftMeasures") then
+		return
+	end
+	local marks: any = giftMarks(data)
+	local state = if marks.GiftWatch then Late.giftState(data) else "None"
+	if (state == "Free" or state == "Displayed" or state == "Vault") and not marks.GiftTaken then
+		marks.GiftTaken = true
+		tAction(player, "GiftTaken")
+		Late.giftFunnel(player, "Taken")
+	end
+	if state == "Displayed" then
+		tAction(player, "GiftDisplayed")
+		Late.giftFunnel(player, "Displayed")
+	end
+	if state == "Displayed" or state == "None" then
+		marks.GiftWatch = nil -- exposé, ou plus là (vendu, volé)
+		Late.watched[player] = nil
+	end
+end
+
 -- Fin du tuto (fini, passé) : plus rien pour ce joueur, tout est caché chez lui.
 local function finish(session: Session, data: Data?, why: string)
 	local player = session.player
@@ -1724,6 +2041,10 @@ local function finish(session: Session, data: Data?, why: string)
 		milestone(session, "End", hitSummary(session))
 	end
 	Net.Server.TutorialStep:Fire(player, 0)
+	local profile = DataService.Get(player)
+	if profile then
+		Late.begin(player, profile)
+	end
 	log(`{player.Name} : tuto terminé à l'étape {session.step} ({why})`)
 	pcall(TutorialService.OnStepChanged, player, 0, if TutorialService._Skipping then "Skip" else "End") -- L-811
 end
@@ -1767,6 +2088,9 @@ local function endByGame(session: Session, data: Data, why: string)
 		if not (Tutorial.V5.Gift.Early and gifted(data, GIFT_END)) then -- L-977 : déjà donné au premier encaissement
 			marks[GIFT_END_PENDING] = true
 		end
+		if Late.after() then
+			marks.AfterGuide = true -- noté tout de suite : un départ pendant le second vol le retrouve à la reprise
+		end
 		log(`{session.player.Name} : fin du tuto à l'étape {session.step} ({why}), second vol guidé (tuto v5)`)
 		-- L-934 (7) : tuto v7, plus de BREAK WINDOWS FASTER (3 s sans action) : le second vol dès le contrôle suivant
 		-- (Tutorial.Tick s au plus, evaluateSecond).
@@ -1793,6 +2117,7 @@ local function giftFunnel(player: Player, stepKey: string)
 		pcall(funnels.StepOnce, player, "TutoGift", stepKey)
 	end
 end
+Late.giftFunnel = giftFunnel
 
 -- Étape Unlocked : le joueur est en jeu à l'heure du déverrouillage de l'objet offert (UnlockAt), ou revient après.
 -- shortcut: un « Open now » acheté avance UnlockAt sans avancer cette attente ; relire l'objet si la mesure doit le suivre.
@@ -1882,6 +2207,10 @@ local function giveEndGift(player: Player, data: Data): boolean
 	pcall(UnboxService.Refresh, player)
 	log(`{player.Name} : objet offert de fin {def.Id} ({uid}), déverrouillé dans {spec.LockSeconds} s`)
 	giftFunnel(player, "Given")
+	if auditOn("TutoGiftMeasures") then
+		marks.GiftWatch = true
+		Late.watched[player] = true
+	end
 	watchGiftUnlock(player, data)
 	if spec.Early then
 		task.delay(0, placeEndGift, player, uid)
@@ -1916,7 +2245,12 @@ local function secondGuidance(session: Session, position: Vector3?): (string?, V
 		return "BreakFaster", nil
 	end
 	local phase = NightCycleService.GetPhase()
-	if phase == "Warning" or phase == "Night" then
+	if Late.fixes() then
+		local hint, target = Late.night(session, position, true)
+		if hint then
+			return hint, target
+		end
+	elseif phase == "Warning" or phase == "Night" then
 		if position and NightCycleService.IsInCorridor(position) then
 			return "Night", positionOf(plotPart(player, SPAWN_POINT)) or positionOf(PlotService.GetPlot(player))
 		end
@@ -1936,7 +2270,7 @@ local function secondGuidance(session: Session, position: Vector3?): (string?, V
 	end
 	local store = pickStore(session)
 	if store == nil then
-		return "WaitWindow", nil
+		return Late.noStore(player)
 	end
 	local id = StoreHeistService.GetStoreId(store)
 	if id and StoreHeistService.IsOpen(id) then
@@ -1966,7 +2300,13 @@ local function evaluateSecond(session: Session, data: Data, position: Vector3?)
 		end
 		return
 	end
-	if session.secondDone or os.clock() >= session.secondUntil then
+	-- Lot dix-minutes : en zone safe, sans rien porter, l'objet offert déverrouillé passe avant le vol suivant.
+	local giftKey: string?, giftAt: Vector3? = nil, nil
+	if Late.after() and position and not Late.busy(player) and isInSafeZone(position) then
+		giftKey, giftAt = Late.giftGuide(player, data)
+	end
+	if session.secondDone or Late.secondOver(session, giftKey ~= nil, position) then
+		Late.post(player, nil, nil)
 		local given = giveEndGift(player, data)
 		if Tutorial.V5.Gift.Early and not given then
 			session.giftShown = true -- L-977 : donné et annoncé au premier encaissement
@@ -1974,6 +2314,11 @@ local function evaluateSecond(session: Session, data: Data, position: Vector3?)
 		session.completeUntil = os.clock() + Tutorial.V5.CompleteTime
 		log(`{player.Name} : tuto complet ({if session.secondDone then "second objet rapporté" else "second vol pas fait à temps"})`)
 		send(session, session.step, "TutorialComplete", nil)
+		return
+	end
+	Late.post(player, giftKey, giftAt)
+	if giftKey then
+		send(session, session.step, if giftKey == "DisplayGift" then "DisplayUnlocked" elseif giftKey == "PlaceGift" then nil else "TakeUnlocked", giftAt)
 		return
 	end
 	local hint, target = secondGuidance(session, position)
@@ -2054,7 +2399,7 @@ local function transition(session: Session, data: Data, position: Vector3?, carr
 	end
 	if step == STEP_GRAB then
 		local id = session.storeId
-		if id == nil or not StoreHeistService.IsOpen(id) then
+		if id == nil or not StoreHeistService.IsOpen(id) or Late.emptied(session, id) then
 			-- Une ouverture lancée va au bout et son objet reste à lui pendant la réservation, même après le
 			-- chrono (StoreHeistService) : l'étape attend.
 			local store = if id then StoreHeistService.GetStoreModel(id) else nil
@@ -2199,7 +2544,12 @@ local function rawGuidance(session: Session, data: Data, position: Vector3?): (s
 		return "ShieldEnd", nil
 	end
 	local phase = NightCycleService.GetPhase()
-	if phase == "Warning" or phase == "Night" then
+	if Late.fixes() then
+		local hint, target = Late.night(session, position, step <= STEP_GRAB or step == STEP_ZONE)
+		if hint then
+			return hint, target
+		end
+	elseif phase == "Warning" or phase == "Night" then
 		if position and NightCycleService.IsInCorridor(position) then
 			return "Night", positionOf(plotPart(player, SPAWN_POINT)) or positionOf(PlotService.GetPlot(player))
 		end
@@ -2300,7 +2650,8 @@ local function v4Guidance(session: Session, data: Data, position: Vector3?): (st
 	if step <= STEP_HIT then
 		local store = pickStore(session)
 		if store == nil then
-			return "WaitWindow", nil, nil, nil
+			local waitHint, waitTarget = Late.noStore(player)
+			return waitHint, waitTarget, nil, nil
 		end
 		return nil, windowPoint(store), nil, nil
 	elseif step == STEP_GRAB then
@@ -2592,6 +2943,7 @@ local function start(player: Player)
 	end
 	local tutorial = data.Tutorial
 	local step = if type(tutorial.Step) == "number" then math.floor(tutorial.Step) else 0
+	Late.watched[player] = if gifted(data, "GiftWatch") then true else nil
 	if tutorial.Done then
 		if step >= STEP_ARRIVE then
 			funnels[player] = loggedFunnel(data) -- nouveau joueur qui a fini ou passé le tuto
@@ -2602,6 +2954,7 @@ local function start(player: Player)
 		elseif gifted(data, GIFT_END) then
 			watchGiftUnlock(player, data) -- L-940 : revenu avant ou après le déverrouillage
 		end
+		Late.begin(player, data)
 		return
 	end
 	if step < STEP_ARRIVE then
@@ -2644,6 +2997,8 @@ local function stop(player: Player)
 	sessions[player] = nil
 	funnels[player] = nil
 	afterTutorial[player] = nil
+	Late.guides[player] = nil
+	Late.watched[player] = nil
 end
 
 ------------------------------------------------------------------------------
@@ -3132,6 +3487,12 @@ local function tick(dt: number)
 		end
 		evaluate(session)
 	end
+	for player in table.clone(Late.guides) do
+		Late.step(player, dt)
+	end
+	for player in table.clone(Late.watched) do
+		Late.measure(player)
+	end
 	for player, logged in funnels do
 		if logged[FUNNEL_SAFE] and logged[FUNNEL_DISPLAYED] and logged[FUNNEL_TOOL] and logged[FUNNEL_REVEALED] then
 			continue
@@ -3179,6 +3540,7 @@ local function resetPlayer(player: Player): boolean
 	end
 	data.Tutorial.Step = STEP_ARRIVE
 	data.Tutorial.Done = false
+	Late.clear(player)
 	local session = newSession(player, STEP_ARRIVE)
 	session.forced = true -- L-453 : jamais fini d'office comme périmé
 	sessions[player] = session

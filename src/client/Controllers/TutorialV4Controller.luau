@@ -91,6 +91,16 @@
 -- API (client) :
 --   TutorialV4Controller.GetState() -> { On, Key, Text, Sub, Gesture, Demo, Gui, Corners, Input, Edge, Goal, Fallback, Aid,
 --       Revalidate, Shelter, NextSpot, LockOpen, Quiet, Perimeter, LockFull, ObjectiveText, DemoShown, TargetArrow }
+--
+-- Lot dix-minutes (22/12) :
+--   - Features.TutoAfterGuide : la consigne d'après le tuto (attributs After.KeyAttribute, TargetAttribute et TellAttribute de
+--     TutorialService ; textes de Config/Tutorial.After) dans le même ObjectiveLabel, avec la même flèche. TutorialStep = 0 :
+--     cachée tant que TreadmillGoalController.Blocked() (fuite, portage, ouverture, fenêtre, bandeau, annonce) ou que « ZONE n
+--     OPEN » se montre ; pendant le second vol, elle remplace la consigne du vol ;
+--   - Features.TutoFixes2212 : « UNLOCKS IN 3 MIN » à côté du revenu quand l'écran n'a pas de SubLabel ; second vol : UI_HUD
+--     rendu (argent, Speed), sans ADMIN ni colonnes (V5.Mask.Hide).
+--   AfterState() -> "Shown" | "Wait" | nil : consigne d'après le tuto à l'écran, retenue, ou aucune (TreadmillGoalController lui
+--     laisse la place).
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -2089,6 +2099,20 @@ local V7S = {
 	Motion = (function(): any
 		return false
 	end) :: () -> any,
+	-- Lot dix-minutes (22/12) : consigne d'après le tuto (V7S.After) : à l'écran ; clé en cours et depuis quand ; messages dits une
+	-- fois (rang, secondes vues, dernière passe) ; dernier regard sur ce qui bloque et depuis quand la place est libre ; objet mis
+	-- en main à cette approche.
+	AfterState = nil :: string?, -- "Shown", "Wait" (demandée, pas encore à l'écran)
+	ClearSince = 0,
+	MaskHud = false,
+	AfterKey = nil :: string?,
+	AfterSince = 0,
+	TellIndex = 0,
+	TellSeen = 0,
+	TellAt = 0,
+	BlockedAt = 0,
+	Blocked = false,
+	HeldHere = false,
 }
 
 -- L-905 correctif (4) : pendant le tuto, ADMIN et les colonnes du HUD masqués (Controllers/UI/HudMask, Tutorial.V5.Mask).
@@ -2099,6 +2123,9 @@ local maskPushed = false
 local function setTutorialMask(want: boolean, shape: string?)
 	want = want and not V7S.RewardDone
 	local wanted = if want then shape or "v5" else ""
+	if want and shape and V7S.MaskHud then
+		wanted ..= "+hud"
+	end
 	if wanted == V7S.MaskShape then
 		return
 	end
@@ -2117,7 +2144,22 @@ local function setTutorialMask(want: boolean, shape: string?)
 		return
 	end
 	local spec = Tutorial.V5.Mask
-	if wanted == "v7safe" then
+	if string.sub(wanted, -4) == "+hud" then
+		-- Lot dix-minutes (9) : second vol, UI_HUD rendu sans ADMIN ni colonnes ; la barre du bas comme sans « +hud ».
+		local screens: { string } = {}
+		for _, name in Tutorial.V7.Mask.Screens do
+			if name ~= spec.Screen then
+				table.insert(screens, name)
+			end
+		end
+		local parts: { [string]: { string } } = { [spec.Screen] = table.clone(spec.Hide) }
+		if wanted == "v7safe+hud" then
+			parts[Tutorial.V7.Mask.Hotbar] = table.clone(Tutorial.V7.SafeBar.HideSlots)
+		elseif wanted == "v7+hud" then
+			table.insert(screens, Tutorial.V7.Mask.Hotbar)
+		end
+		pcall(hudMask.Push, spec.Key, { HideScreens = screens, HideParts = parts })
+	elseif wanted == "v7safe" then
 		pcall(hudMask.Push, spec.Key, {
 			HideScreens = table.clone(Tutorial.V7.Mask.Screens),
 			HideParts = { [Tutorial.V7.Mask.Hotbar] = table.clone(Tutorial.V7.SafeBar.HideSlots) },
@@ -2435,8 +2477,116 @@ local function covered(): boolean
 	return LoadingGate ~= nil and not LoadingGate.IsDone(localPlayer)
 end
 
+-- Lot dix-minutes (22/12, Features.TutoAfterGuide) : la consigne d'après le tuto à cette passe (clé, texte, point), nil sans elle.
+V7S.After = function(step: number, clock: number): (string?, string, Vector3?)
+	local spec = Tutorial.After
+	V7S.AfterState = nil
+	if not (TutorialV4.On(Features, isDev, "TutorialV5") and TutorialV4.On(Features, isDev, "TutoAfterGuide")) then
+		return nil, "", nil
+	end
+	local key: any = localPlayer:GetAttribute(spec.KeyAttribute)
+	if key ~= V7S.AfterKey then
+		V7S.AfterKey, V7S.AfterSince = key, clock
+	end
+	if V7S.TellIndex == 0 and localPlayer:GetAttribute(spec.TellAttribute) == true then
+		V7S.TellIndex, V7S.TellSeen, V7S.ClearSince = 1, 0, clock
+	end
+	local telling = step <= 0 and V7S.TellIndex >= 1 and V7S.TellIndex <= #spec.Tell
+	if key == nil and not telling then
+		return nil, "", nil
+	end
+	V7S.AfterState = "Wait"
+	if step <= 0 then
+		if clock - V7S.BlockedAt >= 0.25 then
+			V7S.BlockedAt = clock
+			local goal = sibling("TreadmillGoalController")
+			local function yes(name: string): boolean
+				local check = if goal then goal[name] else nil
+				local ok, result = false, nil
+				if type(check) == "function" then
+					ok, result = pcall(check)
+				end
+				return ok and result == true
+			end
+			local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+			local pack: any = if playerGui then playerGui:FindFirstChild("UI_StarterPack") else nil -- s'ouvre sans ScreenGroup garanti
+			local blocked = rootPart() == nil or yes("Blocked") or yes("Opening") or (pack ~= nil and pack:IsA("ScreenGui") and pack.Enabled)
+			if V7S.Blocked and not blocked then
+				V7S.ClearSince = clock
+			end
+			V7S.Blocked = blocked
+		end
+		if V7S.Blocked or covered() then
+			V7S.TellAt = 0
+			return nil, "", nil
+		end
+	end
+	-- Settle s après un changement ou ce qui bloquait : le panneau de vitesse part d'abord, jamais les deux à l'écran.
+	if clock - V7S.ClearSince < spec.Settle or (not telling and clock - V7S.AfterSince < spec.Settle) then
+		return nil, "", nil
+	end
+	if telling then
+		-- Les messages d'abord, TellTime s à l'écran chacun : le temps caché ne compte pas.
+		if V7S.TellAt > 0 then
+			V7S.TellSeen += clock - V7S.TellAt
+		end
+		V7S.TellAt = clock
+		if V7S.TellSeen >= spec.TellTime then
+			V7S.TellIndex, V7S.TellSeen = V7S.TellIndex + 1, 0
+		end
+		local text = spec.Tell[V7S.TellIndex]
+		if text then
+			local ok, offline = pcall(function(): any
+				return (require :: any)((Shared:FindFirstChild("Config") :: any).Offline)
+			end)
+			local hours = if ok and type(offline) == "table" and type(offline.MaxHours) == "number" then offline.MaxHours else 0
+			return `AfterTell{V7S.TellIndex}`, TutorialV4.Fill(text, { hours = string.format("%g", hours) }), nil
+		end
+	end
+	if type(key) ~= "string" or spec.Texts[key] == nil then
+		return nil, "", nil
+	end
+	local gift = Items.ById[Tutorial.V5.Gift.ItemId]
+	local at = localPlayer:GetAttribute(spec.TargetAttribute)
+	local text = TutorialV4.Fill(spec.Texts[key], { name = if gift then string.upper(gift.DisplayName) else "GIFT", zone = Tutorial.GoalZone })
+	return "After" .. key, text, if typeof(at) == "Vector3" then at else nil
+end
+
+-- Objet offert libre (ou à poser) rangé dans l'inventaire : mis en main près de sa cible, une fois par approche, comme un appui sur
+-- sa case (l'invite « Display » et le mode pose demandent l'objet en main).
+V7S.AfterHold = function(key: string, target: Vector3?)
+	local root = rootPart()
+	if (key ~= "AfterDisplayGift" and key ~= "AfterPlaceGift") or target == nil or root == nil or (root.Position - target).Magnitude > Tutorial.After.HoldRange then
+		V7S.HeldHere = false
+		return
+	end
+	if V7S.HeldHere then
+		return
+	end
+	local api = sibling("InventoryController")
+	if api == nil or type(api.GetInventory) ~= "function" or type(api.HoldItem) ~= "function" or type(api.GetHeldItem) ~= "function" then
+		return
+	end
+	local ok, inventory = pcall(api.GetInventory)
+	local list = if ok and type(inventory) == "table" then inventory.Items else nil
+	if type(list) ~= "table" then
+		return
+	end
+	for _, entry in list :: any do
+		if type(entry) == "table" and entry.ItemId == Tutorial.V5.Gift.ItemId and type(entry.Uid) == "string" then
+			V7S.HeldHere = true
+			local okHeld, held = pcall(api.GetHeldItem)
+			if not (okHeld and held == entry.Uid) then
+				pcall(api.HoldItem, entry.Uid)
+			end
+			return
+		end
+	end
+end
+
 local function refresh()
 	if not on() then
+		V7S.AfterState = nil
 		if lastGuide ~= nil or (clementObjective or fallbackObjective) ~= nil then
 			hideAll()
 		end
@@ -2448,16 +2598,26 @@ local function refresh()
 	local target = if typeof(tutorial.Target) == "Vector3" then tutorial.Target else nil
 	local clock = os.clock()
 
+	local afterKey: string?, afterText: string, afterAt: Vector3? = V7S.After(step, clock)
+	V7S.AfterState = if afterKey then "Shown" else V7S.AfterState
+
 	-- Explication de la batte à son premier équipement après le tuto (TutorialBatLater), une fois par session.
 	if step <= 0 then
 		if not batTipDone and localPlayer:GetAttribute(BAT_TIP_ATTRIBUTE) == true and heldTool(BAT_ATTRIBUTE) ~= nil then
 			batTipDone = true
 			batTipUntil = clock + BAT_TIP_TIME
 		end
-		if clock >= batTipUntil or covered() then
+		if clock < batTipUntil then
+			afterKey = nil -- la batte d'abord : quelques secondes, une seule fois
+		end
+		if (clock >= batTipUntil and afterKey == nil) or covered() then
 			hideAll()
 			return
 		end
+	end
+	if afterKey then
+		target = afterAt
+		V7S.AfterHold(afterKey, afterAt)
 	end
 
 	local input = inputNow()
@@ -2762,6 +2922,10 @@ local function refresh()
 		result.Key = "BatTip"
 		result.Text = V4.Texts.BatTip
 		result.Sub = V4.Subs.BatTip
+	elseif afterKey then
+		result = TutorialV4.Resolve(({ step = 0, input = input } :: any) :: TutorialV4.Context)
+		result.Key, result.Text, result.Sub = afterKey, afterText, nil
+		result.Gestures, result.Demo, result.Gui, result.Corners, result.Quiet = false, nil, nil, false, false
 	end
 	lastGuide = result
 
@@ -2776,6 +2940,7 @@ local function refresh()
 	local instant = false
 	if v7 then
 		local shape = if result.Gui == "Tool" or result.Gui == "Item" then "v7bar" else "v7"
+		V7S.MaskHud = step >= 8 and TutorialV4.On(Features, isDev, "TutoFixes2212") -- lot dix-minutes (9) : argent et Speed au second vol
 		setTutorialMask(step > 0, if V7S.SafeBarSeen then "v7safe" else shape)
 		local rank = TutorialV4.V7Rank(step, hint, result.Key)
 		if V7S.Short then -- L-995 point 5 : une coche par consigne, pas par geste ni par étape
@@ -2824,6 +2989,10 @@ local function refresh()
 		local giftKeyShown = result.Key == "TutorialGift" and shownText == result.Text
 		local giftInLabel = giftKeyShown and objective.sub == nil and type(shownSub) == "string"
 		if giftInLabel then
+			-- Lot dix-minutes (6) : l'antivol aussi, sur la même ligne que le revenu.
+			if TutorialV4.On(Features, isDev, "TutoFixes2212") then
+				shownSub = string.gsub(shownSub :: string, "\n", " · ")
+			end
 			shownText = shownText .. "\n" .. (string.match(shownSub :: string, "^[^\n]+") or (shownSub :: string))
 		end
 		if objective.label then
@@ -2905,7 +3074,7 @@ local function refresh()
 		local camera = Workspace.CurrentCamera
 		local ex, ey, angle = nil, nil, nil
 		local onTarget = false
-		local moving = not marks and TutorialV4.Moves(result.Key)
+		local moving = afterKey ~= nil or (not marks and TutorialV4.Moves(result.Key))
 		local want3d = false -- L-905 correctif (1)
 		if target and camera and (result.Gestures or moving) and result.Gui == nil and not hidden then
 			local projected = camera:WorldToViewportPoint(target)
@@ -3058,6 +3227,12 @@ local function animate()
 	animateLock(clock, still)
 	placeGround(clock, still) -- L-905 correctif (1) : à chaque image (rien sans consigne de déplacement)
 	placeArrow3d(clock, still)
+end
+
+-- Lot dix-minutes (TutoAfterGuide) : consigne d'après le tuto "Shown" (à l'écran), "Wait" (demandée, retenue) ou nil ; lu par
+-- TreadmillGoalController, qui lui laisse la place.
+function TutorialV4Controller.AfterState(): string?
+	return V7S.AfterState
 end
 
 function TutorialV4Controller.GetState(): { [string]: any }

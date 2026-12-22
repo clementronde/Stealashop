@@ -47,6 +47,8 @@
 --   TreadmillGoalController.Goal(speeds, shown) -> { open: boolean, speed: number?, ratio: number, index: number? }
 --       speeds = SpeedRequired de chaque zone dans l'ordre ; open = aucune zone au-dessus de `shown` ; index = rang de la
 --       zone suivante dans `speeds` (lot H).
+--   TreadmillGoalController.Blocked() -> boolean   le haut de l'écran sert à autre chose, ou le joueur est occupé
+--   TreadmillGoalController.Opening() -> boolean   « ZONE n OPEN » est à dire, ou à l'écran
 --   TreadmillGoalController.Refresh()   un passage de mise à jour (bancs)
 
 local Players = game:GetService("Players")
@@ -242,6 +244,10 @@ local function blocked(): boolean
 	local windows = helper(Shared, "FreeGiftAutoOpen")
 	return windows ~= nil and windows.OtherWindow(playerGui, nil) == true
 end
+
+-- Lot dix-minutes (22/12, Features.TutoAfterGuide) : lus par TutorialV4Controller, qui montre la consigne d'après le tuto à la même
+-- place : ce qui bloque le haut de l'écran la bloque aussi, et « ZONE n OPEN » passe avant elle.
+TreadmillGoalController.Blocked = blocked
 
 local function board(): BasePart?
 	upgradeApi = upgradeApi or sibling("UpgradeController", "GetTreadmillBoard")
@@ -506,18 +512,25 @@ end
 
 -- L-977 : place et contenu du cadre du HUD, allumé partout (NextZoneAlways).
 local openState: OpenState = {}
+function TreadmillGoalController.Opening(): boolean
+	return openState.open ~= nil
+end
+
 local function refreshAlways()
 	hide()
 	local shown = localPlayer:GetAttribute(SHOWN_SPEED)
 	local ready = type(shown) == "number" and shown == shown
 	local speeds = zoneSpeeds()
 	local goal = TreadmillGoalController.Goal(speeds, if ready then shown :: number else 0)
-	local busy = blocked()
+	-- Lot dix-minutes : une seule consigne à la fois ; « ZONE n OPEN » attend que celle à l'écran parte, puis passe avant elle.
+	local guide = yes("TutorialV4Controller", "AfterState")
+	local busy = blocked() or guide == "Shown"
 	local opened: number? = nil
 	if ready then -- avant la première vitesse du serveur : rien à comparer
 		opened = TreadmillGoalController.Opened(openState, goal.index or #speeds + 1, not busy, os.clock())
 	end
 	local onTreadmill = localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
+	busy = busy or (guide ~= nil and opened == nil)
 	local place = TreadmillGoalController.Place(onTreadmill, busy, ready, goal.open and opened == nil)
 	local frame = if place ~= "Hidden" then ensureHud() else nil
 	if frame == nil then
