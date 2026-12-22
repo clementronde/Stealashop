@@ -109,6 +109,7 @@ UI.Screens = {
 			-- L-898 (UI-021 v4, Features.TheftAlertV4) : l'objet volé, son revenu par seconde, le repère « HIT THEM! ».
 			{ Path = "ItemChip", Optional = true, Note = "pas de pastille de l'objet volé (L-898)" },
 			{ Path = "ItemIcon", Class = "ImageLabel", Optional = true, Note = "pas d'icône de l'objet volé (L-898)" },
+			{ Path = "ItemViewport", Class = "ViewportFrame", Optional = true, Note = "pas d'objet volé en 3D (L-898)" },
 			{ Path = "ItemRate", Class = "TextLabel", Optional = true, Note = "pas de revenu par seconde de l'objet volé (L-898)" },
 			{ Path = "Hint", Optional = true, Note = "pas de repère « HIT THEM! » (L-898)" },
 			{ Path = "Hint.HintLabel", Class = "TextLabel", Optional = true, Note = "pas de texte « HIT THEM! » (L-898)" },
@@ -1792,6 +1793,7 @@ for n = 1, 8 do
 	table.insert(wheelElements, { Path = `{segment}.Amount` })
 	table.insert(wheelElements, { Path = `{segment}.Icon`, Class = "ImageLabel", Optional = true, Note = "l'icône d'exemple de Clément reste" })
 	table.insert(wheelElements, { Path = `{segment}.Chance`, Class = "TextLabel", Optional = true, Note = "la chance du lot n'est pas écrite" })
+	table.insert(wheelElements, { Path = `{segment}.WinGlow`, Class = "GuiObject", Optional = true, Note = "la part gagnante ne clignote pas (L-350)" })
 end
 table.insert(UI.Screens, {
 	Name = "UI_Wheel",
