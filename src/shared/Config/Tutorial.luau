@@ -932,6 +932,37 @@ local Tutorial = {
 		},
 	},
 
+	-- Tuto à 8 consignes (L-995 point 5, L-997 ; Cantin 22/12 : « Oui, fusionne » ; Features.TutorialShort, par-dessus le tuto v7 ;
+	-- docs/claude/notes/2026-12-22_tuto-8-consignes.md). TOUS les textes qui changent sont ici : V0, à valider par Clément
+	-- (anglais, majuscules, une ligne au téléphone : 21 caractères pour la plus longue des 8). Les étapes, clés internes, flèches et
+	-- conditions ne bougent pas. Les textes de circonstance (WAIT FOR THE WINDOW, GET OUT OF THE LIGHT, STEAL ANOTHER ITEM…)
+	-- restent ceux de V4 et V7.
+	Short = {
+		Texts = {
+			BreakWindow = "BREAK THE WINDOW", -- 1 : aller à la vitrine et la casser (et le second vol)
+			StealItem = "STEAL THE ITEM", -- 2 : ouvrir le colis et prendre l'objet
+			RunToShop = "RUN TO YOUR SHOP!", -- 3
+			PlaceFloor = "PLACE IT ON THE FLOOR", -- 4 : toucher sa case, puis le sol
+			DisplayItem = "DISPLAY YOUR ITEM", -- 5 : l'antivol, reprendre l'objet, l'exposer
+			CollectCash = "COLLECT YOUR CASH", -- 6 : la dalle verte (aussi à l'étape 7 s'il manque de l'argent)
+			Treadmill = "RUN ON THE TREADMILL", -- 7
+			BuyTool = "BUY THE {tool}", -- 8 : aller au comptoir et acheter ; {tool} : nom de l'arme
+			JumpOff = "JUMP TO GET OFF THE TREADMILL", -- secours de la 7 : encore sur le tapis JumpDelay s après la fin
+		} :: { [string]: string },
+		-- Lignes secondaires (SubLabel d'UI_TutorialObjective, facultatif : absent, rien ne s'affiche). « $X / $110 » : V4.Subs.Money.
+		JumpSub = "THEN JUMP TO GET OFF", -- sous RUN ON THE TREADMILL, sur le tapis
+		UnlockSub = "UNLOCKS IN {n}s", -- sous DISPLAY YOUR ITEM, pendant l'antivol
+		JumpDelay = 2, -- s, Cantin 22/12
+		-- Rang des consignes (rôle de V7.Order) : une coche quand la consigne change, jamais entre deux gestes de la même. Le tapis
+		-- avant l'argent : à l'étape 7, on en descend d'abord. Clés absentes (circonstances, ouverture) : jamais de coche.
+		Order = {
+			GoToStore = 1, StealAnother = 1, Smash = 1, GoToBox = 2, OpenBox = 2, TakeItem = 2, RunToSafety = 3, GoToShop = 3,
+			SelectItem = 4, PlaceFloor = 4, Unlocking = 5, TakeUnlocked = 5, DisplayItem = 5, StepOnTreadmill = 5.5,
+			StayOnTreadmill = 5.5, JumpOff = 5.5, StepOnPad = 6, CollectMore = 6, GoToToolShop = 8, OpenShop = 8, BuyTool = 8,
+			TutorialComplete = 99,
+		} :: { [string]: number },
+	},
+
 	-- Cantin (10/12 au soir : « refais le tuto comme s'il n'existait plus ») : Features.BotShop = false, plus de boutique du
 	-- bot. Les étapes du vol sur le bot (BotSteps : 11, 12, 13 et 14) ne se jouent jamais : le tuto finit au même moment
 	-- qu'aujourd'hui sans bot sur le serveur (après l'aura, ou l'outil quand les auras sont retirées ; TutorialService), sans

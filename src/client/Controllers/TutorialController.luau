@@ -1582,6 +1582,8 @@ local function cheerStep(passedStep: number)
 	if cheered[passedStep] then
 		return
 	end
+	-- L-995 point 5 (tuto à 8 consignes) : premier coup, ou secondes de tapis finies encore dessus : la consigne continue, pas de son.
+	if v7On() and (Features.TutorialShort == true or (Features.TutorialShortDev == true and isDev)) and (passedStep == 1 or (passedStep == 6 and localPlayer:GetAttribute("TrainingMachine") ~= nil)) then return end
 	-- Tuto v4 : UI_Tuto_Check de Clément s'il est livré (un seul son), sinon UI_Success comme avant.
 	if v4On() then
 		local motion = uiModule("Motion")

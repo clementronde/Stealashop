@@ -36,6 +36,8 @@
 -- L-941 (a, Features.TutorialGiftMessage ; ctx.giftMessage) : indice TutorialGift après TUTORIAL COMPLETE! (alors sans sous-ligne) :
 --   TutorialV4.GiftMessage(name, income?, minutes, color?) -> (text, sub)   « YOU GOT A GALAXY PROJECTOR! », « +$91,506/s »…
 --   TutorialV4.Grouped(value) -> string                                     « 91,506 »
+-- L-995 point 5 (tuto à 8 consignes, ctx.short avec ctx.v7 ; Config/Tutorial.Short) : Resolve garde les clés, gestes et cibles du
+-- v7 et n'en change que le texte (et la sous-ligne)  ; V7Rank(…, short) : une coche par consigne.
 
 local Tutorial = require(script.Parent.Config.Tutorial)
 
@@ -119,6 +121,9 @@ export type Context = {
 	-- Cantin (18/12, Features.TutoJumpHint) : « THEN JUMP TO GET OFF » sous la consigne du tapis, et JUMP TO GET OFF THE TREADMILL
 	-- (étape du tapis finie, encore dessus).
 	jumpHint: boolean?,
+	-- L-995 point 5 (Features.TutorialShort, par-dessus le v7) : tuto à 8 consignes ; étape du tapis finie depuis Short.JumpDelay s.
+	short: boolean?,
+	jumpLate: boolean?,
 }
 
 export type Guide = {
@@ -905,6 +910,44 @@ local function resolveV7(ctx: Context): Guide?
 	return nil
 end
 
+-- L-995 point 5 (Features.TutorialShort) : les 8 consignes. Clé du v7 → texte de Tutorial.Short.Texts ; les clés absentes
+-- (circonstances, ouverture) gardent le leur.
+local SHORT = Tutorial.Short
+local SHORT_TEXT: { [string]: string } = {
+	GoToStore = "BreakWindow", StealAnother = "BreakWindow", Smash = "BreakWindow",
+	GoToBox = "StealItem", OpenBox = "StealItem", TakeItem = "StealItem",
+	RunToSafety = "RunToShop", GoToShop = "RunToShop",
+	SelectItem = "PlaceFloor", PlaceFloor = "PlaceFloor",
+	Unlocking = "DisplayItem", TakeUnlocked = "DisplayItem", DisplayItem = "DisplayItem",
+	StepOnPad = "CollectCash", CollectMore = "CollectCash",
+	StepOnTreadmill = "Treadmill", StayOnTreadmill = "Treadmill", JumpOff = "Treadmill",
+	GoToToolShop = "BuyTool", OpenShop = "BuyTool", BuyTool = "BuyTool",
+}
+
+local function shorten(g: Guide, ctx: Context): Guide
+	local key = g.Key
+	local name = SHORT_TEXT[key]
+	if name == nil or ctx.hint == "StealAgain" then
+		return g -- StealAgain (étapes 5 et 7, plus rien à exposer) : STEAL ANOTHER ITEM couvre tout un vol
+	end
+	if key == "SelectItem" then
+		g.Demo = demoFor(ctx.input, false) -- la main tout de suite sur la case : le texte parle du sol
+		if ctx.input == "Gamepad" then
+			return g -- « PRESS R1 FOR YOUR ITEM » : le nom du bouton ne se devine pas
+		end
+	elseif key == "Unlocking" then
+		if ctx.have ~= nil then
+			g.Sub = TutorialV4.Fill(SHORT.UnlockSub, { n = math.max(1, math.ceil(ctx.have)) })
+		end
+	elseif key == "JumpOff" and ctx.jumpLate then
+		name = "JumpOff"
+	elseif key == "JumpOff" or (key == "StayOnTreadmill" and ctx.jumpHint) then
+		g.Sub = SHORT.JumpSub
+	end
+	g.Text = TutorialV4.Fill(SHORT.Texts[name], { tool = ctx.toolName or "TOOL" })
+	return g
+end
+
 -- Cantin (18/12, Features.TutoHotbarOnSafe) : la barre du bas montrée pendant le tuto v7 : dès que l'objet du premier braquage est
 -- rangé en zone safe (étape 4, plus porté, indice PlaceFloorItem), puis jusqu'à la fin (seen : déjà montrée depuis le début du
 -- tuto ; à partir de l'étape 5, l'objet a forcément été ramené). Jamais avant, jamais hors tuto (étape 0).
@@ -916,11 +959,12 @@ function TutorialV4.V7SafeBar(step: number, hint: string?, carrying: boolean, se
 end
 
 -- L-934 (5) : rang de la consigne dans l'ordre du tuto v7 ; nil : pas de coche (indices de nuit, clé inconnue).
-function TutorialV4.V7Rank(step: number, hint: string?, key: string): number?
+-- short (L-995 point 5) : l'ordre des 8 consignes (Tutorial.Short.Order).
+function TutorialV4.V7Rank(step: number, hint: string?, key: string, short: boolean?): number?
 	if hint == "Night" or hint == "NightClosed" or hint == "NightTrain" then
 		return nil
 	end
-	local rank = V7.Order[key]
+	local rank = if short then SHORT.Order[key] else V7.Order[key]
 	if rank == nil then
 		return nil
 	end
@@ -977,7 +1021,7 @@ local function resolve(ctx: Context): Guide
 	if ctx.v7 then
 		local g = resolveV7(ctx) -- L-934
 		if g then
-			return g
+			return if ctx.short then shorten(g, ctx) else g
 		end
 	end
 	local step, hint = ctx.step, ctx.hint
