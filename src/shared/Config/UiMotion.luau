@@ -413,8 +413,16 @@ local UiMotion = {
 		Hide = { "Card", "Banner", "Veil", "SecuredFx" },
 		Drop = 0.23, -- part de la hauteur de l'écran (90 px) : d'où il arrive, où il repart
 		In = { Delay = 0.1, Time = 0.25, From = 0.8, Style = Enum.EasingStyle.Back, Direction = Enum.EasingDirection.Out },
-		-- ItemIcon 1 → Peak → 1 ; courbe et partage en deux moitiés : V0, absents de la note
-		Pop = { Delay = 0.3, Time = 0.22, Peak = 1.16, Style = Enum.EasingStyle.Quad, Direction = Enum.EasingDirection.Out },
+		-- ItemIcon 1 → Peak → 1 ; Clément 22/12 : Back Out, un seul petit dépassement, sans second rebond : Back à la montée,
+		-- Quad au retour (Back y repasserait sous 1). Partage en deux moitiés : V0.
+		Pop = {
+			Delay = 0.3,
+			Time = 0.22,
+			Peak = 1.16,
+			Style = Enum.EasingStyle.Back,
+			ReturnStyle = Enum.EasingStyle.Quad,
+			Direction = Enum.EasingDirection.Out,
+		},
 		Hold = 1.8,
 		Out = { Time = 0.2, Style = Enum.EasingStyle.Quad, Direction = Enum.EasingDirection.In },
 		StylePrefix = "Style",

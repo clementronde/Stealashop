@@ -185,15 +185,16 @@ function SecuredBanner.Play(screen: ScreenGui, info: Info): boolean
 	local icon = Find.path(banner, "ItemIcon")
 	if icon and icon:IsA("GuiObject") then
 		local pop, rest = scaleOf(current, icon :: GuiObject)
-		local half = TweenInfo.new(SPEC.Pop.Time / 2, SPEC.Pop.Style, SPEC.Pop.Direction)
+		local rise = TweenInfo.new(SPEC.Pop.Time / 2, SPEC.Pop.Style, SPEC.Pop.Direction)
+		local fall = TweenInfo.new(SPEC.Pop.Time / 2, SPEC.Pop.ReturnStyle, SPEC.Pop.Direction)
 		task.delay(SPEC.Pop.Delay, function()
 			if state == current and pop.Parent ~= nil then
-				play(current, TweenService:Create(pop, half, { Scale = rest * SPEC.Pop.Peak }))
+				play(current, TweenService:Create(pop, rise, { Scale = rest * SPEC.Pop.Peak }))
 			end
 		end)
 		task.delay(SPEC.Pop.Delay + SPEC.Pop.Time / 2, function()
 			if state == current and pop.Parent ~= nil then
-				play(current, TweenService:Create(pop, half, { Scale = rest }))
+				play(current, TweenService:Create(pop, fall, { Scale = rest }))
 			end
 		end)
 	end
