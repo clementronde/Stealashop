@@ -188,7 +188,8 @@ end
 local ZONE7: boolean = TRAILS_21 and ECO ~= nil and type(optional("Rarities").ZoneOdds) == "table" and optional("Rarities").ZoneOdds[7] ~= nil
 local ZONE7_TRAIL_ID = "Sakura"
 if ZONE7 then
-	table.insert(Trails, { Id = ZONE7_TRAIL_ID, Kind = "Trail", Order = 22, DisplayName = "Sakura", Multiplier = 40, Price = 20_000_000_000_000_000, TargetZones = { 7, 7 }, Texture = "FX_Trail_Sakura", Color = Color3.fromRGB(255, 160, 205) })
+	local sakura: Cosmetic = { Id = ZONE7_TRAIL_ID, Kind = "Trail", Order = 22, DisplayName = "Sakura", Multiplier = 40, Price = 20_000_000_000_000_000, TargetZones = { 7, 7 }, Texture = "FX_Trail_Sakura", Color = Color3.fromRGB(255, 160, 205) }
+	table.insert(Trails, sakura)
 end
 local NEW_TRAIL: { [string]: boolean } = {}
 for _, trail in NewTrails do
