@@ -137,7 +137,7 @@ local function onDawn()
 	local slots = lowerSlots(store, rarity)
 	local count = math.min(Settings.Boxes, #slots)
 	for _ = 1, count do
-		local slot = table.remove(slots, random:NextInteger(1, #slots))
+		local slot: any = table.remove(slots, random:NextInteger(1, #slots))
 		shelves.Remove(slot)
 		shelves.Place(slot, rarity.Id)
 	end
