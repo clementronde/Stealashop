@@ -121,7 +121,7 @@ if [ "${MUTANTS:-1}" = 1 ] && grep -q "OpeningHeistMusic" "$SRC/shared/Config/Fe
 	mutant "réussite d'un achat annulé" succes $C/UiFeelController.luau 's/if purchased then/if true then/'
 	mutant "refus ignoré" succes $C/UiFeelController.luau 's/onDenied\(\) --/local _ = onDenied --/'
 	mutant "deux sons à la confirmation" succes $C/UI/Motion.luau 's/if lastActionSound < at - UiMotion\.ClickGuard then/if true then/'
-	mutant "barre gardée" barre shared/Config/UiMotion.luau 's/if DISPLAY_HIDES_HOTBAR then/if false then/'
+	mutant "barre gardée" barre shared/Config/UiMotion.luau 's/UiMotion\.HudHide\.Keep = \{\}/local _ = 0/'
 	mutant "tics en rafale" reglages $C/SettingsController.luau 's/now - scrollTickAt < 1 \/ SCROLL_TICK\.MaxPerSecond or //'
 	mutant "tic au volume plein" reglages $C/SettingsController.luau 's/ \* SCROLL_TICK\.VolumeFactor//'
 fi

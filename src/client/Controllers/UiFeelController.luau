@@ -216,7 +216,7 @@ type Ask = { button: GuiButton, at: number, patterns: { string }? }
 local asks: { Ask } = {}
 
 local function patternsOf(button: GuiButton): { string }?
-	for screen, buttons in UiMotion.Success.OnConfirm.Attributes do
+	for screen, buttons in UiMotion.SuccessOnConfirm.Attributes do
 		local patterns = buttons[button.Name]
 		if patterns ~= nil and button:FindFirstAncestor(screen) ~= nil then
 			return patterns
@@ -246,7 +246,7 @@ local function onAttribute(name: string)
 	end
 	local now = os.clock()
 	for index = #asks, 1, -1 do
-		if asks[index].patterns ~= nil and now - asks[index].at > UiMotion.Success.OnConfirm.Wait then
+		if asks[index].patterns ~= nil and now - asks[index].at > UiMotion.SuccessOnConfirm.Wait then
 			table.remove(asks, index)
 		end
 	end

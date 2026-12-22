@@ -5245,7 +5245,7 @@ local Features = {
 	OpeningHeistMusic = true,
 	OpeningHeistMusicDev = true,
 	-- L-532, L-464 point 4 (Clément) : la réussite d'un achat ou d'une récompense (saut du bouton, son) se joue à la réponse du
-	-- serveur ; au clic, le seul son de clic ; annulé ou refusé, rien (Config/UiMotion.Success.OnConfirm, Motion.SuccessMode,
+	-- serveur ; au clic, le seul son de clic ; annulé ou refusé, rien (Config/UiMotion.SuccessOnConfirm, Motion.SuccessMode,
 	-- UiFeelController). Lu à chaque clic. Ni prix, ni achat, ni reçu ne changent. false = réussite au clic, comme avant.
 	SuccessOnConfirm = true,
 	SuccessOnConfirmDev = true,

@@ -37,7 +37,7 @@
 --                               (sous une ScrollingFrame) grossit au plus jusqu'au bord de sa carte (survol,
 --                               rebond de Squash, réussite) ; ailleurs, comme avant.
 --   Motion.SuccessMode(button) -> string   « Click » : réussite au clic ; « Server » : à la réponse du serveur (Features.
---                               SuccessOnConfirm, Config/UiMotion.Success.OnConfirm) ; « None » : bouton sans réussite, ou
+--                               SuccessOnConfirm, Config/UiMotion.SuccessOnConfirm) ; « None » : bouton sans réussite, ou
 --                               écran qui la joue lui-même.
 --   Motion.Confirmed(button)    réussite à la réponse du serveur : le saut, et Success.Sound si aucun son d'action n'est parti.
 --   Motion.HoverCard(card)      carte survolée : HoverOutline visible, Icon grossi, penché, décalé ;
@@ -1154,7 +1154,7 @@ local function confirmOn(): boolean
 		if module == nil or not module:IsA("ModuleScript") then
 			return false
 		end
-		return (require(module :: any) :: any).On(UiMotion.Success.OnConfirm.Switch)
+		return (require(module :: any) :: any).On(UiMotion.SuccessOnConfirm.Switch)
 	end)
 	return ok and value == true
 end
@@ -1175,7 +1175,7 @@ function Motion.SuccessMode(button: GuiButton): "Click" | "Server" | "None"
 	if not confirmOn() then
 		return "Click"
 	end
-	local confirm = UiMotion.Success.OnConfirm
+	local confirm = UiMotion.SuccessOnConfirm
 	if insideOne(button, confirm.Own) then
 		return "None"
 	end
