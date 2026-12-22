@@ -39,7 +39,11 @@
 -- disparaît avec eux ; les suivants vont sur la nouvelle. En Studio, chaque message est aussi écrit
 -- dans la sortie.
 --
+-- L-1003 (Controllers/UI/TutoReward) : tant que l'écran du cadeau du tuto est ouvert (SetHold), les messages de UI_Toast
+-- attendent dans la même file, celui qui était à l'écran compris ; ils repartent à sa fermeture. Jamais appelé : rien ne change.
+--
 -- API (client) :
+--   NotifyController.SetHold(on)   voir ci-dessus
 --   NotifyController.OnNotify(fn(message, kind?)) -> déconnexion
 --   NotifyController.Show(message, kind?)
 --       Un message du client lui-même, montré comme un Notify du serveur (OfflineController : « Soon »).
@@ -512,6 +516,8 @@ local sceneHold: () -> boolean = (function(): () -> boolean
 	end
 end)()
 
+local held = false -- L-1003 : SetHold
+
 -- Un message de UI_Toast encore là, ou en train de s'effacer.
 local function toastBusy(): boolean
 	if os.clock() < toastFreeAt then
@@ -558,7 +564,7 @@ local function display(message: string, kind: string?, count: number?, queued: b
 	end
 	-- Vague 38 : pendant le tuto, un seul message à la fois dans UI_Toast ; les autres attendent leur tour.
 	-- L-881 point 5 : pendant l'ouverture d'un colis, tous attendent (sceneHold).
-	if not queued and ((inTutorial() and (toastBusy() or #pending > 0)) or sceneHold()) then
+	if not queued and ((inTutorial() and (toastBusy() or #pending > 0)) or held or sceneHold()) then
 		local _, toastReady = toastTemplate(playerGui)
 		if toastReady then
 			enqueue(message, kind, repeats)
@@ -670,7 +676,7 @@ local function step()
 			local _, template = toastTemplate(playerGui)
 			toastReady = template
 		end
-		if toastReady ~= nil and sceneHold() then
+		if toastReady ~= nil and (held or sceneHold()) then
 			-- L-881 point 5 : l'ouverture du colis joue encore, tout attend
 		elseif not inTutorial() or toastReady == nil then
 			local waiting = pending
@@ -704,6 +710,21 @@ function NotifyController.OnNotify(listener: Listener): () -> ()
 		local index = table.find(listeners, listener)
 		if index then
 			table.remove(listeners, index)
+		end
+	end
+end
+
+function NotifyController.SetHold(on: boolean)
+	held = on
+	if not on then
+		return
+	end
+	local place = 1
+	for _, entry in table.clone(entries) do
+		if entry.Toast and entry.Object.Parent ~= nil then
+			removeEntry(entry, true)
+			table.insert(pending, place, { Message = entry.Message, Kind = entry.Kind, Count = entry.Count })
+			place += 1
 		end
 	end
 end
