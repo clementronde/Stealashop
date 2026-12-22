@@ -1,7 +1,7 @@
 --!nocheck
 -- Banc fidelitemonde, point 3 : tapis Gold, attributs de course de Clément (prototype tools/clement/tapis_gold_proto.luau,
 -- L-460 point 2). Vrai TreadmillFxController, vrais Config/TreadmillFX, Settings, Music, DeepFreeze, Features (MODE = "on" :
--- ProtoFidelityWorld = true ; "off" : tel quel, hors DEV) et Shared/TreadmillRhythm ; Shared/LiveFeatures simulé (LIVE).
+-- ProtoFidelityWorld = true ; "off" : false, hors DEV) et Shared/TreadmillRhythm ; Shared/LiveFeatures simulé (LIVE).
 -- Tapis Gold comme dans Assets du DEV (relevé MCP du 15/12) : RunBurstPoint/RunBurst (éteint, Rate 3,5, RunOnly),
 -- StepGlint et RunStep (Rate 0, StepEmit 1), GoldFX/PorticoSparkle/ArchSparkle (Rate 3, RunRate 3), Frame/SunCenter/ArchHalo
 -- (Rate 0,4, RunRate 0,5), GoldGlow.
@@ -17,6 +17,7 @@ for _, name in { "DeepFreeze", "Music", "Settings", "TreadmillFX", "Features" } 
 end
 addModule("Config", "ProductIds", "return { IsDev = false }")
 addModule("Shared", "LiveFeatures", "return { On = function(name) return LIVE[name] == true end }")
+addModule("Shared", "PerfLite", SOURCES["shared/PerfLite.luau"]) -- vrai module (MobilePerfLite, Cantin 18/12) ; LIVE sans lui : coupé
 addModule("Shared", "TreadmillRhythm", SOURCES["shared/TreadmillRhythm.luau"])
 local Ctl = loadSource(SOURCES["client/Controllers/TreadmillFxController.luau"], "TreadmillFxController")
 local me = Players.LocalPlayer

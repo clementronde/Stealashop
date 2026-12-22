@@ -90,7 +90,8 @@ end
 -- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md, 1.1) : zone 7 allumée (Config/Rarities.ZoneOdds[7]) avec la table 2,
 -- un 25e achat : niveau affiché 26, 13 Qa. Éteinte : les niveaux et prix de la table, exactement.
 local ZONE7: boolean = ECO ~= nil and type(optional("Rarities").ZoneOdds) == "table" and optional("Rarities").ZoneOdds[7] ~= nil
-local ZONE_TREADMILL_COSTS: { number } = { 13_000_000_000_000_000 } -- [zone − 6] : un niveau de plus par zone ouverte
+-- [zone − 6] : un niveau de plus par zone ouverte ; zones 8 à 12 (même note) : 2,5Qi, 75Qi, 850Qi, 8,5Sx, 90Sx.
+local ZONE_TREADMILL_COSTS: { number } = { 13_000_000_000_000_000, 2.5e18, 75e18, 850e18, 8.5e21, 90e21 }
 
 -- a486 : niveaux et prix pris dans la table active de l'économie (Config/Economy). Table 2 : tapis à 24 achats (25
 -- niveaux affichés, gain × 2 par niveau, 6 crédits par seconde au niveau 1), prix par zone avec un grand saut à l'entrée
@@ -118,6 +119,18 @@ local ById: { [string]: Upgrade } = {}
 for _, upgrade in List do
 	assert(upgrade.Costs == nil or #upgrade.Costs == upgrade.MaxLevel, `Config.Upgrades : {upgrade.Id}, Costs doit avoir MaxLevel prix`)
 	ById[upgrade.Id] = upgrade
+end
+
+-- Gain de Speed par seconde des tapis des zones 7 à 12 ([niveau affiché], lu par Formulas.TreadmillGain à la place du × 2 par
+-- niveau). Cantin, 22/12 au soir : plus de bonus × 3 par zone braquée, la Speed vient des tapis et des trails ; ces gains portent
+-- donc aussi l'ancien × 3 (environ × 6 par niveau). V0 réglées au simulateur (sim-v1/etudes/tapis-2212) pour garder les heures
+-- d'arrivée de la note 2026-12-22_calage_zones_7_a_12.md.
+local ZONE_TREADMILL_GAINS: { number } = { 550e6, 3.2e9, 18e9, 100e9, 600e9, 4e12 } -- [zone − 6]
+local TreadmillLevelGains: { [number]: number }? = if ZONE7 then {} else nil
+if TreadmillLevelGains ~= nil then
+	for zone = 7, #optional("Rarities").ZoneOdds do
+		TreadmillLevelGains[zone + 19] = ZONE_TREADMILL_GAINS[zone - 6]
+	end
 end
 
 -- Modèle du tapis de la parcelle selon le niveau de l'amélioration Treadmill (liaison L-082, L-093 point 3
@@ -160,8 +173,15 @@ end
 
 -- Cantin 22/12 : à partir du niveau affiché 26, un modèle de tapis par niveau : [niveau affiché] = variante
 -- (PLOT_Treadmill_<Variante>) ; pas encore livrée, ou niveau sans modèle : la dernière livrée avant lui, sinon le dernier
--- palier ci-dessus (MachineVariantService). « Japan » : V0 du nom. nil zone 7 éteinte.
+-- palier ci-dessus (MachineVariantService). Tous les noms : V0. nil zone 7 éteinte ; zones 8 à 12 : une fois ouvertes.
 local TreadmillLevelVariants: { [number]: string }? = if ZONE7 then { [26] = "Japan" } else nil
+if TreadmillLevelVariants ~= nil then
+	for index, variant in { "PetShop", "Viking", "Egypt", "Knights", "Atlantis" } do
+		if optional("Rarities").ZoneOdds[index + 7] ~= nil then
+			TreadmillLevelVariants[index + 26] = variant
+		end
+	end
+end
 
 local Upgrades = {
 	List = List,
@@ -169,6 +189,7 @@ local Upgrades = {
 	TreadmillTierEvery = TreadmillTierEvery,
 	TreadmillVariants = TreadmillVariants,
 	TreadmillLevelVariants = TreadmillLevelVariants,
+	TreadmillLevelGains = TreadmillLevelGains,
 }
 
 export type Upgrades = typeof(Upgrades)

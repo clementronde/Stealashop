@@ -195,7 +195,8 @@ do
 		end
 	end
 	check(ok, `passe {P1_PASS} : chaîne du tuto v7 et ses voisins à {tostring(CAND)} (X et XDev, vue PROD){bad}`)
-	check(Features.TutorialSmashHint == false and Features.TutorialV4Marks == false and Features.TutorialStoreClosedSkip == false, "passe : TutorialSmashHint, TutorialV4Marks, TutorialStoreClosedSkip restent false (hors candidate)")
+	-- 23/12 : TutorialSmashHint et TutorialStoreClosedSkip allumés partout depuis le 17/12 (f0cd3ef2) ; TutorialV4Marks toujours éteint.
+	check(Features.TutorialSmashHint == CAND and Features.TutorialStoreClosedSkip == CAND and Features.TutorialV4Marks == false, `passe {P1_PASS} : TutorialSmashHint et TutorialStoreClosedSkip à {tostring(CAND)}, TutorialV4Marks éteint`)
 	check(Features.TutorialV3 == true and Features.TutorialV2 == true and Features.WeaponsV2 == true and Features.RobuxShop == true and Features.OpenNowOnLocked == true, "passe : socle PROD d'aujourd'hui (TutorialV2, V3, WeaponsV2, RobuxShop, OpenNowOnLocked à true)")
 end
 
@@ -206,12 +207,15 @@ end
 do
 	local expected = {
 		["client/Controllers/ExclusiveShowcaseController.luau"] = 1,
+		["client/Controllers/HelpInviteController.luau"] = 1, -- 22/12 (e99d73f3) : offre ×2 Speed, au clic
 		["client/Controllers/HudMenuController.luau"] = 2,
 		["client/Controllers/OfflineController.luau"] = 1,
 		["client/Controllers/RobuxShopController.luau"] = 3,
 		["client/Controllers/StarterPackOfferController.luau"] = 1,
 		["server/Services/BubbleService.luau"] = 1,
+		["server/Services/GiftService.luau"] = 1, -- 18/12 : cadeau Robux (RobuxGift), au clic d'une ligne
 		["server/Services/MonetizationService.luau"] = 4,
+		["server/Services/RevengeService.luau"] = 1, -- 22/12 (L-1002, éteint) : copie d'un objet volé, sur le remote RevengeBuy
 		["shared/ItemRobuxButton.luau"] = 1,
 	}
 	local ok, bad = true, ""
@@ -227,7 +231,7 @@ do
 			bad ..= ` NEUF {file}={n}`
 		end
 	end
-	check(ok, `T-776 (1) relevé : exactement 14 appels Prompt*Purchase dans 8 fichiers, tous relus{bad}`)
+	check(ok, `T-776 (1) relevé : exactement 17 appels Prompt*Purchase dans 11 fichiers, tous relus{bad}`)
 end
 local ES = "client/Controllers/ExclusiveShowcaseController.luau"
 local HM = "client/Controllers/HudMenuController.luau"
@@ -259,6 +263,14 @@ check(count(SP, "buy()") == 1 and has(SP, "click(buyButton, buy)"), "T-776 (1) S
 check(matches(SP, 'local step = localPlayer:GetAttribute%("TutorialStep"%)%s+if type%(step%) == "number" and step > 0 then%s+return true'), "T-776 (1) Starter Pack : l'offre ne s'ouvre jamais seule pendant le tuto (TutorialStep > 0)")
 -- Objets Robux (armes, trails) : Prompt au clic de RobuxBuyButton.
 check(count("client/Controllers/WeaponShopController.luau", "helper.Prompt(") == 1 and count("client/Controllers/AuraShopController.luau", "helper.Prompt(") == 1 and has("client/Controllers/WeaponShopController.luau", "Motion.Activated(robuxButton :: GuiButton):Connect(function()") and has("client/Controllers/AuraShopController.luau", "onClick(robuxButton, function()"), "T-776 (1) objets Robux : ItemRobuxButton.Prompt au clic seulement")
+-- 23/12 : offre ×2 Speed après une capture (Cantin 22/12) : fenêtre au clic de son bouton ; la carte ne s'ouvre jamais au tuto (OfferGate.Busy).
+local HI = "client/Controllers/HelpInviteController.luau"
+check(matches(HI, "clicked%(speed :: GuiButton%):Connect%(function%(%)%s+local pass = HelpInviteController%.SpeedPass%(%)%s+hide%(%)%s+if pass then%s+local ok, err = pcall%(function%(%)%s+game:GetService%(\"MarketplaceService\"%):PromptGamePassPurchase"), "T-776 (1) offre ×2 Speed : fenêtre d'achat au clic de son bouton seulement")
+check(matches("client/Controllers/UI/OfferGate.luau", 'local step = player:GetAttribute%("TutorialStep"%)%s+if type%(step%) == "number" and step > 0 then%s+return true'), "T-776 (1) offre ×2 Speed : jamais montrée pendant le tuto (OfferGate, TutorialStep > 0)")
+-- Cadeau Robux : fenêtre par le remote GiftPrompt, envoyé au clic d'une ligne de UI_GiftPicker.
+check(count("server/Services/GiftService.luau", "onGiftPrompt") == 2 and has("server/Services/GiftService.luau", "GiftPrompt:Connect(onGiftPrompt)") and count("client/Controllers/GiftController.luau", "GiftPrompt:Fire") == 1 and count("client/Controllers/GiftController.luau", "send(key, ") == 1, "T-776 (1) cadeau Robux : seulement sur le remote GiftPrompt, envoyé à un seul endroit (clic d'une ligne)")
+-- Copie d'un objet volé (L-1002, éteinte ; écrans pas encore branchés) : fenêtre seulement sur le remote RevengeBuy.
+check(count("server/Services/RevengeService.luau", "onBuy") == 2 and has("server/Services/RevengeService.luau", "RevengeBuy:Connect(onBuy)"), "T-776 (1) copie d'un objet volé : seulement sur le remote RevengeBuy")
 -- Bulles du tapis : Claim seulement par le remote ClaimBubble, envoyé au clic de la bulle ; refusée au tuto (banc l821).
 check(count(BS, "BubbleService.Claim(") == 2 and count(BC, "ClaimBubble:Fire") == 2 and matches(BC, "button%.Activated:Connect%(function%(%)%s+claim%(view%)"), "T-776 (1) bulles : Claim par ClaimBubble, au clic de la bulle")
 -- Serveur : fenêtres sur demande du client (remotes envoyés par un clic), Open Now par E sur son objet sous antivol.
@@ -394,7 +406,7 @@ local GD = "client/Controllers/TutorialGuideController.luau"
 check(has(GD, 'return Logic.On(Features, isDev, "TutorialSmashHint") and not Logic.On(Features, isDev, "TutorialV4")'), "T-778 « SMASH! » jamais avec TutorialV4 (smashOn)")
 check(has(GD, 'local v4 = Logic.On(Features, isDev, "TutorialV4")') and has(GD, "updateInvite(wanted and not v4, plot)"), "T-778 grosse invite « Put it down to unlock it! » jamais avec TutorialV4")
 if CAND then
-	check(on("TutorialV4") and not on("TutorialSmashHint") and on("TutorialPlaceGuide"), "T-778 candidate : TutorialV4 allumé (SMASH et grosse invite jamais montrés), TutorialSmashHint éteint, anneau de pose (TutorialPlaceGuide) allumé")
+	check(on("TutorialV4") and on("TutorialPlaceGuide"), "T-778 candidate : TutorialV4 allumé (SMASH et grosse invite jamais montrés, même TutorialSmashHint allumé), anneau de pose (TutorialPlaceGuide) allumé")
 else
 	check(not on("TutorialPlaceGuide") and not on("TutorialSmashHint"), "T-778 coupée : anneau, invite et SMASH éteints en PROD")
 end

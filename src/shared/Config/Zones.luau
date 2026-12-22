@@ -50,18 +50,20 @@ end)()
 
 -- L-771 (12/12) : zone 7 « Japan » allumée ? Config/Rarities décide (Features.Zone7 / Zone7Dev, catalogue v3) : la zone 7
 -- existe ici si et seulement si Rarities.ZoneOdds[7] existe. Chargé s'il est là (bancs à liste de modules fixe : éteinte).
-local ZONE7: boolean = (function(): boolean
+-- ZoneOdds des zones ouvertes : lu aussi par les zones 8 à 12.
+local ZONE_ODDS: { [number]: any } = (function(): { [number]: any }
 	local found, module = pcall(function(): any
 		return script.Parent:FindFirstChild("Rarities")
 	end)
 	if found and module ~= nil then
 		local ok, result = pcall(require, module :: any)
 		if ok and type(result) == "table" and type(result.ZoneOdds) == "table" then
-			return result.ZoneOdds[7] ~= nil
+			return result.ZoneOdds
 		end
 	end
-	return false
+	return {}
 end)()
+local ZONE7: boolean = ZONE_ODDS[7] ~= nil
 
 -- Zone 2 facile (Cantin, 14/12 : « tu réduis la difficulté de la zone 2, juste la zone 2 […] après le tuto, elle peut direct
 -- aller à la zone 2 » ; Features.Zone2Easy / Zone2EasyDev, lu au chargement : pris au prochain serveur). Allumé, avec la
@@ -300,6 +302,75 @@ if ZONE7 then
 		ReturnDistance = if SHORT then 569 else 1_050, -- L-873 : map courte, voir SHORT
 		BaseIncome = 200_000,
 	})
+end
+-- Cantin 22/12 : zones 8 à 12, chacune ouverte si et seulement si Rarities.ZoneOdds[zone] existe (Features.Zone8 à Zone12). Speed
+-- du panneau (table 2 : 800T, 6Qa, 60Qa, 900Qa, 8Qi) : note 2026-12-22_calage_zones_7_a_12.md. Magasins : plan du 21/12, nord
+-- puis sud ; StoreIds : ceux de Config/StoreHazards. V0 : Theme, table 1 (SpeedRequired, BaseIncome), ReturnDistance.
+-- Kit : l'arme de chaque zone (800K, 3,2M, 12,8M, 51,2M, 204,8M de puissance ; 6Qi, 200Qi, 2Sx, 20Sx, 225Sx) attend son nom et
+-- son modèle (Clément, L-993). En attendant, le kit de la zone 7 : la vitrine garde ses PV et se casse seul. L'arme posée dans
+-- Config/Tools (TargetZones = la zone) devient le kit de sa zone, ici, avant de l'allumer.
+local LATER_KIT = { if Tools.ById.MagmaHammer ~= nil then "MagmaHammer" else "AngleGrinder", "Royal" }
+local LATER_ZONES: { ZoneBase } = {
+	{
+		Index = 8,
+		Theme = "Pet Shop",
+		Stores = { "Pet Palace", "Exotic Pets" },
+		StoreIds = { "PetPalace", "ExoticPets" },
+		SpeedRequired = 3e12,
+		EcoSpeedRequired = 800e12,
+		Kit = LATER_KIT,
+		ReturnDistance = if SHORT then 704 else 1_300,
+		BaseIncome = 1_600_000,
+	},
+	{
+		Index = 9,
+		Theme = "Viking",
+		Stores = { "Longhouse Traders", "Rune Forge" },
+		StoreIds = { "LonghouseTraders", "RuneForge" },
+		SpeedRequired = 100e12,
+		EcoSpeedRequired = 6e15,
+		Kit = LATER_KIT,
+		ReturnDistance = if SHORT then 853 else 1_575,
+		BaseIncome = 12_800_000,
+	},
+	{
+		Index = 10,
+		Theme = "Ancient Egypt",
+		Stores = { "Pharaoh's Bazaar", "Tomb Treasures" },
+		StoreIds = { "PharaohsBazaar", "TombTreasures" },
+		SpeedRequired = 3e15,
+		EcoSpeedRequired = 60e15,
+		Kit = LATER_KIT,
+		ReturnDistance = if SHORT then 1_016 else 1_875,
+		BaseIncome = 102_400_000,
+	},
+	{
+		Index = 11,
+		Theme = "Knights",
+		Stores = { "Royal Armory", "Dragon's Roost" },
+		StoreIds = { "RoyalArmory", "DragonsRoost" },
+		SpeedRequired = 100e15,
+		EcoSpeedRequired = 900e15,
+		Kit = LATER_KIT,
+		ReturnDistance = if SHORT then 1_192 else 2_200,
+		BaseIncome = 819_200_000,
+	},
+	{
+		Index = 12,
+		Theme = "Atlantis",
+		Stores = { "Pearl Vault", "Coral Palace" },
+		StoreIds = { "PearlVault", "CoralPalace" },
+		SpeedRequired = 3e18,
+		EcoSpeedRequired = 8e18,
+		Kit = LATER_KIT,
+		ReturnDistance = if SHORT then 1_382 else 2_550,
+		BaseIncome = 6_553_600_000,
+	},
+}
+for _, zone in LATER_ZONES do
+	if ZONE_ODDS[zone.Index] ~= nil then
+		table.insert(List, zone)
+	end
 end
 -- La zone 6 se casse à deux joueurs (Balance.WindowHP), avec ou sans zone 7 ; à partir de la zone 7, une vitrine se casse
 -- seul au kit (Cantin, 22/12). Shared/AdvicePanel (force écrite sur le panneau) suit la même règle.

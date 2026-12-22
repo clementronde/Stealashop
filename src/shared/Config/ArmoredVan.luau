@@ -73,7 +73,7 @@ local ArmoredVan = {
 	MinShare = 0.02, -- V0 proposé (Cantin, 23/11) : 2 % des PV au moins
 	Rewards = {
 		-- Top 3 : le meilleur colis (Partie 2 : « Luxe pour le top 3 ») : zone suivante, ses 3 meilleures raretés.
-		{ MaxRank = 3, Label = "Top 3 Box", Rule = { ZoneStep = 1, TopCount = 3, TopWeights = { 60, 30, 10 }, Exclude = { "Secret" } } },
+		{ MaxRank = 3, Label = "Top 3 Box", Rule = { ZoneStep = 1, TopCount = 3, TopWeights = { 60, 30, 10 }, Exclude = { "Secret", "Divine" } } },
 		-- 15 % des dégâts ou plus : colis de sa zone, meilleure rareté × 1,5 (comme le palier de 15 min).
 		{ MinShare = 0.15, Label = "Big Box", Rule = { ZoneStep = 0, TopBoost = 1.5 } },
 		-- Les autres : colis de sa zone, aux chances des rayons.

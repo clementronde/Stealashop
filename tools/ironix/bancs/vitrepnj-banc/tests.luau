@@ -20,7 +20,7 @@ local WINDOW_A = STORE_A:FindFirstChild("Window")
 local SHUTTER_A = STORE_A:FindFirstChild("Shutter")
 
 check(FeatVp.NpcWindowRegen == ONVP and FeatVp.NpcWindowRegenDev == true,
-	"0 Features : NpcWindowRegenDev allumé (DEV), NpcWindowRegen = " .. tostring(ONVP) .. " ici (PROD éteint)")
+	"0 Features : NpcWindowRegenDev allumé (DEV), NpcWindowRegen = " .. tostring(ONVP) .. " ici (posé par le banc)")
 check(ShatterVp.NpcRegen ~= nil and ShatterVp.NpcRegen.Seconds == 10, "0 Config/Shatter.NpcRegen.Seconds = 10 (Cantin 14/12)")
 check(RegenVp.On() == ONVP and HeistVp.Regen.On() == ONVP, "0 NpcWindowRegen.On() et StoreHeistService.Regen.On() = l'interrupteur")
 
