@@ -87,7 +87,7 @@ for pass in $PASSES; do
 		mutant "boost Robux effacé à la mort" $G 's/ and endsAt == cloak\.EndsAt then/ then/' defauts
 		mutant "invisible, objet en main" $G 's/ or player:GetAttribute\(HeldItem\.PlayerAttribute\) ~= nil then/ then/' defauts
 		mutant "recharges effacées au départ" $G 's/forgetReady\(player\.UserId\)/readyAt[player.UserId] = nil/' defauts
-		mutant "recharges plus affichées au retour" $G 's/for id, at in readyAt\[player\.UserId\] or \{\} do/for id, at in {} :: any do/' defauts
+		mutant "recharges plus affichées au retour" $G 's/if ready ~= nil then -- revenu/if false then -- revenu/' defauts
 		mutant "achat hors télémétrie" $G 's/\tpcall\(TelemetryService\.LogEconomy[^\n]*\n//' defauts
 		mutant "télémétrie en panne bloque l'achat" $G 's/pcall\(TelemetryService\.LogEconomy, /TelemetryService.LogEconomy(/' defauts
 		continue

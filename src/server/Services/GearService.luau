@@ -623,8 +623,11 @@ local function forgetReady(userId: number)
 end
 
 local function onPlayerAdded(player: Player)
-	for id, at in readyAt[player.UserId] or {} do -- revenu avant la fin d'une recharge
-		player:SetAttribute(string.format(Gear.ReadyAttribute, id), Workspace:GetServerTimeNow() + at - os.clock())
+	local ready = readyAt[player.UserId]
+	if ready ~= nil then -- revenu avant la fin d'une recharge
+		for id, at in ready do
+			player:SetAttribute(string.format(Gear.ReadyAttribute, id), Workspace:GetServerTimeNow() + at - os.clock())
+		end
 	end
 	player.CharacterAdded:Connect(function()
 		clearEffects(player)
