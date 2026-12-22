@@ -3848,7 +3848,10 @@ function MonetizationService.Trials.recheck(player: Player)
 	end
 	local started = os.clock()
 	state.trialBusy = started
-	local ok, err = pcall(MonetizationService.Trials.recheckAll, player, state)
+	local ok, err = pcall(function(): any
+		MonetizationService.Trials.recheckAll(player, state)
+		return nil
+	end)
 	if state.trialBusy == started then
 		state.trialBusy = nil
 	end
