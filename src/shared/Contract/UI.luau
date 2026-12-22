@@ -2967,4 +2967,22 @@ UI.Fiches = {
 	},
 } :: { Fiche }
 
+-- Clément et Cantin 22/12 (Features.PromptDynamic) : BB_Prompt, le dessin des invites E du jeu, copié par
+-- PromptDynamicController (PromptDynamic/Look). Noms de Clément (L-425, tools/clement/uifx/uifx_prompt et uifx_hold). Taille
+-- du billboard en Offset = sa taille au contact (Roblox : 72 px de haut) ; contenu en Scale. Le code écrit les textes, KeyIcon
+-- (bouton de manette, doigt, touche spéciale), la largeur de HoldFill (0 à 1), la taille et l'opacité ; un élément caché ne
+-- bouge pas le reste. Facultatif : sans lui (ou sans Action), l'aspect des invites de Roblox.
+table.insert(UI.Billboards, {
+	Name = "BB_Prompt",
+	Class = "BillboardGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Card.Action", Class = "TextLabel" },
+		{ Path = "Card.Object", Class = "TextLabel", Optional = true, Note = "le nom de l'objet n'est pas écrit" },
+		{ Path = "Card.Key", Class = "TextLabel", Optional = true, Note = "la touche du clavier n'est pas écrite" },
+		{ Path = "Card.KeyIcon", Class = "ImageLabel", Optional = true, Note = "ni doigt ni bouton de manette" },
+		{ Path = "Card.HoldBar.HoldFill", Class = "GuiObject", Optional = true, Note = "le maintien ne se voit pas" },
+	} :: { Element },
+})
+
 return UI
