@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Économie B/T d'avant LuckP3 (Cantin 18/12), LockPlusFive, Zone1WindowHP5, Zone2Easy (14/12), WheelNoPotions et WheelMinOnePercent (17/12) ; table 1 comparée clé par clé (a486.pl). Allumés : bancs luckp3, zone2easy, wheelnopotions.
+exec bash "$(cd "$(dirname "$0")" && pwd)/enveloppe.sh" a486 l941-bancs/a486.sh "LockpickSkill LuckP3 LockPlusFive Zone1WindowHP5 Zone2Easy WheelNoPotions WheelMinOnePercent" "$@"

@@ -91,6 +91,14 @@
 --       en cours ; 0 : la fin de la coupure tout de suite), puis elle revient en SilenceUpTime s, au niveau baissé si une
 --       ouverture est en cours. Passe son éteinte : rien.
 --   GetState() rend aussi Duck (0 à 1, part de la baisse en cours) et Gain (gain commun appliqué).
+--
+-- L-953 (Clément 18/12, L953-Heist.patch recalé sur le film V29 ; Features.OpeningHeistMusic / …Dev, lu au début de chaque
+-- scène) : MUS_Heist joue aussi pendant l'ouverture d'un colis par le joueur local, crochetage compris, au rang du braquage
+-- (MUS_Steal, MUS_Victim et MUS_Chase gardent leur priorité). Déjà en train de jouer, elle continue sans repartir du début.
+-- Heist_Breath ne joue pas pour la seule ouverture. Coupé : comme avant.
+--   MusicController.OpeningHeist(key, on)   on : une scène d'ouverture commence (RevealController) ; off : elle est finie. La
+--       musique tient encore jusqu'à la fin de RevealProtected (le serveur le lève un instant après le film) : sans cela, elle
+--       tomberait à zéro entre le film et la fuite, puis repartirait du début.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -171,6 +179,7 @@ local PLOT_TAG = "PlayerPlot"
 local PLOT_INDEX_ATTRIBUTE = "PlotIndex"
 local STEAL_OPEN_ATTRIBUTE = "StealOpen"
 local PLOT_WINDOW_PATTERN = "^Plot_(%d+)"
+local PROTECTED_ATTRIBUTE = "RevealProtected" -- L-953 : Shared/ShelfOpenState.ProtectedAttribute (StoreHeistService)
 -- Posés par le serveur (mêmes noms dans TruckEventService et CarryService).
 local TRUCK_TAG = "EventTruck"
 local DROPS_FOLDER = "CarryDrops"
@@ -217,6 +226,13 @@ local soundPassLooked = false
 -- Audit copie conforme 15/12 (Features.ProtoFidelityChase, revu à chaque revue) : fondus de MUS_Heist du prototype.
 local PROTO_CHASE: any = (Music :: any).ProtoChase
 local protoHeist = false
+-- L-953 (OpeningHeist) :
+local OPENING_FADE = 0.18 -- s : fondu vers MUS_Heist pendant l'ouverture (L953-Heist.patch de Clément)
+local openingKeys: { [string]: boolean } = {} -- scènes d'ouverture du joueur local en cours
+local openingTail = false -- scène finie, RevealProtected pas encore levé par le serveur
+local openingOnly = false -- MUS_Heist visée pour la seule ouverture (aucun braquage en cours) : pas de respiration
+local breathPart = 1 -- part de la respiration : 1 en braquage, descend à 0 quand seule l'ouverture garde MUS_Heist
+local lastHeistLevel = 0 -- part de MUS_Heist à l'image d'avant
 
 local function sayOnce(key: string, message: string, isProblem: boolean?)
 	if not IS_STUDIO or said[key] then
@@ -514,6 +530,27 @@ local function protoChaseOn(): boolean
 	return ok and value == true
 end
 
+-- L-953 (Features.OpeningHeistMusic) : module ou interrupteur absent : éteint.
+local function openingHeistOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, value = pcall(function(): any
+		return (require(module) :: any).On("OpeningHeistMusic")
+	end)
+	return ok and value == true
+end
+
+-- L-953 : le joueur local ouvre un colis (scène en cours, ou finie et pas encore rendue au jeu par le serveur).
+local function opening(): boolean
+	if next(openingKeys) ~= nil then
+		return true
+	end
+	openingTail = openingTail and localPlayer:GetAttribute(PROTECTED_ATTRIBUTE) == true
+	return openingTail
+end
+
 -- Musique d'événement à jouer, dans l'ordre de priorité, et son événement ; nil : le fond.
 local function eventTrack(position: Vector3?): (string?, EventKind?)
 	if STEAL_ON then
@@ -534,7 +571,9 @@ local function eventTrack(position: Vector3?): (string?, EventKind?)
 	if api and api.IsChased() and (chasedFor >= CHASE_DELAY or audible) and ensureTrack(Music.ChaseTrack, CHASE_EFFECT) then
 		return Music.ChaseTrack, CHASE
 	end
-	if (heistRunning() or (STEAL_ON and plotHeistRunning(position))) and ensureTrack(Music.HeistTrack, HEIST_EFFECT) then
+	local robbing = heistRunning() or (STEAL_ON and plotHeistRunning(position))
+	if (robbing or opening()) and ensureTrack(Music.HeistTrack, HEIST_EFFECT) then
+		openingOnly = not robbing -- L-953
 		return Music.HeistTrack, HEIST
 	end
 	if position then
@@ -672,15 +711,16 @@ end
 local function fade(dt: number)
 	stepSoundPass(dt)
 	local gain = soundGain()
-	local rate = rateOf(dt, Music.FadeTime)
+	local fast = next(openingKeys) ~= nil and target == Music.HeistTrack -- L-953 : l'ouverture prend la musique en OPENING_FADE s
+	local rate = rateOf(dt, if fast then OPENING_FADE else Music.FadeTime)
 	for name, track in tracks do
 		local goal = if name == target then 1 else 0
 		local level = track.Level
 		if level < goal then
 			-- a477 (L-385) : les pistes de tension montent en TensionFadeIn s.
 			-- Audit copie conforme 15/12 (ProtoFidelityChase) : MUS_Heist monte en ProtoChase.HeistFadeIn s.
-			local up = if FAST_IN[name]
-				then rateOf(dt, STEAL.TensionFadeIn)
+			local up = if fast then rate
+				elseif FAST_IN[name] then rateOf(dt, STEAL.TensionFadeIn)
 				elseif protoHeist and name == Music.HeistTrack then rateOf(dt, PROTO_CHASE.HeistFadeIn)
 				else rate
 			level = math.min(level + up, goal)
@@ -712,7 +752,19 @@ local function fade(dt: number)
 		end
 	end
 	local heistTrack = tracks[Music.HeistTrack]
-	updateBreath(if heistTrack then heistTrack.Level else 0)
+	local heistLevel = if heistTrack then heistTrack.Level else 0
+	-- L-953 : la respiration sort et revient avec les fondus de MUS_Heist quand le braquage passe à la seule ouverture et
+	-- retour ; hors ouverture, breathPart vaut 1 (la part de MUS_Heist, comme avant).
+	local part = if openingOnly then 0 else 1
+	if heistLevel <= 0 or lastHeistLevel <= 0 then
+		breathPart = part -- MUS_Heist part du silence : rien à fondre
+	elseif breathPart > part then
+		breathPart = math.max(breathPart - rateOf(dt, if protoHeist then PROTO_CHASE.HeistFadeOut else Music.FadeTime), part)
+	elseif breathPart < part then
+		breathPart = math.min(breathPart + rateOf(dt, if protoHeist then PROTO_CHASE.HeistFadeIn else Music.FadeTime), part)
+	end
+	lastHeistLevel = heistLevel
+	updateBreath(heistLevel * breathPart)
 end
 
 local function step(dt: number)
@@ -769,6 +821,22 @@ function MusicController.Duck(key: string, on: boolean)
 	elseif soundPassOn() and SOUND_PASS.MusicDuck ~= false then -- Cantin 08/12 après test : MusicDuck = false
 		duckKeys[key] = true
 	end
+end
+
+-- L-953 : voir l'en-tête (API).
+function MusicController.OpeningHeist(key: string, on: boolean)
+	if on then
+		if not openingHeistOn() then
+			return
+		end
+		openingKeys[key] = true
+	elseif openingKeys[key] then
+		openingKeys[key] = nil
+		openingTail = true
+	else
+		return
+	end
+	sinceCheck = math.huge -- musique revue dès la prochaine image
 end
 
 function MusicController.Silence(hold: number)

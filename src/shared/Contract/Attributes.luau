@@ -7,6 +7,10 @@ local Attributes = {
 	-- l'interrupteur est éteint, le code ignore ce qui porte Zone = 7 (Config/Zones[7] absent) et le ContractChecker ne le
 	-- compte pas. Pareil pour les zones 8 à 12 (22/12, Features.Zone8 à Zone12).
 	Zone = { Name = "Zone", Min = 1, Max = 12 },
+	-- Passants (L-1008 point 2, 22/12) : facultatifs, sur le modèle NPC_Passerby_Z<n>_<NN>. WalkSpeed : sa vitesse de balade ;
+	-- WalkAnimSpeed : la vitesse au sol pour laquelle sa Walk est faite. Studs/s ; hors bornes : ramenés (Config/Passerby.Life).
+	WalkSpeed = { Name = "WalkSpeed", Min = 1.5, Max = 10 },
+	WalkAnimSpeed = { Name = "WalkAnimSpeed", Min = 1.5, Max = 10 },
 	-- Vague 76 (Cantin et Clément, 19/11) : plus d'attribut Tier (Standard, Premium, Luxe) au contrat : les colis des
 	-- rayons n'ont plus de type, seulement une rareté (attribut BoxRarity, posé par le code).
 	-- Identifiant de catalogue d'un objet exposé ITM_* (texte non vide) : le nom du modèle sans
@@ -90,6 +94,8 @@ local Attributes = {
 		-- Map et modèles
 		{ Name = "AccentColor", On = "parcelle PlayerPlot (Color3)", By = "ShopStageService" },
 		{ Name = "RiseHeight", On = "mur de nuit NightWall (studs)", By = "NightCycleService" },
+		{ Name = "SwayAngle", On = "modèle WindSway du hub (degrés, L-322)", By = "WindSwayController" },
+		{ Name = "ReferenceSize", On = "modèle FX_Coveted_1 à _3 (studs, facultatif, L-1007)", By = "CovetedFxController" },
 		{ Name = "RowCut", On = "gabarit PLOT_Shop (booléen, L-190)", By = "Config/ShopGrowth, ShopStageService" },
 		{ Name = "LabelColor", On = "LabelPoint d'un comptoir du hub (Color3, L-165)", By = "Config/Hub, HubController" },
 		{ Name = "Stat", On = "panneaux et statues de classement du hub", By = "Config/Leaderboard, Config/WeeklyLeaderboard" },
@@ -121,6 +127,8 @@ local Attributes = {
 		{ Name = "Q", On = "tuile de UI_SkillTree (avec R : coordonnées hexagonales)", By = "SkillTreeController" },
 		{ Name = "RarityColor", On = "palier Assets/UI/ShopCardBg/<Rareté> (avec BorderColor, IconScale…)", By = "Shared/ShopCardTier" },
 		-- Posé par le code, lu par le client
+		{ Name = "BaseShieldUntil", On = "parcelle PlayerPlot sous bouclier de base (et Player de son propriétaire) : heure serveur de fin (Workspace:GetServerTimeNow()) ; absent = pas de bouclier (L-981)", By = "BaseShieldService, PvPService, PvPController, RefusedHit, dôme de Clément" },
+		{ Name = "BaseShieldTier", On = "parcelle PlayerPlot sous bouclier de base : 1 (1 h, essai offert), 2 (24 h) ou 3 (72 h), couleur du dôme ; absent = pas de bouclier (L-981)", By = "BaseShieldService, dôme de Clément" },
 		{ Name = "HazardArmedAt", On = "Player dans un magasin piégé : heure serveur où ses pièges comptent, −1 au repos", By = "StoreHazardService, StoreHazardController" },
 		{ Name = "HazardSeenAt", On = "Player : heure serveur où une caméra a commencé à le voir", By = "StoreHazardService, StoreHazardController" },
 		{ Name = "HazardHitAt", On = "pièce d'un dossier Hazards : heure serveur du dernier déclenchement", By = "StoreHazardService, StoreHazardController" },

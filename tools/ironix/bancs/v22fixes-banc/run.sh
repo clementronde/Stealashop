@@ -2,10 +2,10 @@
 # Banc v22fixes (L-932 et L-935 point 1, Clément 16/12 : corrections fonctionnelles de l'ouverture des colis ; chantier de
 # fidélité, lot A, passe A0, F-006 : reprises seules de la branche UnboxV22Fixes ; Features.UnboxV22Fixes / UnboxV22FixesDev ;
 # Config/Lockpick.OnOpen.V22Fixes). Passes :
-#   regle-on, regle-prod, regle-off  (tests.regle.luau, faux arbre du banc crochetage) : vrais Config/Lockpick, Features,
+#   regle-on, regle-prodon, regle-prod, regle-off  (tests.regle.luau, faux arbre du banc crochetage) : vrais Config/Lockpick, Features,
 #        Shared/Lockpick, UnboxPlan et server/Services/Reveal/OpenPick : (a) zone entre 30 et 60 % du tour, (d) départ de
-#        l'aiguille, (e) série continuée après un raté, (h) plafond du serveur ; on = jeu DEV (allumé), prod = jeu hors DEV
-#        (éteint), off = copie de src où UnboxV22FixesDev = false (éteint). La durée réelle du film « Grosse » qui fixe le
+#        l'aiguille, (e) série continuée après un raté, (h) plafond du serveur ; on = jeu DEV, prodon = jeu hors DEV (allumés),
+#        prod = jeu hors DEV où UnboxV22Fixes = false, off = les deux à false (éteints). La durée réelle du film « Grosse » qui fixe le
 #        plafond est mesurée par le banc cinemav22 (passe on, section plafond).
 #   client  (LockpickController lu) : "Retry" traité comme un test suivant, rouge, son et secousse du raté.
 # Rouge sur la base 4acf9248 / 56870949 (ni V22Fixes, ni Skip, ni Retry).
@@ -39,9 +39,13 @@ sources() { # $1 racine src, $2 liste de fichiers et de dossiers
 AVANT="$TMP/src-avant"
 cp -r "$ROOT/src" "$AVANT"
 perl -pi -e 's/^(\t)LockpickSnap(Dev)? = true,/${1}LockpickSnap${2} = false,/' "$AVANT/shared/Config/Features.luau"
-# Copie de src où UnboxV22FixesDev = false (passes off).
+# 22/12 : UnboxV22Fixes vaut true partout (Cantin 17/12, f0cd3ef2) : copie où X = false (passe prod), puis où les deux = false (off).
+PRODCOUPE="$TMP/src-prod"
+cp -r "$AVANT" "$PRODCOUPE"
+perl -pi -e 's/^(\t)UnboxV22Fixes = true,/${1}UnboxV22Fixes = false,/' "$PRODCOUPE/shared/Config/Features.luau"
+grep -q "^	UnboxV22Fixes = false," "$PRODCOUPE/shared/Config/Features.luau" || echo "  (copie coupée : UnboxV22Fixes introuvable)"
 COUPE="$TMP/src-off"
-cp -r "$AVANT" "$COUPE"
+cp -r "$PRODCOUPE" "$COUPE"
 perl -pi -e 's/^(\t)UnboxV22FixesDev = true,/${1}UnboxV22FixesDev = false,/' "$COUPE/shared/Config/Features.luau"
 grep -q "^	UnboxV22FixesDev = false," "$COUPE/shared/Config/Features.luau" || echo "  (copie coupée : UnboxV22FixesDev introuvable)"
 
@@ -63,10 +67,11 @@ run() { # $1 nom de la passe, $2 fichier assemblé, $3 motif de la ligne de rés
 	failed=$((failed + f))
 }
 
-for pass in regle-on regle-prod regle-off; do
+for pass in regle-on regle-prodon regle-prod regle-off; do
 	mode="${pass#regle-}"
 	SRC="$AVANT"
 	[ "$mode" = off ] && SRC="$COUPE"
+	[ "$mode" = prod ] && SRC="$PRODCOUPE"
 	OUT="$TMP/$pass.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "local VERBOSE = true"; else echo "local VERBOSE = false"; fi

@@ -38,7 +38,7 @@ Journal détaillé du 21 et du 22/12 (hors git) : `agents/reserve-2112/ETAT.md`.
 2. Un RESET garde-t-il les packs d'argent, de vitesse et de tapis payés ? (Aujourd'hui perdus, la fenêtre le dit.)
 3. Allumer RESET en PROD après T-905 et T-906 ? Allumer le bouton E dynamique en PROD après T-903 ?
 4. Zone 7 : cinq points écrits dans la Réserve (ligne « Zone 7 »).
-5. Chance sur la meilleure caisse de chaque zone, et plafond de la caisse exclusive (Réserve).
+5. Force de la Luck sur la meilleure caisse : réglé le 18/12 au soir (`LuckP3`) ; document prêt pour l'autre IA, conseil : garder (Réserve).
 6. L-999.
 7. Changer de conversation à une frontière de travail plutôt qu'à 350 K ?
 
@@ -102,12 +102,12 @@ Procédure : skill `interrupteurs-publication`, puis `docs/claude/notes/2026-12-
 - **Liaison** : numéro L- vérifié sur `origin/main` juste avant d'écrire ; modifier la ligne voulue seulement. Contrôle de la place : `bash tools/ironix/contrat/controle-studio.sh`.
 - `StoreHeistService` et `GuardService` sont au plafond de 200 locales : passer par un champ de table.
 
-## 8. Bancs rouges anciens (pas des défauts du jeu)
+## 8. Bancs rouges anciens
 
-Les mêmes échecs existaient avant le 21/12. Une assertion de plus, ou un autre nom, est à examiner. Relevé du 22/12 : le refaire avant de s'y fier.
+Les 46 bancs de l'ancienne liste relus un par un le 22/12 (`agents-rapport/bancs-rouges-2212.md`) : aucun vrai défaut du jeu, attentes mises à jour. **S'ils rougissent, c'est à examiner.** Reste rouge, exprès :
 
-- **Attentes à mettre à jour** : l801, l800, grosobjets, etiquettetaille, tailleminimum, a188, crochetage, v22fixes, crochetarbre, cinemav22, lotl1612, tutodefend, a41-anim, a590, foule1612, l605, a159, profils (9), a98 (1), adminjournal (4), a08, a284, tutov4, tutov5, tutov7, tutogift, vitres889, fideliteb1 (13), a598 (5), promesses, l884, clement1412, a53, a61, a62, a105, a303, a309, zone2easy (depuis le 17/12).
-- **a486** (économie) : sa passe « chance » plante au démarrage, 0 vérification. Elle teste le modèle « R2 » d'avant le 18/12, remplacé par `LuckP3` (banc `luckp3`, vert) : la retirer au prochain passage sur la Luck. Ses autres échecs comparent à des fichiers d'avant.
-- **a09** (1 échec, « une entrée par marqueur du joueur ») : des animations à marqueur (ouverture des colis, entre autres) n'ont pas d'entrée dans `Anim/MarkerSounds` ; rouge avant et après L-998. Les coups d'armes ont tous la leur.
-- **Ne pas adapter** : a312 (photo du contrat de novembre).
-- **Script absent** : lockpicktiming, lockpicktimingcoupe, testprep. **Cause non cherchée** : a158.
+- **a312** : 2 échecs, `UI_GiftPicker` et `UI_LockTrap`, écrans ajoutés depuis la photo du contrat de novembre. Un troisième est à examiner.
+
+**En cours de tri le 23/12** : 81 autres bancs rouges sur `main` entre le 18 et le 22/12, jamais jugés (rapports `agents-rapport/rouges-a-2312.md`, `-b`, `-c`).
+
+Nouveau rouge après une décision : l'attente se corrige dans le même lot que la règle, avec la date de la décision. Un interrupteur neuf à `X = true` rougit les bancs d'avant : couper X **et** XDev dans leur copie (`tools/ironix/bancs/notes/bancs-rouges-2212/enveloppe.sh`). Bancs hors dépôt : leurs attentes à jour sont dans ce même dossier.

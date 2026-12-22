@@ -117,6 +117,13 @@ for pass in off on; do
 	sed -i 's/^\tTutorialV3 = false,/\tTutorialV3 = true,/; s/^\tWeaponsV2 = false,/\tWeaponsV2 = true,/; s/^\tAurasRemoved = false,/\tAurasRemoved = true,/; s/^\tBotShop = true,/\tBotShop = false,/' "$OUT"
 	# Le tuto du DEV d'aujourd'hui dans les deux passes : tuto v4 et ses variantes, catalogue v3, 2e colis boosté (L-882).
 	sed -i 's/^\tTutorialV4 = false,/\tTutorialV4 = true,/; s/^\tTutorialTrain5 = false,/\tTutorialTrain5 = true,/; s/^\tTutorialBatLater = false,/\tTutorialBatLater = true,/; s/^\tTutorialSpawnSafe = false,/\tTutorialSpawnSafe = true,/; s/^\tItemsV3 = false,/\tItemsV3 = true,/; s/^\tTutorialSecondBoxLuck = false,/\tTutorialSecondBoxLuck = true,/' "$OUT"
+	# 22/12 : ces passes prouvent le palier v5 ; allumé partout depuis le 17/12 (f0cd3ef2, Cantin : plus aucune différence entre
+	# DEV et PROD), il se coupe ici, la passe « on » le rallume. Les paliers d'après (v7, message du cadeau) : tutov7, tutogift.
+	# Un nom absent du fichier est une erreur : la passe serait fausse sans le dire.
+	for f in TutorialV5 TutorialV5Fix TutorialV7 TutorialGiftMessage TutorialDirectRoll TutorialSpawnCamera; do
+		grep -qE "^\s$f = (true|false)," "$OUT" || { echo "$NAME : interrupteur $f introuvable : 0 vérification(s), 1 échec(s)"; total_f=$((total_f + 1)); }
+		sed -i "s/^\t$f = true,/\t$f = false,/" "$OUT"
+	done
 	n=$(grep -cE "^\s(TutorialV4|TutorialTrain5|TutorialBatLater|TutorialSpawnSafe|ItemsV3|TutorialSecondBoxLuck) = true," "$OUT")
 	[ "$n" -ge 6 ] || { echo "$NAME : passe $pass, interrupteurs du DEV pas allumés ($n/6) : 0 vérification(s), 1 échec(s)"; total_f=$((total_f + 1)); continue; }
 	if [ "$pass" = "on" ]; then

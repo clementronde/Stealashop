@@ -1846,6 +1846,7 @@ local function buildItemModel(
 		local KeptOdds = require(keptModule :: any) :: any
 		display:SetAttribute(KeptOdds.Attribute, if KeptOdds.On() then KeptOdds.Sanitize(entry.Odds) else nil)
 	end
+	if entry.Coveted ~= nil then (require(ReplicatedStorage.Shared.Config.Coveted) :: any).Mark(display, entry) end -- L-1007
 	return display, income
 end
 

@@ -21,7 +21,7 @@
 | **« WANTED »** : les joueurs présents dans notre base, croix rouge façon « contrat signé » quand ils en sortent | `WantedList` : éteint | Cantin 21/12 ; 22/12 : « tu peux lancer » | `UI_Wanted` | L-994 |
 | **Aura des séries de vols** à 3, 5 et 10 vols sans être frappé ni attrapé | `StealStreakAura` : éteint · `StealStreak` : allumé | Cantin 18/12 : « mettre un peu une aura pour les séries de vols qu'une personne fait sans se faire choper, sans se faire taper une seule fois » | `FX_StealStreak_1` à `_3` ; Cantin confirme les seuils 3, 5, 10 | L-983 · bancs `streakdef`, `streakdefmut` |
 | **Mutations Disco et Meteor** sur les objets ouverts pendant ces événements | `EventMutations` : éteint | Cantin 21/12 | Visuels des mutations ; Cantin confirme les V0 : Disco 5 %, ×3 ; Meteor 4 %, ×4 | L-983 · banc `coteobjet` |
-| **Équipements**, en argent du jeu : vitesse ×1,5, ressorts, gifle, piège, taser, menottes, lasso, invisibilité. Pas de grappin | `Gear` : éteint | Cantin 21/12 : cette liste est la base ; 22/12 : « pas assez cher, il faudrait que ça aille jusqu'à des Qa au bout » (refait : 50K à 50Qa, à juger en jeu) | Modèles, icônes et écran ; relecture profonde (achat, profil) ; achat et sauvegarde joués par Cantin | L-983 · banc `equipements` |
+| **Équipements**, en argent du jeu : vitesse ×1,5, ressorts, gifle, piège, taser, menottes, lasso, invisibilité. Pas de grappin | `Gear` : éteint | Cantin 21/12 : cette liste est la base ; 22/12 : « pas assez cher, il faudrait que ça aille jusqu'à des Qa au bout » (refait : 50K à 50Qa, à juger en jeu) ; 22/12 au soir : ni gifle ni taser en zone safe, même pour défendre sa boutique ; pas de soda avec un objet volé, à un joueur ou à un magasin ; piège, menottes et lasso **permis** sur un joueur que le vigile poursuit (codé) | Modèles, icônes et écran ; relecture profonde (achat, profil) ; achat et sauvegarde joués par Cantin | L-983 · banc `equipements` |
 | **Cadeau Robux** : offrir une offre à un joueur du serveur (14 consommables, VIP, Auto Collect, Long Lock, +4 Displays) | `RobuxGift`, `RobuxGiftPasses`, `RobuxGiftTiers` : éteint | Cantin 18/12 : « on le met en réserve finalement, on le met pas en prod » | Écran de choix du joueur (le repli gris est « dégueulasse ») ; règle des paliers (recommandé : le suivant de qui reçoit) ; remettre en vente les 18 produits PROD ; compter ces Robux dans TOP ROBUX WEEK (`MonetizationService.WeeklyRobux` dans GiftService, une fois par PurchaseId) ; achat réel par Cantin | L-972 · bancs `cadeau`, `cadeaumut` |
 | **Invisible 2 min** (boost Robux, 79 R$) : invisible aux joueurs et aux vigiles, visible dès qu'on tient un objet ; aucun bouton à l'écran. Rien à voir avec l'invisibilité des équipements | `InvisibleBoost` : éteint | Cantin 14/12 : « pour cette tâche-là, on va pas la sortir maintenant en prod. Tu la mets en réserve aux prochaines mises à jour » | Icône `UI_Icon_Invisible` ; créer les produits DEV et PROD au nom du groupe, hors vente (Id à 0 aujourd'hui) ; essai à deux (vu ou pas vu, vigiles, objet pris) | L-832 |
 | **Sifflotement du vigile**, le son | `GuardWhistleSound` : éteint | — | L'oui de Clément après l'écoute des trois phrases | — |
@@ -29,12 +29,13 @@
 | **Vitre sur les présentoirs**, 5 niveaux dans Upgrades | `DisplayGlass` : éteint | Cantin 21/12 | Branchements (`vitrepresentoir-banc/pose.patch`) après le bouclier ; valeurs à valider ; `WIN_Plot_DisplayGlass` et icône de Clément ; relecture et essai | banc `vitrepresentoir` |
 | **Plus gros objets**, du serveur et de tous les serveurs | `TopItems` : éteint | Cantin 21/12 | `UI_TopItems` et son bouton ; modèle d'effacement `User_{UserId}` au Creator Hub ; valeurs à valider | banc `topitems2212` |
 | **Onglet des mises à jour** | `UpdateLogTab` : éteint | Cantin 21/12 | `UI_UpdateLog` et son bouton ; textes à relire par Cantin | banc `topitems2212` |
+| **Racheter une copie d'un objet volé** (GET IT BACK), et l'écran du voleur qui réussit | `Revenge`, `StealWin` : éteint | Cantin 22/12 : une seule copie par jour entre les deux mêmes joueurs, aucune copie d'un objet vendu en Robux, éteint partout jusqu'à son test | `UI_Revenge` et `UI_StealWin` ; créer les 3 produits à 19, 49 et 99 R$ en PROD et DEV, avec l'accord de Cantin, puis leurs Ids et `REVENGE_READY` ; essai à deux comptes (`agents-rapport/revenge-serveur-2212.md`) ; **choix** : une copie achetée puis volée peut-elle être rachetée (oui aujourd'hui) ; au plus 3 achats par vol subi (V0) ; limite connue : deux complices sur deux serveurs peuvent avoir 2 copies le même jour, chacune payée ; vente hors du jeu à laisser coupée dans le Creator Hub | L-1002 · banc `revenge2212` |
 
 ## B. Codé, attend un essai ou un choix de Cantin
 
 | Quoi | Interrupteur et état | Décision | Ce qui manque | L- / tests |
 |---|---|---|---|---|
-| **Zone 7** et ses 12 objets | `Zone7` : éteint | Cantin 15/12 : contenu de Clément d'abord ; 22/12 : bonus ×3 à vie dès la zone 6, vitrines cassables seul dès la zone 7 | **Cinq choix ouverts**, ci-dessous, puis la suite de la liste | L-785, L-867, L-978, L-993 · T-757 · banc `zone7prep` |
+| **Zone 7** et ses 12 objets | `Zone7` : éteint | Cantin 15/12 : contenu de Clément d'abord ; 22/12 : vitrines cassables seul dès la zone 7 ; pas de bonus ×3 de Speed, seulement la prime fixe par rareté, et des tapis neufs jusqu'à la zone 12 | Deux petits choix (4 et 5), ci-dessous, puis la suite de la liste | L-785, L-867, L-978, L-993 · T-757 · banc `zone7prep` |
 | **Tuto à 8 consignes** : 8 textes au lieu d'une vingtaine, main tout de suite sur la case, texte du saut en secours après 2 s | `TutorialShort` : éteint | Cantin 22/12 : « Oui, fusionne » | À allumer dans la mise à jour **d'après** celle du cadeau tôt, sinon on ne sait pas lequel a changé les chiffres (mesures « V4Short »). Textes validés, `SubLabel` posé (DEV v2836). Compte neuf au téléphone avant la PROD : touche-t-on sa case à PLACE IT ON THE FLOOR, descend-on du tapis ? | L-995, L-997 · `agents-rapport/tutocourt-2212.md` |
 | **Poids porté** : vitesse et saut réduits selon le poids, objet volé à un joueur compris | `CarryWeightPhysics` : DEV seul | Cantin 21/12 : un objet de 50 000 kg ne doit pas aller aussi vite ni sauter aussi haut qu'un de 5 kg ; 22/12 : valeurs gardées, à juger en jeu | Jouer au DEV, puis l'accord pour la PROD | banc `portes` |
 | **Batte jugée sur ce que voit le frappeur** | `BatServerRewind` : éteint | Cantin 21/12 (coups imprécis) ; 22/12 : plus tard | Essai à deux au DEV. Favorise le frappeur, mais la victime le voit parfois loin | banc `batrewind` |
@@ -42,19 +43,21 @@
 | **Bouton E dynamique** | `PromptDynamic` : DEV seul | Cantin 22/12 | T-903, puis l'accord pour la PROD | L-996 · T-903 |
 | **×2 hors ligne** : CLAIM attend la fin d'un achat resté ouvert plus de 60 s | `OfflineDoubleFix` : DEV seul | Vague du 22/12 (achat) | T-910 | T-910 |
 | **Arrivée** : à la première visite, l'avatar casse l'écran de chargement ; ensuite, demi-tour de caméra | `LoadingBreak` : DEV seul | Cantin 22/12 : « Oui, au DEV » | T-911, puis l'accord pour la PROD ; rendu et sons de Clément | L-1004 · T-911 |
-| **Chance sur la meilleure caisse d'une zone** : ×3 Luck, Server Luck et ×2 permanent n'y changent que le poids, pas la rareté | rien (règle en jeu gardée) | Cantin 18/12 : « pour les caisses, on laisse ainsi ; on va revoir ça avec l'autre IA, avec ton document » | Le document des chances pour l'autre IA ; options : garder, faire agir la chance (à simuler), montrer l'effet sur le poids. Aussi : la caisse exclusive plafonne dès ×2,5 (les deux Épiques ne sortent plus) | banc `odds2` à adapter |
+| **Anti-triche plus juste** : les déplacements faits par le jeu n'excusent plus que leur propre distance ; un réseau qui coupe n'est plus pris pour un téléport | `AntiCheat2212` : DEV seul | Audit de sécurité du 22/12 (S1, S2, S5) | T-912, puis l'accord pour la PROD ; ce jour-là, a36 (M4b, M4c) à mettre à jour, tolérance voulue | T-912 · banc `antitriche2212` · `agents-rapport/antitriche-2212.md` |
+| **Le jardin balance au vent** : arbres, buissons et fleurs du hub, sur PC seulement | `WindSway` : DEV seul | Clément, L-322 | Regarder au DEV si le jeu reste fluide au milieu du jardin et si le mouvement plaît | L-322 · banc `petitsmonde` |
+| **Force de la Luck sur la meilleure caisse** : +9 à +12 points de rareté avec ×3 Luck (elle agit depuis le 18/12 au soir ; avant, seulement sur le poids) ; la caisse exclusive ne plafonne plus | `LuckP3` : allumé | Cantin 18/12 : « on va revoir ça avec l'autre IA, avec ton document » | Rien d'obligatoire : document prêt (`docs/claude/chances/2026-12-23_chances-pour-l-autre-ia.md`) ; conseil : garder. L'ancien document du 18/12 décrit la règle d'avant, ne pas l'envoyer | banc `luckp3` |
 | **Liseré au bord de l'écran** tant que le vigile nous voit | `SeenEdgeSignal` : éteint | Cantin 07/12 : « pour le signal au bord de mon écran, prépare une version activable pour l'essai […] je veux essayer d'abord avec le vigile et sa lampe seuls, puis activer le signal » | L'essai, jamais fait : `/feature SeenEdgeSignalDev on` au DEV | — |
 
-**Zone 7, les cinq choix de Cantin avant d'allumer** (chiffres : `docs/claude/notes/2026-12-22_zone7-cinq-choix.md`)
-1. **×3 de Speed à vie** en ramenant l'objet volé d'un autre : conseil, l'accepter (codé ainsi).
-2. **Pack de Speed à 399 R$** qui fait passer le panneau : conseil, l'accepter ; il fait gagner environ 1 h 45 sur 3 h 40, pas la zone.
-3. **Récompense d'Index** : conseil, 6 Qa d'argent au lieu de la traînée Void, que tout le monde a déjà.
+**Zone 7, les choix de Cantin avant d'allumer** (chiffres : `docs/claude/notes/2026-12-22_zone7-cinq-choix.md`)
+1. **Réglé (Cantin, 22/12)** : pas de ×3 de Speed ; prime fixe seulement. Retrait du code en cours (lot des zones 8 à 12).
+2. **Réglé (Cantin, 22/12 au soir)** : le pack de Speed à 399 R$ peut faire passer le panneau, accepté.
+3. **Réglé (Cantin, 22/12 au soir)** : finir l'Index de la zone 7 donne 6 Qa d'argent, plus la traînée Void. Code en cours (lot des zones 8 à 12).
 4. **Cartes Speed de la boutique** : conseil, le gamepass seul (codé ainsi).
 5. **Noms** Japan et Sakura : conseil, les garder.
 
 **Zone 7, le reste**
 - **Code** : fini le 22/12 ; à juger en jeu, la poursuite au panneau de la zone 7.
-- **Clément** : map et modèles, tapis et objets, `PLOT_Treadmill_Japan`, `FX_Trail_Sakura`, `ICON_Trail_Sakura`, `Advice.SpeedBonus` dans `UI_ZoneBanner`, 3 couleurs d'Index, `UI_Icon_Zone7`.
+- **Clément** : map et modèles, tapis et objets, `PLOT_Treadmill_Japan`, `FX_Trail_Sakura`, `ICON_Trail_Sakura`, 3 couleurs d’Index (`UI_Icon_Zone7` est posée).
 - **Le jour même** : fermer les anciens serveurs, ne pas éteindre ensuite (packs payés en attente).
 - Rapport : `agents-rapport/zone7-2212.md` ; fiche d'origine de T-757 : `docs/claude/notes/2026-12-15_tests-retires-2.md`.
 
@@ -62,11 +65,11 @@
 
 | Quoi | Interrupteur et état | Décision | Ce qui manque | L- / tests |
 |---|---|---|---|---|
-| **Pièges de la boutique** : colle, banane, portique ; un voleur, une fois par vol | `Traps`, `TrapsThiefOnly` : DEV seulement, à allumer ensemble | Cantin 22/12 : « on peut commencer à faire les défenses » | Son essai ; prix 1,8M / 56M / 31B à valider | banc `defenses` |
-| **Autres défenses** : caméras, radar, marquage, agent, garde, filet, trappe ; barre de PV de la vitre | `NewTraps`, `Cameras`, `CameraRadar`, `ShopDefenseMark`, `Bodyguards`, `DoorGuard`, `GlassHealthBar` : éteint | Cantin 22/12 : « on va juste retirer quelques trucs » | Accord de Cantin pour les abandonner (doublons, ou vol annulé) ; la barre de PV, plus tard | T-570, T-571 |
+| **Pièges de la boutique** : colle, banane, portique ; un voleur, une fois par vol | `Traps`, `TrapsThiefOnly` : DEV seulement, à allumer ensemble | Cantin 22/12 : « on peut commencer à faire les défenses » | Son essai ; prix 1,8M / 56M / 31B gardés en attendant (Cantin 22/12 : « on verra pour plus tard ») | banc `defenses` |
+| **Autres défenses** : caméras, radar, marquage, agent, garde, filet, trappe ; barre de PV de la vitre | `NewTraps`, `Cameras`, `CameraRadar`, `ShopDefenseMark`, `Bodyguards`, `DoorGuard`, `GlassHealthBar` : éteint | **Abandonnées pour l'instant** (Cantin, 22/12 au soir) | Rien ; à rouvrir seulement si Cantin le demande. La barre de PV : plus tard | T-570, T-571 |
 | **Gardes de la boutique** : agent qui poursuit le voleur, garde à la porte | `Bodyguards`, `DoorGuard` : éteint | Retirés pour la V1, Cantin 27/11 | Avec la défense | L-163 |
 | **Renaissance** : bouton, écran, avertissement, bonus permanent | `Rebirth`, `RebirthBT`, `RebirthKeepAll`, `RebirthCashWarning` : éteint | Cantin 10/12 | Décider ce qu'elle remet à zéro (seul l'argent ? L-545) | T-605, T-635 |
-| **Potions** : au sol, onglet, tuiles PotionLuck et PotionTime | `Potions` : éteint · `WheelNoPotions` : allumé | Cantin 10/12 ; 17/12 : « je pense pas qu'on va remettre des potions » | Rien | L-738 · T-701 |
+| **Potions** : au sol, onglet, tuiles PotionLuck et PotionTime, événement admin POTION RAIN | `Potions` : éteint · `WheelNoPotions` : allumé | Cantin 10/12 ; 17/12 : « je pense pas qu'on va remettre des potions » | Rien | L-738 · T-701 |
 | **Cabine d'essayage** et sa tuile | `FittingRoom` : éteint | Cantin 10/12 | Rien de technique | T-686 |
 | **Étiquette « BEST »** de l'écran Upgrades | `UpgradesBestTag` : éteint | Clément 22/12 : « y a pas de best » ; accord de Cantin | Retiré pour de bon : `BestTag` n'est plus au contrat | L-1001 |
 | **« View all tiers »** : tous les paliers de Speed dans la boutique Robux | `TrainingTierPicker` : éteint | Cantin 11/12 : « pas beau » | UI de Clément | L-653 · T-618 |
@@ -77,11 +80,10 @@
 | **« Pick Lock »** : crocheter l'antivol d'un objet | `Lockpick` : éteint | Clément 03/12, Cantin 05/12 ; jamais sorti | Décision de Cantin | L-604 |
 | **Objet lâché à une capture, sans limite de temps** | `GuardDropForever` : éteint | Clément 14/12 : « Laisser objet infiniment au sol quand attraper par guard » ; coupé par Cantin le 18/12 : 90 s au sol | Rien | — |
 | **Bouton de vitesse qui bat** sur son tapis | `TreadmillSpeedOffer` : éteint | Cantin 15/12, coupé le 16/12 | Décision de Cantin | L-467 |
-| **Silhouettes de la zone d'avant** à l'ouverture | `UnboxSilhouettesPrevZone` : éteint | Clément 02/12, Cantin 05/12 | Sans doute dépassé par le nouveau film d'ouverture : à vérifier | L-600 |
-| **Caméra dégagée** quand un rayon bouche l'ouverture | `UnboxAisleCamera` : éteint | Cantin 10/12 : « il y a une étagère juste derrière nous » | Sans doute dépassé par la caméra des magasins : à vérifier | — |
+| **Silhouettes de la zone d'avant** à l'ouverture | `UnboxSilhouettesPrevZone` : éteint | Clément 02/12, Cantin 05/12 | Rien. **Remplacé**, vérifié dans le code le 22/12 : dans les magasins, par le défilement d'objets (`UnboxItemRoll`) et les films (`UnboxCinemaV22`, `UnboxV29`), tous allumés. Rallumé, il ne changerait plus que l'ancienne scène : tuto, camion, fourgon, Fortune Vault. Code gardé | L-600 |
+| **Caméra dégagée** quand un rayon bouche l'ouverture | `UnboxAisleCamera` : éteint | Cantin 10/12 : « il y a une étagère juste derrière nous », puis « reviens comme avant […] mais tu caches l'étagère » | Rien. **Remplacé**, vérifié dans le code le 22/12, par le masquage des étagères (`UnboxHideShelves`), et `CinemaV22AisleFix` pour le film : allumés. Code gardé | — |
 | **Marques en plus de la flèche** du tuto v4 | `TutorialV4Marks` : éteint | Clément 13/12 : « une seule flèche », « un seul rectangle » | Rien | L-893 |
 | **Fourgon dans la bannière d'événement** | `ArmoredVanBanner` : éteint | Clément 02/12 | Rien | L-598 |
-| **Rayons remplis en 0,75 s** à la tombée de la nuit | `NightRefillSpread` : éteint | — | À corriger d'abord : casse l'annonce de l'aube (banc a522) | — |
 
 ## D. Idées et demandes, rien de codé
 
@@ -96,7 +98,7 @@
 | **BOUTIQUE DU JOUEUR** | | | | |
 | **Personnaliser le socle « best item »** dehors | rien (`ShopLikes` : allumé) | Cantin 14/12, pour une prochaine mise à jour | Tout ; les likes à côté sont faits | L-906 |
 | **OFFRES ROBUX** | | | | |
-| **Bouclier de base** 1 h, 24 h, 72 h, en heures réelles, et 10 min offertes après le premier vol subi | `BaseShield` et `BaseShieldShop` : code en cours (22/12) | Cantin 21 et 22/12 | Fin du code et relecture ; durées et prix à valider ; dôme (Clément) ; produits à créer | L-981 |
+| **Bouclier de base** 1 h, 24 h, 72 h, en heures réelles, et 10 min offertes après le premier vol subi | `BaseShield` et `BaseShieldShop` : code en cours (22/12) | Cantin 21 et 22/12 | Fin du code et relecture ; durées et prix **validés** : 49, 99 et 199 R$ (Cantin, 22/12 au soir) ; dôme (Clément) ; produits à créer | L-981 |
 | **Lock 30 min** à 19 R$ et **casser la porte d'un coup** à 19 R$, selon l'endroit | rien | Cantin 14/12 : « je suis d'accord … ce sera pour le prochain [mise à jour], tu ne le fais pas maintenant, mais tu te le notes » | Produits hors vente au nom du groupe, code, relecture profonde | L-817 |
 | **Quick Grab** (prendre sans rester appuyé) et **vitrine cassée d'un coup** | rien | Clément 14/12 ; Cantin 14/12 : « pour le quick grab et vitre d'un coup, ça sera pour une prochaine mise à jour, tu la mets en réserve » | Achat permanent ou pour N coups, prix | L-905 |
 | **Rare Box de la roue** : montée de zone comme le fourgon, en plus lent | rien | V0 du 07/12 : la laisser comme elle est | Décision de Cantin | — |
@@ -148,6 +150,12 @@ Déjà demandé : l'écran pour offrir à un autre joueur (18/12, L-972 ; sectio
 | **Tuto sauté dans Studio** | `TutorialSkipInStudio` : éteint | Un Play de Studio a le tuto comme en PROD | Rien | — |
 | **Anciennes ouvertures** ; ne servent pas de repli | `RevealOnCrate`, `UnboxChestV5`, `UnboxCinemaV2` : éteint | Réserve du 17/12 : remplacées par la v22b | Rien | banc `ref1712v22` |
 | **Mise en scène d'ouverture** d'avant | `UnboxCamera` : éteint | Coupée en PROD le 13/12 par la clé Configs `Feature_UnboxCamera = false`, puis dans le fichier | Rien | L-768 |
+| **Joueurs qui se bousculent** | `PlayerCollision` : éteint (voulu) | Cantin 23/11 : les joueurs se traversent, contre le « fling » (se faire projeter par un autre) | Rien | a400 |
+| **×3 Luck mis en attente** : carte « Soon », pas de vente | `Luck3OnHold` : éteint (= en vente) | Cantin 07/12 : en attente de sa décision ; 13/12 : « oui » au déblocage | Rien ; à rallumer pour suspendre la vente | — |
+| **Achats Robux dans le DEV publié** | `DevPublishedPurchases` : éteint | Cantin 11/12 : « dans le dev publié, on s'en fout, tu peux couper ». Sans effet en PROD ni dans Studio | Rien ; à rallumer le temps d'un achat réel au DEV | — |
+| **Liste blanche stricte des commandes admin** en PROD (audit du 13/12, X3) | `AdminAllowedExact` : éteint | Éteint à sa création par la règle C2. **Raison de le laisser éteint depuis : introuvable** (`git log`, liaison) | Décision de Cantin. Rien ne changerait aujourd'hui : les 4 commandes visées sont déjà dans la liste | banc `adminjournal` |
+| **Bouton « Odds » caché** sur les offres de Luck | `LuckOddsHidden` : éteint (= bouton montré) | Cantin 11/12 : caché ; 13/12 : remis, la règle Roblox veut les chances montrées avant l'achat | Rien ; ne pas rallumer | banc `chancesvraies` |
+| **Enseigne des boutiques retirée** | `PlotSignRemoved` : éteint (= enseigne présente) | Clément 13/12 : retirée ; Cantin et Clément 18/12 : remise, pour reconnaître sa boutique de loin | Rien | L-858, L-969 |
 
 ## H. Fait
 
@@ -183,6 +191,6 @@ Tout se juge en jouant. « — » dans « Ce qui manque » : la ligne peut sorti
 | **Colis propres à chaque zone** | `BoxPerZone` : allumé | Cantin 11/12 | — | L-758 |
 | **Lots de la roue** sans potions | `WheelNoPotions` : allumé | Cantin 17/12 : « 30 MIN CASH » | — | L-753 |
 | **Boutique Robux v26** | `RobuxShopV26Fixes1612`, `RobuxShopRaysOwner` : allumé | Cantin 17/12, d'abord : « réserve temporaire, la correction de la v26 reste prévue pour une prochaine mise à jour » ; puis, le soir : « la boutique V26 est correcte maintenant » | — | L-950, L-960 |
-| **Offres qui s'ouvrent seules** | `StarterPackAuto`, `AutoOfferQueue`, `FreeGiftAutoOpen` : allumé | Cantin 18/12 : « commencer à mettre en place les offres qui s'ouvrent toutes seules » | `UI_StarterPack` de Clément (sans lui, la boutique Robux s'ouvre) | L-467 |
-| **Caisse exclusive** actuelle, à 6 objets | `RobuxCrate`, `CrateEachReveal`, `CrateHoverPlaced` : allumé | Cantin 18/12 : « tu réactives dans le dev et je teste l'achat réel » | **Avant chaque publication** : exactement `Odd_1` à `Odd_6` dans les deux écrans | L-985 |
+| **Offres qui s'ouvrent seules** | `StarterPackAuto`, `AutoOfferQueue`, `FreeGiftAutoOpen` : allumé | Cantin 18/12 : « commencer à mettre en place les offres qui s'ouvrent toutes seules » ; 22/12 : le Starter Pack seulement après que le Hoverboard du tuto a été exposé (code en cours) | `UI_StarterPack` de Clément (sans lui, la boutique Robux s'ouvre) | L-467 |
+| **Caisse exclusive** actuelle, à 6 objets | `RobuxCrate`, `CrateEachReveal`, `CrateHoverPlaced` : allumé | Cantin 18/12 : « tu réactives dans le dev et je teste l'achat réel » ; 22/12 : en vente dès le début, sans attendre une zone | **Avant chaque publication** : exactement `Odd_1` à `Odd_6` dans les deux écrans | L-985 |
 | **Monétisation** : VIP +15 % et ×2 30 min, verrous, ×2 hors ligne, bulle ×7, +1 LEVEL et pub du tapis | `VipAndX2Boosts`, `ServerLuckLowPrices`, `LockOffersL901`, `LongLockFactor`, `OfflineX2`, `BubbleSevenPaid`, `TreadmillLevelRobux`, `TreadmillAd` : allumé | Cantin 17/12, d'abord : « je valide le report des nouvelles fonctionnalités de monétisation à une prochaine mise à jour dédiée » ; puis, le soir : « la mise à jour monétisation, on va la faire maintenant » | Carte de la pub à voir avec un vrai joueur | L-901, L-950, L-911 |

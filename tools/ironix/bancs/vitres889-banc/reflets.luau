@@ -1,7 +1,7 @@
 ---------------------------------------------------------------- banc vitres889, partie « reflets » (L-869, 13/12)
 -- Après le monde du banc a16 (magasin A « STORE_Z1_Superette », vitre MeshPart, joueur local LOCAL, autre joueur OTHER) :
 -- un Decal FX_WindowGlints (Transparency 0,2) et un autre Decal sur la vitre A, puis les vrais WindowService (serveur),
--- WindowController et ShatterController (client). REFLETS_MODE = "on" : Features.WindowGlintsHide = true ; "off" : tels quels.
+-- WindowController et ShatterController (client). REFLETS_MODE = "on" : tels quels (allumé) ; "off" : coupé.
 local ON = REFLETS_MODE == "on"
 local A = "STORE_Z1_Superette"
 
@@ -17,6 +17,16 @@ local function main()
 	known(glints, "LocalTransparencyModifier", 0)
 	local other = new("Decal", { Name = "Logo", Transparency = 0.3 }, windowA)
 	known(other, "LocalTransparencyModifier", 0)
+	-- 22/12 : propriétés réelles que le faux Roblox du banc a16 ne connaît pas, lues par WindowController (barre de PV L-889).
+	for _, gui in ReplicatedStorage.Assets.UI:GetDescendants() do
+		if gui:IsA("BillboardGui") then
+			known(gui, "SizeOffset", Vector2.new(0, 0))
+		end
+	end
+	known(Workspace.CurrentCamera, "ViewportSize", Vector2.new(1280, 720))
+	known(Workspace.CurrentCamera, "WorldToViewportPoint", function(_, _p)
+		return Vector3.new(640, 360, 10), true
+	end)
 
 	local WS = requireModule(MODULES["server/Services/WindowService.luau"], "server")
 	WS.Init()

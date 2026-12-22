@@ -2,6 +2,8 @@
 
 Chiffres du simulateur `sim-v1` (étude `zones712-2212`, joueur moyen sans Robux, 101 parties) et de `Config`. Rien n'est changé en jeu : la zone 7 reste éteinte.
 
+**Choix 1 réglé par Cantin le 22/12 au soir** : pas de ×3 de Speed, seulement la prime fixe par rareté. Le reste attend.
+
 | Choix | Je recommande | Si tu ne dis rien |
 | --- | --- | --- |
 | 1. ×3 gagné avec un objet volé par un autre | L'accepter | C'est ce que fait le code |

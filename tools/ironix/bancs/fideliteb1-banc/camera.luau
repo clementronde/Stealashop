@@ -3,7 +3,7 @@
 -- OTHER) : vrais WindowService (serveur), WindowController, ShatterController, UI/LockpickSkin et UI/CameraShake (client).
 -- Une fausse caméra de Roblox (caméra classique : à RenderPriority.Camera, elle repart de camera.CFrame.LookVector et se
 -- replace à ZOOM studs de la tête) et une fausse cinématique (CameraType Scriptable : CFrame fixe écrit à chaque image).
--- CAMERA_MODE = "on" : Features.CameraShakeOwner = true ; "off" : fichiers tels quels (hors DEV), comme avant.
+-- CAMERA_MODE = "on" : fichiers tels quels, hors DEV (allumé) ; "off" : CameraShakeOwner et …Dev à false, comme avant.
 -- Attentes en littéraux : direction identique à 1e-9 près après une casse, aucune image différente du plan de la cinématique.
 local ON = CAMERA_MODE == "on"
 local A = "STORE_Z1_Superette"

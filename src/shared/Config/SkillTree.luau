@@ -726,7 +726,16 @@ if UPGRADES_LIST then
 			return if minutes > 0 then string.format("%dh%02d max", whole, minutes) else string.format("%dh max", whole)
 		end
 		local p1, p2 = offline.Prices[1], offline.Prices[2]
-		local middle = round2(math.sqrt(p1 * p2))
+		-- 23/12 : les niveaux 2 et 4 se déduisent du niveau 1 d'AVANT les prix du début (Economy.BeforeEarly) : L-802 ne baisse que
+		-- le niveau 1 ; sinon le niveau 4 passait de 290 Qa à 890 Qa.
+		local first: number = p1
+		local got, before = pcall(function(): any
+			return (require(script.Parent:FindFirstChild("Economy") :: any) :: any).BeforeEarly.SkillPrices.OfflineTime1[1]
+		end)
+		if got and type(before) == "number" then
+			first = before
+		end
+		local middle = round2(math.sqrt(first * p2))
 		offline.MaxLevel = 4
 		offline.Prices = { p1, middle, p2, round2(p2 * p2 / middle) }
 		offline.Effects = { step, 2 * step, 3 * step, 4 * step }

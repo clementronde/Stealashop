@@ -430,7 +430,7 @@ TABLE_2_WEIGHT_V2.RebirthCash = WEIGHT_V2_PRICES.RebirthCash
 -- L-977 point 3 (Cantin, 22/12 ; accord de Clément, L-802) : prix du début, variante 6b de l'étude du 12/12 (docs/claude/
 -- notes/2026-12-12_equilibrage-debut-v4.md, section 4 ; valeurs de etudes/variantes-2026-12-12.luau, « v6b »), par-dessus la
 -- table 2 « poids » (Features.EarlyPrices / EarlyPricesDev, lus au chargement : pris au prochain serveur). Seulement ce qui
--- change ; dans une liste, la clé est le rang. Tout ce qui coûte plus de 10M reste. Deux revenus montent, tous les prix
+-- change ; dans une liste, la clé est le rang. Tout ce qui coûte plus de 10M reste, sauf le Hammer. Deux revenus montent, tous les prix
 -- baissent : aucun profil n'est converti ni ne perd. ProfileTables garde la table d'avant : un ancien profil converti
 -- (Shared/EconomyProfile) reçoit exactement l'argent qu'il recevait, et achète plus avec.
 local EARLY_PRICES: { [string]: any } = {
@@ -439,7 +439,9 @@ local EARLY_PRICES: { [string]: any } = {
 	DisplaySlotCosts = { [3] = 6_000, [4] = 20_000 },
 	Floor2Cost = 900_000,
 	Floor2Costs = { [1] = 1_600_000 },
-	ToolPrices = { Crowbar = 600_000 }, -- kit de la zone 3 : 600K + l'aura fusionnée 400K = 1M (avant 3M)
+	-- Crowbar, kit de la zone 3 : 600K + l'aura fusionnée 400K = 1M (avant 3M). Hammer, kit de la zone 4 (Cantin, 22/12 au soir) :
+	-- 40M + l'aura fusionnée 210M = 250M (avant 420M) ; l'aura ne bouge pas, les récompenses payées à son prix non plus.
+	ToolPrices = { Crowbar = 600_000, Hammer = 40_000_000 },
 	CosmeticPrices = { Fire = 400_000, Flame = 400_000 },
 	SkillPrices = {
 		GlassThickness = { [1] = 1_000, [2] = 15_000 },
@@ -553,6 +555,8 @@ local Economy = {
 	EarlyPricesFor = earlyPricesFor,
 	-- 22/12 : ce qu'une récompense « aura » paie en argent (AuraMerge.AuraCash) ne baisse pas avec les prix du début ; nil : prix courant.
 	AuraRewardCash = (if EARLY then TABLE_2_WEIGHT_V2.CosmeticPrices else nil) :: any,
+	-- 23/12 : table « poids » d'avant les prix du début (nil : prix courants) ; un prix déduit d'un autre s'y calcule (Config/SkillTree).
+	BeforeEarly = (if EARLY then TABLE_2_WEIGHT_V2 else nil) :: Table?,
 	WeightTierChances = (if EARLY then EARLY_WEIGHT_TIERS else nil) :: { [number]: number }?,
 	WeightV2For = weightV2For,
 	ProfileTables = PROFILE_TABLES,

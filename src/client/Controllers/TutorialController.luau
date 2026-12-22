@@ -897,12 +897,28 @@ local function offsetIn(object: GuiObject, focusScreen: ScreenGui): Vector2
 	return screenOffset(object:FindFirstAncestorWhichIsA("ScreenGui")) - screenOffset(focusScreen)
 end
 
+-- Features.ScreenFixes2212 : UI_TutorialFocus s'allume et s'éteint par Controllers/UI/HudMask (SetShown) : éteint pendant une
+-- poursuite ou une ouverture qui le cache, il ne revient pas avec l'ancien cadre. Coupé ou sans HudMask : Enabled, comme avant.
+local function setFocusShown(screen: ScreenGui, on: boolean)
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("HudMask") else nil
+	local ok, api: any = false, nil
+	if module and module:IsA("ModuleScript") then
+		ok, api = pcall(require, module :: any)
+	end
+	if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then
+		api.SetShown(screen, on)
+	elseif screen.Enabled ~= on then
+		screen.Enabled = on
+	end
+end
+
 local function hideFocus()
 	veilRestore() -- L-905 (3)
 	if focusShown then
 		local screen, _, pointer = focusView()
-		if screen and screen.Enabled then
-			screen.Enabled = false
+		if screen then
+			setFocusShown(screen, false)
 		end
 		if pointer and pointer.Visible then
 			pointer.Visible = false
@@ -1170,9 +1186,7 @@ local function showFocusAt(screen: ScreenGui, focus: GuiObject, topLeft: Vector2
 		end
 		stroke.Transparency = Tutorial.V5.ShopVeil
 	end
-	if not screen.Enabled then
-		screen.Enabled = true
-	end
+	setFocusShown(screen, true)
 	focusShown = true
 end
 

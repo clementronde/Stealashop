@@ -12,12 +12,19 @@ local function setFeature(name, value)
 	assert(n == 1, `Features.{name} introuvable ({n})`)
 	SOURCES[FEATURES] = text
 end
-local ON = SCENARIO == "on"
+local ON = SCENARIO ~= "off"
+-- 22/12 : Clément, précisé par Cantin (14/12) : « chaque amélioration du Lock donne plus 5 secondes » (Features.LockPlusFive,
+-- partout depuis l'alignement du 17/12) : 35, 40, 45, 50 s. La passe « onavant » garde les 60 à 150 s de L-801, LockPlusFive coupé.
+local PLUS5 = SCENARIO == "on"
+local LOCK_SECONDS = if PLUS5 then { 35, 40, 45, 50 } else { 60, 90, 120, 150 }
+local LAST = LOCK_SECONDS[4]
 for _, name in { "ShopLock", "SkillTreeV2", "DoorBreaker", "SkillOfflineTime", "SkillBoxLuck" } do
 	setFeature(name, true)
 end
 setFeature("UpgradesList", ON)
 setFeature("UpgradesListDev", false)
+setFeature("LockPlusFive", PLUS5)
+setFeature("LockPlusFiveDev", false)
 
 SOURCES["stub/TelemetryService"] = [==[
 local TelemetryService = {}
@@ -82,7 +89,7 @@ if ON then
 	end
 	check(cats.GlassThickness == "Defense" and cats.GlassRegen == "Defense" and cats.Curtain == "Defense" and cats.DoorBreaker == "Attack" and cats.BoxLuck == "Money" and cats.OfflineTime == "Money", "Category : Defense (porte, réparation, Lock), Attack (Door Breaker), Money (Box Luck, Offline Time)")
 	check(cats.Traps == nil and cats.FittingRoom == nil, "Traps et Fitting Room hors de la liste")
-	check(curtain.MaxLevel == 4 and same(curtain.Effects, { 60, 90, 120, 150 }) and curtain.Labels[0] == "30s" and curtain.Labels[4] == "150s", `Lock : 4 niveaux, 60 à 150 s (trouvé {curtain.MaxLevel} : {list(curtain.Effects)})`)
+	check(curtain.MaxLevel == 4 and same(curtain.Effects, LOCK_SECONDS) and curtain.Labels[0] == "30s" and curtain.Labels[4] == `{LAST}s`, `Lock : 4 niveaux, {LOCK_SECONDS[1]} à {LAST} s (trouvé {curtain.MaxLevel} : {list(curtain.Effects)})`)
 	check(curtain.RequiresRebirth == nil and curtain.Coded == 4, "Lock sans renaissance, 4 niveaux achetables")
 	check(SkillTree.NeedsRebirth(curtain, 0, nil) == nil, "Lock ouvert renaissance coupée")
 	local wantCurtain = { BEFORE.Curtain[1], BEFORE.Curtain[2], BEFORE.GlassThickness[4], BEFORE.GlassThickness[5] }
@@ -133,11 +140,12 @@ for _ = 1, 4 do
 end
 local want = if ON then 4 else 0 -- coupé : fermé par la renaissance (attribut Rebirths absent)
 check((ada:GetAttribute("Skill_Curtain") or 0) == want, `Lock au niveau {want} (trouvé {ada:GetAttribute("Skill_Curtain")})`)
+moveTo(ada, refsOfShop(shop).outside) -- LockShopServerRange (audit du 15/12) : le verrou se pose devant sa porte
 fireAs(ada, "LockShop")
 flush()
 local u = shop:GetAttribute("LockedUntil")
 local left = if type(u) == "number" then u - serverNow() else 0
-check(math.abs(left - (if ON then 150 else 30)) < 0.5, `verrou de {if ON then 150 else 30} s (trouvé {left})`)
+check(math.abs(left - (if ON then LAST else 30)) < 0.5, `verrou de {if ON then LAST else 30} s (trouvé {left})`)
 
 section("profil acheté avec la liste : rien de perdu coupé")
 local beaData = newProfile()

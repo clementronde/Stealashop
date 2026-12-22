@@ -132,6 +132,11 @@ local ZONE2_SIGN: boolean = ECO ~= nil and signOn("Zone2Sign")
 -- (Config/Chase.V3.Ramp) : elle ne dépend que du rapport Speed / panneau. Coupé : 1,6 M.
 local ZONE3_SIGN_SPEED = 300_000
 local ZONE3_SIGN: boolean = ECO ~= nil and signOn("Zone3Sign")
+-- Cantin, 22/12 au soir (Features.Zone4Sign / Zone4SignDev, table 2 seulement, lu au chargement) : le panneau de la zone 4 à
+-- 60 M au lieu de 170 M, avec le Hammer à 250 M $ (Config/Economy.EARLY_PRICES) : zone 4 vers 35 min au lieu de 49 au
+-- simulateur, zones 5 et 6 inchangées. Coupé : 170 M.
+local ZONE4_SIGN_SPEED = 60_000_000
+local ZONE4_SIGN: boolean = ECO ~= nil and signOn("Zone4Sign")
 
 -- Clément (14/12 : « Trop de pv fenetre zone 1 mettre 5 » ; Features.Zone1WindowHP5 / Zone1WindowHP5Dev, lu au chargement :
 -- pris au prochain serveur) : la vitrine de la zone 1 a ZONE1_WINDOW_HP PV au lieu des 15 de la vague 61 (5 coups aux
@@ -411,6 +416,9 @@ if ZONE2_EASY then
 end
 if ZONE3_SIGN then
 	List[3].SpeedRequired = ZONE3_SIGN_SPEED -- L-995 (voir ZONE3_SIGN plus haut)
+end
+if ZONE4_SIGN then
+	List[4].SpeedRequired = ZONE4_SIGN_SPEED -- voir ZONE4_SIGN plus haut
 end
 if ZONE2_SIGN then
 	List[2].SpeedRequired = ZONE2_SIGN_SPEED -- L-979 (voir ZONE2_SIGN plus haut)

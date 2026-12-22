@@ -3,20 +3,23 @@
 -- Coupé : Init et Start ne font rien (aucun outil, attribut, écouteur ni boucle ; les deux remotes n'ont pas d'écouteur).
 --
 -- Le client ne donne qu'un Id. Le serveur décide de tout :
---   BuyGear(gearId)   allumé, hors tuto, Id connu, pas déjà possédé, assez d'argent (DataService.SpendCash) ; l'Id entre dans le
---                     champ facultatif Gear du profil (gardé à la renaissance) et l'outil est donné tout de suite ;
+--   BuyGear(gearId)   allumé, hors tuto, Id connu, pas déjà possédé, assez d'argent (DataService.SpendCash) ; l'Id s'ajoute au
+--                     champ facultatif Gear du profil (gardé à la renaissance ; un Id inconnu, d'une version plus récente, y reste)
+--                     et l'outil est donné tout de suite ; dépense envoyée à la télémétrie (genre Tool, SKU = Id) ;
 --   UseGear(gearId)   possédé, rechargé, vivant, hors tuto, ni étourdi, ni au sol, ni projeté, ni immobilisé, ni en ouverture
 --                     de colis, déplacement validé par l'anti-triche ; équipement tenu en main (Hand) : le bon outil en main et
 --                     rien de porté. Un usage réussi lance Cooldown, un coup dans le vide MissCooldown.
 --
 -- Cibles : la plus proche de celles que la batte accepterait (BatService._Gear.Candidate : zone safe, ouverture d'un colis, au
 -- sol, attrapée, défense de sa boutique…), à la portée et dans l'angle de l'équipement, sans mur entre eux ; en plus, jamais
--- un débutant protégé ni un joueur en tuto, quel que soit le cas. Main qui gifle et taser : l'effet entier de la batte
+-- un débutant protégé ni un joueur en tuto, ni personne en zone safe (Cantin 22/12), quel que soit le cas. Main qui gifle et taser : l'effet entier de la batte
 -- (BatService._Gear.Apply, puis ses écouteurs OnHit) : l'objet tombe ou revient comme sur un coup de batte, rien de plus.
--- Piège, menottes et lasso : hors zone safe seulement, rien ne tombe, puis Gear.HoldImmunity s sans nouvelle prise.
+-- Piège, menottes et lasso : rien ne tombe ; permis sur un joueur que le vigile poursuit (Cantin 22/12). Après n'importe lequel des cinq, Gear.HoldImmunity s sans
+-- qu'aucun des cinq puisse retoucher la cible. La batte, elle, ne donne ni ne lit cette immunité. Retenu (piège, menottes, lasso),
+-- un joueur ne donne pas de coup de batte et ne ramasse rien au sol (BatService.IsHeld).
 --
 -- Attributs du Player : Config/Gear (OwnedAttribute, ReadyAttribute, EffectAttribute), pour l'affichage seulement.
--- Effets retirés à la réapparition et au départ.
+-- Effets retirés à la réapparition et au départ. Les recharges restent : quitter et revenir sur ce serveur ne les efface pas.
 --
 -- API (serveur) : GearService.Buy(player, id) -> boolean ; GearService.Use(player, id) -> (boolean, string)  (raison, pour les
 -- bancs et la sortie) ; GearService.Owns(player, id) -> boolean
@@ -31,6 +34,7 @@ local Bat = require(Shared.Config.Bat)
 local CatchReach = require(Shared.CatchReach)
 local Format = require(Shared.Format)
 local Gear = require(Shared.Config.Gear)
+local HeldItem = require(Shared.Config.HeldItem)
 local Net = require(Shared.Net.Net)
 
 local AntiCheatService = require(script.Parent.AntiCheatService)
@@ -42,6 +46,7 @@ local GuardService = require(script.Parent.GuardService)
 local InvisibleService = require(script.Parent.InvisibleService)
 local NightCycleService = require(script.Parent.NightCycleService)
 local StatsService = require(script.Parent.StatsService)
+local TelemetryService = require(script.Parent.TelemetryService)
 local TutorialService = require(script.Parent.TutorialService)
 
 type GearDef = Gear.Gear
@@ -59,12 +64,15 @@ local HANDLE_SIZE = Vector3.new(0.8, 0.8, 1.6) -- bloc de repli, V0
 
 local GearService = {}
 
-local readyAt: { [Player]: { [string]: number } } = {} -- os.clock()
+local readyAt: { [number]: { [string]: number } } = {} -- [UserId], os.clock() ; gardé au départ, le temps des recharges
 local speedTokens: { [Player]: number } = {}
 -- Ressorts en cours (le saut d'avant est gardé par StatsService.SetJumpFactor).
 type Jump = { Humanoid: Humanoid }
 local JUMP_KEY = "GearSprings"
 local jumps: { [Player]: Jump } = {}
+-- Invisibilité lancée par l'équipement : sa fin (heure serveur), et celle du boost Robux qu'elle a prolongé.
+type Cloak = { EndsAt: number?, Before: number? }
+local cloaks: { [Player]: Cloak } = {}
 local holdTokens: { [Player]: number } = {}
 local holdImmuneUntil: { [Player]: number } = {} -- os.clock()
 type Trap = { Model: Instance, Position: Vector3, ArmedAt: number, EndsAt: number }
@@ -202,9 +210,12 @@ function GearService.Buy(player: Player, id: string): boolean
 		notify(player, string.format(Gear.Messages.NotEnoughCash, Format.money(gear.Price), gear.DisplayName), "Warning")
 		return false
 	end
-	table.insert(owned, id)
 	local data: any = DataService.Get(player) -- chargé : SpendCash vient de réussir, sans yield
-	data.Gear = owned
+	if type(data.Gear) ~= "table" then
+		data.Gear = {}
+	end
+	table.insert(data.Gear, id) -- ajouté à la liste telle quelle : les Id inconnus ici ne se perdent pas
+	pcall(TelemetryService.LogEconomy, player, "Tool", gear.Price, id, { "Shop - Gear" })
 	sync(player)
 	notify(player, string.format(Gear.Messages.Bought, gear.DisplayName), "Info")
 	log(`{player.Name} : {id} acheté {Format.money(gear.Price)}`)
@@ -220,9 +231,9 @@ end
 
 function HANDLERS.Speed(player: Player, _root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
 	local payload = CarryService.GetPayload(player)
-	if payload ~= nil and payload.Kind == "PlayerItem" then
+	if payload ~= nil then -- Cantin 22/12 : objet volé à un joueur ou à un magasin
 		notify(player, Gear.Messages.NoSpeedStolen, "Warning")
-		return false, "objet volé à un joueur : vitesse fixe"
+		return false, "porte un objet volé"
 	end
 	local token = (speedTokens[player] or 0) + 1
 	speedTokens[player] = token
@@ -256,13 +267,29 @@ function HANDLERS.Springs(player: Player, _root: BasePart, humanoid: Humanoid, g
 	return true, "ressorts"
 end
 
+-- Retire l'invisibilité de l'équipement ; un boost Robux acheté après elle n'est pas touché, un boost prolongé reprend sa fin.
+local function clearInvisible(player: Player)
+	local cloak = cloaks[player]
+	cloaks[player] = nil
+	local endsAt = InvisibleService.EndsAt(player)
+	if cloak ~= nil and endsAt ~= nil and endsAt == cloak.EndsAt then
+		local before = cloak.Before
+		player:SetAttribute(InvisibleService.Config.EndsAtAttribute, if before ~= nil and before > Workspace:GetServerTimeNow() then before else nil)
+	end
+end
+
 -- Se termine tout seul (attribut d'InvisibleService) et ne raccourcit jamais une invisibilité achetée plus longue.
 function HANDLERS.Invisible(player: Player, _root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
-	if CarryService.IsCarrying(player) then
-		notify(player, Gear.Messages.HandsFull, "Warning")
-		return false, "porte quelque chose"
+	if CarryService.IsCarrying(player) or player:GetAttribute(HeldItem.PlayerAttribute) ~= nil then
+		notify(player, Gear.Messages.HandsFull, "Warning") -- porté ou en main, il resterait visible (InvisibleService.Hidden)
+		return false, "porte ou tient quelque chose"
 	end
-	return InvisibleService.Grant(player, gear.Duration)
+	local before = InvisibleService.EndsAt(player)
+	local granted, detail = InvisibleService.Grant(player, gear.Duration)
+	if granted then
+		cloaks[player] = { EndsAt = InvisibleService.EndsAt(player), Before = before }
+	end
+	return granted, detail
 end
 
 -- Équipements sur un autre joueur --------------------------------------------------------------------------
@@ -286,20 +313,24 @@ local function eligible(user: Player, userSafe: boolean, other: Player): Target?
 	if other == user or root == nil or shielded(other) or TutorialService.IsActive(other) then
 		return nil
 	end
-	local target: any = BatService._Gear.Candidate(user, root, userSafe, other, os.clock())
-	if target ~= nil and target.usage == "Push" then
-		return nil -- coup léger de la batte en zone safe (SafeZoneBat) : un équipement n'y touche personne
+	-- Cantin 22/12 : en zone safe, aucun équipement ne touche personne, même pour défendre sa boutique (la batte, si).
+	if userSafe or BatService._Gear.InSafeZone(root.Position) then
+		return nil
 	end
-	return target
+	return BatService._Gear.Candidate(user, root, userSafe, other, os.clock()) :: any
 end
 
--- Pareil pour une prise (piège, menottes, lasso) : la cible hors zone safe, pas un intrus de sa boutique (affaire de la batte), pas déjà prise
--- il y a peu.
+-- Pas immobilisée par un équipement (n'importe lequel des cinq) il y a moins de Gear.HoldImmunity s.
+local function notImmune(target: Target): boolean
+	return os.clock() >= (holdImmuneUntil[target.player] or -math.huge)
+end
+
+-- Pareil pour une prise (piège, menottes, lasso) : pas un intrus de sa boutique (affaire de la batte), pas
+-- immunisée.
 local HOLD_USAGES: { [string]: boolean } = { Free = true, Box = true, Thief = true, Defend = true }
 local function holdable(target: Target): boolean
 	return HOLD_USAGES[target.usage] == true
-		and not BatService._Gear.InSafeZone(target.root.Position)
-		and os.clock() >= (holdImmuneUntil[target.player] or -math.huge)
+		and notImmune(target)
 end
 
 -- Immobile `seconds` s (marche à 0, attribut EffectAttribute) ; rien ne tombe.
@@ -354,8 +385,9 @@ local function pickTarget(user: Player, root: BasePart, gear: GearDef, accept: (
 	return best
 end
 
--- L'effet entier d'un coup de batte sur `target`, écouteurs prévenus (défense réussie, faux passant démasqué…).
+-- L'effet entier d'un coup de batte sur `target`, écouteurs prévenus (défense réussie, faux passant démasqué…), et l'immunité.
 local function batHit(user: Player, root: BasePart, target: Target)
+	holdImmuneUntil[target.player] = os.clock() + Gear.HoldImmunity
 	BatService._Gear.Apply(user.Name, root, target :: any, os.clock())
 	for _, listener in table.clone(BatService._Gear.Listeners) do
 		task.spawn(listener, user, target.player, target.usage :: any, target.payload)
@@ -363,14 +395,14 @@ local function batHit(user: Player, root: BasePart, target: Target)
 end
 
 function HANDLERS.Slap(player: Player, root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
-	local target = pickTarget(player, root, gear)
+	local target = pickTarget(player, root, gear, notImmune)
 	if target == nil then
 		return false, MISS
 	end
-	-- Hors zone safe : projeté d'abord (BatService.Fling s'arrête devant un mur) ; le coup de batte ne le projette alors plus,
+	-- Projeté d'abord (BatService.Fling s'arrête devant un mur) ; le coup de batte ne le projette alors plus,
 	-- et son recul de secours est retiré. Intrus et faux passant : sortis ou démasqués par la batte, sans projection.
 	local flung = false
-	if target.usage ~= "Intruder" and target.usage ~= "Unmask" and not BatService._Gear.InSafeZone(target.root.Position) then
+	if target.usage ~= "Intruder" and target.usage ~= "Unmask" then
 		local away = flat(target.root.Position - root.Position)
 		flung = BatService.Fling(target.player, if away.Magnitude > 1e-3 then away else flat(root.CFrame.LookVector), gear.Throw or 0, gear.AirTime or 0)
 	end
@@ -383,7 +415,7 @@ function HANDLERS.Slap(player: Player, root: BasePart, _humanoid: Humanoid, gear
 end
 
 function HANDLERS.Taser(player: Player, root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
-	local target = pickTarget(player, root, gear)
+	local target = pickTarget(player, root, gear, notImmune)
 	if target == nil then
 		return false, MISS
 	end
@@ -525,10 +557,10 @@ function GearService.Use(player: Player, id: string): (boolean, string)
 	if not Gear.On() or gear == nil or not GearService.Owns(player, id) then
 		return false, "coupé, inconnu ou pas possédé"
 	end
-	local ready = readyAt[player]
+	local ready = readyAt[player.UserId]
 	if ready == nil then
 		ready = {}
-		readyAt[player] = ready
+		readyAt[player.UserId] = ready
 	end
 	local now = os.clock()
 	if now < (ready[id] or -math.huge) then
@@ -568,10 +600,34 @@ end
 local function clearEffects(player: Player)
 	clearSpeed(player)
 	clearJump(player)
+	clearInvisible(player)
 	clearHold(player)
 end
 
+-- Joueur parti : ses recharges sont oubliées à la fin de la plus longue, sauf s'il est revenu entre-temps.
+local function forgetReady(userId: number)
+	local ready = readyAt[userId]
+	if ready == nil then
+		return
+	end
+	local last = 0
+	for _, at in ready do
+		last = math.max(last, at)
+	end
+	task.delay(math.max(last - os.clock(), 0), function()
+		if Players:GetPlayerByUserId(userId) == nil then
+			readyAt[userId] = nil
+		end
+	end)
+end
+
 local function onPlayerAdded(player: Player)
+	local ready = readyAt[player.UserId]
+	if ready ~= nil then -- revenu avant la fin d'une recharge
+		for id, at in ready do
+			player:SetAttribute(string.format(Gear.ReadyAttribute, id), Workspace:GetServerTimeNow() + at - os.clock())
+		end
+	end
 	player.CharacterAdded:Connect(function()
 		clearEffects(player)
 	end)
@@ -594,12 +650,20 @@ function GearService.Init()
 	Net.Server.BuyGear:Connect(function(player: Player, id: string)
 		GearService.Buy(player, id)
 	end)
+	BatService.IsHeld = function(player: Player): boolean
+		return player:GetAttribute(Gear.EffectAttribute) ~= nil or BatService.IsRagdolled(player)
+	end
+	CarryService.OnCarryStarted(function(player: Player)
+		if speedTokens[player] ~= nil then
+			clearSpeed(player) -- soda bu juste avant de prendre l'objet : il s'arrête là
+		end
+	end)
 	DataService.OnProfileLoaded(sync)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(function(player: Player)
 		clearEffects(player)
 		removeTrap(player)
-		readyAt[player] = nil
+		forgetReady(player.UserId)
 		holdImmuneUntil[player] = nil
 		lastSeen[player] = nil
 	end)

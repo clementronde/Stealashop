@@ -70,6 +70,18 @@
 -- nuit, tuto, parcelle, apparition) ni sur un personnage mort. Un seul test de hauteur par contrôle et par joueur. Pas de
 -- point sûr connu (chute avant tout contrôle) : la ligne seulement. Interrupteur coupé : rien n'est lu ni changé.
 --
+-- 22/12 (Features.AntiCheat2212 / AntiCheat2212Dev, lu à chaque contrôle ; coupé : exactement comme avant) :
+--   - Verify : un déplacement du serveur après la prise n'excuse plus tout le trajet, seulement sa propre distance (départ →
+--     arrivée, plus la portée d'une poussée : AntiCheat.PushSpeedMax). Le reste est comparé à la somme des vitesses autorisées
+--     pendant le trajet (pas seulement à celle de la fin : un joueur rapide qui ralentit en arrivant n'est pas puni) ;
+--   - pendant un Allow : une position qu'on ne peut atteindre ni depuis le départ ni depuis l'arrivée du déplacement est
+--     ignorée (jamais prise pour nouveau départ, aucune détection) et Verify refuse l'action sans rien retirer ;
+--   - position qui n'est pas un nombre fini : ignorée, Verify refuse sans rien retirer ; si elle dure (AntiCheat.InvalidSeconds),
+--     le personnage est remis à sa dernière position valide, avec ce qu'il porte, sans détection ;
+--   - réseau arrêté pendant la fenêtre d'un Allow : ce temps compte encore après elle, et une position encore au départ est
+--     ignorée (StaleMax s au plus après le déplacement) au lieu de passer pour un téléport ;
+--   - déplacement du serveur de distance inconnue : le trajet passe, avec une ligne (dans le doute, jamais de sanction).
+--
 -- API (serveur) :
 --   AntiCheatService.Allow(player, seconds, reason)
 --       Le code va déplacer `player` lui-même pendant `seconds` s (0 = téléport instantané) : rien
@@ -84,7 +96,8 @@
 --       (os.clock()) : en plus, le trajet entier depuis `from`, en ligne droite, ne peut pas dépasser
 --       vitesse autorisée × SpeedTolerance × (temps écoulé + TeleportLag) + SlackStuds (« Speed »,
 --       sinon un speed hack sur un trajet court arrive avant la 3e anomalie) ; sauté si le code l'a
---       déplacé (Allow) depuis `since`. false = détection sanctionnée (le portage vient d'échouer, le
+--       déplacé (Allow) depuis `since` (AntiCheat2212 : plus sauté, et false aussi sans sanction pour une position
+--       ignorée, voir plus haut). false = détection sanctionnée (le portage vient d'échouer, le
 --       joueur est revenu en arrière) ; true sinon, y compris en Studio sans AntiCheatStrict, pendant
 --       un Allow et quand le service est coupé.
 --   AntiCheatService.GetStrikes(player) -> number    détections de ce joueur sur ce serveur
@@ -125,6 +138,9 @@ type DetectionListener = (player: Player, detection: Detection) -> ()
 -- Une WalkSpeed remplacée, gardée jusqu'à Until (AntiCheat.SpeedMemory).
 type SpeedMark = { Speed: number, Until: number }
 
+-- Relevé (AntiCheat2212) : distance permise jusqu'à At, et la dernière position acceptée à ce moment.
+type Sample = { At: number, Budget: number, Position: Vector3? }
+
 type Track = {
 	Character: Model,
 	Root: BasePart,
@@ -147,6 +163,15 @@ type Track = {
 	Marks: { SpeedMark },
 	Dead: boolean,
 	FallLogged: boolean, -- la chute en cours a déjà sa ligne de journal (remis à false une fois remonté)
+	-- AntiCheat2212 seulement :
+	Budget: number, -- distance (studs) permise depuis le début du suivi : somme des vitesses autorisées × SpeedTolerance
+	BudgetAt: number,
+	BudgetSpeed: number,
+	Samples: { Sample }, -- relevés de Budget, un par seconde, AntiCheat.HistorySeconds au plus
+	InvalidSince: number?, -- os.clock() de la première position non finie de suite ; nil = position finie
+	InvalidCount: number,
+	FullHold: number, -- LastFull n'avance pas avant cette heure (après un rattrapage de temps figé) ; 0 : libre
+	Refused: boolean, -- dernière position vue pendant un Allow, ou juste après : ignorée (inatteignable)
 	Connections: { RBXScriptConnection },
 }
 
@@ -176,6 +201,23 @@ local lastAllowAt: { [Player]: number } = {} -- os.clock() du dernier Allow (tra
 -- Dernier déplacement du code (Allow) : départ et destination vus par le serveur (AntiCheat.LateArrival).
 type CodeMove = { At: number, Origin: Vector3?, Destination: Vector3? }
 local codeMoves: { [Player]: CodeMove } = {}
+-- AntiCheat2212 : tous les déplacements du code des AntiCheat.HistorySeconds dernières secondes, du plus ancien au plus récent.
+type ServerMove = {
+	At: number,
+	Until: number, -- fin de sa fenêtre
+	Origin: Vector3?, -- départ (dernière position acceptée si celle du moment est inatteignable)
+	Destination: Vector3?, -- nil : pas encore lue (même image) ou inconnue
+	Push: number, -- studs de plus pour une poussée (0 : déplacement instantané)
+	Stale: number, -- temps (s) où la position était déjà figée au départ
+	Used: boolean, -- arrivée en retard déjà acceptée
+}
+local serverMoves: { [Player]: { ServerMove } } = {}
+local spawnUntil: { [Player]: number } = {} -- fin de l'autorisation d'apparition : tout est accepté, comme avant
+local doubtAt: { [Player]: number } = {} -- dernière ligne « dans le doute » du joueur
+local NO_MOVES: { ServerMove } = {}
+local function movesOf(player: Player): { ServerMove }
+	return serverMoves[player] or NO_MOVES
+end
 local strikes: { [number]: number } = {} -- UserId → détections (récidives, gardées après un départ)
 local journal: { Detection } = {}
 local listeners: { DetectionListener } = {}
@@ -187,6 +229,24 @@ end
 
 local function isFinite(n: any): boolean
 	return type(n) == "number" and n == n and n > -math.huge and n < math.huge
+end
+
+local function isFiniteVector(v: Vector3): boolean
+	return isFinite(v.X) and isFinite(v.Y) and isFinite(v.Z)
+end
+
+-- Interrupteur AntiCheat2212 (PROD), ou AntiCheat2212Dev dans le jeu DEV (Config/ProductIds.IsDev).
+local function refined(): boolean
+	if (Features :: any).AntiCheat2212 == true then
+		return true
+	end
+	if (Features :: any).AntiCheat2212Dev ~= true then
+		return false
+	end
+	local ok, dev = pcall(function(): any
+		return (require(Shared.Config.ProductIds) :: any).IsDev
+	end)
+	return ok and dev == true
 end
 
 local function sanctionsActive(): boolean
@@ -376,6 +436,191 @@ local function teleportReach(speed: number, seconds: number, stale: number): num
 	return math.max(AntiCheat.TeleportDistance, rate(speed) * (seconds + AntiCheat.TeleportLag + stale) + AntiCheat.SlackStuds)
 end
 
+-- AntiCheat2212 ------------------------------------------------------------------------------------
+
+-- Le contrôle laisse passer ou ignore, sans sanction : une ligne au plus toutes les 5 s par joueur.
+local DOUBT_INTERVAL = 5
+local function noteDoubt(player: Player, text: string, now: number)
+	local last = doubtAt[player]
+	if last == nil or now - last >= DOUBT_INTERVAL then
+		doubtAt[player] = now
+		warn(`[AntiCheatService] {player.Name} : {text} (aucune sanction)`)
+	end
+end
+
+-- Compte la distance permise jusqu'à maintenant (vitesse autorisée `speed`), avec un relevé par seconde.
+local SAMPLE_INTERVAL = 1
+local function spend(track: Track, speed: number, now: number)
+	track.Budget += rate(math.max(speed, track.BudgetSpeed)) * math.max(now - track.BudgetAt, 0)
+	track.BudgetAt = now
+	track.BudgetSpeed = speed
+	local samples = track.Samples
+	local newest = samples[#samples]
+	if newest == nil or now - newest.At >= SAMPLE_INTERVAL then
+		table.insert(samples, { At = now, Budget = track.Budget, Position = track.LastPos })
+		while now - samples[1].At > AntiCheat.HistorySeconds do
+			table.remove(samples, 1)
+		end
+	end
+end
+
+-- Dernier relevé fait à `at` ou avant (à défaut, le plus ancien).
+local function sampleAt(track: Track, at: number): Sample?
+	local samples = track.Samples
+	for i = #samples, 1, -1 do
+		if samples[i].At <= at then
+			return samples[i]
+		end
+	end
+	return samples[1]
+end
+
+-- Distance qu'un joueur honnête a pu parcourir depuis `since` : la plus grande de sa vitesse actuelle × temps et de la somme
+-- de ses vitesses autorisées, plus les marges de toujours (TeleportLag, SlackStuds).
+local function walkable(track: Track, speed: number, since: number, now: number): number
+	local distance = rate(speed) * math.max(now - since, 0)
+	local sample = sampleAt(track, since)
+	if sample then
+		distance = math.max(distance, track.Budget - sample.Budget)
+	end
+	return distance + rate(speed) * AntiCheat.TeleportLag + AntiCheat.SlackStuds
+end
+
+-- Pendant un Allow : `position` est-elle atteignable depuis le départ ou l'arrivée d'un déplacement récent ? Dans le
+-- doute (apparition, départ ou arrivée inconnus, aucun déplacement ouvert), oui.
+local function plausible(player: Player, track: Track, position: Vector3, speed: number, now: number): boolean
+	local spawning = spawnUntil[player]
+	if spawning ~= nil and now < spawning then
+		return true
+	end
+	local open = false
+	for _, move in movesOf(player) do
+		-- Fenêtre finie mais arrivée peut-être en retard (LateArrival) : ses deux bouts comptent encore, sans ouvrir la fenêtre.
+		if now < move.Until + AntiCheat.LateArrival then
+			local origin, destination = move.Origin, move.Destination
+			if origin == nil or destination == nil then
+				return true
+			end
+			open = open or now < move.Until
+			local reach = math.max(AntiCheat.TeleportDistance, walkable(track, speed, move.At, now)) + rate(speed) * move.Stale + move.Push
+			if flat(position - origin).Magnitude <= reach or flat(position - destination).Magnitude <= reach then
+				return true
+			end
+		end
+	end
+	return not open
+end
+
+-- Note un déplacement du code qui commence maintenant (Allow).
+local function recordMove(player: Player, root: BasePart?, seconds: number, now: number)
+	local list = serverMoves[player]
+	if list == nil then
+		list = {}
+		serverMoves[player] = list
+	end
+	while list[1] ~= nil and now - list[1].At > AntiCheat.HistorySeconds do
+		table.remove(list, 1)
+	end
+	local track = tracks[player]
+	local raw = if root then root.Position else nil
+	local origin = raw
+	if raw and track and track.Root == root and track.LastPos then
+		-- Le départ compté est une position que le contrôle accepterait : sinon la distance excusée serait celle d'un joueur
+		-- qui n'a pas le droit d'être là.
+		local allowedTo = allowUntil[player]
+		local speed = ownSpeed(track, now)
+		local fine = isFiniteVector(raw)
+			and (if allowedTo ~= nil and now < allowedTo
+				then plausible(player, track, raw, speed, now)
+				else flat(raw - track.LastPos).Magnitude <= teleportReach(speed, math.max(now - track.LastAt, 0), track.Stale))
+		if not fine then
+			origin = track.LastPos
+		end
+	elseif raw and not isFiniteVector(raw) then
+		origin = nil
+	end
+	local move: ServerMove = {
+		At = now,
+		Until = now + settleOf(player, seconds + AntiCheat.AllowSettle),
+		Origin = origin,
+		Destination = nil,
+		Push = if seconds > 0 then math.min(seconds * AntiCheat.PushSpeedMax + AntiCheat.PushSlack, AntiCheat.PushReachMax) else 0,
+		Stale = if track then track.Stale else 0,
+		Used = false,
+	}
+	table.insert(list, move)
+	if root == nil then
+		return
+	end
+	task.defer(function()
+		if root.Parent == nil then
+			return
+		end
+		-- Un autre déplacement dans la même image : l'arrivée de celui-ci est le départ du suivant.
+		local index = table.find(list, move)
+		local after = if index then list[index + 1] else nil
+		local position = if after and after.Origin then after.Origin else root.Position
+		if not isFiniteVector(position) or (raw and isFiniteVector(raw) and (position - raw).Magnitude < STILL) then
+			move.Destination = origin -- pas de déplacement instantané (poussée)
+		else
+			move.Destination = position
+		end
+	end)
+end
+
+-- Distance que le serveur a fait faire au joueur depuis `since` ; nil : inconnue.
+local function movedByServer(player: Player, since: number): number?
+	local total = 0
+	for _, move in movesOf(player) do
+		if move.At >= since then
+			local origin, destination = move.Origin, move.Destination
+			if origin == nil or destination == nil then
+				return nil
+			end
+			total += flat(destination - origin).Magnitude + move.Push
+		end
+	end
+	return total
+end
+
+-- Un vrai saut fait par le serveur il y a peu (AntiCheat.LateArrival), pas encore utilisé, va-t-il des environs de `start` aux
+-- environs de `finish` ? Pour une suite de déplacements rapprochés aussi : le client peut être encore au départ du premier
+-- quand il reçoit l'arrivée du dernier. « Environs » : ce qu'on a pu marcher depuis (il peut avoir déjà repris sa course quand
+-- sa position parvient au serveur). Renvoie le premier déplacement de la suite, ou nil.
+local function recentJump(player: Player, track: Track, start: Vector3, finish: Vector3, speed: number, threshold: number, now: number, oldest: number?): number?
+	local list = serverMoves[player]
+	local allowedTo = allowUntil[player]
+	if list == nil or allowedTo == nil or now > allowedTo + AntiCheat.LateArrival then
+		return nil
+	end
+	local first = #list + 1
+	while first > 1 do
+		local move, after = list[first - 1], list[first]
+		if move.Used or (oldest and move.At < oldest) or (after ~= nil and move.Until + AntiCheat.LateArrival < after.At) then
+			break
+		end
+		first -= 1
+	end
+	local function near(point: Vector3, target: Vector3, move: ServerMove): boolean
+		return flat(point - target).Magnitude <= math.max(threshold, walkable(track, speed, move.At, now) + rate(speed) * move.Stale)
+	end
+	for j = #list, first, -1 do
+		local destination = list[j].Destination
+		if destination and flat(finish - destination).Magnitude <= threshold then
+			for i = j, first, -1 do
+				local origin = list[i].Origin
+				if origin
+					and flat(destination - origin).Magnitude > AntiCheat.TeleportDistance -- un vrai saut, pas un petit placement
+					and near(start, origin, list[i])
+				then
+					return first
+				end
+			end
+		end
+	end
+	return nil
+end
+
 -- Arrivée en retard d'un déplacement du code (AntiCheat.LateArrival) : true si le dernier Allow était un
 -- vrai saut (plus long que `threshold`, le seuil du téléport de ce contrôle), que le serveur voyait
 -- encore le joueur autour de son point de départ (`last`, positions d'avant) et que `position` tombe à
@@ -398,13 +643,50 @@ local function lateArrival(player: Player, last: Vector3, position: Vector3, spe
 	return true
 end
 
+-- Temps figé par le réseau après un contrôle de `dt` s où la position a bougé de `moved` studs (AntiCheat.StaleSpeed).
+-- AntiCheat2212 (`strict`) : une position qui n'a pas bougé du tout compte même sans vitesse : un joueur qui part juste avant
+-- un trou du réseau n'a encore montré aucune vitesse, et son retour passait pour un téléport. Le temps figé ne permet jamais
+-- plus que la marche pendant ce temps. Après un serveur figé (contrôle de plus d'une seconde), le temps pas encore utilisé
+-- compte aussi : la position lue peut dater d'avant.
+local function staleAfter(track: Track, moved: number, dt: number, r: number, strict: boolean): number
+	if strict then
+		if moved < STILL then
+			-- Sans vitesse vue, à l'arrêt ou réseau coupé juste avant le départ de sa course : compté, mais bien moins longtemps.
+			local seen = flat(track.Root.AssemblyLinearVelocity).Magnitude
+			local running = isFinite(seen) and seen >= AntiCheat.StaleSpeed
+			return math.min(track.Stale + dt, if running then AntiCheat.StaleMax else math.max(track.Stale, AntiCheat.IdleStaleMax))
+		elseif dt > 1 then
+			return math.clamp(dt - moved / r, 0, AntiCheat.StaleMax)
+		end
+		return 0
+	end
+	local velocity = flat(track.Root.AssemblyLinearVelocity).Magnitude
+	if moved < STILL and isFinite(velocity) and velocity >= AntiCheat.StaleSpeed then
+		return math.min(track.Stale + dt, AntiCheat.StaleMax)
+	end
+	return 0
+end
+
 -- Un contrôle (voir l'en-tête). Renvoie nil (rien), "Anomaly" (une anomalie, pas encore une
 -- détection), "Teleport", "Speed" ou "Fly", et le détail pour la sortie.
-local function evaluate(player: Player, track: Track, position: Vector3, speed: number, now: number): (string?, string)
+local function evaluate(player: Player, track: Track, position: Vector3, speed: number, now: number, strict: boolean): (string?, string)
 	local last = track.LastPos
 	local allowedTo = allowUntil[player]
+	track.Refused = false
 	if last == nil or (allowedTo ~= nil and now < allowedTo) then
+		if strict and last ~= nil and not plausible(player, track, position, speed, now) then
+			track.Refused = true
+			noteDoubt(player, `position à {fmt(flat(position - last).Magnitude, 0)} studs, hors du déplacement du code ({allowReason[player]}) : ignorée`, now)
+			return nil, ""
+		end
+		-- AntiCheat2212 : un réseau figé pendant la fenêtre compte encore après elle (sinon la position qui revient d'un coup
+		-- juste après la fin d'un Allow passait pour un téléport).
+		local frozen = 0
+		if strict and last ~= nil then
+			frozen = staleAfter(track, flat(position - last).Magnitude, math.max(now - track.LastAt, 0), rate(speed), strict)
+		end
 		rebase(track, position, now, fullCredit(speed))
+		track.Stale = frozen
 		onGround(track, position) -- point du retour après un vol, même pendant un déplacement du code
 		return nil, ""
 	end
@@ -432,8 +714,38 @@ local function evaluate(player: Player, track: Track, position: Vector3, speed: 
 	local available = math.min(track.Credit, cap) + r * dt
 	local threshold = teleportReach(speed, dt, stale)
 
+	-- AntiCheat2212 : le client n'a pas encore reçu le déplacement du code (réseau arrêté pendant toute la fenêtre) : une
+	-- position encore du côté du départ est ignorée, comme pendant la fenêtre ; StaleMax s au plus après le déplacement.
+	local jump: number? = nil
+	local early = false
+	if strict and moved > available then
+		-- S'approche-t-il de l'arrivée la plus récente (il vient de la recevoir) ou s'en éloigne-t-il (pas encore reçue) ?
+		local moves = serverMoves[player]
+		local newest = if moves and #moves > 0 then moves[#moves] else nil
+		local latest = if newest then newest.Destination else nil
+		if newest and latest and flat(position - latest).Magnitude > flat(last - latest).Magnitude then
+			-- Seulement s'il n'a pas bougé de l'arrivée depuis, et le temps d'un trou de réseau (StaleMax) après le déplacement.
+			early = moved > threshold
+				and flat(last - latest).Magnitude < STILL
+				-- Un trou de réseau ne cache que les déplacements faits pendant lui : aucun plus ancien que StaleMax.
+				and recentJump(player, track, position, last, speed, threshold, now, now - AntiCheat.StaleMax) ~= nil
+		else
+			jump = recentJump(player, track, last, position, speed, threshold, now)
+		end
+	end
+	if early then
+		track.Refused = true
+		noteDoubt(player, `position à {fmt(moved, 0)} studs, encore au départ du déplacement du code ({allowReason[player]}) : ignorée`, now)
+		return nil, ""
+	end
+
 	-- Un déplacement du code arrivé en retard chez le client n'est ni un téléport ni une anomalie.
-	if moved > available and lateArrival(player, last, position, speed, threshold, now) then
+	if moved > available and (if strict then jump ~= nil else lateArrival(player, last, position, speed, threshold, now)) then
+		if jump then
+			for _, move in movesOf(player) do
+				move.Used = true -- ne sert qu'une fois
+			end
+		end
 		if IS_STUDIO then
 			print(`[AntiCheatService] {player.Name} : arrivée en retard d'un déplacement du code ({fmt(moved, 0)} studs, {allowReason[player]}), acceptée`)
 		end
@@ -441,12 +753,7 @@ local function evaluate(player: Player, track: Track, position: Vector3, speed: 
 		return nil, ""
 	end
 
-	local velocity = flat(track.Root.AssemblyLinearVelocity).Magnitude
-	if moved < STILL and isFinite(velocity) and velocity >= AntiCheat.StaleSpeed then
-		track.Stale = math.min(stale + dt, AntiCheat.StaleMax)
-	else
-		track.Stale = 0
-	end
+	track.Stale = staleAfter(track, moved, dt, r, strict)
 	track.LastPos = position
 	track.LastAt = now
 
@@ -475,8 +782,12 @@ local function evaluate(player: Player, track: Track, position: Vector3, speed: 
 		return "Anomaly", `anomalie de vitesse {#anomalies}/{AntiCheat.MaxAnomalies} : {detail}`
 	end
 	track.Credit = available - moved
+	if strict and stale > 0 and moved >= STILL then
+		-- Le temps figé cache un excès pendant le rattrapage : le point du retour n'avance pas avec lui (aucun effet sur la détection).
+		track.FullHold = now + AntiCheat.BurstSeconds
+	end
 	track.LastValid = position
-	if track.Credit >= r * AntiCheat.BurstSeconds then
+	if track.Credit >= r * AntiCheat.BurstSeconds and now >= track.FullHold then
 		track.LastFull = position -- réserve (presque) pleine : rien d'emprunté jusqu'ici
 	end
 	local flying = airborne(track, position, (position - last).Magnitude, dt, now)
@@ -497,12 +808,17 @@ local function lastAllowText(player: Player, now: number): string
 end
 
 -- Remet le personnage à `target` (position de son HumanoidRootPart), vitesse nulle, puis la retenue de RollbackGrace s.
-local function restore(player: Player, track: Track, target: Vector3, credit: number, now: number)
+-- `broken` : son CFrame actuel n'est pas fini, rien n'en est lu (l'assemblage suit la racine).
+local function restore(player: Player, track: Track, target: Vector3, credit: number, now: number, broken: boolean?)
 	local character = track.Character
 	local root = track.Root
-	local frame = CFrame.new(target) * root.CFrame.Rotation
-	-- Le pivot d'un personnage standard est son HumanoidRootPart ; le décalage couvre les autres cas.
-	character:PivotTo(frame * root.CFrame:ToObjectSpace(character:GetPivot()))
+	if broken then
+		root.CFrame = CFrame.new(target)
+	else
+		local frame = CFrame.new(target) * root.CFrame.Rotation
+		-- Le pivot d'un personnage standard est son HumanoidRootPart ; le décalage couvre les autres cas.
+		character:PivotTo(frame * root.CFrame:ToObjectSpace(character:GetPivot()))
+	end
 	root.AssemblyLinearVelocity = Vector3.zero
 	root.AssemblyAngularVelocity = Vector3.zero
 	rebase(track, target, now, credit)
@@ -618,20 +934,60 @@ local function recoverFall(player: Player, track: Track, position: Vector3, now:
 	return true
 end
 
+-- AntiCheat2212 : position non finie. Rien n'est enregistré (le contrôle reprend depuis la dernière position acceptée) ; si
+-- elle dure, le personnage est remis à sa dernière position valide, avec ce qu'il porte, sans détection.
+local function invalidPosition(player: Player, track: Track, now: number)
+	local since = track.InvalidSince
+	if since == nil then
+		track.InvalidSince = now
+		track.InvalidCount = 1
+		return
+	end
+	track.InvalidCount += 1
+	local allowedTo = allowUntil[player]
+	if
+		now - since < AntiCheat.InvalidSeconds
+		or track.InvalidCount < AntiCheat.InvalidChecks
+		or (allowedTo ~= nil and now < allowedTo)
+	then
+		return
+	end
+	local target = track.LastValid or track.LastGround
+	if target == nil then
+		noteDoubt(player, "position invalide, aucun point sûr connu : laissé tel quel", now)
+		return
+	end
+	warn(`[AntiCheatService] {player.Name} : position invalide depuis {fmt(now - since, 1)} s : remis à sa dernière position valide (aucune sanction)`)
+	restore(player, track, target, fullCredit(ownSpeed(track, now)), now, true)
+	track.InvalidSince = now -- toujours invalide : nouvel essai dans InvalidSeconds s
+	track.InvalidCount = 1
+end
+
 -- Contrôle de `player` maintenant ; true si une sanction vient d'être appliquée.
 local function checkPlayer(player: Player, track: Track, list: { Pusher }, now: number): boolean
 	if track.Dead or track.Root.Parent == nil or not track.Character:IsDescendantOf(Workspace) then
 		track.LastPos = nil -- repris de là où il réapparaît
+		track.InvalidSince = nil
+		track.Refused = false
 		return false
 	end
 	local position = track.Root.Position
+	local strict = refined()
+	if strict and not isFiniteVector(position) then
+		invalidPosition(player, track, now)
+		return false
+	end
+	track.InvalidSince = nil
 	if position.Y >= AntiCheat.FallMinY - AntiCheat.FallMargin then
 		track.FallLogged = false
 	elseif recoverFall(player, track, position, now) then
 		return false
 	end
 	local speed = allowedSpeed(player, track, position, list, now)
-	local outcome, detail = evaluate(player, track, position, speed, now)
+	if strict then
+		spend(track, speed, now)
+	end
+	local outcome, detail = evaluate(player, track, position, speed, now, strict)
 	if outcome == "Teleport" or outcome == "Speed" or outcome == "Fly" then
 		return detect(player, track, outcome :: Kind, detail, now)
 	elseif outcome == "Anomaly" and IS_STUDIO then
@@ -698,6 +1054,14 @@ local function watch(player: Player, character: Model)
 		Marks = {},
 		Dead = humanoid.Health <= 0,
 		FallLogged = false,
+		Budget = 0,
+		BudgetAt = os.clock(),
+		BudgetSpeed = 0,
+		Samples = {},
+		InvalidSince = nil,
+		InvalidCount = 0,
+		Refused = false,
+		FullHold = 0,
 		Connections = {},
 	}
 	tracks[player] = track
@@ -721,6 +1085,8 @@ end
 
 local function onCharacterAdded(player: Player, character: Model)
 	untrack(player)
+	serverMoves[player] = nil -- ceux du personnage d'avant (un portage ne survit pas à la mort)
+	spawnUntil[player] = os.clock() + settleOf(player, AntiCheat.SpawnGrace)
 	-- Apparition (réapparition comprise) : le personnage arrive au point d'apparition, puis PlotService
 	-- le pose sur sa parcelle (avec son propre Allow).
 	extend(player, os.clock() + settleOf(player, AntiCheat.SpawnGrace), "apparition du personnage")
@@ -749,6 +1115,9 @@ local function onPlayerRemoving(player: Player)
 	allowReason[player] = nil
 	lastAllowAt[player] = nil
 	codeMoves[player] = nil
+	serverMoves[player] = nil
+	spawnUntil[player] = nil
+	doubtAt[player] = nil
 	-- strikes[UserId] reste : un tricheur qui revient sur ce serveur garde ses récidives.
 end
 
@@ -769,6 +1138,14 @@ function AntiCheatService.Allow(player: Player, seconds: number, reason: string)
 	local text = if type(reason) == "string" and reason ~= "" then reason else "raison inconnue"
 	local now = os.clock()
 	lastAllowAt[player] = now
+	local characterNow = player.Character
+	local rootNow = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
+	if refined() then -- AntiCheat2212 ; lu avant l'ouverture de la fenêtre ; une erreur n'arrête jamais un déplacement du code
+		local ok, err = pcall(recordMove :: any, player, if rootNow and rootNow:IsA("BasePart") then rootNow else nil, seconds, now)
+		if not ok then
+			warn(`[AntiCheatService] déplacement du code non noté : {err}`)
+		end
+	end
 	extend(player, now + settleOf(player, seconds + AntiCheat.AllowSettle), text)
 	-- Départ maintenant ; destination lue juste après le déplacement (PivotTo du même fil, juste après).
 	-- Lu sur le personnage (son suivi peut ne pas exister encore, juste après l'apparition).
@@ -800,6 +1177,10 @@ function AntiCheatService.Verify(player: Player, from: Vector3?, since: number?)
 	if checkPlayer(player, track, list, now) then
 		return false
 	end
+	-- AntiCheat2212 : position invalide, ou ignorée pendant un déplacement du code : action refusée, rien n'est retiré.
+	if track.InvalidSince ~= nil or (track.Refused and sanctionsActive()) then
+		return false
+	end
 	-- Trajet entier, en ligne droite, depuis `from` (à os.clock() `since`) : un speed hack sur un trajet
 	-- court (entre deux boutiques) arrive avant la 3e anomalie. Rien si le code l'a déplacé entre-temps.
 	if typeof(from) ~= "Vector3" or not isFinite(since) or track.Dead or track.LastPos == nil then
@@ -809,14 +1190,34 @@ function AntiCheatService.Verify(player: Player, from: Vector3?, since: number?)
 	-- Seul un déplacement du code fait APRÈS la prise excuse le trajet : une fenêtre Allow ouverte avant
 	-- (tapis, réapparition) laissait sinon téléporter au magasin puis en zone safe (audit du 2026-11-10).
 	local movedAt = lastAllowAt[player]
-	if movedAt ~= nil and movedAt >= start then
+	local strict = refined()
+	if not strict and movedAt ~= nil and movedAt >= start then
 		return true
 	end
 	local position = track.Root.Position
 	local speed = allowedSpeed(player, track, position, list, now)
 	local elapsed = math.max(now - start, 0)
-	local distance = flat(position - (from :: Vector3)).Magnitude
+	local origin = from :: Vector3
 	local limit = rate(speed) * (elapsed + AntiCheat.TeleportLag) + AntiCheat.SlackStuds
+	if strict then
+		-- 22/12 : seule la distance faite par le serveur est excusée ; le reste se compare aux vitesses de tout le trajet.
+		if not isFiniteVector(origin) then
+			local sample = sampleAt(track, start)
+			local known = if sample then sample.Position else nil
+			if known == nil then
+				noteDoubt(player, "point de départ du trajet invalide : trajet non contrôlé", now)
+				return true
+			end
+			origin = known
+		end
+		local excused = movedByServer(player, start)
+		if excused == nil then
+			noteDoubt(player, `déplacement du code de distance inconnue ({allowReason[player]}) : trajet non contrôlé`, now)
+			return true
+		end
+		limit = walkable(track, speed, start, now) + excused
+	end
+	local distance = flat(position - origin).Magnitude
 	if distance <= limit then
 		return true
 	end

@@ -3,7 +3,9 @@
 -- DisplayService, Net et Config sur le faux Roblox d'a53. Attentes en littéraux (prix de Cantin, Ids de banc 9919, 9949 et
 -- 9999), jamais relues dans Config. Le vol est rejoué ici comme PvPService le dépose (la partie « vol » prouve cet appel).
 local PASS = REVENGE_PASS
-local ON = PASS == "on"
+local ON = PASS == "on" or PASS == "devseul"
+-- devseul : Revenge = false, RevengeDev = true dans le jeu DEV : vendu, avec les Ids de ProductIds.Dev. prodseul : les mêmes
+-- interrupteurs en PROD, produits créés : rien.
 advance(300000, 100000) -- 4e jour UTC du faux Roblox (259200 à 345599), loin de minuit
 startServer()
 local DS = serverModule("DataService")
@@ -173,6 +175,19 @@ if not ON then
 	return
 end
 
+if PASS == "devseul" then
+	section("1 RevengeDev seul, jeu DEV : vendu avec l'Id du DEV")
+	local ann = join("Ann", newProfile8(), 7201)
+	local bob = join("Bob", newProfile8(), 7202)
+	advance(2)
+	local id, args = steal(bob, ann, "Z4_MontreDiamant", { Weight = 5 })
+	check(id ~= nil and args[6] == 49 and #sent("StealWin", bob) == 1, "offre à 49 R$ et StealWin")
+	check(buy(ann, id, 8849, "V-1") == "PurchaseGranted" and prompts(ann, 8849) == 1 and prompts(ann) == 1, "fenêtre et reçu du produit DEV")
+	check(#itemsOf(ann, "Z4_MontreDiamant") == 1, "copie livrée")
+	summary(`banc revenge2212 achat (passe {PASS})`)
+	return
+end
+
 ---------------------------------------------------------------- 1. prix et offre
 section("1 prix par rareté, contenu de l'offre")
 do
@@ -228,7 +243,7 @@ do
 	local item = got[1].item
 	check(item.Id == "Z4_MontreDiamant" and item.Zone == 4 and item.Weight == 237.25 and item.Odds == 1234, "zone, poids et cote identiques")
 	check(item.Mutation ~= nil and item.Mutation.Size == "Huge" and item.Mutation.Effect == "Gold", "mutation identique (taille et effet)")
-	check(item.AntiTheft == nil, "la copie achetée n'est pas sous antivol")
+	check(item.AntiTheft == nil and item.Paid == true, "la copie achetée n'est pas sous antivol, et marquée Paid")
 	check(item.Mutation ~= theirs.Mutation and text(theirs) == thiefBefore, "le voleur garde le sien, inchangé")
 	local shown = false
 	for _, uid in annData.Display do
@@ -472,7 +487,7 @@ do
 	for _ = 1, 14 do
 		table.insert(ids, (steal(cy, ann, "Z2_Boussole")))
 	end
-	check(#ids == 14 and countKeys(revenge(ann).Thefts) == 10, `au plus 10 fiches (lu {countKeys(revenge(ann).Thefts)})`)
+	check(#ids == 14 and countKeys(revenge(ann).Thefts) == 11, `au plus 10 fiches jamais demandées, plus la demande en cours (lu {countKeys(revenge(ann).Thefts)})`)
 	check(record(ann, asked) ~= nil and record(ann, ids[14]) ~= nil and record(ann, ids[1]) == nil, "la demande en cours et les plus récents restent, les plus anciens partent")
 	leave(ann) -- fenêtre laissée ouverte, jamais payée
 	advance(1)
@@ -501,5 +516,272 @@ do
 	for _, p in { ann, bob, cy } do
 		leave(p)
 	end
+end
+
+---------------------------------------------------------------- relecture du 22/12
+local function toMidnight(seconds) -- jusqu'à `seconds` s après le prochain minuit UTC (négatif : avant)
+	advance((now() // 86400 + 1) * 86400 - now() + seconds, 600)
+end
+-- Arrêt brutal du serveur : la session se ferme sans sauvegarde de fin, puis le joueur revient (profil relu).
+local function crash(player, name, userId)
+	SESSIONS[`Player_{userId}`].active = false
+	leave(player)
+	advance(1)
+	local back = join(name, nil, userId)
+	advance(2)
+	return back
+end
+local function keepsWaiting(player, productId, purchaseId, itemId)
+	return decision(receipt(player, productId, purchaseId)) == "NotProcessedYet" and #itemsOf(player, itemId) == 0 and DS.Get(player).Purchases[purchaseId] == nil
+end
+
+section("11 limite au moment du reçu : deux paliers")
+for _, order in { "ancienne d'abord", "nouvelle d'abord" } do
+	toMidnight(3600)
+	local n = if order == "ancienne d'abord" then 7300 else 7310
+	local ann = join("Ann", newProfile8(), n + 1)
+	local bob = join("Bob", newProfile8(), n + 2)
+	advance(2)
+	local one = steal(bob, ann, "Z2_Boussole", { Weight = 1.5 })
+	local two = steal(bob, ann, "Z4_MontreDiamant", { Weight = 2.5 })
+	ask(ann, one)
+	finished(ann, 9919, false) -- dite fermée ; un client modifié la rouvre et la paie
+	ask(ann, two)
+	check(prompts(ann, 9919) == 1 and prompts(ann, 9949) == 1, `{order} : une fenêtre par vol`)
+	local first = if n == 7300 then { 9919, "Z2_Boussole", 1.5 } else { 9949, "Z4_MontreDiamant", 2.5 }
+	local last = if n == 7300 then { 9949, "Z4_MontreDiamant", 2.5 } else { 9919, "Z2_Boussole", 1.5 }
+	check(decision(receipt(ann, first[1], `M-{n}a`)) == "PurchaseGranted" and #itemsOf(ann, first[2]) == 1, `{order} : le premier reçu est livré`)
+	check(keepsWaiting(ann, last[1], `M-{n}b`, last[2]), `{order} : le second, le même jour, attend chez Roblox`)
+	advance(700)
+	check(steal(bob, ann, "Z2_Kraken") == nil and keepsWaiting(ann, last[1], `M-{n}b`, last[2]), `{order} : il attend encore, plus d'offre entre eux`)
+	toMidnight(5)
+	check(decision(receipt(ann, last[1], `M-{n}b`)) == "PurchaseGranted", `{order} : livré le lendemain`)
+	local got = itemsOf(ann, last[2])
+	check(#got == 1 and got[1].item.Weight == last[3], `{order} : le bon objet`)
+	check(decision(receipt(ann, last[1], `M-{n}b`)) == "PurchaseGranted" and #itemsOf(ann, last[2]) == 1, `{order} : une seule fois`)
+	leave(ann)
+	leave(bob)
+end
+
+section("12 limite au moment du reçu : les deux sens")
+do
+	local ann = join("Ann", newProfile8(), 7401)
+	local bob = join("Bob", newProfile8(), 7402)
+	advance(2)
+	local a = steal(bob, ann, "Z2_Boussole")
+	local b = steal(ann, bob, "Z2_Kraken")
+	ask(ann, a)
+	finished(ann, 9919, false)
+	ask(bob, b)
+	check(prompts(ann) == 1 and prompts(bob) == 1, "fausse fermeture chez Ann : la fenêtre de Bob s'ouvre")
+	check(decision(receipt(ann, 9919, "S-1")) == "PurchaseGranted", "Ann a payé quand même : livrée")
+	check(keepsWaiting(bob, 9919, "S-2", "Z2_Kraken"), "Bob a payé aussi : son reçu attend")
+	toMidnight(5)
+	check(decision(receipt(bob, 9919, "S-2")) == "PurchaseGranted" and #itemsOf(bob, "Z2_Kraken") == 1, "livré le lendemain")
+	leave(ann)
+	leave(bob)
+end
+
+section("13 même vol payé deux fois ; payé avant minuit")
+do
+	toMidnight(3600)
+	local ann = join("Ann", newProfile8(), 7501)
+	local bob = join("Bob", newProfile8(), 7502)
+	advance(2)
+	local id = steal(bob, ann, "Z4_MontreDiamant", { Weight = 7 })
+	ask(ann, id)
+	finished(ann, 9949, false)
+	ask(ann, id)
+	check(prompts(ann, 9949) == 2, "deux fenêtres pour le même vol")
+	check(decision(receipt(ann, 9949, "B-1")) == "PurchaseGranted" and #itemsOf(ann, "Z4_MontreDiamant") == 1, "premier paiement : livré")
+	check(decision(receipt(ann, 9949, "B-2")) == "NotProcessedYet" and #itemsOf(ann, "Z4_MontreDiamant") == 1, "second paiement : attend")
+	toMidnight(5)
+	check(decision(receipt(ann, 9949, "B-2")) == "PurchaseGranted" and #itemsOf(ann, "Z4_MontreDiamant") == 2 and record(ann, id) == nil, "livré le lendemain, fiche finie")
+	check(decision(receipt(ann, 9949, "B-3")) == "NotProcessedYet", "un troisième, sans fenêtre : rien")
+	toMidnight(-60)
+	advance(86400, 600)
+	local late = steal(bob, ann, "Z2_Boussole")
+	ask(ann, late)
+	finished(ann, 9919, true)
+	toMidnight(5)
+	check(decision(receipt(ann, 9919, "B-4")) == "PurchaseGranted" and steal(bob, ann, "Z2_Boussole") == nil, "payée avant minuit, livrée après : compte pour le jour de la livraison")
+	leave(ann)
+	leave(bob)
+end
+
+section("14 arrêt brutal avec une fenêtre ouverte")
+do
+	toMidnight(3600)
+	local ann = join("Ann", newProfile8(), 7601)
+	local bob = join("Bob", newProfile8(), 7602)
+	local cy = join("Cy", newProfile8(), 7603)
+	advance(2)
+	local id = steal(bob, ann, "Z4_MontreDiamant", { Weight = 3 })
+	SAVE_FAILS = false
+	ask(ann, id)
+	check(prompts(ann, 9949) == 1, "fenêtre ouverte, puis payée")
+	ann = crash(ann, "Ann", 7601)
+	advance(130)
+	local other = steal(cy, ann, "Z2_Boussole")
+	ask(ann, other)
+	check(lastState(ann, other) == "Opened" and record(ann, id).Asked == nil, "2 min après le retour : la vieille demande ne bloque plus")
+	finished(ann, 9919, false)
+	advance(2 * 86400, 600)
+	for _ = 1, 14 do
+		steal(cy, ann, "Z2_Boussole")
+	end
+	check(record(ann, id) ~= nil, "deux jours et 14 vols plus tard : la fiche est encore là")
+	check(decision(receipt(ann, 9949, "K-1")) == "PurchaseGranted", "le reçu arrive enfin : livré")
+	local got = itemsOf(ann, "Z4_MontreDiamant")
+	check(#got == 1 and got[1].item.Weight == 3, "sa Montre")
+	for _, p in { ann, bob, cy } do
+		leave(p)
+	end
+end
+
+section("15 signal de fermeture jamais reçu, même serveur")
+do
+	local ann = join("Ann", newProfile8(), 7701)
+	local bob = join("Bob", newProfile8(), 7702)
+	local cy = join("Cy", newProfile8(), 7703)
+	advance(2)
+	local id = steal(bob, ann, "Z4_MontreDiamant")
+	ask(ann, id)
+	advance(300)
+	local mid = steal(cy, ann, "Z2_Boussole")
+	ask(ann, mid)
+	check(lastState(ann, mid) == "Busy" and prompts(ann) == 1, "5 min plus tard : la fenêtre peut encore être payée, Busy")
+	advance(310)
+	ask(ann, mid)
+	check(lastState(ann, mid) == "Opened" and prompts(ann, 9919) == 1, "10 min après la demande : elle ne bloque plus")
+	check(record(ann, id) ~= nil and decision(receipt(ann, 9949, "N-1")) == "PurchaseGranted" and #itemsOf(ann, "Z4_MontreDiamant") == 1, "son reçu en retard est encore livré")
+	check(decision(receipt(ann, 9919, "N-2")) == "PurchaseGranted" and #itemsOf(ann, "Z2_Boussole") == 1, "celui de la nouvelle aussi (autre voleur)")
+	for _, p in { ann, bob, cy } do
+		leave(p)
+	end
+end
+
+section("16 achat en cours : l'offre d'un autre vol part quand même")
+do
+	toMidnight(3600)
+	local ann = join("Ann", newProfile8(), 7801)
+	local bob = join("Bob", newProfile8(), 7802)
+	advance(2)
+	local one = steal(bob, ann, "Z2_Boussole")
+	ask(ann, one)
+	local two = steal(bob, ann, "Z4_MontreDiamant")
+	check(two ~= nil, "Bob vole encore pendant l'achat : proposé")
+	ask(ann, two or "aucun")
+	check(prompts(ann) == 1 and lastState(ann, two or "aucun") == "Busy", "sa demande attend")
+	finished(ann, 9919, false)
+	ask(ann, two or "aucun")
+	check(prompts(ann, 9949) == 1, "première fenêtre fermée : elle s'ouvre")
+	finished(ann, 9949, false)
+	leave(ann)
+	leave(bob)
+end
+
+section("17 fiches montrées : bornées, jamais effacées trop tôt")
+do
+	local ann = join("Ann", newProfile8(), 7901)
+	local bob = join("Bob", newProfile8(), 7902)
+	advance(2)
+	steal(bob, ann, "Z2_Boussole")
+	local thefts = revenge(ann).Thefts
+	for i = 1, 30 do
+		thefts[`vu-{i}`] = { Thief = 100 + i, At = now(), Tier = 3, Seen = now(), Windows = 1, Item = { Id = "Z6_PigeonEnOr" } }
+	end
+	check(steal(bob, ann, "Z2_Boussole") == nil and thefts["vu-1"] ~= nil, "30 fiches déjà montrées : plus d'offre, aucune effacée")
+	advance(29 * 86400, 3600)
+	check(steal(bob, ann, "Z2_Boussole") == nil and thefts["vu-1"] ~= nil and thefts["vu-30"] ~= nil, "29 jours plus tard : toujours là")
+	advance(2 * 86400, 3600)
+	check(steal(bob, ann, "Z2_Boussole") ~= nil and countKeys(thefts) == 1, `31 jours : parties, l'offre revient (lu {countKeys(thefts)})`)
+	leave(ann)
+	leave(bob)
+end
+
+section("18 sauvegarde en panne pendant le reçu, puis autre serveur")
+do
+	local ann = join("Ann", newProfile8(), 8001)
+	local bob = join("Bob", newProfile8(), 8002)
+	advance(2)
+	local id = steal(bob, ann, "Z4_MontreDiamant", { Weight = 4 })
+	ask(ann, id)
+	finished(ann, 9949, true)
+	SAVE_FAILS = true
+	local pending = receipt(ann, 9949, "Q-1")
+	check(decision(pending) ~= "PurchaseGranted", "pas sauvegardé : jamais PurchaseGranted")
+	ann = crash(ann, "Ann", 8001)
+	SAVE_FAILS = false
+	check(decision(pending) == "NotProcessedYet" and #itemsOf(ann, "Z4_MontreDiamant") == 0, "serveur perdu : NotProcessedYet, la copie n'est pas dans la sauvegarde")
+	check(decision(receipt(ann, 9949, "Q-1")) == "PurchaseGranted", "reçu rappelé au retour : PurchaseGranted")
+	local got = itemsOf(ann, "Z4_MontreDiamant")
+	check(#got == 1 and got[1].item.Weight == 4, "une seule copie")
+	leave(ann)
+	leave(bob)
+end
+
+section("19 don en erreur : refait par PendingGrants")
+do
+	local ann = join("Ann", newProfile8(), 8101)
+	local bob = join("Bob", newProfile8(), 8102)
+	local cy = join("Cy", newProfile8(), 8103)
+	advance(2)
+	local id = steal(bob, ann, "Z4_MontreDiamant", { Weight = 6 })
+	local other = steal(cy, ann, "Z2_Boussole")
+	ask(ann, id)
+	finished(ann, 9949, true)
+	local real = HttpService.GenerateGUID
+	HttpService.GenerateGUID = function()
+		error("panne du don (banc)")
+	end
+	local d = decision(receipt(ann, 9949, "G-1"))
+	HttpService.GenerateGUID = real
+	check(d == "PurchaseGranted" and #itemsOf(ann, "Z4_MontreDiamant") == 0 and DS.Get(ann).PendingGrants["G-1"] ~= nil, "don en erreur : reçu noté, dette gardée")
+	check(record(ann, id) ~= nil and record(ann, id).Asked ~= nil, "la fiche due est gardée")
+	ask(ann, other)
+	check(prompts(ann) == 1 and lastState(ann, other) == "Busy", "aucune autre fenêtre tant que la dette court")
+	for _ = 1, 60 do
+		if countKeys(DS.Get(ann).PendingGrants) == 0 then
+			break
+		end
+		advance(30)
+	end
+	local got = itemsOf(ann, "Z4_MontreDiamant")
+	check(#got == 1 and got[1].item.Weight == 6 and countKeys(DS.Get(ann).PendingGrants) == 0, "refait tout seul, une fois, le bon objet")
+	check(decision(receipt(ann, 9949, "G-1")) == "PurchaseGranted" and #itemsOf(ann, "Z4_MontreDiamant") == 1, "reçu rappelé : rien de plus")
+	for _, p in { ann, bob, cy } do
+		leave(p)
+	end
+end
+section("20 un seul vol, fenêtres dites fermées à répétition")
+do
+	toMidnight(3600)
+	local ann = join("Ann", newProfile8(), 8201)
+	local bob = join("Bob", newProfile8(), 8202)
+	advance(2)
+	local id = steal(bob, ann, "Z4_MontreDiamant", { Weight = 7 })
+	for i = 1, 8 do
+		ask(ann, id)
+		if i == 3 then
+			check(prompts(ann, 9949) == 3 and lastState(ann, id) == "Opened", "trois fenêtres permises pour un vol")
+		end
+		finished(ann, 9949, false)
+		advance(8)
+	end
+	check(prompts(ann) == 3 and string.find(states(ann, id), "Expired", 1, true) ~= nil and lastState(ann, id) == "Expired", `ensuite Expired, aucune fenêtre (lu {prompts(ann)})`)
+	local copies = {}
+	for i = 1, 8 do
+		local d = decision(receipt(ann, 9949, `Z-{i}`))
+		table.insert(copies, `{d == "PurchaseGranted" and "livré" or "attend"} {#itemsOf(ann, "Z4_MontreDiamant")}`)
+		toMidnight(5)
+		if i == 2 then
+			advance(10 * 86400, 3600)
+		end
+	end
+	check(copies[1] == "livré 1" and copies[2] == "livré 2" and copies[3] == "livré 3", `les trois fenêtres payées sont livrées, la troisième 10 jours plus tard (lu {table.concat(copies, ", ")})`)
+	check(copies[4] == "attend 3" and copies[8] == "attend 3" and record(ann, id) == nil, "huit reçus : jamais plus de trois copies pour ce vol")
+	leave(ann)
+	leave(bob)
 end
 summary(`banc revenge2212 achat (passe {PASS})`)

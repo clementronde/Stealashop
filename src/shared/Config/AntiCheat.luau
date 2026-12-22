@@ -109,6 +109,23 @@ local AntiCheat = {
 	-- déplacement du code (Allow : nuit, tuto, parcelle) ni sur un personnage mort.
 	FallMinY = -10,
 	FallMargin = 20,
+
+	-- 22/12 (Features.AntiCheat2212 / AntiCheat2212Dev), V0 proposés : lus seulement interrupteur allumé.
+	-- Part d'un trajet que le serveur excuse : la distance de son déplacement, plus, pour une poussée (Allow de `seconds` s),
+	-- seconds × PushSpeedMax + PushSlack, au plus PushReachMax. 230 = Config/GlassThrow.RagdollCap.MaxHorizontalSpeed ; 350 :
+	-- au-dessus de la plus longue projection relevée sans plafond (336,8 studs, Shared/RagdollCap).
+	PushSpeedMax = 230,
+	PushSlack = 10,
+	PushReachMax = 350,
+	-- Position qui n'est pas un nombre fini : ignorée ; au bout d'InvalidSeconds s et d'InvalidChecks contrôles de suite, le
+	-- personnage est remis à sa dernière position valide, sans rien perdre et sans détection comptée.
+	InvalidSeconds = 1,
+	InvalidChecks = 4,
+	-- Mémoire (s) des déplacements du serveur et de la distance permise. En 180 s, la vitesse minimale (MinSpeed × 1,25)
+	-- permet déjà 4 500 studs, plus que toute la map : au-delà, le trajet n'a plus rien à dire.
+	HistorySeconds = 180,
+	-- V0 : joueur sans vitesse vue (à l'arrêt, ou réseau coupé juste avant le départ de sa course) : temps compté au plus.
+	IdleStaleMax = 0.75,
 }
 
 export type AntiCheat = typeof(AntiCheat)

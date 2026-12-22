@@ -22,6 +22,10 @@
 --     propriétaire ou une mort dedans) : porte d'une boutique dont l'attribut RobCooldown_<PlotIndex> du joueur est encore
 --     dans le futur ;
 --   - débutant protégé (PvPService.canBeHit, Cantin 21/12) : porte dont la parcelle a l'attribut NewPlayerShield ;
+--   - bouclier de base (BaseShieldService, L-981) : porte dont la parcelle a l'attribut Config/BaseShield.UntilAttribute dans
+--     le futur ;
+--   - premier coup retenu (BaseShieldService, L-981) : porte d'un autre joueur, quand le frappeur a lui-même un bouclier et
+--     n'est pas encore averti pour cette porte (attributs du Player, Config/BaseShield) ;
 --   - boutique verrouillée (SkillTreeService.lockGate, « This shop is locked! Opens in %ds. ») : porte d'une boutique dont
 --     l'attribut SkillTree.Lock.UntilAttribute est dans le futur, verrou allumé (SkillTree.LockOn).
 -- Une prévision fausse dans un sens ou dans l'autre ne change que l'effet local : le serveur décide toujours.
@@ -51,6 +55,7 @@ local Features: any = optional(ConfigFolder, "Features")
 local ProductIds: any = optional(ConfigFolder, "ProductIds")
 local SkillTree: any = optional(ConfigFolder, "SkillTree")
 local SafeZone: any = optional(Shared, "SafeZone")
+local BaseShield: any = optional(ConfigFolder, "BaseShield")
 
 local RefusedHit = {}
 
@@ -66,6 +71,7 @@ RefusedHit.MuteMax = 0.5
 local ROB_COOLDOWN_FORMAT = "RobCooldown_%d" -- sur le Player, posé par PvPService
 local NEW_PLAYER_ATTRIBUTE = "NewPlayerShield" -- sur la parcelle, posé par PvPService
 local PLOT_INDEX_ATTRIBUTE = "PlotIndex" -- sur la parcelle, posé par PlotService
+local OWNER_ATTRIBUTE = "OwnerUserId" -- sur la parcelle, posé par PlotService ; 0 : libre ou bot
 local STORE_ID_ATTRIBUTE = "StoreId" -- sur le magasin PNJ, posé par StoreHeistService
 
 function RefusedHit.on(): boolean
@@ -167,6 +173,21 @@ local function locked(target: Target): boolean
 	return type(untilAt) == "number" and untilAt > target.Now
 end
 
+-- L-981 : le frappeur perdrait son propre bouclier en cassant cette porte ; son premier coup est retenu pour l'avertir.
+local function shieldWarning(target: Target): boolean
+	local config = BaseShield
+	if config == nil or config.Left(target.Player, target.Now) <= 0 then
+		return false
+	end
+	local owner = attribute(target.Model, OWNER_ATTRIBUTE)
+	if type(owner) ~= "number" or owner == 0 or owner == target.Player.UserId then
+		return false
+	end
+	local untilAt = attribute(target.Player, config.WarnedUntilAttribute)
+	local known = attribute(target.Player, config.WarnedAttribute) == target.WindowId and type(untilAt) == "number" and untilAt > target.Now
+	return not known
+end
+
 function RefusedHit.windowRefused(target: Target): string?
 	if target.Kind == "NPC" then
 		if inSafeZone(target.Position) then
@@ -181,8 +202,12 @@ function RefusedHit.windowRefused(target: Target): string?
 			return "RobCooldown"
 		elseif attribute(target.Model, NEW_PLAYER_ATTRIBUTE) == true then
 			return "NewPlayer"
+		elseif BaseShield ~= nil and BaseShield.Left(target.Model, target.Now) > 0 then
+			return "Shielded"
 		elseif locked(target) then
 			return "Locked"
+		elseif shieldWarning(target) then
+			return "ShieldWarning"
 		end
 	end
 	return nil

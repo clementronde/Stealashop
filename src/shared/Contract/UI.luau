@@ -109,6 +109,7 @@ UI.Screens = {
 			-- L-898 (UI-021 v4, Features.TheftAlertV4) : l'objet volé, son revenu par seconde, le repère « HIT THEM! ».
 			{ Path = "ItemChip", Optional = true, Note = "pas de pastille de l'objet volé (L-898)" },
 			{ Path = "ItemIcon", Class = "ImageLabel", Optional = true, Note = "pas d'icône de l'objet volé (L-898)" },
+			{ Path = "ItemViewport", Class = "ViewportFrame", Optional = true, Note = "pas d'objet volé en 3D (L-898)" },
 			{ Path = "ItemRate", Class = "TextLabel", Optional = true, Note = "pas de revenu par seconde de l'objet volé (L-898)" },
 			{ Path = "Hint", Optional = true, Note = "pas de repère « HIT THEM! » (L-898)" },
 			{ Path = "Hint.HintLabel", Class = "TextLabel", Optional = true, Note = "pas de texte « HIT THEM! » (L-898)" },
@@ -1405,6 +1406,11 @@ for _, billboardDef in UI.Billboards do
 		table.insert(billboardDef.Elements, { Path = "Weight", Class = "TextLabel", Optional = true, Note = "le poids de l'objet n'est pas affiché" })
 	end
 end
+for _, billboardDef in UI.Billboards do
+	if billboardDef.Name == "BB_Item" or billboardDef.Name == "BB_Carry" then
+		table.insert(billboardDef.Elements, { Path = "StolenLabel", Class = "TextLabel", Optional = true, Note = "le nombre de vols n'est pas affiché (L-1007)" })
+	end
+end
 for _, screenDef in UI.Screens do
 	if screenDef.Name == "UI_Hotbar" then
 		table.insert(screenDef.Elements, { Path = "Bar.Template.Weight", Class = "TextLabel", Optional = true, Note = "le poids de l'objet n'est pas affiché dans sa case" })
@@ -1590,6 +1596,9 @@ table.insert(UI.Billboards, {
 
 -- Vague 70 (a230, L-189 points 2 et 6) : bonus de BottomRow (HudMenuController, Config/Hud.BottomRow), tout facultatif.
 -- NightCountdown lit aussi ses attributs PhonePosition et PhoneAnchorPoint sur téléphone (pas des éléments).
+-- L-1005 (UI/HudDevice) : BottomLeft et DropButton les lisent aussi, sur téléphone et tablette. PhonePosition sur BottomLeft
+-- dit que la pose du 22/12 est faite : sans lui, le HUD reste comme avant, sur tous les appareils. Le code trouve encore, sans
+-- les exiger : CashRow.Income, NightCountdown.Band et MoonIcon, et les UISizeConstraint et UIListLayout de UI_Hotbar.Bar.
 -- Entrée à part, facultative, comme TrainGainFly : la liste d'UI_HUD ne change pas.
 do
 	local elements: { Element } = {}
@@ -1684,6 +1693,7 @@ table.insert(UI.Screens, {
 		{ Path = "Banner.Detail", Class = "TextLabel", Optional = true, Note = "pas de petite ligne sous le message" },
 		-- a543 (L-495) : carte d'une annonce venue d'un autre serveur (AnnounceController.PushBig).
 		{ Path = "BigAnnounce", Class = "GuiObject", Optional = true, Note = "annonce entre serveurs dans Banner" },
+		{ Path = "BigAnnounce.RarityBack", Class = "ImageLabel", Optional = true, Note = "fond de la grande annonce sans couleur de rareté (L-1008)" },
 	} :: { Element },
 })
 -- Nouvelle ouverture du colis (vague 73, a251 ; Clément, L-236 et L-246 ; Config/Unbox.New ; Controllers/Reveal/Unbox).
@@ -1791,6 +1801,7 @@ for n = 1, 8 do
 	table.insert(wheelElements, { Path = `{segment}.Amount` })
 	table.insert(wheelElements, { Path = `{segment}.Icon`, Class = "ImageLabel", Optional = true, Note = "l'icône d'exemple de Clément reste" })
 	table.insert(wheelElements, { Path = `{segment}.Chance`, Class = "TextLabel", Optional = true, Note = "la chance du lot n'est pas écrite" })
+	table.insert(wheelElements, { Path = `{segment}.WinGlow`, Class = "GuiObject", Optional = true, Note = "la part gagnante ne clignote pas (L-350)" })
 end
 table.insert(UI.Screens, {
 	Name = "UI_Wheel",

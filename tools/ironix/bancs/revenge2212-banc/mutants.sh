@@ -15,15 +15,23 @@
 #   rangement  erreur de rangement : don refait      id0 (id0)  produit pas créé proposé
 #   coupe (off)  offre interrupteur coupé            recucoupe (off)  copie payée pas livrée interrupteur coupé
 #   bot (vol)  AfterSteal pour un vol au bot         volcasse (vol)  erreur d'AfterSteal qui casse le vol
+# Relecture du 22/12 :
+#   limiterecu   limite pas revue au reçu d'une fiche Asked      arretbrutal  Seen pas sauvegardé avant la fenêtre
+#   fichesvues   fiche montrée effacée après 10 min              vuessansfin, vuesplafond  fiches montrées sans fin, sans plafond
+#   sanssignal   demande sans signal bloquante sur ce serveur    occupe       offre abandonnée pendant un achat
+#   deuxpaiements  fiche retirée au premier de deux paiements    jourdemande  jour de la demande compté, pas celui du don
+#   perdu        don perdu avec le serveur : reçu bloqué par sa trace
+#   marque       copie pas marquée Paid                          devprod (prodseul), devabsent (devseul)  RevengeDev mal lu
+#   sansdepot (vrai)  PvPService n'appelle plus RevengeService    fenetres  pas de plafond de fenêtres par vol
 #   bash mutants.sh [racine du dépôt] ; MUTANTS="limite jour" pour choisir
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
 OUTS="$(mktemp -d)"; trap 'rm -rf "$OUTS"' EXIT
-MUTANTS="${MUTANTS:-prix poids mutation dernier fichegardee sanssauve plein deuxfenetres limite sens parti jour exclusif autrui tard borne vieux oubli tropvite index rangement id0 coupe recucoupe bot volcasse}"
+MUTANTS="${MUTANTS:-prix poids mutation dernier fichegardee sanssauve plein deuxfenetres limite sens parti jour exclusif autrui tard borne vieux oubli tropvite index rangement id0 coupe recucoupe bot volcasse limiterecu arretbrutal fichesvues vuessansfin vuesplafond sanssignal occupe deuxpaiements jourdemande perdu marque devprod devabsent sansdepot fenetres}"
 one() { # one <mutant> : sortie et code dans $OUTS
 	local mutant="$1" pass=on part=achat
-	case "$mutant" in id0) pass=id0 ;; coupe | recucoupe) pass=off ;; bot | volcasse) part=vol ;; esac
+	case "$mutant" in id0) pass=id0 ;; coupe | recucoupe) pass=off ;; bot | volcasse) part=vol ;; sansdepot) part=vrai ;; devprod) pass=prodseul ;; devabsent) pass=devseul ;; esac
 	REVENGE_MUTANT="$mutant" PARTS="$part" PASSES="$pass" bash "$ME/run.sh" "$ROOT" > "$OUTS/$mutant.out" 2>&1
 	echo $? > "$OUTS/$mutant.code"
 }

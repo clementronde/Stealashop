@@ -1,0 +1,298 @@
+--!strict
+-- HudDevice (client ; L-1005, Cantin 22/12 ; Features.HudPerDevice / …Dev, HidePlayerList / …Dev) : les places du HUD par
+-- appareil validées par Clément (docs/claude/notes/2026-12-22_hud_par_appareil.md ; pose : tools/clement/hud_v2_pose_2026-12-22.luau).
+-- Module d'aide des contrôleurs (sous-dossier UI : le Loader ne le démarre pas). HudController lui passe UI_HUD,
+-- HotbarController UI_Hotbar ; valeurs dans Config/Hud.PerDevice.
+--   - Rien ne bouge tant que la pose n'est pas faite : elle se reconnaît à l'attribut PhonePosition de UI_HUD.BottomLeft.
+--   - Tactile (téléphone et tablette) : BottomLeft, DropButton et NightCountdown prennent leur attribut PhonePosition (et
+--     PhoneAnchorPoint) ; « +$/s » (Income) remonte sur la ligne de la vitesse.
+--   - Téléphone (petit côté sous SmallSide) : cases de la barre d'objets et « Night in » réduits.
+--   - Console : ce que la pose met au bord de l'écran rentre dans les marges télé de L-980.
+--   - PC : rien, la pose suffit.
+-- Appareil changé en route (clavier branché, fenêtre redimensionnée) : les valeurs de Clément sont remises, puis celles du
+-- nouvel appareil. « Tactile » = la règle de HudController et HotbarController (TouchEnabled sans clavier) : la même partout,
+-- sinon les colonnes, le nombre de cases et les places ne seraient plus d'accord.
+--
+-- API (client) :
+--   HudDevice.Bind(gui: ScreenGui)              branche UI_HUD ou UI_Hotbar et pose les places de l'appareil
+--   HudDevice.Ready() -> boolean                interrupteur allumé et pose faite
+--   HudDevice.Kind() -> string                  "Phone", "Tablet", "Console" ou "Pc"
+--   HudDevice.HidePlayerList()                  cache la liste des joueurs de Roblox ; réessaie chaque seconde, une minute au plus
+
+local GuiService = game:GetService("GuiService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local HudConfig = require(Shared:WaitForChild("Config"):WaitForChild("Hud"))
+local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
+
+local PER = HudConfig.PerDevice
+local POSITION, ANCHOR = HudConfig.NightPhone.PositionAttribute, HudConfig.NightPhone.AnchorAttribute
+local HUD, HOTBAR = "UI_HUD", "UI_Hotbar"
+local RETRY, TRIES = 1, 60 -- HidePlayerList : s entre deux essais, essais au plus
+
+local HudDevice = {}
+
+local screens: { [string]: ScreenGui } = {}
+local undo: { () -> () } = {} -- remet les valeurs de Clément, de la dernière écrite à la première
+
+local function isTouch(): boolean
+	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
+end
+
+function HudDevice.Kind(): string
+	if isTouch() then
+		local camera = Workspace.CurrentCamera
+		local size = if camera then camera.ViewportSize else Vector2.new(0, 0)
+		return if math.min(size.X, size.Y) < PER.SmallSide then "Phone" else "Tablet"
+	end
+	return if GuiService:IsTenFootInterface() then "Console" else "Pc"
+end
+
+local function set(object: Instance, property: string, value: any)
+	local before = (object :: any)[property]
+	table.insert(undo, function()
+		(object :: any)[property] = before
+	end)
+	;(object :: any)[property] = value
+end
+
+local function guiObject(gui: Instance?, path: string): GuiObject?
+	local found = if gui then Find.path(gui, path) else nil
+	return if found and found:IsA("GuiObject") then found else nil
+end
+
+function HudDevice.Ready(): boolean
+	local counters = if LiveFeatures.On("HudPerDevice") then guiObject(screens[HUD], "BottomLeft") else nil
+	return counters ~= nil and typeof(counters:GetAttribute(POSITION)) == "UDim2"
+end
+
+local function placeForTouch(object: GuiObject?)
+	if object == nil then
+		return
+	end
+	local position, anchor = object:GetAttribute(POSITION), object:GetAttribute(ANCHOR)
+	if typeof(position) == "UDim2" then
+		set(object, "Position", position)
+	end
+	if typeof(anchor) == "Vector2" then
+		set(object, "AnchorPoint", anchor)
+	end
+end
+
+-- « +$/s » sur la ligne de la vitesse : la marge décale le texte, la case reste dans CashRow (sa liste ne bouge pas).
+local function raiseIncome(income: GuiObject?)
+	if income == nil then
+		return
+	end
+	local padding = income:FindFirstChildOfClass("UIPadding")
+	if padding == nil then
+		local created = Instance.new("UIPadding")
+		created.Parent = income
+		table.insert(undo, function()
+			created:Destroy()
+		end)
+		padding = created
+	end
+	set(padding :: UIPadding, "PaddingTop", UDim.new(-PER.IncomeRaise, 0))
+	set(padding :: UIPadding, "PaddingBottom", UDim.new(PER.IncomeRaise, 0))
+end
+
+local function shrinkNight(night: GuiObject?)
+	if night == nil or not night:IsA("TextLabel") then
+		return
+	end
+	local label: TextLabel = night
+	local small = PER.Night
+	local ratio, limit = label:FindFirstChildOfClass("UIAspectRatioConstraint"), label:FindFirstChildOfClass("UISizeConstraint")
+	if ratio then
+		set(ratio, "AspectRatio", small.Width / small.Height)
+	end
+	if limit then
+		set(limit, "MinSize", Vector2.new(small.Width, small.Height))
+	end
+	local padding = label:FindFirstChildOfClass("UIPadding")
+	if padding then
+		for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+			set(padding, side, UDim.new(0, 0))
+		end
+	end
+	set(label, "Size", UDim2.fromOffset(small.Width, small.Height))
+	set(label, "Position", UDim2.new(1, small.OffsetX, 1, small.OffsetY))
+	set(label, "TextScaled", false)
+	set(label, "TextWrapped", false)
+	set(label, "TextSize", small.TextSize)
+	set(label, "TextXAlignment", Enum.TextXAlignment.Right)
+	local band = guiObject(label, "Band")
+	if band then
+		set(band, "Position", UDim2.fromScale(band.Position.X.Scale, (1 - small.BandHeight) / 2))
+		set(band, "Size", UDim2.fromScale(band.Size.X.Scale, small.BandHeight))
+	end
+	local moon = guiObject(label, "MoonIcon")
+	if moon then
+		local function beside(): UDim2
+			return UDim2.new(1, -label.TextBounds.X - small.MoonGap, 0.5, 0)
+		end
+		set(moon, "AnchorPoint", Vector2.new(1, 0.5))
+		set(moon, "Size", UDim2.fromOffset(small.Moon, small.Moon))
+		set(moon, "Position", beside())
+		local connection = label:GetPropertyChangedSignal("TextBounds"):Connect(function()
+			moon.Position = beside()
+		end)
+		table.insert(undo, function()
+			connection:Disconnect()
+		end)
+	end
+end
+
+local function shrinkHotbar(bar: GuiObject?)
+	if bar == nil then
+		return
+	end
+	local small = PER.Hotbar
+	local limit, list = bar:FindFirstChildOfClass("UISizeConstraint"), bar:FindFirstChildOfClass("UIListLayout")
+	if limit then
+		set(limit, "MinSize", Vector2.new(limit.MinSize.X, small.Cell))
+	end
+	if list then
+		set(list, "Padding", UDim.new(0, small.Gap))
+	end
+	-- Les cases sont des copies du Template, faites avant ou après : toutes prennent sa valeur, et la rendent.
+	local function cells(value: Vector2)
+		for _, cell in bar:GetChildren() do
+			local touch = cell:FindFirstChildOfClass("UISizeConstraint")
+			if touch and cell:IsA("GuiObject") then
+				touch.MinSize = value
+			end
+		end
+	end
+	local template = bar:FindFirstChild("Template")
+	local model = if template then template:FindFirstChildOfClass("UISizeConstraint") else nil
+	if model then
+		local before = model.MinSize
+		table.insert(undo, function()
+			cells(before)
+		end)
+		cells(Vector2.new(small.Cell, small.Cell))
+	end
+end
+
+-- Marges télé (L-980) : un élément ancré à un bord n'est jamais à moins de TvMargin de ce bord de l'écran entier.
+-- Renvoie le décalage vertical fait (la barre d'objets : DROP monte avec elle).
+local function insideTv(gui: ScreenGui?, object: GuiObject?): number
+	if gui == nil or object == nil then
+		return 0
+	end
+	local full = GuiService:GetInsetArea(Enum.ScreenInsets.None)
+	local marginX, marginY = full.Width * PER.TvMargin, full.Height * PER.TvMargin
+	local position, anchor = object.Position, object.AnchorPoint
+	local x = gui.AbsolutePosition.X + position.X.Scale * gui.AbsoluteSize.X + position.X.Offset
+	local y = gui.AbsolutePosition.Y + position.Y.Scale * gui.AbsoluteSize.Y + position.Y.Offset
+	local dx = if anchor.X == 0
+		then math.max(full.Min.X + marginX - x, 0)
+		elseif anchor.X == 1 then math.min(full.Max.X - marginX - x, 0)
+		else 0
+	local dy = if anchor.Y == 0
+		then math.max(full.Min.Y + marginY - y, 0)
+		elseif anchor.Y == 1 then math.min(full.Max.Y - marginY - y, 0)
+		else 0
+	if dx ~= 0 or dy ~= 0 then
+		set(object, "Position", position + UDim2.fromOffset(dx, dy))
+	end
+	return dy
+end
+
+local apply: () -> () -- plus bas
+
+-- Ce qui change l'appareil ou la place : branché une seule fois, et seulement une fois la pose faite.
+local watched: { [Instance]: boolean } = {}
+local function watch(object: Instance, property: string)
+	if not watched[object] then
+		watched[object] = true
+		object:GetPropertyChangedSignal(property):Connect(function()
+			apply()
+		end)
+	end
+end
+
+local function watchAll()
+	if not watched[UserInputService] then
+		watch(UserInputService, "KeyboardEnabled")
+		UserInputService:GetPropertyChangedSignal("TouchEnabled"):Connect(function()
+			apply()
+		end)
+	end
+	watch(Workspace, "CurrentCamera")
+	local camera = Workspace.CurrentCamera
+	if camera then
+		watch(camera, "ViewportSize")
+	end
+	for _, gui in screens do
+		watch(gui, "AbsoluteSize") -- vaut 0 tant que l'écran neuf n'a pas été dessiné
+	end
+end
+
+apply = function()
+	for index = #undo, 1, -1 do
+		undo[index]()
+	end
+	table.clear(undo)
+	if not HudDevice.Ready() then
+		return
+	end
+	watchAll()
+	local hud, hotbar = screens[HUD], screens[HOTBAR]
+	local kind = HudDevice.Kind()
+	local drop, night, bar = guiObject(hud, "DropButton"), guiObject(hud, "NightCountdown"), guiObject(hotbar, "Bar")
+	if kind == "Phone" or kind == "Tablet" then
+		placeForTouch(guiObject(hud, "BottomLeft"))
+		placeForTouch(drop)
+		placeForTouch(night)
+		raiseIncome(guiObject(hud, "CashRow.Income"))
+		if kind == "Phone" then
+			shrinkNight(night)
+			shrinkHotbar(bar)
+		end
+	elseif kind == "Console" then
+		insideTv(hud, guiObject(hud, "TopLeftRow"))
+		insideTv(hud, guiObject(hud, "BottomLeft"))
+		insideTv(hud, night)
+		local up = insideTv(hotbar, bar)
+		if drop and up ~= 0 then
+			set(drop, "Position", drop.Position + UDim2.fromOffset(0, up))
+		end
+	end
+end
+
+function HudDevice.Bind(gui: ScreenGui)
+	screens[gui.Name] = gui
+	local ok, err = pcall(apply :: any) -- une erreur ici ne doit jamais empêcher le HUD de se brancher
+	if not ok then
+		warn(`[HudDevice] places par appareil non posées : {err}`)
+	end
+end
+
+function HudDevice.HidePlayerList()
+	task.spawn(function()
+		for _ = 1, TRIES do
+			if not LiveFeatures.On("HidePlayerList") then
+				return
+			end
+			local ok, hidden = pcall(function(): boolean
+				StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
+				return StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) == false
+			end)
+			if ok and hidden then
+				return
+			end
+			task.wait(RETRY)
+		end
+		warn("[HudDevice] la liste des joueurs de Roblox n'a pas pu être cachée")
+	end)
+end
+
+return HudDevice

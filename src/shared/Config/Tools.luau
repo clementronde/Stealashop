@@ -52,7 +52,7 @@ export type ToolId =
 	| "MagmaHammer"
 
 -- L-562 : famille de tenue en main (animation ToolIdle_<Famille>). ToolIdle_Low et ToolIdle_Hip (L-510) ne servent plus.
--- L-998 : onze armes de Clément ont chacune la leur, avec une version corps entier (ToolIdle_<Famille>_Full).
+-- L-998, L-1008 : les vingt armes de Clément ont chacune la leur, avec une version corps entier (ToolIdle_<Famille>_Full).
 export type IdleFamily =
 	"Shoulder"
 	| "ShoulderGrinder"
@@ -69,6 +69,15 @@ export type IdleFamily =
 	| "Sledgehammer"
 	| "Chainsaw"
 	| "Pickaxe"
+	| "Shovel"
+	| "CactusClub"
+	| "IcePick"
+	| "MagmaHammer"
+	| "Hammer"
+	| "Anchor"
+	| "FireAxe"
+	| "ObsidianAxe"
+	| "AngleGrinder"
 
 export type Tool = {
 	Id: ToolId,
@@ -93,7 +102,8 @@ export type Tool = {
 	-- Seulement pour une arme qui a ses propres coups : celles qui empruntent encore ceux d'une autre ne l'ont pas.
 	FullHits: boolean?,
 	-- L-998 : attente et coups d'avant (Features.WeaponOwnAnims coupé, ou animations pas posées). HitAnimations absent : les mêmes.
-	Before: { Idle: IdleFamily?, HitAnimations: { string }? }?,
+	-- L-1008 : HitAnimation, le repli d'avant de la pelle et de la massue cactus, passées à deux mains ; absent : le même.
+	Before: { Idle: IdleFamily?, HitAnimation: ("HitWindow" | "HitWindowHeavy")?, HitAnimations: { string }? }?,
 	-- L-562 (suite de L-510, Clément 29/11) : tenue de l'arme en main hors coups, ToolIdle_<Idle> (Contract/Animations.Player)
 	-- jouée à la place de la pose toolnone de Roblox (Features.ToolIdle / ToolIdleDev). nil : toolnone, comme avant (poings ;
 	-- clé à molette, outil droit au Grip par défaut, L-510). Familles fixées par L-562 : Marteau, Masse, Hache d'incendie →
@@ -123,19 +133,19 @@ local List: { Tool } = {
 	{ Id = "TikiClub", Order = 6, DisplayName = "Tiki Club", Power = 22, Price = 950, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Tiki_Smash", "Hit_Tiki_Swing", "Hit_Tiki_Uppercut" }, FullHits = true, Idle = "TikiClub", Before = { Idle = "TikiClub", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" } }, Asset = "TOOL_MassueTiki", New = true },
 	{ Id = "StoneAxe", Order = 7, DisplayName = "Stone Axe", Power = 47, Price = 1_700, TargetZones = { 2, 2 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_StoneAxe_Chop", "Hit_StoneAxe_Side", "Hit_StoneAxe_Wild" }, FullHits = true, Idle = "StoneAxe", Before = { Idle = "Shoulder", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" } }, Asset = "TOOL_HacheDePierre", New = true },
 	{ Id = "Crowbar", Order = 8, DisplayName = "Crowbar", Power = 100, Price = 3_100, TargetZones = { 3, 3 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, FullHits = true, Idle = "Crowbar", Before = { Idle = "ShoulderBar" }, Asset = "TOOL_PiedDeBiche" }, -- V0 proposé (Cantin, 20/11), avant : 80_000
-	{ Id = "Shovel", Order = 9, DisplayName = "Shovel", Power = 180, Price = 6_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "ShoulderBar", Asset = "TOOL_Pelle", New = true },
-	{ Id = "CactusClub", Order = 10, DisplayName = "Cactus Club", Power = 330, Price = 12_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "Shoulder", Asset = "TOOL_MassueCactus", New = true },
+	{ Id = "Shovel", Order = 9, DisplayName = "Shovel", Power = 180, Price = 6_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Shovel_Slap", "Hit_Shovel_Side", "Hit_Shovel_Scoop" }, FullHits = true, Idle = "Shovel", Before = { Idle = "ShoulderBar", HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" } }, Asset = "TOOL_Pelle", New = true },
+	{ Id = "CactusClub", Order = 10, DisplayName = "Cactus Club", Power = 330, Price = 12_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Cactus_Slam", "Hit_Cactus_Swipe", "Hit_Cactus_Uppercut" }, FullHits = true, Idle = "CactusClub", Before = { Idle = "Shoulder", HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" } }, Asset = "TOOL_MassueCactus", New = true },
 	{ Id = "Pickaxe", Order = 11, DisplayName = "Pickaxe", Power = 600, Price = 23_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Pickaxe_Dig", "Hit_Pickaxe_Side", "Hit_Pickaxe_Rip" }, FullHits = true, Idle = "Pickaxe", Before = { Idle = "Shoulder", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" } }, Asset = "TOOL_Pioche", New = true },
 	{ Id = "ShipOar", Order = 12, DisplayName = "Ship Oar", Power = 1_100, Price = 45_000, TargetZones = { 3, 3 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Oar_Row", "Hit_Oar_Slap", "Hit_Oar_Push" }, FullHits = true, Idle = "ShipOar", Before = { Idle = "ShipOar", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" } }, Asset = "TOOL_Rame", New = true },
-	{ Id = "Hammer", Order = 13, DisplayName = "Hammer", Power = 2_000, Price = 88_000, TargetZones = { 4, 4 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Hammer_Chop", "Hit_Hammer_Side", "Hit_Hammer_Backhand" }, Idle = "Shoulder", Asset = "TOOL_Marteau" }, -- V0 proposé (Cantin, 20/11), avant : 4_000_000
-	{ Id = "Anchor", Order = 14, DisplayName = "Anchor", Power = 5_400, Price = 210_000, TargetZones = { 4, 4 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Anchor_Overhead", "Hit_Anchor_Side", "Hit_Anchor_Rising" }, Idle = "Shoulder", Asset = "TOOL_Ancre", New = true },
-	{ Id = "IcePick", Order = 15, DisplayName = "Ice Pick", Power = 15_000, Price = 510_000, TargetZones = { 4, 4 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" }, Idle = "Shoulder", Asset = "TOOL_Piolet", New = true },
+	{ Id = "Hammer", Order = 13, DisplayName = "Hammer", Power = 2_000, Price = 88_000, TargetZones = { 4, 4 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Hammer_Chop", "Hit_Hammer_Side", "Hit_Hammer_Backhand" }, Idle = "Hammer", Before = { Idle = "Shoulder" }, Asset = "TOOL_Marteau" }, -- V0 proposé (Cantin, 20/11), avant : 4_000_000
+	{ Id = "Anchor", Order = 14, DisplayName = "Anchor", Power = 5_400, Price = 210_000, TargetZones = { 4, 4 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Anchor_Overhead", "Hit_Anchor_Side", "Hit_Anchor_Rising" }, FullHits = true, Idle = "Anchor", Before = { Idle = "Shoulder" }, Asset = "TOOL_Ancre", New = true },
+	{ Id = "IcePick", Order = 15, DisplayName = "Ice Pick", Power = 15_000, Price = 510_000, TargetZones = { 4, 4 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_IcePick_Stab", "Hit_IcePick_Hook", "Hit_IcePick_Cross" }, FullHits = true, Idle = "IcePick", Before = { Idle = "Shoulder", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" } }, Asset = "TOOL_Piolet", New = true },
 	{ Id = "Sledgehammer", Order = 16, DisplayName = "Sledgehammer", Power = 40_000, Price = 1_200_000, TargetZones = { 5, 5 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" }, FullHits = true, Idle = "Sledgehammer", Before = { Idle = "Shoulder" }, Asset = "TOOL_Masse" }, -- V0 proposé (Cantin, 20/11), avant : 120_000_000
-	{ Id = "FireAxe", Order = 17, DisplayName = "Fire Axe", Power = 60_000, Price = 9_900_000, TargetZones = { 5, 5 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Axe_DiagDown", "Hit_Axe_DiagBack", "Hit_Axe_DiagUp" }, Idle = "Shoulder", Asset = "TOOL_HacheDIncendie" }, -- V0 proposé (Cantin, 20/11), avant : 1_000_000_000
-	{ Id = "ObsidianAxe", Order = 18, DisplayName = "Obsidian Axe", Power = 77_000, Price = 26_000_000, TargetZones = { 5, 5 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Axe_DiagDown", "Hit_Axe_DiagBack", "Hit_Axe_DiagUp" }, Idle = "Shoulder", Asset = "TOOL_HacheObsidienne", New = true },
-	{ Id = "AngleGrinder", Order = 19, DisplayName = "Angle Grinder", Power = 100_000, Price = 69_000_000, TargetZones = { 6, 6 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Grinder_Cut", "Hit_Grinder_Sweep", "Hit_Grinder_Rise" }, Idle = "ShoulderGrinder", Asset = "TOOL_Disqueuse" }, -- V0 proposé (Cantin, 20/11), avant : 7_000_000_000
+	{ Id = "FireAxe", Order = 17, DisplayName = "Fire Axe", Power = 60_000, Price = 9_900_000, TargetZones = { 5, 5 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Axe_DiagDown", "Hit_Axe_DiagBack", "Hit_Axe_DiagUp" }, FullHits = true, Idle = "FireAxe", Before = { Idle = "Shoulder" }, Asset = "TOOL_HacheDIncendie" }, -- V0 proposé (Cantin, 20/11), avant : 1_000_000_000
+	{ Id = "ObsidianAxe", Order = 18, DisplayName = "Obsidian Axe", Power = 77_000, Price = 26_000_000, TargetZones = { 5, 5 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Obsidian_Cleave", "Hit_Obsidian_Reap", "Hit_Obsidian_Rise" }, FullHits = true, Idle = "ObsidianAxe", Before = { Idle = "Shoulder", HitAnimations = { "Hit_Axe_DiagDown", "Hit_Axe_DiagBack", "Hit_Axe_DiagUp" } }, Asset = "TOOL_HacheObsidienne", New = true },
+	{ Id = "AngleGrinder", Order = 19, DisplayName = "Angle Grinder", Power = 100_000, Price = 69_000_000, TargetZones = { 6, 6 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Grinder_Cut", "Hit_Grinder_Sweep", "Hit_Grinder_Rise" }, FullHits = true, Idle = "AngleGrinder", Before = { Idle = "ShoulderGrinder" }, Asset = "TOOL_Disqueuse" }, -- V0 proposé (Cantin, 20/11), avant : 7_000_000_000
 	{ Id = "Chainsaw", Order = 20, DisplayName = "Chainsaw", Power = 140_000, Price = 250_000_000, TargetZones = { 6, 6 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Chainsaw_Cut", "Hit_Chainsaw_Sweep", "Hit_Chainsaw_Rise" }, FullHits = true, Idle = "Chainsaw", Before = { Idle = "ShoulderGrinder" }, Asset = "TOOL_Tronconneuse", New = true },
-	{ Id = "MagmaHammer", Order = 21, DisplayName = "Magma Hammer", Power = 200_000, Price = 960_000_000, TargetZones = { 6, 6 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" }, Idle = "Shoulder", Asset = "TOOL_MarteauDeLave", New = true },
+	{ Id = "MagmaHammer", Order = 21, DisplayName = "Magma Hammer", Power = 200_000, Price = 960_000_000, TargetZones = { 6, 6 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Magma_Meteor", "Hit_Magma_Sweep", "Hit_Magma_Erupt" }, FullHits = true, Idle = "MagmaHammer", Before = { Idle = "Shoulder", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" } }, Asset = "TOOL_MarteauDeLave", New = true },
 }
 
 -- 01/12 (L-578, L-579, L-581 ; Clément passe de 7 à 21 armes, liste de L-579) : 12 armes intermédiaires (New), entre les

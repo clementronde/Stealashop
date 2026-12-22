@@ -9,7 +9,8 @@ N="${A590_DIR:-C:/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/sid
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 cp -r "$N/." "$TMP/"
-# après la ligne qui écrit les sources, avant celle qui recopie le harnais : une ligne Lua qui coupe CrowdVarietyDev
-printf '%s\n' "		if [ \"\$part\" != off ]; then echo 'SOURCES[\"shared/Config/Features.luau\"] = (string.gsub(SOURCES[\"shared/Config/Features.luau\"], \"CrowdVarietyDev = true\", \"CrowdVarietyDev = false\"))'; fi" > "$TMP/inject.txt"
+# après la ligne qui écrit les sources, avant celle qui recopie le harnais : une ligne Lua qui coupe CrowdVariety et
+# CrowdVarietyDev (22/12 : X vaut true partout depuis l'alignement PROD = DEV, Cantin 17/12, f0cd3ef2)
+printf '%s\n' "		if [ \"\$part\" != off ]; then echo 'SOURCES[\"shared/Config/Features.luau\"] = (string.gsub(SOURCES[\"shared/Config/Features.luau\"], \"(\\n%s+CrowdVariety%w*) = true\", \"%1 = false\"))'; fi" > "$TMP/inject.txt"
 sed '/FILES | awk/r '"$TMP/inject.txt" "$N/run.sh" > "$TMP/run.sh"
 exec bash "$TMP/run.sh" "$@"

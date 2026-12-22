@@ -109,7 +109,7 @@ local unbox = SOURCES["client/Controllers/UnboxController.luau"]
 check(unbox:find('OpenNowPrice.Apply(view.openNowPrice, tier ~= nil, tier)', 1, true) ~= nil, "UnboxController : Apply appelé avec le palier")
 check(unbox:find('OpenNowPrice and view.openNowPrice and openNowPriceTagOn()', 1, true) ~= nil, "UnboxController : Apply derrière élément présent et interrupteur")
 check(unbox:find('"OpenNowPriceTag"', 1, true) ~= nil, "UnboxController : lit l'interrupteur OpenNowPriceTag")
-check(unbox:find('view.mine and not unlocked and LockedSkip ~= nil then LockedSkip.LockedSkipTier(remaining)', 1, true) ~= nil, "UnboxController : propriétaire, antivol en cours, palier de LockedSkipTier")
+check(unbox:find('view.mine and not unlocked and LockedSkip ~= nil then LockedSkip.LockedSkipTier(remaining, localPlayer)', 1, true) ~= nil, "UnboxController : propriétaire, antivol en cours, palier de LockedSkipTier")
 check(unbox:find('.Name = "OpenNowPrice"', 1, true) == nil and unbox:find("Name = OPEN_NOW_PRICE", 1, true) == nil, "UnboxController : aucun élément OpenNowPrice créé par le code")
 check(unbox:find('{ "ItemName", "TimeLabel" }', 1, true) ~= nil, "UnboxController : billboard V0 inchangé (ItemName, TimeLabel)")
 -- Coupé = comme avant : le seul accès au label est derrière le test de l'interrupteur.

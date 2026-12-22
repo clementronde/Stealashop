@@ -203,6 +203,27 @@ else
 		check(not insideA(P) and WIN:GetAttribute("Broken") == true, "B12 il est sorti, la nouvelle casse reste ouverte à l'autre")
 		till(again + 10.3)
 		check(whole(), "B13 entière 10,3 s après la nouvelle casse")
+		section("attrapé, puis un autre magasin tout de suite")
+		calm()
+		at = smash(P)
+		advance(1.1)
+		place(P, IN)
+		advance(0.2)
+		got = caughtInside(P)
+		check(got ~= nil, "B14 attrapé")
+		till(got + 2.8)
+		local otherWindow = STORE_B:FindFirstChild("Window")
+		local openedAt = nil
+		while openedAt == nil and serverNow() < got + 6 do
+			pcall(breakStore, P, STORE_B)
+			if otherWindow:GetAttribute("Broken") == true then
+				openedAt = serverNow()
+			else
+				advance(0.3)
+			end
+		end
+		print(string.format("  mesure autre magasin : cassé %.2f s après la capture", (openedAt or 0 / 0) - got))
+		check(openedAt ~= nil and openedAt < got + 4, "B15 après la capture, il casse un autre magasin sans attendre la fin du chrono")
 	else
 		check(serverNow() < at + 9.5 and WIN:GetAttribute("Broken") == true, "B3 coupé : sorti, vitrine encore cassée")
 		local kicks = 0

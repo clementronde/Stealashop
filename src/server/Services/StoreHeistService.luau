@@ -428,6 +428,7 @@ type CarryApi = {
 	StartCarry: (player: Player, payload: NPCItemPayload) -> boolean,
 	IsCarrying: (player: Player) -> boolean,
 	GetPayload: (player: Player) -> any,
+	FailNoDrop: (player: Player, reason: string) -> boolean,
 	OnCarryEnded: (listener: (player: Player, payload: any, result: string, reason: string) -> ()) -> any,
 	OnDropExpired: (listener: (dropId: string, payload: any, position: Vector3) -> ()) -> any,
 	AttachBoxLabel: (model: Model, rarityId: string, itemId: string?, mutation: Mutations.Mutation?) -> BillboardGui?,
@@ -549,6 +550,7 @@ type Store = {
 	NextZoneChance: number?, -- vague 56 (a181, L-166 Q5) : voir EventShelfOptions
 	MinLuck: number?, -- a516 : voir EventShelfOptions
 	ExactRarity: boolean?, -- 14/12 : voir EventShelfOptions
+	Closing: boolean?, -- 22/12 (HeistFixes2212) : l'heure est passée, le rayon attend la fin des ouvertures en cours
 }
 
 -- Vague 62 : cinématique d'ouverture en cours d'un joueur (voir l'en-tête).
@@ -755,15 +757,10 @@ StoreHeistService.TutorialMark = {
 --     serveur ; Shared/ClientMotion pose le mouvement (même durée, vitesse constante SHUTTER_FALL_SPEED à la chute, même
 --     courbe) et met le rideau tout de suite à l'arrivée ; chaque client le joue chez lui (ClientMotionController). La
 --     solidité ne change pas : coupée pendant la chute, posée une fois en bas après le même délai, rendue à la remontée.
---   - Features.NightRefillSpread / NightRefillSpreadDev : à la tombée de la nuit (RefillAll étalé), les magasins sont
---     remplis sur A595.RefillSpreadTime s au lieu d'un par image : environ 7 000 instances retirées et créées sur une
---     quarantaine d'images au lieu d'une douzaine (pire image du jeu, L-563 point 2).
 -- Coupés, ou Shared/ClientMotion absent : comme avant.
 -- Interne, sur la table du module et non en locale (ce fichier est au plafond de 200 registres de Luau) :
--- Motion (Shared/ClientMotion ou nil),
--- RefillSpread, et RefillSpreadTime (V0 proposé : moins que Config/Unbox.NightBoxGroupDelay, 1 s, pour garder une seule
--- annonce des colis de nuit).
-StoreHeistService.A595 = (function(): { Motion: any, RefillSpread: boolean, RefillSpreadTime: number }
+-- Motion (Shared/ClientMotion ou nil).
+StoreHeistService.A595 = (function(): { Motion: any }
 	local f = Features :: any
 	local isDev = false
 	pcall(function()
@@ -778,8 +775,6 @@ StoreHeistService.A595 = (function(): { Motion: any, RefillSpread: boolean, Refi
 	end
 	return {
 		Motion = motion,
-		RefillSpread = f.NightRefillSpread == true or (f.NightRefillSpreadDev == true and isDev),
-		RefillSpreadTime = 0.75,
 	}
 end)()
 
@@ -921,6 +916,30 @@ StoreHeistService.LuckP3 = (function(): () -> any
 		return if ok and type(rule) == "table" and rule.On() == true then rule else nil
 	end
 end)()
+-- 22/12 (Features.HeistFixes2212 / …Dev, lu à chaque appel) : corrections du vol (rayon d'événement retiré pendant une
+-- ouverture : _EndEventStore ; objet doublé par un portage à moitié inscrit : UndoCarry). Sur la table du module (plafond de
+-- 200 registres). Coupé : exactement comme avant.
+StoreHeistService.FixesOn = (function(): () -> boolean
+	local ok, live = pcall(function(): any
+		return require(Shared.LiveFeatures)
+	end)
+	return function(): boolean
+		return ok and type(live) == "table" and live.On("HeistFixes2212") == true
+	end
+end)()
+-- CarryService.StartCarry a planté pour `player` : s'il a eu le temps d'inscrire le portage de `payload`, il est défait
+-- avant que l'appelant repose l'objet sur le rayon (sinon deux exemplaires). À appeler une fois outItems[payload] vidé :
+-- l'objet ne revole pas de lui-même.
+StoreHeistService.UndoCarry = function(player: Player, payload: any)
+	if StoreHeistService.FixesOn() and CarryService.GetPayload(player) == payload then
+		local ok, err = pcall(function()
+			CarryService.FailNoDrop(player, "StartCarryError")
+		end)
+		if not ok then
+			warn(`[StoreHeistService] CarryService.FailNoDrop après une erreur de StartCarry : {err}`)
+		end
+	end
+end
 -- [store] = { [Player] = true } : sortis librement (StoreReentryFree), plus en braquage ici tant qu'ils ne rentrent pas.
 StoreHeistService.ReentryOut = setmetatable({}, { __mode = "k" }) :: any
 StoreHeistService.IsOut = function(store: any, player: Player): boolean
@@ -3080,6 +3099,7 @@ local function grantItem(player: Player, slot: Slot)
 		outItems[payload] = nil
 		if not ok then
 			warn(`[StoreHeistService] CarryService.StartCarry : {started}`)
+			StoreHeistService.UndoCarry(player, payload) -- 22/12
 		end
 		if slot.Item == nil and slot.Box == nil and live(store) then
 			slot.Item = item -- rien n'a changé : l'objet reste sur le rayon
@@ -3887,6 +3907,7 @@ local function finishReveal(session: Reveal, why: string, gone: boolean?)
 			outItems[payload] = nil
 			if not ok then
 				warn(`[StoreHeistService] CarryService.StartCarry : {started}`)
+				StoreHeistService.UndoCarry(player, payload) -- 22/12
 			end
 		end
 	end
@@ -5006,7 +5027,11 @@ StoreHeistService.HeistStores = (function(): any
 	local ok, module = pcall(function(): any
 		return require(script.Parent.Heist.HeistStores) :: any
 	end)
-	return if ok and type(module) == "table" and type(module.Publish) == "function" then module else nil
+	if ok and type(module) == "table" and type(module.Publish) == "function" then
+		module.IsOut = StoreHeistService.IsOut -- 22/12 (HeistFixes2212)
+		return module
+	end
+	return nil
 end)()
 
 -- Cantin 21/12 (NpcCatchRepair) : le coup est donné, il est sorti du magasin et la vitrine de cette casse est refaite.
@@ -5024,6 +5049,13 @@ StoreHeistService.StepCatchRepair = function(store: Store)
 		if root and humanoid and store.Bounds ~= nil and inside(store.Bounds, root.Position) then
 			moveOut(store, player, root, humanoid)
 			log(`{player.Name} sorti de {store.Id} (attrapé dedans)`)
+		end
+		-- 23/12 : son braquage ici est fini, comme quand il sort à pied (stepEntries ne le note pas : la capture l'a retiré
+		-- d'Entered). Sans ça, plus aucun dégât sur un autre magasin jusqu'à la fin du chrono (otherHeist, HeistStores).
+		if StoreHeistService.ReentryFree() then
+			local out = StoreHeistService.ReentryOut[store] or {}
+			out[player] = true
+			StoreHeistService.ReentryOut[store] = out
 		end
 		local windowId = WindowService.GetWindowId(store.Model)
 		if entry.RegenAt ~= nil and windowId ~= nil and store.Model:GetAttribute(StoreHeistService.Regen.Attribute) == entry.RegenAt
@@ -5255,6 +5287,8 @@ end
 -- EventShelf_<Id> (tag EventShelf, attributs StoreId et HeistOpen, lus par HeistController), une pièce
 -- invisible Anchor avec les ShelfSlot_NN, et le dossier ShelfBoxes. Retiré en entier au bout de Lifetime s
 -- (colis fermés, ouvertures en cours et objets sortis non pris), ou par RemoveEventShelf.
+-- 22/12 (HeistFixes2212) : à cette heure, ce qui n'est à personne part, et une ouverture commencée va au bout, prise de
+-- l'objet comprise (_EndEventStore) ; la nuit (RemoveEventShelvesWhere) retire toujours tout, tout de suite.
 
 local EVENT_TAG = "EventShelf" -- posé par le code, lu par HeistController
 local EVENT_NAME_PREFIX = "EventShelf_"
@@ -5305,6 +5339,65 @@ local function removeEventStore(store: Store, why: string)
 	end
 	store.Model:Destroy()
 	log(`rayon d'événement {store.Id} retiré : {why}`)
+end
+
+-- 22/12 (HeistFixes2212) : fin d'un rayon d'événement à son heure. Tout de suite : colis fermés et objets libres retirés,
+-- donc plus aucune ouverture neuve. Restent, chacun jusqu'à sa propre fin, le colis en cours d'ouverture puis l'objet
+-- réservé à son ouvreur encore en jeu (maintien commencé pendant la réserve compris) ; ensuite le rayon entier part, au
+-- plus tard après la plus longue ouverture, la réserve et le maintien le plus long. Sur la table du module (plafond de 200
+-- registres). Coupé : removeEventStore, comme avant.
+StoreHeistService._EndEventStore = function(store: Store, why: string)
+	if eventStores[store.Model] ~= store or store.Closing then
+		return
+	end
+	if not StoreHeistService.FixesOn() then
+		removeEventStore(store, why)
+		return
+	end
+	store.Closing = true
+	local function awaited(slot: Slot): boolean
+		local opening = if slot.Box then slot.Box.Opening else nil
+		if opening ~= nil then
+			return Players:GetPlayerByUserId(opening.ByUserId) ~= nil
+		end
+		local item = slot.Item
+		local opener = if item then Players:GetPlayerByUserId(item.Info.OpenerId) else nil
+		if item == nil or opener == nil then
+			return false
+		end
+		local hold = holds[opener]
+		return os.clock() < item.Info.ReservedUntil
+			or (hold ~= nil and hold.Target == item and hold.StartedAt < item.Info.ReservedUntil)
+	end
+	-- Retire ce que personne n'attend ; true s'il reste quelque chose à attendre.
+	local function sweep(): boolean
+		local waiting = false
+		for _, slot in store.Slots do
+			if awaited(slot) then
+				waiting = true
+			else
+				removeBox(slot)
+				removeItem(slot)
+			end
+		end
+		return waiting
+	end
+	if not sweep() then
+		removeEventStore(store, why)
+		return
+	end
+	local longest = 0
+	for _, rarity in Rarities.List do
+		longest = math.max(longest, grabTime(rarity.Id))
+	end
+	local limit = os.clock() + ShelfOpen.FlapsTime + ShelfOpen.RiseMax + ShelfOpen.ReserveTime + longest + HOLD_EXPIRY
+	log(`rayon d'événement {store.Id} : {why}, il attend la fin d'une ouverture`)
+	task.spawn(function()
+		repeat
+			task.wait(TICK)
+		until eventStores[store.Model] ~= store or not (os.clock() < limit and sweep())
+		removeEventStore(store, `{why}, ouvertures finies`)
+	end)
 end
 
 local function addEventShelf(options: EventShelfOptions): Model?
@@ -5397,7 +5490,7 @@ local function addEventShelf(options: EventShelfOptions): Model?
 		placeBox(slot, spot.Rarity, spot.From, spot.Zone)
 	end
 	task.delay(options.Lifetime, function()
-		removeEventStore(store, `fin de sa durée de vie ({options.Lifetime} s)`)
+		StoreHeistService._EndEventStore(store, `fin de sa durée de vie ({options.Lifetime} s)`)
 	end)
 	log(`rayon d'événement {id} : {#store.Slots} colis à ouvrir sur place, zone {options.Zone}, retiré dans {options.Lifetime} s`)
 	return model
@@ -5411,13 +5504,14 @@ function StoreHeistService.AddEventShelf(options: EventShelfOptions): Model?
 	return addEventShelf(options)
 end
 
--- Retire tout de suite le rayon d'événement `id` (colis, ouvertures, objets non pris). false s'il n'existe pas.
+-- Retire le rayon d'événement `id` (colis, objets non pris ; une ouverture commencée va au bout, _EndEventStore). false s'il
+-- n'existe pas.
 function StoreHeistService.RemoveEventShelf(id: string): boolean
 	local store = storesById[id]
 	if store == nil or not store.Event then
 		return false
 	end
-	removeEventStore(store, "retiré par son événement")
+	StoreHeistService._EndEventStore(store, "retiré par son événement")
 	return true
 end
 
@@ -5459,7 +5553,7 @@ local function logRefill(count: number, deferred: number)
 end
 
 -- `spread` (vague 69, a229 : la tombée de la nuit gelait le serveur) : un magasin par image, le premier
--- tout de suite ; renvoie alors le nombre de magasins à remplir. a595 (NightRefillSpread) : étalés sur A595.RefillSpreadTime s.
+-- tout de suite ; renvoie alors le nombre de magasins à remplir.
 -- T-506 (Features.NightFreezeFix, passé par NightCycleService) : `window` s > 0 avec `spread` : magasin n° i à
 -- window × (i − ½) / n s après l'appel, aucun dans l'image de l'appel ; l'annonce des colis rares de la nuit attend la
 -- fin du remplissage (une seule annonce, comme avant).
@@ -5484,10 +5578,8 @@ function StoreHeistService.RefillAll(spread: boolean?, window: number?): number
 	local fixWindow = if type(window) == "number" and window > 0 and window < math.huge and #list > 0 then window else nil
 	task.spawn(function()
 		local count, deferred = 0, 0
-		-- a595 (NightRefillSpread) : magasins étalés sur A595.RefillSpreadTime s (au moins une image entre deux).
-		local gap = if StoreHeistService.A595.RefillSpread and #list > 1 then StoreHeistService.A595.RefillSpreadTime / (#list - 1) else 0
 		-- T-506 : n° i à (i − ½) cases de window / n ; l'annonce de nuit tenue jusqu'à la fin (noteNightBoxes).
-		local offset = 0
+		local gap, offset = 0, 0
 		if fixWindow then
 			gap = fixWindow / #list
 			offset = gap / 2

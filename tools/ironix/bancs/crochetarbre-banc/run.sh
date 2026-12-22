@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Banc crochetarbre (L-941, Cantin 16/12, lot L : crochetage de l'ouverture dans l'arbre de compétences, à la place de la
 # tuile Box Luck ; Features.LockpickSkill / LockpickSkillDev ; Config/Lockpick.OnOpen.SkillWindows). Passes :
-#   regle-on, regle-prod, regle-off  (tests.regle.luau, faux arbre du banc crochetage + SkillTree, OpenLuck,
+#   regle-on, regle-prodon, regle-prod, regle-off  (tests.regle.luau, faux arbre du banc crochetage + SkillTree, OpenLuck,
 #        SkillTreeReadable, vrai Reveal/OpenPick) : tuile (nom, prix, icône, textes), SkillFactor sans effet, largeurs par
-#        niveau, demi-zones envoyées, niveau lu côté serveur, rien d'écrit ; on = jeu DEV (allumé), prod = jeu hors DEV
-#        (éteint), off = copie de src où LockpickSkillDev = false (éteint : Box Luck et crochetage comme avant), sanspick =
+#        niveau, demi-zones envoyées, niveau lu côté serveur, rien d'écrit ; on = jeu DEV, prodon = jeu hors DEV
+#        (allumés), prod = hors DEV où LockpickSkill = false, off = les deux à false (éteints : Box Luck et crochetage comme avant), sanspick =
 #        copie où LockpickOnOpenDev = false (tuile Lock Pick, crochetage coupé : Box Luck ×1,1 à ×1,5 comme avant).
 #   rayon : niveau0, niveau1, niveau5, tuto, coupe, sanspick (tests.rayon.luau, vrais StoreHeistService et Reveal/OpenPick sur le
 #        harnais gelé du banc a453, comme crochetage-banc) : niveau 0 sans roue, niveaux 1 et 5 avec leurs zones, tuto sans
@@ -15,7 +15,7 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"
 shift || true
-PASSES="${*:-regle-on regle-prod regle-off regle-sanspick niveau0 niveau1 niveau5 tuto coupe sanspick}"
+PASSES="${*:-regle-on regle-prodon regle-prod regle-off regle-sanspick niveau0 niveau1 niveau5 tuto coupe sanspick}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 if [ -z "${NOTES:-}" ]; then
 	BASE="${LOCALAPPDATA:-$HOME/AppData/Local}"
@@ -43,11 +43,18 @@ COUPE="$TMP/src-off"
 cp -r "$ROOT/src" "$COUPE"
 perl -pi -e 's/^(\t)LockpickSkill(Dev)? = true,/${1}LockpickSkill${2} = false,/' "$COUPE/shared/Config/Features.luau"
 [ "$(grep -cE "^	LockpickSkill(Dev)? = false," "$COUPE/shared/Config/Features.luau")" = "2" ] || { echo "ÉCHEC : copie coupée, LockpickSkillDev introuvable"; failed=$((failed + 1)); }
+# 22/12 : copie où LockpickSkill seul = false (passe regle-prod : jeu hors DEV éteint ; regle-prodon : fichier, allumé).
+PRODCOUPE="$TMP/src-prod"
+cp -r "$ROOT/src" "$PRODCOUPE"
+perl -pi -e 's/^(\t)LockpickSkill = true,/${1}LockpickSkill = false,/' "$PRODCOUPE/shared/Config/Features.luau"
+grep -qE "^	LockpickSkill = false," "$PRODCOUPE/shared/Config/Features.luau" || { echo "ÉCHEC : copie prod, LockpickSkill introuvable"; failed=$((failed + 1)); }
 # Relecture du chef : copie de src où LockpickOnOpenDev = false (passes regle-sanspick et sanspick) : LockpickSkill allumé,
 # crochetage de l'ouverture coupé : Box Luck doit s'appliquer comme avant, aucune série.
 SANSPICK="$TMP/src-sanspick"
 cp -r "$ROOT/src" "$SANSPICK"
-perl -pi -e 's/^(\t)LockpickOnOpen(Dev)? = true,/${1}LockpickOnOpen${2} = false,/' "$SANSPICK/shared/Config/Features.luau"
+# 22/12 : LuckP3 coupé aussi : depuis la Luck additive (Cantin 18/12, Config/LuckP3), Box Luck ne compte plus dans la somme
+# (OpenLuck : « ni Skill ni Gift ») ; N4 garde la preuve de la règle d'avant (×2,25).
+perl -pi -e 's/^(\t)(LockpickOnOpen|LuckP3)(Dev)? = true,/${1}${2}${3} = false,/' "$SANSPICK/shared/Config/Features.luau"
 [ "$(grep -cE "^	LockpickOnOpen(Dev)? = false," "$SANSPICK/shared/Config/Features.luau")" = "2" ] || { echo "ÉCHEC : copie sanspick, LockpickOnOpenDev introuvable"; failed=$((failed + 1)); }
 
 wrap() { # $1 clé du module, $2 fichier
@@ -85,6 +92,7 @@ for pass in $PASSES; do
 		mode="${pass#regle-}"
 		SRC="$ROOT/src"
 		[ "$mode" = off ] && SRC="$COUPE"
+		[ "$mode" = prod ] && SRC="$PRODCOUPE"
 		[ "$mode" = sanspick ] && SRC="$SANSPICK"
 		{
 			if [ "${VERBOSE:-}" = "1" ]; then echo "local VERBOSE = true"; else echo "local VERBOSE = false"; fi

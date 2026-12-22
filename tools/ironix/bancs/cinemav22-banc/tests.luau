@@ -181,7 +181,7 @@ end
 
 if CV_PASS == "off" then
 	section("coupé")
-	check(Scene.Enabled() == false, "DEV, UnboxCinemaV22Dev = false : éteint")
+	check(Scene.Enabled() == false, "DEV, UnboxCinemaV22 et …Dev = false : éteint")
 	local ok = false
 	local rc = SOURCES["client/Controllers/RevealController.luau"]
 	ok = rc ~= nil and string.find(rc, "\tlocal okOn, on = pcall(CinemaV22Scene.Enabled)\n\tif not okOn or on ~= true then\n\t\treturn\n\tend", 1, true) ~= nil
@@ -194,8 +194,15 @@ end
 
 if CV_PASS == "prod" then
 	section("PROD")
-	check(Scene.Enabled() == false, "PROD (jeu hors DEV, fichier réel) : éteint (UnboxCinemaV22 = false)")
+	check(Scene.Enabled() == false, "PROD (jeu hors DEV), UnboxCinemaV22 = false : éteint")
 	summary("banc cinemav22 prod")
+	return
+end
+
+if CV_PASS == "prodon" then
+	section("PROD, fichier réel")
+	check(Scene.Enabled() == true, "PROD (jeu hors DEV, fichier réel) : allumé (Cantin 17/12)")
+	summary("banc cinemav22 prodon")
 	return
 end
 

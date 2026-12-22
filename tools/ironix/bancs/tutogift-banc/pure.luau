@@ -140,17 +140,18 @@ local F = "shared/Config/Features.luau"
 local S = "server/Services/TutorialService.luau"
 local VC = "client/Controllers/TutorialV4Controller.luau"
 
----------------------------------------------------------------- interrupteur (C2 : éteint en PROD, allumé au DEV)
-check(has(F, "\tTutorialGiftMessage = false,") and has(F, "\tTutorialGiftMessageDev = true,"), "Features : TutorialGiftMessage = false, TutorialGiftMessageDev = true")
-check(Features.TutorialGiftMessage == false and Features.TutorialGiftMessageDev == true, "Config/Features chargé : éteint en PROD, allumé au DEV")
-check(V4.On(Features, false, "TutorialGiftMessage") == false and V4.On(Features, true, "TutorialGiftMessage") == true, "TutorialGiftMessage : PROD éteint, DEV allumé")
+---------------------------------------------------------------- interrupteur (partout depuis le 17/12, f0cd3ef2 : plus aucune différence entre DEV et PROD)
+check(has(F, "\tTutorialGiftMessage = true,") and has(F, "\tTutorialGiftMessageDev = true,"), "Features : TutorialGiftMessage = true, TutorialGiftMessageDev = true")
+check(Features.TutorialGiftMessage == true and Features.TutorialGiftMessageDev == true, "Config/Features chargé : allumé en PROD et au DEV")
+check(V4.On(Features, false, "TutorialGiftMessage") == true and V4.On(Features, true, "TutorialGiftMessage") == true, "TutorialGiftMessage : PROD et DEV allumés")
+check(V4.On({ TutorialGiftMessage = false, TutorialGiftMessageDev = true }, false, "TutorialGiftMessage") == false, "TutorialGiftMessage coupé en PROD (retour arrière) : éteint")
 do
 	local text = SOURCES[F] or ""
 	local a = string.find(text, "\tTutorialV7Dev = true,", 1, true)
-	local b = string.find(text, "\tTutorialGiftMessage = false,", 1, true)
+	local b = string.find(text, "\tTutorialGiftMessage = true,", 1, true)
 	local c = string.find(text, "\tTutorialGiftMessageDev = true,", 1, true)
 	local close = string.find(text, "\n}", c or 1, true)
-	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c and close ~= nil, "Features : bloc TutorialGiftMessage en fin de table")
+	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c and close ~= nil, "Features : bloc TutorialGiftMessage après le sien")
 end
 
 ---------------------------------------------------------------- Config/Tutorial.V5

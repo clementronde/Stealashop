@@ -212,6 +212,7 @@ ATTENDU.v1 = avec(MESURES, {
 	TitleOG = libre,
 	GroupGift = false,
 	GroupGiftLuckLeft = 0,
+	LoadingBreakSeen = false,
 	FirstSeenAt = 1794000001,
 	FirstUnboxAt = -1,
 	BestHeistZone = 0,
@@ -283,6 +284,7 @@ ATTENDU.nov24 = avec(MESURES, {
 	TitleOG = libre,
 	GroupGift = false,
 	GroupGiftLuckLeft = 0,
+	LoadingBreakSeen = false,
 	FirstSeenAt = 1795200000,
 	FirstUnboxAt = -1,
 	BestHeistZone = 0,
@@ -291,6 +293,7 @@ do -- la PROD du 20/12 : rien ne bouge, sauf ce qui se compte en jouant
 	local p = Anciens.prod2012()
 	p.Boosts.Cash = entre(1790, 1799) -- secondes de jeu restantes (1 800)
 	p.GroupGiftLuckLeft = 0 -- ancien ×2 Luck du cadeau de groupe retiré exprès (Cantin, 18/12)
+	p.LoadingBreakSeen = false -- L-1004 (22/12) : champ ajouté
 	p.Hotbar = { "P-6", "P-5", "", "", "", "" } -- complétée à 6 cases
 	p.Offline = { Income = libre, LastSeenAt = entre(1798000000, 1798100000), Pending = 777000 }
 	p.Rewards.Playtime = { Day = entre(20810, 20811), Seconds = entre(4, 6), Claimed = {} } -- un autre jour
@@ -432,6 +435,9 @@ partie("deploiement", function()
 				-- tout ce qui était écrit est là, à l'identique, sauf ce qui se compte (heure, temps de jeu, revenu montré)
 				local want = avec(avant, MESURES)
 				want.Offline = { Income = libre, LastSeenAt = libre, Pending = libre, IncomeEconomy = libre }
+				if avant.LoadingBreakSeen == nil then
+					want.LoadingBreakSeen = false -- L-1004 : ajouté par le code d'aujourd'hui à un profil de la PROD du 20/12
+				end
 				want.Rewards.Playtime, want.Rewards.Weekly = libre, libre
 				want.Boosts.Cash = entre(avant.Boosts.Cash - 10, avant.Boosts.Cash)
 				-- records de revenu : ne font que monter (un Commun rapporte 3 $ avec EarlyPrices, 1 $ dans la PROD du 20/12)

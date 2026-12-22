@@ -1,16 +1,18 @@
 ---------------------------------------------------------------- banc vitres889, partie « barre » (L-889, 13/12)
 -- Faux Roblox du banc a300 (lu en place) ; vrais WindowController et shared/ ; faux Net (signaux client).
--- BARRE_MODE = "on"  : Features.WindowHPOnGlass = true (la PROD une fois allumée) ;
---              "off" : fichiers tels quels, hors DEV (la PROD d'aujourd'hui) : comme avant.
+-- BARRE_MODE = "on"  : fichiers tels quels, hors DEV : la PROD d'aujourd'hui (allumé partout le 17/12, f0cd3ef2) ;
+--              "off" : WindowHPOnGlass et WindowHPOnGlassDev à false : comme avant L-889.
 -- Toutes les attentes sont des littéraux (valeurs de la ligne de liaison L-889 / UI-022 v4), jamais la formule du code.
 local ON = BARRE_MODE == "on"
 print(`== Banc vitres889, barre de PV posée sur la vitre (interrupteur {if ON then "allumé" else "coupé"})`)
 
 do
 	local src = SOURCES["shared/Config/Features.luau"]
-	assert(src and string.find(src, "\tWindowHPOnGlass = false,\n", 1, true), "Features sans WindowHPOnGlass (avant L-889)")
-	if ON then
-		src = string.gsub(src, "\tWindowHPOnGlass = false,\n", "\tWindowHPOnGlass = true,\n")
+	assert(src and string.find(src, "\tWindowHPOnGlass = true,\n", 1, true), "Features : WindowHPOnGlass pas allumé en PROD")
+	if not ON then
+		local count
+		src, count = string.gsub(src, "\tWindowHPOnGlass(D?e?v?) = true,\n", "\tWindowHPOnGlass%1 = false,\n")
+		assert(count == 2, "WindowHPOnGlass et WindowHPOnGlassDev à couper")
 	end
 	SOURCES["shared/Config/Features.luau"] = src
 end

@@ -1,7 +1,7 @@
 --!strict
 -- RevengeService (L-1002, Cantin 22/12) : après un vol réussi entre deux joueurs, la victime peut acheter en Robux une copie
 -- exacte de l'objet volé (mutation, poids et cote compris) ; le voleur garde le sien. Interrupteur Features.Revenge /
--- RevengeDev (Monetization.RevengeOn, lu à chaque vol et à chaque demande) ; prix, produits et réglages :
+-- RevengeDev (Monetization.RevengeOn ; valeur fixée au démarrage du serveur) ; prix, produits et réglages :
 -- Config/Monetization.Revenge. Écrans UI_Revenge et UI_StealWin : lot des écrans (remotes de Net/Definitions).
 --
 -- Vol (PvPService.AfterSteal, même exécution que le transfert, avant les sauvegardes du vol) : si une copie peut se vendre
@@ -11,26 +11,36 @@
 --
 -- Demande (remote RevengeBuy(theftId), seul argument) : vol reçu par ce joueur sur ce serveur il y a moins d'OfferSeconds,
 -- palier toujours vendu, aucune autre demande en cours chez lui, aucune copie achetée ou en cours d'achat aujourd'hui entre
--- ces deux joueurs, dans un sens ou dans l'autre. Refus : message, aucune fenêtre d'achat (jamais un paiement accepté puis
--- refusé). Accepté : fiche marquée Asked, profil sauvegardé avec elle (attente SaveWait au plus), puis fenêtre d'achat.
+-- ces deux joueurs, dans un sens ou dans l'autre, moins de MaxWindows fenêtres déjà ouvertes pour ce vol. Refus : message, aucune fenêtre d'achat (jamais un paiement accepté puis
+-- refusé). Accepté : fiche marquée Asked et Seen, profil sauvegardé avec elle (attente SaveWait au plus), puis fenêtre d'achat.
 --
 -- Reçu : il ne porte que le produit (le palier), jamais le vol. Une seule fiche est Asked à la fois : c'est l'objet que le
--- joueur a vu en payant, et la fiche était sauvegardée avant la fenêtre (départ, autre serveur, arrêt : même réponse). Un autre
--- vol entre-temps ajoute une fiche sans toucher à celle-là. Le don est d'un seul tenant avec le PurchaseId (chemin commun de
--- MonetizationService) : objet ajouté, fiche retirée, jour noté ; puis présentoir libre, sinon inventaire, plein compris.
--- Rien d'autre n'est donné : ni découverte d'Index, ni quête, ni vol compté, ni Speed de rareté.
--- Deux fenêtres : la seconde demande attend la fin de la première (« Busy »). Fenêtre fermée sans achat : Asked retiré, Seen
--- gardé. Un reçu qui arrive sans fiche Asked (signal de fermeture faux ou en avance) livre la dernière fenêtre ouverte (Seen),
--- si la limite du jour de cette paire est libre ; sinon il attend chez Roblox (NotProcessedYet) et se livre un autre jour.
+-- joueur a vu en payant. Elle est sauvegardée avant la fenêtre avec Seen et Windows (nombre de fenêtres ouvertes pour ce vol) :
+-- départ, autre serveur, arrêt brutal, même réponse. Un autre vol entre-temps ajoute une fiche sans toucher à celle-là. Le don
+-- est d'un seul tenant avec le PurchaseId (chemin commun de MonetizationService) : objet ajouté, fiche retirée (gardée s'il
+-- reste d'autres fenêtres de ce vol : chacune a pu être payée), jour noté ; puis présentoir libre, sinon inventaire, plein
+-- compris. Rien d'autre n'est donné : ni découverte d'Index, ni quête, ni vol compté, ni Speed de rareté.
+-- Deux fenêtres : la seconde demande attend la fin de la première (« Busy »). Fenêtre fermée sans achat, ou demande sans suite
+-- (plus bas) : Asked retiré, Seen gardé. Un reçu qui arrive sans fiche Asked livre la dernière fenêtre ouverte (Seen).
 --
 -- Limite « une par jour (UTC) entre les deux mêmes joueurs » : Pairs du profil de l'acheteur, plus la mémoire du serveur
--- (l'autre sens, même acheteur parti), plus le profil de l'autre joueur s'il est là. Le jour est celui de la demande.
+-- (l'autre sens, même acheteur parti), plus le profil de l'autre joueur s'il est là. Vérifiée au vol, à la demande et au reçu :
+-- un client modifié peut se faire ouvrir une 2e fenêtre (faux signal de fermeture, fenêtre rouverte par lui) et payer deux
+-- fois ; le 2e reçu attend alors chez Roblox (NotProcessedYet, fiche gardée) et se livre un autre jour. Le jour compté est
+-- celui de la livraison.
+-- Limite connue, d'un serveur à l'autre : Ann ouvre puis ferme une fenêtre, Bob achète, Ann paie la sienne (client modifié, ou
+-- reçu en retard) sur un serveur où Bob n'est pas : rien n'y dit que Bob a acheté, sa copie est livrée. De même si les deux
+-- paient en même temps, chacun sur son serveur. Coût : au plus 2 copies par paire et par jour au lieu d'une (Pairs du profil
+-- borne chaque acheteur à une), chacune payée au prix normal. Pas de registre partagé pour cela.
 --
--- Demande restée Asked d'une séance précédente (fenêtre ouverte au départ, aucun reçu) : libérée StaleSeconds s après le
--- chargement du profil, sauf don à refaire (PendingGrants) de ce palier.
--- Limite connue (V0) : un reçu payé juste avant un départ et rappelé plus de StaleSeconds s après le retour, alors que le joueur
--- a rouvert entre-temps une fenêtre du même palier, livrerait les deux copies dans l'autre ordre (la
--- seconde le lendemain si c'est la même paire), jamais une de moins.
+-- Demande sans suite (ni reçu ni signal de fermeture) : libérée OfferSeconds s après la demande sur le même serveur,
+-- StaleSeconds s après le chargement du profil si elle vient d'une séance précédente.
+-- Fiche déjà montrée (Seen) : gardée SHOWN_DAYS jours, MAX_SHOWN au plus ; au plafond, plus d'offre, jamais une fiche peut-être
+-- payée effacée. Un reçu ne dit pas quand il a été payé : un client modifié peut donc encore payer une de ces fiches après les
+-- 10 minutes (au prix normal, limite du jour comprise). Choix : garder le reçu payé ; un vol donne au plus MaxWindows
+-- copies, une par jour. Aucun reçu n'est refusé pour l'âge de sa fiche tant qu'elle est là.
+-- Limite connue (V0) : un reçu en retard (ou un don refait, PendingGrants) qui passe pendant qu'une nouvelle fenêtre du même
+-- palier est ouverte livre l'objet de cette fenêtre ; le reçu suivant livre l'autre. Jamais une copie de moins que de paiements.
 
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -51,19 +61,22 @@ local MonetizationService = require(script.Parent.MonetizationService)
 local PvPService = require(script.Parent.PvPService)
 
 type Offer = Monetization.RevengeOffer
--- owner = vol dont la demande est en cours ; nil : copie achetée (définitif pour la journée).
-type Reservation = { day: number, owner: string? }
+-- theftId = vol demandé ; bought : sa copie est livrée (définitif pour la journée), sinon son achat est en cours.
+type Reservation = { day: number, theftId: string, bought: boolean }
 
 local REVENGE = Monetization.Revenge
 local MESSAGES = REVENGE.Messages
 local DAY = 86400
 local SAVE_POLL = 0.1 -- s
+local SHOWN_DAYS = 30 -- V0 : durée de garde d'une fiche dont une fenêtre d'achat a été ouverte (reçu en retard)
+local MAX_SHOWN = 30 -- V0 : nombre de ces fiches par profil
 
 local RevengeService = {}
 RevengeService.Priority = 170 -- après MonetizationService (150)
 
 local offers: { [Player]: { [string]: number } } = {} -- [id du vol] = os.clock() du vol : copies encore demandables
-local asking: { [Player]: string } = {} -- vol de la demande en cours, faite sur ce serveur
+local asking: { [Player]: { id: string, at: number } } = {} -- demande en cours, faite sur ce serveur : vol, os.clock()
+local opened: { [Player]: string } = {} -- dernier vol dont la fenêtre d'achat est vraiment partie
 local loadedAt: { [Player]: number } = {} -- os.clock() du chargement du profil
 local reserved: { [string]: Reservation } = {} -- [paire de joueurs] : copie achetée ou en cours d'achat
 
@@ -99,14 +112,14 @@ local function pairKey(a: number, b: number): string
 	return `{math.min(a, b)}_{math.max(a, b)}`
 end
 
-local function reserve(key: string, day: number, owner: string?)
+local function reserve(key: string, theftId: string, bought: boolean)
 	local now = today()
 	for other, entry in reserved do
 		if entry.day < now then
 			reserved[other] = nil
 		end
 	end
-	reserved[key] = { day = day, owner = owner }
+	reserved[key] = { day = now, theftId = theftId, bought = bought }
 end
 
 -- Monetization.Revenge du profil, ou nil (absente ou illisible). `create` : créée ou remise en état.
@@ -124,6 +137,11 @@ local function revengeOf(data: any, create: boolean): any
 		monetization.Revenge = revenge
 	end
 	return revenge
+end
+
+-- Fenêtres d'achat déjà ouvertes pour ce vol, moins les copies livrées.
+local function windowsOf(theft: any): number
+	return if type(theft.Windows) == "number" then theft.Windows else 0
 end
 
 local function readable(theft: any): boolean
@@ -159,21 +177,26 @@ local function pick(data: any, offer: Offer): (string?, any)
 	return bestId, best
 end
 
--- Retire la demande de cette fiche (fenêtre fermée, pas ouverte, ou oubliée) et libère la paire.
+local function isAsking(player: Player, theftId: string): boolean
+	local mine = asking[player]
+	return mine ~= nil and mine.id == theftId
+end
+
+-- Retire la demande de cette fiche (fenêtre fermée, pas ouverte, ou sans suite) et libère la paire. Seen reste : un reçu en
+-- retard est encore livré.
 local function unask(player: Player, theftId: string, theft: any)
 	theft.Asked = nil
-	if asking[player] == theftId then
+	if isAsking(player, theftId) then
 		asking[player] = nil
 	end
 	local key = pairKey(player.UserId, theft.Thief)
 	local entry = reserved[key]
-	if entry ~= nil and entry.owner == theftId then
+	if entry ~= nil and entry.theftId == theftId and not entry.bought then
 		reserved[key] = nil
 	end
 end
 
--- Fiche dont l'achat est en cours chez ce joueur, ou nil. Une demande d'une séance précédente sans reçu est libérée ici
--- (StaleSeconds, voir l'en-tête).
+-- Fiche dont l'achat est en cours chez ce joueur, ou nil. Une demande sans suite est libérée ici (voir l'en-tête).
 local function askedOf(player: Player, data: any): (string?, any)
 	local revenge = revengeOf(data, false)
 	if revenge == nil then
@@ -183,19 +206,11 @@ local function askedOf(player: Player, data: any): (string?, any)
 		if not readable(theft) or theft.Asked == nil then
 			continue
 		end
-		if asking[player] == id then
+		local mine = asking[player]
+		local here = mine ~= nil and mine.id == id
+		local since = if here then mine.at else loadedAt[player]
+		if since == nil or os.clock() - since < (if here then REVENGE.OfferSeconds else REVENGE.StaleSeconds) then
 			return id, theft
-		end
-		local since = loadedAt[player]
-		if since == nil or os.clock() - since < REVENGE.StaleSeconds then
-			return id, theft
-		end
-		if type(data.PendingGrants) == "table" then
-			for _, entry in data.PendingGrants do
-				if type(entry) == "table" and entry.Key == REVENGE.Offers[theft.Tier].Key then
-					return id, theft
-				end
-			end
 		end
 		unask(player, id, theft)
 	end
@@ -213,15 +228,16 @@ local function boughtBy(buyer: Player?, thiefId: number): string?
 		return "Limit"
 	end
 	local _, theft = askedOf(buyer, data)
-	return if theft ~= nil and theft.Thief == thiefId and theft.Asked // DAY == today() then "Busy" else nil
+	return if theft ~= nil and theft.Thief == thiefId then "Busy" else nil
 end
 
--- Le même état pour la paire entière, dans les deux sens ; nil : copie du jour libre.
-local function pairState(player: Player, otherId: number): string?
+-- Le même état pour la paire entière, dans les deux sens ; nil : copie du jour libre. `owed` : vol que le reçu doit livrer ; sa
+-- propre livraison notée par ce serveur ne compte pas (fiche encore due : le don n'a jamais été sauvegardé).
+local function pairState(player: Player, otherId: number, owed: string?): string?
 	local mine = boughtBy(player, otherId)
 	local theirs = boughtBy(Players:GetPlayerByUserId(otherId), player.UserId)
 	local entry = reserved[pairKey(player.UserId, otherId)]
-	local here = if entry == nil or entry.day ~= today() then nil elseif entry.owner == nil then "Limit" else "Busy"
+	local here = if entry == nil or entry.day ~= today() or entry.theftId == owed then nil elseif entry.bought then "Limit" else "Busy"
 	if mine == "Limit" or theirs == "Limit" or here == "Limit" then
 		return "Limit"
 	end
@@ -232,32 +248,38 @@ end
 -- Vol
 ------------------------------------------------------------------------------
 
--- Place pour une fiche de plus : les vols jamais demandés et trop vieux partent, puis, à MaxThefts, les plus anciens (jamais
--- demandés d'abord). Une fiche dont l'achat est en cours ne part jamais.
-local function makeRoom(thefts: { [string]: any })
+-- Place pour une fiche de plus ; false : aucune (MAX_SHOWN). Jamais montrées : les trop vieilles partent, puis les plus
+-- anciennes au-delà de MaxThefts. Montrées (Seen) : gardées SHOWN_DAYS jours, un reçu peut encore arriver. Achat en cours :
+-- toujours gardée.
+local function makeRoom(thefts: { [string]: any }): boolean
 	local now = os.time()
-	type Dated = { id: string, seen: boolean, at: number }
-	local list: { Dated } = {}
-	local count = 0
+	type Dated = { id: string, at: number }
+	local fresh: { Dated } = {}
+	local shown = 0
 	for id, theft in thefts do
-		if not readable(theft) or (theft.Seen == nil and theft.Asked == nil and now - theft.At > REVENGE.OfferSeconds) then
+		if not readable(theft) then
 			thefts[id] = nil
-			continue
-		end
-		count += 1
-		if theft.Asked == nil then
-			table.insert(list, { id = id, seen = theft.Seen ~= nil, at = theft.At })
+		elseif theft.Asked ~= nil then
+			shown += 1
+		elseif type(theft.Seen) == "number" then
+			if now - theft.Seen > SHOWN_DAYS * DAY then
+				thefts[id] = nil
+			else
+				shown += 1
+			end
+		elseif now - theft.At > REVENGE.OfferSeconds then
+			thefts[id] = nil
+		else
+			table.insert(fresh, { id = id, at = theft.At })
 		end
 	end
-	table.sort(list, function(a: Dated, b: Dated): boolean
-		if a.seen ~= b.seen then
-			return b.seen
-		end
+	table.sort(fresh, function(a: Dated, b: Dated): boolean
 		return a.at < b.at
 	end)
-	for index = 1, math.min(count + 1 - REVENGE.MaxThefts, #list) do
-		thefts[list[index].id] = nil
+	for index = 1, #fresh + 1 - REVENGE.MaxThefts do
+		thefts[fresh[index].id] = nil
 	end
+	return shown < MAX_SHOWN
 end
 
 -- PvPService.AfterSteal : sans yield. `entry` = l'objet dans le profil du voleur.
@@ -278,14 +300,17 @@ local function onSteal(thief: Player, victim: Player, entry: any)
 	if (def :: any).Exclusive == true or table.find(Monetization.Crate.Items, entry.Id) ~= nil then
 		return
 	end
-	if pairState(victim, thief.UserId) ~= nil then
+	-- « Busy » (un achat en cours entre eux) n'arrête pas l'offre : il peut finir sans achat, la demande le reverra.
+	if pairState(victim, thief.UserId) == "Limit" then
 		return
 	end
 	local revenge = revengeOf(DataService.Get(victim), true)
 	if revenge == nil then
 		return
 	end
-	makeRoom(revenge.Thefts)
+	if not makeRoom(revenge.Thefts) then
+		return
+	end
 	local theftId = HttpService:GenerateGUID(false)
 	revenge.Thefts[theftId] = {
 		Thief = thief.UserId,
@@ -332,8 +357,8 @@ local function onBuy(player: Player, theftId: any)
 		return -- pas un vol proposé à ce joueur sur ce serveur (ou copie déjà livrée)
 	end
 	local theft, offer = sellable(player, theftId)
-	if theft == nil or offer == nil or os.clock() - since > REVENGE.OfferSeconds then
-		if asking[player] ~= theftId then
+	if theft == nil or offer == nil or os.clock() - since > REVENGE.OfferSeconds or windowsOf(theft) >= REVENGE.MaxWindows then
+		if not isAsking(player, theftId) then
 			mine[theftId] = nil
 		end
 		answer(player, theftId, "Expired", MESSAGES.Expired)
@@ -349,11 +374,19 @@ local function onBuy(player: Player, theftId: any)
 		return
 	end
 
-	-- La demande d'abord, sauvegardée ; la fenêtre d'achat ensuite : le reçu saura quel vol livrer.
+	-- La demande d'abord, sauvegardée avec Seen et Windows ; la fenêtre d'achat ensuite : le reçu saura quel vol livrer, même
+	-- après un arrêt brutal et la demande libérée.
 	local asked = os.time()
-	theft.Asked = asked
-	asking[player] = theftId
-	reserve(pairKey(player.UserId, theft.Thief), asked // DAY, theftId)
+	local seenBefore, windowsBefore = theft.Seen, theft.Windows
+	theft.Asked, theft.Seen, theft.Windows = asked, asked, windowsOf(theft) + 1
+	asking[player] = { id = theftId, at = os.clock() }
+	opened[player] = nil
+	reserve(pairKey(player.UserId, theft.Thief), theftId, false)
+	local function notOpened()
+		theft.Seen, theft.Windows = seenBefore, windowsBefore
+		unask(player, theftId, theft)
+		answer(player, theftId, "Retry", MESSAGES.Retry)
+	end
 	local function isSaved(last: any): boolean
 		local id = pick(last, offer)
 		return id == theftId and last.Monetization.Revenge.Thefts[theftId].Asked == asked
@@ -367,19 +400,17 @@ local function onBuy(player: Player, theftId: any)
 	end
 	-- Après le yield : la même fiche, toujours demandée et toujours vendue, chez un joueur toujours là.
 	local current, currentOffer = sellable(player, theftId)
-	if player.Parent ~= Players or saved ~= true or current ~= theft or currentOffer ~= offer or asking[player] ~= theftId then
-		unask(player, theftId, theft)
-		answer(player, theftId, "Retry", MESSAGES.Retry)
+	if player.Parent ~= Players or saved ~= true or current ~= theft or currentOffer ~= offer or not isAsking(player, theftId) then
+		notOpened()
 		return
 	end
-	theft.Seen = asked
+	opened[player] = theftId
 	local ok, err = pcall(function()
 		MarketplaceService:PromptProductPurchase(player, offer.Id)
 	end)
 	if not ok then
 		warn(`[RevengeService] fenêtre d'achat {offer.Key} : {err}`)
-		unask(player, theftId, theft)
-		answer(player, theftId, "Retry", MESSAGES.Retry)
+		notOpened()
 		return
 	end
 	answer(player, theftId, "Opened")
@@ -388,13 +419,14 @@ end
 -- PromptProductPurchaseFinished : fenêtre fermée sans achat, la demande est retirée ; achat : elle reste jusqu'au reçu.
 local function onPromptFinished(userId: number, productId: number, purchased: boolean)
 	local player = Players:GetPlayerByUserId(userId)
-	local theftId = if player then asking[player] else nil
-	if player == nil or theftId == nil or purchased then
+	local mine = if player then asking[player] else nil
+	if player == nil or mine == nil or purchased or opened[player] ~= mine.id then
 		return
 	end
+	local theftId = mine.id
 	local revenge = revengeOf(DataService.Get(player), false)
 	local theft = if revenge then revenge.Thefts[theftId] else nil
-	if readable(theft) and theft.Seen ~= nil and REVENGE.Offers[theft.Tier].Id == productId then
+	if readable(theft) and REVENGE.Offers[theft.Tier].Id == productId then
 		unask(player, theftId, theft)
 		answer(player, theftId, "Cancelled")
 	end
@@ -409,11 +441,12 @@ local function problem(player: Player, data: any, offer: Offer): string?
 	if type(data.Items) ~= "table" then
 		return "Items illisible"
 	end
-	local _, theft = pick(data, offer)
+	local theftId, theft = pick(data, offer)
 	if theft == nil then
 		return "aucun vol à livrer pour ce palier (ou copie du jour déjà achetée avec ce joueur)"
 	end
-	if theft.Asked == nil and pairState(player, theft.Thief) == "Limit" then
+	-- Fiche Asked comprise : une 2e fenêtre a pu être payée le même jour entre ces deux joueurs. Le reçu attend, fiche gardée.
+	if pairState(player, theft.Thief, theftId) == "Limit" then
 		return "copie du jour déjà achetée entre ces deux joueurs"
 	end
 	if Items.ById[theft.Item.Id] == nil then
@@ -437,20 +470,23 @@ local function grant(player: Player, data: any, offer: Offer): string
 		Mutation = Mutations.Sanitize(kept.Mutation),
 		Weight = kept.Weight,
 		Odds = kept.Odds,
+		Paid = true, -- acheté en Robux : à garder par la remise à zéro du profil (AdminService) ; perdu si l'objet est volé
 	}
-	revenge.Thefts[theftId] = nil
+	local left = windowsOf(theft) - 1
+	if left > 0 then
+		theft.Asked, theft.Windows = nil, left
+	else
+		revenge.Thefts[theftId] = nil
+	end
 	local now = today()
-	local day = (theft.Asked or os.time()) // DAY
 	for other, bought in revenge.Pairs :: { [string]: any } do
 		if bought ~= now then
 			revenge.Pairs[other] = nil
 		end
 	end
-	if day == now then
-		revenge.Pairs[tostring(theft.Thief)] = day
-		reserve(pairKey(player.UserId, theft.Thief), day, nil)
-	end
-	if asking[player] == theftId then
+	revenge.Pairs[tostring(theft.Thief)] = now
+	reserve(pairKey(player.UserId, theft.Thief), theftId, true)
+	if isAsking(player, theftId) then
 		asking[player] = nil
 	end
 	if offers[player] then
@@ -495,6 +531,7 @@ function RevengeService.Init()
 		-- `reserved` reste : un achat en cours chez un joueur parti compte encore pour la journée.
 		offers[player] = nil
 		asking[player] = nil
+		opened[player] = nil
 		loadedAt[player] = nil
 	end)
 end

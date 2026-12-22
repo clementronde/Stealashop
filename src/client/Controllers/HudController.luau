@@ -31,6 +31,8 @@
 --     la nuit « Dawn in 1:42 » (Night.NightCountdownText) ; « 45s » sous une minute. Phase pas
 --     encore posée : « … ». Vague 70 (a230, L-189 point 2) : sur téléphone (tactile sans clavier), sa Position et son
 --     AnchorPoint deviennent ses attributs PhonePosition et PhoneAnchorPoint (Clément, Config/Hud.NightPhone).
+--   - L-1005 (Features.HudPerDevice) : une fois la pose de Clément faite, les places par appareil viennent de UI/HudDevice
+--     (celle de NightCountdown comprise). Features.HidePlayerList : la liste des joueurs de Roblox est cachée.
 --   - Plus de bouton BASE (vague 38, L-135 point 3, Clément le 2026-11-14 : « le bouton BASE n'existe plus ») :
 --     ReturnBaseButton est sorti du contrat et n'est plus lu ici (s'il reste dans l'écran, caché par Clément, le
 --     code n'y touche pas). Avant : un clic envoyait ReturnToBase et la recharge s'affichait (DEV-045).
@@ -91,6 +93,19 @@ local Format = require(Shared:WaitForChild("Format"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local UiMotion = require(Config:WaitForChild("UiMotion"))
+-- L-1005 : places du HUD par appareil (UI/HudDevice ; facultatif : faux arbres des bancs).
+local HudDevice: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("HudDevice") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	if not ok then
+		warn(`[HUD] UI/HudDevice en erreur : {result}`)
+	end
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- Vague 59 (a190) : facultatif (bancs plus anciens sans Config/Hud) : sans lui, pas de décompte après un achat.
 local hudConfigModule = Config:FindFirstChild("Hud")
 local HudConfig: any = if hudConfigModule and hudConfigModule:IsA("ModuleScript") then require(hudConfigModule) :: any else nil
@@ -773,6 +788,9 @@ end
 
 local function bind(gui: ScreenGui)
 	applyRails(gui)
+	if HudDevice then
+		HudDevice.Bind(gui)
+	end
 	pcall(function() -- clavier branché ou retiré (tablette) : on refait le choix ; protégé pour les faux arbres des bancs
 		local inputs = game:GetService("UserInputService")
 		inputs:GetPropertyChangedSignal("KeyboardEnabled"):Connect(function()
@@ -817,7 +835,7 @@ local function bind(gui: ScreenGui)
 	-- Vague 70 (a230, L-189 point 2) : sur téléphone (tactile sans clavier), la place de téléphone de Clément
 	-- (attributs PhonePosition et PhoneAnchorPoint de NightCountdown) ; sinon, ou sans eux, sa place à lui.
 	local phone: any = if HudConfig then HudConfig.NightPhone else nil
-	if nightCountdown and phone and isPhone() then
+	if nightCountdown and phone and isPhone() and not (HudDevice and HudDevice.Ready()) then
 		local position = nightCountdown:GetAttribute(phone.PositionAttribute)
 		local anchor = nightCountdown:GetAttribute(phone.AnchorAttribute)
 		if typeof(position) == "UDim2" then
@@ -916,6 +934,9 @@ end
 function HudController.Start()
 	heist = sibling("HeistController")
 	chase = sibling("ChaseController")
+	if HudDevice then
+		HudDevice.HidePlayerList()
+	end
 
 	incomeSeen = localPlayer:GetAttribute(INCOME_ATTRIBUTE)
 	incomeTracked = true

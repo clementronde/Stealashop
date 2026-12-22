@@ -2,8 +2,8 @@
 -- crochetage de l'ouverture se débloque et s'améliore dans l'arbre, à la place de la tuile Box Luck. Faux arbre du banc
 -- crochetage (prelude.luau) + Config/SkillTree, PvP, Balance, Offline, Shared/OpenLuck, SkillTreeReadable ; vrai
 -- server/Services/Reveal/OpenPick avec un faux Net, une horloge du banc et de faux joueurs (attribut Skill_BoxLuck).
--- ARBRE_MODE (posé par run.sh) : « on » (jeu DEV, fichier tel quel : allumé), « prod » (jeu hors DEV : éteint), « off »
--- (copie de src où LockpickSkillDev = false, jeu DEV : éteint), « sanspick » (relecture du chef : copie où
+-- ARBRE_MODE (posé par run.sh) : « on » (jeu DEV, fichier tel quel : allumé), « prodon » (jeu hors DEV, fichier :
+-- allumé), « prod » (jeu hors DEV, LockpickSkill = false : éteint), « off » (jeu DEV, les deux à false : éteint), « sanspick » (relecture du chef : copie où
 -- LockpickOnOpenDev = false, jeu DEV : tuile « Lock Pick » mais crochetage de l'ouverture coupé, donc Box Luck s'applique
 -- comme avant, ×1,1 à ×1,5, et aucune série). Éteint = Box Luck et crochetage exactement comme avant.
 -- Attentes en littéraux (zones de Cantin du 16/12 ; prix de la table 1 avec l'adoucissement de L-801, calculés à la main :
@@ -13,9 +13,9 @@
 --   demi-zones envoyées, profil jamais écrit).
 
 local MODE = ARBRE_MODE
-local ON = MODE == "on" or MODE == "sanspick" -- tuile Lock Pick (LockpickSkill en vigueur)
+local ON = MODE == "on" or MODE == "prodon" or MODE == "sanspick" -- tuile Lock Pick (LockpickSkill en vigueur)
 local PICK = MODE ~= "sanspick" -- crochetage de l'ouverture en vigueur (LockpickOnOpen / …Dev)
-LOADED["Config/ProductIds"].IsDev = MODE ~= "prod"
+LOADED["Config/ProductIds"].IsDev = MODE ~= "prod" and MODE ~= "prodon"
 for _, name in { "SkillTree", "PvP", "Balance", "Offline" } do
 	node(name, ConfigFolder, "Config/" .. name)
 end
@@ -43,14 +43,16 @@ local function list(t: any): string
 end
 
 -- F. Interrupteurs ------------------------------------------------------------------------------------------------------
-check(Features.LockpickSkill == false, "F1 LockpickSkill : éteint en PROD (C2)")
+-- 22/12 : LockpickSkill et LockpickOnOpen valent true partout depuis l'alignement PROD = DEV (Cantin 17/12, f0cd3ef2) ;
+-- passes prod et off : LockpickSkill remis à false sur la copie ; sanspick : LockpickOnOpen et …Dev remis à false.
+check(Features.LockpickSkill == ON, `F1 LockpickSkill = {ON} (fichier : allumé partout, Cantin 17/12)`)
 if MODE == "off" then
 	check(Features.LockpickSkillDev == false, "F2 copie coupée : LockpickSkillDev = false")
 else
 	check(Features.LockpickSkillDev == true, "F2 LockpickSkillDev : allumé dans le jeu DEV")
 end
-check(Features.LockpickOnOpen == false and Features.LockpickOnOpenDev == PICK and Features.SkillBoxLuck == true and Features.SkillBoxLuckDev == true,
-	`F3 LockpickOnOpen (false / Dev {PICK}) et SkillBoxLuck (true / Dev true)`)
+check(Features.LockpickOnOpen == PICK and Features.LockpickOnOpenDev == PICK and Features.SkillBoxLuck == true and Features.SkillBoxLuckDev == true,
+	`F3 LockpickOnOpen ({PICK} / Dev {PICK}) et SkillBoxLuck (true / Dev true)`)
 check((SkillTree.LockpickSkill == true) == ON, `F4 SkillTree.LockpickSkill = {tostring(SkillTree.LockpickSkill)} ({MODE})`)
 if not ON then
 	check(SkillTree.LockpickSkill == nil, "F5 coupé : SkillTree.LockpickSkill absent (module d'avant)")

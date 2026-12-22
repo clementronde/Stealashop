@@ -25,6 +25,7 @@ local NEW = { -- les onze armes de L-998
 	Sledgehammer = { SLEDGE, nil, "ToolIdle_Shoulder", "ToolIdle_Sledgehammer", H },
 	Chainsaw = { { "Hit_Chainsaw_Cut", "Hit_Chainsaw_Sweep", "Hit_Chainsaw_Rise" }, nil, "ToolIdle_ShoulderGrinder", "ToolIdle_Chainsaw", H },
 }
+-- Les neuf armes de L-1008 (banc armes9) : aucune de leurs animations propres n'est posée ici, elles gardent celles d'avant.
 local SAME = { -- les autres : rien ne change, jamais de *_Full (sauf les poings, L-988)
 	Shovel = { CROWBAR, nil, "ToolIdle_ShoulderBar", nil, L },
 	CactusClub = { CROWBAR, nil, "ToolIdle_Shoulder", nil, L },

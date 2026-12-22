@@ -58,7 +58,7 @@ mutant() { # $1 = nom, $2 = passe, $3 = fichier visé (AS ou DS), $4 = programme
 	total=$((total + 1))
 	if cmp -s "$T/m0.luau" "$m"; then echo "  mutant $1 : NON APPLIQUÉ"; fails=$((fails + 1)); return; fi
 	if [ "$3" = AS ]; then a="$m"; else d="$m"; fi
-	out=$(jouer "$2" "$a" "$d" "$T/f-$([ "$2" = prod ] && echo prod || echo tel).luau")
+	out=$(jouer "$2" "$a" "$d" "$T/f-$(case "$2" in prod | coupe) echo "$2" ;; *) echo tel ;; esac).luau")
 	if printf '%s\n' "$out" | grep -E "^ÉCHEC" | grep -qF -- "$5"; then
 		echo "  mutant $1 : rouge comme attendu ($5)"
 	else
@@ -67,9 +67,20 @@ mutant() { # $1 = nom, $2 = passe, $3 = fichier visé (AS ou DS), $4 = programme
 }
 mutant copie-ratee-ignoree dev AS 's/if backup == nil or copied == nil then\n\t\t\treturn false, string\.format\(texts\.CopyFailed.*?\n\t\tend/backup, copied = backup or "x", copied or DataService.Get(target)/s' "B copie ratée puis départ : sauvegarde entière"
 mutant sans-dettes dev AS 's/"PendingGrants", "HeldReceipts"/"HeldReceipts"/' "D : dette d'achat gardée"
+mutant sans-bouclier dev AS 's/"Wheel", "BaseShieldUntil", /"Wheel", /' "D : bouclier de base payé gardé"
+mutant bouclier-de-la-copie dev AS 's/\t\tfresh\[field\] = live\[field\]/\t\tif field ~= "BaseShieldUntil" or fresh[field] == nil then fresh[field] = live[field] end/' "E bouclier de base : le temps d'aujourd'hui"
+mutant sans-bouclier-ancien coupe AS 's/\told\.BaseShieldUntil, old\.BaseShieldTier, old\.BaseShieldTrial = shieldUntil, shieldTier, shieldTrial\n//' "coupé : bouclier de base payé gardé aussi"
+mutant essai-redonne dev AS 's/"BaseShieldTier", "BaseShieldTrial"/"BaseShieldTier"/' "D : essai du bouclier déjà donné"
+mutant essai-de-la-copie dev AS 's/\t\tfresh\[field\] = live\[field\]/\t\tif field ~= "BaseShieldTrial" or next(fresh.Items) == nil then fresh[field] = live[field] end/' "E copie d'avant l'essai du bouclier"
+mutant essai-redonne-ancien coupe AS 's/shieldTier, shieldTrial\n\tlog/shieldTier, nil\n\tlog/' "coupé : essai du bouclier pas redonné"
+mutant sans-palier dev AS 's/"BaseShieldTier", "BaseShieldTrial"/"BaseShieldTrial"/' "D : palier du bouclier gardé"
+mutant sans-palier-ancien coupe AS 's/shieldUntil, shieldTier, shieldTrial\n\tlog/shieldUntil, nil, shieldTrial\n\tlog/' "coupé : palier du bouclier gardé"
+mutant palier-de-la-copie dev AS 's/\t\tfresh\[field\] = live\[field\]/\t\tif field ~= "BaseShieldTier" or fresh[field] == nil then fresh[field] = live[field] end/' "E palier du bouclier"
 mutant sans-cadeaux dev AS 's/"Purchases", "Monetization"/"Purchases"/' "D : gamepasses (achetés, offerts)"
 mutant achats-de-la-copie dev AS 's/\t\tfresh\[field\] = live\[field\]/\t\tif next(fresh.Items) == nil or field ~= "PendingGrants" then fresh[field] = live[field] end/' "E dette déjà livrée"
 mutant exclusifs-en-double dev AS 's/fresh\.Items\[uid\] = nil -- copie rendue/local _ = nil -- copie rendue/' "E objet exclusif parti depuis"
+mutant copie-payee-effacee dev AS 's/item\.Paid == true then/false then/' "D objet ordinaire payé (Paid) gardé"
+mutant copie-payee-restauree dev AS 's/item\.Paid == true then/false then/' "E objets payés : gardés"
 mutant double-clic dev AS 's/if resetBusy\[target\] then/if false then/' "D double clic : le 2e refusé"
 mutant tout-admin dev AS 's/if table\.find\(Admin\.UserIds, call\.admin\.UserId\) == nil then\n\t\treturn false, texts\.ListedOnly/if false then\n\t\treturn false, texts.ListedOnly/' "A admin par le seul rang : refusé"
 mutant copie-orpheline-rendue dev DS 's/(\tlocal taken = false\n)/$1\t(data :: any).ResetBackup = key\n/' "C la copie qui n'a pas servi"

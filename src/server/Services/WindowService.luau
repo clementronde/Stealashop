@@ -929,7 +929,7 @@ local function onHitWindow(player: Player, windowId: string, held: boolean?)
 	end
 	local position = (root :: BasePart).Position
 	local impactPoint, distance = reach(player, root :: BasePart, window)
-	if distance > Balance.Hit.ServerMaxDistance then
+	if not (distance <= Balance.Hit.ServerMaxDistance) then -- écrit ainsi : une position invalide (NaN) est refusée aussi
 		if not held and hitSmooth() then
 			-- Sa place arrive après le coup quand il court vers la vitre : tous les contrôles sont refaits une seule fois,
 			-- à portée ou à la fin de l'attente. Au plus 1 ou 2 coups gardés par joueur (débit de Net).

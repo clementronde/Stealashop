@@ -108,7 +108,17 @@ local function inviteBlocked(): boolean
 	return localPlayer:GetAttribute("Carrying") ~= nil or (type(step) == "number" and step > 0)
 end
 
+-- 23/12 (HubInviteGuard) : pendant le tuto, le masque cacherait la fenêtre du cadeau ou de la roue, mais PanelFocus la croirait
+-- ouverte et cacherait la consigne et la barre du bas.
+local function tutorialBlocks(): boolean
+	local step = localPlayer:GetAttribute("TutorialStep")
+	return inviteGuard() and type(step) == "number" and step > 0
+end
+
 local function onEnter(tag: string)
+	if tag ~= Hub.InviteZoneTag and tutorialBlocks() then
+		return
+	end
 	if tag == Hub.RewardsZoneTag then
 		local RewardsController = require(script.Parent:WaitForChild("RewardsController")) :: any
 		RewardsController.Open()

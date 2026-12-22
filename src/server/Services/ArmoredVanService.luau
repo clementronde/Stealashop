@@ -774,6 +774,7 @@ local function attachGauge(model: Model, current: Van): () -> ()
 	end
 	gui.Parent = adornee or model
 	local title = gui:FindFirstChild("Title", true)
+	local titleShadow = gui:FindFirstChild("TitleShadow", true) -- L-489 point 1 : ombre du titre de Clément (vide au gabarit)
 	local fill = gui:FindFirstChild("Fill", true)
 	local text = gui:FindFirstChild("ProgressText", true)
 	local marks: { { Current: Instance?, Done: Instance? } } = {}
@@ -788,6 +789,9 @@ local function attachGauge(model: Model, current: Van): () -> ()
 		local zone = V2CFG.StepZones[current.Step]
 		if title and title:IsA("TextLabel") then
 			title.Text = string.format(V2CFG.ZoneText, zone)
+		end
+		if titleShadow and titleShadow:IsA("TextLabel") and featureOn("SmallScreens2212") then
+			titleShadow.Text = string.format(V2CFG.ZoneText, zone)
 		end
 		-- a533 : la progression (part du seuil, gardée d'un palier à l'autre), pas le total : pas de saut au changement.
 		local progress = math.clamp(current.Progress, 0, 1)

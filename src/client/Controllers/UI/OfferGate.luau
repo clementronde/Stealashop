@@ -12,7 +12,8 @@
 --   OfferGate.Busy(except?) -> boolean     moment où rien ne s'ouvre seul : tuto, masque du HUD (film d'ouverture, poursuite,
 --                                          capture), autre fenêtre que `except`, objet porté, dans un magasin, vigile aux trousses
 --   OfferGate.Turn(key) / Show(key) / Hide(key) / Want(key, on) / Mine(key)   AutoOffer, à l'heure du client
---   OfferGate.HideWhenClosed(key, gui)     Hide(key) dès que cet écran s'éteint
+--   OfferGate.HideWhenClosed(key, gui)     Hide(key) dès que cet écran s'éteint ; caché par un masque du HUD, il va revenir :
+--                                          sa place est gardée (Features.ScreenFixes2212, HudMask.FixesOn)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -101,9 +102,16 @@ function OfferGate.Mine(key: string): boolean
 	return AutoOffer ~= nil and AutoOffer.Current() == key
 end
 
+local function isShown(gui: ScreenGui): boolean
+	if HudMask ~= nil and type(HudMask.FixesOn) == "function" and (HudMask :: any).FixesOn() then
+		return (HudMask :: any).IsShown(gui)
+	end
+	return gui.Enabled
+end
+
 function OfferGate.HideWhenClosed(key: string, gui: ScreenGui)
 	task.spawn(function()
-		while OfferGate.Mine(key) and gui.Parent ~= nil and gui.Enabled do
+		while OfferGate.Mine(key) and gui.Parent ~= nil and isShown(gui) do
 			task.wait(WATCH)
 		end
 		OfferGate.Hide(key)

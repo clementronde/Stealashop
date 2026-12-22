@@ -1,8 +1,8 @@
 -- Banc v22fixes, parties « règle » et « serveur » (L-932 et L-935 point 1, Clément 16/12 ; Features.UnboxV22Fixes /
 -- UnboxV22FixesDev ; Config/Lockpick.OnOpen.V22Fixes). Faux arbre du banc crochetage (prelude.luau) : vrais Config/Lockpick,
 -- Features, Shared/Lockpick, UnboxPlan, et vrai server/Services/Reveal/OpenPick avec un faux Net et une horloge du banc.
--- V22_MODE (posé par run.sh) : « on » (jeu DEV, fichier tel quel : allumé), « prod » (jeu hors DEV : éteint), « off »
--- (copie de src où UnboxV22FixesDev = false, jeu DEV : éteint). Éteint = exactement comme avant (attentes de 967e44a4).
+-- V22_MODE (posé par run.sh) : « on » (jeu DEV, fichier tel quel : allumé), « prodon » (jeu hors DEV, fichier : allumé),
+-- « prod » (jeu hors DEV, UnboxV22Fixes = false : éteint), « off » (jeu DEV, les deux à false : éteint). Éteint = exactement comme avant (attentes de 967e44a4).
 -- Attentes en littéraux, calculées à la main :
 --   A (a) zone du crochetage : tracée entière entre 30 et 60 % du tour devant l'aiguille (allumé) ; 150° à 300° (éteint) ;
 --   D (d) départ de l'aiguille : 0,35 s (allumé), 0,8 s (éteint) ; durée la plus longue d'une série ;
@@ -11,8 +11,10 @@
 --   S serveur (Reveal/OpenPick) : « Retry » envoyé et série continuée (allumé), « Fail » et fin (éteint).
 
 local MODE = V22_MODE
-local ON = MODE == "on"
-LOADED["Config/ProductIds"].IsDev = MODE ~= "prod"
+-- 22/12 : UnboxV22Fixes vaut true partout depuis l'alignement PROD = DEV (Cantin 17/12, f0cd3ef2). « prodon » : jeu hors DEV,
+-- fichier tel quel (allumé) ; « prod » : jeu hors DEV, UnboxV22Fixes remis à false (éteint) ; « off » : les deux à false.
+local ON = MODE == "on" or MODE == "prodon"
+LOADED["Config/ProductIds"].IsDev = MODE ~= "prod" and MODE ~= "prodon"
 
 local Features = load("Config/Features")
 local Config = load("Config/Lockpick")
@@ -49,7 +51,7 @@ end
 
 ------------------------------------------------------------------------------------------------------------------------
 -- F. Interrupteur et réglages
-check(Features.UnboxV22Fixes == false, "F1 UnboxV22Fixes : PROD éteint (C2)")
+check(Features.UnboxV22Fixes == ON, `F1 UnboxV22Fixes = {ON} (fichier : allumé partout, Cantin 17/12 ; remis à false dans les passes prod et off)`)
 if MODE == "off" then
 	check(Features.UnboxV22FixesDev == false, "F2 passe coupée : UnboxV22FixesDev = false dans la copie")
 else

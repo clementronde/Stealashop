@@ -423,8 +423,6 @@ local Features = {
 	NightWallClientMotionDev = true,
 	ShutterClientMotion = true, -- rideaux des magasins PNJ : chute et remontée (StoreHeistService)
 	ShutterClientMotionDev = true,
-	NightRefillSpread = false, -- tombée de la nuit : rayons remplis sur 0,75 s au lieu d'un magasin par image (StoreHeistService)
-	NightRefillSpreadDev = false, -- 02/12 : coupé au DEV aussi ; avec lui, l'annonce de l'aube ne voit pas le colis Secret du banc a522 (à reprendre)
 	-- GC6 (a409, MAJ 6, DEV-140) : classements hebdomadaires, top 100 en $/s et en vols, remis à zéro le lundi 00:00 UTC,
 	-- récompense la semaine suivante (Config/WeeklyLeaderboard, WeeklyLeaderboardService ; panneaux de Clément
 	-- facultatifs). true en DEV ; false = rien n'est compté ni écrit.
@@ -4707,7 +4705,7 @@ local Features = {
 	-- Cantin 18/12 (Play : « pour le ×3 chance personnel, il y a le même pourcentage pour maintenant et après ») : vue des
 	-- chances de l'offre ×3 Luck (Shared/ChanceDetails.ForOffer) : la colonne After compte la dose ×3 multipliée par le gamepass
 	-- ×2 Luck permanent du joueur (OpenLuck.PersonalFactorOf), comme le tirage après l'achat ; avant, la dose seule (×3 au lieu
-	-- de ×6 pour un possesseur du gamepass). La meilleure caisse d'une zone garde Now = After : c'est la règle du tirage
+	-- de ×6 pour un possesseur du gamepass). (Avant LuckP3, 18/12 au soir :) la meilleure caisse d'une zone garde Now = After : c'est la règle du tirage
 	-- (ShelfOpen.LuckBoost = "AboveBox", aucune rareté de la zone au-dessus d'elle), prouvée par le banc odds2. false = avant.
 	OddsBoostFix = true,
 	OddsBoostFixDev = true,
@@ -4717,7 +4715,7 @@ local Features = {
 	-- rayon (OpenLuck.StockOdds sur les raretés de la caisse ; Shared/ChanceDetails.CrateWeights) : à ×1, exactement
 	-- Monetization.Crate.Odds (30 / 30 / 25 / 10 / 4 / 1) ; ×2 : 10 / 10 / 50 / 20 / 8 / 2 ; à partir de ×2,5 : 0 / 0 / 62,5 / 25 /
 	-- 10 / 2,5. Les cases Odd_n.Chance (boutique Robux, caisse du hub) et la vue des chances écrivent ces mêmes nombres, suivis
-	-- chaque seconde. La cote « 1 IN N » de l'ouverture reste celle de l'objet (Crate.Odds). false = chances fixes, comme avant.
+	-- chaque seconde. La cote « 1 IN N » de l'ouverture reste celle de l'objet (Crate.Odds). false = chances fixes, comme avant. Depuis LuckP3 : sans plafond.
 	CrateLuck = true,
 	CrateLuckDev = true,
 	-- Cantin 18/12 (règle Roblox des objets payants au hasard ; étude luck-1812, partie D, C1 et C2 ; on corrige au DEV puis
@@ -5121,6 +5119,11 @@ local Features = {
 	-- de l'économie). Lu au chargement : pris au prochain serveur. false = 1,6 M.
 	Zone3Sign = true,
 	Zone3SignDev = true,
+	-- Cantin 22/12 au soir (étude d'économie, « Oui, change ») : panneau de la zone 4 à 60 M de Speed au lieu de 170 M
+	-- (Config/Zones.ZONE4_SIGN_SPEED, table 2). Lu au chargement : pris au prochain serveur. false = 170 M. Le Hammer à 250 M $
+	-- au lieu de 420 M, décidé avec, suit EarlyPrices (Config/Economy.EARLY_PRICES).
+	Zone4Sign = true,
+	Zone4SignDev = true,
 	-- L-995 point 4, Cantin 22/12 (« à chaque fois qu'on découvre une rareté dans la zone, on gagne ce montant-là ») : la première
 	-- fois qu'un joueur rapporte d'un magasin un objet d'une rareté donnée d'une zone donnée, il gagne la Speed de la zone
 	-- (Config/Index.RarityFinds), une fois à vie par couple (UnboxService, IndexService ; profil : RarityFinds). Lu à chaque
@@ -5178,9 +5181,21 @@ local Features = {
 	-- l'arrêt (`_Full`), haut du corps en marche (Config/Tools : Idle, HitAnimations, FullHits, Before ; Shared/Anim/HitVariants,
 	-- BodyHits, ToolIdle ; HitController, AnimationController). Lu à chaque coup et à chaque prise en main. Les coups
 	-- corps entier demandent aussi FullBodyHits ; les attentes, ToolIdle et ToolIdleOwnPoses. Animation pas posée : celle d'avant.
+	-- L-1008 (Cantin 22/12 : « Oui, tout ») : le même pour les neuf dernières armes (pelle, massue cactus, piolet, marteau de lave,
+	-- meuleuse, ancre, hache d'incendie, hache d'obsidienne ; marteau : son attente, ses coups restent en haut du corps).
 	-- false = comme avant, exactement.
 	WeaponOwnAnims = true,
 	WeaponOwnAnimsDev = true,
+	-- L-981 (Cantin 22/12) : bouclier de base (BaseShieldService, Config/BaseShield) : tant qu'il est actif, personne ne casse la
+	-- porte ni ne prend d'objet dans la boutique ; fin en heures réelles, sauvegardée ; 10 min offertes une seule fois après le
+	-- premier vol subi ; tombe si son propriétaire casse la porte d'un autre joueur. Éteint en PROD jusqu'à son test joué
+	-- (sauvegardes, C2). false = ni attribut, ni refus, ni écriture de profil, exactement comme avant.
+	BaseShield = false,
+	BaseShieldDev = true,
+	-- L-981 : vente du bouclier en Robux (3 durées, Config/BaseShield.Offers). Éteint partout : aucun produit créé chez Roblox,
+	-- durées et prix à confirmer avec Clément. Demande aussi BaseShield. false = aucune offre affichée ni achetable.
+	BaseShieldShop = false,
+	BaseShieldShopDev = false,
 	-- L-999 (Clément et Cantin, 22/12) : objet ramené d'un magasin PNJ (remote ItemSecured, from = "Store"), le bandeau
 	-- UI_Escape.SecuredBanner tombe du haut 2 s à la place de Card, Banner, Veil et SecuredFx (UiFeelController,
 	-- Escape/SecuredBanner). Lu à chaque arrivée. Un objet volé à un joueur garde la carte. false = la carte, comme avant.
@@ -5216,12 +5231,13 @@ local Features = {
 	TutoRewardScreen = false,
 	TutoRewardScreenDev = true,
 	-- L-1002 (Cantin, 22/12) : après un vol réussi entre joueurs, la victime peut acheter en Robux une copie exacte de l'objet
-	-- (RevengeService ; Config/Monetization.Revenge). Lu à chaque vol et à chaque demande. false = rien, comme avant (un reçu
-	-- payé reste livré). Achat : éteint partout jusqu'à son test par Cantin.
+	-- (RevengeService ; Config/Monetization.Revenge). Valeur fixée au démarrage du serveur (ce fichier, ou la clé Configs
+	-- Feature_Revenge) : un changement ne vaut que pour les serveurs suivants. false = rien, comme avant (un reçu payé reste
+	-- livré). Achat : éteint partout jusqu'à son test par Cantin.
 	Revenge = false,
 	RevengeDev = false,
-	-- L-1002 : le voleur reçoit qui il a volé (remote StealWin, RevengeService), pour l'écran UI_StealWin. Lu à chaque vol.
-	-- false = rien n'est envoyé. Éteint jusqu'au branchement des écrans.
+	-- L-1002 : le voleur reçoit qui il a volé (remote StealWin, RevengeService), pour l'écran UI_StealWin. Fixé au
+	-- démarrage du serveur, comme Revenge. false = rien n'est envoyé. Éteint jusqu'au branchement des écrans.
 	StealWin = false,
 	StealWinDev = false,
 	-- Cantin (21/12, réserve) : vitre à casser sur les objets exposés qui rapportent le plus, achetée dans Upgrades (DisplayGlass). Lu
@@ -5272,7 +5288,106 @@ local Features = {
 	-- false = l'écran de chargement d'aujourd'hui, à l'identique, et aucun champ de profil écrit.
 	LoadingBreak = false,
 	LoadingBreakDev = true,
-
+	-- 22/12 (lot correctifs-vol, corrections de bugs) : quatre défauts du trajet d'un objet volé. Rayon d'événement (camion,
+	-- fourgon, Fortune Tower) : à son heure, une ouverture commencée va au bout et l'objet se prend, plus d'ouverture neuve
+	-- (StoreHeistService._EndEventStore). Capture : l'objet repris par le vigile ne se range plus chez le joueur projeté en
+	-- zone safe (UnboxService). Magasin quitté librement (StoreReentryFree) : plus de coups muets sur la vitrine suivante
+	-- (Heist/HeistStores). Portage planté à mi-chemin : un seul exemplaire (StoreHeistService.UndoCarry). Lu à chaque appel.
+	-- false = comme avant, exactement.
+	HeistFixes2212 = true,
+	HeistFixes2212Dev = true,
+	-- L-186 (Cantin 22/12) : la pluie d'objets tombe dans toutes les zones : une zone sans pièce « Street » prend le sol entre ses
+	-- magasins (ItemRainService, Config/ItemRain) ; sans aucun sol libre, l'événement est refusé au lancement avec sa raison.
+	-- Lu à chaque objet et à chaque lancement. false = comme avant (pièces « Street » seulement, annoncé même sans rue).
+	ItemRainGround = true,
+	ItemRainGroundDev = true,
+	-- L-443 (Clément 27/11) : dans sa boutique, plus de contour sur les portes de boutique (vitre comprise), les comptoirs,
+	-- stands et vendeurs du hub ; ils reviennent en sortant (OutlineController). Lu à chaque tri. false = comme avant.
+	OutlineOwnShopOff = true,
+	OutlineOwnShopOffDev = true,
+	-- L-322 (b) (Clément 24/11) : arbres, buissons et fleurs du hub (tag WindSway, parties Sway_*) balancent au vent, près de la
+	-- caméra seulement, jamais sur téléphone ni en qualité basse (WindSwayController). Coût sur appareil pas encore vu en jeu :
+	-- DEV seul. Lu au démarrage. false = rien ne bouge, comme avant.
+	WindSway = false,
+	WindSwayDev = true,
+	-- Lot petits-ecrans du 22/12 (demandes de Clément jamais finies) : L-801 (Upgrades : prix jamais grisé, le serveur prévient),
+	-- L-930 (Index : hauteur de défilement calculée), L-337 (caisse exclusive : rayons sans saut), L-456 point 3 (bulle : le dégradé
+	-- de Shine tourne), L-607 (pas de contour sur le présentoir 08 à l'achat de l'étage), L-489 point 1 (TitleShadow du fourgon),
+	-- L-927 (GIVE : noms entiers), L-350 c (WinGlow clignote), L-898 (objet volé en 3D). Lu à chaque usage. false = comme avant.
+	SmallScreens2212 = true,
+	SmallScreens2212Dev = true,
+	-- L-456 point 2 : la copie de BB_TrainBubble prend la taille de Config/Bubbles (disque de 11,8 % de la hauteur de l'écran,
+	-- 48 px au moins) au lieu des 150 px du modèle. Sur téléphone la bulle devient PLUS PETITE (disque de 100 à 48 px), plus grande
+	-- sur PC : éteint partout, Cantin garde la taille du modèle (22/12). Lu à chaque bulle. false = la taille du modèle.
+	BubbleScreenSize = false,
+	BubbleScreenSizeDev = false,
+	-- Audit de sécurité du 22/12 (points S1, S2 et S5 ; AntiCheatService, Config/AntiCheat) : un déplacement fait par le serveur
+	-- n'excuse plus que sa propre distance dans le trajet d'un objet volé (magasin PNJ ou joueur) ; pendant un Allow, seules les
+	-- positions atteignables depuis le départ ou l'arrivée comptent ; une position qui n'est pas un nombre fini est ignorée et ne
+	-- fait plus taire le contrôle. Lu à chaque contrôle. false = comme avant, exactement. Un objet porté peut être rendu en cas
+	-- d'erreur : DEV seul jusqu'à l'essai de Cantin (22/12).
+	AntiCheat2212 = false,
+	AntiCheat2212Dev = true,
+	-- 22/12 (lecture des écrans, défauts B2 à B4) : un écran fermé par son code pendant qu'un masque du HUD le cache (fenêtre,
+	-- poursuite, ouverture) ne revient plus à la fin du masque : UI_HelpInvite, UI_Feedback, UI_StarterPack, UI_Poll,
+	-- UI_TutorialFocus ; une offre cachée garde sa place dans la file (OfferGate.HideWhenClosed) ; le bouton SEND du feedback se
+	-- rend sans réponse du serveur. Lu à chaque appel (Controllers/UI/HudMask.FixesOn). false = comme avant, exactement.
+	ScreenFixes2212 = true,
+	ScreenFixes2212Dev = true,
+	-- L-1008 point 4 (b), accord de Cantin (22/12) : grande annonce (UI_Announce.BigAnnounce de Clément) : « <joueur> GOT », et
+	-- son fond (RarityBack) à la couleur de la rareté de l'objet au lieu du doré (AnnounceController). Sans RarityBack (ancienne
+	-- carte) : comme avant. false = comme avant.
+	BigAnnounceRarity = true,
+	BigAnnounceRarityDev = true,
+	-- L-1005 (Clément ; Cantin 22/12 : « si c'est une disposition de Clément, oui ») : places et tailles du HUD selon l'appareil
+	-- (UI/HudDevice, Config/Hud.PerDevice) : compteurs, DROP et « Night in » au doigt, barre d'objets au téléphone, marges télé
+	-- sur console. Rien ne bouge avant la pose de Clément (tools/clement/hud_v2_pose_2026-12-22.luau). Lu quand l'écran est
+	-- branché. false = comme avant.
+	HudPerDevice = true,
+	HudPerDeviceDev = true,
+	-- L-1005 point 7 (Cantin 22/12) : la liste des joueurs de Roblox, qui s'ouvre en haut à droite, est cachée (HudController ;
+	-- le jeu n'a pas de leaderstats ; menu de Roblox, invitation et signalement inchangés). Lu au démarrage. false = comme avant.
+	HidePlayerList = true,
+	HidePlayerListDev = true,
+	-- L-1008 point 2 (Cantin 22/12) : les passants prennent les virages en arrondi, marchent à la vitesse de leur modèle (attributs
+	-- WalkSpeed et WalkAnimSpeed), font un geste à l'arrêt (Pause_*), tournés vers la vitrine la plus proche ou saluant un joueur
+	-- proche (PasserbyService, Config/Passerby.Life). Lu à chaque pas de la boucle. false = la balade d'avant, au pas près.
+	PasserbyLife2212 = true,
+	PasserbyLife2212Dev = true,
+	-- 22/12 (lot perf-serveur ; Guard/Nav, GuardService) : mêmes décisions des vigiles, moins de travail serveur. Lus à chaque pas.
+	-- GuardRayThrift : aucun rayon tiré deux fois pour la même ligne, liste d'exclusions réécrite seulement si elle change.
+	-- GuardFarSweep : ronde sans aucun joueur à moins de 300 studs, passage droit déjà libre revérifié 2 fois par seconde (10 avant).
+	-- GuardGaitThrift : Walk ou Run déjà jouée à la bonne vitesse, rien n'est renvoyé (retour à pied : 10 fois par seconde avant).
+	-- false = comme avant, exactement.
+	GuardRayThrift = true,
+	GuardRayThriftDev = true,
+	GuardFarSweep = true,
+	GuardFarSweepDev = true,
+	GuardGaitThrift = true,
+	GuardGaitThriftDev = true,
+	-- L-1007 (Clément 22/12, accord de Cantin) : objet convoité : chaque objet compte les vols réussis entre joueurs, un par voleur
+	-- et par jour (CovetedService, Config/Coveted) ; nombre et palier (3, 5, 10) en attributs du modèle, effet FX_Coveted_<n> de Clément
+	-- (CovetedFxController). Sauvegardes : DEV seul jusqu'au test joué. Lu à chaque vol. false = comme avant, champs existants gardés.
+	CovetedItems = false,
+	CovetedItemsDev = true,
+	-- L-953 (Clément 18/12) : la musique de braquage (MUS_Heist) tient chez l'ouvreur pendant l'ouverture d'un colis, crochetage
+	-- compris, et ne repart pas du début à la fuite (MusicController.OpeningHeist, RevealController). Lu au début de chaque scène.
+	-- false = le fond revient pendant l'ouverture, comme avant.
+	OpeningHeistMusic = true,
+	OpeningHeistMusicDev = true,
+	-- L-532, L-464 point 4 (Clément) : la réussite d'un achat ou d'une récompense (saut du bouton, son) se joue à la réponse du
+	-- serveur ; au clic, le seul son de clic ; annulé ou refusé, rien (Config/UiMotion.SuccessOnConfirm, Motion.SuccessMode,
+	-- UiFeelController). Lu à chaque clic. Ni prix, ni achat, ni reçu ne changent. false = réussite au clic, comme avant.
+	SuccessOnConfirm = true,
+	SuccessOnConfirmDev = true,
+	-- L-404 (Clément 25/11, L-430) : la barre du bas se cache aussi sous la fenêtre Display (Config/UiMotion.HudHide.Keep). Demande
+	-- InventoryScreen (le bouton de la barre n'ouvre plus Display). Lu au chargement. false = la barre reste, comme avant.
+	DisplayHidesHotbar = true,
+	DisplayHidesHotbarDev = true,
+	-- L-432 (Clément 26/11) : tic doux quand la liste des réglages défile (SettingsController, Config/UiMotion.ScrollTick). Lu à
+	-- chaque tic. false = aucun son, comme avant.
+	SettingsScrollTick = true,
+	SettingsScrollTickDev = true,
 	-- Zones 8 à 12 (Cantin 22/12 ; notes 2026-12-21_plan_zones_7_a_12.md et 2026-12-22_calage_zones_7_a_12.md) : Animalerie,
 	-- Viking, Égypte, Chevalier, Atlantide, prêtes comme Zone7 : 12 objets, chances, Speed du panneau, niveau de tapis, trail,
 	-- récompense d'Index. Lus au chargement par Config/Rarities (prochain serveur) ; une zone ne s'ouvre que si la précédente

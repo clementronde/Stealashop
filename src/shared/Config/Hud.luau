@@ -127,6 +127,26 @@ local Hud = {
 		PositionAttribute = "PhonePosition",
 		AnchorAttribute = "PhoneAnchorPoint",
 	},
+	-- L-1005 (Clément 22/12, Features.HudPerDevice ; UI/HudDevice) : tailles par appareil, une fois sa pose faite. Valeurs de
+	-- docs/claude/notes/2026-12-22_hud_par_appareil.md ; « mesuré » : absent de la note, relevé sur l'image validée
+	-- docs/claude/captures/2026-12-22_hud/telephone_v2.jpg.
+	PerDevice = {
+		SmallSide = 500, -- px : petit côté de l'écran sous lequel un écran tactile est un téléphone (sinon une tablette)
+		IncomeRaise = 2.45, -- tactile : « +$/s » monte de 2,45 fois sa hauteur, sur la ligne de la vitesse
+		Hotbar = { Cell = 44, Gap = 2 }, -- téléphone : px d'une case au moins, et entre deux cases
+		-- Téléphone : « Night in », en px ; place depuis le coin bas droit de l'écran.
+		Night = {
+			Width = 120,
+			Height = 24,
+			OffsetX = -6,
+			OffsetY = 6,
+			TextSize = 13,
+			Moon = 12, -- côté de la lune, à gauche du texte (texte aligné à droite : mesuré)
+			MoonGap = 3, -- mesuré : px entre la lune et le texte
+			BandHeight = 0.5625, -- mesuré : hauteur du bandeau sombre (13,5 px), en part de celle de l'élément
+		},
+		TvMargin = 0.05, -- console, L-980 : 96 px à gauche et à droite, 54 px en haut et en bas à 1920 × 1080
+	},
 	-- Vague 70 (a230, L-189 point 6) : pastilles des bonus de BottomRow (HudMenuController, revues toutes les Refresh s),
 	-- chacune avec Amount (texte) et Timer (facultatif, nom proposé à Clément : temps restant d'un bonus qui finit).
 	--   FriendBoost   : « +X% », X = attribut FriendBonus du Player (HubService, fraction) ;

@@ -38,6 +38,11 @@
 --      (Walk jouée plus ou moins vite), à chaque point atteint un demi-tour parfois, des arrêts plus fréquents et plus
 --      longs (aux points et, de temps en temps, au milieu d'un tronçon), et un léger zigzag de côté entre deux points.
 --      Coupé : la balade d'avant, au pas près.
+--   2c. Vie des passants (L-1008 point 2, Cantin 22/12 ; Features.PasserbyLife2212, Config/Passerby.Life) : virages arrondis (une
+--      courbe par coin et par sens, calculée une fois au démarrage ; quelque chose de solide dessus : coin sec), vitesse et vitesse d'animation du modèle (attributs
+--      WalkSpeed et WalkAnimSpeed, facultatifs), et à chaque arrêt une des animations Pause_* du modèle : Pause_Window tourné
+--      vers la vitrine la plus proche, Pause_Wave tourné vers un joueur proche (sinon jamais tirée), pièce Phone visible
+--      pendant Pause_Phone. Un coup, une casse ou la nuit coupent le geste. Aucune Pause_* : Idle.
 --   5. Nuit (comme les témoins, L-117 point 2) : retiré du jeu (Parent = nil) à la tombée de la nuit, remis où il était
 --      à l'aube (NightCycleService.OnPhaseChanged / IsNight ; absent : présent la nuit).
 --   6. Collisions (comme les témoins) : ses pièces et celles de son caddie passent dans le groupe Witness.Avoid.Group
@@ -121,6 +126,9 @@ export type State = {
 	Step: number, -- +1 : dans l'ordre des points du circuit ; −1 : à l'envers
 }
 
+-- Un virage arrondi : à `cut` studs du coin, il suit `points` (le dernier est sur le tronçon suivant).
+type Curve = { cut: number, points: { Vector3 } }
+
 type Npc = {
 	model: Model,
 	humanoid: Humanoid,
@@ -142,7 +150,17 @@ type Npc = {
 	pauseUntil: number,
 	lookUntil: number,
 	speedFactor: number, -- balade variée : son allure propre (Variety.PersonalityJitter), tirée à sa création
-	walkSpeed: number, -- la vitesse de sa balade (Passerby.WalkSpeed ; variée par tronçon avec Features.CrowdVariety)
+	walkSpeed: number, -- la vitesse de sa balade (baseSpeed ; variée par tronçon avec Features.CrowdVariety)
+	life: boolean, -- Features.PasserbyLife2212 à son dernier pas
+	ownSpeed: number, -- attributs WalkSpeed et WalkAnimSpeed de son modèle, bornés ; absents : Config/Passerby
+	ownAnimSpeed: number,
+	curves: { [number]: { Curve | false } }, -- [pas][indice du point] = le virage à ce point ; false : coin sec ou tout droit
+	curve: Curve?, -- le virage en cours…
+	curveAt: number, -- … et le point visé
+	gestures: { string }, -- les Pause_* de son modèle
+	gesture: string?, -- celle qui joue
+	phone: BasePart?,
+	windows: { Vector3 }, -- les vitrines des magasins PNJ de sa zone
 	wander: number, -- balade variée : écart de côté courant, en studs (zigzag)
 	varied: boolean, -- la balade variée a tourné à son dernier pas (pour la rendre d'un coup quand on la coupe)
 	shout: boolean, -- sa zone crie à la casse (ZoneSpec.Shout, L-705) : le pirate
@@ -167,6 +185,8 @@ local PATH_POINT_PATTERN = "^WitnessPath_(%d+)$"
 local ANIM_LABEL = "Passant"
 local WELD_NAME = "PasserbyCartWeld"
 local ShoutMarker = "Shout"
+local SPEED_ATTRIBUTE = "WalkSpeed" -- facultatifs, sur le modèle (L-1008)
+local ANIM_SPEED_ATTRIBUTE = "WalkAnimSpeed"
 
 -- États du Humanoid inutiles à un passant (comme les témoins) : il ne tombe pas quand on le bouscule.
 local DISABLED_STATES = {
@@ -189,6 +209,7 @@ local warned: { [string]: boolean } = {}
 local rng = Random.new()
 local nextStepAt = 0
 local activeFolder: Folder? = nil
+local lifeOn = false -- PasserbyService.IsLifeOn(), relu une fois par pas pour tous
 
 local function log(message: string)
 	if IS_STUDIO then
@@ -225,6 +246,12 @@ end
 function PasserbyService.IsEnabled(): boolean
 	local features: any = Features
 	return features.Passersby == true or (features.PassersbyDev == true and ProductIds.IsDev == true)
+end
+
+-- L-1008 point 2 (Cantin 22/12) : Features.PasserbyLife2212, ou PasserbyLife2212Dev dans le jeu DEV et TEST.
+function PasserbyService.IsLifeOn(): boolean
+	local features: any = Features
+	return features.PasserbyLife2212 == true or (features.PasserbyLife2212Dev == true and ProductIds.IsDev == true)
 end
 
 -- Une zone de Passerby.Zones sans Feature suit Passersby seul ; avec Feature (L-705 : PassersbyZ2), il faut aussi
@@ -324,6 +351,72 @@ local function pointsOf(n: Npc): { Vector3 }
 	return lane
 end
 
+-- Rien de fixe et de solide autour des points d'un virage (murs, vitres, panneaux). Au moindre doute : non, le coin reste sec.
+local function isClear(corner: Vector3, points: { Vector3 }): boolean
+	local ok, clear = pcall(function(): boolean
+		local rays = RaycastParams.new()
+		rays.RespectCanCollide = true
+		local ground: number? = nil
+		for _ = 1, 8 do
+			local hit = Workspace:Raycast(corner + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), rays)
+			if hit == nil then
+				return false
+			elseif hit.Instance.Anchored then
+				ground = hit.Position.Y
+				break
+			end
+			rays:AddToFilter(hit.Instance) -- un témoin ou un joueur sur le coin
+		end
+		if ground == nil then
+			return false
+		end
+		local overlap = OverlapParams.new()
+		overlap.RespectCanCollide = true
+		local size = Vector3.new(Passerby.Life.TurnClear, 4, Passerby.Life.TurnClear)
+		for _, point in points do
+			local center = CFrame.new(Vector3.new(point.X, ground + 2.6, point.Z)) -- de 0,6 à 4,6 studs du sol
+			for _, part in Workspace:GetPartBoundsInBox(center, size, overlap) do
+				if part.Anchored then
+					return false
+				end
+			end
+		end
+		return true
+	end)
+	return ok and clear
+end
+
+-- Les virages arrondis d'un circuit dans le sens `step` : une courbe de Bézier dont le coin est le point de contrôle.
+local function curvesOf(points: { Vector3 }, step: number): { Curve | false }
+	local life = Passerby.Life
+	local straight, back = math.cos(math.rad(life.TurnAngleMin)), math.cos(math.rad(life.TurnAngleMax))
+	local count = #points
+	local curves: { Curve | false } = {}
+	for index, corner in points do
+		curves[index] = false
+		local before = flat(corner - points[wrap(index - step, count)])
+		local after = flat(points[wrap(index + step, count)] - corner)
+		local cut = math.min(life.TurnCut, 0.4 * before.Magnitude, 0.4 * after.Magnitude)
+		if cut <= Passerby.PointReached then
+			continue -- tronçon trop court
+		end
+		local along, away = before.Unit, after.Unit
+		local cos = along.X * away.X + along.Z * away.Z
+		if cos >= straight or cos <= back then
+			continue
+		end
+		local list: { Vector3 } = {}
+		for k = 1, life.TurnPoints do
+			local t = k / life.TurnPoints
+			list[k] = corner - along * (cut * (1 - t) * (1 - t)) + away * (cut * t * t)
+		end
+		if isClear(corner, { corner - along * cut, table.unpack(list) }) then
+			curves[index] = { cut = cut, points = list }
+		end
+	end
+	return curves
+end
+
 local function nextIndex(n: Npc): number
 	return wrap(n.pathIndex + n.pathStep, #n.path)
 end
@@ -354,6 +447,14 @@ end
 
 -- Marche ----------------------------------------------------------------------------------------
 
+local function baseSpeed(n: Npc): number
+	return if lifeOn then n.ownSpeed else Passerby.WalkSpeed
+end
+
+local function walkAnimSpeed(n: Npc): number
+	return if lifeOn then n.ownAnimSpeed else Passerby.WalkAnimSpeed
+end
+
 local function stopMoving(n: Npc)
 	n.humanoid:MoveTo(n.root.Position)
 	n.moving = nil
@@ -373,7 +474,7 @@ local function moveTo(n: Npc, goal: Vector3, now: number, anim: string)
 	n.humanoid:MoveTo(goal)
 	if n.moving == anim then
 		if n.varied and not fleeing and n.movingAnim == "Walk" then
-			n.anims:Play("Walk", nil, nil, gait(speed, Passerby.WalkAnimSpeed)) -- déjà jouée (boucle) : seule la vitesse change
+			n.anims:Play("Walk", nil, nil, gait(speed, walkAnimSpeed(n))) -- déjà jouée (boucle) : seule la vitesse change
 		end
 		return
 	end
@@ -388,7 +489,7 @@ local function moveTo(n: Npc, goal: Vector3, now: number, anim: string)
 		n.anims:Play("Walk", nil, nil, Passerby.WalkAnimMax) -- Flee pas livrée : la marche, accélérée
 		n.movingAnim = "Walk"
 	else
-		n.anims:Play("Walk", nil, nil, gait(speed, Passerby.WalkAnimSpeed))
+		n.anims:Play("Walk", nil, nil, gait(speed, walkAnimSpeed(n)))
 		n.movingAnim = "Walk"
 	end
 end
@@ -415,7 +516,7 @@ local function varyLeg(n: Npc, reached: number)
 		n.pathIndex = wrap(reached + n.pathStep, #n.path)
 	end
 	local leg = 1 + rng:NextNumber(-variety.LegJitter, variety.LegJitter)
-	n.walkSpeed = Passerby.WalkSpeed * n.speedFactor * leg
+	n.walkSpeed = baseSpeed(n) * n.speedFactor * leg
 end
 
 -- Balade variée : le but, décalé sur la droite du tronçon (zigzag) ; pas de décalage tout près du point (arrivée droite).
@@ -430,90 +531,6 @@ local function wanderGoal(n: Npc, goal: Vector3): Vector3
 		return goal
 	end
 	return goal + Vector3.new(-along.Z, 0, along.X) / along.Magnitude * n.wander -- sa droite, comme laneOf
-end
-
--- Un pas de balade (Walk, Pause) ou de fuite (Flee) sur le circuit.
-local function walkStep(n: Npc, now: number)
-	local count = #n.path
-	if count < 2 then
-		return
-	end
-	local varied = PasserbyService.IsVarietyOn()
-	if not varied and n.varied then
-		n.walkSpeed = Passerby.WalkSpeed -- coupé en route : la balade d'avant
-		n.wander = 0
-	end
-	n.varied = varied
-	local fleeing = n.mode == "Flee"
-	if fleeing then
-		local away = flat(n.root.Position - n.fleeFrom).Magnitude
-		if away >= Passerby.FleeDistance or now >= n.fleeUntil then
-			n.mode = "Walk" -- il reprend sa balade, dans ce sens
-			fleeing = false
-			n.nextMoveAt = now
-		end
-	elseif n.mode == "Pause" then
-		if now < n.pauseUntil then
-			return
-		end
-		n.mode = "Walk"
-		resetProgress(n, now)
-	end
-	local points = pointsOf(n)
-	local position = n.root.Position
-	local goal = points[n.pathIndex]
-	if flat(goal - position).Magnitude <= Passerby.PointReached then
-		local reached = n.pathIndex
-		n.pathIndex = nextIndex(n)
-		if varied and not fleeing then
-			varyLeg(n, reached)
-			points = pointsOf(n)
-		end
-		goal = points[n.pathIndex]
-		n.nextMoveAt = now
-		local pause = if varied then Passerby.Variety else Passerby
-		if not fleeing and rng:NextNumber() < pause.PauseChance then
-			n.mode = "Pause"
-			n.pauseUntil = now + rng:NextNumber(pause.PauseMin, pause.PauseMax)
-			stopMoving(n) -- Idle (toujours en dessous)
-			n.progressAt = n.pauseUntil
-			return
-		end
-	end
-	if flat(position - n.progressPos).Magnitude >= 1 then
-		n.progressPos = position
-		n.progressAt = now
-	elseif now - n.progressAt >= Passerby.StuckTime then
-		n.pathIndex = nextIndex(n) -- bloqué : le point suivant
-		goal = points[n.pathIndex]
-		n.progressPos = position
-		n.progressAt = now
-		n.nextMoveAt = now
-	end
-	if now >= n.nextMoveAt or n.moving == nil then
-		if varied and not fleeing then
-			if n.moving ~= nil and rng:NextNumber() < Passerby.Variety.MidStopChance then
-				n.mode = "Pause" -- arrêt au milieu du tronçon
-				n.pauseUntil = now + rng:NextNumber(Passerby.Variety.PauseMin, Passerby.Variety.PauseMax)
-				stopMoving(n)
-				n.progressAt = n.pauseUntil
-				return
-			end
-			goal = wanderGoal(n, goal)
-		end
-		moveTo(n, goal, now, if fleeing then "Flee" else "Walk")
-	end
-end
-
--- Regard et fuite -------------------------------------------------------------------------------
-
--- Le centre de la vitrine du magasin (son pivot), sinon le pivot du magasin.
-local function windowPosition(store: Model): Vector3
-	local window = Find.path(store, WINDOW)
-	if window and window:IsA("PVInstance") then
-		return (window :: PVInstance):GetPivot().Position
-	end
-	return store:GetPivot().Position
 end
 
 -- Le cap (radians) d'une direction à plat, celui de CFrame.Angles(0, cap, 0).
@@ -534,6 +551,213 @@ local function turnToward(n: Npc, target: Vector3, now: number)
 	n.turnBy = by
 end
 
+-- Gestes à l'arrêt (Passerby.Life) --------------------------------------------------------------
+
+local function showPhone(n: Npc, shown: boolean)
+	local phone = n.phone
+	if phone then
+		phone.Transparency = if shown then 0 else 1
+	end
+end
+
+-- Coupe le geste en cours (fin de l'arrêt, coup, casse, nuit).
+local function stopGesture(n: Npc)
+	local gesture = n.gesture
+	if gesture == nil then
+		return
+	end
+	n.gesture = nil
+	n.turning = false
+	n.anims:Stop(gesture)
+	if gesture == Passerby.Life.PhonePause then
+		showPhone(n, false)
+	end
+end
+
+-- La position de `list` la plus proche de lui (à plat), à `within` studs au plus ; sinon nil.
+local function nearestTo(n: Npc, list: { Vector3 }, within: number): Vector3?
+	local position = n.root.Position
+	local found: Vector3? = nil
+	local best = within
+	for _, at in list do
+		local distance = flat(at - position).Magnitude
+		if distance <= best then
+			found, best = at, distance
+		end
+	end
+	return found
+end
+
+-- Une fois par arrêt : tire un geste parmi ceux de son modèle qui ont leur cible, s'il y en a.
+local function startGesture(n: Npc, now: number)
+	local life = Passerby.Life
+	local possible: { string } = {}
+	local targets: { [string]: Vector3 } = {}
+	for _, name in n.gestures do
+		if name == life.WindowPause or name == life.WavePause then
+			local target = if name == life.WindowPause
+				then nearestTo(n, n.windows, math.huge)
+				else nearestTo(n, if FarPace then FarPace.Positions() else {}, life.WaveDistance)
+			if target == nil then
+				continue
+			end
+			targets[name] = target
+		end
+		table.insert(possible, name)
+	end
+	if #possible == 0 then
+		return
+	end
+	local gesture = possible[rng:NextInteger(1, #possible)]
+	if n.anims:Play(gesture) == nil then
+		return
+	end
+	n.gesture = gesture
+	n.pauseUntil = math.max(n.pauseUntil, now + life.GestureMin)
+	if gesture == life.PhonePause then
+		showPhone(n, true)
+	end
+	local target = targets[gesture]
+	if target then
+		turnToward(n, target, now)
+	end
+end
+
+-- Il s'arrête `seconds` s : Idle (toujours en dessous), et un geste s'il en a.
+local function startPause(n: Npc, now: number, seconds: number)
+	n.mode = "Pause"
+	n.pauseUntil = now + seconds
+	stopMoving(n)
+	if lifeOn and #n.gestures > 0 then
+		startGesture(n, now)
+	end
+	n.progressAt = n.pauseUntil
+end
+
+-- PasserbyLife2212 vient de changer : ni geste ni virage en cours, et l'allure du bon côté.
+local function applyLife(n: Npc)
+	n.life = lifeOn
+	n.curve = nil
+	n.walkSpeed = baseSpeed(n)
+	stopGesture(n)
+	if lifeOn then
+		showPhone(n, false)
+	end
+end
+
+-- Un pas de balade (Walk, Pause) ou de fuite (Flee) sur le circuit.
+local function walkStep(n: Npc, now: number)
+	local count = #n.path
+	if count < 2 then
+		return
+	end
+	if n.life ~= lifeOn then
+		applyLife(n)
+	end
+	local varied = PasserbyService.IsVarietyOn()
+	if not varied and n.varied then
+		n.walkSpeed = baseSpeed(n) -- coupé en route : la balade d'avant
+		n.wander = 0
+	end
+	n.varied = varied
+	local fleeing = n.mode == "Flee"
+	if fleeing then
+		local away = flat(n.root.Position - n.fleeFrom).Magnitude
+		if away >= Passerby.FleeDistance or now >= n.fleeUntil then
+			n.mode = "Walk" -- il reprend sa balade, dans ce sens
+			fleeing = false
+			n.nextMoveAt = now
+		end
+	elseif n.mode == "Pause" then
+		if now < n.pauseUntil then
+			return
+		end
+		stopGesture(n)
+		n.mode = "Walk"
+		resetProgress(n, now)
+	end
+	local points = pointsOf(n)
+	local position = n.root.Position
+	local goal = points[n.pathIndex]
+	local curve = n.curve
+	local ahead = if lifeOn and not fleeing and curve == nil then n.curves[n.pathStep][n.pathIndex] or nil else nil
+	if curve then
+		goal = curve.points[n.curveAt]
+		if flat(goal - position).Magnitude <= Passerby.Life.TurnReached then
+			n.curveAt += 1
+			if n.curveAt > #curve.points then
+				curve = nil -- fin du virage : le tronçon suivant, comme en quittant un point
+				n.curve = nil
+				goal = points[n.pathIndex]
+			else
+				goal = curve.points[n.curveAt]
+			end
+			n.nextMoveAt = now
+		end
+	elseif flat(goal - position).Magnitude <= (if ahead then ahead.cut else Passerby.PointReached) then
+		local reached, sense = n.pathIndex, n.pathStep
+		n.pathIndex = nextIndex(n)
+		if varied and not fleeing then
+			varyLeg(n, reached)
+			points = pointsOf(n)
+		end
+		goal = points[n.pathIndex]
+		if ahead and n.pathStep == sense then -- pas de demi-tour : il prend le virage
+			curve = ahead
+			n.curve = ahead
+			n.curveAt = 1
+			goal = ahead.points[1]
+		end
+		n.nextMoveAt = now
+		local pause = if varied then Passerby.Variety else Passerby
+		if not fleeing and rng:NextNumber() < pause.PauseChance then
+			startPause(n, now, rng:NextNumber(pause.PauseMin, pause.PauseMax))
+			return
+		end
+	end
+	if flat(position - n.progressPos).Magnitude >= 1 then
+		n.progressPos = position
+		n.progressAt = now
+	elseif now - n.progressAt >= Passerby.StuckTime then
+		if curve then
+			curve = nil -- bloqué dans un virage : tout droit vers le point suivant, déjà visé
+			n.curve = nil
+		else
+			n.pathIndex = nextIndex(n) -- bloqué : le point suivant
+		end
+		goal = points[n.pathIndex]
+		n.progressPos = position
+		n.progressAt = now
+		n.nextMoveAt = now
+	end
+	if now >= n.nextMoveAt or n.moving == nil then
+		if varied and not fleeing and curve == nil then
+			if n.moving ~= nil and rng:NextNumber() < Passerby.Variety.MidStopChance then
+				startPause(n, now, rng:NextNumber(Passerby.Variety.PauseMin, Passerby.Variety.PauseMax)) -- au milieu du tronçon
+				return
+			end
+			goal = wanderGoal(n, goal)
+		end
+		if curve and n.curveAt > 1 and n.moving == "Walk" then
+			n.nextMoveAt = now + Passerby.MoveRefresh
+			n.humanoid:MoveTo(goal) -- dans le virage : même allure, même animation
+			return
+		end
+		moveTo(n, goal, now, if fleeing then "Flee" else "Walk")
+	end
+end
+
+-- Regard et fuite -------------------------------------------------------------------------------
+
+-- Le centre de la vitrine du magasin (son pivot), sinon le pivot du magasin.
+local function windowPosition(store: Model): Vector3
+	local window = Find.path(store, WINDOW)
+	if window and window:IsA("PVInstance") then
+		return (window :: PVInstance):GetPivot().Position
+	end
+	return store:GetPivot().Position
+end
+
 local function stopLook(n: Npc)
 	n.anims:Stop("Look")
 	n.turning = false
@@ -544,6 +768,7 @@ local function startLook(n: Npc, window: Vector3, now: number)
 	if n.mode == "Flee" or n.mode == "Shout" then
 		return -- il s'enfuit ou il crie : un coup ne le dérange pas
 	end
+	stopGesture(n)
 	if n.mode ~= "Look" then
 		stopMoving(n)
 		n.mode = "Look"
@@ -560,6 +785,8 @@ end
 
 local function startFlee(n: Npc, window: Vector3, now: number)
 	wake(n, now)
+	stopGesture(n)
+	n.curve = nil
 	if n.mode == "Look" then
 		stopLook(n)
 	elseif n.mode == "Shout" then
@@ -604,6 +831,7 @@ local function startShout(n: Npc, window: Vector3, now: number)
 		n.shoutUntil = now + Passerby.ShoutTime
 		return
 	end
+	stopGesture(n)
 	local wasLook = n.mode == "Look"
 	if wasLook then
 		stopLook(n)
@@ -678,6 +906,7 @@ local function step()
 		return
 	end
 	nextStepAt = now + Passerby.StepInterval
+	lifeOn = PasserbyService.IsLifeOn()
 	local far = if FarPace then FarPace.Players() else nil
 	local freezeFor = if FarFreeze then FarFreeze.Players(far) else nil
 	for _, n in table.clone(npcs) do
@@ -693,7 +922,7 @@ local function step()
 		end
 		wake(n, now)
 		if far and n.mode == "Walk" and n.moving ~= nil
-			and FarPace.Skip(n.steppedAt, n.root.Position, pointsOf(n)[n.pathIndex], now, far)
+			and FarPace.Skip(n.steppedAt, n.root.Position, if n.curve then n.curve.points[n.curveAt] else pointsOf(n)[n.pathIndex], now, far)
 		then
 			continue
 		end
@@ -717,6 +946,7 @@ local function setNight(night: boolean)
 			elseif n.mode == "Shout" then
 				stopShout(n)
 			end
+			stopGesture(n)
 			n.turning = false
 			stopMoving(n)
 			n.mode = "Walk"
@@ -782,6 +1012,32 @@ local function cartParts(cart: Model): (BasePart?, Attachment?)
 		return rootInst :: BasePart, nil
 	end
 	return rootInst :: BasePart, anchor :: Attachment
+end
+
+-- Un attribut de vitesse du modèle (studs/s), ramené entre OwnSpeedMin et OwnSpeedMax ; absent ou pas un nombre : `default`.
+local function ownSpeedOf(model: Model, attribute: string, default: number): number
+	local value = model:GetAttribute(attribute)
+	if type(value) ~= "number" or value ~= value then
+		return default
+	end
+	return math.clamp(value, Passerby.Life.OwnSpeedMin, Passerby.Life.OwnSpeedMax)
+end
+
+-- Les animations Pause_* livrées dans le modèle, par nom.
+local function gesturesOf(model: Model): { string }
+	local list: { string } = {}
+	local folder = AnimPlayer.modelFolder(model)
+	if folder == nil then
+		return list
+	end
+	local prefix = Passerby.Life.PausePrefix
+	for _, child in folder:GetChildren() do
+		if string.sub(child.Name, 1, #prefix) == prefix and AnimPlayer.findAnimation(folder, child.Name) ~= nil then
+			table.insert(list, child.Name)
+		end
+	end
+	table.sort(list)
+	return list
 end
 
 -- Une copie de `template` debout sur `at` (au sol), tournée vers `heading`, avec une copie de `cartTemplate` soudée.
@@ -896,6 +1152,16 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 		return
 	end
 	local length = circuitLength(path)
+	local curves: { [number]: { Curve | false } } = {}
+	for _, sense in { 1, -1 } do
+		curves[sense] = curvesOf(laneOf(path, sense, Passerby.LaneOffset), sense)
+	end
+	local windows: { Vector3 } = {}
+	for _, store in CollectionService:GetTagged(STORE_TAG) do
+		if store:IsA("Model") and store:GetAttribute(ZONE_ATTRIBUTE) == zone and Find.inMap(store) then
+			table.insert(windows, windowPosition(store))
+		end
+	end
 	local made = 0
 	for k = 1, count do
 		local template = templates[wrap(k, #templates)]
@@ -913,6 +1179,7 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 			local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 			local root = model:FindFirstChild("HumanoidRootPart") :: BasePart
 			local animator = humanoid:FindFirstChildOfClass("Animator") :: Animator
+			local phone = model:FindFirstChild(Passerby.Life.Phone, true)
 			local now = os.clock()
 			local n: Npc = {
 				model = model,
@@ -936,6 +1203,16 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 				lookUntil = 0,
 				speedFactor = 1 + rng:NextNumber(-Passerby.Variety.PersonalityJitter, Passerby.Variety.PersonalityJitter),
 				walkSpeed = Passerby.WalkSpeed,
+				life = false, -- applyLife à son premier pas
+				ownSpeed = ownSpeedOf(model, SPEED_ATTRIBUTE, Passerby.WalkSpeed),
+				ownAnimSpeed = ownSpeedOf(model, ANIM_SPEED_ATTRIBUTE, Passerby.WalkAnimSpeed),
+				curves = curves,
+				curve = nil,
+				curveAt = 1,
+				gestures = gesturesOf(model),
+				gesture = nil,
+				phone = if phone and phone:IsA("BasePart") then phone else nil,
+				windows = windows,
 				wander = 0,
 				varied = false,
 				shout = spec.Shout == true,

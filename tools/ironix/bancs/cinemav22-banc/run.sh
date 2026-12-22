@@ -5,8 +5,9 @@
 #                « ADAPT L-912 » défaits ; rouge pour toute autre différence (auto-contrôle par valeurs changées) ;
 #   on           tests.luau sur le faux Roblox d'a53 : interrupteur du DEV allumé, trois films (Commun, Or, Grosse) joués
 #                jusqu'au bout avec un vrai résultat de serveur, réussites du crochetage sous la LUCK, rien ne reste ;
-#   off          copie de src, UnboxCinemaV22Dev = false : éteint dans le DEV, l'ouverture d'aujourd'hui ;
-#   prod         fichier réel, jeu hors DEV : éteint.
+#   off          copie de src, UnboxCinemaV22 et …Dev = false : éteint dans le DEV, l'ouverture d'aujourd'hui ;
+#   prod         copie de src, UnboxCinemaV22 = false, jeu hors DEV : éteint ;
+#   prodon       fichier réel, jeu hors DEV : allumé (22/12 : partout depuis l'alignement PROD = DEV, Cantin 17/12, f0cd3ef2).
 # Rouge sur la base 1afcd321 (module absent).
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète
 set -u
@@ -49,11 +50,16 @@ line=$(printf '%s\n' "$out" | grep -E "vérification\(s\), [0-9]+ échec\(s\)$" 
 echo "  ${line:-banc cinemav22 comparaison : arrêté avant la fin : 0 vérification(s), 1 échec(s)}"
 add "${line:-x}"
 
-# 2. Fonctionnement : on (src tel quel, jeu DEV), off (copie, UnboxCinemaV22Dev = false, jeu DEV), prod (src tel quel).
-for pass in on off prod; do
+# 2. Fonctionnement : on (src tel quel, jeu DEV), off (copie, les deux à false, jeu DEV), prod (copie, UnboxCinemaV22 = false,
+# hors DEV), prodon (src tel quel, hors DEV).
+for pass in on off prod prodon; do
 	COPY="$TMP/src-$pass"
 	rm -rf "$COPY"; cp -r "$ROOT/src" "$COPY"
 	F="$COPY/shared/Config/Features.luau"
+	if [ "$pass" = "off" ] || [ "$pass" = "prod" ]; then
+		perl -pi -e 's/^(\t)UnboxCinemaV22 = true,/${1}UnboxCinemaV22 = false,/' "$F"
+		if ! grep -q "^	UnboxCinemaV22 = false," "$F"; then echo "  $pass : UnboxCinemaV22 introuvable : 0 vérification(s), 1 échec(s)"; failed=$((failed + 1)); continue; fi
+	fi
 	if [ "$pass" = "off" ]; then
 		perl -pi -e 's/^(\t)UnboxCinemaV22Dev = true,/${1}UnboxCinemaV22Dev = false,/' "$F"
 		if ! grep -q "^	UnboxCinemaV22Dev = false," "$F"; then echo "  off : UnboxCinemaV22Dev introuvable : 0 vérification(s), 1 échec(s)"; failed=$((failed + 1)); continue; fi
@@ -68,7 +74,7 @@ for pass in on off prod; do
 			tr -d '\r' < "$COPY/$f"
 			printf '\n]==========]\n'
 		done
-		if [ "$pass" != "prod" ]; then
+		if [ "$pass" != "prod" ] && [ "$pass" != "prodon" ]; then
 			# Jeu DEV (Config/ProductIds.IsDev) : le reste du module tel quel.
 			echo 'SOURCES["shared/Config/ProductIds.luau"] = "return { IsDev = true, IsTest = false, PurchasesDisabled = true }"'
 		fi

@@ -31,7 +31,7 @@
 --                  boutique), sinon « OPEN » (porte cassée, fenêtre de vol ouverte ; vague 33 : sans
 --                  chrono, le voleur a tout son temps), sinon « LOCKED 23s » (verrou du propriétaire, L-163).
 --                  Cantin 21/12 : « NEW PLAYER · CAN'T BE ROBBED YET » d'abord (débutant protégé, attribut
---                  NewPlayerShield) ; Features.RobBanDistinct : le verrou, puis « You can't rob this shop: 0:23 ».
+--                  NewPlayerShield), puis « SHIELDED 23h 59m » (bouclier de base, L-981) ; Features.RobBanDistinct : le verrou, puis « You can't rob this shop: 0:23 ».
 --     Copie du billboard BB_ShopInfo de Clément (ReplicatedStorage/Assets/UI, mêmes 4 éléments, livré
 --     le 2026-11-15, L-169 Q6 ; tailles et SizeOffset gardés tels quels) dès qu'il existe, sinon un
 --     panneau V0 gris. Status peut être une pastille (cadre + texte) : le cadre est caché ou montré.
@@ -217,6 +217,7 @@ end
 local FeaturesCfg: any = optionalModule(Config, "Features") or {}
 local ProductIdsCfg: any = optionalModule(Config, "ProductIds") or {}
 local SafeZoneApi: any = optionalModule(Shared, "SafeZone")
+local BaseShield: any = optionalModule(Config, "BaseShield") -- L-981
 local SAFE_ZONE_PANELS: boolean = SafeZoneApi ~= nil
 	and (FeaturesCfg.ShopInfoSafeZone == true or (FeaturesCfg.ShopInfoSafeZoneDev == true and ProductIdsCfg.IsDev == true))
 
@@ -586,6 +587,11 @@ end
 local function statusOf(plot: Model): string?
 	if plot:GetAttribute(NEW_PLAYER_ATTRIBUTE) == true then
 		return STATUS.NewPlayer
+	end
+	-- L-981 : bouclier de base ; attribut posé seulement interrupteur allumé (BaseShieldService).
+	local shieldLeft = if BaseShield then BaseShield.Left(plot, Workspace:GetServerTimeNow()) else 0
+	if shieldLeft > 0 then
+		return string.format(BaseShield.PanelText, BaseShield.FormatTime(shieldLeft))
 	end
 	local distinct = banDistinct()
 	local left = cooldownLeft(plot)
