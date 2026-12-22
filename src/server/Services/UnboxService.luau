@@ -1412,7 +1412,7 @@ local function stowItem(player: Player, data: Data, payload: any)
 	end
 	-- Cantin 22/12 (Features.RarityDiscoverySpeed) : première rareté rapportée de cette zone, Speed versée dans la même exécution que
 	-- l'objet ; avant l'Index, qui sert de point de départ à un profil d'avant la règle. Seulement pour celui qui a pris l'objet sur
-	-- le rayon : un joueur avancé ne peut pas la donner en lâchant un objet devant un débutant.
+	-- le rayon et l'a seul porté : un joueur avancé ne peut pas la donner à un débutant en l'aidant.
 	local storeZone = if payload.TakenBy == player.UserId then storeZoneOf(payload) else nil
 	if storeZone ~= nil then
 		callIndex("PayRarityFind", player, def.Id, storeZone)

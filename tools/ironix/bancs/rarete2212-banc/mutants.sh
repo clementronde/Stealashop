@@ -24,6 +24,10 @@ porteur on
 absent on
 note prise
 ramasseur prise
+relais prise
+exclusif on
+horstirage on
+chaud on
 L
 echo "banc rarete2212 (mutants) : $c vérification(s), $f échec(s)"
 exit $((f > 0))

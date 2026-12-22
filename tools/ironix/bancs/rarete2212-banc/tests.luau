@@ -21,6 +21,7 @@ return S
 ]==]
 moduleScript(SERVICES, "StoreHeistService", "stub/StoreHeistService")
 advance(1000)
+moduleScript(SERVICES, "KeepPurchases", "stub/KeepPurchases") -- extrait du vrai AdminService (run.sh)
 startServer()
 local Stats = serverModule("StatsService")
 local Unbox = serverModule("UnboxService")
@@ -210,5 +211,112 @@ check(#bonuses(lea) == 0 and next(finds(lea) or {}) == nil, "ni message ni coupl
 check(dataOf(lea).BestHeistZone == 6, `record de zone : le porteur, comme avant (lu {dataOf(lea).BestHeistZone})`)
 gain(lea, "Z6", "Z6_LingotGeant", "Rare", 6000000000, "son propre vol en zone 6, ensuite")
 gain(lea, "Z2", "Z2_Boussole", "Common", 15000, "son propre Commun de la zone 2, ensuite")
+
+goodbye(lea)
+if ON then
+	leave(hal) -- des sections 8 et 9 : la place pour la suite
+	for _, p in Players:GetPlayers() do
+		leave(p)
+	end
+	advance(1)
+end
+
+section("11 objet exclusif de la caisse Robux : aucun couple pris")
+local DISCO = "Exclusive_DiscoBall"
+local function owner()
+	local data = fresh()
+	addItem(data, "disco", DISCO, nil, 5, 500)
+	addItem(data, "juke", "Exclusive_NeonJukebox", nil, 5, 500)
+	return data
+end
+local moe = newcomer("Moe", 813, owner())
+check(dataOf(moe).Index[DISCO] ~= nil, "le Disco Ball possédé entre dans l'Index au chargement")
+gain(moe, "Z4", "Z4_GuitareNeon", "Epic", 3000000, "profil sans RarityFinds avec un Disco Ball : premier Épique de la zone 4")
+gain(moe, "Z6", "Secret_ToilettesEnOr", "Secret", 6000000000, "et premier Secret de la zone 6, malgré le Neon Jukebox")
+-- RESET : profil neuf, achats gardés par le vrai AdminService.keepPurchases (run.sh en extrait le texte).
+local reset = serverModule("DataService").NewData()
+reset.Tutorial = { Step = 13, Done = true }
+serverModule("KeepPurchases")(dataOf(moe), reset)
+leave(moe)
+advance(1)
+SAVED.Player_813 = nil -- le faux ProfileStore garde le dernier profil : remplacé par le neuf
+local moe2 = newcomer("Moe", 813, reset)
+check(countKeys(dataOf(moe2).Items) == 2 and dataOf(moe2).Items.disco ~= nil, `après RESET : ses deux objets exclusifs, rien d'autre (lu {countKeys(dataOf(moe2).Items)})`)
+gain(moe2, "Z4", "Z4_GuitareNeon", "Epic", 3000000, "après RESET : premier Épique de la zone 4")
+goodbye(moe2)
+
+section("12 vrai achat de l'Exclusive Crate")
+local nia = newcomer("Nia", 814)
+local function crate()
+	local pack = sharedModule("Config/Monetization").Crate.Packs[1]
+	local entry = receipt(nia, pack.Id, "RD-1")
+	for _ = 1, 100 do
+		if entry.done then
+			break
+		end
+		advance(0.1)
+	end
+	return tostring(if type(entry.decision) == "string" then entry.decision else entry.decision and entry.decision.Name)
+end
+local decision = crate()
+local bought = nil
+for _, entry in dataOf(nia).Items do
+	bought = entry.Id
+end
+check(decision == "PurchaseGranted" and bought ~= nil and string.sub(bought, 1, 10) == "Exclusive_", `reçu accordé, objet exclusif reçu (lu {decision}, {bought})`)
+check(speed(nia) == 0 and #bonuses(nia) == 0 and next(finds(nia) or {}) == nil, "ni Speed, ni message, ni couple")
+leave(nia)
+advance(1)
+local bill = SAVED.Player_814
+bill.RarityFinds = nil -- acheté avant la règle : couples refaits depuis l'Index au retour
+nia = newcomer("Nia", 814, bill)
+check(dataOf(nia).Index[bought] ~= nil and next(finds(nia) or {}) == nil, "au retour : dans l'Index, aucun couple pris")
+gain(nia, "Z4", "Z4_MontreDiamant", "Epic", 3000000, "premier Épique de la zone 4")
+goodbye(nia)
+
+section("13 objets hors tirage reçus en cadeau (Hoverboard, Galaxy Projector)")
+local gifted = fresh()
+gifted.Index = { Z3_Hoverboard = 5, Z3_ProjecteurGalaxie = 6 }
+local oz = newcomer("Oz", 815, gifted)
+gain(oz, "Z2", "Z2_CoffreAuTresor", "Rare", 15000, "Rare de la zone 2, encore à gagner")
+gain(oz, "Z3", "Z3_SushiNinja", "Rare", 300000, "Rare de la zone 3, encore à gagner")
+goodbye(oz)
+
+section("14 serveur neuf, ancien, puis neuf")
+local quin = newcomer("Quin", 817)
+gain(quin, "Z1", "Z1_ChocolatDeDubai", "Common", 150, "neuf : premier Commun")
+leave(quin)
+advance(1)
+local realOn = Live.On
+Live.On = function(name) return name ~= "RarityDiscoverySpeed" and realOn(name) end -- l'ancien code ne lit ni n'écrit RarityFinds
+quin = newcomer("Quin", 817, SAVED.Player_817)
+gain(quin, "Z1", "Z1_BoissonSigma", "Common", 0, "ancien : Commun de la zone 1")
+gain(quin, "Z2", "Z2_ChapeauDePirate", "Common", 0, "ancien : premier Commun de la zone 2")
+leave(quin)
+advance(1)
+Live.On = realOn
+quin = newcomer("Quin", 817, SAVED.Player_817)
+gain(quin, "Z1", "Z1_Canette67", "Common", 0, "neuf : jamais payé deux fois")
+gain(quin, "Z2", "Z2_Boussole", "Common", 15000, "neuf : la prime de la zone 2, une fois")
+gain(quin, "Z2", "Z2_ChapeauDePirate", "Common", 0, "neuf : et pas deux")
+
+section("15 coupé à chaud par un admin (Config/LiveFeatures.Hot)")
+local NAME = "RarityDiscoverySpeed"
+local env = {
+	side = "server", settings = sharedModule("Config/LiveFeatures"), isDev = function() return true end, clock = now,
+	wait = function() end, spawn = function() end, delay = function() end, print = function() end, warn = function() end,
+}
+local live = Live.new({ [NAME] = ON, [NAME .. "Dev"] = ON }, env)
+live.SetAdminRule(function() return true end)
+Live.On = function(name) return if name == NAME then live.On(name) else realOn(name) end
+local okX, whyX = live.SetAdmin(quin, NAME, false)
+local okDev, whyDev = live.SetAdmin(quin, NAME .. "Dev", false)
+check(okX and okDev, `« /feature {NAME} off » accepté sur ce serveur ({whyX} {whyDev})`)
+gain(quin, "Z3", "Z3_ChatQuiTourne", "Common", 0, "coupé en cours de séance : premier Commun de la zone 3")
+if ON then
+	live.SetAdmin(quin, NAME, nil)
+	gain(quin, "Z3", "Z3_CasqueOreillesDeChat", "Common", 300000, "rendu : payé au suivant")
+end
+Live.On = realOn
 
 summary(`banc rarete2212 ({RD_PASS})`)

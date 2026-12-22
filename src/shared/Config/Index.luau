@@ -48,7 +48,8 @@
 --   Index.FindZone(item, storeZone) -> number            zone du couple : celle de l'objet, au plus celle du magasin
 --                                                        (colis « zone suivante », Secret sans zone : celle du magasin)
 --   Index.FindKey(zone, rarity) -> string                clé du profil (RarityFinds), « 3:Rare »
---   Index.FindsFromIndex(discovered) -> { [clé]: true }  couples d'un Index d'avant la règle (un Secret : dans chaque zone)
+--   Index.FindsFromIndex(discovered) -> { [clé]: true }  couples d'un Index d'avant la règle (un Secret : dans chaque zone ;
+--                                                        ni objet de la caisse Robux, ni objet hors tirage, donné en cadeau)
 -- discovered : table [ItemId] = valeur vraie (dans le profil : os.time() de la découverte).
 -- Index complet (les 83) : l'aura « Collectionneur » du doc 3.4 est abandonnée (Clément, 2026-11-10,
 -- L-083 point 7) ; ce sont les zones complètes qui récompensent (un objet chacune, L-192).
@@ -387,7 +388,7 @@ function Index.FindsFromIndex(discovered: Discovered): { [string]: boolean }
 	local finds: { [string]: boolean } = {}
 	for id in discovered do
 		local item = Items.ById[id]
-		if item ~= nil then
+		if item ~= nil and not item.Exclusive and not item.OutOfDraw then
 			for zone in Index.RarityFinds.Speed do
 				if item.Zone == nil or item.Zone == zone then
 					finds[Index.FindKey(zone, item.Rarity)] = true

@@ -227,6 +227,8 @@ local LiveFeatures = {
 		LockShopServerRangeDev = true,
 		ServerOffersHidden = true, -- L-984 (22/12) : Monetization.ServerOfferHidden, à chaque carte et clic (client), à chaque demande d'achat (serveur)
 		ServerOffersHiddenDev = true,
+		RarityDiscoverySpeed = true, -- Cantin 22/12 : IndexService.rarityFindsOn, à chaque rangement et chargement de profil (serveur seul)
+		RarityDiscoverySpeedDev = true,
 	} ::{ [string]: boolean },
 	-- Interrupteurs réglés par le fichier Config/Features seulement : leur clé ConfigService est ignorée (une ligne dans la
 	-- console), parce qu'ils doivent changer dans la même publication que la place.

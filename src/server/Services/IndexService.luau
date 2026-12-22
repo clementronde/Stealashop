@@ -47,7 +47,7 @@
 --   chargement puis à chaque effet nouveau. Aucune récompense (V0), noté même à Features.Index = false.
 -- Première rareté rapportée d'une zone (Cantin 22/12, L-995 point 4 ; Features.RarityDiscoverySpeed / …Dev, lu à chaque fois) :
 --   PayRarityFind, appelé par UnboxService quand un objet pris sur le rayon d'un magasin de la map est rangé par celui qui l'a
---   pris (payload.TakenBy), et par lui seul (objet ramassé par un autre, cadeau, admin, vol entre joueurs, camion, fourgon,
+--   pris (payload.TakenBy), et par lui seul (objet porté par un autre, cadeau, admin, vol entre joueurs, camion, fourgon,
 --   pluie, caisse Robux : ni prime, ni couple pris). Profil :
 --   RarityFinds[« zone:rareté »] = true, une fois à vie ; absent au chargement (ou au premier rangement après l'allumage) : rempli
 --   depuis l'Index, sans rien verser. Illisible : rien n'est versé. Coupé : ni lu ni écrit.

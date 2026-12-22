@@ -66,8 +66,11 @@ for PASS in ${PASSES:-on dev off prise}; do
 			porteur) f=server/Services/UnboxService.luau; a='if payload.TakenBy == player.UserId then'; b='if true then' ;;
 			absent) f=server/Services/UnboxService.luau; a='if payload.TakenBy == player.UserId then'; b='if payload.TakenBy == nil or payload.TakenBy == player.UserId then' ;;
 			note) f=server/Services/StoreHeistService.luau; a='TakenBy = player.UserId,'; b='' ;;
-			ramasseur) f=server/Services/CarryService.luau; a='	if not CarryService.StartCarry(player, drop.payload) then'; b='	(drop.payload :: any).TakenBy = player.UserId
-	if not CarryService.StartCarry(player, drop.payload) then' ;;
+			ramasseur) f=server/Services/CarryService.luau; a='payload.TakenBy = nil -- Cantin'; b='payload.TakenBy = player.UserId -- Cantin' ;;
+			relais) f=server/Services/CarryService.luau; a='payload.TakenBy = nil -- Cantin'; b='-- Cantin' ;;
+			exclusif) f=shared/Config/Index.luau; a='not item.Exclusive and '; b='' ;;
+			horstirage) f=shared/Config/Index.luau; a=' and not item.OutOfDraw then'; b=' then' ;;
+			chaud) f=shared/Config/LiveFeatures.luau; a='RarityDiscoverySpeed = true, --'; b='-- ' ;;
 			*) rate "mutation inconnue $MUTATION" ;;
 		esac
 		A="$a" R="$b" perl -0pi -e 's/\r//g; my $n = () = /\Q$ENV{A}\E/g; die "motif trouvé $n fois\n" unless $n == 1; s/\Q$ENV{A}\E/$ENV{R}/' "$T/repo/src/$f" || rate "mutation $MUTATION non appliquée"
@@ -77,7 +80,10 @@ for PASS in ${PASSES:-on dev off prise}; do
 	else
 	# Le harnais de stowsave (passe on : sauvegarde immédiate), avec nos essais.
 	cp "$ROOT/tools/ironix/bancs/stowsave-banc/run.sh" "$T/banc/run.sh"
-	{ printf 'RD_PASS = "%s"\n' "$PASS"; tr -d '\r' < "$H/tests.luau"; } > "$T/banc/tests.luau"
+	# Vrai keepPurchases d'AdminService (RESET), sorti tel quel : de PURCHASE_FIELDS à la fin de la fonction.
+	keep=$(tr -d '\r' < "$T/repo/src/server/Services/AdminService.luau" | awk '/^local PURCHASE_FIELDS/ { p = 1 } p { print } p && /^local function keepPurchases/ { f = 1 } f && /^end$/ { exit }')
+	[ "$(printf '%s\n' "$keep" | tail -1)" = end ] || rate "keepPurchases introuvable dans AdminService"
+	{ printf 'RD_PASS = "%s"\nSOURCES["stub/KeepPurchases"] = [==[\nlocal C = game:GetService("ReplicatedStorage").Shared.Config\nlocal Monetization, Items = require(C.Monetization), require(C.Items)\n%s\nreturn keepPurchases\n]==]\n' "$PASS" "$keep"; tr -d '\r' < "$H/tests.luau"; } > "$T/banc/tests.luau"
 	out=$(STOWSAVE_PASSES=on bash "$T/banc/run.sh" "$T/repo" 2>&1)
 	fi
 	line=$(printf '%s\n' "$out" | grep -oE "[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
