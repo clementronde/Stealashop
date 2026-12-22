@@ -5,7 +5,7 @@
 ## En bref
 
 - **Oui, on peut descendre à 8 sans toucher aux étapes du serveur.** Le serveur connaît 7 étapes jouées ; les consignes sont des textes calculés par-dessus. On fusionne des textes, on garde les flèches, les rectangles et la main de chaque geste.
-- **Je compte 17 consignes différentes aujourd'hui, pas 13**, plus 2 messages (cadeau et fin). Avec le second vol, le joueur voit 21 consignes à la suite. Je n'ai pas trouvé la liste de 13 dans le dépôt. Hypothèse : c'est la chronologie du test du 21/12, qui cite 13 textes et oublie TAKE THE ITEM, WAIT, GET $110 et BUY THE PLUNGER. À confirmer par Clément.
+- **Je compte 17 consignes différentes aujourd'hui, pas 13**, plus 2 messages (cadeau et fin). Avec le second vol, le joueur voit 21 consignes à la suite. Je n'ai pas trouvé la liste de 13 dans le dépôt. Hypothèse : c'est la chronologie du test du 21/12, dont le tableau cite 12 consignes et TUTORIAL COMPLETE!, sans TAKE THE ITEM, WAIT, DISPLAY YOUR ITEM, GET $110 ni BUY THE PLUNGER. À confirmer par Clément.
 - **Après : 8 consignes différentes, 11 à la suite** (12 si le joueur doit reprendre de l'argent avant l'achat).
 - **Un seul retrait peut vraiment bloquer un joueur : JUMP TO GET OFF THE TREADMILL.** Sur le tapis, bouger ne fait rien, seul un saut fait descendre. Il faut garder ce texte en secours.
 - **Découvert en route** : l'écran du tuto du DEV n'a pas de ligne secondaire (`SubLabel`). Donc « THEN JUMP TO GET OFF » (demandé par Cantin le 18/12) et le montant « $3 / $110 » ne s'affichent jamais. Clément doit poser cet élément.
