@@ -10,7 +10,7 @@
 -- 0 = offre pas encore créée dans ce jeu : rien n'est vendu.
 -- a485 (25/11) : état au 25/11 : les Ids des offres prêtes sont posés dans les deux jeux depuis a444 (24/11, commit
 -- f1555856) : ×2 Cash, ×2/×4 Training, ×2 Speed, Auto Collect, Quick Lock (FastOpen), +4 Displays, Starter Pack, les 6 packs
--- d'argent et les 4 paliers d'Open Now. À 0 (pas créés, ne pas créer avant leur code) : VIP, Hydraulic Gloves, Revenge,
+-- d'argent et les 4 paliers d'Open Now. À 0 (pas créés, ne pas créer avant leur code) : VIP, Hydraulic Gloves,
 -- Instant Shutter, ×3 Luck, Server Luck ×2/×4/×8, caisse exclusive ×1/×3/×10, Sleeping Guards. Règle : un Id posé ne se
 -- supprime ni ne se réutilise jamais ; une offre retirée garde son Id, vente coupée sur le Creator Hub (Open Now 3 et 4).
 --
@@ -119,7 +119,12 @@ local Dev: { [string]: number } = {
 	OpenNow2 = 3735788288,
 	OpenNow3 = 3735788351, -- a485 : palier coupé, ne jamais réutiliser ni supprimer (reçus en attente encore livrés)
 	OpenNow4 = 3735788532, -- a485 : palier coupé, ne jamais réutiliser ni supprimer (reçus en attente encore livrés)
-	Revenge = 0,
+	Revenge = 0, -- entrée jamais créée (Config/Monetization, L-1002) : la copie se vend par les trois lignes suivantes
+	-- L-1002 (Features.Revenge ; Config/Monetization.Revenge) : copie d'un objet volé par un joueur, 19, 49 et 99 R$ ; pas encore
+	-- créés (au nom du groupe) : 0 = aucune offre. PROD dans Config/Monetization.
+	Revenge1 = 0,
+	Revenge2 = 0,
+	Revenge3 = 0,
 	InstantShutter = 0,
 	Luck3 = 3736587667,
 	-- a485 (L-351) : Shield30 retiré pour de bon (jamais créé) : plus de clé.

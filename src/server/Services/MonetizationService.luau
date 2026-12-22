@@ -189,7 +189,7 @@
 --   Gants hydrauliques outil exclusif, puissance = 1,5 × le meilleur outil acheté, jamais plus que l'Angle Grinder
 --                      (a485, L-351 question 4 : avant 2,5 × ; PowerFactor, PowerCap) : attend son modèle TOOL_ et sa
 --                      règle de puissance dans ToolService
---   Vengeance          téléport derrière le voleur pendant une poursuite : règle à écrire (PvP)
+--   (Vengeance         L-1002 : téléport remplacé par la copie d'un objet volé, RevengeService et Monetization.Revenge)
 --   Rideau instantané  rideau de sa boutique sans attendre la recharge : MAJ 2 (DefenseService)
 --   Chance ×3          raretés boostées 15 min : cotes affichées, et offre cachée si
 --                      PolicyService:GetPolicyInfoForPlayerAsync dit ArePaidRandomItemsRestricted
@@ -309,7 +309,8 @@ type CratePack = Monetization.CratePack
 -- L-467 partie 1 : levelTier = numéro du palier « +1 LEVEL » du tapis acheté (product : MonetizationService.LevelSkip.productOf).
 -- Cantin 17/12 : offline = le ×2 des gains hors ligne (product : MonetizationService.OfflineDouble.productOf).
 -- Cantin 18/12 (cadeaux) : gift = l'offre offerte par ce produit cadeau (product : gift.Product ; reçu : MonetizationService.Gift).
-type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer?, ad: boolean?, levelTier: number?, offline: boolean?, gift: Monetization.GiftOffer? }
+-- L-1002 : revenge = le palier de la copie d'un objet volé (product : revenge.Product ; don : MonetizationService.Revenge).
+type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer?, ad: boolean?, levelTier: number?, offline: boolean?, gift: Monetization.GiftOffer?, revenge: Monetization.RevengeOffer? }
 
 -- 22/12 (Trials) : Trial = essai gratuit ; Unsure = Roblox le dit possédé mais n'a pas dit s'il est acheté. count : l'achat,
 -- s'il est prouvé plus tard, compte au classement (fait ou commencé dans cette séance). nones : réponses « plus rien » de suite.
@@ -562,6 +563,13 @@ MonetizationService.Decisions = { passKept = false }
 -- receipt : traitement du reçu d'un produit cadeau, posé par GiftService.Init ; nil (service absent) : reçu laissé à Roblox.
 MonetizationService.Gift = {
 	receipt = nil :: ((player: Player, offer: Monetization.GiftOffer, productId: number, purchaseId: string, spent: number?) -> Enum.ProductPurchaseDecision)?,
+}
+-- L-1002 (Features.Revenge) : raison de ne pas livrer et don de la copie d'un objet volé, posés par RevengeService.Init ; nil
+-- (service absent) : reçu laissé à Roblox. Chemin idempotent commun (PurchaseId, PendingGrants).
+MonetizationService.Revenge = {
+	problem = nil :: ((player: Player, data: any, offer: Monetization.RevengeOffer) -> string?)?,
+	grant = nil :: ((player: Player, data: any, offer: Monetization.RevengeOffer) -> string)?,
+	refresh = nil :: any, -- (player) : inventaire remis à jour après un don (refreshInventory)
 }
 local luckKeep: any = { closed = false, store = nil, storeTried = false, warned = false }
 local luckClock: number? = nil -- os.clock() du dernier décompte ; nil file vide
@@ -1153,6 +1161,8 @@ local function refreshInventory(player: Player)
 		end
 	end
 end
+
+MonetizationService.Revenge.refresh = refreshInventory -- L-1002
 
 -- a294 (21/11, V0 de Cantin) : ouverture de la caisse (Crate.Reveal ; voir l'en-tête) ---------------------------
 
@@ -2766,6 +2776,10 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 	if sale.offline then
 		return MonetizationService.OfflineDouble.problem(player) -- Cantin 17/12 : ×2 des gains hors ligne
 	end
+	if sale.revenge ~= nil then -- L-1002 : copie d'un objet volé
+		local problem = MonetizationService.Revenge.problem
+		return if problem ~= nil then problem(player, data, sale.revenge) else "RevengeService absent"
+	end
 	if sale.levelTier ~= nil then
 		return MonetizationService.LevelSkip.problem(player) -- L-467 partie 1 : +1 LEVEL du tapis
 	end
@@ -3349,6 +3363,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 	local key = sale.product.Key
 	if sale.offline then
 		return MonetizationService.OfflineDouble.grant(player) -- Cantin 17/12 : ×2 des gains hors ligne
+	elseif sale.revenge ~= nil then
+		return (MonetizationService.Revenge.grant :: any)(player, data, sale.revenge) -- L-1002 : copie d'un objet volé
 	elseif sale.levelTier ~= nil then
 		return MonetizationService.LevelSkip.grant(player, sale) -- L-467 partie 1 : +1 LEVEL du tapis
 	elseif sale.ad then
@@ -4484,6 +4500,11 @@ local function buildSales(crateOnly: boolean?): (number, number)
 		-- compris (un cadeau payé est toujours livré ; l'interrupteur ne décide que des boutons et de la fenêtre d'achat).
 		for _, offer in Monetization.Gifts.Offers do
 			add(offer.Id, { product = offer.Product, tier = nil, gift = offer })
+		end
+		-- L-1002 : copie d'un objet volé, un produit par palier créé (Id ≠ 0), boutique allumée, interrupteur coupé compris (un
+		-- reçu payé est toujours livré ; l'interrupteur ne décide que de l'offre et de la fenêtre d'achat).
+		for _, offer in Monetization.Revenge.Offers do
+			add(offer.Id, { product = offer.Product, tier = nil, revenge = offer })
 		end
 	end
 	-- 15/12 (L-911, Features.TreadmillAd) : récompense de la pub du tapis, boutique coupée comprise, seulement si AdRewardService
