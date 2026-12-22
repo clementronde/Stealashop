@@ -665,6 +665,13 @@ function MonetizationService.Trials.on(state: State?, key: string): boolean
 	return trial ~= nil and trial[key] == true
 end
 
+-- En essai, et rien d'autre ne donne ce gamepass : un gamepass offert par un joueur (GiftedPasses, inconnu de Roblox) reste à lui.
+function MonetizationService.Trials.only(player: Player, key: string): boolean
+	local monetization = monetizationOf(DataService.Get(player))
+	local gifted = if monetization then (monetization :: any).GiftedPasses else nil
+	return MonetizationService.Trials.on(states[player], key) and not (type(gifted) == "table" and gifted[key] == true)
+end
+
 -- « Owned », « Trial », « None » ; nil : coupé ou pas de réponse après PassCheck.Attempts essais. Yield.
 function MonetizationService.Trials.read(player: Player, pass: Pass): string?
 	if not MonetizationService.Audit.on("PassTrials") then
@@ -3819,7 +3826,7 @@ end
 -- La clé du gamepass que le destinataire possède et qui rend `key` inutile (lui-même ou un palier plus haut), ou nil.
 function MonetizationService.Gift.coveredBy(player: Player, key: string): string?
 	return Monetization.GiftCoveredBy(key, function(other: string): boolean
-		return hasPass(player, other) and not MonetizationService.Trials.on(states[player], other) -- 22/12 : un essai n'empêche pas un cadeau
+		return hasPass(player, other) and not MonetizationService.Trials.only(player, other) -- 22/12 : un essai n'empêche pas un cadeau
 	end)
 end
 
@@ -4181,7 +4188,7 @@ function MonetizationService.Trials.cash(player: Player): number
 	end
 	return Monetization.CashMultiplier(owns)
 		/ Monetization.CashMultiplier(function(key: string): boolean
-			return owns(key) and not MonetizationService.Trials.on(state, key)
+			return owns(key) and not MonetizationService.Trials.only(player, key)
 		end)
 end
 

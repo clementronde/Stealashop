@@ -205,6 +205,16 @@ if SCENARIO == "essai" or SCENARIO == "off" then
 		local r2 = join("Panne", nil, 5003)
 		advance(5)
 		check(r2:GetAttribute("PassDoubleSpeed") == nil, "revenu après l'essai : plus d'effet")
+		section("gamepass offert par un joueur, essai chez Roblox en plus")
+		TRIAL[5005] = { [CASH.Id] = true }
+		local gifted = profile(true)
+		gifted.Monetization.GiftedPasses = { DoubleCash = true }
+		local g = join("Cadeau", gifted, 5005)
+		advance(5)
+		check(MonetizationService.Gift.coveredBy(g, "DoubleCash") == "DoubleCash" and MonetizationService.GetTemporaryIncomeMultiplier(g) == 1, "il reste à lui : pas de 2e cadeau, rien de temporaire")
+		TRIAL[5005] = nil
+		advance(62)
+		check(MonetizationService.GetIncomeMultiplier(g) == 2, "essai fini : son cadeau reste")
 		section("Roblox ne répond pas")
 		MARKET.owns[5004] = { [SPEED.Id] = true }
 		OWNERSHIP_FAILS = 99
