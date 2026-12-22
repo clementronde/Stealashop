@@ -1,9 +1,9 @@
-# Vitre des présentoirs (lot `vitre-presentoir`, 22/12)
+# Vitre des présentoirs (lot `vitre-presentoir`, 22/12, branchée le 23/12)
 
-Statut : `Codé` · `Vérifié auto` (hors Studio) · pas joué · coupé partout (`DisplayGlass = false`, `DisplayGlassDev = false`).
+Statut : `Codé` · `Vérifié auto` (hors Studio) · pas joué · **branché** sur `integration-2212` (`49911627`) · coupé partout (`DisplayGlass = false`, `DisplayGlassDev = false`).
 Aucune valeur existante n'est changée.
 
-## Ce que le joueur verra (une fois allumé et les lignes posées)
+## Ce que le joueur verra (une fois allumé)
 
 - Dans Upgrades, onglet Defense, une ligne « Display Glass », 5 niveaux. Ses objets exposés qui rapportent le plus sont sous une
   bulle de verre. Elle suit les objets : un meilleur objet posé prend la vitre.
@@ -12,6 +12,7 @@ Aucune valeur existante n'est changée.
   puis il prend l'objet comme avant.
 - Propriétaire : rien ne le gêne. Les pièces n'ont ni collision, ni rayon, ni contact, et rien n'est à frapper hors d'un vol.
 - Boutique du bot, tuto, débutant protégé, joueur sans l'amélioration : rien ne change.
+- Bouclier de base, verrou, tuto, débutant protégé, interdiction : leur refus passe avant celui de la vitre, et la vitre ne se frappe pas non plus.
 
 ## V0 à valider (toutes dans `src/shared/Config/DisplayGlass.luau`, sauf les prix)
 
@@ -31,8 +32,26 @@ Aucune valeur existante n'est changée.
   si l'objet revient.
 - **Pendant un vol**, les places sont figées : objet retiré, la vitre se range ; objet échangé, la même vitre avec ses coups
   restants ; objet posé ailleurs, pas protégé.
-- **Prix** : ceux de Reinforced Door, adoucis pareil, comme Door Breaker. Pas passés au simulateur : à voir avec Cantin.
+- **Prix** : voir le calcul ci-dessous. Pas passés au simulateur.
 - Bulle : objet × 1,12 + 0,4 stud de chaque côté, + 1,8 de haut (flottement et saut), 3 studs au moins.
+
+### Calcul des prix (vrai `Config`, table active du 23/12, prix du début compris)
+
+Point de départ : les prix de Reinforced Door, `1 K / 15 K / 7,7 M / 6,1 B / 9 T`. L'onglet Upgrades divise déjà le niveau 2 par 4 et le
+niveau 3 par 2 pour cette famille, avec un arrondi à 2 chiffres. La vitre passe par le même calcul :
+
+- niveau 1 : 1 K ; niveau 2 : 15 K ÷ 4 = 3,75 K, arrondi à 3,8 K ; niveau 3 : 7,7 M ÷ 2 = 3,85 M, arrondi à 3,9 M ; niveaux 4 et 5 tels quels.
+
+| Amélioration | 1 | 2 | 3 | 4 | 5 |
+| --- | --- | --- | --- | --- | --- |
+| **Display Glass** | 1 K | 3,8 K | 3,9 M | 6,1 B | 9 T |
+| Reinforced Door | 1 K | 3,8 K | 3,9 M | 6,1 B | 9 T |
+| Door Breaker | 1 K | 3,8 K | 3,9 M | 6,1 B | 9 T |
+| Door Repair | 1,5 K | 15 K | 5,5 M | 6,1 B | 5 T |
+| Lock | 3,5 K | 1,8 M | 6,1 B | 9 T | |
+
+Ils suivront Reinforced Door si ses prix changent. `Economy.BeforeEarly` ne sert pas ici : aucun niveau n'est déduit d'un autre (elle
+corrige Offline Time, dont le niveau 4 montait quand le niveau 1 baissait).
 
 ## Durée d'un vol
 
@@ -52,32 +71,27 @@ Calcul à 5 coups par seconde. **Hypothèse** : 1 s de course à l'aller et 1 s 
 de la porte refaite. En revanche, un voleur qui prend 1 objet sans vitre ne perd rien : la vitre protège les meilleurs, pas tout.
 La durée de la vitre au niveau 2 (0,40 s pour 3 coups) est relevée par le banc.
 
-## Lignes à poser par le chef
+## Ce qui est posé
 
-Toutes dans `tools/ironix/bancs/vitrepresentoir-banc/pose.patch` (8 fichiers, +83 −4), à appliquer telles quelles depuis la racine :
+L'ancien `pose.patch` est appliqué, puis retiré du dépôt. **Aucune ligne ne reste à poser.** Seul conflit : dans `PvPService`, `CanRobInside`
+arrivait au même endroit que `breakerSteals` du bouclier ; les deux sont gardées.
 
-```
-git apply --3way tools/ironix/bancs/vitrepresentoir-banc/pose.patch
-```
+| Fichier | Ce qui est ajouté |
+| --- | --- |
+| `PvPService` | accroche `StealBlocked` (« rien » par défaut), lue à la dernière ligne de `stealRefusal`, donc après bouclier, verrou et protections ; `CanRobInside` = `shopRefusal` sans raison |
+| `Config/SkillTree` | compétence `DisplayGlass`, créée seulement interrupteur allumé |
+| `SkillTreeService` | un niveau déjà acheté est gardé quand l'interrupteur est coupé (sans cela, il serait effacé au chargement) |
+| `PvPController` | pas d'invite sous vitre |
+| `HitController` | on ne vise pas sa propre vitre |
+| `TruckController` | pas de son de camion sur la vitre |
+| `Contract/Models` | modèle `WIN_Plot_DisplayGlass`, facultatif |
 
-| Fichier (lot) | Endroit | Ce qui est ajouté |
-| --- | --- | --- |
-| `PvPService` (bouclier) | après `KeepsInside` | accroche `StealBlocked`, « rien » par défaut |
-| `PvPService` | après `shopRefusal` | `CanRobInside(player, plot, quiet?)` = `shopRefusal` sans raison |
-| `PvPService` | fin de `stealRefusal` | `return PvPService.StealBlocked(player, plot, slot)` |
-| `Config/SkillTree` (ameliorations) | `SkillId`, après le bloc Door Breaker, `categories`, liste adoucie | compétence `DisplayGlass` sous l'interrupteur |
-| `SkillTreeService` | `sanitize` | niveau acheté gardé quand l'interrupteur est coupé |
-| `PvPController` (bouclier) | `refreshItem`, `watchItem` | pas d'invite sous vitre (attribut `UnderGlass`) |
-| `HitController` | boucle `HitTarget` de `findTarget` | on ne vise pas sa propre vitre |
-| `TruckController` | `otherTargetFor` | pas de son de camion sur la vitre |
-| `Contract/Models` | après `PlotLockGate` | `WIN_Plot_DisplayGlass`, facultatif |
-| `FallbackSignal` | avant `BoxTrail` | repli `DisplayGlass`, dit seulement en jeu |
+Relu avec ce qui a changé depuis :
 
-- **Ne jamais allumer l'interrupteur sans la ligne de `SkillTreeService`** : un serveur coupé effacerait l'amélioration achetée
-  (mutant `profil`).
-- Sans les lignes de `PvPService`, le service l'écrit une fois dans la sortie et ne pose aucune vitre (passe `sanslignes`).
-- Inscrire le banc (fichier hors dépôt, pas fait) : ajouter en fin de `BANCS=(` de `run-all-bancs.finale.sh`
-  `"vitrepresentoir:$REPO/tools/ironix/bancs/vitrepresentoir-banc/run.sh:$REPO"`.
+- **bouclier** : `shopRefusal` refuse avant tout ; `sealedStep` ferme la boutique, donc les vitres reviennent neuves. Un voleur
+  lui-même sous bouclier peut casser une vitre sans le perdre : son avertissement arrive à la prise, comme prévu par ce lot ;
+- **objet convoité** : `Coveted.Mark` ne change que l'objet, la vitre l'entoure pareil ; `deposit` n'est pas concerné ;
+- **coupée** : la vitre n'écrit jamais dans un profil, et le service ne branche rien.
 
 ## Ce qui manque chez Clément : `WIN_Plot_DisplayGlass`
 
@@ -95,7 +109,7 @@ Sans lui, le code pose une bulle bleutée simple. Un seul modèle, dans `Replica
   transparents placés derrière, donc les halos de rareté.
 - MeshPart ou Part, jamais de SpecialMesh à fichier (il ne suit pas l'étirement). Aucun script. 1 500 triangles au plus hors éclats
   (proposition : jusqu'à 8 vitres par boutique, 48 au total), 600 pour les éclats.
-- Une icône pour la ligne d'Upgrades (`Icon` de la compétence, vide aujourd'hui).
+- Une icône pour la ligne d'Upgrades (`Icon` de la compétence). Sans elle, la ligne garde le cadenas du gabarit.
 
 ## Comment c'est fait
 
@@ -108,19 +122,22 @@ Sans lui, le code pose une bulle bleutée simple. Un seul modèle, dans `Replica
 
 ## Preuves
 
-- Banc neuf `vitrepresentoir` : **103 vérifications, 0 échec**, sur les vrais `DisplayGlassService`, `PvPService`, `WindowService`,
-  `DisplayService`, `SkillTreeService`, `CarryService`, `PvPController` et `DisplayGlassController`. `ToolService` est un bouchon.
-  - `on` (53) : coup, casse, prise refusée avant et permise après, porteur, propriétaire et passant dehors sans effet, objet retiré, échangé
-    ou rendu, réapparition, tuto, niveau 0, départ du joueur ;
-  - `modele` (27) : modèle à la forme de la fiche, étiré à un objet de 4 × 6 × 2 studs, fissures, éclats, socle ;
-  - `off` (8) : lignes posées, interrupteur coupé, le vol d'avant et l'achat gardé ; `sanslignes` (8) : service inerte ;
-  - 7 mutants sur 7 attrapés (puissance comptée, prise permise, droit de frapper, vitre neuve à chaque objet, pas de réapparition,
-    mauvais objets, achat effacé).
-- Sur un arbre avec `pose.patch`, interrupteur coupé : `vitrepresentoir` 95 / 0, `pvp2112` 176 / 0, `vitreferme` 62 / 0. `l801` a 3
-  échecs, les mêmes sur la base sans mes changements (durées du verrou). Lancés directement, pas par le lanceur.
-- Types : 28 / 1 sans les lignes, 28 / 1 avec, soit la référence.
-- Pas vérifié : la porte recassée sans que la boutique se soit fermée (voleur resté dedans), la visée réelle du client
-  (`HitController`, `TruckController` : types seulement), le ContractChecker dans Studio, le coût sur téléphone.
+Lancées par `bancs.sh`, 2 à la fois, sur `e03b771b` ; `lotl1612`, `vitrepresentoir`, `pvp2112` et `vitreferme` relancés sur `0d9572c9`,
+qui ne retire qu'une ligne de `FallbackSignal`.
+
+- `vitrepresentoir` : **129 vérifications, 0 échec**, sur les vrais services de vol et contrôleurs (`ToolService`, temps de jeu et tuto sont des
+  bouchons) :
+  - `on` (58) : coup, casse, prise refusée avant et permise après, puissance 1 ou 200 000, porteur, propriétaire, joueur dehors, bouclier, débutant et
+    tuto d'abord, objet retiré, échangé ou rendu, réapparition, départ du joueur ;
+  - `modele` (27) : modèle à la forme de la fiche ; `dedans` (17) : porte refaite avec le voleur dedans, recassée, puis verrouillée ;
+  - `off` (9) : le vol d'avant, rien en vente, achat gardé ; `sanslignes` (9) : service inerte ;
+  - 9 mutants sur 9 attrapés, dont la vitre qui parlerait avant le bouclier et la porte recassée sans vitres neuves.
+- Voisins verts, interrupteur coupé : `pvp2112` 176, `vitreferme` 62, `bouclierbase` 284, `bouclierachat` 148, `convoite` 258, `correctifsvol` 134,
+  `defenses` 76, `verroupiege` 153, `trouexpulsion` 54, `a436` (contrat) 30, `l801` 87, et `lockfor`, `doorbreaker`, `l801b`, `lotl1612`, `refusedhit`,
+  `revenge2212`, `topitems2212`, `ancienprofil`, `vitrecoups`, `l605`.
+- **Deux rouges, les mêmes sur la base `49911627`** : `a85` (texte de Lock) et `arbrev2` (prix d'Offline Time). Pas de moi, pas touchés.
+- Types : 28 / 1 avant, 28 / 1 après, aucune différence.
+- Pas vérifié : la visée réelle du client (`HitController`, `TruckController` : types seulement), le ContractChecker dans Studio, le coût sur téléphone.
 
 ## Risque pour le joueur et ce que seul un humain peut juger
 
@@ -129,9 +146,3 @@ Sans lui, le code pose une bulle bleutée simple. Un seul modèle, dans `Replica
 - À juger en jouant : comprend-on qu'il faut frapper la vitre ? voit-on assez l'objet et son halo à travers ? la frappe vise-t-elle bien la vitre
   voulue quand deux présentoirs se touchent (la plus proche devant soi est choisie) ?
 - Défaut connu : le chiffre de dégâts affiché sur la vitre est celui de l'arme, alors qu'un coup compte 1.
-
-## À signaler
-
-- Le dossier temporaire commun est partagé avec d'autres agents. À 20 h 20, j'ai vidé `scratchpad/tc` en le croyant à moi : un
-  autre agent y lançait son typecheck. S'il a rendu « 0 erreur » ou « Unknown require » vers cette heure, il faut le relancer.
-  J'ai aussi écrit `scratchpad/ed.py`, qui a pu remplacer celui d'un autre. Rien du dépôt n'est touché.
