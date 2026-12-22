@@ -141,6 +141,6 @@ L'explication du vol entre joueurs, de la batte et du verrou (L-971) reste à pa
 
 ## À décider
 
-1. **Cantin** : la proposition absorbe deux textes qu'il a demandés le 18/12, TAP YOUR ITEM BELOW et JUMP TO GET OFF. Recommandation : d'accord, à condition que la main soit tout de suite sur la case et que le texte du saut revienne en secours.
+1. **Décidé par Cantin le 22/12 : « Oui, fusionne »** (TAP YOUR ITEM BELOW et JUMP TO GET OFF, ses textes du 18/12), avec la main tout de suite sur la case et le texte du saut qui revient si le joueur est encore sur le tapis au bout de 2 s.
 2. **Clément** : les textes neufs, STEAL THE ITEM et COLLECT YOUR CASH, et sa liste de 13 si elle diffère de la mienne.
 3. **Cantin et Clément** : garder le second vol guidé ? Recommandation : oui pour cette version, puis trancher avec les courbes.
