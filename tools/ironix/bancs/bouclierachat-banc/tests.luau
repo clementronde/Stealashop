@@ -62,13 +62,22 @@ for _, row in { { "BaseShield1h", 49, 3600, 9101 }, { "BaseShield24h", 99, 86400
 	check(not string.find(string.lower(product.DisplayName .. product.Effect), "lock", 1, true) and string.find(product.DisplayName, "Shield", 1, true) ~= nil, `{row[1]} : « {product.DisplayName} », jamais « lock »`)
 end
 
-if PASS == "off" or PASS == "coupe" then
+if PASS == "coupe" then
+	section("2. bouclier coupé : reçu laissé à Roblox, dette gardée, rien d'écrit")
+	local ann = join("Ann", newProfile())
+	DS.Get(ann).Purchases.C0 = 1
+	DS.Get(ann).PendingGrants = { C0 = { ProductId = 9102, Key = "BaseShield24h", At = 1, Tries = 1 } } -- don raté avant la coupure
+	check(decision(receipt(ann, 9101, "C1"), 3) == "NotProcessedYet", "reçu laissé à Roblox")
+	advance(70)
+	check(untilOf(ann) == nil and DS.Get(ann).BaseShieldTier == nil and DS.Get(ann).Purchases.C1 == nil, "ni temps, ni palier, ni reçu noté")
+	local debt = DS.Get(ann).PendingGrants.C0
+	check(debt ~= nil and debt.Tries == 1 and pendingCount(ann) == 1, "dette gardée, aucun essai perdu")
+	check(shopOf(ann):GetAttribute("BaseShieldUntil") == nil and #notifies(ann, "Shield on!") == 0, "ni effet ni message")
+elseif PASS == "off" then
 	section("2. vente coupée, un achat déjà payé est livré quand même, une fois")
 	local ann = join("Ann", newProfile())
-	local messages = if PASS == "off" then 1 else 0 -- bouclier coupé : temps écrit, ni effet ni message
 	check(decision(receipt(ann, 9101, "X1")) == "PurchaseGranted" and left(ann) > 3590 and left(ann) <= 3600, "reçu accepté, 1 h écrite")
-	check((shopOf(ann):GetAttribute("BaseShieldUntil") ~= nil) == (PASS == "off"), "effet seulement si le bouclier est allumé")
-	check(#notifies(ann, "Shield on!") == messages, `messages d'achat : {messages}`)
+	check(shopOf(ann):GetAttribute("BaseShieldUntil") ~= nil and #notifies(ann, "Shield on!") == 1, "parcelle protégée, un message")
 	local first = untilOf(ann) or 0
 	check(saved(ann) ~= nil and saved(ann).BaseShieldUntil == first and saved(ann).Purchases.X1 ~= nil, "temps et reçu écrits ensemble")
 	check(decision(receipt(ann, 9101, "X1")) == "PurchaseGranted" and untilOf(ann) == first, "reçu rejoué : rien de plus")
@@ -197,19 +206,31 @@ else
 	check(near(untilOf(ann), total) and DS.Get(ann).Purchases.A9 == nil, "ni temps ni reçu : perdus ensemble")
 	check(decision(receipt(ann, 9101, "A9")) == "PurchaseGranted" and near(untilOf(ann), total + 3600), "reçu rappelé : 1 h donnée, une fois")
 
-	section("9. bouclier coupé en route : le temps payé est écrit, sans effet ni message")
+	section("9. reçu et dette arrivés bouclier coupé, puis rallumé : le temps entier protège, une seule fois")
 	local ben = join("Ben", newProfile())
+	local realGrant = Shield.GrantFor
+	Shield.GrantFor = function()
+		error("panne (banc)")
+	end
+	check(decision(receipt(ben, 9102, "B0")) == "PurchaseGranted" and DS.Get(ben).PendingGrants.B0 ~= nil, "(dette de 24 h)")
+	Shield.GrantFor = realGrant
 	local isOn = Shield.IsOn
 	Shield.IsOn = function()
 		return false
 	end
-	check(decision(receipt(ben, 9101, "B1")) == "PurchaseGranted" and left(ben) > 3590 and left(ben) <= 3600, "accepté, 1 h écrite")
-	check(shopOf(ben):GetAttribute("BaseShieldUntil") == nil and #notifies(ben, "Shield on!") == 0, "ni effet ni message")
+	check(decision(receipt(ben, 9101, "B1"), 3) == "NotProcessedYet", "coupé : reçu laissé à Roblox")
+	advance(200)
+	check(untilOf(ben) == nil and DS.Get(ben).Purchases.B1 == nil and DS.Get(ben).PendingGrants.B0 ~= nil, "200 s coupé : rien ne s'écoule, dette gardée")
 	Shield.IsOn = isOn
+	check(decision(receipt(ben, 9101, "B1")) == "PurchaseGranted", "rallumé : reçu rappelé, accepté")
+	advance(70)
 	local benUntil = untilOf(ben)
+	check(left(ben) > 89900 and left(ben) <= 90000 and pendingCount(ben) == 0, `1 h et 24 h entières (reste {left(ben)} s)`)
+	check(shopOf(ben):GetAttribute("BaseShieldUntil") == benUntil, "boutique protégée")
+	check(decision(receipt(ben, 9101, "B1")) == "PurchaseGranted" and untilOf(ben) == benUntil, "reçu rejoué : rien de plus")
 	leave(ben)
 	ben = join("Ben", nil, ben.UserId)
-	advance(1)
-	check(untilOf(ben) == benUntil and shopOf(ben):GetAttribute("BaseShieldUntil") == benUntil, "rallumé, au retour : protégé jusqu'à la même date")
+	advance(70)
+	check(untilOf(ben) == benUntil, "autre serveur : rien de plus")
 end
 summary(`banc bouclierachat {PASS}`)

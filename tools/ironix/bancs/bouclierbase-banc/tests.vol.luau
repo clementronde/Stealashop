@@ -259,10 +259,10 @@ if ACHAT then
 	check(breakDoor(eve, plotB, 400), "la porte de Bob se casse de nouveau")
 elseif OFF then
 	section("coupé : l'attribut seul ne protège rien, prises et intrus comme avant")
-	check(Shield.GrantFor(ada, 600) == true and plot:GetAttribute("BaseShieldUntil") == nil and #notifies(ada, "hield") == 0, "temps payé écrit, aucun bouclier posé ni annoncé")
+	check(Shield.GrantFor(ada, 600) == false and plot:GetAttribute("BaseShieldUntil") == nil and #notifies(ada, "hield") == 0, "aucun bouclier posé ni annoncé")
 	open(eve)
-	Shield.GrantFor(eve, 600)
-	local eveUntil = STORE[eve.UserId].BaseShieldUntil
+	local eveUntil = Workspace:GetServerTimeNow() + 600 -- temps payé avant la coupure
+	STORE[eve.UserId].BaseShieldUntil = eveUntil
 	plot:SetAttribute("BaseShieldUntil", Workspace:GetServerTimeNow() + 600) -- interrupteur coupé en route : attribut resté
 	FLOOR["f-1"] = { Owner = ada, Position = P(5, 0, 0) }
 	check(take(eve, 1), "présentoir : pris du premier coup, même par une casseuse qui a du temps payé")

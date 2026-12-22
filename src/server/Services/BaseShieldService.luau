@@ -19,7 +19,7 @@
 --   - Palier (profil et parcelle : BaseShieldTier) : le plus grand reçu depuis que le bouclier dure, effacé avec lui.
 --   - La parcelle et le Player portent l'heure de fin (Config/BaseShield.UntilAttribute) ; retirée à la fin et au départ.
 -- Aucune boucle : un seul task.delay par bouclier, annulé au départ, à la chute et à chaque prolongation. Interrupteur coupé (Features.BaseShield / BaseShieldDev) : aucun attribut,
--- aucun coup refusé, aucune écriture de profil sauf un temps déjà payé (GrantFor), exactement comme avant.
+-- aucun coup refusé, aucune écriture de profil, exactement comme avant.
 --
 -- API :
 --   BaseShieldService.IsOn() -> boolean
@@ -27,7 +27,7 @@
 --   BaseShieldService.IsShielded(player) -> boolean
 --   BaseShieldService.GrantFor(player, seconds) -> (boolean, string?)   reçu d'achat, sans yield ; false : rien n'est changé ;
 --       true : le temps est écrit (jamais d'erreur après). L'appelant sauvegarde : le reçu et le temps partent ensemble.
---       Interrupteur coupé : le temps payé est écrit quand même, sans effet ni message tant qu'il l'est.
+--       Interrupteur coupé : false (le temps payé ne s'écoule pas sans protéger).
 --   BaseShieldService.TestAllowed() -> boolean          Studio (place DEV ou non publiée) ou jeu DEV ; jamais en PROD, TEST ni LAB
 --   BaseShieldService.Handle(player, text) -> (boolean, string)     commande de chat d'un admin, sur lui-même, là où TestAllowed :
 --       /shield trial (l'essai, comme après un vol ; tuto et protection débutant ignorés), /shield reset (plus de bouclier, essai
@@ -176,9 +176,7 @@ local function extend(player: Player, data: any, seconds: number, text: string)
 	data.BaseShieldTier = if tier > 1 then tier else nil
 	local ok, err = pcall(function()
 		refresh(player)
-		if BaseShieldService.IsOn() then
-			notify(player, string.format(text, BaseShield.FormatTime(BaseShieldService.TimeLeft(player))), "Success")
-		end
+		notify(player, string.format(text, BaseShield.FormatTime(BaseShieldService.TimeLeft(player))), "Success")
 	end)
 	if not ok then
 		warn(`[BaseShieldService] {player.Name} : bouclier écrit, mais {err}`)
@@ -186,6 +184,9 @@ local function extend(player: Player, data: any, seconds: number, text: string)
 end
 
 function BaseShieldService.GrantFor(player: Player, seconds: number): (boolean, string?)
+	if not BaseShieldService.IsOn() then
+		return false, "shield disabled"
+	end
 	local duration = finite(seconds)
 	if duration == nil or duration <= 0 then
 		return false, "bad duration"
