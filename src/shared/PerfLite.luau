@@ -8,6 +8,7 @@
 --   PerfLite.OffScreen(center, radius) -> boolean          vrai seulement si l'interrupteur est allumé et la sphère hors champ
 --   PerfLite.Watch(name) -> () -> boolean               lecteur d'un autre interrupteur, gardé en mémoire et tenu à jour par
 --                                                         LiveFeatures.OnChanged (appelé à chaque image sans coût)
+--   PerfLite.Scan(selector) -> { Instance }             instances du Workspace par QueryDescendants (ClientScanQuery)
 --   PerfLite.Hidden(on, x, y, depth, radius, tanH, tanV)   le calcul pur (repère de la caméra), lu par le banc
 
 local PerfLite = {}
@@ -58,6 +59,23 @@ function PerfLite.Watch(name: string): () -> boolean
 	return function(): boolean
 		return on
 	end
+end
+
+-- Lot perf-client (Cantin 22/12, Features.ClientScanQuery) : recherche dans toute la map faite par le moteur ; coupé ou
+-- méthode absente : GetDescendants, comme avant. L'appelant refait toujours son propre test.
+local scanOn: (() -> boolean)? = nil
+function PerfLite.Scan(selector: string): { Instance }
+	local read = scanOn or PerfLite.Watch("ClientScanQuery")
+	scanOn = read
+	if read() then
+		local ok, found = pcall(function(): any
+			return (workspace :: any):QueryDescendants(selector)
+		end)
+		if ok and type(found) == "table" then
+			return found
+		end
+	end
+	return workspace:GetDescendants()
 end
 
 -- Sphère (centre dans le repère de la caméra : x à droite, y en haut, depth devant) hors du cône de vue élargi du rayon.

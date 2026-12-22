@@ -862,7 +862,11 @@ function OutlineController.Start()
 		end
 	end
 	Workspace.DescendantAdded:Connect(consider)
-	for _, descendant in Workspace:GetDescendants() do
+	-- Lot perf-client (22/12, ClientScanQuery) : recherche par le moteur ; PerfLite absent : toute la map, comme avant.
+	local okScan, scanned = pcall(function(): any
+		return (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Scan(`Model, Highlight, #{WINDOW_NAME}, #{PLOT_DOOR_NAME}`)
+	end)
+	for _, descendant in (if okScan and type(scanned) == "table" then scanned else Workspace:GetDescendants()) :: { Instance } do
 		consider(descendant)
 	end
 
