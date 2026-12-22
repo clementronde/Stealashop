@@ -8,6 +8,10 @@ local DeepFreeze = require(script.Parent.DeepFreeze)
 local StoreSmash = {
 	-- Clément (README F27) : « Après cinq secondes restaurer la façade » (les ouvriers travaillent pendant ce temps).
 	RepairSeconds = 5,
+	-- Réparations montrées en même temps par un client (WindowRepairController, Features.WindowRepairWorkers), les plus
+	-- proches de la caméra : au tactile, puis ailleurs. V0 (Cantin 22/12, demande ; à l'aube, tout le couloir se répare d'un coup).
+	RepairMaxScenesTouch = 2,
+	RepairMaxScenes = 4,
 	-- Décor hors du modèle du magasin qui casse avec lui (coque, flancs, panneaux…) : tag posé par Clément sur la pièce ou
 	-- le modèle, avec l'attribut DecorStoreAttribute = StoreId du magasin (le nom de son modèle). Facultatif.
 	DecorTag = "StoreSmashDecor",

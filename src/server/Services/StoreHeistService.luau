@@ -5029,7 +5029,10 @@ StoreHeistService.StepCatchRepair = function(store: Store)
 		if entry.RegenAt ~= nil and windowId ~= nil and store.Model:GetAttribute(StoreHeistService.Regen.Attribute) == entry.RegenAt
 			and WindowService.Rebuild(windowId)
 		then
-			store.Model:SetAttribute(StoreHeistService.CatchRepair.Attribute, Workspace:GetServerTimeNow())
+			-- 22/12 (WindowRepairWorkers) : allumé, WindowService.Rebuild l'a déjà publiée.
+			if not (WindowService.Workers and WindowService.Workers.On()) then
+				store.Model:SetAttribute(StoreHeistService.CatchRepair.Attribute, Workspace:GetServerTimeNow())
+			end
 			log(`{store.Id} : vitrine refaite tout de suite, {player.Name} attrapé dedans (NpcCatchRepair)`)
 		end
 	end
@@ -5107,6 +5110,11 @@ StoreHeistService.RegenSchedule = function(store: Store)
 	local seconds = regen.Module.Seconds()
 	local at = Workspace:GetServerTimeNow() + seconds
 	model:SetAttribute(regen.Attribute, at)
+	-- Cantin 22/12 (WindowRepairWorkers) : les ouvriers commencent assez tôt pour finir quand la vitrine revient.
+	local workers = WindowService.Workers
+	if workers and workers.On() then
+		model:SetAttribute(workers.Attribute, at - math.min(workers.Lead, seconds))
+	end
 	unlockAll(store, "vitrine cassée (NpcWindowRegen)")
 	StoreHeistService.ReentryOut[store] = nil -- 16/12 (StoreReentryFree) : rien d'hérité d'une casse précédente
 	log(`{store.Id} : vitrine refaite dans {seconds} s (NpcWindowRegen)`)

@@ -5047,6 +5047,13 @@ local Features = {
 	-- Lu à chaque passage. false = ni flèche ni paiement sur place, un seul ramassage par arrivée, comme avant.
 	TutoPadCash = true,
 	TutoPadCashDev = true,
+	-- Cantin 22/12 (« à chaque réparation de vitrine, les ouvriers », boutiques des joueurs comprises) : les ouvriers et le
+	-- nuage de Clément à toute réparation. WindowService.Workers (serveur : heure publiée), StoreHeistService.RegenSchedule,
+	-- WindowRepairController (client). Visuel seul : l'heure où la vitre revient ne change pas. Lu à chaque casse, à chaque
+	-- réparation et à chaque trou de vitre. false = magasin PNJ après une capture seulement (NpcCatchWorkers), comme avant.
+	WindowRepairWorkers = true,
+	-- La même chose dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WindowRepairWorkersDev = true,
 }
 
 export type Features = typeof(Features)
