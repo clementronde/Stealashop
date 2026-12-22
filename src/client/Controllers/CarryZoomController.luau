@@ -114,11 +114,11 @@ function CarryZoomController.Start()
 			local ok, result = pcall(function(): any
 				return require(module :: any) :: any
 			end)
-			wall = if ok and type(result) == "table" and type(result.WantedDistance) == "function" then result else nil
+			wall = if ok and type(result) == "table" and type(result.WantedDistance) == "function" then result :: any else nil
 		end
 	end
 	local function wallDistance(): number?
-		return if wall then wall.WantedDistance() else nil
+		return if wall then (wall :: any).WantedDistance() else nil
 	end
 
 	local session: any = nil

@@ -1141,7 +1141,7 @@ function AntiCheatService.Allow(player: Player, seconds: number, reason: string)
 	local characterNow = player.Character
 	local rootNow = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
 	if refined() then -- AntiCheat2212 ; lu avant l'ouverture de la fenêtre ; une erreur n'arrête jamais un déplacement du code
-		local ok, err = pcall(recordMove, player, if rootNow and rootNow:IsA("BasePart") then rootNow else nil, seconds, now)
+		local ok, err = pcall(recordMove :: any, player, if rootNow and rootNow:IsA("BasePart") then rootNow else nil, seconds, now)
 		if not ok then
 			warn(`[AntiCheatService] déplacement du code non noté : {err}`)
 		end
