@@ -39,7 +39,7 @@
 --      longs (aux points et, de temps en temps, au milieu d'un tronçon), et un léger zigzag de côté entre deux points.
 --      Coupé : la balade d'avant, au pas près.
 --   2c. Vie des passants (L-1008 point 2, Cantin 22/12 ; Features.PasserbyLife2212, Config/Passerby.Life) : virages arrondis (une
---      courbe par coin et par sens, calculée une fois par passant), vitesse et vitesse d'animation du modèle (attributs
+--      courbe par coin et par sens, calculée une fois au démarrage ; quelque chose de solide dessus : coin sec), vitesse et vitesse d'animation du modèle (attributs
 --      WalkSpeed et WalkAnimSpeed, facultatifs), et à chaque arrêt une des animations Pause_* du modèle : Pause_Window tourné
 --      vers la vitrine la plus proche, Pause_Wave tourné vers un joueur proche (sinon jamais tirée), pièce Phone visible
 --      pendant Pause_Phone. Un coup, une casse ou la nuit coupent le geste. Aucune Pause_* : Idle.
@@ -154,7 +154,7 @@ type Npc = {
 	life: boolean, -- Features.PasserbyLife2212 à son dernier pas
 	ownSpeed: number, -- attributs WalkSpeed et WalkAnimSpeed de son modèle, bornés ; absents : Config/Passerby
 	ownAnimSpeed: number,
-	curves: { [number]: { Curve | false } }, -- [pas][indice du point] = le virage à ce point ; false : tout droit
+	curves: { [number]: { Curve | false } }, -- [pas][indice du point] = le virage à ce point ; false : coin sec ou tout droit
 	curve: Curve?, -- le virage en cours…
 	curveAt: number, -- … et le point visé
 	gestures: { string }, -- les Pause_* de son modèle
@@ -351,6 +351,41 @@ local function pointsOf(n: Npc): { Vector3 }
 	return lane
 end
 
+-- Rien de fixe et de solide autour des points d'un virage (murs, vitres, panneaux). Au moindre doute : non, le coin reste sec.
+local function isClear(corner: Vector3, points: { Vector3 }): boolean
+	local ok, clear = pcall(function(): boolean
+		local rays = RaycastParams.new()
+		rays.RespectCanCollide = true
+		local ground: number? = nil
+		for _ = 1, 8 do
+			local hit = Workspace:Raycast(corner + Vector3.new(0, 3, 0), Vector3.new(0, -12, 0), rays)
+			if hit == nil then
+				return false
+			elseif hit.Instance.Anchored then
+				ground = hit.Position.Y
+				break
+			end
+			rays:AddToFilter(hit.Instance) -- un témoin ou un joueur sur le coin
+		end
+		if ground == nil then
+			return false
+		end
+		local overlap = OverlapParams.new()
+		overlap.RespectCanCollide = true
+		local size = Vector3.new(Passerby.Life.TurnClear, 4, Passerby.Life.TurnClear)
+		for _, point in points do
+			local center = CFrame.new(Vector3.new(point.X, ground + 2.6, point.Z)) -- de 0,6 à 4,6 studs du sol
+			for _, part in Workspace:GetPartBoundsInBox(center, size, overlap) do
+				if part.Anchored then
+					return false
+				end
+			end
+		end
+		return true
+	end)
+	return ok and clear
+end
+
 -- Les virages arrondis d'un circuit dans le sens `step` : une courbe de Bézier dont le coin est le point de contrôle.
 local function curvesOf(points: { Vector3 }, step: number): { Curve | false }
 	local life = Passerby.Life
@@ -375,19 +410,11 @@ local function curvesOf(points: { Vector3 }, step: number): { Curve | false }
 			local t = k / life.TurnPoints
 			list[k] = corner - along * (cut * (1 - t) * (1 - t)) + away * (cut * t * t)
 		end
-		curves[index] = { cut = cut, points = list }
+		if isClear(corner, { corner - along * cut, table.unpack(list) }) then
+			curves[index] = { cut = cut, points = list }
+		end
 	end
 	return curves
-end
-
--- Le virage au point visé, ou nil.
-local function curveAhead(n: Npc): Curve?
-	local curves = n.curves[n.pathStep]
-	if curves == nil then
-		curves = curvesOf(pointsOf(n), n.pathStep)
-		n.curves[n.pathStep] = curves
-	end
-	return curves[n.pathIndex] or nil
 end
 
 local function nextIndex(n: Npc): number
@@ -653,7 +680,7 @@ local function walkStep(n: Npc, now: number)
 	local position = n.root.Position
 	local goal = points[n.pathIndex]
 	local curve = n.curve
-	local ahead = if lifeOn and not fleeing and curve == nil then curveAhead(n) else nil
+	local ahead = if lifeOn and not fleeing and curve == nil then n.curves[n.pathStep][n.pathIndex] or nil else nil
 	if curve then
 		goal = curve.points[n.curveAt]
 		if flat(goal - position).Magnitude <= Passerby.Life.TurnReached then
@@ -1125,6 +1152,10 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 		return
 	end
 	local length = circuitLength(path)
+	local curves: { [number]: { Curve | false } } = {}
+	for _, sense in { 1, -1 } do
+		curves[sense] = curvesOf(laneOf(path, sense, Passerby.LaneOffset), sense)
+	end
 	local windows: { Vector3 } = {}
 	for _, store in CollectionService:GetTagged(STORE_TAG) do
 		if store:IsA("Model") and store:GetAttribute(ZONE_ATTRIBUTE) == zone and Find.inMap(store) then
@@ -1175,7 +1206,7 @@ local function spawnZone(spec: Passerby.ZoneSpec, models: Instance, props: Insta
 				life = false, -- applyLife à son premier pas
 				ownSpeed = ownSpeedOf(model, SPEED_ATTRIBUTE, Passerby.WalkSpeed),
 				ownAnimSpeed = ownSpeedOf(model, ANIM_SPEED_ATTRIBUTE, Passerby.WalkAnimSpeed),
-				curves = {},
+				curves = curves,
 				curve = nil,
 				curveAt = 1,
 				gestures = gesturesOf(model),

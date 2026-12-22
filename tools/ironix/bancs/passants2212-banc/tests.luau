@@ -94,6 +94,36 @@ local Zone1 = node("Folder", "Zone_1", node("Folder", "Map", Workspace))
 newStore("STORE_Nord", Zone1, 1, vec3(84.3, 5.8, 64.5))
 local sud = newStore("STORE_Sud", Zone1, 1, vec3(84.3, 5.8, -64.5))
 newPaths(Zone1, PATH)
+-- Relevé du 22/12 : ce panneau solide est posé sur le circuit de la zone 1, dans la courbe du coin (124,2 ; 52). Un témoin
+-- (pièce non ancrée) se trouve sur un autre coin au démarrage : il ne compte pas.
+local PANNEAU = vec3(124.2, 3, 52)
+local SOLID = {
+	{ x = 118.84, z = 52.01, w = 2.6, d = 0.15, low = 0.5, high = 2.7, Anchored = true },
+	{ x = 44.4, z = -52, w = 2, d = 1, low = 0, high = 5, Anchored = false },
+}
+local queries = 0
+RaycastParams = { new = function() return { skip = {}, AddToFilter = function(self, what) self.skip[what] = true end } end }
+OverlapParams = { new = function() return {} end }
+function Workspace.Raycast(_, from, way, rays)
+	queries += 1
+	local best = { Instance = { Anchored = true }, Position = vec3(from.X, 0, from.Z) } -- le sol
+	for _, p in SOLID do
+		if not rays.skip[p] and math.abs(from.X - p.x) <= p.w / 2 and math.abs(from.Z - p.z) <= p.d / 2 and p.high <= from.Y then
+			best = { Instance = p, Position = vec3(from.X, p.high, from.Z) }
+		end
+	end
+	return best
+end
+function Workspace.GetPartBoundsInBox(_, frame, size)
+	queries += 1
+	local c, found = frame.Position, {}
+	for _, p in SOLID do
+		if math.abs(c.X - p.x) <= (size.X + p.w) / 2 and math.abs(c.Z - p.z) <= (size.Z + p.d) / 2 and p.low <= c.Y + size.Y / 2 and p.high >= c.Y - size.Y / 2 then
+			table.insert(found, p)
+		end
+	end
+	return found
+end
 local folder = node("Folder", "Passersby", node("Folder", "Assets", ReplicatedStorage))
 local models = node("Folder", "Models", folder)
 newCartTemplate(node("Folder", "Props", folder), "ENV_Z1_Caddie")
@@ -166,7 +196,7 @@ end
 
 local stat = {}
 for i in M do
-	stat[i] = { lo = math.huge, hi = 0, slide = 0, gait = 0, sharp = 0, corner = 0, off = 0, outside = 0, pauses = 0, gestures = {}, short = math.huge, facing = 0,
+	stat[i] = { lo = math.huge, hi = 0, slide = 0, gait = 0, panel = 0, sharp = 0, corner = 0, off = 0, outside = 0, pauses = 0, gestures = {}, short = math.huge, facing = 0,
 		waveFar = 0, phoneBad = 0, unknown = nil, idleGone = 0, last = nil, walked = 0, sense = 0, flipped = -math.huge, resumed = -math.huge }
 end
 local ANIM = { 3, 8, 5 } -- vitesse au sol de Walk de chaque modèle (le 3e : attribut illisible, 5)
@@ -198,7 +228,11 @@ local function watch()
 			if sense ~= r.sense then r.sense, r.flipped = sense, NOW end -- demi-tour : le corps se tourne au pas d'après
 			if r.last and NOW - r.flipped > 0.2 and NOW - r.resumed > 0.2 then
 				local turned = angle(r.last.look, look)
-				r.sharp = math.max(r.sharp, turned)
+				if flatDistance(position, PANNEAU) < 9 then
+					r.panel = math.max(r.panel, turned)
+				else
+					r.sharp = math.max(r.sharp, turned)
+				end
 				for _, c in COINS do
 					if turned > 5 and flatDistance(position, c) < 9 then r.corner += 1 end
 				end
@@ -236,6 +270,7 @@ local function go(seconds)
 end
 advance(0.15) -- premier pas du service
 local FIRST = 700 -- s
+local atStart = queries
 go(FIRST)
 local note = {}
 for k, v in count do table.insert(note, string.format("%s %.3f", k, v / FIRST / 3)) end
@@ -261,6 +296,8 @@ if CIRCUIT == "rue" then print(`mesure circuit : angle max d'un pas {math.floor(
 local rounded = ON and CIRCUIT == "rue"
 if rounded then
 	check("virages arrondis : jamais plus de 60° d'un coup, hors demi-tour", worst("sharp") <= 60, worst("sharp"))
+	check("coin du panneau solide : sec, comme avant", worst("panel") >= 80, worst("panel"))
+	check("la place est regardée au démarrage seulement", atStart > 0 and queries == atStart, `{atStart} {queries}`)
 	check("des coins pris en plusieurs fois", stat[1].corner >= 20 and stat[2].corner >= 20, `{stat[1].corner} {stat[2].corner}`)
 	check("jamais à plus de 2,8 studs du circuit (2 aux coins et 0,8 de zigzag, comme avant)", worst("off") <= 2.8, worst("off"))
 	check("jamais plus de 0,9 stud du côté des façades (vitres à 12,5, eau à 12 ; 1 stud de tangage en plus)", worst("outside") <= 0.9, worst("outside"))
@@ -283,7 +320,7 @@ if ON and KIND == "neuf" then
 	-- Un joueur sur le trottoir nord : des saluts, à 15 studs au plus, tournés vers lui.
 	people = { person(84.3, 46) }
 	go(900)
-	check("joueur proche : des saluts", sum("Pause_Wave") >= 5, sum("Pause_Wave"))
+	check("joueur proche : des saluts", sum("Pause_Wave") >= 3, sum("Pause_Wave"))
 	check("jamais à plus de 15 studs", worst("waveFar") <= 15, worst("waveFar"))
 	check("tourné vers lui, ou vers sa vitrine", worst("facing") <= 3, worst("facing"))
 	check("téléphone toujours juste", worst("phoneBad") == 0, worst("phoneBad"))

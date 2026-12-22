@@ -79,6 +79,7 @@ local Passerby = {
 		TurnReached = 1.5, -- V0 (22/12) : un point de la courbe est atteint à cette distance (à plat)
 		TurnAngleMin = 15, -- V0 (22/12) : degrés ; moins : tout droit…
 		TurnAngleMax = 150, -- V0 (22/12) : … plus (bout d'un aller-retour) : demi-tour sur place, comme avant
+		TurnClear = 4, -- V0 (22/12) : studs ; largeur libre autour de la courbe (corps de 2) ; moins : coin sec, comme avant
 		-- Attributs facultatifs WalkSpeed et WalkAnimSpeed du modèle, ramenés entre ces bornes (studs/s) ; absents ou pas un
 		-- nombre : Passerby.WalkSpeed et WalkAnimSpeed. L'allure variée (Variety) s'applique par-dessus.
 		OwnSpeedMin = 1.5, -- V0 (22/12) : le flâneur est à 3
