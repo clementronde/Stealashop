@@ -757,15 +757,10 @@ StoreHeistService.TutorialMark = {
 --     serveur ; Shared/ClientMotion pose le mouvement (même durée, vitesse constante SHUTTER_FALL_SPEED à la chute, même
 --     courbe) et met le rideau tout de suite à l'arrivée ; chaque client le joue chez lui (ClientMotionController). La
 --     solidité ne change pas : coupée pendant la chute, posée une fois en bas après le même délai, rendue à la remontée.
---   - Features.NightRefillSpread / NightRefillSpreadDev : à la tombée de la nuit (RefillAll étalé), les magasins sont
---     remplis sur A595.RefillSpreadTime s au lieu d'un par image : environ 7 000 instances retirées et créées sur une
---     quarantaine d'images au lieu d'une douzaine (pire image du jeu, L-563 point 2).
 -- Coupés, ou Shared/ClientMotion absent : comme avant.
 -- Interne, sur la table du module et non en locale (ce fichier est au plafond de 200 registres de Luau) :
--- Motion (Shared/ClientMotion ou nil),
--- RefillSpread, et RefillSpreadTime (V0 proposé : moins que Config/Unbox.NightBoxGroupDelay, 1 s, pour garder une seule
--- annonce des colis de nuit).
-StoreHeistService.A595 = (function(): { Motion: any, RefillSpread: boolean, RefillSpreadTime: number }
+-- Motion (Shared/ClientMotion ou nil).
+StoreHeistService.A595 = (function(): { Motion: any }
 	local f = Features :: any
 	local isDev = false
 	pcall(function()
@@ -780,8 +775,6 @@ StoreHeistService.A595 = (function(): { Motion: any, RefillSpread: boolean, Refi
 	end
 	return {
 		Motion = motion,
-		RefillSpread = f.NightRefillSpread == true or (f.NightRefillSpreadDev == true and isDev),
-		RefillSpreadTime = 0.75,
 	}
 end)()
 
@@ -5553,7 +5546,7 @@ local function logRefill(count: number, deferred: number)
 end
 
 -- `spread` (vague 69, a229 : la tombée de la nuit gelait le serveur) : un magasin par image, le premier
--- tout de suite ; renvoie alors le nombre de magasins à remplir. a595 (NightRefillSpread) : étalés sur A595.RefillSpreadTime s.
+-- tout de suite ; renvoie alors le nombre de magasins à remplir.
 -- T-506 (Features.NightFreezeFix, passé par NightCycleService) : `window` s > 0 avec `spread` : magasin n° i à
 -- window × (i − ½) / n s après l'appel, aucun dans l'image de l'appel ; l'annonce des colis rares de la nuit attend la
 -- fin du remplissage (une seule annonce, comme avant).
@@ -5578,10 +5571,8 @@ function StoreHeistService.RefillAll(spread: boolean?, window: number?): number
 	local fixWindow = if type(window) == "number" and window > 0 and window < math.huge and #list > 0 then window else nil
 	task.spawn(function()
 		local count, deferred = 0, 0
-		-- a595 (NightRefillSpread) : magasins étalés sur A595.RefillSpreadTime s (au moins une image entre deux).
-		local gap = if StoreHeistService.A595.RefillSpread and #list > 1 then StoreHeistService.A595.RefillSpreadTime / (#list - 1) else 0
 		-- T-506 : n° i à (i − ½) cases de window / n ; l'annonce de nuit tenue jusqu'à la fin (noteNightBoxes).
-		local offset = 0
+		local gap, offset = 0, 0
 		if fixWindow then
 			gap = fixWindow / #list
 			offset = gap / 2

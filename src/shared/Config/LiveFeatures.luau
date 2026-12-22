@@ -233,6 +233,8 @@ local LiveFeatures = {
 		StoreHazardsDev = true,
 		ClientRepeatLite = true, -- Cantin 22/12 : DisplayController, ExclusiveShowcaseController, CosmeticController, à chaque pas (client seul)
 		ClientRepeatLiteDev = true,
+		HeistFixes2212 = true, -- 22/12 : StoreHeistService, UnboxService, Heist/HeistStores, à chaque appel
+		HeistFixes2212Dev = true,
 	} ::{ [string]: boolean },
 	-- Interrupteurs réglés par le fichier Config/Features seulement : leur clé ConfigService est ignorée (une ligne dans la
 	-- console), parce qu'ils doivent changer dans la même publication que la place.

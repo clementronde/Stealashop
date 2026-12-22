@@ -76,6 +76,9 @@ export type Item = {
 	-- 1e15, pour l'affichage seulement ; suit l'objet au vol. Facultatif, sans changement de version : absent = cote de
 	-- Shared/ItemOdds.
 	Odds: number?,
+	-- L-1002 (Features.Revenge) : copie d'un objet volé, achetée en Robux ; gardée par la remise à zéro du profil
+	-- (AdminService). Facultatif ; perdu si l'objet est volé.
+	Paid: boolean?,
 }
 
 -- Mutation d'un objet ou d'un colis (DEV-131, L-084 point 3 ; Config/Mutations) : une par famille au
@@ -152,7 +155,7 @@ export type Monetization = {
 	Revenge: Revenge?,
 }
 
--- L-1002 : Thefts[id du vol] = fiche (au plus Monetization.Revenge.MaxThefts), retirée quand sa copie est livrée ;
+-- L-1002 : Thefts[id du vol] = fiche (au plus 10 jamais demandées, 30 montrées), retirée quand sa copie est livrée ;
 -- Pairs[UserId de l'autre joueur en texte] = jour UTC de la dernière copie achetée entre les deux (jours passés retirés).
 export type Revenge = {
 	Thefts: { [string]: RevengeTheft },
@@ -166,6 +169,7 @@ export type RevengeTheft = {
 	Item: { [string]: any }, -- l'objet volé, sans son antivol ni sa provenance : Id, Zone, Mutation, Weight, Odds
 	Asked: number?, -- os.time() de la fenêtre d'achat en cours ; absent : aucune
 	Seen: number?, -- os.time() de la dernière fenêtre d'achat ouverte pour ce vol
+	Windows: number?, -- fenêtres d'achat ouvertes pour ce vol, moins les copies livrées
 }
 
 -- 29/11 (don raté) : un achat Robux payé dont le don a levé une erreur, à redonner (MonetizationService, PendingGrants).

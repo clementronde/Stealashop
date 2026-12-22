@@ -29,6 +29,7 @@
 | **Vitre sur les présentoirs**, 5 niveaux dans Upgrades | `DisplayGlass` : éteint | Cantin 21/12 | Branchements (`vitrepresentoir-banc/pose.patch`) après le bouclier ; valeurs à valider ; `WIN_Plot_DisplayGlass` et icône de Clément ; relecture et essai | banc `vitrepresentoir` |
 | **Plus gros objets**, du serveur et de tous les serveurs | `TopItems` : éteint | Cantin 21/12 | `UI_TopItems` et son bouton ; modèle d'effacement `User_{UserId}` au Creator Hub ; valeurs à valider | banc `topitems2212` |
 | **Onglet des mises à jour** | `UpdateLogTab` : éteint | Cantin 21/12 | `UI_UpdateLog` et son bouton ; textes à relire par Cantin | banc `topitems2212` |
+| **Racheter une copie d'un objet volé** (GET IT BACK), et l'écran du voleur qui réussit | `Revenge`, `StealWin` : éteint | Cantin 22/12 : une seule copie par jour entre les deux mêmes joueurs, aucune copie d'un objet vendu en Robux, éteint partout jusqu'à son test | `UI_Revenge` et `UI_StealWin` ; créer les 3 produits à 19, 49 et 99 R$ en PROD et DEV, avec l'accord de Cantin, puis leurs Ids et `REVENGE_READY` ; essai à deux comptes (`agents-rapport/revenge-serveur-2212.md`) ; **choix** : une copie achetée puis volée peut-elle être rachetée (oui aujourd'hui) | L-1002 · banc `revenge2212` |
 
 ## B. Codé, attend un essai ou un choix de Cantin
 
@@ -42,6 +43,7 @@
 | **Bouton E dynamique** | `PromptDynamic` : DEV seul | Cantin 22/12 | T-903, puis l'accord pour la PROD | L-996 · T-903 |
 | **×2 hors ligne** : CLAIM attend la fin d'un achat resté ouvert plus de 60 s | `OfflineDoubleFix` : DEV seul | Vague du 22/12 (achat) | T-910 | T-910 |
 | **Arrivée** : à la première visite, l'avatar casse l'écran de chargement ; ensuite, demi-tour de caméra | `LoadingBreak` : DEV seul | Cantin 22/12 : « Oui, au DEV » | T-911, puis l'accord pour la PROD ; rendu et sons de Clément | L-1004 · T-911 |
+| **Le jardin balance au vent** : arbres, buissons et fleurs du hub, sur PC seulement | `WindSway` : DEV seul | Clément, L-322 | Regarder au DEV si le jeu reste fluide au milieu du jardin et si le mouvement plaît | L-322 · banc `petitsmonde` |
 | **Chance sur la meilleure caisse d'une zone** : ×3 Luck, Server Luck et ×2 permanent n'y changent que le poids, pas la rareté | rien (règle en jeu gardée) | Cantin 18/12 : « pour les caisses, on laisse ainsi ; on va revoir ça avec l'autre IA, avec ton document » | Le document des chances pour l'autre IA ; options : garder, faire agir la chance (à simuler), montrer l'effet sur le poids. Aussi : la caisse exclusive plafonne dès ×2,5 (les deux Épiques ne sortent plus) | banc `odds2` à adapter |
 | **Liseré au bord de l'écran** tant que le vigile nous voit | `SeenEdgeSignal` : éteint | Cantin 07/12 : « pour le signal au bord de mon écran, prépare une version activable pour l'essai […] je veux essayer d'abord avec le vigile et sa lampe seuls, puis activer le signal » | L'essai, jamais fait : `/feature SeenEdgeSignalDev on` au DEV | — |
 
@@ -81,7 +83,6 @@
 | **Caméra dégagée** quand un rayon bouche l'ouverture | `UnboxAisleCamera` : éteint | Cantin 10/12 : « il y a une étagère juste derrière nous », puis « reviens comme avant […] mais tu caches l'étagère » | Rien. **Remplacé**, vérifié dans le code le 22/12, par le masquage des étagères (`UnboxHideShelves`), et `CinemaV22AisleFix` pour le film : allumés. Code gardé | — |
 | **Marques en plus de la flèche** du tuto v4 | `TutorialV4Marks` : éteint | Clément 13/12 : « une seule flèche », « un seul rectangle » | Rien | L-893 |
 | **Fourgon dans la bannière d'événement** | `ArmoredVanBanner` : éteint | Clément 02/12 | Rien | L-598 |
-| **Rayons remplis en 0,75 s** à la tombée de la nuit | `NightRefillSpread` : éteint | — | À retirer, plus à corriger : sans effet depuis `NightFreezeFix` (allumé), qui répartit les rayons sur 2,4 s. Correctif prêt et prouvé : `agents-rapport/menage-2212.md` | banc `menage2212` |
 
 ## D. Idées et demandes, rien de codé
 
