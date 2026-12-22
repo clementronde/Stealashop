@@ -51,6 +51,10 @@ for name in $SCENARIOS; do
 		cat "$O/setup.luau"
 		tr -d '\r' < "$H/tests.luau"
 	} > "$OUT"
+	# 22/12 : LockShopServerRange coupé (audit 15/12, 9e752d85 : verrou seulement près de sa porte ; ici, personne n'a de corps devant
+	# la boutique). Allumé : lockshoprange-banc.
+	perl -0pi -e 's/^(\tLockShopServerRange(?:Dev)?) = true,/$1 = false,/mg' "$OUT"
+	[ "$(grep -cE "^	LockShopServerRange(Dev)? = false," "$OUT")" = 2 ] || { echo "$LABEL : LockShopServerRange pas coupé : 0 vérification(s), 1 échec(s)"; exit 1; }
 	out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)
 	line=$(printf '%s\n' "$out" | grep -E "^scénario .* : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 	if [ -z "$line" ]; then
