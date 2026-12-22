@@ -65,6 +65,7 @@ local function world(on, gameId)
 	}
 	W.workspace = { GetAttribute = function() return nil end }
 	local game = { GameId = gameId or DEV_GAME, PlaceId = 0, PrivateServerOwnerId = 0 }
+	W.Players = services.Players
 	function game:GetService(name)
 		return services[name] or setmetatable({}, { __index = function() return function() return false end end })
 	end
@@ -72,7 +73,7 @@ local function world(on, gameId)
 	cache["server/Services/AntiCheatService"] = { Allow = function() end }
 	cache["server/Services/PlotService"] = {}
 	-- Speed versée et trail du HUD (IndexService), cosmétiques donnés (récompense d'une zone de l'Index).
-	W.speed, W.granted, W.loaded = {}, {}, {}
+	W.speed, W.granted, W.loaded, W.cash = {}, {}, {}, {}
 	cache["server/Services/StatsService"] = {
 		AddSpeed = function(player, amount) table.insert(W.speed, { player, amount }); return amount end,
 		GetTrailMultiplier = function() return 25 end,
@@ -80,7 +81,7 @@ local function world(on, gameId)
 	cache["server/Services/PvPService"] = { OnTheftEnded = function() end }
 	cache["server/Services/CosmeticService"] = { Grant = function(_, id) table.insert(W.granted, id); return true end }
 	cache["server/Services/DataService"] = { Get = function(player) return W.profiles[player] end, IsLoaded = function() return true end, OnProfileReleasing = function() end,
-		OnProfileLoaded = function(fn) table.insert(W.loaded, fn) end, AddCash = function() return nil end }
+		OnProfileLoaded = function(fn) table.insert(W.loaded, fn) end, AddCash = function(_, amount) table.insert(W.cash, amount); return amount end }
 	function W.req(n)
 		local path = n.__path
 		if cache[path] ~= nil then return cache[path] end
@@ -282,13 +283,21 @@ for _, on in { false, true } do
 	-- 2d. Récompense de la zone 7 de l'Index : complète et annoncée au 11e objet, renard sans second message, objet donné une fois.
 	same(Index.ZoneCount, if on then 7 else 6, tag .. " : zones de l'Index")
 	same(Index.ZoneRewards[7] ~= nil, on, tag .. " : récompense de la zone 7")
-	local LAST = { "Weapon Wrench", "Aura Flame", "Trail Turbo", "Weapon Sledgehammer", "Aura Galaxy", "Trail Hyperspace", if on then "Trail BlackHole" else nil }
+	local LAST = { "Weapon Wrench", "Aura Flame", "Trail Turbo", "Weapon Sledgehammer", "Aura Galaxy", "Trail Hyperspace", if on then "Cash 6000000000000000" else nil }
 	for zone, want in LAST do
 		local item = Index.ZoneRewards[zone].Item
-		same(`{item.Kind} {item.Id}`, want, `{tag} : récompense de la zone {zone}`)
+		same(if item then `{item.Kind} {item.Id}` else string.format("Cash %.0f", Index.ZoneRewards[zone].Cash), want, `{tag} : récompense de la zone {zone}`)
 	end
+	-- Zone 7 : 6 Qa d'argent (Cantin 22/12), rien éteinte ; Void reste un trail de la boutique, à son prix.
+	same(Index.ZoneRewardCash(7), if on then 6000000000000000 else nil, tag .. " : 6 Qa pour la zone 7")
+	same(Index.ZoneRewardName(7), if on then "$6Qa" else "", tag .. " : nom de la récompense")
+	same(Index.ZoneRewardText(7), if on then "+$6Qa" else "", tag .. " : texte de la récompense")
+	same(Index.ZoneRewardIcon(7), if on then "WHEEL_Cash" else nil, tag .. " : icône de l'argent")
+	same(Index.ZoneRewardText(1), "+WRENCH", tag .. " : texte de la zone 1 inchangé")
+	same(Cosmetics.ById.BlackHole.Price, 4400000000000000, tag .. " : Void toujours en boutique à 4,4 Qa")
 	if on then
 		local fan = newPlayer("Fan")
+		fan.Parent = W.Players
 		W.profiles[fan] = { Items = {}, Index = {} }
 		local from, n = #W.notified, 0
 		for _, item in Index.ByZone[7] do
@@ -300,12 +309,28 @@ for _, on in { false, true } do
 		end
 		same(n, 11, tag .. " : onze objets demandés")
 		same(#W.notified - from, 1, tag .. " : un seul message de zone complète")
-		same(W.notified[#W.notified][2], "Zone 7 complete! Claim +VOID in the Index!", tag .. " : message de zone complète")
+		same(W.notified[#W.notified][2], "Zone 7 complete! Claim +$6Qa in the Index!", tag .. " : message de zone complète")
 		IndexService.Discover(fan, FOX)
 		same(#W.notified - from, 1, tag .. " : renard trouvé ensuite : pas de second message")
 		same(IndexService.Claim(fan, 7), 1, tag .. " : récompense réclamée")
 		same(IndexService.Claim(fan, 7), 0, tag .. " : jamais deux fois")
-		same(table.concat(W.granted, ","), "BlackHole", tag .. " : Void donné une fois")
+		same(#W.granted, 0, tag .. " : aucun trail donné")
+		check(#W.cash == 1 and W.cash[1] == 6000000000000000, tag .. ` : 6 Qa versés une fois (vu {table.concat(W.cash, ",")})`)
+		-- Revenu sur un autre serveur, profil déjà payé : rien de plus. Réclamée sans le don noté (coupure) : versé une fois au chargement.
+		W.loaded[1](fan)
+		same(#W.cash, 1, tag .. " : retour en jeu, rien de plus")
+		W.profiles[fan].IndexGifts = nil
+		W.loaded[1](fan)
+		W.loaded[1](fan)
+		same(#W.cash, 2, tag .. " : don pas noté, rattrapé une seule fois")
+	end
+	if not on then
+		local fan = newPlayer("Fan")
+		fan.Parent = W.Players
+		W.profiles[fan] = { Items = {}, Index = { Z7_Katana = 1 }, IndexRewards = { ["7"] = 1 } }
+		W.loaded[1](fan)
+		same(IndexService.Claim(fan, 7), 0, tag .. " : zone 7 éteinte, rien à réclamer")
+		same(#W.cash, 0, tag .. " : zone 7 éteinte, aucun argent")
 	end
 
 	-- 3. Tapis, trail, Speed de la zone 7 ---------------------------------------------------------------------------------

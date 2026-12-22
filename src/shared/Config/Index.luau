@@ -8,7 +8,8 @@
 --   et 61) : UN OBJET SEULEMENT, donné une seule fois quand le joueur la réclame (IndexService) ; ni argent,
 --   ni vitesse, ni diamants (la prime et la Vitesse d'a191 sont retirées, comme les pourcentages d'avant) :
 --   Index.ZoneRewards[zone]  { Item = { Kind, Id } } : un objet de boutique donné
---                            (Kind = "Weapon" : Config/Tools ; "Aura" ou "Trail" : Config/Cosmetics)
+--                            (Kind = "Weapon" : Config/Tools ; "Aura" ou "Trail" : Config/Cosmetics),
+--                            ou { Cash = montant } : de l'argent (zone 7, Cantin 22/12)
 --   Index.ZoneReward(zone) -> ZoneReward?       la ligne de ZoneRewards (nil pour une zone inconnue)
 --   Index.ZoneRewardName(zone) -> string        nom de l'objet donné (« Wrench »), "" sans récompense
 --   Index.ZoneRewardIcon(zone) -> string?       nom à passer à Contract/Icons.get pour l'icône de boutique
@@ -17,7 +18,8 @@
 --                                               « +WRENCH » (RewardLabel, ClaimButton.RewardCaption)
 --   Index.ZoneRewardCash(zone) -> number?       L-645 (Features.AurasRemoved, Config/AuraMerge, relu à chaque appel) :
 --                                               une aura donnée par la zone est remplacée par son prix en argent (table
---                                               active) : ce montant ; nil sinon (l'objet est donné). Nom, icône et
+--                                               active) : ce montant, ou celui d'une récompense en argent (Cash, AuraMerge
+--                                               là ou non) ; nil sinon (l'objet est donné). Nom, icône et
 --                                               texte suivent : « $4.7K », l'icône d'argent de la roue (CashIcon), « +$4.7K »
 --   Index.Attribute    « IndexDiscovered » : attribut du Player posé par IndexService, lu par
 --                       IndexController (texte d'Index.Encode)
@@ -64,9 +66,10 @@ local Zones = require(script.Parent.Zones)
 type Item = Items.Item
 export type Discovered = { [string]: any }
 export type RewardKind = "Weapon" | "Aura" | "Trail"
--- Récompense d'une zone complète : Item, l'objet donné (L-192 : rien d'autre).
+-- Récompense d'une zone complète : Item, l'objet donné (L-192 : rien d'autre), ou Cash, l'argent donné (Cantin 22/12).
 export type ZoneReward = {
-	Item: { Kind: RewardKind, Id: string },
+	Item: { Kind: RewardKind, Id: string }?,
+	Cash: number?,
 }
 
 local ZONE_COUNT = #Zones
@@ -157,10 +160,7 @@ local REWARDS: { ZoneReward } = {
 	{ Item = { Kind = "Weapon", Id = "Sledgehammer" } },
 	{ Item = { Kind = "Aura", Id = "Galaxy" } },
 	{ Item = { Kind = "Trail", Id = "Hyperspace" } },
-	-- L-771 (12/12), V0 : zone 7 « Japan », la traînée Void (BlackHole, Features.Trails21) ; sans elle, l'aura Royal.
-	if Cosmetics.ById.BlackHole ~= nil
-		then { Item = { Kind = "Trail" :: RewardKind, Id = "BlackHole" } }
-		else { Item = { Kind = "Aura" :: RewardKind, Id = "Royal" } },
+	{ Cash = 6e15 }, -- zone 7 « Japan » : 6 Qa (Cantin 22/12 au soir ; avant : la traînée Void, toujours en boutique)
 }
 -- Zones 8 à 12, V0 (22/12) : le trail de la zone (Config/Cosmetics) ; zone fermée ou sans les 21 trails : ligne sans effet ou Royal.
 for index, id in { "Paws", "Runes", "Scarabs", "DragonFire", "Tide" } do
@@ -174,7 +174,9 @@ for zone = 1, ZONE_COUNT do
 	assert(reward ~= nil, `Config.Index : pas de récompense pour la zone {zone}`)
 	ZONE_REWARDS[zone] = reward
 	local item = reward.Item
-	if item.Kind == "Weapon" then
+	if item == nil then
+		assert((reward.Cash or 0) > 0, `Config.Index : récompense vide pour la zone {zone}`)
+	elseif item.Kind == "Weapon" then
 		assert(Tools.ById[item.Id] ~= nil, `Config.Index : arme {item.Id} (zone {zone}) absente de Config/Tools`)
 	else
 		local cosmetic = Cosmetics.ById[item.Id]
@@ -263,10 +265,14 @@ local CASH_ICON = "WHEEL_Cash"
 
 function Index.ZoneRewardCash(zone: number): number?
 	local reward = ZONE_REWARDS[zone]
-	if reward == nil or reward.Item.Kind ~= "Aura" or auraMerge == nil then
+	if reward == nil then
 		return nil
 	end
-	return auraMerge.AuraCash(reward.Item.Id)
+	local item = reward.Item
+	if item == nil then
+		return reward.Cash
+	end
+	return if item.Kind == "Aura" and auraMerge ~= nil then auraMerge.AuraCash(item.Id) else nil
 end
 
 -- « $4.7K » (Shared/Format.money, lu au besoin ; sans lui : le nombre entier).
@@ -287,6 +293,9 @@ function Index.ZoneRewardName(zone: number): string
 		return cashText(cash)
 	end
 	local item = reward.Item
+	if item == nil then
+		return ""
+	end
 	local def: any = if item.Kind == "Weapon" then Tools.ById[item.Id] else Cosmetics.ById[item.Id]
 	return if def then def.DisplayName else item.Id
 end
@@ -300,6 +309,9 @@ function Index.ZoneRewardIcon(zone: number): string?
 		return CASH_ICON
 	end
 	local item = reward.Item
+	if item == nil then
+		return nil
+	end
 	if item.Kind == "Weapon" then
 		return "TOOL_" .. item.Id -- ICON_TOOL_<Id>, comme la boutique d'armes (L-090)
 	end
@@ -317,7 +329,8 @@ function Index.ZoneRewardText(zone: number): string
 	if ZONE_REWARDS[zone] == nil then
 		return ""
 	end
-	return `+{string.upper(Index.ZoneRewardName(zone))}`
+	local name = Index.ZoneRewardName(zone)
+	return `+{if Index.ZoneRewardCash(zone) ~= nil then name else string.upper(name)}` -- « +$6Qa » : le suffixe garde sa casse
 end
 
 function Index.Encode(discovered: Discovered): string
