@@ -5179,6 +5179,16 @@ local Features = {
 	-- false = comme avant, exactement.
 	WeaponOwnAnims = true,
 	WeaponOwnAnimsDev = true,
+	-- Mobile (Cantin 22/12, lot perf-client ; rendu identique). false = exactement comme avant.
+	-- Recherches dans toute la map (démarrage du client ; VISUAL EFFECTS ou OTHERS' AURAS passés sur OFF) faites par le moteur
+	-- (QueryDescendants) au lieu d'un parcours en Luau : HubController, ExclusiveShowcaseController, CosmeticController.
+	ClientScanQuery = true,
+	ClientScanQueryDev = true,
+	-- Calculs refaits plusieurs fois par seconde pour la même réponse : antivol de l'objet tenu (DisplayController), chances de
+	-- la caisse du hub quand elle est trop loin pour être lue (ExclusiveShowcaseController), porteur de chaque effet de trail
+	-- (CosmeticController).
+	ClientRepeatLite = true,
+	ClientRepeatLiteDev = true,
 }
 
 export type Features = typeof(Features)

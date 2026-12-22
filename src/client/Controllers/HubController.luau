@@ -38,6 +38,27 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 
 local IS_STUDIO = RunService:IsStudio()
 
+-- Cantin 22/12 (mobile ; Features.ClientScanQuery / ClientScanQueryDev, lu à chaque parcours) : recherche faite par le moteur
+-- (QueryDescendants : #Nom ou classes, IsA) au lieu de lire toute la map en Luau ; coupé, module ou méthode absents :
+-- GetDescendants, comme avant. L'appelant refait toujours son propre test.
+local scanQuery: () -> boolean = function(): boolean
+	return false
+end
+pcall(function()
+	scanQuery = (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Watch("ClientScanQuery")
+end)
+local function scan(selector: string): { Instance }
+	if scanQuery() then
+		local ok, found = pcall(function(): any
+			return (Workspace :: any):QueryDescendants(selector)
+		end)
+		if ok and type(found) == "table" then
+			return found
+		end
+	end
+	return Workspace:GetDescendants()
+end
+
 local localPlayer = Players.LocalPlayer
 
 type Gift = {
@@ -294,7 +315,7 @@ end
 
 function HubController.Start()
 	Workspace.DescendantAdded:Connect(considerLabel)
-	for _, instance in Workspace:GetDescendants() do
+	for _, instance in scan("#" .. Hub.LabelBillboard) do
 		considerLabel(instance)
 	end
 	-- L-647 : interrupteur AurasRemoved changé pendant la partie (Shared/LiveFeatures, par Config/AuraMerge) : chaque
