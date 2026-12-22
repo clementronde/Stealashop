@@ -19,10 +19,16 @@ local function setFeature(name, value)
 end
 setFeature("DisplayGlass", ON)
 setFeature("DisplayGlassDev", false)
-for _, name in { "SkillTreeV2", "UpgradesList", "DoorBreaker", "ShopLock", "BatFreePvP", "ThiefHitByAnyone", "TutorialSafe" } do
+for _, name in { "SkillTreeV2", "UpgradesList", "DoorBreaker", "ShopLock", "BatFreePvP", "ThiefHitByAnyone", "TutorialSafe", "BeginnerRobShield", "BaseShield", "ShopGlassExitThrough", "ShopGlassRebuildWithInside" } do
 	setFeature(name, true)
 end
 local GLASS, SKILLS = "server/Services/DisplayGlassService.luau", "server/Services/SkillTreeService.luau"
+local PVP = "server/Services/PvPService.luau"
+if SCENARIO == "sanslignes" then
+	patch(PVP, "function PvPService.StealBlocked(", "local function removed(")
+	patch(PVP, "return PvPService.StealBlocked(player, plot, slot)", "return nil, nil, nil")
+	patch(PVP, "function PvPService.CanRobInside(", "local function removedToo(")
+end
 local MUTANTS = {
 	coup = { GLASS, "glass.Hits - 1, 0)", "glass.Hits - _damage, 0)" }, -- la puissance de l'arme compterait
 	prise = { GLASS, "if glass and glass.Hits > 0 then\n\t\treturn `sous", "if false and glass then\n\t\treturn `sous" },
@@ -31,6 +37,9 @@ local MUTANTS = {
 	fermeture = { GLASS, "clear(current) -- vol fini", "current.Armed = false -- vol fini" },
 	tri = { GLASS, "return a.Income > b.Income", "return a.Income < b.Income" },
 	profil = { SKILLS, "(key == DORMANT_DOOR_BREAKER or key == DORMANT_DISPLAY_GLASS)", "(key == DORMANT_DOOR_BREAKER)" },
+	-- La vitre parlerait avant le bouclier, le verrou, le tuto…
+	ordre = { PVP, "lenient: boolean?): (string?, string?, string?)\n", "lenient: boolean?): (string?, string?, string?)\n\tif PvPService.StealBlocked(player, plot, slot) then\n\t\treturn PvPService.StealBlocked(player, plot, slot)\n\tend\n" },
+	recasse = { GLASS, "if info.Kind == \"Plot\" then shops[info.Model] else nil", "nil" },
 }
 if MUTANT then
 	patch(table.unpack((assert(MUTANTS[MUTANT], "mutant inconnu"))))
@@ -43,7 +52,13 @@ end
 SOURCES["stub/TelemetryService"] = "local T = {} function T.LogEconomy() end function T.LogEvent() end return T"
 SOURCES["stub/TutorialService"] = "local T = {} function T.IsActive(p) return IN_TUTO[p] == true end return T"
 SOURCES["stub/TrainingService"] = "local T = {} function T.IsTraining(p) return false end return T"
-IN_TUTO = {}
+SOURCES["stub/NightCycleService"] = [==[
+local N = { Priority = 115 }
+function N.IsShielded(player) return SHIELDED[player] == true end
+function N.GetShieldPlayed(player) return PLAYED[player] or 3600 end
+return N
+]==]
+IN_TUTO, PLAYED = {}, {}
 for _, name in { "TelemetryService", "TutorialService", "TrainingService" } do
 	moduleScript(SERVICES, name, "stub/" .. name)
 end
@@ -176,9 +191,10 @@ local BLOCKED, HINT = "Break the glass first!", "This item is under glass: hit i
 if not WORKS then
 	section("coupé, ou lignes absentes : le vol d'avant, exactement")
 	check(Workspace:FindFirstChild("DisplayGlass") == nil and #notifies(ada) == #notifies(cy), "aucune vitre posée")
-	check(STORE[ada.UserId].SkillTree ~= nil and STORE[ada.UserId].SkillTree.DisplayGlass == 2 or SCENARIO == "sanslignes", "amélioration achetée gardée dans le profil, interrupteur coupé")
+	check(STORE[ada.UserId].SkillTree ~= nil and STORE[ada.UserId].SkillTree.DisplayGlass == 2, "amélioration achetée gardée dans le profil")
 	local SkillTree = sharedModule("Config/SkillTree")
-	check(SkillTree.ById.DisplayGlass == nil and ada:GetAttribute("Skill_DisplayGlass") == nil, "rien en vente, aucun attribut")
+	check(string.find(SOURCES[GLASS], "DataService", 1, true) == nil, "la vitre n'écrit jamais dans un profil")
+	check(SCENARIO == "sanslignes" or SkillTree.ById.DisplayGlass == nil and ada:GetAttribute("Skill_DisplayGlass") == nil, "coupé : rien en vente, aucun attribut")
 	check(breakDoor(bob, shop), "Bob casse la porte d'Ada")
 	check(select(1, grab(bob, 3)), "Bob prend le meilleur objet tout de suite")
 	check(Workspace:FindFirstChild("DisplayGlass") == nil and #notifies(bob, BLOCKED) == 0 and #notifies(bob, HINT) == 0, "ni vitre ni message")
@@ -266,6 +282,41 @@ if SCENARIO == "modele" then
 	return
 end
 
+if SCENARIO == "dedans" or MUTANT == "recasse" then
+	section("porte refaite avec Bob dedans, puis recassée par Cy")
+	local function breakGlass(player, slot)
+		standBy(player, shop, slot)
+		advance(1.2) -- le débit de HitWindow, vidé par la porte, revient
+		for _ = 1, 3 do
+			hit(player, slot)
+		end
+	end
+	check(breakDoor(bob, shop), "Bob casse la porte")
+	breakGlass(bob, 3)
+	check(Glass.GetHits(shop, 3) == 0, "vitre 3 cassée")
+	advance(31, 0.1)
+	check(not WindowService.IsBroken(windowIdOf(shop)) and shop:GetAttribute("StealOpen") == true, "porte refaite après 30 s, Bob dedans peut encore voler")
+	check(Glass.GetHits(shop, 3) == 0 and Glass.GetHits(shop, 5) == 3, "son braquage dure : la vitre 3 reste cassée")
+	standBy(bob, shop, 5)
+	hit(bob, 5)
+	check(Glass.GetHits(shop, 5) == 2, "vitre 5 entamée")
+	check(breakDoor(cy, shop), "Cy recasse la porte")
+	advance(0.5)
+	check(Glass.GetHits(shop, 3) == 3 and Glass.GetHits(shop, 5) == 3 and tagged(glasses(shop)[3]), "nouveau braquage : vitres neuves, à casser")
+	section("verrou du propriétaire, Bob dedans")
+	breakGlass(bob, 3)
+	moveTo(cy, refsOfShop(shopC).center)
+	advance(31, 0.1)
+	shop:SetAttribute("LockedUntil", Workspace:GetServerTimeNow() + 60)
+	advance(1)
+	check(shop:GetAttribute("StealOpen") == nil, "porte refaite et verrouillée : vol fini")
+	check(Glass.GetHits(shop, 3) == 3 and not tagged(glasses(shop)[3]), "vitres neuves, plus rien à frapper")
+	local said = #notifies(bob, BLOCKED)
+	check(not grab(bob, 3) and #notifies(bob, BLOCKED) == said, "prise refusée par le verrou, pas par la vitre")
+	summary(`scénario {SCENARIO}`)
+	return
+end
+
 section("2. porte cassée : l'objet sous vitre ne se prend pas, les autres oui")
 check(breakDoor(bob, shop), "Bob casse la porte d'Ada")
 advance(0.5)
@@ -292,6 +343,29 @@ check(Glass.GetHits(shop, 3) == 3, "Ada, propriétaire : sa vitre n'a rien")
 moveTo(bob, S.outside)
 hit(bob, 3)
 check(Glass.GetHits(shop, 3) == 3, "de dehors : rien")
+
+section("3 bis. bouclier, tuto et débutant protégé : leurs refus d'abord")
+local SHIELD = "This shop has a shield! It ends in"
+local said = #notifies(bob, BLOCKED)
+shop:SetAttribute("BaseShieldUntil", Workspace:GetServerTimeNow() + 600)
+advance(3)
+hit(bob, 3)
+standBy(bob, shop, 3)
+hit(bob, 3)
+check(Glass.GetHits(shop, 3) == 3 and #notifies(bob, SHIELD) >= 1, "bouclier de base : la vitre ne se frappe pas, message du bouclier")
+advance(3)
+local shielded = #notifies(bob, SHIELD)
+check(not grab(bob, 3) and #notifies(bob, BLOCKED) == said and #notifies(bob, SHIELD) > shielded, "prise sous vitre : refus du bouclier, pas de la vitre")
+check(not grab(bob, 1), "prise sans vitre : refusée aussi par le bouclier")
+shop:SetAttribute("BaseShieldUntil", nil)
+PLAYED[ada] = 10
+standBy(bob, shop, 3)
+advance(3)
+hit(bob, 3)
+check(Glass.GetHits(shop, 3) == 3 and #notifies(bob, "This player is new") >= 1, "débutant protégé : pareil")
+check(not grab(bob, 3) and #notifies(bob, BLOCKED) == said, "débutant protégé : son refus, pas celui de la vitre")
+PLAYED[ada] = nil
+advance(0.5)
 
 section("4. trois coups, quelle que soit l'arme ; cassée pour tous")
 DAMAGE[bob] = 1

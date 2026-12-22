@@ -5,12 +5,11 @@
 # Banc vitrepresentoir (Cantin 21/12, réserve, lot vitre-presentoir) : vitre à casser avant de voler un objet exposé. Vrais
 # DisplayGlassService, PvPService, WindowService, DisplayService, SkillTreeService, CarryService, PvPController et
 # DisplayGlassController sur le faux Roblox d'a32.
-# Les lignes des fichiers d'autres lots sont dans pose.patch : appliquées ici à une copie de src si l'arbre testé ne les a pas
-# encore ; sur l'arbre posé, rien n'est appliqué.
 #   on           le vol entier, vitre comprise (bulle du code) ;
 #   modele       le modèle de Clément, étiré à l'objet, fissures, socle ;
 #   off          interrupteur coupé, lignes posées : aucun effet ;
-#   sanslignes   interrupteur allumé, lignes de pose.patch absentes : service inerte ;
+#   dedans       porte refaite avec le voleur dedans, porte recassée, puis verrou du propriétaire ;
+#   sanslignes   interrupteur allumé, accroches de PvPService retirées : service inerte ;
 #   mut-<nom>    « on » avec une ligne du vrai code cassée : au moins un échec attendu.
 #   bash run.sh [racine du dépôt] [scénarios…]      VERBOSE=1 : sortie complète
 if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
@@ -27,7 +26,7 @@ ROOT="${ROOT%/src}"
 shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on modele off sanslignes mut-coup mut-prise mut-droit mut-echange mut-fermeture mut-tri mut-profil}"
+SCENARIOS="${*:-on modele dedans off sanslignes mut-coup mut-prise mut-droit mut-echange mut-fermeture mut-tri mut-profil mut-ordre mut-recasse}"
 LABEL="banc vitrepresentoir (vitre à casser sur un objet exposé)"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
 if ! grep -q "DisplayGlass = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then
@@ -38,27 +37,15 @@ FILES="shared $(if [ -d "$SRC/client/Controllers/UI" ]; then echo client/Control
 
 OUTDIR="$(mktemp -d)"
 trap 'rm -rf "${OUTDIR:?}"' EXIT
-# Copie de src en LF, avec les lignes de pose.patch (sauf si l'arbre les a déjà).
-mkdir -p "$OUTDIR/pose"
-cp -r "$SRC" "$OUTDIR/pose/src"
-if ! grep -q "function PvPService.StealBlocked" "$SRC/server/Services/PvPService.luau"; then
-	(cd "$OUTDIR/pose" && tr -d '\r' < "$H/pose.patch" > pose.diff && grep '^+++ b/' pose.diff | sed 's#^+++ b/##' | xargs sed -i 's/\r$//' && patch -s -p1 < pose.diff) \
-		|| { echo "$LABEL : INCOMPLET, pose.patch ne s'applique plus : 0 vérification(s), 1 échec(s)"; exit 1; }
-fi
 
 sources() {
-	(cd "$FROM" && find $FILES -name '*.luau' | sort) | awk -v root="$FROM" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
+	(cd "$SRC" && find $FILES -name '*.luau' | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 }
 
 total_checks=0
 total_fails=0
 for name in $SCENARIOS; do
 	OUT="$OUTDIR/run.$name.luau"
-	FROM="$OUTDIR/pose/src"
-	if [ "$name" = "sanslignes" ]; then
-		FROM="$SRC"
-		if grep -q "function PvPService.StealBlocked" "$SRC/server/Services/PvPService.luau"; then echo "  sanslignes : lignes posées dans cet arbre, passe sans objet"; continue; fi
-	fi
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
 		echo "SCENARIO = \"$name\""

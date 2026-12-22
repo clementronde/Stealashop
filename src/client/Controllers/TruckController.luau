@@ -1259,6 +1259,9 @@ local function otherTargetFor(targetId: string): Instance?
 		return nil
 	end
 	for _, target in CollectionService:GetTagged(HIT_TARGET_TAG) do
+		if target:GetAttribute("GlassHits") ~= nil then
+			continue -- Cantin 21/12 (Features.DisplayGlass) : vitre d'un présentoir, sons de DisplayGlassController
+		end
 		if target:GetAttribute(WINDOW_ID_ATTRIBUTE) == targetId and target:GetAttribute(BROKEN_TARGET_ATTRIBUTE) ~= true then
 			return target
 		end

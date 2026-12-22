@@ -1135,6 +1135,26 @@ local PlotLockGate: ModelSpec = {
 }
 Models.PlotLockGate = PlotLockGate
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, PlotLockGate)
+
+-- Vitre d'un présentoir (Cantin 21/12, Features.DisplayGlass ; Config/DisplayGlass) : un seul modèle, ReplicatedStorage/Assets
+-- (n'importe quel sous-dossier). DisplayGlassService en pose une copie autour de chaque objet protégé, étirée axe par axe de
+-- Root à la boîte de l'objet. Facultatif : absent, une bulle du code.
+local PlotDisplayGlass: ModelSpec = {
+	Key = "PlotDisplayGlass",
+	Label = "vitre d'un présentoir",
+	Category = "Parcelles",
+	Names = { "WIN_Plot_DisplayGlass" },
+	Class = "Model",
+	PrimaryPart = "Root",
+	Parts = {
+		{ Name = "Root", Class = "BasePart", Invisible = true },
+		{ Name = "Intact", Class = "Model" },
+		{ Name = "Cracks", Class = "Model", Optional = true },
+		{ Name = "Shards", Class = "Model", Optional = true },
+	},
+}
+Models.PlotDisplayGlass = PlotDisplayGlass
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, PlotDisplayGlass)
 -- Cabine d'essayage (a411, vague GC6, L-113 ; noms proposés à Clément, pas encore livrés) : tout est facultatif, rien
 -- n'est contrôlé tant que le modèle n'existe pas.
 --   Cabine : un Model (ou une pièce) nommé FittingRoom (Config/Disguise.Cabin.ModelName), n'importe où dans la parcelle

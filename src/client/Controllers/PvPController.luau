@@ -449,7 +449,8 @@ local function refreshItem(watch: ItemWatch)
 	end
 	local prompt = watch.Prompt
 	if prompt then
-		local enabled = state.Allowed
+		-- Cantin 21/12 (Features.DisplayGlass) : objet encore sous sa vitre (attribut de DisplayGlassService), pas d'invite.
+		local enabled = state.Allowed and watch.Model:GetAttribute("UnderGlass") ~= true
 		if prompt.Enabled ~= enabled then
 			prompt.Enabled = enabled
 		end
@@ -819,6 +820,12 @@ local function watchItem(instance: Instance)
 		updatePlot(state, localRoot())
 	end
 	refreshItem(watch)
+	instance:GetAttributeChangedSignal("UnderGlass"):Connect(function() -- Cantin 21/12 : vitre posée ou cassée
+		watch.Seen = nil
+		if itemWatches[instance] == watch then
+			refreshItem(watch)
+		end
+	end)
 end
 
 local function unwatchItem(instance: Instance)
