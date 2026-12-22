@@ -224,7 +224,7 @@ local function sliderTick(value: number)
 end
 
 -- L-432 : tic doux de la liste qui défile (Config/UiMotion.ScrollTick).
-local rowsPassed = 0 -- rangées passées au-dessus du haut de la liste, à la dernière lecture
+local rowsPassed: number? = nil -- rangées passées au-dessus du haut de la liste ; nil : pas lues depuis l'ouverture
 local scrollTickAt = -math.huge -- os.clock du dernier tic
 local function scrollTickOn(): boolean
 	local module = Shared:FindFirstChild("LiveFeatures")
@@ -254,10 +254,11 @@ local function onScrolled(scroll: ScrollingFrame)
 		return
 	end
 	local passed = countPassed(scroll)
-	if passed == rowsPassed then
+	local before = rowsPassed
+	rowsPassed = passed
+	if before == nil or passed == before then
 		return
 	end
-	rowsPassed = passed
 	local now = os.clock()
 	if now - scrollTickAt < 1 / SCROLL_TICK.MaxPerSecond or not scrollTickOn() then
 		return
@@ -1019,7 +1020,7 @@ local function open()
 		return
 	end
 	isOpen = true
-	rowsPassed = if current.scroll then countPassed(current.scroll) else 0 -- L-432 : l'ouverture ne fait pas de tic
+	rowsPassed = nil -- L-432 : l'ouverture ne fait pas de tic
 	paint(current, false)
 	Motion.Open(current.gui)
 end
