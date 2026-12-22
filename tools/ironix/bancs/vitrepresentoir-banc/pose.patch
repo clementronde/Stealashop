@@ -1,0 +1,224 @@
+diff --git a/src/client/Controllers/HitController.luau b/src/client/Controllers/HitController.luau
+index a2214c9..68cbc75 100644
+--- a/src/client/Controllers/HitController.luau
++++ b/src/client/Controllers/HitController.luau
+@@ -290,6 +290,9 @@ local function findTarget(root: BasePart): (string?, Vector3?, boolean, Instance
+ 		end
+ 	end
+ 	for _, target in CollectionService:GetTagged(HIT_TARGET_TAG) do
++		if target:GetAttribute(OWNER_ATTRIBUTE) == player.UserId then
++			continue -- Cantin 21/12 (Features.DisplayGlass) : la vitre d'un présentoir de sa propre boutique
++		end
+ 		consider(target, false, target, "Event")
+ 	end
+ 	return bestId, bestPoint, bestIsWindow, bestModel, bestKind
+diff --git a/src/client/Controllers/PvPController.luau b/src/client/Controllers/PvPController.luau
+index 3edb42a..e45b23c 100644
+--- a/src/client/Controllers/PvPController.luau
++++ b/src/client/Controllers/PvPController.luau
+@@ -448,7 +448,8 @@ local function refreshItem(watch: ItemWatch)
+ 	end
+ 	local prompt = watch.Prompt
+ 	if prompt then
+-		local enabled = state.Allowed
++		-- Cantin 21/12 (Features.DisplayGlass) : objet encore sous sa vitre (attribut de DisplayGlassService), pas d'invite.
++		local enabled = state.Allowed and watch.Model:GetAttribute("UnderGlass") ~= true
+ 		if prompt.Enabled ~= enabled then
+ 			prompt.Enabled = enabled
+ 		end
+@@ -813,6 +814,12 @@ local function watchItem(instance: Instance)
+ 		updatePlot(state, localRoot())
+ 	end
+ 	refreshItem(watch)
++	instance:GetAttributeChangedSignal("UnderGlass"):Connect(function() -- Cantin 21/12 : vitre posée ou cassée
++		watch.Seen = nil
++		if itemWatches[instance] == watch then
++			refreshItem(watch)
++		end
++	end)
+ end
+ 
+ local function unwatchItem(instance: Instance)
+diff --git a/src/client/Controllers/TruckController.luau b/src/client/Controllers/TruckController.luau
+index 59caaea..4d45d47 100644
+--- a/src/client/Controllers/TruckController.luau
++++ b/src/client/Controllers/TruckController.luau
+@@ -1259,6 +1259,9 @@ local function otherTargetFor(targetId: string): Instance?
+ 		return nil
+ 	end
+ 	for _, target in CollectionService:GetTagged(HIT_TARGET_TAG) do
++		if target:GetAttribute("GlassHits") ~= nil then
++			continue -- Cantin 21/12 (Features.DisplayGlass) : vitre d'un présentoir, sons de DisplayGlassController
++		end
+ 		if target:GetAttribute(WINDOW_ID_ATTRIBUTE) == targetId and target:GetAttribute(BROKEN_TARGET_ATTRIBUTE) ~= true then
+ 			return target
+ 		end
+diff --git a/src/server/Services/PvPService.luau b/src/server/Services/PvPService.luau
+index c97e991..76f2f79 100644
+--- a/src/server/Services/PvPService.luau
++++ b/src/server/Services/PvPService.luau
+@@ -565,6 +565,12 @@ function PvPService.KeepsInside(_player: Player, _plot: Model): boolean
+ 	return false
+ end
+ 
++-- Vitre des présentoirs (Cantin 21/12, Features.DisplayGlass / …Dev) : point d'accroche, « rien » par défaut (rien ne change).
++-- DisplayGlassService le remplace : raison du refus de la prise sur `slot` (puis clé et texte du message) tant que sa vitre tient.
++function PvPService.StealBlocked(_player: Player, _plot: Model, _slot: number): (string?, string?, string?)
++	return nil, nil, nil
++end
++
+ local shops: { [Model]: Shop } = {}
+ local holds: { [Player]: Hold } = {}
+ local thefts: { [Player]: Theft } = {}
+@@ -1930,6 +1936,17 @@ local function shopRefusal(player: Player, plot: Model): (string?, string?, stri
+ 	return nil, nil, nil
+ end
+ 
++-- Cantin 21/12 (Features.DisplayGlass) : `player` a-t-il le droit de voler dans `plot` en ce moment, là où il est ? Mêmes règles
++-- que la prise (boutique ouverte, dedans, mains vides, ni interdit, ni victime protégée) ; refus dit au joueur, sauf `quiet`.
++-- Lu par DisplayGlassService avant chaque coup sur une vitre.
++function PvPService.CanRobInside(player: Player, plot: Model, quiet: boolean?): boolean
++	local reason, key, message = shopRefusal(player, plot)
++	if reason and key and message and not quiet then
++		notice(player, key, message)
++	end
++	return reason == nil
++end
++
+ -- Vague 51 (a165) : tolérance au retard du réseau, la même que les rayons (StoreHeistService.ReachPad :
+ -- min(WalkSpeed × (ping + Balance.Heist.ReachLatencyPad), plafond), lus sur le serveur). require protégé et
+ -- fait au premier besoin (pas de boucle de require au démarrage) : sans StoreHeistService (bancs), 0.
+@@ -1991,7 +2008,7 @@ local function stealRefusal(player: Player, plot: Model, slot: number, lenient:
+ 	if not DisplayService.HasRoom(player) then
+ 		return "plus de place chez le voleur", "Full", MESSAGES.Full
+ 	end
+-	return nil, nil, nil
++	return PvPService.StealBlocked(player, plot, slot) -- Cantin 21/12 (Features.DisplayGlass) : objet encore sous sa vitre
+ end
+ 
+ -- Vague 31 (L-112) : refus d'une prise de l'objet sous antivol `uid` posé au sol de `plot`. Mêmes règles que
+diff --git a/src/server/Services/SkillTreeService.luau b/src/server/Services/SkillTreeService.luau
+index a19b0fc..24736d7 100644
+--- a/src/server/Services/SkillTreeService.luau
++++ b/src/server/Services/SkillTreeService.luau
+@@ -239,6 +239,7 @@ local MERGED: { [string]: { string } } = SkillTree.Merged or {}
+ local TREE_V2: boolean = SkillTree.V2 == true
+ -- Cantin 09/12 (Features.DoorBreaker) : Id gardé au chargement même quand la compétence est coupée (voir sanitize).
+ local DORMANT_DOOR_BREAKER = "DoorBreaker"
++local DORMANT_DISPLAY_GLASS = "DisplayGlass" -- Cantin 21/12 (Features.DisplayGlass) : pareil
+ 
+ -- Niveau entier sauvegardé, borné à [0, max] (0 si illisible).
+ local function savedLevel(value: any, max: number): number
+@@ -370,7 +371,7 @@ local function sanitize(data: Data): number
+ 		end
+ 		-- Cantin 09/12 : Door Breaker acheté sur le DEV, interrupteur coupé ici (Features.DoorBreaker) : gardé tel quel dans le
+ 		-- profil, sans attribut ni effet (aucune perte quand l'interrupteur se rallume).
+-		if key == DORMANT_DOOR_BREAKER and SkillTree.ById[key] == nil and type(value) == "number" then
++		if (key == DORMANT_DOOR_BREAKER or key == DORMANT_DISPLAY_GLASS) and SkillTree.ById[key] == nil and type(value) == "number" then
+ 			clean[key :: string] = value
+ 			count += 1
+ 			continue
+diff --git a/src/shared/Config/SkillTree.luau b/src/shared/Config/SkillTree.luau
+index e4470a5..fec6d8d 100644
+--- a/src/shared/Config/SkillTree.luau
++++ b/src/shared/Config/SkillTree.luau
+@@ -116,6 +116,7 @@ export type SkillId =
+ 	| "FittingRoom"
+ 	| "BoxLuck"
+ 	| "DoorBreaker" -- Cantin 09/12 (Features.DoorBreaker)
++	| "DisplayGlass" -- Cantin 21/12 (Features.DisplayGlass)
+ 
+ export type Opens = { Id: SkillId, Level: number }
+ 
+@@ -535,6 +536,30 @@ if DOOR_BREAKER then
+ 	ById.DoorBreaker = breaker
+ end
+ 
++-- Cantin 21/12 (Features.DisplayGlass, ou DisplayGlassDev dans le jeu DEV) : vitre à casser sur les objets exposés qui
++-- rapportent le plus (DisplayGlassService). Niveaux et textes : Config/DisplayGlass ; prix V0 : ceux de Reinforced Door (table
++-- active), comme Door Breaker. Coupé : la compétence n'existe pas.
++if Features.DisplayGlass == true or (Features.DisplayGlassDev == true and ProductIds.IsDev == true) then
++	local Glass = require(script.Parent.DisplayGlass)
++	local door = ById.GlassThickness
++	local glass: Skill = {
++		Id = "DisplayGlass",
++		BonusKind = "Label",
++		Tile = "Tile_DisplayGlass",
++		TileOptional = true,
++		DisplayName = "Display Glass", -- V0
++		Stat = "Protected", -- V0
++		Description = "Glass covers your best items: thieves must break it first.", -- V0
++		MaxLevel = #Glass.Levels,
++		Prices = table.clone(door.Prices),
++		Effects = table.clone(Glass.Effects),
++		Labels = table.clone(Glass.Labels),
++		Coded = #Glass.Levels,
++	}
++	table.insert(List, (table.find(List, door) :: number) + 1, glass)
++	ById.DisplayGlass = glass
++end
++
+ -- L-738 (Clément « Potion retiré du v1 », Cantin 10/12 ; Features.Potions) : potions retirées de ce serveur. Les tuiles
+ -- PotionLuck et PotionTime restent dans List (prix de Config/Economy, niveaux sauvegardés gardés sans effet) mais sont
+ -- cachées (HiddenHere, comme la cabine d'essayage) et jamais achetables (Coded = 0). Box Luck s'ouvrait après Potion Luck 1 :
+@@ -664,6 +689,7 @@ if UPGRADES_LIST then
+ 		GlassThickness = "Defense",
+ 		GlassRegen = "Defense",
+ 		Curtain = "Defense",
++		DisplayGlass = "Defense", -- Cantin 21/12 (absente si Features.DisplayGlass est coupé)
+ 		DoorBreaker = "Attack",
+ 		BoxLuck = "Money",
+ 		OfflineTime = "Money",
+@@ -674,7 +700,7 @@ if UPGRADES_LIST then
+ 			skill.Category = category
+ 		end
+ 	end
+-	for _, id in { "GlassThickness", "DoorBreaker", "GlassRegen", "BoxLuck" } do
++	for _, id in { "GlassThickness", "DoorBreaker", "GlassRegen", "BoxLuck", "DisplayGlass" } do
+ 		local skill = ById[id]
+ 		if skill and #skill.Prices >= 3 then
+ 			local prices = table.clone(skill.Prices) -- la table de Config/Economy n'est jamais changée
+diff --git a/src/shared/Contract/Models.luau b/src/shared/Contract/Models.luau
+index e504979..17c50d7 100644
+--- a/src/shared/Contract/Models.luau
++++ b/src/shared/Contract/Models.luau
+@@ -1101,6 +1101,26 @@ local PlotLockGate: ModelSpec = {
+ }
+ Models.PlotLockGate = PlotLockGate
+ table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, PlotLockGate)
++
++-- Vitre d'un présentoir (Cantin 21/12, Features.DisplayGlass ; Config/DisplayGlass) : un seul modèle, ReplicatedStorage/Assets
++-- (n'importe quel sous-dossier). DisplayGlassService en pose une copie autour de chaque objet protégé, étirée axe par axe de
++-- Root à la boîte de l'objet. Facultatif : absent, une bulle du code.
++local PlotDisplayGlass: ModelSpec = {
++	Key = "PlotDisplayGlass",
++	Label = "vitre d'un présentoir",
++	Category = "Parcelles",
++	Names = { "WIN_Plot_DisplayGlass" },
++	Class = "Model",
++	PrimaryPart = "Root",
++	Parts = {
++		{ Name = "Root", Class = "BasePart", Invisible = true },
++		{ Name = "Intact", Class = "Model" },
++		{ Name = "Cracks", Class = "Model", Optional = true },
++		{ Name = "Shards", Class = "Model", Optional = true },
++	},
++}
++Models.PlotDisplayGlass = PlotDisplayGlass
++table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, PlotDisplayGlass)
+ -- Cabine d'essayage (a411, vague GC6, L-113 ; noms proposés à Clément, pas encore livrés) : tout est facultatif, rien
+ -- n'est contrôlé tant que le modèle n'existe pas.
+ --   Cabine : un Model (ou une pièce) nommé FittingRoom (Config/Disguise.Cabin.ModelName), n'importe où dans la parcelle
+diff --git a/src/shared/FallbackSignal.luau b/src/shared/FallbackSignal.luau
+index 88c79a2..997e8d2 100644
+--- a/src/shared/FallbackSignal.luau
++++ b/src/shared/FallbackSignal.luau
+@@ -117,6 +117,8 @@ FallbackSignal.Known = {
+ 	{ Id = "StoreReqSign", File = C .. "StoreReqSignController.luau", Asset = "StoreReqSign", Where = "Billboards", Class = "Model" },
+ 	-- Modèles et textures
+ 	{ Id = "LockGate", File = C .. "ShopLockGateController.luau", Asset = "WIN_Plot_LockGate", Where = "Assets", Class = "Model" },
++	-- Cantin 21/12 (Features.DisplayGlass) : « Element » = dit seulement en jeu, donc jamais tant que l'interrupteur est coupé.
++	{ Id = "DisplayGlass", File = "server/Services/DisplayGlassService.luau", Asset = "WIN_Plot_DisplayGlass", Where = "Element" },
+ 	{ Id = "BoxTrail", File = C .. "TruckController.luau", Asset = "FX_BoxTrail", Where = "Assets" },
+ 	{ Id = "WitnessSearchIcon", File = C .. "WitnessController.luau", Asset = "bulle du vigile, icône de recherche", Where = "Element" },
+ 	-- Une ligne par texture : Report("CosmeticTexture:<nom>").
