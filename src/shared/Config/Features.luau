@@ -5306,7 +5306,7 @@ local Features = {
 	SmallScreens2212Dev = true,
 	-- L-456 point 2 : la copie de BB_TrainBubble prend la taille de Config/Bubbles (disque de 11,8 % de la hauteur de l'écran,
 	-- 48 px au moins) au lieu des 150 px du modèle. Sur téléphone la bulle devient PLUS PETITE (disque de 100 à 48 px), plus grande
-	-- sur PC : éteint partout jusqu'au choix de Cantin. Lu à chaque bulle. false = la taille du modèle.
+	-- sur PC : éteint partout, Cantin garde la taille du modèle (22/12). Lu à chaque bulle. false = la taille du modèle.
 	BubbleScreenSize = false,
 	BubbleScreenSizeDev = false,
 }
