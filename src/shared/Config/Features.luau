@@ -5309,6 +5309,11 @@ local Features = {
 	-- sur PC : éteint partout, Cantin garde la taille du modèle (22/12). Lu à chaque bulle. false = la taille du modèle.
 	BubbleScreenSize = false,
 	BubbleScreenSizeDev = false,
+	-- L-1008 point 4 (b), accord de Cantin (22/12) : grande annonce (UI_Announce.BigAnnounce de Clément) : « <joueur> GOT », et
+	-- son fond (RarityBack) à la couleur de la rareté de l'objet au lieu du doré (AnnounceController). Sans RarityBack (ancienne
+	-- carte) : comme avant. false = comme avant.
+	BigAnnounceRarity = true,
+	BigAnnounceRarityDev = true,
 }
 
 export type Features = typeof(Features)
