@@ -1,6 +1,6 @@
 # Lot R : zone 3 à 300 000, Speed à la première rareté rapportée (Cantin 22/12, L-995 points 1 et 4)
 
-Base : `main` à 155103f6 (fusionné). Statut : Codé, Vérifié auto. Rien poussé, rien touché dans Studio, aucun Play.
+Base : `integ-2212` à 522fbc8c (`main` 155103f6, ce lot et le geste), fusionné. Statut : Codé, Vérifié auto. Rien poussé, rien touché dans Studio, aucun Play.
 
 ## A. Zone 3 à 300 000
 - `Config/Zones` : `ZONE3_SIGN_SPEED = 300_000`, interrupteur `Zone3Sign` / `Zone3SignDev` = true, table 2 seulement, lu au chargement. `Economy.SpeedRequired` reste à 1,6 M (repère de conversion). Panneau, bandeau, tapis, tuto et barre d'objectif lisent `Config/Zones`. Zone 4 : 170 M.
@@ -17,10 +17,10 @@ Base : `main` à 155103f6 (fusionné). Statut : Codé, Vérifié auto. Rien pous
 ## B. Speed à la première rareté
 - Interrupteur `RarityDiscoverySpeed` / `Dev` = true, lu à chaque rangement et à chaque chargement de profil, serveur seulement ; dans `LiveFeatures.Hot` : se coupe sans nouveau serveur (en PROD la clé `RarityDiscoverySpeed` suffit, dans le DEV il faut couper les deux). Montants : `Config/Index.RarityFinds` (150 ; 15 000 ; 300 000 ; 3 M ; 250 M ; 6 B).
 - `UnboxService.stowItem` appelle `IndexService.PayRarityFind` seulement quand `StoreHeistService.OriginOf` rend un magasin de la map. Même exécution que l'objet, avant l'Index et avant la sauvegarde immédiate.
-- Seulement pour celui qui a pris l'objet sur le rayon et l'a seul porté : `StoreHeistService` note `TakenBy` (UserId) dans le payload à la prise ; `CarryService.StartCarry`, seul passage de tous les portages, l'efface dès qu'un autre joueur porte l'objet ; `UnboxService` compare. Lâché puis repris par lui : payé. Ramassé par un autre ou dénoncé, même rendu ensuite : rien, et le couple reste libre. Revenu au rayon, ou ouvert par un joueur et pris par un autre après la réservation : le preneur est celui qui prend.
-- C'est la même table du rayon au rangement (chute, ramassage, `Transfer`) : rien ne la copie, aucun remote ne l'envoie. `BestHeistZone` ne change pas (le porteur).
+- Règle de Cantin (22/12, remplace « volé et ramené par lui ») : la prime va à celui qui range l'objet, quel que soit le chemin entre les mains. Un ami avancé peut donc en offrir une. Un seul versement par objet : celui qui l'a pris ou porté avant n'a rien. Le champ `TakenBy` est retiré ; `CarryService`, `StoreHeistService` et `Types/Carry` sont identiques à `main`.
+- `UnboxService.storeZoneOf` écarte seul le reste : préfixe « Truck_ » (camion, fourgon, pluie « Truck_ItemRain »), rayon d'événement en place (`OriginOf` rend `true`), rayon retiré ou inconnu (`nil`). Un objet volé dans une boutique passe par PvPService, jamais par ce rangement. Rien à corriger là.
 - Zone du couple : celle de l'objet, au plus celle du magasin ; Secret : celle du magasin.
-- Objet ramassé par un autre, cadeau, admin (don d'objet), vol entre joueurs, camion, fourgon, tour, pluie, caisse Robux : ni prime ni couple pris.
+- Cadeau, admin (don d'objet), vol entre joueurs, camion, fourgon, tour, pluie, caisse Robux : ni prime ni couple pris.
 - Profil : `RarityFinds[« zone:rareté »] = true`, facultatif, absent du gabarit. Absent au chargement : rempli depuis l'Index, sans rien verser ; les objets de la caisse Robux (`Exclusive`) et les objets hors tirage (`OutOfDraw`, donnés en cadeau) n'y prennent aucun couple. RESET : tout est à regagner, même avec des objets Robux gardés. Copie et RESTORE : le champ suit le profil entier. Renaissance : gardé, une fois à vie.
 - Couple noté avant le versement ; si StatsService refuse, il est rendu.
 - Message existant (`Notify`, vert) : « NEW RARITY! +150 Speed », montant × trail. Pendant le tuto, UI_Toast ne montre qu'un message à la fois : il passe après « Item secured! ».
@@ -36,10 +36,10 @@ Base : `main` à 155103f6 (fusionné). Statut : Codé, Vérifié auto. Rien pous
 Les montants restent bons : 5 primes dans la première heure (médiane), un coup de pouce visible au début, aucun effet sur le long terme (les écarts en zone 6 sont du bruit). Non changés.
 
 ## Preuves
-- `rarete2212` (neuf) : 463 vérifications, 0 échec (allumé, par `…Dev`, coupé, et le vrai chemin de la prise : vrais StoreHeistService, CarryService et remotes). Le rangement et la prise sont deux parties, sur deux faux Roblox, liées par le champ `TakenBy`. Les quatre défauts de la relecture ont été reproduits avant correction (15 échecs : 11 au rangement, 4 à la prise). RESET : texte du vrai `keepPurchases` d'AdminService, sorti par `run.sh`. Achat : vrai reçu Robux de la caisse. Mutants : 21 rouges sur 21, dont un par point (`exclusif`, `relais`, `horstirage`, `chaud`). Lancé directement, pas encore dans le lanceur.
+- `rarete2212` (neuf) : 465 vérifications, 0 échec. Rangement seul : allumé, par `…Dev`, coupé. Partie « prise » : le chemin entier, de la caisse à la zone safe, avec les vrais StoreHeistService, CarryService, UnboxService et IndexService et les vrais remotes : pris et rangé, ramassé par un autre, relais puis repris, dénonciation (`Transfer`), retour au rayon (un seul versement à chaque fois, l'autre joueur n'a rien) ; pluie, camion, tour, tour retirée pendant le portage, objet volé à un joueur (rien). RESET : texte du vrai `keepPurchases` d'AdminService. Achat : vrai reçu Robux de la caisse. Mutants : 21 rouges sur 21, dont pluie payée, objet volé à un joueur payé, premier preneur payé, tous les porteurs payés. Lancé directement, pas encore dans le lanceur.
 - `debut2212` : 454, 0 échec, avec la partie `fuite3` (zone 3) et le mutant `seuil3` (rouge). Les 13 anciens mutants n'ont pas été relancés.
 - `panneaux1612` adapté à 3K et 300K : 541, 0 échec.
-- Voisins de la prise et du portage (reçu `20261222-170518-925a5926`) : carrynotlost, prodreset, stowsave, coteobjet verts ; debut2212 y a dépassé son délai (machine chargée), relancé seul : vert (reçu `20261222-172502-925a5926`). `clement1412` : parties sol et cadeau vertes ; partie zones rouge parce qu'elle attend `Zone1WindowHP5 = false`, alors que `main` a `true` (pas ce lot).
+- Voisins (reçu `20261222-173752-0556fe68`, `--jobs 4`) : carrynotlost, stowsave, coteobjet, debut2212 verts. `prodreset` vert au commit 925a5926 (reçu `20261222-170518-925a5926`), pas relancé depuis. `clement1412` y était rouge dans sa seule partie zones : elle attend `Zone1WindowHP5 = false`, `main` a `true` (pas ce lot).
 - Voisins du premier rendu (reçu `20261222-163217-36f19191`) : stowsave, indexf2r, firstheist, zone7prep, prodreset, debut2212 verts. `a486` et `zone2easy` rouges aussi sur la base (reçu `20261222-163419-76107217`).
   - `zone2easy` : s'arrête sur la base aussi (il cherche `Zone2Easy = false`). `Zone3Sign` y est maintenant coupé, comme `Zone2Sign` : les lignes de zone 3 ajoutées par ce lot ont disparu.
   - `a486` : 44 échecs sur la base, 50 ici ; modification ci-dessous.
@@ -53,12 +53,11 @@ Les montants restent bons : 5 primes dans la première heure (médiane), un coup
 - Texte « NEW RARITY! +%s Speed », couleur verte de « Item secured! ».
 - Un Secret déjà dans l'Index d'un ancien profil compte pour toutes les zones (l'Index ne dit pas d'où il vient).
 - Un objet sorti du tirage que le joueur avait vraiment volé avant laisse payer sa rareté une fois (accepté par le chef).
-- Éteint, rien n'est noté : une rareté rapportée pendant la coupure sera payée au prochain objet de cette rareté après rallumage, une seule fois.
-- Nom du champ : `TakenBy`. Il est posé aussi quand l'interrupteur est coupé, sans effet.
+- Coupure à chaud : un profil qui a déjà `RarityFinds` n'y note rien, donc une rareté rapportée pendant la coupure est payée au prochain objet de cette rareté, une seule fois. Un profil sans le champ, chargé pendant la coupure, est converti depuis l'Index au premier rangement après le rallumage : les raretés volées entre-temps ne paient plus.
 - Zone 7 : aucun montant, donc aucune prime ; à fixer avant de l'allumer.
 
 ## Fichiers hors « Possède »
-- `StoreHeistService` (`payloadFor` et ses deux appels, type), `CarryService.StartCarry` (3 lignes), `Types/Carry` et `Config/LiveFeatures.Hot` (2 lignes), confiés par le chef.
+- `Config/LiveFeatures.Hot` (2 lignes), confié par le chef.
 - Outils : `sim-v1/joueur.luau` et `sim.sh` (prime par rareté au lieu de par objet), `zone2easy-banc/run.sh`.
 
 ## Ce que Cantin regarde en jeu (DEV publié)
