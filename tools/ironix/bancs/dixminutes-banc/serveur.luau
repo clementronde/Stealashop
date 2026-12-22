@@ -234,7 +234,7 @@ local function partie(nom, opts)
 	while j.t < opts.duree do
 		-- la nuit
 		if opts.alerte then
-			local a, nuit = opts.alerte, opts.nuit or 15
+			local a, nuit = opts.alerte, opts.nuit or 120
 			if NIGHT_PHASE == "Day" and j.t >= a and j.t < a + 30 then FIN_ALERTE = heure() + a + 30 - j.t setPhase("Warning")
 			elseif NIGHT_PHASE == "Warning" and j.t >= a + 30 then
 				FIN_ALERTE = heure() + nuit
@@ -362,7 +362,7 @@ print("== B. la nuit au pire moment : l'alerte commence à chaque quart de minut
 do
 	local mauvais, pire, sansZone, tot, tard = {}, 0, {}, math.huge, 0
 	for a = 5, 485, 15 do
-		local j = partie("nuit" .. a, { duree = 720, alerte = a })
+		local j = partie("nuit" .. a, { duree = 900, alerte = a })
 		local liste = allersRetours(j.trames)
 		if #liste > 0 then table.insert(mauvais, `alerte à {a} s : {liste[1]}`) end
 		pire = math.max(pire, #liste)

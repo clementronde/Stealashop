@@ -2508,7 +2508,9 @@ V7S.After = function(step: number, clock: number): (string?, string, Vector3?)
 				end
 				return ok and result == true
 			end
-			local blocked = rootPart() == nil or yes("Blocked") or yes("Opening")
+			local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+			local pack: any = if playerGui then playerGui:FindFirstChild("UI_StarterPack") else nil -- s'ouvre sans ScreenGroup garanti
+			local blocked = rootPart() == nil or yes("Blocked") or yes("Opening") or (pack ~= nil and pack:IsA("ScreenGui") and pack.Enabled)
 			if V7S.Blocked and not blocked then
 				V7S.ClearSince = clock
 			end

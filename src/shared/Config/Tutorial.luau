@@ -993,7 +993,7 @@ local Tutorial = {
 	Fixes = {
 		NightSoon = 8, -- s avant la nuit : la consigne passe à « rentre » (couloir) ou au tapis (zone safe), puis ne bouge plus
 		SecondSteal = 120, -- s : second vol guidé (V5.SecondStealTimeout sans les corrections)
-		SecondStealMax = 300, -- s : la même limite tant qu'il porte un objet, est dans un magasin ou reprend l'objet offert
+		SecondStealMax = 300, -- s : la même limite tant qu'il porte un objet, est dans le couloir ou un magasin, ou reprend l'objet offert
 		EmptyConfirm = 1, -- s : magasin ouvert resté sans colis ni objet pour lui avant d'en viser un autre
 		RefillRetry = 10, -- s entre deux demandes de colis quand tous les magasins de la zone du tuto sont vides
 	},

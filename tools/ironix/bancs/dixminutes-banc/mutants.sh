@@ -29,6 +29,7 @@ deux-consignes|on|$G|s/guide == \"Shown\"/false/; s/busy = busy or \(guide ~= ni
 par-dessus-tout|on|$C|s/if V7S\.Blocked or covered\(\) then/if covered() then/
 clignote|on|$K|s/Settle = 0\.5/Settle = 0/
 message-interminable|on|$K|s/TellTime = 5/TellTime = 12/
+second-vol-lache|on|$S|s/busyWithGift or street or/busyWithGift or/
 starter-sans-attente|starter|$M|s/< at or waits then/< at then/
 starter-pas-acquis|starter|$M|s/gifts\.EndGiftShown = true/local _ = 0/
 starter-bloque|starter|$M|s/(\t\t\treturn true\r?\n\t\tend\r?\n\tend\r?\n\treturn )false(\r?\nend\r?\n\r?\nfunction MonetizationService\.StarterAuto\.tick)/\${1}true\$2/

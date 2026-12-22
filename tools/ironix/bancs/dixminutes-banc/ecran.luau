@@ -233,6 +233,7 @@ if GUIDE then
 		["dans un magasin"] = function(oui) a.StealthStore = if oui then "STORE_Z1_Kiosque" else nil end,
 		["poursuite"] = function(oui) chased.on = oui end,
 		["mort"] = function(oui) t.player.Character = if oui then nil else t.root.Parent end,
+		["Starter Pack ouvert, sans ScreenGroup"] = function(oui) if oui then t.gui:Add(new("ScreenGui", "UI_StarterPack", { Enabled = true })) else t.gui:FindFirstChild("UI_StarterPack"):Destroy() end end,
 		["fenêtre ouverte"] = function(oui) if oui then t.gui:Add(new("ScreenGui", "UI_Index", { Enabled = true, Attributes = { ScreenGroup = "Windows" } })) else t.gui:FindFirstChild("UI_Index"):Destroy() end end,
 	} do
 		geste(true) t.play(1)

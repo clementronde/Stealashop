@@ -1812,14 +1812,16 @@ function Late.night(session: Session, position: Vector3?, thief: boolean): (stri
 	return nil, nil
 end
 
--- Le second vol se termine : SecondSteal s, sauf objet sur la tête, dans un magasin, ou objet offert à reprendre (SecondStealMax).
-function Late.secondOver(session: Session, busyWithGift: boolean): boolean
+-- Le second vol se termine : SecondSteal s, sauf objet sur la tête, dans le couloir (il casse ou il y va : jamais lâché en pleine
+-- rue), dans un magasin, ou objet offert à reprendre (SecondStealMax).
+function Late.secondOver(session: Session, busyWithGift: boolean, position: Vector3?): boolean
 	if not Late.fixes() then
 		return os.clock() >= session.secondUntil
 	end
 	local since = os.clock() - session.outroStart
 	local player = session.player
-	local busy = busyWithGift or npcPayload(player) ~= nil or type(player:GetAttribute("StealthStore")) == "string"
+	local street = position ~= nil and NightCycleService.IsInCorridor(position)
+	local busy = busyWithGift or street or npcPayload(player) ~= nil or type(player:GetAttribute("StealthStore")) == "string"
 	return since >= (if busy then Tutorial.Fixes.SecondStealMax else Tutorial.Fixes.SecondSteal)
 end
 
@@ -2303,7 +2305,7 @@ local function evaluateSecond(session: Session, data: Data, position: Vector3?)
 	if Late.after() and position and not Late.busy(player) and isInSafeZone(position) then
 		giftKey, giftAt = Late.giftGuide(player, data)
 	end
-	if session.secondDone or Late.secondOver(session, giftKey ~= nil) then
+	if session.secondDone or Late.secondOver(session, giftKey ~= nil, position) then
 		Late.post(player, nil, nil)
 		local given = giveEndGift(player, data)
 		if Tutorial.V5.Gift.Early and not given then
