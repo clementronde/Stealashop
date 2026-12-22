@@ -305,6 +305,9 @@ local TEMPLATE: Data = {
 	-- Cantin (12/12, Features.GroupGiftClaim) : secondes de jeu qui restent sur la chance ×2 du cadeau du groupe
 	-- (GroupGiftService), décomptées en ligne seulement ; 0 = aucune. Sans changement de version.
 	GroupGiftLuckLeft = 0,
+	-- L-1004 (Cantin 22/12, Features.LoadingBreak) : arrivée déjà vue, l'écran de chargement cassé (ArrivalService, écrit une
+	-- fois). Sans changement de version.
+	LoadingBreakSeen = false,
 }
 
 -- Journal d'une migration : chaque ligne part dans la sortie, préfixée du joueur et de sa clé.

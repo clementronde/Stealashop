@@ -26,6 +26,11 @@
 -- Cantin 18/12 (Features.ShopHiddenWhileLoading) : à la première fermeture, le remote LoadingFinished (LoadingConfig.ShieldRemote)
 -- part aussi vers le serveur, une seule fois, au plus tôt LoadingConfig.ShieldSignalAfter s de jeu : la boutique du joueur,
 -- cachée et protégée pendant son chargement, apparaît alors pour tout le monde (PvPService, Services/PvP/LoadingShield).
+-- L-1004 (Clément et Cantin 22/12, Features.LoadingBreak / LoadingBreakDev, vrai déroulé seulement) : l'arrivée dans le jeu,
+-- LoadingBreak (même dossier) : première visite, l'avatar du joueur casse l'écran à 90 % ; ensuite, demi-tour de caméra à
+-- 100 %. Elle demande la fermeture à ce script, qui reste seul à fermer (finish) : fin, SKIP (visible et actif dès le début
+-- de la séquence), erreur ou garde-fou LoadingConfig.Break.Guard. À 100 %, LoadingFinished part tout de suite : la
+-- protection de la boutique ne dure pas plus longtemps ; LoadingDone attend la fermeture. Coupé : rien de tout ça.
 
 local ContentProvider = game:GetService("ContentProvider")
 local Players = game:GetService("Players")
@@ -40,10 +45,7 @@ local Config = require(configModule) :: any
 local player = Players.LocalPlayer
 -- a532 : le jeu peut commencer (lu par Shared/LoadingGate) ; pcall : rien ne doit bloquer ce script.
 local shieldSignalled = false
-local function markDone()
-	pcall(function()
-		player:SetAttribute(Config.DoneAttribute, true)
-	end)
+local function signalShield()
 	if shieldSignalled then
 		return
 	end
@@ -63,6 +65,12 @@ local function markDone()
 		end)
 	end)
 end
+local function markDone()
+	pcall(function()
+		player:SetAttribute(Config.DoneAttribute, true)
+	end)
+	signalShield()
+end
 
 local template = ReplicatedFirst:WaitForChild(Config.ScreenName, Config.ScreenWait)
 if template == nil or not template:IsA("ScreenGui") then
@@ -77,6 +85,12 @@ if root == nil or not root:IsA("GuiObject") then
 	screen:Destroy()
 	markDone()
 	return
+end
+-- L-1004 : la vitre de Clément (invisible) sort de l'écran avant tout préchargement ; LoadingBreak la remet s'il s'en sert.
+-- Sans elle, ses 3 images (environ 3 Mo) se chargeraient à chaque arrivée, interrupteur coupé compris.
+local shards = root:FindFirstChild("Shards")
+if shards then
+	shards.Parent = nil
 end
 local bar = root:FindFirstChild("Bar")
 local fillFound = if bar then bar:FindFirstChild("Fill") else nil
@@ -100,6 +114,7 @@ local mode: string = "pending"
 local pendingClose = false -- l'ancien déroulé a fini pendant "pending" : fermer s'il est choisi
 local stepText: string? = nil -- a532 : étape en cours (vrai déroulé seulement)
 local controls: any = nil -- a532 : contrôles du joueur coupés pendant le vrai déroulé
+local arrival: any = nil -- L-1004 : LoadingBreak.new, interrupteur allumé et vrai déroulé seulement
 
 -- Barre ---------------------------------------------------------------------------------------------
 local function showProgress(p: number)
@@ -126,26 +141,20 @@ local function showProgress(p: number)
 end
 
 -- Fermeture : fondu de tout l'écran, puis Destroy -----------------------------------------------------
-local function close()
-	if closed then
-		return
-	end
-	closed = true
-	markDone()
-	local held = controls
-	controls = nil
-	if held ~= nil then
-		pcall(function()
-			held:Enable()
-		end)
-	end
-	if skip then
-		skip.Active = false
-	end
-	local info = TweenInfo.new(Config.FadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local function fadeOut(seconds: number, keep: { Instance }?)
+	local info = TweenInfo.new(seconds, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	local targets: { Instance } = root:GetDescendants()
 	table.insert(targets, root)
 	for _, inst in targets do
+		if keep ~= nil then -- L-1004 : gardés, avec leurs descendants
+			local kept = false
+			for _, other in keep do
+				kept = kept or inst == other or inst:IsDescendantOf(other)
+			end
+			if kept then
+				continue
+			end
+		end
 		local goal: { [string]: any } = {}
 		if inst:IsA("UIStroke") then
 			goal.Transparency = 1
@@ -162,9 +171,73 @@ local function close()
 			TweenService:Create(inst, info, goal):Play()
 		end
 	end
-	task.delay(Config.FadeTime, function()
+end
+
+local function finish(fadeTime: number, skipped: boolean)
+	if closed then
+		return
+	end
+	closed = true
+	if arrival ~= nil then
+		pcall(arrival.Restore, skipped) -- L-1004 : caméra, HUD et personnage rendus avant LoadingDone
+	end
+	markDone()
+	local held = controls
+	controls = nil
+	if held ~= nil then
+		pcall(function()
+			held:Enable()
+		end)
+	end
+	if skip then
+		skip.Active = false
+	end
+	fadeOut(fadeTime, nil)
+	task.delay(fadeTime, function()
 		screen:Destroy()
 	end)
+end
+
+local function close()
+	finish(Config.FadeTime, false)
+end
+
+-- L-1004 : la séquence de LoadingBreak est-elle à l'écran ?
+local function arriving(): boolean
+	if arrival == nil then
+		return false
+	end
+	local ok, on = pcall(arrival.IsRunning)
+	return ok and on == true
+end
+
+-- L-1004 : garde-fou de l'arrivée, indépendant d'elle : on entre dans le jeu quoi qu'il arrive.
+local guardArmed = false
+local function armGuard()
+	if guardArmed then
+		return
+	end
+	guardArmed = true
+	task.delay(Config.Break.Guard, function()
+		if not closed then
+			warn(`[LoadingScreen] arrivée pas finie après {Config.Break.Guard} s, entrée dans le jeu quand même`)
+			finish(Config.Break.LeaveFade, false)
+		end
+	end)
+end
+
+-- L-1004 : à 100 %, l'arrivée prend-elle la fermeture en charge ?
+local function arrivalTakesOver(): boolean
+	if arrival == nil then
+		return false
+	end
+	local ok, handled = pcall(arrival.Full)
+	if not ok or handled ~= true then
+		return false
+	end
+	armGuard()
+	signalShield()
+	return true
 end
 
 local function setProgress(p: number)
@@ -176,6 +249,9 @@ local function setProgress(p: number)
 			return
 		end
 		closing = true
+		if arrivalTakesOver() then
+			return
+		end
 		task.delay(Config.BarTweenTime, close) -- la barre finit de se remplir avant le fondu
 	end
 end
@@ -289,6 +365,53 @@ local function holdControls()
 	end)
 end
 
+-- L-1004 : LoadingBreak, si son interrupteur est allumé (lu à part : ni attente ni erreur ici ne retarde le chargement).
+local function startArrival()
+	local breakModule = scriptFolder:FindFirstChild("LoadingBreak")
+	local shared = ReplicatedStorage:FindFirstChild("Shared")
+	if breakModule == nil or shared == nil then
+		return
+	end
+	task.spawn(function()
+		local ok, result = pcall(function(): any
+			local live = shared:WaitForChild("LiveFeatures", 5)
+			if live == nil or (require(live :: any) :: any).On("LoadingBreak") ~= true then
+				return nil
+			end
+			return (require(breakModule :: any) :: any).new({
+				player = player,
+				root = root,
+				shards = shards,
+				config = Config,
+				begin = function()
+					armGuard()
+					if skip then
+						skip.Visible = true
+					end
+				end,
+				fade = function(seconds: number)
+					local keep: { Instance } = {}
+					if skip then
+						table.insert(keep, skip)
+					end
+					if shards then
+						table.insert(keep, shards) -- les derniers morceaux finissent de tomber
+					end
+					fadeOut(seconds, keep)
+				end,
+				leave = function(seconds: number)
+					finish(seconds, false)
+				end,
+			})
+		end)
+		if not ok then
+			warn(`[LoadingScreen] LoadingBreak en erreur, entrée normale : {result}`)
+		elseif not closed then
+			arrival = result
+		end
+	end)
+end
+
 local function startReal()
 	local flowModule = scriptFolder:FindFirstChild("LoadingFlow")
 	local okFlow, LoadingFlow = pcall(require, flowModule :: any)
@@ -298,6 +421,7 @@ local function startReal()
 		return
 	end
 	holdControls()
+	startArrival()
 	local StarterGui = game:GetService("StarterGui")
 	local Workspace = game:GetService("Workspace")
 	local function rootPart(): BasePart?
@@ -355,13 +479,18 @@ local function startReal()
 	task.spawn(function()
 		local result = LoadingFlow.Run(Config, deps, function(p: number, step: string?)
 			stepText = if step then Config.StepText[step] else nil
+			if arrival ~= nil and not closed then
+				pcall(arrival.Advance, p, step)
+			end
 			setProgress(p)
 		end, startedAt)
 		if not result.Done then
 			warn(
 				`[LoadingScreen] chargement pas fini après {Config.MaxWait} s, entrée dans le jeu quand même ; étapes pas finies : {table.concat(result.Missing, ", ")}`
 			)
-			close()
+			if not arriving() then -- L-1004 : une séquence commencée finit (garde-fou : Break.Guard)
+				close()
+			end
 		end
 	end)
 end
@@ -492,7 +621,13 @@ end
 local skipButton = skip
 if skipButton then
 	skipButton.Visible = false
-	skipButton.Activated:Connect(close)
+	skipButton.Activated:Connect(function()
+		if arriving() then
+			finish(Config.Break.LeaveFade, true) -- L-1004 : un toucher donne la main tout de suite
+		else
+			close()
+		end
+	end)
 	task.delay(Config.SkipDelay, function()
 		if not closed then
 			skipButton.Visible = true
