@@ -144,9 +144,16 @@ do
 		assert(type(mythic) == "number" and mythic > 0, "Config/Announce : Income.Mythic absent de Config/Economy")
 		-- a497 (table 2, revenus × 10 par zone) : le Mythique de base est celui de la zone 6 (rang 1 ; Formulas.ItemIncome),
 		-- 9 765 625 × 10^5 = 976 562 500 000 $/s.
+		-- Cantin 22/12 : le Mythique de la dernière zone ouverte (Config/Rarities.ZoneOdds) : zone 7 allumée, × 10 de plus
+		-- (9 765 625 000 000 $/s) ; éteinte, ou sans Config/Rarities : celui de la zone 6, comme avant.
 		local rule = ECO.IncomeRule
 		if type(rule) == "table" and type(rule.ZoneFactor) == "number" and type(rule.NoZone) == "number" then
-			mythic *= rule.ZoneFactor ^ (rule.NoZone - 1)
+			local lastZone: number = rule.NoZone
+			pcall(function()
+				local rarities = require(script.Parent:FindFirstChild("Rarities") :: any) :: any
+				lastZone = math.max(lastZone, #rarities.ZoneOdds)
+			end)
+			mythic *= rule.ZoneFactor ^ (lastZone - 1)
 		end
 		Announce.ValueMinIncome = mythic
 	end

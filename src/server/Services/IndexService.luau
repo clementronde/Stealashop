@@ -353,7 +353,8 @@ local function discover(player: Player, itemId: string, delay: number?): boolean
 	index[itemId] = os.time()
 	publish(player, index)
 	local zone = item.Zone
-	local completed = zone ~= nil and Index.IsZoneComplete(index, zone)
+	-- Le gros lot d'une zone ne la complète pas : trouvé après coup, pas de second message.
+	local completed = zone ~= nil and not Index.IsJackpot(item) and Index.IsZoneComplete(index, zone)
 	log(`{player.Name} : {itemId} découvert ({Index.CountAll(index)} / {Index.Total}){if completed then `, zone {zone} complète` else ""}`)
 	if completed and enabled then
 		local completedZone = zone :: number

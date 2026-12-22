@@ -111,6 +111,7 @@ local RunService = game:GetService("RunService")
 
 local Formulas = require(ReplicatedStorage.Shared.Config.Formulas)
 local Training = require(ReplicatedStorage.Shared.Config.Training)
+local Zones = require(ReplicatedStorage.Shared.Config.Zones)
 local Net = require(ReplicatedStorage.Shared.Net.Net)
 local TrainingZone = require(ReplicatedStorage.Shared.TrainingZone)
 local AntiCheatService = require(script.Parent.AntiCheatService)
@@ -311,6 +312,35 @@ local function publishMultipliers()
 	for _, player in Players:GetPlayers() do
 		local session = sessions[player]
 		publishRhythm(player, if not on then nil elseif session then session.rhythm else 1)
+	end
+end
+
+-- Cantin 22/12 : bonus de Speed des zones braquées (Formulas.ZoneSpeedBonus), lu dans le record du profil.
+local function zoneBonusOf(player: Player): number
+	local data = DataService.Get(player)
+	return Formulas.ZoneSpeedBonus(if data then (data :: any).BestHeistZone else nil)
+end
+
+-- Attribut ZoneSpeedBonus du Player (panneau du tapis, pastille Speed du HUD, bandeau de zone), zone 7 allumée seulement ;
+-- quand il monte (premier retour réussi d'une nouvelle zone), le joueur est prévenu.
+local ZONE_BONUS_ATTRIBUTE = "ZoneSpeedBonus"
+local ZONE_BONUS_TEXT = "Zone %d robbed! x%d Speed forever!"
+local function publishZoneBonus()
+	if #Zones <= Training.ZoneBonus.FromZone then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		local data = DataService.Get(player)
+		if data ~= nil then
+			local bonus = zoneBonusOf(player)
+			local before = player:GetAttribute(ZONE_BONUS_ATTRIBUTE)
+			if before ~= bonus then
+				player:SetAttribute(ZONE_BONUS_ATTRIBUTE, bonus)
+				if type(before) == "number" and bonus > before then
+					Net.Server.Notify:Fire(player, string.format(ZONE_BONUS_TEXT, (data :: any).BestHeistZone, bonus), "Success")
+				end
+			end
+		end
 	end
 end
 
@@ -704,6 +734,7 @@ local function update(dt: number)
 		-- Le reste est gardé (cadence juste en moyenne), sans rafale après un ralentissement.
 		checkClock = math.min(checkClock - CHECK_INTERVAL, CHECK_INTERVAL)
 		checkZones(now)
+		publishZoneBonus()
 	end
 	-- Rythme du tapis (Cantin, 08/12, revu le 09/12) : attribut du rythme (interrupteur, descente) à chaque image.
 	publishMultipliers()
@@ -831,8 +862,8 @@ function TrainingService.Stop(player: Player)
 	stop(player, "demandé par un service")
 end
 
-function TrainingService.GetGainMultiplier(_player: Player, _kind: MachineKind): number
-	return 1
+function TrainingService.GetGainMultiplier(player: Player, _kind: MachineKind): number
+	return zoneBonusOf(player)
 end
 
 -- Vague 64 (a214) : en séance sur le tapis (bulles ×N de BubbleService).

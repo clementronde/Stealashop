@@ -66,6 +66,10 @@ local Training = {
 		-- joueur qui arrive en sautant, touche de saut tenue, n'est pas aussitôt relâché à l'atterrissage).
 		LockJumpSettle = 0.25,
 	},
+	-- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md, 1.4) : bonus de Speed par zone braquée, gardé à vie : × Factor pour
+	-- chaque zone braquée à partir de FromZone (record BestHeistZone du profil ; Formulas.ZoneSpeedBonus). Sans effet tant
+	-- que la zone 7 est éteinte (Config/Features.Zone7).
+	ZoneBonus = { FromZone = 6, Factor = 3 },
 }
 
 -- a486 (économie « B/T », Config/Economy) : avec la table 2, 6 crédits par seconde au niveau 1 (et 25 niveaux

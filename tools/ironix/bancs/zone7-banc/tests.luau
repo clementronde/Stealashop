@@ -205,12 +205,13 @@ for _, case in { { "DEV + Zone7Dev", DEV_GAME, DEV_ON }, { "PROD + Zone7", 0, PR
 	if z == nil then continue end
 	check(z.Stores[1] == "Shogun's Armory" and z.Stores[2] == "Nine Tails Shrine", tag .. " : magasins affichés")
 	check(z.StoreIds[1] == "ShogunsArmory" and z.StoreIds[2] == "NineTailsShrine", tag .. " : StoreIds (STORE_Z7_ShogunsArmory, STORE_Z7_NineTailsShrine)")
-	check(z.SpeedRequired == 3.2e15, tag .. " : Speed du panneau 3,2Qa (table 2), obtenu " .. tostring(z.SpeedRequired))
+	-- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md) : 120T (avant 3,2Qa), vitrine cassable seul (avant : à deux).
+	check(z.SpeedRequired == 120e12, tag .. " : Speed du panneau 120T (table 2), obtenu " .. tostring(z.SpeedRequired))
 	check(z.Kit[1] == "MagmaHammer" and z.Kit[2] == "Royal" and z.AdvisedDamage == 4000000, tag .. " : kit Magma Hammer + Royal, 4M")
-	check(z.WindowHP == 203389831, tag .. " : PV 203 389 831 (deux joueurs en 6 s), obtenu " .. tostring(z.WindowHP))
+	check(z.WindowHP == 108786611, tag .. " : PV 108 786 611 (un joueur au kit), obtenu " .. tostring(z.WindowHP))
 	check(W.Zones[6].WindowHP == 101694915, tag .. " : la zone 6 garde ses PV (101 694 915)")
-	check(z.AdvisedSpeed > 155.0 and z.AdvisedSpeed < 155.3, tag .. " : marche conseillée ≈ 155,1, obtenu " .. tostring(z.AdvisedSpeed))
-	check(z.GuardSpeed > 142.4 and z.GuardSpeed < 142.6, tag .. " : vigile ≈ 142,5, obtenu " .. tostring(z.GuardSpeed))
+	check(z.AdvisedSpeed > 142.5 and z.AdvisedSpeed < 143.5, tag .. " : marche conseillée ≈ 143, obtenu " .. tostring(z.AdvisedSpeed))
+	check(z.GuardSpeed > 131.0 and z.GuardSpeed < 132.2, tag .. " : vigile ≈ 131,6 (0,9 × marche + 1 à l'échelle 1), obtenu " .. tostring(z.GuardSpeed))
 	-- L-873 : 569 avec la map courte (Balance.ShortCorridor, DEV et TEST), 1 050 coupé.
 	local returnDistance = if W.Balance.ShortCorridor then 569 else 1050
 	check(z.ReturnDistance == returnDistance, tag .. ` : distance de retour {returnDistance}`)
@@ -235,8 +236,8 @@ for _, case in { { "DEV + Zone7Dev", DEV_GAME, DEV_ON }, { "PROD + Zone7", 0, PR
 		check(same, tag .. " : " .. rarity .. " de la zone 7 dans l'ordre de Clément")
 	end
 	local fox = W.Items.ById[FOX]
-	check(fox ~= nil and fox.Rarity == "Secret" and fox.Zone == nil and fox.DisplayName == "Nine-Tailed Fox", tag .. " : renard = Secret (sans zone)")
-	check(#W.Items.Secrets == 2 and W.Items.Secrets[1].Id == "Secret_ToilettesEnOr" and W.Items.Secrets[2].Id == FOX, tag .. " : Secrets = Toilettes puis renard (rang 2)")
+	check(fox ~= nil and fox.Rarity == "Secret" and fox.Zone == 7 and fox.Rank == 1 and fox.DisplayName == "Nine-Tailed Fox", tag .. " : renard = Secret de la zone 7 (Cantin 22/12)")
+	check(#W.Items.Secrets == 1 and W.Items.Secrets[1].Id == "Secret_ToilettesEnOr", tag .. " : Secrets de toutes zones = Toilettes seules")
 	check(W.Items.ById.Z7_Katana.DisplayName == "Katana" and W.Items.ById.Z7_DragonJaponais.DisplayName == "Eastern Dragon", tag .. " : noms affichés")
 	check(W.Items.OtherAssets.ITM_Z7_Katana == nil and W.Items.OtherAssets["ITM_" .. FOX] == nil, tag .. " : modèles Z7 attendus (plus « autre catalogue »)")
 	-- Tirage : chaque objet de la zone 7 sort, jamais un objet d'une autre zone.
@@ -252,25 +253,26 @@ for _, case in { { "DEV + Zone7Dev", DEV_GAME, DEV_ON }, { "PROD + Zone7", 0, PR
 	local count = 0
 	for _ in seen do count += 1 end
 	check(count == 11 and foreign == 0, tag .. " : les 11 objets tirables sortent en zone 7 (" .. count .. ", " .. foreign .. " hors zone)")
-	local secretSeen = {}
+	local wrong = 0
 	for _ = 1, 400 do
-		local item = W.Items.Pick(7, "Secret", rng)
-		if item then secretSeen[item.Id] = true end
+		local seven, six = W.Items.Pick(7, "Secret", rng), W.Items.Pick(6, "Secret", rng)
+		if seven == nil or seven.Id ~= FOX or six == nil or six.Id ~= "Secret_ToilettesEnOr" then wrong += 1 end
 	end
-	check(secretSeen[FOX] and secretSeen.Secret_ToilettesEnOr, tag .. " : un Secret de la zone 7 donne le renard ou les Toilettes")
+	check(wrong == 0, tag .. " : un Secret de la zone 7 donne le renard, un Secret de la zone 6 les Toilettes")
 	check(W.Items.Pick(7, "Rare", rng) == nil and W.Items.Pick(7, "Common", rng) == nil, tag .. " : aucun Rare ni Commun tiré en zone 7")
 	-- Revenus (table 2 : 25^rareté × 10^(zone − 1) × 1,1^(rang − 1)), attendus écrits à la main.
 	check(near(W.Formulas.ItemIncome("Z7_Eventail"), 15625e6), tag .. " : Folding Fan 1,5625e10 $/s")
 	check(near(W.Formulas.ItemIncome("Z7_MasqueDOni"), 390625e6), tag .. " : Oni Mask 3,90625e11 $/s")
 	check(near(W.Formulas.ItemIncome("Z7_DragonJaponais"), 1.181640625e13), tag .. " : Eastern Dragon 1,18e13 $/s")
-	check(near(W.Formulas.ItemIncome(FOX), 2.685546875e13), tag .. " : renard 2,69e13 $/s (Secret, rang 2)")
+	check(near(W.Formulas.ItemIncome(FOX), 244140625e6), tag .. " : renard 244 T $/s (Secret de la zone 7)")
 	local max = 0
 	for id in W.Items.ById do
 		if string.sub(id, 1, 3) == "Z7_" then max = math.max(max, W.Formulas.ItemIncome(id)) end
 	end
 	check(max == W.Formulas.ItemIncome(FOX), tag .. " : le renard est l'objet Z7 le plus rentable")
-	-- 2^53 = 9 007 199 254 740 992 : base, et base × Rainbow (×10) × Colossal (×10), sous la limite exacte.
-	check(max < 9007199254740992 and max * 100 < 9007199254740992, tag .. " : revenu max Z7 sous 2^53, même × 100 (mutations)")
+	-- 2^53 = 9 007 199 254 740 992 : base sous la limite exacte (les mutations la passent depuis le 22/12 : 244 T × 100 ;
+	-- sommes d'argent exactes au-delà par BigMoneySafe).
+	check(max < 9007199254740992, tag .. " : revenu max Z7 sous 2^53")
 	-- Colis, remotes, Index.
 	local names = W.BoxModel.Names()
 	local set = {}
@@ -283,7 +285,7 @@ for _, case in { { "DEV + Zone7Dev", DEV_GAME, DEV_ON }, { "PROD + Zone7", 0, PR
 	m, mz = W.BoxModel.Pick(folder({ "BOX_Epic", "BOX_Z8_Epic" }), 8, "Epic")
 	check(m and m.Name == "BOX_Epic" and mz == nil, tag .. " : zone 8 inconnue, repli")
 	check(argMax(W, "RevealStarted", "scaleZone") == 7 and argMax(W, "RevealPick", "scaleZone") == 7 and argMax(W, "Disguise", "zone") == 7, tag .. " : remotes acceptent la zone 7")
-	check(W.Index.ZoneCount == 7 and W.Index.ZoneRewards[7] ~= nil and #W.Index.ByZone[7] == 11, tag .. " : Index à 7 zones (11 objets en zone 7, prime de zone)")
+	check(W.Index.ZoneCount == 7 and W.Index.ZoneRewards[7] ~= nil and #W.Index.ByZone[7] == 12, tag .. " : Index à 7 zones (12 objets en zone 7, prime de zone)")
 	-- Vraie chance d'un objet de zone 7 (Shared/ItemOdds : colis du rayon de sa zone) : définie, entre 0 et 1.
 	local okOdds, odds = pcall(function() return W.req(W.shared.ItemOdds) end)
 	if okOdds then

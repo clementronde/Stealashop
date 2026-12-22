@@ -52,12 +52,7 @@ local function p3Rule(): any
 end
 
 local function poolOf(item: Items.Item, zone: number): { Items.Item }?
-	local all = Items.AllZones[item.Rarity]
-	if all then
-		return all
-	end
-	local byRarity = Items.ByZone[zone]
-	return if byRarity then byRarity[item.Rarity] else nil
+	return Items.PoolFor(zone, item.Rarity) -- la règle d'Items.Pick
 end
 
 -- Somme des chances (pour cent) d'une famille de mutations.

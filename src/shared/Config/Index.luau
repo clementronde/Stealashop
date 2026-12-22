@@ -90,6 +90,21 @@ for _, item in Items.List do
 	end
 end
 
+-- Cantin 22/12 (zone 7) : le gros lot qu'une zone range elle-même (Secret ou Divin) est montré dans la zone et compte dans
+-- le total, mais n'est jamais demandé pour la compléter (V0 : zone 7 complète à 11 sur 11).
+local function isJackpot(item: Item): boolean
+	return item.Zone ~= nil and (item.Rarity == "Secret" or item.Rarity == "Divine")
+end
+local needed: { [number]: { Item } } = {}
+for zone, list in byZone do
+	needed[zone] = {}
+	for _, item in list do
+		if not isJackpot(item) then
+			table.insert(needed[zone], item)
+		end
+	end
+end
+
 local function count(list: { Item }, discovered: Discovered): (number, number)
 	local found = 0
 	for _, item in list do
@@ -101,7 +116,7 @@ local function count(list: { Item }, discovered: Discovered): (number, number)
 end
 
 local function countZone(discovered: Discovered, zone: number): (number, number)
-	local list = byZone[zone]
+	local list = needed[zone]
 	if list == nil then
 		return 0, 0
 	end
@@ -188,6 +203,11 @@ local Index = {
 		PageSize = 8,
 	},
 }
+
+-- Vrai pour le gros lot d'une zone (montré, jamais demandé pour la compléter).
+function Index.IsJackpot(item: Item): boolean
+	return isJackpot(item)
+end
 
 function Index.CountZone(discovered: Discovered, zone: number): (number, number)
 	return countZone(discovered, zone)

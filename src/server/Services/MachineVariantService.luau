@@ -95,7 +95,19 @@ end
 -- améliorations, le dernier au-delà).
 -- Rééquilibrage v2 : le palier se lit sur le niveau AFFICHÉ (niveau enregistré + 1, Formulas.TreadmillShownLevel) :
 -- Base au niveau affiché 1, Silver aux niveaux 2 et 3… Void au niveau 20. `level` reste le niveau enregistré.
+-- Cantin 22/12 : à partir du niveau affiché 26, un modèle par niveau (Upgrades.TreadmillLevelVariants, nil zone 7 éteinte) ;
+-- un modèle pas encore livré laisse le précédent, à la fin le dernier palier.
+local templateOf: (variant: string) -> Model?
 local function variantFor(level: number): string
+	local own = Upgrades.TreadmillLevelVariants
+	if own ~= nil then
+		for shown = Formulas.TreadmillShownLevel(level), 26, -1 do
+			local variant = own[shown]
+			if variant ~= nil and templateOf(variant) ~= nil then
+				return variant
+			end
+		end
+	end
 	local list = Upgrades.TreadmillVariants
 	local every = math.max(1, Upgrades.TreadmillTierEvery)
 	local index = math.clamp(math.floor(Formulas.TreadmillShownLevel(level) / every) + 1, 1, math.max(#list, 1))
@@ -121,7 +133,7 @@ local function levelFor(plot: Model): number
 end
 
 -- Modèle de la variante, ou nil (avec une ligne dans la sortie) s'il manque ou n'est pas utilisable.
-local function templateOf(variant: string): Model?
+function templateOf(variant: string): Model?
 	local name = string.format(ASSET_FORMAT, variant)
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local plots = if assets then assets:FindFirstChild("Plots") else nil

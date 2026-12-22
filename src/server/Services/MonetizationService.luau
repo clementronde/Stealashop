@@ -1724,7 +1724,8 @@ function MonetizationService.SpeedPacks.gain(player: Player): number?
 	if type(base) ~= "number" then
 		return nil
 	end
-	local value: number = base * multiplier
+	-- Cantin 22/12 : bonus des zones braquées, comme TrainingService (1 zone 7 éteinte).
+	local value: number = base * multiplier * (if formulas.ZoneSpeedBonus then formulas.ZoneSpeedBonus((data :: any).BestHeistZone) else 1)
 	return if value == value and value > 0 and value < math.huge then value else nil
 end
 
