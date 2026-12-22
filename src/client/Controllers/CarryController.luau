@@ -718,7 +718,7 @@ end
 
 function CarryController.Start()
 	animation = loadAnimationController()
-	local bound, problem = pcall(bindHands)
+	local bound, problem = pcall(bindHands :: any)
 	if not bound then
 		handPath = nil
 		warn(`[CarryController] objet dans les mains : {problem}`)
