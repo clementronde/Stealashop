@@ -294,6 +294,24 @@ local BREAK_TOO_SLOW = "Too slow! The glass repaired itself. Hit harder!"
 local WindowService = {}
 WindowService._Hit = nil :: any -- posé plus bas, avec onHitWindow
 WindowService._Occupied = nil :: any -- L-616 : posé plus bas, avec AddOccupiedCheck
+-- Cantin 22/12 (« à chaque réparation de vitrine, les ouvriers », boutiques comprises ; Features.WindowRepairWorkers) :
+-- heure serveur du début des ouvriers dans l'attribut WindowRepairAt du magasin ou de la parcelle, lue par
+-- WindowRepairController (visuel seul). La vitre garde son heure : une réparation prévue est annoncée Lead s avant
+-- (breakWindow ; StoreHeistService.RegenSchedule pour les 10 s des magasins PNJ), les autres (capture, verrou, aube) quand
+-- elles se font, sauf si les ouvriers viennent de travailler ; une casse retire l'attribut. Coupé : rien n'est écrit ici.
+WindowService.Workers = (function(): any
+	local ok, live = pcall(function(): any
+		return require((Shared :: any).LiveFeatures)
+	end)
+	local config = optionalConfig("StoreSmash")
+	return {
+		Attribute = "WindowRepairAt",
+		Lead = if type(config) == "table" then config.RepairSeconds else 5, -- durée de la scène de Clément
+		On = function(): boolean
+			return ok and type(live) == "table" and live.On("WindowRepairWorkers") == true
+		end,
+	}
+end)()
 
 local windows: { [string]: Window } = {}
 local byModel: { [Instance]: Window } = {}
@@ -505,10 +523,24 @@ local function restoreGlass(window: Window)
 	table.clear(window.SavedGlints)
 end
 
+-- Réparation faite maintenant : ouvriers tout de suite, sauf s'ils travaillent déjà ou viennent de finir (1 s de marge).
+local function announceRepair(window: Window)
+	local workers = WindowService.Workers
+	if window.Kind == "Event" or not workers.On() then
+		return
+	end
+	local now = Workspace:GetServerTimeNow()
+	local at = window.Model:GetAttribute(workers.Attribute)
+	if type(at) ~= "number" or at > now or now >= at + workers.Lead + 1 then
+		window.Model:SetAttribute(workers.Attribute, now)
+	end
+end
+
 local function rebuild(window: Window): boolean
 	if not window.Broken then
 		return false
 	end
+	announceRepair(window)
 	window.Broken = false
 	window.RebuildToken += 1
 	restoreGlass(window)
@@ -575,6 +607,15 @@ local function breakWindow(window: Window, breaker: Player, impactPoint: Vector3
 	hideGlass(window)
 	window.Object:SetAttribute(BROKEN_ATTRIBUTE, true)
 	Net.Server.WindowBroken:FireAll(window.Id, impactPoint)
+	local workers = WindowService.Workers
+	if workers.On() then
+		window.Model:SetAttribute(workers.Attribute, nil) -- recassée pendant la réparation : les ouvriers s'arrêtent
+		task.delay(math.max(rebuildDelay(window) - workers.Lead, 0), function()
+			if window.RebuildToken == token and windows[window.Id] == window and gatesOpen(window) then
+				announceRepair(window)
+			end
+		end)
+	end
 	task.delay(rebuildDelay(window), function()
 		-- Points d'attente (AddRebuildGate) : le magasin ne se rouvre pas tant que ses vigiles ne
 		-- sont pas rentrés (GuardService). Au plus GATE_MAX_WAIT s d'attente en plus, par sécurité.
