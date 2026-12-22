@@ -521,7 +521,8 @@ function LoadingBreak.new(context: Context): any
 		local overlap = OverlapParams.new()
 		overlap.FilterType = Enum.RaycastFilterType.Exclude
 		overlap.FilterDescendantsInstances = { character, copy }
-		for _, part in Workspace:GetPartBoundsInBox(CFrame.new(target), B.BodyBox, overlap) do
+		local size = Vector3.new(B.BodyBox[1], B.BodyBox[2], B.BodyBox[3])
+		for _, part in Workspace:GetPartBoundsInBox(CFrame.new(target), size, overlap) do
 			if part.CanCollide then
 				return
 			end
