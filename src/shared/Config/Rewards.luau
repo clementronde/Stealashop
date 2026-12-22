@@ -186,11 +186,13 @@ local Rewards = {
 	} :: { PlaytimeTier },
 
 	-- L-732 / L-741 (Cantin, 11/12 ; Features.Playtime7 / Playtime7Dev) : sept paliers, recopiés dans Playtime au chargement
-	-- quand l'interrupteur est allumé. Le palier est repéré par ses minutes (clé de Claimed dans le profil) : 5, 15 et 30 min
+	-- quand l'interrupteur est allumé. Le palier est repéré par ses minutes (clé de Claimed dans le profil) : 15 et 30 min
 	-- gardent leur minute, un palier déjà pris sous les 4 anciens ne se redonne pas ; 10, 20 et 45 min sont nouveaux (réclamables
 	-- même si le joueur a déjà pris les anciens) ; 60 min change de gain (Légendaire de n'importe quelle zone, comme J7).
 	PlaytimeV2 = {
-		{ Minutes = 5, Reward = { Kind = "Cash", Minutes = 2 } },
+		-- L-995 (Cantin et Clément, 22/12) : premier cadeau à 1 min (avant 5), même gain. Qui a déjà pris « 5 » le jour de
+		-- la mise à jour peut prendre « 1 » une fois ce jour-là : accepté.
+		{ Minutes = 1, Reward = { Kind = "Cash", Minutes = 2 } },
 		{ Minutes = 10, Reward = { Kind = "Cash", Minutes = 5 } },
 		{ Minutes = 15, Reward = { Kind = "ZoneBox", Rule = "BestZone" } },
 		{ Minutes = 20, Reward = { Kind = "Boost", Minutes = 10 } },

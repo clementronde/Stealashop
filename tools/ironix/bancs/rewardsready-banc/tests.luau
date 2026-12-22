@@ -44,7 +44,7 @@ end
 section(`config (passe {SCENARIO})`)
 check(Features.RewardsReadyLabel == ON and Features.RewardsReadyLabelDev == ON, `RewardsReadyLabel et …Dev à {tostring(ON)}`)
 check(Features.RewardsCardsV23 == true and Features.RewardsCardsV23Dev == true, "cases v23 allumées dans les deux passes")
-check(#Rewards.Playtime == 7 and Rewards.Playtime[3].Minutes == 15, "sept paliers, le 3e à 15 min")
+check(#Rewards.Playtime == 7 and Rewards.Playtime[1].Minutes == 1 and Rewards.Playtime[3].Minutes == 15, "sept paliers : 1 min en 1er, 15 min en 3e")
 
 -- Écran v16 : les cases de la maquette, posées à leur place.
 local u = join("Ecran", profile(true), 6001)
@@ -56,6 +56,7 @@ for _, child in UI.list:GetChildren() do
 	end
 end
 make("TextLabel", { Name = "RewardDesc", Text = "" }, UI.template)
+-- L-995 : la 1re case passe à 1 min ; le titre posé par Clément (Preview_1) dit encore « 5 MIN » et le code le reprend.
 local TITLES = { "5 MIN", "10 MIN", "READY!", "20 MIN", "30 MIN", "45 MIN", "1 HOUR" }
 for n = 1, 7 do
 	local f = make("Frame", { Name = `Preview_{n}`, Visible = true }, UI.list)
@@ -74,7 +75,7 @@ local Controller = clientModule("RewardsController")
 Controller.Open()
 advance(1)
 
-local MINUTES = { 5, 10, 15, 20, 30, 45, 60 }
+local MINUTES = { 1, 10, 15, 20, 30, 45, 60 }
 local function part(minutes, name)
 	local f = UI.list:FindFirstChild(`Tier_{minutes}`)
 	return f and f:FindFirstChild(name)
@@ -117,9 +118,9 @@ end
 section("temps de jeu, écran v16 : « READY! » seulement quand le serveur accepte")
 check(UI.list:FindFirstChild("Tier_15") ~= nil and UI.list:FindFirstChild("Preview_3") == nil, "case de 15 min branchée (Tier_15), maquette retirée")
 if ON then
-	check(title(5) == "5 MIN" and title(10) == "10 MIN" and title(60) == "1 HOUR", `titres de la maquette gardés ({title(5)}, {title(10)}, {title(60)})`)
+	check(title(1) == "5 MIN" and title(10) == "10 MIN" and title(60) == "1 HOUR", `titres de la maquette gardés ({title(1)}, {title(10)}, {title(60)})`)
 	check(title(15) == "15 MIN", `case de 15 min pas prête : « 15 MIN », pas « READY! » ({title(15)})`)
-	check(shadow(15) == "15 MIN" and shadow(5) == "5 MIN", `ombres F2R_Shadow_RewardName = RewardName ({shadow(15)}, {shadow(5)})`)
+	check(shadow(15) == "15 MIN" and shadow(1) == "5 MIN", `ombres F2R_Shadow_RewardName = RewardName ({shadow(15)}, {shadow(1)})`)
 else
 	check(title(15) == "READY!", `coupé, comme avant : la case de 15 min garde « READY! » de la maquette ({title(15)})`)
 	check(shadow(15) == "READY!", "coupé : ombre pas touchée")
@@ -144,7 +145,7 @@ do
 			bad += 1
 			firstBad = firstBad or `{math.floor(stateOf(u).PlaySeconds)} s : {table.concat(wrong, " ")}`
 		end
-		for _, m in { 5, 10, 15 } do
+		for _, m in { 1, 10, 15 } do
 			if readyTo[m] == nil and title(m) == "READY!" then
 				readyTo[m] = math.floor(stateOf(u).PlaySeconds)
 			end
@@ -152,7 +153,7 @@ do
 	end
 	if ON then
 		check(bad == 0, `{samples} relevés : aucun « READY! » que le serveur refuserait, aucune case acceptée sans « READY! » ({firstBad or "aucun écart"})`)
-		check(readyTo[5] ~= nil and readyTo[5] >= 300 and readyTo[5] <= 301, `« READY! » sur 5 min à 300 s de jeu ({readyTo[5]})`)
+		check(readyTo[1] ~= nil and readyTo[1] >= 60 and readyTo[1] <= 61, `« READY! » sur 1 min à 60 s de jeu ({readyTo[1]})`)
 		check(readyTo[15] ~= nil and readyTo[15] >= 900 and readyTo[15] <= 901, `« READY! » sur 15 min à 900 s de jeu ({readyTo[15]})`)
 		check(shadow(15) == "READY!" and title(15) == "READY!", "case de 15 min prête : « READY! » et son ombre aussi")
 	else
@@ -167,12 +168,12 @@ do
 	else
 		check(title(15) == "READY!", "coupé, le symptôme : « READY! » sur la case déjà prise")
 	end
-	tap(5)
+	tap(1)
 	tap(10)
-	check(claimedList(u) == "5,10,15", `5 et 10 min prises aussi ({claimedList(u)})`)
+	check(claimedList(u) == "1,10,15", `1 et 10 min prises aussi ({claimedList(u)})`)
 	advance(1)
 	if ON then
-		check(title(5) == "5 MIN" and title(10) == "10 MIN", "cases prises : leur titre revient")
+		check(title(1) == "5 MIN" and title(10) == "10 MIN", "cases prises : leur titre revient")
 	end
 	days(1)
 	advance(1)
@@ -187,9 +188,9 @@ end
 section("2e branchement du même écran pendant qu'une case est prête")
 do
 	local p = u -- même joueur, même client (un seul client par banc)
-	addPlay(p, 300)
+	addPlay(p, 60)
 	advance(1)
-	check(title(5) == "READY!", `5 min prête : « READY! » ({title(5)})`)
+	check(title(1) == "READY!", `1 min prête : « READY! » ({title(1)})`)
 	local pg = p:FindFirstChild("PlayerGui")
 	UI.screen.Parent = nil
 	advance(0.5)
@@ -204,13 +205,13 @@ do
 		end
 	end
 	check(rows == 7, `toujours 7 cases ({rows})`)
-	tap(5)
-	check(claimedList(p) == "5", `case de 5 min touchée : réclamée ({claimedList(p)})`)
+	tap(1)
+	check(claimedList(p) == "1", `case de 1 min touchée : réclamée ({claimedList(p)})`)
 	advance(1)
 	if ON then
-		check(title(5) == "5 MIN" and shadow(5) == "5 MIN", `case prise après le rebranchement : son titre d'origine ({title(5)} / {shadow(5)})`)
+		check(title(1) == "5 MIN" and shadow(1) == "5 MIN", `case prise après le rebranchement : son titre d'origine ({title(1)} / {shadow(1)})`)
 	else
-		check(title(5) == "READY!", "coupé, le symptôme : « READY! » sur la case prise")
+		check(title(1) == "READY!", "coupé, le symptôme : « READY! » sur la case prise")
 	end
 	days(1)
 	advance(1)
@@ -218,7 +219,7 @@ do
 	if ON then
 		check(#wrong == 0, `jour suivant : aucun « READY! » refusé ({table.concat(wrong, " ")})`)
 	else
-		check(#wrong == 2 and wrong[1] == "5:READY/non" and wrong[2] == "15:READY/non", `coupé : le jour suivant, 5 et 15 min « READY! » refusés ({table.concat(wrong, " ")})`)
+		check(#wrong == 2 and wrong[1] == "1:READY/non" and wrong[2] == "15:READY/non", `coupé : le jour suivant, 1 et 15 min « READY! » refusés ({table.concat(wrong, " ")})`)
 	end
 end
 

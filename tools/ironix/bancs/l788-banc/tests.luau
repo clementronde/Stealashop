@@ -116,23 +116,23 @@ addPlay(ada, 7.5 * 60 - start * 60)
 advance(0.6)
 if ON then
 	check(progress.Visible, "Progress visible (l'élément existe)")
-	check(nextLabel.Text == "GIFT READY!", `case de 5 min prête : « GIFT READY! » ({nextLabel.Text})`)
+	check(nextLabel.Text == "GIFT READY!", `case de 1 min prête : « GIFT READY! » ({nextLabel.Text})`)
 	local p = played()
-	local want = 0.5 / 7 + (1 / 7) * (p - 5) / 5
+	local want = 0.5 / 7 + (1 / 7) * (p - 1) / 9 -- entre la case 1 (1 min) et la case 2 (10 min)
 	check(near(fill.Size.X.Scale, want, 0.01) and fill.Size.Y.Scale == 1, `remplissage {fill.Size.X.Scale} ~ {want} (minutes {p})`)
-	claimPlay(ada, 5)
+	claimPlay(ada, 1)
 	advance(0.6)
 	local left = 10 * 60 - stateOf(ada).PlaySeconds
 	check(string.match(nextLabel.Text, "^NEXT GIFT IN %d+:%d%d$") ~= nil, `plus rien de prêt : « NEXT GIFT IN m:ss » ({nextLabel.Text}, reste {left} s)`)
 	-- Avant la case 1 : c(1) × minutes / minutes de la case 1 (jour suivant, temps remis à zéro).
 	days(1)
 	advance(2)
-	check(string.match(nextLabel.Text, "^NEXT GIFT IN 4:") ~= nil or string.match(nextLabel.Text, "^NEXT GIFT IN 5:00$") ~= nil, `nouveau jour : prochaine case dans moins de 5 min ({nextLabel.Text})`)
+	check(string.match(nextLabel.Text, "^NEXT GIFT IN 0:5%d$") ~= nil or string.match(nextLabel.Text, "^NEXT GIFT IN 1:00$") ~= nil, `nouveau jour : prochaine case dans 1 min au plus ({nextLabel.Text})`)
 	check(fill.Size.X.Scale < 0.5 / 7 + 0.001, `avant la case 1 : remplissage sous c(1) ({fill.Size.X.Scale})`)
 	addPlay(ada, 3700)
 	advance(0.6)
 	check(nextLabel.Text == "GIFT READY!", "toutes atteintes mais pas prises : « GIFT READY! »")
-	for _, minutes in { 5, 10, 15, 20, 30, 45, 60 } do
+	for _, minutes in { 1, 10, 15, 20, 30, 45, 60 } do
 		claimPlay(ada, minutes)
 	end
 	advance(0.6)

@@ -72,15 +72,15 @@ if ON then
 else
 	check(show(s) == "true,true,true,true,true,absent,true", `coupé : coches laissées comme posées ({show(s)})`)
 end
--- Cases 5 min (rang 1) et 20 min (rang 4) prises, pas les autres.
+-- Cases 1 min (rang 1) et 20 min (rang 4) prises, pas les autres.
 addPlay(ada, 3700)
 advance(0.6)
-claimPlay(ada, 5)
+claimPlay(ada, 1)
 claimPlay(ada, 20)
 advance(0.6)
 s = badgeStates()
 if ON then
-	check(show(s) == "true,false,false,true,false,absent,false", `5 et 20 min prises : coches 1 et 4 seulement ({show(s)})`)
+	check(show(s) == "true,false,false,true,false,absent,false", `1 et 20 min prises : coches 1 et 4 seulement ({show(s)})`)
 else
 	check(show(s) == "true,true,true,true,true,absent,true", `coupé : coches inchangées ({show(s)})`)
 end
@@ -103,8 +103,8 @@ if ON then
 else
 	check(image60 ~= "rbxassetid://3001" and image60 ~= ICON_SOUCOUPE, `coupé : image de Clément gardée ({image60})`)
 end
-local row5 = ui.list:FindFirstChild("Tier_5")
-check(row5 ~= nil and row5.Icon.Image ~= "rbxassetid://3001" and row5.Icon.Image ~= ICON_SOUCOUPE, `case sans objet fixe : image intacte ({row5 and row5.Icon.Image})`)
+local row1 = ui.list:FindFirstChild("Tier_1")
+check(row1 ~= nil and row1.Icon.Image ~= "rbxassetid://3001" and row1.Icon.Image ~= ICON_SOUCOUPE, `case sans objet fixe : image intacte ({row1 and row1.Icon.Image})`)
 
 ---------------------------------------------------------------- 3. image du cadeau du groupe
 section(`3 GiftIcon (passe {RECI_PASS})`)
