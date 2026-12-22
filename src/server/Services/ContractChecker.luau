@@ -1111,6 +1111,48 @@ local function itemAncestor(inst: Instance, prefix: string): Instance?
 	return nil
 end
 
+-- L-785 (Cantin 22/12) : zone d'un objet `Z<n>_<Nom>` posé d'avance pour une zone préparée mais pas encore allumée
+-- (ZONE_COUNT < n ≤ LAST_PREPARED_ZONE), ou nil. Zone dont Config/Items connaît déjà les objets (Items.OtherAssets, zone 7) :
+-- ses noms seulement, une faute de frappe reste rouge. Zone sans objets au code (9) : tout nom Z<n>_.
+local LAST_PREPARED_ZONE = 12 -- zones 7 à 12 préparées (docs/claude/notes/2026-12-22_calage_zones_7_a_12.md)
+local function preparedZone(id: string): number?
+	local zone = tonumber(string.match(id, "^Z(%d+)_.") or "")
+	if zone == nil or zone <= ZONE_COUNT or zone > LAST_PREPARED_ZONE then
+		return nil
+	end
+	if Items.OtherAssets[`ITM_{id}`] then
+		return zone
+	end
+	for asset in Items.OtherAssets do
+		if startsWith(asset, `ITM_Z{zone}_`) then
+			return nil -- la liste de cette zone est au code, et ce nom n'y est pas
+		end
+	end
+	return zone
+end
+
+-- Compte de ces objets et icônes, par zone : une note, jamais un problème.
+local preparedCounts: { [number]: { Items: number, Icons: number } } = {}
+local function countPrepared(zone: number, key: "Items" | "Icons")
+	local entry = preparedCounts[zone] or { Items = 0, Icons = 0 }
+	preparedCounts[zone] = entry
+	if key == "Items" then
+		entry.Items += 1
+	else
+		entry.Icons += 1
+	end
+end
+
+local function reportPrepared()
+	for zone = ZONE_COUNT + 1, LAST_PREPARED_ZONE do
+		local entry = preparedCounts[zone]
+		if entry then
+			note("Objets", `zone {zone} préparée, pas encore allumée : {entry.Items} objet(s) et {entry.Icons} icône(s) posés d'avance, comptés à part (L-785)`)
+		end
+	end
+	table.clear(preparedCounts)
+end
+
 -- Pour chaque modèle ITM_ : nom du catalogue (Config/Items, par Contract/Models), anciens noms du
 -- catalogue v1 refusés, ItemId = nom sans ITM_, un seul Root, ni pièce mobile (Spin_, Wave_) ni
 -- dans une pièce mobile, pièces mobiles = BasePart ou Model, sans soudure vers le reste du modèle,
@@ -1152,7 +1194,10 @@ local function checkItems(scanned: { Instance })
 
 		local label = inst:GetFullName()
 		local name = inst.Name
-		if not known[name] and not tolerated[name] then
+		local laterZone = if known[name] then nil else preparedZone(string.sub(name, #prefix + 1))
+		if laterZone then
+			countPrepared(laterZone, "Items") -- L-785
+		elseif not known[name] and not tolerated[name] then
 			local newName = renamed[name]
 			if newName then
 				problem("Objets", `{label} : objet renommé au catalogue v2 (L-045), le renommer {newName} (ItemId compris)`)
@@ -1280,8 +1325,11 @@ local function checkIcons(scanned: { Instance })
 		for _, prefix in SHOP_ICON_PREFIXES do
 			shopIcon = shopIcon or startsWith(name, prefix)
 		end
+		local laterZone = preparedZone(string.sub(name, #iconPrefix + 1)) -- L-785 (un objet allumé est de zone ≤ ZONE_COUNT)
 		if not inst:IsA("Decal") then
 			problem("Objets", `{label} : une icône d'objet doit être un Decal (trouvé : {inst.ClassName}, 10.3)`)
+		elseif laterZone then
+			countPrepared(laterZone, "Icons")
 		elseif not names[name] and not shopIcon then
 			local near = nearName(names, name)
 			local fix = if near then ` : la renommer {near}` else ""
@@ -1321,6 +1369,26 @@ local function wantedTwins(screenName: string, name: string, matches: { Instance
 	return true
 end
 
+-- L-483, L-519 : un Template rangé dans un autre Template (la ligne de mutation dans la carte de l'Index) n'est pas un
+-- doublon : le code clone la carte, puis cherche la ligne dedans.
+local TEMPLATE_NAME = "Template"
+local function withoutNestedTemplates(root: Instance, segment: string, matches: { Instance }): { Instance }
+	if segment ~= TEMPLATE_NAME or #matches < 2 then
+		return matches
+	end
+	local kept: { Instance } = {}
+	for _, match in matches do
+		local parent = match.Parent
+		while parent ~= nil and parent ~= root and parent.Name ~= TEMPLATE_NAME do
+			parent = parent.Parent
+		end
+		if parent == nil or parent == root then
+			table.insert(kept, match)
+		end
+	end
+	return kept
+end
+
 local function checkScreen(category: string, gui: Instance, screen: Screen)
 	local reported: { [string]: boolean } = {}
 	local missing: { Missing } = {}
@@ -1330,7 +1398,7 @@ local function checkScreen(category: string, gui: Instance, screen: Screen)
 		local found = true
 		for segment in string.gmatch(element.Path, "[^%.]+") do
 			walked = if walked == "" then segment else `{walked}.{segment}`
-			local matches = Find.all(current, segment)
+			local matches = withoutNestedTemplates(current, segment, Find.all(current, segment))
 			if #matches == 0 then
 				-- Un parent manquant compte une fois, pas une fois par élément qu'il contient.
 				if element.Optional then
@@ -1972,6 +2040,7 @@ local function run()
 	breathe()
 	checkItems(scanned)
 	checkIcons(scanned)
+	reportPrepared()
 	breathe()
 	checkGuiSet("UI", UI.Screens, StarterGui, "StarterGui", "écran", false)
 	local billboardPath = `ReplicatedStorage.{table.concat(UI.BillboardFolder, ".")}`
