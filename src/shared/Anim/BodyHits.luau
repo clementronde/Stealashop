@@ -3,7 +3,8 @@
 -- l'arrêt, haut du corps en mouvement, et joie sur le coup qui casse la vitre. Côté client, joueur local seulement ; branché
 -- par HitController. Interrupteur Features.FullBodyHits / FullBodyHitsDev, lu à chaque appel. Noms par arme :
 -- Config/Tools (HitAnimationsFull, FinishAnimation) ; réglages : Config/AnimFeel.BodyHits. Une arme dont une seule des
--- animations *_Full manque garde sa série d'avant, sans rien changer.
+-- animations *_Full manque garde sa série d'avant, sans rien changer. L-998 : une arme `FullHits` joue `<Nom>_Full` pour chacun
+-- de ses HitAnimations, un par un : celui dont le *_Full manque se joue en haut du corps, même à l'arrêt.
 --
 -- La joie : seulement chez le joueur dont le coup casse la vitre, sur ce coup-là, une fois (confirmation : `breaker` de
 -- WindowBroken, jamais WindowHit).
@@ -33,7 +34,14 @@ local Features = require(ConfigFolder:WaitForChild("Features")) :: any
 local Settings = AnimFeel.BodyHits
 local CHEER_START = "CheerStart" -- marqueur, et image clé du même nom, de Clément
 
-export type ToolDef = { HitAnimationsFull: { string }?, FinishAnimation: string? }
+local FULL = "_Full"
+
+export type ToolDef = {
+	HitAnimations: { string },
+	HitAnimationsFull: { string }?,
+	FinishAnimation: string?,
+	FullHits: boolean?,
+}
 
 export type Env = {
 	Play: (name: string) -> AnimationTrack?,
@@ -80,7 +88,19 @@ function BodyHits.on(): boolean
 	return Features.FullBodyHits == true or (Features.FullBodyHitsDev == true and isDev)
 end
 
+-- La version haut du corps d'un coup corps entier ; nil : ce n'en est pas un.
+local function upperOf(name: string): string?
+	return Settings.Upper[name] or string.match(name, `^(.+){FULL}$`)
+end
+
 function BodyHits.names(def: ToolDef, moving: boolean, has: (string) -> boolean): { string }?
+	if def.FullHits and BodyHits.on() then
+		local series: { string } = {}
+		for _, name in def.HitAnimations do
+			table.insert(series, if not moving and has(name .. FULL) then name .. FULL else name)
+		end
+		return series
+	end
 	local full = def.HitAnimationsFull
 	if full == nil or #full == 0 or not BodyHits.on() then
 		return nil
@@ -90,7 +110,7 @@ function BodyHits.names(def: ToolDef, moving: boolean, has: (string) -> boolean)
 		if not has(name) then
 			return nil
 		end
-		table.insert(upper, Settings.Upper[name] or name)
+		table.insert(upper, upperOf(name) or name)
 	end
 	return if moving then upper else full
 end
@@ -99,9 +119,9 @@ function BodyHits.alike(series: { string }, last: string?): string?
 	if last == nil then
 		return nil
 	end
-	local same = Settings.Upper[last] or last
+	local same = upperOf(last) or last
 	for _, name in series do
-		if (Settings.Upper[name] or name) == same then
+		if (upperOf(name) or name) == same then
 			return name
 		end
 	end
@@ -160,7 +180,7 @@ local function step(self: Session, active: Active)
 		self.env.Stop(active.name, Settings.CheerFade)
 		return
 	end
-	local upper = Settings.Upper[active.name]
+	local upper = upperOf(active.name)
 	if upper then
 		self.upper = upper
 		self.env.Swap(active.name, upper, if active.phase == "Hit" then Settings.FinishShift else 0, Settings.SwapFade)
@@ -214,7 +234,7 @@ function Session.Launch(self: Session, name: string, windowId: string?): Animati
 				connection:Disconnect()
 			end)
 		end
-	elseif Settings.Upper[name] then
+	elseif upperOf(name) then
 		follow(self, name, track, "Full", nil)
 	end
 	return track

@@ -14,11 +14,23 @@
 --                                                       de Config/AnimFeel.MovingKick.MoveThreshold) et swapOn() : chaque coup
 --                                                       de MovingKick.Replace (Hit_Fists_Kick) remplacé par sa liste, sans
 --                                                       doublon ; sinon `series` telle quelle.
+--   HitVariants.forWeapon(def, has) -> def             L-998 : les coups de l'arme `def` (Config/Tools). Features.WeaponOwnAnims
+--                                                       coupé, ou un de ses coups neufs pas posé (`has`) : ceux d'avant
+--                                                       (Before), sans corps entier.
 
 local Shared = script.Parent.Parent
 local ConfigFolder = Shared:WaitForChild("Config")
 local Features = require(ConfigFolder:WaitForChild("Features")) :: any
 local AnimFeel = require(ConfigFolder:WaitForChild("AnimFeel"))
+
+export type WeaponDef = {
+	HitAnimation: string,
+	HitAnimations: { string },
+	HitAnimationsFull: { string }?,
+	FinishAnimation: string?,
+	FullHits: boolean?,
+	Before: { HitAnimations: { string }? }?,
+}
 
 local HitVariants = {
 	-- Fondu (s) d'arrêt du coup d'avant quand le suivant est un autre (Config/AnimFeel.VariantStopFade).
@@ -73,6 +85,28 @@ function HitVariants.forMotion(series: { string }, moveMagnitude: number): { str
 		end
 	end
 	return if changed then out else series
+end
+
+function HitVariants.forWeapon(def: WeaponDef, has: (string) -> boolean): WeaponDef
+	local before = def.Before
+	if before == nil then
+		return def
+	end
+	local ready = Features.WeaponOwnAnims == true or (Features.WeaponOwnAnimsDev == true and isDev)
+	if ready and before.HitAnimations then
+		for _, name in def.HitAnimations do
+			ready = ready and has(name)
+		end
+	end
+	if ready then
+		return def
+	end
+	return {
+		HitAnimation = def.HitAnimation,
+		HitAnimations = before.HitAnimations or def.HitAnimations,
+		HitAnimationsFull = def.HitAnimationsFull,
+		FinishAnimation = def.FinishAnimation,
+	}
 end
 
 function HitVariants.pick(series: { string }, last: string?, roll: ((number) -> number)?): string?

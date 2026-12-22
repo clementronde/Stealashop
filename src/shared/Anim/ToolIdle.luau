@@ -10,6 +10,9 @@
 --   ToolIdle.nameFor(tool, twoHands) -> string?            animation de tenue de ce Tool (Contract/Animations.Player), ou nil :
 --                                                          toolnone de Roblox. Arme : attribut ToolId ; batte : BatTool ; objet
 --                                                          de l'inventaire : HeldItemUid (nil si `twoHands` : HoldItem le tient).
+--   ToolIdle.fullFor(tool) -> string?                      L-998 : la version corps entier de l'attente propre de cette arme
+--                                                          (« _Full »), jouée à l'arrêt par AnimationController ; nil : l'arme
+--                                                          n'en a pas, ou Features.WeaponOwnAnims coupé.
 
 local Shared = script.Parent.Parent
 local ConfigFolder = Shared:WaitForChild("Config")
@@ -49,18 +52,42 @@ function ToolIdle.fallbackFor(name: string): string?
 	return if old then ToolIdle.Prefix .. old else nil
 end
 
+-- L-998 : cette arme prend son attente propre ; sinon celle d'avant (Before.Idle).
+local function ownIdle(def: Tools.Tool): boolean
+	return def.Before ~= nil
+		and ToolIdle.ownPosesOn()
+		and (Features.WeaponOwnAnims == true or (Features.WeaponOwnAnimsDev == true and isDev))
+end
+
+local function familyOf(def: Tools.Tool): string?
+	local before = def.Before
+	if before and not ownIdle(def) then
+		return before.Idle
+	end
+	return def.Idle
+end
+
+local function weaponOf(tool: Instance): Tools.Tool?
+	local toolId = tool:GetAttribute(TOOL_ID_ATTRIBUTE)
+	return if type(toolId) == "string" then Tools.ById[toolId] else nil
+end
+
+function ToolIdle.fullFor(tool: Instance): string?
+	local def = weaponOf(tool)
+	return if def and def.Idle and ownIdle(def) then `{ToolIdle.Prefix}{def.Idle}_Full` else nil
+end
+
 function ToolIdle.nameFor(tool: Instance, twoHands: boolean): string?
 	local family: string? = nil
-	local toolId = tool:GetAttribute(TOOL_ID_ATTRIBUTE)
-	if type(toolId) == "string" then
-		local def = Tools.ById[toolId]
-		family = if def then def.Idle else nil
+	if type(tool:GetAttribute(TOOL_ID_ATTRIBUTE)) == "string" then
+		local def = weaponOf(tool)
+		family = if def then familyOf(def) else nil
 	elseif tool:GetAttribute(BAT_ATTRIBUTE) == true then
 		family = Tools.BatIdle
 	elseif tool:GetAttribute(HELD_TOOL_ATTRIBUTE) ~= nil and not twoHands then
 		family = Tools.HeldItemIdle
 	end
-	local name = if family then ToolIdle.Prefix .. family else nil
+	local name = if family then `{ToolIdle.Prefix}{family}` else nil
 	if name and not ToolIdle.ownPosesOn() then
 		return ToolIdle.fallbackFor(name) or name
 	end
