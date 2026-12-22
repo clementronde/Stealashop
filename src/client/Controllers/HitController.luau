@@ -354,10 +354,10 @@ local function playHit(tool: Tool, breaking: string?): AnimationTrack?
 	end
 	local toolId = tool:GetAttribute(TOOL_ID_ATTRIBUTE)
 	local def = if type(toolId) == "string" then Tools.ById[toolId] else nil
-	local fallback = if def then def.HitAnimation else DEFAULT_ANIMATION
 	if def and hitVariants and hitVariants.forWeapon then
 		def = hitVariants.forWeapon(def, hasAnimation)
 	end
+	local fallback = if def then def.HitAnimation else DEFAULT_ANIMATION
 	if def then
 		local ok, track = pcall(playBodyHit, def, breaking)
 		if ok and track then

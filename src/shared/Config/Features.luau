@@ -5181,6 +5181,8 @@ local Features = {
 	-- l'arrêt (`_Full`), haut du corps en marche (Config/Tools : Idle, HitAnimations, FullHits, Before ; Shared/Anim/HitVariants,
 	-- BodyHits, ToolIdle ; HitController, AnimationController). Lu à chaque coup et à chaque prise en main. Les coups
 	-- corps entier demandent aussi FullBodyHits ; les attentes, ToolIdle et ToolIdleOwnPoses. Animation pas posée : celle d'avant.
+	-- L-1008 (Cantin 22/12 : « Oui, tout ») : le même pour les neuf dernières armes (pelle, massue cactus, piolet, marteau de lave,
+	-- meuleuse, ancre, hache d'incendie, hache d'obsidienne ; marteau : son attente, ses coups restent en haut du corps).
 	-- false = comme avant, exactement.
 	WeaponOwnAnims = true,
 	WeaponOwnAnimsDev = true,
