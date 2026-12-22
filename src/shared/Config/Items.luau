@@ -1073,10 +1073,9 @@ end
 -- le jeu DEV), avec le catalogue v3 seulement : la zone 7 existe si et seulement si Config/Rarities.ZoneOdds[7] existe
 -- (Épique, Légendaire, Mythique, Secret ; pas de Rare). ItemId, noms (MAP-031) et ordre de Clément (dans chaque rareté, du
 -- moins cher au plus cher ; 4 / 4 / 3 / 1, L-643). Raretés : celles de Clément, qui tombent juste sur les raretés de la
--- zone (rien à faire descendre, contrairement aux zones 3 à 6 de L-710). Le gros lot (Renard à neuf queues), V0 : un
--- Secret, rangé avec les Secrets (Items.Secrets, tirés toutes zones : il peut aussi sortir d'un Secret de la zone 6, à
--- côté des Toilettes en or ; revenu d'un Secret au rang 2). Un Secret propre à la zone demanderait de changer Items.Pick,
--- ItemOdds et l'Index. Catégorie « Japan » : V0 du code. Modèles ITM_Z7_ pas encore livrés : bloc V0 à la couleur de la
+-- zone (rien à faire descendre, contrairement aux zones 3 à 6 de L-710). Le gros lot (Renard à neuf queues) est le Secret
+-- de la zone 7 (Cantin 22/12, note 2026-12-22_calage_zones_7_a_12.md, 1.3) : un Secret tiré en zone 7 donne toujours le
+-- Renard, un Secret de la zone 6 toujours les Toilettes en or (poolFor plus bas). Catégorie « Japan » : V0 du code. Modèles ITM_Z7_ pas encore livrés : bloc V0 à la couleur de la
 -- rareté (DisplayService).
 local ZONE7: boolean = Rarities.ZoneOdds[7] ~= nil
 assert(V3 or not ZONE7, "Config.Items : zone 7 (Rarities.ZoneOdds[7]) sans le catalogue v3")
@@ -1095,9 +1094,9 @@ local JAPAN_V3: CategoryEntry = {
 		{ Id = "Z7_ArmureDeSamourai", Name = "Samurai Armor", Rarity = "Mythic" },
 		{ Id = "Z7_TempleMiniature", Name = "Miniature Temple", Rarity = "Mythic" },
 		{ Id = "Z7_DragonJaponais", Name = "Eastern Dragon", Rarity = "Mythic" },
+		{ Id = "Z7_RenardANeufQueues", Name = "Nine-Tailed Fox", Rarity = "Secret" }, -- gros lot : le Secret de la zone
 	},
 }
-local JAPAN_SECRET: Entry = { Id = "Z7_RenardANeufQueues", Name = "Nine-Tailed Fox", Rarity = "Secret" } -- gros lot
 if ZONE7 then
 	CATALOG_V3[7] = { JAPAN_V3 }
 	LAYOUT_V3[7] = themedZone(JAPAN_V3, {})
@@ -1107,12 +1106,6 @@ end
 -- LAYOUT_V3 en v3 ; en v2, l'ordre de l'index et les raretés de CATALOG_V2, comme avant (aucun objet hors tirage).
 local CATALOG: { { CategoryEntry } } = if V3 then CATALOG_V3 else CATALOG_V2
 local SECRETS: { Entry } = if V3 then SECRETS_V3 else SECRETS_V2
--- L-771 : le gros lot de la zone 7 après les Toilettes en or (rang 2). Pas dans SECRETS_V3 : le renommage v2 ↔ v3 (plus
--- bas) ne le voit pas (il n'a pas d'objet v2).
-if ZONE7 then
-	SECRETS = table.clone(SECRETS)
-	table.insert(SECRETS, JAPAN_SECRET)
-end
 local function layoutOf(catalog: { { CategoryEntry } }, order: { { string } }): { { Slot } }
 	local entryOf: { [string]: Entry } = {}
 	for _, categories in catalog do
@@ -1219,7 +1212,6 @@ for _, themed in
 		{ on = PREHISTO_GREECE, entry = PREHISTORY_V3 },
 		{ on = PREHISTO_GREECE, entry = GREECE_V3 },
 		{ on = ZONE7, entry = JAPAN_V3 }, -- L-771
-		{ on = ZONE7, entry = { Id = "Japan", Name = "Japan", Items = { JAPAN_SECRET } } :: CategoryEntry },
 	}
 do
 	if not themed.on then
@@ -1315,6 +1307,10 @@ for zone, slots in LAYOUT do
 			DrawWeight = if outOfDraw then 0 else 1 / (1 + Rarities.IncomeRules.RankStep) ^ (rank - 1),
 		}
 		add(item)
+		-- Cantin 22/12 : une zone peut ranger son propre Secret (ou Divin) ; sa liste n'existe que dans cette zone.
+		if byRarity[rarity] == nil and (rarity == "Secret" or rarity == "Divine") then
+			byRarity[rarity] = {}
+		end
 		local drawable = byRarity[rarity]
 		assert(drawable ~= nil, `Config.Items : {id} ({rarity}) ne peut pas être rangé dans une zone`)
 		if not tutorialOnly and not outOfDraw then
@@ -1383,11 +1379,28 @@ for _, entry in EXCLUSIVES do
 	table.insert(Exclusives, item)
 end
 
--- [RarityId] = objets tirés quelle que soit la zone (Secret, Divine) ; les autres raretés : ByZone.
+-- [RarityId] = objets tirés dans toute zone qui n'a pas les siens (Secret, Divine) ; les autres raretés : ByZone.
 local AllZones: { [string]: { Item } } = {
 	Secret = Secrets,
 	Divine = Divines,
 }
+
+-- Objets tirables d'une rareté dans une zone, ou nil : ceux que la zone range elle-même, sinon (Secret, Divine) ceux de
+-- toutes zones. Une seule règle pour le tirage (Pick) et les chances montrées (Shared/ItemOdds, Shared/ChanceDetails).
+-- Vague 76 (Cantin et Clément, 19/11) : un Secret ne sort que des zones qui ont cette rareté ; la Divine, qu'aucune
+-- zone n'a encore (Rarities.FirstZone), reste toutes zones (L-106).
+local function poolFor(zone: number, rarity: string): { Item }?
+	local byRarity = ByZone[zone]
+	local own: { Item }? = if byRarity then byRarity[rarity] else nil
+	local shared: { Item }? = AllZones[rarity]
+	if shared == nil or (own ~= nil and #own > 0) then
+		return own
+	end
+	if Rarities.FirstZone[rarity] ~= nil and not Rarities.Allows(zone, rarity) then
+		return nil
+	end
+	return shared
+end
 
 -- a429 : les tables v1 donnent un ItemId v2 (DataService les applique avant le renommage v2 → v3).
 for old, new in RENAMED_V1 do
@@ -1429,16 +1442,7 @@ end
 local defaultRandom: Random? = nil
 
 local function pick(zone: number, rarity: Rarities.RarityId, rng: Random?): Item?
-	local list: { Item }? = AllZones[rarity]
-	-- Vague 76 (Cantin et Clément, 19/11) : un Secret ne sort que des zones qui ont cette rareté (zone 6) ; la
-	-- Divine, qu'aucune zone n'a encore (Rarities.FirstZone), reste toutes zones (L-106).
-	if list ~= nil and Rarities.FirstZone[rarity] ~= nil and not Rarities.Allows(zone, rarity) then
-		return nil
-	end
-	if list == nil then
-		local byRarity = ByZone[zone]
-		list = if byRarity then byRarity[rarity] else nil
-	end
+	local list = poolFor(zone, rarity)
 	if list == nil or #list == 0 then
 		return nil
 	end
@@ -1467,10 +1471,11 @@ local Items = {
 	List = List, -- zone par zone, dans l'ordre de l'index (INDEX_ORDER), puis les Secrets
 	ById = ById,
 	ByZone = ByZone, -- Items.ByZone[3].Rare = { Console de salon, Console portable, PC gamer, Carte graphique en or }
-	Secrets = Secrets, -- tirés quand la rareté est Secret, quelle que soit la zone
+	Secrets = Secrets, -- tirés quand la rareté est Secret, dans une zone sans Secret à elle
 	Divines = Divines, -- tirés quand la rareté est Divine, quelle que soit la zone (vide pour l'instant)
 	AllZones = AllZones, -- [RarityId] = Secrets ou Divines ; nil pour une rareté rangée par zone
 	Exclusives = Exclusives, -- a285 : objets de la caisse exclusive (boutique Robux), hors List et hors tirage
+	PoolFor = poolFor,
 	Pick = pick,
 	RenamedV1 = RENAMED_V1,
 	RetiredV1 = RETIRED_V1,

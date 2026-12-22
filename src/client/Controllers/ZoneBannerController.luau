@@ -11,6 +11,8 @@
 --   Advice.Speed     « Speed 22 »   } le mot et le chiffre, au format du jeu (Format.short : « 40K ») ;
 --   Advice.Damage    « Damage 40K » } choix de Cantin (L-132, revient sur L-127 point 1) ; mêmes valeurs,
 --                                     même règle et mêmes couleurs que les panneaux des magasins (Shared/AdvicePanel) ;
+--   Advice.SpeedBonus  Cantin 22/12, facultatif (Contract/UI) : bonus de Speed de la zone, écrit pour une zone qui en donne un
+--                    (Formulas.ZoneSpeedBonus), zone 7 allumée ; caché sinon ;
 --   Difficulty       « Easy », « Medium » ou « Hard » : la moins bonne des deux couleurs du joueur
 --                    (vert, orange, rouge), et le texte prend cette couleur.
 -- Les couleurs sont refaites si les attributs Damage ou WalkSpeed du joueur changent pendant que le
@@ -82,6 +84,7 @@ type Screen = {
 	Speed: TextLabel?,
 	Damage: TextLabel?,
 	Difficulty: TextLabel?,
+	SpeedBonus: Instance?,
 }
 
 local SETTINGS = UiMotion.ZoneBanner
@@ -279,6 +282,7 @@ local function currentScreen(): Screen?
 		Speed = label(gui, "Advice.Speed"),
 		Damage = label(gui, "Advice.Damage"),
 		Difficulty = label(gui, "Difficulty"),
+		SpeedBonus = Find.path(gui, "Advice.SpeedBonus"), -- facultatif : absent, rien à dire
 	}
 	-- Vague 71 (a237, L-219 point 5) : un autre code qui rallume l'écran au repos (HudMask remet à la fin d'un masque
 	-- la valeur qu'il avait gardée, « allumé » si le bandeau était à l'écran quand le masque est arrivé) ne le laisse
@@ -313,6 +317,22 @@ local function recolor()
 	if difficultyLabel then
 		difficultyLabel.Text = DIFFICULTY_TEXT[worst]
 		difficultyLabel.TextColor3 = AdvicePanel.Colors[worst]
+	end
+end
+
+-- Cantin 22/12 : « x3 Speed forever! » pour une zone pas encore braquée qui donne un bonus, « x3 Speed » une fois gagné.
+local function writeSpeedBonus(target: Screen, zoneIndex: number)
+	local bonusLabel = target.SpeedBonus
+	if bonusLabel == nil or not bonusLabel:IsA("TextLabel") then
+		return
+	end
+	local Formulas = require(Config:WaitForChild("Formulas"))
+	local gives = Formulas.ZoneSpeedBonus(zoneIndex) / Formulas.ZoneSpeedBonus(zoneIndex - 1)
+	bonusLabel.Visible = gives > 1
+	if gives > 1 then
+		local owned = localPlayer:GetAttribute("ZoneSpeedBonus")
+		local won = type(owned) == "number" and owned >= Formulas.ZoneSpeedBonus(zoneIndex)
+		bonusLabel.Text = string.format(if won then "x%d Speed" else "First heist: x%d Speed forever!", gives)
 	end
 end
 
@@ -410,6 +430,7 @@ function display(zoneIndex: number)
 	if damage then
 		damage.Text = AdvicePanel.strengthText(zone) -- vague 68 : « Strength 2M ×2 players » en dernière zone (a412 : Strength, L-108, L-110)
 	end
+	writeSpeedBonus(target, zoneIndex)
 	recolor()
 	-- Repart pour une durée complète, depuis l'opacité en cours (0 si le bandeau était éteint).
 	fadeFrom, elapsed = alpha, 0

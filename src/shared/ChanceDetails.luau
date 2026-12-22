@@ -429,14 +429,7 @@ end
 -- Objets d'une rareté pour une zone, comme Items.Pick, sinon la zone la plus proche qui en a (drawItemNear).
 local function poolOf(zone: number, rarityId: string): { any }?
 	local function at(z: number): { any }?
-		local list = Items.AllZones[rarityId]
-		if list ~= nil and Rarities.FirstZone[rarityId] ~= nil and not Rarities.Allows(z, rarityId) then
-			return nil
-		end
-		if list == nil then
-			local byRarity = Items.ByZone[z]
-			list = if byRarity then byRarity[rarityId] else nil
-		end
+		local list = Items.PoolFor(z, rarityId)
 		return if list ~= nil and #list > 0 then list else nil
 	end
 	local found = at(zone)

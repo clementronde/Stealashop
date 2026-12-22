@@ -268,12 +268,11 @@ local List: { ZoneBase } = {
 -- haut ; éteinte : les 6 zones d'avant, exactement). Chaque nombre est une V0 qui prolonge les zones 1 à 6 :
 --   Stores, StoreIds : enseignes de Clément (MAP-031), nord puis sud ; modèles STORE_Z7_ShogunsArmory (nord) et
 --     STORE_Z7_NineTailsShrine (sud), sur le modèle NavireNord / NavireSud, MammothMart / RexCo… ;
---   SpeedRequired : table 1 = 100B (× 33 et × 30 en alternance : 3K, 100K, 3M, 100M, 3B, puis × 33) ; table 2 =
---     3,2Qa (× 107 comme des zones 2 à 5 : 30T × 107 ; marche au panneau 55,4 à l'échelle 1, + 6 comme de zone en zone
---     jusqu'à la zone 5 ; 155 studs/s dans le couloir) ;
+--   SpeedRequired : table 1 = 100B (× 33 et × 30 en alternance : 3K, 100K, 3M, 100M, 3B, puis × 33) ; table 2 = 120T
+--     (× 10 de la zone 6 ; 143 studs/s au panneau ; Cantin 22/12, note 2026-12-22_calage_zones_7_a_12.md ; avant : 3,2Qa) ;
 --   Kit : la meilleure arme et la meilleure aura qui existent (Magma Hammer 200K × Royal ×20 = 4M, × 2 de la zone 6) ;
---     pas encore d'arme propre à la zone 7 (aucun modèle) ;
---   WindowHP : règle des zones de fin (Balance.WindowHP, deux joueurs au kit en 6 s, comme la zone 6) : 50,847 × 4M ;
+--     Magma Hammer est l'arme de la zone 7, prix et puissance inchangés (Cantin, 22/12) ;
+--   WindowHP : cassable seul au kit, comme les zones 1 à 5 (Cantin, 22/12) : 27,197 × 4M ;
 --   GuardSpeed : la règle du vigile de jour (0,9 × marche du panneau + 1, × l'échelle réelle) ;
 --   ReturnDistance : + 225 (75, 175, 300, 450, 625, 825 : + 25 d'écart à chaque zone) = 1 050 ;
 --   BaseIncome : × 8 (plus lu par Formulas.ItemIncome depuis la vague 76 ; gardé pour la forme de la table).
@@ -284,16 +283,16 @@ if ZONE7 then
 		Stores = { "Shogun's Armory", "Nine Tails Shrine" },
 		StoreIds = { "ShogunsArmory", "NineTailsShrine" },
 		SpeedRequired = 100_000_000_000,
-		EcoSpeedRequired = 3_200_000_000_000_000,
+		EcoSpeedRequired = 120_000_000_000_000,
 		-- Magma Hammer n'existe qu'avec Features.WeaponsV2 (Config/Tools) ; sans lui, le kit de la zone 6.
 		Kit = { if Tools.ById.MagmaHammer ~= nil then "MagmaHammer" else "AngleGrinder", "Royal" },
 		ReturnDistance = if SHORT then 569 else 1_050, -- L-873 : map courte, voir SHORT
 		BaseIncome = 200_000,
 	})
 end
--- L-771 : la zone 6 garde sa règle des PV « dernière zone » (à deux joueurs, Balance.WindowHP) quand la zone 7 s'ajoute :
--- ses PV ne changent pas ; la zone 7 suit la même règle. Shared/AdvicePanel (« ×2 players ») suit la même borne.
-local TEAM_FROM_ZONE = 6
+-- La zone 6 se casse à deux joueurs (Balance.WindowHP), avec ou sans zone 7 ; à partir de la zone 7, une vitrine se casse
+-- seul au kit (Cantin, 22/12). Shared/AdvicePanel (force écrite sur le panneau) suit la même règle.
+local TEAM_ZONE = 6
 
 local stats = Balance.Stats
 local window = Balance.Window
@@ -312,8 +311,8 @@ local function hpPerDamage(players: number, seconds: number): number
 	return players * seconds * Balance.Hit.MaxHitsPerSecond / (1 + window.RegenPerSecond * seconds)
 end
 local rule = Balance.WindowHP
-local SOLO_HP_PER_DAMAGE = hpPerDamage(1, rule.SoloBreakTime) -- zones 1 à 5 : 27,197
--- Dernière zone : à deux au kit du panneau (Cantin, 2026-11-14) : 50,847 (28/11). Seul avec la potion de force : 8,5 s pour 8.
+local SOLO_HP_PER_DAMAGE = hpPerDamage(1, rule.SoloBreakTime) -- zones 1 à 5, et 7 : 27,197
+-- Zone 6 : à deux au kit du panneau (Cantin, 2026-11-14) : 50,847 (28/11). Seul avec la potion de force : 8,5 s pour 8.
 -- 01/12 (Cantin, V1) : seul possible avec l'équipement de fin de jeu (Chainsaw avec la potion, Magma Hammer sans), PV inchangés.
 local LAST_HP_PER_DAMAGE = hpPerDamage(rule.LastZoneTeamSize, rule.LastZoneBreakTime)
 -- Vigile de jour (note 4.1) : 0,9 × marche conseillée + 1, arrondi à 0,1.
@@ -366,7 +365,7 @@ for index, base in List do
 		SpeedRequired = base.SpeedRequired,
 		Kit = base.Kit,
 		WindowHP = base.WindowHP
-			or math.round((if index == #List or index >= TEAM_FROM_ZONE then LAST_HP_PER_DAMAGE else SOLO_HP_PER_DAMAGE) * damage),
+			or math.round((if index == TEAM_ZONE then LAST_HP_PER_DAMAGE else SOLO_HP_PER_DAMAGE) * damage),
 		AdvisedDamage = damage,
 		AdvisedSpeed = walk * SPEED_SCALE,
 		-- Calculée à l'échelle 1 (arrondi à 0,1 comme avant), puis × RealSpeedScale (vague 61).

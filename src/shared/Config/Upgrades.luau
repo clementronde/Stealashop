@@ -73,6 +73,25 @@ local List: { Upgrade } = {
 	},
 }
 
+-- Module de Config lu s'il est là (bancs à liste de modules fixe : table vide).
+local function optional(name: string): any
+	local found, module = pcall(function(): any
+		return script.Parent:FindFirstChild(name)
+	end)
+	if found and module ~= nil then
+		local ok, result = pcall(require, module :: any)
+		if ok and type(result) == "table" then
+			return result
+		end
+	end
+	return {}
+end
+
+-- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md, 1.1) : zone 7 allumée (Config/Rarities.ZoneOdds[7]) avec la table 2,
+-- un 25e achat : niveau affiché 26, 13 Qa. Éteinte : les niveaux et prix de la table, exactement.
+local ZONE7: boolean = ECO ~= nil and type(optional("Rarities").ZoneOdds) == "table" and optional("Rarities").ZoneOdds[7] ~= nil
+local ZONE7_TREADMILL_COST = 13_000_000_000_000_000
+
 -- a486 : niveaux et prix pris dans la table active de l'économie (Config/Economy). Table 2 : tapis à 24 achats (25
 -- niveaux affichés, gain × 2 par niveau, 6 crédits par seconde au niveau 1), prix par zone avec un grand saut à l'entrée
 -- de chaque zone (niveaux 9, 13 et 17), niveaux 19 à 25 au prix d'une absence complète ; présentoirs refaits.
@@ -82,6 +101,12 @@ if ECO ~= nil then
 			assert(type(ECO.TreadmillMaxLevel) == "number" and type(ECO.TreadmillCosts) == "table", "Config/Upgrades : tapis absent de Config/Economy")
 			upgrade.MaxLevel = ECO.TreadmillMaxLevel
 			upgrade.Costs = ECO.TreadmillCosts
+			if ZONE7 then
+				local costs: { number } = table.clone(ECO.TreadmillCosts)
+				table.insert(costs, ZONE7_TREADMILL_COST)
+				upgrade.Costs = costs
+				upgrade.MaxLevel = #costs
+			end
 		elseif upgrade.Id == "DisplaySlots" then
 			assert(type(ECO.DisplaySlotCosts) == "table", "Config/Upgrades : présentoirs absents de Config/Economy")
 			upgrade.Costs = ECO.DisplaySlotCosts
@@ -125,18 +150,6 @@ local TreadmillVariants: { string } = {
 -- TreadmillCasinoDev (jeu DEV et TEST, ProductIds.IsDev) ; coupé : les 11 tapis ci-dessus, exactement. Modules lus s'ils
 -- sont là (bancs à liste de modules fixe : coupé), comme Config/TreadmillFX. Au palier suivant Void : avec la table 1
 -- (MaxLevel 19, niveau affiché 20 au plus), jamais atteint ; avec la table 2 (MaxLevel 24), niveaux affichés 22 à 25.
-local function optional(name: string): any
-	local found, module = pcall(function(): any
-		return script.Parent:FindFirstChild(name)
-	end)
-	if found and module ~= nil then
-		local ok, result = pcall(require, module :: any)
-		if ok and type(result) == "table" then
-			return result
-		end
-	end
-	return {}
-end
 local Features: any = optional("Features")
 local ProductIds: any = optional("ProductIds")
 local TreadmillCasino = Features.TreadmillCasino == true
@@ -145,11 +158,17 @@ if TreadmillCasino then
 	table.insert(TreadmillVariants, "Casino")
 end
 
+-- Cantin 22/12 : à partir du niveau affiché 26, un modèle de tapis par niveau : [niveau affiché] = variante
+-- (PLOT_Treadmill_<Variante>) ; pas encore livrée, ou niveau sans modèle : la dernière livrée avant lui, sinon le dernier
+-- palier ci-dessus (MachineVariantService). « Japan » : V0 du nom. nil zone 7 éteinte.
+local TreadmillLevelVariants: { [number]: string }? = if ZONE7 then { [26] = "Japan" } else nil
+
 local Upgrades = {
 	List = List,
 	ById = ById,
 	TreadmillTierEvery = TreadmillTierEvery,
 	TreadmillVariants = TreadmillVariants,
+	TreadmillLevelVariants = TreadmillLevelVariants,
 }
 
 export type Upgrades = typeof(Upgrades)

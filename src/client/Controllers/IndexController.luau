@@ -2594,15 +2594,18 @@ end
 
 -- En-tête d'une section : nom, compte et icône de zone.
 local function refreshF2RSection(current: F2R, section: F2RSection)
-	local items = section.items
-	local found = 0
-	for _, item in items do
-		if f2rFound(item) then
-			found += 1
+	-- Le gros lot d'une zone (Index.IsJackpot) a sa carte mais n'est pas compté : la zone est complète sans lui.
+	local found, total = 0, 0
+	for _, item in section.items do
+		if not Index.IsJackpot(item) then
+			total += 1
+			if f2rFound(item) then
+				found += 1
+			end
 		end
 	end
 	setShadowed(section.zoneName, string.upper(fallbackName(section.def)))
-	setShadowed(section.zoneCount, string.format(V3_ZONE_COUNT_TEXT, found, #items))
+	setShadowed(section.zoneCount, string.format(V3_ZONE_COUNT_TEXT, found, total))
 	-- Icône = le thème de la zone (L-931), toujours visible, sans silhouette.
 	local texture = zoneIconTexture(section.zone)
 	if texture then
