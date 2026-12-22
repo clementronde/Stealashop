@@ -2470,8 +2470,8 @@ local Features = {
 	-- (exception à la règle DEV = PROD, 12/12) : la map et les modèles de la zone 7 ne sont pas encore posés ; on l'allume
 	-- quand Clément les aura posés. false = exactement le jeu d'avant (6 zones).
 	-- Cantin 22/12 (docs/claude/notes/2026-12-22_calage_zones_7_a_12.md) : tout le reste de la zone 7 suit cet interrupteur, rien
-	-- d'autre à coder le jour de l'allumage : tapis niveau 26 (Config/Upgrades), trail × 40 (Config/Cosmetics), bonus de Speed
-	-- × 3 par zone braquée dès la zone 6 (Formulas.ZoneSpeedBonus), vitrine cassable seul, seuil des annonces (Config/Announce).
+	-- d'autre à coder le jour de l'allumage : tapis niveau 26 (Config/Upgrades), trail × 40 (Config/Cosmetics), vitrine
+	-- cassable seul, seuil des annonces (Config/Announce). Plus de bonus × 3 par zone braquée (Cantin, 22/12 au soir).
 	Zone7 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Éteinte aussi (voir Zone7).
 	Zone7Dev = false,

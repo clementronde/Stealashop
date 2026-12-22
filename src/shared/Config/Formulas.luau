@@ -141,20 +141,6 @@ function Formulas.TreadmillGain(level: number): number
 	return settings.GainPerSecond * settings.GainGrowth ^ (Formulas.TreadmillShownLevel(level) - 1)
 end
 
--- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md, 1.4) : bonus de Speed gagné en braquant, gardé à vie : × Factor pour
--- chaque zone braquée à partir de FromZone, d'après le record `bestHeistZone` (champ BestHeistZone du profil) : 1 jusqu'à la
--- zone 5, 3 pour la 6, 9 pour la 7. 1 tant que la zone 7 est éteinte (Config/Features.Zone7), ou record absent. Jamais
--- enregistré : toujours recalculé d'après le record.
-local ZONE_BONUS = { FromZone = 6, Factor = 3 }
-function Formulas.ZoneSpeedBonus(bestHeistZone: any): number
-	local bonus = ZONE_BONUS
-	if #Zones <= bonus.FromZone or type(bestHeistZone) ~= "number" or bestHeistZone ~= bestHeistZone then
-		return 1
-	end
-	local best = math.clamp(math.floor(bestHeistZone), 0, #Zones)
-	return bonus.Factor ^ math.max(0, best - bonus.FromZone + 1)
-end
-
 -- PV de base de la vitrine (porte) d'un joueur, selon le niveau de sa boutique (StageLevel, 1 à 6 ; borné,
 -- v2 : 50, 500, 15K, 500K, 16M, 100M (vague 68), puisque AdvisedDamage = arme × aura du kit de la zone ;
 -- un niveau illisible compte pour 1) : 50 × les dégâts conseillés de la zone du même rang (vague 29, V0

@@ -747,9 +747,7 @@ local function showSign(offer: Offer, entry: Entry, template: Model, plotModel: 
 						return 1
 					end
 					local Monetization = require(Config:WaitForChild("Monetization")) :: any
-					local zoneBonus = me:GetAttribute("ZoneSpeedBonus") -- Cantin 22/12 : zones braquées (TrainingService), nil zone 7 éteinte
 					return (if type(trail) == "number" and trail > 0 then trail else 1)
-						* (if type(zoneBonus) == "number" then zoneBonus else 1)
 						* Monetization.TrainingMultiplier(function(key: string): boolean
 							return me:GetAttribute("Pass" .. key) == true
 						end)
@@ -1097,7 +1095,7 @@ local function watchPlayer(player: Player)
 			-- L-467 partie 1 : le bouton « +1 LEVEL » se cache pendant le tuto et revient à sa fin.
 			player:GetAttributeChangedSignal("TutorialStep"):Connect(scheduleRefresh)
 			player.AttributeChanged:Connect(function(name: string)
-				if string.sub(name, 1, 4) == "Pass" or name == "ZoneSpeedBonus" then
+				if string.sub(name, 1, 4) == "Pass" then
 					scheduleRefresh()
 				end
 			end)
