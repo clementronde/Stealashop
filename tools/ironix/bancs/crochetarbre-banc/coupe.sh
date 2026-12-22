@@ -28,7 +28,7 @@ trap 'rm -rf "${T:?}"' EXIT
 mkdir -p "$T/repo"
 cp -r "$REPO/src" "$T/repo/src"
 if [ -f "$REPO/.git" ]; then cp "$REPO/.git" "$T/repo/.git"; elif [ -d "$REPO/.git" ]; then echo "gitdir: $(cd "$REPO/.git" && pwd)" > "$T/repo/.git"; fi
-for p in tools/ironix/commun tools/ironix/sortie-v1-candidate.changements.tsv tools/ironix/bancs/v22fixes-banc "$(dirname "$SCRIPT_REL")"; do
+for p in tools/ironix/commun tools/ironix/sortie-v1-candidate.changements.tsv tools/ironix/bancs/v22fixes-banc tools/ironix/bancs/notes/bancs-rouges-2212 "$(dirname "$SCRIPT_REL")"; do
 	if [ "$IN_REPO" = 1 ] || [ "$p" != "$(dirname "$SCRIPT_REL")" ]; then
 		if [ -e "$REPO/$p" ] && [ ! -e "$T/repo/$p" ]; then mkdir -p "$T/repo/$(dirname "$p")" && cp -r "$REPO/$p" "$T/repo/$p"; fi
 	fi

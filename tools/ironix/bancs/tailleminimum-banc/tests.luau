@@ -87,21 +87,23 @@ local function displaySize(features: any, isDev: boolean): any
 	return m
 end
 
-check(Features.DisplayMinSizeFix == false and Features.DisplayMinSizeFixDev == true,
-	"F1 interrupteur : DisplayMinSizeFix = false (PROD), DisplayMinSizeFixDev = true (DEV)")
+-- 22/12 : allumé partout depuis l'alignement PROD = DEV (Cantin 17/12, f0cd3ef2) ; « PROD » coupé = X remis à false.
+check(Features.DisplayMinSizeFix == true and Features.DisplayMinSizeFixDev == true,
+	"F1 interrupteur : DisplayMinSizeFix et DisplayMinSizeFixDev = true (Cantin 17/12)")
 check(ShopGrowth.Floor2.GroundSlots == 8 and Balance.Display.MaxSlots == 20, "F2 gabarit : 8 présentoirs au bas avec l'étage, 20 sans")
 
 local function features(fix: boolean, dev: boolean): any
 	return { DisplayRaritySize = true, DisplayRaritySizeDev = true, DisplayMinSizeFix = fix, DisplayMinSizeFixDev = dev }
 end
 local DEV = displaySize(Features, true)
-local PROD = displaySize(Features, false)
+local PROD = displaySize(features(false, true), false)
 local hasFix = type(DEV.MinSizeFixOn) == "function"
 check(hasFix, "F3 Config/DisplaySize.MinSizeFixOn présent")
 local function on(ds: any): boolean
 	return hasFix and ds.MinSizeFixOn() == true
 end
-check(on(DEV) and not on(PROD), "F4 allumé dans le jeu DEV, coupé en PROD (valeurs du fichier)")
+check(on(DEV) and on(displaySize(Features, false)), "F4 allumé dans le jeu DEV et en PROD (valeurs du fichier)")
+check(not on(PROD), "F4b PROD, DisplayMinSizeFix coupé (…Dev seul allumé) : éteint")
 check(on(displaySize(features(true, false), false)) and not on(displaySize(features(false, false), true)),
 	"F5 DisplayMinSizeFix = true : allumé partout ; les deux à false : coupé même en DEV")
 check(DEV.MinFor("Rare") == 4 and DEV.MinFor("Common") == 4, "F6 minimum des Rares et des Communs : 4 studs (Clément, L-354)")
@@ -269,7 +271,7 @@ check(near(dfit, 10 / 14, 1e-6) and near(d8, 10, 1e-6), "S8 un objet de 14 studs
 local o8 = roomFor(PROD, floor, 8)
 local og, ofit = shownSide(PROD, floor, 8, GALAXY)
 check(o8 ~= nil and near(o8.Z, 1) and near(ofit, 0.25) and near(og, 1),
-	"O1 coupé (PROD) : comme avant, place de 1 stud vers la place 10, objet réduit à 1 stud (×0,25)")
+	"O1 coupé (PROD, X à false) : comme avant, place de 1 stud vers la place 10, objet réduit à 1 stud (×0,25)")
 local off = displaySize(features(false, false), true)
 local f8 = roomFor(off, floor, 8)
 check(f8 ~= nil and near(f8.Z, 1), "O2 les deux interrupteurs à false, jeu DEV : comme avant")

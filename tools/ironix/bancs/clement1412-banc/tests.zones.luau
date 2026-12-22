@@ -79,10 +79,12 @@ local function world(gameId, subs)
 end
 
 ---------------------------------------------------------------- (2) vitrine de la zone 1
-local PROD_ON = { { "\n\tZone1WindowHP5 = false,", "\n\tZone1WindowHP5 = true," } }
-local DEV_OFF = { { "\n\tZone1WindowHP5Dev = true,", "\n\tZone1WindowHP5Dev = false," } }
--- PV relevés au 14/12 (main 5f4de7f7) : zone 1 = 15 (vague 61) ; zone 2 = 272 en PROD, 54 dans les jeux DEV et TEST
--- (Zone2EasyDev) ; zones 3 à 6 = 8159, 271967, 8702929, 101694915.
+-- Zone1WindowHP5 et Zone2Easy sont allumés partout depuis le 17/12 (f0cd3ef2, 17/12, Cantin : plus aucune différence entre DEV et PROD).
+local PROD_CUT = { { "\n\tZone1WindowHP5 = true,", "\n\tZone1WindowHP5 = false," } }
+local DEV_OFF = { PROD_CUT[1], { "\n\tZone1WindowHP5Dev = true,", "\n\tZone1WindowHP5Dev = false," } }
+local BOTH_CUT = { PROD_CUT[1], { "\n\tZone2Easy = true,", "\n\tZone2Easy = false," } }
+-- PV relevés au 14/12 (main 5f4de7f7) : zone 1 = 15 (vague 61) ; zone 2 = 272 sans Zone2Easy, 54 avec
+-- (partout depuis le 17/12) ; zones 3 à 6 = 8159, 271967, 8702929, 101694915.
 local HP_REST = { 8159, 271967, 8702929, 101694915 }
 local function zonesAre(W, z1, z2, tag)
 	local Z = W.Zones
@@ -103,19 +105,21 @@ end
 
 do
 	local W = world(PROD_GAME)
-	check(W.Features.Zone1WindowHP5 == false and W.Features.Zone1WindowHP5Dev == true, "fichier : Zone1WindowHP5 = false, Zone1WindowHP5Dev = true")
-	zonesAre(W, 15, 272, "PROD (fichier), coupé")
+	check(W.Features.Zone1WindowHP5 == true and W.Features.Zone1WindowHP5Dev == true, "fichier : Zone1WindowHP5 = true, Zone1WindowHP5Dev = true")
+	zonesAre(W, 5, 54, "PROD (fichier), allumé")
 end
 zonesAre(world(DEV_GAME), 5, 54, "DEV (fichier), allumé")
 zonesAre(world(TEST_GAME), 5, 54, "TEST (fichier), allumé")
 zonesAre(world(DEV_GAME, DEV_OFF), 15, 54, "DEV, Zone1WindowHP5Dev coupé")
-zonesAre(world(PROD_GAME, PROD_ON), 5, 272, "PROD + Zone1WindowHP5")
+zonesAre(world(PROD_GAME, PROD_CUT), 15, 54, "PROD, Zone1WindowHP5 coupé")
+zonesAre(world(PROD_GAME, BOTH_CUT), 15, 272, "PROD, Zone1WindowHP5 et Zone2Easy coupés")
 
 ---------------------------------------------------------------- (3) règle de la page Free Gift ouverte seule
 do
 	local W = world(PROD_GAME)
 	local F, Auto = W.Features, W.Auto
-	check(F.FreeGiftAutoOpen == false and F.FreeGiftAutoOpenDev == true, "fichier : FreeGiftAutoOpen = false, FreeGiftAutoOpenDev = true")
+	-- Cantin 18/12 : les offres qui s'ouvrent seules sortent de la Réserve (Features.luau, bloc FreeGiftAutoOpen).
+	check(F.FreeGiftAutoOpen == true and F.FreeGiftAutoOpenDev == true, "fichier : FreeGiftAutoOpen = true, FreeGiftAutoOpenDev = true")
 	check(W.Rewards.GroupGift.AutoOpenSeconds == 600, "Rewards.GroupGift.AutoOpenSeconds = 600 (10 min)")
 	local function state(over)
 		local s = { On = true, Done = false, GiftOn = true, Claimed = false, PlayedSeconds = 600, AfterSeconds = 600,

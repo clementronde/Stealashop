@@ -88,6 +88,13 @@ for pass in off on; do
 	# tuto v5 et v7) : comme les bancs tutov5 et tutov7.
 	sed -i 's/^\tTutorialV3 = false,/\tTutorialV3 = true,/; s/^\tWeaponsV2 = false,/\tWeaponsV2 = true,/; s/^\tAurasRemoved = false,/\tAurasRemoved = true,/; s/^\tBotShop = true,/\tBotShop = false,/' "$OUT"
 	sed -i 's/^\tTutorialV4 = false,/\tTutorialV4 = true,/; s/^\tTutorialTrain5 = false,/\tTutorialTrain5 = true,/; s/^\tTutorialBatLater = false,/\tTutorialBatLater = true,/; s/^\tTutorialSpawnSafe = false,/\tTutorialSpawnSafe = true,/; s/^\tItemsV3 = false,/\tItemsV3 = true,/; s/^\tTutorialSecondBoxLuck = false,/\tTutorialSecondBoxLuck = true,/; s/^\tTutorialV5 = false,/\tTutorialV5 = true,/; s/^\tTutorialV7 = false,/\tTutorialV7 = true,/' "$OUT"
+	# 22/12 : message allumé partout depuis le 17/12 (f0cd3ef2, Cantin : plus aucune différence entre DEV et PROD) : coupé ici, la
+	# passe « on » le rallume.
+	# Un nom absent du fichier est une erreur : la passe serait fausse sans le dire.
+	for f in TutorialGiftMessage; do
+		grep -qE "^\s$f = (true|false)," "$OUT" || { echo "$NAME : interrupteur $f introuvable : 0 vérification(s), 1 échec(s)"; total_f=$((total_f + 1)); }
+		sed -i "s/^\t$f = true,/\t$f = false,/" "$OUT"
+	done
 	n=$(grep -cE "^\s(TutorialV4|TutorialTrain5|TutorialBatLater|TutorialSpawnSafe|ItemsV3|TutorialSecondBoxLuck|TutorialV5|TutorialV7) = true," "$OUT")
 	[ "$n" -ge 8 ] || { echo "$NAME : passe $pass, interrupteurs du DEV pas allumés ($n/8) : 0 vérification(s), 1 échec(s)"; total_f=$((total_f + 1)); continue; }
 	if [ "$pass" = "on" ]; then

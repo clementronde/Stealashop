@@ -142,17 +142,18 @@ local VC = "client/Controllers/TutorialV4Controller.luau"
 local GC = "client/Controllers/GainController.luau"
 local R = "shared/TutorialV4.luau"
 
----------------------------------------------------------------- interrupteurs (décision C2 : éteints en PROD, allumés au DEV)
+---------------------------------------------------------------- interrupteurs (partout depuis le 17/12, f0cd3ef2 : plus aucune différence entre DEV et PROD)
 for _, name in { "TutorialV5", "PlaceIncomeFlyOff" } do
-	check(has(F, `\t{name} = false,`) and has(F, `\t{name}Dev = true,`), `Features : {name} = false, {name}Dev = true`)
-	check(Features[name] == false and Features[name .. "Dev"] == true, `Config/Features chargé : {name} éteint en PROD, allumé au DEV`)
-	check(V4.On(Features, false, name) == false and V4.On(Features, true, name) == true, `{name} : PROD éteint, DEV allumé`)
+	check(has(F, `\t{name} = true,`) and has(F, `\t{name}Dev = true,`), `Features : {name} = true, {name}Dev = true`)
+	check(Features[name] == true and Features[name .. "Dev"] == true, `Config/Features chargé : {name} allumé en PROD et au DEV`)
+	check(V4.On(Features, false, name) == true and V4.On(Features, true, name) == true, `{name} : PROD et DEV allumés`)
+	check(V4.On({ [name] = false, [name .. "Dev"] = true }, false, name) == false, `{name} coupé en PROD (retour arrière) : éteint`)
 end
 -- Bloc après ClickToPlaceDev, dans cet ordre (14/12 : plus « en fin de table », d'autres blocs viennent après ; copie .avant-ordre).
 do
 	local text = SOURCES[F] or ""
 	local a = string.find(text, "\tClickToPlaceDev = true,", 1, true)
-	local b = string.find(text, "\tTutorialV5 = false,", 1, true)
+	local b = string.find(text, "\tTutorialV5 = true,", 1, true)
 	local c = string.find(text, "\tPlaceIncomeFlyOffDev = true,", 1, true)
 	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c, "Features : bloc TutorialV5 puis PlaceIncomeFlyOff après ClickToPlace")
 end
@@ -281,9 +282,10 @@ local function extract(name: string, fname: string, prelude: string?, arg: any?)
 	return if ok then result else nil
 end
 -- Interrupteur.
-check(has(F, "\tTutorialV5Fix = false,") and has(F, "\tTutorialV5FixDev = true,"), "Features : TutorialV5Fix = false, TutorialV5FixDev = true")
-check(Features.TutorialV5Fix == false and Features.TutorialV5FixDev == true, "Config/Features chargé : TutorialV5Fix éteint en PROD, allumé au DEV")
-check(V4.On(Features, false, "TutorialV5Fix") == false and V4.On(Features, true, "TutorialV5Fix") == true, "TutorialV5Fix : PROD éteint, DEV allumé")
+check(has(F, "\tTutorialV5Fix = true,") and has(F, "\tTutorialV5FixDev = true,"), "Features : TutorialV5Fix = true, TutorialV5FixDev = true")
+check(Features.TutorialV5Fix == true and Features.TutorialV5FixDev == true, "Config/Features chargé : TutorialV5Fix allumé en PROD et au DEV")
+check(V4.On(Features, false, "TutorialV5Fix") == true and V4.On(Features, true, "TutorialV5Fix") == true, "TutorialV5Fix : PROD et DEV allumés")
+check(V4.On({ TutorialV5Fix = false, TutorialV5FixDev = true }, false, "TutorialV5Fix") == false, "TutorialV5Fix coupé en PROD (retour arrière) : éteint")
 check(has(TC, "return v5On() and (Features.TutorialV5Fix == true or (Features.TutorialV5FixDev == true and isDev))"), "TutorialController : correctif = v5 et TutorialV5Fix (relu à chaque appel)")
 check(has(VC, 'local fix = v5 and TutorialV4.On(Features, isDev, "TutorialV5Fix")'), "TutorialV4Controller : correctif = v5 et TutorialV5Fix (à chaque passe)")
 -- Config/Tutorial.V5 (valeurs de TUT-002 v6, « plus gros, plus serrés »).

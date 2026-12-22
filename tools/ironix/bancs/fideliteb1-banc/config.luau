@@ -27,7 +27,7 @@ local function configOf(source, name)
 end
 local Features = configOf(FEAT_SOURCE, "Features")
 for _, name in { "CameraShakeOwner", "AnimFreezeFactor", "ShatterSubstep", "ShopBuildClickSound" } do
-	check(Features[name] == false and Features[name .. "Dev"] == true, `Features : {name} éteint en PROD (C2), {name}Dev allumé`)
+	check(Features[name] == true and Features[name .. "Dev"] == true, `Features : {name} allumé en PROD et au DEV (f0cd3ef2)`)
 end
 local ok, ShopBuild = pcall(configOf, SHOPBUILD_SOURCE, "ShopBuild")
 check(ok and ShopBuild.PopSound == "UI_Click", "ShopBuild.PopSound reste UI_Click (coupé, et repli)")

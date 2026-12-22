@@ -9,6 +9,7 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 #   on   allumé : Category par nœud, Lock à 4 niveaux (60 à 150 s, sans renaissance, prix 3 et 4 = Reinforced Door 4 et 5),
 #        Offline Time à 4 niveaux (+30 min, plafond Config/Offline), niveau 2 ÷ 4 et niveau 3 ÷ 2 des 4 nœuds adoucis ;
 #        achat du Lock jusqu'au niveau 4 et verrou de 150 s ; liste à 3 onglets (lignes, états, achat par BuyButton) ;
+#        (22/12 : 35 à 50 s depuis LockPlusFive, Cantin 14/12 ; la passe onavant garde 60 à 150 s, LockPlusFive coupé) ;
 #   off  coupé : l'arbre et ses prix d'avant, le contrôleur ne fait rien.
 #   bash run.sh [racine du dépôt] [scénarios…]      VERBOSE=1 : sortie complète
 set -u
@@ -24,7 +25,7 @@ ROOT="${ROOT%/src}"
 shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on off}"
+SCENARIOS="${*:-on onavant off}"
 LABEL="banc l801 (améliorations en liste)"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
 if ! grep -q "UpgradesList = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then

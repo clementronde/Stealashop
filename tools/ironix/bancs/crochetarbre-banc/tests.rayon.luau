@@ -3,7 +3,7 @@
 -- banc a453 (comme crochetage-banc/tests.rayon.luau, dont les aides sont reprises ici). ARBRE_SCENARIO est posé par run.sh :
 --   niveau0   jeu DEV (LockpickSkillDev allumé), ouvreur sans le crochetage (Skill_BoxLuck 0) : ouverture comme sans
 --             crochetage (RevealStarted tout de suite, aucun RevealPick ni test) ; profil et attribut jamais écrits
---   niveau1   jeu DEV, Skill_BoxLuck 1 : série, demi-zones 23, 19,5, 16, 12,5 ; gains et vitesses inchangés (×1 → ×7)
+--   niveau1   jeu DEV, Skill_BoxLuck 1 : série, demi-zones 23, 19,5, 16, 12,5 ; vitesses inchangées, gains de la luck additive du 18/12 (×1 → ×5)
 --   niveau5   jeu DEV, Skill_BoxLuck 5 : série, 23° à chaque test
 --   coupe     copie de src où LockpickSkillDev = false, jeu DEV, Skill_BoxLuck 0 : série pour tous, 23, 21, 19, 17 (avant)
 --   tuto      jeu DEV, Skill_BoxLuck 3 : chance imposée par le tuto : pas de série (comme avant)
@@ -158,10 +158,13 @@ for k = 1, 4 do
 	-- LUCK MAX! » à 4/4 (avant : +1,5 et +6M ; copie tests.rayon.luau.avant-additif).
 	check(pk.args[6] == base + 1 * k and pk.args[7] == k, `S4 test {k} réussi : luck ×{base + 1 * k} (lu ×{pk.args[6]})`)
 end
--- Jeu DEV : gain MONTRÉ à l'échelle de la zone 4 (L-912, ZoneLuckScale), la vraie luck reste +6 (S6).
+-- Jeu DEV : gain MONTRÉ à l'échelle de la zone 4 (L-912, ZoneLuckScale), la vraie luck est +4 (S6).
 check(lastOf(rounds(A)).args[1] == "Picked" and lastOf(rounds(A)).args[9] == "+4M LUCK MAX!", `S5 4 réussites : Picked, « +4M LUCK MAX! » (lu « {lastOf(rounds(A)).args[9]} »)`)
+-- 22/12 : le tirage attend 1,4 s que la roue ait montré son résultat (UnboxV29Qte, L-953, Cantin 17/12 tard) ; +1 par réussite
+-- (luck additive, Cantin 18/12 : 4 réussites = base + 4, avant : +1,5 chacune, base + 6). Détail de l'attente : crochetfilm-banc.
+advance(1.6)
 local ev = lastOf(revealsOf(A))
 local plan = ev and Plan.parse(ev.args[11])
-check(ev ~= nil and plan ~= nil and plan.Luck == base + 6, `S6 tirage après la série à ×7 (base + 6, gains inchangés ; lu ×{plan and plan.Luck})`)
+check(ev ~= nil and plan ~= nil and plan.Luck == 5, `S6 tirage après la série à ×5 (base 1 + 4 réussites ; lu ×{plan and plan.Luck})`)
 checkProfile("S7")
 summary(`scénario {MODE}`)

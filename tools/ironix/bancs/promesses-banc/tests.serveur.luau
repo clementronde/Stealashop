@@ -299,7 +299,8 @@ else
 	DSP.HasInventoryRoom = realRoom
 end
 
-section("5b rangement : inventaire vraiment plein (résultat attendu, inchangé)")
+-- Cantin 14/12 (CarryNeverLost) : allumé, l'objet rapporté est rangé au-delà du plafond, sans message ; coupé (passe off) : refus.
+section("5b rangement : inventaire vraiment plein")
 DSP.HasInventoryRoom = function()
 	return false
 end
@@ -310,8 +311,13 @@ carryHome(dan, "Store_2")
 advance(1)
 DSP.HasInventoryRoom = realRoom
 local endsF = endsOf(dan)
-check(#endsF == endsBefore + 1 and endsF[#endsF].reason == "InventoryFull" and not CarryService.IsCarrying(dan), "portage fini « InventoryFull » (les deux passes)")
-check(countKeys(dataOf(dan).Items) == itemsF and #notifies(dan, "inventory is full") == fullBefore + 1, "rien rangé, message « inventory full » (les deux passes)")
+if ON then
+	check(#endsF == endsBefore + 1 and endsF[#endsF].result == "Consumed" and not CarryService.IsCarrying(dan), "CarryNeverLost : portage fini une fois (Consumed)")
+	check(countKeys(dataOf(dan).Items) == itemsF + 1 and #notifies(dan, "inventory is full") == fullBefore, "CarryNeverLost : un seul objet rangé en plus, aucun message « inventory full »")
+else
+	check(#endsF == endsBefore + 1 and endsF[#endsF].reason == "InventoryFull" and not CarryService.IsCarrying(dan), "coupé : portage fini « InventoryFull »")
+	check(countKeys(dataOf(dan).Items) == itemsF and #notifies(dan, "inventory is full") == fullBefore + 1, "coupé : rien rangé, message « inventory full »")
+end
 
 ---------------------------------------------------------------- 6. Mark, Price, table de vérité
 -- Régression attrapée : un champ de don absent de l'empreinte (arme, trail, potion…) → don à moitié fait pris pour
