@@ -286,6 +286,7 @@ local dev = {}
 for _, name in ALL do table.insert(dev, name .. "Dev") end
 table.insert(STATES, { "zones 7 à 12 par …Dev", dev, DEV_GAME, 12 })
 table.insert(STATES, { "zone 9 sautée", { "Zone7", "Zone8", "Zone10", "Zone11", "Zone12" }, 0, 8 })
+table.insert(STATES, { "PROD, zone 7 et Zone8Dev", { "Zone7", "Zone8Dev" }, 0, 7 })
 for _, state in STATES do
 	local tag, W, last = state[1], world(state[2], state[3]), state[4]
 	local Items, Index, Formulas, Rarities, Zones = W.config("Items"), W.config("Index"), W.config("Formulas"), W.config("Rarities"), W.config("Zones")
