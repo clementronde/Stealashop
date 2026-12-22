@@ -5352,6 +5352,17 @@ local Features = {
 	-- proche (PasserbyService, Config/Passerby.Life). Lu à chaque pas de la boucle. false = la balade d'avant, au pas près.
 	PasserbyLife2212 = true,
 	PasserbyLife2212Dev = true,
+	-- 22/12 (lot perf-serveur ; Guard/Nav, GuardService) : mêmes décisions des vigiles, moins de travail serveur. Lus à chaque pas.
+	-- GuardRayThrift : aucun rayon tiré deux fois pour la même ligne, liste d'exclusions réécrite seulement si elle change.
+	-- GuardFarSweep : ronde sans aucun joueur à moins de 300 studs, passage droit déjà libre revérifié 2 fois par seconde (10 avant).
+	-- GuardGaitThrift : Walk ou Run déjà jouée à la bonne vitesse, rien n'est renvoyé (retour à pied : 10 fois par seconde avant).
+	-- false = comme avant, exactement.
+	GuardRayThrift = true,
+	GuardRayThriftDev = true,
+	GuardFarSweep = true,
+	GuardFarSweepDev = true,
+	GuardGaitThrift = true,
+	GuardGaitThriftDev = true,
 }
 
 export type Features = typeof(Features)
