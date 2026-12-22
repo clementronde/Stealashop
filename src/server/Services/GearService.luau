@@ -61,8 +61,9 @@ local GearService = {}
 
 local readyAt: { [Player]: { [string]: number } } = {} -- os.clock()
 local speedTokens: { [Player]: number } = {}
--- Ressorts en cours : le saut d'avant, à remettre.
-type Jump = { Humanoid: Humanoid, Height: number, Power: number }
+-- Ressorts en cours (le saut d'avant est gardé par StatsService.SetJumpFactor).
+type Jump = { Humanoid: Humanoid }
+local JUMP_KEY = "GearSprings"
 local jumps: { [Player]: Jump } = {}
 local holdTokens: { [Player]: number } = {}
 local holdImmuneUntil: { [Player]: number } = {} -- os.clock()
@@ -238,18 +239,15 @@ local function clearJump(player: Player)
 	local jump = jumps[player]
 	if jump ~= nil then
 		jumps[player] = nil
-		jump.Humanoid.JumpHeight = jump.Height
-		jump.Humanoid.JumpPower = jump.Power
+		StatsService.SetJumpFactor(player, jump.Humanoid, JUMP_KEY, nil)
 	end
 end
 
 function HANDLERS.Springs(player: Player, _root: BasePart, humanoid: Humanoid, gear: GearDef): (boolean, string)
 	clearJump(player)
-	local jump: Jump = { Humanoid = humanoid, Height = humanoid.JumpHeight, Power = humanoid.JumpPower }
+	local jump: Jump = { Humanoid = humanoid }
 	jumps[player] = jump
-	local multiplier = gear.Multiplier or 1
-	humanoid.JumpHeight = jump.Height * multiplier
-	humanoid.JumpPower = jump.Power * math.sqrt(multiplier) -- UseJumpPower : la hauteur suit le carré de la vitesse
+	StatsService.SetJumpFactor(player, humanoid, JUMP_KEY, gear.Multiplier or 1)
 	task.delay(gear.Duration, function()
 		if jumps[player] == jump then
 			clearJump(player)

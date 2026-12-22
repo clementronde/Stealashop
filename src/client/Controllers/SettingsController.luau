@@ -841,11 +841,6 @@ local function bind(gui: ScreenGui)
 	local extras: { [string]: Switch } = {}
 	local extraToggles: { [string]: Instance } = {}
 	for _, spec in Settings.Toggles do
-		if Settings.RemovedRows[spec.Row] then -- Cantin 21/12 (SettingsOthersRemoved) : rangée de Clément cachée, pas branchée
-			local row = Find.path(gui, spec.Row)
-			setVisible(if row and row:IsA("GuiObject") then row else nil, false)
-			continue
-		end
 		local found = Find.path(gui, `{spec.Row}.Toggle`)
 		if found and found:IsA("GuiButton") then
 			extras[spec.Key] = readSwitch(found)

@@ -1,5 +1,4 @@
--- Banc portes, partie « reglages » (Cantin 21/12, Features.SettingsOthersRemoved) : harnais du banc reglages.
-local ON = PO_PASS ~= "off"
+-- Banc portes, partie « reglages » (Cantin 22/12 : OTHERS' TRAILS reste dans les réglages) : harnais du banc reglages.
 setFeature("SettingsFix", true)
 moduleScript(SERVICES, "SettingsService", "server/Services/SettingsService.luau")
 moduleScript(CONTROLLERS, "SettingsController", "client/Controllers/SettingsController.luau")
@@ -21,8 +20,10 @@ section("rangée OTHERS' TRAILS (" .. PO_PASS .. ")")
 check(not logHas("[Loader Client]", "WARN"), "SettingsController démarré sans erreur")
 click(hud.SocialRow.SettingsButton)
 check(gui.Enabled == true, "écran ouvert")
-check((rows.OthersFxRow.Visible ~= false) == not ON, `rangée {if ON then "cachée" else "montrée"}`)
-check(Settings.Flag(ada, "Others") == ON, `ancienne valeur OFF {if ON then "ignorée (trails montrés)" else "suivie"}`)
+check(rows.OthersFxRow.Visible ~= false, "rangée montrée")
+check(Settings.Flag(ada, "Others") == false, "valeur OFF sauvegardée suivie")
+click(rows.OthersFxRow.Toggle)
+check(Settings.Flag(ada, "Others") == true, "un clic remet les trails des autres")
 click(rows.PerfRow.Toggle)
 check(ada:GetAttribute("PerfMode") == true, "PERFORMANCE MODE marche toujours")
 

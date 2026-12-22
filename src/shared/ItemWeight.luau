@@ -331,11 +331,13 @@ function ItemWeight.Effective(weight: any, sizeId: any): number
 end
 
 -- Cantin 21/12 (Features.CarryWeightPhysics) : parts (0 à 1) de la vitesse et de la hauteur de saut gardées par un porteur.
-function ItemWeight.CarryFactors(kg: any): (number, number)
+-- `stolen` : objet volé à un joueur (MinStolenSpeed).
+function ItemWeight.CarryFactors(kg: any, stolen: boolean?): (number, number)
 	local rule = Weight.CarryPhysics
 	local t = math.clamp(math.log(cleanKg(kg) / rule.FromKg) / math.log(rule.ToKg / rule.FromKg), 0, 1)
 	local load = t * t * (3 - 2 * t)
-	return 1 - (1 - rule.MinSpeed) * load, 1 - (1 - rule.MinJump) * load
+	local minSpeed = if stolen then rule.MinStolenSpeed else rule.MinSpeed
+	return 1 - (1 - minSpeed) * load, 1 - (1 - rule.MinJump) * load
 end
 
 -- Profil (DataService, au chargement, sans changement de version) : chaque objet sans poids lisible reçoit celui

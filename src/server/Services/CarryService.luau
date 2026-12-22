@@ -367,31 +367,27 @@ local function applySpeed(player: Player, payload: Payload)
 end
 
 -- Cantin 21/12 (Features.CarryWeightPhysics, lu à chaque prise ; éteint : rien n'est touché) : le poids porté réduit la
--- vitesse (StatsService.SetCarryLoad, plancher = la base du vigile de la zone du magasin) et la hauteur de saut du
--- Humanoid. Renvoie ce qu'il faut remettre à la fin du portage (nil : rien). À appeler après applySpeed.
+-- vitesse (StatsService.SetCarryLoad, plancher = la base du vigile de la zone du magasin ; objet volé à un joueur : pas de
+-- plancher, une part gardée plus grande) et la hauteur de saut (StatsService.SetJumpFactor). Rien pendant le tuto (22/12).
+-- Renvoie ce qu'il faut remettre à la fin du portage (nil : rien). À appeler après applySpeed.
+local JUMP_KEY = "CarryWeight"
+local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep" -- TutorialService (0 ou absent : hors tuto)
 local function applyLoad(player: Player, humanoid: Humanoid, payload: Payload): (() -> ())?
 	if not okOutsideLive or type(outsideLive) ~= "table" or outsideLive.On("CarryWeightPhysics") ~= true then
 		return nil
 	end
+	local tutorialStep: any = player:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+	if type(tutorialStep) == "number" and tutorialStep > 0 then
+		return nil
+	end
 	local mutation: any = payload.Mutation
 	local kg = ItemWeight.Effective(payload.Weight, if type(mutation) == "table" then mutation.Size else nil)
-	local speed, jump = ItemWeight.CarryFactors(kg)
+	local speed, jump = ItemWeight.CarryFactors(kg, payload.Kind == "PlayerItem")
 	local zone = if payload.Kind == "NPCItem" then Zones[payload.Zone] else nil
 	StatsService.SetCarryLoad(player, speed, if zone then zone.PanelCarrySpeed * WeightConfig.CarryPhysics.ChaseFloor else 0)
-	-- JumpPower est une vitesse : la hauteur suit son carré.
-	local usesPower = humanoid.UseJumpPower
-	local before = if usesPower then humanoid.JumpPower else humanoid.JumpHeight
-	if usesPower then
-		humanoid.JumpPower = before * math.sqrt(jump)
-	else
-		humanoid.JumpHeight = before * jump
-	end
+	StatsService.SetJumpFactor(player, humanoid, JUMP_KEY, jump)
 	return function()
-		if usesPower then
-			humanoid.JumpPower = before
-		else
-			humanoid.JumpHeight = before
-		end
+		StatsService.SetJumpFactor(player, humanoid, JUMP_KEY, nil)
 		StatsService.SetCarryLoad(player, nil)
 	end
 end

@@ -1,11 +1,15 @@
 --!strict
 -- Équipements « à la Brainrot » (liste de Cantin du 21/12 : vitesse ×1,5, ressorts, invisibilité, main qui gifle, piège,
 -- taser, menottes, lasso ; le grappin a été retiré le même jour). Lu par GearService (serveur, décide tout) et GearController
--- (client, panneau gris V0). Interrupteurs Features.Gear / GearDev, coupés tous les deux tant que Cantin n'a pas fixé les
--- prix et que Clément n'a pas livré les modèles : aucun outil donné, aucun panneau, remotes ignorés.
+-- (client, panneau gris V0). Interrupteurs Features.Gear / GearDev, coupés tous les deux tant que Clément n'a pas livré les
+-- modèles : aucun outil donné, aucun panneau, remotes ignorés.
 --
 -- Donnés par Cantin : la liste et les deux « × 1,5 ». TOUT LE RESTE EST V0, à valider par lui (durées, recharges, portées,
 -- prix, textes anglais). Prix en argent du jeu ; un équipement acheté est gardé (renaissance comprise). Unités : s, studs.
+--
+-- Prix (Cantin 22/12 : « pas assez cher, faudrait que ça aille jusqu'à des Qa au bout ») : V0 calée au simulateur sim-v1 (jeu
+-- DEV, 51 parties, joueur moyen), du moins au plus puissant, de la zone 2 (vers 11 min de jeu) à la zone 6 (après 21 h).
+-- Chacun reste sous le prix de l'arme qui ouvre la zone suivante (Config/Economy, WEIGHT_V2_PRICES.ToolPrices).
 --
 -- Règles communes (GearService) : jamais pendant un tuto (joueur ou cible), jamais sur un débutant protégé, cible choisie par
 -- le serveur avec les règles de la batte (BatService), pas d'équipement tenu en main pendant un portage (comme la batte).
@@ -43,7 +47,7 @@ local List: { Gear } = {
 		-- Face au vigile de jour (loi de poursuite V3, banc equipements) : l'avance gagnée fond après l'effet, l'écart d'avant revient.
 		Id = "Speed",
 		DisplayName = "Speed Soda",
-		Price = 25_000,
+		Price = 5e9, -- V0 : zone 4 (vers 1 h 40)
 		Cooldown = 30,
 		Hand = false,
 		Model = "TOOL_Speed",
@@ -55,7 +59,7 @@ local List: { Gear } = {
 		-- × 1,5 sur la HAUTEUR du saut : 7,2 → 10,8 studs, sous le seuil de vol de l'antitriche (AntiCheat.FlyHeight, 12).
 		Id = "Springs",
 		DisplayName = "Spring Boots",
-		Price = 10_000,
+		Price = 50_000, -- V0 : zone 2 (vers 11 min), le premier achat
 		Cooldown = 30,
 		Hand = false,
 		Model = "TOOL_Springs",
@@ -68,7 +72,7 @@ local List: { Gear } = {
 		-- tant qu'il ne tient ni ne porte d'objet (d'où le refus pendant un portage) ; plus courte que les 120 s du boost.
 		Id = "Invisible",
 		DisplayName = "Invisibility Cloak",
-		Price = 100_000_000,
+		Price = 50e15, -- V0 : zone 6 (après 21 h) ; sous la première renaissance (250Qa) et le MagmaHammer (90Qa)
 		Cooldown = 60,
 		Hand = false,
 		Model = "TOOL_Invisible",
@@ -79,7 +83,7 @@ local List: { Gear } = {
 		-- Un coup de batte (mêmes cibles, même chute d'objet, même étourdissement) qui envoie trois fois plus loin.
 		Id = "Slap",
 		DisplayName = "Slap Hand",
-		Price = 100_000,
+		Price = 50e6, -- V0 : zone 3 (vers 45 min)
 		Cooldown = 8,
 		Hand = true,
 		Model = "TOOL_Slap",
@@ -94,7 +98,7 @@ local List: { Gear } = {
 		-- Duration s. Rien ne tombe. Sauter par-dessus l'évite.
 		Id = "Trap",
 		DisplayName = "Bear Trap",
-		Price = 50_000,
+		Price = 1e6, -- V0 : fin de la zone 2 (vers 25 min)
 		Cooldown = 20,
 		Hand = true,
 		Model = "TOOL_Trap",
@@ -108,7 +112,7 @@ local List: { Gear } = {
 		-- Un coup de batte à distance : mêmes cibles, même chute d'objet, même étourdissement et même projection.
 		Id = "Taser",
 		DisplayName = "Taser",
-		Price = 25_000_000,
+		Price = 2e15, -- V0 : fin de la zone 5 (vers 14 h)
 		Cooldown = 25,
 		Hand = true,
 		Model = "TOOL_Taser",
@@ -120,7 +124,7 @@ local List: { Gear } = {
 		-- Au contact : immobile Duration s, debout. Mêmes cibles que la batte, mais rien ne tombe.
 		Id = "Handcuffs",
 		DisplayName = "Handcuffs",
-		Price = 5_000_000,
+		Price = 50e12, -- V0 : zone 5 (vers 7 h)
 		Cooldown = 25,
 		Hand = true,
 		Model = "TOOL_Handcuffs",
@@ -133,7 +137,7 @@ local List: { Gear } = {
 		-- Tire la cible vers soi, en ragdoll (BatService.Fling : s'arrête devant un mur). Rien ne tombe.
 		Id = "Lasso",
 		DisplayName = "Lasso",
-		Price = 1_000_000,
+		Price = 500e9, -- V0 : zone 4 (vers 3 h)
 		Cooldown = 20,
 		Hand = true,
 		Model = "TOOL_Lasso",
