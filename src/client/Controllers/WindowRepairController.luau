@@ -101,20 +101,21 @@ end
 local function makeRoom(camera: Vector3, distance: number): boolean
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local max = if touch then Config.RepairMaxScenesTouch else Config.RepairMaxScenes
-	local count, far, farthest = 0, distance, nil :: Scene?
+	local count, far = 0, distance
+	local giveUp: (() -> ())? = nil
 	for _, scene in running do
 		count += 1
 		local d = (scene.Position - camera).Magnitude
 		if d > far then
-			far, farthest = d, scene
+			far, giveUp = d, scene.Stop
 		end
 	end
 	if count < max then
 		return true
-	elseif farthest == nil then
+	elseif giveUp == nil then
 		return false
 	end
-	farthest.Stop()
+	giveUp()
 	return true
 end
 

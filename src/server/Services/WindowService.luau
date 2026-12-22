@@ -301,7 +301,7 @@ WindowService._Occupied = nil :: any -- L-616 : posé plus bas, avec AddOccupied
 -- elles se font, sauf si les ouvriers viennent de travailler ; une casse retire l'attribut. Coupé : rien n'est écrit ici.
 WindowService.Workers = (function(): any
 	local ok, live = pcall(function(): any
-		return require((Shared :: any).LiveFeatures)
+		return require(Shared:FindFirstChild("LiveFeatures") :: any) :: any
 	end)
 	local config = optionalConfig("StoreSmash")
 	return {
