@@ -5239,6 +5239,20 @@ local Features = {
 	-- Config/UpdateLog. Écran de Clément pas encore livré : coupé partout. Lu au démarrage. false = rien de branché.
 	UpdateLogTab = false,
 	UpdateLogTabDev = false,
+	-- L-186 (Cantin 22/12) : la pluie d'objets tombe dans toutes les zones : une zone sans pièce « Street » prend le sol entre ses
+	-- magasins (ItemRainService, Config/ItemRain) ; sans aucun sol libre, l'événement est refusé au lancement avec sa raison.
+	-- Lu à chaque objet et à chaque lancement. false = comme avant (pièces « Street » seulement, annoncé même sans rue).
+	ItemRainGround = true,
+	ItemRainGroundDev = true,
+	-- L-443 (Clément 27/11) : dans sa boutique, plus de contour sur les portes de boutique (vitre comprise), les comptoirs,
+	-- stands et vendeurs du hub ; ils reviennent en sortant (OutlineController). Lu à chaque tri. false = comme avant.
+	OutlineOwnShopOff = true,
+	OutlineOwnShopOffDev = true,
+	-- L-322 (b) (Clément 24/11) : arbres, buissons et fleurs du hub (tag WindSway, parties Sway_*) balancent au vent, près de la
+	-- caméra seulement, jamais sur téléphone ni en qualité basse (WindSwayController). Coût sur appareil pas encore vu en jeu :
+	-- DEV seul. Lu au démarrage. false = rien ne bouge, comme avant.
+	WindSway = false,
+	WindSwayDev = true,
 }
 
 export type Features = typeof(Features)
