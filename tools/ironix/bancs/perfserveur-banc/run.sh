@@ -95,7 +95,7 @@ for s in $SCENARIOS; do
 		mutant "mémoire de Clear gardée d'un pas à l'autre" nav:parcours $V 's/st\.memoStep == step and st\.memoFrom == from and st\.memoGoal == goal/st.memoGoal ~= nil/'
 		mutant "passage libre cru sans limite de temps ni de but" unites $V 's/st\.farGoal == goal and now - at < FAR_RECHECK and //'
 		mutant "liste d'exclusions jamais refaite" unites $V 's/if before\[i\] ~= inst then/if false then/; s/#before == #list and //'
-		mutant "vitesse d'animation différente jamais renvoyée" v12:retour server/Services/GuardService.luau 's/math\.abs\(track\.Speed - speed\) <= 1e-3/math.abs(track.Speed - speed) <= 9/'
+		mutant "vitesse d'animation différente jamais renvoyée" nav:parcours server/Services/GuardService.luau 's/math\.abs\(track\.Speed - speed\) <= 1e-3/math.abs(track.Speed - speed) <= 9/'
 		continue
 	fi
 	if [ "$s" = unites ]; then
