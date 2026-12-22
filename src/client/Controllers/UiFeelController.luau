@@ -507,6 +507,13 @@ local function securedCard(): any
 		return if folder then folder:FindFirstChild("SecuredCard") else nil
 	end)
 end
+-- L-999 : bandeau d'un objet ramené d'un magasin PNJ (Escape/SecuredBanner, Features.SecuredBanner).
+local function securedBanner(): any
+	return optionalModule("SecuredBanner", function(): Instance?
+		local folder = script.Parent:FindFirstChild("Escape")
+		return if folder then folder:FindFirstChild("SecuredBanner") else nil
+	end)
+end
 local function securedTier(): any
 	return optionalModule("SecuredTier", function(): Instance?
 		return Shared:FindFirstChild("SecuredTier")
@@ -579,6 +586,10 @@ local function resetEscape()
 	local card = securedCard()
 	if card then
 		card.Stop()
+	end
+	local secured = securedBanner()
+	if secured then
+		secured.Stop()
 	end
 end
 
@@ -839,7 +850,25 @@ local function lineFlash(state: Escape, color: Color3): boolean
 	return true
 end
 
-type Secured = { Income: number?, Weight: number?, Lucky: boolean? }
+type Secured = { Income: number?, Weight: number?, Lucky: boolean?, From: string? }
+
+-- L-999 (Features.SecuredBanner, lu à chaque arrivée) : objet ramené d'un magasin PNJ (From = "Store", dit par le serveur) et
+-- bandeau de Clément présent : il est rempli et joué, et l'ancien écran est caché. Faux : l'ancien écran, comme avant.
+local function playBanner(screen: ScreenGui, itemId: string?, secured: Secured?): boolean
+	if secured == nil or secured.From ~= "Store" or type(itemId) ~= "string" or not switchOn("SecuredBanner") then
+		return false
+	end
+	local module = securedBanner()
+	if module == nil then
+		return false
+	end
+	local ok, played = pcall(module.Play, screen, { ItemId = itemId, Income = secured.Income })
+	if not ok then
+		module.Stop()
+		warn(`[UiFeel] bandeau SecuredBanner en erreur, ancien écran : {played}`)
+	end
+	return ok and played == true
+end
 
 local function escapeScreen(tier: string?, rarity: string?, itemId: string?, secured: Secured?)
 	local screen = findEscapeScreen()
@@ -847,6 +876,7 @@ local function escapeScreen(tier: string?, rarity: string?, itemId: string?, sec
 		return
 	end
 	local state = newEscape(screen, "Escape")
+	local bannered = playBanner(screen, itemId, secured) -- L-999 : avant lineFlash, qui rend Card comme il la trouve (cachée)
 	-- Objet ramené (vague 46) : Title et Subtitle passagers, remis par resetEscape.
 	local itemRarity, itemText = itemInfo(itemId)
 	local lineColor = if itemRarity and switchOn("SafeLineFlash") then rarityColor(itemRarity) else nil
@@ -854,6 +884,15 @@ local function escapeScreen(tier: string?, rarity: string?, itemId: string?, sec
 	local lined = lineColor ~= nil and lineFlash(state, lineColor)
 	if not lined and not tensionFlash(state) then -- a465 (L-340) : 0 → 0,6 → 1 avec la tension
 		escapeFlash(state, SAFE.FlashFrom, SAFE_FLASH_INFO)
+	end
+	if bannered then
+		task.delay(UiMotion.SecuredBanner.Hold, function()
+			if escape == state then
+				securedBanner().Leave()
+				closeEscapeLater(state, UiMotion.SecuredBanner.Out.Time)
+			end
+		end)
+		return
 	end
 	-- a521 (bug du Play du lot 1) : Card.Weight = le poids de l'objet ramené (3e argument d'ItemSecured,
 	-- Shared/ItemWeight.Format), vide sans poids ; le texte de Clément est remis par resetEscape, comme Subtitle.
@@ -957,7 +996,7 @@ end
 -- L'arrivée en zone safe : sons (Heist_SafeFlash, puis Heist_Escape SoundGap s après), champ de
 -- vision, écran UI_Escape (Flash, puis Banner, Title, BoxIcon, Subtitle), FX_Escape. `itemId` (vague 46,
 -- remote ItemSecured) : objet ramené, son icône et son nom. `secured` (a521) : { Income, Weight, Lucky } du serveur
--- (3 derniers arguments d'ItemSecured) : poids de Card.Weight, palier de la carte (Escape/SecuredCard).
+-- (arguments d'ItemSecured ; L-999 : et From, "Store" ou "Player") : poids de Card.Weight, palier de la carte (Escape/SecuredCard).
 function UiFeelController.Escape(tier: string?, rarity: string?, itemId: string?, secured: Secured?)
 	escapes += 1
 	-- a521 (L-465, Features.SafeLineFlash) : le son d'arrivée part LineFlash.SoundDelay s après le flash.
@@ -1079,12 +1118,12 @@ function UiFeelController.Start()
 	task.spawn(function()
 		local wired = pcall(function()
 			local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
-			Net.Client.ItemSecured:Connect(function(itemId: string, income: number?, weight: number?, lucky: boolean?)
+			Net.Client.ItemSecured:Connect(function(itemId: string, income: number?, weight: number?, lucky: boolean?, from: string?)
 				-- a521 : revenu, poids et coup de chance du serveur (Net/Definitions), lus s'ils sont du bon type.
 				local function finite(value: any): number?
 					return if type(value) == "number" and value == value and value >= 0 and value < math.huge then value else nil
 				end
-				UiFeelController.Escape(nil, nil, itemId, { Income = finite(income), Weight = finite(weight), Lucky = lucky == true })
+				UiFeelController.Escape(nil, nil, itemId, { Income = finite(income), Weight = finite(weight), Lucky = lucky == true, From = from })
 			end)
 		end)
 		if not wired and IS_STUDIO then

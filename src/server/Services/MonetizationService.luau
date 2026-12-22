@@ -3195,7 +3195,23 @@ function ITEM_ROBUX.grant(player: Player, offer: Monetization.ItemRobuxOffer): s
 	return `trail {offer.ItemId} donné`
 end
 
-local function grantCashPack(player: Player, product: Product): string
+-- L-999 (22/12, Features.PurchasedCard) : ce que voit l'acheteur une fois le pack donné, rien d'autre. Achat : la carte
+-- UI_Obtained (remote PurchaseShown : pack, montant donné, et le message pour un client sans la carte) ; cadeau reçu,
+-- interrupteur coupé ou envoi en erreur : le message, comme avant. Ne lève jamais d'erreur (l'argent est déjà donné).
+function MonetizationService.CashPackShown(player: Player, product: Product, amount: number, message: string, bought: boolean)
+	if bought and MonetizationService.Audit.on("PurchasedCard") then
+		local ok, err = pcall(function()
+			Net.Server.PurchaseShown:Fire(player, product.Key, amount, message)
+		end)
+		if ok then
+			return
+		end
+		warn(`[MonetizationService] PurchaseShown vers {player.Name} : {err}`)
+	end
+	notify(player, message)
+end
+
+local function grantCashPack(player: Player, product: Product, bought: boolean): string
 	-- Revenu actuel, tous les bonus compris (les % de Premium et de l'index, puis les ×2), comme le HUD.
 	-- Décision n° 4 (Features.RewardIncomeNoTemp) : sans les multiplicateurs temporaires (GetRewardTemporary ; 1 coupé).
 	local income = DisplayService.GetIncome(player) * DisplayService.GetGlobalMultiplier(player) / MonetizationService.GetRewardTemporary(player)
@@ -3209,14 +3225,14 @@ local function grantCashPack(player: Player, product: Product): string
 			error(`DataService.AddCash({amount}) refusé`)
 		end
 		MonetizationService.Audit.after("télémétrie du pack d'argent", TelemetryService.LogEconomy, player, "Robux", amount, product.Key)
-		notify(player, string.format(MESSAGES.CashPack, shown))
+		MonetizationService.CashPackShown(player, product, amount, string.format(MESSAGES.CashPack, shown), bought)
 		return `{shown} ({minutes} min à {perSecond}/s)`
 	end
 	if DataService.AddCash(player, amount) == nil then
 		error(`DataService.AddCash({amount}) refusé`)
 	end
 	TelemetryService.LogEconomy(player, "Robux", amount, product.Key)
-	notify(player, string.format(MESSAGES.CashPack, Format.money(amount)))
+	MonetizationService.CashPackShown(player, product, amount, string.format(MESSAGES.CashPack, Format.money(amount)), bought)
 	return `{Format.money(amount)} ({minutes} min à {Format.money(income)}/s)`
 end
 
@@ -3364,7 +3380,7 @@ local function grant(player: Player, data: Data, sale: Sale): string
 	elseif sale.product.Server ~= nil then
 		return MonetizationService.ServerBoost.grant(player, sale.product) -- L-950 : Server Cash, Server Speed
 	end
-	return grantCashPack(player, sale.product)
+	return grantCashPack(player, sale.product, sale.gift == nil)
 end
 
 -- Garde au plus Receipts.History achats dans Purchases : les plus anciens partent (jamais `keep`).
@@ -3971,7 +3987,7 @@ function MonetizationService.Gift.grant(player: Player, data: Data, offer: Monet
 	if product == nil then
 		error(`produit {offer.Key} inconnu`)
 	end
-	return grant(player, data, { product = product })
+	return grant(player, data, { product = product, gift = offer }) -- L-999 : gift = reçu en cadeau (message, pas la carte d'achat)
 end
 
 -- a274 (audit a272, H1) : PromptGamePassPurchaseFinished peut être déclenché par un client tricheur sans payer.

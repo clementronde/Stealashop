@@ -831,6 +831,9 @@ local List: { RemoteDef } = {
 			-- a521 (L-405, Features.SecuredCardV2) : coup de chance (Shared/SecuredTier.LuckyFor, calculé par le serveur) :
 			-- la carte passe au grand palier, « LUCKY! » ; absent : false.
 			{ Name = "lucky", Kind = "boolean", Optional = true },
+			-- L-999 (22/12, Features.SecuredBanner) : d'où vient l'objet, "Store" (magasin PNJ, UnboxService) ou "Player" (volé à
+			-- un joueur ou au bot, PvPService). Le bandeau ne joue que pour "Store" ; absent : la carte.
+			{ Name = "from", Kind = "string", Max = 8, Optional = true },
 		},
 	},
 	{
@@ -1543,6 +1546,19 @@ local List: { RemoteDef } = {
 			{ Name = "name", Kind = "string", Max = MAX_ID_LENGTH },
 			{ Name = "inside", Kind = "boolean" },
 			{ Name = "holding", Kind = "boolean" },
+		},
+	},
+	{
+		-- L-999 (22/12, Features.PurchasedCard) : un pack d'argent acheté en Robux vient d'être donné à ce joueur
+		-- (MonetizationService.CashPackShown) ; PurchasedCardController montre la carte UI_Obtained. Affichage seulement :
+		-- amount = l'argent déjà ajouté ; message = la ligne d'avant, pour une place sans la carte.
+		Name = "PurchaseShown",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			id("key"),
+			{ Name = "amount", Kind = "number", Min = 0 },
+			{ Name = "message", Kind = "string", Max = MAX_MESSAGE_LENGTH },
 		},
 	},
 }

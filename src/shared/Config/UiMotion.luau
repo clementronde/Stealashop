@@ -405,6 +405,35 @@ local UiMotion = {
 		ItemTitle = "Item secured!",
 		ItemSubtitle = "%s %s",
 	},
+	-- L-999 (Clément 22/12, docs/claude/notes/2026-12-22_bandeau_objet_vole.md) : bandeau d'un objet ramené d'un magasin PNJ
+	-- (UiFeelController, Escape/SecuredBanner). Temps comptés depuis le flash ; 2 s en tout. SafeFlash (Hold, OutTime) ne
+	-- change pas : l'objet volé à un joueur et l'interrupteur coupé gardent la carte et ses durées.
+	SecuredBanner = {
+		Name = "SecuredBanner",
+		Hide = { "Card", "Banner", "Veil", "SecuredFx" },
+		Drop = 0.23, -- part de la hauteur de l'écran (90 px) : d'où il arrive, où il repart
+		In = { Delay = 0.1, Time = 0.25, From = 0.8, Style = Enum.EasingStyle.Back, Direction = Enum.EasingDirection.Out },
+		-- ItemIcon 1 → Peak → 1 ; courbe et partage en deux moitiés : V0, absents de la note
+		Pop = { Delay = 0.3, Time = 0.22, Peak = 1.16, Style = Enum.EasingStyle.Quad, Direction = Enum.EasingDirection.Out },
+		Hold = 1.8,
+		Out = { Time = 0.2, Style = Enum.EasingStyle.Quad, Direction = Enum.EasingDirection.In },
+		StylePrefix = "Style",
+		StyleOf = { Divine = "Secret" } :: { [string]: string }, -- pas de StyleDivine
+		GlowPeriod = { Legendary = 16, Mythic = 12, Secret = 12, Divine = 12 } :: { [string]: number }, -- s par tour ; absent : pas de Glow
+		ScaleName = "SecuredBannerScale", -- UIScale passagers
+	},
+	-- L-999 : carte d'un pack d'argent acheté (UI_Obtained, PurchasedCardController).
+	PurchasedCard = {
+		Screen = "UI_Obtained",
+		Tag = "CASH PACK",
+		Gain = "+%s",
+		Tick = 0.2, -- V0 : s entre deux regards (attente, poursuite qui commence, écran refait)
+		GainGap = 0.15, -- V0 : écart GainIcon / texte, en part de la largeur de l'icône, si celui de la maquette n'est pas mesurable
+		-- Masques du HUD pendant lesquels la carte attend : ouverture d'un colis, capture, poursuite, piège.
+		BusyMasks = { "Reveal", "RevealFocus", "CinemaV22Reference", "Catch", "Chase", "LockTrap" },
+		-- Écrans jamais masqués d'office, cachés aussi sous la carte ; l'alerte de vol (UI_TheftAlert) reste.
+		Also = { "UI_Toast", "UI_Notify", "UI_Tutorial" },
+	},
 	-- Vague 46 (a154) : révélation d'un colis ouvert sur le rayon (ShelfOpenController → UiFeelController.RevealFlash),
 	-- chez l'ouvreur : le flash d'UI_Escape et le zoom de SafeFlash, sans bannière. V0 = les valeurs de SafeFlash.
 	RevealFlash = {
@@ -804,6 +833,7 @@ local UiMotion = {
 			-- L-583 (08/12) : la vue « Détails des chances » (RobuxShop/ChanceView) s'ouvre aussi depuis la boutique et se
 			-- ferme avec elle ; sa version grise prend l'autre nom quand l'écran de Clément est incomplet.
 			"UI_ChanceDetails", "UI_ChanceDetailsFallback",
+			"UI_Obtained", -- L-999 (22/12) : la carte d'un achat s'ouvre par-dessus la boutique, et a son propre masque
 		},
 		YieldTo = { "Chase" }, -- clé du masque de ChaseFeelController
 		TestAttribute = "PanelFocusTest", -- Studio : workspace:SetAttribute("PanelFocusTest", true ou false) force l'interrupteur
