@@ -5309,6 +5309,13 @@ local Features = {
 	-- sur PC : éteint partout, Cantin garde la taille du modèle (22/12). Lu à chaque bulle. false = la taille du modèle.
 	BubbleScreenSize = false,
 	BubbleScreenSizeDev = false,
+	-- Audit de sécurité du 22/12 (points S1, S2 et S5 ; AntiCheatService, Config/AntiCheat) : un déplacement fait par le serveur
+	-- n'excuse plus que sa propre distance dans le trajet d'un objet volé (magasin PNJ ou joueur) ; pendant un Allow, seules les
+	-- positions atteignables depuis le départ ou l'arrivée comptent ; une position qui n'est pas un nombre fini est ignorée et ne
+	-- fait plus taire le contrôle. Lu à chaque contrôle. false = comme avant, exactement. Un objet porté peut être rendu en cas
+	-- d'erreur : DEV seul jusqu'à l'essai de Cantin (22/12).
+	AntiCheat2212 = false,
+	AntiCheat2212Dev = true,
 }
 
 export type Features = typeof(Features)
