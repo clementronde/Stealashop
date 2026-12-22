@@ -96,7 +96,7 @@
 | **Quick Grab** (prendre sans rester appuyé) et **vitrine cassée d'un coup** | rien | Clément 14/12 ; Cantin 14/12 : « pour le quick grab et vitre d'un coup, ça sera pour une prochaine mise à jour, tu la mets en réserve » | Achat permanent ou pour N coups, prix | L-905 |
 | **Rare Box de la roue** : montée de zone comme le fourgon, en plus lent | rien | V0 du 07/12 : la laisser comme elle est | Décision de Cantin | — |
 | **MAP ET ÉVÉNEMENTS** | | | | |
-| **Roi de la colline** : une zone et un drapeau, on éjecte les autres à la batte, retour rapide ; le plus longtemps dedans gagne un objet (événement admin ou temporaire) | rien | Cantin 21/12 | Map et visuels (Clément) ; règles et code | — |
+| **Roi de la colline** : une zone et un drapeau, on éjecte les autres à la batte, retour rapide ; le plus longtemps dedans gagne un objet (événement admin ou temporaire) | `HillEvent` : false / false | Cantin 21/12 | Map et visuels (Clément) ; règles et code | — |
 | **Jouer avec le décor**, par exemple un ballon à prendre en main | rien | Cantin 18/12 | Choix des objets (Clément), règles, code | — |
 | **Taille des colis** qui grandit avec la rareté | rien | Cantin 21/12 : un Commun plus petit qu'un Légendaire | Clément | — |
 | **ÉCRANS** | | | | |

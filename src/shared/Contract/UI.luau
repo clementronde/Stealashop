@@ -2806,6 +2806,26 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- « Roi de la colline » (Cantin 21/12 ; Features.HillEvent, HillController) : classement de la manche, une copie de List.Template
+-- par joueur qui a marqué. Écran demandé à Clément, pas encore livré : facultatif (absent : rien). Enabled = false au repos.
+table.insert(UI.Screens, {
+	Name = "UI_Hill",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Timer", Class = "TextLabel" },
+		{ Path = "Status", Class = "TextLabel" },
+		{ Path = "List", Class = "GuiObject" },
+		{ Path = "List.Template", Class = "GuiObject", Template = true },
+		{ Path = "List.Template.Rank", Class = "TextLabel" },
+		{ Path = "List.Template.Avatar", Class = "ImageLabel" },
+		{ Path = "List.Template.PlayerName", Class = "TextLabel" },
+		{ Path = "List.Template.Score", Class = "TextLabel" },
+		{ Path = "List.Template.Crown", Class = "GuiObject" },
+		{ Path = "List.Template.You", Class = "GuiObject" },
+	} :: { Element },
+})
+
 -- L-467 (Robux au bon moment, 15/12, Cantin) : éléments facultatifs de Clément, lus par le code quand ils sont posés.
 -- UI_Displayed.Dock.Panel.MoreSlots : « +1 DISPLAY » en argent quand tous les présentoirs sont pris (DisplayedController,
 -- DisplaySlotOffer) ; BB_AntiTheft.OpenNowPrice : prix Open Now du palier (UnboxController, OpenNowPriceTag).
