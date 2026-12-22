@@ -207,6 +207,22 @@ maskOff()
 step(1)
 fixedIs(packGui.Enabled, false, "S8 masque pendant la fermeture animée : l'offre ne revient pas")
 packGui.Enabled = false
+-- Offre achetée : son minuteur la ferme puis s'arrête ; le masque arrive en pleine sortie.
+openPack(600)
+P1:SetAttribute("StarterPackEndsAt", nil)
+for _ = 1, 100 do
+	if Motion.GetState(packGui) == "Closing" then
+		break
+	end
+	step(0.02)
+end
+check(packGui.Enabled == true and Motion.GetState(packGui) == "Closing", "S9 achetée : l'offre est en pleine sortie")
+maskOn()
+step(2)
+maskOff()
+step(1)
+fixedIs(packGui.Enabled, false, "S10 achetée, masque en pleine sortie : l'offre ne revient pas")
+packGui.Enabled = false
 -- Le joueur ouvre une autre fenêtre du même groupe : Motion la ferme, puis le masque de la fenêtre la prend en pleine sortie.
 packGui:SetAttribute("ScreenGroup", "Menu")
 local other = screen("UI_Index")
@@ -214,13 +230,13 @@ other:SetAttribute("ScreenGroup", "Menu")
 openPack(600)
 Motion.Open(other)
 step(0.02)
-check(packGui.Enabled == true, "S9 autre fenêtre ouverte : l'offre est en pleine sortie")
+check(packGui.Enabled == true, "S11 autre fenêtre ouverte : l'offre est en pleine sortie")
 maskOn()
 step(2)
 other.Enabled = false
 maskOff()
 step(1)
-fixedIs(packGui.Enabled, false, "S10 autre fenêtre fermée : l'offre ne revient pas")
+fixedIs(packGui.Enabled, false, "S12 autre fenêtre fermée : l'offre ne revient pas")
 packGui.Enabled = false
 P1:SetAttribute("StarterPackEndsAt", nil)
 
