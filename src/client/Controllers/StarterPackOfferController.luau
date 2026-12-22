@@ -22,6 +22,9 @@
 -- Aucun écran ne s'ouvre alors que rien ne bloque (UI absente, boutique pas prête) : nouvel essai à chaque tour, mais le
 -- pack cesse de passer avant le Free Gift.
 --
+-- Cantin 22/12 (Features.OneOfferAtATime, Controllers/UI/OfferGate) : file commune à toutes les sollicitations (20 s après la
+-- fin de la précédente), et jamais non plus en portant un objet ou dans un magasin ; coupée : la file d'avant (AutoOfferQueue).
+--
 -- API : StarterPackOfferController.Start() (Loader).
 --       StarterPackOfferController.Close()   L-974 : ferme UI_StarterPack comme NoThanksButton (ButtonB, Config/Gamepad.Popups).
 
@@ -218,7 +221,42 @@ local function open(): boolean
 	return shopGui ~= nil and shopGui:IsA("ScreenGui") and shopGui.Enabled
 end
 
+-- File commune (22/12) : même règle que step, par OfferGate.
+local function stepShared(gate: any)
+	if not switchOn("StarterPackAuto") or endsAt() == nil then
+		gate.Want(KEY, false)
+		done = endsAt() == nil
+		return
+	end
+	if not yielded then
+		gate.Want(KEY, true)
+	end
+	if gate.Busy() or not gate.Turn(KEY) then
+		return
+	end
+	if not open() then
+		yielded = true -- rien ne bloque mais aucun écran : on réessaie sans retenir les autres
+		gate.Want(KEY, false)
+		return
+	end
+	done = true
+	gate.Show(KEY)
+	local gui = playerGui()
+	local own = if gui then gui:FindFirstChild(SCREEN) else nil
+	local shown = if own and own:IsA("ScreenGui") then own else (if gui then gui:FindFirstChild(SHOP_SCREEN) else nil)
+	if shown and shown:IsA("ScreenGui") then
+		gate.HideWhenClosed(KEY, shown)
+	else
+		gate.Hide(KEY)
+	end
+end
+
 local function step()
+	local gate = ui("OfferGate")
+	if gate ~= nil and gate.On() then
+		stepShared(gate)
+		return
+	end
 	local queue = AutoOffer ~= nil and switchOn("AutoOfferQueue")
 	if not switchOn("StarterPackAuto") or endsAt() == nil then
 		if AutoOffer then

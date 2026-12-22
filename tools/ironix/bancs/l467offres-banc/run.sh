@@ -89,6 +89,8 @@ scenario() { # scenario <nom>
 	VSP=true; VQ=true
 	case "$SCEN" in off) VSP=false; VQ=false ;; spseul) VQ=false ;; fileseule) VSP=false ;; esac
 	sed -i -E "s/^(\t)StarterPackAuto = (true|false),/\1StarterPackAuto = $VSP,/; s/^(\t)AutoOfferQueue = (true|false),/\1AutoOfferQueue = $VQ,/; s/^(\t)(StarterPackAutoDev|AutoOfferQueueDev|FreeGiftAutoOpenDev) = (true|false),/\1\2 = false,/" "$OUT"
+	# Lot « retour » (Cantin 22/12) coupé ici : ce banc prouve la règle d'avant (3 min) ; la nouvelle est dans retour2212.
+	sed -i -E "s/^(\t)(StarterPackAfterCash|StarterPackAfterCashDev|OneOfferAtATime|OneOfferAtATimeDev) = true,/\1\2 = false,/" "$OUT"
 	sed -i -E -e "s/^(\t\tContentProvider = ContentProvider,)\r?$/\1 GroupService = GroupServiceStub, AvatarEditorService = AvatarEditorStub,/" \
 		-e "s/^(\t)GroupId = 0,/\1GroupId = 777,/" "$OUT"
 	run "$SCEN" "$OUT"

@@ -51,6 +51,9 @@
 -- bandeau montré (arme, trail, tapis dans sa boutique, arme…) ; un seul payable : lui. GAP inchangé entre deux bandeaux.
 -- Coupé : Rules.Pick, l'arme d'abord, comme avant.
 --
+-- Cantin 22/12 (Features.OneOfferAtATime, Controllers/UI/OfferGate) : le bandeau prend son tour dans la file commune (en bas de
+-- l'ordre), attend pendant une fenêtre, un film ou un braquage, et remonte si le joueur ouvre une fenêtre. Coupé : comme avant.
+--
 -- API : aucune (Shared/UnlockBannerRules pour les bancs).
 
 local CollectionService = game:GetService("CollectionService")
@@ -83,6 +86,18 @@ local SpendFx: any = (function(): any
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
+
+-- Cantin 22/12 : file commune ; absente (bancs à liste de modules fixe) : comme avant.
+local OfferGate: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("OfferGate") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local OFFER_KEY = "UnlockBanner" -- Shared/AutoOffer.Order
 
 local SWITCH = "UnlockBannerAction"
 local FIX = "SignsFix1612" -- lot H du 16/12 : clic des boutons posés dans BUY et la croix
@@ -346,6 +361,9 @@ local function leave()
 	busy = false
 	if current ~= nil then
 		lastEnd = os.clock()
+		if OfferGate ~= nil then
+			OfferGate.Hide(OFFER_KEY)
+		end
 	end
 	current = nil
 	if v == nil or not v.banner.Visible then
@@ -558,6 +576,9 @@ local function unbind()
 			connection:Disconnect()
 		end
 	end
+	if current ~= nil and OfferGate ~= nil then
+		OfferGate.Hide(OFFER_KEY) -- écran parti, bandeau affiché : sa place est rendue
+	end
 	current = nil
 end
 
@@ -648,11 +669,16 @@ local function check()
 		end
 	end
 	local b = blocks()
+	local gated = OfferGate ~= nil and OfferGate.On()
+	local gateBusy = gated and OfferGate.Busy()
 	if current ~= nil then
-		local isBlocked = b.onTreadmill or b.chased or b.carrying or b.tutorial
+		local isBlocked = b.onTreadmill or b.chased or b.carrying or b.tutorial or gateBusy
 		if (not on or isBlocked) and not busy then
 			leave()
 		end
+		return
+	end
+	if gated and (gateBusy or not OfferGate.Turn(OFFER_KEY)) then
 		return
 	end
 	if Rules.CanShow({
@@ -668,6 +694,9 @@ local function check()
 		local c = candidate()
 		if c then
 			show(c)
+			if gated then
+				OfferGate.Show(OFFER_KEY)
+			end
 		end
 	end
 end

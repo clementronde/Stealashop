@@ -6,6 +6,12 @@ local PASS = ROBUXWEEK_PASS
 local ON = PASS == "on" -- les achats comptent
 local SWITCH = PASS ~= "off" -- interrupteur allumé (jeu TEST compris : achats coupés)
 
+-- 22/12 (Features.PassTrials) : le service demande aussi GetPassOwnershipAsync (acheté ou essai) ; ce faux Roblox n'a pas d'essai.
+function MarketplaceStub.GetPassOwnershipAsync(_self, player, passId)
+	local list = MARKET.owns[player.UserId]
+	local owned = list ~= nil and list[passId] == true
+	return { Owned = owned, Active = owned }
+end
 advance(1000)
 startServer()
 local MS = serverModule("MonetizationService")
