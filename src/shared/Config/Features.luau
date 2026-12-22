@@ -5316,6 +5316,12 @@ local Features = {
 	-- d'erreur : DEV seul jusqu'à l'essai de Cantin (22/12).
 	AntiCheat2212 = false,
 	AntiCheat2212Dev = true,
+	-- 22/12 (lecture des écrans, défauts B2 à B4) : un écran fermé par son code pendant qu'un masque du HUD le cache (fenêtre,
+	-- poursuite, ouverture) ne revient plus à la fin du masque : UI_HelpInvite, UI_Feedback, UI_StarterPack, UI_Poll,
+	-- UI_TutorialFocus ; une offre cachée garde sa place dans la file (OfferGate.HideWhenClosed) ; le bouton SEND du feedback se
+	-- rend sans réponse du serveur. Lu à chaque appel (Controllers/UI/HudMask.FixesOn). false = comme avant, exactement.
+	ScreenFixes2212 = true,
+	ScreenFixes2212Dev = true,
 }
 
 export type Features = typeof(Features)
