@@ -2865,6 +2865,38 @@ for _, screenDef in UI.Screens do
 	end
 end
 
+-- L-1003 (Clément, écran validé ; Features.TutoRewardScreen) : cadeau du tuto, lu par Controllers/UI/TutoReward ; noms de
+-- docs/claude/notes/2026-12-22_ecran_cadeau_tuto.md. Le code écrit textes, images et mouvements, puis remet tout à la fermeture.
+-- Item et ItemShadow : attributs <ItemId> (image) et Scale_<ItemId> (leur UIScale) ; Tiles : attribut StepScale. Facultatif : sans
+-- lui, ou sans l'un des éléments « message en ligne », le message d'avant.
+do
+	local online = "message en ligne à la place de l'écran"
+	table.insert(UI.Screens, {
+		Name = "UI_TutoReward",
+		Class = "ScreenGui",
+		Optional = true,
+		Elements = {
+			{ Path = "Stage", Class = "GuiObject", Optional = true, Note = online },
+			{ Path = "Stage.Title", Class = "TextLabel", Optional = true, Note = online },
+			{ Path = "Stage.ItemName", Class = "TextLabel", Optional = true, Note = online },
+			{ Path = "Stage.Gain", Class = "TextLabel", Optional = true, Note = online },
+			{ Path = "Stage.Item", Class = "ImageLabel", Optional = true, Note = online },
+			{ Path = "Stage.ItemShadow", Class = "ImageLabel", Optional = true, Note = online },
+			{ Path = "Stage.LockTag.Time", Class = "TextLabel", Optional = true, Note = "le temps de l'antivol n'est pas écrit" },
+			{ Path = "Stage.OkButton", Class = BUTTON, Optional = true, Note = "le seul bouton de l'écran, sinon fermeture au bout de 8 s" },
+			{ Path = "Stage.Band", Class = "GuiObject", Optional = true, Note = "le parent de BandRays s'ouvre à sa place" },
+			{ Path = "Stage.BandRays", Class = "GuiObject", Optional = true, Note = "pas de rayons qui tournent dans la bande" },
+			{ Path = "Stage.ObjectRays", Class = "GuiObject", Optional = true, Note = "pas de rayons qui tournent derrière l'objet" },
+			{ Path = "Stage.FilmTop.Tiles", Class = "GuiObject", Optional = true, Note = "le film du haut ne défile pas" },
+			{ Path = "Stage.FilmBottom.Tiles", Class = "GuiObject", Optional = true, Note = "le film du bas ne défile pas" },
+			{ Path = "Stage.Separator", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+			{ Path = "Stage.BonusLabel", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+			{ Path = "Stage.CashPill", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+			{ Path = "Stage.SpeedPill", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+		} :: { Element },
+	})
+end
+
 -- L-931 / L-933 (16/12 ; Features.GuardNoTurnOnGlass) : « ? » au-dessus du vigile qui a entendu la vitrine, facultatif (Clément).
 table.insert(UI.Billboards, { Name = "BB_GuardSuspicious", Class = "BillboardGui", Optional = true, Elements = {} :: { Element } })
 

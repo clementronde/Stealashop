@@ -5209,6 +5209,12 @@ local Features = {
 	-- `Hazards` d'un magasin). Demande StoreStealth et GuardAlert. false = comme avant, exactement ; zones 1 à 6 jamais touchées.
 	StoreHazards = false,
 	StoreHazardsDev = false,
+	-- L-1003 (Clément, écran validé ; accord de Cantin 22/12) : quand le tuto offre son objet, l'écran UI_TutoReward (OK, ou 8 s) à la
+	-- place du message en ligne de TutorialGiftMessage, qui doit être allumé (TutorialV4Controller, Controllers/UI/TutoReward,
+	-- Config/Tutorial.V5.Reward). Lu à chaque passe du tuto. Écran absent : le message en ligne. Première minute du joueur :
+	-- DEV seul jusqu'au test joué. false = le message en ligne, exactement.
+	TutoRewardScreen = false,
+	TutoRewardScreenDev = true,
 }
 
 export type Features = typeof(Features)
