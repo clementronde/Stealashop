@@ -15,8 +15,11 @@ moduleScript(CONTROLLERS, "ZoneGateController", "oddsfix/ZoneGateController")
 v2El(V2, "BoostsSection.Grid.Template.Studs").ZIndex = 127
 v2El(V2, "Crate.Title").ZIndex = 90
 
-local FIX = VARIANTE == "on" or VARIANTE == "notint"
-local TINT = VARIANTE == "on"
+local FIX = VARIANTE ~= "off"
+local TINT = VARIANTE == "on" or VARIANTE == "avantp3"
+-- LuckP3 (Cantin 18/12 soir, allumé partout) : le ×3 Luck est une dose à part (champ Dose, pas Personal) et toute Luck
+-- monte les mutations d'effet et les poids.
+local P3 = VARIANTE == "on" or VARIANTE == "notint"
 
 -- ChancesButton de Clément (carte des boosts et caisse), comme dans UI_RobuxShop_v2 du DEV.
 make("TextButton", { Name = "ChancesButton", Text = "", Visible = true }, v2El(V2, "BoostsSection.Grid.Template"))
@@ -256,7 +259,7 @@ else
 end
 
 ---------------------------------------------------------------- C ×2 Server Luck et ×3 Luck
-for _, spec in { { key = "ServerLuck2", field = "Server", factor = 2 }, { key = "Luck3", field = "Personal" } } do
+for _, spec in { { key = "ServerLuck2", field = "Server", factor = 2 }, if P3 then { key = "Luck3", field = "Dose", factor = 3 } else { key = "Luck3", field = "Personal" } } do
 	section(`C {spec.key}`)
 	openFor(spec.key)
 	local tabs, tabCount = shownRows("BoxTabs")
@@ -324,7 +327,8 @@ for _, spec in { { key = "ServerLuck2", field = "Server", factor = 2 }, { key = 
 		end
 		check(nRows == wanted and matched == wanted and wanted > 0, `{spec.key}, zone {zone}, colis {chosen} : {wanted} lignes de rareté, Now et After = ChanceDetails.Box ({matched}/{nRows})`)
 		-- OddsConform : la Server Luck montre aussi ses 8 lignes de mutation d'effet (7 effets et « No mutation ») ; ×3 Luck aucune.
-		local wantMutations = if spec.field == "Server" and CD.ConformOn() then 8 else 0
+		-- LuckP3 : les deux offres montrent ces 8 lignes et les 5 classes de poids (Normal, Huge, Colossal, Titan, Cosmic) : 13.
+		local wantMutations = if P3 then 13 elseif spec.field == "Server" and CD.ConformOn() then 8 else 0
 		check(mutationRows() == wantMutations, `{spec.key} : {wantMutations} ligne(s) de mutation ({mutationRows()})`)
 		local changed = false
 		for id in ids do
