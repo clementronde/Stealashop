@@ -30,6 +30,35 @@ ISA.TextBox = ISA.TextBox or { "GuiObject" }
 PROPS.TextBox.Visible = true
 PROPS.UIStroke.Enabled = true
 PROPS.UIStroke.Transparency = 0
+-- Versions grises de ChanceView, TrainingTiers, GiftController et AdminAnnouncementController : propriétés d'aspect, sans effet ici.
+local LOOK = {
+	"BackgroundTransparency", "BackgroundColor3", "BorderSizePixel", "TextColor3", "TextScaled", "TextSize", "TextWrapped", "Font",
+	"TextXAlignment", "TextYAlignment", "TextStrokeTransparency", "TextStrokeColor3", "TextTransparency", "TextTruncate", "RichText",
+	"LayoutOrder", "ZIndex", "ClipsDescendants", "AutoButtonColor", "AutomaticSize", "Position", "Size", "Visible", "CanvasSize",
+	"AutomaticCanvasSize", "ScrollBarThickness", "ScrollBarImageColor3", "ScrollingDirection", "CanvasPosition", "Rotation",
+	"AspectRatio", "DominantAxis", "AspectType", "MinSize", "MaxSize", "MinTextSize", "MaxTextSize", "Padding", "SortOrder",
+	"FillDirection", "HorizontalAlignment", "VerticalAlignment", "CornerRadius", "Thickness", "Color", "Transparency", "Enabled",
+	"ApplyStrokeMode", "LineJoinMode", "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight", "ResetOnSpawn", "IgnoreGuiInset",
+	"ScreenInsets", "ZIndexBehavior", "Image", "ImageColor3", "ImageTransparency", "ScaleType", "CellSize", "CellPadding", "Wraps",
+	"AbsoluteSize", "AbsolutePosition", "AnchorPoint", "Text", "Active", "Modal", "Selectable", "LineHeight", "ClearTextOnFocus",
+}
+for _, class in {
+	"ScreenGui", "Frame", "TextLabel", "TextButton", "ScrollingFrame", "ImageLabel", "ImageButton", "UIListLayout", "UIGridLayout", "UIStroke",
+	"UICorner", "UIPadding", "UIGradient", "UIAspectRatioConstraint", "UISizeConstraint", "UITextSizeConstraint", "UIScale",
+} do
+	PROPS[class] = PROPS[class] or {}
+	for _, name in LOOK do
+		if PROPS[class][name] == nil then
+			PROPS[class][name] = if name == "Enabled" or name == "Visible" then true elseif name == "Text" or name == "Image" then "" else 0
+		end
+	end
+end
+for _, class in { "ScrollingFrame", "ImageLabel", "ImageButton" } do
+	ISA[class] = ISA[class] or { "GuiObject" }
+end
+PROPS.Workspace = PROPS.Workspace or {}
+PROPS.Workspace.CurrentCamera = NONE
+UDim = UDim or { new = function(scale, offset) return { Scale = scale or 0, Offset = offset or 0 } end }
 JSON = {} -- texte envoyé → table rendue
 for side, old in table.clone(games) do
 	games[side] = setmetatable({

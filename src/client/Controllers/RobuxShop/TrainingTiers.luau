@@ -32,6 +32,29 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
 
+-- Features.ScreenFixes2212 : l'écran se lit et s'éteint par Controllers/UI/HudMask : éteint pendant un masque du HUD qui le cache,
+-- il ne revient pas à la fin. Coupé ou sans HudMask (bancs à liste de modules fixe) : Enabled, comme avant.
+local function maskApi(): any
+	local ok, api = pcall(function(): any
+		return (require :: any)(script.Parent.Parent:FindFirstChild("UI"):FindFirstChild("HudMask"))
+	end)
+	return if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
+end
+
+local function isShown(screen: ScreenGui): boolean
+	local api = maskApi()
+	return if api then api.IsShown(screen) else screen.Enabled
+end
+
+local function turnOff(screen: ScreenGui)
+	local api = maskApi()
+	if api then
+		api.SetShown(screen, false)
+	else
+		screen.Enabled = false
+	end
+end
+
 export type Api = {
 	owned: (key: string) -> boolean,
 	price: (id: number) -> number?,
@@ -305,7 +328,7 @@ end
 
 function TrainingTiers.Refresh()
 	local current, api = view, currentApi
-	if current == nil or api == nil or not current.screen.Enabled then
+	if current == nil or api == nil or not isShown(current.screen) then
 		return
 	end
 	local highest = highestOwned(api)
@@ -373,14 +396,14 @@ end
 
 function TrainingTiers.Close()
 	local current = view
-	if current and current.screen.Enabled then
-		current.screen.Enabled = false
+	if current and isShown(current.screen) then
+		turnOff(current.screen)
 	end
 end
 
 function TrainingTiers.IsOpen(): boolean
 	local current = view
-	return current ~= nil and current.screen.Enabled and current.screen.Parent ~= nil
+	return current ~= nil and isShown(current.screen) and current.screen.Parent ~= nil
 end
 
 return TrainingTiers
