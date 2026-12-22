@@ -25,7 +25,7 @@ Base de la phase 2 : 5f27496f. Statut : `Codé`, `Vérifié auto` ; ni joué ni 
 ## Écarts au plan de la phase 1
 
 - **`ShopGlassExit` et `ShopGlassExitController` ne changent pas.** Le plan faisait éjecter les intrus comme sous le verrou. Or la vitre se traverse déjà de l'intérieur vers dehors, sans retour, porte intacte : sous bouclier seul, l'intrus sort à pied, sans être téléporté. Verrou en plus : ce sont ses règles (piège de 15 s, puis vitres ouvertes). `ShopGlassExitThrough` coupé : l'éjection d'avant.
-- **Vente ou bouclier coupés, achat déjà payé** : toujours livré, une fois. `Ready` ne décide que de la carte et de la fenêtre d'achat. Bouclier coupé : le temps est écrit, sans effet ni message, et il court quand même (heures réelles). Boutique Robux entière coupée (`RobuxShop`) : le reçu attend chez Roblox, comme pour les autres produits.
+- **Achat déjà payé, vente coupée** (`BaseShieldShop`) : livré quand même, une fois. `Ready` ne décide que de la carte et de la fenêtre d'achat. **Bouclier coupé** (`BaseShield`) : le reçu reste chez Roblox et la dette est gardée sans perdre d'essai ; rallumé, le temps entier protège, une seule fois. Boutique Robux entière coupée (`RobuxShop`) : le reçu attend chez Roblox, comme pour les autres produits.
 - **« Ses amis entrent comme avant »** : je n'ai trouvé aucune règle d'entrée pour les amis dans le code (ils ne comptent que pour des bonus). Un ami est donc traité comme tout visiteur, avec ou sans bouclier.
 
 ## Façons d'ouvrir ou de vider une boutique
@@ -44,7 +44,7 @@ Base de la phase 2 : 5f27496f. Statut : `Codé`, `Vérifié auto` ; ni joué ni 
 ## Preuves
 
 - `bouclierbase` (vrais `BaseShieldService`, `PvPService`, `WindowService`, `PlotService`, `CarryService`, et pour les passes `vol` : `LockTrapService`, `GlassThrowService`, `SkillTreeService`, `RevengeService`, `ShopGlassExitController`). Bouchons : profil, tuto, objets au sol, bot. Passes `on`, `off`, `dev`, `prod`, `vol`, `vol-revenge` (Revenge allumé), `vol-achat`, `vol-off` ; 28 mutants.
-- `bouclierachat` (vrais `MonetizationService`, `DataService`, `BaseShieldService`, `Config`) : reçu rejoué ; deux achats de suite, puis en même temps ; erreur avant l'écriture (dette, donnée une fois) et après (aucune dette) ; départ avant la confirmation ; serveur perdu ; autre serveur ; bouclier coupé puis rallumé ; vente coupée ou bouclier coupé (reçu et dette livrés une fois) ; Id 0 ; dépôt tel quel. 11 mutants. Bouchons : porte, vol.
+- `bouclierachat` (vrais `MonetizationService`, `DataService`, `BaseShieldService`, `Config`) : reçu rejoué ; deux achats de suite, puis en même temps ; erreur avant l'écriture (dette, donnée une fois) et après (aucune dette) ; départ avant la confirmation ; serveur perdu ; autre serveur ; bouclier coupé puis rallumé ; vente coupée (reçu et dette livrés une fois) ; bouclier coupé (reçu et dette en attente) ; Id 0 ; dépôt tel quel. 12 mutants. Bouchons : porte, vol.
 - `prodreset` : temps payé gardé par le RESET (deux chemins), pas doublé par RESTORE ; marque de l'essai et palier gardés ; 9 mutants de plus.
 
 Premier lancement, commit 96fea879, avant les corrections (lanceur, 34 bancs, deux à la fois) :
@@ -86,6 +86,8 @@ Bancs après les corrections (lanceur) :
 - commit 3c9c243f, même `src` : `prodreset` 211 vérifications, `prodresetcoupe`, `pvp2112`, `refusedhit`, `offres984` verts ;
 - commit f399734f, avant l'attribut de palier : `verroupiege`, `wanted2212`, `vitresortie`, `l823`, `robrules`, `lockchase`, `trouexpulsion`, `achats1312`, `achatsdecisions`, `l911`, `robuxcrate` verts ; `l440` (2) et `volsave` (6) rouges, mêmes échecs que sur 5f27496f ;
 - `revenge2212`, lancé à la main sur f399734f : 212 vérifications, 0 échec.
+
+Dernière correction (bouclier coupé, 23/12), commit 03c70326 : `bouclierbase` 284, `bouclierachat` 148, `achats1312` 117, `achatsdecisions` 129, 0 échec, « Validation : OUI ». Typecheck 3b67d63c / 03c70326 : 28 / 28 et 1 / 1, aucune différence.
 
 Pas rejoués depuis les corrections : `lockfor`, `longlock`, `catalogue950` (rouges anciens), `cadeau`, `cadeaumut`, `boutique1412`, `robuxweek`, `vitreferme`, `l824`, `a442`, `pc1712achats…`.
 
