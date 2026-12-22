@@ -154,7 +154,7 @@ local function maskApi(): any
 		return nil
 	end
 	local ok, api = pcall(require, module :: any)
-	return if ok and type(api) == "table" and type(api.FixesOn) == "function" and api.FixesOn() then api else nil
+	return if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
 end
 
 local function isShown(gui: ScreenGui): boolean

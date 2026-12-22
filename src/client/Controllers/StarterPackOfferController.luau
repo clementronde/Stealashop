@@ -129,7 +129,7 @@ end
 -- Features.ScreenFixes2212 : Controllers/UI/HudMask, par qui l'écran se lit et s'écrit ; nil coupé ou sans lui (Enabled, comme avant).
 local function maskApi(): any
 	local api = ui("HudMask")
-	return if api ~= nil and type(api.FixesOn) == "function" and api.FixesOn() then api else nil
+	return if api ~= nil and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
 end
 
 local function isShown(gui: ScreenGui): boolean

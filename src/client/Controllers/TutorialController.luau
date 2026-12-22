@@ -906,7 +906,7 @@ local function setFocusShown(screen: ScreenGui, on: boolean)
 	if module and module:IsA("ModuleScript") then
 		ok, api = pcall(require, module :: any)
 	end
-	if ok and type(api) == "table" and type(api.FixesOn) == "function" and api.FixesOn() then
+	if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then
 		api.SetShown(screen, on)
 	elseif screen.Enabled ~= on then
 		screen.Enabled = on
