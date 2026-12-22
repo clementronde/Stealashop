@@ -21,6 +21,9 @@ autres se regardent en jouant et ne bloquent rien. Joue normalement ; dis seulem
 8. Zone 3 · le panneau dit 300K. Un joueur à 200 000 s'échappe déjà souvent : trop facile ou non ?
 9. La protection du débutant s'affiche.
 
+10. **T-911** · en tout premier, au téléphone : ton avatar casse l'écran de chargement, puis la caméra passe derrière lui.
+    Quitter et revenir : le demi-tour seul. Revenir encore : SKIP donne la main tout de suite.
+
 ## 2. Bouton E, PC puis téléphone (5 min) — T-903
 
 Allumé au DEV seulement tant que ce n'est pas joué : sans bouton E, on ne peut plus rien voler.
