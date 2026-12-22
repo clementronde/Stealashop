@@ -1,10 +1,26 @@
 ---------------------------------------------------------------- banc fidelitemonde, point 2 : paillettes de chaque coup sur une vitrine
 -- Après le monde du banc a16 (copie a44, dans le dépôt) : vrais WindowService (serveur), WindowController et ShatterController
 -- (client). Un autre joueur frappe la vitre A ; on lit l'émetteur des paillettes FX_GlassSparkle de ce coup.
--- VITRE_MODE = "on" : Features.ProtoFidelityWorld = true ; "off" : fichiers tels quels (hors DEV : coupé).
+-- VITRE_MODE = "on" : Features.ProtoFidelityWorld = true ; "off" : false (hors DEV : coupé).
 -- Attendus en littéraux : les 10 valeurs du prototype validé par Clément (tools/clement/vitre_creuse_prototype.luau, burst,
 -- lignes 118 à 127) allumé ; les valeurs d'avant (Config/Shatter.Particles.Sparkle, V0) coupé. 24 paillettes dans les deux cas.
 local ON = VITRE_MODE == "on"
+
+-- Faux Roblox complété : propriétés lues par WindowController depuis la barre de PV posée sur la vitre (L-889, 13/12).
+do
+	local function known(inst, key, value)
+		rawget(inst, "_known")[key] = true
+		if rawget(inst, "_props")[key] == nil then
+			rawget(inst, "_props")[key] = value
+		end
+	end
+	for _, gui in ReplicatedStorage.Assets.UI:GetDescendants() do
+		if gui:IsA("BillboardGui") then
+			known(gui, "SizeOffset", Vector2.new(0, 0))
+		end
+	end
+	known(Workspace.CurrentCamera, "ViewportSize", Vector2.new(1280, 720))
+end
 
 local function main()
 	print(`== Paillettes d'un coup sur la vitre (interrupteur {if ON then "allumé" else "coupé"})`)
