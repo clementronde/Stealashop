@@ -26,7 +26,7 @@ if [ -n "${MUTATION:-}" ]; then
 	for'; b='ZONE7 = false
 if ECO ~= nil then
 	for' ;;
-		prime) f=shared/Config/Index.luau; a='6_000_000_000, 100_000_000_000, 700e9, 4e12, 20e12, 100e12, 800e12 }'; b='6_000_000_000 }' ;;
+		prime) f=shared/Config/Index.luau; a='6_000_000_000, 30e9, 200e9, 1e12, 6e12, 40e12, 200e12 }'; b='6_000_000_000 }' ;;
 		vieux) f=shared/Config/Index.luau; a='(own == nil or #own == 0)'; b='true' ;;
 		fermee) f=shared/Config/Index.luau; a='math.min(#FIND_SPEED, ZONE_COUNT)'; b='#FIND_SPEED' ;;
 		*) echo "$NAME : mutation inconnue $MUTATION : 0 vérification(s), 1 échec(s)"; exit 1 ;;

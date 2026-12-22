@@ -253,7 +253,7 @@ for _, on in { false, true } do
 	-- 2c. Speed de la première rareté rapportée (vrai IndexService). Montants en littéraux : Cantin (zones 1 à 6), V0 (zone 7).
 	local IndexService = W.service("IndexService")
 	IndexService.Init()
-	local PRIMES = { 150, 15000, 300000, 3000000, 250000000, 6000000000, if on then 100000000000 else nil }
+	local PRIMES = { 150, 15000, 300000, 3000000, 250000000, 6000000000, if on then 30000000000 else nil }
 	same(#Index.RarityFinds.Speed, if on then 7 else 6, tag .. " : une prime par zone ouverte")
 	local finder = newPlayer("Finder")
 	W.profiles[finder] = { Items = {}, Index = {}, RarityFinds = {} }
@@ -265,8 +265,8 @@ for _, on in { false, true } do
 	end
 	same(#W.speed, #PRIMES, tag .. " : une seule prime par couple")
 	if on then
-		same(W.notified[#W.notified][2], "NEW RARITY! +2.5T Speed", tag .. " : message de la zone 7 (trail × 25)")
-		same(IndexService.PayRarityFind(finder, FOX, 7), 100000000000, tag .. " : renard, Secret de la zone 7")
+		same(W.notified[#W.notified][2], "NEW RARITY! +750B Speed", tag .. " : message de la zone 7 (trail × 25)")
+		same(IndexService.PayRarityFind(finder, FOX, 7), 30000000000, tag .. " : renard, Secret de la zone 7")
 		same(IndexService.PayRarityFind(finder, "Z7_Katana", 6), 6000000000, tag .. " : objet de zone 7 sorti d'un magasin de zone 6 : prime de la zone 6")
 	end
 	-- Profil d'avant la règle, Toilettes en or déjà trouvées : Secret noté dans les six zones, jamais dans la zone 7.
@@ -277,7 +277,7 @@ for _, on in { false, true } do
 	local keys = 0
 	for _ in W.profiles[vet].RarityFinds do keys += 1 end
 	same(keys, 6, tag .. " : vieux profil : aucun autre couple, rien pour la zone 7")
-	same(IndexService.PayRarityFind(vet, FOX, 7), if on then 100000000000 else nil, tag .. " : vieux profil, premier renard payé")
+	same(IndexService.PayRarityFind(vet, FOX, 7), if on then 30000000000 else nil, tag .. " : vieux profil, premier renard payé")
 
 	-- 2d. Récompense de la zone 7 de l'Index : complète et annoncée au 11e objet, renard sans second message, objet donné une fois.
 	same(Index.ZoneCount, if on then 7 else 6, tag .. " : zones de l'Index")
@@ -314,6 +314,8 @@ for _, on in { false, true } do
 	same(Formulas.UpgradeCost("Treadmill", 23), 2500000000000000, tag .. " : tapis niveau 25 à 2,5 Qa, inchangé")
 	same(Formulas.UpgradeCost("Treadmill", 24), if on then 13000000000000000 else nil, tag .. " : tapis niveau 26 à 13 Qa")
 	same(Formulas.UpgradeCost("Treadmill", 25), nil, tag .. " : rien au-delà")
+	same(Formulas.TreadmillGain(24), 100663296, tag .. " : gain du tapis niveau 25, inchangé")
+	same(Formulas.TreadmillGain(25), if on then 550000000 else 100663296, tag .. " : gain du tapis niveau 26 (550 M)")
 	local _, best = firstLast(Cosmetics.Trails)
 	same(#Cosmetics.Trails, if on then 22 else 21, tag .. " : nombre de trails")
 	same(best.Multiplier, if on then TRAIL_X40 else TRAIL_X25, tag .. " : meilleur trail")

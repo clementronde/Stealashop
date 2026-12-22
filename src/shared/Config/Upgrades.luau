@@ -121,6 +121,18 @@ for _, upgrade in List do
 	ById[upgrade.Id] = upgrade
 end
 
+-- Gain de Speed par seconde des tapis des zones 7 à 12 ([niveau affiché], lu par Formulas.TreadmillGain à la place du × 2 par
+-- niveau). Cantin, 22/12 au soir : plus de bonus × 3 par zone braquée, la Speed vient des tapis et des trails ; ces gains portent
+-- donc aussi l'ancien × 3 (environ × 6 par niveau). V0 réglées au simulateur (sim-v1/etudes/tapis-2212) pour garder les heures
+-- d'arrivée de la note 2026-12-22_calage_zones_7_a_12.md.
+local ZONE_TREADMILL_GAINS: { number } = { 550e6, 3.2e9, 18e9, 100e9, 600e9, 4e12 } -- [zone − 6]
+local TreadmillLevelGains: { [number]: number }? = if ZONE7 then {} else nil
+if TreadmillLevelGains ~= nil then
+	for zone = 7, #optional("Rarities").ZoneOdds do
+		TreadmillLevelGains[zone + 19] = ZONE_TREADMILL_GAINS[zone - 6]
+	end
+end
+
 -- Modèle du tapis de la parcelle selon le niveau de l'amélioration Treadmill (liaison L-082, L-093 point 3
 -- et L-097 point 2 ; MachineVariantService). « Base » = le tapis posé par Clément dans la parcelle ; les
 -- autres sont des copies de ReplicatedStorage/Assets/Plots/PLOT_Treadmill_<Variante>.
@@ -177,6 +189,7 @@ local Upgrades = {
 	TreadmillTierEvery = TreadmillTierEvery,
 	TreadmillVariants = TreadmillVariants,
 	TreadmillLevelVariants = TreadmillLevelVariants,
+	TreadmillLevelGains = TreadmillLevelGains,
 }
 
 export type Upgrades = typeof(Upgrades)

@@ -376,9 +376,9 @@ function Index.ClaimableZones(discovered: Discovered, claimed: { [number]: boole
 end
 
 -- Montants de Cantin (22/12), environ une minute de tapis au moment de la zone ; zone absente : rien.
--- V0 zone 7 (même règle) : 1 min du tapis niveau 26 (12,1 B) × 9 du bonus des zones braquées = 109 B, arrondi à 100 B.
--- V0 zones 8 à 12 (même règle, tapis × 2 et bonus × 3 par zone) : 652 B, 3,9 T, 23 T, 141 T, 845 T, arrondis pareil.
-local FIND_SPEED: { number } = { 150, 15_000, 300_000, 3_000_000, 250_000_000, 6_000_000_000, 100_000_000_000, 700e9, 4e12, 20e12, 100e12, 800e12 }
+-- V0 zones 7 à 12 (même règle : 1 min du tapis de la zone, niveaux 26 à 31, Config/Upgrades.TreadmillLevelGains) : 33 B, 192 B,
+-- 1,08 T, 6 T, 36 T, 240 T, arrondis à un chiffre.
+local FIND_SPEED: { number } = { 150, 15_000, 300_000, 3_000_000, 250_000_000, 6_000_000_000, 30e9, 200e9, 1e12, 6e12, 40e12, 200e12 }
 Index.RarityFinds = {
 	Speed = table.move(FIND_SPEED, 1, math.min(#FIND_SPEED, ZONE_COUNT), 1, {} :: { number }), -- zones ouvertes seulement
 	Message = "NEW RARITY! +%s Speed", -- V0 : la Speed ajoutée au HUD, trail compris (Format.short)

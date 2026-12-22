@@ -138,7 +138,12 @@ end
 -- 1 au niveau enregistré 0, 2 au suivant… 524 288 au niveau enregistré 19 (niveau affiché 20).
 function Formulas.TreadmillGain(level: number): number
 	local settings = Training.Treadmill
-	return settings.GainPerSecond * settings.GainGrowth ^ (Formulas.TreadmillShownLevel(level) - 1)
+	local shown = Formulas.TreadmillShownLevel(level)
+	local own = Upgrades.TreadmillLevelGains -- niveaux 26 et suivants, un par zone ouverte à partir de la 7 (nil zone 7 éteinte)
+	if own ~= nil and own[shown] ~= nil then
+		return own[shown]
+	end
+	return settings.GainPerSecond * settings.GainGrowth ^ (shown - 1)
 end
 
 -- PV de base de la vitrine (porte) d'un joueur, selon le niveau de sa boutique (StageLevel, 1 à 6 ; borné,
