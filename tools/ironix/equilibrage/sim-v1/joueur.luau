@@ -345,12 +345,15 @@ function Joueur.Jouer(Jeu, J, p, seed, o)
 			table.insert(out.Journal, { N = s.n, T = s.t, Zone = zone, Id = item.Id, Revenu = item.Revenu })
 		end
 		place(item)
-		-- Étude du 22/12 (L-995 point 4) : o.Decouverte[zone de l'objet] = Speed donnée au premier vol de chaque objet.
-		if o.Decouverte and not out.Vus[item.Id] then
-			out.Vus[item.Id] = true
-			local bonus = o.Decouverte[item.Zone] or 0
+		-- L-995 point 4 (Cantin 22/12, Features.RarityDiscoverySpeed) : o.Decouverte[zone] = Speed donnée à la première rareté
+		-- rapportée de la zone (celle de l'objet, au plus celle du magasin), une fois par couple. (Avant : au premier vol de chaque objet.)
+		local pageZone = math.min(item.Zone or zone, zone)
+		local couple = `{pageZone}:{item.Rarete}`
+		if o.Decouverte and not out.Vus[couple] then
+			out.Vus[couple] = true
+			local bonus = o.Decouverte[pageZone] or 0
 			s.speed += bonus
-			table.insert(out.Bonus, { T = s.t, Zone = item.Zone, Speed = bonus })
+			table.insert(out.Bonus, { T = s.t, Zone = pageZone, Speed = bonus })
 		end
 		note(item.Zone, "PremierObjet", { T = s.t, Source = "braquage", Id = item.Id })
 		if out.Z[zone].PremierBraquage == nil then

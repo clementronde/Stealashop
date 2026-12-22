@@ -91,7 +91,7 @@ local function world(gameId, subs)
 	}
 end
 
-local NOMS = { "EarlyPrices", "Zone2Sign", "TutorialGiftEarly" }
+local NOMS = { "EarlyPrices", "Zone2Sign", "Zone3Sign", "TutorialGiftEarly" }
 local function regle(valeur, dev)
 	local subs = {}
 	for _, nom in NOMS do
@@ -145,7 +145,8 @@ for _, cas in ON do
 	check(near(somme, 100, 1e-6), `{tag} : somme des chances de poids 100 (vu {somme})`)
 	-- panneau et rampe
 	eq(W.Zones[2].SpeedRequired, 3000, tag .. " panneau zone 2")
-	liste({ W.Zones[1].SpeedRequired, W.Zones[3].SpeedRequired, W.Zones[4].SpeedRequired, W.Zones[5].SpeedRequired, W.Zones[6].SpeedRequired }, { 0, 1600000, 170000000, 19000000000, 30000000000000 }, tag .. " autres panneaux")
+	liste({ W.Zones[1].SpeedRequired, W.Zones[3].SpeedRequired, W.Zones[4].SpeedRequired, W.Zones[5].SpeedRequired, W.Zones[6].SpeedRequired }, { 0, 300000, 170000000, 19000000000, 30000000000000 }, tag .. " autres panneaux")
+	eq(W.AdvicePanel.speedText(W.Zones[3]), "Speed 300K", tag .. " texte du panneau de la zone 3")
 	eq(W.AdvicePanel.speedText(W.Zones[2]), "Speed 3K", tag .. " texte du panneau")
 	check(W.AdvicePanel.levelOf(3000, W.Zones[2].SpeedRequired) == "Green" and W.AdvicePanel.levelOf(420, W.Zones[2].SpeedRequired) ~= "Green", tag .. " : 3 000 au vert, 420 non")
 	check(W.Zones[1].GuardSpeed < W.Zones[2].GuardSpeed and W.Zones[2].GuardSpeed < W.Zones[3].GuardSpeed, tag .. " : vigile z1 < z2 < z3")
@@ -182,6 +183,7 @@ for _, cas in AVANT do
 	eq(T.Income.Uncommon, 25, tag .. " Uncommon")
 	liste({ W.Weight.TiersV2[1].Chance, W.Weight.TiersV2[2].Chance, W.Weight.TiersV2[4].Chance }, { 6, 14, 24 }, tag .. " poids")
 	eq(W.Zones[2].SpeedRequired, 15000, tag .. " panneau zone 2")
+	eq(W.Zones[3].SpeedRequired, 1600000, tag .. " panneau zone 3")
 	check(W.Chase.V3.Ramp.Zones[2] == nil and W.Chase.V3.Ramp.Margin[2] == nil, tag .. " : pas de rampe en zone 2")
 	local G = W.Tutorial.V5.Gift
 	check(G.ItemId == "Z3_ProjecteurGalaxie" and G.LockSeconds == 900 and G.Early == false, tag .. " : cadeau d'avant (Galaxy Projector, 900 s)")
@@ -197,5 +199,6 @@ for _, somme in { 10, 400, 5000, 34000, 250000, 1900000, 5e6, 3e9 } do
 end
 eq(on.Economy.ProfileTables[3].ToolPrices.Crowbar, 1900000, "repère de conversion Crowbar")
 eq(on.Economy.ProfileTables[3].SpeedRequired[2], 15000, "repère de conversion Speed zone 2")
+eq(on.Economy.ProfileTables[3].SpeedRequired[3], 1600000, "repère de conversion Speed zone 3")
 
 print(`{checks} vérification(s), {fails} échec(s)`)

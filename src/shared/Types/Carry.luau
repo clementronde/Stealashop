@@ -57,6 +57,8 @@ export type NPCItemPayload = {
 	SlotId: string, -- emplacement de rayon d'origine, au format choisi par StoreHeistService
 	Luck: number, -- chance tirée à l'ouverture (≥ 1), pour l'annonce et les statistiques
 	Odds: number?, -- Cantin 21/12 (Shared/KeptOdds) : N du « 1 IN N » montré à l'ouverture ; nil = pas gardé
+	TakenBy: number?, -- Cantin 22/12 : UserId du joueur qui a pris l'objet sur le rayon (StoreHeistService) ; gardé s'il le
+	-- lâche et le reprend, effacé pour de bon dès qu'un autre le porte (CarryService). Serveur seulement ; nil : personne.
 }
 
 export type Payload = PlayerItemPayload | NPCItemPayload

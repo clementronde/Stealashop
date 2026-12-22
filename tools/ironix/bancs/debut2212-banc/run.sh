@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # Banc debut2212 (Cantin 22/12, sujets de Clément L-977 points 1 et 3, L-979 point 1) : Features.TutorialGiftEarly, EarlyPrices,
-# Zone2Sign. Vrai code, attentes en littéraux.
-#   valeurs  vrais Config/* : allumé (prix 6b, poids, panneau 3 000, rampe, cadeau) et coupé (les valeurs d'avant, au nombre près) ;
+# Zone2Sign, Zone3Sign. Vrai code, attentes en littéraux.
+#   valeurs  vrais Config/* : allumé (prix 6b, poids, panneaux 3 000 et 300 000, rampe, cadeau) et coupé (les valeurs d'avant, au nombre près) ;
 #            conversion des profils (EconomyProfile) identique ; Open Now de 180 s ;
 #   fuite    vrais ChaseLaw et ChaseRamp (tools/ironix/poursuite/rampe-zone2.luau) : au panneau la fuite réussit, dessous non ;
+#   fuite3   la même course en zone 3, panneau 300 000 ;
 #   tuto     vrai TutorialService (mise en place de tutogift) : don au premier encaissement, une fois, tous les chemins ; coupé :
 #            rien avant la fin ;
 #   sol      vrai UnboxService (harnais de clicpose) : PlaceLocked, compte à rebours, refus.
-#   bash run.sh [racine du dépôt]   PARTIES="valeurs fuite tuto sol" ; VERBOSE=1 ; MUTATION=<nom> (mutants.sh)
+#   bash run.sh [racine du dépôt]   PARTIES="valeurs fuite fuite3 tuto sol" ; VERBOSE=1 ; MUTATION=<nom> (mutants.sh)
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"
@@ -38,6 +39,7 @@ if [ -n "${MUTATION:-}" ]; then
 		avance) f=shared/Config/Chase.luau; a='AtPanel = 18, Slope = 260'; b='AtPanel = 1, Slope = 260' ;;
 		pente) f=shared/Config/Chase.luau; a='AtPanel = 18, Slope = 260'; b='AtPanel = 18, Slope = 20' ;;
 		seuil) f=shared/Config/Zones.luau; a='local ZONE2_SIGN_SPEED = 3_000'; b='local ZONE2_SIGN_SPEED = 5_000' ;;
+		seuil3) f=shared/Config/Zones.luau; a='local ZONE3_SIGN_SPEED = 300_000'; b='local ZONE3_SIGN_SPEED = 1_600_000' ;;
 		double) f=server/Services/TutorialService.luau; a=$'\tif gifted(data, GIFT_END) then\n\t\treturn false\n'; b=$'\tif false then\n\t\treturn false\n' ;;
 		attente) f=server/Services/TutorialService.luau; a='session.step >= STEP_TRAIN and not gifted'; b='session.step >= STEP_SHIELD and not gifted' ;;
 		bloque) f=server/Services/TutorialService.luau; a='== placed and not lockedGift(entry) then'; b='== placed then' ;;
@@ -71,18 +73,18 @@ sources() { # $@ = chemins sous src
 regle() { sed -i "s/^\t$2 = [a-z]*,/\t$2 = $3,/; s/^\t$2Dev = [a-z]*,/\t$2Dev = $3,/" "$1"; grep -qE "^\s$2 = $3," "$1" || rate "$2 pas mis à $3"; }
 [ "${VERBOSE:-}" = "1" ] && V="VERBOSE = true" || V="VERBOSE = false"
 
-for partie in ${PARTIES:-valeurs fuite tuto sol}; do case "$partie" in
+for partie in ${PARTIES:-valeurs fuite fuite3 tuto sol}; do case "$partie" in
 valeurs)
 	{ echo "--!nocheck"; echo "$V"; echo "SOURCES = {}"; sources shared; tr -d '\r' < "$H/valeurs.luau"; } > "$T/valeurs.luau"
 	joue valeurs "$T/valeurs.luau" ;;
-fuite)
+fuite|fuite3)
 	LUAU_REEL="$LUAU"
 	# rampe-zone2.sh assemble et lance ; ici un faux luau garde le fichier assemblé.
 	printf '#!/usr/bin/env bash\ncp "$(cygpath -u "$1")" "%s"\n' "$T/fuite.assemble" > "$T/garde.sh"; chmod +x "$T/garde.sh"
-	LUAU="$T/garde.sh" bash "$T/repo/tools/ironix/poursuite/rampe-zone2.sh"
+	ZONE=$([ $partie = fuite3 ] && echo 3 || echo 2) LUAU="$T/garde.sh" bash "$T/repo/tools/ironix/poursuite/rampe-zone2.sh"
 	[ -s "$T/fuite.assemble" ] || rate "rampe-zone2.sh sans sortie"
-	{ sed 's/^if TESTS then$/if true then/; s/^OPTIONS = {/'"$V"'\nOPTIONS = {/' "$T/fuite.assemble" | awk '/^if true then$/ { exit } { print }'; tr -d '\r' < "$H/fuite.luau"; } > "$T/fuite.luau"
-	LUAU="$LUAU_REEL"; joue fuite "$T/fuite.luau" ;;
+	{ sed 's/^if TESTS then$/if true then/; s/^OPTIONS = {/'"$V"'\nOPTIONS = {/' "$T/fuite.assemble" | awk '/^if true then$/ { exit } { print }'; tr -d '\r' < "$H/$partie.luau"; } > "$T/fuite.luau"
+	LUAU="$LUAU_REEL"; joue $partie "$T/fuite.luau" ;;
 tuto)
 	A28="$NOTES/a169-banc/autres-bancs/a28"; A121="$NOTES/a121-banc"; A124="$NOTES/a124-banc"; PRE="$ROOT/tools/ironix/bancs/tutov5-banc/pre.luau"
 	for f in "$A28/stubs.luau" "$A28/ext.luau" "$A28/ext28.luau" "$A28/tests.luau" "$A121/bot.luau" "$A124/bot-extra.luau" "$PRE"; do [ -f "$f" ] || rate "mise en place introuvable ($f)"; done

@@ -13,6 +13,7 @@ rampe fuite
 avance fuite
 pente fuite
 seuil valeurs
+seuil3 fuite3
 double tuto
 attente tuto
 bloque tuto

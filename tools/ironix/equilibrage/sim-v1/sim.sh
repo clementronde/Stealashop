@@ -20,7 +20,7 @@
 # tuto ; SEUIL_Z2 (Speed du panneau de la zone 2, 0 = celle du jeu).
 # Étude du 22/12, seuils (L-995 ; agents-rapport/seuils-2212.md), MODE=rythme : SEUIL_Z3 et SEUIL_Z4 (Speed des panneaux, 0 = celles
 # du jeu) ; KIT_Z3 (prix total de l'arme et de l'aura fusionnée de la zone 3, 0 = celui du jeu) ; DECOUVERTE ("150,1000,…" : Speed
-# donnée au premier objet volé de chaque sorte, par zone de l'objet ; vide = rien) ;
+# donnée à la première rareté rapportée de chaque zone, une fois par couple ; vide = rien) ;
 # PART_VOL (0 = celle du profil, 0,25) : part du temps passée à voler plutôt qu'au tapis.
 # HEURE=true : chaque partie commence à une heure différente du cycle jour / nuit (sinon toutes au lever du jour).
 # Il ne modifie rien : il assemble les vraies sources (src/shared/Config/*, ItemWeight, OpenLuck, EconomyProfile,

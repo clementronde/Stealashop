@@ -949,6 +949,9 @@ function CarryService.StartCarry(player: Player, payload: Payload): boolean
 
 	local carry: Carry = { payload = payload, humanoid = humanoid, visual = visual, connections = {}, slot = slot }
 	carries[player] = carry
+	if payload.Kind == "NPCItem" and payload.TakenBy ~= player.UserId then
+		payload.TakenBy = nil -- Cantin 22/12 : porté par un autre que son voleur, il ne donne plus de prime de rareté (UnboxService)
+	end
 	held[keyOf(payload)] = true
 	player:SetAttribute(CARRYING_ATTRIBUTE, payload.Rarity)
 	applySpeed(player, payload)

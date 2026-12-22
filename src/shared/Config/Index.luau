@@ -43,6 +43,13 @@
 --                                                        `zones` (clé « 3 » du profil ou 3)
 --   Index.DecodeZones(text) -> { [number]: true }        l'inverse ; zone hors de 1..ZoneCount ignorée
 --   Index.ClaimableZones(discovered, claimed) -> { number }  zones complètes pas encore réclamées
+--   Première rareté rapportée d'une zone (Cantin 22/12, L-995 point 4 ; Features.RarityDiscoverySpeed, IndexService) :
+--   Index.RarityFinds   { Speed = { [zone] = Speed de base versée }, Message }
+--   Index.FindZone(item, storeZone) -> number            zone du couple : celle de l'objet, au plus celle du magasin
+--                                                        (colis « zone suivante », Secret sans zone : celle du magasin)
+--   Index.FindKey(zone, rarity) -> string                clé du profil (RarityFinds), « 3:Rare »
+--   Index.FindsFromIndex(discovered) -> { [clé]: true }  couples d'un Index d'avant la règle (un Secret : dans chaque zone ;
+--                                                        ni objet de la caisse Robux, ni objet hors tirage, donné en cadeau)
 -- discovered : table [ItemId] = valeur vraie (dans le profil : os.time() de la découverte).
 -- Index complet (les 83) : l'aura « Collectionneur » du doc 3.4 est abandonnée (Clément, 2026-11-10,
 -- L-083 point 7) ; ce sont les zones complètes qui récompensent (un objet chacune, L-192).
@@ -361,6 +368,35 @@ function Index.ClaimableZones(discovered: Discovered, claimed: { [number]: boole
 		end
 	end
 	return zones
+end
+
+-- Montants de Cantin (22/12), environ une minute de tapis au moment de la zone ; zone absente : rien.
+Index.RarityFinds = {
+	Speed = { 150, 15_000, 300_000, 3_000_000, 250_000_000, 6_000_000_000 } :: { number },
+	Message = "NEW RARITY! +%s Speed", -- V0 : la Speed ajoutée au HUD, trail compris (Format.short)
+}
+
+function Index.FindZone(item: Item, storeZone: number): number
+	return if item.Zone ~= nil then math.min(item.Zone, storeZone) else storeZone
+end
+
+function Index.FindKey(zone: number, rarity: string): string
+	return `{zone}:{rarity}`
+end
+
+function Index.FindsFromIndex(discovered: Discovered): { [string]: boolean }
+	local finds: { [string]: boolean } = {}
+	for id in discovered do
+		local item = Items.ById[id]
+		if item ~= nil and not item.Exclusive and not item.OutOfDraw then
+			for zone in Index.RarityFinds.Speed do
+				if item.Zone == nil or item.Zone == zone then
+					finds[Index.FindKey(zone, item.Rarity)] = true
+				end
+			end
+		end
+	end
+	return finds
 end
 
 export type Index = typeof(Index)

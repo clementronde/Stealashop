@@ -113,17 +113,23 @@ end)()
 -- fuite propre réussit. 3 000 : Cantin, 22/12 (L-995 point 1 ; agents-rapport/seuils-2212.md), à la place des 5 000 du
 -- même jour et des 15K du 17/12, qu'aucune règle n'appliquait. Coupé : les lignes d'avant.
 local ZONE2_SIGN_SPEED = 3_000
-local ZONE2_SIGN: boolean = ECO ~= nil and (function(): boolean
+local function signOn(name: string): boolean
 	local ok, on = pcall(function(): boolean
 		local features = require(script.Parent:FindFirstChild("Features") :: any) :: any
-		if features.Zone2Sign == true then
+		if features[name] == true then
 			return true
 		end
 		local env = require(script.Parent:FindFirstChild("GameEnv") :: any) :: any
-		return features.Zone2SignDev == true and env.IsDevLike == true
+		return features[name .. "Dev"] == true and env.IsDevLike == true
 	end)
 	return ok and on == true
-end)()
+end
+local ZONE2_SIGN: boolean = ECO ~= nil and signOn("Zone2Sign")
+-- L-995 point 1 (Cantin, 22/12 : « tu peux baisser la zone 3 à 300 000 » ; Features.Zone3Sign / Zone3SignDev, table 2 seulement,
+-- lu au chargement) : le panneau de la zone 3 à 300 000 au lieu de 1,6 M. La rampe du vigile de zone 3 garde ses réglages
+-- (Config/Chase.V3.Ramp) : elle ne dépend que du rapport Speed / panneau. Coupé : 1,6 M.
+local ZONE3_SIGN_SPEED = 300_000
+local ZONE3_SIGN: boolean = ECO ~= nil and signOn("Zone3Sign")
 
 -- Clément (14/12 : « Trop de pv fenetre zone 1 mettre 5 » ; Features.Zone1WindowHP5 / Zone1WindowHP5Dev, lu au chargement :
 -- pris au prochain serveur) : la vitrine de la zone 1 a ZONE1_WINDOW_HP PV au lieu des 15 de la vague 61 (5 coups aux
@@ -331,6 +337,9 @@ end
 -- Zone 2 facile (voir ZONE2_EASY plus haut) : la Speed du tuto, avant le calcul de la marche et du vigile.
 if ZONE2_EASY then
 	List[2].SpeedRequired = ZONE2_EASY_SPEED
+end
+if ZONE3_SIGN then
+	List[3].SpeedRequired = ZONE3_SIGN_SPEED -- L-995 (voir ZONE3_SIGN plus haut)
 end
 if ZONE2_SIGN then
 	List[2].SpeedRequired = ZONE2_SIGN_SPEED -- L-979 (voir ZONE2_SIGN plus haut)

@@ -5115,6 +5115,16 @@ local Features = {
 	-- Cantin et Clément jugent d'abord dans le DEV. false = les invites de Roblox, exactement comme avant.
 	PromptDynamic = false,
 	PromptDynamicDev = true,
+	-- L-995 point 1, Cantin 22/12 : panneau de la zone 3 à 300 000 de Speed au lieu de 1,6 M (Config/Zones.ZONE3_SIGN_SPEED, table 2
+	-- de l'économie). Lu au chargement : pris au prochain serveur. false = 1,6 M.
+	Zone3Sign = true,
+	Zone3SignDev = true,
+	-- L-995 point 4, Cantin 22/12 (« à chaque fois qu'on découvre une rareté dans la zone, on gagne ce montant-là ») : la première
+	-- fois qu'un joueur rapporte d'un magasin un objet d'une rareté donnée d'une zone donnée, il gagne la Speed de la zone
+	-- (Config/Index.RarityFinds), une fois à vie par couple (UnboxService, IndexService ; profil : RarityFinds). Lu à chaque
+	-- rangement. false = rien n'est versé, lu ni écrit.
+	RarityDiscoverySpeed = true,
+	RarityDiscoverySpeedDev = true,
 
 	-- Lot « retour » (Cantin 22/12 ; L-977 points 4, 5 et 7, L-979 point 3) --------------------------------------------------
 	-- Après le tuto, une seule sollicitation du jeu à la fois, ordre fixe, 20 s entre deux et 3 min entre deux offres

@@ -664,23 +664,25 @@ end
 -- Magasin PNJ de la map : sa zone (store.Zone, même si l'objet vient de la zone suivante, même si un autre joueur a aidé à
 -- casser : c'est le porteur qui rapporte). Rayon d'événement, fourgon, pluie, StoreId inconnu (préfixe « Truck_ » compris),
 -- ou StoreHeistService absent : le record ne bouge pas. Profil sans le champ : rien n'est noté (voir Types/Profile).
-local function recordHeistZone(data: Data, payload: any)
+local function storeZoneOf(payload: any): number? -- zone du magasin PNJ d'origine, nil pour toute autre provenance
 	local storeId = payload.StoreId
 	if type(storeId) ~= "string" or string.sub(storeId, 1, 6) == "Truck_" then
-		return
-	end
-	local best = (data :: any).BestHeistZone
-	if type(best) ~= "number" or best ~= best or not heistZoneOn() then
-		return
+		return nil
 	end
 	local module = script.Parent:FindFirstChild("StoreHeistService")
 	local ok, zone, isEvent = pcall(function(): (number?, boolean)
 		return (require(module :: any) :: any).OriginOf(storeId)
 	end)
-	if not ok or isEvent ~= false or type(zone) ~= "number" or Zones[zone] == nil then
+	return if ok and isEvent == false and type(zone) == "number" and Zones[zone] ~= nil then zone else nil
+end
+
+local function recordHeistZone(data: Data, payload: any)
+	local best = (data :: any).BestHeistZone
+	if type(best) ~= "number" or best ~= best or not heistZoneOn() then
 		return
 	end
-	if zone > best then
+	local zone = storeZoneOf(payload)
+	if zone ~= nil and zone > best then
 		(data :: any).BestHeistZone = zone
 	end
 end
@@ -1297,21 +1299,25 @@ local function checkItemPayload(payload: any): string?
 	return nil
 end
 
--- Index des objets (IndexService.Discover), chargé à l'appel : IndexService requiert ce service.
-local function discover(player: Player, itemId: string)
+-- Index des objets (IndexService.Discover, PayRarityFind), chargé à l'appel : IndexService requiert ce service.
+local function callIndex(name: string, player: Player, ...: any)
 	local module = script.Parent:FindFirstChild("IndexService")
 	if module == nil or not module:IsA("ModuleScript") then
 		return
 	end
 	local loaded, api = pcall(require, module)
-	local discoverFn: any = if loaded and type(api) == "table" then (api :: any).Discover else nil
-	if type(discoverFn) ~= "function" then
+	local fn: any = if loaded and type(api) == "table" then (api :: any)[name] else nil
+	if type(fn) ~= "function" then
 		return
 	end
-	local ok, err = pcall(discoverFn, player, itemId)
+	local ok, err = pcall(fn, player, ...)
 	if not ok then
-		warnOnce("discover", `IndexService.Discover : {err}`)
+		warnOnce(name, `IndexService.{name} : {err}`)
 	end
+end
+
+local function discover(player: Player, itemId: string)
+	callIndex("Discover", player, itemId)
 end
 
 -- Vague 31 (L-112) : l'objet sorti d'un colis ouvert sur le rayon (payload NPCItem,
@@ -1403,6 +1409,13 @@ local function stowItem(player: Player, data: Data, payload: any)
 	end)
 	if not secured then
 		warn(`[UnboxService] ItemSecured vers {player.Name} : {securedErr}`)
+	end
+	-- Cantin 22/12 (Features.RarityDiscoverySpeed) : première rareté rapportée de cette zone, Speed versée dans la même exécution que
+	-- l'objet ; avant l'Index, qui sert de point de départ à un profil d'avant la règle. Seulement pour celui qui a pris l'objet sur
+	-- le rayon et l'a seul porté : un joueur avancé ne peut pas la donner à un débutant en l'aidant.
+	local storeZone = if payload.TakenBy == player.UserId then storeZoneOf(payload) else nil
+	if storeZone ~= nil then
+		callIndex("PayRarityFind", player, def.Id, storeZone)
 	end
 	discover(player, def.Id)
 	refreshInventory(player)
