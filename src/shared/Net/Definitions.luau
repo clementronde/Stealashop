@@ -1654,7 +1654,7 @@ do
 			for _, def in List do
 				for _, arg in def.Args do
 					if (arg.Name == "scaleZone" or (def.Name == "Disguise" and arg.Name == "zone")) and arg.Max == 6 then
-						arg.Max = 7
+						arg.Max = #odds
 					end
 				end
 			end
