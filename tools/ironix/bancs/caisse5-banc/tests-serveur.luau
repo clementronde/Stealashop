@@ -1,9 +1,16 @@
 --!nocheck
 -- Banc caisse5, partie serveur (L-985, Cantin 22/12 ; Features.ExclusiveCrateFive). Vrais MonetizationService, DataService,
 -- InventoryService, ChanceDetails, Config sur le harnais de robuxcrate-banc. C5_PASS :
---   cinq      interrupteur allumé : 5 objets ; coupee : la caisse d'avant ; devseul : …Dev seul, jeu vu comme la PROD = coupée.
+--   cinq      interrupteur allumé : 5 objets ; coupee : la caisse d'avant ; devseul : …Dev seul, jeu vu comme la PROD = coupée ;
+--   devjeu    …Dev seul dans le vrai jeu DEV (GameId et Ids de produits du DEV) : 5 objets.
 -- Attentes écrites à la main d'après la décision de Cantin et l'étude 2026-12-22_reponses-clement-985-992, jamais relues de Config.
-local FIVE = C5_PASS == "cinq"
+local DEV_GAME = C5_PASS == "devjeu"
+local FIVE = C5_PASS == "cinq" or DEV_GAME
+local CRATE1, CRATE3, CRATE10 = 8301, 8302, 8303
+if DEV_GAME then
+	CRATE1, CRATE3, CRATE10 = 3744400457, 3744400478, 3744400495 -- Config/ProductIds.Dev, produits créés le 13/12
+end
+moduleScript(SERVICES, "PawnShopService", "server/Services/PawnShopService.luau")
 do -- Prize/Weigh branché avant le premier don, comme en jeu (repris de l894)
 	local prize = SERVICES:FindFirstChild("Prize") or folder(SERVICES, "Prize")
 	if prize:FindFirstChild("Weigh") == nil then
@@ -81,7 +88,7 @@ local function near(value, want, part)
 end
 
 section(`A contenu ({C5_PASS})`)
-check(sharedModule("Config/ProductIds").IsDev == false, "jeu vu comme la PROD (IsDev faux)")
+check(sharedModule("Config/ProductIds", "server").IsDev == DEV_GAME, `IsDev = {tostring(DEV_GAME)}`)
 check(#Crate.Items == #WANT and #Crate.Odds == #WANT, `{#WANT} objets et {#WANT} chances, même longueur (lu : {#Crate.Items}, {#Crate.Odds})`)
 local total = 0
 for index, want in WANT do
@@ -152,7 +159,7 @@ end
 section(`E vrais achats : tirage = chances montrées, cote gardée, aucune fusée à 5 objets ({C5_PASS})`)
 local function buy(player, tag, packs, want)
 	for index = 1, packs do
-		if decision(receipt(player, 8303, `{tag}-{index}`)) ~= "PurchaseGranted" then
+		if decision(receipt(player, CRATE10, `{tag}-{index}`)) ~= "PurchaseGranted" then
 			check(false, `reçu {tag}-{index} accordé`)
 		end
 	end
@@ -190,7 +197,7 @@ advance(2)
 local plans, wrong = 0, 0
 for index = 1, 12 do
 	local mark = #REMOTE_LOG
-	decision(receipt(gus, 8301, `G-{index}`))
+	decision(receipt(gus, CRATE1, `G-{index}`))
 	advance(0.5)
 	for i = mark + 1, #REMOTE_LOG do
 		local e = REMOTE_LOG[i]
@@ -215,16 +222,16 @@ old.Items["uid-gramo"] = { Id = GRAMO, Source = "NPC", At = 901, Weight = 31, Od
 old.Purchases = old.Purchases or {}
 old.Purchases["OLD-1"] = 902
 old.Purchases["OLD-3"] = 903
-old.PendingGrants = { ["OLD-3"] = { ProductId = 8302, Key = "Crate", At = 903, Tries = 1 } }
+old.PendingGrants = { ["OLD-3"] = { ProductId = CRATE3, Key = "Crate", At = 903, Tries = 1 } }
 local bea = join("Bea", old, 88)
 local before = exclusives(dataOf(bea).Items)
 check(before["uid-fusee"] ~= nil and before["uid-gramo"] ~= nil, "au chargement : fusée et gramophone gardés")
 advance(Mon.Receipts.PendingFirstDelay + 3)
 check(owned(bea) == 5, `dette ×3 : 3 objets donnés en plus des 2 gardés ({owned(bea)})`)
 check(dataOf(bea).PendingGrants == nil or dataOf(bea).PendingGrants["OLD-3"] == nil, "dette retirée")
-check(decision(receipt(bea, 8303, "OLD-10")) == "PurchaseGranted" and owned(bea) == 15, `reçu ×10 arrivé après la bascule : 10 objets ({owned(bea)})`)
+check(decision(receipt(bea, CRATE10, "OLD-10")) == "PurchaseGranted" and owned(bea) == 15, `reçu ×10 arrivé après la bascule : 10 objets ({owned(bea)})`)
 for _, id in { "OLD-1", "OLD-3", "OLD-10" } do
-	check(decision(receipt(bea, if id == "OLD-1" then 8301 elseif id == "OLD-3" then 8302 else 8303, id)) == "PurchaseGranted" and owned(bea) == 15, `reçu {id} rappelé : rien de plus ({owned(bea)})`)
+	check(decision(receipt(bea, if id == "OLD-1" then CRATE1 elseif id == "OLD-3" then CRATE3 else CRATE10, id)) == "PurchaseGranted" and owned(bea) == 15, `reçu {id} rappelé : rien de plus ({owned(bea)})`)
 end
 local newRockets, outside = 0, 0
 for uid, entry in (exclusives(dataOf(bea).Items)) do
@@ -243,5 +250,63 @@ local r, g = kept["uid-fusee"], kept["uid-gramo"]
 check(owned(bea2) == 15, `retour : les 15 objets relus du profil ({owned(bea2)})`)
 check(r ~= nil and r.Id == ROCKET and r.Weight == 52 and r.Odds == 4, "fusée possédée : même objet, même poids, même cote 1 IN 4")
 check(g ~= nil and g.Id == GRAMO and g.Weight == 31 and g.Odds == 3, "gramophone possédé : même objet, même poids, même cote 1 IN 3")
+
+section(`H fusée possédée : posée, encaissée, vendue ({C5_PASS})`)
+-- 10 kg, sans mutation ni bonus : 12,35 Md $/s ; le receleur donne 120 × ce revenu, soit 1 482 Md $.
+local RATE, SALE = 12.35e9, 1.482e12
+local PawnShop = serverModule("PawnShopService")
+local owner = newProfile8()
+owner.Items["fusee-1"] = { Id = ROCKET, Source = "NPC", At = 900, Weight = 10, Odds = 4 }
+owner.Items["fusee-2"] = { Id = ROCKET, Source = "NPC", At = 901, Weight = 10, Odds = 4 }
+local hal = join("Hal", owner, 89)
+advance(2)
+fireAs(hal, "PlaceItemAuto", "fusee-1")
+advance(1)
+local posed = nil
+for slot, uid in dataOf(hal).Display do
+	posed = if uid == "fusee-1" then slot else posed
+end
+check(posed ~= nil, `fusée posée sur un présentoir ({tostring(posed)})`)
+local seenOnStand = false
+for _, item in DisplayService.GetExposed(hal) do
+	seenOnStand = seenOnStand or item.Uid == "fusee-1"
+end
+check(seenOnStand and near(DisplayService.GetIncome(hal), RATE, 0.01), `exposée : la boutique gagne environ 12,35 Md $/s ({DisplayService.GetIncome(hal)})`)
+DisplayService.CashOut(hal)
+advance(10)
+local cash = dataOf(hal).Cash
+local paid = DisplayService.CashOut(hal)
+check(near(paid, 10 * RATE, 0.03) and dataOf(hal).Cash - cash == paid, `encaissement après 10 s : environ 123,5 Md $ versés ({paid})`)
+cash = dataOf(hal).Cash
+local sold = PawnShop.SellOne(hal, "fusee-1")
+check(near(sold, SALE, 0.01) and dataOf(hal).Cash - cash == sold, `fusée exposée vendue environ 1 482 Md $ ({tostring(sold)})`)
+check(dataOf(hal).Items["fusee-1"] == nil and DisplayService.GetIncome(hal) == 0, "vendue : hors du profil et du présentoir, plus de revenu")
+cash = dataOf(hal).Cash
+check(PawnShop.SellOne(hal, "fusee-1") == nil and dataOf(hal).Cash == cash, "seconde vente refusée, rien versé")
+check(near(PawnShop.SellOne(hal, "fusee-2"), SALE, 0.01) and owned(hal) == 0, "fusée de l'inventaire vendue au même prix")
+
+section(`I réglé par le fichier seulement : clé Configs refusée ({C5_PASS})`)
+do
+	local warns, prints = {}, {}
+	local keys = { Feature_ExclusiveCrateFive = true, Feature_ExclusiveCrateFiveDev = true, Feature_RobuxCrate = false }
+	local live = sharedModule("LiveFeatures").new({ ExclusiveCrateFive = false, ExclusiveCrateFiveDev = false, RobuxCrate = true }, {
+		side = "server",
+		settings = sharedModule("Config/LiveFeatures"),
+		module = nil,
+		configService = { GetConfigAsync = function()
+			return { GetValue = function(_, key) return keys[key] end, UpdateAvailable = { Connect = function() end } }
+		end },
+		isDev = function() return true end,
+		clock = function() return 0 end,
+		wait = function() end,
+		spawn = function(fn) fn() end,
+		delay = function() end,
+		print = function(text) table.insert(prints, text) end,
+		warn = function(text) table.insert(warns, text) end,
+	})
+	check(live.Get("ExclusiveCrateFive") == false and live.Get("ExclusiveCrateFiveDev") == false and live.On("ExclusiveCrateFive") == false, "Feature_ExclusiveCrateFive et …Dev : sans effet, le fichier vaut")
+	check(#warns == 2 and string.find(table.concat(warns, " "), "Feature_ExclusiveCrateFive ignorée", 1, true) ~= nil, `une ligne par clé refusée ({#warns})`)
+	check(live.Get("RobuxCrate") == false and live.Source("RobuxCrate") == "Config", "retour arrière : Feature_RobuxCrate = false reste prise")
+end
 
 summary(`caisse5 serveur {C5_PASS}`)
