@@ -89,6 +89,18 @@ else
 	check(logCount(SHOP_WARN, "WARN") == 1 and logCount(HUB_WARN, "WARN") == 1, `un seul avertissement par écran ({logCount(SHOP_WARN)}, {logCount(HUB_WARN)})`)
 	check(logHas(`{C5_CELLS} case(s) Odd_<n>`, "WARN") and logHas(`{#NAMES} objets`, "WARN"), `il dit {C5_CELLS} cases pour {#NAMES} objets`)
 	check(logCount("[ExclusiveShowcase]", "WARN") == 1, `aucune autre ligne de la caisse du hub ({logCount("[ExclusiveShowcase]", "WARN")})`)
+	-- Écran arrivé en retard au client : un compte faux n'est jamais gardé, la caisse revient seule.
+	for _, root in { shop, SC.template.Root.Odds } do
+		if #NAMES > C5_CELLS then
+			local late = root:FindFirstChild(`Odd_{C5_CELLS}`):Clone()
+			late.Name = `Odd_{#NAMES}`
+			late.Parent = root
+		else
+			root:FindFirstChild(`Odd_{C5_CELLS}`):Destroy()
+		end
+	end
+	advance(3)
+	check(shop.Visible == true and showcaseBillboard() ~= nil, `une case par objet arrivée après coup : la caisse revient à la vente (boutique {tostring(shop.Visible)}, hub {tostring(showcaseBillboard() ~= nil)})`)
 end
 
 section("règle de compte des cases (Find.numbered)")

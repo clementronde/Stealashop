@@ -102,12 +102,14 @@ end
 -- MonetizationService = « allowed » ; relu à chaque pas de la caisse, Hub.Tick).
 -- L-985 (22/12) : et seulement si le billboard de Clément a exactement une case Odd_<n> par objet de la caisse (même règle
 -- que la boutique) : un objet tirable pas affiché, ou une case en trop, fausserait l'information d'achat.
-local cellsFit = false -- vu bon une fois ; tant que non, recompté (gabarit pas encore arrivé)
+local cellsFit = false -- vu bon une fois ; tant que non, recompté chaque seconde (gabarit pas encore arrivé)
+local cellsAt = 0 -- os.clock() du prochain compte
 local function shown(): boolean
 	if not (CRATE.Live == true and #CRATE.Odds > 0 and policy == "allowed" and localPlayer:GetAttribute("PaidRandomItems") == "allowed") then
 		return false
 	end
-	if not cellsFit then
+	if not cellsFit and os.clock() >= cellsAt then
+		cellsAt = os.clock() + 1
 		local assets = ReplicatedStorage:FindFirstChild(ASSETS)
 		local template = if assets then Find.path(assets, SHOWCASE.Billboard) else nil
 		local fits, count = false, 0

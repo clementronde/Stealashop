@@ -5156,7 +5156,8 @@ local Features = {
 	-- des cases 3 à 5 ne seraient pas celles des objets : tant que l'écran n'a pas une case par objet, la caisse n'est pas vendue.
 	-- PAR CE FICHIER SEULEMENT, jamais par la clé Configs Feature_ExclusiveCrateFive (refusée : Config/LiveFeatures.FileOnly) :
 	-- elle changerait la caisse sans l'écran. Retour arrière sans republier : Feature_RobuxCrate = false (caisse retirée au
-	-- prochain serveur ; dans le jeu DEV, Feature_RobuxCrateDev = false aussi).
+	-- prochain serveur ; dans le jeu DEV, Feature_RobuxCrateDev = false aussi) ; à garder court : une caisse déjà payée n'est livrée
+	-- qu'une fois la caisse rallumée. Le jour de l'allumage, fermer les anciens serveurs (ils tirent encore 6 objets).
 	-- false = la caisse à 6 objets, exactement.
 	ExclusiveCrateFive = false,
 	ExclusiveCrateFiveDev = false,
