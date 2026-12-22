@@ -1820,6 +1820,7 @@ local function deposit(theft: Theft, root: BasePart)
 		Mutation = mutation,
 		Weight = if entry then entry.Weight else nil, -- vague 62 (a203) : le poids suit l'objet, comme sa mutation
 		Odds = if entry then entry.Odds else nil, -- Cantin 21/12 (Shared/KeptOdds) : le « 1 IN N » de son ouverture aussi
+		Coveted = if entry then entry.Coveted else nil, -- L-1007 : vols comptés de l'objet, compteur tenu par CovetedService
 		AntiTheft = if theft.Floor then true else nil,
 	}
 	local afterSteal = PvPService.AfterSteal

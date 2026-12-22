@@ -5363,6 +5363,11 @@ local Features = {
 	GuardFarSweepDev = true,
 	GuardGaitThrift = true,
 	GuardGaitThriftDev = true,
+	-- L-1007 (Clément 22/12, accord de Cantin) : objet convoité : chaque objet compte les vols réussis entre joueurs, un par voleur
+	-- et par jour (CovetedService, Config/Coveted) ; nombre et palier (3, 5, 10) en attributs du modèle, effet FX_Coveted_<n> de Clément
+	-- (CovetedFxController). Sauvegardes : DEV seul jusqu'au test joué. Lu à chaque vol. false = comme avant, champs existants gardés.
+	CovetedItems = false,
+	CovetedItemsDev = true,
 }
 
 export type Features = typeof(Features)
