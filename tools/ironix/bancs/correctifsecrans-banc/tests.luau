@@ -16,6 +16,7 @@ local function controller(name)
 end
 local HudMask = requireModule(ui.HudMask, "client")
 local OfferGate = requireModule(ui.OfferGate, "client")
+local Motion = requireModule(ui.Motion, "client")
 local AutoOffer = requireModule(ReplicatedStorage.Shared.AutoOffer, "client")
 
 local function screen(name)
@@ -110,6 +111,18 @@ check(helpGui.Enabled == true, "H13 rendue à la fin du masque")
 step(10.5)
 check(helpGui.Enabled == false, "H14 éteinte à l'heure")
 
+-- f) PanelFocus coupé (Motion ne prévient alors pas HudMask) : même résultat
+Workspace:SetAttribute("PanelFocusTest", false)
+HelpInvite.Show("Strength")
+step(1)
+maskOn()
+step(12)
+maskOff()
+step(0.1)
+fixedIs(helpGui.Enabled, false, "H15 sans PanelFocus : la carte ne revient pas non plus")
+HudMask.SetShown(helpGui, false)
+Workspace:SetAttribute("PanelFocusTest", nil)
+
 ---------------------------------------------------------------- 2. File des offres : HideWhenClosed
 print("-- OfferGate.HideWhenClosed")
 step(100)
@@ -193,6 +206,21 @@ step(1)
 maskOff()
 step(1)
 fixedIs(packGui.Enabled, false, "S8 masque pendant la fermeture animée : l'offre ne revient pas")
+packGui.Enabled = false
+-- Le joueur ouvre une autre fenêtre du même groupe : Motion la ferme, puis le masque de la fenêtre la prend en pleine sortie.
+packGui:SetAttribute("ScreenGroup", "Menu")
+local other = screen("UI_Index")
+other:SetAttribute("ScreenGroup", "Menu")
+openPack(600)
+Motion.Open(other)
+step(0.02)
+check(packGui.Enabled == true, "S9 autre fenêtre ouverte : l'offre est en pleine sortie")
+maskOn()
+step(2)
+other.Enabled = false
+maskOff()
+step(1)
+fixedIs(packGui.Enabled, false, "S10 autre fenêtre fermée : l'offre ne revient pas")
 packGui.Enabled = false
 P1:SetAttribute("StarterPackEndsAt", nil)
 

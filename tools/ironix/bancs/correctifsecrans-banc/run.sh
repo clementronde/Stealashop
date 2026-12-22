@@ -29,10 +29,10 @@ X="$NOTES/a186-banc"
 Y="$NOTES/a189-banc"
 C=client/Controllers
 FILES="shared $C/UI $C/HelpInviteController.luau $C/FeedbackController.luau $C/StarterPackOfferController.luau $C/PollController.luau $C/TutorialController.luau server/Services/DataService.luau server/Services/ToolService.luau server/Services/ShopService.luau $C/WeaponShopController.luau $C/UpgradeController.luau"
-MUTANTS="aide aidefin sendmort dejarouvert feedbackferme packboucle packferme packfin pollferme pollfini file focus"
+MUTANTS="aide aidefin sendmort dejarouvert feedbackferme packboucle packferme packfin packgroupe pollferme pollfini file focus"
 if [ "${CE_MUTANTS:-}" = "1" ]; then
 	bad=0
-	for m in $MUTANTS; do
+	for m in ${CE_LISTE:-$MUTANTS}; do
 		r=$(CE_MUTANTS= CE_MUTANT=$m bash "$0" "$ROOT" 2>&1)
 		n=$(printf '%s\n' "$r" | tail -1 | sed -nE 's/.*, ([0-9]+) échec.*/\1/p')
 		first=$(printf '%s\n' "$r" | grep -m1 "ÉCHEC" | cut -c1-170)
@@ -52,6 +52,7 @@ mutate() { # mutate <racine src> : retire un correctif
 		packboucle) F=$C/StarterPackOfferController.luau; E='s/while isShown\(gui\) and/while gui.Enabled and/' ;;
 		packferme) F=$C/StarterPackOfferController.luau; E='s/and isShown\(screen\) then/and screen.Enabled then/' ;;
 		packfin) F=$C/StarterPackOfferController.luau; E='s/^(\t+)api\.SetShown\(gui, false\) -- fin$/$1local _ = api/m' ;;
+		packgroupe) F=$C/StarterPackOfferController.luau; E='s/if api and motion ~= false and motion\.GetState/if false and motion.GetState/' ;;
 		pollferme) F=$C/PollController.luau; E='s/if gui and isShown\(gui\) then/if gui and gui.Enabled then/' ;;
 		pollfini) F=$C/PollController.luau; E='s/api\.SetShown\(gui, on\)/gui.Enabled = on/' ;;
 		file) F=$C/UI/OfferGate.luau; E='s/while OfferGate\.Mine\(key\) and gui\.Parent ~= nil and isShown\(gui\) do/while OfferGate.Mine(key) and gui.Parent ~= nil and gui.Enabled do/' ;;

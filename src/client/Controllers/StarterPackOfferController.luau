@@ -214,6 +214,12 @@ local function openScreen(gui: ScreenGui)
 	local timer = if card then card:FindFirstChild("Timer", true) else nil
 	task.spawn(function()
 		while isShown(gui) and gui.Parent ~= nil do
+			-- Fermée par une autre fenêtre (Motion.Open) dont le masque l'a prise en pleine sortie : elle ne revient pas.
+			local api = maskApi()
+			if api and motion ~= false and motion.GetState(gui) == "Closed" then
+				api.SetShown(gui, false)
+				return
+			end
 			local ends = endsAt()
 			if ends == nil then
 				close(gui) -- achetée ou heure écoulée
