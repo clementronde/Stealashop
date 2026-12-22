@@ -126,6 +126,8 @@ local Attributes = {
 		{ Name = "Q", On = "tuile de UI_SkillTree (avec R : coordonnées hexagonales)", By = "SkillTreeController" },
 		{ Name = "RarityColor", On = "palier Assets/UI/ShopCardBg/<Rareté> (avec BorderColor, IconScale…)", By = "Shared/ShopCardTier" },
 		-- Posé par le code, lu par le client
+		{ Name = "BaseShieldUntil", On = "parcelle PlayerPlot sous bouclier de base (et Player de son propriétaire) : heure serveur de fin (Workspace:GetServerTimeNow()) ; absent = pas de bouclier (L-981)", By = "BaseShieldService, PvPService, PvPController, RefusedHit, dôme de Clément" },
+		{ Name = "BaseShieldTier", On = "parcelle PlayerPlot sous bouclier de base : 1 (1 h, essai offert), 2 (24 h) ou 3 (72 h), couleur du dôme ; absent = pas de bouclier (L-981)", By = "BaseShieldService, dôme de Clément" },
 		{ Name = "HazardArmedAt", On = "Player dans un magasin piégé : heure serveur où ses pièges comptent, −1 au repos", By = "StoreHazardService, StoreHazardController" },
 		{ Name = "HazardSeenAt", On = "Player : heure serveur où une caméra a commencé à le voir", By = "StoreHazardService, StoreHazardController" },
 		{ Name = "HazardHitAt", On = "pièce d'un dossier Hazards : heure serveur du dernier déclenchement", By = "StoreHazardService, StoreHazardController" },
