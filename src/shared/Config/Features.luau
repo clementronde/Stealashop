@@ -5193,6 +5193,11 @@ local Features = {
 	-- fenêtre d'invitation de Roblox (HubController.inviteBlocked, lu à chaque entrée). false = comme avant.
 	HubInviteGuard = true,
 	HubInviteGuardDev = true,
+	-- Audit argent A5 (22/12) : ×2 des gains hors ligne, fenêtre d'achat ouverte plus de 60 s : CLAIM attend la fin de l'achat
+	-- puis le reçu, 180 s au plus (OfflineController, lu à chaque clic). Achat Robux : DEV seul jusqu'à l'essai de Cantin (C2).
+	-- false = comme avant.
+	OfflineDoubleFix = false,
+	OfflineDoubleFixDev = true,
 }
 
 export type Features = typeof(Features)

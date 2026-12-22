@@ -390,6 +390,78 @@ do
 	check(on == (if EXPECT_ON then guarded else before), `invitation : ({on})`)
 end
 
+---------------------------------------------------------------- 3 ter. OfflineController : ×2 acheté après 60 s (audit A5)
+local OFFLINECFG = load(OFFLINECONFIG, "Offline", { script = { Parent = { DeepFreeze = function(t) return t end } }, require = function(m) return m end })
+-- steps : { { seconde après le clic sur ×2, "claim" | "double" | "achete" | "annule" | "autre" | "tiers" | "recu" }, … } -> secondes où
+-- ClaimOffline part, fenêtres d'achat ouvertes, écran encore ouvert à la fin.
+local function offlineRun(features, steps)
+	local now, beat, sent, prompts = 1000, nil, {}, 0
+	local player = new("Player", "Moi", nil, { UserId = 7, Character = {} }, { [OFFLINECFG.PendingAttribute] = 500 })
+	local playerGui = new("PlayerGui", "PlayerGui", player)
+	local gui = new("ScreenGui", "UI_Offline", playerGui, { Enabled = false })
+	gui.GetPropertyChangedSignal = nil
+	M.GetPropertyChangedSignal = function() return signal() end
+	new("TextLabel", "Amount", gui, { Text = "" })
+	local claim, double = new("TextButton", "ClaimButton", gui), new("TextButton", "DoubleButton", gui)
+	local finished = signal()
+	local motion = {
+		Open = function(g) g.Enabled = true end, Close = function(g) g.Enabled = false end, SetCloser = function() end, PlaySound = function() end,
+		ProtoFidelity = function() return false end, GetState = function() return "Closed" end, Activated = function(b) return b.Activated end,
+	}
+	local shared = folderOf({
+		PerfLite = perfLite(features), Format = { money = tostring },
+		Contract = { folder = { Find = { path = function(root, path) return root:FindFirstChild(path, true) end } } },
+		Config = { folder = { Offline = OFFLINECFG, UiMotion = { ProtoFidelity = { Offline = {} } }, Monetization = { OfflineDoubleOffer = function() return { Id = 9801, Price = 49 } end } } },
+		Net = { folder = { Net = { Client = { ClaimOffline = { Fire = function() table.insert(sent, now - 1010) end } } } } },
+	})
+	local services = {
+		Players = { LocalPlayer = player }, ReplicatedStorage = { WaitForChild = function() return shared end },
+		RunService = { IsStudio = function() return false end, Heartbeat = { Connect = function(_, fn) beat = fn end } },
+		MarketplaceService = { PromptProductPurchaseFinished = finished, PromptProductPurchase = function(_, _, id) assert(id == 9801) prompts += 1 end },
+	}
+	load(OFFLINE, "OfflineController", {
+		game = { GetService = function(_, n) return services[n] end }, require = requireFake, workspace = {}, warn = function() end,
+		script = { Parent = { FindFirstChild = function() return nil end, WaitForChild = function() return { WaitForChild = function() return moduleOf("Motion", motion) end } end } },
+		os = { clock = function() return now end }, task = { defer = function(fn) fn() end },
+	}).Start()
+	local actions = {
+		claim = function() claim.Activated:Fire() end, double = function() double.Activated:Fire() end,
+		achete = function() finished:Fire(7, 9801, true) end, annule = function() finished:Fire(7, 9801, false) end,
+		autre = function() finished:Fire(7, 1234, true) end, tiers = function() finished:Fire(8, 9801, true) end,
+		recu = function() player:SetAttribute(OFFLINECFG.PendingAttribute, 0) end,
+	}
+	local k = 1
+	for i = 1, 900 do -- 450 s ; le clic sur ×2 est à 1010
+		now = 1000 + i / 2
+		if now == 1010 then actions.double() end
+		while steps[k] and now - 1010 >= steps[k][1] do actions[steps[k][2]]() k += 1 end
+		beat(0.5)
+	end
+	M.GetPropertyChangedSignal = nil
+	return `claims [{table.concat(sent, " ")}], fenêtres {prompts}, écran {if gui.Enabled then "ouvert" else "fermé"}`
+end
+do
+	-- { cas, gestes, attendu coupé (comme avant), attendu allumé }
+	local cases = {
+		{ "acheté à 70 s, CLAIM à 71 s, reçu à 75 s", { { 70, "achete" }, { 71, "claim" }, { 75, "recu" } }, "claims [71], fenêtres 1, écran fermé", "claims [], fenêtres 1, écran fermé" },
+		{ "fenêtre ouverte, CLAIM à 65 s, acheté à 70 s", { { 65, "claim" }, { 70, "achete" }, { 75, "recu" } }, "claims [65], fenêtres 1, écran fermé", "claims [], fenêtres 1, écran fermé" },
+		{ "annulé à 5 s, CLAIM à 6 s", { { 5, "annule" }, { 6, "claim" }, { 7, "recu" } }, "claims [6], fenêtres 1, écran fermé", "claims [6], fenêtres 1, écran fermé" },
+		{ "annulé à 70 s, CLAIM à 71 s", { { 70, "annule" }, { 71, "claim" }, { 72, "recu" } }, "claims [71], fenêtres 1, écran fermé", "claims [71], fenêtres 1, écran fermé" },
+		{ "annulé à 70 s, nouvel essai à 71 s, acheté", { { 70, "annule" }, { 71, "double" }, { 80, "achete" }, { 81, "claim" }, { 82, "recu" } }, "claims [], fenêtres 2, écran fermé", "claims [], fenêtres 2, écran fermé" },
+		{ "acheté à 70 s, reçu jamais venu, CLAIM à 84 et 86 s", { { 70, "achete" }, { 84, "claim" }, { 86, "claim" }, { 87, "recu" } }, "claims [84], fenêtres 1, écran fermé", "claims [86], fenêtres 1, écran fermé" },
+		{ "fin jamais signalée, CLAIM à 179 et 181 s", { { 179, "claim" }, { 181, "claim" }, { 182, "recu" } }, "claims [179], fenêtres 1, écran fermé", "claims [181], fenêtres 1, écran fermé" },
+		{ "acheté à 200 s, CLAIM à 201 s", { { 200, "achete" }, { 201, "claim" }, { 205, "recu" } }, "claims [201], fenêtres 1, écran fermé", "claims [], fenêtres 1, écran fermé" },
+		{ "autre produit et autre joueur à 190 s, CLAIM à 191 s", { { 190, "autre" }, { 190, "tiers" }, { 191, "claim" }, { 192, "recu" } }, "claims [191], fenêtres 1, écran fermé", "claims [191], fenêtres 1, écran fermé" },
+		{ "acheté à 20 s, CLAIM à 21 s, reçu à 23 s", { { 20, "achete" }, { 21, "claim" }, { 23, "recu" } }, "claims [], fenêtres 1, écran fermé", "claims [], fenêtres 1, écran fermé" },
+	}
+	for _, case in cases do
+		local off, on = offlineRun(OFF, case[2]), offlineRun(FEATURES, case[2])
+		check(off == case[3], `×2 coupé, {case[1]} : {off}, attendu {case[3]}`)
+		local wanted = if EXPECT_ON then case[4] else case[3]
+		check(on == wanted, `×2, {case[1]} : {on}, attendu {wanted}`)
+	end
+end
+
 ---------------------------------------------------------------- 4. QueryDescendants absent ou en erreur : parcours d'avant
 do
 	local query = M.QueryDescendants
