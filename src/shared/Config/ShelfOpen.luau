@@ -197,6 +197,11 @@ local ShelfOpen = {
 			{ 100_000_000, 10_000_000_000 },
 			{ 10_000_000_000, 1_000_000_000_000 },
 			{ 1_000_000_000_000, 100_000_000_000_000 },
+			{ 1e14, 1e16 }, -- zones 8 à 12 : la même règle, ×100
+			{ 1e16, 1e18 },
+			{ 1e18, 1e20 },
+			{ 1e20, 1e22 },
+			{ 1e22, 1e24 },
 		} :: { { number } },
 		-- Cote « 1 IN N » affichée : bas × (haut / bas)^(ln N / ln OddsRef).
 		OddsBounds = {
@@ -207,6 +212,11 @@ local ShelfOpen = {
 			{ 50_000_000, 5_000_000_000 },
 			{ 5_000_000_000, 500_000_000_000 },
 			{ 500_000_000_000, 50_000_000_000_000 },
+			{ 5e13, 5e15 },
+			{ 5e15, 5e17 },
+			{ 5e17, 5e19 },
+			{ 5e19, 5e21 },
+			{ 5e21, 5e23 },
 		} :: { { number } },
 		LuckRef = 40, -- la plus forte luck montrée sans achat (×10 tiré × 4 avec les gains des coups) : le haut de la zone
 		OddsRef = 1e9, -- cote réelle qui touche le haut de la zone ; fixe : changer le catalogue ne décale pas l'échelle

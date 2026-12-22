@@ -223,8 +223,8 @@ local Rewards = {
 		-- 60 min : un colis de la zone de référence + 1 (au plus la dernière zone de Config/Zones), tiré seulement parmi
 		-- les 3 meilleures raretés de cette zone, sans Secret, à 60 / 30 / 10 % de la plus basse à la plus haute (zone 6 :
 		-- Épique 60, Légendaire 30, Mythique 10). Validé par Cantin (22/11) : une zone à 2 raretés garde le rapport 60/30 (zone 2 :
-		-- Commun 67, Peu commun 33).
-		NextZone = { ZoneStep = 1, TopCount = 3, TopWeights = { 60, 30, 10 }, Exclude = { "Secret" } },
+		-- Commun 67, Peu commun 33). Divin exclu comme le Secret (22/12) : le gros lot de la zone 12 sortirait à 10 %.
+		NextZone = { ZoneStep = 1, TopCount = 3, TopWeights = { 60, 30, 10 }, Exclude = { "Secret", "Divine" } },
 		-- L-738 (Clément, 10/12, Features.DailyJ2J7) : J2, « une boîte de zone 3 » : un colis de la zone 3, quelle que soit la
 		-- zone de référence du joueur, aux chances des rayons de la zone 3 (Rarities.ZoneOdds[3]), comme la règle Zone.
 		Zone3 = { ZoneStep = 0, Zone = 3 },

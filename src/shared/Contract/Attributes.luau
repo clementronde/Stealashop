@@ -5,8 +5,8 @@ local Attributes = {
 	-- Numéro de zone d'un magasin PNJ ou d'une arche : entier de 1 à 6 ; 7 depuis L-771 (12/12 : zone 7 « Japan »,
 	-- Features.Zone7). Le contrat accepte 7 tout de suite, pour que Clément pose la zone 7 avant qu'on l'allume : tant que
 	-- l'interrupteur est éteint, le code ignore ce qui porte Zone = 7 (Config/Zones[7] absent) et le ContractChecker ne le
-	-- compte pas.
-	Zone = { Name = "Zone", Min = 1, Max = 7 },
+	-- compte pas. Pareil pour les zones 8 à 12 (22/12, Features.Zone8 à Zone12).
+	Zone = { Name = "Zone", Min = 1, Max = 12 },
 	-- Vague 76 (Cantin et Clément, 19/11) : plus d'attribut Tier (Standard, Premium, Luxe) au contrat : les colis des
 	-- rayons n'ont plus de type, seulement une rareté (attribut BoxRarity, posé par le code).
 	-- Identifiant de catalogue d'un objet exposé ITM_* (texte non vide) : le nom du modèle sans

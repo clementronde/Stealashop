@@ -46,6 +46,12 @@ BoxModel.ByZone = {
 	[6] = { "Rare", "Epic", "Legendary", "Mythic" },
 	-- L-771 (12/12) : zone 7 « Japan », lue seulement si elle est allumée (Features.Zone7 : Config/Rarities.ZoneOdds[7]).
 	[7] = { "Epic", "Legendary", "Mythic" },
+	-- Zones 8 à 12 (22/12) : pareil, lues seulement ouvertes.
+	[8] = { "Epic", "Legendary", "Mythic" },
+	[9] = { "Epic", "Legendary", "Mythic" },
+	[10] = { "Epic", "Legendary", "Mythic" },
+	[11] = { "Epic", "Legendary", "Mythic" },
+	[12] = { "Epic", "Legendary", "Mythic" },
 } :: { [number]: { string } }
 
 -- L-771 : zones allumées (Config/Rarities.ZoneOdds ; 6 sans la zone 7). Module absent ou illisible (bancs) : les 6 d'avant.
