@@ -402,6 +402,10 @@ export type Data = {
 	-- (Features.HeistZoneReference, UnboxService) ; 0 = aucun braquage ; ne monte qu'à un record, jamais touché par un cadeau.
 	-- Posé une seule fois au chargement, interrupteur allumé (RewardService.initHeistZone, transition validée par Cantin le
 	-- 02/12 : objets AntiTheft, sinon ZonesReached, sinon 0) ; absent (interrupteur jamais allumé) : rien n'est noté.
+	-- Cantin 22/12 (L-995 point 4, Features.RarityDiscoverySpeed, IndexService) : [« zone:rareté »] = true pour chaque première
+	-- rareté rapportée d'une zone, prime de Speed versée une fois à vie (renaissance comprise). Champ facultatif, sans changement
+	-- de version, absent du gabarit : absent = lu une seule fois depuis l'Index, sans rien verser. Interrupteur coupé : ni lu ni écrit.
+	RarityFinds: { [string]: boolean }?,
 	-- Cantin 12/12 (Features.FirstHeistEvent, RewardService) : suivi des premiers braquages par zone (événement FirstHeistZone).
 	-- Champ facultatif, sans changement de version, absent du gabarit ; créé au 1er chargement avec l'interrupteur, jamais
 	-- remis à zéro (la renaissance n'y touche pas). Zones : [numéro de zone en texte] = temps de jeu cumulé (s) au 1er braquage

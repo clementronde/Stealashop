@@ -45,6 +45,11 @@
 --   à chaque Discover (même d'un objet déjà découvert : une 2e copie peut porter un autre effet) et au chargement, les
 --   objets possédés (Items) sont relus. Attribut IndexMutations.Attribute (« IndexMutations ») du Player, posé au
 --   chargement puis à chaque effet nouveau. Aucune récompense (V0), noté même à Features.Index = false.
+-- Première rareté rapportée d'une zone (Cantin 22/12, L-995 point 4 ; Features.RarityDiscoverySpeed / …Dev, lu à chaque fois) :
+--   PayRarityFind, appelé par UnboxService quand un objet volé dans un magasin de la map est rangé par son porteur, et par lui
+--   seul (cadeau, admin, vol entre joueurs, camion, fourgon, pluie, caisse Robux : ni prime, ni couple pris). Profil :
+--   RarityFinds[« zone:rareté »] = true, une fois à vie ; absent au chargement (ou au premier rangement après l'allumage) : rempli
+--   depuis l'Index, sans rien verser. Illisible : rien n'est versé. Coupé : ni lu ni écrit.
 -- Features.Index à false (MAJ 2 pas ouverte) : les découvertes sont notées et l'attribut posé quand
 -- même (rien n'est perdu à l'ouverture), mais ni récompense (réclamation refusée, rien donné au
 -- chargement), ni message.
@@ -53,6 +58,8 @@
 --   IndexService.Discover(player, itemId) -> boolean
 --       Note l'objet comme découvert ; true s'il ne l'était pas. false : déjà découvert, ItemId inconnu
 --       du catalogue ou profil pas chargé. Sans yield.
+--   IndexService.PayRarityFind(player, itemId, storeZone) -> number?
+--       Speed de base versée pour la première rareté de la zone, ou nil. À appeler avant Discover. Sans yield.
 --   IndexService.IsDiscovered(player, itemId) -> boolean
 --   IndexService.GetCompletedZones(player) -> { number }   zones complètes, dans l'ordre
 --   IndexService.GetClaimableZones(player) -> { number }   zones complètes dont la récompense attend
@@ -66,6 +73,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage.Shared
 local Features = require(Shared.Config.Features)
+local Format = require(Shared.Format)
 local Index = require(Shared.Config.Index)
 local Items = require(Shared.Config.Items)
 local IndexMutations = require(Shared.IndexMutations)
@@ -96,6 +104,7 @@ local MESSAGES = {
 }
 -- Catégorie de ce Notify : une bonne nouvelle, rien n'est refusé.
 local NOTIFY_KIND = "Info"
+local FIND_KIND = "Success" -- prime d'une première rareté : texte vert, comme « Item secured! »
 -- Résultat d'OnTheftEnded quand l'objet est déposé chez le voleur (PvPService.TheftResult).
 local STOLEN = "Stolen"
 
@@ -374,6 +383,55 @@ local function discover(player: Player, itemId: string, delay: number?): boolean
 end
 
 -- Chargement du profil : filet (objets possédés absents de l'Index), puis attribut et zones réclamées.
+-- Première rareté rapportée d'une zone : voir l'en-tête. Shared/LiveFeatures absent (faux arbre d'un banc) : coupé.
+local function rarityFindsOn(): boolean
+	local ok, on = pcall(function(): any
+		return (require(Shared.LiveFeatures) :: any).On("RarityDiscoverySpeed")
+	end)
+	return ok and on == true
+end
+
+-- Les couples du profil ; absents : remplis une fois depuis l'Index. nil : illisibles (rien n'est versé).
+local function findsOf(player: Player, data: Data): { [string]: boolean }?
+	local finds: any = (data :: any).RarityFinds
+	if finds == nil then
+		finds = Index.FindsFromIndex(indexOf(player, data))
+		;(data :: any).RarityFinds = finds
+	elseif type(finds) ~= "table" then
+		warn(`[IndexService] {player.Name} : RarityFinds illisible ({typeof(finds)}), rien n'est versé`)
+		return nil
+	end
+	return finds
+end
+
+local function payRarityFind(player: Player, itemId: string, storeZone: number): number?
+	local data = DataService.Get(player)
+	local item = Items.ById[itemId]
+	if data == nil or item == nil or not rarityFindsOn() then
+		return nil
+	end
+	local finds = findsOf(player, data)
+	local zone = Index.FindZone(item, storeZone)
+	local amount = Index.RarityFinds.Speed[zone]
+	local key = Index.FindKey(zone, item.Rarity)
+	if finds == nil or amount == nil or finds[key] ~= nil then
+		return nil
+	end
+	local StatsService = require(script.Parent.StatsService) :: any
+	-- Le couple est noté avant le versement : une erreur en route ne paie jamais deux fois. Refus net (nil) : rendu.
+	finds[key] = true
+	if StatsService.AddSpeed(player, amount) == nil then
+		finds[key] = nil
+		return nil
+	end
+	log(`{player.Name} : première rareté {item.Rarity} de la zone {zone}, +{amount} de Speed`)
+	-- La Speed montrée est celle du HUD (× trail), comme les packs et les récompenses.
+	local ok, trail = pcall(StatsService.GetTrailMultiplier, player)
+	local factor = if ok and type(trail) == "number" and trail > 0 and trail < math.huge then trail else 1
+	Net.Server.Notify:Fire(player, string.format(Index.RarityFinds.Message, Format.short(amount * factor)), FIND_KIND)
+	return amount
+end
+
 local function onProfileLoaded(player: Player)
 	local data = DataService.Get(player)
 	if data == nil then
@@ -388,6 +446,9 @@ local function onProfileLoaded(player: Player)
 			index[itemId] = obtainedAt(entry, now)
 			added += 1
 		end
+	end
+	if rarityFindsOn() then
+		findsOf(player, data) -- avant tout cadeau de la séance : il ne prendra pas la prime d'une rareté
 	end
 	publish(player, index)
 	noteMutations(player, data, true)
@@ -422,6 +483,10 @@ function IndexService.Discover(player: Player, itemId: string): boolean
 		return false
 	end
 	return discover(player, itemId, nil)
+end
+
+function IndexService.PayRarityFind(player: Player, itemId: string, storeZone: number): number?
+	return payRarityFind(player, itemId, storeZone)
 end
 
 function IndexService.IsDiscovered(player: Player, itemId: string): boolean
