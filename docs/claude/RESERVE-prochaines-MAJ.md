@@ -105,7 +105,6 @@
 | **ÉCRANS** | | | | |
 | **Alerte de la victime** (`UI_TheftAlert`) à refaire : entrée du voleur, puis prise d'un objet | rien | Cantin 21/12 : « lorsqu'on se fait braquer, qu'on rentre dans la vitrine et qu'une personne prend un objet, il faut changer l'UI parce que l'UI est dégueulasse » | Écran (Clément), puis `TheftAlertController` ; à lier à « WANTED » | — |
 | **Inventaire et barre du bas** plus simples | rien | Cantin 21/12 : pas assez intuitif | UI (Clément), code | — |
-| **Onglet « Mises à jour »**, anciennes comprises | rien | Cantin 21/12 | Écran (Clément), contenu (code) | — |
 | **Annonces admin et boosts de serveur** spectaculaires, qui restent visibles et donnent envie | rien | Cantin 21/12 : un x10, un x50 lock… | Clément | — |
 | **Mode lent** dans le HUD : marcher à la vitesse de la zone sûre, un second appui rend la vitesse | rien | Clément 13/12 : « à faire après cette mise à jour » | Bouton et icône (Clément) ; code, et la règle dans le couloir pendant une fuite | L-899 |
 | **Icônes des 9 badges** | rien | — | Clément, puis pose au Creator Hub | L-763 |
