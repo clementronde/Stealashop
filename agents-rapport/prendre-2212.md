@@ -6,7 +6,7 @@ Statut : Codé · Vérifié auto. Jamais vu en Play.
 ## À savoir d'abord
 - **La référence du trajet manque.** `tools/clement/gestes_scene_lab_2026-12-22.luau` (table `TRAJET`, fonction `objet`) n'est dans aucun commit ni dossier du PC. Le trajet vient du texte de la note et des mains lues à chaque image. Il n'a donc pas été comparé à celui que Clément a validé.
 - Ce qui l'appuie : dans l'animation publiée (lue dans la place DEV, lecture seule), le milieu des mains est à 0,84 stud au-dessus du centre de la tête au marqueur `Grab`, exactement la pose du serveur (0,59 + `HeadGap` 0,25). Le dessous de l'objet suit donc le milieu des mains.
-- **Un écart au « milieu des mains », à faire juger par Clément.** Centré entre les mains, un objet de plus de 0,2 stud de profondeur environ traverserait la tête vers 0,20 s. La note demande aussi qu'il ne la traverse pas : il est avancé du strict nécessaire (0,88 stud au plus pour un objet de 1,4 stud, 4 au plus en tout). Au-delà d'environ 7 studs de profondeur, l'objet traverse encore la tête.
+- **Un écart au « milieu des mains », à faire juger par Clément.** Centré entre les mains, un objet, même mince, toucherait la tête entre 0,17 et 0,23 s. La note demande aussi qu'il ne la traverse pas : il est avancé du strict nécessaire (0,28 stud pour un objet de 0,2 stud de profondeur, 0,88 pour 1,4 stud, 4 au plus). Au-delà d'environ 7 studs de profondeur, l'objet traverse encore la tête.
 
 ## Fait
 - Prise (`Controllers/Carry/HandPath.luau`, neuf ; `CarryController`) : l'objet reste à sa place, glisse vers les mains 0,05 s avant `Lift`, les suit jusqu'à `Grab`, se pose sur la tête. C'est le vrai `CarryVisual`, par le `C0` local de sa soudure, rendu au serveur à la fin.
@@ -29,7 +29,8 @@ Statut : Codé · Vérifié auto. Jamais vu en Play.
 
 ## Preuves
 - Banc neuf `prendre` : 96 vérifications, 0 échec ; allumé, coupé, 7 mutants rouges. Vrais `CarryController`, `HandPath` et `CarryService` ; `AnimationController` et le moteur Roblox sont des faux.
-- Voisins verts : carrynotlost, perf3, portes, carryzoom, a220, l755, a158. Désactivés de longue date : a17-carry, a41-carry.
+- Voisins verts : carrynotlost, perf3, portes, carryzoom, a220, l755. Désactivés de longue date : a17-carry, a41-carry.
+- **a158 rouge, à l'identique sur la base** a51521b2 (journaux comparés) : 1 échec sur 36, « bloc V0 d'un objet (1,2 stud), à la couleur de la rareté ». Vert le 18/12, absent de la liste des rouges anciens : cassé entre-temps par autre chose, cause non cherchée.
 - Typecheck A/B dans `scratchpad/tc-K` : 28 / 1 avant et après. `scratchpad/tc` jamais utilisé.
 - `prendre` est inscrit au lanceur commun ; il y sera « introuvable » depuis C:\StealAShop tant que la branche n'est pas fusionnée.
 
