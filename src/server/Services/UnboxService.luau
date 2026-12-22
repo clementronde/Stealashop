@@ -110,6 +110,7 @@
 --       Le tirage de l'amélioration (règle plus haut), sans rien changer : les raretés atteintes, cran par
 --       cran (vide : aucun cran). Pur, sans yield ; rng = un Random (celui du service par défaut).
 --   UnboxService.OnItemStowed(listener), OnItemPlaced(listener) -> déconnexion
+--   UnboxService.PlaceLocked(player, itemUid) -> boolean   L-977 : pose tout seul au sol un objet sous antivol (cadeau du tuto)
 --       listener(player, itemUid, itemId) après chaque objet rangé sous antivol à l'entrée de la zone safe,
 --       et après chaque objet posé au sol (tutoriel, boutique Robux). a598 : OnItemStowed passe aussi un 4e argument,
 --       le StoreId du portage (magasin PNJ, ou « Truck_… » pour un objet d'événement).
@@ -1723,6 +1724,35 @@ end
 
 function UnboxService.RollUpgrades(box: Box, luck: number, rng: Random?): { string }
 	return rollUpgrades(box, luck, rng or random)
+end
+
+-- L-977 (Cantin, 22/12 ; TutorialService, cadeau de fin de tuto) : pose tout seul au sol de SA boutique un objet sous antivol
+-- de l'inventaire, à une place choisie par le serveur (autoFloor), avec son heure promise (UnlockAt gardée, jamais
+-- raccourcie) : le compte à rebours BB_AntiTheft se voit au-dessus. false sans rien changer ni dire : hors de sa boutique,
+-- sol plein (MaxPlacedBoxes), pose automatique coupée, objet déjà posé ou sans heure. Sans yield.
+function UnboxService.PlaceLocked(player: Player, itemUid: string): boolean
+	local data, session = DataService.Get(player), sessions[player]
+	if data == nil or session == nil or not ownsPlot(player, session.plot) or not autoFloorOn() then
+		return false
+	end
+	local entry: any = data.Items[itemUid]
+	if not isAntiTheft(entry) or entry.Spot ~= nil or not isFinite(entry.UnlockAt) or Items.ById[entry.Id] == nil then
+		return false
+	end
+	local root = rootOf(player)
+	if root == nil or countFloorItems(data) >= Unbox.MaxPlacedBoxes then
+		return false
+	end
+	local ok, floor = pcall(autoFloor, player, session, itemUid, entry, root.Position)
+	if not ok or floor == nil then
+		return false
+	end
+	entry.Spot = spotFrom(session.plot, floor :: Vector3)
+	showItem(player, session, itemUid, entry)
+	refreshInventory(player)
+	log(`{player.Name} : objet {entry.Id} posé tout seul au sol ({itemUid})`)
+	emitItem(itemPlacedListeners, player, itemUid, entry.Id)
+	return true
 end
 
 function UnboxService.Refresh(player: Player)

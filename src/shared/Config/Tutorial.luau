@@ -211,6 +211,15 @@ local function optionalSibling(name: string): any
 	end
 	return nil
 end
+-- L-977 point 1 (Cantin, 22/12 ; Features.TutorialGiftEarly / TutorialGiftEarlyDev, lu au chargement : pris au prochain
+-- serveur) : le cadeau de fin arrive au premier vol fini ; voir V5.Gift et TutorialService (« Cadeau tôt »).
+local GIFT_EARLY: boolean = (function(): boolean
+	local f = optionalSibling("Features") or {}
+	if f.TutorialGiftEarly == true then
+		return true
+	end
+	return f.TutorialGiftEarlyDev == true and (optionalSibling("ProductIds") or {}).IsDev == true
+end)()
 local function v3On(): boolean
 	if PLUNGER == nil then
 		return false
@@ -839,9 +848,12 @@ local Tutorial = {
 		-- LockSeconds s après le don (l'antivol de la pose au sol ne le raccourcit pas). Cantin (16/12, L-940) : le Galaxy
 		-- Projector, Rare de la zone 3 hors tirage (91 506 $/s sans poids ; avant : la Capybara orange, 250 $/s), 15 min ;
 		-- absent du catalogue actif : pas de don. Entonnoir TutoGift (Config/Funnels) : reçu, posé, déverrouillé.
+		-- L-977 (Cantin, 22/12 ; TutorialGiftEarly) : Early = donné dès le premier encaissement ; le Hoverboard (Rare hors tirage de
+		-- la zone 2, 6 250 $/s sans poids) et 180 s : un palier Open Now de 3 min le couvre en entier.
 		Gift = {
-			ItemId = "Z3_ProjecteurGalaxie",
-			LockSeconds = 900,
+			ItemId = if GIFT_EARLY then "Z3_Hoverboard" else "Z3_ProjecteurGalaxie",
+			LockSeconds = if GIFT_EARLY then 180 else 900,
+			Early = GIFT_EARLY,
 		},
 	},
 
