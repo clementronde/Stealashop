@@ -1517,6 +1517,19 @@ local List: { RemoteDef } = {
 		Args = { id("gearId") },
 		RatePerSecond = 2, -- V0
 	},
+	{
+		-- Cantin 21/12 (Features.WantedList) : intrus dans la boutique de ce joueur, envoyé par WantedService à lui seul, à
+		-- chaque changement. inside false : il est sorti (croix rouge) ; holding : il porte un objet volé ici.
+		Name = "Wanted",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "userId", Kind = "int" }, -- négatif pour les joueurs d'un test Studio
+			{ Name = "name", Kind = "string", Max = MAX_ID_LENGTH },
+			{ Name = "inside", Kind = "boolean" },
+			{ Name = "holding", Kind = "boolean" },
+		},
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

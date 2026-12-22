@@ -2784,6 +2784,23 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- « WANTED » (Cantin 21/12 ; Features.WantedList, WantedController) : une copie de List.Template par intrus présent dans la
+-- boutique du joueur. Enabled = false au repos, le code l'allume. Écran demandé à Clément, pas encore livré : facultatif (absent :
+-- rien, aucun repli). Holding (il porte un de mes objets) et Cross (croix rouge, il est sorti) : cachés au repos.
+table.insert(UI.Screens, {
+	Name = "UI_Wanted",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "List", Class = "GuiObject" },
+		{ Path = "List.Template", Class = "GuiObject", Template = true },
+		{ Path = "List.Template.Avatar", Class = "ImageLabel" },
+		{ Path = "List.Template.PlayerName", Class = "TextLabel" },
+		{ Path = "List.Template.Holding", Class = "GuiObject" },
+		{ Path = "List.Template.Cross", Class = "GuiObject" },
+	} :: { Element },
+})
+
 -- L-467 (Robux au bon moment, 15/12, Cantin) : éléments facultatifs de Clément, lus par le code quand ils sont posés.
 -- UI_Displayed.Dock.Panel.MoreSlots : « +1 DISPLAY » en argent quand tous les présentoirs sont pris (DisplayedController,
 -- DisplaySlotOffer) ; BB_AntiTheft.OpenNowPrice : prix Open Now du palier (UnboxController, OpenNowPriceTag).

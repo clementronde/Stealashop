@@ -5030,6 +5030,12 @@ local Features = {
 	ProdProfileReset = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ProdProfileResetDev = true,
+	-- « WANTED » (Cantin 21/12, lancé le 22/12) : les intrus présents dans ma boutique, avec une croix rouge quand ils en sortent
+	-- (server/Services/WantedService, client/Controllers/WantedController). Coupé partout tant que l'écran UI_Wanted de Clément
+	-- n'est pas livré ; lu à chaque passage côté serveur, au démarrage côté client. false = ni liste, ni message, comme avant.
+	WantedList = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	WantedListDev = false,
 }
 
 export type Features = typeof(Features)
