@@ -27,6 +27,11 @@
 -- a286 : Eject (trappe) : le voleur sort devant la porte (PlotService.PutOutside) avant l'arrêt ; l'objet qu'il volait à
 -- cette boutique revient sur son présentoir (CarryService.FailNoDrop, raison « Trap »). Sans repère de sortie : il reste
 -- sur place, sonné, une ligne dans la sortie.
+-- 22/12 (lot defenses), sous Features.TrapsThiefOnly, ou TrapsThiefOnlyDev dans le jeu DEV (thiefOnly ; coupé : tout ce qui est
+-- au-dessus, tel quel), disposition Traps.SlotLayoutThief : un piège ne prend que le joueur qui vole CETTE boutique
+-- (PvPService.GetTheft), une fois par vol, jamais dans les Traps.StunGrace s qui suivent une autre immobilisation ni pendant le
+-- mini-jeu du verrou ; l'arrêt seul (ni ralenti, ni CameraSpotted) ; le point testé est aux pieds (Traps.FootLift). Un coup
+-- reçu pendant l'arrêt efface l'arrêt du piège : les deux ne s'ajoutent pas.
 --
 -- API (serveur, pour les tests) :
 --   TrapService.Sync(plot)               remet à jour les pièges posés de cette boutique
@@ -70,6 +75,9 @@ local StatsService = require(script.Parent.StatsService)
 
 type Trap = Traps.Trap
 
+-- Un joueur vivant au contrôle en cours. Victim : le joueur qu'il est en train de voler (thiefOnly seulement).
+type Candidate = { Player: Player, Root: BasePart, From: Vector3?, To: Vector3, Victim: Player? }
+
 type Placed = {
 	Slot: number,
 	Id: string,
@@ -83,6 +91,7 @@ type Placed = {
 local SKILL_ID = "Traps"
 local SPEED_KEY = "Trap"
 local TEST_ATTRIBUTE = "TrapsTest"
+local LOCK_TRAP_ATTRIBUTE = "LockTrapState" -- LockTrapService
 local NEW_TEST_ATTRIBUTE = "NewTrapsTest" -- a286 : disposition Traps.SlotLayoutNew en Studio sans toucher Features.NewTraps
 local IS_STUDIO = RunService:IsStudio()
 
@@ -92,6 +101,9 @@ local placed: { [Model]: { [number]: Placed } } = {}
 local immuneUntil: { [Player]: { [Model]: number } } = {}
 local effectTokens: { [Player]: number } = {}
 local tokenCounter = 0
+-- 22/12 (thiefOnly) : voleurs déjà pris pendant le vol en cours, et heure de la dernière immobilisation venue d'ailleurs.
+local caughtInTheft: { [Player]: boolean } = {}
+local stoppedAt: { [Player]: number } = {}
 -- Vague 81 (a268) : position du HumanoidRootPart au contrôle d'avant (trajet testé contre les TriggerZone).
 local lastPositions: { [Player]: { Root: BasePart, Position: Vector3 } } = {}
 
@@ -118,19 +130,28 @@ local function ownerCanTrigger(): boolean
 	return IS_STUDIO and Workspace:GetAttribute(TEST_ATTRIBUTE) == "self"
 end
 
+-- 22/12 : disposition et règles « voleur seulement » (en-tête) ; interrupteur absent : coupé.
+local function thiefOnly(): boolean
+	local features: any = Features
+	return features.TrapsThiefOnly == true or (features.TrapsThiefOnlyDev == true and ProductIds.IsDev == true)
+end
+
 -- a286 : genre de piège de chaque emplacement (Traps.SlotLayoutNew avec les deux pièges de plus, ou la disposition
 -- d'avant). Les deux ont #Traps.SlotLayout emplacements. a296 : la nouvelle partout si Features.NewTraps, dans le jeu
 -- DEV si Features.NewTrapsDev (Config/ProductIds.IsDev), en Studio avec l'attribut NewTrapsTest.
 local function slotLayout(): { Traps.TrapId }
+	if thiefOnly() then
+		return Traps.SlotLayoutThief
+	end
 	local new = Features.NewTraps == true
 		or (Features.NewTrapsDev == true and ProductIds.IsDev == true)
 		or (IS_STUDIO and Workspace:GetAttribute(NEW_TEST_ATTRIBUTE) == true)
 	return if new then Traps.SlotLayoutNew else Traps.SlotLayout
 end
 
--- a286 : CarryService chargé à la demande (trappe : l'objet volé à cette boutique revient). Absent : rien.
-local function carryApi(): any
-	local module = script.Parent:FindFirstChild("CarryService")
+-- Service voisin chargé à la demande (nil : absent).
+local function serviceApi(name: string): any
+	local module = script.Parent:FindFirstChild(name)
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil
 	end
@@ -138,10 +159,27 @@ local function carryApi(): any
 	return if ok then api else nil
 end
 
+-- Réponse « oui » d'un service voisin sur ce joueur (service ou fonction absents : non).
+local function says(service: string, method: string, player: Player): boolean
+	local api = serviceApi(service)
+	local fn = if type(api) == "table" then api[method] else nil
+	return type(fn) == "function" and fn(player) == true
+end
+
+-- 22/12 : `player` est-il déjà arrêté ou projeté par autre chose qu'un piège (batte, ragdoll, vigile, vitre), ou dans le mini-jeu
+-- du verrou (LockTrapService : enfermé, ou en train de sortir par une vitre) ?
+local function stoppedElsewhere(player: Player): boolean
+	return player:GetAttribute(LOCK_TRAP_ATTRIBUTE) ~= nil
+		or says("BatService", "IsStunned", player)
+		or says("BatService", "IsRagdolled", player)
+		or says("GuardService", "IsStunned", player)
+		or says("GlassThrowService", "IsThrown", player)
+end
+
 -- a286 (trappe, Traps.Eject) : `thief` sort devant la porte de `plot` (PlotService.PutOutside) ; s'il portait un
 -- objet volé à cette boutique, l'objet revient sur son présentoir d'abord (FailNoDrop « Trap », PvPService le rend).
 local function eject(plot: Model, thief: Player, owner: Player?)
-	local carry = carryApi()
+	local carry = serviceApi("CarryService") -- l'objet volé à cette boutique revient ; absent : rien
 	if carry then
 		local ok, payload = pcall(carry.GetPayload, thief)
 		local victim = if ok and type(payload) == "table" and payload.Kind == "PlayerItem" then payload.VictimUserId else nil
@@ -419,7 +457,7 @@ local function applyEffect(player: Player, trap: Trap)
 		if effectTokens[player] ~= token then
 			return
 		end
-		if trap.SlowTime <= 0 then
+		if trap.SlowTime <= 0 or thiefOnly() then
 			clearEffect(player)
 			return
 		end
@@ -458,6 +496,7 @@ local function trigger(plot: Model, entry: Placed, thief: Player, owner: Player?
 	local byPlot = immuneUntil[thief] or {}
 	immuneUntil[thief] = byPlot
 	byPlot[plot] = os.clock() + Traps.Immunity
+	caughtInTheft[thief] = true -- lu avec thiefOnly seulement
 	if trap.Eject then
 		eject(plot, thief, owner) -- a286 : trappe, sortie devant la porte avant l'arrêt
 	end
@@ -467,7 +506,7 @@ local function trigger(plot: Model, entry: Placed, thief: Player, owner: Player?
 	notify(thief, string.format(Traps.Messages.Thief, article .. trap.DisplayName), "Warning")
 	if owner and owner ~= thief then
 		notify(owner, string.format(Traps.Messages.Owner, thief.DisplayName, trap.DisplayName), "Alert")
-		if trap.Spot > 0 then
+		if trap.Spot > 0 and not thiefOnly() then
 			local ok, err = pcall(function()
 				Net.Server.CameraSpotted:Fire(owner, thief, Workspace:GetServerTimeNow() + trap.Spot)
 			end)
@@ -530,6 +569,38 @@ local function rootOf(player: Player): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- Point testé contre les TriggerZone : le centre du HumanoidRootPart, ou, avec thiefOnly, Traps.FootLift studs au-dessus de la
+-- plante des pieds (un R15 debout a son HumanoidRootPart au-dessus des zones de 3 studs).
+local function testPoint(root: BasePart, atFeet: boolean): Vector3
+	local humanoid = if atFeet and root.Parent then root.Parent:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid == nil then
+		return root.Position
+	end
+	local hip = if humanoid.RigType == Enum.HumanoidRigType.R15 then humanoid.HipHeight else 2
+	return root.Position - Vector3.new(0, hip + root.Size.Y / 2 - Traps.FootLift, 0)
+end
+
+-- thiefOnly : ce joueur peut-il être pris maintenant ? Rend sa victime (nil : non). Tient à jour caughtInTheft et stoppedAt.
+local function trappableVictim(player: Player, now: number): Player?
+	if stoppedElsewhere(player) then
+		stoppedAt[player] = now
+		if effectTokens[player] ~= nil then
+			clearEffect(player) -- frappé pendant l'arrêt du piège : un seul arrêt, celui du coup
+		end
+	end
+	local pvp = serviceApi("PvPService")
+	local theft = if pvp then pvp.GetTheft(player) else nil
+	if theft == nil then
+		caughtInTheft[player] = nil
+		return nil
+	end
+	local last = stoppedAt[player]
+	if caughtInTheft[player] or (last ~= nil and now - last < Traps.StunGrace) then
+		return nil
+	end
+	return theft.Victim
+end
+
 function TrapService.Step()
 	if next(placed) == nil then
 		table.clear(lastPositions)
@@ -537,18 +608,20 @@ function TrapService.Step()
 	end
 	local now = os.clock()
 	local selfTest = ownerCanTrigger()
-	local candidates: { { Player: Player, Root: BasePart, From: Vector3?, To: Vector3 } } = {}
+	local thievesOnly = thiefOnly()
+	local candidates: { Candidate } = {}
 	local seen: { [Player]: boolean } = {}
 	for _, player in Players:GetPlayers() do
 		local root = rootOf(player)
 		if root then
 			-- Trajet depuis le contrôle d'avant, du même HumanoidRootPart et pas plus long que SweepMax.
-			local to = root.Position
+			local to = testPoint(root, thievesOnly)
 			local last = lastPositions[player]
 			local from = if last and last.Root == root and (to - last.Position).Magnitude <= Traps.SweepMax
 				then last.Position
 				else nil
-			table.insert(candidates, { Player = player, Root = root, From = from, To = to })
+			local victim = if thievesOnly then trappableVictim(player, now) else nil
+			table.insert(candidates, { Player = player, Root = root, From = from, To = to, Victim = victim })
 			lastPositions[player] = { Root = root, Position = to }
 			seen[player] = true
 		end
@@ -568,7 +641,11 @@ function TrapService.Step()
 			end
 			for _, candidate in candidates do
 				local player = candidate.Player
-				if player == owner and not selfTest then
+				if player == owner then
+					if not selfTest then
+						continue
+					end
+				elseif thievesOnly and (candidate.Victim == nil or candidate.Victim ~= owner or caughtInTheft[player]) then
 					continue
 				end
 				local byPlot = immuneUntil[player]
@@ -616,6 +693,8 @@ function TrapService.Init()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		effectTokens[player] = nil
 		immuneUntil[player] = nil
+		caughtInTheft[player] = nil
+		stoppedAt[player] = nil
 	end)
 	-- Inerte quand les pièges sont coupés : aucun Heartbeat (Sync de toutes les parcelles et Step). Branché au démarrage
 	-- si Traps est allumé (une clé Feature_Traps posée plus tard vaut au prochain serveur), ou en Studio dès que

@@ -15,6 +15,17 @@
 --   - le joueur pris porte l'attribut EffectAttribute = Id du piège tant que l'effet dure (son client joue
 --     l'animation) ;
 --   - déclenchement : un joueur vivant, qui n'est pas le propriétaire, dont le HumanoidRootPart est dans TriggerZone.
+--
+-- Règles du 22/12 (lot defenses ; Features.TrapsThiefOnly, ou TrapsThiefOnlyDev en DEV : à allumer toujours AVEC Traps /
+-- TrapsDev, et passe alors avant NewTraps ; coupé : le comportement d'avant, exactement), disposition SlotLayoutThief :
+--   - un piège ne prend qu'un voleur qui porte un objet de cette boutique, donc à la sortie ; ni visiteur, ni ami, ni
+--     intrus les mains vides ;
+--   - un seul piège par vol, et jamais dans les StunGrace s qui suivent une autre immobilisation (batte, vigile, vol plané par
+--     la vitre) ni pendant le mini-jeu du verrou ;
+--   - l'arrêt seul (StopTime) : ni ralenti (sans effet sur la vitesse fixe d'un voleur), ni surlignage (Spot : la marque rouge
+--     du casseur et l'alerte de vol le font déjà), ni objet rendu (la trappe n'est plus posée) ;
+--   - les pieds comptent, pas le centre du corps : TRAP_GlueMat et TRAP_BananaPeel ont une TriggerZone de 3 studs de haut, et le
+--     HumanoidRootPart d'un R15 debout est à 3,19 studs du sol : il passait au-dessus. Sauter par-dessus un piège l'évite.
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
@@ -137,6 +148,12 @@ local Traps = {
 	-- (2e, un arrêt sur place comme lui, plus court) ; la trappe, la plus forte, prend celle de la colle en double (4e).
 	-- Le filet (TRAP_NetBox) ne se pose plus. Même nombre d'emplacements que SlotLayout.
 	SlotLayoutNew = { "GlueMat", "BananaPeel", "AlarmGate", "TrapDoor" } :: { TrapId },
+	-- 22/12 (Features.TrapsThiefOnly) : trois pièges qui ralentissent, donc trois niveaux utiles. Ni filet (3 s d'arrêt), ni trappe
+	-- (elle rend l'objet : le vol est annulé, pas ralenti) ; TrapSlot_04 est à côté de l'ouverture de la porte (X 6,75 ; porte de
+	-- -13,5 à 4,5).
+	SlotLayoutThief = { "GlueMat", "BananaPeel", "AlarmGate" } :: { TrapId },
+	StunGrace = 3, -- s, V0 (22/12) : après une autre immobilisation, aucun piège ne prend ce joueur
+	FootLift = 1, -- studs, V0 (22/12) : point testé contre TriggerZone, au-dessus de la plante des pieds
 	SlotName = "TrapSlot_%02d", -- emplacements de la boutique (Contract/Models, Plot)
 	PlacedName = "Trap_%02d", -- copie posée par le serveur
 	Folder = "PlacedTraps", -- dossier des copies dans la boutique
