@@ -60,7 +60,7 @@ local function gain(hunter, thief, usage)
 end
 local function pairsOf(player)
 	local memory = DS.Get(player).BountyDay
-	return if memory then countKeys(memory.Pairs) else nil
+	return if type(memory) == "table" and type(memory.Pairs) == "table" then countKeys(memory.Pairs) else nil
 end
 local function newDay()
 	advance(86400, 86400)
@@ -89,7 +89,11 @@ serverModule("MonetizationService").AddCashBoost(ann, 600)
 advance(1)
 check(Display.GetGlobalMultiplier(ann) == 2, "boost ×2 argent allumé")
 check(gain(ann, bob) == 120 * INCOME, "5 vols : 120 s de revenu, sans le ×2 temporaire")
-check(DS.Get(ann).BountyDay.Day == 3 and DS.Get(ann).BountyDay.Pairs["7302"] == true and DS.Get(bob).BountyDay.Pairs["7301"] == true, "couple noté dans les deux profils")
+local function noted(data, id) -- jour UTC n° 3 du faux Roblox
+	local memory = data.BountyDay
+	return memory ~= nil and memory.Day == 3 and memory.Pairs[id] == true
+end
+check(noted(DS.Get(ann), "7302") and noted(DS.Get(bob), "7301"), "couple noté dans les deux profils")
 
 section("2 changement de serveur")
 stow(bob, 5)
@@ -100,7 +104,7 @@ advance(3)
 leave(ann)
 leave(bob)
 advance(2)
-check(SAVED["Player_7301"].BountyDay.Pairs["7302"] == true and SAVED["Player_7302"].BountyDay.Pairs["7301"] == true, "champ sauvegardé avec les profils")
+check(noted(SAVED["Player_7301"], "7302") and noted(SAVED["Player_7302"], "7301"), "champ sauvegardé avec les profils")
 ann = join("Ann", nil, 7301)
 bob = join("Bob", nil, 7302)
 advance(2)
@@ -150,7 +154,8 @@ for index, broken in { "x", { Day = "x" }, { Day = math.floor(now()) // 86400, P
 	DS.Get(ann).BountyDay = broken
 	DS.Get(bob).BountyDay = broken
 	stow(bob, 5)
-	check(gain(ann, bob) == 120 * INCOME and pairsOf(ann) == 1, `champ abîmé n° {index} : réparé`)
+	local ok, won = pcall(gain, ann, bob)
+	check(ok and won == 120 * INCOME and pairsOf(ann) == 1, `champ abîmé n° {index} : réparé ({tostring(won)})`)
 end
 
 section("5 jamais deux fois, coups qui ne comptent pas")
