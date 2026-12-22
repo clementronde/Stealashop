@@ -5370,6 +5370,24 @@ local Features = {
 	-- (CovetedFxController). Sauvegardes : DEV seul jusqu'au test joué. Lu à chaque vol. false = comme avant, champs existants gardés.
 	CovetedItems = false,
 	CovetedItemsDev = true,
+	-- L-953 (Clément 18/12) : la musique de braquage (MUS_Heist) tient chez l'ouvreur pendant l'ouverture d'un colis, crochetage
+	-- compris, et ne repart pas du début à la fuite (MusicController.OpeningHeist, RevealController). Lu au début de chaque scène.
+	-- false = le fond revient pendant l'ouverture, comme avant.
+	OpeningHeistMusic = true,
+	OpeningHeistMusicDev = true,
+	-- L-532, L-464 point 4 (Clément) : la réussite d'un achat ou d'une récompense (saut du bouton, son) se joue à la réponse du
+	-- serveur ; au clic, le seul son de clic ; annulé ou refusé, rien (Config/UiMotion.SuccessOnConfirm, Motion.SuccessMode,
+	-- UiFeelController). Lu à chaque clic. Ni prix, ni achat, ni reçu ne changent. false = réussite au clic, comme avant.
+	SuccessOnConfirm = true,
+	SuccessOnConfirmDev = true,
+	-- L-404 (Clément 25/11, L-430) : la barre du bas se cache aussi sous la fenêtre Display (Config/UiMotion.HudHide.Keep). Demande
+	-- InventoryScreen (le bouton de la barre n'ouvre plus Display). Lu au chargement. false = la barre reste, comme avant.
+	DisplayHidesHotbar = true,
+	DisplayHidesHotbarDev = true,
+	-- L-432 (Clément 26/11) : tic doux quand la liste des réglages défile (SettingsController, Config/UiMotion.ScrollTick). Lu à
+	-- chaque tic. false = aucun son, comme avant.
+	SettingsScrollTick = true,
+	SettingsScrollTickDev = true,
 }
 
 export type Features = typeof(Features)

@@ -459,10 +459,15 @@ end
 -- Cantin 08/12 (passe son, Features.SoundPass ; MusicController.Duck et Silence, Config/Music.SoundPass) : chez l'ouvreur,
 -- la musique baisse et s'étouffe du début de la scène (crochetage compris) à la révélation de l'objet, et elle est coupée
 -- juste avant l'éclatement du colis. MusicController lit lui-même l'interrupteur : éteint, ces appels ne font rien.
-local function musicDuck(scene: Scene, on: boolean)
+-- L-953 (Clément 18/12, L953-Heist.patch ; Features.OpeningHeistMusic, lu par MusicController.OpeningHeist) : la musique de
+-- braquage tient chez l'ouvreur du début de la scène à sa fin ou à son annulation (`ended`), pas seulement à la révélation.
+local function musicDuck(scene: Scene, on: boolean, ended: boolean?)
 	local music = sibling("MusicController")
 	if scene.opener and music and type(music.Duck) == "function" then
 		pcall(music.Duck, `Reveal:{scene.id}`, on)
+	end
+	if scene.opener and music and (on or ended) and type(music.OpeningHeist) == "function" then
+		pcall(music.OpeningHeist, `Reveal:{scene.id}`, on)
 	end
 end
 
@@ -2351,7 +2356,7 @@ local function finish(scene: Scene, reason: string)
 		finished -= 1 -- L-604 : une scène de crochetage n'est pas une cinématique
 		picksFinished += 1
 	end
-	musicDuck(scene, false) -- Cantin 08/12 (passe son)
+	musicDuck(scene, false, true) -- Cantin 08/12 (passe son) ; L-953
 	stopCinema(scene) -- L-768 : barres, flash, halo et assombrissement retirés, quelle que soit la fin
 	stopTrack(scene)
 	if scene.unbox then
@@ -3077,7 +3082,7 @@ local function begin(payload: Payload)
 	scenes[scene.id] = scene
 	table.insert(order, scene.id)
 	started += 1
-	musicDuck(scene, true) -- Cantin 08/12 (passe son) : la musique baisse pendant l'ouverture
+	musicDuck(scene, true) -- Cantin 08/12 (passe son) : la musique baisse pendant l'ouverture ; L-953 : celle du braquage tient
 	beginV29Pick(scene, slotFrame or CFrame.new(at), aisleDir) -- L-953 suite QTE : crochetage V29 de l'ouvreur ; nil : d'aujourd'hui
 	if scene.v29pick then
 		return
@@ -3181,6 +3186,7 @@ local function begin(payload: Payload)
 		-- module absent, New coupé) il n'y a pas de scène du tout (la roue seule) : jamais l'ancienne cinématique sans objet.
 		started -= 1
 		if scene.unbox == nil then
+			musicDuck(scene, false, true) -- pas de scène du tout
 			scenes[scene.id] = nil
 			local listed = table.find(order, scene.id)
 			if listed then
