@@ -99,7 +99,8 @@
 --     OPEN » se montre ; pendant le second vol, elle remplace la consigne du vol ;
 --   - Features.TutoFixes2212 : « UNLOCKS IN 3 MIN » à côté du revenu quand l'écran n'a pas de SubLabel ; second vol : UI_HUD
 --     rendu (argent, Speed), sans ADMIN ni colonnes (V5.Mask.Hide).
---   AfterShown() -> boolean : une consigne d'après le tuto est à l'écran (TreadmillGoalController cache alors son panneau).
+--   AfterState() -> "Shown" | "Wait" | nil : consigne d'après le tuto à l'écran, retenue, ou aucune (TreadmillGoalController lui
+--     laisse la place).
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -2099,8 +2100,10 @@ local V7S = {
 		return false
 	end) :: () -> any,
 	-- Lot dix-minutes (22/12) : consigne d'après le tuto (V7S.After) : à l'écran ; clé en cours et depuis quand ; messages dits une
-	-- fois (rang, secondes vues, dernière passe) ; dernier regard sur ce qui bloque ; objet mis en main à cette approche.
-	AfterShown = false,
+	-- fois (rang, secondes vues, dernière passe) ; dernier regard sur ce qui bloque et depuis quand la place est libre ; objet mis
+	-- en main à cette approche.
+	AfterState = nil :: string?, -- "Shown", "Wait" (demandée, pas encore à l'écran)
+	ClearSince = 0,
 	AfterKey = nil :: string?,
 	AfterSince = 0,
 	TellIndex = 0,
@@ -2442,7 +2445,6 @@ local function hideAll()
 	lastGuide = nil
 	edgeShown = false
 	fallbackShown = false
-	V7S.AfterShown = false
 end
 
 -- L-1003 : l'écran du cadeau du tuto s'occupe-t-il de cet indice (la consigne en ligne se tait) ? Il s'ouvre après le « +$X » de la
@@ -2474,20 +2476,22 @@ end
 -- Lot dix-minutes (22/12, Features.TutoAfterGuide) : la consigne d'après le tuto à cette passe (clé, texte, point), nil sans elle.
 V7S.After = function(step: number, clock: number): (string?, string, Vector3?)
 	local spec = Tutorial.After
+	V7S.AfterState = nil
 	if not (TutorialV4.On(Features, isDev, "TutorialV5") and TutorialV4.On(Features, isDev, "TutoAfterGuide")) then
 		return nil, "", nil
 	end
-	local key = localPlayer:GetAttribute(spec.KeyAttribute)
+	local key: any = localPlayer:GetAttribute(spec.KeyAttribute)
 	if key ~= V7S.AfterKey then
 		V7S.AfterKey, V7S.AfterSince = key, clock
 	end
 	if V7S.TellIndex == 0 and localPlayer:GetAttribute(spec.TellAttribute) == true then
-		V7S.TellIndex, V7S.TellSeen = 1, 0
+		V7S.TellIndex, V7S.TellSeen, V7S.ClearSince = 1, 0, clock
 	end
 	local telling = step <= 0 and V7S.TellIndex >= 1 and V7S.TellIndex <= #spec.Tell
 	if key == nil and not telling then
 		return nil, "", nil
 	end
+	V7S.AfterState = "Wait"
 	if step <= 0 then
 		if clock - V7S.BlockedAt >= 0.25 then
 			V7S.BlockedAt = clock
@@ -2500,12 +2504,20 @@ V7S.After = function(step: number, clock: number): (string?, string, Vector3?)
 				end
 				return ok and result == true
 			end
-			V7S.Blocked = rootPart() == nil or yes("Blocked") or yes("Opening")
+			local blocked = rootPart() == nil or yes("Blocked") or yes("Opening")
+			if V7S.Blocked and not blocked then
+				V7S.ClearSince = clock
+			end
+			V7S.Blocked = blocked
 		end
 		if V7S.Blocked or covered() then
 			V7S.TellAt = 0
 			return nil, "", nil
 		end
+	end
+	-- Settle s après un changement ou ce qui bloquait : le panneau de vitesse part d'abord, jamais les deux à l'écran.
+	if clock - V7S.ClearSince < spec.Settle or (not telling and clock - V7S.AfterSince < spec.Settle) then
+		return nil, "", nil
 	end
 	if telling then
 		-- Les messages d'abord, TellTime s à l'écran chacun : le temps caché ne compte pas.
@@ -2525,7 +2537,7 @@ V7S.After = function(step: number, clock: number): (string?, string, Vector3?)
 			return `AfterTell{V7S.TellIndex}`, TutorialV4.Fill(text, { hours = string.format("%g", hours) }), nil
 		end
 	end
-	if type(key) ~= "string" or spec.Texts[key] == nil or clock - V7S.AfterSince < spec.Settle then
+	if type(key) ~= "string" or spec.Texts[key] == nil then
 		return nil, "", nil
 	end
 	local gift = Items.ById[Tutorial.V5.Gift.ItemId]
@@ -2568,6 +2580,7 @@ end
 
 local function refresh()
 	if not on() then
+		V7S.AfterState = nil
 		if lastGuide ~= nil or (clementObjective or fallbackObjective) ~= nil then
 			hideAll()
 		end
@@ -2580,7 +2593,7 @@ local function refresh()
 	local clock = os.clock()
 
 	local afterKey: string?, afterText: string, afterAt: Vector3? = V7S.After(step, clock)
-	V7S.AfterShown = afterKey ~= nil
+	V7S.AfterState = if afterKey then "Shown" else V7S.AfterState
 
 	-- Explication de la batte à son premier équipement après le tuto (TutorialBatLater), une fois par session.
 	if step <= 0 then
@@ -2589,7 +2602,7 @@ local function refresh()
 			batTipUntil = clock + BAT_TIP_TIME
 		end
 		if clock < batTipUntil then
-			afterKey, V7S.AfterShown = nil, false -- la batte d'abord : quelques secondes, une seule fois
+			afterKey = nil -- la batte d'abord : quelques secondes, une seule fois
 		end
 		if (clock >= batTipUntil and afterKey == nil) or covered() then
 			hideAll()
@@ -3213,8 +3226,10 @@ local function animate()
 	placeArrow3d(clock, still)
 end
 
-function TutorialV4Controller.AfterShown(): boolean
-	return V7S.AfterShown
+-- Lot dix-minutes (TutoAfterGuide) : consigne d'après le tuto "Shown" (à l'écran), "Wait" (demandée, retenue) ou nil ; lu par
+-- TreadmillGoalController, qui lui laisse la place.
+function TutorialV4Controller.AfterState(): string?
+	return V7S.AfterState
 end
 
 function TutorialV4Controller.GetState(): { [string]: any }

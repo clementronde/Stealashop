@@ -1944,7 +1944,7 @@ function Late.step(player: Player, dt: number)
 	if guide == nil or data == nil or sessions[player] ~= nil then
 		return
 	end
-	local marks = giftMarks(data)
+	local marks: any = giftMarks(data)
 	if not Late.after() or not marks.AfterGuide then
 		Late.clear(player)
 		return
@@ -1995,7 +1995,7 @@ function Late.measure(player: Player)
 	if data == nil or not auditOn("TutoGiftMeasures") then
 		return
 	end
-	local marks = giftMarks(data)
+	local marks: any = giftMarks(data)
 	local state = if marks.GiftWatch then Late.giftState(data) else "None"
 	if (state == "Free" or state == "Displayed" or state == "Vault") and not marks.GiftTaken then
 		marks.GiftTaken = true
@@ -2941,6 +2941,7 @@ local function start(player: Player)
 	end
 	local tutorial = data.Tutorial
 	local step = if type(tutorial.Step) == "number" then math.floor(tutorial.Step) else 0
+	Late.watched[player] = if gifted(data, "GiftWatch") then true else nil
 	if tutorial.Done then
 		if step >= STEP_ARRIVE then
 			funnels[player] = loggedFunnel(data) -- nouveau joueur qui a fini ou passé le tuto
@@ -2951,7 +2952,6 @@ local function start(player: Player)
 		elseif gifted(data, GIFT_END) then
 			watchGiftUnlock(player, data) -- L-940 : revenu avant ou après le déverrouillage
 		end
-		Late.watched[player] = if gifted(data, "GiftWatch") then true else nil
 		Late.begin(player, data)
 		return
 	end
