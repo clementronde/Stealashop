@@ -12,6 +12,23 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
+-- Interrupteur `name` de Config/Features au chargement (partout, ou `…Dev` dans le jeu DEV) ; module absent (bancs à liste de
+-- modules fixe) : éteint. Pour les seuls réglages d'ici qui en dépendent (HudHide.Keep).
+local function switchAtLoad(name: string): boolean
+	local ok, on = pcall(function(): boolean
+		local features = require(script.Parent:FindFirstChild("Features") :: any) :: any
+		if features[name] == true then
+			return true
+		end
+		return features[name .. "Dev"] == true and (require(script.Parent:FindFirstChild("ProductIds") :: any) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+-- L-404 (Clément 25/11 ; L-430, 26/11 : une fenêtre ouverte cache tout le reste ; Features.DisplayHidesHotbar / …Dev) :
+-- UI_Displayed ne garde plus la barre du bas. Elle la gardait parce que son InventoryButton le refermait (f70) ; depuis
+-- Features.InventoryScreen ce bouton ouvre l'inventaire. Inventaire coupé : la raison revient, la barre reste.
+local DISPLAY_HIDES_HOTBAR = switchAtLoad("DisplayHidesHotbar") and switchAtLoad("InventoryScreen")
+
 -- Vague 64 (a212, Cantin : des écrans qui « pop ») : rythme de la vidéo de référence mesurée image par image
 -- (docs/claude/notes/2026-11-16_video-effets-ui.md, sections 3 et 4). true : ouverture 0,55 → 1 en 0,38 s Back Out
 -- (dépasse à ~1,045), fermeture Back In 0,2 s (gonfle de ~10 % puis tombe à 0), contenu bloc par bloc (Appear.Blocks),
@@ -221,6 +238,29 @@ local UiMotion = {
 		-- « Claimed! » ou refus UI_Deny, jamais un achat) ; l'arbre de compétences (vague 27 : BuyButton saute
 		-- quand le niveau monte vraiment, pas à chaque clic).
 		SkipScreens = { "UI_Index_v3", "UI_Index_v2", "UI_Index", "UI_SkillTree" },
+		-- L-532 et L-464 point 4 (Clément ; Features.SuccessOnConfirm / …Dev, lu à chaque clic par Motion.SuccessMode) : la
+		-- réussite d'un achat ou d'une récompense se joue à la réponse du serveur, le clic ne fait que le son de clic. Annulé,
+		-- refusé ou sans réponse en Wait s : rien. Un son d'action déjà joué par l'écran (Shop_Buy…) remplace UI_Success. Tout
+		-- BuyButton est concerné ; sans attributs ici, il s'achète en Robux (fin de la fenêtre de Roblox). Les autres boutons
+		-- de Buttons absents d'ici (Equip, Place, Equip Best, fenêtre LIKE, panel admin) gardent la réussite au clic.
+		OnConfirm = {
+			Switch = "SuccessOnConfirm",
+			Wait = 5, -- s, comme BUY_SOUND_WAIT des boutiques d'armes et d'auras
+			-- Écrans qui jouent eux-mêmes leur réussite : le bandeau d'achat, la renaissance (son à elle), les gains hors ligne.
+			Own = { "UI_NextPurchase", "UI_Rebirth", "UI_Offline" },
+			-- Écran, bouton : attributs du Player (motifs Lua) que le serveur change quand il a accepté.
+			Attributes = {
+				UI_WeaponShop = { BuyButton = { "^OwnedTools$" } },
+				UI_AuraShop = { BuyButton = { "^OwnedCosmetics$" } },
+				UI_Upgrades = { BuyButton = { "^Skill_" } },
+				UI_UpgradesFallback = { BuyButton = { "^Skill_" } },
+				UI_Rewards = {
+					ClaimButton = { "^RewardPlayClaimed$", "^GroupGiftClaimed$" },
+					DailyClaimButton = { "^RewardDailyClaimed$" },
+				},
+				UI_Quests = { ClaimButton = { "^Quest%d+Claimed$" } },
+			} :: { [string]: { [string]: { string } } },
+		},
 	},
 	-- Carte survolée (Motion.HoverCard : un cadre avec un enfant HoverOutline) : son Icon grossit,
 	-- penche et se décale ; HoverOutline visible ; retour en BackTime.
@@ -679,6 +719,15 @@ local UiMotion = {
 	-- se tait quand l'action a déjà son son (UI_Success des boutons de Success.Buttons ; UI_Open, UI_Close, UI_Deny
 	-- joués par Motion dans les ClickGuard s autour du clic). UI_Hover ne compte pas.
 	ClickGuard = 0.05, -- V0 proposé, absent du doc
+	-- L-432 (Clément 26/11 : « quand on scroll, qu'il y ait des effets de son » ; Features.SettingsScrollTick / …Dev, lu à chaque
+	-- tic, SettingsController) : la liste des réglages défile : le son des curseurs (Config/HudFixes1612.SliderTick.Sound), un
+	-- tic par rangée qui passe le haut de la liste, à VolumeFactor fois son Volume, sans changer de hauteur, MaxPerSecond au
+	-- plus (les rangées passées entre deux ne sonnent pas après coup). Valeurs écrites dans L-432.
+	ScrollTick = {
+		Switch = "SettingsScrollTick",
+		VolumeFactor = 0.6,
+		MaxPerSecond = 12,
+	},
 	-- Raretés qui bougent (Controllers/UI/RarityFx) : un UIGradient (celui de Clément nommé GradientName, sinon créé
 	-- par le code) sur le texte ou le fond d'une carte ; la couleur de l'élément passe au blanc le temps de l'effet
 	-- (le dégradé porte les couleurs) et revient à Clear.
@@ -800,7 +849,8 @@ local UiMotion = {
 		-- Correctif f70 (B2 ; décision de Cantin du 18/11, L-241 : UI_Hotbar.Bar.InventoryButton ouvre ET ferme
 		-- UI_Displayed) : écrans de Hide qu'une grande fenêtre laisse allumés, par fenêtre. Un écran de Hide n'est gardé
 		-- que si TOUTES les grandes fenêtres allumées le gardent. Flou et ouverture de ces fenêtres : inchangés.
-		Keep = { UI_Displayed = { "UI_Hotbar" } } :: { [string]: { string } }, -- V0 proposé, absent du doc
+		-- L-404 : plus aucune exception quand DISPLAY_HIDES_HOTBAR (en tête du fichier) est vrai.
+		Keep = (if DISPLAY_HIDES_HOTBAR then {} else { UI_Displayed = { "UI_Hotbar" } }) :: { [string]: { string } },
 	},
 	-- a492 (L-430, Features.PanelFocus / PanelFocusDev ; Controllers/UI/PanelFocus) : une fenêtre ouverte cache TOUT le
 	-- reste de l'UI, à la place de HudHide.Hide (même masque HudHide.MaskKey, mêmes images d'allumage et d'extinction).

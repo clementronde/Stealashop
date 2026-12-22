@@ -466,6 +466,15 @@ local function musicDuck(scene: Scene, on: boolean)
 	end
 end
 
+-- L-953 (Clément 18/12, L953-Heist.patch ; Features.OpeningHeistMusic, lu par MusicController) : la musique de braquage tient
+-- chez l'ouvreur du début de la scène (crochetage compris) à sa fin ou à son annulation.
+local function openingHeist(scene: Scene, on: boolean)
+	local music = sibling("MusicController")
+	if scene.opener and music and type(music.OpeningHeist) == "function" then
+		pcall(music.OpeningHeist, `Reveal:{scene.id}`, on)
+	end
+end
+
 local function musicSilence(scene: Scene, hold: number)
 	local music = sibling("MusicController")
 	if scene.opener and music and type(music.Silence) == "function" then
@@ -2352,6 +2361,7 @@ local function finish(scene: Scene, reason: string)
 		picksFinished += 1
 	end
 	musicDuck(scene, false) -- Cantin 08/12 (passe son)
+	openingHeist(scene, false) -- L-953
 	stopCinema(scene) -- L-768 : barres, flash, halo et assombrissement retirés, quelle que soit la fin
 	stopTrack(scene)
 	if scene.unbox then
@@ -3078,6 +3088,7 @@ local function begin(payload: Payload)
 	table.insert(order, scene.id)
 	started += 1
 	musicDuck(scene, true) -- Cantin 08/12 (passe son) : la musique baisse pendant l'ouverture
+	openingHeist(scene, true) -- L-953 : la musique de braquage tient pendant l'ouverture
 	beginV29Pick(scene, slotFrame or CFrame.new(at), aisleDir) -- L-953 suite QTE : crochetage V29 de l'ouvreur ; nil : d'aujourd'hui
 	if scene.v29pick then
 		return
@@ -3181,6 +3192,7 @@ local function begin(payload: Payload)
 		-- module absent, New coupé) il n'y a pas de scène du tout (la roue seule) : jamais l'ancienne cinématique sans objet.
 		started -= 1
 		if scene.unbox == nil then
+			openingHeist(scene, false) -- L-953 : pas de scène du tout
 			scenes[scene.id] = nil
 			local listed = table.find(order, scene.id)
 			if listed then

@@ -36,6 +36,10 @@
 --                               Vague 66 (a222, L-210 point 9, HoverFit) : un bouton dans une carte de liste
 --                               (sous une ScrollingFrame) grossit au plus jusqu'au bord de sa carte (survol,
 --                               rebond de Squash, réussite) ; ailleurs, comme avant.
+--   Motion.SuccessMode(button) -> string   « Click » : réussite au clic ; « Server » : à la réponse du serveur (Features.
+--                               SuccessOnConfirm, Config/UiMotion.Success.OnConfirm) ; « None » : bouton sans réussite, ou
+--                               écran qui la joue lui-même.
+--   Motion.Confirmed(button)    réussite à la réponse du serveur : le saut, et Success.Sound si aucun son d'action n'est parti.
 --   Motion.HoverCard(card)      carte survolée : HoverOutline visible, Icon grossi, penché, décalé ;
 --                               tout revient à la sortie (L-091 point 7).
 --                               a286 (L-224 point 2) : la carte elle-même grossit à Hover.CardTo (+3 %) en
@@ -1142,21 +1146,57 @@ function Motion.LastActionSound(): number
 	return lastActionSound
 end
 
+-- L-532, L-464 (Features.SuccessOnConfirm, lu à chaque clic) ; module absent (ancien arbre, banc) : éteint, comme avant.
+local function confirmOn(): boolean
+	local ok, value = pcall(function(): any
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return false
+		end
+		return (require(module :: any) :: any).On(UiMotion.Success.OnConfirm.Switch)
+	end)
+	return ok and value == true
+end
+
+local function insideOne(button: Instance, screens: { string }): boolean
+	for _, screen in screens do
+		if button:FindFirstAncestor(screen) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+function Motion.SuccessMode(button: GuiButton): "Click" | "Server" | "None"
+	if not SUCCESS_NAMES[button.Name] or insideOne(button, UiMotion.Success.SkipScreens) then
+		return "None"
+	end
+	if not confirmOn() then
+		return "Click"
+	end
+	local confirm = UiMotion.Success.OnConfirm
+	if insideOne(button, confirm.Own) then
+		return "None"
+	end
+	if button.Name == "BuyButton" then
+		return "Server"
+	end
+	for screen, buttons in confirm.Attributes do
+		if buttons[button.Name] ~= nil and button:FindFirstAncestor(screen) ~= nil then
+			return "Server"
+		end
+	end
+	return "Click"
+end
+
 -- Clic d'un bouton (vague 59) : `play` joue le son de clic (SettingsController, UI_Click_<Id>), sauf si l'action a
 -- déjà le sien : bouton de réussite (Success.Buttons, hors Success.SkipScreens : UI_Success suit), ou son d'action
 -- joué par Motion (UI_Open, UI_Close…) dans les ClickGuard s autour du clic (attendu jusqu'à la fin de l'image).
+-- L-532, L-464 : une réussite jouée à la réponse du serveur (Motion.SuccessMode) laisse le clic sonner.
 function Motion.Click(button: GuiButton, play: () -> ())
-	if SUCCESS_NAMES[button.Name] then
-		local skipped = false
-		for _, screen in UiMotion.Success.SkipScreens do
-			if button:FindFirstAncestor(screen) ~= nil then
-				skipped = true
-				break
-			end
-		end
-		if not skipped then
-			return
-		end
+	if Motion.SuccessMode(button) == "Click" then
+		return
 	end
 	local at = os.clock()
 	task.defer(function()
@@ -2420,18 +2460,36 @@ end
 
 -- Achat ou validation réussis : le bouton saute à Success.From puis revient (au survol si la souris
 -- est dessus), et Success.Sound part Success.SoundDelay s plus tard.
-function Motion.Success(button: GuiButton, sound: string?)
+local function successJump(button: GuiButton)
 	local state = buttonState(button)
 	state.down = false
 	local rest = if not state.over then 1 elseif hoverPop(button) then POP.To else UiMotion.Hover.To
 	-- Vague 66 : dans une carte de liste, le saut et le repos restent dans la carte (HoverFit).
 	scaleButton(button, state, fitted(button, state, rest), SUCCESS_INFO, fitted(button, state, UiMotion.Success.From))
+end
+
+function Motion.Success(button: GuiButton, sound: string?)
+	successJump(button)
 	task.delay(UiMotion.Success.SoundDelay, function()
 		-- Cantin 08/12 (passe son) : `sound` à la place ; absent d'Assets/Sounds : Success.Sound, comme avant.
 		if sound ~= nil and repeatBlocked(sound) then
 			return -- joué il y a moins de RepeatGap s : rien (pas un autre son à sa place)
 		end
 		if sound == nil or not Motion.TryPlaySound(sound) then
+			Motion.PlaySound(UiMotion.Success.Sound)
+		end
+	end)
+end
+
+-- L-532, L-464 : le serveur a accepté. Un son d'action parti au même moment (Shop_Buy de la boutique, message « Success »)
+-- est déjà le son de réussite : un seul son par geste. Bouton détruit entre-temps (liste refaite) : le son seul.
+function Motion.Confirmed(button: GuiButton)
+	local at = os.clock()
+	if button.Parent ~= nil then
+		successJump(button)
+	end
+	task.delay(UiMotion.Success.SoundDelay, function()
+		if lastActionSound < at - UiMotion.ClickGuard then
 			Motion.PlaySound(UiMotion.Success.Sound)
 		end
 	end)

@@ -9,7 +9,9 @@
 --     UI_Hover), appui (Press), relâché (Release). Les boutons nommés dans UiMotion.Success.Buttons
 --     (Buy, Equip, Claim, Confirm, Place, Equip Best…) font en plus Motion.Success à chaque clic,
 --     comme dans le prototype de Clément (tools/clement/ui_feel_proto.luau) : le serveur peut encore
---     refuser l'achat, le bouton a déjà sauté. Laissés de côté : le Template caché d'une liste (et ce
+--     refuser l'achat, le bouton a déjà sauté. L-532, L-464 (Features.SuccessOnConfirm, Motion.SuccessMode) : un achat ou
+--     une récompense attend la réponse du serveur (attribut du Player, ou fin de la fenêtre d'achat de Roblox) puis joue
+--     Motion.Confirmed ; annulé ou refusé : rien. Laissés de côté : le Template caché d'une liste (et ce
 --     qu'il contient ; ses copies, elles, sont branchées), un bouton à la racine d'un écran (Motion.Open
 --     met déjà la racine à l'échelle) et un bouton aussi grand que son parent (calque de glisser), sauf dans les
 --     écrans de UiMotion.Hover.FillParentScreens (a308, 22/11 : EquipButton des boutiques d'armes et d'auras).
@@ -59,6 +61,7 @@
 --   UiFeelController.RevealFlash()                    flash et zoom de la révélation, sans bannière
 --   UiFeelController.GetEscapeState()                 { Count, Active, Escaping, Reveals, Kind } (banc)
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -208,6 +211,83 @@ local function fillAllowed(object: GuiObject): boolean
 	return false
 end
 
+-- L-532, L-464 : boutons cliqués qui attendent la réponse du serveur, du plus ancien au plus récent (il répond dans l'ordre).
+-- patterns = nil : achat en Robux (la fenêtre de Roblox peut rester ouverte longtemps ; une seule à la fois).
+type Ask = { button: GuiButton, at: number, patterns: { string }? }
+local asks: { Ask } = {}
+
+local function patternsOf(button: GuiButton): { string }?
+	for screen, buttons in UiMotion.Success.OnConfirm.Attributes do
+		local patterns = buttons[button.Name]
+		if patterns ~= nil and button:FindFirstAncestor(screen) ~= nil then
+			return patterns
+		end
+	end
+	return nil
+end
+
+local function ask(button: GuiButton)
+	local patterns = patternsOf(button)
+	for index = #asks, 1, -1 do
+		if asks[index].button == button or (patterns == nil and asks[index].patterns == nil) then
+			table.remove(asks, index)
+		end
+	end
+	table.insert(asks, { button = button, at = os.clock(), patterns = patterns })
+end
+
+-- Attribut `name` du joueur changé par le serveur : la plus ancienne demande qui l'attend est acceptée.
+local function onAttribute(name: string)
+	if #asks == 0 then
+		return
+	end
+	local value = localPlayer:GetAttribute(name)
+	if value == nil or value == false or value == "" then
+		return -- remise à zéro (jour suivant…), pas une réponse
+	end
+	local now = os.clock()
+	for index = #asks, 1, -1 do
+		if asks[index].patterns ~= nil and now - asks[index].at > UiMotion.Success.OnConfirm.Wait then
+			table.remove(asks, index)
+		end
+	end
+	for index, entry in asks do
+		local patterns = entry.patterns
+		if patterns ~= nil then
+			for _, pattern in patterns do
+				if string.find(name, pattern) ~= nil then
+					table.remove(asks, index)
+					Motion.Confirmed(entry.button)
+					return
+				end
+			end
+		end
+	end
+end
+
+-- Refus du serveur (son UI_Deny du message) : la plus ancienne demande d'argent du jeu est oubliée.
+local function onDenied()
+	for index, entry in asks do
+		if entry.patterns ~= nil then
+			table.remove(asks, index)
+			return
+		end
+	end
+end
+
+-- Fenêtre d'achat de Roblox fermée : achetée, le bouton joue sa réussite ; annulée, il est oublié.
+local function onPromptFinished(purchased: boolean)
+	for index, entry in asks do
+		if entry.patterns == nil then
+			table.remove(asks, index)
+			if purchased then
+				Motion.Confirmed(entry.button)
+			end
+			return
+		end
+	end
+end
+
 local function wire(inst: Instance)
 	if inst.Parent == nil or not inst:IsA("GuiObject") or inTemplate(inst) then
 		return
@@ -233,7 +313,12 @@ local function wire(inst: Instance)
 	if SUCCESS[button.Name] and not successWired[button] and not successSkipped(button) then
 		successWired[button] = true
 		Motion.Activated(button):Connect(function()
-			Motion.Success(button)
+			local mode = Motion.SuccessMode(button)
+			if mode == "Click" then
+				Motion.Success(button)
+			elseif mode == "Server" then
+				ask(button)
+			end
 		end)
 	end
 end
@@ -1107,9 +1192,28 @@ function UiFeelController.Start()
 	if ok and type(markerSounds) == "table" then
 		Motion.SetSoundPlayer(function(name: string): boolean
 			-- son 2D, pour le joueur local seulement ; vague 59 : true s'il a joué (Motion.Click)
+			if name == UiMotion.Sounds.Deny then
+				onDenied() -- L-532, L-464
+			end
 			return markerSounds.play(name, nil) ~= nil
 		end)
 	end
+	-- L-532, L-464 : réponses attendues par les boutons d'achat (pcall : signaux absents d'un faux Roblox de banc).
+	pcall(function()
+		localPlayer.AttributeChanged:Connect(onAttribute)
+	end)
+	pcall(function()
+		MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, _productId: number, isPurchased: boolean)
+			if userId == localPlayer.UserId then
+				onPromptFinished(isPurchased)
+			end
+		end)
+		MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, _passId: number, wasPurchased: boolean)
+			if player == localPlayer then
+				onPromptFinished(wasPurchased)
+			end
+		end)
+	end)
 	chase = sibling("ChaseController")
 	RunService.Heartbeat:Connect(step)
 	-- Vague 46 : objet sorti d'un colis, mis à l'abri en zone safe (UnboxService, remote ItemSecured) ;
