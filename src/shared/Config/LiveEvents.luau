@@ -151,7 +151,8 @@ local Formats: { Format } = {
 -- revient à sa place, après SALE NIGHT. Config/Potions absent (bancs à liste de modules fixe) : là, comme avant.
 local POTIONS_ON: boolean = (function(): boolean
 	local ok, potions = pcall(function(): any
-		return require(script.Parent:FindFirstChild("Potions") :: any)
+		local module: any = script.Parent:FindFirstChild("Potions")
+		return (require :: any)(module)
 	end)
 	return not (ok and type(potions) == "table" and potions.On == false)
 end)()
