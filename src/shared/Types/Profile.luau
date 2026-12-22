@@ -79,6 +79,17 @@ export type Item = {
 	-- L-1002 (Features.Revenge) : copie d'un objet volé, achetée en Robux ; gardée par la remise à zéro du profil
 	-- (AdminService). Facultatif ; perdu si l'objet est volé.
 	Paid: boolean?,
+	-- L-1007 (Features.CovetedItems, CovetedService) : vols réussis entre joueurs, suit l'objet au vol. Facultatif, sans changement
+	-- de version : absent = 0 ; créé au premier vol compté. Une copie rachetée (Revenge) n'en a pas.
+	Coveted: Coveted?,
+}
+
+-- L-1007 : Count = vols comptés ; Day (jour UTC) et By ([UserId en texte] = true) = voleurs déjà comptés ce jour-là, au plus
+-- Config/Coveted.MaxThieves, effacés un autre jour. By ne part jamais au client.
+export type Coveted = {
+	Count: number,
+	Day: number?,
+	By: { [string]: boolean }?,
 }
 
 -- Mutation d'un objet ou d'un colis (DEV-131, L-084 point 3 ; Config/Mutations) : une par famille au
