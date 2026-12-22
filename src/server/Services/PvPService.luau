@@ -206,6 +206,10 @@
 --       listener(thief, victim, itemId, result, reason) ; result = "Stolen" (dépôt) ou "Returned"
 --       (échec : l'objet est revenu sur son présentoir), reason = raison du portage. Pour DEV-042
 --       (UI_TheftAlert, Adrénaline, batte équipée) et la télémétrie.
+--   PvPService.AfterSteal(thief, victim, entry)
+--       L-1002 : point d'accroche posé par RevengeService ; appelé au dépôt d'un objet volé à un vrai joueur, dans la même
+--       exécution que le transfert, avant les sauvegardes et ItemSecured. entry = l'objet dans le profil du voleur (à copier,
+--       jamais à changer). Sans yield. nil : rien.
 --   Branchés par TheftAlertService (DEV-042) : Adrénaline de la victime, réannonce de l'alerte quand
 --   plusieurs vols ont lieu chez elle, Lifetime.Defenses ; côté client, TheftAlertController.
 --
@@ -556,6 +560,7 @@ local IS_STUDIO = RunService:IsStudio()
 
 local PvPService = {}
 PvPService.Priority = PRIORITY
+PvPService.AfterSteal = nil :: ((thief: Player, victim: Player, entry: any) -> ())?
 
 -- Mini-jeu du verrou (Cantin 17/12, Features.LockTrapGame / …Dev) : point d'accroche, « non » par défaut (rien ne change).
 -- LockTrapService le remplace : un joueur retenu dans une boutique verrouillée n'est pas sorti devant la porte par les
@@ -1793,6 +1798,13 @@ local function deposit(theft: Theft, root: BasePart)
 		Odds = if entry then entry.Odds else nil, -- Cantin 21/12 (Shared/KeptOdds) : le « 1 IN N » de son ouverture aussi
 		AntiTheft = if theft.Floor then true else nil,
 	}
+	local afterSteal = PvPService.AfterSteal
+	if victim and afterSteal then -- L-1002 : une erreur ici ne touche jamais au vol
+		local hooked, hookErr = pcall(afterSteal :: any, thief, victim, thiefData.Items[theft.Uid])
+		if not hooked then
+			warn(`[PvPService] AfterSteal ({theft.ItemId}) : {hookErr}`)
+		end
+	end
 	local slot = if theft.Floor or toHand then nil else DisplayService.PlaceAuto(thief, theft.Uid, root.Position)
 	CarryService.Consume(thief, "Deposited")
 	-- Vague 50 (a158) : l'arrivée en zone safe (UI_Escape, remote ItemSecured, a154) part aussi pour un objet volé
