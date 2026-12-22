@@ -121,6 +121,9 @@ local Attributes = {
 		{ Name = "Q", On = "tuile de UI_SkillTree (avec R : coordonnées hexagonales)", By = "SkillTreeController" },
 		{ Name = "RarityColor", On = "palier Assets/UI/ShopCardBg/<Rareté> (avec BorderColor, IconScale…)", By = "Shared/ShopCardTier" },
 		-- Posé par le code, lu par le client
+		{ Name = "HazardArmedAt", On = "Player dans un magasin piégé : heure serveur où ses pièges comptent, −1 au repos", By = "StoreHazardService, StoreHazardController" },
+		{ Name = "HazardSeenAt", On = "Player : heure serveur où une caméra a commencé à le voir", By = "StoreHazardService, StoreHazardController" },
+		{ Name = "HazardHitAt", On = "pièce d'un dossier Hazards : heure serveur du dernier déclenchement", By = "StoreHazardService, StoreHazardController" },
 		{ Name = "BoxZone", On = "Model d'un colis (tag ShelfBox), posé par le serveur : zone écrite « ZONE N » (a517)", By = "Shared/BoxZoneTag, BoxZoneTagController, RevealController" },
 		{ Name = "BoxModelZone", On = "Model d'un colis (tag ShelfBox), posé par le serveur quand le modèle BOX_Z<n>_<Rareté> de la zone est pris (L-758) : le client reprend le même à l'ouverture", By = "Shared/BoxModel, StoreHeistService, Reveal/Unbox" },
 		{ Name = "TutorialSpawnLook", On = "personnage à l'apparition du tuto (Vector3, direction du regard ; L-956, Features.TutorialSpawnCamera)", By = "TutorialService, SpawnCameraController" },

@@ -26,6 +26,7 @@
 | **Invisible 2 min** (boost Robux, 79 R$) : invisible aux joueurs et aux vigiles, visible dès qu'on tient un objet ; aucun bouton à l'écran. Rien à voir avec l'invisibilité des équipements | `InvisibleBoost` : éteint | Cantin 14/12 : « pour cette tâche-là, on va pas la sortir maintenant en prod. Tu la mets en réserve aux prochaines mises à jour » | Icône `UI_Icon_Invisible` ; créer les produits DEV et PROD au nom du groupe, hors vente (Id à 0 aujourd'hui) ; essai à deux (vu ou pas vu, vigiles, objet pris) | L-832 |
 | **Sondages admin** | `AdminPollsTab` : éteint · `AdminTitlesTab` : allumé | Réserve du 17/12 ; les titres sortent seuls | `UI_Poll` | L-913 |
 | **Sifflotement du vigile**, le son | `GuardWhistleSound` : éteint | — | L'oui de Clément après l'écoute des trois phrases | — |
+| **Pièges des magasins, zones 7 à 12** : caméra, rayon, dalle | `StoreHazards` : éteint | Cantin 18/12 | Zones 7 à 12, dossiers `Hazards` de Clément, accord sur la répartition et les V0 | banc `pieges-magasins` |
 
 ## B. Codé, attend un essai ou un choix de Cantin
 

@@ -136,6 +136,7 @@ local Store: ModelSpec = {
 			},
 			Note = "facultatif : sans lui, des morceaux V0 de la couleur de Ceiling, L-198",
 		},
+		{ Name = "Hazards", Class = "Folder", Optional = true, Silent = true, Note = "facultatif : pièges des zones 7 à 12, Config/StoreHazards" },
 	},
 }
 
