@@ -47,9 +47,9 @@ passe() { # $1 = passe, $2 = nombre minimal de vérifications
 	total=$((total + ${cf% *})); fails=$((fails + ${cf#* }))
 	if [ -z "${PARTIE:-}" ] && [ "${cf% *}" -lt "$2" ]; then rate "ÉCHEC passe $1 : ${cf% *} vérifications, au moins $2 attendues"; fi
 }
-passe dev 97
-passe coupe 57
-passe prod 52
+passe dev 105
+passe coupe 65
+passe prod 60
 
 mutant() { # $1 = nom, $2 = passe, $3 = partie, $4 = fichier sous src, $5 = programme perl, $6 = vérification qui doit rougir
 	local out key="${4#server/}"
