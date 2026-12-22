@@ -106,7 +106,13 @@ P=client/Controllers/Carry/HandPath.luau
 for PASS in ${PR_PASSES:-on off mutants}; do
 	if [ "$PASS" = "mutants" ]; then
 		mutant partMains $P 's/weld\.C0 = session\.home/local _ = weld/' "soudure du serveur pas rendue"
-		mutant partMains $P 's/return target \+ look \* HandPath/return target + look * 0 * HandPath/' "objet profond à travers la tête"
+		mutant partMains $P 's/hands\.LookVector \* session\.ahead/hands.LookVector * 0/' "objet profond à travers la tête"
+		mutant partMains $P 's/session\.ahead = depth \/ 2 \+ V\.Ahead/session.ahead = math.min(depth \/ 2 + V.Ahead, 4)/' "avance plafonnée"
+		mutant partMains $P 's/ClearAt = 5\.45/ClearAt = 3.5/' "recul trop tôt"
+		mutant partMains $P 's/BackMax = 0\.25/BackMax = 0.1/' "recul trop court pour un gros objet"
+		mutant partMains $P 's/(session\.home = CFrame\.new\(0, head)/session.ahead = 0; $1/' "pose sans avance"
+		mutant partMains $P 's/MaxDepth = 20/MaxDepth = 60/' "25 studs dans les mains"
+		mutant partMains $P 's/session\.contact \* \(1 - riseAt\(u\)\)/0/' "hauteur du film ignorée"
 		mutant partMains $P 's/ghost:Destroy\(\)/local _ = ghost/' "copie laissée dans Workspace"
 		mutant partMains $P 's/root\.CFrame\.Rotation \+/(left :: any).CFrame.Rotation * CFrame.Angles(0, (left :: any).CFrame.Position.Y, 0) +/' "objet qui tourne dans les mains"
 		mutant partMains client/Controllers/CarryController.luau 's/\tif startHands\(localPlayer\.Character, deferred\) then/\tif false then/' "caché jusqu à Grab"
