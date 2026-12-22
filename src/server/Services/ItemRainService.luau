@@ -249,8 +249,8 @@ local function zoneAt(position: Vector3): number?
 end
 
 -- L-186 : premier sol plein sous (x, z), s'il est au niveau `top` de la rue, à plat, et sans rien de visible à plus de
--- DecorHeight studs au-dessus de lui (auvent, toit, lampadaire). Le rayon reprend juste sous chaque pièce traversée
--- (invisible, ou décor sans collision posé au sol : neige, marquages).
+-- DecorHeight studs au-dessus de lui (auvent, toit, lampadaire). Le rayon passe les volumes invisibles et reprend juste
+-- sous le décor sans collision posé au sol (neige, marquages).
 local function openGround(x: number, z: number, top: number, rays: Rays): Vector3?
 	local height = top + RAY_HEIGHT
 	local bottom = height - RAY_LENGTH
@@ -272,8 +272,12 @@ local function openGround(x: number, z: number, top: number, rays: Rays): Vector
 				end
 				return result.Position
 			end
+			height = math.min(height, y) - 0.01
+		else
+			-- Volume invisible : ignoré pour toute la recherche, le rayon repart du même point.
+			table.insert(rays.Exclude, result.Instance)
+			rays.Params.FilterDescendantsInstances = rays.Exclude
 		end
-		height = math.min(height, y) - 0.01
 	end
 	return nil
 end
@@ -394,6 +398,7 @@ local function findSpot(): (Vector3?, number)
 		return nil, 0
 	end
 	local rays = newRays()
+	local bodies = table.clone(rays.Exclude) -- sans les volumes invisibles : un mur invisible mais plein compte
 	local offsets = {
 		Vector3.new(ItemRain.Clearance, 0, 0),
 		Vector3.new(-ItemRain.Clearance, 0, 0),
@@ -437,7 +442,7 @@ local function findSpot(): (Vector3?, number)
 			end
 		end
 		if clear and byGround then
-			clear = noWallAround(ground, offsets, rays.Exclude)
+			clear = noWallAround(ground, offsets, bodies)
 		end
 		-- Jamais en zone safe (hub compris) : ni le point du sol, ni la hauteur d'un joueur debout dessus (un volume
 		-- de zone safe peut commencer au-dessus du sol).

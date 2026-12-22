@@ -55,7 +55,7 @@ for P in ${PASSES:-on off prod mutants}; do
 			RAIN=server/Services/ItemRainService.luau; CC=server/Services/ContractChecker.luau; OUT=client/Controllers/OutlineController.luau; WIND=client/Controllers/WindSwayController.luau
 			mutant zones pluie $RAIN 'local area = if hasStreet[zone] then nil else streetBetweenStores(zone)' 'local area: Area? = nil'
 			mutant toit pluie $RAIN ' or (highest :: number) - y > ItemRain.DecorHeight' ''
-			mutant mur pluie $RAIN 'clear = noWallAround(ground, offsets, rays.Exclude)' 'clear = true'
+			mutant mur pluie $RAIN 'clear = noWallAround(ground, offsets, bodies)' 'clear = true'
 			mutant refus pluie $RAIN 'if not ok then
 					return false, why' 'if false then
 					return false, why'
