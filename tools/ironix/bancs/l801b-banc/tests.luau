@@ -4,7 +4,7 @@
 -- Régressions attrapées : BEST sur plusieurs lignes d'un onglet ; BEST sur la première payable ou la plus chère au lieu de la
 -- moins chère ; BEST sur une ligne que le joueur ne peut pas payer (ou un BEST quand rien n'est payable) ; BEST qui ne suit pas
 -- l'argent ni l'onglet ; ComingSoon absent d'un onglet court ou montré avec l'interrupteur coupé ; contour doré (BestOutline)
--- laissé sur une ligne qui n'est plus la meilleure ; coupé : le moindre BestTag ou ComingSoon montré.
+-- laissé sur une ligne qui n'est plus la meilleure ; coupé : le moindre BestTag montré, ou ComingSoon parti avec lui (L-1001).
 
 local FEATURES = "shared/Config/Features.luau"
 local function setFeature(name, value)
@@ -146,12 +146,13 @@ if ON then
 	local c = gui():FindFirstChild("ComingSoon", true)
 	check(c.LayoutOrder > 2, `ComingSoon après les lignes (LayoutOrder {c.LayoutOrder})`)
 else
-	section("coupé : BestTag et ComingSoon jamais montrés")
+	section("coupé : BestTag jamais montré ; ComingSoon sans interrupteur depuis L-1001")
 	for _, tab in { "Defense", "Attack", "Money" } do
 		List.SelectTab(tab)
 		setCash(1e18)
 		check(bests() == "", `{tab}, tout payable : aucun BestTag`)
-		check(not soon(), `{tab} : ComingSoon caché`)
+		-- L-1001 (22/12) : « y a pas de best » éteint UpgradesBestTag sans retirer « coming soon » (onglets à moins de 4 lignes).
+		check(soon(), `{tab} (moins de 4 lignes) : ComingSoon montré`)
 		setCash(0)
 	end
 	check(price("GlassThickness") == SkillTree.ById.GlassThickness.Prices[1], "prix inchangés")
