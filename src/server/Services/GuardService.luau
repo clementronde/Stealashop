@@ -1563,9 +1563,17 @@ local function refreshRayFilter()
 	if preview then
 		table.insert(list, preview)
 	end
+	local nav: any = GuardService._Nav
+	local both = nav ~= nil and (nav.On() or nav.StatsOn())
+	if nav ~= nil then
+		nav.NewStep()
+		if nav.KeepFilter(list, both) then
+			return -- 22/12 (Features.GuardRayThrift) : la même liste est déjà posée
+		end
+	end
 	rayParams.FilterDescendantsInstances = list
-	if GuardService._Nav and (GuardService._Nav.On() or GuardService._Nav.StatsOn()) then
-		GuardService._Nav.SetFilter(list) -- Cantin 06/12 (GuardNavV2) : mêmes exclusions pour les rayons du corps
+	if both then
+		nav.SetFilter(list) -- Cantin 06/12 (GuardNavV2) : mêmes exclusions pour les rayons du corps
 	end
 end
 
@@ -1746,6 +1754,8 @@ local function farthestReachable(guard: Guard, waypoints: { PathWaypoint }, inde
 	local side = if navOn then navOn.HalfWidth(guard) else 0.75 * guard.agentRadius
 	-- f70c3 (Chase.PathAvoid) : flancs aussi à hauteur des genoux, pour ne pas couper le coin d'une table basse.
 	local kneeSides = GuardService._PathAvoid ~= nil and GuardService._PathAvoid.Enabled()
+	-- 22/12 (Features.GuardRayThrift) : les six rayons ci-dessous sont aussi ceux de Nav.Reach : tirés une seule fois.
+	local outline = kneeSides and navOn ~= nil and navOn.OutlineDone(guard)
 	local best = index
 	for i = index + 1, math.min(#waypoints, index + math.floor(lookahead) - 1) do
 		local waypoint = waypoints[i]
@@ -1762,7 +1772,7 @@ local function farthestReachable(guard: Guard, waypoints: { PathWaypoint }, inde
 				and clearLine(from + across, to + across) and clearLine(from - across, to - across)
 				and (not kneeSides or (clearLine(from + across - knee, to + across - knee)
 					and clearLine(from - across - knee, to - across - knee))))
-				or (navOn and not navOn.Reach(guard, to)) -- 06/12 (GuardNavV2) : et la boîte de son corps (planches fines)
+				or (navOn and not navOn.Reach(guard, to, outline)) -- 06/12 (GuardNavV2) : et la boîte de son corps (planches fines)
 			then
 				break
 			end
@@ -1877,6 +1887,17 @@ local function gaitSpeed(guard: Guard, name: string): number
 	return math.clamp(guard.humanoid.WalkSpeed / (reference * guard.scale), GAIT_SPEED_MIN, maximum)
 end
 
+-- 22/12 (Features.GuardGaitThrift) : cette boucle (Run ou Walk) joue déjà à cette vitesse : rien à renvoyer. Coupé, ou autre
+-- animation : non. Champ et non locale (limite des 200 locales).
+GuardService._GaitSame = function(guard: Guard, name: string, speed: number): boolean
+	local switch: any = GuardService._Switch
+	if GAIT_REFERENCE[name] == nil or switch == nil or not switch.On("GuardGaitThrift") or not guard.anims:IsPlaying(name) then
+		return false
+	end
+	local track: AnimationTrack? = guard.anims:GetTrack(name)
+	return track ~= nil and math.abs(track.Speed - speed) <= 1e-3
+end
+
 -- Joue Run ou Walk au pas du vigile ; déjà en cours, seule sa vitesse change.
 local function playGait(guard: Guard, name: string)
 	guard.gaitWalk = guard.humanoid.WalkSpeed -- 02/12 (Features.GuardGaitThrottle) : pas calé sur cette WalkSpeed
@@ -1884,7 +1905,11 @@ local function playGait(guard: Guard, name: string)
 	if name == "Run" and GuardService._Gait and GuardService._Gait.Run(guard.anims, guard.humanoid.WalkSpeed, guard.speed, gaitSpeed(guard, name), guard.scale) then
 		return
 	end
-	guard.anims:Play(name, nil, nil, gaitSpeed(guard, name))
+	local speed = gaitSpeed(guard, name)
+	if GuardService._GaitSame(guard, name, speed) then
+		return -- 22/12 (Features.GuardGaitThrift) : retour à pied, la même demande 10 fois par seconde
+	end
+	guard.anims:Play(name, nil, nil, speed)
 end
 
 -- Toute écriture du WalkSpeed d'un vigile en jeu passe par ici : Run et Walk, s'ils jouent,
@@ -1957,7 +1982,10 @@ local function setWalkSpeed(guard: Guard, value: number)
 		guard.gaitWalk = value
 	end
 	for name in GAIT_REFERENCE do
-		guard.anims:AdjustSpeed(name, gaitSpeed(guard, name))
+		local speed = gaitSpeed(guard, name)
+		if not GuardService._GaitSame(guard, name, speed) then -- 22/12 : pas plafonné (course rapide), la même vitesse
+			guard.anims:AdjustSpeed(name, speed)
+		end
 	end
 	if GuardService._Gait and guard.anims:IsPlaying("Run") then
 		playGait(guard, "Run") -- a277 : Run ou Sprint selon le nouveau pas
@@ -5026,7 +5054,7 @@ local function patrolStep(guard: Guard, now: number)
 	-- Cantin 06/12 (GuardNavV2, Guard/Nav) : jour et nuit, tout droit seulement si son corps passe jusqu'au point (sa
 	-- largeur réelle), et pas juste après une marche sur place (le chemin d'abord).
 	local nav: any = GuardService._NavOn()
-	local direct = if nav then not nav.Forced(guard, now) and nav.Clear(guard, goal)
+	local direct = if nav then not nav.Forced(guard, now) and nav.PatrolClear(guard, goal, now)
 		else clearLine(from, to) and clearLine(from - knee, to - knee)
 			and (side == Vector3.zero or (clearLine(from + side, to + side) and clearLine(from - side, to - side)
 				and clearLine(from + side - knee, to + side - knee) and clearLine(from - side - knee, to - side - knee)))
