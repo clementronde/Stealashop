@@ -271,7 +271,7 @@ function StoreHazardService.Start()
 	while true do
 		if StoreHazardService.On() then
 			task.wait(Config.Tick)
-			local ok, err = pcall(StoreHazardService.Step)
+			local ok, err = pcall(StoreHazardService.Step :: any) -- :: any : comme Shared/Loader (ancien solveur)
 			if not ok then
 				warn(`[StoreHazardService] contrôle : {err}`)
 			end

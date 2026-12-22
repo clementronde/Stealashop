@@ -335,7 +335,7 @@ local LAYOUTS = {
 	{ "12 caméra + rayon", 12, "CoralPalace", { laser(1, -20), WATCH } },
 }
 local N = 120
-for _, layout in LAYOUTS do
+for _, layout in if RAPIDE then {} else LAYOUTS do
 	local out = {}
 	for _, careful in { false, true } do
 		local total, worst, alerts, slows = 0, 0, 0, 0

@@ -36,6 +36,7 @@ fi
 {
 	echo "--!nocheck"
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
+	if [ -n "${MUTATION:-}" ]; then echo "RAPIDE = true"; else echo "RAPIDE = false"; fi # mutants : sans les temps de vol
 	echo "SOURCES = {}"
 	for f in $FILES; do printf 'SOURCES["%s"] = [==========[\n' "$f"; cat "$T/src/$f.luau"; printf '\n]==========]\n'; done
 	tr -d '\r' < "$H/monde.luau"

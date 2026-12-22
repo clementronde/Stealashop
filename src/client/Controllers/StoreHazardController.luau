@@ -82,7 +82,7 @@ local function collect(store: Model): Shown?
 			continue
 		end
 		local pivoted = head :: PVInstance?
-		table.insert(pieces, {
+		local piece: Piece = {
 			Model = model,
 			Family = family,
 			Number = number,
@@ -92,7 +92,8 @@ local function collect(store: Model): Shown?
 			BoxRest = box.CFrame,
 			Phase = "Off",
 			HitAt = model:GetAttribute(Config.HitAttribute),
-		})
+		}
+		table.insert(pieces, piece)
 	end
 	return if #pieces > 0
 		then { Level = Config.Levels[plan.Level], Pieces = pieces, Folder = folder, Count = #folder:GetChildren() }
@@ -203,9 +204,10 @@ function StoreHazardController.Refresh()
 			end
 		end
 	end
-	if next(shown) ~= nil and connection == nil then
+	local some = next(shown) ~= nil
+	if some and not connection then
 		connection = RunService.PreRender:Connect(StoreHazardController.Draw)
-	elseif next(shown) == nil and connection ~= nil then
+	elseif not some and connection then
 		connection:Disconnect()
 		connection = nil
 	end
