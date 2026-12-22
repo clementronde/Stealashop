@@ -5246,6 +5246,25 @@ local Features = {
 	-- Lu au démarrage et à chaque contrôle. false = comme avant, exactement.
 	TrapsThiefOnly = false,
 	TrapsThiefOnlyDev = true,
+	-- Mobile (Cantin 22/12, lot perf-client ; rendu identique). false = exactement comme avant.
+	-- Recherches dans toute la map (démarrage du client ; VISUAL EFFECTS ou OTHERS' AURAS passés sur OFF) faites par le moteur
+	-- (QueryDescendants) au lieu d'un parcours en Luau : HubController, ExclusiveShowcaseController, CosmeticController.
+	ClientScanQuery = true,
+	ClientScanQueryDev = true,
+	-- Calculs refaits plusieurs fois par seconde pour la même réponse : antivol de l'objet tenu (DisplayController), chances de
+	-- la caisse du hub quand elle est trop loin pour être lue (ExclusiveShowcaseController), porteur de chaque effet de trail
+	-- (CosmeticController).
+	ClientRepeatLite = true,
+	ClientRepeatLiteDev = true,
+	-- Audit des écrans B1 (22/12) : traverser la zone du noob (InviteZone) un objet porté ou pendant le tuto n'ouvre plus la
+	-- fenêtre d'invitation de Roblox (HubController.inviteBlocked, lu à chaque entrée). false = comme avant.
+	HubInviteGuard = true,
+	HubInviteGuardDev = true,
+	-- Audit argent A5 (22/12) : ×2 des gains hors ligne, fenêtre d'achat ouverte plus de 60 s : CLAIM attend la fin de l'achat
+	-- puis le reçu, 180 s au plus (OfflineController, lu à chaque clic). Achat Robux : DEV seul jusqu'à l'essai de Cantin (C2).
+	-- false = comme avant.
+	OfflineDoubleFix = false,
+	OfflineDoubleFixDev = true,
 }
 
 export type Features = typeof(Features)

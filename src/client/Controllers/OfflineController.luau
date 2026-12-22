@@ -169,6 +169,16 @@ local CLAIM_TIMEOUT = 5 -- s sans versement après un Claim : l'écran peut se r
 -- achat ; pendant ce temps, ni Claim ni 2e fenêtre.
 local BUY_OPEN_TIMEOUT = 60
 local BUY_RECEIPT_WAIT = 15
+-- Audit argent A5 (22/12, Features.OfflineDoubleFix / …Dev, lu à chaque clic) : fenêtre d'achat ouverte plus de
+-- BUY_OPEN_TIMEOUT s (recharge de Robux au milieu) : Claim repartait avant le reçu, le ×2 payé passait à une absence
+-- suivante. Claim attend la fin signalée de l'achat, BUY_OPEN_MAX s au plus (V0 : jamais bloqué pour de bon). Coupé : comme avant.
+local BUY_OPEN_MAX = 180
+local doubleFix: () -> boolean = function(): boolean
+	return false
+end
+pcall(function()
+	doubleFix = (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Watch("OfflineDoubleFix")
+end)
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -370,7 +380,7 @@ local function onDouble()
 	if claiming or buying() or pending() < 1 then
 		return
 	end
-	buyingUntil = os.clock() + BUY_OPEN_TIMEOUT
+	buyingUntil = os.clock() + (if doubleFix() then BUY_OPEN_MAX else BUY_OPEN_TIMEOUT)
 	buyingId = offer.Id
 	local ok, err = pcall(function()
 		game:GetService("MarketplaceService"):PromptProductPurchase(localPlayer, offer.Id)
@@ -383,7 +393,12 @@ end
 
 -- Cantin 17/12 : fin de la fenêtre d'achat du ×2. Sans achat : Claim et ×2 libres ; acheté : le reçu a BUY_RECEIPT_WAIT s.
 local function onPurchaseFinished(userId: number, productId: number, purchased: boolean)
-	if userId ~= localPlayer.UserId or productId ~= buyingId or not buying() then
+	if userId ~= localPlayer.UserId or productId ~= buyingId then
+		return
+	end
+	-- A5 : acheté après le plafond, le reçu arrive : Claim attend quand même (gains encore là, aucun Claim parti).
+	local late = purchased and doubleFix() and pending() >= 1 and not claiming
+	if not buying() and not late then
 		return
 	end
 	buyingUntil = if purchased then os.clock() + BUY_RECEIPT_WAIT else 0

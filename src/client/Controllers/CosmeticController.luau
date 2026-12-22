@@ -63,6 +63,36 @@ local localPlayer = Players.LocalPlayer
 local auras: { [Instance]: boolean } = {} -- pièce d'aura V0 (BasePart) ou Attachment copié d'un modèle FX_
 local elapsed = 0
 
+-- Cantin 22/12 (mobile ; Features.ClientScanQuery / ClientScanQueryDev, lu à chaque parcours) : recherche faite par le moteur
+-- (QueryDescendants : #Nom ou classes, IsA) au lieu de lire toute la map en Luau ; coupé, module ou méthode absents :
+-- GetDescendants, comme avant. L'appelant refait toujours son propre test.
+local scanQuery: () -> boolean = function(): boolean
+	return false
+end
+pcall(function()
+	scanQuery = (require((ReplicatedStorage:FindFirstChild("Shared") :: any):FindFirstChild("PerfLite")) :: any).Watch("ClientScanQuery")
+end)
+local function scan(selector: string): { Instance }
+	if scanQuery() then
+		local ok, found = pcall(function(): any
+			return (Workspace :: any):QueryDescendants(selector)
+		end)
+		if ok and type(found) == "table" then
+			return found
+		end
+	end
+	return Workspace:GetDescendants()
+end
+
+-- Cantin 22/12 (mobile ; Features.ClientRepeatLite / ClientRepeatLiteDev) : à chaque pas du trail à l'arrêt, le porteur d'un
+-- effet n'est cherché qu'une fois par pièce (stepTrailStop).
+local repeatLite: () -> boolean = function(): boolean
+	return false
+end
+pcall(function() -- facultatif (faux arbres des bancs) : absent, comme avant
+	repeatLite = (require((ReplicatedStorage:FindFirstChild("Shared") :: any):FindFirstChild("PerfLite")) :: any).Watch("ClientRepeatLite")
+end)
+
 -- D'où l'on regarde : la caméra, sinon le perso du joueur local.
 local function viewPoint(): Vector3?
 	local camera = Workspace.CurrentCamera
@@ -384,15 +414,41 @@ local function releaseEmitter(inst: Instance)
 	end
 end
 
+-- ClientRepeatLite : même réponse que characterOf ; `known` garde, le temps d'un pas, le porteur de chaque parent remonté
+-- (false : aucun), partagé par les effets d'une même pièce.
+local function sharedCharacterOf(inst: Instance, known: { [Instance]: any }): Model?
+	local path: { Instance } = {}
+	local found: any = false
+	local node = inst.Parent
+	while node ~= nil and node ~= Workspace do
+		local kept = known[node]
+		if kept ~= nil then
+			found = kept
+			break
+		end
+		table.insert(path, node)
+		if node:IsA("Model") and node:FindFirstChildOfClass("Humanoid") ~= nil then
+			found = node
+			break
+		end
+		node = node.Parent
+	end
+	for _, step in path do
+		known[step] = found
+	end
+	return if found then found :: Model else nil
+end
+
 local function stepTrailStop()
 	local state: { [Instance]: boolean } = {}
+	local known: { [Instance]: any }? = if repeatLite() then {} else nil
 	for inst in trailEmitters do
 		if inst.Parent == nil then
 			trailEmitters[inst] = nil
 			stopOff[inst] = nil
 			continue
 		end
-		local character = characterOf(inst)
+		local character = if known then sharedCharacterOf(inst, known) else characterOf(inst)
 		if character == nil then
 			continue
 		end
@@ -680,7 +736,7 @@ local function applyVfx()
 		setPieceHidden(inst, reduced)
 	end
 	if reduced then
-		for _, inst in Workspace:GetDescendants() do
+		for _, inst in scan(table.concat(CUT_CLASSES, ", ")) do
 			cutOne(inst)
 		end
 	else
@@ -704,7 +760,7 @@ local function applyOthers()
 	end
 	othersOff = off
 	if off then
-		for _, inst in Workspace:GetDescendants() do
+		for _, inst in scan("Trail") do
 			othersCutOne(inst)
 		end
 	else
@@ -806,7 +862,7 @@ function CosmeticController.Start()
 	-- L-661 : coupure du trail à l'arrêt, un pas toutes les TrailStop.Interval s (rien interrupteur coupé).
 	local trailStop = TRAIL_STOP
 	if trailStop ~= nil then
-		for _, inst in Workspace:GetDescendants() do
+		for _, inst in scan("ParticleEmitter") do
 			trackTrail(inst)
 		end
 		RunService.Heartbeat:Connect(function(dt: number)
