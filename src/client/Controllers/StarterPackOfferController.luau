@@ -246,6 +246,8 @@ local function stepShared(gate: any)
 	local shown = if own and own:IsA("ScreenGui") then own else (if gui then gui:FindFirstChild(SHOP_SCREEN) else nil)
 	if shown and shown:IsA("ScreenGui") then
 		gate.HideWhenClosed(KEY, shown)
+	else
+		gate.Hide(KEY)
 	end
 end
 

@@ -576,6 +576,9 @@ local function unbind()
 			connection:Disconnect()
 		end
 	end
+	if current ~= nil and OfferGate ~= nil then
+		OfferGate.Hide(OFFER_KEY) -- écran parti, bandeau affiché : sa place est rendue
+	end
 	current = nil
 end
 

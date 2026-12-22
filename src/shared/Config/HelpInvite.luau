@@ -36,7 +36,7 @@ local HelpInvite = {
 		-- Robux de Clément s'ouvre sur l'onglet ShopTab, où est la carte ×2 Speed.
 		Button = "Card.SpeedButton",
 		Price = "Card.SpeedButton.Price.Amount",
-		Text = '<font color="#FFD23A">Not fast enough?</font> Get ×2 Speed on your treadmill, forever!', -- V0
+		Text = '<font color="#FFD23A">Not fast enough?</font> ×2 Speed doubles your treadmill gains.', -- V0
 		ShopTab = "Gamepasses",
 		ShopScreen = "UI_RobuxShop_v2",
 	},

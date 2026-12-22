@@ -220,6 +220,7 @@ end
 refresh = function()
 	local gui = screen()
 	if gui == nil then
+		hasTurn(false) -- écran parti : la place de la carte est rendue
 		return
 	end
 	bind(gui)

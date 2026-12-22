@@ -1194,6 +1194,16 @@ local List: { RemoteDef } = {
 		RatePerSecond = 2, -- V0 proposé (Cantin, 23/11)
 	},
 	{
+		-- Cantin 22/12 (Features.NotificationAskAtGift) : la fenêtre d'accord aux notifications de Roblox va être montrée à ce
+		-- joueur (NotificationController). NotificationService note NotificationAsked dans son profil, si la demande était due :
+		-- jamais remontrée. Un client qui ment ne change que sa propre demande.
+		Name = "NotificationPrompted",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1,
+	},
+	{
 		-- a414 (vague GC7, Features.Analytics), absent du tableau 9.4 : étape d'un entonnoir que seul le client voit (écran de
 		-- chargement fermé, boutique ouverte, offre regardée, bouton d'achat ; FunnelController). step = clé de
 		-- Config/Funnels.ClientSteps (toute autre est ignorée) ; value = secondes de chargement (Loaded seulement).

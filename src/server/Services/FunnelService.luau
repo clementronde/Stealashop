@@ -515,7 +515,16 @@ function FunnelService.Init()
 	MarketplaceService.PromptProductPurchaseFinished:Connect(function(userId: number, _productId: number, purchased: boolean)
 		onRobuxBought(Players:GetPlayerByUserId(userId), purchased)
 	end)
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, _passId: number, purchased: boolean)
+	MarketplaceService.PromptGamePassPurchaseFinished:Connect(function(player: Player, passId: number, purchased: boolean)
+		if purchased then -- Cantin 22/12 : un essai gratuit commencé finit comme un achat, il n'en est pas un (Trials)
+			local module = script.Parent:FindFirstChild("MonetizationService")
+			local ok, bought = pcall(function(): boolean
+				return (require :: any)(module).Trials.isBought(player, passId)
+			end)
+			if ok and not bought then
+				return
+			end
+		end
 		onRobuxBought(player, purchased)
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)

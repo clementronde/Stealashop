@@ -16,7 +16,7 @@
 --     par jour et par joueur : NotificationService.Plan choisit (objet, puis cadeau du jour, puis gains hors ligne). MessageId
 --     vides : ni planifiés ni envoyés, et les autres moments partent exactement comme avant ;
 --   - demande d'accord au cadeau de fin de tuto (Features.NotificationAskAtGift) : attribut Notifications.AskAttribute du
---     Player ; NotificationAsked du profil noté quand elle est due : jamais deux fois. Coupé : ni attribut ni note.
+--     Player ; NotificationAsked du profil noté quand la fenêtre va être montrée : jamais deux fois. Coupé : ni attribut ni note.
 -- Le retour du joueur (PlayerAdded, n'importe quel serveur) retire ses notifications planifiées.
 --
 -- File partagée (MemoryStoreService, carte triée MapName) : clé « <moment>:<userId> », valeur { u, m, p } (UserId,
@@ -24,8 +24,8 @@
 -- une ligne est prise par UpdateAsync (champ c = JobId, sortée hors de la plage, expire après ClaimSeconds) :
 -- un seul serveur l'envoie. Une erreur de MemoryStore ou de HTTP n'arrête rien : avertissement, notification perdue.
 --
--- Sécurité : le seul remote, ReportFocus(focused), ne fait que choisir si le vol d'un objet de ce joueur lui est
--- signalé hors du jeu ; aucune valeur venue du client n'entre dans un envoi. La clé d'API vit dans les secrets du
+-- Sécurité : NotificationPrompted() ne fait que noter la demande de ce joueur ; ReportFocus(focused) ne fait que choisir si
+-- le vol d'un objet de ce joueur lui est signalé hors du jeu ; aucune valeur venue du client n'entre dans un envoi. La clé d'API vit dans les secrets du
 -- jeu (HttpService:GetSecret), jamais dans le code.
 --
 -- API (côté serveur) :
@@ -407,8 +407,9 @@ local function onTestAttribute()
 end
 
 -- 22/12 (Features.NotificationAskAtGift) : quand demander l'accord. Tuto pas fini : AskSoon (le client réserve son tour) ; tuto fini
--- et refermé (attribut TutorialStep à 0 ou absent, cadeau de fin donné) : AskNow et NotificationAsked noté ; tuto déjà fini à
--- l'arrivée : AskNow après AskReturning s. Un contrôle par seconde, arrêté dès que la demande est due.
+-- et refermé (attribut TutorialStep à 0 ou absent, cadeau de fin donné) : AskNow ; tuto déjà fini à l'arrivée : AskNow après
+-- AskReturning s. Un contrôle par seconde, arrêté dès que la demande est due. NotificationAsked est noté juste avant que le client
+-- montre la fenêtre (remote NotificationPrompted) : parti avant, ou fenêtre refusée d'avance par Roblox, redemandé à la séance suivante.
 local function askLoop(player: Player)
 	local data: any = DataService.Get(player)
 	if data == nil or data.NotificationAsked ~= nil or not switchOn("NotificationAskAtGift") then
@@ -425,11 +426,17 @@ local function askLoop(player: Player)
 	end
 	while player.Parent ~= nil and DataService.Get(player) == data do
 		if done() then
-			data.NotificationAsked = os.time() -- noté avant la demande : jamais deux fois
 			player:SetAttribute(Notifications.AskAttribute, Notifications.AskNow)
 			return
 		end
 		task.wait(1)
+	end
+end
+
+local function onPrompted(player: Player)
+	local data: any = DataService.Get(player)
+	if data ~= nil and data.NotificationAsked == nil and player:GetAttribute(Notifications.AskAttribute) == Notifications.AskNow then
+		data.NotificationAsked = os.time()
 	end
 end
 
@@ -467,6 +474,9 @@ function NotificationService.Init()
 		warn(`[NotificationService] MemoryStore indisponible ({result}) : seuls les envois immédiats partent`)
 	end
 	DataService.OnProfileReleasing(onProfileReleasing)
+	pcall(function() -- faux Net d'un banc
+		(Net.Server :: any).NotificationPrompted:Connect(onPrompted)
+	end)
 	pcall(DataService.OnProfileLoaded :: any, function(player: Player) -- pcall : faux DataService d'un banc
 		task.spawn(askLoop, player)
 	end)

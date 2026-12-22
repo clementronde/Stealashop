@@ -794,8 +794,15 @@ local function crateShown(): boolean
 	return CRATE_FEATURE and #Monetization.Crate.Odds > 0 and cratePolicy == "allowed" and localPlayer:GetAttribute("PaidRandomItems") == "allowed"
 end
 
+-- Cantin 22/12 (Features.PassTrials) : un gamepass en essai gratuit (PassTrial<Clé>, MonetizationService) n'est pas possédé pour
+-- la boutique : carte, palier, « Owned » et achat comme s'il ne l'avait pas. Son effet, lui, suit Pass<Clé>.
+local PASS_TRIAL_PREFIX = "PassTrial"
+local function hasBought(key: string): boolean
+	return localPlayer:GetAttribute(PASS_ATTRIBUTE_PREFIX .. key) == true and localPlayer:GetAttribute(PASS_TRIAL_PREFIX .. key) ~= true
+end
+
 local function owns(offer: Offer): boolean
-	return offer.pass ~= nil and localPlayer:GetAttribute(PASS_ATTRIBUTE_PREFIX .. offer.key) == true
+	return offer.pass ~= nil and hasBought(offer.key)
 end
 
 -- Attente restante (s) du colis qui attend le plus, nil sans colis en attente.
@@ -942,9 +949,7 @@ end
 -- L-547 (Features.TrainingTiers, Monetization.TrainingCardKey) : une seule carte Training, celle du palier suivant le plus
 -- haut possédé (attributs Pass<Clé> posés par le serveur ; achat hors jeu compris), « Owned » au dernier (×64) ; les
 -- autres paliers sont cachés. Coupé : toutes les cartes, comme avant.
-local function passOwned(key: string): boolean
-	return localPlayer:GetAttribute(PASS_ATTRIBUTE_PREFIX .. key) == true
-end
+local passOwned = hasBought
 local function trainingCard(): string?
 	return Monetization.TrainingCardKey(passOwned)
 end
@@ -3125,6 +3130,7 @@ function RobuxShopController.Start()
 	local watched = { INCOME_ATTRIBUTE, STARTER_ATTRIBUTE, OPEN_NOW_ATTRIBUTE, Monetization.ExtraStands.Attribute, "PaidRandomItems", Monetization.RewardIncomeAttribute } -- a485 ; 01/12 (L-583) : règle du serveur ; décision n° 4 (13/12)
 	for _, pass in Monetization.Passes do
 		table.insert(watched, PASS_ATTRIBUTE_PREFIX .. pass.Key)
+		table.insert(watched, PASS_TRIAL_PREFIX .. pass.Key)
 	end
 	for _, attribute in watched do
 		localPlayer:GetAttributeChangedSignal(attribute):Connect(function()

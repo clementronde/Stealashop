@@ -58,9 +58,14 @@ AutoOffer.ContextWait = 20
 -- Starter Pack (Features.StarterPackAfterCash ; Cantin 22/12 : « 30 à 60 s après le premier encaissement »). V0 : 45 s.
 AutoOffer.StarterAfterCash = 45
 
+-- Durée maximale (s) d'une sollicitation dans la file : au-delà, sa place est rendue même si personne ne l'a refermée (écran
+-- détruit, erreur). Une fenêtre encore ouverte continue de faire attendre les autres (OfferGate.Busy). Pas les Yields. V0.
+AutoOffer.MaxHold = 90
+
 local wanted: { [string]: boolean } = {}
 local lastAt: number? = nil
 local current: string? = nil -- file commune : à l'écran
+local currentAt = 0 -- son début
 local lastMove: number? = nil -- début ou fin de la dernière
 local lastMajor: number? = nil -- début de la dernière offre de Major
 
@@ -113,6 +118,9 @@ local function majorFree(key: string, now: number): boolean
 end
 
 function AutoOffer.Turn(key: string, now: number): boolean
+	if current ~= nil and AutoOffer.Yields[current :: string] ~= true and now - currentAt >= AutoOffer.MaxHold then
+		current = nil
+	end
 	local shown = current
 	if shown == key then
 		return true
@@ -135,6 +143,7 @@ end
 
 function AutoOffer.Show(key: string, now: number)
 	current = key
+	currentAt = now
 	lastMove = now
 	if AutoOffer.Major[key] == true then
 		lastMajor = now

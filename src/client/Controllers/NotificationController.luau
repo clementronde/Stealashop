@@ -45,7 +45,7 @@ local offerGate: any = (function(): any
 end)()
 
 -- Vrai si la fenêtre de Roblox s'est ouverte.
-local function prompt(): boolean
+local function prompt(before: (() -> ())?): boolean
 	local ok, service = pcall(function(): any
 		return game:GetService("ExperienceNotificationService" :: any)
 	end)
@@ -63,6 +63,9 @@ local function prompt(): boolean
 	if can ~= true then
 		log("demande de consentement pas permise (déjà inscrit, moins de 13 ans ou déjà vue)")
 		return false
+	end
+	if before then
+		before() -- noté avant la fenêtre : jamais deux fois
 	end
 	local shown, err = pcall(function()
 		(service :: any):PromptOptIn()
@@ -97,7 +100,12 @@ local function askAtGift()
 			pcall(function()
 				connection = (game:GetService("ExperienceNotificationService" :: any) :: any).OptInPromptClosed:Connect(closed)
 			end)
-			if prompt() then -- refusée d'avance par Roblox (déjà inscrit, moins de 13 ans) : rien à l'écran, son tour est rendu
+			local noted = function()
+				pcall(function()
+					(require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any).Client.NotificationPrompted:Fire()
+				end)
+			end
+			if prompt(noted) then -- refusée d'avance par Roblox (déjà inscrit, moins de 13 ans) : rien à l'écran, son tour est rendu
 				offerGate.Show(OFFER_KEY)
 				task.wait(Notifications.AskTimeout)
 				closed()

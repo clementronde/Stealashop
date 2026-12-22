@@ -176,10 +176,10 @@ function HelpInviteController.SpeedPass(): any
 	return pass
 end
 
-function HelpInviteController.Show(kind: string)
+function HelpInviteController.Show(kind: string): boolean -- true : carte affichée
 	local gui = screen()
 	if gui == nil then
-		return
+		return false
 	end
 	bind(gui)
 	local message = Find.path(gui, HelpInvite.Message)
@@ -208,6 +208,7 @@ function HelpInviteController.Show(kind: string)
 			end
 		end)
 	end
+	return true
 end
 
 function HelpInviteController.KindFor(zone: number): string?
@@ -277,6 +278,19 @@ local function yieldToPlayer(gate: any)
 	end)
 end
 
+-- `show(argument)` avec sa place déjà prise dans la file : rien d'affiché ou une erreur, la place est rendue. true : affiché.
+local function present(gate: any, key: string, show: (any) -> boolean, argument: any): boolean
+	local ok, shown = pcall(show :: any, argument)
+	if not ok then
+		warn(`[HelpInvite] {key} : {shown}`)
+	end
+	if not ok or shown ~= true then
+		gate.Hide(key)
+		return false
+	end
+	return true
+end
+
 -- L'offre ×2 Speed à l'écran : la carte de Clément si elle a son bouton, sinon sa boutique Robux. true : montrée.
 local function showSpeedOffer(gate: any): boolean
 	local gui = screen()
@@ -287,7 +301,9 @@ local function showSpeedOffer(gate: any): boolean
 		if pass and amount and amount:IsA("TextLabel") then
 			(amount :: TextLabel).Text = tostring(pass.Price)
 		end
-		HelpInviteController.Show("SpeedOffer")
+		if not HelpInviteController.Show("SpeedOffer") then
+			return false
+		end
 		if gate and gate.On() then
 			yieldToPlayer(gate)
 		end
@@ -336,10 +352,8 @@ local function onCatch(night: boolean)
 			if speedOffered or not HelpInviteController.SpeedOfferDue(offerZone, night) or not waitTurn(gate, SPEED_KEY) then
 				return -- pas son tour à temps : la prochaine capture la proposera
 			end
-			if showSpeedOffer(gate) then
+			if present(gate, SPEED_KEY, showSpeedOffer, gate) then
 				speedOffered = true
-			else
-				gate.Hide(SPEED_KEY)
 			end
 		end)
 		return
@@ -365,9 +379,12 @@ local function onCatch(night: boolean)
 		if gated and not waitTurn(gate, ADVICE_KEY) then
 			return
 		end
-		HelpInviteController.Show(kind)
 		if gated then
-			yieldToPlayer(gate)
+			if present(gate, ADVICE_KEY, HelpInviteController.Show, kind) then
+				yieldToPlayer(gate)
+			end
+		else
+			HelpInviteController.Show(kind)
 		end
 	end)
 end

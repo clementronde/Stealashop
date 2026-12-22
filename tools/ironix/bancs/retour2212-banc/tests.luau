@@ -43,7 +43,7 @@ SOURCES["stub/ChaseController"] = "return { IsChased = function() return CHASED 
 for _, name in { "RobuxShopController", "ChaseController" } do
 	moduleScript(CONTROLLERS, name, "stub/" .. name)
 end
-for _, name in { "StarterPackOfferController", "NotificationController", "HelpInviteController", "TreadmillAdController" } do
+for _, name in { "StarterPackOfferController", "NotificationController", "HelpInviteController", "TreadmillAdController", "UnlockBannerController" } do
 	moduleScript(CONTROLLERS, name, `client/Controllers/{name}.luau`)
 end
 local uiFolder = CONTROLLERS:FindFirstChild("UI") or folder(CONTROLLERS, "UI")
@@ -76,6 +76,7 @@ end
 TRIAL = {}
 OWNERSHIP_FAILS = 0
 OWNERSHIP_CALLS = 0
+OWNERSHIP_EMPTY = false -- réponse vide : ni acheté ni actif
 local ownsBefore = MarketplaceStub.UserOwnsGamePassAsync
 function MarketplaceStub.UserOwnsGamePassAsync(self, userId, passId)
 	return ownsBefore(self, userId, passId) or (TRIAL[userId] ~= nil and TRIAL[userId][passId] == true)
@@ -86,6 +87,9 @@ function MarketplaceStub.GetPassOwnershipAsync(_self, player, passId)
 	if OWNERSHIP_FAILS > 0 then
 		OWNERSHIP_FAILS -= 1
 		error("HTTP 500", 0)
+	end
+	if OWNERSHIP_EMPTY then
+		return { Owned = false, Active = false }
 	end
 	local list = MARKET.owns[player.UserId]
 	local owned = list ~= nil and list[passId] == true
@@ -104,7 +108,7 @@ if SCENARIO == "file" then
 	Q.Want("StarterPack", true)
 	check(not Q.Turn("FreeGift", 0) and not Q.Turn("UnlockBanner", 0) and Q.Turn("StarterPack", 0) and Q.Turn("Notifications", 0), "Starter Pack dû : passe avant Free Gift et bandeau, après les notifications")
 	Q.Show("StarterPack", 100)
-	check(Q.Current() == "StarterPack" and not Q.Turn("Notifications", 200) and Q.Turn("StarterPack", 101), "à l'écran : personne d'autre")
+	check(Q.Current() == "StarterPack" and not Q.Turn("Notifications", 180) and Q.Turn("StarterPack", 101), "à l'écran : personne d'autre")
 	Q.Hide("FreeGift", 105)
 	check(Q.Current() == "StarterPack", "Hide d'une autre : sans effet")
 	Q.Hide("StarterPack", 110)
@@ -118,7 +122,10 @@ if SCENARIO == "file" then
 	Q.Show("FreeGift", 20)
 	Q.Hide("TreadmillAd", 21)
 	check(Q.Current() == "FreeGift", "la carte se retire sans rendre la place de l'autre")
-	check(not Q.Turn("TreadmillAd", 500), "la carte ne prend la place de personne")
+	check(not Q.Turn("TreadmillAd", 100), "la carte ne prend la place de personne")
+	Q.Reset()
+	Q.Show("FreeGift", 1000)
+	check(not Q.Turn("UnlockBanner", 1089) and Q.Turn("UnlockBanner", 1090), "jamais refermée : sa place est rendue après 90 s")
 	section("heure du Starter Pack")
 	check(Q.StarterDueAt(10, nil, false) == nil, "tuto en cours : jamais")
 	check(Q.StarterDueAt(10, 300, false) == 300, "encaissé pendant le tuto : dès sa fin")
@@ -161,17 +168,26 @@ if SCENARIO == "essai" or SCENARIO == "off" then
 	local before = MonetizationService.GetIncomeMultiplier(p)
 	check(before == 1 and p:GetAttribute("PassDoubleCash") == nil, "sans rien : ×1")
 	TRIAL[5001] = { [CASH.Id] = true }
+	fireAs(p, "FunnelStep", "RobuxOpen", 0)
 	finishPassPurchase(p, CASH.Id, true)
 	advance(2)
+	check(logCount("Essayeur : RobuxShop étape 4", nil, "server") == (if ON then 0 else 1), "entonnoir RobuxShop : un essai n'est pas « Bought »")
+	check(p:GetAttribute("PassTrialDoubleCash") == (if ON then true else nil), "PassTrialDoubleCash : la boutique sait que c'est un essai")
 	check(MonetizationService.GetIncomeMultiplier(p) == 2 and p:GetAttribute("PassDoubleCash") == true, "essai commencé : ×2 tout de suite")
 	if ON then
 		check(dataOf(p).Monetization.Passes.DoubleCash == nil, "rien dans le profil")
 		check(#WEEKLY == 0, "rien au classement TOP ROBUX WEEK (0 R$ payé)")
 		check(MonetizationService.GetTemporaryIncomeMultiplier(p) == 2, "×2 temporaire : retiré des gains hors ligne")
 		check(MonetizationService.Gift.coveredBy(p, "DoubleCash") == nil, "en essai : un cadeau reste possible")
+		OWNERSHIP_EMPTY = true
+		advance(61)
+		OWNERSHIP_EMPTY = false
+		check(MonetizationService.GetIncomeMultiplier(p) == 2, "une seule réponse vide : l'essai reste")
+		advance(75)
+		check(MonetizationService.GetIncomeMultiplier(p) == 2, "Roblox le redit en essai : toujours là")
 		TRIAL[5001] = nil
-		advance(62)
-		check(MonetizationService.GetIncomeMultiplier(p) == 1 and p:GetAttribute("PassDoubleCash") == nil, "essai fini : ×1 en 60 s au plus, sans signal de Roblox")
+		advance(75)
+		check(MonetizationService.GetIncomeMultiplier(p) == 1 and p:GetAttribute("PassDoubleCash") == nil and p:GetAttribute("PassTrialDoubleCash") == nil, "essai fini : ×1 en 75 s au plus, sans signal de Roblox")
 		check(MonetizationService.GetTemporaryIncomeMultiplier(p) == 1, "plus rien de temporaire")
 		section("acheté pendant un essai")
 		TRIAL[5001] = { [CASH.Id] = true }
@@ -183,6 +199,7 @@ if SCENARIO == "essai" or SCENARIO == "off" then
 		advance(130)
 		check(MonetizationService.GetIncomeMultiplier(p) == 2, "acheté : ×2, pas ×4")
 		check(#WEEKLY == 1 and WEEKLY[1] == CASH.Price, `compté une seule fois ({#WEEKLY})`)
+		check(p:GetAttribute("PassTrialDoubleCash") == nil, "acheté : plus un essai pour la boutique")
 		check(dataOf(p).Monetization.Passes.DoubleCash == true and MonetizationService.GetTemporaryIncomeMultiplier(p) == 1, "gardé dans le profil, plus temporaire")
 		section("acheté sans signal vu par le serveur (réponse en retard)")
 		local q = join("Retard", profile(true), 5002)
@@ -215,12 +232,15 @@ if SCENARIO == "essai" or SCENARIO == "off" then
 		TRIAL[5005] = nil
 		advance(62)
 		check(MonetizationService.GetIncomeMultiplier(g) == 2, "essai fini : son cadeau reste")
-		section("Roblox ne répond pas")
-		MARKET.owns[5004] = { [SPEED.Id] = true }
-		OWNERSHIP_FAILS = 99
-		local s = join("Payeur", profile(true), 5004)
-		advance(15)
-		check(s:GetAttribute("PassDoubleSpeed") == true and dataOf(s).Monetization.Passes.DoubleSpeed == true, "un acheteur n'est jamais privé de son gamepass")
+		section("VIP et ×2 Speed en essai : rien de durable")
+		TRIAL[5006] = { [Monetization.PassByKey.VIP.Id] = true, [SPEED.Id] = true }
+		local plain = join("Sans", profile(true), 5007)
+		local v = join("Vip", profile(true), 5006)
+		advance(5)
+		check(v:GetAttribute("PassVIP") == true and math.abs(MonetizationService.GetIncomeMultiplier(v) - 1.15) < 1e-9, "VIP en essai : +15 % pendant la séance")
+		check(math.abs(MonetizationService.GetTemporaryIncomeMultiplier(v) - 1.15) < 1e-9, `ses 15 % sont temporaires : retirés des gains hors ligne ({MonetizationService.GetTemporaryIncomeMultiplier(v)})`)
+		local base = MonetizationService.SpeedPacks.gain(plain)
+		check(v:GetAttribute("PassDoubleSpeed") == true and base ~= nil and MonetizationService.SpeedPacks.gain(v) == base, "pack de Speed (gardé à vie) : pas doublé par l'essai")
 	else
 		check(dataOf(p).Monetization.Passes.DoubleCash == true and #WEEKLY == 1, "coupé : compté comme un achat, comme avant")
 		check(MonetizationService.GetTemporaryIncomeMultiplier(p) == 1 and OWNERSHIP_CALLS == 0, "coupé : aucun appel nouveau")
@@ -228,6 +248,64 @@ if SCENARIO == "essai" or SCENARIO == "off" then
 	end
 	leave(p)
 	advance(1)
+end
+
+if SCENARIO == "panne" then
+	section("essai commencé pendant une panne, puis réponse vide")
+	local p = join("Panne", profile(true), 5101)
+	advance(5)
+	TRIAL[5101] = { [CASH.Id] = true }
+	OWNERSHIP_FAILS = 1e9
+	finishPassPurchase(p, CASH.Id, true)
+	advance(15)
+	local function clean(when)
+		check(MonetizationService.GetIncomeMultiplier(p) == 2 and p:GetAttribute("PassDoubleCash") == true, when .. " : effet donné")
+		check(dataOf(p).Monetization.Passes.DoubleCash == nil and #WEEKLY == 0, when .. " : ni cache ni classement")
+	end
+	clean("panne")
+	advance(300)
+	clean("panne de 5 min")
+	OWNERSHIP_FAILS, OWNERSHIP_EMPTY = 0, true
+	advance(200)
+	clean("réponse vide, Roblox le dit pourtant possédé")
+	OWNERSHIP_EMPTY = false
+	advance(65)
+	clean("Roblox répond « essai »")
+	check(p:GetAttribute("PassTrialDoubleCash") == true, "essai reconnu : achetable dans la boutique")
+	TRIAL[5101] = nil
+	advance(75)
+	check(MonetizationService.GetIncomeMultiplier(p) == 1 and dataOf(p).Monetization.Passes.DoubleCash == nil, "essai fini : retiré")
+	section("acheté pendant une panne")
+	local q = join("Acheteur", profile(true), 5102)
+	advance(5)
+	OWNERSHIP_FAILS = 1e9
+	MARKET.owns[5102] = { [CASH.Id] = true }
+	finishPassPurchase(q, CASH.Id, true)
+	advance(200)
+	check(MonetizationService.GetIncomeMultiplier(q) == 2 and #WEEKLY == 0, "effet tout de suite, pas encore compté")
+	OWNERSHIP_FAILS = 0
+	advance(75)
+	check(dataOf(q).Monetization.Passes.DoubleCash == true and #WEEKLY == 1, `Roblox répond « acheté » : gardé, compté une fois ({#WEEKLY})`)
+	finishPassPurchase(q, CASH.Id, true)
+	advance(130)
+	check(#WEEKLY == 1, `jamais recompté ({#WEEKLY})`)
+	section("vrai acheteur qui arrive pendant une panne")
+	local old = profile(true)
+	old.Monetization.Passes.DoubleSpeed = true
+	MARKET.owns[5103] = { [SPEED.Id] = true }
+	OWNERSHIP_FAILS = 1e9
+	local r = join("Ancien", old, 5103)
+	advance(200)
+	check(r:GetAttribute("PassDoubleSpeed") == true and dataOf(r).Monetization.Passes.DoubleSpeed == true, "effet et cache d'avant gardés")
+	check(MonetizationService.Gift.coveredBy(r, "DoubleSpeed") == "DoubleSpeed" and r:GetAttribute("PassTrialDoubleSpeed") == nil, "toujours à lui : pas de cadeau, « Owned » dans la boutique")
+	OWNERSHIP_FAILS, OWNERSHIP_EMPTY = 0, true
+	advance(300)
+	check(r:GetAttribute("PassDoubleSpeed") == true and dataOf(r).Monetization.Passes.DoubleSpeed == true, "réponses vides : effet et cache gardés")
+	OWNERSHIP_EMPTY = false
+	advance(75)
+	check(dataOf(r).Monetization.Passes.DoubleSpeed == true and #WEEKLY == 1, "confirmé : rien au classement (acheté avant cette séance)")
+	summary("scénario retour2212-panne")
+	return
 end
 
 if SCENARIO == "notifs" or SCENARIO == "vides" or SCENARIO == "off" then
@@ -294,10 +372,10 @@ if SCENARIO == "essai" then
 end
 
 ------------------------------------------------------------------------------ client
-local isNew = SCENARIO == "nouveau" or SCENARIO == "off"
+local isNew = SCENARIO == "nouveau" or SCENARIO == "off" or SCENARIO == "accord"
 local data = profile(not isNew)
 if not isNew then
-	data.Monetization.StarterAutoShown = true
+	data.Monetization.StarterAutoShown = SCENARIO ~= "ecran"
 	data.TomorrowTold = 1
 	data.NotificationAsked = 1
 end
@@ -328,6 +406,18 @@ if SCENARIO == "tapis" or SCENARIO == "off" then
 	make("Frame", { Name = "AdCard" }, ad)
 	ad.Parent = pgui
 end
+local banner = nil
+if SCENARIO == "ecran" then
+	local gui = make("ScreenGui", { Name = "UI_NextPurchase", Enabled = true }, nil)
+	banner = make("Frame", { Name = "Banner", Visible = false, Position = UDim2.fromScale(0.5, 0.1) }, gui)
+	for _, name in { "Title", "ItemName", "Price" } do
+		make("TextLabel", { Name = name, Text = "", TextBounds = Vector2.new(40, 10), Position = UDim2.fromScale(0, 0) }, banner)
+	end
+	make("TextButton", { Name = "BuyButton", Text = "" }, banner)
+	make("TextButton", { Name = "CloseButton", Text = "" }, banner)
+	gui.Parent = pgui
+end
+OPTIN.can = SCENARIO ~= "accord"
 games.client.PlaceId = 4242
 local t0 = now()
 startClient(p)
@@ -344,7 +434,70 @@ local function giftOpen()
 	return UI.screen.Enabled == true and Rewards.GetState().Open == true
 end
 
-if isNew then
+if SCENARIO == "accord" then
+	section("accord refusé d'avance par Roblox, puis redemandé")
+	dataOf(p).Tutorial.Done = true
+	p:SetAttribute("TutorialStep", 0)
+	at(30)
+	check(p:GetAttribute("NotificationAsk") == "Now" and OPTIN.prompts == 0, "due, mais Roblox ne montre pas la fenêtre")
+	check(dataOf(p).NotificationAsked == nil, "pas notée : jamais montrée")
+	leave(p)
+	advance(1)
+	local again = join("Visiteur", nil, 4001)
+	advance(70)
+	check(again:GetAttribute("NotificationAsk") == "Now", "séance suivante : redemandée")
+	fireAs(again, "NotificationPrompted")
+	advance(1)
+	check(type(dataOf(again).NotificationAsked) == "number", "montrée : notée")
+	leave(again)
+	advance(1)
+	again = join("Visiteur", nil, 4001)
+	advance(70)
+	check(again:GetAttribute("NotificationAsk") == nil, "déjà montrée : plus jamais")
+	local early = join("Pressé", profile(false), 4002)
+	fireAs(early, "NotificationPrompted")
+	advance(1)
+	check(dataOf(early).NotificationAsked == nil, "remote envoyé sans demande due : rien de noté")
+elseif SCENARIO == "ecran" then
+	section("écran détruit, bandeau affiché")
+	local Q = sharedModule("AutoOffer", "client")
+	p:SetAttribute("Cash", 1e6)
+	at(5)
+	check(banner.Visible and Q.Current() == "UnlockBanner", `bandeau « Unlock » affiché ({tostring(Q.Current())})`)
+	banner.Parent:Destroy()
+	advance(1)
+	check(Q.Current() == nil, "écran détruit : sa place est rendue")
+	at(75)
+	check(p:GetAttribute("StarterPackAutoOpen") == true and SHOP.opens == 1, `le Starter Pack s'ouvre à son heure ({SHOP.opens})`)
+	shopGui.Enabled = false
+	section("conseil après une capture, carte absente ou en erreur")
+	local store = make("Part", { Name = "Store1", CFrame = CFrame.new(Vector3.new(0, 0, 0)) }, Workspace)
+	store:SetAttribute("Zone", 1)
+	addTag(store, "NPCStore")
+	p:SetAttribute("Damage", 0)
+	local Help = clientModule("HelpInviteController")
+	local shows, show = 0, Help.Show
+	local function catch(broken) -- cassée, sinon l'écran part pendant l'attente du tour
+		advance(200)
+		Help.Show = function(kind)
+			shows += 1
+			if broken then
+				error("carte cassée", 0)
+			end
+			return show(kind)
+		end
+		sharedModule("Net/Net").Server.CatchScene:Fire(p, false)
+		flush()
+		if not broken then
+			help:Destroy()
+		end
+		advance(30)
+	end
+	catch(true)
+	check(shows == 1 and Q.Current() == nil, `erreur dans la carte : place rendue ({shows}, {tostring(Q.Current())})`)
+	catch(false)
+	check(shows == 2 and Q.Current() == nil, `écran absent : place rendue ({shows}, {tostring(Q.Current())})`)
+elseif isNew then
 	section("tuto en cours")
 	p:SetAttribute("CashCollected", 60) -- premier encaissement, pendant le tuto (attribut de DisplayService)
 	at(100)
@@ -357,8 +510,9 @@ if isNew then
 	at(104)
 	if ON then
 		check(toasts(p, "Claim your daily gift! Tomorrow: Zone 3 item!") == 1, "« Tomorrow: Zone 3 item! » dès que le J1 est réclamable")
-		check(type(dataOf(p).TomorrowTold) == "number" and type(dataOf(p).NotificationAsked) == "number", "notés dans le profil : une fois")
+		check(type(dataOf(p).TomorrowTold) == "number" and dataOf(p).NotificationAsked == nil, "message noté ; l'accord, pas avant sa fenêtre")
 		at(110)
+		check(type(dataOf(p).NotificationAsked) == "number", "accord noté avec sa fenêtre : une fois")
 		check(OPTIN.prompts == 1 and SHOP.opens == 0, "demande d'accord au moment du cadeau, avant toute offre")
 		check(p:GetAttribute("StarterPackAutoOpen") == true, "Starter Pack dû (encaissé plus de 45 s avant)")
 		at(120)

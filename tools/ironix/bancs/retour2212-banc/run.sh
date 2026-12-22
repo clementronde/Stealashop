@@ -3,11 +3,12 @@
 # notifications, une sollicitation à la fois, Starter Pack après le premier encaissement, offre ×2 Speed, essais de gamepasses.
 # Vrais MonetizationService, RewardService, NotificationService, FunnelService (serveur) et StarterPackOfferController,
 # NotificationController, HelpInviteController, RewardsController, OfferGate, HudMask (client), sur le harnais de l467offres.
-# Scénarios (tests.luau) : file, nouveau, tapis, capture, bouton, essai, notifs, vides, off.
+# Scénarios (tests.luau) : file, nouveau, accord, ecran, tapis, capture, bouton, essai, panne, notifs, vides, off ;
+# boutique (tests-boutique.luau) : le vrai RobuxShopController sur le harnais de boutique1612, essai en cours.
 # Mutants (rouges attendus, sur une copie de src) : R2212_MUTANT=<nom> bash run.sh ; tous d'un coup : R2212_MUTANTS=1.
 # Attentes en littéraux (20 s, 45 s, 180 s, 86 400 s, textes, id du gamepass).
 # Entrée du lanceur :  "retour2212:$REPO/tools/ironix/bancs/retour2212-banc/run.sh:$REPO"
-#   bash run.sh [racine du dépôt]   R2212_SCENARIOS="file nouveau tapis capture bouton essai notifs vides off" ; VERBOSE=1 : sortie complète
+#   bash run.sh [racine du dépôt]   R2212_SCENARIOS="file nouveau essai …" ; VERBOSE=1 : sortie complète
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 if [ -z "${NOTES:-}" ]; then
@@ -53,7 +54,7 @@ sources() {
 
 H166="$N/a166-banc"
 B53="$N/a150-banc/autres-bancs/a53-banc"
-FILES="shared server/Services/RewardService.luau server/Services/GroupGiftService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/NotificationService.luau server/Services/FunnelService.luau client/Controllers/RewardsController.luau client/Controllers/StarterPackOfferController.luau client/Controllers/NotificationController.luau client/Controllers/HelpInviteController.luau client/Controllers/TreadmillAdController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
+FILES="shared server/Services/RewardService.luau server/Services/GroupGiftService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/NotificationService.luau server/Services/FunnelService.luau client/Controllers/RewardsController.luau client/Controllers/StarterPackOfferController.luau client/Controllers/NotificationController.luau client/Controllers/HelpInviteController.luau client/Controllers/UnlockBannerController.luau client/Controllers/TreadmillAdController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
 scenario() { # scenario <nom>
 	local SCEN="$1" S="$SRC" OUT="$TMP/r2212.$1.luau" VSP VQ
 	if grep -q "ShelfOpen = true" "$SRC/shared/Config/Features.luau"; then
@@ -82,6 +83,22 @@ scenario() { # scenario <nom>
 	run "$SCEN" "$OUT"
 }
 
+# Boutique Robux pendant un essai : faux écran v2 (a208, a39), comme boutique1612.
+boutique() {
+	local A39="$N/a164-banc/autres-bancs/a39-banc" OUT="$TMP/r2212.boutique.luau"
+	{
+		printf -- '--!nocheck\nB1612_PASS = "on"\n'; if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
+		cat "$A39/stubs.luau" "$A39/ext29.luau" "$A39/ext38.luau"
+		sources "$SRC" "shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau"
+		cat "$N/a208-banc/common.luau"
+		tr -d '\r' < "$H/../boutique1612-banc/pre.luau"
+		cat "$A39/setup.luau"
+		tr -d '\r' < "$H/tests-boutique.luau"
+	} > "$OUT"
+	perl "$N/pc3-lot98-bancs/uis/uis.pl" "$OUT" || { echo "  boutique : uis.pl en échec"; failed=$((failed + 1)); return; }
+	run boutique "$OUT"
+}
+
 # Mutants : la règle cassée dans une copie de src ; le banc doit rougir.
 mutant() { # mutant <nom>
 	local M="$TMP/mutant-$1" F E
@@ -90,7 +107,16 @@ mutant() { # mutant <nom>
 		cartereste) F=shared/AutoOffer.luau; E='s/^AutoOffer.Yields = \{ TreadmillAd = true \}/AutoOffer.Yields = {}/' ;;
 		sansordre) F=shared/AutoOffer.luau; E='s/orderOf\(other\) < mine and/false and/' ;;
 		pendanttuto) F=shared/AutoOffer.luau; E='s/math.max\(freeAt, cash \+ AutoOffer.StarterAfterCash\)/cash/' ;;
-		essaigarde) F=server/Services/MonetizationService.luau; E='s/if kind == "Trial" then/if kind == "Jamais" then/' ;;
+		essaigarde) F=server/Services/MonetizationService.luau; E='s/if entry == nil or entry.kind == "Trial" or state.owned\[key\] ~= true then/if true then/; s/state.owned\[key\] == true and entry == nil\)/state.owned[key] == true)/' ;;
+		pannegarde) F=server/Services/MonetizationService.luau; E='s/^(\t*)if kind == "Owned" then/\1if kind ~= "Trial" then/' ;;
+		unvide) F=server/Services/MonetizationService.luau; E='s/elseif entry.nones == 0 then/elseif false then/' ;;
+		cacheperdu) F=server/Services/MonetizationService.luau; E='s/if entry == nil or entry.kind == "Trial" or state.owned\[key\] ~= true then/if true then/' ;;
+		boutiquepossede) F=client/Controllers/RobuxShopController.luau; E='s/ and localPlayer:GetAttribute\(PASS_TRIAL_PREFIX .. key\) ~= true//' ;;
+		bandeauperdu) F=client/Controllers/UnlockBannerController.luau; E='s/if current ~= nil and OfferGate ~= nil then/if false then/' ;;
+		carteperdue) F=client/Controllers/HelpInviteController.luau; E='s/if not ok or shown ~= true then/if false then/' ;;
+		sansduree) F=shared/AutoOffer.luau; E='s/^AutoOffer.MaxHold = 90/AutoOffer.MaxHold = math.huge/' ;;
+		accordavant) F=server/Services/NotificationService.luau; E='s/^(\t\t\t)player:SetAttribute\(Notifications.AskAttribute, Notifications.AskNow\)/\1data.NotificationAsked = os.time() player:SetAttribute(Notifications.AskAttribute, Notifications.AskNow)/' ;;
+		essaicompte) F=server/Services/FunnelService.luau; E='s/if ok and not bought then/if false then/' ;;
 		essaijamaisrelu) F=server/Services/MonetizationService.luau; E='s/if state.trial ~= nil and os.clock\(\)/if false and os.clock()/' ;;
 		deuxparjour) F=server/Services/NotificationService.luau; E='s/math.min\(giftAt \+ DAY \+ Notifications.DayGap, latest\)/giftAt + 3600/' ;;
 		demaindeuxfois) F=server/Services/RewardService.luau; E='s/^(\t);\(data :: any\).TomorrowTold = os.time\(\)/\1local _ = 0/' ;;
@@ -105,7 +131,7 @@ mutant() { # mutant <nom>
 if [ "${R2212_MUTANTS:-}" = "1" ]; then
 	bad=0
 	# mutant:scénarios qui doivent le voir
-	for spec in "sansecart:file nouveau" "cartereste:tapis" "sansordre:nouveau" "pendanttuto:file" "essaigarde:essai" "essaijamaisrelu:essai" "deuxparjour:notifs" "demaindeuxfois:nouveau" "speedpartout:capture"; do
+	for spec in "sansecart:file nouveau" "cartereste:tapis" "sansordre:nouveau" "pendanttuto:file" "essaigarde:essai" "essaijamaisrelu:essai" "pannegarde:panne" "unvide:essai" "cacheperdu:panne" "boutiquepossede:boutique" "bandeauperdu:ecran" "carteperdue:ecran" "sansduree:file" "accordavant:accord" "essaicompte:essai" "deuxparjour:notifs" "demaindeuxfois:nouveau" "speedpartout:capture"; do
 		m="${spec%%:*}"
 		r=$(R2212_MUTANTS= R2212_MUTANT=$m R2212_SCENARIOS="${spec#*:}" bash "$0" "$ROOT" 2>&1)
 		n=$(printf '%s\n' "$r" | tail -1 | sed -nE 's/.*, ([0-9]+) échec.*/\1/p')
@@ -115,8 +141,8 @@ if [ "${R2212_MUTANTS:-}" = "1" ]; then
 	exit $bad
 fi
 [ -n "${R2212_MUTANT:-}" ] && mutant "$R2212_MUTANT"
-for SCEN in ${R2212_SCENARIOS:-file nouveau tapis capture bouton essai notifs vides off}; do
-	scenario "$SCEN"
+for SCEN in ${R2212_SCENARIOS:-file nouveau accord ecran tapis capture bouton essai panne boutique notifs vides off}; do
+	if [ "$SCEN" = boutique ]; then boutique; else scenario "$SCEN"; fi
 done
 echo "$LABEL : $total vérification(s), $failed échec(s)"
 exit $((failed > 0))
