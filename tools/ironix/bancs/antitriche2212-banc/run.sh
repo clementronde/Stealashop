@@ -43,7 +43,7 @@ for mode in ${*:-on off mutants}; do
 		total=$((total + c)); rates=$((rates + f))
 	else
 		PARTIES=0
-		for m in excuse-tout excuse-rien sans-somme sans-fini sans-fenetre sans-poussee sans-suite sans-fige sans-attente depart-libre; do
+		for m in excuse-tout excuse-rien sans-somme sans-fini sans-fenetre sans-poussee sans-suite sans-fige sans-attente depart-libre arret-libre attente-longue attente-mobile; do
 			passe "m-$m" on "$m"
 			line="$(grep -E '^résumé : [0-9]+ vérification' "$TMP/m-$m.log" | tail -1)"
 			f="$(echo "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')"

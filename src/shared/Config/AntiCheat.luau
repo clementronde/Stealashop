@@ -124,6 +124,8 @@ local AntiCheat = {
 	-- Mémoire (s) des déplacements du serveur et de la distance permise. En 180 s, la vitesse minimale (MinSpeed × 1,25)
 	-- permet déjà 4 500 studs, plus que toute la map : au-delà, le trajet n'a plus rien à dire.
 	HistorySeconds = 180,
+	-- V0 : joueur sans vitesse vue (à l'arrêt, ou réseau coupé juste avant le départ de sa course) : temps compté au plus.
+	IdleStaleMax = 0.75,
 }
 
 export type AntiCheat = typeof(AntiCheat)

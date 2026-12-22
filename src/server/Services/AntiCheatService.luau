@@ -79,7 +79,7 @@
 --   - position qui n'est pas un nombre fini : ignorée, Verify refuse sans rien retirer ; si elle dure (AntiCheat.InvalidSeconds),
 --     le personnage est remis à sa dernière position valide, avec ce qu'il porte, sans détection ;
 --   - réseau arrêté pendant la fenêtre d'un Allow : ce temps compte encore après elle, et une position encore au départ est
---     ignorée (au plus LateArrival s) au lieu de passer pour un téléport ;
+--     ignorée (StaleMax s au plus après le déplacement) au lieu de passer pour un téléport ;
 --   - déplacement du serveur de distance inconnue : le trajet passe, avec une ligne (dans le doute, jamais de sanction).
 --
 -- API (serveur) :
@@ -586,7 +586,7 @@ end
 -- environs de `finish` ? Pour une suite de déplacements rapprochés aussi : le client peut être encore au départ du premier
 -- quand il reçoit l'arrivée du dernier. « Environs » : ce qu'on a pu marcher depuis (il peut avoir déjà repris sa course quand
 -- sa position parvient au serveur). Renvoie le premier déplacement de la suite, ou nil.
-local function recentJump(player: Player, track: Track, start: Vector3, finish: Vector3, speed: number, threshold: number, now: number): number?
+local function recentJump(player: Player, track: Track, start: Vector3, finish: Vector3, speed: number, threshold: number, now: number, oldest: number?): number?
 	local list = serverMoves[player]
 	local allowedTo = allowUntil[player]
 	if list == nil or allowedTo == nil or now > allowedTo + AntiCheat.LateArrival then
@@ -595,7 +595,7 @@ local function recentJump(player: Player, track: Track, start: Vector3, finish: 
 	local first = #list + 1
 	while first > 1 do
 		local move, after = list[first - 1], list[first]
-		if move.Used or (after ~= nil and move.Until + AntiCheat.LateArrival < after.At) then
+		if move.Used or (oldest and move.At < oldest) or (after ~= nil and move.Until + AntiCheat.LateArrival < after.At) then
 			break
 		end
 		first -= 1
@@ -605,7 +605,7 @@ local function recentJump(player: Player, track: Track, start: Vector3, finish: 
 	end
 	for j = #list, first, -1 do
 		local destination = list[j].Destination
-		if destination and near(finish, destination, list[j]) then
+		if destination and flat(finish - destination).Magnitude <= threshold then
 			for i = j, first, -1 do
 				local origin = list[i].Origin
 				if origin
@@ -650,7 +650,10 @@ end
 local function staleAfter(track: Track, moved: number, dt: number, r: number, strict: boolean): number
 	if strict then
 		if moved < STILL then
-			return math.min(track.Stale + dt, AntiCheat.StaleMax)
+			-- Sans vitesse vue, à l'arrêt ou réseau coupé juste avant le départ de sa course : compté, mais bien moins longtemps.
+			local seen = flat(track.Root.AssemblyLinearVelocity).Magnitude
+			local running = isFinite(seen) and seen >= AntiCheat.StaleSpeed
+			return math.min(track.Stale + dt, if running then AntiCheat.StaleMax else math.max(track.Stale, AntiCheat.IdleStaleMax))
 		elseif dt > 1 then
 			return math.clamp(dt - moved / r, 0, AntiCheat.StaleMax)
 		end
@@ -711,15 +714,20 @@ local function evaluate(player: Player, track: Track, position: Vector3, speed: 
 	local threshold = teleportReach(speed, dt, stale)
 
 	-- AntiCheat2212 : le client n'a pas encore reçu le déplacement du code (réseau arrêté pendant toute la fenêtre) : une
-	-- position encore du côté du départ est ignorée, comme pendant la fenêtre ; au plus LateArrival s, puis c'est un téléport.
+	-- position encore du côté du départ est ignorée, comme pendant la fenêtre ; StaleMax s au plus après le déplacement.
 	local jump: number? = nil
 	local early = false
 	if strict and moved > available then
 		-- S'approche-t-il de l'arrivée la plus récente (il vient de la recevoir) ou s'en éloigne-t-il (pas encore reçue) ?
 		local moves = serverMoves[player]
-		local latest = if moves and #moves > 0 then moves[#moves].Destination else nil
-		if latest and flat(position - latest).Magnitude > flat(last - latest).Magnitude then
-			early = moved > threshold and recentJump(player, track, position, last, speed, threshold, now) ~= nil
+		local newest = if moves and #moves > 0 then moves[#moves] else nil
+		local latest = if newest then newest.Destination else nil
+		if newest and latest and flat(position - latest).Magnitude > flat(last - latest).Magnitude then
+			-- Seulement s'il n'a pas bougé de l'arrivée depuis, et le temps d'un trou de réseau (StaleMax) après le déplacement.
+			early = moved > threshold
+				and flat(last - latest).Magnitude < STILL
+				-- Un trou de réseau ne cache que les déplacements faits pendant lui : aucun plus ancien que StaleMax.
+				and recentJump(player, track, position, last, speed, threshold, now, now - AntiCheat.StaleMax) ~= nil
 		else
 			jump = recentJump(player, track, last, position, speed, threshold, now)
 		end
@@ -773,6 +781,10 @@ local function evaluate(player: Player, track: Track, position: Vector3, speed: 
 		return "Anomaly", `anomalie de vitesse {#anomalies}/{AntiCheat.MaxAnomalies} : {detail}`
 	end
 	track.Credit = available - moved
+	if strict and stale > 0 then
+		-- Le temps figé permet le rattrapage, il ne remplit pas la réserve (sinon le point du retour avance avec la triche).
+		track.Credit = math.max(available - r * stale - moved, 0)
+	end
 	track.LastValid = position
 	if track.Credit >= r * AntiCheat.BurstSeconds then
 		track.LastFull = position -- réserve (presque) pleine : rien d'emprunté jusqu'ici

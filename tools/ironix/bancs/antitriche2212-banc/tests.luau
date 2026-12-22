@@ -33,6 +33,12 @@ elseif MUTANT == "sans-attente" then
 	patch(KEY, "	if early then", "	if false then")
 elseif MUTANT == "depart-libre" then
 	patch(KEY, "if not fine then", "if false then")
+elseif MUTANT == "arret-libre" then
+	patch(KEY, "math.max(track.Stale, AntiCheat.IdleStaleMax)", "AntiCheat.StaleMax")
+elseif MUTANT == "attente-longue" then
+	patch(KEY, "threshold, now, now - AntiCheat.StaleMax)", "threshold, now)")
+elseif MUTANT == "attente-mobile" then
+	patch(KEY, "and flat(last - latest).Magnitude < STILL", "")
 end
 local Service = loadModule(KEY)
 Service.Init()
@@ -446,6 +452,47 @@ do -- S5 : resté sur le tapis, la fenêtre finie, le contrôle est de retour da
 	jump(p, vec(800, G, 0))
 	run(p, 0.5)
 	check(strikes(p) > 0, "S5d saut après la fin de la fenêtre : vu (comme avant)")
+	leave(p)
+end
+-- Les tolérances du réseau ne couvrent pas un saut (banc a36 du 22/12, interrupteur allumé : V1d, M1a).
+do -- immobile 5 s en portant un objet, puis 190 studs d'un coup à 40 : vu, comme avant
+	local p = fresh()
+	carry(p)
+	run(p, 5)
+	jump(p, vec(190, G, 0))
+	run(p, 0.5)
+	check(strikes(p) == 1 and CARRYING[p] ~= true, `T3 saut de 190 studs après un arrêt : vu tout de suite ({strikes(p)})`)
+	leave(p)
+end
+do -- déplacé par le serveur, il l'a reçu ; 4 s plus tard il se retrouve au départ : vu, comme avant
+	local p = fresh()
+	serverMove(Service, p, 0, "sortie", vec(600, G, 0))
+	run(p, 4)
+	jump(p, vec(0, G, 0))
+	run(p, 0.5)
+	check(strikes(p) == 1, `T4 retour au départ 4 s après un déplacement du serveur : vu ({strikes(p)})`)
+	leave(p)
+end
+do -- pareil, mais il a marché depuis : il avait donc bien reçu le déplacement
+	local p = fresh()
+	serverMove(Service, p, 0, "sortie", vec(600, G, 0))
+	run(p, 1.5)
+	run(p, 0.7, runX())
+	jump(p, vec(0, G, 0))
+	run(p, 0.4)
+	check(strikes(p) == 1, `T5 retour au départ après avoir marché : vu ({strikes(p)})`)
+	leave(p)
+end
+do -- immobile à l'arrivée, retour au départ 2 s après : peut être le réseau ; aucune action permise, puis vu s'il y reste
+	local p = fresh()
+	carry(p)
+	serverMove(Service, p, 0, "sortie", vec(600, G, 0))
+	run(p, 2)
+	jump(p, vec(0, G, 0))
+	run(p, 0.4)
+	check(CARRYING[p] ~= true or not stow(p), "T6a retour au départ 2 s après, sans avoir bougé : rien n'est rangé")
+	run(p, 1.5)
+	check(strikes(p) == 1, `T6b toujours au départ 3,9 s après : vu ({strikes(p)})`)
 	leave(p)
 end
 do -- Le contrôle de toujours, sans déplacement du serveur
