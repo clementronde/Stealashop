@@ -1276,8 +1276,11 @@ function WindowController.WouldBreak(windowId: string): boolean
 	end
 	local known = hpById[windowId]
 	local hp = if known == nil then maxHp else math.min(known.hp, maxHp)
-	for _, hit in inFlight(windowId) or {} do
-		hp -= hit.Damage
+	local list = inFlight(windowId)
+	if list then
+		for _, hit in list do
+			hp -= hit.Damage
+		end
 	end
 	return hp <= damage
 end

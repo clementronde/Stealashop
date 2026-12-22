@@ -709,7 +709,8 @@ function HitController.Start()
 	-- L-988 : la joie de ce joueur, et de lui seul, sur le coup qui casse la vitre.
 	local anims: any = animation
 	local bars = windowApi
-	if bodyHits and anims and type(anims.SwapPlayer) == "function" and bars and bars.OnBroken then
+	local onBroken = if bars then bars.OnBroken else nil
+	if bodyHits and anims and type(anims.SwapPlayer) == "function" and onBroken then
 		local session: BodySession = bodyHits.new({
 			Play = anims.PlayPlayer,
 			PlayAt = anims.PlayPlayerAt,
@@ -719,14 +720,16 @@ function HitController.Start()
 			CheerName = cheerName,
 			CancelPending = cancelPending,
 			Step = function(callback: () -> ()): () -> ()
-				local connection = RunService.Heartbeat:Connect(callback)
+				local connection = RunService.Heartbeat:Connect(function(_dt: number)
+					callback()
+				end)
 				return function()
 					connection:Disconnect()
 				end
 			end,
 		})
 		body = session
-		bars.OnBroken(function(windowId: string, _impactPoint: Vector3, breaker: Player?)
+		onBroken(function(windowId: string, _impactPoint: Vector3, breaker: Player?)
 			session:Broken(windowId, breaker == player)
 		end)
 	end

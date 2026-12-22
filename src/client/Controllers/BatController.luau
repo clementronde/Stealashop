@@ -167,14 +167,14 @@ local function play(name: string): AnimationTrack?
 	if api == nil then
 		return nil
 	end
-	local ok, track = pcall(api.PlayPlayer, name)
+	local ok, track = pcall(api.PlayPlayer, name, nil)
 	return if ok then track else nil
 end
 
 local function stopAnimation(name: string)
 	local api = animation
 	if api then
-		pcall(api.StopPlayer, name)
+		pcall(api.StopPlayer, name, nil)
 	end
 end
 

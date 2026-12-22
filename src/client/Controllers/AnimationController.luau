@@ -180,24 +180,25 @@ local carrying = false
 local carryReady = false -- la boucle de portage peut jouer (Grab a posé le colis, ou pas de Grab)
 local carryToken = 0 -- change à chaque SetCarrying : périme une attente de Grab d'avant
 
--- Cantin 11/12 : la lecture en cours de l'animation `name` est celle d'un coup refusé (Shared/RefusedHit).
-local function impactMuted(name: string): boolean
-	local api = refusedHit
-	if api == nil then
-		return false
-	end
-	local anims = current
-	local track = if anims then anims.tracks[name] else nil
-	local ok, result = pcall(api.isMuted, track)
-	return ok and result == true
-end
-
 -- L-988 (SwapPlayer) : `shadows[to] = from`, `to` a pris la suite de `from`, qui joue encore sans se voir (`dimmed`) : c'est le
 -- marqueur Impact de `from` qui fait partir le coup et son son, `to` reste muette.
 local shadows: { [string]: string } = {}
 local dimmed: { [string]: boolean } = {}
 -- Poids de la piste relayée : pas 0, une piste sans poids ne donne plus ses marqueurs.
 local DIMMED_WEIGHT = 0.01
+
+-- Cantin 11/12 : la lecture en cours de l'animation `name` (ou de celle qu'elle relaie) est celle d'un coup refusé
+-- (Shared/RefusedHit).
+local function impactMuted(name: string): boolean
+	local api = refusedHit
+	if api == nil then
+		return false
+	end
+	local anims = current
+	local track = if anims then anims.tracks[shadows[name] or name] else nil
+	local ok, result = pcall(api.isMuted, track)
+	return ok and result == true
+end
 
 local carryAnim: string? = nil
 -- Grab lancés (PlayPlayer) et dernier Grab qui a posé son colis ; appels d'AfterGrab en attente.
@@ -715,8 +716,11 @@ function AnimationController.Start()
 	end
 	for _, entry in MarkerSounds.Player do
 		AnimationController.OnMarker(entry.Anim, entry.Marker, function()
-			if impactMuted(entry.Anim) or shadows[entry.Anim] then
-				return -- Cantin 11/12 : coup refusé, pas de son d'impact ; L-988 : le son vient de la piste relayée
+			if impactMuted(entry.Anim) then
+				return -- Cantin 11/12 : coup refusé, pas de son d'impact
+			end
+			if shadows[entry.Anim] then
+				return -- L-988 : le son vient de la piste relayée
 			end
 			MarkerSounds.play(entry.Sound, rootPart())
 		end)
@@ -734,8 +738,7 @@ function AnimationController.Start()
 				AnimationController.OnMarker(name, spec.Marker or "Impact", function()
 					local anims = current
 					local track = if anims then anims.tracks[name] else nil
-					local source = shadows[name] -- L-988 : la piste relayée dit si le coup est refusé
-					if track and not impactMuted(source or name) then -- Cantin 11/12 : coup refusé, pas d'arrêt sur image
+					if track and not impactMuted(name) then -- Cantin 11/12 : coup refusé, pas d'arrêt sur image
 						feel.impact(name, track)
 					end
 				end)
