@@ -64,10 +64,12 @@ local PlotService = require(script.Parent.PlotService)
 local B = { Priority = 125, IsBotPlot = PlotService.IsBotPlot }
 return setmetatable(B, { __index = function() return function() return nil end end })
 ]==]
+SOURCES["stub/AdminService"] = "local A = {} function A.IsAdmin(p) return p.Name ~= 'Cy' end return A"
 IN_TUTO, PLAYED = {}, {}
 moduleScript(SERVICES, "TelemetryService", "stub/TelemetryService")
 moduleScript(SERVICES, "TutorialService", "stub/TutorialService")
 moduleScript(SERVICES, "BotService", "stub/BotService")
+moduleScript(SERVICES, "AdminService", "stub/AdminService")
 moduleScript(SERVICES, "SkillTreeService", "server/Services/SkillTreeService.luau")
 moduleScript(SERVICES, "BaseShieldService", SHIELD)
 moduleScript(folder(SERVICES, "PvP"), "ShopAttack", "server/Services/PvP/ShopAttack.luau")
@@ -147,8 +149,8 @@ if SCENARIO == "dev" or SCENARIO == "prod" then
 	local DEV = SCENARIO == "dev"
 	check(Shield.IsOn() == DEV, `allumé dans le DEV seulement (trouvé {Shield.IsOn()})`)
 	check(Shield.TestAllowed() == DEV, "commandes d'essai : DEV seulement, même en Studio sur la place PROD")
-	local ok = Shield.Test(bob, "Trial")
-	check(ok == DEV and (STORE[bob.UserId].BaseShieldTrial == true) == DEV, "Test(Trial) : donné au DEV, inerte en PROD")
+	local ok = Shield.Handle(bob, "/shield trial")
+	check(ok == DEV and (STORE[bob.UserId].BaseShieldTrial == true) == DEV, "/shield trial : donné au DEV, inerte en PROD")
 	check((left(bob) > 0) == DEV, "bouclier posé au DEV seulement")
 	local Live = sharedModule("LiveFeatures")
 	check(not Live.On("BaseShieldShop"), "vente coupée partout")
@@ -163,7 +165,7 @@ elseif not ON then
 	check(#notifies(ada, "shield") == 0 and #notifies(bob, "shield") == 0, "aucun message de bouclier")
 	local ok, why = Shield.GrantFor(ada, 3600)
 	check(ok == false and why == "shield disabled", "GrantFor refusé, avec sa raison")
-	check(Shield.Test(ada, "Trial") == false and STORE[ada.UserId].BaseShieldTrial == nil, "Test refusé")
+	check(Shield.Handle(ada, "/shield trial") == false and STORE[ada.UserId].BaseShieldTrial == nil, "/shield refusé")
 	check(breakDoor(ada, shopOf(bob), 300) and #notifies(ada, WARNING) == 0, "Ada casse une porte sans avertissement")
 else
 	section("1. jamais pendant la protection débutant ni le tuto, ni pour un vol raté")
@@ -241,7 +243,7 @@ else
 	ada = rejoin(ada)
 	data = STORE[ada.UserId]
 	addItem(data, "again", "Z1_Donut")
-	check(data.BaseShieldTrial == true and not (select(1, Shield.Test(ada, "Trial"))), "après une reconnexion : essai toujours marqué, refusé")
+	check(data.BaseShieldTrial == true and not (select(1, Shield.Handle(ada, "/shield trial"))), "après une reconnexion : essai toujours marqué, refusé")
 
 	section("5. achat : ajouté à la fin en cours, heures réelles, déconnexion")
 	local co = coroutine.create(function()
@@ -318,11 +320,14 @@ else
 	check(shopOf(eve) ~= nil and left(eve) > 4990 and left(eve) <= 5000, "parcelle de Dan : bouclier posé, même date de fin")
 
 	section("8. commandes d'essai (Studio)")
-	check(Shield.Test(ada, "Reset") == true and STORE[ada.UserId].BaseShieldTrial == nil, "Reset : essai de nouveau possible")
-	check(Shield.Test(ada, "Trial") == true and math.abs(left(ada) - 600) < 0.01, "Trial : 600 s")
-	check(Shield.Test(ada, "Add", 60) == true and math.abs(left(ada) - 660) < 0.01, "Add 60 : 660 s")
-	check(Shield.Test(ada, "Reset") == true and untilOf(ada) == nil, "Reset : bouclier retiré")
-	check(Shield.Test(ada, "Nope") == false, "action inconnue refusée")
+	check(Shield.Handle(ada, "/shield reset") == true and STORE[ada.UserId].BaseShieldTrial == nil, "Reset : essai de nouveau possible")
+	check(Shield.Handle(ada, "/shield trial") == true and math.abs(left(ada) - 600) < 0.01, "Trial : 600 s")
+	check(Shield.Handle(ada, "/shield 60") == true and math.abs(left(ada) - 660) < 0.01, "/shield 60 : 660 s")
+	check(Shield.Handle(ada, "/shield reset") == true and untilOf(ada) == nil, "Reset : bouclier retiré")
+	for _, bad in { "/shield", "/shield nope", "/shield -5", "/shield nan" } do
+		check(Shield.Handle(ada, bad) == false and untilOf(ada) == nil, `« {bad} » refusé`)
+	end
+	check(Shield.Handle(cy, "/shield 60") == false and untilOf(cy) == nil, "pas admin : refusé")
 
 	section("9. textes de durée")
 	local format = sharedModule("Config/BaseShield").FormatTime

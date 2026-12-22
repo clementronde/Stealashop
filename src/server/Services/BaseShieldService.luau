@@ -24,10 +24,11 @@
 --   BaseShieldService.IsShielded(player) -> boolean
 --   BaseShieldService.GrantFor(player, seconds) -> (boolean, string?)   reçu d'achat, sans yield ; false : rien n'est changé
 --   BaseShieldService.TestAllowed() -> boolean          Studio (place DEV ou non publiée) ou jeu DEV ; jamais en PROD, TEST ni LAB
---   BaseShieldService.Test(player, action, seconds?) -> (boolean, string)
---       commandes admin : « Trial » (l'essai, comme après un vol, tuto et protection débutant ignorés), « Reset » (plus de
---       bouclier, essai de nouveau possible), « Add » (seconds de bouclier). L'appelant vérifie que c'est un admin.
+--   BaseShieldService.Handle(player, text) -> (boolean, string)     commande de chat d'un admin, sur lui-même, là où TestAllowed :
+--       /shield trial (l'essai, comme après un vol ; tuto et protection débutant ignorés), /shield reset (plus de bouclier, essai
+--       de nouveau possible), /shield <secondes> (comme un achat). Aucune commande créée ailleurs.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -230,7 +231,7 @@ local function onBroken(info: WindowService.BreakInfo)
 	end
 	local breaker = info.Breaker
 	local owner = PlotService.GetOwner(info.Model)
-	if breaker == nil or owner == nil or owner == breaker or not BaseShieldService.IsShielded(breaker) then
+	if owner == nil or owner == breaker or not BaseShieldService.IsShielded(breaker) then
 		return
 	end
 	clear(breaker, DataService.Get(breaker), MESSAGES.Dropped, "Warning")
@@ -246,29 +247,70 @@ function BaseShieldService.TestAllowed(): boolean
 	return RunService:IsStudio() and (gameId == nil or gameId == 0 or gameId == GameEnv.DevGameId)
 end
 
-function BaseShieldService.Test(player: Player, action: string, seconds: number?): (boolean, string)
-	if not BaseShieldService.TestAllowed() then
-		return false, "DEV only."
+local function isAuthorised(player: Player): boolean
+	local Admin = require(Shared.Config.Admin)
+	local AdminService = (require :: any)(script.Parent:FindFirstChild("AdminService")) -- au premier usage : pas de boucle de require
+	return AdminService.IsAdmin(player) == true and (RunService:IsStudio() or table.find(Admin.UserIds, player.UserId) ~= nil)
+end
+
+function BaseShieldService.Handle(player: Player, text: string): (boolean, string)
+	if not BaseShieldService.TestAllowed() or not isAuthorised(player) then
+		warn(`[BaseShieldService] commande refusée : {player.Name} ({player.UserId})`)
+		return false, "Not allowed."
 	elseif not BaseShieldService.IsOn() then
 		return false, "Shield is off (Features.BaseShield)."
 	end
 	local data: any = DataService.Get(player)
 	if data == nil then
 		return false, "Profile not loaded."
-	elseif action == "Trial" then
+	end
+	local argument = string.lower(string.match(if type(text) == "string" then string.sub(text, 1, 100) else "", "^%S+%s+(%S+)") or "")
+	if argument == "trial" then
 		if giveTrial(player) then
-			return true, `{player.Name}: free shield given`
+			return true, "Free shield given."
 		end
-		return false, "Free shield already used, or a shield is active (Reset first)."
-	elseif action == "Reset" then
+		return false, "Free shield already used, or a shield is active (/shield reset first)."
+	elseif argument == "reset" then
 		data.BaseShieldTrial = nil
 		clear(player, data, nil, "Info")
-		return true, `{player.Name}: shield removed, free shield available again`
-	elseif action == "Add" then
-		local ok, why = BaseShieldService.GrantFor(player, seconds or 0)
-		return ok, if ok then `{player.Name}: shield +{seconds} s` else `Not added ({why}).`
+		return true, "Shield removed, free shield available again."
 	end
-	return false, "Unknown shield action (Trial, Reset, Add)."
+	local seconds = tonumber(argument)
+	if seconds == nil then
+		return false, "Usage: /shield trial, /shield reset or /shield <seconds>."
+	end
+	local ok, why = BaseShieldService.GrantFor(player, seconds)
+	return ok, if ok then `Shield +{BaseShield.FormatTime(seconds)}.` else `Not added ({why}).`
+end
+
+-- Comme BubbleTriggerService : l'auteur est lu dans TextSource.UserId, jamais dans le texte ; réponse par Notify.
+local function createCommand()
+	local ok, err = pcall(function()
+		local TextChatService = game:GetService("TextChatService")
+		local command = Instance.new("TextChatCommand")
+		command.Name = "BaseShieldCommand"
+		command.PrimaryAlias = "/shield"
+		pcall(function()
+			(command :: any).AutocompleteVisible = false
+		end)
+		command.Triggered:Connect(function(source: TextSource, text: string)
+			local player = Players:GetPlayerByUserId(source.UserId)
+			if player == nil then
+				return
+			end
+			local okRun, okResult, message = pcall(BaseShieldService.Handle, player, text)
+			if not okRun then
+				warn(`[BaseShieldService] erreur de la commande : {okResult}`)
+				notify(player, "Server error.", "Warning")
+				return
+			end
+			notify(player, message, if okResult then "Info" else "Warning")
+		end)
+		command.Parent = TextChatService
+	end)
+	if not ok then
+		warn(`[BaseShieldService] commande /shield pas créée : {err}`)
+	end
 end
 
 function BaseShieldService.Init()
@@ -283,6 +325,9 @@ function BaseShieldService.Init()
 		plot:SetAttribute(BaseShield.UntilAttribute, nil)
 	end)
 	DataService.OnProfileLoaded(refresh)
+	if BaseShieldService.TestAllowed() then
+		createCommand()
+	end
 end
 
 return BaseShieldService
