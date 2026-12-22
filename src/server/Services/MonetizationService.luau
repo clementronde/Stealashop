@@ -937,7 +937,7 @@ MonetizationService.StarterAuto = {
 function MonetizationService.StarterAuto.dueAt(player: Player, state: State, free: boolean): number?
 	local module = Shared:FindFirstChild("AutoOffer")
 	local offers: any = if module and module:IsA("ModuleScript") then (require :: any)(module) else nil
-	if offers == nil or type(offers.StarterDueAt) ~= "function" then
+	if offers == nil then
 		return nil
 	end
 	local now = os.clock()
