@@ -111,7 +111,6 @@ local RunService = game:GetService("RunService")
 
 local Formulas = require(ReplicatedStorage.Shared.Config.Formulas)
 local Training = require(ReplicatedStorage.Shared.Config.Training)
-local Zones = require(ReplicatedStorage.Shared.Config.Zones)
 local Net = require(ReplicatedStorage.Shared.Net.Net)
 local TrainingZone = require(ReplicatedStorage.Shared.TrainingZone)
 local AntiCheatService = require(script.Parent.AntiCheatService)
@@ -316,9 +315,11 @@ local function publishMultipliers()
 end
 
 -- Cantin 22/12 : bonus de Speed des zones braquées (Formulas.ZoneSpeedBonus), lu dans le record du profil.
+-- Un faux Formulas de banc sans cette règle : 1.
+local ZONE_BONUS: ((record: any) -> number)? = (Formulas :: any).ZoneSpeedBonus
 local function zoneBonusOf(player: Player): number
-	local data = DataService.Get(player)
-	return Formulas.ZoneSpeedBonus(if data then (data :: any).BestHeistZone else nil)
+	local data = if ZONE_BONUS then DataService.Get(player) else nil
+	return if ZONE_BONUS and data then ZONE_BONUS((data :: any).BestHeistZone) else 1
 end
 
 -- Attribut ZoneSpeedBonus du Player (panneau du tapis, pastille Speed du HUD, bandeau de zone), zone 7 allumée seulement ;
@@ -326,7 +327,7 @@ end
 local ZONE_BONUS_ATTRIBUTE = "ZoneSpeedBonus"
 local ZONE_BONUS_TEXT = "Zone %d robbed! x%d Speed forever!"
 local function publishZoneBonus()
-	if Formulas.ZoneSpeedBonus(#Zones) == 1 then
+	if ZONE_BONUS == nil or ZONE_BONUS(math.huge) == 1 then
 		return -- zone 7 éteinte : aucun attribut
 	end
 	for _, player in Players:GetPlayers() do
