@@ -140,17 +140,18 @@ local S = "server/Services/TutorialService.luau"
 local TC = "client/Controllers/TutorialController.luau"
 local VC = "client/Controllers/TutorialV4Controller.luau"
 
----------------------------------------------------------------- interrupteur (décision C2 : éteint en PROD, allumé au DEV), en fin de table
-check(has(F, "\tTutorialV7 = false,") and has(F, "\tTutorialV7Dev = true,"), "Features : TutorialV7 = false, TutorialV7Dev = true")
-check(Features.TutorialV7 == false and Features.TutorialV7Dev == true, "Config/Features chargé : TutorialV7 éteint en PROD, allumé au DEV")
-check(V4.On(Features, false, "TutorialV7") == false and V4.On(Features, true, "TutorialV7") == true, "TutorialV7 : PROD éteint, DEV allumé")
+---------------------------------------------------------------- interrupteur (partout depuis le 17/12, f0cd3ef2), après TreadmillLevelRobux
+check(has(F, "\tTutorialV7 = true,") and has(F, "\tTutorialV7Dev = true,"), "Features : TutorialV7 = true, TutorialV7Dev = true")
+check(Features.TutorialV7 == true and Features.TutorialV7Dev == true, "Config/Features chargé : TutorialV7 allumé en PROD et au DEV")
+check(V4.On(Features, false, "TutorialV7") == true and V4.On(Features, true, "TutorialV7") == true, "TutorialV7 : PROD et DEV allumés")
+check(V4.On({ TutorialV7 = false, TutorialV7Dev = true }, false, "TutorialV7") == false, "TutorialV7 coupé en PROD (retour arrière) : éteint")
 do
 	local text = SOURCES[F] or ""
 	local a = string.find(text, "\tTreadmillLevelRobuxDev = true,", 1, true)
-	local b = string.find(text, "\tTutorialV7 = false,", 1, true)
+	local b = string.find(text, "\tTutorialV7 = true,", 1, true)
 	local c = string.find(text, "\tTutorialV7Dev = true,", 1, true)
 	local close = string.find(text, "\n}", c or 1, true)
-	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c and close ~= nil, "Features : bloc TutorialV7 en fin de table")
+	check(a ~= nil and b ~= nil and c ~= nil and a < b and b < c and close ~= nil, "Features : bloc TutorialV7 après TreadmillLevelRobux")
 end
 check(has(S, 'return v5() and auditOn("TutorialV7")'), "TutorialService : v7 = v5 et TutorialV7 (relu à chaque appel)")
 check(has(TC, "return v5On() and (Features.TutorialV7 == true or (Features.TutorialV7Dev == true and isDev))"), "TutorialController : v7 = v5 et TutorialV7 (relu à chaque appel)")
