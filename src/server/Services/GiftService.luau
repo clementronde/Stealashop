@@ -469,7 +469,7 @@ local function claim(player: Player)
 	end
 	claiming[player] = true
 	if moneyFixes() then
-		local ok, err = pcall(claimNow, player)
+		local ok, err = (pcall :: any)(claimNow, player)
 		if not ok then
 			warn(`[GiftService] {player.Name} ({player.UserId}) : livraison des cadeaux en erreur ({err}), nouvel essai plus tard`)
 		end
@@ -822,7 +822,7 @@ function GiftService.Start()
 				nextPoll[player] = now + GIFTS.PollSeconds
 				-- cadeaux déjà rangés dans le profil, pas encore donnés
 				if moneyFixes() then
-					local ok, err = pcall(deliver, player, first) -- une erreur n'arrête plus la relecture de tous les joueurs
+					local ok, err = (pcall :: any)(deliver, player, first) -- une erreur n'arrête plus la relecture de tous les joueurs
 					if not ok then
 						warn(`[GiftService] {player.Name} ({player.UserId}) : cadeaux du profil en erreur ({err}), nouvel essai plus tard`)
 					end

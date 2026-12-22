@@ -179,7 +179,12 @@ local function newServer(name, skew, owner)
 		return n
 	end
 	local taskLib = {
-		wait = sleep,
+		wait = function(seconds)
+			sleep(seconds)
+			if server.closing then
+				coroutine.yield() -- serveur qui ferme : sa boucle ne repasse plus, les écritures en cours finissent
+			end
+		end,
 		spawn = function(fn, ...)
 			resume(server, coroutine.create(fn), ...)
 		end,
@@ -414,6 +419,7 @@ do
 	s.data[bob].Lifetime.Steals += 7
 	advanceTo(-0.5)
 	local dataAnn = s.leave(ann) -- avant minuit : déjà bon avant
+	s.closing = true
 	advanceTo(0.2)
 	local dataBob = s.leave(bob) -- avant même que la boucle voie minuit
 	advanceTo(1.5)
@@ -496,6 +502,14 @@ do
 	for _, p in list do
 		worst = math.min(worst, steals(2950, p))
 	end
+	-- Jamais écrasée, même un instant : le serveur peut fermer avant de réparer.
+	local lowest = 99
+	for _, e in LOGDS do
+		if e.kind == "Set" and e.name == STEALS .. 2950 then
+			lowest = math.min(lowest, e.value)
+		end
+	end
+	fixed(lowest == 20, lowest < 20, `aucune petite valeur envoyée à la semaine finie (plus basse : {lowest})`)
 	fixed(worst == 21, worst < 20, `semaine finie jamais écrasée par la neuve (plus bas : {worst})`)
 end
 
