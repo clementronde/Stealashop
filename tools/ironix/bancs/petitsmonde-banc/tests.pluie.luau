@@ -120,7 +120,7 @@ if ON then
 	check(Workspace:GetAttribute("LiveEvent") == nil, "sans sol : aucun événement en cours")
 	run(5)
 	check(#NOTIFIES == before, "sans sol : rien n'est annoncé aux joueurs")
-	local other = Events.Launch("PotionRain", "banc")
+	local other = Events.Launch("SaleNight", "banc")
 	check(other == true, "un autre événement se lance toujours")
 else
 	run(5)
