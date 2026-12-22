@@ -11,7 +11,7 @@ F=server/Services/FeaturedStoreService.luau C=shared/Config/FeaturedStore.luau
 MUTANTS=(
 	"off;interrupteur ignoré;$F;or not LiveFeatures.On(\"FeaturedStore\") then;then"
 	"on;serveur vide pas testé;$F;#players == 0 or ;"
-	"on;zone du joueur le plus avancé;$F;reach = math.min(reach, reachOf(player));reach = if player == players[1] then reachOf(player) else math.max(reach, reachOf(player))"
+	"on;zone du joueur le plus avancé;$F;local first, reach = 1, reaches[1];local first, reach = 1, reaches[#reaches]"
 	"on;force du panneau ignorée;$F;damage ~= \"Green\" or speed ~= \"Green\";speed ~= \"Green\""
 	"on;vitesse du panneau ignorée;$F;damage ~= \"Green\" or speed ~= \"Green\";damage ~= \"Green\""
 	"on;deux fois le même magasin;$F;			and store.Id ~= lastStoreId;"
@@ -26,6 +26,11 @@ MUTANTS=(
 	"on;trois colis;$C;Boxes = 2,;Boxes = 3,"
 	"on;Luck du serveur changée;$F;	lastStoreId = store.Id;	workspace:SetAttribute(\"ServerLuck\", 2) lastStoreId = store.Id"
 	"on;à chaque phase;$F;previous == \"Night\" and phase ~= \"Night\";phase ~= \"Night\""
+	"on;nombre par zone ignoré;$F;Settings.BoxesByZone[zone] or Settings.Boxes;Settings.Boxes"
+	"on;jamais la médiane;$F;	medianTurn = not medianTurn;	medianTurn = false"
+	"on;toujours la médiane;$F;	medianTurn = not medianTurn;	medianTurn = true"
+	"on;alternance sans grand écart;$C;MedianGap = 2,;MedianGap = 1,"
+	"on;le plus avancé au lieu de la médiane;$F;reaches[#reaches // 2 + 1];reaches[#reaches]"
 	"on;pas d'annonce;$F;	announce(store, rarity, count);"
 )
 TMP="$(mktemp -d)"

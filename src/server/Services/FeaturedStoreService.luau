@@ -5,10 +5,11 @@
 --
 --   Quand   : à chaque passage de la nuit au jour (NightCycleService.OnPhaseChanged), interrupteur lu à ce moment.
 --   Zone    : tirée parmi celles que le joueur le moins avancé du serveur peut braquer : de la zone 1 à la dernière dont il
---             atteint les deux chiffres du panneau (Shared/AdvicePanel, les couleurs vues par le joueur).
+--             atteint les deux chiffres du panneau (Shared/AdvicePanel, les couleurs vues par le joueur). Joueurs très écartés
+--             (Config MedianGap) : une aube sur deux, la zone médiane des présents, que la moitié d'entre eux au moins atteint.
 --   Magasin : tiré dans cette zone ; jamais celui de l'aube d'avant, jamais un magasin en cours de braquage (ouvert, rideau en
 --             attente, ouverture ou objet réservé) ou dont le remplissage est reporté (il effacerait les colis relevés).
---   Colis   : au plus Boxes colis posés, tirés parmi ceux qui sont en dessous de la rareté garantie, remplacés par un colis de
+--   Colis   : au plus Boxes (BoxesByZone) colis posés, tirés parmi ceux qui sont en dessous de la rareté garantie, remplacés par un colis de
 --             cette rareté : la rareté juste au-dessus du colis typique de la zone (la médiane de Rarities.ZoneOdds). Aucun
 --             colis baissé ni ajouté, aucune Luck changée : l'ouverture suit ensuite les règles de tout colis de cette rareté.
 --   Fin     : rien à défaire, le tirage de la nuit (StoreHeistService.RefillAll) remplace tous les colis.
@@ -35,6 +36,7 @@ FeaturedStoreService.Priority = 245 -- V0 : après StoreHeistService et NightCyc
 
 local random = Random.new()
 local lastStoreId: string? = nil -- magasin vedette de l'aube d'avant
+local medianTurn = true -- une aube sur deux : la zone médiane, si les joueurs sont très écartés (MedianGap)
 
 -- Dernière zone que `player` peut braquer (1 au moins).
 local function reachOf(player: Player): number
@@ -105,16 +107,23 @@ local function onDawn()
 	if #players == 0 or not LiveFeatures.On("FeaturedStore") then
 		return
 	end
-	local reach = #Zones
+	local reaches: { number } = {}
 	for _, player in players do
-		reach = math.min(reach, reachOf(player))
+		table.insert(reaches, reachOf(player))
+	end
+	table.sort(reaches)
+	local first, reach = 1, reaches[1]
+	local median = reaches[#reaches // 2 + 1]
+	medianTurn = not medianTurn
+	if medianTurn and median - reach >= Settings.MedianGap then
+		first, reach = median, median
 	end
 	local shelves = StoreHeistService._Shelves
 	local byZone: { [number]: { any } } = {}
 	local zones: { number } = {}
 	for _, store in shelves.Stores do
 		local zone: number = store.Zone
-		local rarity = if zone <= reach then guaranteedRarity(zone) else nil
+		local rarity = if zone >= first and zone <= reach then guaranteedRarity(zone) else nil
 		if
 			rarity ~= nil
 			and store.Id ~= lastStoreId
@@ -135,7 +144,7 @@ local function onDawn()
 	local store = byZone[zone][random:NextInteger(1, #byZone[zone])]
 	local rarity = guaranteedRarity(zone) :: Rarities.Rarity
 	local slots = lowerSlots(store, rarity)
-	local count = math.min(Settings.Boxes, #slots)
+	local count = math.min(Settings.BoxesByZone[zone] or Settings.Boxes, #slots)
 	for _ = 1, count do
 		local slot: any = table.remove(slots, random:NextInteger(1, #slots))
 		shelves.Remove(slot)
@@ -143,7 +152,7 @@ local function onDawn()
 	end
 	lastStoreId = store.Id
 	announce(store, rarity, count)
-	print(`[FeaturedStoreService] aube : {store.Id} (zone {zone}), {count} colis {rarity.Id} garantis ; zones possibles jusqu'à la {reach}`)
+	print(`[FeaturedStoreService] aube : {store.Id} (zone {zone}), {count} colis {rarity.Id} garantis ; zones possibles : {first} à {reach}`)
 end
 
 function FeaturedStoreService.Init()

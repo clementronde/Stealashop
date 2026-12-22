@@ -8,6 +8,12 @@ local DeepFreeze = require(script.Parent.DeepFreeze)
 local FeaturedStore = {
 	-- Colis relevés dans le magasin vedette, au plus (moins si le rayon n'a pas assez de colis en dessous de cette rareté).
 	Boxes = 2,
+	-- [zone] = ce nombre pour une zone. Zone 3 : un Rare y fait 2 % des colis et vaut 15 colis moyens.
+	BoxesByZone = { [3] = 1 } :: { [number]: number },
+
+	-- Joueurs très écartés : quand la zone médiane des présents dépasse d'au moins MedianGap zones celle du moins avancé, une
+	-- aube sur deux va dans la zone médiane.
+	MedianGap = 2,
 
 	-- Annonce à tout le serveur (Shared/Announce). {store} = nom du magasin, {rarity} = rareté en couleur,
 	-- {count} = colis relevés, {zone} = zone du magasin.

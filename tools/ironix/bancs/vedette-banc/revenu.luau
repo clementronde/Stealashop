@@ -49,6 +49,7 @@ for zone = 1, #J.Zones do
 	low /= lowTotal
 	local value = boxIncome(id, zone)
 	local added = value - low
-	local solo = added * S.Boxes * dawns
-	print(`| {zone} | {id} | {f(mean)} | {f(value)} | {f(added)} | {string.format("%.1f", value / mean)} | +{string.format("%.0f", added * S.Boxes / (20 * mean) * 100)} % | {f(solo)} | {f(solo / 6)} | {f(solo * 3600 / 2)} | {f(solo / 6 * 3600 / 2)} |`)
+	local boxes = S.BoxesByZone[zone] or S.Boxes
+	local solo = added * boxes * dawns
+	print(`| {zone} | {id} | {f(mean)} | {f(value)} | {f(added)} | {string.format("%.1f", value / mean)} | +{string.format("%.0f", added * boxes / (20 * mean) * 100)} % | {f(solo)} | {f(solo / 6)} | {f(solo * 3600 / 2)} | {f(solo / 6 * 3600 / 2)} |`)
 end

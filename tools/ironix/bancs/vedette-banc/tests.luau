@@ -2,7 +2,7 @@
 -- Banc vedette : attentes en littéraux (raretés garanties, zones, textes), jamais recalculées par la règle du service.
 -- on  : V1 serveur vide, V2 une aube (colis, annonce, rien d'autre), V3 jamais deux fois le même magasin, V4 zone du joueur le
 --       moins avancé, V5 rareté garantie de chaque zone, V6 magasin en cours de braquage, V7 rayon presque rare, V8 rayon
---       d'événement et nuit suivante, V9 passages qui ne sont pas une aube.
+--       d'événement et nuit suivante, V9 passages qui ne sont pas une aube, V10 joueurs très écartés (une aube sur deux).
 -- off : les mêmes aubes ne changent ni un colis ni une annonce.
 
 local ON = SCENARIO == "on"
@@ -40,6 +40,7 @@ local SHOWN = {
 local ORDER = { Common = 1, Uncommon = 2, Rare = 3, Epic = 4, Legendary = 5, Mythic = 6, Secret = 7 }
 -- Rareté garantie par zone (chances des colis du 26/11 : Commun ou Peu commun, puis Rare, Rare, Épique, Légendaire).
 local GUARANTEED = { "Uncommon", "Uncommon", "Rare", "Rare", "Epic", "Legendary" }
+local COUNT = { 2, 2, 1, 2, 2, 2 } -- colis garantis par zone
 
 startServer()
 setStrict(true)
@@ -164,8 +165,8 @@ if not ON then
 	return
 end
 
-section("V2 Une aube, deux joueurs (Ada débutante, Bob partout)")
-levels[ada], levels[bob] = { 0, 0 }, panel(6)
+section("V2 Une aube, deux joueurs débutants")
+levels[ada], levels[bob] = { 0, 0 }, { 0, 0 }
 local last = nil
 local seen1 = {}
 for i = 1, 12 do
@@ -209,6 +210,15 @@ local function zonesOver(count)
 			bad += 1
 		else
 			seen[r.Zone] = (seen[r.Zone] or 0) + 1
+			local lower = 0
+			for _, was in r.Before[r.Store] do
+				if ORDER[was.Rarity] < ORDER[GUARANTEED[r.Zone]] then
+					lower += 1
+				end
+			end
+			if #r.Changes ~= math.min(COUNT[r.Zone], lower) then
+				bad += 1
+			end
 			for _, change in r.Changes do
 				if change.To ~= GUARANTEED[r.Zone] or ORDER[change.From] >= ORDER[change.To] then
 					bad += 1
@@ -224,26 +234,34 @@ local function zonesOver(count)
 	end
 	return table.concat(list, ","), bad
 end
-levels[ada] = panel(3)
+levels[ada], levels[bob] = panel(3), panel(4)
 local list, bad = zonesOver(24)
-check(list == "1,2,3" and bad == 0, `V4a Ada au panneau 3, Bob au 6 : zones {list}, {bad} écart(s)`)
+check(list == "1,2,3" and bad == 0, `V4a Ada au panneau 3, Bob au 4 : zones {list}, {bad} écart(s)`)
+levels[bob] = panel(3)
 levels[ada] = { Zones[3].AdvisedDamage, Zones[3].SpeedRequired - 1 }
 list, bad = zonesOver(16)
 check(list == "1,2" and bad == 0, `V4b une vitesse sous le panneau 3 : zones {list}`)
 levels[ada] = { Zones[3].AdvisedDamage * 0.9, Zones[6].SpeedRequired }
 list, bad = zonesOver(16)
 check(list == "1,2" and bad == 0, `V4c force sous le panneau 3 : zones {list}`)
-levels[ada], levels[bob] = panel(6), { 0, 0 }
+levels[ada], levels[bob] = panel(2), { 0, 0 }
 list = zonesOver(10)
 check(list == "1", `V4d l'autre joueur débutant : zones {list}`)
 
 section("V5 Rareté garantie de chaque zone")
-levels[bob] = panel(6)
+levels[ada], levels[bob] = panel(6), panel(6)
 list, bad = zonesOver(48)
-check(list == "1,2,3,4,5,6" and bad == 0, `V5a tous au panneau 6 : zones {list}, {bad} écart(s) de rareté`)
+check(list == "1,2,3,4,5,6" and bad == 0, `V5a tous au panneau 6 : zones {list}, {bad} écart(s) de rareté ou de nombre`)
+local single = remotes("Announce", function(e)
+	return e.args[2] == "Featured store · Zone 3 · until nightfall"
+end)
+check(#single > 0, "V5b zone 3 annoncée")
+for _, e in single do
+	check(e.args[4] == "Santa's Workshop has a guaranteed RARE box!" or e.args[4] == "North Pole Post has a guaranteed RARE box!", `V5c zone 3, un seul colis : {e.args[4]}`)
+end
 
 section("V6 Magasin en cours de braquage")
-levels[ada] = { 0, 0 }
+levels[ada], levels[bob] = { 0, 0 }, { 0, 0 }
 local innerA, innerB = shelves.Stores[STORE_A], shelves.Stores[STORE_B]
 local function lastIsA()
 	for _ = 1, 3 do
@@ -325,6 +343,29 @@ Night.SkipTo("Night", 60)
 Night.SkipTo("Night", 60)
 advance(3.5)
 check(#guaranteedAnnounces() == sent, "V9b nuit sur nuit : aucune annonce")
+
+section("V10 Joueurs très écartés : une aube sur deux")
+local function alternates(low, high, label)
+	local previous, previousStore, good = nil, nil, true
+	for _ = 1, 10 do
+		local r = dawn()
+		good = good and #r.Stores == 1 and (r.Zone == low or r.Zone == high) and r.Zone ~= previous and r.Store ~= previousStore
+		previous, previousStore = r.Zone, r.Store
+	end
+	check(good, label)
+end
+levels[ada], levels[bob] = { 0, 0 }, panel(6)
+alternates(1, 6, "V10a débutant et joueur au panneau 6 : zones 1 et 6 tour à tour")
+local cleo = join("Cleo", newProfile())
+advance(1)
+levels[cleo] = panel(3)
+alternates(1, 3, "V10b un débutant, un au 3, un au 6 : zones 1 et 3 (médiane) tour à tour")
+levels[cleo] = { 0, 0 }
+list = zonesOver(10)
+check(list == "1", `V10c deux débutants sur trois : zones {list}`)
+levels[cleo] = panel(2)
+list = zonesOver(10)
+check(list == "1", `V10d médiane une zone au-dessus : pas d'alternance, zones {list}`)
 check(logCount("FeaturedStoreService", "WARN") == 0, "V9c aucun avertissement")
 
 summary("scénario vedette on")
