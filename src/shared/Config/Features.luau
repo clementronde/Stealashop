@@ -5203,6 +5203,12 @@ local Features = {
 	-- false = ni format, ni service, comme avant.
 	HillEvent = false,
 	HillEventDev = false,
+	-- Cantin 18/12 (« dans les prochaines zones […] caméras, éventuellement lasers […] des pièges ») : pièges des magasins PNJ des
+	-- zones 7 à 12, serveur (StoreHazardService) et image (StoreHazardController) ; réglages et répartition :
+	-- Config/StoreHazards. Lu à chaque contrôle. Éteint partout : attend les zones et les pièces de Clément (dossier
+	-- `Hazards` d'un magasin). Demande StoreStealth et GuardAlert. false = comme avant, exactement ; zones 1 à 6 jamais touchées.
+	StoreHazards = false,
+	StoreHazardsDev = false,
 }
 
 export type Features = typeof(Features)
