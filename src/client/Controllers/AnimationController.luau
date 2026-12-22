@@ -665,7 +665,7 @@ local function applyToolIdle()
 		end
 		for _, candidate in candidates do
 			local anim = if folder then folder:FindFirstChild(candidate) else nil
-			if anim and anim:IsA("Animation") and anim.AnimationId ~= "" then
+			if anim and anim:IsA("Animation") and string.match(anim.AnimationId, "%w+$") then
 				wanted = anim.AnimationId
 				break
 			end
