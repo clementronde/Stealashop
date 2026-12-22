@@ -5239,6 +5239,13 @@ local Features = {
 	-- Config/UpdateLog. Écran de Clément pas encore livré : coupé partout. Lu au démarrage. false = rien de branché.
 	UpdateLogTab = false,
 	UpdateLogTabDev = false,
+	-- Lot defenses (22/12, « on peut commencer à faire les défenses » ; TrapService, Config/Traps.SlotLayoutThief) : les pièges de
+	-- boutique ne prennent qu'un voleur chargé d'un objet de cette boutique, une fois par vol, jamais juste après un autre arrêt ;
+	-- colle, banane, portique, arrêt de 1 à 1,5 s, rien d'autre. À allumer toujours avec Traps (TrapsDev en DEV) : Traps seul
+	-- arrête aussi les visiteurs. ÉTEINT DES DEUX CÔTÉS : proposition, à décider par Cantin (agents-rapport/defenses-2212.md).
+	-- Lu au démarrage et à chaque contrôle. false = comme avant, exactement.
+	TrapsThiefOnly = false,
+	TrapsThiefOnlyDev = false,
 }
 
 export type Features = typeof(Features)
