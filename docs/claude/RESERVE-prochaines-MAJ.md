@@ -34,7 +34,7 @@
 
 | Quoi | Interrupteur et état | Décision | Ce qui manque | L- / tests |
 |---|---|---|---|---|
-| **Zone 7** et ses 12 objets | `Zone7` : éteint | Cantin 15/12 : contenu de Clément d'abord ; 22/12 : bonus ×3 à vie dès la zone 6, vitrines cassables seul dès la zone 7 | **Cinq choix ouverts**, ci-dessous, puis la suite de la liste | L-785, L-867, L-978, L-993 · T-757 · banc `zone7prep` |
+| **Zone 7** et ses 12 objets | `Zone7` : éteint | Cantin 15/12 : contenu de Clément d'abord ; 22/12 : vitrines cassables seul dès la zone 7 ; pas de bonus ×3 de Speed, seulement la prime fixe par rareté, et des tapis neufs jusqu'à la zone 12 | **Quatre choix ouverts**, ci-dessous, puis la suite de la liste | L-785, L-867, L-978, L-993 · T-757 · banc `zone7prep` |
 | **Tuto à 8 consignes** : 8 textes au lieu d'une vingtaine, main tout de suite sur la case, texte du saut en secours après 2 s | `TutorialShort` : éteint | Cantin 22/12 : « Oui, fusionne » | À allumer dans la mise à jour **d'après** celle du cadeau tôt, sinon on ne sait pas lequel a changé les chiffres (mesures « V4Short »). Textes validés, `SubLabel` posé (DEV v2836). Compte neuf au téléphone avant la PROD : touche-t-on sa case à PLACE IT ON THE FLOOR, descend-on du tapis ? | L-995, L-997 · `agents-rapport/tutocourt-2212.md` |
 | **Poids porté** : vitesse et saut réduits selon le poids, objet volé à un joueur compris | `CarryWeightPhysics` : DEV seul | Cantin 21/12 : un objet de 50 000 kg ne doit pas aller aussi vite ni sauter aussi haut qu'un de 5 kg ; 22/12 : valeurs gardées, à juger en jeu | Jouer au DEV, puis l'accord pour la PROD | banc `portes` |
 | **Batte jugée sur ce que voit le frappeur** | `BatServerRewind` : éteint | Cantin 21/12 (coups imprécis) ; 22/12 : plus tard | Essai à deux au DEV. Favorise le frappeur, mais la victime le voit parfois loin | banc `batrewind` |
@@ -45,8 +45,8 @@
 | **Chance sur la meilleure caisse d'une zone** : ×3 Luck, Server Luck et ×2 permanent n'y changent que le poids, pas la rareté | rien (règle en jeu gardée) | Cantin 18/12 : « pour les caisses, on laisse ainsi ; on va revoir ça avec l'autre IA, avec ton document » | Le document des chances pour l'autre IA ; options : garder, faire agir la chance (à simuler), montrer l'effet sur le poids. Aussi : la caisse exclusive plafonne dès ×2,5 (les deux Épiques ne sortent plus) | banc `odds2` à adapter |
 | **Liseré au bord de l'écran** tant que le vigile nous voit | `SeenEdgeSignal` : éteint | Cantin 07/12 : « pour le signal au bord de mon écran, prépare une version activable pour l'essai […] je veux essayer d'abord avec le vigile et sa lampe seuls, puis activer le signal » | L'essai, jamais fait : `/feature SeenEdgeSignalDev on` au DEV | — |
 
-**Zone 7, les cinq choix de Cantin avant d'allumer** (chiffres : `docs/claude/notes/2026-12-22_zone7-cinq-choix.md`)
-1. **×3 de Speed à vie** en ramenant l'objet volé d'un autre : conseil, l'accepter (codé ainsi).
+**Zone 7, les choix de Cantin avant d'allumer** (chiffres : `docs/claude/notes/2026-12-22_zone7-cinq-choix.md`)
+1. **Réglé (Cantin, 22/12)** : pas de ×3 de Speed ; prime fixe seulement. Retrait du code en cours (lot des zones 8 à 12).
 2. **Pack de Speed à 399 R$** qui fait passer le panneau : conseil, l'accepter ; il fait gagner environ 1 h 45 sur 3 h 40, pas la zone.
 3. **Récompense d'Index** : conseil, 6 Qa d'argent au lieu de la traînée Void, que tout le monde a déjà.
 4. **Cartes Speed de la boutique** : conseil, le gamepass seul (codé ainsi).
@@ -54,7 +54,7 @@
 
 **Zone 7, le reste**
 - **Code** : fini le 22/12 ; à juger en jeu, la poursuite au panneau de la zone 7.
-- **Clément** : map et modèles, tapis et objets, `PLOT_Treadmill_Japan`, `FX_Trail_Sakura`, `ICON_Trail_Sakura`, `Advice.SpeedBonus` dans `UI_ZoneBanner`, 3 couleurs d'Index, `UI_Icon_Zone7`.
+- **Clément** : map et modèles, tapis et objets, `PLOT_Treadmill_Japan`, `FX_Trail_Sakura`, `ICON_Trail_Sakura`, 3 couleurs d'Index, `UI_Icon_Zone7`.
 - **Le jour même** : fermer les anciens serveurs, ne pas éteindre ensuite (packs payés en attente).
 - Rapport : `agents-rapport/zone7-2212.md` ; fiche d'origine de T-757 : `docs/claude/notes/2026-12-15_tests-retires-2.md`.
 

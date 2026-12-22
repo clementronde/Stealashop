@@ -3,6 +3,8 @@
 Étude du 22/12, base `a51521b2`. **Rien n'est changé dans `src/`** : tout ce qui suit est une proposition.
 Outil : `bash tools/ironix/equilibrage/sim-v1/etudes/zones712-2212/lance.sh` (vrais modules de `Config`, zones 8 à 12 ajoutées en mémoire).
 
+**Changé par Cantin le 22/12 au soir** : pas de bonus ×3 par zone braquée ; les nouveaux tapis donnent cette Speed à sa place. Ce qui parle du ×3 plus bas est dépassé ; les tapis 26 et suivants sont recalculés dans le lot des zones 8 à 12.
+
 **En bref**
 - Les trois leviers de Speed suffisent, et le bonus ×3 est indispensable : sans lui, la zone 10 passe de 36 h à 105 h.
 - Un joueur quitte la zone 6 avec **27 T $/s** (médiane), pas 3 T $/s : les prix du plan sont trop bas à partir de la zone 7.
