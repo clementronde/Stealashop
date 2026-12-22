@@ -3,9 +3,10 @@
 --   on   : jeu DEV, CrowdVarietyDev allumé : allures variées (humanoïde et vitesse de lecture de Walk), demi-tours,
 --          arrêts plus longs et plus fréquents (aussi au milieu d'un tronçon), léger zigzag borné ; Look et Flee comme avant ; que des animations
 --          du contrat ; aucun avertissement
---   cut  : jeu DEV, CrowdVarietyDev coupé : la balade d'avant (WalkSpeed partout, buts exactement sur le circuit,
+--   prodon : jeu PROD, fichier réel (allumé partout, Cantin 17/12) : même chose que on
+--   cut  : jeu DEV, CrowdVariety et …Dev coupés : la balade d'avant (WalkSpeed partout, buts exactement sur le circuit,
 --          arrêts ≤ PauseMax, aucun demi-tour)
---   off  : jeu PROD (IsDev faux, CrowdVariety faux dans le fichier) : même chose que cut
+--   off  : jeu PROD (IsDev faux), CrowdVariety coupé : même chose que cut
 -- Aléatoire : un générateur congruentiel à graine fixe remplace le faux Random du harnais (suite reproductible).
 
 local PassCfg = requireConfig("Passerby")
@@ -53,7 +54,7 @@ newCartTemplate(node("Folder", "Props", folder), "ENV_Z1_Caddie")
 
 local service = loadService()
 local states = service.GetState()
-local varied = PART == "on"
+local varied = PART == "on" or PART == "prodon"
 check("la zone 1 et la zone 2 ont leurs passants", #states == PassCfg.Zones[1].Count + PassCfg.Zones[2].Count, #states)
 local on = service.IsVarietyOn ~= nil and service.IsVarietyOn()
 check("IsVarietyOn suit le jeu et l'interrupteur", on == varied, tostring(on))

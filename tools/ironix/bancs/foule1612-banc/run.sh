@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Banc foule1612 (Clément, 16/12 ; L-933 : on voit à travers les murs ; L-935 point 21 : passants trop linéaires).
-# Parties : wall (Shared/CameraWall.Resolve, Config/Camera, Features : pur, sans harnais), puis on / cut / off pour les
-# passants (vrai PasserbyService sur le faux Roblox du banc a590 : allumé, CrowdVarietyDev coupé, jeu PROD).
+# Parties : wall (Shared/CameraWall.Resolve, Config/Camera, Features : pur, sans harnais), puis on / prodon / cut / off pour les
+# passants (vrai PasserbyService sur le faux Roblox du banc a590 : allumé en DEV, allumé en PROD, les deux coupés, PROD coupée).
 # « SAUTÉ » sans Config/Passerby.Variety (avant ce lot).
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : chaque contrôle
 set -u
@@ -51,15 +51,17 @@ FILES="server/Services/PasserbyService.luau server/Services/Npc/NpcAvoid.luau"
 for m in DeepFreeze Features Passerby Witness; do FILES="$FILES shared/Config/$m.luau"; done
 for m in Animations Find; do FILES="$FILES shared/Contract/$m.luau"; done
 FILES="$FILES shared/Anim/MarkerSounds.luau"
-for part in on cut off; do
+for part in on prodon cut off; do
 	OUT="$TMP/$part.luau"
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 		echo "PART = \"$part\""
-		if [ "$part" = "off" ]; then echo "IS_DEV_START = false"; else echo "IS_DEV_START = true"; fi
+		if [ "$part" = "off" ] || [ "$part" = "prodon" ]; then echo "IS_DEV_START = false"; else echo "IS_DEV_START = true"; fi
 		echo "SOURCES = {}"
 		printf '%s\n' $FILES | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
-		if [ "$part" = "cut" ]; then echo 'SOURCES["shared/Config/Features.luau"] = (string.gsub(SOURCES["shared/Config/Features.luau"], "CrowdVarietyDev = true", "CrowdVarietyDev = false"))'; fi
+		# 22/12 : CrowdVariety vaut true partout (Cantin 17/12, f0cd3ef2) : cut coupe X et …Dev, off (jeu PROD) coupe X.
+		if [ "$part" = "cut" ]; then echo 'SOURCES["shared/Config/Features.luau"] = (string.gsub(SOURCES["shared/Config/Features.luau"], "(\n%s+CrowdVariety%w*) = true", "%1 = false"))'; fi
+		if [ "$part" = "off" ]; then echo 'SOURCES["shared/Config/Features.luau"] = (string.gsub(SOURCES["shared/Config/Features.luau"], "(\n%s+CrowdVariety) = true", "%1 = false"))'; fi
 		tr -d '\r' < "$A590/harness.luau"
 		echo "IS_DEV = IS_DEV_START"
 		tr -d '\r' < "$H/tests.luau"

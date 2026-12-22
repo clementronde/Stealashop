@@ -2,7 +2,7 @@
 # Banc etiquettetaille (Cantin, 17/12 tard ; Features.ItemLabelScale / ItemLabelScaleDev) : l'étiquette au-dessus d'un objet
 # (BB_Item exposé ou en main, BB_Carry porté, BB_HeldIncome en main) est ×1 à 10 kg et grandit comme le modèle avec son poids
 # (134 kg, 1 000 kg, 10 000 kg en littéraux ; exposé, tenu, porté) ; deux clients voient la même échelle ; coupé = comme avant
-# (passe coupée dans tests.luau : PROD, ItemLabelScaleDev à false ; aucun autre fichier du jeu n'est modifié).
+# (passe coupée dans tests.luau : ItemLabelScale à false, puis les deux à false ; aucun autre fichier du jeu n'est modifié).
 # Vrais modules de src/shared et vrai ItemLabelScaleController (faux arbre script/require, faux Roblox dans tests.luau).
 # Usage : bash run.sh <racine du dépôt>      VERBOSE=1 : lignes ok
 set -u
@@ -43,7 +43,7 @@ if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out
 n=0
 k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : ItemLabelScale éteint en PROD" shared/Config/Features.luau 'ItemLabelScale = false,'
+chk "Features : ItemLabelScale allumé partout (Cantin 17/12)" shared/Config/Features.luau 'ItemLabelScale = true,'
 chk "Features : ItemLabelScaleDev allumé" shared/Config/Features.luau 'ItemLabelScaleDev = true,'
 chk "client : contrôleurs chargés par le Loader (dossier Controllers)" client/Main.local.luau 'Loader.start(script.Parent:FindFirstChild("Controllers")'
 chk "HeldIncomeController : copie nommée HeldIncome dans le Tool (Hud.HeldIncome.Name)" shared/Config/Hud.luau 'Name = "HeldIncome"'
