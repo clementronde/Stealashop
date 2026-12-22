@@ -51,6 +51,9 @@ Allumé au DEV seulement tant que ce n'est pas joué : sans bouton E, on ne peut
 - Porter un objet léger, puis 500 kg, puis très lourd, et fuir un vigile · plus lourd = plus lent, fuite toujours possible.
 - Casser une vitrine en arrivant en courant · les coups comptent tout de suite. Attendre · ouvriers les 5 dernières secondes.
 - Se faire capturer · l'objet est remis en place.
+- Les onze armes neuves en main (poêle, clé, machette, massue tiki, hache de pierre, pied-de-biche, pioche, rame, masse,
+  tronçonneuse, ventouse) · s'arrêter et repartir : ni pieds qui glissent, ni bras qui saute. Commencer un coup à l'arrêt et le
+  finir en marchant. Une danse Roblox lancée à l'arrêt avec une arme en main serait cachée : gênant ou non ?
 - But de vitesse en haut de l'écran, PC et téléphone · il ne couvre rien, disparaît pendant un braquage et revient ;
   « ZONE n OPEN » quand on atteint une zone.
 - Arriver de loin dans une zone · les passants repartent naturellement.

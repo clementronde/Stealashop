@@ -12,7 +12,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **À faire, dans l'ordre**
 1. `git pull`.
-2. **L-998, animations de neuf armes, plus la pioche et la rame** : accord de Cantin (« Oui, branche-les »), agent lancé en worktree depuis `a1ec9d4d`, **55 noms** au contrat. Dire à Clément quelles armes ne lisent plus `Hit_Light`, `Hit_Crowbar` ni `Hit_Sledge` (18 animations attendent).
+2. **L-998, onze armes** : codé, fusionné (`d1d02af3`, `WeaponOwnAnims` true / true, banc `armes2212`), pas joué. **À la prochaine publication du DEV, le dire à Clément dans L-998** : il pose alors ses 18 animations. `Hit_Crowbar` sert encore à la pelle, la massue cactus et le piolet, `Hit_Sledge` au marteau de lave.
 3. **L-999, bandeau des objets volés et carte PURCHASED** : demande neuve, à présenter à Cantin avant tout agent.
 4. Question de Clément dans L-983 : `Assets/Workers`, `Assets/Construction` et `GuiAnimatorPlugin` peuvent-ils sortir ? Aucun chemin trouvé dans `src` ; vérifier d'où viennent les ouvriers de `WindowRepairWorkers` avant de dire oui.
 5. Catalogue des zones 8 à 12 et objets de la zone 9 à coder (L-990).
@@ -64,7 +64,7 @@ Procédure : skill `interrupteurs-publication`, puis `docs/claude/notes/2026-12-
 - `bash tools/ironix/bancs/publication-paires-banc/verifier.sh --env prod --repo C:/StealAShop`.
 - Comparer Studio et le disque : `agents/reserve-2112/compare-studio.py` (hors git), et `InstanceFileSyncService:GetStatus` sur les 4 dossiers.
 - `Odd_1` à `Odd_6`, ni plus ni moins, dans les deux écrans de la caisse actuelle : sinon elle n'est plus vendue.
-- ContractChecker : aucune ligne rouge. Lignes orange « hors contrat » normales tant que L-998 n'est pas codé (90 au DEV v2839).
+- ContractChecker : aucune ligne rouge. Lignes orange normales : les 9 `_Full` de `Hit_Light`, `Hit_Crowbar` et `Hit_Sledge` tant que Clément ne les a pas posés.
 - Retirer de la copie les dossiers `_*`, `MapBackups`, `Previews`.
 
 **Chez Roblox**
@@ -108,5 +108,6 @@ Les mêmes échecs existaient avant le 21/12. Une assertion de plus, ou un autre
 
 - **Attentes à mettre à jour** : l801, l800, grosobjets, etiquettetaille, tailleminimum, a188, crochetage, v22fixes, crochetarbre, cinemav22, lotl1612, tutodefend, a41-anim, a590, foule1612, l605, a159, profils (9), a98 (1), adminjournal (4), a08, a284, tutov4, tutov5, tutov7, tutogift, vitres889, fideliteb1 (13), a598 (5), promesses, l884, clement1412, a53, a61, a62, a105, a303, a309, zone2easy (depuis le 17/12).
 - **a486** (économie) : sa passe « chance » plante au démarrage, 0 vérification. Elle teste le modèle « R2 » d'avant le 18/12, remplacé par `LuckP3` (banc `luckp3`, vert) : la retirer au prochain passage sur la Luck. Ses autres échecs comparent à des fichiers d'avant.
+- **a09** (1 échec, « une entrée par marqueur du joueur ») : des animations à marqueur (ouverture des colis, entre autres) n'ont pas d'entrée dans `Anim/MarkerSounds` ; rouge avant et après L-998. Les coups d'armes ont tous la leur.
 - **Ne pas adapter** : a312 (photo du contrat de novembre).
 - **Script absent** : lockpicktiming, lockpicktimingcoupe, testprep. **Cause non cherchée** : a158.
