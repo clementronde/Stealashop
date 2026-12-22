@@ -431,6 +431,9 @@ local function seed(p)
 	d.HeldReceipts = { ["p-held"] = { ProductId = 2, Key = "Crate1", Code = "ABC" } }
 	d.PaidBubbleBoosts = { { Multiplier = 50, At = 6 } }
 	d.Boosts.CashX2Until = 1900000000
+	d.BaseShieldUntil = 1900000500 -- L-981 : bouclier de base payé, encore en cours
+	d.BaseShieldTier = 2 -- palier 24 h
+	d.BaseShieldTrial = true -- essai offert déjà donné
 	d.Wheel = { FreeDay = 20000, Extra = 4 }
 	d.Monetization.Passes = { VIP = true }
 	d.Monetization.GiftedPasses = { Speed2 = true }
@@ -444,6 +447,9 @@ local function keptAll(d, where)
 	check(d.HeldReceipts ~= nil and d.HeldReceipts["p-held"] ~= nil, where .. " : reçu retenu gardé")
 	check(d.Monetization.Passes.VIP == true and d.Monetization.GiftedPasses.Speed2 == true and d.Monetization.GiftInbox["g-1"] ~= nil, where .. " : gamepasses (achetés, offerts) et cadeau en attente gardés")
 	check(d.PaidBubbleBoosts ~= nil and d.PaidBubbleBoosts[1].Multiplier == 50 and d.Boosts.CashX2Until == 1900000000 and d.Wheel ~= nil and d.Wheel.Extra == 4, where .. " : bulle payée, boost payé, tours achetés gardés")
+	check(d.BaseShieldUntil == 1900000500, where .. " : bouclier de base payé gardé (L-981)", d.BaseShieldUntil)
+	check(d.BaseShieldTier == 2, where .. " : palier du bouclier gardé", d.BaseShieldTier)
+	check(d.BaseShieldTrial == true, where .. " : essai du bouclier déjà donné, pas redonné", d.BaseShieldTrial)
 	check(table.concat(d.Tools.Owned, ",") == "Fists,Crowbar,Hammer", where .. " : armes vendues en Robux et outil du pack gardés, Bat perdue", table.concat(d.Tools.Owned, ","))
 	check(d.Items.disco ~= nil and d.Items.skull ~= nil and d.Items.apple == nil, where .. " : objets de la caisse exclusive gardés, le reste effacé")
 end
@@ -473,6 +479,9 @@ if PASSE == "coupe" or PASSE == "prodcoupe" then
 		check(v.kicked == "An admin reset your progress. Rejoin to start fresh!", "coupé : message d'avant", v.kicked)
 		check(d.Cash == 0 and d.Purchases["p-1"] == 123 and d.Monetization.Passes.VIP == true and next(d.Items) == nil, "coupé : profil neuf, Purchases et Monetization gardés")
 		check(next(d.PendingGrants) == nil and d.Wheel == nil and d.ResetBackup == nil, "coupé : le reste effacé comme avant, aucun champ neuf")
+		check(d.BaseShieldUntil == 1900000500, "coupé : bouclier de base payé gardé aussi (L-981)", d.BaseShieldUntil)
+		check(d.BaseShieldTier == 2, "coupé : palier du bouclier gardé", d.BaseShieldTier)
+		check(d.BaseShieldTrial == true, "coupé : essai du bouclier pas redonné", d.BaseShieldTrial)
 	end
 	check(copies(42) == 0, "coupé : aucune copie écrite")
 	local lines = STORES.AdminLog_v1
@@ -618,6 +627,7 @@ else
 	d.Purchases["p-after"] = 888 -- achat d'après la remise à zéro
 	d.Monetization.GiftedPasses.Cash2 = true
 	d.Wheel.Extra = 1 -- 3 tours joués depuis
+	d.BaseShieldUntil, d.BaseShieldTier = 1900259700, 3 -- L-981 : 72 h de bouclier achetées depuis la remise à zéro
 	d.Items.skull = nil -- volé depuis par un autre joueur
 	d.Items.paidGone = nil -- de même
 	d.Items.paidAfter = { Id = "Z2_Boussole", Source = "NPC", At = 9, Weight = 2, Paid = true } -- payé depuis
@@ -637,6 +647,7 @@ else
 	READ_DELAY = 0.1
 	runFor(8)
 	check(v.kicked == nil and DataService.Get(v).Cash == 60, "E après les refus : rien changé")
+	select(2, copies(42)).Data.BaseShieldTrial = nil -- L-981 : copie prise avant son essai offert, donné depuis
 	r = finish(run(admin, v, "RESTORE", "Vic"))
 	check(r.ok == true and r.message == "Vic: restoring the last copy (" .. key .. ") now", "E restauration de la dernière copie", r.message)
 	runFor(3)
@@ -645,6 +656,9 @@ else
 	check(d.Cash == 5000 and d.Stats.Speed == 300 and d.Upgrades.Treadmill == 7 and d.Items.apple ~= nil and d.Display["1"] == "apple" and d.Display["2"] == "disco", "E progression d'avant rendue")
 	check(d.PendingGrants["p-debt"] == nil and d.PendingGrants["p-during"] ~= nil, "E dette déjà livrée : ne revient pas (pas de double don)")
 	check(d.Purchases["p-after"] == 888 and d.Purchases["p-1"] == 123 and d.Monetization.GiftedPasses.Cash2 == true, "E achats d'après la remise à zéro gardés")
+	check(d.BaseShieldTier == 3, "E palier du bouclier : celui d'aujourd'hui, pas celui de la copie", d.BaseShieldTier)
+	check(d.BaseShieldUntil == 1900259700, "E bouclier de base : le temps d'aujourd'hui, ni celui de la copie ni les deux ajoutés (L-981)", d.BaseShieldUntil)
+	check(d.BaseShieldTrial == true, "E copie d'avant l'essai du bouclier : essai pas redonné", d.BaseShieldTrial)
 	check(d.Wheel.Extra == 1, "E tours déjà joués : pas rendus", d.Wheel.Extra)
 	check(d.Items.stolen1 == nil and d.Items.stolen2 == nil and d.Display["4"] == nil and d.Display["5"] == nil, "E objets volés entre la copie et l'effacement : pas de double, présentoirs vidés")
 	check(d.Items.carried ~= nil and d.Display["6"] == "carried", "E objet porté par un voleur mais jamais déposé : rendu")

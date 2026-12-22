@@ -5184,6 +5184,16 @@ local Features = {
 	-- false = comme avant, exactement.
 	WeaponOwnAnims = true,
 	WeaponOwnAnimsDev = true,
+	-- L-981 (Cantin 22/12) : bouclier de base (BaseShieldService, Config/BaseShield) : tant qu'il est actif, personne ne casse la
+	-- porte ni ne prend d'objet dans la boutique ; fin en heures réelles, sauvegardée ; 10 min offertes une seule fois après le
+	-- premier vol subi ; tombe si son propriétaire casse la porte d'un autre joueur. Éteint en PROD jusqu'à son test joué
+	-- (sauvegardes, C2). false = ni attribut, ni refus, ni écriture de profil, exactement comme avant.
+	BaseShield = false,
+	BaseShieldDev = true,
+	-- L-981 : vente du bouclier en Robux (3 durées, Config/BaseShield.Offers). Éteint partout : aucun produit créé chez Roblox,
+	-- durées et prix à confirmer avec Clément. Demande aussi BaseShield. false = aucune offre affichée ni achetable.
+	BaseShieldShop = false,
+	BaseShieldShopDev = false,
 	-- L-999 (Clément et Cantin, 22/12) : objet ramené d'un magasin PNJ (remote ItemSecured, from = "Store"), le bandeau
 	-- UI_Escape.SecuredBanner tombe du haut 2 s à la place de Card, Banner, Veil et SecuredFx (UiFeelController,
 	-- Escape/SecuredBanner). Lu à chaque arrivée. Un objet volé à un joueur garde la carte. false = la carte, comme avant.
