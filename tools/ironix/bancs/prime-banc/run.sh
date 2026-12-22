@@ -101,6 +101,7 @@ prepare() { # prepare <copie> <passe>
 		plafond) subst "$S" 1 ' or full\(mine\) or full\(theirs\)' '' ;;                        # plus de borne par jour
 		abime) subst "$S" 1 ' and type\(saved\.Pairs\) == "table"' '' ;;                        # champ abîmé pas réparé
 		ordre) subst "$S" 1 'Priority = 244' 'Priority = 246' ;;                                # écoute après la série
+		coupe) subst "$S" 1 'if not LiveFeatures\.On\("ThiefBounty"\) then' 'if false then' ;;      # interrupteur ignoré (passe « off »)
 		annonce) subst "$S" 1 'elseif openPair\(player, thief\) ~= nil then' 'else' ;;          # montant promis à qui ne l'aura pas
 		*) echo "  mutant inconnu : $PRIME_MUTANT"; return 1 ;;
 	esac

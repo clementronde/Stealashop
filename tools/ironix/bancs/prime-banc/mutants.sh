@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Mutants du banc prime : une règle cassée à la fois (run.sh, prepare) dans une copie de src ; la partie nommée (passe « on »,
-# interrupteurs allumés) doit rougir.
+# Mutants du banc prime : une règle cassée à la fois (run.sh, prepare) dans une copie de src ; la partie nommée doit rougir
+# (passe « on », interrupteurs allumés ; « off » pour « coupe »).
 #   bash mutants.sh [racine du dépôt] [mutants…]
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; shift || true
 checks=0
 fails=0
-for pair in ${*:-seuil:profil repete:vol pas:profil borne:profil chasseursafe:vol voleursafe:vol debutant:vol debutantouvre:vol bouclier:vol mains:profil deuxfois:profil couple:profil sens:profil notechasseur:profil notevoleur:profil jour:profil plafond:profil abime:profil ordre:vol annonce:vol}; do
+for pair in ${*:-seuil:profil repete:vol pas:profil borne:profil chasseursafe:vol voleursafe:vol debutant:vol debutantouvre:vol bouclier:vol mains:profil deuxfois:profil couple:profil sens:profil notechasseur:profil notevoleur:profil jour:profil plafond:profil abime:profil ordre:vol annonce:vol coupe:profil}; do
 	m="${pair%%:*}"; part="${pair##*:}"
-	out=$(PRIME_MUTANT="$m" PARTS="$part" PASSES="on" bash "$ME/run.sh" "$ROOT" 2>&1)
-	line=$(printf '%s\n' "$out" | grep -E "^  $part-on : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
+	pass=on; [ "$m" = "coupe" ] && pass=off
+	out=$(PRIME_MUTANT="$m" PARTS="$part" PASSES="$pass" bash "$ME/run.sh" "$ROOT" 2>&1)
+	line=$(printf '%s\n' "$out" | grep -E "^  $part-$pass : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 	f=$(printf '%s' "$line" | sed -nE 's/.*, ([0-9]+) échec.*/\1/p')
 	checks=$((checks + 1))
 	if [ "${f:-0}" -gt 0 ]; then
