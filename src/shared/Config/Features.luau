@@ -5337,6 +5337,13 @@ local Features = {
 	-- le jeu n'a pas de leaderstats ; menu de Roblox, invitation et signalement inchangés). Lu au démarrage. false = comme avant.
 	HidePlayerList = true,
 	HidePlayerListDev = true,
+	-- Idée 3 du 22/12 (pas encore choisie par Cantin : éteinte partout) : prime sur le voleur en série (BountyService,
+	-- Config/Bounty). À 5 vols réels d'affilée (demande StealStreak), son nom et sa prime sont annoncés ; celui qui le frappe
+	-- pendant qu'il porte un objet, hors zone safe, la touche ; chaque vol de plus la fait monter. Une prime par couple de
+	-- joueurs et par jour (champ facultatif BountyDay du profil). Argent : test joué avant la PROD. Lu au démarrage.
+	-- false = aucun écouteur, rien d'écrit.
+	ThiefBounty = false,
+	ThiefBountyDev = false,
 }
 
 export type Features = typeof(Features)
