@@ -5,7 +5,7 @@
 # banc est d'abord comparée aux mesures de Studio. Le rendu réel (polices, contours) reste à voir en jeu.
 #   1. mise en page = Studio ; 2. sans la pose ou coupé = comme avant ; 3. aucun recouvrement aux cinq tailles, valeurs de la
 #   note, marges télé (L-980) ; 4. la pose sans le code recouvre ; 5. clavier branché ou retiré ; 6. liste des joueurs.
-#   bash run.sh [racine du dépôt]      VERBOSE=1 : tout ; DETAIL=1 : rectangles ; MUTANTS=1 : chaque mutant doit être rouge
+#   bash run.sh [racine du dépôt]      VERBOSE=1 : tout ; DETAIL=1 : rectangles ; MUTANTS=1 (ou un nom) : chaque mutant doit être rouge
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
@@ -36,8 +36,9 @@ if [ -z "$line" ]; then
 fi
 if [ "${VERBOSE:-}" = 1 ]; then cat "$TMP/vrai.out"; else grep -E "ÉCHEC|^  " "$TMP/vrai.out"; fi
 total=${line%% *}; failed="${line#*, }"; failed=${failed%% *}
-if [ "${MUTANTS:-}" = 1 ]; then
+if [ -n "${MUTANTS:-}" ]; then
 	mutant() { # <nom> <fichier> <perl>
+		[ "$MUTANTS" = 1 ] || [ "$MUTANTS" = "$1" ] || return 0
 		local d="$TMP/src-$1"; mkdir -p "$d"; cp -r "$SRC/shared" "$d/"; mkdir -p "$d/$C/UI"
 		cp "$SRC/$C/HudController.luau" "$SRC/$C/HotbarController.luau" "$d/$C/"; cp "$SRC/$C/UI/HudDevice.luau" "$d/$C/UI/"
 		perl -0pi -e "$3" "$d/$2"

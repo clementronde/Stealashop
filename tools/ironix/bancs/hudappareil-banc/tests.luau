@@ -485,6 +485,7 @@ local function world(app, options)
 	copier("UI_HUD")
 	copier("UI_Hotbar")
 	copier("UI_TreadmillAd")
+	if options.dejaDessine then dessiner() end
 	for _, name in order do req(controllers:FindFirstChild(name)).Start() end
 	-- TreadmillAdController.placeForPc (hors tactile) : la carte passe dans F2R_RailPC, à PcPosition et PcSize.
 	if not app.doigt then
@@ -705,6 +706,12 @@ end
 for _, app in APPAREILS do
 	local found = overlaps((elements(world(app, { pose = true, larges = true }))), if app.kind == "Tablet" then 1.5 else 1)
 	check(#found == 0, `{app.nom}, nombres les plus larges : aucun recouvrement ({table.concat(found, " ; ")})`)
+end
+
+-- Écran déjà dessiné, HUD branché en dernier : ni changement de taille ni barre ne viendront corriger les places ensuite.
+for i = 1, 2 do
+	local W = world(APPAREILS[i], { pose = true, dejaDessine = true, barreDabord = true })
+	check(W.Hud.NightCountdown.Position == UDim2.new(1, -6, 1, 6) and #overlaps((elements(W))) == 0, `{APPAREILS[i].nom}, écran déjà dessiné au branchement : « Night in » à sa place, aucun recouvrement`)
 end
 
 ---------------------------------------------------------------- 4. le banc mord : la pose sans le code recouvre au téléphone
