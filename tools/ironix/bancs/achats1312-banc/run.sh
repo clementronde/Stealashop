@@ -73,6 +73,8 @@ copy() { # copy <nom> <true|false>
 	local dir="$TMP/src-$1" f x
 	rm -rf "$dir"
 	cp -r "$SRC" "$dir"
+	# L-984 (Cantin 22/12) : ce banc teste les offres de serveur, retirées de la boutique ; il les remet sur sa copie.
+	perl -pi -e 's/^(\t(?:ServerOffersHidden|ServerOffersHiddenDev) = )true,/${1}false,/' "$dir/shared/Config/Features.luau"
 	f="$dir/shared/Config/Features.luau"
 	perl -pi -e 's/^(\t)(RobuxShop|ServerLuck|ServerLuckStairs) = false,/${1}${2} = true,/' "$f"
 	for x in RobuxShop ServerLuck ServerLuckStairs SpeedPacks; do

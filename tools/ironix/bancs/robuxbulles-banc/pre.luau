@@ -8,6 +8,10 @@ local function replace(key, from, to)
 	SOURCES[key] = string.sub(SOURCES[key], 1, first - 1) .. to .. string.sub(SOURCES[key], last + 1)
 end
 local F = "shared/Config/Features.luau"
+-- L-984 (Cantin 22/12) : ce banc teste les offres de serveur, retirées de la boutique ; il les remet dans ses sources.
+for _, name in { "ServerOffersHidden", "ServerOffersHiddenDev" } do
+	SOURCES[F] = string.gsub(SOURCES[F], "\n\t" .. name .. " = true,", "\n\t" .. name .. " = false,")
+end
 -- Interrupteur `name` posé à `value` (true ou false), quelle que soit sa valeur dans l'arbre ; absent : la passe s'arrête.
 local function switch(name, value)
 	local cur = string.match(SOURCES[F], `\n\t{name} = (%a+),`)

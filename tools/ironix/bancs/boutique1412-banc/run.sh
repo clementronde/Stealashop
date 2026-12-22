@@ -60,6 +60,8 @@ prepare() { # prepare <copie> <valeur>
 	local COPY="$1" V="$2" F M name
 	rm -rf "$COPY"
 	cp -r "$SRC" "$COPY"
+	# L-984 (Cantin 22/12) : ce banc teste les offres de serveur, retirées de la boutique ; il les remet sur sa copie.
+	perl -pi -e 's/^(\t(?:ServerOffersHidden|ServerOffersHiddenDev) = )true,/${1}false,/' "$COPY/shared/Config/Features.luau"
 	F="$COPY/shared/Config/Features.luau"
 	M="$COPY/shared/Config/Monetization.luau"
 	if ! grep -q "^	LongLockFactor = " "$F"; then
