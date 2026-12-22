@@ -5179,6 +5179,12 @@ local Features = {
 	-- false = comme avant, exactement.
 	WeaponOwnAnims = true,
 	WeaponOwnAnimsDev = true,
+	-- Roi de la colline (Cantin 21/12) : événement live, un drapeau dans le couloir, celui qui y tient seul le plus longtemps gagne
+	-- un objet (HillService, HillController, Config/Hill ; format HillKing de Config/LiveEvents, lancé au panel admin). Éteint
+	-- partout tant que la zone (tag HillZone) de Clément n'est pas posée. Lu au démarrage : pris au prochain serveur.
+	-- false = ni format, ni service, comme avant.
+	HillEvent = false,
+	HillEventDev = false,
 }
 
 export type Features = typeof(Features)
