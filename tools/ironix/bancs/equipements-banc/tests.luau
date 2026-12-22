@@ -149,6 +149,11 @@ do
 	clean(); PAYLOAD[A] = { Kind = "PlayerItem", ItemId = "V", Rarity = "Rare", VictimUserId = 4 }
 	check((use(A, "Speed")) == false and SPEED[A].GearSpeed == nil, "V6 objet volé à un joueur : refusé"); PAYLOAD[A] = nil
 	check((use(A, "Speed")) == true, "V7 le refus n'a pas coûté la recharge")
+	clean(); PAYLOAD[A] = { Kind = "NPCItem", ItemId = "V", Rarity = "Rare" }
+	check((use(A, "Speed")) == false and SPEED[A].GearSpeed == nil, "V8 objet d'un magasin : refusé aussi (Cantin 22/12)"); PAYLOAD[A] = nil
+	check((use(A, "Speed")) == true and SPEED[A].GearSpeed == 1.5, "V9 les mains vides : permis")
+	PAYLOAD[A] = { Kind = "NPCItem", ItemId = "V", Rarity = "Rare" }; CARRY_STARTED[1](A, PAYLOAD[A])
+	check(SPEED[A].GearSpeed == nil, "V10 soda bu juste avant de prendre l'objet : il s'arrête à la prise"); PAYLOAD[A] = nil
 
 	print("-- Ressorts × 1,5")
 	clean()
@@ -195,7 +200,18 @@ do
 	print(string.format("  mesure : batte %.1f studs en l'air, gifle %.1f studs", bat, slap))
 	check(slap > 20 and slap > 2 * bat, "B5 la gifle envoie plus de deux fois plus loin que la batte")
 	clean(); place(A, v(-100, 3, 0), v(1, 0, 0)); place(B, v(-96, 3, 0)); INTRUDER[B] = A
-	check((use(A, "Slap")) == true and HITS[#HITS].usage == "Intruder" and not Service.IsRagdolled(B), "B6 intrus de sa boutique : défense comme à la batte, sans projection")
+	local before = #HITS
+	check((use(A, "Slap")) == false and (use(A, "Taser")) == false and #HITS == before and not Service.IsRagdolled(B) and not Service.IsStunned(B),
+		"B6 intrus de sa boutique, en zone safe : ni gifle ni taser (Cantin 22/12)")
+	INTRUDER[B] = nil
+	for _, id in { "Slap", "Taser", "Handcuffs", "Lasso" } do
+		for _, cas in { { "cible dedans", -48, -52 }, { "frappeur dedans", -52, -48 }, { "les deux dedans", -100, -96 } } do
+			clean(); place(A, v(cas[2], 3, 0), v(math.sign(cas[3] - cas[2]), 0, 0)); place(B, v(cas[3], 3, 0)); PAYLOAD[B] = { Kind = "PlayerItem", ItemId = "V", Rarity = "Rare", VictimUserId = A.UserId }
+			local n = #HITS
+			check((use(A, id)) == false and #HITS == n and SPEED[B].GearHold == nil and not Service.IsRagdolled(B), `B7 {id}, {cas[1]} de la zone safe : rien`)
+			PAYLOAD[B] = nil
+		end
+	end
 
 	print("-- Menottes")
 	clean(); duel(B); PAYLOAD[B] = { Kind = "NPCItem", ItemId = "V", Rarity = "Rare" }

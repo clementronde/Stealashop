@@ -12,9 +12,9 @@
 --
 -- Cibles : la plus proche de celles que la batte accepterait (BatService._Gear.Candidate : zone safe, ouverture d'un colis, au
 -- sol, attrapée, défense de sa boutique…), à la portée et dans l'angle de l'équipement, sans mur entre eux ; en plus, jamais
--- un débutant protégé ni un joueur en tuto, quel que soit le cas. Main qui gifle et taser : l'effet entier de la batte
+-- un débutant protégé ni un joueur en tuto, ni personne en zone safe (Cantin 22/12), quel que soit le cas. Main qui gifle et taser : l'effet entier de la batte
 -- (BatService._Gear.Apply, puis ses écouteurs OnHit) : l'objet tombe ou revient comme sur un coup de batte, rien de plus.
--- Piège, menottes et lasso : hors zone safe seulement, rien ne tombe. Après n'importe lequel des cinq, Gear.HoldImmunity s sans
+-- Piège, menottes et lasso : rien ne tombe ; permis sur un joueur que le vigile poursuit (Cantin 22/12). Après n'importe lequel des cinq, Gear.HoldImmunity s sans
 -- qu'aucun des cinq puisse retoucher la cible. La batte, elle, ne donne ni ne lit cette immunité. Retenu (piège, menottes, lasso),
 -- un joueur ne donne pas de coup de batte et ne ramasse rien au sol (BatService.IsHeld).
 --
@@ -231,9 +231,9 @@ end
 
 function HANDLERS.Speed(player: Player, _root: BasePart, _humanoid: Humanoid, gear: GearDef): (boolean, string)
 	local payload = CarryService.GetPayload(player)
-	if payload ~= nil and payload.Kind == "PlayerItem" then
+	if payload ~= nil then -- Cantin 22/12 : objet volé à un joueur ou à un magasin
 		notify(player, Gear.Messages.NoSpeedStolen, "Warning")
-		return false, "objet volé à un joueur : vitesse fixe"
+		return false, "porte un objet volé"
 	end
 	local token = (speedTokens[player] or 0) + 1
 	speedTokens[player] = token
@@ -313,11 +313,11 @@ local function eligible(user: Player, userSafe: boolean, other: Player): Target?
 	if other == user or root == nil or shielded(other) or TutorialService.IsActive(other) then
 		return nil
 	end
-	local target: any = BatService._Gear.Candidate(user, root, userSafe, other, os.clock())
-	if target ~= nil and target.usage == "Push" then
-		return nil -- coup léger de la batte en zone safe (SafeZoneBat) : un équipement n'y touche personne
+	-- Cantin 22/12 : en zone safe, aucun équipement ne touche personne, même pour défendre sa boutique (la batte, si).
+	if userSafe or BatService._Gear.InSafeZone(root.Position) then
+		return nil
 	end
-	return target
+	return BatService._Gear.Candidate(user, root, userSafe, other, os.clock()) :: any
 end
 
 -- Pas immobilisée par un équipement (n'importe lequel des cinq) il y a moins de Gear.HoldImmunity s.
@@ -325,12 +325,11 @@ local function notImmune(target: Target): boolean
 	return os.clock() >= (holdImmuneUntil[target.player] or -math.huge)
 end
 
--- Pareil pour une prise (piège, menottes, lasso) : la cible hors zone safe, pas un intrus de sa boutique (affaire de la batte), pas
+-- Pareil pour une prise (piège, menottes, lasso) : pas un intrus de sa boutique (affaire de la batte), pas
 -- immunisée.
 local HOLD_USAGES: { [string]: boolean } = { Free = true, Box = true, Thief = true, Defend = true }
 local function holdable(target: Target): boolean
 	return HOLD_USAGES[target.usage] == true
-		and not BatService._Gear.InSafeZone(target.root.Position)
 		and notImmune(target)
 end
 
@@ -400,10 +399,10 @@ function HANDLERS.Slap(player: Player, root: BasePart, _humanoid: Humanoid, gear
 	if target == nil then
 		return false, MISS
 	end
-	-- Hors zone safe : projeté d'abord (BatService.Fling s'arrête devant un mur) ; le coup de batte ne le projette alors plus,
+	-- Projeté d'abord (BatService.Fling s'arrête devant un mur) ; le coup de batte ne le projette alors plus,
 	-- et son recul de secours est retiré. Intrus et faux passant : sortis ou démasqués par la batte, sans projection.
 	local flung = false
-	if target.usage ~= "Intruder" and target.usage ~= "Unmask" and not BatService._Gear.InSafeZone(target.root.Position) then
+	if target.usage ~= "Intruder" and target.usage ~= "Unmask" then
 		local away = flat(target.root.Position - root.Position)
 		flung = BatService.Fling(target.player, if away.Magnitude > 1e-3 then away else flat(root.CFrame.LookVector), gear.Throw or 0, gear.AirTime or 0)
 	end
@@ -654,6 +653,11 @@ function GearService.Init()
 	BatService.IsHeld = function(player: Player): boolean
 		return player:GetAttribute(Gear.EffectAttribute) ~= nil or BatService.IsRagdolled(player)
 	end
+	CarryService.OnCarryStarted(function(player: Player)
+		if speedTokens[player] ~= nil then
+			clearSpeed(player) -- soda bu juste avant de prendre l'objet : il s'arrête là
+		end
+	end)
 	DataService.OnProfileLoaded(sync)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(function(player: Player)

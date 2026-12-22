@@ -37,6 +37,7 @@ joue() { # joue <passe> <src> : sortie de luau
 				print "local jumpStates: any, tracked: any = {}, setmetatable({}, { __index = function() return true end })"
 				while ((getline ligne < saut) > 0) print ligne
 				print "return StatsService"; next }
+			/^function CarryService.OnDropExpired/ { print; print "function CarryService.OnCarryStarted(fn) table.insert(CARRY_STARTED, fn); return function() end end"; next }
 			/^\tSwingBat = / { print "\tGrabDropped = { Connect = function(_, fn) GRAB = fn end }," }
 			{ print }'
 		tr -d '\r' < "$H/$tests"
@@ -68,7 +69,10 @@ for pass in $PASSES; do
 		mutant "achat gratuit" $G 's/if not DataService\.SpendCash\(player, gear\.Price\) then/if false then/'
 		mutant "mur traversé" $G 's/distance > 1e-3 and not CatchReach\.CanTouch/false and not CatchReach.CanTouch/'
 		mutant "prises en chaîne" $G 's/\t\tand notImmune\(target\)\r?\n//'
-		mutant "zone safe oubliée (prises)" $G 's/\t\tand not BatService\._Gear\.InSafeZone\(target\.root\.Position\)\r?\n//'
+		mutant "zone safe : cible oubliée" $G 's/if userSafe or BatService\._Gear\.InSafeZone\(root\.Position\) then/if userSafe then/'
+		mutant "zone safe : frappeur oublié" $G 's/if userSafe or BatService\._Gear/if BatService._Gear/'
+		mutant "soda avec un objet de magasin" $G 's/if payload ~= nil then -- Cantin/if payload ~= nil and payload.Kind == "PlayerItem" then -- Cantin/'
+		mutant "soda bu juste avant de prendre" $G 's/(function\(player: Player\)\r?\n\t\tif speedTokens\[player\]) ~= nil then/$1 == false then/'
 		mutant "vitesse jamais rendue" $G 's/if speedTokens\[player\] == token then/if false then/'
 		mutant "saut jamais rendu" $G 's/if jumps\[player\] == jump then/if false then/'
 		mutant "immunité à 0" shared/Config/Gear.luau 's/HoldImmunity = 8/HoldImmunity = 0/'

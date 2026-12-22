@@ -6,6 +6,7 @@ if GEAR_PASS ~= "off" and GEAR_PASS ~= "repos" then
 end
 -- Télémétrie : relevé des envois ; un genre absent du vrai Config/Telemetry n'envoie rien, comme le vrai service.
 ECO = {}
+CARRY_STARTED = {} -- écouteurs du début d'un portage (CarryService.OnCarryStarted)
 ECO_BROKEN = false
 SOURCES["server/Services/TelemetryService.luau"] = [==[
 return {

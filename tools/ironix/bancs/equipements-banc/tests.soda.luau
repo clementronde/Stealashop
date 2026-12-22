@@ -1,4 +1,4 @@
--- Banc equipements, passe « soda » (22/12) : MESURE pour Cantin, rien n'est tranché. Un porteur d'objet de magasin court de la
+-- Banc equipements, passe « soda » (22/12) : MESURE pour Cantin, tranché le soir même : le soda est refusé avec un objet volé (V8 et V10 de « on »), les prises restent permises. Un porteur d'objet de magasin court de la
 -- vitrine à la zone safe ; le vigile de jour suit l'enchaînement de GuardService._LawSpeed : Guard/ChaseLaw, Guard/ChaseRamp (toutes
 -- les zones et marges de Config/Chase), CloseFactor sous le panneau, borne d'arrivée. Même modèle que tools/ironix/poursuite/
 -- rampe-zone2.luau : ligne droite, corps parfait, 50 ms de ping, vigile à 66 à 99 studs sorti en 1 à 3 s (relevé en DEV le 21/12, zone 2).
