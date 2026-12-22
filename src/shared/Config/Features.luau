@@ -1614,7 +1614,7 @@ local Features = {
 	-- L-738 : la même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	DailyJ2J7Dev = true,
 	-- L-732 / L-741 (Cantin, 11/12 : les 7 cases de la page Playtime) : sept paliers de temps de jeu au lieu de quatre
-	-- (Config/Rewards.PlaytimeV2 : 5 min 2 min de revenus, 10 min 5 min de revenus, 15 min colis de la meilleure zone, 20 min boost ×2 argent 10 min, 30 min 25 min de revenus, 45 min colis Rare de la zone de référence ou, sinon, de la première zone qui a des Rares (RareBestZone), 60 min colis Épique de la même façon (EpicBestZone)). Rewards.Playtime prend PlaytimeV2 au chargement. Un palier déjà réclamé aujourd'hui garde sa
+	-- (Config/Rewards.PlaytimeV2 : 1 min 2 min de revenus, 10 min 5 min de revenus, 15 min colis de la meilleure zone, 20 min boost ×2 argent 10 min, 30 min 25 min de revenus, 45 min colis Rare de la zone de référence ou, sinon, de la première zone qui a des Rares (RareBestZone), 60 min colis Épique de la même façon (EpicBestZone)). Rewards.Playtime prend PlaytimeV2 au chargement. Un palier déjà réclamé aujourd'hui garde sa
 	-- clé (les minutes) : rien n'est donné deux fois, aucun palier n'est perdu. Allumé en PROD (true fait foi) ; false = les 4
 	-- paliers d'avant (5, 15, 30, 60), exactement.
 	Playtime7 = true,

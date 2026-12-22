@@ -134,9 +134,9 @@ do
 		local p = f and f:FindFirstChild(what)
 		return if p then p.Text else "?"
 	end
-	check(part(5, "RewardDesc") == "2 min cash" and part(5, "RewardSpeed") == "+2 min speed", `5 min : « {part(5, "RewardDesc")} » et « {part(5, "RewardSpeed")} », les deux formes de l'écran de Clément`)
+	check(part(1, "RewardDesc") == "2 min cash" and part(1, "RewardSpeed") == "+2 min speed", `1 min : « {part(1, "RewardDesc")} » et « {part(1, "RewardSpeed")} », les deux formes de l'écran de Clément`)
 	check(part(10, "RewardDesc") == "5 min cash" and part(10, "RewardSpeed") == "+5 min speed", `10 min : « {part(10, "RewardDesc")} » / « {part(10, "RewardSpeed")} »`)
-	check(part(5, "F2R_Shadow_RewardSpeed") == "+2 min speed" and part(5, "F2R_Shadow_RewardDesc") == "2 min cash", "5 min : ombres identiques")
+	check(part(1, "F2R_Shadow_RewardSpeed") == "+2 min speed" and part(1, "F2R_Shadow_RewardDesc") == "2 min cash", "1 min : ombres identiques")
 	if ON then
 		check(part(15, "RewardDesc") == "Zone\nbox" and part(15, "F2R_Shadow_RewardDesc") == "Zone\nbox", `15 min : « Zone\\nbox » de Clément gardé ({show(part(15, "RewardDesc"))})`)
 		check(part(20, "RewardDesc") == "×2 Cash for 10 min" and part(20, "F2R_Shadow_RewardDesc") == "×2 Cash for 10 min", `20 min : texte du code, ombre identique ({show(part(20, "F2R_Shadow_RewardDesc"))})`)

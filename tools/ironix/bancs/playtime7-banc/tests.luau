@@ -28,9 +28,9 @@ end
 section("config")
 check(Features.Playtime7Dev == true, "Playtime7Dev allumé (jeu DEV)")
 check((Features.Playtime7 == true) == ON and Rewards.Playtime7 == ON, `Playtime7 = {tostring(ON)} ({SCENARIO})`)
-check(minutesOf(Rewards.PlaytimeV2) == "5,10,15,20,30,45,60", "PlaytimeV2 : 5, 10, 15, 20, 30, 45, 60")
+check(minutesOf(Rewards.PlaytimeV2) == "1,10,15,20,30,45,60", "PlaytimeV2 : 1, 10, 15, 20, 30, 45, 60")
 local v2 = Rewards.PlaytimeV2
-check(v2[1].Reward.Kind == "Cash" and v2[1].Reward.Minutes == 2, "5 min : 2 min de revenus")
+check(v2[1].Reward.Kind == "Cash" and v2[1].Reward.Minutes == 2, "1 min : 2 min de revenus")
 check(v2[2].Reward.Kind == "Cash" and v2[2].Reward.Minutes == 5, "10 min : 5 min de revenus")
 check(v2[3].Reward.Kind == "ZoneBox" and v2[3].Reward.Rule == "BestZone", "15 min : colis de la meilleure zone")
 check(v2[4].Reward.Kind == "Boost" and v2[4].Reward.Minutes == 10, "20 min : x2 cash pendant 10 min (page de Clément)")
@@ -64,19 +64,29 @@ if SCENARIO == "on" then
 	local ada = join("Ada", newProfile8(), 50)
 	advance(1.5)
 	local cash = dataOf(ada).Cash
-	addPlay(ada, 280) -- avec les secondes déjà comptées : 5 min atteintes à 20 s près
-	advance(25)
-	claimPlay(ada, 10)
-	check(dataOf(ada).Cash == cash and #notifies(ada, "Keep playing") >= 1, "10 min à 5 min de jeu : refusé")
+	-- L-995 : premier cadeau à 1 min (60 s). Secondes déjà comptées et attente de claimPlay (1,05 s) comprises.
+	addPlay(ada, 47)
+	claimPlay(ada, 1)
+	check(stateOf(ada).PlaySeconds >= 49 and stateOf(ada).PlaySeconds < 55, `vers 50 s de jeu ({stateOf(ada).PlaySeconds})`)
+	check(dataOf(ada).Cash == cash and claimed(ada) == "" and #notifies(ada, "Keep playing") >= 1, "1 min à 50 s de jeu : refusé")
+	addPlay(ada, 9)
+	claimPlay(ada, 1)
+	check(stateOf(ada).PlaySeconds >= 60 and stateOf(ada).PlaySeconds < 64, `vers 60 s de jeu ({stateOf(ada).PlaySeconds})`)
+	check(dataOf(ada).Cash == cash + 2 * cashMin and claimed(ada) == "1", `1 min à 60 s : +{2 * cashMin} $ ({dataOf(ada).Cash - cash})`)
+	check(dataOf(ada).Cash - cash == 100, "premier cadeau sans revenu : 100 $, comme avant à 5 min")
+	claimPlay(ada, 1)
+	check(dataOf(ada).Cash == cash + 2 * cashMin, "1 min redemandé : pas redonné")
 	claimPlay(ada, 5)
-	check(dataOf(ada).Cash == cash + 2 * cashMin and claimed(ada) == "5", `5 min : +{2 * cashMin} $ ({dataOf(ada).Cash - cash})`)
+	check(logHas("palier de 5 min inconnu") and dataOf(ada).Cash == cash + 2 * cashMin, "palier de 5 min : n'existe plus, ignoré")
 	cash = dataOf(ada).Cash
-	addPlay(ada, 300)
+	claimPlay(ada, 10)
+	check(dataOf(ada).Cash == cash, "10 min à 1 min de jeu : refusé")
+	addPlay(ada, 540)
 	claimPlay(ada, 10)
 	check(dataOf(ada).Cash == cash + 5 * cashMin, `10 min : 5 min de revenus, +{5 * cashMin} $ ({dataOf(ada).Cash - cash})`)
 	claimPlay(ada, 10)
 	check(dataOf(ada).Cash == cash + 5 * cashMin, "10 min redemandé : rien de plus")
-	check(claimed(ada) == "5,10" and ada:GetAttribute("RewardPlayClaimed") == "5,10", "paliers notés : 5,10")
+	check(claimed(ada) == "1,10" and ada:GetAttribute("RewardPlayClaimed") == "1,10", "paliers notés : 1,10")
 	local tel = telemetryOf(ada, "PlaytimeReward")
 	check(#tel == 2 and tel[2].sku == "Playtime10", "télémétrie : Playtime10")
 
@@ -84,12 +94,12 @@ if SCENARIO == "on" then
 	local keys = itemKeys(ada)
 	claimPlay(ada, 15)
 	local g15 = giftsSince(ada, keys)
-	check(#g15 == 1 and claimed(ada) == "5,10,15", "15 min : un objet")
+	check(#g15 == 1 and claimed(ada) == "1,10,15", "15 min : un objet")
 	addPlay(ada, 300)
 	keys = itemKeys(ada)
 	claimPlay(ada, 20)
 	local g20 = giftsSince(ada, keys)
-	check(#g20 == 0 and claimed(ada) == "5,10,15,20" and near(ada:GetAttribute("CashBoostEndsAt") or 0, serverTime() + 600, 1.5), "20 min : aucun objet, boost x2 jusqu'à maintenant + 10 min")
+	check(#g20 == 0 and claimed(ada) == "1,10,15,20" and near(ada:GetAttribute("CashBoostEndsAt") or 0, serverTime() + 600, 1.5), "20 min : aucun objet, boost x2 jusqu'à maintenant + 10 min")
 	addPlay(ada, 600)
 	cash = dataOf(ada).Cash
 	keys = itemKeys(ada)
@@ -100,7 +110,7 @@ if SCENARIO == "on" then
 	keys = itemKeys(ada)
 	claimPlay(ada, 45)
 	local g45 = giftsSince(ada, keys)
-	check(dataOf(ada).Cash == cash and #g45 == 1 and claimed(ada) == "5,10,15,20,30,45", "45 min : un objet, pas d'argent")
+	check(dataOf(ada).Cash == cash and #g45 == 1 and claimed(ada) == "1,10,15,20,30,45", "45 min : un objet, pas d'argent")
 	-- zone 1 : pas de Rare dans la zone du joueur : la première zone qui en a, jamais une rareté plus basse
 	check(g45[1] and g45[1].entry.Zone == RARE_FIRST and rarityOf(g45[1].entry) == "Rare", `45 min, joueur de zone 1 : Rare de la première zone qui en a ({RARE_FIRST}) ({g45[1] and g45[1].entry.Id}, zone {g45[1] and g45[1].entry.Zone})`)
 	addPlay(ada, 900)
@@ -108,12 +118,12 @@ if SCENARIO == "on" then
 	claimPlay(ada, 60)
 	local g60 = giftsSince(ada, keys)
 	check(#g60 == 1 and g60[1].entry.Zone == EPIC_FIRST and rarityOf(g60[1].entry) == "Epic", `60 min, joueur de zone 1 : Épique de la zone {EPIC_FIRST} ({g60[1] and g60[1].entry.Id})`)
-	check(claimed(ada) == "5,10,15,20,30,45,60", "7 paliers réclamés")
+	check(claimed(ada) == "1,10,15,20,30,45,60", "7 paliers réclamés")
 	check(#eventsOf(ada, "RewardClaim") == 7, "7 événements RewardClaim")
 	-- tout redemandé : rien ne bouge
 	cash = dataOf(ada).Cash
 	keys = itemKeys(ada)
-	for _, m in { 5, 10, 15, 20, 30, 45, 60 } do
+	for _, m in { 1, 10, 15, 20, 30, 45, 60 } do
 		claimPlay(ada, m)
 	end
 	check(dataOf(ada).Cash == cash and #giftsSince(ada, keys) == 0 and #eventsOf(ada, "RewardClaim") == 7, "tout redemandé : aucun don de plus")
@@ -125,7 +135,7 @@ if SCENARIO == "on" then
 	advance(30)
 	ada = join("Ada", nil, 50)
 	advance(1.5)
-	check(claimed(ada) == "5,10,15,20,30,45,60", "reconnexion : paliers gardés")
+	check(claimed(ada) == "1,10,15,20,30,45,60", "reconnexion : paliers gardés")
 	cash = dataOf(ada).Cash
 	claimPlay(ada, 45)
 	check(dataOf(ada).Cash == cash, "reconnexion : 45 min pas redonné")
@@ -141,7 +151,7 @@ if SCENARIO == "on" then
 	data.Rewards.Playtime = { Day = RewardService.GetDay(), Seconds = 3700, Claimed = { ["5"] = 111, ["15"] = 112, ["30"] = 113, ["60"] = 114 } }
 	local old = join("Ancien", data, 60)
 	advance(1.5)
-	check(claimed(old) == "5,15,30,60", "les 4 anciens paliers sont vus comme pris")
+	check(claimed(old) == "15,30,60", "15, 30 et 60 vus comme pris (5 n'est plus un palier)")
 	cash = dataOf(old).Cash
 	keys = itemKeys(old)
 	for _, m in { 5, 15, 30, 60 } do
@@ -149,6 +159,13 @@ if SCENARIO == "on" then
 	end
 	check(dataOf(old).Cash == cash and #giftsSince(old, keys) == 0 and old:GetAttribute("CashBoostEndsAt") == nil, "anciens paliers redemandés : rien (ni argent, ni objet, ni boost)")
 	check(dataOf(old).Rewards.Playtime.Claimed["5"] == 111 and dataOf(old).Rewards.Playtime.Claimed["60"] == 114, "dates des anciens paliers inchangées")
+	-- L-995 : « 5 » déjà pris le jour de la mise à jour : le palier de 1 min se prend une fois, puis plus (accepté).
+	claimPlay(old, 1)
+	check(dataOf(old).Cash == cash + 2 * cashMin, "« 5 » déjà pris le même jour : 1 min donné une fois")
+	claimPlay(old, 1)
+	claimPlay(old, 5)
+	check(dataOf(old).Cash == cash + 2 * cashMin and claimed(old) == "1,15,30,60" and dataOf(old).Rewards.Playtime.Claimed["5"] == 111, "puis plus : ni 1 ni 5 redonnés")
+	cash = dataOf(old).Cash
 	claimPlay(old, 10)
 	check(dataOf(old).Cash == cash + 5 * cashMin, "10 min (nouveau) : donné à qui a déjà les anciens")
 	keys = itemKeys(old)
@@ -158,7 +175,7 @@ if SCENARIO == "on" then
 	claimPlay(old, 20)
 	local boostEnds = old:GetAttribute("CashBoostEndsAt")
 	check(#giftsSince(old, keys) == 0 and boostEnds ~= nil and near(boostEnds, serverTime() + 600, 1.5), "20 min (nouveau) : boost x2 10 min, aucun objet")
-	check(claimed(old) == "5,10,15,20,30,45,60", "7 paliers vus pris")
+	check(claimed(old) == "1,10,15,20,30,45,60", "7 paliers vus pris")
 	cash = dataOf(old).Cash
 	keys = itemKeys(old)
 	for _, m in { 10, 20, 45 } do
@@ -287,8 +304,8 @@ if FULL then
 	check(not logHas("[RewardsController]", "WARN") and not logHas("[RewardsController]", "ERROR"), "aucun avertissement du contrôleur")
 elseif ON then
 	-- 3 cases d'exemple seulement : aucune reprise, jamais le texte ou l'icône d'un autre palier.
-	local r5, r10, r60 = rowOf(5), rowOf(10), rowOf(60)
-	check(r5 and r10 and r60, "lignes Tier_5, Tier_10, Tier_60")
+	local r1, r10, r60 = rowOf(1), rowOf(10), rowOf(60)
+	check(r1 and r10 and r60, "lignes Tier_1, Tier_10, Tier_60")
 	-- Cantin 12/12 : la case écrit la rareté et la zone réelle du tirage pour CE joueur (RewardRefZone, ZoneBoxOdds.RarityZone).
 	check(u:GetAttribute("RewardRefZone") == 5, "attribut RewardRefZone = 5 (joueur de zone 5)")
 	check(rowOf(45) and rowOf(45).name.Text == "45 min: Rare box · Zone 5", `45 min, zone 5 : « Rare box · Zone 5 » ({rowOf(45) and rowOf(45).name.Text})`)
