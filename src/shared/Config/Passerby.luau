@@ -69,6 +69,30 @@ local Passerby = {
 		WanderStep = 0.4,
 	},
 
+	-- Virages arrondis, vitesse par modèle, gestes à l'arrêt (L-1008 point 2, Cantin 22/12) : derrière Features.PasserbyLife2212.
+	Life = {
+		-- Virage : il quitte le tronçon à TurnCut studs du coin (au plus 40 % d'un tronçon) et le retrouve à TurnCut studs
+		-- après, par TurnPoints points d'une courbe toujours à l'intérieur du coin. Il s'écarte du circuit de 0,25 × TurnCut
+		-- au plus, soit 1,5 stud : moins que les PointReached = 2 studs dont il coupe déjà un coin sans ce réglage.
+		TurnCut = 6, -- V0 (22/12)
+		TurnPoints = 4, -- V0 (22/12)
+		TurnReached = 1.5, -- V0 (22/12) : un point de la courbe est atteint à cette distance (à plat)
+		TurnAngleMin = 15, -- V0 (22/12) : degrés ; moins : tout droit…
+		TurnAngleMax = 150, -- V0 (22/12) : … plus (bout d'un aller-retour) : demi-tour sur place, comme avant
+		-- Attributs facultatifs WalkSpeed et WalkAnimSpeed du modèle, ramenés entre ces bornes (studs/s) ; absents ou pas un
+		-- nombre : Passerby.WalkSpeed et WalkAnimSpeed. L'allure variée (Variety) s'applique par-dessus.
+		OwnSpeedMin = 1.5, -- V0 (22/12) : le flâneur est à 3
+		OwnSpeedMax = 10, -- V0 (22/12) : le pressé est à 8
+		-- Gestes : à chaque arrêt, une des animations Pause_* du modèle, au hasard ; aucune possible : Idle.
+		PausePrefix = "Pause_",
+		WindowPause = "Pause_Window", -- tourné vers la vitrine de magasin PNJ la plus proche de sa zone
+		WavePause = "Pause_Wave", -- tourné vers le joueur le plus proche, à WaveDistance au plus ; sinon pas de salut
+		PhonePause = "Pause_Phone",
+		Phone = "Phone", -- pièce du modèle, visible seulement pendant PhonePause
+		WaveDistance = 15, -- V0 (22/12) : studs, à plat
+		GestureMin = 2.5, -- V0 (22/12) : s ; un arrêt avec geste dure au moins ce temps (Pause_Wave dure 2,2 s)
+	},
+
 	-- Le bruit du braquage ---------------------------------------------------------------------------------------------
 	-- Un coup validé sur la vitrine d'un magasin PNJ (WindowService.OnHit) à HearDistance studs ou moins : il s'arrête,
 	-- se tourne vers la vitrine (avec son caddie, en TurnTime s) et joue Look pendant LookTime s (chaque coup relance).

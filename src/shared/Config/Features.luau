@@ -5309,6 +5309,11 @@ local Features = {
 	-- sur PC : éteint partout, Cantin garde la taille du modèle (22/12). Lu à chaque bulle. false = la taille du modèle.
 	BubbleScreenSize = false,
 	BubbleScreenSizeDev = false,
+	-- L-1008 point 2 (Cantin 22/12) : les passants prennent les virages en arrondi, marchent à la vitesse de leur modèle (attributs
+	-- WalkSpeed et WalkAnimSpeed), font un geste à l'arrêt (Pause_*), tournés vers la vitrine la plus proche ou saluant un joueur
+	-- proche (PasserbyService, Config/Passerby.Life). Lu à chaque pas de la boucle. false = la balade d'avant, au pas près.
+	PasserbyLife2212 = true,
+	PasserbyLife2212Dev = true,
 }
 
 export type Features = typeof(Features)
