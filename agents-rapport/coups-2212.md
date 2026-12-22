@@ -42,7 +42,7 @@ sauf la poussée de zone safe, supprimée dès que `SafeHitInPlace` est allumé.
 - Fichiers d'autres lots : `WindowService` (F), une ligne, `FireAll(window.Id, impactPoint, breaker)` ; `Net/Definitions` (G),
   l'argument `breaker` de `WindowBroken`. Sans la ligne de F, plus de joie.
 - Lanceur : `"coups2212:$REPO/tools/ironix/bancs/coups2212-banc/run.sh:$REPO"`.
-- `Hit_Fists_Kick` ne sort plus aux poings à l'arrêt : la note de Clément ne donne que Jab et Hook en corps entier.
+- `Hit_Fists_Kick` ne sort plus aux poings : la note de Clément le retire de la liste (son objet reste).
 
 ## V0 (à dire à Cantin)
 
