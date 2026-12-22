@@ -164,6 +164,10 @@ export type Monetization = {
 	-- L-1002 (Features.Revenge ; RevengeService) : copies d'objets volés. Absent d'un ancien profil, créé au premier vol avec
 	-- offre, sans changement de version. Rangé ici pour la même raison que les cadeaux.
 	Revenge: Revenge?,
+	-- L-817, L-905 (Features.ContextOffers ; ContextOfferService) : payé et pas encore utilisé. [clé de l'offre] = utilisations qui
+	-- restent ; LockSeconds = secondes de verrou payées pas encore passées. Absent d'un ancien profil, créé au premier achat,
+	-- sans changement de version. Rangé ici pour la même raison que les cadeaux.
+	PaidUses: { [string]: number }?,
 }
 
 -- L-1002 : Thefts[id du vol] = fiche (au plus 10 jamais demandées, 30 montrées), retirée quand sa copie est livrée ;

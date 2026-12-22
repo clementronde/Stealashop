@@ -130,6 +130,13 @@
 --   WindowService.GetFreePlotHP(model) -> number
 --       Point d'accroche du bot joueur (L-105) : PV max de la porte d'une parcelle libre (OwnerUserId = 0),
 --       0 (incassable) par défaut ; BotService le remplace pour la parcelle de son bot.
+--   WindowService.TakeOneHit(player, kind) -> boolean
+--       L-817, L-905 : point d'accroche posé par ContextOfferService (false par défaut) ; appelé juste avant les dégâts d'un coup
+--       déjà accepté sur une vitrine PNJ ou une porte de boutique qu'il ne casserait pas. true : une casse « d'un coup » payée
+--       vient d'être retirée au joueur, ce coup casse. Sans yield. Une erreur compte pour false.
+--   WindowService.NearestIntact(player, range) -> (string?, Model?)
+--       L-817, L-905 : genre (« NPC » ou « Plot ») et modèle de la vitrine intacte et cassable la plus proche de `player`, à
+--       `range` studs au plus ; jamais sa boutique ni une cible d'événement.
 --   WindowService.OnHit(listener) -> déconnexion
 --       listener(player, windowId, kind, model, damage) après chaque coup validé et compté (celui qui
 --       casse compris, cibles d'événement comprises), juste après WindowHit. Pour les caméras de la
@@ -347,6 +354,11 @@ end
 -- 1 par défaut, comme avant. SkillTreeService le remplace (Door Breaker : 1,2 à 2).
 function WindowService.GetDoorDamage(_attacker: Player): number
 	return 1
+end
+
+-- L-817, L-905 : voir l'en-tête.
+function WindowService.TakeOneHit(_player: Player, _kind: string): boolean
+	return false
 end
 
 -- Point d'accroche du bot joueur (L-105) : PV max de la porte d'une parcelle sans propriétaire joueur
@@ -991,6 +1003,12 @@ local function onHitWindow(player: Player, windowId: string, held: boolean?)
 			return
 		end
 	end
+	if window.Kind ~= "Event" and damage < window.HP then
+		local ok, taken = pcall(WindowService.TakeOneHit, player, window.Kind) -- L-817, L-905 : casse d'un coup payée
+		if ok and taken == true then
+			damage = window.HP
+		end
+	end
 	window.HP = math.max(0, window.HP - damage)
 	if window.Kind == "Plot" and window.HP < DOOR_EPSILON then
 		window.HP = 0 -- Cantin 09/12 : PV décimaux (30 − 25 × 1,2) ; la porte casse à ≤ 0, sans reste d'arrondi
@@ -1370,6 +1388,31 @@ end
 
 function WindowService.AddHitGate(gate: HitGate)
 	table.insert(hitGates, gate)
+end
+
+function WindowService.NearestIntact(player: Player, range: number): (WindowKind?, Model?)
+	local character = player.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	if root == nil or not root:IsA("BasePart") then
+		return nil, nil
+	end
+	local position = (root :: BasePart).Position
+	local best: Window? = nil
+	local bestDistance = range
+	for _, window in windows do
+		if window.Kind == "Event" or window.Broken or window.MaxHP <= 0 or window.OwnerUserId == player.UserId then
+			continue
+		end
+		local cf, size = windowBox(window)
+		local distance = (closestPoint(cf, size, position) - position).Magnitude
+		if distance <= bestDistance then
+			best, bestDistance = window, distance
+		end
+	end
+	if best == nil then
+		return nil, nil
+	end
+	return best.Kind, best.Model
 end
 
 function WindowService.Rebuild(windowId: string): boolean

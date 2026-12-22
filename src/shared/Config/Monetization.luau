@@ -299,6 +299,17 @@ export type RevengeOffer = {
 	Product: Product, -- Sale.product de MonetizationService
 }
 
+-- L-817, L-905 (Features.ContextOffers, ContextOfferService ; lignes de Config/ContextOffers) : une offre proposée selon
+-- l'endroit, un produit développeur chacune. Pas de carte dans la boutique Robux.
+export type ContextOffer = {
+	Key: string, -- clé de Config/ProductIds et du compteur dans le profil
+	Id: number, -- produit développeur (PROD ici, DEV : Config/ProductIds) ; 0 = pas créé : rien de proposé
+	Price: number, -- Robux (prix du code = prix de Roblox) ; 0 = à fixer : rien de proposé
+	Feature: string, -- interrupteur de sa vente
+	Uses: number?, -- utilisations par achat ; 0 = à fixer : rien de proposé ; nil : verrou (Product.LockMinutes)
+	Product: Product, -- Sale.product de MonetizationService
+}
+
 -- Cantin 18/12 (Features.RobuxGift, GiftService) : une offre de la boutique Robux qu'un joueur peut offrir à un autre joueur
 -- du serveur (bouton GiftButton de sa carte). Roblox ne vend ni gamepass ni produit « pour un autre » : chaque offre offrable
 -- a son produit développeur « cadeau », au même prix, dont le reçu donne l'effet au destinataire (Gifts plus bas).
@@ -808,6 +819,33 @@ do
 	table.insert(RevengeOffers, { Index = index, Key = key, Id = id, Price = tier.Price, Rarities = tier.Rarities, Product = product })
 end
 
+-- L-817, L-905 : offres proposées selon l'endroit (Config/ContextOffers). PROD : Ids à 0, à poser ici une fois les produits
+-- créés (au nom du groupe) ; DEV : Config/ProductIds. Module absent (faux arbre d'un banc) : aucune ligne.
+local ContextOfferList: { ContextOffer } = {}
+do
+	local prodIds: { [string]: number } = { ShopLock30 = 0, DoorSmash = 0, WindowSmash = 0, QuickGrab = 0 }
+	local module = script.Parent:FindFirstChild("ContextOffers")
+	local ok, config = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	for _, offer in if ok and type(config) == "table" then config.Offers else {} do
+		local id = ProductIds.Pick(offer.Key, prodIds[offer.Key] or 0)
+		local product: any = {
+			Key = offer.Key,
+			Tab = "Offers",
+			Order = 0,
+			DisplayName = offer.DisplayName,
+			Effect = offer.Effect,
+			Icon = "",
+			Price = offer.Price,
+			Id = id,
+			Ready = true, -- don codé ; la vente se décide dans Monetization.ContextOfferFor
+			LockMinutes = offer.LockMinutes,
+		}
+		table.insert(ContextOfferList, { Key = offer.Key, Id = id, Price = offer.Price, Feature = offer.Feature, Uses = offer.Uses, Product = product })
+	end
+end
+
 local Monetization = {
 	Passes = Passes,
 	Products = Products,
@@ -1163,6 +1201,9 @@ local Monetization = {
 			Retry = "Couldn't open the purchase. Please try again.",
 		},
 	},
+
+	-- L-817, L-905 : offres proposées selon l'endroit (ContextOfferList plus haut ; règles : ContextOfferService).
+	ContextOffers = ContextOfferList,
 
 	-- Achats de produits (9.6).
 	Receipts = {
@@ -1766,6 +1807,22 @@ function Monetization.RevengeOfferFor(rarity: string): RevengeOffer?
 	for _, offer in RevengeOffers do
 		if table.find(offer.Rarities, rarity) ~= nil then
 			return if offer.Id ~= 0 then offer else nil
+		end
+	end
+	return nil
+end
+
+-- L-817, L-905 : l'offre `key` se vend-elle maintenant ? nil : non. Boutique Robux et achats permis (PurchasesBlocked),
+-- Features.ContextOffers et l'interrupteur de l'offre allumés (X, ou XDev dans le jeu DEV ; relus à chaque appel), produit créé,
+-- prix et nombre d'utilisations fixés. Ne décide que de la proposition et de la fenêtre d'achat : un reçu payé est livré vente
+-- coupée comprise.
+function Monetization.ContextOfferFor(key: string): ContextOffer?
+	if (Features :: any).RobuxShop ~= true or not switchOn("ContextOffers") or (Monetization.PurchasesBlocked()) then
+		return nil
+	end
+	for _, offer in ContextOfferList do
+		if offer.Key == key then
+			return if switchOn(offer.Feature) and offer.Id ~= 0 and offer.Price > 0 and offer.Uses ~= 0 then offer else nil
 		end
 	end
 	return nil
