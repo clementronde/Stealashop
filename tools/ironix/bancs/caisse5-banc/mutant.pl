@@ -22,7 +22,7 @@ my %m = (
 	16 => ["client/Controllers/RobuxShopController.luau", "\t\tcrateCellsSaid = true\n", ""],            # avertissement répété
 	17 => ["server/Services/InventoryService.luau", 'then Items.ById[entry.Id] else nil', 'then (if entry.Id == "Exclusive_GoldenRocket" then nil else Items.ById[entry.Id]) else nil'], # fusée ignorée par l'inventaire
 	18 => ["server/Services/PawnShopService.luau", 'then Items.ById[entry.Id] else nil', 'then (if entry.Id == "Exclusive_GoldenRocket" then nil else Items.ById[entry.Id]) else nil'], # fusée sans prix au receleur
-	19 => [$mon, 'or (Features.ExclusiveCrateFiveDev == true and ProductIds.IsDev == true)', ''], # …Dev sans effet dans le jeu DEV
+	19 => [$mon, 'or ((Features :: any).ExclusiveCrateFiveDev == true and ProductIds.IsDev == true)', ''], # …Dev sans effet dans le jeu DEV
 	20 => [$itm, 'or (Features.ExclusiveCrateFiveDev == true and ProductIds.IsDev == true)', ''],
 	21 => ["shared/LiveFeatures.luau", 'fileOnly[name] == true', 'false'],                       # clé Configs acceptée
 );
