@@ -82,8 +82,10 @@ local function world(gameId, subs)
 end
 
 local PROD_GAME = 0 -- Studio hors ligne et bancs : la PROD (Config/GameEnv)
-local DEV_OFF = { { "\n\tShortCorridorDev = true,", "\n\tShortCorridorDev = false," } }
-local PROD_ON = { { "\n\tShortCorridor = false,", "\n\tShortCorridor = true," } }
+-- 22/12 : ShortCorridor vaut true partout depuis PROD = DEV (Cantin 17/12, f0cd3ef2) : les mondes coupés le remettent à false.
+local PROD_OFF = { { "\n\tShortCorridor = true,", "\n\tShortCorridor = false," } }
+local DEV_ONLY = PROD_OFF -- X coupé, …Dev tel quel : c'est …Dev seul qui allume
+local DEV_OFF = { PROD_OFF[1], { "\n\tShortCorridorDev = true,", "\n\tShortCorridorDev = false," } }
 
 -- Map courte du DEV, lue par MCP le 13/12 (lecture seule) ; anciennes positions : ServerStorage/MapBackups/2026-12-13_map036_avant.
 local GATE_1_X = 30.4 -- ZoneGate_1 (bouche du hub), inchangée
@@ -157,22 +159,22 @@ local function fitsMap(W, tag)
 	check(C.V3.HoldDistance < ROUTE[1] / 4, `{tag} : écart tenu sous le quart du trajet le plus court (zone 1, {ROUTE[1]})`)
 end
 
--- 1. Fichier : ShortCorridor = false, ShortCorridorDev = true.
+-- 1. Fichier : ShortCorridor et ShortCorridorDev à true.
 do
 	local W = world(PROD_GAME)
-	check(W.Features.ShortCorridor == false and W.Features.ShortCorridorDev == true, "fichier : ShortCorridor = false, ShortCorridorDev = true")
+	check(W.Features.ShortCorridor == true and W.Features.ShortCorridorDev == true, "fichier : ShortCorridor et ShortCorridorDev à true (PROD = DEV)")
 end
 
--- 2. Coupé : PROD (fichier), DEV avec ShortCorridorDev = false.
-local OFF = world(PROD_GAME)
-expect(OFF, false, "PROD (fichier)")
+-- 2. Coupé : PROD avec ShortCorridor = false, DEV avec les deux à false.
+local OFF = world(PROD_GAME, PROD_OFF)
+expect(OFF, false, "PROD, ShortCorridor coupé")
 local DEV_CUT = world(DEV_GAME, DEV_OFF)
-expect(DEV_CUT, false, "DEV, ShortCorridorDev coupé")
+expect(DEV_CUT, false, "DEV, les deux coupés")
 -- Ancienne valeur dans la map courte : le défaut que L-873 corrige (camion de la zone 1 parti dans la bouche du hub).
 check(TRUCK_Z1_X - COS30 * DEV_CUT.TruckEvent.ArriveDistance < GATE_1_X, "coupé dans la map courte : le camion de la zone 1 partirait avant ZoneGate_1 (le défaut corrigé)")
 
--- 3. Allumé : DEV et TEST (fichier), PROD avec ShortCorridor = true.
-for _, case in { { "DEV (fichier)", DEV_GAME, nil, DEV_CUT }, { "TEST (fichier)", TEST_GAME, nil, DEV_CUT }, { "PROD + ShortCorridor", PROD_GAME, PROD_ON, OFF } } do
+-- 3. Allumé : PROD, DEV et TEST (fichier), DEV par ShortCorridorDev seul.
+for _, case in { { "DEV (fichier)", DEV_GAME, nil, DEV_CUT }, { "TEST (fichier)", TEST_GAME, nil, DEV_CUT }, { "PROD (fichier)", PROD_GAME, nil, OFF }, { "DEV, ShortCorridorDev seul", DEV_GAME, DEV_ONLY, DEV_CUT } } do
 	local tag, W = case[1], world(case[2], case[3])
 	expect(W, true, tag)
 	sameZones(case[4], W, tag)

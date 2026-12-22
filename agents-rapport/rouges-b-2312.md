@@ -54,7 +54,7 @@ diff run-all-bancs.finale.sh.avant-rougesb run-all-bancs.finale.sh | grep -c '^>
 | a31 | `PreRoll` absent du faux arbre ; icône `Z9_Inconnu` acceptée | PreRollWait, Cantin 17/12 ; zones 7 à 12 préparées, `38f54596`, 22/12 (le banc prend `Z13_`) | 78/0 |
 | a290 | 4 écrans sur `button.Activated` | voir P2 n° 1 | 64/0 |
 
-## Défauts et remarques (rien de corrigé dans `src/`)
+## Défauts et remarques (les deux P2 sont corrigés dans la suite, en bas)
 
 **P2 n° 1, cadeau Robux (`RobuxGift`, coupé partout) : à corriger avant de le rallumer.**
 - Scénario : sur téléphone, le joueur appuie au bord de GIFT ; le bouton rétrécit sous le doigt (`UiFeelController`), il relâche hors du
@@ -111,3 +111,21 @@ Mutants (faute mise exprès dans une copie du jeu) :
 | a290 | cadeau Robux rallumé sans correctif | 1 |
 
 Sans mutant propre : `a157`, `a177`, `a293`, `vitrine1612` (qui joue déjà le contrôleur d'avant et exige qu'il échoue).
+
+## Suite (23/12, sur `integration-2212`)
+
+- **P2 n° 1 corrigé** : `RobuxShopController` (`Gift.bind`) et `GiftController` (`connectClick`) passent par `Motion.Activated`. `a290` n'admet
+  plus ces deux fichiers : remettre `button.Activated` dans l'un ou l'autre le rougit (deux mutants).
+- **P2 n° 2 corrigé** : `TheftAlertController.keepGlow` cherche le contour dans `Workspace/CarryVisuals/<UserId>` (`CarryVisualFind.SlotOf`, le
+  joueur est déjà connu), puis dans le personnage. `a32` ne coupe plus `CarryVisualOutside` : 251/0, mutant attrapé (9 échecs).
+- **Sans interrupteur**, comme demandé : aucun effet visible aujourd'hui. Typecheck A/B : 28 / 1 des deux côtés, aucune différence.
+- **`l873`** (398/0) et **`zonelight`** (167/0) : attentes dépassées, corrigées sur place. PROD = DEV (Cantin 17/12) ; et pour `zonelight` le répit
+  de 1,5 s après le film (Cantin 18/12), coupé dans le banc pour que seule la lampe décide. Mutants attrapés (8 et 3 échecs).
+- **Couverture de ce que les enveloppes coupent** :
+  - `a599` (`NpcWindowRegen`) : couvert par `vitrepnj` (A2 à A19 : vitrine refaite, rideau jamais baissé, vitrines dans GuardShutter).
+  - `l616` : `vitrepnj` et `volsimple` (R2 à R9) couvrent la fermeture et la ré-entrée, `volsimple` (V1 à V8) la portée de 25 studs,
+    `zonelight` la lampe par zone, `gracefilm` le répit.
+  - **Trou** : se cacher derrière un mur ou un comptoir, l'ouverture refusée sous la lampe et l'inspection ne sont joués qu'avec les
+    anciennes portées ; la cachette au-delà du chrono, qu'avec l'ancienne fermeture. Aucun banc ne les joue avec les règles d'aujourd'hui.
+- **Bancs voisins** : reçus `20261223-004800-99d4f220`. Un rouge, `a124` (tuto du bot), avec les mêmes 3 échecs avant ce changement
+  (`20261222-205027-c01f00b7`) : hors liste, à juger.

@@ -26,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
+local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
 local SCREEN_NAME = "UI_GiftPicker"
 local FALLBACK_NAME = "UI_GiftPickerFallback" -- écran de Clément présent mais incomplet
@@ -239,7 +240,7 @@ local function connectClick(element: GuiObject?, handler: () -> ()): RBXScriptCo
 		return nil
 	end
 	if element:IsA("GuiButton") then
-		return element.Activated:Connect(function()
+		return Motion.Activated(element :: GuiButton):Connect(function() -- L-270 : le relâché au bord du bouton écrasé compte
 			handler()
 		end)
 	end
