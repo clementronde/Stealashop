@@ -6,6 +6,25 @@ if OPTIONS.SeuilZ2 > 0 then -- étude du 22/12 : autre Speed au panneau de la zo
 	SOURCES["Config/Zones"], n = string.gsub(SOURCES["Config/Zones"], "local ZONE2_SIGN_SPEED = [%d_]+", `local ZONE2_SIGN_SPEED = {OPTIONS.SeuilZ2}`)
 	assert(n == 1, "Config/Zones : ZONE2_SIGN_SPEED introuvable")
 end
+-- Étude du 22/12 (L-995) : panneaux des zones 3 et 4, prix du kit de la zone 3 (arme 60 %, aura 40 %, comme les prix 6b).
+do
+	local ajout = ""
+	for z, seuil in { [3] = OPTIONS.SeuilZ3, [4] = OPTIONS.SeuilZ4 } do
+		if seuil > 0 then
+			ajout ..= `List[{z}].SpeedRequired = {seuil}\n`
+		end
+	end
+	local n
+	SOURCES["Config/Zones"], n = string.gsub(SOURCES["Config/Zones"], "\nif ZONE2_SIGN then\n", `\n{ajout}if ZONE2_SIGN then\n`)
+	assert(n == 1, "Config/Zones : if ZONE2_SIGN introuvable")
+	if OPTIONS.KitZ3 > 0 then
+		local arme, aura = OPTIONS.KitZ3 * 0.6, OPTIONS.KitZ3 * 0.4
+		SOURCES["Config/Economy"], n = string.gsub(SOURCES["Config/Economy"], "ToolPrices = { Crowbar = 600_000 }", `ToolPrices = \{ Crowbar = {arme} \}`)
+		assert(n == 1, "Config/Economy : Crowbar des prix du début introuvable")
+		SOURCES["Config/Economy"], n = string.gsub(SOURCES["Config/Economy"], "Fire = 400_000, Flame = 400_000", `Fire = {aura}, Flame = {aura}`)
+		assert(n == 1, "Config/Economy : Fire des prix du début introuvable")
+	end
+end
 local Jeu = charge("Outil/jeu")
 local Joueur = charge("Outil/joueur")
 local J = Jeu.Monde({ Env = "prod" })
@@ -13,6 +32,9 @@ local ST = charge("Config/SkillTree")
 local profils = Joueur.Profils(J)
 local P = if OPTIONS.Profil == "debutant" then profils.Debutant elseif OPTIONS.Profil == "chanceux" then profils.Chanceux else profils.Moyen
 local F = J.Format
+if OPTIONS.PartVol > 0 then
+	P.HeistShare, P.BoundShare = OPTIONS.PartVol, math.max(OPTIONS.PartVol, P.BoundShare)
+end
 
 -- Tuiles achetables sans renaissance sur ce serveur.
 local arbreList = {}
@@ -51,7 +73,7 @@ end
 local G = OPTIONS.Graines
 local marks, runs = {}, {}
 for seed = 1, G do
-	local o = { Vitesse = "panneau", Force = "panneau", Timeline = {}, TimelineMax = 1800, Arbre = arbreList, ArbreSecondes = 300, Tuto = true, TutoSpec = { Mode = OPTIONS.TutoMode, Id = OPTIONS.TutoId, Kg = OPTIONS.TutoKg }, Guide = OPTIONS.Guide, CadeauFin = if OPTIONS.CadeauFin ~= "" then { Id = OPTIONS.CadeauFin, T = OPTIONS.CadeauFinS } else nil, ArmesSecondes = if ARMES then 300 else nil }
+	local o = { Heure = if OPTIONS.Heure then (seed * 0.6180339887 % 1) * (J.Night.DayDuration + J.Night.NightDuration) else 0, Vitesse = "panneau", Force = "panneau", Timeline = {}, TimelineMax = 3600, Decouverte = if #OPTIONS.Decouverte > 0 then OPTIONS.Decouverte else nil, Arbre = arbreList, ArbreSecondes = 300, Tuto = true, TutoSpec = { Mode = OPTIONS.TutoMode, Id = OPTIONS.TutoId, Kg = OPTIONS.TutoKg }, Guide = OPTIONS.Guide, CadeauFin = if OPTIONS.CadeauFin ~= "" then { Id = OPTIONS.CadeauFin, T = OPTIONS.CadeauFinS } else nil, ArmesSecondes = if ARMES then 300 else nil }
 	local out = Joueur.Jouer(Jeu, J, P, seed, o)
 	runs[seed] = out
 	for _, snap in o.Timeline do
@@ -76,7 +98,7 @@ print(`Tuiles : {#arbreList} ; kit z3 = {F.short((function()
 	return c
 end)())} ; Speed z2/z3 = {F.short(J.Zones[2].SpeedRequired)} / {F.short(J.Zones[3].SpeedRequired)}`)
 local inc = {}
-for _, m in { 5, 10, 15, 20, 30 } do
+for _, m in { 5, 10, 15, 20, 30, 45, 60 } do
 	local l = {}
 	for _, s in marks[m * 60] or {} do
 		table.insert(l, s.Income)
@@ -144,6 +166,22 @@ print("PLUS LONG TROU 30 MIN | " .. quart(gap, G))
 for z = 2, #J.Zones do
 	print(`ZONE {z} | {quart(zones[z], G)}`)
 end
+do
+	local l = {}
+	for z = 2, #J.Zones do
+		local niv = {}
+		for _, out in runs do
+			if out.Z[z].PremierBraquage then
+				table.insert(niv, out.Z[z].PremierBraquage.Tapis)
+			end
+		end
+		local n = pct(niv, 0.5)
+		if n then
+			table.insert(l, `z{z} niveau {n}, {F.short(J.Gain(n - 1))}/s`)
+		end
+	end
+	print("TAPIS AU 1er BRAQUAGE | " .. table.concat(l, " | "))
+end
 -- Étude v4 : zone « ouverte » (Speed du panneau et kit acheté), sans l'attente de la fin de la nuit avant le braquage.
 for z = 2, 3 do
 	local l = {}
@@ -153,6 +191,13 @@ for z = 2, 3 do
 		end
 	end
 	print(`ZONE {z} OUVERTE | {quart(l, G)}`)
+	local vite = {}
+	for _, out in runs do
+		if out.Z[z].Panneau then
+			table.insert(vite, out.Z[z].Panneau)
+		end
+	end
+	print(`ZONE {z} SPEED DU PANNEAU | {quart(vite, G)}`)
 end
 
 -- Intérêt de changer de zone : premiers braquages réussis dans la zone z.
@@ -248,5 +293,50 @@ for _, out in runs do
 			table.insert(d[k], b.T - a.T)
 		end
 	end
+end
+-- Étude du 22/12 (L-995) : plus long creux des 60 premières minutes et où il commence ; vols des 60 premières minutes qui
+-- rapportent au moins 10 % de plus ; Speed donnée par les découvertes.
+do
+	local g60, a60, plus10, utiles, vols, dons, k60 = {}, {}, 0, 0, 0, {}, {}
+	for _, out in runs do
+		local times = { 0 }
+		for _, e in out.Events do
+			if SIGN[e.Kind] and e.T <= 3600 then
+				table.insert(times, e.T)
+			end
+		end
+		table.insert(times, 3600)
+		table.sort(times)
+		local g, at = 0, 0
+		for i = 2, #times do
+			if times[i] - times[i - 1] > g then
+				g, at = times[i] - times[i - 1], times[i - 1]
+			end
+		end
+		table.insert(g60, g)
+		table.insert(a60, at)
+		if g > 600 then
+			plus10 += 1
+		end
+		for _, h in out.Heists do
+			if h.T <= 3600 then
+				vols += 1
+				if h.After >= 1.1 * h.Before then
+					utiles += 1
+				end
+			end
+		end
+		local somme, k = 0, 0
+		for _, b in out.Bonus do
+			if b.T <= 3600 then
+				somme += b.Speed
+				k += 1
+			end
+		end
+		table.insert(dons, somme)
+		table.insert(k60, k)
+	end
+	print(`TROU 60 MIN | {quart(g60, G)} | début méd. {mn(pct(a60, 0.5))} | > 10 min : {math.floor(100 * plus10 / G + 0.5)} %`)
+	print(`VOLS 60 MIN | {string.format("%.1f", vols / G)} par partie | ≥+10 % : {math.floor(100 * utiles / math.max(vols, 1) + 0.5)} % | découvertes {pct(k60, 0.5)}, Speed donnée {F.short(pct(dons, 0.5))}`)
 end
 print(`DUREES | z3→z4 {mn(pct(d[1], 0.5))} | z4→z5 {mn(pct(d[2], 0.5))} | z5→z6 {mn(pct(d[3], 0.5))}`)

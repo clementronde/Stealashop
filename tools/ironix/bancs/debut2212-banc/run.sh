@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Banc debut2212 (Cantin 22/12, sujets de Clément L-977 points 1 et 3, L-979 point 1) : Features.TutorialGiftEarly, EarlyPrices,
 # Zone2Sign. Vrai code, attentes en littéraux.
-#   valeurs  vrais Config/* : allumé (prix 6b, poids, panneau 5 000, rampe, cadeau) et coupé (les valeurs d'avant, au nombre près) ;
+#   valeurs  vrais Config/* : allumé (prix 6b, poids, panneau 3 000, rampe, cadeau) et coupé (les valeurs d'avant, au nombre près) ;
 #            conversion des profils (EconomyProfile) identique ; Open Now de 180 s ;
 #   fuite    vrais ChaseLaw et ChaseRamp (tools/ironix/poursuite/rampe-zone2.luau) : au panneau la fuite réussit, dessous non ;
 #   tuto     vrai TutorialService (mise en place de tutogift) : don au premier encaissement, une fois, tous les chemins ; coupé :
@@ -35,7 +35,9 @@ if [ -n "${MUTATION:-}" ]; then
 		prix) f=shared/Config/Economy.luau; a='Crowbar = 600_000'; b='Crowbar = 1_900_000' ;;
 		conversion) f=shared/Config/Economy.luau; a='local ACTIVE_WEIGHT_V2: Table = if EARLY then overlay(TABLE_2_WEIGHT_V2, EARLY_PRICES) else TABLE_2_WEIGHT_V2'; b="$a"$'\nTABLE_2_WEIGHT_V2 = ACTIVE_WEIGHT_V2' ;;
 		rampe) f=shared/Config/Chase.luau; a='Chase.V3.Ramp.Zones[2] = true'; b='Chase.V3.Ramp.Zones[2] = nil' ;;
-		avance) f=shared/Config/Chase.luau; a='AtPanel = 18, Slope = 180'; b='AtPanel = 1, Slope = 180' ;;
+		avance) f=shared/Config/Chase.luau; a='AtPanel = 18, Slope = 260'; b='AtPanel = 1, Slope = 260' ;;
+		pente) f=shared/Config/Chase.luau; a='AtPanel = 18, Slope = 260'; b='AtPanel = 18, Slope = 20' ;;
+		seuil) f=shared/Config/Zones.luau; a='local ZONE2_SIGN_SPEED = 3_000'; b='local ZONE2_SIGN_SPEED = 5_000' ;;
 		double) f=server/Services/TutorialService.luau; a=$'\tif gifted(data, GIFT_END) then\n\t\treturn false\n'; b=$'\tif false then\n\t\treturn false\n' ;;
 		attente) f=server/Services/TutorialService.luau; a='session.step >= STEP_TRAIN and not gifted'; b='session.step >= STEP_SHIELD and not gifted' ;;
 		bloque) f=server/Services/TutorialService.luau; a='== placed and not lockedGift(entry) then'; b='== placed then' ;;
