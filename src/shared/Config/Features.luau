@@ -5171,6 +5171,14 @@ local Features = {
 	-- false = la caisse à 6 objets, exactement.
 	ExclusiveCrateFive = false,
 	ExclusiveCrateFiveDev = false,
+	-- L-998 (Clément, validées ; accord de Cantin 22/12) : poêle, masse, tronçonneuse, machette, clé, massue tiki, hache de pierre,
+	-- pied-de-biche, pioche et rame ont leurs propres coups et leur propre attente, la ventouse sa propre attente : corps entier à
+	-- l'arrêt (`_Full`), haut du corps en marche (Config/Tools : Idle, HitAnimations, FullHits, Before ; Shared/Anim/HitVariants,
+	-- BodyHits, ToolIdle ; HitController, AnimationController). Lu à chaque coup et à chaque prise en main. Les coups
+	-- corps entier demandent aussi FullBodyHits ; les attentes, ToolIdle et ToolIdleOwnPoses. Animation pas posée : celle d'avant.
+	-- false = comme avant, exactement.
+	WeaponOwnAnims = true,
+	WeaponOwnAnimsDev = true,
 }
 
 export type Features = typeof(Features)

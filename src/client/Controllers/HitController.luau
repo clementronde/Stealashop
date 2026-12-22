@@ -92,6 +92,7 @@ type HitVariantsApi = {
 	on: () -> boolean,
 	pick: (series: { string }, last: string?) -> string?,
 	forMotion: ((series: { string }, moveMagnitude: number) -> { string })?, -- L-562 (coup de pied en mouvement)
+	forWeapon: ((def: any, has: (string) -> boolean) -> any)?, -- L-998 (coups propres d'une arme, ou ceux d'avant)
 	StopFade: number,
 }
 -- Cantin 11/12 : coup refusé sans impact (Shared/RefusedHit) ; absent : comme avant.
@@ -354,6 +355,9 @@ local function playHit(tool: Tool, breaking: string?): AnimationTrack?
 	local toolId = tool:GetAttribute(TOOL_ID_ATTRIBUTE)
 	local def = if type(toolId) == "string" then Tools.ById[toolId] else nil
 	local fallback = if def then def.HitAnimation else DEFAULT_ANIMATION
+	if def and hitVariants and hitVariants.forWeapon then
+		def = hitVariants.forWeapon(def, hasAnimation)
+	end
 	if def then
 		local ok, track = pcall(playBodyHit, def, breaking)
 		if ok and track then

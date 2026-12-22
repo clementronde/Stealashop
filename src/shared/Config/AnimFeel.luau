@@ -66,6 +66,26 @@ local AnimFeel = {
 		Hit_Plunger_Stick_Full = 0.04,
 		Hit_Plunger_Jab_Full = 0.04,
 		Hit_Plunger_Swat_Full = 0.04,
+		-- L-998 : masse, tronçonneuse, pioche et rame, lourds comme leurs coups d'avant ; les autres coups de L-998
+		-- (poêle, clé, pied-de-biche, machette, massue tiki, hache de pierre) : Default, 40 ms, comme avant aussi.
+		Hit_Sledge_Overhead_Full = 0.1,
+		Hit_Sledge_Side_Full = 0.1,
+		Hit_Sledge_Rising_Full = 0.1,
+		Hit_Chainsaw_Cut_Full = 0.1,
+		Hit_Chainsaw_Sweep_Full = 0.1,
+		Hit_Chainsaw_Rise_Full = 0.1,
+		Hit_Pickaxe_Dig = 0.1,
+		Hit_Pickaxe_Side = 0.1,
+		Hit_Pickaxe_Rip = 0.1,
+		Hit_Pickaxe_Dig_Full = 0.1,
+		Hit_Pickaxe_Side_Full = 0.1,
+		Hit_Pickaxe_Rip_Full = 0.1,
+		Hit_Oar_Row = 0.1,
+		Hit_Oar_Slap = 0.1,
+		Hit_Oar_Push = 0.1,
+		Hit_Oar_Row_Full = 0.1,
+		Hit_Oar_Slap_Full = 0.1,
+		Hit_Oar_Push_Full = 0.1,
 		SwingBat = 0.07, -- V0 : moyen
 		Unbox_Kick = 0.07, -- V0 : moyen
 		Unbox_Stomp = 0.07, -- V0 : moyen

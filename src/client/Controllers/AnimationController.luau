@@ -19,6 +19,8 @@
 --     ToolIdle_<Famille> de l'outil (Config/Tools), ou remise à celle d'origine (éteint, pas de famille, objet à deux
 --     mains, animation pas livrée). Animate la joue comme sa pose « outil en main », en priorité Idle : les coups (Action)
 --     passent par-dessus et la tenue revient après, sans rien d'autre ici.
+--   - attente corps entier d'une arme (L-998, Features.WeaponOwnAnims) : par-dessus cette tenue, ToolIdle_<Famille>_Full tant
+--     que le perso est à l'arrêt, au sol (voir « Attente corps entier »).
 -- En Studio, mode test de DEV-006 : voir Shared/Anim/AnimTest.
 --
 -- « Grab a posé le colis » (AfterGrab) : au marqueur Grab de l'animation Grab (Clément le pose sur
@@ -83,6 +85,7 @@ type ToolIdleApi = {
 	on: () -> boolean,
 	nameFor: (tool: Instance, twoHands: boolean) -> string?,
 	fallbackFor: (name: string) -> string?,
+	fullFor: (tool: Instance) -> string?,
 }
 local toolIdle: ToolIdleApi? = (function(): ToolIdleApi?
 	local module = AnimFolder:FindFirstChild("ToolIdle")
@@ -533,6 +536,88 @@ local function applyHold()
 	end
 end
 
+-- Attente corps entier (L-998) -----------------------------------------------------
+
+-- Jouée en priorité Movement : au-dessus de la tenue haut du corps et de la marche d'Animate (Idle et Core), sous les coups
+-- (Action). Dès que le perso bouge, elle s'efface et la tenue haut du corps, qui joue dessous, reste seule : les pieds ne
+-- glissent pas et le bras ne saute pas. Pas posée : la tenue seule, comme avant.
+local STANCE_FADE = 0.15 -- V0 proposé, absent du doc : fondu (s) d'entrée et de sortie
+local STANCE_MOVE = 0.1 -- MoveDirection au-dessus de laquelle le perso bouge (celle des coups, AnimFeel.MovingKick.MoveThreshold)
+local stance: string? = nil -- celle de l'arme en main, livrée
+local stanceStep: RBXScriptConnection? = nil
+
+-- Boucles du corps entier jouées par le code (contrat : Idle ou Movement, TreadmillRun et Sleep) : elles gardent la main.
+local BODY_LOOPS: { string } = {}
+for _, spec in Animations.Player do
+	if spec.Loop and (spec.Priority == "Idle" or spec.Priority == "Movement") then
+		table.insert(BODY_LOOPS, spec.Name)
+	end
+end
+
+local function atRest(anims: AnimPlayer): boolean
+	local character = currentCharacter
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid == nil or humanoid.MoveDirection.Magnitude > STANCE_MOVE or horizontalSpeed() > CARRY_RUN_SPEED then
+		return false
+	end
+	local state = humanoid:GetState()
+	if state ~= Enum.HumanoidStateType.Running and state ~= Enum.HumanoidStateType.RunningNoPhysics then
+		return false -- saut, chute, assis, mort
+	end
+	for _, name in BODY_LOOPS do
+		if anims:IsPlaying(name) then
+			return false
+		end
+	end
+	return true
+end
+
+local function updateStance()
+	local anims = current
+	local name = stance
+	if anims == nil or name == nil then
+		return
+	end
+	local rest = atRest(anims)
+	if rest == anims:IsPlaying(name) then
+		return
+	end
+	if not rest then
+		anims:Stop(name, STANCE_FADE)
+		return
+	end
+	local track = anims:GetTrack(name)
+	if track then
+		track.Priority = Enum.AnimationPriority.Movement
+		anims:Play(name, STANCE_FADE)
+	end
+end
+
+local function setStance(name: string?)
+	if name == stance then
+		return
+	end
+	if stance then
+		AnimationController.StopPlayer(stance, STANCE_FADE)
+	end
+	stance = name
+	if name and stanceStep == nil then
+		stanceStep = RunService.Heartbeat:Connect(updateStance)
+	elseif name == nil and stanceStep then
+		stanceStep:Disconnect()
+		stanceStep = nil
+	end
+	updateStance()
+end
+
+local function applyStance()
+	local character = currentCharacter
+	local tool = if character then character:FindFirstChildOfClass("Tool") else nil
+	local api = toolIdle
+	local name = if api and tool and api.on() then api.fullFor(tool) else nil
+	setStance(if name and AnimationController.HasPlayer(name) then name else nil)
+end
+
 -- Tenue de l'outil en main (L-562, voir l'en-tête) -------------------------------
 
 -- Pose « outil en main » du script Animate de Roblox (StringValue toolnone et son Animation) ; AnimationId d'origine de
@@ -604,10 +689,12 @@ end
 
 local function onToolChanged(child: Instance)
 	if child:IsA("Tool") then
+		pcall(applyStance)
 		-- Tout de suite (avant qu'Animate lance toolnone), puis après les attributs et le modèle de l'objet (deux mains).
 		pcall(applyToolIdle)
 		task.defer(function()
 			pcall(applyToolIdle)
+			pcall(applyStance)
 		end)
 	end
 end
@@ -622,6 +709,7 @@ local function clearCharacter()
 	for _, sub in subs do
 		sub.off = nil
 	end
+	pcall(setStance, nil)
 	local anims = current
 	current = nil
 	if anims then
@@ -679,6 +767,7 @@ local function onCharacter(character: Model)
 	updateCarry(horizontalSpeed())
 	applyHold()
 	pcall(applyToolIdle)
+	pcall(applyStance)
 end
 
 local function onCharacterRemoving(character: Model)
