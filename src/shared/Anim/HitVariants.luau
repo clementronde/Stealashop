@@ -29,7 +29,7 @@ export type WeaponDef = {
 	HitAnimationsFull: { string }?,
 	FinishAnimation: string?,
 	FullHits: boolean?,
-	Before: { HitAnimations: { string }? }?,
+	Before: { HitAnimation: string?, HitAnimations: { string }? }?,
 }
 
 local HitVariants = {
@@ -102,7 +102,7 @@ function HitVariants.forWeapon(def: WeaponDef, has: (string) -> boolean): Weapon
 		return def
 	end
 	return {
-		HitAnimation = def.HitAnimation,
+		HitAnimation = before.HitAnimation or def.HitAnimation,
 		HitAnimations = before.HitAnimations or def.HitAnimations,
 		HitAnimationsFull = def.HitAnimationsFull,
 		FinishAnimation = def.FinishAnimation,

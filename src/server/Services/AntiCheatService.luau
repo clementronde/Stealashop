@@ -1140,7 +1140,12 @@ function AntiCheatService.Allow(player: Player, seconds: number, reason: string)
 	lastAllowAt[player] = now
 	local characterNow = player.Character
 	local rootNow = characterNow and characterNow:FindFirstChild("HumanoidRootPart")
-	recordMove(player, if rootNow and rootNow:IsA("BasePart") then rootNow else nil, seconds, now) -- AntiCheat2212 ; lu avant l'ouverture de la fenêtre
+	if refined() then -- AntiCheat2212 ; lu avant l'ouverture de la fenêtre ; une erreur n'arrête jamais un déplacement du code
+		local ok, err = pcall(recordMove :: any, player, if rootNow and rootNow:IsA("BasePart") then rootNow else nil, seconds, now)
+		if not ok then
+			warn(`[AntiCheatService] déplacement du code non noté : {err}`)
+		end
+	end
 	extend(player, now + settleOf(player, seconds + AntiCheat.AllowSettle), text)
 	-- Départ maintenant ; destination lue juste après le déplacement (PivotTo du même fil, juste après).
 	-- Lu sur le personnage (son suivi peut ne pas exister encore, juste après l'apparition).

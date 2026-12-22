@@ -155,6 +155,9 @@ export type ProductKey =
 	| "CashX2" -- 14/12 (L-886) : ×2 Cash 30 min, joueur seul (X2Boosts)
 	| "SpeedX2" -- 14/12 (L-886) : ×2 Speed 30 min, joueur seul (X2Boosts)
 	| "Lock10" -- 14/12 (L-901) : verrou de sa boutique 10 min (LockMinutes)
+	| "BaseShield1h" -- L-981 : bouclier de base (ShieldSeconds)
+	| "BaseShield24h"
+	| "BaseShield72h"
 	| "ServerCash2" -- L-950 : Server Cash ×2 / ×4 / ×8, tout le serveur 30 min (ServerBoosts)
 	| "ServerCash4"
 	| "ServerCash8"
@@ -220,6 +223,7 @@ export type Product = {
 	SpeedMinutes: number?, -- L-807 : pack de Speed, minutes du tapis du joueur (SpeedPackAmount)
 	X2: ("Cash" | "Speed")?, -- 14/12 (L-886) : boost ×2 du joueur seul (X2Boosts plus bas)
 	LockMinutes: number?, -- 14/12 (L-901) : Lock 10 min, minutes de verrou de sa boutique (SkillTreeService.LockFor)
+	ShieldSeconds: number?, -- L-981 : bouclier de base, secondes ajoutées à sa fin (BaseShieldService.GrantFor)
 	-- L-950 : boost de tout le serveur (ServerBoosts plus bas) : famille, facteur et durée (min) de la tranche achetée
 	Server: ("Cash" | "Speed")?,
 	ServerFactor: number?,
@@ -554,6 +558,34 @@ local Products: { Product } = {
 	{ Key = "ServerSpeed4", Id = 3747321050, Tab = "Boosts", Order = 18, Price = 49, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 4, ServerMinutes = 30, DisplayName = "×4 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
 	{ Key = "ServerSpeed8", Id = 3747321054, Tab = "Boosts", Order = 19, Price = 99, Ready = L950, CardColor = Color3.fromHex("F2553A"), Server = "Speed", ServerFactor = 8, ServerMinutes = 30, DisplayName = "×8 Server Speed", Effect = "Whole server · 30 min", Icon = "UI_Icon_SpeedBoost" },
 }
+
+-- L-981 (Cantin 22/12 ; Features.BaseShieldShop, demande aussi BaseShield) : bouclier de base, un produit par durée. Durées et
+-- prix : Config/BaseShield.Offers. PROD : Ids à 0, à poser ici une fois créés (au nom du groupe) ; DEV : Config/ProductIds.
+-- Module absent (faux arbre d'un banc) : aucune ligne. Icône et couleur V0 : celles de Lock 10 min.
+do
+	local prodIds: { [string]: number } = { BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0 }
+	local module = script.Parent:FindFirstChild("BaseShield")
+	local ok, shield = pcall(function(): any
+		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	for index, offer in if ok and type(shield) == "table" then shield.Offers else {} do
+		local hours = `{offer.Seconds // 3600}h`
+		local product: Product = {
+			Key = offer.Key,
+			Id = prodIds[offer.Key] or 0,
+			Tab = "Boosts",
+			Order = 19 + index,
+			Price = offer.Price,
+			Ready = switchOn("BaseShield") and switchOn("BaseShieldShop"),
+			CardColor = Color3.fromHex("2FA8F0"),
+			ShieldSeconds = offer.Seconds,
+			DisplayName = `{hours} Shield`,
+			Effect = `Your shop can't be robbed for {hours}`,
+			Icon = "UI_Icon_GP_FastOpen",
+		}
+		table.insert(Products, product)
+	end
+end
 
 -- L-440 (Features.CosmeticRobuxBuy) : armes et trails en Robux, un produit par objet. Prix de secours : tableau validé
 -- par Clément (L-687, 09/12 ; docs/claude/gamepasses/prix-robux-armes-trails-v0.md), sauf Magma Hammer à 499 (au lieu de
@@ -1284,6 +1316,9 @@ for _, pass in Passes do
 end
 for _, product in Products do
 	product.Id = ProductIds.Pick(product.Key, product.Id)
+	if product.ShieldSeconds ~= nil and product.Id == 0 then
+		product.Ready = false -- L-981 : bouclier de base pas encore créé dans ce jeu : ni carte, ni « Soon », ni achat
+	end
 	if product.Tiers then
 		for index, tier in product.Tiers do
 			tier.Id = ProductIds.Pick(`{product.Key}{index}`, tier.Id)
@@ -1397,7 +1432,11 @@ end
 -- TEST), Open Now codé (Ready) et un palier créé (Id ≠ 0) au-delà de OpenNow.MinRemaining. Même règle côté client
 -- (invite) et serveur (fenêtre d'achat, MonetizationService), qui seul décide. 07/12 : « achats permis » lu par
 -- PurchasesBlocked() (côté serveur : PurchasesDisabled, comme avant ; côté client : aussi sans l'état du serveur).
-function Monetization.LockedSkipTier(remaining: number): OpenNowTier?
+-- 23/12 (L-821, Features.TutorialNoPaidOffers) : `player` dans son tuto : rien de proposé (le cadeau du tuto attend 3 min au sol).
+function Monetization.LockedSkipTier(remaining: number, player: Instance?): OpenNowTier?
+	if player ~= nil and Monetization.TutorialNoPaidOffers(player) then
+		return nil
+	end
 	if (Features :: any).RobuxShop ~= true or not Monetization.OpenNowOnLocked() or (Monetization.PurchasesBlocked()) then
 		return nil
 	end
@@ -1419,8 +1458,8 @@ end
 -- (OpenNowPriceSyncOn) : le moins cher des paliers de `remaining` et de `remaining - OpenNow.SyncMargin`, pour qu'un client
 -- dont l'heure serveur estimée avance un peu (étiquette déjà passée au palier d'en dessous) ne paie jamais plus que
 -- l'étiquette ; coupé : LockedSkipTier(remaining), comme avant.
-function Monetization.LockedSkipTierOffered(remaining: number): OpenNowTier?
-	local tier = Monetization.LockedSkipTier(remaining)
+function Monetization.LockedSkipTierOffered(remaining: number, player: Instance?): OpenNowTier?
+	local tier = Monetization.LockedSkipTier(remaining, player)
 	if tier == nil or not Monetization.OpenNowPriceSyncOn() then
 		return tier
 	end

@@ -88,6 +88,7 @@ local function world(gameId, subs)
 		Formulas = req(shared.Config.Formulas),
 		Balance = req(shared.Config.Balance),
 		Format = req(shared.Format),
+		SkillTree = req(shared.Config.SkillTree),
 	}
 end
 
@@ -135,6 +136,8 @@ for _, cas in ON do
 	liste(T.SkillPrices.BoxLuck, { 5000, 250000, 940000000 }, tag .. " BoxLuck")
 	eq(T.SkillPrices.OfflineTime1[1], 10000000, tag .. " OfflineTime1")
 	eq(T.SkillPrices.OfflineTime2[1], 200e12, tag .. " OfflineTime2")
+	-- 23/12 : prix vus dans Upgrades ; seul le niveau 1 d'Offline Time baisse (L-802)
+	liste(W.SkillTree.ById.OfflineTime.Prices, { 10e6, 140e9, 200e12, 2.9e17 }, tag .. " Offline Time dans Upgrades")
 	eq(T.Income.Common, 3, tag .. " revenu Common")
 	eq(T.Income.Uncommon, 30, tag .. " revenu Uncommon")
 	-- les modules qui revendent ces prix suivent la même table
@@ -174,6 +177,15 @@ for _, cas in ON do
 	check(palier ~= nil and palier.Skip == 180 and palier.Price == 39, tag .. " : Open Now à 180 s, palier de 3 min (39 R$)")
 	palier = W.Monetization.OpenNowTier(60)
 	check(palier ~= nil and palier.Skip == 60 and palier.Price == 19, tag .. " : Open Now à 60 s, palier d'1 min (19 R$)")
+	-- 23/12 (L-821) : pendant le tuto, aucune offre Robux sur le cadeau au sol ; hors du tuto, l'offre revient
+	local function joueur(etape)
+		return { GetAttribute = function(_, nom) return if nom == "TutorialStep" then etape else nil end }
+	end
+	check(W.Monetization.LockedSkipTier(180, joueur(6)) == nil and W.Monetization.LockedSkipTierOffered(180, joueur(6)) == nil, tag .. " : tuto, pas d'Open Now")
+	local offre = W.Monetization.LockedSkipTier(180, joueur(0))
+	if string.find(tag, "DEV") == nil then -- dans le DEV publié, les achats Robux sont coupés (DevPublishedPurchases)
+		check(offre ~= nil and offre.Price == 39 and W.Monetization.LockedSkipTier(180, joueur(nil)) ~= nil, tag .. " : hors du tuto, Open Now proposé")
+	end
 end
 
 local AVANT = { { "PROD coupé", world(0, regle("false", "false")) }, { "DEV coupé", world(DEV_GAME, regle("false", "false")) } }

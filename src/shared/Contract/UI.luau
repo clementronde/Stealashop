@@ -1407,6 +1407,11 @@ for _, billboardDef in UI.Billboards do
 		table.insert(billboardDef.Elements, { Path = "Weight", Class = "TextLabel", Optional = true, Note = "le poids de l'objet n'est pas affiché" })
 	end
 end
+for _, billboardDef in UI.Billboards do
+	if billboardDef.Name == "BB_Item" or billboardDef.Name == "BB_Carry" then
+		table.insert(billboardDef.Elements, { Path = "StolenLabel", Class = "TextLabel", Optional = true, Note = "le nombre de vols n'est pas affiché (L-1007)" })
+	end
+end
 for _, screenDef in UI.Screens do
 	if screenDef.Name == "UI_Hotbar" then
 		table.insert(screenDef.Elements, { Path = "Bar.Template.Weight", Class = "TextLabel", Optional = true, Note = "le poids de l'objet n'est pas affiché dans sa case" })

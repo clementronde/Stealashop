@@ -5050,6 +5050,13 @@ StoreHeistService.StepCatchRepair = function(store: Store)
 			moveOut(store, player, root, humanoid)
 			log(`{player.Name} sorti de {store.Id} (attrapé dedans)`)
 		end
+		-- 23/12 : son braquage ici est fini, comme quand il sort à pied (stepEntries ne le note pas : la capture l'a retiré
+		-- d'Entered). Sans ça, plus aucun dégât sur un autre magasin jusqu'à la fin du chrono (otherHeist, HeistStores).
+		if StoreHeistService.ReentryFree() then
+			local out = StoreHeistService.ReentryOut[store] or {}
+			out[player] = true
+			StoreHeistService.ReentryOut[store] = out
+		end
 		local windowId = WindowService.GetWindowId(store.Model)
 		if entry.RegenAt ~= nil and windowId ~= nil and store.Model:GetAttribute(StoreHeistService.Regen.Attribute) == entry.RegenAt
 			and WindowService.Rebuild(windowId)
@@ -5550,6 +5557,17 @@ end
 -- T-506 (Features.NightFreezeFix, passé par NightCycleService) : `window` s > 0 avec `spread` : magasin n° i à
 -- window × (i − ½) / n s après l'appel, aucun dans l'image de l'appel ; l'annonce des colis rares de la nuit attend la
 -- fin du remplissage (une seule annonce, comme avant).
+-- Lot dix-minutes (TutoFixes2212) : remplit un magasin (TutorialService, quand tous ceux de la zone du tuto sont vides).
+function StoreHeistService.RefillStore(storeId: string): boolean
+	for _, store in stores do
+		if store.Id == storeId then
+			refillStore(store)
+			return true
+		end
+	end
+	return false
+end
+
 function StoreHeistService.RefillAll(spread: boolean?, window: number?): number
 	refillToken += 1
 	local token = refillToken

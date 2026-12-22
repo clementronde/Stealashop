@@ -1004,6 +1004,35 @@ function MonetizationService.StarterAuto.dueAt(player: Player, state: State, fre
 	return offers.StarterDueAt(state.starterCashAt, state.starterFreeAt, state.starterReturning)
 end
 
+-- Cantin 22/12 au soir (Features.StarterPackAfterGift) : l'offre attend-elle que l'objet offert du tuto (Tutorial.V5.Gift) soit
+-- exposé ? Vu sur un présentoir une fois : noté dans Tutorial.Gifts.EndGiftShown, acquis même s'il est retiré, vendu ou volé.
+-- N'attend jamais un joueur qui ne peut pas l'exposer (la règle d'avant) : cadeau du premier encaissement éteint
+-- (TutorialGiftEarly), jamais reçu (Gifts.EndGift absent : profil d'avant, tuto passé), ou plus aucun dans son profil.
+function MonetizationService.StarterAuto.waitsGift(data: Data): boolean
+	local ok, gift = pcall(function(): any
+		return (require :: any)(Shared.Config:FindFirstChild("Tutorial")).V5.Gift
+	end)
+	local tutorial = (data :: any).Tutorial
+	local gifts: any = if type(tutorial) == "table" then tutorial.Gifts else nil
+	if not ok or type(gift) ~= "table" or gift.Early ~= true or type(gifts) ~= "table" or gifts.EndGift ~= true or gifts.EndGiftShown == true then
+		return false
+	end
+	local items: any = data.Items
+	for _, uid in data.Display :: any do
+		local item = items[uid]
+		if type(item) == "table" and item.Id == gift.ItemId then
+			gifts.EndGiftShown = true
+			return false
+		end
+	end
+	for _, item in items do
+		if type(item) == "table" and item.Id == gift.ItemId then
+			return true
+		end
+	end
+	return false
+end
+
 function MonetizationService.StarterAuto.tick(player: Player, state: State, data: Data)
 	local delay = MonetizationService.StarterAuto.delay
 	if state.starterAutoDone or state.starterEndsAt == nil or delay == nil or not MonetizationService.Audit.on("StarterPackAuto") then
@@ -1014,6 +1043,7 @@ function MonetizationService.StarterAuto.tick(player: Player, state: State, data
 		state.starterAutoDone = true
 		return
 	end
+	local waits = MonetizationService.Audit.on("StarterPackAfterGift") and MonetizationService.StarterAuto.waitsGift(data)
 	local at = state.starterAutoAt
 	local tutorial = (data :: any).Tutorial
 	local step = player:GetAttribute("TutorialStep")
@@ -1031,7 +1061,7 @@ function MonetizationService.StarterAuto.tick(player: Player, state: State, data
 		end
 		return
 	end
-	if os.clock() < at then
+	if os.clock() < at or waits then
 		return
 	end
 	state.starterAutoDone = true
@@ -2769,6 +2799,37 @@ function MonetizationService.OfflineDouble.grant(player: Player): string
 	return `{Format.money(paid)} de gains hors ligne versés`
 end
 
+-- L-981 (Cantin 22/12 ; Features.BaseShieldShop) : bouclier de base (Product.ShieldSeconds), même chemin que Lock10. Le temps
+-- s'écrit dans le profil (BaseShieldService.GrantFor, sans sauvegarde à lui) dans la même exécution que le PurchaseId : ils
+-- partent dans la même sauvegarde. Vente coupée : un achat payé est livré quand même (deliverable) ; Ready ne décide que de la
+-- carte et de la fenêtre d'achat. Bouclier coupé ou service absent : reçu laissé à Roblox, don à refaire gardé (problem), pour
+-- que le temps payé ne s'écoule pas sans protéger.
+MonetizationService.BaseShield = {}
+
+-- Le reçu ou le don à refaire de ce produit se livre-t-il ? Tous : produit en vente (Ready) ; bouclier : dès que son Id existe.
+function MonetizationService.BaseShield.deliverable(product: Product): boolean
+	return product.Ready or (product.ShieldSeconds ~= nil and product.Id ~= 0)
+end
+
+function MonetizationService.BaseShield.problem(product: Product): string?
+	if finite(product.ShieldSeconds) <= 0 then
+		return `{product.Key} mal réglé (ShieldSeconds)`
+	end
+	local shield = MonetizationService.VIP.service("BaseShieldService")
+	if shield == nil or type(shield.GrantFor) ~= "function" then
+		return "BaseShieldService absent"
+	end
+	return if shield.IsOn() then nil else "bouclier de base coupé dans ce jeu (Features.BaseShield)"
+end
+
+function MonetizationService.BaseShield.grant(player: Player, product: Product): string
+	local ok, detail = MonetizationService.VIP.service("BaseShieldService").GrantFor(player, product.ShieldSeconds :: number)
+	if ok ~= true then
+		error(`BaseShieldService.GrantFor refusé ({tostring(detail)})`)
+	end
+	return `bouclier de base prolongé de {product.ShieldSeconds} s`
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
@@ -2846,6 +2907,8 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 		return MonetizationService.X2.problem(data, sale.product) -- 14/12 (L-886) : ×2 Cash, ×2 Speed
 	elseif sale.product.LockMinutes ~= nil then
 		return MonetizationService.Lock10.problem(player, sale.product) -- 14/12 (L-901) : Lock 10 min
+	elseif sale.product.ShieldSeconds ~= nil then
+		return MonetizationService.BaseShield.problem(sale.product) -- L-981 : bouclier de base
 	elseif sale.product.Server ~= nil then
 		return MonetizationService.ServerBoost.problem(sale.product) -- L-950 : Server Cash, Server Speed
 	elseif sale.product.Minutes == nil then
@@ -3268,7 +3331,7 @@ local function offerLockedSkip(player: Player, itemUid: string, remaining: numbe
 		return false
 	end
 	-- Cantin 18/12 (Features.OpenNowPriceSync) : jamais plus cher que l'étiquette ; coupé : LockedSkipTier, comme avant.
-	local tier = Monetization.LockedSkipTierOffered(remaining)
+	local tier = Monetization.LockedSkipTierOffered(remaining, player)
 	if tier == nil then
 		return false
 	end
@@ -3393,6 +3456,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 		return MonetizationService.X2.grant(player, data, sale.product) -- 14/12 (L-886) : ×2 Cash, ×2 Speed
 	elseif sale.product.LockMinutes ~= nil then
 		return MonetizationService.Lock10.grant(player, sale.product) -- 14/12 (L-901) : Lock 10 min
+	elseif sale.product.ShieldSeconds ~= nil then
+		return MonetizationService.BaseShield.grant(player, sale.product) -- L-981 : bouclier de base
 	elseif sale.product.Server ~= nil then
 		return MonetizationService.ServerBoost.grant(player, sale.product) -- L-950 : Server Cash, Server Speed
 	end
@@ -3689,7 +3754,7 @@ local function handleReceipt(receipt: { [string]: any }): Enum.ProductPurchaseDe
 		warn(`[MonetizationService] reçu {purchaseId} : produit {productId} absent de Config/Monetization, pas traité`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
-	if not sale.product.Ready then
+	if not MonetizationService.BaseShield.deliverable(sale.product) then
 		warn(`[MonetizationService] reçu {purchaseId} : {sale.product.Key} pas encore codé, pas traité`)
 		return Enum.ProductPurchaseDecision.NotProcessedYet
 	end
@@ -3746,7 +3811,7 @@ local function retryPending(player: Player, onLoad: boolean)
 			continue
 		end
 		local sale = if type(entry.ProductId) == "number" then salesById[entry.ProductId] else nil
-		if sale == nil or not sale.product.Ready then
+		if sale == nil or not MonetizationService.BaseShield.deliverable(sale.product) then
 			log(`{player.Name} : don à refaire {key} (reçu {purchaseId}) : produit pas vendu sur ce serveur, gardé pour plus tard`)
 			continue
 		end

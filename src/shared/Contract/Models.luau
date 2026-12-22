@@ -886,6 +886,17 @@ local WitnessFlash: ModelSpec = {
 Models.WitnessFlash = WitnessFlash
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, WitnessFlash)
 
+local CovetedFx: ModelSpec = {
+	Key = "CovetedFx",
+	Label = "effets des objets convoités (FX_Coveted)", -- L-1007
+	Category = "Objets",
+	Names = { "FX_Coveted_1", "FX_Coveted_2", "FX_Coveted_3" },
+	Class = "Model",
+	Parts = {},
+}
+Models.CovetedFx = CovetedFx
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, CovetedFx)
+
 -- a446 (L-305 point 2, livrés par Clément le 2026-11-23) : contours « façon BD », ReplicatedStorage/Assets/FX/FX_Outline
 -- (contour #040435) et FX_OutlineFocus (blanc), deux Highlight sans Adornee. OutlineController (Config/Outlines) en copie
 -- l'aspect (OutlineColor, OutlineTransparency, FillColor, FillTransparency, DepthMode) sur sa réserve fixe. Absents :

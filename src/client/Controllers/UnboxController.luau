@@ -367,7 +367,7 @@ local function refreshFloorView(view: FloorView, now: number, origin: Vector3?)
 	if ownerPrompt then
 		-- a520 (L-410) : pendant l'antivol, l'invite propose Open Now quand le serveur l'ouvrirait aussi (même règle,
 		-- Monetization.LockedSkipTier) ; OpenBox part pareil, le serveur décide (fenêtre d'achat ou refus).
-		local skipTier = if not unlocked and LockedSkip ~= nil then LockedSkip.LockedSkipTier(remaining) else nil
+		local skipTier = if not unlocked and LockedSkip ~= nil then LockedSkip.LockedSkipTier(remaining, localPlayer) else nil
 		local skip = skipTier ~= nil
 		ownerPrompt.Enabled = unlocked or skip
 		local text = if unlocked then TAKE_TEXT else OPEN_NOW_TEXT
@@ -386,7 +386,7 @@ local function refreshFloorView(view: FloorView, now: number, origin: Vector3?)
 	-- L-467 partie 2 : le prix du même palier sur l'étiquette, chez le propriétaire, pendant l'antivol (OpenNowPrice posé
 	-- par Clément ; absent ou interrupteur coupé : rien).
 	if OpenNowPrice and view.openNowPrice and openNowPriceTagOn() then
-		local tier = if view.mine and not unlocked and LockedSkip ~= nil then LockedSkip.LockedSkipTier(remaining) else nil
+		local tier = if view.mine and not unlocked and LockedSkip ~= nil then LockedSkip.LockedSkipTier(remaining, localPlayer) else nil
 		OpenNowPrice.Apply(view.openNowPrice, tier ~= nil, tier)
 	elseif OpenNowPrice and view.openNowPrice and openNowPriceSyncOn() then
 		-- Cantin 18/12 : sans palier calculé, jamais le prix posé par Clément (il ne serait pas celui de la fenêtre).

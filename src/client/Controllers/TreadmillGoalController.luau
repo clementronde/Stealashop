@@ -47,6 +47,8 @@
 --   TreadmillGoalController.Goal(speeds, shown) -> { open: boolean, speed: number?, ratio: number, index: number? }
 --       speeds = SpeedRequired de chaque zone dans l'ordre ; open = aucune zone au-dessus de `shown` ; index = rang de la
 --       zone suivante dans `speeds` (lot H).
+--   TreadmillGoalController.Blocked() -> boolean   le haut de l'écran sert à autre chose, ou le joueur est occupé
+--   TreadmillGoalController.Opening() -> boolean   « ZONE n OPEN » est à dire, ou à l'écran
 --   TreadmillGoalController.Refresh()   un passage de mise à jour (bancs)
 
 local Players = game:GetService("Players")
@@ -91,7 +93,7 @@ local OPEN_TIME = 4
 local RESIZE_TIME = 0.25
 local TEXT_OPEN = "ZONE %d OPEN"
 -- Écrans du haut de l'écran sans contrôleur à interroger (sondage, annonces façon chat et leur repli).
-local TOP_SCREENS = { "UI_Poll", "UI_Poll_F2R", "UI_AnnounceChat", "UI_AnnounceChat_Code" }
+local TOP_SCREENS = { "UI_Wanted", "UI_Poll", "UI_Poll_F2R", "UI_AnnounceChat", "UI_AnnounceChat_Code" }
 
 local TreadmillGoalController = {}
 
@@ -243,6 +245,10 @@ local function blocked(): boolean
 	return windows ~= nil and windows.OtherWindow(playerGui, nil) == true
 end
 
+-- Lot dix-minutes (22/12, Features.TutoAfterGuide) : lus par TutorialV4Controller, qui montre la consigne d'après le tuto à la même
+-- place : ce qui bloque le haut de l'écran la bloque aussi, et « ZONE n OPEN » passe avant elle.
+TreadmillGoalController.Blocked = blocked
+
 local function board(): BasePart?
 	upgradeApi = upgradeApi or sibling("UpgradeController", "GetTreadmillBoard")
 	if upgradeApi == nil then
@@ -309,7 +315,20 @@ local function hide()
 end
 
 -- L-905 : le cadre du HUD, copie du contenu de BB_TreadmillGoal (taille en pixels du modèle), caché au-dessus de l'écran.
-local HUD_REST = UDim2.new(0.5, 0, 0, HUD_TOP)
+-- L-1005 point 5 (note du 22/12) : une fois la pose de Clément faite, taille par appareil et place dans la barre de Roblox.
+local DEVICE_SCALE = { Phone = 1, Tablet = 1.2, Pc = 1.27, Console = 1.27 }
+local function device(): string?
+	local api = helper(script.Parent:FindFirstChild("UI"), "HudDevice")
+	return if api and api.Ready() == true then api.Kind() else nil
+end
+
+local function hudTop(): number
+	local kind = device()
+	if kind == nil or kind == "Console" then
+		return HUD_TOP -- 4 px, la valeur de la note sur console
+	end
+	return game:GetService("GuiService"):GetInsetArea(Enum.ScreenInsets.None).Min.Y + 8
+end
 
 -- Lot H : échelle du cadre (UIScale NextZoneScale), 1 sans elle.
 local function hudScale(frame: Frame): number
@@ -318,7 +337,7 @@ local function hudScale(frame: Frame): number
 end
 
 local function hudAway(frame: Frame): UDim2
-	return UDim2.new(0.5, 0, 0, -(frame.Size.Y.Offset * hudScale(frame) + HUD_TOP + 8))
+	return UDim2.new(0.5, 0, 0, math.min(hudTop(), 0) - (frame.Size.Y.Offset * hudScale(frame) + HUD_TOP + 8))
 end
 
 -- Lot H (SignsFix1612) : le cadre prend la largeur du bandeau UI_NextPurchase.Banner de Clément (mesurée, même caché) ;
@@ -327,8 +346,9 @@ end
 local fitGoal = 0
 local function fitHud(frame: Frame, factor: number)
 	local current = frame:FindFirstChild(HUD_SCALE)
-	local k: number? = nil
-	if fixOn() and frame.Size.X.Offset > 0 then
+	local kind = device()
+	local k: number? = if kind then DEVICE_SCALE[kind] else nil
+	if k == nil and fixOn() and frame.Size.X.Offset > 0 then
 		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 		local screen = if playerGui then playerGui:FindFirstChild(BANNER_SCREEN) else nil
 		local banner = if screen then Find.path(screen, BANNER) else nil
@@ -336,7 +356,7 @@ local function fitHud(frame: Frame, factor: number)
 			k = (banner :: GuiObject).AbsoluteSize.X / frame.Size.X.Offset
 		end
 	end
-	if factor ~= 1 then
+	if factor ~= 1 and kind == nil then
 		k = (k or 1) * factor
 	end
 	if k == nil then
@@ -430,7 +450,7 @@ local function showHud(frame: Frame)
 	hudShown = true
 	frame.Position = hudAway(frame)
 	frame.Visible = true
-	slideHud(frame, HUD_REST, HUD_ENTER, Enum.EasingDirection.Out, nil)
+	slideHud(frame, UDim2.new(0.5, 0, 0, hudTop()), HUD_ENTER, Enum.EasingDirection.Out, nil)
 end
 
 local function hideHud()
@@ -506,18 +526,25 @@ end
 
 -- L-977 : place et contenu du cadre du HUD, allumé partout (NextZoneAlways).
 local openState: OpenState = {}
+function TreadmillGoalController.Opening(): boolean
+	return openState.open ~= nil
+end
+
 local function refreshAlways()
 	hide()
 	local shown = localPlayer:GetAttribute(SHOWN_SPEED)
 	local ready = type(shown) == "number" and shown == shown
 	local speeds = zoneSpeeds()
 	local goal = TreadmillGoalController.Goal(speeds, if ready then shown :: number else 0)
-	local busy = blocked()
+	-- Lot dix-minutes : une seule consigne à la fois ; « ZONE n OPEN » attend que celle à l'écran parte, puis passe avant elle.
+	local guide = yes("TutorialV4Controller", "AfterState")
+	local busy = blocked() or guide == "Shown"
 	local opened: number? = nil
 	if ready then -- avant la première vitesse du serveur : rien à comparer
 		opened = TreadmillGoalController.Opened(openState, goal.index or #speeds + 1, not busy, os.clock())
 	end
 	local onTreadmill = localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
+	busy = busy or (guide ~= nil and opened == nil)
 	local place = TreadmillGoalController.Place(onTreadmill, busy, ready, goal.open and opened == nil)
 	local frame = if place ~= "Hidden" then ensureHud() else nil
 	if frame == nil then

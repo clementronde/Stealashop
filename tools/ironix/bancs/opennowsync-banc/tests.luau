@@ -215,7 +215,7 @@ check(unbox:find("if OpenNowPrice and openNowPriceSyncOn() then\n\t\tOpenNowPric
 check(unbox:find("RunService.Heartbeat:Connect(stepFloorViews)", 1, true) ~= nil and unbox:find("local FLOOR_TICK = 0.1", 1, true) ~= nil, "UnboxController : étiquette rafraîchie toutes les 0,1 s")
 local mon = SOURCES["server/Services/MonetizationService.luau"]
 local offerFn = string.match(mon, "local function offerLockedSkip%(.-\nend\n")
-check(offerFn ~= nil and offerFn:find("Monetization.LockedSkipTierOffered(remaining)", 1, true) ~= nil and offerFn:find("Monetization.LockedSkipTier(remaining)", 1, true) == nil, "MonetizationService.offerLockedSkip : palier de LockedSkipTierOffered")
+check(offerFn ~= nil and offerFn:find("Monetization.LockedSkipTierOffered(remaining, player)", 1, true) ~= nil and offerFn:find("Monetization.LockedSkipTier(remaining", 1, true) == nil, "MonetizationService.offerLockedSkip : palier de LockedSkipTierOffered")
 -- Aucun prix ni palier changé.
 local monCfg = SOURCES["shared/Config/Monetization.luau"]
 check(monCfg:find("{ Id = 3735789930, Price = 19, Skip = 60 }", 1, true) ~= nil and monCfg:find("{ Id = 3735790062, Price = 39, Skip = 180 }", 1, true) ~= nil, "paliers et prix inchangés")

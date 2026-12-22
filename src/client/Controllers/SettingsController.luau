@@ -48,6 +48,8 @@
 --     posé dans les blocs Settings.HudParts de UI_HUD. Sauvegardés avec les autres (arguments facultatifs de
 --     SaveSettings). La liste (ScrollingFrame) ne défile pas pendant qu'on glisse un curseur. Coupé : rien de tout
 --     cela (ces boutons ne font que le son de clic, comme avant).
+--   - Défilement de la liste (L-432, Features.SettingsScrollTick / …Dev) : un tic doux par rangée qui passe
+--     (Config/UiMotion.ScrollTick). Coupé : aucun son, comme avant.
 -- Ce qui est touché dans l'écran de Clément, et rien d'autre : Enabled, les textes, Visible de OnFill /
 -- OffFill et de SettingsButton, la largeur de Fill, Position de Knob, Position et AnchorPoint de
 -- ToggleKnob et ToggleLabel, le UIScale KnobScale. Écran recréé (ResetOnSpawn) : rebranché, fermé.
@@ -72,6 +74,7 @@ local PROTO = require(Config:WaitForChild("UiMotion")).ProtoFidelity -- audit co
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+local SCROLL_TICK = require(Config:WaitForChild("UiMotion")).ScrollTick -- L-432 : tic de la liste qui défile
 local GAMEPAD = require(Shared:WaitForChild("Gamepad")).Config() -- a419 : curseurs réglés à la croix à la manette
 
 type Values = Settings.Values
@@ -218,6 +221,56 @@ local function sliderTick(value: number)
 	end
 	local played = MarkerSounds.playSound(template, nil)
 	played.PlaybackSpeed = template.PlaybackSpeed * (TICK.MinSpeed + (TICK.MaxSpeed - TICK.MinSpeed) * math.clamp(value, 0, 1))
+end
+
+-- L-432 : tic doux de la liste qui défile (Config/UiMotion.ScrollTick).
+local rowsPassed: number? = nil -- rangées passées au-dessus du haut de la liste ; nil : pas lues depuis l'ouverture
+local scrollTickAt = -math.huge -- os.clock du dernier tic
+local function scrollTickOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, value = pcall(function(): any
+		return (require(module) :: any).On(SCROLL_TICK.Switch)
+	end)
+	return ok and value == true
+end
+
+-- Rangées visibles dont le milieu est au-dessus du haut de la liste (elles sont dans le cadre Rows, sinon dans la liste).
+local function countPassed(scroll: ScrollingFrame): number
+	local top = scroll.AbsolutePosition.Y
+	local count = 0
+	for _, row in (scroll:FindFirstChild("Rows") or scroll):GetChildren() do
+		if row:IsA("GuiObject") and row.Visible and row.AbsolutePosition.Y + row.AbsoluteSize.Y / 2 < top then
+			count += 1
+		end
+	end
+	return count
+end
+
+local function onScrolled(scroll: ScrollingFrame)
+	if not isOpen then
+		return
+	end
+	local passed = countPassed(scroll)
+	local before = rowsPassed
+	rowsPassed = passed
+	if before == nil or passed == before then
+		return
+	end
+	local now = os.clock()
+	if now - scrollTickAt < 1 / SCROLL_TICK.MaxPerSecond or not scrollTickOn() then
+		return
+	end
+	local template = MarkerSounds.find(TICK.Sound)
+	if template == nil then
+		return -- absent : sliderTick le dit déjà
+	end
+	scrollTickAt = now
+	local played = MarkerSounds.playSound(template, nil)
+	played.PlaybackSpeed = template.PlaybackSpeed
+	played.Volume = template.Volume * SCROLL_TICK.VolumeFactor
 end
 
 local function hudSize(): Settings.HudSize
@@ -860,6 +913,11 @@ local function bind(gui: ScreenGui)
 		connections = connections,
 	}
 	screen = current
+	if scroll then
+		table.insert(connections, scroll:GetPropertyChangedSignal("CanvasPosition"):Connect(function()
+			onScrolled(scroll)
+		end))
+	end
 
 	local function onActivated(path: string, handler: () -> ())
 		local button = Find.path(gui, path)
@@ -962,6 +1020,7 @@ local function open()
 		return
 	end
 	isOpen = true
+	rowsPassed = nil -- L-432 : l'ouverture ne fait pas de tic
 	paint(current, false)
 	Motion.Open(current.gui)
 end
