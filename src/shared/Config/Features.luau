@@ -5337,6 +5337,11 @@ local Features = {
 	-- le jeu n'a pas de leaderstats ; menu de Roblox, invitation et signalement inchangés). Lu au démarrage. false = comme avant.
 	HidePlayerList = true,
 	HidePlayerListDev = true,
+	-- Idée 1 du 22/12 (pas encore choisie par Cantin) : à l'aube, une annonce désigne un magasin PNJ dont un ou deux colis sont
+	-- garantis d'une rareté au-dessus du colis typique de sa zone, jusqu'à la nuit (FeaturedStoreService, Config/FeaturedStore).
+	-- Lu à chaque aube. false = rien, comme avant.
+	FeaturedStore = false,
+	FeaturedStoreDev = false,
 }
 
 export type Features = typeof(Features)

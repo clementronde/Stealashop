@@ -5602,6 +5602,17 @@ function StoreHeistService.RefillAll(spread: boolean?, window: number?): number
 	return #list
 end
 
+-- Magasin vedette (FeaturedStoreService, Features.FeaturedStore) : rayons des magasins PNJ, sans les rayons d'événement.
+StoreHeistService._Shelves = {
+	Stores = stores,
+	IsBusy = storeBusy,
+	NameOf = storeDisplayName,
+	Remove = removeBox,
+	Place = function(slot: Slot, rarity: string)
+		placeBox(slot, rarity, nil)
+	end,
+}
+
 function StoreHeistService.IsOpen(store: Instance | string): boolean
 	local found = if type(store) == "string" then storesById[store] else stores[store]
 	return found ~= nil and found.Open
