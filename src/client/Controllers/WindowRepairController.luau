@@ -112,11 +112,12 @@ local function makeRoom(camera: Vector3, distance: number): boolean
 	end
 	if count < max then
 		return true
-	elseif giveUp == nil then
-		return false
 	end
-	giveUp()
-	return true
+	if giveUp then
+		giveUp()
+		return true
+	end
+	return false
 end
 
 -- Joue la réparation de la façade `key`, commencée à l'heure serveur `at`.
