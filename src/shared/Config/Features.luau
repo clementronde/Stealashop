@@ -5322,6 +5322,11 @@ local Features = {
 	-- rend sans réponse du serveur. Lu à chaque appel (Controllers/UI/HudMask.FixesOn). false = comme avant, exactement.
 	ScreenFixes2212 = true,
 	ScreenFixes2212Dev = true,
+	-- L-1008 point 4 (b), accord de Cantin (22/12) : grande annonce (UI_Announce.BigAnnounce de Clément) : « <joueur> GOT », et
+	-- son fond (RarityBack) à la couleur de la rareté de l'objet au lieu du doré (AnnounceController). Sans RarityBack (ancienne
+	-- carte) : comme avant. false = comme avant.
+	BigAnnounceRarity = true,
+	BigAnnounceRarityDev = true,
 }
 
 export type Features = typeof(Features)
