@@ -418,6 +418,7 @@ local function seed(p)
 		skull = { Id = "Exclusive_CrystalSkull", Source = "NPC", At = 3, Weight = 4 },
 		paid = { Id = "Z2_Boussole", Source = "NPC", At = 7, Weight = 8, Paid = true }, -- L-1002 : copie payée d'un objet volé
 		paidGone = { Id = "Z2_Boussole", Source = "NPC", At = 8, Weight = 9, Paid = true }, -- une autre, volée après la remise à zéro
+		paidOut = { Id = "Objet_Retire", Source = "NPC", At = 9, Weight = 3, Paid = true }, -- payé, objet retiré du catalogue depuis
 		stolen1 = { Id = "Z1_Pomme", Source = "NPC", At = 4, Weight = 5 }, -- déposé par un voleur pendant la copie
 		stolen2 = { Id = "Z1_Pomme", Source = "NPC", At = 5, Weight = 6 }, -- déposé juste avant la fermeture du profil
 		carried = { Id = "Z1_Pomme", Source = "NPC", At = 6, Weight = 7 }, -- porté par un voleur, pas encore déposé
@@ -596,6 +597,7 @@ else
 	check(d.Cash == 0 and d.Stats.Speed == 0 and d.Upgrades.Treadmill == 0 and next(d.Display) == nil and d.Tools.Equipped == "Fists" and d.Tutorial.Step == 0, "D profil neuf")
 	keptAll(d, "D")
 	check(d.Items.paid ~= nil and d.Items.paid.Weight == 8 and d.Items.paid.Paid == true and d.Items.paidGone ~= nil, "D objet ordinaire payé (Paid) gardé")
+	check(d.Items.paidOut ~= nil and d.Items.paidOut.Weight == 3, "D objet payé, retiré du catalogue : gardé")
 	check(d.Purchases["p-during"] == 777 and d.PendingGrants["p-during"] ~= nil, "D achat récent : reçu et don à refaire gardés")
 	check(d.ResetBackup == key, "D le profil neuf sait quelle copie rendre", d.ResetBackup)
 	local lost = table.clone(d.ResetBackupGone or {})

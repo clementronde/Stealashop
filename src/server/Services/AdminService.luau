@@ -2018,8 +2018,11 @@ local function keepPurchases(live: any, fresh: any)
 	keepOwned(live.Tools.Owned, fresh.Tools.Owned)
 	keepOwned(live.Cosmetics.Trails, fresh.Cosmetics.Trails)
 	local function exclusive(item: any): boolean
+		if type(item) == "table" and item.Paid == true then
+			return true -- copie d'un objet volé, payée (L-1002), même si l'objet a quitté le catalogue
+		end
 		local def = if type(item) == "table" and type(item.Id) == "string" then Items.ById[item.Id] else nil
-		return def ~= nil and ((def :: any).Exclusive == true or item.Paid == true) -- Paid : copie d'un objet volé, payée (L-1002)
+		return def ~= nil and (def :: any).Exclusive == true
 	end
 	for uid, item in table.clone(fresh.Items) do
 		if exclusive(item) then
