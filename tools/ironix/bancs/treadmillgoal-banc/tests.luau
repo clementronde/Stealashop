@@ -60,6 +60,7 @@ function Inst:FindFirstChildOfClass(class)
 	for _, c in self.Children do if c.ClassName == class then return c end end
 	return nil
 end
+function Inst:GetChildren() return table.clone(self.Children) end
 function Inst:GetDescendants()
 	local l = {}
 	for _, c in self.Children do table.insert(l, c) for _, d in c:GetDescendants() do table.insert(l, d) end end
@@ -152,6 +153,9 @@ local function world(gameId, opts)
 		-- avant) ; opts.keepNextZone garde la valeur du dépôt.
 		if path == "shared/Config/Features" and not opts.keepNextZone then
 			src = (string.gsub(src, "NextZoneTreadmillOnlyDev = true", "NextZoneTreadmillOnlyDev = false"))
+			-- 22/12 (hud2212) : NextZoneTreadmillOnly est à true depuis l alignement DEV = PROD du 17/12 : coupé aussi (le banc
+			-- était rouge depuis). Copie d avant : tests.luau.avant-hud2212.
+			src = (string.gsub(src, "\tNextZoneTreadmillOnly = true", "\tNextZoneTreadmillOnly = false"))
 		end
 		if path == "client/Controllers/UpgradeController" then
 			src = "return { GetTreadmillBoard = function() return STATE.board end }"
