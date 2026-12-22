@@ -1870,7 +1870,7 @@ local function giveEndGift(player: Player, data: Data): boolean
 	giftFunnel(player, "Given")
 	watchGiftUnlock(player, data)
 	if spec.Early then
-		placeEndGift(player, uid)
+		task.delay(0, placeEndGift, player, uid) -- pas ici : la pose relance evaluate (onItemPlaced)
 	end
 	return true
 end

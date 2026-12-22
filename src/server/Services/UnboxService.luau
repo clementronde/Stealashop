@@ -1743,11 +1743,12 @@ function UnboxService.PlaceLocked(player: Player, itemUid: string): boolean
 	if root == nil or countFloorItems(data) >= Unbox.MaxPlacedBoxes then
 		return false
 	end
-	local ok, floor = pcall(autoFloor, player, session, itemUid, entry, root.Position)
+	local ok, spot = pcall(autoFloor, player, session, itemUid, entry, root.Position)
+	local floor: any = spot -- Vector3?, ou le texte de l'erreur
 	if not ok or floor == nil then
 		return false
 	end
-	entry.Spot = spotFrom(session.plot, (floor :: any) :: Vector3)
+	entry.Spot = spotFrom(session.plot, floor :: Vector3)
 	showItem(player, session, itemUid, entry)
 	refreshInventory(player)
 	log(`{player.Name} : objet {entry.Id} posé tout seul au sol ({itemUid})`)
