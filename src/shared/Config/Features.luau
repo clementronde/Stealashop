@@ -5224,6 +5224,11 @@ local Features = {
 	-- false = rien n'est envoyé. Éteint jusqu'au branchement des écrans.
 	StealWin = false,
 	StealWinDev = false,
+	-- Cantin (21/12, réserve) : vitre à casser sur les objets exposés qui rapportent le plus, achetée dans Upgrades (DisplayGlass). Lu
+	-- par DisplayGlassService, DisplayGlassController et Config/SkillTree (au chargement). V0 : Config/DisplayGlass.
+	-- false = ni vitre, ni amélioration en vente, comme avant.
+	DisplayGlass = false,
+	DisplayGlassDev = false,
 }
 
 export type Features = typeof(Features)
