@@ -5,8 +5,9 @@
 #        après, trail, éteint puis rallumé ;
 #   dev  le même par …Dev (IsDev forcé) ;
 #   off  les deux coupés : aucune Speed, aucun champ, aucun message.
-#   prise  tests.prise.luau : le vrai chemin de la prise (ouverture, chute, ramassage, retour au rayon, réservation) ; TakenBy
-#          est celui qui a pris l'objet sur le rayon.
+#   prise  tests.prise.luau : de la caisse à la zone safe, avec les vrais StoreHeistService, CarryService, UnboxService et
+#          IndexService : la prime va à celui qui range, quel que soit le chemin entre les mains ; pluie, rayons d'événement et
+#          objet volé à un joueur : rien.
 #   bash run.sh [racine du dépôt]   PASSES="on dev off prise" ; VERBOSE=1 ; MUTATION=<nom> (mutants.sh)
 # Entrée du lanceur :  "rarete2212:$REPO/tools/ironix/bancs/rarete2212-banc/run.sh:$REPO"
 set -u
@@ -26,7 +27,7 @@ prise() { # faux Roblox d'a202 (assemblage de coteobjet, partie ouverture)
 	{
 		[ "${VERBOSE:-}" = 1 ] && echo "VERBOSE = true"
 		cat "$B202/stubs.luau" "$B202/../stub-anticheat.luau"
-		(cd "$T/repo/src" && find shared server/Services/{Bat,Carry,Guard,StoreHeist,Window,Tool,Stats,TruckEvent}Service.luau client/Controllers/{Bat,Hit,Truck}Controller.luau -name '*.luau' | sort) | while read -r f; do
+		(cd "$T/repo/src" && find shared server/Services/{Bat,Carry,Guard,StoreHeist,Window,Tool,Stats,TruckEvent,Unbox,Index}Service.luau client/Controllers/{Bat,Hit,Truck}Controller.luau -name '*.luau' | sort) | while read -r f; do
 			printf 'SOURCES["%s"] = [==========[\n' "$f"; tr -d '\r' < "$T/repo/src/$f"; printf '\n]==========]\n'
 		done
 		cat "$N/a134-banc/levier-force.luau" "$N/a134-banc/coups-en-rafale.luau" "$N/a202-banc/pre.luau"
@@ -49,6 +50,7 @@ for PASS in ${PASSES:-on dev off prise}; do
 		grep -q "IsDev = true," "$T/repo/src/shared/Config/ProductIds.luau" || rate "IsDev pas forcé"
 	fi
 	if [ -n "${MUTATION:-}" ]; then
+		a2=""; b2=""
 		case "$MUTATION" in
 			objet) f=shared/Config/Index.luau; a='return `{zone}:{rarity}`'; b='return `{zone}:{rarity}:{math.random()}`' ;;
 			zone) f=shared/Config/Index.luau; a='math.min(item.Zone, storeZone)'; b='item.Zone' ;;
@@ -63,17 +65,21 @@ for PASS in ${PASSES:-on dev off prise}; do
 			trail) f=server/Services/IndexService.luau; a='Format.short(amount * factor)'; b='Format.short(amount)' ;;
 			coupe) f=server/Services/IndexService.luau; a='return ok and on == true'; b='return true' ;;
 			sauvegarde) f=server/Services/UnboxService.luau; a='callIndex("PayRarityFind", player, def.Id, storeZone)'; b='task.delay(5, callIndex, "PayRarityFind", player, def.Id, storeZone)' ;;
-			porteur) f=server/Services/UnboxService.luau; a='if payload.TakenBy == player.UserId then'; b='if true then' ;;
-			absent) f=server/Services/UnboxService.luau; a='if payload.TakenBy == player.UserId then'; b='if payload.TakenBy == nil or payload.TakenBy == player.UserId then' ;;
-			note) f=server/Services/StoreHeistService.luau; a='TakenBy = player.UserId,'; b='' ;;
-			ramasseur) f=server/Services/CarryService.luau; a='payload.TakenBy = nil -- Cantin'; b='payload.TakenBy = player.UserId -- Cantin' ;;
-			relais) f=server/Services/CarryService.luau; a='payload.TakenBy = nil -- Cantin'; b='-- Cantin' ;;
+			pluie) f=server/Services/UnboxService.luau; a=$'"Truck_" then\n\t\treturn nil'; b=$'"Truck_" then\n\t\treturn payload.Zone' ;;
+			vole) f=server/Services/IndexService.luau; a=$'\t\tdiscover(thief, itemId, nil)\n'; b=$'\t\tpayRarityFind(thief, itemId, 1)\n\t\tdiscover(thief, itemId, nil)\n' ;;
+			preneur) f=server/Services/UnboxService.luau # le premier porteur payé au lieu de celui qui range
+				a='"PayRarityFind", player, def'; b='"PayRarityFind", (payload :: any).First, def'
+				a2='carryStarts[player] = { Payload = payload'; b2='payload.First = payload.First or player; carryStarts[player] = { Payload = payload' ;;
+			tous) f=server/Services/UnboxService.luau # chaque porteur payé
+				a='"PayRarityFind", player, def.Id, storeZone)'; b='"PayRarityFind", (payload :: any).First, def.Id, storeZone) callIndex("PayRarityFind", player, def.Id, storeZone)'
+				a2='carryStarts[player] = { Payload = payload'; b2='payload.First = payload.First or player; carryStarts[player] = { Payload = payload' ;;
 			exclusif) f=shared/Config/Index.luau; a='not item.Exclusive and '; b='' ;;
 			horstirage) f=shared/Config/Index.luau; a=' and not item.OutOfDraw then'; b=' then' ;;
 			chaud) f=shared/Config/LiveFeatures.luau; a='RarityDiscoverySpeed = true, --'; b='-- ' ;;
 			*) rate "mutation inconnue $MUTATION" ;;
 		esac
 		A="$a" R="$b" perl -0pi -e 's/\r//g; my $n = () = /\Q$ENV{A}\E/g; die "motif trouvé $n fois\n" unless $n == 1; s/\Q$ENV{A}\E/$ENV{R}/' "$T/repo/src/$f" || rate "mutation $MUTATION non appliquée"
+		[ -z "$a2" ] || A="$a2" R="$b2" perl -0pi -e 's/\r//g; my $n = () = /\Q$ENV{A}\E/g; die "motif trouvé $n fois\n" unless $n == 1; s/\Q$ENV{A}\E/$ENV{R}/' "$T/repo/src/$f" || rate "mutation $MUTATION non appliquée"
 	fi
 	if [ "$PASS" = prise ]; then
 		out=$(prise)

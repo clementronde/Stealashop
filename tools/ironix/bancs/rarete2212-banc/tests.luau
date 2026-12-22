@@ -39,22 +39,21 @@ end
 local function speed(p) return dataOf(p).Stats.Speed end
 local function finds(p) return dataOf(p).RarityFinds end
 local function bonuses(p) return notifies(p, "NEW RARITY!") end
--- Du couloir à sa boutique (zone safe) avec un objet du magasin `store` : Speed gagnée. `by` : UserId de celui qui
--- l'a pris sur le rayon (p par défaut ; false : champ absent).
-local function bring(p, store, itemId, rarity, by)
+-- Du couloir à sa boutique (zone safe) avec un objet du magasin `store` : Speed gagnée.
+local function bring(p, store, itemId, rarity)
 	moveTo(p, CORRIDOR)
 	advance(0.05)
 	local before = speed(p)
-	CarryService.Give(p, { Kind = "NPCItem", ItemId = itemId, Rarity = rarity, Zone = 1, StoreId = store, SlotId = store .. "/01", Weight = 10, TakenBy = if by == nil then p.UserId elseif by == false then nil else by })
+	CarryService.Give(p, { Kind = "NPCItem", ItemId = itemId, Rarity = rarity, Zone = 1, StoreId = store, SlotId = store .. "/01", Weight = 10 })
 	advance(0.3)
 	moveTo(p, refsOfShop(shopOf(p)).center)
 	advance(0.6)
 	flush()
 	return speed(p) - before
 end
-local function gain(p, store, itemId, rarity, voulu, quoi, by)
+local function gain(p, store, itemId, rarity, voulu, quoi)
 	local items = countKeys(dataOf(p).Items)
-	local vu = bring(p, store, itemId, rarity, by)
+	local vu = bring(p, store, itemId, rarity)
 	check(countKeys(dataOf(p).Items) == items + 1, `{quoi} : objet rangé`)
 	voulu = if ON then voulu else 0
 	check(vu == voulu, `{quoi} : +{voulu} de Speed (vu +{vu})`)
@@ -103,7 +102,8 @@ section("3 toute autre provenance : ni prime, ni couple pris")
 local cleo = newcomer("Cleo", 803)
 gain(cleo, "Truck_7", "Z2_ChapeauDePirate", "Common", 0, "camion")
 gain(cleo, "Tour", "Z3_ChatQuiTourne", "Common", 0, "rayon d'événement")
-gain(cleo, "ItemRain", "Z1_ChocolatDeDubai", "Common", 0, "pluie, magasin inconnu")
+gain(cleo, sharedModule("Config/ItemRain").StoreId, "Z1_ChocolatDeDubai", "Common", 0, "pluie d'objets")
+gain(cleo, "Disparu", "Z1_ChocolatDeDubai", "Common", 0, "magasin inconnu ou retiré")
 local before = speed(cleo)
 check(Unbox.GiveItem(cleo, "Standard", 1) ~= nil, "cadeau GiveItem reçu")
 check(Unbox.GiveBoxRarityItem(cleo, "Common", 1) ~= nil, "cadeau GiveBoxRarityItem reçu (admin, récompenses, caisse Robux)")
@@ -203,22 +203,12 @@ if ON then
 	gain(kim, "Z1", "Z2_OursGelifieGeant", "Uncommon", 150, "allumé en cours de séance : une nouvelle rareté, oui")
 end
 
-section("10 seulement pour celui qui a pris l'objet sur le rayon")
-local lea = newcomer("Lea", 812)
-gain(lea, "Z6", "Z6_LingotGeant", "Rare", 0, "objet de zone 6 pris par un ami, ramassé et rangé par Lea", 899)
-gain(lea, "Z2", "Z2_ChapeauDePirate", "Common", 0, "payload sans preneur", false)
-check(#bonuses(lea) == 0 and next(finds(lea) or {}) == nil, "ni message ni couple pris")
-check(dataOf(lea).BestHeistZone == 6, `record de zone : le porteur, comme avant (lu {dataOf(lea).BestHeistZone})`)
-gain(lea, "Z6", "Z6_LingotGeant", "Rare", 6000000000, "son propre vol en zone 6, ensuite")
-gain(lea, "Z2", "Z2_Boussole", "Common", 15000, "son propre Commun de la zone 2, ensuite")
-
-goodbye(lea)
 for _, p in Players:GetPlayers() do -- restés des sections 8 et 9
 	leave(p)
 end
 advance(1)
 
-section("11 objet exclusif de la caisse Robux : aucun couple pris")
+section("10 objet exclusif de la caisse Robux : aucun couple pris")
 local DISCO = "Exclusive_DiscoBall"
 local function owner()
 	local data = fresh()
@@ -242,7 +232,7 @@ check(countKeys(dataOf(moe2).Items) == 2 and dataOf(moe2).Items.disco ~= nil, `a
 gain(moe2, "Z4", "Z4_GuitareNeon", "Epic", 3000000, "après RESET : premier Épique de la zone 4")
 goodbye(moe2)
 
-section("12 vrai achat de l'Exclusive Crate")
+section("11 vrai achat de l'Exclusive Crate")
 local nia = newcomer("Nia", 814)
 local function crate()
 	local pack = sharedModule("Config/Monetization").Crate.Packs[1]
@@ -271,7 +261,7 @@ check(dataOf(nia).Index[bought] ~= nil and next(finds(nia) or {}) == nil, "au re
 gain(nia, "Z4", "Z4_MontreDiamant", "Epic", 3000000, "premier Épique de la zone 4")
 goodbye(nia)
 
-section("13 objets hors tirage reçus en cadeau (Hoverboard, Galaxy Projector)")
+section("12 objets hors tirage reçus en cadeau (Hoverboard, Galaxy Projector)")
 local gifted = fresh()
 gifted.Index = { Z3_Hoverboard = 5, Z3_ProjecteurGalaxie = 6 }
 local oz = newcomer("Oz", 815, gifted)
@@ -279,7 +269,7 @@ gain(oz, "Z2", "Z2_CoffreAuTresor", "Rare", 15000, "Rare de la zone 2, encore à
 gain(oz, "Z3", "Z3_SushiNinja", "Rare", 300000, "Rare de la zone 3, encore à gagner")
 goodbye(oz)
 
-section("14 serveur neuf, ancien, puis neuf")
+section("13 serveur neuf, ancien, puis neuf")
 local quin = newcomer("Quin", 817)
 gain(quin, "Z1", "Z1_ChocolatDeDubai", "Common", 150, "neuf : premier Commun")
 leave(quin)
@@ -297,7 +287,7 @@ gain(quin, "Z1", "Z1_Canette67", "Common", 0, "neuf : jamais payé deux fois")
 gain(quin, "Z2", "Z2_Boussole", "Common", 15000, "neuf : la prime de la zone 2, une fois")
 gain(quin, "Z2", "Z2_ChapeauDePirate", "Common", 0, "neuf : et pas deux")
 
-section("15 coupé à chaud par un admin (Config/LiveFeatures.Hot)")
+section("14 coupé à chaud par un admin (Config/LiveFeatures.Hot)")
 local NAME = "RarityDiscoverySpeed"
 local env = {
 	side = "server", settings = sharedModule("Config/LiveFeatures"), isDev = function() return true end, clock = now,

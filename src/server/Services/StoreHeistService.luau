@@ -398,7 +398,6 @@ export type NPCItemPayload = {
 	SlotId: string,
 	Luck: number, -- chance de l'ouverture (≥ 1)
 	Weight: number?, -- vague 62 : poids tiré à l'ouverture (kg, Shared/ItemWeight) ; nil dans l'ancien déroulé
-	TakenBy: number?, -- UserId du preneur (Types/Carry)
 }
 
 -- Contenu du colis du rayon, passé à l'accroche du tuto.
@@ -3040,8 +3039,8 @@ end
 -- Ouverture sur le rayon (L-112 ; voir l'en-tête) -------------------------------------------------
 
 -- Payload NPCItem de l'objet `info` sorti du colis de `slot` (prise sur le rayon, ou portage d'office à la fin de
--- la cinématique, vague 62 : Weight y est recopié), pris par `player`.
-local function payloadFor(slot: Slot, info: ItemInfo, player: Player): NPCItemPayload
+-- la cinématique, vague 62 : Weight y est recopié).
+local function payloadFor(slot: Slot, info: ItemInfo): NPCItemPayload
 	local store = slot.Store
 	local content = info.Content
 	local payload: NPCItemPayload = {
@@ -3055,7 +3054,6 @@ local function payloadFor(slot: Slot, info: ItemInfo, player: Player): NPCItemPa
 		Luck = info.Luck,
 		Weight = content.Weight,
 		Odds = content.Odds, -- Cantin 21/12 (Shared/KeptOdds)
-		TakenBy = player.UserId, -- Cantin 22/12 : la prime de rareté est pour lui seul (UnboxService)
 	}
 	if StoreHeistService.TutorialMark.Contents[content] then
 		StoreHeistService.TutorialMark.Payloads[payload] = true -- Cantin 14/12 : premier objet du tuto (TutorialNightRescue)
@@ -3073,7 +3071,7 @@ local function grantItem(player: Player, slot: Slot)
 	end
 	local info = item.Info
 	local content = info.Content
-	local payload = payloadFor(slot, info, player)
+	local payload = payloadFor(slot, info)
 	-- Rayon réservé pendant l'appel : une autre prise ne peut pas passer si StartCarry attend.
 	slot.Item = nil
 	outItems[payload] = { Slot = slot, Info = info, Partners = partnersOf(slot.Store, player) }
@@ -3874,7 +3872,7 @@ local function finishReveal(session: Reveal, why: string, gone: boolean?)
 	local present = not gone and player.Parent == Players -- PlayerRemoving : encore dans Players
 	local carried = false
 	if present and rootOf(player) ~= nil then
-		local payload = payloadFor(slot, info, player)
+		local payload = payloadFor(slot, info)
 		outItems[payload] = { Slot = slot, Info = info, Partners = partnersOf(slot.Store, player) }
 		-- L-616, grâce B : il retrouve ses déplacements maintenant (setProtected plus haut) ; le vigile de jour ne part pas
 		-- parce qu'il le voit pendant Guards.Stealth.CarryGrace s (GuardService.SetCarryGrace, avant la prise d'office).

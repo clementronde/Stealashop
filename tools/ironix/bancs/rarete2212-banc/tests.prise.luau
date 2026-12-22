@@ -1,16 +1,76 @@
 --!nocheck
--- Banc rarete2212, partie « prise » (Cantin 22/12) : le payload de l'objet dit qui l'a pris sur le rayon (TakenBy). Vrais
--- StoreHeistService, CarryService, GuardService, BatService et vrais remotes (OpenShelfBox, GrabItem, GrabDropped), faux Roblox
--- d'a202 comme coteobjet. La partie « tests.luau » dit ce que le rangement en fait.
-moduleScript(SERVICES, "DisplayService", "stub/DisplayServiceFull")
+-- Banc rarete2212, partie « prise » (Cantin 22/12 : « c'est la personne qui le ramène en dernier qui obtient l'index rareté et qui
+-- débloque la vitesse ») : le chemin entier, de la caisse à la zone safe. Vrais StoreHeistService, CarryService, UnboxService,
+-- IndexService, StatsService, GuardService, BatService et vrais remotes, faux Roblox d'a202 comme coteobjet. Magasin de zone 1 :
+-- une prime vaut 150.
+SOURCES["stub/DisplayService"] = [==[
+return setmetatable({ Priority = 1, Init = function() end, Start = function() end, HasInventoryRoom = function() return true end }, { __index = function() return function() return nil end end })
+]==]
+SOURCES["stub/PlotService"] = [==[
+return setmetatable({ Priority = 1, Init = function() end, Start = function() end, OnPlotAssigned = function() end, OnPlotReleased = function() end }, { __index = function() return function() return nil end end })
+]==]
+SOURCES["stub/PvPService"] = [==[
+local S = { ended = {} }
+function S.OnTheftEnded(fn) table.insert(S.ended, fn) end
+return S
+]==]
+for _, name in { "DisplayService", "PlotService", "PvPService" } do
+	moduleScript(SERVICES, name, "stub/" .. name)
+end
+for _, name in { "UnboxService", "IndexService" } do
+	moduleScript(SERVICES, name, `server/Services/{name}.luau`)
+end
+local profileOf = newProfile
+function newProfile()
+	local data = profileOf()
+	data.Index, data.IndexRewards, data.RarityFinds, data.Display, data.BestHeistZone = {}, {}, {}, {}, 0
+	return data
+end
 startAll(true)
 local A = player("Alice", Vector3.new(60, 3, 10))
 local B = player("Bob", Vector3.new(60, 3, 6))
 flush()
-check(A.UserId ~= B.UserId and type(A.UserId) == "number", "deux joueurs, deux UserId")
-local function taker(p)
-	local payload = Carry.GetPayload(p)
-	return payload and payload.TakenBy, payload
+local STREET = Vector3.new(60, 0, 4)
+local HOME = Vector3.new(-40, 3, 0)
+
+local function count(t)
+	local n = 0
+	for _ in t do
+		n += 1
+	end
+	return n
+end
+-- Nouveau cas : les deux joueurs à zéro, dans le couloir, le magasin ouvert.
+local since = 0
+local function start()
+	for _, p in { A, B } do
+		local data = PROFILES[p]
+		data.Stats.Speed, data.Items, data.Index, data.RarityFinds = 0, {}, {}, {}
+		moveTo(p, Vector3.new(40, 3, 10))
+	end
+	since = now()
+	advance(1)
+end
+local function open(p)
+	if STORE_A:GetAttribute("HeistOpen") ~= true then
+		reopen(p, STORE_A)
+	end
+end
+local shelf = 0
+local function steal(p)
+	open(p)
+	shelf += 1
+	check(openAndCarry(p, STORE_A, shelf) ~= nil and Carry.IsCarrying(p), `{p.Name} vole un objet du magasin (rayon {shelf})`)
+	return Carry.GetPayload(p)
+end
+local function lets(p)
+	moveTo(p, STREET + Vector3.new(0, 3, 0))
+	flush()
+	local drop = Carry.Drop(p, STREET)
+	flush()
+	moveTo(p, Vector3.new(40, 3, 10))
+	check(drop ~= nil and not Carry.IsCarrying(p), `{p.Name} le lâche dans le couloir`)
+	return drop
 end
 local function pickUp(p, dropId)
 	local _, position = Carry.GetDrop(dropId)
@@ -20,84 +80,118 @@ local function pickUp(p, dropId)
 	advance(BatCfg.DroppedGrabTime + 0.05)
 	fireAs(p, "GrabDropped", dropId, "End")
 	flush()
-	return Carry.IsCarrying(p)
+	check(Carry.IsCarrying(p), `{p.Name} le ramasse`)
 end
-local STREET = Vector3.new(60, 0, 4)
-
-section("1 ouverture : l'objet part sur la tête de l'ouvreur")
-reopen(A, STORE_A)
-check(openAndCarry(A, STORE_A, 1) ~= nil, "la cinématique part")
-local who, stolen = taker(A)
-check(who == A.UserId, `le preneur est Alice (lu {who})`)
-
-section("2 lâché et repris par elle ; ramassé par Bob, puis rendu : perdu")
-moveTo(A, STREET + Vector3.new(0, 3, 0))
-flush()
-local drop = Carry.Drop(A, STREET)
-flush()
-check(drop ~= nil and not Carry.IsCarrying(A), "l'objet tombe dans le couloir")
-check(drop ~= nil and pickUp(A, drop), "Alice le reprend (GrabDropped)")
-who = taker(A)
-check(who == A.UserId, `toujours pris par Alice (lu {who})`)
-drop = Carry.Drop(A, STREET)
-flush()
-moveTo(A, Vector3.new(40, 3, 10))
-check(drop ~= nil and pickUp(B, drop), "Bob le ramasse (GrabDropped)")
-local whoB, payloadB = taker(B)
-check(whoB == nil and payloadB == stolen, `Bob porte le même objet, plus de preneur (lu {whoB})`)
-drop = Carry.Drop(B, STREET) -- relais : l'ami l'a porté, le lâche, elle le reprend
-flush()
-moveTo(B, Vector3.new(40, 3, 10))
-check(drop ~= nil and pickUp(A, drop) and taker(A) == nil, "Alice le reprend des mains de Bob : la prime est perdue")
-Carry.Consume(A)
-advance(1)
-if STORE_A:GetAttribute("HeistOpen") ~= true then
-	reopen(A, STORE_A)
+local function home(p)
+	moveTo(p, HOME)
+	advance(1)
+	flush()
+	check(not Carry.IsCarrying(p) and count(PROFILES[p].Items) == 1, `{p.Name} le range`)
 end
-check(openAndCarry(A, STORE_A, 3) ~= nil and taker(A) == A.UserId, "Alice en vole un autre")
-_, stolen = taker(A)
-check(Carry.Transfer(A, B, "Recovered") and taker(B) == nil, "Transfer (dénonciation) vers Bob : plus de preneur")
-check(Carry.Transfer(B, A, "Recovered") and taker(A) == nil and select(2, taker(A)) == stolen, "rendu à Alice : perdu quand même")
-check(Carry.Transfer(A, B, "Recovered"), "Bob le porte")
-
-section("3 revenu sur le rayon, pris par Bob : c'est lui le voleur")
-Carry.Fail(B, "Died") -- l'objet revole vers son rayon
-advance(4)
-local back = itemAt(STORE_A, 3)
-check(back ~= nil and back:GetAttribute("ItemId") == stolen.ItemId, "l'objet est de nouveau sur le rayon 3")
-if STORE_A:GetAttribute("HeistOpen") ~= true then
-	reopen(B, STORE_A)
-end
-check(takeItem(B, STORE_A, 3), "Bob le prend (GrabItem)")
-local whoNew, payloadNew = taker(B)
-check(whoNew == B.UserId and payloadNew ~= stolen, `le preneur est Bob (lu {whoNew})`)
-Carry.Consume(B)
-advance(1)
-
-section("4 ouvert par Alice, resté sur le rayon, pris par Bob après la réservation")
-if STORE_A:GetAttribute("HeistOpen") ~= true then
-	reopen(A, STORE_A)
-end
-local start = Carry.StartCarry
-Carry.StartCarry = function() return false end
-check(openAndCarry(A, STORE_A, 2) ~= nil, "la cinématique part")
-Carry.StartCarry = start
-check(not Carry.IsCarrying(A) and itemAt(STORE_A, 2) ~= nil, "portage refusé : l'objet attend sur le rayon, réservé à Alice")
-advance(SO.ReserveTime + 1)
-if STORE_A:GetAttribute("HeistOpen") ~= true then
-	reopen(B, STORE_A)
-end
-check(takeItem(B, STORE_A, 2) and taker(B) == B.UserId, `le preneur est Bob, pas l'ouvreuse (lu {(taker(B))})`)
-
-section("5 rien au client")
-local sent = 0
-check(#REMOTE_LOG > 0, "des remotes ont été envoyés")
-for _, e in REMOTE_LOG do
-	for _, arg in e.args do
-		if type(arg) == "table" and (rawget(arg, "TakenBy") ~= nil or rawget(arg, "Kind") == "NPCItem") then
-			sent += 1
+-- `paid` a eu 150 et le couple, une fois ; l'autre rien, même rentré chez lui. nil : personne.
+local function verdict(paid, what)
+	for _, p in { A, B } do
+		if not Carry.IsCarrying(p) then
+			moveTo(p, HOME)
 		end
 	end
+	advance(1)
+	for _, p in { A, B } do
+		local data, want = PROFILES[p], if p == paid then 1 else 0
+		local messages = #notifiesSince("NEW RARITY!", since, p)
+		check(data.Stats.Speed == 150 * want and count(data.RarityFinds) == want and messages == want,
+			`{what} : {p.Name} {if want == 1 then "+150, un couple, un message" else "rien"} (vu +{data.Stats.Speed}, {count(data.RarityFinds)} couple(s), {messages} message(s))`)
+	end
 end
-check(sent == 0, `aucun remote ne porte le payload (vu {sent})`)
+
+section("1 Alice vole et range")
+start()
+steal(A)
+home(A)
+verdict(A, "sans relais")
+
+section("2 Alice prend, Bob ramasse et range")
+start()
+local stolen = steal(A)
+pickUp(B, lets(A))
+check(Carry.GetPayload(B) == stolen, "le même objet")
+home(B)
+verdict(B, "ramassé par Bob")
+
+section("3 Alice prend, Bob le porte, Alice le reprend et range")
+start()
+steal(A)
+pickUp(B, lets(A))
+pickUp(A, lets(B))
+home(A)
+verdict(A, "repris par Alice")
+
+section("4 dénonciation (CarryService.Transfer) : Bob range")
+start()
+steal(A)
+check(Carry.Transfer(A, B, "Recovered") and Carry.IsCarrying(B), "l'objet passe à Bob")
+home(B)
+verdict(B, "dénoncé")
+
+section("5 revenu sur le rayon, pris par Bob")
+start()
+stolen = steal(A)
+Carry.Fail(A, "Died") -- l'objet revole vers son rayon
+advance(4)
+open(B)
+check(takeItem(B, STORE_A, shelf), "Bob le prend sur le rayon (GrabItem)")
+home(B)
+verdict(B, "repris au rayon")
+
+section("6 pluie d'objets")
+start()
+local ItemRain = sharedModule("Config/ItemRain")
+local dropId = Carry.PlaceItemDrop({ Kind = "NPCItem", ItemId = "Z1_ChocolatDeDubai", Rarity = "Common", Zone = 1, StoreId = ItemRain.StoreId, SlotId = ItemRain.SlotId, Luck = 1 }, STREET, 60)
+pickUp(B, dropId)
+home(B)
+verdict(nil, "pluie")
+
+section("7 rayons d'événement : camion, tour ; tour retirée pendant le portage")
+for _, case in { { "Truck_1", false }, { "Tour", false }, { "Tour_2", true } } do
+	start()
+	local id, removed = case[1], case[2]
+	local model = Heist.AddEventShelf({ Id = id, Zone = 1, Spots = { { CFrame = CFrame.new(40, 0.5, 44), Rarity = "Common" } }, Lifetime = 600 })
+	moveTo(B, Vector3.new(40, 3, 47), Vector3.new(0, 0, -1))
+	flush()
+	fireOpen(B, id .. "/01")
+	local item = waitFor(function()
+		for _, m in model:FindFirstChild("ShelfBoxes"):GetChildren() do
+			if hasTag(m, "ShelfItem") and m:GetAttribute("Landed") ~= false then
+				return m
+			end
+		end
+		return nil
+	end, 20)
+	advance(1)
+	fireAs(B, "GrabItem", id .. "/01", "Begin")
+	advance(grabTimeOf(item) + 0.05)
+	fireAs(B, "GrabItem", id .. "/01", "End")
+	flush()
+	check(Carry.IsCarrying(B), `Bob prend l'objet de {id}`)
+	if removed then
+		Heist.RemoveEventShelf(id)
+	end
+	home(B)
+	verdict(nil, id)
+	Heist.RemoveEventShelf(id)
+end
+
+section("8 objet volé dans la boutique d'un joueur")
+start()
+check(Carry.StartCarry(B, { Kind = "PlayerItem", ItemId = "Z1_ChocolatDeDubai", Rarity = "Common", ItemUid = "uid", Income = 1, VictimUserId = A.UserId, SlotIndex = 1 }), "Bob porte un objet d'Alice")
+moveTo(B, HOME)
+advance(1)
+check(Carry.IsCarrying(B) and count(PROFILES[B].Items) == 0, "UnboxService n'y touche pas")
+Carry.Consume(B)
+for _, fn in serverModule("PvPService").ended do -- dépôt réussi, comme PvPService
+	fn(B, A, "Z1_ChocolatDeDubai", "Stolen", "Deposited")
+end
+check(PROFILES[B].Index.Z1_ChocolatDeDubai ~= nil, "l'objet entre dans son Index")
+verdict(nil, "volé à un joueur")
+
 summary("banc rarete2212 prise")

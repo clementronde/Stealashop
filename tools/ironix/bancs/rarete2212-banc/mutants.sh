@@ -20,11 +20,11 @@ refus on
 trail on
 sauvegarde on
 coupe off
-porteur on
-absent on
-note prise
-ramasseur prise
-relais prise
+pluie prise
+provenance prise
+vole prise
+preneur prise
+tous prise
 exclusif on
 horstirage on
 chaud on
