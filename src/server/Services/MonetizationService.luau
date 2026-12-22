@@ -922,26 +922,6 @@ end
 -- Coupé : rien prévu, rien écrit, aucun attribut.
 MonetizationService.StarterAuto = {
 	Attribute = "StarterPackAutoOpen",
-	-- Cantin 22/12 (Features.StarterPackAfterCash) : os.clock() de l'ouverture d'après la règle commune (AutoOffer.StarterDueAt) :
-	-- StarterAfterCash s après le premier encaissement de la séance (attribut CashCollected), jamais avant la fin du tuto.
-	dueAt = function(player: Player, state: State, free: boolean): number?
-		local module = Shared:FindFirstChild("AutoOffer")
-		local offers: any = if module and module:IsA("ModuleScript") then (require :: any)(module) else nil
-		if offers == nil or type(offers.StarterDueAt) ~= "function" then
-			return nil
-		end
-		local now = os.clock()
-		if state.starterReturning == nil then
-			state.starterReturning = free
-		end
-		if free and state.starterFreeAt == nil then
-			state.starterFreeAt = now
-		end
-		if state.starterCashAt == nil and finite(player:GetAttribute("CashCollected")) > 0 then
-			state.starterCashAt = now
-		end
-		return offers.StarterDueAt(state.starterCashAt, state.starterFreeAt, state.starterReturning)
-	end,
 	delay = (function(): number?
 		local module = Shared:FindFirstChild("AutoOffer")
 		if module == nil or not module:IsA("ModuleScript") then
@@ -952,6 +932,27 @@ MonetizationService.StarterAuto = {
 		return if type(value) == "number" then value else nil
 	end)(),
 }
+-- Cantin 22/12 (Features.StarterPackAfterCash) : os.clock() de l'ouverture d'après la règle commune (AutoOffer.StarterDueAt) :
+-- StarterAfterCash s après le premier encaissement de la séance (attribut CashCollected), jamais avant la fin du tuto.
+function MonetizationService.StarterAuto.dueAt(player: Player, state: State, free: boolean): number?
+	local module = Shared:FindFirstChild("AutoOffer")
+	local offers: any = if module and module:IsA("ModuleScript") then (require :: any)(module) else nil
+	if offers == nil or type(offers.StarterDueAt) ~= "function" then
+		return nil
+	end
+	local now = os.clock()
+	if state.starterReturning == nil then
+		state.starterReturning = free
+	end
+	if free and state.starterFreeAt == nil then
+		state.starterFreeAt = now
+	end
+	if state.starterCashAt == nil and finite(player:GetAttribute("CashCollected")) > 0 then
+		state.starterCashAt = now
+	end
+	return offers.StarterDueAt(state.starterCashAt, state.starterFreeAt, state.starterReturning)
+end
+
 function MonetizationService.StarterAuto.tick(player: Player, state: State, data: Data)
 	local delay = MonetizationService.StarterAuto.delay
 	if state.starterAutoDone or state.starterEndsAt == nil or delay == nil or not MonetizationService.Audit.on("StarterPackAuto") then
@@ -3784,7 +3785,8 @@ end
 -- 22/12 : relit les essais du joueur (Trials.Recheck). Un essai déjà réglé entre-temps (achat) n'est pas repris. Yield.
 function MonetizationService.Trials.recheck(player: Player)
 	local state = states[player]
-	for key in table.clone((if state then state.trial else nil) or {}) do
+	local trials: { [string]: boolean } = if state and state.trial then table.clone(state.trial) else {}
+	for key in trials do
 		local pass = Monetization.PassByKey[key]
 		local kind = MonetizationService.Trials.read(player, pass)
 		if states[player] ~= state or not MonetizationService.Trials.on(state, key) then

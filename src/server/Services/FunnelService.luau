@@ -58,6 +58,7 @@ local Find = require(Shared.Contract.Find)
 local Features = require(Shared.Config.Features)
 local FunnelConfig = require(Shared.Config.Funnels)
 local Telemetry = require(Shared.Config.Telemetry)
+local Zones = require(Shared.Config.Zones)
 local CarryTypes = require(Shared.Types.Carry)
 local ProfileTypes = require(Shared.Types.Profile)
 
