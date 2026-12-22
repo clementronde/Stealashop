@@ -41,7 +41,7 @@ do
 		corps = { TOOLS, 'FullHits = true, Idle = "Shovel"', 'Idle = "Shovel"' },
 		son = { "shared/Anim/MarkerSounds.luau", '	{ Anim = "Hit_Obsidian_Reap_Full", Marker = "Impact", Sound = "HitWindowHeavy_Impact" },\n', "" },
 		hitstop = { "shared/Config/AnimFeel.luau", "		Hit_Obsidian_Reap_Full = 0.07,\n", "" },
-		idvide = { AC, "AnimationController.HasPlayer(candidate)", 'anim.AnimationId ~= ""' },
+		idvide = { AC, 'string.match(anim.AnimationId, "%w+$")', 'anim.AnimationId ~= ""' },
 		contrat = { "shared/Contract/Animations.luau", 'Name = "Hit_Grinder_Cut", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true', 'Name = "Hit_Grinder_Cut", Loop = false, Priority = "Action", Marker = "Impact"' },
 		cadence = { HC, "local MIN_INTERVAL = 1 / Balance.Hit.MaxHitsPerSecond", "local MIN_INTERVAL = 0.6" },
 	}

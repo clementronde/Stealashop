@@ -665,7 +665,7 @@ local function applyToolIdle()
 		end
 		for _, candidate in candidates do
 			local anim = if folder then folder:FindFirstChild(candidate) else nil
-			if anim and anim:IsA("Animation") and AnimationController.HasPlayer(candidate) then
+			if anim and anim:IsA("Animation") and string.match(anim.AnimationId, "%w+$") then -- pas « rbxassetid:// » seul
 				wanted = anim.AnimationId
 				break
 			end
