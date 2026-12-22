@@ -89,7 +89,11 @@ if [ "${MUTANTS:-1}" != 0 ]; then
 	mutant revanche-oubliee dev revanche $CS 's/if previous then/if false then/' "RevengeService toujours appelé : fiche du vol écrite"
 	mutant copie-marquee dev revanche $RS 's/\n\t\tOdds = kept\.Odds,/\n\t\tOdds = kept.Odds, Coveted = { Count = 9 },/' "copie rachetée : repart à 0"
 	mutant vieux-reecrit dev anciens $CS 's/(\tfor _, item in data\.Items :: [^\n]*\n)/$1\t\titem.Coveted = item.Coveted or { Count = 0 }\n/' "ancien objet : champs inchangés au chargement"
-	mutant client-secours dev client $FX 's/if fx == nil or not fx:IsA\("Model"\) then\n/if fx == nil or not fx:IsA("Model") then\n\t\tlocal light = game:GetService("ReplicatedStorage").Shared:Clone()\n\t\tlight.Parent = model\n/' "rien de livré : rien de montré"
-	mutant client-cumul dev client $FX 's/(entry: Watch\)\n)\tclear\(entry\)\n(\tlocal tier)/$1$2/' "palier changé : un seul effet, le nouveau"
+	mutant client-secours dev client $FX 's/if fx == nil or not fx:IsA\("Model"\) then\n/if fx == nil or not fx:IsA("Model") then\n\t\tlocal light = ReplicatedStorage.Shared:Clone()\n\t\tlight.Parent = model\n/' "rien de livré : rien de montré"
+	mutant client-cumul dev client $FX 's/(local function refresh\(model: Model, entry: Watch\)\n)\tclear\(entry\)\n/$1\tentry.copies = {}\n\tentry.near = false\n/' "palier changé : un seul effet, le nouveau"
+	mutant client-loin dev client $FX 's/elseif not near and entry\.near then/elseif false then/' "caméra à 60 studs"
+	mutant client-reste dev client $FX 's/(connection:Disconnect\(\)\n\tend\n)\tclear\(entry\)\n/$1/' "objet parti : effet retiré"
+	mutant client-texte-tot dev client $FX 's/label\.Visible = entry\.tier >= 1/label.Visible = true/' "2 vols : ni aura ni texte"
+	mutant client-texte-faux dev client $FX 's/STOLEN x%d/STOLEN %d/' "palier 1 : « STOLEN x3 » montré"
 fi
 fin

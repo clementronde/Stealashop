@@ -485,6 +485,14 @@ partie("revanche", function() -- l'accroche partagée avec RevengeService, et sa
 	end)
 end)
 
+local function noms_enfants(inst)
+	local list = {}
+	for _, child in inst:GetChildren() do
+		table.insert(list, child.Name)
+	end
+	table.sort(list)
+	return table.concat(list, ",")
+end
 partie("client", function() -- CovetedFxController sur des modèles faits à la main
 	local s = serveur()
 	local CS = s.game:GetService("CollectionService")
@@ -499,54 +507,71 @@ partie("client", function() -- CovetedFxController sur des modèles faits à la 
 		inst.Name = name
 		return inst
 	end
-	local function modele(name, count, tier, label)
+	local joueur = cree("Player", "Moi", nil)
+	s.Players._p.LocalPlayer = joueur
+	local V3 = getmetatable(s.Workspace.PLOT_Shop_1.Bounds.Position)
+	local function a_studs(x) return setmetatable({ X = x, Y = 0, Z = 0 }, V3) end
+	s.Workspace._p.CurrentCamera = { CFrame = { Position = a_studs(0) } }
+	local function modele(name, count, tier, label, avecTexte)
 		local m = cree("Model", name, s.Workspace)
 		local part = cree("Part", "Corps", m)
+		part.Position = a_studs(10)
 		m._p.PrimaryPart = part
 		local bb = cree("BillboardGui", label, m)
-		cree("TextLabel", "ItemName", bb)
+		cree("TextLabel", "ItemName", bb).Text = "Dubai Chocolate"
+		if avecTexte then
+			local texteVole = cree("TextLabel", "StolenLabel", bb)
+			texteVole.Text, texteVole.Visible = "STOLEN x99", true -- le gabarit laissé visible par erreur
+		end
 		m:SetAttribute("StolenCount", count)
 		m:SetAttribute("StolenTier", tier)
 		return m, part, bb
 	end
-	local function contenu(inst)
-		local n = 0
-		for _, child in inst:GetChildren() do
-			n += if child.Name ~= "ItemName" then 1 else 0
-		end
-		return n
-	end
 	local sans, sansPart, sansBB = modele("sans", 3, 1, "BB_Item")
 	suivis.DisplayItem = { sans }
-	s.module("client/Controllers/CovetedFxController").Start()
-	verifie(contenu(sansPart) == 0 and contenu(sansBB) == 0 and #sans:GetChildren() == 2, "rien de livré : rien de montré")
+	s.task.spawn(s.module("client/Controllers/CovetedFxController").Start)
+	verifie(#sansPart:GetChildren() == 0 and #sansBB:GetChildren() == 1 and #sans:GetChildren() == 2 and sansBB.ItemName.Text == "Dubai Chocolate", "rien de livré : rien de montré")
 	local fxFolder = cree("Folder", "FX", folder)
 	for tier = 1, 3 do
-		local fx = cree("Model", "FX_Coveted_" .. tier, fxFolder)
-		local root = cree("Part", "Root", fx)
-		cree("Attachment", "Aura" .. tier, root)
-		if tier == 3 then
-			cree("TextLabel", "Count", cree("Frame", "Sign", fx))
-		end
+		cree("Attachment", "Aura" .. tier, cree("Part", "Root", cree("Model", "FX_Coveted_" .. tier, fxFolder)))
 	end
-	local a, aPart, aBB = modele("a", 3, 1, "BB_Item")
+	local a, aPart, aBB = modele("a", 3, 1, "BB_Item", true)
 	ajout.DisplayItem(a)
-	verifie(aPart:FindFirstChild("Aura1") ~= nil and contenu(aPart) == 1, "palier 1 : effet FX_Coveted_1 posé")
-	verifie(contenu(aBB) == 0, "sans Sign : étiquette inchangée")
+	verifie(noms_enfants(aPart) == "Aura1", "palier 1 : effet FX_Coveted_1 posé", noms_enfants(aPart))
+	verifie(aBB.StolenLabel.Text == "STOLEN x3" and aBB.StolenLabel.Visible == true, "palier 1 : « STOLEN x3 » montré", aBB.StolenLabel.Text)
+	Attendre(2)
+	verifie(noms_enfants(aPart) == "Aura1", "toujours une seule copie après plusieurs revues", noms_enfants(aPart))
 	a:SetAttribute("StolenCount", 10)
 	a:SetAttribute("StolenTier", 3)
-	verifie(aPart:FindFirstChild("Aura1") == nil and aPart:FindFirstChild("Aura3") ~= nil and contenu(aPart) == 1, "palier changé : un seul effet, le nouveau")
-	local sign = aBB:FindFirstChild("Sign")
-	verifie(sign ~= nil and sign:FindFirstChild("Count").Text == "10", "signe posé avec le nombre")
+	Attendre(0.5)
+	verifie(noms_enfants(aPart) == "Aura3", "palier changé : un seul effet, le nouveau", noms_enfants(aPart))
+	verifie(aBB.StolenLabel.Text == "STOLEN x10", "palier 3 : « STOLEN x10 »", aBB.StolenLabel.Text)
+	-- Distance (Config/DisplayHalo : 50 studs, éteint au-delà de 55), objet à 10 studs de l'origine.
+	for _, case in { { 64, "Aura3" }, { 70, "" }, { 62, "" }, { 59, "Aura3" } } do
+		s.Workspace.CurrentCamera.CFrame.Position = a_studs(case[1])
+		Attendre(0.5)
+		verifie(noms_enfants(aPart) == case[2], `caméra à {case[1] - 10} studs : « {case[2]} »`, noms_enfants(aPart))
+	end
+	joueur:SetAttribute(s.shared("Config/Settings").VfxAttribute, false)
+	Attendre(0.5)
+	verifie(noms_enfants(aPart) == "" and aBB.StolenLabel.Visible == true, "VISUAL EFFECTS sur OFF : pas d'aura, texte gardé")
+	joueur:SetAttribute(s.shared("Config/Settings").VfxAttribute, true)
+	Attendre(0.5)
+	verifie(noms_enfants(aPart) == "Aura3", "VISUAL EFFECTS rallumé : aura revenue")
 	retrait.DisplayItem(a)
-	verifie(contenu(aPart) == 0 and contenu(aBB) == 0, "tag retiré : effet et signe retirés")
-	local b, bPart, bBB = modele("b", 12, 3, "BB_Carry")
+	Attendre(0.5)
+	verifie(noms_enfants(aPart) == "", "objet parti : effet retiré")
+	local b, bPart, bBB = modele("b", 5, 2, "BB_Carry", true)
 	ajout.CarriedItem(b)
-	verifie(bPart:FindFirstChild("Aura3") ~= nil and bBB:FindFirstChild("Sign") ~= nil, "objet porté : effet et signe")
-	local c, cPart = modele("c", 2, 0, "BB_Item")
+	Attendre(0.5)
+	verifie(noms_enfants(bPart) == "Aura2" and bBB.StolenLabel.Text == "STOLEN x5", "objet porté : effet et texte du palier 2")
+	local c, cPart, cBB = modele("c", 2, 0, "BB_Item", true)
 	ajout.DisplayItem(c)
-	verifie(contenu(cPart) == 0, "palier 0 : rien")
-	verifie(fxFolder:FindFirstChild("FX_Coveted_3").Root:FindFirstChild("Aura3") ~= nil, "modèle de Clément intact")
+	verifie(noms_enfants(cPart) == "" and cBB.StolenLabel.Visible == false, "2 vols : ni aura ni texte")
+	local d, _, dBB = modele("d", nil, nil, "BB_Item", true)
+	ajout.DisplayItem(d)
+	verifie(dBB.StolenLabel.Visible == false, "jamais volé, ou interrupteur coupé : texte caché")
+	verifie(fxFolder.FX_Coveted_3.Root:FindFirstChild("Aura3") ~= nil, "modèle de Clément intact")
 end)
 
 for _, err in Erreurs do
