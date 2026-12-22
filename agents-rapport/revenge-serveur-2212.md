@@ -67,7 +67,16 @@ Trouvés en corrigeant :
 - **Le même vol payé deux fois** (fenêtre dite fermée puis redemandée) : le second reçu n'avait plus de fiche. `Windows` compte les fenêtres, la fiche reste tant qu'un paiement est possible.
 - **Serveur perdu avant la sauvegarde du don**, puis retour sur ce même serveur : sa mémoire ne bloque plus le reçu.
 
-**Deux demandes se contredisent.** Un reçu ne dit pas quand il a été payé. Borner une fiche montrée à 10 min perdrait un reçu en retard. J'ai gardé le reçu : un client modifié peut payer une fiche montrée pendant 30 jours, au prix normal et dans la limite du jour.
+**Deux demandes se contredisent.** Un reçu ne dit pas quand il a été payé. Borner une fiche montrée à 10 min perdrait un reçu en retard. J'ai gardé le reçu : un client modifié peut payer une fiche montrée pendant 30 jours, au prix normal, dans la limite du jour et de 3 fenêtres par vol.
+
+## Corrections de la seconde relecture (7bb429c8)
+
+- **Copies sans fin pour un vol** : reproduit au banc (8 fenêtres dites fermées, 8 ouvertes). `Monetization.Revenge.MaxWindows = 3` (V0) : au-delà, le clic répond `Expired`, avant tout paiement. Un vol donne donc 3 copies au plus, une par jour, chacune payée.
+- **Âge d'un reçu** : aucun reçu n'est refusé pour son âge. Une fenêtre permise et payée est livrée tant que la fiche existe, soit 30 jours au moins ; au banc, la troisième copie arrive 10 jours plus tard. Une fiche de plus de 30 jours part au vol suivant subi par le joueur. Un reçu encore en attente à ce moment-là ne serait plus livrable : il faudrait que la limite du jour l'ait bloqué à chaque rappel pendant 30 jours.
+- **Limite entre deux serveurs, connue, pas corrigée** : Ann ouvre puis ferme une fenêtre, Bob achète, Ann paie la sienne sur un serveur où Bob n'est pas. Les deux copies sont livrées le même jour. Coût : 2 copies au plus par paire et par jour au lieu d'une, chacune payée plein prix ; le profil de chaque acheteur le borne toujours à une.
+- **Renaissance** : `RebirthService` n'est pas changé. Sans `RebirthKeepAll`, il garde les 3 objets qui rapportent le plus et efface les autres, caisse exclusive comprise : il n'a aucune règle pour un objet payé. Une copie `Paid` suit donc le même sort. Avec `RebirthKeepAll`, seul l'objet demandé part. `Rebirth`, `RebirthKeepAll` et sa variante Dev sont à `false` dans `Features`.
+- **`prodreset`** : un objet ordinaire `Paid` est gardé par la remise à zéro et par la restauration, celui parti depuis ne revient pas en double. Deux mutants retirent `or item.Paid == true`, un par cas.
+- **À savoir sur `AdminService`** : `item.Paid` n'est lu que si l'objet est encore au catalogue (`def ~= nil`). Une copie payée d'un objet retiré du catalogue serait effacée par une remise à zéro. Pas corrigé, fichier hors de mon périmètre : `return (type(item) == "table" and item.Paid == true) or (def ~= nil and (def :: any).Exclusive == true)`.
 
 ## Profil
 
@@ -79,6 +88,8 @@ Trouvés en corrigeant :
 Un champ abîmé est remis à neuf. Une fiche illisible est retirée.
 
 ## Lignes à poser hors de mes fichiers
+
+La ligne d'`AdminService` et les types de `Profile` sont posés par le chef dans `integration-2212`.
 
 **`AdminService.keepPurchases`** : la remise à zéro et la copie rendue effacent aujourd'hui une copie payée. Dans `exclusive(item)`, remplacer la dernière ligne :
 
@@ -118,6 +129,7 @@ Ensuite : les Ids PROD dans `RevengeOffers` (`Config/Monetization`), les Ids DEV
 |---|---|---|
 | `revenge2212` | dc8fc61a | 212 vérifications, 0 échec |
 | `revenge2212`, banc complété | e3a3968f | 18 échecs : les points de la relecture |
+| Seconde relecture : `revenge2212`, mutants, `prodreset` | 7bb429c8 | `Validation : OUI` : 216 vérifications, 41 mutants sur 41 rouges, 193 vérifications, 0 échec. Typecheck 28 / 1, comme avant |
 | Mutants | dc8fc61a | 40 sur 40 rouges, au moins un par correctif |
 | Typecheck, base puis dc8fc61a | | 28 / 1 des deux côtés, 0 require inconnu |
 | Voisins (49) | e3a3968f, puis les rouges sur dad05bb7 | 26 verts, 22 rouges identiques à la base, cadeau hors délai (vert sur la base, puis vert sur dc8fc61a) |
@@ -145,7 +157,7 @@ Lancer le banc neuf : il n'est pas inscrit au lanceur, qui est hors du dépôt. 
 
 - Le vrai délai entre le clic et la fenêtre (vraie DataStore), et l'ordre réel de `PromptProductPurchaseFinished` et du reçu.
 - Un reçu en retard (ou un don refait) qui passe pendant qu'une autre fenêtre du même prix est ouverte livre l'objet de cette fenêtre ; le reçu suivant livre l'autre. Aucune copie n'est perdue.
-- Les deux joueurs qui paient en même temps, chacun sur son serveur : deux copies le même jour. Aucun des deux serveurs ne voit l'autre.
+- La limite du jour entre deux serveurs (plus haut) : aucun des deux ne voit l'autre.
 - Le moment où Roblox rappelle un reçu laissé en attente.
 
 ## Test humain (à deux comptes, DEV, produits créés, `RevengeDev = true`, écrans branchés)

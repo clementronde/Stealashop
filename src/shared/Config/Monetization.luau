@@ -1115,6 +1115,9 @@ local Monetization = {
 		Offers = RevengeOffers,
 		OfferSeconds = 600, -- s après le vol : au-delà, la copie ne se demande plus
 		MaxThefts = 10, -- fiches de vol jamais demandées, gardées par profil (les plus anciennes partent)
+		-- V0 (22/12) : fenêtres d'achat ouvertes au plus pour un même vol, donc copies au plus (un client modifié peut dire une
+		-- fenêtre fermée et la payer ; chaque fenêtre permise et payée est livrée).
+		MaxWindows = 3,
 		SaveWait = 15, -- s : attente au plus de la sauvegarde de la fiche avant d'ouvrir la fenêtre d'achat
 		-- s après l'arrivée du joueur : une demande d'une séance précédente restée sans reçu ne bloque plus une nouvelle demande
 		-- (Roblox rappelle un reçu en attente à l'arrivée).

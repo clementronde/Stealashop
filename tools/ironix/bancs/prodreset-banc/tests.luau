@@ -416,6 +416,8 @@ local function seed(p)
 		apple = { Id = "Z1_Pomme", Source = "NPC", At = 1, Weight = 3 },
 		disco = { Id = "Exclusive_DiscoBall", Source = "NPC", At = 2, Weight = 9 },
 		skull = { Id = "Exclusive_CrystalSkull", Source = "NPC", At = 3, Weight = 4 },
+		paid = { Id = "Z2_Boussole", Source = "NPC", At = 7, Weight = 8, Paid = true }, -- L-1002 : copie payée d'un objet volé
+		paidGone = { Id = "Z2_Boussole", Source = "NPC", At = 8, Weight = 9, Paid = true }, -- une autre, volée après la remise à zéro
 		stolen1 = { Id = "Z1_Pomme", Source = "NPC", At = 4, Weight = 5 }, -- déposé par un voleur pendant la copie
 		stolen2 = { Id = "Z1_Pomme", Source = "NPC", At = 5, Weight = 6 }, -- déposé juste avant la fermeture du profil
 		carried = { Id = "Z1_Pomme", Source = "NPC", At = 6, Weight = 7 }, -- porté par un voleur, pas encore déposé
@@ -593,6 +595,7 @@ else
 	d = saved(42)
 	check(d.Cash == 0 and d.Stats.Speed == 0 and d.Upgrades.Treadmill == 0 and next(d.Display) == nil and d.Tools.Equipped == "Fists" and d.Tutorial.Step == 0, "D profil neuf")
 	keptAll(d, "D")
+	check(d.Items.paid ~= nil and d.Items.paid.Weight == 8 and d.Items.paid.Paid == true and d.Items.paidGone ~= nil, "D objet ordinaire payé (Paid) gardé")
 	check(d.Purchases["p-during"] == 777 and d.PendingGrants["p-during"] ~= nil, "D achat récent : reçu et don à refaire gardés")
 	check(d.ResetBackup == key, "D le profil neuf sait quelle copie rendre", d.ResetBackup)
 	local lost = table.clone(d.ResetBackupGone or {})
@@ -614,6 +617,8 @@ else
 	d.Monetization.GiftedPasses.Cash2 = true
 	d.Wheel.Extra = 1 -- 3 tours joués depuis
 	d.Items.skull = nil -- volé depuis par un autre joueur
+	d.Items.paidGone = nil -- de même
+	d.Items.paidAfter = { Id = "Z2_Boussole", Source = "NPC", At = 9, Weight = 2, Paid = true } -- payé depuis
 	table.insert(d.Tools.Owned, "Shovel") -- achetée en Robux depuis
 	d.Items.pear = { Id = "Z1_Pomme", Source = "NPC", At = 4, Weight = 1 }
 	READ_FAIL = true
@@ -646,6 +651,7 @@ else
 	check(now.Action == "RESTORE" and now.Data.Cash == 60, "E copie du profil du moment, marquée RESTORE", now.Action)
 	week = d.WeeklyBoard
 	check(week.Week == 2901 and week.Robux == 80 and week.BestIncome == 0 and week.StealsAt == 3 and table.concat(week.Pending, ",") == "2899,2900" and week.Rewarded.WeeklyIncome == 2898, "E Robux de la semaine en cours, semaine de la copie encore à régler", table.concat(week.Pending, ","))
+	check(d.Items.paid ~= nil and d.Items.paid.Paid == true and d.Items.paidAfter ~= nil and d.Items.paidGone == nil, "E objets payés : gardés, celui payé depuis compris, celui parti depuis pas rendu")
 	check(d.Items.skull == nil and d.Display["3"] == nil, "E objet exclusif parti depuis : pas de double, présentoir vidé")
 	check(table.find(d.Tools.Owned, "Shovel") ~= nil and table.find(d.Tools.Owned, "Bat") ~= nil and #d.Tools.Owned == 5, "E armes d'avant et arme achetée depuis", table.concat(d.Tools.Owned, ","))
 	check(d.Items.pear == nil, "E objet gagné depuis : dans la copie du moment, pas mélangé")

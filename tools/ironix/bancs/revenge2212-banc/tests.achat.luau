@@ -754,4 +754,34 @@ do
 		leave(p)
 	end
 end
+section("20 un seul vol, fenêtres dites fermées à répétition")
+do
+	toMidnight(3600)
+	local ann = join("Ann", newProfile8(), 8201)
+	local bob = join("Bob", newProfile8(), 8202)
+	advance(2)
+	local id = steal(bob, ann, "Z4_MontreDiamant", { Weight = 7 })
+	for i = 1, 8 do
+		ask(ann, id)
+		if i == 3 then
+			check(prompts(ann, 9949) == 3 and lastState(ann, id) == "Opened", "trois fenêtres permises pour un vol")
+		end
+		finished(ann, 9949, false)
+		advance(8)
+	end
+	check(prompts(ann) == 3 and string.find(states(ann, id), "Expired", 1, true) ~= nil and lastState(ann, id) == "Expired", `ensuite Expired, aucune fenêtre (lu {prompts(ann)})`)
+	local copies = {}
+	for i = 1, 8 do
+		local d = decision(receipt(ann, 9949, `Z-{i}`))
+		table.insert(copies, `{d == "PurchaseGranted" and "livré" or "attend"} {#itemsOf(ann, "Z4_MontreDiamant")}`)
+		toMidnight(5)
+		if i == 2 then
+			advance(10 * 86400, 3600)
+		end
+	end
+	check(copies[1] == "livré 1" and copies[2] == "livré 2" and copies[3] == "livré 3", `les trois fenêtres payées sont livrées, la troisième 10 jours plus tard (lu {table.concat(copies, ", ")})`)
+	check(copies[4] == "attend 3" and copies[8] == "attend 3" and record(ann, id) == nil, "huit reçus : jamais plus de trois copies pour ce vol")
+	leave(ann)
+	leave(bob)
+end
 summary(`banc revenge2212 achat (passe {PASS})`)

@@ -11,7 +11,7 @@
 --
 -- Demande (remote RevengeBuy(theftId), seul argument) : vol reçu par ce joueur sur ce serveur il y a moins d'OfferSeconds,
 -- palier toujours vendu, aucune autre demande en cours chez lui, aucune copie achetée ou en cours d'achat aujourd'hui entre
--- ces deux joueurs, dans un sens ou dans l'autre. Refus : message, aucune fenêtre d'achat (jamais un paiement accepté puis
+-- ces deux joueurs, dans un sens ou dans l'autre, moins de MaxWindows fenêtres déjà ouvertes pour ce vol. Refus : message, aucune fenêtre d'achat (jamais un paiement accepté puis
 -- refusé). Accepté : fiche marquée Asked et Seen, profil sauvegardé avec elle (attente SaveWait au plus), puis fenêtre d'achat.
 --
 -- Reçu : il ne porte que le produit (le palier), jamais le vol. Une seule fiche est Asked à la fois : c'est l'objet que le
@@ -27,13 +27,18 @@
 -- (l'autre sens, même acheteur parti), plus le profil de l'autre joueur s'il est là. Vérifiée au vol, à la demande et au reçu :
 -- un client modifié peut se faire ouvrir une 2e fenêtre (faux signal de fermeture, fenêtre rouverte par lui) et payer deux
 -- fois ; le 2e reçu attend alors chez Roblox (NotProcessedYet, fiche gardée) et se livre un autre jour. Le jour compté est
--- celui de la livraison. Pas vu : les deux joueurs qui paient en même temps, chacun sur son serveur.
+-- celui de la livraison.
+-- Limite connue, d'un serveur à l'autre : Ann ouvre puis ferme une fenêtre, Bob achète, Ann paie la sienne (client modifié, ou
+-- reçu en retard) sur un serveur où Bob n'est pas : rien n'y dit que Bob a acheté, sa copie est livrée. De même si les deux
+-- paient en même temps, chacun sur son serveur. Coût : au plus 2 copies par paire et par jour au lieu d'une (Pairs du profil
+-- borne chaque acheteur à une), chacune payée au prix normal. Pas de registre partagé pour cela.
 --
 -- Demande sans suite (ni reçu ni signal de fermeture) : libérée OfferSeconds s après la demande sur le même serveur,
 -- StaleSeconds s après le chargement du profil si elle vient d'une séance précédente.
 -- Fiche déjà montrée (Seen) : gardée SHOWN_DAYS jours, MAX_SHOWN au plus ; au plafond, plus d'offre, jamais une fiche peut-être
 -- payée effacée. Un reçu ne dit pas quand il a été payé : un client modifié peut donc encore payer une de ces fiches après les
--- 10 minutes (au prix normal, limite du jour comprise). Choix : garder le reçu payé.
+-- 10 minutes (au prix normal, limite du jour comprise). Choix : garder le reçu payé ; un vol donne au plus MaxWindows
+-- copies, une par jour. Aucun reçu n'est refusé pour l'âge de sa fiche tant qu'elle est là.
 -- Limite connue (V0) : un reçu en retard (ou un don refait, PendingGrants) qui passe pendant qu'une nouvelle fenêtre du même
 -- palier est ouverte livre l'objet de cette fenêtre ; le reçu suivant livre l'autre. Jamais une copie de moins que de paiements.
 
@@ -352,7 +357,7 @@ local function onBuy(player: Player, theftId: any)
 		return -- pas un vol proposé à ce joueur sur ce serveur (ou copie déjà livrée)
 	end
 	local theft, offer = sellable(player, theftId)
-	if theft == nil or offer == nil or os.clock() - since > REVENGE.OfferSeconds then
+	if theft == nil or offer == nil or os.clock() - since > REVENGE.OfferSeconds or windowsOf(theft) >= REVENGE.MaxWindows then
 		if not isAsking(player, theftId) then
 			mine[theftId] = nil
 		end

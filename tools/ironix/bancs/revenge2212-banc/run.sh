@@ -132,6 +132,7 @@ prepare() { # prepare <copie> <passe>
 		occupe) subst "$R" 1 'if pairState\(victim, thief\.UserId\) == "Limit" then' 'if pairState(victim, thief.UserId) ~= nil then' || return 1 ;;
 		deuxpaiements) subst "$R" 1 'if left > 0 then' 'if false then' || return 1 ;;
 		jourdemande) subst "$R" 1 '\tlocal now = today\(\)\r?\n\tfor other, bought in' $'\tlocal now = (theft.Seen or os.time()) // DAY\n\tfor other, bought in' && subst "$R" 1 'day = now, theftId = theftId, bought = bought' 'day = if bought then 0 else now, theftId = theftId, bought = bought' || return 1 ;;
+		fenetres) subst "$R" 1 ' or windowsOf\(theft\) >= REVENGE\.MaxWindows then' ' then' || return 1 ;;
 		perdu) subst "$R" 1 ' or entry\.theftId == owed then nil' ' then nil' || return 1 ;;
 		marque) subst "$R" 1 '\t\tPaid = true,' $'\t\tPaid = nil,' || return 1 ;;
 		devprod) subst "$M" 1 'features\.RevengeDev == true and ProductIds\.IsDev == true' 'features.RevengeDev == true' || return 1 ;;
