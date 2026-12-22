@@ -11,6 +11,14 @@
 -- éteint l'écran ; CloseButton l'éteint ; seul, il s'éteint après Duration s. Fermeture par Controllers/UI/Motion.Close
 -- (Card a Appear = Pop : UiMotionController joue l'entrée). Seuls Enabled de l'écran et Text de Message sont touchés.
 --
+-- Cantin 22/12 :
+--   - Features.OneOfferAtATime (Controllers/UI/OfferGate) : la carte prend son tour dans la file commune, Shared/AutoOffer.
+--     ContextWait s au plus après la capture (sinon abandonnée), et s'éteint si le joueur ouvre une fenêtre ;
+--   - Features.SpeedOfferOnCatch (HelpInvite.SpeedOffer) : attrapé de jour en zone 2 avec une Speed affichée sous celle du
+--     panneau (Config/Zones, la même source) : l'offre du gamepass ×2 Speed à la place du conseil, une fois par séance, s'il est en
+--     vente et utile (ni lui ni un palier plus haut possédé, essai compris). Fenêtre d'achat seulement au clic du joueur.
+--   Coupés : comme avant.
+--
 -- API (client, bancs et barre de commande) :
 --   HelpInviteController.Show(kind)  kind = "Strength" ou "Speed" : montre la carte tout de suite (sans Cooldown)
 --   HelpInviteController.KindFor(zone) -> "Strength" | "Speed" | nil   le conseil pour cette zone, chez ce joueur
@@ -72,9 +80,29 @@ local function screen(): ScreenGui?
 	return if gui and gui:IsA("ScreenGui") then gui :: ScreenGui else nil
 end
 
+-- Cantin 22/12 : file commune, nil sans elle (bancs à liste de modules fixe).
+local ADVICE_KEY = "HelpInvite" -- Shared/AutoOffer.Order
+local SPEED_KEY = "SpeedOffer"
+local SPEED = HelpInvite.SpeedOffer
+local speedOffered = false -- une fois par séance
+local function offerGate(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("OfferGate") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module)
+	return if ok and type(result) == "table" then result else nil
+end
+
 local function hide()
 	token += 1
 	shownKind = nil
+	local gate = offerGate()
+	if gate then
+		gate.Hide(ADVICE_KEY)
+		gate.Hide(SPEED_KEY)
+	end
 	local gui = screen()
 	if gui == nil or not gui.Enabled then
 		return
@@ -113,6 +141,39 @@ local function bind(gui: ScreenGui)
 	if close and close:IsA("GuiButton") then
 		clicked(close :: GuiButton):Connect(hide)
 	end
+	local speed = Find.path(gui, SPEED.Button)
+	if speed and speed:IsA("GuiButton") then
+		clicked(speed :: GuiButton):Connect(function()
+			local pass = HelpInviteController.SpeedPass()
+			hide()
+			if pass then
+				local ok, err = pcall(function()
+					game:GetService("MarketplaceService"):PromptGamePassPurchase(localPlayer, pass.Id)
+				end)
+				if not ok then
+					warn(`[HelpInvite] fenêtre d'achat de {pass.Key} : {err}`)
+				end
+			end
+		end)
+	end
+end
+
+-- Cantin 22/12 : le gamepass de l'offre s'il est en vente et utile à ce joueur maintenant, sinon nil.
+function HelpInviteController.SpeedPass(): any
+	local features = require(Config:WaitForChild("Features")) :: any
+	local Monetization = require(Config:WaitForChild("Monetization")) :: any
+	local pass = Monetization.PassByKey[SPEED.PassKey]
+	local function owns(key: string): boolean
+		return localPlayer:GetAttribute("Pass" .. key) == true
+	end
+	if features.RobuxShop ~= true or pass == nil or not pass.Ready or pass.Id <= 0 then
+		return nil
+	elseif localPlayer:GetAttribute("PassKnown" .. pass.Key) ~= true or owns(pass.Key) then
+		return nil -- Roblox n'a pas encore répondu, ou déjà à lui
+	elseif Monetization.TrainingMultiplier(owns) >= pass.Multiplier or Monetization.PurchasesBlocked() then
+		return nil
+	end
+	return pass
 end
 
 function HelpInviteController.Show(kind: string)
@@ -123,7 +184,16 @@ function HelpInviteController.Show(kind: string)
 	bind(gui)
 	local message = Find.path(gui, HelpInvite.Message)
 	if message and (message:IsA("TextLabel") or message:IsA("TextButton")) then
-		(message :: any).Text = if kind == "Speed" then HelpInvite.SpeedText else HelpInvite.StrengthText
+		(message :: any).Text = if kind == "SpeedOffer" then SPEED.Text elseif kind == "Speed" then HelpInvite.SpeedText else HelpInvite.StrengthText
+	end
+	-- Cantin 22/12 : bouton facultatif de l'offre ; sans lui, rien n'est touché (InviteButton reste comme Clément l'a posé).
+	local speed = Find.path(gui, SPEED.Button)
+	if speed and speed:IsA("GuiObject") then
+		(speed :: GuiObject).Visible = kind == "SpeedOffer"
+		local invite = Find.path(gui, HelpInvite.InviteButton)
+		if invite and invite:IsA("GuiObject") then
+			(invite :: GuiObject).Visible = kind ~= "SpeedOffer"
+		end
 	end
 	shownKind = kind
 	count += 1
@@ -176,7 +246,104 @@ local function nearestZone(): number?
 	return best
 end
 
+-- Cantin 22/12 : attend son tour dans la file commune, ContextWait s au plus ; true : c'est à lui, noté affiché.
+local function waitTurn(gate: any, key: string): boolean
+	local module = Shared:FindFirstChild("AutoOffer")
+	local wait = if module then (require(module :: any) :: any).ContextWait else 0
+	local limit = os.clock() + wait
+	gate.Want(key, true)
+	repeat
+		if not gate.Busy(screen()) and gate.Turn(key) then
+			gate.Show(key)
+			return true
+		end
+		task.wait(0.5)
+	until os.clock() >= limit
+	gate.Want(key, false)
+	return false
+end
+
+-- La carte s'éteint si le joueur ouvre une fenêtre, repart braquer ou est poursuivi.
+local function yieldToPlayer(gate: any)
+	local mine = token
+	task.spawn(function()
+		while token == mine and shownKind ~= nil do
+			if gate.Busy(screen()) then
+				hide()
+				return
+			end
+			task.wait(0.5)
+		end
+	end)
+end
+
+-- L'offre ×2 Speed à l'écran : la carte de Clément si elle a son bouton, sinon sa boutique Robux. true : montrée.
+local function showSpeedOffer(gate: any): boolean
+	local gui = screen()
+	local button = if gui then Find.path(gui, SPEED.Button) else nil
+	if button and button:IsA("GuiButton") then
+		local pass = HelpInviteController.SpeedPass()
+		local amount = Find.path(gui :: ScreenGui, SPEED.Price)
+		if pass and amount and amount:IsA("TextLabel") then
+			(amount :: TextLabel).Text = tostring(pass.Price)
+		end
+		HelpInviteController.Show("SpeedOffer")
+		if gate and gate.On() then
+			yieldToPlayer(gate)
+		end
+		return true
+	end
+	local shop = sibling("RobuxShopController")
+	if shop == nil or type(shop.OpenOn) ~= "function" or (shop :: any).OpenOn(SPEED.ShopTab) ~= true then
+		return false
+	end
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local shopGui = if playerGui then playerGui:FindFirstChild(SPEED.ShopScreen) else nil
+	if gate and shopGui and shopGui:IsA("ScreenGui") then
+		gate.HideWhenClosed(SPEED_KEY, shopGui)
+	elseif gate then
+		gate.Hide(SPEED_KEY)
+	end
+	return true
+end
+
+-- Faut-il proposer l'offre pour cette capture ? (zone : celle du magasin le plus proche à la capture)
+function HelpInviteController.SpeedOfferDue(zone: number?, night: boolean): boolean
+	local gate = offerGate()
+	if gate == nil or not gate.Switch("SpeedOfferOnCatch") or speedOffered or night or zone ~= SPEED.Zone then
+		return false
+	end
+	local _, speed = AdvicePanel.levels(localPlayer, Zones[zone :: number])
+	return speed ~= "Green" and HelpInviteController.SpeedPass() ~= nil
+end
+
+local function afterScene()
+	local scene: SceneApi? = sibling("CatchSceneController")
+	local started = os.clock()
+	task.wait() -- la scène démarre sur le même remote
+	while scene and scene.GetState().Active and os.clock() - started < HelpInvite.MaxWait do
+		task.wait(0.1)
+	end
+	task.wait(HelpInvite.Delay)
+end
+
 local function onCatch(night: boolean)
+	local offerZone = nearestZone()
+	if HelpInviteController.SpeedOfferDue(offerZone, night) then
+		task.spawn(function()
+			afterScene()
+			local gate = offerGate()
+			if speedOffered or not HelpInviteController.SpeedOfferDue(offerZone, night) or not waitTurn(gate, SPEED_KEY) then
+				return -- pas son tour à temps : la prochaine capture la proposera
+			end
+			if showSpeedOffer(gate) then
+				speedOffered = true
+			else
+				gate.Hide(SPEED_KEY)
+			end
+		end)
+		return
+	end
 	if not HelpInvite.Enabled or (night and not HelpInvite.Night) then
 		return
 	end
@@ -192,15 +359,16 @@ local function onCatch(night: boolean)
 		return
 	end
 	task.spawn(function()
-		local scene: SceneApi? = sibling("CatchSceneController")
-		local started = os.clock()
-		task.wait() -- la scène démarre sur le même remote
-		while scene and scene.GetState().Active
-			and os.clock() - started < HelpInvite.MaxWait do
-			task.wait(0.1)
+		afterScene()
+		local gate = offerGate()
+		local gated = gate ~= nil and gate.On()
+		if gated and not waitTurn(gate, ADVICE_KEY) then
+			return
 		end
-		task.wait(HelpInvite.Delay)
 		HelpInviteController.Show(kind)
+		if gated then
+			yieldToPlayer(gate)
+		end
 	end)
 end
 

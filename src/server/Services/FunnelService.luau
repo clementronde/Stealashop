@@ -430,6 +430,18 @@ local function pollPlayer(player: Player)
 		end
 	end
 	local reached = data.ZonesReached
+	if marks.New then -- Cantin 22/12 : du tuto à la zone 2 (Config/Funnels.ZoneTwo)
+		if (data :: any).Tutorial and (data :: any).Tutorial.Done == true then
+			stepOnce(player, "ZoneTwo", "Start")
+		end
+		local speed = player:GetAttribute("ShownSpeed")
+		if type(speed) == "number" and speed >= Zones[2].SpeedRequired then
+			stepOnce(player, "ZoneTwo", "Speed")
+		end
+		if reached and reached["2"] ~= nil then
+			stepOnce(player, "ZoneTwo", "Enter")
+		end
+	end
 	if reached then
 		for zone = 1, MAX_ZONE do
 			if reached[tostring(zone)] ~= nil then

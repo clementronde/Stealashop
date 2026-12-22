@@ -321,6 +321,11 @@ type State = {
 	boostEndsAt: number?, -- heure serveur de fin du boost (attribut CashBoostEndsAt)
 	starterEndsAt: number?, -- heure serveur de fin de l'offre (attribut StarterPackEndsAt)
 	starterAutoAt: number?, -- L-467 : os.clock() où le pack de départ s'ouvrira seul (StarterAuto) ; nil : pas encore prévu
+	starterFreeAt: number?, -- 22/12 : os.clock() où le tuto a été vu fini (StarterAuto)
+	starterCashAt: number?, -- 22/12 : os.clock() où un encaissement de la séance a été vu
+	starterReturning: boolean?, -- 22/12 : tuto déjà fini au premier relevé de la séance
+	trial: { [string]: boolean }?, -- 22/12 : [clé] = true : gamepass en essai gratuit (Trials), pas acheté
+	trialAt: number?, -- 22/12 : os.clock() de la prochaine relecture des essais
 	starterAutoDone: boolean?, -- L-467 : plus rien à prévoir dans cette séance (ouvert, déjà montré, offre finie)
 	pendingAt: number?, -- 29/11 : os.clock() du prochain essai des dons à refaire (PendingGrants) ; nil avant le profil
 	pendingLoad: boolean?, -- 29/11 : true jusqu'au 1er essai après le chargement du profil
@@ -648,6 +653,51 @@ local function passValue(key: string, field: "Multiplier" | "DelayFactor" | "Sta
 	return if type(value) == "number" then value else default
 end
 
+-- Essais gratuits des gamepasses (Cantin 22/12, Features.PassTrials ; doc Roblox « Passes > Free trials », lue le 22/12). Pendant un
+-- essai, UserOwnsGamePassAsync répond true et PromptGamePassPurchaseFinished part comme pour un achat ; à sa fin, aucun signal.
+-- GetPassOwnershipAsync dit la vérité : Owned = acheté, Active = accès en ce moment. Un essai donne donc l'effet, mais :
+-- ni cache du profil, ni WeeklyRobux, ni « acheté pendant la session » ; relu toutes les Recheck s : fini, l'effet est retiré ;
+-- acheté pendant l'essai, il devient un achat (compté une fois). Son ×N Cash est temporaire comme un boost : hors des gains hors
+-- ligne (GetTemporaryIncomeMultiplier). Coupé, ou Roblox qui ne répond pas : possédé, comme avant. Aucun reçu n'est touché.
+MonetizationService.Trials = { Recheck = 60 } -- V0 : 60 s, comme PassCheck.SlowRetry
+function MonetizationService.Trials.on(state: State?, key: string): boolean
+	local trial = if state then state.trial else nil
+	return trial ~= nil and trial[key] == true
+end
+
+-- « Owned », « Trial », « None » ; nil : coupé ou pas de réponse après PassCheck.Attempts essais. Yield.
+function MonetizationService.Trials.read(player: Player, pass: Pass): string?
+	if not MonetizationService.Audit.on("PassTrials") then
+		return nil
+	end
+	for attempt = 1, Monetization.PassCheck.Attempts do
+		local ok, info = pcall(function(): any
+			return (MarketplaceService :: any):GetPassOwnershipAsync(player, pass.Id)
+		end)
+		if ok and type(info) == "table" then
+			return if info.Owned == true then "Owned" elseif info.Active == true then "Trial" else "None"
+		end
+		if player.Parent ~= Players then
+			return nil
+		elseif attempt == Monetization.PassCheck.Attempts then
+			warn(`[MonetizationService] {player.Name} : essai ou achat du gamepass {pass.Key} ? Roblox ne répond pas ({info}) : compté possédé`)
+		else
+			task.wait(Monetization.PassCheck.RetryDelay)
+		end
+	end
+	return nil
+end
+
+-- À noter avant setOwned. Sans yield.
+function MonetizationService.Trials.set(state: State, key: string, trial: boolean)
+	local list = state.trial or {}
+	list[key] = if trial then true else nil
+	state.trial = if next(list) ~= nil then list else nil
+	if trial and state.trialAt == nil then
+		state.trialAt = os.clock() + MonetizationService.Trials.Recheck
+	end
+end
+
 -- Garde la possession dans le profil (cache de la prochaine arrivée).
 local function writeCache(player: Player, key: string, owned: boolean)
 	local monetization = monetizationOf(DataService.Get(player))
@@ -674,7 +724,7 @@ local function setOwned(player: Player, pass: Pass, owned: boolean, why: string)
 	local before = hasPass(player, pass.Key)
 	state.known[pass.Key] = true
 	state.owned[pass.Key] = owned
-	writeCache(player, pass.Key, owned)
+	writeCache(player, pass.Key, owned and not MonetizationService.Trials.on(state, pass.Key)) -- 22/12 : un essai n'est pas sauvegardé
 	publishPass(player, pass.Key)
 	setAttribute(player, PASS_KNOWN_PREFIX .. pass.Key, true)
 	if pass.Key == "VIP" then
@@ -711,6 +761,16 @@ local function checkPasses(player: Player)
 			end
 			if ok then
 				table.remove(pending, index)
+				if owns == true and not MonetizationService.IsGranted(player, pass.Key) then -- 22/12 : acheté, ou en essai ?
+					local kind = MonetizationService.Trials.read(player, pass)
+					local current = states[player]
+					if current == nil or player.Parent ~= Players then
+						return
+					end
+					if kind == "Trial" and not current.bought[pass.Key] then
+						MonetizationService.Trials.set(current, pass.Key, true)
+					end
+				end
 				setOwned(player, pass, owns == true or MonetizationService.IsGranted(player, pass.Key), "réponse de Roblox à l'arrivée")
 			end
 		end
@@ -862,6 +922,26 @@ end
 -- Coupé : rien prévu, rien écrit, aucun attribut.
 MonetizationService.StarterAuto = {
 	Attribute = "StarterPackAutoOpen",
+	-- Cantin 22/12 (Features.StarterPackAfterCash) : os.clock() de l'ouverture d'après la règle commune (AutoOffer.StarterDueAt) :
+	-- StarterAfterCash s après le premier encaissement de la séance (attribut CashCollected), jamais avant la fin du tuto.
+	dueAt = function(player: Player, state: State, free: boolean): number?
+		local module = Shared:FindFirstChild("AutoOffer")
+		local offers: any = if module and module:IsA("ModuleScript") then (require :: any)(module) else nil
+		if offers == nil or type(offers.StarterDueAt) ~= "function" then
+			return nil
+		end
+		local now = os.clock()
+		if state.starterReturning == nil then
+			state.starterReturning = free
+		end
+		if free and state.starterFreeAt == nil then
+			state.starterFreeAt = now
+		end
+		if state.starterCashAt == nil and finite(player:GetAttribute("CashCollected")) > 0 then
+			state.starterCashAt = now
+		end
+		return offers.StarterDueAt(state.starterCashAt, state.starterFreeAt, state.starterReturning)
+	end,
 	delay = (function(): number?
 		local module = Shared:FindFirstChild("AutoOffer")
 		if module == nil or not module:IsA("ModuleScript") then
@@ -883,10 +963,17 @@ function MonetizationService.StarterAuto.tick(player: Player, state: State, data
 		return
 	end
 	local at = state.starterAutoAt
+	local tutorial = (data :: any).Tutorial
+	local step = player:GetAttribute("TutorialStep")
+	local free = type(tutorial) == "table" and tutorial.Done == true and (step == nil or step == 0)
+	if MonetizationService.Audit.on("StarterPackAfterCash") then -- Cantin 22/12
+		at = MonetizationService.StarterAuto.dueAt(player, state, free)
+		if at == nil then
+			return
+		end
+	end
 	if at == nil then
-		local tutorial = (data :: any).Tutorial
-		local step = player:GetAttribute("TutorialStep")
-		if type(tutorial) == "table" and tutorial.Done == true and (step == nil or step == 0) then
+		if free then
 			state.starterAutoAt = os.clock() + delay
 			log(`{player.Name} : pack de départ ouvert seul dans {duration(delay)} (L-467)`)
 		end
@@ -937,6 +1024,10 @@ local function tickPlayer(player: Player, state: State)
 	local endsAt = state.starterEndsAt
 	if endsAt and (serverNow() >= endsAt or starterLeft(data, state) <= 0) then
 		clearStarterOffer(player, state)
+	end
+	if state.trial ~= nil and os.clock() >= (state.trialAt or 0) then -- 22/12 : essais en cours relus
+		state.trialAt = os.clock() + MonetizationService.Trials.Recheck
+		task.spawn(MonetizationService.Trials.recheck, player)
 	end
 	MonetizationService.StarterAuto.tick(player, state, data) -- L-467 : pack de départ ouvert seul
 	local _, latest = longestWait(player)
@@ -3666,9 +3757,46 @@ local function acquirePass(player: Player, pass: Pass, why: string)
 	end
 	local had = hasPass(player, pass.Key)
 	state.bought[pass.Key] = true
+	MonetizationService.Trials.set(state, pass.Key, false) -- 22/12 : acheté, ce n'est plus un essai
 	setOwned(player, pass, true, why)
 	if not had then
 		onPassAcquired(player, pass)
+	end
+end
+
+-- 22/12 : essai commencé (fin de la fenêtre de Roblox) : l'effet tout de suite, rien de gardé.
+function MonetizationService.Trials.start(player: Player, pass: Pass)
+	local state = states[player]
+	if state == nil or state.bought[pass.Key] then
+		return
+	end
+	local had = hasPass(player, pass.Key)
+	if had and not MonetizationService.Trials.on(state, pass.Key) then
+		return -- offert par un joueur ou par le studio : l'essai n'ajoute ni ne retire rien
+	end
+	MonetizationService.Trials.set(state, pass.Key, true)
+	setOwned(player, pass, true, "essai gratuit")
+	if not had then
+		onPassAcquired(player, pass)
+	end
+end
+
+-- 22/12 : relit les essais du joueur (Trials.Recheck). Un essai déjà réglé entre-temps (achat) n'est pas repris. Yield.
+function MonetizationService.Trials.recheck(player: Player)
+	local state = states[player]
+	for key in table.clone((if state then state.trial else nil) or {}) do
+		local pass = Monetization.PassByKey[key]
+		local kind = MonetizationService.Trials.read(player, pass)
+		if states[player] ~= state or not MonetizationService.Trials.on(state, key) then
+			continue
+		end
+		if kind == "Owned" then
+			acquirePass(player, pass, "acheté pendant l'essai")
+			MonetizationService.WeeklyRobux(player, pass)
+		elseif kind == "None" then
+			MonetizationService.Trials.set(state :: State, key, false)
+			setOwned(player, pass, false, "essai gratuit fini")
+		end
 	end
 end
 
@@ -3689,7 +3817,7 @@ end
 -- La clé du gamepass que le destinataire possède et qui rend `key` inutile (lui-même ou un palier plus haut), ou nil.
 function MonetizationService.Gift.coveredBy(player: Player, key: string): string?
 	return Monetization.GiftCoveredBy(key, function(other: string): boolean
-		return hasPass(player, other)
+		return hasPass(player, other) and not MonetizationService.Trials.on(states[player], other) -- 22/12 : un essai n'empêche pas un cadeau
 	end)
 end
 
@@ -3773,7 +3901,15 @@ local function verifyPurchase(player: Player, pass: Pass)
 		local retryFalse = ok and owns ~= true and fix ~= nil and fix.On()
 		if ok and not retryFalse then
 			if owns == true then
-				local counted = not hasPass(player, pass.Key) -- L-975 : un gamepass déjà possédé n'est jamais recompté
+				local kind = MonetizationService.Trials.read(player, pass) -- 22/12
+				if player.Parent ~= Players then
+					break
+				end
+				if kind == "Trial" then
+					MonetizationService.Trials.start(player, pass)
+					break
+				end
+				local counted = not hasPass(player, pass.Key) or MonetizationService.Trials.on(states[player], pass.Key) -- L-975 : un gamepass déjà possédé n'est jamais recompté
 				acquirePass(player, pass, "acheté, confirmé par Roblox")
 				if counted then
 					MonetizationService.WeeklyRobux(player, pass)
@@ -3832,7 +3968,7 @@ local function onProfileLoaded(player: Player)
 	state.pendingLoad = true
 	-- Réponses de Roblox arrivées avant le profil : elles l'emportent sur le cache.
 	for key in state.known do
-		writeCache(player, key, state.owned[key] == true)
+		writeCache(player, key, state.owned[key] == true and not MonetizationService.Trials.on(state, key))
 	end
 	if enabled or MonetizationService.Decisions.passKept then -- décision n° 13 : effets du client (HUD) boutique coupée aussi
 		for _, pass in Monetization.Passes do
@@ -4032,10 +4168,26 @@ function MonetizationService.GetIncomeMultiplier(player: Player): number
 	return (1 + incomeBonus(player)) * incomeMultiplier(player)
 end
 
+-- 22/12 : ce que les essais en cours ajoutent au ×N Cash du joueur ; 1 sans essai.
+function MonetizationService.Trials.cash(player: Player): number
+	local state = states[player]
+	if state == nil or state.trial == nil then
+		return 1
+	end
+	local function owns(key: string): boolean
+		return hasPass(player, key)
+	end
+	return Monetization.CashMultiplier(owns)
+		/ Monetization.CashMultiplier(function(key: string): boolean
+			return owns(key) and not MonetizationService.Trials.on(state, key)
+		end)
+end
+
 function MonetizationService.GetTemporaryIncomeMultiplier(player: Player): number
 	-- 14/12 (L-886) : ×2 Cash 30 min, temporaire comme le boost ×2 argent (ni hors ligne, ni packs d'argent) ; 1 sans.
 	-- L-950 : Server Cash, temporaire lui aussi (1 sans).
-	local x2 = MonetizationService.X2.factor(player, "Cash") * MonetizationService.ServerBoost.factor("Cash")
+	-- 22/12 : × la part d'un essai gratuit de ×N Cash (1 sans essai).
+	local x2 = MonetizationService.X2.factor(player, "Cash") * MonetizationService.ServerBoost.factor("Cash") * MonetizationService.Trials.cash(player)
 	if boostActive(player) then
 		return Monetization.CashBoost.Multiplier * x2
 	end

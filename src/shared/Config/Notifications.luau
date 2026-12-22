@@ -28,7 +28,7 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
-export type MomentId = "OfflineFull" | "SaturdayEvent" | "ShopStolen"
+export type MomentId = "OfflineFull" | "SaturdayEvent" | "ShopStolen" | "GiftUnlocked" | "DailyReady"
 
 export type Moment = {
 	Id: string,
@@ -57,6 +57,20 @@ local Moments: { [string]: Moment } = {
 		MessageId = "5998c456-91d0-694c-923e-5e194b499651",
 		Text = "Someone stole your {item}! Come back and take it back.",
 	},
+	-- Cantin 22/12 (L-977 point 5 ; Features.ReturnNotifications) : MessageId VIDES, à créer par Cantin dans le Creator Hub
+	-- (« Create a Notification String », Text recopié tel quel, « Copy Asset ID ») ; vides, rien n'est planifié ni envoyé.
+	-- L'objet offert à la fin du tuto se déverrouille (son UnlockAt) alors que le joueur est parti : {item} = son nom.
+	GiftUnlocked = {
+		Id = "GiftUnlocked",
+		MessageId = "",
+		Text = "Your {item} is unlocked! Come and put it in your shop.",
+	},
+	-- Le cadeau du jour suivant se réclame : {gift} = ce cadeau pour ce joueur (« Zone 3 item »).
+	DailyReady = {
+		Id = "DailyReady",
+		MessageId = "",
+		Text = "Your daily gift is ready: {gift}!",
+	},
 }
 
 local Notifications = {
@@ -77,6 +91,21 @@ local Notifications = {
 	ClaimSeconds = 120,
 	-- Client : la demande de consentement s'ouvre après PromptDelay s de jeu, une fois par session.
 	PromptDelay = 4 * 60,
+	-- Cantin 22/12 (L-977 point 4 ; Features.NotificationAskAtGift) : la demande vient au cadeau de fin de tuto (tuto fini, juste
+	-- après son message), une seule fois par profil (NotificationAsked), à la place de PromptDelay. Le serveur pose AskAttribute
+	-- sur le Player : AskSoon tant que le tuto n'est pas fini, AskNow quand la demande est due. V0 : AskAfter s après (le temps de
+	-- lire « Tomorrow: … ») ; tuto déjà fini à l'arrivée : AskReturning s de jeu.
+	AskAttribute = "NotificationAsk",
+	AskSoon = "Soon",
+	AskNow = "Now",
+	AskAfter = 5,
+	AskReturning = 60,
+	-- Sans signal de fermeture de la fenêtre de Roblox, la file commune est rendue après ce temps (s). V0.
+	AskTimeout = 60,
+	-- Roblox : une notification par jour et par joueur. Le cadeau du jour part un jour après la précédente (ou après le départ),
+	-- plus cette marge (s), toujours dans le jour UTC suivant (DayMargin s avant sa fin au plus tard). V0.
+	DayGap = 5 * 60,
+	DayMargin = 60 * 60,
 	-- Studio : l'envoi est écrit dans la sortie au lieu de partir (aucun secret nécessaire).
 	StudioDryRun = true,
 	-- Studio seulement : workspace:SetAttribute(TestAttribute, "<moment> <joueur>") envoie ce moment tout de suite

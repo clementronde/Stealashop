@@ -328,6 +328,15 @@ local Rewards = {
 			Tomorrow = "Come back tomorrow for your next gift: %s!", -- déjà réclamé aujourd'hui, minuit UTC dans TomorrowMinHours h ou plus
 			Soon = "Your next daily gift comes in %s: %s!", -- déjà réclamé aujourd'hui, minuit UTC plus proche : %s = « 3h », puis le cadeau
 		},
+		-- Cantin 22/12 (L-977 point 4 : « Tomorrow: Zone 3 item! » ; Features.TomorrowGift) : une fois par profil (TomorrowTold),
+		-- TomorrowDelay s après que le J1 est réclamable (tuto fini). Le J2 ne vient que si le J1 est pris : pas encore pris, le
+		-- message commence par Claim. TomorrowSoon : minuit UTC à moins de TomorrowMinHours h. V0 sauf « Tomorrow: … ».
+		TomorrowDelay = 1,
+		TomorrowGift = "Tomorrow: %s!",
+		TomorrowSoon = "In %s: %s!",
+		Claim = "Claim your daily gift! ",
+		ZoneItem = "Zone %d item", -- cadeau d'une zone fixe (ZoneBox à Zone), %d = la zone
+		FreeCash = "free cash", -- notification du lendemain : un jour d'argent, sans montant (il dépend du revenu du moment)
 		Hours = "%dh", -- Soon : heures entières, arrondies au-dessus
 		Minutes = "%d min", -- Soon : moins d'une heure
 	},

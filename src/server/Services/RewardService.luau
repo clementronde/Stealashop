@@ -102,7 +102,12 @@
 --   cumulé (TelemetryService.GetPlaySeconds) ; champs Zone, Rebirths, Origin (New, Old). Règles, exclusions, reconnexion,
 --   renaissance et anciens profils : section « premier braquage réussi par zone » plus bas.
 --
+-- Cantin 22/12 (Features.TomorrowGift / …Dev) : « Tomorrow: Zone 3 item! », une fois par profil (TomorrowTold), dès que le J1 est
+--   réclamable (checkTomorrow ; textes : Rewards.Preview). Coupé : rien d'écrit ni d'envoyé.
+--
 -- API (côté serveur) :
+--   RewardService.NextGiftText(player) -> string?
+--       22/12 : le cadeau du prochain jour UTC pour ce joueur, pour la notification DailyReady ; nil : tuto pas fini.
 --   RewardService.GetDay() -> number
 --       Jour UTC du serveur (os.time() // 86400, plus le décalage du test Studio).
 --   RewardService.GetState(player) -> State?
@@ -181,6 +186,8 @@ type Session = {
 	lastClock: number, -- os.clock() du dernier compte du temps de jeu
 	preview: boolean?, -- a598 : aperçu du cadeau à montrer dans cette session (GiftPreview absent du profil)
 	displayAt: number?, -- a598 : os.clock() où un présentoir occupé a été vu (aperçu en attente)
+	tomorrow: boolean?, -- 22/12 : « Tomorrow: … » à montrer (TomorrowTold absent du profil)
+	tomorrowAt: number?, -- 22/12 : os.clock() où le J1 a été vu réclamable
 	dailyClaimed: boolean?, -- a598 : cadeau du jour réclamé dans cette session (HeistSecured, champ Gift)
 }
 
@@ -1079,6 +1086,54 @@ local function checkPreview(player: Player, session: Session)
 	notify(player, message, "Info")
 end
 
+-- Cantin 22/12 : nom court d'un cadeau (« Zone 3 item » pour une zone fixe, sinon comme l'aperçu).
+local function shortGift(player: Player, reward: Reward): string
+	local gift = zoneBoxOf(reward)
+	local rule: any = if gift.Kind == "ZoneBox" then Rewards.ZoneBox[gift.Rule or ""] else nil
+	if rule ~= nil and type(rule.Zone) == "number" then
+		return string.format(PREVIEW.ZoneItem, rule.Zone)
+	end
+	return describeGift(player, reward)
+end
+
+-- Un compte (Tick) : « Tomorrow: Zone 3 item! » dès que le J1 est réclamable, ou juste pris. Sans yield.
+local function checkTomorrow(player: Player, session: Session)
+	if not session.tomorrow or not switchOn("TomorrowGift") then
+		return
+	end
+	local data = DataService.Get(player)
+	local rewards = rewardsOf(player, data)
+	if data == nil or rewards == nil or dailyLocked(data) then
+		return
+	end
+	local step = player:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+	local calendarDay, claimed = dailyStatus(rewards.Daily, today())
+	local isDay1 = if claimed then rewards.Daily.Streak == 1 else calendarDay == 1
+	if not isDay1 or (type(step) == "number" and step > 0) then
+		return -- un autre jour du calendrier, ou le tuto montre encore son cadeau
+	end
+	if session.tomorrowAt == nil then
+		session.tomorrowAt = os.clock()
+	end
+	if os.clock() - (session.tomorrowAt :: number) < PREVIEW.TomorrowDelay then
+		return
+	end
+	local name = shortGift(player, Rewards.Daily[2])
+	local remaining = DAY - now() % DAY
+	local text = if remaining >= PREVIEW.TomorrowMinHours * 3600
+		then string.format(PREVIEW.TomorrowGift, name)
+		else string.format(
+			PREVIEW.TomorrowSoon,
+			if remaining >= 3600
+				then string.format(PREVIEW.Hours, math.ceil(remaining / 3600))
+				else string.format(PREVIEW.Minutes, math.max(1, math.ceil(remaining / 60))),
+			name
+		)
+	;(data :: any).TomorrowTold = os.time() -- noté avant l'envoi : jamais deux fois
+	session.tomorrow = nil
+	notify(player, (if claimed then "" else PREVIEW.Claim) .. text, "Info")
+end
+
 -- Jour UTC de la première visite (FirstSeenAt, posé s'il manque : maintenant, ou la plus ancienne découverte de l'Index
 -- si elle est plus tôt, pour un profil d'avant le champ).
 local function firstDay(data: Data): number
@@ -1375,6 +1430,9 @@ local function onProfileLoaded(player: Player)
 			session.preview = true
 		end
 	end
+	if switchOn("TomorrowGift") and (data :: any).TomorrowTold == nil then
+		session.tomorrow = true
+	end
 	publish(player)
 end
 
@@ -1395,6 +1453,9 @@ local function tick()
 		local session = sessions[player]
 		if session and session.preview then
 			checkPreview(player, session) -- a598
+		end
+		if session and session.tomorrow then
+			checkTomorrow(player, session) -- Cantin 22/12
 		end
 		local data = DataService.Get(player)
 		if data and (data :: any).FirstHeists == nil then
@@ -1479,6 +1540,16 @@ end
 ------------------------------------------------------------------------------
 -- API
 ------------------------------------------------------------------------------
+
+function RewardService.NextGiftText(player: Player): string?
+	local data = DataService.Get(player)
+	local rewards = rewardsOf(player, data)
+	if data == nil or rewards == nil or dailyLocked(data) then
+		return nil
+	end
+	local reward = Rewards.Daily[(dailyStatus(rewards.Daily, today() + 1))]
+	return if reward.Kind == "Cash" then PREVIEW.FreeCash else shortGift(player, reward)
+end
 
 function RewardService.GetDay(): number
 	return today()
