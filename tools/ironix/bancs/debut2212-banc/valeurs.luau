@@ -91,7 +91,7 @@ local function world(gameId, subs)
 	}
 end
 
-local NOMS = { "EarlyPrices", "Zone2Sign", "Zone3Sign", "TutorialGiftEarly" }
+local NOMS = { "EarlyPrices", "Zone2Sign", "Zone3Sign", "Zone4Sign", "TutorialGiftEarly" }
 local function regle(valeur, dev)
 	local subs = {}
 	for _, nom in NOMS do
@@ -139,15 +139,27 @@ for _, cas in ON do
 	eq(T.Income.Uncommon, 30, tag .. " revenu Uncommon")
 	-- les modules qui revendent ces prix suivent la même table
 	eq(W.AuraMerge.ToolPrice(W.Tools.ById.Crowbar), 1000000, tag .. " Crowbar en boutique (600K + aura fusionnée 400K)")
+	eq(W.AuraMerge.ToolPrice(W.Tools.ById.Hammer), 250000000, tag .. " Hammer en boutique (40M + aura fusionnée 210M)")
+	eq(T.CosmeticPrices.Lightning, 210000000, tag .. " Lightning (récompenses payées à son prix)")
+	do -- prix de la boutique toujours croissants de l'arme de la zone 3 à celle de la zone 5
+		local avant = 0
+		for _, id in { "Crowbar", "Shovel", "CactusClub", "Pickaxe", "ShipOar", "Hammer", "Anchor" } do
+			local prix = W.AuraMerge.ToolPrice(W.Tools.ById[id])
+			check(prix > avant, `{tag} : {id} plus cher que l'arme d'avant ({avant} puis {prix})`)
+			avant = prix
+		end
+	end
 	liste({ W.Weight.TiersV2[1].Chance, W.Weight.TiersV2[2].Chance, W.Weight.TiersV2[4].Chance }, { 2, 8, 34 }, tag .. " poids")
 	local somme = 0
 	for _, t in W.Weight.TiersV2 do somme += t.Chance end
 	check(near(somme, 100, 1e-6), `{tag} : somme des chances de poids 100 (vu {somme})`)
 	-- panneau et rampe
 	eq(W.Zones[2].SpeedRequired, 3000, tag .. " panneau zone 2")
-	liste({ W.Zones[1].SpeedRequired, W.Zones[3].SpeedRequired, W.Zones[4].SpeedRequired, W.Zones[5].SpeedRequired, W.Zones[6].SpeedRequired }, { 0, 300000, 170000000, 19000000000, 30000000000000 }, tag .. " autres panneaux")
+	liste({ W.Zones[1].SpeedRequired, W.Zones[3].SpeedRequired, W.Zones[4].SpeedRequired, W.Zones[5].SpeedRequired, W.Zones[6].SpeedRequired }, { 0, 300000, 60000000, 19000000000, 30000000000000 }, tag .. " autres panneaux")
 	eq(W.AdvicePanel.speedText(W.Zones[3]), "Speed 300K", tag .. " texte du panneau de la zone 3")
 	eq(W.AdvicePanel.speedText(W.Zones[2]), "Speed 3K", tag .. " texte du panneau")
+	eq(W.AdvicePanel.speedText(W.Zones[4]), "Speed 60M", tag .. " texte du panneau de la zone 4")
+	check(W.Zones[3].GuardSpeed < W.Zones[4].GuardSpeed and W.Zones[4].GuardSpeed < W.Zones[5].GuardSpeed, tag .. " : vigile z3 < z4 < z5")
 	check(W.AdvicePanel.levelOf(3000, W.Zones[2].SpeedRequired) == "Green" and W.AdvicePanel.levelOf(420, W.Zones[2].SpeedRequired) ~= "Green", tag .. " : 3 000 au vert, 420 non")
 	check(W.Zones[1].GuardSpeed < W.Zones[2].GuardSpeed and W.Zones[2].GuardSpeed < W.Zones[3].GuardSpeed, tag .. " : vigile z1 < z2 < z3")
 	local R = W.Chase.V3.Ramp
@@ -184,6 +196,8 @@ for _, cas in AVANT do
 	liste({ W.Weight.TiersV2[1].Chance, W.Weight.TiersV2[2].Chance, W.Weight.TiersV2[4].Chance }, { 6, 14, 24 }, tag .. " poids")
 	eq(W.Zones[2].SpeedRequired, 15000, tag .. " panneau zone 2")
 	eq(W.Zones[3].SpeedRequired, 1600000, tag .. " panneau zone 3")
+	eq(W.Zones[4].SpeedRequired, 170000000, tag .. " panneau zone 4")
+	eq(W.AuraMerge.ToolPrice(W.Tools.ById.Hammer), 420000000, tag .. " Hammer en boutique")
 	check(W.Chase.V3.Ramp.Zones[2] == nil and W.Chase.V3.Ramp.Margin[2] == nil, tag .. " : pas de rampe en zone 2")
 	local G = W.Tutorial.V5.Gift
 	check(G.ItemId == "Z3_ProjecteurGalaxie" and G.LockSeconds == 900 and G.Early == false, tag .. " : cadeau d'avant (Galaxy Projector, 900 s)")
@@ -200,5 +214,7 @@ end
 eq(on.Economy.ProfileTables[3].ToolPrices.Crowbar, 1900000, "repère de conversion Crowbar")
 eq(on.Economy.ProfileTables[3].SpeedRequired[2], 15000, "repère de conversion Speed zone 2")
 eq(on.Economy.ProfileTables[3].SpeedRequired[3], 1600000, "repère de conversion Speed zone 3")
+eq(on.Economy.ProfileTables[3].SpeedRequired[4], 170000000, "repère de conversion Speed zone 4")
+eq(on.Economy.ProfileTables[3].ToolPrices.Hammer, 210000000, "repère de conversion Hammer")
 
 print(`{checks} vérification(s), {fails} échec(s)`)

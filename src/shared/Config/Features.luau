@@ -5121,6 +5121,11 @@ local Features = {
 	-- de l'économie). Lu au chargement : pris au prochain serveur. false = 1,6 M.
 	Zone3Sign = true,
 	Zone3SignDev = true,
+	-- Cantin 22/12 au soir (étude d'économie, « Oui, change ») : panneau de la zone 4 à 60 M de Speed au lieu de 170 M
+	-- (Config/Zones.ZONE4_SIGN_SPEED, table 2). Lu au chargement : pris au prochain serveur. false = 170 M. Le Hammer à 250 M $
+	-- au lieu de 420 M, décidé avec, suit EarlyPrices (Config/Economy.EARLY_PRICES).
+	Zone4Sign = true,
+	Zone4SignDev = true,
 	-- L-995 point 4, Cantin 22/12 (« à chaque fois qu'on découvre une rareté dans la zone, on gagne ce montant-là ») : la première
 	-- fois qu'un joueur rapporte d'un magasin un objet d'une rareté donnée d'une zone donnée, il gagne la Speed de la zone
 	-- (Config/Index.RarityFinds), une fois à vie par couple (UnboxService, IndexService ; profil : RarityFinds). Lu à chaque
