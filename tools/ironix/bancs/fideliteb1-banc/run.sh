@@ -52,17 +52,40 @@ run_one() { # nom, fichier
 	total_checks=$((total_checks + c))
 	total_fails=$((total_fails + f))
 }
-# Features pour une passe : on = X à true ; off = X et XDev à false (coupé partout). Arbre sans X : tel quel (rouge).
+# Features pour une passe : on = fichier tel quel, hors DEV (X à true partout depuis le 17/12, f0cd3ef2) ; off = X et XDev à false.
+# Arbre sans X allumé : erreur (rouge).
 features_patch() { # interrupteur, mode
 	cat <<EOF
 do
 	local src = SOURCES["shared/Config/Features.luau"]
-	if "$2" == "on" then
-		src = string.gsub(src, "\t$1 = false,\n", "\t$1 = true,\n")
-	else
-		src = string.gsub(src, "\t$1Dev = true,\n", "\t$1Dev = false,\n")
+	assert(string.find(src, "\t$1 = true,\n", 1, true), "Features : $1 pas allumé en PROD")
+	if "$2" == "off" then
+		local count
+		src, count = string.gsub(src, "\t$1(D?e?v?) = true,\n", "\t$1%1 = false,\n")
+		assert(count == 2, "$1 et $1Dev à couper")
 	end
 	SOURCES["shared/Config/Features.luau"] = src
+end
+EOF
+}
+# 22/12 : propriétés réelles que le faux Roblox du banc a16 ne connaît pas, lues par WindowController (barre de PV L-889, allumée
+# en PROD le 17/12).
+faux_plus() {
+	cat <<'EOF'
+do
+	local function known(inst, key, value)
+		rawget(inst, "_known")[key] = true
+		rawget(inst, "_props")[key] = value
+	end
+	for _, gui in ReplicatedStorage.Assets.UI:GetDescendants() do
+		if gui:IsA("BillboardGui") then
+			known(gui, "SizeOffset", Vector2.new(0, 0))
+		end
+	end
+	known(Workspace.CurrentCamera, "ViewportSize", Vector2.new(1280, 720))
+	known(Workspace.CurrentCamera, "WorldToViewportPoint", function(_, _p)
+		return Vector3.new(640, 360, 10), true
+	end)
 end
 EOF
 }
@@ -76,6 +99,7 @@ for MODE in on off; do
 		sources "$WORLD client/Controllers/UI/LockpickSkin.luau client/Controllers/GlassThrowController.luau client/Controllers/ShopBuildController.luau client/Controllers/CameraWallController.luau"
 		features_patch CameraShakeOwner "$MODE"
 		tr -d '\r' < "$A16/tests.luau" | awk '/^-+ démarrage$/ { exit } { print }'
+		faux_plus
 		tr -d '\r' < "$H/camera.luau"
 	} > "$OUT"
 	run_one "camera $MODE" "$OUT"
@@ -89,6 +113,7 @@ for MODE in on off; do
 		sources "$WORLD"
 		features_patch ShatterSubstep "$MODE"
 		tr -d '\r' < "$A16/tests.luau" | awk '/^-+ démarrage$/ { exit } { print }'
+		faux_plus
 		tr -d '\r' < "$H/eclats.luau"
 	} > "$OUT"
 	run_one "eclats $MODE" "$OUT"

@@ -11,6 +11,7 @@
 -- Sans UI_Poll : rien n'est montré (aucun repli : l'écran est à Clément), une ligne dans la sortie. Lot D du 16/12
 -- (Features.AdminFixes1612 / …Dev) : sans UI_Poll, l'écran posé sous le nom UI_Poll_F2R est pris (mêmes noms).
 -- Touché dans l'écran : Enabled, Text des étiquettes, Visible des choix et de YourVoteMark, Size de BarFill (largeur seulement).
+-- Features.ScreenFixes2212 : fermé ou fini pendant qu'un masque du HUD le cache, il ne revient pas ; son minuteur continue.
 --
 -- API (bancs) :
 --   PollController.Apply(gui, data)        remplit l'écran d'après un état (table décodée)
@@ -145,15 +146,40 @@ local function clicked(button: GuiButton): RBXScriptSignal
 	return button.Activated
 end
 
+-- Features.ScreenFixes2212 : Controllers/UI/HudMask, par qui l'écran se lit et s'écrit ; nil coupé ou sans lui (Enabled, comme avant).
+local function maskApi(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("HudMask") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, api = pcall(require, module :: any)
+	return if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
+end
+
+local function isShown(gui: ScreenGui): boolean
+	local api = maskApi()
+	return if api then api.IsShown(gui) else gui.Enabled
+end
+
+local function setShown(gui: ScreenGui, on: boolean)
+	local api = maskApi()
+	if api then
+		api.SetShown(gui, on)
+	else
+		gui.Enabled = on
+	end
+end
+
 -- CloseButton (ou ButtonB, L-974) : fermé jusqu'au sondage suivant.
 local function closeScreen(gui: ScreenGui)
 	closedId = if current then current.Id else nil
-	gui.Enabled = false
+	setShown(gui, false)
 end
 
 function PollController.Close()
 	local gui = screen()
-	if gui and gui.Enabled then
+	if gui and isShown(gui) then
 		closeScreen(gui)
 	end
 end
@@ -197,16 +223,16 @@ local function refresh()
 	end
 	bind(gui)
 	if current == nil or current.Id == closedId then
-		gui.Enabled = false
+		setShown(gui, false)
 		return
 	end
 	PollController.Apply(gui, current)
-	gui.Enabled = true
+	setShown(gui, true)
 	if not ticking then
 		-- Minuteur : une fois par seconde, seulement tant qu'un sondage est montré (aucun sans sondage).
 		ticking = true
 		task.spawn(function()
-			while current ~= nil and gui.Enabled do
+			while current ~= nil and isShown(gui) do
 				task.wait(1)
 				if current ~= nil then
 					setText(gui, "TimerLabel", timerText(current))

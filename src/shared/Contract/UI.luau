@@ -109,6 +109,7 @@ UI.Screens = {
 			-- L-898 (UI-021 v4, Features.TheftAlertV4) : l'objet volé, son revenu par seconde, le repère « HIT THEM! ».
 			{ Path = "ItemChip", Optional = true, Note = "pas de pastille de l'objet volé (L-898)" },
 			{ Path = "ItemIcon", Class = "ImageLabel", Optional = true, Note = "pas d'icône de l'objet volé (L-898)" },
+			{ Path = "ItemViewport", Class = "ViewportFrame", Optional = true, Note = "pas d'objet volé en 3D (L-898)" },
 			{ Path = "ItemRate", Class = "TextLabel", Optional = true, Note = "pas de revenu par seconde de l'objet volé (L-898)" },
 			{ Path = "Hint", Optional = true, Note = "pas de repère « HIT THEM! » (L-898)" },
 			{ Path = "Hint.HintLabel", Class = "TextLabel", Optional = true, Note = "pas de texte « HIT THEM! » (L-898)" },
@@ -1591,6 +1592,9 @@ table.insert(UI.Billboards, {
 
 -- Vague 70 (a230, L-189 points 2 et 6) : bonus de BottomRow (HudMenuController, Config/Hud.BottomRow), tout facultatif.
 -- NightCountdown lit aussi ses attributs PhonePosition et PhoneAnchorPoint sur téléphone (pas des éléments).
+-- L-1005 (UI/HudDevice) : BottomLeft et DropButton les lisent aussi, sur téléphone et tablette. PhonePosition sur BottomLeft
+-- dit que la pose du 22/12 est faite : sans lui, le HUD reste comme avant, sur tous les appareils. Le code trouve encore, sans
+-- les exiger : CashRow.Income, NightCountdown.Band et MoonIcon, et les UISizeConstraint et UIListLayout de UI_Hotbar.Bar.
 -- Entrée à part, facultative, comme TrainGainFly : la liste d'UI_HUD ne change pas.
 do
 	local elements: { Element } = {}
@@ -1685,6 +1689,7 @@ table.insert(UI.Screens, {
 		{ Path = "Banner.Detail", Class = "TextLabel", Optional = true, Note = "pas de petite ligne sous le message" },
 		-- a543 (L-495) : carte d'une annonce venue d'un autre serveur (AnnounceController.PushBig).
 		{ Path = "BigAnnounce", Class = "GuiObject", Optional = true, Note = "annonce entre serveurs dans Banner" },
+		{ Path = "BigAnnounce.RarityBack", Class = "ImageLabel", Optional = true, Note = "fond de la grande annonce sans couleur de rareté (L-1008)" },
 	} :: { Element },
 })
 -- Nouvelle ouverture du colis (vague 73, a251 ; Clément, L-236 et L-246 ; Config/Unbox.New ; Controllers/Reveal/Unbox).
@@ -1792,6 +1797,7 @@ for n = 1, 8 do
 	table.insert(wheelElements, { Path = `{segment}.Amount` })
 	table.insert(wheelElements, { Path = `{segment}.Icon`, Class = "ImageLabel", Optional = true, Note = "l'icône d'exemple de Clément reste" })
 	table.insert(wheelElements, { Path = `{segment}.Chance`, Class = "TextLabel", Optional = true, Note = "la chance du lot n'est pas écrite" })
+	table.insert(wheelElements, { Path = `{segment}.WinGlow`, Class = "GuiObject", Optional = true, Note = "la part gagnante ne clignote pas (L-350)" })
 end
 table.insert(UI.Screens, {
 	Name = "UI_Wheel",
@@ -1812,6 +1818,56 @@ table.insert(UI.Screens, {
 		{ Path = "QuestsButton.QuestsAlert", Optional = true, Note = "pas de pastille pour une quête finie" },
 		{ Path = "WheelButton", Class = BUTTON, Optional = true, Note = "la roue ne s'ouvre que par sa zone du hub (WheelZone)" },
 		{ Path = "WheelButton.WheelAlert", Optional = true, Note = "pas de pastille pour le tour gratuit" },
+	} :: { Element },
+})
+
+-- Cantin 21/12 (Features.TopItems, Features.UpdateLogTab) : gros objets (TopItemsController) et mises à jour (UpdateLogController).
+table.insert(UI.Screens, {
+	Name = "UI_TopItems",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "CloseButton", Class = BUTTON },
+		{ Path = "Tabs.ServerTab", Class = BUTTON },
+		{ Path = "Tabs.ServerTab.Selected" },
+		{ Path = "Tabs.WorldTab", Class = BUTTON },
+		{ Path = "Tabs.WorldTab.Selected" },
+		{ Path = "List", Class = "ScrollingFrame" },
+		{ Path = "List.Template", Template = true },
+		{ Path = "List.Template.RankLabel", Class = "TextLabel" },
+		{ Path = "List.Template.PlayerName", Class = "TextLabel" },
+		{ Path = "List.Template.ItemName", Class = "TextLabel" },
+		{ Path = "List.Template.ValueLabel", Class = "TextLabel" },
+		{ Path = "List.Template.WhereLabel", Class = "TextLabel", Optional = true, Note = "on ne dit pas où est l'objet" },
+		{ Path = "List.Template.RarityLabel", Class = "TextLabel", Optional = true, Note = "pas de rareté" },
+		{ Path = "List.Template.WeightLabel", Class = "TextLabel", Optional = true, Note = "pas de poids" },
+		{ Path = "List.Template.Avatar", Class = "ImageLabel", Optional = true, Note = "pas de portrait" },
+		{ Path = "List.Template.Icon", Class = "ImageLabel", Optional = true, Note = "pas d'icône d'objet" },
+		{ Path = "List.Template.You", Optional = true, Note = "sa propre ligne n'est pas marquée" },
+		{ Path = "EmptyLabel", Class = "TextLabel", Optional = true, Note = "liste vide sans texte" },
+	} :: { Element },
+})
+table.insert(UI.Screens, {
+	Name = "UI_UpdateLog",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "CloseButton", Class = BUTTON },
+		{ Path = "List", Class = "ScrollingFrame" },
+		{ Path = "List.Template", Template = true },
+		{ Path = "List.Template.UpdateTitle", Class = "TextLabel" },
+		{ Path = "List.Template.LinesLabel", Class = "TextLabel" },
+		{ Path = "List.Template.NumberLabel", Class = "TextLabel", Optional = true, Note = "pas de numéro" },
+		{ Path = "List.Template.Latest", Optional = true, Note = "la plus récente n'est pas marquée" },
+	} :: { Element },
+})
+table.insert(UI.Screens, {
+	Name = "UI_HUD",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "TopItemsButton", Class = BUTTON, Optional = true, Note = "les gros objets ne s'ouvrent pas" },
+		{ Path = "UpdatesButton", Class = BUTTON, Optional = true, Note = "les mises à jour ne s'ouvrent pas depuis le HUD" },
 	} :: { Element },
 })
 -- a317 (L-299, Clément, 2026-11-23 ; tools/clement/cash_flash_build.luau) : voile vert sur les bords de l'écran à chaque
@@ -2865,6 +2921,38 @@ for _, screenDef in UI.Screens do
 	end
 end
 
+-- L-1003 (Clément, écran validé ; Features.TutoRewardScreen) : cadeau du tuto, lu par Controllers/UI/TutoReward ; noms de
+-- docs/claude/notes/2026-12-22_ecran_cadeau_tuto.md. Le code écrit textes, images et mouvements, puis remet tout à la fermeture.
+-- Item et ItemShadow : attributs <ItemId> (image) et Scale_<ItemId> (leur UIScale) ; Tiles : attribut StepScale. Facultatif : sans
+-- lui, ou sans l'un des éléments « message en ligne », le message d'avant.
+do
+	local online = "message en ligne à la place de l'écran"
+	table.insert(UI.Screens, {
+		Name = "UI_TutoReward",
+		Class = "ScreenGui",
+		Optional = true,
+		Elements = {
+			{ Path = "Stage", Class = "GuiObject", Optional = true, Note = online },
+			{ Path = "Stage.Title", Class = "TextLabel", Optional = true, Note = online },
+			{ Path = "Stage.ItemName", Class = "TextLabel", Optional = true, Note = online },
+			{ Path = "Stage.Gain", Class = "TextLabel", Optional = true, Note = online },
+			{ Path = "Stage.Item", Class = "ImageLabel", Optional = true, Note = online },
+			{ Path = "Stage.ItemShadow", Class = "ImageLabel", Optional = true, Note = online },
+			{ Path = "Stage.LockTag.Time", Class = "TextLabel", Optional = true, Note = "le temps de l'antivol n'est pas écrit" },
+			{ Path = "Stage.OkButton", Class = BUTTON, Optional = true, Note = "le seul bouton de l'écran, sinon fermeture au bout de 8 s" },
+			{ Path = "Stage.Band", Class = "GuiObject", Optional = true, Note = "le parent de BandRays s'ouvre à sa place" },
+			{ Path = "Stage.BandRays", Class = "GuiObject", Optional = true, Note = "pas de rayons qui tournent dans la bande" },
+			{ Path = "Stage.ObjectRays", Class = "GuiObject", Optional = true, Note = "pas de rayons qui tournent derrière l'objet" },
+			{ Path = "Stage.FilmTop.Tiles", Class = "GuiObject", Optional = true, Note = "le film du haut ne défile pas" },
+			{ Path = "Stage.FilmBottom.Tiles", Class = "GuiObject", Optional = true, Note = "le film du bas ne défile pas" },
+			{ Path = "Stage.Separator", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+			{ Path = "Stage.BonusLabel", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+			{ Path = "Stage.CashPill", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+			{ Path = "Stage.SpeedPill", Class = "GuiObject", Optional = true, Note = "bonus jamais montré" },
+		} :: { Element },
+	})
+end
+
 -- L-931 / L-933 (16/12 ; Features.GuardNoTurnOnGlass) : « ? » au-dessus du vigile qui a entendu la vitrine, facultatif (Clément).
 table.insert(UI.Billboards, { Name = "BB_GuardSuspicious", Class = "BillboardGui", Optional = true, Elements = {} :: { Element } })
 
@@ -3038,5 +3126,19 @@ table.insert(UI.Screens, {
 		{ Path = "Card.OkButton", Class = BUTTON },
 	} :: { Element },
 })
+
+-- L-1004 (Clément et Cantin 22/12, Features.LoadingBreak) : la vitre de l'écran de chargement. UI_Loading vit dans
+-- ReplicatedFirst (src/first/LoadingScreen), pas dans StarterGui : le ContractChecker ne la lit pas, cette fiche dit seulement
+-- les noms attendus par src/first/LoadingBreak. Tout est facultatif : sans elle, l'écran se ferme sans casse.
+UI.First = {
+	{
+		Name = "UI_Loading",
+		Elements = {
+			{ Path = "Root.Shards", Class = "Frame", Optional = true, Note = "pas de casse (attribut Impact : Vector2, parts du cadre)" },
+			{ Path = "Root.Shards.Shard_01", Class = "ImageLabel", Optional = true, Note = "01 à 74 ; attributs Coup (1 à 3), Saisi (0 à 3), Fissure (1 ou 2)" },
+			{ Path = "Root.Shards.Shard_01.Edge", Class = "GuiObject", Optional = true, Note = "pas de trait de fissure sur ce morceau" },
+		} :: { Element },
+	},
+}
 
 return UI

@@ -18,6 +18,7 @@
 --     panneau (Config/Zones, la même source) : l'offre du gamepass ×2 Speed à la place du conseil, une fois par séance, s'il est en
 --     vente et utile (ni lui ni un palier plus haut possédé, essai compris). Fenêtre d'achat seulement au clic du joueur.
 --   Coupés : comme avant.
+-- Features.ScreenFixes2212 : la carte fermée pendant qu'un masque du HUD la cache (fenêtre, poursuite) ne revient pas.
 --
 -- API (client, bancs et barre de commande) :
 --   HelpInviteController.Show(kind)  kind = "Strength" ou "Speed" : montre la carte tout de suite (sans Cooldown)
@@ -95,6 +96,17 @@ local function offerGate(): any
 	return if ok and type(result) == "table" then result else nil
 end
 
+-- Features.ScreenFixes2212 : Controllers/UI/HudMask, par qui l'écran se lit et s'écrit ; nil coupé ou sans lui (Enabled, comme avant).
+local function maskApi(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("HudMask") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, api = pcall(require, module :: any)
+	return if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
+end
+
 local function hide()
 	token += 1
 	shownKind = nil
@@ -104,7 +116,8 @@ local function hide()
 		gate.Hide(SPEED_KEY)
 	end
 	local gui = screen()
-	if gui == nil or not gui.Enabled then
+	local api = maskApi()
+	if gui == nil or not (if api then api.IsShown(gui) else gui.Enabled) then
 		return
 	end
 	-- Controllers/UI/Motion s'il est là (fermeture courte), sinon d'un coup.
@@ -115,8 +128,14 @@ local function hide()
 		local ok, result = pcall(require, module)
 		motion = if ok and type(result) == "table" then result else nil
 	end
-	if motion then
+	if motion and api then
+		motion.Close(gui, function()
+			api.SetShown(gui, false) -- fin
+		end)
+	elseif motion then
 		motion.Close(gui)
+	elseif api then
+		api.SetShown(gui, false)
 	else
 		gui.Enabled = false
 	end
@@ -200,7 +219,12 @@ function HelpInviteController.Show(kind: string): boolean -- true : carte affich
 	lastShown = os.clock()
 	token += 1
 	local mine = token
-	gui.Enabled = true
+	local api = maskApi()
+	if api then
+		api.SetShown(gui, true)
+	else
+		gui.Enabled = true
+	end
 	if HelpInvite.Duration > 0 then
 		task.delay(HelpInvite.Duration, function()
 			if token == mine then
@@ -391,7 +415,8 @@ end
 
 function HelpInviteController.GetState(): { Shown: boolean, Kind: string?, Count: number }
 	local gui = screen()
-	return { Shown = gui ~= nil and gui.Enabled, Kind = shownKind, Count = count }
+	local api = maskApi()
+	return { Shown = gui ~= nil and (if api then api.IsShown(gui) else gui.Enabled), Kind = shownKind, Count = count }
 end
 
 function HelpInviteController.Start()

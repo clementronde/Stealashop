@@ -85,12 +85,38 @@ local function indexPending(): boolean
 	return #Index.ClaimableZones(discovered, claimed) > 0
 end
 
-local function inventoryPending(now: number): boolean
-	local inventory = InventoryState.Decode(localPlayer:GetAttribute(InventoryState.Attribute))
-	for _, item in inventory.Items do
+-- Lot perf-client (22/12, ClientRepeatLite) : inventaire relu seulement quand son texte change (refresh passe à chaque
+-- changement d'attribut du joueur : vitesse, argent…).
+local repeatLite: () -> boolean = function(): boolean
+	return false
+end
+pcall(function()
+	repeatLite = (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Watch("ClientRepeatLite")
+end)
+local seenText: any = nil
+local seenPending: boolean? = nil
+
+-- Un objet sous antivol à poser au sol de sa boutique ?
+local function antiTheftPending(): boolean
+	local text = localPlayer:GetAttribute(InventoryState.Attribute)
+	local known = seenPending
+	if known ~= nil and text == seenText and repeatLite() then
+		return known
+	end
+	local pending = false
+	for _, item in InventoryState.Decode(text).Items do
 		if item.AntiTheft == true and item.Slot == nil then
-			return true -- à poser au sol de sa boutique
+			pending = true
+			break
 		end
+	end
+	seenText, seenPending = text, pending
+	return pending
+end
+
+local function inventoryPending(now: number): boolean
+	if antiTheftPending() then
+		return true
 	end
 	for _, model in CollectionService:GetTagged(FLOOR_ITEM_TAG) do
 		if model:GetAttribute(OWNER_ATTRIBUTE) == localPlayer.UserId then

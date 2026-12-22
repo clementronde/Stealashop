@@ -2467,7 +2467,10 @@ local function stepMotion()
 	end
 	local spec = Monetization.Shop
 	local t = now - motionStart
-	local turn = spec.RaysTurn * (t % spec.RaysPeriod) / spec.RaysPeriod
+	-- L-337 (Features.SmallScreens2212) : en continu ; coupé : retour à 0 toutes les RaysPeriod s, comme avant.
+	local turn = if LiveFeatures.On("SmallScreens2212")
+		then (spec.RaysTurn * t / spec.RaysPeriod) % 360
+		else spec.RaysTurn * (t % spec.RaysPeriod) / spec.RaysPeriod
 	local stale = false
 	for _, spin in spins do
 		if spin.object.Parent ~= nil then

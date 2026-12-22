@@ -30,6 +30,9 @@ for PASS in on off; do
 	if [ "$PASS" = "on" ]; then V=true; else V=false; fi
 	perl -pi -e "s/^(\\t)(CollectCashFlyOff|CollectCashFlyOffDev) = (true|false),/\${1}\${2} = $V,/" "$F"
 	if [ "$(grep -cE "^	(CollectCashFlyOff|CollectCashFlyOffDev) = $V," "$F")" != "2" ]; then echo "  $PASS : interrupteurs pas posés"; failed=$((failed + 1)); continue; fi
+	# 22/12 : HudFixes1612 coupé : depuis (Clément 16/12, L-935 point 15) un petit « +$X » voulu monte de la plaque ; son banc : hud1612.
+	perl -pi -e 's/^(\t)(HudFixes1612|HudFixes1612Dev) = true,/${1}${2} = false,/' "$F"
+	if [ "$(grep -cE "^	(HudFixes1612|HudFixes1612Dev) = false," "$F")" != "2" ]; then echo "  $PASS : HudFixes1612 pas coupé"; failed=$((failed + 1)); continue; fi
 	SRC="$COPY"
 	OUT="$TMP/l816.$PASS.luau"
 	{

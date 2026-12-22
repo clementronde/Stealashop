@@ -474,7 +474,10 @@ end
 
 -- 5. Coupé = comme avant --------------------------------------------------------------------------------------------
 do
-	local P = world(PROD_GAME)
+	-- 22/12 : ItemLabelScale vaut true partout depuis l'alignement PROD = DEV (Cantin 17/12, f0cd3ef2) : « coupé » remet X à
+	-- false (PROD) ou X et …Dev à false (DEV) sur la copie ; la PROD du fichier est allumée.
+	local CUT_X, CUT_DEV = { "ItemLabelScale = true,", "ItemLabelScale = false," }, { "ItemLabelScaleDev = true,", "ItemLabelScaleDev = false," }
+	local P = world(PROD_GAME, features({ CUT_X }))
 	P.Controller.Start()
 	local _, d = displayItem(P, 10000)
 	local _, c = carriedItem(P, 10000)
@@ -486,16 +489,17 @@ do
 	sizeIs(h, 5, 0, 2.4, 0, "PROD : BB_Item en main inchangé")
 	sizeIs(income, 2.4, 30, 0.6, 10, "PROD : BB_HeldIncome inchangé")
 	check(c.MaxDistance == 80 and c.StudsOffset == v(0, 0.25, 0), "PROD : distance et StudsOffset inchangés")
-	local cut = world(DEV_GAME, features({ { "ItemLabelScaleDev = true,", "ItemLabelScaleDev = false," } }))
+	local cut = world(DEV_GAME, features({ CUT_X, CUT_DEV }))
 	cut.Controller.Start()
 	local _, d2 = displayItem(cut, 10000)
 	local _, c2 = carriedItem(cut, 10000)
-	sizeIs(d2, 5, 0, 2.4, 0, "DEV, ItemLabelScaleDev coupé : BB_Item inchangé")
-	sizeIs(c2, 5, 120, 1.584, 61, "DEV, ItemLabelScaleDev coupé : BB_Carry inchangé")
-	local on = world(PROD_GAME, features({ { "ItemLabelScale = false,", "ItemLabelScale = true," } }))
+	sizeIs(d2, 5, 0, 2.4, 0, "DEV, les deux coupés : BB_Item inchangé")
+	sizeIs(c2, 5, 120, 1.584, 61, "DEV, les deux coupés : BB_Carry inchangé")
+	local on = world(PROD_GAME)
 	on.Controller.Start()
 	local _, c3 = carriedItem(on, 10000)
-	sizeIs(c3, 400, 120, 126.72, 61, "PROD, ItemLabelScale rallumé : BB_Carry ×80")
+	-- Cantin 21/12 (ec4c1021) : gros objets 1,5 fois plus petits, donc 400 / 1,5 et 126,72 / 1,5 (×80 → ×53,3).
+	sizeIs(c3, 400 / 1.5, 120, 126.72 / 1.5, 61, "PROD (fichier) : allumé, BB_Carry ×53,3")
 end
 
 print(`banc etiquettetaille : {checks} vérification(s), {fails} échec(s)`)

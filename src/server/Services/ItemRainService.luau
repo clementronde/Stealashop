@@ -42,12 +42,21 @@
 -- (1re prise d'un objet de la pluie) et ItemRainBanked (rangé en base), champs Zone et Rarity ; un coup de batte sur
 -- un porteur part en BatBoxKnock, Source « Rain » (TelemetryService). Bilan de la pluie dans la sortie, à la fin.
 --
+-- L-186 (Cantin 22/12 ; Features.ItemRainGround / …Dev, lu à chaque objet et à chaque lancement) : les pièces « Street »
+-- ne restent qu'en zone 1 (relevé de la place DEV du 22/12), la pluie ne tombait plus ailleurs. Une zone sans « Street »
+-- prend l'espace libre entre ses magasins qui se font face (leurs Bounds, contrat 10.4), à EdgeMargin studs des vitrines.
+-- Le point est gardé si le premier sol plein est au niveau de la rue (GroundTolerance), à plat, sans rien de visible à
+-- plus de DecorHeight studs au-dessus (auvent, toit, arbre), de même à Clearance studs autour, et sans mur entre les
+-- deux (rayons à l'horizontale). Aucun point trouvé dans tout le couloir : EventService.Launch refuse « ItemRain » avec
+-- ItemRain.Messages.NoGround, rien n'est annoncé. Coupé : comme avant, exactement.
+--
 -- Tester dans Studio (barre de commande serveur) :
 --   require(game.ServerScriptService.Server.Services.EventService).Launch("ItemRain", "test")
 --   require(game.ServerScriptService.Server.Services.EventService).Stop("test")
 --
 -- API (serveur) :
 --   ItemRainService.IsRaining() -> boolean    l'événement tourne sur ce serveur
+--   ItemRainService.CanStart() -> (boolean, string)   L-186 : un point de chute existe ; sinon la raison (anglais)
 --   ItemRainService.GetStats() -> Stats       copie : Dropped, PickedUp, Banked depuis le début de la pluie en cours
 --                                             (ou de la dernière), OnGround = objets de la pluie encore au sol
 
@@ -82,6 +91,7 @@ export type Stats = {
 -- Noms du contrat (2.1) et dossiers hors carte.
 local STORE_TAG = "NPCStore"
 local ZONE_ATTRIBUTE = "Zone"
+local BOUNDS_NAME = "Bounds" -- volume d'un magasin PNJ (10.4)
 local INBOX_NAME = "_INBOX_CLEMENT"
 local SANDBOX_NAME = "_SANDBOX_IRONIX"
 local ACTIVE_GUARDS = "ActiveGuards" -- vigiles en jeu (GuardService), traversés par les rayons
@@ -92,6 +102,9 @@ local INVISIBLE_SKIPS = 4 -- pièces invisibles (Transparency 1) traversées au 
 local STREET_RESCAN = 10 -- s au moins entre deux recherches des rues
 -- a284 (audit a271 point 13) : recherches vaines d affilée avant d arrêter (Config/ItemRain.StreetScanTries ; absent : sans fin).
 local STREET_SCAN_TRIES: number = if type(ItemRain.StreetScanTries) == "number" then ItemRain.StreetScanTries else math.huge
+local GROUND_STEPS = 16 -- L-186 : pièces traversées au plus par un rayon vers le sol (volumes invisibles, neige, marquages)
+local GROUND_NORMAL = 0.9 -- L-186 : sol à plat (composante verticale de la normale)
+local START_TRIES = 5 -- L-186 : recherches de point (SpawnTries tirages chacune) avant de refuser le lancement
 local STANDING_HEIGHT = 3 -- studs : centre d'un joueur debout sur le point (contrôle de la zone safe)
 local NOTIFY_KIND = "Info"
 
@@ -139,6 +152,11 @@ local function inMap(instance: Instance): boolean
 	return true
 end
 
+-- L-186 : pluie sur le sol de toutes les zones (voir l'en-tête).
+local function groundOn(): boolean
+	return LiveFeatures.On("ItemRainGround")
+end
+
 -- Place ------------------------------------------------------------------------------------------------
 
 -- Rues du couloir (voir l'en-tête) : une seule recherche dans le Workspace (lecture seule), refaite au plus toutes
@@ -161,7 +179,9 @@ local function currentStreets(): { BasePart }
 		end
 		if #streets == 0 then
 			streetScanFails += 1 -- a284 : au bout de STREET_SCAN_TRIES, plus de parcours du Workspace
-			warnOnce("streets", `aucune BasePart « {ItemRain.StreetName} » dans le Workspace : rien ne tombe`)
+			if not groundOn() then
+				warnOnce("streets", `aucune BasePart « {ItemRain.StreetName} » dans le Workspace : rien ne tombe`)
+			end
 		else
 			streetScanFails = 0
 			log(`{#streets} rue(s) « {ItemRain.StreetName} » trouvée(s)`)
@@ -228,17 +248,157 @@ local function zoneAt(position: Vector3): number?
 	return best
 end
 
--- Un point au sol d'une rue du couloir pour un nouvel objet, et sa zone ; nil sans point à ce tour.
+-- L-186 : premier sol plein sous (x, z), s'il est au niveau `top` de la rue, à plat, et sans rien de visible à plus de
+-- DecorHeight studs au-dessus de lui (auvent, toit, lampadaire). Le rayon passe les volumes invisibles et reprend juste
+-- sous le décor sans collision posé au sol (neige, marquages).
+local function openGround(x: number, z: number, top: number, rays: Rays): Vector3?
+	local height = top + RAY_HEIGHT
+	local bottom = height - RAY_LENGTH
+	local highest: number? = nil -- dessus de la première pièce visible
+	for _ = 1, GROUND_STEPS do
+		if height <= bottom then
+			return nil
+		end
+		local result = Workspace:Raycast(Vector3.new(x, height, z), Vector3.new(0, bottom - height, 0), rays.Params)
+		if result == nil then
+			return nil
+		end
+		local y = result.Position.Y
+		if result.Instance.Transparency < 1 then
+			highest = highest or y
+			if result.Instance.CanCollide then
+				if math.abs(y - top) > ItemRain.GroundTolerance or result.Normal.Y < GROUND_NORMAL or (highest :: number) - y > ItemRain.DecorHeight then
+					return nil
+				end
+				return result.Position
+			end
+			height = math.min(height, y) - 0.01
+		else
+			-- Volume invisible : ignoré pour toute la recherche, le rayon repart du même point.
+			table.insert(rays.Exclude, result.Instance)
+			rays.Params.FilterDescendantsInstances = rays.Exclude
+		end
+	end
+	return nil
+end
+
+-- L-186 : aucune pièce pleine entre le point et ses voisins à Clearance studs (muret, poteau mince entre deux rayons).
+local function noWallAround(ground: Vector3, offsets: { Vector3 }, exclude: { Instance }): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = exclude
+	params.RespectCanCollide = true
+	local from = ground + Vector3.new(0, ItemRain.SideHeight, 0)
+	for _, offset in offsets do
+		if Workspace:Raycast(from, offset, params) ~= nil then
+			return false
+		end
+	end
+	return true
+end
+
+-- Rectangle à plat où tirer un point : HalfX et HalfZ, marges déjà retirées (≤ 0 : trop étroit), dans le repère de
+-- Frame, posé au niveau du sol. Weight : part des tirages.
+type Area = { Frame: CFrame, HalfX: number, HalfZ: number, Weight: number }
+
+type Box = { MinX: number, MaxX: number, MinZ: number, MaxZ: number, Bottom: number }
+
+-- L-186 : volumes Bounds des magasins de `zone`, à plat dans le monde.
+local function storeBoxes(zone: number): { Box }
+	local boxes: { Box } = {}
+	for _, store in CollectionService:GetTagged(STORE_TAG) do
+		if store:GetAttribute(ZONE_ATTRIBUTE) ~= zone or not inMap(store) then
+			continue
+		end
+		local bounds = store:FindFirstChild(BOUNDS_NAME, true)
+		if bounds == nil or not bounds:IsA("BasePart") then
+			continue
+		end
+		local cframe, half = (bounds :: BasePart).CFrame, (bounds :: BasePart).Size / 2
+		local right, up, look = cframe.RightVector, cframe.UpVector, cframe.LookVector
+		local hx = math.abs(right.X) * half.X + math.abs(up.X) * half.Y + math.abs(look.X) * half.Z
+		local hy = math.abs(right.Y) * half.X + math.abs(up.Y) * half.Y + math.abs(look.Y) * half.Z
+		local hz = math.abs(right.Z) * half.X + math.abs(up.Z) * half.Y + math.abs(look.Z) * half.Z
+		local at = cframe.Position
+		table.insert(boxes, { MinX = at.X - hx, MaxX = at.X + hx, MinZ = at.Z - hz, MaxZ = at.Z + hz, Bottom = at.Y - hy })
+	end
+	return boxes
+end
+
+-- L-186 : la rue d'une zone = l'espace entre deux de ses magasins qui se font face, le plus large ; nil sans deux
+-- magasins séparés.
+local function streetBetweenStores(zone: number): Area?
+	local boxes = storeBoxes(zone)
+	local best: Area? = nil
+	local bestGap = 0
+	for i, a in boxes do
+		for j = i + 1, #boxes do
+			local b = boxes[j]
+			local gapX = math.max(a.MinX, b.MinX) - math.min(a.MaxX, b.MaxX)
+			local gapZ = math.max(a.MinZ, b.MinZ) - math.min(a.MaxZ, b.MaxZ)
+			local gap = math.max(gapX, gapZ)
+			if gap <= bestGap then
+				continue
+			end
+			bestGap = gap
+			local alongX = gapZ >= gapX -- façades le long de X : la rue s'étend entre elles en Z
+			local minX = if alongX then math.min(a.MinX, b.MinX) else math.min(a.MaxX, b.MaxX)
+			local maxX = if alongX then math.max(a.MaxX, b.MaxX) else math.max(a.MinX, b.MinX)
+			local minZ = if alongX then math.min(a.MaxZ, b.MaxZ) else math.min(a.MinZ, b.MinZ)
+			local maxZ = if alongX then math.max(a.MinZ, b.MinZ) else math.max(a.MaxZ, b.MaxZ)
+			local halfX, halfZ = (maxX - minX) / 2, (maxZ - minZ) / 2
+			best = {
+				Frame = CFrame.new((minX + maxX) / 2, math.min(a.Bottom, b.Bottom), (minZ + maxZ) / 2),
+				HalfX = if alongX then halfX else halfX - ItemRain.EdgeMargin,
+				HalfZ = if alongX then halfZ - ItemRain.EdgeMargin else halfZ,
+				Weight = 4 * halfX * halfZ,
+			}
+		end
+	end
+	return best
+end
+
+-- Où tirer : les rues « Street » ; L-186 : et, pour chaque zone qui n'en a pas, l'espace entre ses magasins.
+local function currentAreas(byGround: boolean): { Area }
+	local areas: { Area } = {}
+	local hasStreet: { [number]: boolean } = {}
+	for _, street in currentStreets() do
+		local size = street.Size
+		table.insert(areas, {
+			Frame = street.CFrame * CFrame.new(0, size.Y / 2, 0),
+			HalfX = size.X / 2 - ItemRain.EdgeMargin,
+			HalfZ = size.Z / 2 - ItemRain.EdgeMargin,
+			Weight = size.X * size.Z,
+		})
+		local zone = if byGround then zoneAt(street.Position) else nil
+		if zone ~= nil then
+			hasStreet[zone] = true
+		end
+	end
+	if byGround then
+		for _, zone in ItemRain.Zones do
+			local area = if hasStreet[zone] then nil else streetBetweenStores(zone)
+			if area ~= nil then
+				table.insert(areas, area)
+			end
+		end
+	end
+	return areas
+end
+
+-- Un point au sol du couloir pour un nouvel objet, et sa zone ; nil sans point à ce tour.
 local function findSpot(): (Vector3?, number)
-	local list = currentStreets()
+	local byGround = groundOn()
+	local list = currentAreas(byGround)
 	local total = 0
-	for _, part in list do
-		total += part.Size.X * part.Size.Z
+	for _, area in list do
+		total += area.Weight
 	end
 	if total <= 0 then
 		return nil, 0
 	end
 	local rays = newRays()
+	local bodies = table.clone(rays.Exclude) -- sans les volumes invisibles : un mur invisible mais plein compte
 	local offsets = {
 		Vector3.new(ItemRain.Clearance, 0, 0),
 		Vector3.new(-ItemRain.Clearance, 0, 0),
@@ -247,33 +407,43 @@ local function findSpot(): (Vector3?, number)
 	}
 	for _ = 1, ItemRain.SpawnTries do
 		local roll = random:NextNumber() * total
-		local street = list[#list]
-		for _, part in list do
-			roll -= part.Size.X * part.Size.Z
+		local area = list[#list]
+		for _, candidate in list do
+			roll -= candidate.Weight
 			if roll < 0 then
-				street = part
+				area = candidate
 				break
 			end
 		end
-		local size = street.Size
-		local hx, hz = size.X / 2 - ItemRain.EdgeMargin, size.Z / 2 - ItemRain.EdgeMargin
+		local hx, hz = area.HalfX, area.HalfZ
 		if hx <= 0 or hz <= 0 then
 			continue
 		end
-		local inStreet = Vector3.new(random:NextNumber(-hx, hx), size.Y / 2, random:NextNumber(-hz, hz))
-		local point: Vector3 = (street.CFrame:PointToWorldSpace(inStreet)) -- parenthèses : une seule valeur
-		local hit = groundAt(point.X, point.Z, point.Y, rays)
-		if hit == nil or not isStreet(hit) then
+		local inArea = Vector3.new(random:NextNumber(-hx, hx), 0, random:NextNumber(-hz, hz))
+		local point: Vector3 = (area.Frame:PointToWorldSpace(inArea)) -- parenthèses : une seule valeur
+		local found: Vector3? = nil
+		if byGround then
+			found = openGround(point.X, point.Z, point.Y, rays)
+		else
+			local hit = groundAt(point.X, point.Z, point.Y, rays)
+			found = if hit ~= nil and isStreet(hit) then hit.Position else nil
+		end
+		if found == nil then
 			continue
 		end
+		local ground: Vector3 = found
 		local clear = true
 		for _, offset in offsets do
-			if not isStreet(groundAt(point.X + offset.X, point.Z + offset.Z, point.Y, rays)) then
+			local x, z = point.X + offset.X, point.Z + offset.Z
+			local free = if byGround then openGround(x, z, point.Y, rays) ~= nil else isStreet(groundAt(x, z, point.Y, rays))
+			if not free then
 				clear = false
 				break
 			end
 		end
-		local ground = hit.Position
+		if clear and byGround then
+			clear = noWallAround(ground, offsets, bodies)
+		end
 		-- Jamais en zone safe (hub compris) : ni le point du sol, ni la hauteur d'un joueur debout dessus (un volume
 		-- de zone safe peut commencer au-dessus du sol).
 		local standing = ground + Vector3.new(0, STANDING_HEIGHT, 0)
@@ -461,6 +631,20 @@ function ItemRainService.IsRaining(): boolean
 	return raining
 end
 
+-- L-186 : la pluie peut-elle tomber quelque part ? Interrupteur coupé : toujours oui, comme avant.
+function ItemRainService.CanStart(): (boolean, string)
+	if groundOn() then
+		for _ = 1, START_TRIES do
+			if findSpot() ~= nil then
+				return true, ""
+			end
+		end
+		warn("[ItemRainService] pluie refusée : aucun sol libre trouvé dans le couloir (rues « Street », espaces entre les magasins)")
+		return false, ItemRain.Messages.NoGround
+	end
+	return true, ""
+end
+
 function ItemRainService.GetStats(): Stats
 	return { Dropped = dropped, PickedUp = pickedUp, Banked = banked, OnGround = countOnGround() }
 end
@@ -472,6 +656,22 @@ end
 function ItemRainService.Init()
 	CarryService.OnCarryStarted(onCarryStarted)
 	CarryService.OnCarryEnded(onCarryEnded)
+	-- L-186 : un lancement sans aucun point de chute est refusé avec sa raison, au lieu d'annoncer 15 min pour rien
+	-- (même accroche que HillService). Service absent (bancs) : rien.
+	local module = script.Parent:FindFirstChild("EventService")
+	if module ~= nil and module:IsA("ModuleScript") then
+		local events: any = require(module) :: any
+		local launch = events.Launch
+		events.Launch = function(eventId: string, who: string): (boolean, string)
+			if eventId == ItemRain.EventId then
+				local ok, why = ItemRainService.CanStart()
+				if not ok then
+					return false, why
+				end
+			end
+			return launch(eventId, who)
+		end
+	end
 end
 
 function ItemRainService.Start()

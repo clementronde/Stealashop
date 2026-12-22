@@ -715,6 +715,28 @@ local FortuneVault: ModelSpec = {
 			InBounds = true,
 			Note = "facultatifs : points du butin dans le coffre, Attachment ou pièce ; sans eux, une rangée devant, L-145",
 		},
+		-- L-796 point 7 (Clément, 13/12 ; posés dans le DEV v2403) : le coffre qui se casse en entier (FortuneVaultBreak).
+		{
+			Name = "WindowFractured",
+			Class = "Model",
+			Optional = true,
+			Note = "facultatif : éclats du coffre ; sans lui, la porte se cache sans se briser, L-796",
+			Inside = {
+				{
+					Name = "Shard_%02d",
+					From = 1,
+					To = 40,
+					Optional = true,
+					Note = "facultatifs : éclats du coffre qui se casse, L-796",
+				},
+			},
+		},
+		{
+			Name = "BreaksAway",
+			Class = "Folder",
+			Optional = true,
+			Note = "facultatif : murs, plafond et portes cachés à la casse ; sans lui, ils restent debout, L-796",
+		},
 	},
 	-- Vague 42 (L-145 (d)) : Clément le livre ; pas encore livré, une ligne « pas encore livré » (jamais un
 	-- problème) : le code a un repli (bloc V0 en Studio, rien en jeu publié).

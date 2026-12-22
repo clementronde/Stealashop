@@ -31,6 +31,7 @@ export type LoadingConfig = {
 	Screens: { string },
 	RealPreload: { { string } },
 	RealPreloadClasses: { string },
+	Break: any,
 }
 
 local LoadingConfig: LoadingConfig = {
@@ -112,6 +113,49 @@ local LoadingConfig: LoadingConfig = {
 		{ "Assets", "Sounds", "UI" },
 	},
 	RealPreloadClasses = { "Sound" },
+	-- L-1004 (Clément et Cantin 22/12, Features.LoadingBreak) : l'arrivée dans le jeu, LoadingBreak (même dossier). Sans mention :
+	-- note de Clément du 22/12 et son film (tools/clement/ui_chargement_film_prep_2026-12-22.luau).
+	Break = {
+		At = 0.9, -- la casse part à 90 %
+		SeenAttribute = "LoadingBreakSeen", -- attribut du Player (ArrivalService) : true, casse déjà vue ; absent : rien
+		AvatarAttribute = "LoadingBreakAvatar", -- attribut du Player (ArrivalService) : avatar complet (vêtements, accessoires)
+		SeenRemote = "LoadingBreakSeen", -- remote, à la fin de la casse
+		PrepareWait = 2.5, -- V0 : passé ce temps après 90 %, plus de casse si l'avatar, la zone ou les images ne sont pas là
+		Guard = 9, -- V0 : s après le début (ou 100 %), on entre dans le jeu quoi qu'il arrive
+		StreamWait = 5, -- V0 : délai donné à RequestStreamAroundAsync (devant et derrière le joueur)
+		StillTime = 0.3, -- V0 : le personnage ne bouge plus depuis ce temps (posé par le serveur)
+		MovedLimit = 2, -- V0 : studs ; plus loin, le serveur l'a déplacé : la séquence s'arrête
+		AnimationDelay = 0.4,
+		AnimationSpeed = 1.25,
+		HoldBeforeEnd = 0.15, -- V0 : dernière pose tenue (s d'animation avant sa fin)
+		StickTime = 0.08, -- V0 : un morceau saisi rejoint la main sans saut
+		DropAfter = 0.27, -- derniers morceaux, après le 3e Release (vers 3,2 s)
+		TurnAfter = 0.43, -- demi-tour, après le 3e Release (image 84 du film, 3,36 s)
+		TurnTime = 1.2,
+		LeaveFade = 0.2, -- fondu du SKIP et de la fin
+		StepBack = 1.6, -- l'animation recule le joueur d'autant : centre du demi-tour
+		StepBackMax = 2.5, -- V0 : borne du recul du vrai personnage
+		GroundReach = 8, -- V0 : le sol se cherche jusqu'à ces studs sous le bassin
+		GroundStep = 0.5, -- V0 : même sol, à ces studs près
+		BodyBox = { 2.5, 3, 2.5 }, -- V0 : place libre demandée pour reculer le vrai personnage
+		HeadHeight = 1.5, -- hauteur du point suivi par la caméra de jeu
+		CameraRadius = 0.45, -- comme Config/Camera.WallClearance
+		SeeThrough = 0.25, -- comme Config/Camera.WallIgnoreTransparency
+		Camera = {
+			Aspect = 844 / 390, -- téléphone sur lequel la vitre est découpée
+			FrontAngle = 10,
+			FrontDistance = 16.6,
+			FrontFov = 40,
+			FrontEye = 0.2,
+			FrontAim = -0.1,
+			BackDistance = 12.5,
+			BackFov = 70,
+			BackEye = 4.5,
+			BackAim = 1.5,
+		},
+		-- V0, à confirmer par Clément : chute d'un morceau (hauteurs d'écran par s², écart vers l'extérieur, degrés par s).
+		Fall = { Gravity = 4.5, Push = 0.35, Spin = 60, Time = 0.8 },
+	},
 }
 
 table.freeze(LoadingConfig.Weights)
@@ -132,5 +176,8 @@ table.freeze(LoadingConfig.PreloadClasses)
 table.freeze(LoadingConfig.Tips)
 table.freeze(LoadingConfig.AuraTip)
 table.freeze(LoadingConfig.LockTip)
+table.freeze(LoadingConfig.Break.Camera)
+table.freeze(LoadingConfig.Break.Fall)
+table.freeze(LoadingConfig.Break)
 
 return table.freeze(LoadingConfig)

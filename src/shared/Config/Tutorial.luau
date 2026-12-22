@@ -784,6 +784,32 @@ local Tutorial = {
 		GiftIncome = "+${n}/s",
 		GiftTime = 4,
 		GiftPop = { From = 0.6, Time = 0.35 },
+		-- L-1003 (Clément, écran validé ; Cantin 22/12 ; Features.TutoRewardScreen) : UI_TutoReward à la place de ce message
+		-- (Controllers/UI/TutoReward ; docs/claude/notes/2026-12-22_ecran_cadeau_tuto.md). Durées en s depuis l'ouverture, px au
+		-- repère Width × Height de la note. V0 (absents de la note) : Settle, WaitMax, PopTime, Rays.
+		Reward = {
+			Screen = "UI_TutoReward",
+			OkButton = "OkButton", -- à confirmer par Clément ; absent : le seul bouton de l'écran
+			Band = "Band", -- à confirmer par Clément ; absent : le parent de BandRays
+			Titles = { Early = "YOUR FIRST HEIST!", End = "TUTORIAL COMPLETE!" },
+			Bonus = { "Separator", "BonusLabel", "CashPill", "SpeedPill" }, -- jamais montrés : le cadeau ne donne que l'objet
+			Seconds = 8,
+			OkAt = 2,
+			BandTime = 0.24,
+			PopTime = 0.35, -- rebond de l'objet
+			CountTime = 0.55,
+			Width = 844,
+			Height = 390,
+			Float = { Pixels = 7, Turn = 3.5, Period = 2.6 },
+			Rays = { BandRays = 10, ObjectRays = 10 } :: { [string]: number }, -- degrés par seconde
+			Films = { FilmTop = -1, FilmBottom = 1 } :: { [string]: number }, -- sens de Tiles : -1 vers la gauche
+			FilmSpeed = 22,
+			MaskKey = "TutoReward", -- Controllers/UI/HudMask
+			Settle = 0.25, -- le bandeau de l'objet ramené, envoyé au même moment, passe d'abord
+			WaitMax = 60, -- place jamais libre : abandonné
+			WaitMasks = { "Reveal", "RevealFocus", "CinemaV22Reference", "Catch", "Chase", "PurchaseGlow" }, -- scènes (clés de HudMask)
+			WaitScreens = { "UI_Escape", "UI_Obtained", "UI_StarterPack", "UI_NextPurchase", "UI_HelpInvite" },
+		},
 		-- (3) et (5) : règles du rectangle sur la cible du monde, par consigne (clé de V4.Texts), avant V4.World et V2.World.
 		-- Whole : la boîte du Model entier (hauteur plafonnée à WholeHeight studs), jamais cachée parce qu'elle remplit l'écran ;
 		-- un coin derrière la caméra : l'écran entier moins WholeMargin de chaque bord.

@@ -114,7 +114,7 @@ check("Config/Camera : rayon de sphère au-dessus du plan proche (0,1), sous le 
 check("Config/Camera : le zoom arrière reste à 250", Camera.MaxZoomDistance == 250)
 check("Config/Camera : transparence ignorée comme Poppercam (0,25)", Camera.WallIgnoreTransparency == 0.25)
 local Features = configOf(FEATURES_SOURCE, "Features")
-check("Features : CameraWallFix éteint en PROD, CameraWallFixDev allumé", Features.CameraWallFix == false and Features.CameraWallFixDev == true)
+check("Features : CameraWallFix et CameraWallFixDev allumés (Cantin 17/12)", Features.CameraWallFix == true and Features.CameraWallFixDev == true)
 
 -- Le contrôleur (lecture du texte : le banc n'a pas de caméra) : mêmes règles que Poppercam, cinématiques exclues.
 local c = CONTROLLER_SOURCE

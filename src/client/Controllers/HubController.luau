@@ -5,7 +5,8 @@
 --   - zone du cadeau (pièce taggée RewardsZone, dans ENV_Hub_FreeGift) : y entrer ouvre UI_Rewards, comme
 --     RewardsButton (RewardsController.Open), une fois par entrée ;
 --   - zone du noob (pièce taggée InviteZone, dans ENV_Hub_InviteNoob) : y entrer ouvre l'invitation de Roblox
---     (InviteController.Prompt), une fois par entrée. Idle et Wave du noob : HubService (serveur) ;
+--     (InviteController.Prompt), une fois par entrée ; jamais avec un objet porté ni pendant le tuto (HubInviteGuard),
+--     il faut alors ressortir puis revenir. Idle et Wave du noob : HubService (serveur) ;
 --   - zone de la roue (pièce taggée WheelZone, dans ENV_Hub_Wheel ; vague 80, a266) : y entrer ouvre UI_Wheel
 --     (WheelController.Open), une fois par entrée ;
 --   - entrée et sortie : HubZone.step sur le HumanoidRootPart du joueur, toutes les Hub.Tick s. Un personnage
@@ -38,6 +39,27 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 
 local IS_STUDIO = RunService:IsStudio()
 
+-- Cantin 22/12 (mobile ; Features.ClientScanQuery / ClientScanQueryDev, lu à chaque parcours) : recherche faite par le moteur
+-- (QueryDescendants : #Nom ou classes, IsA) au lieu de lire toute la map en Luau ; coupé, module ou méthode absents :
+-- GetDescendants, comme avant. L'appelant refait toujours son propre test.
+local scanQuery: () -> boolean = function(): boolean
+	return false
+end
+pcall(function()
+	scanQuery = (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Watch("ClientScanQuery")
+end)
+local function scan(selector: string): { Instance }
+	if scanQuery() then
+		local ok, found = pcall(function(): any
+			return (Workspace :: any):QueryDescendants(selector)
+		end)
+		if ok and type(found) == "table" then
+			return found
+		end
+	end
+	return Workspace:GetDescendants()
+end
+
 local localPlayer = Players.LocalPlayer
 
 type Gift = {
@@ -69,11 +91,31 @@ end
 
 local considerGift: (zone: Instance) -> () -- plus bas (Cadeau)
 
+-- Audit des écrans B1 (22/12, Features.HubInviteGuard / …Dev, lu à chaque entrée) : la fenêtre d'invitation est à Roblox, rien
+-- ne la cache ; elle ne s'ouvre pas quand le joueur traverse la zone un objet porté (Carrying) ou pendant le tuto.
+-- L'entrée est comptée : la zone resservira à l'entrée suivante. Le bouton du HUD ne change pas. Coupé : comme avant.
+local inviteGuard: () -> boolean = function(): boolean
+	return false
+end
+pcall(function()
+	inviteGuard = (require((Shared :: any):FindFirstChild("PerfLite")) :: any).Watch("HubInviteGuard")
+end)
+local function inviteBlocked(): boolean
+	if not inviteGuard() then
+		return false
+	end
+	local step = localPlayer:GetAttribute("TutorialStep") -- TutorialService (> 0 : tuto en cours)
+	return localPlayer:GetAttribute("Carrying") ~= nil or (type(step) == "number" and step > 0)
+end
+
 local function onEnter(tag: string)
 	if tag == Hub.RewardsZoneTag then
 		local RewardsController = require(script.Parent:WaitForChild("RewardsController")) :: any
 		RewardsController.Open()
 	elseif tag == Hub.InviteZoneTag then
+		if inviteBlocked() then
+			return
+		end
 		local InviteController = require(script.Parent:WaitForChild("InviteController")) :: any
 		InviteController.Prompt()
 	elseif tag == Hub.WheelZoneTag then
@@ -294,7 +336,7 @@ end
 
 function HubController.Start()
 	Workspace.DescendantAdded:Connect(considerLabel)
-	for _, instance in Workspace:GetDescendants() do
+	for _, instance in scan("#" .. Hub.LabelBillboard) do
 		considerLabel(instance)
 	end
 	-- L-647 : interrupteur AurasRemoved changé pendant la partie (Shared/LiveFeatures, par Config/AuraMerge) : chaque

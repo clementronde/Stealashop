@@ -73,6 +73,12 @@ for PASS in on off; do
 	sed -i -E 's/(ItemId = "Crowbar", Id = )0,/\17001,/; s/(ItemId = "Wind", Id = )0,/\17003,/; s/(ItemId = "Turbo", Id = )0,/\17005,/' "$M"
 	sed -i -e "s/ShelfOpen = true,/ShelfOpen = false,/" -e "s/^	CosmeticRobuxBuy = false,/	CosmeticRobuxBuy = true,/" "$F"
 	if [ "$PASS" = "on" ]; then sed -i "s/^	PromiseFixes = false,/	PromiseFixes = true,/" "$F"; fi
+	# 22/12 : CarryNeverLost (décision de Cantin du 14/12 : un objet porté n'est jamais perdu, allumé partout) : passe on, le
+	# fichier tel quel (5b : objet rangé au-delà du plafond) ; passe off, coupé (5b : le refus d'avant, « InventoryFull »).
+	if [ "$PASS" = "off" ]; then
+		sed -i -E "s/^	(CarryNeverLost(Dev)?) = true,/	\1 = false,/" "$F"
+		if grep -qE "^	CarryNeverLost(Dev)? = true," "$F"; then echo "  serveur $PASS : CarryNeverLost pas coupé"; failed=$((failed + 1)); continue; fi
+	elif ! grep -q "^	CarryNeverLost = true," "$F"; then echo "  serveur $PASS : CarryNeverLost pas allumé en PROD"; failed=$((failed + 1)); continue; fi
 	if ! grep -q 'ItemId = "Crowbar", Id = 7001,' "$M" || ! grep -q 'ItemId = "Turbo", Id = 7005,' "$M"; then echo "  serveur $PASS : Ids de banc pas posés"; failed=$((failed + 1)); continue; fi
 	if ! grep -q "^	CosmeticRobuxBuy = true," "$F"; then echo "  serveur $PASS : CosmeticRobuxBuy pas trouvé"; failed=$((failed + 1)); continue; fi
 	if [ "$PASS" = "on" ] && ! grep -q "^	PromiseFixes = true," "$F"; then echo "  serveur $PASS : PromiseFixes pas trouvé"; failed=$((failed + 1)); continue; fi

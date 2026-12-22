@@ -232,7 +232,7 @@ end
 
 ---------------------------------------------------------------- 0. interrupteurs du fichier
 local Features = req(config.Features)
-check(Features.AnimFreezeFactor == false and Features.AnimFreezeFactorDev == true, "Features : AnimFreezeFactor éteint en PROD, AnimFreezeFactorDev allumé")
+check(Features.AnimFreezeFactor == true and Features.AnimFreezeFactorDev == true, "Features : AnimFreezeFactor allumé en PROD et au DEV (f0cd3ef2)")
 
 ---------------------------------------------------------------- 1. scénario
 local Strike = req(strikeNode)

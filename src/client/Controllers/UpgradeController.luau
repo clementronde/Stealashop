@@ -80,6 +80,8 @@
 --       a446 (L-305, contours « façon BD », OutlineController) : la pièce qui porte le prochain présentoir verrouillé
 --       (DisplaySlot_xx, même règle que l'invite de repli : nextSlot) de la boutique du joueur local ; nil sans
 --       boutique, au niveau max ou tant que ce présentoir n'est pas chargé. Lecture seule, rien n'est posé.
+--       L-607 (Features.SmallScreens2212) : nil aussi quand le prochain achat est l'étage et que le panneau est au
+--       StageUpgradePoint : le contour du panneau (UpgradeSign) reste seul, plus rien autour du 8e présentoir déjà occupé.
 --   UpgradeController.GetTreadmillBoard() -> BasePart?
 --       11/12 (Features.TreadmillTierButton, TreadmillTierButtonController) : le Board du panneau UpgradeSign du tapis de
 --       la boutique du joueur local (le « display » du tapis) ; nil sans boutique, sans panneau posé ou au repli (invites).
@@ -348,6 +350,11 @@ local function floorStepPoint(plotModel: Instance, level: number): Attachment?
 		return nil
 	end
 	return attachmentIn(plotModel, STAGE_POINT_NAME)
+end
+
+-- L-607 (Features.SmallScreens2212 / …Dev, relu à chaque appel) : le contour du prochain achat suit le panneau.
+local function smallScreens(): boolean
+	return Features.SmallScreens2212 == true or (Features.SmallScreens2212Dev == true and ProductIds.IsDev == true)
 end
 
 -- Point de l'invite de repli (comme avant L-082 ; L-607 : l'achat de l'étage au point de l'étage).
@@ -1114,6 +1121,9 @@ function UpgradeController.GetBuyableStand(): Instance?
 	end
 	for _, plotModel in CollectionService:GetTagged(PLOT_TAG) do
 		if plotModel:GetAttribute(OWNER_ATTRIBUTE) == localPlayer.UserId and plotModel:IsDescendantOf(Workspace) then
+			if smallScreens() and floorStepPoint(plotModel, level) ~= nil then
+				return nil
+			end
 			local slot = nextSlot(plotModel, level)
 			local holder = if slot then slot.Parent else nil
 			return if holder and holder:IsA("BasePart") then holder else nil

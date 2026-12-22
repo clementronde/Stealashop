@@ -192,15 +192,18 @@ local function nearOn(w)
 end
 
 local DEV = world(DEV_GAME)
-local DEV_OFF = world(DEV_GAME, features({ { "HugeGrabNearFootDev = true", "HugeGrabNearFootDev = false" } }))
-local PROD = world(PROD_GAME)
-local PROD_ON = world(PROD_GAME, features({ { "HugeGrabNearFoot = false", "HugeGrabNearFoot = true" } }))
+-- 22/12 : HugeGrabNearFoot vaut true partout depuis l'alignement PROD = DEV (Cantin 17/12, f0cd3ef2) : la PROD du fichier est
+-- allumée ; « coupé » remet X et …Dev à false, « Dev seul » remet X à false (DEV allumé, PROD éteinte).
+local CUT_X, CUT_DEV = { "HugeGrabNearFoot = true", "HugeGrabNearFoot = false" }, { "HugeGrabNearFootDev = true", "HugeGrabNearFootDev = false" }
+local DEV_OFF = world(DEV_GAME, features({ CUT_X, CUT_DEV }))
+local PROD = world(PROD_GAME, features({ CUT_X }))
+local PROD_ON = world(PROD_GAME)
 
 -- 1. Interrupteur et valeurs ------------------------------------------------------------------------------------------
 check(nearOn(DEV) == true, "DEV : HugeGrabNearFootDev allumé")
-check(nearOn(PROD) == false, "PROD : HugeGrabNearFoot éteint (règle C2)")
-check(nearOn(DEV_OFF) == false, "DEV, HugeGrabNearFootDev coupé : coupé")
-check(nearOn(PROD_ON) == true, "PROD, HugeGrabNearFoot allumé : allumé")
+check(nearOn(PROD) == false, "PROD, HugeGrabNearFoot coupé (…Dev seul allumé) : éteint")
+check(nearOn(DEV_OFF) == false, "DEV, les deux coupés : coupé")
+check(nearOn(PROD_ON) == true, "PROD (fichier) : HugeGrabNearFoot allumé (Cantin 17/12)")
 check(DEV.Weight.GrabBoxMaxSide == 48, "Weight.GrabBoxMaxSide = 48 studs (V0)")
 check(DEV.Weight.GrabBoxFrom == 8 and DEV.Bat.DroppedGrabMaxDistance == 8 and DEV.PvP.StealMaxDistance == 8,
 	"portées : gros dès 8 studs, prise au sol et vol à 8 studs")

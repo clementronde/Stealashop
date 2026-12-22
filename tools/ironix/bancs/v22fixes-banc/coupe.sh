@@ -38,6 +38,17 @@ perl -0pi -e 's/^(\s)UnboxV22Fixes = true,/$1UnboxV22Fixes = false,/m; s/^(\s)Un
 perl -0pi -e 's/^(\s)UnboxV29Qte(Dev)? = true,/$1UnboxV29Qte$2 = false,/mg' "$T/repo/src/shared/Config/Features.luau"
 # LockpickSnap (Cantin 21/12 : borne de l'heure d'appui 0,7 s) : les bancs d'avant attendent 0,3 s ; allumé : crochetsnap-banc.
 perl -0pi -e 's/^(\s)LockpickSnap(Dev)? = true,/$1LockpickSnap$2 = false,/mg' "$T/repo/src/shared/Config/Features.luau"
+# 22/12 : COUPE_PLUS="X Y" coupe aussi X, XDev, Y et YDev sur la copie (palier plus récent que le banc d'avant).
+for x in ${COUPE_PLUS:-}; do
+	x="$x" perl -0pi -e 's/^(\s)\Q$ENV{x}\E(Dev)? = true,/$1$ENV{x}$2 = false,/mg' "$T/repo/src/shared/Config/Features.luau"
+	[ "$(grep -cE "^\s$x(Dev)? = false," "$T/repo/src/shared/Config/Features.luau")" = 2 ] || { echo "v22fixes coupe : $x pas coupé : 0 vérification(s), 1 échec(s)"; exit 1; }
+done
+# 22/12 : PROD_COUPE="X Y" remet X et Y (pas leur …Dev) à false sur la copie : l'état d'avant l'alignement PROD = DEV (Cantin
+# 17/12, f0cd3ef2) que supposent des bancs d'avant. Le fichier réel doit les avoir à true, sinon 1 échec.
+for x in ${PROD_COUPE:-}; do
+	grep -qE "^\s$x = true," "$F" || { echo "v22fixes coupe : $x n'est plus à true dans le fichier (Cantin 17/12) : 0 vérification(s), 1 échec(s)"; exit 1; }
+	x="$x" perl -0pi -e 's/^(\s)\Q$ENV{x}\E = true,/$1$ENV{x} = false,/m' "$T/repo/src/shared/Config/Features.luau"
+done
 grep -qE "^\sUnboxV22Fixes(Dev)? = true," "$T/repo/src/shared/Config/Features.luau" \
 	&& { echo "v22fixes coupe : UnboxV22Fixes pas coupé : 0 vérification(s), 1 échec(s)"; exit 1; }
 grep -qE "^\sUnboxV22FixesDev = false," "$T/repo/src/shared/Config/Features.luau" \

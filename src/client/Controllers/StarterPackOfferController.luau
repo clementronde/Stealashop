@@ -25,6 +25,9 @@
 -- Cantin 22/12 (Features.OneOfferAtATime, Controllers/UI/OfferGate) : file commune à toutes les sollicitations (20 s après la
 -- fin de la précédente), et jamais non plus en portant un objet ou dans un magasin ; coupée : la file d'avant (AutoOfferQueue).
 --
+-- Features.ScreenFixes2212 : un masque du HUD n'arrête plus le compte à rebours, et l'offre fermée ou finie sous un masque ne
+-- revient pas.
+--
 -- API : StarterPackOfferController.Start() (Loader).
 --       StarterPackOfferController.Close()   L-974 : ferme UI_StarterPack comme NoThanksButton (ButtonB, Config/Gamepad.Popups).
 
@@ -123,12 +126,30 @@ local function setText(object: Instance?, text: string)
 	end
 end
 
+-- Features.ScreenFixes2212 : Controllers/UI/HudMask, par qui l'écran se lit et s'écrit ; nil coupé ou sans lui (Enabled, comme avant).
+local function maskApi(): any
+	local api = ui("HudMask")
+	return if api ~= nil and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
+end
+
+local function isShown(gui: ScreenGui): boolean
+	local api = maskApi()
+	return if api then api.IsShown(gui) else gui.Enabled
+end
+
 local function close(gui: ScreenGui)
 	if motion == nil then
 		motion = ui("Motion") or false
 	end
-	if motion ~= false then
+	local api = maskApi()
+	if motion ~= false and api then
+		motion.Close(gui, function()
+			api.SetShown(gui, false) -- fin
+		end)
+	elseif motion ~= false then
 		motion.Close(gui)
+	elseif api then
+		api.SetShown(gui, false)
 	else
 		gui.Enabled = false
 	end
@@ -192,7 +213,13 @@ local function openScreen(gui: ScreenGui)
 	end
 	local timer = if card then card:FindFirstChild("Timer", true) else nil
 	task.spawn(function()
-		while gui.Enabled and gui.Parent ~= nil do
+		while isShown(gui) and gui.Parent ~= nil do
+			-- Fermée par une autre fenêtre (Motion.Open) dont le masque l'a prise en pleine sortie : elle ne revient pas.
+			local api = maskApi()
+			if api and motion ~= false and motion.GetState(gui) == "Closed" then
+				api.SetShown(gui, false)
+				return
+			end
 			local ends = endsAt()
 			if ends == nil then
 				close(gui) -- achetée ou heure écoulée
@@ -306,7 +333,7 @@ end
 function StarterPackOfferController.Close()
 	local gui = playerGui()
 	local screen = if gui then gui:FindFirstChild(SCREEN) else nil
-	if screen and screen:IsA("ScreenGui") and screen.Enabled then
+	if screen and screen:IsA("ScreenGui") and isShown(screen) then
 		close(screen)
 	end
 end

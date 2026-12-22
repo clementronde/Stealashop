@@ -2082,6 +2082,10 @@ local V7S = {
 	SubRich = nil :: boolean?,
 	-- Cantin (17/12) : RichText d'ObjectiveLabel avant le message du cadeau quand l'écran n'a pas de SubLabel (nil : pas touché).
 	LabelRich = nil :: boolean?,
+	-- L-1003 (Features.TutoRewardScreen) : Controllers/UI/TutoReward (chargé une fois, false : absent).
+	-- RewardDone : écran du cadeau de la fin fermé, le HUD revient sans attendre la fin du tuto (setTutorialMask).
+	Reward = nil :: any,
+	RewardDone = false,
 	Motion = (function(): any
 		return false
 	end) :: () -> any,
@@ -2093,6 +2097,7 @@ local V7S = {
 local hudMask: any = nil -- false : module absent (banc)
 local maskPushed = false
 local function setTutorialMask(want: boolean, shape: string?)
+	want = want and not V7S.RewardDone
 	local wanted = if want then shape or "v5" else ""
 	if wanted == V7S.MaskShape then
 		return
@@ -2404,7 +2409,29 @@ local function hideAll()
 	fallbackShown = false
 end
 
+-- L-1003 : l'écran du cadeau du tuto s'occupe-t-il de cet indice (la consigne en ligne se tait) ? Il s'ouvre après le « +$X » de la
+-- plaque (V7S.BonusUntil). Module absent ou en erreur : le message en ligne.
+V7S.RewardShown = function(hint: string?): boolean
+	if V7S.Reward == nil then
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("TutoReward") else nil
+		local ok, result = false, nil
+		if module and module:IsA("ModuleScript") then
+			ok, result = pcall(require, module :: any)
+		end
+		V7S.Reward = if ok and type(result) == "table" then result else false
+	end
+	if V7S.Reward == false then
+		return false
+	end
+	local ok, shown = pcall(V7S.Reward.Update, hint, V7S.BonusUntil)
+	return ok and shown == true
+end
+
 local function covered(): boolean
+	if V7S.Reward and V7S.Reward.IsOpen() then
+		return true -- L-1003 : l'écran du cadeau cache la consigne, les gestes et les flèches
+	end
 	return LoadingGate ~= nil and not LoadingGate.IsDone(localPlayer)
 end
 
@@ -2738,6 +2765,10 @@ local function refresh()
 	end
 	lastGuide = result
 
+	-- L-1003 (Features.TutoRewardScreen) : l'écran UI_TutoReward à la place du message du cadeau.
+	local rewarded = ctx.giftMessage == true and TutorialV4.On(Features, isDev, "TutoRewardScreen") and V7S.RewardShown(hint)
+	V7S.RewardDone = rewarded and not Tutorial.V5.Gift.Early and V7S.Reward.GetState() == "Done"
+
 	-- L-934 (tuto v7) : (1) le masque v7, la barre d'objets montrée seulement quand la consigne en éclaire une case ; (5) une
 	-- consigne réussie (plus loin dans V7.Order) : coche V4.CheckTime s et tic, l'ancienne consigne gardée jusque-là (le passage
 	-- d'étape a déjà son son, TutorialController) ; (4) le décompte de l'antivol change sans transition.
@@ -2771,6 +2802,9 @@ local function refresh()
 			shownText, shownSub, instant = V7S.HoldText, V7S.HoldSub, false
 		end
 	end
+	if rewarded then
+		shownText, shownSub = "", nil
+	end
 	-- L-941 (a) : le message du cadeau remplace TUTORIAL COMPLETE! d'un coup (le pop fait l'entrée, plus bas).
 	if result.Key == "TutorialGift" and shownText == result.Text then
 		instant = true
@@ -2778,7 +2812,7 @@ local function refresh()
 
 	-- Ligne d'objectif.
 	Arrow3d.GroundWanted, Arrow3d.Wanted = nil, nil -- L-905 correctif (1) : reposés plus bas s'il le faut
-	local hidden = covered() or shownText == ""
+	local hidden = covered() or (shownText == "" and not (rewarded and clock < V7S.BonusUntil))
 	local objective = resolveObjective(not hidden)
 	if objective then
 		if objective.gui.Enabled ~= not hidden then

@@ -9,6 +9,10 @@
 -- après la fin de la sortie de Clément (Motion.Close attendue, au plus CLOSE_LIMIT s) et le Gap ; rien n'est jeté avant
 -- Config/Announce.TopQueueMax (MaxQueue ne joue plus). Coupé : comme avant.
 --
+-- L-1008 point 4 (b) (Features.BigAnnounceRarity / …Dev ; seulement avec la carte de Clément du 22/12, qui a
+-- BigAnnounce.RarityBack) : Message = « <joueur> GOT », et RarityBack prend la couleur de la rareté de l'objet
+-- (Config/Rarities ; Secret : l'arc-en-ciel défile), seule sa teinte change, rendue après l'annonce.
+--
 -- Touché : Enabled de l'écran, Text de Message et de Detail, Image d'Icon (première icône livrée parmi celles de
 -- l'annonce, sinon l'image de Clément). Message sans RichText chez Clément : le texte sans balises.
 -- Écran absent (ou sans Banner.Message) : le texte sans balises part dans NotifyController.Show (catégorie
@@ -127,11 +131,62 @@ local function text(parent: Instance, name: string, value: string): TextLabel?
 	return nil
 end
 
-local function fillBig(gui: ScreenGui, entry: Entry): GuiObject?
+-- L-1008 point 4 (b) : Features.BigAnnounceRarity (partout) ou BigAnnounceRarityDev dans le jeu DEV.
+local function bigRarityOn(): boolean
+	local ok, on = pcall(function(): boolean
+		local config = Shared:WaitForChild("Config")
+		local features = require(config:FindFirstChild("Features") :: ModuleScript) :: any
+		if features.BigAnnounceRarity == true then
+			return true
+		end
+		if features.BigAnnounceRarityDev ~= true then
+			return false
+		end
+		return (require(config:FindFirstChild("ProductIds") :: ModuleScript) :: any).IsDev == true
+	end)
+	return ok and on == true
+end
+
+-- « Bob got a » (Config/SecuredCard.Cross.BigMessage, écrit par le serveur) devient « Bob GOT » ; autre forme : telle quelle.
+local function gotText(who: string): string
+	local name = string.match(who, "^(.+) got an?$")
+	return if name then `{name} GOT` else who
+end
+
+-- Teinte le fond de la carte à la couleur de la rareté ; renvoie ce qui remet la couleur de Clément.
+local function tintBack(back: ImageLabel, rarity: any): () -> ()
+	local original = back.ImageColor3
+	local connection: RBXScriptConnection? = nil
+	local colors: { Color3 }? = rarity.RainbowColors
+	if colors and #colors > 0 then -- Secret : la suite défile, comme les rayons de la carte (Config/SecuredCard)
+		local ok, settings = pcall(function(): any
+			return require(Shared:WaitForChild("Config"):FindFirstChild("SecuredCard") :: ModuleScript) :: any
+		end)
+		local period = if ok and type(settings.RainbowPeriod) == "number" then math.max(settings.RainbowPeriod, 0.1) else 3
+		local elapsed = 0
+		back.ImageColor3 = colors[1]
+		connection = game:GetService("RunService").Heartbeat:Connect(function(dt: number)
+			elapsed += dt
+			local position = (elapsed / period % 1) * #colors
+			local index = math.floor(position)
+			back.ImageColor3 = colors[index + 1]:Lerp(colors[(index + 1) % #colors + 1], position - index)
+		end)
+	else
+		back.ImageColor3 = rarity.Color
+	end
+	return function()
+		if connection then
+			connection:Disconnect()
+		end
+		back.ImageColor3 = original
+	end
+end
+
+local function fillBig(gui: ScreenGui, entry: Entry): (GuiObject?, (() -> ())?)
 	local big = entry.Big
 	local found = Find.path(gui, "BigAnnounce")
 	if big == nil or found == nil or not found:IsA("GuiObject") then
-		return nil
+		return nil, nil
 	end
 	local card = found :: GuiObject
 	local config = Shared:WaitForChild("Config")
@@ -140,7 +195,9 @@ local function fillBig(gui: ScreenGui, entry: Entry): GuiObject?
 	local Format = require(Shared:WaitForChild("Format")) :: any
 	local def = Items.ById[big.ItemId]
 	local rarity = if def then Rarities.ById[def.Rarity] else nil
-	text(card, "Message", big.Who)
+	local back = Find.path(card, "RarityBack") -- absent de l'ancienne carte : comme avant
+	local styled = back ~= nil and back:IsA("ImageLabel") and bigRarityOn()
+	text(card, "Message", if styled then gotText(big.Who) else big.Who)
 	text(card, "Detail", entry.Detail)
 	text(card, "ItemName", if big.Name ~= "" then big.Name elseif def then def.DisplayName else "")
 	text(card, "Income", `+{Format.money(big.Income)}/s`)
@@ -182,7 +239,7 @@ local function fillBig(gui: ScreenGui, entry: Entry): GuiObject?
 			(require(module) :: any).Play(gui, { ItemId = big.ItemId, Income = big.Income, Card = card })
 		end)
 	end
-	return card
+	return card, if styled and rarity then tintBack(back :: ImageLabel, rarity) else nil
 end
 
 local function stopBig()
@@ -306,7 +363,11 @@ local function showOne(entry: Entry, top: boolean)
 	restoreScroll(pendingScroll) -- a457 (L-379) : Message remis à sa place avant d'être rempli
 	pendingScroll = nil
 	local gui = screen()
-	local bigCard = if gui then fillBig(gui, entry) else nil
+	local bigCard: GuiObject? = nil
+	local restoreBack: (() -> ())? = nil
+	if gui then
+		bigCard, restoreBack = fillBig(gui, entry)
+	end
 	if gui and bigCard then
 		-- a543 (L-495) : BigAnnounce à la place de Banner, le temps de cette annonce ; tout est remis ensuite.
 		local banner = Find.path(gui, "Banner")
@@ -328,6 +389,9 @@ local function showOne(entry: Entry, top: boolean)
 		task.wait(math.max(Settings.Gap, 0))
 		stopBig()
 		bigCard.Visible = false
+		if restoreBack then
+			restoreBack()
+		end
 		if banner and banner:IsA("GuiObject") and bannerShown ~= nil then
 			banner.Visible = bannerShown
 		end

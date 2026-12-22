@@ -455,7 +455,11 @@ end
 
 function ShelfBoxController.Start()
 	Workspace.DescendantAdded:Connect(trackOutline)
-	for _, descendant in Workspace:GetDescendants() do
+	-- Lot perf-client (22/12, ClientScanQuery) : recherche par le moteur ; PerfLite absent : toute la map, comme avant.
+	local okScan, scanned = pcall(function(): any
+		return (require((ReplicatedStorage.Shared :: any):FindFirstChild("PerfLite")) :: any).Scan("Highlight")
+	end)
+	for _, descendant in (if okScan and type(scanned) == "table" then scanned else Workspace:GetDescendants()) :: { Instance } do
 		trackOutline(descendant)
 	end
 	-- Avec StreamingEnabled, les colis arrivent et repartent avec la zone autour du joueur.

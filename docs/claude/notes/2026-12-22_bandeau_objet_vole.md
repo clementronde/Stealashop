@@ -29,7 +29,7 @@ Validé par Clément le 22/12 (« validé, pose-le »). Images de référence : 
 |---|---|
 | 0 | flash actuel |
 | 0,10 à 0,35 | le bandeau arrive de 90 px au-dessus (0,23 de la hauteur d'écran), échelle 0,8 vers 1, Back Out |
-| 0,30 à 0,52 | `ItemIcon` : échelle 1, 1,16, 1 |
+| 0,30 à 0,52 | `ItemIcon` : échelle 1, 1,16, 1 (Back Out à la montée, retour sans rebond) |
 | jusqu'à 1,80 | il reste |
 | 1,80 à 2,00 | il remonte de la même hauteur, Quad In, puis l'écran s'éteint |
 

@@ -275,6 +275,15 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 proposé
 	},
 	{
+		-- L-1004 (Cantin 22/12, Features.LoadingBreak, Services/ArrivalService) : le joueur a vu son avatar casser l'écran de
+		-- chargement ; il ne la reverra plus. Aucun argument ; mentir ne change que sa propre arrivée.
+		Name = "LoadingBreakSeen",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1, -- V0 proposé
+	},
+	{
 		-- Tuto v4, tranche 2 (Cantin 14/12, document de l'autre IA, section 15 : mesure ShopOpened) : le client annonce
 		-- l'ouverture de la boutique d'armes (écran UI_WeaponShop) à l'étape 7. Aucun argument ; TutorialService ne le croit
 		-- que pendant le tuto v4, à l'étape 7, près d'un comptoir WeaponShop, et n'en fait qu'une mesure (TutorialTelemetry).
@@ -811,6 +820,58 @@ local List: { RemoteDef } = {
 		Reliable = true,
 		Args = { id("key"), { Name = "userId", Kind = "int", Min = 1 } },
 		RatePerSecond = 1, -- V0 (comme PromptExtraStands)
+	},
+	{
+		-- L-1002 (Features.Revenge), absent du tableau 9.4 : à la victime, au moment du dépôt : un joueur lui a volé un objet
+		-- dont elle peut acheter une copie (RevengeService, écran UI_Revenge). theftId = le seul argument de RevengeBuy ; le reste
+		-- est pour l'affichage (income = $/s, entier, mutation et poids compris ; price = Robux ; effect = Id d'effet de
+		-- Config/Mutations). Pas envoyé : aucune offre.
+		Name = "RevengeOffer",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			id("theftId"),
+			{ Name = "thiefUserId", Kind = "int" },
+			{ Name = "thiefName", Kind = "string", Max = 64 },
+			id("itemId"),
+			{ Name = "income", Kind = "int", Min = 0 },
+			{ Name = "price", Kind = "int", Min = 1 },
+			{ Name = "weight", Kind = "number", Min = 0, Optional = true },
+			{ Name = "effect", Kind = "string", Max = 64, Optional = true },
+		},
+	},
+	{
+		-- L-1002, absent du tableau 9.4 : clic sur « GET IT BACK ». Le client n'envoie que l'identifiant du vol ; RevengeService
+		-- vérifie tout (vol de ce joueur sur ce serveur, délai, limite du jour, une fenêtre à la fois), sauvegarde la fiche, puis
+		-- ouvre la fenêtre d'achat. Réponse : RevengeState.
+		Name = "RevengeBuy",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { id("theftId") },
+		RatePerSecond = 1, -- V0 (comme PromptExtraStands)
+	},
+	{
+		-- L-1002, absent du tableau 9.4 : suite d'une offre, à la victime. state : « Opened » (fenêtre d'achat ouverte),
+		-- « Cancelled » (fermée sans achat : l'offre peut être redemandée), « Busy » ou « Retry » (pas ouverte maintenant, de même),
+		-- « Limit » ou « Expired » (offre finie), « Display » ou « Inventory » (copie livrée, et où ; peut arriver à un joueur
+		-- revenu sur un autre serveur, sans RevengeOffer avant).
+		Name = "RevengeState",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = { id("theftId"), { Name = "state", Kind = "string", Max = 16 } },
+	},
+	{
+		-- L-1002 (Features.StealWin), absent du tableau 9.4 : au voleur d'un vrai joueur, au dépôt, juste avant ItemSecured du
+		-- même objet : qui il a volé (écran UI_StealWin). Vol au bot ou à un magasin : pas envoyé.
+		Name = "StealWin",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "victimUserId", Kind = "int" },
+			{ Name = "victimName", Kind = "string", Max = 64 },
+			id("itemId"),
+			{ Name = "income", Kind = "int", Min = 0 },
+		},
 	},
 	{
 		-- Vague 46 (Cantin, 2026-11-14, agent a154), absent du tableau 9.4 : l'objet sorti d'un colis que portait le
@@ -1602,7 +1663,7 @@ do
 			for _, def in List do
 				for _, arg in def.Args do
 					if (arg.Name == "scaleZone" or (def.Name == "Disguise" and arg.Name == "zone")) and arg.Max == 6 then
-						arg.Max = 7
+						arg.Max = #odds
 					end
 				end
 			end

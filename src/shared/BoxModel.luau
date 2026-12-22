@@ -54,7 +54,7 @@ local ZONE_COUNT: number = (function(): number
 	if module ~= nil then
 		local ok, result = pcall(require, module :: any)
 		if ok and type(result) == "table" and type((result :: any).ZoneOdds) == "table" and (result :: any).ZoneOdds[7] ~= nil then
-			return 7
+			return #(result :: any).ZoneOdds
 		end
 	end
 	return 6

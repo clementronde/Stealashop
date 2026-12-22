@@ -10,7 +10,7 @@
 -- Config). Une fois un Id écrit ici, ne jamais supprimer ni recréer le produit sur le Creator Hub
 -- (liaison 3.5, règle 9).
 -- Ready : l'effet est codé. false = ni affichée ni vendue, même avec un Id : VIP (L-804 : codé, Ready = Features.VIPPass), Gants hydrauliques,
--- Vengeance, Rideau instantané et Chance ×3 attendent des modèles, des règles ou la MAJ 2 (liste dans
+-- Vengeance (L-1002 : vendue par Monetization.Revenge), Rideau instantané et Chance ×3 attendent des modèles, des règles ou la MAJ 2 (liste dans
 -- l'en-tête de MonetizationService ; a485 : le Bouclier 30 min est retiré, L-351). Un reçu d'une offre pas codée n'est jamais
 -- accepté (NotProcessedYet) : on ne garde pas des Robux pour rien.
 -- Prix : ceux du doc (4.1, 4.2), en Robux ; l'écran affiche celui de Roblox quand l'Id existe.
@@ -284,6 +284,17 @@ export type OfflineDoubleOffer = {
 	Price: number, -- Robux (prix du code = prix de Roblox)
 }
 
+-- L-1002 (Cantin, 22/12 ; Features.Revenge, RevengeService) : un palier de prix de la copie d'un objet volé par un joueur, un
+-- produit développeur par palier (un produit a un prix fixe).
+export type RevengeOffer = {
+	Index: number, -- numéro du palier (gardé dans la fiche du vol) et de sa clé « Revenge<n> » dans Config/ProductIds
+	Key: string,
+	Id: number, -- produit développeur (PROD ici, DEV : Config/ProductIds) ; 0 = pas créé : aucune offre
+	Price: number, -- Robux (prix du code = prix de Roblox)
+	Rarities: { string }, -- Ids de Config/Rarities couverts
+	Product: Product, -- Sale.product de MonetizationService
+}
+
 -- Cantin 18/12 (Features.RobuxGift, GiftService) : une offre de la boutique Robux qu'un joueur peut offrir à un autre joueur
 -- du serveur (bouton GiftButton de sa carte). Roblox ne vend ni gamepass ni produit « pour un autre » : chaque offre offrable
 -- a son produit développeur « cadeau », au même prix, dont le reçu donne l'effet au destinataire (Gifts plus bas).
@@ -505,7 +516,10 @@ local Products: { Product } = {
 		},
 	},
 	-- Pas codés (Ready = false) : voir l'en-tête de MonetizationService.
-	{ Key = "Revenge", Id = 0, Tab = "Boosts", Order = 4, Price = 25, Ready = false, DisplayName = "Revenge", Effect = "Teleport behind your thief", Icon = "UI_Icon_DP_Revenge" },
+	-- L-1002 (Cantin, 22/12) : remplace « Teleport behind your thief ». Jamais créé ni montré (Ready = false) : la copie se vend
+	-- par Monetization.Revenge (un produit par prix). Entrée gardée parce que les bancs des reçus (a38, a39 et suivants) y posent
+	-- un Id de banc pour prouver qu'un produit pas prêt n'est pas livré.
+	{ Key = "Revenge", Id = 0, Tab = "Boosts", Order = 4, Price = 19, Ready = false, DisplayName = "Stolen Item Copy", Effect = "Get an exact copy of a stolen item", Icon = "UI_Icon_DP_Revenge" },
 	{ Key = "InstantShutter", Id = 0, Tab = "Boosts", Order = 5, Price = 29, Ready = false, DisplayName = "Instant Shutter", Effect = "Close your shop right now", Icon = "UI_Icon_DP_InstantShutter" },
 	-- a486 (Cantin, 25/11 ; note d'a479 : dose personnelle ×3 pendant 30 min ; prix inchangé, à valider par Clément, L-401) :
 	-- 30 min au lieu de 15. Facteur et durée : Config/ShelfOpen.LuckV2 (PersonalFactor, PersonalMinutes), lus par le modèle
@@ -732,6 +746,34 @@ do
 			add(product.Key, "Product", product.Price, product.DisplayName)
 		end
 	end
+end
+
+-- L-1002 (Cantin, 22/12) : paliers de la copie d'un objet volé : 19 R$ de Commun à Rare, 49 R$ Épique et Légendaire, 99 R$
+-- Mythique et au-dessus. L'ordre ne change jamais : le numéro est gardé dans les profils. Produits pas créés : Ids à 0.
+-- READY passe à true avec la création des produits ; à false, rien n'est proposé et un reçu attend (NotProcessedYet).
+local REVENGE_READY = false
+local RevengeOffers: { RevengeOffer } = {}
+for index, tier in
+	{
+		{ Id = 0, Price = 19, Rarities = { "Common", "Uncommon", "Rare" } },
+		{ Id = 0, Price = 49, Rarities = { "Epic", "Legendary" } },
+		{ Id = 0, Price = 99, Rarities = { "Mythic", "Secret", "Divine" } },
+	} :: { { Id: number, Price: number, Rarities: { string } } }
+do
+	local key = `Revenge{index}`
+	local id = ProductIds.Pick(key, tier.Id)
+	local product: any = {
+		Key = key,
+		Tab = "Offers",
+		Order = 0,
+		DisplayName = "Stolen Item Copy", -- V0 (anglais)
+		Effect = "",
+		Icon = "",
+		Price = tier.Price,
+		Id = id,
+		Ready = REVENGE_READY,
+	}
+	table.insert(RevengeOffers, { Index = index, Key = key, Id = id, Price = tier.Price, Rarities = tier.Rarities, Product = product })
 end
 
 local Monetization = {
@@ -1062,6 +1104,31 @@ local Monetization = {
 			Owned = "Already owned",
 			Empty = "No other player on this server",
 			Close = "Close",
+		},
+	},
+
+	-- L-1002 (Cantin, 22/12 ; Features.Revenge / RevengeDev) : la victime d'un vol entre joueurs achète une copie exacte de
+	-- l'objet, le voleur garde le sien (RevengeService). Remplace l'ancien « Teleport behind your thief ». Durées, tailles et
+	-- textes : V0.
+	Revenge = {
+		Ready = REVENGE_READY,
+		Offers = RevengeOffers,
+		OfferSeconds = 600, -- s après le vol : au-delà, la copie ne se demande plus
+		MaxThefts = 10, -- fiches de vol jamais demandées, gardées par profil (les plus anciennes partent)
+		-- V0 (22/12) : fenêtres d'achat ouvertes au plus pour un même vol, donc copies au plus (un client modifié peut dire une
+		-- fenêtre fermée et la payer ; chaque fenêtre permise et payée est livrée).
+		MaxWindows = 3,
+		SaveWait = 15, -- s : attente au plus de la sauvegarde de la fiche avant d'ouvrir la fenêtre d'achat
+		-- s après l'arrivée du joueur : une demande d'une séance précédente restée sans reçu ne bloque plus une nouvelle demande
+		-- (Roblox rappelle un reçu en attente à l'arrivée).
+		StaleSeconds = 120,
+		Messages = { -- en anglais (L-036)
+			Display = "You got a copy of your %s! It's on display in your shop.",
+			Inventory = "You got a copy of your %s! It's in your inventory.",
+			Limit = "You already bought a copy today after a steal with this player. Come back tomorrow!",
+			Busy = "A purchase is already in progress.",
+			Expired = "This offer is no longer available.",
+			Retry = "Couldn't open the purchase. Please try again.",
 		},
 	},
 
@@ -1638,6 +1705,28 @@ function Monetization.GiftCoveredBy(key: string, owns: (key: string) -> boolean)
 			if best ~= nil then
 				return best
 			end
+		end
+	end
+	return nil
+end
+
+-- L-1002 : copie d'un objet volé allumée ? Features.Revenge (partout) ou RevengeDev (jeu DEV, TEST, LAB), valeur fixée au
+-- démarrage du serveur.
+-- Ne décide que de l'offre et de la fenêtre d'achat : un reçu payé est livré interrupteur coupé compris.
+function Monetization.RevengeOn(): boolean
+	local features = Features :: any
+	return features.Revenge == true or (features.RevengeDev == true and ProductIds.IsDev == true)
+end
+
+-- L-1002 : le palier vendu maintenant pour cette rareté, ou nil (rien de proposé) : boutique Robux et interrupteur allumés,
+-- achats permis (jeu TEST, DEV publié coupé), Ready, produit créé (Id ≠ 0), rareté connue.
+function Monetization.RevengeOfferFor(rarity: string): RevengeOffer?
+	if (Features :: any).RobuxShop ~= true or not Monetization.RevengeOn() or not REVENGE_READY or (Monetization.PurchasesBlocked()) then
+		return nil
+	end
+	for _, offer in RevengeOffers do
+		if table.find(offer.Rarities, rarity) ~= nil then
+			return if offer.Id ~= 0 then offer else nil
 		end
 	end
 	return nil

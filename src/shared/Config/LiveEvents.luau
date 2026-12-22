@@ -138,8 +138,6 @@ local Formats: { Format } = {
 	{ Id = "LuckRush", DisplayName = "LUCK ×3", Effect = if LUCK_P3_TEXTS then "×3 luck on every shelf box · adds up with your Luck" else "×3 luck on every shelf box", Duration = 15 * 60, Effects = { ShelfLuck = 3 } },
 	-- Nuit des soldes (Partie 2, section 5) : vitrines PNJ à −50 % de PV.
 	{ Id = "SaleNight", DisplayName = "SALE NIGHT", Effect = "Store windows at half health", Duration = 10 * 60, Effects = { WindowHealth = 0.5 } },
-	-- Pluie de potions : 5 fois plus fréquentes.
-	{ Id = "PotionRain", DisplayName = "POTION RAIN", Effect = "Potions spawn 5× more often", Duration = 10 * 60, Effects = { PotionDelay = 0.2 } },
 	-- Pluie d'objets (vague 58, a188 ; L-170 Q7, Clément : à la place de la pluie de colis) : aucun facteur, des objets
 	-- tombent dans la rue du couloir. ItemRainService lit l'attribut LiveEvent ; valeurs : Config/ItemRain. Lancée
 	-- par un admin (StartEvent), jamais au planning.
@@ -147,6 +145,20 @@ local Formats: { Format } = {
 	-- Week-end ×2 entraînement : samedi et dimanche. L-644 : « SPEED WEEKEND » avec les paliers Speed (SPEED_NAMES plus haut).
 	{ Id = "TrainingWeekend", DisplayName = if SPEED_NAMES then "SPEED WEEKEND" else "TRAINING WEEKEND", Effect = "×2 treadmill gains", Duration = 48 * 3600, Effects = { TrainingGain = 2 } },
 }
+
+-- Pluie de potions : 5 fois plus fréquentes. Lot menage-2212 (22/12) : le format n'existe que si les potions sont en jeu sur ce
+-- serveur (Config/Potions.On, Features.Potions, lu au chargement) : coupées, ni proposé au panel admin, ni lancé ; rallumées, il
+-- revient à sa place, après SALE NIGHT. Config/Potions absent (bancs à liste de modules fixe) : là, comme avant.
+local POTIONS_ON: boolean = (function(): boolean
+	local ok, potions = pcall(function(): any
+		local module: any = script.Parent:FindFirstChild("Potions")
+		return (require :: any)(module)
+	end)
+	return not (ok and type(potions) == "table" and potions.On == false)
+end)()
+if POTIONS_ON then
+	table.insert(Formats, 4, { Id = "PotionRain", DisplayName = "POTION RAIN", Effect = "Potions spawn 5× more often", Duration = 10 * 60, Effects = { PotionDelay = 0.2 } } :: Format)
+end
 
 -- Roi de la colline (Cantin 21/12 ; HillService, Config/Hill) : le format n'existe qu'avec Features.HillEvent (ou HillEventDev
 -- dans le jeu DEV), lu au chargement. Shared/LiveFeatures absent (bancs à liste de modules fixe) : coupé.
@@ -317,11 +329,13 @@ local Pills: { [string]: { Factor: string?, Short: string, Color: string, Icon: 
 	AdminAbuse = { Factor = "×2", Short = "CASH", Color = "#5CFF4A", Icon = "rbxassetid://70607106051026" },
 	LuckRush = { Factor = "×3", Short = "LUCK", Color = "#5CFF4A", Icon = "rbxassetid://115034674544322" },
 	SaleNight = { Factor = "×2", Short = "WEAK GLASS", Color = "#6FD6FF", Glyph = "💥" },
-	PotionRain = { Factor = "×5", Short = "POTIONS", Color = "#C77DFF", Glyph = "🧪" },
 	ItemRain = { Short = "ITEM RAIN", Color = "#FFD23F", Glyph = "🎁" },
 	TrainingWeekend = { Factor = "×2", Short = "SPEED", Color = "#FFD23F", Glyph = "⚡" },
 	ServerLuck = { Short = "LUCK", Color = "#5CFF4A", Icon = "rbxassetid://115034674544322" },
 }
+if POTIONS_ON then
+	Pills.PotionRain = { Factor = "×5", Short = "POTIONS", Color = "#C77DFF", Glyph = "🧪" }
+end
 if HILL_EVENT then
 	Pills.HillKing = { Short = "KING OF THE HILL", Color = "#FFD23F", Glyph = "👑" }
 end

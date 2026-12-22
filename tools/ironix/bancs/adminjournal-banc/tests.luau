@@ -111,6 +111,10 @@ game.JobId = "job-banc"
 local SAFETY = requireShared("Shared.Config.Admin").ProdSafety
 local DAY = realOs.date("!%Y-%m-%d", realOs.time())
 
+-- 22/12 : droit à l'effacement (audit du 15/12, Features.RtbfKeysFix, 4507bd6f, partout depuis le 17/12) : la ligne d'un admin va
+-- dans SA clé « User_<UserId> », la tentative d'un non-admin reste dans la clé du jour, anonyme. Les vidages (ON8, FULL, K4 ON7)
+-- se jouent dans les deux états : RTBF = false garde les attentes du 13/12. Détail des clés : rtbf-banc.
+local RTBF = false
 -- Interrupteurs : valeurs du fichier remplacées (Dev coupés : la variante Dev ne compte pas ici).
 local function configure(throttle: boolean, featureLog: boolean, exact: boolean, dropFromAllowed: string?)
 	local text = SOURCES["shared/Config/Features.luau"]
@@ -121,6 +125,10 @@ local function configure(throttle: boolean, featureLog: boolean, exact: boolean,
 	text = string.gsub(text, "AdminFeatureLogDev = %a+", "AdminFeatureLogDev = false")
 	text = string.gsub(text, "\tAdminAllowedExact = %a+", "\tAdminAllowedExact = " .. tostring(exact))
 	text = string.gsub(text, "AdminAllowedExactDev = %a+", "AdminAllowedExactDev = false")
+	local hits
+	text, hits = string.gsub(text, "\tRtbfKeysFix = %a+", "\tRtbfKeysFix = " .. tostring(RTBF))
+	assert(hits == 1, "RtbfKeysFix introuvable")
+	text = string.gsub(text, "RtbfKeysFixDev = %a+", "RtbfKeysFixDev = false")
 	SOURCES["shared/Config/Features.luau"] = text
 	local admin = SOURCES["shared/Config/Admin.luau"]
 	if dropFromAllowed ~= nil then
@@ -206,6 +214,22 @@ do
 	check("X1 ON8 vidage : 4 lignes écrites, celle de l'admin en premier", #stored.Entries == 4 and stored.Entries[1].by == "Owner", #stored.Entries)
 end
 
+-- X1 ON8, droit à l'effacement allumé : 1 ligne d'admin dans sa clé, les tentatives anonymes dans celle du jour.
+do
+	RTBF = true
+	local service = boot(true, false, false)
+	fire(owner, "GiveCash", nil, 1)
+	fire(member(1), "GiveCash", nil, 1)
+	fire(member(2), "GiveCash", nil, 1)
+	service.FlushLog()
+	local mine = DS[SAFETY.LogStore]["User_" .. owner.UserId]
+	local day = DS[SAFETY.LogStore][DAY]
+	check("X1 ON8b RTBF : la ligne de l'admin dans sa clé, seule", mine ~= nil and #mine.Entries == 1 and mine.Entries[1].by == "Owner" and mine.Entries[1].na == nil, mine and #mine.Entries)
+	check("X1 ON8c RTBF : 2 tentatives dans la clé du jour, sans nom ni UserId", day ~= nil and #day.Entries == 2
+		and countBy(day.Entries, function(e) return e.na == true and e.by == nil and e.uid == nil end) == 2, day and #day.Entries)
+	RTBF = false
+end
+
 -- X1, clé du jour pleine : les tentatives de non-admins partent avant les lignes des admins ----------------------------------
 do
 	local service = boot(true, false, false)
@@ -224,6 +248,30 @@ do
 	check("X1 FULL1 clé du jour toujours bornée à 1000", #entries == 1000, #entries)
 	check("X1 FULL2 les 600 lignes d'admins d'un autre serveur et celle d'Owner sont gardées", countBy(entries, function(e) return e.na ~= true end) == 601)
 	check("X1 FULL3 les lignes retirées sont des tentatives de non-admins", countBy(entries, function(e) return e.na == true end) == 399)
+end
+
+-- La même clé du jour pleine, droit à l'effacement allumé : 1000 + 1 tentative, une tentative retirée (400 restent), les 600
+-- lignes d'admins gardées ; la ligne d'Owner est dans sa clé.
+do
+	RTBF = true
+	local service = boot(true, false, false)
+	local seeded = {}
+	for i = 1, 600 do
+		seeded[i] = { cmd = "GiveItem", by = "OtherAdmin", ok = true, n = i }
+	end
+	for i = 601, 1000 do
+		seeded[i] = { cmd = "GiveCash", by = "Stranger", ok = false, na = true, n = i }
+	end
+	DS[SAFETY.LogStore] = { [DAY] = { Entries = seeded, Lost = 0, Trimmed = 0 } }
+	fire(owner, "GiveCash", nil, 1)
+	fire(member(3), "GiveCash", nil, 1)
+	service.FlushLog()
+	local value = DS[SAFETY.LogStore][DAY]
+	local mine = DS[SAFETY.LogStore]["User_" .. owner.UserId]
+	check("X1 FULL4 RTBF : clé du jour à 1000, une retirée comptée", #value.Entries == 1000 and value.Trimmed == 1, #value.Entries)
+	check("X1 FULL5 RTBF : 600 lignes d'admins gardées, 400 tentatives", countBy(value.Entries, function(e) return e.na ~= true end) == 600)
+	check("X1 FULL6 RTBF : la ligne d'Owner dans sa clé", mine ~= nil and #mine.Entries == 1 and mine.Entries[1].by == "Owner")
+	RTBF = false
 end
 
 -- X1, file en mémoire pleine -------------------------------------------------------------------------------------------------
@@ -271,6 +319,14 @@ do
 	service.FlushLog()
 	local stored = DS[SAFETY.LogStore] and DS[SAFETY.LogStore][DAY]
 	check("K4 ON7 vidage : les lignes « Feature » sont dans AdminLog_v1", stored ~= nil and countBy(stored.Entries, function(e) return e.cmd == "Feature" end) == 3)
+	RTBF = true
+	service = boot(false, true, false)
+	live = requireModule(Services.LiveFeaturesService)
+	live.Handle(owner, "/feature ShopGlassThrow off")
+	service.FlushLog()
+	local mine = DS[SAFETY.LogStore] and DS[SAFETY.LogStore]["User_" .. owner.UserId]
+	check("K4 ON8 RTBF : la ligne « Feature » dans la clé de l'admin", mine ~= nil and #mine.Entries == 1 and mine.Entries[1].cmd == "Feature" and mine.Entries[1].args == "ShopGlassThrow=false")
+	RTBF = false
 end
 
 -- X3 : la liste blanche suffit, plus d'exception par section ---------------------------------------------------------------------------

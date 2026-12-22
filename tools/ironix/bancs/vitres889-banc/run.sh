@@ -8,7 +8,8 @@
 #   reflets (L-869, Features.WindowGlintsHide) : Decal FX_WindowGlints caché avec la vitre creusée (ShatterController) et
 #           à la casse (WindowService), valeur d'avant rendue. Vrais WindowService, WindowController, ShatterController
 #           sur le faux Roblox et le monde du banc a16 (copie a44, dans le dépôt), comme le banc refusedhit.
-# Chaque partie : passe allumée (on) et passe coupée (off : fichiers tels quels, hors DEV, comme avant).
+# Chaque partie : passe allumée (on : fichiers tels quels, hors DEV ; allumé partout le 17/12, f0cd3ef2) et passe coupée (off : X
+# et XDev à false, comme avant).
 # Attentes en littéraux (ligne de liaison L-889 / UI-022 v4). Arbre d'avant L-889 : rouge (interrupteurs absents).
 #   bash run.sh [racine du dépôt]     VERBOSE=1 : sortie complète
 set -u
@@ -68,9 +69,11 @@ for MODE in on off; do
 		cat <<'EOF'
 do
 	local src = SOURCES["shared/Config/Features.luau"]
-	assert(src and string.find(src, "\tWindowGlintsHide = false,\n", 1, true), "Features sans WindowGlintsHide (avant L-869)")
-	if REFLETS_MODE == "on" then
-		SOURCES["shared/Config/Features.luau"] = string.gsub(src, "\tWindowGlintsHide = false,\n", "\tWindowGlintsHide = true,\n")
+	assert(src and string.find(src, "\tWindowGlintsHide = true,\n", 1, true), "Features : WindowGlintsHide pas allumé en PROD")
+	if REFLETS_MODE ~= "on" then
+		local out, count = string.gsub(src, "\tWindowGlintsHide(D?e?v?) = true,\n", "\tWindowGlintsHide%1 = false,\n")
+		assert(count == 2, "WindowGlintsHide et WindowGlintsHideDev à couper")
+		SOURCES["shared/Config/Features.luau"] = out
 	end
 end
 EOF

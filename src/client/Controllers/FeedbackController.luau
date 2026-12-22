@@ -18,6 +18,10 @@
 --     (écran F2R) : le choix montre Pressed, l'autre Relief, et l'anneau SelectRing n'y est plus créé (celui déjà créé est
 --     éteint). Coupé, ou boutons sans Relief / Pressed (repli gris) : l'anneau, comme avant.
 --
+-- Features.ScreenFixes2212 : sans réponse du serveur (appel jeté par le débit de Net), SEND se rend après REPLY_WAIT s ; la
+-- fermeture 1,5 s après l'envoi ne ferme plus une fenêtre rouverte entre-temps ; fermé pendant qu'un masque du HUD le cache,
+-- l'écran ne revient pas (HudMask.IsShown et SetShown au lieu d'Enabled).
+--
 -- API (client) : FeedbackController.Open(), FeedbackController.Close(), FeedbackController.IsOpen() -> boolean
 
 local CollectionService = game:GetService("CollectionService")
@@ -49,6 +53,7 @@ end)()
 
 local PROMPT_NAME = "FeedbackPrompt"
 local CLOSE_DELAY = 1.5 -- s entre « merci » et la fermeture
+local REPLY_WAIT = 6 -- V0 (22/12) : s sans réponse du serveur avant de rendre SEND
 
 local localPlayer = Players.LocalPlayer
 
@@ -61,6 +66,8 @@ local sendButton: GuiButton? = nil
 local countLabel: TextLabel? = nil
 local statusLabel: TextLabel? = nil
 local waiting = false -- un envoi est parti, la réponse n'est pas revenue
+local sendToken = 0 -- ScreenFixes2212 : envoi en cours
+local openToken = 0 -- ScreenFixes2212 : ouverture en cours
 -- L-858 (Features.FeedbackKind) : catégorie choisie (clé de Feedback.Kinds), boutons BugButton / IdeaButton de l'écran.
 local kindOn = false
 local kind: string? = nil
@@ -216,13 +223,41 @@ local function setStatus(text: string)
 	end
 end
 
+-- Features.ScreenFixes2212 : Controllers/UI/HudMask, par qui l'écran se lit et s'écrit ; nil coupé ou sans lui (Enabled, comme avant).
+local function maskApi(): any
+	local ok, api = pcall(function(): any
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("HudMask") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return nil
+		end
+		return (require :: any)(module)
+	end)
+	return if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
+end
+
+local function isShown(gui: ScreenGui): boolean
+	local api = maskApi()
+	return if api then api.IsShown(gui) else gui.Enabled
+end
+
+local function setShown(screen: ScreenGui, on: boolean)
+	local api = maskApi()
+	if api then
+		api.SetShown(screen, on)
+	else
+		screen.Enabled = on
+	end
+end
+
 function FeedbackController.IsOpen(): boolean
-	return gui ~= nil and gui.Enabled
+	return gui ~= nil and isShown(gui)
 end
 
 function FeedbackController.Close()
+	openToken += 1
 	if gui then
-		gui.Enabled = false
+		setShown(gui, false)
 	end
 end
 
@@ -232,7 +267,8 @@ function FeedbackController.Open()
 	end
 	setStatus("")
 	refreshKind()
-	gui.Enabled = true
+	openToken += 1
+	setShown(gui, true)
 	refreshCount()
 end
 
@@ -261,6 +297,19 @@ local function send()
 	end
 	setStatus("Sending...")
 	net.Client.SendFeedback:Fire(wire)
+	if maskApi() then
+		sendToken += 1
+		local mine = sendToken
+		task.delay(REPLY_WAIT, function()
+			if waiting and sendToken == mine then
+				waiting = false
+				if sendButton then
+					sendButton.Active = true
+				end
+				setStatus(Feedback.Messages.Cooldown)
+			end
+		end)
+	end
 end
 
 local function bindScreen(screen: ScreenGui)
@@ -396,7 +445,7 @@ function FeedbackController.Start()
 			if child.Name ~= Feedback.ScreenName or not child:IsA("ScreenGui") or child == gui or child == fallback then
 				return
 			end
-			local wasOpen = gui ~= nil and gui.Enabled
+			local wasOpen = gui ~= nil and isShown(gui)
 			local typed = if box then box.Text else ""
 			local old = fallback
 			fallback = nil
@@ -405,7 +454,7 @@ function FeedbackController.Start()
 				box.Text = typed
 			end
 			if wasOpen then
-				(child :: ScreenGui).Enabled = true
+				setShown(child :: ScreenGui, true)
 				refreshKind()
 			end
 			if old then
@@ -428,7 +477,16 @@ function FeedbackController.Start()
 				kind = nil
 				refreshKind()
 			end
-			task.delay(CLOSE_DELAY, FeedbackController.Close)
+			if maskApi() then
+				local mine = openToken
+				task.delay(CLOSE_DELAY, function()
+					if openToken == mine then
+						FeedbackController.Close()
+					end
+				end)
+			else
+				task.delay(CLOSE_DELAY, FeedbackController.Close)
+			end
 		end
 	end)
 	CollectionService:GetInstanceAddedSignal(Feedback.Tag):Connect(attach)

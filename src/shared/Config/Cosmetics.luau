@@ -186,10 +186,15 @@ end
 -- les 21 trails, un 22e trail : × 40, 20 Qa (prix de la table 2, écrit ici). Id, nom, texture et couleur : V0 du code, le
 -- modèle FX_Trail_Sakura et l'icône ICON_Trail_Sakura sont demandés à Clément. Éteinte : les 21 trails, exactement.
 local ZONE7: boolean = TRAILS_21 and ECO ~= nil and type(optional("Rarities").ZoneOdds) == "table" and optional("Rarities").ZoneOdds[7] ~= nil
-local ZONE7_TRAIL_ID = "Sakura"
+local ZONE_TRAIL_IDS: { [string]: boolean } = {}
 if ZONE7 then
-	local sakura: Cosmetic = { Id = ZONE7_TRAIL_ID, Kind = "Trail", Order = 22, DisplayName = "Sakura", Multiplier = 40, Price = 20_000_000_000_000_000, TargetZones = { 7, 7 }, Texture = "FX_Trail_Sakura", Color = Color3.fromRGB(255, 160, 205) }
-	table.insert(Trails, sakura)
+	local zoneTrails: { Cosmetic } = { -- [zone − 6] : un trail de plus par zone ouverte
+		{ Id = "Sakura", Kind = "Trail", Order = 22, DisplayName = "Sakura", Multiplier = 40, Price = 20_000_000_000_000_000, TargetZones = { 7, 7 }, Texture = "FX_Trail_Sakura", Color = Color3.fromRGB(255, 160, 205) },
+	}
+	for index = 1, #optional("Rarities").ZoneOdds - 6 do
+		table.insert(Trails, zoneTrails[index])
+		ZONE_TRAIL_IDS[zoneTrails[index].Id] = true
+	end
 end
 local NEW_TRAIL: { [string]: boolean } = {}
 for _, trail in NewTrails do
@@ -210,7 +215,7 @@ for _, list in { Auras, Trails, retired } do
 		assert(ById[cosmetic.Id] == nil, `Config.Cosmetics : Id en double {cosmetic.Id}`)
 		-- a486 : prix pris dans la table active de l'économie (Config/Economy ; une ancienne aura y a le prix de son
 		-- équivalente). Les multiplicateurs ne dépendent pas de la table.
-		if ECO ~= nil and cosmetic.Id ~= ZONE7_TRAIL_ID then
+		if ECO ~= nil and not ZONE_TRAIL_IDS[cosmetic.Id] then
 			-- L-661 : les 16 trails ajoutés ont leurs prix à part (Config/Economy, Trails21Prices), lus seulement allumé.
 			local price = if NEW_TRAIL[cosmetic.Id] then (ECO.Trails21Prices or {})[cosmetic.Id] else ECO.CosmeticPrices[cosmetic.Id]
 			assert(type(price) == "number", `Config/Cosmetics : prix de {cosmetic.Id} absent de Config/Economy`)
