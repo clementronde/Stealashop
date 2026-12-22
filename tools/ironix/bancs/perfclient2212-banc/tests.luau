@@ -336,6 +336,60 @@ do
 	print(`mesure caisse : chances recalculées en 95 s {cb.lucks} -> {ca.lucks} ; hub, instances lues au démarrage {cb.start} -> {ca.start}`)
 end
 
+---------------------------------------------------------------- 3 bis. HubController : invitation de la zone du noob (B1)
+local function inviteRun(features)
+	clearTags()
+	local beats, opened = {}, 0
+	local world = new("Workspace", "Workspace")
+	local zone = new("Part", "Zone", new("Model", "ENV_Hub_InviteNoob", world), { CFrame = cf(0, 0, 0), Size = vec(7, 1, 10) })
+	addTag(zone, HUBCFG.InviteZoneTag)
+	local player = new("Player", "Moi")
+	local character = new("Model", "Moi", world)
+	new("Humanoid", "Humanoid", character, { Health = 100 })
+	local root = new("Part", "HumanoidRootPart", character, { Position = vec(50, 3, 0) })
+	player.Character = character
+	local zoneShared = { WaitForChild = function() return { WaitForChild = function() return HUBCFG end, FindFirstChild = function() return nil end } end }
+	local shared = folderOf({
+		PerfLite = perfLite(features), HubZone = load(HUBZONE, "HubZone", { script = { Parent = zoneShared }, require = function(m) return m end }),
+		Contract = { folder = { Find = {} } }, Config = { folder = { Hub = HUBCFG } },
+	})
+	local invite = moduleOf("InviteController", { Prompt = function() opened += 1 end })
+	local services = {
+		CollectionService = CollectionService, Workspace = world, Players = { LocalPlayer = player }, ReplicatedStorage = { WaitForChild = function() return shared end },
+		RunService = { IsStudio = function() return false end, Heartbeat = { Connect = function(_, fn) table.insert(beats, fn) end } },
+	}
+	load(HUB, "HubController", {
+		game = { GetService = function(_, n) return services[n] end }, require = requireFake, workspace = world, warn = function() end,
+		script = { Parent = { WaitForChild = function(_, n) assert(n == "InviteController", n) return invite end } }, CFrame = CFrameFake, Vector3 = Vector3Fake,
+	}).Start()
+	local function stand(x) -- 1 s à cet endroit
+		root.Position = vec(x, 3, 0)
+		for _ = 1, 50 do for _, fn in beats do fn(0.02) end end
+	end
+	local out = {}
+	local function cross(label) -- traverse la zone et ressort
+		stand(0) stand(50)
+		table.insert(out, `{label} {opened}`)
+	end
+	stand(50)
+	cross("libre")
+	player:SetAttribute("Carrying", "Rare") cross("porte")
+	player:SetAttribute("Carrying", nil) cross("rendu")
+	player:SetAttribute("TutorialStep", 3) cross("tuto")
+	player:SetAttribute("TutorialStep", 0) cross("tuto fini")
+	player:SetAttribute("Carrying", "Rare") stand(0) player:SetAttribute("Carrying", nil) stand(0)
+	table.insert(out, `lâché dedans {opened}`) -- rien ne s'ouvre tout seul
+	stand(50) cross("revenu")
+	return table.concat(out, ", ")
+end
+do
+	local before = "libre 1, porte 2, rendu 3, tuto 4, tuto fini 5, lâché dedans 6, revenu 7"
+	local guarded = "libre 1, porte 1, rendu 2, tuto 2, tuto fini 3, lâché dedans 3, revenu 4"
+	local on, off = inviteRun(FEATURES), inviteRun(OFF)
+	check(off == before, `invitation, coupé : à chaque entrée, comme avant ({off})`)
+	check(on == (if EXPECT_ON then guarded else before), `invitation : ({on})`)
+end
+
 ---------------------------------------------------------------- 4. QueryDescendants absent ou en erreur : parcours d'avant
 do
 	local query = M.QueryDescendants

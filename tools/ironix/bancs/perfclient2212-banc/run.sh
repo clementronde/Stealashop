@@ -2,7 +2,8 @@
 # Banc perfclient2212 (Cantin 22/12, lot perf-client) : moins de travail chez le joueur, mêmes images.
 #   vrais DisplayController, CosmeticController, HubController, ExclusiveShowcaseController, PerfLite, InventoryState, HubZone,
 #   Config/Hub, joués sur un faux Roblox (faux.luau) qui compte les appels ; même scénario, interrupteurs de la copie puis coupés.
-# Passes : on, off (ClientScanQuery et ClientRepeatLite à false dans la copie : mêmes compteurs qu'avant), puis un mutant par
+#   Aussi HubInviteGuard (audit B1) : la zone du noob n'ouvre rien un objet porté ou pendant le tuto.
+# Passes : on, off (les trois interrupteurs à false dans la copie : mêmes compteurs qu'avant), puis un mutant par
 # correctif (copie de src) qui doit rougir.
 #   bash run.sh [racine du dépôt]
 set -u
@@ -11,7 +12,7 @@ ROOT="${1:-$(cd "$H/../../../.." && pwd)}"; ROOT="${ROOT%/src}"
 LUAU="$HOME/.rokit/bin/luau.exe"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 total=0; failed=0
-SWITCHES="ClientScanQuery|ClientRepeatLite"
+SWITCHES="ClientScanQuery|ClientRepeatLite|HubInviteGuard"
 src() { printf 'local %s = [==========[\n' "$1"; tr -d '\r' < "$2"; printf '\n]==========]\n'; }
 passe() { # passe <copie> <on|off> [muet] -> "vérifications échecs"
 	local C="$1/client/Controllers" OUT="$TMP/passe.luau" out line
@@ -31,7 +32,7 @@ passe() { # passe <copie> <on|off> [muet] -> "vérifications échecs"
 	printf '%s\n' "$line" | sed -E 's/^([0-9]+) .*, ([0-9]+) .*/\1 \2/'
 }
 n=$(tr -d '\r' < "$ROOT/src/shared/Config/Features.luau" | grep -cE "^	($SWITCHES)(Dev)? = (true|false),$")
-total=$((total + 1)); [ "$n" = 4 ] || { echo "  ÉCHEC : $n ligne(s) d'interrupteur, 4 attendues"; failed=$((failed + 1)); }
+total=$((total + 1)); [ "$n" = 6 ] || { echo "  ÉCHEC : $n ligne(s) d'interrupteur, 6 attendues"; failed=$((failed + 1)); }
 for PASS in on off; do
 	COPY="$TMP/src-$PASS"; cp -r "$ROOT/src" "$COPY"
 	WANT=$([ "$PASS" = on ] && echo true || echo false)
@@ -57,5 +58,7 @@ mutant "trails oubliés au démarrage" CosmeticController 's/scan\("ParticleEmit
 mutant "chance périmée au retour" ExclusiveShowcaseController 's/luckAsleep = repeatLite\(\) and not readable\(\)/luckAsleep = luckAsleep or (repeatLite() and not readable())/; s/if luckAsleep and readable\(\) then/if false then/'
 mutant "caisse pas trouvée" ExclusiveShowcaseController 's/scan\("#" \.\. SHOWCASE\.Model\)/scan(SHOWCASE.Model)/'
 mutant "étiquette pas trouvée" HubController 's/scan\("#" \.\. Hub\.LabelBillboard\)/scan(Hub.LabelBillboard)/'
+mutant "invitation ouverte un objet porté" HubController 's/return localPlayer:GetAttribute\("Carrying"\) ~= nil or /return /'
+mutant "invitation ouverte pendant le tuto" HubController 's/ or \(type\(step\) == "number" and step > 0\)//'
 echo "banc perfclient2212 (téléphone, travail répété du client) : $total vérification(s), $failed échec(s)"
 exit $((failed > 0))

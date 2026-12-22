@@ -5189,6 +5189,10 @@ local Features = {
 	-- (CosmeticController).
 	ClientRepeatLite = true,
 	ClientRepeatLiteDev = true,
+	-- Audit des écrans B1 (22/12) : traverser la zone du noob (InviteZone) un objet porté ou pendant le tuto n'ouvre plus la
+	-- fenêtre d'invitation de Roblox (HubController.inviteBlocked, lu à chaque entrée). false = comme avant.
+	HubInviteGuard = true,
+	HubInviteGuardDev = true,
 }
 
 export type Features = typeof(Features)
