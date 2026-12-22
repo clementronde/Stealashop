@@ -2746,9 +2746,12 @@ local function refresh()
 	if v7 then
 		local shape = if result.Gui == "Tool" or result.Gui == "Item" then "v7bar" else "v7"
 		setTutorialMask(step > 0, if V7S.SafeBarSeen then "v7safe" else shape)
-		local rank = TutorialV4.V7Rank(step, hint, result.Key, V7S.Short)
-		if V7S.Passed and result.Text ~= wantedText then
-			checkUntil = clock + V4.CheckTime -- L-995 point 5
+		local rank = TutorialV4.V7Rank(step, hint, result.Key)
+		if V7S.Short then -- L-995 point 5 : une coche par consigne, pas par geste ni par étape
+			rank = TutorialV4.V7Rank(step, hint, result.Key, true)
+			if V7S.Passed and result.Text ~= wantedText then
+				checkUntil = clock + V4.CheckTime
+			end
 		end
 		if result.Text ~= wantedText and wantedText ~= "" and rank ~= nil and V7S.Rank ~= nil and rank > (V7S.Rank :: number) and clock >= V7S.HoldUntil then
 			V7S.HoldUntil = clock + V4.CheckTime

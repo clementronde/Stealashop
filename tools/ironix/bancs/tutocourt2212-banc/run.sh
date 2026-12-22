@@ -68,7 +68,7 @@ if [ "${MUTANTS:-}" = 1 ]; then
 	mutant vole-devient-vitrine $R 's/or ctx\.hint == "StealAgain" then/then/'
 	mutant ancien-texte $R 's/OpenBox = "StealItem", //'
 	mutant coche-au-premier-coup $C 's/if V7S\.Passed and result\.Text ~= wantedText then/if V7S.Passed then/'
-	mutant coches-v7 $C 's/V7Rank\(step, hint, result\.Key, V7S\.Short\)/V7Rank(step, hint, result.Key)/'
+	mutant coches-v7 $C 's/V7Rank\(step, hint, result\.Key, true\)/V7Rank(step, hint, result.Key)/'
 	mutant son-premier-coup $T 's/passedStep == 1 or/false or/'
 	mutant etiquette $S 's/return "V4Short"/return "V4"/'
 	mutant toujours-court $C 's/ctx\.short = V7S\.Short/ctx.short = true/' off
