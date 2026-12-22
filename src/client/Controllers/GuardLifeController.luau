@@ -160,8 +160,10 @@ local function hide(model: Model, names: { string }): { [Instance]: number }
 end
 
 local function restore(before: { [Instance]: number }?)
-	for inst, value in before or {} do
-		(inst :: any).LocalTransparencyModifier = value
+	if before then
+		for inst, value in before do
+			(inst :: any).LocalTransparencyModifier = value
+		end
 	end
 end
 
@@ -223,10 +225,10 @@ local function addNote(rec: Rec)
 	local sign = newSign(rec, "BB_GuardNote", Vector3.new(0.8 * side, 1, 0), 1)
 	if sign then
 		local double = rec.beats % 2 == 0
-		for name, shown in { Icon = not double, IconDouble = double } do
+		for _, name in { "Icon", "IconDouble" } do
 			local icon = sign.gui:FindFirstChild(name, true)
 			if icon and icon:IsA("GuiObject") then
-				icon.Visible = shown
+				icon.Visible = double == (name == "IconDouble")
 			end
 		end
 		table.insert(rec.notes, sign)
@@ -379,8 +381,7 @@ local function playPhrase(rec: Rec, template: Sound)
 		return
 	end
 	ensureListener()
-	local audio = rec.audio
-	if audio == nil then
+	if rec.audio == nil then
 		local source = Instance.new("AudioPlayer") :: any
 		local filter = Instance.new("AudioFilter") :: any
 		local fader = Instance.new("AudioFader") :: any
@@ -394,10 +395,10 @@ local function playPhrase(rec: Rec, template: Sound)
 			all[i].Name = "GuardLife_" .. all[i].ClassName
 			all[i].Parent = head
 		end
-		audio = { player = source, filter = filter, fader = fader, all = all, clear = 0, cutAt = nil }
-		rec.audio = audio
+		local made: Audio = { player = source, filter = filter, fader = fader, all = all, clear = 0, cutAt = nil }
+		rec.audio = made
 	end
-	local a = audio :: Audio
+	local a = rec.audio :: Audio
 	a.cutAt = nil
 	a.clear = if windowBroken(rec) then 1 else 0
 	local sfx = player:GetAttribute("SfxVolume")
@@ -823,7 +824,7 @@ local function step(dt: number)
 			end
 		end
 		if rec.near then
-			local ok, err = pcall(stepRec, rec, clock, dt)
+			local ok, err = pcall(stepRec :: any, rec, clock, dt)
 			if not ok then
 				warn(`[GuardLifeController] {model.Name} : {err}`)
 				release(rec)
