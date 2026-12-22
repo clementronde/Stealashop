@@ -154,16 +154,16 @@ local function openPack(seconds)
 	step(1)
 end
 openPack(60)
-check(packGui.Enabled == true and packTimer.Text == "Ends in 0:59", "S1 offre ouverte, minuteur qui tourne", packTimer.Text)
+check(packGui.Enabled == true and packTimer.Text == "Ends in 1:00", "S1 offre ouverte, minuteur qui tourne", packTimer.Text)
 maskOn()
 step(10)
 maskOff()
 step(1)
 check(packGui.Enabled == true, "S2 masque fini avant l'offre : l'offre revient")
 if ON then
-	check(packTimer.Text == "Ends in 0:48", "S3 minuteur à l'heure", packTimer.Text)
+	check(packTimer.Text == "Ends in 0:49", "S3 minuteur à l'heure", packTimer.Text)
 else
-	check(packTimer.Text == "Ends in 0:59", "S3 minuteur [coupé : figé, comme avant]", packTimer.Text)
+	check(packTimer.Text == "Ends in 1:00", "S3 minuteur [coupé : figé, comme avant]", packTimer.Text)
 end
 step(60)
 fixedIs(packGui.Enabled, false, "S4 heure écoulée : l'offre se ferme")

@@ -58,6 +58,10 @@
 --                              fin) ; coupé : Enabled écrit, exactement comme avant.
 --   HudMask.IntentOn() -> boolean   l'interrupteur, relu à chaque appel (les contrôleurs y coupent leurs anciens
 --                              correctifs locaux : ZoneBannerController a237, EventBannerController EventBannerResync).
+--   HudMask.FixesOn() -> boolean   (22/12, Features.ScreenFixes2212 / …Dev, relu à chaque appel) les contrôleurs qui ouvrent
+--                              et ferment eux-mêmes leur écran lisent IsShown et écrivent par SetShown au lieu d'Enabled :
+--                              fermé pendant un masque, l'écran ne revient pas à la fin (UI_HelpInvite, UI_Feedback,
+--                              UI_StarterPack, UI_Poll, UI_TutorialFocus ; place dans la file : OfferGate.HideWhenClosed).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -516,7 +520,7 @@ end
 -- eux : coupé, comme avant) ; la valeur est relue à chaque appel (LiveFeatures : sans republier).
 local intentConfig: { features: any, ids: any }? = nil
 
-function HudMask.IntentOn(): boolean
+local function switchOn(name: string): boolean
 	if intentConfig == nil then
 		local loaded = { features = nil :: any, ids = nil :: any }
 		local config = Shared:FindFirstChild("Config")
@@ -532,7 +536,15 @@ function HudMask.IntentOn(): boolean
 	end
 	local config = intentConfig :: { features: any, ids: any }
 	local features, ids = config.features, config.ids
-	return features ~= nil and (features.HudMaskIntent == true or (features.HudMaskIntentDev == true and ids ~= nil and ids.IsDev == true))
+	return features ~= nil and (features[name] == true or (features[name .. "Dev"] == true and ids ~= nil and ids.IsDev == true))
+end
+
+function HudMask.IntentOn(): boolean
+	return switchOn("HudMaskIntent")
+end
+
+function HudMask.FixesOn(): boolean
+	return switchOn("ScreenFixes2212")
 end
 
 function HudMask.Write(screen: ScreenGui, on: boolean)

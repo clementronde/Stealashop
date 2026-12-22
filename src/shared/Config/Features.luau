@@ -5209,6 +5209,12 @@ local Features = {
 	-- `Hazards` d'un magasin). Demande StoreStealth et GuardAlert. false = comme avant, exactement ; zones 1 à 6 jamais touchées.
 	StoreHazards = false,
 	StoreHazardsDev = false,
+	-- 22/12 (lecture des écrans, défauts B2 à B4) : un écran fermé par son code pendant qu'un masque du HUD le cache (fenêtre,
+	-- poursuite, ouverture) ne revient plus à la fin du masque : UI_HelpInvite, UI_Feedback, UI_StarterPack, UI_Poll,
+	-- UI_TutorialFocus ; une offre cachée garde sa place dans la file (OfferGate.HideWhenClosed) ; le bouton SEND du feedback se
+	-- rend sans réponse du serveur. Lu à chaque appel (Controllers/UI/HudMask.FixesOn). false = comme avant, exactement.
+	ScreenFixes2212 = true,
+	ScreenFixes2212Dev = true,
 }
 
 export type Features = typeof(Features)

@@ -28,6 +28,8 @@ PROPS.ScreenGui.DisplayOrder = 0
 PROPS.ScreenGui.IgnoreGuiInset = true
 ISA.TextBox = ISA.TextBox or { "GuiObject" }
 PROPS.TextBox.Visible = true
+PROPS.UIStroke.Enabled = true
+PROPS.UIStroke.Transparency = 0
 JSON = {} -- texte envoyé → table rendue
 for side, old in table.clone(games) do
 	games[side] = setmetatable({
