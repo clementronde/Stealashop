@@ -7,6 +7,10 @@ local Attributes = {
 	-- l'interrupteur est éteint, le code ignore ce qui porte Zone = 7 (Config/Zones[7] absent) et le ContractChecker ne le
 	-- compte pas.
 	Zone = { Name = "Zone", Min = 1, Max = 7 },
+	-- Passants (L-1008 point 2, 22/12) : facultatifs, sur le modèle NPC_Passerby_Z<n>_<NN>. WalkSpeed : sa vitesse de balade ;
+	-- WalkAnimSpeed : la vitesse au sol pour laquelle sa Walk est faite. Studs/s ; hors bornes : ramenés (Config/Passerby.Life).
+	WalkSpeed = { Name = "WalkSpeed", Min = 1.5, Max = 10 },
+	WalkAnimSpeed = { Name = "WalkAnimSpeed", Min = 1.5, Max = 10 },
 	-- Vague 76 (Cantin et Clément, 19/11) : plus d'attribut Tier (Standard, Premium, Luxe) au contrat : les colis des
 	-- rayons n'ont plus de type, seulement une rareté (attribut BoxRarity, posé par le code).
 	-- Identifiant de catalogue d'un objet exposé ITM_* (texte non vide) : le nom du modèle sans
