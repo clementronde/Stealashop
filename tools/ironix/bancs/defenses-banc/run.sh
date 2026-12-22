@@ -7,7 +7,7 @@ if [ -z "${SORTIE_LOT1_COUPE:-}" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; wh
 # WindowService, PlotService, SkillTreeService, LockTrapService, GlassThrowService… sur le faux Roblox d'a32, avec des
 # TRAP_* aux tailles relevées dans la place DEV. Passes :
 #   on      Traps et TrapsThiefOnly : un piège ne prend qu'un voleur chargé, une fois par vol, jamais après un autre arrêt ; vols complets
-#           (porte, entrée, prise, sortie, dépôt) chronométrés avec 0, 1 et 3 pièges ;
+#           (porte, entrée, prise, sortie, dépôt), arrêts mesurés image par image ;
 #   ancien  Traps sans TrapsThiefOnly : le comportement d'avant (disposition et règles de novembre), inchangé ;
 #   off     tout coupé : aucun piège, aucun attribut, le vol d'aujourd'hui.
 # DEFENSES_MUTANT=<nom> pose un défaut dans les sources assemblées (mutants.sh : chacun doit rougir).
