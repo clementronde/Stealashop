@@ -27,10 +27,12 @@ case "$CORRECTIFSARGENT_MUTANT" in
 	marge) subst "$W" 1 'local FINAL_READ_SECONDS = 300' 'local FINAL_READ_SECONDS = 241' ;;
 	egalite) subst "$W" 2 'return a\.UserId < b\.UserId' 'return false' ;;
 	empreinte) subst "$W" 1 'local mark = if fixes and SilentFix ~= nil then SilentFix\.Mark\(data\) else nil' 'local mark = nil' ;;
-	invalide) subst "$W" 1 'if reason ~= "Invalid" and' 'if true and' ;;
+	invalide) subst "$W" 1 'if tries\[key\] < GIVE_TRIES or #board\.Pending <= 1 then' 'if reason ~= "Invalid" and (tries[key] < GIVE_TRIES or #board.Pending <= 1) then' ;;
 	essais) subst "$W" 1 'tries\[key\] < GIVE_TRIES or' 'true or' ;;
-	renonce) subst "$W" 1 ' or #board\.Pending <= 1\)' ')' ;;
+	renonce) subst "$W" 1 ' or #board\.Pending <= 1 then' ' then' ;;
 	efface) subst "$W" 1 'table\.insert\(board\.Failed, ' 'table.insert({}, ' ;;
+	accent) subst "$W" 1 'Reason = if ok then tostring\(reason\) else "Error"' 'Reason = string.sub(why, 1, 200)' ;;
+	borne) subst "$W" 1 'while #board\.Failed >= FAILED_MAX do' 'while false do' ;;
 	nom) subst "$W" 1 'give:\{key\}:\{player\.UserId\}' 'give:{key}' ;;
 	uncadeau) subst "$G" 1 'local ok, err = \(pcall :: any\)\(giveOne, id\)' 'local ok, err = true, giveOne(id)' ;;
 	numero) subst "$P" 1 'return offerId ~= mine\.Id or content ~= mine\.Content' 'return content ~= mine.Content' ;;

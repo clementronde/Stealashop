@@ -56,9 +56,10 @@
 --     profil ; un serveur en retard d'une semaine ne remet plus à zéro les compteurs déjà commencés ailleurs. Un joueur qui
 --     arrive avec les compteurs de la semaine finie les fait écrire aussi (l'écriture de son départ a pu rater). Récompense :
 --     « rien donné » n'est plus noté (elle attend, comme inventaire plein), don en erreur non plus si le profil n'a pas changé
---     (SilentFailFix.Mark) ; profil changé : noté, jamais deux fois, joueur prévenu. Refus permanent (« Invalid », ou GIVE_TRIES
---     essais ratés alors qu'une autre semaine attend) : la semaine laisse passer les suivantes, le joueur est prévenu, et la
---     récompense due reste dans le profil : WeeklyBoard.Failed = { { Stat, Week, Rank, Reason, At } }, à compenser à la main.
+--     (SilentFailFix.Mark) ; profil changé : noté, jamais deux fois, joueur prévenu. Refus qui dure (GIVE_TRIES essais
+--     ratés alors qu'une autre semaine attend) : la semaine laisse passer les suivantes, le joueur est prévenu, et la
+--     récompense due reste dans le profil : WeeklyBoard.Failed = { { Stat, Week, Rank, Reason, At } } (FAILED_MAX au plus), à
+--     compenser à la main.
 --     Coupé : comme avant.
 --
 -- Crochet de test, STUDIO SEULEMENT, barre de commande serveur :
@@ -208,6 +209,7 @@ local ERROR_MESSAGE = "Weekly leaderboard (%s): #%d! Something went wrong with y
 local finals: { [number]: { Week: number, Values: { [string]: number } } } = {} -- [UserId] = valeurs finales pas encore écrites
 local nextFinal = 0
 local GIVE_TRIES = 5 -- dons ratés d'une même récompense (une session) avant de laisser passer les semaines suivantes
+local FAILED_MAX = 10 -- récompenses refusées gardées dans le profil (au-delà, la plus vieille part ; le journal serveur garde tout)
 local giveTries: { [Player]: { [string]: number } } = {} -- [joueur]["stat:semaine"] = dons ratés
 -- Empreinte du profil (comme QuestService) ; module absent d'un banc : nil, un don en erreur est toujours noté.
 local SilentFix: any = (function(): any
@@ -732,7 +734,7 @@ local function settle(player: Player, data: Data, board: any, stat: string, w: n
 	end)
 	if fixes and (not ok or (itemUid == nil and reason ~= "InventoryFull")) then
 		local what = `récompense {stat} de {player.Name} ({player.UserId}, #{rank}, semaine {w})`
-		local why = string.sub(tostring(if ok then reason else itemUid), 1, 200)
+		local why = tostring(if ok then reason else itemUid)
 		local message = string.format(ERROR_MESSAGE, (Weekly.BoardNames :: any)[stat] or stat, rank)
 		if not ok and (mark == nil or SilentFix.Mark(data) ~= mark) then
 			-- L'objet a pu être créé avant l'erreur : jamais redonné, le joueur sait à qui demander.
@@ -744,16 +746,20 @@ local function settle(player: Player, data: Data, board: any, stat: string, w: n
 		giveTries[player] = tries
 		local key = `{stat}:{w}`
 		tries[key] = (tries[key] or 0) + 1
-		if reason ~= "Invalid" and (tries[key] < GIVE_TRIES or #board.Pending <= 1) then
+		if tries[key] < GIVE_TRIES or #board.Pending <= 1 then
 			board.Rewarded[stat] = before -- rien de donné : elle attend, nouvel essai à la prochaine lecture ou connexion
 			sayOnce(`give:{key}:{player.UserId}`, `{what} pas donnée ({why}) : gardée, nouvel essai plus tard`)
 			return false
 		end
-		-- Refus permanent : les semaines suivantes passent, celle-ci reste écrite dans le profil.
+		-- Refus qui dure : les semaines suivantes passent, celle-ci reste écrite dans le profil. Reason : un code court, jamais le
+		-- message d'erreur (un texte coupé au milieu d'un accent empêcherait la sauvegarde de tout le profil) ; il est au journal.
 		if type(board.Failed) ~= "table" then
 			board.Failed = {}
 		end
-		table.insert(board.Failed, { Stat = stat, Week = w, Rank = rank, Reason = why, At = WeeklyLeaderboardService.Now() })
+		while #board.Failed >= FAILED_MAX do
+			table.remove(board.Failed, 1)
+		end
+		table.insert(board.Failed, { Stat = stat, Week = w, Rank = rank, Reason = if ok then tostring(reason) else "Error", At = WeeklyLeaderboardService.Now() })
 		warn(`[WeeklyLeaderboardService] {what} refusée ({why}) : gardée dans WeeklyBoard.Failed, à compenser à la main`)
 		notify(player, message, "Warning")
 		return true

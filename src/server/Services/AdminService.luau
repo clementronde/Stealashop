@@ -1980,10 +1980,30 @@ end
 -- Consommé et donc effacé avec la progression (rien ne le distingue du reste) : argent, vitesse et niveaux de tapis achetés.
 local PURCHASE_FIELDS = { "Purchases", "Monetization", "PendingGrants", "HeldReceipts", "PaidBubbleBoosts", "Boosts", "Wheel", "BaseShieldUntil", "BaseShieldTier", "BaseShieldTrial" }
 
+-- 22/12 (Features.MoneyFixes2212) : récompenses de la semaine encore dues (Pending, Failed) ajoutées à `fresh`. Rewarded suit : sans
+-- lui, un classement déjà réglé d'une semaine en attente serait redonné.
+local function keepWeeklyDue(live: any, fresh: any)
+	local from, to = live.WeeklyBoard, fresh.WeeklyBoard
+	if type(from) ~= "table" or type(to) ~= "table" or not switchOn("MoneyFixes2212") then
+		return
+	end
+	to.Pending, to.Rewarded = to.Pending or {}, to.Rewarded or {}
+	for _, week in from.Pending or {} do
+		if table.find(to.Pending, week) == nil then
+			table.insert(to.Pending, week)
+		end
+	end
+	for stat, week in from.Rewarded or {} do
+		to.Rewarded[stat] = math.max(to.Rewarded[stat] or 0, week)
+	end
+	to.Failed = from.Failed or to.Failed
+end
+
 local function keepPurchases(live: any, fresh: any)
 	for _, field in PURCHASE_FIELDS do
 		fresh[field] = live[field]
 	end
+	keepWeeklyDue(live, fresh)
 	local spent, board = live.WeeklyBoard, fresh.WeeklyBoard
 	if type(spent) == "table" and spent.Robux ~= nil then
 		if board.Week ~= spent.Week then
@@ -2112,6 +2132,7 @@ local function onProfileReleasing(player: Player)
 	local purchases, monetization = old.Purchases, old.Monetization
 	-- L-981 : temps payé (une date) et son palier, essai déjà donné
 	local shieldUntil, shieldTier, shieldTrial = old.BaseShieldUntil, old.BaseShieldTier, old.BaseShieldTrial
+	keepWeeklyDue(old, fresh)
 	for key in table.clone(old) do
 		old[key] = nil
 	end

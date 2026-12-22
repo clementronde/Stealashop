@@ -425,7 +425,7 @@ local function seed(p)
 	}
 	d.Display = { ["1"] = "apple", ["2"] = "disco", ["3"] = "skull", ["4"] = "stolen1", ["5"] = "stolen2", ["6"] = "carried" }
 	d.Lifetime.Steals = 3
-	d.WeeklyBoard = { Week = 2900, BestIncome = 40, StealsAt = 1, Rewarded = { WeeklyIncome = 2898 }, Pending = { 2899 }, Robux = 350 }
+	d.WeeklyBoard = { Week = 2900, BestIncome = 40, StealsAt = 1, Rewarded = { WeeklyIncome = 2898 }, Pending = { 2899 }, Robux = 350, Failed = { { Stat = "WeeklySteals", Week = 2890, Rank = 2, Reason = "Error", At = 7 } } }
 	d.Purchases = { ["p-1"] = 123 }
 	d.PendingGrants = { ["p-debt"] = { ProductId = 1, Key = "Cash1", At = 5, Tries = 1 } }
 	d.HeldReceipts = { ["p-held"] = { ProductId = 2, Key = "Crate1", Code = "ABC" } }
@@ -482,6 +482,8 @@ if PASSE == "coupe" or PASSE == "prodcoupe" then
 		check(d.BaseShieldUntil == 1900000500, "coupé : bouclier de base payé gardé aussi (L-981)", d.BaseShieldUntil)
 		check(d.BaseShieldTier == 2, "coupé : palier du bouclier gardé", d.BaseShieldTier)
 		check(d.BaseShieldTrial == true, "coupé : essai du bouclier pas redonné", d.BaseShieldTrial)
+		-- 22/12 : MoneyFixes2212Dev est allumé dans cette passe (jeu DEV), seul ProdProfileReset est coupé.
+		check(d.WeeklyBoard.Pending[1] == 2899 and d.WeeklyBoard.Rewarded.WeeklyIncome == 2898 and d.WeeklyBoard.Failed[1].Week == 2890 and d.WeeklyBoard.BestIncome == 0, "RESET d'avant : récompenses de semaine dues gardées")
 	end
 	check(copies(42) == 0, "coupé : aucune copie écrite")
 	local lines = STORES.AdminLog_v1
@@ -614,7 +616,13 @@ else
 	check(table.concat(lost, ",") == "stolen1,stolen2", "D objets partis entre la copie et l'effacement notés", table.concat(lost, ","))
 	local week = d.WeeklyBoard
 	check(week.Robux == 350 and week.Week == 2900, "D rang payé de la semaine gardé (WeeklyBoard.Robux)", week.Robux)
-	check(week.BestIncome == 0 and week.StealsAt == 0 and #week.Pending == 0 and next(week.Rewarded) == nil, "D reste de WeeklyBoard effacé")
+	check(week.BestIncome == 0 and week.StealsAt == 0, "D compteurs de la semaine effacés")
+	if PASSE == "dev" then
+		-- 22/12 (Features.MoneyFixes2212) : récompenses dues gardées ; Rewarded aussi, sinon un classement déjà réglé serait redonné.
+		check(#week.Pending == 1 and week.Pending[1] == 2899 and week.Rewarded.WeeklyIncome == 2898 and #week.Failed == 1 and week.Failed[1].Week == 2890, "D récompenses de semaine dues gardées")
+	else
+		check(#week.Pending == 0 and next(week.Rewarded) == nil and week.Failed == nil, "D MoneyFixes2212 coupé : reste de WeeklyBoard effacé")
+	end
 
 	-- E. Panne de lecture, puis restauration ----------------------------------------------------------------------------------------------------
 	BACKUP_DELAY = 0.2
@@ -624,6 +632,9 @@ else
 	d.Cash = 60
 	d.PendingGrants["p-debt"] = nil -- dette livrée depuis
 	d.WeeklyBoard.Week, d.WeeklyBoard.Robux = 2901, 80 -- semaine suivante, nouveaux achats
+	if PASSE == "dev" then
+		d.WeeklyBoard.Rewarded.WeeklySteals = 2900 -- classement réglé depuis la copie
+	end
 	d.Purchases["p-after"] = 888 -- achat d'après la remise à zéro
 	d.Monetization.GiftedPasses.Cash2 = true
 	d.Wheel.Extra = 1 -- 3 tours joués depuis
@@ -667,6 +678,7 @@ else
 	check(now.Action == "RESTORE" and now.Data.Cash == 60, "E copie du profil du moment, marquée RESTORE", now.Action)
 	week = d.WeeklyBoard
 	check(week.Week == 2901 and week.Robux == 80 and week.BestIncome == 0 and week.StealsAt == 3 and table.concat(week.Pending, ",") == "2899,2900" and week.Rewarded.WeeklyIncome == 2898, "E Robux de la semaine en cours, semaine de la copie encore à régler", table.concat(week.Pending, ","))
+	check(PASSE ~= "dev" or week.Rewarded.WeeklySteals == 2900, "E classement réglé depuis la copie : pas redonné", week.Rewarded.WeeklySteals)
 	check(d.Items.paid ~= nil and d.Items.paid.Paid == true and d.Items.paidAfter ~= nil and d.Items.paidGone == nil, "E objets payés : gardés, celui payé depuis compris, celui parti depuis pas rendu")
 	check(d.Items.skull == nil and d.Display["3"] == nil, "E objet exclusif parti depuis : pas de double, présentoir vidé")
 	check(table.find(d.Tools.Owned, "Shovel") ~= nil and table.find(d.Tools.Owned, "Bat") ~= nil and #d.Tools.Owned == 5, "E armes d'avant et arme achetée depuis", table.concat(d.Tools.Owned, ","))

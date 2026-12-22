@@ -91,6 +91,9 @@ mutant liste-pas-lue dev AS 's/\(copy :: any\)\.Items\[uid\] = nil/local _ = uid
 mutant sans-delai dev DS 's/if os\.clock\(\) >= deadline then\n\t\t\treturn nil, nil/if false then\n\t\t\treturn nil, nil/' "T copie sans réponse : refus"
 mutant reponse-tardive-ecrite dev DS 's/if taken or expired\(\) then/if taken then/' "T réponse tardive : aucune copie écrite"
 mutant sans-rang-paye dev AS 's/\t\tboard\.Robux = spent\.Robux\n//' "D rang payé de la semaine gardé"
+mutant recompenses-dues-effacees dev AS 's/\tkeepWeeklyDue\(live, fresh\)\n//' "D récompenses de semaine dues gardées"
+mutant recompenses-dues-effacees-ancien coupe AS 's/\tkeepWeeklyDue\(old, fresh\)\n//' "RESET d'avant : récompenses de semaine dues gardées"
+mutant semaine-reglee-redonnee dev AS 's/\t\tto\.Rewarded\[stat\] = math\.max.*?\n//' "E classement réglé depuis la copie : pas redonné"
 mutant achat-pendant-copie dev AS 's/(\t)return added\(live\.Purchases/$1if true then return false end\n\t\treturn added(live.Purchases/' "P achat pendant la copie : refus"
 mutant echec-dit-reussi prod AS 's/safeOutcome\(player, safe, false, string\.format\(texts\.NotDone, player\.Name, "error"\)\)/safeOutcome(player, safe, true, string.format(texts.Done, player.Name, safe.backup))/' "N error : dit à l'admin"
 

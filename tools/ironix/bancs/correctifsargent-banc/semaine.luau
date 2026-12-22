@@ -296,6 +296,8 @@ local function newServer(name, skew, owner, off)
 			return uid, nil, "Obj"
 		elseif server.giveMode == "error-before" then
 			error("boom avant l'objet")
+		elseif server.giveMode == "error-accent" then
+			error("x" .. string.rep("é", 150), 0) -- 301 octets : l'octet 200 tombe au milieu d'un « é »
 		end
 		return nil, server.giveMode, nil
 	end })
@@ -729,8 +731,8 @@ do
 	advanceTo(4500)
 	fixed(countOf(data.Items) == 1 and #data.WeeklyBoard.Pending == 0, countOf(data.Items) == 0, "une seule fois, même ailleurs")
 end
-section(`A7.4 (R3) refus permanent ({CA_PASS})`)
-for _, mode in { "Invalid", "error-before", "NoContent" } do
+section(`A7.4 (R3) refus qui dure ({CA_PASS})`)
+for mode, code in { Invalid = "Invalid", NoContent = "NoContent", ["error-before"] = "Error", ["error-accent"] = "Error" } do
 	resetWorld(-300)
 	STORE[STEALS .. 2949] = { ["93"] = 5 }
 	local s = newServer("A")
@@ -740,9 +742,11 @@ for _, mode in { "Invalid", "error-before", "NoContent" } do
 	s.giveMode = mode
 	s.join(ann, data)
 	local board = data.WeeklyBoard
+	advanceTo(60)
+	fixed(board.Failed == nil and board.Pending[1] == 2949, true, `{mode} : pas abandonnée aux premiers essais`)
 	advanceTo(1200)
 	local failed = board.Failed or {}
-	fixed(failed[1] ~= nil and failed[1].Week == 2949 and failed[1].Stat == "WeeklySteals" and failed[1].Rank == 1 and #failed[1].Reason > 0, board.Failed == nil, `{mode} : la récompense due reste lisible dans le profil`)
+	fixed(failed[1] ~= nil and failed[1].Week == 2949 and failed[1].Stat == "WeeklySteals" and failed[1].Rank == 1 and failed[1].Reason == code and utf8.len(failed[1].Reason) ~= nil, board.Failed == nil, `{mode} : la récompense due reste lisible dans le profil`)
 	fixed(table.find(board.Pending, 2949) == nil, true, `{mode} : la semaine 2949 ne bloque plus`)
 	local told = 0
 	for _, e in s.notifies do
@@ -751,8 +755,33 @@ for _, mode in { "Invalid", "error-before", "NoContent" } do
 	fixed(told == #failed, told == 0, `{mode} : joueur prévenu une fois par récompense refusée ({told})`)
 	s.giveMode = "ok"
 	advanceTo(1500)
-	fixed(countOf(data.Items) == (if mode == "Invalid" then 0 else 1), true, `{mode} : semaine 2950 donnée si elle attend encore ({countOf(data.Items)})`)
-	fixed(#board.Pending == 0 and #failed == (if mode == "Invalid" then 2 else 1), true, `{mode} : rien d'autre en attente, {#failed} dans Failed`)
+	fixed(countOf(data.Items) == 1, true, `{mode} : semaine 2950 pas perdue, donnée ensuite ({countOf(data.Items)})`)
+	fixed(#board.Pending == 0 and #failed == 1, true, `{mode} : rien d'autre en attente, {#failed} dans Failed`)
+end
+section(`A7.4 bis mauvaise Config publiée : « Invalid » pour tout le monde ({CA_PASS})`)
+do
+	local s, ann, data = rewardCase("Invalid")
+	advanceTo(5000)
+	fixed(data.WeeklyBoard.Failed == nil and data.WeeklyBoard.Pending[1] == 2950, countOf(data.Items) == 0, `rien n'est perdu après {#s.gives} essais`)
+	s.giveMode = "ok"
+	advanceTo(5300)
+	fixed(rewards(s, ann) > 1 and countOf(data.Items) == 1, countOf(data.Items) == 0, `Config corrigée : donnée ({countOf(data.Items)})`)
+end
+section(`A7.4 ter dix refus gardés au plus ({CA_PASS})`)
+do
+	resetWorld(-300)
+	STORE[STEALS .. 2949] = { ["96"] = 5 }
+	local s = newServer("A")
+	local data = newData(100, 5)
+	local board = data.WeeklyBoard
+	board.Pending, board.Failed = { 2949 }, {}
+	for week = 1, 10 do
+		table.insert(board.Failed, { Stat = "WeeklySteals", Week = week, Rank = 1, Reason = "Invalid", At = 0 })
+	end
+	s.giveMode = "NoContent"
+	s.join(newPlayer(96), data)
+	advanceTo(1200)
+	fixed(#board.Failed == 10 and board.Failed[1].Week == 2 and board.Failed[10].Week == 2949, #board.Failed == 10 and board.Failed[1].Week == 1, `10 entrées, la plus vieille partie ({#board.Failed}, première : semaine {board.Failed[1].Week})`)
 end
 section(`A7.5 deux joueurs refusés, deux lignes dans le journal ({CA_PASS})`)
 do
