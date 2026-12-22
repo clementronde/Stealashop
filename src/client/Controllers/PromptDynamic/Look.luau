@@ -216,7 +216,9 @@ local function glyph(view: View): (string, string, number, number, number)
 	if view.InputType == Enum.ProximityPromptInputType.Touch then
 		return "", CONTROLS .. "TouchTapIcon.png", 25, 31, 14
 	elseif view.InputType == Enum.ProximityPromptInputType.Gamepad then
-		local ok, id = pcall(UserInputService.GetImageForKeyCode, UserInputService, prompt.GamepadKeyCode)
+		local ok, id = pcall(function(): string
+			return UserInputService:GetImageForKeyCode(prompt.GamepadKeyCode)
+		end)
 		if ok and type(id) == "string" and id ~= "" then
 			return "", id, 24, 24, 14
 		end
@@ -226,7 +228,9 @@ local function glyph(view: View): (string, string, number, number, number)
 	if id then
 		return "", id, 36, 36, 14
 	end
-	local ok, value = pcall(UserInputService.GetStringForKeyCode, UserInputService, prompt.KeyboardKeyCode)
+	local ok, value = pcall(function(): string
+		return UserInputService:GetStringForKeyCode(prompt.KeyboardKeyCode)
+	end)
 	local shown = if ok and type(value) == "string" and value ~= "" then value else prompt.KeyboardKeyCode.Name
 	return shown, "", 24, 24, if #shown > 2 then 10 else 14
 end

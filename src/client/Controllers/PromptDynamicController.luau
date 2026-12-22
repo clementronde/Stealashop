@@ -499,7 +499,8 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	end
 	entries[prompt] = entry
 	local function on(signal: any, fn: (...any) -> ())
-		table.insert(entry.Connections, signal:Connect(fn))
+		local connection: RBXScriptConnection = signal:Connect(fn)
+		table.insert(entry.Connections, connection)
 	end
 	on(prompt.PromptButtonHoldBegan, function()
 		entry.Holding = true
