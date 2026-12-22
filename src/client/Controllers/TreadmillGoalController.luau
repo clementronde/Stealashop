@@ -34,7 +34,16 @@
 -- (« aussi gros que BUY WEAPON et BUY TRAIL ») par un UIScale NextZoneScale (V0 : même largeur, hauteur à l'échelle) ;
 -- sans bandeau mesurable : la taille du modèle, comme avant. Coupé : exactement comme avant.
 --
+-- L-977 point 2 (Cantin 22/12, Features.NextZoneAlways / …Dev, lu à chaque passage ; sans effet si NextZoneTreadmillOnly est
+-- coupé) : l'objectif reste à l'écran hors du tapis aussi. Même cadre de Clément, même place ; sur le tapis à sa taille
+-- d'avant, ailleurs SMALL fois plus petit. Caché (tapis compris) dès que le haut de l'écran sert à autre chose : voir
+-- blocked(). Zone atteinte : « ZONE n OPEN » (BandOpen, barre pleine) pendant OPEN_TIME s de lecture, puis la zone suivante ;
+-- atteinte pendant que le cadre est caché : annoncée à son retour. Tout ouvert : caché hors du tapis. Coupé : comme avant.
+--
 -- API :
+--   TreadmillGoalController.Place(onTreadmill, blocked, ready, allOpen) -> "Hidden" | "Treadmill" | "Small"   (NextZoneAlways)
+--   TreadmillGoalController.Opened(state, rank, shown, now) -> number?   rang de la zone à annoncer ouverte (nil : aucune) ;
+--       rank = rang de la zone visée (nombre de zones + 1 : toutes ouvertes) ; `state` est gardé par l'appelant
 --   TreadmillGoalController.Goal(speeds, shown) -> { open: boolean, speed: number?, ratio: number, index: number? }
 --       speeds = SpeedRequired de chaque zone dans l'ordre ; open = aucune zone au-dessus de `shown` ; index = rang de la
 --       zone suivante dans `speeds` (lot H).
@@ -76,6 +85,13 @@ local PROGRESS_LABEL = "Panel.Progress.Label"
 local HUD_SCALE = "NextZoneScale"
 local BANNER_SCREEN = "UI_NextPurchase"
 local BANNER = "Banner"
+-- L-977 (NextZoneAlways), V0 : taille hors du tapis (fois la taille sur le tapis), durée de « ZONE n OPEN », changement de taille.
+local SMALL = 0.7
+local OPEN_TIME = 4
+local RESIZE_TIME = 0.25
+local TEXT_OPEN = "ZONE %d OPEN"
+-- Écrans du haut de l'écran sans contrôleur à interroger (sondage, annonces façon chat et leur repli).
+local TOP_SCREENS = { "UI_Poll", "UI_Poll_F2R", "UI_AnnounceChat", "UI_AnnounceChat_Code" }
 
 local TreadmillGoalController = {}
 
@@ -98,6 +114,11 @@ local function treadmillOnly(): boolean
 	return Features.NextZoneTreadmillOnly == true or (Features.NextZoneTreadmillOnlyDev == true and ProductIds.IsDev == true)
 end
 
+-- L-977 : objectif du HUD hors du tapis aussi.
+local function always(): boolean
+	return Features.NextZoneAlways == true or (Features.NextZoneAlwaysDev == true and ProductIds.IsDev == true)
+end
+
 local hud: Frame? = nil
 local hudShown = false
 local hudTween: Tween? = nil
@@ -109,6 +130,34 @@ function TreadmillGoalController.Goal(speeds: { number }, shown: number): { open
 		end
 	end
 	return { open = true, speed = nil, ratio = 1, index = nil }
+end
+
+function TreadmillGoalController.Place(onTreadmill: boolean, blocked: boolean, ready: boolean, allOpen: boolean): string
+	if blocked then
+		return "Hidden"
+	elseif onTreadmill then
+		return "Treadmill"
+	end
+	return if ready and not allOpen then "Small" else "Hidden"
+end
+
+export type OpenState = { rank: number?, open: number?, untilAt: number? }
+
+function TreadmillGoalController.Opened(state: OpenState, rank: number, shown: boolean, now: number): number?
+	local last = state.rank
+	state.rank = rank
+	if last and rank > last then
+		state.open, state.untilAt = rank - 1, nil -- plusieurs zones d'un coup : la plus haute
+	elseif last and rank < last then
+		state.open, state.untilAt = nil, nil -- vitesse redescendue (renaissance, trail retiré) : rien à fêter
+	end
+	if state.open and state.untilAt and now >= state.untilAt then
+		state.open, state.untilAt = nil, nil
+	end
+	if state.open and shown and state.untilAt == nil then
+		state.untilAt = now + OPEN_TIME
+	end
+	return state.open
 end
 
 local function zoneSpeeds(): { number }
@@ -126,6 +175,72 @@ local function sibling(name: string, field: string): any
 	end
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" and type((result :: any)[field]) == "function" then result else nil
+end
+
+-- L-977 : le haut de l'écran sert à autre chose, ou le joueur est occupé (tuto, film ou crochetage d'une ouverture, braquage,
+-- portage, fuite, mini-jeu du verrou, fenêtre ouverte, annonce, bandeau). Un module absent ne cache rien.
+local function yes(name: string, field: string): any
+	local api = sibling(name, field)
+	if api == nil then
+		return nil
+	end
+	local ok, result = pcall(api[field])
+	return if ok then result else nil
+end
+
+local function helper(folder: Instance?, name: string): any
+	local module = if folder then folder:FindFirstChild(name) else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+
+local function blocked(): boolean
+	local step = localPlayer:GetAttribute("TutorialStep")
+	if type(step) == "number" and step > 0 then
+		return true
+	end
+	if localPlayer:GetAttribute("Carrying") ~= nil or localPlayer:GetAttribute("RevealProtected") == true then
+		return true
+	end
+	local lockTrap = helper(Config, "LockTrap")
+	if lockTrap and type(lockTrap.StateAttribute) == "string" and localPlayer:GetAttribute(lockTrap.StateAttribute) ~= nil then
+		return true
+	end
+	local ui = script.Parent:FindFirstChild("UI")
+	local mask, slot = helper(ui, "HudMask"), helper(ui, "TopSlot")
+	if (mask and mask.IsActive() == true) or (slot and slot.Busy() == true) then
+		return true
+	end
+	if yes("ChaseController", "IsChased") == true or yes("HeistController", "InHeist") == true then
+		return true
+	end
+	if yes("HudController", "IsHeistTimerShown") == true or yes("TheftAlertController", "IsShown") == true then
+		return true
+	end
+	local zoneBanner, lockpick = yes("ZoneBannerController", "GetState"), yes("LockpickController", "GetState")
+	if (type(zoneBanner) == "table" and zoneBanner.Shown == true) or (type(lockpick) == "table" and lockpick.Open == true) then
+		return true
+	end
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return true
+	end
+	for _, name in TOP_SCREENS do
+		local screen = playerGui:FindFirstChild(name)
+		if screen and screen:IsA("ScreenGui") and (screen :: ScreenGui).Enabled then
+			return true
+		end
+	end
+	local purchase = playerGui:FindFirstChild(BANNER_SCREEN)
+	local banner = if purchase then Find.path(purchase, BANNER) else nil
+	if purchase and purchase:IsA("ScreenGui") and (purchase :: ScreenGui).Enabled and banner and banner:IsA("GuiObject") and (banner :: GuiObject).Visible then
+		return true
+	end
+	local windows = helper(Shared, "FreeGiftAutoOpen")
+	return windows ~= nil and windows.OtherWindow(playerGui, nil) == true
 end
 
 local function board(): BasePart?
@@ -208,7 +323,9 @@ end
 
 -- Lot H (SignsFix1612) : le cadre prend la largeur du bandeau UI_NextPurchase.Banner de Clément (mesurée, même caché) ;
 -- coupé, sans bandeau ou sans taille : l'échelle est retirée (taille du modèle, comme avant).
-local function fitHud(frame: Frame)
+-- L-977 : `factor` (SMALL hors du tapis, 1 sinon) multiplie cette taille ; le changement glisse si le cadre est à l'écran.
+local fitGoal = 0
+local function fitHud(frame: Frame, factor: number)
 	local current = frame:FindFirstChild(HUD_SCALE)
 	local k: number? = nil
 	if fixOn() and frame.Size.X.Offset > 0 then
@@ -218,6 +335,9 @@ local function fitHud(frame: Frame)
 		if banner and banner:IsA("GuiObject") and (banner :: GuiObject).AbsoluteSize.X > 0 then
 			k = (banner :: GuiObject).AbsoluteSize.X / frame.Size.X.Offset
 		end
+	end
+	if factor ~= 1 then
+		k = (k or 1) * factor
 	end
 	if k == nil then
 		if current then
@@ -233,6 +353,14 @@ local function fitHud(frame: Frame)
 		scale.Name = HUD_SCALE
 		scale.Parent = frame
 	end
+	if always() and hudShown and frame == hud and fitGoal > 0 then
+		if math.abs(fitGoal - k) > 0.001 then
+			fitGoal = k
+			TweenService:Create(scale, TweenInfo.new(RESIZE_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = k }):Play()
+		end
+		return
+	end
+	fitGoal = k
 	if math.abs(scale.Scale - k) > 0.001 then
 		scale.Scale = k
 	end
@@ -320,6 +448,25 @@ end
 -- Lot H : texte de Clément dans Panel.Hint (« SPEED REQUIRED »), relevé avant la première écriture du code.
 local hintTexts: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
 
+-- L-977 : « ZONE n OPEN », `rank` = rang de la zone qui vient de s'ouvrir.
+local function writeOpen(current: Instance, rank: number)
+	local zone = Zones[rank]
+	local required = Format.short(zone.SpeedRequired)
+	setText(current, "Title", string.format(TEXT_OPEN, zone.Index or rank))
+	setVisible(current, "BandNext", false)
+	setVisible(current, "BandOpen", true)
+	setVisible(current, "Panel.Hint", false)
+	setVisible(current, "Panel.Progress", true)
+	setText(current, "Panel.Goal", string.format(TEXT.Speed, required))
+	if fixOn() then
+		setText(current, PROGRESS_LABEL, string.format(TEXT_V74.Ratio, required, required))
+	end
+	local fill = Find.path(current, "Panel.Progress.Fill")
+	if fill and fill:IsA("GuiObject") then
+		fill.Size = UDim2.new(1, 0, fill.Size.Y.Scale, fill.Size.Y.Offset)
+	end
+end
+
 local function writeGoal(current: Instance)
 	local shown = localPlayer:GetAttribute(SHOWN_SPEED)
 	local speed = if type(shown) == "number" and shown == shown then shown else 0
@@ -357,9 +504,42 @@ local function writeGoal(current: Instance)
 	end
 end
 
+-- L-977 : place et contenu du cadre du HUD, allumé partout (NextZoneAlways).
+local openState: OpenState = {}
+local function refreshAlways()
+	hide()
+	local shown = localPlayer:GetAttribute(SHOWN_SPEED)
+	local ready = type(shown) == "number" and shown == shown
+	local speeds = zoneSpeeds()
+	local goal = TreadmillGoalController.Goal(speeds, if ready then shown :: number else 0)
+	local busy = blocked()
+	local opened: number? = nil
+	if ready then -- avant la première vitesse du serveur : rien à comparer
+		opened = TreadmillGoalController.Opened(openState, goal.index or #speeds + 1, not busy, os.clock())
+	end
+	local onTreadmill = localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
+	local place = TreadmillGoalController.Place(onTreadmill, busy, ready, goal.open and opened == nil)
+	local frame = if place ~= "Hidden" then ensureHud() else nil
+	if frame == nil then
+		hideHud()
+		return
+	end
+	if opened then
+		writeOpen(frame, opened)
+	else
+		writeGoal(frame)
+	end
+	fitHud(frame, if place == "Small" then SMALL else 1)
+	showHud(frame)
+end
+
 local function refresh()
 	local on = switchOn()
 	local hudMode = on and treadmillOnly() -- L-905
+	if hudMode and always() then
+		refreshAlways()
+		return
+	end
 	local adornee = if on and not hudMode then board() else nil
 	local mode = Rules.NextZoneMode(on, hudMode, localPlayer:GetAttribute(MACHINE_ATTRIBUTE), adornee ~= nil)
 	if mode ~= "Hud" then
@@ -370,7 +550,7 @@ local function refresh()
 		local frame = ensureHud()
 		if frame then
 			writeGoal(frame)
-			fitHud(frame) -- lot H
+			fitHud(frame, 1) -- lot H
 			showHud(frame)
 		end
 		return

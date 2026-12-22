@@ -488,12 +488,40 @@ local function hotbarTargets(antiTheft: boolean, v5: boolean?): (number?, GuiObj
 	return itemRank, element(itemKey), toolRank, element(toolKey), bagObject, itemId, bought
 end
 
+-- L-979 point 4 (Cantin 22/12, Features.TutoPadCash / …Dev) : la plaque CollectPad_xx de sa parcelle au point visé. Les
+-- plaques de Clément ont CanQuery = false : GetPartBoundsInRadius ne les voit jamais, l'argent prêt restait inconnu et la
+-- flèche de « GET $110 » ne venait pas. Trouvée une fois, gardée tant que la cible ne change pas ; sinon recherchée au plus
+-- 2 fois par seconde.
+local Pad = { Part = nil :: BasePart?, NextAt = 0 }
+function Pad.At(target: Vector3): BasePart?
+	local kept = Pad.Part
+	if kept and kept:IsDescendantOf(Workspace) and (kept.Position - target).Magnitude <= 3 then
+		return kept
+	end
+	Pad.Part = nil
+	local plot = myPlot()
+	if plot == nil or os.clock() < Pad.NextAt then
+		return nil
+	end
+	Pad.NextAt = os.clock() + 0.5
+	for _, object in plot:GetDescendants() do
+		if object:IsA("BasePart") and string.match(object.Name, "^CollectPad_%d+$") and (object.Position - target).Magnitude <= 3 then
+			Pad.Part = object
+			return object
+		end
+	end
+	return nil
+end
+
 -- Argent prêt sur la plaque visée (attributs PadCash, PadRate, PadAt de DisplayService), nil sans plaque lue.
 local function padReady(target: Vector3?): number?
 	if target == nil then
 		return nil
 	end
 	local ok, parts = pcall(function(): { BasePart }
+		if TutorialV4.On(Features, isDev, "TutoPadCash") then
+			return { Pad.At(target) :: any }
+		end
 		return Workspace:GetPartBoundsInRadius(target, 3)
 	end)
 	if not ok or type(parts) ~= "table" then
