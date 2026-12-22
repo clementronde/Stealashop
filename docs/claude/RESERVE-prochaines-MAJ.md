@@ -43,16 +43,16 @@
 | **Chance sur la meilleure caisse d'une zone** : ×3 Luck, Server Luck et ×2 permanent n'y changent que le poids, pas la rareté | rien (règle en jeu gardée) | Cantin 18/12 : « pour les caisses, on laisse ainsi ; on va revoir ça avec l'autre IA, avec ton document » | Le document des chances pour l'autre IA ; options : garder, faire agir la chance (à simuler), montrer l'effet sur le poids. Aussi : la caisse exclusive plafonne dès ×2,5 (les deux Épiques ne sortent plus) | banc `odds2` à adapter |
 | **Liseré au bord de l'écran** tant que le vigile nous voit | `SeenEdgeSignal` : éteint | Cantin 07/12 : « pour le signal au bord de mon écran, prépare une version activable pour l'essai […] je veux essayer d'abord avec le vigile et sa lampe seuls, puis activer le signal » | L'essai, jamais fait : `/feature SeenEdgeSignalDev on` au DEV | — |
 
-**Zone 7, les cinq choix de Cantin avant d'allumer**
-1. **Bonus ×3 de Speed à vie** : on le gagne aussi en ramassant un objet volé par un autre, donc un ami peut l'offrir à un débutant. L'accepter, ou exiger d'avoir ouvert le colis ?
-2. **Pack de Speed à 399 R$** : un seul pack fait passer le panneau de la zone (217 T pour 120 T). D'accord ?
-3. **Récompense d'Index** : la traînée Void ×25, moins bonne que la nouvelle ×40. La changer ?
-4. **Cartes Speed de la boutique** : montrer le total ×12, ou le gamepass seul ×4 ?
-5. **Noms** : Japan et Sakura, d'accord ?
+**Zone 7, les cinq choix de Cantin avant d'allumer** (chiffres : `docs/claude/notes/2026-12-22_zone7-cinq-choix.md`)
+1. **×3 de Speed à vie** en ramenant l'objet volé d'un autre : conseil, l'accepter (codé ainsi).
+2. **Pack de Speed à 399 R$** qui fait passer le panneau : conseil, l'accepter ; il fait gagner environ 1 h 45 sur 3 h 40, pas la zone.
+3. **Récompense d'Index** : conseil, 6 Qa d'argent au lieu de la traînée Void, que tout le monde a déjà.
+4. **Cartes Speed de la boutique** : conseil, le gamepass seul (codé ainsi).
+5. **Noms** Japan et Sakura : conseil, les garder.
 
 **Zone 7, le reste**
-- **Code** : textes ×3 et ×9 à accorder ; Speed par rareté découverte à fixer (`Config/Index.RarityFinds`) ; faux « Zone 6 robbed! » possible sur un vieux profil ; 4 cas de plus au banc.
-- **Clément** : map et modèles, tapis et objets, `PLOT_Treadmill_Japan`, `FX_Trail_Sakura`, `ICON_Trail_Sakura`, `Advice.SpeedBonus` dans `UI_ZoneBanner`, 3 couleurs d'Index.
+- **Code** : fini le 22/12 ; à juger en jeu, la poursuite au panneau de la zone 7.
+- **Clément** : map et modèles, tapis et objets, `PLOT_Treadmill_Japan`, `FX_Trail_Sakura`, `ICON_Trail_Sakura`, `Advice.SpeedBonus` dans `UI_ZoneBanner`, 3 couleurs d'Index, `UI_Icon_Zone7`.
 - **Le jour même** : fermer les anciens serveurs, ne pas éteindre ensuite (packs payés en attente).
 - Rapport : `agents-rapport/zone7-2212.md` ; fiche d'origine de T-757 : `docs/claude/notes/2026-12-15_tests-retires-2.md`.
 

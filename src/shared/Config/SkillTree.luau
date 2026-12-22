@@ -673,9 +673,11 @@ if UPGRADES_LIST then
 	local traps = ById.Traps
 	if traps and defenseOn("Traps") then
 		categories.Traps = "Defense"
-		traps.MaxLevel = 3 -- trois pièges (Config/Traps.SlotLayoutThief) ; un ancien niveau 4 est lu 3
-		traps.Coded = 3
 		traps.RequiresRebirth = nil
+		if Features.TrapsThiefOnly == true or (Features.TrapsThiefOnlyDev == true and ProductIds.IsDev == true) then
+			traps.MaxLevel = 3 -- trois pièges (Config/Traps.SlotLayoutThief) ; un ancien niveau 4 est lu 3
+			traps.Coded = 3
+		end
 		traps.Description = "Traps behind your door stop thieves for a moment. One more trap each level."
 	end
 	for id, category in categories do
