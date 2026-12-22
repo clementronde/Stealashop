@@ -6,11 +6,11 @@
 #            BrokenTransparency lue, départ par Wave (0 / 0,3 / 0,55 / 0,8 s), direction Dir tournée par le coffre (posé à 90°),
 #            Dir fausse retournée (jamais vers le centre), Lift, couchés, fondu, détruits à 3,3 s, un son Vault_Break, poussière
 #            à chaque temps, version légère (un sur deux), ouverture apprise trop tard, repli sans UseDir ni BreaksAway.
-# Passe allumée (on : FortuneVaultBreak = true) et passe coupée (off : fichiers tels quels, hors DEV, comme avant).
+# Passe allumée (on : FortuneVaultBreak = true) et passe coupée (off : FortuneVaultBreak = false, hors DEV, comme avant).
 # Attentes en littéraux. Arbre d'avant L-796 v3 : rouge (interrupteur absent).
-# Trois ajouts au faux Roblox du banc a16, à la volée (le fichier n'est pas modifié) : service ServerStorage (lu par
+# Quatre ajouts au faux Roblox du banc a16, à la volée (le fichier n'est pas modifié) : service ServerStorage (lu par
 # FortuneTowerService), propriété Model.ModelStreamingMode (écrite à l'apparition du coffre) et CollectionService:RemoveTag
-# (WindowService.RemoveTarget).
+# (WindowService.RemoveTarget) ; 23/12 : BillboardGui.SizeOffset, Camera.ViewportSize et WorldToViewportPoint (barre sur la vitre, L-889).
 #   bash run.sh [racine du dépôt]     VERBOSE=1 : sortie complète
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -42,10 +42,10 @@ for MODE in on off; do
 		cat <<'EOF'
 do
 	local src = SOURCES["shared/Config/Features.luau"]
-	assert(src and string.find(src, "\tFortuneVaultBreak = false,\n", 1, true), "Features sans FortuneVaultBreak (avant L-796 v3)")
-	if COFFRE_MODE == "on" then
-		SOURCES["shared/Config/Features.luau"] = string.gsub(src, "\tFortuneVaultBreak = false,\n", "\tFortuneVaultBreak = true,\n")
-	end
+	-- 23/12 : allumé partout depuis le 17/12 (f0cd3ef2, Cantin : plus aucune différence entre DEV et PROD) : chaque passe pose sa valeur.
+	local text, n = string.gsub(src or "", "\tFortuneVaultBreak = %a+,\n", if COFFRE_MODE == "on" then "\tFortuneVaultBreak = true,\n" else "\tFortuneVaultBreak = false,\n")
+	assert(n == 1, "Features sans FortuneVaultBreak (avant L-796 v3)")
+	SOURCES["shared/Config/Features.luau"] = text
 end
 -- RemoveTag (WindowService.RemoveTarget, absent du faux Roblox du banc a16) : retiré de la liste des tags.
 CollectionServiceStub.RemoveTag = function(_, inst, tag)
@@ -60,6 +60,23 @@ return N
 ]]
 EOF
 		tr -d '\r' < "$A16/tests.luau" | awk '/^-+ démarrage$/ { exit } { print }'
+		cat <<'EOF'
+do -- propriétés réelles que ce faux Roblox ne connaît pas, lues par la barre de la vitrine (WindowHPOnGlass, L-889)
+	local function known(inst, key, value)
+		rawget(inst, "_known")[key] = true
+		rawget(inst, "_props")[key] = value
+	end
+	for _, gui in ReplicatedStorage.Assets.UI:GetDescendants() do
+		if gui:IsA("BillboardGui") then
+			known(gui, "SizeOffset", Vector2.new(0, 0))
+		end
+	end
+	known(Workspace.CurrentCamera, "ViewportSize", Vector2.new(1280, 720))
+	known(Workspace.CurrentCamera, "WorldToViewportPoint", function(_, _p)
+		return Vector3.new(640, 360, 10), true
+	end)
+end
+EOF
 		tr -d '\r' < "$H/coffre.luau"
 	} > "$OUT"
 	out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)

@@ -48,10 +48,11 @@ trap '[ -n "${KEEP:-}" ] || rm -rf "$T"' EXIT
 total_c=0
 total_f=0
 
-# 0. Valeurs livrées (lues dans le fichier, en littéraux) : éteint en PROD, allumé dans le jeu DEV.
+# 0. Valeurs livrées (lues dans le fichier, en littéraux) : allumé en PROD et dans le jeu DEV (17/12, f0cd3ef2, Cantin :
+# « je ne veux plus aucune différence entre dev et prod »).
 static_c=0
 static_f=0
-for want in "^\sTutorialSecondBoxLuck = false," "^\sTutorialSecondBoxLuckDev = true," ; do
+for want in "^\sTutorialSecondBoxLuck = true," "^\sTutorialSecondBoxLuckDev = true," ; do
 	static_c=$((static_c + 1))
 	if ! tr -d '\r' < "$F" | grep -qE "$want"; then echo "ÉCHEC : Features : ligne attendue $want"; static_f=$((static_f + 1)); fi
 done
@@ -98,11 +99,18 @@ for pass in off on; do
 	sed -i 's/^\tTutorialV4 = false,/\tTutorialV4 = true,/; s/^\tTutorialTrain5 = false,/\tTutorialTrain5 = true,/; s/^\tTutorialBatLater = false,/\tTutorialBatLater = true,/; s/^\tTutorialSpawnSafe = false,/\tTutorialSpawnSafe = true,/' "$OUT"
 	# Catalogue v3 (ItemsV3, partout depuis a497 ; la coupe du lot 1 le remet à false) : l'objet du tuto est le Jelly Double-Decker.
 	sed -i 's/^\tItemsV3 = false,/\tItemsV3 = true,/' "$OUT"
+	# 23/12 : la fin du tuto v4, sans les paliers d'après, allumés partout depuis le 17/12 (f0cd3ef2) : avec le v7 le tuto continue
+	# jusqu'au second vol, et le cadeau (22/12) écrit aussi dans Tutorial.Gifts. Le ×10 au second vol du v5 est prouvé par le banc
+	# tutov5 (sim, (7)). Un nom absent du fichier est une erreur : la passe serait fausse sans le dire.
+	for f in TutorialV5 TutorialV5Fix TutorialV7 TutorialGiftMessage TutorialGiftEarly; do
+		grep -qE "^\s$f = (true|false)," "$OUT" || { echo "$NAME : interrupteur $f introuvable : 0 vérification(s), 1 échec(s)"; total_f=$((total_f + 1)); }
+		sed -i "s/^\t$f = true,/\t$f = false,/" "$OUT"
+	done
 	if [ "$pass" = "on" ]; then
 		sed -i 's/^\tTutorialSecondBoxLuck = false,/\tTutorialSecondBoxLuck = true,/' "$OUT"
 		n=$(grep -cE "^\sTutorialSecondBoxLuck = true," "$OUT")
 	else
-		sed -i 's/^\tTutorialSecondBoxLuckDev = true,/\tTutorialSecondBoxLuckDev = false,/' "$OUT"
+		sed -i 's/^\tTutorialSecondBoxLuck = true,/\tTutorialSecondBoxLuck = false,/; s/^\tTutorialSecondBoxLuckDev = true,/\tTutorialSecondBoxLuckDev = false,/' "$OUT"
 		n=$(grep -cE "^\sTutorialSecondBoxLuck(Dev)? = false," "$OUT")
 		[ "$n" -ge 2 ] && n=1 || n=0
 	fi

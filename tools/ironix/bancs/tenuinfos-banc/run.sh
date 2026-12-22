@@ -57,9 +57,10 @@ A230="$N/a230-banc"
 SFILES="shared client/Controllers/UI server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/HotbarService.luau server/Services/PvPService.luau server/Services/HeldItemService.luau client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/HotbarController.luau client/Controllers/Unbox"
 CFILES="shared client/Controllers/HeldIncomeController.luau"
 # sources <fichiers> <passe client> : client (on ou off) : HeldIncomeAll = true (allumé en PROD, coupé par coupe.sh : objets
-# des autres joueurs suivis) ; « on » : HeldItemInfo = true aussi ; vide (serveur) : tel quel (setFeature dans srv-pre)
+# des autres joueurs suivis) ; HeldItemInfo posé selon la passe (23/12 : allumé partout depuis le 17/12, f0cd3ef2, Cantin : plus
+# aucune différence entre DEV et PROD) ; vide (serveur) : tel quel (setFeature dans srv-pre)
 sources() {
-	(cd "$SRC" && find $1 -name '*.luau' | sort) | awk -v root="$SRC" -v on="$2" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); if (on != "" && f == "shared/Config/Features.luau") { sub(/HeldIncomeAll = false/, "HeldIncomeAll = true", c) } if (on == "on" && f == "shared/Config/Features.luau") { n = sub(/HeldItemInfo = false/, "HeldItemInfo = true", c); if (n != 1) { print "error(\"tenuinfos : HeldItemInfo = false introuvable\")" } } printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
+	(cd "$SRC" && find $1 -name '*.luau' | sort) | awk -v root="$SRC" -v on="$2" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); if (on != "" && f == "shared/Config/Features.luau") { sub(/HeldIncomeAll = false/, "HeldIncomeAll = true", c) } if (on != "" && f == "shared/Config/Features.luau") { n = sub(/\n\tHeldItemInfo = (true|false),/, "\n\tHeldItemInfo = " (on == "on" ? "true" : "false") ",", c); if (n != 1) { print "error(\"tenuinfos : HeldItemInfo introuvable\")" } } printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 }
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
