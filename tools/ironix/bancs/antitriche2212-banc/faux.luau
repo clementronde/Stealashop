@@ -250,6 +250,8 @@ function spawnCharacter(p, at, walk)
 end
 local function hole(p)
 	local h = p.net
+	-- batch() : positions livrées par paquets ; donne le temps (s) jusqu'au paquet suivant.
+	if h.batch then return clock < (p.nextBatch or 0) end
 	return h.holeFor ~= nil and clock - p.t0 >= h.holeAt and clock - p.t0 < h.holeAt + h.holeFor
 end
 
@@ -277,6 +279,7 @@ function run(p, seconds, drive)
 					p.state.position = newest.position
 					p.root.AssemblyLinearVelocity = newest.velocity
 				end
+				if p.net.batch then p.nextBatch = clock + p.net.batch() end
 			end
 		end
 		acc += dt

@@ -280,6 +280,36 @@ for _, case in HONEST do
 		end
 	end
 end
+-- Positions livrées par paquets pendant toute la course, après un arrêt (cas L3b et L4a du banc a36) : un paquet toutes
+-- les 0,5 à 2 s, puis à intervalles irréguliers (0,1 à 2 s, graines fixes).
+if ON then
+	local plans = {}
+	for _, every in { 0.5, 0.9, 1.2, 1.7, 2 } do
+		table.insert(plans, { name = `{every} s`, make = function() return function() return every end end })
+	end
+	for seed = 1, 12 do
+		table.insert(plans, { name = `0,1 à 2 s (graine {seed})`, make = function()
+			local n = seed
+			return function()
+				n = n * 16807 % 2147483647
+				return 0.1 + 1.9 * (n % 1000) / 1000
+			end
+		end })
+	end
+	for _, plan in plans do
+		for _, fps in { 60, 20 } do
+			for _, walk in { 40, 70, 196 } do
+				local p = newPlayer(vec(0, G, 0), walk, { lag = 0.1, batch = plan.make() }, fps)
+				run(p, 5)
+				carry(p)
+				run(p, 20, runX())
+				run(p, 2.5)
+				check(stow(p) and strikes(p) == 0 and CARRYING[p] == true, `H2 course à {walk}, un paquet toutes les {plan.name}, serveur {fps} i/s : {strikes(p)} détection`)
+				leave(p)
+			end
+		end
+	end
+end
 check(cases >= 200, `H0 {cases} trajets honnêtes joués`)
 if not ON then
 	-- Relevé sur le code d'avant (commit d46fdecb, même banc) : 54 trajets honnêtes (sur les 320 joués) y étaient déjà refusés. Coupé = comme avant.

@@ -170,6 +170,7 @@ type Track = {
 	Samples: { Sample }, -- relevés de Budget, un par seconde, AntiCheat.HistorySeconds au plus
 	InvalidSince: number?, -- os.clock() de la première position non finie de suite ; nil = position finie
 	InvalidCount: number,
+	FullHold: number, -- LastFull n'avance pas avant cette heure (après un rattrapage de temps figé) ; 0 : libre
 	Refused: boolean, -- dernière position vue pendant un Allow, ou juste après : ignorée (inatteignable)
 	Connections: { RBXScriptConnection },
 }
@@ -781,12 +782,12 @@ local function evaluate(player: Player, track: Track, position: Vector3, speed: 
 		return "Anomaly", `anomalie de vitesse {#anomalies}/{AntiCheat.MaxAnomalies} : {detail}`
 	end
 	track.Credit = available - moved
-	if strict and stale > 0 then
-		-- Le temps figé permet le rattrapage, il ne remplit pas la réserve (sinon le point du retour avance avec la triche).
-		track.Credit = math.max(available - r * stale - moved, 0)
+	if strict and stale > 0 and moved >= STILL then
+		-- Le temps figé cache un excès pendant le rattrapage : le point du retour n'avance pas avec lui (aucun effet sur la détection).
+		track.FullHold = now + AntiCheat.BurstSeconds
 	end
 	track.LastValid = position
-	if track.Credit >= r * AntiCheat.BurstSeconds then
+	if track.Credit >= r * AntiCheat.BurstSeconds and now >= track.FullHold then
 		track.LastFull = position -- réserve (presque) pleine : rien d'emprunté jusqu'ici
 	end
 	local flying = airborne(track, position, (position - last).Magnitude, dt, now)
@@ -1060,6 +1061,7 @@ local function watch(player: Player, character: Model)
 		InvalidSince = nil,
 		InvalidCount = 0,
 		Refused = false,
+		FullHold = 0,
 		Connections = {},
 	}
 	tracks[player] = track
