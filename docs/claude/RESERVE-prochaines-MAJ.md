@@ -64,7 +64,7 @@
 | **Défense de la boutique** : pièges, caméras, radar, marquage du frappeur, barre de PV de la vitre | `Traps`, `NewTraps`, `Cameras`, `CameraRadar`, `ShopDefenseMark`, `GlassHealthBar` : éteint | Cantin 10/12 ; Clément 07/12 : défense plus tard | Décider l'équilibre de la défense | T-570, T-571 |
 | **Gardes de la boutique** : agent qui poursuit le voleur, garde à la porte | `Bodyguards`, `DoorGuard` : éteint | Retirés pour la V1, Cantin 27/11 | Avec la défense | L-163 |
 | **Renaissance** : bouton, écran, avertissement, bonus permanent | `Rebirth`, `RebirthBT`, `RebirthKeepAll`, `RebirthCashWarning` : éteint | Cantin 10/12 | Décider ce qu'elle remet à zéro (seul l'argent ? L-545) | T-605, T-635 |
-| **Potions** : au sol, onglet, tuiles PotionLuck et PotionTime | `Potions` : éteint · `WheelNoPotions` : allumé | Cantin 10/12 ; 17/12 : « je pense pas qu'on va remettre des potions » | Rien | L-738 · T-701 |
+| **Potions** : au sol, onglet, tuiles PotionLuck et PotionTime, événement admin POTION RAIN | `Potions` : éteint · `WheelNoPotions` : allumé | Cantin 10/12 ; 17/12 : « je pense pas qu'on va remettre des potions » | Rien | L-738 · T-701 |
 | **Cabine d'essayage** et sa tuile | `FittingRoom` : éteint | Cantin 10/12 | Rien de technique | T-686 |
 | **Étiquette « BEST »** de l'écran Upgrades | `UpgradesBestTag` : éteint | Clément 22/12 : « y a pas de best » ; accord de Cantin | Retiré pour de bon : `BestTag` n'est plus au contrat | L-1001 |
 | **« View all tiers »** : tous les paliers de Speed dans la boutique Robux | `TrainingTierPicker` : éteint | Cantin 11/12 : « pas beau » | UI de Clément | L-653 · T-618 |
@@ -75,11 +75,11 @@
 | **« Pick Lock »** : crocheter l'antivol d'un objet | `Lockpick` : éteint | Clément 03/12, Cantin 05/12 ; jamais sorti | Décision de Cantin | L-604 |
 | **Objet lâché à une capture, sans limite de temps** | `GuardDropForever` : éteint | Clément 14/12 : « Laisser objet infiniment au sol quand attraper par guard » ; coupé par Cantin le 18/12 : 90 s au sol | Rien | — |
 | **Bouton de vitesse qui bat** sur son tapis | `TreadmillSpeedOffer` : éteint | Cantin 15/12, coupé le 16/12 | Décision de Cantin | L-467 |
-| **Silhouettes de la zone d'avant** à l'ouverture | `UnboxSilhouettesPrevZone` : éteint | Clément 02/12, Cantin 05/12 | Sans doute dépassé par le nouveau film d'ouverture : à vérifier | L-600 |
-| **Caméra dégagée** quand un rayon bouche l'ouverture | `UnboxAisleCamera` : éteint | Cantin 10/12 : « il y a une étagère juste derrière nous » | Sans doute dépassé par la caméra des magasins : à vérifier | — |
+| **Silhouettes de la zone d'avant** à l'ouverture | `UnboxSilhouettesPrevZone` : éteint | Clément 02/12, Cantin 05/12 | Rien. **Remplacé**, vérifié dans le code le 22/12 : dans les magasins, par le défilement d'objets (`UnboxItemRoll`) et les films (`UnboxCinemaV22`, `UnboxV29`), tous allumés. Rallumé, il ne changerait plus que l'ancienne scène : tuto, camion, fourgon, Fortune Vault. Code gardé | L-600 |
+| **Caméra dégagée** quand un rayon bouche l'ouverture | `UnboxAisleCamera` : éteint | Cantin 10/12 : « il y a une étagère juste derrière nous », puis « reviens comme avant […] mais tu caches l'étagère » | Rien. **Remplacé**, vérifié dans le code le 22/12, par le masquage des étagères (`UnboxHideShelves`), et `CinemaV22AisleFix` pour le film : allumés. Code gardé | — |
 | **Marques en plus de la flèche** du tuto v4 | `TutorialV4Marks` : éteint | Clément 13/12 : « une seule flèche », « un seul rectangle » | Rien | L-893 |
 | **Fourgon dans la bannière d'événement** | `ArmoredVanBanner` : éteint | Clément 02/12 | Rien | L-598 |
-| **Rayons remplis en 0,75 s** à la tombée de la nuit | `NightRefillSpread` : éteint | — | À corriger d'abord : casse l'annonce de l'aube (banc a522) | — |
+| **Rayons remplis en 0,75 s** à la tombée de la nuit | `NightRefillSpread` : éteint | — | À retirer, plus à corriger : sans effet depuis `NightFreezeFix` (allumé), qui répartit les rayons sur 2,4 s. Correctif prêt et prouvé : `agents-rapport/menage-2212.md` | banc `menage2212` |
 
 ## D. Idées et demandes, rien de codé
 
@@ -146,6 +146,12 @@ Déjà demandé : l'écran pour offrir à un autre joueur (18/12, L-972 ; sectio
 | **Tuto sauté dans Studio** | `TutorialSkipInStudio` : éteint | Un Play de Studio a le tuto comme en PROD | Rien | — |
 | **Anciennes ouvertures** ; ne servent pas de repli | `RevealOnCrate`, `UnboxChestV5`, `UnboxCinemaV2` : éteint | Réserve du 17/12 : remplacées par la v22b | Rien | banc `ref1712v22` |
 | **Mise en scène d'ouverture** d'avant | `UnboxCamera` : éteint | Coupée en PROD le 13/12 par la clé Configs `Feature_UnboxCamera = false`, puis dans le fichier | Rien | L-768 |
+| **Joueurs qui se bousculent** | `PlayerCollision` : éteint (voulu) | Cantin 23/11 : les joueurs se traversent, contre le « fling » (se faire projeter par un autre) | Rien | a400 |
+| **×3 Luck mis en attente** : carte « Soon », pas de vente | `Luck3OnHold` : éteint (= en vente) | Cantin 07/12 : en attente de sa décision ; 13/12 : « oui » au déblocage | Rien ; à rallumer pour suspendre la vente | — |
+| **Achats Robux dans le DEV publié** | `DevPublishedPurchases` : éteint | Cantin 11/12 : « dans le dev publié, on s'en fout, tu peux couper ». Sans effet en PROD ni dans Studio | Rien ; à rallumer le temps d'un achat réel au DEV | — |
+| **Liste blanche stricte des commandes admin** en PROD (audit du 13/12, X3) | `AdminAllowedExact` : éteint | Éteint à sa création par la règle C2. **Raison de le laisser éteint depuis : introuvable** (`git log`, liaison) | Décision de Cantin. Rien ne changerait aujourd'hui : les 4 commandes visées sont déjà dans la liste | banc `adminjournal` |
+| **Bouton « Odds » caché** sur les offres de Luck | `LuckOddsHidden` : éteint (= bouton montré) | Cantin 11/12 : caché ; 13/12 : remis, la règle Roblox veut les chances montrées avant l'achat | Rien ; ne pas rallumer | banc `chancesvraies` |
+| **Enseigne des boutiques retirée** | `PlotSignRemoved` : éteint (= enseigne présente) | Clément 13/12 : retirée ; Cantin et Clément 18/12 : remise, pour reconnaître sa boutique de loin | Rien | L-858, L-969 |
 
 ## H. Fait
 
