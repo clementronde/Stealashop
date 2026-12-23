@@ -4982,7 +4982,7 @@ local Features = {
 	-- Cantin 21/12 : aura du palier de la série, vue par tous (StealStreakAuraController ; repli provisoire du code tant que les
 	-- modèles FX_StealStreak_1 à _3 de Clément manquent). Éteinte jusqu'à son visuel. false = aucune aura.
 	StealStreakAura = false,
-	StealStreakAuraDev = false,
+	StealStreakAuraDev = true,
 	-- Cantin 21/12 (« classement du meilleur défenseur ») : classement de la semaine « TOP DEFENDER WEEK » (stat WeeklyDefense) :
 	-- 1 point par défense réussie, au plus 1 par voleur toutes les 5 min (WeeklyLeaderboardService, Config/WeeklyLeaderboard.
 	-- Defense) ; panneau du hub (tag Leaderboard, Stat = WeeklyDefense) et statue facultatifs. false = comme avant.
@@ -5026,7 +5026,7 @@ local Features = {
 	-- ÉTEINT, choix de Cantin attendu : banc batrewind (réseau simulé, joueurs en course), coups vus touchés refusés 85 % → 23 %,
 	-- mais coups vus ratés comptés 6,5 % → 23 %, et la victime voit son frappeur à 50 studs en moyenne au lieu de 13.
 	BatServerRewind = false,
-	BatServerRewindDev = false,
+	BatServerRewindDev = true,
 	-- N9, Cantin 21/12 (RESET d'un profil en PROD, sauvegardes réelles) : la commande admin ResetProfile devient sûre et permise en
 	-- PROD : admins de Admin.UserIds seulement, mot tapé, copie datée du profil AVANT l'effacement (copie ratée = refus, rien
 	-- n'est effacé), tout ce qui vient d'un achat Robux gardé, journal, et retour à la dernière copie (mot RESTORE).
@@ -5040,7 +5040,7 @@ local Features = {
 	-- n'est pas livré ; lu à chaque passage côté serveur, au démarrage côté client. false = ni liste, ni message, comme avant.
 	WantedList = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
-	WantedListDev = false,
+	WantedListDev = true,
 	-- L-977 point 2, Cantin 22/12 (« but toujours visible ») : l'objectif « ZONE n, vitesse / requise » reste sur le HUD hors du
 	-- tapis aussi, en plus petit ; caché pendant tuto, ouverture, braquage, portage, fuite, mini-jeu, fenêtre ou annonce ; zone
 	-- atteinte : « ZONE n OPEN », puis la suivante (TreadmillGoalController). Remplace la limite au tapis demandée par Clément le
@@ -5206,17 +5206,17 @@ local Features = {
 	-- Config/ContextOffers). ContextOffers : l'effet de ce qui est payé et la proposition ; false = rien de proposé, un reçu reste
 	-- à Roblox, ce qui est déjà payé attend au profil, exactement comme avant pour tous. Éteint partout : aucun produit créé.
 	ContextOffers = false,
-	ContextOffersDev = false,
+	ContextOffersDev = true,
 	-- La vente de chaque offre, seule (demande aussi ContextOffers) : Lock 30 min, porte d'un coup, vitrine d'un coup, Quick
 	-- Grab. false = plus proposée ; ce qui est payé est livré et sert quand même. Lus à chaque usage.
 	ContextShopLock30 = false,
 	ContextShopLock30Dev = false,
 	ContextDoorSmash = false,
-	ContextDoorSmashDev = false,
+	ContextDoorSmashDev = true,
 	ContextWindowSmash = false,
-	ContextWindowSmashDev = false,
+	ContextWindowSmashDev = true,
 	ContextQuickGrab = false,
-	ContextQuickGrabDev = false,
+	ContextQuickGrabDev = true,
 	-- L-999 (Clément et Cantin, 22/12) : objet ramené d'un magasin PNJ (remote ItemSecured, from = "Store"), le bandeau
 	-- UI_Escape.SecuredBanner tombe du haut 2 s à la place de Card, Banner, Veil et SecuredFx (UiFeelController,
 	-- Escape/SecuredBanner). Lu à chaque arrivée. Un objet volé à un joueur garde la carte. false = la carte, comme avant.
@@ -5486,26 +5486,26 @@ local Features = {
 	-- garantis d'une rareté au-dessus du colis typique de sa zone, jusqu'à la nuit (FeaturedStoreService, Config/FeaturedStore).
 	-- Lu à chaque aube. false = rien, comme avant.
 	FeaturedStore = false,
-	FeaturedStoreDev = false,
+	FeaturedStoreDev = true,
 	-- Idée 8 du 22/12 (Cantin n'a pas encore choisi) : compte à rebours de fête, puis feux d'artifice, pluie d'objets et un titre gardé
 	-- par les joueurs présents à zéro (CountdownService, Config/Countdown ; format Countdown de Config/LiveEvents, titre de Config/Titles).
 	-- Lancé au panneau admin ou aux heures de la clé Countdown_UnixTimes (Creator Hub > Configs). Lu au démarrage. Après la fête, le
 	-- laisser allumé : éteint, le titre gagné n'est plus montré (le profil le garde). false = ni format, ni titre, ni service, comme avant.
 	CelebrationCountdown = false,
-	CelebrationCountdownDev = false,
+	CelebrationCountdownDev = true,
 	-- 23/12, idée 2 de agents/essaim-2212/idees.md (pas encore choisie par Cantin) : quêtes du jour tirées parmi 16 selon le
 	-- joueur et le serveur, un genre une seule fois par jour, bonus quand les 3 sont réclamées (Config/Quests.PlusList,
 	-- QuestService). Lu à chaque tirage ; sans effet si MoneyFixes2212 est coupé. Argent et sauvegarde : PROD après un essai. false = le tirage parmi 6, sans bonus ; une
 	-- quête en plus déjà tirée reste valable jusqu'à minuit UTC.
 	QuestsPlus = false,
-	QuestsPlusDev = false,
+	QuestsPlusDev = true,
 	-- Idée 3 du 22/12 (pas encore choisie par Cantin : éteinte partout) : prime sur le voleur en série (BountyService,
 	-- Config/Bounty). À 5 vols réels d'affilée (demande StealStreak), son nom et sa prime sont annoncés ; celui qui le frappe
 	-- pendant qu'il porte un objet, hors zone safe, la touche ; chaque vol de plus la fait monter. Une prime par couple de
 	-- joueurs et par jour (champ facultatif BountyDay du profil). Argent : test joué avant la PROD. Lu au démarrage.
 	-- false = aucun écouteur, rien d'écrit.
 	ThiefBounty = false,
-	ThiefBountyDev = false,
+	ThiefBountyDev = true,
 }
 
 export type Features = typeof(Features)

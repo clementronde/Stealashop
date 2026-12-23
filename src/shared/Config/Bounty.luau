@@ -19,7 +19,7 @@ local Bounty = {
 	-- À CHOISIR PAR CANTIN (montage entre comptes) : primes par jour UTC et par joueur, touchées ou subies ; une seule par couple de
 	-- joueurs, dans un sens ou dans l'autre. Gain maximal d'un joueur par jour = MaxPairsPerDay × MaxSeconds de son revenu :
 	-- 10 = 50 min ; 3 = 15 min (conseil de la relecture). Borne aussi la mémoire du jour du profil (champ BountyDay).
-	MaxPairsPerDay = 10,
+	MaxPairsPerDay = 3,
 
 	-- Coups qui comptent (BatService.OnHit) : le voleur porte un objet. Un intrus frappé dans une boutique est en zone safe.
 	HitUsages = { Box = true, Thief = true, Defend = true } :: { [string]: boolean },

@@ -41,8 +41,8 @@
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Wheel = require(script.Parent.Wheel)
 
--- QuestsPlus : minutes de revenus du bonus des 3 quêtes réclamées. V0 : 10, le plus gros lot d'argent de List ; 5 marche aussi.
-local BONUS_MINUTES = 10
+-- QuestsPlus : minutes de revenus du bonus des 3 quêtes réclamées. V0 : 5 (conseil, 23/12, à confirmer par Cantin) ; 10 marche aussi.
+local BONUS_MINUTES = 5
 
 export type Event =
 	"Heist" | "OpenBox" | "EarnCash" | "Treadmill" | "StealPlayer" | "BreakWindow"
