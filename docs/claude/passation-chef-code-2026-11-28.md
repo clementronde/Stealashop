@@ -20,11 +20,14 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 | Quoi | Branche | À trancher |
 | --- | --- | --- |
 | Magasin vedette à l'aube | `ac4d21f80b2e7d85c` | l'idée ; zone 3 encore à +72 % de revenu |
-| Quêtes élargies | `a536ba7220a3c08a1` | l'idée ; bonus de 10 ou 5 min ; relecture profonde |
-| Prime sur le voleur en série | `a48411475eec705de` | l'idée ; compte-t-elle en zone safe ; relecture profonde |
+| Quêtes élargies | `a536ba7220a3c08a1` (2d8039be, relue et corrigée) | l'idée ; bonus de 10 ou 5 min ; C44 |
+| Prime sur le voleur en série | `a48411475eec705de` (34b7f6a8, relue et corrigée) | l'idée ; zone safe ; 10 ou 3 primes par jour |
 | Décompte du Nouvel An | `aa96df86664b6e40f` | avant le 31/12 |
-| Lock 30 min, porte et vitrine d'un coup, Quick Grab | `a9890a93b7bb7f174` | quatre questions de prix et de limite ; relecture profonde |
+| Lock 30 min, porte et vitrine d'un coup, Quick Grab | `a9890a93b7bb7f174` (d03fd1ca, relue et corrigée) | prix, nombre de prises, limites A19 à A22 codées |
+| Gamepass acheté pendant une panne de Roblox | `a4da4f74b2e8e6c47` (ea2901bd) | C43 ; avec elle, `Passes` de `Types/Profile` accepte « Unsure » |
 | L-1009 caméra du crochetage, L-1013 carte « caisse rare », L-1014 cartes Unlocked v5 | `a37423dd4e870e583` | demandes de Clément de la nuit |
+
+**Recette de fusion de chaque branche** (conflits, bancs à inscrire, contrôles) : `agents-rapport/repetition-2312.md`. L'agent `afcb7ef1a8626248d` contient les six à la fois : ne pas fusionner.
 
 Journal détaillé (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agents-rapport/`. **`CLAUDE.md` neuf** : l'oui de Cantin est donné, celui de Clément est demandé (L-1000) ; texte prêt : `docs/claude/organisation/2026-12-22_CLAUDE-propose.md`.
 

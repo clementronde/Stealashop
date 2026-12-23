@@ -71,14 +71,14 @@ A14 et C3 manquent exprès : ils sont réglés (voir la fin de la partie C).
 | **A18** | **Décompte du Nouvel An** : 60 s, feux d'artifice, 5 min de pluie d'objets, un titre à vie pour ceux qui sont là | « HAPPY NEW YEAR! », titre « MIDNIGHT CREW » ; trois passages possibles (Paris, New York, Los Angeles), sans admin | Le nom du titre, et surtout la date : à publier **avant le 31/12** | **Oui** |
 | **A23** | **Quêtes élargies** : trois par jour parmi 16 au lieu de 6, jamais une impossible à finir, et un bonus quand les trois sont réclamées | Bonus de 10 min de revenu | L'argent des quêtes passe de 8 à 20 min de revenu par jour. Avec un bonus de 5 min : 15 | **Oui, avec 5 min**. Relue cette nuit : une triche entre amis et une quête trop dure trouvées et corrigées ; essai avant la PROD (argent) |
 
-**Quatre offres Robux selon l'endroit.** Tu les voulais « pour une prochaine mise à jour » : elles sont codées, rien n'est en vente et aucun produit n'est créé. Trois sont trop fortes telles quelles, et il manque la carte de Clément.
+**Quatre offres Robux selon l'endroit.** Tu les voulais « pour une prochaine mise à jour » : elles sont codées, rien n'est en vente et aucun produit n'est créé. Relues et corrigées cette nuit. **Les limites de la colonne « Conseil » sont maintenant codées** ; chacune s'enlève d'une valeur. Il reste à fixer les prix, et il manque la carte de Clément.
 
 | N° | L'offre | Aujourd'hui | Le problème | Conseil |
 | --- | --- | --- | --- | --- |
-| **A19** | Lock 30 min | 19 R$, autant d'achats qu'on veut | Moins cher que le Lock 10 min (30 R$), et une boutique peut rester fermée des heures | **Plus cher que le Lock 10 min**, un seul à la fois ; ou retirer le Lock 10 min |
-| **A20** | Porte d'un joueur cassée d'un coup | 19 R$, un coup, contre tous les joueurs | La porte passe d'environ 6 s à un coup : la victime n'a presque plus le temps de réagir | **Contre tous, mais une fois par boutique toutes les 10 min** |
-| **A21** | Vitrine d'un magasin cassée d'un coup | Prix à fixer, toutes les zones | Un débutant peut ouvrir la zone 6 seul et, si les vigiles dorment, rentrer avec l'objet | **Au plus une zone au-dessus de la meilleure déjà braquée** ; prix à fixer ensemble |
-| **A22** | Quick Grab : voler sans rester appuyé | Un nombre de prises, à fixer avec le prix | Modéré seul ; avec la porte d'un coup, la première prise tombe d'environ 7 s à moins d'une seconde | **Des prises et pas à vie**, jamais en même temps que la porte d'un coup |
+| **A19** | Lock 30 min | 19 R$, autant d'achats qu'on veut | Moins cher que le Lock 10 min (30 R$), et une boutique peut rester fermée des heures | **Plus cher que le Lock 10 min** ; un seul à la fois (codé). Plus jamais proposé à un joueur déjà protégé |
+| **A20** | Porte d'un joueur cassée d'un coup | 19 R$, un coup, contre tous les joueurs | La porte passe d'environ 6 s à un coup : la victime n'a presque plus le temps de réagir | **Contre tous, mais une fois par boutique toutes les 10 min** (codé) |
+| **A21** | Vitrine d'un magasin cassée d'un coup | Prix à fixer, toutes les zones | Un débutant peut ouvrir la zone 6 seul et, si les vigiles dorment, rentrer avec l'objet | **Au plus une zone au-dessus de la meilleure déjà braquée** (codé) ; prix à fixer ensemble |
+| **A22** | Quick Grab : voler sans rester appuyé | Un nombre de prises, à fixer avec le prix | Modéré seul ; avec la porte d'un coup, la première prise tombe d'environ 7 s à moins d'une seconde | **Des prises et pas à vie**, jamais en même temps que la porte d'un coup (codé) ; combien de prises ? |
 
 **Trois demandes de Clément**
 
