@@ -5622,6 +5622,13 @@ function StoreHeistService.RefillAll(spread: boolean?, window: number?): number
 	return #list
 end
 
+-- L-905 (ContextOfferService) : un coup de `player` sur la vitrine du magasin `model` serait-il refusé par « un seul braquage à
+-- la fois » (hitGate) ? Sans message.
+function StoreHeistService.BusyElsewhere(player: Player, model: Instance): boolean
+	local target = stores[model]
+	return target ~= nil and otherHeist(player, target) ~= nil
+end
+
 function StoreHeistService.IsOpen(store: Instance | string): boolean
 	local found = if type(store) == "string" then storesById[store] else stores[store]
 	return found ~= nil and found.Open

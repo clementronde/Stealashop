@@ -129,6 +129,11 @@ local Attributes = {
 		-- Posé par le code, lu par le client
 		{ Name = "BaseShieldUntil", On = "parcelle PlayerPlot sous bouclier de base (et Player de son propriétaire) : heure serveur de fin (Workspace:GetServerTimeNow()) ; absent = pas de bouclier (L-981)", By = "BaseShieldService, PvPService, PvPController, RefusedHit, dôme de Clément" },
 		{ Name = "BaseShieldTier", On = "parcelle PlayerPlot sous bouclier de base : 1 (1 h, essai offert), 2 (24 h) ou 3 (72 h), couleur du dôme ; absent = pas de bouclier (L-981)", By = "BaseShieldService, dôme de Clément" },
+		{ Name = "ContextOffer", On = "Player : clé de l'offre Robux de l'endroit où il est (ShopLock30, DoorSmash, WindowSmash, QuickGrab) ; absent = aucune (L-817, L-905)", By = "ContextOfferService, future carte UI_ContextOffer" },
+		{ Name = "PaidDoorSmash", On = "Player : portes d'un coup payées, pas encore utilisées ; absent = aucune (L-817)", By = "ContextOfferService, future carte UI_ContextOffer" },
+		{ Name = "PaidWindowSmash", On = "Player : vitrines d'un coup payées, pas encore utilisées ; absent = aucune (L-905)", By = "ContextOfferService, future carte UI_ContextOffer" },
+		{ Name = "PaidQuickGrab", On = "Player : prises Quick Grab payées qui restent ; absent = aucune (L-905)", By = "ContextOfferService, PvPController, UnboxController, future carte UI_ContextOffer" },
+		{ Name = "OneHitDoor", On = "parcelle PlayerPlot dont la porte a été cassée par une porte d'un coup (booléen, jusqu'à la casse suivante ; L-817)", By = "ContextOfferService, PvPController, UnboxController" },
 		{ Name = "HazardArmedAt", On = "Player dans un magasin piégé : heure serveur où ses pièges comptent, −1 au repos", By = "StoreHazardService, StoreHazardController" },
 		{ Name = "HazardSeenAt", On = "Player : heure serveur où une caméra a commencé à le voir", By = "StoreHazardService, StoreHazardController" },
 		{ Name = "HazardHitAt", On = "pièce d'un dossier Hazards : heure serveur du dernier déclenchement", By = "StoreHazardService, StoreHazardController" },

@@ -114,7 +114,8 @@ type PlotWatch = {
 	Door: Instance?,
 	Allowed: boolean, -- le joueur local peut voler ici en ce moment (revu à chaque tour)
 	Mine: boolean, -- boutique du joueur local (revu à chaque tour)
-	Version: number, -- renouvelé quand Allowed ou Mine change : ses objets sont alors revus
+	Hold: number, -- maintien de ses invites (revu à chaque tour ; L-905)
+	Version: number, -- renouvelé quand Allowed, Mine ou Hold change : ses objets sont alors revus
 	Gui: BillboardGui?,
 	Point: Attachment?,
 	Text: PanelText?,
@@ -219,6 +220,11 @@ local FeaturesCfg: any = optionalModule(Config, "Features") or {}
 local ProductIdsCfg: any = optionalModule(Config, "ProductIds") or {}
 local SafeZoneApi: any = optionalModule(Shared, "SafeZone")
 local BaseShield: any = optionalModule(Config, "BaseShield") -- L-981
+-- L-905 : maintien de l'invite de vol, 0 avec une prise Quick Grab payée (attributs posés par ContextOfferService).
+local ContextOffers: any = optionalModule(Config, "ContextOffers")
+local function holdTime(plot: Instance): number
+	return if ContextOffers ~= nil then ContextOffers.HoldTime(localPlayer, plot, PvP.StealGrabTime) else PvP.StealGrabTime
+end
 local SAFE_ZONE_PANELS: boolean = SafeZoneApi ~= nil
 	and (FeaturesCfg.ShopInfoSafeZone == true or (FeaturesCfg.ShopInfoSafeZoneDev == true and ProductIdsCfg.IsDev == true))
 
@@ -416,7 +422,8 @@ local function makePrompt(watch: ItemWatch, plot: Model)
 	end)
 	prompt.Triggered:Connect(function()
 		holdBegan = nil
-		Net.Client.StealItem:Fire(plotIndex, slot, "End") -- fin du maintien
+		-- Fin du maintien ; sans maintien (Quick Grab, L-905), l'appui n'a pas envoyé de début : c'est lui.
+		Net.Client.StealItem:Fire(plotIndex, slot, if prompt.HoldDuration > 0 then "End" else "Begin")
 		playGrab()
 	end)
 	prompt.Parent = part
@@ -452,6 +459,9 @@ local function refreshItem(watch: ItemWatch)
 	if prompt then
 		-- Cantin 21/12 (Features.DisplayGlass) : objet encore sous sa vitre (attribut de DisplayGlassService), pas d'invite.
 		local enabled = state.Allowed and watch.Model:GetAttribute("UnderGlass") ~= true
+		if prompt.HoldDuration ~= state.Hold then
+			prompt.HoldDuration = state.Hold
+		end
 		if prompt.Enabled ~= enabled then
 			prompt.Enabled = enabled
 		end
@@ -779,6 +789,7 @@ local function watchPlot(instance: Instance): PlotWatch?
 		Door = nil,
 		Allowed = false,
 		Mine = false,
+		Hold = PvP.StealGrabTime,
 		Version = newVersion(),
 		Gui = nil,
 		Point = nil,
@@ -802,8 +813,9 @@ local function updatePlot(watch: PlotWatch, root: BasePart?)
 	local plot = watch.Plot
 	local mine = isMine(plot)
 	local allowed = canStealIn(watch, root)
-	local changed = mine ~= watch.Mine or allowed ~= watch.Allowed
-	watch.Mine, watch.Allowed = mine, allowed
+	local hold = holdTime(plot)
+	local changed = mine ~= watch.Mine or allowed ~= watch.Allowed or hold ~= watch.Hold
+	watch.Mine, watch.Allowed, watch.Hold = mine, allowed, hold
 	if changed then
 		watch.Version = newVersion()
 	end

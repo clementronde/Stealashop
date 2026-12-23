@@ -24,22 +24,45 @@ local ContextOffers = {
 		-- L-817 : dans sa boutique.
 		{ Key = "ShopLock30", Feature = "ContextShopLock30", Price = 19, LockMinutes = 30, DisplayName = "Lock 30 min", Effect = "Your shop locked for 30 min" },
 		-- L-817 : devant la porte d'une autre boutique. Une porte par achat.
-		{ Key = "DoorSmash", Feature = "ContextDoorSmash", Price = 19, Uses = 1, DisplayName = "One-Hit Door", Effect = "Your next shop door breaks in 1 hit" },
+		{ Key = "DoorSmash", Feature = "ContextDoorSmash", Price = 19, Uses = 1, DisplayName = "One-Hit Door", Effect = "Break this shop's door in 1 hit" },
 		-- L-905 : devant la vitrine d'un magasin PNJ. Une vitrine par achat. Prix : à fixer par Cantin.
-		{ Key = "WindowSmash", Feature = "ContextWindowSmash", Price = 0, Uses = 1, DisplayName = "One-Hit Window", Effect = "Your next store window breaks in 1 hit" },
+		{ Key = "WindowSmash", Feature = "ContextWindowSmash", Price = 0, Uses = 1, DisplayName = "One-Hit Window", Effect = "Break this store's window in 1 hit" },
 		-- L-905 : dans une boutique ouverte au vol. Prix et nombre de prises par achat : à fixer par Cantin.
 		{ Key = "QuickGrab", Feature = "ContextQuickGrab", Price = 0, Uses = 0, DisplayName = "Quick Grab", Effect = "Steal from players without holding" },
 	} :: { Offer },
 	Interval = 1, -- s entre deux relevés (offre proposée, verrou payé restant)
-	-- Sur le Player : clé de l'offre proposée à cet endroit (absent : aucune), lue par la carte UI_ContextOffer.
+	-- Limites de jeu, V0 conseillées à Cantin (A19 à A22, 23/12), pas encore tranchées. 0 = sans limite.
+	Limits = {
+		OneLock = 1, -- A19 : Lock 30 min pas proposé tant que sa boutique est déjà verrouillée
+		DoorShopCooldown = 600, -- A20 : s entre deux portes d'un coup sur la même boutique, tous voleurs confondus
+		WindowZonesAbove = 1, -- A21 : vitrine d'un coup, zones au plus au-dessus de la meilleure zone déjà braquée
+		NoQuickGrabAfterSmash = 1, -- A22 : Quick Grab sans effet dans une boutique ouverte par une porte d'un coup
+	},
+	-- V0 : part des PV en dessous de laquelle une porte ou une vitrine est « presque cassée » : ni proposée, ni payée. 0 = jamais.
+	MinTargetHP = 0.5,
+	-- Sur le Player : clé de l'offre de cet endroit (absent : aucune), lue par la carte UI_ContextOffer. Paid<Key> absent :
+	-- à acheter ; présent : déjà payée, le clic vise cette cible sans rien acheter.
 	Attribute = "ContextOffer",
-	-- Sur le Player, %s = Key : utilisations payées qui lui restent (absent : aucune).
+	-- Sur le Player, %s = Key : utilisations payées dont il peut se servir (absent : aucune, ou son tuto est en cours).
 	UsesAttribute = "Paid%s",
+	-- Sur la parcelle : true = sa porte a été ouverte par une porte d'un coup (A22), jusqu'à la casse suivante.
+	SmashedAttribute = "OneHitDoor",
 	Messages = {
-		DoorSmash = "One-Hit Door ready: the next shop door you hit breaks!",
-		WindowSmash = "One-Hit Window ready: the next store window you hit breaks!",
+		DoorSmash = "One-Hit Door ready: hit that shop door once!",
+		WindowSmash = "One-Hit Window ready: hit that store window once!",
 		QuickGrab = "Quick Grab ready: just tap to steal!",
 	},
 }
+
+-- Quick Grab sert-il dans la boutique `plot` (A22) ? Même règle au serveur (ContextOfferService) et chez le client (HoldTime).
+function ContextOffers.QuickGrabHere(plot: Instance): boolean
+	return ContextOffers.Limits.NoQuickGrabAfterSmash == 0 or plot:GetAttribute(ContextOffers.SmashedAttribute) ~= true
+end
+
+-- Client (PvPController, UnboxController) : maintien de l'invite de vol dans `plot` : 0 avec une prise Quick Grab, sinon `normal`.
+function ContextOffers.HoldTime(player: Player, plot: Instance?, normal: number): number
+	local uses = player:GetAttribute(string.format(ContextOffers.UsesAttribute, "QuickGrab"))
+	return if type(uses) == "number" and uses > 0 and plot ~= nil and ContextOffers.QuickGrabHere(plot) then 0 else normal
+end
 
 return DeepFreeze(ContextOffers)

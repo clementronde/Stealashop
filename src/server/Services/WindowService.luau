@@ -130,13 +130,17 @@
 --   WindowService.GetFreePlotHP(model) -> number
 --       Point d'accroche du bot joueur (L-105) : PV max de la porte d'une parcelle libre (OwnerUserId = 0),
 --       0 (incassable) par défaut ; BotService le remplace pour la parcelle de son bot.
---   WindowService.TakeOneHit(player, kind) -> boolean
+--   WindowService.TakeOneHit(player, kind, model, share) -> boolean
 --       L-817, L-905 : point d'accroche posé par ContextOfferService (false par défaut) ; appelé juste avant les dégâts d'un coup
 --       déjà accepté sur une vitrine PNJ ou une porte de boutique qu'il ne casserait pas. true : une casse « d'un coup » payée
---       vient d'être retirée au joueur, ce coup casse. Sans yield. Une erreur compte pour false.
---   WindowService.NearestIntact(player, range) -> (string?, Model?)
---       L-817, L-905 : genre (« NPC » ou « Plot ») et modèle de la vitrine intacte et cassable la plus proche de `player`, à
---       `range` studs au plus ; jamais sa boutique ni une cible d'événement.
+--       vient d'être retirée au joueur, ce coup casse. share = part des PV qui restent (0 à 1). Sans yield. Une erreur compte
+--       pour false.
+--   WindowService.NearestIntact(player, range) -> (string?, Model?, number)
+--       L-817, L-905 : genre (« NPC » ou « Plot »), modèle et part des PV de la vitrine intacte et cassable la plus proche de
+--       `player`, à `range` studs au plus ; jamais sa boutique ni une cible d'événement.
+--   WindowService.WouldRefuse(player, model) -> boolean
+--       L-817, L-905 : ses coups sur la vitrine de `model` seraient-ils refusés ici (attrapé, une autre vitrine commencée) ? Sans
+--       message. Les autres refus sont à leurs services (CanBeHit, AddHitGate).
 --   WindowService.OnHit(listener) -> déconnexion
 --       listener(player, windowId, kind, model, damage) après chaque coup validé et compté (celui qui
 --       casse compris, cibles d'événement comprises), juste après WindowHit. Pour les caméras de la
@@ -357,7 +361,7 @@ function WindowService.GetDoorDamage(_attacker: Player): number
 end
 
 -- L-817, L-905 : voir l'en-tête.
-function WindowService.TakeOneHit(_player: Player, _kind: string): boolean
+function WindowService.TakeOneHit(_player: Player, _kind: string, _model: Model, _share: number): boolean
 	return false
 end
 
@@ -829,7 +833,7 @@ end
 -- `player` frappe la vitrine de magasin PNJ `window` alors qu'il en a commencé une autre, ni cassée ni laissée depuis
 -- OneAtATimeDuration s : true = coup refusé, avec le message et le temps restant (au plus un message toutes les
 -- OneAtATimeNoticeInterval s). Cassée : c'est la règle « un seul braquage à la fois » de StoreHeistService qui joue.
-local function startedElsewhere(player: Player, window: Window): boolean
+local function startedElsewhere(player: Player, window: Window, quiet: boolean?): boolean
 	local entry = started[player]
 	if entry == nil or entry.Window == window or not oneWindowAtATime() then
 		return false
@@ -839,6 +843,9 @@ local function startedElsewhere(player: Player, window: Window): boolean
 	if left <= 0 or entry.Window.RebuildToken ~= entry.Token then
 		started[player] = nil
 		return false
+	end
+	if quiet then
+		return true -- L-905 (WouldRefuse)
 	end
 	if now - (startedNoticeAt[player] or -math.huge) >= Balance.Window.OneAtATimeNoticeInterval then
 		startedNoticeAt[player] = now
@@ -1004,7 +1011,7 @@ local function onHitWindow(player: Player, windowId: string, held: boolean?)
 		end
 	end
 	if window.Kind ~= "Event" and damage < window.HP then
-		local ok, taken = pcall(WindowService.TakeOneHit, player, window.Kind) -- L-817, L-905 : casse d'un coup payée
+		local ok, taken = pcall(WindowService.TakeOneHit, player, window.Kind, window.Model, window.HP / window.MaxHP) -- L-817, L-905 : casse d'un coup payée
 		if ok and taken == true then
 			damage = window.HP
 		end
@@ -1390,11 +1397,11 @@ function WindowService.AddHitGate(gate: HitGate)
 	table.insert(hitGates, gate)
 end
 
-function WindowService.NearestIntact(player: Player, range: number): (WindowKind?, Model?)
+function WindowService.NearestIntact(player: Player, range: number): (WindowKind?, Model?, number)
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 	if root == nil or not root:IsA("BasePart") then
-		return nil, nil
+		return nil, nil, 0
 	end
 	local position = (root :: BasePart).Position
 	local best: Window? = nil
@@ -1410,9 +1417,14 @@ function WindowService.NearestIntact(player: Player, range: number): (WindowKind
 		end
 	end
 	if best == nil then
-		return nil, nil
+		return nil, nil, 0
 	end
-	return best.Kind, best.Model
+	return best.Kind, best.Model, best.HP / best.MaxHP
+end
+
+function WindowService.WouldRefuse(player: Player, model: Model): boolean
+	local window = byModel[model]
+	return window == nil or caught(player) or (window.Kind == "NPC" and startedElsewhere(player, window, true))
 end
 
 function WindowService.Rebuild(windowId: string): boolean

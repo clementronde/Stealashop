@@ -8,6 +8,7 @@
 #   on          tout allumé ; reçus, rejeu, deux achats, départ avant usage, chaque refus, propositions, fenêtre d'achat ;
 #   vente       les quatre ventes coupées, effet allumé : rien de proposé, un reçu payé est livré et sert ;
 #   off         effet coupé, ventes allumées : reçu laissé à Roblox, ce qui est déjà payé attend sans servir ;
+#   libre       les quatre limites (A19 à A22) à 0 ;
 #   verrou      verrou du jeu coupé (ShopLock) : reçu de Lock 30 min laissé à Roblox ;
 #   id0, prix0  Ids à 0, ou prix et nombre de prises à fixer : rien de proposé ;
 #   dev, prod   le dépôt tel quel, jeu DEV ou PROD : rien de proposé, rien d'écrit ;
@@ -27,14 +28,14 @@ ROOT="${ROOT%/src}"
 shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on vente off verrou id0 prix0 dev prod mut-cumul mut-deuxfois mut-refus mut-ventecoupee mut-effetcoupe mut-verroucoupe mut-gratuit mut-toutprendre mut-sanseffet mut-gaspille mut-evenement mut-avantrefus mut-protege mut-confondu mut-tuto mut-offsert mut-portee mut-prise mut-rate mut-sol mut-perdu mut-repose mut-compte mut-panne mut-vendu mut-id0 mut-prix0 mut-offreverrou mut-offrebouclier mut-offreinterdite mut-offredebutant mut-offretuto mut-offresafe mut-offretutojoueur mut-offreportee mut-offrereserve mut-fenetre}"
+SCENARIOS="${*:-on vente off libre verrou id0 prix0 dev prod mut-cumul mut-deuxfois mut-refus mut-ventecoupee mut-effetcoupe mut-verroucoupe mut-gratuit mut-toutprendre mut-sanseffet mut-gaspille mut-evenement mut-avantrefus mut-protege mut-confondu mut-tuto mut-offsert mut-portee mut-prise mut-rate mut-sol mut-perdu mut-repose mut-compte mut-panne mut-megalock mut-megaretire mut-rallume mut-rallumefin mut-cible mut-cibleproprio mut-entamee mut-offreentamee mut-attributperdu mut-offreautrevitrine mut-offrebraquage mut-offredeguise mut-lockbouclier mut-lockdebutant mut-a19 mut-a20 mut-a20offre mut-a21 mut-a22 mut-a22casse mut-a22client mut-zero19 mut-zero21 mut-zero22 mut-invite mut-invitedebut mut-vendu mut-id0 mut-prix0 mut-offreverrou mut-offrebouclier mut-offreinterdite mut-offredebutant mut-offretuto mut-offresafe mut-offretutojoueur mut-offreportee mut-offrereserve mut-fenetrepayee mut-fenetre}"
 LABEL="banc offresuncoup (offres Robux selon l'endroit, L-817 L-905)"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
 if ! grep -q "ContextOffers = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then
 	echo "$LABEL : SAUTÉ, pas de Features.ContextOffers : 0 vérification(s), 0 échec(s)"
 	exit 0
 fi
-FILES="shared $(if [ -d "$SRC/client/Controllers/UI" ]; then echo client/Controllers/UI; fi) server/Services/TheftAlertService.luau server/Services/PvPService.luau server/Services/BaseShieldService.luau server/Services/ContextOfferService.luau server/Services/PvP/ShopAttack.luau server/Services/PvP/RobRules.luau server/Services/SkillTreeService.luau server/Services/BatService.luau server/Services/StatsService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/WindowService.luau server/Services/CarryService.luau server/Services/ToolService.luau server/Services/MonetizationService.luau client/Controllers/ShopGlassExitController.luau client/Controllers/PvPController.luau client/Controllers/ShopLockGateController.luau client/Controllers/TheftAlertController.luau client/Controllers/BatController.luau client/Controllers/ShelfBoxController.luau"
+FILES="shared $(if [ -d "$SRC/client/Controllers/UI" ]; then echo client/Controllers/UI; fi) server/Services/TheftAlertService.luau server/Services/PvPService.luau server/Services/BaseShieldService.luau server/Services/ContextOfferService.luau server/Services/AdminTargetService.luau server/Services/PvP/ShopAttack.luau server/Services/PvP/RobRules.luau server/Services/SkillTreeService.luau server/Services/BatService.luau server/Services/StatsService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/WindowService.luau server/Services/CarryService.luau server/Services/ToolService.luau server/Services/MonetizationService.luau client/Controllers/ShopGlassExitController.luau client/Controllers/PvPController.luau client/Controllers/ShopLockGateController.luau client/Controllers/TheftAlertController.luau client/Controllers/BatController.luau client/Controllers/ShelfBoxController.luau"
 
 sources() {
 	(cd "$SRC" && find $FILES -name '*.luau' | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'

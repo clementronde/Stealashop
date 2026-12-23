@@ -214,7 +214,7 @@
 --       L-981 : point d'accroche posé par BaseShieldService ; appelé quand celui qui a cassé la porte de ce braquage (porte
 --       refaite depuis ou non) prend un objet chez un vrai joueur : avant (taken = false ; false refuse la prise, le message est
 --       à l'accroche), puis quand l'objet est pris (taken = true). Pas pour un objet ramassé dehors. Sans yield. nil : rien.
---   PvPService.QuickGrab(player, spend) -> boolean
+--   PvPService.QuickGrab(player, spend, plot) -> boolean
 --       L-905 : point d'accroche posé par ContextOfferService (false par défaut) ; au début du maintien d'une prise permise.
 --       spend = false : ce joueur a-t-il une prise payée sans rester appuyé ? Alors l'objet est pris tout de suite, aux règles
 --       strictes de la fin du maintien ; spend = true : l'objet est pris, la prise payée est retirée. Sans yield.
@@ -583,7 +583,7 @@ local PvPService = {}
 PvPService.Priority = PRIORITY
 PvPService.AfterSteal = nil :: ((thief: Player, victim: Player, entry: any) -> ())?
 PvPService.BreakerSteals = nil :: ((thief: Player, plot: Model, taken: boolean) -> boolean)?
-function PvPService.QuickGrab(_player: Player, _spend: boolean): boolean
+function PvPService.QuickGrab(_player: Player, _spend: boolean, _plot: Model): boolean
 	return false
 end
 
@@ -2312,11 +2312,11 @@ local function onStealItem(player: Player, plotIndex: number, slotIndex: number,
 		return
 	end
 	holds[player] = { Plot = plot, Victim = victim, Slot = slotIndex, Uid = uid, StartedAt = now, Floor = false }
-	if PvPService.QuickGrab(player, false) and stealRefusal(player, plot, slotIndex) == nil then -- L-905
+	if PvPService.QuickGrab(player, false, plot) and stealRefusal(player, plot, slotIndex) == nil then -- L-905
 		holds[player] = nil
 		grant(player, victim, plot, slotIndex, uid)
 		if thefts[player] ~= nil then
-			PvPService.QuickGrab(player, true)
+			PvPService.QuickGrab(player, true, plot)
 		end
 	end
 end
@@ -2381,11 +2381,11 @@ local function onStealFloorItem(player: Player, plotIndex: number, itemUid: stri
 		return
 	end
 	holds[player] = { Plot = plot, Victim = victim, Slot = 0, Uid = itemUid, StartedAt = now, Floor = true }
-	if PvPService.QuickGrab(player, false) then -- L-905 (floorRefusal est déjà strict)
+	if PvPService.QuickGrab(player, false, plot) then -- L-905 (floorRefusal est déjà strict)
 		holds[player] = nil
 		grantFloor(player, victim, plot, itemUid)
 		if thefts[player] ~= nil then
-			PvPService.QuickGrab(player, true)
+			PvPService.QuickGrab(player, true, plot)
 		end
 	end
 end
