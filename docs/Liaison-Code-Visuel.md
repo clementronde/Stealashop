@@ -36,6 +36,8 @@ Classement lu par le site RoundStone : `docs/claude/notes/2026-12-17_plan_tests_
 
 ### Cantin : parcours critiques (17 fiches, environ 1 h 45 ; avant la PROD : T-902, T-904, T-913, 33 min)
 
+**Essais d'achat (T-909, T-910, T-913 ; offre ×2 Speed de T-902 ; Starter Pack de T-917)** : les achats Robux sont coupés dans le DEV publié. Creator Hub, jeu DEV, Configs : `Feature_DevPublishedPurchases` = `true`, serveur neuf, puis `false` après. Vrais Robux ; gratuit dans Studio.
+
 #### Achats et monétisation
 
 - T-907 | Cantin, jeu DEV, quand les écrans à 5 cases sont posés | Caisse exclusive à 5 objets : Pourquoi : un acheteur ne doit jamais recevoir autre chose que ce qui est montré. Faire : ouvrir des caisses. Observer : 5 objets, 60, 25, 10, 4 et 1 % ; objet reçu = objet montré ; fusée déjà possédée toujours là. Déjà vérifié auto : tirage, vente et reçus. Durée : 5 min. Détail : [parcours du 22/12](claude/essais/2026-12-22_essais-cantin.md), 6.

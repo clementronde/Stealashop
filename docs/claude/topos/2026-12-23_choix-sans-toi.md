@@ -27,7 +27,7 @@ Où en est chaque point :
 - **Éteint** : personne ne le voit.
 - **À part** : codé et prêt, mais pas ajouté au jeu : j'attends ton oui.
 
-A14 et C3 manquent exprès : ils sont réglés (voir la fin de la partie C).
+A14, C3 et C22 manquent exprès : les deux premiers sont réglés (voir la fin de la partie C), C22 est devenu A23.
 
 ## A. À trancher vraiment
 
@@ -36,7 +36,7 @@ A14 et C3 manquent exprès : ils sont réglés (voir la fin de la partie C).
 | N° | Le choix | Valeur prise | Pour un joueur | Conseil |
 | --- | --- | --- | --- | --- |
 | **A1** | Nouveautés déjà allumées pour la PROD, alors que ta règle du 22/12 dit « DEV seul tant que je n'ai pas joué » | **Début** : Hoverboard offert tôt, prix baissés, bonus de Speed à chaque nouvelle rareté, dalle d'argent montrée dans le tuto, demande de notifications au cadeau, annonce du cadeau du lendemain, débutant impossible à voler. **Achats** : Starter Pack 45 s après le premier encaissement, ×2 Speed proposé après une capture en zone 2, essais gratuits. **Coups** : casse de vitrine plus tolérante au réseau, nouveaux coups | Elles sortiraient sans avoir été jouées. Tant que Clément n'a pas posé son bouton, l'offre ×2 Speed ouvre **toute la boutique Robux sans que le joueur ait cliqué**, une fois par séance | **Garder allumé**, mais aucune PROD avant D1, D2 et D3. Si la boutique qui s'ouvre seule te gêne dans D1, couper cette offre jusqu'au bouton de Clément |
-| **A2** | Open Now à 99 R$ | Retire 24 min d'attente (avant : 15) | Un seul achat ouvre n'importe quel objet : un Secret attend 16 min, un futur Divin 24 | **Garder** ; changer aussi le nom et le texte chez Roblox le jour de la publication |
+| **A2** | Open Now à 99 R$ | Retire 24 min d'attente ; en PROD, le maximum est aujourd'hui 39 R$ pour 3 min | Un seul achat ouvre n'importe quel objet : un Secret attend 16 min, un futur Divin 24 | **Garder** ; changer aussi le nom et le texte chez Roblox le jour de la publication |
 | **A3** | L'offre qui s'ouvre après une capture vend le ×2 Speed **à vie** à 19 R$ | Le ×2 Speed de 30 min est au même prix dans la boutique ; pareil pour le ×2 Cash | Sans le pass, le boost de 30 min est un mauvais achat ; avec le pass, il double encore | **Garder l'offre à vie**, et ne montrer le boost de 30 min qu'à ceux qui ont déjà le pass |
 | **A4** | Meilleur défenseur de la semaine | 1 point par défense, au plus 1 par voleur toutes les 5 min, aucune récompense | Compté, mais invisible sans le panneau de Clément. Un ami complice peut donner 12 points par heure | **Garder** tant qu'il n'y a rien à gagner ; à durcir si on ajoute un lot |
 | **A5** | Série de vols | Paliers à 3, 5 et 10 vols ; perdue au moindre coup, à une capture, à la mort et quand on quitte. Camion et fourgon comptent ; Fortune Tower, pluie d'objets et bot, non | Compté, mais l'aura attend Clément | **Garder** |
@@ -66,10 +66,10 @@ A14 et C3 manquent exprès : ils sont réglés (voir la fin de la partie C).
 
 | N° | L'idée | Valeur prise | Le point à trancher | Conseil |
 | --- | --- | --- | --- | --- |
-| **A16** | **Magasin vedette** : à chaque aube, un magasin annoncé à tous reçoit des colis garantis plus rares, jusqu'à la nuit | 2 colis garantis, 1 seul en zone 3 ; zone choisie selon le joueur le moins avancé, une aube sur deux pour les plus avancés si l'écart est grand | La zone 3 y gagne beaucoup plus que les autres : jusqu'à **+72 %** de revenu, contre +13 à +41 % ailleurs. C'est un maximum, si tous les colis sont pris | **Oui, en premier**, au DEV, avec ce +72 % à surveiller |
+| **A16** | **Magasin vedette** : à chaque aube, un magasin annoncé à tous reçoit des colis garantis plus rares, jusqu'à la nuit | 2 colis garantis, 1 seul en zone 3 ; zone choisie selon le joueur le moins avancé, une aube sur deux pour les plus avancés si l'écart est grand | La zone 3 y gagne beaucoup plus que les autres : jusqu'à **+72 %** sur la valeur de ses rayons, contre +13 à +41 % ailleurs. C'est un maximum, si tous les colis sont pris | **Oui, en premier**, au DEV, avec ce +72 % à surveiller |
 | **A17** | **Prime sur le voleur en série** : dès 5 vols d'affilée, le frapper pendant qu'il porte un objet rapporte de l'argent | 2 à 5 min du revenu de celui qui l'arrête ; une fois par jour entre les deux mêmes joueurs | Elle **ne compte pas en zone safe**, où se passent les vols entre joueurs. Elle vise donc surtout ceux qui reviennent d'un magasin | **Oui, après la vedette** ; garder « pas en zone safe ». Avec des comptes secondaires, un tricheur peut toucher jusqu'à 10 primes par jour (50 min de revenu) : je conseille **3 par jour**. Relue et corrigée cette nuit ; essai à deux avant la PROD (argent) |
 | **A18** | **Décompte du Nouvel An** : 60 s, feux d'artifice, 5 min de pluie d'objets, un titre à vie pour ceux qui sont là | « HAPPY NEW YEAR! », titre « MIDNIGHT CREW » ; trois passages possibles (Paris, New York, Los Angeles), sans admin | Le nom du titre, et surtout la date : à publier **avant le 31/12** | **Oui** |
-| **A23** | **Quêtes élargies** : trois par jour parmi 16 au lieu de 6, jamais une impossible à finir, et un bonus quand les trois sont réclamées | Bonus de 10 min de revenu | L'argent des quêtes passe de 8 à 20 min de revenu par jour. Avec un bonus de 5 min : 15 | **Oui, avec 5 min**. Relue cette nuit : une triche entre amis et une quête trop dure trouvées et corrigées ; essai avant la PROD (argent) |
+| **A23** | **Quêtes élargies** : trois par jour parmi 16 au lieu de 6, jamais une impossible à finir, et un bonus quand les trois sont réclamées | Bonus de 10 min de revenu | L'argent des quêtes passe de 8 à 20 min de revenu par jour. Avec un bonus de 5 min : 15 | **Oui, avec 5 min, après le magasin vedette**. Relue cette nuit : une triche entre amis et une quête trop dure trouvées et corrigées ; essai avant la PROD (argent) |
 
 **Quatre offres Robux selon l'endroit.** Tu les voulais « pour une prochaine mise à jour » : elles sont codées, rien n'est en vente et aucun produit n'est créé. Relues et corrigées cette nuit. **Les limites de la colonne « Conseil » sont maintenant codées** ; chacune s'enlève d'une valeur. Il reste à fixer les prix, et il manque la carte de Clément.
 
@@ -119,15 +119,15 @@ Leurs tests sont verts, ceux des écrans voisins aussi (les rouges restants sont
 - Starter Pack 45 s après le premier encaissement ; 20 s entre deux fenêtres, 3 min entre deux grandes offres (ta demande du 15/12).
 - Un joueur parti pendant le second vol guidé avant la mise à jour reçoit le Hoverboard au lieu de l'ancien cadeau.
 - Celui qui n'expose jamais son Hoverboard ne voit pas le Starter Pack s'ouvrir tout seul ; il reste dans la boutique (DEV).
-- Après le tuto (DEV) : une seule consigne à la fois jusqu'à la zone 2, second vol arrêté après 2 min, alerte 8 s avant la nuit.
+- Après le tuto (DEV) : une seule consigne à la fois jusqu'à la zone 2, second vol arrêté après 2 min (jusqu'à 5 min s'il est en pleine action), alerte 8 s avant la nuit.
 - Arrivée (DEV) : toucher SKIP pendant la casse compte comme « déjà vu » ; elle ne revient pas.
 
 **Bouton E, écrans et textes**
-- Bouton E : au moins 44 pixels de haut, plus pâle au loin.
+- Bouton E (DEV) : au moins 44 pixels de haut, plus pâle au loin.
 - But de vitesse hors du tapis : 70 % de la taille du tapis ; « ZONE n OPEN » pendant 4 s.
 - Roue : la part gagnante clignote 3 fois. Annonce d'un Secret : couleur animée au lieu du rouge.
-- Carte d'achat : sans son ; les petits messages passent dessous, mais une alerte de vol reste visible.
-- Plus gros objets (éteint) : 20 lignes, mises à jour toutes les 5 min, sans vos deux comptes.
+- Carte d'achat (DEV) : sans son ; les petits messages passent dessous, mais une alerte de vol reste visible.
+- Plus gros objets (éteint) : liste du monde de 20 lignes, mise à jour toutes les 5 min, liste du serveur toutes les 5 s ; sans vos deux comptes.
 - WANTED (éteint) : la croix reste 2,5 s, aussi quand l'intrus sort avec ton objet.
 
 **Vigiles, passants et décor**
@@ -141,7 +141,7 @@ Leurs tests sont verts, ceux des écrans voisins aussi (les rouges restants sont
 - Anti-triche plus juste : lancé après un audit, au DEV seulement.
 - Récompenses de la semaine (DEV) : elles arrivent 5 à 7 min après la fin de la semaine au lieu de 2, pour compter les dernières secondes.
 - Receleur (DEV) : si un objet ou un prix a changé depuis l'offre, rien n'est vendu et une nouvelle offre arrive.
-- RESET d'un profil : si le joueur a au moins un achat Robux, on garde ses armes et trails vendus en Robux. Deux RESET de suite : RESTORE rend le profil d'après le premier.
+- RESET d'un profil (DEV) : si le joueur a au moins un achat Robux, on garde ses armes et trails vendus en Robux. Deux RESET de suite : RESTORE rend le profil d'après le premier.
 - TOP ROBUX WEEK : un achat fait en serveur privé compte, pas un pass acheté sur le site.
 - Cadeau Robux (éteint) : un pack offert donne le montant calculé pour celui qui reçoit ; la Luck, Open Now et le Starter Pack ne s'offrent pas.
 
@@ -191,9 +191,8 @@ Leurs tests sont verts, ceux des écrans voisins aussi (les rouges restants sont
 | --- | --- | --- |
 | **C20** | Cartes Speed de la boutique : le pass seul, ou le total avec les bonus ? | Le pass seul, c'est ce qu'on achète |
 | **C21** | Noms « Japan » et « Sakura » ? | Les garder ; à fixer avant le premier achat |
-| **C39** | Le mur du bout de la rue annonce la prochaine zone pour le **samedi 26/12 à 16 h**, c'est déjà visible en PROD, et la zone 7 est éteinte. Que montrer ? | Repousser la date si tu en as une, sinon « SOON ». Ça se change au Creator Hub sans republier, avec une valeur que je te donne |
+| **C39** | Le mur du bout de la rue annonce la prochaine zone pour le **samedi 26/12 à 16 h**, c'est déjà visible en PROD, et la zone 7 est éteinte. Sans rien faire, il promettra ensuite le samedi 2/01. Que montrer ? | Repousser la date si tu en as une, sinon « SOON ». Ça se change au Creator Hub sans republier, avec une valeur que je te donne |
 | **C42** | Zone 12, le Trident Divin ne sort que d'un colis Divin : ni la chance ni le crochetage n'y changent rien. On garde ? | Oui, rien ne presse : la zone est éteinte |
-| **C22** | Élargir les quêtes du jour et les adapter au niveau ? | Oui, après le magasin vedette |
 
 ### Écrans, confort et organisation
 
@@ -225,6 +224,7 @@ Leurs tests sont verts, ceux des écrans voisins aussi (les rouges restants sont
 ## D. Essais à jouer
 
 **Avant** : publier le DEV avec la dernière version de la place, la 2870 ou une plus récente. Prévoir un compte neuf et un second joueur.
+**Ouvrir les achats le temps des essais** : les achats Robux sont coupés dans le DEV publié (ta demande du 11/12). Creator Hub, jeu DEV, Configs : `Feature_DevPublishedPurchases` = `true`, publier, puis entrer dans un serveur neuf. Sans cela, D3, D14, D15, l'offre ×2 Speed de D1 et le Starter Pack de D5 n'apparaissent pas. **Ces achats prennent de vrais Robux** ; dans Studio, les mêmes achats sont gratuits. Remettre `false` après.
 **Le minimum avant la PROD : D1, D2 et D3, 33 min** (T-902, T-904, T-913). Les autres essais ne bloquent que leur fonction, qui reste au DEV en attendant.
 
 **L'ordre le plus simple à jouer**
@@ -254,9 +254,9 @@ Tout jouer : environ 1 h 45. Seulement le minimum : D1, D2, D3.
 | **D7** | Partie normale : tapis, vol, coup reçu, retour (T-912), si possible une fois en 4G | Seul | L'objet porté arrive toujours à la boutique | 10 min | L'anti-triche plus juste |
 | **D8** | Receleur, « tout vendre », deux fois (T-914) | Seul | Vendu au premier clic les deux fois, argent versé une fois | 3 min | Les correctifs d'argent |
 | **D9** | RESET, quitter, revenir, RESTORE, quitter, revenir (T-905) | Seul, compte secondaire | Tout est rendu, achats Robux gardés | 8 min | Le RESET |
-| **D10** | Pièges de boutique : acheter le premier niveau, puis se faire voler (T-918) | À deux | Rien à l'entrée ; à la sortie avec l'objet, arrêté environ 1 s, une seule fois, il garde l'objet. Le saut est-il trop facile ? | 5 min | Les pièges |
-| **D11** | RESET pendant un vol (T-906) | À deux | B porte un objet volé à A, RESET de A : dépôt refusé. RESTORE de A : aucun objet en double | 7 min | Le RESET |
-| **D12** | Bouclier de base (T-915) | À deux | B vole A : A reçoit 10 min. B ne peut plus casser la porte. A quitte 2 min : 2 min de moins. A casse chez B : averti, puis bouclier perdu | 10 min | Le bouclier, puis sa vente |
+| **D10** | Pièges de boutique : acheter le premier niveau, puis se faire voler (T-918) | À deux ; avant : Reinforced Door niveau 2 et 1,8 M $ | Rien à l'entrée ; à la sortie avec l'objet, arrêté environ 1 s, une seule fois, il garde l'objet. Le saut est-il trop facile ? | 5 min | Les pièges |
+| **D11** | RESET pendant un vol (T-906) | À deux ; A sur un compte secondaire, jamais ton profil principal | B porte un objet volé à A, RESET de A : dépôt refusé. RESTORE de A : aucun objet en double | 7 min | Le RESET |
+| **D12** | Bouclier de base (T-915) | À deux ; avant : `/shield reset` sur A, tuto et 15 min de protection débutant finis | B vole A : A reçoit 10 min. B ne peut plus casser la porte. A quitte 2 min : 2 min de moins. A casse chez B : averti, puis bouclier perdu | 10 min | Le bouclier, puis sa vente |
 | **D13** | Objet convoité (T-916) | À deux | Se voler le même objet dans les deux sens, quitter, revenir : l'objet est toujours là, une seule fois | 5 min | Le compteur de vols |
 | **D14** | « 10 Minutes of Cash » (T-909) | Seul, vrai achat | L'argent arrive une fois, la carte montre le même montant, puis part | 2 min | La carte d'achat |
 | **D15** | ×2 hors ligne (T-910) : quitter 10 min avant, puis attendre 70 s sur la fenêtre d'achat | Seul, vrai achat | CLAIM attend, puis l'argent doublé arrive une seule fois | 3 min | Le correctif du ×2 hors ligne |
@@ -282,7 +282,7 @@ Pas de fiche : dis seulement ce qui coince.
 
 ### D-4. Plus tard
 
-- **Le jour de la publication** : fermer les anciens serveurs aussitôt ; créer les deux notifications « cadeau débloqué » et « cadeau du jour » au Creator Hub et me donner leurs numéros ; allumer les essais gratuits du ×2 Cash et du ×2 Speed, rien d'autre.
+- **Le jour de la publication** : remettre en vente Open Now à 59 et 99 R$ (PROD), et renommer le second « Open Now (24 min) » ; fermer les anciens serveurs aussitôt ; créer les deux notifications « cadeau débloqué » et « cadeau du jour » au Creator Hub et me donner leurs numéros ; allumer les essais gratuits du ×2 Cash et du ×2 Speed, rien d'autre.
 - **Juste après** : essai gratuit du ×2 Cash jusqu'à la fin, puis achat (T-908, 5 min) ; la carte de pub du tapis avec un vrai joueur.
 - **Quand Clément a posé ses écrans et animations** : caisse exclusive à 5 objets (T-907, 5 min) ; WANTED à deux ; coups sur les vitrines ; vigiles endormis.
 - **Avant d'allumer** : racheter un objet volé (à deux), équipements (achat et sauvegarde), tuto à 8 consignes (compte neuf, téléphone).

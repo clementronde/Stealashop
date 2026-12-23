@@ -19,7 +19,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 **Codé, gardé hors du jeu jusqu'au choix de Cantin** (branches `worktree-agent-<id>`, à fusionner puis tester ; relecture profonde d'abord si argent)
 | Quoi | Branche | À trancher |
 | --- | --- | --- |
-| Magasin vedette à l'aube | `ac4d21f80b2e7d85c` | l'idée ; zone 3 encore à +72 % de revenu |
+| Magasin vedette à l'aube | `ac4d21f80b2e7d85c` | l'idée ; zone 3 à +72 % sur la valeur des rayons |
 | Quêtes élargies | `a536ba7220a3c08a1` (2d8039be, relue et corrigée) | l'idée ; bonus de 10 ou 5 min ; C44 |
 | Prime sur le voleur en série | `a48411475eec705de` (34b7f6a8, relue et corrigée) | l'idée ; zone safe ; 10 ou 3 primes par jour |
 | Décompte du Nouvel An | `aa96df86664b6e40f` | avant le 31/12 |
