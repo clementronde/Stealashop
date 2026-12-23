@@ -16,6 +16,9 @@
 -- Rien n'est écrit dans la place : tout se refait à chaque serveur. Zone éteinte : ce service ne touche à rien. Zone allumée
 -- mais absente de la place : une ligne dans la sortie, la fin d'avant reste fermée.
 --
+-- Le tag FortuneVaultSpawn des zones 7 à 12 n'est pas posé (V0, 23/12) : FortuneTowerService tire sa place parmi tous les
+-- points tagués, la tour irait une fois sur deux en zone 8, hors de portée de presque tout le monde. Elle reste en zone 6.
+--
 -- Décors animés (note 2026-12-23_valide_matin/petit_dragon.md) : tout Model ENV_* de la map avec un AnimationController et
 -- Animations/Boucle reçoit le tag DecorLoop, que DecorLoopController (client) lit. Features.DecorLoops / DecorLoopsDev.
 --
@@ -42,6 +45,7 @@ local TAGS_ATTRIBUTE = "TagsAPoser"
 local LAST_ATTRIBUTE = "MapLastZone" -- lu par NextZoneService
 local MAP_END_TAG = "MapEnd"
 local GATE_TAG = "ZoneGate"
+local TOWER_TAG = "FortuneVaultSpawn" -- jamais posé ici (voir l'en-tête)
 local DECOR_TAG = "DecorLoop" -- lu par DecorLoopController (Contract/Tags.CodeTags)
 local DECOR_PREFIX = "ENV_"
 
@@ -95,7 +99,9 @@ end
 local function tagZone(root: Instance)
 	for _, instance in root:GetDescendants() do
 		for _, tag in ZoneMapService.TagsOf(instance) do
-			if known[tag] then
+			if tag == TOWER_TAG then
+				continue
+			elseif known[tag] then
 				CollectionService:AddTag(instance, tag)
 			else
 				log(`{instance:GetFullName()} : tag « {tag} » de {TAGS_ATTRIBUTE} absent du contrat, pas posé`)

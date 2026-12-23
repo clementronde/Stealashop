@@ -192,7 +192,7 @@ if ZONE7 then
 		{ Id = "Sakura", Kind = "Trail", Order = 22, DisplayName = "Sakura", Multiplier = 40, Price = 20_000_000_000_000_000, TargetZones = { 7, 7 }, Texture = "FX_Trail_Sakura", Color = Color3.fromRGB(255, 160, 205) },
 		-- Zones 8 à 12 : multiplicateurs et prix de la même note ; Id, noms, textures et couleurs V0, à confirmer avec Clément
 		-- avant d'allumer la zone (un Id entre dans les sauvegardes au premier achat).
-		{ Id = "Paws", Kind = "Trail", Order = 23, DisplayName = "Paw Prints", Multiplier = 64, Price = 3.5e18, TargetZones = { 8, 8 }, Texture = "FX_Trail_Pattes", Color = Color3.fromRGB(255, 190, 120) },
+		{ Id = "Paws", Kind = "Trail", Order = 23, DisplayName = "Paw Prints", Multiplier = 64, Price = 3.5e18, TargetZones = { 8, 8 }, Texture = "FX_Trail_Paws", Color = Color3.fromRGB(255, 190, 120) },
 		{ Id = "Runes", Kind = "Trail", Order = 24, DisplayName = "Runes", Multiplier = 100, Price = 110e18, TargetZones = { 9, 9 }, Texture = "FX_Trail_Runes", Color = Color3.fromRGB(90, 200, 255) },
 		{ Id = "Scarabs", Kind = "Trail", Order = 25, DisplayName = "Golden Scarabs", Multiplier = 160, Price = 1.3e21, TargetZones = { 10, 10 }, Texture = "FX_Trail_Scarabees", Color = Color3.fromRGB(255, 200, 60) },
 		{ Id = "DragonFire", Kind = "Trail", Order = 26, DisplayName = "Dragon Fire", Multiplier = 250, Price = 13e21, TargetZones = { 11, 11 }, Texture = "FX_Trail_FeuDeDragon", Color = Color3.fromRGB(255, 80, 40) },
