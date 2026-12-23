@@ -14,6 +14,15 @@ local PromptDynamic = {
 	ShelfMatchDistance = 4, -- V0 : studs entre le ShelfSlot_xx de l'invite et son colis (comme Config/Outlines.FocusMatchDistance)
 	ScreenMargin = 12, -- V0 : px gardés entre l'invite et les bords de l'écran
 	TutorialGap = 8, -- V0 : px entre l'invite et l'anneau « HOLD » du tuto (clavier et manette)
+	-- Gestes du dessin (L-996, Clément 23/12 : « oui aux trois gestes, avec ces durées », toujours depuis son centre), en plus
+	-- de la taille selon la distance. Nombres et courbes de ses aperçus tools/clement/uifx/uifx_prompt et uifx_hold. Sans
+	-- From : le geste part de l'échelle du moment.
+	Gestures = {
+		Enter = { From = 0.6, To = 1, Time = 0.15, Style = Enum.EasingStyle.Back, Direction = Enum.EasingDirection.Out },
+		Press = { To = 0.92, Time = 0.05, Style = Enum.EasingStyle.Quad, Direction = Enum.EasingDirection.Out },
+		Release = { To = 1, Time = 0.1, Style = Enum.EasingStyle.Back, Direction = Enum.EasingDirection.Out },
+		Done = { From = 1.15, To = 1, Time = 0.15, Style = Enum.EasingStyle.Quad, Direction = Enum.EasingDirection.Out },
+	},
 }
 
 return DeepFreeze(PromptDynamic)

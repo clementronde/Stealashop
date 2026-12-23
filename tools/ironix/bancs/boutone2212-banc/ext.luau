@@ -27,7 +27,7 @@ do
 		extend(class, gui)
 	end
 	extend("TextLabel", { TextXAlignment = "Center", TextYAlignment = "Center", AutoLocalize = true, RootLocalizationTable = NONE })
-	extend("BillboardGui", { SizeOffset = Vector2.zero, ZIndexBehavior = "Global", Active = false })
+	extend("BillboardGui", { ClipsDescendants = true, SizeOffset = Vector2.zero, ZIndexBehavior = "Global", Active = false })
 	extend("UICorner", { CornerRadius = UDim.new(0, 8) })
 	extend("UIGradient", { Rotation = 0, Transparency = NumberSequence.new(0) })
 	extend("ProximityPrompt", {

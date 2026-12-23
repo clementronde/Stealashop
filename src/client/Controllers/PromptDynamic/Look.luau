@@ -9,7 +9,9 @@
 --   Look.Build(prompt, inputType, template?) -> View
 --   Look.Refresh(view)                       textes, touche (l'invite a changé)
 --   Look.Layout(view, scale)                 taille du billboard ; pose view.Width et view.Height (px)
---   Look.Paint(view, alpha, progress, press) opacité (0 à 1), maintien (0 à 1), appui (0 à 1)
+--   Look.Paint(view, alpha, progress, press, scale) opacité (0 à 1), maintien (0 à 1), appui (0 à 1), échelle des gestes
+-- Les gestes (L-996) grossissent Stage, le cadre plein billboard qui tient tout le dessin, depuis son centre : la taille du
+-- billboard et la zone à toucher (Hit, hors de Stage) ne bougent pas.
 
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,7 +21,7 @@ local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("
 type Fade = { Object: Instance, Property: string, Value: number, HoldHide: boolean }
 type Own = { -- V0 seulement
 	Card: Frame,
-	Box: Frame, -- la touche et l'anneau : grandit pendant l'appui
+	Box: Frame, -- la touche et l'anneau : grandit pendant l'appui au doigt
 	Cap: ImageLabel,
 	Left: ImageLabel,
 	LeftGradient: UIGradient,
@@ -37,6 +39,7 @@ export type View = {
 	HoldFill: GuiObject?,
 	Hit: TextButton?, -- doigt, ou ClickablePrompt
 	Own: Own?,
+	Zoom: UIScale, -- échelle des gestes
 	BaseWidth: number,
 	BaseHeight: number,
 	KeySize: number,
@@ -280,6 +283,19 @@ function Look.Build(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	gui.MaxDistance = math.huge
 	gui.StudsOffset = Vector3.zero
 	gui.StudsOffsetWorldSpace = Vector3.zero
+	gui.ClipsDescendants = false -- le sursaut dépasse un instant du billboard
+	local stage = Instance.new("Frame")
+	stage.Name = "Stage"
+	stage.BackgroundTransparency = 1
+	stage.AnchorPoint = Vector2.new(0.5, 0.5)
+	stage.Position = UDim2.fromScale(0.5, 0.5)
+	stage.Size = UDim2.fromScale(1, 1)
+	for _, child in gui:GetChildren() do
+		child.Parent = stage
+	end
+	local zoom = Instance.new("UIScale")
+	zoom.Parent = stage
+	stage.Parent = gui
 	local size = gui.Size
 	local view: View = {
 		Prompt = prompt,
@@ -292,6 +308,7 @@ function Look.Build(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 		HoldFill = find(gui, "HoldFill", "GuiObject"),
 		Hit = nil,
 		Own = own,
+		Zoom = zoom,
 		BaseWidth = if size.X.Offset > 0 then size.X.Offset else 240,
 		BaseHeight = if size.Y.Offset > 0 then size.Y.Offset else OWN_HEIGHT,
 		KeySize = 14,
@@ -332,6 +349,9 @@ function Look.Layout(view: View, scale: number)
 	local width = view.BaseWidth * scale
 	local own = view.Own
 	if own then
+		if view.Zoom.Scale ~= 1 then
+			view.Zoom.Scale = 1 -- TextBounds lu au repos, dans la même image (Paint remet l'échelle) : la largeur ne suit pas le geste
+		end
 		-- Texte à côté de la touche ; largeur d'après le texte montré (traduction comprise).
 		local action, object = view.Action, view.Object :: TextLabel
 		local both = object.Text ~= ""
@@ -362,7 +382,10 @@ function Look.Layout(view: View, scale: number)
 	end
 end
 
-function Look.Paint(view: View, alpha: number, progress: number, press: number)
+function Look.Paint(view: View, alpha: number, progress: number, press: number, scale: number)
+	if view.Zoom.Scale ~= scale then
+		view.Zoom.Scale = scale
+	end
 	if math.abs(alpha - view.Alpha) > 0.005 or (press ~= view.Press and view.Own ~= nil) or (alpha ~= view.Alpha and (alpha == 0 or alpha == 1)) then
 		view.Alpha = alpha
 		for _, fade in view.Fades do
@@ -372,7 +395,8 @@ function Look.Paint(view: View, alpha: number, progress: number, press: number)
 	end
 	local own = view.Own
 	if own then
-		local grow = 1 + (if view.InputType == Enum.ProximityPromptInputType.Touch then 0.6 else 0.33) * press
+		-- Au doigt, la touche grandit pour que l'anneau dépasse du doigt ; ailleurs elle s'écrase avec le reste (L-996).
+		local grow = 1 + (if view.InputType == Enum.ProximityPromptInputType.Touch then 0.6 else 0) * press
 		if view.Press ~= press then
 			own.Box.Size = UDim2.fromScale(grow, grow)
 		end
