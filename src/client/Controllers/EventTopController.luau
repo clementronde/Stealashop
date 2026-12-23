@@ -38,6 +38,7 @@ local View = require(Folder:WaitForChild("View")) :: any
 local UI = script.Parent:WaitForChild("UI")
 local HudDevice = require(UI:WaitForChild("HudDevice")) :: any
 local HudMask = require(UI:WaitForChild("HudMask")) :: any
+local Motion = require(UI:WaitForChild("Motion")) :: any
 local TopSlot = require(UI:WaitForChild("TopSlot")) :: any
 
 type Launch = Model.Launch
@@ -169,7 +170,7 @@ local function ready(): boolean
 			placeUnder() -- caché ou rendu par HudMask
 		end
 	end)
-	gui.RowHit.Activated:Connect(function()
+	Motion.Activated(gui.RowHit):Connect(function()
 		if view == built then
 			listToken += 1
 			local mine = listToken
