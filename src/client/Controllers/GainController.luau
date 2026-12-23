@@ -1146,6 +1146,9 @@ local function hudRefs(): HudRefs?
 	local ancestor = label:FindFirstAncestor(CASH_ROW)
 	if ancestor and ancestor:IsA("GuiObject") then
 		row = ancestor :: GuiObject
+		if Motion.Inner then
+			row = Motion.Inner(row) -- L-1025 : le cadre Content de Clément, s'il est posé, grossit à la place de la ligne
+		end
 	end
 	return { screen = screen, label = label, row = row, fly = Find.path(screen, CASH_FLY) }
 end
@@ -1413,7 +1416,7 @@ end
 -- a524 (L-447) : à l'arrivée du premier billet, CashRow.<IconPop.Name> (CashIcon de Clément) rebondit ; absent : rien.
 local function iconPop()
 	local refs = hudRefs()
-	local icon = if refs then refs.row:FindFirstChild(BILL.IconPop.Name) else nil
+	local icon = if refs then Find.path(refs.row, BILL.IconPop.Name) else nil
 	if icon and icon:IsA("GuiObject") then
 		Motion.Pop(icon :: GuiObject, BILL.IconPop.From, BILL_ICON_INFO)
 	end
@@ -1646,7 +1649,7 @@ end
 local function incomePop()
 	local refs = hudRefs()
 	local spec = PLACE
-	local label = if refs and spec then (refs.row:FindFirstChild(spec.IncomePop.Name) or Find.path(refs.screen, spec.IncomePop.Name)) else nil
+	local label = if refs and spec then (Find.path(refs.row, spec.IncomePop.Name) or Find.path(refs.screen, spec.IncomePop.Name)) else nil
 	if spec and label and label:IsA("GuiObject") then
 		Motion.Pop(label :: GuiObject, spec.IncomePop.From, TweenInfo.new(spec.IncomePop.Time, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
 	else
@@ -1917,6 +1920,9 @@ local function padPop(refs: HudRefs?)
 		local created = Instance.new("UIScale")
 		created.Name = PAD_SCALE
 		created.Parent = row
+		if Motion.Center then
+			Motion.Center(row, created) -- L-1025 ; sans effet sur une ligne rangée par une liste
+		end
 		scale = created
 	end
 	local uiScale = scale :: UIScale
@@ -1931,6 +1937,9 @@ local function padPop(refs: HudRefs?)
 		down.Completed:Connect(function(state: Enum.PlaybackState)
 			if mine == padPopToken and state == Enum.PlaybackState.Completed then
 				uiScale:Destroy()
+				if Motion.Uncenter then
+					Motion.Uncenter(row, uiScale)
+				end
 			end
 		end)
 		down:Play()

@@ -46,13 +46,25 @@ local function isTouch(): boolean
 	return UserInputService.TouchEnabled and not UserInputService.KeyboardEnabled
 end
 
+-- Console : IsTenFootInterface, vrai seulement sur une vraie console. Dans Studio, l'écran console du Device Simulator compte aussi
+-- (grand écran), pour que les marges télé s'y voient ; jamais dans le jeu publié.
+local function onTv(): boolean
+	if GuiService:IsTenFootInterface() then
+		return true
+	end
+	local ok, large = pcall(function(): boolean
+		return game:GetService("RunService"):IsStudio() and (GuiService :: any).ViewportDisplaySize == (Enum :: any).DisplaySize.Large
+	end)
+	return ok and large == true
+end
+
 function HudDevice.Kind(): string
 	if isTouch() then
 		local camera = Workspace.CurrentCamera
 		local size = if camera then camera.ViewportSize else Vector2.new(0, 0)
 		return if math.min(size.X, size.Y) < PER.SmallSide then "Phone" else "Tablet"
 	end
-	return if GuiService:IsTenFootInterface() then "Console" else "Pc"
+	return if onTv() then "Console" else "Pc"
 end
 
 local function set(object: Instance, property: string, value: any)
