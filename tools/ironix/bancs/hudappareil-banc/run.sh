@@ -69,7 +69,7 @@ if [ -n "${MUTANTS:-}" ]; then
 	mutant 9-deux-regles $V 's/if owned and owned\[object\.Name\] then/if false then/'
 	mutant 9-deux-fois $V 's/object:SetAttribute\(ATTRIBUTE, nil\)//'
 	mutant 9-mal-forme $V 's/typeof\(tv\) ~= "UDim2" or //'
-	mutant 9-ecran-neuf $V 's/playerGui\.DescendantAdded:Connect\([^\n]*//'
+	mutant 9-ecran-neuf $V 's/playerGui\.DescendantAdded:Connect\(function\(object: Instance\)\s*TvPositionController\.Place\(object\)/playerGui.DescendantAdded:Connect(function()/'
 	mutant ancienne-place $C/HudController.luau 's/ and not \(HudDevice and HudDevice\.Ready\(\)\)//'
 fi
 echo "$LABEL : $total vérification(s), $failed échec(s)"

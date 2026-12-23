@@ -578,7 +578,7 @@ end
 
 -- Le point fixe, en part de `object` : son milieu ; pour un texte sans fond collé d'un côté de sa case, le milieu du texte
 -- (le milieu de la case ferait glisser le texte de côté). Texte pas encore mesuré : rien ne bouge sur cet axe.
-local pivots: { [GuiObject]: Vector2 } = setmetatable({}, { __mode = "k" }) :: any -- Motion.Inner
+local pivots: { [GuiObject]: Vector2? } = setmetatable({}, { __mode = "k" }) :: any -- Motion.Inner
 local function middleOf(object: GuiObject): Vector2
 	local pivot = pivots[object]
 	if pivot then

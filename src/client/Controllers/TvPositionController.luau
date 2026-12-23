@@ -50,7 +50,9 @@ function TvPositionController.Init()
 		return
 	end
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui") -- déjà là : ne rend pas la main
-	playerGui.DescendantAdded:Connect(TvPositionController.Place)
+	playerGui.DescendantAdded:Connect(function(object: Instance)
+		TvPositionController.Place(object)
+	end)
 	for _, object in playerGui:GetDescendants() do
 		TvPositionController.Place(object)
 	end
