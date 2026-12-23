@@ -1,0 +1,2 @@
+# Liseré allumé dans le jeu DEV depuis le 23/12 (Cantin : « tu allumes tout en dev ») : SeenEdgeSignalDev est à true dans le fichier. Le signal coupé reste joué par les autres passes.
+if (s/FeaturesCfg\.SeenEdgeSignalDev == false,\n(.*?)SeenEdgeSignalDev éteint même en DEV \(Cantin l'allume pendant l'essai\)/FeaturesCfg.SeenEdgeSignalDev == true,\n$1SeenEdgeSignalDev allumé dans le jeu DEV (Cantin, 23\/12)/) { open(my $o, ">>", $ENV{PATCH_OK}); }

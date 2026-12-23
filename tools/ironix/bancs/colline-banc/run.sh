@@ -20,7 +20,7 @@ ROOT="${ROOT%/src}"
 shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on off mut-du mut-manche mut-arret mut-conteste mut-egalite mut-seul mut-bouclier mut-plein}"
+SCENARIOS="${*:-on off mut-du mut-manche mut-arret mut-conteste mut-egalite mut-seul mut-bouclier mut-plein mut-reste mut-double mut-hub}"
 LABEL="banc colline (Roi de la colline)"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
 if ! grep -q "HillEvent = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then
