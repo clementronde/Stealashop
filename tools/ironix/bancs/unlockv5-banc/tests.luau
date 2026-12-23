@@ -216,8 +216,8 @@ do
 			end
 		end
 	end
-	-- L-1019 (Cantin 23/12) : zone 7 ouverte au DEV, donc le tapis Japan (26) y est vendu ; avant : 25.
-	check(today.max == 26 and open.max == 31, `tapis : dernier niveau vendu 26 au DEV (zone 7), 31 zones 7 à 12 ouvertes (reçu {today.max}, {open.max})`)
+	-- L-1019 et L-1026 (Cantin 23/12) : zones 7 et 8 ouvertes au DEV, donc les tapis 26 et 27 y sont vendus ; avant : 25. +1 par zone ouverte ensuite.
+	check(today.max == 27 and open.max == 31, `tapis : dernier niveau vendu 27 au DEV (zones 7 et 8), 31 zones 7 à 12 ouvertes (reçu {today.max}, {open.max})`)
 	for _, c in {
 		{ 2, "Silver" }, { 3, "Silver" }, { 4, "Gold" }, { 6, "CashRegister" }, { 8, "Police" }, { 10, "LaserVault" }, { 12, "Ice" }, { 14, "Toxic" },
 		{ 16, "Candy" }, { 18, "Fire" }, { 19, "Fire" }, { 20, "Void" }, { 21, "Void" }, { 22, "Casino" }, { 25, "Casino" }, { 26, "Japan" },
