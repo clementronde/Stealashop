@@ -2,7 +2,7 @@
 # Banc tapisneufs (L-1016, Clément 23/12 ; Features.TreadmillNewModels / …Dev) : ses dix tapis en jeu.
 #   niveaux  vrais Config/Upgrades (toute la Config), MachineVariantService : modèle de chaque niveau affiché 1 à 31, modèle
 #            absent, tapis vraiment remplacé dans la parcelle d'un joueur existant, prix et gains inchangés ;
-#   course   vrai TreadmillFxController sur les dix modèles (attributs relevés dans la place DEV v2882 par MCP le 23/12) :
+#   course   vrai TreadmillFxController sur les dix modèles (attributs relevés dans la place DEV ouverte dans Studio, par MCP, le 23/12) :
 #            chaque pièce à plusieurs instants contre la fonction motion de la NOTE de Clément (pas celle du jeu) et contre
 #            des angles écrits à la main ; coups, arrêt, VISUAL EFFECTS OFF, distance, hors champ, autre joueur.
 # Passes on (zones 7 à 12 ouvertes), today (zones du dépôt), off (interrupteur coupé) ; puis des mutants sur une copie.

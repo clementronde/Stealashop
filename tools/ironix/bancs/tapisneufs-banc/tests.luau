@@ -170,7 +170,7 @@ local motion = loadstring("local AXES = { X = Vector3.xAxis, Y = Vector3.yAxis, 
 setfenv(motion, getfenv(1))
 motion = motion()
 local V2 = Vector2.new
--- Attributs relevés dans la place DEV v2882 le 23/12 ; bursts : { nom, HitEmit ou nil }.
+-- Attributs relevés dans la place DEV ouverte dans Studio le 23/12 ; bursts : { nom, HitEmit ou nil }.
 local MODELS = {
 	Ring = { period = 0.6, bursts = { { "Ray", 1 }, { "Chalk", 3 } }, pieces = {
 		Bag = { RunAxis = "Z", RunDecay = 5.33, RunPeriod = 0.6, RunSwing = 18, RunTempo = 1.667 },
