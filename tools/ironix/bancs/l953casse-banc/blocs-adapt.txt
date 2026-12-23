@@ -146,16 +146,20 @@ local function surfacesFor(shop)
  return surfacesBag
 end
 -- FIN ADAPT
-=== Contacts A04 catégorie (6)
+=== Contacts A04 catégorie (7)
+-- ADAPT L-953 (7) : socle ou bandeau d'un seul maillage plus large que le magasin (zone 6 v3, L-1031 : 88 studs) : entier jusqu'à l'effondrement, comme les autres façades d'un seul maillage ; sinon il disparaît en entier au premier contact
+  shell=shell or o:IsA("MeshPart") and e.X>extent(shop.Bounds.CFrame,shop.Bounds.Size*.5).X
+-- FIN ADAPT
+=== Contacts A05 catégorie (6)
 -- ADAPT L-953 (6) : raccord F27-R2 de Clément (Raccord.md) : troisième argument forceFull
 --|  local function scan(cf,size)
  local function scan(cf,size,forceFull)
 -- FIN ADAPT
-=== Contacts A05 catégorie (6)
+=== Contacts A06 catégorie (6)
 -- ADAPT L-953 (6) : raccord F27-R2 : le drapeau donné l'emporte (impact partiel du serveur rejoué avec false)
   if forceFull~=nil then full=forceFull end
 -- FIN ADAPT
-=== Contacts A06 catégorie (6)
+=== Contacts A07 catégorie (6)
 -- ADAPT L-953 (6) : raccord Z4 de Clément (RaccordZ4.md, point 2) : PanneauxZ4 enveloppe le scan R2 (six retours) quand SurfacesZ4 est prête ; sinon, ou s'il échoue, les quatre retours R2
 --|  return scan,total,all,seen
  local bag=surfacesFor(shop)

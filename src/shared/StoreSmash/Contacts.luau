@@ -106,6 +106,9 @@ return function(shop)
   local e=extent(cf,h)
   -- A single hollow hull / facade mesh bounding the entire shop has no solid interior.
   local shell=(o:IsA("MeshPart") or o:IsA("UnionOperation")) and e.X>22 and (e.Z>18 or e.Y>3)
+-- ADAPT L-953 (7) : socle ou bandeau d'un seul maillage plus large que le magasin (zone 6 v3, L-1031 : 88 studs) : entier jusqu'à l'effondrement, comme les autres façades d'un seul maillage ; sinon il disparaît en entier au premier contact
+  shell=shell or o:IsA("MeshPart") and e.X>extent(shop.Bounds.CFrame,shop.Bounds.Size*.5).X
+-- FIN ADAPT
   local skip=shell or o==shop.Window or o:IsDescendantOf(shop.WindowFractured) or o==shop.WindowFractured or o.Name=="Shutter" or o.Name=="Bouchon_Porte"
   table.insert(parts,{o=o,cf=cf,h=h,ext=e,skip=skip})
  end
