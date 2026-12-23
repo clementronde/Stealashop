@@ -38,6 +38,7 @@ export type Boosts = {
 	Event: any, -- événement live Luck Rush seul (OpenLuck.P3Event)
 	Admin: any, -- boost Luck d'un admin (admin abuse ; OpenLuck.P3Event)
 	Mega: any?, -- méga tirage d'un admin sur ce joueur (une ouverture)
+	NewPlayer: any?, -- L-1021 : premières minutes d'un nouveau joueur (OpenLuck.NewPlayer), colis de rayon de magasin seulement
 }
 
 -- Exposant de chaque mutation d'effet (B, formule P1 « exposants par effet ») pour un joueur SANS bonus : chance
@@ -95,6 +96,7 @@ local LuckP3 = {
 		add(boosts.Event)
 		add(boosts.Admin)
 		add(boosts.Mega)
+		add(boosts.NewPlayer)
 		return if total > 0 then total else 1
 	end,
 }

@@ -497,6 +497,10 @@ export type Data = {
 	-- os.time() // 86400), Pairs[UserId de l'autre joueur en texte] = true, au plus Config/Bounty.MaxPairsPerDay entrées. Champ
 	-- facultatif, sans changement de version, absent du gabarit ; écrit au versement seulement, remplacé un autre jour.
 	BountyDay: { Day: number, Pairs: { [string]: boolean } }?,
+	-- L-1021 (Features.NewPlayerLuck, NewPlayerLuckService) : true sur un profil dont la toute première partie a commencé avec
+	-- l'interrupteur allumé (chance cachée des premières minutes de jeu, comptées par Lifetime.PlaySeconds). Champ facultatif, sans
+	-- changement de version, absent du gabarit ; jamais écrit sur un profil qui a déjà joué.
+	NewPlayerLuck: boolean?,
 	PendingGrants: { [string]: PendingGrant }?, -- 29/11 (don raté) : [PurchaseId] = achat Robux payé dont le don a levé
 	-- une erreur (MonetizationService) ; noté dans Purchases quand même (jamais deux dons du reçu), redonné plus tard et
 	-- retiré dans la même exécution que le don réussi. Champ facultatif, sans changement de version : {} dans le gabarit

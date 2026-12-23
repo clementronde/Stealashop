@@ -361,7 +361,11 @@ end
 -- rien pour un compte restreint), Luck Rush, boost d'admin. Ni la tuile Box Luck, ni le cadeau du groupe (Cantin : il ne
 -- donne qu'un objet). `events` = false : sans événement ni admin (caisse exclusive, roue) ; `always` = true : rayon
 -- d'événement (Luck Rush toujours compté, comme le tirage publié de ces rayons). Le méga tirage d'un admin se
--- pose ensuite dans .Mega (StoreHeistService.startReveal). Les mêmes lectures que Shared/ChanceDetails.PartsOf.
+-- pose ensuite dans .Mega (StoreHeistService.startReveal). Les mêmes lectures que Shared/ChanceDetails.PartsOf, sauf une :
+-- L-1021 (Clément 23/12, Features.NewPlayerLuck) : la chance cachée d'un nouveau joueur, NewPlayer, comptée seulement quand
+-- `events` est absent (colis de rayon de magasin, startReveal) : jamais la caisse exclusive, la roue ni un rayon d'événement ;
+-- aucun écran ne la nomme. OpenLuck.NewPlayer est posée côté serveur seul (NewPlayerLuckService) ; nil chez le client.
+OpenLuck.NewPlayer = nil :: ((player: Player) -> number)?
 function OpenLuck.P3Parts(player: Player, events: boolean?, always: boolean?): any
 	local event: any, admin: any = nil, nil
 	if events ~= false then
@@ -373,6 +377,7 @@ function OpenLuck.P3Parts(player: Player, events: boolean?, always: boolean?): a
 		Server = OpenLuck.ServerLuckFor(player),
 		Event = event,
 		Admin = admin,
+		NewPlayer = if events == nil and OpenLuck.NewPlayer ~= nil then OpenLuck.NewPlayer(player) else nil,
 	}
 end
 
