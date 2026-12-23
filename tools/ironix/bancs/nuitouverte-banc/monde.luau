@@ -266,9 +266,19 @@ end
 flush()
 check(Carry.IsCarrying(bob), "N3c Bob porte l'objet volé la nuit")
 place(bob, Vector3.new(265, 3, 0))
-advance(4)
-check(Guard.IsChased(bob) or string.find(ends(ended, bob), "Caught") ~= nil, "N3d le vigile de jour le poursuit la nuit")
 local t = 0
+while not Guard.IsChased(bob) and t < 10 do
+	advance(0.1)
+	t += 0.1
+end
+check(Guard.IsChased(bob), "N3d le vigile de jour le poursuit la nuit")
+-- Les deux passages (aube puis nuit) au milieu de la poursuite : rien ne s'arrête, rien n'est perdu, son magasin attend.
+local rc, stolen, x = resets(STORE_C), Carry.GetPayload(bob), clientPos(bob).X
+Night.SkipTo("Night", 300)
+advance(FRAME * 3)
+check(Guard.IsChased(bob) and Carry.GetPayload(bob) == stolen and math.abs(clientPos(bob).X - x) < 1, "N3d2 poursuivi au passage : toujours poursuivi, objet gardé, pas déplacé")
+check(resets(STORE_C) == rc, "N3d3 le magasin de son objet attend")
+t = 0
 while Carry.IsCarrying(bob) and t < 40 do
 	advance(0.5)
 	t += 0.5

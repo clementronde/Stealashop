@@ -212,7 +212,7 @@ do
 	for _, case in { { false, true, true, true }, { false, true, false, false }, { true, false, false, true }, { false, false, true, false } } do
 		local features, ids = { NightStreetOpen = case[1], NightStreetOpenDev = case[2] }, { IsDev = case[3] }
 		local folder = { WaitForChild = function() return features end, FindFirstChild = function() return ids end }
-		local env = { require = function(x) return x end, tips = config.Tips, Config = config, shared = { WaitForChild = function() return folder end } }
+		local env = { require = function(x) return x end, tips = config.Tips, Config = config, prefix = "TIP: ", tip = { Text = "TIP: At night a wall closes the street. Rob the stores before it rises!" }, shared = { WaitForChild = function() return folder end } }
 		local api = run(fn(screen, "local function readFeature") .. fn(screen, "local function replaceTip") .. between(screen, "\t\t\tif readFeature(shared, \"NightStreetOpen\") then", "\n\t\t\tend") .. "\nreturn tips", env)
 		local wall, restock = false, false
 		for _, text in api do
@@ -220,6 +220,7 @@ do
 			restock = restock or text == "Every store restocks at nightfall and at dawn. Be the first one in!"
 			check(#text <= 115, "astuce de 115 caractères au plus")
 		end
+		check((string.find(env.tip.Text, "restocks", 1, true) ~= nil) == case[4], "astuce déjà à l'écran changée tout de suite, seulement si allumé")
 		check(wall == not case[4] and restock == case[4], `astuce du mur ({case[1]}, {case[2]}, DEV {case[3]}) : {if case[4] then "remplacée" else "gardée"}`)
 	end
 end

@@ -602,6 +602,9 @@ local function decide()
 		task.spawn(function()
 			if readFeature(shared, "NightStreetOpen") then
 				replaceTip(Config.NightTip) -- Cantin 23/12
+				if tip and tip.Text == prefix .. Config.NightTip.From then
+					tip.Text = prefix .. Config.NightTip.To -- déjà à l'écran : tout de suite
+				end
 			end
 		end)
 		task.spawn(function()

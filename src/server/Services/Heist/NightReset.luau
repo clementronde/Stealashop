@@ -27,7 +27,7 @@ function NightReset.Begin(stores: { [any]: any }): number
 		store.ResetPending = true
 		table.insert(list, store)
 	end
-	table.sort(list, function(a, b)
+	table.sort(list, function(a: StoreLike, b: StoreLike): boolean
 		return a.Id < b.Id
 	end)
 	queue = list

@@ -5644,7 +5644,7 @@ StoreHeistService._ResetBusy = function(store: Store): boolean
 	if store.Open or storeBusy(store) or anyoneInside(store) or WindowService.IsUnderAttack(store.Model) then
 		return true
 	end
-	for _, list: any in { holds, openHolds, reveals } do
+	for _, list in { holds :: any, openHolds :: any, reveals :: any } do
 		for _, entry in list do
 			if entry.Slot.Store == store then
 				return true
