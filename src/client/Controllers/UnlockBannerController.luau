@@ -623,7 +623,12 @@ local function show(c: Candidate)
 	end
 	banner.Position = away(v)
 	banner.Visible = true
-	local tween = TweenService:Create(banner, TweenInfo.new(ENTER, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = v.rest })
+	-- L-1030 : jamais sur la rangée des événements (attribut posé par EventTop/Under : son bas, en px de l'écran entier).
+	local low, rest = localPlayer:GetAttribute("EventTopBottom"), v.rest
+	if type(low) == "number" then
+		rest += UDim2.fromOffset(0, math.max(low - (rest.Y.Scale * (banner.Parent :: GuiObject).AbsoluteSize.Y + rest.Y.Offset), 0))
+	end
+	local tween = TweenService:Create(banner, TweenInfo.new(ENTER, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = rest })
 	slide = tween
 	tween:Play()
 	local mine = token

@@ -5535,6 +5535,12 @@ local Features = {
 	-- après un test joué. false = mur, retour à la boutique, rue vidée, un seul remplissage, exactement comme avant.
 	NightStreetOpen = false,
 	NightStreetOpenDev = true,
+
+	-- L-1030 (Clément, accord de Cantin, 23/12) : événements, boosts, camion et coffre dans UI_EventTop, une rangée en haut au centre
+	-- (EventTopController, Config/EventTop), à la place des pastilles et de leur ruban (EventPillsController). Affichage seul. Écran absent ou
+	-- incomplet : l'affichage d'avant. À true au feu vert de Cantin après un essai. false = exactement comme avant.
+	EventTop = false,
+	EventTopDev = true,
 }
 
 export type Features = typeof(Features)

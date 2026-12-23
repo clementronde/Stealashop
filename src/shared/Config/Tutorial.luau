@@ -950,7 +950,7 @@ local Tutorial = {
 		Mask = {
 			Hotbar = "UI_Hotbar",
 			Screens = {
-				"UI_HUD", "UI_EventPills", "UI_EventPills_F2R", "UI_EventBanner", "UI_ZoneBanner", "UI_Announce",
+				"UI_HUD", "UI_EventPills", "UI_EventPills_F2R", "UI_EventTop", "UI_EventBanner", "UI_ZoneBanner", "UI_Announce",
 				"UI_Announcement", "UI_AnnounceChat", "UI_AdminAbuseBanner", "UI_TreadmillAd", "UI_TreadmillAd_F2R",
 				"UI_StarterPack", "UI_Rewards", "UI_Offline", "UI_NextPurchase", "UI_Quests", "UI_Poll", "UI_HelpInvite",
 				"UI_Wheel", "UI_RobuxShop", "UI_RobuxShop_v2", "UI_TrainingTiers", "UI_TrainingTiersFallback",

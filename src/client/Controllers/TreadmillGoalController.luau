@@ -473,14 +473,22 @@ local function slideHud(frame: Frame, goal: UDim2, time: number, direction: Enum
 	tween:Play()
 end
 
+-- L-1030 : hauteur la plus petite sous la rangée des événements (attribut posé par EventTop/Under), nil sans elle.
+local hudLow: number? = nil
+
 local function showHud(frame: Frame)
-	if hudShown then
+	local value = localPlayer:GetAttribute("EventTopHudY")
+	local low = if type(value) == "number" then value else nil
+	if hudShown and low == hudLow then
 		return
 	end
-	hudShown = true
-	frame.Position = hudAway(frame)
-	frame.Visible = true
-	slideHud(frame, UDim2.new(0.5, 0, 0, hudTop()), HUD_ENTER, Enum.EasingDirection.Out, nil)
+	hudLow = low
+	if not hudShown then
+		hudShown = true
+		frame.Position = hudAway(frame)
+		frame.Visible = true
+	end
+	slideHud(frame, UDim2.new(0.5, 0, 0, math.max(hudTop(), low or -math.huge)), HUD_ENTER, Enum.EasingDirection.Out, nil)
 end
 
 local function hideHud()

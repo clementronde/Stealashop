@@ -30,9 +30,13 @@
 -- Cantin 17/12 (Features.TopAnnounceQueue / …Dev) : le ruban attend son tour dans la file du haut (Controllers/UI/TopSlot),
 -- partagée avec les annonces d'UI_Announce et des admins : un ruban à la fois, RIBBON_SECONDS s chacun puis son fondu ; un
 -- boost fini avant son tour n'a plus de ruban (V0). Les pastilles n'attendent pas. Coupé : comme avant.
+-- L-1030 (Features.EventTop / …Dev) : tant que l'attribut EventTopOn du joueur local est vrai (posé par EventTopController), événements et
+-- boosts à durée passent par UI_EventTop : ici, ni ruban ni pastille pour eux. Les bonus permanents (amis, VIP, ×N Cash, ×N Speed ; Cantin
+-- 23/12) gardent leurs pastilles en bas à droite, sans le ×2 argent à durée. Attribut retiré : comme avant.
 --
 -- API (client) :
 --   EventPillsController.On() -> boolean                       interrupteur lu à chaque appel
+--   EventPillsController.ImageOf(key) -> string?               image de la pastille d'un événement live (« Live_ItemRain »)
 --   EventPillsController.BoostsOn() -> boolean                 L-875 : Features.BoostPillsAll (ou …Dev en DEV)
 --   EventPillsController.Collect(workspace, now, luckAllowed, options?) -> { Entry }   pure : boosts en cours, dans l'ordre ;
 --       options : { Events: boolean? (faux : sans événements ni admin abuse), Player: Instance? (boosts achetés de ce
@@ -439,6 +443,12 @@ local function imageOf(entry: Entry): string?
 		end
 	end
 	return entry.Icon
+end
+
+function EventPillsController.ImageOf(key: string): string?
+	local pill = LiveEvents.Pills[string.sub(key, 6)]
+	local extra = LiveEvents.PillSources[key]
+	return imageOf({ Sources = if extra then extra.Sources else nil, Icon = if extra and extra.Icon then extra.Icon elseif pill then pill.Icon else nil } :: any)
 end
 
 -- Tailles du téléphone : sur téléphone, ou sur PC avec EventPillsV4Finish (L-871 : « ne pas agrandir »).
@@ -941,8 +951,9 @@ end
 
 -- Écran à jour ; vrai tant qu'il y a un boost (les chronos de la bulle tournent).
 local function refresh(): boolean
-	local events = EventPillsController.On()
-	local boosts = EventPillsController.BoostsOn() -- L-875
+	local moved = Players.LocalPlayer:GetAttribute("EventTopOn") == true -- L-1030
+	local events = EventPillsController.On() and not moved
+	local boosts = EventPillsController.BoostsOn() and not moved -- L-875
 	local bonuses = EventPillsController.BonusOn() -- lot G
 	if not events and not boosts and not bonuses then
 		clearAll()
@@ -955,7 +966,7 @@ local function refresh(): boolean
 	}
 	local list = EventPillsController.Collect(Workspace, Workspace:GetServerTimeNow(), luckAllowed(), options)
 	if bonuses then
-		collectBonuses(list, Workspace:GetServerTimeNow())
+		collectBonuses(list, if moved then math.huge else Workspace:GetServerTimeNow()) -- L-1030 : au bout du temps, les permanents seuls
 	end
 	if #list == 0 then
 		clearAll()
@@ -1075,6 +1086,9 @@ function EventPillsController.Start()
 	end)
 	pcall(function()
 		Players.LocalPlayer:GetAttributeChangedSignal("PaidRandomItems"):Connect(onChanged)
+	end)
+	pcall(function()
+		Players.LocalPlayer:GetAttributeChangedSignal("EventTopOn"):Connect(onChanged) -- L-1030
 	end)
 	-- L-851 : l'écran de Clément arrive après le premier boost (copie de StarterGui) : il remplace le repli tout de suite
 	-- (ensureGui), sans attendre le tour suivant ; un instant plus tard, le temps que ses enfants arrivent.

@@ -564,6 +564,10 @@ local function placeBanner(target: View)
 			want = UDim2.new(want.X.Scale, want.X.Offset, stackY, want.Y.Offset)
 		end
 	end
+	local eventTopY = localPlayer:GetAttribute("EventTopTheftY") -- L-1030 : sous la rangée des événements (EventTop/Under)
+	if type(eventTopY) == "number" then
+		want = UDim2.new(want.X.Scale, want.X.Offset, 0, eventTopY)
+	end
 	want = Motion.Placed(banner, want)
 	local now: UDim2 = banner.Position
 	if now.Y.Scale ~= want.Y.Scale or now.Y.Offset ~= want.Y.Offset then

@@ -3185,6 +3185,63 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-1030 (Clément et Cantin 23/12, Features.EventTop) : événements, boosts, camion et coffre en haut au centre (EventTopController).
+-- Éteint et tout caché dans StarterGui. Écran absent : les pastilles d'avant. Attributs de l'écran : ScalePhone, ScaleLarge, ScaleFull,
+-- TopSmall, TopPhone, TopLarge, TopTv, MaxWidthSmall, MaxWidthPhone (nombres). Looks.<Id> (Theme_<Id>, Boost_<Id>, Truck, Van, Vault,
+-- facultatif Event_<Id>) : Face, Title (UIGradient), Icon, attributs Title, Effect, WidthFull, WidthNoMutation, TitleWidth, MutationTag.
+do
+	local elements: { Element } = {
+		{ Path = "Row", Class = "Frame" },
+		{ Path = "Row.DeviceScale", Class = "UIScale" },
+		{ Path = "RowHit", Class = "GuiButton" },
+		{ Path = "Looks", Class = "Folder" },
+	}
+	local function add(root: string, class: string, names: { string })
+		for _, name in names do
+			table.insert(elements, { Path = `{root}.{name}`, Class = class })
+		end
+	end
+	for _, name in { "CardFull", "CardShort", "Tile", "CardMore", "CardTarget", "StartEvent", "StartBoosts2", "StartBoosts3", "StartBoosts4", "StartBoosts5", "Recap", "LastSeconds", "ListPanel" } do
+		table.insert(elements, { Path = name, Class = "Frame", Template = true })
+		add(name, "UIScale", { "Pop.PopScale" })
+	end
+	for _, name in { "CardFull", "CardShort", "Tile", "CardTarget" } do
+		add(name, "UIGradient", { "Pop.Face.Look" })
+		add(name, "Frame", { "Pop.RedEdge", "Pop.RedFace" })
+	end
+	add("CardFull.Pop.Body", "TextLabel", { "EventTitle", "EffectText", "EventTimer", "BoostList.Template.Pop.FactorLabel" })
+	add("CardFull.Pop.Body", "ImageLabel", { "EventIcon", "BoostList.Template.Pop.Icon" })
+	add("CardFull.Pop.Mutation", "TextLabel", { "MutationTag", "MutationFactor" })
+	add("CardShort.Pop", "TextLabel", { "FactorLabel", "EventTitle", "EventTimer" })
+	add("CardShort.Pop", "ImageLabel", { "EventIcon" })
+	add("Tile.Pop", "TextLabel", { "EventTimer" })
+	add("Tile.Pop", "ImageLabel", { "EventIcon" })
+	add("CardMore.Pop", "TextLabel", { "MoreLabel" })
+	add("CardTarget.Pop", "TextLabel", { "TitleRow.EventTitle", "TitleRow.ZoneLabel", "EventTimer", "HPBar.HPText" })
+	add("CardTarget.Pop", "ImageLabel", { "EventIcon" })
+	add("CardTarget.Pop", "Frame", { "HPBar.Fill" })
+	add("StartEvent.Pop", "TextLabel", { "EventTitle", "EventTimer", "BoostList.Template.Pop.FactorLabel", "MutationRow.EffectText", "MutationRow.MutationFactor" })
+	add("StartEvent.Pop", "ImageLabel", { "EventIcon", "BoostList.Template.Pop.Icon" })
+	add("StartEvent.Pop", "UIScale", { "EventIcon.PopScale", "EventTitle.PopScale", "EventTimer.PopScale", "MutationRow.PopScale", "BoostList.Template.Pop.PopScale" })
+	add("StartBoosts2.Pop", "TextLabel", { "EventTitleSide" })
+	for count = 2, 5 do
+		local root = `StartBoosts{count}.Pop`
+		add(root, "TextLabel", { "EventTitle", "EventTimer" })
+		add(root, "UIScale", { "EventTitle.PopScale", "EventTimer.PopScale", "BoostList.Template.Pop.PopScale" })
+		for _, kind in if count <= 3 then { "SameTime", "OwnTime", "SameTimeLong", "OwnTimeLong" } else { "SameTime", "OwnTime" } do
+			add(`{root}.BoostList.Template.Pop.{kind}`, "TextLabel", { "FactorLabel", "BoostName" })
+			add(`{root}.BoostList.Template.Pop.{kind}`, "ImageLabel", { "Icon" })
+		end
+	end
+	add("Recap.Pop", "TextLabel", { "EventTitle", "CashGained.AmountLabel", "ItemsGained.AmountLabel" })
+	add("Recap.Pop", "ImageLabel", { "EventIcon", "ItemsGained.Icon" })
+	add("LastSeconds.Pop", "TextLabel", { "EventTitle", "EventNumber" })
+	add("LastSeconds.Pop", "UIScale", { "EventNumber.PopScale" })
+	add("ListPanel.Pop.List.Template", "TextLabel", { "BoostName", "SourceText", "EventTimer" })
+	add("ListPanel.Pop.List.Template", "ImageLabel", { "Icon" })
+	table.insert(UI.Screens, { Name = "UI_EventTop", Class = "ScreenGui", Optional = true, Elements = elements })
+end
+
 -- L-1004 (Clément et Cantin 22/12, Features.LoadingBreak) : la vitre de l'écran de chargement. UI_Loading vit dans
 -- ReplicatedFirst (src/first/LoadingScreen), pas dans StarterGui : le ContractChecker ne la lit pas, cette fiche dit seulement
 -- les noms attendus par src/first/LoadingBreak. Tout est facultatif : sans elle, l'écran se ferme sans casse.

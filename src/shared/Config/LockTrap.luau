@@ -77,6 +77,7 @@ local LockTrap = {
 			"UI_NextPurchase_F2R",
 			"UI_TreadmillAd",
 			"UI_EventPills_F2R",
+			"UI_EventTop",
 			"UI_EventBanner",
 			"UI_ZoneBanner",
 			"UI_Displayed",
