@@ -1406,6 +1406,8 @@ for _, billboardDef in UI.Billboards do
 		table.insert(billboardDef.Elements, { Path = "Weight", Class = "TextLabel", Optional = true, Note = "le poids de l'objet n'est pas affiché" })
 	end
 end
+-- L-1007 (CovetedFxController) : StolenLabel, rangé dans un Folder « Convoite » (tout ce qu'il contient est montré et caché
+-- avec lui), et son enfant StolenFront (UIGradient « Degrade », UIStroke) : « x3 » dans les deux. Livré caché.
 for _, billboardDef in UI.Billboards do
 	if billboardDef.Name == "BB_Item" or billboardDef.Name == "BB_Carry" then
 		table.insert(billboardDef.Elements, { Path = "StolenLabel", Class = "TextLabel", Optional = true, Note = "le nombre de vols n'est pas affiché (L-1007)" })

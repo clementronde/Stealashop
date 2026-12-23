@@ -96,6 +96,7 @@ local Attributes = {
 		{ Name = "RiseHeight", On = "mur de nuit NightWall (studs)", By = "NightCycleService" },
 		{ Name = "SwayAngle", On = "modèle WindSway du hub (degrés, L-322)", By = "WindSwayController" },
 		{ Name = "ReferenceSize", On = "modèle FX_Coveted_1 à _3 (studs, facultatif, L-1007)", By = "CovetedFxController" },
+		{ Name = "SurEtiquette", On = "Attachment de FX_Coveted_1 à _3 (avec Hauteur, ou CoteObjet et HauteurObjet ; Texte* sur le modèle, L-1007)", By = "CovetedFxController" },
 		{ Name = "RowCut", On = "gabarit PLOT_Shop (booléen, L-190)", By = "Config/ShopGrowth, ShopStageService" },
 		{ Name = "LabelColor", On = "LabelPoint d'un comptoir du hub (Color3, L-165)", By = "Config/Hub, HubController" },
 		{ Name = "Stat", On = "panneaux et statues de classement du hub", By = "Config/Leaderboard, Config/WeeklyLeaderboard" },

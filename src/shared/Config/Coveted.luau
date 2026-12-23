@@ -20,6 +20,10 @@ Coveted.TierAttribute = "StolenTier"
 Coveted.MaxThieves = 20
 -- Client (CovetedFxController) : ReplicatedStorage/Assets/FX/FX_Coveted_<palier>, noms proposés à Clément.
 Coveted.FxPrefix = "FX_Coveted_"
+Coveted.MaxFires = 4 -- Clément 23/12 : au plus 4 feux à la fois, les plus proches ; les autres gardent le texte seul
+-- V0 : un objet ne prend la place d'un feu allumé que s'il est plus proche de FireSwapMargin studs (le flottement des objets,
+-- ±0,3 stud, ferait sinon clignoter deux objets aussi proches).
+Coveted.FireSwapMargin = 1
 
 function Coveted.On(): boolean
 	local ok, on = pcall(function(): any

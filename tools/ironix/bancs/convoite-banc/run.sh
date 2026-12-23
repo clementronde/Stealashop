@@ -3,7 +3,8 @@
 # VRAIS CovetedService, PvPService, CarryService, DisplayService, HeldItemService, RevengeService, RebirthService, PawnShopService,
 # AdminService, DataService et ProfileStore sur le faux Roblox à plusieurs serveurs de ../ancienprofil-banc/monde.luau. Passes : dev
 # (dépôt tel quel, jeu DEV), coupe (interrupteurs à false), prod (dépôt tel quel, jeu PROD), puis un mutant par règle (copies
-# temporaires, chacun DOIT rougir sur la vérification nommée).
+# temporaires, chacun DOIT rougir sur la vérification nommée). Passe feu (23/12, feu.luau) : place du feu, suivi du flottement
+# (vrai ItemIdleController), texte, couleurs, 4 feux au plus, sur un monde à CFrame complètes.
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : lignes ok      MUTANTS=0 : sans les mutants      PARTIE=<nom>
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -19,7 +20,7 @@ rate() { echo "$1"; total=$((total + 1)); fails=$((fails + 1)); }
 fin() { echo "$NAME : $total vérification(s), $fails échec(s)"; [ "$fails" -eq 0 ]; exit $?; }
 if [ ! -f "$ROOT/src/server/Services/CovetedService.luau" ]; then rate "ÉCHEC : CovetedService absent (arbre d'avant L-1007)"; fin; fi
 
-( cd "$ROOT/src" && { find shared server -name '*.luau' | grep -v legacy | sort; echo client/Controllers/CovetedFxController.luau; } ) | awk -v root="$ROOT/src" 'BEGIN { print "SOURCES = { actuel = {} }" } { f = $0; k = f; sub(/^server\//, "", k); p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"actuel\"][\"%s\"] = [==========[\n%s\n]==========]\n", k, c }' > "$T/src.luau"
+( cd "$ROOT/src" && { find shared server -name '*.luau' | grep -v legacy | sort; printf 'client/Controllers/%s.luau\n' CovetedFxController ItemIdleController; } ) | awk -v root="$ROOT/src" 'BEGIN { print "SOURCES = { actuel = {} }" } { f = $0; k = f; sub(/^server\//, "", k); p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"actuel\"][\"%s\"] = [==========[\n%s\n]==========]\n", k, c }' > "$T/src.luau"
 # Le faux Roblox, avec Instance.new rendu au banc (server.instance).
 tr -d '\r' < "$H/../ancienprofil-banc/monde.luau" | perl -0pe 's/\n\tserver\.require = env\.require\n/\n\tserver.require = env.require\n\tserver.instance = env.Instance.new\n/' > "$T/monde.luau"
 grep -q "server.instance" "$T/monde.luau" || { rate "ÉCHEC : monde.luau a changé (server.instance pas posé)"; fin; }
@@ -33,7 +34,7 @@ jouer() { # $1 = passe, $2 = partie ("" : toutes), $3 = remplacement de source (
 			echo 'do local f, n = string.gsub(SOURCES.actuel["shared/Config/Features.luau"], "\n\tCovetedItemsDev = true,", "\n\tCovetedItemsDev = false,"); assert(n == 1, "interrupteur pas posé"); SOURCES.actuel["shared/Config/Features.luau"] = f end'
 		fi
 		if [ -n "${3:-}" ]; then cat "$3"; fi
-		cat "$T/monde.luau"; tr -d '\r' < "$H/tests.luau"
+		if [ "$1" = feu ]; then tr -d '\r' < "$H/feu.luau"; else cat "$T/monde.luau"; tr -d '\r' < "$H/tests.luau"; fi
 	} > "$f"
 	timeout 300 "$LUAU" "$(w "$f")" 2>&1
 }
@@ -50,6 +51,7 @@ passe() { # $1 = passe, $2 = nombre minimal de vérifications
 passe dev 105
 passe coupe 65
 passe prod 60
+passe feu 35
 
 mutant() { # $1 = nom, $2 = passe, $3 = partie, $4 = fichier sous src, $5 = programme perl, $6 = vérification qui doit rougir
 	local out key="${4#server/}"
@@ -89,11 +91,25 @@ if [ "${MUTANTS:-1}" != 0 ]; then
 	mutant revanche-oubliee dev revanche $CS 's/if previous then/if false then/' "RevengeService toujours appelé : fiche du vol écrite"
 	mutant copie-marquee dev revanche $RS 's/\n\t\tOdds = kept\.Odds,/\n\t\tOdds = kept.Odds, Coveted = { Count = 9 },/' "copie rachetée : repart à 0"
 	mutant vieux-reecrit dev anciens $CS 's/(\tfor _, item in data\.Items :: [^\n]*\n)/$1\t\titem.Coveted = item.Coveted or { Count = 0 }\n/' "ancien objet : champs inchangés au chargement"
-	mutant client-secours dev client $FX 's/if fx == nil or not fx:IsA\("Model"\) then\n/if fx == nil or not fx:IsA("Model") then\n\t\tlocal light = ReplicatedStorage.Shared:Clone()\n\t\tlight.Parent = model\n/' "rien de livré : rien de montré"
-	mutant client-cumul dev client $FX 's/(local function refresh\(model: Model, entry: Watch\)\n)\tclear\(entry\)\n/$1\tentry.copies = {}\n\tentry.near = false\n/' "palier changé : un seul effet, le nouveau"
-	mutant client-loin dev client $FX 's/elseif not near and entry\.near then/elseif false then/' "caméra à 60 studs"
+	mutant client-secours dev client $FX 's/\t\tclear\(entry\)\n\tend\n\ttable\.sort/\t\tif effectOf(entry.tier) == nil then\n\t\t\tReplicatedStorage.Shared:Clone().Parent = model\n\t\tend\n\t\tclear(entry)\n\tend\n\ttable.sort/' "rien de livré : rien de montré"
+	mutant client-cumul dev client $FX 's/(local function refresh\(model: Model, entry: Watch\)\n)\tclear\(entry\)\n/$1\tentry.copies = {}\n\tentry.lit = false\n/' "palier changé : un seul effet, le nouveau"
+	mutant client-loin dev client $FX 's/if limit <= 0 or distance <= [^\n]* then/if true then/' "caméra à 60 studs"
 	mutant client-reste dev client $FX 's/(connection:Disconnect\(\)\n\tend\n)\tclear\(entry\)\n/$1/' "objet parti : effet retiré"
-	mutant client-texte-tot dev client $FX 's/label\.Visible = entry\.tier >= 1/label.Visible = true/' "2 vols : ni aura ni texte"
-	mutant client-texte-faux dev client $FX 's/STOLEN x%d/STOLEN %d/' "palier 1 : « STOLEN x3 » montré"
+	mutant client-texte-tot dev client $FX 's/label\.Visible = shown/label.Visible = true/' "2 vols : ni aura ni texte"
+	mutant client-texte-faux dev client $FX 's/STOLEN x%d"/STOLEN %d"/' "palier 1 : « STOLEN x3 » montré"
+	mutant feu-centre feu "" $FX 's/if child:GetAttribute\(ON_LABEL\) == true then/if false then/' "feu 2 studs au-dessus du point"
+	mutant feu-suivi feu "" $FX 's/(GetPropertyChangedSignal\("CFrame"\):Connect\(function\(\)\n)\t\t\tplaceOnLabel\(model, entry\)\n/$1/' "pièce qui tourne : le feu reste"
+	mutant feu-penche feu "" $FX 's/\n\t\t\tplaceOnLabel\(candidate[^\n]*//' "porté et penché"
+	mutant feu-couche feu "" $FX 's/CFrame\.new\(base \+ /point.WorldCFrame.Rotation + (base + /' "feu droit, même sur une pièce couchée"
+	mutant feu-etiquette-grande feu "" $FX 's/follow\.height \* factor/follow.height/' "étiquette deux fois plus grande"
+	mutant feu-cinq feu "" $CC 's/MaxFires = 4/MaxFires = 5/' "7 objets : 4 feux"
+	mutant feu-lointains feu "" $FX 's/a\.rank < b\.rank/a.rank > b.rank/' "7 objets : 4 feux"
+	mutant feu-va-et-vient feu "" $CC 's/FireSwapMargin = 1/FireSwapMargin = 0/' "pas de va-et-vient"
+	mutant feu-texte-devant feu "" $FX 's/\n\t\t\tfront\.Text = label\.Text//' "texte « x3 » dans StolenLabel et StolenFront"
+	mutant feu-couleurs feu "" $FX 's/new\(0, top\)/new(0, bottom)/' "dégradé du palier 1"
+	mutant feu-dossier feu "" $FX 's/child\.Visible = shown/child.Visible = true/' "dossier Convoite caché"
+	mutant feu-etiquette-eteinte feu "" $FX 's/\(gui == nil or gui\.Enabled\)/true/' "étiquette éteinte : pas de feu"
+	mutant feu-reduit feu "" $FX 's/not Settings\.VfxReduced\(Players\.LocalPlayer\)/true/' "VISUAL EFFECTS sur OFF"
+	mutant feu-ecoute feu "" $FX 's/entry\.following:Disconnect\(\)/local _ = 0/' "plus rien d'écouté"
 fi
 fin
