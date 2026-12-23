@@ -2779,6 +2779,15 @@ table.insert(UI.Screens, {
 		{ Path = "Banner.StyleTrail", Class = "GuiObject", Optional = true, Note = "pas de ruban du trail" },
 		{ Path = "Banner.StyleWeapon", Class = "GuiObject", Optional = true, Note = "pas de ruban de l'arme" },
 		{ Path = "Banner.StyleUpgrade", Class = "GuiObject", Optional = true, Note = "pas de ruban de l'amélioration" },
+		-- L-1014 (cartes v5, Clément 23/12 ; Features.UnlockCardsV5). Attributs de ValueRow : Gap (nombre), IconSpeed et
+		-- IconStrength (images) ; de StyleTrail : Back_<Id> et Text_<Id> (ColorSequence), une paire par trail.
+		{ Path = "Banner.ValueRow", Class = "GuiObject", Optional = true, Note = "valeurs avant et après pas montrées" },
+		{ Path = "Banner.ValueRow.ValueIcon", Class = "ImageLabel", Optional = true, Note = "valeurs avant et après pas montrées" },
+		{ Path = "Banner.ValueRow.ValueBefore", Class = "TextLabel", Optional = true, Note = "valeurs avant et après pas montrées" },
+		{ Path = "Banner.ValueRow.Arrow", Class = "GuiObject", Optional = true, Note = "valeurs avant et après pas montrées" },
+		{ Path = "Banner.ValueRow.ValueAfter", Class = "TextLabel", Optional = true, Note = "valeurs avant et après pas montrées" },
+		{ Path = "Banner.ValueRow.ValueOnly", Class = "TextLabel", Optional = true, Note = "valeurs avant et après pas montrées" },
+		{ Path = "Banner.Owned", Class = "GuiObject", Optional = true, Note = "pas de « OWNED! » après l'achat" },
 	} :: { Element },
 })
 

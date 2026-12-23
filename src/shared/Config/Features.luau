@@ -4529,6 +4529,11 @@ local Features = {
 	-- (Rules.PickTurn, UnlockBannerController). false = comme avant (arme, tapis, trail, dans cet ordre).
 	BannerTakeTurns = true,
 	BannerTakeTurnsDev = true,
+	-- L-1014 (Clément 23/12, cartes Unlocked v5 ; UnlockBannerController) : le bandeau Unlock montre la valeur portée et la
+	-- nouvelle (ValueRow), le fond et le texte à la couleur du trail, « OWNED! » à l'achat. Visuel seul : ni prix, ni achat ne
+	-- changent. Lu à chaque bandeau. Élément ou attribut absent : comme avant. false = comme avant.
+	UnlockCardsV5 = true,
+	UnlockCardsV5Dev = true,
 	-- L-953 suite (Cantin 17/12 tard : « tu vas remplacer l'ancienne ouverture par la nouvelle dans le tuto, mais seulement dans
 	-- le tuto ») : chez l'ouvreur dont le tuto est en cours (attribut TutorialStep > 0), le film V29 de Clément à la place de
 	-- l'ancienne ouverture du tuto (défilement direct TutorialDirectRoll, ou v22b), avec le résultat du serveur (l'objet du tuto,
