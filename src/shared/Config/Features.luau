@@ -5467,6 +5467,11 @@ local Features = {
 	-- Modèle pas livré : le tapis d'avant. Lu à chaque usage. false = comme avant.
 	TreadmillNewModels = true,
 	TreadmillNewModelsDev = true,
+	-- Idée 1 du 22/12 (pas encore choisie par Cantin) : à l'aube, une annonce désigne un magasin PNJ dont un ou deux colis sont
+	-- garantis d'une rareté au-dessus du colis typique de sa zone, jusqu'à la nuit (FeaturedStoreService, Config/FeaturedStore).
+	-- Lu à chaque aube. false = rien, comme avant.
+	FeaturedStore = false,
+	FeaturedStoreDev = false,
 }
 
 export type Features = typeof(Features)
