@@ -10,7 +10,9 @@ do
 	local key = "shared/Config/Features.luau"
 	local source = SOURCES[key]
 	assert(string.find(source, "\tFeaturedStore = false,", 1, true), "Features.FeaturedStore = false attendu dans le fichier")
-	assert(string.find(source, "\tFeaturedStoreDev = false,", 1, true), "Features.FeaturedStoreDev = false attendu dans le fichier")
+	assert(string.find(source, "\tFeaturedStoreDev = true,", 1, true), "Features.FeaturedStoreDev = true attendu dans le fichier (DEV, Cantin 23/12)")
+	source = string.gsub(source, "\tFeaturedStoreDev = true,", "\tFeaturedStoreDev = false,")
+	SOURCES[key] = source -- off : la PROD, rien ne change
 	if ON then
 		SOURCES[key] = string.gsub(source, "\tFeaturedStore = false,", "\tFeaturedStore = true,")
 	end

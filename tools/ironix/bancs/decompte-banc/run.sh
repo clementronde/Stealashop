@@ -2,7 +2,7 @@
 # Banc decompte (idée 8 du 22/12) : Features.CelebrationCountdown. Vrais CountdownService, EventService, ItemRainService,
 # PlayerTitleService, Config/Countdown, LiveEvents, Titles, ItemRain et Features ; faux Roblox minimal et bouchons dans tests.luau.
 #   on           interrupteur allumé ;
-#   off          Features du fichier (éteint) : ni format, ni titre, ni service ;
+#   off          Features du fichier, comme en PROD (éteint ; allumé au DEV depuis le 23/12) : ni format, ni titre, ni service ;
 #   mut-<nom>    une règle du vrai code cassée : au moins un échec attendu.
 #   bash run.sh [racine du dépôt] [scénarios…]      VERBOSE=1 : sortie complète
 set -u
