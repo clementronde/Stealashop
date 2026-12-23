@@ -793,9 +793,9 @@ do
 end
 
 -- L-1002 (Cantin, 22/12) : paliers de la copie d'un objet volé : 19 R$ de Commun à Rare, 49 R$ Épique et Légendaire, 99 R$
--- Mythique et au-dessus. L'ordre ne change jamais : le numéro est gardé dans les profils. Produits pas créés : Ids à 0.
+-- Mythique et au-dessus. L'ordre ne change jamais : le numéro est gardé dans les profils. DEV : créés le 23/12 (Config/ProductIds) ; PROD : Ids à 0.
 -- READY passe à true avec la création des produits ; à false, rien n'est proposé et un reçu attend (NotProcessedYet).
-local REVENGE_READY = false
+local REVENGE_READY = true
 local RevengeOffers: { RevengeOffer } = {}
 for index, tier in
 	{

@@ -120,11 +120,11 @@ local Dev: { [string]: number } = {
 	OpenNow3 = 3735788351, -- a485 : palier coupé, ne jamais réutiliser ni supprimer (reçus en attente encore livrés)
 	OpenNow4 = 3735788532, -- a485 : palier coupé, ne jamais réutiliser ni supprimer (reçus en attente encore livrés)
 	Revenge = 0, -- entrée jamais créée (Config/Monetization, L-1002) : la copie se vend par les trois lignes suivantes
-	-- L-1002 (Features.Revenge ; Config/Monetization.Revenge) : copie d'un objet volé par un joueur, 19, 49 et 99 R$ ; pas encore
-	-- créés (au nom du groupe) : 0 = aucune offre. PROD dans Config/Monetization.
-	Revenge1 = 0,
-	Revenge2 = 0,
-	Revenge3 = 0,
+	-- L-1002 (Features.Revenge ; Config/Monetization.Revenge) : copie d'un objet volé par un joueur, 19, 49 et 99 R$. DEV : créés
+	-- par Open Cloud le 23/12 (oui de Cantin). PROD : pas encore créés, Ids à 0 dans Config/Monetization = aucune offre.
+	Revenge1 = 3750636395,
+	Revenge2 = 3750636455,
+	Revenge3 = 3750636463,
 	InstantShutter = 0,
 	Luck3 = 3736587667,
 	-- a485 (L-351) : Shield30 retiré pour de bon (jamais créé) : plus de clé.
