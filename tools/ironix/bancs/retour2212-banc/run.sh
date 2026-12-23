@@ -3,7 +3,8 @@
 # notifications, une sollicitation à la fois, Starter Pack après le premier encaissement, offre ×2 Speed, essais de gamepasses.
 # Vrais MonetizationService, RewardService, NotificationService, FunnelService (serveur) et StarterPackOfferController,
 # NotificationController, HelpInviteController, RewardsController, OfferGate, HudMask (client), sur le harnais de l467offres.
-# Scénarios (tests.luau) : file, nouveau, accord, ecran, tapis, capture, bouton, essai, panne, notifs, vides, off ;
+# Scénarios (tests.luau) : file, nouveau, accord, ecran, tapis, capture, bouton, essai, panne, revenu et revenucoupe
+# (C43, 23/12 : retours pendant une autre panne, PassTrials allumé puis coupé), notifs, vides, off ;
 # boutique (tests-boutique.luau) : le vrai RobuxShopController sur le harnais de boutique1612, essai en cours.
 # Mutants (rouges attendus, sur une copie de src) : R2212_MUTANT=<nom> bash run.sh ; tous d'un coup : R2212_MUTANTS=1.
 # Attentes en littéraux (20 s, 45 s, 180 s, 86 400 s, textes, id du gamepass).
@@ -72,8 +73,8 @@ scenario() { # scenario <nom>
 	} > "$OUT"
 	sed -i -E 's/^(\t)(Traps|Bodyguards|DoorGuard|CameraRadar|Cameras) = false,/\1\2 = true,/' "$OUT"
 	sed -i -E "s/^(\t)(DailyJ2J7|RewardsV2|HeistZoneReference|GroupJoinGift|GroupGiftClaim|FreeGiftAutoOpen) = false,/\1\2 = true,/" "$OUT"
-	# Nos interrupteurs : allumés, ou tous coupés (scénario off) ; XDev coupé (le harnais n'est pas le jeu DEV).
-	V=true; [ "$SCEN" = off ] && V=false
+	# Nos interrupteurs : allumés, ou tous coupés (scénarios off et revenucoupe) ; XDev coupé (le harnais n'est pas le jeu DEV).
+	V=true; case "$SCEN" in off | revenucoupe) V=false ;; esac
 	for X in OneOfferAtATime TomorrowGift NotificationAskAtGift ReturnNotifications StarterPackAfterCash SpeedOfferOnCatch PassTrials; do
 		sed -i -E "s/^(\t)$X = (true|false),/\1$X = $V,/; s/^(\t)${X}Dev = (true|false),/\1${X}Dev = false,/" "$OUT"
 	done
@@ -107,10 +108,22 @@ mutant() { # mutant <nom>
 		cartereste) F=shared/AutoOffer.luau; E='s/^AutoOffer.Yields = \{ TreadmillAd = true \}/AutoOffer.Yields = {}/' ;;
 		sansordre) F=shared/AutoOffer.luau; E='s/orderOf\(other\) < mine and/false and/' ;;
 		pendanttuto) F=shared/AutoOffer.luau; E='s/math.max\(freeAt, cash \+ AutoOffer.StarterAfterCash\)/cash/' ;;
-		essaigarde) F=server/Services/MonetizationService.luau; E='s/if entry == nil or entry.kind == "Trial" or state.owned\[key\] ~= true then/if true then/; s/state.owned\[key\] == true and entry == nil\)/state.owned[key] == true)/' ;;
+		essaigarde) F=server/Services/MonetizationService.luau; E='s/state.owned\[key\] == true and entry == nil\)/state.owned[key] == true)/' ;;
 		pannegarde) F=server/Services/MonetizationService.luau; E='s/^(\t*)if kind == "Owned" then/\1if kind ~= "Trial" then/' ;;
 		unvide) F=server/Services/MonetizationService.luau; E='s/elseif entry.nones == 0 then/elseif false then/' ;;
-		cacheperdu) F=server/Services/MonetizationService.luau; E='s/if entry == nil or entry.kind == "Trial" or state.owned\[key\] ~= true then/if true then/' ;;
+		cacheperdu) F=server/Services/MonetizationService.luau; E='s/if owned ~= "Unsure" or raw.Passes\[key\] ~= true then/if true then/' ;;
+		# C43 (23/12)
+		sansnote) F=server/Services/MonetizationService.luau; E='s/^(\t*)writeCache\(player, key, "Unsure"\)/\1local _ = nil/' ;;
+		notesure) F=server/Services/MonetizationService.luau; E='s/^(\t*)writeCache\(player, key, "Unsure"\)/\1writeCache(player, key, true)/' ;;
+		noteignoree) F=server/Services/MonetizationService.luau; E='s/\(cache\[key\] == true or cache\[key\] == "Unsure"\)/cache[key] == true/' ;;
+		essainote) F=server/Services/MonetizationService.luau; E='s/ and entry ~= nil and entry.kind == "Unsure" then/ and entry ~= nil then/' ;;
+		notereste) F=server/Services/MonetizationService.luau; E='s/raw.Passes\[key\] = if owned then owned else nil/raw.Passes[key] = if owned then owned elseif raw.Passes[key] == "Unsure" then "Unsure" else nil/' ;;
+		noteachat) F=server/Services/MonetizationService.luau; E='s/ and not MonetizationService.Trials.noted\(player, pass.Key\) then/ then/' ;;
+		notecadeau) F=server/Services/MonetizationService.luau; E='s/monetization.Passes\[key\] == "Unsure" and not .*$/monetization.Passes[key] == "Unsure"/' ;;
+		coupeachat) F=server/Services/MonetizationService.luau; E='s/not hasPass\(player, pass.Key\) or MonetizationService.Trials.noted\(player, pass.Key\)/not hasPass(player, pass.Key)/' ;;
+		essaiachat) F=server/Services/MonetizationService.luau; E='s/if entry ~= nil and not trial then/if false then/' ;;
+		essaicolle) F=server/Services/MonetizationService.luau; E='s/kind = if trial or \(before ~= nil and before.kind == "Trial"\) then/kind = if (before == nil and trial) or (before ~= nil and before.kind == "Trial") then/' ;;
+		cadeaunote) F=server/Services/MonetizationService.luau; E='s/^(\t*)if state.bought\[key\] then/\1if false then/' ;;
 		boutiquepossede) F=client/Controllers/RobuxShopController.luau; E='s/ and localPlayer:GetAttribute\(PASS_TRIAL_PREFIX .. key\) ~= true//' ;;
 		bandeauperdu) F=client/Controllers/UnlockBannerController.luau; E='s/if current ~= nil and OfferGate ~= nil then/if false then/' ;;
 		carteperdue) F=client/Controllers/HelpInviteController.luau; E='s/if not ok or shown ~= true then/if false then/' ;;
@@ -133,7 +146,7 @@ mutant() { # mutant <nom>
 if [ "${R2212_MUTANTS:-}" = "1" ]; then
 	bad=0
 	# mutant:scénarios qui doivent le voir
-	for spec in "sansecart:file nouveau" "cartereste:tapis" "sansordre:nouveau" "pendanttuto:file" "essaigarde:essai" "essaijamaisrelu:essai" "pannegarde:panne" "unvide:essai" "cacheperdu:panne" "recompte:panne" "enchaine:file" "boutiquepossede:boutique" "bandeauperdu:ecran" "carteperdue:ecran" "sansduree:file" "accordavant:accord" "essaicompte:essai" "deuxparjour:notifs" "demaindeuxfois:nouveau" "speedpartout:capture"; do
+	for spec in "sansecart:file nouveau" "cartereste:tapis" "sansordre:nouveau" "pendanttuto:file" "essaigarde:essai" "essaijamaisrelu:essai" "pannegarde:panne" "unvide:essai" "cacheperdu:panne" "sansnote:revenu" "notesure:revenu" "noteignoree:revenu" "essainote:revenu" "notereste:revenu" "noteachat:revenu" "notecadeau:revenu" "coupeachat:revenucoupe" "essaiachat:revenu" "essaicolle:revenu" "cadeaunote:revenu" "recompte:panne" "enchaine:file" "boutiquepossede:boutique" "bandeauperdu:ecran" "carteperdue:ecran" "sansduree:file" "accordavant:accord" "essaicompte:essai" "deuxparjour:notifs" "demaindeuxfois:nouveau" "speedpartout:capture"; do
 		m="${spec%%:*}"
 		r=$(R2212_MUTANTS= R2212_MUTANT=$m R2212_SCENARIOS="${spec#*:}" bash "$0" "$ROOT" 2>&1)
 		n=$(printf '%s\n' "$r" | tail -1 | sed -nE 's/.*, ([0-9]+) échec.*/\1/p')
@@ -143,7 +156,7 @@ if [ "${R2212_MUTANTS:-}" = "1" ]; then
 	exit $bad
 fi
 [ -n "${R2212_MUTANT:-}" ] && mutant "$R2212_MUTANT"
-for SCEN in ${R2212_SCENARIOS:-file nouveau accord ecran tapis capture bouton essai panne boutique notifs vides off}; do
+for SCEN in ${R2212_SCENARIOS:-file nouveau accord ecran tapis capture bouton essai panne revenu revenucoupe boutique notifs vides off}; do
 	if [ "$SCEN" = boutique ]; then boutique; else scenario "$SCEN"; fi
 done
 echo "$LABEL : $total vérification(s), $failed échec(s)"

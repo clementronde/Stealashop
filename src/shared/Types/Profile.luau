@@ -142,8 +142,8 @@ export type Lifetime = {
 
 -- Boutique Robux (v3, DEV-100 ; MonetizationService).
 export type Monetization = {
-	Passes: { [string]: boolean }, -- [clé du gamepass] = true : vu possédé à la dernière lecture (cache
-	-- de UserOwnsGamePassAsync, utilisé tant que Roblox n'a pas répondu à l'arrivée)
+	Passes: { [string]: boolean | "Unsure" }, -- [clé du gamepass] = true : vu possédé à la dernière lecture (cache
+	-- de UserOwnsGamePassAsync, utilisé tant que Roblox n'a pas répondu à l'arrivée) ; "Unsure" (C43) : possédé, acheté ou en essai ?
 	StarterPack: boolean, -- pack de départ acheté (offre unique)
 	-- L-467 (Features.StarterPackAuto) : le pack de départ s'est déjà ouvert seul (une fois par profil) ; absent = jamais,
 	-- sans changement de version (ancien profil : absent). Écrit par MonetizationService seulement.
