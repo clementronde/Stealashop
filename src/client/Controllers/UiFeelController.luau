@@ -445,6 +445,7 @@ local function startBanner()
 	scale.Name = BANNER.ScaleName
 	scale.Scale = 0
 	scale.Parent = object
+	Motion.Center(object, scale) -- L-1025 : grossit et bat autour de son centre
 	state.scale = scale
 	local enter = TweenService:Create(scale, BANNER_IN_INFO, { Scale = BANNER.Peak })
 	state.tween = enter
@@ -480,6 +481,7 @@ local function stopBanner()
 	local scale = state.scale
 	if scale then
 		scale:Destroy()
+		Motion.Uncenter(state.object, scale)
 	end
 	if state.object.Parent ~= nil then
 		state.object.Rotation = state.rotation
@@ -635,7 +637,11 @@ local function resetEscape()
 		tween:Cancel()
 	end
 	for _, scale in state.scales do
+		local object = scale.Parent
 		scale:Destroy()
+		if object and object:IsA("GuiObject") then
+			Motion.Uncenter(object, scale)
+		end
 	end
 	for object, rotation in state.rotations do
 		if object.Parent ~= nil then
@@ -703,6 +709,7 @@ local function escapeScale(state: Escape, object: GuiObject, value: number): UIS
 	scale.Name = SAFE.ScaleName
 	scale.Scale = value
 	scale.Parent = object
+	Motion.Center(object, scale) -- L-1025
 	table.insert(state.scales, scale)
 	return scale
 end

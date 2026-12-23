@@ -250,11 +250,24 @@ local function stop(state: State)
 	end
 end
 
+-- L-1025 (Clément, 23/12) : Pop et Stamp grossissent autour de leur centre. Motion (qui charge Appear) donne ses deux
+-- fonctions ici ; sans lui (banc) : autour de l'AnchorPoint, comme avant.
+type Centering = (GuiObject, UIScale) -> ()
+local centerOn: Centering? = nil
+local centerOff: Centering? = nil
+
+function Appear.SetCentering(on: Centering, off: Centering)
+	centerOn, centerOff = on, off
+end
+
 -- Tout s'arrête et l'élément retrouve exactement l'état de Clément ; l'état est oublié.
 local function restore(object: GuiObject, state: State)
 	stop(state)
-	for _, scale in state.scales do
+	for target, scale in state.scales do
 		scale:Destroy()
+		if centerOff then
+			centerOff(target, scale)
+		end
 	end
 	table.clear(state.scales)
 	local rotation = state.baseRotation
@@ -357,6 +370,9 @@ local function scaleIn(object: GuiObject, state: State, from: number, info: Twee
 	if scale and fresh then
 		scale.Scale = from
 	end
+	if scale and centerOn then
+		centerOn(object, scale)
+	end
 	if scale ~= nil and peak ~= nil and peakInfo ~= nil then
 		local current: UIScale = scale
 		run(state, { TweenService:Create(current, peakInfo, { Scale = peak }) }, function()
@@ -383,6 +399,9 @@ local function scaleOut(object: GuiObject, state: State, to: number, info: Tween
 	local scale = scaleOn(state, object, 1)
 	if scale == nil then
 		return 0
+	end
+	if centerOn then
+		centerOn(object, scale)
 	end
 	if peak ~= nil and peakInfo ~= nil then
 		local current: UIScale = scale

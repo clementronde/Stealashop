@@ -550,7 +550,8 @@ local function placeBanner(target: View)
 	if stored == nil and not v4On() then
 		return -- coupé et jamais déplacé : rien à lire ni à rendre
 	end
-	local base: UDim2 = stored or banner.Position
+	-- L-1025 : pendant son apparition, Motion recentre le bandeau (Position compensée) : lue et écrite par lui.
+	local base: UDim2 = stored or Motion.Unplaced(banner, banner.Position)
 	bannerBase[banner] = base
 	local stackY = banner:GetAttribute(POLICE_STACK_ATTRIBUTE)
 	local want = base
@@ -563,6 +564,7 @@ local function placeBanner(target: View)
 			want = UDim2.new(want.X.Scale, want.X.Offset, stackY, want.Y.Offset)
 		end
 	end
+	want = Motion.Placed(banner, want)
 	local now: UDim2 = banner.Position
 	if now.Y.Scale ~= want.Y.Scale or now.Y.Offset ~= want.Y.Offset then
 		banner.Position = want
