@@ -41,7 +41,7 @@ type View = {
 	screen: ScreenGui,
 	list: GuiObject,
 	template: GuiObject,
-	close: GuiObject?,
+	close: GuiObject,
 	rows: { Row },
 	connections: { RBXScriptConnection },
 }
@@ -93,11 +93,14 @@ local function viewOf(screen: Instance): View?
 		return nil
 	end
 	local close = Find.path(screen, "Root.CloseButton")
+	if close == nil or not close:IsA("GuiObject") then
+		return nil -- sans croix, au doigt, le choix ne se fermerait qu'en choisissant un joueur
+	end
 	return {
 		screen = screen,
 		list = list,
 		template = template,
-		close = if close and close:IsA("GuiObject") then close else nil,
+		close = close,
 		rows = {},
 		connections = {},
 	}
@@ -109,7 +112,7 @@ local function resolveView(): View?
 	local resolved = if found then viewOf(found) else nil
 	if found and resolved == nil and not incompleteWarned then
 		incompleteWarned = true
-		warn("[Gift] UI_GiftPicker incomplet (Root.List.Template.PlayerName) : boutons cadeau cachés")
+		warn("[Gift] UI_GiftPicker incomplet (Root.CloseButton, Root.List.Template.PlayerName) : boutons cadeau cachés")
 	end
 	return resolved
 end

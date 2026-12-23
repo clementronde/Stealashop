@@ -269,6 +269,17 @@ do
 	check(count(bob, "Ann gifted you 10 Minutes of Cash!") == 1 and #queueOf(6102) == 0, "ni message ni cadeau en double")
 	check(#weekly == 1 and weekly[1].player == ann, `classement de la semaine : une seule fois, pour l'acheteuse ({#weekly})`)
 	check(#weekly == 1 and weekly[1].source.product == nil and weekly[1].source.Price == 29, `au prix de l'offre, 29 R$ ({#weekly == 1 and weekly[1].source.Price})`)
+	-- Roblox rappelle le même reçu pendant l'écriture de la DataStore : un seul don, un seul compte au classement.
+	ask(ann, "Cash10", 6102)
+	finished(ann, 9710, true)
+	local b1 = cash(bob)
+	local first, second = receipt(ann, 9710, "G-1B"), receipt(ann, 9710, "G-1B")
+	check(not first.done and not second.done, "les deux appels attendent l'écriture en même temps")
+	local dFirst, dSecond = decision(first), decision(second)
+	advance(2)
+	check(dFirst == "PurchaseGranted" and dSecond == "PurchaseGranted", `deux appels du même reçu : acceptés ({dFirst}, {dSecond})`)
+	check(cash(bob) - b1 == 500, `Bob reçoit 500 $ une seule fois ({cash(bob) - b1})`)
+	check(#weekly == 2 and weekly[2].player == ann, `classement : un compte de plus, pas deux ({#weekly})`)
 	MS.WeeklyRobux = realWeekly
 	-- La DataStore ramène le même cadeau (écriture rejouée après la réception) : jamais redonné, puis retiré.
 	DSS.data.GiftInbox.Player_6102 = { { Id = "G-1", Key = "Cash10", From = 6101, FromName = "Ann", At = 1 } }

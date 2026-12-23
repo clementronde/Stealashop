@@ -14,13 +14,14 @@
 #   envolgarde  (m3) gamepass resté « en route » après une écriture ratée : nouvelle demande refusée à tort
 #   echelle    carte d'une échelle offrable alors que RobuxGiftTiers est coupé
 #   recoupe    RobuxGiftPasses recoupé : les offres de gamepass disparaissent (cadeau déjà payé plus livré) ; passe sanspass
+#   doublecompte  même reçu appelé deux fois pendant l'écriture : compté deux fois au classement
 #   hebdo      cadeau oublié de TOP ROBUX WEEK      sansecran  bouton cadeau montré sans l'écran de Clément (boutique)
 #   bash mutants.sh [racine du dépôt]
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
 OUTS="$(mktemp -d)"; trap 'rm -rf "$OUTS"' EXIT
-MUTANTS="acheteur deuxfois sansgarde roblox soimeme possede interdit coupe intention envol autocollect relecture lecturepanne envolgarde echelle recoupe hebdo sansecran"
+MUTANTS="acheteur deuxfois sansgarde roblox soimeme possede interdit coupe intention envol autocollect relecture lecturepanne envolgarde echelle recoupe hebdo doublecompte sansecran"
 one() { # one <mutant> : sortie et code dans $OUTS
 	local mutant="$1" pass=on part=serveur
 	case "$mutant" in coupe) pass=off ;; recoupe) pass=sanspass ;; roblox | possede) pass=paliers ;; sansecran) pass=sansecran part=boutique ;; esac
