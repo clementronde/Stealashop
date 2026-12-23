@@ -1191,16 +1191,16 @@ local function deny(shaking: { [GuiObject]: boolean }, button: GuiObject?)
 		return
 	end
 	shaking[button] = true
-	local base = button.Position
+	local base = Motion.Unplaced(button, button.Position) -- 23/12 : la place de Clément, bouton recentré par l'appui ou non
 	for index, offset in VIEW.Deny.Offsets do
 		task.delay((index - 1) * VIEW.Deny.Step, function()
 			if button.Parent ~= nil then
-				button.Position = UDim2.new(base.X.Scale + offset, base.X.Offset, base.Y.Scale, base.Y.Offset)
+				button.Position = Motion.Placed(button, UDim2.new(base.X.Scale + offset, base.X.Offset, base.Y.Scale, base.Y.Offset))
 			end
 		end)
 	end
 	task.delay(#VIEW.Deny.Offsets * VIEW.Deny.Step, function()
-		button.Position = base
+		button.Position = Motion.Placed(button, base)
 		shaking[button] = nil
 	end)
 end

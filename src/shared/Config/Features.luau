@@ -5472,8 +5472,13 @@ local Features = {
 	NextZoneBarV8Dev = true,
 	-- L-1016 (Clément 23/12) : la barre de zone seulement sur le tapis ; ailleurs, seule l'arrivée dans une zone se montre. Change
 	-- NextZoneAlways (L-977, barre partout), sans effet s'il est coupé. false = la barre reste hors du tapis, comme avant.
+	-- 23/12 : sans effet tant que TutoAfterGuide est coupé (sinon plus rien ne dit son but à un nouveau joueur hors du tapis).
 	NextZoneOffMatHidden = true,
 	NextZoneOffMatHiddenDev = true,
+	-- L-1025 (Clément 23/12 : « tout ce qui grossit part du centre ») : Motion garde le centre fixe pendant une animation de
+	-- taille. Lu à chaque animation (Hot). false = grossit depuis l'ancre de l'élément, comme avant.
+	UiCenterScale = true,
+	UiCenterScaleDev = true,
 	-- Effet de coup propre à chaque arme sur les vitres (23/12, L-993, L-1016 ; ShatterController, WeaponFx/WeaponHitFx) : le
 	-- modèle Assets/FX/FX_Hit_<ToolId> de Clément joué à l'impact, en plus de l'effet commun. Lu à chaque coup. Visuel seul.
 	-- false = comme avant, exactement.

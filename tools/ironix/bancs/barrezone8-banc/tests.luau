@@ -81,7 +81,7 @@ local function monde(opts)
 	local hud = playerGui:Add(new("ScreenGui", "UI_HUD", { Enabled = true }))
 	local purchase = playerGui:Add(new("ScreenGui", "UI_NextPurchase", { Enabled = true }))
 	purchase:Add(new("Frame", "Banner", { Visible = false, AbsoluteSize = Vector2.new(opts.banner or 352, 84) }))
-	local m = { player = player, gui = playerGui, hud = hud, calls = 0, thumbs = 0, flags = opts.flags or { NextZoneBarV8 = true, NextZoneOffMatHidden = true }, busy = false }
+	local m = { player = player, gui = playerGui, hud = hud, calls = 0, thumbs = 0, flags = opts.flags or { NextZoneBarV8 = true, NextZoneOffMatHidden = true, TutoAfterGuide = true }, busy = false }
 	local C = "client/Controllers/"
 	local stubs = {
 		["shared/LiveFeatures"] = { On = function(name) return m.flags[name] == true end },
@@ -306,6 +306,11 @@ do -- la règle « hors du tapis » seule coupée : la barre v8 reste partout, c
 	local m = monde({ flags = { NextZoneBarV8 = true } })
 	m.pass(1234, false)
 	check(m.seen() and m.at("Current").Text == "1.2K /" and near(m.at("NextZoneScale").Scale, 0.7), "NextZoneOffMatHidden coupé : barre v8 en petit hors du tapis")
+end
+do -- 23/12, réglages de la PROD : sans les consignes d'après le tuto, la barre reste hors du tapis (sinon plus rien ne dit le but)
+	local m = monde({ flags = { NextZoneBarV8 = true, NextZoneOffMatHidden = true } })
+	m.pass(1234, false)
+	check(m.seen() and m.at("Current").Text == "1.2K /" and near(m.at("NextZoneScale").Scale, 0.7), "TutoAfterGuide coupé : barre v8 en petit hors du tapis, règle du 23/12 sans effet")
 end
 
 ------------------------------------------------------------------------------ 7. tailles

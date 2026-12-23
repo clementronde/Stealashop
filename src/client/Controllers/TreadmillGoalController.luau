@@ -648,7 +648,9 @@ local function refreshAlways()
 	local rank = goal.index or #speeds + 1
 	local onTreadmill = localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
 	-- L-1016 (NextZoneOffMatHidden) : hors du tapis, seulement une arrivée à dire ; sinon caché, sans rien d'autre à lire.
-	local offMat = not onTreadmill and LiveFeatures.On("NextZoneOffMatHidden")
+	-- 23/12 : seulement avec les consignes d'après le tuto (TutoAfterGuide), qui prennent le relais ; sans elles, un nouveau
+	-- joueur descendu du tapis n'aurait plus rien pour lui dire son but : la petite barre reste (L-977).
+	local offMat = not onTreadmill and LiveFeatures.On("NextZoneOffMatHidden") and LiveFeatures.On("TutoAfterGuide")
 	if offMat and (not ready or TreadmillGoalController.Opened(openState, rank, false, os.clock()) == nil) then
 		hideHud()
 		return

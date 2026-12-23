@@ -623,7 +623,19 @@ local function pivotShift(object: GuiObject, pivot: Vector2, anchor: Vector2): (
 	return UDim2.fromScale(dx * own.X / room.X, dy * own.Y / room.Y), true
 end
 
+-- Features.UiCenterScale / …Dev (L-1025, 23/12), relu à chaque animation : coupé = l'élément grossit depuis son ancre, comme
+-- avant (secours sans republier si une fenêtre se décalait). Module absent (banc) : allumé.
+local function centerAllowed(): boolean
+	local ok, on = pcall(function(): any
+		return (require :: any)(ReplicatedStorage.Shared.LiveFeatures).On("UiCenterScale")
+	end)
+	return not ok or on == true
+end
+
 local function centerScale(object: GuiObject, scale: UIScale, own: boolean?)
+	if not centerAllowed() then
+		return
+	end
 	if centered(object, own) or laidOut(object) or (own ~= true and appearing(object)) then
 		return
 	end

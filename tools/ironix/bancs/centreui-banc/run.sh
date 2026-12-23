@@ -49,5 +49,15 @@ out="$(joue "$ROOT/src")"
 line=$(printf '%s\n' "$out" | grep -E "^[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 if [ -z "$line" ]; then printf '%s\n' "$out" | tail -25; echo "$LABEL : arrêté avant la fin (erreur ci-dessus)"; exit 1; fi
 if [ "${VERBOSE:-}" = 1 ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR" || true; fi
+# 23/12 : interrupteur UiCenterScale (Motion.centerAllowed, vrai code) : allumé, coupé, module absent ; et centerScale le lit en premier.
+{
+	echo 'local V, ABSENT = true, false; local ReplicatedStorage = { Shared = {} }; setmetatable(ReplicatedStorage.Shared, { __index = function() if ABSENT then error("absent") end; return "LF" end }); local function require() return { On = function(n) assert(n == "UiCenterScale"); return V end } end'
+	tr -d '\r' < "$ROOT/src/client/Controllers/UI/Motion.luau" | sed -n '/^local function centerAllowed()/,/^end/p'
+	echo 'local a = centerAllowed(); V = false; local b = centerAllowed(); ABSENT = true; print(a, b, centerAllowed())'
+} > "$TMP/porte.luau"
+n=${line%% *}; k=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
+[ "$("$LUAU" "$(cygpath -w "$TMP/porte.luau")" 2>&1 | tr -d '\r' | tr '\t' ' ')" = "true false true" ] || { echo "  ÉCHEC UiCenterScale : allumé, coupé, module absent"; k=$((k + 1)); }
+tr -d '\r' < "$ROOT/src/client/Controllers/UI/Motion.luau" | grep -A1 '^local function centerScale(' | grep -q 'if not centerAllowed() then' || { echo "  ÉCHEC centerScale ne commence pas par l'interrupteur"; k=$((k + 1)); }
+line="$((n + 2)) vérification(s), $k échec(s)"
 echo "$LABEL : $line"
 [ "$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')" = 0 ]
