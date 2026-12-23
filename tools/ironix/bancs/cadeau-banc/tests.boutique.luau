@@ -62,6 +62,30 @@ Players.GetUserThumbnailAsync = Players.GetUserThumbnailAsync or function(_, use
 end
 P1:SetAttribute("Income", 100)
 P1:SetAttribute("PaidRandomItems", "allowed")
+-- Cantin 23/12 (L-972) : l'écran de choix est celui de Clément, posé dans la place (ici un écran aux noms du contrat) ; passe
+-- « sansecran » : pas encore livré ; « incomplet » : livré sans PlayerName. Attentes d'avant : tests.boutique.luau.avant-ecran.
+do
+	local function ecranDeClement(name, displayOrder)
+		local screen = make("ScreenGui", { Name = name, ResetOnSpawn = false, DisplayOrder = displayOrder, Enabled = false })
+		local root = make("Frame", { Name = "Root" }, screen)
+		make("TextLabel", { Name = "Title", Text = "" }, root)
+		make("TextButton", { Name = "CloseButton", Text = "Close" }, root)
+		make("TextLabel", { Name = "Empty", Text = "No other player on this server", Visible = false }, root)
+		local list = make("ScrollingFrame", { Name = "List" }, root)
+		local template = make("TextButton", { Name = "Template", Text = "", Visible = false }, list)
+		make("ImageLabel", { Name = "Avatar" }, template)
+		make("TextLabel", { Name = "PlayerName", Text = "" }, template)
+		make("TextLabel", { Name = "Owned", Text = "Already owned", Visible = false }, template)
+		return screen
+	end
+	if CADEAU_PASS ~= "sansecran" then
+		local screen = ecranDeClement("UI_GiftPicker", 60)
+		if CADEAU_PASS == "incomplet" then
+			screen.Root.List.Template.PlayerName:Destroy()
+		end
+		screen.Parent = PLAYER_GUI
+	end
+end
 startClient()
 click(hudButton(HUD, "RobuxShopButton"))
 advance(0.5)
@@ -151,8 +175,10 @@ if not ON then
 	check(#fires() == 0, "aucune demande envoyée")
 else
 	local gui = picker()
-	check(gui ~= nil and gui.Enabled == true, "UI_GiftPicker ouvert (version grise du code)")
-	check(gui ~= nil and gui:GetAttribute("CodeFallback") == true, "attribut CodeFallback : écran construit par le code")
+	check(gui ~= nil and gui.Enabled == true, "UI_GiftPicker de Clément ouvert")
+	check(gui ~= nil and gui:GetAttribute("CodeFallback") == nil and gui.DisplayOrder == 60, "c'est bien le sien : son DisplayOrder, pas d'écran du code")
+	check(PLAYER_GUI:FindFirstChild("UI_GiftPickerFallback") == nil, "aucune seconde interface à côté")
+	check(gui.Root.Empty.Visible == false, "deux autres joueurs : Root.Empty caché")
 	local root = gui and gui:FindFirstChild("Root")
 	local list = root and root:FindFirstChild("List")
 	check(root ~= nil and root:FindFirstChild("Title") ~= nil and root:FindFirstChild("CloseButton") ~= nil and list ~= nil and list:FindFirstChild("Template") ~= nil, "noms du contrat : Root, Title, CloseButton, List, Template")
@@ -215,6 +241,25 @@ else
 	advance(1.5)
 	flush()
 	check(V2.Enabled == false and gui.Enabled == false, "boutique fermée : le choix se ferme avec elle")
+	-- Plus personne d'autre sur le serveur (Bo part aussi) : la phrase de Clément, et le titre garde l'offre.
+	Players.PlayerRemoving:Fire(bo)
+	bo.Parent = nil
+	flush()
+	click(hudButton(HUD, "RobuxShopButton"))
+	advance(1.7)
+	flush()
+	click(card("CashX2"):FindFirstChild("GiftButton", true))
+	advance(0.3)
+	check(gui.Enabled == true and gui.Root.Empty.Visible == true, "seul sur le serveur : Root.Empty montré")
+	check(root.Title.Text == "Gift ×2 Cash to…", `seul : le titre garde l'offre ({root.Title.Text})`)
+	check(list:FindFirstChild("Player_202") == nil and list:FindFirstChild("Player_203") == nil, "seul : aucune ligne")
+	-- Écran sans Root.Empty (facultatif) : la phrase va dans le titre.
+	click(root.CloseButton)
+	advance(0.2)
+	gui.Root.Empty:Destroy()
+	click(card("CashX2"):FindFirstChild("GiftButton", true))
+	advance(0.3)
+	check(root.Title.Text == "No other player on this server", `seul, sans Root.Empty : phrase dans le titre ({root.Title.Text})`)
 end
 
 summary(`banc cadeau, boutique (passe {PASS})`)

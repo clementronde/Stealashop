@@ -231,6 +231,13 @@ end
 -- avant que le cadeau soit gardé ; intention pas retirée (le cadeau suivant part au même joueur) ; messages absents.
 section("1 produit offert (présent)")
 do
+	-- L-972 : TOP ROBUX WEEK compte le cadeau à l'acheteuse, une fois par reçu (vraie MonetizationService.WeeklyRobux enveloppée).
+	local weekly = {}
+	local realWeekly = MS.WeeklyRobux
+	MS.WeeklyRobux = function(player, source)
+		table.insert(weekly, { player = player, source = source })
+		return realWeekly(player, source)
+	end
 	ask(ann, "Cash10", 6102)
 	check(prompts(ann, 9710) == 1 and prompts(ann) == 1, `une fenêtre d'achat du produit cadeau 9710 pour Ann ({prompts(ann, 9710)})`)
 	check(prompts(bob) == 0, "aucune fenêtre chez le destinataire")
@@ -260,6 +267,9 @@ do
 	advance(400)
 	check(d2 == "PurchaseGranted" and cash(bob) - b0 == 500 and cash(ann) == a0, `même reçu rappelé : rien de plus ({d2}, {cash(bob) - b0})`)
 	check(count(bob, "Ann gifted you 10 Minutes of Cash!") == 1 and #queueOf(6102) == 0, "ni message ni cadeau en double")
+	check(#weekly == 1 and weekly[1].player == ann, `classement de la semaine : une seule fois, pour l'acheteuse ({#weekly})`)
+	check(#weekly == 1 and weekly[1].source.product == nil and weekly[1].source.Price == 29, `au prix de l'offre, 29 R$ ({#weekly == 1 and weekly[1].source.Price})`)
+	MS.WeeklyRobux = realWeekly
 	-- La DataStore ramène le même cadeau (écriture rejouée après la réception) : jamais redonné, puis retiré.
 	DSS.data.GiftInbox.Player_6102 = { { Id = "G-1", Key = "Cash10", From = 6101, FromName = "Ann", At = 1 } }
 	advance(400)

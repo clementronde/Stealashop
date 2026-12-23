@@ -1169,12 +1169,11 @@ local Monetization = {
 			NotNow = "%s can't receive %s right now.", -- destinataire, offre
 			OnHold = "Your gift is on hold. It will be delivered shortly.",
 		},
-		-- Textes de l'écran de choix (UI_GiftPicker ; version grise du code tant que Clément n'a pas livré le sien).
+		-- Textes de l'écran de choix (UI_GiftPicker de Clément).
 		Picker = {
 			Title = "Gift %s to…", -- offre
 			Owned = "Already owned",
 			Empty = "No other player on this server",
-			Close = "Close",
 		},
 	},
 
