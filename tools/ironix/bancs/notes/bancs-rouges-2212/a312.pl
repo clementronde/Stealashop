@@ -191,6 +191,11 @@ SecuredBanner.StyleSecret|ImageLabel|false|true|nil
 SecuredBanner.ItemName|TextLabel|false|true|nil
 SecuredBanner.Rarity|TextLabel|false|true|nil
 SecuredBanner.Income|TextLabel|false|true|nil
+- Screens UI_GiftPicker
+Root.CloseButton|GuiButton|false|true|l'écran se ferme avec la boutique ou au choix d'un joueur seulement
++ Screens UI_GiftPicker
+Root.CloseButton|GuiButton|false|false|nil
+Root.Empty|GuiObject|false|true|« No other player on this server » écrit dans le titre
 - Screens UI_RobuxShop_v2
 Crate.Odd_6.Chance|nil|false|true|la chance de cette case n'est pas écrite
 + Screens UI_RobuxShop_v2
