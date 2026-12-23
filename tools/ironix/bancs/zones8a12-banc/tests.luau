@@ -280,6 +280,7 @@ for _, case in OFF_CASES do
 end
 
 -- 2. Zones allumées l'une après l'autre (7, puis 7-8, … 7-12), en PROD ; tout allumé aussi par les …Dev du jeu DEV ------------
+local KITS = { [7] = { "MagmaHammer", 108786611 }, [8] = { "FishBone", 435146444 }, [9] = { "SailAxe", 1740585774 }, [10] = { "GoldKhopesh", 6962343096 }, [11] = { "MorningStar", 27849372385 }, [12] = { "GoldTrident", 111397489540 } }
 local STATES = {}
 for last = 7, 12 do table.insert(STATES, { `zones 7 à {last}`, table.move(ALL, 1, last - 6, 1, {}), 0, last }) end
 local dev = {}
@@ -302,7 +303,8 @@ for _, state in STATES do
 		local want, Z, here = WANT[zone], Zones[zone], `{tag}, zone {zone}`
 		same(Z.SpeedRequired, want.Speed, here .. " : Speed du panneau")
 		check(math.abs(Z.AdvisedSpeed - want.Walk) < 0.6, `{here} : marche au panneau {Z.AdvisedSpeed}, note {want.Walk}`)
-		check(Z.Index == zone and Z.Kit[1] == "MagmaHammer" and Z.Kit[2] == "Royal" and Z.WindowHP == 108786611, `{here} : kit et vitrine de la zone 7 en attendant l'arme ({Z.Kit[1]}, {Z.WindowHP} PV)`)
+		local kit = KITS[zone] -- L-993 (23/12) : l'arme de chaque zone ; avant : le kit de la zone 7 partout, en attendant
+		check(Z.Index == zone and Z.Kit[1] == kit[1] and Z.Kit[2] == "Royal" and Z.WindowHP == kit[2], `{here} : kit {Z.Kit[1]}, vitrine {Z.WindowHP} PV`)
 		same(Upgrades.ById.Treadmill.Costs[zone + 18], want.TapisCost, `{here} : prix du tapis niveau {zone + 19}`)
 		same(Formulas.UpgradeCost("Treadmill", zone + 17), want.TapisCost, `{here} : prix demandé du tapis niveau {zone + 19}`)
 		same(Formulas.TreadmillGain(zone + 18), want.Gain, `{here} : gain du tapis niveau {zone + 19}`)
