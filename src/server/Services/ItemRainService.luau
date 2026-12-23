@@ -417,7 +417,7 @@ end
 -- Un point au sol du couloir pour un nouvel objet, et sa zone ; nil sans point à ce tour.
 local function findSpot(wanted: Wanted?): (Vector3?, number)
 	local byGround = wanted ~= nil or groundOn()
-	local list = if wanted then wantedAreas(wanted) else currentAreas(byGround)
+	local list: { Area } = if wanted then wantedAreas(wanted) else currentAreas(byGround)
 	local total = 0
 	for _, area in list do
 		total += area.Weight
