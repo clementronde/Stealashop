@@ -5535,6 +5535,15 @@ local Features = {
 	-- après un test joué. false = mur, retour à la boutique, rue vidée, un seul remplissage, exactement comme avant.
 	NightStreetOpen = false,
 	NightStreetOpenDev = true,
+	-- L-1029 (Clément, oui de Cantin, 23/12) : le camion. TruckCutscene : à son arrivée, une scène de 4,6 s (la caméra court
+	-- jusqu'à lui, il se renverse, ses portes montrent les caisses), passable d'un toucher, jamais pour un joueur occupé ;
+	-- TruckEventService prévient 1 s avant de le poser et protège le spectateur le temps de la scène. TruckGuide : la fumée
+	-- orange et l'icône qui le montrent ensuite. Indépendants ; réglages Config/TruckEvent.Cutscene, attributs Truck… du
+	-- Workspace publiés si l'un des deux est allumé. PROD après l'essai de Cantin. false = le camion comme avant.
+	TruckCutscene = false,
+	TruckCutsceneDev = true,
+	TruckGuide = false,
+	TruckGuideDev = true,
 }
 
 export type Features = typeof(Features)

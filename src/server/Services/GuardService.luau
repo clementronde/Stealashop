@@ -368,7 +368,7 @@ local SafeZone = require(Shared.SafeZone)
 local RevealState = {}
 function RevealState.IsProtected(player: any): boolean
 	local ok, value = pcall(function(): any
-		return player:GetAttribute("RevealProtected")
+		return player:GetAttribute("RevealProtected") == true or player:GetAttribute("TruckSceneSafe") == true -- L-1029 : scène du camion
 	end)
 	return ok and value == true
 end

@@ -188,6 +188,104 @@ local TruckEvent = {
 		DriverCaught = "Caught by a truck driver! You lost the loot.", -- V0 proposé, absent du doc : au porteur attrapé
 	},
 	GrabActionText = "Grab", -- V0 : invite d'un colis du camion au sol, au-dessus de « Premium Box »
+
+	-- Mise en scène A de Clément et repère ensuite (L-1029, 23/12 ; docs/claude/notes/2026-12-23_camion/scene_camion.md et
+	-- tools/clement/video/camion_scene_A_LAB.luau, repris tels quels). Features.TruckCutscene et TruckGuide, lus par
+	-- TruckEventService, TruckSceneController et Controllers/Truck. Temps en s depuis SpawnedAt (l'apparition du camion),
+	-- sauf « After » : depuis l'impact au sol = ArriveDriveTime + ArriveSkidTime + ArriveTipTime, jamais en dur.
+	-- Places : X le long de la rue, Y au-dessus du repère TruckSpawn, Z sur le côté (× le sens du repère), en studs.
+	Cutscene = {
+		OnlyFirst = false, -- true : seulement au premier camion vu dans la session (Cantin y pense si elle lasse)
+		AnnounceTime = 1, -- Clément : les clients sont prévenus 1 s avant que le camion soit posé
+		StreamTime = 1, -- Clément : temps laissé à RequestStreamAroundAsync pour charger la rue
+		StartWindow = 0.4, -- V0 : nouvelle reçue plus tard après l'apparition : pas de scène (la caméra sauterait)
+		TruckBy = 1.25, -- V0 : camion toujours pas reçu quand la caméra arrive : la scène s'arrête
+		EndMargin = 0.5, -- V0 : filet, scène rendue au plus tard ce temps après sa fin
+
+		-- Caméra : le départ est la caméra du joueur, puis la même 2,5 studs plus loin, puis ces 4 plans, puis retour.
+		Recoil = { Time = 0.28, Back = 2.5, Up = 0.7, LookUp = 1 }, -- Clément
+		Depth = 79.16, -- LAB : point regardé par la caméra du joueur, à cette distance devant elle
+		Plans = {
+			{ At = 1.25, Eye = { X = -46, Y = 8.5, Z = -10 }, Look = { X = 10, Y = 13.5, Z = 0 }, Fov = 64 },
+			{ After = -0.1, Eye = { X = -42, Y = 9.5, Z = -13 }, Look = { X = -2, Y = 11, Z = -2 }, Fov = 60 },
+			{ After = 0.3, Eye = { X = -39, Y = 12, Z = -14 }, Look = { X = -6, Y = 9.2, Z = -3.5 }, Fov = 56 },
+			{ After = 1.8, Eye = { X = -36, Y = 11.5, Z = -14 }, Look = { X = -6, Y = 9, Z = -3.5 }, Fov = 53 },
+		} :: { { At: number?, After: number?, Eye: { X: number, Y: number, Z: number }, Look: { X: number, Y: number, Z: number }, Fov: number } },
+		ReturnTime = 0.55, -- Clément : retour au joueur, de + 1,80 à + 2,35
+		Course = 400, -- Clément : studs parcourus au plus ; plus loin (ou derrière), saut au milieu de la course
+		ReturnRise = 6, -- LAB
+		Turn = { Time = 0.5, Rise = 6 }, -- Clément : demi-tour complet autour du joueur, 6 studs plus haut au milieu
+		Shake = { Size = 0.55, Decay = 0.11, Rate = 60 }, -- Clément : 0,55 × exp(−d / 0,11) à l'impact ; Rate (rad/s) V0
+
+		-- Camion, sur la copie locale seulement.
+		Doors = { "RearDoor_L", "RearDoor_R" } :: { string },
+		DoorsOpenAfter = 0.25, -- Clément
+		DoorsOpenTime = 0.2, -- LAB
+		DoorsShutAfter = 1, -- Clément
+		DoorsShutTime = 0.1, -- LAB
+		DoorsAngle = 100, -- LAB (degrés)
+		Crates = { "BOX_Rare", "BOX_Rare", "BOX_Epic", "BOX_Legendary" } :: { string }, -- LAB
+		CrateSize = 4, -- LAB : plus grande dimension
+		CrateDelay = 0.08, -- LAB
+		CrateTime = 0.45, -- LAB
+		CrateMouthHeight = 10.15, -- LAB : milieu de la caisse, camion debout
+		Beacon = { Name = "Beacon", Color = { 255, 140, 26 }, Range = 26, High = 5, Low = 0.3, Period = 0.4 }, -- LAB
+
+		-- Écran UI_TruckGuide de Clément (facultatif), partie Scene.
+		Screen = "UI_TruckGuide",
+		BannerAt = 0.05, -- Clément
+		SkipLabelAt = 0.28, -- V0, planche A : pas encore là à 0,2 s
+		CratesAfter = 0.33, -- Clément
+		HitAfter = 1.08, -- Clément
+		BatHitsAfter = { 1.34, 1.66 } :: { number }, -- Clément
+		BatSwing = { Rest = -40, Hit = 20, Time = 0.12 }, -- V0 : angles (degrés) et durée d'un aller
+		Pop = { From = 0.25, Time = 0.28 }, -- note de UI_EventTop : annonce de 25 % à 100 %, Back Out, 0,28 s
+		PromptPop = { From = 0.4, Time = 0.22 }, -- note de UI_EventTop : textes de 40 % à 100 %, 0,20 à 0,24 s
+		Texts = {
+			Incoming = "TRUCK INCOMING!",
+			IncomingZone = "ZONE %d",
+			Crash = "TRUCK CRASH!",
+			CrashZone = "GO TO ZONE %d!",
+			Crates = "CRATES INSIDE!",
+			Hit = "HIT THE TRUCK!",
+		},
+
+		-- Sons déjà livrés : klaxon et freins restent à TruckController.
+		CrashSound = "SFX_TruckHit", -- V0 : « choc à l'impact », Clément n'a pas nommé le son
+		AlarmAtReturn = true, -- Clément : SFX_TruckAlarm au loin pendant le retour
+
+		-- Protection du serveur pendant la scène (Services/Truck/SceneSafe).
+		SafeSettle = 0.6, -- V0 : temps laissé au joueur pour s'arrêter (il courait, retard du réseau)
+		SafeMove = 6, -- V0 : studs ; passé ce temps, un pas plus long fait tomber la protection
+
+		-- Repère, tant que le camion est là (Features.TruckGuide).
+		HideNear = 50, -- Clément : plus près, l'icône est cachée
+		MarkerHeight = 22, -- V0 : icône au-dessus du repère TruckSpawn
+		Edge = { X = 0.22, Top = 0.16, Bottom = 0.72, Y = 0.445 }, -- V0, mesuré sur la planche : place au bord de l'écran (parts de l'écran)
+		ArrowOffset = 48, -- pose de Clément : ArrowSide à 48 px du milieu
+		TextEvery = 0.25, -- V0 : distance réécrite 4 fois par seconde
+		HPEvery = 0.5, -- V0 : TruckHP republié au plus toutes les 0,5 s (jamais à chaque coup)
+		Large = 710, -- mêmes seuils que UI_EventTop (hauteur de l'écran, px)
+		Full = 1080,
+		Smoke = { -- LAB : une pièce invisible et un ParticleEmitter
+			Forward = 4,
+			Height = 10,
+			Before = 0.1, -- s avant l'impact
+			Texture = "rbxasset://textures/particles/smoke_main.dds",
+			From = { 255, 122, 20 },
+			To = { 255, 176, 92 },
+			SizeFrom = 5,
+			SizeTo = 26,
+			LifeMin = 7,
+			LifeMax = 8,
+			Rate = 5,
+			SpeedMin = 12,
+			SpeedMax = 15,
+			Spread = 7,
+			SpinMax = 15,
+			LightInfluence = 0.5,
+		},
+	},
 }
 
 -- L-873 (Clément 13/12, Features.ShortCorridor / ShortCorridorDev, Balance.ShortCorridor) : map courte du DEV, mesurée le

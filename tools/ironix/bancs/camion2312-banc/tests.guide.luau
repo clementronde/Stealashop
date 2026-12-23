@@ -1,0 +1,13 @@
+--!nocheck
+section("Repère seul (TruckCutscene coupé)")
+call(4)
+check(Workspace:GetAttribute("TruckZone") == 4 and currentTruck() == nil, "annoncé avant d'être posé")
+advance(1.2)
+check(not Scene.IsPlaying() and leftovers() == "" and #STREAMS == 0, "pas de scène, pas de chargement demandé")
+check(ALICE:GetAttribute("TruckSceneSafe") == nil and #serverCalls("TruckSceneDone") == 0, "pas de protection, aucun remote")
+advance(3)
+check(find("TruckSmoke") ~= nil and ui("Marker").Visible and SCREEN.Enabled, "fumée et icône")
+check(ui("Marker.ZoneLabel").Text == "ZONE 4" and ui("Marker.DistanceLabel").Text == "643 m", "zone et distance : " .. ui("Marker.DistanceLabel").Text)
+Workspace:SetAttribute("TruckSpawnNow", "Explode")
+advance(0.1)
+check(not ui("Marker").Visible and not SCREEN.Enabled, "camion cassé : icône retirée")
