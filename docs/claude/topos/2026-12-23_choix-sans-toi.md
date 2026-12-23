@@ -46,7 +46,7 @@ A14, C3 et C22 manquent exprès : les deux premiers sont réglés (voir la fin d
 
 | N° | Le choix | Valeur prise | Pour un joueur | Conseil |
 | --- | --- | --- | --- | --- |
-| **A7** | Comment on perd son bouclier de base, même payé | Il tombe si on casse soi-même la porte d'un joueur, ou si on vole par une porte qu'on avait cassée avant. Le premier coup ne compte pas et affiche l'avertissement. Voler par une porte cassée par un autre ne le fait pas tomber | Un acheteur à 199 R$ peut perdre ses 72 h en attaquant, mais il est prévenu avant | **Garder** : on ne peut pas être intouchable et attaquer. L'écrire aussi sur la carte d'achat |
+| **A7** | Comment on perd son bouclier de base, même payé | Il tombe si on casse soi-même la porte d'un joueur, ou si on vole par une porte qu'on avait cassée avant. Le premier coup ne compte pas et affiche l'avertissement. Voler par une porte cassée par un autre ne le fait pas tomber | Un acheteur à 119 R$ peut perdre ses 72 h en attaquant, mais il est prévenu avant | **Garder** : on ne peut pas être intouchable et attaquer. L'écrire aussi sur la carte d'achat |
 
 ### Éteint partout : rien ne presse
 

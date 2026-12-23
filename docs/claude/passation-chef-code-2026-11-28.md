@@ -38,7 +38,7 @@ Journal détaillé (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agent
 - Fin de tuto : Hoverboard, verrou 3 min ; le Starter Pack ne s'ouvre seul qu'après qu'il a été exposé. Tuto à 8 consignes : dans la mise à jour **d'après** celle-ci.
 - Caisse exclusive à 5 objets : 60 / 25 / 10 / 4 / 1 %, en vente dès le début ; une fois allumée en PROD, ne plus l'éteindre.
 - Zone 7 : pack de Speed à 399 R$ accepté ; finir l'Index donne 6 Qa d'argent au lieu de la traînée.
-- Bouclier de base : 1 h, 24 h, 72 h à 49, 99, 199 R$, en heures réelles ; 10 min offertes après le premier vol subi.
+- Bouclier de base : 1 h, 24 h, 72 h à **19, 59, 119 R$** (Clément et Cantin, 23/12), en heures réelles ; Lock 10 min sort de la boutique quand il est en vente ; 10 min offertes après le premier vol subi.
 - Équipements : ni gifle ni taser en zone safe, pas de soda avec un objet volé ; piège, menottes et lasso permis sur un poursuivi.
 - Défenses de boutique : les pièges restent ; caméras, radar, marquage, agent, garde, filet, trappe abandonnés pour l'instant.
 - Demandes de Clément acceptées : L-1005, L-1007, L-1008. Bulle du tapis : taille actuelle gardée.
