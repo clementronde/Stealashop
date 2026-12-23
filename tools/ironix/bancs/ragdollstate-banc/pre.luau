@@ -12,6 +12,5 @@ local FEATURES_RS = "shared/Config/Features.luau"
 for _, name in { "GuardCatchRagdoll", "CatchThrowV2", "BatFreePvP" } do
 	softPatchRS(FEATURES_RS, "\t" .. name .. " = false,", "\t" .. name .. " = true,")
 end
-if string.find(A193_SCENARIO, "off", 1, true) == nil then
-	softPatchRS(FEATURES_RS, "\tRagdollStateFix = false,", "\tRagdollStateFix = true,")
-end
+-- 22/12 : vaut true partout depuis PROD = DEV (Cantin 17/12, f0cd3ef2) : posé dans tous les scénarios.
+softPatchRS(FEATURES_RS, "\tRagdollStateFix = %a+,", "\tRagdollStateFix = " .. tostring(string.find(A193_SCENARIO, "off", 1, true) == nil) .. ",")
