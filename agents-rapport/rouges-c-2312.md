@@ -134,7 +134,7 @@ service l'a.
 **Attente assouplie** : a411. Elle exigeait la toute fin de la liste (dix suites écrites à la main) ; elle exige maintenant Disguise et Denounce, une
 fois chacun, dans leur ordre.
 
-### a171 : pas relancé
+### a171 : pas relancé ce jour-là (jugé dans le quatrième lot)
 
 Il attend sa phase réservée de la suite. Pistes tirées de son dernier reçu (17/12), non vérifiées :
 
@@ -173,8 +173,7 @@ a30 (T26), vu rouge dans la suite : traité dans le troisième lot.
   publications des 18 et 20/12. Rejoué sur le code du 20/12 avec tous les vrais interrupteurs : Bob n'est pas attrapé. Les clés Configs en ligne n'ont pas pu
   être lues.
 - **Correctif** `ba33ccc2` : tenu, `StoreStealth` coupé et allumé (G2f, G2g, G3c verts).
-- **Reste** : dans ce lancement direct, avec les coupes du banc, G4a, G5a et G7a sont rouges. G4a : le bon vigile poursuit bien Chloé, le banc en regarde un
-  autre. G5a et G7a pas expliqués : à lire avec a171 complet.
+- **G4a, G5a, G7a** : expliqués dans le quatrième lot (objet 90 s au sol).
 
 ### 19 bancs verts le 17/12, rouges dans la suite : aucun vrai défaut
 
@@ -217,3 +216,59 @@ Reçus `20261223-014828-ba33ccc2` (19 bancs, 14 verts), `20261223-015704-ba33ccc
 | a30 | portée de la batte ignorée | attrapé (1) |
 
 **Limite d'a30** : passer la durée d'un objet au sol de 90 à 45 s ne le fait pas rougir.
+
+## Quatrième lot : a171 (23/12, code `14ec1d71`)
+
+### Un gamepass payé, pas encore confirmé : petit vrai défaut (P2), à trancher par Cantin
+
+Pas en PROD : `PassTrials` est arrivé le 22/12 (`47caf5d9`, 15 h 57), la dernière publication date du 20/12. **Il partirait avec la prochaine.**
+
+**Scénario** : un joueur achète +4 Displays et y expose 4 objets. Il quitte, puis revient pendant que Roblox est lent ou en panne. Joué avec les vrais
+interrupteurs, mêmes résultats en PROD et en DEV :
+
+| Première séance | Au retour | `PassTrials` allumé | `PassTrials` coupé |
+| --- | --- | --- | --- |
+| achat confirmé | Roblox lent, ou en panne | 8 présentoirs, 4 objets bonus exposés, 46 200 $/s | pareil |
+| jamais confirmé | Roblox lent | 4 présentoirs, 0 objet bonus, 9 900 $/s ; les 8 reviennent à la réponse, vides | rien perdu |
+| jamais confirmé | Roblox en panne | pareil, toute la panne | rien perdu |
+
+- **Ce que vit le joueur** : ses 4 objets rentrent dans l'inventaire (d'après le code, jamais effacés) et il doit les reposer. Le ×2 Cash manque aussi jusqu'à
+  la réponse. Tous les gamepasses passent par ce code.
+- **Fréquence** : rare. `GetPassOwnershipAsync` doit échouer de l'achat jusqu'au départ, puis Roblox être lent ou en panne au retour. Un acheteur noté
+  dans son profil avant le 22/12 garde tout (joué en PROD).
+- **Correctif conseillé, pas écrit** : `MonetizationService.luau`, `Trials.cache` (vers la ligne 762). Dans le doute (« Unsure »), noter le gamepass dans le
+  profil quand l'effet est donné ; un essai certain ne se note toujours pas. La réponse « pas possédé » de Roblox efface cette note.
+- **Contrepartie** : un essai commencé pendant une panne garderait son effet au retour, jusqu'à la réponse. C'est le choix écrit du 22/12 (« un doute ne
+  change rien au cache ») qui changerait ; le banc `retour2212` (ligne 265) l'exige sans doute.
+- **Au banc** : a171, a38/effects, joue maintenant l'achat confirmé puis le retour avec Roblox lent et en panne, 2 min de panne comprises.
+
+### a171 : les autres échecs, tous des attentes dépassées
+
+| Scénario | Ce qui criait | Cause |
+| --- | --- | --- |
+| a38/effects (2) | présentoirs bonus vides au retour | `GetPassOwnershipAsync` absent du faux Roblox : achat jamais confirmé (défaut ci-dessus) |
+| a38/off (7) | effets gardés boutique coupée | PaidEffectKept, Cantin 13/12 : un gamepass payé garde son effet ; RegisterAttributeOff, Cantin 21/12, pour l'argent en caisse |
+| a38/offers (2) | Open Now à 59 et 99 R$ | paliers rétablis, Cantin 21/12, `b09cd17e` |
+| a38/client (1) | trois boosts de plus | VipAndX2Boosts, L-886, et LockOffersL901, L-901, Clément 14/12 |
+| a30/guard (G2f, G2g, G3c) | second vigile | défaut dormant, corrigé (`ba33ccc2`) |
+| a30/guard (G4a, G5a, G7a), a146/catch (3) | le banc vise le mauvais vigile | objet tombé 90 s au sol au lieu de 15, Cantin 18/12, `c331e405` : le premier vigile reste à côté, le banc prend « le premier trouvé » |
+| a74/use (1) | erreur dans Motion | `FindFirstAncestor` absent du faux Roblox, lu depuis le 15/12 |
+
+**À savoir** : depuis les 90 s, un vigile qui a fait tomber un objet reste planté à côté jusqu'à 90 s. Effet de la décision, pas un défaut prouvé. **Précision du chef (23/12)** : seulement avec les anciens réglages de ce banc. Avec ceux du jeu, il rentre tout de suite (joué, `rouges-b-2312.md`, a192).
+
+**Aujourd'hui** : a171 vert, 613/0, reçu `20261223-032334-14ec1d71`.
+
+### Lanceur : 1 entrée à changer
+
+```bash
+cd "<dossier des notes>" && cp run-all-bancs.finale.sh run-all-bancs.finale.sh.avant-rougesc4
+perl -pi -e 's{^(\s*")a171:[^"]*"}{$1a171:\$REPO/tools/ironix/bancs/notes/bancs-rouges-2212/a171.sh:\$REPO"}' run-all-bancs.finale.sh
+diff run-all-bancs.finale.sh.avant-rougesc4 run-all-bancs.finale.sh | grep -c '^>'   # attendu : 1
+```
+
+| Banc | Faute mise exprès | Résultat |
+| --- | --- | --- |
+| a171, a38/effects | un achat confirmé n'est plus noté dans le profil | attrapé (6 échecs, dont les 4 contrôles neufs) |
+| a171, a30/guard | correctif du second vigile retiré | attrapé (G2f, G2g, G3c) |
+
+Ces deux mutants sont lancés sans la préparation du lanceur : d'autres échecs, les mêmes dans les deux, viennent de là et ne comptent pas.

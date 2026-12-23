@@ -306,10 +306,7 @@ end
 -- Cantin 22/12 : zones 8 à 12, chacune ouverte si et seulement si Rarities.ZoneOdds[zone] existe (Features.Zone8 à Zone12). Speed
 -- du panneau (table 2 : 800T, 6Qa, 60Qa, 900Qa, 8Qi) : note 2026-12-22_calage_zones_7_a_12.md. Magasins : plan du 21/12, nord
 -- puis sud ; StoreIds : ceux de Config/StoreHazards. V0 : Theme, table 1 (SpeedRequired, BaseIncome), ReturnDistance.
--- Kit : l'arme de chaque zone (800K, 3,2M, 12,8M, 51,2M, 204,8M de puissance ; 6Qi, 200Qi, 2Sx, 20Sx, 225Sx) attend son nom et
--- son modèle (Clément, L-993). En attendant, le kit de la zone 7 : la vitrine garde ses PV et se casse seul. L'arme posée dans
--- Config/Tools (TargetZones = la zone) devient le kit de sa zone, ici, avant de l'allumer.
-local LATER_KIT = { if Tools.ById.MagmaHammer ~= nil then "MagmaHammer" else "AngleGrinder", "Royal" }
+-- Kit : l'arme de la zone (L-993, Config/Tools, présente sous la même condition) et l'aura Royal ; vitrine cassable seul au kit.
 local LATER_ZONES: { ZoneBase } = {
 	{
 		Index = 8,
@@ -318,7 +315,7 @@ local LATER_ZONES: { ZoneBase } = {
 		StoreIds = { "PetPalace", "ExoticPets" },
 		SpeedRequired = 3e12,
 		EcoSpeedRequired = 800e12,
-		Kit = LATER_KIT,
+		Kit = { "FishBone", "Royal" },
 		ReturnDistance = if SHORT then 704 else 1_300,
 		BaseIncome = 1_600_000,
 	},
@@ -329,7 +326,7 @@ local LATER_ZONES: { ZoneBase } = {
 		StoreIds = { "LonghouseTraders", "RuneForge" },
 		SpeedRequired = 100e12,
 		EcoSpeedRequired = 6e15,
-		Kit = LATER_KIT,
+		Kit = { "SailAxe", "Royal" },
 		ReturnDistance = if SHORT then 853 else 1_575,
 		BaseIncome = 12_800_000,
 	},
@@ -340,7 +337,7 @@ local LATER_ZONES: { ZoneBase } = {
 		StoreIds = { "PharaohsBazaar", "TombTreasures" },
 		SpeedRequired = 3e15,
 		EcoSpeedRequired = 60e15,
-		Kit = LATER_KIT,
+		Kit = { "GoldKhopesh", "Royal" },
 		ReturnDistance = if SHORT then 1_016 else 1_875,
 		BaseIncome = 102_400_000,
 	},
@@ -351,7 +348,7 @@ local LATER_ZONES: { ZoneBase } = {
 		StoreIds = { "RoyalArmory", "DragonsRoost" },
 		SpeedRequired = 100e15,
 		EcoSpeedRequired = 900e15,
-		Kit = LATER_KIT,
+		Kit = { "MorningStar", "Royal" },
 		ReturnDistance = if SHORT then 1_192 else 2_200,
 		BaseIncome = 819_200_000,
 	},
@@ -362,7 +359,7 @@ local LATER_ZONES: { ZoneBase } = {
 		StoreIds = { "PearlVault", "CoralPalace" },
 		SpeedRequired = 3e18,
 		EcoSpeedRequired = 8e18,
-		Kit = LATER_KIT,
+		Kit = { "GoldTrident", "Royal" },
 		ReturnDistance = if SHORT then 1_382 else 2_550,
 		BaseIncome = 6_553_600_000,
 	},

@@ -50,6 +50,11 @@ export type ToolId =
 	| "AngleGrinder"
 	| "Chainsaw"
 	| "MagmaHammer"
+	| "FishBone"
+	| "SailAxe"
+	| "GoldKhopesh"
+	| "MorningStar"
+	| "GoldTrident"
 
 -- L-562 : famille de tenue en main (animation ToolIdle_<Famille>). ToolIdle_Low et ToolIdle_Hip (L-510) ne servent plus.
 -- L-998, L-1008 : les vingt armes de Clément ont chacune la leur, avec une version corps entier (ToolIdle_<Famille>_Full).
@@ -78,6 +83,8 @@ export type IdleFamily =
 	| "FireAxe"
 	| "ObsidianAxe"
 	| "AngleGrinder"
+	| "FishBone"
+	| "GoldTrident"
 
 export type Tool = {
 	Id: ToolId,
@@ -194,6 +201,32 @@ if ECO ~= nil then
 		local price = ECO.ToolPrices[tool.Id]
 		assert(type(price) == "number", `Config/Tools : prix de {tool.Id} absent de Config/Economy`)
 		tool.Price = price
+	end
+end
+
+-- L-993 (Cantin 22/12, noms de Clément du 23/12) : une arme par zone de 8 à 12, présente si et seulement si sa zone est ouverte
+-- (Config/Rarities.ZoneOdds, donc Features.Zone8 à Zone12, comme Config/Zones et les trails de Config/Cosmetics). Zones éteintes :
+-- la liste d'avant, exactement ; une de ces armes dans un profil y reste, sans effet, jusqu'à la réouverture. Puissances et prix :
+-- note 2026-12-22_calage_zones_7_a_12.md (table 2, écrits ici comme ceux des trails de zone). Coups et attentes :
+-- docs/claude/notes/2026-12-23_armes_zones_8_a_12.md. `Before` vide : pas d'ancienne version. HitAnimation (repli) : V0, celui de
+-- l'arme dont chacune reprend le geste ou la durée.
+local ZONE_ODDS: { [number]: any } = (function(): { [number]: any }
+	local ok, result = pcall(function(): any
+		return (require :: any)(script.Parent:FindFirstChild("Rarities")).ZoneOdds
+	end)
+	return if ok and type(result) == "table" then result else {}
+end)()
+local ZoneWeapons: { Tool } = {
+	{ Id = "FishBone", Order = 22, DisplayName = "Fish Bone", Power = 800_000, Price = 6e18, TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_FishBone_Lash", "Hit_FishBone_Slap", "Hit_FishBone_Flick" }, FullHits = true, Idle = "FishBone", Before = {}, Asset = "TOOL_AreteDePoisson" },
+	{ Id = "SailAxe", Order = 23, DisplayName = "Sail Axe", Power = 3_200_000, Price = 200e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Obsidian_Cleave", "Hit_Obsidian_Reap", "Hit_Obsidian_Rise" }, FullHits = true, Idle = "ObsidianAxe", Before = {}, Asset = "TOOL_HacheVoile" },
+	{ Id = "GoldKhopesh", Order = 24, DisplayName = "Gold Khopesh", Power = 12_800_000, Price = 2e21, TargetZones = { 10, 10 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Machete_DiagDown", "Hit_Khopesh_Slice", "Hit_Machete_DiagUp" }, FullHits = true, Idle = "Machete", Before = {}, Asset = "TOOL_KhopeshDOr" },
+	{ Id = "MorningStar", Order = 25, DisplayName = "Morning Star", Power = 51_200_000, Price = 20e21, TargetZones = { 11, 11 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Magma_Meteor", "Hit_Magma_Sweep", "Hit_MorningStar_Erupt" }, FullHits = true, Idle = "MagmaHammer", Before = {}, Asset = "TOOL_MasseDArmes" },
+	{ Id = "GoldTrident", Order = 26, DisplayName = "Gold Trident", Power = 204_800_000, Price = 225e21, TargetZones = { 12, 12 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Trident_Thrust", "Hit_Trident_Stab", "Hit_Trident_Sweep" }, FullHits = true, Idle = "GoldTrident", Before = {}, Asset = "TOOL_TridentDOr" },
+}
+for _, tool in ZoneWeapons do
+	if ZONE_ODDS[tool.TargetZones[1]] ~= nil then
+		table.insert(List, tool)
+		tool.Order = #List -- sans WeaponsV2, la liste est plus courte
 	end
 end
 

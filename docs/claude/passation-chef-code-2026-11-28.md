@@ -6,8 +6,8 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 ## 1. Point de reprise : 23/12 au matin
 
-- **Poussé et dans Studio** : `50f3d714`, puis les commits de la fin de nuit (`git log`). Lien Studio contrôlé, scripts identiques au dépôt.
-- **Le DEV en ligne n'a pas encore ce code** : Cantin le publie le 23/12, place **v2865 ou plus** (Clément y a posé la rue de la zone 5, les cartes Unlocked v5 et la carte « caisse rare »).
+- **Poussé et dans Studio** : `ad601942` (3 h 30), puis les commits de la fin de nuit (`git log`). Lien Studio contrôlé, scripts identiques au dépôt.
+- **Le DEV en ligne n'a pas encore ce code** : Cantin le publie le 23/12, place **v2870 ou plus** (Clément y a posé la rue de la zone 5, les cartes Unlocked v5 et la carte « caisse rare »).
 - Dans la PROD : la version du 20/12 à 17 h 58 (`47120c77`).
 - **Les trois documents du matin**, à lire avec Cantin : `docs/claude/topos/2026-12-23_topo.md` (tout ce qui a changé, ligne par ligne), `docs/claude/topos/2026-12-23_choix-sans-toi.md` (choix à trancher par numéro, essais dans l'ordre), et la liste « Tests à faire » de la liaison (T-902 à T-918).
 

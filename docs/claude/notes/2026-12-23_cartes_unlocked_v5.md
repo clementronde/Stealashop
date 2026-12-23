@@ -1,6 +1,6 @@
 # Cartes Unlocked v5 : ce que le code doit remplir (L-1014)
 
-Posées dans le DEV v2864. Le tableau et la liste sont dans le bloc ci-dessous.
+Posées dans le DEV v2864. Le tableau et la liste sont dans le bloc ci-dessous. Corrigé le 23/12 : les icônes de tapis s'appellent `UI_Icon_Treadmill_<Variante>`, sans le préfixe `ICON_`, réservé aux objets.
 
 ```text
 Clément → Cantin : cartes Unlocked v5, validées par Clément le 22/12. Aspect figé. Remplace les textes v2, v3 et v4.
@@ -59,7 +59,7 @@ Sakura          Sakura       x40    ICON_Trail_Sakura        Back_Sakura / Text_
 ICON_Trail_Sakura n'est pas encore publiée (lot « Trail Sakura »).
 
 Icônes (validées par Clément, 22/12 au soir ; PAS ENCORE dans le DEV, la pose sera annoncée dans L-1014)
-Pose : tools/clement/poser_icones_unlocked_2026-12-22_pret.luau. Decals dans ReplicatedStorage/Assets/Icons : ICON_Treadmill_<Variante> (Base, Silver, Gold, CashRegister, Police, LaserVault, Ice, Toxic, Candy, Fire, Void, Casino, Japan) et UI_Icon_Zone8 à UI_Icon_Zone12.
-À coder dans UnlockBannerController, iconOf : tapis = Icons.get("Treadmill_" .. variante du niveau proposé). Sans cela, la carte garde l'image de repli.
+Pose : tools/clement/poser_icones_unlocked_2026-12-22_pret.luau. Decals dans ReplicatedStorage/Assets/Icons : UI_Icon_Treadmill_<Variante> (Base, Silver, Gold, CashRegister, Police, LaserVault, Ice, Toxic, Candy, Fire, Void, Casino, Japan) et UI_Icon_Zone8 à UI_Icon_Zone12.
+À coder dans UnlockBannerController, iconOf : tapis = Decal UI_Icon_Treadmill_<variante du niveau proposé>, cherché comme UI_Icon_Zone<n> (pas Icons.get : un nom ICON_ hors Config/Items ferait une ligne rouge au ContractChecker). Sans cela, la carte garde l’image de repli.
 Zone = Decal UI_Icon_Zone<n>, le même que dans l'Index : une zone a une seule icône partout.
 ```
