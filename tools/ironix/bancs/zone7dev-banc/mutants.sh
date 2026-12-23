@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mutants du banc zone7dev : chaque faute posée sur la copie assemblée doit faire échouer le banc.
 H="$(cd "$(dirname "$0")" && pwd)"; ROOT="${1:-$(cd "$H/../../../.." && pwd)}"; faux=0
-for m in toujours tags inconnu tour bout fjord mur cotes apercu derniere milieu tot loin souffle edit; do
+for m in toujours tags inconnu tour bout fjord mur cotes recul trouee court apercu derniere milieu tot loin souffle edit; do
 	out=$(MUTATION=$m bash "$H/run.sh" "$ROOT" 2>&1); code=$?
 	if [ $code -ne 0 ] && ! printf '%s' "$out" | grep -q "non appliquée\|inconnue\|arrêté"; then echo "ok : $m rouge ($(printf '%s\n' "$out" | tail -1))"
 	else echo "ÉCHEC : $m pas rouge : $(printf '%s\n' "$out" | tail -1)"; faux=$((faux + 1)); fi

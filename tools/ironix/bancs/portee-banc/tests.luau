@@ -165,4 +165,67 @@ do
 	near(spare, 1218.305, "place du mur de la zone 6 inconnue : arrêt avant l'arche de la zone 7 (1238,8 - 20,495)")
 end
 
+-- 4. Colis du camion et du fourgon (Cantin 23/12 : « garder zone 6 pour le dernier camion ») : zone (étiquette) et chances de chaque règle.
+-- Rangs de la zone 6 et de NextZone écrits d'après Config/Rewards (3 meilleures raretés sans le Secret, 60 / 30 / 10).
+do
+	local closed, open = world({}, 0), world({ "Zone7", "Zone8", "Zone9", "Zone10", "Zone11", "Zone12" }, 0)
+	local function list(W, rule, zone)
+		local Odds = W.shared("ZoneBoxOdds")
+		local text = {}
+		for _, entry in Odds.Chances(rule, zone) do table.insert(text, string.format("%s %.3f", entry.Id, entry.Chance)) end
+		return table.concat(text, ", ")
+	end
+	-- Rareté et zone d'un colis, par le code du camion puis par celui du fourgon ; même générateur.
+	local function truckBox(W, tier, zone, seed)
+		local random = recorder(seed)
+		local Every = W.shared("ZoneBoxEverywhere")
+		local rng = { NextNumber = function() return random:NextInteger(0, 999999) / 1e6 end }
+		local pick = W.extract("server/Services/TruckEventService.luau", "local function zoneBoxPick(", "\nend\n", { ZoneBoxEverywhere = Every, random = rng, warnOnce = function() end }, "\nreturn zoneBoxPick")()
+		local at = string.match(SOURCES["server/Services/TruckEventService.luau"], "then (ZoneBoxEverywhere%.ZoneOf%b())")
+		local label = setfenv(assert(loadstring("return function(entry, truck) return " .. at .. " end")), { ZoneBoxEverywhere = Every })()
+		local names, tag = {}, nil
+		for _ = 1, 400 do local rarity, name = pick(tier, zone); table.insert(names, rarity); tag = label({ Rule = name }, { Zone = zone }) end
+		return tag, table.concat(names, " ")
+	end
+	local function vanBox(W, name, zone, seed)
+		local random = recorder(seed)
+		local draw = W.extract("server/Services/ArmoredVanService.luau", "local function v2Rarity(", "\nend\n", {
+			ZoneBoxOdds = W.shared("ZoneBoxOdds"), math = setmetatable({ random = function() return random:NextInteger(0, 999999) / 1e6 end }, { __index = math }),
+		}, "\nreturn v2Rarity")
+		local names, tag = {}, nil
+		for _ = 1, 400 do local rarity, zoneOf = draw(W.config("Rewards").ZoneBox[name], zone); table.insert(names, rarity); tag = zoneOf end
+		return tag, table.concat(names, " ")
+	end
+	local next60 = "Epic 60.000, Legendary 30.000, Mythic 10.000"
+	same(list(open, open.config("Rewards").ZoneBox.NextZone, 6), next60, "colis de la zone 6 : ses 3 meilleures raretés sans le Secret")
+	for tier, name in { Standard = "Zone", Premium = "BestZone", Luxe = "NextZone" } do
+		for zone = 1, 6 do
+			local want = if name == "NextZone" then math.min(zone + 1, 6) else zone
+			for what, box in { camion = truckBox, fourgon = vanBox } do
+				local key = if what == "camion" then tier else name
+				local tag, drawn = box(open, key, zone, 11)
+				local oldTag, oldDrawn = box(closed, key, zone, 11)
+				same(tag, want, `{what}, zone {zone}, {name} : zone du colis et de l'étiquette, zones neuves ouvertes`)
+				same(oldTag, want, `{what}, zone {zone}, {name} : pareil, zones neuves fermées`)
+				check(drawn == oldDrawn and #drawn > 1600, `{what}, zone {zone}, {name} : 400 raretés identiques, ouvertes ou fermées`)
+			end
+		end
+	end
+	-- Zone 7 ouverte sans aucun Mythique livré : ses raretés ne sont plus celles de la zone 6 ; le colis de la zone 6 n'en dépend pas.
+	local poor = world({ "Zone7" }, 0, nil, { Z7_ArmureDeSamourai = true, Z7_TempleMiniature = true, Z7_DragonJaponais = true })
+	same(poor.config("Rarities").ZoneOdds[7].Mythic, nil, "zone 7 sans Mythique livré")
+	for what, box in { camion = truckBox, fourgon = vanBox } do
+		local key = if what == "camion" then "Luxe" else "NextZone"
+		check(select(2, box(poor, key, 6, 11)) == select(2, box(closed, key, 6, 11)), `{what}, zone 6 : raretés de la zone 6, quoi que contienne la zone 7`)
+	end
+	for zone = 7, 12 do same(truckBox(open, "Luxe", zone, 11), zone, `un camion en zone {zone} donne au plus sa zone`) end
+	-- Fermées, comme avant : la zone et les chances sans la règle neuve.
+	for name, rule in closed.config("Rewards").ZoneBox do
+		local Odds = closed.shared("ZoneBoxOdds")
+		for zone = 1, 6 do same(Odds.Zone(rule, Odds.EventReference(rule, zone)), Odds.Zone(rule, zone), `fermées, {name}, zone {zone} : même colis qu'avant`) end
+	end
+	-- Les cadeaux du joueur gardent la zone suivante.
+	same(open.shared("ZoneBoxOdds").Zone(open.config("Rewards").ZoneBox.NextZone, 6), 7, "palier de 60 min, roue, jour 7 : la zone suivante, la 7")
+end
+
 print(`banc portee : {checks} vérification(s), {fails} échec(s)`)

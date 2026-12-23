@@ -35,6 +35,11 @@ mutate() {
 		camion) f=server/Services/TruckEventService.luau; a='EventReach.Keep(TruckEvent.SpawnZones)'; b='TruckEvent.SpawnZones' ;;
 		arches) f=server/Services/ArmoredVanService.luau; a='and zone <= ArmoredVan.LastZone '; b='' ;;
 		mur) f=server/Services/ArmoredVanService.luau; a='if typeof(opened) == "Vector3" then'; b='if false then' ;;
+		zonesix) f=shared/ZoneBoxOdds.luau; a='return zone - math.max(math.floor(rule.ZoneStep), 0)'; b='return zone' ;;
+		zonecinq) f=shared/ZoneBoxOdds.luau; a='local EVENT_TOP_ZONE = 6'; b='local EVENT_TOP_ZONE = 5' ;;
+		etiquette) f=server/Services/TruckEventService.luau; a='ZoneBoxEverywhere.EventReference(entry.Rule, truck.Zone)'; b='truck.Zone' ;;
+		tirage) f=server/Services/TruckEventService.luau; a='ZoneBoxEverywhere.EventReference(name, zone)'; b='zone' ;;
+		palier) f=server/Services/ArmoredVanService.luau; a='ZoneBoxOdds.EventReference(rule, zone)'; b='zone' ;;
 		apres) f=server/Services/ArmoredVanService.luau; a='== ArmoredVan.LastZone + 1 and'; b='== 99 and' ;;
 		*) echo "mutation inconnue $1"; return 1 ;;
 	esac
@@ -49,7 +54,7 @@ if [ -z "${MUTATION:-}" ]; then
 	if [ -z "$line" ]; then printf '%s\n' "$out" | tail -15; echo "$NAME : arrêté avant la fin : 0 vérification(s), 1 échec(s)"; exit 1; fi
 	checks=$(printf '%s' "$line" | sed -E 's/.* : ([0-9]+) vérif.*/\1/'); fails=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
 fi
-for m in ${MUTATION:-limite fermee moyenne orange sac disco camion arches mur apres}; do
+for m in ${MUTATION:-limite fermee moyenne orange sac disco camion arches mur apres zonesix zonecinq etiquette tirage palier}; do
 	rm -rf "$T/mut"; mkdir -p "$T/mut"; cp -r "$ROOT/src" "$T/mut/src"; checks=$((checks + 1))
 	if ! mutate "$m"; then echo "ÉCHEC mutant $m : non appliqué"; fails=$((fails + 1)); continue; fi
 	assemble "$T/mut/src" "$T/mut.luau"; out=$(play "$T/mut.luau"); line=$(result "$out")

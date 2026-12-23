@@ -22,6 +22,7 @@
 --       zone du colis (ZoneBoxOdds.Zone) et ses chances (ZoneBoxOdds.Chances), lues au moment de l'appel (Fortune Tower)
 --   ZoneBoxEverywhere.DrawRarity(rule, reference, rng) -> (RarityId?, zone?)   une rareté tirée (camion)
 --   ZoneBoxEverywhere.ZoneOf(name, reference) -> zone?   a517 : zone du colis de la règle Rewards.ZoneBox[name]
+--   ZoneBoxEverywhere.EventReference(name, zone) -> number   camion : zone de référence (ZoneBoxOdds.EventReference)
 
 -- Services de Roblox lus sans lever d'erreur (bancs sans `game`) : absents, ni Studio ni attribut de test.
 local function service(name: string): any
@@ -97,6 +98,11 @@ end
 function ZoneBoxEverywhere.ZoneOf(name: any, reference: number): number?
 	local rule = if type(name) == "string" then (Rewards.ZoneBox :: any)[name] else nil
 	return if type(rule) == "table" then ZoneBoxOdds.Zone(rule :: Rule, reference) else nil
+end
+
+function ZoneBoxEverywhere.EventReference(name: any, zone: number): number
+	local rule = if type(name) == "string" then (Rewards.ZoneBox :: any)[name] else nil
+	return if type(rule) == "table" then ZoneBoxOdds.EventReference(rule :: Rule, zone) else zone
 end
 
 function ZoneBoxEverywhere.Odds(rule: Rule, reference: number): (number?, { [string]: number })

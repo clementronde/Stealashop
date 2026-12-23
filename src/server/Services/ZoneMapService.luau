@@ -55,10 +55,10 @@ local TOWER_TAG = "FortuneVaultSpawn" -- jamais posé ici (voir l'en-tête)
 local DECOR_TAG = "DecorLoop" -- lu par DecorLoopController (Contract/Tags.CodeTags)
 local DECOR_PREFIX = "ENV_"
 
--- Fin de la zone 6 : { enfant de Map, nom de la pièce, Sides = garde ses côtés }.
-local OLD_END: { { Root: string, Name: string, Sides: boolean } } = {
+-- Fin de la zone 6 : { enfant de Map, nom de la pièce, Sides = garde ses côtés, Fit = côtés reculés jusqu'aux maisons }.
+local OLD_END: { { Root: string, Name: string, Sides: boolean, Fit: boolean? } } = {
 	{ Root = "Zone_6", Name = "NextZoneWall", Sides = false },
-	{ Root = "Zone_6", Name = "Collision_Fin", Sides = true },
+	{ Root = "Zone_6", Name = "Collision_Fin", Sides = true, Fit = true },
 	{ Root = "Bounds_Invisible", Name = "Bnd_Fin", Sides = true },
 }
 -- Mur provisoire au bout de la rue : épaisseur et hauteur (studs) des fins de Clément (Collision_Fin, NextZoneWall).
@@ -68,6 +68,9 @@ local GROUND_LENGTH = 20 -- studs : une pièce de sol est longue le long de la r
 -- Fins de rue de Clément rangées hors d'un MapEnd (relevé du 23/12) : zone 9, mur invisible `Fond` et décor du fjord `Au_Dela`, en
 -- travers de la zone 10. Rangées quand la zone suivante est ouverte. Mises dans un MapEnd_Z9, cette ligne ne sert plus.
 local LOOSE_ENDS: { [number]: { string } } = { [9] = { "Fond", "Au_Dela" } }
+-- L-1031 (zone 6 v3) : ses maisons, en retrait, ont leurs propres boîtes pleines. Un côté ne recule que jusqu'à elles, et seulement si
+-- elles ferment toute sa longueur : hautes de FIT_TOP studs au moins, à FIT_FAR studs au plus du milieu, sans trou de FIT_GAP.
+local FIT_TOP, FIT_FAR, FIT_GAP = 20, 80, 1
 local DEFAULT_HALF = 64.5 -- studs : demi-largeur des arches (SignPart de 129), si celle de la zone 7 est illisible
 
 local known: { [string]: boolean } = {}
@@ -136,10 +139,40 @@ local function passage(root: Instance): (number, number)
 	return DEFAULT_HALF, 0
 end
 
--- Les deux côtés de `part`, de part et d'autre du passage (la rue est droite, le long de X : pièce non tournée).
-local function keepSides(part: BasePart, half: number, center: number)
+-- Demi-largeur libre du côté `sign` de `part` : jusqu'aux pièces pleines de `root` qui le ferment déjà, sinon `half` (aucun trou).
+type Closing = { From: number, To: number, Inner: number }
+local function fitHalf(root: Instance, part: BasePart, half: number, center: number, sign: number): number
+	local from, to = part.Position.X - part.Size.X / 2, part.Position.X + part.Size.X / 2
+	local closing: { Closing } = {}
+	for _, other in root:GetDescendants() do
+		if other ~= part and other:IsA("BasePart") and other.CanCollide then
+			local size, at = other.ExtentsSize, other.Position
+			local inner = (at.Z - center) * sign - size.Z / 2
+			local tall = at.Y + size.Y / 2 >= FIT_TOP and at.Y - size.Y / 2 <= GROUND_HIGH
+			if tall and inner >= half and inner <= FIT_FAR and at.X + size.X / 2 > from and at.X - size.X / 2 < to then
+				table.insert(closing, { From = at.X - size.X / 2, To = at.X + size.X / 2, Inner = inner })
+			end
+		end
+	end
+	table.sort(closing, function(a: Closing, b: Closing): boolean
+		return a.From < b.From
+	end)
+	local reached: number, fit: number = from, half
+	for _, box in closing do
+		if box.From > reached + FIT_GAP then
+			return half
+		end
+		reached = math.max(reached, box.To)
+		fit = math.max(fit, box.Inner)
+	end
+	return if reached >= to - FIT_GAP then fit else half
+end
+
+-- Les deux côtés de `part`, de part et d'autre du passage (la rue est droite, le long de X : pièce non tournée). `fit` : la zone dont
+-- les maisons peuvent faire reculer ces côtés.
+local function keepSides(part: BasePart, half: number, center: number, fit: Instance?)
 	for _, sign in { -1, 1 } do
-		local inner = center + sign * half
+		local inner = center + sign * (if fit then fitHalf(fit, part, half, center, sign) else half)
 		local outer = part.Position.Z + sign * part.Size.Z / 2
 		local width = (outer - inner) * sign
 		if width > 0 then
@@ -161,7 +194,7 @@ local function openOldEnd(map: Instance, half: number, center: number)
 			continue
 		end
 		if entry.Sides then
-			keepSides(part, half, center)
+			keepSides(part, half, center, if entry.Fit then root else nil)
 		end
 		if entry.Name == OLD_END_WALL then
 			Workspace:SetAttribute(OLD_END_ATTRIBUTE, part:GetPivot().Position)
