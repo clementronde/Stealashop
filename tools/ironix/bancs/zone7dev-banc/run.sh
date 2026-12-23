@@ -17,6 +17,8 @@ if [ -n "${MUTATION:-}" ]; then
 		toujours) f=$Z; a='if Rarities.ZoneOdds[zone] == nil then'; b='if zone > 7 and Rarities.ZoneOdds[zone] == nil then' ;;
 		tags) f=$Z; a='CollectionService:AddTag(instance, tag)'; b='' ;;
 		inconnu) f=$Z; a='if known[tag] then'; b='if true then' ;;
+		fjord) f=$Z; a='{ [9] = { "Fond", "Au_Dela" } }'; b='{}' ;;
+		bout) f=$Z; a='if root and closeStreet(root) then'; b='if root == nil then' ;;
 		tour) f=$Z; a='if tag == TOWER_TAG then'; b='if false then' ;;
 		mur) f=$Z; a='{ Root = "Bounds_Invisible", Name = "Bnd_Fin", Sides = true },'; b='' ;;
 		cotes) f=$Z; a='keepSides(part, half, center)'; b='' ;;
