@@ -571,6 +571,35 @@ local function checkNightRoutes()
 	end
 end
 
+-- L-1019 : objets des zones allumées encore dans ServerStorage/_ZonesAVenir, par tag voulu (TagsAPoser). En jeu, ils sont
+-- déjà dans la map : table vide. ZoneMapService absent ou en erreur (bancs) : table vide.
+local function waitingTags(): { [string]: { Instance } }
+	local byTag: { [string]: { Instance } } = {}
+	local parent = script.Parent
+	local module = if parent then parent:FindFirstChild("ZoneMapService") else nil
+	if module == nil then
+		return byTag
+	end
+	local ok, ZoneMap = pcall(require, module :: any)
+	if not ok or type(ZoneMap) ~= "table" then
+		return byTag
+	end
+	for value = 7, ZONE_COUNT do
+		local root: Instance? = (ZoneMap :: any).Waiting(value)
+		if root then
+			note("Tags", `zone {value} allumée, encore rangée ({root:GetFullName()}) : posée dans la map au démarrage du serveur, comptée ici`)
+			for _, inst in root:GetDescendants() do
+				for _, tag in (ZoneMap :: any).TagsOf(inst) do
+					local list = byTag[tag] or {}
+					byTag[tag] = list
+					table.insert(list, inst)
+				end
+			end
+		end
+	end
+	return byTag
+end
+
 -- L-1017 : attribut facultatif GuardModel d'un magasin PNJ (GuardService._StoreTemplate) : un modèle d'Assets/Guards avec
 -- Humanoid et HumanoidRootPart. Sinon une seule ligne orange, tous magasins compris : ils gardent le vigile de leur zone.
 local function checkGuardModels()
@@ -606,6 +635,7 @@ local function checkTags()
 	local zone = Attributes.Zone
 	local known: { [string]: string } = {}
 	local absent: { string } = {}
+	local waiting = waitingTags()
 	for _, spec in Tags.List do
 		known[normalize(spec.Tag)] = spec.Tag
 		local live: { Instance } = {}
@@ -635,6 +665,12 @@ local function checkTags()
 					`{inst:GetFullName()} : attribut Zone manquant (tag {spec.Tag}, entier de {zone.Min} à {zone.Max})`
 				)
 			end
+		end
+
+		-- L-1019 : contrôle lancé en Edit, zone allumée encore rangée (ZoneMapService ne la pose qu'au démarrage du serveur).
+		local stored = waiting[spec.Tag]
+		if stored then
+			table.move(stored, 1, #stored, #live + 1, live)
 		end
 
 		local n = #live

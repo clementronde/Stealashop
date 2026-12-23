@@ -55,6 +55,10 @@ local function world(gameId, subs)
 		local path = n.__path
 		if cache[path] ~= nil then return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
+		if path == "shared/Config/Features" then
+			-- L-1019 (Cantin 23/12) : Zone7Dev est allumé au DEV ; ce banc reste sur les 6 zones (la zone 7 a les siens : zone7, zones8a12).
+			src = string.gsub(src, "\n\tZone7Dev = true,", "\n\tZone7Dev = false,")
+		end
 		if path == "shared/Config/Features" and subs then
 			for _, p in subs do
 				local out, count = string.gsub(src, p[1], p[2])

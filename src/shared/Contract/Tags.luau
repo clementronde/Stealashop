@@ -98,6 +98,7 @@ Tags.CodeTags = {
 	"ClientMotion", -- Shared/ClientMotion (a595) : fourgon, mur de nuit, rideaux animés chez les clients
 	"CosmeticAura", -- CosmeticService, ou Shared/CosmeticFx chez chaque client (Features.ClientCosmetics)
 	"CosmeticPiece", -- CosmeticService, ou Shared/CosmeticFx chez chaque client (Features.ClientCosmetics)
+	"DecorLoop", -- ZoneMapService (décors animés ENV_*, DecorLoopController)
 	"DisplayItem", -- DisplayService
 	"EventShelf", -- StoreHeistService
 	"EventTruck", -- TruckEventService

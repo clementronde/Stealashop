@@ -1,0 +1,237 @@
+--!strict
+-- ZoneMapService (serveur ; L-1011, L-1015, L-1019, 23/12) : pose dans la map les zones 7 à 12 de Clément qui sont allumées.
+-- Clément les range dans ServerStorage/_ZonesAVenir/Zone_<n>, à leur place définitive, sans aucun tag : le tag voulu est
+-- écrit dans l'attribut texte TagsAPoser de chaque objet (plusieurs : séparés par des virgules).
+--
+-- Au démarrage, avant l'Init de tout autre service (Priority), pour chaque zone n de 7 à 12 dont Config/Rarities.ZoneOdds[n]
+-- existe (Features.Zone<n> ou Zone<n>Dev), dans l'ordre et sans trou :
+--   1. Zone_<n> passe dans Workspace/Map, à côté des zones 1 à 6, et ses tags sont posés (seulement des tags du contrat) ;
+--   2. son aperçu Workspace/_PREVIEW_ZONES/Zone_<n>, au même endroit, est rangé : sinon deux rues l'une dans l'autre ;
+--   3. la fin de la zone 6 s'ouvre. Elle n'a pas de tag MapEnd : ses pièces sont retrouvées par leur nom (OLD_END). La vitre
+--      bleue NextZoneWall est rangée ; les deux blocs invisibles laissent un passage de la largeur de l'arche et gardent
+--      leurs côtés (sans eux, on sortirait de la map à côté de la rue de la zone 7).
+-- Les fins des zones du milieu (tag MapEnd : MapEnd_Z7 quand la zone 8 est ouverte…) sont rangées par
+-- NextZoneService.ApplyMapEnds, à qui l'attribut MapLastZone du Workspace dit la dernière zone vraiment posée.
+--
+-- Rien n'est écrit dans la place : tout se refait à chaque serveur. Zone éteinte : ce service ne touche à rien. Zone allumée
+-- mais absente de la place : une ligne dans la sortie, la fin d'avant reste fermée.
+--
+-- Décors animés (note 2026-12-23_valide_matin/petit_dragon.md) : tout Model ENV_* de la map avec un AnimationController et
+-- Animations/Boucle reçoit le tag DecorLoop, que DecorLoopController (client) lit. Features.DecorLoops / DecorLoopsDev.
+--
+-- API :
+--   ZoneMapService.TagsOf(instance) -> { string }     les tags écrits dans TagsAPoser
+--   ZoneMapService.Waiting(n) -> Instance?            la zone n encore rangée (contrôle du ContractChecker en Edit)
+--   ZoneMapService.Load() -> number                   pose les zones allumées ; rend la dernière posée (0 : aucune)
+
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities")) :: any
+local Tags = require(Shared:WaitForChild("Contract"):WaitForChild("Tags")) :: any
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
+
+local FIRST, LAST = 7, 12
+local HOLD = "_ZonesAVenir"
+local PREVIEW = "_PREVIEW_ZONES"
+local STASH = "ZonesOff" -- dossier de ServerStorage, recréé à chaque serveur : aperçus et fin de la zone 6 rangés
+local TAGS_ATTRIBUTE = "TagsAPoser"
+local LAST_ATTRIBUTE = "MapLastZone" -- lu par NextZoneService
+local MAP_END_TAG = "MapEnd"
+local GATE_TAG = "ZoneGate"
+local DECOR_TAG = "DecorLoop" -- lu par DecorLoopController (Contract/Tags.CodeTags)
+local DECOR_PREFIX = "ENV_"
+
+-- Fin de la zone 6 : { enfant de Map, nom de la pièce, Sides = garde ses côtés }.
+local OLD_END: { { Root: string, Name: string, Sides: boolean } } = {
+	{ Root = "Zone_6", Name = "NextZoneWall", Sides = false },
+	{ Root = "Zone_6", Name = "Collision_Fin", Sides = true },
+	{ Root = "Bounds_Invisible", Name = "Bnd_Fin", Sides = true },
+}
+local DEFAULT_HALF = 64.5 -- studs : demi-largeur des arches (SignPart de 129), si celle de la zone 7 est illisible
+
+local known: { [string]: boolean } = {}
+for _, spec in Tags.List do
+	known[spec.Tag] = true
+end
+
+local ZoneMapService = {}
+ZoneMapService.Priority = -100 -- avant tous les autres : leurs Init lisent les tags
+
+local function log(message: string)
+	warn(`[ZoneMapService] {message}`)
+end
+
+local function stash(instance: Instance)
+	local folder = ServerStorage:FindFirstChild(STASH)
+	if folder == nil then
+		local created = Instance.new("Folder")
+		created.Name = STASH
+		created.Parent = ServerStorage
+		folder = created
+	end
+	instance.Parent = folder
+end
+
+function ZoneMapService.TagsOf(instance: Instance): { string }
+	local list: { string } = {}
+	local text = instance:GetAttribute(TAGS_ATTRIBUTE)
+	if type(text) == "string" then
+		for tag in string.gmatch(text, "[^,%s]+") do
+			table.insert(list, tag)
+		end
+	end
+	return list
+end
+
+function ZoneMapService.Waiting(zone: number): Instance?
+	local hold = ServerStorage:FindFirstChild(HOLD)
+	return if hold then hold:FindFirstChild(`Zone_{zone}`) else nil
+end
+
+local function tagZone(root: Instance)
+	for _, instance in root:GetDescendants() do
+		for _, tag in ZoneMapService.TagsOf(instance) do
+			if known[tag] then
+				CollectionService:AddTag(instance, tag)
+			else
+				log(`{instance:GetFullName()} : tag « {tag} » de {TAGS_ATTRIBUTE} absent du contrat, pas posé`)
+			end
+		end
+	end
+end
+
+-- Demi-largeur et milieu (Z du monde) du passage : la pièce SignPart de l'arche de la zone, en travers de la rue.
+local function passage(root: Instance): (number, number)
+	for _, gate in root:GetDescendants() do
+		if CollectionService:HasTag(gate, GATE_TAG) then
+			local sign = gate:FindFirstChild("SignPart", true)
+			if sign and sign:IsA("BasePart") then
+				return sign.Size.Z / 2, sign.Position.Z
+			end
+		end
+	end
+	return DEFAULT_HALF, 0
+end
+
+-- Les deux côtés de `part`, de part et d'autre du passage (la rue est droite, le long de X : pièce non tournée).
+local function keepSides(part: BasePart, half: number, center: number)
+	for _, sign in { -1, 1 } do
+		local inner = center + sign * half
+		local outer = part.Position.Z + sign * part.Size.Z / 2
+		local width = (outer - inner) * sign
+		if width > 0 then
+			local side = part:Clone()
+			side.Name = `{part.Name}_{if sign < 0 then "S" else "N"}`
+			side.Size = Vector3.new(part.Size.X, part.Size.Y, width)
+			side.CFrame = part.CFrame + Vector3.new(0, 0, (inner + outer) / 2 - part.Position.Z)
+			side.Parent = part.Parent
+		end
+	end
+end
+
+local function openOldEnd(map: Instance, half: number, center: number)
+	local opened = 0
+	for _, entry in OLD_END do
+		local root = map:FindFirstChild(entry.Root)
+		local part = if root then root:FindFirstChild(entry.Name, true) else nil
+		if part == nil or not part:IsA("BasePart") then
+			continue
+		end
+		if entry.Sides then
+			keepSides(part, half, center)
+		end
+		stash(part)
+		opened += 1
+	end
+	if opened == 0 then
+		-- Rien par ces noms : Clément a peut-être regroupé la fin de la zone 6 sous le tag MapEnd (NextZoneService la range).
+		for _, instance in CollectionService:GetTagged(MAP_END_TAG) do
+			if instance:GetAttribute("Zone") == FIRST - 1 then
+				return
+			end
+		end
+		log("fin de la zone 6 introuvable (NextZoneWall, Collision_Fin, Bnd_Fin) : la rue est peut-être fermée avant la zone 7")
+	end
+end
+
+function ZoneMapService.Load(): number
+	local map = Workspace:FindFirstChild("Map")
+	local last = 0
+	for zone = FIRST, LAST do
+		if Rarities.ZoneOdds[zone] == nil then
+			break
+		end
+		-- Déjà dans la map si Clément l'y a posée lui-même.
+		local root = ZoneMapService.Waiting(zone) or (if map then map:FindFirstChild(`Zone_{zone}`) else nil)
+		if map == nil or root == nil then
+			log(`zone {zone} allumée, mais Zone_{zone} n'est ni dans ServerStorage/{HOLD} ni dans la map : la rue s'arrête avant`)
+			if last == 0 then
+				last = zone - 1
+			end
+			break
+		end
+		root.Parent = map
+		tagZone(root)
+		local previews = Workspace:FindFirstChild(PREVIEW)
+		local preview = if previews then previews:FindFirstChild(`Zone_{zone}`) else nil
+		if preview then
+			stash(preview)
+		end
+		if zone == FIRST then
+			openOldEnd(map, passage(root))
+		end
+		last = zone
+	end
+	if last > 0 then
+		Workspace:SetAttribute(LAST_ATTRIBUTE, last)
+	end
+	if last >= FIRST then
+		local closed = false
+		for _, instance in CollectionService:GetTagged(MAP_END_TAG) do
+			closed = closed or (instance:GetAttribute("Zone") == last and instance:IsDescendantOf(Workspace))
+		end
+		if not closed then
+			log(`zone {last}, la dernière posée, n'a pas de fin de rue (tag {MAP_END_TAG}, Zone = {last}) : on peut tomber au bout`)
+		end
+	end
+	return if last >= FIRST then last else 0
+end
+
+-- Marque les décors animés de la map ; entiers à leur arrivée chez le client (streaming).
+local function tagDecors()
+	local map = Workspace:FindFirstChild("Map")
+	if map == nil then
+		return
+	end
+	for _, instance in map:GetDescendants() do
+		local model = if instance:IsA("AnimationController") then instance.Parent else nil
+		if model and model:IsA("Model") and string.sub(model.Name, 1, #DECOR_PREFIX) == DECOR_PREFIX then
+			local folder = model:FindFirstChild("Animations")
+			if folder and folder:FindFirstChild("Boucle") then
+				model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+				CollectionService:AddTag(model, DECOR_TAG)
+			end
+		end
+	end
+end
+
+function ZoneMapService.Init()
+	local ok, last = pcall(ZoneMapService.Load)
+	if not ok then
+		log(`zones pas posées : {last}`)
+	elseif last > 0 then
+		print(`[ZoneMapService] rue ouverte jusqu'à la zone {last}`)
+	end
+end
+
+function ZoneMapService.Start()
+	if LiveFeatures.On("DecorLoops") then
+		tagDecors()
+	end
+end
+
+return ZoneMapService
