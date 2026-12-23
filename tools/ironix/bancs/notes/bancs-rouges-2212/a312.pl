@@ -344,6 +344,13 @@ Root.Empty|GuiObject|false|true|« No other player on this server » écrit dans
 - Screens UI_RobuxShop_v2
 Crate.Odd_6.Chance|nil|false|true|la chance de cette case n'est pas écrite
 + Screens UI_RobuxShop_v2
+ShieldSection.Grid.Template_BaseShield24h.BuyButton|GuiButton|false|true|avec sa carte, cette durée ne s'achète pas (L-981)
+ShieldSection.Grid.Template_BaseShield72h.BuyButton|GuiButton|false|true|avec sa carte, cette durée ne s'achète pas (L-981)
+ShieldSection.Grid.Template_BaseShield72h|GuiObject|true|true|avec ShieldSection, cette durée n'est pas montrée (L-981)
+ShieldSection.Grid.Template_BaseShield1h.BuyButton|GuiButton|false|true|avec sa carte, cette durée ne s'achète pas (L-981)
+ShieldSection.Grid.Template_BaseShield1h|GuiObject|true|true|avec ShieldSection, cette durée n'est pas montrée (L-981)
+ShieldSection|GuiObject|false|true|les durées du bouclier de base vont dans BoostsSection (L-981)
+ShieldSection.Grid.Template_BaseShield24h|GuiObject|true|true|avec ShieldSection, cette durée n'est pas montrée (L-981)), exigé
 Crate.Odd_6.Chance|nil|false|true|normal avec l'écran à 5 cases (L-985, ExclusiveCrateFive) ; avec la caisse à 6 objets, la caisse n'est pas vendue
 PHOTO
 my $lua = "PHOTO_2312 = [==========[\n$photo]==========]\n" . <<'LUA';
