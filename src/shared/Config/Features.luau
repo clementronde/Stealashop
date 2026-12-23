@@ -5535,6 +5535,11 @@ local Features = {
 	-- après un test joué. false = mur, retour à la boutique, rue vidée, un seul remplissage, exactement comme avant.
 	NightStreetOpen = false,
 	NightStreetOpenDev = true,
+	-- L-1032 (Cantin 23/12 : « expliquer à quoi servent les armes et à quoi sert la speed ») : petite ligne sous la consigne du
+	-- tuto v7 : SPEED HELPS YOU ESCAPE au tapis, BREAKS WINDOWS FASTER en allant à la boutique d'armes, en attendant les
+	-- visuels de Clément. Aucune étape ni durée changée. Première minute : PROD après un essai. false = comme avant.
+	TutoWhy = false,
+	TutoWhyDev = true,
 }
 
 export type Features = typeof(Features)

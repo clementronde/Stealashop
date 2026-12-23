@@ -466,7 +466,7 @@ local function styleText(label: any, size: number, hex: string, stroke: number)
 	end)
 end
 
-type PillUi = { Frame: any, Bubble: any, Name: any, Line: any, Timer: any, Factor: any?, Entry: Entry }
+type PillUi = { Frame: any, Bubble: any, Name: any, Line: any, Timer: any, Factor: any?, Entry: Entry, Image: string? }
 
 local gui: any = nil
 local ribbonFrame: any = nil
@@ -982,8 +982,18 @@ local function refresh(): boolean
 			end
 		end
 		local ui = pills[entry.Key]
+		-- Cantin 23/12 (« il manque l'icône pour les amis ») : FriendBoost se montre dès l'arrivée, parfois avant que UI_HUD (son
+		-- image) soit là : la pastille est refaite quand son image arrive.
+		if ui and bonuses and string.sub(entry.Key, 1, 6) == "Bonus_" and ui.Image == nil and imageOf(entry) ~= nil then
+			if openKey == entry.Key then
+				closeBubble()
+			end
+			ui.Frame:Destroy()
+			ui = nil
+		end
 		if ui == nil then
 			ui = buildPill(entry)
+			ui.Image = imageOf(entry)
 			pills[entry.Key] = ui
 		end
 		ui.Entry = entry

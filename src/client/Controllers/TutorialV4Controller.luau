@@ -2691,6 +2691,7 @@ local function refresh()
 	-- L-995 point 5 : JUMP TO GET OFF THE TREADMILL seulement s'il est encore dessus JumpDelay s après la fin de l'étape du tapis.
 	V7S.TrainDoneAt = if step == 7 then V7S.TrainDoneAt or clock else nil
 	ctx.short = V7S.Short
+	ctx.why = TutorialV4.On(Features, isDev, "TutoWhy") -- L-1032 : à quoi servent la Speed et l'arme
 	ctx.jumpLate = V7S.TrainDoneAt ~= nil and clock - V7S.TrainDoneAt >= Tutorial.Short.JumpDelay
 	if step == 1 or step == 2 or (v7 and (hint == "StealAnother" or hint == "BreakFaster")) then
 		local window, store = nil, nil
