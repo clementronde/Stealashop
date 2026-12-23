@@ -230,7 +230,7 @@ end
 
 ---------------------------------------------------------------- 1. valeurs
 local text = SOURCES["shared/Config/NewPlayerLuck.luau"]
-check(string.find(text, "Seconds = 300,", 1, true) ~= nil and string.find(text, "Factor = 2,", 1, true) ~= nil, "Config : 5 minutes, ×2")
+check(string.find(text, "Seconds = 600,", 1, true) ~= nil and string.find(text, "Factor = 2,", 1, true) ~= nil, "Config : 10 minutes, ×2")
 check(LuckP3.On() == true and Tutorial.SecondBoxLuck == 10 and Tutorial.TutorialZone == 1, "terrain : Luck P3 allumée, 2e caisse du tuto ×10 en zone 1")
 
 ---------------------------------------------------------------- 2. nouveau joueur : caisse par caisse, puis 5 minutes de jeu
@@ -252,8 +252,8 @@ local function luckAt(seconds)
 	return open(ada, "Common").Luck
 end
 local TWO = if ON then 2 else 1
-check(luckAt(299) == TWO, "4 min 59 de jeu : encore la chance cachée")
-check(luckAt(300) == 1 and luckAt(5000) == 1, "5 min de jeu : finie, pour de bon")
+check(luckAt(301) == TWO and luckAt(599) == TWO, "9 min 59 de jeu : encore la chance cachée")
+check(luckAt(600) == 1 and luckAt(5000) == 1, "10 min de jeu : finie, pour de bon")
 check(writes == 0, "aucun attribut posé sur le joueur (rien pour le client)")
 
 ---------------------------------------------------------------- 3. reconnexion, profil existant, RESET
@@ -265,10 +265,10 @@ leave(bob)
 check(bobData.Lifetime.PlaySeconds == 200, "départ après 200 s : 200 s de jeu gardées")
 clock.now += 7 * 86400
 join(bob, bobData)
-clock.now += 99
-check(open(bob, "Common").Luck == TWO, "revenu une semaine après, à 299 s de jeu : la chance continue")
+clock.now += 399
+check(open(bob, "Common").Luck == TWO, "revenu une semaine après, à 599 s de jeu : la chance continue")
 clock.now += 1
-check(open(bob, "Common").Luck == 1, "300 s de jeu en deux parties : finie")
+check(open(bob, "Common").Luck == 1, "600 s de jeu en deux parties : finie")
 leave(bob)
 join(bob, bobData)
 check(open(bob, "Common").Luck == 1, "3e partie : ne revient pas")
@@ -415,8 +415,8 @@ do
 	local before = deep(old)
 	workspaceFake:SetAttribute("NewPlayerLuckTest", "Fay")
 	check(open(fay, "Common").Luck == TWO and wsAttrs.NewPlayerLuckTest == nil and deep(old) == before, "jeu DEV : essai sur un vieux compte, profil pas touché")
-	clock.now += 300
-	check(open(fay, "Common").Luck == 1, "essai fini après 300 s")
+	clock.now += 600
+	check(open(fay, "Common").Luck == 1, "essai fini après 600 s")
 	workspaceFake:SetAttribute("NewPlayerLuckTest", "Personne")
 	check(#quiet == 1, "essai sur un joueur absent : un avertissement")
 end

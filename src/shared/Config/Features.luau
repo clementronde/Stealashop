@@ -5506,7 +5506,7 @@ local Features = {
 	-- false = aucun écouteur, rien d'écrit.
 	ThiefBounty = false,
 	ThiefBountyDev = true,
-	-- L-1021 (Clément, oui de Cantin, 23/12) : un nouveau joueur a plus de chance sur les colis des rayons de magasin pendant ses 5
+	-- L-1021 (Clément, oui de Cantin, 23/12) : un nouveau joueur a plus de chance sur les colis des rayons de magasin pendant ses 10
 	-- premières minutes de jeu, une seule fois, sans rien à l'écran (NewPlayerLuckService, Config/NewPlayerLuck ; une source de plus
 	-- dans la somme de LuckP3 : sans effet si LuckP3 est coupé). Lu à chaque ouverture et à l'arrivée d'un profil neuf. Première
 	-- minute : PROD après un essai. false = rien, comme avant.
