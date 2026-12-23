@@ -4529,6 +4529,11 @@ local Features = {
 	-- (Rules.PickTurn, UnlockBannerController). false = comme avant (arme, tapis, trail, dans cet ordre).
 	BannerTakeTurns = true,
 	BannerTakeTurnsDev = true,
+	-- L-1014 (Clément 23/12, cartes Unlocked v5 ; UnlockBannerController) : le bandeau Unlock montre la valeur portée et la
+	-- nouvelle (ValueRow), le fond et le texte à la couleur du trail, « OWNED! » à l'achat. Visuel seul : ni prix, ni achat ne
+	-- changent. Lu à chaque bandeau. Élément ou attribut absent : comme avant. false = comme avant.
+	UnlockCardsV5 = true,
+	UnlockCardsV5Dev = true,
 	-- L-953 suite (Cantin 17/12 tard : « tu vas remplacer l'ancienne ouverture par la nouvelle dans le tuto, mais seulement dans
 	-- le tuto ») : chez l'ouvreur dont le tuto est en cours (attribut TutorialStep > 0), le film V29 de Clément à la place de
 	-- l'ancienne ouverture du tuto (défilement direct TutorialDirectRoll, ou v22b), avec le résultat du serveur (l'objet du tuto,
@@ -5339,6 +5344,11 @@ local Features = {
 	-- carte) : comme avant. false = comme avant.
 	BigAnnounceRarity = true,
 	BigAnnounceRarityDev = true,
+	-- L-1013 (Clément 23/12) : annonce d'un colis Légendaire, Mythique ou Secret dans la carte UI_Announce.BoxCard (image,
+	-- « LEGENDARY BOX », « ZONE 6 ») au lieu du bandeau (AnnounceController) ; même file, mêmes seuils et durées. Divin, carte
+	-- ou image absente : le bandeau. false = comme avant.
+	BoxAnnounceCard = true,
+	BoxAnnounceCardDev = true,
 	-- L-1005 (Clément ; Cantin 22/12 : « si c'est une disposition de Clément, oui ») : places et tailles du HUD selon l'appareil
 	-- (UI/HudDevice, Config/Hud.PerDevice) : compteurs, DROP et « Night in » au doigt, barre d'objets au téléphone, marges télé
 	-- sur console. Rien ne bouge avant la pose de Clément (tools/clement/hud_v2_pose_2026-12-22.luau). Lu quand l'écran est

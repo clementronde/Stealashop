@@ -6,7 +6,8 @@
 # V29Avant, CinemaV29Scene, Config et Shared sur le faux Roblox d'a53 ; vraies takeCamera, giveCamera, releaseOpener,
 # stopV29, finish, handOverPick, beginV22, beginV29Pick et shelfOfPrompt de RevealController, extraites et jouées avec des
 # faux autour. Passes :
-#   identique   V29/Rendu et PartitionArcade = ceux de V29-Selection, V29Qte/Rendu et PartitionArcade = ceux de V29-QTE,
+#   identique   V29/Rendu = celui de V29-Camera (L-1009, Clément 23/12 : la caméra recule devant une grande caisse, seule
+#               différence avec V29-Selection), PartitionArcade = celle de V29-Selection, V29Qte/Rendu et PartitionArcade = ceux de V29-QTE,
 #               CadranPC et Sons gardés (fins de ligne LF) ; interrupteurs du fichier ;
 #   on          src tel quel, jeu DEV : clone préparé à l'invite (un seul ticket, passé une fois, renouvelé, fermé au
 #               changement de cible) ; crochetage : départ sur le vrai colis du rayon, une seule chute, caisse au sol
@@ -37,6 +38,7 @@ if [ -z "${NOTES:-}" ]; then
 fi
 STUBS="$NOTES/a150-banc/autres-bancs/a53-banc/stubs.luau"
 SEL="$ROOT/tools/clement/ouverture-v29-f27/V29-Selection"
+CAM="$ROOT/tools/clement/ouverture-v29-f27/V29-Camera"
 QTE="$ROOT/tools/clement/ouverture-v29-f27/V29-QTE"
 GAME="$SRC/client/Controllers/ShelfOpen"
 total=0; failed=0
@@ -55,14 +57,20 @@ for PASS in $PASSES; do
 	if [ "$PASS" = "identique" ]; then
 		before=$failed
 		for f in Rendu PartitionArcade; do
-			if same "$GAME/V29/$f.luau" "$SEL/$f.luau"; then ok "V29/$f.luau du jeu identique à celui de V29-Selection"; else ko "V29/$f.luau du jeu identique à celui de V29-Selection"; fi
+			from="$SEL"; [ "$f" = "Rendu" ] && from="$CAM"
+			if same "$GAME/V29/$f.luau" "$from/$f.luau"; then ok "V29/$f.luau du jeu identique à celui de $(basename "$from")"; else ko "V29/$f.luau du jeu identique à celui de $(basename "$from")"; fi
 			if same "$GAME/V29Qte/$f.luau" "$QTE/$f.luau"; then ok "V29Qte/$f.luau (coupé) identique à celui de V29-QTE"; else ko "V29Qte/$f.luau (coupé) identique à celui de V29-QTE"; fi
 		done
 		for f in CadranPC Sons; do
 			if same "$GAME/V29/$f.luau" "$QTE/$f.luau"; then ok "V29/$f.luau gardé (celui de V29-QTE)"; else ko "V29/$f.luau gardé (celui de V29-QTE)"; fi
 		done
-		# Empreintes SHA-256 des deux fichiers du candidat (fins de ligne LF), relevées sur V29-Selection le 18/12.
-		if [ "$(sha "$GAME/V29/Rendu.luau")" = "$(sha "$SEL/Rendu.luau")" ] && [ "$(sha "$SEL/Rendu.luau")" != "$(sha "$QTE/Rendu.luau")" ]; then ok "V29-Selection/Rendu diffère de celui de V29-QTE (vrai nouveau candidat)"; else ko "V29-Selection/Rendu diffère de celui de V29-QTE"; fi
+		# L-1009 (23/12) : empreinte annoncée par Clément, et rien d'autre de changé depuis V29-Selection : 2 lignes remplacées,
+		# 6 ajoutées, toutes sur le recul de la caméra.
+		if [ "$(sha "$GAME/V29/Rendu.luau")" = "255ed4a94b19deec91370bcc09a0edb447e43019934ef7c3bcd74433fed4a491" ]; then ok "V29/Rendu.luau : empreinte annoncée (L-1009)"; else ko "V29/Rendu.luau : empreinte annoncée (L-1009)"; fi
+		diff <(tr -d '\r' < "$SEL/Rendu.luau") <(tr -d '\r' < "$GAME/V29/Rendu.luau") > "$TMP/recul.diff"
+		moved="$(grep -c '^<' "$TMP/recul.diff") $(grep -c '^>' "$TMP/recul.diff") $(grep '^>' "$TMP/recul.diff" | grep -c 'recul')"
+		if [ "$moved" = "2 8 8" ]; then ok "V29/Rendu.luau : seul le recul change depuis V29-Selection"; else ko "V29/Rendu.luau : seul le recul change depuis V29-Selection ($moved)"; fi
+		if [ "$(sha "$SEL/Rendu.luau")" != "$(sha "$QTE/Rendu.luau")" ]; then ok "V29-Selection/Rendu diffère de celui de V29-QTE (vrai nouveau candidat)"; else ko "V29-Selection/Rendu diffère de celui de V29-QTE"; fi
 		n=$(find "$GAME/V29" -type f | wc -l)
 		if [ "$n" = "6" ] && [ -f "$GAME/V29/.luaurc" ] && [ -f "$GAME/V29/Audio61.luau" ]; then ok "dossier V29 : Rendu, PartitionArcade, CadranPC, Sons, Audio61 (L-953 Audio61) et .luaurc seulement"; else ko "dossier V29 : six fichiers attendus, Audio61 compris ($n)"; fi
 		n=$(find "$GAME/V29Qte" -type f | wc -l)

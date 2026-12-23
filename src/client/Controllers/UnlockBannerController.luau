@@ -54,6 +54,13 @@
 -- Cantin 22/12 (Features.OneOfferAtATime, Controllers/UI/OfferGate) : le bandeau prend son tour dans la file commune (en bas de
 -- l'ordre), attend pendant une fenêtre, un film ou un braquage, et remonte si le joueur ouvre une fenêtre. Coupé : comme avant.
 --
+-- L-1014 (Features.UnlockCardsV5 / …Dev, lu à chaque bandeau ; Clément 23/12, cartes v5) : ValueRow montrée avec la valeur
+-- portée et la nouvelle (trail « ×2.6 », puissance de l'arme, « +6/s » du tapis), dans les nombres de la boutique et du
+-- panneau du tapis ; une valeur de plus de 5 caractères : ValueOnly seule ; écart posé par Clément (attribut Gap) recalculé
+-- avec le texte et la taille ; fond et texte à la couleur du trail (attributs Back_<Id> et Text_<Id> de StyleTrail), rendus
+-- ensuite ; achat réussi : Owned à la place de BuyButton ; tapis : l'image du Decal UI_Icon_Treadmill_<Variante> du niveau
+-- proposé. Élément, attribut ou image absent, ou coupé : comme avant.
+--
 -- API : aucune (Shared/UnlockBannerRules pour les bancs).
 
 local CollectionService = game:GetService("CollectionService")
@@ -105,6 +112,7 @@ local REMOTE_BUY = "BannerRemoteBuy" -- lot H : achat d'une arme ou d'un trail d
 local ALWAYS = "UnlockBannerAlways" -- Cantin 17/12, L-935 points 30-31 : un article payable revient tant qu'il l'est
 local BEST = "BannerBestPick" -- Cantin 17/12 : la meilleure arme (le meilleur trail) que l'argent paie, pas la suivante
 local TURNS = "BannerTakeTurns" -- Cantin 17/12 tard : arme, trail et tapis payables proposés chacun son tour
+local CARDS_V5 = "UnlockCardsV5" -- L-1014 : valeurs, couleurs du trail et Owned des cartes v5 de Clément
 local SCREEN = "UI_NextPurchase"
 local UPGRADE_ID = "Treadmill"
 local KINDS = { "Trail", "Weapon", "Upgrade", "Zone" }
@@ -128,11 +136,17 @@ local BUY_WAIT = 5
 local RESULT_HOLD = 1.2
 local POP_FROM = 1.3
 local PRICE_ICON_GAP = 3 -- px entre le nom et les billets (v7.4)
+local VALUE_MAX = 5 -- L-1014 : caractères au plus pour montrer les deux valeurs
+local TREADMILL_ICON = "UI_Icon_Treadmill_%s" -- L-1014 : Decal d'Assets/Icons, comme UI_Icon_Zone<n> (jamais ICON_)
+local TREADMILL_MODEL = "PLOT_Treadmill_%s" -- Assets/Plots, copié par MachineVariantService
+local VALUE_ICONS = { Trail = "IconSpeed", Weapon = "IconStrength", Upgrade = "IconSpeed" } -- L-1014 : attributs de ValueRow
 
 -- Attributs posés par le serveur.
 local CASH = "Cash"
 local OWNED_TOOLS = "OwnedTools"
 local OWNED_COSMETICS = "OwnedCosmetics"
+local EQUIPPED_TOOL = "EquippedTool"
+local EQUIPPED_TRAIL = "EquippedTrail"
 local LEVEL = "TreadmillLevel"
 local MACHINE = "TrainingMachine"
 local CARRYING = "Carrying"
@@ -142,12 +156,24 @@ local OWNER = "OwnerUserId"
 
 type Candidate = Rules.Candidate
 
+-- L-1014 : ce que les cartes v5 changent dans l'écran, et l'état posé par Clément, rendu à chaque nouveau bandeau.
+type Values = { row: GuiObject, icon: ImageLabel, before: TextLabel, arrow: GuiObject, after: TextLabel, only: TextLabel }
+type Card = {
+	values: Values?, -- nil : un élément de ValueRow manque
+	owned: GuiObject?,
+	back: UIGradient?, -- fond de StyleTrail
+	texts: { UIGradient }, -- ItemName, ValueAfter, ValueOnly
+	posed: { [UIGradient]: ColorSequence },
+	dressed: boolean, -- le dernier bandeau a changé quelque chose
+}
+
 type View = {
 	gui: ScreenGui,
 	banner: GuiObject,
 	rest: UDim2,
 	iconImage: string, -- image de Clément dans Icon (tapis, ou icône manquante)
 	priceGap: UDim, -- Price.X − PriceIcon.X de Clément
+	card: Card,
 	connections: { RBXScriptConnection },
 }
 
@@ -176,7 +202,7 @@ local function sibling(name: string, field: string): any
 end
 
 local auraMergeModule: any = nil
-local function toolPrice(tool: any): number
+local function auraMerge(): any
 	if auraMergeModule == nil then
 		local module = Config:FindFirstChild("AuraMerge")
 		local ok, result = pcall(function(): any
@@ -184,7 +210,12 @@ local function toolPrice(tool: any): number
 		end)
 		auraMergeModule = if ok and type(result) == "table" then result else false
 	end
-	return if auraMergeModule ~= false then auraMergeModule.ToolPrice(tool) else tool.Price
+	return auraMergeModule
+end
+
+local function toolPrice(tool: any): number
+	local merge = auraMerge()
+	return if merge then merge.ToolPrice(tool) else tool.Price
 end
 
 local function ownedSet(attribute: string, default: string?): { [string]: boolean }
@@ -384,6 +415,37 @@ local function leave()
 	tween:Play()
 end
 
+-- L-1014 : tapis du niveau proposé, par la règle de MachineVariantService (niveau affiché ; à partir de 26, un modèle par
+-- niveau, le dernier livré), et son image ; nil : pas d'image livrée.
+local function treadmillIcon(): string?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	if assets == nil then
+		return nil
+	end
+	local shown = Formulas.TreadmillShownLevel(number(LEVEL) + 1)
+	local list = Upgrades.TreadmillVariants
+	local variant: string = list[math.clamp(shown // math.max(1, Upgrades.TreadmillTierEvery) + 1, 1, #list)]
+	local own = Upgrades.TreadmillLevelVariants
+	local plots = assets:FindFirstChild("Plots")
+	if own ~= nil and plots ~= nil then
+		for level = shown, 26, -1 do
+			local name = own[level]
+			if name ~= nil and plots:FindFirstChild(string.format(TREADMILL_MODEL, name)) ~= nil then
+				variant = name
+				break
+			end
+		end
+	end
+	local wanted = string.format(TREADMILL_ICON, variant)
+	for _, root in { assets:FindFirstChild("Icons") or assets, assets } do
+		local decal = root:FindFirstChild(wanted, true)
+		if decal and decal:IsA("Decal") and decal.Texture ~= "" then
+			return decal.Texture
+		end
+	end
+	return nil
+end
+
 local function iconOf(c: Candidate): string?
 	if c.kind == "Weapon" then
 		return Icons.get("TOOL_" .. c.id)
@@ -391,6 +453,8 @@ local function iconOf(c: Candidate): string?
 		local def = Cosmetics.ById[c.id]
 		local texture: string = if def then def.Texture else ""
 		return Icons.get(if string.sub(texture, 1, 3) == "FX_" then string.sub(texture, 4) else texture)
+	elseif c.kind == "Upgrade" and LiveFeatures.On(CARDS_V5) then
+		return treadmillIcon()
 	end
 	return nil
 end
@@ -405,6 +469,119 @@ local function itemName(c: Candidate): string
 	end
 	local upgrade = Upgrades.ById[c.id]
 	return string.format(TEXT.Level, if upgrade then upgrade.DisplayName else c.id, Formulas.TreadmillShownLevel(number(LEVEL) + 1))
+end
+
+-- L-1014, cartes v5 ------------------------------------------------------------------------------------------------
+
+-- Gain du tapis dans l'unité du panneau du tapis (UpgradeController, Features.TreadmillSignShown) : × trail × gamepasses.
+local function treadmillFactor(): number
+	if not LiveFeatures.On("TreadmillSignShown") then
+		return 1
+	end
+	local ok, value = pcall(function(): number
+		local trail = localPlayer:GetAttribute("TrailMultiplier")
+		local Monetization = require(Config:FindFirstChild("Monetization") :: ModuleScript) :: any
+		return (if type(trail) == "number" and trail > 0 then trail else 1)
+			* Monetization.TrainingMultiplier(function(key: string): boolean
+				return localPlayer:GetAttribute("Pass" .. key) == true
+			end)
+	end)
+	return if ok and type(value) == "number" and value == value and value > 0 then value else 1
+end
+
+-- Valeur portée et valeur proposée, écrites ; nil : rien à montrer.
+local function valuesOf(c: Candidate): (string?, string?)
+	if c.kind == "Trail" then
+		local new = Cosmetics.ById[c.id]
+		local worn = localPlayer:GetAttribute(EQUIPPED_TRAIL)
+		local old = if type(worn) == "string" then Cosmetics.ById[worn] else nil
+		if new == nil then
+			return nil, nil
+		end
+		return string.format("×%g", if old then old.Multiplier else 1), string.format("×%g", new.Multiplier)
+	elseif c.kind == "Weapon" then
+		local new = Tools.ById[c.id]
+		local old = Tools.ById[localPlayer:GetAttribute(EQUIPPED_TOOL) or Tools.DefaultId] or Tools.ById[Tools.DefaultId]
+		if new == nil or old == nil then
+			return nil, nil
+		end
+		local merge = auraMerge()
+		local function power(tool: any): string
+			return Format.short(if merge then merge.ToolPower(tool) else tool.Power)
+		end
+		return power(old), power(new)
+	elseif c.kind == "Upgrade" then
+		local level, factor = number(LEVEL), treadmillFactor()
+		return `+{Format.short(Formulas.TreadmillGain(level) * factor)}/s`, `+{Format.short(Formulas.TreadmillGain(level + 1) * factor)}/s`
+	end
+	return nil, nil
+end
+
+-- Le même écart (attribut Gap, en largeurs de Banner) entre la valeur d'avant, la flèche et la nouvelle.
+local function placeValues()
+	local v = view
+	local values = if v then v.card.values else nil
+	if v == nil or values == nil or not values.row.Visible or not values.arrow.Visible then
+		return
+	end
+	local gap = values.row:GetAttribute("Gap")
+	local width = v.banner.AbsoluteSize.X
+	if type(gap) ~= "number" or width <= 0 then
+		return
+	end
+	local arrow, after = values.arrow, values.after
+	local arrowX = values.before.Position.X.Scale + values.before.TextBounds.X / width + gap
+	arrow.Position = UDim2.new(UDim.new(arrowX, arrow.Position.X.Offset), arrow.Position.Y)
+	after.Position = UDim2.new(UDim.new(arrowX + arrow.Size.X.Scale + gap, after.Position.X.Offset), after.Position.Y)
+end
+
+-- Remet l'écran de Clément tel que posé, puis habille la carte de `c`. Coupé et jamais habillée : rien n'est touché.
+local function dress(v: View, c: Candidate)
+	local card = v.card
+	local on = LiveFeatures.On(CARDS_V5)
+	if not on and not card.dressed then
+		return
+	end
+	card.dressed = on
+	local values = card.values
+	for gradient, color in card.posed do
+		gradient.Color = color
+	end
+	if card.owned then
+		card.owned.Visible = false
+	end
+	if values then
+		values.row.Visible = false
+	end
+	if not on then
+		return
+	end
+	if c.kind == "Trail" then
+		local style = child("StyleTrail")
+		local back = if style then style:GetAttribute("Back_" .. c.id) else nil
+		local text = if style then style:GetAttribute("Text_" .. c.id) else nil
+		if card.back and typeof(back) == "ColorSequence" then
+			card.back.Color = back
+		end
+		if typeof(text) == "ColorSequence" then
+			for _, gradient in card.texts do
+				gradient.Color = text
+			end
+		end
+	end
+	local before, after = valuesOf(c)
+	local icon = if values and VALUE_ICONS[c.kind] then values.row:GetAttribute(VALUE_ICONS[c.kind]) else nil
+	if values == nil or before == nil or after == nil or type(icon) ~= "string" or type(values.row:GetAttribute("Gap")) ~= "number" then
+		return
+	end
+	local both = (utf8.len(before) or #before) <= VALUE_MAX and (utf8.len(after) or #after) <= VALUE_MAX
+	values.icon.Image = icon
+	values.before.Text, values.after.Text, values.only.Text = before, after, after
+	values.before.Visible, values.arrow.Visible, values.after.Visible = both, both, both
+	values.only.Visible = not both
+	values.row.Visible = true
+	placeValues()
+	task.defer(placeValues) -- TextBounds du nouveau texte
 end
 
 local function show(c: Candidate)
@@ -435,6 +612,7 @@ local function show(c: Candidate)
 	if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
 		(icon :: any).Image = iconOf(c) or v.iconImage
 	end
+	dress(v, c)
 	placePrice()
 	task.defer(placePrice) -- TextBounds du nouveau texte
 	local fill = child("TimerBar.Fill")
@@ -487,6 +665,11 @@ local function bought(newLevel: number?)
 		Motion.Success(buy :: GuiButton, nil)
 		if SpendFx ~= nil then
 			SpendFx.Burst(buy :: GuiButton) -- lot D (F-063) : gerbe d'achat ; rien sans l'interrupteur
+		end
+		local owned = v.card.owned
+		if owned and v.card.dressed then -- L-1014 : « OWNED! » à la place du bouton
+			owned.Visible = true;
+			(buy :: GuiButton).Visible = false
 		end
 	end
 	local mine = token
@@ -582,6 +765,50 @@ local function unbind()
 	current = nil
 end
 
+-- L-1014 : éléments des cartes v5 présents dans l'écran, et leurs dégradés posés.
+local function cardOf(banner: GuiObject): Card
+	local function gradientOf(owner: Instance?): UIGradient?
+		return if owner then owner:FindFirstChildOfClass("UIGradient") else nil
+	end
+	local row = Find.path(banner, "ValueRow")
+	local icon = Find.path(banner, "ValueRow.ValueIcon")
+	local before = Find.path(banner, "ValueRow.ValueBefore")
+	local arrow = Find.path(banner, "ValueRow.Arrow")
+	local after = Find.path(banner, "ValueRow.ValueAfter")
+	local only = Find.path(banner, "ValueRow.ValueOnly")
+	local values: Values? = nil
+	if
+		(row and row:IsA("GuiObject"))
+		and (icon and icon:IsA("ImageLabel"))
+		and (before and before:IsA("TextLabel"))
+		and (arrow and arrow:IsA("GuiObject"))
+		and (after and after:IsA("TextLabel"))
+		and (only and only:IsA("TextLabel"))
+	then
+		values = { row = row, icon = icon, before = before, arrow = arrow, after = after, only = only }
+	end
+	local owned = Find.path(banner, "Owned")
+	local card: Card = {
+		values = values,
+		owned = if owned and owned:IsA("GuiObject") then owned else nil,
+		back = gradientOf(Find.path(banner, "StyleTrail")),
+		texts = {},
+		posed = {},
+		dressed = false,
+	}
+	for _, owner in { banner:FindFirstChild("ItemName") or Find.path(banner, "ItemName"), after, only } do
+		local gradient = gradientOf(owner)
+		if gradient then
+			table.insert(card.texts, gradient)
+			card.posed[gradient] = gradient.Color
+		end
+	end
+	if card.back then
+		card.posed[card.back] = card.back.Color
+	end
+	return card
+end
+
 local function bind(gui: ScreenGui)
 	local v0 = view
 	if v0 and v0.gui == gui then
@@ -609,9 +836,15 @@ local function bind(gui: ScreenGui)
 		rest = banner.Position,
 		iconImage = if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then (icon :: any).Image else "",
 		priceGap = gap,
+		card = cardOf(banner),
 		connections = {},
 	}
 	view = made
+	local values = made.card.values
+	if values then
+		table.insert(made.connections, values.before:GetPropertyChangedSignal("TextBounds"):Connect(placeValues))
+		table.insert(made.connections, banner:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeValues))
+	end
 	local buy = (banner:FindFirstChild("BuyButton") or Find.path(banner, "BuyButton"))
 	if buy and buy:IsA("GuiButton") then
 		table.insert(made.connections, Motion.Activated(buy :: GuiButton):Connect(onBuy))

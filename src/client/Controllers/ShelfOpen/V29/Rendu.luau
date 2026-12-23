@@ -362,11 +362,13 @@ end
   local function paintPick(luck,scale,pulse,t)
    local axis=V(sin(if reduced then 0 else .24),.19,cos(if reduced then 0 else .24)).Unit
    local center,pos,lift=place(t,scale,true)
+   -- Caisse de plus de 3,6 studs une fois grossie : la caméra recule d'autant (L-1009).
+   local recul=math.max(1,q.crate.sz.Y*scale/3.6)
    local delta=pos-origin
-   local target=pos-delta*math.min(.6,1.1/math.max(.001,delta.Magnitude))+V(0,1.22+.47*lift,0)
+   local target=pos-delta*math.min(.6,1.1/math.max(.001,delta.Magnitude))+V(0,1.22*recul+.47*lift,0)
    cam.CameraType=Enum.CameraType.Scriptable
    cam.FieldOfView=44
-   cam.CFrame=CFrame.lookAt(target+world(axis)*7.1,target)
+   cam.CFrame=CFrame.lookAt(target+world(axis)*7.1*recul,target)
    if m.Parent~=root then m.Parent=root end
    put(total,"×"..view.short(luck).." LUCK",.134,.075*(1+.12*pulse),"FFF2C2")
    return center
@@ -446,6 +448,10 @@ end
   local headroom=ease((t-.20)/.37)*(1-ease((t-start)/.26))
   distance+=headroom*(.32+4.4*(q.pickScale-1))
   target+=V(0,headroom*.56,0)
+  -- Raccord avec le crochetage : même recul au départ, rendu à la caméra du film juste après le flash (L-1009).
+  local recul=1+(math.max(1,box.sz.Y*q.pickScale/3.6)-1)*(1-ease((t-start)/.26))
+  distance*=recul
+  target+=V(0,(target.Y-origin.Y)*(recul-1),0)
   local width=win.sz.X*k
   local span=math.max(width,h*1.6,win.sz.Z*k*.86)
   local centre=origin+V(0,h*(.54+.045*exp(-math.max(age,0)*5)),0)
