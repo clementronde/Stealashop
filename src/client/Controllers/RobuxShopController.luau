@@ -181,10 +181,17 @@
 --   Onglets (Root.Tabs, cachés par Clément, L-243 c) : leur code reste, il ne touche jamais leur visibilité.
 --
 -- 23/12 (L-981) :
---   - ShieldSection (écran v38 ; RobuxShopController.Shield) : les durées du bouclier de base en vente (BaseShieldShop et produits
+--   - ShieldSection (écran v38 ; RobuxShopController.Models) : les durées du bouclier de base en vente (BaseShieldShop et produits
 --     créés) y vont, chacune dans une copie de son Template_<Clé> ; section cachée sans offre. Écran sans elle : BoostsSection ;
 --   - cartes à paliers (Features.RobuxPriceCenter, RobuxShopController.PriceFit) : icône Robux et prix centrés ensemble dans leur
 --     bouton, qui ne bouge pas.
+-- 23/12 (L-1008) : écran v38 de Clément, un modèle par offre (RobuxShopController.Models). Reconnu à ce que porte UI_RobuxShop_v2
+-- (Models.screen) : un écran d'avant garde tout ce qui précède. Modèle d'une carte, dans l'ordre :
+--   1. Template_<Clé> dans la Grid de sa section : image et textes de Clément, seul le montant des packs est écrit ;
+--   2. palier ×4 à ×64 de Cash ou de Speed : la carte ×2 de son échelle (Template_DoubleCash, Template_DoubleSpeed) ;
+--   3. Template : nom et effet de la Config, image = l'icône de l'offre (Config/Monetization), aucune si elle manque.
+-- DealsSection porte les deux échelles permanentes (×N Cash, ×N Speed), une carte chacune, au palier suivant. Les cartes d'exemple
+-- Preview_* sont retirées ; une section sans offre est cachée.
 
 local CollectionService = game:GetService("CollectionService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -356,6 +363,9 @@ type Card = {
 	-- centrer) ; texte pour lequel ils sont placés (nil : comme Clément).
 	priceParts: any?,
 	priceFor: string?,
+	-- L-1008 (écran v38) : modèle copié : « own » (celui de l'offre), « family » (la carte ×2 de son échelle), « common »
+	-- (Template) ; nil sur un écran d'avant.
+	model: string?,
 }
 
 -- Hauteurs d'une section de la v2, en largeurs de la section, lues au branchement (fitGrid).
@@ -383,6 +393,7 @@ type Section = {
 	fit: GridFit?,
 	extras: { ExtraGrid }?, -- L-900 point 1 : nil coupé ou sans grille en plus (comme avant)
 	routes: { [string]: GuiObject }?, -- L-890 (écran v26) : modèle de carte propre à une offre (clé), nil hors écran v26
+	kinds: { [string]: string }?, -- L-1008 (écran v38) : Card.model de chaque offre de routes ; nil sur un écran d'avant
 }
 
 -- List.Content de la v2 : hauteur gardée en rapport largeur / hauteur (fitContent).
@@ -411,6 +422,7 @@ type Shop = {
 	-- L-929 / L-935 (Features.RobuxShopFixes1612) : carte VIP du haut de GamepassesSection (écran v26), nil sans elle ou sans VIP
 	-- en vente.
 	vipCard: Card?,
+	perOffer: boolean, -- L-1008 : écran v38, un modèle par offre (RobuxShopController.Models.screen)
 	state: string?, -- pack de départ et caisse montrés à la dernière construction
 }
 
@@ -441,7 +453,8 @@ local SECTIONS: { { Tab: Tab, Name: string } } = {
 	{ Tab = "Boosts", Name = "BoostsSection" },
 	{ Tab = "Cash", Name = "CashSection" },
 	{ Tab = "Speed", Name = "SpeedSection" },
-	{ Tab = "Shield", Name = "ShieldSection" }, -- L-981 : écran v38 ; absente : rien (RobuxShopController.Shield)
+	{ Tab = "Shield", Name = "ShieldSection" }, -- L-981 : écran v38 ; absente : rien (RobuxShopController.Models)
+	{ Tab = "Deals", Name = "DealsSection" }, -- L-1008 : de même
 }
 local SPEED_SECTION = "SpeedSection"
 local CASH_SECTION = "CashSection"
@@ -1119,45 +1132,94 @@ local function ladderTop(offer: Offer): boolean
 	return offer.pass ~= nil and tierCardsOn() and (Monetization.IsTrainingTier(offer.key) or Monetization.IsCashTier(offer.key))
 end
 
--- L-981 : section d'une durée du bouclier de base. Écran avec ShieldSection : elle, si le modèle de cette durée y est ; sinon
--- aucune (Duration n'est jamais réécrite : une autre carte vendrait la mauvaise durée). Écran sans ShieldSection : BoostsSection.
-RobuxShopController.Shield = { TAB = "Shield" :: Tab, TEMPLATE = "Template_%s" }
+-- L-1008, L-981 : modèles de carte de l'écran v38 (voir l'en-tête). Règle : l'offre affichée est l'offre vendue ; une offre sans
+-- image juste n'emprunte jamais celle d'une autre.
+RobuxShopController.Models = {
+	TEMPLATE = "Template_%s",
+	SHIELD = "Shield" :: Tab,
+	DEALS = "Deals" :: Tab,
+	V26 = "Template_Cash", -- modèle propre à la boutique v26 : l'écran n'est pas la v38
+	LADDER = { Cash = "DoubleCash", Speed = "DoubleSpeed" } :: { [string]: string }, -- carte ×2 de chaque échelle
+}
 
-function RobuxShopController.Shield.tab(offer: any): Tab?
+-- Échelle de gamepasses de l'offre (« Cash », « Speed »), nil pour toute autre offre.
+function RobuxShopController.Models.ladder(offer: any): string?
+	if offer.pass == nil then
+		return nil
+	end
+	return if Monetization.IsCashTier(offer.key) then "Cash" elseif Monetization.IsTrainingTier(offer.key) then "Speed" else nil
+end
+
+-- L'écran a-t-il un modèle par offre (Template_<Clé>) ? Template_OpenNow existe aussi sur la v26, à côté de Template_Cash.
+function RobuxShopController.Models.screen(gui: Instance): boolean
+	if gui:FindFirstChild(RobuxShopController.Models.V26, true) ~= nil then
+		return false
+	end
+	for _, offer in offers do
+		if gui:FindFirstChild(string.format(RobuxShopController.Models.TEMPLATE, offer.key), true) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- Modèles d'une Grid par offre, et leur genre (Card.model).
+function RobuxShopController.Models.routes(tab: Tab, grid: Instance): ({ [string]: GuiObject }, { [string]: string })
+	local found: { [string]: GuiObject } = {}
+	local kinds: { [string]: string } = {}
+	for _, offer in offers do
+		local model = grid:FindFirstChild(string.format(RobuxShopController.Models.TEMPLATE, offer.key))
+		local kind = "own"
+		local ladder = if tab == RobuxShopController.Models.DEALS then RobuxShopController.Models.ladder(offer) else nil
+		if model == nil and ladder then
+			model = grid:FindFirstChild(string.format(RobuxShopController.Models.TEMPLATE, RobuxShopController.Models.LADDER[ladder]))
+			kind = "family"
+		end
+		if model and model:IsA("GuiObject") then
+			found[offer.key] = model
+			kinds[offer.key] = kind
+		end
+	end
+	return found, kinds
+end
+
+-- Section d'une offre, nil : pas montrée. Bouclier de base : ShieldSection si l'écran l'a, et seulement avec le modèle de sa durée
+-- (Duration n'est jamais réécrite : une autre carte vendrait la mauvaise) ; sans ShieldSection, BoostsSection. Échelles de Cash et
+-- de Speed : DealsSection si elle a leur carte. Écran v38, offre sans modèle : il faut un Template avec Icon, pour y mettre la sienne.
+function RobuxShopController.Models.tab(offer: any): Tab?
 	local current = shop
-	if current == nil or offer.product == nil or offer.product.ShieldSeconds == nil then
+	if current == nil then
 		return offer.tab
 	end
+	local shield = offer.product ~= nil and offer.product.ShieldSeconds ~= nil
+	local special = if shield then RobuxShopController.Models.SHIELD elseif RobuxShopController.Models.ladder(offer) then RobuxShopController.Models.DEALS else nil
+	local home: Section? = nil
 	for _, section in current.sections do
-		if section.tab == RobuxShopController.Shield.TAB then
+		if section.tab == special then
 			if section.routes and section.routes[offer.key] then
-				return RobuxShopController.Shield.TAB
+				return special
+			elseif shield then
+				reportOnce(`model:{offer.key}`, `[RobuxShop] {string.format(RobuxShopController.Models.TEMPLATE, offer.key)} introuvable dans ShieldSection.Grid : {offer.key} n'est pas montré`)
+				return nil
 			end
-			reportOnce(`shield:{offer.key}`, `[RobuxShop] {string.format(RobuxShopController.Shield.TEMPLATE, offer.key)} introuvable dans ShieldSection.Grid : {offer.key} n'est pas montré`)
+		elseif section.tab == offer.tab then
+			home = section
+		end
+	end
+	if current.perOffer and home and not (home.routes and home.routes[offer.key]) and L950.template(offer.tab, offer) == nil then
+		local icon = if home.template then Find.path(home.template, "Icon") else nil
+		if icon == nil or not (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
+			reportOnce(`model:{offer.key}`, `[RobuxShop] {offer.key} : ni {string.format(RobuxShopController.Models.TEMPLATE, offer.key)} ni Template avec Icon dans {home.frame.Name}.Grid : pas montré`)
 			return nil
 		end
 	end
 	return offer.tab
 end
 
--- Modèles Template_<Clé> de ShieldSection.Grid, par offre.
-function RobuxShopController.Shield.routes(grid: Instance): { [string]: GuiObject }
-	local found: { [string]: GuiObject } = {}
-	for _, offer in offers do
-		if offer.product and (offer.product :: any).ShieldSeconds ~= nil then
-			local model = grid:FindFirstChild(string.format(RobuxShopController.Shield.TEMPLATE, offer.key))
-			if model and model:IsA("GuiObject") then
-				found[offer.key] = model
-			end
-		end
-	end
-	return found
-end
-
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if RobuxShopController.Shield.tab(offer) == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not Monetization.OfferHidden(offer.key) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
+		if RobuxShopController.Models.tab(offer) == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not Monetization.OfferHidden(offer.key) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
 			table.insert(list, offer)
 		end
 	end
@@ -1557,11 +1619,14 @@ function TIER_V86.refresh(card: Card)
 	local frame = card.frame
 	-- L-950 : une copie d'un modèle de Clément hors de l'écran (card.foreign) reçoit toujours ses vrais textes, jamais ceux
 	-- d'exemple (« DOUBLE », « 1x → 2x ») ; les autres cartes : comme avant (RobuxTierCards et RobuxTierCardsV86).
-	if not card.cloned or not (card.foreign == true or (tierCardsOn() and LiveFeatures.On("RobuxTierCardsV86"))) then
+	-- L-1008 : de même une carte de l'écran v38 : le « ×2 » de son modèle devient le palier vendu.
+	if not card.cloned or not (card.foreign == true or card.model ~= nil or (tierCardsOn() and LiveFeatures.On("RobuxTierCardsV86"))) then
 		return
 	end
 	local ladder, from, gain, max = TIER_V86.ladder(card.offer)
-	if ladder == nil then
+	if ladder == nil and card.model ~= nil then
+		return -- textes : RobuxShopController.Models.texts
+	elseif ladder == nil then
 		TIER_V86.plain(card)
 		return
 	end
@@ -1580,8 +1645,8 @@ function TIER_V86.refresh(card: Card)
 	local function times(value: number): string
 		return `{math.floor(value)}x`
 	end
-	setText(frame, "TitleMult", if gain == 2 and not max then TIER_V86.DOUBLE else `×{math.floor(gain)}`)
-	setText(frame, "Title", TIER_V86.TITLE[ladder])
+	setText(frame, "TitleMult", if gain == 2 and not max and card.model == nil then TIER_V86.DOUBLE else `×{math.floor(gain)}`)
+	setText(frame, "Title", if card.model ~= nil then ladder else TIER_V86.TITLE[ladder]) -- v38 : « ×2 CASH », sans « ! »
 	setText(frame, "Gain", times(gain))
 	setText(frame, "GainFrom", times(from))
 	-- Dernier palier possédé : « MAX », bouton voilé et sans achat. Server Luck au plus haut en cours : pas de « 8x → 8x ».
@@ -1689,7 +1754,7 @@ end
 
 function RobuxShopController.PriceFit.refresh(card: any)
 	local fit: any = RobuxShopController.PriceFit
-	if TIER_V86.ladder(card.offer) == nil then
+	if TIER_V86.ladder(card.offer) == nil and card.model ~= "common" then -- L-1008 : Template porte le prix d'une autre offre
 		return
 	end
 	local parts = fit.parts(card)
@@ -1748,6 +1813,26 @@ function RobuxShopController.PriceFit.refresh(card: any)
 	end
 end
 
+-- Textes d'une carte de l'écran v38, à la place de ItemName et Effect de la Config. Modèle de l'offre : ceux de Clément, sauf le
+-- montant d'un pack (« +$432K », celui que le serveur verse). Template : nom et effet de l'offre ; ce qui ne vaut que pour l'offre
+-- de Clément (Title, BestValue) est caché. Palier d'une échelle avec TitleMult : TIER_V86.refresh.
+function RobuxShopController.Models.texts(card: any)
+	local frame, offer = card.frame, card.offer
+	local product = offer.product
+	local common = card.model == "common"
+	if common then
+		setText(frame, "ItemName", (string.gsub(offer.displayName, " of %a+$", ""))) -- « 30 Minutes of Cash » : « 30 MINUTES », comme ses voisines
+		setVisible(guiObject(frame, "Title"), false)
+		setVisible(guiObject(frame, "BestValue"), false)
+	end
+	if product and (product.Minutes or product.SpeedMinutes) then
+		local amount = packAmount(product)
+		setText(frame, "Effect", if amount then `+{amount}` else offer.effect)
+	elseif common then
+		setText(frame, "Effect", effectOf(offer))
+	end
+end
+
 local function refreshCard(card: Card)
 	local offer = card.offer
 	local id, isPass, configPrice = purchaseOf(offer)
@@ -1777,10 +1862,12 @@ local function refreshCard(card: Card)
 			end
 		end
 	end
-	if offer.displayName ~= "" then
+	if card.model ~= nil then
+		RobuxShopController.Models.texts(card)
+	elseif offer.displayName ~= "" then
 		setText(card.frame, "ItemName", offer.displayName)
 	end
-	if card.cloned then
+	if card.cloned and card.model == nil then
 		-- Vague 73 (a253, L-243 b) : Effect de nouveau visible dans les cartes de la v2 (cartes clonées seulement :
 		-- Featured et les boutons de la caisse gardent leurs textes).
 		setText(card.frame, "Effect", effectOf(offer))
@@ -2189,19 +2276,25 @@ end
 -- Carte clonée depuis `template`, posée dans le parent du Template.
 -- L-950 : `parent` = grille qui reçoit la copie d'un modèle hors de l'écran (carte « foreign » : image, couleurs et
 -- composition du modèle gardées, GiftButton caché) ; nil : le parent du modèle, comme avant.
-local function cloneCard(current: Shop, template: GuiObject, offer: Offer, parent: Instance?): Card
+-- L-1008 : `model` = Card.model (écran v38) ; nil : écran d'avant, ou `parent`.
+local function cloneCard(current: Shop, template: GuiObject, offer: Offer, parent: Instance?, model: string?): Card
 	local frame = template:Clone()
 	local foreign = parent ~= nil
 	frame.Name = CARD_PREFIX .. offer.key
 	frame.LayoutOrder = offer.order
 	frame.Visible = true
-	if not foreign then
+	if not foreign and (model == nil or model == "common") then
 		paintCard(frame, offer.color)
 	end
 	local image = if foreign then nil else decalTexture(offer.icon) or current.icons[offer.icon]
 	local icon = Find.path(frame, "Icon")
 	if foreign then
 		-- le visuel du modèle de Clément reste (Icon, ImageStack, filigrane)
+	elseif model == "own" or model == "family" then
+		-- L-1008 : de même, l'image du modèle de l'offre (ou de son échelle)
+	elseif model ~= nil and image == nil then
+		setVisible(guiObject(frame, "Icon"), false) -- L-1008 : jamais l'image d'une autre offre
+		reportOnce(`icon:{offer.icon}`, `[RobuxShop] {offer.key} : aucun Decal {offer.icon} dans ReplicatedStorage/Assets : carte sans image`)
 	elseif image and icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
 		(icon :: any).Image = image
 	elseif image == nil then
@@ -2225,7 +2318,7 @@ local function cloneCard(current: Shop, template: GuiObject, offer: Offer, paren
 			end
 		end
 	end
-	local card: Card = { offer = offer, frame = frame, buy = guiObject(frame, "BuyButton"), owned = guiObject(frame, "Owned"), soonUntil = nil, cloned = true, foreign = if foreign then true else nil }
+	local card: Card = { offer = offer, frame = frame, buy = guiObject(frame, "BuyButton"), owned = guiObject(frame, "Owned"), soonUntil = nil, cloned = true, foreign = if foreign then true else nil, model = model }
 	onClick(card.buy, function()
 		buy(card)
 	end)
@@ -2455,7 +2548,7 @@ local function buildV2(current: Shop)
 		local list = offersOf(section.tab)
 		local template = section.template
 		local extras = section.extras
-		if template then
+		if template or section.kinds then
 			local gridIcons: { { [string]: boolean } } = {}
 			if extras then
 				for _, extra in extras do
@@ -2464,7 +2557,7 @@ local function buildV2(current: Shop)
 			end
 			for _, offer in list do
 				-- L-900 point 1 : la grille dont une carte d'exemple porte l'icône de l'offre, sinon Grid (comme avant).
-				local target = template
+				local target: GuiObject? = template
 				local routed = if section.routes then section.routes[offer.key] else nil
 				if routed then
 					target = routed -- L-890 : écran v26, le modèle de l'offre
@@ -2477,15 +2570,17 @@ local function buildV2(current: Shop)
 				end
 				-- L-950 : écran v26, modèle de Clément hors de l'écran (×2 Luck, Server Luck / Cash / Speed) copié dans la Grid
 				-- de la section ; absent ou interrupteur coupé : le modèle choisi ci-dessus.
-				local outside = if section.routes and section.grid then L950.template(section.tab, offer) else nil
+				-- L-1008 : écran v38, le modèle de l'offre d'abord.
+				local kind = if section.kinds then section.kinds[offer.key] or "common" else nil
+				local outside = if kind ~= "own" and kind ~= "family" and section.routes and section.grid then L950.template(section.tab, offer) else nil
 				if outside then
 					cloneCard(current, outside, offer, section.grid)
-				else
-					cloneCard(current, target, offer)
+				elseif target then
+					cloneCard(current, target, offer, nil, kind)
 				end
 			end
 		end
-		setVisible(section.frame, #list > 0 and template ~= nil)
+		setVisible(section.frame, #list > 0 and (template ~= nil or section.kinds ~= nil))
 		if section.fit and extras == nil then -- L-900 point 1 : avec GridLarge ou GridWide, les hauteurs de Clément restent
 			fitGrid(section.fit, #list)
 		end
@@ -2887,6 +2982,7 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 		reportOnce("v2list", `[RobuxShop] {SCREEN}.List introuvable ou pas un ScrollingFrame : pas de défilement`)
 	end
 	local v26 = uiMatch ~= nil and uiMatch.On() and gui:FindFirstChild("Template_Cash", true) ~= nil
+	current.perOffer = not v26 and RobuxShopController.Models.screen(gui) -- L-1008
 	for _, entry in SECTIONS do
 		local frame = guiObject(gui, entry.Name)
 		if frame == nil and entry.Name == SPEED_SECTION then
@@ -2901,8 +2997,8 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 			end
 			frame = if copied then made else nil
 		end
-		if frame == nil and entry.Tab == RobuxShopController.Shield.TAB then
-			continue -- L-981 : écran d'avant la v38 : les durées du bouclier restent dans BoostsSection
+		if frame == nil and (entry.Tab == RobuxShopController.Models.SHIELD or entry.Tab == RobuxShopController.Models.DEALS) then
+			continue -- L-981, L-1008 : écran d'avant la v38 : ces offres restent dans BoostsSection et GamepassesSection
 		end
 		if frame == nil then
 			reportOnce(`v2:{entry.Name}`, `[RobuxShop] {SCREEN}.{entry.Name} introuvable : ses offres ne sont pas montrées`)
@@ -2949,11 +3045,12 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 				end
 				routes = found
 			end
-			if grid and entry.Tab == RobuxShopController.Shield.TAB then
-				routes = RobuxShopController.Shield.routes(grid) -- L-981 : un modèle par durée
+			local kinds: { [string]: string }? = nil
+			if grid and (current.perOffer or entry.Tab == RobuxShopController.Models.SHIELD) then
+				routes, kinds = RobuxShopController.Models.routes(entry.Tab, grid) -- L-981, L-1008 : un modèle par offre
 			end
 			local fit = readGridFit(frame, grid)
-			table.insert(current.sections, { tab = entry.Tab, frame = frame, grid = grid, template = template, fit = fit, extras = extras, routes = routes })
+			table.insert(current.sections, { tab = entry.Tab, frame = frame, grid = grid, template = template, fit = fit, extras = extras, routes = routes, kinds = kinds })
 		end
 	end
 	local featured = guiObject(gui, "Featured")
@@ -3052,6 +3149,7 @@ local function bind(gui: ScreenGui)
 		crateCards = {},
 		crateCells = false,
 		vipCard = nil,
+		perOffer = false,
 		state = nil,
 	}
 	shop = current

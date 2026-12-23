@@ -33,7 +33,7 @@ end
 
 local MUTANTS = {
 	{ SHOP, "if section.routes and section.routes[offer.key] then", "if true then" }, -- durée sans modèle : vendue sur une autre carte
-	{ SHOP, "string.format(RobuxShopController.Shield.TEMPLATE, offer.key))\n", "\"Template_BaseShield1h\")\n" }, -- toutes « 1 HOUR »
+	{ SHOP, "local model = grid:FindFirstChild(string.format(RobuxShopController.Models.TEMPLATE, offer.key))\n", "local model = grid:FindFirstChild(\"Template_BaseShield1h\")\n" }, -- toutes « 1 HOUR »
 	{ M, "if product.ShieldSeconds ~= nil and product.Id == 0 then", "if false then" }, -- produit pas créé montré
 	{ SHOP, "local left = (1 - total * k) / 2", "local left = icon.position.X.Scale" }, -- icône pas recentrée
 	{ SHOP, "local k = math.min(1, (1 - 2 * fit.MARGIN) / total)", "local k = 1" }, -- jamais réduit
@@ -43,7 +43,7 @@ local MUTANTS = {
 	{ SHOP, "parts.waiting = false\n\t\t\t\tfit.refresh(card)\n", "\n" }, -- carte pas encore mise en page : jamais placée
 	{ SHOP, "string.match(text, \"^%d+$\") ~= nil and icon.object.Visible", "true" }, -- « MAX » et « Buy » déplacés
 	{ SHOP, "\tcurrent.state = v2State()\n\tfitContent(current)", "\tcurrent.state = v2State()" }, -- section hors du défilement
-	{ SHOP, "if RobuxShopController.Shield.tab(offer) == current and", "if (offer.tab == current or RobuxShopController.Shield.tab(offer) == current) and" }, -- aussi dans Boosts
+	{ SHOP, "if RobuxShopController.Models.tab(offer) == current and", "if (offer.tab == current or RobuxShopController.Models.tab(offer) == current) and" }, -- aussi dans Boosts
 }
 if SS_MUTANT > 0 then
 	replace(table.unpack(MUTANTS[SS_MUTANT]))

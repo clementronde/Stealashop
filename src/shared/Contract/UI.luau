@@ -1490,6 +1490,12 @@ do
 		table.insert(elements, { Path = `ShieldSection.Grid.Template_{key}`, Class = "GuiObject", Optional = true, Template = true, Note = "avec ShieldSection, cette durée n'est pas montrée (L-981)" })
 		table.insert(elements, { Path = `ShieldSection.Grid.Template_{key}.BuyButton`, Class = BUTTON, Optional = true, Note = "avec sa carte, cette durée ne s'achète pas (L-981)" })
 	end
+	-- L-1008 (écran v38) : les deux échelles permanentes, une carte chacune au palier suivant. Les autres sections de la v38 ont aussi
+	-- un Template_<Clé> par offre (facultatif : sans lui, Template avec l'icône et les textes de la Config).
+	table.insert(elements, { Path = "DealsSection", Class = "GuiObject", Optional = true, Note = "les cartes ×N Cash et ×N Speed vont dans GamepassesSection (L-1008)" })
+	for _, key in { "DoubleCash", "DoubleSpeed" } do
+		table.insert(elements, { Path = `DealsSection.Grid.Template_{key}`, Class = "GuiObject", Optional = true, Template = true, Note = "avec DealsSection, cette échelle va dans GamepassesSection (L-1008)" })
+	end
 	table.insert(elements, { Path = "Featured", Class = "GuiObject", Optional = true, Note = "pas de pack de départ dans la v2" })
 	table.insert(elements, { Path = "Featured.BuyButton", Class = BUTTON, Optional = true, Note = "le pack de départ ne s'achète pas" })
 	table.insert(elements, { Path = "Featured.Timer", Optional = true, Note = "le temps restant du pack de départ n'est pas écrit" })
