@@ -72,7 +72,9 @@ advance(2)
 
 section(`1 profil et montant (passe {PASS})`)
 check(Display.GetIncome(ann) == INCOME, `revenu d'Ann ({Display.GetIncome(ann)})`)
-check(#BAT_HIT == (if ON then 3 else 2), `écouteurs de coups ({#BAT_HIT})`) -- série, défenses de la semaine, prime
+-- Quêtes élargies fusionnées (Features.QuestsPlus) : QuestService écoute aussi les coups, avant BountyService (Priority), allumé ou non.
+local QUESTS = if string.find(SOURCES["server/Services/QuestService.luau"] or "", 'ask("BatService", "OnHit"', 1, true) then 1 else 0
+check(#BAT_HIT == (if ON then 3 else 2) + QUESTS, `écouteurs de coups ({#BAT_HIT})`) -- série, défenses de la semaine, prime, quêtes
 check(DS.Get(ann).BountyDay == nil and DS.Get(bob).BountyDay == nil, "ancien profil chargé : pas de champ")
 stow(bob, 5)
 check(bob:GetAttribute("StealStreak") == 5 and DS.Get(bob).BountyDay == nil, "5 vols : rien d'écrit avant un versement")
@@ -166,7 +168,7 @@ moveTo(ann, STREET)
 moveTo(cid, STREET)
 moveTo(bob, STREET)
 local before = DS.Get(ann).Cash + DS.Get(cid).Cash
-local listener = BAT_HIT[2] -- celui de BountyService, juste avant celui de la série, qui n'est donc pas encore tombée
+local listener = BAT_HIT[2 + QUESTS] -- celui de BountyService, juste avant celui de la série, qui n'est donc pas encore tombée
 listener(ann, bob, "Box")
 listener(cid, bob, "Box")
 flush()
