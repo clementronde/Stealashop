@@ -519,7 +519,18 @@ check(chanceKey ~= nil, "C0 une offre à chances existe")
 closing("C", function() Chances.Open(chanceKey, { zone = function() return 1 end, displayOrder = 5 }) end, Chances.Close, Chances.IsOpen, anyGui("UI_ChanceDetails"))
 local Gift = requireModule(controller("GiftController"), "client")
 Gift.Offer = function() return { Key = "CE", DisplayName = "Gift", Passes = {} } end -- aucun cadeau en vente : une offre quelconque
-closing("G", function() Gift.Open("CE", 5) end, Gift.Close, Gift.IsOpen, anyGui("UI_GiftPicker"))
+-- 23/12 (Cantin) : plus de version grise du code : l'écran de Clément, aux noms du contrat (Contract/UI, UI_GiftPicker), est dans la place.
+do
+	local root = new("Frame", { Name = "Root" }, screen("UI_GiftPicker"))
+	new("TextLabel", { Name = "Title" }, root)
+	new("TextButton", { Name = "CloseButton" }, root)
+	new("TextLabel", { Name = "Empty", Visible = false }, root)
+	local template = new("TextButton", { Name = "Template", Visible = false }, new("ScrollingFrame", { Name = "List" }, root))
+	new("ImageLabel", { Name = "Avatar" }, template)
+	new("TextLabel", { Name = "PlayerName" }, template)
+	new("TextLabel", { Name = "Owned", Visible = false }, template)
+end
+closing("G", function() Gift.Open("CE") end, Gift.Close, Gift.IsOpen, anyGui("UI_GiftPicker"))
 
 -- Annonce admin : ligne de chat (Features.AdminPanelV5), puis bandeau (la même source, chemin du chat fermé).
 local ANNOUNCE = "client/Controllers/AdminAnnouncementController"

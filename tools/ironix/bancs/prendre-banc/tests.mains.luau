@@ -328,6 +328,9 @@ for _, path in all do
 	end
 	paths[node] = path
 end
+-- 23/12 (L-1028) : attribut posé par le serveur avant l'arrivée des clients (Config/NewZoneItems ; vide = rien ne manque).
+local newZones = RS.Shared.Config:FindFirstChild("NewZoneItems")
+if newZones then newZones:SetAttribute("Missing", "") end
 paths[client.Controllers:Add(inst("ModuleScript", "AnimationController"))] = "anim"
 cache.anim = { anim }
 local neutral = newproxy(true)
