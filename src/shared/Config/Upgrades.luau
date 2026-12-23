@@ -204,9 +204,9 @@ local TreadmillNewVariants: { [number]: string } = {
 local function TreadmillVariantFor(shown: number, newModels: boolean, delivered: (variant: string) -> boolean): string
 	local every, last = math.max(1, TreadmillTierEvery), #TreadmillVariants
 	local tier = math.clamp(shown // every + 1, 1, last)
+	local levels: { [number]: string } = TreadmillLevelVariants or {}
 	for level = shown, (tier - 1) * every, -1 do
-		local own = (if TreadmillLevelVariants then TreadmillLevelVariants[level] else nil)
-			or (if newModels then TreadmillNewVariants[level] else nil)
+		local own = levels[level] or (if newModels then TreadmillNewVariants[level] else nil)
 		if own ~= nil and delivered(own) then
 			return own
 		end

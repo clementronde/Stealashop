@@ -49,7 +49,7 @@ local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
 -- Chargé s'il est là (bancs à liste de modules fixe) ; absent : coupé, comme avant.
 local liveModule = ReplicatedStorage.Shared:FindFirstChild("LiveFeatures")
-local LiveFeatures: any = if liveModule then require(liveModule :: any) else nil
+local LiveFeatures: any = if liveModule then (require :: any)(liveModule) else nil
 
 -- Contrat (2.1, 10.3 et 10.4) et attribut de ShopService.
 local TREADMILL_TAG = "Treadmill"
