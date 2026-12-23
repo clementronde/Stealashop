@@ -101,7 +101,7 @@ end
 -- Base au niveau affiché 1, Silver aux niveaux 2 et 3… Void au niveau 20. `level` reste le niveau enregistré.
 -- Cantin 22/12 : à partir du niveau affiché 26, un modèle par niveau (Upgrades.TreadmillLevelVariants, nil zone 7 éteinte) ;
 -- un modèle pas encore livré laisse le précédent, à la fin le dernier palier.
--- L-1016 : dix modèles de plus aux niveaux 3 à 25 (Features.TreadmillNewModels). La règle : Upgrades.TreadmillVariantFor.
+-- L-1016 : treize modèles de plus aux niveaux 3 à 25 (Features.TreadmillNewModels). La règle : Upgrades.TreadmillVariantFor.
 local templateOf: (variant: string) -> Model?
 local function delivered(variant: string): boolean
 	return templateOf(variant) ~= nil

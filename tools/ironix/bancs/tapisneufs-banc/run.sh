@@ -23,20 +23,20 @@ if ! grep -q "TreadmillNewModels" "$SRC/$FEATURES"; then
 fi
 bloc() { printf 'SOURCES["%s"] = [==========[\n' "$1"; cat; printf '\n]==========]\n'; }
 (cd "$SRC" && ls shared/Config/*.luau shared/PerfLite.luau shared/TreadmillRhythm.luau server/Services/MachineVariantService.luau client/Controllers/TreadmillFxController.luau) > "$T/liste"
+# Sources préparées une fois (une centaine de fichiers) ; le fichier muté et Features passent après, à la place des premiers.
+while read -r f; do tr -d '\r' < "$SRC/$f" | bloc "$f"; done < "$T/liste" > "$T/sources"
 # run_pass <passe> [fichier muté] [expression sed -E]
 run_pass() {
-	local mode="$1" out="$T/pass.luau" f
+	local mode="$1" out="$T/pass.luau"
 	{
 		printf -- '--!nocheck\nMODE = "%s"\nVERBOSE = %s\nSOURCES = {}\n' "$mode" "$([ "${VERBOSE:-}" = 1 ] && echo true || echo false)"
-		while read -r f; do
-			tr -d '\r' < "$SRC/$f" | if [ "$f" = "${2:-}" ]; then sed -E "$3"; else cat; fi | if [ "$f" = "$FEATURES" ]; then
-				case "$mode" in
-					on) sed -E 's/^(	Zone(7|8|9|10|11|12)) = false,/\1 = true,/' ;;
-					off) sed -E 's/^(	TreadmillNewModels(Dev)?) = true,/\1 = false,/; s/^(	Zone(7|8|9|10|11|12)) = false,/\1 = true,/' ;;
-					*) cat ;;
-				esac
-			else cat; fi | bloc "$f"
-		done < "$T/liste"
+		cat "$T/sources"
+		[ -n "${2:-}" ] && tr -d '\r' < "$SRC/$2" | sed -E "$3" | bloc "$2"
+		tr -d '\r' < "$SRC/$FEATURES" | case "$mode" in
+			on) sed -E 's/^(	Zone(7|8|9|10|11|12)) = false,/\1 = true,/' ;;
+			off) sed -E 's/^(	TreadmillNewModels(Dev)?) = true,/\1 = false,/; s/^(	Zone(7|8|9|10|11|12)) = false,/\1 = true,/' ;;
+			*) cat ;;
+		esac | bloc "$FEATURES"
 		tr -d '\r' < "$NOTE" | sed -n '/^local function motion/,/^end$/p' | bloc note
 		tr -d '\r' < "$H/../fidelitemonde-banc/monde.luau"
 		tr -d '\r' < "$H/tests.luau"
@@ -68,7 +68,8 @@ mutant() {
 	fi
 }
 U=shared/Config/Upgrades.luau; F=client/Controllers/TreadmillFxController.luau; M=server/Services/MachineVariantService.luau
-mutant "un tapis au mauvais niveau" $U 's/^	\[5\] = "Bowling"/	[6] = "Bowling"/'
+mutant "un tapis au mauvais niveau" $U 's/^	\[5\] = "Ring"/	[6] = "Ring"/'
+mutant "tapis de zone d'avant (Knights)" $U 's/"Castle", "Turtle"/"Knights", "Turtle"/'
 mutant "modèle absent posé quand même" $U 's/own ~= nil and delivered\(own\)/own ~= nil/'
 mutant "règle lue sur le niveau enregistré" $M 's/Formulas\.TreadmillShownLevel\(level\), newModels/level, newModels/'
 mutant "va-et-vient d'un seul côté oublié" $F 's/if a\.RunOneWay then/if false then/'

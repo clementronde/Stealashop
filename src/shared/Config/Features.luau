@@ -5484,7 +5484,7 @@ local Features = {
 	-- false = comme avant, exactement.
 	WeaponHitFx = true,
 	WeaponHitFxDev = true,
-	-- Tapis de Clément du 23/12 (L-1016, notes/2026-12-23_valide_matin/effets_tapis.md) : dix modèles dans les niveaux qui
+	-- Tapis de Clément du 23/12 (L-1016, notes/2026-12-23_valide_matin/effets_tapis.md) : treize modèles dans les niveaux qui
 	-- gardaient le tapis d'avant (Config/Upgrades.TreadmillNewVariants ; MachineVariantService, image de UnlockBannerController)
 	-- et leurs effets de course lus sur le modèle, Japan compris (TreadmillFxController). Visuel seulement : ni prix, ni Speed.
 	-- Modèle pas livré : le tapis d'avant. Lu à chaque usage. false = comme avant.
