@@ -55,7 +55,7 @@
 **Zone 7, les choix de Cantin avant d'allumer** (chiffres : `docs/claude/notes/2026-12-22_zone7-cinq-choix.md`)
 1. **Réglé (Cantin, 22/12)** : pas de ×3 de Speed ; prime fixe seulement. Code retiré le 23/12.
 2. **Réglé (Cantin, 22/12 au soir)** : le pack de Speed à 399 R$ peut faire passer le panneau, accepté.
-3. **Réglé (Cantin, 22/12 au soir)** : finir l'Index de la zone 7 donne 6 Qa d'argent, plus la traînée Void. Codé le 23/12 ; zones 8 à 12 : de l'argent aussi (900 Qa, 15 Qi, 150 Qi, 1,5 Sx, 20 Sx, V0).
+3. **Réglé (Cantin, 22/12 au soir)** : finir l'Index de la zone 7 donne 6 Qa d'argent à la place de la traînée Void (le joueur l'a déjà achetée). Codé le 23/12 ; zones 8 à 12 : de l'argent aussi (900 Qa, 15 Qi, 150 Qi, 1,5 Sx, 20 Sx, V0).
 4. **Cartes Speed de la boutique** : conseil, le gamepass seul (codé ainsi).
 5. **Noms** Japan et Sakura : conseil, les garder.
 
