@@ -9,6 +9,9 @@ L806_ON = string.sub(S806pre, -5) ~= "coupe"
 for _, name in { "GuardSignsV2", "GuardRunUnstick", "GuardStoreExitStop" } do
 	softPatch518("shared/Config/Features.luau", "\t" .. name .. " = false,", "\t" .. name .. " = true,")
 end
+-- 23/12 : le magasin du banc est en zone 1, sans lampe depuis L-941 (Cantin 16/12, GuardZoneLight ; bancs zonelight et cachettejour) :
+-- coupé ici, il faut un vigile qui voit pour vérifier qu'il devient aveugle.
+softPatch518("shared/Config/Features.luau", "\tGuardZoneLight = true,", "\tGuardZoneLight = false,")
 if S806pre ~= "calcul" then
 	if L806_ON then
 		softPatch518("shared/Config/Features.luau", "\tGuardBlindDuringUnbox = false,", "\tGuardBlindDuringUnbox = true,")

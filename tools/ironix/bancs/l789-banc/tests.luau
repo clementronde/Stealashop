@@ -154,7 +154,7 @@ local PLAN = "shared/UnboxPlan.luau"
 -- 1. Interrupteur, réglages, contrat
 ------------------------------------------------------------------------------
 
-check(Features.RevealOnCrate == false and Features.RevealOnCrateDev == true, "F1 RevealOnCrate : PROD coupé, DEV allumé")
+check(Features.RevealOnCrate == false and Features.RevealOnCrateDev == false, "F1 RevealOnCrate en Réserve : coupé en PROD et au DEV (Cantin 17/12, cae6bbca)")
 check(Live.Hot.RevealOnCrate == true and Live.Hot.RevealOnCrateDev == true, "F2 LiveFeatures.Hot : lu à chaque ouverture")
 check(type(C) == "table" and C.Ratio > 0 and C.MaxScale > 1 and C.TinySide > 0 and C.Cut > 0 and C.Min > 0 and C.Max > C.Min
 	and C.TopHold > 0 and C.PlainHold >= 0 and C.ItemGrow > 0 and C.Board == "BB_RevealCrate" and C.BoardLift > 0
@@ -199,13 +199,14 @@ local function loadPlan(features: any, isDev: boolean, unbox: any?): any
 		return m
 	end)
 end
-local Off = loadPlan(Features, false) -- jeu PROD
-local On = loadPlan(Features, true) -- jeu DEV
-local DevOff = loadPlan(override(Features, "RevealOnCrateDev", false), true) -- jeu DEV, interrupteur coupé
+local DevOnly = override(Features, "RevealOnCrateDev", true) -- 23/12 : rallumé au DEV par le banc, la fonction est en Réserve
+local Off = loadPlan(DevOnly, false) -- jeu PROD
+local On = loadPlan(DevOnly, true) -- jeu DEV
+local DevOff = loadPlan(Features, true) -- jeu DEV, fichier tel quel : coupé
 local ProdOn = loadPlan(override(Features, "RevealOnCrate", true), false) -- jeu PROD, rallumé à chaud
-local NoCfg = loadPlan(Features, true, override(UnboxCfg, "Crate", nil)) -- réglages absents
+local NoCfg = loadPlan(DevOnly, true, override(UnboxCfg, "Crate", nil)) -- réglages absents
 check(Off.revealOnCrate() == false and On.revealOnCrate() == true and DevOff.revealOnCrate() == false and ProdOn.revealOnCrate() == true
-	and NoCfg.revealOnCrate() == false, "P1 revealOnCrate : PROD coupé, DEV allumé, rallumable en PROD ; réglages absents : coupé")
+	and NoCfg.revealOnCrate() == false, "P1 revealOnCrate : coupé en PROD, allumé par …Dev au DEV, rallumable en PROD ; réglages absents : coupé")
 
 -- Taille : en proportion de l'objet, jamais plus petit, jamais au-dessus de MaxScale.
 local t1, tiny1 = On.crateTarget(3, 3)

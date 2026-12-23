@@ -34,8 +34,9 @@ for pass in on off; do
 	F="$COPY/shared/Config/Features.luau"
 	if [ "$pass" = "off" ]; then
 		for sw in $SWITCHES; do
-			perl -pi -e "s/^(\\t)${sw}Dev = true,/\${1}${sw}Dev = false,/" "$F"
-			grep -q "^	${sw}Dev = false," "$F" || echo "  (off : ${sw}Dev introuvable dans la copie)"
+			# 23/12 : X vaut true aussi depuis PROD = DEV (Cantin 17/12, f0cd3ef2) : X et …Dev coupés.
+			perl -pi -e "s/^(\\t)(${sw}|${sw}Dev) = true,/\${1}\${2} = false,/" "$F"
+			[ "$(grep -cE "^	${sw}(Dev)? = false," "$F")" = 2 ] || { echo "  ÉCHEC off : ${sw} et ${sw}Dev pas coupés dans la copie"; failed=$((failed + 1)); }
 		done
 	fi
 	OUT="$TMP/v22hote-$pass.luau"
