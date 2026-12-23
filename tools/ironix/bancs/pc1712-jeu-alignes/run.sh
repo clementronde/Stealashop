@@ -5,7 +5,7 @@
 # sur l'arbre d'aujourd'hui sans que le jeu ait changé pour un joueur du DEV (la variante Dev, déjà allumée, est le code
 # que la PROD fait désormais tourner). Ce banc ne touche à aucun de ces bancs :
 #   A. alignement   (attentes en dur) : dans Config/Features de l'arbre, chaque X qui a une variante XDev vaut XDev, sauf
-#                   les six voulus au DEV seulement (liste en dur plus bas : outils de test et essais en cours) ;
+#                   ceux au DEV seulement, lus par xdev-sans-prod.sh (l'outil d'avant publication) : jamais l'inverse ;
 #                   les interrupteurs des fiches valent true ; StealHoldLonger est coupé (Cantin 21/12 : appui de 1 s) ;
 #                   et le vrai PvPService accepte un vol tenu 1 s (objet pris, aucun « maintien trop court », lu dans
 #                   la sortie du banc l824 lancé tel quel sur l'arbre).
@@ -51,9 +51,12 @@ if [[ " $PARTIES " == *" A "* ]]; then
 echo "--- A. alignement de la PROD sur le DEV (Config/Features de l'arbre)"
 perl -ne 'if (/^\s(\w+) = (true|false),/) { $v{$1}=$2 } END { for $k (sort keys %v) { next if $k =~ /Dev$/; next unless exists $v{$k."Dev"}; print "$k\n" if $v{$k} ne $v{$k."Dev"} } }' "$F" | tr -d '\r' > "$T/ecarts.txt"
 ecarts="$(tr '\n' ' ' < "$T/ecarts.txt" | sed 's/ $//')"
-# 21/12 : trois exceptions voulues de plus, au DEV seulement : PerfDiag (diagnostic temporaire, 18/12), ProdProfileReset (N9, avant
-# l'essai de Cantin), UnboxAudio61 (L-953, demande de Clément).
-expect '[ "$ecarts" = "AdminForceUnbox BubbleTrigger FallbackSignal PerfDiag ProdProfileReset UnboxAudio61" ]' "seuls les 6 interrupteurs voulus au DEV seulement diffèrent de leur variante Dev (lu : ${ecarts:-aucun})"
+# 23/12 : la liste des fonctions au DEV seulement vient de l'outil d'avant publication, plus d'une liste en dur (22 ce jour-là : argent,
+# sauvegardes et première minute attendent leur test humain, Cantin 22/12). Rougit si une fonction est allumée en PROD et coupée au DEV.
+XDEV="$ROOT/.claude/skills/interrupteurs-publication/xdev-sans-prod.sh"
+[ -f "$XDEV" ] || { echo "$NAME : $XDEV introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
+voulus="$(bash "$XDEV" "$ROOT" | tr -d '\r' | grep -E '^[A-Za-z0-9_]+$' | tr '\n' ' ' | sed 's/ $//')"
+expect '[ -n "$voulus" ] && [ "$ecarts" = "$voulus" ]' "seuls les interrupteurs au DEV seulement (xdev-sans-prod.sh) diffèrent de leur variante Dev (lu : ${ecarts:-aucun})"
 nb_paires=$(perl -ne 'if (/^\s(\w+) = (true|false),/) { $v{$1}=1 } END { $n=0; for $k (keys %v) { $n++ if $k !~ /Dev$/ && exists $v{$k."Dev"} } print $n }' "$F")
 expect '[ "$nb_paires" -ge 210 ]' "au moins 210 paires X / XDev lues ($nb_paires)"
 for x in StealSaveVictimFirst ThiefHitByAnyone ShopGlassRebuildWithInside ShopLockNoReentry ShopLikes CarryNeverLost UnboxFullInventoryGuard \

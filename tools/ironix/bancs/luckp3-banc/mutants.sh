@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Mutants du banc luckp3, Luck additive règle B (copie temporaire de src, jamais le dépôt) : chaque mutant doit faire
 # rougir la variante « on ». Mutants d'avant (P3 multiplicatif) : mutants.avant-additif.sh.
+# Deux passages (23/12, la liste dépassait 1500 s) : rapide (TIRAGES=200, sans les fréquences mesurées, 3 s au lieu de 55), puis complet
+# pour un mutant que le rapide ne voit pas. Aucun mutant ni contrôle en moins ; l'arbre sans mutant doit être vert au rapide (témoin).
 #   bash mutants.sh [racine du dépôt]   MUTANTS="nom1 nom2" : seulement ceux-là
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -180,7 +182,8 @@ tos=(
 	'ServerLuckDetail = if false then'
 )
 bad=0
-count=0
+count=1
+if TIRAGES=200 VARIANTES="on" bash "$H/run.sh" "$ROOT" >/dev/null 2>&1; then echo "  témoin (sans mutant, passage rapide) : vert"; else echo "  ÉCHEC témoin (sans mutant, passage rapide) : rouge"; bad=1; fi
 for i in "${!names[@]}"; do
 	if [ -n "${MUTANTS:-}" ] && ! printf ' %s ' "$MUTANTS" | grep -q " ${names[$i]} "; then continue; fi
 	count=$((count + 1))
@@ -190,7 +193,7 @@ for i in "${!names[@]}"; do
 	if [ $? -ne 0 ]; then
 		echo "  mutant ${names[$i]} : remplacement introuvable"
 		bad=$((bad + 1))
-	elif VARIANTES="on" bash "$H/run.sh" "$TMP" >"$TMP/out.txt" 2>&1; then
+	elif TIRAGES=200 VARIANTES="on" bash "$H/run.sh" "$TMP" >"$TMP/out.txt" 2>&1 && VARIANTES="on" bash "$H/run.sh" "$TMP" >"$TMP/out.txt" 2>&1; then
 		echo "  mutant ${names[$i]} : VERT (le banc ne le voit pas)"
 		bad=$((bad + 1))
 	else

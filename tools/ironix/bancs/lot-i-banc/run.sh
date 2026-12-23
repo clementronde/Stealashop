@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Banc lot I (chantier de fidélité, 16/12) : F-030 (phase de la boucle des objets exposés, ItemLoopController) et F-037
 # (Walk du robot copiée depuis Guard_Z1, BotService). Partie 1 : vrai contrôleur dans un faux Roblox minimal (tests.itemloop.luau),
-# passes off, on, dev, devprod. Partie 2 : vrai BotService par la chaîne du banc a96 (comme botshop-banc/run.sh, scénario
+# passes off, on, dev, devprod, sanscache (on, AnimTrackCache coupé). Partie 2 : vrai BotService par la chaîne du banc a96 (comme botshop-banc/run.sh, scénario
 # « presence » remplacé à la volée par tests.botwalk.luau), passes off, on, onmissing, onnowalk, walkoff.
 #   bash run.sh [racine du dépôt]
 #   VERBOSE=1 bash run.sh            écrit aussi les lignes ok
@@ -40,13 +40,15 @@ trap 'rm -rf "$TMP"' EXIT
 
 # 1. ItemLoopController
 CTRL="$SRC/client/Controllers/ItemLoopController.luau"
-for pass in off on dev devprod; do
+for pass in off on dev devprod sanscache; do
 	OUT="$TMP/loop.$pass.luau"
 	{
 		[ "${VERBOSE:-}" = "1" ] && echo "VERBOSE = true" || echo "VERBOSE = false"
 		echo "PASS = \"$pass\""
 		printf 'SOURCE = [==========[\n'
 		tr -d '\r' < "$CTRL"
+		printf '\n]==========]\nTRACKCACHE = [==========[\n' # vrai Shared/Anim/TrackCache, requis par le contrôleur depuis 0ee7e8ad (18/12)
+		tr -d '\r' < "$SRC/shared/Anim/TrackCache.luau"
 		printf '\n]==========]\n'
 		cat "$H/tests.itemloop.luau"
 	} > "$OUT"
