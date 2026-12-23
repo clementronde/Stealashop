@@ -1,6 +1,6 @@
 --!nocheck
 -- Banc bouclierachat (L-981) : passes et bouchons dans run.sh. Attendus écrits à la main, jamais relus dans Config : 1 h = 3600 s,
--- 24 h = 86400 s, 72 h = 259200 s ; 49, 99 et 199 R$ ; Ids de banc 9101, 9102 et 9103.
+-- 24 h = 86400 s, 72 h = 259200 s ; 19, 59 et 119 R$ (Clément 23/12) ; Ids de banc 9101, 9102 et 9103.
 local PASS = SHIELD_PASS
 local ON = PASS == "on"
 
@@ -24,6 +24,21 @@ return W
 SOURCES["stub/PvPService"] = string.gsub(SOURCES["stub/PvPService"], "return PvPService%s*$", "function PvPService.IsBeginnerProtected() return false end\nreturn PvPService\n")
 SOURCES["stub/TutorialService"] = string.gsub(SOURCES["stub/TutorialService"], "return TutorialService%s*$", "function TutorialService.IsActive() return false end\nreturn TutorialService\n")
 moduleScript(SERVICES, "BaseShieldService", "server/Services/BaseShieldService.luau")
+
+SOURCES["stub/SkillTreeService"] = [==[
+local S = {}
+function S.GetLockBonus() return 0 end
+function S.LockFor(player, seconds)
+	if LOCKS.fail then
+		return false, "porte introuvable"
+	end
+	table.insert(LOCKS, { player = player, seconds = seconds })
+	return true
+end
+return S
+]==]
+LOCKS = { fail = false }
+moduleScript(SERVICES, "SkillTreeService", "stub/SkillTreeService")
 
 advance(1000)
 startServer()
@@ -53,13 +68,45 @@ local function saved(player)
 end
 
 section(`1. offres (passe {PASS})`)
-for _, row in { { "BaseShield1h", 49, 3600, 9101 }, { "BaseShield24h", 99, 86400, 9102 }, { "BaseShield72h", 199, 259200, 9103 } } do
+for _, row in { { "BaseShield1h", 19, 3600, 9101 }, { "BaseShield24h", 59, 86400, 9102 }, { "BaseShield72h", 119, 259200, 9103 } } do
 	local product = Mon.ProductByKey[row[1]]
 	check(product ~= nil and product.Price == row[2] and product.ShieldSeconds == row[3], `{row[1]} : {row[2]} R$, {row[3]} s`)
 	check(product.Ready == ON, `{row[1]} : carte et achat {if ON then "ouverts" else "fermés"} (Ready)`)
 	check(product.Id == (if PASS == "id0" or PASS == "depot" then 0 else row[4]), `{row[1]} : Id {product.Id}`)
 	check(Mon.Gifts.ByKey[row[1]] == nil, `{row[1]} : pas offrable en cadeau`)
 	check(not string.find(string.lower(product.DisplayName .. product.Effect), "lock", 1, true) and string.find(product.DisplayName, "Shield", 1, true) ~= nil, `{row[1]} : « {product.DisplayName} », jamais « lock »`)
+end
+
+-- Lock 10 min (30 R$, Id du dépôt) : retiré de la boutique et des cadeaux seulement quand le bouclier est en vente ; un achat
+-- payé, un reçu rejoué, un don à refaire et un cadeau payé sont livrés dans toutes les passes.
+section(`1b. Lock 10 min (passe {PASS})`)
+do
+	local LOCK10 = 3747317540
+	local product, gift = Mon.ProductByKey.Lock10, Mon.Gifts.ByKey.Lock10
+	check(Mon.OfferHidden("Lock10") == ON, `Lock 10 min {if ON then "retiré" else "proposé comme avant"}`)
+	check(product.Ready == true and product.Price == 30 and product.LockMinutes == 10 and product.Id == LOCK10, "produit inchangé : 30 R$, 10 min, livrable")
+	check(gift ~= nil and gift.Id == 3747529688 and Mon.GiftProposed(gift) == not ON, `cadeau Lock 10 min {if ON then "plus proposé" else "proposé comme avant"}`)
+	for _, key in { "FastOpen", "CashX2", "SpeedX2", "Cash10", "VIP", "OpenNow", "BaseShield1h", "BaseShield24h", "BaseShield72h", "Inconnue" } do
+		check(Mon.OfferHidden(key) == false, `{key} : jamais retiré`)
+	end
+	check(Mon.GiftProposed(Mon.Gifts.ByKey.CashX2) == true, "cadeau ×2 Cash : proposé comme avant")
+
+	local lea = join("Lea", newProfile())
+	check(decision(receipt(lea, LOCK10, "L1")) == "PurchaseGranted" and #LOCKS == 1 and LOCKS[1].player == lea and LOCKS[1].seconds == 600, "reçu payé : boutique verrouillée 600 s, une fois")
+	check(DS.Get(lea).Purchases.L1 ~= nil and saved(lea).Purchases.L1 ~= nil, "reçu noté et sauvegardé")
+	check(decision(receipt(lea, LOCK10, "L1")) == "PurchaseGranted" and #LOCKS == 1, "reçu rejoué : accepté, pas de second verrou")
+	LOCKS.fail = true
+	check(decision(receipt(lea, LOCK10, "L2")) == "PurchaseGranted" and DS.Get(lea).PendingGrants.L2 ~= nil and #LOCKS == 1, "verrou refusé : don à refaire gardé")
+	leave(lea)
+	LOCKS.fail = false
+	lea = join("Lea", nil, lea.UserId)
+	advance(70)
+	check(#LOCKS == 2 and LOCKS[2].player == lea and LOCKS[2].seconds == 600 and pendingCount(lea) == 0, "au retour : don refait une fois")
+	local Gift = serverModule("MonetizationService").Gift
+	check(Gift.problem(lea, DS.Get(lea), gift) == nil, "cadeau déjà payé : livrable")
+	Gift.grant(lea, DS.Get(lea), gift)
+	check(#LOCKS == 3 and LOCKS[3].seconds == 600, "cadeau déjà payé : livré")
+	check(DS.Get(lea).BaseShieldUntil == nil, "Lock 10 min ne donne pas de bouclier")
 end
 
 if PASS == "coupe" then

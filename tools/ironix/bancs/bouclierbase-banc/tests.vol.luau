@@ -240,7 +240,7 @@ if ACHAT then
 	local function receipt(purchaseId)
 		local decision
 		taskLib.spawn(function()
-			decision = MARKET.ProcessReceipt({ PlayerId = bob.UserId, ProductId = 9103, PurchaseId = purchaseId, CurrencySpent = 199 })
+			decision = MARKET.ProcessReceipt({ PlayerId = bob.UserId, ProductId = 9103, PurchaseId = purchaseId, CurrencySpent = 119 })
 		end)
 		advance(1)
 		return if type(decision) == "table" then decision.Name else string.match(tostring(decision), "[^%.]+$")

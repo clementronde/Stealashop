@@ -6,8 +6,10 @@
 #             gardée d'un serveur arrêté reprise ; passes retire, coupe (comme avant) ;
 #   boutique  aucune carte, aucun modèle Server, rangées restantes, aucune fenêtre ni demande, vue des chances fermée,
 #             pastilles d'une tranche en cours gardées, bascule à chaud dans les deux sens ; passes retire, coupe.
+#   bouclier  L-981 (Clément 23/12) : bouclier de base en vente, Lock 10 min sort de la boutique ; pas en vente (coupé, ou
+#             produits pas créés) : la boutique d'avant ; passes vente, eteint, id0.
 #   MUTANT=<n> (mutants.sh) : défaut posé sur la copie de src, le banc doit rougir. Attentes en littéraux.
-#   bash run.sh [racine du dépôt]      PARTS="serveur boutique" ; PASSES="retire coupe" ; VERBOSE=1
+#   bash run.sh [racine du dépôt]      PARTS="serveur boutique bouclier" ; PASSES="retire coupe" (bouclier : "vente eteint id0") ; VERBOSE=1
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
 if [ -z "${NOTES:-}" ]; then
@@ -99,11 +101,23 @@ poser() { # poser <copie> <true|false>
 	grep -q "BANC_FEATURES" "$F" || { echo "  lecture à chaud pas posée"; return 1; }
 	[ -z "${MUTANT:-}" ] || perl "$ME/mutant.pl" "$MUTANT" "$1" || { echo "  mutant $MUTANT pas posé"; return 1; }
 }
-for PART in ${PARTS:-serveur boutique}; do
-	for PASS in ${PASSES:-retire coupe}; do
+# Bouclier de base allumé ; vente allumée sauf passe eteint ; Ids de banc sauf passe id0.
+bouclier() { # bouclier <copie> <passe>
+	local F="$1/shared/Config/Features.luau" M="$1/shared/Config/Monetization.luau" SELL=true
+	[ "$2" = "eteint" ] && SELL=false
+	perl -pi -e "s/^(\\t)BaseShield = (true|false),/\${1}BaseShield = true,/; s/^(\\t)(BaseShieldShop|BaseShieldShopDev) = (true|false),/\${1}\${2} = $SELL,/" "$F"
+	[ "$(grep -cE "^	(BaseShield = true|BaseShieldShop = $SELL|BaseShieldShopDev = $SELL)," "$F")" = "3" ] || { echo "  interrupteurs du bouclier pas posés"; return 1; }
+	[ "$2" = "id0" ] && return 0
+	perl -pi -e 's/BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0/BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103/' "$M"
+	grep -q "BaseShield72h = 9103" "$M" || { echo "  Ids du bouclier pas posés"; return 1; }
+}
+for PART in ${PARTS:-serveur boutique bouclier}; do
+	DEF="retire coupe"; [ "$PART" = "bouclier" ] && DEF="vente eteint id0"
+	for PASS in ${PASSES:-$DEF}; do
 		COPY="$TMP/src-$PART-$PASS"
 		HIDE=true; [ "$PASS" = "coupe" ] && HIDE=false
 		if ! prepare "$COPY" true ids || ! poser "$COPY" "$HIDE"; then failed=$((failed + 1)); continue; fi
+		if [ "$PART" = "bouclier" ] && ! bouclier "$COPY" "$PASS"; then failed=$((failed + 1)); continue; fi
 		OUT="$TMP/o984.$PART.$PASS.luau"
 		if [ "$PART" = "serveur" ]; then
 			{
@@ -128,7 +142,7 @@ for PART in ${PARTS:-serveur boutique}; do
 				cat "$A39/setup.luau"
 				# écran v26, modèles de Clément et aides du banc catalogue950 (tout ce qui précède sa section B1)
 				tr -d '\r' < "$C950/tests.boutique.luau" | sed '/^-* B1 gamepass/,$d' | sed 's/^startClient()$/O984_AVANT()\nstartClient()/'
-				tr -d '\r' < "$ME/tests.boutique.luau"
+				tr -d '\r' < "$ME/tests.$PART.luau"
 			} > "$OUT"
 			perl "$NOTES/pc3-lot98-bancs/uis/uis.pl" "$OUT" || { echo "  $PART $PASS : uis.pl en échec"; failed=$((failed + 1)); continue; }
 			perl -0pi -e 's/(\nlocal PASS = C950_PASS\n)/\nlocal function O984_AVANT()\n\tlocal f = folder(CONTROLLERS, "RobuxShop")\n\tmoduleScript(f, "ChanceView", "client\/Controllers\/RobuxShop\/ChanceView.luau")\n\tmoduleScript(f, "TrainingTiers", "client\/Controllers\/RobuxShop\/TrainingTiers.luau")\nend$1/' "$OUT"
