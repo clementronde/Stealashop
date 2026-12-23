@@ -3243,6 +3243,41 @@ do
 	table.insert(UI.Screens, { Name = "UI_EventTop", Class = "ScreenGui", Optional = true, Elements = elements })
 end
 
+-- L-1029 (Clément 23/12, Features.TruckCutscene et TruckGuide) : la scène d'arrivée du camion et le repère ensuite. Facultatif :
+-- sans lui, la scène se joue sans texte et la fumée reste ; le code ne construit aucun écran de remplacement.
+table.insert(UI.Screens, {
+	Name = "UI_TruckGuide",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Scene", Class = "GuiObject" },
+		{ Path = "Scene.SkipHit", Class = BUTTON },
+		{ Path = "Scene.SkipLabel", Class = "TextLabel" },
+		{ Path = "Scene.Banner", Class = "GuiObject" },
+		{ Path = "Scene.Banner.DeviceScale", Class = "UIScale" },
+		{ Path = "Scene.Banner.Pop.PopScale", Class = "UIScale" },
+		{ Path = "Scene.Banner.FaceIncoming", Class = "GuiObject" },
+		{ Path = "Scene.Banner.FaceCrash", Class = "GuiObject" },
+		{ Path = "Scene.Banner.EventTitle", Class = "TextLabel" },
+		{ Path = "Scene.Banner.EventText", Class = "TextLabel" },
+		{ Path = "Scene.Prompt", Class = "GuiObject" },
+		{ Path = "Scene.Prompt.DeviceScale", Class = "UIScale" },
+		{ Path = "Scene.Prompt.Pop.PopScale", Class = "UIScale" },
+		{ Path = "Scene.Prompt.CratesText", Class = "TextLabel" },
+		{ Path = "Scene.Prompt.HitText", Class = "TextLabel" },
+		{ Path = "Scene.Bat", Class = "GuiObject" },
+		{ Path = "Scene.Bat.DeviceScale", Class = "UIScale" },
+		{ Path = "Scene.Bat.Swing", Class = "GuiObject" },
+		{ Path = "Marker", Class = "GuiObject" },
+		{ Path = "Marker.DeviceScale", Class = "UIScale" },
+		{ Path = "Marker.EventIcon", Class = "ImageLabel" },
+		{ Path = "Marker.ZoneLabel", Class = "TextLabel" },
+		{ Path = "Marker.DistanceLabel", Class = "TextLabel" },
+		{ Path = "Marker.ArrowDown", Class = "ImageLabel" },
+		{ Path = "Marker.ArrowSide", Class = "ImageLabel" },
+	} :: { Element },
+})
+
 -- L-1004 (Clément et Cantin 22/12, Features.LoadingBreak) : la vitre de l'écran de chargement. UI_Loading vit dans
 -- ReplicatedFirst (src/first/LoadingScreen), pas dans StarterGui : le ContractChecker ne la lit pas, cette fiche dit seulement
 -- les noms attendus par src/first/LoadingBreak. Tout est facultatif : sans elle, l'écran se ferme sans casse.

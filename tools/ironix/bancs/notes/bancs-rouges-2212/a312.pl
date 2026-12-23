@@ -3,8 +3,9 @@
 # perdu, un ajout exigé, un doublon ou tout ajout absent de cette liste rougit toujours, dans ces écrans neufs aussi.
 #   UI_LockTrap 633c32b8 (Cantin 17/12) ; UI_GiftPicker 5a35d502 (Cantin 18/12) ; UI_TopItems, UI_UpdateLog et leurs boutons du HUD
 #   1244fae1, UI_Hill 6d8167d6, UI_Wanted 539c38a9 (Cantin 21 et 22/12 ; objet pris et « +N » 23/12), UI_Revenge et UI_StealWin 76a22d95 (L-1002, 23/12) ; UI_TutoReward 67348e1f (L-1003) ; UI_Obtained et SecuredBanner
-#   56604e8f (L-999) ; UI_EventTop (L-1030, Clément et Cantin 23/12, relevé dans le DEV v2916) ; BB_Prompt 92994c80 (L-425, Cantin 22/12) ; BigAnnounce.RarityBack 4094fdef (L-1008) ; BoxCard 080dbbdc (L-1013, oui de Cantin 23/12) ; ItemViewport (L-898) et
-#   WinGlow (L-350) 72811020 ; StolenLabel f8702641 (L-1007) ; Crate.Odd_6.Chance : seule la note change (6eed0b41, L-985).
+#   56604e8f (L-999) ; BB_Prompt 92994c80 (L-425, Cantin 22/12) ; BigAnnounce.RarityBack 4094fdef (L-1008) ; BoxCard 080dbbdc (L-1013, oui de Cantin 23/12) ; ItemViewport (L-898) et
+#   WinGlow (L-350) 72811020 ; StolenLabel f8702641 (L-1007) ; Crate.Odd_6.Chance : seule la note change (6eed0b41, L-985) ;
+#   UI_TruckGuide 1bd0395c (L-1029, oui de Cantin 23/12) ; UI_EventTop (L-1030, Clément et Cantin 23/12, relevé dans le DEV v2916).
 # « @ » : écran neuf, facultatif ; « + » : ajout à un écran d'avant ; « - » : note d'avant, remplacée juste après.
 my $photo = <<'PHOTO';
 @ Screens UI_TopItems ScreenGui
@@ -110,6 +111,32 @@ Stage.Separator|GuiObject|false|true|bonus jamais montré
 Stage.BonusLabel|GuiObject|false|true|bonus jamais montré
 Stage.CashPill|GuiObject|false|true|bonus jamais montré
 Stage.SpeedPill|GuiObject|false|true|bonus jamais montré
+@ Screens UI_TruckGuide ScreenGui
+Scene|GuiObject|false|false|nil
+Scene.SkipHit|GuiButton|false|false|nil
+Scene.SkipLabel|TextLabel|false|false|nil
+Scene.Banner|GuiObject|false|false|nil
+Scene.Banner.DeviceScale|UIScale|false|false|nil
+Scene.Banner.Pop.PopScale|UIScale|false|false|nil
+Scene.Banner.FaceIncoming|GuiObject|false|false|nil
+Scene.Banner.FaceCrash|GuiObject|false|false|nil
+Scene.Banner.EventTitle|TextLabel|false|false|nil
+Scene.Banner.EventText|TextLabel|false|false|nil
+Scene.Prompt|GuiObject|false|false|nil
+Scene.Prompt.DeviceScale|UIScale|false|false|nil
+Scene.Prompt.Pop.PopScale|UIScale|false|false|nil
+Scene.Prompt.CratesText|TextLabel|false|false|nil
+Scene.Prompt.HitText|TextLabel|false|false|nil
+Scene.Bat|GuiObject|false|false|nil
+Scene.Bat.DeviceScale|UIScale|false|false|nil
+Scene.Bat.Swing|GuiObject|false|false|nil
+Marker|GuiObject|false|false|nil
+Marker.DeviceScale|UIScale|false|false|nil
+Marker.EventIcon|ImageLabel|false|false|nil
+Marker.ZoneLabel|TextLabel|false|false|nil
+Marker.DistanceLabel|TextLabel|false|false|nil
+Marker.ArrowDown|ImageLabel|false|false|nil
+Marker.ArrowSide|ImageLabel|false|false|nil
 @ Screens UI_Obtained ScreenGui
 Dim|GuiObject|false|true|la carte ne se ferme que par OkButton
 Card.Icon|ImageLabel|false|true|pas d'image du pack
@@ -309,6 +336,11 @@ SecuredBanner.StyleSecret|ImageLabel|false|true|nil
 SecuredBanner.ItemName|TextLabel|false|true|nil
 SecuredBanner.Rarity|TextLabel|false|true|nil
 SecuredBanner.Income|TextLabel|false|true|nil
+- Screens UI_GiftPicker
+Root.CloseButton|GuiButton|false|true|l'écran se ferme avec la boutique ou au choix d'un joueur seulement
++ Screens UI_GiftPicker
+Root.CloseButton|GuiButton|false|false|nil
+Root.Empty|GuiObject|false|true|« No other player on this server » écrit dans le titre
 - Screens UI_RobuxShop_v2
 Crate.Odd_6.Chance|nil|false|true|la chance de cette case n'est pas écrite
 + Screens UI_RobuxShop_v2

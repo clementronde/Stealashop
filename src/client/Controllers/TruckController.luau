@@ -77,6 +77,10 @@
 --   TruckController.LocalHit(targetId, point)
 --       Retour local du coup du joueur sur un camion (son WindowId) : le son du coup, tout de suite.
 --       Appelé par HitController quand le coup part. Un id qui n'est pas un camion : rien.
+--   L-1029, pour la scène d'arrivée (Controllers/Truck/Scene) ; jamais appelées sans elle :
+--   TruckController.GetArrival() -> { Ghost, Final, Upright }?   la copie locale qui arrive, sa place finale et sa pose debout
+--   TruckController.HoldArrival(on)   garde cette copie couchée à sa place au lieu du vrai camion (HOLD_MAX s au plus)
+--   TruckController.SoundAlarm()      l'alarme, comme après un coup
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -160,6 +164,7 @@ type Arrival = {
 	TipPoint: Vector3,
 	TipAlong: number,
 	Drivers: { Model }, -- conducteurs de la copie, pas encore éjectés
+	HeldAt: number?, -- L-1029 : os.clock() de la fin de l'arrivée, copie gardée pour la scène
 	Hidden: { Instance }, -- pièces et décals du vrai camion cachés le temps de l'arrivée
 	Outline: Highlight?,
 	OutlineWas: boolean,
@@ -260,6 +265,7 @@ local V0_TRAIL_HALF_HEIGHT = 0.6
 -- V0 proposé, absent du doc : un son de coup joué est retiré au plus tard après 10 s (s'il ne finit
 -- jamais), comme ceux de la casse.
 local SOUND_MAX_LIFETIME = 10
+local HOLD_MAX = 3 -- V0 (L-1029) : filet, la copie de l'arrivée n'est jamais gardée plus longtemps après sa fin
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -276,6 +282,7 @@ local holding: BoxWatch? = nil -- colis dont l'invite est tenue (maintien en cou
 local blasts: { Blast } = {}
 local flights: { Flight } = {}
 local ejected: { Ejected } = {}
+local holdArrival = false -- L-1029 : HoldArrival
 local noticed: { [string]: boolean } = {}
 local random = Random.new()
 
@@ -902,6 +909,21 @@ local function stepArrival(watch: TruckWatch, serverNow: number): boolean
 	return true
 end
 
+-- L-1029 : arrivée finie, mais la scène garde la copie : couchée à sa place exacte, puis plus touchée ici.
+local function heldArrival(watch: TruckWatch): boolean
+	local arrival = watch.Arrival
+	if not holdArrival or arrival == nil or watch.Exploded then
+		return false
+	end
+	local since = arrival.HeldAt
+	if since == nil then
+		arrival.HeldAt = os.clock()
+		arrival.Ghost:PivotTo(arrival.Final)
+		return true
+	end
+	return os.clock() - since < HOLD_MAX
+end
+
 -- Début de l'arrivée de `watch` (attributs ArriveUpright et SpawnedAt du serveur) : conducteurs du vrai
 -- camion cachés pour de bon (éjectés, même pour un joueur arrivé plus tard) ; si l'arrivée n'est pas
 -- finie, le vrai camion est caché et une copie locale, sans collision ni tag, la joue (arrivalPose).
@@ -1281,6 +1303,33 @@ function TruckController.LocalHit(targetId: string, point: Vector3)
 	end
 end
 
+function TruckController.GetArrival(): { Ghost: Model, Final: CFrame, Upright: CFrame }?
+	for _, watch in trucks do
+		local arrival = watch.Arrival
+		if arrival and not watch.Exploded then
+			return { Ghost = arrival.Ghost, Final = arrival.Final, Upright = arrival.Upright }
+		end
+	end
+	return nil
+end
+
+function TruckController.HoldArrival(on: boolean)
+	holdArrival = on
+	if not on then
+		for _, watch in trucks do
+			if watch.Arrival and watch.Arrival.HeldAt then
+				endArrival(watch) -- tout de suite : le vrai camion revient
+			end
+		end
+	end
+end
+
+function TruckController.SoundAlarm()
+	for _, watch in trucks do
+		triggerAlarm(watch)
+	end
+end
+
 -- Coup d'un autre joueur, validé par le serveur (WindowHit) : son du coup si la caméra est assez près.
 -- Ses propres coups sont déjà joués par LocalHit, au moment où ils partent.
 local function onWindowHit(targetId: string, point: Vector3, hitter: Player?)
@@ -1601,7 +1650,7 @@ local function onFrame(dt: number)
 	for _, watch in trucks do
 		if watch.Arrival then
 			local ok, going = pcall(stepArrival, watch, Workspace:GetServerTimeNow())
-			if not ok or not going then
+			if not ok or (not going and not heldArrival(watch)) then
 				endArrival(watch) -- finie (ou en erreur : le vrai camion revient)
 			end
 		end
