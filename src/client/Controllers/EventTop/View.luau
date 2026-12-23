@@ -68,7 +68,8 @@ for count = 2, 5 do
 	if count == 2 then
 		table.insert(list, "Pop.EventTitleSide.PopScale")
 	end
-	for _, name in if count <= 3 then { "SameTime", "OwnTime", "SameTimeLong", "OwnTimeLong" } else { "SameTime", "OwnTime" } do
+	local kinds: { string } = if count <= 3 then { "SameTime", "OwnTime", "SameTimeLong", "OwnTimeLong" } else { "SameTime", "OwnTime" }
+	for _, name in kinds do
 		for _, child in { "Icon", "FactorLabel", "BoostName" } do
 			table.insert(list, `Pop.BoostList.Template.Pop.{name}.{child}`)
 		end
@@ -324,7 +325,7 @@ function View.FillCard(self: any, card: Card, slot: Slot, now: number)
 		local inner = body.Body
 		self:Dress(entry.Look, entry.Event, body.Face.Look, inner.EventIcon, inner.EventTitle:FindFirstChild("Look"))
 		setText(inner.EventTitle, if entry.Factor then `{entry.Factor} {title}` else title)
-		local parts = entry.Parts or {}
+		local parts: { Model.Part } = entry.Parts or {}
 		inner.BoostList.Visible = #parts > 0
 		clearClones(inner.BoostList)
 		for index, part in parts do
@@ -513,7 +514,7 @@ function View.Announce(self: any, name: string, spec: Spec, alive: () -> boolean
 		part(body.EventIcon, Settings.TitleTime)
 		part(body.EventTitle, Settings.TitleTime)
 		part(body.EventTimer, Settings.PartTime)
-		local lines = spec.Lines or {}
+		local lines: { BoostLine } = spec.Lines or {}
 		body.BoostList.Visible = #lines > 0
 		clearClones(body.BoostList)
 		for index, line in lines do
@@ -551,7 +552,7 @@ function View.Announce(self: any, name: string, spec: Spec, alive: () -> boolean
 		body.EventTimer.Visible = same
 		setText(body.EventTimer, spec.Time or "")
 		part(body.EventTimer, Settings.PartTime)
-		local lines = spec.Lines or {}
+		local lines: { BoostLine } = spec.Lines or {}
 		local list = body.BoostList
 		local long = false
 		for _, line in lines do

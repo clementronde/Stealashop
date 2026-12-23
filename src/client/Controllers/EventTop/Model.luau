@@ -137,7 +137,8 @@ local function boostSources(workspace: Instance, player: Instance, now: number, 
 		add(item.Boost.Id, item.Factor, item.EndsAt, texts.Event, "Admin", ofTheme(theme, item))
 	end
 	local format, liveEnds = liveFormat(workspace, now)
-	for _, effect in if format then liveEffects(format) else {} do
+	local live: { { Effect: string, Factor: number } } = if format then liveEffects(format) else {}
+	for _, effect in live do
 		add(effect.Effect, effect.Factor, liveEnds, texts.Event, "Event")
 	end
 	local luck = Monetization.ServerLuck

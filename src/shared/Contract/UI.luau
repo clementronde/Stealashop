@@ -3228,7 +3228,8 @@ do
 		local root = `StartBoosts{count}.Pop`
 		add(root, "TextLabel", { "EventTitle", "EventTimer" })
 		add(root, "UIScale", { "EventTitle.PopScale", "EventTimer.PopScale", "BoostList.Template.Pop.PopScale" })
-		for _, kind in if count <= 3 then { "SameTime", "OwnTime", "SameTimeLong", "OwnTimeLong" } else { "SameTime", "OwnTime" } do
+		local kinds: { string } = if count <= 3 then { "SameTime", "OwnTime", "SameTimeLong", "OwnTimeLong" } else { "SameTime", "OwnTime" }
+		for _, kind in kinds do
 			add(`{root}.BoostList.Template.Pop.{kind}`, "TextLabel", { "FactorLabel", "BoostName" })
 			add(`{root}.BoostList.Template.Pop.{kind}`, "ImageLabel", { "Icon" })
 		end

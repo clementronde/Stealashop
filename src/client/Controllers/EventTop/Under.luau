@@ -26,7 +26,7 @@ local AWAY = -2000 -- px : hors de l'écran
 local Under = {}
 
 local localPlayer = Players.LocalPlayer
-local rests: { [Instance]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any -- place de Clément, tant qu'elle est déplacée
+local rests: { [Instance]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any -- place de Clément, tant qu'elle est déplacée
 
 -- Haut de l'écran entier dans les coordonnées de `parent` (-58 dans un écran qui commence sous la barre de Roblox).
 local function origin(parent: any): number

@@ -257,7 +257,8 @@ local function announce(list: { Launch })
 			for _, entry in Model.Collect(Workspace, localPlayer, now()) do
 				if entry.Theme == launch.Id then
 					spec.Mutation = entry.Mutation
-					for _, part in entry.Parts or {} do
+					local parts: { Model.Part } = entry.Parts or {}
+					for _, part in parts do
 						table.insert(spec.Lines, { Look = part.Look, Factor = part.Text, Time = "" })
 					end
 				end
@@ -273,7 +274,7 @@ local function announce(list: { Launch })
 	end
 	local lines: { any } = {}
 	local seen: { [string]: boolean } = {}
-	local first, last = math.huge, -math.huge
+	local first: number, last: number = math.huge, -math.huge
 	for _, launch in list do
 		for _, effect in launch.Effects do
 			if not seen[effect.Effect] and #lines < 5 then
@@ -283,7 +284,7 @@ local function announce(list: { Launch })
 			end
 		end
 	end
-	local spec: any = { Lines = lines, Same = last - first <= Settings.SameEnd, Time = durationText(last) }
+	local spec: any = { Lines = lines, Same = (last :: any) - (first :: any) <= Settings.SameEnd, Time = durationText(last :: any) }
 	if #lines == 1 then
 		spec.Look = lines[1].Look
 		spec.Title = view:TitleOf(spec.Look, nil)
@@ -323,9 +324,10 @@ end
 
 local function noteLaunches()
 	local present: { [string]: boolean } = {}
+	local from: number = readyAt or math.huge
 	for _, launch in Model.Launches(Workspace, now()) do
 		present[launch.Key] = true
-		if launch.Kind ~= "Given" and not known[launch.Key] and readyAt ~= nil and os.clock() >= readyAt and launch.EndsAt - now() > Settings.MinLeft then
+		if launch.Kind ~= "Given" and not known[launch.Key] and os.clock() >= from and launch.EndsAt - now() > Settings.MinLeft then
 			if batch == nil then
 				batch, batchStart = {}, os.clock()
 				task.delay(Settings.BatchTime, endBatch)
@@ -403,7 +405,8 @@ local function signatureOf(list: { Model.Slot }): string
 		local entry = slot.Entry
 		if entry then
 			table.insert(words, `{entry.Key}|{slot.Template}|{slot.Width}|{entry.Factor}|{entry.Zone}|{if entry.Mutation then entry.Mutation.Factor else ""}`)
-			for _, part in entry.Parts or {} do
+			local parts: { Model.Part } = entry.Parts or {}
+			for _, part in parts do
 				table.insert(words, part.Look .. part.Text)
 			end
 		else
@@ -533,7 +536,7 @@ function EventTopController.Start()
 	EventTopController.Refresh()
 	-- HeistTimer apparaît ou disparaît : ce qui se tient sous la rangée change tout de suite.
 	local hud = playerGui:WaitForChild("UI_HUD", 30)
-	local timer = if hud then hud:FindFirstChild("HeistTimer") else nil
+	local timer: any = if hud then hud:FindFirstChild("HeistTimer") else nil
 	if timer then
 		timer:GetPropertyChangedSignal("Visible"):Connect(placeUnder)
 	end
