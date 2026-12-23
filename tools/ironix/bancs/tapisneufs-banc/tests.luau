@@ -61,9 +61,14 @@ local Formulas = require(Config.Formulas)
 -- 1. Quel tapis à quel niveau -------------------------------------------------------------------------
 local OLD = { "Base", "Silver", "Silver", "Gold", "Gold", "CashRegister", "CashRegister", "Police", "Police", "LaserVault", "LaserVault", "Ice", "Ice",
 	"Toxic", "Toxic", "Candy", "Candy", "Fire", "Fire", "Void", "Void", "Casino", "Casino", "Casino", "Casino" }
-local NEW = { "Base", "Silver", "Pizzeria", "Gold", "Bowling", "CashRegister", "Ring", "Police", "FireTruck", "LaserVault", "MoneyPress", "Ice", "Vault",
-	"Toxic", "Hamster", "Candy", "Candy", "Fire", "Forge", "Void", "Void", "Casino", "Castle", "Castle", "Turtle" }
-local ZONES = { "Japan", "PetShop", "Viking", "Egypt", "Knights", "Atlantis" }
+-- Tableau de Clément, recopié de tapis_regle_25_niveaux.md (1 à 25, puis un par zone).
+local NEW = { "Base", "Silver", "Supermarket", "Gold", "Ring", "CashRegister", "Pizzeria", "Police", "Bowling", "LaserVault", "Garage", "Ice", "Sorting",
+	"Toxic", "FireTruck", "Candy", "Cinema", "Fire", "Concert", "Void", "UFO", "Casino", "MoneyPress", "Vault", "SkyMall" }
+local ZONES = { "Japan", "Hamster", "Forge", "Egypt", "Castle", "Turtle" }
+-- La place au 23/12 (dix tapis et Japan posés) : un modèle pas encore posé laisse le tapis du niveau d'avant.
+local POSED = { "Ring", "Vault", "MoneyPress", "Bowling", "Pizzeria", "FireTruck", "Hamster", "Forge", "Castle", "Turtle", "Japan" }
+local NOW = { "Base", "Silver", "Silver", "Gold", "Ring", "CashRegister", "Pizzeria", "Police", "Bowling", "LaserVault", "LaserVault", "Ice", "Ice",
+	"Toxic", "FireTruck", "Candy", "Candy", "Fire", "Fire", "Void", "Void", "Casino", "MoneyPress", "Vault", "Vault" }
 
 local plots = newInst("Folder", "Plots", newInst("Folder", "Assets", ReplicatedStorage))
 local function template(name)
@@ -121,7 +126,7 @@ for level = 1, 25 do
 	check(MVS.VariantFor(level - 1) == expected[level], `niveau {level} : {expected[level]} (reçu {MVS.VariantFor(level - 1)})`)
 end
 for i, name in ZONES do
-	local want = if MODE == "today" then (if zones and i == 1 then "Japan" elseif zones then nil else "Turtle") else name
+	local want = if MODE == "today" then (if zones and i == 1 then "Japan" elseif zones then nil elseif ON then "SkyMall" else "Casino") else name
 	if want then check(MVS.VariantFor(24 + i) == want, `niveau {25 + i} : {want} (reçu {MVS.VariantFor(24 + i)})`) end
 end
 check(Upgrades.ById.Treadmill.MaxLevel == (if MODE == "today" then (if zones then Upgrades.ById.Treadmill.MaxLevel else 24) else 30), "nombre de niveaux vendus inchangé")
@@ -129,19 +134,27 @@ check(Formulas.TreadmillGain(2) == 24 and Formulas.TreadmillGain(14) == 98304 an
 check(Formulas.UpgradeCost("Treadmill", 23) == 2.5e15, "prix du niveau 25 inchangé (2,5 Qa)")
 
 -- Modèles neufs pas livrés (PROD avant la pose) : le tapis d'avant, à chaque niveau.
-deliver({ "Base", "Silver", "Gold", "CashRegister", "Police", "LaserVault", "Ice", "Toxic", "Candy", "Fire", "Void", "Casino" })
+local PLACED = { "Base", "Silver", "Gold", "CashRegister", "Police", "LaserVault", "Ice", "Toxic", "Candy", "Fire", "Void", "Casino" }
+deliver(PLACED)
 for level = 1, 25 do
 	check(MVS.VariantFor(level - 1) == OLD[level], `rien de neuf livré, niveau {level} : {OLD[level]} (reçu {MVS.VariantFor(level - 1)})`)
 end
 check(MVS.VariantFor(30) == "Casino", "rien de neuf livré, niveau 31 : Casino")
--- Un seul absent : les autres restent à leur niveau.
+for _, name in POSED do template(name) end
+for level = 1, 25 do
+	local want = if ON then NOW[level] else OLD[level]
+	check(MVS.VariantFor(level - 1) == want, `place du 23/12, niveau {level} : {want} (reçu {MVS.VariantFor(level - 1)})`)
+end
+if MODE ~= "today" then check(MVS.VariantFor(28) == "Forge" and MVS.VariantFor(29) == "Castle", "Egypt pas posé : Forge au niveau 29, Castle au 30") end
+-- Deux absents à la suite : les autres restent à leur niveau.
 deliver(ALL)
-plots:FindFirstChild("PLOT_Treadmill_Castle"):Destroy()
-check(MVS.VariantFor(22) == "Casino" and MVS.VariantFor(23) == "Casino", "Castle absent : Casino aux niveaux 23 et 24")
-check(MVS.VariantFor(24) == (if ON then "Turtle" else "Casino"), "Castle absent : le niveau 25 ne change pas")
+plots:FindFirstChild("PLOT_Treadmill_MoneyPress"):Destroy()
+plots:FindFirstChild("PLOT_Treadmill_Vault"):Destroy()
+check(MVS.VariantFor(22) == "Casino" and MVS.VariantFor(23) == "Casino", "MoneyPress et Vault absents : Casino aux niveaux 23 et 24")
+check(MVS.VariantFor(24) == (if ON then "SkyMall" else "Casino"), "MoneyPress et Vault absents : le niveau 25 ne change pas")
 -- Sans UsePoint : inutilisable, comme absent.
 plots:FindFirstChild("PLOT_Treadmill_Pizzeria"):FindFirstChild("UsePoint", true):Destroy()
-check(MVS.VariantFor(2) == "Silver", "Pizzeria sans UsePoint : Silver")
+check(MVS.VariantFor(6) == "CashRegister", "Pizzeria sans UsePoint : CashRegister")
 
 -- Joueur existant de niveau 5 (4 achats) qui arrive : son tapis change, son profil non ; amélioration ; départ.
 deliver(ALL)
@@ -155,7 +168,7 @@ owner = me
 assigned(me, plot)
 local got = treadmill()
 check(#got == 1 and got[1] ~= base and CollectionService:HasTag(got[1], "Treadmill"), "arrivée au niveau 5 : un seul tapis, neuf, taggé")
-check(MVS.GetVariant(plot) == (if ON then "Bowling" else "Gold"), `arrivée au niveau 5 : {MVS.GetVariant(plot)}`)
+check(MVS.GetVariant(plot) == (if ON then "Ring" else "Gold"), `arrivée au niveau 5 : {MVS.GetVariant(plot)}`)
 check(profile.Upgrades.Treadmill == 4 and profile.Cash == 12345, "profil intact")
 profile.Upgrades.Treadmill = 5
 me:SetAttribute("TreadmillLevel", 5)

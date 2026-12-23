@@ -2,26 +2,17 @@
 
 Interrupteur `TreadmillNewModels` / `…Dev` = true (visuel seul). Coupé, ou modèle absent : le jeu d'avant. Aucun Play, rien poussé.
 
-## À trancher d'abord : quel tapis à quel niveau (V0)
+## Quel tapis à quel niveau : le tableau de Clément (23/12 au soir)
 
-La règle de Clément, `tapis_regle_25_niveaux.md`, est citée par `effets_tapis.md` mais **n'est pas dans le dépôt**. Répartition V0 :
-les paliers d'avant gardent leur premier niveau, les dix neufs vont dans les niveaux où rien ne changeait.
+Source : `docs/claude/notes/2026-12-23_valide_matin/tapis_regle_25_niveaux.md`. Il remplace la V0 du matin. **En gras**, les neufs.
+1 Base · 2 Silver · **3 Supermarket** · 4 Gold · **5 Ring** · 6 CashRegister · **7 Pizzeria** · 8 Police · **9 Bowling** · 10 LaserVault ·
+**11 Garage** · 12 Ice · **13 Sorting** · 14 Toxic · **15 FireTruck** · 16 Candy · **17 Cinema** · 18 Fire · **19 Concert** · 20 Void ·
+**21 UFO** · 22 Casino · **23 MoneyPress** · **24 Vault** · **25 SkyMall**.
+Zones 7 à 12 : 26 Japan · **27 Hamster** · **28 Forge** · **29 Egypt** · **30 Castle** · **31 Turtle**. Zone fermée : pas de niveau en plus.
 
-| Niveau | Tapis | Niveau | Tapis | Niveau | Tapis |
-| --- | --- | --- | --- | --- | --- |
-| 1 | Base | 10 | LaserVault | 19 | **Forge** |
-| 2 | Silver | 11 | **MoneyPress** | 20, 21 | Void |
-| 3 | **Pizzeria** | 12 | Ice | 22 | Casino |
-| 4 | Gold | 13 | **Vault** | 23, 24 | **Castle** |
-| 5 | **Bowling** | 14 | Toxic | 25 | **Turtle** |
-| 6 | CashRegister | 15 | **Hamster** | 26 | Japan (zone 7) |
-| 7 | **Ring** | 16, 17 | Candy | 27 à 31 | PetShop, Viking, Egypt, Knights, Atlantis : pas livrés |
-| 8 | Police | 18 | Fire | | |
-| 9 | **FireTruck** | | | | |
-
-**Question à Clément** : Hamster, Forge, Castle et Turtle étaient-ils prévus pour les zones 8, 9, 11 et 12 (niveaux 27, 28, 30, 31) ?
-Leurs thèmes y ressemblent ; c'est une supposition, rien ne l'écrit. Si oui, déplacer quatre lignes de
-`Config/Upgrades` (`TreadmillNewVariants` vers `TreadmillLevelVariants`) ; mais on ne les verrait pas avant ces zones.
+Pas encore posé : le tapis du niveau d'avant. Il manque (place lue le 23/12 au matin) les modèles `PLOT_Treadmill_` Supermarket, Garage,
+Sorting, Cinema, Concert, UFO, SkyMall et Egypt, et les 18 images `UI_Icon_Treadmill_` de tous les neufs (Japan a la sienne).
+Aucun alias : PetShop, Viking, Knights et Atlantis n'ont jamais été posés, et le profil n'enregistre que le niveau.
 
 ## Ce qui change pour le joueur
 
@@ -60,7 +51,7 @@ Les 23 modèles et les 7 tapis de parcelle posés les ont : aucune ligne attendu
 
 ## Preuves
 
-- Banc neuf `tapisneufs` : 603 vérifications, 0 échec ; passes allumée (zones 7 à 12 ouvertes), zones du dépôt, coupée ; 9 mutants sur 9 vus.
+- (Lot du matin ; le tableau de Clément a ensuite porté `tapisneufs` à 681 vérifications et 10 mutants.) Banc neuf `tapisneufs` : 603 vérifications, 0 échec ; passes allumée (zones 7 à 12 ouvertes), zones du dépôt, coupée ; 9 mutants sur 9 vus.
   Niveaux 1 à 31, modèle absent ou sans `UsePoint`, arrivée d'un joueur existant, achat, départ, prix et gains ; chaque modèle à 61 instants
   contre la fonction de la note de Clément, et 9 positions écrites à la main ; coups, arrêt, distance, OFF, hors champ, autre joueur.
 - Voisins : `unlockv5` 217 (2 contrôles ajoutés), `zone7prep` 384, `zones8a12` 5 796, `fidelitemonde` 72, `mobileperf` 29, `l825` 108,
@@ -71,4 +62,4 @@ Les 23 modèles et les 7 tapis de parcelle posés les ont : aucune ligne attendu
 ## À regarder en jeu
 
 `workspace:SetAttribute("TreadmillLevelTest", n)` côté serveur, en Studio, montre le tapis du niveau enregistré n (n = niveau affiché − 1).
-Regarder surtout Bowling (4), Ring (6), Forge (18) et Turtle (24) en course, et le panneau d'amélioration à côté.
+Regarder surtout Ring (4), Bowling (8), FireTruck (14) et Vault (23) en course, et le panneau d'amélioration à côté.
