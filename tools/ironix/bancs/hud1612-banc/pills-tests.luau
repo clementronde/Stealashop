@@ -66,6 +66,24 @@ do
 	check("plus aucun bonus : l'écran part", gui(w) == nil)
 end
 
+---------------------------------------------------------------- image arrivée après la pastille (Cantin 23/12 : « il manque l'icône pour les amis »)
+-- Régression attrapée : bonus des amis montré avant que UI_HUD soit là, resté sans icône toute la partie.
+do
+	CLOCK.t = 1000000
+	BONUSES = { { Key = "Friend", Amount = "+0%" } }
+	local w = newWorld({ fixesdev = true, isDev = true })
+	w.Pills.Start()
+	local early = pill(w, "Bonus_Friend")
+	check("écran pas prêt : la pastille des amis est là, sans image", early ~= nil and early:FindFirstChild("Icon") == nil)
+	BONUSES = { { Key = "Friend", Amount = "+0%", Image = STUDIO_IMAGE } }
+	advance(2)
+	local late = pill(w, "Bonus_Friend")
+	check("écran prêt : l'icône des amis arrive", late ~= nil and late:FindFirstChild("Icon") ~= nil and late:FindFirstChild("Icon").Image == STUDIO_IMAGE)
+	check("une seule pastille des amis, sans ruban", pillKeys(w) == "Bonus_Friend" and ribbonCount(w) == 0, pillKeys(w))
+	advance(3)
+	check("image là : la pastille n'est plus refaite", pill(w, "Bonus_Friend") == late)
+end
+
 ---------------------------------------------------------------- un événement et un bonus côte à côte (ruban seulement pour l'événement)
 do
 	CLOCK.t = 1000000
