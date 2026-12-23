@@ -897,6 +897,19 @@ local CovetedFx: ModelSpec = {
 Models.CovetedFx = CovetedFx
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, CovetedFx)
 
+-- L-993, L-1016 (23/12) : effet de coup propre à une arme, ReplicatedStorage/Assets/FX/FX_Hit_<ToolId> (Id de Config/Tools),
+-- lu par WeaponFx/WeaponHitFx. Facultatif : sans lui, l'arme garde l'effet commun, et rien n'est écrit.
+local WeaponHitFx: ModelSpec = {
+	Key = "WeaponHitFx",
+	Label = "effets de coup des armes (FX_Hit_)",
+	Category = "Objets",
+	Prefix = "FX_Hit_",
+	Class = "Model",
+	Parts = {},
+}
+Models.WeaponHitFx = WeaponHitFx
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, WeaponHitFx)
+
 -- a446 (L-305 point 2, livrés par Clément le 2026-11-23) : contours « façon BD », ReplicatedStorage/Assets/FX/FX_Outline
 -- (contour #040435) et FX_OutlineFocus (blanc), deux Highlight sans Adornee. OutlineController (Config/Outlines) en copie
 -- l'aspect (OutlineColor, OutlineTransparency, FillColor, FillTransparency, DepthMode) sur sa réserve fixe. Absents :

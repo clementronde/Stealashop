@@ -5441,6 +5441,11 @@ local Features = {
 	-- l'essai de Cantin. false = comme avant.
 	MoneyFixes2212 = false,
 	MoneyFixes2212Dev = true,
+	-- Effet de coup propre à chaque arme sur les vitres (23/12, L-993, L-1016 ; ShatterController, WeaponFx/WeaponHitFx) : le
+	-- modèle Assets/FX/FX_Hit_<ToolId> de Clément joué à l'impact, en plus de l'effet commun. Lu à chaque coup. Visuel seul.
+	-- false = comme avant, exactement.
+	WeaponHitFx = true,
+	WeaponHitFxDev = true,
 }
 
 export type Features = typeof(Features)
