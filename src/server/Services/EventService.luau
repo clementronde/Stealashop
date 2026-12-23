@@ -200,6 +200,11 @@ function EventService.GetJournal(): { JournalEntry }
 	return table.clone(journal)
 end
 
+-- Durée (s) d'un lancement par un admin ; enveloppée par CountdownService (décompte jusqu'à une heure exacte, sa pluie d'objets).
+function EventService.LaunchDuration(format: LiveEvents.Format): number
+	return format.Duration
+end
+
 function EventService.Launch(eventId: string, who: string): (boolean, string)
 	local format = LiveEvents.ById[eventId]
 	if format == nil then
@@ -217,8 +222,9 @@ function EventService.Launch(eventId: string, who: string): (boolean, string)
 			launched[slot.Key] = true
 		end
 	end
-	begin(format, "Admin", t + format.Duration, who)
-	return true, string.format(LiveEvents.Messages.Started, format.DisplayName, LiveEvents.FormatTimer(format.Duration))
+	local duration = EventService.LaunchDuration(format)
+	begin(format, "Admin", t + duration, who)
+	return true, string.format(LiveEvents.Messages.Started, format.DisplayName, LiveEvents.FormatTimer(duration))
 end
 
 function EventService.Stop(who: string): (boolean, string)

@@ -172,6 +172,23 @@ if HILL_EVENT then
 	table.insert(Formats, { Id = "HillKing", DisplayName = "KING OF THE HILL", Effect = "Stay alone at the flag the longest to win an item", Duration = 3 * 60, Effects = {} } :: Format)
 end
 
+-- Compte à rebours de fête (idée 8 du 22/12 ; CountdownService, Config/Countdown) : le format n'existe qu'avec
+-- Features.CelebrationCountdown (ou …Dev dans le jeu DEV), lu au chargement. Lancé au panneau admin ou à une heure lue à chaud, jamais
+-- par Weekly ni Schedule (NextWeeklyStart pilote l'heure de la MAJ). Module absent (bancs à liste de modules fixe) : coupé.
+type CountdownConfig = { EventId: string, Party: string, Seconds: number, Messages: { Effect: string } }
+local COUNTDOWN: CountdownConfig? = (function(): CountdownConfig?
+	local ok, countdown = pcall(function(): any
+		if (require(script.Parent.Parent.LiveFeatures) :: any).On("CelebrationCountdown") ~= true then
+			return nil
+		end
+		return (require :: any)(script.Parent:FindFirstChild("Countdown"))
+	end)
+	return if ok and type(countdown) == "table" then countdown :: any else nil
+end)()
+if COUNTDOWN then
+	table.insert(Formats, { Id = COUNTDOWN.EventId, DisplayName = `{COUNTDOWN.Party} COUNTDOWN`, Effect = COUNTDOWN.Messages.Effect, Duration = COUNTDOWN.Seconds, Effects = {} } :: Format)
+end
+
 -- Le rendez-vous du samedi, 16 h à Paris (L-216 point 6), 30 min (V0), chaque semaine ; c'est aussi l'heure de la MAJ.
 local Weekly: { Weekly } = {
 	{ Event = "AdminAbuse", Weekday = 6, Time = "16:00", Zone = "Paris", Duration = 30 * 60 },
@@ -338,6 +355,9 @@ if POTIONS_ON then
 end
 if HILL_EVENT then
 	Pills.HillKing = { Short = "KING OF THE HILL", Color = "#FFD23F", Glyph = "👑" }
+end
+if COUNTDOWN then
+	Pills[COUNTDOWN.EventId] = { Short = COUNTDOWN.Party, Color = "#FFD23F", Glyph = "🎆" }
 end
 for id in Pills do
 	assert(ById[id] ~= nil or id == "ServerLuck", `Config.LiveEvents : pastille sur un format inconnu {id}`)

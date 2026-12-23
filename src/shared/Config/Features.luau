@@ -5472,6 +5472,12 @@ local Features = {
 	-- Lu à chaque aube. false = rien, comme avant.
 	FeaturedStore = false,
 	FeaturedStoreDev = false,
+	-- Idée 8 du 22/12 (Cantin n'a pas encore choisi) : compte à rebours de fête, puis feux d'artifice, pluie d'objets et un titre gardé
+	-- par les joueurs présents à zéro (CountdownService, Config/Countdown ; format Countdown de Config/LiveEvents, titre de Config/Titles).
+	-- Lancé au panneau admin ou aux heures de la clé Countdown_UnixTimes (Creator Hub > Configs). Lu au démarrage. Après la fête, le
+	-- laisser allumé : éteint, le titre gagné n'est plus montré (le profil le garde). false = ni format, ni titre, ni service, comme avant.
+	CelebrationCountdown = false,
+	CelebrationCountdownDev = false,
 }
 
 export type Features = typeof(Features)
