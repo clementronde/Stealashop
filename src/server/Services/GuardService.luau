@@ -1435,6 +1435,15 @@ local function isUsable(template: Model): boolean
 	return template:FindFirstChildOfClass("Humanoid") ~= nil and root ~= nil and root:IsA("BasePart")
 end
 
+-- L-1017 (Clément, 23/12) : le modèle du vigile de `store` : son attribut texte GuardModel (Contract/Attributes : un modèle
+-- d'Assets/Guards) ; absent, inconnu ou inutilisable (sans Humanoid ou HumanoidRootPart) : celui de la zone, comme avant.
+-- Vigiles de jour du magasin seulement (ronde, vol, objet repris, intrus) ; ceux de nuit gardent nightTemplate.
+GuardService._StoreTemplate = function(store: Model, zone: number): Model?
+	local name = store:GetAttribute("GuardModel")
+	local own = if type(name) == "string" then findGuardModel(name) else nil
+	return if own and isUsable(own) then own else findTemplate(zone)
+end
+
 -- Le groupe de collision des vigiles, enregistré au premier besoin ; nil s'il est indisponible.
 local function guardGroup(): string?
 	local ok = pcall(function()
@@ -6031,7 +6040,7 @@ GuardService._DayPatrolTick = function(now: number)
 		-- Hors de l'image : le rig de remplacement peut demander d'attendre.
 		task.spawn(function()
 			local ok, err = pcall(function()
-				local template = findTemplate(zone)
+				local template = GuardService._StoreTemplate(store, zone)
 				if template and not isUsable(template) then
 					template = nil
 				end
@@ -6511,7 +6520,7 @@ local function spawnForCarrier(player: Player, payload: any, store: Model)
 		warn(`[GuardService] zone de l'objet de {player.Name} inconnue ({payload.Zone}) : pas de vigile`)
 		return
 	end
-	local template = findTemplate(zone)
+	local template = GuardService._StoreTemplate(store, zone)
 	if template and not isUsable(template) then
 		warnOnce(
 			`bad:{template:GetFullName()}`,
@@ -6813,7 +6822,7 @@ function GuardService.ChaseIntruder(player: Player, store: Model): boolean
 		warn(`[GuardService] {store:GetFullName()} : attribut Zone invalide ({zone}), pas de vigile pour {player.Name}`)
 		return false
 	end
-	local template = findTemplate(zone)
+	local template = GuardService._StoreTemplate(store, zone)
 	if template and not isUsable(template) then
 		template = nil
 	end
