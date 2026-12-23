@@ -97,6 +97,7 @@ local fwd, right = spawnCF.LookVector, spawnCF.RightVector
 local function P(f, s, h) return spawnPos + fwd * f + right * s + UP * h end
 
 local playerPos = gates[1] + corridor * 25 + corridor:Cross(UP) * 8
+if _G.CAMION_JOUEUR then playerPos = spawnPos + corridor * _G.CAMION_JOUEUR end -- joueur n studs après le camion
 playerPos = Vector3.new(playerPos.X, ground(playerPos, spawnPos.Y), playerPos.Z)
 
 -- Camion ------------------------------------------------------------------------------------------------------

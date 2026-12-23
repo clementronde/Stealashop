@@ -3,8 +3,8 @@
 -- Mise en scène A choisie par Clément le 23/12 (P/camion/film_A.mp4). Tout est éteint : rien ne change tant que le code ne le lit pas.
 -- En Edit, DEV ou LAB, par l'opérateur. DRY_RUN = true : rien n'est écrit, le script construit à part et vérifie.
 -- REVERT = true (avec DRY_RUN = false) : retire l'écran neuf (ou remet celui d'avant s'il y en avait un).
--- Images : Truck et Rays viennent de UI_EventTop (à poser AVANT), la batte de l'icône ICON_TOOL_Bat, la pointe de
--- publier_camion_scene_2026-12-23.ps1, qui écrit le _pret ; c'est le _pret qu'on lance pour poser. Aucun script dans l'UI.
+-- Images : Truck et Rays viennent de UI_EventTop (à poser AVANT), la batte de l'icône ICON_TOOL_Bat, la pointe
+-- est la flèche de bord du tuto. Toutes sont déjà publiées : rien à publier. Aucun script dans l'UI.
 
 local DRY_RUN = true
 local REVERT = false
@@ -13,7 +13,6 @@ local PLACES = { [131580149465482] = "DEV", [97573431489081] = "LAB" }
 
 local ServerStorage = game:GetService("ServerStorage")
 local StarterGui = game:GetService("StarterGui")
-local InsertService = game:GetService("InsertService")
 local History = game:GetService("ChangeHistoryService")
 assert(game:GetService("RunService"):IsEdit(), "camion : à lancer en Edit, pas en Play.")
 assert(PLACES[game.PlaceId], `camion : place {game.PlaceId} refusée (DEV ou LAB seulement).`)
@@ -36,16 +35,7 @@ if REVERT then
 end
 
 -- Images ---------------------------------------------------------------------------------------------------------
-local DECALS = {
-	["Arrow"] = "",
-}
-local IMG, missing = {}, {}
-if DECALS.Arrow ~= "" then
-	local ok, model = pcall(function() return InsertService:LoadAsset(tonumber(DECALS.Arrow)) end)
-	local decal = ok and model and model:FindFirstChildWhichIsA("Decal", true)
-	if decal then IMG.Arrow = decal.Texture end
-	if ok and model then model:Destroy() end
-end
+local IMG, missing = { Arrow = "rbxassetid://126678153641140" }, {} -- UI_Icon_Tuto_EdgeArrow, déjà publiée (pointe vers la droite)
 local top = StarterGui:FindFirstChild("UI_EventTop")
 local looks = top and top:FindFirstChild("Looks", true)
 local lookTruck = looks and looks:FindFirstChild("Truck")

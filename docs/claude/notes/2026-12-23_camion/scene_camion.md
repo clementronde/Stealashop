@@ -37,7 +37,10 @@ impact + 0,30      -39 ; 12 ; -14 x s      -6 ; 9,2 ; -3,5 x s      56
 impact + 1,80      -36 ; 11,5 ; -14 x s    -6 ; 9 ; -3,5 x s        53
 impact + 2,35      caméra du joueur
 Courbes : u³(6u²-15u+10) pour la course et le retour, u²(3-2u) ailleurs. Secousse à l'impact : 0,55 x exp(-d / 0,11).
-Joueur à plus de 400 studs (ou plus loin que le camion) : la caméra part 200 studs vers lui, saute au moment où elle va le plus vite, puis fait les 200 derniers studs dans la rue du camion. Même durée partout. Le code exact est dans tools/clement/video/camion_scene_A_LAB.luau (cameraAt).
+Joueur à plus de 400 studs du camion, même côté : la caméra fait 200 studs devant lui, saute au moment où elle va le plus vite, puis fait les 200 derniers studs dans la rue du camion.
+Joueur plus loin que le camion : de 0 à 0,50 s, demi-tour lisse autour du joueur (courbe u²(3-2u), 6 studs plus haut au milieu), puis la même course vers le camion, de 0,50 à 1,25 s, avec le même saut. À l'écran, la caméra avance toujours droit devant elle.
+Retour dans ces deux cas : elle recule du camion, saute au milieu, puis finit de reculer jusqu'au joueur, déjà dans le sens de son regard.
+Le demi-tour vaut pour un joueur tourné vers le fond de la rue ; dans le jeu, tourner de l'angle réel entre son regard et la direction du camion (0 à 180°, par le plus court). Même durée partout. Code exact : cameraAt dans tools/clement/video/camion_scene_A_LAB.luau.
 
 PLACES (X ; haut ; Z de l'oeil à 1,25 / impact - 0,10 / impact + 0,30 / impact + 1,80)
 Zone 1  camion 89.9 : 43.9 ; 8.5 ; -10 / 47.9 ; 9.5 ; -13 / 50.9 ; 12 ; -14 / 53.9 ; 11.5 ; -14
@@ -56,7 +59,7 @@ Hauteurs comptées depuis le sol du repère. Zones 1 à 6 : repères lus dans la
 
 ÉCRAN UI_TruckGuide (neuf, éteint ; noms à ajouter au contrat)
 Scene : SkipHit, SkipLabel ; Banner (Pop.PopScale, FaceIncoming, FaceCrash, EventTitle, EventText) ; Prompt (CratesText, HitText) ; Bat (Swing).
-Marker : EventIcon, ZoneLabel, DistanceLabel, ArrowDown, ArrowSide. DeviceScale : même règle que UI_EventTop.
+Marker : EventIcon, ZoneLabel, DistanceLabel, ArrowDown, ArrowSide. DeviceScale : même règle que UI_EventTop. La pointe est la flèche de bord du tuto (126678153641140), déjà publiée.
 0,05 « TRUCK INCOMING! / ZONE n » ; impact « TRUCK CRASH! / GO TO ZONE n! » ; impact + 0,33 « CRATES INSIDE! » ; impact + 1,08 « HIT THE TRUCK! », deux coups de batte à + 1,34 et + 1,66. Jamais un nombre de caisses en dur.
 
 CAMION PENDANT LA SCÈNE, sur la copie locale seulement : portes RearDoor_L et RearDoor_R ouvertes à impact + 0,25, claquées à + 1,00, caisses visibles entre les deux.
