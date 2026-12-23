@@ -54,6 +54,7 @@ local Mutations = require(Shared.Config.Mutations)
 local Formulas = require(Shared.Config.Formulas)
 local LiveFeatures = require(Shared.LiveFeatures)
 local Net = require(Shared.Net.Net)
+local TheftScreens = require(Shared.TheftScreens)
 
 local DataService = require(script.Parent.DataService)
 local DisplayService = require(script.Parent.DisplayService)
@@ -294,6 +295,7 @@ local function onSteal(thief: Player, victim: Player, entry: any)
 	end
 	local offer = Monetization.RevengeOfferFor(def.Rarity)
 	if offer == nil or not MonetizationService.IsEnabled() then
+		TheftScreens.SendClosedOffer(thief, victim, entry, income) -- 23/12 : au DEV, l'écran se voit, achat fermé
 		return
 	end
 	-- Aucune copie d'un objet vendu en Robux (décision de Cantin) : les objets de la caisse exclusive, retirés compris.

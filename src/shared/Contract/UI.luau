@@ -2874,8 +2874,9 @@ table.insert(UI.Screens, {
 })
 
 -- « WANTED » (Cantin 21/12 ; Features.WantedList, WantedController) : une copie de List.Template par intrus présent dans la
--- boutique du joueur. Enabled = false au repos, le code l'allume. Écran demandé à Clément, pas encore livré : facultatif (absent :
--- rien, aucun repli). Holding (il porte un de mes objets) et Cross (croix rouge, il est sorti) : cachés au repos.
+-- boutique du joueur. Enabled = false au repos, le code l'allume. Écran de Clément (DEV v2849 à v2854), facultatif (absent :
+-- rien, aucun repli). Holding (il porte un de mes objets) et Cross (croix rouge, il est sorti) : cachés au repos. Attributs de
+-- Clément : Template NormalSize et WideSize, éléments NormalPosition et WidePosition (affiche large quand Holding est montré).
 table.insert(UI.Screens, {
 	Name = "UI_Wanted",
 	Class = "ScreenGui",
@@ -2887,8 +2888,36 @@ table.insert(UI.Screens, {
 		{ Path = "List.Template.PlayerName", Class = "TextLabel" },
 		{ Path = "List.Template.Holding", Class = "GuiObject" },
 		{ Path = "List.Template.Cross", Class = "GuiObject" },
+		{ Path = "List.Template.Holding.ItemIcon", Class = "ImageLabel", Optional = true, Note = "l'objet volé n'est pas montré" },
+		{ Path = "List.Template.Holding.ItemRate", Class = "TextLabel", Optional = true, Note = "son $/s n'est pas écrit" },
+		{ Path = "List.More", Class = "GuiObject", Optional = true, Note = "pas de « +N » quand toutes les affiches ne tiennent pas" },
+		{ Path = "List.More.Label", Class = "TextLabel", Optional = true },
 	} :: { Element },
 })
+
+-- L-1002 (Clément 22/12 ; Features.Revenge et StealWin ; TheftScreensController) : écrans d'un vol réussi entre joueurs, chez la
+-- victime et chez le voleur. Facultatifs : absents, le message et la carte ITEM SECURED d'avant. Enabled = false au repos ;
+-- attributs de l'écran SideGap et SmallScreenTop. Chaque texte a son ombre F2R_Shadow_<Nom>, écrite avec lui.
+do
+	local function theftScreen(name: string, who: string, buttons: { string }, texts: { string })
+		local elements: { Element } = {
+			{ Path = "Panel", Class = "GuiObject" },
+			{ Path = `Panel.{who}View`, Class = "ViewportFrame", Optional = true, Note = "le portrait 2D à la place de l'avatar" },
+			{ Path = `Panel.{who}Portrait`, Class = "ImageLabel", Optional = true, Note = "pas de portrait sans avatar 3D" },
+			{ Path = `Panel.{who}Name`, Class = "TextLabel" },
+			{ Path = "Panel.ItemIcon", Class = "ImageLabel" },
+		}
+		for _, text in texts do
+			table.insert(elements, { Path = `Panel.{text}`, Class = "TextLabel" })
+		end
+		for _, button in buttons do
+			table.insert(elements, { Path = `Panel.{button}`, Class = BUTTON })
+		end
+		table.insert(UI.Screens, { Name = name, Class = "ScreenGui", Optional = true, Elements = elements })
+	end
+	theftScreen("UI_Revenge", "Thief", { "Hit_GetBack", "Hit_Close" }, { "ItemName", "ItemRarity", "ItemRate", "CopyLabel", "ActionLabel", "GetBackButton.PriceText" })
+	theftScreen("UI_StealWin", "Victim", { "Hit_Skip" }, { "ItemName", "ItemRarity", "ItemRate" })
+end
 
 -- « Roi de la colline » (Cantin 21/12 ; Features.HillEvent, HillController) : classement de la manche, une copie de List.Template
 -- par joueur qui a marqué. Écran demandé à Clément, pas encore livré : facultatif (absent : rien). Enabled = false au repos.

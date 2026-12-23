@@ -968,7 +968,8 @@ local function escapeScreen(tier: string?, rarity: string?, itemId: string?, sec
 		return
 	end
 	local state = newEscape(screen, "Escape")
-	local bannered = playBanner(screen, itemId, secured) -- L-999 : avant lineFlash, qui rend Card comme il la trouve (cachée)
+	local win = sibling("TheftScreensController") -- L-1002 : « YOU STOLE IT! » (UI_StealWin) à la place de la carte
+	local bannered = (win ~= nil and win.CoverEscape(screen, itemId, secured)) or playBanner(screen, itemId, secured) -- L-999 : avant lineFlash, qui rend Card comme il la trouve (cachée)
 	-- Objet ramené (vague 46) : Title et Subtitle passagers, remis par resetEscape.
 	local itemRarity, itemText = itemInfo(itemId)
 	local lineColor = if itemRarity and switchOn("SafeLineFlash") then rarityColor(itemRarity) else nil

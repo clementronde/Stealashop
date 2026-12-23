@@ -1623,6 +1623,7 @@ local List: { RemoteDef } = {
 			{ Name = "name", Kind = "string", Max = MAX_ID_LENGTH },
 			{ Name = "inside", Kind = "boolean" },
 			{ Name = "holding", Kind = "boolean" },
+			{ Name = "itemId", Kind = "string", Max = MAX_ID_LENGTH, Optional = true }, -- 23/12 : l'objet porté
 		},
 	},
 	{
