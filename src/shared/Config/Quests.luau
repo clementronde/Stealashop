@@ -21,11 +21,32 @@
 --   StealPlayer  objet volé à un autre joueur ou à un bot et déposé chez soi (PvPService.OnTheftEnded « Stolen »,
 --                BotService.OnTheft « Stolen ») ;
 --   BreakWindow  vitrine de magasin PNJ cassée par le joueur (WindowService.OnBroken, Kind NPC, Breaker).
+--
+-- Quêtes élargies (23/12, idée 2 ; Features.QuestsPlus / QuestsPlusDev) : 3 quêtes tirées parmi List et PlusList, jamais deux
+-- du même genre (GenreOf), jamais une quête impossible ici et maintenant (champs « Conditions » de Quest) ; les 3 réclamées
+-- donnent Bonus, une fois par jour. « Meilleure zone » : la plus haute zone braquée dont le joueur a la Speed et les dégâts
+-- (seul), figée au tirage. Événements en plus :
+--   BestZone, NewStore, CleanHeist   objet de magasin PNJ de la map rapporté par son premier porteur (pris à un autre joueur, il
+--                ne compte pas) : de la meilleure zone, ou au-dessus ; d'un magasin pas encore compté ce jour ; sans être
+--                attrapé (une capture remet la quête à 0, et l'objet porté à ce moment-là ne compte plus) ;
+--   RareItem     objet sorti d'un colis (comme OpenBox), de rareté Rarity ou mieux ;
+--   Collect      argent ramassé sur un présentoir (DisplayService.OnCashOut, « Pad » ou « Auto »), une fois par CollectSeconds ;
+--   HitPlayer    coup de batte sur un joueur (BatService.OnHit, jamais le coup léger de la zone safe) ;
+--   TeamBreak    vitrine PNJ cassée à plusieurs : chacun l'a frappée dans les TeamSeconds dernières secondes ;
+--   BreakBest    vitrine PNJ cassée dans la meilleure zone, ou au-dessus ;
+--   HitTruck     coup sur le camion d'événement (tag EventTruck).
+-- StealPlayer, HitPlayer, TeamBreak : comptés une fois par autre joueur et par jour ; encore à 0 et devenues impossibles
+-- (serveur vidé), elles sont remplacées (SwapSeconds).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Wheel = require(script.Parent.Wheel)
 
-export type Event = "Heist" | "OpenBox" | "EarnCash" | "Treadmill" | "StealPlayer" | "BreakWindow"
+-- QuestsPlus : minutes de revenus du bonus des 3 quêtes réclamées. V0 : 10, le plus gros lot d'argent de List ; 5 marche aussi.
+local BONUS_MINUTES = 10
+
+export type Event =
+	"Heist" | "OpenBox" | "EarnCash" | "Treadmill" | "StealPlayer" | "BreakWindow"
+	| "BestZone" | "NewStore" | "CleanHeist" | "RareItem" | "Collect" | "HitPlayer" | "TeamBreak" | "BreakBest" | "HitTruck"
 
 export type Quest = {
 	Id: string, -- clé gardée dans le profil (jamais changer celle d'une quête en jeu)
@@ -37,6 +58,14 @@ export type Quest = {
 	RewardText: string, -- texte de RewardLabel (anglais)
 	Weight: number, -- poids du tirage du jour
 	Icon: string?, -- Decal ICON_<Icon> livré par Clément (Contract/Icons) ; absent : l'icône du Template reste
+	Rarity: string?, -- RareItem : rareté la plus basse qui compte
+	-- Conditions du tirage (QuestsPlus seulement) ; absente : toujours faisable.
+	Feature: string?, -- interrupteur de Config/Features sans lequel la quête n'avance pas
+	MinZone: number?, -- meilleure zone du joueur (voir l'en-tête), au moins
+	Stores: number?, -- magasins PNJ de la map jusqu'à sa meilleure zone, au moins
+	Others: number?, -- autres joueurs du serveur qu'elle peut viser, au moins (ni dans le tuto, ni protégés débutant)
+	OthersShop: boolean?, -- ceux-ci ont aussi un objet exposé, à voler (la boutique du bot suffit)
+	OwnShop: boolean?, -- le joueur a un objet exposé et pas l'encaissement automatique
 }
 
 local Quests = {
@@ -94,6 +123,8 @@ local Quests = {
 			RewardText = "Best box",
 			Weight = 1, -- V0 proposé (Cantin, 20/11)
 			Icon = "QUEST_StealPlayer",
+			Others = 1,
+			OthersShop = true,
 		},
 		{
 			Id = "BreakWindow",
@@ -106,7 +137,135 @@ local Quests = {
 			Icon = "QUEST_BreakWindow",
 		},
 	} :: { Quest },
-	-- Quête par Id (rempli plus bas depuis List).
+	-- 23/12 (QuestsPlus) : les quêtes en plus. Lots : ceux de List seulement. Objectifs et poids : V0. Objectif en nombre : 5
+	-- au plus (un ancien serveur le montre sur une quête de List, voir QuestService).
+	PlusList = {
+		{
+			Id = "BestZone",
+			Event = "BestZone",
+			Goal = 2,
+			Text = "Rob %s stores in your best zone",
+			Reward = { Kind = "Cash", Minutes = 10 },
+			RewardText = "10 min cash",
+			Weight = 2,
+			MinZone = 2,
+		},
+		{
+			Id = "NewStore",
+			Event = "NewStore",
+			Goal = 3,
+			Text = "Rob %s different stores",
+			Reward = { Kind = "Box", Rank = 2 },
+			RewardText = "Rare box",
+			Weight = 2,
+			Stores = 3,
+		},
+		{
+			Id = "CleanHeist",
+			Event = "CleanHeist",
+			Goal = 2,
+			Text = "Rob %s stores without getting caught",
+			Reward = { Kind = "Boost", Minutes = 10 },
+			RewardText = "×2 Cash for 10 min",
+			Weight = 2,
+		},
+		{
+			Id = "RareItem",
+			Event = "RareItem",
+			Goal = 2,
+			Text = "Find %s Uncommon or better items",
+			Reward = { Kind = "Box", Rank = 2 },
+			RewardText = "Rare box",
+			Weight = 2,
+			Rarity = "Uncommon",
+			MinZone = 3, -- 67 % des colis de la zone 3 (26 % en zone 2, 3 % en zone 1)
+		},
+		{
+			Id = "Collect",
+			Event = "Collect",
+			Goal = 5,
+			Text = "Collect your shop cash %s times",
+			Reward = { Kind = "Cash", Minutes = 5 },
+			RewardText = "5 min cash",
+			Weight = 2,
+			OwnShop = true,
+		},
+		{
+			Id = "TreadmillLong",
+			Event = "Treadmill",
+			Goal = 300,
+			Text = "Run %s on the treadmill",
+			Reward = { Kind = "Cash", Minutes = 10 },
+			RewardText = "10 min cash",
+			Weight = 1,
+		},
+		{
+			Id = "HitPlayer",
+			Event = "HitPlayer",
+			Goal = 2,
+			Text = "Hit %s different players with your bat",
+			Reward = { Kind = "Cash", Minutes = 10 },
+			RewardText = "10 min cash",
+			Weight = 2,
+			Feature = "BatFreePvP",
+			Others = 2,
+		},
+		{
+			Id = "TeamBreak",
+			Event = "TeamBreak",
+			Goal = 1,
+			Text = "Break a store window with another player",
+			Reward = { Kind = "Boost", Minutes = 10 },
+			RewardText = "×2 Cash for 10 min",
+			Weight = 2,
+			Others = 1,
+		},
+		{
+			Id = "BreakBest",
+			Event = "BreakBest",
+			Goal = 2,
+			Text = "Break %s windows in your best zone",
+			Reward = { Kind = "Potion", Potion = "Money", Count = 1 },
+			RewardText = "Money potion",
+			Weight = 2,
+			MinZone = 2,
+		},
+		{
+			Id = "HitTruck",
+			Event = "HitTruck",
+			Goal = 1, -- un joueur fort casse un camion de petite zone en un coup
+			Text = "Hit the event truck",
+			Reward = { Kind = "Cash", Minutes = 5 },
+			RewardText = "5 min cash",
+			Weight = 1,
+			Feature = "TruckEvent",
+		},
+	} :: { Quest },
+	-- Genre de chaque événement : jamais deux quêtes du même genre le même jour. « Player » : toutes celles qui demandent
+	-- un autre joueur (une au plus par jour).
+	GenreOf = {
+		Heist = "Heist",
+		BestZone = "Heist",
+		NewStore = "Heist",
+		CleanHeist = "Heist",
+		OpenBox = "Box",
+		RareItem = "Box",
+		EarnCash = "Cash",
+		Collect = "Cash",
+		Treadmill = "Treadmill",
+		StealPlayer = "Player",
+		HitPlayer = "Player",
+		TeamBreak = "Player",
+		BreakWindow = "Window",
+		BreakBest = "Window",
+		HitTruck = "Truck",
+	} :: { [string]: string },
+	-- Lot en plus quand les 3 quêtes du jour sont réclamées. De l'argent : un inventaire plein ne le bloque pas.
+	Bonus = { Kind = "Cash", Minutes = BONUS_MINUTES } :: Wheel.Prize,
+	TeamSeconds = 60, -- V0
+	CollectSeconds = 60, -- V0 : Collect, au moins ce temps (s) entre deux ramassages comptés
+	SwapSeconds = 180, -- V0 : au moins ce temps (s) entre deux contrôles des quêtes « Player » devenues impossibles
+	-- Quête par Id (rempli plus bas depuis List et PlusList).
 	ById = {} :: { [string]: Quest },
 
 	-- Longueur d'un jour UTC (comme Config/Rewards.DayLength).
@@ -139,6 +298,7 @@ local Quests = {
 		ClaimText = "CLAIM",
 		ClaimedText = "DONE",
 		Timer = "New quests in %s", -- %s = « 12:34:56 »
+		Bonus = "All quests done! %s", -- QuestsPlus ; %s = le message du lot (« +$12K cash! »)
 	},
 }
 
@@ -156,20 +316,24 @@ do
 		ok, Potions = pcall(require, module :: any)
 	end
 	if ok and type(Potions) == "table" and Potions.On == false then
-		for _, quest in Quests.List do
-			local reward = quest.Reward
-			local potion = if reward.Kind == "Potion" then Potions.ById[reward.Potion or ""] else nil
-			if potion ~= nil and potion.Id == "Money" then
-				local minutes: number = potion.Duration / 60
-				quest.Reward = { Kind = "Boost", Minutes = minutes }
-				quest.RewardText = `×2 Cash for {minutes} min` -- même écriture que EarnCash (le boost est toujours ×2)
+		for _, list in { Quests.List, Quests.PlusList } do
+			for _, quest in list do
+				local reward = quest.Reward
+				local potion = if reward.Kind == "Potion" then Potions.ById[reward.Potion or ""] else nil
+				if potion ~= nil and potion.Id == "Money" then
+					local minutes: number = potion.Duration / 60
+					quest.Reward = { Kind = "Boost", Minutes = minutes }
+					quest.RewardText = `×2 Cash for {minutes} min` -- même écriture que EarnCash (le boost est toujours ×2)
+				end
 			end
 		end
 	end
 end
 
-for _, quest in Quests.List do
-	Quests.ById[quest.Id] = quest
+for _, list in { Quests.List, Quests.PlusList } do
+	for _, quest in list do
+		Quests.ById[quest.Id] = quest
+	end
 end
 
 export type Quests = typeof(Quests)
