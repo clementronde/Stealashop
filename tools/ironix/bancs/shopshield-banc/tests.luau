@@ -58,6 +58,7 @@ local gpGrid = make("Frame", { Name = "Grid" }, gamepasses)
 local gpCard = frameIn(gpGrid, "Template", 1)
 label(gpCard, "ItemName", "AUTO COLLECT")
 label(gpCard, "Effect", "FOREVER")
+make("ImageLabel", { Name = "Icon", Image = "rbxassetid://1" }, gpCard)
 buyButton(gpCard, "99", V38) -- v26 : carte pas encore mise en page au clonage (AbsoluteSize à 0, posée plus bas)
 local boosts = make("Frame", { Name = "BoostsSection", Size = s2(1, 0) }, content)
 local bGrid = make("Frame", { Name = "Grid" }, boosts)
@@ -65,6 +66,7 @@ local bCard = frameIn(bGrid, "Template", 1)
 bCard:SetAttribute("Src", "Boosts")
 label(bCard, "ItemName", "SAMPLE")
 label(bCard, "Effect", "SAMPLE")
+make("ImageLabel", { Name = "Icon", Image = "rbxassetid://1" }, bCard)
 buyButton(bCard, "79", true)
 if not V38 then
 	for _, name in { "Template_Cash", "Template_Speed" } do
@@ -282,8 +284,8 @@ for text, count in SS_MEASURES do
 	check(count == 1, `{text} mesuré une seule fois ({count})`)
 end
 check((next(SS_MEASURES) ~= nil) == CENTER, "mesures seulement interrupteur allumé")
--- Une carte hors échelle garde ses places, quel que soit son prix.
+-- Écran v26 : une carte hors échelle garde ses places, quel que soit son prix (v38 : sur Template, elle est centrée, banc boutiquev38).
 local fast = el("FastOpen", "Price")
-check(fast ~= nil and near(fast.Position.X.Scale, L.price[1]) and near(fast.Size.X.Scale, L.price[3]), "carte hors échelle : places de Clément")
+check(V38 or fast ~= nil and near(fast.Position.X.Scale, L.price[1]) and near(fast.Size.X.Scale, L.price[3]), "carte hors échelle : places de Clément")
 
 summary(`shopshield {PASS}`)
