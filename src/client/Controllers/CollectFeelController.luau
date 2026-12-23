@@ -113,7 +113,7 @@ local function cashRow(): GuiObject?
 	end
 	local ancestor = label:FindFirstAncestor(CASH_ROW)
 	if ancestor and ancestor:IsA("GuiObject") then
-		return ancestor :: GuiObject
+		return if Motion.Inner then Motion.Inner(ancestor :: GuiObject) else ancestor :: GuiObject -- L-1025 : son cadre Content, s'il est posé
 	end
 	return label :: GuiObject
 end

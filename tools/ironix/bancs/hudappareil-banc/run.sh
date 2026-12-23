@@ -20,7 +20,7 @@ jouer() { # <src> <nom>
 		printf -- '--!nocheck\nVERBOSE = %s\nDETAIL = %s\nSOURCES = {}\n' "$([ "${VERBOSE:-}" = 1 ] && echo true || echo false)" "$([ "${DETAIL:-}" = 1 ] && echo true || echo false)"
 		bloc POSE "$POSE"
 		tr -d '\r' < "$H/arbre.luau"
-		(cd "$1" && { find shared -name '*.luau'; echo $C/HudController.luau; echo $C/HotbarController.luau; echo $C/TreadmillGoalController.luau; echo $C/UI/HudDevice.luau; } | sort) | while read -r f; do
+		(cd "$1" && { find shared -name '*.luau'; echo $C/HudController.luau; echo $C/HotbarController.luau; echo $C/TreadmillGoalController.luau; echo $C/UI/HudDevice.luau; echo $C/TvPositionController.luau; } | sort) | while read -r f; do
 			[ -f "$1/$f" ] && bloc "SOURCES[\"$f\"]" "$1/$f"
 		done
 		tr -d '\r' < "$H/tests.luau"
@@ -40,7 +40,7 @@ if [ -n "${MUTANTS:-}" ]; then
 	mutant() { # <nom> <fichier> <perl>
 		[ "$MUTANTS" = 1 ] || [ "$MUTANTS" = "$1" ] || return 0
 		local d="$TMP/src-$1"; mkdir -p "$d"; cp -r "$SRC/shared" "$d/"; mkdir -p "$d/$C/UI"
-		cp "$SRC/$C/HudController.luau" "$SRC/$C/HotbarController.luau" "$SRC/$C/TreadmillGoalController.luau" "$d/$C/"; cp "$SRC/$C/UI/HudDevice.luau" "$d/$C/UI/"
+		cp "$SRC/$C/HudController.luau" "$SRC/$C/HotbarController.luau" "$SRC/$C/TreadmillGoalController.luau" "$SRC/$C/TvPositionController.luau" "$d/$C/"; cp "$SRC/$C/UI/HudDevice.luau" "$d/$C/UI/"
 		perl -0pi -e "$3" "$d/$2"
 		total=$((total + 1))
 		if cmp -s "$SRC/$2" "$d/$2"; then echo "mutant $1 : ÉCHEC, rien changé"; failed=$((failed + 1)); return; fi
@@ -64,6 +64,12 @@ if [ -n "${MUTANTS:-}" ]; then
 	mutant sans-interrupteur $U 's/if LiveFeatures\.On\("HudPerDevice"\) then guiObject/if true then guiObject/'
 	mutant ecran-pas-dessine $U 's/watch\(gui, "AbsoluteSize"\)//'
 	mutant 7-barre-trop-large $C/TreadmillGoalController.luau 's/PC_SCALE_V8 = 1\.57/PC_SCALE_V8 = 2.6/'
+	V=$C/TvPositionController.luau
+	mutant 9-partout $V 's/if HudDevice\.TvMargin\(\)\.Y <= 0 then/if false then/'
+	mutant 9-deux-regles $V 's/if owned and owned\[object\.Name\] then/if false then/'
+	mutant 9-deux-fois $V 's/object:SetAttribute\(ATTRIBUTE, nil\)//'
+	mutant 9-mal-forme $V 's/typeof\(tv\) ~= "UDim2" or //'
+	mutant 9-ecran-neuf $V 's/playerGui\.DescendantAdded:Connect\(function\(object: Instance\)\s*TvPositionController\.Place\(object\)/playerGui.DescendantAdded:Connect(function()/'
 	mutant ancienne-place $C/HudController.luau 's/ and not \(HudDevice and HudDevice\.Ready\(\)\)//'
 fi
 echo "$LABEL : $total vérification(s), $failed échec(s)"

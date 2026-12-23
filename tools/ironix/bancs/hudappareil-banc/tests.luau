@@ -439,7 +439,7 @@ local function world(app, options)
 	end
 	nuit("Day", 462)
 	local heartbeat = signal()
-	local runService = { IsStudio = function() return false end, IsRunning = function() return false end, IsClient = function() return true end,
+	local runService = { IsStudio = function() return options.studio == true end, IsRunning = function() return false end, IsClient = function() return true end,
 		IsServer = function() return false end, Heartbeat = heartbeat, RenderStepped = signal(), Stepped = signal(), PreRender = signal() }
 	local generic = setmetatable({}, { __index = function() return function() return false end end })
 	local services = { ReplicatedStorage = replicated, RunService = runService, Workspace = workspace, UserInputService = uis,
@@ -509,7 +509,17 @@ local function world(app, options)
 	local W = { Hud = screens.UI_HUD, Bar = screens.UI_Hotbar.Bar, Ad = screens.UI_TreadmillAd, UIS = uis, Core = core, App = app, Nuit = nuit,
 		Camera = workspace.CurrentCamera, Inventaire = function() for _, fn in listeners do fn() end end }
 	-- Section 7 : la barre de zone (vrai TreadmillGoalController), joueur sur le tapis ; taille du modèle v8 relevée le 23/12.
+	W.PlayerGui = playerGui
+	W.Tv = function() -- vrai TvPositionController, comme le Loader (Init)
+		playerGui.DescendantAdded = signal()
+		req(controllers:FindFirstChild("TvPositionController")).Init()
+	end
+	W.Arrive = function(gui) -- Roblox : DescendantAdded pour l'écran et tout ce qu'il contient
+		playerGui.DescendantAdded:Fire(gui)
+		for _, object in gui:GetDescendants() do playerGui.DescendantAdded:Fire(object) end
+	end
 	W.Marge = function() return req(ui:FindFirstChild("HudDevice")).TvMargin() end
+	W.Gui = guiService
 	W.BarreDeZone = function()
 		local goal = new("BillboardGui", { Name = "BB_TreadmillGoal", Size = UDim2.fromOffset(352, 107) }, new("Folder", { Name = "Assets" }, replicated))
 		new("Frame", { Name = "Panel", Visible = true, Position = UDim2.new(0, 0, 0, 0), Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0, 0) }, goal)
@@ -815,12 +825,80 @@ do
 	local bar = W.BarreDeZone()
 	local rect = W.Mesure()[bar]
 	check(near(rect.y, 54), string.format("console sans barre de Roblox : objectif de zone à 54 px du haut (%.0f)", rect.y))
+	for _, studio in { true, false } do
+		local W2 = world(APPAREILS[4], { pose = true, studio = studio })
+		W2.Gui.ViewportDisplaySize = Enum.DisplaySize.Large
+		check(near(W2.Marge().Y, if studio then 54 else 0), `grand écran, {if studio then "Studio (Device Simulator) : comme une console" else "vrai PC branché à une télé : comme un PC"}`)
+	end
 	for i, app in APPAREILS do
 		local margin = world(app, { pose = true }).Marge()
 		check(near(margin.X, if i == 5 then 96 else 0) and near(margin.Y, if i == 5 then 54 else 0), `{app.nom} : HudDevice.TvMargin ({margin.X}, {margin.Y})`)
 	end
 	local off = world(APPAREILS[5], { pose = true, coupe = { "GamepadSupport" } }).Marge()
 	check(off.X == 0 and off.Y == 0, "GamepadSupport coupé : aucune marge")
+end
+
+---------------------------------------------------------------- 9. TvPosition de Clément (L-980), vrai TvPositionController
+if SOURCES["client/Controllers/TvPositionController.luau"] then
+	local REST, TV = UDim2.new(1, -20, 0.5, 16), UDim2.new(1, -100, 0.5, 16)
+	local function ecran(W, nom, element, tv)
+		local gui = new("ScreenGui", { Name = nom })
+		local dock = new("Frame", { Name = element, Position = REST, Size = UDim2.new(0.32, 0, 0.5, 0), AnchorPoint = Vector2.new(1, 0.5) }, gui)
+		if tv ~= nil then dock:SetAttribute("TvPosition", tv) end
+		return gui, dock
+	end
+	for i, app in APPAREILS do
+		local W = world(app, { pose = true })
+		local gui, dock = ecran(W, "UI_Displayed", "Dock", TV)
+		gui.Parent = W.PlayerGui
+		W.Tv()
+		local late, lateDock = ecran(W, "UI_SkillTree", "CloseButton", TV)
+		late.Parent = W.PlayerGui
+		W.Arrive(late)
+		check(dock.Position == (if i == 5 then TV else REST) and lateDock.Position == (if i == 5 then TV else REST), `{app.nom} : TvPosition {if i == 5 then "appliquée, écran déjà là ou arrivé après" else "ignorée"}`)
+		check((dock:GetAttribute("TvPosition") == nil) == (i == 5), `{app.nom} : attribut {if i == 5 then "retiré de la copie" else "intact"}`)
+	end
+	do
+		local W = world(APPAREILS[5], { pose = true, coupe = { "GamepadSupport" } })
+		local gui, dock = ecran(W, "UI_Displayed", "Dock", TV)
+		gui.Parent = W.PlayerGui
+		W.Tv()
+		check(dock.Position == REST, "GamepadSupport coupé, console : rien ne bouge")
+	end
+	do -- attribut mal formé ou absent ; copie d'un écran ; écran plus grand
+		local W = world(APPAREILS[5], { pose = true })
+		W.Tv()
+		for _, bad in { "100", 5, Vector2.new(0, 48), true } do
+			local gui, dock = ecran(W, "UI_TheftAlert", "Banner", bad)
+			gui.Parent = W.PlayerGui
+			check(pcall(W.Arrive, gui) and dock.Position == REST, `attribut mal formé ({typeof(bad)}) : la place de Clément`)
+		end
+		local plain, plainDock = ecran(W, "UI_TheftAlert", "Banner", nil)
+		plain.Parent = W.PlayerGui
+		W.Arrive(plain)
+		check(plainDock.Position == REST, "attribut absent : la place de Clément")
+		-- Les éléments que le code place déjà : la règle du code seule (HudDevice, HudMenuController).
+		local hud = W.Hud
+		for _, name in { "TopLeftRow", "BottomLeft", "NightCountdown", "DropButton" } do
+			local object = hud:FindFirstChild(name)
+			local before = object.Position
+			object:SetAttribute("TvPosition", UDim2.new(0.5, 0, 0.5, 0))
+			W.Arrive(hud)
+			check(object.Position == before, `UI_HUD.{name} : placé par le code, TvPosition ignorée`)
+		end
+	end
+	do -- 3840 × 2160 : le décalage double, la part de Position ne double pas ; copie d'une copie : une seule fois
+		local W = world({ nom = "4K", w = 3840, h = 2160, gauche = 0, droite = 0, bas = 0, doigt = false, console = true, kind = "Console" }, { pose = true })
+		W.Tv()
+		local gui, dock = ecran(W, "UI_EventPills_F2R", "Pills", TV)
+		gui.Parent = W.PlayerGui
+		W.Arrive(gui)
+		check(dock.Position == UDim2.new(1, -180, 0.5, 16), `console 4K : décalage de 80 px doublé ({tostring(dock.Position)})`)
+		local copy = gui:Clone()
+		copy.Parent = W.PlayerGui
+		W.Arrive(copy)
+		check(copy:FindFirstChild("Pills").Position == UDim2.new(1, -180, 0.5, 16), "copie de l'écran : pas décalée une seconde fois")
+	end
 end
 
 print(`{checks} vérification(s), {fails} échec(s)`)

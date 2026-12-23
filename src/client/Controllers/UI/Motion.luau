@@ -578,7 +578,12 @@ end
 
 -- Le point fixe, en part de `object` : son milieu ; pour un texte sans fond collé d'un côté de sa case, le milieu du texte
 -- (le milieu de la case ferait glisser le texte de côté). Texte pas encore mesuré : rien ne bouge sur cet axe.
+local pivots: { [GuiObject]: Vector2? } = setmetatable({}, { __mode = "k" }) :: any -- Motion.Inner
 local function middleOf(object: GuiObject): Vector2
+	local pivot = pivots[object]
+	if pivot then
+		return pivot
+	end
 	local x, y = 0.5, 0.5
 	if object:IsA("TextLabel") and object.BackgroundTransparency >= 1 then
 		local label = object :: TextLabel
@@ -690,6 +695,30 @@ end
 
 function Motion.Uncenter(object: GuiObject, scale: UIScale)
 	centerOff(object, scale)
+end
+
+-- L-1025 (accord de Clément, 23/12) : ce qui grossit dans `object`, un élément rangé par une liste (CashRow) : son cadre
+-- intérieur Content, sinon lui-même. Content est plus large que son dessin : son point fixe est le milieu de ce qu'il montre
+-- (enfants visibles), relu tant qu'il ne grossit pas.
+function Motion.Inner(object: GuiObject): GuiObject
+	local content = object:FindFirstChild("Content")
+	if content == nil or not content:IsA("GuiObject") then
+		return object
+	end
+	if content:FindFirstChildOfClass("UIScale") == nil then
+		local left, right = math.huge, -math.huge
+		for _, child in content:GetChildren() do
+			if child:IsA("GuiObject") and child.Visible and child.AbsoluteSize.X > 0 then
+				left = math.min(left, child.AbsolutePosition.X)
+				right = math.max(right, child.AbsolutePosition.X + child.AbsoluteSize.X)
+			end
+		end
+		local width = content.AbsoluteSize.X
+		pivots[content] = if width > 0 and right > left
+			then Vector2.new(math.clamp(((left + right) / 2 - content.AbsolutePosition.X) / width, 0, 1), 0.5)
+			else nil
+	end
+	return content
 end
 
 -- Appear (Pop, Stamp) ne peut pas charger Motion, qui le charge : il reçoit les deux fonctions ici. Module d'avant : rien.

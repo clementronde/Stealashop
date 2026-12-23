@@ -65,7 +65,7 @@ Placé par le code :
 | Rangée du haut du HUD (`TopLeftRow`), avec une barre Roblox de 58 px | 7 px du haut | 54 px |
 | Objectif de zone, sans barre de Roblox | 4 px du haut | 54 px (avec barre : 62, inchangé) |
 | Invites du bouton E dynamique | 12 px des bords | 96 et 54 px |
-| Compteurs, nuit, barre du bas, DROP | déjà dans les marges (L-1005) | inchangé |
+| Compteurs, nuit, barre du bas, DROP | hors marges | dans les marges **dès que la pose du HUD (L-1005) est faite**, pas avant |
 
 Hors marges mais seulement en repli (écran de Clément absent) : pastilles d'événement (19 px à droite), minuteurs de potion (19 px à gauche). Pas touchés.
 
@@ -83,7 +83,7 @@ Attendu faute de vraie console : la hauteur de la barre de Roblox à la télé. 
 | `UI_Displayed` | `CloseButton` | 28 px à droite | 96 |
 | `UI_EventPills_F2R` | `Ribbon` | 11 px du haut | 54 |
 
-`CashPlusButton`, `NightCountdown` et `Cash` : le code les rentre maintenant sur console ; à revoir avec les autres. `UI_Revenge`, `UI_StealWin`, `UI_Wanted` et `UI_Obtained` sont arrivés après cette mesure : à mesurer. À trancher aussi : une image de bouton R2 sur les bulles.
+`CashPlusButton`, `NightCountdown` et `Cash` : le code les rentre sur console une fois la pose L-1005 faite (correction du 23/12 au soir : elle ne l'était pas dans le DEV). `UI_Revenge`, `UI_StealWin`, `UI_Wanted` et `UI_Obtained` sont arrivés après cette mesure : à mesurer. À trancher aussi : une image de bouton R2 sur les bulles.
 
 ## Essai de Cantin (8 min, dans Studio)
 
@@ -119,3 +119,24 @@ Ne se vérifie pas dans Studio : fluidité réelle, lisibilité à 3 m, vraie zo
 ## Fichiers
 
 `GamepadController`, `Config/Gamepad` ; accroches : `BubbleController`, `UnlockBannerController`, `HelpInviteController`, `TreadmillAdController` (une fonction `Close` chacun pour les trois derniers), `RewardsController`, `HudMenuController`, `TreadmillGoalController`, `PromptDynamicController`, `UI/HudDevice` (`TvMargin`), `first/LoadingScreen`.
+
+## Suite du 23/12 au soir : `TvPosition` (L-980) et `CashRow.Content` (L-1025)
+
+**`TvPosition`**, nouveau `TvPositionController` : sur console seulement, l'élément prend la place écrite dans l'attribut.
+
+- Format : attribut `TvPosition`, type **UDim2**, sur le `GuiObject` lui-même. C'est la place complète voulue à 1920 × 1080, avec l'`AnchorPoint` d'aujourd'hui. Exemple : `UI_Displayed.Dock`, `Position` = `{1, -20}, {0.5, 16}`, `TvPosition` = `{1, -100}, {0.5, 16}`. Son script le fait déjà ainsi.
+- Écran plus grand (4K) : seul l'écart en px entre les deux places grandit.
+- Appliqué dès que l'élément arrive, avant que ses animations retiennent leur place de repos ; retiré de la copie du joueur ensuite, donc jamais deux fois.
+- Ignoré sur `UI_HUD.TopLeftRow`, `BottomLeft`, `NightCountdown`, `DropButton` et `UI_Hotbar.Bar` : le code les place déjà.
+- Absent, d'un autre type, hors console ou `GamepadSupport` coupé : rien n'est écrit.
+- Différences avec sa proposition : pas de `Position` recalculée en entier en 4K, pas de seconde application sur une copie, éléments du code exclus, coupure par l'interrupteur.
+
+**Studio** : Roblox dit que `IsTenFootInterface` n'est vrai que sur une vraie console. Dans Studio seulement, un grand écran (`ViewportDisplaySize = Large`) compte donc comme une télé, pour que l'essai montre les marges. Pas vérifié : que l'écran console du Device Simulator donne bien `Large`. Contrôle simple au début de l'essai : la rangée du haut du HUD descend nettement sous le haut de l'écran.
+
+**`CashRow.Content`** : l'icône et le revenu sont trouvés avec ou sans `Content`. Avec, c'est `Content` qui grossit, autour du milieu de son dessin (ses 42 px de décalage à droite sont comptés). Sans, comme avant. Autres lecteurs de `CashRow` vus : `HudDevice`, `RobuxShopController`, `HudController`, `PotionController` cherchent par nom, `Content` ne les gêne pas.
+
+**À poser maintenant** : les 11 `TvPosition` et les 7 ancres tout de suite ; `CONTENT = true` et la pose du HUD (L-1005) dès que ce code est dans `main` et dans Studio. Le code de L-1005 est déjà dans `main`, allumé partout ; tant que la pose n'est pas faite, rien ne bouge.
+
+**Accroches** : `UI/Motion` (`Motion.Inner`, point fixe d'un cadre `Content`), `CollectFeelController` (une ligne), `UI/HudDevice` (grand écran dans Studio).
+
+Preuves : `hudappareil` 239 vérifications et 5 mutants neufs rouges, `centreui` 143 vérifications et 23 mutants rouges dont 3 neufs, typecheck 28 / 1.
