@@ -60,7 +60,7 @@ check(KeptOdds.Sanitize(nil) == nil and KeptOdds.Sanitize(1) == 2 and KeptOdds.S
 -- 2. mutations connues, même coupées
 check(Mutations.IsValid({ Effect = "Disco" }) and Mutations.Sanitize({ Effect = "Meteor" }).Effect == "Meteor", "Disco et Meteor gardées par Sanitize et IsValid")
 check(near(Mutations.IncomeMultiplier({ Effect = "Disco" }, 10), 3) and near(Mutations.IncomeMultiplier({ Effect = "Meteor" }, 10), 4), "revenu ×3 et ×4")
-check(Mutations.Label({ Effect = "Disco" }) == "DISCO" and Mutations.ItemName("Soda", { Effect = "Meteor" }) == "Meteor Soda", "étiquettes")
+check(Mutations.Label({ Effect = "Disco" }) == "DISCO" and Mutations.ItemName("Soda", { Effect = "Meteor" }) == "Lava Soda", "étiquettes")
 check(#Mutations.Effects == 7, "les 7 effets ordinaires seuls dans les tirages et l'index")
 
 -- 3. tirage : la fonction du serveur, extraite
