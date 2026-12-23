@@ -23,7 +23,7 @@ local Animations = {}
 Animations.FolderName = "Animations"
 Animations.PlayerFolder = { "Assets", "Animations", "Player" }
 
--- 229 animations du joueur (lot B2 : + Sleep et Collect de L-526 ; 10/12 : + Unbox_Open de L-725, et les 3 ToolIdle_* de L-698 ; 02/12 : + les 4 ToolIdle_* de L-562 ; + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
+-- 231 animations du joueur (lot B2 : + Sleep et Collect de L-526 ; 10/12 : + Unbox_Open de L-725, et les 3 ToolIdle_* de L-698 ; 02/12 : + les 4 ToolIdle_* de L-562 ; + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
 -- retirés en v2 ; HoldItem ajoutée en vague 56 ; TrapStuck et TrapNetted en vague 72 ; les 7 Unbox_* de L-237 ;
 -- Unbox_Stomp et Unbox_Slam en vague 74 ; TrapSlip, a286).
 Animations.Player = {
