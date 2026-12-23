@@ -5152,7 +5152,7 @@ local Features = {
 	SpeedOfferOnCatch = true,
 	SpeedOfferOnCatchDev = true,
 	-- Essais gratuits des gamepasses (Creator Hub) : un essai n'est ni gardé après sa fin, ni sauvegardé, ni compté comme un achat
-	-- (MonetizationService.Trials). N'active aucun essai chez Roblox. Coupé : un essai compte comme un achat, comme avant.
+	-- (MonetizationService.Trials). Roblox muet : le doute est gardé au profil jusqu'à sa réponse (C43, 23/12). N'active aucun essai chez Roblox. Coupé : un essai compte comme un achat, comme avant.
 	PassTrials = true,
 	PassTrialsDev = true,
 	-- L-995 point 5, L-997 (Clément et Cantin, 22/12 ; « Oui, fusionne ») : tuto à 8 consignes, par-dessus le tuto v7 : les textes

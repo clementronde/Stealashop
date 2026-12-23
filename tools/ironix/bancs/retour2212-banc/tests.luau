@@ -1,7 +1,7 @@
 --!nocheck
 -- Banc retour2212 (voir run.sh). Attentes en littéraux : 20 s entre deux sollicitations, 45 s après le premier encaissement,
 -- 180 s entre deux offres (Cantin 15/12), 86 400 s par jour, textes vus par le joueur, gamepass ×2 Speed 19 R$ (id 2101984255).
-local ON = SCENARIO ~= "off"
+local ON = SCENARIO ~= "off" and SCENARIO ~= "revenucoupe"
 UserInputServiceStub.WindowFocusReleased, UserInputServiceStub.WindowFocused = newSignal(), newSignal()
 
 WEEKLY = {}
@@ -82,7 +82,7 @@ function MarketplaceStub.UserOwnsGamePassAsync(self, userId, passId)
 	return ownsBefore(self, userId, passId) or (TRIAL[userId] ~= nil and TRIAL[userId][passId] == true)
 end
 function MarketplaceStub.GetPassOwnershipAsync(_self, player, passId)
-	taskLib.wait(0.1)
+	taskLib.wait(MARKET.ownsDelay) -- 0,1 s ; Roblox lent : comme UserOwnsGamePassAsync
 	OWNERSHIP_CALLS += 1
 	if OWNERSHIP_FAILS > 0 then
 		OWNERSHIP_FAILS -= 1
@@ -260,20 +260,22 @@ if SCENARIO == "panne" then
 	advance(1)
 	check(MonetizationService.GetIncomeMultiplier(p) == 2, "l'effet tout de suite, sans attendre les 3 essais de lecture")
 	advance(14)
-	local function clean(when)
+	-- C43 (23/12) : le doute est maintenant noté dans le profil, comme un doute (« Unsure », jamais true), pour que l'acheteur revenu
+	-- pendant une autre panne garde son gamepass ; avant, ces contrôles exigeaient un profil vide pendant tout le doute.
+	local function clean(when, note)
 		check(MonetizationService.GetIncomeMultiplier(p) == 2 and p:GetAttribute("PassDoubleCash") == true, when .. " : effet donné")
-		check(dataOf(p).Monetization.Passes.DoubleCash == nil and #WEEKLY == 0, when .. " : ni cache ni classement")
+		check(dataOf(p).Monetization.Passes.DoubleCash == note and #WEEKLY == 0, `{when} : noté {tostring(note)}, rien au classement`)
 	end
-	clean("panne")
+	clean("panne", "Unsure")
 	check(MonetizationService.GetTemporaryIncomeMultiplier(p) == 1 and MonetizationService.Gift.coveredBy(p, "DoubleCash") == "DoubleCash", "doute : compté en entier, comme un acheteur (packs, cadeaux)")
 	advance(300)
-	clean("panne de 5 min")
+	clean("panne de 5 min", "Unsure")
 	OWNERSHIP_FAILS, OWNERSHIP_EMPTY = 0, true
 	advance(200)
-	clean("réponse vide, Roblox le dit pourtant possédé")
+	clean("réponse vide, Roblox le dit pourtant possédé", "Unsure")
 	OWNERSHIP_EMPTY = false
 	advance(65)
-	clean("Roblox répond « essai »")
+	clean("Roblox répond « essai »", nil)
 	check(p:GetAttribute("PassTrialDoubleCash") == true, "essai reconnu : achetable dans la boutique")
 	TRIAL[5101] = nil
 	advance(75)
@@ -300,7 +302,7 @@ if SCENARIO == "panne" then
 	MARKET.owns[5103][CASH.Id] = true -- jamais vu possédé avant (autre jeu de sauvegarde, achat hors du jeu)
 	local r = join("Ancien", old, 5103)
 	advance(3)
-	check(MonetizationService.GetIncomeMultiplier(r) == 2 and dataOf(r).Monetization.Passes.DoubleCash == nil, "gamepass jamais vu : effet dès l'arrivée, pas encore gardé")
+	check(MonetizationService.GetIncomeMultiplier(r) == 2 and dataOf(r).Monetization.Passes.DoubleCash == "Unsure", "gamepass jamais vu : effet dès l'arrivée, gardé comme un doute (C43)")
 	advance(197)
 	check(r:GetAttribute("PassDoubleSpeed") == true and dataOf(r).Monetization.Passes.DoubleSpeed == true, "effet et cache d'avant gardés")
 	check(MonetizationService.Gift.coveredBy(r, "DoubleSpeed") == "DoubleSpeed" and r:GetAttribute("PassTrialDoubleSpeed") == nil, "toujours à lui : pas de cadeau, « Owned » dans la boutique")
@@ -313,6 +315,295 @@ if SCENARIO == "panne" then
 	advance(75)
 	check(dataOf(r).Monetization.Passes.DoubleSpeed == true and #WEEKLY == 1, "confirmé : rien au classement (acheté avant cette séance, faux signal de fin d'achat compris)")
 	summary("scénario retour2212-panne")
+	return
+end
+
+if SCENARIO == "revenu" or SCENARIO == "revenucoupe" then
+	-- C43 (23/12) : gamepass acheté ou essayé pendant que Roblox ne sait pas dire « acheté ou essai », puis retours pendant d'autres
+	-- pannes. revenucoupe : PassTrials coupé, un essai compte comme un achat, comme avant le 22/12.
+	local DisplayService = serverModule("DisplayService")
+	local STANDS = Monetization.PassByKey.ExtraStands
+	local BOTH = { CASH.Id, STANDS.Id }
+	local doubt = if ON then "Unsure" else true
+	local function pass(id, value) -- Roblox : possession par achat des deux gamepasses
+		MARKET.owns[id] = if value then { [CASH.Id] = true, [STANDS.Id] = true } else {}
+	end
+	-- « lecture » : seul « acheté ou essai ? » est en panne ; « tout » : possession aussi ; nil : Roblox répond.
+	local function outage(what)
+		OWNERSHIP_FAILS = if what then 1e9 else 0
+		for _, other in Monetization.Passes do
+			MARKET.ownsFails[other.Id] = if what == "tout" then 1e9 else nil
+		end
+	end
+	local function notes(p)
+		local passes = dataOf(p).Monetization.Passes
+		return passes.DoubleCash, passes.ExtraStands
+	end
+	local function noted(p, value)
+		local a, b = notes(p)
+		return a == value and b == value
+	end
+	local function bonus(p)
+		local n = 0
+		for key in dataOf(p).Display do
+			if tonumber(key) >= 21 then
+				n += 1
+			end
+		end
+		return n
+	end
+	local function owned8(p) -- ses 8 canettes sont dans le profil : rien de perdu
+		local n = 0
+		for uid in dataOf(p).Items do
+			if string.sub(uid, 1, 2) == "c-" then
+				n += 1
+			end
+		end
+		return n == 8
+	end
+	local base = 0 -- revenu de 4 canettes sans gamepass
+	local function full(p, when) -- 8 objets au lieu de 4, ×2 : 4 fois le revenu sans gamepass
+		check(p:GetAttribute("DisplaySlotsUnlocked") == 8 and bonus(p) == 4, `{when} : 8 présentoirs, 4 objets bonus exposés ({p:GetAttribute("DisplaySlotsUnlocked")}, {bonus(p)})`)
+		check(base > 0 and p:GetAttribute("Income") == 4 * base, `{when} : 8 objets à ×2 ({p:GetAttribute("Income")} $/s, sans gamepass {base})`)
+	end
+	local function none(p, when)
+		check(p:GetAttribute("DisplaySlotsUnlocked") == 4 and bonus(p) == 0 and owned8(p), `{when} : 4 présentoirs, les objets sont dans l'inventaire`)
+		check(p:GetAttribute("Income") == base and noted(p, nil), `{when} : ×1, plus rien dans le profil`)
+	end
+	-- Première séance : boutique 1 (présentoirs bonus posés), 4 canettes ; les deux gamepasses pris, 4 canettes de plus exposées.
+	local function first(name, id)
+		local data = profile(true)
+		data.Items, data.Display = {}, {}
+		for index = 1, 4 do
+			addItem(data, `c-{index}`, "Z1_CanetteDeSoda", index, 1)
+		end
+		local p = join(name, data, id)
+		advance(5)
+		base = p:GetAttribute("Income")
+		check(p:GetAttribute("DisplaySlotsUnlocked") == 4 and base > 0, `{name} : 4 présentoirs au départ`)
+		return p
+	end
+	local function take(p)
+		for _, passId in BOTH do
+			finishPassPurchase(p, passId, true)
+		end
+		advance(10)
+		for index = 5, 8 do
+			addItem(dataOf(p), `c-{index}`, "Z1_ChocolatDeDubai", nil, 1)
+			DisplayService.PlaceItem(p, `c-{index}`, 16 + index)
+		end
+		advance(2)
+	end
+	local function again(p, name, id)
+		leave(p)
+		advance(5)
+		return join(name, nil, id)
+	end
+
+	section("acheté, jamais confirmé ; retour avec Roblox lent")
+	local p = first("Lent", 5201)
+	pass(5201, true)
+	outage("lecture")
+	take(p)
+	full(p, "achat")
+	check(noted(p, doubt), `profil : {tostring(doubt)}`)
+	local counted = if ON then 0 else 2
+	check(#WEEKLY == counted, `classement : {counted}, comme avant ({#WEEKLY})`)
+	MARKET.ownsDelay = 5
+	outage(nil)
+	p = again(p, "Lent", 5201)
+	full(p, "Roblox lent, à l'arrivée")
+	check(MonetizationService.GetTemporaryIncomeMultiplier(p) == 1, "gains hors ligne : compté en entier, comme tout doute")
+	advance(3)
+	full(p, "Roblox lent, avant la réponse")
+	advance(120)
+	full(p, "Roblox a répondu « acheté »")
+	check(noted(p, true) and #WEEKLY == counted, `confirmé : gardé pour de bon, classement inchangé ({#WEEKLY})`)
+	MARKET.ownsDelay = 0.1
+	leave(p)
+
+	section("acheté, jamais confirmé ; deux retours avec Roblox en panne, puis Roblox revenu")
+	WEEKLY = {}
+	SAVED["Player_5202"] = nil
+	p = first("EnPanne", 5202)
+	pass(5202, true)
+	outage("lecture")
+	take(p)
+	outage("tout")
+	p = again(p, "EnPanne", 5202)
+	full(p, "panne, à l'arrivée")
+	advance(300)
+	full(p, "panne, 5 min après")
+	p = again(p, "EnPanne", 5202)
+	full(p, "panne, 2e retour")
+	check(noted(p, doubt), `toujours {tostring(doubt)} dans le profil`)
+	outage("lecture")
+	advance(65)
+	full(p, "Roblox le dit possédé, sans dire s'il est acheté")
+	check(noted(p, doubt), `toujours {tostring(doubt)}`)
+	outage(nil)
+	advance(65)
+	full(p, "Roblox revenu")
+	check(noted(p, true) and #WEEKLY == counted, `confirmé : gardé pour de bon ({#WEEKLY})`)
+	outage("tout")
+	p = again(p, "EnPanne", 5202)
+	full(p, "confirmé, puis une autre panne")
+	check(noted(p, true), "un achat confirmé ne redevient jamais un doute")
+	outage(nil)
+	pass(5202, false) -- remboursé
+	advance(65)
+	none(p, "Roblox répond « pas possédé »")
+	leave(p)
+
+	local function trial(id, value)
+		TRIAL[id] = if value then { [CASH.Id] = true, [STANDS.Id] = true } else nil
+	end
+	section("essai commencé pendant une panne : quatre départs et retours, jamais définitif")
+	WEEKLY = {}
+	p = first("Essai", 5203)
+	trial(5203, true)
+	outage("lecture")
+	take(p)
+	full(p, "essai pris pendant la panne")
+	trial(5203, false) -- un essai dure une séance (doc Roblox)
+	outage("tout")
+	for trip = 1, 4 do
+		p = again(p, "Essai", 5203)
+		advance(130)
+		full(p, `panne, retour {trip} : Roblox muet, effet gardé`)
+		check(noted(p, doubt) and #WEEKLY == counted, `retour {trip} : profil {tostring(doubt)}, classement inchangé`)
+	end
+	outage("lecture")
+	p = again(p, "Essai", 5203)
+	advance(3)
+	none(p, "Roblox dit « pas possédé » à l'arrivée : fini en 3 s, « acheté ou essai ? » encore en panne")
+	outage("tout")
+	p = again(p, "Essai", 5203)
+	advance(130)
+	none(p, "revenu dans une nouvelle panne : rien ne revient")
+	leave(p)
+	outage(nil)
+
+	section("essai commencé pendant une panne, Roblox revient pendant la séance suivante")
+	p = first("Seance", 5204)
+	trial(5204, true)
+	outage("lecture")
+	take(p)
+	trial(5204, false)
+	outage("tout")
+	p = again(p, "Seance", 5204)
+	advance(30)
+	full(p, "Roblox muet")
+	outage(nil)
+	advance(62)
+	none(p, "Roblox revenu : fini en 62 s au plus, sans repartir")
+	leave(p)
+
+	if ON then
+		section("Roblox répond « essai » : la note part tout de suite")
+		p = first("Certain", 5205)
+		trial(5205, true)
+		outage("lecture")
+		take(p)
+		check(noted(p, "Unsure"), "doute noté")
+		outage(nil)
+		advance(62)
+		full(p, "essai reconnu : effet gardé")
+		check(noted(p, nil) and p:GetAttribute("PassTrialExtraStands") == true, "essai certain : plus rien dans le profil")
+		outage("lecture")
+		advance(130)
+		check(noted(p, nil), "essai certain, puis panne : toujours rien de noté")
+		trial(5205, false)
+		outage("tout")
+		p = again(p, "Certain", 5205)
+		advance(5)
+		none(p, "essai certain, retour en panne : pas d'effet")
+		leave(p)
+		outage(nil)
+		section("revenu avec la note, Roblox le dit encore en essai à la fin d'un achat")
+		p = first("Encore", 5206)
+		trial(5206, true)
+		outage("lecture")
+		take(p)
+		outage("tout")
+		p = again(p, "Encore", 5206)
+		advance(20)
+		outage(nil)
+		finishPassPurchase(p, CASH.Id, true)
+		advance(1)
+		check(dataOf(p).Monetization.Passes.DoubleCash == nil and p:GetAttribute("PassTrialDoubleCash") == true, "« essai » : la note part sans attendre la relecture de l'arrivée")
+		leave(p)
+		trial(5206, false)
+	end
+
+	section("essai pendant une panne, retour en panne, puis vrai achat")
+	WEEKLY = {}
+	p = first("Achete", 5207)
+	trial(5207, true)
+	outage("lecture")
+	take(p)
+	trial(5207, false)
+	outage("tout")
+	p = again(p, "Achete", 5207)
+	advance(20)
+	outage(nil)
+	pass(5207, true)
+	finishPassPurchase(p, CASH.Id, true)
+	finishPassPurchase(p, CASH.Id, true)
+	advance(130)
+	check(dataOf(p).Monetization.Passes.DoubleCash == true and MonetizationService.GetIncomeMultiplier(p) == 2, "acheté : ×2, gardé pour de bon")
+	local cash = 0
+	for _, price in WEEKLY do
+		cash += if price == CASH.Price then 1 else 0
+	end
+	check(cash == 1, `×2 Cash compté une fois au classement ({cash})`)
+	leave(p)
+
+	section("gamepass offert par un joueur : inchangé")
+	WEEKLY = {}
+	local data = profile(true)
+	data.Monetization.GiftedPasses = { DoubleCash = true }
+	data.Monetization.Passes = { DoubleCash = doubt }
+	outage("tout")
+	p = join("Offert", data, 5208)
+	advance(20)
+	check(MonetizationService.GetIncomeMultiplier(p) == 2 and MonetizationService.Gift.coveredBy(p, "DoubleCash") == "DoubleCash", "panne : à lui, pas de 2e cadeau")
+	outage(nil)
+	trial(5208, true)
+	finishPassPurchase(p, CASH.Id, true)
+	advance(5)
+	check(p:GetAttribute("PassTrialDoubleCash") == nil and #WEEKLY == 0, `son cadeau n'est ni un essai ni un achat ({#WEEKLY})`)
+	trial(5208, false)
+	advance(200)
+	check(MonetizationService.GetIncomeMultiplier(p) == 2 and dataOf(p).Monetization.GiftedPasses.DoubleCash == true, "Roblox répond « pas possédé » : son cadeau reste")
+	leave(p)
+	outage("tout")
+	data = profile(true)
+	data.Monetization.GiftedPasses = { DoubleCash = true }
+	data.Monetization.Passes = { DoubleCash = doubt }
+	p = join("OffertAchete", data, 5209)
+	advance(20)
+	outage(nil)
+	pass(5209, true)
+	finishPassPurchase(p, CASH.Id, true)
+	advance(130)
+	check(#WEEKLY == 0, `déjà à lui par un cadeau : un achat n'est pas compté, comme avant ({#WEEKLY})`)
+	leave(p)
+
+	section("doute noté, PassTrials changé depuis, puis achat")
+	outage("tout")
+	data = profile(true)
+	data.Monetization.Passes = { DoubleCash = "Unsure" }
+	p = join("Bascule", data, 5210)
+	advance(20)
+	check(MonetizationService.GetIncomeMultiplier(p) == 2, "panne : effet gardé, interrupteur allumé ou coupé")
+	outage(nil)
+	pass(5210, true)
+	finishPassPurchase(p, CASH.Id, true)
+	advance(5)
+	check(#WEEKLY == 1 and dataOf(p).Monetization.Passes.DoubleCash == true, `achat compté une fois, gardé pour de bon ({#WEEKLY})`)
+	leave(p)
+	summary("scénario retour2212-" .. SCENARIO)
 	return
 end
 
