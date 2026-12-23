@@ -23,6 +23,9 @@ my %m = (
 	chute => [$S, "{ Position = Motion.Placed(banner, current.rest) }", "{ Position = current.rest }"],
 	gain => [$G, "\t\tMotion.Center(row, scale) -- L-1025\n", "", 2],
 	compteur => [$G, "\tMotion.Center(pop, scale) -- L-1025 : autour du milieu du texte (sa case est bien plus large), une fois à l'écran\n", ""],
+	dessin => [$M, "\tif pivot then\n\t\treturn pivot\n\tend\n", ""],
+	content => [$G, "\t\t\trow = Motion.Inner(row)", "\t\t\tlocal _ = Motion.Inner(row)"],
+	icone => [$G, "Find.path(refs.row, BILL.IconPop.Name)", "(refs.row.Parent :: any):FindFirstChild(BILL.IconPop.Name)"],
 	voleur => [$T, "\twant = Motion.Placed(banner, want)\n", ""],
 );
 if ($nom eq 'liste_des_noms') { print join("\n", sort keys %m), "\n"; exit 0 }

@@ -29,6 +29,10 @@ programme() { # <src>
 	printf 'SOURCES["fake/PlaceBanner.luau"] = [==========[\nlocal api = { police = true }\nlocal Motion = require(script.Parent.UI.Motion)\nlocal POLICE_STACK_ATTRIBUTE = "Stack"\nlocal function v4On() return true end\nlocal script = { Parent = { FindFirstChild = function() return "hud" end } }\nlocal function require() return { IsPoliceTimerShown = function() return api.police end } end\n'
 	tr -d '\r' < "$1/client/Controllers/TheftAlertController.luau" | awk '/^local bannerBase: / { on = 1 } on { gsub(/target: View/, "target: any"); print } on && /^end$/ { exit }'
 	printf 'api.run = placeBanner\nreturn api\n]==========]\n'
+	# L-1025, suite : GainController.iconPop, seul, sur une ligne avec ou sans Content.
+	printf 'SOURCES["fake/IconPop.luau"] = [==========[\nlocal api = {}\nlocal Motion = require(script.Parent.UI.Motion)\nlocal Find = require(game:GetService("ReplicatedStorage").Shared.Contract.Find)\nlocal BILL = { IconPop = { Name = "CashIcon", From = 1.25 } }\nlocal BILL_ICON_INFO = TweenInfo.new(0.15)\nlocal function hudRefs() return { row = Motion.Inner(api.row) } end\n'
+	tr -d '\r' < "$1/client/Controllers/GainController.luau" | awk '/^local function iconPop\(/ { on = 1 } on { print } on && /^end$/ { exit }'
+	printf 'api.run = iconPop\nreturn api\n]==========]\n'
 	cat "$B60/setup.luau" "$B60/setup-a60.luau" "$A75/setup-a75.luau"; tr -d '\r' < "$ME/tests.luau"
 }
 joue() { # <src> : sortie complète

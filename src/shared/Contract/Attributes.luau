@@ -116,6 +116,7 @@ local Attributes = {
 		{ Name = "Offset", On = "fantôme d'un style de mutation", By = "MutationFxController" },
 		{ Name = "StrokeColor", On = "style de mutation (Color3)", By = "MutationFxController" },
 		-- UI
+		{ Name = "TvPosition", On = "GuiObject d'un écran UI_* (UDim2, facultatif) : sa place sur console, donnée pour 1920 × 1080 (L-980)", By = "TvPositionController" },
 		{ Name = "ScreenGroup", On = "ScreenGui UI_* (une seule fenêtre ouverte par groupe)", By = "UI/Motion" },
 		{ Name = "Focus", On = "ScreenGui UI_* : fenêtre qui cache le reste de l'UI (booléen, L-430, L-425)", By = "UI/PanelFocus" },
 		{ Name = "Gleam", On = "GuiObject : Loop ou Hover (L-272)", By = "UI/UiAttrFx" },

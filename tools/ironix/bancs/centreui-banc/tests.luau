@@ -386,4 +386,61 @@ do
 	end
 end
 
+print("\n== 9. L'argent du HUD avec le cadre Content de Clément (L-1025), et sans")
+do
+	local row = hud.StatsPanel.CashRow
+	local icon = row:FindFirstChild("CashIcon")
+	icon.Position, icon.Size = UDim2.fromScale(0, 0), UDim2.fromScale(0.1, 0.9)
+	local pop = requireModule(moduleScript(CONTROLLERS, "IconPop", "fake/IconPop.luau"), "client")
+	pop.row = row
+	check(Motion.Inner(row) == row, "9 sans Content : la ligne, comme avant")
+	local function rebond(label)
+		pop.run()
+		step(0.05)
+		check(countClass(icon, "UIScale") == 1, `{label} : l'icône rebondit`)
+		step(0.5)
+		check(countClass(icon, "UIScale") == 0, `{label} : rendue`)
+	end
+	rebond("9a sans Content")
+	local content = new("Frame", { Name = "Content", AnchorPoint = A(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1) })
+	for _, child in row:GetChildren() do
+		child.Parent = content
+	end
+	content.Parent = row
+	rebond("9a dans Content")
+	check(Motion.Inner(row) == content, "9 avec Content : c'est lui qui grossit")
+	-- Dessin : icône et nombres de 0 à 0,65 de la ligne (Cash de 0,15 à 0,65) ; son milieu est à 0,325.
+	local base = baseOf(content)
+	local rest = rect(content)
+	local mid = rest.x + 0.325 * rest.w
+	local function milieu(label, start)
+		start()
+		local worst, high = 0, 1
+		for _ = 1, 240 do
+			advance(1 / 60)
+			Heartbeat:Fire(1 / 60)
+			local now = rect(content)
+			high = math.max(high, now.w / rest.w)
+			worst = math.max(worst, math.abs(now.x + 0.325 * now.w - mid), math.abs(now.y + now.h / 2 - rest.y - rest.h / 2))
+		end
+		check(high > 1.01, `{label} : l'argent grossit (× {fmt(high)})`)
+		check(worst < 0.05, `{label} : le milieu du dessin ne bouge pas ({fmt(worst)} px)`)
+		check(countClass(row, "UIScale") - countClass(content, "UIScale") == 0, `{label} : la ligne ne grossit pas`)
+		back(content, base, label)
+	end
+	local INFO = TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	milieu("9b Motion.Pop", function()
+		Motion.Pop(Motion.Inner(row), 1.15, INFO)
+	end)
+	milieu("9c Motion.ScaleTo (billets, puis retour)", function()
+		Motion.ScaleTo(Motion.Inner(row), 1.16, INFO)
+		step(0.4)
+		Motion.ScaleTo(Motion.Inner(row), 1, INFO)
+	end)
+	milieu("9d plaque vidée (vrai GainController)", function()
+		P1:SetAttribute("CashCollected", 3000)
+		P1:SetAttribute("Cash", 3100)
+	end)
+end
+
 print(`\n{CHECKS} vérification(s), {FAILS} échec(s)`)
