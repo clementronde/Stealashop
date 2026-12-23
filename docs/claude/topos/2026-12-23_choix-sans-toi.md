@@ -9,7 +9,7 @@ Les sept réponses qui débloquent le plus :
 1. **Nouveautés du début (A1)** : les garder, et ne pas publier la PROD avant tes trois essais, 33 min. Conseil : **oui**.
 2. **Mur « prochaine zone » (C39)** : il promet le samedi 26/12 à 16 h, déjà en PROD, alors que la zone 7 est éteinte. Conseil : **repousser la date, ou afficher « SOON »**, sans republier.
 3. **Décompte du Nouvel An (A18)** : à publier avant le 31/12, sinon il ne sert plus. Conseil : **oui**, dis-moi aussi si le titre te plaît.
-4. **Trois demandes de Clément (A24 à A26)** : caméra du crochetage, carte « caisse rare », cartes Unlocked. Conseil : **oui aux trois**, leurs tests sont verts.
+4. **Trois demandes de Clément (A24 à A26)** : **réglé, oui de Cantin le 23/12**, ajoutées.
 5. **Magasin vedette (A16)** : la première des quatre idées prêtes. Conseil : **oui, au DEV d'abord**.
 6. **Quêtes élargies (A23)** : une vraie raison de finir ses trois quêtes. Conseil : **oui, avec un bonus de 5 min au lieu de 10**.
 7. **Bouclier payé perdu si on attaque (A7)** : c'est la dernière règle à fixer avant de préparer sa vente. Conseil : **garder**.
@@ -75,7 +75,7 @@ A14, C3 et C22 manquent exprès : les deux premiers sont réglés (voir la fin d
 
 | N° | L'offre | Aujourd'hui | Le problème | Conseil |
 | --- | --- | --- | --- | --- |
-| **A19** | Lock 30 min | 19 R$, autant d'achats qu'on veut | Moins cher que le Lock 10 min (30 R$), et une boutique peut rester fermée des heures | **Plus cher que le Lock 10 min** ; un seul à la fois (codé). Plus jamais proposé à un joueur déjà protégé |
+| **A19** | Lock 30 min | — | **Abandonné (Cantin, 23/12)** : le bouclier d'une heure coûte 19 R$ | — |
 | **A20** | Porte d'un joueur cassée d'un coup | 19 R$, un coup, contre tous les joueurs | La porte passe d'environ 6 s à un coup : la victime n'a presque plus le temps de réagir | **Contre tous, mais une fois par boutique toutes les 10 min** (codé) |
 | **A21** | Vitrine d'un magasin cassée d'un coup | Prix à fixer, toutes les zones | Un débutant peut ouvrir la zone 6 seul et, si les vigiles dorment, rentrer avec l'objet | **Au plus une zone au-dessus de la meilleure déjà braquée** (codé) ; prix à fixer ensemble |
 | **A22** | Quick Grab : voler sans rester appuyé | Un nombre de prises, à fixer avec le prix | Modéré seul ; avec la porte d'un coup, la première prise tombe d'environ 7 s à moins d'une seconde | **Des prises et pas à vie**, jamais en même temps que la porte d'un coup (codé) ; combien de prises ? |
