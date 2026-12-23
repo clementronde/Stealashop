@@ -43,7 +43,7 @@ function ItemJoints.Driven(model: Model, live: boolean?): { [BasePart]: CFrame }
 	local places: { [BasePart]: CFrame } = { [root] = CFrame.identity }
 	local queue: { BasePart } = { root }
 	local index = 1
-	while queue[index] ~= nil do
+	while index <= #queue do
 		local part = queue[index]
 		index += 1
 		local list: { Link } = links[part] or {}
