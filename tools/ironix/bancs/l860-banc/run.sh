@@ -33,7 +33,7 @@ LUAU="$HOME/.rokit/bin/luau.exe"
 FILES="shared server/Services/RewardService.luau server/Services/GroupGiftService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau client/Controllers/RewardsController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
 total_checks=0
 total_fails=0
-for SCEN in on off; do
+for SCEN in on avantp3 off; do
 	TMP="$(mktemp -d)"
 	SRC="$ROOT/src"
 	if grep -q "ShelfOpen = true" "$SRC/shared/Config/Features.luau"; then
@@ -50,7 +50,15 @@ for SCEN in on off; do
 	} > "$OUT"
 	sed -i -E 's/^(\t)(Traps|Bodyguards|DoorGuard|CameraRadar|Cameras) = false,/\1\2 = true,/' "$OUT"
 	sed -i -E "s/^(\t)(DailyJ2J7|RewardsV2|HeistZoneReference|GroupJoinGift|GroupGiftClaim) = false,/\1\2 = true,/" "$OUT"
-	if [ "$SCEN" = "on" ]; then V=true; else V=false; fi
+	if [ "$SCEN" != "off" ]; then V=true; else V=false; fi
+	# 23/12 : le refus d'un non-membre gardé 10 s (GroupGiftClaimCache, audit 13/12) est coupé : ce banc fait entrer le joueur dans le groupe
+	# aussitôt après (allumé : freegift, passe « cache »). LuckP3 (Cantin 18/12 : le cadeau ne donne plus aucune chance) : allumé dans « on »,
+	# coupé dans « avantp3 » et « off ».
+	CUT="GroupGiftClaimCache"; [ "$SCEN" = "on" ] || CUT="$CUT LuckP3"
+	for x in $CUT; do
+		sed -i -E "s/^(\t)($x|${x}Dev) = true,/\1\2 = false,/" "$OUT"
+		if [ "$(grep -cE "^	($x|${x}Dev) = false," "$OUT")" != "2" ]; then echo "  l860-$SCEN : $x pas coupé"; total_fails=$((total_fails + 1)); fi
+	done
 	sed -i -E "s/^(\t)(GroupGiftItem|GroupGiftItemDev) = (true|false),/\1\2 = $V,/" "$OUT"
 	if [ "$(grep -cE "^	(GroupGiftItem|GroupGiftItemDev) = $V," "$OUT")" != "2" ]; then echo "  l860-$SCEN : interrupteurs pas posés"; total_fails=$((total_fails + 1)); rm -rf "$TMP"; continue; fi
 	sed -i -E -e "s/^(\t\tContentProvider = ContentProvider,)\r?$/\1 GroupService = GroupServiceStub,/" -e "s/^(\t)GroupId = 0,/\1GroupId = 777,/" "$OUT"

@@ -2,7 +2,7 @@
 
 Base `a9ae3f26`. Statut : `Vérifié auto`. Rien dans `src/`, aucun Play, rien poussé, rien écrit dans le dossier des notes.
 
-**27 bancs jugés, aucun vrai défaut du jeu** (argent, achats et sauvegardes compris). 1 était déjà vert, 26 portaient une attente dépassée :
+**27 bancs jugés dans cette première partie, puis 22 dans la suite (en bas) : aucun vrai défaut du jeu** (argent, achats et sauvegardes compris). 1 était déjà vert, 26 portaient une attente dépassée :
 chacune est rattachée à une décision datée, et le banc est corrigé.
 
 - **Ce que le joueur verra** : rien. **V0** : aucune. **Chez Clément** : rien. **À juger par un humain** : rien.
@@ -104,3 +104,72 @@ Quatre premières fautes (a16, a254, a247, a504) étaient mal choisies ou ne com
 - a247 et a285 rougiront au prochain produit Robux créé : c'est voulu (nombre exact), la liste est en tête de `a247.pl`.
 - Une enveloppe lancée à la main, sans le lanceur, peut rougir à tort (a29, a247, a285, a520) : passer par `bancs.sh lancer`.
 - Pas fait : suite complète, typecheck (aucune ligne de `src/`).
+
+# Suite : les rouges hors de la liste des 81
+
+Base `105fc3fb` (`integration-2212` fusionnée). 19 noms donnés, plus `profils`, `v22hote` et `v22partout`, trouvés rouges en route
+(`ref1712rtbf` rejoue le premier, `ref1712exist` les deux autres).
+
+**Aucun vrai défaut.** 1 déjà vert (`a485`), 1 déjà retiré du lanceur (`chancesvue`, remplacé par `l885` le 14/12), 20 attentes dépassées,
+corrigées. Un défaut d'argent se cachait derrière `arbrev2` : Offline Time niveau 4 à 890 Qa au lieu de 290. **Il était déjà corrigé** par
+`8bf4ab99` (22/12 au soir), avant cette base ; le banc le garde maintenant (mutant ci-dessous).
+
+## Lanceur, suite
+
+Même commande qu'en tête du rapport, avec cette liste (attendu : 8) :
+`l617 adminprod a84 arbrev2 a593 a440 prodmode serverluckkeep`. Les 12 autres sont dans le dépôt ou déjà branchés (`profils`).
+
+## Verdicts, suite
+
+| Banc | Ce qui criait | Décision qui a changé la règle | Corrigé | Règle du jour jouée par |
+| --- | --- | --- | --- | --- |
+| serverluckkeep (4) | 9 lectures au lieu de 3, crédits pris par une autre offre | RobuxCatalogL950, Cantin 17/12 : Server Cash et Server Speed ont chacune leur sauvegarde ; le faux DataStore du banc les mélangeait, pas le jeu | coupé ; 66/0 | catalogue950 (une table par nom, arrêt et reprise) |
+| l860 (13) | cadeau « pas donné » ; ancien ×2 pas repris | refus gardé 10 s pour un non-membre (audit 13/12) : le banc le faisait entrer dans le groupe aussitôt ; LuckP3, Cantin 18/12 | passe `on` à la règle du jour, passe `avantp3` ajoutée ; 63/0 | lui-même, freegift (refus de 10 s) |
+| j2j7 (95) | jour 7 vide, textes, titres | Dragon Egg, L-904, Clément 14/12 (absent du vieux catalogue de ce banc, pas du jeu) ; RewardCashSpeed ; VIP | coupé ; 232/0 | l884, a598, recompenses1412, l804 |
+| a440 (22) | jour 7 ; camion à 4 colis | L-904 ; EventBoxesTop4, Cantin 17/12 | coupé ; 227/0 | l884, eventloot |
+| arbrev2 (1) | Offline Time niveau 1 à 98 M | 10 M, prix du début, L-977 point 3, Cantin 22/12 | littéral ; 151/0 | lui-même |
+| p1boutique (3) | place 31 à 6,2 M | 1,6 M, même décision | littéral ; 208/0 | lui-même |
+| p1eco (14) | revenu d'un Commun | 3 au lieu de 1, même décision | littéraux 3 000, 3 450, 4 800 ; 150/0 | lui-même |
+| p1divers (23) | 15 PV ; passes « éteintes » ; produits « pas créés » | 5 PV, Clément 14/12 ; PROD = DEV, Cantin 17/12 ; produits de L-886 et L-901 créés | 5 PV, 5 et 3 coups ; passes coupées pour de bon ; 110/0 | lui-même (passes allumées) |
+| l821 (1) | bornes du tirage des bulles au tuto | ×7 payante, BubbleSevenPaid, 14/12, partout le 17/12 | bornes 58,38 / 81,86 / 93,60 ; passe `avant7` ajoutée ; 37/0 | lui-même |
+| l821tier (1), v22hote (13) | passe « coupée » qui laissait X allumé | PROD = DEV, Cantin 17/12 ; v22hote : FilmEaseWalls, Cantin 18/12 | X et XDev coupés, texte source à jour ; 6/0, 78/0 | eux-mêmes |
+| v22partout (4) | liste de la caisse illisible | deux listes, L-985, Cantin 22/12 | les 5 et les 6 objets vérifiés ; 440/0 | lui-même |
+| l617 (2) | effet payé gardé ; prix lus boutique coupée | PaidEffectKept, Cantin 13/12 ; RobuxCrate, Cantin 18/12 | coupé ; 133/0 | pc1712donneesachats, caisse5 |
+| adminprod (8) | clés du journal admin | droit à l'effacement, audit 15/12, `4507bd6f` | coupé ; 142/0 | rtbf, adminjournal |
+| a84 (5) | verrou à 35 et 40 s | LockPlusFive, Clément précisé par Cantin 14/12 | coupé ; 118/0 | lockplus5 |
+| a593 (plante) | fonction `burstBoard` absente du banc | L-941, 16/12, `6bddc46d` | la vraie fonction est lue ; 73/0 | lui-même |
+| prodmode (8) | UserService absent du faux Roblox ; panneau de la zone 4 | TopItemsService, `c3a49bea` ; 60 M, Cantin 22/12, `9eefa173` | faux Roblox complété, littéral ; 103/0 | lui-même |
+| profils (nouveau rouge) | UserService ; repère `GiftWatch` | `c3a49bea` ; mesures du cadeau, `6d5f942d`, 22/12 | `profils.pl` complété ; 958/0 | lui-même |
+| ref1712rtbf (14) | rejoue `profils` sans ses attentes à jour | les mêmes | prend `profils.pl` ; 836/0 | |
+| ref1712exist (17) | rejoue `v22hote` et `v22partout` | les mêmes | rien à changer dedans ; 3601/0 | |
+
+## Mutants, suite
+
+| Banc | Faute | Résultat |
+| --- | --- | --- |
+| serverluckkeep | crédit rendu mais pas effacé (rendu deux fois) | attrapé (7) |
+| arbrev2 | Offline Time : niveaux 2 et 4 déduits du prix du début (niveau 4 à 890 Qa) | attrapé (1) |
+| l860 | cadeau donné sans être noté (repris à l'infini) | attrapé (10) |
+| j2j7 | colis du jour 2 de la zone 2 | attrapé (14) |
+| a440 | jour 7 en colis Rare | attrapé (12) |
+| p1boutique | place 31 à 1,7 M $ | attrapé (3) |
+| p1eco | ami à +10 % | attrapé (14) |
+| p1divers | vitrine de zone 1 à 6 PV | attrapé (4) |
+| l821, l821tier | offres payantes pendant le tuto | attrapé (10 ; 2) |
+| l617 | prix de la Config montré quand Roblox n'a pas répondu | attrapé (2) |
+| adminprod | journal admin jamais raccourci | attrapé (2) |
+| a84 | améliorations gratuites | attrapé (+11) |
+| a593 | compteur laissé à l'éclatement | attrapé (1) |
+| prodmode | panneau de la zone 4 à 170 M | attrapé (4) |
+| v22hote | film sourd au réglage du joueur | attrapé (2) |
+| v22partout | objet ordinaire dans la caisse exclusive | attrapé (4) |
+
+Pas de mutant pour `profils`, `ref1712rtbf` et `ref1712exist` (longs ; `profils` a eu le sien au premier lot).
+Fautes que ces bancs ne voient pas, vues en cherchant : `adminprod` ne fixe pas la limite de 1 000 lignes ; `a440` ne voit pas un TopBoost de 3 au
+lieu de 1,5 (il calcule son attente avec la Config) ; `p1divers` et `l617` ne tiennent pas les prix et les multiplicateurs.
+
+## Preuves, suite
+
+- Premier passage : `20261223-010455-105fc3fb`. Après correction, par le lanceur : `20261223-014405-fe801429`, 19 SUCCES sur 20, puis
+  `20261223-021445-fe801429` pour `profils`, après sa règle `GiftWatch` (arbre `src` `cefcffc2` les deux fois).
+- `profils` : aucun objet, argent ni achat perdu. `GiftWatch` est un repère de mesure, admis pour ce seul profil et au retour seulement.

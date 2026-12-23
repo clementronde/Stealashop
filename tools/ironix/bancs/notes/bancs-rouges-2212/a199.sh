@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Le tuto v2/v3 d'avant les paliers v4 à v7, allumés partout depuis le 17/12 (f0cd3ef2, Cantin : « je ne veux plus aucune différence entre dev et prod »), et le cadeau tôt (Cantin 22/12). Allumés : bancs tutov4, tutov5, tutov7, tutogift, debut2212, p1tuto.
+exec bash "$(cd "$(dirname "$0")" && pwd)/enveloppe.sh" a199 a437-bancs/a199/run.sh "TutorialV4 TutorialTrain5 TutorialBatLater TutorialSpawnSafe TutorialBatOutro TutorialNoSkip TutorialSecondBoxLuck TutorialV5 TutorialV5Fix TutorialV7 TutorialGiftMessage TutorialGiftEarly TutorialDirectRoll TutorialSpawnCamera TutorialStep7Guide TutorialStoreClosedSkip" "$@"
