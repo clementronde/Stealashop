@@ -110,6 +110,8 @@ for pass in ${PASSES:-on film off z4off}; do
 			# L-953 V29-Selection (Clément 18/12) : même chronologie que V29-QTE (révélation, masse, taille, durée) ; seuls la chute
 			# et le départ sur le rayon changent (sample.fall, lift), que la casse ne lit pas.
 			98ba02463292b4281f6d6c6cf00f56bc0dd0c8282801d8810bee1ea5613c043f) RENDU=qte ;;
+			# L-1009 (Clément 23/12, V29-Camera) : V29-Selection, la caméra seule recule devant une grande caisse.
+			255ed4a94b19deec91370bcc09a0edb447e43019934ef7c3bcd74433fed4a491) RENDU=qte ;;
 			*) RENDU=inconnu ;;
 		esac
 		printf -- '--!nocheck\nSMASH_PASS = "%s"\nFEATURES_FILE_V29_OFF = %s\nRENDU_V29 = "%s"\n' "$pass" "$V29OFF" "$RENDU"
