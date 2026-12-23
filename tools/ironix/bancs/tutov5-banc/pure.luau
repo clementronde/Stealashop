@@ -247,7 +247,8 @@ check(has(S, "local function secondGuidance(") and has(S, 'return "SecondBox", s
 check(has(S, "local function giveEndGift(") and has(S, "UnlockAt = serverNow() + spec.LockSeconds"), "(8) objet offert sous antivol (UnlockAt promis)")
 check(has(S, "return math.max(baseAntiTheft(player, itemId), item.UnlockAt - now)"), "(8) la pose au sol ne raccourcit pas les 20 min")
 -- (9) « +$X/s » de la pose.
-check(has(GC, "if #arrived == 0 or INCOME_FLY == nil or isChased() or GainController._placeIncomeFlyOff() then"), "(9) le vol du « +$X/s » coupé à la pose (allumé)")
+check(has(GC, "if GainController._placeIncomeFlyOff() then"), "(9) le vol du « +$X/s » coupé à la pose (allumé)")
+check(has(GC, "if #arrived == 0 or INCOME_FLY == nil or isChased() then"), "(9) l'éclat de la pose reste joué (L-466)")
 check(has(GC, "incomeFly(uid, income)"), "(9) coupé : le vol d'avant reste")
 -- Rien de neuf sans l'interrupteur : chaque branche du v5 du serveur passe par v5().
 do
