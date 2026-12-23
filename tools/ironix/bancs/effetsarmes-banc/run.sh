@@ -2,7 +2,7 @@
 # Banc effetsarmes (23/12, L-993, L-1016 ; Features.WeaponHitFx) : effet de coup propre à chaque arme sur les vitres. Vrais
 # HitController, ShatterController, WeaponFx/WeaponHitFx, WindowController et WindowService sur le faux Roblox du banc a16
 # (copie a44). Modèles FX_Hit_* aux nombres relevés dans la place DEV v2882. Passes : allumé, coupé, absent (module retiré),
-# et 8 mutants qui doivent rougir.
+# et 10 mutants qui doivent rougir.
 #   bash run.sh [racine du dépôt] [modes…]   VERBOSE=1 : sortie complète
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -14,7 +14,7 @@ if ! grep -q "WeaponHitFx = " "$SRC/shared/Config/Features.luau" 2>/dev/null; th
 	echo "$LABEL : SAUTÉ, arbre sans Features.WeaponHitFx : 0 vérification(s), 0 échec(s)"
 	exit 0
 fi
-MODES="${*:-allume coupe absent mut_double mut_arme mut_rapide mut_gouttes mut_casse mut_fuite mut_autres mut_contact}"
+MODES="${*:-allume coupe absent mut_double mut_arme mut_rapide mut_gouttes mut_casse mut_fuite mut_autres mut_contact mut_commun mut_rien}"
 A16="$H/../notes/a44-banc/autres-bancs/a16-banc"
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 (cd "$SRC" && find shared server/Services/WindowService.luau client/Controllers/WindowController.luau client/Controllers/HitController.luau client/Controllers/ShatterController.luau client/Controllers/WeaponFx -name '*.luau' | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }' > "$TMP/sources.luau"

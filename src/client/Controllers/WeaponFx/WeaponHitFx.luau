@@ -1,6 +1,7 @@
 --!strict
 -- WeaponHitFx (client, 23/12, L-993, L-1016 ; Features.WeaponHitFx / WeaponHitFxDev) : au moment où une arme touche une
--- vitre, la matière de l'arme jaillit de son bout (lave, étincelles, glace, piquants…). S'AJOUTE à l'effet commun du coup.
+-- vitre, la matière de l'arme jaillit de son bout (lave, étincelles, glace, piquants…), à la place des paillettes et du petit
+-- nuage communs (Clément, 23/12, L-1016) ; creux, bouts de verre, éclair, son et secousse restent.
 -- Référence de rendu, reprise telle quelle : docs/claude/notes/2026-12-23_valide_matin/effets_armes.md (Clément).
 --
 -- Un modèle par arme, ReplicatedStorage/Assets/FX/FX_Hit_<ToolId>, sans script, tout éteint ; une arme sans modèle ne joue
@@ -18,8 +19,9 @@
 --   WeaponHitFx.Start()                          une fois : précharge les images, branche les nettoyages
 --   WeaponHitFx.Held(who) -> Tool?               l'arme de casse en main d'un joueur vivant
 --   WeaponHitFx.Swing(on)                        geste du joueur local : gouttes allumées ou coupées
---   WeaponHitFx.Hit(hitter, held, windowId, origin, outward, groundY, low)   à l'impact ; `held` : l'arme de ce coup, pour
---                                                le joueur local (elle a quitté sa main depuis : rien)
+--   WeaponHitFx.Hit(hitter, held, windowId, origin, outward, groundY, low) -> boolean   à l'impact ; `held` : l'arme de ce
+--                                                coup, pour le joueur local (elle a quitté sa main depuis : rien) ; true :
+--                                                des particules partent, l'appelant ne joue ni paillettes ni nuage
 --   WeaponHitFx.Break(windowId)                  la vitre casse
 
 local Players = game:GetService("Players")
@@ -180,13 +182,13 @@ function WeaponHitFx.Swing(lit: boolean)
 	end
 end
 
-function WeaponHitFx.Hit(hitter: Player?, held: Tool?, windowId: string, origin: Vector3, outward: Vector3, groundY: number, low: boolean)
+function WeaponHitFx.Hit(hitter: Player?, held: Tool?, windowId: string, origin: Vector3, outward: Vector3, groundY: number, low: boolean): boolean
 	if hitter == player and (held == nil or held ~= WeaponHitFx.Held(player)) then
-		return -- arme rangée ou changée pendant le geste, ou mort : ce coup n'est pas parti (HitController)
+		return false -- arme rangée ou changée pendant le geste, ou mort : ce coup n'est pas parti (HitController)
 	end
 	local entry, handle = ready(hitter)
 	if entry == nil or handle == nil then
-		return
+		return false
 	end
 	local fx = entry.Fx
 	local offset = fx:GetAttribute("Contact")
@@ -206,10 +208,12 @@ function WeaponHitFx.Hit(hitter: Player?, held: Tool?, windowId: string, origin:
 		lastFull = now
 	end
 	copies[fx] = windowId
+	local played = false
 	for _, item: any in fx:GetDescendants() do
 		if item:IsA("ParticleEmitter") then
 			local count = item:GetAttribute(if few then "EmitCountLow" else "EmitCount")
 			local delay = item:GetAttribute("Delay")
+			played = played or (type(count) == "number" and count > 0)
 			if count and delay then
 				task.delay(delay, function()
 					if copies[fx] then
@@ -225,6 +229,7 @@ function WeaponHitFx.Hit(hitter: Player?, held: Tool?, windowId: string, origin:
 			TweenService:Create(item, TweenInfo.new(item:GetAttribute("Time"), style), { Brightness = 0 }):Play()
 		end
 	end
+	return played
 end
 
 function WeaponHitFx.Break(windowId: string)

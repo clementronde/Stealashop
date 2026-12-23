@@ -30,3 +30,10 @@ Lancement `20261223-123449-81da74c5`, validé pour l'arbre `src` du commit 81da7
 - **En jeu** : lave et disqueuse, clics rapides, bout de l'arme sur la vitre à l'arrêt et en courant, coup d'un autre joueur, porte d'un joueur et du bot (même chemin que l'effet commun).
 - Pas branché : camion et vitres des présentoirs (cibles d'événement, sans effet de verre aujourd'hui).
 - L'effet commun garde son propre éclair à chaque coup (jusqu'à 5 par seconde), comme avant : la limite de 3 par seconde vaut pour la lumière de l'arme.
+
+## Suite, 23/12 au soir : choix de Clément (L-1016)
+L'effet propre **remplace** les 24 paillettes et le petit nuage communs. Restent : creux, bouts de verre, éclair bref, son, secousse. Même interrupteur `WeaponHitFx` ; coupé = tout comme avant. Ceci remplace « en plus de l'effet commun » et la question correspondante plus haut ; `FX_Hit_Machete` arrivera, rien à coder.
+
+Paillettes et nuage gardés quand l'effet propre ne se joue pas sur ce coup (le sien ou celui d'un autre) : arme sans modèle ou modèle pas encore chargé, modèle sans particules, version légère à 0 particule, poignée absente, arme changée pendant le geste, erreur dans l'effet.
+Sans effet propre ni paillettes, comme avant ce lot : VISUAL EFFECTS sur OFF (le réglage coupe aussi l'effet commun) ; joueur à plus de 100 studs (aucun effet de coup).
+Pas détecté : modèle présent mais image pas encore téléchargée ; elles sont préchargées au démarrage.
