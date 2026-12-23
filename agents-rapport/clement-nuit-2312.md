@@ -39,7 +39,9 @@ Chaque commit de code se fusionne seul (vérifié par `git merge-tree` pour le 2
 - **Deux écarts avec sa note, à valider** :
   - arme : la puissance montrée est celle de la boutique d'armes (bonus des anciennes auras compris), pas `Tools.Power`. Wrench : 10, comme en boutique, au lieu de 5 ;
   - tapis : le gain est × trail × gamepasses, comme le panneau du tapis, au lieu du gain brut. Sans trail ni gamepass : « +6/s », son exemple.
-- Pas faits : le facultatif (nom en capitales, « LEVEL 2 ») et les icônes de tapis, absentes du DEV cette nuit.
+- Pas fait : le facultatif (nom en capitales, « LEVEL 2 »).
+- **Complément** (note corrigée le 23/12, seul changement : le nom des icônes de tapis) : la carte du tapis prend le Decal `UI_Icon_Treadmill_<Variante>` du niveau proposé, avec la règle de `MachineVariantService`. Pas encore dans le DEV : l'image de l'écran reste, sans message ni ligne rouge. Les niveaux 27 à 31 (zones 8 à 12, fermées) n'ont pas d'icône dans la liste de Clément : même repli.
+- `unlockv5` après ce complément : 211 vérifications, 0 échec, 14 mutants vus ; niveaux 2 à 25 aujourd'hui, 26 à 31 avec les zones 7 à 12 ouvertes dans une copie.
 
 ## Bancs et typecheck
 
@@ -71,4 +73,4 @@ Chaque commit de code se fusionne seul (vérifié par `git merge-tree` pour le 2
 
 ## Pour Clément
 
-Tes trois demandes sont codées, pas encore dans le jeu : Cantin doit d'abord les voir. Ta caméra est importée telle quelle : une caisse de 2,7 studs ou moins donne exactement les mêmes images, et les grandes tiennent dans l'écran au crochetage. La carte des caisses rares remplace le bandeau pour Légendaire, Mythique et Secret, avec la même entrée et la même sortie. Les cartes Unlocked montrent la valeur d'avant et la nouvelle, prennent la couleur du trail et passent à « OWNED! » à l'achat. Deux nombres diffèrent de ta note : la puissance de l'arme est celle de la boutique d'armes, et le gain du tapis celui de son panneau, pour que le joueur lise partout la même valeur. Une question : ta carte `BoxCard` est posée au milieu de l'écran (42 % de la hauteur), alors que le bandeau est en haut ; c'est voulu ? Les icônes de tapis et de zones seront branchées quand tu les auras posées dans le DEV.
+Tes trois demandes sont codées, pas encore dans le jeu : Cantin doit d'abord les voir. Ta caméra est importée telle quelle : une caisse de 2,7 studs ou moins donne exactement les mêmes images, et les grandes tiennent dans l'écran au crochetage. La carte des caisses rares remplace le bandeau pour Légendaire, Mythique et Secret, avec la même entrée et la même sortie. Les cartes Unlocked montrent la valeur d'avant et la nouvelle, prennent la couleur du trail et passent à « OWNED! » à l'achat. Deux nombres diffèrent de ta note : la puissance de l'arme est celle de la boutique d'armes, et le gain du tapis celui de son panneau, pour que le joueur lise partout la même valeur. Une question : ta carte `BoxCard` est posée au milieu de l'écran (42 % de la hauteur), alors que le bandeau est en haut ; c'est voulu ? Les icônes de tapis sont branchées sous le nom `UI_Icon_Treadmill_<Variante>` : elles apparaîtront dès que tu les auras posées dans le DEV.

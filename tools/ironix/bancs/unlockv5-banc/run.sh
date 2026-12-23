@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Banc unlockv5 (L-1014, Clément 23/12 ; Features.UnlockCardsV5 / UnlockCardsV5Dev) : cartes Unlocked v5 (UI_NextPurchase) :
-# valeurs avant et après, valeur seule au-delà de 5 caractères, écart posé par Clément, couleurs du trail, « OWNED! ». Vrais
+# image du tapis proposé, valeurs avant et après, valeur seule au-delà de 5 caractères, écart posé par Clément, couleurs du trail, « OWNED! ». Vrais
 # UnlockBannerController, Config et Contract ; faux moteur et monde de panneaux1612-banc/tests.luau. Passes on (jeu DEV), prod
 # (IsDev faux, Features du dépôt), coupe (les deux à false) ; puis un mutant par règle sur une copie du contrôleur.
 #   bash run.sh <racine du dépôt>      VERBOSE=1 : lignes ok
@@ -23,6 +23,7 @@ MUTANTS() {
 	mutant "texte du trail oublié" 's/gradient\.Color = text/local _ = text/'
 	mutant "couleurs pas rendues" 's/^\t\tgradient\.Color = color/\t\tlocal _ = color/'
 	mutant "icône des valeurs oubliée" 's/values\.icon\.Image = icon/local _ = icon/'
+	mutant "image du tapis porté, pas du proposé" 's/TreadmillShownLevel\(number\(LEVEL\) \+ 1\)$/TreadmillShownLevel(number(LEVEL))/'
 	mutant "OWNED jamais montré" 's/owned\.Visible = true;/local _ = nil;/'
 	mutant "OWNED jamais rangé" 's/card\.owned\.Visible = false/local _ = nil/'
 }

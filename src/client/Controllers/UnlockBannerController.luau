@@ -58,7 +58,8 @@
 -- portée et la nouvelle (trail « ×2.6 », puissance de l'arme, « +6/s » du tapis), dans les nombres de la boutique et du
 -- panneau du tapis ; une valeur de plus de 5 caractères : ValueOnly seule ; écart posé par Clément (attribut Gap) recalculé
 -- avec le texte et la taille ; fond et texte à la couleur du trail (attributs Back_<Id> et Text_<Id> de StyleTrail), rendus
--- ensuite ; achat réussi : Owned à la place de BuyButton. Élément ou attribut absent, ou coupé : comme avant.
+-- ensuite ; achat réussi : Owned à la place de BuyButton ; tapis : l'image du Decal UI_Icon_Treadmill_<Variante> du niveau
+-- proposé. Élément, attribut ou image absent, ou coupé : comme avant.
 --
 -- API : aucune (Shared/UnlockBannerRules pour les bancs).
 
@@ -136,6 +137,8 @@ local RESULT_HOLD = 1.2
 local POP_FROM = 1.3
 local PRICE_ICON_GAP = 3 -- px entre le nom et les billets (v7.4)
 local VALUE_MAX = 5 -- L-1014 : caractères au plus pour montrer les deux valeurs
+local TREADMILL_ICON = "UI_Icon_Treadmill_%s" -- L-1014 : Decal d'Assets/Icons, comme UI_Icon_Zone<n> (jamais ICON_)
+local TREADMILL_MODEL = "PLOT_Treadmill_%s" -- Assets/Plots, copié par MachineVariantService
 local VALUE_ICONS = { Trail = "IconSpeed", Weapon = "IconStrength", Upgrade = "IconSpeed" } -- L-1014 : attributs de ValueRow
 
 -- Attributs posés par le serveur.
@@ -412,6 +415,37 @@ local function leave()
 	tween:Play()
 end
 
+-- L-1014 : tapis du niveau proposé, par la règle de MachineVariantService (niveau affiché ; à partir de 26, un modèle par
+-- niveau, le dernier livré), et son image ; nil : pas d'image livrée.
+local function treadmillIcon(): string?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	if assets == nil then
+		return nil
+	end
+	local shown = Formulas.TreadmillShownLevel(number(LEVEL) + 1)
+	local list = Upgrades.TreadmillVariants
+	local variant: string = list[math.clamp(shown // math.max(1, Upgrades.TreadmillTierEvery) + 1, 1, #list)]
+	local own = Upgrades.TreadmillLevelVariants
+	local plots = assets:FindFirstChild("Plots")
+	if own ~= nil and plots ~= nil then
+		for level = shown, 26, -1 do
+			local name = own[level]
+			if name ~= nil and plots:FindFirstChild(string.format(TREADMILL_MODEL, name)) ~= nil then
+				variant = name
+				break
+			end
+		end
+	end
+	local wanted = string.format(TREADMILL_ICON, variant)
+	for _, root in { assets:FindFirstChild("Icons") or assets, assets } do
+		local decal = root:FindFirstChild(wanted, true)
+		if decal and decal:IsA("Decal") and decal.Texture ~= "" then
+			return decal.Texture
+		end
+	end
+	return nil
+end
+
 local function iconOf(c: Candidate): string?
 	if c.kind == "Weapon" then
 		return Icons.get("TOOL_" .. c.id)
@@ -419,6 +453,8 @@ local function iconOf(c: Candidate): string?
 		local def = Cosmetics.ById[c.id]
 		local texture: string = if def then def.Texture else ""
 		return Icons.get(if string.sub(texture, 1, 3) == "FX_" then string.sub(texture, 4) else texture)
+	elseif c.kind == "Upgrade" and LiveFeatures.On(CARDS_V5) then
+		return treadmillIcon()
 	end
 	return nil
 end

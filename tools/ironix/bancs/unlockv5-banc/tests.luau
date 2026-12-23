@@ -73,7 +73,7 @@ local function cardWorld(opts)
 		tagged.PlayerPlot = { plot }
 	end
 	local clicks, fired, successes = {}, {}, 0
-	local w = world({ gameId = if PASS == "prod" then 0 else DEV_GAME, player = player, tagged = tagged, stubs = {
+	local w = world({ gameId = if PASS == "prod" then 0 else DEV_GAME, player = player, tagged = tagged, edit = opts.edit, stubs = {
 		["client/Controllers/UI/Motion"] = {
 			Activated = function(button) clicks[button] = clicks[button] or signal() return clicks[button] end,
 			Pop = function() end,
@@ -85,6 +85,7 @@ local function cardWorld(opts)
 		["client/Controllers/NotifyController"] = { Show = function() end },
 		["client/Controllers/ChaseController"] = { IsChased = function() return false end },
 	} })
+	if opts.assets then opts.assets(w.assetsUI.Parent) end
 	w.req("client/Controllers/UnlockBannerController").Start()
 	local function find(path) return banner:FindFirstChild(path, true) end
 	return {
@@ -170,13 +171,23 @@ end
 
 -- 3. Tapis (6 par seconde au niveau 1, le double à chaque niveau : 6, 12, 24, 48, 96, 192), dans sa boutique ; une valeur de plus de 5 caractères : seule.
 do
-	local trails = {}
-	local w = world({ gameId = DEV_GAME, player = new("Player", "x") })
-	for _, t in w.req("shared/Config/Cosmetics").Trails do table.insert(trails, t.Id) end
-	local function treadmill(over)
-		local attributes = player({ Cash = 1e30, OwnedTools = all, OwnedCosmetics = table.concat(trails, ",") })
+	-- Toutes les armes et tous les trails possédés : seul le tapis est proposé. zones : zones 7 à 12 ouvertes dans la copie.
+	local function openZones(path, src)
+		return if path == "shared/Config/Features" then (string.gsub(src, "\n\t(Zone%d+) = false,", "\n\t%1 = true,")) else src
+	end
+	local function owned(zones)
+		local w = world({ gameId = DEV_GAME, player = new("Player", "x"), edit = if zones then openZones else nil })
+		local tools, trails = {}, {}
+		for _, t in w.req("shared/Config/Tools").List do table.insert(tools, t.Id) end
+		for _, t in w.req("shared/Config/Cosmetics").Trails do table.insert(trails, t.Id) end
+		return { tools = table.concat(tools, ","), trails = table.concat(trails, ","), max = w.req("shared/Config/Upgrades").ById.Treadmill.MaxLevel + 1 }
+	end
+	local today, open = owned(false), owned(true)
+	local function treadmill(over, assets, zones)
+		local have = if zones then open else today
+		local attributes = player({ Cash = 1e40, OwnedTools = have.tools, OwnedCosmetics = have.trails })
 		for k, v in over do attributes[k] = v end
-		local a = cardWorld({ attributes = attributes, plot = true })
+		local a = cardWorld({ attributes = attributes, plot = true, assets = assets, edit = if zones then openZones else nil })
 		tick()
 		return a
 	end
@@ -190,6 +201,36 @@ do
 	check(a.values() == shown("+192/s"), `tapis niveau 5 : 6 caractères, la nouvelle seule (reçu « {a.values()} »)`)
 	a = treadmill({ TreadmillLevel = 0, TrailMultiplier = 5 })
 	check(a.values() == shown("+30/s > +60/s"), `tapis : × 5 du trail, comme le panneau du tapis (reçu « {a.values()} »)`)
+
+	-- Image du tapis proposé : { niveau affiché proposé, variante } (Silver aux niveaux 2 et 3… Void 20 et 21, Casino 22 à 25,
+	-- Japan 26, puis un modèle par niveau). Le niveau enregistré du joueur est deux de moins.
+	local ALL = { "Base", "Silver", "Gold", "CashRegister", "Police", "LaserVault", "Ice", "Toxic", "Candy", "Fire", "Void", "Casino", "Japan", "PetShop", "Viking", "Egypt", "Knights", "Atlantis" }
+	local function assets(without, model)
+		return function(root)
+			local icons = root:Add(new("Folder", "Icons"))
+			local plots = root:Add(new("Folder", "Plots"))
+			for _, v in ALL do
+				if v ~= without then icons:Add(new("Decal", "UI_Icon_Treadmill_" .. v, { Texture = "tex:" .. v })) end
+				icons:Add(new("Decal", "ICON_Treadmill_" .. v, { Texture = "mauvais nom" }))
+				if v ~= model then plots:Add(new("Model", "PLOT_Treadmill_" .. v)) end
+			end
+		end
+	end
+	check(today.max == 25 and open.max == 31, `tapis : dernier niveau vendu 25 aujourd'hui, 31 zones 7 à 12 ouvertes (reçu {today.max}, {open.max})`)
+	for _, c in {
+		{ 2, "Silver" }, { 3, "Silver" }, { 4, "Gold" }, { 6, "CashRegister" }, { 8, "Police" }, { 10, "LaserVault" }, { 12, "Ice" }, { 14, "Toxic" },
+		{ 16, "Candy" }, { 18, "Fire" }, { 19, "Fire" }, { 20, "Void" }, { 21, "Void" }, { 22, "Casino" }, { 25, "Casino" }, { 26, "Japan" },
+		{ 27, "PetShop" }, { 28, "Viking" }, { 29, "Egypt" }, { 30, "Knights" }, { 31, "Atlantis" },
+	} do
+		a = treadmill({ TreadmillLevel = c[1] - 2 }, assets(), c[1] > 25)
+		check(a.id() == "Treadmill" and a.find("Icon").Image == (if ON then "tex:" .. c[2] else "posée"), `image du tapis niveau {c[1]} : {c[2]} (reçu {tostring(a.id())}, {a.find("Icon").Image})`)
+	end
+	a = treadmill({ TreadmillLevel = 24 }, assets(nil, "Japan"), true)
+	check(a.find("Icon").Image == (if ON then "tex:Casino" else "posée"), `niveau 26 sans le modèle Japan : le Casino, comme dans la boutique (reçu {a.find("Icon").Image})`)
+	a = treadmill({ TreadmillLevel = 2 }, assets("Gold"))
+	check(a.id() == "Treadmill" and a.find("Icon").Image == "posée" and #a.w.warns == 0, "image Gold absente : celle de l'écran, sans message")
+	a = treadmill({ TreadmillLevel = 2 })
+	check(a.id() == "Treadmill" and a.find("Icon").Image == "posée" and #a.w.warns == 0, "aucune image livrée (DEV du 23/12) : celle de l'écran, sans message")
 end
 
 -- 4. Achat : « OWNED! » à la place du bouton, rangé au bandeau suivant ; refus : rien.
