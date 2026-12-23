@@ -23,8 +23,8 @@ function ItemJoints.Driven(model: Model, live: boolean?): { [BasePart]: CFrame }
 	end
 	local links: { [BasePart]: { Link } } = {}
 	local function link(from: BasePart?, to: BasePart?, offset: CFrame)
-		if from ~= nil and to ~= nil then
-			local list = links[from] or {}
+		if from and to then
+			local list: { Link } = links[from] or {}
 			links[from] = list
 			table.insert(list, { other = to, offset = offset })
 		end
@@ -34,7 +34,7 @@ function ItemJoints.Driven(model: Model, live: boolean?): { [BasePart]: CFrame }
 			local offset = d.C0 * d.C1:Inverse()
 			link(d.Part0, d.Part1, offset)
 			link(d.Part1, d.Part0, offset:Inverse())
-		elseif d:IsA("WeldConstraint") and d.Part0 ~= nil and d.Part1 ~= nil then
+		elseif d:IsA("WeldConstraint") and d.Part0 and d.Part1 then
 			local offset = d.Part0.CFrame:ToObjectSpace(d.Part1.CFrame)
 			link(d.Part0, d.Part1, offset)
 			link(d.Part1, d.Part0, offset:Inverse())
@@ -46,9 +46,10 @@ function ItemJoints.Driven(model: Model, live: boolean?): { [BasePart]: CFrame }
 	while queue[index] ~= nil do
 		local part = queue[index]
 		index += 1
-		for _, entry in links[part] or {} do
+		local list: { Link } = links[part] or {}
+		for _, entry in list do
 			local other = entry.other
-			if places[other] == nil and other:IsDescendantOf(model) and not (live == true and other.Anchored) then
+			if not places[other] and other:IsDescendantOf(model) and not (live == true and other.Anchored) then
 				places[other] = places[part] * entry.offset
 				table.insert(queue, other)
 			end

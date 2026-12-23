@@ -365,7 +365,7 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 			part.CanTouch = false
 			part.CanQuery = false
 			part.Massless = true
-			if driven == nil or driven[part] == nil then
+			if not (driven and driven[part]) then
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0 = handle
 				weld.Part1 = part

@@ -525,7 +525,7 @@ local function sourceModel(assetName: string): (Model, BasePart, CFrame, boolean
 			-- L-1018 : un objet articulé se tient par Root, même si son CarryAttachment est dans une pièce qui bouge.
 			local root = model.PrimaryPart
 			local driven = drivenOf(model)
-			if root ~= nil and driven ~= nil and driven[anchor] ~= nil then
+			if root and driven and driven[anchor] then
 				return model, root, driven[anchor] * offset, false
 			end
 			return model, anchor, offset, false
@@ -554,7 +554,7 @@ local function prepare(model: Model, anchor: BasePart)
 			descendant.CanTouch = false
 			descendant.CanQuery = false
 			descendant.Massless = true
-			if descendant ~= anchor and (driven == nil or driven[descendant] == nil) then
+			if descendant ~= anchor and not (driven and driven[descendant]) then
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0 = anchor
 				weld.Part1 = descendant

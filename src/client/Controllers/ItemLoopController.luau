@@ -166,7 +166,8 @@ end
 
 -- L-1018 : objets articulés qui jouent leur boucle, les plus proches de `eye`.
 local function nearestJointed(eye: Vector3?): { [Model]: boolean }
-	local found: { { model: Model, distance: number } } = {}
+	type Near = { model: Model, distance: number }
+	local found: { Near } = {}
 	for model, entry in entries do
 		if entry.jointed and eye ~= nil and model:IsDescendantOf(Workspace) then
 			local distance = (model:GetPivot().Position - eye).Magnitude
@@ -175,12 +176,15 @@ local function nearestJointed(eye: Vector3?): { [Model]: boolean }
 			end
 		end
 	end
-	table.sort(found, function(a, b): boolean
+	table.sort(found, function(a: Near, b: Near): boolean
 		return a.distance < b.distance
 	end)
 	local chosen: { [Model]: boolean } = {}
-	for index = 1, math.min(#found, ItemIdle.JointedMaxPlaying) do
-		chosen[found[index].model] = true
+	for index, near in found do
+		if index > ItemIdle.JointedMaxPlaying then
+			break
+		end
+		chosen[near.model] = true
 	end
 	return chosen
 end

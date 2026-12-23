@@ -64,17 +64,17 @@ mutant() { # $1 = nom, $2 = fichier sous src, $3 = programme perl, $4 = vérific
 if [ "${MUTANTS:-1}" != 0 ]; then
 	DS=server/Services/DisplayService.luau; CS=server/Services/CarryService.luau; HS=server/Services/HeldItemService.luau
 	IJ=shared/ItemJoints.luau; II=client/Controllers/ItemIdleController.luau; IL=client/Controllers/ItemLoopController.luau
-	mutant expose-tout-ancre $DS 's/if driven ~= nil and driven\[part\] ~= nil then/if false then/' "exposé : Body libre"
+	mutant expose-tout-ancre $DS 's/if driven and driven\[part\] then/if false then/' "exposé : Body libre"
 	mutant expose-collision $DS 's/\n\t\t\t\tpart\.CanQuery = false\n/\n/' "exposé : pièces sans collision, contact, requête ni masse"
-	mutant porte-tout-soude $CS 's/ and \(driven == nil or driven\[descendant\] == nil\)//' "porté : Head libre"
-	mutant porte-par-le-corps $CS 's/if root ~= nil and driven ~= nil and driven\[anchor\] ~= nil then/if false then/' "porté : tenu par Root"
-	mutant tenu-tout-soude $HS 's/if driven == nil or driven\[part\] == nil then/if true then/' "tenu : Leg libre"
+	mutant porte-tout-soude $CS 's/ and not \(driven and driven\[descendant\]\)//' "porté : Head libre"
+	mutant porte-par-le-corps $CS 's/if root and driven and driven\[anchor\] then/if false then/' "porté : tenu par Root"
+	mutant tenu-tout-soude $HS 's/if not \(driven and driven\[part\]\) then/if true then/' "tenu : Leg libre"
 	mutant orpheline-lachee $IJ 's/return places\nend/for _, d in model:GetDescendants() do if d:IsA("BasePart") and d ~= root then places[d] = places[d] or CFrame.identity end end\n\treturn places\nend/' "exposé : pièce reliée à rien ancrée"
 	mutant sens-du-joint $IJ 's/link\(d\.Part1, d\.Part0, offset:Inverse\(\)\)/link(d.Part1, d.Part0, offset)/' "repos : Tail"
 	mutant copie-figee $II 's/ItemJoints\.Driven\(model, true\)/ItemJoints.Driven(model)/' "copie figée du socle : toutes ses pièces suivent"
 	mutant deplace-tout $II 's/\n\t\t\tif place then\n\t\t\t\tcontinue[^\n]*\n\t\t\tend//' "flottement : seul Root est écrit"
 	mutant pose-du-moment $II 's/local rest = if place and root then root\.CFrame \* place else part\.CFrame/local rest = part.CFrame/' "flottement : hauteur sans la pose de la boucle"
-	mutant sans-plafond $IL 's/math\.min\(#found, ItemIdle\.JointedMaxPlaying\)/#found/' "boucle : 12 animaux au plus"
+	mutant sans-plafond $IL 's/index > ItemIdle\.JointedMaxPlaying/false/' "boucle : 12 animaux au plus"
 	mutant plafond-pour-tous $IL 's/if entry\.jointed then chosen\[model\] == true else/if true then chosen[model] == true else/' "boucle : objets ordinaires tous animés"
 	mutant pas-les-proches $IL 's/a\.distance < b\.distance/a.distance > b.distance/' "boucle : les plus proches"
 fi

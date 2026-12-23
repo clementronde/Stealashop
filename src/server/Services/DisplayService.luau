@@ -1300,7 +1300,7 @@ local function copyOfTemplate(def: ItemDef): Model?
 			descendant:Destroy()
 		elseif descendant:IsA("BasePart") then
 			local part = descendant :: BasePart
-			if driven ~= nil and driven[part] ~= nil then
+			if driven and driven[part] then
 				part.Anchored = false
 				part.Massless = true
 				part.CanCollide = false
