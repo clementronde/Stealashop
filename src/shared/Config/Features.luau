@@ -5450,6 +5450,11 @@ local Features = {
 	-- NextZoneAlways (L-977, barre partout), sans effet s'il est coupé. false = la barre reste hors du tapis, comme avant.
 	NextZoneOffMatHidden = true,
 	NextZoneOffMatHiddenDev = true,
+	-- Effet de coup propre à chaque arme sur les vitres (23/12, L-993, L-1016 ; ShatterController, WeaponFx/WeaponHitFx) : le
+	-- modèle Assets/FX/FX_Hit_<ToolId> de Clément joué à l'impact, en plus de l'effet commun. Lu à chaque coup. Visuel seul.
+	-- false = comme avant, exactement.
+	WeaponHitFx = true,
+	WeaponHitFxDev = true,
 }
 
 export type Features = typeof(Features)
