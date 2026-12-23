@@ -35,8 +35,16 @@ for ON in false true; do
 	flip TutorialSkipInStudio true false
 	flip StoreNoLateEntry false true
 	flip StoreStealth false true
-	flip TutorialStep7Guide false "$ON"
-	flip TutorialStoreClosedSkip false "$ON"
+	# 23/12 : les paliers v4 à v7 et le cadeau tôt sont allumés partout depuis le 17/12 (f0cd3ef2, Cantin : « je ne veux plus aucune
+	# différence entre dev et prod ») : coupés ici, ce banc prouve T2 et T5 sur le tuto v3. Un nom absent est une erreur.
+	for f in TutorialV4 TutorialTrain5 TutorialBatLater TutorialSpawnSafe TutorialBatOutro TutorialNoSkip TutorialSecondBoxLuck TutorialV5 TutorialV5Fix TutorialV7 TutorialGiftMessage TutorialGiftEarly TutorialDirectRoll TutorialSpawnCamera; do
+		grep -qE "^	$f = (true|false)," "$OUT" || { echo "banc tutoaudit : interrupteur $f introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
+		flip $f true false
+	done
+	for f in TutorialStep7Guide TutorialStoreClosedSkip; do
+		sed -i "s/^\t$f = [a-z]*,\$/\t$f = $ON,/" "$OUT"
+		grep -q "^	$f = $ON,\$" "$OUT" || { echo "banc tutoaudit : $f pas posé : 0 vérification(s), 1 échec(s)"; exit 1; }
+	done
 	out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)
 	rm -rf "$(dirname "$OUT")"
 	if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR|rror" || true; fi
