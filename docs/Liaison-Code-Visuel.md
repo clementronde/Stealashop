@@ -34,7 +34,7 @@ Prochain numéro : **T-919**.
 
 Classement lu par le site RoundStone : `docs/claude/notes/2026-12-17_plan_tests_remise-a-zero.md` (le collecteur lit la note « plan_tests » la plus récente).
 
-### Cantin : parcours critiques (10 fiches, environ 68 min)
+### Cantin : parcours critiques (17 fiches, environ 1 h 45 ; avant la PROD : T-902, T-904, T-913, 33 min)
 
 #### Achats et monétisation
 
