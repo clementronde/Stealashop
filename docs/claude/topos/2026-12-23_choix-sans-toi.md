@@ -222,7 +222,7 @@ Leurs tests sont verts, ceux des écrans voisins aussi (les rouges restants sont
 
 ## D. Essais à jouer
 
-**Avant** : publier le DEV avec la dernière version de la place, la 2865 ou une plus récente. Prévoir un compte neuf et un second joueur.
+**Avant** : publier le DEV avec la dernière version de la place, la 2870 ou une plus récente. Prévoir un compte neuf et un second joueur.
 **Le minimum avant la PROD : D1, D2 et D3, 33 min** (T-902, T-904, T-913). Les autres essais ne bloquent que leur fonction, qui reste au DEV en attendant.
 
 **L'ordre le plus simple à jouer**
