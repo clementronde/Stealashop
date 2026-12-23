@@ -886,13 +886,17 @@ local WitnessFlash: ModelSpec = {
 Models.WitnessFlash = WitnessFlash
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, WitnessFlash)
 
+-- L-1007 : seuls les Attachment enfants directs de Root sont copiés (CovetedFxController : attributs SurEtiquette et Hauteur, ou
+-- CoteObjet et HauteurObjet) ; attributs du modèle pour le texte : TexteHaut, TexteMilieu, TexteBas, TexteContour, Grandeur.
 local CovetedFx: ModelSpec = {
 	Key = "CovetedFx",
 	Label = "effets des objets convoités (FX_Coveted)", -- L-1007
 	Category = "Objets",
 	Names = { "FX_Coveted_1", "FX_Coveted_2", "FX_Coveted_3" },
 	Class = "Model",
-	Parts = {},
+	Parts = {
+		{ Name = "Root", Class = "BasePart", Optional = true, Note = "sans elle, le feu de ce palier n'est pas montré, L-1007" },
+	},
 }
 Models.CovetedFx = CovetedFx
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, CovetedFx)
