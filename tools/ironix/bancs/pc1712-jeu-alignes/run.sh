@@ -55,7 +55,8 @@ ecarts="$(tr '\n' ' ' < "$T/ecarts.txt" | sed 's/ $//')"
 # sauvegardes et première minute attendent leur test humain, Cantin 22/12). Rougit si une fonction est allumée en PROD et coupée au DEV.
 XDEV="$ROOT/.claude/skills/interrupteurs-publication/xdev-sans-prod.sh"
 [ -f "$XDEV" ] || { echo "$NAME : $XDEV introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
-voulus="$(bash "$XDEV" "$ROOT" | tr -d '\r' | grep -E '^[A-Za-z0-9_]+$' | tr '\n' ' ' | sed 's/ $//')"
+# Hors des cales du lanceur : cet outil sort 1 quand la liste n'est pas vide, elles y verraient une panne du banc.
+voulus="$(PATH="/usr/bin:/bin:$PATH" bash "$XDEV" "$ROOT" | tr -d '\r' | grep -E '^[A-Za-z0-9_]+$' | tr '\n' ' ' | sed 's/ $//')"
 expect '[ -n "$voulus" ] && [ "$ecarts" = "$voulus" ]' "seuls les interrupteurs au DEV seulement (xdev-sans-prod.sh) diffèrent de leur variante Dev (lu : ${ecarts:-aucun})"
 nb_paires=$(perl -ne 'if (/^\s(\w+) = (true|false),/) { $v{$1}=1 } END { $n=0; for $k (keys %v) { $n++ if $k !~ /Dev$/ && exists $v{$k."Dev"} } print $n }' "$F")
 expect '[ "$nb_paires" -ge 210 ]' "au moins 210 paires X / XDev lues ($nb_paires)"
