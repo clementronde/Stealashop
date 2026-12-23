@@ -234,6 +234,10 @@ local function place(W, folders)
 		local gate = E.new("Model", `ZoneGate_{n}`, z, nil, { TagsAPoser = "ZoneGate", Zone = n })
 		part(E, "SignPart", gate, GATE[n], 31.5, 0, 3, 9, 129, false)
 		part(E, "TruckSpawn_Repere", z, MID[n], 0.3, 0, 13, 0.2, 34, false, { TagsAPoser = "TruckSpawn", Zone = n })
+		if n == 9 then -- sa fin, hors d'un MapEnd : elle déborde dans la zone 10
+			part(E, "Collision_Fin", E.new("Folder", "Fond", z), 2079.3, 20, 0, 1, 40, 129, true)
+			part(E, "Z9R__001_0", E.new("Folder", "Au_Dela", z), 2176.9, 65, 0, 182.8, 134, 280, false)
+		end
 		if n >= 8 then part(E, "FortuneVaultSpawn_Repere", z, MID[n], 0.3, 0, 4, 0.2, 4, false, { TagsAPoser = "FortuneVaultSpawn", Zone = n }) end
 		if n ~= 9 and n ~= 12 then
 			part(E, `NightPatrol_Z{n}_A`, z, MID[n] - 66, 0.2, 0, 3, 0.1, 3, false, { TagsAPoser = "NightPatrol", Zone = n })
@@ -374,6 +378,9 @@ do
 		if zone < lit then same(map:FindFirstChild(`MapEnd_Z{zone}`, true), nil, `le fichier : pas de fin de rue en zone {zone}`) end
 	end
 	same(#W.E.CS:GetTagged("FortuneVaultSpawn"), 1, "le fichier : un seul point de Fortune Tower")
+	local reach = END_X[lit] or MID[lit] -- bout de la dernière zone, ou son milieu sans MapEnd
+	for z = -45, 45, 15 do check(street(W, 1190, reach - 3, z) == nil, `le fichier : rue libre jusqu'à la zone {lit} à z = {z}`) end
+	if lit >= 10 then check(map:FindFirstChild("Au_Dela", true) == nil, "le fichier : le fjord de la zone 9 n'est plus dans la zone 10") end
 end
 
 -- 4. Toutes allumées : fins du milieu rangées, zone 12 sans fin signalée ; dragon marqué ---------------------------------------
@@ -402,6 +409,7 @@ do
 	start(W)
 	local hit = street(W, 1190, 2100, 0)
 	check(hit ~= nil and hit.Name == "TempMapEnd" and hit.Parent.Name == "Zone_9", "zone 9 sans MapEnd : mur provisoire")
+	check(map:FindFirstChild("Fond", true) ~= nil and map:FindFirstChild("Au_Dela", true) ~= nil, "zone 9 la dernière : son fond et son fjord restent")
 	local C = world({ "Zone8Dev", "Zone9Dev" }, DEV_GAME, false)
 	map = place(C, ALL)
 	local z9 = C.E.storage:FindFirstChild("_ZonesAVenir"):FindFirstChild("Zone_9")

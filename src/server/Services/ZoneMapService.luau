@@ -63,6 +63,9 @@ local OLD_END: { { Root: string, Name: string, Sides: boolean } } = {
 local TEMP_END, TEMP_END_THICK, TEMP_END_HEIGHT = "TempMapEnd", 2, 106
 local GROUND_LOW, GROUND_HIGH = -1, 1.5 -- studs : dessus d'une pièce de sol (chaussée 0,1 ; bordures 0,8)
 local GROUND_LENGTH = 20 -- studs : une pièce de sol est longue le long de la rue
+-- Fins de rue de Clément rangées hors d'un MapEnd (relevé du 23/12) : zone 9, mur invisible `Fond` et décor du fjord `Au_Dela`, en
+-- travers de la zone 10. Rangées quand la zone suivante est ouverte. Mises dans un MapEnd_Z9, cette ligne ne sert plus.
+local LOOSE_ENDS: { [number]: { string } } = { [9] = { "Fond", "Au_Dela" } }
 local DEFAULT_HALF = 64.5 -- studs : demi-largeur des arches (SignPart de 129), si celle de la zone 7 est illisible
 
 local known: { [string]: boolean } = {}
@@ -243,6 +246,13 @@ function ZoneMapService.Load(): number
 			openOldEnd(map, passage(root))
 		end
 		reportMissing(zone)
+		for _, name in LOOSE_ENDS[zone - 1] or {} do
+			local before = map:FindFirstChild(`Zone_{zone - 1}`)
+			local part = if before then before:FindFirstChild(name) else nil
+			if part then
+				stash(part)
+			end
+		end
 		last = zone
 	end
 	if last > 0 then
