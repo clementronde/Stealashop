@@ -17,7 +17,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 **Essais à lui proposer, dans l'ordre** : début du jeu (25 min) ; zone 7 à 11 (5 min) ; événements en haut (5 min) ; camion (4 min) ; cadeaux à deux ; zone 6 (3 min) ; manette (8 min). Fiches : `agents-rapport/` (zones9a12, eventtop, camion, manette).
 
 **En cours** : boutique v38, un modèle par offre (lot shopshield, suite).
-**Attend Cantin** : cadeau Robux à un joueur encore dans le tuto (conseil : attendre la fin du tuto), avant la PROD ; créer les produits du bouclier et des offres d'un coup, une fois la v38 prête ; paliers en cadeau ; notifications `GiftUnlocked` et `DailyReady` ; `docs/claude/topos/2026-12-23_choix-sans-toi.md`.
+**Attend Cantin** : créer les produits du bouclier et des offres d'un coup, une fois la v38 prête ; paliers en cadeau ; notifications `GiftUnlocked` et `DailyReady` ; `docs/claude/topos/2026-12-23_choix-sans-toi.md`.
 **Attend Clément** : L-1032 (visuels Speed et armes dans le tuto), L-1029 (`UI_TruckGuide` et 6 réponses), L-1030 (3 réponses, 3 looks), L-1016 (8 tapis, 18 icônes), L-1028 (objets manquants, vigiles), L-1031 (4 murs, socle), L-1005 (pose du HUD, peut partir), L-1025 (`Content` : à poser une fois Studio à jour, le lui dire), L-1008 (modèles de cartes, panneau à 5 cases), L-923, L-1024, L-1000.
 
 Journal détaillé (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agents-rapport/`. Texte du `CLAUDE.md` neuf : `docs/claude/organisation/2026-12-22_CLAUDE-propose.md`.
