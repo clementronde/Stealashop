@@ -266,12 +266,22 @@ export type QuestEntry = {
 	Progress: number, -- progression comptée par le serveur (bornée à Goal)
 	Goal: number, -- objectif fixé au tirage
 	Claimed: number, -- os.time() de la réclamation (0 = pas réclamée)
+	Plus: string?, -- 23/12 (Features.QuestsPlus) : Id de la vraie quête (Config/Quests.PlusList) ; Id est alors une quête de
+	-- Config/Quests.List de même objectif, qu'un ancien serveur sait compter, montrer et payer
+}
+
+-- Suivi du jour des quêtes élargies (Features.QuestsPlus). Valable si Day = Quests.Day.
+export type QuestsPlus = {
+	Day: number,
+	Bonus: number?, -- 0 = à donner quand les 3 sont réclamées ; > 0 : os.time() du don ; absent : tirage sans bonus
+	Seen: { [string]: boolean }, -- [« <Id de quête>:<UserId ou magasin> »] déjà comptés ce jour
 }
 
 -- Quêtes du jour (vague 80, a266). Écrit par QuestService seulement.
 export type Quests = {
 	Day: number, -- jour UTC du tirage (un autre jour tire de nouvelles quêtes)
 	List: { QuestEntry }, -- dans l'ordre des places 1 à Config/Quests.PerDay
+	Plus: QuestsPlus?, -- 23/12 (Features.QuestsPlus) : facultatif, sans changement de version ; ignoré par un ancien serveur
 }
 
 -- Roue de la fortune (vague 80, a266). Écrit par WheelService seulement.

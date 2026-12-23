@@ -5431,6 +5431,12 @@ local Features = {
 	-- l'essai de Cantin. false = comme avant.
 	MoneyFixes2212 = false,
 	MoneyFixes2212Dev = true,
+	-- 23/12, idée 2 de agents/essaim-2212/idees.md (pas encore choisie par Cantin) : quêtes du jour tirées parmi 16 selon le
+	-- joueur et le serveur, un genre une seule fois par jour, bonus quand les 3 sont réclamées (Config/Quests.PlusList,
+	-- QuestService). Lu à chaque tirage. Argent et sauvegarde : PROD après un essai. false = le tirage parmi 6, sans bonus ; une
+	-- quête en plus déjà tirée reste valable jusqu'à minuit UTC.
+	QuestsPlus = false,
+	QuestsPlusDev = false,
 }
 
 export type Features = typeof(Features)
