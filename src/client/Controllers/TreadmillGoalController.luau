@@ -347,7 +347,8 @@ local function hudTop(): number
 	if kind == "Console" then
 		-- 4 px, la valeur de la note sur console ; sans barre de Roblox au-dessus, la marge télé (L-980).
 		local api = helper(script.Parent:FindFirstChild("UI"), "HudDevice")
-		return math.max(HUD_TOP, full.Min.Y + (if type(api.TvMargin) == "function" then api.TvMargin().Y else 0))
+		local margin: number = if api and api.TvMargin then (api :: any).TvMargin().Y else 0
+		return math.max(HUD_TOP, full.Min.Y + margin)
 	elseif kind == nil then
 		return HUD_TOP
 	end
