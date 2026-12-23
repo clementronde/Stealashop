@@ -16,6 +16,7 @@ Lu dans le code de `59d6a98a` et dans la place DEV en Edit, sans Play et sans ri
 
 | | Question | Conseil |
 |---|---|---|
+| **Décidé** | **Cantin, 23/12, « Oui, tout »** : D1 = chemin A, le groupe « première partie » part, chaque fonction dont l'essai est passé ; D2 = la zone 7 s'ouvre le 26/12 à 16 h si son essai au DEV passe, sinon « SOON » ; le correctif du gamepass (C43) part. Reste D3, le jour, et l'oui final | — |
 | D1 | Le groupe « première partie » part-il avec cette publication ? | Oui, chaque fonction dont l'essai est passé |
 | D2 | La zone 7 s'ouvre-t-elle le 26/12 ? | Seulement si elle a été jouée au DEV avant ; sinon repousser le mur |
 | D3 | Quel jour publier ? | Dès les essais passés. Jamais un dimanche soir si `MoneyFixes2212` part |
@@ -277,7 +278,7 @@ Un joueur qui entre entre 15 h 57 et 16 h peut tomber sur un serveur neuf déjà
 | 1 | Cantin | Creator Hub > **PROD** > Engagement > Notifications > **Create a Notification String** : `GiftUnlocked` (« Your {item} is unlocked! Come and put it in your shop. ») et `DailyReady` (« Your daily gift is ready: {gift}! »). « … » > **Copy Asset ID**, m'envoyer les deux. Sinon, les laisser pour une autre publication |
 | 2 | Cantin | Creator Hub > **PROD** > Configs : m'envoyer la liste des clés. Une vieille clé `Feature_X` gagne sur le fichier. `Feature_UnboxCamera = false` y est attendue |
 | 3 | Cantin | Publier le **DEV** depuis Studio, me donner le numéro de version |
-| 4 | Cantin | DEV > Configs : `Feature_DevPublishedPurchases` = `true` et les huit clés à `false` (partie 2), serveur neuf |
+| 4 | Cantin | DEV > Configs : `Feature_DevPublishedPurchases` = `true`, serveur neuf. Les huit clés de la partie 2 sont facultatives (allégé le 23/12 : seules `CarryWeightPhysics` et `FeaturedStore` changent un peu le rythme, à garder en tête en lisant son avis) |
 | 5 | Cantin | Essais. **Minimum : T-902, T-904, T-913 (33 min).** Avec le groupe : T-911, T-903 et T-917 (16 min). Pour les trois derniers : T-912, T-914, T-910 (16 min) |
 | 6 | Cantin | Retirer ces clés du DEV |
 | 7 | Claude | Corriger ce qui coince ; passer à `true` les fonctions validées ; écrire les identifiants des notifications ; bancs ciblés ; push. **Cette révision devient la référence** |
