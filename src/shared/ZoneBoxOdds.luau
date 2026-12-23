@@ -26,6 +26,8 @@
 --               incompatibles) : lus par fixedOf.
 --
 -- API :
+--   ZoneBoxOdds.EventReference(rule, zone) -> number
+--       Camion et fourgon : la zone de référence d'un colis lâché en zone `zone` (jamais plus haut que la zone 6, ou la sienne).
 --   ZoneBoxOdds.Zone(rule, bestZone, source?) -> number?
 --       La zone du colis : bestZone + ZoneStep, entre 1 et la dernière zone (voir plus haut) ; nil si aucune zone.
 --   ZoneBoxOdds.Chances(rule, zone, source?) -> { Entry }
@@ -122,6 +124,17 @@ function ZoneBoxOdds.Zone(rule: Rule, bestZone: number, source: Source?): number
 		zone -= 1
 	end
 	return if zone >= 1 then zone else nil
+end
+
+-- Colis lâchés par le camion et le fourgon (Cantin 23/12 : « garder zone 6 pour le dernier camion ») : à partir de la zone
+-- EVENT_TOP_ZONE, une règle qui vise plus haut (NextZone) reste dans la zone de l'événement, zones neuves ouvertes ou non. Rend la zone
+-- de référence à donner à Zone. Zones 1 à 5, et cadeaux du joueur (paliers, roue, jour 7), qui ne l'appellent pas : inchangés.
+local EVENT_TOP_ZONE = 6
+function ZoneBoxOdds.EventReference(rule: Rule, zone: number): number
+	if zone < EVENT_TOP_ZONE or not finite(rule.ZoneStep) then
+		return zone
+	end
+	return zone - math.max(math.floor(rule.ZoneStep), 0)
 end
 
 function ZoneBoxOdds.RarityZone(rarity: string, referenceZone: number, source: Source?): number?

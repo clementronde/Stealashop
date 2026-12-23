@@ -961,7 +961,7 @@ local function zoneBoxPick(): ZonePick?
 	end
 	return function(tier: string, zone: number): (string?, string?)
 		local name, rule = ZoneBoxEverywhere.Rule(tier)
-		local rarity = if rule then ZoneBoxEverywhere.DrawRarity(rule, zone, random) else nil
+		local rarity = if rule then ZoneBoxEverywhere.DrawRarity(rule, ZoneBoxEverywhere.EventReference(name, zone), random) else nil
 		if rarity == nil then
 			warnOnce(`zonebox.{tier}.{zone}`, `colis de zone du camion : type {tier} sans règle ({tostring(name)}) ou zone {zone} sans rareté (Config/Rewards.TierZoneBox, ZoneBox, Rarities.ZoneOdds) : colis sauté`)
 		end
@@ -1403,7 +1403,7 @@ local function explode(truck: Truck, impactPoint: Vector3?, breaker: Player?)
 			table.insert(taken, { Position = landing, Width = width })
 			-- a517 : zone du colis de zone (sa règle, référence = zone du camion) : étiquette « ZONE N » si plus haute. a530 : l'objet y est tiré (StoreHeistService.placeBox, reveal).
 			local boxZone = if entry.Rule and ZoneBoxEverywhere and type(ZoneBoxEverywhere.ZoneOf) == "function"
-				then ZoneBoxEverywhere.ZoneOf(entry.Rule, truck.Zone)
+				then ZoneBoxEverywhere.ZoneOf(entry.Rule, ZoneBoxEverywhere.EventReference(entry.Rule, truck.Zone))
 				else nil
 			table.insert(spots, { CFrame = CFrame.new(landing), Tier = entry.Tier, Rarity = rarity, From = from, Zone = boxZone })
 		end

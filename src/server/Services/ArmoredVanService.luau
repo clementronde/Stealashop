@@ -1231,7 +1231,7 @@ end
 -- a517 : renvoie aussi la zone du colis (étiquette « ZONE N » si plus haute que celle du palier).
 local function v2Rarity(rule: ZoneBoxOdds.Rule, zone: number): (string?, number?)
 	local ok, rarity, boxZone = pcall(function(): (string?, number?)
-		local z = ZoneBoxOdds.Zone(rule, zone)
+		local z = ZoneBoxOdds.Zone(rule, ZoneBoxOdds.EventReference(rule, zone)) -- Cantin 23/12 : palier de zone 6, colis de zone 6
 		local drawn = if z then ZoneBoxOdds.Draw(ZoneBoxOdds.Chances(rule, z), math.random()) else nil
 		return if drawn then drawn.Id else nil, z
 	end)
