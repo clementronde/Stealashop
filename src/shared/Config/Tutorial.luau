@@ -728,6 +728,7 @@ local Tutorial = {
 			Distance = "{store} · {meters} m",
 			Entry = "{seconds}s LEFT",
 			SpeedHelps = "SPEED HELPS YOU ESCAPE",
+			ToolHelps = "BREAKS WINDOWS FASTER", -- L-1032 (Features.TutoWhy) : sous GO TO THE WEAPON SHOP
 			SecondsLeft = "{seconds} SECONDS LEFT",
 			Speed = "SPEED {speed}",
 			Ready = "${amount} READY",

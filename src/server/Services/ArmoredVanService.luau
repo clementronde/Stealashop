@@ -141,6 +141,7 @@ type Van = {
 local TAG = "ArmoredVan" -- posé par le code, hors du contrat 2.1
 local VAN_NAME = "ArmoredVan"
 local ZONE_GATE_TAG = "ZoneGate"
+local OLD_END_ATTRIBUTE = "OldMapEnd" -- ZoneMapService : place du mur de fin de la zone 6, une fois retiré
 local ZONE_ATTRIBUTE = "Zone"
 local HEALTH_BAR_POINT = "HealthBarPoint"
 local ASSETS_NAME = "Assets"
@@ -473,7 +474,7 @@ local function pathPoints(): { Vector3 }
 	local zones: { number } = {}
 	for _, gate in CollectionService:GetTagged(ZONE_GATE_TAG) do
 		local zone = gate:GetAttribute(ZONE_ATTRIBUTE)
-		if type(zone) == "number" and not table.find(zones, zone) and gate:IsA("PVInstance") and inMap(gate) then
+		if type(zone) == "number" and zone <= ArmoredVan.LastZone and not table.find(zones, zone) and gate:IsA("PVInstance") and inMap(gate) then
 			byZone[zone] = (gate :: PVInstance):GetPivot().Position
 			table.insert(zones, zone)
 		end
@@ -885,7 +886,8 @@ local function advanceV2(current: Van): boolean
 end
 
 -- Cantin 14/12 (VanRouteEnd) : positions des murs de fin du couloir (NextZoneWall, cherchés par leur nom dans
--- Workspace/Map, hors des dossiers de travail).
+-- Workspace/Map, hors des dossiers de travail). Cantin 23/12 (ArmoredVan.LastZone) : zones neuves ouvertes, le mur de la zone 6
+-- n'est plus là : sa place vient de ZoneMapService ; à défaut, l'arche de la zone d'après ferme le trajet.
 local function endWalls(): { Vector3 }
 	local walls: { Vector3 } = {}
 	if END_WALL == nil then
@@ -895,6 +897,15 @@ local function endWalls(): { Vector3 }
 	for _, descendant in root:GetDescendants() do
 		if descendant.Name == END_WALL and descendant:IsA("PVInstance") and inMap(descendant) then
 			table.insert(walls, (descendant :: PVInstance):GetPivot().Position)
+		end
+	end
+	local opened = Workspace:GetAttribute(OLD_END_ATTRIBUTE)
+	if typeof(opened) == "Vector3" then
+		table.insert(walls, opened)
+	end
+	for _, gate in CollectionService:GetTagged(ZONE_GATE_TAG) do
+		if gate:GetAttribute(ZONE_ATTRIBUTE) == ArmoredVan.LastZone + 1 and gate:IsA("PVInstance") and inMap(gate) then
+			table.insert(walls, (gate :: PVInstance):GetPivot().Position)
 		end
 	end
 	return walls

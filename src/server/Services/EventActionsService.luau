@@ -14,7 +14,8 @@
 --   - pas là au début de la vague (arrivé d'un autre serveur, revenu) : rien pour cette vague ;
 --   - caisse = rayon d'événement de StoreHeistService (AddEventShelf), comme le camion : maintien, portage, batte, ni vigile ni témoin ;
 --   - place : ItemRainService.FindSpotIn (rue entre les magasins d'une zone ouverte, sol libre, jamais en zone safe ni dans un
---     magasin) ; zone au hasard, chacune son tour ; sans place dans une zone, la suivante ;
+--     magasin) ; zone au hasard, chacune son tour ; sans place dans une zone, la suivante ; zones 7 et plus ouvertes : jamais
+--     au-delà de la plus haute zone qu'un joueur présent peut braquer (Shared/EventReach) ;
 --   - fin du thème, interrupteur coupé, tombée de la nuit : tout est retiré (une ouverture commencée va au bout, _EndEventStore).
 --     Joueur parti : son droit et sa caisse encore fermée aussi.
 --
@@ -36,6 +37,7 @@ local Rewards = require(Shared.Config.Rewards)
 local Zones = require(Shared.Config.Zones)
 local BoxZoneTag = require(Shared.BoxZoneTag)
 local ClientMotion = require(Shared.ClientMotion)
+local EventReach = require(Shared.EventReach)
 local LiveFeatures = require(Shared.LiveFeatures)
 local Net = require(Shared.Net.Net)
 local ShelfOpenState = require(Shared.ShelfOpenState)
@@ -256,9 +258,15 @@ end
 
 -- Zone et centre de la vague : la prochaine zone de la liste où il y a de la place (chaque zone son tour, ordre au hasard).
 local function pickPlace(current: Run): (number?, Vector3?)
+	local last = EventReach.Last() or #Zones
+	for index = #current.Zones, 1, -1 do -- tirées avant le départ d'un joueur plus avancé
+		if current.Zones[index] > last then
+			table.remove(current.Zones, index)
+		end
+	end
 	for _ = 1, #Zones do
 		if #current.Zones == 0 then
-			for zone = 1, #Zones do
+			for zone = 1, last do
 				table.insert(current.Zones, random:NextInteger(1, #current.Zones + 1), zone)
 			end
 		end

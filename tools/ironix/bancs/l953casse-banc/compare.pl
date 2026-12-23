@@ -9,6 +9,7 @@
 #     bloc = le remplacement, retirées) ; chaque bloc est déclaré dans blocs-adapt.txt (même ordre, ligne pour ligne) ;
 #     L-953 suite (Cantin 17/12 tard) : catégorie (5), Volume, chronologie du film V29 quand il est allumé (2 blocs) ;
 #     raccords F27-R2 et F27-Z4 : catégorie (6), Contacts (forceFull, SurfacesZ4 et PanneauxZ4, 4 blocs), Decor dans (4) ;
+#     L-1031 (23/12) : catégorie (7), Contacts, façade d'un seul maillage plus large que le magasin (1 bloc) ;
 #   - auto-contrôle : une valeur changée hors bloc, dans une ligne « --| », dans un bloc déclaré, un bloc ajouté ou un
 #     module de rendu retouché doivent rougir.
 #   perl compare.pl <racine du dépôt>      VERBOSE=1 : détail
@@ -111,7 +112,7 @@ sub rebuild {
 		my $n = $i + 1;
 		if ($line =~ /^-- ADAPT L-953 \((\d)\) : (.+)$/) {
 			push @errors, "ligne $n : bloc ADAPT ouvert dans un autre" if $in;
-			push @errors, "ligne $n : catégorie ($1) hors de (1) à (6)" if $1 < 1 || $1 > 6;
+			push @errors, "ligne $n : catégorie ($1) hors de (1) à (7)" if $1 < 1 || $1 > 7;
 			$in = { line => $n, code => $1, reason => $2, lines => [$line] };
 			next;
 		}
@@ -155,7 +156,7 @@ sub differs { # blocs du module contre blocs déclarés
 	}
 	return 0;
 }
-my %EXPECT = (Volume => { lines => 126, blocks => 9 }, Contacts => { lines => 88, blocks => 6 });
+my %EXPECT = (Volume => { lines => 126, blocks => 9 }, Contacts => { lines => 88, blocks => 7 });
 for my $name (qw(Volume Contacts)) {
 	my @his = lines("$F27/$name.luau");
 	my @mod = lines("$root/src/shared/StoreSmash/$name.luau");
@@ -171,7 +172,7 @@ for my $name (qw(Volume Contacts)) {
 		if (!$b) { check(0, "$name : bloc déclaré $d->{id} absent du module"); next; }
 		check(join("\n", @{ $b->{lines} }) eq join("\n", @{ $d->{lines} }) && $b->{code} == $d->{code}, "$d->{id} : bloc identique à sa déclaration, catégorie ($d->{code})");
 		check(length($b->{reason}) >= 10, "$d->{id} : raison écrite");
-		check($name eq "Volume" ? ($b->{code} <= 3 || $b->{code} == 5) : ($b->{code} == 1 || $b->{code} == 4 || $b->{code} == 6), "$d->{id} : catégorie permise pour $name");
+		check($name eq "Volume" ? ($b->{code} <= 3 || $b->{code} == 5) : ($b->{code} == 1 || $b->{code} == 4 || $b->{code} >= 6), "$d->{id} : catégorie permise pour $name");
 	}
 	my $same = 0;
 	for my $i (0 .. $#his) {
@@ -203,6 +204,7 @@ for my $name (qw(Volume Contacts)) {
 			["bloc déclaré (4) : Decor de Clément retiré", qr/^ require\(script\.Parent\.Decor\)/, sub { $_[0] = "" }, "blocs"],
 			["bloc déclaré (6) : forceFull ignoré", qr/^  if forceFull~=nil then full=forceFull end/, sub { $_[0] =~ s/full=forceFull/full=false/ }, "blocs"],
 			["bloc déclaré (6) : interrupteur Z4 changé", qr/On\("StoreSmashZ4"\)/, sub { $_[0] =~ s/StoreSmashZ4/StoreSmash/ }, "blocs"],
+			["bloc déclaré (7) : largeur du magasin changée", qr/^  shell=shell or/, sub { $_[0] =~ s/\.5/.25/ }, "blocs"],
 			["ligne « --| » : retour R2", qr/^--\|  return scan,total,all,seen/, sub { $_[0] =~ s/seen/vu/ }, "lignes"],
 		],
 	);

@@ -12,7 +12,7 @@ local RES = PASS ~= "sanspass"
 -- « paliers » : comme « on », avec la Réserve des cartes à paliers allumée (Features.RobuxGiftTiers : échelles ×N Cash et
 -- ×N Speed offrables). « on » = réglage du dépôt : paliers pas proposés, VIP, Auto Collect, Long Lock et +4 Displays offrables.
 local TIERS = PASS == "paliers"
-local ON = PASS == "on" or PASS == "sanspass" or TIERS -- interrupteur allumé, produits créés, achats permis
+local ON = PASS == "on" or PASS == "sanspass" or PASS == "memoire" or PASS == "sansacces" or TIERS -- interrupteur allumé, produits créés, achats permis
 local IDS = ON or PASS == "off" -- produits cadeau créés (un cadeau payé est livré)
 local G = { DoubleCash = 9701, CashTier4 = 9704, AutoCollect = 9705, Cash10 = 9710, Cash30 = 9730, CashX2 = 9719 }
 
@@ -222,6 +222,34 @@ if not ON then
 	check(MS.HasPass(eve, "CashTier4") == true and MS.GetIncomeMultiplier(eve) == 4, `Eve reçoit aussi le gamepass ×4 Cash gardé pour elle ({MS.GetIncomeMultiplier(eve)})`)
 	advance(700)
 	check(cash(eve) - e0 == 1500 and #queueOf(6105) == 0, "une seule fois, DataStore vidée")
+	summary(`banc cadeau (passe {PASS})`)
+	return
+end
+
+if PASS == "memoire" or PASS == "sansacces" then
+	---------------------------------------------------------------- profils pas sauvegardés
+	-- Régressions attrapées : cadeau acheté dans un Play de Studio jamais livré (« on hold ») ; à l'inverse, vrai serveur dont la
+	-- DataStore est en panne qui accepte des Robux avec un cadeau gardé seulement en mémoire.
+	section(if PASS == "memoire" then "1 Studio sans accès aux sauvegardes" else "1 vrai serveur sans accès aux sauvegardes")
+	DSS.fail = true
+	ask(ann, "Cash10", 6102)
+	check(prompts(ann, 9710) == 1, "fenêtre d'achat ouverte")
+	finished(ann, 9710, true)
+	local b0 = cash(bob)
+	local d = decision(receipt(ann, 9710, "M-1"))
+	advance(5)
+	if PASS == "memoire" then
+		check(d == "PurchaseGranted" and cash(bob) - b0 == 500, `Bob reçoit 500 $ ({d}, {cash(bob) - b0})`)
+		check(count(bob, "Ann gifted you 10 Minutes of Cash!") == 1, "Bob est prévenu")
+		check(#DSS.names == 0 and calls() == 0, `aucune vraie DataStore ouverte ({#DSS.names}, {calls()})`)
+		local again = decision(receipt(ann, 9710, "M-1"))
+		advance(400)
+		check(again == "PurchaseGranted" and cash(bob) - b0 == 500, `même reçu rappelé : rien de plus ({cash(bob) - b0})`)
+	else
+		check(d == "NotProcessedYet" and cash(bob) == b0, `rien donné, reçu laissé à Roblox ({d}, {cash(bob) - b0})`)
+		check(DS.Get(ann).Purchases["M-1"] == nil, "rien noté chez l'acheteuse")
+		check(calls() > 0, "la vraie DataStore a été essayée")
+	end
 	summary(`banc cadeau (passe {PASS})`)
 	return
 end

@@ -47,6 +47,8 @@ local PREVIEW = "_PREVIEW_ZONES"
 local STASH = "ZonesOff" -- dossier de ServerStorage, recréé à chaque serveur : aperçus et fin de la zone 6 rangés
 local TAGS_ATTRIBUTE = "TagsAPoser"
 local LAST_ATTRIBUTE = "MapLastZone" -- lu par NextZoneService
+local OLD_END_ATTRIBUTE = "OldMapEnd" -- lu par ArmoredVanService : place du mur de fin de la zone 6
+local OLD_END_WALL = "NextZoneWall"
 local MAP_END_TAG = "MapEnd"
 local GATE_TAG = "ZoneGate"
 local TOWER_TAG = "FortuneVaultSpawn" -- jamais posé ici (voir l'en-tête)
@@ -160,6 +162,9 @@ local function openOldEnd(map: Instance, half: number, center: number)
 		end
 		if entry.Sides then
 			keepSides(part, half, center)
+		end
+		if entry.Name == OLD_END_WALL then
+			Workspace:SetAttribute(OLD_END_ATTRIBUTE, part:GetPivot().Position)
 		end
 		stash(part)
 		opened += 1

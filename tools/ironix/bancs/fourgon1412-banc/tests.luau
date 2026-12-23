@@ -106,6 +106,7 @@ local function loadService(features, isDev)
 		return { part("Collision_Fin", V3.new(1322.16, 36, 0)), part("NextZoneWall", V3.new(1100, 52, 0), true), part("NextZoneWall", WALL) }
 	end }
 	workspace = {
+		GetAttribute = function() end, -- OldMapEnd (23/12) : zones neuves fermées
 		FindFirstChild = function(_, name)
 			if name == "Map" then
 				return map

@@ -1103,6 +1103,12 @@ local function typoCap(call: Call, what: string): number?
 	return math.max(caps.SpeedFactor * speed, caps.SpeedFloor)
 end
 
+-- Zones où un événement lancé sans zone peut tomber (Shared/EventReach ; absent des bancs plus anciens : toutes).
+local function eventZones(): number
+	local module = Shared:FindFirstChild("EventReach")
+	return if module then ((require :: any)(module) :: any).Last() or #Zones else #Zones
+end
+
 handlers.GiveCash = function(call: Call): (boolean, string)
 	local amount = call.value
 	if amount == nil or amount < 1 or amount > Admin.MaxAmount then
@@ -1404,7 +1410,7 @@ local function runEvent(event: string?, value: number?, who: string): (boolean, 
 		if not Features.TruckEvent then
 			return false, "Truck event is off (Features.TruckEvent)."
 		end
-		local zone = value or random:NextInteger(1, #Zones)
+		local zone = value or random:NextInteger(1, eventZones())
 		if not isInt(zone, 1, #Zones) then
 			return false, `Zone must be 1 to {#Zones}.`
 		end
