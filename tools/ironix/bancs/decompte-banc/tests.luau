@@ -42,7 +42,7 @@ local MUTANTS = {
 	heure = { { SERVICE, "return if round - t <= Countdown.SnapWithin then round else t + Countdown.Seconds", "return t + Countdown.Seconds" } },
 	cle = { { SERVICE, "if t < at and at - t <= Countdown.Seconds and", "if t < at and" } },
 	pluie = { { SERVICE, "return nextDuration or baseDuration(format)", "return baseDuration(format)" } },
-	nuit = { { RAIN, "if ItemRain.PauseAtNight and NightCycleService.IsNight() then", "if false then" } },
+	nuit = { { RAIN, "if ItemRain.PauseAtNight and NightCycleService.IsNight() and Workspace:GetAttribute(\"NightStreetOpen\") ~= true then", "if false then" } },
 	autre = { { SERVICE, "	current.Live = launchFor(Countdown.EventId, left)\n", "	current.Live = launchFor(Countdown.EventId, left)\n	if not current.Live then run = nil return false, '' end\n" } },
 	coupe = { { EVENTS, 'if (require(script.Parent.Parent.LiveFeatures) :: any).On("CelebrationCountdown") ~= true then', "if false then" } },
 }
