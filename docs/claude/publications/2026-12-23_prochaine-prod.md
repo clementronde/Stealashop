@@ -343,7 +343,7 @@ La version des sauvegardes ne change pas (8 avant et après) ; les champs neufs 
 **Cantin**
 - [ ] Décisions D1, D2, D3, et son oui pour le correctif du gamepass acheté pendant une panne (C43, actif avec `PassTrials`)
 - [ ] Publier le DEV, puis les essais
-- [ ] Liste des clés Configs de la PROD
+- [x] Clés Configs de la PROD, lues le 23/12 à 16 h 47 dans le Creator Hub : une seule, `Feature_UnboxCamera` = false (13/12), sans effet (déjà éteinte dans le fichier). « Dernier accès » y est vide : à vérifier au DEV qu'une clé est bien lue par un serveur neuf (`Feature_DevPublishedPurchases` = true, publiée le 23/12) avant de compter sur les clés pour la zone 7 et le retour arrière
 - [ ] Deux identifiants de notifications, et vérifier que le secret `OpenCloudNotifications` existe
 - [ ] Le mur : repousser, ou essayer la zone 7 avant le 26/12
 - [ ] L'oui explicite, puis publier et redémarrer
