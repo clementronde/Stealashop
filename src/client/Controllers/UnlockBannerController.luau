@@ -415,27 +415,18 @@ local function leave()
 	tween:Play()
 end
 
--- L-1014 : tapis du niveau proposé, par la règle de MachineVariantService (niveau affiché ; à partir de 26, un modèle par
--- niveau, le dernier livré), et son image ; nil : pas d'image livrée.
+-- L-1014 : tapis du niveau proposé, par la règle de MachineVariantService (Upgrades.TreadmillVariantFor), et son image ; nil :
+-- pas d'image livrée.
 local function treadmillIcon(): string?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	if assets == nil then
 		return nil
 	end
 	local shown = Formulas.TreadmillShownLevel(number(LEVEL) + 1)
-	local list = Upgrades.TreadmillVariants
-	local variant: string = list[math.clamp(shown // math.max(1, Upgrades.TreadmillTierEvery) + 1, 1, #list)]
-	local own = Upgrades.TreadmillLevelVariants
 	local plots = assets:FindFirstChild("Plots")
-	if own ~= nil and plots ~= nil then
-		for level = shown, 26, -1 do
-			local name = own[level]
-			if name ~= nil and plots:FindFirstChild(string.format(TREADMILL_MODEL, name)) ~= nil then
-				variant = name
-				break
-			end
-		end
-	end
+	local variant = Upgrades.TreadmillVariantFor(shown, LiveFeatures.On("TreadmillNewModels"), function(name: string): boolean
+		return plots ~= nil and plots:FindFirstChild(string.format(TREADMILL_MODEL, name)) ~= nil
+	end)
 	local wanted = string.format(TREADMILL_ICON, variant)
 	for _, root in { assets:FindFirstChild("Icons") or assets, assets } do
 		local decal = root:FindFirstChild(wanted, true)

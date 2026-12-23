@@ -227,6 +227,18 @@ do
 	end
 	a = treadmill({ TreadmillLevel = 24 }, assets(nil, "Japan"), true)
 	check(a.find("Icon").Image == (if ON then "tex:Casino" else "posée"), `niveau 26 sans le modèle Japan : le Casino, comme dans la boutique (reçu {a.find("Icon").Image})`)
+	-- L-1016 (Features.TreadmillNewModels, allumé dans le dépôt) : le tapis neuf du niveau proposé, quand son modèle est livré.
+	local function pizzeria(image)
+		return function(root)
+			assets()(root)
+			root:FindFirstChild("Plots"):Add(new("Model", "PLOT_Treadmill_Pizzeria"))
+			if image then root:FindFirstChild("Icons"):Add(new("Decal", "UI_Icon_Treadmill_Pizzeria", { Texture = "tex:Pizzeria" })) end
+		end
+	end
+	a = treadmill({ TreadmillLevel = 1 }, pizzeria(true))
+	check(a.find("Icon").Image == (if ON then "tex:Pizzeria" else "posée"), `niveau 3, Pizzeria livré : son image (reçu {a.find("Icon").Image})`)
+	a = treadmill({ TreadmillLevel = 1 }, pizzeria(false))
+	check(a.find("Icon").Image == "posée" and #a.w.warns == 0, "niveau 3, Pizzeria sans image livrée : celle de l'écran, pas celle d'un autre tapis")
 	a = treadmill({ TreadmillLevel = 2 }, assets("Gold"))
 	check(a.id() == "Treadmill" and a.find("Icon").Image == "posée" and #a.w.warns == 0, "image Gold absente : celle de l'écran, sans message")
 	a = treadmill({ TreadmillLevel = 2 })

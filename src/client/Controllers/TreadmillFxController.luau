@@ -28,6 +28,8 @@
 --   - Casino (L-539) : RunBurst allumé, CasinoReelLeft, CasinoReelCenter et CasinoReelRight tournent d'un bloc autour
 --     de l'axe X de leur pivot, CasinoLever s'abaisse puis remonte avec un rebond à chaque hausse de l'attribut Speed
 --     du coureur, Casino_glow_gold pulse (Config/TreadmillFX.Casino) ;
+--   - tapis du 23/12 et suivants (L-1016, Features.TreadmillNewModels) : rien par tapis ici, tout est lu sur le modèle, dans un
+--     dossier qui contient RunBurst, et dans les attributs Run… de ses pièces (fromAttributes, code de Clément tel quel) ;
 --   - Base, Silver (et toute variante inconnue) : la bande seule.
 -- Au repos (L-106 point 7) : la bande des tapis sans coureur, à moins de ActiveDistance, défile à
 -- IdleBeltSpeed (3 studs/s) ; seuls les rouleaux du Casino tournent aussi, à Casino.IdleReelSpeed (pas à
@@ -69,6 +71,8 @@ local FX = require(Config:WaitForChild("TreadmillFX")) :: any
 local Settings = require(Config:WaitForChild("Settings")) :: any
 local PerfLite = require(Shared:WaitForChild("PerfLite")) -- Cantin 18/12 (MobilePerfLite)
 local IDLE_VIEW_RADIUS = 20 -- V0 : studs autour du pivot d'un tapis (bande et rouleaux)
+local RUN_VIEW_RADIUS = IDLE_VIEW_RADIUS -- même marge en course (L-1016)
+local NEW_MODELS = "TreadmillNewModels" -- Features (L-1016)
 
 -- Audit copie conforme 15/12 : modules chargés s'ils sont là (bancs à liste de modules fixe) ; absents : coupé, comme avant.
 local function optionalModule(parent: Instance, name: string): any
@@ -104,6 +108,7 @@ type Anim = {
 	created: { Instance },
 	conns: { RBXScriptConnection },
 	dirty: boolean,
+	center: Vector3?, -- L-1016 : tapis animé par ses attributs ; rien n'est écrit tant qu'il est hors du champ (PerfLite)
 }
 
 local TreadmillFxController = {}
@@ -735,7 +740,84 @@ local function void(anim: Anim, model: Instance, fx: Instance)
 	switchOn(anim, burst)
 end
 
--- Dossier d'effets → animation de la variante. Sans dossier connu : la bande seule.
+-- Code de Clément (notes/2026-12-23_valide_matin/effets_tapis.md), repris tel quel, plus deux lignes : anim.center et l'essai motion(a, 0).
+-- Nouveaux tapis (22/12) : un seul effet pour tous, lu sur le modèle. Son dossier <Nom>FX contient RunBurst, posé éteint ; ses
+-- pièces mobiles portent des attributs, dans le repère de leur pivot. Chaque mouvement vaut 0 au départ : rien ne saute.
+--   RunAxis "X", "Y" ou "Z" ; RunSpin : tours/s ; RunSwing : va-et-vient en degrés (RunOneWay : d'un seul côté) ;
+--   RunStep : pas en studs (hauteur, Z) ; RunTempo : allers-retours/s ; RunPhase : décalage de 0 à 1 ;
+--   RunPeriod : secondes entre deux coups ; RunDecay : le mouvement repart à chaque coup et s'amortit ;
+--   RunHit : marteau, monte de RunHit degrés puis retombe au moment du coup ;
+--   RunFall, RunRoll : au coup, la pièce tombe de RunFall degrés ou avance de RunRoll studs, y reste, puis revient avant le coup suivant.
+-- À chaque coup, un émetteur de RunBurst lâche HitEmit particules (son Rate est à 0).
+local AXES = { X = Vector3.xAxis, Y = Vector3.yAxis, Z = Vector3.zAxis }
+local function motion(a: { [string]: any }, t: number): CFrame
+	local u, g = t, math.min(1, t / 0.3)
+	if a.RunDecay then
+		u = t % a.RunPeriod
+		g = math.exp(-a.RunDecay * u)
+	end
+	local phi, angle = 2 * math.pi * ((a.RunTempo or 0) * u + (a.RunPhase or 0)), 0
+	if a.RunSpin then
+		angle = 360 * a.RunSpin * t
+	elseif a.RunHit then
+		local v = t / a.RunPeriod % 1
+		local k, q = v / 0.72, (v - 0.72) / 0.28
+		angle = a.RunHit * (if v < 0.72 then k * k * (3 - 2 * k) else 1 - q * q)
+	elseif a.RunFall or a.RunRoll then
+		u = t % a.RunPeriod
+		g = math.clamp(math.min(u / 0.15, (a.RunPeriod - u) / 0.3), 0, 1)
+		angle = g * (a.RunFall or 0)
+	elseif a.RunSwing then
+		angle = g * a.RunSwing * (if a.RunOneWay then (1 - math.cos(phi)) / 2 else math.sin(phi))
+	end
+	local step = a.RunStep or Vector2.zero
+	return CFrame.new(0, g * step.X * (1 - math.cos(phi)) / 2, -g * (step.Y * math.sin(phi) + (a.RunRoll or 0)))
+		* CFrame.fromAxisAngle(AXES[a.RunAxis] or Vector3.xAxis, math.rad(angle))
+end
+
+local function fromAttributes(anim: Anim, model: Instance, fx: Instance)
+	local burst = fx:FindFirstChild("RunBurst") :: Instance
+	switchOn(anim, burst)
+	anim.center = (model :: Model):GetPivot().Position -- hors du champ : saute l'image (Heartbeat)
+	local period, last = fx:GetAttribute("RunPeriod") :: number?, -1
+	for _, piece in model:GetChildren() do
+		local a = piece:GetAttributes() :: { [string]: any }
+		local group = if a.RunAxis ~= nil or a.RunStep ~= nil then groupOf(anim, piece) else nil
+		if group ~= nil then
+			if a.RunHit then
+				period, last = a.RunPeriod, 0 -- le premier coup tombe quand le marteau redescend, pas au départ
+			end
+			motion(a, 0) -- attribut mal posé : l'erreur sort ici (pcall de start), pas à chaque image
+			addStep(anim, function(_dt: number, t: number)
+				local moved = group.pivot * motion(a, t)
+				for _, entry in group.parts do
+					entry.part.CFrame = moved * entry.rel
+				end
+			end)
+		end
+	end
+	local hits: { [Instance]: number } = {}
+	for _, item in burst:GetDescendants() do
+		local count = item:GetAttribute("HitEmit")
+		if type(count) == "number" then
+			hits[item] = count
+		end
+	end
+	if period == nil or next(hits) == nil then
+		return
+	end
+	addStep(anim, function(_dt: number, t: number)
+		local hit = math.floor(t / period)
+		if hit ~= last then
+			last = hit
+			for item, count in hits do
+				emit(item, count)
+			end
+		end
+	end)
+end
+
+-- Dossier d'effets → animation de la variante. Sans dossier connu : fromAttributes, sinon la bande seule.
 -- L-539 : le Casino n'a pas de dossier d'effets ; il se reconnaît à l'un de ses groupes, cherchés d'abord.
 local VARIANTS: { { folder: string, build: (Anim, Instance, Instance) -> () } } = {
 	{ folder = "Casino", build = casino },
@@ -794,17 +876,31 @@ local function start(model: Instance, runner: Player)
 	local reversed = model:FindFirstChild("CandyFX") ~= nil -- Candy : OffsetStudsV diminue
 	belt(anim, model, if reversed then -1 else 1)
 	if not Settings.VfxReduced(localPlayer) then
+		local fx: Instance?, build = nil, fromAttributes
 		for _, variant in VARIANTS do
-			local fx = model:FindFirstChild(variant.folder)
+			fx = model:FindFirstChild(variant.folder)
 			if fx ~= nil then
-				local ok, err = pcall(function(): any
-					variant.build(anim, model, fx)
-					return nil
-				end)
-				if not ok then
-					warn(`[TreadmillFx] {variant.folder} : {err}`)
-				end
+				build = variant.build
 				break
+			end
+		end
+		if fx == nil and LiveFeatures ~= nil and LiveFeatures.On(NEW_MODELS) then
+			-- nouveau tapis : le dossier qui contient RunBurst, quel que soit son nom
+			for _, child in model:GetChildren() do
+				if child:IsA("Folder") and child:FindFirstChild("RunBurst") ~= nil then
+					fx = child
+					break
+				end
+			end
+		end
+		if fx ~= nil then
+			local folder = fx :: Instance
+			local ok, err = pcall(function(): any
+				build(anim, model, folder)
+				return nil
+			end)
+			if not ok then
+				warn(`[TreadmillFx] {folder.Name} : {err}`)
 			end
 		end
 	end
@@ -991,6 +1087,9 @@ function TreadmillFxController.Start()
 		end
 		for _, anim in anims do
 			anim.t += dt
+			if anim.center ~= nil and PerfLite.OffScreen(anim.center, RUN_VIEW_RADIUS) then
+				continue -- tout dépend de anim.t : à l'image du retour, chaque pièce est à sa place
+			end
 			for _, step in anim.steps do
 				step(dt, anim.t)
 			end
