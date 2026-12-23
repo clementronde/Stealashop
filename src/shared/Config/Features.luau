@@ -5441,6 +5441,15 @@ local Features = {
 	-- l'essai de Cantin. false = comme avant.
 	MoneyFixes2212 = false,
 	MoneyFixes2212Dev = true,
+	-- L-1016 (Clément 23/12), barre de zone v8 (TreadmillGoalController ; BB_TreadmillGoal qui a Panel.Current) : vitesse actuelle,
+	-- tête du joueur qui avance, monument de la zone visée, « OPEN! » à l'arrivée, échelle 1,57 sur PC. Lu à chaque passage
+	-- (0,25 s). Ancien modèle ou false = comme avant.
+	NextZoneBarV8 = true,
+	NextZoneBarV8Dev = true,
+	-- L-1016 (Clément 23/12) : la barre de zone seulement sur le tapis ; ailleurs, seule l'arrivée dans une zone se montre. Change
+	-- NextZoneAlways (L-977, barre partout), sans effet s'il est coupé. false = la barre reste hors du tapis, comme avant.
+	NextZoneOffMatHidden = true,
+	NextZoneOffMatHiddenDev = true,
 }
 
 export type Features = typeof(Features)
