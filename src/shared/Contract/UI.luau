@@ -1694,6 +1694,14 @@ table.insert(UI.Screens, {
 		-- a543 (L-495) : carte d'une annonce venue d'un autre serveur (AnnounceController.PushBig).
 		{ Path = "BigAnnounce", Class = "GuiObject", Optional = true, Note = "annonce entre serveurs dans Banner" },
 		{ Path = "BigAnnounce.RarityBack", Class = "ImageLabel", Optional = true, Note = "fond de la grande annonce sans couleur de rareté (L-1008)" },
+		-- L-1013 (Clément 23/12 ; Features.BoxAnnounceCard) : carte des annonces de colis Légendaire, Mythique et Secret. Le code
+		-- écrit Message, Detail, Image de Fond et d'Icon, Enabled de Gold ; un élément absent : Banner, comme avant.
+		{ Path = "BoxCard", Class = "GuiObject", Optional = true, Note = "annonce des caisses rares dans Banner (L-1013)" },
+		{ Path = "BoxCard.Fond", Class = "ImageLabel", Optional = true, Note = "annonce des caisses rares dans Banner (L-1013)" },
+		{ Path = "BoxCard.Icon", Class = "ImageLabel", Optional = true, Note = "annonce des caisses rares dans Banner (L-1013)" },
+		{ Path = "BoxCard.Message", Class = "TextLabel", Optional = true, Note = "annonce des caisses rares dans Banner (L-1013)" },
+		{ Path = "BoxCard.Detail", Class = "TextLabel", Optional = true, Note = "annonce des caisses rares dans Banner (L-1013)" },
+		{ Path = "BoxCard.Detail.Gold", Class = "UIGradient", Optional = true, Note = "annonce des caisses rares dans Banner (L-1013)" },
 	} :: { Element },
 })
 -- Nouvelle ouverture du colis (vague 73, a251 ; Clément, L-236 et L-246 ; Config/Unbox.New ; Controllers/Reveal/Unbox).

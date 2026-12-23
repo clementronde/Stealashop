@@ -5339,6 +5339,11 @@ local Features = {
 	-- carte) : comme avant. false = comme avant.
 	BigAnnounceRarity = true,
 	BigAnnounceRarityDev = true,
+	-- L-1013 (Clément 23/12) : annonce d'un colis Légendaire, Mythique ou Secret dans la carte UI_Announce.BoxCard (image,
+	-- « LEGENDARY BOX », « ZONE 6 ») au lieu du bandeau (AnnounceController) ; même file, mêmes seuils et durées. Divin, carte
+	-- ou image absente : le bandeau. false = comme avant.
+	BoxAnnounceCard = true,
+	BoxAnnounceCardDev = true,
 	-- L-1005 (Clément ; Cantin 22/12 : « si c'est une disposition de Clément, oui ») : places et tailles du HUD selon l'appareil
 	-- (UI/HudDevice, Config/Hud.PerDevice) : compteurs, DROP et « Night in » au doigt, barre d'objets au téléphone, marges télé
 	-- sur console. Rien ne bouge avant la pose de Clément (tools/clement/hud_v2_pose_2026-12-22.luau). Lu quand l'écran est

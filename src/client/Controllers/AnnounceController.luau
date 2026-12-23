@@ -13,6 +13,11 @@
 -- BigAnnounce.RarityBack) : Message = « <joueur> GOT », et RarityBack prend la couleur de la rareté de l'objet
 -- (Config/Rarities ; Secret : l'arc-en-ciel défile), seule sa teinte change, rendue après l'annonce.
 --
+-- L-1013 (Features.BoxAnnounceCard / …Dev ; Clément 23/12) : une annonce de colis Légendaire, Mythique ou Secret
+-- (Announce.boxes, Announce.dawnBox) montre UI_Announce.BoxCard à la place de Banner, le temps de cette annonce : même
+-- file, même durée, même entrée et même sortie (l'Appear de Banner, le texte qui défile à l'aube). Rareté et zone : celles
+-- que le serveur a envoyées. Divin, élément ou image absent : Banner.
+--
 -- Touché : Enabled de l'écran, Text de Message et de Detail, Image d'Icon (première icône livrée parmi celles de
 -- l'annonce, sinon l'image de Clément). Message sans RichText chez Clément : le texte sans balises.
 -- Écran absent (ou sans Banner.Message) : le texte sans balises part dans NotifyController.Show (catégorie
@@ -131,20 +136,25 @@ local function text(parent: Instance, name: string, value: string): TextLabel?
 	return nil
 end
 
--- L-1008 point 4 (b) : Features.BigAnnounceRarity (partout) ou BigAnnounceRarityDev dans le jeu DEV.
-local function bigRarityOn(): boolean
+-- Features.<name> (partout) ou Features.<name>Dev dans le jeu DEV.
+local function featureOn(name: string): boolean
 	local ok, on = pcall(function(): boolean
 		local config = Shared:WaitForChild("Config")
 		local features = require(config:FindFirstChild("Features") :: ModuleScript) :: any
-		if features.BigAnnounceRarity == true then
+		if features[name] == true then
 			return true
 		end
-		if features.BigAnnounceRarityDev ~= true then
+		if features[name .. "Dev"] ~= true then
 			return false
 		end
 		return (require(config:FindFirstChild("ProductIds") :: ModuleScript) :: any).IsDev == true
 	end)
 	return ok and on == true
+end
+
+-- L-1008 point 4 (b)
+local function bigRarityOn(): boolean
+	return featureOn("BigAnnounceRarity")
 end
 
 -- « Bob got a » (Config/SecuredCard.Cross.BigMessage, écrit par le serveur) devient « Bob GOT » ; autre forme : telle quelle.
@@ -242,6 +252,81 @@ local function fillBig(gui: ScreenGui, entry: Entry): (GuiObject?, (() -> ())?)
 	return card, if styled and rarity then tintBack(back :: ImageLabel, rarity) else nil
 end
 
+-- L-1013 : raretés qui ont une carte ; valeur = Detail en doré (sinon blanc). Divin : Banner.
+local CARD_GOLD: { [string]: boolean } = { Legendary = false, Mythic = true, Secret = true }
+
+-- Zone écrite par le serveur dans `text`, construit sur `template` (Config/Announce) ; nil si `text` n'en vient pas.
+local function zoneIn(template: any, text: string): string?
+	if type(template) ~= "string" then
+		return nil
+	end
+	local pattern = string.gsub(template, "%p", "%%%0")
+	pattern = string.gsub(pattern, "%%{(%a+)%%}", function(key: string): string
+		return if key == "zone" then "(%d+)" else ".-"
+	end)
+	local zone = string.match(text, `^{pattern}$`)
+	return zone
+end
+
+-- Annonce de colis à montrer dans BoxCard : sa rareté et sa zone ; nil : une autre annonce, ou une rareté sans carte.
+local function boxOf(entry: Entry): (string?, string?)
+	local prefix = Settings.BoxIconPrefix
+	local rarity = string.sub(entry.Icon, #prefix + 1)
+	if string.sub(entry.Icon, 1, #prefix) ~= prefix or CARD_GOLD[rarity] == nil then
+		return nil, nil
+	end
+	local zone = zoneIn((Settings :: any).DawnBoxText, entry.Plain) or zoneIn(Settings.NightDetail, entry.Detail) or zoneIn(Settings.DayDetail, entry.Detail)
+	return if zone then rarity else nil, zone
+end
+
+-- Decal `name` de Clément (Assets/Icons, sous-dossiers compris).
+local function cardImage(name: string): string?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	local icons = if assets then assets:FindFirstChild("Icons") else nil
+	local decal = if icons then icons:FindFirstChild(name, true) else nil
+	return if decal and decal:IsA("Decal") and decal.Texture ~= "" then decal.Texture else nil
+end
+
+-- L-1013 : remplit UI_Announce.BoxCard et rend le cadre ; nil (rien d'écrit) si ce n'est pas une annonce de colis à carte,
+-- interrupteur coupé, ou élément ou image absent : Banner sert.
+local function fillBox(gui: ScreenGui, entry: Entry): GuiObject?
+	local rarity, zone = boxOf(entry)
+	if rarity == nil or zone == nil or not featureOn("BoxAnnounceCard") then
+		return nil
+	end
+	local card = Find.path(gui, "BoxCard")
+	if card == nil or not card:IsA("GuiObject") then
+		return nil
+	end
+	local message = Find.path(card, "Message")
+	local detail = Find.path(card, "Detail")
+	local gold = Find.path(card, "Detail.Gold")
+	local back = Find.path(card, "Fond")
+	local icon = Find.path(card, "Icon")
+	local backImage = cardImage(`ANNONCEFOND_{rarity}`)
+	local iconImage = cardImage(`ANNONCE_Z{zone}_{rarity}`) or cardImage(`ANNONCE_{rarity}`)
+	local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities")) :: any
+	local def = Rarities.ById[rarity]
+	if
+		def == nil
+		or backImage == nil
+		or iconImage == nil
+		or not (message and message:IsA("TextLabel"))
+		or not (detail and detail:IsA("TextLabel"))
+		or not (gold and gold:IsA("UIGradient"))
+		or not (back and back:IsA("ImageLabel"))
+		or not (icon and icon:IsA("ImageLabel"))
+	then
+		return nil
+	end
+	message.Text = `{def.DisplayNameUpper} BOX`
+	detail.Text = `ZONE {zone}`
+	gold.Enabled = CARD_GOLD[rarity]
+	back.Image = backImage
+	icon.Image = iconImage
+	return card :: GuiObject
+end
+
 local function stopBig()
 	local escape = script.Parent:FindFirstChild("Escape")
 	local module = if escape then escape:FindFirstChild("SecuredCard") else nil
@@ -276,9 +361,11 @@ end
 -- a457 (L-379, Clément 25/11 : « partir au bout de 5 secondes en défilement comme du texte par message ») : Message
 -- monte de Config/Announce.ScrollShift hauteurs et s'efface en ScrollTime s ; rendu à sa place et à sa transparence
 -- par restoreScroll une fois l'écran fermé. Le bandeau (Banner) ne bouge jamais.
-type ScrollState = { Label: TextLabel, Position: UDim2, Text: number, Stroke: number }
-local function scrollOut(gui: ScreenGui): ScrollState?
-	local message = Find.path(gui, "Banner.Message")
+-- L-1013 : la même sortie pour le texte de BoxCard (Message et Detail, `wait` faux pour le premier) ; `path` donné, le
+-- contour du texte (UIStroke) s'efface aussi : il ne suit pas TextTransparency.
+type ScrollState = { Label: TextLabel, Position: UDim2, Text: number, Stroke: number, Outline: UIStroke?, OutlineStart: number }
+local function scrollOut(gui: ScreenGui, path: string?, wait: boolean?): ScrollState?
+	local message = Find.path(gui, path or "Banner.Message")
 	if message == nil or not message:IsA("TextLabel") then
 		return nil
 	end
@@ -286,11 +373,14 @@ local function scrollOut(gui: ScreenGui): ScrollState?
 	local settings: any = Settings
 	local time = if type(settings.ScrollTime) == "number" then math.max(settings.ScrollTime, 0) else 0
 	local shift = if type(settings.ScrollShift) == "number" then settings.ScrollShift else -1
+	local outline = if path ~= nil then label:FindFirstChildOfClass("UIStroke") else nil
 	local state: ScrollState = {
 		Label = label,
 		Position = label.Position,
 		Text = label.TextTransparency,
 		Stroke = label.TextStrokeTransparency,
+		Outline = outline,
+		OutlineStart = if outline then outline.Transparency else 0,
 	}
 	local target = state.Position + UDim2.fromScale(0, shift * label.Size.Y.Scale) + UDim2.fromOffset(0, shift * label.Size.Y.Offset)
 	local ok = pcall(function()
@@ -299,11 +389,16 @@ local function scrollOut(gui: ScreenGui): ScrollState?
 			TextTransparency = 1,
 			TextStrokeTransparency = 1,
 		}):Play()
+		if outline then
+			TweenService:Create(outline, TweenInfo.new(time, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Transparency = 1 }):Play()
+		end
 	end)
 	if not ok then
 		label.Position, label.TextTransparency, label.TextStrokeTransparency = target, 1, 1
 	end
-	task.wait(time)
+	if wait ~= false then
+		task.wait(time)
+	end
 	return state
 end
 
@@ -312,6 +407,9 @@ local function restoreScroll(state: ScrollState?)
 		state.Label.Position = state.Position
 		state.Label.TextTransparency = state.Text
 		state.Label.TextStrokeTransparency = state.Stroke
+		if state.Outline then
+			state.Outline.Transparency = state.OutlineStart
+		end
 	end
 end
 
@@ -365,10 +463,46 @@ local function showOne(entry: Entry, top: boolean)
 	local gui = screen()
 	local bigCard: GuiObject? = nil
 	local restoreBack: (() -> ())? = nil
+	local boxCard: GuiObject? = nil
 	if gui then
 		bigCard, restoreBack = fillBig(gui, entry)
+		boxCard = if bigCard == nil then fillBox(gui, entry) else nil
 	end
-	if gui and bigCard then
+	if gui and boxCard then
+		-- L-1013 : BoxCard à la place de Banner, le temps de cette annonce ; tout est remis ensuite.
+		local banner = Find.path(gui, "Banner")
+		local bannerObject = if banner and banner:IsA("GuiObject") then banner :: GuiObject else nil
+		local bannerShown = bannerObject ~= nil and bannerObject.Visible
+		local appear = boxCard:GetAttribute("Appear")
+		if bannerObject then
+			bannerObject.Visible = false
+			boxCard:SetAttribute("Appear", bannerObject:GetAttribute("Appear")) -- même entrée et même sortie
+		end
+		boxCard.Visible = true
+		shown = entry.Plain
+		local hold = math.max(entry.Hold or Settings.Hold, 0)
+		lastHold = hold
+		setShown(gui, true)
+		task.wait(hold)
+		local scrolled: { ScrollState? } = {}
+		if entry.Scroll == true and gui.Parent ~= nil then
+			scrolled = { scrollOut(gui, "BoxCard.Detail", false), scrollOut(gui, "BoxCard.Message") }
+		end
+		lastExit = if #scrolled > 0 then "Scroll" else "Close"
+		shown = nil
+		if gui.Parent ~= nil then
+			close(gui)
+		end
+		task.wait(math.max(Settings.Gap, 0))
+		boxCard.Visible = false
+		boxCard:SetAttribute("Appear", appear)
+		for _, state in scrolled do
+			restoreScroll(state)
+		end
+		if bannerObject then
+			bannerObject.Visible = bannerShown
+		end
+	elseif gui and bigCard then
 		-- a543 (L-495) : BigAnnounce à la place de Banner, le temps de cette annonce ; tout est remis ensuite.
 		local banner = Find.path(gui, "Banner")
 		local bannerShown = if banner and banner:IsA("GuiObject") then banner.Visible else nil
