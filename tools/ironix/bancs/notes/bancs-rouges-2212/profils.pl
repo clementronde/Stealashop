@@ -14,4 +14,7 @@ $n++ if s/(\n\t\tfor _, d in diff\(S, R\) do\n\t\t\tlocal ok = )false\n/${1}p.na
 $n++ if s/(string\.find\(line\.text, )"poids \(vague 62\)", 1, true\)/(string.find(line.text, "poids (vague 62)", 1, true) and not (p.name == "TutoV8" and LOT == "lot1" and string.find(line.text, "poids (vague 62) : 1 objet(s)", 1, true)))/;
 # 5. TopItemsService (c3a49bea, Cantin 21/12) demande UserService au chargement : le faux Roblox en a un, réponse vide (comme prodmode.pl).
 $n++ if s/\nSERVICES_EXTRA\.PolicyService = \{/\nSERVICES_EXTRA.UserService = {\n\tGetUserInfosByUserIdsAsync = function()\n\t\treturn {}\n\tend,\n}\nSERVICES_EXTRA.PolicyService = {/;
+# 6. Gifts.GiftWatch (6d5f942d, TutoGiftMeasures, 22/12) : repère d'une mesure, posé avec le cadeau tôt, retiré dès que l'objet offert n'est plus trouvé.
+#    Au retour à l'ancien catalogue, l'objet change d'Id : le repère s'en va, l'objet reste (contrôlé en U). Admis pour TutoV8, au retour seulement.
+$n++ if s/(\n\t\telseif path == "\.Boosts\.Cash" then\n)/\n\t\telseif path == ".Tutorial.Gifts.GiftWatch" and RETOUR and p.name == "TutoV8" and a == true and b == nil then\n\t\t\twhy = "TutorialService : repère de mesure de l'objet offert retiré (GiftWatch)"$1/;
 if ($n) { open(my $o, ">>", $ENV{PATCH_OK}); print $o "$n\n"; }
