@@ -179,6 +179,12 @@
 --     a278 (L-272) : Crate en IconHover = Spring : au survol (ou au toucher), la caisse se tourne vers le pointeur à la
 --     place du balancement (UI/UiAttrFx.Spring, Config/UiMotion.AttrFx.IconHover.Spring), puis le balancement reprend.
 --   Onglets (Root.Tabs, cachés par Clément, L-243 c) : leur code reste, il ne touche jamais leur visibilité.
+--
+-- 23/12 (L-981) :
+--   - ShieldSection (écran v38 ; RobuxShopController.Shield) : les durées du bouclier de base en vente (BaseShieldShop et produits
+--     créés) y vont, chacune dans une copie de son Template_<Clé> ; section cachée sans offre. Écran sans elle : BoostsSection ;
+--   - cartes à paliers (Features.RobuxPriceCenter, RobuxShopController.PriceFit) : icône Robux et prix centrés ensemble dans leur
+--     bouton, qui ne bouge pas.
 
 local CollectionService = game:GetService("CollectionService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -346,6 +352,10 @@ type Card = {
 	-- Cantin 18/12 (cadeaux) : GiftButton de la carte et son ombre, cherchés une fois (RobuxShopController.Gift.bind)
 	gift: GuiObject?,
 	giftShadow: GuiObject?,
+	-- L-981 (RobuxShopController.PriceFit) : prix, ombre et icône du bouton, tels que Clément les a posés (false : pas de quoi
+	-- centrer) ; texte pour lequel ils sont placés (nil : comme Clément).
+	priceParts: any?,
+	priceFor: string?,
 }
 
 -- Hauteurs d'une section de la v2, en largeurs de la section, lues au branchement (fitGrid).
@@ -431,6 +441,7 @@ local SECTIONS: { { Tab: Tab, Name: string } } = {
 	{ Tab = "Boosts", Name = "BoostsSection" },
 	{ Tab = "Cash", Name = "CashSection" },
 	{ Tab = "Speed", Name = "SpeedSection" },
+	{ Tab = "Shield", Name = "ShieldSection" }, -- L-981 : écran v38 ; absente : rien (RobuxShopController.Shield)
 }
 local SPEED_SECTION = "SpeedSection"
 local CASH_SECTION = "CashSection"
@@ -1108,10 +1119,45 @@ local function ladderTop(offer: Offer): boolean
 	return offer.pass ~= nil and tierCardsOn() and (Monetization.IsTrainingTier(offer.key) or Monetization.IsCashTier(offer.key))
 end
 
+-- L-981 : section d'une durée du bouclier de base. Écran avec ShieldSection : elle, si le modèle de cette durée y est ; sinon
+-- aucune (Duration n'est jamais réécrite : une autre carte vendrait la mauvaise durée). Écran sans ShieldSection : BoostsSection.
+RobuxShopController.Shield = { TAB = "Shield" :: Tab, TEMPLATE = "Template_%s" }
+
+function RobuxShopController.Shield.tab(offer: any): Tab?
+	local current = shop
+	if current == nil or offer.product == nil or offer.product.ShieldSeconds == nil then
+		return offer.tab
+	end
+	for _, section in current.sections do
+		if section.tab == RobuxShopController.Shield.TAB then
+			if section.routes and section.routes[offer.key] then
+				return RobuxShopController.Shield.TAB
+			end
+			reportOnce(`shield:{offer.key}`, `[RobuxShop] {string.format(RobuxShopController.Shield.TEMPLATE, offer.key)} introuvable dans ShieldSection.Grid : {offer.key} n'est pas montré`)
+			return nil
+		end
+	end
+	return offer.tab
+end
+
+-- Modèles Template_<Clé> de ShieldSection.Grid, par offre.
+function RobuxShopController.Shield.routes(grid: Instance): { [string]: GuiObject }
+	local found: { [string]: GuiObject } = {}
+	for _, offer in offers do
+		if offer.product and (offer.product :: any).ShieldSeconds ~= nil then
+			local model = grid:FindFirstChild(string.format(RobuxShopController.Shield.TEMPLATE, offer.key))
+			if model and model:IsA("GuiObject") then
+				found[offer.key] = model
+			end
+		end
+	end
+	return found
+end
+
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not Monetization.OfferHidden(offer.key) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
+		if RobuxShopController.Shield.tab(offer) == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not Monetization.OfferHidden(offer.key) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
 			table.insert(list, offer)
 		end
 	end
@@ -1557,6 +1603,151 @@ function TIER_V86.refresh(card: Card)
 	end
 end
 
+-- L-981 (Clément 23/12 ; Features.RobuxPriceCenter, lu à chaque rafraîchissement) : la carte d'une échelle change de prix avec le
+-- palier (19 à 799), alors que l'icône Robux et le chiffre sont posés pour celui de la maquette. Tous deux sont centrés ensemble
+-- dans leur cadre (Content, large comme le bouton), écart et hauteurs de Clément gardés, réduits du même facteur s'il manque de
+-- la place. Tout en Scale : rien à refaire quand la taille de l'écran change ou que le bouton grossit au survol. Texte sans
+-- chiffre (« Buy », « Soon », « MAX »…), icône cachée ou interrupteur coupé : les places de Clément.
+RobuxShopController.PriceFit = {
+	-- Marge de chaque côté, en largeurs du bouton : 6 px sur le plus petit (79 px, boutique v26 sur un écran de 667 de large).
+	MARGIN = 0.076,
+	SLACK = 0.25, -- place en plus dans le cadre du prix (en hauteurs de texte) : TextScaled ne réduit jamais le chiffre
+	MEASURE = 100, -- taille de texte de la mesure
+	RETRY = 30, -- s avant un nouvel essai si la mesure échoue
+	ratios = {} :: { [string]: number }, -- largeur du texte / taille du texte
+	asked = {} :: { [string]: boolean },
+}
+
+function RobuxShopController.PriceFit.parts(card: any): any
+	if card.priceParts ~= nil then
+		return card.priceParts
+	end
+	card.priceParts = false
+	local price = if card.buy then Find.path(card.buy, "Price") else nil
+	local content = if price then price.Parent else nil
+	local icon = if content then content:FindFirstChild("RobuxIcon") else nil
+	if price == nil or not price:IsA("TextLabel") or content == nil or not content:IsA("GuiObject") or icon == nil or not icon:IsA("GuiObject") then
+		return false
+	end
+	local function part(object: GuiObject): any
+		return { object = object, position = object.Position, size = object.Size }
+	end
+	local shadow = content:FindFirstChild(SHADOW_PREFIX .. price.Name)
+	local stroke = price:FindFirstChildOfClass("UIStroke")
+	-- Contour de l'icône (écran v26 : copies décalées dans RobuxIcon) : ce qui dépasse à sa gauche, en largeurs d'icône.
+	local over = 0
+	for _, child in icon:GetChildren() do
+		if child:IsA("GuiObject") then
+			over = math.max(over, -child.Position.X.Scale)
+		end
+	end
+	card.priceParts = {
+		content = content,
+		price = part(price),
+		icon = part(icon),
+		shadow = if shadow and shadow:IsA("GuiObject") then part(shadow) else nil,
+		stroke = if stroke then stroke.Thickness else 0, -- en tailles de texte (StrokeSizingMode ScaledSize, les deux écrans)
+		over = over,
+	}
+	return card.priceParts
+end
+
+-- Largeur de `text` en tailles de texte, ou nil tant qu'elle n'est pas mesurée (en tâche de fond, une fois par texte ; les
+-- cartes sont replacées à l'arrivée).
+function RobuxShopController.PriceFit.ratio(font: Font, text: string): number?
+	local fit: any = RobuxShopController.PriceFit
+	local key = `{font.Family}|{font.Weight.Name}|{text}`
+	if fit.ratios[key] == nil and not fit.asked[key] then
+		fit.asked[key] = true
+		task.spawn(function()
+			local ok, bounds = pcall(function(): any
+				local params = Instance.new("GetTextBoundsParams")
+				params.Text = text
+				params.Font = font
+				params.Size = fit.MEASURE
+				params.Width = fit.MEASURE * 100 -- jamais de retour à la ligne
+				return game:GetService("TextService"):GetTextBoundsAsync(params)
+			end)
+			if not ok or bounds.X <= 0 then
+				reportOnce(`width:{key}`, `[RobuxShop] largeur du prix {text} pas mesurée ({tostring(bounds)}) : pas centré`)
+				task.delay(fit.RETRY, function()
+					fit.asked[key] = nil
+				end)
+				return
+			end
+			fit.ratios[key] = bounds.X / fit.MEASURE
+			local current = shop
+			if current then
+				for _, card in current.cards do
+					fit.refresh(card)
+				end
+			end
+		end)
+	end
+	return fit.ratios[key]
+end
+
+function RobuxShopController.PriceFit.refresh(card: any)
+	local fit: any = RobuxShopController.PriceFit
+	if TIER_V86.ladder(card.offer) == nil then
+		return
+	end
+	local parts = fit.parts(card)
+	if not parts then
+		return
+	end
+	local price, icon, shadow = parts.price, parts.icon, parts.shadow
+	local text: string = price.object.Text
+	local ratio: number? = nil
+	if LiveFeatures.On("RobuxPriceCenter") and string.match(text, "^%d+$") ~= nil and icon.object.Visible then
+		ratio = fit.ratio(price.object.FontFace, text)
+	end
+	local area = parts.content.AbsoluteSize
+	if ratio and (area.X <= 0 or area.Y <= 0) then
+		-- Carte pas encore mise en page (tout juste clonée) : ses proportions à la première taille reçue.
+		if not parts.waiting then
+			parts.waiting = true
+			parts.content:GetPropertyChangedSignal("AbsoluteSize"):Once(function()
+				parts.waiting = false
+				fit.refresh(card)
+			end)
+		end
+		return
+	end
+	local wanted = if ratio then text else nil
+	if card.priceFor == wanted then
+		return
+	end
+	card.priceFor = wanted
+	if ratio == nil then
+		for _, part in { price, icon, shadow } :: { any } do
+			part.object.Position, part.object.Size = part.position, part.size
+		end
+		return
+	end
+	-- Largeurs en parts de Content : bord de l'icône, icône, écart, chiffre, puis contour et ombre du chiffre.
+	local textSize = price.size.Y.Scale * area.Y / area.X
+	local iconWidth = icon.size.X.Scale
+	local lead = parts.over * iconWidth
+	local gap = price.position.X.Scale - icon.position.X.Scale - iconWidth
+	local shift = if shadow then shadow.position.X.Scale - price.position.X.Scale else 0
+	local total = lead + iconWidth + gap + ratio * textSize + parts.stroke * textSize + math.max(0, shift)
+	local k = math.min(1, (1 - 2 * fit.MARGIN) / total)
+	local left = (1 - total * k) / 2
+	local priceX = left + (lead + iconWidth + gap) * k
+	local priceWidth = (ratio + fit.SLACK) * textSize * k
+	local function place(part: any, x: number, width: number)
+		local height = part.size.Y.Scale
+		part.object.Position = UDim2.fromScale(x, part.position.Y.Scale + height * (1 - k) / 2)
+		part.object.Size = UDim2.fromScale(width, height * k)
+	end
+	place(icon, left + lead * k, iconWidth * k)
+	place(price, priceX, priceWidth)
+	if shadow then
+		place(shadow, priceX + shift * k, priceWidth)
+	end
+end
+
 local function refreshCard(card: Card)
 	local offer = card.offer
 	local id, isPass, configPrice = purchaseOf(offer)
@@ -1641,6 +1832,15 @@ local function refreshCard(card: Card)
 		end
 	end
 	TIER_V86.refresh(card) -- 14/12 (L-890, RobuxTierCardsV86) : carte v8.6 d'une échelle ; sans TitleMult ou coupé : rien
+	-- L-981 : prix d'une carte à paliers centré avec son icône (dernier texte de Price écrit). pcall : ce placement ne doit jamais
+	-- empêcher la carte de se vendre.
+	local placed, why = pcall(function(): any
+		RobuxShopController.PriceFit.refresh(card)
+		return nil
+	end)
+	if not placed then
+		reportOnce("pricefit", `[RobuxShop] prix pas centré : {why}`)
+	end
 	refreshExtras(card, price)
 	RobuxShopController.Gift.refresh(card) -- Cantin 18/12 : bouton cadeau montré seulement sur une offre offrable (coupé : caché)
 end
@@ -2701,6 +2901,9 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 			end
 			frame = if copied then made else nil
 		end
+		if frame == nil and entry.Tab == RobuxShopController.Shield.TAB then
+			continue -- L-981 : écran d'avant la v38 : les durées du bouclier restent dans BoostsSection
+		end
 		if frame == nil then
 			reportOnce(`v2:{entry.Name}`, `[RobuxShop] {SCREEN}.{entry.Name} introuvable : ses offres ne sont pas montrées`)
 		else
@@ -2745,6 +2948,9 @@ local function bindV2(current: Shop, keep: (RBXScriptConnection?) -> ())
 					end
 				end
 				routes = found
+			end
+			if grid and entry.Tab == RobuxShopController.Shield.TAB then
+				routes = RobuxShopController.Shield.routes(grid) -- L-981 : un modèle par durée
 			end
 			local fit = readGridFit(frame, grid)
 			table.insert(current.sections, { tab = entry.Tab, frame = frame, grid = grid, template = template, fit = fit, extras = extras, routes = routes })
