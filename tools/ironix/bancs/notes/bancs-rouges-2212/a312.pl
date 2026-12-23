@@ -3,7 +3,7 @@
 # perdu, un ajout exigé, un doublon ou tout ajout absent de cette liste rougit toujours, dans ces écrans neufs aussi.
 #   UI_LockTrap 633c32b8 (Cantin 17/12) ; UI_GiftPicker 5a35d502 (Cantin 18/12) ; UI_TopItems, UI_UpdateLog et leurs boutons du HUD
 #   1244fae1, UI_Hill 6d8167d6, UI_Wanted 539c38a9 (Cantin 21 et 22/12) ; UI_TutoReward 67348e1f (L-1003) ; UI_Obtained et SecuredBanner
-#   56604e8f (L-999) ; BB_Prompt 92994c80 (L-425, Cantin 22/12) ; BigAnnounce.RarityBack 4094fdef (L-1008) ; ItemViewport (L-898) et
+#   56604e8f (L-999) ; BB_Prompt 92994c80 (L-425, Cantin 22/12) ; BigAnnounce.RarityBack 4094fdef (L-1008) ; BoxCard 080dbbdc (L-1013, oui de Cantin 23/12) ; ItemViewport (L-898) et
 #   WinGlow (L-350) 72811020 ; StolenLabel f8702641 (L-1007) ; Crate.Odd_6.Chance : seule la note change (6eed0b41, L-985).
 # « @ » : écran neuf, facultatif ; « + » : ajout à un écran d'avant ; « - » : note d'avant, remplacée juste après.
 my $photo = <<'PHOTO';
@@ -101,6 +101,12 @@ TopItemsButton|GuiButton|false|true|les gros objets ne s'ouvrent pas
 UpdatesButton|GuiButton|false|true|les mises à jour ne s'ouvrent pas depuis le HUD
 + Screens UI_Announce
 BigAnnounce.RarityBack|ImageLabel|false|true|fond de la grande annonce sans couleur de rareté (L-1008)
+BoxCard|GuiObject|false|true|annonce des caisses rares dans Banner (L-1013)
+BoxCard.Fond|ImageLabel|false|true|annonce des caisses rares dans Banner (L-1013)
+BoxCard.Message|TextLabel|false|true|annonce des caisses rares dans Banner (L-1013)
+BoxCard.Detail|TextLabel|false|true|annonce des caisses rares dans Banner (L-1013)
+BoxCard.Icon|ImageLabel|false|true|annonce des caisses rares dans Banner (L-1013)
+BoxCard.Detail.Gold|UIGradient|false|true|annonce des caisses rares dans Banner (L-1013)
 + Screens UI_TheftAlert
 ItemViewport|ViewportFrame|false|true|pas d'objet volé en 3D (L-898)
 + Billboards BB_Item
