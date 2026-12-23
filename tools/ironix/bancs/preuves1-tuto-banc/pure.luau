@@ -213,6 +213,7 @@ do
 		["client/Controllers/RobuxShopController.luau"] = 3,
 		["client/Controllers/StarterPackOfferController.luau"] = 1,
 		["server/Services/BubbleService.luau"] = 1,
+		["server/Services/ContextOfferService.luau"] = 1, -- 23/12 (L-817, L-905, DEV) : au clic, OfferFor refuse pendant le tuto (TutorialNoPaidOffers)
 		["server/Services/GiftService.luau"] = 1, -- 18/12 : cadeau Robux (RobuxGift), au clic d'une ligne
 		["server/Services/MonetizationService.luau"] = 4,
 		["server/Services/RevengeService.luau"] = 1, -- 22/12 (L-1002, éteint) : copie d'un objet volé, sur le remote RevengeBuy
@@ -231,7 +232,7 @@ do
 			bad ..= ` NEUF {file}={n}`
 		end
 	end
-	check(ok, `T-776 (1) relevé : exactement 17 appels Prompt*Purchase dans 11 fichiers, tous relus{bad}`)
+	check(ok, `T-776 (1) relevé : exactement 18 appels Prompt*Purchase dans 12 fichiers, tous relus{bad}`)
 end
 local ES = "client/Controllers/ExclusiveShowcaseController.luau"
 local HM = "client/Controllers/HudMenuController.luau"
