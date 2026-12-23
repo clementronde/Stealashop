@@ -80,6 +80,10 @@ local StoreZone: any = (function(): any -- 23/12 (FindSpotIn) ; absent (faux arb
 	local module = Shared:FindFirstChild("StoreZone")
 	return if module ~= nil then (require :: any)(module) else { Contains = function() return nil end }
 end)()
+local EventReach: any = (function(): any -- 23/12 : zones à portée des joueurs présents ; absent (bancs plus anciens) : pas de limite
+	local module = Shared:FindFirstChild("EventReach")
+	return if module ~= nil then (require :: any)(module) else { Last = function() return nil end, Keep = function(zones) return zones end }
+end)()
 local CarryTypes = require(Shared.Types.Carry)
 
 local CarryService = require(script.Parent.CarryService)
@@ -364,8 +368,8 @@ local function streetBetweenStores(zone: number): Area?
 	return best
 end
 
--- Où tirer : les rues « Street » ; L-186 : et, pour chaque zone qui n'en a pas, l'espace entre ses magasins.
-local function currentAreas(byGround: boolean): { Area }
+-- Où tirer : les rues « Street » ; L-186 : et, pour chaque zone de `zones` qui n'en a pas, l'espace entre ses magasins.
+local function currentAreas(byGround: boolean, zones: { number }): { Area }
 	local areas: { Area } = {}
 	local hasStreet: { [number]: boolean } = {}
 	for _, street in currentStreets() do
@@ -382,7 +386,7 @@ local function currentAreas(byGround: boolean): { Area }
 		end
 	end
 	if byGround then
-		for _, zone in ItemRain.Zones do
+		for _, zone in zones do
 			local area = if hasStreet[zone] then nil else streetBetweenStores(zone)
 			if area ~= nil then
 				table.insert(areas, area)
@@ -417,7 +421,8 @@ end
 -- Un point au sol du couloir pour un nouvel objet, et sa zone ; nil sans point à ce tour.
 local function findSpot(wanted: Wanted?): (Vector3?, number)
 	local byGround = wanted ~= nil or groundOn()
-	local list: { Area } = if wanted then wantedAreas(wanted) else currentAreas(byGround)
+	local rainZones: { number } = if wanted then ItemRain.Zones else EventReach.Keep(ItemRain.Zones) -- 23/12 : à portée des présents
+	local list: { Area } = if wanted then wantedAreas(wanted) else currentAreas(byGround, rainZones)
 	local total = 0
 	for _, area in list do
 		total += area.Weight
@@ -488,7 +493,7 @@ local function findSpot(wanted: Wanted?): (Vector3?, number)
 			if zone ~= wanted.Zone or StoreZone.Contains(ground) ~= nil or StoreZone.Contains(standing) ~= nil then
 				continue
 			end
-		elseif table.find(ItemRain.Zones, zone) == nil then
+		elseif table.find(rainZones, zone) == nil then
 			continue
 		end
 		local free = true
