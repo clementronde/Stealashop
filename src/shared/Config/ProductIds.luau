@@ -136,7 +136,7 @@ local Dev: { [string]: number } = {
 	SpeedX2 = 3746305075, -- 15/12 : créé par Open Cloud (DEV), 19 R$
 	-- 14/12 (L-901, Features.LockOffersL901) : Lock 10 min, 30 R$ ; pas encore créé (« Soon »)
 	Lock10 = 3746305082, -- 15/12 : créé par Open Cloud (DEV), 30 R$
-	-- L-981 (Features.BaseShieldShop ; Config/BaseShield.Offers) : bouclier de base 1 h, 24 h, 72 h, 49 / 99 / 199 R$ (V0) ; pas
+	-- L-981 (Features.BaseShieldShop ; Config/BaseShield.Offers) : bouclier de base 1 h, 24 h, 72 h, 19 / 59 / 119 R$ ; pas
 	-- encore créés (au nom du groupe) : 0 = ni carte ni achat. PROD dans Config/Monetization.
 	BaseShield1h = 0,
 	BaseShield24h = 0,

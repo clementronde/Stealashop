@@ -3,9 +3,9 @@
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
 ok=0; bad=0
-for spec in 1:boutique 2:boutique 3:serveur 4:boutique 5:boutique 5:serveur 6:serveur 7:boutique; do
-	n="${spec%%:*}"; part="${spec##*:}"
-	out="$(MUTANT="$n" PARTS="$part" PASSES=retire bash "$ME/run.sh" "${1:-/c/StealAShop}" 2>&1)"
+for spec in 1:boutique 2:boutique 3:serveur 4:boutique 5:boutique 5:serveur 6:serveur 7:boutique 8:bouclier:vente 9:bouclier:eteint 9:bouclier:id0; do
+	IFS=: read -r n part pass <<< "$spec"
+	out="$(MUTANT="$n" PARTS="$part" PASSES="${pass:-retire}" bash "$ME/run.sh" "${1:-/c/StealAShop}" 2>&1)"
 	if printf '%s' "$out" | grep -q "pas posé" || ! printf '%s' "$out" | grep -q "ÉCHEC"; then
 		echo "  ÉCHEC mutant $n ($part) : resté vert ou pas posé"; bad=$((bad + 1))
 	else

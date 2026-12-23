@@ -5198,7 +5198,7 @@ local Features = {
 	BaseShield = false,
 	BaseShieldDev = true,
 	-- L-981 : vente du bouclier en Robux (3 durées, Config/BaseShield.Offers). Éteint partout : aucun produit créé chez Roblox,
-	-- durées et prix à confirmer avec Clément. Demande aussi BaseShield. false = aucune offre affichée ni achetable.
+	-- prix de Clément (23/12). En vente, Lock 10 min sort de la boutique. Demande aussi BaseShield. false = ni offre ni achat.
 	BaseShieldShop = false,
 	BaseShieldShopDev = false,
 	-- L-999 (Clément et Cantin, 22/12) : objet ramené d'un magasin PNJ (remote ItemSecured, from = "Store"), le bandeau

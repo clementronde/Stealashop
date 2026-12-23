@@ -1106,7 +1106,7 @@ end
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not Monetization.ServerOfferHidden(offer.key) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
+		if offer.tab == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not Monetization.OfferHidden(offer.key) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
 			table.insert(list, offer)
 		end
 	end

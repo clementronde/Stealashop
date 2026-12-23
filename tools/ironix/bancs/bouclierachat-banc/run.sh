@@ -9,6 +9,7 @@
 #   off     vente coupée, produits créés : ni carte ni fenêtre d'achat, mais un reçu payé et une dette sont livrés, une fois ;
 #   coupe   bouclier coupé, vente allumée, produits créés : reçu laissé à Roblox, dette gardée, rien d'écrit ;
 #   depot   le dépôt tel quel, jeu PROD : ni carte ni achat, rien d'écrit ;
+#   Toutes les passes : Lock 10 min retiré de la boutique seulement en passe on, ses reçus et cadeaux payés toujours livrés.
 #   mut-*   la passe visée avec une ligne du vrai code cassée : au moins un échec attendu.
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
 set -u
@@ -78,16 +79,22 @@ prepare() { # prepare <copie> <passe> <mutant>
 		ecrase) subst "$B" 'math\.max\(serverNow\(\), before\) \+ seconds' 'serverNow() + seconds' ;;
 		soon) subst "$M" 'if product\.ShieldSeconds ~= nil and product\.Id == 0 then' 'if false then' ;;
 		vente) subst "$M" 'switchOn\("BaseShield"\) and switchOn\("BaseShieldShop"\)' 'switchOn("BaseShield")' ;;
+		lockreste) subst "$M" 'or \(key == "Lock10" and shieldOnSale\)' '' ;;
+		lockperdu) subst "$S" 'return product\.Ready or' 'return (product.Ready and not Monetization.OfferHidden(product.Key)) or' ;;
+		lockcadeau) subst "$M" 'if Monetization\.OfferHidden\(offer\.Key\) or \(offer\.Kind == "Pass" and not Monetization\.GiftPassesOn\(\)\) then' 'if offer.Kind == "Pass" and not Monetization.GiftPassesOn() then' ;;
+		locktot | lockid0) subst "$M" 'shieldOnSale = shieldOnSale or \(product\.ShieldSeconds ~= nil and product\.Ready\)' "shieldOnSale = shieldOnSale or $([ "$3" = locktot ] && echo product.ShieldSeconds ~= nil || echo 'switchOn("BaseShieldShop")')" ;;
+		prix) subst "$COPY/shared/Config/BaseShield.luau" 'Price = 19, Tier' 'Price = 49, Tier' ;;
 		sanslui) subst "$M" 'switchOn\("BaseShield"\) and switchOn\("BaseShieldShop"\)' 'switchOn("BaseShieldShop")' ;;
 		*) echo "  mutant inconnu : $3"; return 1 ;;
 	esac
 }
 FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/BaseShieldService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
-for NAME in ${*:-on id0 off coupe depot mut-deuxfois mut-sauvetot mut-perdu mut-recu mut-dette mut-coupure mut-essais mut-duree mut-ecrase mut-soon mut-vente mut-sanslui}; do
+for NAME in ${*:-on id0 off coupe depot mut-deuxfois mut-sauvetot mut-perdu mut-recu mut-dette mut-coupure mut-essais mut-duree mut-ecrase mut-soon mut-vente mut-sanslui mut-lockreste mut-lockperdu mut-lockcadeau mut-locktot mut-lockid0 mut-prix}; do
 	MUT=""
 	PASS="$NAME"
 	case "$NAME" in
-		mut-soon) MUT=soon; PASS=id0 ;;
+		mut-soon | mut-lockid0) MUT="${NAME#mut-}"; PASS=id0 ;;
+		mut-locktot) MUT=locktot; PASS=off ;;
 		mut-vente) MUT=vente; PASS=off ;;
 		mut-sanslui) MUT=sanslui; PASS=coupe ;;
 		mut-recu | mut-dette) MUT="${NAME#mut-}"; PASS=off ;;

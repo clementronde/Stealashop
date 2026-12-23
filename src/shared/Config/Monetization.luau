@@ -546,6 +546,7 @@ local Products: { Product } = {
 	{ Key = "SpeedX2", Id = 3747317525, Tab = "Boosts", Order = 12, Price = 19, Ready = VIP_X2, CardColor = Color3.fromHex("F2553A"), X2 = "Speed", DisplayName = "×2 Speed", Effect = "×2 treadmill speed · 30 min", Icon = "UI_Icon_SpeedBoost" },
 	-- 14/12 (L-901, Clément : « Lock 10 min dans la base = 30 R$ » ; LockOffersL901) : verrou de sa boutique 10 min, vendu
 	-- seulement là où le verrou existe (Features.ShopLock). Id à 0 (pas encore créé : « Soon »). Icône V0 : celle du verrou.
+	-- L-981 : plus proposé quand le bouclier de base est en vente (Monetization.OfferHidden) ; Ready reste, pour les reçus.
 	{ Key = "Lock10", Id = 3747317540, Tab = "Boosts", Order = 13, Price = 30, Ready = LOCK_OFFERS and SHOP_LOCK, CardColor = Color3.fromHex("2FA8F0"), LockMinutes = 10, DisplayName = "Lock 10 min", Effect = "Your shop locked for 10 min", Icon = "UI_Icon_GP_FastOpen" },
 	-- L-950 (Cantin 17/12 tard ; Features.RobuxCatalogL950) : Server Cash et Server Speed, ×2 / ×4 / ×8 pour tout le serveur
 	-- pendant 30 min, 19 / 49 / 99 R$, même logique que Server Luck (ServerBoosts plus bas). Ids à 0 : pas encore créés (au
@@ -1314,11 +1315,13 @@ end
 for _, pass in Passes do
 	pass.Id = ProductIds.Pick(pass.Key, pass.Id)
 end
+local shieldOnSale = false -- L-981 : une durée du bouclier de base au moins est en vente dans ce jeu
 for _, product in Products do
 	product.Id = ProductIds.Pick(product.Key, product.Id)
 	if product.ShieldSeconds ~= nil and product.Id == 0 then
 		product.Ready = false -- L-981 : bouclier de base pas encore créé dans ce jeu : ni carte, ni « Soon », ni achat
 	end
+	shieldOnSale = shieldOnSale or (product.ShieldSeconds ~= nil and product.Ready)
 	if product.Tiers then
 		for index, tier in product.Tiers do
 			tier.Id = ProductIds.Pick(`{product.Key}{index}`, tier.Id)
@@ -1425,6 +1428,12 @@ function Monetization.ServerOfferHidden(key: string): boolean
 	end
 	local product = ProductByKey[key]
 	return product ~= nil and (product.Luck ~= nil or product.Server ~= nil)
+end
+
+-- L-981 (Clément 23/12) : l'offre `key` est-elle retirée de la boutique ? Une offre de serveur retirée, ou Lock 10 min quand le
+-- bouclier de base est en vente. Ne décide que de la proposition, comme ServerOfferHidden : un reçu payé est toujours livré.
+function Monetization.OfferHidden(key: string): boolean
+	return Monetization.ServerOfferHidden(key) or (key == "Lock10" and shieldOnSale)
 end
 
 -- a520 (L-410) : le palier d'Open Now que E propose pour un objet qui attend encore `remaining` s, ou nil (rien de
@@ -1677,8 +1686,9 @@ end
 
 -- Cantin 18/12 : l'offre `offer` est-elle proposée en cadeau par les interrupteurs (gamepass : RobuxGiftPasses ; palier d'une
 -- échelle : RobuxGiftTiers en plus) ? La même règle pour le bouton (GiftOfferFor) et la demande (GiftService).
+-- L-981 : jamais une offre retirée de la boutique (OfferHidden).
 function Monetization.GiftProposed(offer: GiftOffer): boolean
-	if offer.Kind == "Pass" and not Monetization.GiftPassesOn() then
+	if Monetization.OfferHidden(offer.Key) or (offer.Kind == "Pass" and not Monetization.GiftPassesOn()) then
 		return false
 	end
 	return not offer.Ladder or Monetization.GiftTiersOn()

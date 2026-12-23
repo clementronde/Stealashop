@@ -5,7 +5,8 @@
 --
 -- Différent du verrou (Config/SkillTree.Lock, attribut LockedUntil), qui ne change pas. Temps en heures réelles : la fin
 -- est une date (heure du serveur, secondes Unix) ; elle passe aussi quand le propriétaire est déconnecté.
--- Durées, prix, essai et textes : V0, changeables ici en une ligne. Textes en anglais, avec « shield », jamais « lock ».
+-- Durées et prix : Clément (23/12) ; essai et textes : V0. Tout se change ici en une ligne. Textes en anglais, avec « shield »,
+-- jamais « lock ». En vente, le bouclier remplace Lock 10 min dans la boutique (Monetization.OfferHidden).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
@@ -25,9 +26,9 @@ local BaseShield = {
 	-- Essai offert une seule fois par joueur, après son premier vol subi (s).
 	TrialSeconds = 600,
 	Offers = {
-		{ Key = "BaseShield1h", Seconds = 3600, Price = 49, Tier = 1 },
-		{ Key = "BaseShield24h", Seconds = 86400, Price = 99, Tier = 2 },
-		{ Key = "BaseShield72h", Seconds = 259200, Price = 199, Tier = 3 },
+		{ Key = "BaseShield1h", Seconds = 3600, Price = 19, Tier = 1 },
+		{ Key = "BaseShield24h", Seconds = 86400, Price = 59, Tier = 2 },
+		{ Key = "BaseShield72h", Seconds = 259200, Price = 119, Tier = 3 },
 	} :: { Offer },
 	-- Le premier coup du propriétaire sur la porte d'un autre joueur est retenu et l'avertit ; WarnGap s sans frapper cette
 	-- porte : il est averti de nouveau. Pareil pour sa première prise dans une boutique dont il a cassé la porte.
