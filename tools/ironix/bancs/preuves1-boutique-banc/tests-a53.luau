@@ -547,7 +547,7 @@ end
 
 ---------------------------------------------------------------- T-318 achat du niveau 5 → 6 (serveur)
 -- Le vrai chemin d'achat jusqu'au serveur : à l'étage acheté (niveau 5, FloorStands 8), un achat lève le niveau à 6 au
--- prix littéral de la 1re place d'étage (Economy table 2, prix « poids v2 » : 6 200 000 $).
+-- prix littéral de la 1re place d'étage (Economy table 2 et prix du début, L-977 point 3, Cantin 22/12 : 1 600 000 $, avant 6 200 000).
 section(`T-318 achat 5 → 6 (passe {PASS})`)
 do
 	local pe = newProfile8()
@@ -562,7 +562,7 @@ do
 	fireAs(eve, "BuyItem", "DisplaySlots")
 	flush()
 	check(Data.Get(eve).Upgrades.DisplaySlots == 6 and eve:GetAttribute("DisplaySlotsLevel") == 6, "T-318 achat au niveau 5 (étage) : niveau 6 enregistré et publié (DisplaySlotsLevel)")
-	check(cash - Data.Get(eve).Cash == 6_200_000, `T-318 achat de la place 31 : 6 200 000 $ débités ({cash - Data.Get(eve).Cash})`)
+	check(cash - Data.Get(eve).Cash == 1_600_000, `T-318 achat de la place 31 : 1 600 000 $ débités ({cash - Data.Get(eve).Cash})`)
 end
 
 summary(`scénario preuves1-boutique a53 {PASS}`)

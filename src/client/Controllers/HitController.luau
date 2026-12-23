@@ -290,6 +290,9 @@ local function findTarget(root: BasePart): (string?, Vector3?, boolean, Instance
 		end
 	end
 	for _, target in CollectionService:GetTagged(HIT_TARGET_TAG) do
+		if target:GetAttribute(OWNER_ATTRIBUTE) == player.UserId then
+			continue -- Cantin 21/12 (Features.DisplayGlass) : la vitre d'un présentoir de sa propre boutique
+		end
 		consider(target, false, target, "Event")
 	end
 	return bestId, bestPoint, bestIsWindow, bestModel, bestKind

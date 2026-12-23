@@ -2,6 +2,7 @@
 # Banc quetesplus (23/12, idée 2 ; Features.QuestsPlus / QuestsPlusDev) : quêtes du jour élargies et bonus. Vrais QuestService,
 # Config/Quests, Prize/Grant, DataService, QuestController… sur le faux Roblox d'a53 et le harnais des quêtes (a266).
 #   main      allumé : tirage par conditions, un genre par jour, progression, une fois par joueur, bonus, minuit, ancien profil, écran ;
+#   cinq      main avec un bonus de 5 min (Config/Quests, BONUS_MINUTES) ;
 #   off       coupé ;
 #   trace     coupé = comme avant : même scénario avec le code de la base (BASE) et celui-ci, sorties identiques ;
 #   cohabite  un profil passe du nouveau code à celui de la base, puis revient ;
@@ -11,7 +12,7 @@ set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
 ROOT="${ROOT%/src}"
-BASE="${QUETESPLUS_BASE:-8d26375148c0a693916796322f42a93aeba489de}" # le dernier commit avant les quêtes élargies
+BASE="${QUETESPLUS_BASE:-b65b9b72f849760cddb9634757a4becf0d9ea2c1}" # integration-2212 avant les quêtes élargies
 A="$ME/../notes/a266-banc"
 B="$ME/../notes/a150-banc/autres-bancs/a53-banc"
 LUAU="$HOME/.rokit/bin/luau.exe"
@@ -33,6 +34,7 @@ copy() { # copy <dossier> <true|false> : src avec QuestsPlus à cette valeur (et
 	rm -rf "$1"; cp -r "$ROOT/src" "$1"
 	local F="$1/shared/Config/Features.luau"
 	perl -pi -e "s/^(\\t)(QuestsPlus|QuestsPlusDev) = (true|false),/\${1}\${2} = $2,/; s/^(\\t)(Quests|Wheel) = (true|false),/\${1}\${2} = true,/; s/ShelfOpen = true,/ShelfOpen = false,/" "$F"
+	[ "$2" = false ] || perl -pi -e 's/^(\t)MoneyFixes2212 = false,/${1}MoneyFixes2212 = true,/' "$F"
 	[ "$(grep -cE "^	(QuestsPlus|QuestsPlusDev) = $2,.?$" "$F")" = 2 ] || { echo "  interrupteur QuestsPlus pas posé"; return 1; }
 }
 build() { # build <src> <partie> <en-tête Luau> : assemble $TMP/<partie>.luau
@@ -68,16 +70,22 @@ base() { # base <dossier> : la copie coupée avec QuestService et Config/Quests 
 	for f in server/Services/QuestService.luau shared/Config/Quests.luau; do git -C "$ROOT" show "$BASE:src/$f" > "$1/$f" || return 1; done
 }
 [ "${MESURE:-}" = "1" ] && PARTS=mesure
-for PART in ${PARTS:-services main off trace cohabite}; do
+for PART in ${PARTS:-services main cinq off trace cohabite}; do
 	case "$PART" in
 		services)
 			n=0
 			while read -r s m; do
 				n=$((n + 1)); grep -qE "^function $s\.$m\(" "$ROOT/src/server/Services/$s.luau"; ok $? "services : $s.$m n'existe pas dans le vrai service"
 			done < <(grep -oE 'ask\("[A-Za-z]+", "[A-Za-z]+"' "$ROOT/src/server/Services/QuestService.luau" | sed -E 's/ask\("([A-Za-z]+)", "([A-Za-z]+)"/\1 \2/' | sort -u)
-			[ "$n" = 10 ]; ok $? "services : $n méthodes demandées (10 attendues)"
+			[ "$n" = 13 ]; ok $? "services : $n méthodes demandées (13 attendues)"
+			! grep "^local PURCHASE_FIELDS" "$ROOT/src/server/Services/AdminService.luau" | grep -q '"Quests"'; ok $? "RESET : Quests n'est plus effacé avec la progression (main le suppose)"
 			echo "  services : $n méthode(s) contrôlée(s)" ;;
 		main) build "$TMP/on" main 'QP_PASS = "on"'; run main main ;;
+		cinq)
+			perl -pi -e 's/^local BONUS_MINUTES = \d+/local BONUS_MINUTES = 5/' "$TMP/on/shared/Config/Quests.luau"
+			grep -q '^local BONUS_MINUTES = 5' "$TMP/on/shared/Config/Quests.luau"; ok $? "cinq : BONUS_MINUTES introuvable"
+			build "$TMP/on" main 'QP_PASS = "on"'; run "cinq (bonus de 5 min)" main
+			cp "$ROOT/src/shared/Config/Quests.luau" "$TMP/on/shared/Config/Quests.luau" ;;
 		off) build "$TMP/off" off 'QP_PASS = "off"'; run off off ;;
 		trace)
 			[ -d "$TMP/base" ] || base "$TMP/base" || { ok 1 "trace : code de la base $BASE introuvable"; continue; }

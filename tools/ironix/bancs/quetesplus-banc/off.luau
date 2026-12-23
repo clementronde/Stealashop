@@ -32,7 +32,7 @@ advance(15)
 check(#notifies(ada, "All quests done!") == 0, "3 réclamées : pas de bonus")
 -- Tirée quand c'était allumé : va jusqu'à minuit, sans bonus.
 setPlus(ada, { "NewStore", "HitTruck", "HitPlayer" })
-fireList(STOWED, ada, "u1", "Z1_Brocoli", "STORE_Z1_1")
+bring(ada, "STORE_Z1_1")
 fireList(BAT, ada, bob, "Free")
 fireList(BAT, ada, bob, "Free")
 check(progress(ada, 1) == 1 and progress(ada, 3) == 1 and ada:GetAttribute("Quest1") == "NewStore", "quête en plus déjà tirée : avance et se lit toujours")

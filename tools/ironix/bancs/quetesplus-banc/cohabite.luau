@@ -15,7 +15,7 @@ section(`cohabitation, étape {QP_STEP}`)
 if QP_STEP == 1 then
 	setPlus(ada, { "NewStore", "HitTruck", "TreadmillLong" })
 	dataOf(ada).Quests.List[3].Id = "Treadmill"
-	fireList(STOWED, ada, "u1", "Z1_Brocoli", "STORE_Z1_1")
+	bring(ada, "STORE_Z1_1")
 	check(progress(ada, 1) == 1, "nouveau serveur : 1/3")
 elseif QP_STEP == 2 then
 	check(Quests.PlusList == nil, "étape 2 : bien l'ancien code")

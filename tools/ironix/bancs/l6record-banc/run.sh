@@ -61,6 +61,9 @@ for PASS in ${L6_PASSES:-on dev off}; do
 	rm -rf "$COPY"
 	cp -r "$SRC" "$COPY"
 	F="$COPY/shared/Config/Features.luau"
+	# Revenus d'avant EarlyPrices (L-977 point 3, Cantin 22/12 : Commun et Peu commun montés) : les littéraux de tests.luau (10 et 2500 $/s).
+	perl -pi -e 's/^(\t)(EarlyPrices|EarlyPricesDev) = true,/${1}${2} = false,/' "$F"
+	if [ "$(grep -cE "^	EarlyPrices(Dev)? = false," "$F")" != "2" ]; then echo "  $PASS : EarlyPrices pas coupé"; failed=$((failed + 1)); continue; fi
 	case "$PASS" in
 		on) perl -pi -e 's/^(\t)LeaderboardIncomeNow = (true|false),/${1}LeaderboardIncomeNow = true,/' "$F" ;;
 		off) perl -pi -e 's/^(\t)(LeaderboardIncomeNow|LeaderboardIncomeNowDev) = (true|false),/${1}${2} = false,/' "$F" ;;

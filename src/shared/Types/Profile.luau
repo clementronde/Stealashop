@@ -268,6 +268,7 @@ export type QuestEntry = {
 	Claimed: number, -- os.time() de la réclamation (0 = pas réclamée)
 	Plus: string?, -- 23/12 (Features.QuestsPlus) : Id de la vraie quête (Config/Quests.PlusList) ; Id est alors une quête de
 	-- Config/Quests.List de même objectif, qu'un ancien serveur sait compter, montrer et payer
+	Zone: number?, -- BestZone et BreakBest : meilleure zone du joueur au tirage
 }
 
 -- Suivi du jour des quêtes élargies (Features.QuestsPlus). Valable si Day = Quests.Day.

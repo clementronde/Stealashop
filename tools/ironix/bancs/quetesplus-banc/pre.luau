@@ -65,9 +65,28 @@ function addStores(zone, n)
 		ORIGINS[id] = { zone = zone }
 	end
 end
+-- Speed et arme : assez pour toutes les zones, sauf valeurs données.
+function able(data, speed, tool)
+	local strongest = sharedModule("Config/Tools").List[1]
+	for _, def in sharedModule("Config/Tools").List do
+		if def.Power > strongest.Power then
+			strongest = def
+		end
+	end
+	data.Stats.Speed = speed or 1e30
+	data.Tools = { Owned = { "Fists", tool or strongest.Id }, Equipped = tool or strongest.Id }
+end
+-- `player` prend un objet du magasin (premier porteur) et le range chez lui ; `payload` : un objet déjà porté.
+function bring(player, storeId, payload)
+	payload = payload or { Kind = "NPCItem", StoreId = storeId, ItemId = "Z1_Brocoli" }
+	CarryService.Give(player, payload); flush()
+	fireList(STOWED, player, "u", "Z1_Brocoli", storeId)
+	return payload
+end
 function profile(best, shown)
 	local data = newProfile8()
 	data.BestHeistZone = best
+	able(data)
 	for i = 1, shown or 0 do
 		local list = {}
 		for _, def in sharedModule("Config/Items").List do
@@ -80,14 +99,14 @@ function profile(best, shown)
 	return data
 end
 -- Pose des quêtes de Config/Quests.PlusList (portées par `carriers`), tirage du jour avec bonus dû.
-function setPlus(player, ids, goals)
+function setPlus(player, ids, goals, zone) -- zone : meilleure zone figée au tirage
 	local quests = dataOf(player).Quests
 	local carriers = { "Heist", "OpenBoxes", "BreakWindow" }
 	quests.List = {}
 	for i, id in ids do
 		local quest = Quests.ById[id]
 		local plus = table.find(Quests.PlusList, quest) ~= nil
-		quests.List[i] = { Id = if plus then carriers[i] else id, Plus = if plus then id else nil, Progress = 0, Goal = goals and goals[i] or quest.Goal, Claimed = 0 }
+		quests.List[i] = { Id = if plus then carriers[i] else id, Plus = if plus then id else nil, Progress = 0, Goal = goals and goals[i] or quest.Goal, Claimed = 0, Zone = if id == "BestZone" or id == "BreakBest" then zone else nil }
 	end
 	quests.Plus = { Day = quests.Day, Bonus = 0, Seen = {} }
 	advance(1.1)
@@ -139,4 +158,29 @@ function literal(value)
 		return "{" .. table.concat(parts, ",") .. "}"
 	end
 	return if type(value) == "string" then string.format("%q", value) else tostring(value)
+end
+
+function copyOf(value)
+	if type(value) ~= "table" then
+		return value
+	end
+	local copy = {}
+	for k, v in value do
+		copy[k] = copyOf(v)
+	end
+	return copy
+end
+-- Écouteurs du vrai DisplayService.OnCashOut gardés, pour simuler un ramassage sur une plaque.
+CASHOUT = {}
+do
+	local base = startServer
+	function startServer()
+		local display = serverModule("DisplayService")
+		local subscribe = display.OnCashOut
+		display.OnCashOut = function(fn)
+			table.insert(CASHOUT, fn)
+			return subscribe(fn)
+		end
+		base()
+	end
 end

@@ -7,7 +7,7 @@
 --   off   coupés : le tuto ne change rien (bulles payantes comme avant).
 -- Chaque section dit quelle régression elle attrape.
 local PASS = BP_PASS
-local ON = PASS == "on"
+local ON = PASS ~= "off"
 moduleScript(SERVICES, "CosmeticService", "server/Services/CosmeticService.luau")
 moduleScript(SERVICES, "BubbleService", "server/Services/BubbleService.luau")
 advance(1000)
@@ -62,6 +62,11 @@ if ON then
 	-- Attendus calculés à la main : bulles gratuites sous ×10 de PaidChances (×2 54,7 ; ×3 22 ; ×4 11 ; ×5 6 ; ×7 3,5 ;
 	-- total 97,2), roll remis à l'échelle : bornes 56,28, 78,91, 90,23, 96,40 sur 100.
 	local expect = { { 0, 2 }, { 56.2, 2 }, { 56.4, 3 }, { 78.8, 3 }, { 79.0, 4 }, { 90.1, 4 }, { 90.3, 5 }, { 96.3, 5 }, { 96.5, 7 }, { 99.999, 7 } }
+	-- BubbleSevenPaid (14/12 ; partout le 17/12, f0cd3ef2) : ×7 payante, donc plus tirée au tuto. Gratuites : ×2 54,7 ; ×3 22 ; ×4 11 ; ×5 6 ;
+	-- total 93,7 : bornes 58,38, 81,86, 93,60 sur 100.
+	if PASS == "on" then
+		expect = { { 0, 2 }, { 58.3, 2 }, { 58.5, 3 }, { 81.8, 3 }, { 81.9, 4 }, { 93.5, 4 }, { 93.7, 5 }, { 99.999, 5 } }
+	end
 	local ok, bad = true, ""
 	for _, pair in expect do
 		local m, key = realDraw(pair[1], ada)

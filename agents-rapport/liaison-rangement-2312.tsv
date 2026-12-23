@@ -1,0 +1,101 @@
+# Demandes d'Ironix rangées le 23/12 (tools/ironix/liaison-ranger.py) : numéro, preuve, empreinte du texte relu
+L-931	fait : GuardNoTurnOnGlass = true (Guard/GlassMark.luau, GuardService.luau) ; IndexController.luau lit UI_Icon_Zone<n> ; icônes posées en DEV v2647 ; commit 022706fd	f023db7c04d1c884
+L-886	fait : Features.luau VipAndX2Boosts = true ; commit 52c8b313	d75bcd639a9d9a37
+L-868	annulé : NpcWindowRegen = true (Features.luau), donc plus de rideau (L-909)	811dc07ad406a1b8
+L-865	annulé par le film V29 : UnboxCinemaV2 et RevealOnCrate = false, UnboxV29 = true (Features.luau)	0367c4863165bbd4
+L-852	répondu : L-866 point 4 ; aucun de ces dossiers n'est lu dans src (seulement cité dans un commentaire de Balance.luau)	37ef92f685d7864e
+L-844	fait : la zone du tapis suit la UseZone et son anneau (L-825, TreadmillZoneEnter = true dans Features.luau) ; RobuxCrate = true ; aucun code ne lit Ring.Fill	7518dad83433a37d
+L-841	fait : Features.luau ShortCorridor=true ; commit 807a9322 ; tout est trouvé par tag (L-638, L-780)	271801fb4ae20cf1
+L-825	fait : TreadmillZoneEnter = true (Features.luau) ; TrainingZone.luau et TrainingService.luau ; commit cf3381a1	2427c6284e480569
+L-823	fait : ShopLockNoReentry = true (Features.luau) ; ShopGlassExitController.luau et AdminTargetService.luau ; commit 59801574	d4acae2284bf2df5
+L-816	fait : CollectCashFlyOff et PlaceIncomeFlyOff = true (Features.luau) ; GainController.luau ; commit 5ccced7c	c9125186e0c11928
+L-811	fait : QuitAnalytics = true, donc allumé en PROD aussi ; les 5 événements partent de Telemetry/Quit.luau, avec un battement toutes les 30 s ; commit c7dc167a	e9944a5f0d002d59
+L-702	information : Features.luau IndexF2R=true (écran remplacé depuis) ; rien à coder d'après la ligne	e08bfa2e80036743
+L-700	information : Items.luau (listes de L-699, L-701, L-736) ; L-701 et L-736	572ee90e429c62e5
+L-697	répondu par L-711 (la suite, à Clément, est là-bas) ; aucun Supermarket dans src	d8630dced2482ca3
+L-695	information : Zones.luau (Theme) ; nouvel Index Features.luau IndexF2R=true	3b7266cc430b482f
+L-691	fait : UpgradeController.luau (signTarget lit StageUpgradePoint_n) ; T-658 retiré (Liaison-Historique.md)	e6aa5eb5d0a5154f
+L-690	fait : StoreLockController.luau (vitesse constante) ; T-653 retiré (Liaison-Historique.md)	ae506bbb98a62ba4
+L-687	fait : Monetization.luau (Id remplis) ; Features.luau CosmeticRobuxBuy=true ; commit 98781a80	addbaa4d08afd7bd
+L-678	fait : WindowHPScale = true (Features.luau) ; HPBarScale.luau lu par WindowController, TruckController et FortuneTowerController ; commit 1c60a623	c3fd1ab22942016b
+L-672	répondu dans la ligne : rien en dur côté code, magasins trouvés par tag	55d9c4712090e0b4
+L-645	fait : Features.luau AurasRemoved=true ; AuraMerge.luau ; commit 8c6e82e0	b94a087d70c117fd
+L-643	fait autrement : Cantin a gardé les chances par zone et décalé les raretés des objets (L-710) ; Rarities.luau (ZONE_ODDS), Items.luau	4a5db5ca738d3676
+L-634	annulé : L-644 remplace cette demande	9f7937da78294c45
+L-591	annulé : L-625 refus de Cantin du 06/12	15f03140b5cec2a0
+L-588	fait : StoreHeistService.luau ; StoreLockController.luau ; WindowController.luau ; réponse L-589	7b9b56998ce803c6
+L-587	fait : groupe Animations.Passerby (Idle, Walk, Look, Flee) dans Contract/Animations.luau, appliqué par ContractChecker.luau ; commit c0841732	7688c13ac94ad403
+L-585	fait : Passersby = true (Features.luau) ; PasserbyService.luau (caddie soudé) ; Passerby.luau ; commits c0841732, 3a1d2340	e7554128a95af58d
+L-579	fait : 21 armes dans Tools.luau, WeaponsV2 = true (Features.luau) ; prix dans Economy.luau ; commit b0494543	11ca7d2c6c3752b6
+L-578	fait : 21 armes dans Tools.luau, WeaponsV2 = true (Features.luau) ; prix dans Economy.luau ; commit b0494543	9f9b3dfbc437212c
+L-577	fait : RewardsV2 = true (Features.luau) ; Rewards.luau (DailyV2), RewardService.luau (Kind Tool) ; commit b93fafa8 ; jours 2 et 7 changés ensuite (L-738, L-904)	5c71e1173db06481
+L-576	annulé : liaison (L-625) ; Features.luau ShortCorridor=true (L-873, couloir de 1 321 studs, distances dans Balance)	71e41993b7e4323f
+L-575	fait : liaison (L-594 répond au point 1) ; commit 83977779 (Config/Rewards)	b2e307f229f5ce06
+L-571	annulé, remplacé par L-572	6ab6d6fb2b159816
+L-568	fait : Features.luau RevealCardV2 ; Reveal/Card.luau ; RevealController.luau ; commit 7291f860	ac5ff0edd08b3391
+L-562	fait : Features.luau ToolIdle, MovingKickSwap = true ; HitController.luau ; Anim/HitVariants.luau ; commit 65e0f30b	cc8f1b1fa6b491c2
+L-558	information : questions répondues par L-594 : liaison (L-594) ; Features.luau BdOutlines allumé	2bf8f41a6940c248
+L-553	fait autrement : codée, puis remplacée par le film V29 : Features.luau UnboxV5 ; Unbox.luau ; commit b3269bee ; Features.luau UnboxCinemaV22, UnboxV29, UnboxV29Everywhere	654becbf31317390
+L-550	fait : Features.luau OwnSignsOnly = true ; UpgradeController.luau	f6b5c545538e874b
+L-547	fait : Features.luau TrainingTiers = true ; Monetization.luau ; RobuxShopController.luau	86b3d66e756164ae
+L-540	fait : Guard/Scale.luau ; commit c352f336	35196387a2c459b3
+L-538	fait : Features.luau ZoneLuckScale = true ; StoreHeistService.luau ; commit c71ed86e	008a87d34331ef4f
+L-537	fait : Features.luau UnboxHitLuck, LuckTiers ; Reveal/Unbox.luau ; Unbox.luau ; commit 86fe5a03	b1830773fb3cd00d
+L-521	annulé : la zone Londres n'existe plus ; le besoin général reste dans L-514 : Zones.luau (aucune zone Londres, la zone 2 est Pirate Port) ; git grep ZoneLooks : 0	abead71afc1b2a4a
+L-515	fait : Hub.luau PawnShop = "SELL" ; commit 87932bd6 ; aucun texte joueur « Pawn Shop » dans src	127a2418c61fef83
+L-513	fait autrement : FootstepController.luau détruit le son de pas ; le tic de gain a été coupé ensuite par Clément (L-743, L-809 ; TreadmillGainSoundOff = true)	fb61726f09235954
+L-511	fait ; les auras sont retirées depuis (L-645) : Features.luau AuraCarryMode ; CosmeticController.luau ; Features.luau AurasRemoved = true	e02cc4e8ccdd2d8e
+L-510	fait, puis remplacé par L-562 : Features.luau ToolIdle = true ; Features.luau HeldItemLevel = true ; HeldItem.luau ; commit 65e0f30b	5339bc9bba1f941d
+L-508	fait : Features.luau UnboxToolGrip = true ; Reveal/Unbox.luau	e92094b6c9097e24
+L-505	fait : Features.luau HitVariants = true ; HitController.luau ; Tools.luau ; commit 94d893e7	688b6def3697d0f6
+L-504	fait autrement : l'ouverture est maintenant le film V29 : Reveal/Unbox.luau ; Unbox.luau ; Features.luau UnboxV29Everywhere = true	b640f01e108f64e4
+L-502	fait autrement : l'ouverture est maintenant le film V29 : Features.luau UnboxSpacingV2 = true ; Reveal/Unbox.luau ; commit 7938edf5 ; Features.luau UnboxV29Everywhere = true	3e43e7da222c1e86
+L-501	fait : Features.luau GuardCatchRagdollOnly = true ; GuardService.luau ; commit 7dc01924	3b4aba637c4b7a3b
+L-499	fait : Features.luau ToolIdle = true ; Anim/ToolIdle.luau ; AnimationController.luau ; commit 98be8842	b1f924d1c838637b
+L-497	fait : GainController.luau ; Features.luau DisplayPlaceMoment = true ; Features.luau PlaceIncomeFlyOff = true (vol du gain coupé plus tard, voulu)	9078a98f1018942b
+L-494	fait : Guard/DayPatrol.luau ; GuardService.luau ; commit 1af8c05b	b6069d616fb408c5
+L-493	fait : Features.luau GuardDayPatrol = true ; Guards.luau ; Guard/DayPatrol.luau	952314b7b40f70c8
+L-491	fait : MutationFxController.luau	4aeee38655b74f44
+L-486	fait : WindowController.luau ; StoreLockController.luau	f85a46d0df835039
+L-485	fait : Features.luau BatFreePvP = true ; BatService.luau ; Bat.luau	be27f433ea982c03
+L-484	annulé : autre présentation validée par Clément le 16/12 (L-934) ; TutorialV7 = true, aucun TopBanner dans src	181e17f702a53f7b
+L-481	fait : plus de code LAUNCH dans Codes.luau ; ArePaidRandomItemsRestricted lu par WheelController, RobuxShopController et ExclusiveShowcaseController	7d36cde0638e9c10
+L-461	fait : UiMotion.luau (Extra UI_Offline, Also UI_Tutorial) ; DisguiseController.luau	d3928e0738f5afb3
+L-458	fait : Features.luau BatFreePvP = true (L-485 ; règle Bat.luau) ; coups en zone safe ajoutés le 18/12 (SafeZoneBat)	1bfb3bc87bdf6717
+L-457	fait : Features.luau ArmoredVanBurst = true, ArmoredVanV2 = true ; ArmoredVanService.luau	90167d1e3e97404c
+L-454	fait autrement : TutorialController.luau ; Features.luau TutorialV4Marks = false (L-893) : le tuto v4 à v7 a pris la suite	6bb160c933a734c7
+L-451	fait : aucun code de src ne lit la couleur ni la transparence d'un NightPatrol ; _INBOX_CLEMENT vidé le 15/12 (réponse écrite de L-924, place non relue)	79c93ed11a63d417
+L-442	fait : Features.luau LuckTiers = true ; Reveal/Unbox.luau ; ShelfOpen/LuckTierStyle.luau	bb5eae41ac9503cf
+L-441	fait : Features.luau ZoneLuckScale = true ; ShelfOpen.luau ; StoreHeistService.luau ; commit 86fe5a03	9fe8d696025e9c5f
+L-438	fait : Features.luau GuardDayPatrol = true ; Guard/DayPatrol.luau ; commit 877dafc4 (suites L-493, L-494)	d797dc1b50d0e7ff
+L-437	fait : Guards.luau Scale.Size = 1.5 ; Features.luau GuardScale = true ; Guard/Scale.luau	dabf7ec46ff66c13
+L-429	fait : Features.luau BiggerTrophies = true ; DisplaySize.luau ; DisplayService.luau ; CarryService.luau	2a5a2f0efe118582
+L-427	annulé : Features.luau AurasRemoved = true ; auras retirées du jeu (L-645, 07/12)	d54dd56073726ffa
+L-426	fait : Features.luau GuardCatchRagdoll = true ; Guard/CatchRagdoll.luau ; Chase.luau	218cd3dbba429488
+L-412	fait : Features.luau SkillTreeBonusText = true ; SkillTreeController.luau ; arbre ensuite remplacé par la liste Upgrades (L-801, SkillTreeController.luau)	72dfa852771db869
+L-411	fait : Features.luau SignAtUpgrade et UpgradeSignFloorStep = true ; UpgradeController.luau ; suite en L-607	42f7ff24c45aa808
+L-409	fait : commits 6e606c00 et aca64c98 ; UI/Motion.luau (HoverWatch : learn, checkWatch)	7665c9b400d9c6c2
+L-408	fait, puis dépassé : Wheel.luau n'a plus d'EPIC BOX et 5 MIN CASH pèse 30 sur 100 ; la liste des lots suit L-640, restée ouverte	f436372790cc3ea5
+L-394	fait : PlayerTitles = true ; Titles.luau (Owner, Tester, OG), PlayerTitleController.luau (nom de Roblox caché, style), onglet des titres dans InventoryController.luau	db5a1ea0d836aca5
+L-393	fait : Admin/PanelV5.luau ; AdminPanelService.luau ; Features.luau AdminPanelV5 = true	5591109f52e14bc7
+L-388	information : Livraison sans demande de code ; Features.luau ItemsV3 = true	a4319d9771d06ea0
+L-386	fait : Unbox.luau (Unbox_OddsTick) et (Unbox_TierNote) ; Reveal/Unbox.luau	126e6a367a1be300
+L-383	fait : Features.luau RobuxShop = true ; MonetizationService.luau (UserOwnsGamePassAsync) ; Ids dans Monetization.luau	6284fb7e7018ef57
+L-376	fait : UnboxPlan.luau ; Features.luau UnboxLuckClimb = true	3c9530ed0126be32
+L-374	fait : SkillTree.luau (BoxLuck) ; Features.luau SkillBoxLuck = true	7d69d6c6a37b537e
+L-362	fait : jour 2 Épique (DailyV2) et 7 paliers (PlaytimeV2, premier palier à 1 min depuis L-995) dans Rewards.luau ; cases Preview_<rang> lues par RewardsController.luau	7d1747bb0a12b561
+L-348	fait : SkillTreeController.luau (NodeDesc rempli) ; écran remplacé par la liste : Features.luau UpgradesList = true	542b8648b5c9aa23
+L-347	information : HotbarController.luau : le code montre ou cache AntiTheft seulement	2627e4c244872b96
+L-339	fait : Features.luau ItemsV3 = true ; ItemLoopController.luau (Boucle)	6f8cdbfa5b6c3679
+L-334	fait : Features.luau OwnerSolidWalls = true ; PlotDoorController.luau	17fd0e1720cb9a9f
+L-331	fait : LeaderboardStatueService.luau (pieds posés sur le socle) ; WeeklyLeaderboard.luau (hauteur 10) ; liaison (L-944, T-322 retiré)	6066df33d063ba74
+L-330	fait : Features.luau WeeklyLeaderboards = true ; WeeklyLeaderboardService.luau ; LeaderboardScrollController.luau	17da9349984c6e18
+L-327	fait : Features.luau ItemsV3 = true ; Items.luau ; Rarities.luau	696bcb4a4125c42c
+L-325	fait : ArmoredVan.luau (BB_ArmoredVanHP, colis 60 s au sol) ; WeeklyLeaderboardService.luau (récompense gardée dans le profil)	231c708140eb4be3
+L-324	fait : ArmoredVan = true (Features.luau) ; ENV_Event_ArmoredVan, BlastPoint, gyrophares et billets dans ArmoredVan.luau, ArmoredVanService.luau et ArmoredVanController.luau ; l'icône reste suivie en L-313	62bdd90b9282a89b
+L-320	fait autrement : Demande de vérification seulement ; taille du Display refaite ensuite par L-397 ; arbre remplacé par la liste Upgrades : Features.luau UpgradesList = true ; Features.luau PanelFocus = true cache les autres boutons	33b8e3e41e79051c
+L-319	fait : Features.luau SafeZoneSpeed = true ; PvPService.luau ; Balance.luau	4422015bcfe48d03
+L-318	fait : ArmoredVanService.luau (TruckGap, TruckLead) ; TruckEventService.luau ; ArmoredVan.luau	73a5fce2dfcc5888
+L-316	fait : OutlineController.luau (RevealId) ; HeistController.luau lit aussi RevealId	1060932404de26f5
+L-303	fait : gamepass DoubleSpeed avec ses Ids DEV (ProductIds.luau) et PROD (Monetization.luau) ; HudMenuController.luau le vend et cache le bouton	9b1f6944ebbda0cb
+L-250	annulé par Clément, remplacé par L-251 (historique)	4f9720766bb6dfb5

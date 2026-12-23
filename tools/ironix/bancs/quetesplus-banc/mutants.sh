@@ -3,7 +3,7 @@
 ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; shift || true
 survivors=0; n=0
-for m in ${*:-zone magasins seul compte protege bouclier tuto expose bot eteinte auto genre porteur porteurdouble parjoueur magasincle attrape defait camion meilleure vitrine ancien cassee tour rarete source bonustot bonusdouble bonusjour bonuserreur bonusperdu bonusretour bonusancien minuit attribut lot coupe}; do
+for m in ${*:-ami vitesse force figee argent bloquee avancee souvent repris plaques zone magasins seul compte protege bouclier tuto expose bot eteinte auto genre porteur porteurdouble parjoueur magasincle attrape defait camion meilleure vitrine ancien cassee tour rarete source bonustot bonusdouble bonusjour bonuserreur bonusperdu bonusretour bonusancien minuit attribut lot coupe}; do
 	n=$((n + 1)); part=main
 	case "$m" in coupe) part="off trace" ;; esac
 	out=$(QUETESPLUS_MUTANT="$m" PARTS="$part" bash "$ME/run.sh" "$ROOT" 2>&1)

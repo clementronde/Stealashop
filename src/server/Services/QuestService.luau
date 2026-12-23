@@ -20,14 +20,16 @@
 -- même (avertissement) : jamais deux fois le même don ; sauf si QuestClaimRetry est allumé et que le profil n'a pas changé
 -- (rien donné) : pas noté, le joueur réclame de nouveau.
 --
--- Quêtes élargies (23/12, Features.QuestsPlus / QuestsPlusDev, lu à chaque tirage ; règles : Config/Quests) :
+-- Quêtes élargies (23/12, Features.QuestsPlus / QuestsPlusDev, lu à chaque tirage ; règles : Config/Quests). Coupées aussi sans
+-- MoneyFixes2212 : sans sa règle sameDay, un aller-retour entre deux serveurs autour de minuit redonnerait le bonus.
 --   - tirage : List et PlusList, sans les quêtes impossibles pour ce joueur ou ce serveur (possible), un genre une fois ;
 --   - cohabitation : une quête de PlusList est notée { Id = une quête de List au même objectif, Plus = son Id }. Un ancien
 --     serveur ne lit que Id : il la montre, la compte et la paie comme cette quête-là ; ici, Plus fait foi (questOf) ;
 --   - Quests.Plus (jour, bonus, joueurs et magasins déjà comptés) : absent d'un ancien profil, dont les quêtes restent
 --     valables et sans bonus ; gardé si le même jour est tiré de nouveau (bonus donné une fois par jour) ;
 --   - bonus (giveBonus) : donné et noté dans la même exécution, à la 3e réclamation ; dû mais pas donné (3e réclamation sur
---     un ancien serveur, don en erreur) : un essai BONUS_DELAY s après l'arrivée du joueur.
+--     un ancien serveur, don en erreur) : un essai BONUS_DELAY s après l'arrivée du joueur ;
+--   - remplacement (swapStuck) : une quête qui demande d'autres joueurs, encore à 0 et devenue impossible, est tirée de nouveau.
 -- Coupé : tirage parmi List, sans bonus ; une quête de PlusList déjà tirée va jusqu'à minuit UTC.
 --
 -- Télémétrie : argent d'une récompense en économie (genre QuestReward, SKU Quest_<Id>) ; chaque réclamation en
@@ -60,10 +62,12 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Features = require(Shared.Config.Features)
+local Balance = require(Shared.Config.Balance)
 local ItemRain = require(Shared.Config.ItemRain)
 local Quests = require(Shared.Config.Quests)
 local Items = require(Shared.Config.Items)
 local Rarities = require(Shared.Config.Rarities)
+local Zones = require(Shared.Config.Zones)
 local Net = require(Shared.Net.Net)
 local ProfileTypes = require(Shared.Types.Profile)
 
@@ -94,6 +98,8 @@ local IS_STUDIO = RunService:IsStudio()
 local DRIFT = 1.5
 -- QuestsPlus, V0 : attente (s) après l'arrivée avant de donner un bonus dû (son revenu est alors connu).
 local BONUS_DELAY = 10
+-- PV d'une vitrine qu'un joueur seul casse à temps, par point de dégâts (règle de Config/Zones et Balance.WindowHP).
+local SOLO_HP = Balance.WindowHP.SoloBreakTime * Balance.Hit.MaxHitsPerSecond / (1 + Balance.Window.RegenPerSecond * Balance.WindowHP.SoloBreakTime)
 -- Quêtes de List comptées à l'unité : elles portent les quêtes de PlusList pour un ancien serveur (une par place, 3 places).
 local CARRIERS = { "Heist", "OpenBoxes", "BreakWindow" }
 
@@ -104,11 +110,15 @@ QuestService.Priority = 230
 local present: { [Player]: boolean } = {}
 local lastCash: { [Player]: number } = {}
 local carriedFrom: { [Player]: string } = {} -- StoreId du dernier objet NPCItem pris en main
-local seenPayloads: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local carriedPayload: { [Player]: any } = {} -- ce même objet
+local seenPayloads: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any -- UserId du premier porteur
+local caughtPayloads: { [any]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- porté pendant une capture (CleanHeist)
 local clockOffset = 0 -- secondes ajoutées à os.time() (test Studio « days »)
 local warned: { [string]: boolean } = {}
 local rng = Random.new()
 local bonusAt: { [Player]: number } = {} -- heure (now) du seul essai du bonus dû de la session
+local swapAt: { [Player]: number } = {} -- heure (now) du prochain contrôle des quêtes « Player »
+local collectAt: { [Player]: number } = {} -- heure (now) du dernier ramassage compté
 local windowHits: { [string]: { [Player]: number } } = {} -- [vitrine PNJ][joueur] = heure (now) de son dernier coup
 
 ------------------------------------------------------------------------------
@@ -166,7 +176,7 @@ local function live(name: string): boolean
 end
 
 local function plusOn(): boolean
-	return live("QuestsPlus")
+	return live("QuestsPlus") and moneyFixes()
 end
 
 -- `method`(...) d'un service voisin, chargé à l'appel ; service ou méthode absents (banc), ou erreur : nil.
@@ -220,9 +230,19 @@ local function questOf(entry: any): Quest?
 	return (if type(entry.Plus) == "string" then Quests.ById[entry.Plus] else nil) or Quests.ById[entry.Id]
 end
 
--- Plus haute zone braquée du joueur (0 : aucune, ou record absent du profil).
+-- Meilleure zone du joueur : la plus haute zone braquée (record du profil, qu'un objet ramassé peut monter) dont il a la Speed et
+-- les dégâts seul ; 0 : aucune, ou record absent.
 local function bestZone(player: Player): number
-	return finite((DataService.Get(player) :: any or {}).BestHeistZone)
+	local best = math.clamp(math.floor(finite((DataService.Get(player) :: any or {}).BestHeistZone)), 0, #Zones)
+	local speed = finite((ask("StatsService", "GetSpeed", player))) * finite((ask("StatsService", "GetTrailMultiplier", player)))
+	local damage = finite((ask("ToolService", "GetHitDamage", player)))
+	for index = best, 2, -1 do
+		local zone = Zones[index]
+		if speed >= zone.SpeedRequired and zone.WindowHP <= damage * SOLO_HP + 1 then -- + 1 : WindowHP est arrondi
+			return index
+		end
+	end
+	return math.min(best, 1)
 end
 
 local function hasShown(player: Player): boolean
@@ -304,47 +324,66 @@ local function carry(list: { QuestEntry })
 	end
 end
 
--- Tire PerDay quêtes différentes (poids Weight). QuestsPlus : parmi les quêtes possibles des deux listes, un genre une fois.
+-- Tire une quête de `pool` (poids Weight) et l'en retire.
+local function pickFrom(player: Player, pool: { Quest }): QuestEntry
+	local total = 0
+	for _, quest in pool do
+		total += math.max(0, quest.Weight)
+	end
+	local pick = rng:NextNumber() * total
+	local index = #pool
+	for i, quest in pool do
+		pick -= math.max(0, quest.Weight)
+		if pick < 0 then
+			index = i
+			break
+		end
+	end
+	local quest = table.remove(pool, index) :: Quest
+	return { Id = quest.Id, Progress = 0, Goal = goalFor(player, quest), Claimed = 0 }
+end
+
+-- QuestsPlus : ajoute à `list`, à la place `slot`, une quête possible d'un genre absent de `list`. false : aucune.
+local function addPlus(player: Player, list: { QuestEntry }, slot: number): boolean
+	local taken: { [string]: boolean } = {}
+	for _, entry in list do
+		local quest = questOf(entry)
+		if quest then
+			taken[Quests.GenreOf[quest.Event]] = true
+		end
+	end
+	local pool: { Quest } = {}
+	for _, source in { Quests.List, Quests.PlusList } do
+		for _, quest in source do
+			if not taken[Quests.GenreOf[quest.Event]] and possible(player, quest) then
+				table.insert(pool, quest)
+			end
+		end
+	end
+	if #pool == 0 then
+		return false
+	end
+	local entry = pickFrom(player, pool)
+	local event = Quests.ById[entry.Id].Event
+	if event == "BestZone" or event == "BreakBest" then
+		entry.Zone = bestZone(player)
+	end
+	table.insert(list, slot, entry)
+	return true
+end
+
+-- Tire PerDay quêtes différentes. QuestsPlus : parmi les quêtes possibles des deux listes, un genre une fois.
 local function roll(player: Player): { QuestEntry }
-	local plus = plusOn()
-	local pool: { Quest } = table.clone(Quests.List)
-	if plus then
-		pool = {}
-		for _, source in { Quests.List, Quests.PlusList } do
-			for _, quest in source do
-				if possible(player, quest) then
-					table.insert(pool, quest)
-				end
-			end
-		end
-	end
 	local list: { QuestEntry } = {}
-	while #list < Quests.PerDay and #pool > 0 do
-		local total = 0
-		for _, quest in pool do
-			total += math.max(0, quest.Weight)
+	if plusOn() then
+		while #list < Quests.PerDay and addPlus(player, list, #list + 1) do
 		end
-		local pick = rng:NextNumber() * total
-		local index = #pool
-		for i, quest in pool do
-			pick -= math.max(0, quest.Weight)
-			if pick < 0 then
-				index = i
-				break
-			end
-		end
-		local quest = table.remove(pool, index) :: Quest
-		table.insert(list, { Id = quest.Id, Progress = 0, Goal = goalFor(player, quest), Claimed = 0 })
-		if plus then
-			for i = #pool, 1, -1 do
-				if Quests.GenreOf[pool[i].Event] == Quests.GenreOf[quest.Event] then
-					table.remove(pool, i)
-				end
-			end
-		end
-	end
-	if plus then
 		carry(list)
+		return list
+	end
+	local pool: { Quest } = table.clone(Quests.List)
+	while #list < Quests.PerDay and #pool > 0 do
+		table.insert(list, pickFrom(player, pool))
 	end
 	return list
 end
@@ -429,7 +468,8 @@ end
 ------------------------------------------------------------------------------
 
 -- `key` : l'autre joueur ou le magasin, compté une seule fois par quête et par jour (StealPlayer : QuestsPlus seulement).
-local function add(player: Player, event: Quests.Event, amount: number, key: string?)
+-- `zone` : celle du magasin, sous la zone figée au tirage (Zone de l'entrée) rien n'est compté.
+local function add(player: Player, event: Quests.Event, amount: number, key: string?, zone: number?)
 	if not on() or not present[player] or not (amount > 0) then
 		return
 	end
@@ -441,6 +481,9 @@ local function add(player: Player, event: Quests.Event, amount: number, key: str
 	for _, entry in quests.List do
 		local quest = questOf(entry)
 		if quest and quest.Event == event and entry.Claimed == 0 and entry.Progress < entry.Goal then
+			if zone ~= nil and zone < finite(entry.Zone) then
+				continue
+			end
 			if key ~= nil and (entry.Plus ~= nil or plusOn()) then
 				local seen, name = plusOf(quests).Seen, `{quest.Id}:{key}`
 				if seen[name] then
@@ -461,8 +504,12 @@ local function add(player: Player, event: Quests.Event, amount: number, key: str
 	end
 end
 
--- CleanHeist : attrapé, la quête pas finie repart de 0.
-local function onCaught(player: Player)
+-- CleanHeist : attrapé, la quête pas finie repart de 0 et l'objet porté ne comptera plus, même repris au sol.
+local function onCaught(player: Player, _zone: number, _night: boolean, carrying: boolean)
+	local payload = carriedPayload[player]
+	if carrying and payload ~= nil then
+		caughtPayloads[payload] = true
+	end
 	local quests = if on() and present[player] then questsOf(player) else nil
 	if quests == nil then
 		return
@@ -482,19 +529,20 @@ local function onItemStowed(player: Player, _itemUid: string, _itemId: string, s
 		return
 	end
 	add(player, "Heist", 1)
-	-- QuestsPlus : magasin PNJ de la map seulement (ni camion, ni fourgon).
-	if storeId == nil then
+	-- QuestsPlus : magasin PNJ de la map seulement (ni camion, ni fourgon), objet rapporté par son premier porteur.
+	local payload = carriedPayload[player]
+	if storeId == nil or payload == nil or seenPayloads[payload] ~= player.UserId then
 		return
 	end
 	local zone, isEvent = ask("StoreHeistService", "OriginOf", storeId)
 	if type(zone) ~= "number" or isEvent ~= false then
 		return
 	end
-	if zone >= bestZone(player) then
-		add(player, "BestZone", 1)
-	end
+	add(player, "BestZone", 1, nil, zone)
 	add(player, "NewStore", 1, storeId)
-	add(player, "CleanHeist", 1)
+	if not caughtPayloads[payload] then
+		add(player, "CleanHeist", 1)
+	end
 end
 
 -- QuestsPlus : coup sur une vitrine PNJ ou sur le camion d'événement.
@@ -510,8 +558,8 @@ end
 
 local function onWindowBroken(breaker: Player, windowId: string, model: Model)
 	local zone = model:GetAttribute("Zone")
-	if type(zone) == "number" and zone >= bestZone(breaker) then
-		add(breaker, "BreakBest", 1)
+	if type(zone) == "number" then
+		add(breaker, "BreakBest", 1, nil, zone)
 	end
 	local hits: { [Player]: number } = windowHits[windowId] or {}
 	windowHits[windowId] = nil
@@ -526,15 +574,17 @@ local function onWindowBroken(breaker: Player, windowId: string, model: Model)
 end
 
 local function onCarryStarted(player: Player, payload: any)
+	carriedPayload[player] = nil
 	if type(payload) ~= "table" or payload.Kind ~= "NPCItem" then
 		return
 	end
 	carriedFrom[player] = payload.StoreId
+	carriedPayload[player] = payload
 	-- CarryService repasse la même table quand l'objet est repris au sol ou par un autre joueur : compté une fois.
 	if seenPayloads[payload] or payload.StoreId == ItemRain.StoreId then
 		return
 	end
-	seenPayloads[payload] = true
+	seenPayloads[payload] = player.UserId
 	add(player, "OpenBox", 1)
 	local def = Items.ById[payload.ItemId or ""]
 	local rarity = if def then Rarities.ById[def.Rarity] else nil
@@ -614,6 +664,28 @@ local function giveBonus(player: Player)
 	notify(player, string.format(MESSAGES.Bonus, message), "Info")
 end
 
+-- QuestsPlus : une quête qui demande d'autres joueurs, encore à 0 et devenue impossible, est remplacée à sa place.
+local function swapStuck(player: Player)
+	local quests = if plusOn() then questsOf(player) else nil
+	if quests == nil or quests.Plus == nil or plusOf(quests).Bonus == nil then
+		return -- tirage d'avant : ses quêtes restent telles quelles
+	end
+	for slot, entry in quests.List do
+		local quest = questOf(entry)
+		if quest and quest.Others and entry.Progress == 0 and entry.Claimed == 0 and not possible(player, quest) then
+			table.remove(quests.List, slot)
+			if addPlus(player, quests.List, slot) then
+				carry(quests.List)
+				log(`{player.Name} : quête {quest.Id} devenue impossible, remplacée`)
+				publish(player)
+			else
+				table.insert(quests.List, slot, entry)
+			end
+			return -- une seule quête par jour demande d'autres joueurs
+		end
+	end
+end
+
 local function onClaimQuest(player: Player, slot: number)
 	if not on() or not present[player] then
 		return
@@ -678,6 +750,7 @@ local function onProfileLoaded(player: Player)
 	present[player] = true
 	lastCash[player] = finite(data.Cash)
 	bonusAt[player] = now() + BONUS_DELAY
+	swapAt[player] = now() + Quests.SwapSeconds
 	publish(player)
 end
 
@@ -685,7 +758,10 @@ local function forget(player: Player)
 	present[player] = nil
 	lastCash[player] = nil
 	carriedFrom[player] = nil
+	carriedPayload[player] = nil
 	bonusAt[player] = nil
+	swapAt[player] = nil
+	collectAt[player] = nil
 	for _, hits in windowHits do
 		hits[player] = nil
 	end
@@ -709,6 +785,10 @@ local function tick(dt: number)
 		if bonusTime and now() >= bonusTime then
 			bonusAt[player] = nil
 			giveBonus(player)
+		end
+		if now() >= (swapAt[player] or 0) then
+			swapAt[player] = now() + Quests.SwapSeconds
+			swapStuck(player)
 		end
 	end
 end
@@ -828,7 +908,8 @@ function QuestService.Init()
 		add(hitter, "HitPlayer", 1, tostring(target.UserId))
 	end)
 	ask("DisplayService", "OnCashOut", function(player: Player, _amount: number, source: string)
-		if source == "Pad" or source == "Auto" then
+		if (source == "Pad" or source == "Auto") and now() - (collectAt[player] or 0) >= Quests.CollectSeconds then
+			collectAt[player] = now()
 			add(player, "Collect", 1)
 		end
 	end)

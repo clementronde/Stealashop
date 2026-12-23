@@ -88,6 +88,24 @@ local CLEAR_POLL = 0.1 -- s
 local running: { [Running]: boolean } = {}
 local cleared = 0
 
+-- Features.ScreenFixes2212 : l'écran se lit et s'éteint par Controllers/UI/HudMask : éteint pendant un masque du HUD qui le cache,
+-- il ne revient pas à la fin. Coupé ou sans HudMask (bancs à liste de modules fixe) : Enabled, comme avant.
+local function maskApi(): any
+	local ok, api = pcall(function(): any
+		return (require :: any)(script.Parent:FindFirstChild("UI"):FindFirstChild("HudMask"))
+	end)
+	return if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
+end
+
+local function turnOff(screen: ScreenGui)
+	local api = maskApi()
+	if api then
+		api.SetShown(screen, false)
+	else
+		screen.Enabled = false
+	end
+end
+
 -- DisplayOrder à prendre : AdminAnnounce.DisplayOrder, ou un de plus que le plus haut autre ScreenGui de `playerGui`.
 function AdminAnnouncementController.TopOrder(playerGui: Instance, except: Instance?): number
 	local top = if Settings then Settings.DisplayOrder else 1001
@@ -507,7 +525,7 @@ local function dropLine(view: Chat, line: GuiObject, fade: number)
 	task.delay(math.max(fade, 0), function()
 		line:Destroy()
 		if #chatLines == 0 then
-			view.gui.Enabled = false
+			turnOff(view.gui)
 		end
 	end)
 end
@@ -594,7 +612,7 @@ local function hideBanner(shown: View, mine: number)
 	local out = slide(shown.banner, hiddenPosition(shown), Settings.FadeOut)
 	out.Completed:Connect(function(state: Enum.PlaybackState)
 		if token == mine and state == Enum.PlaybackState.Completed then
-			shown.gui.Enabled = false
+			turnOff(shown.gui)
 			shown.banner.Position = shown.home
 			shownText = nil
 			shownBy = nil

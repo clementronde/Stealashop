@@ -25,7 +25,7 @@ moduleScript(SERVICES, "GroupGiftService", "server/Services/GroupGiftService.lua
 advance(1000)
 startServer()
 days(10)
-local ON = SCENARIO == "on"
+local ON = SCENARIO ~= "off"
 local OpenLuck = sharedModule("OpenLuck")
 local MAX = sharedModule("Config/Balance").Display.InventoryMax
 local GIFT = Rewards.GroupGift
@@ -175,7 +175,11 @@ if ON then
 		data.GroupGiftLuckLeft = 600
 		local p = join("Ancien", data, 4003)
 		advance(1)
-		check(p:GetAttribute(OpenLuck.GiftAttribute) == 2 and near(luckLeft(p), 600, 3), `chance ×2 reprise (reste {luckLeft(p)})`)
+		if SCENARIO == "avantp3" then
+			check(p:GetAttribute(OpenLuck.GiftAttribute) == 2 and near(luckLeft(p), 600, 3), `chance ×2 reprise (reste {luckLeft(p)})`)
+		else -- LuckP3 (Cantin 18/12 nuit : « supprime l'ancien effet résiduel du cadeau de groupe »)
+			check(p:GetAttribute(OpenLuck.GiftAttribute) == nil and dataOf(p).GroupGiftLuckLeft == 0, `reste du ×2 remis à 0, aucune chance (reste {tostring(dataOf(p).GroupGiftLuckLeft)})`)
+		end
 		claim(p)
 		check(#notifies(p, ALREADY) == 1 and itemCount(p, ITEM) == 0, "CLAIM : déjà pris, pas d'objet")
 		leave(p)

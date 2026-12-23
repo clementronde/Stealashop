@@ -46,6 +46,13 @@ esac
 # 12/12 (Features.GroupGiftClaim, copie d avant : rewards.sh.avant-1212f) : ces scénarios vérifient le don automatique d avant,
 # celui qu on retrouve GroupGiftClaim coupé ; le Free Gift par CLAIM a son banc (tools/ironix/bancs/freegift-banc).
 sed -i -E "s/^(\t)GroupGiftClaim = true,/\1GroupGiftClaim = false,/" "$OUT"
+# 23/12 : ce banc garde les règles du 10/12, sur une copie où les décisions postérieures sont coupées (X et XDev) : DailyDragonEgg (L-904,
+# Clément 14/12 : J7 = Dragon Egg ; allumé : bancs l884, a598, recompenses1412), RewardCashSpeed et RewardsRealGain (textes des jours d'argent, L-904 et L-549 ; allumés : recompenses1412)
+# et VIPPass, PaidEffectKept (L-804 et Cantin 13/12 : la réponse de Roblox remet aussi les titres, un Republish de plus à l'arrivée ; allumé : l804).
+for x in DailyDragonEgg RewardCashSpeed RewardsRealGain VIPPass PaidEffectKept; do
+	sed -i -E "s/^(\t)($x|${x}Dev) = true,/\1\2 = false,/" "$OUT"
+	[ "$(grep -cE "^	($x|${x}Dev) = false," "$OUT")" = "2" ] || { echo "  $x pas coupé"; echo "  rewards-$SCEN : 0 contrôles, 1 raté(s)"; exit 1; }
+done
 # 11/12 : faux GroupService dans les services du faux Roblox (groupstub.luau) et groupe du studio fixé (Config/Admin.GroupId).
 sed -i -E -e "s/^(\t\tContentProvider = ContentProvider,)\r?$/\1 GroupService = GroupServiceStub,/" -e "s/^(\t)GroupId = 0,/\1GroupId = 777,/" "$OUT"
 out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)

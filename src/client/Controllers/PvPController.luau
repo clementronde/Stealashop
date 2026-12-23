@@ -105,6 +105,7 @@ type ItemWatch = {
 	Plot: Model?, -- sa parcelle, trouvée à l'arrivée de l'objet
 	Prompt: ProximityPrompt?,
 	Seen: number?, -- Version de la boutique déjà appliquée à l'objet (nil : à refaire au prochain tour)
+	Glass: RBXScriptConnection?, -- Cantin 21/12 (Features.DisplayGlass) : suivi de l'attribut UnderGlass
 }
 
 type PlotWatch = {
@@ -449,7 +450,8 @@ local function refreshItem(watch: ItemWatch)
 	end
 	local prompt = watch.Prompt
 	if prompt then
-		local enabled = state.Allowed
+		-- Cantin 21/12 (Features.DisplayGlass) : objet encore sous sa vitre (attribut de DisplayGlassService), pas d'invite.
+		local enabled = state.Allowed and watch.Model:GetAttribute("UnderGlass") ~= true
 		if prompt.Enabled ~= enabled then
 			prompt.Enabled = enabled
 		end
@@ -812,13 +814,17 @@ local function watchItem(instance: Instance)
 		return
 	end
 	local plot = plotOf(instance)
-	local watch: ItemWatch = { Model = instance :: Model, Plot = plot, Prompt = nil, Seen = nil }
+	local watch: ItemWatch = { Model = instance :: Model, Plot = plot, Prompt = nil, Seen = nil, Glass = nil }
 	itemWatches[instance] = watch
 	local state = if plot then watchPlot(plot) else nil
 	if state then
 		updatePlot(state, localRoot())
 	end
 	refreshItem(watch)
+	watch.Glass = instance:GetAttributeChangedSignal("UnderGlass"):Connect(function() -- Cantin 21/12 : vitre posée ou cassée
+		watch.Seen = nil
+		refreshItem(watch)
+	end)
 end
 
 local function unwatchItem(instance: Instance)
@@ -827,6 +833,9 @@ local function unwatchItem(instance: Instance)
 		return
 	end
 	itemWatches[instance] = nil
+	if watch.Glass then
+		watch.Glass:Disconnect()
+	end
 	removePrompt(watch)
 end
 

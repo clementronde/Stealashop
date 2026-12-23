@@ -46,12 +46,15 @@ for name in $SCENARIOS; do
 		tr -d '\r' < "$ME/tests.tutoguard.luau"
 		cat "$I/tests.fin.luau"
 	} > "$TMP/tests.$name.luau"
+	# 23/12 : distance de croisière 13 au lieu de 24, map courte (ShortCorridor, L-873, 807a9322, 13/12), dans les aides d'a443.
+	perl -0pi -e 's/V3\.HoldDistance == 24 and/V3.HoldDistance == 13 and/ and s/HoldDistance 24,/HoldDistance 13,/ or die "HoldDistance introuvable\n"' "$TMP/tests.$name.luau" || { echo "banc tutoguard : contrôle 0 d'a443 introuvable : 0 vérification(s), 1 échec(s)"; exit 1; }
 	rm -rf "$TMP/src.$name"
 	cp -r "$TMP/srcclose" "$TMP/src.$name"
 	F="$TMP/src.$name/shared/Config/Features.luau"
-	if [ "$name" = "tuto" ]; then
-		perl -pi -e 's/^(\s*)TutorialGuardNoCatch = false,/${1}TutorialGuardNoCatch = true,/' "$F"
-	fi
+	# 23/12 : allumé partout depuis le 17/12 (f0cd3ef2, Cantin : plus aucune différence entre DEV et PROD) : chaque passe pose sa valeur.
+	ALLUME=false; [ "$name" = "tuto" ] && ALLUME=true
+	ALLUME=$ALLUME perl -pi -e 's/^(\s*)TutorialGuardNoCatch = (?:true|false),/${1}TutorialGuardNoCatch = $ENV{ALLUME},/' "$F"
+	grep -qE "^	TutorialGuardNoCatch = $ALLUME," "$F" || { echo "banc tutoguard : TutorialGuardNoCatch pas posé : 0 vérification(s), 1 échec(s)"; exit 1; }
 	# Guard/TutoHold rangé dans le dossier Guard des services, avant le démarrage du serveur (comme range.sleep.luau).
 	bash "$V/assemble-close.sh" "$TMP/src.$name" "$TMP/tests.$name.luau" "$name" \
 		| awk -v range="$ME/range.tutoguard.luau" 'BEGIN { done = 0 } /^startBanc\(\)/ && !done { while ((getline line < range) > 0) { sub(/\r$/, "", line); print line } done = 1 } { print }' > "$OUT"

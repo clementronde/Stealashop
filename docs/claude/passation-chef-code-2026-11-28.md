@@ -4,75 +4,72 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **À l'arrivée, le chef vérifie** qu'il trouve ici : le point de reprise, l'ordre de travail, les questions à Cantin, les règles. S'il manque quelque chose, il le dit à Cantin et le complète.
 
-## 1. Point de reprise : 22/12 au soir
+## 1. Point de reprise : 23/12 au matin
 
-- **Tout est poussé** : code `20e37daf`, liaison et essais `a1ec9d4d`. Journal du doc partagé à jour (rév. 602).
-- **Le DEV en ligne n'a pas ce code** : Cantin le publie. Lien Studio de `Shared` réparé le 22/12, 637 scripts sur 637 identiques à `20e37daf`.
-- Dans la PROD : la version du 20/12 à 17 h 58 (`Publish-2012.rbxl`, VIP offert au gagnant du concours ; publiée par Cantin).
+- **Poussé et dans Studio** : `ad601942` (3 h 30), puis les commits de la fin de nuit (`git log`). Lien Studio contrôlé, scripts identiques au dépôt.
+- **Le DEV en ligne n'a pas encore ce code** : Cantin le publie le 23/12, place **v2870 ou plus** (Clément y a posé la rue de la zone 5, les cartes Unlocked v5 et la carte « caisse rare »).
+- Dans la PROD : la version du 20/12 à 17 h 58 (`47120c77`).
+- **Les trois documents du matin**, à lire avec Cantin : `docs/claude/topos/2026-12-23_topo.md` (tout ce qui a changé, ligne par ligne), `docs/claude/topos/2026-12-23_choix-sans-toi.md` (choix à trancher par numéro, essais dans l'ordre), et la liste « Tests à faire » de la liaison (T-902 à T-918).
 
-**À faire, dans l'ordre**
-1. `git pull`.
-2. **L-998, onze armes** : codé, fusionné (`d1d02af3`, `WeaponOwnAnims` true / true, banc `armes2212`), pas joué. **À la prochaine publication du DEV, le dire à Clément dans L-998** : il pose alors ses 18 animations. `Hit_Crowbar` sert encore à la pelle, la massue cactus et le piolet, `Hit_Sledge` au marteau de lave.
-3. **L-999, bandeau des objets volés et carte PURCHASED** : demande neuve, à présenter à Cantin avant tout agent.
-4. Question de Clément dans L-983 : `Assets/Workers`, `Assets/Construction` et `GuiAnimatorPlugin` peuvent-ils sortir ? Aucun chemin trouvé dans `src` ; vérifier d'où viennent les ouvriers de `WindowRepairWorkers` avant de dire oui.
-5. Catalogue des zones 8 à 12 et objets de la zone 9 à coder (L-990).
-6. **`CLAUDE.md` neuf** : l'oui de Cantin est donné (22/12), celui de Clément est demandé (L-1000). Texte prêt : `docs/claude/organisation/2026-12-22_CLAUDE-propose.md` ; à son oui, il remplace `CLAUDE.md`. Ancienne mémoire : `agents/memoire-avant-2212/` (hors git).
+**Dès que Cantin a publié le DEV**
+1. Ligne dans `docs/claude/publications.md` (y ajouter aussi la PROD du 20/12, qui y manque).
+2. Le dire à Clément dans la liaison : L-1005 (il lance `tools/clement/hud_v2_pose_2026-12-22.luau`, réponse prête dans `agents-rapport/hud-appareil-2212.md`) ; L-1008 et L-998 (ordre de pose des armes : `agents-rapport/armes9-2212.md`) ; L-1010 (animations des passants) ; L-1007 (`agents-rapport/convoite-2212.md`).
+3. Boutique Robux v38 et caisse à 5 objets : même publication, la suivante ; prévenir Clément **la veille** (L-1008), puis `ExclusiveCrateFive` true / true.
 
-**À jouer par Cantin** : `docs/claude/essais/2026-12-22_essais-cantin.md` ; fiches critiques T-902 à T-908 dans la liaison.
+**Codé, gardé hors du jeu jusqu'au choix de Cantin** (branches `worktree-agent-<id>`, à fusionner puis tester ; relecture profonde d'abord si argent)
+| Quoi | Branche | À trancher |
+| --- | --- | --- |
+| Magasin vedette à l'aube | `ac4d21f80b2e7d85c` | l'idée ; zone 3 encore à +72 % de revenu |
+| Quêtes élargies | `a536ba7220a3c08a1` | l'idée ; bonus de 10 ou 5 min ; relecture profonde |
+| Prime sur le voleur en série | `a48411475eec705de` | l'idée ; compte-t-elle en zone safe ; relecture profonde |
+| Décompte du Nouvel An | `aa96df86664b6e40f` | avant le 31/12 |
+| Lock 30 min, porte et vitrine d'un coup, Quick Grab | `a9890a93b7bb7f174` | quatre questions de prix et de limite ; relecture profonde |
+| L-1009 caméra du crochetage, L-1013 carte « caisse rare », L-1014 cartes Unlocked v5 | `a37423dd4e870e583` | demandes de Clément de la nuit |
 
-Journal détaillé du 21 et du 22/12 (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agents-rapport/`.
+Journal détaillé (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agents-rapport/`. **`CLAUDE.md` neuf** : l'oui de Cantin est donné, celui de Clément est demandé (L-1000) ; texte prêt : `docs/claude/organisation/2026-12-22_CLAUDE-propose.md`.
 
 ## 2. Décisions de Cantin du 22/12 (dernier mot)
 
-- Zone 2 à 3 000 de Speed, zone 3 à 300 000. Zone 4 à 60 M : seulement après essai.
-- Bonus de Speed à la première fois de chaque rareté dans chaque zone : 150 / 15K / 300K / 3M / 250M / 6B, **pour la personne qui ramène l'objet en dernier**, peu importe qui l'a porté entre.
-- Fin de tuto : Hoverboard, verrou 3 min. Premier cadeau de temps de jeu à 1 min. Tuto à 8 consignes : dans la mise à jour **d'après** celle-ci.
-- Caisse exclusive à 5 objets : 60 / 25 / 10 / 4 / 1 % ; les Gramophones déjà possédés passent aussi à ×25. Une fois allumée en PROD, ne plus l'éteindre.
-- Zones : **pas** de bonus ×3 de Speed (annulé le 22/12 au soir), seulement la prime fixe par nouvelle rareté ; vitrines faisables seul dès la zone 7 (la zone 6 reste à deux), cinq armes neuves pour les zones 8 à 12.
-- Ouvriers à chaque réparation, boutiques des joueurs comprises. Prix des équipements et valeurs du poids gardés, à juger en jeu. Batte jugée côté frappeur (`BatServerRewind`) : plus tard. « OTHERS' TRAILS » : la rangée reste.
+- Panneaux : zone 2 à 3 000 de Speed, zone 3 à 300 000, zone 4 à 60 M (marteau 250 M $).
+- Bonus de Speed à la première fois de chaque rareté dans chaque zone : 150 / 15K / 300K / 3M / 250M / 6B, **pour la personne qui ramène l'objet en dernier**. Zones 7 à 12 : seulement cette prime, **pas** de ×3 ; les heures de jeu ne changent pas quand on ajoute des zones.
+- Fin de tuto : Hoverboard, verrou 3 min ; le Starter Pack ne s'ouvre seul qu'après qu'il a été exposé. Tuto à 8 consignes : dans la mise à jour **d'après** celle-ci.
+- Caisse exclusive à 5 objets : 60 / 25 / 10 / 4 / 1 %, en vente dès le début ; une fois allumée en PROD, ne plus l'éteindre.
+- Zone 7 : pack de Speed à 399 R$ accepté ; finir l'Index donne 6 Qa d'argent au lieu de la traînée.
+- Bouclier de base : 1 h, 24 h, 72 h à 49, 99, 199 R$, en heures réelles ; 10 min offertes après le premier vol subi.
+- Équipements : ni gifle ni taser en zone safe, pas de soda avec un objet volé ; piège, menottes et lasso permis sur un poursuivi.
+- Défenses de boutique : les pièges restent ; caméras, radar, marquage, agent, garde, filet, trappe abandonnés pour l'instant.
+- Demandes de Clément acceptées : L-1005, L-1007, L-1008. Bulle du tapis : taille actuelle gardée.
+- Batte jugée côté frappeur (`BatServerRewind`) et prix des pièges : plus tard. Home run : aucun code avant l'animation.
 
 ## 3. Ce qui attend Cantin
 
-**Questions**
-1. L'offre Robux reste-t-elle visible pendant le mini-jeu du verrou ? (Aujourd'hui oui.)
-2. Un RESET garde-t-il les packs d'argent, de vitesse et de tapis payés ? (Aujourd'hui perdus, la fenêtre le dit.)
-3. Allumer RESET en PROD après T-905 et T-906 ? Allumer le bouton E dynamique en PROD après T-903 ?
-4. Zone 7 : cinq points écrits dans la Réserve (ligne « Zone 7 »).
-5. Force de la Luck sur la meilleure caisse : réglé le 18/12 au soir (`LuckP3`) ; document prêt pour l'autre IA, conseil : garder (Réserve).
-6. L-999.
-7. Changer de conversation à une frontière de travail plutôt qu'à 350 K ?
-
-**À lui dire**
-- À 200 000 de Speed, le vigile de la zone 3 n'attrape que 2 fois sur 5. Un creux s'allonge après 11 min de jeu.
-- Deux RESET de suite, puis RESTORE : on retrouve le profil d'après le premier RESET.
-- Meilleur défenseur : un ami complice peut donner 12 points par heure.
-- Un ami avancé peut offrir une rareté lointaine à un débutant (suite voulue de la règle du dernier porteur).
-- Ne pas allumer d'essai gratuit pour VIP ni +4 Displays ; seulement ×2 Cash et ×2 Speed.
-
-**Choix faits sans lui la nuit du 21/12, à redire s'ils ne l'ont pas été** : objets de 1 à 10 kg inchangés ; Open Now à 99 R$ retire 24 min ; crochetage, appui accepté jusqu'à 0,7 s de retard ; dézoom dès 10 studs, recul jusqu'à 150 ; objets translucides dès 90 kg environ ; passants loin des joueurs rafraîchis toutes les 0,5 s ; série de vols à 3, 5 et 10, perdue au moindre coup, pas sauvegardée ; défenseur, 1 point par voleur toutes les 5 min ; le propriétaire garde sa sortie par la vitre 10 s.
+Tout est dans `docs/claude/topos/2026-12-23_choix-sans-toi.md` (A : à trancher ; B : petits réglages ; C : questions ; D : essais). Avant la PROD, au minimum T-902, T-904 et T-913 (33 min).
 
 ## 4. Attendu de Clément
 
-L-980 marges télé · L-981 prix du bouclier · L-982 home run (**aucun code avant**) · L-983 visuels de la nuit (panneau de boutique, défenseur, auras de série, mutations, équipements, `UI_LockTrap`) · L-985 écran à 5 cases, `Odd_6` supprimée · L-987 et L-988 animations à poser **une fois le DEV publié** · L-990 et L-993 zones 7 et plus · L-994 `UI_Wanted` · L-995 titre « 5 MIN » à changer en « 1 MIN », **avant la PROD** · L-996 `BB_Prompt` · L-997 écran de récompense · L-977 et L-467 `SpeedButton`, `UI_StarterPack`.
+L-980 marges télé · L-981 icônes et dôme du bouclier (`BaseShieldUntil`, `BaseShieldTier`) · L-982 home run · L-983 visuels (panneau de boutique, défenseur, auras de série, mutations, équipements, `UI_LockTrap`) · L-985 panneau à 5 cases · L-987, L-988, L-998, L-1008 animations, **une fois le DEV publié** · L-990, L-993, L-1009, L-1011 zones 7 à 12 (rangées dans `ServerStorage/_ZonesAVenir`, sans tag) · L-995 titre « 5 MIN » à changer en « 1 MIN », **avant la PROD** · L-1000 CLAUDE.md · L-1005 pose du HUD · L-1007 `StolenLabel` et `FX_Coveted_1` à `_3` · `SpeedButton` de la carte d'aide (sans lui, l'offre ×2 Speed ouvre toute la boutique Robux) · `WIN_Plot_DisplayGlass`, `UI_TopItems`, `UI_UpdateLog`, `UI_Revenge`, `UI_StealWin`.
 
 ## 5. À la publication
 
 Procédure : skill `interrupteurs-publication`, puis `docs/claude/notes/2026-12-17_publication-candidate.md` (étapes ; sa partie « branche candidate » est dépassée). PROD : seulement avec l'oui explicite de Cantin.
 
 **Avant**
-- `bash .claude/skills/interrupteurs-publication/xdev-sans-prod.sh` : **8** attendus au 22/12 : `AdminForceUnbox`, `BubbleTrigger`, `CarryWeightPhysics`, `FallbackSignal`, `PerfDiag`, `ProdProfileReset`, `PromptDynamic`, `UnboxAudio61`. Les dire à Cantin.
+- `bash .claude/skills/interrupteurs-publication/xdev-sans-prod.sh` : **22** attendus au 23/12 ; chacun a sa ligne et son essai dans la Réserve. Les dire à Cantin.
 - `bash tools/ironix/bancs/publication-paires-banc/verifier.sh --env prod --repo C:/StealAShop`.
-- Comparer Studio et le disque : `agents/reserve-2112/compare-studio.py` (hors git), et `InstanceFileSyncService:GetStatus` sur les 4 dossiers.
+- Comparer Studio et le disque : `agents/reserve-2112/groupes-disque.py` (hors git) et le même relevé en Luau, et `InstanceFileSyncService:GetStatus` sur les 4 dossiers.
 - `Odd_1` à `Odd_6`, ni plus ni moins, dans les deux écrans de la caisse actuelle : sinon elle n'est plus vendue.
-- ContractChecker : aucune ligne rouge. Lignes orange normales : les 9 `_Full` de `Hit_Light`, `Hit_Crowbar` et `Hit_Sledge` tant que Clément ne les a pas posés.
+- ContractChecker : aucune ligne rouge.
 - Retirer de la copie les dossiers `_*`, `MapBackups`, `Previews`.
+- **Jamais un dimanche soir** si `MoneyFixes2212` est allumé en PROD (le classement change le lundi à 0 h UTC).
 
 **Chez Roblox**
-- « Open Now (15 min) » devient « Open Now (24 min) » : PROD 3735790374, et OpenNow4 du DEV.
+- **Open Now 3 et 4 (PROD 3735790266 et 3735790374) doivent être EN VENTE** ; « Open Now (15 min) » devient « Open Now (24 min) » (3735790374, et OpenNow4 du DEV).
 - Créer les notifications `GiftUnlocked` et `DailyReady`.
-- Après publication : essais gratuits ×2 Cash et ×2 Speed (puis T-908) ; fermer les anciens serveurs ; quelques jours après, mettre hors vente les 9 produits de serveur.
-- Avant d'allumer RESET en PROD : déclarer `ProfileBackup_{UserId}` au Creator Hub (droit à l'effacement). Il s'allume ensuite sans republier : clé Configs `Feature_ProdProfileReset`, prise au prochain serveur.
-- Pub du tapis (L-911) : activée le 22/12 ; carte à voir avec un vrai joueur.
+- **Fermer les anciens serveurs aussitôt** : sur un ancien serveur, Open Now à 39 R$ ne retirerait que 3 min d'un antivol de 16.
+- Ensuite : essais gratuits ×2 Cash et ×2 Speed seulement (T-908) ; quelques jours après, mettre hors vente les 9 produits de serveur.
+- Mur « prochaine zone » : il annonce le samedi 26/12 à 16 h, zone 7 éteinte ; clé Configs `NextZone_UnixTime` pour repousser (−1 : « SOON »).
+- Avant d'allumer RESET en PROD : déclarer `ProfileBackup_{UserId}` au Creator Hub. Avant de vendre le bouclier en PROD : l'ancien RESET (`ProdProfileReset` éteint) efface encore les achats en attente (`PendingGrants`).
+- **Une compétence neuve** (`DisplayGlass`) : publier le lot éteint, fermer les anciens serveurs, puis allumer par la clé Configs ; un ancien serveur efface le niveau acheté.
 - `consoleEnabled` reste à false (liste d'ouverture dans la Réserve).
 
 **Après** : une ligne dans `docs/claude/publications.md`.

@@ -28,8 +28,8 @@ B="$NOTES/a50-banc"
 X="$NOTES/a186-banc"
 Y="$NOTES/a189-banc"
 C=client/Controllers
-FILES="shared $C/UI $C/HelpInviteController.luau $C/FeedbackController.luau $C/StarterPackOfferController.luau $C/PollController.luau $C/TutorialController.luau server/Services/DataService.luau server/Services/ToolService.luau server/Services/ShopService.luau $C/WeaponShopController.luau $C/UpgradeController.luau"
-MUTANTS="aide aidefin sendmort dejarouvert feedbackferme packboucle packferme packfin packgroupe pollferme pollfini file focus"
+FILES="shared $C/UI $C/HelpInviteController.luau $C/FeedbackController.luau $C/StarterPackOfferController.luau $C/PollController.luau $C/TutorialController.luau server/Services/DataService.luau server/Services/ToolService.luau server/Services/ShopService.luau $C/WeaponShopController.luau $C/UpgradeController.luau $C/RobuxShop/ChanceView.luau $C/RobuxShop/TrainingTiers.luau $C/GiftController.luau $C/AdminAnnouncementController.luau"
+MUTANTS="aide sendmort dejarouvert feedbackferme packboucle packferme pollferme pollfini file focus motion chances paliers cadeau annonce"
 if [ "${CE_MUTANTS:-}" = "1" ]; then
 	bad=0
 	for m in ${CE_LISTE:-$MUTANTS}; do
@@ -45,18 +45,20 @@ mutate() { # mutate <racine src> : retire un correctif
 	local F E
 	case "$CE_MUTANT" in
 		aide) F=$C/HelpInviteController.luau; E='s/not \(if api then api\.IsShown\(gui\) else gui\.Enabled\)/not gui.Enabled/' ;;
-		aidefin) F=$C/HelpInviteController.luau; E='s/^(\t+)api\.SetShown\(gui, false\) -- fin$/$1local _ = api/m' ;;
 		sendmort) F=$C/FeedbackController.luau; E='s/if waiting and sendToken == mine then/if false then/' ;;
 		dejarouvert) F=$C/FeedbackController.luau; E='s/if openToken == mine then/if true then/' ;;
 		feedbackferme) F=$C/FeedbackController.luau; E='s/api\.SetShown\(screen, on\)/screen.Enabled = on/' ;;
 		packboucle) F=$C/StarterPackOfferController.luau; E='s/while isShown\(gui\) and/while gui.Enabled and/' ;;
 		packferme) F=$C/StarterPackOfferController.luau; E='s/and isShown\(screen\) then/and screen.Enabled then/' ;;
-		packfin) F=$C/StarterPackOfferController.luau; E='s/^(\t+)api\.SetShown\(gui, false\) -- fin$/$1local _ = api/m' ;;
-		packgroupe) F=$C/StarterPackOfferController.luau; E='s/if api and motion ~= false and motion\.GetState/if false and motion.GetState/' ;;
 		pollferme) F=$C/PollController.luau; E='s/if gui and isShown\(gui\) then/if gui and gui.Enabled then/' ;;
 		pollfini) F=$C/PollController.luau; E='s/api\.SetShown\(gui, on\)/gui.Enabled = on/' ;;
 		file) F=$C/UI/OfferGate.luau; E='s/while OfferGate\.Mine\(key\) and gui\.Parent ~= nil and isShown\(gui\) do/while OfferGate.Mine(key) and gui.Parent ~= nil and gui.Enabled do/' ;;
 		focus) F=$C/TutorialController.luau; E='s/api\.SetShown\(screen, on\)/if screen.Enabled ~= on then screen.Enabled = on end/' ;;
+		motion) F=$C/UI/Motion.luau; E='s/if api\.FixesOn\(\) then/if false then/' ;;
+		chances) F=$C/RobuxShop/ChanceView.luau; E='s/api\.SetShown\(screen, false\)/screen.Enabled = false/' ;;
+		paliers) F=$C/RobuxShop/TrainingTiers.luau; E='s/api\.SetShown\(screen, false\)/screen.Enabled = false/' ;;
+		cadeau) F=$C/GiftController.luau; E='s/api\.SetShown\(screen, false\)/screen.Enabled = false/' ;;
+		annonce) F=$C/AdminAnnouncementController.luau; E='s/api\.SetShown\(screen, false\)/screen.Enabled = false/' ;;
 		*) echo "mutant $CE_MUTANT inconnu"; exit 2 ;;
 	esac
 	cp "$1/$F" "$TMP/avant"

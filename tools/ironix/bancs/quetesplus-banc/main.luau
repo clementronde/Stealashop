@@ -1,6 +1,6 @@
 --!nocheck
 -- Banc quetesplus, partie « main » : Features.QuestsPlus allumé. Attentes en littéraux.
-advance(84000) -- minuit UTC à 86 400 s
+advance(82000) -- minuit UTC à 86 400 s
 forceFeatures()
 startServer()
 questTest("days 100")
@@ -27,8 +27,13 @@ do
 		end
 	end
 	check(#Quests.List == 6 and #Quests.PlusList == 10, "6 quêtes d'avant, 10 en plus")
-	check(Quests.Bonus.Kind == "Cash" and Quests.Bonus.Minutes == 10, "bonus : 10 min de revenus")
+	check(Quests.Bonus.Kind == "Cash" and (Quests.Bonus.Minutes == 10 or Quests.Bonus.Minutes == 5), "bonus : 10 ou 5 min de revenus")
+	check(Quests.SwapSeconds >= 120 and Quests.CollectSeconds >= 30, "remplacement toutes les quelques minutes ; ramassages espacés")
 end
+
+-- Bonus attendu pour un joueur sans revenu (50 $ par minute au moins), selon les minutes de Config.
+local BONUS = ({ [10] = 500, [5] = 250 })[Quests.Bonus.Minutes] or 0
+local BONUS_TEXT = ({ [10] = "All quests done! +$500 cash!", [5] = "All quests done! +$250 cash!" })[Quests.Bonus.Minutes]
 
 section("tirage : débutant seul")
 local ada = join("Ada", profile(0), 9001)
@@ -57,6 +62,32 @@ do
 	dataOf(ada).BestHeistZone = nil
 	seen = draws(ada, 400)
 	check(seen.BestZone == nil and seen.RareItem == nil, "record de zone absent du profil : comme zone 0")
+end
+
+section("tirage : ce que le joueur peut faire")
+do
+	-- Zone 3 au record (objet ramassé), panneaux : 3 000 de Speed en zone 2, 300 000 en zone 3.
+	dataOf(ada).BestHeistZone = 3
+	able(dataOf(ada), 299999)
+	local seen = draws(ada, 600)
+	check(seen.RareItem == nil and seen.BestZone ~= nil and seen.BreakBest ~= nil, "Speed sous le panneau de la zone 3 : comme zone 2")
+	local zone, wrong = nil, 0
+	for _ = 1, 300 do
+		dataOf(ada).Quests.Day = 0
+		QuestService.GetState(ada)
+		for _, entry in dataOf(ada).Quests.List do
+			zone = entry.Zone or zone
+			wrong += if entry.Zone == nil or entry.Zone == 2 then 0 else 1
+		end
+	end
+	check(zone == 2 and wrong == 0, "zone figée au tirage : 2")
+	able(dataOf(ada), 2999)
+	seen = draws(ada, 500)
+	check(seen.RareItem == nil and seen.BestZone == nil and seen.BreakBest == nil and seen.NewStore == nil, "Speed sous le panneau de la zone 2 : comme zone 1")
+	able(dataOf(ada), 1e30, "Fists")
+	seen = draws(ada, 500)
+	check(seen.RareItem == nil and seen.BestZone == nil and seen.BreakBest == nil, "poings : aucune zone au-dessus de la 1")
+	able(dataOf(ada))
 end
 
 section("tirage : autres joueurs")
@@ -120,26 +151,61 @@ end
 
 section("progression : braquages")
 do
-	dataOf(ada).BestHeistZone = 2
-	setPlus(ada, { "BestZone", "NewStore", "CleanHeist" })
+	setPlus(ada, { "BestZone", "NewStore", "CleanHeist" }, nil, 2)
 	check(ada:GetAttribute("Quest1") == "BestZone" and ada:GetAttribute("Quest3Goal") == 2, "attributs : la vraie quête")
-	fireList(STOWED, ada, "u1", "Z1_Brocoli", "STORE_Z1_1")
+	bring(ada, "STORE_Z1_1")
 	check(progress(ada, 1) == 0 and progress(ada, 2) == 1 and progress(ada, 3) == 1, "magasin de zone 1 : pas la meilleure zone")
-	fireList(STOWED, ada, "u2", "Z1_Brocoli", "STORE_Z1_1")
+	bring(ada, "STORE_Z1_1")
 	check(progress(ada, 2) == 1 and progress(ada, 3) == 2, "même magasin : compté une fois dans « différents »")
-	fireList(STOWED, ada, "u3", "Z1_Brocoli", "STORE_Z2_1")
+	bring(ada, "STORE_Z2_1")
 	check(progress(ada, 1) == 1 and progress(ada, 2) == 2, "zone 2 : meilleure zone")
 	ORIGINS.Truck_1 = { zone = 6, event = true }
-	fireList(STOWED, ada, "u4", "Z1_Brocoli", "Truck_1")
-	fireList(STOWED, ada, "u5", "Z1_Brocoli", "Inconnu")
-	fireList(STOWED, ada, "u6", "Z1_Brocoli")
+	bring(ada, "Truck_1")
+	bring(ada, "Inconnu")
+	bring(ada, nil)
 	check(progress(ada, 1) == 1 and progress(ada, 2) == 2, "camion, fourgon ou origine inconnue : pas un magasin")
+	-- La zone monte après le tirage : celle du tirage compte toujours.
+	dataOf(ada).BestHeistZone = 3
+	bring(ada, "STORE_Z2_2")
+	check(progress(ada, 1) == 2, "record passé à 3 après le tirage : la zone 2 compte encore")
+	dataOf(ada).BestHeistZone = 2
+end
+
+section("échange entre amis")
+do
+	setPlus(ada, { "BestZone", "NewStore", "CleanHeist" }, nil, 2)
+	setPlus(bob, { "Heist" })
+	-- Bob sort l'objet, Ada le frappe, le ramasse et le range.
+	local payload = { Kind = "NPCItem", StoreId = "STORE_Z2_1", ItemId = "Z1_Brocoli" }
+	CarryService.Give(bob, payload); flush()
+	bring(ada, "STORE_Z2_1", payload)
+	check(progress(ada, 1) == 0 and progress(ada, 2) == 0 and progress(ada, 3) == 0, "objet pris à un autre porteur : rien pour les trois quêtes")
+	setPlus(ada, { "Heist" })
+	bring(ada, "STORE_Z2_1", payload)
+	check(progress(ada, 1) == 1, "la quête « Rob 3 stores » d'avant ne change pas")
+	-- Ada reprend son propre objet, passé par les mains de Bob : il est à elle.
+	setPlus(ada, { "BestZone", "NewStore", "CleanHeist" }, nil, 2)
+	local mine = { Kind = "NPCItem", StoreId = "STORE_Z2_1", ItemId = "Z1_Brocoli" }
+	CarryService.Give(ada, mine); flush()
+	CarryService.Give(bob, mine); flush()
+	bring(ada, "STORE_Z2_1", mine)
+	check(progress(ada, 1) == 1 and progress(ada, 2) == 1 and progress(ada, 3) == 1, "premier porteur, perdu puis repris : compte")
+end
+
+section("sans être attrapé")
+do
 	setPlus(ada, { "CleanHeist", "Heist" })
-	fireList(STOWED, ada, "u7", "Z1_Brocoli", "STORE_Z1_1")
+	bring(ada, "STORE_Z1_1")
+	fireList(CAUGHT, ada, 1, false, false)
+	check(progress(ada, 1) == 0 and progress(ada, 2) == 1 and ada:GetAttribute("Quest1Progress") == 0, "attrapé : repart de 0, le reste garde")
+	-- Attrapé avec l'objet, quête à 0 : l'objet repris au sol ne compte pas, le suivant oui.
+	local payload = { Kind = "NPCItem", StoreId = "STORE_Z1_1", ItemId = "Z1_Brocoli" }
+	CarryService.Give(ada, payload); flush()
 	fireList(CAUGHT, ada, 1, false, true)
-	check(progress(ada, 1) == 0 and progress(ada, 2) == 1 and ada:GetAttribute("Quest1Progress") == 0, "attrapé : « sans être attrapé » repart de 0, le reste garde")
-	fireList(STOWED, ada, "u8", "Z1_Brocoli", "STORE_Z1_1")
-	fireList(STOWED, ada, "u9", "Z1_Brocoli", "STORE_Z1_2")
+	bring(ada, "STORE_Z1_1", payload)
+	check(progress(ada, 1) == 0 and progress(ada, 2) == 2, "objet porté pendant la capture, repris puis rangé : ne compte pas")
+	bring(ada, "STORE_Z1_1")
+	bring(ada, "STORE_Z1_2")
 	fireList(CAUGHT, ada, 1, false, true)
 	check(progress(ada, 1) == 2, "déjà finie : une capture ne la défait pas")
 end
@@ -161,16 +227,30 @@ do
 	check(progress(ada, 1) == 2, "Épique : « ou mieux »")
 	local truck = make("Model", { Name = "EventTruck" }, MAP)
 	addTag(truck, "EventTruck")
-	fireList(HITS, ada, "EventTruck_1", "Event", truck, 5)
 	fireList(HITS, ada, "Tower", "Event", make("Model", { Name = "Tower" }, MAP), 5)
 	fireList(HITS, ada, "STORE_Z1_1", "NPC", STORES.STORE_Z1_1, 5)
-	check(progress(ada, 3) == 1, "coup sur le camion : 1 ; tour et vitrine : non")
+	check(progress(ada, 3) == 0, "tour et vitrine : pas le camion")
+	fireList(HITS, ada, "EventTruck_1", "Event", truck, 5)
+	check(progress(ada, 3) == 1, "coup sur le camion : fini")
+	check(dataOf(ada).Quests.List[3].Goal == 1, "camion : un seul coup suffit")
 	setPlus(bob, { "Collect", "TreadmillLong" })
 	advance(5)
 	local before = progress(bob, 1)
 	DisplayService.AddOfflineEarnings(bob, 100); flush()
 	DisplayService.CashOut(bob); flush()
 	check(before == 0 and progress(bob, 1) == 0, "gains hors ligne et caisse vidée par le jeu : pas un ramassage")
+	-- Plaques : 5 ramassages d'affilée ne finissent pas la quête (une fois par minute au plus).
+	local function pads()
+		for _ = 1, 5 do
+			fireList(CASHOUT, bob, 10, "Pad")
+			advance(1.2)
+		end
+	end
+	pads()
+	check(progress(bob, 1) == 1, `5 plaques en 6 s : 1/5 ({progress(bob, 1)})`)
+	advance(60)
+	pads()
+	check(progress(bob, 1) == 2, "une minute après : 2/5")
 	TRAINING[bob] = true
 	advance(4.2)
 	TRAINING[bob] = nil
@@ -199,9 +279,8 @@ do
 	fireList(PVP_ENDED, ada, cal, "Z1_Brocoli", "Stolen", "Stowed")
 	check(progress(ada, 2) == 2, "vol à Cal : 2")
 
-	setPlus(ada, { "BreakBest", "TeamBreak" })
+	setPlus(ada, { "BreakBest", "TeamBreak" }, nil, 2)
 	setPlus(bob, { "TeamBreak" })
-	dataOf(ada).BestHeistZone = 2
 	local function hit(player, id) fireList(HITS, player, id, "NPC", STORES[id], 1) end
 	local function broken(player, id) fireList(BROKEN, { Kind = "NPC", Breaker = player, WindowId = id, Model = STORES[id] }) end
 	hit(ada, "STORE_Z1_1")
@@ -236,20 +315,20 @@ do
 	claimQuest(ada, 2)
 	check(dataOf(ada).Cash == cash + 15 * minimum and #notifies(ada, "All quests done!") == 0, "2 réclamées sur 3 : pas de bonus")
 	claimQuest(ada, 3)
-	check(dataOf(ada).Cash == cash + 25 * minimum, `3e réclamée : +10 min de revenus ({dataOf(ada).Cash - cash - 15 * minimum})`)
+	check(dataOf(ada).Cash == cash + 750 + BONUS, `3e réclamée : le bonus en plus ({dataOf(ada).Cash - cash - 750})`)
 	local list = notifies(ada, "All quests done!")
-	check(#list == 1 and list[1].args[1] == "All quests done! +$500 cash!" and list[1].args[2] == "Info", `message : « {list[1] and list[1].args[1]} »`)
+	check(#list == 1 and list[1].args[1] == BONUS_TEXT and list[1].args[2] == "Info", `message : « {list[1] and list[1].args[1]} »`)
 	check(dataOf(ada).Quests.Plus.Bonus > 0, "bonus noté dans le profil")
 	local sku = 0
 	for _, e in telemetryOf(ada, "QuestReward") do
-		sku += if e.sku == "Quest_Bonus" and e.amount == 500 then 1 else 0
+		sku += if e.sku == "Quest_Bonus" and e.amount == BONUS then 1 else 0
 	end
 	check(sku == 1, "télémétrie : Quest_Bonus une fois")
 	for slot = 1, 3 do
 		claimQuest(ada, slot)
 	end
 	advance(15)
-	check(dataOf(ada).Cash == cash + 25 * minimum, "clics en plus : rien")
+	check(dataOf(ada).Cash == cash + 750 + BONUS, "clics en plus : rien")
 	-- Le même jour tiré de nouveau (horloge en désaccord) : pas de 2e bonus.
 	dataOf(ada).Quests.Day = 0
 	QuestService.GetState(ada)
@@ -293,9 +372,9 @@ do
 	advance(5)
 	cash = dataOf(ada).Cash
 	advance(10)
-	check(dataOf(ada).Cash == cash + 10 * minimum and #notifies(ada, "All quests done!") == 1, "session suivante : donné une fois")
+	check(dataOf(ada).Cash == cash + BONUS and #notifies(ada, "All quests done!") == 1, "session suivante : donné une fois")
 	advance(30)
-	check(dataOf(ada).Cash == cash + 10 * minimum, "et une seule")
+	check(dataOf(ada).Cash == cash + BONUS, "et une seule")
 	-- Erreur après le versement : noté.
 	questTest("days 1")
 	setPlus(ada, { "HitPlayer", "Collect", "BestZone" })
@@ -314,15 +393,122 @@ do
 	cash = dataOf(ada).Cash
 	claimQuest(ada, 3)
 	grant.Give = give
-	check(dataOf(ada).Cash == cash + 20 * minimum and dataOf(ada).Quests.Plus.Bonus > 0, "erreur après le versement : noté, jamais redonné")
+	check(dataOf(ada).Cash == cash + 500 + BONUS and dataOf(ada).Quests.Plus.Bonus > 0, "erreur après le versement : noté, jamais redonné")
+end
+
+section("RESET puis RESTORE")
+do
+	-- AdminService remplace le contenu du profil au départ du joueur : copie d'abord, profil neuf, puis la copie rendue.
+	questTest("days 1")
+	setPlus(ada, { "HitPlayer", "Collect", "BestZone" })
+	finish(ada)
+	for slot = 1, 3 do
+		claimQuest(ada, slot)
+	end
+	local backup = copyOf(dataOf(ada))
+	check(backup.Quests.Plus.Bonus > 0, "bonus donné avant le RESET")
+	leave(ada)
+	SAVED.Player_9001 = nil -- le profil remplacé, pas celui de la fausse DataStore
+	ada = join("Ada", profile(0), 9001)
+	advance(15)
+	local quests = dataOf(ada).Quests
+	check(#quests.List == 3 and quests.Plus.Bonus == 0 and quests.List[1].Claimed == 0 and #notifies(ada, "All quests done!") == 0, "RESET : trois quêtes neuves, pas de bonus sans les finir")
+	leave(ada)
+	SAVED.Player_9001 = nil -- le profil remplacé, pas celui de la fausse DataStore
+	ada = join("Ada", copyOf(backup), 9001)
+	local cash = dataOf(ada).Cash
+	advance(15)
+	for slot = 1, 3 do
+		claimQuest(ada, slot)
+	end
+	check(cash == backup.Cash and dataOf(ada).Cash == cash and dataOf(ada).Quests.List[3].Claimed > 0 and #notifies(ada, "All quests done!") == 0, "RESTORE : quêtes et bonus toujours notés, rien de plus")
+end
+
+section("aller-retour autour de minuit, MoneyFixes2212 coupé")
+do
+	-- QuestsPlus allumé seul : J+1, J, J+1. Aucun bonus, à aucun passage ; allumés ensemble : un seul.
+	local function trip()
+		local day = dataOf(ada).Quests.Day
+		local given = #notifies(ada, "All quests done!")
+		for _, ahead in { true, false, true } do
+			local quests = dataOf(ada).Quests
+			-- Vu d'un serveur au jour `day`, la liste vient d'être finie au jour d'après (ahead), ou l'horloge le rattrape.
+			if ahead then
+				quests.Day = day + 1
+				if quests.Plus then
+					quests.Plus.Day = day + 1
+				end
+			end
+			advance(1.2)
+			finish(ada)
+			for slot = 1, 3 do
+				claimQuest(ada, slot)
+			end
+		end
+		return #notifies(ada, "All quests done!") - given
+	end
+	questTest("days 1")
+	FORCE.MoneyFixes2212 = false
+	dataOf(ada).Quests.Day = 0
+	advance(1.2)
+	local plus = false
+	for _, entry in dataOf(ada).Quests.List do
+		plus = plus or entry.Plus ~= nil
+	end
+	check(not plus, "MoneyFixes2212 coupé : tirage d'avant")
+	check(trip() == 0, "MoneyFixes2212 coupé : aucun bonus")
+	FORCE.MoneyFixes2212 = nil
+	questTest("days 3")
+	check(trip() == 1, "les deux allumés : un seul bonus")
+end
+
+section("quête devenue impossible")
+do
+	setPlus(ada, { "Heist", "HitPlayer", "EarnCash" }, { 3, 2, 1000 })
+	local function away(value)
+		for _, other in Players:GetPlayers() do
+			PROTECTED[other] = value
+		end
+	end
+	advance(200)
+	check(dataOf(ada).Quests.List[2].Plus == "HitPlayer", "des joueurs présents : la quête reste")
+	away(true)
+	dataOf(ada).Quests.List[2].Progress = 1
+	advance(200)
+	check(dataOf(ada).Quests.List[2].Plus == "HitPlayer", "commencée : jamais remplacée")
+	dataOf(ada).Quests.List[2].Progress = 0
+	advance(200)
+	local list = dataOf(ada).Quests.List
+	local new = QuestService.GetState(ada).List[2].Id
+	check(#list == 3 and GENRE[new] ~= "joueur" and GENRE[new] ~= "vol" and GENRE[new] ~= "argent", `encore à 0, serveur vide : remplacée à sa place par un autre genre ({new})`)
+	check(list[1].Id == "Heist" and list[3].Id == "EarnCash" and list[2].Id ~= "Heist" and list[2].Id ~= "EarnCash" and ada:GetAttribute("Quest2") == new, "les deux autres intactes, écran à jour")
+	-- Au plus une fois par SwapSeconds.
+	setPlus(ada, { "Heist", "HitPlayer", "EarnCash" }, { 3, 2, 1000 })
+	local changed = 0
+	for _ = 1, 170 do
+		advance(1)
+		if dataOf(ada).Quests.List[2].Plus ~= "HitPlayer" then
+			changed += 1
+			dataOf(ada).Quests.List[2] = { Id = "OpenBoxes", Plus = "HitPlayer", Progress = 0, Goal = 2, Claimed = 0 }
+		end
+	end
+	check(changed <= 1, `au plus un remplacement en 170 s ({changed})`)
+	-- Tirage d'avant : gardé tel quel.
+	dataOf(ada).Quests.List = { { Id = "StealPlayer", Progress = 0, Goal = 1, Claimed = 0 } }
+	dataOf(ada).Quests.Plus = nil
+	advance(200)
+	check(dataOf(ada).Quests.List[1].Id == "StealPlayer", "quête d'un ancien tirage : jamais remplacée")
+	away(nil)
 end
 
 section("minuit UTC")
 do
+	questTest("days 3") -- l'aller-retour l'a laissée au jour d'après
 	setPlus(ada, { "HitPlayer", "CleanHeist", "HitTruck" })
 	fireList(BAT, ada, bob, "Free")
 	finish(ada)
 	claimQuest(ada, 1)
+	local given = #notifies(ada, "All quests done!")
 	local day = dataOf(ada).Quests.Day
 	local left = 86400 - (math.floor(now()) % 86400)
 	check(now() < 86400 and left > 5, "aucun minuit avant celui-ci")
@@ -332,7 +518,7 @@ do
 	local quests = dataOf(ada).Quests
 	check(quests.Day == day + 1 and #quests.List == 3 and progress(ada, 1) == 0, "après : 3 nouvelles quêtes à 0")
 	check(quests.Plus.Day == day + 1 and quests.Plus.Bonus == 0 and next(quests.Plus.Seen) == nil, "suivi du jour remis à zéro")
-	check(#notifies(ada, "All quests done!") == 1, "quêtes finies mais pas réclamées : pas de bonus")
+	check(#notifies(ada, "All quests done!") == given, "quêtes finies mais pas réclamées : pas de bonus")
 	-- MoneyFixes2212 : profil déjà au jour suivant (serveur en avance).
 	FORCE.MoneyFixes2212 = true
 	setPlus(ada, { "HitPlayer", "CleanHeist", "HitTruck" })
