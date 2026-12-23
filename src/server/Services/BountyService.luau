@@ -1,6 +1,7 @@
 --!strict
 -- BountyService (idée 3 du 22/12 ; Features.ThiefBounty / ThiefBountyDev, éteints tous les deux ; valeurs : Config/Bounty) :
--- à Bounty.MinThefts vols réels d'affilée, le nom et la prime du voleur sont annoncés à tout le serveur. Celui qui le frappe
+-- à Bounty.MinThefts vols réels d'affilée, le nom et la prime du voleur sont annoncés à tout le serveur (dès qu'un joueur présent
+-- peut encore la toucher ; personne : pas d'annonce, nouvel essai au vol suivant). Celui qui le frappe
 -- pendant qu'il porte un objet touche la prime ; chaque vol réussi de plus la fait monter. Serveur seulement, aucun remote neuf.
 --
 --   Série : celle de StealStreakService, lue par son attribut du Player (interrupteur StealStreak coupé : aucune prime). Elle
@@ -9,9 +10,11 @@
 --   Payée : coup de batte ou d'équipement (BatService.OnHit) de Bounty.HitUsages, objet en main, ni l'un ni l'autre en zone safe,
 --        voleur sans protection de débutant (NightCycleService.IsShielded, PvPService.IsBeginnerProtected ; protégé, sa prime ne
 --        s'ouvre pas non plus). La prime est retirée avant tout versement : jamais deux fois.
---   Montant : Bounty.*Seconds de revenu du chasseur, versé par Prize/Grant (bonus temporaires exclus).
+--   Montant : Bounty.*Seconds de revenu du chasseur, versé par Prize/Grant ; bonus temporaires (boosts, événements) toujours exclus,
+--        même Features.RewardIncomeNoTemp coupé (minutesFor).
 --   Une prime par couple de joueurs et par jour UTC, dans un sens ou dans l'autre, au plus MaxPairsPerDay par joueur : champ
---        facultatif BountyDay des deux profils, écrit au versement seulement. Il suit le joueur d'un serveur à l'autre.
+--        facultatif BountyDay des deux profils, écrit au versement seulement. Il suit le joueur d'un serveur à l'autre, même
+--        vers un serveur dont l'horloge est encore la veille (minuit UTC). Versement refusé, rien reçu : notes retirées.
 -- Coupé : aucun écouteur, rien d'écrit.
 --
 -- API (serveur) :
@@ -30,6 +33,7 @@ local Net = require(Shared.Net.Net)
 
 local BatService = require(script.Parent.BatService)
 local DataService = require(script.Parent.DataService)
+local MonetizationService = require(script.Parent.MonetizationService)
 local NightCycleService = require(script.Parent.NightCycleService)
 local PvPService = require(script.Parent.PvPService)
 local StealStreakService = require(script.Parent.StealStreakService)
@@ -67,7 +71,8 @@ local function seriesOf(player: Player): Series
 	return fresh
 end
 
--- Primes du jour de ce joueur ; table neuve (pas encore dans le profil) un autre jour, ou si le champ manque ou est abîmé.
+-- Primes du jour de ce joueur ; table neuve (pas encore dans le profil) un autre jour, ou si le champ manque ou est abîmé. Notée
+-- au jour suivant par un serveur en avance autour de minuit UTC : gardée telle quelle (comme sameDay de QuestService).
 local function memoryOf(player: Player): Memory?
 	local data = DataService.Get(player)
 	if data == nil then
@@ -75,7 +80,7 @@ local function memoryOf(player: Player): Memory?
 	end
 	local day = os.time() // DAY
 	local saved: any = data.BountyDay
-	if type(saved) == "table" and saved.Day == day and type(saved.Pairs) == "table" then
+	if type(saved) == "table" and (saved.Day == day or saved.Day == day + 1) and type(saved.Pairs) == "table" then
 		return saved
 	end
 	return { Day = day, Pairs = {} }
@@ -111,6 +116,26 @@ local function outside(player: Player): boolean
 	return root ~= nil and root:IsA("BasePart") and not BatService._Gear.InSafeZone(root.Position)
 end
 
+-- Un joueur présent peut-il encore toucher une prime sur ce voleur ?
+local function hasHunter(thief: Player): boolean
+	for _, player in Players:GetPlayers() do
+		if player ~= thief and openPair(player, thief) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- Minutes de revenu à donner à Prize/Grant pour `seconds` s sans aucun bonus temporaire : Grant les retire déjà si
+-- Features.RewardIncomeNoTemp est allumé (rapport 1), sinon ils sont retirés ici.
+local function minutesFor(hunter: Player, seconds: number): number
+	local ok, temporary = pcall(MonetizationService.GetTemporaryIncomeMultiplier, hunter)
+	if not ok or type(temporary) ~= "number" or not (temporary > 0 and temporary < math.huge) then
+		return seconds / 60
+	end
+	return seconds / 60 * MonetizationService.GetRewardTemporary(hunter) / temporary
+end
+
 local function announce(thief: Player, count: number, seconds: number)
 	local message = fill(Config.AnnounceText, { thief = thief.DisplayName, count = tostring(count) })
 	local everyone = Players:GetPlayers()
@@ -119,7 +144,7 @@ local function announce(thief: Player, count: number, seconds: number)
 		if player == thief then
 			detail = Config.ThiefDetail
 		elseif openPair(player, thief) ~= nil then
-			detail = fill(Config.HunterDetail, { cash = Format.money(Grant.CashAmount(player, seconds / 60)) })
+			detail = fill(Config.HunterDetail, { cash = Format.money(Grant.CashAmount(player, minutesFor(player, seconds))) })
 		end
 		local others = table.clone(everyone)
 		table.remove(others, index)
@@ -142,10 +167,13 @@ local function onStreak(player: Player)
 	local seconds = math.min(Config.BaseSeconds + Config.StepSeconds * (count - Config.MinThefts), Config.MaxSeconds)
 	local before = current.Seconds
 	current.Seconds = seconds
-	if before == nil or count >= current.Announced + Config.AnnounceEvery then
+	if not hasHunter(player) then
+		return -- personne ne peut la toucher : rien d'annoncé
+	end
+	if current.Announced == 0 or count >= current.Announced + Config.AnnounceEvery then
 		current.Announced = count
 		announce(player, count, seconds)
-	elseif seconds > before then
+	elseif before ~= nil and seconds > before then
 		Net.Server.Notify:Fire(player, Config.RaisedMessage, "Alert")
 	end
 end
@@ -166,12 +194,20 @@ local function onHit(hunter: Player, thief: Player, usage: string)
 		return
 	end
 	-- Notée dans les deux profils avant l'argent.
-	mine.Pairs[tostring(thief.UserId)] = true
-	theirs.Pairs[tostring(hunter.UserId)] = true;
-	(DataService.Get(hunter) :: any).BountyDay = mine;
+	local hunterKey, thiefKey = tostring(hunter.UserId), tostring(thief.UserId)
+	mine.Pairs[thiefKey] = true
+	theirs.Pairs[hunterKey] = true
+	local data = DataService.Get(hunter) :: any
+	data.BountyDay = mine;
 	(DataService.Get(thief) :: any).BountyDay = theirs
-	local ok, _, amount = Grant.Give(hunter, { Kind = "Cash", Minutes = seconds / 60 } :: any)
+	local cash = data.Cash
+	local ok, _, amount, reason = Grant.Give(hunter, { Kind = "Cash", Minutes = minutesFor(hunter, seconds) } :: any)
 	if not ok then
+		if data.Cash == cash then -- rien reçu : le couple garde sa prime du jour ; sinon (erreur après l'argent), notes gardées
+			mine.Pairs[thiefKey] = nil
+			theirs.Pairs[hunterKey] = nil
+		end
+		warn(`[BountyService] prime de {hunter.Name} sur {thief.Name} refusée ({reason})`)
 		return
 	end
 	TelemetryService.LogEconomy(hunter, "HeistBonus", amount, "Bounty")

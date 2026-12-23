@@ -1,10 +1,10 @@
 # Prime sur le voleur en série (idée 3 du 22/12)
 
-**Statut : codé, vérifié auto, éteint partout (`ThiefBounty = false`, `ThiefBountyDev = false`).** Cantin n'a pas encore choisi cette idée. Base 20759540. Aucun Play, rien écrit dans Studio, rien poussé.
+**Statut : codé, vérifié auto, éteint partout (`ThiefBounty = false`, `ThiefBountyDev = false`).** Cantin n'a pas encore choisi cette idée. Base 20759540, puis `integration-2212` (b65b9b72) fusionnée le 23/12. Aucun Play, rien écrit dans Studio, rien poussé.
 
 ## Ce que le joueur verrait, une fois allumé
 
-1. Un joueur réussit 5 vols d'affilée : tout le serveur lit « BOUNTY on Bob: 5 steals in a row! » dans l'annonce existante. La petite ligne dépend du lecteur :
+1. Un joueur réussit 5 vols d'affilée : tout le serveur lit, dès qu'un joueur présent peut encore toucher la prime, « BOUNTY on Bob: 5 steals in a row! » dans l'annonce existante. La petite ligne dépend du lecteur :
    - un chasseur : « Hit them outside the safe zone while they carry an item: $12K! », avec **sa** prime à lui ;
    - qui n'y a plus droit aujourd'hui : « No bounty left for you on this thief today. » ;
    - le voleur : « That's you! Every steal raises it. Don't get hit! »
@@ -19,10 +19,10 @@
 | Montant | 120 s du revenu du chasseur, + 30 s par vol, 300 s au plus (11e vol) |
 | Plancher (chasseur sans revenu) | 50 $ par minute, celui des récompenses : 100 $ |
 | Limite par couple de joueurs | 1 par jour UTC, dans les deux sens |
-| Limite par joueur | 10 par jour, touchées ou subies |
+| Limite par joueur (`MaxPairsPerDay`) | 10 par jour, touchées ou subies ; **à choisir : 10 ou 3** (conseil 3) |
 
 - **Vol réel** : la série de `StealStreakService`, moins les vols répétés chez une même victime. Deux complices qui se volent à tour de rôle ne la font pas monter.
-- Les bonus temporaires du chasseur (boost ×2 argent, événement) ne gonflent pas la prime ; les bonus permanents comptent.
+- Les bonus temporaires du chasseur (boost ×2 argent, événement) ne gonflent jamais la prime, même `RewardIncomeNoTemp` coupé ; les bonus permanents comptent.
 - Un voleur encore protégé comme débutant (bouclier de 10 min ou protection contre le vol de 15 min) n'a pas de prime.
 
 ## Gain maximal des complices (vrai Config, mesuré par le banc)
@@ -33,7 +33,15 @@ Hypothèse la plus favorable pour eux : une série de 11 vols finie chaque minut
 | --- | --- | --- |
 | Deux complices, une heure | 1 | 300 s, soit **8,3 %** ; rien de plus le reste du jour |
 | Six joueurs qui se relaient | 15 en tout | 5 × 300 s, soit 41,7 %, une fois par jour |
-| Plafond d'un jour, sur plusieurs serveurs (calculé) | 10 | 10 × 300 s, soit 50 min de revenu |
+
+**Montage entre comptes, gain maximal par jour d'un même joueur** (calculé : il faut autant de comptes complices différents, chacun avec une série de 11 vols) :
+
+| `MaxPairsPerDay` | Gain maximal par jour | En part d'une heure de revenu |
+| --- | --- | --- |
+| 10 (valeur actuelle) | 10 × 300 s = 50 min de revenu | 83,3 % |
+| 3 (conseil de la relecture) | 3 × 300 s = 15 min de revenu | 25 % |
+
+La limite compte aussi les primes subies : à 3, un voleur redouté ne rapporte plus rien après 3 chasseurs.
 
 À minuit UTC le compteur repart : deux complices peuvent toucher 2 primes dans la même heure (16,7 %, calculé).
 
@@ -46,14 +54,28 @@ Hypothèse la plus favorable pour eux : une série de 11 vols finie chaque minut
 
 ## Preuves
 
-- **Banc neuf `prime`** : 132 vérifications, 0 échec (validé sur l'arbre `src` du commit, 66e94790).
-  - Partie « vol » : vrais coups de batte et vrais vols entre joueurs, avec les vrais `BatService`, `PvPService`, `CarryService`, `StealStreakService`.
-  - Partie « profil » : vrais `DataService`, `UnboxService`, `MonetizationService`, `Prize/Grant` et vrai Config. Montants, jour suivant, changement de serveur, départ, complices.
-  - Passes : allumé, coupé, valeurs du fichier (éteint).
-- **21 mutants**, au moins un par règle, tous rouges : 20 dans le lancement complet ; le 21e (interrupteur ignoré), ajouté ensuite, joué seul.
-- **Typecheck A/B** : 28 / 1 des deux côtés, aucune différence, « require inconnus : 0 ».
-- **Bancs voisins (13)** : 11 verts (`streakdef`, `streakdefmut`, `pvp2112`, `a503`, `a159`, `wanted2212`, `coups2212`, `batrewind`, `equipements`, `publicationpaires`, `a442`). `a29` (2 échecs) et `prodmode` (8 échecs) sont rouges **avec les mêmes échecs sur la base 20759540**, rejouée exprès ; seul le nombre de services change (99 → 100). `prodmode` : `TopItemsService` ne se charge pas dans son faux Roblox (`UserService` absent), et la Speed de la zone 4 n'est pas celle qu'il attend.
+- **Banc neuf `prime`** : 216 vérifications, 0 échec (validé sur l'arbre `src` du commit, 49997fbf).
+  - Partie « vol » : vrais coups de batte, vraie gifle de `GearService` (une seule prime) et vrais vols entre joueurs, avec les vrais `BatService`, `PvPService`, `CarryService`, `StealStreakService`.
+  - Partie « profil » : vrais `DataService`, `UnboxService`, `MonetizationService`, `Prize/Grant` et vrai Config. Montants, jour N+1 puis N, versement refusé, RESET puis RESTORE, changement de serveur, départ, complices.
+  - RESET et RESTORE y sont rejoués comme `AdminService` les fait (contenu du profil remplacé au départ), sans passer par la commande d'admin elle-même.
+  - Passes : allumé, coupé, valeurs du fichier (éteint), et allumé avec `RewardIncomeNoTemp` coupé.
+- **26 mutants, tous rouges**, dont un ou plus pour chaque correction de la relecture.
+- **Avec les quêtes élargies** (branche a536ba72 fusionnée dans un clone jetable, reprise de 2fb80b67) : 216 vérifications, 0 échec, `QuestsPlus` éteint puis allumé. Passes « profil » allumée et coupée rejouées sur la version finale du banc : 65, 0 échec.
+- **Typecheck A/B** contre `integration-2212` : 28 / 1 des deux côtés, aucune différence, « require inconnus : 0 ».
+- **Bancs voisins après la fusion** : 8 sur 8 verts (`streakdef`, `pvp2112`, `a503`, `wanted2212`, `coups2212`, `equipements`, `publicationpaires`, `a442`). Avant la fusion, `a29` et `prodmode` étaient rouges avec les mêmes échecs que la base 20759540 ; pas rejoués depuis.
 - **Non vérifié** : le rendu de l'annonce à l'écran et le ressenti (aucun Play).
+
+## Relecture du 23/12
+
+Les quatre défauts signalés étaient réels ; corrigés.
+
+1. **Horloge en retard autour de minuit UTC** : un couple payé sur un serveur déjà au lendemain ne l'est plus une 2e fois sur un serveur encore à la veille. La note garde son jour.
+2. **Annonce sans preneur** : plus d'annonce, ni de message de hausse, quand personne sur le serveur ne peut toucher la prime. Nouvel essai au vol suivant.
+3. **Versement refusé** : les deux notes sont retirées et un avertissement part dans les logs. Précision ajoutée : si une erreur survient **après** l'argent, les notes restent, sinon le couple serait payé deux fois.
+4. **Boost** : retiré par le service lui-même, sans dépendre de `RewardIncomeNoTemp`.
+5. **Montage entre comptes** : règle inchangée, valeur à choisir ci-dessus.
+
+RESET puis RESTORE d'un profil : la note du jour revient avec la copie, et celle de l'autre joueur refuse entre les deux. Si un admin remet à zéro **les deux** profils du couple le même jour, la prime redevient possible.
 
 ## À savoir
 
@@ -66,5 +88,5 @@ Hypothèse la plus favorable pour eux : une série de 11 vols finie chaque minut
 
 ```
 	"prime:$REPO/tools/ironix/bancs/prime-banc/run.sh:$REPO" # 23/12 (idée 3 du 22/12, Features.ThiefBounty, éteinte) : prime sur le voleur en série
-	"primemut:$REPO/tools/ironix/bancs/prime-banc/mutants.sh:$REPO" # 23/12 : 21 mutants du banc prime
+	"primemut:$REPO/tools/ironix/bancs/prime-banc/mutants.sh:$REPO" # 23/12 : 26 mutants du banc prime
 ```

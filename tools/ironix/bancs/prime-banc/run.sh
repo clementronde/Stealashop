@@ -4,8 +4,9 @@
 #   vol     vrais coups de batte et vrais vols entre joueurs (faux Roblox d'a32, comme pvp2112)
 #   profil  vrais DataService, UnboxService, MonetizationService, Prize/Grant, vrai Config (faux Roblox d'a53, montage du banc
 #           streakdef) : montants, jour, changement de serveur, bornes, mesure du gain de deux complices
-# Passes : on, off (interrupteurs coupés), depot (valeurs du fichier : éteint, comme off).
-#   bash run.sh [racine du dépôt]   PARTS="vol profil" ; PASSES="on off depot" ; VERBOSE=1 ; PRIME_MUTANT=<nom> (mutants.sh)
+# Passes : on, off (interrupteurs coupés), depot (valeurs du fichier : éteint, comme off), sanstemp (partie « profil » : allumé,
+# Features.RewardIncomeNoTemp coupé).
+#   bash run.sh [racine du dépôt]   PARTS="vol profil" ; PASSES="on off depot sanstemp" ; VERBOSE=1 ; PRIME_MUTANT=<nom> (mutants.sh)
 if [ -z "${SORTIE_LOT1_COUPE:-}" ] && [ "${PARTS:-}" = "vol" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -80,6 +81,9 @@ prepare() { # prepare <copie> <passe>
 		V=true; [ "$2" = "off" ] && V=false
 		for name in ThiefBounty ThiefBountyDev; do subst "$F" 1 "^\\t$name = (?:true|false)," "	$name = $V," || return 1; done
 	fi
+	if [ "$2" = "sanstemp" ]; then
+		for name in RewardIncomeNoTemp RewardIncomeNoTempDev; do subst "$F" 1 "^\\t$name = (?:true|false)," "	$name = false," || return 1; done
+	fi
 	case "${PRIME_MUTANT:-}" in
 		"") ;;
 		seuil) subst "$C" 1 'MinThefts = 5' 'MinThefts = 4' ;;                                  # prime dès 4 vols
@@ -95,21 +99,27 @@ prepare() { # prepare <copie> <passe>
 		deuxfois) subst "$S" 1 '^\tseries\[thief\] = nil[^\n]*' '' ;;                           # prime laissée après un coup
 		couple) subst "$S" 1 'mine\.Pairs\[tostring\(thief\.UserId\)\] or ' '' ;;               # note du chasseur pas lue
 		sens) subst "$S" 1 ' or theirs\.Pairs\[tostring\(hunter\.UserId\)\] then' ' then' ;;    # note du voleur pas lue
-		notechasseur) subst "$S" 1 '^\t\(DataService\.Get\(hunter\) :: any\)\.BountyDay = mine;' '' ;; # pas écrite chez le chasseur
+		notechasseur) subst "$S" 1 '^\tdata\.BountyDay = mine;' '' ;; # pas écrite chez le chasseur
 		notevoleur) subst "$S" 1 '^\t\(DataService\.Get\(thief\) :: any\)\.BountyDay = theirs' '' ;;   # pas écrite chez le voleur
-		jour) subst "$S" 1 ' and saved\.Day == day' '' ;;                                       # la note d'hier bloque encore
+		jour) subst "$S" 1 ' and \(saved\.Day == day or saved\.Day == day \+ 1\)' '' ;;                                       # la note d'hier bloque encore
 		plafond) subst "$S" 1 ' or full\(mine\) or full\(theirs\)' '' ;;                        # plus de borne par jour
 		abime) subst "$S" 1 ' and type\(saved\.Pairs\) == "table"' '' ;;                        # champ abîmé pas réparé
 		ordre) subst "$S" 1 'Priority = 244' 'Priority = 246' ;;                                # écoute après la série
 		coupe) subst "$S" 1 'if not LiveFeatures\.On\("ThiefBounty"\) then' 'if false then' ;;      # interrupteur ignoré (passe « off »)
+		avance) subst "$S" 1 ' or saved\.Day == day \+ 1' '' ;;                                 # note d'un serveur en avance oubliée
+		preneur) subst "$S" 1 'if not hasHunter\(player\) then' 'if false then' ;;              # annonce que personne ne peut toucher
+		refus) subst "$S" 1 'if data\.Cash == cash then' 'if false then' ;;                    # versement refusé : notes laissées
+		refuspaye) subst "$S" 1 'if data\.Cash == cash then' 'if true then' ;;                 # erreur après l'argent : notes retirées
+		temporaire) subst "$S" 1 ' \* MonetizationService\.GetRewardTemporary\(hunter\) / temporary' '' ;; # boost compté (passe « sanstemp »)
 		annonce) subst "$S" 1 'elseif openPair\(player, thief\) ~= nil then' 'else' ;;          # montant promis à qui ne l'aura pas
 		*) echo "  mutant inconnu : $PRIME_MUTANT"; return 1 ;;
 	esac
 }
-FILES32="shared $(if [ -d "$SRC/client/Controllers/UI" ]; then echo client/Controllers/UI; fi) server/Services/TheftAlertService.luau server/Services/PvPService.luau server/Services/PvP/ShopAttack.luau server/Services/PvP/RobRules.luau server/Services/BatService.luau server/Services/StatsService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/WindowService.luau server/Services/CarryService.luau server/Services/ToolService.luau server/Services/StealStreakService.luau server/Services/BountyService.luau server/Services/Prize/Grant.luau client/Controllers/TheftAlertController.luau client/Controllers/BatController.luau client/Controllers/ShelfBoxController.luau"
+FILES32="shared $(if [ -d "$SRC/client/Controllers/UI" ]; then echo client/Controllers/UI; fi) server/Services/TheftAlertService.luau server/Services/PvPService.luau server/Services/PvP/ShopAttack.luau server/Services/PvP/RobRules.luau server/Services/BatService.luau server/Services/StatsService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/WindowService.luau server/Services/CarryService.luau server/Services/ToolService.luau server/Services/StealStreakService.luau server/Services/BountyService.luau server/Services/GearService.luau server/Services/InvisibleService.luau server/Services/Prize/Grant.luau client/Controllers/TheftAlertController.luau client/Controllers/BatController.luau client/Controllers/ShelfBoxController.luau"
 # Liste du banc streakdef, plus BountyService.
 FILES53="$(sed -n 's/^FILES="\(.*\)"$/\1/p' "$ME/../streakdef-banc/run.sh" | tr -d '\r') server/Services/BountyService.luau"
-for PASS in ${PASSES:-on off depot}; do
+for PASS in ${PASSES:-on off depot sanstemp}; do
+	if [ "$PARTS" = "vol" ] && [ "$PASS" = "sanstemp" ]; then continue; fi
 	COPY="$TMP/src-$PASS"
 	if ! prepare "$COPY" "$PASS"; then failed=$((failed + 1)); continue; fi
 	OUT="$TMP/prime.$PARTS.$PASS.luau"

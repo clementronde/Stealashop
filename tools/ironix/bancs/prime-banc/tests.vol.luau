@@ -11,7 +11,7 @@ local function setFeature(name, value)
 	assert(n == 1, `Features.{name} introuvable ({n})`)
 	SOURCES[key] = text
 end
-for _, name in { "StealStreak", "BeginnerRobShield", "ShopLock", "BatFreePvP", "ThiefHitByAnyone", "TutorialSafe", "ShopAttackerMark" } do
+for _, name in { "StealStreak", "BeginnerRobShield", "ShopLock", "BatFreePvP", "ThiefHitByAnyone", "TutorialSafe", "ShopAttackerMark", "Gear" } do
 	setFeature(name, true)
 end
 
@@ -20,8 +20,9 @@ SOURCES["stub/TelemetryService"] = "local T = {} function T.LogEconomy(p, kind, 
 SOURCES["stub/TutorialService"] = "return { IsActive = function() return false end }"
 SOURCES["stub/TrainingService"] = "return { IsTraining = function() return false end }"
 SOURCES["stub/UnboxService"] = "return { OnItemStowed = function(fn) table.insert(STOWED, fn) return function() end end }"
-SOURCES["stub/GuardService"] = "return { OnCatch = function(fn) table.insert(CATCH, fn) return function() end end }"
-SOURCES["stub/MonetizationService"] = "return { Priority = 150, GetRewardTemporary = function() return 1 end }"
+SOURCES["stub/GlassThrowService"] = "return { IsThrown = function() return false end }"
+SOURCES["stub/GuardService"] = "return { IsStunned = function() return false end, OnCatch = function(fn) table.insert(CATCH, fn) return function() end end }"
+SOURCES["stub/MonetizationService"] = "return { Priority = 150, GetRewardTemporary = function() return 1 end, GetTemporaryIncomeMultiplier = function() return 1 end }"
 SOURCES["stub/PotionService"] = "return {}"
 SOURCES["stub/NightCycleService"] = [==[
 local N = { Priority = 115 }
@@ -29,7 +30,7 @@ function N.IsShielded(player) return SHIELDED[player] == true end
 function N.GetShieldPlayed(player) return PLAYED[player] or 3600 end
 return N
 ]==]
-for _, name in { "TelemetryService", "TutorialService", "TrainingService", "UnboxService", "GuardService", "MonetizationService", "PotionService" } do
+for _, name in { "TelemetryService", "TutorialService", "TrainingService", "UnboxService", "GuardService", "MonetizationService", "PotionService", "GlassThrowService" } do
 	moduleScript(SERVICES, name, `stub/{name}`)
 end
 moduleScript(folder(SERVICES, "PvP"), "ShopAttack", "server/Services/PvP/ShopAttack.luau")
@@ -37,6 +38,8 @@ moduleScript(SERVICES:FindFirstChild("PvP"), "RobRules", "server/Services/PvP/Ro
 moduleScript(folder(SERVICES, "Prize"), "Grant", "server/Services/Prize/Grant.luau")
 moduleScript(SERVICES, "StealStreakService", "server/Services/StealStreakService.luau")
 moduleScript(SERVICES, "BountyService", "server/Services/BountyService.luau")
+moduleScript(SERVICES, "InvisibleService", "server/Services/InvisibleService.luau")
+moduleScript(SERVICES, "GearService", "server/Services/GearService.luau")
 startServer()
 local Bounty = serverModule("BountyService")
 
@@ -189,9 +192,24 @@ swing(ada, bob)
 local adaPaid = cash(ada) - 1000
 check(adaPaid >= 100 and STORE[ada.UserId].BountyDay.Pairs[tostring(bob.UserId)] == true, `autre chasseur : Ada touche ({adaPaid})`)
 
-section("5. mains vides et zone safe")
-newDay()
+section("4 bis. annonce sans preneur")
 rest()
+local heard = announces(dan, "") + announces(ada, "") + announces(bob, "")
+npc(bob, 6)
+check(Bounty.Get(bob) == 150, "Dan et Ada ont déjà eu leur prime du jour sur Bob : série de 6")
+check(announces(dan, "") + announces(ada, "") + announces(bob, "") == heard, "personne ne peut la toucher : aucune annonce")
+check(#notifies(bob, "The bounty on you went up!") == 4, `ni message de hausse, toujours 4 ({#notifies(bob, "The bounty on you went up!")})`)
+newDay()
+npc(bob, 1)
+check(announces(dan, "BOUNTY on Bob: 7 steals in a row!") == 1, "un chasseur redevient possible : annoncée au vol suivant")
+
+section("5. mains vides et zone safe")
+rest()
+kill(bob)
+spawnCharacter(bob, Vector3.new(0, 3, 0))
+giveBat(bob)
+advance(1)
+check(streak(bob) == 0, "nouvelle série")
 npc(bob, 5)
 moveTo(bob, STREET)
 swing(dan, bob)
@@ -257,6 +275,35 @@ fireAs(dan, "SwingBat")
 fireAs(ada, "SwingBat")
 flush()
 check(cash(dan) == 1325 and cash(ada) + cash(dan) - before == 100, `une seule prime de 100 $ ({cash(ada) + cash(dan) - before}, {cash(dan)}, {streak(bob)}, porte {CarryService.IsCarrying(bob)})`)
+
+section("7 bis. gifle (équipement, vrai GearService)")
+newDay()
+rest()
+npc(bob, 5)
+check(carry(bob), "Bob porte")
+moveTo(bob, STREET)
+STORE[dan.UserId].Gear = { "Slap" }
+for _, tool in dan.Character:GetChildren() do
+	if tool:IsA("Tool") then
+		tool.Parent = dan:FindFirstChild("Backpack")
+	end
+end
+local slap = make("Tool", { Name = "TOOL_Slap" })
+slap:SetAttribute("GearId", "Slap")
+slap.Parent = dan.Character
+moveTo(dan, STREET + Vector3.new(-3, 0, 0), Vector3.new(1, 0, 0))
+advance(0.1)
+local danBefore = cash(dan)
+fireAs(dan, "UseGear", "Slap")
+flush()
+check(not CarryService.IsCarrying(bob) and streak(bob) == 0, "la gifle fait tomber l'objet et la série")
+check(cash(dan) - danBefore == 100, `une prime de 100 $ ({cash(dan) - danBefore})`)
+fireAs(dan, "UseGear", "Slap")
+slap:Destroy()
+swing(dan, bob)
+advance(9)
+swing(dan, bob)
+check(cash(dan) - danBefore == 100, "une seule, même en refrappant")
 
 section("8. la prime tombe avec la série")
 rest()

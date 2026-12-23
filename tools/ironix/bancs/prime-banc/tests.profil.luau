@@ -3,7 +3,7 @@
 -- MonetizationService, DisplayService, Prize/Grant et Config sur le faux Roblox d'a53 (montage du banc streakdef). Coups, vigiles,
 -- vols entre joueurs et zone safe : tirés par le banc (la partie « vol » joue les vrais). Attentes en littéraux.
 local PASS = PRIME_PASS
-local ON = PASS == "on"
+local ON = PASS == "on" or PASS == "sanstemp" -- sanstemp : allumé, Features.RewardIncomeNoTemp coupé
 SOURCES["stub/BatService"] = [==[
 local S = { _Gear = { InSafeZone = function(position) return position.X < 300 end } }
 function S.OnHit(fn) table.insert(BAT_HIT, fn) return function() end end
@@ -132,6 +132,94 @@ for vols, seconds in { [5] = 120, [6] = 150, [7] = 180, [10] = 270, [11] = 300, 
 	check(pairsOf(ann) == 1 and pairsOf(bob) == 1, "la mémoire d'hier est remplacée")
 end
 
+section("3 bis horloge en retard autour de minuit UTC")
+-- Prime touchée sur un serveur déjà au jour N+1 ; le joueur passe sur un serveur encore au jour N.
+local function today() return math.floor(now()) // 86400 end
+local function setDay(day)
+	for _, p in { ann, bob } do
+		local memory = DS.Get(p).BountyDay
+		if memory then
+			memory.Day = day
+		end
+	end
+end
+newDay()
+stow(bob, 5)
+check(gain(ann, bob) == 120 * INCOME, "serveur au jour N+1 : payée")
+setDay(today() + 1)
+stow(bob, 5)
+check(gain(ann, bob) == 0, "serveur au jour N, même couple : rien")
+check(pairsOf(ann) == 1 and DS.Get(ann).BountyDay.Day == today() + 1, "la note garde son jour")
+newDay()
+stow(bob, 5)
+check(gain(ann, bob) == 0, "ce serveur passe au jour N+1 : toujours rien")
+newDay()
+stow(bob, 5)
+check(gain(ann, bob) == 120 * INCOME, "jour N+2 : payée")
+setDay(today() + 2)
+stow(bob, 5)
+check(gain(ann, bob) == 120 * INCOME, "note plus loin que demain : abîmée, remplacée")
+
+section("3 ter versement refusé")
+newDay()
+local realAdd = DS.AddCash
+local before3 = #notifies(ann, "BOUNTY! You stopped Bob")
+DS.AddCash = function() return nil end
+stow(bob, 5)
+check(gain(ann, bob) == 0 and pairsOf(ann) == 0 and pairsOf(bob) == 0, "refusé : rien reçu, les deux notes retirées")
+check(logHas("[BountyService] prime de Ann sur Bob refusée", "WARN"), "refus dit dans la sortie")
+check(#notifies(ann, "BOUNTY! You stopped Bob") == before3, "aucun message de prime")
+DS.AddCash = function(...)
+	realAdd(...)
+	error("écouteur cassé")
+end
+stow(bob, 5)
+check(gain(ann, bob) == 120 * INCOME, "erreur après l'argent : reçu quand même")
+DS.AddCash = realAdd
+stow(bob, 5)
+check(gain(ann, bob) == 0, "et les notes restent : pas payée une 2e fois")
+
+section("3 quater RESET puis RESTORE d'un profil")
+-- Comme AdminService (onProfileReleasing) : le contenu du profil est remplacé juste avant la sauvegarde de départ.
+local swapTo = nil
+DS.OnProfileReleasing(function(player)
+	if swapTo ~= nil and player == ann then
+		local live = DS.Get(player)
+		for key in table.clone(live) do
+			live[key] = nil
+		end
+		for key, value in swapTo do
+			live[key] = value
+		end
+	end
+end)
+local function deep(v)
+	if type(v) ~= "table" then return v end
+	local out = {}
+	for k, x in v do out[k] = deep(x) end
+	return out
+end
+local backup = deep(DS.Get(ann))
+check(backup.BountyDay ~= nil and backup.BountyDay.Pairs["7302"] == true, "la copie contient la note du jour")
+swapTo = DS.NewData()
+leave(ann)
+ann = join("Ann", nil, 7301)
+advance(2)
+check(DS.Get(ann).BountyDay == nil and DS.Get(ann).Items.epic == nil, "RESET : profil neuf, sans note")
+stow(bob, 5)
+check(gain(ann, bob) == 0, "RESET : la note de Bob refuse encore")
+swapTo = backup
+leave(ann)
+ann = join("Ann", nil, 7301)
+advance(2)
+swapTo = nil
+check(pairsOf(ann) == 1 and DS.Get(ann).BountyDay.Pairs["7302"] == true and Display.GetIncome(ann) == INCOME, "RESTORE : note et revenu revenus")
+stow(bob, 5)
+check(gain(ann, bob) == 0, "RESTORE : toujours rien le même jour")
+newDay()
+stow(bob, 5)
+check(gain(ann, bob) == 120 * INCOME, "RESTORE, jour suivant : payée")
+
 section("4 bornes")
 local function filled(n)
 	local list = {}
@@ -235,7 +323,7 @@ end
 print(string.format("  MESURE cercle de six : %d primes en tout, %.0f $ pour le chasseur le mieux servi, soit %.1f %% de son revenu d'une heure", count, best, 100 * best / normal))
 check(count == 15 and best == 283_593_750_000, "15 couples, 15 primes ; au plus 5 × 300 s pour un seul chasseur : 41,7 % d'une heure")
 for _, line in LOG do
-	if line.kind == "WARN" and string.find(line.text, "Bounty", 1, true) then
+	if line.kind == "WARN" and string.find(line.text, "Bounty", 1, true) and not string.find(line.text, "refusée", 1, true) then
 		check(false, `sortie : {line.text}`)
 		break
 	end
