@@ -61,7 +61,7 @@ local function engine()
 	function I:GetAttribute(k) return rawget(self, "attrs")[k] end
 	function I:SetAttribute(k, v) rawget(self, "attrs")[k] = v end
 	function I:GetFullName() local p = rawget(self, "parent") return if p then p:GetFullName() .. "." .. self.Name else self.Name end
-	function I:GetPivot() return { Position = self.pivot or Vector3.new(0, 0, 0) } end
+	function I:GetPivot() return { Position = self.pivot or rawget(self, "Position") or Vector3.new(0, 0, 0) } end
 	function I:Emit(n) self.emitted = (self.emitted or 0) + n end
 	local meta = {}
 	meta.__index = function(self, k)
@@ -296,6 +296,7 @@ for _, case in { { "DEV, Zone7Dev coupé", {}, DEV_GAME, true }, { "PROD (le fic
 	start(W)
 	same(dump(W), before, tag .. " : la place n'a pas bougé d'un objet")
 	same(W.E.workspace:GetAttribute("MapLastZone"), nil, tag .. " : aucun attribut")
+	same(W.E.workspace:GetAttribute("OldMapEnd"), nil, tag .. " : aucune place de mur retiré")
 	for _, name in { "ZoneGate", "TruckSpawn", "NightPatrol", "MapEnd", "DecorLoop" } do same(#W.E.CS:GetTagged(name), 0, `{tag} : aucun tag {name}`) end
 	same(#W.E.CS:GetTagged("NPCStore"), 2, tag .. " : les 2 magasins de la zone 6 seulement")
 	local hit, x = street(W, 1190, 1500, 0)
@@ -338,6 +339,8 @@ do
 	local previews = W.E.workspace:FindFirstChild("_PREVIEW_ZONES")
 	check(previews:FindFirstChild("Zone_7") == nil and previews:FindFirstChild("Zone_8") ~= nil, "aperçu de la zone 7 rangé, les autres gardés")
 	same(W.E.workspace:GetAttribute("MapLastZone"), 7, "dernière zone posée : 7")
+	local old = W.E.workspace:GetAttribute("OldMapEnd")
+	check(old ~= nil and old.X == 1196.2, "place du mur de la zone 6 gardée pour le fourgon (x 1196,2)")
 	same(#W.E.CS:GetTagged("DecorLoop"), 0, "zone 11 éteinte : le dragon n'est pas lu")
 	same(#W.E.warned, 0, "zone 7 : aucun avertissement")
 end

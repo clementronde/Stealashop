@@ -48,6 +48,6 @@ case "$QUETESPLUS_MUTANT" in
 	minuit) subst "$Q" 1 ' or plus\.Day ~= quests\.Day then' ' then' ;;
 	attribut) subst "$Q" 1 'if quest then quest\.Id else nil\)' 'if entry then entry.Id else nil)' ;;
 	coupe) subst "$Q" 1 'return live\("QuestsPlus"\) and moneyFixes\(\)' 'return true' ;;
-	lot) subst "$C" 1 '^local BONUS_MINUTES = 10' 'local BONUS_MINUTES = 60' ;;
+	lot) subst "$C" 1 '^local BONUS_MINUTES = 5' 'local BONUS_MINUTES = 60' ;;
 	*) echo "  mutant inconnu : $QUETESPLUS_MUTANT"; false ;;
 esac

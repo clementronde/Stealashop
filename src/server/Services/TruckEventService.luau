@@ -134,6 +134,10 @@ local Zones = require(Shared.Config.Zones)
 local Find = require(Shared.Contract.Find)
 local Animations = require(Shared.Contract.Animations)
 local Net = require(Shared.Net.Net)
+local EventReach: any = (function(): any -- 23/12 : zones à portée des joueurs présents ; absent (bancs plus anciens) : pas de limite
+	local module = Shared:FindFirstChild("EventReach")
+	return if module ~= nil then (require :: any)(module) else { Last = function() return nil end, Keep = function(zones) return zones end }
+end)()
 
 local CarryService = require(script.Parent.CarryService)
 local NightCycleService = require(script.Parent.NightCycleService)
@@ -1703,7 +1707,7 @@ local function vanHolds(): boolean
 end
 
 local function randomZone(): number?
-	local list = TruckEvent.SpawnZones
+	local list: { number } = EventReach.Keep(TruckEvent.SpawnZones) -- 23/12 : à portée des joueurs présents
 	if #list == 0 then
 		return nil
 	end

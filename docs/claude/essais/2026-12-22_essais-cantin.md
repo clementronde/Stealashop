@@ -4,9 +4,10 @@ Demande du 22/12 : « n'oublie pas de marquer quelque part tous les tests qu'on 
 Les essais marqués **T-** touchent l'argent, les achats, les sauvegardes ou la première minute : à jouer **avant** la PROD. Les
 autres se regardent en jouant et ne bloquent rien. Joue normalement ; dis seulement ce qui coince, je retire le reste.
 
-**Avant de commencer** : publier le DEV avec le code du 23/12 (Studio et le disque sont identiques). Les achats Robux sont coupés dans le
-DEV publié : Creator Hub, jeu DEV, Configs, `Feature_DevPublishedPurchases` = `true`, puis serveur neuf. Sinon, ni achat, ni offre ×2 Speed,
-ni Starter Pack. Remettre `false` après. **Vrais Robux** dans le DEV publié ; gratuit dans Studio.
+**Où jouer (Cantin, 23/12)** : dans Roblox Studio, place DEV ; pas de publication. Studio n'a pas accès aux sauvegardes : **chaque Play
+repart d'un joueur neuf**, tes achats Robux y sont gratuits et ton vrai profil ne risque rien. Le tuto (1) se joue donc
+directement, sans compte secondaire ni RESET. À deux : onglet Test, « Server & Clients », 2 joueurs.
+**Pas possible dans Studio** : ce qui demande de quitter et de revenir (fin de T-911, T-905, T-906). À jouer plus tard, sur un jeu publié.
 
 ## 1. Compte neuf, seul (environ 25 min, compte secondaire) — T-902
 
