@@ -259,6 +259,18 @@ do -- SKIP avant la séquence : l'entrée d'aujourd'hui, et la casse reste à vo
 	check(fired(w, "LoadingBreakSeen") == 0, "SKIP avant 90 % : pas comptée comme vue")
 end
 
+-- 4 bis. SKIP à la manette (Cantin 23/12, Features.GamepadSupport) : choisi dès qu'il se montre, rendu à la fermeture ----------
+for _, case in { { "manette", { seen = false, input = "Gamepad" }, true }, { "souris", { seen = false }, false }, { "doigt", { seen = false, input = "Touch" }, false }, { "manette, coupé", { seen = false, input = "Gamepad", noPad = true }, false } } do
+	local w = launch(case[2])
+	local gui = w.services.GuiService
+	check(gui.SelectedObject == nil, `SKIP, {case[1]} : rien de choisi avant qu'il se montre`)
+	at((untilStart(w, 6) or 0) + 0.05)
+	local skip = screenOf(w).Root.SkipButton
+	check(skip.Visible and (gui.SelectedObject == skip) == case[3], `SKIP, {case[1]} : {if case[3] then "choisi" else "pas choisi"}`)
+	skip.Activated:Fire()
+	check(gui.SelectedObject == nil and #w.done == 1, `SKIP, {case[1]} : sélection rendue, entrée dans le jeu`)
+end
+
 -- 5. Pas prêt : entrée normale, au plus 2,5 s après 90 % (3 s) + la barre et le fondu, jamais de casse ----------------------
 for _, case in {
 	{ "avatar jamais chargé", { appearance = false } }, { "vitre absente", { noShards = true } }, { "point Impact absent", { noImpact = true } },

@@ -125,4 +125,18 @@ for _, gui in PLAYER_GUI:GetChildren() do
 end
 check(free ~= nil and free:FindFirstChild("PriceLabel", true) == nil, "bulle gratuite : aucun prix, comme avant")
 
+section("U4 manette (Cantin 23/12) : R2 prend la plus grosse bulle gratuite, jamais une payante")
+do
+	local fires4 = #NET_FIRES
+	NET_HANDLERS.BubbleSpawn("B4", 5, 6, nil)
+	NET_HANDLERS.BubbleSpawn("B5", 4, 6, nil)
+	flush()
+	check(#NET_FIRES == fires4, "rien de pris sans appui")
+	check(Bubble.PopBest() == true and #NET_FIRES == fires4 + 1 and NET_FIRES[#NET_FIRES].name == "ClaimBubble" and NET_FIRES[#NET_FIRES].args[1] == "B4", "PopBest : ClaimBubble de la ×5, avant la ×4 et la ×3")
+	check(Bubble.PopBest() == true and NET_FIRES[#NET_FIRES].args[1] == "B5", "puis la ×4")
+	check(Bubble.PopBest() == true and NET_FIRES[#NET_FIRES].args[1] == "B3", "puis la ×3")
+	local before = #NET_FIRES
+	check(Bubble.PopBest() == false and #NET_FIRES == before, "seules les payantes restent (×10, ×20) : rien d'envoyé, aucune fenêtre d'achat")
+end
+
 summary(`robuxbulles bulles {VARIANTE}`)

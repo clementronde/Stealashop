@@ -191,6 +191,12 @@ local function finish(fadeTime: number, skipped: boolean)
 	end
 	if skip then
 		skip.Active = false
+		pcall(function()
+			local guiService = game:GetService("GuiService")
+			if guiService.SelectedObject == skip then
+				guiService.SelectedObject = nil -- le perso remarche tout de suite
+			end
+		end)
 	end
 	fadeOut(fadeTime, nil)
 	task.delay(fadeTime, function()
@@ -365,6 +371,25 @@ local function holdControls()
 	end)
 end
 
+-- SKIP se montre. Cantin 23/12 (joueurs console, Features.GamepadSupport) : à la manette, il est choisi tout de suite (A le
+-- presse) ; sans pointeur, rien d'autre ne l'atteint. La sélection est rendue à la fermeture (finish).
+local function showSkip()
+	if skip == nil then
+		return
+	end
+	skip.Visible = true
+	pcall(function()
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local live = if shared then shared:FindFirstChild("LiveFeatures") else nil
+		if live == nil or game:GetService("UserInputService").PreferredInput ~= Enum.PreferredInput.Gamepad then
+			return
+		end
+		if (require(live :: any) :: any).On("GamepadSupport") == true and not closed then
+			game:GetService("GuiService").SelectedObject = skip
+		end
+	end)
+end
+
 -- L-1004 : LoadingBreak, si son interrupteur est allumé (lu à part : ni attente ni erreur ici ne retarde le chargement).
 local function startArrival()
 	local breakModule = scriptFolder:FindFirstChild("LoadingBreak")
@@ -385,9 +410,7 @@ local function startArrival()
 				config = Config,
 				begin = function()
 					armGuard()
-					if skip then
-						skip.Visible = true
-					end
+					showSkip()
 				end,
 				fade = function(seconds: number)
 					local keep: { Instance } = {}
@@ -638,7 +661,7 @@ if skipButton then
 	end)
 	task.delay(Config.SkipDelay, function()
 		if not closed then
-			skipButton.Visible = true
+			showSkip()
 		end
 	end)
 end

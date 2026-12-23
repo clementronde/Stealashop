@@ -174,6 +174,12 @@ end
 
 local refresh: () -> () -- plus bas
 
+-- Comme CloseButton (ButtonB : Config/Gamepad.Cards).
+function TreadmillAdController.Close()
+	closed = true
+	refresh()
+end
+
 -- Pub disponible maintenant ? (une réponse ne vaut que pour une pub ; yield, dans sa propre tâche)
 local function checkAvailability()
 	if checking or not live() or not onTreadmill() then
@@ -210,10 +216,7 @@ local function bind(gui: ScreenGui)
 	end
 	local close = Find.path(gui, "CloseButton")
 	if close and close:IsA("GuiButton") then
-		clicked(close):Connect(function()
-			closed = true
-			refresh()
-		end)
+		clicked(close):Connect(TreadmillAdController.Close)
 	end
 end
 

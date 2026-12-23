@@ -22,6 +22,7 @@
 --
 -- API (client, bancs et barre de commande) :
 --   HelpInviteController.Show(kind)  kind = "Strength" ou "Speed" : montre la carte tout de suite (sans Cooldown)
+--   HelpInviteController.Close()     comme CloseButton (ButtonB, Config/Gamepad.Cards)
 --   HelpInviteController.KindFor(zone) -> "Strength" | "Speed" | nil   le conseil pour cette zone, chez ce joueur
 --   HelpInviteController.GetState() -> { Shown: boolean, Kind: string?, Count: number }
 
@@ -407,6 +408,10 @@ local function onCatch(night: boolean)
 			HelpInviteController.Show(kind)
 		end
 	end)
+end
+
+function HelpInviteController.Close()
+	hide()
 end
 
 function HelpInviteController.GetState(): { Shown: boolean, Kind: string?, Count: number }

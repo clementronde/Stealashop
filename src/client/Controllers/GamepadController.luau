@@ -25,6 +25,12 @@
 --     une vue de Popups par la fonction de son module (comme sa croix) ;
 --   - un cadre de Shared/Gamepad.Clickable (onglet cadre de Clément) compte comme un bouton : il peut être choisi, et
 --     ButtonA sur lui (sélectionné) appelle son clic.
+-- Cantin 23/12 (joueurs console ; Features.GamepadSupport ; agents-rapport/manette-2312.md) :
+--   - cartes de Config/Gamepad.Cards (UI_Revenge, bandeau « Unlock », conseil après une capture, pub du tapis…) : la sélection
+--     n'y va jamais d'elle-même ; ButtonB les ferme seulement sans fenêtre ouverte ni pose d'un objet en cours ; quand le joueur
+--     entre dans les boutons de l'écran (Select), la sélection part sur leur premier bouton ;
+--   - une vue de Popups marquée Calm (sondage) ouverte pendant que le joueur est occupé reste une carte jusqu'à sa fermeture ;
+--   - sans fenêtre ni carte, ButtonB rend la sélection restée dans le HUD (le perso remarche).
 -- Seul est touché : GuiService.SelectedObject. Aucun visuel, rien de créé dans l'UI.
 --
 -- API (client ; bancs, barre de commande) :
@@ -55,6 +61,8 @@ local settings: any = nil -- Config/Gamepad, lu au démarrage
 local remembered: { [Instance]: GuiObject } = {} -- menu → dernier bouton choisi (vidé quand le menu change)
 local lastMenu: ScreenGui? = nil
 local siblings: { [string]: any } = {}
+local cards: { [Instance]: boolean } = {} -- vue Calm ouverte pendant que le joueur est occupé : une carte jusqu'à sa fermeture
+local hadSelection = false -- une sélection au passage précédent
 
 local function sibling(name: string): any
 	local found = siblings[name]
@@ -88,7 +96,7 @@ local function shown(object: Instance): boolean
 end
 
 -- GamepadSupport : vue de Config/Gamepad.Popups (son module et sa fermeture), sinon nil.
-local function popupOf(gui: Instance): { Module: string, Close: string }?
+local function popupOf(gui: Instance): { Module: string, Close: string, Calm: boolean? }?
 	local popups = settings.Popups
 	if popups == nil or not Gamepad.SupportOn() then
 		return nil
@@ -97,7 +105,7 @@ local function popupOf(gui: Instance): { Module: string, Close: string }?
 end
 
 local function isMenu(gui: Instance): boolean
-	if not gui:IsA("ScreenGui") then
+	if not gui:IsA("ScreenGui") or cards[gui] then
 		return false
 	end
 	local group = gui:GetAttribute(settings.MenuAttribute)
@@ -130,6 +138,59 @@ local function topMenu(): ScreenGui?
 	return best
 end
 
+local function select(object: GuiObject?)
+	if GuiService.SelectedObject ~= object then
+		GuiService.SelectedObject = object
+	end
+end
+
+-- Objet porté, dans un magasin, ouverture, vigile aux trousses ou outil en main : les commandes restent au jeu.
+local function playing(): boolean
+	for _, name in { "Carrying", "StealthStore" } do
+		if localPlayer:GetAttribute(name) ~= nil then
+			return true
+		end
+	end
+	local character = localPlayer.Character
+	if localPlayer:GetAttribute("RevealProtected") == true or (character and character:FindFirstChildOfClass("Tool") ~= nil) then
+		return true
+	end
+	local chase = sibling("ChaseController")
+	return chase ~= nil and chase.IsChased() == true
+end
+
+-- La carte à l'écran (la plus haute) et sa fermeture. Relève d'abord les vues Calm : carte si le joueur est occupé.
+local function topCard(): (ScreenGui?, { Module: string, Close: string }?)
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil or not Gamepad.SupportOn() then
+		table.clear(cards)
+		return nil, nil
+	end
+	local best: ScreenGui?, bestSpec: { Module: string, Close: string }? = nil, nil
+	for name, spec in settings.Popups do
+		local gui = if spec.Calm then playerGui:FindFirstChild(name) else nil
+		if gui and gui:IsA("ScreenGui") then
+			if not gui.Enabled then
+				cards[gui] = nil
+			elseif cards[gui] or playing() then
+				local selected = GuiService.SelectedObject
+				if not cards[gui] and selected and selected:IsDescendantOf(gui) then
+					select(nil) -- poursuite commencée sondage ouvert : le perso court tout de suite
+				end
+				cards[gui] = true
+				best, bestSpec = gui, spec
+			end
+		end
+	end
+	for name, spec in settings.Cards do
+		local gui = playerGui:FindFirstChild(name)
+		if gui and gui:IsA("ScreenGui") and gui.Enabled and Motion.GetState(gui) ~= "Closing" and (best == nil or gui.DisplayOrder >= best.DisplayOrder) then
+			best, bestSpec = gui, spec
+		end
+	end
+	return best, bestSpec
+end
+
 local function modalOf(gui: ScreenGui): GuiObject?
 	for _, name in settings.Modals do
 		local found = gui:FindFirstChild(name, true)
@@ -145,6 +206,10 @@ local function usable(object: Instance): boolean
 		return false
 	end
 	local button = object :: GuiObject
+	local holder = button.Parent
+	if holder and holder:IsA("GuiButton") and table.find(settings.Skip, holder.Name) ~= nil then
+		return false -- le dessin cliquable posé dans une croix (UI_NextPurchase)
+	end
 	if not button.Selectable or (button :: any).Interactable == false or table.find(settings.Skip, button.Name) ~= nil then
 		return false
 	end
@@ -168,12 +233,6 @@ local function firstIn(layer: Instance): GuiObject?
 	return best
 end
 
-local function select(object: GuiObject?)
-	if GuiService.SelectedObject ~= object then
-		GuiService.SelectedObject = object
-	end
-end
-
 -- La sélection d'un menu rendue (retour au clavier, à la souris ou au doigt).
 local function release()
 	local selected = GuiService.SelectedObject
@@ -187,6 +246,9 @@ local function update()
 		return
 	end
 	local selected = GuiService.SelectedObject
+	local card = topCard()
+	local entered = selected ~= nil and not hadSelection -- le joueur vient d'entrer dans les boutons de l'écran (Select)
+	hadSelection = selected ~= nil
 	local menu = topMenu()
 	if menu ~= lastMenu then
 		lastMenu = menu
@@ -195,6 +257,12 @@ local function update()
 	if menu == nil then
 		if selected and (inMenu(selected) or not shown(selected)) then
 			select(nil) -- menu fermé : le perso remarche
+			hadSelection = false
+		elseif selected and entered and card and not selected:IsDescendantOf(card) then
+			local target = firstIn(card)
+			if target then
+				select(target)
+			end
 		end
 		return
 	end
@@ -212,12 +280,40 @@ local function update()
 	end
 end
 
+-- Aucune fenêtre : ferme la carte montrée, sinon rend la sélection restée dans le HUD. Rien pendant la pose d'un objet
+-- (InventoryController : ButtonB l'arrête).
+local function backInGame(card: ScreenGui?, spec: { Module: string, Close: string }?): boolean
+	local inventory = sibling("InventoryController")
+	if inventory and inventory.GetState().Placing ~= nil then
+		return false
+	end
+	local selected = GuiService.SelectedObject
+	if card and spec then
+		local api = sibling(spec.Module)
+		local fn = if api then api[spec.Close] else nil
+		if type(fn) == "function" and fn() ~= false then
+			if selected and selected:IsDescendantOf(card) then
+				select(nil)
+			end
+			return true
+		end
+	end
+	if selected then
+		select(nil)
+		return true
+	end
+	return false
+end
+
 local function back(): boolean
 	if settings == nil then
 		return false
 	end
+	local card, cardSpec = topCard()
 	local menu = topMenu()
-	if menu == nil or table.find(settings.KeepOnBack, menu.Name) ~= nil then
+	if menu == nil and Gamepad.SupportOn() then
+		return backInGame(card, cardSpec)
+	elseif menu == nil or table.find(settings.KeepOnBack, menu.Name) ~= nil then
 		return false
 	end
 	local popup = popupOf(menu)

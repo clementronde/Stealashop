@@ -17,6 +17,8 @@
 --   HudDevice.Bind(gui: ScreenGui)              branche UI_HUD ou UI_Hotbar et pose les places de l'appareil
 --   HudDevice.Ready() -> boolean                interrupteur allumé et pose faite
 --   HudDevice.Kind() -> string                  "Phone", "Tablet", "Console" ou "Pc"
+--   HudDevice.TvMargin() -> Vector2             console (Features.GamepadSupport) : px à laisser au bord de l'écran entier, à gauche et
+--                                               à droite (X), en haut et en bas (Y) ; ailleurs (0, 0)
 --   HudDevice.HidePlayerList()                  cache la liste des joueurs de Roblox ; réessaie chaque seconde, une minute au plus
 
 local GuiService = game:GetService("GuiService")
@@ -179,6 +181,15 @@ local function shrinkHotbar(bar: GuiObject?)
 		end)
 		cells(Vector2.new(small.Cell, small.Cell))
 	end
+end
+
+-- Cantin 23/12 (L-980) : pour ce que d'autres contrôleurs placent eux-mêmes (rangée du haut, objectif de zone, invites).
+function HudDevice.TvMargin(): Vector2
+	if HudDevice.Kind() ~= "Console" or not LiveFeatures.On("GamepadSupport") then
+		return Vector2.zero
+	end
+	local full = GuiService:GetInsetArea(Enum.ScreenInsets.None)
+	return Vector2.new(full.Width * PER.TvMargin, full.Height * PER.TvMargin)
 end
 
 -- Marges télé (L-980) : un élément ancré à un bord n'est jamais à moins de TvMargin de ce bord de l'écran entier.

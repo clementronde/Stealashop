@@ -144,6 +144,7 @@ function makeWorld(opts)
 			RemoveTag = function(_, inst, tag) table.remove(inst._tags, table.find(inst._tags, tag)) end,
 		},
 		GuiService = { ReducedMotionEnabled = opts.reduced == true },
+		UserInputService = { PreferredInput = "PreferredInput." .. (opts.input or "KeyboardAndMouse") }, -- 23/12 : SKIP à la manette
 		RunService = {
 			BindToRenderStep = function(_, name, at, fn) w.binds[name] = { at = at, fn = fn } end,
 			UnbindFromRenderStep = function(_, name) assert(w.binds[name], "rien à délier")
@@ -202,7 +203,7 @@ function launch(opts)
 		elseif m == w.idsModule then
 			value = { IsDev = true }
 		elseif m ~= nil and m == w.liveModule then
-			value = { On = function(name) return name == "LoadingBreak" and opts.off ~= true end }
+			value = { On = function(name) return (name == "LoadingBreak" and opts.off ~= true) or (name == "GamepadSupport" and opts.noPad ~= true) end }
 		elseif m ~= nil and m == w.wallModule then
 			value = loadSource("shared/CameraWall.luau", env(m))()
 		elseif m ~= nil and m == w.hudModule then
