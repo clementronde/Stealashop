@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Banc shopshield (L-981, 23/12) : cartes Shop Shield de l'écran v38 et prix des cartes à paliers centré avec son icône.
 # Vrai RobuxShopController sur le faux Roblox d'a39 (comme boutiquev26). Tailles et positions relevées dans la place DEV le 23/12
-# (UI_RobuxShop_v2 et UI_RobuxShop_v2_F2R), largeurs des chiffres mesurées dans Studio (Montserrat Heavy, taille 100).
+# (UI_RobuxShop_v2 et UI_RobuxShop_v2_F2R), largeurs des chiffres mesurées dans Studio (Montserrat Heavy, taille 100). Ce sont des
+# exemples d'écran : le code lit les tailles sur l'écran et n'en garde aucune.
 #   v38      ShieldSection, bouclier en vente (Ids de BANC 9101 à 9103, posés sur la copie : aucun Id dans le dépôt) ;
 #   v26      écran d'aujourd'hui, sans ShieldSection : le bouclier reste dans BoostsSection ;
 #   eteint   v38, BaseShieldShop coupé ; id0 : allumé, produits pas créés ; partiel : Template_BaseShield24h absent ;

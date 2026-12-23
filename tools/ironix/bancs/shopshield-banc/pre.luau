@@ -42,6 +42,8 @@ local MUTANTS = {
 	{ SHOP, "local lead = parts.over * iconWidth", "local lead = 0" }, -- contour de l'icône oublié
 	{ SHOP, "\t\t\t\tfit.refresh(card)\n", "\n" }, -- carte pas encore mise en page : jamais placée
 	{ SHOP, "string.match(text, \"^%d+$\") ~= nil and icon.object.Visible", "true" }, -- « MAX » et « Buy » déplacés
+	{ SHOP, "\tcurrent.state = v2State()\n\tfitContent(current)", "\tcurrent.state = v2State()" }, -- section hors du défilement
+	{ SHOP, "if RobuxShopController.Shield.tab(offer) == current and", "if (offer.tab == current or RobuxShopController.Shield.tab(offer) == current) and" }, -- aussi dans Boosts
 }
 if SS_MUTANT > 0 then
 	replace(table.unpack(MUTANTS[SS_MUTANT]))

@@ -198,6 +198,12 @@ if ONSALE and PASS ~= "partiel" and V38 then
 	check(v2Card(V2, "BaseShield1h").LayoutOrder < v2Card(V2, "BaseShield24h").LayoutOrder and v2Card(V2, "BaseShield24h").LayoutOrder < v2Card(V2, "BaseShield72h").LayoutOrder, "ordre 1 h, 24 h, 72 h")
 	check(near(shield.UIAspectRatioConstraint.AspectRatio, 1.8782894611, 1e-4) and near(sGrid.Size.Y.Scale, 0.7105), "hauteurs de Clément gardées (une rangée)")
 end
+-- Défilement (précision de Clément, 23/12) : la hauteur de la liste suit la section montrée.
+-- Sans elle, 4,22 largeurs ; avec elle, 1 / 1,8783 de plus (sa hauteur) et 0,04 (l'écart du banc entre deux blocs).
+if V38 then
+	local tall = 1 / v2El(V2, "Content").UIAspectRatioConstraint.AspectRatio
+	check(near(tall, if ONSALE then 4.7924 else 4.22, 1e-3), `hauteur de la liste {tall}`)
+end
 check((v2Card(V2, "Lock10") ~= nil) == not ONSALE, `Lock 10 min {if ONSALE then "retiré" else "montré"}`)
 local boostKeys = 0
 for _, child in bGrid:GetChildren() do
