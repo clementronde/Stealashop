@@ -150,5 +150,19 @@ for pass in $PASSES; do
 		;;
 	esac
 done
+# L-1019 (23/12) : zone neuve sans vigile livré : celui de la zone d'avant, jamais le personnage nu.
+{
+	echo 'local LIVRES = {}; local GUARD_ZONE_NAME, GUARD_COMMON_NAME = "Guard_Z%d", "Guard"'
+	echo 'local function findGuardModel(name: string): any return LIVRES[name] end; type Model = any'
+	tr -d '\r' < "$SRC/$G" | sed -n '/^local function findTemplate(/,/^end/p'
+	cat "$H/tests.repli.luau"
+} > "$TMP/repli.luau"
+repli="$("${LUAU:-luau}" "$TMP/repli.luau" 2>&1)"
+printf '%s\n' "$repli" | grep ÉCHEC
+if [[ "$repli" =~ ([0-9]+)\ vérification\(s\),\ ([0-9]+)\ échec ]]; then
+	checks=$((checks + BASH_REMATCH[1])); fails=$((fails + BASH_REMATCH[2]))
+else
+	echo "ÉCHEC repli : arrêté avant la fin : $repli"; fails=$((fails + 1))
+fi
 echo "$NAME : $checks vérification(s), $fails échec(s)"
 exit $((fails > 0))

@@ -147,7 +147,7 @@ if CAS == "propre" and RONDE and Guard._StoreTemplate then
 		{ "SansRacine", 1, "Guard_Z1" },
 		{ 3, 1, "Guard_Z1" },
 		{ true, 1, "Guard_Z1" },
-		{ "Inconnu", 5, "aucun" }, -- ni modèle de zone ni commun : le rig de remplacement, comme avant
+		{ "Inconnu", 5, "Guard_Z1" }, -- L-1019 (23/12) : zone sans modèle ni commun : celui de la zone livrée avant elle
 	} do
 		store:SetAttribute("GuardModel", case[1])
 		local got = nom(Guard._StoreTemplate(store, case[2]))

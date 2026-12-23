@@ -1336,9 +1336,14 @@ local function findGuardModel(name: string): Model?
 	return nil
 end
 
--- Le modèle de Clément pour cette zone, s'il est livré.
+-- Le modèle de Clément pour cette zone, s'il est livré. L-1019 (23/12) : une zone neuve sans le sien ni le commun prend celui de
+-- la zone d'avant (7 : Guard_Z6) plutôt que le personnage nu de Roblox.
 local function findTemplate(zone: number): Model?
-	return findGuardModel(string.format(GUARD_ZONE_NAME, zone)) or findGuardModel(GUARD_COMMON_NAME)
+	local own = findGuardModel(string.format(GUARD_ZONE_NAME, zone)) or findGuardModel(GUARD_COMMON_NAME)
+	for before = zone - 1, 1, -1 do
+		own = own or findGuardModel(string.format(GUARD_ZONE_NAME, before))
+	end
+	return own
 end
 
 -- Dernier recours si Roblox ne crée pas de rig : des blocs soudés et un Humanoid R15 sans jambes,
