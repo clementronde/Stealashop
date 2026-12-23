@@ -254,7 +254,7 @@ interrupteurs, mêmes résultats en PROD et en DEV :
 | a30/guard (G4a, G5a, G7a), a146/catch (3) | le banc vise le mauvais vigile | objet tombé 90 s au sol au lieu de 15, Cantin 18/12, `c331e405` : le premier vigile reste à côté, le banc prend « le premier trouvé » |
 | a74/use (1) | erreur dans Motion | `FindFirstAncestor` absent du faux Roblox, lu depuis le 15/12 |
 
-**À savoir** : depuis les 90 s, un vigile qui a fait tomber un objet reste planté à côté jusqu'à 90 s. Effet de la décision, pas un défaut prouvé.
+**À savoir** : depuis les 90 s, un vigile qui a fait tomber un objet reste planté à côté jusqu'à 90 s. Effet de la décision, pas un défaut prouvé. **Précision du chef (23/12)** : seulement avec les anciens réglages de ce banc. Avec ceux du jeu, il rentre tout de suite (joué, `rouges-b-2312.md`, a192).
 
 **Aujourd'hui** : a171 vert, 613/0, reçu `20261223-032334-14ec1d71`.
 
