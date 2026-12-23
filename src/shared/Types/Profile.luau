@@ -489,6 +489,10 @@ export type Data = {
 	ShopLikes: number?, -- likes reçus par la boutique de ce joueur (entier ≥ 0) ; absent = 0
 	LikedShops: { [string]: boolean }?, -- boutiques likées par ce joueur : [UserId du propriétaire en texte] = true, pour
 	-- toujours (jamais retiré), au plus Config/ShopLikes.MaxLiked entrées ; absent = aucune
+	-- Idée 3 du 22/12 (Features.ThiefBounty, BountyService, Config/Bounty) : primes touchées ou subies ce jour UTC (Day =
+	-- os.time() // 86400), Pairs[UserId de l'autre joueur en texte] = true, au plus Config/Bounty.MaxPairsPerDay entrées. Champ
+	-- facultatif, sans changement de version, absent du gabarit ; écrit au versement seulement, remplacé un autre jour.
+	BountyDay: { Day: number, Pairs: { [string]: boolean } }?,
 	PendingGrants: { [string]: PendingGrant }?, -- 29/11 (don raté) : [PurchaseId] = achat Robux payé dont le don a levé
 	-- une erreur (MonetizationService) ; noté dans Purchases quand même (jamais deux dons du reçu), redonné plus tard et
 	-- retiré dans la même exécution que le don réussi. Champ facultatif, sans changement de version : {} dans le gabarit
