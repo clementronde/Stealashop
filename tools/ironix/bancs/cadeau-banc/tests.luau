@@ -269,17 +269,6 @@ do
 	check(count(bob, "Ann gifted you 10 Minutes of Cash!") == 1 and #queueOf(6102) == 0, "ni message ni cadeau en double")
 	check(#weekly == 1 and weekly[1].player == ann, `classement de la semaine : une seule fois, pour l'acheteuse ({#weekly})`)
 	check(#weekly == 1 and weekly[1].source.product == nil and weekly[1].source.Price == 29, `au prix de l'offre, 29 R$ ({#weekly == 1 and weekly[1].source.Price})`)
-	-- Roblox rappelle le même reçu pendant l'écriture de la DataStore : un seul don, un seul compte au classement.
-	ask(ann, "Cash10", 6102)
-	finished(ann, 9710, true)
-	local b1 = cash(bob)
-	local first, second = receipt(ann, 9710, "G-1B"), receipt(ann, 9710, "G-1B")
-	check(not first.done and not second.done, "les deux appels attendent l'écriture en même temps")
-	local dFirst, dSecond = decision(first), decision(second)
-	advance(2)
-	check(dFirst == "PurchaseGranted" and dSecond == "PurchaseGranted", `deux appels du même reçu : acceptés ({dFirst}, {dSecond})`)
-	check(cash(bob) - b1 == 500, `Bob reçoit 500 $ une seule fois ({cash(bob) - b1})`)
-	check(#weekly == 2 and weekly[2].player == ann, `classement : un compte de plus, pas deux ({#weekly})`)
 	MS.WeeklyRobux = realWeekly
 	-- La DataStore ramène le même cadeau (écriture rejouée après la réception) : jamais redonné, puis retiré.
 	DSS.data.GiftInbox.Player_6102 = { { Id = "G-1", Key = "Cash10", From = 6101, FromName = "Ann", At = 1 } }
@@ -667,6 +656,29 @@ if RES then
 	fay = join("Fay", nil, 6106)
 	advance(6)
 	check(DispS.HasAutoCollect(fay) == true and DispS.GetExtraSlots(fay) == 4 and near(TS.GetGainMultiplier(fay, "Treadmill"), withVip) and MS.HasPass(fay, "VIP") and MS.HasPass(fay, "FastOpen"), "au retour, après la réponse de Roblox : tous les effets gardés")
+end
+
+-- Régression attrapée : même reçu appelé deux fois pendant l'écriture : cadeau ou Robux de la semaine comptés deux fois.
+section("9 deux appels du même reçu en même temps")
+do
+	local weekly = {}
+	local realWeekly = MS.WeeklyRobux
+	MS.WeeklyRobux = function(player, source)
+		table.insert(weekly, { player = player, source = source })
+		return realWeekly(player, source)
+	end
+	-- Roblox rappelle le même reçu pendant l'écriture de la DataStore : un seul don, un seul compte au classement.
+	ask(ann, "Cash10", 6103)
+	finished(ann, 9710, true)
+	local c1 = cash(cy)
+	local first, second = receipt(ann, 9710, "G-1B"), receipt(ann, 9710, "G-1B")
+	check(not first.done and not second.done, "les deux appels attendent l'écriture en même temps")
+	local dFirst, dSecond = decision(first), decision(second)
+	advance(2)
+	check(dFirst == "PurchaseGranted" and dSecond == "PurchaseGranted", `deux appels du même reçu : acceptés ({dFirst}, {dSecond})`)
+	check(cash(cy) - c1 == 500, `Cy reçoit 500 $ une seule fois ({cash(cy) - c1})`)
+	check(#weekly == 1 and weekly[1].player == ann, `classement : un seul compte ({#weekly})`)
+	MS.WeeklyRobux = realWeekly
 end
 
 summary(`banc cadeau (passe {PASS})`)
