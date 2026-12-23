@@ -38,17 +38,21 @@ local MUTANTS = {
 	seul = { HILL, "and #list >= Hill.MinPlayers then", "then" },
 	bouclier = { HILL, 'return "Shield"', "return nil" },
 	plein = { HILL, "		owed[player] = count\n", "" },
+	reste = { HILL, "	removeFallback()\n	publish(nil, nil)", "	publish(nil, nil)" }, -- la zone provisoire reste après la manche
+	double = { HILL, "local bounds = (findBounds()) or placeFallback()", "placeFallback()\n\tlocal bounds = (findBounds()) or placeFallback()" }, -- posée même avec la zone de Clément
+	hub = { HILL, "Vector3.new(60, 0, 0) -- au sol", "Vector3.new(20, 0, 0) -- au sol" }, -- encore dans la zone safe
 }
 if MUTANT then
 	patch(table.unpack((assert(MUTANTS[MUTANT], "mutant inconnu"))))
 end
 
+CORRIDOR_FROM = 300 -- début du couloir du faux hub
 NIGHT, TUTO, CAUGHT, SCENES = { on = false }, {}, {}, { n = 0 }
 SOURCES["stub/NightCycleService"] = [==[
 local N = { Priority = 115 }
 function N.IsShielded(player) return SHIELDED[player] == true end
 function N.IsNight() return NIGHT.on end
-function N.IsInCorridor(position) return position.X > 300 end
+function N.IsInCorridor(position) return position.X > CORRIDOR_FROM end
 function N.OnPhaseChanged() return function() end end
 return N
 ]==]
@@ -185,7 +189,72 @@ end
 
 section("zone absente")
 local ok, why = launch()
-check(ok == false and string.find(why, "no hill", 1, true) ~= nil and live() == nil, `refusé sans erreur (trouvé {why})`)
+check(ok == false and string.find(why, "outside the safe zone", 1, true) ~= nil and live() == nil, `place provisoire en zone safe : refusé (trouvé {why})`)
+
+section("zone provisoire du code")
+-- Hub et mur de la vraie place, relevés le 23/12 : zone safe jusqu'à x = 24, mur de nuit à x = 27, rue de z = -64 à 64.
+local hubSize, hubFrame = SAFE_ZONE.Size, SAFE_ZONE.CFrame
+SAFE_ZONE.Size, SAFE_ZONE.CFrame, CORRIDOR_FROM = Vector3.new(303, 170, 550), CFrame.new(-127.5, 75, 0), 27
+local function provisional()
+	return Workspace:FindFirstChild("HillZoneV0")
+end
+local cleo = join("Cleo", profile(1))
+moveTo(ada, Vector3.new(200, 3, 0))
+moveTo(cleo, Vector3.new(210, 3, 0))
+check(provisional() == nil, "rien dans la rue hors manche")
+ok, why = launch()
+check(ok == true and live() == "HillKing" and provisional() ~= nil, `lancé sans zone de Clément (trouvé {why})`)
+local box = provisional() and provisional():FindFirstChild("Bounds")
+check(box ~= nil and box.Size == Vector3.new(18, 12, 18) and math.abs(box.Position.Y - 6) < 0.01 and box.Transparency == 1, "volume de 18 × 12 × 18, posé au sol, invisible")
+if box then
+	check(box.Position.X - 9 > 27 and math.abs(box.Position.Z) + 9 < 64, "tout entier dans la rue, après le mur de nuit")
+	for _, part in provisional():GetChildren() do
+		if part.CanCollide or part.CanQuery or part.CanTouch or not part.Anchored then
+			box = nil
+		end
+	end
+	check(box ~= nil and #provisional():GetChildren() >= 3, "carré et drapeau visibles, rien ne bute dedans")
+end
+-- Dedans (centre de la rue, x = 60), puis dehors à 10 studs : la zone fait 9 studs de part et d'autre.
+local side = 2
+for _ = 1, 4 do
+	moveTo(ada, Vector3.new(60, 3, side))
+	side = -side
+	advance(3)
+end
+check(math.abs(scoreOf(ada) - 12) <= 0.4, `Ada marque dedans (trouvé {scoreOf(ada)})`)
+moveTo(ada, Vector3.new(70, 3, 0))
+advance(0.3)
+local stopped = scoreOf(ada)
+advance(3)
+check(scoreOf(ada) == stopped, "à 10 studs du drapeau : dehors")
+local had = itemsOf(ada)
+local wait = 0
+while live() ~= nil and wait < 400 do
+	advance(1)
+	wait += 1
+end
+advance(1.5)
+check(itemsOf(ada) == had + 1 and provisional() == nil, "fin : un objet pour Ada, zone provisoire retirée")
+launch()
+check(provisional() ~= nil, "deuxième manche : reposée")
+EventService.Stop("banc")
+advance(1)
+check(provisional() == nil, "arrêt par un admin : retirée")
+for uid in DataService.Get(ada).Items do
+	DataService.Get(ada).Items[uid] = nil
+end
+leave(cleo)
+SAFE_ZONE.Size, SAFE_ZONE.CFrame, CORRIDOR_FROM = hubSize, hubFrame, 300
+out(ada, 1)
+advance(1)
+
+local broken = make("Model", { Name = "ENV_Hill" })
+addTag(broken, "HillZone")
+broken.Parent = MAP
+ok, why = launch()
+check(ok == false and string.find(why, "no hill", 1, true) ~= nil and provisional() == nil, `zone taggée sans volume : refusé, rien de provisoire (trouvé {why})`)
+broken:Destroy()
 local zone = placeZone()
 
 section("un joueur")
@@ -201,6 +270,7 @@ check(ok == false and string.find(why, "night", 1, true) ~= nil, "59 s avant la 
 Workspace:SetAttribute("NightFallsAt", Workspace:GetServerTimeNow() + 1e6)
 ok = launch()
 check(ok == true and live() == "HillKing" and Workspace:GetAttribute("HillState") == "Empty", "lancé, colline libre")
+check(provisional() == nil, "zone de Clément posée : jamais la provisoire")
 check(toastsWith("KING OF THE HILL! Stay ALONE") >= 1, "annonce de départ")
 hold(ada, 20)
 check(math.abs(scoreOf(ada) - 20) <= 0.3, `Ada seule 20 s (trouvé {scoreOf(ada)})`)

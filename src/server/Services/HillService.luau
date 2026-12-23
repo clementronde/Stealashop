@@ -4,8 +4,11 @@
 --
 -- Lancement : EventService, comme la pluie d'objets (StartEvent du panel admin, ou une ligne du planning) ; ce service lit
 -- l'attribut LiveEvent du Workspace. Dans Init, il enveloppe EventService.Launch pour refuser sa manche, avec la raison dite à
--- l'admin, quand elle est impossible (CanStart : pas de zone taggée, zone en zone safe, batte libre coupée, moins de
+-- l'admin, quand elle est impossible (CanStart : zone taggée sans volume, zone en zone safe, batte libre coupée, moins de
 -- MinPlayers joueurs, nuit trop proche). Une manche du planning impossible est arrêtée aussitôt, sans message.
+--
+-- Zone : celle de Clément (tag HillZone). Tant qu'aucune n'est posée, un carré et un drapeau provisoires du code
+-- (FALLBACK_CENTER, 23/12), montrés pendant la manche seulement ; dès que le tag existe dans la map, plus jamais.
 --
 -- Règles (V0) :
 --   - marque celui qui est SEUL dans le volume Bounds de la zone ; deux joueurs qui comptent ou plus : contesté, personne ne
@@ -69,6 +72,10 @@ type Round = {
 local NIGHT_FALLS_ATTRIBUTE = "NightFallsAt" -- NightCycleService
 local REVEAL_ATTRIBUTE = "RevealProtected" -- Shared/ShelfOpenState
 local WHO = "HillService"
+-- Zone provisoire (Cantin 23/12, V0) : milieu de la rue de la zone 1, à 36 studs de la zone safe, avant le point du camion.
+local FALLBACK_CENTER = Vector3.new(60, 0, 0) -- au sol
+local FALLBACK_SIZE = Vector3.new(18, 12, 18)
+local FALLBACK_COLOR = Color3.fromRGB(255, 210, 63) -- celle de la pastille (Config/LiveEvents.Pills.HillKing)
 
 local HillService = {}
 
@@ -76,6 +83,7 @@ local round: Round? = nil
 local owed: { [Player]: number } = {} -- lots gagnés pas encore entrés dans l'inventaire
 local nextOwedAt = 0
 local started = false
+local fallback: Model? = nil -- zone provisoire du code, pendant une manche
 
 local function notify(player: Player, message: string, kind: string)
 	Net.Server.Notify:Fire(player, message, kind)
@@ -87,8 +95,45 @@ end
 
 -- Zone et lancement ---------------------------------------------------------------------------------------------
 
--- Volume de la zone taggée dans la map jouée (la première par nom s'il y en a plusieurs), ou nil.
-local function findBounds(): BasePart?
+local function removeFallback()
+	if fallback ~= nil then
+		fallback:Destroy()
+		fallback = nil
+	end
+end
+
+-- Pose la zone provisoire et rend son volume. Rien ne se cogne dedans, ni joueur, ni rayon. Le carré au sol est la zone qui compte.
+local function placeFallback(): BasePart
+	removeFallback()
+	local model = Instance.new("Model")
+	model.Name = "HillZoneV0"
+	local function add(name: string, size: Vector3, offset: Vector3, transparency: number): BasePart
+		local part = Instance.new("Part")
+		part.Name = name
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanQuery = false
+		part.CanTouch = false
+		part.CastShadow = false
+		part.Material = Enum.Material.SmoothPlastic
+		part.Color = FALLBACK_COLOR
+		part.Transparency = transparency
+		part.Size = size
+		part.CFrame = CFrame.new(FALLBACK_CENTER + offset)
+		part.Parent = model
+		return part
+	end
+	local bounds = add(Hill.BoundsName, FALLBACK_SIZE, Vector3.new(0, FALLBACK_SIZE.Y / 2, 0), 1)
+	add("Pad", Vector3.new(FALLBACK_SIZE.X, 0.3, FALLBACK_SIZE.Z), Vector3.new(0, 0.15, 0), 0.4)
+	add("Pole", Vector3.new(0.6, 14, 0.6), Vector3.new(0, 7, 0), 0)
+	add("Flag", Vector3.new(0.2, 3.5, 5.5), Vector3.new(0, 12, 3), 0)
+	model.Parent = Workspace
+	fallback = model
+	return bounds
+end
+
+-- Volume de la zone taggée dans la map jouée (la première par nom s'il y en a plusieurs), ou nil ; et : une zone est-elle taggée ?
+local function findBounds(): (BasePart?, boolean)
 	local best: Instance? = nil
 	for _, zone in CollectionService:GetTagged(Hill.ZoneTag) do
 		if Find.inMap(zone) and (best == nil or zone.Name < best.Name) then
@@ -96,10 +141,10 @@ local function findBounds(): BasePart?
 		end
 	end
 	if best == nil then
-		return nil
+		return nil, false
 	end
 	local part: Instance? = if best:IsA("BasePart") then best else Find.path(best, Hill.BoundsName)
-	return if part ~= nil and part:IsA("BasePart") then part else nil
+	return if part ~= nil and part:IsA("BasePart") then part else nil, true
 end
 
 -- Secondes avant la tombée de la nuit (cycle coupé : jamais ; en pleine nuit : 0).
@@ -113,10 +158,12 @@ end
 
 function HillService.CanStart(): (boolean, string)
 	local refusals = Hill.Refusals
-	local bounds = findBounds()
-	if bounds == nil then
+	local bounds, tagged = findBounds()
+	if bounds == nil and tagged then
 		return false, refusals.NoZone
-	elseif SafeZone.Contains(bounds.Position) or not NightCycleService.IsInCorridor(bounds.Position) then
+	end
+	local center = if bounds ~= nil then bounds.Position else FALLBACK_CENTER + Vector3.new(0, FALLBACK_SIZE.Y / 2, 0)
+	if SafeZone.Contains(center) or not NightCycleService.IsInCorridor(center) then
 		return false, refusals.BadPlace -- la batte n'éjecte personne en zone safe
 	elseif not LiveFeatures.On("BatFreePvP") then
 		return false, refusals.NoBat
@@ -255,12 +302,12 @@ end
 
 local function begin(endsAt: number)
 	local ok, why = HillService.CanStart()
-	local bounds = findBounds()
-	if not ok or bounds == nil then
+	if not ok then
 		print(`[HillService] manche impossible : {why}`)
 		EventService.Stop(WHO)
 		return
 	end
+	local bounds = (findBounds()) or placeFallback()
 	local now = os.clock()
 	round = {
 		Bounds = bounds,
@@ -282,6 +329,7 @@ end
 -- Fin de la manche ; `completed` faux : arrêtée par un admin, aucun lot.
 local function finish(current: Round, completed: boolean)
 	round = nil -- avant tout le reste : une manche ne se règle qu'une fois
+	removeFallback()
 	publish(nil, nil)
 	for _, player in Players:GetPlayers() do
 		player:SetAttribute(Hill.ScoreAttribute, nil)
