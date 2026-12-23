@@ -518,6 +518,7 @@ partie("client", function() -- CovetedFxController sur des modèles faits à la 
 		part.Position = a_studs(10)
 		m._p.PrimaryPart = part
 		local bb = cree("BillboardGui", label, m)
+		bb.Enabled = true
 		cree("TextLabel", "ItemName", bb).Text = "Dubai Chocolate"
 		if avecTexte then
 			local texteVole = cree("TextLabel", "StolenLabel", bb)

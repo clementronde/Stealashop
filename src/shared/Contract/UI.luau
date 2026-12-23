@@ -1406,6 +1406,8 @@ for _, billboardDef in UI.Billboards do
 		table.insert(billboardDef.Elements, { Path = "Weight", Class = "TextLabel", Optional = true, Note = "le poids de l'objet n'est pas affiché" })
 	end
 end
+-- L-1007 (CovetedFxController) : StolenLabel, rangé dans un Folder « Convoite » (tout ce qu'il contient est montré et caché
+-- avec lui), et son enfant StolenFront (UIGradient « Degrade », UIStroke) : « x3 » dans les deux. Livré caché.
 for _, billboardDef in UI.Billboards do
 	if billboardDef.Name == "BB_Item" or billboardDef.Name == "BB_Carry" then
 		table.insert(billboardDef.Elements, { Path = "StolenLabel", Class = "TextLabel", Optional = true, Note = "le nombre de vols n'est pas affiché (L-1007)" })
@@ -2570,6 +2572,11 @@ table.insert(UI.Billboards, {
 		{ Path = "Panel.Progress.Fill", Class = "GuiObject" },
 		{ Path = "BandNext", Class = "GuiObject", Optional = true, Note = "variante A seulement" },
 		{ Path = "BandOpen", Class = "GuiObject", Optional = true, Note = "variante A seulement" },
+		-- L-1016 (barre v8, Features.NextZoneBarV8) : Panel.Current reconnaît ce modèle ; PlayerHead va de ses attributs MinX à MaxX.
+		{ Path = "Panel.Current", Class = "TextLabel", Optional = true, Note = "barre v8 : sans lui, le panneau d'avant" },
+		{ Path = "Panel.GoalRow.RowScale", Class = "UIScale", Optional = true, Note = "barre v8 : les grands nombres peuvent déborder" },
+		{ Path = "Panel.Progress.PlayerHead", Class = "ImageLabel", Optional = true, Note = "barre v8 : pas de tête du joueur" },
+		{ Path = "Monuments", Class = "GuiObject", Optional = true, Note = "barre v8 : Zone2 à Zone12, pas de monument sans lui" },
 	} :: { Element },
 })
 -- 12/12 (décision de Cantin, demande de Clément ; Features.BubblesPaid) : bulle payante du tapis (×10 et plus), facultative.

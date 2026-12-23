@@ -27,6 +27,8 @@
 --   - mini-éclats (petits cubes de verre), paillettes, petit nuage, éclair et un son de verre
 --     dont la hauteur monte quand les PV baissent (Hit.PitchMin à PV pleins, Hit.PitchMax à 0 PV,
 --     5.4 ; DEV-053).
+--   - effet propre de l'arme (23/12, L-993, Features.WeaponHitFx / WeaponHitFxDev) : à la fin de playHitFx, en plus du reste,
+--     mêmes moments, mêmes refus et même distance (Controllers/WeaponFx/WeaponHitFx). Module absent ou coupé : comme avant.
 --   Celui qui frappe joue tout cela lui-même, creux compris (LocalHit, appelé par HitController),
 --   au marqueur Impact de son animation, au point qu'il vise (le point de la vitre le plus proche
 --   de lui, comme le serveur), avec un léger tremblement ; l'écho WindowHit de son coup est
@@ -162,6 +164,16 @@ local liveFeatures: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- 23/12 (L-993) : effet propre de l'arme ; nil : pas d'effet de plus.
+local weaponHitFx: any = (function(): any
+	local folder = script.Parent:FindFirstChild("WeaponFx")
+	local module = if folder then folder:FindFirstChild("WeaponHitFx") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local function substepOn(): boolean
 	local live = liveFeatures
 	if live == nil then
@@ -266,6 +278,7 @@ type Pending = {
 	Echoed: boolean,
 	After: { () -> () },
 	Connection: RBXScriptConnection?,
+	Held: Tool?, -- 23/12 : l'arme de ce coup (WeaponHitFx)
 }
 
 type Shake = { Start: number, Duration: number, Amplitude: number, Angle: number, Seed: number }
@@ -354,6 +367,13 @@ local function safe(fn: (...any) -> (), ...: any)
 	local ok, err = pcall(fn, ...)
 	if not ok then
 		warnOnce(tostring(err))
+	end
+end
+
+-- 23/12 (L-993) : appel de WeaponHitFx, sans effet s'il manque.
+local function weaponFx(name: string, ...: any)
+	if weaponHitFx then
+		safe(weaponHitFx[name], ...)
 	end
 end
 
@@ -2149,7 +2169,8 @@ local function hitPitch(windowId: string): number
 	return (Hit.PitchMin + (Hit.PitchMax - Hit.PitchMin) * (1 - fraction)) * jitter(Hit.PitchJitter)
 end
 
-local function playHitFx(windowId: string, point: Vector3)
+-- `hitter` : qui frappe ; `held` : son arme au départ du coup, pour le joueur local (23/12, WeaponHitFx).
+local function playHitFx(windowId: string, point: Vector3, hitter: Player?, held: Tool?)
 	local api = windowApi
 	local window = if api then api.GetWindow(windowId) else nil
 	local glass = if window then windowGlass(window) else nil
@@ -2183,6 +2204,7 @@ local function playHitFx(windowId: string, point: Vector3)
 	emitParticles("Puff", origin, outward, if low then Hit.PuffLowEnd else Hit.Puff)
 	hitFlash(origin)
 	playSound(Sounds.Hit, point, hitPitch(windowId))
+	weaponFx("Hit", hitter, held, windowId, origin, outward, groundY, carveLight())
 end
 
 -- Retour local d'un coup, joué une seule fois : creux au point visé, effets, puis ce qui
@@ -2192,6 +2214,7 @@ local function playPending(windowId: string, pending: Pending)
 		return
 	end
 	pending.Played = true
+	weaponFx("Swing", false) -- joué, interrompu ou attrapé : les gouttes du geste s'arrêtent
 	local connection = pending.Connection
 	pending.Connection = nil
 	if connection then
@@ -2214,7 +2237,7 @@ local function playPending(windowId: string, pending: Pending)
 			noteLocalCarve(windowId) -- son écho, encore à venir, sera ignoré
 		end
 	end
-	safe(playHitFx, windowId, pending.Point)
+	safe(playHitFx, windowId, pending.Point, player, pending.Held)
 	addShake(Hit.ShakeDuration, Hit.ShakeAmplitude, Hit.ShakeAngle, 1)
 	for _, callback in pending.After do
 		safe(callback)
@@ -2227,11 +2250,17 @@ function ShatterController.LocalHit(windowId: string, point: Vector3, track: Ani
 	if previous then
 		playPending(windowId, previous) -- le coup suivant interrompt l'animation du précédent
 	end
-	local pending: Pending = { Point = point, Played = false, Echoed = false, After = {}, Connection = nil }
+	local pending: Pending = { Point = point, Played = false, Echoed = false, After = {}, Connection = nil, Held = nil }
 	pendings[windowId] = pending
+	if weaponHitFx then
+		pending.Held = weaponHitFx.Held(player)
+	end
 	if track == nil then
 		playPending(windowId, pending)
 		return
+	end
+	if not ShatterController.IsLowEnd() then
+		weaponFx("Swing", true)
 	end
 	local animation = track :: AnimationTrack
 	local ok, signal = pcall(function()
@@ -2257,6 +2286,7 @@ local function breakBurst(
 	full: boolean,
 	color: Color3
 )
+	weaponFx("Break", windowId) -- 23/12 : ce que l'arme a collé sur la vitre part avec elle
 	local groundY = groundBelow(impact + inward * 2, params)
 	local now = os.clock()
 	local group = newGroup(windowId, now, now + Cubes.BreakLifetime - Cubes.FadeTime, Cubes.FadeTime, nil, false)
@@ -2362,6 +2392,7 @@ local function prepareBreak(windowId: string, impact: Vector3): () -> ()
 		local debrisAt = Break.FreezeFrame + Break.DebrisSoundFallback
 		if prepared == nil then
 			task.delay(debrisAt, safe, playSound, Sounds.BreakDebris, impact, layerPitch())
+			weaponFx("Break", windowId)
 			return -- pas d'éclats : seulement les sons
 		end
 		safe(worldFlash, impact)
@@ -2522,7 +2553,7 @@ local function onHit(windowId: string, point: Vector3, hitter: Player?)
 	carveHit(windowId, point)
 	local camera = Workspace.CurrentCamera
 	if camera == nil or (camera.CFrame.Position - point).Magnitude <= Hit.FxRadius then
-		playHitFx(windowId, point)
+		playHitFx(windowId, point, hitter)
 	end
 end
 
@@ -2609,6 +2640,7 @@ function ShatterController.Start()
 	api.OnRemoved(function(windowId: string)
 		safe(resetCarve, windowId) -- vitre sortie du streaming
 	end)
+	weaponFx("Start")
 	pcall(watchVaults) -- L-796 v3 : casse du coffre de la Fortune Tower (sans CollectionService, faux arbres : rien)
 	RunService.Heartbeat:Connect(function(dt: number)
 		frameTime += (dt - frameTime) * 0.05

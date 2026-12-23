@@ -169,13 +169,13 @@ local function world(gameId, player, stubs)
 		if stubs[path] ~= nil then return stubs[path] end
 		if cache[path] ~= nil then return cache[path] end
 		local fn = assert(loadstring(assert(SOURCES[path .. ".luau"], "source absente : " .. path), "=" .. path))
-		local env = setmetatable({ script = n, game = fakeGame, warn = function(m) print("warn " .. tostring(m)) end, task = { spawn = function() end, wait = function() end } }, { __index = getfenv(0) })
+		local env = setmetatable({ script = n, game = fakeGame, warn = function(m) print("warn " .. tostring(m)) end, task = { spawn = TASK_SPAWN or function() end, wait = function() end } }, { __index = getfenv(0) })
 		env.require = req
 		setfenv(fn, env)
 		cache[path] = fn()
 		return cache[path]
 	end
-	return { req = function(path) return req(node(path)) end, assetsUI = assetsUI, workspace = workspaceObj, tweens = tweens }
+	return { req = function(path) return req(node(path)) end, assetsUI = assetsUI, workspace = workspaceObj, tweens = tweens, services = services }
 end
 DEV_GAME = world(0, new("Player", "P"), {}).req("shared/Config/Balance").Profiles.DevGameId
 

@@ -68,6 +68,8 @@ local Attributes = {
 	-- au-dessus du sol sous le point ; BB_StoreInfo n'est plus affiché pour ce magasin. Facultatif : absent = debout.
 	Flat = { Name = "Flat" },
 	GlassSide = { Name = "GlassSide", Values = { "Front", "Left", "Right", "Back" } },
+	-- Vigile propre à un magasin PNJ (L-1017) : texte, un modèle d'Assets/Guards. Facultatif : sans lui, Guard_Z<zone>, puis Guard.
+	GuardModel = { Name = "GuardModel" },
 	-- Rondes nommées des vigiles de nuit (Cantin 09/12, Features.NightRoutes ; server/Services/Guard/NightRoutes), sur un
 	-- point taggé NightPatrol (avec Zone, comme avant). Tous facultatifs : sans eux, la ronde d'avant. Le ContractChecker
 	-- signale en orange une valeur fausse, jamais un absent.
@@ -96,6 +98,7 @@ local Attributes = {
 		{ Name = "RiseHeight", On = "mur de nuit NightWall (studs)", By = "NightCycleService" },
 		{ Name = "SwayAngle", On = "modèle WindSway du hub (degrés, L-322)", By = "WindSwayController" },
 		{ Name = "ReferenceSize", On = "modèle FX_Coveted_1 à _3 (studs, facultatif, L-1007)", By = "CovetedFxController" },
+		{ Name = "SurEtiquette", On = "Attachment de FX_Coveted_1 à _3 (avec Hauteur, ou CoteObjet et HauteurObjet ; Texte* sur le modèle, L-1007)", By = "CovetedFxController" },
 		{ Name = "RowCut", On = "gabarit PLOT_Shop (booléen, L-190)", By = "Config/ShopGrowth, ShopStageService" },
 		{ Name = "LabelColor", On = "LabelPoint d'un comptoir du hub (Color3, L-165)", By = "Config/Hub, HubController" },
 		{ Name = "Stat", On = "panneaux et statues de classement du hub", By = "Config/Leaderboard, Config/WeeklyLeaderboard" },
@@ -106,6 +109,7 @@ local Attributes = {
 		{ Name = "FadeTime", On = "lumière de FX_Escape", By = "Config/Vfx, GlassThrowController" },
 		{ Name = "Duration", On = "modèle FX_ (FX_Escape, FX_TruckDust…)", By = "Config/Vfx, GlassThrowController" },
 		{ Name = "Delay", On = "ParticleEmitter d'un FX_ en gerbe (s avant son Emit, a475 : FX_Fireworks)", By = "Config/Vfx, VfxController" },
+		{ Name = "Contact", On = "modèle FX_Hit_<ToolId> (Vector3, repère de la Handle ; aussi EmitCountLow, OnGlass, Peak, Time, Flicker, L-993)", By = "WeaponHitFx" },
 		{ Name = "WeldTo", On = "pièce d'un FX_ de cosmétique (nom d'une pièce R15, L-206)", By = "CosmeticService" },
 		{ Name = "ReferenceSize", On = "dossier des effets de mutation (Assets/FX)", By = "MutationFxController" },
 		{ Name = "KeepColor", On = "fantôme d'un style de mutation", By = "MutationFxController" },

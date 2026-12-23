@@ -5447,6 +5447,26 @@ local Features = {
 	-- (ZoneMapService pose le tag DecorLoop au démarrage, DecorLoopController joue). Visuel seul. false = décors immobiles.
 	DecorLoops = true,
 	DecorLoopsDev = true,
+	-- L-1016 (Clément 23/12), barre de zone v8 (TreadmillGoalController ; BB_TreadmillGoal qui a Panel.Current) : vitesse actuelle,
+	-- tête du joueur qui avance, monument de la zone visée, « OPEN! » à l'arrivée, échelle 1,57 sur PC. Lu à chaque passage
+	-- (0,25 s). Ancien modèle ou false = comme avant.
+	NextZoneBarV8 = true,
+	NextZoneBarV8Dev = true,
+	-- L-1016 (Clément 23/12) : la barre de zone seulement sur le tapis ; ailleurs, seule l'arrivée dans une zone se montre. Change
+	-- NextZoneAlways (L-977, barre partout), sans effet s'il est coupé. false = la barre reste hors du tapis, comme avant.
+	NextZoneOffMatHidden = true,
+	NextZoneOffMatHiddenDev = true,
+	-- Effet de coup propre à chaque arme sur les vitres (23/12, L-993, L-1016 ; ShatterController, WeaponFx/WeaponHitFx) : le
+	-- modèle Assets/FX/FX_Hit_<ToolId> de Clément joué à l'impact, en plus de l'effet commun. Lu à chaque coup. Visuel seul.
+	-- false = comme avant, exactement.
+	WeaponHitFx = true,
+	WeaponHitFxDev = true,
+	-- Tapis de Clément du 23/12 (L-1016, notes/2026-12-23_valide_matin/effets_tapis.md) : dix modèles dans les niveaux qui
+	-- gardaient le tapis d'avant (Config/Upgrades.TreadmillNewVariants ; MachineVariantService, image de UnlockBannerController)
+	-- et leurs effets de course lus sur le modèle, Japan compris (TreadmillFxController). Visuel seulement : ni prix, ni Speed.
+	-- Modèle pas livré : le tapis d'avant. Lu à chaque usage. false = comme avant.
+	TreadmillNewModels = true,
+	TreadmillNewModelsDev = true,
 }
 
 export type Features = typeof(Features)

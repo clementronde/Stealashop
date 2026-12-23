@@ -264,9 +264,16 @@ local Treadmill: ModelSpec = {
 	Label = "tapis de course",
 	Category = "Parcelles",
 	Tag = "Treadmill",
+	Prefix = "PLOT_Treadmill_", -- L-1016 : les modèles d'Assets/Plots aussi (MachineVariantService), pas seulement celui des parcelles
 	Parts = {
 		{ Name = "UsePoint", Class = "Attachment" },
 		{ Name = "Belt" },
+		{
+			Name = "UpgradePoint",
+			Class = "Attachment",
+			Optional = true,
+			Note = "facultatif : sans lui, le panneau d'amélioration se pose au-dessus du tapis",
+		},
 	},
 }
 
@@ -886,16 +893,33 @@ local WitnessFlash: ModelSpec = {
 Models.WitnessFlash = WitnessFlash
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, WitnessFlash)
 
+-- L-1007 : seuls les Attachment enfants directs de Root sont copiés (CovetedFxController : attributs SurEtiquette et Hauteur, ou
+-- CoteObjet et HauteurObjet) ; attributs du modèle pour le texte : TexteHaut, TexteMilieu, TexteBas, TexteContour, Grandeur.
 local CovetedFx: ModelSpec = {
 	Key = "CovetedFx",
 	Label = "effets des objets convoités (FX_Coveted)", -- L-1007
 	Category = "Objets",
 	Names = { "FX_Coveted_1", "FX_Coveted_2", "FX_Coveted_3" },
 	Class = "Model",
-	Parts = {},
+	Parts = {
+		{ Name = "Root", Class = "BasePart", Optional = true, Note = "sans elle, le feu de ce palier n'est pas montré, L-1007" },
+	},
 }
 Models.CovetedFx = CovetedFx
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, CovetedFx)
+
+-- L-993, L-1016 (23/12) : effet de coup propre à une arme, ReplicatedStorage/Assets/FX/FX_Hit_<ToolId> (Id de Config/Tools),
+-- lu par WeaponFx/WeaponHitFx. Facultatif : sans lui, l'arme garde l'effet commun, et rien n'est écrit.
+local WeaponHitFx: ModelSpec = {
+	Key = "WeaponHitFx",
+	Label = "effets de coup des armes (FX_Hit_)",
+	Category = "Objets",
+	Prefix = "FX_Hit_",
+	Class = "Model",
+	Parts = {},
+}
+Models.WeaponHitFx = WeaponHitFx
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, WeaponHitFx)
 
 -- a446 (L-305 point 2, livrés par Clément le 2026-11-23) : contours « façon BD », ReplicatedStorage/Assets/FX/FX_Outline
 -- (contour #040435) et FX_OutlineFocus (blanc), deux Highlight sans Adornee. OutlineController (Config/Outlines) en copie
