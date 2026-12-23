@@ -31,7 +31,7 @@ local MUTANTS = {
 	destinataire = { SERVICE, "Net.Server.Wanted:Fire(owner, ", "Net.Server.Wanted:Fire(intruder, " },
 	croix = { CONTROLLER, 'setVisible(row :: GuiObject, "Cross", entry.Crossed)', "" },
 	retour = { CONTROLLER, "current.Visit += 1", "" },
-	film = { CONTROLLER, "HudMask.SetShown(gui, next(entries) ~= nil)", "gui.Enabled = next(entries) ~= nil" },
+	film = { CONTROLLER, "HudMask.SetShown(gui, next(entries) ~= nil and not waiting)", "gui.Enabled = next(entries) ~= nil and not waiting" },
 }
 if MUTANT then
 	patch(table.unpack((assert(MUTANTS[MUTANT], "mutant inconnu"))))

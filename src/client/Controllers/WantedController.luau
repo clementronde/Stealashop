@@ -246,24 +246,26 @@ local function place()
 	end
 end
 
-local function refreshScreen()
+local function placeAndShow()
 	local gui = screen
-	if gui == nil then
+	if gui then
+		place()
+		HudMask.SetShown(gui, next(entries) ~= nil and not waiting)
+	end
+end
+
+local function refreshScreen()
+	if screen == nil then
 		return
 	end
-	place()
-	HudMask.SetShown(gui, next(entries) ~= nil and not waiting)
+	placeAndShow()
 	fit()
 	if next(entries) ~= nil and not placing then
 		placing = true
 		task.spawn(function()
 			while next(entries) ~= nil do
 				task.wait(PLACE_TICK)
-				local shown = screen
-				place()
-				if shown and shown == screen then
-					HudMask.SetShown(shown, next(entries) ~= nil and not waiting)
-				end
+				placeAndShow()
 			end
 			placing = false
 		end)
