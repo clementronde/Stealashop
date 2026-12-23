@@ -1045,7 +1045,7 @@ local PREHISTORY_V3: CategoryEntry = {
 		{ Id = "Z4_Fossile", Name = "Fossil", Rarity = "Common" }, -- Rare dans L-736
 		{ Id = "Z4_OeufDeDinosaure", Name = "Dino Egg", Rarity = "Common" }, -- Rare dans L-736
 		{ Id = "Z4_Crane", Name = "Dino Skull", Rarity = "Common" }, -- Rare dans L-736
-		{ Id = "Z4_AmbreMoustique", Name = "Amber Mosquito", Rarity = "Uncommon" }, -- Épique dans L-736
+		{ Id = "Z4_AmbreMoustique", Name = "Stone Phone", Rarity = "Uncommon" }, -- Épique dans L-736 ; « Amber Mosquito » avant L-1027
 		{ Id = "Z4_TigreDentsDeSabre", Name = "Sabertooth Tiger", Rarity = "Uncommon" }, -- Épique dans L-736
 		{ Id = "Z4_Pterodactyle", Name = "Pterodactyl", Rarity = "Uncommon" }, -- Épique dans L-736
 		{ Id = "Z4_Volcan", Name = "Volcano", Rarity = "Uncommon" }, -- Épique dans L-736
