@@ -3632,6 +3632,7 @@ local function openRefusal(player: Player, slot: Slot, lenient: boolean): string
 	if player ~= store.Breaker and os.clock() < store.ExclusiveUntil then
 		return "avance du casseur"
 	end
+	if store.Event and (StoreHeistService :: any).EventGate and (StoreHeistService :: any).EventGate(player, store.Id) then return "caisse d'événement pas pour lui (EventActionsService)" end
 	return reachRefusal(player, slot, lenient)
 end
 

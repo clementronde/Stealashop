@@ -5512,6 +5512,12 @@ local Features = {
 	-- minute : PROD après un essai. false = rien, comme avant.
 	NewPlayerLuck = false,
 	NewPlayerLuckDev = true,
+	-- L-1023 (Clément, oui de Cantin, 23/12) : une action pendant deux admin abuse à thème (EventActionsService, Config/EventActions).
+	-- DISCO : une boule au-dessus de la rue lâche une caisse par joueur, par vagues ; METEOR SHOWER : des météores à casser à
+	-- plusieurs, une caisse pour chacun de ceux qui les ont cassés. Lu en continu : coupé pendant un événement, tout est retiré. Argent
+	-- (objets donnés) : PROD après un test joué. false = le décor et les boosts seulement, comme avant.
+	EventActions = false,
+	EventActionsDev = true,
 }
 
 export type Features = typeof(Features)
