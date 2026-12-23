@@ -47,7 +47,6 @@ for name, value in {
 	setFeature(name .. "Dev", value and name ~= "BaseShield", true)
 end
 if REVENGE then
-	patch("shared/Config/Monetization.luau", "local REVENGE_READY = false", "local REVENGE_READY = true")
 	patch("shared/Config/Monetization.luau", '{ Id = 0, Price = 19, Rarities', '{ Id = 9919, Price = 19, Rarities')
 	setFeature("RobuxShop", true)
 end

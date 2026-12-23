@@ -13,7 +13,7 @@ GuiServiceStub.GetGuiInset = function()
 	return Vector2.new(0, 58), Vector2.new(0, 0)
 end
 
--- Instances : TextBounds (un demi-TextSize par lettre), Changed des invites, Destroying, appuis comptés.
+-- Instances : TextBounds (un demi-TextSize par lettre, grossi par les UIScale au-dessus : le pire cas pour la largeur), Changed des invites, Destroying, appuis comptés.
 local HOLDS = { Begin = 0, End = 0 }
 do
 	local index, newindex = InstanceMT.__index, InstanceMT.__newindex
@@ -21,7 +21,13 @@ do
 	InstanceMT.__index = function(self, key)
 		local class = rawget(self, "_class")
 		if key == "TextBounds" then
-			return Vector2.new(#self.Text * self.TextSize * 0.5, self.TextSize)
+			local scale, up = 1, self.Parent
+			while up do
+				local zoom = up:FindFirstChildOfClass("UIScale")
+				scale *= if zoom then zoom.Scale else 1
+				up = up.Parent
+			end
+			return Vector2.new(#self.Text * self.TextSize * 0.5 * scale, self.TextSize * scale)
 		elseif key == "Destroy" then
 			return function(target)
 				for _, d in target:GetDescendants() do
@@ -43,6 +49,16 @@ do
 			self.Changed:Fire(key)
 		end
 	end
+end
+
+-- Les deux courbes de TweenService utilisées (Out), formules publiées (easings.net).
+TweenServiceStub.GetValue = function(_, u, style, direction)
+	assert(u >= 0 and u <= 1 and direction == Enum.EasingDirection.Out, "GetValue : hors des bornes")
+	if style == Enum.EasingStyle.Quad then
+		return 1 - (1 - u) * (1 - u)
+	end
+	assert(style == Enum.EasingStyle.Back, "GetValue : courbe inattendue")
+	return 1 + 2.70158 * (u - 1) ^ 3 + 1.70158 * (u - 1) ^ 2
 end
 
 local ROOTS = { shared = { ReplicatedStorage, "Shared" }, client = { StarterPlayerScripts, "Client" } }
@@ -234,7 +250,7 @@ print("\n== 6. Doigt, manette, clic")
 show(open, TOUCH)
 step(0.2)
 gui = guis()[1]
-local hit = gui:FindFirstChild("Hit")
+local hit = gui:FindFirstChild("Hit", true)
 local finger = { UserInputType = Enum.UserInputType.Touch, UserInputState = Enum.UserInputState.Begin }
 check(hit ~= nil and gui.Active == true and gui:FindFirstChild("KeyIcon", true).Visible and not gui:FindFirstChild("Key", true).Visible, "au doigt : toute l'invite s'appuie, icône du doigt")
 hit.InputBegan:Fire(finger)
@@ -385,20 +401,159 @@ new("TextLabel", { Name = "Action" }, card)
 show(steal)
 step(0.2)
 gui = guis()[1]
-check(gui ~= bb and gui.Size.X.Offset == 240 and gui.Size.Y.Offset == 90 and gui.Card.Action.Text == "Steal" and gui.Card.Key.Text == "E", "copie de son modèle, à sa taille, textes écrits")
-check(near(gui.Card.BackgroundTransparency, 0.5, 1e-6) and gui.Card.HoldBar.Visible == true, "sa transparence, sa barre de maintien")
+check(gui ~= bb and gui.Size.X.Offset == 240 and gui.Size.Y.Offset == 90 and gui.Stage.Card.Action.Text == "Steal" and gui.Stage.Card.Key.Text == "E", "copie de son modèle, à sa taille, textes écrits")
+check(near(gui.Stage.Card.BackgroundTransparency, 0.5, 1e-6) and gui.Stage.Card.HoldBar.Visible == true, "sa transparence, sa barre de maintien")
 steal.PromptButtonHoldBegan:Fire()
 step(1)
-check(near(gui.Card.HoldBar.HoldFill.Size.X.Scale, 0.5, 0.02), "HoldFill à la moitié après la moitié du maintien")
+check(near(gui.Stage.Card.HoldBar.HoldFill.Size.X.Scale, 0.5, 0.02), "HoldFill à la moitié après la moitié du maintien")
 steal.PromptButtonHoldEnded:Fire()
 stand(0, 3, 20)
 step(1)
-check(near(gui.Size.Y.Offset, 44, 0.01) and near(gui.Size.X.Offset, 117.333, 0.01) and near(gui.Card.HoldBar.HoldFill.Size.X.Scale, 0, 1e-6), "de loin : 44 px de haut, proportions gardées ; barre vidée")
+check(near(gui.Size.Y.Offset, 44, 0.01) and near(gui.Size.X.Offset, 117.333, 0.01) and near(gui.Stage.Card.HoldBar.HoldFill.Size.X.Scale, 0, 1e-6), "de loin : 44 px de haut, proportions gardées ; barre vidée")
 steal.HoldDuration = 0
 step(1 / 30)
-check(gui.Card.HoldBar.Visible == false and bb.Card.Action.Text ~= "Steal", "sans maintien : barre cachée ; son modèle jamais modifié")
+check(gui.Stage.Card.HoldBar.Visible == false and bb.Card.Action.Text ~= "Steal", "sans maintien : barre cachée ; son modèle jamais modifié")
 hide(steal)
 step(0.3)
+
+print("\n== 12. Les trois gestes de Clément (L-996) : 0,6 → 1 en 0,15 s, × 0,92 à l'appui, × 1,15 à la fin, depuis le centre")
+local F = 1 / 60
+local function zoomOf(shown)
+	return shown.Stage:FindFirstChildOfClass("UIScale").Scale
+end
+local function scaleIs(expected, label, eps)
+	local lu = zoomOf(gui)
+	check(near(lu, expected, eps or 1e-3), `{label} : × {expected} (lu {lu})`)
+end
+local function boxIs(w, h, label) -- billboard et zone à toucher : jamais touchés par un geste
+	local target = gui:FindFirstChild("Hit", true)
+	check(near(gui.Size.X.Offset, w, 0.01) and near(gui.Size.Y.Offset, h, 0.01)
+		and (target == nil or (target.Parent == gui and target.Size == UDim2.fromScale(1, 1) and target:FindFirstChildOfClass("UIScale") == nil)),
+		`{label} : billboard {w} × {h} px, zone à toucher entière (lu {gui.Size.X.Offset} × {gui.Size.Y.Offset})`)
+end
+steal.HoldDuration = 1
+stand(0, 3, 5)
+show(steal, TOUCH)
+gui = guis()[1]
+scaleIs(0.6, "dès la création")
+check(gui.Stage.AnchorPoint == Vector2.new(0.5, 0.5) and gui.Stage.Position == UDim2.fromScale(0.5, 0.5) and gui.Stage.Size == UDim2.fromScale(1, 1) and gui.ClipsDescendants == false, "le dessin grossit depuis le centre du billboard, sans être coupé")
+step(F)
+scaleIs(0.6, "1re image de l'entrée")
+boxIs(240, 90, "pendant l'entrée")
+step(3 * F)
+scaleIs(0.9823, "0,05 s")
+step(3 * F)
+scaleIs(1.0356, "0,10 s (Back)")
+step(4 * F)
+scaleIs(1, "entrée finie en 0,15 s", 1e-9)
+hit = gui:FindFirstChild("Hit", true)
+local begun, ended = HOLDS.Begin, HOLDS.End
+hit.InputBegan:Fire(finger)
+check(HOLDS.Begin == begun + 1, "l'appui part tout de suite, sans attendre le geste")
+steal.PromptButtonHoldBegan:Fire()
+step(5 * F)
+scaleIs(0.92, "écrasée 0,05 s après l'appui", 1e-9)
+boxIs(240, 90, "écrasée")
+step(0.6)
+scaleIs(0.92, "maintien long : elle reste écrasée", 1e-9)
+check(near(gui.Stage.Card.HoldBar.HoldFill.Size.X.Scale, 0.683, 0.02), "la barre du maintien avance pendant ce temps")
+stand(0, 3, 14) -- s'éloigne sans lâcher : la distance change la taille, pas le geste
+step(0.3)
+scaleIs(0.92, "de loin, encore tenue", 1e-9)
+boxIs(168, 63, "de loin (14 studs)")
+stand(0, 3, 5)
+hit.InputEnded:Fire(finger)
+steal.PromptButtonHoldEnded:Fire()
+step(8 * F)
+scaleIs(1, "relâchée trop tôt : revenue à 1", 1e-9)
+steal.PromptButtonHoldBegan:Fire()
+step(5 * F)
+steal.Triggered:Fire()
+steal.PromptButtonHoldEnded:Fire()
+step(F)
+scaleIs(1.15, "action partie : 1re image du sursaut", 1e-9)
+boxIs(240, 90, "sursaut")
+step(3 * F)
+scaleIs(1.0667, "sursaut à 0,05 s")
+step(7 * F)
+scaleIs(1, "sursaut fini en 0,15 s", 1e-9)
+steal.TriggerEnded:Fire()
+steal.PromptButtonHoldBegan:Fire()
+step(2 * F)
+steal.PromptButtonHoldEnded:Fire()
+steal.Triggered:Fire()
+step(F)
+scaleIs(1.15, "événements dans l'autre ordre : même sursaut", 1e-9)
+steal.TriggerEnded:Fire()
+for _ = 1, 7 do -- appuis très rapides, coupés au milieu de chaque geste
+	steal.PromptButtonHoldBegan:Fire()
+	step(F)
+	steal.PromptButtonHoldEnded:Fire()
+	step(F)
+end
+steal.PromptButtonHoldBegan:Fire() -- appui et relâchement dans la même image
+steal.PromptButtonHoldEnded:Fire()
+step(8 * F)
+scaleIs(1, "appuis rapides : jamais bloquée", 1e-9)
+
+steal.PromptButtonHoldBegan:Fire()
+step(6 * F)
+hide(steal) -- le joueur sort de la portée en tenant l'appui : le moteur n'annonce plus rien à l'invite
+step(8 * F)
+check(#guis() == 1 and near(zoomOf(gui), 1, 1e-9), "cachée pendant l'appui : elle s'efface à sa taille, pas écrasée")
+show(steal, PAD)
+gui = guis()[1]
+scaleIs(1, "montrée de nouveau pendant sa sortie : ne regrossit pas", 1e-9)
+step(12 * F)
+scaleIs(1, "toujours à 1", 1e-9)
+steal.PromptButtonHoldBegan:Fire()
+step(5 * F)
+scaleIs(0.92, "manette : écrasée aussi", 1e-9)
+show(take) -- la cible change pendant l'appui : l'autre invite entre, celle-ci sort
+hide(steal)
+step(0.3)
+gui = guis()[1]
+check(#guis() == 1 and near(zoomOf(gui), 1, 1e-9), "cible changée pendant l'appui : la nouvelle entre jusqu'à 1, l'ancienne est retirée")
+hide(take)
+step(0.3)
+check(#guis() == 0 and anchors() == 0 and #HEARTBEAT.handlers == 0, "tout est retiré, plus rien par image")
+show(steal)
+step(0.05)
+steal.PromptButtonHoldBegan:Fire() -- appui pendant l'entrée
+step(5 * F)
+gui = guis()[1]
+scaleIs(0.92, "appui pendant l'entrée : l'écrasement prend la suite", 1e-9)
+hide(steal)
+step(0.3)
+
+-- Sans son modèle : l'aspect de Roblox, dont la largeur vient du texte mesuré.
+bb.Parent = nil
+show(steal)
+gui = guis()[1]
+for frame = 1, 12 do
+	step(F)
+	if frame == 1 or frame == 4 then
+		-- 72 (touche) + « Steal » 5 lettres × 9,5 px + 15 de marge.
+		boxIs(134.5, 72, `aspect de Roblox, image {frame} de l'entrée`)
+	end
+end
+scaleIs(1, "aspect de Roblox : entrée finie", 1e-9)
+steal.PromptButtonHoldBegan:Fire()
+step(0.3)
+scaleIs(0.92, "aspect de Roblox : écrasée", 1e-9)
+check(near(gui:FindFirstChild("KeyBox", true).Size.X.Scale, 1, 1e-9), "au clavier, la touche ne grandit plus à l'appui (elle cacherait l'écrasement)")
+hide(steal)
+step(0.3)
+show(steal, TOUCH)
+step(0.2)
+steal.PromptButtonHoldBegan:Fire()
+step(0.3)
+gui = guis()[1]
+check(near(gui:FindFirstChild("KeyBox", true).Size.X.Scale, 1.6, 1e-9), "au doigt, elle grandit toujours : l'anneau dépasse du doigt")
+hide(steal)
+step(0.3)
+check(HOLDS.Begin == begun + 1 and HOLDS.End == ended + 1, "un seul appui et un seul relâchement envoyés : les gestes n'en ajoutent aucun")
+check(#guis() == 0 and anchors() == 0 and #HEARTBEAT.handlers == 0, "fin : tout est retiré")
 check(NATIVE == 0, "aucune invite dessinée deux fois")
 check(not logHas("", "WARN", "client"), "aucun avertissement")
 summary()

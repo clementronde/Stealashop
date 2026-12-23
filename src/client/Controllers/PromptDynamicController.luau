@@ -12,6 +12,9 @@
 --   - Taille et opacité : courbe OnGlass, sa distance maximale ramenée à la portée de l'invite (MaxActivationDistance) ;
 --     jamais moins de MinHeightPx px de haut.
 --   - Entrée et sortie : OnGlass.FadeIn et FadeOut.
+--   - Gestes (L-996, Settings.Gestures) : le dessin grossit en entrant, s'écrase pendant le maintien, sursaute quand l'action
+--     part. Échelle recalculée à chaque image, sans tween : un geste en remplace un autre depuis l'échelle du moment et
+--     finit toujours à sa valeur. Invite sans maintien : Roblox n'annonce pas l'appui, seul le sursaut se joue.
 --   - Écran : gardée à ScreenMargin px des bords. Clavier et manette : à côté de l'anneau « HOLD » du tuto
 --     (UI_TutorialGesture, écran au-dessus du monde) au lieu d'être cachée dessous ; au doigt, elle reste sous l'anneau,
 --     qui montre où appuyer.
@@ -24,6 +27,7 @@ local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -33,6 +37,10 @@ local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local OnGlass = require(Config:WaitForChild("Shatter")).OnGlass
 local Settings = require(Config:WaitForChild("PromptDynamic"))
 local Look = require(script.Parent:WaitForChild("PromptDynamic"):WaitForChild("Look"))
+
+type Gesture = { From: number?, To: number, Time: number, Style: Enum.EasingStyle, Direction: Enum.EasingDirection }
+local Gestures: { Enter: Gesture, Press: Gesture, Release: Gesture, Done: Gesture } = Settings.Gestures :: any
+local ENTER_FROM = Settings.Gestures.Enter.From
 
 local SWITCH = "PromptDynamic"
 local GUI_NAME = "ProximityPrompts" -- le ScreenGui des invites de Roblox (CoreScripts/ProximityPrompt.lua), partagé
@@ -59,6 +67,10 @@ type Entry = {
 	Progress: number,
 	Press: number,
 	Fade: number,
+	Scale: number, -- échelle du dessin (gestes)
+	Gesture: Gesture, -- le geste en cours, ou le dernier fini
+	GestureFrom: number,
+	GestureAt: number, -- s depuis son départ
 	Down: boolean, -- doigt ou clic posé sur l'invite
 	Dirty: boolean,
 	Connections: { RBXScriptConnection },
@@ -299,6 +311,20 @@ local function release(entry: Entry)
 	end
 end
 
+local function play(entry: Entry, gesture: Gesture)
+	entry.Gesture = gesture
+	entry.GestureFrom = gesture.From or entry.Scale
+	entry.GestureAt = 0
+end
+
+-- Fin de l'appui : seulement si l'invite est écrasée. Après une action partie, le sursaut continue (ordre des deux
+-- événements sans importance).
+local function unpress(entry: Entry)
+	if entry.Gesture == Gestures.Press then
+		play(entry, Gestures.Release)
+	end
+end
+
 -- Invite cachée par le moteur ou détruite : plus d'appui possible, elle s'efface.
 local function close(entry: Entry)
 	if entry.Closing then
@@ -314,6 +340,7 @@ local function close(entry: Entry)
 		entry.Holding = false
 		entry.From, entry.Released = entry.Progress, 0
 	end
+	unpress(entry)
 	local hit = entry.View.Hit
 	if hit then
 		hit:Destroy()
@@ -401,6 +428,15 @@ local function stepGroup(group: Group, dt: number, root: Vector3?, camera: Camer
 end
 
 local function stepEntry(entry: Entry, dt: number)
+	-- Lue avant d'avancer : la première image d'un geste montre sa valeur de départ (× 1,15), même à 30 images par seconde.
+	local gesture = entry.Gesture
+	if entry.GestureAt >= gesture.Time then
+		entry.Scale = gesture.To
+	else
+		local k = TweenService:GetValue(entry.GestureAt / gesture.Time, gesture.Style, gesture.Direction)
+		entry.Scale = entry.GestureFrom + (gesture.To - entry.GestureFrom) * k
+		entry.GestureAt += dt
+	end
 	if entry.Holding then
 		entry.HoldTime += dt
 		entry.Progress = math.min(entry.HoldTime / math.max(entry.Prompt.HoldDuration, 1e-3), 1)
@@ -440,7 +476,7 @@ local function step(dt: number)
 	for _, group in groups do
 		stepGroup(group, dt, root, camera, inset)
 		for _, entry in group.Entries do
-			Look.Paint(entry.View, group.Alpha * entry.Fade, entry.Progress, entry.Press)
+			Look.Paint(entry.View, group.Alpha * entry.Fade, entry.Progress, entry.Press, entry.Scale)
 		end
 	end
 	if next(entries) == nil and stepper then
@@ -503,6 +539,10 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 		Progress = 0,
 		Press = 0,
 		Fade = 0,
+		Scale = ENTER_FROM,
+		Gesture = Gestures.Enter,
+		GestureFrom = ENTER_FROM,
+		GestureAt = 0,
 		Down = false,
 		Dirty = false,
 		Connections = {},
@@ -510,6 +550,7 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	joinGroup(entry, group)
 	if old then
 		entry.Fade = old.Fade -- montrée de nouveau pendant sa sortie, ou autre manette : sans clignoter
+		entry.Scale, entry.GestureFrom = old.Scale, old.Scale -- ni regrossir : elle finit d'où elle en est
 		remove(old)
 	end
 	entries[prompt] = entry
@@ -520,13 +561,16 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	on(prompt.PromptButtonHoldBegan, function()
 		entry.Holding = true
 		entry.HoldTime = 0
+		play(entry, Gestures.Press)
 	end)
 	on(prompt.PromptButtonHoldEnded, function()
 		entry.Holding = false
 		entry.From, entry.Released = entry.Progress, 0
+		unpress(entry)
 	end)
 	on(prompt.Triggered, function()
 		entry.Fired = true
+		play(entry, Gestures.Done)
 	end)
 	on(prompt.TriggerEnded, function()
 		entry.Fired = false
@@ -557,7 +601,7 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 			end
 		end)
 	end
-	Look.Paint(view, 0, 0, 0)
+	Look.Paint(view, 0, 0, 0, entry.Scale)
 	view.Gui.Parent = gui
 	if stepper == nil then
 		stepper = RunService.RenderStepped:Connect(step)

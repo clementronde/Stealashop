@@ -27,8 +27,8 @@
 --   - mini-éclats (petits cubes de verre), paillettes, petit nuage, éclair et un son de verre
 --     dont la hauteur monte quand les PV baissent (Hit.PitchMin à PV pleins, Hit.PitchMax à 0 PV,
 --     5.4 ; DEV-053).
---   - effet propre de l'arme (23/12, L-993, Features.WeaponHitFx / WeaponHitFxDev) : à la fin de playHitFx, en plus du reste,
---     mêmes moments, mêmes refus et même distance (Controllers/WeaponFx/WeaponHitFx). Module absent ou coupé : comme avant.
+--   - effet propre de l'arme (23/12, L-993, L-1016, Features.WeaponHitFx / WeaponHitFxDev) : dans playHitFx, à la place des
+--     paillettes et du petit nuage, qui restent s'il ne peut pas se jouer sur ce coup ; mêmes moments, mêmes refus et même distance (Controllers/WeaponFx/WeaponHitFx). Module absent ou coupé : comme avant.
 --   Celui qui frappe joue tout cela lui-même, creux compris (LocalHit, appelé par HitController),
 --   au marqueur Impact de son animation, au point qu'il vise (le point de la vitre le plus proche
 --   de lui, comme le serveur), avec un léger tremblement ; l'écho WindowHit de son coup est
@@ -2195,16 +2195,24 @@ local function playHitFx(windowId: string, point: Vector3, hitter: Player?, held
 		)
 	end
 	addGroup(group)
-	emitParticles(
-		if protoWorldOn() and Particles.HitSparkle ~= nil then "HitSparkle" else "Sparkle",
-		origin,
-		outward,
-		if low then Hit.SparklesLowEnd else Hit.Sparkles
-	)
-	emitParticles("Puff", origin, outward, if low then Hit.PuffLowEnd else Hit.Puff)
+	-- Clément 23/12 (L-1016) : l'effet propre de l'arme remplace les paillettes et le nuage ; pas joué ou en erreur : ils restent.
+	local own = false
+	if weaponHitFx then
+		safe(function()
+			own = weaponHitFx.Hit(hitter, held, windowId, origin, outward, groundY, carveLight())
+		end)
+	end
+	if not own then
+		emitParticles(
+			if protoWorldOn() and Particles.HitSparkle ~= nil then "HitSparkle" else "Sparkle",
+			origin,
+			outward,
+			if low then Hit.SparklesLowEnd else Hit.Sparkles
+		)
+		emitParticles("Puff", origin, outward, if low then Hit.PuffLowEnd else Hit.Puff)
+	end
 	hitFlash(origin)
 	playSound(Sounds.Hit, point, hitPitch(windowId))
-	weaponFx("Hit", hitter, held, windowId, origin, outward, groundY, carveLight())
 end
 
 -- Retour local d'un coup, joué une seule fois : creux au point visé, effets, puis ce qui

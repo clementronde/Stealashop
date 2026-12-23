@@ -173,30 +173,33 @@ end
 
 -- Cantin 22/12 : à partir du niveau affiché 26, un modèle de tapis par niveau : [niveau affiché] = variante
 -- (PLOT_Treadmill_<Variante>) ; pas encore livrée, ou niveau sans modèle : la dernière livrée avant lui, sinon le dernier
--- palier ci-dessus (MachineVariantService). Tous les noms : V0. nil zone 7 éteinte ; zones 8 à 12 : une fois ouvertes.
+-- palier ci-dessus (MachineVariantService). Noms de Clément (L-1016, 23/12). nil zone 7 éteinte ; zones 8 à 12 : une fois ouvertes.
 local TreadmillLevelVariants: { [number]: string }? = if ZONE7 then { [26] = "Japan" } else nil
 if TreadmillLevelVariants ~= nil then
-	for index, variant in { "PetShop", "Viking", "Egypt", "Knights", "Atlantis" } do
+	for index, variant in { "Hamster", "Forge", "Egypt", "Castle", "Turtle" } do
 		if optional("Rarities").ZoneOdds[index + 7] ~= nil then
 			TreadmillLevelVariants[index + 26] = variant
 		end
 	end
 end
 
--- L-1016 (Clément, 23/12) : ses dix tapis, [niveau affiché] = variante, dans les niveaux où le tapis d'avant ne changeait pas
--- (les paliers ci-dessus gardent leur premier niveau). Répartition V0, du plus simple au plus spectaculaire ; 17, 21 et 24
--- libres : le tapis du niveau d'avant. Features.TreadmillNewModels / …Dev, lu par l'appelant.
+-- L-1016 (Clément, 23/12, notes/2026-12-23_valide_matin/tapis_regle_25_niveaux.md) : ses tapis de 1 à 25, [niveau affiché] =
+-- variante, dans les niveaux où le tapis d'avant ne changeait pas (les paliers ci-dessus gardent leur premier niveau). Pas encore
+-- posé : le tapis du niveau d'avant. Features.TreadmillNewModels / …Dev, lu par l'appelant.
 local TreadmillNewVariants: { [number]: string } = {
-	[3] = "Pizzeria",
-	[5] = "Bowling",
-	[7] = "Ring",
-	[9] = "FireTruck",
-	[11] = "MoneyPress",
-	[13] = "Vault",
-	[15] = "Hamster",
-	[19] = "Forge",
-	[23] = "Castle",
-	[25] = "Turtle",
+	[3] = "Supermarket",
+	[5] = "Ring",
+	[7] = "Pizzeria",
+	[9] = "Bowling",
+	[11] = "Garage",
+	[13] = "Sorting",
+	[15] = "FireTruck",
+	[17] = "Cinema",
+	[19] = "Concert",
+	[21] = "UFO",
+	[23] = "MoneyPress",
+	[24] = "Vault",
+	[25] = "SkyMall",
 }
 
 -- Le tapis du niveau affiché `shown` (seule règle : MachineVariantService et l'image d'UnlockBannerController). On descend depuis

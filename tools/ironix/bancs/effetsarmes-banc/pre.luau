@@ -29,6 +29,10 @@ do
 		patch(FX, "local few = low or hitter ~= player or", "local few = low or")
 	elseif EA_MODE == "mut_contact" then
 		patch(FX, "if (contact - origin).Magnitude > CONTACT_REACH then", "if false then")
+	elseif EA_MODE == "mut_commun" then -- paillettes et nuage gardés avec l'effet propre
+		patch(SHATTER, "\tif not own then", "\tif true then")
+	elseif EA_MODE == "mut_rien" then -- effet propre annoncé même sans particule
+		patch(FX, "\treturn played", "\treturn true")
 	else
 		assert(EA_MODE == "allume", "mode inconnu : " .. tostring(EA_MODE))
 	end

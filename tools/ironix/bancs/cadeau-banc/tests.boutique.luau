@@ -63,7 +63,7 @@ end
 P1:SetAttribute("Income", 100)
 P1:SetAttribute("PaidRandomItems", "allowed")
 -- Cantin 23/12 (L-972) : l'écran de choix est celui de Clément, posé dans la place (ici un écran aux noms du contrat) ; passe
--- « sansecran » : pas encore livré ; « incomplet » : livré sans PlayerName. Attentes d'avant : tests.boutique.luau.avant-ecran.
+-- « sansecran » : pas encore livré ; « incomplet » : livré sans PlayerName ; « sanscroix » : sans CloseButton. Attentes d'avant : tests.boutique.luau.avant-ecran.
 do
 	local function ecranDeClement(name, displayOrder)
 		local screen = make("ScreenGui", { Name = name, ResetOnSpawn = false, DisplayOrder = displayOrder, Enabled = false })
@@ -80,7 +80,9 @@ do
 	end
 	if CADEAU_PASS ~= "sansecran" then
 		local screen = ecranDeClement("UI_GiftPicker", 60)
-		if CADEAU_PASS == "incomplet" then
+		if CADEAU_PASS == "sanscroix" then
+			screen.Root.CloseButton:Destroy()
+		elseif CADEAU_PASS == "incomplet" then
 			screen.Root.List.Template.PlayerName:Destroy()
 		end
 		screen.Parent = PLAYER_GUI

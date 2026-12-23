@@ -43,7 +43,7 @@ mutant() { # <nom> <fichier> <expression sed>
 	if [ "$stopped" = 0 ] && [ "$f" -gt 0 ]; then echo "  $1 : rouge comme attendu ($f raté(s) sur $c)"; else echo "  $1 : ÉCHEC, vert ou arrêté"; total_fails=$((total_fails + 1)); fi
 }
 CTRL=client/Controllers/PromptDynamicController.luau
-for name in ${*:-on coupe mutantportee mutantmin mutantanneau mutantappui mutantstyle mutantpoint}; do
+for name in ${*:-on coupe mutantportee mutantmin mutantanneau mutantappui mutantstyle mutantpoint mutantentree mutantbloque mutantsursaut mutantzone mutantlargeur}; do
 	case "$name" in
 	mutantportee) mutant "$name" $CTRL 's/distance \* OnGlass\.DistFar \/ math\.max(range, 1e-3)/distance/' ;;
 	mutantmin) mutant "$name" $CTRL 's/math\.max(group\.Scale, Settings\.MinHeightPx \/ view\.BaseHeight)/group.Scale/' ;;
@@ -51,6 +51,12 @@ for name in ${*:-on coupe mutantportee mutantmin mutantanneau mutantappui mutant
 	mutantappui) mutant "$name" $CTRL 's/^\t\tentry\.Prompt:InputHoldEnd()/\t\tlocal _ = nil/' ;;
 	mutantstyle) mutant "$name" $CTRL 's/Workspace\.DescendantAdded:Connect(adopt)/local _ = nil/' ;;
 	mutantpoint) mutant "$name" $CTRL 's/target = BigItemPrompt\.ClosestPoint(root, cf, size)/local _ = size/' ;;
+	# Gestes (L-996, 23/12)
+	mutantentree) mutant "$name" $CTRL 's/^local ENTER_FROM = .*/local ENTER_FROM = 1/' ;;
+	mutantbloque) mutant "$name" $CTRL '/^local function close(/,/^end/s/^\tunpress(entry)/\tlocal _ = nil/' ;;
+	mutantsursaut) mutant "$name" $CTRL 's/if entry\.Gesture == Gestures\.Press then/if true then/' ;;
+	mutantzone) mutant "$name" client/Controllers/PromptDynamic/Look.luau 's/^\t\thit\.Parent = gui/\t\thit.Parent = stage/' ;;
+	mutantlargeur) mutant "$name" client/Controllers/PromptDynamic/Look.luau 's/view\.Zoom\.Scale = 1 --/local _ = 1 --/' ;;
 	*)
 		play "$ROOT/src" "$name"
 		if [ "${VERBOSE:-}" = 1 ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR" || true; fi

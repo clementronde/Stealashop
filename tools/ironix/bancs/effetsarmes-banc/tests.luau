@@ -172,6 +172,18 @@ local function main()
 		table.sort(n)
 		return table.concat(n, "+")
 	end
+	-- Clément 23/12 (L-1016) : paillettes et nuage seulement sans effet propre ; le reste du coup ne change pas.
+	local OWN = if ON then "" else "5+24"
+	local function rest(t) -- cubes de verre créés, éclairs communs et sons de verre depuis t
+		local flashes = 0
+		for _, tween in TWEENS do
+			if tween.Instance:IsA("PointLight") and tween.Seen == nil and tween.Instance.Name ~= "Glow" then
+				tween.Seen = true
+				flashes += 1
+			end
+		end
+		return `{flashes} éclair, {soundCount("Glass_Hit", t)} son`
+	end
 	local function otherHits(id)
 		for _, handler in FAKE_REMOTES.HitWindow.serverHandlers do
 			taskLib.spawn(handler, OTHER, id or A)
@@ -187,6 +199,7 @@ local function main()
 	step(0.2)
 	check(copies() == 0, "rien au repos, arme en main")
 	local t = now()
+	rest(t)
 	tool.Activated:Fire()
 	step(0.1)
 	check(select(3, since(t)) == 0, "rien avant l'impact")
@@ -199,11 +212,15 @@ local function main()
 		-- Poignée (-3, 2, 16) + Contact (0 ; 3,53 ; 0,53), ramené à 0,15 stud devant la vitre (face à z = 19,8).
 		check(close(last("Shards").at, -3, 5.53, 19.65), `au bout de l'arme, devant la vitre (lu : {last("Shards").at})`)
 	end
+	check(#named("GlassCube") == 5, `les 5 bouts de verre restent (lu : {#named("GlassCube")})`)
 	n, lit = swings()
 	check(lit == 0, "gouttes coupées à l'impact")
 	step(1.5)
 	check(since(t) == (if ON then 35 else 0), "la réponse du serveur ne le rejoue pas")
-	check(common(t) == "5+24", `l'effet commun reste, une fois (lu : {common(t)})`)
+	check(common(t) == OWN, `ni paillettes ni nuage communs avec l'effet propre (lu : {common(t)})`)
+	local kept = rest(t)
+	check(kept == "1 éclair, 1 son", `l'éclair et le son restent (lu : {kept})`)
+	check(geoCalls(A, t) >= 1, "le creux reste")
 	check(copies() == (if ON then 1 else 0), "une copie pour ce joueur")
 	if not ON then
 		check(Workspace:FindFirstChild("_WeaponHitFX") == nil and #PRELOADED == 0, "coupé : ni dossier, ni copie, ni image préchargée")
@@ -224,7 +241,26 @@ local function main()
 	t = now()
 	tool.Activated:Fire()
 	step(0.5)
-	check(since(t) == (if ON then 10 else 0), "un modèle posé plus tard marche sans code")
+	check(since(t) == (if ON then 10 else 0) and common(t) == OWN, "un modèle posé plus tard marche sans code")
+	-- L'effet propre ne peut pas se jouer sur ce coup : l'effet commun reste.
+	model("Empty", Vector3.new(0, 3, 0), 0.5, {})
+	model("NoLow", Vector3.new(0, 3, 0), 0.5, { { "Bits", 6, 0 } })
+	tool = weapon(LOCAL, "Empty")
+	t = now()
+	tool.Activated:Fire()
+	step(0.5)
+	check(common(t) == "5+24", `modèle sans particules : l'effet commun (lu : {common(t)})`)
+	weapon(OTHER, "NoLow", Vector3.new(4, 2, 16))
+	t = now()
+	otherHits()
+	step(0.5)
+	check(common(t) == "5+24", `coup d'un autre, version légère à 0 : l'effet commun (lu : {common(t)})`)
+	weapon(OTHER, nil)
+	tool = weapon(LOCAL, "NoLow")
+	t = now()
+	tool.Activated:Fire()
+	step(0.5)
+	check(common(t) == OWN and since(t) == (if ON then 6 else 0), "la même en version complète : l'effet propre")
 
 	print("\n== 3. Disqueuse : retards, lumière, sol, clics rapides")
 	tool = weapon(LOCAL, "AngleGrinder")
@@ -278,7 +314,8 @@ local function main()
 	end
 	print(`       3 s de clics : {full} coups complets, {light} légers, {worst} lumières au plus en 1 s`)
 	-- Clics de 0 à 2,85 s, 5 coups par seconde : 0 ; 0,2 ; … ; 3,0 (le dernier clic, gardé), soit 16 coups.
-	check(#emits(t) == 32, `16 coups communs (paillettes et nuage) (lu : {#emits(t) / 2})`)
+	check(soundCount("Glass_Hit", t) == 16, `16 coups (sons de verre : {soundCount("Glass_Hit", t)})`)
+	check(#emits(t) == (if ON then 0 else 32), "version légère aussi : ni paillettes ni nuage")
 	check(full + light == (if ON then 16 else 0), `un effet par coup (lu : {full + light})`)
 	check(if ON then full >= 5 and light >= 5 and worst <= 3 and worst >= 1 else worst == 0, "jamais plus de 3 lumières par seconde")
 
@@ -318,7 +355,7 @@ local function main()
 	step(0.05)
 	local new5 = weapon(LOCAL, "FishBone")
 	step(0.6)
-	check(since(t) == 0, "changée pendant le geste : ni l'ancienne ni la nouvelle")
+	check(since(t) == 0 and common(t) == "5+24", "changée pendant le geste : ni l'ancienne ni la nouvelle, l'effet commun")
 	check(select(1, swings()) == 0, "plus de gouttes sur l'arme rangée")
 	step(1.5)
 	check(copies() == 0, `l'ancienne copie est retirée (lu : {copies()})`)
@@ -346,7 +383,7 @@ local function main()
 	t = now()
 	otherHits()
 	step(1)
-	check(since(t) == (if ON then 17 else 0), `version légère : 17 (lu : {since(t)})`)
+	check(since(t) == (if ON then 17 else 0) and common(t) == OWN, `version légère : 17, sans l'effet commun (lu : {since(t)})`)
 	check(#lights(t) == 0, "sans lumière")
 	t = now()
 	weapon(OTHER, "MagmaHammer", Vector3.new(4, 2, 0))
@@ -393,7 +430,7 @@ local function main()
 	t = now()
 	tool.Activated:Fire()
 	step(1)
-	check(common(t) == "5+24" and since(t) == (if ON then 35 else 0), "porte d'un joueur : même règle que l'effet commun")
+	check(common(t) == OWN and since(t) == (if ON then 35 else 0), "porte d'un joueur : même règle que l'effet commun")
 
 	print("\n== 8. Téléphone, VISUAL EFFECTS sur OFF")
 	tool = weapon(LOCAL, "AngleGrinder", Vector3.new(-140, 2, 16))
@@ -413,7 +450,7 @@ local function main()
 	t = now()
 	tool.Activated:Fire()
 	step(1)
-	check(since(t) == 0 and copies() == 0, "OFF : rien")
+	check(since(t) == 0 and copies() == 0 and common(t) == "", "OFF : rien, comme aujourd'hui")
 	LOCAL:SetAttribute("VfxEnabled", true)
 
 	local warned = warnings()

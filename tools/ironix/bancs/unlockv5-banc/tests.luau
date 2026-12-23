@@ -204,7 +204,7 @@ do
 
 	-- Image du tapis proposé : { niveau affiché proposé, variante } (Silver aux niveaux 2 et 3… Void 20 et 21, Casino 22 à 25,
 	-- Japan 26, puis un modèle par niveau). Le niveau enregistré du joueur est deux de moins.
-	local ALL = { "Base", "Silver", "Gold", "CashRegister", "Police", "LaserVault", "Ice", "Toxic", "Candy", "Fire", "Void", "Casino", "Japan", "PetShop", "Viking", "Egypt", "Knights", "Atlantis" }
+	local ALL = { "Base", "Silver", "Gold", "CashRegister", "Police", "LaserVault", "Ice", "Toxic", "Candy", "Fire", "Void", "Casino", "Japan", "Hamster", "Forge", "Egypt", "Castle", "Turtle" }
 	local function assets(without, model)
 		return function(root)
 			local icons = root:Add(new("Folder", "Icons"))
@@ -223,7 +223,7 @@ do
 	for _, c in {
 		{ 2, "Silver" }, { 3, "Silver" }, { 4, "Gold" }, { 6, "CashRegister" }, { 8, "Police" }, { 10, "LaserVault" }, { 12, "Ice" }, { 14, "Toxic" },
 		{ 16, "Candy" }, { 18, "Fire" }, { 19, "Fire" }, { 20, "Void" }, { 21, "Void" }, { 22, "Casino" }, { 25, "Casino" }, { 26, "Japan" },
-		{ 27, "PetShop" }, { 28, "Viking" }, { 29, "Egypt" }, { 30, "Knights" }, { 31, "Atlantis" },
+		{ 27, "Hamster" }, { 28, "Forge" }, { 29, "Egypt" }, { 30, "Castle" }, { 31, "Turtle" },
 	} do
 		a = treadmill({ TreadmillLevel = c[1] - 2 }, assets(), c[1] > 25)
 		check(a.id() == "Treadmill" and a.find("Icon").Image == (if ON then "tex:" .. c[2] else "posée"), `image du tapis niveau {c[1]} : {c[2]} (reçu {tostring(a.id())}, {a.find("Icon").Image})`)
@@ -231,17 +231,17 @@ do
 	a = treadmill({ TreadmillLevel = 24 }, assets(nil, "Japan"), true)
 	check(a.find("Icon").Image == (if ON then "tex:Casino" else "posée"), `niveau 26 sans le modèle Japan : le Casino, comme dans la boutique (reçu {a.find("Icon").Image})`)
 	-- L-1016 (Features.TreadmillNewModels, allumé dans le dépôt) : le tapis neuf du niveau proposé, quand son modèle est livré.
-	local function pizzeria(image)
+	local function supermarket(image)
 		return function(root)
 			assets()(root)
-			root:FindFirstChild("Plots"):Add(new("Model", "PLOT_Treadmill_Pizzeria"))
-			if image then root:FindFirstChild("Icons"):Add(new("Decal", "UI_Icon_Treadmill_Pizzeria", { Texture = "tex:Pizzeria" })) end
+			root:FindFirstChild("Plots"):Add(new("Model", "PLOT_Treadmill_Supermarket"))
+			if image then root:FindFirstChild("Icons"):Add(new("Decal", "UI_Icon_Treadmill_Supermarket", { Texture = "tex:Supermarket" })) end
 		end
 	end
-	a = treadmill({ TreadmillLevel = 1 }, pizzeria(true))
-	check(a.find("Icon").Image == (if ON then "tex:Pizzeria" else "posée"), `niveau 3, Pizzeria livré : son image (reçu {a.find("Icon").Image})`)
-	a = treadmill({ TreadmillLevel = 1 }, pizzeria(false))
-	check(a.find("Icon").Image == "posée" and #a.w.warns == 0, "niveau 3, Pizzeria sans image livrée : celle de l'écran, pas celle d'un autre tapis")
+	a = treadmill({ TreadmillLevel = 1 }, supermarket(true))
+	check(a.find("Icon").Image == (if ON then "tex:Supermarket" else "posée"), `niveau 3, Supermarket livré : son image (reçu {a.find("Icon").Image})`)
+	a = treadmill({ TreadmillLevel = 1 }, supermarket(false))
+	check(a.find("Icon").Image == "posée" and #a.w.warns == 0, "niveau 3, Supermarket sans image livrée : celle de l'écran, pas celle d'un autre tapis")
 	a = treadmill({ TreadmillLevel = 2 }, assets("Gold"))
 	check(a.id() == "Treadmill" and a.find("Icon").Image == "posée" and #a.w.warns == 0, "image Gold absente : celle de l'écran, sans message")
 	a = treadmill({ TreadmillLevel = 2 })

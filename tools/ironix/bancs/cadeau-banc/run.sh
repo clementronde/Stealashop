@@ -135,6 +135,7 @@ prepare() { # prepare <copie> <passe>
 		coupe) subst "$G" 1 'if not Monetization\.GiftsOn\(\) or not MonetizationService\.IsEnabled\(\) or Monetization\.PurchasesDisabled then' 'if not MonetizationService.IsEnabled() or Monetization.PurchasesDisabled then' || return 1 ;;
 		intention) subst "$G" 1 'intents\[offer\.GiftKey\] = nil\r?\n\t\t\tprune\(sent' "prune(sent" || return 1 ;;
 		hebdo) subst "$G" 1 'MonetizationService\.WeeklyRobux\(buyer, offer\)' 'local _ = offer' || return 1 ;;
+		doublecompte) subst "$G" 1 'if purchases\[purchaseId\] == nil then -- relu' 'if true then -- relu' || return 1 ;;
 		sansecran) subst "$COPY/client/Controllers/GiftController.luau" 1 'return resolveView\(\) ~= nil' 'return true' || return 1 ;;
 		*) echo "  mutant inconnu : $CADEAU_MUTANT"; return 1 ;;
 	esac
@@ -145,10 +146,10 @@ FILES="shared server/Services/QuestService.luau server/Services/WheelService.lua
 CFILES="shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau client/Controllers/GiftController.luau"
 for PART in ${PARTS:-serveur boutique}; do
 	LIST="on paliers sanspass off id0 test"
-	[ "$PART" = "boutique" ] && LIST="on sanspass off id0 sansecran incomplet"
+	[ "$PART" = "boutique" ] && LIST="on sanspass off id0 sansecran incomplet sanscroix"
 	for PASS in ${PASSES:-$LIST}; do
 		if [ "$PART" = "boutique" ]; then
-			case "$PASS" in on | sanspass | off | id0 | sansecran | incomplet) ;; *) continue ;; esac
+			case "$PASS" in on | sanspass | off | id0 | sansecran | incomplet | sanscroix) ;; *) continue ;; esac
 			COPY="$TMP/src-b-$PASS"
 			if ! prepare "$COPY" "$PASS"; then failed=$((failed + 1)); continue; fi
 			for name in RobuxTierCards UiMatchMockups RobuxShopFixes1612 RobuxShopV26Fixes1612; do

@@ -2173,7 +2173,7 @@ table.insert(UI.Screens, {
 	Elements = {
 		{ Path = "Root", Class = "GuiObject" },
 		{ Path = "Root.Title", Class = "TextLabel", Optional = true, Note = "pas de titre « Gift <offre> to… »" },
-		{ Path = "Root.CloseButton", Class = BUTTON, Optional = true, Note = "l'écran se ferme avec la boutique ou au choix d'un joueur seulement" },
+		{ Path = "Root.CloseButton", Class = BUTTON },
 		{ Path = "Root.List", Class = "GuiObject" },
 		{ Path = "Root.List.Template", Class = "GuiObject", Template = true },
 		{ Path = "Root.List.Template.PlayerName", Class = "TextLabel" },
