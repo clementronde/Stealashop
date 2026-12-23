@@ -61,8 +61,8 @@ local function state(tag, W, last)
 	for index, want in OLD do
 		local tool = Tools.List[index]
 		check(tool.Id == want[1] and tool.Order == index and tool.Power == want[2] and tool.Price == want[3], `{tag} : {want[1]} au rang {index}, {want[2]} à {want[3]} $ (obtenu {tool.Id}, {tool.Power} à {tool.Price} $)`)
-		-- La zone 7 ouverte, Magma Hammer est son arme de kit : + l'aura Royal, 6 Qa (règle d'avant L-993).
-		local shown = if want[1] == "MagmaHammer" and last >= 7 then 96e15 else want[4]
+		-- 23/12 : l'aura Royal est payée une seule fois, avec l'arme de la zone 6 : Magma Hammer à 90 Qa, zone 7 ouverte ou non.
+		local shown = want[4]
 		same(AuraMerge.ToolPrice(tool), shown, `{tag} : prix en jeu de {want[1]}`)
 	end
 	local spec = {}
@@ -99,6 +99,7 @@ local function state(tag, W, last)
 		same(tool.Power, want.Power, here .. " : puissance")
 		same(tool.Price, want.Price, here .. " : prix")
 		same(Format.money(AuraMerge.ToolPrice(tool)), want.Shown, here .. " : prix montré")
+		same(AuraMerge.ToolPrice(tool), want.Price, here .. " : prix en jeu, sans repayer l'aura Royal")
 		same(AuraMerge.ToolPower(tool), want.Force, here .. " : dégâts d'un coup en jeu")
 		local Z = Zones[zone]
 		check(#Z.Kit == 2 and Z.Kit[1] == want.Id and Z.Kit[2] == "Royal", `{here} : arme du kit de la zone {zone} ({series(Z.Kit)})`)
