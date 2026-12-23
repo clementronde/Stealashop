@@ -57,6 +57,8 @@
 -- API (serveur) :
 --   ItemRainService.IsRaining() -> boolean    l'événement tourne sur ce serveur
 --   ItemRainService.CanStart() -> (boolean, string)   L-186 : un point de chute existe ; sinon la raison (anglais)
+--   ItemRainService.FindSpotIn(wanted) -> Vector3?   23/12 (EventActionsService) : un sol libre de la rue d'une zone, mêmes
+--                                             règles que la pluie sur le sol (L-186), sans rien faire tomber (voir Wanted)
 --   ItemRainService.GetStats() -> Stats       copie : Dropped, PickedUp, Banked depuis le début de la pluie en cours
 --                                             (ou de la dernière), OnGround = objets de la pluie encore au sol
 
@@ -74,6 +76,10 @@ local Net = require(Shared.Net.Net)
 local ClientMotion = require(Shared.ClientMotion) -- Cantin 18/12 (Features.ItemRainClientFall) : chute jouée par les clients
 local LiveFeatures = require(Shared.LiveFeatures)
 local SafeZone = require(Shared.SafeZone)
+local StoreZone: any = (function(): any -- 23/12 (FindSpotIn) ; absent (faux arbres des bancs plus anciens) : aucun magasin
+	local module = Shared:FindFirstChild("StoreZone")
+	return if module ~= nil then (require :: any)(module) else { Contains = function() return nil end }
+end)()
 local CarryTypes = require(Shared.Types.Carry)
 
 local CarryService = require(script.Parent.CarryService)
@@ -386,10 +392,32 @@ local function currentAreas(byGround: boolean): { Area }
 	return areas
 end
 
+-- 23/12 (FindSpotIn) : point demandé par un autre service. Zone : la rue entre les magasins de cette zone (jamais ItemRain.Zones) ;
+-- Taken, Spacing : à cette distance au moins de ces points ; Clearance : place libre autour ; Near, Radius : dans le carré de
+-- demi-côté Radius autour de Near (facultatif).
+export type Wanted = { Zone: number, Taken: { Vector3 }, Spacing: number, Clearance: number, Near: Vector3?, Radius: number? }
+
+-- La rue de la zone voulue, réduite au carré autour de Near ; vide si rien ne reste.
+local function wantedAreas(wanted: Wanted): { Area }
+	local area = streetBetweenStores(wanted.Zone)
+	if area == nil then
+		return {}
+	end
+	local near, radius = wanted.Near, wanted.Radius
+	if near ~= nil and radius ~= nil then
+		local center = area.Frame.Position -- streetBetweenStores : aligné sur le monde
+		local minX, maxX = math.max(center.X - area.HalfX, near.X - radius), math.min(center.X + area.HalfX, near.X + radius)
+		local minZ, maxZ = math.max(center.Z - area.HalfZ, near.Z - radius), math.min(center.Z + area.HalfZ, near.Z + radius)
+		area.Frame = CFrame.new((minX + maxX) / 2, center.Y, (minZ + maxZ) / 2)
+		area.HalfX, area.HalfZ = (maxX - minX) / 2, (maxZ - minZ) / 2
+	end
+	return { area }
+end
+
 -- Un point au sol du couloir pour un nouvel objet, et sa zone ; nil sans point à ce tour.
-local function findSpot(): (Vector3?, number)
-	local byGround = groundOn()
-	local list = currentAreas(byGround)
+local function findSpot(wanted: Wanted?): (Vector3?, number)
+	local byGround = wanted ~= nil or groundOn()
+	local list = if wanted then wantedAreas(wanted) else currentAreas(byGround)
 	local total = 0
 	for _, area in list do
 		total += area.Weight
@@ -399,11 +427,12 @@ local function findSpot(): (Vector3?, number)
 	end
 	local rays = newRays()
 	local bodies = table.clone(rays.Exclude) -- sans les volumes invisibles : un mur invisible mais plein compte
+	local clearance = if wanted then wanted.Clearance else ItemRain.Clearance
 	local offsets = {
-		Vector3.new(ItemRain.Clearance, 0, 0),
-		Vector3.new(-ItemRain.Clearance, 0, 0),
-		Vector3.new(0, 0, ItemRain.Clearance),
-		Vector3.new(0, 0, -ItemRain.Clearance),
+		Vector3.new(clearance, 0, 0),
+		Vector3.new(-clearance, 0, 0),
+		Vector3.new(0, 0, clearance),
+		Vector3.new(0, 0, -clearance),
 	}
 	for _ = 1, ItemRain.SpawnTries do
 		local roll = random:NextNumber() * total
@@ -455,12 +484,17 @@ local function findSpot(): (Vector3?, number)
 			warnOnce("stores", `aucun magasin PNJ (tag {STORE_TAG}, attribut {ZONE_ATTRIBUTE}) dans la carte : rien ne tombe`)
 			return nil, 0
 		end
-		if table.find(ItemRain.Zones, zone) == nil then
+		if wanted then
+			if zone ~= wanted.Zone or StoreZone.Contains(ground) ~= nil or StoreZone.Contains(standing) ~= nil then
+				continue
+			end
+		elseif table.find(ItemRain.Zones, zone) == nil then
 			continue
 		end
 		local free = true
-		for _, other in onGround do
-			if (other - ground).Magnitude < ItemRain.MinSpacing then
+		local spacing = if wanted then wanted.Spacing else ItemRain.MinSpacing
+		for _, other in if wanted then wanted.Taken else onGround :: any do
+			if (other - ground).Magnitude < spacing then
 				free = false
 				break
 			end
@@ -643,6 +677,10 @@ function ItemRainService.CanStart(): (boolean, string)
 		return false, ItemRain.Messages.NoGround
 	end
 	return true, ""
+end
+
+function ItemRainService.FindSpotIn(wanted: Wanted): Vector3?
+	return (findSpot(wanted))
 end
 
 function ItemRainService.GetStats(): Stats

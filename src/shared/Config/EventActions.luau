@@ -1,0 +1,82 @@
+--!strict
+-- Actions des admin abuse à thème (L-1023, décision de Clément, oui de Cantin, 23/12 : « quelque chose à faire tout de suite »).
+-- Lu par EventActionsService (serveur) ; interrupteur : Config/Features.EventActions. Toutes les valeurs sont V0, à régler en jeu ;
+-- quantité et contenu mesurés au simulateur (tools/ironix/equilibrage/sim-v1/etudes/abuseaction-2312).
+--
+-- Une vague toutes les WaveInterval s, Waves au plus par lancement, à l'heure de début du thème : la même sur tous les serveurs.
+-- Unités : secondes, studs.
+
+local DeepFreeze = require(script.Parent.DeepFreeze)
+
+local EventActions = {
+	-- Id du thème (Config/AdminAbuse.Themes) de chaque action.
+	DiscoTheme = "Disco",
+	MeteorTheme = "MeteorShower",
+
+	-- Rythme ------------------------------------------------------------------------------------------
+	-- 3 vagues = 3 caisses par joueur au plus. La dernière est finie 5 min 30 après le début (un thème dure 6 min).
+	Waves = 3,
+	FirstDelay = 10,
+	WaveInterval = 110,
+	LateStart = 5, -- vague manquée de plus de 5 s (serveur qui démarre) : elle n'a pas lieu ici
+	MinDayLeft = 45, -- pas de vague si la nuit tombe dans moins de 45 s (couloir fermé) : elle n'a pas lieu
+
+	-- Caisses -----------------------------------------------------------------------------------------
+	-- Une par joueur et par vague, de SA zone (la plus haute braquée), aux chances des rayons de cette zone. ExactRarity : l'objet est
+	-- de la rareté de la caisse (la chance compte pour le poids et les mutations), comme la Fortune Tower.
+	MaxCrates = 6, -- par vague, tout le serveur
+	ExactRarity = true,
+	StoreIdPrefix = "Truck_EventAction_", -- « Truck_ » : pas de magasin, pas de vigile de jour, comme le camion
+	CrateSpacing = 6, -- centre à centre
+	CenterClearance = 8, -- place libre autour du centre de la vague (ou du météore)
+	RingRadius = 5, -- sans autre place : en cercle autour du centre, dans CenterClearance
+
+	-- DISCO ------------------------------------------------------------------------------------------
+	BallHeight = 45, -- boule au-dessus de la rue
+	BallMoveTime = 3, -- elle va d'une zone à l'autre, puis lâche ses caisses
+	CrateRadius = 30, -- caisses à 30 studs au plus (de chaque côté) sous la boule
+	CrateLifetime = 75,
+
+	-- METEOR SHOWER ------------------------------------------------------------------------------------
+	PlayersPerMeteor = 2, -- 1 météore pour 1 ou 2 joueurs, 2 pour 3 ou 4…
+	MaxMeteors = 3,
+	-- PV en COUPS (un coup = 1, quelle que soit l'arme) = HitsPerPlayer × joueurs présents ÷ météores, arrondi au-dessus.
+	HitsPerPlayer = 30, -- 6 s à 5 coups par seconde
+	MinHits = 5, -- coups comptés par le serveur pour avoir droit à une caisse
+	MeteorSpacing = 22,
+	FallTime = 2.5,
+	FallFrom = Vector3.new(60, 150, 0), -- départ de la chute, depuis le point d'impact
+	MeteorLifetime = 60, -- pas cassé : il part sans rien laisser
+	MeteorCrateRadius = 16,
+	MeteorCrateLifetime = 40,
+
+	NoticeInterval = 2, -- au plus un message de refus par joueur toutes les 2 s
+
+	-- Modèles de Clément, dans ReplicatedStorage/Assets (dossier proposé : Events). Absents : repli du code, jeu DEV et Studio seulement.
+	BallAsset = "ENV_Event_DiscoBall", -- pivot au centre de la boule
+	MeteorAsset = "ENV_Event_Meteor", -- pivot en bas au centre
+	FallbackBallSize = 24,
+	FallbackMeteorSize = 10,
+	-- Posés sur le météore : coups restants et de départ, pour la barre que fera Clément.
+	HitsAttribute = "MeteorHits",
+	MaxHitsAttribute = "MeteorMaxHits",
+
+	-- Textes du jeu (anglais), bandeau Notify d'avant.
+	Messages = {
+		DiscoWave = "DISCO: the ball drops crates in Zone %d! One for each player: run!",
+		MeteorWave = "METEOR SHOWER: meteors crashed in Zone %d! Break them together!",
+		MeteorBroken = "Meteor destroyed! One of the crates is yours.",
+		OtherZone = "This crate is from Zone %d. Yours is a Zone %d crate.",
+		AlreadyOpened = "One crate per player each wave. Wait for the next one!",
+		NotEntitled = "This crate isn't yours. Join the next wave!",
+	},
+}
+
+local meteorTotal = EventActions.FallTime + EventActions.MeteorLifetime + EventActions.MeteorCrateLifetime
+assert(meteorTotal <= EventActions.WaveInterval, "Config.EventActions : météore et ses caisses plus longs que WaveInterval")
+assert(EventActions.BallMoveTime + EventActions.CrateLifetime <= EventActions.WaveInterval, "Config.EventActions : caisses plus longues que WaveInterval")
+assert(EventActions.RingRadius <= EventActions.CenterClearance, "Config.EventActions : cercle de secours hors de la place libre")
+
+export type EventActions = typeof(EventActions)
+
+return DeepFreeze(EventActions)

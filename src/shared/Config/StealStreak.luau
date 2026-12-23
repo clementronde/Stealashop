@@ -13,7 +13,7 @@ local StealStreak = {
 
 	-- Objets rapportés qui ne sont pas des vols (début du StoreId d'UnboxService.OnItemStowed) : Fortune Tower et pluie d'objets.
 	-- Camion et fourgon blindé comptent comme un magasin (V0).
-	NotThefts = { "Truck_Fortune_", "Truck_ItemRain" },
+	NotThefts = { "Truck_Fortune_", "Truck_ItemRain", "Truck_EventAction_" }, -- L-1023 : caisses de DISCO et METEOR SHOWER
 	-- Portages ratés (CarryService.OnCarryEnded) qui valent une capture : agent de sécurité et piège d'une boutique. Les coups
 	-- de batte et les vigiles ont leurs propres événements.
 	CaughtReasons = { Bodyguard = true, Trap = true } :: { [string]: boolean },

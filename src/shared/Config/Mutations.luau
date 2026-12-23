@@ -97,7 +97,7 @@ local EFFECTS: { Entry } = {
 -- Glitch (×4, 1 %) : plus fréquentes, parce qu'elles n'existent que pendant les 6 min de leur événement.
 local EVENT_EFFECTS: { Entry } = {
 	{ Id = "Disco", DisplayName = "Disco", DisplayNameUpper = "DISCO", Scale = 1, IncomeMultiplier = 3, Chance = 5, Theme = "Disco" }, -- V0
-	{ Id = "Meteor", DisplayName = "Meteor", DisplayNameUpper = "METEOR", Scale = 1, IncomeMultiplier = 4, Chance = 4, Theme = "MeteorShower" }, -- V0
+	{ Id = "Meteor", DisplayName = "Lava", DisplayNameUpper = "LAVA", Scale = 1, IncomeMultiplier = 4, Chance = 4, Theme = "MeteorShower" }, -- V0 ; L-1023 (Clément, 23/12) : nom affiché LAVA, l'Id reste Meteor
 }
 
 -- V0 : séparateur des deux familles sur l'étiquette BB_Box (« BIG · GOLD »), comme l'exemple de la
