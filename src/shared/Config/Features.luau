@@ -2464,15 +2464,16 @@ local Features = {
 	-- jour du 18/12. Allumé (avec le catalogue v3) : Config/Rarities.ZoneOdds[7] (Épique, Légendaire, Mythique, Secret),
 	-- Config/Zones[7] (vitesse, kit, PV, vigile, retour), les 12 objets Z7_ de Config/Items, le Renard à neuf queues compris
 	-- (Secret de la zone 7), les colis BOX_Z7_<Rareté> (Shared/BoxModel), et la fin de map de la zone 7 (tag MapEnd, NextZoneService).
-	-- Lu au chargement des modules (pas dans LiveFeatures.Hot) : pris au prochain serveur. ÉTEINT PARTOUT, DEV compris
-	-- (exception à la règle DEV = PROD, 12/12) : la map et les modèles de la zone 7 ne sont pas encore posés ; on l'allume
-	-- quand Clément les aura posés. false = exactement le jeu d'avant (6 zones).
+	-- Lu au chargement des modules (pas dans LiveFeatures.Hot) : pris au prochain serveur. L-1019 (Clément, oui de Cantin le
+	-- 23/12) : ALLUMÉE AU DEV SEULEMENT, pour s'y promener et braquer ses deux magasins ; éteinte en PROD. La rue de Clément
+	-- (ServerStorage/_ZonesAVenir/Zone_7) est posée dans la map au démarrage du serveur par ZoneMapService, qui ouvre aussi la
+	-- fin de la zone 6. false = exactement le jeu d'avant (6 zones).
 	-- Cantin 22/12 (docs/claude/notes/2026-12-22_calage_zones_7_a_12.md) : tout le reste de la zone 7 suit cet interrupteur, rien
 	-- d'autre à coder le jour de l'allumage : tapis niveau 26 (Config/Upgrades), trail × 40 (Config/Cosmetics), vitrine
 	-- cassable seul, seuil des annonces (Config/Announce). Plus de bonus × 3 par zone braquée (Cantin, 22/12 au soir).
 	Zone7 = false,
-	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Éteinte aussi (voir Zone7).
-	Zone7Dev = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	Zone7Dev = true,
 	-- L-768 (VFX-005, essai 4 validé par Clément le 10/12 ; feu vert de Cantin le 12/12) : la mise en scène de l'ouverture
 	-- du colis chez l'ouvreur (Reveal/UnboxCinema, Config/Unbox.Cinema) : rapprochement sous un halo blanc, orbite autour de
 	-- l'objet, taille à l'écran qui pulse à chaque étape du poids, barres noires (UI_Unbox.BarTop / BarBottom), flashs
@@ -5441,6 +5442,11 @@ local Features = {
 	-- l'essai de Cantin. false = comme avant.
 	MoneyFixes2212 = false,
 	MoneyFixes2212Dev = true,
+	-- Décors animés de Clément (23/12, note petit_dragon.md) : un Model ENV_* de la map avec AnimationController et
+	-- Animations/Boucle joue sa boucle chez le joueur à 250 studs ou moins, et ses effets au marqueur Souffle
+	-- (ZoneMapService pose le tag DecorLoop au démarrage, DecorLoopController joue). Visuel seul. false = décors immobiles.
+	DecorLoops = true,
+	DecorLoopsDev = true,
 }
 
 export type Features = typeof(Features)

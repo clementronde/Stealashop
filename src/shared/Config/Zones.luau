@@ -2,7 +2,7 @@
 -- Les 6 zones de magasins PNJ du couloir (Partie 1, section 4).
 -- Zones[n] = zone n. Le code retrouve les magasins par le tag `NPCStore` et
 -- l'attribut `Zone` (1 à 6), jamais par leur nom. L-771 : une 7e zone (Japan) avec Features.Zone7 / Zone7Dev ; partout,
--- le nombre de zones est #Zones (6 éteinte, 7 allumée).
+-- le nombre de zones est #Zones (6 éteinte, 7 allumée). Sa rue est posée dans la map par ZoneMapService (serveur).
 --
 -- Rééquilibrage v2, passes 1 à 3 (Cantin, 2026-11-14 ; docs/claude/notes/equilibrage-v2-proposition.md,
 -- sections « Passe 3 du 14/11 (8 s) », P2.2, P2.3 et 4.1 ; V0 proposés). Chaque zone fixe deux choses, SpeedRequired et son kit (Kit) ;

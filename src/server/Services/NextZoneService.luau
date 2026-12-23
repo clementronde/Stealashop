@@ -110,7 +110,7 @@ function NextZoneService.ApplyMapEnds(lastZone: number?): number
 end
 
 function NextZoneService.Start()
-	local ok, err = pcall(NextZoneService.ApplyMapEnds, nil)
+	local ok, err = pcall(NextZoneService.ApplyMapEnds, Workspace:GetAttribute("MapLastZone") :: any) -- ZoneMapService (L-1019) : dernière zone vraiment posée ; nil : #Zones
 	if not ok then
 		warn(`[NextZoneService] fins du couloir (MapEnd) : {err}`)
 	end

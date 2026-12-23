@@ -63,8 +63,11 @@ local function world(flags, gameId, without)
 		if cache[path] ~= nil then return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
 		if path == "shared/Config/Features" then
+			-- L-1019 (Cantin 23/12) : Zone7Dev est allumé dans le fichier ; chaque cas part de tout éteint.
+			local k
+			src, k = string.gsub(src, "\n\tZone7Dev = true,", "\n\tZone7Dev = false,")
+			assert(k == 1, "Zone7Dev = true introuvable")
 			for _, flag in flags do
-				local k
 				src, k = string.gsub(src, `\n\t{flag} = false,`, `\n\t{flag} = true,`)
 				assert(k == 1, `{flag} = false introuvable`)
 			end

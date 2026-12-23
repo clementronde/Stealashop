@@ -86,10 +86,12 @@ local function world(on, gameId)
 		local path = n.__path
 		if cache[path] ~= nil then return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
-		if path == "shared/Config/Features" and on then
-			local n1
-			src, n1 = string.gsub(src, "\tZone7Dev = false,", "\tZone7Dev = true,")
-			assert(n1 == 1, "Zone7Dev = false introuvable")
+		if path == "shared/Config/Features" then
+			-- L-1019 (Cantin 23/12) : Zone7Dev est allumé dans le fichier ; la passe éteinte le coupe.
+			assert(string.find(src, "\tZone7Dev = true,", 1, true), "Zone7Dev = true introuvable")
+			if not on then
+				src = string.gsub(src, "\tZone7Dev = true,", "\tZone7Dev = false,")
+			end
 		end
 		local fn = assert(loadstring(src, "=" .. path))
 		setfenv(fn, setmetatable({ script = n, game = game, workspace = W.workspace, require = W.req, warn = function() end, task = { defer = function(fn) fn() end, delay = function(_, fn) fn() end } }, { __index = getfenv(0) }))

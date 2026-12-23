@@ -92,6 +92,12 @@ local function world(gameId, edit)
 		local path = n.__path
 		if cache[path] ~= nil then return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
+		if path == "shared/Config/Features" then
+			-- L-1019 (Cantin 23/12) : Zone7Dev est allumé dans le fichier ; ce banc part de la zone éteinte puis l'allume lui-même.
+			local n
+			src, n = string.gsub(src, "\tZone7Dev = true,", "\tZone7Dev = false,")
+			assert(n == 1, "Zone7Dev = true introuvable")
+		end
 		if edit then src = edit(path, src) end
 		local fn = assert(loadstring(src, "=" .. path))
 		local env = setmetatable({
@@ -165,7 +171,8 @@ local FOX = "Z7_RenardANeufQueues"
 -- 1. Éteint (le fichier) : le jeu d'avant, 6 zones partout.
 for _, case in { { "DEV", DEV_GAME }, { "PROD", 0 } } do
 	local tag, W = case[1], world(case[2])
-	check(W.Features.Zone7 == false and W.Features.Zone7Dev == false, tag .. " : Zone7 et Zone7Dev éteints dans le fichier")
+	check(string.find(SOURCES["shared/Config/Features.luau"], "\n\tZone7 = false,", 1, true) ~= nil and string.find(SOURCES["shared/Config/Features.luau"], "\n\tZone7Dev = true,", 1, true) ~= nil, "le fichier : zone 7 éteinte en PROD, allumée au DEV (Cantin 23/12, L-1019)")
+	check(W.Features.Zone7 == false and W.Features.Zone7Dev == false, tag .. " : zone 7 éteinte pour ce cas")
 	check(#W.Zones == 6 and W.Zones[7] == nil, tag .. " éteint : 6 zones")
 	check(W.Zones[6].WindowHP == 101694915 and W.Zones[6].Theme == "Ancient Greece", tag .. " éteint : zone 6 inchangée (101 694 915 PV)")
 	check(W.Zones[5].WindowHP == 8702929, tag .. " éteint : zone 5 inchangée (8 702 929 PV)")
