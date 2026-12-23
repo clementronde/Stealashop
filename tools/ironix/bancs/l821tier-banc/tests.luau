@@ -110,7 +110,7 @@ do
 	check(C.OfferKey(withStep(1)) == nil, "DEV, tuto étape 1 : rien")
 end
 do
-	local C = world(DEV, features({ { "TutorialNoPaidOffersDev = true", "TutorialNoPaidOffersDev = false" } }))
+	local C = world(DEV, features({ { "TutorialNoPaidOffers = true", "TutorialNoPaidOffers = false" }, { "TutorialNoPaidOffersDev = true", "TutorialNoPaidOffersDev = false" } }))
 	check(C.OfferKey(withStep(6)) == "DoubleSpeed", "DEV, interrupteur coupé, tuto étape 6 : ×2 proposé comme avant")
 end
 print(`banc l821tier : {checks} vérification(s), {fails} échec(s)`)

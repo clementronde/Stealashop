@@ -59,13 +59,18 @@ sources() { # sources <racine src> <liste de chemins sous src>
 }
 
 FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau server/Services/BubbleService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
-for PASS in on off; do
+for PASS in on avant7 off; do
 	COPY="$TMP/src-$PASS"
 	rm -rf "$COPY"
 	cp -r "$SRC" "$COPY"
 	M="$COPY/shared/Config/Monetization.luau"
 	F="$COPY/shared/Config/Features.luau"
 	if [ "$PASS" = "off" ]; then V=false; else V=true; fi
+	# avant7 : « on » avec la bulle ×7 encore gratuite (avant BubbleSevenPaid, 14/12, allumé partout le 17/12).
+	if [ "$PASS" = "avant7" ]; then
+		perl -pi -e 's/^(\tBubbleSevenPaid(Dev)?) = true,/$1 = false,/' "$F"
+		[ "$(grep -cE "^	BubbleSevenPaid(Dev)? = false," "$F")" = "2" ] || { echo "  $PASS : BubbleSevenPaid pas coupé"; failed=$((failed + 1)); continue; }
+	fi
 	perl -pi -e "s/^(\\t)BubblesPaid = (true|false),/\${1}BubblesPaid = true,/; s/^(\\t)BubblesPaidDev = (true|false),/\${1}BubblesPaidDev = true,/; s/^(\\t)TutorialNoPaidOffers = (true|false),/\${1}TutorialNoPaidOffers = $V,/; s/^(\\t)TutorialNoPaidOffersDev = (true|false),/\${1}TutorialNoPaidOffersDev = $V,/" "$F"
 	if [ "$PASS" != "id0" ]; then
 		perl -pi -e 's/(\{ Key = "Bubble10", Id = )\d+,/${1}8010,/; s/(\{ Key = "Bubble20", Id = )\d+,/${1}8020,/; s/(\{ Key = "Bubble50", Id = )\d+,/${1}8050,/; s/(\{ Key = "Bubble100", Id = )\d+,/${1}0,/' "$M"

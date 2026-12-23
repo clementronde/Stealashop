@@ -12,4 +12,6 @@ $n++ if s/check\(count\(L\.Items\) == count\(O\.Items\) \+ boxCount, `U \{count\
 #    « Tomorrow: Zone 3 item! » montrée une fois (TomorrowGift, Cantin 22/12). Rien d'autre n'est admis.
 $n++ if s/(\n\t\tfor _, d in diff\(S, R\) do\n\t\t\tlocal ok = )false\n/${1}p.name == "TutoV8" and LOT == "lot1" and ((d.a == nil and type(d.b) == "number" and d.path == ".TomorrowTold") or (d.a == nil and d.b == 10 and S.Items[string.match(d.path, "^%.Items%.(.+)%.Weight\$") or ""] ~= nil and S.Items[string.match(d.path, "^%.Items%.(.+)%.Weight\$")].Id == "Z3_Hoverboard"))\n/;
 $n++ if s/(string\.find\(line\.text, )"poids \(vague 62\)", 1, true\)/(string.find(line.text, "poids (vague 62)", 1, true) and not (p.name == "TutoV8" and LOT == "lot1" and string.find(line.text, "poids (vague 62) : 1 objet(s)", 1, true)))/;
+# 5. TopItemsService (c3a49bea, Cantin 21/12) demande UserService au chargement : le faux Roblox en a un, réponse vide (comme prodmode.pl).
+$n++ if s/\nSERVICES_EXTRA\.PolicyService = \{/\nSERVICES_EXTRA.UserService = {\n\tGetUserInfosByUserIdsAsync = function()\n\t\treturn {}\n\tend,\n}\nSERVICES_EXTRA.PolicyService = {/;
 if ($n) { open(my $o, ">>", $ENV{PATCH_OK}); print $o "$n\n"; }

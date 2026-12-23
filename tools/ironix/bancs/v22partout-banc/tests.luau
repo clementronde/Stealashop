@@ -101,16 +101,19 @@ check(string.find(SCENE, "\tif not (item.DrawWeight > 0 and not item.Exclusive a
 do
 	local Items = sharedModule("Config/Items")
 	-- Config/Monetization ne se charge pas sur le faux Roblox (Config/Boosts) : sa liste Crate.Items est lue comme du texte.
-	local list = string.match(SOURCES["shared/Config/Monetization.luau"], "\n\t\tItems = {\n(.-)\n\t\t} :: { string },")
-	local n, exclusive = 0, 0
-	for id in string.gmatch(list or "", "\"([%w_]+)\"") do
-		n += 1
-		local def = Items.ById[id]
-		if def and def.Exclusive == true then
-			exclusive += 1
+	-- Deux listes depuis L-985 (ExclusiveCrateFive, Cantin 22/12, éteint) : 5 objets, ou les 6 d'avant.
+	local five, six = string.match(SOURCES["shared/Config/Monetization.luau"], "\n\t\tItems = %(if CRATE_FIVE\n\t\t\tthen {\n(.-)\n\t\t\t}\n\t\t\telse {\n(.-)\n\t\t\t}%) :: { string },")
+	for want, list in { [5] = five or "", [6] = six or "" } do
+		local n, exclusive = 0, 0
+		for id in string.gmatch(list, "\"([%w_]+)\"") do
+			n += 1
+			local def = Items.ById[id]
+			if def and def.Exclusive == true then
+				exclusive += 1
+			end
 		end
+		check(n == want and exclusive == want, `caisse exclusive : ses {want} objets sont exclusifs ({exclusive} sur {n})`)
 	end
-	check(n == 6 and exclusive == 6, `caisse exclusive : ses 6 objets sont exclusifs ({exclusive} sur {n})`)
 end
 check(close(E.Height("Rare"), 10.0556), "hauteur de la caisse Rare (2 × 2 × 2) : 10,0556")
 check(E.Height("Divine") == nil, "rareté sans largeur dans le film : nil")
