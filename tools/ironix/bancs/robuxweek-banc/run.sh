@@ -89,9 +89,9 @@ prepare() { # prepare <copie> <passe>
 		rejoue) subst "$S" 1 '^\t\t\tMonetizationService\.WeeklyRobux\(player, sale\) -- L-975 : une fois par PurchaseId[^\n]*\n' '' \
 			&& subst "$S" 1 '^\tlocal saved = DataService\.SaveAsync\(player, function\(last: any\): boolean' $'\tMonetizationService.WeeklyRobux(player, sale)\n\tlocal saved = DataService.SaveAsync(player, function(last: any): boolean' || return 1 ;;
 		# un gamepass déjà possédé est recompté à chaque fin d'achat
-		passdouble) subst "$S" 1 'local counted = not hasPass\(player, pass\.Key\)' 'local counted = true' || return 1 ;;
+		passdouble) subst "$S" 1 'local counted = if entry ~= nil then entry\.count else not hasPass\(player, pass\.Key\)' 'local counted = true' || return 1 ;;
 		# fin d'achat de gamepass crue sans vérification de Roblox
-		menteur) subst "$S" 1 '^\tlocal pass = passesById\[passId\]\r?$' $'\tlocal pass = passesById[passId]\n\tif pass and wasPurchased then MonetizationService.WeeklyRobux(player, pass) end' || return 1 ;;
+		menteur) subst "$S" 1 '^local function onGamePassPurchaseFinished\(player: Player, passId: number, wasPurchased: boolean\)\r?\n\tlocal pass = passesById\[passId\]\r?$' $'local function onGamePassPurchaseFinished(player: Player, passId: number, wasPurchased: boolean)\n\tlocal pass = passesById[passId]\n\tif pass and wasPurchased then MonetizationService.WeeklyRobux(player, pass) end' || return 1 ;;
 		# pas de remise à zéro au changement de semaine
 		semaine) subst "$W" 1 '^\t\tif board\.Robux ~= nil then\r?\n\t\t\tboard\.Robux = 0\r?\n\t\tend\r?\n' '' || return 1 ;;
 		# interrupteur ignoré

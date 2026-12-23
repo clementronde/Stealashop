@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Mutants du banc luckp3, Luck additive règle B (copie temporaire de src, jamais le dépôt) : chaque mutant doit faire
 # rougir la variante « on ». Mutants d'avant (P3 multiplicatif) : mutants.avant-additif.sh.
+# 23/12 (la liste dépassait 1500 s) : le banc est assemblé une seule fois par run.sh, chaque mutant est posé dans une copie du fichier
+# assemblé. Deux passages : rapide (TIRAGES = 200, sans les fréquences mesurées), puis complet pour un mutant que le rapide ne voit pas.
+# Aucun mutant ni contrôle en moins ; l'arbre sans mutant doit être vert aux deux passages (témoins).
 #   bash mutants.sh [racine du dépôt]   MUTANTS="nom1 nom2" : seulement ceux-là
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -181,22 +184,34 @@ tos=(
 )
 bad=0
 count=0
+LUAU="$HOME/.rokit/bin/luau.exe"
+T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
+VARIANTES="on" SORTIE="$T/base.luau" bash "$H/run.sh" "$ROOT" >/dev/null 2>&1
+[ -s "$T/base.luau" ] || { echo "mutants luckp3 : banc pas assemblé : 0 vérification(s), 1 échec(s)"; exit 1; }
+rouge() { # $1 fichier assemblé : 0 s'il est rouge (échec, ou arrêté avant la fin) ; sortie du banc dans out.txt
+	"$LUAU" "$(cygpath -w "$1")" >"$T/out.txt" 2>&1
+	! tr -d '\r' <"$T/out.txt" | grep -qE "^[1-9][0-9]* vérification\(s\), 0 échec\(s\)$"
+}
+voir() { # $1 fichier assemblé : rouge au passage rapide, sinon au passage complet
+	{ echo "TIRAGES = 200"; cat "$1"; } >"$T/rapide.luau"
+	rouge "$T/rapide.luau" || rouge "$1"
+}
+if voir "$T/base.luau"; then echo "  ÉCHEC témoin (sans mutant) : rouge"; bad=$((bad + 1)); else echo "  témoin (sans mutant) : vert"; fi
+count=$((count + 1))
 for i in "${!names[@]}"; do
 	if [ -n "${MUTANTS:-}" ] && ! printf ' %s ' "$MUTANTS" | grep -q " ${names[$i]} "; then continue; fi
 	count=$((count + 1))
-	TMP="$(mktemp -d)"
-	cp -r "$ROOT/src" "$TMP/src"
-	FROM="${froms[$i]}" TO="${tos[$i]}" perl -0pi -e 'BEGIN { $f = $ENV{FROM}; $t = $ENV{TO} } s/\r\n/\n/g; $n = s/\Q$f\E/$t/; die "introuvable\n" unless $n' "$TMP/src/${files[$i]}"
-	if [ $? -ne 0 ]; then
+	cp "$T/base.luau" "$T/mutant.luau"
+	# Remplacement littéral, une fois, dans le seul fichier visé.
+	if ! FICHIER="${files[$i]}" FROM="${froms[$i]}" TO="${tos[$i]}" perl -0pi -e 'BEGIN { ($f, $t, $p) = @ENV{qw(FROM TO FICHIER)}; $n = 0 } s{(SOURCES\["\Q$p\E"\] = \[==========\[\n)(.*?)(\n\]==========\]\n)}{ my ($a, $s, $b) = ($1, $2, $3); $n = ($s =~ s/\Q$f\E/$t/); $a . $s . $b }es; END { exit 7 unless $n }' "$T/mutant.luau"; then
 		echo "  mutant ${names[$i]} : remplacement introuvable"
 		bad=$((bad + 1))
-	elif VARIANTES="on" bash "$H/run.sh" "$TMP" >"$TMP/out.txt" 2>&1; then
+	elif voir "$T/mutant.luau"; then
+		echo "  mutant ${names[$i]} : rouge ($(grep -c 'ÉCHEC' "$T/out.txt") ÉCHEC) : $(grep -m1 'ÉCHEC\|attempt\|error' "$T/out.txt" | sed 's/^ *//' | cut -c1-170)"
+	else
 		echo "  mutant ${names[$i]} : VERT (le banc ne le voit pas)"
 		bad=$((bad + 1))
-	else
-		echo "  mutant ${names[$i]} : rouge ($(grep -c 'ÉCHEC' "$TMP/out.txt") ÉCHEC) : $(grep -m1 'ÉCHEC\|arrêté' "$TMP/out.txt" | sed 's/^ *//' | cut -c1-170)"
 	fi
-	rm -rf "$TMP"
 done
 echo "mutants luckp3 (chaque mutant doit rougir) : $count vérification(s), $bad échec(s)"
 exit $((bad > 0))

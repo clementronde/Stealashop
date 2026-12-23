@@ -84,3 +84,71 @@ Mutants (faute mise exprès dans une copie du jeu) :
 | trot | suivi lâché après 0,6 s | 27 |
 
 Mutants d'`a25`, `a81` et `a127` : ils touchent la valeur que le banc lit, pas une règle calculée.
+
+## Second lot, neuf bancs restants et a312 (23/12, code `d990a8c9`)
+
+**Dix bancs jugés, aucun défaut du jeu.** Huit étaient des attentes ou des montages dépassés, deux des problèmes d'outillage. Rien dans `src/`.
+
+**Lanceur, une entrée** (`a312` est hors du dépôt ; les neuf autres sont corrigés sur place) :
+
+```bash
+cd "<dossier des notes>" && cp run-all-bancs.finale.sh run-all-bancs.finale.sh.avant-rougesd2
+perl -pi -e 's{^(\s*")a312:[^"]*"}{$1a312:\$REPO/tools/ironix/bancs/notes/bancs-rouges-2212/a312.sh:\$REPO"}' run-all-bancs.finale.sh
+diff run-all-bancs.finale.sh.avant-rougesd2 run-all-bancs.finale.sh | grep -c '^>'   # attendu : 1
+```
+
+### Priorité : ref1712v22, l'objet réservé n'est pas perdu
+
+- **Cause** : le faux Humanoid n'a pas de hauteur de saut, lue à la prise d'un objet depuis `CarryWeightPhysics` (Cantin 21/12, allumé au DEV le 22/12,
+  `98b9cef7`). La prise plantait (`StatsService.luau:458`), et le portage planté était défait. Même cause qu'`a527`. Un vrai Humanoid a toujours cette valeur.
+- **Pourquoi ce banc** : sa vue « prod » allume tout ce qui est allumé au DEV. Dans `Config/Features`, la PROD a `CarryWeightPhysics = false`.
+- **Rejoué, faux Humanoid complété, 14 interruptions** (départ, mort, nuit, capture, inventaire plein, plafond, reconnexion, double fin, remplissage) :
+  réglages PROD du fichier **207/0**, réglages DEV du fichier (22 interrupteurs de plus) **207/0**, vue du banc **207/0**. Mort pendant le crochetage ou le
+  film : réapparu, le joueur reprend son objet, en un seul exemplaire.
+- **Limite** : les clés Configs en ligne n'ont pas été lues.
+
+### Verdicts
+
+| Banc | Ce qui criait | Cause | Aujourd'hui |
+| --- | --- | --- | --- |
+| ref1712v22 | objet réservé pas repris | faux Humanoid incomplet, ci-dessus | 765/0 |
+| rarete2212 | trois passes arrêtées avant la fin | l'extrait de `keepPurchases` lit `switchOn` depuis `499d7349` (récompenses dues gardées au RESET) : le vrai `switchOn` est ajouté à l'extrait | 465/0 |
+| loti | quatre passes arrêtées au chargement | `Shared/Anim/TrackCache` absent du faux arbre (`0ee7e8ad`, 18/12) : vrai module ajouté, cache allumé comme en jeu, une passe de plus avec le cache coupé | 112/0 |
+| pc1712donneesgroupgift | « chance ×2 reprise » | LuckP3, Cantin 18/12 : le cadeau du groupe ne donne plus de chance. Le banc lançait la passe d'avant de `l860` ; il prend la passe d'aujourd'hui, cache du refus allumé | 27/0 |
+| pc1712achatsl467level | « pose des Ids introuvable » | `l467level` pose lui-même ses Ids depuis `98af9515` : la correction n'a plus d'objet | 205/0 |
+| pc1712jeuA | liste en dur des fonctions au DEV seul | lue dans `xdev-sans-prod.sh` (22 aujourd'hui) | 31/0 |
+| robuxweekmut | deux mutants pas posés | la ligne visée a changé avec les essais de gamepasses (Cantin 22/12, `47caf5d9`) | 5/0 |
+| correctifsargentmut | INCOMPLET | ligne « N vérification(s), M échec(s) » ajoutée ; un survivant compte pour un échec | 34/0 |
+| luckp3mut | délai dépassé | chaque mutant réassemblait tout le banc. Il est assemblé une fois ; passage rapide sans les fréquences mesurées, puis complet si le rapide ne voit rien. Les 68 mêmes mutants, et un témoin | 69/0, en 360 s |
+| a312 | 17 écrans ou éléments « ajoutés » | tous voulus, facultatifs, vérifiés un par un dans `Contract/UI` (liste plus bas) | 227/0 |
+
+**Attente assouplie, une** : `pc1712jeuA`. Une fonction neuve allumée au DEV seulement ne le rougit plus ; il rougit si la PROD a une fonction que le DEV
+n'a pas. C'est l'outil d'avant publication qui montre la liste.
+
+### a312, ce que l'enveloppe admet, et rien d'autre
+
+Chaque ajout est écrit en toutes lettres dans `a312.pl` (chemin, classe, facultatif, note) et rejoint la photo de référence ; les contrôles du banc ne changent pas.
+
+- **Neuf écrans neufs, facultatifs** : UI_LockTrap (Cantin 17/12), UI_GiftPicker (Cantin 18/12), UI_TopItems, UI_UpdateLog, UI_Hill et UI_Wanted (Cantin 21 et
+  22/12), UI_TutoReward (L-1003), UI_Obtained (L-999), BB_Prompt (L-425). Leurs éléments sont figés aussi : en perdre un rougit.
+- **Ajouts facultatifs à sept écrans d'avant** : TopItemsButton et UpdatesButton du HUD, BigAnnounce.RarityBack (L-1008), ItemViewport de l'alerte de vol (L-898),
+  StolenLabel de BB_Item et BB_Carry (L-1007), WinGlow des 8 parts de la roue (L-350), SecuredBanner et ses 12 éléments (L-999).
+- **Une note changée** : Crate.Odd_6.Chance de la boutique Robux (L-985) ; l'élément était déjà facultatif.
+
+### Preuves
+
+- **Reçu** : `20261223-034609-d990a8c9`, **12 SUCCES sur 12**, code 0 : les dix bancs, plus `luckp3` (416/0) et `robuxweek` (100/0) complets.
+- **Rejeu PROD et DEV de `ref1712v22`** : fait sur `14ec1d71`, avant la dernière fusion ; le banc complet, lui, est au reçu.
+- **À savoir** : `correctifsargentmut` prend 975 s, il lui faut `F104_DELAI=1500` (600 par défaut).
+- `rarete2212` : la suite de ses propres mutants (`mutants.sh`) n'a pas été relancée.
+- **Pas fait** : suite complète, typecheck (aucune ligne de `src/`).
+
+| Banc | Faute mise exprès | Échecs |
+| --- | --- | --- |
+| ref1712v22 | objet d'un joueur parti réservé pour toujours | 2 |
+| rarete2212 | RESET qui garde les raretés déjà trouvées | 2 |
+| loti | phase de la boucle ignorée | 15 |
+| pc1712donneesgroupgift | ancien reste de chance pas remis à 0 | 1 |
+| pc1712achatsl467level | premier palier jusqu'au niveau 7 | 12 |
+| pc1712jeuA | une fonction allumée en PROD, coupée au DEV | 1 |
+| a312 | élément perdu (écran d'avant, écran neuf) ; ajout exigé ; ajout de la liste devenu exigé ; ajout facultatif hors liste ; doublon ; écran neuf devenu exigé | 1 chacun (7 mutants) |

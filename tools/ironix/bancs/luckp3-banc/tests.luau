@@ -12,6 +12,12 @@ local function check(ok, label)
 		print("ok " .. label)
 	end
 end
+-- Fréquence mesurée sur N tirages : sautée quand TIRAGES est posé (mutants.sh, passage rapide), le reste est vérifié pareil.
+local function frequence(ok, label)
+	if TIRAGES == nil then
+		check(ok, label)
+	end
+end
 local function has(path, text)
 	local source = SOURCES[path]
 	return source ~= nil and string.find(source, text, 1, true) ~= nil
@@ -608,7 +614,7 @@ do
 	check(LiveEvents.ById.LuckRush.Effects.ShelfLuck == 3, "Luck Rush : ×3")
 end
 
-local N = 200000
+local N = TIRAGES or 200000
 local function drawCase(label, zone, box, parts, picks)
 	ATTR.ServerLuck = parts.Server
 	local lucks = LuckP3.Lucks(LuckP3.Boosts(parts), picks)
@@ -628,14 +634,14 @@ local function drawCase(label, zone, box, parts, picks)
 	for _, line in ChanceDetails.Box(zone, box, view).Rarities do
 		worst = math.max(worst, math.abs(100 * (rarities[line.Id] or 0) / N - line.Percent))
 	end
-	check(worst < 0.45, string.format("%s : raretés tirées = vue (écart max %.3f point sur %d tirages)", label, worst, N))
+	frequence(worst < 0.45, string.format("%s : raretés tirées = vue (écart max %.3f point sur %d tirages)", label, worst, N))
 	worst = 0
 	for _, line in ChanceDetails.Mutations(view) do
 		worst = math.max(worst, math.abs(100 * (effects[line.Id] or 0) / N - line.Percent))
 	end
-	check(worst < 0.45, string.format("%s : mutations tirées = vue (écart max %.3f point)", label, worst))
+	frequence(worst < 0.45, string.format("%s : mutations tirées = vue (écart max %.3f point)", label, worst))
 	local wantHeavy = 100 - percentOf(ChanceDetails.Weights(view), "Normal")
-	check(math.abs(100 * heavy / N - wantHeavy) < 0.35, string.format("%s : poids tirés de 250 kg et plus %.3f %% = vue %.3f %%", label, 100 * heavy / N, wantHeavy))
+	frequence(math.abs(100 * heavy / N - wantHeavy) < 0.35, string.format("%s : poids tirés de 250 kg et plus %.3f %% = vue %.3f %%", label, 100 * heavy / N, wantHeavy))
 	ATTR.ServerLuck = nil
 end
 drawCase("zone 3, colis Peu commun, sans bonus, 0/4", 3, "Uncommon", {}, 0)
@@ -655,7 +661,7 @@ for _, zone in { 6, 2 } do
 	for _, line in ChanceDetails.ShelfStock(zone, 8) do
 		worst = math.max(worst, math.abs(100 * (counts[line.Id] or 0) / N - line.Percent))
 	end
-	check(worst < 0.45 and (counts[zoneBoxes(zone)[1]] or 0) > 0, string.format("rayon zone %d Server ×8 : colis tirés = vue (écart max %.3f point), la plus basse reste en rayon", zone, worst))
+	frequence(worst < 0.45 and (counts[zoneBoxes(zone)[1]] or 0) > 0, string.format("rayon zone %d Server ×8 : colis tirés = vue (écart max %.3f point), la plus basse reste en rayon", zone, worst))
 	ATTR.ServerLuck = nil
 end
 
@@ -1458,14 +1464,14 @@ do
 				worst = math.max(worst, 100 * count / N)
 			end
 		end
-		check(worst < 0.45, string.format("%s : raretés tirées = vue (écart max %.3f point sur %d tirages), jamais sous la caisse", label, worst, N))
+		frequence(worst < 0.45, string.format("%s : raretés tirées = vue (écart max %.3f point sur %d tirages), jamais sous la caisse", label, worst, N))
 		worst = 0
 		for _, line in view.Mutations do
 			worst = math.max(worst, math.abs(100 * (effects[line.Id] or 0) / N - line.Percent))
 		end
-		check(worst < 0.45, string.format("%s : mutations tirées = vue (écart max %.3f point)", label, worst))
+		frequence(worst < 0.45, string.format("%s : mutations tirées = vue (écart max %.3f point)", label, worst))
 		local wantHeavy = 100 - percentOf(view.Weights, "Normal")
-		check(math.abs(100 * heavy / N - wantHeavy) < 0.35, string.format("%s : poids de 250 kg et plus %.3f %% = vue %.3f %%", label, 100 * heavy / N, wantHeavy))
+		frequence(math.abs(100 * heavy / N - wantHeavy) < 0.35, string.format("%s : poids de 250 kg et plus %.3f %% = vue %.3f %%", label, 100 * heavy / N, wantHeavy))
 	end
 	-- Fourgon : le compteur ne montre plus « ×2 » à deux joueurs aux tirages différents. Sans bonus : ×1,2 (sa vraie Luck) ;
 	-- avec ×2 Luck : ×2, et un tirage vraiment meilleur que le joueur sans bonus.
@@ -1510,7 +1516,7 @@ do
 			local x = LuckP3.EventLucks(sum, nil)
 			local p3 = { Rule = LuckP3, Rarity = x.Rarity, Mutation = x.Mutation, MutationFloor = x.MutationFloor, WeightLuck = LuckP3.WeightLuck(x.Weight) }
 			local bySize = {}
-			for _ = 1, 60000 do
+			for _ = 1, TIRAGES or 60000 do
 				local content = drawTower("Legendary", 6, sum, nil, true, sizeOdds, nil, player, nil, p3)
 				local size = if content.Mutation and content.Mutation.Size then content.Mutation.Size else "Normal"
 				bySize[size] = bySize[size] or {}
@@ -1533,7 +1539,7 @@ do
 				direct[index] = ItemWeight.RollForSize(random, 1.584 * sum, if best == "Normal" then nil else best)
 			end
 			local got, want = median(bySize[best]), median(direct)
-			check(count > 5000 and math.abs(got / want - 1) < 0.06, string.format("Fortune Tower ×%d, taille %s : kilo médian tiré %.1f = ItemWeight.RollForSize(1,584 × %d) %.1f (%d objets)", sum, best, got, sum, want, count))
+			frequence(count > 5000 and math.abs(got / want - 1) < 0.06, string.format("Fortune Tower ×%d, taille %s : kilo médian tiré %.1f = ItemWeight.RollForSize(1,584 × %d) %.1f (%d objets)", sum, best, got, sum, want, count))
 		end
 	end
 	eventCase("camion zone 6, colis Légendaire, sans bonus", 6, "Legendary", {}, nil)
@@ -1619,12 +1625,12 @@ do
 			worst = math.max(worst, math.abs(100 * (rarities[id] or 0) / N - p))
 		end
 		local label = if server then "pluie d'objets zone 3 sous Server ×8" else "pluie d'objets zone 3 sans Server Luck"
-		check(worst < 0.45, string.format("%s : raretés tirées = vue (écart max %.3f point)", label, worst))
+		frequence(worst < 0.45, string.format("%s : raretés tirées = vue (écart max %.3f point)", label, worst))
 		worst = 0
 		for _, line in view.Mutations do
 			worst = math.max(worst, math.abs(100 * (effects[line.Id] or 0) / N - line.Percent))
 		end
-		check(worst < 0.45, string.format("%s : mutations tirées = vue (écart max %.3f point)", label, worst))
+		frequence(worst < 0.45, string.format("%s : mutations tirées = vue (écart max %.3f point)", label, worst))
 		local onlyReference, count = true, 0
 		for luck in filled do
 			count += 1

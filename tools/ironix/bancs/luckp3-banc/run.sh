@@ -69,6 +69,7 @@ for v in ${VARIANTES:-on off depot}; do
 		failed=$((failed + 1))
 		continue
 	fi
+	if [ -n "${SORTIE:-}" ]; then cp "$OUT" "$SORTIE"; exit 0; fi # mutants.sh : seulement le fichier assemblé
 	out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)
 	line=$(printf '%s\n' "$out" | grep -oE "[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 	if [ -z "$line" ]; then

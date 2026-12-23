@@ -1,0 +1,159 @@
+# Contrat des écrans comparé à la photo du 22/11 : la photo reçoit ICI, un par un, les ajouts voulus depuis le 17/12, vérifiés dans
+# Contract/UI le 23/12. Signature complète (chemin|classe|Template|facultatif|note) : les contrôles du banc ne changent pas, donc un élément
+# perdu, un ajout exigé, un doublon ou tout ajout absent de cette liste rougit toujours, dans ces écrans neufs aussi.
+#   UI_LockTrap 633c32b8 (Cantin 17/12) ; UI_GiftPicker 5a35d502 (Cantin 18/12) ; UI_TopItems, UI_UpdateLog et leurs boutons du HUD
+#   1244fae1, UI_Hill 6d8167d6, UI_Wanted 539c38a9 (Cantin 21 et 22/12) ; UI_TutoReward 67348e1f (L-1003) ; UI_Obtained et SecuredBanner
+#   56604e8f (L-999) ; BB_Prompt 92994c80 (L-425, Cantin 22/12) ; BigAnnounce.RarityBack 4094fdef (L-1008) ; ItemViewport (L-898) et
+#   WinGlow (L-350) 72811020 ; StolenLabel f8702641 (L-1007) ; Crate.Odd_6.Chance : seule la note change (6eed0b41, L-985).
+# « @ » : écran neuf, facultatif ; « + » : ajout à un écran d'avant ; « - » : note d'avant, remplacée juste après.
+my $photo = <<'PHOTO';
+@ Screens UI_TopItems ScreenGui
+CloseButton|GuiButton|false|false|nil
+Tabs.ServerTab|GuiButton|false|false|nil
+Tabs.ServerTab.Selected|nil|false|false|nil
+Tabs.WorldTab|GuiButton|false|false|nil
+Tabs.WorldTab.Selected|nil|false|false|nil
+List|ScrollingFrame|false|false|nil
+List.Template|nil|true|false|nil
+List.Template.RankLabel|TextLabel|false|false|nil
+List.Template.PlayerName|TextLabel|false|false|nil
+List.Template.ItemName|TextLabel|false|false|nil
+List.Template.ValueLabel|TextLabel|false|false|nil
+List.Template.WhereLabel|TextLabel|false|true|on ne dit pas où est l'objet
+List.Template.RarityLabel|TextLabel|false|true|pas de rareté
+List.Template.WeightLabel|TextLabel|false|true|pas de poids
+List.Template.Avatar|ImageLabel|false|true|pas de portrait
+List.Template.Icon|ImageLabel|false|true|pas d'icône d'objet
+List.Template.You|nil|false|true|sa propre ligne n'est pas marquée
+EmptyLabel|TextLabel|false|true|liste vide sans texte
+@ Screens UI_UpdateLog ScreenGui
+CloseButton|GuiButton|false|false|nil
+List|ScrollingFrame|false|false|nil
+List.Template|nil|true|false|nil
+List.Template.UpdateTitle|TextLabel|false|false|nil
+List.Template.LinesLabel|TextLabel|false|false|nil
+List.Template.NumberLabel|TextLabel|false|true|pas de numéro
+List.Template.Latest|nil|false|true|la plus récente n'est pas marquée
+@ Screens UI_LockTrap ScreenGui
+Message|TextLabel|false|false|nil
+Timer|TextLabel|false|true|les secondes ne sont écrites que dans la phrase
+@ Screens UI_GiftPicker ScreenGui
+Root|GuiObject|false|false|nil
+Root.Title|TextLabel|false|true|pas de titre « Gift <offre> to… »
+Root.CloseButton|GuiButton|false|true|l'écran se ferme avec la boutique ou au choix d'un joueur seulement
+Root.List|GuiObject|false|false|nil
+Root.List.Template|GuiObject|true|false|nil
+Root.List.Template.PlayerName|TextLabel|false|false|nil
+Root.List.Template.Avatar|GuiObject|false|true|pas de portrait du joueur
+Root.List.Template.Owned|GuiObject|false|true|« Already owned » pas montré (le serveur refuse quand même)
+@ Screens UI_Wanted ScreenGui
+List|GuiObject|false|false|nil
+List.Template|GuiObject|true|false|nil
+List.Template.Avatar|ImageLabel|false|false|nil
+List.Template.PlayerName|TextLabel|false|false|nil
+List.Template.Holding|GuiObject|false|false|nil
+List.Template.Cross|GuiObject|false|false|nil
+@ Screens UI_Hill ScreenGui
+Timer|TextLabel|false|false|nil
+Status|TextLabel|false|false|nil
+List|GuiObject|false|false|nil
+List.Template|GuiObject|true|false|nil
+List.Template.Rank|TextLabel|false|false|nil
+List.Template.Avatar|ImageLabel|false|false|nil
+List.Template.PlayerName|TextLabel|false|false|nil
+List.Template.Score|TextLabel|false|false|nil
+List.Template.Crown|GuiObject|false|false|nil
+List.Template.You|GuiObject|false|false|nil
+@ Screens UI_TutoReward ScreenGui
+Stage|GuiObject|false|true|message en ligne à la place de l'écran
+Stage.Title|TextLabel|false|true|message en ligne à la place de l'écran
+Stage.ItemName|TextLabel|false|true|message en ligne à la place de l'écran
+Stage.Gain|TextLabel|false|true|message en ligne à la place de l'écran
+Stage.Item|ImageLabel|false|true|message en ligne à la place de l'écran
+Stage.ItemShadow|ImageLabel|false|true|message en ligne à la place de l'écran
+Stage.LockTag.Time|TextLabel|false|true|le temps de l'antivol n'est pas écrit
+Stage.OkButton|GuiButton|false|true|le seul bouton de l'écran, sinon fermeture au bout de 8 s
+Stage.Band|GuiObject|false|true|le parent de BandRays s'ouvre à sa place
+Stage.BandRays|GuiObject|false|true|pas de rayons qui tournent dans la bande
+Stage.ObjectRays|GuiObject|false|true|pas de rayons qui tournent derrière l'objet
+Stage.FilmTop.Tiles|GuiObject|false|true|le film du haut ne défile pas
+Stage.FilmBottom.Tiles|GuiObject|false|true|le film du bas ne défile pas
+Stage.Separator|GuiObject|false|true|bonus jamais montré
+Stage.BonusLabel|GuiObject|false|true|bonus jamais montré
+Stage.CashPill|GuiObject|false|true|bonus jamais montré
+Stage.SpeedPill|GuiObject|false|true|bonus jamais montré
+@ Screens UI_Obtained ScreenGui
+Dim|GuiObject|false|true|la carte ne se ferme que par OkButton
+Card.Icon|ImageLabel|false|true|pas d'image du pack
+Card.Tag|TextLabel|false|true|« CASH PACK » n'est pas écrit
+Card.ItemName|TextLabel|false|true|le nom du pack n'est pas écrit
+Card.GainIcon|GuiObject|false|true|le montant est seul
+Card.Gain|TextLabel|false|false|nil
+Card.OkButton|GuiButton|false|false|nil
+@ Billboards BB_Prompt BillboardGui
+Card.Action|TextLabel|false|false|nil
+Card.Object|TextLabel|false|true|le nom de l'objet n'est pas écrit
+Card.Key|TextLabel|false|true|la touche du clavier n'est pas écrite
+Card.KeyIcon|ImageLabel|false|true|ni doigt ni bouton de manette
+Card.HoldBar.HoldFill|GuiObject|false|true|le maintien ne se voit pas
++ Screens UI_HUD
+TopItemsButton|GuiButton|false|true|les gros objets ne s'ouvrent pas
+UpdatesButton|GuiButton|false|true|les mises à jour ne s'ouvrent pas depuis le HUD
++ Screens UI_Announce
+BigAnnounce.RarityBack|ImageLabel|false|true|fond de la grande annonce sans couleur de rareté (L-1008)
++ Screens UI_TheftAlert
+ItemViewport|ViewportFrame|false|true|pas d'objet volé en 3D (L-898)
++ Billboards BB_Item
+StolenLabel|TextLabel|false|true|le nombre de vols n'est pas affiché (L-1007)
++ Billboards BB_Carry
+StolenLabel|TextLabel|false|true|le nombre de vols n'est pas affiché (L-1007)
++ Screens UI_Wheel
+Wheel.Segment_01.WinGlow|GuiObject|false|true|la part gagnante ne clignote pas (L-350)
+Wheel.Segment_02.WinGlow|GuiObject|false|true|la part gagnante ne clignote pas (L-350)
+Wheel.Segment_03.WinGlow|GuiObject|false|true|la part gagnante ne clignote pas (L-350)
+Wheel.Segment_04.WinGlow|GuiObject|false|true|la part gagnante ne clignote pas (L-350)
+Wheel.Segment_05.WinGlow|GuiObject|false|true|la part gagnante ne clignote pas (L-350)
+Wheel.Segment_06.WinGlow|GuiObject|false|true|la part gagnante ne clignote pas (L-350)
+Wheel.Segment_07.WinGlow|GuiObject|false|true|la part gagnante ne clignote pas (L-350)
+Wheel.Segment_08.WinGlow|GuiObject|false|true|la part gagnante ne clignote pas (L-350)
++ Screens UI_Escape
+SecuredBanner|GuiObject|false|true|sans lui, l'ancien écran « ITEM SECURED »
+SecuredBanner.ItemIcon|ImageLabel|false|true|nil
+SecuredBanner.Glow|ImageLabel|false|true|nil
+SecuredBanner.StyleCommon|ImageLabel|false|true|nil
+SecuredBanner.StyleUncommon|ImageLabel|false|true|nil
+SecuredBanner.StyleRare|ImageLabel|false|true|nil
+SecuredBanner.StyleEpic|ImageLabel|false|true|nil
+SecuredBanner.StyleLegendary|ImageLabel|false|true|nil
+SecuredBanner.StyleMythic|ImageLabel|false|true|nil
+SecuredBanner.StyleSecret|ImageLabel|false|true|nil
+SecuredBanner.ItemName|TextLabel|false|true|nil
+SecuredBanner.Rarity|TextLabel|false|true|nil
+SecuredBanner.Income|TextLabel|false|true|nil
+- Screens UI_RobuxShop_v2
+Crate.Odd_6.Chance|nil|false|true|la chance de cette case n'est pas écrite
++ Screens UI_RobuxShop_v2
+Crate.Odd_6.Chance|nil|false|true|normal avec l'écran à 5 cases (L-985, ExclusiveCrateFive) ; avec la caisse à 6 objets, la caisse n'est pas vendue
+PHOTO
+my $lua = "PHOTO_2312 = [==========[\n$photo]==========]\n" . <<'LUA';
+do
+	local grp, remove = nil, false
+	for line in string.gmatch(PHOTO_2312, "[^\n]+") do
+		local mark, kind, name, class = string.match(line, "^([@%+%-]) (%a+) ([%w_]+) ?(%a*)$")
+		if mark == "@" then
+			assert(gb[kind][name] == nil, "a312.pl : écran déjà dans la photo : " .. name)
+			grp, remove = { entries = 1, required = false, set = {}, n = 0, class = class, list = {} }, false
+			gb[kind][name] = grp
+		elseif mark ~= nil then
+			grp, remove = assert(gb[kind][name], "a312.pl : écran absent de la photo : " .. name), mark == "-"
+		else
+			assert((grp.set[line] ~= nil) == remove, "a312.pl : ligne déjà posée ou introuvable : " .. line)
+			grp.set[line] = if remove then nil else 1
+		end
+	end
+end
+LUA
+if (/^local gb, ga = groups\(before\), groups\(after\)\n/m) {
+	s/^(local gb, ga = groups\(before\), groups\(after\)\n)/$1$lua/m;
+	open(my $o, ">>", $ENV{PATCH_OK});
+}

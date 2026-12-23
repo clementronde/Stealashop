@@ -2,6 +2,7 @@
 -- Banc lot I, partie F-030 (boucle des objets exposés : phase tirée de la position). Le contrôleur réel (SOURCE, posé par
 -- run.sh) tourne dans un faux Roblox minimal ; PASS = "off" (ItemLoopPhase et Dev coupés), "on" (ItemLoopPhase = true),
 -- "dev" (seulement ItemLoopPhaseDev, IsDev vrai), "devprod" (ItemLoopPhaseDev, IsDev faux).
+-- "sanscache" : "on" avec AnimTrackCache coupé (une piste neuve à chaque retour, comme avant le 18/12).
 local CHECKS, FAILS = 0, 0
 local function check(cond, label)
 	CHECKS += 1
@@ -76,6 +77,7 @@ local function newTrack(length)
 	local t = { Length = length, TimePosition = 0, Looped = false, Playing = false, lengthSignal = signal() }
 	function t:Play()
 		self.Playing = true
+		self.TimePosition = 0 -- comme Roblox : une piste relancée repart du début
 	end
 	function t:Stop()
 		self.Playing = false
@@ -87,6 +89,7 @@ local function newTrack(length)
 	return t
 end
 
+local PHASED = PASS == "on" or PASS == "dev" or PASS == "sanscache"
 local cfgRoot = node("Folder", "Config")
 local shared = node("Folder", "Shared")
 shared:add(cfgRoot)
@@ -95,9 +98,11 @@ contract:add(node("ModuleScript", "Animations", { FolderName = "Animations", Ite
 cfgRoot:add(node("ModuleScript", "ItemIdle", { LoopEnabled = true, LoopMaxDistance = 100, LoopCheckInterval = 0.5 }))
 local OFF = PASS == "off"
 cfgRoot:add(node("ModuleScript", "Features", {
-	ItemLoopPhase = PASS == "on",
+	ItemLoopPhase = PASS == "on" or PASS == "sanscache",
 	ItemLoopPhaseDev = PASS == "dev" or PASS == "devprod",
+	AnimTrackCache = PASS ~= "sanscache", -- allumé partout depuis le 18/12 (0ee7e8ad)
 }))
+local trackCache = shared:add(node("Folder", "Anim")):add(node("ModuleScript", "TrackCache"))
 cfgRoot:add(node("ModuleScript", "ProductIds", { IsDev = PASS == "dev" }))
 
 local models = {}
@@ -115,6 +120,7 @@ local function makeModel(name, position)
 	folder:add(node("Animation", "Boucle", nil)).AnimationId = "rbxassetid://1"
 	local controller = model:add(node("AnimationController", "AnimationController"))
 	local animator = controller:add(node("Animator", "Animator"))
+	animator.Destroying, animator.AncestryChanged = signal(), signal() -- lus par TrackCache
 	function animator:LoadAnimation()
 		local t = newTrack(if lateLength then 0 else LOOP_LENGTH)
 		table.insert(tracks, t)
@@ -165,7 +171,7 @@ local env = {
 			coroutine.yield()
 		end,
 	},
-	math = math, pcall = pcall, type = type, typeof = typeof, error = error, table = table, string = string,
+	math = math, pcall = pcall, type = type, typeof = typeof, error = error, rawequal = rawequal, table = table, string = string,
 	tostring = tostring, pairs = pairs, ipairs = ipairs, next = next, setmetatable = setmetatable, warn = print, print = print,
 }
 -- model:IsDescendantOf(Workspace) : le faux Workspace est le même objet à chaque appel
@@ -178,6 +184,10 @@ env.game.GetService = (function(orig)
 		return orig(self, name)
 	end
 end)(env.game.GetService)
+
+local cacheFn = loadstring(TRACKCACHE)
+setfenv(cacheFn, env)
+trackCache.value = cacheFn()
 
 local fn = loadstring(SOURCE)
 setfenv(fn, env)
@@ -220,7 +230,7 @@ local ta, tb = a.lastTrack, b.lastTrack
 check(ta ~= nil and tb ~= nil and ta.Playing and tb.Playing, "deux copies : les deux boucles jouent")
 local stats = Controller.GetStats()
 check(stats.Tracked == 2 and stats.Playing == 2, "GetStats : 2 suivis, 2 joués")
-if PASS == "on" or PASS == "dev" then
+if PHASED then
 	check(math.abs(ta.TimePosition - P_A * LOOP_LENGTH) < 1e-6, `copie A : TimePosition = phase × durée (trouvé {ta.TimePosition})`)
 	check(math.abs(tb.TimePosition - P_B * LOOP_LENGTH) < 1e-6, `copie B : TimePosition = phase × durée (trouvé {tb.TimePosition})`)
 	check(math.abs(ta.TimePosition - tb.TimePosition) > 0.5, "les deux copies ne bougent plus ensemble")
@@ -237,9 +247,13 @@ check(not ta.Playing and not tb.Playing, "caméra lointaine : boucles arrêtées
 cameraFar.CFrame = { Position = v3(0, 0, 0) }
 coroutine.resume(coroutineLoop)
 local ta2 = a.lastTrack
-check(ta2 ~= ta and ta2.Playing, "retour près de la caméra : nouvelle piste jouée")
-if PASS == "on" or PASS == "dev" then
-	check(math.abs(ta2.TimePosition - ta.TimePosition) < 1e-9, "reprise : même position, même phase de départ")
+if PASS == "sanscache" then
+	check(ta2 ~= ta and ta2.Playing, "retour près de la caméra : nouvelle piste jouée")
+else
+	check(ta2 == ta and #tracks == 2 and ta2.Playing, "retour près de la caméra : la même piste reprend, rien de rechargé (AnimTrackCache)")
+end
+if PHASED then
+	check(math.abs(ta2.TimePosition - P_A * LOOP_LENGTH) < 1e-6, "reprise : même position, même phase de départ")
 else
 	check(ta2.TimePosition == 0, "reprise : départ à 0, comme avant")
 end
@@ -255,7 +269,7 @@ check(tc ~= nil and tc.Playing, "objet ajouté : boucle jouée avant que la dur�
 check(tc.TimePosition == 0, "durée inconnue : pas de saut hasardeux")
 tc.Length = LOOP_LENGTH
 tc.lengthSignal.Fire()
-if PASS == "on" or PASS == "dev" then
+if PHASED then
 	check(math.abs(tc.TimePosition - P_A * LOOP_LENGTH) < 1e-6, "durée connue après coup : phase appliquée")
 	tc.TimePosition = 1
 	tc.lengthSignal.Fire()

@@ -146,7 +146,8 @@ for part in $PARTS; do
 		SERVER_FILES="shared server/Services/BatService.luau server/Services/CarryService.luau server/Services/GuardService.luau server/Services/StoreHeistService.luau server/Services/WindowService.luau server/Services/ToolService.luau server/Services/StatsService.luau server/Services/TruckEventService.luau server/Services/Reveal/OpenPick.luau client/Controllers/BatController.luau client/Controllers/HitController.luau client/Controllers/TruckController.luau"
 		BASEF="$TMP/interruptions-base.luau"
 		{
-			cat "$A453/harnais/avant.luau"
+			# Faux Humanoid complété : JumpHeight et JumpPower (7,2 et 50, défauts de Roblox), lus à la prise par CarryWeightPhysics (Cantin 21/12).
+			perl -0pe 's/(return \{ Health = 100, HipHeight = 2, RigType = "Enum\.HumanoidRigType\.R15", WalkSpeed = 16) \}/$1, JumpHeight = 7.2, JumpPower = 50 }/ or die "ref1712-v22 : faux Humanoid introuvable\n"' "$A453/harnais/avant.luau"
 			sources "$PROD" "$SERVER_FILES"
 			cat "$A453/harnais/apres.luau" "$A453/harnais/head453.luau"
 		} > "$BASEF"

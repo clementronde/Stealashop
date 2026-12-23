@@ -25,7 +25,9 @@ trap 'rm -rf "${T:?}"' EXIT
 mkdir -p "$T/bancs"
 cp -r "$B/l860-banc" "$B/j2j7-banc" "$T/bancs/"
 # Seule la passe « on » ; geste de la fiche inséré après « GROUP_MEMBERS[4001] = true ».
-perl -0pi -e 's/for SCEN in on off; do/for SCEN in on; do/' "$T/bancs/l860-banc/run.sh"
+# 23/12 : l860 coupe GroupGiftClaimCache depuis fe801429 ; ici le cache reste allumé, comme dans le jeu (c'est le geste de la fiche).
+perl -0pi -e 's/for SCEN in on avantp3 off; do/for SCEN in on; do/ or exit 7; s/CUT="GroupGiftClaimCache"; /CUT=""; / or exit 7' "$T/bancs/l860-banc/run.sh" \
+	|| { echo "$NAME : passes du banc l860 changées : 0 vérification(s), 1 échec(s)"; exit 1; }
 tr -d '\r' < "$B/l860-banc/tests.luau" | perl -0pe '
 	my $inj = "\t\t-- pc1712 (T-798) : JOIN fait, CLAIM trop tôt : refus gardé 10 s (GroupGiftClaimCache), rien donné\n"
 		. "\t\tclaim(p)\n"

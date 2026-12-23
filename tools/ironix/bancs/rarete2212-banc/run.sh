@@ -89,6 +89,13 @@ for PASS in ${PASSES:-on dev off prise}; do
 	# Vrai keepPurchases d'AdminService (RESET), sorti tel quel : de PURCHASE_FIELDS à la fin de la fonction.
 	keep=$(tr -d '\r' < "$T/repo/src/server/Services/AdminService.luau" | awk '/^local PURCHASE_FIELDS/ { p = 1 } p { print } p && /^local function keepPurchases/ { f = 1 } f && /^end$/ { exit }')
 	[ "$(printf '%s\n' "$keep" | tail -1)" = end ] || rate "keepPurchases introuvable dans AdminService"
+	# Son switchOn (lu par keepWeeklyDue depuis 499d7349, MoneyFixes2212), sorti tel quel aussi ; les trois valeurs qu'il lit sont vraies.
+	switch=$(tr -d '\r' < "$T/repo/src/server/Services/AdminService.luau" | awk '/^local function switchOn/ { p = 1 } p { print } p && /^end$/ { exit }')
+	[ "$(printf '%s\n' "$switch" | tail -1)" = end ] || rate "switchOn introuvable dans AdminService"
+	keep="local Features = require(C.Features)
+local function configModules() return { productIds = require(C.ProductIds) } end
+$switch
+$keep"
 	{ printf 'RD_PASS = "%s"\nSOURCES["stub/KeepPurchases"] = [==[\nlocal C = game:GetService("ReplicatedStorage").Shared.Config\nlocal Monetization, Items = require(C.Monetization), require(C.Items)\n%s\nreturn keepPurchases\n]==]\n' "$PASS" "$keep"; tr -d '\r' < "$H/tests.luau"; } > "$T/banc/tests.luau"
 	out=$(STOWSAVE_PASSES=on bash "$T/banc/run.sh" "$T/repo" 2>&1)
 	fi
