@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Banc prime (idée 3 du 22/12, Features.ThiefBounty / ThiefBountyDev, éteints) : prime sur le voleur en série (BountyService,
+# Banc prime (idée 3 du 22/12, Features.ThiefBounty / ThiefBountyDev, allumé au DEV depuis le 23/12) : prime sur le voleur en série (BountyService,
 # Config/Bounty). Deux parties, sur des copies de src où l'interrupteur est posé :
 #   vol     vrais coups de batte et vrais vols entre joueurs (faux Roblox d'a32, comme pvp2112)
 #   profil  vrais DataService, UnboxService, MonetizationService, Prize/Grant, vrai Config (faux Roblox d'a53, montage du banc
 #           streakdef) : montants, jour, changement de serveur, bornes, mesure du gain de deux complices
-# Passes : on, off (interrupteurs coupés), depot (valeurs du fichier : éteint, comme off), sanstemp (partie « profil » : allumé,
+# Passes : on, off (interrupteurs coupés), depot (valeurs du fichier dans la PROD : éteint, comme off), sanstemp (partie « profil » : allumé,
 # Features.RewardIncomeNoTemp coupé).
 #   bash run.sh [racine du dépôt]   PARTS="vol profil" ; PASSES="on off depot sanstemp" ; VERBOSE=1 ; PRIME_MUTANT=<nom> (mutants.sh)
 if [ -z "${SORTIE_LOT1_COUPE:-}" ] && [ "${PARTS:-}" = "vol" ]; then L1="$(cd "$(dirname "$0")" && pwd)"; while [ ! -f "$L1/sortie-lot1-banc/coupe.sh" ] && [ "$L1" != "/" ]; do L1="$(dirname "$L1")"; done; [ -f "$L1/sortie-lot1-banc/coupe.sh" ] || L1="${NOTES_BANCS:-/c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3}"; exec bash "$L1/sortie-lot1-banc/coupe.sh" "$0" "$@"; fi

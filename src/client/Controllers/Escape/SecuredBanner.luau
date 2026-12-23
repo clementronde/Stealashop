@@ -24,6 +24,7 @@ local Formulas = require(Config:WaitForChild("Formulas"))
 local Format = require(Shared:WaitForChild("Format"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local RarityFx = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("RarityFx"))
+local Motion = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
 export type Info = { ItemId: string, Income: number? }
 type Saved = { object: Instance, property: string, value: any }
@@ -68,6 +69,7 @@ local function scaleOf(current: State, object: GuiObject): (UIScale, number)
 	local made = Instance.new("UIScale")
 	made.Name = SPEC.ScaleName
 	made.Parent = object
+	Motion.Center(object, made) -- L-1025 : grossit autour de son centre
 	table.insert(current.created, made)
 	return made, 1
 end
@@ -141,7 +143,11 @@ function SecuredBanner.Stop()
 		tween:Cancel()
 	end
 	for _, scale in current.created do
+		local object = scale.Parent
 		scale:Destroy()
+		if object and object:IsA("GuiObject") then
+			Motion.Uncenter(object, scale)
+		end
 	end
 	if current.rarity then
 		RarityFx.Clear(current.rarity)
@@ -179,7 +185,7 @@ function SecuredBanner.Play(screen: ScreenGui, info: Info): boolean
 		end
 		banner.Visible = true
 		local tweenInfo = TweenInfo.new(SPEC.In.Time, SPEC.In.Style, SPEC.In.Direction)
-		play(current, TweenService:Create(banner, tweenInfo, { Position = current.rest }))
+		play(current, TweenService:Create(banner, tweenInfo, { Position = Motion.Placed(banner, current.rest) }))
 		play(current, TweenService:Create(scale, tweenInfo, { Scale = full }))
 	end)
 	local icon = Find.path(banner, "ItemIcon")
@@ -207,7 +213,7 @@ function SecuredBanner.Leave()
 		return
 	end
 	local info = TweenInfo.new(SPEC.Out.Time, SPEC.Out.Style, SPEC.Out.Direction)
-	play(current, TweenService:Create(current.banner, info, { Position = above(current) }))
+	play(current, TweenService:Create(current.banner, info, { Position = Motion.Placed(current.banner, above(current)) }))
 end
 
 return SecuredBanner

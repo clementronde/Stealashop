@@ -220,7 +220,7 @@ newDay()
 stow(bob, 5)
 check(gain(ann, bob) == 120 * INCOME, "RESTORE, jour suivant : payée")
 
-section("4 bornes")
+section("4 bornes") -- 3 primes par jour (Cantin 23/12 ; avant : 10)
 local function filled(n)
 	local list = {}
 	for i = 1, n do
@@ -228,18 +228,18 @@ local function filled(n)
 	end
 	return { Day = math.floor(now()) // 86400, Pairs = list }
 end
-DS.Get(ann).BountyDay = filled(10)
+DS.Get(ann).BountyDay = filled(3)
 DS.Get(bob).BountyDay = nil
 stow(bob, 5)
-check(gain(ann, bob) == 0 and pairsOf(ann) == 10 and DS.Get(bob).BountyDay == nil, "10 primes déjà touchées : refusé, rien d'ajouté")
+check(gain(ann, bob) == 0 and pairsOf(ann) == 3 and DS.Get(bob).BountyDay == nil, "3 primes déjà touchées : refusé, rien d'ajouté")
 DS.Get(ann).BountyDay = nil
-DS.Get(bob).BountyDay = filled(10)
+DS.Get(bob).BountyDay = filled(3)
 stow(bob, 5)
-check(gain(ann, bob) == 0, "10 primes déjà subies : refusé")
-DS.Get(ann).BountyDay = filled(9)
-DS.Get(bob).BountyDay = filled(9)
+check(gain(ann, bob) == 0, "3 primes déjà subies : refusé")
+DS.Get(ann).BountyDay = filled(2)
+DS.Get(bob).BountyDay = filled(2)
 stow(bob, 5)
-check(gain(ann, bob) == 120 * INCOME and pairsOf(ann) == 10 and pairsOf(bob) == 10, "la 10e est touchée")
+check(gain(ann, bob) == 120 * INCOME and pairsOf(ann) == 3 and pairsOf(bob) == 3, "la 3e est touchée")
 for index, broken in { "x", { Day = "x" }, { Day = math.floor(now()) // 86400, Pairs = 3 }, {} } do
 	DS.Get(ann).BountyDay = broken
 	DS.Get(bob).BountyDay = broken
@@ -321,7 +321,8 @@ for round = 1, 3 do
 	end
 end
 print(string.format("  MESURE cercle de six : %d primes en tout, %.0f $ pour le chasseur le mieux servi, soit %.1f %% de son revenu d'une heure", count, best, 100 * best / normal))
-check(count == 15 and best == 283_593_750_000, "15 couples, 15 primes ; au plus 5 × 300 s pour un seul chasseur : 41,7 % d'une heure")
+-- 3 par joueur : les 4 premiers se paient entre eux (6), il reste le couple des 2 derniers (1).
+check(count == 7 and best == 170_156_250_000, "cercle de six : 7 primes ; au plus 3 × 300 s pour un seul chasseur : 25 % d'une heure")
 for _, line in LOG do
 	if line.kind == "WARN" and string.find(line.text, "Bounty", 1, true) and not string.find(line.text, "refusée", 1, true) then
 		check(false, `sortie : {line.text}`)

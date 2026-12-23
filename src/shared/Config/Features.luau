@@ -5254,13 +5254,15 @@ local Features = {
 	-- L-1002 (Cantin, 22/12) : après un vol réussi entre joueurs, la victime peut acheter en Robux une copie exacte de l'objet
 	-- (RevengeService ; Config/Monetization.Revenge). Valeur fixée au démarrage du serveur (ce fichier, ou la clé Configs
 	-- Feature_Revenge) : un changement ne vaut que pour les serveurs suivants. false = rien, comme avant (un reçu payé reste
-	-- livré). Achat : éteint partout jusqu'à son test par Cantin.
+	-- livré). Achat : éteint en PROD jusqu'à son test par Cantin. Produits pas créés : au DEV, UI_Revenge se voit (Cantin 23/12)
+	-- avec son vrai prix, « COMING SOON », rien ne se vend (TheftScreensController, Shared/TheftScreens).
 	Revenge = false,
-	RevengeDev = false,
-	-- L-1002 : le voleur reçoit qui il a volé (remote StealWin, RevengeService), pour l'écran UI_StealWin. Fixé au
-	-- démarrage du serveur, comme Revenge. false = rien n'est envoyé. Éteint jusqu'au branchement des écrans.
+	RevengeDev = true,
+	-- L-1002 : le voleur reçoit qui il a volé (remote StealWin, RevengeService), pour l'écran UI_StealWin, qui prend la place de
+	-- la carte ITEM SECURED d'un vol entre joueurs (TheftScreensController). Lu au vol côté serveur, au démarrage côté client.
+	-- false = la carte, comme avant.
 	StealWin = false,
-	StealWinDev = false,
+	StealWinDev = true,
 	-- Cantin (21/12, réserve) : vitre à casser sur les objets exposés qui rapportent le plus, achetée dans Upgrades (DisplayGlass). Lu
 	-- par DisplayGlassService, DisplayGlassController et Config/SkillTree (au chargement). V0 : Config/DisplayGlass.
 	-- false = ni vitre, ni amélioration en vente, comme avant.

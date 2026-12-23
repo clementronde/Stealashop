@@ -66,6 +66,10 @@
 --   Motion.Pop(object, from, info)
 --                               sursaut passager from → 1 (UIScale PopScaleName détruit à la fin) :
 --                               CashBump, TimerTick. Rien sur un objet qui a déjà un autre UIScale.
+--   Motion.Center(object, scale) / Motion.Uncenter(object, scale)
+--                               L-1025 : l'élément grossit autour de son centre (AnchorPoint et Position compensés le temps
+--                               de l'animation, rendus exactement ensuite). Fait seul par toutes les fonctions d'ici ; à
+--                               appeler par un contrôleur qui anime son propre UIScale.
 --   Motion.SetSoundPlayer(play?) / Motion.PlaySound(name)
 --                               sons d'UI (UI_Hover, UI_Success…) : joués par la fonction donnée
 --                               (UiFeelController), rien sans elle.
@@ -197,6 +201,7 @@ type AppearApi = {
 	Reset: (Instance) -> (),
 	Reduced: () -> boolean,
 	GetPhase: ((Instance) -> string?)?, -- Cantin 17/12 (HoverSlideFix) ; absent d'un faux module : jamais en cours
+	SetCentering: ((on: (GuiObject, UIScale) -> (), off: (GuiObject, UIScale) -> ()) -> ())?, -- L-1025 ; absent d'un faux module
 }
 local appear: AppearApi = (function(): AppearApi
 	local module = script.Parent:FindFirstChild("Appear")
@@ -380,6 +385,310 @@ local function entryOf(inst: Instance): Entry
 	return entry
 end
 
+------------------------------------------------------------------------------
+-- a299 (Cantin, 21/11) : le survol grossit autour du centre (Config/UiMotion.Hover.Centered)
+------------------------------------------------------------------------------
+
+-- Un UIScale grossit l'élément autour de son AnchorPoint : à (0 ; 0), il grossit depuis son coin haut gauche. Le temps
+-- que le UIScale de survol existe (bouton, Icon d'une carte, carte), l'élément passe à l'AnchorPoint (0,5 ; 0,5) et sa
+-- Position avance d'autant (même place à l'écran) ; à la destruction du UIScale, AnchorPoint et Position de Clément
+-- reviennent exactement. Rien pour un élément déjà centré, rangé par un layout (le layout le place), ou réglage coupé.
+-- Un autre effet qui écrit la Position d'un élément recentré passe par Motion.Placed (UiAttrFx : IconHover Jump).
+-- `owner` : le UIScale qui a demandé le recentrage ; lui seul y met fin (survol, sursaut et apparition se suivent).
+type Centering = { anchor: Vector2, rest: UDim2, shift: UDim2, placed: UDim2, owner: UIScale?, watch: RBXScriptConnection? }
+local centerings: { [GuiObject]: Centering } = setmetatable({}, { __mode = "k" }) :: any
+-- (Vector2.new(0,5 ; 0,5) écrit au survol, pas au chargement : les faux Roblox des anciens bancs n'ont pas tous Vector2.)
+local LAYOUTS = { "UIListLayout", "UIGridLayout", "UIPageLayout", "UITableLayout" }
+local CONSTRAINTS = { "UIAspectRatioConstraint", "UISizeConstraint" }
+
+local function laidOut(object: GuiObject): boolean
+	local parent = object.Parent
+	if parent == nil then
+		return true
+	end
+	for _, class in LAYOUTS do
+		if parent:FindFirstChildOfClass(class) ~= nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- Décalage du coin d'ancrage au centre, en unités de Position. Size suffit, sauf si une contrainte change la taille
+-- dessinée : alors la taille réelle (AbsoluteSize, sans le UIScale `scale` de l'élément) en part du parent.
+local function centerShift(object: GuiObject, scale: number): UDim2
+	local a = object.AnchorPoint
+	local dx, dy = 0.5 - a.X, 0.5 - a.Y
+	local constrained = false
+	for _, class in CONSTRAINTS do
+		if object:FindFirstChildOfClass(class) ~= nil then
+			constrained = true
+			break
+		end
+	end
+	if constrained then
+		local ok, shift = pcall(function(): UDim2?
+			local parent = object.Parent :: any
+			local own: Vector2 = object.AbsoluteSize
+			local room: Vector2 = parent.AbsoluteSize
+			if scale <= 0 or own.X <= 0 or own.Y <= 0 or room.X <= 0 or room.Y <= 0 then
+				return nil
+			end
+			return UDim2.fromScale(dx * own.X / scale / room.X, dy * own.Y / scale / room.Y)
+		end)
+		if ok and shift ~= nil then
+			return shift
+		end
+	end
+	local size = object.Size
+	return UDim2.new(dx * size.X.Scale, dx * size.X.Offset, dy * size.Y.Scale, dy * size.Y.Offset)
+end
+
+-- Cantin 17/12 (Features.HoverSlideFix / …Dev, Shared/LiveFeatures, lu à chaque survol) : cause de « Sleeping Guards
+-- trop haut, sur Display, à moitié hors de l'écran » : le bouton (Appear = SlideRight de Clément) était survolé pendant
+-- son glissement ; le recentrage prenait la Position du glissement, la fin du glissement remettait celle de Clément sous
+-- l'AnchorPoint du centre, puis la sortie du survol retirait le décalage une fois de trop ({1,5 ; 0,63} au lieu de
+-- {1 ; 0,77}). Allumé : pas de recentrage pendant une apparition d'Appear (le survol grossit depuis l'AnchorPoint de
+-- Clément, le temps du glissement) ; une sortie de survol pendant une apparition la finit d'abord (Appear.Reset : état
+-- de Clément), puis rend l'AnchorPoint et la Position. Module absent (ancien arbre, banc) : éteint, comme avant.
+local function hoverSlideFix(): boolean
+	local ok, value = pcall(function(): any
+		local shared = ReplicatedStorage:FindFirstChild("Shared")
+		local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
+		if module == nil or not module:IsA("ModuleScript") then
+			return false
+		end
+		return (require(module :: any) :: any).On("HoverSlideFix")
+	end)
+	return ok and value == true
+end
+
+local function appearing(object: GuiObject): boolean
+	local phase = appear.GetPhase
+	return phase ~= nil and phase(object) ~= nil and hoverSlideFix()
+end
+
+-- Fin du recentrage demandé par `owner` : AnchorPoint de Clément, et sa Position exacte (ou la Position du moment moins le
+-- décalage, si un autre effet l'a déplacé entre-temps). `own` : appelé par Appear, qui finit lui-même son apparition.
+local function centerOff(object: GuiObject, owner: UIScale?, own: boolean?)
+	local entry = centerings[object]
+	if entry == nil or entry.owner ~= owner then
+		return
+	end
+	if own ~= true and appearing(object) then
+		appear.Reset(object) -- HoverSlideFix : apparition commencée pendant le recentrage, finie d'abord
+		if centerings[object] ~= entry then
+			return -- elle a rendu elle-même l'AnchorPoint et la Position
+		end
+	end
+	centerings[object] = nil
+	if entry.watch then
+		entry.watch:Disconnect()
+	end
+	local now = object.Position
+	object.AnchorPoint = entry.anchor
+	if now == entry.placed then
+		object.Position = entry.rest
+	else
+		local s = entry.shift
+		object.Position = UDim2.new(now.X.Scale - s.X.Scale, now.X.Offset - s.X.Offset, now.Y.Scale - s.Y.Scale, now.Y.Offset - s.Y.Offset)
+	end
+end
+
+-- Un recentrage est en cours : gardé, sauf si son UIScale a été retiré par un autre (il finit d'abord).
+local function centered(object: GuiObject, own: boolean?): boolean
+	local entry = centerings[object]
+	if entry == nil then
+		return false
+	end
+	local owner = entry.owner
+	if owner == nil or owner.Parent == object then
+		return true
+	end
+	centerOff(object, owner, own)
+	return false
+end
+
+local function moveAnchor(object: GuiObject, pivot: Vector2, shift: UDim2, owner: UIScale?)
+	local rest = object.Position
+	local placed = UDim2.new(
+		rest.X.Scale + shift.X.Scale,
+		rest.X.Offset + shift.X.Offset,
+		rest.Y.Scale + shift.Y.Scale,
+		rest.Y.Offset + shift.Y.Offset
+	)
+	centerings[object] = { anchor = object.AnchorPoint, rest = rest, shift = shift, placed = placed, owner = owner, watch = nil }
+	object.AnchorPoint = pivot
+	object.Position = placed
+end
+
+-- Position à écrire pour mettre `object` à `position` (comptée avec l'AnchorPoint de Clément), recentré ou non.
+function Motion.Placed(object: GuiObject, position: UDim2): UDim2
+	local entry = centerings[object]
+	if entry == nil then
+		return position
+	end
+	local s = entry.shift
+	return UDim2.new(position.X.Scale + s.X.Scale, position.X.Offset + s.X.Offset, position.Y.Scale + s.Y.Scale, position.Y.Offset + s.Y.Offset)
+end
+
+-- Inverse de Motion.Placed : la Position de Clément (AnchorPoint d'origine) d'un élément lue pendant qu'il est recentré.
+function Motion.Unplaced(object: GuiObject, position: UDim2): UDim2
+	local entry = centerings[object]
+	if entry == nil then
+		return position
+	end
+	local s = entry.shift
+	return UDim2.new(position.X.Scale - s.X.Scale, position.X.Offset - s.X.Offset, position.Y.Scale - s.Y.Scale, position.Y.Offset - s.Y.Offset)
+end
+
+-- L'élément est recentré en ce moment (banc, barre de commande en Studio).
+function Motion.IsCentered(object: GuiObject): boolean
+	return centerings[object] ~= nil
+end
+
+-- Survol : `object` grossit autour de son centre à partir de maintenant (son UIScale `owner` vaut `scale`). Sans effet la
+-- deuxième fois.
+local function centerOn(object: GuiObject, scale: number, owner: UIScale?)
+	if not UiMotion.Hover.Centered or centered(object) then
+		return
+	end
+	if appearing(object) then
+		return -- HoverSlideFix : une apparition d'Appear déplace l'élément en ce moment
+	end
+	-- Lu sous pcall : un objet sans AnchorPoint (faux Roblox d'un ancien banc) n'est pas recentré.
+	local read, anchor = pcall(function(): Vector2?
+		return object.AnchorPoint
+	end)
+	if not read or anchor == nil then
+		return
+	end
+	local a: Vector2 = anchor
+	if math.abs(a.X - 0.5) < 1e-6 and math.abs(a.Y - 0.5) < 1e-6 then
+		return
+	end
+	if laidOut(object) then
+		return
+	end
+	moveAnchor(object, Vector2.new(0.5, 0.5), centerShift(object, scale), owner)
+end
+
+-- L-1025 (Clément, 23/12 : « tout ce qui grossit part du centre, jamais d'un coin ») : la même chose pour toute animation de
+-- taille (Pop, ScaleTo, Open, Show, cartes, Appear, et les contrôleurs qui posent leur propre UIScale).
+
+-- Le point fixe, en part de `object` : son milieu ; pour un texte sans fond collé d'un côté de sa case, le milieu du texte
+-- (le milieu de la case ferait glisser le texte de côté). Texte pas encore mesuré : rien ne bouge sur cet axe.
+local function middleOf(object: GuiObject): Vector2
+	local x, y = 0.5, 0.5
+	if object:IsA("TextLabel") and object.BackgroundTransparency >= 1 then
+		local label = object :: TextLabel
+		local size, bounds, anchor = label.AbsoluteSize, label.TextBounds, label.AnchorPoint
+		local function side(room: number, text: number, rest: number, low: boolean): number
+			if room <= 0 or text <= 0 then
+				return rest
+			end
+			local half = math.min(text / room, 1) / 2
+			return if low then half else 1 - half
+		end
+		if label.TextXAlignment ~= Enum.TextXAlignment.Center then
+			x = side(size.X, bounds.X, anchor.X, label.TextXAlignment == Enum.TextXAlignment.Left)
+		end
+		if label.TextYAlignment ~= Enum.TextYAlignment.Center then
+			y = side(size.Y, bounds.Y, anchor.Y, label.TextYAlignment == Enum.TextYAlignment.Top)
+		end
+	end
+	return Vector2.new(x, y)
+end
+
+-- Du point d'ancrage à `pivot`, en unités de Position. Une contrainte ou AutomaticSize change la taille dessinée : la part
+-- du parent que `object` prend à l'écran (2e résultat : vrai) ; nil si elle n'est pas connue (parent à marge ou qui défile,
+-- pas encore dessiné).
+local function pivotShift(object: GuiObject, pivot: Vector2, anchor: Vector2): (UDim2?, boolean)
+	local dx, dy = pivot.X - anchor.X, pivot.Y - anchor.Y
+	local automatic = object.AutomaticSize
+	local measured = automatic ~= nil and automatic ~= Enum.AutomaticSize.None
+	for _, class in CONSTRAINTS do
+		measured = measured or object:FindFirstChildOfClass(class) ~= nil
+	end
+	if not measured then
+		local size = object.Size
+		return UDim2.new(dx * size.X.Scale, dx * size.X.Offset, dy * size.Y.Scale, dy * size.Y.Offset), false
+	end
+	local parent = object.Parent :: any
+	local own, room = object.AbsoluteSize, parent.AbsoluteSize
+	if own.X <= 0 or own.Y <= 0 or room.X <= 0 or room.Y <= 0
+		or parent:IsA("ScrollingFrame") or parent:FindFirstChildOfClass("UIPadding") ~= nil then
+		return nil, true
+	end
+	return UDim2.fromScale(dx * own.X / room.X, dy * own.Y / room.Y), true
+end
+
+local function centerScale(object: GuiObject, scale: UIScale, own: boolean?)
+	if centered(object, own) or laidOut(object) or (own ~= true and appearing(object)) then
+		return
+	end
+	-- Mesuré à l'échelle 1 (sans la valeur de départ de l'animation), dans la même image. Sous pcall : un élément sans ces
+	-- propriétés (faux Roblox d'un ancien banc) n'est pas recentré.
+	local value = scale.Scale
+	scale.Scale = 1
+	local ok, pivot, shift, measured = pcall(function(): (Vector2, UDim2?, boolean)
+		local found = middleOf(object)
+		return found, pivotShift(object, found, object.AnchorPoint)
+	end)
+	scale.Scale = value
+	if not ok or shift == nil then
+		return
+	end
+	local anchor = object.AnchorPoint
+	if math.abs(anchor.X - pivot.X) < 1e-6 and math.abs(anchor.Y - pivot.Y) < 1e-6 then
+		return
+	end
+	moveAnchor(object, pivot, shift, scale)
+	if not measured then
+		return
+	end
+	-- Décalage mesuré : refait si la place change pendant l'animation (écran tourné, fenêtre redimensionnée), pour que
+	-- l'élément au repos à l'échelle 1 reste au pixel près où Clément l'a posé (RUN!, bandeaux affichés plusieurs secondes).
+	local entry = centerings[object]
+	pcall(function()
+		entry.watch = (object.Parent :: any):GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			if centerings[object] ~= entry or scale.Parent ~= object then
+				return
+			end
+			local current = scale.Scale
+			scale.Scale = 1
+			local fresh = pivotShift(object, pivot, anchor)
+			scale.Scale = current
+			if fresh then
+				local rest = Motion.Unplaced(object, object.Position)
+				entry.shift = fresh
+				entry.placed = Motion.Placed(object, entry.rest)
+				object.Position = Motion.Placed(object, rest)
+			end
+		end)
+	end)
+end
+
+-- Pour un contrôleur qui anime son propre UIScale `scale` (déjà dans `object`) : Center avant l'animation, Uncenter une fois
+-- le UIScale détruit. Il écrit la Position d'un élément recentré par Motion.Placed et la lit par Motion.Unplaced. Sans effet
+-- sur un élément rangé par un layout, ou déjà recentré.
+function Motion.Center(object: GuiObject, scale: UIScale)
+	centerScale(object, scale)
+end
+
+function Motion.Uncenter(object: GuiObject, scale: UIScale)
+	centerOff(object, scale)
+end
+
+-- Appear (Pop, Stamp) ne peut pas charger Motion, qui le charge : il reçoit les deux fonctions ici. Module d'avant : rien.
+if appear.SetCentering ~= nil then
+	appear.SetCentering(function(object: GuiObject, scale: UIScale)
+		centerScale(object, scale, true)
+	end, function(object: GuiObject, scale: UIScale)
+		centerOff(object, scale, true)
+	end)
+end
+
 -- Cadre racine taillé à tout l'écran (voile, fond) : pas mis à l'échelle.
 local function fillsScreen(object: GuiObject): boolean
 	local size = object.Size
@@ -423,6 +732,7 @@ local function scaleOn(entry: Entry, target: GuiObject, initial: number): UIScal
 	owners[scale] = entry
 	scale.Parent = target
 	entry.scales[target] = scale
+	centerScale(target, scale) -- L-1025
 	return scale
 end
 
@@ -432,9 +742,10 @@ local function release(entry: Entry)
 		tween:Cancel()
 	end
 	table.clear(entry.tweens)
-	for _, scale in entry.scales do
+	for target, scale in entry.scales do
 		owners[scale] = nil
 		scale:Destroy()
+		centerOff(target, scale) -- L-1025
 	end
 	table.clear(entry.scales)
 end
@@ -472,6 +783,7 @@ local function run(entry: Entry, targets: { GuiObject }, start: number?, fresh: 
 			owners[scale] = nil
 			scale:Destroy()
 			entry.scales[target] = nil
+			centerOff(target, scale) -- L-1025
 		end
 	end
 
@@ -611,8 +923,9 @@ local function stopStagger(gui: Instance)
 		tween:Cancel()
 	end
 	table.clear(state.tweens)
-	for _, scale in state.scales do
+	for item, scale in state.scales do
 		scale:Destroy()
+		centerOff(item, scale) -- L-1025
 	end
 	table.clear(state.scales)
 	local change = state.change
@@ -641,6 +954,7 @@ local function addStaggerScale(state: Stagger, item: GuiObject, value: number): 
 	scale.Scale = value
 	scale.Parent = item
 	state.scales[item] = scale
+	centerScale(item, scale) -- L-1025
 	return scale
 end
 
@@ -650,6 +964,7 @@ local function dropStaggerItem(gui: Instance, state: Stagger, item: GuiObject)
 	state.scales[item] = nil
 	if scale then
 		scale:Destroy()
+		centerOff(item, scale) -- L-1025
 	end
 	if next(state.scales) == nil and state.change == nil and staggers[gui] == state then
 		staggers[gui] = nil
@@ -1224,169 +1539,6 @@ end
 -- Boutons : survol, appui, relâché, réussite (L-091 point 7)
 ------------------------------------------------------------------------------
 
-------------------------------------------------------------------------------
--- a299 (Cantin, 21/11) : le survol grossit autour du centre (Config/UiMotion.Hover.Centered)
-------------------------------------------------------------------------------
-
--- Un UIScale grossit l'élément autour de son AnchorPoint : à (0 ; 0), il grossit depuis son coin haut gauche. Le temps
--- que le UIScale de survol existe (bouton, Icon d'une carte, carte), l'élément passe à l'AnchorPoint (0,5 ; 0,5) et sa
--- Position avance d'autant (même place à l'écran) ; à la destruction du UIScale, AnchorPoint et Position de Clément
--- reviennent exactement. Rien pour un élément déjà centré, rangé par un layout (le layout le place), ou réglage coupé.
--- Un autre effet qui écrit la Position d'un élément recentré passe par Motion.Placed (UiAttrFx : IconHover Jump).
-type Centering = { anchor: Vector2, rest: UDim2, shift: UDim2, placed: UDim2 }
-local centerings: { [GuiObject]: Centering } = setmetatable({}, { __mode = "k" }) :: any
--- (Vector2.new(0,5 ; 0,5) écrit au survol, pas au chargement : les faux Roblox des anciens bancs n'ont pas tous Vector2.)
-local LAYOUTS = { "UIListLayout", "UIGridLayout", "UIPageLayout", "UITableLayout" }
-local CONSTRAINTS = { "UIAspectRatioConstraint", "UISizeConstraint" }
-
-local function laidOut(object: GuiObject): boolean
-	local parent = object.Parent
-	if parent == nil then
-		return true
-	end
-	for _, class in LAYOUTS do
-		if parent:FindFirstChildOfClass(class) ~= nil then
-			return true
-		end
-	end
-	return false
-end
-
--- Décalage du coin d'ancrage au centre, en unités de Position. Size suffit, sauf si une contrainte change la taille
--- dessinée : alors la taille réelle (AbsoluteSize, sans le UIScale `scale` de l'élément) en part du parent.
-local function centerShift(object: GuiObject, scale: number): UDim2
-	local a = object.AnchorPoint
-	local dx, dy = 0.5 - a.X, 0.5 - a.Y
-	local constrained = false
-	for _, class in CONSTRAINTS do
-		if object:FindFirstChildOfClass(class) ~= nil then
-			constrained = true
-			break
-		end
-	end
-	if constrained then
-		local ok, shift = pcall(function(): UDim2?
-			local parent = object.Parent :: any
-			local own: Vector2 = object.AbsoluteSize
-			local room: Vector2 = parent.AbsoluteSize
-			if scale <= 0 or own.X <= 0 or own.Y <= 0 or room.X <= 0 or room.Y <= 0 then
-				return nil
-			end
-			return UDim2.fromScale(dx * own.X / scale / room.X, dy * own.Y / scale / room.Y)
-		end)
-		if ok and shift ~= nil then
-			return shift
-		end
-	end
-	local size = object.Size
-	return UDim2.new(dx * size.X.Scale, dx * size.X.Offset, dy * size.Y.Scale, dy * size.Y.Offset)
-end
-
--- Cantin 17/12 (Features.HoverSlideFix / …Dev, Shared/LiveFeatures, lu à chaque survol) : cause de « Sleeping Guards
--- trop haut, sur Display, à moitié hors de l'écran » : le bouton (Appear = SlideRight de Clément) était survolé pendant
--- son glissement ; le recentrage prenait la Position du glissement, la fin du glissement remettait celle de Clément sous
--- l'AnchorPoint du centre, puis la sortie du survol retirait le décalage une fois de trop ({1,5 ; 0,63} au lieu de
--- {1 ; 0,77}). Allumé : pas de recentrage pendant une apparition d'Appear (le survol grossit depuis l'AnchorPoint de
--- Clément, le temps du glissement) ; une sortie de survol pendant une apparition la finit d'abord (Appear.Reset : état
--- de Clément), puis rend l'AnchorPoint et la Position. Module absent (ancien arbre, banc) : éteint, comme avant.
-local function hoverSlideFix(): boolean
-	local ok, value = pcall(function(): any
-		local shared = ReplicatedStorage:FindFirstChild("Shared")
-		local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
-		if module == nil or not module:IsA("ModuleScript") then
-			return false
-		end
-		return (require(module :: any) :: any).On("HoverSlideFix")
-	end)
-	return ok and value == true
-end
-
-local function appearing(object: GuiObject): boolean
-	local phase = appear.GetPhase
-	return phase ~= nil and phase(object) ~= nil and hoverSlideFix()
-end
-
--- `object` grossit autour de son centre à partir de maintenant (son UIScale vaut `scale`). Sans effet la deuxième fois.
-local function centerOn(object: GuiObject, scale: number)
-	if centerings[object] ~= nil or not UiMotion.Hover.Centered then
-		return
-	end
-	if appearing(object) then
-		return -- HoverSlideFix : une apparition d'Appear déplace l'élément en ce moment
-	end
-	-- Lu sous pcall : un objet sans AnchorPoint (faux Roblox d'un ancien banc) n'est pas recentré.
-	local read, anchor = pcall(function(): Vector2?
-		return object.AnchorPoint
-	end)
-	if not read or anchor == nil then
-		return
-	end
-	local a: Vector2 = anchor
-	if math.abs(a.X - 0.5) < 1e-6 and math.abs(a.Y - 0.5) < 1e-6 then
-		return
-	end
-	if laidOut(object) then
-		return
-	end
-	local rest = object.Position
-	local shift = centerShift(object, scale)
-	local placed = UDim2.new(
-		rest.X.Scale + shift.X.Scale,
-		rest.X.Offset + shift.X.Offset,
-		rest.Y.Scale + shift.Y.Scale,
-		rest.Y.Offset + shift.Y.Offset
-	)
-	centerings[object] = { anchor = a, rest = rest, shift = shift, placed = placed }
-	object.AnchorPoint = Vector2.new(0.5, 0.5)
-	object.Position = placed
-end
-
--- Fin du recentrage : AnchorPoint de Clément, et sa Position exacte (ou la Position du moment moins le décalage, si un
--- autre effet l'a déplacé entre-temps).
-local function centerOff(object: GuiObject)
-	local entry = centerings[object]
-	if entry == nil then
-		return
-	end
-	if appearing(object) then
-		appear.Reset(object) -- HoverSlideFix : apparition commencée pendant le recentrage, finie d'abord
-	end
-	centerings[object] = nil
-	local now = object.Position
-	object.AnchorPoint = entry.anchor
-	if now == entry.placed then
-		object.Position = entry.rest
-	else
-		local s = entry.shift
-		object.Position = UDim2.new(now.X.Scale - s.X.Scale, now.X.Offset - s.X.Offset, now.Y.Scale - s.Y.Scale, now.Y.Offset - s.Y.Offset)
-	end
-end
-
--- Position à écrire pour mettre `object` à `position` (comptée avec l'AnchorPoint de Clément), recentré ou non.
-function Motion.Placed(object: GuiObject, position: UDim2): UDim2
-	local entry = centerings[object]
-	if entry == nil then
-		return position
-	end
-	local s = entry.shift
-	return UDim2.new(position.X.Scale + s.X.Scale, position.X.Offset + s.X.Offset, position.Y.Scale + s.Y.Scale, position.Y.Offset + s.Y.Offset)
-end
-
--- Inverse de Motion.Placed : la Position de Clément (AnchorPoint d'origine) d'un élément lue pendant qu'il est recentré.
-function Motion.Unplaced(object: GuiObject, position: UDim2): UDim2
-	local entry = centerings[object]
-	if entry == nil then
-		return position
-	end
-	local s = entry.shift
-	return UDim2.new(position.X.Scale - s.X.Scale, position.X.Offset - s.X.Offset, position.Y.Scale - s.Y.Scale, position.Y.Offset - s.Y.Offset)
-end
-
--- L'élément est recentré en ce moment (banc, barre de commande en Studio).
-function Motion.IsCentered(object: GuiObject): boolean
-	return centerings[object] ~= nil
-end
-
 -- Un bouton branché par Motion.Button. L'échelle passe par un UIScale Hover.ScaleName, créé au
 -- premier effet et détruit dès que le bouton est revenu à 1 (souris sortie, bouton relâché).
 type ButtonState = {
@@ -1505,7 +1657,9 @@ local function buttonScale(button: GuiButton, state: ButtonState): UIScale?
 		return own
 	end
 	state.scale = nil
-	centerOff(button) -- a299 : son UIScale a disparu (retiré par un autre), il retrouve son AnchorPoint
+	if own then
+		centerOff(button, own) -- a299 : son UIScale a disparu (retiré par un autre), il retrouve son AnchorPoint
+	end
 	if button:FindFirstChildOfClass("UIScale") ~= nil then
 		return nil
 	end
@@ -1513,7 +1667,7 @@ local function buttonScale(button: GuiButton, state: ButtonState): UIScale?
 	scale.Name = UiMotion.Hover.ScaleName
 	scale.Parent = button
 	state.scale = scale
-	centerOn(button, 1) -- a299 : grossit autour de son centre tant que ce UIScale existe
+	centerOn(button, 1, scale) -- a299 : grossit autour de son centre tant que ce UIScale existe
 	return scale
 end
 
@@ -1668,7 +1822,7 @@ local function scaleButton(button: GuiButton, state: ButtonState, goal: number, 
 			end
 			current:Destroy() -- revenu à 1 : rien n'est laissé
 			if state.scale == nil then
-				centerOff(button) -- a299 : AnchorPoint et Position de Clément
+				centerOff(button, current) -- a299 : AnchorPoint et Position de Clément
 			end
 		end
 	end)
@@ -2462,7 +2616,7 @@ function Motion.PulseEnd(button: GuiButton)
 	if scale ~= nil and scale.Parent == button then
 		state.scale = nil
 		scale:Destroy()
-		centerOff(button)
+		centerOff(button, scale)
 	end
 end
 
@@ -2527,6 +2681,7 @@ function Motion.Pop(object: GuiObject, from: number, info: TweenInfo)
 		local scale = Instance.new("UIScale")
 		scale.Name = UiMotion.PopScaleName
 		scale.Parent = object
+		centerScale(object, scale) -- L-1025
 		local created: PopState = { scale = scale, token = 0, tween = nil }
 		state = created
 		pops[object] = created
@@ -2549,6 +2704,7 @@ function Motion.Pop(object: GuiObject, from: number, info: TweenInfo)
 			pops[object] = nil
 		end
 		current.scale:Destroy()
+		centerOff(object, current.scale) -- L-1025
 	end)
 	tween:Play()
 end
@@ -2726,7 +2882,7 @@ function Motion.HoverCard(card: GuiObject)
 				state.scale = scale
 			end
 			if scale then
-				centerOn(icon, scale.Scale) -- a299 : l'Icon grossit autour de son centre (rien sous un UIScale de Clément)
+				centerOn(icon, scale.Scale, scale) -- a299 : l'Icon grossit autour de son centre (rien sous un UIScale de Clément)
 				table.insert(list, TweenService:Create(scale, info, { Scale = if pop then UiMotion.HoverPop.IconScale else iconSpec.IconScale }))
 			end
 			if pop then
@@ -2757,7 +2913,7 @@ function Motion.HoverCard(card: GuiObject)
 				state.cardScale = cardScale
 			end
 			if cardScale then
-				centerOn(card, cardScale.Scale) -- a299 : la carte grossit autour de son centre (hors layout)
+				centerOn(card, cardScale.Scale, cardScale) -- a299 : la carte grossit autour de son centre (hors layout)
 				if grow then
 					-- a278 (L-272) : × HoverGrow (≈ 8 px par bord), au-dessus de ses voisines.
 					liftCard(card, state)
@@ -2813,7 +2969,9 @@ function Motion.HoverCard(card: GuiObject)
 				state.cardRotation = nil
 			end
 			if icon ~= nil and basePosition ~= nil then
-				centerOff(icon) -- a299 : AnchorPoint de Clément, puis sa Position
+				if state.scale then
+					centerOff(icon, state.scale) -- a299 : AnchorPoint de Clément, puis sa Position
+				end
 				icon.Position = basePosition
 				icon.Rotation = state.baseRotation
 				state.basePosition = nil
@@ -2827,8 +2985,8 @@ function Motion.HoverCard(card: GuiObject)
 			state.cardScale = nil
 			if ownCard then
 				ownCard:Destroy()
+				centerOff(card, ownCard) -- a299
 			end
-			centerOff(card) -- a299
 			dropCard(card, state) -- a278 : ZIndex de Clément
 		end)
 	end
@@ -2933,6 +3091,7 @@ function Motion.ScaleTo(object: GuiObject, to: number, info: TweenInfo): boolean
 		local scale = Instance.new("UIScale")
 		scale.Name = UiMotion.PopScaleName
 		scale.Parent = object
+		centerScale(object, scale) -- L-1025
 		local created: PopState = { scale = scale, token = 0, tween = nil }
 		state = created
 		pops[object] = created
@@ -2954,6 +3113,7 @@ function Motion.ScaleTo(object: GuiObject, to: number, info: TweenInfo): boolean
 			pops[object] = nil
 		end
 		current.scale:Destroy()
+		centerOff(object, current.scale) -- L-1025
 	end)
 	tween:Play()
 	return true

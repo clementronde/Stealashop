@@ -445,6 +445,7 @@ local function startBanner()
 	scale.Name = BANNER.ScaleName
 	scale.Scale = 0
 	scale.Parent = object
+	Motion.Center(object, scale) -- L-1025 : grossit et bat autour de son centre
 	state.scale = scale
 	local enter = TweenService:Create(scale, BANNER_IN_INFO, { Scale = BANNER.Peak })
 	state.tween = enter
@@ -480,6 +481,7 @@ local function stopBanner()
 	local scale = state.scale
 	if scale then
 		scale:Destroy()
+		Motion.Uncenter(state.object, scale)
 	end
 	if state.object.Parent ~= nil then
 		state.object.Rotation = state.rotation
@@ -635,7 +637,11 @@ local function resetEscape()
 		tween:Cancel()
 	end
 	for _, scale in state.scales do
+		local object = scale.Parent
 		scale:Destroy()
+		if object and object:IsA("GuiObject") then
+			Motion.Uncenter(object, scale)
+		end
 	end
 	for object, rotation in state.rotations do
 		if object.Parent ~= nil then
@@ -703,6 +709,7 @@ local function escapeScale(state: Escape, object: GuiObject, value: number): UIS
 	scale.Name = SAFE.ScaleName
 	scale.Scale = value
 	scale.Parent = object
+	Motion.Center(object, scale) -- L-1025
 	table.insert(state.scales, scale)
 	return scale
 end
@@ -968,7 +975,8 @@ local function escapeScreen(tier: string?, rarity: string?, itemId: string?, sec
 		return
 	end
 	local state = newEscape(screen, "Escape")
-	local bannered = playBanner(screen, itemId, secured) -- L-999 : avant lineFlash, qui rend Card comme il la trouve (cachée)
+	local win = sibling("TheftScreensController") -- L-1002 : « YOU STOLE IT! » (UI_StealWin) à la place de la carte
+	local bannered = (win ~= nil and win.CoverEscape(screen, itemId, secured)) or playBanner(screen, itemId, secured) -- L-999 : avant lineFlash, qui rend Card comme il la trouve (cachée)
 	-- Objet ramené (vague 46) : Title et Subtitle passagers, remis par resetEscape.
 	local itemRarity, itemText = itemInfo(itemId)
 	local lineColor = if itemRarity and switchOn("SafeLineFlash") then rarityColor(itemRarity) else nil
