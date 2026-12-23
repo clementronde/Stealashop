@@ -26,7 +26,7 @@ sources() { # <src>
 programme() { # <src>
 	cat "$B60/stubs.luau" "$B60/ext-motion.luau" "$B60/ext-a60.luau" "$A75/ext-a75.luau"; tr -d '\r' < "$ME/pre.luau"
 	sources "$1"
-	printf 'SOURCES["fake/PlaceBanner.luau"] = [==========[\nlocal api = { police = true }\nlocal Motion = require(script.Parent.UI.Motion)\nlocal POLICE_STACK_ATTRIBUTE = "Stack"\nlocal function v4On() return true end\nlocal script = { Parent = { FindFirstChild = function() return "hud" end } }\nlocal function require() return { IsPoliceTimerShown = function() return api.police end } end\n'
+	printf 'SOURCES["fake/PlaceBanner.luau"] = [==========[\nlocal api = { police = true }\nlocal localPlayer = { GetAttribute = function() return nil end } -- L-1030 : aucune rangée d événements\nlocal Motion = require(script.Parent.UI.Motion)\nlocal POLICE_STACK_ATTRIBUTE = "Stack"\nlocal function v4On() return true end\nlocal script = { Parent = { FindFirstChild = function() return "hud" end } }\nlocal function require() return { IsPoliceTimerShown = function() return api.police end } end\n'
 	tr -d '\r' < "$1/client/Controllers/TheftAlertController.luau" | awk '/^local bannerBase: / { on = 1 } on { gsub(/target: View/, "target: any"); print } on && /^end$/ { exit }'
 	printf 'api.run = placeBanner\nreturn api\n]==========]\n'
 	# L-1025, suite : GainController.iconPop, seul, sur une ligne avec ou sans Content.
