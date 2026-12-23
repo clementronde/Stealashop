@@ -142,11 +142,11 @@ if not ON then
 	if PASS == "depot" then
 		local F = sharedModule("Config/Features")
 		check(F.Revenge == false and F.RevengeDev == true and F.StealWin == false and F.StealWinDev == true, "dépôt : Revenge et StealWin au DEV seul (Cantin 23/12), rien en PROD")
-		check(Mon.Revenge.Ready == false, "dépôt : Ready = false")
+		check(Mon.Revenge.Ready == true, "dépôt : Ready = true (produits DEV créés le 23/12)")
 		local PI = sharedModule("Config/ProductIds")
 		for i, price in { 19, 49, 99 } do
 			local offer = Mon.Revenge.Offers[i]
-			check(offer.Id == 0 and offer.Price == price and offer.Key == `Revenge{i}` and PI.Dev[`Revenge{i}`] == 0, `dépôt : palier {i} à {price} R$, Ids PROD et DEV à 0`)
+			check(offer.Id == 0 and offer.Price == price and offer.Key == `Revenge{i}` and PI.Dev[`Revenge{i}`] == ({ 3750636395, 3750636455, 3750636463 })[i], `dépôt : palier {i} à {price} R$, produit DEV créé, Id PROD à 0`)
 		end
 		check(#Mon.Revenge.Offers == 3, "dépôt : trois paliers")
 		local card = Mon.ProductByKey.Revenge
