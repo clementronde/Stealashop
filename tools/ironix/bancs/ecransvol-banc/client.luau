@@ -93,7 +93,7 @@ end
 -- Affiche de Clément : 84,9 % de la hauteur de List (100 px ici), 172 % quand il porte un objet.
 local function wantedScreen()
 	local gui = new("ScreenGui", { Name = "UI_Wanted", Enabled = false, ResetOnSpawn = false })
-	local list = new("Frame", { Name = "List", Size = UDim2.fromOffset(600, 100) }, gui)
+	local list = new("Frame", { Name = "List", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 62), Size = UDim2.fromOffset(600, 100) }, gui)
 	new("UIListLayout", { Padding = { Scale = 0, Offset = 6 } }, list)
 	local template = new("Frame", { Name = "Template", Visible = false, Size = UDim2.fromScale(0.85, 1) }, list)
 	template:SetAttribute("NormalSize", UDim2.fromScale(0.85, 1))
@@ -116,8 +116,8 @@ end
 local Wanted = requireModule(WANTED, "client")
 local wantedGui = wantedScreen()
 taskLib.spawn(Wanted.Start)
-local function wanted(id, name, inside, holding, itemId, income)
-	NetServer.Server.Wanted:Fire(P1, id, name, inside, holding, itemId, income)
+local function wanted(id, name, inside, holding, itemId)
+	NetServer.Server.Wanted:Fire(P1, id, name, inside, holding, itemId)
 	fine(0.1)
 end
 
@@ -128,17 +128,17 @@ if MODE == "affiche" then
 	end
 	wanted(201, "Bob", true, false)
 	check(wantedGui.Enabled and row(201).Holding.Visible == false and sameUDim2(row(201).Size, UDim2.fromScale(0.85, 1)), "Bob dedans, mains vides : affiche normale")
-	wanted(201, "Bob", true, true, epic.Id, 1234)
+	wanted(201, "Bob", true, true, epic.Id)
 	local r = row(201)
 	check(r.Holding.Visible and r.Holding.ItemIcon.Visible and r.Holding.ItemIcon.Image == "rbxassetid://ic-" .. epic.Id, "il prend un objet : son icône")
-	check(r.Holding.ItemRate.Text == "$1.23K/s" or r.Holding.ItemRate.Text == "$1.2K/s", `son revenu ({r.Holding.ItemRate.Text})`)
+	check(r.Holding.ItemRate.Text == "$15.6M/s" and r.Holding.ItemRate.Visible and r.Holding.RatePill.Visible, `son revenu, celui de l'alerte de vol ({epic.Id} : {r.Holding.ItemRate.Text})`)
 	check(sameUDim2(r.Size, UDim2.fromScale(1.72, 1)) and sameUDim2(r.Avatar.Position, UDim2.fromScale(0.26, 0.5)) and sameUDim2(r.Cross.Position, UDim2.fromScale(0.26, 0.5)), "affiche large, éléments aux places larges")
 	wanted(201, "Bob", false, true) -- déposé : le serveur ne sait plus quel objet
 	check(row(201).Cross.Visible and row(201).Holding.ItemIcon.Image == "rbxassetid://ic-" .. epic.Id and row(201).Holding.ItemIcon.Visible, "sorti : croix, et l'objet qu'il avait")
 	wanted(201, "Bob", true, false)
 	check(sameUDim2(row(201).Size, UDim2.fromScale(0.85, 1)) and sameUDim2(row(201).Avatar.Position, UDim2.fromScale(0.5, 0.5)) and row(201).Cross.Visible == false, "revenu sans objet : affiche normale")
-	wanted(202, "Cy", true, true, mythic.Id, nil)
-	check(row(202).Holding.ItemRate.Visible == false and row(202).Holding.RatePill.Visible == false, "revenu inconnu : pas de pastille vide")
+	wanted(202, "Cy", true, true, "Z9_Inconnu")
+	check(row(202).Holding.ItemRate.Visible == false and row(202).Holding.RatePill.Visible == false, "objet inconnu : pas de pastille vide")
 	print("\n== Plus d'affiches que de place : 600 px, affiche 91 px (large 178), pastille « +N » 48")
 	for i = 3, 6 do
 		wanted(200 + i, "P" .. i, true, false)
@@ -149,7 +149,7 @@ if MODE == "affiche" then
 		seen += if row(id).Visible then 1 else 0
 	end
 	check(seen == 5 and row(206).Visible == false and wantedGui.List.More.Visible and wantedGui.List.More.Label.Text == "+1", `cinq affiches et « +1 » ({seen}, {wantedGui.List.More.Label.Text})`)
-	wanted(206, "P6", true, true, common.Id, 5)
+	wanted(206, "P6", true, true, common.Id)
 	-- deux larges 356 + 2 × 91 = 538 − 6 : quatre affiches, deux comptées ; P6 porte un objet : montré
 	check(row(206).Visible and row(202).Visible and row(204).Visible == false and row(205).Visible == false and wantedGui.List.More.Label.Text == "+2", `le porteur passe devant ({wantedGui.List.More.Label.Text})`)
 	for id = 203, 206 do
@@ -157,6 +157,44 @@ if MODE == "affiche" then
 	end
 	fine(3)
 	check(row(201).Visible and row(202).Visible and wantedGui.List.More.Visible == false, "de nouveau la place : plus de « +N »")
+	print("\n== Avec l'alerte de vol : dessous, sur les cinq tailles d'écran")
+	-- Bandeau posé par Clément : 36,49 % de la largeur (486,6 px au plus), 3,548 fois plus large que haut, à 1,03 % du haut ;
+	-- List : 22,05 % de la hauteur, de 86 à 129 px, à 62 px du haut. Attendus calculés à la main, à 1 px près.
+	local list = wantedGui.List
+	local alert = new("ScreenGui", { Name = "UI_TheftAlert", Enabled = false }, PLAYER_GUI)
+	local banner = new("Frame", { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromScale(0.5, 0.0103) }, alert)
+	for _, case in {
+		{ "petit téléphone", 667, 375, 243.4, 68.6, 86, 78.5 },
+		{ "téléphone", 844, 390, 308, 86.8, 86, 96.8 },
+		{ "tablette", 1180, 820, 430.6, 121.4, 129, 135.8 },
+		{ "PC", 1920, 1080, 486.6, 137.1, 129, 154.2 },
+		{ "console", 1920, 1080, 486.6, 137.1, 129, 154.2 },
+	} do
+		SCREEN_SIZE = Vector2.new(case[2], case[3])
+		banner.Size = UDim2.fromOffset(case[4], case[5])
+		list.Size = UDim2.new(1, 0, 0, case[6])
+		fine(0.2)
+		check(wantedGui.Enabled and near(list.AbsolutePosition.Y, 62, 0.01), `{case[1]}, sans alerte : à 62 px, la place de Clément`)
+		alert.Enabled = true
+		fine(0.2)
+		check(wantedGui.Enabled and near(list.AbsolutePosition.Y, case[7], 1), `{case[1]} : dessous, à {case[7]} px ({list.AbsolutePosition.Y})`)
+		check(list.AbsolutePosition.Y >= banner.AbsolutePosition.Y + banner.AbsoluteSize.Y and list.AbsolutePosition.Y + list.AbsoluteSize.Y <= case[3] / 2, `{case[1]} : ne cache rien du bandeau, ne passe pas le milieu de l'écran`)
+		alert.Enabled = false
+		fine(0.2)
+	end
+	alert.Enabled = true
+	fine(0.2)
+	local placed = list.AbsolutePosition.Y
+	local scale = new("UIScale", { Name = "MotionScale", Scale = 0.2 }, banner)
+	fine(0.2)
+	check(list.AbsolutePosition.Y == placed and wantedGui.Enabled, "bandeau en train de s'ouvrir : les affiches ne bougent pas")
+	scale:Destroy()
+	banner.Size = UDim2.fromOffset(486, 450)
+	fine(0.2)
+	check(wantedGui.Enabled == false and #Wanted.GetState() == 2, "pas la place : elles attendent, les intrus sont retenus")
+	alert.Enabled = false
+	fine(0.2)
+	check(wantedGui.Enabled and near(list.AbsolutePosition.Y, 62, 0.01), "alerte finie : elles reviennent à la place de Clément")
 	check(not logHas("WantedController", "WARN"), "aucune erreur")
 	summary()
 	return
@@ -240,7 +278,7 @@ local panel = revengeGui.Panel
 if MODE == "coupe" then
 	print("\n== Interrupteurs coupés")
 	offer("vol-1", epic, 1000, 49)
-	wanted(301, "Bob", true, true, epic.Id, 5)
+	wanted(301, "Bob", true, true, epic.Id)
 	win(epic, 1000)
 	fine(0.3)
 	check(escape.Enabled and escape.Card.Visible and escape.Banner.Title.Text == "Item secured!", "voleur : la carte ITEM SECURED d'avant")

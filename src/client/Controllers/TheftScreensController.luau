@@ -115,7 +115,7 @@ local calmSince: number? = nil
 local lastStep = 0
 local running = false
 local net: any = nil
-local homes: { [GuiObject]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any -- place de Clément
+local homes: { [GuiObject]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any -- place de Clément
 local actions: { [ScreenGui]: string } = setmetatable({}, { __mode = "k" }) :: any -- « GET IT BACK » de Clément
 
 local function sibling(name: string): any
@@ -214,7 +214,7 @@ end
 
 -- Place du panneau, écran allumé : celle de Clément, ou plus bas si un bouton de Roblox (barre du haut) est trop près.
 local function restOf(gui: ScreenGui, panel: GuiObject): UDim2
-	local home = homes[panel]
+	local home = homes[panel] or panel.Position
 	local gap, top = gui:GetAttribute("SideGap"), gui:GetAttribute("SmallScreenTop")
 	local ok, inset = pcall(function(): any
 		return (GuiService :: any).TopbarInset
@@ -231,7 +231,7 @@ local function restOf(gui: ScreenGui, panel: GuiObject): UDim2
 end
 
 local function above(panel: GuiObject): UDim2
-	local home = homes[panel]
+	local home = homes[panel] or panel.Position
 	return UDim2.new(home.X.Scale, home.X.Offset, 0, -(math.max(panel.AbsoluteSize.Y, 150) + 20))
 end
 
@@ -249,7 +249,7 @@ end
 
 local function setHold(on: boolean)
 	local notify = sibling("NotifyController")
-	if notify and type(notify.SetHold) == "function" then
+	if notify then
 		notify.SetHold(on)
 	end
 end
@@ -270,7 +270,7 @@ local function hide()
 		leaving = false
 		if gui.Parent ~= nil then
 			HudMask.SetShown(gui, false)
-			panel.Position = homes[panel]
+			panel.Position = homes[panel] or panel.Position
 		end
 		pcall(current.Clear)
 		HudMask.Pop(MASK_KEY)
@@ -423,7 +423,10 @@ local function run()
 	running = true
 	lastStep = os.clock()
 	while shown ~= nil or leaving or #wins > 0 or #offers > 0 do
-		local ok, err = pcall(step)
+		local ok, err = pcall(function(): any
+			step()
+			return nil
+		end)
 		if not ok then
 			-- Jamais d'interface bloquée : la carte fautive s'en va et rend le reste de l'UI.
 			warn(`[TheftScreens] {err}`)

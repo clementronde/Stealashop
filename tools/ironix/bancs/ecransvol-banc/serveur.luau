@@ -61,7 +61,7 @@ check(#offers == 1 and offer[2] == bob.UserId and offer[3] == "Bob" and offer[4]
 check(offer[6] == 19 and offer[7] == 33.5 and offer[8] == "Gold", `1f prix prévu 19, poids et effet (lu {offer[6]})`)
 check(sharedModule("TheftScreens").IsClosed(offer[1] or "") == true, "1g marquée fermée")
 local win = to("StealWin", bob)
-check(#win == 1 and win[1][1] == ada.UserId and win[1][4] == offer[5] and last[6] == offer[5] and offer[5] > 0, `1h StealWin à Bob ; même revenu partout ({offer[5]}, {last[6]})`)
+check(#win == 1 and win[1][1] == ada.UserId and win[1][4] == offer[5] and offer[5] > 0, `1h StealWin à Bob, même revenu ({offer[5]})`)
 check(adaData.Monetization.Revenge == nil, "1i aucune fiche dans le profil")
 
 section("2 demande sur une offre fermée")

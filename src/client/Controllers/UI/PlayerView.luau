@@ -32,9 +32,9 @@ end
 local function copyOf(character: Model): Model?
 	local archivable = character.Archivable
 	character.Archivable = true -- un personnage ne se copie pas sinon
-	local copy = character:Clone()
+	local copy: Model? = character:Clone()
 	character.Archivable = archivable
-	if copy == nil then
+	if not copy then
 		return nil
 	end
 	for _, descendant in copy:GetDescendants() do
@@ -62,12 +62,9 @@ local function animate(copy: Model, name: string)
 	if animation == nil or not animation:IsA("Animation") or humanoid == nil then
 		return -- debout, sans bouger
 	end
-	local animator = humanoid:FindFirstChildOfClass("Animator")
-	if animator == nil then
-		animator = Instance.new("Animator")
-		animator.Parent = humanoid
-	end
-	local track = (animator :: Animator):LoadAnimation(animation)
+	local animator: Animator = humanoid:FindFirstChildOfClass("Animator") or Instance.new("Animator")
+	animator.Parent = humanoid
+	local track = animator:LoadAnimation(animation)
 	track.Looped = true
 	track:Play(0)
 end
@@ -112,7 +109,7 @@ function PlayerView.Show(view: Instance?, portrait: Instance?, userId: number, a
 	local shown = false
 	local function clear()
 		if view and view:IsA("ViewportFrame") then
-			view.CurrentCamera = nil
+			(view :: any).CurrentCamera = nil
 		end
 		for _, instance in made do
 			instance:Destroy()

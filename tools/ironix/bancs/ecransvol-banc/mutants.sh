@@ -7,7 +7,7 @@ ROOT="${1:-$(git -C "$ME" rev-parse --show-toplevel)}"; shift || true
 ok=0; bad=0
 for nom in ${*:-$(perl "$ME/mutant.pl" liste)}; do
 	case "$nom" in
-	large | plus | porteur) part=affiche ;;
+	large | plus | porteur | dessous | milieu | ouverture) part=affiche ;;
 	envoi | exclusif | prix | objetporte) part=serveur ;;
 	prod) part=serveurprod ;;
 	*) part=ecran ;;

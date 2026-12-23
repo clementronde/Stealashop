@@ -4,7 +4,7 @@
 #   ecran    vrais TheftScreensController, PlayerView, UiFeelController, WantedController, OfferGate, TopSlot, HudMask, Motion,
 #            NotifyController, Net (faux Roblox de bandeau2212) : chaque élément, moments, file, achat, achats fermés, StealWin ;
 #   coupe    interrupteurs coupés : rien de branché, la carte ITEM SECURED d'avant ;
-#   affiche  UI_Wanted : objet porté, affiche large, « +N » ;
+#   affiche  UI_Wanted : objet porté, affiche large, « +N », place sous l'alerte de vol (5 tailles d'écran) ;
 #   serveur  vrais PvPService, RevengeService et WantedService (faux Roblox d'a32), src tel quel, jeu DEV : offre fermée au vrai
 #            prix, aucune fiche ni fenêtre, objet porté envoyé à WANTED ; serveurprod : le même vol en PROD, rien.
 #   bash run.sh [racine du dépôt] [parties…]   VERBOSE=1 ; MUTANT=<nom> (mutants.sh)

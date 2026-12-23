@@ -1624,7 +1624,6 @@ local List: { RemoteDef } = {
 			{ Name = "inside", Kind = "boolean" },
 			{ Name = "holding", Kind = "boolean" },
 			{ Name = "itemId", Kind = "string", Max = MAX_ID_LENGTH, Optional = true }, -- 23/12 : l'objet porté
-			{ Name = "income", Kind = "int", Min = 0, Optional = true }, -- son revenu ($/s)
 		},
 	},
 	{
