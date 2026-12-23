@@ -105,6 +105,11 @@
 --   Le service lit l'attribut, l'efface et agit, même de nuit ; un camion présent est remplacé sans
 --   message. Hors de Studio, l'attribut n'est pas écouté.
 --
+-- L-1029 (Features.TruckCutscene ou TruckGuide, relus à chaque camion ; coupés : tout comme avant) : la zone et la place
+-- choisies, les attributs TruckZone et TruckPosition du Workspace préviennent les clients Cutscene.AnnounceTime s avant que le
+-- camion soit posé ; à sa pose, TruckEndsAt, TruckHP et TruckMaxHP (PV republiés au plus toutes les HPEvery s) ; tout est
+-- retiré quand il part ou explose. TruckCutscene : les joueurs libres sont protégés le temps de la scène (Truck/SceneSafe).
+--
 -- API (serveur) : TruckEventService.LandingPoint et BoxWidth (a516, voir la fin du fichier). Posé par ce service, lu par TruckController : le tag EventTruck et les
 -- attributs du camion (Zone, TruckNumber, SpawnedAt, ArriveUpright, ArriveEndsAt, ExplodedAt, LeftAt ; WindowId, MaxHP, HP et Broken venant de
 -- WindowService), les attributs des colis du camion (plus haut).
@@ -142,6 +147,25 @@ local WindowService = require(script.Parent.WindowService)
 local ZoneBoxEverywhere: any = (function(): any
 	local ok, result = pcall(function(): any
 		return require(Shared.ZoneBoxEverywhere)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+-- L-1029 : modules facultatifs (faux arbres des bancs plus anciens) ; absents : scène et repère coupés.
+type Waiting = { Zone: number, Frame: CFrame, At: number, Forced: boolean }
+local Link = { Waiting = nil :: Waiting?, HPAt = 0, Out = false }
+Link.Live = (function(): any
+	local module = Shared:FindFirstChild("LiveFeatures")
+	local ok, result = pcall(function(): any
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" and type(result.On) == "function" then result else nil
+end)()
+Link.Safe = (function(): any
+	local folder = script.Parent:FindFirstChild("Truck")
+	local module = if folder then folder:FindFirstChild("SceneSafe") else nil
+	local ok, result = pcall(function(): any
+		return if module then (require :: any)(module) else nil
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
@@ -1216,12 +1240,62 @@ end
 
 -- Camion ------------------------------------------------------------------------------------------
 
+-- L-1029 : attributs du Workspace, annonce et protection des spectateurs.
+function Link.On(name: string): boolean
+	return Link.Live ~= nil and Link.Safe ~= nil and Link.Live.On(name) == true
+end
+
+function Link.Announce(zone: number, position: Vector3)
+	Link.Out = true
+	Workspace:SetAttribute("TruckEndsAt", nil)
+	Workspace:SetAttribute("TruckPosition", position)
+	Workspace:SetAttribute("TruckZone", zone)
+end
+
+function Link.Open(zone: number, position: Vector3, spawnedAt: number, maxHP: number)
+	if not (Link.On("TruckCutscene") or Link.On("TruckGuide")) then
+		return
+	end
+	Link.Announce(zone, position)
+	Workspace:SetAttribute("TruckMaxHP", maxHP)
+	Workspace:SetAttribute("TruckHP", maxHP)
+	Workspace:SetAttribute("TruckEndsAt", spawnedAt + TruckEvent.Lifetime)
+	Link.HPAt = os.clock()
+	if Link.On("TruckCutscene") then
+		Link.Safe.Grant()
+	end
+end
+
+function Link.Refresh(truck: Truck, now: number)
+	if not Link.Out then
+		return
+	end
+	Link.Safe.Step(now)
+	if truck.State == "Active" and now - Link.HPAt >= TruckEvent.Cutscene.HPEvery then
+		Link.HPAt = now
+		Workspace:SetAttribute("TruckHP", truck.Model:GetAttribute("HP")) -- même valeur : aucun envoi
+	end
+end
+
+function Link.Clear()
+	Link.Waiting = nil
+	if not Link.Out then
+		return
+	end
+	Link.Out = false
+	Link.Safe.Clear()
+	for _, name in { "TruckEndsAt", "TruckHP", "TruckMaxHP", "TruckPosition", "TruckZone" } do
+		Workspace:SetAttribute(name, nil)
+	end
+end
+
 -- Retire le camion sans rien lâcher. `message` : Notify à tous, aucun si nil.
 local function removeTruck(truck: Truck, message: string?)
 	if current ~= truck then
 		return
 	end
 	current = nil
+	Link.Clear()
 	WindowService.RemoveTarget(truck.WindowId)
 	truck.Model:SetAttribute(LEFT_AT_ATTRIBUTE, Workspace:GetServerTimeNow()) -- répliqué avant le retrait
 	truck.Model:Destroy()
@@ -1230,7 +1304,7 @@ local function removeTruck(truck: Truck, message: string?)
 	end
 end
 
-local function spawnTruck(zone: number): boolean
+local function spawnTruck(zone: number, announced: CFrame?): boolean
 	if findTemplate() == nil then
 		warnOnce(
 			"template",
@@ -1238,7 +1312,7 @@ local function spawnTruck(zone: number): boolean
 		)
 		return false
 	end
-	local frame = spawnFrame(zone)
+	local frame = announced or spawnFrame(zone)
 	if frame == nil then
 		warnOnce(`frame.{zone}`, `zone {zone} : ni point {TRUCK_SPAWN_TAG}, ni magasin, ni arche dans la map : pas de camion`)
 		return false
@@ -1333,6 +1407,7 @@ local function spawnTruck(zone: number): boolean
 		task.delay(arrivalEnd, finishArrival, truck)
 	end
 	chrono = { Number = truckCount, Zone = zone, Frame = frame, EndsAt = os.clock() + TruckEvent.Lifetime, Asset = asset }
+	Link.Open(zone, frame.Position, serverNow, maxHP)
 	notifyAll(string.format(TruckEvent.Messages.Spawned, zone), "Info")
 	local p = frame.Position
 	local drivenBy = if borrowed > 0 then `, {borrowed} conducteur(s) repris de {TRUCK_ASSET}` else ""
@@ -1342,11 +1417,23 @@ local function spawnTruck(zone: number): boolean
 	return true
 end
 
+-- L-1029 : fait venir un camion en zone `zone` : annoncé AnnounceTime s avant (scène ou repère allumé), sinon tout de suite.
+local function callTruck(zone: number, forced: boolean)
+	local frame = if (Link.On("TruckCutscene") or Link.On("TruckGuide")) and findTemplate() ~= nil then spawnFrame(zone) else nil
+	if frame == nil then
+		spawnTruck(zone)
+		return
+	end
+	Link.Announce(zone, frame.Position)
+	Link.Waiting = { Zone = zone, Frame = frame, At = os.clock() + TruckEvent.Cutscene.AnnounceTime, Forced = forced }
+end
+
 local function explode(truck: Truck, impactPoint: Vector3?, breaker: Player?)
 	if current ~= truck or truck.State ~= "Active" then
 		return
 	end
 	truck.State = "Exploding"
+	Link.Clear()
 	local model = truck.Model
 	local center = model:GetPivot().Position
 	local blast = Find.path(model, BLAST_POINT)
@@ -1637,6 +1724,23 @@ local function step()
 	if truck then
 		if truck.Model.Parent == nil then
 			current = nil -- retiré par quelqu'un d'autre
+			Link.Clear()
+		else
+			Link.Refresh(truck, now)
+		end
+		return
+	end
+	local waiting = Link.Waiting
+	if waiting then -- L-1029 : annoncé, pas encore posé
+		if now < waiting.At then
+			return
+		end
+		Link.Waiting = nil
+		if not waiting.Forced and (not daySpawnAllowed() or fortuneInPlay() or vanHolds()) then
+			Link.Clear() -- la nuit, une vitrine ou le fourgon est arrivé entre-temps : il attend, comme avant
+			nextSpawnAt = now
+		elseif not spawnTruck(waiting.Zone, waiting.Frame) then
+			Link.Clear()
 		end
 		return
 	end
@@ -1647,7 +1751,7 @@ local function step()
 	nextSpawnAt = now + randomInterval()
 	local zone = randomZone()
 	if zone then
-		spawnTruck(zone)
+		callTruck(zone, false)
 	end
 end
 
@@ -1715,7 +1819,7 @@ local function onSkip()
 		removeTruck(truck, nil)
 	end
 	chrono = nil -- remplacé sans message : pas de poursuite pour l'ancien camion
-	spawnTruck(zone)
+	callTruck(zone, true)
 end
 
 -- Fusion de la vague 29 (Ironix) : pas de coup sur le camion pendant son arrivée, quand les clients voient
@@ -1756,6 +1860,9 @@ function TruckEventService.Init()
 		addHitGate(hitGate)
 	end
 	NightCycleService.OnPhaseChanged(onPhaseChanged)
+	if Link.Safe ~= nil then
+		Link.Safe.Init()
+	end
 end
 
 function TruckEventService.Start()
@@ -1804,6 +1911,10 @@ end
 -- Renvoie vrai si un camion était en jeu.
 function TruckEventService.Stop(): boolean
 	local truck = current
+	if truck == nil and Link.Waiting ~= nil then
+		Link.Clear() -- L-1029 : annoncé, pas encore posé
+		return true
+	end
 	if truck == nil then
 		return false -- aucun camion : le chrono d'un camion déjà parti (poursuite à venir) n'est pas touché
 	end

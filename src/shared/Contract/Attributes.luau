@@ -145,6 +145,14 @@ local Attributes = {
 		{ Name = "BoxZone", On = "Model d'un colis (tag ShelfBox), posé par le serveur : zone écrite « ZONE N » (a517)", By = "Shared/BoxZoneTag, BoxZoneTagController, RevealController" },
 		{ Name = "BoxModelZone", On = "Model d'un colis (tag ShelfBox), posé par le serveur quand le modèle BOX_Z<n>_<Rareté> de la zone est pris (L-758) : le client reprend le même à l'ouverture", By = "Shared/BoxModel, StoreHeistService, Reveal/Unbox" },
 		{ Name = "TutorialSpawnLook", On = "personnage à l'apparition du tuto (Vector3, direction du regard ; L-956, Features.TutorialSpawnCamera)", By = "TutorialService, SpawnCameraController" },
+		-- L-1029 : le camion d'événement, posés sur Workspace par TruckEventService (Features.TruckCutscene ou TruckGuide), retirés
+		-- quand il part ou explose : lisibles même quand son modèle n'est pas chargé chez le joueur.
+		{ Name = "TruckZone", On = "Workspace : zone du camion, dès l'annonce (1 s avant qu'il soit posé) ; absent = pas de camion", By = "TruckEventService, TruckSceneController" },
+		{ Name = "TruckPosition", On = "Workspace : place du repère TruckSpawn (Vector3), dès l'annonce", By = "TruckEventService, TruckSceneController" },
+		{ Name = "TruckEndsAt", On = "Workspace : heure serveur du départ du camion, à sa pose (apparition = TruckEndsAt − Config/TruckEvent.Lifetime)", By = "TruckEventService, TruckSceneController" },
+		{ Name = "TruckHP", On = "Workspace : PV du camion, republiés au plus 2 fois par seconde", By = "TruckEventService, future carte de UI_EventTop (L-1030)" },
+		{ Name = "TruckMaxHP", On = "Workspace : PV max du camion", By = "TruckEventService, future carte de UI_EventTop (L-1030)" },
+		{ Name = "TruckSceneSafe", On = "Player protégé pendant la scène du camion (booléen) : ni coup, ni capture", By = "Services/Truck/SceneSafe, BatService, GuardService" },
 		{ Name = "GuardStunned", On = "Player attrapé, pendant l'étourdissement de capture (booléen, GuardService ; seulement Features.NoHitWhenCaught allumé, 29/11)", By = "HitController, ShatterController" },
 	} :: { { Name: string, On: string, By: string } },
 }

@@ -275,6 +275,15 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 proposé
 	},
 	{
+		-- L-1029 (Features.TruckCutscene, Services/Truck/SceneSafe) : ce joueur ne regarde pas, ou plus, la scène du camion.
+		-- Aucun argument ; ne fait que lever SA protection, jamais en donner une.
+		Name = "TruckSceneDone",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 2, -- V0 proposé
+	},
+	{
 		-- L-1004 (Cantin 22/12, Features.LoadingBreak, Services/ArrivalService) : le joueur a vu son avatar casser l'écran de
 		-- chargement ; il ne la reverra plus. Aucun argument ; mentir ne change que sa propre arrivée.
 		Name = "LoadingBreakSeen",
