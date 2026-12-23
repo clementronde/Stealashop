@@ -741,6 +741,7 @@ local function floatGain(kind: Kind, amount: number, info: TweenInfo?, text: str
 		scale.Name = COPY_SCALE
 		scale.Scale = FLOAT.PopFrom
 		scale.Parent = row
+		Motion.Center(row, scale) -- L-1025
 		TweenService:Create(scale, GAIN_POP_INFO, { Scale = 1 }):Play()
 	end
 	local progress = Instance.new("NumberValue")
@@ -906,6 +907,7 @@ local function popWorld(text: string): boolean
 		scale.Name = COPY_SCALE
 		scale.Scale = FLOAT.PopFrom
 		scale.Parent = row
+		Motion.Center(row, scale) -- L-1025
 		TweenService:Create(scale, GAIN_POP_INFO, { Scale = 1 }):Play()
 	end
 	local progress = Instance.new("NumberValue")
@@ -1070,6 +1072,7 @@ function GainController.RhythmPop(text: string, lateral: number): boolean
 		made.Name = COPY_SCALE
 		made.Scale = 0
 		made.Parent = row
+		Motion.Center(row, made) -- L-1025
 		scale = made
 	end
 	billboard.Parent = gui
@@ -1199,6 +1202,7 @@ local function showCounterPop(refs: HudRefs, amount: number, above: boolean?): b
 	scale.Scale = POP.From
 	scale.Parent = pop
 	pop.Parent = refs.screen
+	Motion.Center(pop, scale) -- L-1025 : autour du milieu du texte (sa case est bien plus large), une fois à l'écran
 	counterPop = pop
 	active.Pops += 1
 	TweenService:Create(scale, COUNTER_POP_INFO, { Scale = 1 }):Play()
