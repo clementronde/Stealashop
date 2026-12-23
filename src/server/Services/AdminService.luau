@@ -1972,17 +1972,38 @@ end
 -- N9 (Features.ProdProfileReset) : met dans `fresh` (profil neuf, ou copie rendue) tout ce qui vient d'un achat Robux dans `live`
 -- (le profil d'aujourd'hui, seul à jour : un reçu arrivé pendant la copie compte, une dette déjà livrée ne revient pas) :
 --   - champs entiers : reçus, gamepasses (offerts compris), cadeaux, dons à refaire, reçus retenus, bulles payées, boosts, roue
---     (tours achetés) ; et de WeeklyBoard, seulement les Robux dépensés dans la semaine (rang payé, L-975) ;
+--     (tours achetés), bouclier de base (L-981 : sa fin, son palier, et la marque de l'essai offert une seule fois) ; et de WeeklyBoard, seulement les Robux dépensés dans la semaine (rang
+--     payé, L-975) ;
 --   - objets de la caisse exclusive (Items.Exclusive, vendus en Robux seulement) ;
 --   - outil du pack de départ acheté. Une arme ou un trail en vente en Robux ne dit pas comment il a été payé : gardé dès que le
 --     profil a un reçu ou un cadeau (V0 : garder un objet de trop plutôt qu'effacer un achat).
 -- Consommé et donc effacé avec la progression (rien ne le distingue du reste) : argent, vitesse et niveaux de tapis achetés.
-local PURCHASE_FIELDS = { "Purchases", "Monetization", "PendingGrants", "HeldReceipts", "PaidBubbleBoosts", "Boosts", "Wheel" }
+local PURCHASE_FIELDS = { "Purchases", "Monetization", "PendingGrants", "HeldReceipts", "PaidBubbleBoosts", "Boosts", "Wheel", "BaseShieldUntil", "BaseShieldTier", "BaseShieldTrial" }
+
+-- 22/12 (Features.MoneyFixes2212) : récompenses de la semaine encore dues (Pending, Failed) ajoutées à `fresh`. Rewarded suit : sans
+-- lui, un classement déjà réglé d'une semaine en attente serait redonné.
+local function keepWeeklyDue(live: any, fresh: any)
+	local from, to = live.WeeklyBoard, fresh.WeeklyBoard
+	if type(from) ~= "table" or type(to) ~= "table" or not switchOn("MoneyFixes2212") then
+		return
+	end
+	to.Pending, to.Rewarded = to.Pending or {}, to.Rewarded or {}
+	for _, week in from.Pending or {} do
+		if table.find(to.Pending, week) == nil then
+			table.insert(to.Pending, week)
+		end
+	end
+	for stat, week in from.Rewarded or {} do
+		to.Rewarded[stat] = math.max(to.Rewarded[stat] or 0, week)
+	end
+	to.Failed = from.Failed or to.Failed
+end
 
 local function keepPurchases(live: any, fresh: any)
 	for _, field in PURCHASE_FIELDS do
 		fresh[field] = live[field]
 	end
+	keepWeeklyDue(live, fresh)
 	local spent, board = live.WeeklyBoard, fresh.WeeklyBoard
 	if type(spent) == "table" and spent.Robux ~= nil then
 		if board.Week ~= spent.Week then
@@ -2109,6 +2130,9 @@ local function onProfileReleasing(player: Player)
 	local fresh = DataService.NewData() :: any
 	local old = data :: any
 	local purchases, monetization = old.Purchases, old.Monetization
+	-- L-981 : temps payé (une date) et son palier, essai déjà donné
+	local shieldUntil, shieldTier, shieldTrial = old.BaseShieldUntil, old.BaseShieldTier, old.BaseShieldTrial
+	keepWeeklyDue(old, fresh)
 	for key in table.clone(old) do
 		old[key] = nil
 	end
@@ -2117,6 +2141,7 @@ local function onProfileReleasing(player: Player)
 	end
 	old.Purchases = purchases
 	old.Monetization = monetization
+	old.BaseShieldUntil, old.BaseShieldTier, old.BaseShieldTrial = shieldUntil, shieldTier, shieldTrial
 	log(`profil de {player.Name} ({player.UserId}) remis à zéro (achats Robux gardés)`)
 end
 

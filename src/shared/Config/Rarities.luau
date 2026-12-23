@@ -294,6 +294,17 @@ end
 if ZONE7 then
 	ZONE_ODDS[7] = { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, Secret = 0.465 }
 end
+-- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md) : zones 8 à 12 (Features.Zone8 à Zone12, et …Dev), la même ligne que
+-- la zone 7 ; en zone 12, le gros lot est le premier Divin, à la place du Secret. Une zone n'existe que si la précédente existe
+-- (ZoneOdds sans trou) : on s'arrête à la première éteinte.
+for zone = 8, 12 do
+	local name = `Zone{zone}`
+	local on = FEATURES[name] == true or (FEATURES[name .. "Dev"] == true and PRODUCT_IDS.IsDev == true)
+	if ZONE_ODDS[zone - 1] == nil or not on then
+		break
+	end
+	ZONE_ODDS[zone] = { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, [if zone == 12 then "Divine" else "Secret"] = 0.465 }
+end
 
 -- [zone] = raretés de la zone, de la plus basse à la plus haute (List) ; [zone][RarityId] = true.
 local ZONE_RARITIES: { [number]: { string } } = {}

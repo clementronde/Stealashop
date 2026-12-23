@@ -886,6 +886,17 @@ local WitnessFlash: ModelSpec = {
 Models.WitnessFlash = WitnessFlash
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, WitnessFlash)
 
+local CovetedFx: ModelSpec = {
+	Key = "CovetedFx",
+	Label = "effets des objets convoités (FX_Coveted)", -- L-1007
+	Category = "Objets",
+	Names = { "FX_Coveted_1", "FX_Coveted_2", "FX_Coveted_3" },
+	Class = "Model",
+	Parts = {},
+}
+Models.CovetedFx = CovetedFx
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, CovetedFx)
+
 -- a446 (L-305 point 2, livrés par Clément le 2026-11-23) : contours « façon BD », ReplicatedStorage/Assets/FX/FX_Outline
 -- (contour #040435) et FX_OutlineFocus (blanc), deux Highlight sans Adornee. OutlineController (Config/Outlines) en copie
 -- l'aspect (OutlineColor, OutlineTransparency, FillColor, FillTransparency, DepthMode) sur sa réserve fixe. Absents :
@@ -1124,6 +1135,26 @@ local PlotLockGate: ModelSpec = {
 }
 Models.PlotLockGate = PlotLockGate
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, PlotLockGate)
+
+-- Vitre d'un présentoir (Cantin 21/12, Features.DisplayGlass ; Config/DisplayGlass) : un seul modèle, ReplicatedStorage/Assets
+-- (n'importe quel sous-dossier). DisplayGlassService en pose une copie autour de chaque objet protégé, étirée axe par axe de
+-- Root à la boîte de l'objet. Facultatif : absent, une bulle du code.
+local PlotDisplayGlass: ModelSpec = {
+	Key = "PlotDisplayGlass",
+	Label = "vitre d'un présentoir",
+	Category = "Parcelles",
+	Names = { "WIN_Plot_DisplayGlass" },
+	Class = "Model",
+	PrimaryPart = "Root",
+	Parts = {
+		{ Name = "Root", Class = "BasePart", Invisible = true },
+		{ Name = "Intact", Class = "Model" },
+		{ Name = "Cracks", Class = "Model", Optional = true },
+		{ Name = "Shards", Class = "Model", Optional = true },
+	},
+}
+Models.PlotDisplayGlass = PlotDisplayGlass
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, PlotDisplayGlass)
 -- Cabine d'essayage (a411, vague GC6, L-113 ; noms proposés à Clément, pas encore livrés) : tout est facultatif, rien
 -- n'est contrôlé tant que le modèle n'existe pas.
 --   Cabine : un Model (ou une pièce) nommé FittingRoom (Config/Disguise.Cabin.ModelName), n'importe où dans la parcelle

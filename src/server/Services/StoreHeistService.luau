@@ -2753,6 +2753,7 @@ local function stepEntries(store: Store)
 		elseif store.Entered[player] then
 			-- Cantin 16/12 (StoreReentryFree, avec NpcWindowRegen) : pas fermé pour lui, il pourra rentrer (ReentryOut).
 			local free = StoreHeistService.ReentryFree()
+			local before = StoreHeistService.IsOut(store, player) -- 23/12 : déjà sorti avec son objet, qu'il vient de lâcher dehors
 			if free then
 				local out = StoreHeistService.ReentryOut[store]
 				if out == nil then
@@ -2771,9 +2772,10 @@ local function stepEntries(store: Store)
 				store.Entered[player] = nil
 				hideTimer(store, player)
 				local chase = chaseIntruder
-				if Chase.ChaseOnEmptyExit and chase and player.Parent == Players and not StoreHeistService.Stealth.On() then
+				if Chase.ChaseOnEmptyExit and chase and player.Parent == Players and not before and not StoreHeistService.Stealth.On() then
 					-- a241 (L-219 point 2) : casser puis sortir suffit, le vigile sort tout de suite pour lui (hors du
-					-- pas : ChaseIntruder peut attendre le rig de remplacement).
+					-- pas : ChaseIntruder peut attendre le rig de remplacement). Pas pour celui qui était déjà sorti (`before`) : un
+					-- vigile s'occupe déjà de lui et de son objet.
 					log(`{player.Name} sorti de {store.Id} sans objet : rideau baissé pour lui, le vigile sort pour lui (Chase.ChaseOnEmptyExit)`)
 					local model = store.Model
 					task.spawn(function()
@@ -5050,6 +5052,13 @@ StoreHeistService.StepCatchRepair = function(store: Store)
 			moveOut(store, player, root, humanoid)
 			log(`{player.Name} sorti de {store.Id} (attrapé dedans)`)
 		end
+		-- 23/12 : son braquage ici est fini, comme quand il sort à pied (stepEntries ne le note pas : la capture l'a retiré
+		-- d'Entered). Sans ça, plus aucun dégât sur un autre magasin jusqu'à la fin du chrono (otherHeist, HeistStores).
+		if StoreHeistService.ReentryFree() then
+			local out = StoreHeistService.ReentryOut[store] or {}
+			out[player] = true
+			StoreHeistService.ReentryOut[store] = out
+		end
 		local windowId = WindowService.GetWindowId(store.Model)
 		if entry.RegenAt ~= nil and windowId ~= nil and store.Model:GetAttribute(StoreHeistService.Regen.Attribute) == entry.RegenAt
 			and WindowService.Rebuild(windowId)
@@ -5550,6 +5559,17 @@ end
 -- T-506 (Features.NightFreezeFix, passé par NightCycleService) : `window` s > 0 avec `spread` : magasin n° i à
 -- window × (i − ½) / n s après l'appel, aucun dans l'image de l'appel ; l'annonce des colis rares de la nuit attend la
 -- fin du remplissage (une seule annonce, comme avant).
+-- Lot dix-minutes (TutoFixes2212) : remplit un magasin (TutorialService, quand tous ceux de la zone du tuto sont vides).
+function StoreHeistService.RefillStore(storeId: string): boolean
+	for _, store in stores do
+		if store.Id == storeId then
+			refillStore(store)
+			return true
+		end
+	end
+	return false
+end
+
 function StoreHeistService.RefillAll(spread: boolean?, window: number?): number
 	refillToken += 1
 	local token = refillToken

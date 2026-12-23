@@ -96,6 +96,10 @@ local MILESTONES: { [string]: boolean } = {
 -- Actions dont la variante sert au calcul seulement (jamais envoyée : Id de vitre, haute cardinalité).
 local VARIANT_PRIVATE: { [string]: boolean } = { HitAccepted = true, HitTried = true }
 
+-- Lot dix-minutes (22/12, Features.TutoGiftMeasures) : l'objet offert se reprend et s'expose après le tuto, parfois à la visite
+-- suivante : ces deux actions passent sans la fenêtre POST_GRACE (l'appelant les envoie une fois par profil).
+local ANYTIME: { [string]: boolean } = { GiftTaken = true, GiftDisplayed = true }
+
 local TutorialTelemetry = {}
 
 local deps: Deps? = nil
@@ -264,6 +268,9 @@ local function doAction(player: Player, rawAction: any, rawVariant: any)
 	local t = d.Clock()
 	local state = stateOf(player)
 	if not eligible(d, player, state, t) then
+		if ANYTIME[action] then
+			sendAction(d, player, state, t, action, variant)
+		end
 		return
 	end
 	if action == "ControlTaken" then

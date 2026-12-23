@@ -21,7 +21,7 @@
 --     virgules (Index.Encode). Rien n'est lu du client, sauf la réclamation (plus bas).
 --   - récompense d'une zone complète (tous ses objets ; les Secrets n'appartiennent à aucune zone).
 --     Vague 61 (a201, décision de Clément du 2026-11-15, L-192, qui remplace celle de la vague 59, L-183) :
---     UN OBJET SEULEMENT, Index.ZoneRewards[zone].Item, une seule fois par zone et par joueur, QUAND IL LA
+--     UN OBJET SEULEMENT (de l'argent dès la zone 7, Cantin 22/12 : ZoneRewards[zone].Cash), Index.ZoneRewards[zone].Item, une seule fois par zone et par joueur, QUAND IL LA
 --     RÉCLAME (L-127 point 2) : une arme (ToolService.Grant) ou une aura ou un trail (CosmeticService.Grant),
 --     ajouté aux possédés sans être équipé ; déjà possédé : rien de plus. Ni argent, ni Vitesse, ni diamants
 --     (la prime et la Vitesse d'a191 sont retirées). Les anciens bonus en pour cent (+5 % de revenus et +3 %
@@ -267,16 +267,26 @@ local function giveGifts(player: Player, data: Data, zone: number)
 	end
 	ensureBook(data, "IndexGifts")[tostring(zone)] = os.time()
 	local cash = Index.ZoneRewardCash(zone)
-	if cash ~= nil then
-		if cash > 0 and DataService.AddCash(player, cash) == nil then
-			warn(`[IndexService] {player.Name} : zone {zone}, {cash} $ (à la place de l'aura {reward.Item.Id}) pas versés`)
+	local item = reward.Item
+	if item == nil then
+		-- Récompense en argent (Cantin 22/12, zones 7 et plus).
+		if cash == nil or DataService.AddCash(player, cash) == nil then
+			warn(`[IndexService] {player.Name} : zone {zone}, {cash} $ pas versés`)
 			return
 		end
-		log(`{player.Name} : zone {zone}, {cash} $ donnés à la place de l'aura {reward.Item.Id} (auras retirées)`)
+		log(`{player.Name} : zone {zone}, {cash} $ donnés`)
 		return
 	end
-	grantItem(player, reward.Item.Kind, reward.Item.Id)
-	log(`{player.Name} : zone {zone}, {reward.Item.Kind} {reward.Item.Id} donné`)
+	if cash ~= nil then
+		if cash > 0 and DataService.AddCash(player, cash) == nil then
+			warn(`[IndexService] {player.Name} : zone {zone}, {cash} $ (à la place de l'aura {item.Id}) pas versés`)
+			return
+		end
+		log(`{player.Name} : zone {zone}, {cash} $ donnés à la place de l'aura {item.Id} (auras retirées)`)
+		return
+	end
+	grantItem(player, item.Kind, item.Id)
+	log(`{player.Name} : zone {zone}, {item.Kind} {item.Id} donné`)
 end
 
 -- Zone `zone` complétée : message (la récompense attend d'être réclamée). Sans yield.

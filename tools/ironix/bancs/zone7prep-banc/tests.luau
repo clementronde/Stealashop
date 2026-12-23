@@ -65,6 +65,7 @@ local function world(on, gameId)
 	}
 	W.workspace = { GetAttribute = function() return nil end }
 	local game = { GameId = gameId or DEV_GAME, PlaceId = 0, PrivateServerOwnerId = 0 }
+	W.Players = services.Players
 	function game:GetService(name)
 		return services[name] or setmetatable({}, { __index = function() return function() return false end end })
 	end
@@ -72,7 +73,7 @@ local function world(on, gameId)
 	cache["server/Services/AntiCheatService"] = { Allow = function() end }
 	cache["server/Services/PlotService"] = {}
 	-- Speed versée et trail du HUD (IndexService), cosmétiques donnés (récompense d'une zone de l'Index).
-	W.speed, W.granted, W.loaded = {}, {}, {}
+	W.speed, W.granted, W.loaded, W.cash = {}, {}, {}, {}
 	cache["server/Services/StatsService"] = {
 		AddSpeed = function(player, amount) table.insert(W.speed, { player, amount }); return amount end,
 		GetTrailMultiplier = function() return 25 end,
@@ -80,7 +81,7 @@ local function world(on, gameId)
 	cache["server/Services/PvPService"] = { OnTheftEnded = function() end }
 	cache["server/Services/CosmeticService"] = { Grant = function(_, id) table.insert(W.granted, id); return true end }
 	cache["server/Services/DataService"] = { Get = function(player) return W.profiles[player] end, IsLoaded = function() return true end, OnProfileReleasing = function() end,
-		OnProfileLoaded = function(fn) table.insert(W.loaded, fn) end, AddCash = function() return nil end }
+		OnProfileLoaded = function(fn) table.insert(W.loaded, fn) end, AddCash = function(_, amount) table.insert(W.cash, amount); return amount end }
 	function W.req(n)
 		local path = n.__path
 		if cache[path] ~= nil then return cache[path] end
@@ -207,39 +208,14 @@ for _, on in { false, true } do
 		check(Items.OtherAssets["ITM_" .. FOX] == true and Items.OtherAssets.ITM_Z7_Eventail == true, tag .. " : modèles Z7 tolérés")
 	end
 
-	-- 2. Bonus de Speed par zone braquée ----------------------------------------------------------------------------------
-	local BONUS = if on then { [0] = 1, 1, 1, 1, 1, 1, 3, 9 } else { [0] = 1, 1, 1, 1, 1, 1, 1, 1 }
-	for zone = 0, 7 do same(Formulas.ZoneSpeedBonus(zone), BONUS[zone], `{tag} : bonus pour un record de zone {zone}`) end
-	for _, odd in { -3, 0 / 0, "6", false } do same(Formulas.ZoneSpeedBonus(odd), 1, `{tag} : record illisible ({odd})`) end
-	same(Formulas.ZoneSpeedBonus(nil), 1, tag .. " : record absent")
-	same(Formulas.ZoneSpeedBonus(40), BONUS[7], tag .. " : record au-delà des zones ouvertes, borné")
+	-- 2. Plus de bonus de Speed par zone braquée (Cantin, 22/12 au soir) : le record ne change ni le gain du tapis, ni les packs, ni les
+	-- écrans ; aucun attribut, aucun message.
+	same(Formulas.ZoneSpeedBonus, nil, tag .. " : plus de règle de bonus dans Formulas")
 	local Training = W.service("TrainingService")
 	Training.Init()
-	local rookie, veteran = newPlayer("Rookie"), newPlayer("Veteran")
-	W.players = { rookie, veteran }
-	W.profiles[rookie] = { Upgrades = { Treadmill = 3 }, BestHeistZone = 5 }
-	W.profiles[veteran] = { Upgrades = { Treadmill = 3 }, BestHeistZone = 6 } -- a braqué la zone 6 avant l'allumage
-	same(Training.GetGainMultiplier(rookie, "Treadmill"), 1, tag .. " : tapis, record zone 5")
-	same(Training.GetGainMultiplier(veteran, "Treadmill"), if on then 3 else 1, tag .. " : tapis, record zone 6")
-	same(Training.GainPerSecond(rookie), 48, tag .. " : 48 de Speed par seconde au niveau 4 (record 5)")
-	same(Training.GainPerSecond(veteran), if on then 144 else 48, tag .. " : Speed par seconde au niveau 4 (record 6)")
-	local function tick() for _, fn in W.heartbeat do fn(1 / 60) end end
-	tick()
-	same(rookie.attrs.ZoneSpeedBonus, if on then 1 else nil, tag .. " : attribut du record 5")
-	same(veteran.attrs.ZoneSpeedBonus, if on then 3 else nil, tag .. " : attribut du record 6")
-	same(#W.notified, 0, tag .. " : aucun message à l'arrivée")
-	W.profiles[rookie].BestHeistZone = 6 -- UnboxService : premier retour réussi de la zone 6
-	tick(); tick()
-	same(Training.GainPerSecond(rookie), if on then 144 else 48, tag .. " : le gain suit le record aussitôt")
-	same(#W.notified, if on then 1 else 0, tag .. " : un seul message au nouveau record")
-	if on then
-		check(W.notified[1][1] == rookie and W.notified[1][2] == "Zone 6 robbed! x3 Speed forever!", tag .. " : message : " .. W.notified[1][2])
-		W.profiles[rookie].BestHeistZone = 7
-		tick()
-		same(rookie.attrs.ZoneSpeedBonus, 9, tag .. " : × 9 après la zone 7")
-		same(W.notified[2] and W.notified[2][2], "Zone 7 robbed! x9 Speed forever!", tag .. " : message de la zone 7")
-	end
-	-- Packs de Speed (et récompenses « minutes de Speed ») : le vrai calcul de MonetizationService.
+	local veteran = newPlayer("Veteran")
+	W.players = { veteran }
+	W.profiles[veteran] = { Upgrades = { Treadmill = 3 } }
 	local gainOf = W.extract("server/Services/MonetizationService.luau", "function MonetizationService.SpeedPacks.gain(player: Player): number?", "\nend\n", {
 		MonetizationService = { SpeedPacks = {} },
 		DataService = W.service("DataService"),
@@ -248,87 +224,37 @@ for _, on in { false, true } do
 		Monetization = { TrainingMultiplier = function() return 2 end },
 		hasPass = function() return true end,
 	}, "\nreturn MonetizationService.SpeedPacks.gain")
-	same(gainOf(veteran), if on then 288 else 96, tag .. " : base des packs de Speed (×2 Speed possédé, record 6)")
-	-- Écrans : pastille Speed du HUD et panneau du tapis, avec l'attribut du serveur.
-	local screenPlayer = veteran
 	local state = W.extract("client/Controllers/HudMenuController.luau", "local function bonusState(", "\nend\n", {
 		BONUS = { Friend = "F", Vip = "V", Cash = "C", MultiplierText = "x%d" },
 		Monetization = { TrainingMultiplier = function() return 4 end },
 		hasPass = function() return true end,
-		localPlayer = screenPlayer,
+		localPlayer = veteran,
 	}, "\nreturn bonusState")
-	local lit, text = state("TrainingBoost", 0)
-	check(lit and text == (if on then "x12" else "x4"), `{tag} : pastille du HUD avec ×4 Speed et le record 6 : {text}`)
-	screenPlayer.attrs.TrailMultiplier = 40
-	local factor = W.extract("client/Controllers/UpgradeController.luau", "local me = Players.LocalPlayer", "\n\t\t\t\t\t\tend)", {
-		Players = { LocalPlayer = screenPlayer },
-		Config = { FindFirstChild = function() return true end, WaitForChild = function() return true end },
-		require = function() return { TrainingMultiplier = function() return 2 end } end,
-	})
-	same(factor, if on then 240 else 80, tag .. " : facteur du panneau du tapis (trail × 40, ×2 Speed, record 6)")
-	-- Bandeau de zone.
-	local lineLabel = { Text = "maquette", Visible = true, IsA = function(_, class) return class == "TextLabel" end }
-	local write = W.extract("client/Controllers/ZoneBannerController.luau", "local function writeSpeedBonus(", "\nend\n", { Config = { WaitForChild = function() return Formulas end }, require = function(value) return value end, localPlayer = screenPlayer }, "\nreturn writeSpeedBonus")
-	local BANNER = if on
-		then { [5] = false, [6] = "x3 Speed", [7] = "First heist: x9 Speed forever!" }
-		else { [5] = false, [6] = false }
-	for zone, want in BANNER do
-		write({ SpeedBonus = lineLabel }, zone)
-		check(lineLabel.Visible == (want ~= false) and (want == false or lineLabel.Text == want), `{tag} : bandeau de la zone {zone} : {lineLabel.Visible} {lineLabel.Text}`)
+	veteran.attrs.TrailMultiplier = 40
+	for _, record in { false, 5, 6, 7 } do
+		W.profiles[veteran].BestHeistZone = record or nil
+		for _, fn in W.heartbeat do fn(1 / 60) end
+		same(Training.GetGainMultiplier(veteran, "Treadmill"), 1, `{tag} : tapis, record {record}`)
+		same(Training.GainPerSecond(veteran), 48, `{tag} : 48 de Speed par seconde au niveau 4, record {record}`)
+		same(gainOf(veteran), 96, `{tag} : base des packs de Speed (×2 Speed possédé), record {record}`)
+		local _, text = state("TrainingBoost", 0)
+		same(text, "x4", `{tag} : pastille du HUD avec ×4 Speed, record {record}`)
+		local factor = W.extract("client/Controllers/UpgradeController.luau", "local me = Players.LocalPlayer", "\n\t\t\t\t\t\tend)", {
+			Players = { LocalPlayer = veteran },
+			Config = { FindFirstChild = function() return true end, WaitForChild = function() return true end },
+			require = function() return { TrainingMultiplier = function() return 2 end } end,
+		})
+		same(factor, 80, `{tag} : facteur du panneau du tapis (trail × 40, ×2 Speed), record {record}`)
 	end
-	write({}, 6) -- élément pas livré : rien, sans erreur
-
-	-- 2a. Vieux profil sans record (BestHeistZone absent, puis rempli par RewardService après le premier passage du tapis) : aucun
-	-- faux « Zone 6 robbed! » ; le vrai record suivant est annoncé.
-	local old = newPlayer("Old")
-	W.players = { old }
-	W.profiles[old] = { Upgrades = { Treadmill = 3 } }
-	local before = #W.notified
-	tick()
-	same(old.attrs.ZoneSpeedBonus, nil, tag .. " : vieux profil, record pas encore connu : aucun attribut")
-	W.profiles[old].BestHeistZone = 6
-	tick(); tick()
-	same(#W.notified, before, tag .. " : vieux profil, record retrouvé : aucun message")
-	same(old.attrs.ZoneSpeedBonus, if on then 3 else nil, tag .. " : vieux profil, bonus du record retrouvé")
-	W.profiles[old].BestHeistZone = 7
-	tick(); tick()
-	same(#W.notified - before, if on then 1 else 0, tag .. " : vieux profil, vrai braquage de la zone 7 annoncé une fois")
-
-	-- 2b. Un seul chiffre partout : bandeau, message du serveur, pastille du HUD et panneau du tapis, records 5, 6 et 7. Pastille avec
-	-- le ×4 Speed, panneau avec le trail × 40 et le ×2 Speed (doublures ci-dessus).
-	if on then
-		local TEXTS = {
-			{ Record = 5, Zone6 = "First heist: x3 Speed forever!", Zone7 = "First heist: x9 Speed forever!", Hud = "x4", Panel = 80 },
-			{ Record = 6, Zone6 = "x3 Speed", Zone7 = "First heist: x9 Speed forever!", Hud = "x12", Panel = 240, Message = "Zone 6 robbed! x3 Speed forever!" },
-			{ Record = 7, Zone6 = "x9 Speed", Zone7 = "x9 Speed", Hud = "x36", Panel = 720, Message = "Zone 7 robbed! x9 Speed forever!" },
-		}
-		W.players = { screenPlayer }
-		W.profiles[screenPlayer].BestHeistZone = 5
-		tick()
-		for _, want in TEXTS do
-			local from = #W.notified
-			W.profiles[screenPlayer].BestHeistZone = want.Record
-			tick()
-			same(W.notified[from + 1] and W.notified[from + 1][2], want.Message, `{tag} : message au record {want.Record}`)
-			for zone, line in { [6] = want.Zone6, [7] = want.Zone7 } do
-				write({ SpeedBonus = lineLabel }, zone)
-				check(lineLabel.Visible and lineLabel.Text == line, `{tag} : bandeau de la zone {zone} au record {want.Record} : {lineLabel.Text}`)
-			end
-			local _, pill = state("TrainingBoost", 0)
-			same(pill, want.Hud, `{tag} : pastille au record {want.Record}`)
-			local panel = W.extract("client/Controllers/UpgradeController.luau", "local me = Players.LocalPlayer", "\n\t\t\t\t\t\tend)", {
-				Players = { LocalPlayer = screenPlayer },
-				Config = { FindFirstChild = function() return true end, WaitForChild = function() return true end },
-				require = function() return { TrainingMultiplier = function() return 2 end } end,
-			})
-			same(panel, want.Panel, `{tag} : panneau du tapis au record {want.Record}`)
-		end
-	end
+	local names = {}
+	for name in veteran.attrs do if name ~= "TrailMultiplier" and string.find(name, "Zone") then table.insert(names, name) end end
+	same(#names, 0, tag .. " : aucun attribut de zone braquée")
+	same(#W.notified, 0, tag .. " : aucun message")
 
 	-- 2c. Speed de la première rareté rapportée (vrai IndexService). Montants en littéraux : Cantin (zones 1 à 6), V0 (zone 7).
 	local IndexService = W.service("IndexService")
 	IndexService.Init()
-	local PRIMES = { 150, 15000, 300000, 3000000, 250000000, 6000000000, if on then 100000000000 else nil }
+	local PRIMES = { 150, 15000, 300000, 3000000, 250000000, 6000000000, if on then 30000000000 else nil }
 	same(#Index.RarityFinds.Speed, if on then 7 else 6, tag .. " : une prime par zone ouverte")
 	local finder = newPlayer("Finder")
 	W.profiles[finder] = { Items = {}, Index = {}, RarityFinds = {} }
@@ -340,8 +266,8 @@ for _, on in { false, true } do
 	end
 	same(#W.speed, #PRIMES, tag .. " : une seule prime par couple")
 	if on then
-		same(W.notified[#W.notified][2], "NEW RARITY! +2.5T Speed", tag .. " : message de la zone 7 (trail × 25)")
-		same(IndexService.PayRarityFind(finder, FOX, 7), 100000000000, tag .. " : renard, Secret de la zone 7")
+		same(W.notified[#W.notified][2], "NEW RARITY! +750B Speed", tag .. " : message de la zone 7 (trail × 25)")
+		same(IndexService.PayRarityFind(finder, FOX, 7), 30000000000, tag .. " : renard, Secret de la zone 7")
 		same(IndexService.PayRarityFind(finder, "Z7_Katana", 6), 6000000000, tag .. " : objet de zone 7 sorti d'un magasin de zone 6 : prime de la zone 6")
 	end
 	-- Profil d'avant la règle, Toilettes en or déjà trouvées : Secret noté dans les six zones, jamais dans la zone 7.
@@ -352,18 +278,26 @@ for _, on in { false, true } do
 	local keys = 0
 	for _ in W.profiles[vet].RarityFinds do keys += 1 end
 	same(keys, 6, tag .. " : vieux profil : aucun autre couple, rien pour la zone 7")
-	same(IndexService.PayRarityFind(vet, FOX, 7), if on then 100000000000 else nil, tag .. " : vieux profil, premier renard payé")
+	same(IndexService.PayRarityFind(vet, FOX, 7), if on then 30000000000 else nil, tag .. " : vieux profil, premier renard payé")
 
 	-- 2d. Récompense de la zone 7 de l'Index : complète et annoncée au 11e objet, renard sans second message, objet donné une fois.
 	same(Index.ZoneCount, if on then 7 else 6, tag .. " : zones de l'Index")
 	same(Index.ZoneRewards[7] ~= nil, on, tag .. " : récompense de la zone 7")
-	local LAST = { "Weapon Wrench", "Aura Flame", "Trail Turbo", "Weapon Sledgehammer", "Aura Galaxy", "Trail Hyperspace", if on then "Trail BlackHole" else nil }
+	local LAST = { "Weapon Wrench", "Aura Flame", "Trail Turbo", "Weapon Sledgehammer", "Aura Galaxy", "Trail Hyperspace", if on then "Cash 6000000000000000" else nil }
 	for zone, want in LAST do
 		local item = Index.ZoneRewards[zone].Item
-		same(`{item.Kind} {item.Id}`, want, `{tag} : récompense de la zone {zone}`)
+		same(if item then `{item.Kind} {item.Id}` else string.format("Cash %.0f", Index.ZoneRewards[zone].Cash), want, `{tag} : récompense de la zone {zone}`)
 	end
+	-- Zone 7 : 6 Qa d'argent (Cantin 22/12), rien éteinte ; Void reste un trail de la boutique, à son prix.
+	same(Index.ZoneRewardCash(7), if on then 6000000000000000 else nil, tag .. " : 6 Qa pour la zone 7")
+	same(Index.ZoneRewardName(7), if on then "$6Qa" else "", tag .. " : nom de la récompense")
+	same(Index.ZoneRewardText(7), if on then "+$6Qa" else "", tag .. " : texte de la récompense")
+	same(Index.ZoneRewardIcon(7), if on then "WHEEL_Cash" else nil, tag .. " : icône de l'argent")
+	same(Index.ZoneRewardText(1), "+WRENCH", tag .. " : texte de la zone 1 inchangé")
+	same(Cosmetics.ById.BlackHole.Price, 4400000000000000, tag .. " : Void toujours en boutique à 4,4 Qa")
 	if on then
 		local fan = newPlayer("Fan")
+		fan.Parent = W.Players
 		W.profiles[fan] = { Items = {}, Index = {} }
 		local from, n = #W.notified, 0
 		for _, item in Index.ByZone[7] do
@@ -375,12 +309,28 @@ for _, on in { false, true } do
 		end
 		same(n, 11, tag .. " : onze objets demandés")
 		same(#W.notified - from, 1, tag .. " : un seul message de zone complète")
-		same(W.notified[#W.notified][2], "Zone 7 complete! Claim +VOID in the Index!", tag .. " : message de zone complète")
+		same(W.notified[#W.notified][2], "Zone 7 complete! Claim +$6Qa in the Index!", tag .. " : message de zone complète")
 		IndexService.Discover(fan, FOX)
 		same(#W.notified - from, 1, tag .. " : renard trouvé ensuite : pas de second message")
 		same(IndexService.Claim(fan, 7), 1, tag .. " : récompense réclamée")
 		same(IndexService.Claim(fan, 7), 0, tag .. " : jamais deux fois")
-		same(table.concat(W.granted, ","), "BlackHole", tag .. " : Void donné une fois")
+		same(#W.granted, 0, tag .. " : aucun trail donné")
+		check(#W.cash == 1 and W.cash[1] == 6000000000000000, tag .. ` : 6 Qa versés une fois (vu {table.concat(W.cash, ",")})`)
+		-- Revenu sur un autre serveur, profil déjà payé : rien de plus. Réclamée sans le don noté (coupure) : versé une fois au chargement.
+		W.loaded[1](fan)
+		same(#W.cash, 1, tag .. " : retour en jeu, rien de plus")
+		W.profiles[fan].IndexGifts = nil
+		W.loaded[1](fan)
+		W.loaded[1](fan)
+		same(#W.cash, 2, tag .. " : don pas noté, rattrapé une seule fois")
+	end
+	if not on then
+		local fan = newPlayer("Fan")
+		fan.Parent = W.Players
+		W.profiles[fan] = { Items = {}, Index = { Z7_Katana = 1 }, IndexRewards = { ["7"] = 1 } }
+		W.loaded[1](fan)
+		same(IndexService.Claim(fan, 7), 0, tag .. " : zone 7 éteinte, rien à réclamer")
+		same(#W.cash, 0, tag .. " : zone 7 éteinte, aucun argent")
 	end
 
 	-- 3. Tapis, trail, Speed de la zone 7 ---------------------------------------------------------------------------------
@@ -389,6 +339,8 @@ for _, on in { false, true } do
 	same(Formulas.UpgradeCost("Treadmill", 23), 2500000000000000, tag .. " : tapis niveau 25 à 2,5 Qa, inchangé")
 	same(Formulas.UpgradeCost("Treadmill", 24), if on then 13000000000000000 else nil, tag .. " : tapis niveau 26 à 13 Qa")
 	same(Formulas.UpgradeCost("Treadmill", 25), nil, tag .. " : rien au-delà")
+	same(Formulas.TreadmillGain(24), 100663296, tag .. " : gain du tapis niveau 25, inchangé")
+	same(Formulas.TreadmillGain(25), if on then 550000000 else 100663296, tag .. " : gain du tapis niveau 26 (550 M)")
 	local _, best = firstLast(Cosmetics.Trails)
 	same(#Cosmetics.Trails, if on then 22 else 21, tag .. " : nombre de trails")
 	same(best.Multiplier, if on then TRAIL_X40 else TRAIL_X25, tag .. " : meilleur trail")

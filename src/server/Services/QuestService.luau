@@ -11,7 +11,8 @@
 -- Profil (champ facultatif Quests, sans nouvelle version, créé et réparé ici) :
 --   Quests = { Day = jour UTC du tirage, List = { { Id, Progress, Goal, Claimed = os.time() de la réclamation ou 0 } } }
 -- Un autre jour UTC (au chargement, ou en jeu à minuit UTC) tire de nouvelles quêtes : les anciennes, finies ou pas,
--- sont perdues.
+-- sont perdues. 22/12 (Features.MoneyFixes2212) : un serveur dont l'horloge retarde ne tire rien quand le profil est déjà au jour
+-- suivant (sameDay) ; un jour enregistré plus loin que demain est abîmé : nouveau tirage.
 --
 -- Réclamation : la vérification, le don (Prize/Grant) et la note (Claimed) se font dans la même exécution, sans
 -- yield : un double clic trouve la quête déjà réclamée. Un refus propre (inventaire d'objets plein, stock de potions
@@ -129,6 +130,19 @@ local function today(): number
 	return now() // DAY
 end
 
+-- 22/12 (Features.MoneyFixes2212 / MoneyFixes2212Dev) : lu à chaque appel ; module absent d'un banc : coupé, comme avant.
+local function moneyFixes(): boolean
+	local ok, on = pcall(function(): any
+		return (require :: any)(Shared.LiveFeatures).On("MoneyFixes2212")
+	end)
+	return ok and on == true
+end
+
+-- Quêtes tirées au jour `stored` encore bonnes au jour `day` : même jour, ou lendemain (tirées sur un serveur en avance).
+local function sameDay(stored: any, day: number): boolean
+	return stored == day or (type(stored) == "number" and stored > day and stored <= day + 1 and moneyFixes())
+end
+
 local function finite(value: any): number
 	return if type(value) == "number" and value == value and math.abs(value) < math.huge then value else 0
 end
@@ -190,7 +204,7 @@ local function questsOf(player: Player): QuestsData?
 		data.Quests = quests
 	end
 	local day = today()
-	if quests.Day ~= day then
+	if not sameDay(quests.Day, day) then
 		quests.Day = day
 		quests.List = roll(player)
 		log(`{player.Name} : quêtes du jour {day} tirées`)

@@ -79,6 +79,17 @@ export type Item = {
 	-- L-1002 (Features.Revenge) : copie d'un objet volé, achetée en Robux ; gardée par la remise à zéro du profil
 	-- (AdminService). Facultatif ; perdu si l'objet est volé.
 	Paid: boolean?,
+	-- L-1007 (Features.CovetedItems, CovetedService) : vols réussis entre joueurs, suit l'objet au vol. Facultatif, sans changement
+	-- de version : absent = 0 ; créé au premier vol compté. Une copie rachetée (Revenge) n'en a pas.
+	Coveted: Coveted?,
+}
+
+-- L-1007 : Count = vols comptés ; Day (jour UTC) et By ([UserId en texte] = true) = voleurs déjà comptés ce jour-là, au plus
+-- Config/Coveted.MaxThieves, effacés un autre jour. By ne part jamais au client.
+export type Coveted = {
+	Count: number,
+	Day: number?,
+	By: { [string]: boolean }?,
 }
 
 -- Mutation d'un objet ou d'un colis (DEV-131, L-084 point 3 ; Config/Mutations) : une par famille au
@@ -280,6 +291,9 @@ export type WeeklyBoard = {
 	Pending: { number }, -- a430 (L-325 (3)) : semaines finies jouées dont la récompense attend encore d'être réglée
 	Robux: number?, -- L-975 (Features.WeeklyRobuxBoard) : Robux dépensés dans la semaine ; absent tant que rien n'est compté
 	Defense: number?, -- Cantin 21/12 (Features.WeeklyDefenseBoard) : défenses réussies de la semaine ; absent tant que rien n'est compté
+	-- 22/12 (Features.MoneyFixes2212) : récompenses dues mais refusées, à compenser à la main (10 au plus) ; absent sinon. Reason :
+	-- code court (« Error », « Invalid », « NoContent »…) ; At : os.time() du refus.
+	Failed: { { Stat: string, Week: number, Rank: number, Reason: string, At: number } }?,
 }
 
 export type Settings = {
@@ -454,6 +468,11 @@ export type Data = {
 	-- sa protection de débutant, qui tombe alors pour de bon. Champ facultatif, sans changement de version, absent du gabarit ;
 	-- rien n'est écrit interrupteur coupé ni une fois ses 15 minutes passées.
 	BrokePlayerDoor: boolean?,
+	-- L-981 (Features.BaseShield, BaseShieldService) : bouclier de base. Trois champs facultatifs, sans changement de version,
+	-- absents du gabarit ; rien n'est lu ni écrit interrupteur coupé.
+	BaseShieldUntil: number?, -- fin du bouclier (secondes Unix, heure du serveur) ; absent = aucun ; gardé par un RESET (payé)
+	BaseShieldTier: number?, -- palier de ce bouclier (2 = 24 h, 3 = 72 h ; absent = 1) ; écrit et effacé avec la fin
+	BaseShieldTrial: boolean?, -- true : essai offert déjà donné (une seule fois), écrit en même temps que la fin
 	-- Clément 14/12 (Features.ShopLikes, ShopLikeService, Config/ShopLikes) : deux champs facultatifs, sans changement de version,
 	-- absents du gabarit (un profil d'avant se charge tel quel ; rien n'est écrit interrupteur coupé ni avant le premier like) :
 	ShopLikes: number?, -- likes reçus par la boutique de ce joueur (entier ≥ 0) ; absent = 0

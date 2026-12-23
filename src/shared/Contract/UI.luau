@@ -827,7 +827,6 @@ table.insert(UI.Screens, {
 		{ Path = "Banner.ZoneName", Class = "TextLabel" },
 		{ Path = "Advice.Speed", Class = "TextLabel" },
 		{ Path = "Advice.Damage", Class = "TextLabel" },
-		{ Path = "Advice.SpeedBonus", Class = "TextLabel", Optional = true, Note = "pas de texte du bonus de Speed de la zone (zones 6 et 7, zone 7 allumée ; Cantin 22/12)" },
 		{ Path = "Difficulty", Class = "TextLabel" },
 	} :: { Element },
 })
@@ -1405,6 +1404,11 @@ table.insert(UI.Billboards, {
 for _, billboardDef in UI.Billboards do
 	if billboardDef.Name == "BB_Item" or billboardDef.Name == "BB_Carry" or billboardDef.Name == "BB_RarestDisplay" then
 		table.insert(billboardDef.Elements, { Path = "Weight", Class = "TextLabel", Optional = true, Note = "le poids de l'objet n'est pas affiché" })
+	end
+end
+for _, billboardDef in UI.Billboards do
+	if billboardDef.Name == "BB_Item" or billboardDef.Name == "BB_Carry" then
+		table.insert(billboardDef.Elements, { Path = "StolenLabel", Class = "TextLabel", Optional = true, Note = "le nombre de vols n'est pas affiché (L-1007)" })
 	end
 end
 for _, screenDef in UI.Screens do

@@ -18,8 +18,9 @@ check(ProductIds.IsDev == (FULL_MODE == "dev"), "0a ProductIds.IsDev = " .. tost
 if FULL_MODE == "on" then
 	check(Features.UnboxFullInventoryGuard == true, "0b UnboxFullInventoryGuard = true")
 else
-	check(Features.UnboxFullInventoryGuard == false and Features.UnboxFullInventoryGuardDev == true, "0b fichier tel quel : UnboxFullInventoryGuard = false, …Dev = true")
+	check(Features.UnboxFullInventoryGuard == false and Features.UnboxFullInventoryGuardDev == true, "0b UnboxFullInventoryGuard = false (remis par le banc), …Dev = true")
 end
+check(FILE_ON == true, "0d fichier tel quel : UnboxFullInventoryGuard = true (PROD = DEV, Cantin 17/12)")
 check(SERVICES:FindFirstChild("DisplayService") ~= nil, "0c faux DisplayService posé")
 
 section("1. Magasin PNJ, inventaire plein : ouverture du colis du rayon 1")

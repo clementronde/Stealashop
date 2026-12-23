@@ -380,8 +380,8 @@ if CLEMENT then
 		local heading = v:FindFirstChild(name, true):FindFirstChild("Heading")
 		if titled then
 			check(heading.Text == "h", `{name}.Heading non réécrit (« {heading.Text} »)`)
-			check(heading.NowTitle.Text == "Now" and heading.NowTitle.Visible == true, `{name}.Heading.NowTitle = « Now » (« {heading.NowTitle.Text} »)`)
-			check(heading.AfterTitle.Visible == true and heading.AfterTitle.Text == "After buying", `{name}.Heading.AfterTitle = « After buying » (« {heading.AfterTitle.Text} »)`)
+			check(heading.NowTitle.Text == (if WITHOUT_WITH then "WITHOUT" else "Now") and heading.NowTitle.Visible == true, `{name}.Heading.NowTitle = « {if WITHOUT_WITH then "WITHOUT" else "Now"} » (« {heading.NowTitle.Text} »)`)
+			check(heading.AfterTitle.Visible == true and heading.AfterTitle.Text == (if WITHOUT_WITH then "WITH" else "After buying"), `{name}.Heading.AfterTitle = « {if WITHOUT_WITH then "WITH" else "After buying"} » (« {heading.AfterTitle.Text} »)`)
 			check(heading.WhenActiveTitle.Visible == false and heading.WhenActiveTitle.Text == "t", `{name}.Heading.WhenActiveTitle caché (aucun Server Luck en cours : pas de colonne « quand actif »), non écrit`)
 		else
 			check(heading.Text ~= "h", `coupé : {name}.Heading réécrit comme avant (« {heading.Text} »)`)

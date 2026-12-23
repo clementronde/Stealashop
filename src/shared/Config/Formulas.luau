@@ -138,21 +138,12 @@ end
 -- 1 au niveau enregistré 0, 2 au suivant… 524 288 au niveau enregistré 19 (niveau affiché 20).
 function Formulas.TreadmillGain(level: number): number
 	local settings = Training.Treadmill
-	return settings.GainPerSecond * settings.GainGrowth ^ (Formulas.TreadmillShownLevel(level) - 1)
-end
-
--- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md, 1.4) : bonus de Speed gagné en braquant, gardé à vie : × Factor pour
--- chaque zone braquée à partir de FromZone, d'après le record `bestHeistZone` (champ BestHeistZone du profil) : 1 jusqu'à la
--- zone 5, 3 pour la 6, 9 pour la 7. 1 tant que la zone 7 est éteinte (Config/Features.Zone7), ou record absent. Jamais
--- enregistré : toujours recalculé d'après le record.
-local ZONE_BONUS = { FromZone = 6, Factor = 3 }
-function Formulas.ZoneSpeedBonus(bestHeistZone: any): number
-	local bonus = ZONE_BONUS
-	if #Zones <= bonus.FromZone or type(bestHeistZone) ~= "number" or bestHeistZone ~= bestHeistZone then
-		return 1
+	local shown = Formulas.TreadmillShownLevel(level)
+	local own = Upgrades.TreadmillLevelGains -- niveaux 26 et suivants, un par zone ouverte à partir de la 7 (nil zone 7 éteinte)
+	if own ~= nil and own[shown] ~= nil then
+		return own[shown]
 	end
-	local best = math.clamp(math.floor(bestHeistZone), 0, #Zones)
-	return bonus.Factor ^ math.max(0, best - bonus.FromZone + 1)
+	return settings.GainPerSecond * settings.GainGrowth ^ (shown - 1)
 end
 
 -- PV de base de la vitrine (porte) d'un joueur, selon le niveau de sa boutique (StageLevel, 1 à 6 ; borné,

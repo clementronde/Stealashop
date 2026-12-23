@@ -55,7 +55,14 @@
 --   Nav.ShowPath(guard, waypoints?, index)
 --   Nav.Totals() -> table, Nav.Current(model) -> épisode   (bancs)
 --   Nav.StatsOn() -> boolean
+-- 22/12 (lot perf-serveur) : mêmes réponses, moins de requêtes au moteur physique.
+--   Nav.NewStep()                         à chaque image, avant les vigiles : Clear redemandé dans le même pas : mémoire
+--   Nav.KeepFilter(list, both) -> boolean la liste d'exclusions est déjà posée (GuardRayThrift) : rien à réécrire
+--   Nav.OutlineDone(guard) -> boolean     rayons du centre et des flancs déjà tirés par GuardService : Reach peut les sauter
+--   Nav.PatrolClear(guard, goal, now) -> boolean   Clear de la ronde, espacé loin de tout joueur (GuardFarSweep)
 
+local PhysicsService = game:GetService("PhysicsService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -65,6 +72,12 @@ local Guards = require(Shared.Config.Guards) :: any
 local Switch = require(script.Parent.Switch) :: any
 
 local SWITCH = "GuardNavV2"
+local THRIFT = "GuardRayThrift" -- 22/12 : aucune requête en double (filtre, rayons, Clear du même pas)
+local FAR_SWEEP = "GuardFarSweep" -- 22/12 : ronde loin de tout joueur
+local FAR_NEAR = 300 -- V0 : studs à plat ; la distance de Npc/FarFreeze (Cantin 22/12)
+local FAR_RECHECK = 0.5 -- V0 : secondes entre deux passages du corps retirés, loin de tout joueur
+local FAR_DRIFT = 0.05 -- V0 : studs d'écart à la ligne déjà vérifiée ; au-delà, revérifié tout de suite
+local GROUPS_KEEP = 5 -- secondes : réponse d'OutlineDone gardée par groupe (un service peut déclarer un groupe ensuite)
 local IS_STUDIO = RunService:IsStudio()
 local KNEE = 1.5 -- comme KNEE_HEIGHT de GuardService (studs au-dessus des pieds)
 
@@ -94,6 +107,13 @@ type St = {
 	main: Episode?,
 	inner: Episode?,
 	last: Episode?,
+	memoStep: number?, -- GuardRayThrift : dernier Clear (pas, place, but, réponse)
+	memoFrom: Vector3?,
+	memoGoal: Vector3?,
+	memoClear: boolean?,
+	farAt: number?, -- GuardFarSweep : dernier passage libre vérifié en ronde (heure, départ, but)
+	farFrom: Vector3?,
+	farGoal: Vector3?,
 }
 
 local states: { [any]: St } = setmetatable({}, { __mode = "k" }) :: any
@@ -139,6 +159,69 @@ function Nav.SetFilter(list: { Instance })
 	params.FilterDescendantsInstances = list
 end
 
+local step = 0
+function Nav.NewStep()
+	step += 1
+end
+
+-- GuardRayThrift : la liste (vigiles, personnages) ne change qu'à l'arrivée, au départ ou à la réapparition d'un joueur ;
+-- elle était réécrite dans deux RaycastParams à chaque image. `both` : la liste sert aussi aux rayons de ce module. Le
+-- filtre porte sur les descendants au moment du rayon : un vigile ou un outil ajouté sous un membre de la liste est exclu.
+local kept: { Instance }? = nil
+local keptBoth = false
+function Nav.KeepFilter(list: { Instance }, both: boolean): boolean
+	if not Switch.On(THRIFT) then
+		kept = nil
+		return false
+	end
+	local before = kept
+	if before ~= nil and #before == #list and (keptBoth or not both) then
+		local same = true
+		for i, inst in list do
+			if before[i] ~= inst then
+				same = false
+				break
+			end
+		end
+		if same then
+			return true
+		end
+	end
+	kept, keptBoth = list, both
+	return false
+end
+
+-- GuardRayThrift : farthestReachable (GuardService) tire six rayons (centre et deux flancs, centre et genoux) dans le groupe
+-- « Default », puis Reach retire les six mêmes lignes dans le groupe du vigile. Tout ce que heurte le groupe du vigile,
+-- « Default » le heurte aussi (vérifié ici, groupe par groupe) : six rayons libres le restent, ils ne sont pas refaits.
+-- Un groupe que seul le vigile heurte, ou une erreur : false, tous les rayons, comme avant.
+local covered: { [string]: { at: number, ok: boolean } } = {}
+function Nav.OutlineDone(guard: any): boolean
+	if not Switch.On(THRIFT) then
+		return false
+	end
+	local group = (guard.root :: BasePart).CollisionGroup
+	if group == "Default" then
+		return true
+	end
+	local now = os.clock()
+	local known = covered[group]
+	if known ~= nil and now - known.at < GROUPS_KEEP then
+		return known.ok
+	end
+	local ok, result = pcall(function(): boolean
+		for _, info in PhysicsService:GetRegisteredCollisionGroups() do
+			local other: string = info.name
+			if PhysicsService:CollisionGroupsAreCollidable(group, other) and not PhysicsService:CollisionGroupsAreCollidable("Default", other) then
+				return false
+			end
+		end
+		return true
+	end)
+	covered[group] = { at = now, ok = ok and result == true }
+	return ok and result == true
+end
+
 -- Les rayons du corps heurtent ce que heurte le groupe de collision du vigile (HumanoidRootPart) : le rideau et la porte
 -- traversés avec GuardThroughShutter (groupe GuardShutter) ne comptent pas.
 local function useGroupOf(guard: any)
@@ -182,8 +265,8 @@ end
 
 -- Calcul pur (bancs) : `cast(a, b) -> boolean` vrai si un obstacle coupe [a, b]. Rayons à plat de `from` (à ses pieds
 -- `feetY` + chaque hauteur de `heights`) vers `goal` ; rayons de côté décalés de ±half × k / lanes, raccourcis de
--- `shrink` studs.
-function Nav.Sweep(from: Vector3, goal: Vector3, feetY: number, heights: { number }, half: number, lanes: number, shrink: number, cast: (Vector3, Vector3) -> boolean): boolean
+-- `shrink` studs. `inner` : sans le centre ni les flancs (k = lanes), déjà vus libres par l'appelant.
+function Nav.Sweep(from: Vector3, goal: Vector3, feetY: number, heights: { number }, half: number, lanes: number, shrink: number, cast: (Vector3, Vector3) -> boolean, inner: boolean?): boolean
 	local offset = flat(goal - from)
 	local length = offset.Magnitude
 	if length < 0.05 then
@@ -194,11 +277,11 @@ function Nav.Sweep(from: Vector3, goal: Vector3, feetY: number, heights: { numbe
 	local sideLength = math.max(length - shrink, 0)
 	for _, h in heights do
 		local a = Vector3.new(from.X, feetY + h, from.Z)
-		if cast(a, a + offset) then
+		if not inner and cast(a, a + offset) then
 			return false
 		end
 		if sideLength > 0.05 then
-			for k = 1, lanes do
+			for k = 1, if inner then lanes - 1 else lanes do
 				local d = half * k / lanes
 				for _, sign in { 1, -1 } do
 					local o = a + across * (d * sign)
@@ -221,14 +304,14 @@ end
 -- torse (BoxTop × hauteur de son centre) : elle voit les planches fines des rayons, entre deux hauteurs de rayons (dans
 -- la Supérette : planches à 2,7 et 5,3 studs du sol, rayons à 1,5 et 4,5). Une pièce que la boîte touche déjà au départ
 -- ne compte pas (règle de Blockcast) : un vigile collé à un mur peut s'en écarter.
-local function bodyClear(guard: any, goal: Vector3, shrink: number): boolean
+local function bodyClear(guard: any, goal: Vector3, shrink: number, inner: boolean?): boolean
 	local c = Nav.Cfg()
 	local root: BasePart = guard.root
 	local from = root.Position
 	local feet = from.Y - guard.rootHeight
 	local half = Nav.HalfWidth(guard)
 	useGroupOf(guard)
-	if not Nav.Sweep(from, goal, feet, { KNEE, guard.rootHeight }, half, c.Lanes, shrink, cast) then
+	if not Nav.Sweep(from, goal, feet, { KNEE, guard.rootHeight }, half, c.Lanes, shrink, cast, inner) then
 		return false
 	end
 	local boxTop = c.BoxTop
@@ -248,12 +331,78 @@ local function bodyClear(guard: any, goal: Vector3, shrink: number): boolean
 end
 
 function Nav.Clear(guard: any, goal: Vector3): boolean
-	return bodyClear(guard, goal, if Nav.Cfg().ShrinkSides then Nav.HalfWidth(guard) else 0)
+	local shrink = if Nav.Cfg().ShrinkSides then Nav.HalfWidth(guard) else 0
+	if step == 0 or not Switch.On(THRIFT) then
+		return bodyClear(guard, goal, shrink)
+	end
+	-- Même pas, même place, même but (poursuite et ronde sans chemin : le but était testé deux fois de suite) : même réponse.
+	local st = state(guard)
+	local from = (guard.root :: BasePart).Position
+	if st.memoStep == step and st.memoFrom == from and st.memoGoal == goal then
+		return st.memoClear == true
+	end
+	local clear = bodyClear(guard, goal, shrink)
+	st.memoStep, st.memoFrom, st.memoGoal, st.memoClear = step, from, goal, clear
+	return clear
 end
 
--- Le même, côtés non raccourcis : un point de chemin à atteindre tout entier (lookahead de farthestReachable).
-function Nav.Reach(guard: any, goal: Vector3): boolean
-	return bodyClear(guard, goal, 0)
+-- Le même, côtés non raccourcis : un point de chemin à atteindre tout entier (lookahead de farthestReachable). `inner` :
+-- l'appelant vient de voir libres le centre et les flancs (OutlineDone).
+function Nav.Reach(guard: any, goal: Vector3, inner: boolean?): boolean
+	return bodyClear(guard, goal, 0, inner)
+end
+
+local spotsAt = -1
+local spots: { Vector3 } = {}
+local function anyoneNear(position: Vector3, now: number): boolean
+	if now ~= spotsAt then
+		spotsAt = now
+		table.clear(spots)
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			if root and root:IsA("BasePart") then
+				table.insert(spots, root.Position)
+			end
+		end
+	end
+	for _, at in spots do
+		if flat(at - position).Magnitude <= FAR_NEAR then
+			return true
+		end
+	end
+	return false
+end
+
+-- Clear de la ronde (GuardFarSweep) : loin de tout joueur, un passage trouvé libre vaut pour la suite de la même ligne, au
+-- plus FAR_RECHECK s (il était revérifié 10 fois par seconde sur le même décor). Le vigile marche, pivote et s'arrête
+-- comme avant ; un joueur à FAR_NEAR studs, un autre but, un écart à la ligne ou un passage bouché : vérifié tout de suite.
+function Nav.PatrolClear(guard: any, goal: Vector3, now: number): boolean
+	if not Switch.On(FAR_SWEEP) then
+		return Nav.Clear(guard, goal)
+	end
+	local st = state(guard)
+	local position = (guard.root :: BasePart).Position
+	local at, from = st.farAt, st.farFrom
+	if at ~= nil and from ~= nil and st.farGoal == goal and now - at < FAR_RECHECK and not anyoneNear(position, now) then
+		local line = flat(goal - from)
+		local length = line.Magnitude
+		local done = flat(position - from)
+		if length > 1e-3 then
+			local unit = line / length
+			local along = done:Dot(unit)
+			if along >= 0 and along <= length and (done - unit * along).Magnitude <= FAR_DRIFT then
+				return true
+			end
+		end
+	end
+	local clear = Nav.Clear(guard, goal)
+	if clear then
+		st.farAt, st.farFrom, st.farGoal = now, position, goal
+	else
+		st.farAt = nil
+	end
+	return clear
 end
 
 function Nav.Gate(guard: any, clear: boolean, now: number): boolean

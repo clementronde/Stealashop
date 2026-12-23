@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
 # Banc l796 (12/12 : L-796 point 1 LockTimeLeft, L-786 point 2 TrailShopOneTab, L-790 points 2 et 4) : lecture statique des
-# sources (interrupteurs coupés en PROD / allumés en DEV, branchements, textes). bash run.sh [racine du dépôt]
+# sources (interrupteurs allumés en PROD et en DEV, branchements, textes). bash run.sh [racine du dépôt]
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; S="$ROOT/src"
 total=0; failed=0
 chk() { total=$((total+1)); if ! grep -qE -- "$2" "$3"; then failed=$((failed+1)); echo "ECHEC : $1"; fi; }
 no() { total=$((total+1)); if grep -qE -- "$2" "$3"; then failed=$((failed+1)); echo "ECHEC : $1"; fi; }
 F="$S/shared/Config/Features.luau"
-chk "LockTimeLeft = false (PROD)" "^\s*LockTimeLeft = false," "$F"
+# 23/12 : allumés aussi en PROD depuis le 17/12 (f0cd3ef2, Cantin : « je ne veux plus aucune différence entre dev et prod »).
+chk "LockTimeLeft = true (PROD)" "^\s*LockTimeLeft = true," "$F"
 chk "LockTimeLeftDev = true" "^\s*LockTimeLeftDev = true," "$F"
-chk "TrailShopOneTab = false (PROD)" "^\s*TrailShopOneTab = false," "$F"
+chk "TrailShopOneTab = true (PROD)" "^\s*TrailShopOneTab = true," "$F"
 chk "TrailShopOneTabDev = true" "^\s*TrailShopOneTabDev = true," "$F"
 U="$S/client/Controllers/UnboxController.luau"
 chk "invite : Unlocks in" 'Unlocks in \{floorTimeText\(remaining\)\}' "$U"

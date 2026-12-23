@@ -194,11 +194,13 @@ local G = "client/Controllers/TutorialGuideController.luau"
 local F = "shared/Config/Features.luau"
 
 ---------------------------------------------------------------- L-827 : interrupteurs
--- Régressions attrapées : repère allumé en PROD ; variante DEV qui ne s'allume pas ; interrupteur pas lu.
-check(has(F, "\tTutorialSmashHint = false,"), "Features : TutorialSmashHint false (PROD)")
+-- Régressions attrapées : repère éteint en PROD ; variante DEV qui ne s'allume pas ; interrupteur pas lu ; pas de retour arrière.
+-- 23/12 : allumés aussi en PROD depuis le 17/12 (f0cd3ef2, Cantin : « je ne veux plus aucune différence entre dev et prod »).
+check(has(F, "\tTutorialSmashHint = true,"), "Features : TutorialSmashHint true (PROD)")
 check(has(F, "\tTutorialSmashHintDev = true,"), "Features : TutorialSmashHintDev true (DEV)")
-check(Features.TutorialSmashHint == false and Features.TutorialSmashHintDev == true, "Config/Features chargé : PROD éteint, DEV allumé")
-check(L.On(Features, false, "TutorialSmashHint") == false, "jeu PROD : repère éteint")
+check(Features.TutorialSmashHint == true and Features.TutorialSmashHintDev == true, "Config/Features chargé : PROD et DEV allumés")
+check(L.On(Features, false, "TutorialSmashHint") == true, "jeu PROD : repère allumé")
+check(L.On({ TutorialSmashHint = false, TutorialSmashHintDev = true }, false, "TutorialSmashHint") == false, "coupé en PROD (retour arrière) : éteint")
 check(L.On(Features, true, "TutorialSmashHint") == true, "jeu DEV : repère allumé")
 check(L.On({ TutorialSmashHint = true }, false, "TutorialSmashHint") == true, "TutorialSmashHint partout : allumé en PROD")
 check(L.On({ TutorialSmashHint = false, TutorialSmashHintDev = false }, true, "TutorialSmashHint") == false, "DEV, Dev coupé : éteint")
@@ -249,13 +251,14 @@ check(has(G, "if key ~= smashKey or window == nil or window.Parent == nil then")
 check(has("client/Controllers/TutorialController.luau", "local WINDOW_NAME = \"Window\""), "TutorialController : la cible est la pièce Window du magasin")
 
 ---------------------------------------------------------------- L-826 : interrupteurs et quand c'est voulu
--- Régressions attrapées : repères allumés en PROD ; montrés hors de l'indice PlaceFloorItem (objet déjà posé, antivol en
+-- Régressions attrapées : repères éteints en PROD ; montrés hors de l'indice PlaceFloorItem (objet déjà posé, antivol en
 -- cours, présentoir) ; coupé et montrés quand même.
 if Tutorial.PlaceGuide ~= nil then
 	local P = Tutorial.PlaceGuide
-	check(has(F, "\tTutorialPlaceGuide = false,"), "Features : TutorialPlaceGuide false (PROD)")
+	check(has(F, "\tTutorialPlaceGuide = true,"), "Features : TutorialPlaceGuide true (PROD)")
 	check(has(F, "\tTutorialPlaceGuideDev = true,"), "Features : TutorialPlaceGuideDev true (DEV)")
-	check(L.On(Features, false, "TutorialPlaceGuide") == false and L.On(Features, true, "TutorialPlaceGuide") == true, "PROD éteint, DEV allumé")
+	check(L.On(Features, false, "TutorialPlaceGuide") == true and L.On(Features, true, "TutorialPlaceGuide") == true, "PROD et DEV allumés")
+	check(L.On({ TutorialPlaceGuide = false, TutorialPlaceGuideDev = true }, false, "TutorialPlaceGuide") == false, "coupé en PROD (retour arrière) : éteint")
 	check(has(G, 'Logic.On(Features, isDev, "TutorialPlaceGuide")'), "le contrôleur lit l'interrupteur (relu à chaque passe)")
 	check(L.PlaceWanted(true, "PlaceFloorItem") == true, "indice PlaceFloorItem : anneau et invite")
 	check(L.PlaceWanted(true, nil) == false, "étape 4, objet encore sur la tête (pas d'indice) : rien")

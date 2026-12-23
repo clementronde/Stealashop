@@ -917,7 +917,7 @@ local function refreshRewards(current: Screen)
 	end
 	-- L-201 point 4 : Rewards.ItemReward, l'objet donné par la zone (son image et son nom, « WRENCH »).
 	paintRewardIcon(current.itemIcon, zone)
-	setText(current.itemCaption, string.upper(Index.ZoneRewardName(zone)))
+	setText(current.itemCaption, string.sub(Index.ZoneRewardText(zone), 2)) -- sans le « + » ; « $6Qa » garde sa casse
 end
 
 -- Pastilles « ! » de l'écran (L-127 point 3), ouvert ou pas : allumées tant qu'il y a à réclamer.
@@ -2596,7 +2596,7 @@ local function refreshF2RPanel(current: F2R)
 	local zone = current.panelZone
 	paintRewardIcon(current.prizeIcon, zone)
 	setShadowed(current.prizeLabel, string.format(F2R_PRIZE_TEXT, zone))
-	setShadowed(current.prizeName, string.upper(Index.ZoneRewardName(zone)))
+	setShadowed(current.prizeName, string.sub(Index.ZoneRewardText(zone), 2))
 	-- ClaimButton (Figma 1331:10280) : LOCKED (Label posé, Dim, PrizeLock), CLAIM (Label sur toute la largeur), CLAIMED
 	-- (Label sur toute la largeur, Dim).
 	local ready = isClaimable(zone)

@@ -8,9 +8,9 @@
 
 local LuckTiers = {}
 
-LuckTiers.Suffixes = { "K", "M", "B", "T" }
+LuckTiers.Suffixes = { "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp" }
 LuckTiers.Text = "×%s LUCK" -- dossier LuckTiers, attribut NumberFormat (Clément)
-local MAX = 1e18 -- au-delà, plafonné (« ×1000000T »), jamais une erreur de format
+local MAX = 1e27 -- au-delà, plafonné (« ×1000Sp »), jamais une erreur de format
 
 local function featureOn(name: string): boolean
 	local ok, on = pcall(function(): boolean

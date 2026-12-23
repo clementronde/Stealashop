@@ -128,11 +128,7 @@ local function hide()
 		local ok, result = pcall(require, module)
 		motion = if ok and type(result) == "table" then result else nil
 	end
-	if motion and api then
-		motion.Close(gui, function()
-			api.SetShown(gui, false) -- fin
-		end)
-	elseif motion then
+	if motion then
 		motion.Close(gui)
 	elseif api then
 		api.SetShown(gui, false)

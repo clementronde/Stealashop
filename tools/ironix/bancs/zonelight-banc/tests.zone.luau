@@ -37,7 +37,7 @@ local function fmtn(v)
 end
 
 check(FeaturesCfg.GuardZoneLightDev == true and (FeaturesCfg.GuardZoneLight == true) == ON,
-	"U0 GuardZoneLightDev à true dans le fichier ; GuardZoneLight " .. (if ON then "allumé par le banc" else "à false (fichier)"))
+	"U0 GuardZoneLightDev à true dans le fichier ; GuardZoneLight " .. (if ON then "allumé par le banc" else "à false (banc)"))
 check(FeaturesCfg.ChaseOnStoreExit == (BASE == "prise"), "U3 ChaseOnStoreExit " .. (if BASE == "prise" then "allumé (comme dans le jeu)" else "coupé (copie du banc)"))
 check(GuardsCfg.Alert.Range == 25 and GuardsCfg.ZoneLight ~= nil and GuardsCfg.ZoneLight.LastZone == 6,
 	"U1 portée commune 25 (GuardSightRadiusV2), Guards.ZoneLight.LastZone = 6")

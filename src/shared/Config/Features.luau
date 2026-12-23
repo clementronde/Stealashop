@@ -2468,8 +2468,8 @@ local Features = {
 	-- (exception à la règle DEV = PROD, 12/12) : la map et les modèles de la zone 7 ne sont pas encore posés ; on l'allume
 	-- quand Clément les aura posés. false = exactement le jeu d'avant (6 zones).
 	-- Cantin 22/12 (docs/claude/notes/2026-12-22_calage_zones_7_a_12.md) : tout le reste de la zone 7 suit cet interrupteur, rien
-	-- d'autre à coder le jour de l'allumage : tapis niveau 26 (Config/Upgrades), trail × 40 (Config/Cosmetics), bonus de Speed
-	-- × 3 par zone braquée dès la zone 6 (Formulas.ZoneSpeedBonus), vitrine cassable seul, seuil des annonces (Config/Announce).
+	-- d'autre à coder le jour de l'allumage : tapis niveau 26 (Config/Upgrades), trail × 40 (Config/Cosmetics), vitrine
+	-- cassable seul, seuil des annonces (Config/Announce). Plus de bonus × 3 par zone braquée (Cantin, 22/12 au soir).
 	Zone7 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Éteinte aussi (voir Zone7).
 	Zone7Dev = false,
@@ -4705,7 +4705,7 @@ local Features = {
 	-- Cantin 18/12 (Play : « pour le ×3 chance personnel, il y a le même pourcentage pour maintenant et après ») : vue des
 	-- chances de l'offre ×3 Luck (Shared/ChanceDetails.ForOffer) : la colonne After compte la dose ×3 multipliée par le gamepass
 	-- ×2 Luck permanent du joueur (OpenLuck.PersonalFactorOf), comme le tirage après l'achat ; avant, la dose seule (×3 au lieu
-	-- de ×6 pour un possesseur du gamepass). La meilleure caisse d'une zone garde Now = After : c'est la règle du tirage
+	-- de ×6 pour un possesseur du gamepass). (Avant LuckP3, 18/12 au soir :) la meilleure caisse d'une zone garde Now = After : c'est la règle du tirage
 	-- (ShelfOpen.LuckBoost = "AboveBox", aucune rareté de la zone au-dessus d'elle), prouvée par le banc odds2. false = avant.
 	OddsBoostFix = true,
 	OddsBoostFixDev = true,
@@ -4715,7 +4715,7 @@ local Features = {
 	-- rayon (OpenLuck.StockOdds sur les raretés de la caisse ; Shared/ChanceDetails.CrateWeights) : à ×1, exactement
 	-- Monetization.Crate.Odds (30 / 30 / 25 / 10 / 4 / 1) ; ×2 : 10 / 10 / 50 / 20 / 8 / 2 ; à partir de ×2,5 : 0 / 0 / 62,5 / 25 /
 	-- 10 / 2,5. Les cases Odd_n.Chance (boutique Robux, caisse du hub) et la vue des chances écrivent ces mêmes nombres, suivis
-	-- chaque seconde. La cote « 1 IN N » de l'ouverture reste celle de l'objet (Crate.Odds). false = chances fixes, comme avant.
+	-- chaque seconde. La cote « 1 IN N » de l'ouverture reste celle de l'objet (Crate.Odds). false = chances fixes, comme avant. Depuis LuckP3 : sans plafond.
 	CrateLuck = true,
 	CrateLuckDev = true,
 	-- Cantin 18/12 (règle Roblox des objets payants au hasard ; étude luck-1812, partie D, C1 et C2 ; on corrige au DEV puis
@@ -5181,9 +5181,21 @@ local Features = {
 	-- l'arrêt (`_Full`), haut du corps en marche (Config/Tools : Idle, HitAnimations, FullHits, Before ; Shared/Anim/HitVariants,
 	-- BodyHits, ToolIdle ; HitController, AnimationController). Lu à chaque coup et à chaque prise en main. Les coups
 	-- corps entier demandent aussi FullBodyHits ; les attentes, ToolIdle et ToolIdleOwnPoses. Animation pas posée : celle d'avant.
+	-- L-1008 (Cantin 22/12 : « Oui, tout ») : le même pour les neuf dernières armes (pelle, massue cactus, piolet, marteau de lave,
+	-- meuleuse, ancre, hache d'incendie, hache d'obsidienne ; marteau : son attente, ses coups restent en haut du corps).
 	-- false = comme avant, exactement.
 	WeaponOwnAnims = true,
 	WeaponOwnAnimsDev = true,
+	-- L-981 (Cantin 22/12) : bouclier de base (BaseShieldService, Config/BaseShield) : tant qu'il est actif, personne ne casse la
+	-- porte ni ne prend d'objet dans la boutique ; fin en heures réelles, sauvegardée ; 10 min offertes une seule fois après le
+	-- premier vol subi ; tombe si son propriétaire casse la porte d'un autre joueur. Éteint en PROD jusqu'à son test joué
+	-- (sauvegardes, C2). false = ni attribut, ni refus, ni écriture de profil, exactement comme avant.
+	BaseShield = false,
+	BaseShieldDev = true,
+	-- L-981 : vente du bouclier en Robux (3 durées, Config/BaseShield.Offers). Éteint partout : aucun produit créé chez Roblox,
+	-- durées et prix à confirmer avec Clément. Demande aussi BaseShield. false = aucune offre affichée ni achetable.
+	BaseShieldShop = false,
+	BaseShieldShopDev = false,
 	-- L-999 (Clément et Cantin, 22/12) : objet ramené d'un magasin PNJ (remote ItemSecured, from = "Store"), le bandeau
 	-- UI_Escape.SecuredBanner tombe du haut 2 s à la place de Card, Banner, Veil et SecuredFx (UiFeelController,
 	-- Escape/SecuredBanner). Lu à chaque arrivée. Un objet volé à un joueur garde la carte. false = la carte, comme avant.
@@ -5337,6 +5349,88 @@ local Features = {
 	-- le jeu n'a pas de leaderstats ; menu de Roblox, invitation et signalement inchangés). Lu au démarrage. false = comme avant.
 	HidePlayerList = true,
 	HidePlayerListDev = true,
+	-- L-1008 point 2 (Cantin 22/12) : les passants prennent les virages en arrondi, marchent à la vitesse de leur modèle (attributs
+	-- WalkSpeed et WalkAnimSpeed), font un geste à l'arrêt (Pause_*), tournés vers la vitrine la plus proche ou saluant un joueur
+	-- proche (PasserbyService, Config/Passerby.Life). Lu à chaque pas de la boucle. false = la balade d'avant, au pas près.
+	PasserbyLife2212 = true,
+	PasserbyLife2212Dev = true,
+	-- 22/12 (lot perf-serveur ; Guard/Nav, GuardService) : mêmes décisions des vigiles, moins de travail serveur. Lus à chaque pas.
+	-- GuardRayThrift : aucun rayon tiré deux fois pour la même ligne, liste d'exclusions réécrite seulement si elle change.
+	-- GuardFarSweep : ronde sans aucun joueur à moins de 300 studs, passage droit déjà libre revérifié 2 fois par seconde (10 avant).
+	-- GuardGaitThrift : Walk ou Run déjà jouée à la bonne vitesse, rien n'est renvoyé (retour à pied : 10 fois par seconde avant).
+	-- false = comme avant, exactement.
+	GuardRayThrift = true,
+	GuardRayThriftDev = true,
+	GuardFarSweep = true,
+	GuardFarSweepDev = true,
+	GuardGaitThrift = true,
+	GuardGaitThriftDev = true,
+	-- L-1007 (Clément 22/12, accord de Cantin) : objet convoité : chaque objet compte les vols réussis entre joueurs, un par voleur
+	-- et par jour (CovetedService, Config/Coveted) ; nombre et palier (3, 5, 10) en attributs du modèle, effet FX_Coveted_<n> de Clément
+	-- (CovetedFxController). Sauvegardes : DEV seul jusqu'au test joué. Lu à chaque vol. false = comme avant, champs existants gardés.
+	CovetedItems = false,
+	CovetedItemsDev = true,
+	-- L-953 (Clément 18/12) : la musique de braquage (MUS_Heist) tient chez l'ouvreur pendant l'ouverture d'un colis, crochetage
+	-- compris, et ne repart pas du début à la fuite (MusicController.OpeningHeist, RevealController). Lu au début de chaque scène.
+	-- false = le fond revient pendant l'ouverture, comme avant.
+	OpeningHeistMusic = true,
+	OpeningHeistMusicDev = true,
+	-- L-532, L-464 point 4 (Clément) : la réussite d'un achat ou d'une récompense (saut du bouton, son) se joue à la réponse du
+	-- serveur ; au clic, le seul son de clic ; annulé ou refusé, rien (Config/UiMotion.SuccessOnConfirm, Motion.SuccessMode,
+	-- UiFeelController). Lu à chaque clic. Ni prix, ni achat, ni reçu ne changent. false = réussite au clic, comme avant.
+	SuccessOnConfirm = true,
+	SuccessOnConfirmDev = true,
+	-- L-404 (Clément 25/11, L-430) : la barre du bas se cache aussi sous la fenêtre Display (Config/UiMotion.HudHide.Keep). Demande
+	-- InventoryScreen (le bouton de la barre n'ouvre plus Display). Lu au chargement. false = la barre reste, comme avant.
+	DisplayHidesHotbar = true,
+	DisplayHidesHotbarDev = true,
+	-- L-432 (Clément 26/11) : tic doux quand la liste des réglages défile (SettingsController, Config/UiMotion.ScrollTick). Lu à
+	-- chaque tic. false = aucun son, comme avant.
+	SettingsScrollTick = true,
+	SettingsScrollTickDev = true,
+	-- Lot dix-minutes (22/12, docs dans agents-rapport/dix-minutes-2212.md ; valeurs et textes : Config/Tutorial.After et Fixes) :
+	-- trois interrupteurs séparés, pour comparer leurs effets. Première minute du joueur : DEV seul jusqu'au test joué.
+	-- 1. Après le tuto, une seule consigne et sa flèche : reprendre et exposer l'objet offert (aussi pendant le second vol),
+	-- gains hors ligne et cadeau du lendemain dits une fois, puis le tapis et l'arche de la zone 2. Seulement un joueur qui
+	-- finit le tuto allumé (Tutorial.Gifts.AfterGuide). TutorialService, TutorialV4Controller, TreadmillGoalController. Relu à
+	-- chaque contrôle. false = rien après le tuto, comme avant.
+	TutoAfterGuide = false,
+	TutoAfterGuideDev = true,
+	-- 2. Corrections du tuto : alerte avant la nuit (la consigne ne change qu'à Fixes.NightSoon s de la nuit), magasin sans
+	-- colis jamais visé, « UNLOCKS IN 3 MIN » écrit sans SubLabel, argent et Speed visibles pendant le second vol, second vol
+	-- de Fixes.SecondSteal s au plus. Relu à chaque contrôle. false = comme avant, exactement.
+	TutoFixes2212 = false,
+	TutoFixes2212Dev = true,
+	-- 3. Mesures : l'objet offert repris puis exposé (TutoAction GiftTaken et GiftDisplayed ; entonnoir TutoGift, étapes Taken
+	-- et Displayed si Config/Funnels les a). Rien ne change pour le joueur. false = pas de ces deux mesures.
+	TutoGiftMeasures = true,
+	TutoGiftMeasuresDev = true,
+	-- 4. Cantin 22/12 au soir : le Starter Pack ne s'ouvre seul qu'une fois le Hoverboard du tuto exposé (acquis ensuite), en plus
+	-- des conditions d'avant ; qui ne l'a pas ou plus : la règle d'avant. MonetizationService.StarterAuto. La carte de la boutique
+	-- Robux ne change pas. Relu à chaque seconde. false = comme avant, exactement.
+	StarterPackAfterGift = false,
+	StarterPackAfterGiftDev = true,
+	-- Zones 8 à 12 (Cantin 22/12 ; notes 2026-12-21_plan_zones_7_a_12.md et 2026-12-22_calage_zones_7_a_12.md) : Animalerie,
+	-- Viking, Égypte, Chevalier, Atlantide, prêtes comme Zone7 : 12 objets, chances, Speed du panneau, niveau de tapis, trail,
+	-- récompense d'Index. Lus au chargement par Config/Rarities (prochain serveur) ; une zone ne s'ouvre que si la précédente
+	-- est ouverte. Tous éteints : le jeu d'avant, exactement. À allumer un par un, quand la map et les modèles sont livrés.
+	Zone8 = false,
+	Zone8Dev = false, -- …Dev : jeu DEV (et TEST, LAB) seulement
+	Zone9 = false,
+	Zone9Dev = false,
+	Zone10 = false,
+	Zone10Dev = false,
+	Zone11 = false,
+	Zone11Dev = false,
+	Zone12 = false,
+	Zone12Dev = false,
+	-- Chasse aux bugs du 22/12 (A6, A7, A8, receleur, cadeaux), lu à chaque usage : fin de semaine écrite puis lue une fois pour
+	-- toutes (WeeklyLeaderboardService) ; récompense de semaine « rien donné » gardée, erreur dite au joueur ; quêtes et temps de
+	-- jeu pas relancés par une horloge en retard (QuestService, RewardService) ; « tout vendre » du receleur : mêmes objets que
+	-- l'offre (PawnShopService) ; erreur de livraison d'un cadeau sans blocage (GiftService). Argent et sauvegardes : PROD après
+	-- l'essai de Cantin. false = comme avant.
+	MoneyFixes2212 = false,
+	MoneyFixes2212Dev = true,
 	-- Idée 3 du 22/12 (pas encore choisie par Cantin : éteinte partout) : prime sur le voleur en série (BountyService,
 	-- Config/Bounty). À 5 vols réels d'affilée (demande StealStreak), son nom et sa prime sont annoncés ; celui qui le frappe
 	-- pendant qu'il porte un objet, hors zone safe, la touche ; chaque vol de plus la fait monter. Une prime par couple de

@@ -290,6 +290,9 @@ local function findTarget(root: BasePart): (string?, Vector3?, boolean, Instance
 		end
 	end
 	for _, target in CollectionService:GetTagged(HIT_TARGET_TAG) do
+		if target:GetAttribute(OWNER_ATTRIBUTE) == player.UserId then
+			continue -- Cantin 21/12 (Features.DisplayGlass) : la vitre d'un présentoir de sa propre boutique
+		end
 		consider(target, false, target, "Event")
 	end
 	return bestId, bestPoint, bestIsWindow, bestModel, bestKind
@@ -354,10 +357,10 @@ local function playHit(tool: Tool, breaking: string?): AnimationTrack?
 	end
 	local toolId = tool:GetAttribute(TOOL_ID_ATTRIBUTE)
 	local def = if type(toolId) == "string" then Tools.ById[toolId] else nil
-	local fallback = if def then def.HitAnimation else DEFAULT_ANIMATION
 	if def and hitVariants and hitVariants.forWeapon then
 		def = hitVariants.forWeapon(def, hasAnimation)
 	end
+	local fallback = if def then def.HitAnimation else DEFAULT_ANIMATION
 	if def then
 		local ok, track = pcall(playBodyHit, def, breaking)
 		if ok and track then

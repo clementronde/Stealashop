@@ -20,6 +20,9 @@ set("StoreNoLateEntry", true)
 set("RefusedHitNoFx", true)
 set("StoreStealth", GREEDY_MODE ~= "sansstealth")
 set("GuardAlert", GREEDY_MODE ~= "sansstealth")
+-- 22/12 : l'interrupteur vaut true partout depuis PROD = DEV (Cantin 17/12, f0cd3ef2) : « coupe » et « dev » remettent X à false.
+FILE_ON = string.find(SOURCES["shared/Config/Features.luau"], "\tHeistGreedyFix = true,", 1, true) ~= nil
+set("HeistGreedyFix", GREEDY_MODE ~= "coupe" and GREEDY_MODE ~= "dev")
 if GREEDY_MODE == "dev" then
 	-- Fichier tel quel, jeu DEV simulé : HeistGreedyFixDev allume la règle.
 	local src = SOURCES["shared/Config/ProductIds.luau"]
@@ -29,6 +32,4 @@ if GREEDY_MODE == "dev" then
 	else
 		print("  absent de Config/ProductIds : IsDev = IS_DEV")
 	end
-elseif GREEDY_MODE ~= "coupe" then
-	set("HeistGreedyFix", true)
 end

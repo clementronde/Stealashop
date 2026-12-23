@@ -3,6 +3,7 @@
 # ligne). Une clé neuve ne peut pas changer une valeur d'avant : elle n'est plus un échec. Prix, gains et niveaux : tous exigés.
 my $same = <<'LUAU';
 local CHANGED = {
+	["Config/SkillTree"] = { "%.Icon$" }, -- L-1001 (Clément 22/12) : icônes de la planche Upgrades
 	["Config/Leaderboard"] = { "^%.Rows$" }, -- L-793 : 100 lignes
 	["Config/WeeklyLeaderboard"] = { "^%.Statue%.Height$" }, -- L-944 (Clément 17/12) : 18 -> 10 studs
 	["Config/Admin"] = { "^%.ById%.ResetProfile%.Args$", "^%.Commands%.15%.Args$" }, -- texte d'aide : copie rendue par RESTORE

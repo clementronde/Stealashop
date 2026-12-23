@@ -6,8 +6,9 @@
 # Template { Shadow, Card } ; les textes ont leur ombre sœur F2R_Shadow_<Nom> ; le Template des gamepasses n'a ni Owned ni
 # TitleMult ; celui des boosts a TitleMult, GainFrom, Gain, GainArrow ; Template_Cash, Template_Speed, Template_OpenNow.
 # Passes :
-#   on    allumé : ombres de GainFrom, Gain, TitleMult cachées avec leur texte (Lock 10 min, Sleeping Guards) ; ×16 Cash et
+#   on    allumé : ombres de GainFrom, Gain, TitleMult cachées avec leur texte (Lock 10 min, Sleeping Guards) ; dernier palier de Cash (×64, L-950) et
 #         ×64 Speed possédés : BuyButton montré, Price « MAX », RobuxIcon caché, clic sans fenêtre ;
+#   avant950  allumé, sans le catalogue de L-950 (RobuxCatalogL950, Cantin 17/12) : le dernier palier Cash est ×16, plus ×64 ;
 #   off   coupé : comme avant (ombres seules visibles, bouton des derniers paliers caché).
 # Partout : carte ×2 Cash (Template_Cash) inchangée (GainFrom et son ombre visibles) ; ×2 Cash (gamepass) pas possédé : prix
 # et une fenêtre par clic ; Auto Collect possédé : bouton caché (la v26 n'a pas d'état « possédé » : demande à Clément).
@@ -55,7 +56,7 @@ sources() { # sources <racine src> <liste de chemins sous src>
 }
 
 CFILES="shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau"
-for PASS in ${PASSES:-on off}; do
+for PASS in ${PASSES:-on avant950 off}; do
 	OUT="$TMP/bv26.$PASS.luau"
 	{
 		printf -- '--!nocheck\nBV26_PASS = "%s"\n' "$PASS"

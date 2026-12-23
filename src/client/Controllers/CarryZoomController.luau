@@ -107,6 +107,20 @@ function CarryZoomController.Start()
 		end
 	end
 
+	local wall: any = nil
+	do
+		local module = script.Parent:FindFirstChild("CameraWallController")
+		if module and module:IsA("ModuleScript") then
+			local ok, result = pcall(function(): any
+				return require(module :: any) :: any
+			end)
+			wall = if ok and type(result) == "table" and type(result.WantedDistance) == "function" then result :: any else nil
+		end
+	end
+	local function wallDistance(): number?
+		return if wall then (wall :: any).WantedDistance() else nil
+	end
+
 	local session: any = nil
 	local size, since = 0, SIZE_EVERY
 	RunService.RenderStepped:Connect(function(dt: number)
@@ -130,7 +144,8 @@ function CarryZoomController.Start()
 		local nextSession, min, max = CarryZoom.Step(settings, session, {
 			Dt = dt,
 			Size = size,
-			Distance = (camera.CFrame.Position - camera.Focus.Position).Magnitude,
+			-- celle que le joueur a réglée, pas celle qu'un mur vient de raccourcir
+			Distance = wallDistance() or (camera.CFrame.Position - camera.Focus.Position).Magnitude,
 			UserZoomed = userZoomed,
 			BaseMin = player.CameraMinZoomDistance,
 			BaseMax = player.CameraMaxZoomDistance,

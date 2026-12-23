@@ -31,7 +31,7 @@
 --                  boutique), sinon « OPEN » (porte cassée, fenêtre de vol ouverte ; vague 33 : sans
 --                  chrono, le voleur a tout son temps), sinon « LOCKED 23s » (verrou du propriétaire, L-163).
 --                  Cantin 21/12 : « NEW PLAYER · CAN'T BE ROBBED YET » d'abord (débutant protégé, attribut
---                  NewPlayerShield) ; Features.RobBanDistinct : le verrou, puis « You can't rob this shop: 0:23 ».
+--                  NewPlayerShield), puis « SHIELDED 23h 59m » (bouclier de base, L-981) ; Features.RobBanDistinct : le verrou, puis « You can't rob this shop: 0:23 ».
 --     Copie du billboard BB_ShopInfo de Clément (ReplicatedStorage/Assets/UI, mêmes 4 éléments, livré
 --     le 2026-11-15, L-169 Q6 ; tailles et SizeOffset gardés tels quels) dès qu'il existe, sinon un
 --     panneau V0 gris. Status peut être une pastille (cadre + texte) : le cadre est caché ou montré.
@@ -105,6 +105,7 @@ type ItemWatch = {
 	Plot: Model?, -- sa parcelle, trouvée à l'arrivée de l'objet
 	Prompt: ProximityPrompt?,
 	Seen: number?, -- Version de la boutique déjà appliquée à l'objet (nil : à refaire au prochain tour)
+	Glass: RBXScriptConnection?, -- Cantin 21/12 (Features.DisplayGlass) : suivi de l'attribut UnderGlass
 }
 
 type PlotWatch = {
@@ -217,6 +218,7 @@ end
 local FeaturesCfg: any = optionalModule(Config, "Features") or {}
 local ProductIdsCfg: any = optionalModule(Config, "ProductIds") or {}
 local SafeZoneApi: any = optionalModule(Shared, "SafeZone")
+local BaseShield: any = optionalModule(Config, "BaseShield") -- L-981
 local SAFE_ZONE_PANELS: boolean = SafeZoneApi ~= nil
 	and (FeaturesCfg.ShopInfoSafeZone == true or (FeaturesCfg.ShopInfoSafeZoneDev == true and ProductIdsCfg.IsDev == true))
 
@@ -448,7 +450,8 @@ local function refreshItem(watch: ItemWatch)
 	end
 	local prompt = watch.Prompt
 	if prompt then
-		local enabled = state.Allowed
+		-- Cantin 21/12 (Features.DisplayGlass) : objet encore sous sa vitre (attribut de DisplayGlassService), pas d'invite.
+		local enabled = state.Allowed and watch.Model:GetAttribute("UnderGlass") ~= true
 		if prompt.Enabled ~= enabled then
 			prompt.Enabled = enabled
 		end
@@ -586,6 +589,11 @@ end
 local function statusOf(plot: Model): string?
 	if plot:GetAttribute(NEW_PLAYER_ATTRIBUTE) == true then
 		return STATUS.NewPlayer
+	end
+	-- L-981 : bouclier de base ; attribut posé seulement interrupteur allumé (BaseShieldService).
+	local shieldLeft = if BaseShield then BaseShield.Left(plot, Workspace:GetServerTimeNow()) else 0
+	if shieldLeft > 0 then
+		return string.format(BaseShield.PanelText, BaseShield.FormatTime(shieldLeft))
 	end
 	local distinct = banDistinct()
 	local left = cooldownLeft(plot)
@@ -806,13 +814,17 @@ local function watchItem(instance: Instance)
 		return
 	end
 	local plot = plotOf(instance)
-	local watch: ItemWatch = { Model = instance :: Model, Plot = plot, Prompt = nil, Seen = nil }
+	local watch: ItemWatch = { Model = instance :: Model, Plot = plot, Prompt = nil, Seen = nil, Glass = nil }
 	itemWatches[instance] = watch
 	local state = if plot then watchPlot(plot) else nil
 	if state then
 		updatePlot(state, localRoot())
 	end
 	refreshItem(watch)
+	watch.Glass = instance:GetAttributeChangedSignal("UnderGlass"):Connect(function() -- Cantin 21/12 : vitre posée ou cassée
+		watch.Seen = nil
+		refreshItem(watch)
+	end)
 end
 
 local function unwatchItem(instance: Instance)
@@ -821,6 +833,9 @@ local function unwatchItem(instance: Instance)
 		return
 	end
 	itemWatches[instance] = nil
+	if watch.Glass then
+		watch.Glass:Disconnect()
+	end
 	removePrompt(watch)
 end
 

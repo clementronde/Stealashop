@@ -23,7 +23,7 @@ local Animations = {}
 Animations.FolderName = "Animations"
 Animations.PlayerFolder = { "Assets", "Animations", "Player" }
 
--- 76 animations du joueur (lot B2 : + Sleep et Collect de L-526 ; 10/12 : + Unbox_Open de L-725, et les 3 ToolIdle_* de L-698 ; 02/12 : + les 4 ToolIdle_* de L-562 ; + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
+-- 229 animations du joueur (lot B2 : + Sleep et Collect de L-526 ; 10/12 : + Unbox_Open de L-725, et les 3 ToolIdle_* de L-698 ; 02/12 : + les 4 ToolIdle_* de L-562 ; + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
 -- retirés en v2 ; HoldItem ajoutée en vague 56 ; TrapStuck et TrapNetted en vague 72 ; les 7 Unbox_* de L-237 ;
 -- Unbox_Stomp et Unbox_Slam en vague 74 ; TrapSlip, a286).
 Animations.Player = {
@@ -41,8 +41,8 @@ Animations.Player = {
 	{ Name = "Hit_Crowbar_Overhead", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Hit_Crowbar_Thrust", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Hit_Crowbar_Side", Loop = false, Priority = "Action", Marker = "Impact" },
-	{ Name = "Hit_Grinder_Cut", Loop = false, Priority = "Action", Marker = "Impact" },
-	{ Name = "Hit_Grinder_Sweep", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Grinder_Cut", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Grinder_Sweep", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
 	{ Name = "Hit_Heavy_Overhead", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Hit_Heavy_Side", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Hit_Heavy_Rising", Loop = false, Priority = "Action", Marker = "Impact" },
@@ -240,6 +240,89 @@ Animations.Player = {
 	-- L-1004 (Clément, 22/12) : arrivée dans le jeu, le joueur casse l'écran de chargement (note
 	-- docs/claude/notes/2026-12-22_arrivee_casse_chargement.md). Marqueurs Impact, Grab et Release, répétés, comptés dans l'ordre.
 	{ Name = "LoadingBreak", Loop = false, Priority = "Action", Marker = "Impact" },
+	-- L-1008 (Clément 22/12, validées ; Features.WeaponOwnAnims) : les 57 noms des neuf dernières armes, mêmes règles que L-998
+	-- (note docs/claude/notes/2026-12-22_armes_9_dernieres.md). Absents : l'attente et les coups d'avant.
+	-- pelle, massue cactus, piolet, marteau de lave
+	{ Name = "ToolIdle_Shovel", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_Shovel_Full", Loop = true, Priority = "Action" },
+	{ Name = "ToolIdle_CactusClub", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_CactusClub_Full", Loop = true, Priority = "Action" },
+	{ Name = "ToolIdle_IcePick", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_IcePick_Full", Loop = true, Priority = "Action" },
+	{ Name = "ToolIdle_MagmaHammer", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_MagmaHammer_Full", Loop = true, Priority = "Action" },
+	{ Name = "Hit_Shovel_Slap", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Shovel_Side", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Shovel_Scoop", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Shovel_Slap_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Shovel_Side_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Shovel_Scoop_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Cactus_Slam", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Cactus_Swipe", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Cactus_Uppercut", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Cactus_Slam_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Cactus_Swipe_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Cactus_Uppercut_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_IcePick_Stab", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_IcePick_Hook", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_IcePick_Cross", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_IcePick_Stab_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_IcePick_Hook_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_IcePick_Cross_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Magma_Meteor", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Magma_Sweep", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Magma_Erupt", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Magma_Meteor_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Magma_Sweep_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Magma_Erupt_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	-- meuleuse, marteau, ancre, hache d'incendie, hache d'obsidienne
+	{ Name = "ToolIdle_Anchor", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_Anchor_Full", Loop = true, Priority = "Action" },
+	{ Name = "ToolIdle_AngleGrinder", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_AngleGrinder_Full", Loop = true, Priority = "Action" },
+	{ Name = "ToolIdle_FireAxe", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_FireAxe_Full", Loop = true, Priority = "Action" },
+	{ Name = "ToolIdle_Hammer", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_Hammer_Full", Loop = true, Priority = "Action" },
+	{ Name = "ToolIdle_ObsidianAxe", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_ObsidianAxe_Full", Loop = true, Priority = "Action" },
+	{ Name = "Hit_Anchor_Overhead_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Anchor_Rising_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Anchor_Side_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Axe_DiagBack_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Axe_DiagDown_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Axe_DiagUp_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Grinder_Cut_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Grinder_Rise_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Grinder_Sweep_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Obsidian_Cleave", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Obsidian_Cleave_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Obsidian_Reap", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Obsidian_Reap_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Obsidian_Rise", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Obsidian_Rise_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	-- L-993 (Clément 23/12, publiées ; note docs/claude/notes/2026-12-23_armes_zones_8_a_12.md) : les 20 noms neufs des armes des zones 8
+	-- à 12 (Config/Tools). Toujours au contrat, zones éteintes comprises : pas encore posées, orange au ContractChecker.
+	{ Name = "Hit_Trident_Stab", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Trident_Stab_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Trident_Sweep", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Trident_Sweep_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_Trident_Thrust", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Trident_Thrust_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "ToolIdle_GoldTrident", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_GoldTrident_Full", Loop = true, Priority = "Action" },
+	{ Name = "Hit_FishBone_Flick", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_FishBone_Flick_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_FishBone_Lash", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_FishBone_Lash_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_FishBone_Slap", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_FishBone_Slap_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "ToolIdle_FishBone", Loop = true, Priority = "Action", UpperBodyOnly = true },
+	{ Name = "ToolIdle_FishBone_Full", Loop = true, Priority = "Action" },
+	{ Name = "Hit_Khopesh_Slice", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_Khopesh_Slice_Full", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "Hit_MorningStar_Erupt", Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true },
+	{ Name = "Hit_MorningStar_Erupt_Full", Loop = false, Priority = "Action", Marker = "Impact" },
 } :: { Anim }
 
 -- 5 animations dans chaque modèle de vigile, de jour comme de nuit (mêmes noms) ; plus PickUp pour les vigiles de
@@ -345,6 +428,10 @@ Animations.Passerby = {
 	-- Facultative (passant pirate de la zone 2, L-705 ; Cantin, 11/12) : il crie vers la vitrine cassée, marqueur Shout aux
 	-- images 8 et 28 (son). Absente : le passant s'enfuit comme avant, sans erreur.
 	{ Name = "Shout", Loop = true, Priority = "Action", Marker = "Shout" },
+	-- Facultatives (L-1008 point 2, 22/12) : un geste pendant un arrêt ; aucune dans le modèle : Idle.
+	{ Name = "Pause_Window", Loop = true, Priority = "Action" },
+	{ Name = "Pause_Phone", Loop = true, Priority = "Action" },
+	{ Name = "Pause_Wave", Loop = false, Priority = "Action" },
 } :: { Anim }
 
 -- Animations du joueur sorties du contrat : le code ne les lit plus. Laissées dans le dossier de Clément, le

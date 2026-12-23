@@ -116,6 +116,7 @@ export type SkillId =
 	| "FittingRoom"
 	| "BoxLuck"
 	| "DoorBreaker" -- Cantin 09/12 (Features.DoorBreaker)
+	| "DisplayGlass" -- Cantin 21/12 (Features.DisplayGlass)
 
 export type Opens = { Id: SkillId, Level: number }
 
@@ -536,6 +537,30 @@ if DOOR_BREAKER then
 	ById.DoorBreaker = breaker
 end
 
+-- Cantin 21/12 (Features.DisplayGlass, ou DisplayGlassDev dans le jeu DEV) : vitre à casser sur les objets exposés qui
+-- rapportent le plus (DisplayGlassService). Niveaux et textes : Config/DisplayGlass ; prix V0 : ceux de Reinforced Door (table
+-- active), comme Door Breaker. Coupé : la compétence n'existe pas.
+if Features.DisplayGlass == true or (Features.DisplayGlassDev == true and ProductIds.IsDev == true) then
+	local Glass = require(script.Parent.DisplayGlass)
+	local door = ById.GlassThickness
+	local glass: Skill = {
+		Id = "DisplayGlass",
+		BonusKind = "Label",
+		Tile = "Tile_DisplayGlass",
+		TileOptional = true,
+		DisplayName = "Display Glass", -- V0
+		Stat = "Protected", -- V0
+		Description = "Glass covers your best items: thieves must break it first.", -- V0
+		MaxLevel = #Glass.Levels,
+		Prices = table.clone(door.Prices),
+		Effects = table.clone(Glass.Effects),
+		Labels = table.clone(Glass.Labels),
+		Coded = #Glass.Levels,
+	}
+	table.insert(List, (table.find(List, door) :: number) + 1, glass)
+	ById.DisplayGlass = glass
+end
+
 -- L-738 (Clément « Potion retiré du v1 », Cantin 10/12 ; Features.Potions) : potions retirées de ce serveur. Les tuiles
 -- PotionLuck et PotionTime restent dans List (prix de Config/Economy, niveaux sauvegardés gardés sans effet) mais sont
 -- cachées (HiddenHere, comme la cabine d'essayage) et jamais achetables (Coded = 0). Box Luck s'ouvrait après Potion Luck 1 :
@@ -665,6 +690,7 @@ if UPGRADES_LIST then
 		GlassThickness = "Defense",
 		GlassRegen = "Defense",
 		Curtain = "Defense",
+		DisplayGlass = "Defense", -- Cantin 21/12 (absente si Features.DisplayGlass est coupé)
 		DoorBreaker = "Attack",
 		BoxLuck = "Money",
 		OfflineTime = "Money",
@@ -686,7 +712,7 @@ if UPGRADES_LIST then
 			skill.Category = category
 		end
 	end
-	for _, id in { "GlassThickness", "DoorBreaker", "GlassRegen", "BoxLuck" } do
+	for _, id in { "GlassThickness", "DoorBreaker", "GlassRegen", "BoxLuck", "DisplayGlass" } do
 		local skill = ById[id]
 		if skill and #skill.Prices >= 3 then
 			local prices = table.clone(skill.Prices) -- la table de Config/Economy n'est jamais changée
@@ -726,7 +752,16 @@ if UPGRADES_LIST then
 			return if minutes > 0 then string.format("%dh%02d max", whole, minutes) else string.format("%dh max", whole)
 		end
 		local p1, p2 = offline.Prices[1], offline.Prices[2]
-		local middle = round2(math.sqrt(p1 * p2))
+		-- 23/12 : les niveaux 2 et 4 se déduisent du niveau 1 d'AVANT les prix du début (Economy.BeforeEarly) : L-802 ne baisse que
+		-- le niveau 1 ; sinon le niveau 4 passait de 290 Qa à 890 Qa.
+		local first: number = p1
+		local got, before = pcall(function(): any
+			return (require(script.Parent:FindFirstChild("Economy") :: any) :: any).BeforeEarly.SkillPrices.OfflineTime1[1]
+		end)
+		if got and type(before) == "number" then
+			first = before
+		end
+		local middle = round2(math.sqrt(first * p2))
 		offline.MaxLevel = 4
 		offline.Prices = { p1, middle, p2, round2(p2 * p2 / middle) }
 		offline.Effects = { step, 2 * step, 3 * step, 4 * step }

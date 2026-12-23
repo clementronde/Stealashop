@@ -120,6 +120,8 @@ local Funnels: { [string]: Funnel } = {
 			{ Key = "Given", Name = "Cadeau de fin reçu" }, -- giveEndGift
 			{ Key = "Placed", Name = "Cadeau de fin posé" }, -- UnboxService.OnItemPlaced, l'objet offert
 			{ Key = "Unlocked", Name = "Cadeau de fin déverrouillé" }, -- en jeu à l'heure du déverrouillage, ou revenu après
+			{ Key = "Taken", Name = "Cadeau de fin repris" }, -- TutorialService (TutoGiftMeasures)
+			{ Key = "Displayed", Name = "Cadeau de fin exposé" },
 		},
 	},
 	-- 8. Cantin (22/12, L-977 point 8 : « où partent-ils ») : du tuto à la zone 2, une fois par nouveau profil. À part de

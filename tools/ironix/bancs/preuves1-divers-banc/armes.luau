@@ -5,7 +5,7 @@
 -- Attendus en littéraux, lus à la main dans Config (17/12) :
 --   ordre de Clément (L-579, Config/Tools) ; prix PROD de la Ventouse 110 $ (Config/Economy, table active en PROD :
 --   EconomyBT et WeightIncomeV2) ; puissance Poings 1, Ventouse 2 ; zone 1 sans aura (Kit { "Fists" }) donc ×1 avec
---   AurasRemoved ; vitrine de zone 1 : 15 PV (Zone1WindowHP5 éteint en PROD) → 15 coups aux poings, 8 à la ventouse.
+--   AurasRemoved ; vitrine de zone 1 : 5 PV (Zone1WindowHP5, Clément 14/12, partout le 17/12) → 5 coups aux poings, 3 à la ventouse.
 local ORDER = { "Fists", "Plunger", "FryingPan", "Wrench", "Machete", "TikiClub", "StoneAxe", "Crowbar", "Shovel", "CactusClub", "Pickaxe",
 	"ShipOar", "Hammer", "Anchor", "IcePick", "Sledgehammer", "FireAxe", "ObsidianAxe", "AngleGrinder", "Chainsaw", "MagmaHammer" }
 
@@ -72,7 +72,7 @@ flush()
 check(ToolService.GetEquippedId(ada) == "Plunger" and dataOf(ada).Tools.Equipped == "Plunger", `T-539 EquipTool Plunger : équipée et sauvegardée dans le profil ({tostring(dataOf(ada).Tools.Equipped)})`)
 
 section(`T-539 vitrine de zone 1 (passe {P1_PASS})`)
-check(Zones[1].WindowHP == 15, `T-539 vitrine de zone 1 : 15 PV en PROD ({Zones[1].WindowHP})`)
+check(Zones[1].WindowHP == 5, `T-539 vitrine de zone 1 : 5 PV en PROD ({Zones[1].WindowHP})`)
 local plungerDamage = ToolService.GetHitDamage(ada)
 check(plungerDamage == 2, `T-539 Ventouse : 2 dégâts par coup en zone 1 ({plungerDamage})`)
 fireAs(ada, "EquipTool", "Fists")
@@ -86,6 +86,6 @@ local function hits(damage)
 	end
 	return n
 end
-check(hits(fistsDamage) == 15 and hits(plungerDamage) == 8, `T-539 vitrine de zone 1 : 15 coups aux poings, 8 à la ventouse ({hits(fistsDamage)}, {hits(plungerDamage)})`)
+check(hits(fistsDamage) == 5 and hits(plungerDamage) == 3, `T-539 vitrine de zone 1 : 5 coups aux poings, 3 à la ventouse ({hits(fistsDamage)}, {hits(plungerDamage)})`)
 
 summary(`preuves1 armes {P1_PASS}`)

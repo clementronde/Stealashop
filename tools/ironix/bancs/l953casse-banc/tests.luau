@@ -3,7 +3,7 @@
 -- (Volume, Contacts, Frame), Net et modules de rendu de Clément (Controllers/StoreSmash) sur le faux Roblox d'a53 (horloge
 -- simulée). Faux CarryService (écoutes pilotées) et faux StoreHeistService (table vide : l'accroche y est posée).
 -- Passe « on » : copie de src, StoreSmash = true. Passe « off » : src tel quel (StoreSmash et StoreSmashDev à false).
--- Attentes en littéraux (échelles ×2, ×160, 5 s, repères de la courbe 3,15 / 4,57 / 6,06 / 7,20 / 9,98).
+-- Attentes en littéraux (échelles ×2, ×106,667, 5 s, repères de la courbe 3,15 / 4,57 / 6,06 / 7,20 / 9,98).
 -- Passe « film » (L-953 suite, Cantin 17/12 tard) : copie de src, StoreSmash = true et UnboxV29 = true ; la casse suit la
 -- chronologie du vrai Rendu.luau de Clément (paliers de Branchement.md : 3,66 / 4,96 / 7,12 / 8,85 / 10,47 / 12,65 s, fin
 -- 14,40 s ; premier objet de sa zone : révélation 0,38 s) au lieu de la courbe F27. Passe « on » : film coupé, courbe F27.
@@ -267,8 +267,9 @@ check(near(shapeOf(25000).mark, 9.98, 1e-9) and near(shapeOf(0.4).mark, 2.38, 1e
 check(shapeOf(10).variant == "snap" and shapeOf(237).variant == "lock" and shapeOf(2500).variant == "rupture", "variantes : snap (10 kg commun), lock (237 kg), rupture (2 500 kg)")
 check(shapeOf(10, { Effect = "Gold" }).variant == "lock", "mutation d'effet : variante lock même à 10 kg")
 check(near(shapeOf(10).length, 2.59, 1e-6) and near(shapeOf(10000).length, 11.54, 1e-6) and near(shapeOf(25000).length, 11.54, 1e-6), "durées : 2,59 s à 10 kg, 11,54 s à 10 000 kg et au-delà")
--- Échelle finale = celle du portage (courbe de Config/Weight : 10 kg ×2, 100 kg ×5, 500 kg ×12, 1 000 kg ×20, 2 500 kg ×40,
--- 10 000 kg ×160 ; droite en log-log entre deux points) : 237 kg ×7,9953 ; 1 600 kg ×28,539.
+-- Échelle finale = celle du portage (courbe de Config/Weight : gros objets 1,5 fois plus petits, Cantin 21/12, ec4c1021 : 10 kg ×2,
+-- 100 kg ×4,2, 500 kg ×8, 1 000 kg ×13,333, 2 500 kg ×26,667, 5 000 kg ×53,333, 10 000 kg ×106,667 ; droite en log-log entre deux
+-- points) : 237 kg ×5,9331 ; 1 600 kg ×19,026 (avant : ×7,9953, ×28,539, plafond ×160).
 local function finalOf(kg, mutation)
 	local s = shapeOf(kg, mutation)
 	local cf, size, k = s.pose(s.length + 1)
@@ -277,16 +278,16 @@ end
 local k10, size10, cf10 = finalOf(10)
 check(near(k10, 2, 1e-6) and near(size10.X, 8, 1e-6), `10 kg : ×2, cube de 8 studs (lu ×{k10})`)
 check(near(cf10.Position.X, 5) and near(cf10.Position.Y, 4, 1e-6) and near(cf10.Position.Z, 0), "pose réelle : posé au pied donné (5, 0, 0), centre à mi-hauteur")
-check(near((finalOf(237)), 7.9953, 1e-3), `237 kg : ×7,9953 (lu ×{(finalOf(237))})`)
-check(near((finalOf(1600)), 28.539, 1e-2), `1 600 kg : ×28,539 (lu ×{(finalOf(1600))})`)
-check(near((finalOf(10000)), 160, 1e-6) and near((finalOf(25000)), 160, 1e-6), "10 000 kg et au-delà : ×160 (plafond de taille)")
-check(near((finalOf(237, { Size = "Huge", Effect = "Gold" })), 7.9953, 1e-3), "237 kg avec mutations (taille et effet) : la même échelle, celle du poids")
+check(near((finalOf(237)), 5.9331, 1e-3), `237 kg : ×5,9331 (lu ×{(finalOf(237))})`)
+check(near((finalOf(1600)), 19.026, 1e-2), `1 600 kg : ×19,026 (lu ×{(finalOf(1600))})`)
+check(near((finalOf(10000)), 106.66667, 1e-4) and near((finalOf(25000)), 106.66667, 1e-4), "10 000 kg et au-delà : ×106,667 (plafond de taille)")
+check(near((finalOf(237, { Size = "Huge", Effect = "Gold" })), 5.9331, 1e-3), "237 kg avec mutations (taille et effet) : la même échelle, celle du poids")
 do
 	local s = shapeOf(237)
 	local _, early = s.pose(s.lead * 0.5)
 	local _, mid = s.pose(s.lead + (s.mark - 2.38) * 0.6)
 	local _, late = s.pose(s.length)
-	check(early.X < mid.X and mid.X < late.X and near(late.X, 4 * 7.9953, 0.01), `croissance : {early.X} < {mid.X} < {late.X} studs`)
+	check(early.X < mid.X and mid.X < late.X and near(late.X, 4 * 5.9331, 0.01), `croissance : {early.X} < {mid.X} < {late.X} studs`)
 	local old = Volume(ITEM.Id, 10, frame, nil)
 	local cf = old.pose(old.length)
 	check(near(cf.Position.Z, 20 - 23.76, 1e-6), "sans pose réelle : la pose du tournage de Clément (23,76 studs derrière la façade)")
@@ -457,7 +458,7 @@ if SMASH_PASS == "film" then
 	check(Film.For(OUTSIDE.Id, 10000) == nil, "objet sans modèle dans l'Index de sa zone (la v22b chez l'ouvreur) : pas de chronologie, courbe F27")
 	check(Film.For("Inconnu", 10000) == nil and Film.For(LAST.Id, 0) == nil and Film.For(LAST.Id, 0 / 0) == nil, "objet inconnu, poids nul ou illisible : pas de chronologie")
 
-	-- Volume avec le film : tailles en littéraux (cube de 4 studs ; ×12 à 500 kg, ×20 à 1 000 kg, ×160 à 10 000 kg).
+	-- Volume avec le film : tailles en littéraux (cube de 4 studs ; ×8 à 500 kg, ×13,333 à 1 000 kg, ×106,667 à 10 000 kg).
 	local function filmShape(id, kg)
 		return Volume(id, kg, frame, nil, { Anchor = anchor, Film = Film.For(id, kg) })
 	end
@@ -471,14 +472,14 @@ if SMASH_PASS == "film" then
 	end
 	do
 		local x, k, kg, cf = sizeAt(s, 7.3)
-		check(near(kg, 500, 1e-6) and near(k, 12, 1e-6) and near(x, 48, 1e-6), `film à 7,3 s : 500 kg, ×12, cube de 48 studs (lu {kg} kg, {x} studs)`)
-		check(near(cf.Position.X, 5) and near(cf.Position.Y, 24, 1e-6) and near(cf.Position.Z, 0), "film : toujours posé au pied réel (5, 0, 0), centre à mi-hauteur")
+		check(near(kg, 500, 1e-6) and near(k, 8, 1e-6) and near(x, 32, 1e-6), `film à 7,3 s : 500 kg, ×8, cube de 32 studs (lu {kg} kg, {x} studs)`)
+		check(near(cf.Position.X, 5) and near(cf.Position.Y, 16, 1e-6) and near(cf.Position.Z, 0), "film : toujours posé au pied réel (5, 0, 0), centre à mi-hauteur")
 		local x27, k27, kg27 = sizeAt(f27, 7.3)
-		check(near(kg27, 1000, 1e-6) and near(k27, 20, 1e-6) and near(x27, 80, 1e-6), `courbe F27 à 7,3 s : déjà 1 000 kg, ×20, 80 studs (lu {kg27} kg)`)
+		check(near(kg27, 1000, 1e-6) and near(k27, 13.33333, 1e-4) and near(x27, 53.33333, 1e-4), `courbe F27 à 7,3 s : déjà 1 000 kg, ×13,333, 53,3 studs (lu {kg27} kg)`)
 		local x10 = sizeAt(s, 10.0)
 		local y10 = sizeAt(f27, 10.0)
-		check(near(y10, 640, 1e-6) and x10 > 80 and x10 < 320, `à 10 s : F27 fini (640 studs), film encore entre 1 000 et 5 000 kg ({x10} studs)`)
-		check(sizeAt(s, 12.6) < 640 and near((sizeAt(s, 12.65)), 640, 1e-4) and near((sizeAt(s, 20)), 640, 1e-6), "film : 640 studs (×160) à 12,65 s seulement, gardés ensuite")
+		check(near(y10, 426.66667, 1e-4) and x10 > 53.33334 and x10 < 213.33333, `à 10 s : F27 fini (426,7 studs), film encore entre 1 000 et 5 000 kg ({x10} studs)`)
+		check(sizeAt(s, 12.6) < 426.6 and near((sizeAt(s, 12.65)), 426.66667, 1e-4) and near((sizeAt(s, 20)), 426.66667, 1e-4), "film : 426,7 studs (×106,667) à 12,65 s seulement, gardés ensuite")
 		local before = sizeAt(s, 2.0)
 		check(before > 0 and before < 8, `avant la révélation (2 s) : l'objet au poids minimal ({before} studs)`)
 		check(near((sizeAt(s, 0)), before, 1e-9), "t = 0 : même volume qu'avant la révélation (aucune erreur)")
@@ -507,16 +508,16 @@ if SMASH_PASS == "film" then
 		end
 		check(early == 0, `film : aucun impact daté d'avant la révélation (lu {early})`)
 	end
-	check(session.LastSize ~= nil and near(session.LastSize.X, 48, 1e-6), `7,3 s : le serveur balaie un cube de 48 studs (500 kg du film ; F27 : 80), lu {session.LastSize and session.LastSize.X}`)
+	check(session.LastSize ~= nil and near(session.LastSize.X, 32, 1e-6), `7,3 s : le serveur balaie un cube de 32 studs (500 kg du film ; F27 : 53,3), lu {session.LastSize and session.LastSize.X}`)
 	advance(2.8)
-	check(session.LastSize.X > 80 and session.LastSize.X < 320, `10,1 s : pas encore le volume final (F27 : 640 studs depuis 9,98 s), lu {session.LastSize.X}`)
+	check(session.LastSize.X > 53.33334 and session.LastSize.X < 213.33333, `10,1 s : pas encore le volume final (F27 : 426,7 studs depuis 9,98 s), lu {session.LastSize.X}`)
 	local biggest = 0
 	for _, e in sent("StoreSmashImpact", nil) do
 		biggest = math.max(biggest, e.args[5].X)
 	end
-	check(biggest > 0 and biggest < 320, `10,1 s : aucun impact d'un volume de 640 studs envoyé ({biggest} studs au plus)`)
+	check(biggest > 0 and biggest < 213.33333, `10,1 s : aucun impact d'un volume de 426,7 studs envoyé ({biggest} studs au plus)`)
 	advance(2.7)
-	check(near(session.LastSize.X, 640, 1e-4), `12,8 s : volume final de 640 studs (×160), lu {session.LastSize.X}`)
+	check(near(session.LastSize.X, 426.66667, 1e-4), `12,8 s : volume final de 426,7 studs (×106,667), lu {session.LastSize.X}`)
 	check(Workspace:FindFirstChild("StoreSmash_F1") ~= nil and #Workspace.StoreSmash_F1:GetChildren() > 10, "client : la session se joue avec les modules de Clément (aucune erreur avec la chronologie du film)")
 	heist.Smash.Ended(opener, "F1")
 	flush()
@@ -538,12 +539,13 @@ local controller = requireModule(controllerModule, "client")
 controller.Start()
 local idle = HEARTBEAT:ConnectionCount()
 local startAt = Workspace:GetServerTimeNow()
-check(begin("R1", 237) == true, "Begin (237 kg, magasin avec Bounds) : session créée")
-check(begin("R1", 237) == false, "même ouverture une 2e fois : refusée (une session par ouverture)")
+-- 380 kg (×7,167 : cube de 28,7 studs) et non plus 237 (23,7 studs depuis le 21/12) : il faut atteindre le pilier ET le mur droit.
+check(begin("R1", 380) == true, "Begin (380 kg, magasin avec Bounds) : session créée")
+check(begin("R1", 380) == false, "même ouverture une 2e fois : refusée (une session par ouverture)")
 do
 	local started = sent("StoreSmashStarted", nil)
 	local a = started[1] and started[1].args or {}
-	check(#started == 1 and a[1] == opener and a[2] == "STORE_Z1_Banc" and a[3] == "R1" and a[4] == ITEM.Id and a[5] == 237 and a[6] == "", "StoreSmashStarted à tous, une fois : ouvreur, magasin, id, objet, 237 kg, sans mutation")
+	check(#started == 1 and a[1] == opener and a[2] == "STORE_Z1_Banc" and a[3] == "R1" and a[4] == ITEM.Id and a[5] == 380 and a[6] == "", "StoreSmashStarted à tous, une fois : ouvreur, magasin, id, objet, 380 kg, sans mutation")
 	check(near(a[7], startAt) and a[8] == Vector3.new(5, 0, 0) and a[9] % 1 == 0, "début à l'heure du serveur, pied de l'objet au sol sous le rayon (5, 0, 0), graine entière")
 	local s = Smash.Sessions().R1
 	check(s ~= nil and s.Variant == "lock" and near(s.Lead, 1.76) and s.Length > 4 and s.Length < 6, "session du serveur : variante, avance et durée de la courbe")
@@ -567,7 +569,7 @@ do
 		if bit32.band(e.args[7], 8) ~= 0 then grow = false end
 		if e.args[1] ~= "R1" then ordered = false end
 	end
-	check(#impacts >= 2 and ordered and grow, `croissance (cube de 32 studs au pied 5, 0, 0) : {#impacts} impacts, dans l'ordre, aucun « porté »`)
+	check(#impacts >= 2 and ordered and grow, `croissance (cube de 28,7 studs au pied 5, 0, 0) : {#impacts} impacts, dans l'ordre, aucun « porté »`)
 	local last = impacts[#impacts] and impacts[#impacts].args or {}
 	check(last[2] ~= nil and last[2] > 1 and last[2] < 5.2, `dernier impact de la croissance avant la fin de la courbe (à {last[2]} s)`)
 	local function isV3(v) return type(v) == "table" and getmetatable(v) == getmetatable(Vector3.zero) end
@@ -771,7 +773,7 @@ do
 	check(heist.Smash.Begin(opener, shop, { Id = "R10", ItemId = "ObjetInconnu", Weight = 10, Slot = Vector3.new(0, 0, 0) }) == false, "objet inconnu : aucune session, aucune erreur propagée")
 	local s1 = counts()
 	check(s1 == s0 and next(Smash.Sessions()) == nil and HEARTBEAT:ConnectionCount() == idle, "aucun remote, aucune boucle")
-	-- effondrement : 10 000 kg (×160, cube de 640 studs)
+	-- effondrement : 10 000 kg (×106,667, cube de 426,7 studs)
 	moveTo(Vector3.new(5, 3, 0))
 	begin("R11", 10000)
 	advance(12)
@@ -793,7 +795,7 @@ do
 end
 section("raccord Z4 : session sur un magasin de la Zone_4 (serveur, client, repli graphique)")
 do
-	-- Ouvreur dans STORE_Z4_Banc, objet de 237 kg (×7,9953 : cube d'environ 32 studs) au pied (600, 0, −10) : il atteint la
+	-- Ouvreur dans STORE_Z4_Banc, objet de 237 kg (×5,9331 : cube d'environ 24 studs) au pied (600, 0, −10) : il atteint la
 	-- face avant du maillage (z = −9,5) ; le client joue NavireZ4, FacadeZ4 et SurfaceZ4 (sans AssetService dans le faux
 	-- Roblox : leur repli en plaques), puis restaure tout.
 	moveTo(Vector3.new(600, 3, -5))

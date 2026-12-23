@@ -1,6 +1,6 @@
 --!nocheck
 -- Banc vitrepresentoir (Cantin 21/12). SCENARIO : voir run.sh. Attendus écrits à la main d'après Config/DisplayGlass (V0 du
--- 22/12) : niveau 2 = 2 objets, 3 coups ; niveau 4 = 5 objets, 5 coups. Prise : 1 s de maintien. Porte : 30 coups.
+-- 22/12) : niveau 1 = 1 objet, 3 coups ; niveau 3 = 3 objets, 4 coups ; niveau 2 = 2 objets, 3 coups ; niveau 4 = 5 objets, 5 coups. Prise : 1 s de maintien. Porte : 30 coups.
 
 local MUTANT = string.match(SCENARIO, "^mut%-(.+)$")
 local ON = SCENARIO ~= "off"
@@ -19,21 +19,49 @@ local function setFeature(name, value)
 end
 setFeature("DisplayGlass", ON)
 setFeature("DisplayGlassDev", false)
-for _, name in { "SkillTreeV2", "UpgradesList", "DoorBreaker", "ShopLock", "BatFreePvP", "ThiefHitByAnyone", "TutorialSafe" } do
+for _, name in if SCENARIO == "prix" then {} else { "SkillTreeV2", "UpgradesList", "DoorBreaker", "ShopLock", "BatFreePvP", "ThiefHitByAnyone", "TutorialSafe", "BeginnerRobShield", "BaseShield", "ShopGlassExitThrough", "ShopGlassRebuildWithInside" } do
 	setFeature(name, true)
 end
 local GLASS, SKILLS = "server/Services/DisplayGlassService.luau", "server/Services/SkillTreeService.luau"
+local PVP = "server/Services/PvPService.luau"
+if SCENARIO == "sanslignes" then
+	patch(PVP, "function PvPService.StealBlocked(", "local function removed(")
+	patch(PVP, "return PvPService.StealBlocked(player, plot, slot)", "return nil, nil, nil")
+	patch(PVP, "function PvPService.CanRobInside(", "local function removedToo(")
+end
 local MUTANTS = {
 	coup = { GLASS, "glass.Hits - 1, 0)", "glass.Hits - _damage, 0)" }, -- la puissance de l'arme compterait
-	prise = { GLASS, "if glass and glass.Hits > 0 then\n\t\treturn `sous", "if false and glass then\n\t\treturn `sous" },
+	prise = { GLASS, "if glass and glass.Id ~= nil then\n\t\treturn `sous", "if false and glass then\n\t\treturn `sous" },
 	droit = { GLASS, "api.CanRobInside(player, entry.Shop.Plot)\nend", "true\nend" },
 	echange = { GLASS, "\tif glass.Item ~= item then\n", "\tif glass.Item ~= item then\n\t\tglass.Hits = glass.Max\n" }, -- vitre neuve à chaque objet
 	fermeture = { GLASS, "clear(current) -- vol fini", "current.Armed = false -- vol fini" },
 	tri = { GLASS, "return a.Income > b.Income", "return a.Income < b.Income" },
 	profil = { SKILLS, "(key == DORMANT_DOOR_BREAKER or key == DORMANT_DISPLAY_GLASS)", "(key == DORMANT_DOOR_BREAKER)" },
+	-- La vitre parlerait avant le bouclier, le verrou, le tuto…
+	ordre = { PVP, "lenient: boolean?): (string?, string?, string?)\n", "lenient: boolean?): (string?, string?, string?)\n\tif PvPService.StealBlocked(player, plot, slot) then\n\t\treturn PvPService.StealBlocked(player, plot, slot)\n\tend\n" },
+	recasse = { GLASS, "if info.Kind == \"Plot\" then", "if false then" },
+	achat = { GLASS, "if shop == nil and open and not newRobbery then", "if false then" }, -- vitre qui tombe devant le voleur
+	cible = { GLASS, "if glass and glass.Id ~= nil then\n\t\treturn `sous", "if glass and glass.Hits > 0 then\n\t\treturn `sous" }, -- objet sans vitre invisible à voler
+	halo = { GLASS, "if part.Name == RarityHalo.DisplayPart then", "if false then" },
+	pv = { GLASS, "TARGET_HP = 1e300", "TARGET_HP = 1e15" },
 }
 if MUTANT then
 	patch(table.unpack((assert(MUTANTS[MUTANT], "mutant inconnu"))))
+end
+if SCENARIO == "ancien" then -- le chargement d'un serveur d'avant ce lot
+	patch(SKILLS, "(key == DORMANT_DOOR_BREAKER or key == DORMANT_DISPLAY_GLASS)", "(key == DORMANT_DOOR_BREAKER)")
+	setFeature("DisplayGlass", false)
+	ON, WORKS = false, false
+elseif SCENARIO == "prix" then
+	-- Vrai Config livré (run.sh : source sans coupe), PROD ; seul DisplayGlass est allumé.
+	local SkillTree = sharedModule("Config/SkillTree")
+	local expected = { 1000, 3800, 3900000, 6100000000, 9000000000000 }
+	for level, price in expected do
+		check(SkillTree.ById.DisplayGlass.Prices[level] == price, `prix du niveau {level} : {price} (vu : {SkillTree.ById.DisplayGlass.Prices[level]})`)
+	end
+	check(#SkillTree.ById.DisplayGlass.Prices == 5, "cinq prix")
+	summary(`scénario {SCENARIO}`)
+	return
 end
 if MUTANT == "profil" then
 	setFeature("DisplayGlass", false) -- la perte ne se voit que coupé
@@ -43,7 +71,13 @@ end
 SOURCES["stub/TelemetryService"] = "local T = {} function T.LogEconomy() end function T.LogEvent() end return T"
 SOURCES["stub/TutorialService"] = "local T = {} function T.IsActive(p) return IN_TUTO[p] == true end return T"
 SOURCES["stub/TrainingService"] = "local T = {} function T.IsTraining(p) return false end return T"
-IN_TUTO = {}
+SOURCES["stub/NightCycleService"] = [==[
+local N = { Priority = 115 }
+function N.IsShielded(player) return SHIELDED[player] == true end
+function N.GetShieldPlayed(player) return PLAYED[player] or 3600 end
+return N
+]==]
+IN_TUTO, PLAYED = {}, {}
 for _, name in { "TelemetryService", "TutorialService", "TrainingService" } do
 	moduleScript(SERVICES, name, "stub/" .. name)
 end
@@ -54,7 +88,7 @@ moduleScript(SERVICES:FindFirstChild("PvP"), "RobRules", "server/Services/PvP/Ro
 
 -- Modèle de Clément : Root 10 × 10 × 10, verre, 4 fissures, 2 éclats, socle resté après la casse.
 local ASSET
-if SCENARIO == "modele" then
+if SCENARIO == "modele" or MUTANT == "halo" then
 	ASSET = make("Model", { Name = "WIN_Plot_DisplayGlass" })
 	local AT = CFrame.new(500, 40, 500)
 	local function piece(name, parent, offset, size, transparency)
@@ -101,7 +135,7 @@ end
 -- Ada : le Pot de nouilles (présentoir 3) rapporte 60, la Banane (5) 2, les trois autres 1.
 local function adaProfile(level)
 	local data = victimProfile()
-	data.SkillTree = { DisplayGlass = level }
+	data.SkillTree = { DisplayGlass = level, GlassThickness = 1 }
 	addItem(data, "v-spare", "Z1_Banane")
 	return data
 end
@@ -173,12 +207,21 @@ local function bubble(slot)
 end
 local BLOCKED, HINT = "Break the glass first!", "This item is under glass: hit it to break it!"
 
+if SCENARIO == "ancien" then
+	section("serveur d'avant ce lot : le niveau acheté est effacé (consigne d'allumage de la Réserve)")
+	check(STORE[ada.UserId].SkillTree == nil or STORE[ada.UserId].SkillTree.DisplayGlass == nil, "niveau de la vitre perdu")
+	check(STORE[ada.UserId].SkillTree.GlassThickness == 1, "les autres améliorations restent")
+	summary(`scénario {SCENARIO}`)
+	return
+end
+
 if not WORKS then
 	section("coupé, ou lignes absentes : le vol d'avant, exactement")
 	check(Workspace:FindFirstChild("DisplayGlass") == nil and #notifies(ada) == #notifies(cy), "aucune vitre posée")
-	check(STORE[ada.UserId].SkillTree ~= nil and STORE[ada.UserId].SkillTree.DisplayGlass == 2 or SCENARIO == "sanslignes", "amélioration achetée gardée dans le profil, interrupteur coupé")
+	check(STORE[ada.UserId].SkillTree ~= nil and STORE[ada.UserId].SkillTree.DisplayGlass == 2, "amélioration achetée gardée dans le profil")
 	local SkillTree = sharedModule("Config/SkillTree")
-	check(SkillTree.ById.DisplayGlass == nil and ada:GetAttribute("Skill_DisplayGlass") == nil, "rien en vente, aucun attribut")
+	check(string.find(SOURCES[GLASS], "DataService", 1, true) == nil, "la vitre n'écrit jamais dans un profil")
+	check(SCENARIO == "sanslignes" or SkillTree.ById.DisplayGlass == nil and ada:GetAttribute("Skill_DisplayGlass") == nil, "coupé : rien en vente, aucun attribut")
 	check(breakDoor(bob, shop), "Bob casse la porte d'Ada")
 	check(select(1, grab(bob, 3)), "Bob prend le meilleur objet tout de suite")
 	check(Workspace:FindFirstChild("DisplayGlass") == nil and #notifies(bob, BLOCKED) == 0 and #notifies(bob, HINT) == 0, "ni vitre ni message")
@@ -207,13 +250,15 @@ end
 check(solid == 0, "aucune pièce solide, visée ou touchée")
 check(glasses(shop)[3]:GetAttribute("GlassHits") == 3 and Glass.GetHits(shop, 3) == 3, "3 coups")
 
-if SCENARIO == "modele" then
+if SCENARIO == "modele" or MUTANT == "halo" then
 	section("modèle de Clément étiré à l'objet")
 	-- Un objet posé à la main (4 × 6 × 2 studs) à la place de la banane : vitre 5 × 1,12 + 0,8 = 5,28 ; 6 + 1,8 + 0,4 = 8,2 ; 2 × 1,12 + 0,8 = 3,04.
 	local item = itemAt(5)
 	local dir = item.Parent
 	local fake = make("Model", { Name = item.Name })
 	fake.PrimaryPart = make("Part", { Name = "Body", CFrame = item:GetPivot() * CFrame.new(0, 3, 0), Size = Vector3.new(4, 6, 2), PivotOffset = CFrame.new(0, -3, 0) }, fake)
+	-- Le halo de rareté, plus grand que l'objet, ne change rien aux tailles attendues.
+	make("Part", { Name = "RarityHalo", Transparency = 1, CFrame = item:GetPivot() * CFrame.new(0, 3, 0), Size = Vector3.new(5.5, 7.5, 3.5) }, fake)
 	fake:SetAttribute("DisplaySlot", 5)
 	fake:SetAttribute("Income", item:GetAttribute("Income"))
 	local base = item:GetPivot()
@@ -266,6 +311,117 @@ if SCENARIO == "modele" then
 	return
 end
 
+if SCENARIO == "revue" or MUTANT == "achat" or MUTANT == "cible" or MUTANT == "pv" then
+	local function begin(player, plot, slot)
+		standBy(player, plot, slot)
+		advance(0.5)
+		fireAs(player, "StealItem", plot:GetAttribute("PlotIndex"), slot, "Begin")
+	end
+	section("première vitre achetée pendant que Bob vole chez Cy")
+	check(breakDoor(bob, shopC), "porte de Cy cassée (niveau 0)")
+	begin(bob, shopC, 3)
+	advance(0.4)
+	STORE[cy.UserId].SkillTree = { DisplayGlass = 1 }
+	advance(0.7)
+	fireAs(bob, "StealItem", shopC:GetAttribute("PlotIndex"), 3, "End")
+	flush()
+	check(CarryService.IsCarrying(bob) and slotsOf(shopC) == "", `la prise commencée aboutit, aucune vitre (vu : {slotsOf(shopC)})`)
+	STORE[cy.UserId].SkillTree = { DisplayGlass = 3 }
+	advance(0.6)
+	check(slotsOf(shopC) == "", "niveau de plus pendant le vol : toujours rien")
+	CarryService.Fail(bob, "Bat")
+	moveTo(bob, S.outside + S.front * 20)
+	WindowService.Rebuild(windowIdOf(shopC))
+	advance(1)
+	check(shopC:GetAttribute("StealOpen") == nil and slotsOf(shopC) == "1,3,5", `vol fini : 3 vitres, niveau 3 (vu : {slotsOf(shopC)})`)
+	check(Glass.GetHits(shopC, 3) == 4, "niveau 3 : 4 coups")
+
+	section("profil passé par un ancien serveur : niveau effacé, rachat possible")
+	local eve = join("Eve", (function()
+		local data = victimProfile()
+		data.SkillTree = { GlassThickness = 1 }
+		data.Cash = 5000
+		return data
+	end)())
+	advance(1)
+	check(slotsOf(shopOf(eve)) == "", "aucune vitre, aucune erreur")
+	fireAs(eve, "BuySkill", "DisplayGlass")
+	advance(1)
+	check(STORE[eve.UserId].SkillTree.DisplayGlass == 1 and slotsOf(shopOf(eve)) == "3", `niveau 1 racheté, 1 vitre (vu : {slotsOf(shopOf(eve))})`)
+	check(STORE[eve.UserId].SkillTree.GlassThickness == 1, "ses autres améliorations sont là")
+
+	section("deux voleurs, distance, dégâts énormes")
+	check(breakDoor(bob, shop), "porte d'Ada cassée")
+	advance(1.2)
+	moveTo(bob, refsOfShop(shop).center)
+	local away = (rootOf(bob).Position - glasses(shop)[3].Root.Position).Magnitude - glasses(shop)[3].Root.Size.Magnitude / 2
+	hit(bob, 3)
+	advance(0.5) -- WindowHitSmooth garde un coup trop loin 0,25 s au cas où il arrive
+	check(away > 10 and PvPService.CanRobInside(bob, shop, true), `Bob dans la boutique, à {math.floor(away)} studs du bord de la vitre`)
+	check(Glass.GetHits(shop, 3) == 3, "à plus de 10 studs : rien")
+	DAMAGE[bob] = 1e15
+	standBy(bob, shop, 3)
+	hit(bob, 3)
+	check(Glass.GetHits(shop, 3) == 2, "dégâts de 1e15 : 1 coup")
+	standBy(cy, shop, 3)
+	hit(cy, 3)
+	check(Glass.GetHits(shop, 3) == 1, "coup de Cy sur la même vitre : compté avec celui de Bob")
+	hit(bob, 3)
+	check(Glass.GetHits(shop, 3) == 0 and glasses(shop)[3]:GetAttribute("GlassBroken") == true, "3e coup, à deux : cassée")
+	check(grab(cy, 3), "cassée pour les deux : Cy prend l'objet")
+	CarryService.Fail(cy, "Bat")
+	advance(0.5)
+
+	section("objet sans pièce, donc sans vitre à frapper : il reste volable")
+	local item = itemAt(5)
+	local dir = item.Parent
+	local fake = make("Model", { Name = item.Name })
+	fake:SetAttribute("DisplaySlot", 5)
+	fake:SetAttribute("Income", 2)
+	item.Parent = nil
+	fake.Parent = dir
+	advance(0.5)
+	check(glasses(shop)[5] == nil and fake:GetAttribute("UnderGlass") == nil, "ni vitre, ni invite retirée")
+	check(grab(bob, 5) and #notifies(bob, BLOCKED) == 0, "Bob le prend, sans refus de la vitre")
+	summary(`scénario {SCENARIO}`)
+	return
+end
+
+if SCENARIO == "dedans" or MUTANT == "recasse" then
+	section("porte refaite avec Bob dedans, puis recassée par Cy")
+	local function breakGlass(player, slot)
+		standBy(player, shop, slot)
+		advance(1.2) -- le débit de HitWindow, vidé par la porte, revient
+		for _ = 1, 3 do
+			hit(player, slot)
+		end
+	end
+	check(breakDoor(bob, shop), "Bob casse la porte")
+	breakGlass(bob, 3)
+	check(Glass.GetHits(shop, 3) == 0, "vitre 3 cassée")
+	advance(31, 0.1)
+	check(not WindowService.IsBroken(windowIdOf(shop)) and shop:GetAttribute("StealOpen") == true, "porte refaite après 30 s, Bob dedans peut encore voler")
+	check(Glass.GetHits(shop, 3) == 0 and Glass.GetHits(shop, 5) == 3, "son braquage dure : la vitre 3 reste cassée")
+	standBy(bob, shop, 5)
+	hit(bob, 5)
+	check(Glass.GetHits(shop, 5) == 2, "vitre 5 entamée")
+	check(breakDoor(cy, shop), "Cy recasse la porte")
+	advance(0.5)
+	check(Glass.GetHits(shop, 3) == 3 and Glass.GetHits(shop, 5) == 3 and tagged(glasses(shop)[3]), "nouveau braquage : vitres neuves, à casser")
+	section("verrou du propriétaire, Bob dedans")
+	breakGlass(bob, 3)
+	moveTo(cy, refsOfShop(shopC).center)
+	advance(31, 0.1)
+	shop:SetAttribute("LockedUntil", Workspace:GetServerTimeNow() + 60)
+	advance(1)
+	check(shop:GetAttribute("StealOpen") == nil, "porte refaite et verrouillée : vol fini")
+	check(Glass.GetHits(shop, 3) == 3 and not tagged(glasses(shop)[3]), "vitres neuves, plus rien à frapper")
+	local said = #notifies(bob, BLOCKED)
+	check(not grab(bob, 3) and #notifies(bob, BLOCKED) == said, "prise refusée par le verrou, pas par la vitre")
+	summary(`scénario {SCENARIO}`)
+	return
+end
+
 section("2. porte cassée : l'objet sous vitre ne se prend pas, les autres oui")
 check(breakDoor(bob, shop), "Bob casse la porte d'Ada")
 advance(0.5)
@@ -292,6 +448,29 @@ check(Glass.GetHits(shop, 3) == 3, "Ada, propriétaire : sa vitre n'a rien")
 moveTo(bob, S.outside)
 hit(bob, 3)
 check(Glass.GetHits(shop, 3) == 3, "de dehors : rien")
+
+section("3 bis. bouclier, tuto et débutant protégé : leurs refus d'abord")
+local SHIELD = "This shop has a shield! It ends in"
+local said = #notifies(bob, BLOCKED)
+shop:SetAttribute("BaseShieldUntil", Workspace:GetServerTimeNow() + 600)
+advance(3)
+hit(bob, 3)
+standBy(bob, shop, 3)
+hit(bob, 3)
+check(Glass.GetHits(shop, 3) == 3 and #notifies(bob, SHIELD) >= 1, "bouclier de base : la vitre ne se frappe pas, message du bouclier")
+advance(3)
+local shielded = #notifies(bob, SHIELD)
+check(not grab(bob, 3) and #notifies(bob, BLOCKED) == said and #notifies(bob, SHIELD) > shielded, "prise sous vitre : refus du bouclier, pas de la vitre")
+check(not grab(bob, 1), "prise sans vitre : refusée aussi par le bouclier")
+shop:SetAttribute("BaseShieldUntil", nil)
+PLAYED[ada] = 10
+standBy(bob, shop, 3)
+advance(3)
+hit(bob, 3)
+check(Glass.GetHits(shop, 3) == 3 and #notifies(bob, "This player is new") >= 1, "débutant protégé : pareil")
+check(not grab(bob, 3) and #notifies(bob, BLOCKED) == said, "débutant protégé : son refus, pas celui de la vitre")
+PLAYED[ada] = nil
+advance(0.5)
 
 section("4. trois coups, quelle que soit l'arme ; cassée pour tous")
 DAMAGE[bob] = 1

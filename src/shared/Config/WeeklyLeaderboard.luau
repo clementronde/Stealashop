@@ -78,8 +78,8 @@ local WeeklyLeaderboard = {
 	-- changement de semaine), une fois par classement ; elle attend le joueur, même des semaines après (a430, L-325 (3)). V0 proposé (Cantin, 23/11) ; la Partie 2 dit
 	-- « aura du classement », pas encore livrée (AuraId plus bas).
 	Rewards = {
-		{ MaxRank = 3, Label = "Top 3 Box", Rule = { ZoneStep = 1, TopCount = 2, TopWeights = { 70, 30 }, Exclude = { "Secret" } } },
-		{ MaxRank = 10, Label = "Top 10 Box", Rule = { ZoneStep = 1, TopCount = 3, TopWeights = { 60, 30, 10 }, Exclude = { "Secret" } } },
+		{ MaxRank = 3, Label = "Top 3 Box", Rule = { ZoneStep = 1, TopCount = 2, TopWeights = { 70, 30 }, Exclude = { "Secret", "Divine" } } },
+		{ MaxRank = 10, Label = "Top 10 Box", Rule = { ZoneStep = 1, TopCount = 3, TopWeights = { 60, 30, 10 }, Exclude = { "Secret", "Divine" } } },
 		{ MaxRank = 100, Label = "Top 100 Box", Rule = { ZoneStep = 0, TopBoost = 1.5 } },
 	} :: { RewardTier },
 	-- Aura du classement (Partie 2) : Id de Config/Cosmetics donné au top AuraMaxRank, quand Clément l'aura faite.

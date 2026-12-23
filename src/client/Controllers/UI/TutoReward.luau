@@ -414,6 +414,17 @@ local function playOpen(current: View, check: boolean)
 	end
 end
 
+-- « YOU GOT A HOVERBOARD! » dans les messages du bas, quand l'écran n'a jamais trouvé sa place (WaitMax).
+local function sayGift()
+	local item, notify = Items.ById[GIFT.ItemId], optional(controllers, "NotifyController")
+	if item == nil or notify == nil or type(notify.Show) ~= "function" then
+		return
+	end
+	local name = string.upper(item.DisplayName)
+	local text = string.gsub(Tutorial.V5.Texts.Gift, "{article}", if string.find(name, "^[AEIOU]") then "AN" else "A")
+	pcall(notify.Show, (string.gsub(text, "{name}", name)), "Success")
+end
+
 local function step(dt: number)
 	sinceCheck += dt
 	local check = sinceCheck >= CHECK
@@ -428,6 +439,7 @@ local function step(dt: number)
 		local target = ready() -- nil un instant : écran recréé à la réapparition
 		if now - dueAt >= REWARD.WaitMax then
 			finish()
+			sayGift() -- l'écran n'a jamais trouvé sa place : l'objet est là, un message le dit au moins
 		elseif target ~= nil and now - dueAt >= REWARD.Settle and now >= notBefore and not busy() and not occupied(target.gui) then
 			open(target)
 		end

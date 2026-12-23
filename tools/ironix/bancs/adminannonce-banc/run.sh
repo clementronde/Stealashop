@@ -10,7 +10,7 @@
 #   client on     : vrais TopSlot, AnnounceController, EventPillsController, AdminAnnouncementController, ZoneBannerController,
 #                   Config/Features (harnais du banc fileannonces) : les annonces en attente de l'admin retirées, sa ligne
 #                   effacée et l'emplacement libéré tout de suite, celles d'un autre admin et les annonces automatiques jamais ;
-#   client coupe  : copie de Features où AdminAnnounceClearDev = false : rien ne bouge.
+#   client coupe  : copie de Features où AdminAnnounceClear et sa variante Dev sont à false : rien ne bouge.
 # Puis lecture (grep) du branchement. Usage : bash run.sh <racine du dépôt>      VERBOSE=1 : lignes ok
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -39,7 +39,7 @@ passe() { # côté, mode, fichiers, harnais, tests
 		for f in $FILES; do
 			printf 'SOURCES["src/%s"] = [==========[\n' "$f"
 			if [ "$MODE" = "coupe" ] && [ "$f" = "shared/Config/Features.luau" ]; then
-				tr -d '\r' < "$SRC/$f" | sed -E 's/^(\s)AdminAnnounceClearDev = true,/\1AdminAnnounceClearDev = false,/; s/^(\s)AdminAnnounceNoCooldownDev = true,/\1AdminAnnounceNoCooldownDev = false,/'
+				tr -d '\r' < "$SRC/$f" | sed -E 's/^(\s)AdminAnnounce(Clear|NoCooldown)(Dev)? = true,/\1AdminAnnounce\2\3 = false,/'
 			else
 				tr -d '\r' < "$SRC/$f"
 			fi
@@ -77,9 +77,10 @@ passe client coupe "$CLIENT_FILES" harnais-client.luau tests-client.luau
 n=0
 k=0
 chk() { k=$((k+1)); if grep -q -- "$3" "$SRC/$2"; then [ "${VERBOSE:-}" = "1" ] && echo "ok    lu : $1"; else echo "ÉCHEC lu : $1"; n=$((n+1)); fi; }
-chk "Features : AdminAnnounceNoCooldown éteint en PROD" shared/Config/Features.luau '^	AdminAnnounceNoCooldown = false,'
+# 23/12 : allumés aussi en PROD depuis le 17/12 (f0cd3ef2, Cantin : « je ne veux plus aucune différence entre dev et prod »).
+chk "Features : AdminAnnounceNoCooldown allumé en PROD" shared/Config/Features.luau '^	AdminAnnounceNoCooldown = true,'
 chk "Features : AdminAnnounceNoCooldownDev allumé" shared/Config/Features.luau '^	AdminAnnounceNoCooldownDev = true,'
-chk "Features : AdminAnnounceClear éteint en PROD" shared/Config/Features.luau '^	AdminAnnounceClear = false,'
+chk "Features : AdminAnnounceClear allumé en PROD" shared/Config/Features.luau '^	AdminAnnounceClear = true,'
 chk "Features : AdminAnnounceClearDev allumé" shared/Config/Features.luau '^	AdminAnnounceClearDev = true,'
 chk "Net : remote AdminAnnounceClear (client vers serveur)" shared/Net/Definitions.luau 'Name = "AdminAnnounceClear",'
 chk "Net : remote AdminAnnouncementClear (serveur vers clients)" shared/Net/Definitions.luau 'Name = "AdminAnnouncementClear",'

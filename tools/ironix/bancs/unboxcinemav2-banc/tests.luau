@@ -296,8 +296,8 @@ end
 check(Cinema.Camera.Distance.Max == 60 and Cinema.Camera.OrbitMaxDeg == 70 and Cinema.Shake.Hz == 12 and Cinema.Halo.Rings == 12,
 	"A5 réglages de la V1 inchangés (60 studs, ±70°, carré 12 Hz, 12 anneaux)")
 local features = src("shared/Config/Features.luau")
-check(string.find(features, "\n\tUnboxCinemaV2 = false,", 1, true) ~= nil and string.find(features, "\n\tUnboxCinemaV2Dev = true,", 1, true) ~= nil,
-	"A6 Features : UnboxCinemaV2 = false (PROD), UnboxCinemaV2Dev = true")
+check(string.find(features, "\n\tUnboxCinemaV2 = false,", 1, true) ~= nil and string.find(features, "\n\tUnboxCinemaV2Dev = false,", 1, true) ~= nil,
+	"A6 Features : UnboxCinemaV2 en Réserve, coupé en PROD et au DEV (Cantin 17/12, cae6bbca)")
 check(has("shared/Config/LiveFeatures.luau", "\t\tUnboxCinemaV2 = true,") and has("shared/Config/LiveFeatures.luau", "\t\tUnboxCinemaV2Dev = true,"),
 	"A7 LiveFeatures.Hot : UnboxCinemaV2 et UnboxCinemaV2Dev (à chaud)")
 check(UC.V2Enabled() == false, "A8 V2Enabled() sans jeu : éteint, sans erreur")

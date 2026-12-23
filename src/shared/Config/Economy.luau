@@ -555,6 +555,8 @@ local Economy = {
 	EarlyPricesFor = earlyPricesFor,
 	-- 22/12 : ce qu'une récompense « aura » paie en argent (AuraMerge.AuraCash) ne baisse pas avec les prix du début ; nil : prix courant.
 	AuraRewardCash = (if EARLY then TABLE_2_WEIGHT_V2.CosmeticPrices else nil) :: any,
+	-- 23/12 : table « poids » d'avant les prix du début (nil : prix courants) ; un prix déduit d'un autre s'y calcule (Config/SkillTree).
+	BeforeEarly = (if EARLY then TABLE_2_WEIGHT_V2 else nil) :: Table?,
 	WeightTierChances = (if EARLY then EARLY_WEIGHT_TIERS else nil) :: { [number]: number }?,
 	WeightV2For = weightV2For,
 	ProfileTables = PROFILE_TABLES,

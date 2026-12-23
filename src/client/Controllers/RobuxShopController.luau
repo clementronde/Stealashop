@@ -641,7 +641,7 @@ function RobuxShopController.Gift.bind(card: any, displayOrder: number): RBXScri
 		end
 	end
 	if button:IsA("GuiButton") then
-		return button.Activated:Connect(open)
+		return Motion.Activated(button :: GuiButton):Connect(open) -- L-270 : le relâché au bord du bouton écrasé compte
 	end
 	return button.InputBegan:Connect(function(input: InputObject)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
