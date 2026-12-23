@@ -1,0 +1,27 @@
+coupe|client/Controllers/EventTopController.luau|s/if not LiveFeatures\.On\("EventTop"\) then/if false then/
+incomplet|client/Controllers/EventTopController.luau|s/return if missing == nil then gui else nil,/return gui,/
+doubleaffichage|client/Controllers/EventPillsController.luau|s/EventPillsController\.On\(\) and not moved/EventPillsController.On()/
+permanents|client/Controllers/EventPillsController.luau|s/if moved then math\.huge else/if false then math.huge else/
+lucksomme|client/Controllers/EventTop/Model.luau|s/LuckP3\.Boosts\(parts\)/product/
+speedproduit|client/Controllers/EventTop/Model.luau|s/product \*= source\.Factor or 1/product += source.Factor or 1/
+passe|client/Controllers/EventTop/Model.luau|s/return if endsAt and endsAt > now then endsAt else nil/return endsAt or now + 60/
+ordre|client/Controllers/EventTop/Model.luau|s/return a\.EndsAt < b\.EndsAt\n\t\tend\n\t\treturn a\.Key/return a.EndsAt > b.EndsAt\n\t\tend\n\t\treturn a.Key/
+tuiles|shared/Config/EventTop.luau|s/ShortCards = 3/ShortCards = 4/
+plusn|client/Controllers/EventTop/Model.luau|s/while wide\(\) > maxWidth and/while false and/
+cartetheme|client/Controllers/EventTop/Model.luau|s/other = other or not source\.Theme/other = true/
+themeenplusieursfois|client/Controllers/EventTopController.luau|s/batchEnd = math\.min\(os\.clock\(\) \+ Settings\.BatchTime, batchStart \+ Settings\.BatchMax\) - 0\.01/batchEnd = 0/
+demiseconde|shared/Config/EventTop.luau|s/BatchTime = 0\.5/BatchTime = 0.05/
+annoncevol|client/Controllers/EventTopController.luau|s/if #still > 0 and not stealing\(\) then\n\t\tannounce\(still\)/if #still > 0 then\n\t\tannounce(still)/; s/or not still\(\) or stealing\(\)/or not still()/; s/view == current and not stealing\(\)/view == current/
+bilanvol|client/Controllers/EventTopController.luau|s/ and not stealing\(\) then\n\t\tlocal name/ then\n\t\tlocal name/; s/or not still\(\) or stealing\(\)/or not still()/; s/view == current and not stealing\(\)/view == current/
+arrivee|shared/Config/EventTop.luau|s/JoinGrace = 2/JoinGrace = -1/
+relance|client/Controllers/EventTop/Model.luau|s/Key = "Abuse_" \.\. item\.Boost\.Id, Kind/Key = "Abuse_" .. item.Boost.Id .. item.EndsAt, Kind/
+milieu|client/Controllers/EventTop/View.luau|s/local x, fresh = -total \/ 2, 0/local x, fresh = 0, 0/
+rouge|client/Controllers/EventTop/View.luau|s/local red = entry\.Last and/local red =/
+titre|client/Controllers/EventTop/View.luau|s/Settings\.TitleLeft \+ wide \/ 2/Settings.TitleLeft/
+long|client/Controllers/EventTop/View.luau|s/frameName \.\.= "Long"/frameName ..= ""/
+sansmutation|client/Controllers/EventTop/View.luau|s/inner\.Position, inner\.Size = UDim2\.fromScale\(0\.5, 0\.5\), UDim2\.fromScale\(1, 1\)//
+compteurzero|client/Controllers/EventTopController.luau|s/Items = if current\.Items > 0 then/Items = if true then/
+autrejoueur|client/Controllers/EventTopController.luau|s/ or opener ~= localPlayer//
+sousrangee|client/Controllers/EventTop/Under.luau|s/if shift > 0 then/if false then/
+unechose|client/Controllers/EventTop/Under.luau|s/heist and HudDevice\.Kind\(\) == "Phone"/false/
+coffre|server/Services/EventTopService.luau|s/model:GetAttribute\("OpenedAt"\) == nil/true/

@@ -117,6 +117,7 @@ local Reveal = {
 			"UI_Notify",
 			"UI_Announce",
 			"UI_EventBanner",
+			"UI_EventTop",
 			"UI_ZoneBanner",
 			"UI_HelpInvite",
 		},
