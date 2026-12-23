@@ -1,0 +1,2 @@
+# Distance tenue par le vigile : 13 studs sur la map courte (L-873, Clément 13/12, ShortCorridor), 24 avant. Tout le reste du banc est joué à 13.
+if (s/check\(V3\.HoldDistance == 24 and V3\.HoldSeconds == 0\.5 and V3\.ReturnGain == 1\.5 and V3\.ReturnSurplusFactor == 2\.5,(\s*)"0 Chase\.V3 : HoldDistance 24/check(V3.HoldDistance == 13 and V3.HoldSeconds == 0.5 and V3.ReturnGain == 1.5 and V3.ReturnSurplusFactor == 2.5,$1"0 Chase.V3 : HoldDistance 13/) { open(my $o, ">>", $ENV{PATCH_OK}); }

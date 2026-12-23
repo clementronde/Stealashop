@@ -63,9 +63,10 @@ for PASS in $PASSES; do
 		n=$(find "$GAME" -type f | wc -l); m=$(find "$AVANT" -type f 2>/dev/null | wc -l)
 		if [ "$n" = "6" ] && [ -f "$GAME/.luaurc" ] && [ -f "$GAME/Audio61.luau" ] && [ "$m" = "3" ] && [ -f "$AVANT/.luaurc" ]; then ok "dossiers V29 (candidat, Sons, CadranPC, Audio61, .luaurc) et V29Avant (Rendu, PartitionArcade, .luaurc), ni Demo, ni Donnees, ni Tests"; else ko "dossiers V29 et V29Avant : 6 et 3 fichiers attendus ($n et $m)"; fi
 		F="$SRC/shared/Config/Features.luau"
-		if grep -qE "^	UnboxV29 = false," "$F" && grep -qE "^	UnboxV29Dev = true," "$F"; then ok "Config/Features : UnboxV29 = false et UnboxV29Dev = true (Cantin 17/12 tard)"; else ko "Config/Features : UnboxV29 = false et UnboxV29Dev = true (Cantin 17/12 tard)"; fi
-		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29 = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29Dev = true,"; then ok "Config/Features : UnboxV29 à false et UnboxV29Dev à true (Cantin 17/12 tard ; 17/12 : la place en fin de table n'est plus exigée, d'autres blocs suivent)"; else ko "Config/Features : UnboxV29 / UnboxV29Dev absents ou allumés"; fi
-		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29Tutorial = false," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29TutorialDev = true,"; then ok "Config/Features : UnboxV29Tutorial = false et UnboxV29TutorialDev = true (L-953 suite, film V29 dans le tuto)"; else ko "Config/Features : UnboxV29Tutorial / UnboxV29TutorialDev absents ou mal réglés"; fi
+		# 22/12 : X à true partout depuis PROD = DEV (Cantin 17/12, f0cd3ef2) ; les passes remettent X à false dans leur copie.
+		if grep -qE "^	UnboxV29 = true," "$F" && grep -qE "^	UnboxV29Dev = true," "$F"; then ok "Config/Features : UnboxV29 = true et UnboxV29Dev = true (PROD = DEV, Cantin 17/12)"; else ko "Config/Features : UnboxV29 = true et UnboxV29Dev = true (PROD = DEV, Cantin 17/12)"; fi
+		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29 = true," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29Dev = true,"; then ok "Config/Features : UnboxV29 et UnboxV29Dev à true (17/12 : la place en fin de table n'est plus exigée, d'autres blocs suivent)"; else ko "Config/Features : UnboxV29 / UnboxV29Dev absents ou éteints"; fi
+		if tr -d '\r' < "$F" | grep -qE "^	UnboxV29Tutorial = true," && tr -d '\r' < "$F" | grep -qE "^	UnboxV29TutorialDev = true,"; then ok "Config/Features : UnboxV29Tutorial = true et UnboxV29TutorialDev = true (L-953 suite, film V29 dans le tuto)"; else ko "Config/Features : UnboxV29Tutorial / UnboxV29TutorialDev absents ou mal réglés"; fi
 		echo "  identique : $total vérification(s), $failed échec(s)"
 		continue
 	fi
@@ -74,6 +75,10 @@ for PASS in $PASSES; do
 	cp -r "$SRC/client/Controllers/ShelfOpen" "$COPY/client/Controllers/ShelfOpen"
 	cp "$SRC/client/Controllers/RevealController.luau" "$COPY/client/Controllers/"
 	CF="$COPY/shared/Config/Features.luau"
+	# X à false (PROD = DEV depuis, Cantin 17/12) : « prod » reste la passe coupée hors DEV. UnboxV29Everywhere (Cantin 18/12 : film
+	# posé devant l'ouvreur sans côté dégagé) coupé partout : ce banc tient le comportement d'avant.
+	perl -pi -e 's/^(\t)(UnboxV29|UnboxV29Tutorial|UnboxV29Everywhere|UnboxV29EverywhereDev) = true,/${1}${2} = false,/' "$CF"
+	if [ "$(grep -cE "^	(UnboxV29|UnboxV29Tutorial|UnboxV29Everywhere|UnboxV29EverywhereDev) = false," "$CF")" != "4" ]; then echo "  $PASS : UnboxV29 et les suivants pas coupés dans la copie"; failed=$((failed + 1)); continue; fi
 	if [ "$PASS" != "off" ]; then
 		perl -pi -e 's/^(\t)UnboxV29Dev = false,/${1}UnboxV29Dev = true,/' "$CF"
 		if ! grep -qE "^	UnboxV29Dev = true," "$CF"; then echo "  $PASS : UnboxV29Dev pas allumé dans la copie"; failed=$((failed + 1)); continue; fi

@@ -6,10 +6,10 @@
 # chrono et y reste (StoreStealth : magasin resté ouvert).
 #   fix          StoreStealth allumé, HeistGreedyFix = true : pendant le chrono, coup d'Alice sur B refusé (règle gardée) ;
 #                après le chrono, Bob encore dedans, coup d'Alice sur B accepté, attribut HeistStores retiré
-#   coupe        StoreStealth allumé, Features tel quel (PROD : HeistGreedyFix = false, hors DEV) : comme avant (refusé
+#   coupe        StoreStealth allumé, HeistGreedyFix = false, hors DEV : comme avant (refusé
 #                tant que Bob est dedans, libre dès qu'il sort)
 #   sansstealth  StoreStealth coupé, HeistGreedyFix = true : magasin fermé au chrono, Alice libre (comme avant)
-#   dev          comme « fix », fichier tel quel et jeu DEV simulé (ProductIds.IsDev vrai) : HeistGreedyFixDev allume la règle
+#   dev          comme « fix », HeistGreedyFix = false et jeu DEV simulé (ProductIds.IsDev vrai) : HeistGreedyFixDev allume la règle
 # Interrupteurs posés par le banc (pre.luau) : pas d'enveloppe sortie-lot1-banc/coupe.sh.
 # Arbre sans HeistGreedyFix (base) : « fix » rougit (défaut reproduit).
 # Entrée du lanceur à ajouter par le chef :  "greedyfix:$REPO/tools/ironix/bancs/greedyfix-banc/run.sh:$REPO"

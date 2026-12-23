@@ -17,7 +17,7 @@
 --     you $1.44M. Deal? »), et chaque « tout vendre » (« 9 items for $2.1M. Deal? »). NoDealButton ramène les
 --     3 choix. SellHeldButton est grisé (texte Pawn.DisabledColor) sans objet tenu ou pendant un portage ;
 --     SellAllButton, sans objet à vendre ; un choix grisé fait seulement parler le vendeur ;
---   - vente : PawnSellHeld(uid de l'offre) ou PawnSellAll(nombre de l'offre) ; le serveur décide et répond par
+--   - vente : PawnSellHeld(uid de l'offre) ou PawnSellAll(nombre et numéro de l'offre confirmée) ; le serveur décide et répond par
 --     PawnSold : vendu → « Pleasure doing business! » et Motion.Success sur le bouton (T.33 ; l'argent sursaute
 --     et défile au HUD par GainController, T.38 et T.15) ; refusé → réplique Changed, secousse des choix
 --     (T.18, UiMotion.Shake) et UI_Deny ;
@@ -82,8 +82,8 @@ type Screen = {
 	connections: { RBXScriptConnection },
 }
 
-type Offer = { heldUid: string, heldItemId: string, heldPrice: number, allCount: number, allPrice: number }
-type Pending = { kind: "Held" | "All", uid: string, count: number, price: number } -- uid : objet tenu ; count : tout vendre
+type Offer = { heldUid: string, heldItemId: string, heldPrice: number, allCount: number, allPrice: number, offerId: number? }
+type Pending = { kind: "Held" | "All", uid: string, count: number, price: number, offerId: number? } -- uid : objet tenu ; count : tout vendre, avec offerId
 
 -- Contrat (2.1, 2.2 et 10.4 ; Contract/UI et Contract/Models).
 local SCREEN = "UI_PawnShop"
@@ -508,7 +508,7 @@ local function choose(name: ChoiceName)
 			if data == nil or data.allCount == 0 then
 				say(LINES.EmptyInventory)
 			else
-				pending = { kind = "All", uid = "", count = data.allCount, price = data.allPrice }
+				pending = { kind = "All", uid = "", count = data.allCount, price = data.allPrice, offerId = data.offerId }
 				mode = "ConfirmAll"
 				confirmShown = true
 				local price = Format.money(data.allPrice)
@@ -524,6 +524,8 @@ local function choose(name: ChoiceName)
 			startWaiting(buttonOf("Deal"))
 			if waiting.kind == "Held" then
 				net.Client.PawnSellHeld:Fire(waiting.uid)
+			elseif waiting.offerId ~= nil then
+				net.Client.PawnSellAll:Fire(waiting.count, waiting.offerId) -- 22/12 : l'offre que le joueur a confirmée
 			else
 				net.Client.PawnSellAll:Fire(waiting.count)
 			end
@@ -561,8 +563,8 @@ local function onSold(amount: number, count: number)
 	render()
 end
 
-local function onOffer(heldUid: string, heldItemId: string, heldPrice: number, allCount: number, allPrice: number)
-	offer = { heldUid = heldUid, heldItemId = heldItemId, heldPrice = heldPrice, allCount = allCount, allPrice = allPrice }
+local function onOffer(heldUid: string, heldItemId: string, heldPrice: number, allCount: number, allPrice: number, offerId: number?)
+	offer = { heldUid = heldUid, heldItemId = heldItemId, heldPrice = heldPrice, allCount = allCount, allPrice = allPrice, offerId = offerId }
 	if mode ~= "Closed" then
 		render()
 	end

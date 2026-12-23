@@ -70,12 +70,24 @@ copie() {
 	case "$p" in allumee|allumee-ids) base=candidate ;; esac
 	[ -d "$TMP/src-$p" ] && return 0
 	bash "$PASSE" "$SRC" "$TMP/src-$p" "$base" || return 1
+	# 23/12 : ces interrupteurs sont allumés dans le fichier depuis « plus aucune différence entre dev et prod » (Cantin 17/12, f0cd3ef2) :
+	# les passes d'avant les coupent elles-mêmes.
+	local coupe="" y
+	case "$p" in coupee) coupe="WheelRewardsCloseOnLeave LockOffersL901 VipAndX2Boosts" ;; candidate) coupe="LockOffersL901 VipAndX2Boosts" ;; esac
+	for y in $coupe; do
+		perl -pi -e "s/^(\\t)($y|${y}Dev) = (true|false),/\${1}\${2} = false,/" "$TMP/src-$p/shared/Config/Features.luau"
+		[ "$(grep -cE "^	($y|${y}Dev) = false," "$TMP/src-$p/shared/Config/Features.luau")" = "2" ] || { echo "  $p : $y pas coupé"; return 1; }
+	done
 	if [ "$base" != "$p" ]; then
 		local F="$TMP/src-$p/shared/Config/Features.luau" name
 		for name in LockOffersL901 RobuxTierCardsV86 VipAndX2Boosts ServerLuckLowPrices; do
 			perl -pi -e "s/^(\\t)($name|${name}Dev) = (true|false),/\${1}\${2} = true,/" "$F"
 			[ "$(grep -cE "^	($name|${name}Dev) = true," "$F")" = "2" ] || { echo "  $p : $name pas allumé"; return 1; }
 		done
+		if [ "$p" = "allumee" ]; then # produits créés depuis (L-886, L-901) : remis à 0 pour jouer « pas encore créé »
+			perl -pi -e 's/(\{ Key = "(?:CashX2|SpeedX2|Lock10)", Id = )\d+,/${1}0,/' "$TMP/src-$p/shared/Config/Monetization.luau"
+			[ "$(grep -cE 'Key = "(CashX2|SpeedX2|Lock10)", Id = 0,' "$TMP/src-$p/shared/Config/Monetization.luau")" = "3" ] || { echo "  $p : Ids pas remis à 0"; return 1; }
+		fi
 		if [ "$p" = "allumee-ids" ]; then
 			local M="$TMP/src-$p/shared/Config/Monetization.luau" id
 			perl -pi -e 's/(\{ Key = "CashX2", Id = )\d+,/${1}9201,/; s/(\{ Key = "SpeedX2", Id = )\d+,/${1}9202,/; s/(\{ Key = "Lock10", Id = )\d+,/${1}9203,/' "$M"

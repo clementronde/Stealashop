@@ -239,6 +239,7 @@ local MERGED: { [string]: { string } } = SkillTree.Merged or {}
 local TREE_V2: boolean = SkillTree.V2 == true
 -- Cantin 09/12 (Features.DoorBreaker) : Id gardé au chargement même quand la compétence est coupée (voir sanitize).
 local DORMANT_DOOR_BREAKER = "DoorBreaker"
+local DORMANT_DISPLAY_GLASS = "DisplayGlass" -- Cantin 21/12 (Features.DisplayGlass) : pareil
 
 -- Niveau entier sauvegardé, borné à [0, max] (0 si illisible).
 local function savedLevel(value: any, max: number): number
@@ -370,7 +371,7 @@ local function sanitize(data: Data): number
 		end
 		-- Cantin 09/12 : Door Breaker acheté sur le DEV, interrupteur coupé ici (Features.DoorBreaker) : gardé tel quel dans le
 		-- profil, sans attribut ni effet (aucune perte quand l'interrupteur se rallume).
-		if key == DORMANT_DOOR_BREAKER and SkillTree.ById[key] == nil and type(value) == "number" then
+		if (key == DORMANT_DOOR_BREAKER or key == DORMANT_DISPLAY_GLASS) and SkillTree.ById[key] == nil and type(value) == "number" then
 			clean[key :: string] = value
 			count += 1
 			continue

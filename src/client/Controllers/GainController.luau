@@ -1678,6 +1678,11 @@ local function incomeFly(uid: string, income: number)
 				placeMoment(model :: Model) -- a524 (L-466) : blanc puis couleurs, étoiles
 			end
 		end
+		-- PlaceIncomeFlyOff ne coupe que le « +$X/s » qui vole : l'éclat de la pose (L-466, L-503) reste joué.
+		if GainController._placeIncomeFlyOff() then
+			active.IncomeFlies -= 1
+			return
+		end
 		start = start or worldStart(now)
 		local size = now.screen.AbsoluteSize
 		local from = start or Vector2.new(size.X * FLY.From.X, size.Y * FLY.From.Y)
@@ -1740,7 +1745,7 @@ local function onInventory()
 		end
 	end
 	placed = now
-	if #arrived == 0 or INCOME_FLY == nil or isChased() or GainController._placeIncomeFlyOff() then
+	if #arrived == 0 or INCOME_FLY == nil or isChased() then
 		return
 	end
 	table.sort(arrived, function(a: InventoryState.ItemEntry, b: InventoryState.ItemEntry): boolean

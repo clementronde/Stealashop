@@ -26,6 +26,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Monetization = require(Shared:WaitForChild("Config"):WaitForChild("Monetization")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
+local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
 local SCREEN_NAME = "UI_GiftPicker"
 local FALLBACK_NAME = "UI_GiftPickerFallback" -- écran de Clément présent mais incomplet
@@ -53,6 +54,29 @@ GiftController.ScreenName = SCREEN_NAME
 local view: View? = nil
 local currentKey: string? = nil
 local watchers: { RBXScriptConnection } = {}
+
+-- Features.ScreenFixes2212 : l'écran se lit et s'éteint par Controllers/UI/HudMask : éteint pendant un masque du HUD qui le cache,
+-- il ne revient pas à la fin. Coupé ou sans HudMask (bancs à liste de modules fixe) : Enabled, comme avant.
+local function maskApi(): any
+	local ok, api = pcall(function(): any
+		return (require :: any)(script.Parent:FindFirstChild("UI"):FindFirstChild("HudMask"))
+	end)
+	return if ok and type(api) == "table" and (api :: any).FixesOn ~= nil and (api :: any).FixesOn() then api else nil
+end
+
+local function isShown(screen: ScreenGui): boolean
+	local api = maskApi()
+	return if api then api.IsShown(screen) else screen.Enabled
+end
+
+local function turnOff(screen: ScreenGui)
+	local api = maskApi()
+	if api then
+		api.SetShown(screen, false)
+	else
+		screen.Enabled = false
+	end
+end
 
 -- Version grise -----------------------------------------------------------------------------------------------------
 
@@ -216,7 +240,7 @@ local function connectClick(element: GuiObject?, handler: () -> ()): RBXScriptCo
 		return nil
 	end
 	if element:IsA("GuiButton") then
-		return element.Activated:Connect(function()
+		return Motion.Activated(element :: GuiButton):Connect(function() -- L-270 : le relâché au bord du bouton écrasé compte
 			handler()
 		end)
 	end
@@ -320,7 +344,7 @@ end
 
 local function refresh(leaving: Player?)
 	local current, key = view, currentKey
-	if current == nil or key == nil or not current.screen.Enabled then
+	if current == nil or key == nil or not isShown(current.screen) then
 		return
 	end
 	local offer = GiftController.Offer(key)
@@ -380,14 +404,14 @@ function GiftController.Close()
 	unwatch()
 	currentKey = nil
 	local current = view
-	if current and current.screen.Enabled then
-		current.screen.Enabled = false
+	if current and isShown(current.screen) then
+		turnOff(current.screen)
 	end
 end
 
 function GiftController.IsOpen(): boolean
 	local current = view
-	return current ~= nil and current.screen.Enabled and current.screen.Parent ~= nil
+	return current ~= nil and isShown(current.screen) and current.screen.Parent ~= nil
 end
 
 return GiftController

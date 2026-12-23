@@ -387,4 +387,173 @@ check(focusGui.Enabled == true and Tuto.GetState().Focus == true, "T5 même cadr
 Tuto.SetGuiTarget(nil)
 step(0.5)
 check(focusGui.Enabled == false, "T6 cadre retiré sans masque : éteint, comme avant")
+
+---------------------------------------------------------------- 7. Motion.Close : masque arrivé pendant la sortie (124f43a8)
+print("-- Motion.Close")
+-- PanelFocus coupé puis allumé : la correction ne dépend pas de lui.
+for _, focus in { false, true } do
+	local tag = if focus then " (PanelFocus)" else ""
+	Workspace:SetAttribute("PanelFocusTest", focus)
+	local win = screen("UI_CEWindow" .. (if focus then "2" else "1"))
+	new("Frame", { Name = "Root" }, win)
+	local afters = 0
+	local function after()
+		afters += 1
+	end
+	Motion.Open(win)
+	step(1)
+	Motion.Close(win, after)
+	step(0.02)
+	check(win.Enabled == true and Motion.GetState(win) == "Closing" and afters == 0, "M1 en pleine sortie, suite pas encore jouée" .. tag)
+	maskOn()
+	step(1)
+	check(win.Enabled == false and afters == 1, "M2 sortie finie sous le masque : la suite jouée une fois" .. tag, afters)
+	maskOff()
+	step(1)
+	fixedIs(win.Enabled, false, "M3 masque arrivé pendant la sortie : la fenêtre ne revient pas" .. tag)
+	check(afters == 1, "M4 suite jouée une seule fois" .. tag, afters)
+	win.Enabled = false
+
+	-- Rouverte pendant la sortie, puis un masque passe : elle reste ouverte.
+	Motion.Open(win)
+	step(1)
+	Motion.Close(win, after)
+	step(0.02)
+	Motion.Open(win)
+	step(0.02)
+	maskOn()
+	step(1)
+	maskOff()
+	step(1)
+	check(win.Enabled == true and Motion.GetState(win) == "Open", "M5 rouverte pendant la sortie : elle reste ouverte" .. tag, Motion.GetState(win))
+	check(afters == 1, "M6 fermeture annulée : sa suite n'est pas jouée" .. tag, afters)
+
+	-- Rouverte après l'arrivée du masque, avant la fin de la sortie.
+	Motion.Close(win, after)
+	step(0.02)
+	maskOn()
+	step(0.02)
+	Motion.Open(win)
+	step(1)
+	check(win.Enabled == false, "M7 rouverte sous le masque : cachée tant qu'il dure" .. tag)
+	maskOff()
+	step(1)
+	check(win.Enabled == true, "M8 rouverte sous le masque : elle revient" .. tag)
+
+	-- Sans masque : comme avant.
+	local before = afters
+	Motion.Close(win, after)
+	step(1)
+	check(win.Enabled == false and afters == before + 1, "M9 sans masque : fermée, suite jouée une fois" .. tag, afters - before)
+	Motion.Open(win)
+	step(1)
+	maskOn()
+	step(1)
+	maskOff()
+	step(1)
+	check(win.Enabled == true, "M10 ouverte avant et après un masque : elle revient" .. tag)
+	Motion.Close(win)
+	step(1)
+end
+Workspace:SetAttribute("PanelFocusTest", nil)
+
+---------------------------------------------------------------- 8. Écrans éteints par Enabled
+print("-- Vues de la boutique et annonces")
+local shopFolder = folder(ctrl, "RobuxShop")
+local function closing(label, open, close, isOpen, find)
+	open()
+	step(0.5)
+	local gui = find()
+	check(gui ~= nil and gui.Enabled == true and isOpen() == true, label .. "1 ouverte")
+	maskOn()
+	step(0.5)
+	fixedIs(isOpen(), true, label .. "2 cachée par le masque, elle va revenir : dite ouverte")
+	close()
+	step(0.5)
+	maskOff()
+	step(0.5)
+	fixedIs(gui.Enabled, false, label .. "3 fermée sous le masque : elle ne revient pas")
+	gui.Enabled = false
+	open()
+	step(0.5)
+	check(gui.Enabled == true and isOpen() == true, label .. "4 rouverte ensuite")
+	close()
+	step(0.5)
+	check(gui.Enabled == false and isOpen() == false, label .. "5 fermée sans masque, comme avant")
+	open()
+	step(0.5)
+	maskOn()
+	step(0.5)
+	maskOff()
+	step(0.5)
+	check(gui.Enabled == true, label .. "6 ouverte avant et après un masque : elle revient")
+	close()
+end
+local function anyGui(prefix)
+	return function()
+		for _, child in playerGui:GetChildren() do
+			if string.sub(child.Name, 1, #prefix) == prefix then
+				return child
+			end
+		end
+		return nil
+	end
+end
+local Tiers = requireModule(moduleScript(shopFolder, "TrainingTiers", "client/Controllers/RobuxShop/TrainingTiers.luau"), "client")
+local tiersApi = {
+	owned = function() return false end,
+	price = function() return nil end,
+	buy = function() end,
+	unavailable = function() return nil end,
+	displayOrder = 5,
+}
+closing("P", function() Tiers.Open(tiersApi) end, Tiers.Close, Tiers.IsOpen, anyGui("UI_TrainingTiers"))
+local Chances = requireModule(moduleScript(shopFolder, "ChanceView", "client/Controllers/RobuxShop/ChanceView.luau"), "client")
+local chanceKey = nil
+for _, product in requireModule(ReplicatedStorage.Shared.Config.Monetization, "client").Products do
+	if chanceKey == nil and Chances.Concerns(product.Key) then
+		chanceKey = product.Key
+	end
+end
+check(chanceKey ~= nil, "C0 une offre à chances existe")
+closing("C", function() Chances.Open(chanceKey, { zone = function() return 1 end, displayOrder = 5 }) end, Chances.Close, Chances.IsOpen, anyGui("UI_ChanceDetails"))
+local Gift = requireModule(controller("GiftController"), "client")
+Gift.Offer = function() return { Key = "CE", DisplayName = "Gift", Passes = {} } end -- aucun cadeau en vente : une offre quelconque
+closing("G", function() Gift.Open("CE", 5) end, Gift.Close, Gift.IsOpen, anyGui("UI_GiftPicker"))
+
+-- Annonce admin : ligne de chat (Features.AdminPanelV5), puis bandeau (la même source, chemin du chat fermé).
+local ANNOUNCE = "client/Controllers/AdminAnnouncementController"
+local bannerSource, replaced = string.gsub(SOURCES[ANNOUNCE .. ".luau"], "panelV5On%(%) and showChat", "false and showChat")
+check(replaced == 1, "A0 chemin du bandeau", replaced)
+SOURCES[ANNOUNCE .. "Banner.luau"] = bannerSource
+local chatGui = screen("UI_AnnounceChat")
+local chatRoot = new("Frame", { Name = "Root" }, chatGui)
+local chatLine = new("Frame", { Name = "Line" }, chatRoot)
+new("TextLabel", { Name = "AuthorLabel" }, chatLine)
+new("TextLabel", { Name = "MessageLabel" }, chatLine)
+local bannerGui = screen("UI_Announcement")
+local banner = new("Frame", { Name = "Banner" }, bannerGui)
+new("TextLabel", { Name = "Message" }, banner)
+-- Le faux TweenService n'anime que des nombres : la place du bandeau (pas jugée ici) en est un.
+UDim2.fromOffset = function(_, y) return y end
+banner.Position = 0
+Workspace.CurrentCamera = nil
+for _, case in { { "Chat", ANNOUNCE .. ".luau", chatGui }, { "Bandeau", ANNOUNCE .. "Banner.luau", bannerGui } } do
+	local label, gui = case[1], case[3]
+	local Announce = requireModule(moduleScript(ctrl, "Announce" .. label, case[2]), "client")
+	taskLib.spawn(Announce.Show, "Update in 5 minutes", 6)
+	step(1)
+	check(gui.Enabled == true, "A1 annonce montrée (" .. label .. ")")
+	maskOn()
+	step(40) -- finie sous le masque
+	maskOff()
+	step(0.5)
+	fixedIs(gui.Enabled, false, "A2 annonce finie sous un masque : son écran vide ne revient pas (" .. label .. ")")
+	gui.Enabled = false
+	taskLib.spawn(Announce.Show, "Update in 1 minute", 6)
+	step(1)
+	check(gui.Enabled == true, "A3 annonce suivante montrée (" .. label .. ")")
+	step(40)
+	check(gui.Enabled == false, "A4 finie sans masque : éteinte, comme avant (" .. label .. ")")
+end
 summary()

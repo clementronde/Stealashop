@@ -50,7 +50,7 @@ chk "Next Zone : interrupteur lu" "Features\.NextZoneTreadmillOnly == true or \(
 chk "Next Zone : la règle du banc décide" "Rules\.NextZoneMode\(on, hudMode, localPlayer:GetAttribute\(MACHINE_ATTRIBUTE\), adornee ~= nil\)" "$G"
 chk "Next Zone : tapis = TrainingMachine" 'MACHINE_ATTRIBUTE = "TrainingMachine"' "$G"
 chk "Next Zone : accroché à UI_HUD" 'HUD_SCREEN = "UI_HUD"' "$G"
-chk "Next Zone : descend (Out) à l'entrée" "slideHud\(frame, HUD_REST, HUD_ENTER, Enum\.EasingDirection\.Out" "$G"
+chk "Next Zone : descend (Out) à l'entrée" "slideHud\(frame, UDim2\.new\(0\.5, 0, 0, hudTop\(\)\), HUD_ENTER, Enum\.EasingDirection\.Out" "$G"
 chk "Next Zone : remonte à la sortie" "slideHud\(frame, hudAway\(frame\), HUD_LEAVE, Enum\.EasingDirection\.In" "$G"
 chk "Next Zone : hors mode HUD, le cadre remonte" 'if mode ~= "Hud" then' "$G"
 chk "Next Zone coupé : panneau du tapis comme avant" "local adornee = if on and not hudMode then board\(\) else nil" "$G"

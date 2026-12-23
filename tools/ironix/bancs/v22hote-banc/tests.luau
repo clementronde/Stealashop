@@ -278,8 +278,9 @@ else
 	check(camera.FieldOfView == 70 and cfClose(camera.CFrame, CFrame.new(0, 10, 20), 1e-6), "coupé : place et champ de vision d'avant remis par le film")
 end
 local rc = SOURCES["client/Controllers/RevealController.luau"]
-check(rc ~= nil and string.find(rc, "\tif scene.hostFix and scene.cameraTaken and camera and from then\n", 1, true) ~= nil
+check(rc ~= nil and string.find(rc, "\tif scene.hostFix and scene.cameraTaken and camera and from and not easing then\n", 1, true) ~= nil
 	and string.find(rc, "\t\t\tcamera.CFrame = from\n\t\tend)\n\tend\n\tfinish(scene, \"film v22b fini\")", 1, true) ~= nil,
+	-- « not easing » : retour en fondu du film V29 (FilmEaseWalls, Cantin 18/12), la caméra est alors rendue par ShelfOpen/FilmEaseWalls.
 	"F-011 RevealController.v22Land : place de la caméra écrite juste avant finish (type et sujet : giveCamera, même image)")
 
 ------------------------------------------------------------------------------------------------------------------------

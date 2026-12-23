@@ -3,8 +3,8 @@
 # SpeedBoostPulseOwnerDev (un seul propriétaire de l'échelle du SpeedBoostButton : HudMenuController donne le battement à
 # Motion.Pulse) et Features.FitLimitTouchPad / FitLimitTouchPadDev (Motion.fitLimit mesure sans la marge UIPadding TouchPad).
 # Vrais Motion, HudMenuController, AlertBadge et LiveFeatures dans le faux Roblox du banc a50 (tweens simulés, ext-a290).
-# Trois mondes, un processus luau chacun : prod (jeu PROD, interrupteurs par défaut : coupés), dev (jeu DEV, par défaut :
-# allumés), devoff (jeu DEV, les deux …Dev coupés par sed). Pas de « SAUTÉ » : sur l'arbre d'avant le lot, le banc est rouge.
+# Trois mondes, un processus luau chacun : prod (jeu PROD, les deux X coupés par sed : 23/12, ils valent true partout
+# depuis PROD = DEV, Cantin 17/12), dev (jeu DEV, par défaut : allumés), devoff (jeu DEV, X et …Dev coupés par sed). Pas de « SAUTÉ » : sur l'arbre d'avant le lot, le banc est rouge.
 # Entrée du lanceur :  "fidelitef:$REPO/tools/ironix/bancs/fidelitef-banc/run.sh:$REPO"
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : sortie complète
 set -u
@@ -32,7 +32,7 @@ for mode in prod dev devoff; do
 		cat "$B/stubs.luau" "$B/ext-motion.luau" "$B/ext-a50.luau" "$N/a186-banc/ext-a186.luau" "$N/a189-banc/ext-a189.luau" "$N/a222-banc/ext-a222.luau" "$N/a290-banc/ext-a290.luau" \
 			| if [ "$mode" = "prod" ]; then cat; else perl -0pe 's/(games\[side\] = \{\r?\n)/$1\t\tGameId = 10774974820,\n/g'; fi
 		# DEV publié : achats coupés (Features.DevPublishedPurchases) ; le banc suppose les achats ouverts (comme hudoffres).
-		sources | sed -e 's/^\tDevPublishedPurchases = [a-z]*,/\tDevPublishedPurchases = true,/' -e 's/^\tTreadmillSpeedOfferDev = false,/\tTreadmillSpeedOfferDev = true,/' | if [ "$mode" = "devoff" ]; then sed -e 's/^\tSpeedBoostPulseOwnerDev = true,/\tSpeedBoostPulseOwnerDev = false,/' -e 's/^\tFitLimitTouchPadDev = true,/\tFitLimitTouchPadDev = false,/'; else cat; fi
+		sources | sed -e 's/^\tDevPublishedPurchases = [a-z]*,/\tDevPublishedPurchases = true,/' -e 's/^\tTreadmillSpeedOfferDev = false,/\tTreadmillSpeedOfferDev = true,/' | if [ "$mode" != "dev" ]; then sed -e 's/^\tSpeedBoostPulseOwner = true,/\tSpeedBoostPulseOwner = false,/' -e 's/^\tFitLimitTouchPad = true,/\tFitLimitTouchPad = false,/'; else cat; fi | if [ "$mode" = "devoff" ]; then sed -e 's/^\tSpeedBoostPulseOwnerDev = true,/\tSpeedBoostPulseOwnerDev = false,/' -e 's/^\tFitLimitTouchPadDev = true,/\tFitLimitTouchPadDev = false,/'; else cat; fi
 		cat "$B/setup.luau" "$H/tests.luau"
 	} > "$OUT"
 	out=$("$HOME/.rokit/bin/luau.exe" "$(cygpath -w "$OUT")" 2>&1)

@@ -4,8 +4,9 @@
 -- variantes …Dev valent leur X (passe.sh). Attendus en littéraux, jamais recalculés par le code testé.
 -- Chaque assertion nomme son T- et son critère (suivi technique du 17/12). Passe P1_PASS : coupee | candidate.
 local PASS = P1_PASS
--- Bague (Commun de zone 4, rang 1), économie table 2 : 1 × 10^3 = 1 000 $/s ; ×1,15 = 1 150 ; ×1,6 = 1 600.
-BASE_INCOME, INCOME_1F, INCOME_CAP = 1000, 1150, 1600
+-- Bague (Commun de zone 4, rang 1), économie table 2 et prix du début (EarlyPrices, L-977 point 3, Cantin 22/12 : un Commun
+-- rapporte 3 au lieu de 1) : 3 × 10^3 = 3 000 $/s ; ×1,15 = 3 450 ; ×1,6 = 4 800.
+BASE_INCOME, INCOME_1F, INCOME_CAP = 3000, 3450, 4800
 
 moduleScript(SERVICES, "CosmeticService", "server/Services/CosmeticService.luau")
 moduleScript(SERVICES, "BubbleService", "server/Services/BubbleService.luau")
@@ -71,7 +72,7 @@ befriend(701, 702)
 local bo = join("Bo", newProfile8(), 702)
 advance(2, 0.5)
 check(ada:GetAttribute("FriendsInServer") == 1 and math.abs((ada:GetAttribute("FriendBonus") or 0) - 0.15) < 1e-9, `T-071 un ami présent : FriendsInServer 1, FriendBonus 0,15 ({tostring(ada:GetAttribute("FriendsInServer"))}, {tostring(ada:GetAttribute("FriendBonus"))})`)
-check(income(ada) == INCOME_1F, `T-071 un ami : revenu des présentoirs ×1,15 = {INCOME_1F} $/s ({tostring(income(ada))})`)
+check(math.abs(income(ada) - INCOME_1F) < 1e-6, `T-071 un ami : revenu des présentoirs ×1,15 = {INCOME_1F} $/s ({tostring(income(ada))})`)
 local r1 = register(ada)
 advance(10, 0.5)
 local paid1 = register(ada) - r1
@@ -79,7 +80,7 @@ check(math.abs(paid1 - INCOME_1F * 10) <= 1, `T-071 un ami : 10 s versent {INCOM
 
 local gus = join("Gus", newProfile8(), 709) -- pas ami
 advance(2, 0.5)
-check(ada:GetAttribute("FriendsInServer") == 1 and income(ada) == INCOME_1F, `T-071 un non-ami arrive : rien ne change ({tostring(ada:GetAttribute("FriendsInServer"))}, {tostring(income(ada))})`)
+check(ada:GetAttribute("FriendsInServer") == 1 and math.abs(income(ada) - INCOME_1F) < 1e-6, `T-071 un non-ami arrive : rien ne change ({tostring(ada:GetAttribute("FriendsInServer"))}, {tostring(income(ada))})`)
 
 local others = {}
 for i, name in { "Cy", "Di", "Ed", "Fy" } do

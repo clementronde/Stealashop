@@ -8,7 +8,8 @@
 --     5 coups par seconde), que seul un joueur qui a le droit de voler là peut frapper (PvPService.CanRobInside) ;
 --   - un coup compte 1, quelle que soit l'arme ; au dernier, la vitre casse pour tout le monde ;
 --   - objet retiré : vitre rangée ; objet remis ou échangé à cette place : la même vitre, avec ses coups restants ;
---   - cassée, elle le reste (objet rendu compris) jusqu'à la fermeture de la boutique, ou à une nouvelle casse de la porte.
+--   - cassée, elle le reste (objet rendu compris) jusqu'à la fermeture de la boutique, ou à une nouvelle casse de la porte ;
+--   - amélioration achetée pendant un vol, la première comprise : elle ne compte qu'au vol suivant.
 -- La prise est refusée tant que la vitre tient (accroche PvPService.StealBlocked). Rien ne touche le propriétaire : pièces
 -- sans collision, sans rayon et sans contact, aucune cible hors vol. Boutique du bot, niveau 0 : aucune vitre.
 -- Sans les accroches de PvPService (StealBlocked, CanRobInside), le service ne démarre pas : une vitre jamais décorative.
@@ -22,6 +23,7 @@ local DisplayGlass = require(Shared.Config.DisplayGlass)
 local FallbackSignal = require(Shared.FallbackSignal)
 local LiveFeatures = require(Shared.LiveFeatures)
 local Net = require(Shared.Net.Net)
+local RarityHalo = require(Shared.RarityHalo)
 
 local PlotService = require(script.Parent.PlotService)
 local PvPService = require(script.Parent.PvPService)
@@ -36,7 +38,7 @@ local INCOME_ATTRIBUTE = "Income"
 local PLOT_INDEX_ATTRIBUTE = "PlotIndex"
 local OWNER_ATTRIBUTE = "OwnerUserId"
 -- PV de la cible : assez pour qu'aucune arme ne la casse, les coups sont comptés ici.
-local TARGET_HP = 1e15
+local TARGET_HP = 1e300
 
 -- Pièce de la vitre posée, et celle du gabarit dont elle est la copie. Crack : rang de la fissure.
 type Piece = { Part: BasePart, Source: BasePart, Intact: boolean, Crack: number? }
@@ -147,13 +149,17 @@ local function halfIn(rotation: CFrame, size: Vector3): Vector3
 		/ 2
 end
 
--- Boîte de la vitre autour de `item`, droite, dans le sens de son présentoir ; nil sans pièce.
+-- Boîte de la vitre autour de `item`, droite, dans le sens de son présentoir ; nil sans pièce. Le volume invisible du halo de
+-- rareté, plus grand que l'objet, ne compte pas.
 local function boxAround(item: Model): (CFrame?, Vector3?)
 	local frame = item:GetPivot()
 	local low = Vector3.new(math.huge, math.huge, math.huge)
 	local high = -low
 	local found = false
 	for _, part in partsOf(item) do
+		if part.Name == RarityHalo.DisplayPart then
+			continue
+		end
 		local relative = frame:ToObjectSpace(part.CFrame)
 		local half = halfIn(relative.Rotation, part.Size)
 		local a, b = relative.Position - half, relative.Position + half
@@ -342,11 +348,12 @@ local function place(shop: Shop, glass: Glass, item: Model?)
 			byTarget[id] = { Shop = shop, Glass = glass }
 		end
 	end
-	mark(item, standing)
+	mark(item, glass.Id ~= nil)
 end
 
--- Remet les vitres de `plot` d'accord avec ses objets, son propriétaire et son ouverture au vol.
-local function sync(plot: Model): Shop?
+-- Remet les vitres de `plot` d'accord avec ses objets, son propriétaire et son ouverture au vol. `newRobbery` : la porte vient
+-- de casser. Sans lui, une boutique déjà ouverte et sans vitre (niveau 0) n'en reçoit pas avant sa fermeture.
+local function sync(plot: Model, newRobbery: boolean?): Shop?
 	local shop = shops[plot]
 	local owner = PlotService.GetOwner(plot)
 	local level = if owner then DisplayGlass.Levels[SkillTreeService.GetLevel(owner, DisplayGlass.SkillId)] else nil
@@ -357,9 +364,12 @@ local function sync(plot: Model): Shop?
 		end
 		return nil
 	end
+	local open = plot:GetAttribute(OPEN_ATTRIBUTE) == true
+	if shop == nil and open and not newRobbery then
+		return nil
+	end
 	local current: Shop = shop or { Plot = plot, Armed = false, Glasses = {}, Hinted = {} }
 	shops[plot] = current
-	local open = plot:GetAttribute(OPEN_ATTRIBUTE) == true
 	if current.Armed and not open then
 		clear(current) -- vol fini : vitres neuves
 	end
@@ -407,11 +417,11 @@ local function hitGate(player: Player, windowId: string, _kind: string, _model: 
 	return entry == nil or api == nil or api.CanRobInside(player, entry.Shop.Plot)
 end
 
--- La vitre du présentoir `slot` tient encore : raison du refus de la prise.
+-- La vitre du présentoir `slot` tient encore : raison du refus de la prise. Sans cible à frapper, elle n'arrête personne.
 local function blocked(plot: Model, slot: number): (string?, string?, string?)
 	local shop = sync(plot)
 	local glass = if shop and shop.Armed then shop.Glasses[slot] else nil
-	if glass and glass.Hits > 0 then
+	if glass and glass.Id ~= nil then
 		return `sous sa vitre ({glass.Hits} coup(s) restant(s))`, "DisplayGlass", DisplayGlass.BlockedText
 	end
 	return nil, nil, nil
@@ -475,12 +485,14 @@ function DisplayGlassService.Init()
 	rules = hooks
 	WindowService.AddHitGate(hitGate)
 	WindowService.OnHit(onHit)
-	-- Porte recassée sans que la boutique se soit fermée (porte refaite avec un voleur dedans) : vitres neuves.
+	-- Nouveau vol, même si la boutique ne s'était pas refermée (porte refaite avec un voleur dedans) : vitres neuves.
 	WindowService.OnBroken(function(info: WindowService.BreakInfo)
-		local shop = if info.Kind == "Plot" then shops[info.Model] else nil
-		if shop then
-			clear(shop)
-			sync(shop.Plot)
+		if info.Kind == "Plot" then
+			local shop = shops[info.Model]
+			if shop then
+				clear(shop)
+			end
+			sync(info.Model, true)
 		end
 	end)
 	running = true

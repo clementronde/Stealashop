@@ -635,7 +635,8 @@ local List: { RemoteDef } = {
 		-- Vague 29 : l'offre du receleur, calculée par le serveur. heldUid et heldItemId = l'objet « tenu en
 		-- main » (V0 : le dernier objet obtenu de l'inventaire, ni exposé ni au coffre-fort), "" s'il n'y en a pas
 		-- (ou pendant un portage) ; heldPrice = son prix ; allCount et allPrice = les objets de l'inventaire hors
-		-- objets exposés, et leur prix total. Prix = Config/Pawn.PriceFactor × $/s de l'objet (DEV-034).
+		-- objets exposés, et leur prix total. Prix = Config/Pawn.PriceFactor × $/s de l'objet (DEV-034). offerId (22/12,
+		-- Features.MoneyFixes2212) : numéro de l'offre « tout vendre », à renvoyer dans PawnSellAll ; absent quand c'est coupé.
 		Name = "PawnOffer",
 		Direction = "ServerToClient",
 		Reliable = true,
@@ -645,6 +646,7 @@ local List: { RemoteDef } = {
 			{ Name = "heldPrice", Kind = "number", Min = 0 },
 			{ Name = "allCount", Kind = "int", Min = 0 },
 			{ Name = "allPrice", Kind = "number", Min = 0 },
+			{ Name = "offerId", Kind = "int", Min = 1, Optional = true },
 		},
 	},
 	{
@@ -660,11 +662,15 @@ local List: { RemoteDef } = {
 	{
 		-- Vague 29 : vendre tout l'inventaire (hors objets exposés). count = le nombre d'objets confirmé par le
 		-- joueur (« 9 items for $2.1M. Deal? ») : si l'inventaire n'a plus ce nombre d'objets, refus (rien ne
-		-- change). Le serveur recalcule chaque prix, puis répond par PawnSold.
+		-- change). offerId (22/12) : numéro de l'offre confirmée (PawnOffer) ; autre offre depuis : refus aussi. Le serveur
+		-- recalcule chaque prix, puis répond par PawnSold.
 		Name = "PawnSellAll",
 		Direction = "ClientToServer",
 		Reliable = true,
-		Args = { { Name = "count", Kind = "int", Min = 1, Max = 200 } }, -- Config/Pawn.MaxSellAll
+		Args = {
+			{ Name = "count", Kind = "int", Min = 1, Max = 200 }, -- Config/Pawn.MaxSellAll
+			{ Name = "offerId", Kind = "int", Min = 1, Max = 1e9, Optional = true },
+		},
 		RatePerSecond = 2, -- V0 proposé, absent du doc
 	},
 	{

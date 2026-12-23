@@ -44,7 +44,8 @@ local Items = require(Shared:WaitForChild("Config"):WaitForChild("Items"))
 -- (`ICON_BOX_<Tier>`, L-089 ; vague 52 : plus dans l'inventaire ni la barre, seulement le repli de
 -- UI_Escape.BoxIcon, a154).
 local Tools = require(Shared:WaitForChild("Config"):WaitForChild("Tools"))
-local OTHER_ICON_IDS: { string } = { "TOOL_Bat", "BOX_Standard", "BOX_Premium", "BOX_Luxe" }
+-- L-993 (23/12) : icônes des armes des zones 8 à 12, acceptées avant l'ouverture de leur zone.
+local OTHER_ICON_IDS: { string } = { "TOOL_Bat", "BOX_Standard", "BOX_Premium", "BOX_Luxe", "TOOL_FishBone", "TOOL_SailAxe", "TOOL_GoldKhopesh", "TOOL_MorningStar", "TOOL_GoldTrident" }
 -- Icônes de colis par rareté (a79, L-097 point 3 : ICON_BOX_<Rareté>, sinon ICON_BOX_<Tier>), de Common à
 -- Divine (Config/Rarities, L-106).
 local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities"))

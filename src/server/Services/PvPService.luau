@@ -595,6 +595,12 @@ function PvPService.KeepsInside(_player: Player, _plot: Model): boolean
 	return false
 end
 
+-- Vitre des présentoirs (Cantin 21/12, Features.DisplayGlass / …Dev) : point d'accroche, « rien » par défaut (rien ne change).
+-- DisplayGlassService le remplace : raison du refus de la prise sur `slot` (puis clé et texte du message) tant que sa vitre tient.
+function PvPService.StealBlocked(_player: Player, _plot: Model, _slot: number): (string?, string?, string?)
+	return nil, nil, nil
+end
+
 local shops: { [Model]: Shop } = {}
 local holds: { [Player]: Hold } = {}
 local thefts: { [Player]: Theft } = {}
@@ -1998,6 +2004,17 @@ local function breakerSteals(player: Player, plot: Model, victim: Player?, taken
 	return allowed ~= false
 end
 
+-- Cantin 21/12 (Features.DisplayGlass) : `player` a-t-il le droit de voler dans `plot` en ce moment, là où il est ? Mêmes règles
+-- que la prise (boutique ouverte, dedans, mains vides, ni interdit, ni victime protégée) ; refus dit au joueur, sauf `quiet`.
+-- Lu par DisplayGlassService avant chaque coup sur une vitre.
+function PvPService.CanRobInside(player: Player, plot: Model, quiet: boolean?): boolean
+	local reason, key, message = shopRefusal(player, plot)
+	if reason and key and message and not quiet then
+		notice(player, key, message)
+	end
+	return reason == nil
+end
+
 -- Vague 51 (a165) : tolérance au retard du réseau, la même que les rayons (StoreHeistService.ReachPad :
 -- min(WalkSpeed × (ping + Balance.Heist.ReachLatencyPad), plafond), lus sur le serveur). require protégé et
 -- fait au premier besoin (pas de boucle de require au démarrage) : sans StoreHeistService (bancs), 0.
@@ -2059,7 +2076,7 @@ local function stealRefusal(player: Player, plot: Model, slot: number, lenient: 
 	if not DisplayService.HasRoom(player) then
 		return "plus de place chez le voleur", "Full", MESSAGES.Full
 	end
-	return nil, nil, nil
+	return PvPService.StealBlocked(player, plot, slot) -- Cantin 21/12 (Features.DisplayGlass) : objet encore sous sa vitre
 end
 
 -- Vague 31 (L-112) : refus d'une prise de l'objet sous antivol `uid` posé au sol de `plot`. Mêmes règles que

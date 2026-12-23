@@ -38,11 +38,12 @@ local ID_A = STORE_A:GetAttribute("StoreId")
 section("0. Réglages (" .. GREEDY_MODE .. ")")
 if GREEDY_MODE == "dev" then
 	check(ProductIds.IsDev == true, "0a jeu DEV simulé")
-	check(Features.HeistGreedyFix == false and Features.HeistGreedyFixDev == true, "0b fichier tel quel : HeistGreedyFix = false, …Dev = true")
+	check(Features.HeistGreedyFix == false and Features.HeistGreedyFixDev == true, "0b HeistGreedyFix = false (remis par le banc), …Dev = true")
 else
 	check(ProductIds.IsDev ~= true, "0a hors DEV (les …Dev ne jouent pas)")
 	check(Features.HeistGreedyFix == FIX, "0b HeistGreedyFix = " .. tostring(FIX) .. " (lu " .. tostring(Features.HeistGreedyFix) .. ")")
 end
+check(FILE_ON == true, "0b2 fichier tel quel : HeistGreedyFix = true (PROD = DEV, Cantin 17/12)")
 check(Features.StoreStealth == STEALTH and Features.GuardAlert == STEALTH, "0c StoreStealth et GuardAlert = " .. tostring(STEALTH))
 check(Features.OneWindowAtATime == true and Features.RefusedHitNoFx == true, "0d OneWindowAtATime et RefusedHitNoFx allumés")
 check(Balance.Heist.OneAtATimeMessage == GREEDY, "0e message « greedy » inchangé")

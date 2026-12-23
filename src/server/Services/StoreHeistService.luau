@@ -2753,6 +2753,7 @@ local function stepEntries(store: Store)
 		elseif store.Entered[player] then
 			-- Cantin 16/12 (StoreReentryFree, avec NpcWindowRegen) : pas fermé pour lui, il pourra rentrer (ReentryOut).
 			local free = StoreHeistService.ReentryFree()
+			local before = StoreHeistService.IsOut(store, player) -- 23/12 : déjà sorti avec son objet, qu'il vient de lâcher dehors
 			if free then
 				local out = StoreHeistService.ReentryOut[store]
 				if out == nil then
@@ -2771,9 +2772,10 @@ local function stepEntries(store: Store)
 				store.Entered[player] = nil
 				hideTimer(store, player)
 				local chase = chaseIntruder
-				if Chase.ChaseOnEmptyExit and chase and player.Parent == Players and not StoreHeistService.Stealth.On() then
+				if Chase.ChaseOnEmptyExit and chase and player.Parent == Players and not before and not StoreHeistService.Stealth.On() then
 					-- a241 (L-219 point 2) : casser puis sortir suffit, le vigile sort tout de suite pour lui (hors du
-					-- pas : ChaseIntruder peut attendre le rig de remplacement).
+					-- pas : ChaseIntruder peut attendre le rig de remplacement). Pas pour celui qui était déjà sorti (`before`) : un
+					-- vigile s'occupe déjà de lui et de son objet.
 					log(`{player.Name} sorti de {store.Id} sans objet : rideau baissé pour lui, le vigile sort pour lui (Chase.ChaseOnEmptyExit)`)
 					local model = store.Model
 					task.spawn(function()

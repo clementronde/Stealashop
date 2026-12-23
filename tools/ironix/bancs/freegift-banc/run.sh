@@ -62,8 +62,9 @@ for SCEN in claim auto off cache; do
 	# ce banc garde le Free Gift du 12/12 (×2 de chance 30 min, groupe relu à chaque CLAIM), sur une copie où elles sont
 	# remises à false (PROD et …Dev) : GroupGiftItem (L-860 : Golden Reindeer à la place du ×2 LUCK ; bancs l860 et
 	# pc1712-donnees-groupgift) et GroupGiftClaimCache (refus gardé 10 s ; le scénario « cache » le rallume juste dessous).
-	sed -i -E "s/^(\t)(GroupGiftItem|GroupGiftItemDev|GroupGiftClaimCache|GroupGiftClaimCacheDev) = true,/\1\2 = false,/" "$OUT"
-	if [ "$(grep -cE "^	(GroupGiftItem|GroupGiftItemDev|GroupGiftClaimCache|GroupGiftClaimCacheDev) = false," "$OUT")" != "4" ]; then echo "$LABEL : GroupGiftItem ou GroupGiftClaimCache pas coupé ($SCEN) : 0 vérification(s), 1 échec(s)"; exit 1; fi
+	# LuckP3 aussi (Cantin 18/12 : « le cadeau de groupe n'apporte aucune Luck », vérifié allumé par le banc luckp3).
+	sed -i -E "s/^(\t)(GroupGiftItem|GroupGiftItemDev|GroupGiftClaimCache|GroupGiftClaimCacheDev|LuckP3|LuckP3Dev) = true,/\1\2 = false,/" "$OUT"
+	if [ "$(grep -cE "^	(GroupGiftItem|GroupGiftItemDev|GroupGiftClaimCache|GroupGiftClaimCacheDev|LuckP3|LuckP3Dev) = false," "$OUT")" != "6" ]; then echo "$LABEL : GroupGiftItem, GroupGiftClaimCache ou LuckP3 pas coupé ($SCEN) : 0 vérification(s), 1 échec(s)"; exit 1; fi
 	case "$SCEN" in
 		auto) sed -i -E "s/^(\t)GroupGiftClaim = true,/\1GroupGiftClaim = false,/" "$OUT" ;;
 		off) sed -i -E "s/^(\t)GroupJoinGift = true,/\1GroupJoinGift = false,/" "$OUT" ;;

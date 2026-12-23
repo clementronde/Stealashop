@@ -34,6 +34,13 @@ local function turnOff(name)
 		replaceIn(FEATURES, "\n\t" .. name .. " = true,", "\n\t" .. name .. " = false,")
 	end
 end
+-- OddsWithoutWith (Cantin 18/12) : colonnes « WITHOUT » / « WITH ». clementavant : coupé, tout le reste comme « clement ».
+WITHOUT_WITH = VARIANTE ~= "clementavant"
+if not WITHOUT_WITH then
+	VARIANTE = "clement"
+	turnOff("OddsWithoutWith")
+	turnOff("OddsWithoutWithDev")
+end
 if VARIANTE == "on" or VARIANTE == "clement" or VARIANTE == "clementoff" then
 	turnOn("ChanceDropScreen")
 else

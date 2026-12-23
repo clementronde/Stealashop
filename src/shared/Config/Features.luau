@@ -2468,8 +2468,8 @@ local Features = {
 	-- (exception à la règle DEV = PROD, 12/12) : la map et les modèles de la zone 7 ne sont pas encore posés ; on l'allume
 	-- quand Clément les aura posés. false = exactement le jeu d'avant (6 zones).
 	-- Cantin 22/12 (docs/claude/notes/2026-12-22_calage_zones_7_a_12.md) : tout le reste de la zone 7 suit cet interrupteur, rien
-	-- d'autre à coder le jour de l'allumage : tapis niveau 26 (Config/Upgrades), trail × 40 (Config/Cosmetics), bonus de Speed
-	-- × 3 par zone braquée dès la zone 6 (Formulas.ZoneSpeedBonus), vitrine cassable seul, seuil des annonces (Config/Announce).
+	-- d'autre à coder le jour de l'allumage : tapis niveau 26 (Config/Upgrades), trail × 40 (Config/Cosmetics), vitrine
+	-- cassable seul, seuil des annonces (Config/Announce). Plus de bonus × 3 par zone braquée (Cantin, 22/12 au soir).
 	Zone7 = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev). Éteinte aussi (voir Zone7).
 	Zone7Dev = false,
@@ -5425,6 +5425,27 @@ local Features = {
 	-- Robux ne change pas. Relu à chaque seconde. false = comme avant, exactement.
 	StarterPackAfterGift = false,
 	StarterPackAfterGiftDev = true,
+	-- Zones 8 à 12 (Cantin 22/12 ; notes 2026-12-21_plan_zones_7_a_12.md et 2026-12-22_calage_zones_7_a_12.md) : Animalerie,
+	-- Viking, Égypte, Chevalier, Atlantide, prêtes comme Zone7 : 12 objets, chances, Speed du panneau, niveau de tapis, trail,
+	-- récompense d'Index. Lus au chargement par Config/Rarities (prochain serveur) ; une zone ne s'ouvre que si la précédente
+	-- est ouverte. Tous éteints : le jeu d'avant, exactement. À allumer un par un, quand la map et les modèles sont livrés.
+	Zone8 = false,
+	Zone8Dev = false, -- …Dev : jeu DEV (et TEST, LAB) seulement
+	Zone9 = false,
+	Zone9Dev = false,
+	Zone10 = false,
+	Zone10Dev = false,
+	Zone11 = false,
+	Zone11Dev = false,
+	Zone12 = false,
+	Zone12Dev = false,
+	-- Chasse aux bugs du 22/12 (A6, A7, A8, receleur, cadeaux), lu à chaque usage : fin de semaine écrite puis lue une fois pour
+	-- toutes (WeeklyLeaderboardService) ; récompense de semaine « rien donné » gardée, erreur dite au joueur ; quêtes et temps de
+	-- jeu pas relancés par une horloge en retard (QuestService, RewardService) ; « tout vendre » du receleur : mêmes objets que
+	-- l'offre (PawnShopService) ; erreur de livraison d'un cadeau sans blocage (GiftService). Argent et sauvegardes : PROD après
+	-- l'essai de Cantin. false = comme avant.
+	MoneyFixes2212 = false,
+	MoneyFixes2212Dev = true,
 }
 
 export type Features = typeof(Features)
