@@ -46,6 +46,10 @@ do
 				for _, fn in done do fn(Enum.PlaybackState.Completed) end
 			end }
 		end }
+		-- 23/12 : l'écran entier, lu par la place du cadre du HUD (TreadmillGoalController.hudTop) : barre de Roblox de 58 px au-dessus.
+		if services.GuiService then
+			services.GuiService.GetInsetArea = function() return { Min = vec(0, -58), Max = vec(1920, 1022), Width = 1920, Height = 1080 } end
+		end
 		local w = base(gameId, player, stubs, services)
 		local bb = new("BillboardGui", "BB_TreadmillGoal", { Size = dim(0, 260, 0, 110) })
 		bb:Add(new("TextLabel", "Title", { Text = "" }))
