@@ -18,7 +18,7 @@ case "$QUETESPLUS_MUTANT" in
 	porteurdouble) subst "$Q" 1 'if not used\[id\] then' 'if true then' ;;
 	parjoueur) subst "$Q" 1 'seen\[name\] = true' 'seen[name] = nil' ;;
 	magasincle) subst "$Q" 1 'add\(player, "NewStore", 1, storeId\)' 'add(player, "NewStore", 1)' ;;
-	attrape) subst "$Q" 1 'entry\.Progress = 0$' 'entry.Progress = entry.Progress' ;;
+	attrape) subst "$Q" 1 'entry\.Progress = 0(?=\r?\n)' 'entry.Progress = entry.Progress' ;;
 	defait) subst "$Q" 1 'quest\.Event == "CleanHeist" and entry\.Claimed == 0 and entry\.Progress < entry\.Goal' 'quest.Event == "CleanHeist" and entry.Claimed == 0' ;;
 	camion) subst "$Q" 1 ' or isEvent ~= false then' ' then' ;;
 	meilleure) subst "$Q" 1 'if zone >= bestZone\(player\) then' 'if true then' ;;
