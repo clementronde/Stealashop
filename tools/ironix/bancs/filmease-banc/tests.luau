@@ -721,4 +721,137 @@ do
 		"la map n'est pas modifiée (Transparency, CanQuery, collisions, parent de la colline)")
 end
 
+---------------------------------------------------------------- K. zone 6 Grèce v3 (L-1031, 23/12) : présentoirs près de la vitrine et au fond
+-- Les façades neuves sont de grands maillages d'un seul tenant dans STORE_Z6_*/Facade (Z6R_*), plus les collines ni les pièces
+-- de Retouches. Géométrie réelle relevée dans la place DEV (grece-v3-z6.luau). Même oracle que la section J.
+section("K. film dans la zone 6 Grèce v3 (L-1031)")
+do
+	giveBack()
+	local old = Workspace:FindFirstChild("Map")
+	if old then
+		old:Destroy()
+	end
+	local zone = folder(folder(Workspace, "Map"), "Zone_6")
+	local nodes = { [""] = zone }
+	for _, name in { "STORE_Z6_Sparte", "STORE_Z6_Olympus" } do
+		nodes[name] = make("Model", { Name = name }, zone)
+		nodes[name]:SetAttribute("Zone", 6)
+	end
+	local function nodeFor(path)
+		if nodes[path] == nil then
+			local parentPath, name = string.match(path, "^(.-)%.?([^%.]+)$")
+			nodes[path] = folder(nodeFor(parentPath), name)
+		end
+		return nodes[path]
+	end
+	local parts, grounds = {}, {}
+	for _, r in GRECE_V3 do
+		local path, class, cq, cc, tr, px, py, pz, rx, ry, rz, sx, sy, sz = table.unpack(r)
+		local parentPath, name = string.match(path, "^(.-)%.([^%.]+)$")
+		if name == nil then
+			parentPath, name = "", path
+		end
+		local cf = CFrame.new(px, py, pz) * CFrame.Angles(0, ry, 0) * CFrame.Angles(rx, 0, 0) * CFrame.Angles(0, 0, rz)
+		local p = make(class, { Name = name, Size = Vector3.new(sx, sy, sz), CFrame = cf, CanQuery = cq, CanCollide = cc, Transparency = tr }, nodeFor(parentPath))
+		parts[p] = path
+		if py + sy / 2 <= 0.7 then
+			table.insert(grounds, p)
+		end
+	end
+	check(#grounds >= 14, `sols de la zone relevés (lu {#grounds})`)
+	local function crossed(part, a, b)
+		local o = part.CFrame:PointToObjectSpace(a)
+		local d = part.CFrame:PointToObjectSpace(b) - o
+		local h = part.Size / 2
+		local t0, t1 = 0, 1
+		for _, k in { "X", "Y", "Z" } do
+			local oa, da, ha = o[k], d[k], h[k]
+			if math.abs(da) < 1e-9 then
+				if oa < -ha or oa > ha then
+					return false
+				end
+			else
+				local x, y = (-ha - oa) / da, (ha - oa) / da
+				if x > y then
+					x, y = y, x
+				end
+				t0, t1 = math.max(t0, x), math.min(t1, y)
+				if t0 > t1 then
+					return false
+				end
+			end
+		end
+		return true
+	end
+	-- Présentoirs (ShelfSlot, tous tournés vers −Z) ; colis au sol 4,5 studs devant : deux près de la vitrine, deux au fond.
+	for _, slot in {
+		{ "STORE_Z6_Sparte", 2, 1105.12, -77.72 }, { "STORE_Z6_Sparte", 8, 1121.92, -136.52 },
+		{ "STORE_Z6_Olympus", 2, 1105.12, 77.72 }, { "STORE_Z6_Olympus", 9, 1121.92, 136.52 },
+	} do
+		local name, index, x, z = table.unpack(slot)
+		local tag = `{name} présentoir {index}`
+		local shop = nodes[name]
+		local point = Vector3.new(x, 0.45, z - 4.5)
+		local shelfBox = make("Part", { Name = "ShelfBox", Size = Vector3.new(2, 2, 2), CFrame = CFrame.new(x, 3, z) }, shop)
+		local o = optionsFor(1040, { ItemId = "Z6_SandalesDHermes", Base = CFrame.lookAt(point, point + Vector3.new(0, 0, -1)), Store = shop, Exclude = { shelfBox, character }, ShelfBox = shelfBox })
+		local s = start(o)
+		local t0 = now()
+		local frames, blocked, first, heldMax = 0, 0, nil, 0
+		while not s.fini and now() - t0 < 12 do
+			advance(1 / 30)
+			if now() - t0 < 0.4 then
+				continue
+			end
+			frames += 1
+			local eye = camera.CFrame.Position
+			if o.walls then
+				heldMax = math.max(heldMax, o.walls.count)
+			end
+			local seen = nil
+			for part, path in parts do
+				if part.Transparency < 0.5 and part.LocalTransparencyModifier < 0.5 then
+					for _, aim in o.aims(camera.CFrame) do
+						if crossed(part, eye, aim) then
+							seen = path
+							break
+						end
+					end
+				end
+				if seen then
+					break
+				end
+			end
+			if seen then
+				blocked += 1
+				first = first or string.format("%.2f s : %s", now() - t0, seen)
+			end
+		end
+		if VERBOSE then
+			print(`{tag} : {frames} images, {blocked} masquées ({first or "aucune"}), {heldMax} pièces cachées au plus`)
+		end
+		if ON then
+			check(frames > 100 and blocked == 0, `{tag} : aucune pièce visible entre la caméra et l'objet ({blocked} image(s) sur {frames} ; première : {first or "aucune"})`)
+			check(heldMax > 0 and heldMax < 40, `{tag} : plafond de 40 pièces cachées jamais atteint (lu {heldMax})`)
+		end
+		local taken = {}
+		for _, g in grounds do
+			if hidden(g) then
+				table.insert(taken, parts[g])
+			end
+		end
+		check(#taken == 0, `{tag} : aucun sol caché (pris : {table.concat(taken, ", ")})`)
+		Ease.Cancel()
+		giveBack()
+		advance(0.5)
+		local left = 0
+		for part in parts do
+			if hidden(part) or part.LocalTransparencyModifier ~= 0 then
+				left += 1
+			end
+		end
+		check(left == 0, `{tag} : fin du film, chaque pièce remise à 0 (restées : {left})`)
+		shelfBox:Destroy()
+	end
+end
+
 summary("banc filmease " .. PASS)

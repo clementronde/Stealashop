@@ -323,6 +323,63 @@ do
 	otherDecor:SetAttribute("StoreId", "STORE_Z1_Autre")
 end
 
+---------------------------------------------------------------- zone 6 Grèce v3 (L-1031) : façade en grands maillages, ancienne façade
+-- Vraies cotes de la place DEV (23/12), magasin ramené à l'origine : Bounds 67,5 × 14 × 94,5, façade à Z +47,25 (rue côté +Z).
+-- v3 : tout est dans STORE_Z6_*/Facade. Avant (PROD) : pièces dans Zone_6/Retouches/Facades et Retouches_03, trouvées par Decor.
+section("zone 6 Grèce : façade v3 et façade d'avant, même code")
+do
+	local Contacts = shared("StoreSmash/Contacts", "server")
+	local function z6(zoneName, at)
+		local zone = folder(folder(Workspace, zoneName), "Zone_6")
+		local s = make("Model", { Name = "STORE_Z6_Sparte" }, zone)
+		part(s, "Bounds", Vector3.new(67.5, 14, 94.5), at + Vector3.new(0, 7.5, 0), { Transparency = 1, CanCollide = false })
+		part(s, "Window", Vector3.new(46.2, 20.4, 0.5), at + Vector3.new(0, 11, 47.9), { Transparency = 0.3 })
+		make("Model", { Name = "WindowFractured" }, s)
+		return zone, s, folder(s, "Facade")
+	end
+	local function mesh(parent, name, size, pos)
+		local p = make("MeshPart", { Name = name, Size = size, CFrame = CFrame.new(pos), Anchored = true, Archivable = true, Transparency = 0, Material = "Enum.Material.SmoothPlastic" }, parent)
+		ORIGINAL[p] = 0
+		return p
+	end
+	local function has(hit, p)
+		return hit ~= nil and table.find(hit.hits, p) ~= nil
+	end
+	local at = Vector3.new(3000, 0, 0)
+	local _, new, facade = z6("Map_Z6v3", at)
+	folder(folder(new.Parent, "Retouches"), "Facades") -- dossiers laissés vides par la pose
+	folder(folder(new.Parent, "Retouches_03"), "Facade_Sparte")
+	local base = mesh(facade, "Z6R_f_026_0", Vector3.new(88, 2.4, 17.8), at + Vector3.new(0, 1.2, 47.9))
+	local sill = mesh(facade, "Z6R_f_012_0", Vector3.new(80.8, 2.9, 0.4), at + Vector3.new(0, 2.2, 48))
+	local columns = mesh(facade, "Z6R_f_013_0", Vector3.new(81.2, 19.9, 6), at + Vector3.new(0, 13.6, 50.6))
+	local statue = mesh(facade, "Z6R_f_022_0", Vector3.new(16.8, 23.7, 27.9), at + Vector3.new(0, 58.3, 46.2))
+	local latte = part(new, "Latte_01", Vector3.new(46, 1, 0.4), at + Vector3.new(0, 20.5, 47))
+	local scan, _, roots, indexed = Contacts(new)
+	check(#roots == 2 and roots[2].Name == "Facade_Sparte", `v3 : racines, le magasin et le dossier Facade_Sparte resté vide (lu {#roots}), aucune erreur`)
+	check(indexed[base] and indexed[sill] and indexed[columns] and indexed[statue], "v3 : les quatre maillages de la façade sont dans l'index du magasin")
+	-- Objet de 12 studs posé au sol devant le présentoir 2, à 13 studs de la façade.
+	local hit = scan(CFrame.new(at + Vector3.new(-8, 6, 38)), Vector3.new(12, 12, 12), false)
+	check(not has(hit, base), "v3 : le socle de 88 studs ne disparaît pas en entier parce qu'un objet frôle une marche")
+	hit = scan(CFrame.new(at + Vector3.new(0, 14, 48)), Vector3.new(24, 24, 24), false)
+	check(has(hit, latte) and not has(hit, columns) and not has(hit, sill) and not has(hit, base), "v3 : objet porté de 24 studs par la vitrine : le rideau casse, les maillages d'un seul tenant restent")
+	hit = scan(CFrame.new(at + Vector3.new(0, 55, 46)), Vector3.new(4, 4, 4), false)
+	check(has(hit, statue), "v3 : un maillage plus étroit que le magasin (statue, 16,8 studs) casse encore au contact")
+	local all = scan(CFrame.new(at + Vector3.new(0, 20, 0)), Vector3.new(70, 40, 100))
+	check(all ~= nil and all.full and has(all, base) and has(all, sill) and has(all, columns), "v3 : effondrement, toute la façade part, socle compris")
+
+	local at2 = Vector3.new(4000, 0, 0)
+	local zone, old = z6("Map_Z6avant", at2)
+	local facades = folder(folder(zone, "Retouches"), "Facades")
+	local corbel = part(facades, "Sparte_Console1_2", Vector3.new(2, 2, 2), at2 + Vector3.new(0, 24, 50))
+	local plinth = part(facades, "Sparte_Plinthe1", Vector3.new(12, 1.5, 1), at2 + Vector3.new(-28, 1.4, 49))
+	local neighbour = part(facades, "Olympus_Cle_D0_H", Vector3.new(2, 2, 2), at2 + Vector3.new(4, 24, 50))
+	local column = part(folder(folder(zone, "Retouches_03"), "Facade_Sparte"), "Colonne", Vector3.new(3, 18, 3), at2 + Vector3.new(20, 10, 50))
+	local scan2, _, _, indexed2 = Contacts(old)
+	check(indexed2[corbel] and indexed2[plinth] and indexed2[column] and not indexed2[neighbour], "façade d'avant (PROD) : pièces de Retouches et de Facade_Sparte trouvées, jamais celles d'Olympus")
+	local hit2 = scan2(CFrame.new(at2 + Vector3.new(0, 14, 48)), Vector3.new(24, 24, 24), false)
+	check(has(hit2, corbel) and not has(hit2, plinth) and not has(hit2, column), "façade d'avant : le même objet casse la console touchée, elle seule")
+end
+
 ---------------------------------------------------------------- raccord Z4 (Mammoth Mart, RexCo) : PanneauxZ4 ou repli R2
 -- Deux magasins sous un dossier Zone_4 : STORE_Z4_Banc (maillage 9001, données du banc) et STORE_Z4_Trou (maillage 9002,
 -- sans données : préparation incomplète). Passe « on » : StoreSmashZ4 = true ; passe « z4off » : StoreSmashZ4 et

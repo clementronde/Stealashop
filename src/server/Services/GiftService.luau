@@ -177,10 +177,32 @@ end
 -- DataStore des cadeaux payés pas encore reçus
 ------------------------------------------------------------------------------
 
+-- Studio sans accès aux services d'API (profils en mode mock, rien de sauvegardé) : cadeaux gardés en mémoire, le temps du
+-- Play, pour pouvoir essayer un cadeau. Jamais sur un vrai serveur (IS_STUDIO).
+local function memoryStore(): any
+	local values: { [string]: any } = {}
+	return {
+		GetAsync = function(_self: any, key: string): any
+			return values[key]
+		end,
+		UpdateAsync = function(_self: any, key: string, transform: (any) -> any): any
+			local result = transform(values[key])
+			if result ~= nil then
+				values[key] = result
+			end
+			return result
+		end,
+	}
+end
+
 -- Ouverte au premier besoin, un seul essai par serveur ; nil : pas ouverte (les reçus de cadeau attendent, NotProcessedYet).
 local function storeOf(): any
 	if not storeTried then
 		storeTried = true
+		if IS_STUDIO and not DataService.IsSaving() then
+			store = memoryStore()
+			return store
+		end
 		local ok, result = pcall(function(): any
 			return (game:GetService("DataStoreService") :: any):GetDataStore(GIFTS.StoreName .. DataService.GetDataSuffix())
 		end)

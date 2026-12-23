@@ -1008,6 +1008,11 @@ local function isSaving(): boolean
 	return ProfileStore.DataStoreState == "Access"
 end
 
+-- Les profils de ce serveur sont-ils vraiment sauvegardés ? (faux : Studio sans accès aux services d'API, mode mock)
+function DataService.IsSaving(): boolean
+	return isSaving()
+end
+
 local function kick(player: Player, message: string)
 	if player.Parent == Players then
 		player:Kick(message)

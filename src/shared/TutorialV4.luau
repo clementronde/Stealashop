@@ -36,6 +36,8 @@
 -- L-941 (a, Features.TutorialGiftMessage ; ctx.giftMessage) : indice TutorialGift après TUTORIAL COMPLETE! (alors sans sous-ligne) :
 --   TutorialV4.GiftMessage(name, income?, minutes, color?) -> (text, sub)   « YOU GOT A GALAXY PROJECTOR! », « +$91,506/s »…
 --   TutorialV4.Grouped(value) -> string                                     « 91,506 »
+-- L-1032 (Cantin 23/12, Features.TutoWhy, ctx.why avec ctx.v7) : à quoi ça sert, en petite ligne : SPEED HELPS YOU ESCAPE au
+-- tapis de l'étape 6, BREAKS WINDOWS FASTER en allant à la boutique d'armes ; en attendant les visuels de Clément.
 -- L-995 point 5 (tuto à 8 consignes, ctx.short avec ctx.v7 ; Config/Tutorial.Short) : Resolve garde les clés, gestes et cibles du
 -- v7 et n'en change que le texte (et la sous-ligne)  ; V7Rank(…, short) : une coche par consigne.
 
@@ -123,6 +125,7 @@ export type Context = {
 	jumpHint: boolean?,
 	-- L-995 point 5 (Features.TutorialShort, par-dessus le v7) : tuto à 8 consignes ; étape du tapis finie depuis Short.JumpDelay s.
 	short: boolean?,
+	why: boolean?, -- L-1032 (Features.TutoWhy)
 	jumpLate: boolean?,
 }
 
@@ -795,11 +798,16 @@ local function v7Train(ctx: Context, bar: boolean): Guide
 		g.Gestures = false
 		if ctx.jumpHint then
 			g.Sub = V7.JumpSub
+		elseif bar and ctx.why then
+			g.Sub = SUBS.SpeedHelps
 		end
 	else
 		g = v7Guide("StepOnTreadmill", T7.Treadmill)
 		g.Corners = true
 		g.Demo = "Steps"
+		if bar and ctx.why then
+			g.Sub = SUBS.SpeedHelps
+		end
 	end
 	local have, need = ctx.have or 0, ctx.need or 0
 	if bar and need > 0 and (have > 0 or ctx.onTreadmill) then
@@ -840,10 +848,12 @@ local function v7Buy(ctx: Context): Guide
 	if ctx.promptShown == "Shop" then
 		local g = v7Guide("OpenShop", text)
 		g.Demo = demoFor(ctx.input, false)
+		g.Sub = if ctx.why then SUBS.ToolHelps else nil
 		return g
 	end
 	local g = v7Guide("GoToToolShop", text)
 	g.Demo = "Steps"
+	g.Sub = if ctx.why then SUBS.ToolHelps else nil
 	return g
 end
 

@@ -59,6 +59,9 @@ local ArmoredVan = {
 	-- Shared/VanRoute) : l'arche de la dernière zone est son DÉBUT ; le trajet continue jusqu'au mur de fin du couloir
 	-- (NextZoneWall, Config/NextZone.WallName), l'avant du fourgon RouteEndMargin studs avant lui, et part l'arrière du
 	-- fourgon sur la première arche (plus dans la bouche du hub). Même TravelTime : il roule un peu plus vite.
+	-- Cantin 23/12 (L-1028) : le trajet s'arrête au bout de cette zone, même si des zones neuves (7 à 12) sont ouvertes : même
+	-- chemin, même vitesse, même durée. Ses paliers sont ceux des zones 1 à 6.
+	LastZone = 6,
 	RouteEndMargin = 4, -- V0 (Cantin, 14/12) : studs entre l'avant du fourgon arrêté et le mur de fin
 
 	-- Vie ----------------------------------------------------------------------------------------------------------

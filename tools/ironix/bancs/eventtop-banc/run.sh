@@ -45,6 +45,6 @@ while IFS='|' read -r nom fichier sub; do
 		*", 0 échec(s)" ) echo "ÉCHEC mutant $nom : pas attrapé"; ko=$((ko + 1)) ;;
 		* ) echo "  mutant $nom : attrapé, $(grep -m1 ÉCHEC "$TMP/mut.txt" | cut -c1-150)" ;;
 	esac
-done < "$ME/mutants.txt"
+done < <(tr -d '\r' < "$ME/mutants.txt")
 echo "$LABEL (mutants) : $n vérification(s), $ko échec(s)"
 [ $ko -eq 0 ]

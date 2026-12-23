@@ -16,6 +16,7 @@
 #   mutant-zone   copie, test de segment sur le magasin seul, comme avant le 18/12 (attendu : rouge, section J).
 # Section J (vidéo de Cantin du 18/12) : géométrie réelle du fond de STORE_Z6_Sparte et des collines de Zone_6
 # (sparte-z6.luau, relevée dans la place DEV), film de 1 040 kg au pied du présentoir 8.
+# Section K (L-1031, 23/12) : zone 6 Grèce v3 (grece-v3-z6.luau, relevée dans la place DEV), quatre présentoirs des deux magasins.
 # Attentes en littéraux (0,35 s ; Sine InOut : 0,5 à mi-course, 0,1464466 au quart ; durée 4,00 s et révélation 2,64 s
 # du film de 1,6 kg, Raccord.md de V29-QTE).
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
@@ -79,6 +80,7 @@ for PASS in $PASSES; do
 		done
 		echo "SOURCES[\"shared/Config/ProductIds.luau\"] = \"return { IsDev = true, IsTest = false, PurchasesDisabled = true }\""
 		tr -d '\r' < "$H/sparte-z6.luau"
+		tr -d '\r' < "$H/grece-v3-z6.luau"
 		tr -d '\r' < "$H/tests.luau"
 	} > "$OUT"
 	w="$OUT"; command -v cygpath >/dev/null 2>&1 && w="$(cygpath -w "$OUT")"
