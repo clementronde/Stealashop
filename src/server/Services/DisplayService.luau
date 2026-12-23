@@ -1290,6 +1290,9 @@ local function copyOfTemplate(def: ItemDef): Model?
 		)
 		return nil
 	end
+	-- L-1018 : objet articulé (Shared/ItemJoints) : seules les pièces que Root ne porte pas sont ancrées. nil : comme avant.
+	local jointsModule = ReplicatedStorage.Shared:FindFirstChild("ItemJoints")
+	local driven: { [BasePart]: CFrame }? = if jointsModule then (require(jointsModule :: any) :: any).Driven(model) else nil
 	local scripts = 0
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("LuaSourceContainer") then
@@ -1297,7 +1300,15 @@ local function copyOfTemplate(def: ItemDef): Model?
 			descendant:Destroy()
 		elseif descendant:IsA("BasePart") then
 			local part = descendant :: BasePart
-			part.Anchored = true
+			if driven ~= nil and driven[part] ~= nil then
+				part.Anchored = false
+				part.Massless = true
+				part.CanCollide = false
+				part.CanTouch = false
+				part.CanQuery = false
+			else
+				part.Anchored = true
+			end
 		end
 	end
 	if scripts > 0 then
