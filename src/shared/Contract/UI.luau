@@ -1484,6 +1484,12 @@ do
 	-- à Clément, pas encore livré.
 	table.insert(elements, { Path = "SpeedSection", Class = "GuiObject", Optional = true, Note = "une copie de CashSection faite par le code, titre « BUY SPEED » (L-807)" })
 	table.insert(elements, { Path = "SpeedSection.Grid.Template", Optional = true, Template = true, Note = "une copie de CashSection faite par le code (L-807)" })
+	-- L-981 (écran v38 de Clément) : une carte par durée du bouclier de base, montrée quand il est en vente ; Duration n'est pas lue.
+	table.insert(elements, { Path = "ShieldSection", Class = "GuiObject", Optional = true, Note = "les durées du bouclier de base vont dans BoostsSection (L-981)" })
+	for _, key in { "BaseShield1h", "BaseShield24h", "BaseShield72h" } do
+		table.insert(elements, { Path = `ShieldSection.Grid.Template_{key}`, Class = "GuiObject", Optional = true, Template = true, Note = "avec ShieldSection, cette durée n'est pas montrée (L-981)" })
+		table.insert(elements, { Path = `ShieldSection.Grid.Template_{key}.BuyButton`, Class = BUTTON, Optional = true, Note = "avec sa carte, cette durée ne s'achète pas (L-981)" })
+	end
 	table.insert(elements, { Path = "Featured", Class = "GuiObject", Optional = true, Note = "pas de pack de départ dans la v2" })
 	table.insert(elements, { Path = "Featured.BuyButton", Class = BUTTON, Optional = true, Note = "le pack de départ ne s'achète pas" })
 	table.insert(elements, { Path = "Featured.Timer", Optional = true, Note = "le temps restant du pack de départ n'est pas écrit" })

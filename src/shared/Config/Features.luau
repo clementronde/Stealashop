@@ -5535,6 +5535,11 @@ local Features = {
 	-- après un test joué. false = mur, retour à la boutique, rue vidée, un seul remplissage, exactement comme avant.
 	NightStreetOpen = false,
 	NightStreetOpenDev = true,
+	-- L-981 (Clément 23/12) : sur une carte à paliers de la boutique Robux (×N Cash, ×N Speed…), l'icône Robux et le prix du palier
+	-- sont centrés ensemble dans le bouton, 6 px libres au moins de chaque côté ; le bouton ne bouge pas (RobuxShopController,
+	-- PriceFit). Visuel seulement, lu à chaque rafraîchissement. false = les places de la maquette, comme avant.
+	RobuxPriceCenter = true,
+	RobuxPriceCenterDev = true,
 }
 
 export type Features = typeof(Features)
