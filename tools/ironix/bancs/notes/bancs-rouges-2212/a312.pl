@@ -2,7 +2,7 @@
 # Contract/UI le 23/12. Signature complète (chemin|classe|Template|facultatif|note) : les contrôles du banc ne changent pas, donc un élément
 # perdu, un ajout exigé, un doublon ou tout ajout absent de cette liste rougit toujours, dans ces écrans neufs aussi.
 #   UI_LockTrap 633c32b8 (Cantin 17/12) ; UI_GiftPicker 5a35d502 (Cantin 18/12) ; UI_TopItems, UI_UpdateLog et leurs boutons du HUD
-#   1244fae1, UI_Hill 6d8167d6, UI_Wanted 539c38a9 (Cantin 21 et 22/12) ; UI_TutoReward 67348e1f (L-1003) ; UI_Obtained et SecuredBanner
+#   1244fae1, UI_Hill 6d8167d6, UI_Wanted 539c38a9 (Cantin 21 et 22/12 ; objet pris et « +N » 23/12), UI_Revenge et UI_StealWin 76a22d95 (L-1002, 23/12) ; UI_TutoReward 67348e1f (L-1003) ; UI_Obtained et SecuredBanner
 #   56604e8f (L-999) ; BB_Prompt 92994c80 (L-425, Cantin 22/12) ; BigAnnounce.RarityBack 4094fdef (L-1008) ; BoxCard 080dbbdc (L-1013, oui de Cantin 23/12) ; ItemViewport (L-898) et
 #   WinGlow (L-350) 72811020 ; StolenLabel f8702641 (L-1007) ; Crate.Odd_6.Chance : seule la note change (6eed0b41, L-985).
 # « @ » : écran neuf, facultatif ; « + » : ajout à un écran d'avant ; « - » : note d'avant, remplacée juste après.
@@ -53,6 +53,34 @@ List.Template.Avatar|ImageLabel|false|false|nil
 List.Template.PlayerName|TextLabel|false|false|nil
 List.Template.Holding|GuiObject|false|false|nil
 List.Template.Cross|GuiObject|false|false|nil
+List.Template.Holding.ItemIcon|ImageLabel|false|true|l'objet volé n'est pas montré
+List.Template.Holding.ItemRate|TextLabel|false|true|son $/s n'est pas écrit
+List.More|GuiObject|false|true|pas de « +N » quand toutes les affiches ne tiennent pas
+List.More.Label|TextLabel|false|true|nil
+@ Screens UI_Revenge ScreenGui
+Panel|GuiObject|false|false|nil
+Panel.ThiefView|ViewportFrame|false|true|le portrait 2D à la place de l'avatar
+Panel.ThiefPortrait|ImageLabel|false|true|pas de portrait sans avatar 3D
+Panel.ThiefName|TextLabel|false|false|nil
+Panel.ItemIcon|ImageLabel|false|false|nil
+Panel.ItemName|TextLabel|false|false|nil
+Panel.ItemRarity|TextLabel|false|false|nil
+Panel.ItemRate|TextLabel|false|false|nil
+Panel.CopyLabel|TextLabel|false|false|nil
+Panel.ActionLabel|TextLabel|false|false|nil
+Panel.GetBackButton.PriceText|TextLabel|false|false|nil
+Panel.Hit_GetBack|GuiButton|false|false|nil
+Panel.Hit_Close|GuiButton|false|false|nil
+@ Screens UI_StealWin ScreenGui
+Panel|GuiObject|false|false|nil
+Panel.VictimView|ViewportFrame|false|true|le portrait 2D à la place de l'avatar
+Panel.VictimPortrait|ImageLabel|false|true|pas de portrait sans avatar 3D
+Panel.VictimName|TextLabel|false|false|nil
+Panel.ItemIcon|ImageLabel|false|false|nil
+Panel.ItemName|TextLabel|false|false|nil
+Panel.ItemRarity|TextLabel|false|false|nil
+Panel.ItemRate|TextLabel|false|false|nil
+Panel.Hit_Skip|GuiButton|false|false|nil
 @ Screens UI_Hill ScreenGui
 Timer|TextLabel|false|false|nil
 Status|TextLabel|false|false|nil

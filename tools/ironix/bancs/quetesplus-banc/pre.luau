@@ -1,3 +1,5 @@
+-- 23/12 : l'écran UI_Quests est livré dans ce banc ; sans lui, QuestService n'envoie pas « Quest complete! Claim your reward. ».
+make("ScreenGui", { Name = "UI_Quests" }, StarterGui)
 --!nocheck
 -- Banc quetesplus, avant chaque partie : faux services voisins qui annoncent un progrès, avec les signatures des vrais (run.sh
 -- vérifie que chaque méthode demandée par QuestService existe dans le vrai service).

@@ -70,6 +70,14 @@ base() { # base <dossier> : la copie coupée avec QuestService et Config/Quests 
 	for f in server/Services/QuestService.luau shared/Config/Quests.luau; do git -C "$ROOT" show "$BASE:src/$f" > "$1/$f" || return 1; done
 }
 [ "${MESURE:-}" = "1" ] && PARTS=mesure
+# 23/12 : le message « réclame ta récompense » ne part que si l'écran UI_Quests est dans la place (fonction du vrai QuestService).
+{
+	echo 'local ECRAN, PANNE = nil, false; local game = { GetService = function(_, n) if PANNE then error("absent") end; assert(n == "StarterGui"); return { FindFirstChild = function(_, k) return if k == "UI_Quests" then ECRAN else nil end } end }'
+	tr -d '\r' < "$ROOT/src/server/Services/QuestService.luau" | sed -n '/^local function screenDelivered()/,/^end/p' | sed 's/: Instance?//'
+	echo 'local a = screenDelivered(); ECRAN = {}; local b = screenDelivered(); PANNE = true; print(a, b, screenDelivered())'
+} > "$TMP/ecran.luau"
+[ "$("$LUAU" "$(cygpath -w "$TMP/ecran.luau")" 2>&1 | tr -d '\r' | tr '\t' ' ')" = "false true true" ]; ok $? "écran absent : pas de message ; présent : message"
+tr -d '\r' < "$ROOT/src/server/Services/QuestService.luau" | grep -A1 "if screenDelivered() then" | grep -q "MESSAGES.Complete"; ok $? "le message passe par ce contrôle"
 for PART in ${PARTS:-services main cinq off trace cohabite}; do
 	case "$PART" in
 		services)
