@@ -333,7 +333,7 @@ function newWorld(opts)
 		for _, method in methods do api[method] = function() return W.says[method] == true end end
 		fakes[module(controllers, name)] = api
 	end
-	fakes[module(controllers.UI, "Motion")] = { Placed = function(_, p) return p end, Unplaced = function(_, p) return p end }
+	fakes[module(controllers.UI, "Motion")] = { Activated = function(button) return button.Activated end, Placed = function(_, p) return p end, Unplaced = function(_, p) return p end }
 	W.features = {}
 	local changed = signal()
 	W.featureChanged = changed

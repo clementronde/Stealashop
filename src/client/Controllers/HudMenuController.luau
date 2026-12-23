@@ -208,7 +208,10 @@ local function placeRow(row: GuiObject, guiService: GuiService)
 	local anchor = row.AnchorPoint
 	local tv = tvMargin()
 	local left = math.max(inset.Min.X + ROW.Gap, tv.X)
-	local top = math.max((inset.Min.Y + inset.Max.Y) / 2 - size.Y / 2, tv.Y)
+	local top = (inset.Min.Y + inset.Max.Y) / 2 - size.Y / 2
+	if tv.Y > 0 then
+		top = math.max(top, tv.Y) -- hors console, une rangée plus haute que la barre reste centrée (elle peut dépasser en haut)
+	end
 	local position = UDim2.fromOffset(
 		math.round(left + anchor.X * size.X - origin.X),
 		math.round(top + anchor.Y * size.Y - origin.Y)
