@@ -5439,9 +5439,10 @@ local Features = {
 	-- Zones 8 à 12 (Cantin 22/12 ; notes 2026-12-21_plan_zones_7_a_12.md et 2026-12-22_calage_zones_7_a_12.md) : Animalerie,
 	-- Viking, Égypte, Chevalier, Atlantide, prêtes comme Zone7 : 12 objets, chances, Speed du panneau, niveau de tapis, trail,
 	-- récompense d'Index. Lus au chargement par Config/Rarities (prochain serveur) ; une zone ne s'ouvre que si la précédente
-	-- est ouverte. Tous éteints : le jeu d'avant, exactement. À allumer un par un, quand la map et les modèles sont livrés.
+	-- est ouverte. Éteinte : le jeu d'avant, exactement. À allumer une par une, quand la map et les modèles sont livrés. Zone 8 au
+	-- DEV depuis le 23/12 (Cantin : « tu allumes tout en dev » ; objets de Clément posés, L-1026).
 	Zone8 = false,
-	Zone8Dev = false, -- …Dev : jeu DEV (et TEST, LAB) seulement
+	Zone8Dev = true, -- …Dev : jeu DEV (et TEST, LAB) seulement
 	Zone9 = false,
 	Zone9Dev = false,
 	Zone10 = false,

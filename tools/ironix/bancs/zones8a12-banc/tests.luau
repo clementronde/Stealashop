@@ -63,10 +63,12 @@ local function world(flags, gameId, without)
 		if cache[path] ~= nil then return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
 		if path == "shared/Config/Features" then
-			-- L-1019 (Cantin 23/12) : Zone7Dev est allumé dans le fichier ; chaque cas part de tout éteint.
+			-- L-1019 (Cantin 23/12) : Zone7Dev et Zone8Dev sont allumés dans le fichier ; chaque cas part de tout éteint.
 			local k
-			src, k = string.gsub(src, "\n\tZone7Dev = true,", "\n\tZone7Dev = false,")
-			assert(k == 1, "Zone7Dev = true introuvable")
+			for _, lit in { "Zone7Dev", "Zone8Dev" } do
+				src, k = string.gsub(src, `\n\t{lit} = true,`, `\n\t{lit} = false,`)
+				assert(k == 1, `{lit} = true introuvable`)
+			end
 			for _, flag in flags do
 				src, k = string.gsub(src, `\n\t{flag} = false,`, `\n\t{flag} = true,`)
 				assert(k == 1, `{flag} = false introuvable`)
@@ -179,6 +181,8 @@ local function bounds(W, last, tag)
 				top = entry.Id
 			end
 			check(target ~= nil and target <= last, `{tag} zone {zone} : colis {name} dans une zone ouverte ({target})`)
+			-- 23/12 : un débutant ne reçoit jamais un objet des zones du fond (LegendaryAnyZone n'est plus donnée : J7 = Dragon Egg).
+			if zone <= 2 then check(target <= 3, `{tag} zone {zone} : colis {name} en zone 3 au plus ({target})`) end
 			near(total, 100, `{tag} zone {zone} : colis {name} à 100 %`)
 			if name == "NextZone" then check(top ~= "Divine" and top ~= "Secret", `{tag} zone {zone} : colis de la zone suivante sans gros lot ({top})`) end
 		end
@@ -186,6 +190,10 @@ local function bounds(W, last, tag)
 	for _, rule in { W.config("WeeklyLeaderboard").Rewards[1].Rule, W.config("WeeklyLeaderboard").Rewards[2].Rule, W.config("ArmoredVan").Rewards[1].Rule } do
 		for _, entry in ZoneBoxOdds.Chances(rule, last) do check(entry.Id ~= "Divine" and entry.Id ~= "Secret", `{tag} : prix du classement ou du fourgon sans gros lot ({entry.Id})`) end
 	end
+	-- 23/12 : pluie d'objets et camion seulement dans les zones 1 à 6 ; le jour 7 est un objet fixe de zone 5, jamais une zone au hasard.
+	same(math.max(table.unpack(W.config("ItemRain").Zones)), 6, tag .. " : pluie d'objets, zones 1 à 6")
+	same(math.max(table.unpack(W.config("TruckEvent").SpawnZones)), 6, tag .. " : camion, zones 1 à 6")
+	for day, reward in Rewards.Daily do check(reward.Rule ~= "LegendaryAnyZone", `{tag} : jour {day} sans zone au hasard`) end
 	same(#Items.Secrets, 1, tag .. " : un seul Secret de toutes zones")
 	same(#Items.Divines, 0, tag .. " : aucun Divin de toutes zones")
 end

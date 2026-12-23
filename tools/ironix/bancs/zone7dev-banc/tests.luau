@@ -122,8 +122,9 @@ local function engine()
 	return E
 end
 
--- Monde : vrais modules dans ce moteur ; `flags` : interrupteurs passés à true ; `off` : Zone7Dev coupé.
-local function world(flags, gameId, off)
+-- Monde : vrais modules dans ce moteur ; `flags` : interrupteurs passés à true ; `off` : Zone7Dev coupé ; `asIs` : le fichier tel
+-- quel (zones 7 et 8 au DEV, 23/12), sinon Zone8Dev coupé d'abord.
+local function world(flags, gameId, off, asIs)
 	local E = engine()
 	local W, nodes, cache = { E = E }, {}, {}
 	local function node(path)
@@ -157,6 +158,7 @@ local function world(flags, gameId, off)
 		if path == "shared/Config/Features" then
 			local k
 			if off then src, k = string.gsub(src, "\n\tZone7Dev = true,", "\n\tZone7Dev = false,"); assert(k == 1, "Zone7Dev = true introuvable") end
+			if not asIs then src, k = string.gsub(src, "\n\tZone8Dev = true,", "\n\tZone8Dev = false,"); assert(k == 1, "Zone8Dev = true introuvable") end
 			for _, flag in flags do src, k = string.gsub(src, `\n\t{flag} = false,`, `\n\t{flag} = true,`); assert(k == 1, `{flag} = false introuvable`) end
 		end
 		local fn = assert(loadstring(src, "=" .. path))
@@ -213,6 +215,7 @@ local function place(W, folders)
 	part(E, "Bnd_Zone_6_S", b6, 1115, 55.7, -165.9, 259.6, 151, 6, true)
 	part(E, "Bnd_Fin", b6, 1241.83, 55.68, 0, 6, 151, 337.8, true)
 	for _, name in { "STORE_Z6_Sparte", "STORE_Z6_Olympus" } do E.CS:AddTag(E.new("Model", name, z6, nil, { Zone = 6 }), "NPCStore") end
+	E.CS:AddTag(part(E, "FortuneVaultSpawn_Repere", z6, 1115, 0.3, 0, 4, 0.2, 4, false, { Zone = 6 }), "FortuneVaultSpawn")
 	local hold = E.new("Folder", "_ZonesAVenir", E.storage)
 	local previews = E.new("Folder", "_PREVIEW_ZONES", E.workspace)
 	for _, n in folders do
@@ -230,6 +233,7 @@ local function place(W, folders)
 		local gate = E.new("Model", `ZoneGate_{n}`, z, nil, { TagsAPoser = "ZoneGate", Zone = n })
 		part(E, "SignPart", gate, GATE[n], 31.5, 0, 3, 9, 129, false)
 		part(E, "TruckSpawn_Repere", z, MID[n], 0.3, 0, 13, 0.2, 34, false, { TagsAPoser = "TruckSpawn", Zone = n })
+		if n >= 8 then part(E, "FortuneVaultSpawn_Repere", z, MID[n], 0.3, 0, 4, 0.2, 4, false, { TagsAPoser = "FortuneVaultSpawn", Zone = n }) end
 		if n ~= 9 and n ~= 12 then
 			part(E, `NightPatrol_Z{n}_A`, z, MID[n] - 66, 0.2, 0, 3, 0.1, 3, false, { TagsAPoser = "NightPatrol", Zone = n })
 			part(E, `NightPatrol_Z{n}_B`, z, MID[n] + 66, 0.2, 0, 3, 0.1, 3, false, { TagsAPoser = "NightPatrol", Zone = n })
@@ -294,7 +298,7 @@ for _, case in { { "DEV, Zone7Dev coupé", {}, DEV_GAME, true }, { "PROD (le fic
 	same(#W.E.warned, 0, tag .. " : aucun avertissement")
 end
 
--- 2. Zone 7 au DEV, le fichier tel quel ----------------------------------------------------------------------------------
+-- 2. Zone 7 seule ----------------------------------------------------------------------------------
 do
 	local W = world({}, DEV_GAME, false)
 	local map = place(W, ALL)
@@ -333,11 +337,19 @@ do
 	same(#W.E.warned, 0, "zone 7 : aucun avertissement")
 end
 
--- 3. Zones 7 et 8 : MapEnd_Z7 retiré (L-1015) ------------------------------------------------------------------------------
+-- 3. Zones 7 et 8 au DEV, le fichier tel quel : MapEnd_Z7 retiré (L-1015) ------------------------------------------------------------------------------
 do
-	local W = world({ "Zone8Dev" }, DEV_GAME, false)
+	local W = world({}, DEV_GAME, false, true)
 	local map = place(W, ALL)
 	start(W)
+	for tag, want in { NPCStore = 2, ZoneGate = 1, TruckSpawn = 1, NightPatrol = 2, MapEnd = 1 } do same(count(W, tag, 8), want, "zone 8 : tag " .. tag) end
+	local tower = W.E.CS:GetTagged("FortuneVaultSpawn")
+	check(#tower == 1 and tower[1]:GetAttribute("Zone") == 6, `la Fortune Tower garde son seul point, en zone 6 ({#tower})`)
+	local previews = W.E.workspace:FindFirstChild("_PREVIEW_ZONES")
+	check(previews:FindFirstChild("Zone_7") == nil and previews:FindFirstChild("Zone_8") == nil and previews:FindFirstChild("Zone_9") ~= nil, "aperçus des zones 7 et 8 rangés, celui de la 9 gardé")
+	same(W.E.workspace:GetAttribute("MapLastZone"), 8, "dernière zone posée : 8")
+	local hit, x = street(W, 1190, 1790, 0)
+	check(hit and hit:GetFullName() == "Workspace.Map.Zone_8.MapEnd_Z8.NextZoneWall" and x == 1783.5, "la rue finit au mur de la zone 8 (x 1783,6)")
 	check(map:FindFirstChild("Zone_8") ~= nil and map:FindFirstChild("Zone_9") == nil, "7 et 8 dans la map, pas la 9")
 	check(map:FindFirstChild("MapEnd_Z7", true) == nil and W.E.storage:FindFirstChild("MapEnd_Z7", true) ~= nil, "MapEnd_Z7 rangé")
 	for z = -60, 60, 15 do check(street(W, 1190, 1783, z) == nil, `7 et 8 : passage libre à z = {z}`) end
@@ -354,6 +366,7 @@ do
 	for zone = 7, 12 do same(count(W, "NPCStore", zone), 2, `tout allumé : 2 magasins en zone {zone}`) end
 	for _, name in { "MapEnd_Z7", "MapEnd_Z8", "MapEnd_Z10", "MapEnd_Z11" } do check(map:FindFirstChild(name, true) == nil, name .. " rangé") end
 	check(street(W, 1190, 2880, 0) == nil, "tout allumé : la rue est libre jusqu'à la zone 12")
+	same(#W.E.CS:GetTagged("FortuneVaultSpawn"), 1, "tout allumé : un seul point de Fortune Tower")
 	check(#W.E.warned == 1 and string.find(W.E.warned[1], "zone 12, la dernière posée, n'a pas de fin de rue", 1, true) ~= nil, "zone 12 sans MapEnd : signalé")
 	local decors = W.E.CS:GetTagged("DecorLoop")
 	check(#decors == 1 and decors[1].Name == "ENV_Z11_OeufDragon" and decors[1].ModelStreamingMode == "ModelStreamingMode.Atomic", "le dragon seul est marqué, entier au streaming ; pas son aperçu")

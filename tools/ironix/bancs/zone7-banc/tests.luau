@@ -97,6 +97,8 @@ local function world(gameId, edit)
 			local n
 			src, n = string.gsub(src, "\tZone7Dev = true,", "\tZone7Dev = false,")
 			assert(n == 1, "Zone7Dev = true introuvable")
+			src, n = string.gsub(src, "\tZone8Dev = true,", "\tZone8Dev = false,") -- allumé au DEV le 23/12 ; bancs zone7dev, zones8a12
+			assert(n == 1, "Zone8Dev = true introuvable")
 		end
 		if edit then src = edit(path, src) end
 		local fn = assert(loadstring(src, "=" .. path))

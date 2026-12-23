@@ -89,6 +89,9 @@ local function world(on, gameId)
 		if path == "shared/Config/Features" then
 			-- L-1019 (Cantin 23/12) : Zone7Dev est allumé dans le fichier ; la passe éteinte le coupe.
 			assert(string.find(src, "\tZone7Dev = true,", 1, true), "Zone7Dev = true introuvable")
+			local k
+			src, k = string.gsub(src, "\tZone8Dev = true,", "\tZone8Dev = false,") -- allumé au DEV le 23/12 ; ce banc reste sur la zone 7
+			assert(k == 1, "Zone8Dev = true introuvable")
 			if not on then
 				src = string.gsub(src, "\tZone7Dev = true,", "\tZone7Dev = false,")
 			end
