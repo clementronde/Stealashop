@@ -4,32 +4,24 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **À l'arrivée, le chef vérifie** qu'il trouve ici : le point de reprise, l'ordre de travail, les questions à Cantin, les règles. S'il manque quelque chose, il le dit à Cantin et le complète.
 
-## 1. Point de reprise : 23/12 au matin
+## 1. Point de reprise : 23/12 au soir
 
-- **Poussé et dans Studio** : `ad601942` (3 h 30), puis les commits de la fin de nuit (`git log`). Lien Studio contrôlé, scripts identiques au dépôt.
-- **Le DEV en ligne n'a pas encore ce code** : Cantin le publie le 23/12, place **v2870 ou plus** (Clément y a posé la rue de la zone 5, les cartes Unlocked v5 et la carte « caisse rare »).
-- Dans la PROD : la version du 20/12 à 17 h 58 (`47120c77`).
-- **Les trois documents du matin**, à lire avec Cantin : `docs/claude/topos/2026-12-23_topo.md` (tout ce qui a changé, ligne par ligne), `docs/claude/topos/2026-12-23_choix-sans-toi.md` (choix à trancher par numéro, essais dans l'ordre), et la liste « Tests à faire » de la liaison (T-902 à T-918).
+- **Poussé et dans Studio** : `59d6a98a` (16 h 15). Scripts identiques au dépôt. Rien n'a été joué.
+- **DEV à publier par Cantin** avec la place v2895 ou plus (Clément pose en continu : dernier numéro en L-1012 et L-1026).
+- PROD : la version du 20/12 à 17 h 58 (`47120c77`). Pic à 75 joueurs le 23/12 (L-1020) : Clément demande la PROD au plus vite ; il manque T-902, T-904 et T-913 (33 min). Question posée à Cantin, pas encore de réponse.
+- **Règle de Cantin (23/12)** : tout ce qui est codé s'allume au DEV, sauf refus. `xdev-sans-prod.sh` : 43 noms, chacun dans la Réserve.
+- **Ajouté le 23/12, DEV seul** : zones 7 et 8, nuit ouverte (`NightStreetOpen` : ni mur ni téléportation, caisses refaites à la nuit et à l'aube), chance des nouveaux 10 min, magasin vedette, quêtes élargies (bonus 5 min), prime (3 par jour), décompte, WANTED, GET IT BACK (3 produits DEV), actions DISCO et METEOR, colline, mini-jeu du verrou, liseré du vigile, offres d'un coup (sans produits). **Allumés partout** : barre de zone v8, 10 tapis, effets d'armes, cartes Unlocked v5, caisse rare, animations depuis le centre, C43.
+- **Éteints faute de visuel** : équipements, plus gros objets, onglet des mises à jour, pièges des magasins, sifflement, mutations Disco et Lava, vitre des présentoirs (ordre d'allumage dans la Réserve), zones 9 à 12. `TutorialShort` : éteint jusqu'à T-902 joué.
 
 **Dès que Cantin a publié le DEV**
-1. Ligne dans `docs/claude/publications.md` (y ajouter aussi la PROD du 20/12, qui y manque).
-2. Le dire à Clément dans la liaison : L-1005 (il lance `tools/clement/hud_v2_pose_2026-12-22.luau`, réponse prête dans `agents-rapport/hud-appareil-2212.md`) ; L-1008 et L-998 (ordre de pose des armes : `agents-rapport/armes9-2212.md`) ; L-1010 (animations des passants) ; L-1007 (`agents-rapport/convoite-2212.md`).
-3. Boutique Robux v38 et caisse à 5 objets : même publication, la suivante ; prévenir Clément **la veille** (L-1008), puis `ExclusiveCrateFive` true / true.
+1. Ligne dans `docs/claude/publications.md` (y ajouter la PROD du 20/12, qui y manque).
+2. Le dire à Clément : L-1005 (il lance `tools/clement/hud_v2_pose_2026-12-22.luau`), L-1008 et L-998 (armes : `agents-rapport/armes9-2212.md`), L-1010, L-1018 (animaux à regarder), L-1026.
+3. Essais d'achat : `Feature_DevPublishedPurchases` = true au Creator Hub du DEV, serveur neuf, puis false.
+4. Boutique v38 et caisse à 5 objets : quand Clément écrit que son panneau est posé (L-1008), `ExclusiveCrateFiveDev`.
 
-**Codé, gardé hors du jeu jusqu'au choix de Cantin** (branches `worktree-agent-<id>`, à fusionner puis tester ; relecture profonde d'abord si argent)
-| Quoi | Branche | À trancher |
-| --- | --- | --- |
-| Magasin vedette à l'aube | `ac4d21f80b2e7d85c` | l'idée ; zone 3 à +72 % sur la valeur des rayons |
-| Quêtes élargies | `a536ba7220a3c08a1` (2d8039be, relue et corrigée) | l'idée ; bonus de 10 ou 5 min ; C44 |
-| Prime sur le voleur en série | `a48411475eec705de` (34b7f6a8, relue et corrigée) | l'idée ; zone safe ; 10 ou 3 primes par jour |
-| Décompte du Nouvel An | `aa96df86664b6e40f` | avant le 31/12 |
-| Lock 30 min, porte et vitrine d'un coup, Quick Grab | `a9890a93b7bb7f174` (d03fd1ca, relue et corrigée) | prix, nombre de prises, limites A19 à A22 codées |
-| Gamepass acheté pendant une panne de Roblox | `a4da4f74b2e8e6c47` (f5743ee4, relue) | C43 |
-| L-1009 caméra du crochetage, L-1013 carte « caisse rare », L-1014 cartes Unlocked v5 | `a37423dd4e870e583` | demandes de Clément de la nuit |
+**Attend Cantin** : date de la PROD ; créer les produits du bouclier (19, 59, 119 R$) et des offres d'un coup ; liste des choix `docs/claude/topos/2026-12-23_choix-sans-toi.md`. **Attend Clément** : règle des niveaux de tapis et deux réponses sur les effets d'armes (L-1016), écran des quêtes (L-923), règles de la nuit (L-1024), L-1000.
 
-**Recette de fusion de chaque branche** (conflits, bancs à inscrire, contrôles) : `agents-rapport/repetition-2312.md`. L'agent `afcb7ef1a8626248d` contient les six à la fois : ne pas fusionner.
-
-Journal détaillé (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agents-rapport/`. **`CLAUDE.md` neuf** : l'oui de Cantin est donné, celui de Clément est demandé (L-1000) ; texte prêt : `docs/claude/organisation/2026-12-22_CLAUDE-propose.md`.
+Journal détaillé (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agents-rapport/`. Texte du `CLAUDE.md` neuf : `docs/claude/organisation/2026-12-22_CLAUDE-propose.md`.
 
 ## 2. Décisions de Cantin du 22/12 (dernier mot)
 
@@ -104,10 +96,4 @@ Procédure : skill `interrupteurs-publication`, puis `docs/claude/notes/2026-12-
 
 ## 8. Bancs rouges anciens
 
-Les 46 bancs de l'ancienne liste relus un par un le 22/12 (`agents-rapport/bancs-rouges-2212.md`) : aucun vrai défaut du jeu, attentes mises à jour. **S'ils rougissent, c'est à examiner.** Reste rouge, exprès :
-
-- **a312** : 2 échecs, `UI_GiftPicker` et `UI_LockTrap`, écrans ajoutés depuis la photo du contrat de novembre. Un troisième est à examiner.
-
-Les 81 autres rouges trouvés sur `main` (18 au 22/12) jugés à leur tour dans la nuit du 23/12 : aucun vrai défaut du jeu, tous corrigés (`agents-rapport/rouges-a-2312.md`, `-b`, `-c`). `a247` et `a285` comptent les produits Robux reliés au nombre exact : ils rougiront au prochain produit créé, c'est voulu.
-
-Nouveau rouge après une décision : l'attente se corrige dans le même lot que la règle, avec la date de la décision. Un interrupteur neuf à `X = true` rougit les bancs d'avant : couper X **et** XDev dans leur copie (`tools/ironix/bancs/notes/bancs-rouges-2212/enveloppe.sh`). Bancs hors dépôt : leurs attentes à jour sont dans ce même dossier.
+Aucun attendu : toute la suite a été jugée banc par banc le 23/12 (`agents-rapport/rouges-*-2312.md`, `bancs-dev-2312.md`). **Un rouge s'examine.** `correctifsargentmut` demande `F104_DELAI=1500`. Une nouvelle zone ouverte au DEV fait rougir `zone7dev`, `zones8a12`, `armes812`, `zone7prep`, `zone7`, `unlockv5` : comptes à relever.
