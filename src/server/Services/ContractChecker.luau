@@ -571,6 +571,37 @@ local function checkNightRoutes()
 	end
 end
 
+-- L-1017 : attribut facultatif GuardModel d'un magasin PNJ (GuardService._StoreTemplate) : un modèle d'Assets/Guards avec
+-- Humanoid et HumanoidRootPart. Sinon une seule ligne orange, tous magasins compris : ils gardent le vigile de leur zone.
+local function checkGuardModels()
+	local spec = (Attributes :: any).GuardModel
+	if type(spec) ~= "table" then
+		return -- ancien Contract (bancs)
+	end
+	local function usable(name: any): boolean
+		for _, root in assetRoots do
+			local folder = root:FindFirstChild("Guards")
+			local model = if folder and type(name) == "string" then folder:FindFirstChild(name) else nil
+			if model and model:IsA("Model") and model:FindFirstChildOfClass("Humanoid") then
+				local part = model:FindFirstChild("HumanoidRootPart")
+				return part ~= nil and part:IsA("BasePart") -- le premier trouvé, comme GuardService
+			end
+		end
+		return false
+	end
+	local wrong: { string } = {}
+	for _, store in CollectionService:GetTagged("NPCStore") do
+		local name = store:GetAttribute(spec.Name)
+		if name ~= nil and inMap(store) and not usable(name) then
+			table.insert(wrong, `{store.Name} = « {tostring(name)} »`)
+		end
+	end
+	if #wrong > 0 then
+		table.sort(wrong)
+		warning("Magasins PNJ", `Attribut {spec.Name} sans modèle utilisable dans Assets/Guards (Humanoid et HumanoidRootPart) : vigile de la zone gardé : {table.concat(wrong, ", ")}`)
+	end
+end
+
 local function checkTags()
 	local zone = Attributes.Zone
 	local known: { [string]: string } = {}
@@ -2035,6 +2066,7 @@ local function run()
 	checkPlotIndex()
 	checkShopGlass() -- a315 (L-291)
 	checkNightRoutes() -- Cantin 09/12 (Features.NightRoutes)
+	checkGuardModels() -- L-1017
 	breathe()
 	checkModels(scanned)
 	checkFloor2(scanned) -- a280

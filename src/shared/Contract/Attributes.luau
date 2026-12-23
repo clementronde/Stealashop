@@ -68,6 +68,8 @@ local Attributes = {
 	-- au-dessus du sol sous le point ; BB_StoreInfo n'est plus affiché pour ce magasin. Facultatif : absent = debout.
 	Flat = { Name = "Flat" },
 	GlassSide = { Name = "GlassSide", Values = { "Front", "Left", "Right", "Back" } },
+	-- Vigile propre à un magasin PNJ (L-1017) : texte, un modèle d'Assets/Guards. Facultatif : sans lui, Guard_Z<zone>, puis Guard.
+	GuardModel = { Name = "GuardModel" },
 	-- Rondes nommées des vigiles de nuit (Cantin 09/12, Features.NightRoutes ; server/Services/Guard/NightRoutes), sur un
 	-- point taggé NightPatrol (avec Zone, comme avant). Tous facultatifs : sans eux, la ronde d'avant. Le ContractChecker
 	-- signale en orange une valeur fausse, jamais un absent.
