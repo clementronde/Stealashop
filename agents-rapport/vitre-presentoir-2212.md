@@ -31,7 +31,7 @@ Aucune valeur existante n'est changée.
 - **Réapparition** : quand la boutique se referme (porte refaite), ou si la porte est recassée. Pendant un vol, une vitre cassée le reste, même
   si l'objet revient.
 - **Pendant un vol**, les places sont figées : objet retiré, la vitre se range ; objet échangé, la même vitre avec ses coups
-  restants ; objet posé ailleurs, pas protégé.
+  restants ; objet posé ailleurs, pas protégé. Amélioration achetée pendant un vol, la première comprise : elle compte au vol suivant.
 - **Prix** : voir le calcul ci-dessous. Pas passés au simulateur.
 - Bulle : objet × 1,12 + 0,4 stud de chaque côté, + 1,8 de haut (flottement et saut), 3 studs au moins.
 
@@ -93,6 +93,22 @@ Relu avec ce qui a changé depuis :
 - **objet convoité** : `Coveted.Mark` ne change que l'objet, la vitre l'entoure pareil ; `deposit` n'est pas concerné ;
 - **coupée** : la vitre n'écrit jamais dans un profil, et le service ne branche rien.
 
+## Pour l'allumer (au DEV d'abord, puis en PROD, même ordre)
+
+1. Publier le lot éteint.
+2. Attendre la fermeture de tous les anciens serveurs.
+3. Allumer par la clé Configs `Feature_DisplayGlass` ; elle est prise au prochain serveur.
+
+Un serveur d'avant ce lot efface le niveau acheté au chargement du profil (passe `ancien` du banc). Ordre inscrit dans la Réserve.
+
+## Corrections de la relecture (23/12)
+
+- La vitre n'arrête la prise que si elle a une cible à frapper : un objet sans pièce reste volable, son invite aussi.
+- Une première vitre achetée pendant un vol n'apparaît qu'au vol suivant.
+- PV de la cible à 1e300 (avec 1e15, un coup énorme la rendait incassable).
+- Le volume invisible du halo de rareté ne grossit plus la vitre.
+- `PvPController` coupe le suivi de `UnderGlass` quand l'objet disparaît (relu, pas mesuré par un banc).
+
 ## Ce qui manque chez Clément : `WIN_Plot_DisplayGlass`
 
 Sans lui, le code pose une bulle bleutée simple. Un seul modèle, dans `ReplicatedStorage/Assets` (n'importe quel sous-dossier).
@@ -122,20 +138,22 @@ Sans lui, le code pose une bulle bleutée simple. Un seul modèle, dans `Replica
 
 ## Preuves
 
-Lancées par `bancs.sh`, 2 à la fois, sur `e03b771b` ; `lotl1612`, `vitrepresentoir`, `pvp2112` et `vitreferme` relancés sur `0d9572c9`,
-qui ne retire qu'une ligne de `FallbackSignal`.
+Lancées par `bancs.sh`, 2 à la fois, sur `77bd15ff` ; `vitrepresentoir` relancé sur `b2f7fb39` (un de ses mutants visait une ligne corrigée,
+`src` identique).
 
-- `vitrepresentoir` : **129 vérifications, 0 échec**, sur les vrais services de vol et contrôleurs (`ToolService`, temps de jeu et tuto sont des
+- `vitrepresentoir` : **166 vérifications, 0 échec**, sur les vrais services de vol et contrôleurs (`ToolService`, temps de jeu et tuto sont des
   bouchons) :
   - `on` (58) : coup, casse, prise refusée avant et permise après, puissance 1 ou 200 000, porteur, propriétaire, joueur dehors, bouclier, débutant et
     tuto d'abord, objet retiré, échangé ou rendu, réapparition, départ du joueur ;
-  - `modele` (27) : modèle à la forme de la fiche ; `dedans` (17) : porte refaite avec le voleur dedans, recassée, puis verrouillée ;
+  - `modele` (27) : modèle à la forme de la fiche, objet avec son halo ; `dedans` (17) : porte refaite avec le voleur dedans, recassée, verrouillée ;
+  - `revue` (24) : achat pendant un vol, niveau 3, deux voleurs sur la même vitre, coup à plus de 10 studs, dégâts de 1e15, objet sans pièce,
+    niveau effacé puis racheté ; `prix` (6) : les cinq prix du `Config` livré, en littéraux ; `ancien` (3) : ancien serveur ;
   - `off` (9) : le vol d'avant, rien en vente, achat gardé ; `sanslignes` (9) : service inerte ;
-  - 9 mutants sur 9 attrapés, dont la vitre qui parlerait avant le bouclier et la porte recassée sans vitres neuves.
-- Voisins verts, interrupteur coupé : `pvp2112` 176, `vitreferme` 62, `bouclierbase` 284, `bouclierachat` 148, `convoite` 258, `correctifsvol` 134,
-  `defenses` 76, `verroupiege` 153, `trouexpulsion` 54, `a436` (contrat) 30, `l801` 87, et `lockfor`, `doorbreaker`, `l801b`, `lotl1612`, `refusedhit`,
-  `revenge2212`, `topitems2212`, `ancienprofil`, `vitrecoups`, `l605`.
-- **Deux rouges, les mêmes sur la base `49911627`** : `a85` (texte de Lock) et `arbrev2` (prix d'Offline Time). Pas de moi, pas touchés.
+  - 13 mutants sur 13 attrapés.
+- 14 voisins verts, interrupteur coupé : `pvp2112` 176, `vitreferme` 62, `bouclierbase` 284, `convoite` 258, `correctifsvol` 134, `verroupiege` 153,
+  `trouexpulsion` 54, `l801` 87, `a436` 30, et `refusedhit`, `revenge2212`, `topitems2212`, `lotl1612`, `vitrecoups`.
+- Lancés avant la relecture seulement (`e03b771b`), verts : `bouclierachat`, `defenses`, `lockfor`, `doorbreaker`, `l801b`, `ancienprofil`, `l605`. Deux rouges ce
+  jour-là, les mêmes sur la base d'alors : `a85` et `arbrev2`.
 - Types : 28 / 1 avant, 28 / 1 après, aucune différence.
 - Pas vérifié : la visée réelle du client (`HitController`, `TruckController` : types seulement), le ContractChecker dans Studio, le coût sur téléphone.
 
