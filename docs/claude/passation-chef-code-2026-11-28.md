@@ -4,22 +4,21 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **À l'arrivée, le chef vérifie** qu'il trouve ici : le point de reprise, l'ordre de travail, les questions à Cantin, les règles. S'il manque quelque chose, il le dit à Cantin et le complète.
 
-## 1. Point de reprise : 23/12 au soir
+## 1. Point de reprise : 23/12, 20 h
 
-- **Poussé et dans Studio** : `59d6a98a` (16 h 15). Scripts identiques au dépôt. Rien n'a été joué.
-- **DEV à publier par Cantin** avec la place v2895 ou plus (Clément pose en continu : dernier numéro en L-1012 et L-1026).
-- PROD : la version du 20/12 à 17 h 58 (`47120c77`). Pic à 75 joueurs le 23/12 (L-1020) : Clément demande la PROD au plus vite ; il manque T-902, T-904 et T-913 (33 min). Question posée à Cantin, pas encore de réponse.
-- **Règle de Cantin (23/12)** : tout ce qui est codé s'allume au DEV, sauf refus. `xdev-sans-prod.sh` : 43 noms, chacun dans la Réserve.
-- **Ajouté le 23/12, DEV seul** : zones 7 et 8, nuit ouverte (`NightStreetOpen` : ni mur ni téléportation, caisses refaites à la nuit et à l'aube), chance des nouveaux 10 min, magasin vedette, quêtes élargies (bonus 5 min), prime (3 par jour), décompte, WANTED, GET IT BACK (3 produits DEV), actions DISCO et METEOR, colline, mini-jeu du verrou, liseré du vigile, offres d'un coup (sans produits). **Allumés partout** : barre de zone v8, 10 tapis, effets d'armes, cartes Unlocked v5, caisse rare, animations depuis le centre, C43.
-- **Éteints faute de visuel** : équipements, plus gros objets, onglet des mises à jour, pièges des magasins, sifflement, mutations Disco et Lava, vitre des présentoirs (ordre d'allumage dans la Réserve), zones 9 à 12. `TutorialShort` : éteint jusqu'à T-902 joué.
+- **Poussé** : `43be471f`. **Studio** : encore `48684ad2` (Cantin en Play depuis 18 h 50) ; à mettre à jour sur son « mets à jour », hors Play : `git -C C:/StealAShop merge --ff-only <commit>`, puis comparer `agents/reserve-2112/groupes-disque.py` et le même relevé en Luau.
+- Série complète sur `43be471f` lancée à 19 h 50 (`bancs-2212`) : la lire, juger les rouges. Celle de l'après-midi (59d6a98a) : 848/852, les 4 autres étaient des bancs périmés, corrigés.
+- PROD : version du 20/12 (`47120c77`). **Cantin a dit oui à la préparation** : contenu, ordre et retour arrière dans `docs/claude/publications/2026-12-23_prochaine-prod.md`. Il faut T-902, T-904, T-913 joués, puis son « oui, publie ». Zone 7 en PROD le 26/12 à 16 h si son essai passe.
+- **Où Cantin joue** : dans Roblox Studio, place DEV (guide : `docs/claude/essais/2026-12-22_essais-cantin.md`). Plus jamais lui demander de publier le DEV ni d'ouvrir une clé Configs. Studio n'a pas accès aux sauvegardes : chaque Play repart d'un joueur neuf ; quitter/revenir et RESET (T-905, T-906) n'y sont pas testables.
+- **Règle de Cantin (23/12)** : tout ce qui est codé s'allume au DEV, sauf refus ; argent, achats, sauvegardes, première minute : DEV seul jusqu'à son essai.
 
-**Dès que Cantin a publié le DEV**
-1. Ligne dans `docs/claude/publications.md` (y ajouter la PROD du 20/12, qui y manque).
-2. Le dire à Clément : L-1005 (il lance `tools/clement/hud_v2_pose_2026-12-22.luau`), L-1008 et L-998 (armes : `agents-rapport/armes9-2212.md`), L-1010, L-1018 (animaux à regarder), L-1026.
-3. Essais d'achat : `Feature_DevPublishedPurchases` = true au Creator Hub du DEV, serveur neuf, puis false.
-4. Boutique v38 et caisse à 5 objets : quand Clément écrit que son panneau est posé (L-1008), `ExclusiveCrateFiveDev`.
+**Ajouté le 23/12 après 17 h, DEV seul, rien de joué** : zones 9, 10, 11 (seuls les objets posés sortent ; 12 fermée), tapis 1 à 31, effets d'armes, gestes du bouton E, manette et marges télé, cadeaux Robux (`RobuxGiftDev`, écran posé, `RobuxGiftTiers` éteint), scène du camion (`TruckCutscene`, `TruckGuide`), événements en haut (`EventTop`), phrases du tuto (`TutoWhy`), cartes du bouclier branchées (cachées sans produits). DEV et PROD : événements jamais au-delà de la zone d'un joueur présent, fourgon jusqu'à la zone 6, caisses du camion et du fourgon plafonnées à la zone 6, icône des amis, prix centrés.
 
-**Attend Cantin** : date de la PROD ; créer les produits du bouclier (19, 59, 119 R$) et des offres d'un coup ; liste des choix `docs/claude/topos/2026-12-23_choix-sans-toi.md`. **Attend Clément** : règle des niveaux de tapis et deux réponses sur les effets d'armes (L-1016), écran des quêtes (L-923), règles de la nuit (L-1024), L-1000.
+**Essais à lui proposer, dans l'ordre** : début du jeu (25 min) ; zone 7 à 11 (5 min) ; événements en haut (5 min) ; camion (4 min) ; cadeaux à deux ; zone 6 (3 min) ; manette (8 min). Fiches : `agents-rapport/` (zones9a12, eventtop, camion, manette).
+
+**En cours** : boutique v38, un modèle par offre (lot shopshield, suite).
+**Attend Cantin** : cadeau Robux à un joueur encore dans le tuto (conseil : attendre la fin du tuto), avant la PROD ; créer les produits du bouclier et des offres d'un coup, une fois la v38 prête ; paliers en cadeau ; notifications `GiftUnlocked` et `DailyReady` ; `docs/claude/topos/2026-12-23_choix-sans-toi.md`.
+**Attend Clément** : L-1032 (visuels Speed et armes dans le tuto), L-1029 (`UI_TruckGuide` et 6 réponses), L-1030 (3 réponses, 3 looks), L-1016 (8 tapis, 18 icônes), L-1028 (objets manquants, vigiles), L-1031 (4 murs, socle), L-1005 (pose du HUD, peut partir), L-1025 (`Content` : à poser une fois Studio à jour, le lui dire), L-1008 (modèles de cartes, panneau à 5 cases), L-923, L-1024, L-1000.
 
 Journal détaillé (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agents-rapport/`. Texte du `CLAUDE.md` neuf : `docs/claude/organisation/2026-12-22_CLAUDE-propose.md`.
 
@@ -42,7 +41,7 @@ Tout est dans `docs/claude/topos/2026-12-23_choix-sans-toi.md` (A : à trancher 
 
 ## 4. Attendu de Clément
 
-L-980 marges télé · L-981 icônes et dôme du bouclier (`BaseShieldUntil`, `BaseShieldTier`) · L-982 home run · L-983 visuels (panneau de boutique, défenseur, auras de série, mutations, équipements, `UI_LockTrap`) · L-985 panneau à 5 cases · L-987, L-988, L-998, L-1008 animations, **une fois le DEV publié** · L-990, L-993, L-1009, L-1011 zones 7 à 12 (rangées dans `ServerStorage/_ZonesAVenir`, sans tag) · L-995 titre « 5 MIN » à changer en « 1 MIN », **avant la PROD** · L-1000 CLAUDE.md · L-1005 pose du HUD · L-1007 `StolenLabel` et `FX_Coveted_1` à `_3` · `SpeedButton` de la carte d'aide (sans lui, l'offre ×2 Speed ouvre toute la boutique Robux) · `WIN_Plot_DisplayGlass`, `UI_TopItems`, `UI_UpdateLog`, `UI_Revenge`, `UI_StealWin`.
+L-980 marges télé · L-981 icônes et dôme du bouclier (`BaseShieldUntil`, `BaseShieldTier`) · L-982 home run · L-983 visuels (panneau de boutique, défenseur, auras de série, mutations, équipements, `UI_LockTrap`) · L-985 panneau à 5 cases · L-987, L-988, L-998, L-1008 animations · L-990, L-993, L-1009, L-1011 zones 7 à 12 (rangées dans `ServerStorage/_ZonesAVenir`, sans tag) · L-995 titre « 5 MIN » à changer en « 1 MIN », **avant la PROD** · L-1000 CLAUDE.md · L-1005 pose du HUD · L-1007 `StolenLabel` et `FX_Coveted_1` à `_3` · `SpeedButton` de la carte d'aide (sans lui, l'offre ×2 Speed ouvre toute la boutique Robux) · `WIN_Plot_DisplayGlass`, `UI_TopItems`, `UI_UpdateLog`, `UI_Revenge`, `UI_StealWin`.
 
 ## 5. À la publication
 
