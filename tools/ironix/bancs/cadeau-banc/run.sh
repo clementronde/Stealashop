@@ -20,7 +20,8 @@
 #   test  achats coupés (jeu TEST) : comme id0.
 # Attentes en littéraux. CADEAU_MUTANT=<nom> : pose un défaut dans la copie (mutants.sh : chaque mutant doit rougir).
 # Partie boutique (vrais RobuxShopController et GiftController sur le faux Roblox d'a39, écran v26 de catalogue950) : boutons
-# cadeau montrés seulement sur une offre offrable, écran de choix UI_GiftPicker (version grise), demande GiftPrompt ; passes on,
+# cadeau montrés seulement sur une offre offrable, écran de choix UI_GiftPicker de Clément, demande GiftPrompt ; sansecran et
+# incomplet (Cantin 23/12 : écran pas livré ou sans PlayerName) : aucun bouton, aucun écran du code ; passes on,
 # sanspass (bouton caché sur un gamepass), off (réglage du dépôt, Réserve : aucun bouton cadeau visible, ceux de la maquette
 # compris), id0.
 #   bash run.sh [racine du dépôt]      PARTS="serveur boutique" ; PASSES="on off …" ; VERBOSE=1 : sortie complète
@@ -133,6 +134,8 @@ prepare() { # prepare <copie> <passe>
 		interdit) subst "$M" 1 '^\tLock10 = 0,' $'\tLock10 = 0, ServerCash2 = 9799,' || return 1 ;;
 		coupe) subst "$G" 1 'if not Monetization\.GiftsOn\(\) or not MonetizationService\.IsEnabled\(\) or Monetization\.PurchasesDisabled then' 'if not MonetizationService.IsEnabled() or Monetization.PurchasesDisabled then' || return 1 ;;
 		intention) subst "$G" 1 'intents\[offer\.GiftKey\] = nil\r?\n\t\t\tprune\(sent' "prune(sent" || return 1 ;;
+		hebdo) subst "$G" 1 'MonetizationService\.WeeklyRobux\(buyer, offer\)' 'local _ = offer' || return 1 ;;
+		sansecran) subst "$COPY/client/Controllers/GiftController.luau" 1 'return resolveView\(\) ~= nil' 'return true' || return 1 ;;
 		*) echo "  mutant inconnu : $CADEAU_MUTANT"; return 1 ;;
 	esac
 	return 0
@@ -142,10 +145,10 @@ FILES="shared server/Services/QuestService.luau server/Services/WheelService.lua
 CFILES="shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau client/Controllers/GiftController.luau"
 for PART in ${PARTS:-serveur boutique}; do
 	LIST="on paliers sanspass off id0 test"
-	[ "$PART" = "boutique" ] && LIST="on sanspass off id0"
+	[ "$PART" = "boutique" ] && LIST="on sanspass off id0 sansecran incomplet"
 	for PASS in ${PASSES:-$LIST}; do
 		if [ "$PART" = "boutique" ]; then
-			case "$PASS" in on | sanspass | off | id0) ;; *) continue ;; esac
+			case "$PASS" in on | sanspass | off | id0 | sansecran | incomplet) ;; *) continue ;; esac
 			COPY="$TMP/src-b-$PASS"
 			if ! prepare "$COPY" "$PASS"; then failed=$((failed + 1)); continue; fi
 			for name in RobuxTierCards UiMatchMockups RobuxShopFixes1612 RobuxShopV26Fixes1612; do

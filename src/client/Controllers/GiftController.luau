@@ -3,9 +3,10 @@
 -- boutique Robux. Ouvert par le bouton GiftButton d'une carte (RobuxShopController) ; le serveur décide de tout
 -- (GiftService : remote GiftPrompt, puis la fenêtre d'achat du produit cadeau, puis le reçu).
 --
--- Écran UI_GiftPicker (Contract/UI) : celui de Clément s'il est livré avec ses éléments, sinon une version grise du code aux
--- mêmes noms (attribut CodeFallback) : Root, Root.Title, Root.CloseButton, Root.List, Root.List.Template (Avatar,
--- PlayerName, Owned). Le code montre et cache l'écran (Enabled), écrit Title (« Gift ×2 Cash to… »), clone List.Template en
+-- Écran UI_GiftPicker de Clément (Contract/UI), jamais une version du code (Cantin 18/12, 23/12) : absent ou incomplet, aucun
+-- bouton cadeau n'est montré (Ready) : Root, Root.Title, Root.CloseButton, Root.Empty, Root.List, Root.List.Template (Avatar,
+-- PlayerName, Owned). Le code montre et cache l'écran (Enabled), écrit Title (« Gift ×2 Cash to… »), montre Root.Empty quand
+-- personne d'autre n'est sur le serveur (sans Empty : la phrase va dans Title, L-972), clone List.Template en
 -- une ligne par autre joueur du serveur (Player_<UserId>) et y écrit PlayerName (nom affiché), Avatar (portrait Roblox) et
 -- Owned (« Already owned », montré seulement pour un joueur qui a déjà ce gamepass ou un palier plus haut : sa ligne ne se
 -- clique pas). Jamais soi-même. Un clic sur une ligne envoie GiftPrompt(clé de l'offre, UserId) et ferme l'écran ; le
@@ -16,7 +17,8 @@
 -- API :
 --   GiftController.ScreenName               "UI_GiftPicker"
 --   GiftController.Offer(key) -> GiftOffer?  l'offre peut être offerte maintenant (Monetization.GiftOfferFor), sinon nil
---   GiftController.Open(key, displayOrder?)  ouvre le choix pour cette offre (rien si elle n'est pas offrable)
+--   GiftController.Ready() -> boolean        l'écran de Clément est là, avec ses éléments obligatoires
+--   GiftController.Open(key)                 ouvre le choix pour cette offre (rien si elle n'est pas offrable)
 --   GiftController.Close()
 --   GiftController.IsOpen() -> boolean
 
@@ -29,12 +31,8 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: an
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
 local SCREEN_NAME = "UI_GiftPicker"
-local FALLBACK_NAME = "UI_GiftPickerFallback" -- écran de Clément présent mais incomplet
-local CODE_FALLBACK_ATTRIBUTE = "CodeFallback"
 local ROW_PREFIX = "Player_"
 local PASS_ATTRIBUTE_PREFIX = "Pass" -- attribut du Player posé par MonetizationService
-local FALLBACK_DISPLAY_ORDER = 40 -- V0 : version grise sans ordre donné
-local MIN_BUTTON_SIZE = Vector2.new(0, 44) -- au moins 44 px de haut sur téléphone
 
 local localPlayer = Players.LocalPlayer
 
@@ -78,102 +76,6 @@ local function turnOff(screen: ScreenGui)
 	end
 end
 
--- Version grise -----------------------------------------------------------------------------------------------------
-
-local function newText(class: "TextLabel" | "TextButton", name: string, parent: Instance, text: string): any
-	local label = Instance.new(class) :: any
-	label.Name = name
-	label.BackgroundTransparency = if class == "TextButton" then 0 else 1
-	label.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
-	label.TextColor3 = Color3.fromRGB(255, 255, 255)
-	label.TextScaled = true
-	label.Font = Enum.Font.GothamBold
-	label.Text = text
-	label.Parent = parent
-	return label
-end
-
-local function buildFallback(name: string, displayOrder: number): ScreenGui
-	local texts = Monetization.Gifts.Picker
-	local screen = Instance.new("ScreenGui")
-	screen.Name = name
-	screen.ResetOnSpawn = false
-	screen.DisplayOrder = displayOrder
-	screen.Enabled = false
-	screen:SetAttribute(CODE_FALLBACK_ATTRIBUTE, true)
-
-	local root = Instance.new("Frame")
-	root.Name = "Root"
-	root.AnchorPoint = Vector2.new(0.5, 0.5)
-	root.Position = UDim2.fromScale(0.5, 0.55)
-	root.Size = UDim2.fromScale(0.5, 0.7)
-	root.BackgroundColor3 = Color3.fromRGB(45, 45, 45)
-	root.BackgroundTransparency = 0.05
-	root.Parent = screen
-	local ratio = Instance.new("UIAspectRatioConstraint")
-	ratio.AspectRatio = 1
-	ratio.Parent = root
-
-	local title = newText("TextLabel", "Title", root, "")
-	title.Position = UDim2.fromScale(0.05, 0.03)
-	title.Size = UDim2.fromScale(0.66, 0.1)
-	title.TextXAlignment = Enum.TextXAlignment.Left
-	local close = newText("TextButton", "CloseButton", root, texts.Close)
-	close.Position = UDim2.fromScale(0.74, 0.03)
-	close.Size = UDim2.fromScale(0.21, 0.1)
-	local closeSize = Instance.new("UISizeConstraint")
-	closeSize.MinSize = MIN_BUTTON_SIZE
-	closeSize.Parent = close
-
-	local list = Instance.new("ScrollingFrame")
-	list.Name = "List"
-	list.Position = UDim2.fromScale(0.05, 0.17)
-	list.Size = UDim2.fromScale(0.9, 0.79)
-	list.BackgroundTransparency = 1
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.ScrollBarThickness = 6
-	list.Parent = root
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0.02, 0)
-	layout.Parent = list
-
-	-- Une ligne = un bouton entier (au moins 44 px de haut, sans UIAspectRatioConstraint qui annulerait ce minimum).
-	local template = Instance.new("TextButton")
-	template.Name = "Template"
-	template.Visible = false
-	template.Text = ""
-	template.AutoButtonColor = true
-	template.Size = UDim2.fromScale(1, 0.18)
-	template.BackgroundColor3 = Color3.fromRGB(65, 65, 65)
-	template.Parent = list
-	local rowSize = Instance.new("UISizeConstraint")
-	rowSize.MinSize = MIN_BUTTON_SIZE
-	rowSize.Parent = template
-	local avatar = Instance.new("ImageLabel")
-	avatar.Name = "Avatar"
-	avatar.Position = UDim2.fromScale(0.02, 0.1)
-	avatar.Size = UDim2.fromScale(0.16, 0.8)
-	avatar.BackgroundColor3 = Color3.fromRGB(90, 90, 90)
-	avatar.ScaleType = Enum.ScaleType.Fit
-	avatar.Parent = template
-	local avatarRatio = Instance.new("UIAspectRatioConstraint")
-	avatarRatio.AspectRatio = 1
-	avatarRatio.Parent = avatar
-	local playerName = newText("TextLabel", "PlayerName", template, "")
-	playerName.Position = UDim2.fromScale(0.2, 0.2)
-	playerName.Size = UDim2.fromScale(0.45, 0.6)
-	playerName.TextXAlignment = Enum.TextXAlignment.Left
-	local owned = newText("TextLabel", "Owned", template, texts.Owned)
-	owned.Position = UDim2.fromScale(0.66, 0.25)
-	owned.Size = UDim2.fromScale(0.32, 0.5)
-	owned.TextXAlignment = Enum.TextXAlignment.Right
-	owned.TextColor3 = Color3.fromRGB(200, 200, 200)
-	owned.Visible = false
-	return screen
-end
-
 -- Écran ------------------------------------------------------------------------------------------------------------
 
 local incompleteWarned = false
@@ -201,25 +103,13 @@ local function viewOf(screen: Instance): View?
 	}
 end
 
-local function resolveView(displayOrder: number): View?
+local function resolveView(): View?
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
-	if playerGui == nil then
-		return nil
-	end
-	local found = playerGui:FindFirstChild(SCREEN_NAME)
+	local found = if playerGui then playerGui:FindFirstChild(SCREEN_NAME) else nil
 	local resolved = if found then viewOf(found) else nil
-	if resolved == nil then
-		if found and not incompleteWarned then
-			incompleteWarned = true
-			warn("[Gift] UI_GiftPicker incomplet (Root.List.Template.PlayerName) : version grise du code")
-		end
-		local name = if found then FALLBACK_NAME else SCREEN_NAME
-		local fallback = playerGui:FindFirstChild(name)
-		if fallback == nil then
-			fallback = buildFallback(name, displayOrder)
-			fallback.Parent = playerGui
-		end
-		resolved = viewOf(fallback :: Instance)
+	if found and resolved == nil and not incompleteWarned then
+		incompleteWarned = true
+		warn("[Gift] UI_GiftPicker incomplet (Root.List.Template.PlayerName) : boutons cadeau cachés")
 	end
 	return resolved
 end
@@ -305,7 +195,12 @@ local function buildRows(current: View, offer: any, leaving: Player?)
 		end
 		return a.UserId < b.UserId
 	end)
-	setText(Find.path(current.screen, "Root.Title"), if #others == 0 then texts.Empty else string.format(texts.Title, offer.DisplayName))
+	local empty = Find.path(current.screen, "Root.Empty")
+	local emptyShown = empty ~= nil and empty:IsA("GuiObject")
+	if emptyShown then
+		(empty :: GuiObject).Visible = #others == 0
+	end
+	setText(Find.path(current.screen, "Root.Title"), if #others == 0 and not emptyShown then texts.Empty else string.format(texts.Title, offer.DisplayName))
 	for index, player in others do
 		local frame = current.template:Clone()
 		frame.Name = ROW_PREFIX .. tostring(player.UserId)
@@ -363,7 +258,11 @@ function GiftController.Offer(key: string): any
 	return find(key)
 end
 
-function GiftController.Open(key: string, displayOrder: number?)
+function GiftController.Ready(): boolean
+	return resolveView() ~= nil
+end
+
+function GiftController.Open(key: string)
 	local offer = GiftController.Offer(key)
 	if offer == nil then
 		return
@@ -373,7 +272,7 @@ function GiftController.Open(key: string, displayOrder: number?)
 		view = nil -- écran refait à la réapparition (ResetOnSpawn) : on rebranche le nouveau
 	end
 	if view == nil then
-		local resolved = resolveView(if displayOrder then displayOrder + 2 else FALLBACK_DISPLAY_ORDER)
+		local resolved = resolveView()
 		if resolved == nil then
 			return
 		end
@@ -384,9 +283,6 @@ function GiftController.Open(key: string, displayOrder: number?)
 		end
 	end
 	local current = view :: View
-	if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true and displayOrder then
-		current.screen.DisplayOrder = displayOrder + 2 -- version grise du code : au-dessus de la boutique et de ses vues
-	end
 	currentKey = key
 	current.screen.Enabled = true
 	buildRows(current, offer)

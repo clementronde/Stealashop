@@ -58,7 +58,6 @@ local Gamepad = {
 		UI_ChanceDetails = { Module = "RobuxShop/ChanceView", Close = "Close" },
 		UI_ChanceDetailsFallback = { Module = "RobuxShop/ChanceView", Close = "Close" },
 		UI_GiftPicker = { Module = "GiftController", Close = "Close" },
-		UI_GiftPickerFallback = { Module = "GiftController", Close = "Close" },
 		-- L-974 (Clément 18/12, v2783 / v2784) : offre Starter Pack et sondage, ouverts seuls par-dessus le jeu ; ButtonB les
 		-- ferme comme leur croix (NoThanksButton : refus sans achat ; CloseButton : fermé jusqu'au sondage suivant, closedId).
 		UI_StarterPack = { Module = "StarterPackOfferController", Close = "Close" },

@@ -757,6 +757,9 @@ local function onReceipt(buyer: Player, offer: GiftOffer, _productId: number, pu
 			log(`{buyer.Name} : reçu {purchaseId} ({offer.GiftKey}) : profil fermé pendant l'écriture, NotProcessedYet (cadeau gardé, reçu rappelé au retour)`)
 			return NOT_YET
 		end
+		if purchases[purchaseId] == nil then -- relu après le yield : une fois par reçu
+			MonetizationService.WeeklyRobux(buyer, offer) -- L-972 : TOP ROBUX WEEK, à l'acheteur, prix de Config/Monetization
+		end
 		purchases[purchaseId] = os.time()
 		Gift.prunePurchases(purchases, purchaseId) -- au plus Receipts.History achats, comme un achat ordinaire
 		print(`[GiftService] {buyer.Name} ({buyer.UserId}) : cadeau {offer.Key} pour {toName} ({to}) gardé, reçu {purchaseId} noté`)

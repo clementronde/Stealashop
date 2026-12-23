@@ -2162,8 +2162,8 @@ table.insert(UI.Screens, {
 })
 
 -- Cantin 18/12 (Features.RobuxGift / RobuxGiftDev ; GiftController, ouvert par le GiftButton d'une carte de la boutique Robux) :
--- choix du joueur à qui offrir l'offre. Écran facultatif (absent ou incomplet : une version grise construite par le code aux
--- mêmes noms). Le code montre et cache l'écran (Enabled), écrit Title (« Gift ×2 Cash to… »), clone List.Template en une ligne
+-- choix du joueur à qui offrir l'offre. Écran facultatif (absent ou incomplet : aucun bouton cadeau montré, Cantin 23/12), au-dessus
+-- de UI_RobuxShop (DisplayOrder). Le code montre et cache l'écran (Enabled), écrit Title (« Gift ×2 Cash to… »), clone List.Template en une ligne
 -- par autre joueur du serveur (Player_<UserId>) et y écrit PlayerName, l'image d'Avatar (portrait Roblox) et la visibilité
 -- d'Owned (« Already owned » : ce joueur a déjà l'offre, sa ligne ne se clique pas). Le clic se fait sur la ligne entière.
 table.insert(UI.Screens, {
@@ -2177,6 +2177,7 @@ table.insert(UI.Screens, {
 		{ Path = "Root.List", Class = "GuiObject" },
 		{ Path = "Root.List.Template", Class = "GuiObject", Template = true },
 		{ Path = "Root.List.Template.PlayerName", Class = "TextLabel" },
+		{ Path = "Root.Empty", Class = "GuiObject", Optional = true, Note = "« No other player on this server » écrit dans le titre" },
 		{ Path = "Root.List.Template.Avatar", Class = "GuiObject", Optional = true, Note = "pas de portrait du joueur" },
 		{ Path = "Root.List.Template.Owned", Class = "GuiObject", Optional = true, Note = "« Already owned » pas montré (le serveur refuse quand même)" },
 	} :: { Element },
