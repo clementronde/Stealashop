@@ -277,8 +277,8 @@ Un joueur qui entre entre 15 h 57 et 16 h peut tomber sur un serveur neuf déjà
 |---|---|---|
 | 1 | Cantin | Creator Hub > **PROD** > Engagement > Notifications > **Create a Notification String** : `GiftUnlocked` (« Your {item} is unlocked! Come and put it in your shop. ») et `DailyReady` (« Your daily gift is ready: {gift}! »). « … » > **Copy Asset ID**, m'envoyer les deux. Sinon, les laisser pour une autre publication |
 | 2 | Cantin | Creator Hub > **PROD** > Configs : m'envoyer la liste des clés. Une vieille clé `Feature_X` gagne sur le fichier. `Feature_UnboxCamera = false` y est attendue |
-| 3 | Cantin | Publier le **DEV** depuis Studio, me donner le numéro de version |
-| 4 | Cantin | DEV > Configs : `Feature_DevPublishedPurchases` = `true`, serveur neuf. Les huit clés de la partie 2 sont facultatives (allégé le 23/12 : seules `CarryWeightPhysics` et `FeaturedStore` changent un peu le rythme, à garder en tête en lisant son avis) |
+| 3 | — | **Pas de publication du DEV pour les essais (Cantin, 23/12)** : ils se jouent dans Studio, place DEV, qui a déjà le bon code |
+| 4 | Cantin | Studio, onglet Test : serveur local à 1 joueur pour un compte neuf, 2 joueurs pour les essais à deux ; achats Robux gratuits. La clé `Feature_DevPublishedPurchases`, posée puis supprimée le 23/12, n'est pas utile. Les huit clés de la partie 2 sont facultatives (allégé le 23/12 : seules `CarryWeightPhysics` et `FeaturedStore` changent un peu le rythme, à garder en tête en lisant son avis) |
 | 5 | Cantin | Essais. **Minimum : T-902, T-904, T-913 (33 min).** Avec le groupe : T-911, T-903 et T-917 (16 min). Pour les trois derniers : T-912, T-914, T-910 (16 min) |
 | 6 | Cantin | Retirer ces clés du DEV |
 | 7 | Claude | Corriger ce qui coince ; passer à `true` les fonctions validées ; écrire les identifiants des notifications ; bancs ciblés ; push. **Cette révision devient la référence** |
@@ -343,7 +343,7 @@ La version des sauvegardes ne change pas (8 avant et après) ; les champs neufs 
 **Cantin**
 - [ ] Décisions D1, D2, D3, et son oui pour le correctif du gamepass acheté pendant une panne (C43, actif avec `PassTrials`)
 - [ ] Publier le DEV, puis les essais
-- [x] Clés Configs de la PROD, lues le 23/12 à 16 h 47 dans le Creator Hub : une seule, `Feature_UnboxCamera` = false (13/12), sans effet (déjà éteinte dans le fichier). « Dernier accès » y est vide : à vérifier au DEV qu'une clé est bien lue par un serveur neuf (`Feature_DevPublishedPurchases` = true, publiée le 23/12) avant de compter sur les clés pour la zone 7 et le retour arrière
+- [x] Clés Configs de la PROD, lues le 23/12 à 16 h 47 dans le Creator Hub : une seule, `Feature_UnboxCamera` = false (13/12), sans effet (déjà éteinte dans le fichier). « Dernier accès » y est vide : à vérifier qu'une clé est bien lue par un serveur neuf avant de compter sur les clés pour la zone 7 et le retour arrière
 - [ ] Deux identifiants de notifications, et vérifier que le secret `OpenCloudNotifications` existe
 - [ ] Le mur : repousser, ou essayer la zone 7 avant le 26/12
 - [ ] L'oui explicite, puis publier et redémarrer

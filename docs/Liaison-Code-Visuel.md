@@ -36,7 +36,7 @@ Classement lu par le site RoundStone : `docs/claude/notes/2026-12-17_plan_tests_
 
 ### Cantin : parcours critiques (17 fiches, environ 1 h 45 ; avant la PROD : T-902, T-904, T-913, 33 min)
 
-**Essais d'achat (T-909, T-910, T-913 ; offre ×2 Speed de T-902 ; Starter Pack de T-917)** : les achats Robux sont coupés dans le DEV publié. Creator Hub, jeu DEV, Configs : `Feature_DevPublishedPurchases` = `true`, serveur neuf, puis `false` après. Vrais Robux ; gratuit dans Studio.
+**Où jouer (Cantin, 23/12)** : dans Studio, place DEV. Les achats Robux y sont gratuits. Rien à publier ni à régler au Creator Hub.
 
 #### Achats et monétisation
 
