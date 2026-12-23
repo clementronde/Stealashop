@@ -9,7 +9,7 @@ Les sept réponses qui débloquent le plus :
 1. **Nouveautés du début (A1)** : les garder, et ne pas publier la PROD avant tes trois essais, 33 min. Conseil : **oui**.
 2. **Mur « prochaine zone » (C39)** : il promet le samedi 26/12 à 16 h, déjà en PROD, alors que la zone 7 est éteinte. Conseil : **repousser la date, ou afficher « SOON »**, sans republier.
 3. **Décompte du Nouvel An (A18)** : à publier avant le 31/12, sinon il ne sert plus. Conseil : **oui**, dis-moi aussi si le titre te plaît.
-4. **Trois demandes de Clément (A24 à A26)** : caméra du crochetage, carte « caisse rare », cartes Unlocked. Conseil : **oui aux trois**, ajoutées une fois leurs derniers tests au vert.
+4. **Trois demandes de Clément (A24 à A26)** : caméra du crochetage, carte « caisse rare », cartes Unlocked. Conseil : **oui aux trois**, leurs tests sont verts.
 5. **Magasin vedette (A16)** : la première des quatre idées prêtes. Conseil : **oui, au DEV d'abord**.
 6. **Quêtes élargies (A23)** : une vraie raison de finir ses trois quêtes. Conseil : **oui, avec un bonus de 5 min au lieu de 10**.
 7. **Bouclier payé perdu si on attaque (A7)** : c'est la dernière règle à fixer avant de préparer sa vente. Conseil : **garder**.
@@ -88,7 +88,7 @@ A14 et C3 manquent exprès : ils sont réglés (voir la fin de la partie C).
 | **A25** | Une carte à la place du bandeau pour les caisses Légendaires, Mythiques et Secrètes | Image de la caisse, « LEGENDARY BOX », « ZONE 6 » | Elle s'affiche vers le milieu de l'écran pendant 4 à 5 s : je demande à Clément si c'est voulu | **Oui**, et la regarder pendant un braquage |
 | **A26** | Cartes Unlocked refaites | On voit la valeur avant et après, à la couleur du trail, puis « OWNED! » | Les nombres sont ceux de la boutique d'armes et du tapis, pas ceux de sa note, pour ne pas montrer deux valeurs différentes | **Oui**, avec ces nombres |
 
-Leurs tests propres sont verts. Les tests voisins ne sont pas finis : A26 a un échec à expliquer sur l'entrée du bandeau « prochaine zone ». Ton oui vaut pour l'idée ; je ne l'ajoute au jeu qu'une fois ce point réglé.
+Leurs tests sont verts, ceux des écrans voisins aussi (les rouges restants sont anciens). Dès ton oui, je les ajoute en quelques minutes.
 
 ## B. Petits réglages pris par défaut
 
