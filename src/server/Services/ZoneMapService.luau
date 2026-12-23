@@ -246,7 +246,8 @@ function ZoneMapService.Load(): number
 			openOldEnd(map, passage(root))
 		end
 		reportMissing(zone)
-		for _, name in LOOSE_ENDS[zone - 1] or {} do
+		local looseEnds: { string } = LOOSE_ENDS[zone - 1] or {}
+		for _, name in looseEnds do
 			local before = map:FindFirstChild(`Zone_{zone - 1}`)
 			local part = if before then before:FindFirstChild(name) else nil
 			if part then
