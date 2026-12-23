@@ -263,10 +263,11 @@ end
 -- Tout s'arrête et l'élément retrouve exactement l'état de Clément ; l'état est oublié.
 local function restore(object: GuiObject, state: State)
 	stop(state)
+	local off = centerOff
 	for target, scale in state.scales do
 		scale:Destroy()
-		if centerOff then
-			centerOff(target, scale)
+		if off then
+			off(target, scale)
 		end
 	end
 	table.clear(state.scales)

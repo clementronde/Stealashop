@@ -522,6 +522,31 @@ local function moveAnchor(object: GuiObject, pivot: Vector2, shift: UDim2, owner
 	object.Position = placed
 end
 
+-- Position à écrire pour mettre `object` à `position` (comptée avec l'AnchorPoint de Clément), recentré ou non.
+function Motion.Placed(object: GuiObject, position: UDim2): UDim2
+	local entry = centerings[object]
+	if entry == nil then
+		return position
+	end
+	local s = entry.shift
+	return UDim2.new(position.X.Scale + s.X.Scale, position.X.Offset + s.X.Offset, position.Y.Scale + s.Y.Scale, position.Y.Offset + s.Y.Offset)
+end
+
+-- Inverse de Motion.Placed : la Position de Clément (AnchorPoint d'origine) d'un élément lue pendant qu'il est recentré.
+function Motion.Unplaced(object: GuiObject, position: UDim2): UDim2
+	local entry = centerings[object]
+	if entry == nil then
+		return position
+	end
+	local s = entry.shift
+	return UDim2.new(position.X.Scale - s.X.Scale, position.X.Offset - s.X.Offset, position.Y.Scale - s.Y.Scale, position.Y.Offset - s.Y.Offset)
+end
+
+-- L'élément est recentré en ce moment (banc, barre de commande en Studio).
+function Motion.IsCentered(object: GuiObject): boolean
+	return centerings[object] ~= nil
+end
+
 -- Survol : `object` grossit autour de son centre à partir de maintenant (son UIScale `owner` vaut `scale`). Sans effet la
 -- deuxième fois.
 local function centerOn(object: GuiObject, scale: number, owner: UIScale?)
@@ -662,31 +687,6 @@ if appear.SetCentering ~= nil then
 	end, function(object: GuiObject, scale: UIScale)
 		centerOff(object, scale, true)
 	end)
-end
-
--- Position à écrire pour mettre `object` à `position` (comptée avec l'AnchorPoint de Clément), recentré ou non.
-function Motion.Placed(object: GuiObject, position: UDim2): UDim2
-	local entry = centerings[object]
-	if entry == nil then
-		return position
-	end
-	local s = entry.shift
-	return UDim2.new(position.X.Scale + s.X.Scale, position.X.Offset + s.X.Offset, position.Y.Scale + s.Y.Scale, position.Y.Offset + s.Y.Offset)
-end
-
--- Inverse de Motion.Placed : la Position de Clément (AnchorPoint d'origine) d'un élément lue pendant qu'il est recentré.
-function Motion.Unplaced(object: GuiObject, position: UDim2): UDim2
-	local entry = centerings[object]
-	if entry == nil then
-		return position
-	end
-	local s = entry.shift
-	return UDim2.new(position.X.Scale - s.X.Scale, position.X.Offset - s.X.Offset, position.Y.Scale - s.Y.Scale, position.Y.Offset - s.Y.Offset)
-end
-
--- L'élément est recentré en ce moment (banc, barre de commande en Studio).
-function Motion.IsCentered(object: GuiObject): boolean
-	return centerings[object] ~= nil
 end
 
 -- Cadre racine taillé à tout l'écran (voile, fond) : pas mis à l'échelle.
