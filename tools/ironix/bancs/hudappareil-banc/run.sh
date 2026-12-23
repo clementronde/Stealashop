@@ -4,7 +4,7 @@
 # de la place DEV du 22/12), où tourne le vrai script de pose (tools/clement/hud_v2_pose_2026-12-22.luau). La mise en page du
 # banc est d'abord comparée aux mesures de Studio. Le rendu réel (polices, contours) reste à voir en jeu.
 #   1. mise en page = Studio ; 2. sans la pose ou coupé = comme avant ; 3. aucun recouvrement aux cinq tailles, valeurs de la
-#   note, marges télé (L-980) ; 4. la pose sans le code recouvre ; 5. clavier branché ou retiré ; 6. liste des joueurs.
+#   note, marges télé (L-980) ; 4. la pose sans le code recouvre ; 5. clavier branché ou retiré ; 6. liste des joueurs ; 7. barre de zone v8.
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : tout ; DETAIL=1 : rectangles ; MUTANTS=1 (ou un nom) : chaque mutant doit être rouge
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -20,7 +20,7 @@ jouer() { # <src> <nom>
 		printf -- '--!nocheck\nVERBOSE = %s\nDETAIL = %s\nSOURCES = {}\n' "$([ "${VERBOSE:-}" = 1 ] && echo true || echo false)" "$([ "${DETAIL:-}" = 1 ] && echo true || echo false)"
 		bloc POSE "$POSE"
 		tr -d '\r' < "$H/arbre.luau"
-		(cd "$1" && { find shared -name '*.luau'; echo $C/HudController.luau; echo $C/HotbarController.luau; echo $C/UI/HudDevice.luau; } | sort) | while read -r f; do
+		(cd "$1" && { find shared -name '*.luau'; echo $C/HudController.luau; echo $C/HotbarController.luau; echo $C/TreadmillGoalController.luau; echo $C/UI/HudDevice.luau; } | sort) | while read -r f; do
 			[ -f "$1/$f" ] && bloc "SOURCES[\"$f\"]" "$1/$f"
 		done
 		tr -d '\r' < "$H/tests.luau"
@@ -40,7 +40,7 @@ if [ -n "${MUTANTS:-}" ]; then
 	mutant() { # <nom> <fichier> <perl>
 		[ "$MUTANTS" = 1 ] || [ "$MUTANTS" = "$1" ] || return 0
 		local d="$TMP/src-$1"; mkdir -p "$d"; cp -r "$SRC/shared" "$d/"; mkdir -p "$d/$C/UI"
-		cp "$SRC/$C/HudController.luau" "$SRC/$C/HotbarController.luau" "$d/$C/"; cp "$SRC/$C/UI/HudDevice.luau" "$d/$C/UI/"
+		cp "$SRC/$C/HudController.luau" "$SRC/$C/HotbarController.luau" "$SRC/$C/TreadmillGoalController.luau" "$d/$C/"; cp "$SRC/$C/UI/HudDevice.luau" "$d/$C/UI/"
 		perl -0pi -e "$3" "$d/$2"
 		total=$((total + 1))
 		if cmp -s "$SRC/$2" "$d/$2"; then echo "mutant $1 : ÉCHEC, rien changé"; failed=$((failed + 1)); return; fi
@@ -63,6 +63,7 @@ if [ -n "${MUTANTS:-}" ]; then
 	mutant sans-pose $U 's/return counters ~= nil and [^\n]*/return counters ~= nil/'
 	mutant sans-interrupteur $U 's/if LiveFeatures\.On\("HudPerDevice"\) then guiObject/if true then guiObject/'
 	mutant ecran-pas-dessine $U 's/watch\(gui, "AbsoluteSize"\)//'
+	mutant 7-barre-trop-large $C/TreadmillGoalController.luau 's/PC_SCALE_V8 = 1\.57/PC_SCALE_V8 = 2.6/'
 	mutant ancienne-place $C/HudController.luau 's/ and not \(HudDevice and HudDevice\.Ready\(\)\)//'
 fi
 echo "$LABEL : $total vérification(s), $failed échec(s)"

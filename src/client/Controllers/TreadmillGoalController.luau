@@ -40,6 +40,13 @@
 -- blocked(). Zone atteinte : « ZONE n OPEN » (BandOpen, barre pleine) pendant OPEN_TIME s de lecture, puis la zone suivante ;
 -- atteinte pendant que le cadre est caché : annoncée à son retour. Tout ouvert : caché hors du tapis. Coupé : comme avant.
 --
+-- L-1016 (Clément 23/12, barre v8 ; docs/claude/notes/2026-12-23_valide_matin/barre_de_zone_v8.md), modèle qui a Panel.Current :
+--   - Features.NextZoneBarV8 / …Dev : Panel.Current « 1.2K / » devant « 3K SPEED », la ligne réduite si elle déborde
+--     (GoalRow.RowScale) ; Panel.Progress.PlayerHead (portrait du joueur, entre ses attributs MinX et MaxX) glisse avec la barre ;
+--     Monuments.Zone<n> de la zone visée ; arrivée : Title « ZONE n », BandOpen, tête au bout ; échelle PC_SCALE_V8 sur PC.
+--   - Features.NextZoneOffMatHidden / …Dev : hors du tapis, le cadre ne montre plus que l'arrivée (sans effet si NextZoneAlways
+--     est coupé). Coupés ou ancien modèle : comme avant.
+--
 -- API :
 --   TreadmillGoalController.Place(onTreadmill, blocked, ready, allOpen) -> "Hidden" | "Treadmill" | "Small"   (NextZoneAlways)
 --   TreadmillGoalController.Opened(state, rank, shown, now) -> number?   rang de la zone à annoncer ouverte (nil : aucune) ;
@@ -66,6 +73,7 @@ local Format = require(Shared:WaitForChild("Format")) :: any
 local Countdown = require(Shared:WaitForChild("NextZoneCountdown")) :: any
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
 local Rules = require(Shared:WaitForChild("UnlockBannerRules")) -- L-905
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 
 local ASSET_NAME = "BB_TreadmillGoal"
 -- L-905 (NextZoneTreadmillOnly) : cadre du HUD, V0 proposés (durées : celles du bandeau UI-018, L-891).
@@ -92,6 +100,11 @@ local SMALL = 0.7
 local OPEN_TIME = 4
 local RESIZE_TIME = 0.25
 local TEXT_OPEN = "ZONE %d OPEN"
+-- L-1016 (NextZoneBarV8) : échelle sur PC de l'image validée ; glissement de la tête et de la barre (V0 : le temps d'un passage) ;
+-- portrait raté : nouvel essai après FACE_RETRY s, deux fois plus à chaque échec, FACE_RETRY_MAX au plus.
+local PC_SCALE_V8 = 1.57
+local GLIDE = REFRESH
+local FACE_RETRY, FACE_RETRY_MAX = 5, 60
 -- Écrans du haut de l'écran sans contrôleur à interroger (sondage, annonces façon chat et leur repli).
 local TOP_SCREENS = { "UI_Wanted", "UI_Poll", "UI_Poll_F2R", "UI_AnnounceChat", "UI_AnnounceChat_Code" }
 
@@ -121,7 +134,13 @@ local function always(): boolean
 	return Features.NextZoneAlways == true or (Features.NextZoneAlwaysDev == true and ProductIds.IsDev == true)
 end
 
+-- L-1016 : `root` (billboard ou cadre du HUD) est une barre v8 à remplir.
+local function isV8(root: Instance): boolean
+	return LiveFeatures.On("NextZoneBarV8") and Find.path(root, "Panel.Current") ~= nil
+end
+
 local hud: Frame? = nil
+local hudV8 = false -- NextZoneBarV8 quand le cadre a été copié : changé en route, le cadre est recopié du modèle
 local hudShown = false
 local hudTween: Tween? = nil
 
@@ -347,13 +366,16 @@ local fitGoal = 0
 local function fitHud(frame: Frame, factor: number)
 	local current = frame:FindFirstChild(HUD_SCALE)
 	local kind = device()
-	local k: number? = if kind then DEVICE_SCALE[kind] else nil
+	local k: number? = if kind == "Pc" and isV8(frame) then PC_SCALE_V8 elseif kind then DEVICE_SCALE[kind] else nil
 	if k == nil and fixOn() and frame.Size.X.Offset > 0 then
 		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 		local screen = if playerGui then playerGui:FindFirstChild(BANNER_SCREEN) else nil
 		local banner = if screen then Find.path(screen, BANNER) else nil
 		if banner and banner:IsA("GuiObject") and (banner :: GuiObject).AbsoluteSize.X > 0 then
 			k = (banner :: GuiObject).AbsoluteSize.X / frame.Size.X.Offset
+			if isV8(frame) then
+				k = math.min(k :: number, PC_SCALE_V8) -- pose L-1005 pas faite : jamais plus que l'image validée
+			end
 		end
 	end
 	if factor ~= 1 and kind == nil then
@@ -387,11 +409,13 @@ local function fitHud(frame: Frame, factor: number)
 end
 
 local function ensureHud(): Frame?
-	local current = hud
-	if current and current.Parent then
+	local current, v8 = hud, LiveFeatures.On("NextZoneBarV8")
+	if current and current.Parent and hudV8 == v8 then
 		return current
+	elseif current then
+		current:Destroy()
 	end
-	hud, hudShown = nil, false
+	hud, hudShown, hudV8 = nil, false, v8
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 	local screen = if playerGui then playerGui:FindFirstChild(HUD_SCREEN) else nil
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -468,11 +492,98 @@ end
 -- Lot H : texte de Clément dans Panel.Hint (« SPEED REQUIRED »), relevé avant la première écriture du code.
 local hintTexts: { [Instance]: string } = setmetatable({}, { __mode = "k" }) :: any
 
+-- L-1016 : portrait du joueur, demandé quand la barre se montre, gardé pour la partie ; nil tant qu'il n'est pas là.
+local face: string? = nil
+local faceLoading, faceNext, faceWait = false, 0, FACE_RETRY
+local function playerFace(): string?
+	if face == nil and not faceLoading and os.clock() >= faceNext then
+		faceLoading = true
+		task.spawn(function()
+			local ok, image, ready = pcall(function(): (string, boolean)
+				return Players:GetUserThumbnailAsync(localPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size150x150)
+			end)
+			faceLoading = false
+			if ok and ready == true and type(image) == "string" and image ~= "" then
+				face = image
+			else
+				faceNext = os.clock() + faceWait
+				faceWait = math.min(faceWait * 2, FACE_RETRY_MAX)
+			end
+		end)
+	end
+	return face
+end
+
+-- Barre remplie à `ratio` ; barre v8 : la tête la suit, et les deux glissent si le cadre est déjà à l'écran.
+local function setBar(current: Instance, ratio: number, v8: boolean)
+	local function move(object: GuiObject, property: string, goal: UDim2)
+		if (object :: any)[property] == goal then
+			return
+		elseif v8 and hudShown and current == hud then
+			TweenService:Create(object, TweenInfo.new(GLIDE, Enum.EasingStyle.Linear), { [property] = goal } :: any):Play()
+		else
+			(object :: any)[property] = goal
+		end
+	end
+	local fill = Find.path(current, "Panel.Progress.Fill")
+	if fill and fill:IsA("GuiObject") then
+		move(fill, "Size", UDim2.new(ratio, 0, fill.Size.Y.Scale, fill.Size.Y.Offset))
+	end
+	local head = if v8 then Find.path(current, "Panel.Progress.PlayerHead") else nil
+	if head and head:IsA("ImageLabel") then
+		local low, high = head:GetAttribute("MinX"), head:GetAttribute("MaxX")
+		local x = math.clamp(ratio, if type(low) == "number" then low else 0, if type(high) == "number" then high else 1)
+		move(head, "Position", UDim2.new(x, 0, head.Position.Y.Scale, head.Position.Y.Offset))
+		local image = playerFace()
+		if image and head.Image ~= image then
+			head.Image = image
+		end
+		setVisible(current, "Panel.Progress.PlayerHead", image ~= nil)
+	end
+end
+
+-- Barre v8 : `speed` = vitesse du joueur devant la vitesse demandée, nil quand « OPEN! » couvre la barre ; `zone` = numéro de la
+-- zone du monument, nil : aucun.
+local function writeV8(current: Instance, speed: number?, zone: number?)
+	if speed then
+		setText(current, "Panel.Current", Format.short(speed) .. " /")
+	end
+	setVisible(current, "Panel.Current", speed ~= nil)
+	setVisible(current, "Panel.Goal", speed ~= nil) -- sous « OPEN! » ; UI_HUD classe les ZIndex de tout l'écran, pas du modèle
+	local monuments = Find.path(current, "Monuments")
+	for _, monument in if monuments then monuments:GetChildren() else {} do
+		if monument:IsA("GuiObject") then
+			local visible = zone ~= nil and monument.Name == `Zone{zone}`
+			if monument.Visible ~= visible then
+				monument.Visible = visible
+			end
+		end
+	end
+end
+
+-- Barre v8 à l'écran : la ligne « 899Qa / 900Qa SPEED » réduite à la largeur de GoalRow, mesurée à l'échelle 1 (note de Clément).
+local function fitRow(current: Instance)
+	local row = if isV8(current) then Find.path(current, "Panel.GoalRow") else nil
+	local scale, list = Find.path(current, "Panel.GoalRow.RowScale"), if row then row:FindFirstChildOfClass("UIListLayout") else nil
+	local parent = if row then row.Parent else nil
+	if row == nil or not row:IsA("GuiObject") or scale == nil or not scale:IsA("UIScale") or list == nil or parent == nil or not parent:IsA("GuiObject") then
+		return
+	end
+	if scale.Scale ~= 1 then
+		scale.Scale = 1
+	end
+	local width, content = parent.AbsoluteSize.X * row.Size.X.Scale + row.Size.X.Offset, list.AbsoluteContentSize.X
+	if width > 0 and content > width then
+		scale.Scale = width / content
+	end
+end
+
 -- L-977 : « ZONE n OPEN », `rank` = rang de la zone qui vient de s'ouvrir.
 local function writeOpen(current: Instance, rank: number)
 	local zone = Zones[rank]
 	local required = Format.short(zone.SpeedRequired)
-	setText(current, "Title", string.format(TEXT_OPEN, zone.Index or rank))
+	local v8 = isV8(current)
+	setText(current, "Title", string.format(if v8 then TEXT_V74.Zone else TEXT_OPEN, zone.Index or rank))
 	setVisible(current, "BandNext", false)
 	setVisible(current, "BandOpen", true)
 	setVisible(current, "Panel.Hint", false)
@@ -481,9 +592,9 @@ local function writeOpen(current: Instance, rank: number)
 	if fixOn() then
 		setText(current, PROGRESS_LABEL, string.format(TEXT_V74.Ratio, required, required))
 	end
-	local fill = Find.path(current, "Panel.Progress.Fill")
-	if fill and fill:IsA("GuiObject") then
-		fill.Size = UDim2.new(1, 0, fill.Size.Y.Scale, fill.Size.Y.Offset)
+	setBar(current, 1, v8)
+	if v8 then
+		writeV8(current, nil, zone.Index or rank)
 	end
 end
 
@@ -498,6 +609,7 @@ local function writeGoal(current: Instance)
 	-- Lot H (SignsFix1612) : panneau validé v7.4 (il a Panel.Progress.Label).
 	local v74 = fixOn() and Find.path(current, PROGRESS_LABEL) ~= nil
 	local zone = if goal.index then Zones[goal.index] else nil
+	local v8 = isV8(current)
 	setText(current, "Title", if goal.open then TEXT.AllOpen elseif v74 then string.format(TEXT_V74.Zone, if zone then zone.Index else goal.index or 0) else TEXT.Next)
 	setVisible(current, "BandNext", not goal.open)
 	setVisible(current, "BandOpen", goal.open)
@@ -514,13 +626,10 @@ local function writeGoal(current: Instance)
 		setText(current, "Panel.Hint", if result.soon then TEXT.Soon else (result.countdown or TEXT.Soon))
 	else
 		setText(current, "Panel.Goal", string.format(TEXT.Speed, Format.short(goal.speed :: number)))
-		local fill = Find.path(current, "Panel.Progress.Fill")
-		if fill and fill:IsA("GuiObject") then
-			local size = UDim2.new(goal.ratio, 0, fill.Size.Y.Scale, fill.Size.Y.Offset)
-			if fill.Size ~= size then
-				fill.Size = size
-			end
-		end
+		setBar(current, goal.ratio, v8)
+	end
+	if v8 then
+		writeV8(current, if goal.open then nil else speed, if zone then zone.Index else nil)
 	end
 end
 
@@ -536,14 +645,21 @@ local function refreshAlways()
 	local ready = type(shown) == "number" and shown == shown
 	local speeds = zoneSpeeds()
 	local goal = TreadmillGoalController.Goal(speeds, if ready then shown :: number else 0)
+	local rank = goal.index or #speeds + 1
+	local onTreadmill = localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
+	-- L-1016 (NextZoneOffMatHidden) : hors du tapis, seulement une arrivée à dire ; sinon caché, sans rien d'autre à lire.
+	local offMat = not onTreadmill and LiveFeatures.On("NextZoneOffMatHidden")
+	if offMat and (not ready or TreadmillGoalController.Opened(openState, rank, false, os.clock()) == nil) then
+		hideHud()
+		return
+	end
 	-- Lot dix-minutes : une seule consigne à la fois ; « ZONE n OPEN » attend que celle à l'écran parte, puis passe avant elle.
 	local guide = yes("TutorialV4Controller", "AfterState")
 	local busy = blocked() or guide == "Shown"
 	local opened: number? = nil
 	if ready then -- avant la première vitesse du serveur : rien à comparer
-		opened = TreadmillGoalController.Opened(openState, goal.index or #speeds + 1, not busy, os.clock())
+		opened = TreadmillGoalController.Opened(openState, rank, not busy, os.clock())
 	end
-	local onTreadmill = localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
 	busy = busy or (guide ~= nil and opened == nil)
 	local place = TreadmillGoalController.Place(onTreadmill, busy, ready, goal.open and opened == nil)
 	local frame = if place ~= "Hidden" then ensureHud() else nil
@@ -558,6 +674,7 @@ local function refreshAlways()
 	end
 	fitHud(frame, if place == "Small" then SMALL else 1)
 	showHud(frame)
+	fitRow(frame)
 end
 
 local function refresh()
@@ -579,6 +696,7 @@ local function refresh()
 			writeGoal(frame)
 			fitHud(frame, 1) -- lot H
 			showHud(frame)
+			fitRow(frame)
 		end
 		return
 	end
@@ -602,6 +720,7 @@ local function refresh()
 	if not current.Enabled then
 		current.Enabled = true
 	end
+	fitRow(current)
 end
 
 -- Un passage de mise à jour (bancs).

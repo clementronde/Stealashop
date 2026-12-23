@@ -20,6 +20,9 @@ D=server/Services/DisplayService.luau
 F=shared/Config/Features.luau
 jouer() { # <nom> <passe> : joue la copie $TMP/src-<nom>, écrit la sortie dans $TMP/<nom>.out
 	local copy="$TMP/src-$1" out="$TMP/$1.luau"
+	# L-1016 (Clément 23/12) : la barre seulement sur le tapis. Coupée ici : ce banc garde la règle d'avant (barre partout), qui
+	# doit revenir telle quelle ; la nouvelle a son banc (barrezone8).
+	perl -pi -e 's/^(\tNextZoneOffMatHidden(Dev)?) = true,/$1 = false,/' "$copy/$F"
 	{
 		printf -- '--!nocheck\nPASS = "%s"\nVERBOSE = %s\nSOURCES = {}\n' "$2" "$([ "${VERBOSE:-}" = 1 ] && echo true || echo false)"
 		(cd "$copy" && { find shared -name '*.luau'; echo $G; echo $T; echo $D; } | sort) | while read -r f; do

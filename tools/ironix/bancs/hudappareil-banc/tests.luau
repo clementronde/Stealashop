@@ -442,7 +442,15 @@ local function world(app, options)
 		IsServer = function() return false end, Heartbeat = heartbeat, RenderStepped = signal(), Stepped = signal(), PreRender = signal() }
 	local generic = setmetatable({}, { __index = function() return function() return false end end })
 	local services = { ReplicatedStorage = replicated, RunService = runService, Workspace = workspace, UserInputService = uis,
-		Players = { LocalPlayer = player }, GuiService = guiService, StarterGui = starter, SoundService = new("SoundService") }
+		Players = { LocalPlayer = player }, GuiService = guiService, StarterGui = starter, SoundService = new("SoundService"),
+		-- section 7 : glissement joué d'un coup
+		TweenService = { Create = function(_, object, _, goal)
+			local done = signal()
+			return { Completed = done, Cancel = function() end, Play = function()
+				for k, v in goal do object[k] = v end
+				done:Fire(Enum.PlaybackState.Completed)
+			end }
+		end } }
 	local fakeGame = { GameId = 10774974820, PlaceId = 0, PrivateServerOwnerId = 0, CreatorId = 0 }
 	function fakeGame:GetService(name) return services[name] or generic end
 	local cache = {}
@@ -499,6 +507,15 @@ local function world(app, options)
 
 	local W = { Hud = screens.UI_HUD, Bar = screens.UI_Hotbar.Bar, Ad = screens.UI_TreadmillAd, UIS = uis, Core = core, App = app, Nuit = nuit,
 		Camera = workspace.CurrentCamera, Inventaire = function() for _, fn in listeners do fn() end end }
+	-- Section 7 : la barre de zone (vrai TreadmillGoalController), joueur sur le tapis ; taille du modèle v8 relevée le 23/12.
+	W.BarreDeZone = function()
+		local goal = new("BillboardGui", { Name = "BB_TreadmillGoal", Size = UDim2.fromOffset(352, 107) }, new("Folder", { Name = "Assets" }, replicated))
+		new("Frame", { Name = "Panel", Visible = true, Position = UDim2.new(0, 0, 0, 0), Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0, 0) }, goal)
+		new("TextLabel", { Name = "Current", Text = "", Visible = false, Position = UDim2.new(0, 0, 0, 0), Size = UDim2.fromScale(0, 0), AnchorPoint = Vector2.new(0, 0) }, goal:FindFirstChild("Panel"))
+		player:SetAttribute("TrainingMachine", "Treadmill")
+		req(controllers:FindFirstChild("TreadmillGoalController")).Refresh()
+		return screens.UI_HUD:FindFirstChild("NextZoneGoal")
+	end
 	W.Pas = function()
 		heartbeat:Fire(0.1)
 		for _, co in table.clone(loops) do
@@ -764,6 +781,30 @@ do
 	W = world(APPAREILS[4], { coupe = { "HidePlayerList" }, pose = true })
 	W.Pas()
 	check(W.Core.enabled == true and W.Core.calls == 0, "HidePlayerList coupé : la liste de Roblox reste comme avant")
+end
+
+---------------------------------------------------------------- 7. barre de zone v8 (L-1016), sur le tapis : ne recouvre rien
+if SOURCES["client/Controllers/TreadmillGoalController.luau"] then
+	local ecrans = table.clone(APPAREILS)
+	table.insert(ecrans, { nom = "PC 1366 × 768", w = 1366, h = 768, gauche = 0, droite = 0, bas = 0, doigt = false, kind = "Pc" })
+	table.insert(ecrans, { nom = "PC 1280 × 720", w = 1280, h = 720, gauche = 0, droite = 0, bas = 0, doigt = false, kind = "Pc" })
+	-- largeur, haut (px de l'écran entier) : 352 px × l'échelle de l'appareil ; 8 px du haut, 62 sur console
+	local attendu = { Phone = { 352, 8 }, Tablet = { 422.4, 8 }, Pc = { 552.64, 8 }, Console = { 447.04, 62 } }
+	for _, app in ecrans do
+		local W = world(app, { pose = true, larges = true })
+		local bar = W.BarreDeZone()
+		local list, all = elements(W)
+		local rect, want = all[bar], attendu[app.kind]
+		check(bar.Visible and near(rect.w, want[1]) and near(rect.y, want[2]), string.format("%s : barre de zone de %.0f px, à %.0f px du haut", app.nom, rect.w, rect.y))
+		check(rect.x >= app.gauche and rect.x + rect.w <= app.w - app.droite and rect.y + rect.h < app.h * 0.32, string.format("%s : barre entière, dans le tiers haut (bas à %.0f px)", app.nom, rect.y + rect.h))
+		local found = {}
+		for _, e in list do
+			local x = math.min(rect.x + rect.w, e.rect.x + e.rect.w) - math.max(rect.x, e.rect.x)
+			local y = math.min(rect.y + rect.h, e.rect.y + e.rect.h) - math.max(rect.y, e.rect.y)
+			if x > 1 and y > 1 then table.insert(found, string.format("%s (%.0f × %.0f px)", e.name, x, y)) end
+		end
+		check(#found == 0, `{app.nom} : la barre de zone ne recouvre rien ({table.concat(found, " ; ")})`)
+	end
 end
 
 print(`{checks} vérification(s), {fails} échec(s)`)
