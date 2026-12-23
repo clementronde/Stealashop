@@ -5,7 +5,7 @@
 --
 --   Quand   : à chaque passage de la nuit au jour (NightCycleService.OnPhaseChanged), interrupteur lu à ce moment.
 --   Zone    : tirée parmi celles que le joueur le moins avancé du serveur peut braquer : de la zone 1 à la dernière dont il
---             atteint les deux chiffres du panneau (Shared/AdvicePanel, les couleurs vues par le joueur). Joueurs très écartés
+--             atteint les deux chiffres du panneau (Shared/EventReach, les couleurs vues par le joueur). Joueurs très écartés
 --             (Config MedianGap) : une aube sur deux, la zone médiane des présents, que la moitié d'entre eux au moins atteint.
 --   Magasin : tiré dans cette zone ; jamais celui de l'aube d'avant, jamais un magasin en cours de braquage (ouvert, rideau en
 --             attente, ouverture ou objet réservé) ou dont le remplissage est reporté (il effacerait les colis relevés).
@@ -25,9 +25,8 @@ local Shared = ReplicatedStorage.Shared
 local Settings = require(Shared.Config.FeaturedStore)
 local AnnounceConfig = require(Shared.Config.Announce)
 local Rarities = require(Shared.Config.Rarities)
-local Zones = require(Shared.Config.Zones)
-local AdvicePanel = require(Shared.AdvicePanel)
 local Announce = require(Shared.Announce)
+local EventReach = require(Shared.EventReach)
 local LiveFeatures = require(Shared.LiveFeatures)
 
 local NightCycleService = require(script.Parent.NightCycleService)
@@ -39,19 +38,6 @@ FeaturedStoreService.Priority = 245 -- V0 : après StoreHeistService et NightCyc
 local random = Random.new()
 local lastStoreId: string? = nil -- magasin vedette de l'aube d'avant
 local medianTurn = true -- une aube sur deux : la zone médiane, si les joueurs sont très écartés (MedianGap)
-
--- Dernière zone que `player` peut braquer (1 au moins).
-local function reachOf(player: Player): number
-	local reach = 1
-	for index = 2, #Zones do
-		local damage, speed = AdvicePanel.levels(player, Zones[index])
-		if damage ~= "Green" or speed ~= "Green" then
-			break
-		end
-		reach = index
-	end
-	return reach
-end
 
 -- Rareté garantie dans la zone `zone` : celle juste au-dessus du colis typique (la rareté où la moitié des colis est
 -- atteinte) ; nil si la zone n'a rien au-dessus.
@@ -111,7 +97,7 @@ local function onDawn()
 	end
 	local reaches: { number } = {}
 	for _, player in players do
-		table.insert(reaches, reachOf(player))
+		table.insert(reaches, EventReach.Of(player))
 	end
 	table.sort(reaches)
 	local first, reach = 1, reaches[1]
