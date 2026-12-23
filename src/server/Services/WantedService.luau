@@ -10,8 +10,8 @@
 --   - Le casseur resté devant la porte n'y est pas : UI_TheftAlert l'annonce déjà (PvPService, ScoutDistance).
 --   - Un joueur interdit de vol sur cette boutique n'y entre pas (PvPService le sort).
 --   - Boutique libre ou du bot : pas de liste.
--- Réseau : remote Wanted(userId, name, inside, holding), un message par changement (entrée, objet pris ou perdu, sortie), rien
--- entre deux ; `holding` = il porte un objet de ce propriétaire (PvPService.GetTheft).
+-- Réseau : remote Wanted(userId, name, inside, holding, itemId?, income?), un message par changement (entrée, objet pris ou perdu, sortie), rien
+-- entre deux ; `holding` = il porte un objet de ce propriétaire (PvPService.GetTheft), itemId et income ($/s) = lequel.
 -- Interrupteur lu à chaque passage ; coupé : ni liste, ni message.
 --
 -- API (serveur ; banc, barre de commande) :
@@ -23,6 +23,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage.Shared
 local LiveFeatures = require(Shared.LiveFeatures)
 local Net = require(Shared.Net.Net)
+local TheftScreens = require(Shared.TheftScreens)
 
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
@@ -46,7 +47,8 @@ end
 
 local function send(owner: Player, intruder: Player, inside: boolean, holding: boolean)
 	if owner.Parent == Players then
-		Net.Server.Wanted:Fire(owner, intruder.UserId, intruder.DisplayName, inside, holding)
+		local itemId, income = TheftScreens.Carried(PvPService.GetTheft(intruder), owner, DataService.Get(owner))
+		Net.Server.Wanted:Fire(owner, intruder.UserId, intruder.DisplayName, inside, holding, itemId, income)
 	end
 end
 

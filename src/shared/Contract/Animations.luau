@@ -240,6 +240,9 @@ Animations.Player = {
 	-- L-1004 (Clément, 22/12) : arrivée dans le jeu, le joueur casse l'écran de chargement (note
 	-- docs/claude/notes/2026-12-22_arrivee_casse_chargement.md). Marqueurs Impact, Grab et Release, répétés, comptés dans l'ordre.
 	{ Name = "LoadingBreak", Loop = false, Priority = "Action", Marker = "Impact" },
+	-- L-1002 (Clément, 22/12) : l'avatar 3D des écrans de vol (UI/PlayerView) : le voleur dans UI_Revenge, la victime dans UI_StealWin.
+	{ Name = "RevengeDance", Loop = true, Priority = "Action" },
+	{ Name = "VictimSad", Loop = true, Priority = "Action" },
 	-- L-1008 (Clément 22/12, validées ; Features.WeaponOwnAnims) : les 57 noms des neuf dernières armes, mêmes règles que L-998
 	-- (note docs/claude/notes/2026-12-22_armes_9_dernieres.md). Absents : l'attente et les coups d'avant.
 	-- pelle, massue cactus, piolet, marteau de lave

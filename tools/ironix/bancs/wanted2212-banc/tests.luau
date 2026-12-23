@@ -67,7 +67,7 @@ local street = S.outside + S.front * 20
 -- Écran gris au contrat : Template visible par erreur (le code doit le cacher), cadre décoratif autour du nom.
 local function screenFor()
 	local gui = make("ScreenGui", { Name = "UI_Wanted", Enabled = false, ResetOnSpawn = true })
-	local list = make("Frame", { Name = "List", Visible = true }, gui)
+	local list = make("Frame", { Name = "List", Visible = true, AbsoluteSize = { X = 0, Y = 0 } }, gui) -- AbsoluteSize : absente du faux d'a32
 	local template = make("Frame", { Name = "Template", Visible = true }, list)
 	make("ImageLabel", { Name = "Avatar", Image = "", Visible = true }, template)
 	make("TextLabel", { Name = "PlayerName", Text = "PLAYER", Visible = true }, make("Frame", { Name = "Plate", Visible = true }, template))

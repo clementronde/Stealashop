@@ -141,7 +141,7 @@ if not ON then
 	advance(2)
 	if PASS == "depot" then
 		local F = sharedModule("Config/Features")
-		check(F.Revenge == false and F.RevengeDev == false and F.StealWin == false and F.StealWinDev == false, "dépôt : Revenge et StealWin éteints partout")
+		check(F.Revenge == false and F.RevengeDev == true and F.StealWin == false and F.StealWinDev == true, "dépôt : Revenge et StealWin au DEV seul (Cantin 23/12), rien en PROD")
 		check(Mon.Revenge.Ready == false, "dépôt : Ready = false")
 		local PI = sharedModule("Config/ProductIds")
 		for i, price in { 19, 49, 99 } do
