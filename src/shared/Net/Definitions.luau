@@ -815,6 +815,16 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 (comme PromptExtraStands)
 	},
 	{
+		-- L-817, L-905 (Features.ContextOffers), absent du tableau 9.4 : clic sur la carte d'une offre proposée à cet endroit
+		-- (UI_ContextOffer). key = clé de l'offre (Config/ContextOffers) : l'intention seulement. ContextOfferService n'ouvre la
+		-- fenêtre d'achat que si c'est l'offre qu'il propose lui-même à ce joueur, là où il est maintenant ; sinon rien.
+		Name = "PromptContextOffer",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { id("key") },
+		RatePerSecond = 1, -- V0 (comme PromptExtraStands)
+	},
+	{
 		-- Cantin 18/12 (Features.RobuxGift), absent du tableau 9.4 : un joueur choisi dans UI_GiftPicker pour lui offrir une
 		-- offre de la boutique Robux (GiftController). key = clé de l'offre offerte (Config/Monetization.Gifts.ByKey), userId =
 		-- UserId du destinataire. GiftService vérifie tout (interrupteur, achats permis, offre offrable et créée, destinataire

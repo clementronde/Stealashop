@@ -214,6 +214,13 @@
 --       L-981 : point d'accroche posé par BaseShieldService ; appelé quand celui qui a cassé la porte de ce braquage (porte
 --       refaite depuis ou non) prend un objet chez un vrai joueur : avant (taken = false ; false refuse la prise, le message est
 --       à l'accroche), puis quand l'objet est pris (taken = true). Pas pour un objet ramassé dehors. Sans yield. nil : rien.
+--   PvPService.QuickGrab(player, spend, plot) -> boolean
+--       L-905 : point d'accroche posé par ContextOfferService (false par défaut) ; au début du maintien d'une prise permise.
+--       spend = false : ce joueur a-t-il une prise payée sans rester appuyé ? Alors l'objet est pris tout de suite, aux règles
+--       strictes de la fin du maintien ; spend = true : l'objet est pris, la prise payée est retirée. Sans yield.
+--   PvPService.Refusal(player, plot, inside) -> string?
+--       L-817, L-905 : raison, sans message ni effet, qui interdit à `player` de casser la porte de `plot` (débutant, tuto,
+--       chargement, interdiction, boutique libre ; le verrou et le bouclier sont à leurs services) ou, inside, d'y voler ; nil : rien.
 --   Branchés par TheftAlertService (DEV-042) : Adrénaline de la victime, réannonce de l'alerte quand
 --   plusieurs vols ont lieu chez elle, Lifetime.Defenses ; côté client, TheftAlertController.
 --
@@ -576,6 +583,9 @@ local PvPService = {}
 PvPService.Priority = PRIORITY
 PvPService.AfterSteal = nil :: ((thief: Player, victim: Player, entry: any) -> ())?
 PvPService.BreakerSteals = nil :: ((thief: Player, plot: Model, taken: boolean) -> boolean)?
+function PvPService.QuickGrab(_player: Player, _spend: boolean, _plot: Model): boolean
+	return false
+end
 
 -- Mini-jeu du verrou (Cantin 17/12, Features.LockTrapGame / …Dev) : point d'accroche, « non » par défaut (rien ne change).
 -- LockTrapService le remplace : un joueur retenu dans une boutique verrouillée n'est pas sorti devant la porte par les
@@ -2302,6 +2312,13 @@ local function onStealItem(player: Player, plotIndex: number, slotIndex: number,
 		return
 	end
 	holds[player] = { Plot = plot, Victim = victim, Slot = slotIndex, Uid = uid, StartedAt = now, Floor = false }
+	if PvPService.QuickGrab(player, false, plot) and stealRefusal(player, plot, slotIndex) == nil then -- L-905
+		holds[player] = nil
+		grant(player, victim, plot, slotIndex, uid)
+		if thefts[player] ~= nil then
+			PvPService.QuickGrab(player, true, plot)
+		end
+	end
 end
 
 -- Vague 31 (L-112) : StealFloorItem(plotIndex, itemUid, phase), objet sous antivol au sol ; comme StealItem.
@@ -2364,6 +2381,13 @@ local function onStealFloorItem(player: Player, plotIndex: number, itemUid: stri
 		return
 	end
 	holds[player] = { Plot = plot, Victim = victim, Slot = 0, Uid = itemUid, StartedAt = now, Floor = true }
+	if PvPService.QuickGrab(player, false, plot) then -- L-905 (floorRefusal est déjà strict)
+		holds[player] = nil
+		grantFloor(player, victim, plot, itemUid)
+		if thefts[player] ~= nil then
+			PvPService.QuickGrab(player, true, plot)
+		end
+	end
 end
 
 -- Défense par le propriétaire ------------------------------------------------------------------------------------
@@ -2862,6 +2886,20 @@ end
 -- Cantin 21/12 : `player` est-il un débutant qu'on ne peut pas voler (Features.BeginnerRobShield) ? Sans yield.
 function PvPService.IsBeginnerProtected(player: Player): boolean
 	return beginnerSafe(player)
+end
+
+-- L-817, L-905 (ContextOfferService) : voir l'en-tête. Mêmes règles que canBeHit (porte) et shopRefusal (vol).
+function PvPService.Refusal(player: Player, plot: Model, inside: boolean): string?
+	if inside then
+		return (shopRefusal(player, plot))
+	end
+	local victim = PlotService.GetOwner(plot)
+	if victim == player or (victim == nil and not isBotPlot(plot)) then
+		return "sa boutique, ou une boutique libre"
+	elseif tutorialSafe(victim) or loadingSafe(victim) or beginnerSafe(victim) then
+		return "propriétaire protégé"
+	end
+	return if banLeft(player, plot) > 0 then "interdit de voler cette boutique" else nil
 end
 
 -- Cantin 21/12 (WantedService) : `player`, là et vivant, est-il dans la boutique `plot` (Bounds, étage compris, Shared/ShopInside),

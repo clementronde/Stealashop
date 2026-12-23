@@ -5202,6 +5202,21 @@ local Features = {
 	-- prix de Clément (23/12). En vente, Lock 10 min sort de la boutique. Demande aussi BaseShield. false = ni offre ni achat.
 	BaseShieldShop = false,
 	BaseShieldShopDev = false,
+	-- L-817, L-905 (Réserve, Cantin 14/12 : « ce sera pour le prochain ») : offres Robux selon l'endroit (ContextOfferService,
+	-- Config/ContextOffers). ContextOffers : l'effet de ce qui est payé et la proposition ; false = rien de proposé, un reçu reste
+	-- à Roblox, ce qui est déjà payé attend au profil, exactement comme avant pour tous. Éteint partout : aucun produit créé.
+	ContextOffers = false,
+	ContextOffersDev = false,
+	-- La vente de chaque offre, seule (demande aussi ContextOffers) : Lock 30 min, porte d'un coup, vitrine d'un coup, Quick
+	-- Grab. false = plus proposée ; ce qui est payé est livré et sert quand même. Lus à chaque usage.
+	ContextShopLock30 = false,
+	ContextShopLock30Dev = false,
+	ContextDoorSmash = false,
+	ContextDoorSmashDev = false,
+	ContextWindowSmash = false,
+	ContextWindowSmashDev = false,
+	ContextQuickGrab = false,
+	ContextQuickGrabDev = false,
 	-- L-999 (Clément et Cantin, 22/12) : objet ramené d'un magasin PNJ (remote ItemSecured, from = "Store"), le bandeau
 	-- UI_Escape.SecuredBanner tombe du haut 2 s à la place de Card, Banner, Veil et SecuredFx (UiFeelController,
 	-- Escape/SecuredBanner). Lu à chaque arrivée. Un objet volé à un joueur garde la carte. false = la carte, comme avant.

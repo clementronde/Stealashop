@@ -45,6 +45,13 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local PvP = require(Config:WaitForChild("PvP"))
+-- L-905 : maintien de l'invite « Steal », 0 avec une prise Quick Grab payée ; module absent (faux arbre d'un banc) : normal.
+local function stealHold(plot: Instance?): number
+	local ok, hold = pcall(function(): any
+		return (require :: any)(Config:FindFirstChild("ContextOffers")).HoldTime(Players.LocalPlayer, plot, PvP.StealGrabTime)
+	end)
+	return if ok and type(hold) == "number" then hold else PvP.StealGrabTime
+end
 local Items = require(Config:WaitForChild("Items"))
 local Mutations = require(Config:WaitForChild("Mutations"))
 local Rarities = require(Config:WaitForChild("Rarities"))
@@ -396,6 +403,7 @@ local function refreshFloorView(view: FloorView, now: number, origin: Vector3?)
 	if stealPrompt then
 		local parent = view.model.Parent
 		local open = parent ~= nil and parent:GetAttribute(STEAL_OPEN_ATTRIBUTE) == true
+		stealPrompt.HoldDuration = stealHold(parent) -- L-905 (Quick Grab)
 		stealPrompt.Enabled = not unlocked and open and localPlayer:GetAttribute(CARRYING_ATTRIBUTE) == nil
 	end
 end
@@ -559,7 +567,7 @@ local function addFloorView(inst: Instance)
 			view.connections,
 			prompt.Triggered:Connect(function()
 				holdBegan = nil
-				fire("End") -- fin du maintien
+				fire(if prompt.HoldDuration > 0 then "End" else "Begin") -- fin du maintien ; sans maintien (Quick Grab, L-905) : début
 				playAnimation("Grab")
 			end)
 		)

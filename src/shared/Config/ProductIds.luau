@@ -141,6 +141,12 @@ local Dev: { [string]: number } = {
 	BaseShield1h = 0,
 	BaseShield24h = 0,
 	BaseShield72h = 0,
+	-- L-817, L-905 (Features.ContextOffers ; Config/ContextOffers) : Lock 30 min, porte d'un coup, vitrine d'un coup, Quick Grab ;
+	-- pas encore créés (au nom du groupe) : 0 = jamais proposés. PROD dans Config/Monetization.
+	ShopLock30 = 0,
+	DoorSmash = 0,
+	WindowSmash = 0,
+	QuickGrab = 0,
 	-- L-950 (Features.RobuxCatalogL950) : Server Cash et Server Speed ×2 / ×4 / ×8, 30 min pour tout le serveur, 19 / 49 / 99 R$ ;
 	-- pas encore créés (au nom du groupe) : 0 = « Soon », rien vendu. PROD dans Config/Monetization.
 	ServerCash2 = 3747321341,

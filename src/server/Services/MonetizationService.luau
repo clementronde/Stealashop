@@ -309,8 +309,9 @@ type CratePack = Monetization.CratePack
 -- L-467 partie 1 : levelTier = numéro du palier « +1 LEVEL » du tapis acheté (product : MonetizationService.LevelSkip.productOf).
 -- Cantin 17/12 : offline = le ×2 des gains hors ligne (product : MonetizationService.OfflineDouble.productOf).
 -- Cantin 18/12 (cadeaux) : gift = l'offre offerte par ce produit cadeau (product : gift.Product ; reçu : MonetizationService.Gift).
+-- L-817, L-905 : context = une offre proposée selon l'endroit (product : context.Product ; don : MonetizationService.ContextOffers).
 -- L-1002 : revenge = le palier de la copie d'un objet volé (product : revenge.Product ; don : MonetizationService.Revenge).
-type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer?, ad: boolean?, levelTier: number?, offline: boolean?, gift: Monetization.GiftOffer?, revenge: Monetization.RevengeOffer? }
+type Sale = { product: Product, tier: Tier?, pack: CratePack?, item: Monetization.ItemRobuxOffer?, bubble: Monetization.BubbleOffer?, ad: boolean?, levelTier: number?, offline: boolean?, gift: Monetization.GiftOffer?, revenge: Monetization.RevengeOffer?, context: Monetization.ContextOffer? }
 
 -- 22/12 (Trials) : Trial = essai gratuit ; Unsure = Roblox le dit possédé mais n'a pas dit s'il est acheté. count : l'achat,
 -- s'il est prouvé plus tard, compte au classement (fait ou commencé dans cette séance). nones : réponses « plus rien » de suite.
@@ -2828,6 +2829,32 @@ function MonetizationService.BaseShield.grant(player: Player, product: Product):
 	return `bouclier de base prolongé de {product.ShieldSeconds} s`
 end
 
+-- L-817, L-905 (Features.ContextOffers) : offres proposées selon l'endroit (Config/ContextOffers), même chemin que le bouclier. Le
+-- don écrit au profil (ContextOfferService.GrantFor, sans sauvegarde à lui) dans la même exécution que le PurchaseId. Vente
+-- coupée : livré quand même. Effet coupé, offre mal réglée ou service absent : reçu laissé à Roblox, don à refaire gardé. Lock
+-- 30 min : aussi les refus de Lock 10 min (verrou coupé, joueur sans boutique).
+MonetizationService.ContextOffers = {}
+
+function MonetizationService.ContextOffers.problem(player: Player, offer: Monetization.ContextOffer): string?
+	local service = MonetizationService.VIP.service("ContextOfferService")
+	if service == nil or type(service.GrantFor) ~= "function" then
+		return "ContextOfferService absent"
+	elseif not service.IsOn() then
+		return "offres selon l'endroit coupées dans ce jeu (Features.ContextOffers)"
+	elseif offer.Product.LockMinutes ~= nil then
+		return MonetizationService.Lock10.problem(player, offer.Product)
+	end
+	return if finite(offer.Uses) >= 1 then nil else `{offer.Key} mal réglé (Uses)`
+end
+
+function MonetizationService.ContextOffers.grant(player: Player, offer: Monetization.ContextOffer): string
+	local ok, detail = MonetizationService.VIP.service("ContextOfferService").GrantFor(player, offer)
+	if ok ~= true then
+		error(`ContextOfferService.GrantFor refusé ({tostring(detail)})`)
+	end
+	return tostring(detail)
+end
+
 -- Raison pour laquelle le profil ne peut pas recevoir ce produit maintenant (rien n'est alors noté),
 -- ou nil.
 local function cannotGrant(player: Player, data: Data, sale: Sale): string?
@@ -2838,6 +2865,9 @@ local function cannotGrant(player: Player, data: Data, sale: Sale): string?
 	if sale.revenge ~= nil then -- L-1002 : copie d'un objet volé
 		local problem = MonetizationService.Revenge.problem
 		return if problem ~= nil then problem(player, data, sale.revenge) else "RevengeService absent"
+	end
+	if sale.context ~= nil then
+		return MonetizationService.ContextOffers.problem(player, sale.context) -- L-817, L-905 : offre selon l'endroit
 	end
 	if sale.levelTier ~= nil then
 		return MonetizationService.LevelSkip.problem(player) -- L-467 partie 1 : +1 LEVEL du tapis
@@ -3426,6 +3456,8 @@ local function grant(player: Player, data: Data, sale: Sale): string
 		return MonetizationService.OfflineDouble.grant(player) -- Cantin 17/12 : ×2 des gains hors ligne
 	elseif sale.revenge ~= nil then
 		return (MonetizationService.Revenge.grant :: any)(player, data, sale.revenge) -- L-1002 : copie d'un objet volé
+	elseif sale.context ~= nil then
+		return MonetizationService.ContextOffers.grant(player, sale.context) -- L-817, L-905 : offre selon l'endroit
 	elseif sale.levelTier ~= nil then
 		return MonetizationService.LevelSkip.grant(player, sale) -- L-467 partie 1 : +1 LEVEL du tapis
 	elseif sale.ad then
@@ -4568,6 +4600,10 @@ local function buildSales(crateOnly: boolean?): (number, number)
 		-- reçu payé est toujours livré ; l'interrupteur ne décide que de l'offre et de la fenêtre d'achat).
 		for _, offer in Monetization.Revenge.Offers do
 			add(offer.Id, { product = offer.Product, tier = nil, revenge = offer })
+		end
+		-- L-817, L-905 : offres selon l'endroit, produits créés (Id ≠ 0), vente coupée comprise (un reçu payé est livré).
+		for _, offer in Monetization.ContextOffers do
+			add(offer.Id, { product = offer.Product, tier = nil, context = offer })
 		end
 	end
 	-- 15/12 (L-911, Features.TreadmillAd) : récompense de la pub du tapis, boutique coupée comprise, seulement si AdRewardService
