@@ -61,7 +61,8 @@
 -- ensuite ; achat réussi : Owned à la place de BuyButton ; tapis : l'image du Decal UI_Icon_Treadmill_<Variante> du niveau
 -- proposé. Élément, attribut ou image absent, ou coupé : comme avant.
 --
--- API : aucune (Shared/UnlockBannerRules pour les bancs).
+-- API : UnlockBannerController.Close() -> boolean   comme la croix ; faux : rien à fermer (ButtonB, Config/Gamepad.Cards)
+--       (règles : Shared/UnlockBannerRules pour les bancs).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -841,9 +842,7 @@ local function bind(gui: ScreenGui)
 		table.insert(made.connections, Motion.Activated(buy :: GuiButton):Connect(onBuy))
 	end
 	local function onClose()
-		if current ~= nil and not busy and os.clock() >= shownAt + ENTER then
-			leave()
-		end
+		UnlockBannerController.Close()
 	end
 	local close = (banner:FindFirstChild("CloseButton") or Find.path(banner, "CloseButton"))
 	if close and close:IsA("GuiButton") then
@@ -875,6 +874,14 @@ local function bind(gui: ScreenGui)
 			unbind()
 		end
 	end))
+end
+
+function UnlockBannerController.Close(): boolean
+	if current == nil or busy or os.clock() < shownAt + ENTER then
+		return false
+	end
+	leave()
+	return true
 end
 
 local function check()

@@ -12,6 +12,7 @@
 --   - TopLeftRow avec l'attribut FollowTopbarInset = true (Config/Hud.TopLeftRow) : calé sur la place libre de la
 --     barre de Roblox, bord gauche à GuiService.TopbarInset.Min.X + Gap px, centré en hauteur dans la barre ;
 --     recalculé quand TopbarInset, sa taille ou la place de son parent changent. Seul Position est écrit (en px).
+--     Sur console, jamais dans les marges télé (L-980).
 --     Barre de hauteur nulle (barre de Roblox coupée) ou attribut absent : la place de Clément est gardée.
 --   - RebirthButton : caché par Clément tant que la renaissance est coupée ; montré quand elle est ouverte
 --     (attribut Rebirths du Player, posé par RebirthService) ; recaché quand l'attribut disparaît, s'il a été montré
@@ -171,6 +172,19 @@ end
 
 -- TopLeftRow (vague 63, L-202) ------------------------------------------------------------------
 
+-- Console (L-980) : marges télé de Controllers/UI/HudDevice ; (0, 0) ailleurs ou sans lui (banc).
+local function tvMargin(): Vector2
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("HudDevice") else nil
+	if module and module:IsA("ModuleScript") then
+		local ok, api = pcall(require, module)
+		if ok and type(api) == "table" and type((api :: any).TvMargin) == "function" then
+			return (api :: any).TvMargin()
+		end
+	end
+	return Vector2.new(0, 0)
+end
+
 -- Cale `row` sur la place libre de la barre de Roblox (GuiService.TopbarInset, en px de l'écran entier) :
 -- bord gauche à Min.X + Gap, centre vertical au milieu de la barre. Position est écrite en px dans le
 -- repère du parent (sa place à l'écran est retirée), en tenant compte de l'AnchorPoint de Clément.
@@ -192,8 +206,9 @@ local function placeRow(row: GuiObject, guiService: GuiService)
 	end
 	local size = row.AbsoluteSize
 	local anchor = row.AnchorPoint
-	local left = inset.Min.X + ROW.Gap
-	local top = (inset.Min.Y + inset.Max.Y) / 2 - size.Y / 2
+	local tv = tvMargin()
+	local left = math.max(inset.Min.X + ROW.Gap, tv.X)
+	local top = math.max((inset.Min.Y + inset.Max.Y) / 2 - size.Y / 2, tv.Y)
 	local position = UDim2.fromOffset(
 		math.round(left + anchor.X * size.X - origin.X),
 		math.round(top + anchor.Y * size.Y - origin.Y)

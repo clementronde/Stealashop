@@ -343,10 +343,16 @@ end
 
 local function hudTop(): number
 	local kind = device()
-	if kind == nil or kind == "Console" then
-		return HUD_TOP -- 4 px, la valeur de la note sur console
+	local full = game:GetService("GuiService"):GetInsetArea(Enum.ScreenInsets.None)
+	if kind == "Console" then
+		-- 4 px, la valeur de la note sur console ; sans barre de Roblox au-dessus, la marge télé (L-980).
+		local api = helper(script.Parent:FindFirstChild("UI"), "HudDevice")
+		local margin: number = if api and api.TvMargin then (api :: any).TvMargin().Y else 0
+		return math.max(HUD_TOP, full.Min.Y + margin)
+	elseif kind == nil then
+		return HUD_TOP
 	end
-	return game:GetService("GuiService"):GetInsetArea(Enum.ScreenInsets.None).Min.Y + 8
+	return full.Min.Y + 8
 end
 
 -- Lot H : échelle du cadre (UIScale NextZoneScale), 1 sans elle.

@@ -354,6 +354,10 @@ local RobuxShopFolder = new("Folder", "RobuxShop", Controllers)
 module("TrainingTiers", RobuxShopFolder, nil, { Close = function()
 	tierCloses += 1
 end })
+local chased = false -- 23/12 : vigile aux trousses
+module("ChaseController", Controllers, nil, { IsChased = function(): boolean
+	return chased
+end })
 local PadController = module("GamepadController", Controllers, "client/Controllers/GamepadController.luau")
 -- L-974 : vrais contrôleurs de l'offre Starter Pack et du sondage (fermetures appelées par ButtonB).
 module("Boosts", ConfigFolder, "shared/Config/Boosts.luau")
@@ -663,5 +667,194 @@ check(pcall(Pad.HideConsoleChat), "console sans ChatWindowConfiguration : aucune
 tenFoot = false
 check(has("client/Controllers/GamepadController.luau", "pcall(GamepadController.HideConsoleChat)"), "GamepadController.Start cache le chat de la console")
 check(has("shared/Config/Tutorial.luau", 'Gamepad = "PRESS SELECT, THEN THE BAG"'), "tuto : consigne du sac à la manette")
+
+-- 10. 23/12 : cartes posées seules sur le jeu, sondage pendant une fuite, sortie du HUD
+do
+	local calls: { [string]: number } = {}
+	local guis: { [string]: any } = {}
+	local function owner(name: string, answer: any)
+		calls[name] = 0
+		module(name, Controllers, nil, { Close = function(): any
+			calls[name] += 1
+			return answer
+		end })
+	end
+	owner("TheftScreensController", nil)
+	owner("HelpInviteController", nil)
+	owner("TreadmillAdController", nil)
+	local unlockAnswer = false
+	module("UnlockBannerController", Controllers, nil, { Close = function(): any
+		calls.Unlock = (calls.Unlock or 0) + 1
+		return unlockAnswer
+	end })
+	local placing: any = nil
+	module("InventoryController", Controllers, nil, { GetState = function(): any
+		return { Placing = placing }
+	end })
+	local function pressB(): any
+		return bindings.GamepadBack.fn("GamepadBack", Enum.UserInputState.Begin, input("ButtonB"))
+	end
+	local hud = screen("UI_HUD", 1)
+	hud.Enabled = true
+	local hudShop = button("RobuxShopButton", hud, 100, 360)
+	local function carte(name: string): any
+		guis[name] = screen(name, 6)
+		return new("Frame", "Panel", guis[name], { Visible = true })
+	end
+	local revenge = carte("UI_Revenge")
+	local revengeClose = button("Hit_Close", revenge, 700, 40)
+	local getBack = button("Hit_GetBack", revenge, 500, 120)
+	local unlock = carte("UI_NextPurchase")
+	local unlockCross = button("CloseButton", unlock, 100, 10)
+	button("Pill", unlockCross, 100, 10)
+	local unlockBuy = button("BuyButton", unlock, 600, 60)
+
+	for _, case in { { "UI_Revenge", "TheftScreensController" }, { "UI_StealWin", "TheftScreensController" }, { "UI_NextPurchase", "UnlockBannerController" },
+		{ "UI_HelpInvite", "HelpInviteController" }, { "UI_TreadmillAd", "TreadmillAdController" }, { "UI_TreadmillAd_F2R", "TreadmillAdController" } } do
+		local spec = GamepadCfg.Cards[case[1]]
+		check(spec ~= nil and spec.Module == case[2] and spec.Close == "Close" and GamepadCfg.Popups[case[1]] == nil, `Config/Gamepad.Cards.{case[1]} → {case[2]}.Close, pas une fenêtre`)
+	end
+	check(GamepadCfg.Popups.UI_Poll.Calm == true and GamepadCfg.Popups.UI_Poll_F2R.Calm == true and GamepadCfg.Popups.UI_StarterPack.Calm == nil, "le sondage seul est Calm")
+
+	-- 10a. UI_Revenge arrive : la main reste au joueur ; B la ferme, une fois
+	setInput("Gamepad")
+	closeAll2()
+	Pad.Update()
+	guis.UI_Revenge.Enabled = true
+	Pad.Update()
+	Pad.Update()
+	check(GuiService.SelectedObject == nil and Pad.GetState().Menu == nil, "UI_Revenge montré : aucune sélection prise, pas une fenêtre")
+	check(pressB() == Enum.ContextActionResult.Sink and calls.TheftScreensController == 1, "ButtonB : UI_Revenge fermé (TheftScreensController.Close)")
+	-- 10b. B sert déjà : pose d'un objet, fenêtre par-dessus
+	placing = "uid1"
+	check(pressB() == Enum.ContextActionResult.Pass and calls.TheftScreensController == 1, "pose d'un objet en cours : ButtonB laissé à la pose")
+	placing = nil
+	shop.Enabled = true
+	Pad.Update()
+	local closedBefore = shopClosed
+	check(pressB() == Enum.ContextActionResult.Sink and shopClosed == closedBefore + 1 and calls.TheftScreensController == 1, "boutique ouverte : ButtonB ferme la boutique, pas la carte")
+	Pad.Update()
+	-- 10c. Select : la sélection de Roblox part sur le bouton de la carte ; ensuite libre
+	GuiService.SelectedObject = hudShop
+	Pad.Update()
+	check(GuiService.SelectedObject == getBack, `Select avec UI_Revenge montré : Hit_GetBack choisi, pas la croix ({GuiService.SelectedObject and GuiService.SelectedObject.Name})`)
+	GuiService.SelectedObject = hudShop
+	Pad.Update()
+	check(GuiService.SelectedObject == hudShop, "déjà dans les boutons : le joueur va où il veut")
+	GuiService.SelectedObject = getBack
+	check(pressB() == Enum.ContextActionResult.Sink and GuiService.SelectedObject == nil, "ButtonB dans la carte : fermée, sélection rendue")
+	revengeClose.Visible = true
+	guis.UI_Revenge.Enabled = false
+	Pad.Update()
+	-- 10d. sans carte ni fenêtre : B sort du HUD, sinon l'appui passe
+	GuiService.SelectedObject = hudShop
+	Pad.Update()
+	check(GuiService.SelectedObject == hudShop, "Select sans carte : la sélection de Roblox est gardée")
+	check(pressB() == Enum.ContextActionResult.Sink and GuiService.SelectedObject == nil, "ButtonB dans le HUD : sélection rendue (le perso remarche)")
+	check(pressB() == Enum.ContextActionResult.Pass, "ButtonB sans rien à fermer : l'appui passe")
+	-- 10e. bandeau « Unlock » : écran toujours allumé, rien à fermer = l'appui passe
+	guis.UI_NextPurchase.Enabled = true
+	check(pressB() == Enum.ContextActionResult.Pass and calls.Unlock == 1, "bandeau rentré (Close rend faux) : l'appui passe")
+	unlockAnswer = true
+	check(pressB() == Enum.ContextActionResult.Sink, "bandeau montré : ButtonB le ferme")
+	Pad.Update()
+	GuiService.SelectedObject = hudShop
+	Pad.Update()
+	check(GuiService.SelectedObject == unlockBuy, `Select sur le bandeau : BuyButton, pas le dessin de la croix ({GuiService.SelectedObject and GuiService.SelectedObject.Name})`)
+	unlock.Visible = false -- bandeau rentré
+	Pad.Update()
+	check(GuiService.SelectedObject == nil, "bandeau rentré : sélection rendue")
+	guis.UI_NextPurchase.Enabled = false
+
+	-- 10f. sondage : jamais la main pendant une fuite, un vol, ou l'arme au poing
+	local character: any = new("Model", "Perso")
+	for _, case in { { "vigile aux trousses", function(on: boolean) chased = on end }, { "objet porté", function(on: boolean) player:SetAttribute("Carrying", if on then "x" else nil) end },
+		{ "dans un magasin", function(on: boolean) player:SetAttribute("StealthStore", if on then "s" else nil) end },
+		{ "arme en main", function(on: boolean)
+			player.Character = if on then character else nil
+			if on then new("Tool", "Bat", character) end
+		end } } do
+		local label, set = case[1] :: string, case[2] :: any
+		closeAll2()
+		Pad.Update()
+		set(true)
+		poll.Enabled = true
+		Pad.Update()
+		check(GuiService.SelectedObject == nil and Pad.GetState().Menu == nil, `sondage, {label} : aucune sélection prise`)
+		set(false)
+		Pad.Update()
+		check(GuiService.SelectedObject == nil, `sondage, {label} : toujours rien une fois libre (pas de prise en pleine course)`)
+		GuiService.SelectedObject = hudShop
+		Pad.Update()
+		check(GuiService.SelectedObject == choiceButtons[1], `sondage, {label} : Select mène au premier choix`)
+	end
+	closeAll2()
+	Pad.Update()
+	poll.Enabled = true
+	Pad.Update()
+	check(GuiService.SelectedObject == choiceButtons[1], "sondage, joueur libre : premier choix choisi, comme avant")
+	chased = true
+	Pad.Update()
+	check(GuiService.SelectedObject == nil, "poursuite pendant le sondage : la main rendue tout de suite")
+	chased = false
+	check(pressB() == Enum.ContextActionResult.Sink, "sondage en carte : ButtonB le ferme")
+
+	-- 10g. coupé : ButtonB ne touche ni carte ni HUD
+	closeAll2()
+	liveOn.GamepadSupport = false
+	guis.UI_Revenge.Enabled = true
+	GuiService.SelectedObject = hudShop
+	local count = calls.TheftScreensController
+	Pad.Update()
+	check(pressB() == Enum.ContextActionResult.Pass and calls.TheftScreensController == count and GuiService.SelectedObject == hudShop, "coupé : ButtonB passe, carte et sélection inchangées")
+	liveOn.GamepadSupport = true
+	guis.UI_Revenge.Enabled = false
+	GuiService.SelectedObject = nil
+end
+-- 11. 23/12 : textes à la manette
+check(GamepadCfg.Texts.GiftReady == "Ready! Press CLAIM." and has("client/Controllers/RewardsController.luau", "if Gamepad.SupportOn() and Gamepad.IsActive() then Gamepad.Config().Texts.GiftReady else hints.Ready"), "Free Gift : jamais « Tap » à la manette")
+
+-- 12. 23/12 (L-980) : marges télé de ce que le code place lui-même ; vraies fonctions, sorties de leur fichier
+do
+	local V2 = {}
+	V2.__add = function(a: any, b: any): any
+		return setmetatable({ X = a.X + b.X, Y = a.Y + b.Y }, V2)
+	end
+	local Vector2 = { new = function(x: number, y: number): any
+		return setmetatable({ X = x, Y = y }, V2)
+	end }
+	local function extract(file: string, name: string): string
+		local text = string.match(src(file), `\nlocal function {name}%b().-\nend\n`)
+		return string.gsub(assert(text, name), `^\nlocal function {name}`, "return function") :: any
+	end
+	local tv = Vector2.new(0, 0)
+	local fakeUDim2 = { fromOffset = function(x: number, y: number): any
+		return { X = x, Y = y }
+	end }
+	local placeRow = (assert(loadstring("local ROW, UDim2, Vector2, tvMargin = ...\n" .. extract("client/Controllers/HudMenuController.luau", "placeRow"))) :: any)(
+		{ Gap = 8 }, fakeUDim2, Vector2, function(): any
+			return tv
+		end)
+	local function row(): any
+		local made: any = { AbsoluteSize = { X = 302, Y = 44 }, AnchorPoint = { X = 0, Y = 0 } }
+		placeRow(made, { TopbarInset = { Min = { X = 120, Y = 0 }, Max = { X = 1920, Y = 58 } } })
+		return made.Position
+	end
+	local pc = row()
+	check(pc.X == 128 and pc.Y == 7, `PC : rangée du haut dans la barre de Roblox, comme avant ({pc.X}, {pc.Y})`)
+	tv = Vector2.new(96, 54)
+	local console = row()
+	check(console.X == 128 and console.Y == 54, `console : rangée du haut à 54 px du haut ({console.X}, {console.Y})`)
+	local function shift(x0: number, y0: number, margin: any): any
+		local fn = (assert(loadstring("local Settings, Vector2, tv = ...\n" .. string.gsub(extract("client/Controllers/PromptDynamicController.luau", "shiftFor"), "ring: Rect%?", "ring: any"))) :: any)(
+			{ ScreenMargin = 12, TutorialGap = 8 }, Vector2, margin)
+		return fn({ X0 = x0, Y0 = y0, X1 = x0 + 200, Y1 = y0 + 72 }, nil, { X = 1920, Y = 1080 }, 58)
+	end
+	local left, right, zero = shift(0, 1050, tv), shift(1800, 0, tv), Vector2.new(0, 0)
+	check(left.X == 96 and left.Y == 1080 - 54 - 72 - 1050, `console : invite en bas à gauche ramenée à 96 et 54 px ({left.X}, {left.Y})`)
+	check(right.X == 1920 - 96 - 200 - 1800 and right.Y == 70, `console : invite en haut à droite à 96 px du bord, sous la barre ({right.X}, {right.Y})`)
+	local before = shift(0, 1050, zero)
+	check(before.X == 12 and before.Y == 1080 - 12 - 72 - 1050, `ailleurs : 12 px, comme avant ({before.X}, {before.Y})`)
+end
 
 print(`banc manette1812 : {checks} vérification(s), {fails} échec(s)`)

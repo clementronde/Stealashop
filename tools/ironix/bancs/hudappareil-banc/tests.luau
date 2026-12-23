@@ -378,6 +378,7 @@ local BARRE = 58
 
 ---------------------------------------------------------------- monde : vrais HudController, HotbarController, UI/HudDevice et Shared
 local function world(app, options)
+	local BARRE = options.barre or BARRE -- 23/12 : console sans barre de Roblox
 	table.clear(loops)
 	table.clear(warnings)
 	local starter = starterGui()
@@ -508,6 +509,7 @@ local function world(app, options)
 	local W = { Hud = screens.UI_HUD, Bar = screens.UI_Hotbar.Bar, Ad = screens.UI_TreadmillAd, UIS = uis, Core = core, App = app, Nuit = nuit,
 		Camera = workspace.CurrentCamera, Inventaire = function() for _, fn in listeners do fn() end end }
 	-- Section 7 : la barre de zone (vrai TreadmillGoalController), joueur sur le tapis ; taille du modèle v8 relevée le 23/12.
+	W.Marge = function() return req(ui:FindFirstChild("HudDevice")).TvMargin() end
 	W.BarreDeZone = function()
 		local goal = new("BillboardGui", { Name = "BB_TreadmillGoal", Size = UDim2.fromOffset(352, 107) }, new("Folder", { Name = "Assets" }, replicated))
 		new("Frame", { Name = "Panel", Visible = true, Position = UDim2.new(0, 0, 0, 0), Size = UDim2.fromScale(1, 1), AnchorPoint = Vector2.new(0, 0) }, goal)
@@ -805,6 +807,20 @@ if SOURCES["client/Controllers/TreadmillGoalController.luau"] then
 		end
 		check(#found == 0, `{app.nom} : la barre de zone ne recouvre rien ({table.concat(found, " ; ")})`)
 	end
+end
+
+---------------------------------------------------------------- 8. console (Cantin 23/12, L-980) : 96 px à gauche et à droite, 54 en haut et en bas
+do
+	local W = world(APPAREILS[5], { pose = true, barre = 0 })
+	local bar = W.BarreDeZone()
+	local rect = W.Mesure()[bar]
+	check(near(rect.y, 54), string.format("console sans barre de Roblox : objectif de zone à 54 px du haut (%.0f)", rect.y))
+	for i, app in APPAREILS do
+		local margin = world(app, { pose = true }).Marge()
+		check(near(margin.X, if i == 5 then 96 else 0) and near(margin.Y, if i == 5 then 54 else 0), `{app.nom} : HudDevice.TvMargin ({margin.X}, {margin.Y})`)
+	end
+	local off = world(APPAREILS[5], { pose = true, coupe = { "GamepadSupport" } }).Marge()
+	check(off.X == 0 and off.Y == 0, "GamepadSupport coupé : aucune marge")
 end
 
 print(`{checks} vérification(s), {fails} échec(s)`)

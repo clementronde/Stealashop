@@ -212,21 +212,35 @@ local function tutorialRing(inset: Vector2): Rect?
 	return nil
 end
 
+-- Console (L-980) : marges télé de Controllers/UI/HudDevice, relues à chaque invite montrée ; (0, 0) ailleurs ou sans lui (banc).
+local tv = Vector2.new(0, 0)
+local function readTv()
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("HudDevice") else nil
+	if module and module:IsA("ModuleScript") then
+		local ok, api = pcall(require, module)
+		if ok and type(api) == "table" and type((api :: any).TvMargin) == "function" then
+			tv = (api :: any).TvMargin()
+		end
+	end
+end
+
 -- Écart à donner au rectangle `rect` des invites du groupe : à côté de l'anneau, puis dans l'écran.
 local function shiftFor(rect: Rect, ring: Rect?, view: Vector2, top: number): Vector2
-	local margin, gap = Settings.ScreenMargin, Settings.TutorialGap
+	local gap = Settings.TutorialGap
+	local marginX, marginY = math.max(Settings.ScreenMargin, tv.X), math.max(Settings.ScreenMargin, tv.Y - top)
 	local dx, dy = 0, 0
 	if ring and rect.X0 < ring.X1 + gap and rect.X1 > ring.X0 - gap and rect.Y0 < ring.Y1 + gap and rect.Y1 > ring.Y0 - gap then
 		dy = ring.Y0 - gap - rect.Y1 -- au-dessus de l'anneau
-		if rect.Y0 + dy < top + margin then
+		if rect.Y0 + dy < top + marginY then
 			dy = ring.Y1 + gap - rect.Y0 -- pas la place : au-dessous
 		end
 	end
 	-- Plus large que l'écran : le bord gauche (la touche) reste visible.
-	dx = math.min(dx, view.X - margin - rect.X1)
-	dx = math.max(dx, margin - rect.X0)
-	dy = math.min(dy, view.Y - margin - rect.Y1)
-	dy = math.max(dy, top + margin - rect.Y0)
+	dx = math.min(dx, view.X - marginX - rect.X1)
+	dx = math.max(dx, marginX - rect.X0)
+	dy = math.min(dy, view.Y - math.max(Settings.ScreenMargin, tv.Y) - rect.Y1)
+	dy = math.max(dy, top + marginY - rect.Y0)
 	return Vector2.new(dx, dy)
 end
 
@@ -471,6 +485,7 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 	if prompt.Style ~= Enum.ProximityPromptStyle.Custom or gui == nil then
 		return -- dessinée par Roblox
 	end
+	readTv()
 	local old = entries[prompt]
 	local view = Look.Build(prompt, inputType, template())
 	local group = groupFor(prompt)

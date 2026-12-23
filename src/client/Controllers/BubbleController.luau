@@ -37,7 +37,12 @@
 -- Rien n'est laissé : chaque bulle est une copie détruite à la fin. Le modèle de Clément n'est jamais
 -- modifié. Bubbles.Enabled = false : rien.
 --
+-- Cantin 23/12 (joueurs console, Features.GamepadSupport) : à la manette, on ne vise pas une bulle : Config/Gamepad.BubblePop
+-- (R2) prend la plus grosse bulle gratuite, comme un clic dessus ; dit une fois par séance (Texts.BubbleHint). Une bulle payante
+-- n'est jamais ouverte par ce bouton (pas de fenêtre d'achat par mégarde).
+--
 -- API (bancs, barre de commande en Studio) :
+--   BubbleController.PopBest() -> boolean      prend la plus grosse bulle gratuite ; faux : aucune
 --   BubbleController.GetCount() -> number      bulles à l'écran
 
 local GuiService = game:GetService("GuiService")
@@ -494,6 +499,48 @@ local function claim(view: View)
 	end)
 end
 
+-- Shared/Gamepad à la manette avec GamepadSupport, sinon nil (absent : bancs à liste de modules fixe).
+local function pad(): any
+	local module = Shared:FindFirstChild("Gamepad")
+	local ok, api = false, nil
+	if module and module:IsA("ModuleScript") then
+		ok, api = pcall(require, module :: any)
+	end
+	return if ok and type(api) == "table" and api.SupportOn() and api.IsActive() then api else nil
+end
+
+local padHintSaid = false
+local function sayPadHint()
+	local api = if padHintSaid then nil else pad()
+	local step = localPlayer:GetAttribute("TutorialStep")
+	if api == nil or (type(step) == "number" and step > 0) then
+		return
+	end
+	local module = script.Parent:FindFirstChild("NotifyController")
+	local ok, notify = false, nil
+	if module and module:IsA("ModuleScript") then
+		ok, notify = pcall(require, module :: any)
+	end
+	if ok and type(notify) == "table" then
+		padHintSaid = true
+		local settings = api.Config();
+		(notify :: any).Show(string.format(settings.Texts.BubbleHint, api.KeyText(settings.BubblePop)), "Info")
+	end
+end
+
+function BubbleController.PopBest(): boolean
+	local best: View? = nil
+	for _, view in views do
+		if view.price == nil and view.phase == "Idle" and (best == nil or view.multiplier > (best :: View).multiplier) then
+			best = view
+		end
+	end
+	if best then
+		claim(best)
+	end
+	return best ~= nil
+end
+
 local function onSpawn(id: string, multiplier: number, lifetime: number, price: number?)
 	if not Bubbles.Enabled or views[id] ~= nil then
 		return
@@ -624,6 +671,9 @@ local function onSpawn(id: string, multiplier: number, lifetime: number, price: 
 	if view.shine and view.gradient then
 		startSpinner()
 	end
+	if paidPrice == nil then
+		sayPadHint()
+	end
 
 	-- Filet de sécurité : le serveur dit quand elle part ; sans nouvelles, elle part un peu après sa fin.
 	task.delay(lifetime + 1, function()
@@ -680,6 +730,17 @@ function BubbleController.Start()
 	net.Client.BubbleSpawn:Connect(onSpawn)
 	net.Client.BubbleGone:Connect(onGone)
 	localPlayer.CharacterRemoving:Connect(clearAll)
+	pcall(function() -- faux Roblox d'un banc sans InputBegan : rien
+		game:GetService("UserInputService").InputBegan:Connect(function(input: InputObject)
+			if next(views) == nil then
+				return
+			end
+			local api = pad()
+			if api and input.KeyCode == api.Config().BubblePop and GuiService.SelectedObject == nil then
+				BubbleController.PopBest()
+			end
+		end)
+	end)
 end
 
 return BubbleController

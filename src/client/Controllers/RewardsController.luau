@@ -1068,7 +1068,8 @@ local function paintGift(current: Screen)
 	setVisible(gift.claimedPill, known and claimed)
 	local left = giftLuckLeft()
 	local hints = GIFT_CLAIM.Hints
-	setText(gift.claimHint, if left > 0 then string.format(hints.Active, clock(left)) elseif claimed then hints.Done elseif member then hints.Ready else hints.Join)
+	local ready = if Gamepad.SupportOn() and Gamepad.IsActive() then Gamepad.Config().Texts.GiftReady else hints.Ready -- 23/12 : jamais « Tap » à la manette
+	setText(gift.claimHint, if left > 0 then string.format(hints.Active, clock(left)) elseif claimed then hints.Done elseif member then ready else hints.Join)
 end
 
 -- Le cadeau vient d'être pris : ClaimFx de la page et animation ClaimGift du joueur, s'ils existent.
