@@ -392,7 +392,7 @@ local function vehicleRefusal(event: string): string?
 	if not eventGuardsOn() then
 		return nil
 	end
-	if NightCycleService.GetPhase() ~= "Day" then
+	if NightCycleService.GetPhase() ~= "Day" and Workspace:GetAttribute("NightStreetOpen") ~= true then -- Cantin 23/12 : rue ouverte
 		return "Night or night alert: no vehicle now (wait for the day)."
 	end
 	if fixesOn() and realEnv() ~= "PROD" and not simulatedProd() then

@@ -623,8 +623,8 @@ local function step()
 		return
 	end
 	nextDropAt = t + ItemRain.DropEvery -- un seul objet par tour, jamais de rattrapage
-	if ItemRain.PauseAtNight and NightCycleService.IsNight() then
-		return -- couloir fermé
+	if ItemRain.PauseAtNight and NightCycleService.IsNight() and Workspace:GetAttribute("NightStreetOpen") ~= true then
+		return -- couloir fermé (Cantin 23/12, NightStreetOpen : ouvert, il pleut aussi la nuit)
 	end
 	if countOnGround() >= ItemRain.MaxOnGround then
 		return -- plafond

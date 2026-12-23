@@ -1397,6 +1397,13 @@ function WindowService.AddHitGate(gate: HitGate)
 	table.insert(hitGates, gate)
 end
 
+-- Cantin 23/12 (NightStreetOpen, StoreHeistService._ResetBusy) : la vitrine de magasin PNJ `model` est-elle en train
+-- d'être cassée ? Chrono de casse en cours (L-074 : du premier coup à la casse, ou à BreakTimer s).
+function WindowService.IsUnderAttack(model: Instance): boolean
+	local window = byModel[model]
+	return window ~= nil and not window.Broken and window.BreakEndsAt ~= nil
+end
+
 function WindowService.NearestIntact(player: Player, range: number): (WindowKind?, Model?, number)
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil

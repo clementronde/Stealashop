@@ -270,6 +270,9 @@
 --       tout de suite (les magasins ouverts sont remplis à leur fermeture, pas comptés). Pour
 --       NightCycleService (la nuit, 5.12), avec `spread` : un magasin par image (a229), renvoie le
 --       nombre de magasins.
+--   StoreHeistService.ResetAll() -> number   (Cantin 23/12, NightStreetOpen : aux deux passages, jour et nuit)
+--       Remise à neuf de tous les magasins PNJ : nouveau tirage des rayons et vitrine refaite, un magasin par pas ; un
+--       magasin occupé l'est dès qu'il se libère, une seule fois (Heist/NightReset, _ResetBusy). Renvoie leur nombre.
 --   StoreHeistService.IsOpen(store) -> boolean
 --       store = le Model du magasin ou son StoreId. true pendant le chrono (Balance.Heist.Duration).
 --   Vague 50 (a158, Cantin 2026-11-14 : le colis porté fermé n'existe plus) : OnBoxGrabbed et ReturnBox
@@ -533,6 +536,7 @@ type Store = {
 	EndsAt: number, -- heure serveur de fin du chrono
 	Viewers: { [Player]: boolean }, -- joueurs qui voient le chrono
 	RefillPending: boolean, -- RefillAll pendant le chrono : nouveau tirage à la fermeture
+	ResetPending: boolean?, -- Cantin 23/12 (ResetAll) : à remettre à neuf dès qu'il est libre
 	Locked: { [Player]: LockState }, -- fermé pour ces voleurs seulement (voir l'en-tête)
 	CurtainHeld: boolean, -- un vigile y est (ou va y entrer) : rideaux locaux levés (voir l'en-tête)
 	-- Règle du braquage de Clément (L-118 points 8 et 9 ; voir l'en-tête) :
@@ -2055,7 +2059,7 @@ end
 local function noteNightBoxes(store: Store)
 	-- a254 : de jour aussi, à partir de Config/Announce.DayBoxMinRarity (nil : coupée).
 	local night = Workspace:GetAttribute(NIGHT_PHASE_ATTRIBUTE) == "Night"
-	if night and Announce.dawnBoxes() then
+	if (night or StoreHeistService._QuietFill) and Announce.dawnBoxes() then
 		return -- a457 (L-335 point 2) : les colis de la nuit sont annoncés au lever du jour (announceDawnBoxes)
 	end
 	local minimumId = if not night then Announce.dayBoxMinRarity() elseif Unbox.NightBoxAnnounce == true then Unbox.NightBoxMinRarity else nil
@@ -2134,10 +2138,20 @@ local function onNightPhaseChanged()
 	local phase = Workspace:GetAttribute(NIGHT_PHASE_ATTRIBUTE)
 	local was = lastNightPhase
 	lastNightPhase = phase
-	if was == "Night" and phase ~= "Night" then
+	if was == "Night" and phase ~= "Night" and not (StoreHeistService.NightReset and StoreHeistService.NightReset.Active()) then
 		announceDawnBoxes()
 	end
 end
+-- Cantin 23/12 (NightStreetOpen) : remise à neuf des magasins aux deux passages (Heist/NightReset, ResetAll plus bas). Sur la
+-- table du module (plafond de 200 registres). _QuietFill : remplissage de la tournée, ses colis rares sont annoncés à sa fin.
+StoreHeistService.NightReset = (function(): any
+	local ok, module = pcall(function(): any
+		return require(script.Parent.Heist.NightReset) :: any
+	end)
+	return if ok and type(module) == "table" then module else nil -- absent : faux arbre d'un banc, jamais de remise à neuf
+end)()
+StoreHeistService._QuietFill = false
+StoreHeistService._AnnounceBest = announceDawnBoxes
 
 -- Nouveau tirage du magasin (L-031, L-033, 5.12) : retire tous ses colis (posés ou en vol de
 -- retour), oublie ceux qui en sont sortis, puis répartit au hasard un jeu neuf de colis sur ses
@@ -5124,6 +5138,7 @@ local function step()
 		end
 	end
 	StoreHeistService.StealthStep() -- L-616
+	StoreHeistService._ResetStep() -- Cantin 23/12 (NightStreetOpen)
 	local heistStores = StoreHeistService.HeistStores -- Cantin 11/12
 	if heistStores then
 		pcall(heistStores.Publish, stores, CarryService.GetPayload)
@@ -5621,6 +5636,52 @@ function StoreHeistService.RefillAll(spread: boolean?, window: number?): number
 		StoreHeistService._ReleaseNightFlush(token, startedAt)
 	end)
 	return #list
+end
+
+-- Cantin 23/12 (NightStreetOpen) : `store` est-il occupé (remise à neuf reportée) ? Quelqu'un casse sa vitrine, y est, y
+-- crochète, y ouvre ou y prend, un objet sorti y est réservé, ou un joueur porte un objet qui en vient.
+StoreHeistService._ResetBusy = function(store: Store): boolean
+	if store.Open or storeBusy(store) or anyoneInside(store) or WindowService.IsUnderAttack(store.Model) then
+		return true
+	end
+	for _, list in { holds :: any, openHolds :: any, reveals :: any } do
+		for _, entry in list do
+			if entry.Slot.Store == store then
+				return true
+			end
+		end
+	end
+	for _, player in Players:GetPlayers() do
+		local payload = CarryService.GetPayload(player)
+		local out = if payload ~= nil then outItems[payload] else nil
+		if out ~= nil and out.Slot.Store == store then
+			return true
+		end
+	end
+	return false
+end
+
+-- Remet `store` à neuf : nouveau tirage, puis vitrine refaite. `quiet` : l'annonce des colis rares attend la fin de la tournée.
+StoreHeistService._ResetStore = function(store: Store, quiet: boolean)
+	StoreHeistService._QuietFill = quiet
+	local ok, count = pcall(fillStore, store)
+	StoreHeistService._QuietFill = false
+	if not ok then
+		warn(`[StoreHeistService] remise à neuf de {store.Id} : {count}`)
+	end
+	local windowId = WindowService.GetWindowId(store.Model)
+	local rebuilt = windowId ~= nil and WindowService.IsBroken(windowId) and WindowService.Rebuild(windowId)
+	log(`{store.Id} remis à neuf : {count} colis{if rebuilt then ", vitrine refaite" else ""}{if quiet then "" else " (il était occupé)"}`)
+end
+
+StoreHeistService._ResetStep = function()
+	if StoreHeistService.NightReset then
+		StoreHeistService.NightReset.Step(stores, StoreHeistService._ResetBusy, StoreHeistService._ResetStore, StoreHeistService._AnnounceBest)
+	end
+end
+
+function StoreHeistService.ResetAll(): number
+	return StoreHeistService.NightReset.Begin(stores)
 end
 
 -- Magasin vedette (FeaturedStoreService, Features.FeaturedStore) : rayons des magasins PNJ, sans les rayons d'événement.

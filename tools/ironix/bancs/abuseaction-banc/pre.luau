@@ -18,7 +18,7 @@ local MUTANTS = {
 	deux = { S, "if hasOpened(current, player.UserId) then", "if false then" },
 	zone = { S, "elseif crate.Zone == right then", "elseif true then" },
 	joueur = { S, "or current.Rights[userId] ~= nil or", "or" },
-	nuit = { S, 'if phase == "Night" then', "if false then" },
+	nuit = { S, 'if phase == "Night" and Workspace:GetAttribute("NightStreetOpen") ~= true then', "if false then" },
 	magasin = { R, "or StoreZone.Contains(ground) ~= nil or StoreZone.Contains(standing) ~= nil then", "then" },
 	coups = { S, "hits >= Config.MinHits and", "" },
 	depart = { S, "if right ~= nil and not hasOpened(current, userId) then", "if false then" },

@@ -516,8 +516,8 @@ local function readSwitch(shared: Instance): boolean
 end
 
 -- L-645 (Features.AurasRemoved / AurasRemovedDev, lu dès que Shared est là) : auras retirées, l'astuce des auras est
--- remplacée (LoadingConfig.AuraTip) pour les astuces suivantes ; protégé, rien ne doit bloquer ce script.
-local function readAuraSwitch(shared: Instance): boolean
+-- remplacée (LoadingConfig.AuraTip) pour les astuces suivantes (même lecture pour NightTip : `name`, ou `name`Dev en DEV) ; protégé, rien ne doit bloquer ce script.
+local function readFeature(shared: Instance, name: string): boolean
 	local ok, on = pcall(function(): boolean
 		local config = shared:WaitForChild("Config", 5)
 		local featuresModule = if config then config:WaitForChild("Features", 5) else nil
@@ -525,10 +525,10 @@ local function readAuraSwitch(shared: Instance): boolean
 			return false
 		end
 		local Features = require(featuresModule :: any) :: any
-		if Features.AurasRemoved == true then
+		if Features[name] == true then
 			return true
 		end
-		if Features.AurasRemovedDev ~= true then
+		if Features[name .. "Dev"] ~= true then
 			return false
 		end
 		local ids = config:FindFirstChild("ProductIds")
@@ -595,8 +595,16 @@ local function decide()
 			choose(readSwitch(shared))
 		end)
 		task.spawn(function()
-			if readAuraSwitch(shared) then
+			if readFeature(shared, "AurasRemoved") then
 				replaceAuraTip() -- L-645
+			end
+		end)
+		task.spawn(function()
+			if readFeature(shared, "NightStreetOpen") then
+				replaceTip(Config.NightTip) -- Cantin 23/12
+				if tip and tip.Text == prefix .. Config.NightTip.From then
+					tip.Text = prefix .. Config.NightTip.To -- déjà à l'écran : tout de suite
+				end
 			end
 		end)
 		task.spawn(function()

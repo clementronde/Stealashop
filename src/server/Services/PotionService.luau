@@ -620,7 +620,8 @@ local function step(dt: number)
 	end
 	accumulated = 0
 	local t = now()
-	local night = NightCycleService.IsNight()
+	-- Cantin 23/12 (NightStreetOpen) : rue ouverte la nuit, les potions continuent d'apparaître.
+	local night = NightCycleService.IsNight() and Workspace:GetAttribute("NightStreetOpen") ~= true
 	for player, state in states do
 		local ok, err = pcall(stepPlayer :: any, player, state, t, night) -- :: any : l'ancien solveur croit que pcall ne renvoie qu'une valeur
 		if not ok then

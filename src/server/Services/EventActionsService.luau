@@ -393,6 +393,9 @@ end
 
 -- Secondes avant la tombée de la nuit (cycle coupé : jamais ; la nuit : 0).
 local function dayLeft(): number
+	if Workspace:GetAttribute("NightStreetOpen") == true then
+		return math.huge -- Cantin 23/12 : la rue reste ouverte la nuit
+	end
 	if NightCycleService.IsNight() then
 		return 0
 	end
@@ -480,7 +483,7 @@ function EventActionsService.Init()
 	WindowService.OnHit(onHit :: any)
 	Players.PlayerRemoving:Connect(onLeave)
 	NightCycleService.OnPhaseChanged(function(phase: string)
-		if phase == "Night" then
+		if phase == "Night" and Workspace:GetAttribute("NightStreetOpen") ~= true then
 			clearWave()
 		end
 	end)

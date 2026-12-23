@@ -21,6 +21,7 @@ export type LoadingConfig = {
 	Tips: { string },
 	AuraTip: { From: string, To: string },
 	LockTip: { From: string, To: string },
+	NightTip: { From: string, To: string },
 	MaxWait: number,
 	CheckInterval: number,
 	DoneAttribute: string,
@@ -79,6 +80,12 @@ local LoadingConfig: LoadingConfig = {
 	LockTip = {
 		From = "Other players can rob your shop too. Lock it and hit thieves with your bat!",
 		To = "Other players can rob your shop too. Hit thieves with your bat!",
+	},
+	-- Cantin 23/12 (Features.NightStreetOpen / NightStreetOpenDev, lu par LoadingScreen comme AuraTip) : plus de mur la nuit,
+	-- l'astuce From est remplacée par To. V0 proposé.
+	NightTip = {
+		From = "At night a wall closes the street. Rob the stores before it rises!",
+		To = "Every store restocks at nightfall and at dawn. Be the first one in!",
 	},
 	-- a532 (Cantin, 28/11) : vrai déroulé (Features.LoadingReal / LoadingRealDev, lu dès que ReplicatedStorage/Shared
 	-- est là ; éteint : le déroulé ci-dessus, inchangé). LoadingFlow (même dossier) suit les étapes de StepOrder.
@@ -176,6 +183,7 @@ table.freeze(LoadingConfig.PreloadClasses)
 table.freeze(LoadingConfig.Tips)
 table.freeze(LoadingConfig.AuraTip)
 table.freeze(LoadingConfig.LockTip)
+table.freeze(LoadingConfig.NightTip)
 table.freeze(LoadingConfig.Break.Camera)
 table.freeze(LoadingConfig.Break.Fall)
 table.freeze(LoadingConfig.Break)

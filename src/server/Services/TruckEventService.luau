@@ -1583,7 +1583,7 @@ end
 
 -- De jour, assez loin de l'aube et de l'alerte (voir l'en-tête). Cycle coupé : toujours le jour.
 local function daySpawnAllowed(): boolean
-	if not Features.NightCycle then
+	if not Features.NightCycle or Workspace:GetAttribute("NightStreetOpen") == true then -- Cantin 23/12 : rue ouverte la nuit
 		return true
 	end
 	if NightCycleService.GetPhase() ~= "Day" then
@@ -1651,6 +1651,9 @@ local function onPhaseChanged(phase: string, previous: string)
 	if phase == "Day" and previous == "Night" then
 		dayStartedAt = os.clock()
 		return
+	end
+	if Workspace:GetAttribute("NightStreetOpen") == true then
+		return -- Cantin 23/12 : la rue ne ferme plus, le camion garde sa durée de vie
 	end
 	-- L'alerte (ou la nuit) arrête le chrono : le camion part s'il n'a pas explosé, les conducteurs
 	-- poursuivent les porteurs de ses colis.

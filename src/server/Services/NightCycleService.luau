@@ -70,6 +70,16 @@
 -- caisses du camion, du fourgon et de la Fortune Tower, objets sortis non pris). Les objets portés, la zone safe et les
 -- boutiques ne bougent pas ; rien n'est sauvegardé. Coupé : comme avant.
 --
+-- Cantin 23/12 (Features.NightStreetOpen / …Dev, lu une fois à l'Init, publié dans l'attribut NightStreetOpen du
+-- Workspace) : « Durant la nuit, il n'y a plus de barrière et il n'y a plus de téléportation. » Allumé, la nuit garde son
+-- ciel, sa musique, son compte à rebours et sa durée entière (NightDuration), et rien d'autre ne sépare la nuit du jour :
+--   - le mur ne monte pas, ni passage, ni renvoi, ni téléportation, aucun portage perdu, pas de vigile de nuit (même
+--     avec NightGuards), la rue n'est pas vidée (NightClearsCorridor sans effet), la nuit n'est plus raccourcie ;
+--   - « au passage du jour à la nuit, ça reset ; au passage de la nuit au jour, ça reset » : aux deux passages, chaque
+--     magasin PNJ est remis à neuf, rayons et vitrine (StoreHeistService.ResetAll ; un magasin occupé attend d'être libre) ;
+--   - l'alerte des 30 s n'est plus envoyée à un joueur en tuto (rien à fuir) ; le HUD la décompte toujours.
+-- Coupé : exactement comme avant (attribut absent).
+--
 -- Bouclier débutant (6.4 : 10 premières minutes de jeu cumulées, PvP.BeginnerShieldDuration) :
 -- NightCycleService.IsShielded(player), point d'accroche que PvPService (DEV-044) pourra remplacer
 -- (NightCycleService.IsShielded = function(player) ... end). Par défaut : temps des sessions passées
@@ -80,7 +90,8 @@
 -- Posé par ce service, lu par les clients (aucun remote) :
 --   attributs du Workspace : NightPhase ("Day", "Warning" ou "Night"), NightPhaseEndsAt (heure
 --   serveur de la fin de la phase, workspace:GetServerTimeNow()) et NightFallsAt (heure serveur de
---   la prochaine tombée de la nuit ; pendant la nuit : celle du cycle suivant) ;
+--   la prochaine tombée de la nuit ; pendant la nuit : celle du cycle suivant) ; NightStreetOpen (true : rue ouverte la
+--   nuit, sinon absent), lu par tout service ou contrôleur qui s'arrêtait la nuit parce que la rue était fermée ;
 --   attribut du Player : NightPass (true tant qu'il a le passage, nil sinon), pour les tests.
 --
 -- API (serveur) :
@@ -214,6 +225,7 @@ local PHASE_ATTRIBUTE = "NightPhase"
 local ENDS_AT_ATTRIBUTE = "NightPhaseEndsAt"
 local FALLS_AT_ATTRIBUTE = "NightFallsAt"
 local PASS_ATTRIBUTE = "NightPass"
+local OPEN_ATTRIBUTE = "NightStreetOpen" -- Cantin 23/12 : rue ouverte la nuit (voir l'en-tête)
 local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep" -- posé par TutorialService (étape en cours, 0 ou absent : hors tuto)
 local SKIP_ATTRIBUTE = "NightSkipTo" -- Studio seulement (test), voir l'en-tête
 -- Groupes de collision créés par ce service.
@@ -243,6 +255,9 @@ local MESSAGES = {
 	TeleportedHome = "Night has fallen: back to your shop!",
 	-- Cantin 14/12 (Features.TutorialNightRescue) : rapatrié avec son premier objet. V0 du texte, absent du doc.
 	TutorialRescued = "Night has fallen: your item is safe at your shop!",
+	-- Cantin 23/12 (Features.NightStreetOpen) : rue ouverte, magasins remis à neuf aux deux passages. V0 des textes.
+	NightfallOpen = "Night has fallen: every store is restocked!",
+	DawnOpen = "Dawn: every store is restocked!",
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -264,6 +279,7 @@ local loadedAt: { [Player]: number } = {} -- os.time() du chargement du profil (
 local listeners: { PhaseListener } = {}
 local groupsReady = false
 local started = false
+local streetOpen = false -- Cantin 23/12 (NightStreetOpen), lu à l'Init
 local warned: { [string]: boolean } = {}
 local rescued: { [number]: boolean } = {} -- Cantin 14/12 (TutorialNightRescue) : UserId déjà rapatrié sur ce serveur
 
@@ -526,7 +542,7 @@ local function registerWall(instance: Instance)
 	log(
 		`mur {object:GetFullName()} : épaisseur {math.round(halfThickness * 20) / 10}, largeur {math.round(halfWidth * 20) / 10}, monte de {math.round(height * 10) / 10} studs la nuit`
 	)
-	if phase == "Night" then
+	if phase == "Night" and not streetOpen then
 		-- Arrivé en pleine nuit : il se lève tout de suite.
 		wall.Raising = true
 		if WallMotion then
@@ -807,9 +823,17 @@ local function rebuildWindows(): number
 	return count
 end
 
+-- En tuto (attribut TutorialStep, posé par TutorialService) ?
+local function inTutorial(player: Player): boolean
+	local step = player:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
+	return type(step) == "number" and step > 0
+end
+
 local function onWarning()
 	for _, player in Players:GetPlayers() do
-		notify(player, Night.WarningText, "Alert")
+		if not (streetOpen and inTutorial(player)) then
+			notify(player, Night.WarningText, "Alert")
+		end
 	end
 end
 
@@ -891,8 +915,7 @@ local function canRescue(player: Player): boolean
 	if rescued[player.UserId] then
 		return false
 	end
-	local step = player:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
-	if type(step) ~= "number" or step <= 0 then
+	if not inTutorial(player) then
 		return false
 	end
 	local ok, live = pcall(function(): any
@@ -1001,7 +1024,23 @@ local function teleportHomeAtNightfall(player: Player)
 	log(`{player.Name} dans le couloir à la tombée de la nuit (NightTeleportHome) : {if moved then "téléporté chez lui" else "téléportation impossible"}{if stowed then ", objet du tuto rangé avant (TutorialNightRescue)" else ""}`)
 end
 
+-- Cantin 23/12 (NightStreetOpen) : un des deux passages, rue ouverte : les magasins PNJ sont remis à neuf, rien d'autre.
+local function openPassage(message: string)
+	local ok, stores = pcall(StoreHeistService.ResetAll)
+	if not ok then
+		warn(`[NightCycleService] ResetAll : {stores}`)
+	end
+	for _, player in Players:GetPlayers() do
+		notify(player, message, "Info")
+	end
+	log(`rue ouverte (NightStreetOpen) : {if ok then stores else "?"} magasin(s) à remettre à neuf, un par pas`)
+end
+
 local function nightfall()
+	if streetOpen then
+		openPassage(MESSAGES.NightfallOpen)
+		return
+	end
 	table.clear(allowed)
 	local inCorridor = 0
 	for _, player in Players:GetPlayers() do
@@ -1060,6 +1099,10 @@ local function nightfall()
 end
 
 local function dawn()
+	if streetOpen then
+		openPassage(MESSAGES.DawnOpen)
+		return
+	end
 	local ok, err = pcall(GuardService.StopNightPatrol)
 	if not ok then
 		warn(`[NightCycleService] StopNightPatrol : {err}`)
@@ -1156,7 +1199,7 @@ local function step()
 	if os.clock() >= phaseEndsAt then
 		enter(nextPhase())
 	end
-	if phase == "Night" then
+	if phase == "Night" and not streetOpen then
 		guardCorridor()
 		shortenIfCorridorEmpty()
 	end
@@ -1226,13 +1269,19 @@ function NightCycleService.Init()
 	if not ENABLED then
 		return
 	end
+	-- Cantin 23/12 : Shared/LiveFeatures absent (faux arbre d'un banc) : coupé, comme avant.
+	local okLive, live = pcall(function(): any
+		return require(Shared.LiveFeatures) :: any
+	end)
+	streetOpen = okLive and type(live) == "table" and live.On("NightStreetOpen") == true
+	Workspace:SetAttribute(OPEN_ATTRIBUTE, if streetOpen then true else nil)
 	groupsReady = setupGroups()
 	for _, instance in CollectionService:GetTagged(WALL_TAG) do
 		registerWall(instance)
 	end
 	CollectionService:GetInstanceAddedSignal(WALL_TAG):Connect(registerWall)
 	CollectionService:GetInstanceRemovedSignal(WALL_TAG):Connect(unregisterWall)
-	if #walls == 0 then
+	if #walls == 0 and not streetOpen then
 		warn(`[NightCycleService] aucun mur de nuit (tag {WALL_TAG}) dans la map : la nuit ne fermera pas le couloir, seuls les renvois l'empêcheront`)
 	end
 
