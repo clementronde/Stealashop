@@ -174,14 +174,15 @@ end
 
 -- Mur invisible au bout du sol de `root` (dernière zone sans MapEnd), sur toute la largeur du sol. false : aucun sol trouvé.
 local function closeStreet(root: Instance): boolean
-	local far, low, high = -math.huge, math.huge, -math.huge
+	local far: number, low: number, high: number = -math.huge, math.huge, -math.huge
 	for _, part in root:GetDescendants() do
 		if part:IsA("BasePart") and part.CanCollide then
 			local size, at = part.ExtentsSize, part.Position
 			local top = at.Y + size.Y / 2
 			if top >= GROUND_LOW and top <= GROUND_HIGH and size.X >= GROUND_LENGTH then
 				far = math.max(far, at.X + size.X / 2)
-				low, high = math.min(low, at.Z - size.Z / 2), math.max(high, at.Z + size.Z / 2)
+				low = math.min(low, at.Z - size.Z / 2)
+				high = math.max(high, at.Z + size.Z / 2)
 			end
 		end
 	end
