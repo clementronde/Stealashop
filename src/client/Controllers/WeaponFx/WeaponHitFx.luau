@@ -246,7 +246,8 @@ local function preload()
 	end
 	local assets = fxAssets()
 	local images: { Instance } = {}
-	for _, child in if assets then assets:GetChildren() else {} do
+	local children: { Instance } = if assets then assets:GetChildren() else {}
+	for _, child in children do
 		if child:IsA("Decal") and string.sub(child.Name, 1, #IMAGE_PREFIX) == IMAGE_PREFIX then
 			table.insert(images, child)
 		end
