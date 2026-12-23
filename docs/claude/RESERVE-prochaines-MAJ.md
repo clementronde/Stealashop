@@ -135,9 +135,9 @@
 | **Consoles**, à finir en dernier. **À rappeler à Cantin dès que l'adaptation est finie** | `GamepadSupport` : allumé | Cantin 17/12 : « mets en réserve, pour se souvenir qu'il faut adapter le jeu pour console » ; 21/12 : « on fera ça à la fin, mais il faut bien penser à le noter ; d'abord on fait tout ce qui est adaptation console » | Étapes ci-dessous | L-980, L-934 · T-733 (historique) |
 
 **Consoles, dans cet ordre**
-- [x] Manette (18/12). [x] Chat caché et consigne du sac à la manette (21/12).
+- [x] Manette (18/12). [x] Chat caché et consigne du sac à la manette (21/12). [x] Écrans ajoutés depuis le 18/12 et marges télé côté code (23/12, `agents-rapport/manette-2312.md`).
 - [ ] Marges télé 96 / 54 px, et infobulles de la caisse du hub sans souris (Clément, L-980).
-- [ ] Publié au DEV, puis essai de Cantin à la manette sur PC : 8 min, 5 gestes de `agents-rapport/console.md`, y compris l'écran console de Studio en « Fit to window ».
+- [ ] Essai de Cantin dans Studio, manette sur PC : 8 min, 5 gestes de `agents-rapport/manette-2312.md`, y compris l'écran console de Studio en « Fit to window ».
 - [ ] PROD publiée avec ces adaptations. [ ] Classification d'âge vérifiée par Cantin au Creator Hub.
 - [ ] Description : « Supports desktop, mobile, tablet and console » (Claude, sur accord). [ ] Cantin coche « Console » (`consoleEnabled = false` en PROD le 21/12).
 - [ ] Surveiller les chiffres console les premiers jours, décocher si ça se passe mal.
