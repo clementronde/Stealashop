@@ -12,6 +12,8 @@
 --   Colis   : au plus Boxes (BoxesByZone) colis posés, tirés parmi ceux qui sont en dessous de la rareté garantie, remplacés par un colis de
 --             cette rareté : la rareté juste au-dessus du colis typique de la zone (la médiane de Rarities.ZoneOdds). Aucun
 --             colis baissé ni ajouté, aucune Luck changée : l'ouverture suit ensuite les règles de tout colis de cette rareté.
+--   Rue ouverte la nuit (Cantin 23/12, NightStreetOpen) : l'aube remet aussi les magasins à neuf ; les colis relevés sont
+--             posés après cette tournée (NightReset.AfterRound), jamais dans un magasin occupé qui l'attend encore.
 --   Fin     : rien à défaire, le tirage de la nuit (StoreHeistService.RefillAll) remplace tous les colis.
 -- Rien : serveur vide, aucun magasin possible. Le camion, le fourgon et la Fortune Tower sont des rayons d'événement, hors de la
 -- liste des magasins ; la pluie d'objets tire sans rayon (DrawForZone).
@@ -127,7 +129,7 @@ local function onDawn()
 		if
 			rarity ~= nil
 			and store.Id ~= lastStoreId
-			and not (store.Open or store.ShutterPending or store.RefillPending or shelves.IsBusy(store))
+			and not (store.Open or store.ShutterPending or store.RefillPending or store.ResetPending or shelves.IsBusy(store))
 			and #lowerSlots(store, rarity) > 0
 		then
 			if byZone[zone] == nil then
@@ -158,7 +160,16 @@ end
 function FeaturedStoreService.Init()
 	NightCycleService.OnPhaseChanged(function(phase, previous)
 		if previous == "Night" and phase ~= "Night" then
-			onDawn()
+			local reset = StoreHeistService.NightReset
+			if reset and reset.Active() then
+				reset.AfterRound(function()
+					if not NightCycleService.IsNight() then
+						onDawn()
+					end
+				end)
+			else
+				onDawn()
+			end
 		end
 	end)
 end

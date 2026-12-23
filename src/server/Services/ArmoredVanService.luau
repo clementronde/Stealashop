@@ -1378,7 +1378,16 @@ end
 
 -- Horaire ---------------------------------------------------------------------------------------------------------
 
+-- Cantin 23/12 (Features.NightStreetOpen, attribut posé par NightCycleService) : la rue reste ouverte la nuit, le fourgon
+-- part à son heure et finit son trajet, de jour comme de nuit.
+local function streetOpen(): boolean
+	return Workspace:GetAttribute("NightStreetOpen") == true
+end
+
 local function dayAllows(): boolean
+	if streetOpen() then
+		return true
+	end
 	if NightCycleService.GetPhase() ~= "Day" then
 		return false
 	end
@@ -1411,13 +1420,13 @@ local function step()
 			-- Cantin 13/12 : annonce et bannière seulement pour un départ qui se fera à l'heure.
 			local serverNow = Workspace:GetServerTimeNow()
 			local phase = NightCycleService.GetPhase()
-			if van == nil and roadFree and ArmoredVanService.LeavesOnTime(phase, NightCycleService.GetPhaseEndsAt() - serverNow, os.clock() - dayStartedAt, untilSlot) then
+			if van == nil and roadFree and (streetOpen() or ArmoredVanService.LeavesOnTime(phase, NightCycleService.GetPhaseEndsAt() - serverNow, os.clock() - dayStartedAt, untilSlot)) then
 				announce(string.format(ArmoredVan.Messages.Soon, untilSlot), ArmoredVan.Messages.SoonDetail)
 				setState("Soon", serverNow + untilSlot)
 			end
 		else
 			announce(string.format(ArmoredVan.Messages.Soon, untilSlot), ArmoredVan.Messages.SoonDetail)
-			if van == nil and roadFree and NightCycleService.GetPhase() == "Day" then
+			if van == nil and roadFree and (streetOpen() or NightCycleService.GetPhase() == "Day") then
 				setState("Soon", Workspace:GetServerTimeNow() + untilSlot)
 			end
 		end
@@ -1482,7 +1491,7 @@ end
 local function onPhaseChanged(phase: string, _previous: string)
 	if phase == "Day" then
 		dayStartedAt = os.clock()
-	elseif van ~= nil then
+	elseif van ~= nil and not streetOpen() then
 		escape(van :: Van) -- alerte ou nuit : le mur ferme le couloir
 	end
 end

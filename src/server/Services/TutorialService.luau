@@ -1779,9 +1779,15 @@ function Late.noStore(player: Player): (string?, Vector3?)
 	return "NightTrain", machinePoint(player, TREADMILL_TAG)
 end
 
+-- Phase vue par les consignes. Cantin 23/12 (NightStreetOpen) : la rue reste ouverte la nuit, toujours « Day » : ni « rentre
+-- chez toi », ni attente de l'aube, ni tapis à la place d'un vol.
+function Late.phase(): string
+	return if Workspace:GetAttribute("NightStreetOpen") == true then "Day" else NightCycleService.GetPhase()
+end
+
 -- La nuit est là, ou à NightSoon s au plus.
 function Late.nightSoon(): boolean
-	local phase = NightCycleService.GetPhase()
+	local phase = Late.phase()
 	if phase ~= "Warning" then
 		return phase == "Night"
 	end
@@ -1806,7 +1812,7 @@ function Late.night(session: Session, position: Vector3?, thief: boolean): (stri
 		end
 		return "Night", positionOf(plotPart(player, SPAWN_POINT)) or positionOf(PlotService.GetPlot(player))
 	end
-	if thief and (v7() or NightCycleService.GetPhase() == "Night") then
+	if thief and (v7() or Late.phase() == "Night") then
 		return "NightClosed", nil -- v7Night en fait le tapis
 	end
 	return nil, nil
@@ -2226,7 +2232,7 @@ local function v7Night(session: Session, hint: string?, target: Vector3?): (stri
 		return hint, target
 	end
 	local closed = hint == "NightClosed"
-	if not closed and target ~= nil and NightCycleService.GetPhase() == "Night" then
+	if not closed and target ~= nil and Late.phase() == "Night" then
 		local ok, inside = pcall(NightCycleService.IsInCorridor, target)
 		closed = ok and inside == true
 	end
@@ -2244,7 +2250,7 @@ local function secondGuidance(session: Session, position: Vector3?): (string?, V
 	if os.clock() - session.outroStart < Tutorial.V4.OutroFirst and not v7() then -- L-934 (7) : v7, plus de BreakFaster
 		return "BreakFaster", nil
 	end
-	local phase = NightCycleService.GetPhase()
+	local phase = Late.phase()
 	if Late.fixes() then
 		local hint, target = Late.night(session, position, true)
 		if hint then
@@ -2543,7 +2549,7 @@ local function rawGuidance(session: Session, data: Data, position: Vector3?): (s
 	if session.messageUntil > os.clock() then
 		return "ShieldEnd", nil
 	end
-	local phase = NightCycleService.GetPhase()
+	local phase = Late.phase()
 	if Late.fixes() then
 		local hint, target = Late.night(session, position, step <= STEP_GRAB or step == STEP_ZONE)
 		if hint then

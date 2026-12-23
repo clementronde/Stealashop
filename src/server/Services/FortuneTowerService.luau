@@ -701,7 +701,7 @@ local function spawnBlocker(): string?
 			return "camion en jeu"
 		end
 	end
-	if not Features.NightCycle then
+	if not Features.NightCycle or Workspace:GetAttribute("NightStreetOpen") == true then -- Cantin 23/12 : rue ouverte la nuit
 		return nil
 	end
 	if NightCycleService.GetPhase() ~= "Day" then
@@ -739,6 +739,9 @@ local function onPhaseChanged(phase: string, previous: string)
 	if phase == "Day" and previous == "Night" then
 		dayStartedAt = os.clock()
 		return
+	end
+	if Workspace:GetAttribute("NightStreetOpen") == true then
+		return -- Cantin 23/12 : la rue ne ferme plus, la vitrine garde sa durée de vie
 	end
 	local vault = current
 	if (phase == "Warning" or phase == "Night") and vault and vault.State == "Active" then

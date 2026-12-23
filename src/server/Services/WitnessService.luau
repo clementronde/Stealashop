@@ -2599,10 +2599,14 @@ function WitnessService.Start()
 		local onPhase: any = api.OnPhaseChanged
 		local isNight: any = api.IsNight
 		if onPhase ~= nil and isNight ~= nil then
+			-- Cantin 23/12 (NightStreetOpen) : rue ouverte la nuit, ils restent.
+			local function gone(): boolean
+				return (isNight :: any)() == true and Workspace:GetAttribute("NightStreetOpen") ~= true
+			end
 			(onPhase :: any)(function()
-				setNight((isNight :: any)() == true)
+				setNight(gone())
 			end)
-			if (isNight :: any)() == true then
+			if gone() then
 				setNight(true)
 			end
 		end

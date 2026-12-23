@@ -158,6 +158,10 @@ local WATCHED = "WatchedStore"
 local FLASH_MARKER = "Flash"
 local ANIMATIONS = "Animations"
 local NIGHT_PHASE = "NightPhase" -- attribut du Workspace (NightCycleService)
+-- Nuit sans foule. Cantin 23/12 (NightStreetOpen, attribut du Workspace) : rue ouverte la nuit, la foule vient comme le jour.
+local function crowdOff(): boolean
+	return not CROWD.AtNight and Workspace:GetAttribute(NIGHT_PHASE) == "Night" and Workspace:GetAttribute("NightStreetOpen") ~= true
+end
 local HEIST_OPEN = "HeistOpen" -- a288 : attribut du magasin (StoreHeistService), true de la casse à la fermeture
 local PATHS_NAME = "WitnessPaths" -- a269 : les circuits des témoins (Clément), comme WitnessService
 local PATH_POINT_PATTERN = "^WitnessPath_(%d+)$"
@@ -922,7 +926,7 @@ local function form(store: Model, thief: Player, now: number, hold: boolean)
 	if #crowds >= (if low then CROWD.MaxCrowdsLow else CROWD.MaxCrowds) then
 		return
 	end
-	if not CROWD.AtNight and Workspace:GetAttribute(NIGHT_PHASE) == "Night" then
+	if crowdOff() then
 		return
 	end
 	local thiefRoot = rootOf(thief)
@@ -1090,7 +1094,7 @@ local function checkVisitors(now: number)
 			robbedBy(crowdOf(store), player) -- a289 : il vient de prendre un objet dans ce magasin
 		end
 	end
-	local night = not CROWD.AtNight and Workspace:GetAttribute(NIGHT_PHASE) == "Night"
+	local night = crowdOff()
 	for _, crowd in crowds do
 		local hold = crowd.holdUntil
 		if hold == nil or now >= crowd.endsAt then
@@ -1318,7 +1322,7 @@ local function gasp(windows: any, windowId: string, impactPoint: Vector3)
 	if not ok or window == nil or store == nil or not CollectionService:HasTag(store, STORE_TAG) then
 		return
 	end
-	if not CROWD.AtNight and Workspace:GetAttribute(NIGHT_PHASE) == "Night" then
+	if crowdOff() then
 		return
 	end
 	local camera = Workspace.CurrentCamera

@@ -516,7 +516,7 @@ local function onDisguise(player: Player, zone: number)
 		notify(player, string.format(MESSAGES.Cooldown, seconds // 60, seconds % 60), "Warning")
 		return
 	end
-	if NightCycleService.IsNight() then
+	if NightCycleService.IsNight() and Workspace:GetAttribute("NightStreetOpen") ~= true then
 		notify(player, MESSAGES.Night, "Warning")
 		return
 	end
@@ -695,7 +695,7 @@ end
 
 local function step()
 	local now = os.clock()
-	local night = NightCycleService.IsNight()
+	local night = NightCycleService.IsNight() and Workspace:GetAttribute("NightStreetOpen") ~= true -- Cantin 23/12 : rue ouverte
 	for player, session in table.clone(sessions) do
 		local root, humanoid = bodyOf(player)
 		if root == nil or humanoid ~= session.humanoid then

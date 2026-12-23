@@ -5518,6 +5518,13 @@ local Features = {
 	-- (objets donnés) : PROD après un test joué. false = le décor et les boosts seulement, comme avant.
 	EventActions = false,
 	EventActionsDev = true,
+	-- Cantin 23/12 (L-1024) : « Durant la nuit, maintenant, il n'y a plus de barrière et il n'y a plus de téléportation. » La rue
+	-- reste ouverte la nuit, on y braque comme le jour ; aux deux passages (tombée de la nuit, aube), tous les magasins PNJ sont
+	-- remis à neuf, rayons et vitrine, un magasin occupé dès qu'il se libère. Lu une fois au démarrage par NightCycleService
+	-- (attribut NightStreetOpen du Workspace, lu par les autres) et par l'écran de chargement. Première partie et argent : PROD
+	-- après un test joué. false = mur, retour à la boutique, rue vidée, un seul remplissage, exactement comme avant.
+	NightStreetOpen = false,
+	NightStreetOpenDev = true,
 }
 
 export type Features = typeof(Features)

@@ -149,6 +149,9 @@ end
 
 -- Secondes avant la tombée de la nuit (cycle coupé : jamais ; en pleine nuit : 0).
 local function dayLeft(): number
+	if Workspace:GetAttribute("NightStreetOpen") == true then
+		return math.huge -- Cantin 23/12 : la rue reste ouverte la nuit
+	end
 	if NightCycleService.IsNight() then
 		return 0
 	end
@@ -397,7 +400,7 @@ local function step()
 			finish(current, over) -- arrêtée avant l'heure : par un admin
 		elseif over then
 			return -- EventService la retire à son prochain passage : plus personne ne marque
-		elseif NightCycleService.IsNight() or not current.Bounds:IsDescendantOf(Workspace) then
+		elseif (NightCycleService.IsNight() and Workspace:GetAttribute("NightStreetOpen") ~= true) or not current.Bounds:IsDescendantOf(Workspace) then
 			finish(current, true)
 			EventService.Stop(WHO)
 			return
