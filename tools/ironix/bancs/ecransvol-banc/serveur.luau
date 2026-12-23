@@ -82,7 +82,7 @@ check(#to("RevengeOffer", ada) == 1, "3b objet rendu : aucune offre")
 local Screens, Monetization = sharedModule("TheftScreens"), sharedModule("Config/Monetization")
 Screens.SendClosedOffer(bob, ada, { Id = Monetization.Crate.Items[1] }, 10)
 check(#to("RevengeOffer", ada) == 1, "3c objet vendu en Robux (caisse exclusive) : aucune offre")
-check(Monetization.RevengeOfferFor("Epic") == nil and Monetization.RevengeOfferFor("Common") == nil, "3c2 dans le dépôt, rien ne se vend")
+check(Monetization.RevengeOfferFor("Epic") == nil and Monetization.RevengeOfferFor("Common") == nil, "3c2 produits pas créés : rien ne se vend")
 local prices = {}
 for _, item in sharedModule("Config/Items").List do
 	if prices[item.Rarity] == nil and not item.Exclusive and table.find(Monetization.Crate.Items, item.Id) == nil then

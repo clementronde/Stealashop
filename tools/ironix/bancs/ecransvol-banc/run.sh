@@ -37,7 +37,10 @@ copie() { # <partie> : src, environnement forcé, mutant ; pose COPY
 	perl -pi -e 's/^(\tRobuxShop = )false,/${1}true,/' "$F"
 	case "$1" in
 	coupe) perl -pi -e 's/^(\t(?:Revenge|StealWin|WantedList)(?:Dev)? = )true,/${1}false,/' "$F" ;;
-	serveur*) perl -pi -e 's/^(\t)(ItemsV3|ItemsPrehistoGreece) = true,/${1}${2} = false,/; s/^(\t(?!Revenge|StealWin|WantedList)\w+Dev = )true,/${1}false,/' "$F" # gestes du banc a32
+	serveur*) # 23/12 : produits DEV créés ; ces parties jouent l'achat fermé (Ids à 0 dans la copie). La vraie vente : banc revenge2212.
+		perl -pi -e 's/^(\tRevenge[123] = )\d+,/${1}0,/' "$COPY/shared/Config/ProductIds.luau"
+		[ "$(grep -cE '^	Revenge[123] = 0,' "$COPY/shared/Config/ProductIds.luau")" = 3 ] || { echo "  $1 : Ids du rachat pas remis à 0"; return 1; }
+		perl -pi -e 's/^(\t)(ItemsV3|ItemsPrehistoGreece) = true,/${1}${2} = false,/; s/^(\t(?!Revenge|StealWin|WantedList)\w+Dev = )true,/${1}false,/' "$F" # gestes du banc a32
 		# En PROD, l'interrupteur entier allumé : seule la règle « jamais montré si pas vendu » reste.
 		[ "$1" = serveurprod ] && perl -pi -e 's/^(\t(?:Revenge|WantedList) = )false,/${1}true,/' "$F" ;;
 	esac
