@@ -367,7 +367,8 @@ if ON then
 			"BREAK THE WINDOW", "STEAL THE ITEM", "RUN TO YOUR SHOP!",
 		}, `{name} : une coche par consigne`)
 		-- Lignes secondaires : avec SubLabel seulement, et seulement à ces moments.
-		local subs = { antivol = "UNLOCKS IN 3s", course = "THEN JUMP TO GET OFF", argent = "$3 / $110", dalle7 = "$3 / $110" }
+		-- L-1032 (Cantin 23/12, TutoWhy au DEV) : à quoi ça sert, au tapis et à la boutique (attente d'avant : tests.luau.avant-pourquoi).
+		local subs = { antivol = "UNLOCKS IN 3s", tapis = "SPEED HELPS YOU ESCAPE", course = "THEN JUMP TO GET OFF", argent = "$3 / $110", dalle7 = "$3 / $110", comptoir = "BREAKS WINDOWS FASTER", invite = "BREAKS WINDOWS FASTER" }
 		for moment, at in n do
 			if moment ~= "cadeau" and moment ~= "fin" then
 				check(at.sub == (if hasSub then subs[moment] else nil), `{name} : ligne secondaire « {moment} » (reçu {tostring(at.sub)})`)
