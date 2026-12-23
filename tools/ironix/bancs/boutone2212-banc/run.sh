@@ -52,7 +52,7 @@ for name in ${*:-on coupe mutantportee mutantmin mutantanneau mutantappui mutant
 	mutantstyle) mutant "$name" $CTRL 's/Workspace\.DescendantAdded:Connect(adopt)/local _ = nil/' ;;
 	mutantpoint) mutant "$name" $CTRL 's/target = BigItemPrompt\.ClosestPoint(root, cf, size)/local _ = size/' ;;
 	# Gestes (L-996, 23/12)
-	mutantentree) mutant "$name" $CTRL 's/^\t\tScale = Gestures\.Enter\.From,/\t\tScale = 1,/; s/GestureFrom = Gestures\.Enter\.From,/GestureFrom = 1,/' ;;
+	mutantentree) mutant "$name" $CTRL 's/^local ENTER_FROM = .*/local ENTER_FROM = 1/' ;;
 	mutantbloque) mutant "$name" $CTRL '/^local function close(/,/^end/s/^\tunpress(entry)/\tlocal _ = nil/' ;;
 	mutantsursaut) mutant "$name" $CTRL 's/if entry\.Gesture == Gestures\.Press then/if true then/' ;;
 	mutantzone) mutant "$name" client/Controllers/PromptDynamic/Look.luau 's/^\t\thit\.Parent = gui/\t\thit.Parent = stage/' ;;

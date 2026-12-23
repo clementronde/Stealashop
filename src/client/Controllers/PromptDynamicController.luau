@@ -38,7 +38,9 @@ local OnGlass = require(Config:WaitForChild("Shatter")).OnGlass
 local Settings = require(Config:WaitForChild("PromptDynamic"))
 local Look = require(script.Parent:WaitForChild("PromptDynamic"):WaitForChild("Look"))
 
-local Gestures = Settings.Gestures
+type Gesture = { From: number?, To: number, Time: number, Style: Enum.EasingStyle, Direction: Enum.EasingDirection }
+local Gestures: { Enter: Gesture, Press: Gesture, Release: Gesture, Done: Gesture } = Settings.Gestures :: any
+local ENTER_FROM = Settings.Gestures.Enter.From
 
 local SWITCH = "PromptDynamic"
 local GUI_NAME = "ProximityPrompts" -- le ScreenGui des invites de Roblox (CoreScripts/ProximityPrompt.lua), partagé
@@ -51,7 +53,6 @@ local GESTURE_HANDS = { "Hand", "HandClick", "Cursor" }
 local PRESS_TIME = 0.2 -- s, comme l'invite de Roblox
 local RELEASE_TIME = 0.5 -- s : l'anneau revient à zéro, comme l'invite de Roblox
 
-type Gesture = { From: number?, To: number, Time: number, Style: Enum.EasingStyle, Direction: Enum.EasingDirection }
 type Entry = {
 	View: Look.View,
 	Prompt: ProximityPrompt,
@@ -538,9 +539,9 @@ local function show(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInpu
 		Progress = 0,
 		Press = 0,
 		Fade = 0,
-		Scale = Gestures.Enter.From,
+		Scale = ENTER_FROM,
 		Gesture = Gestures.Enter,
-		GestureFrom = Gestures.Enter.From,
+		GestureFrom = ENTER_FROM,
 		GestureAt = 0,
 		Down = false,
 		Dirty = false,
