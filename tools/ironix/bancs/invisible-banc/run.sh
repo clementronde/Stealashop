@@ -135,7 +135,7 @@ for PASS in $PASSES; do
 		# Régressions attrapées : un service qui lirait l'invisibilité hors des points prévus ; un bouton Invisible dans le HUD
 		# (une règle ShowWhen qui montrerait « Never »).
 		c=0; f=0
-		hits=$(grep -rlE "InvisibleEndsAt|InvisibleService|InvisibleBoost|_Invisible" "$SRC/server" 2>/dev/null | sed "s#^$SRC/##" | sort | tr '\n' ' ')
+		hits=$(grep -rlE "InvisibleEndsAt|InvisibleService|InvisibleBoost|\._Invisible" "$SRC/server" 2>/dev/null | sed "s#^$SRC/##" | sort | tr '\n' ' ')
 		c=$((c + 1))
 		if [ "$hits" != "server/Services/GearService.luau server/Services/Guard/Invisible.luau server/Services/GuardService.luau server/Services/InvisibleService.luau server/Services/MonetizationService.luau server/Services/StoreHazardService.luau " ]; then
 			echo "[statique] ÉCHEC : fichiers serveur qui lisent l'invisibilité : $hits"; f=$((f + 1))

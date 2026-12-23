@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# Banc vedette (idée 1 du 22/12 ; Features.FeaturedStore / FeaturedStoreDev, éteints partout) : magasin vedette de l'aube.
+# Banc vedette (idée 1 du 22/12 ; Features.FeaturedStore / FeaturedStoreDev, allumé au DEV depuis le 23/12) : magasin vedette de l'aube.
 # Vrais FeaturedStoreService, NightCycleService, StoreHeistService, WindowService, CarryService… sur le faux Roblox du banc a426
 # (a426-banc/autres-bancs/a36z : stubs, ext29, ext36, setup), comme le banc nuitnettoie. Attentes en littéraux : tests.luau.
-# Scénarios (chacun dans son luau) : on (FeaturedStore allumé), off (fichier tel quel : rien ne change).
+# Scénarios (chacun dans son luau) : on (FeaturedStore allumé), off (coupé, comme en PROD : rien ne change).
 # Ne démontre pas : le bandeau à l'écran, l'intérêt du rendez-vous, un vrai serveur plein.
 #   bash run.sh [racine du dépôt]   VERBOSE=1 : tout ; NOTES_BANCS=<dossier des notes de bancs> pour forcer ; mutants : mutants.sh
 set -u

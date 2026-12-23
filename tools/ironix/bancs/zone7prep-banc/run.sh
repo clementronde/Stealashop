@@ -31,6 +31,7 @@ if ECO ~= nil then
 		prime) f=shared/Config/Index.luau; a='6_000_000_000, 30e9, 200e9, 1e12, 6e12, 40e12, 200e12 }'; b='6_000_000_000 }' ;;
 		vieux) f=shared/Config/Index.luau; a='(own == nil or #own == 0)'; b='true' ;;
 		fermee) f=shared/Config/Index.luau; a='math.min(#FIND_SPEED, ZONE_COUNT)'; b='#FIND_SPEED' ;;
+		arme) f=shared/Config/AuraMerge.luau; a='if zoneAura[index - 1] ~= aura then'; b='if true then' ;;
 		*) echo "$NAME : mutation inconnue $MUTATION : 0 vérification(s), 1 échec(s)"; exit 1 ;;
 	esac
 	A="$a" R="$b" perl -0pi -e 's/\r//g; my $n = () = /\Q$ENV{A}\E/g; die "motif trouvé $n fois\n" unless $n == 1; s/\Q$ENV{A}\E/$ENV{R}/' "$SRC/$f" \

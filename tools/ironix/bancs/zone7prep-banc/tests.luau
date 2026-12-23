@@ -116,6 +116,7 @@ local function world(on, gameId)
 end
 
 local function firstLast(list) return list[1], list[#list] end
+local weaponsOff = {} -- prix et force en jeu de chaque arme, zone 7 éteinte
 
 for _, on in { false, true } do
 	local tag = if on then "allumé" else "éteint"
@@ -354,6 +355,22 @@ for _, on in { false, true } do
 		check(math.abs(Zones[7].AdvisedSpeed - 143) < 0.5, tag .. ` : marche au panneau de la zone 7 : {Zones[7].AdvisedSpeed}`)
 		same(Zones[7].Kit[1], "MagmaHammer", tag .. " : arme de la zone 7")
 	end
+	-- 23/12 : ouvrir la zone 7 ne change ni le prix ni la force en jeu d'aucune arme (Magma Hammer payait une 2e fois l'aura Royal : 96 Qa).
+	local AuraMerge = W.config("AuraMerge")
+	check(AuraMerge.On() == true, tag .. " : auras retirées, leur prix est sur les armes")
+	same(#W.config("Tools").List, 21, tag .. " : nombre d'armes")
+	for _, tool in W.config("Tools").List do
+		local price, power = AuraMerge.ToolPrice(tool), AuraMerge.ToolPower(tool)
+		if on then
+			local before = weaponsOff[tool.Id] or {}
+			same(price, before[1], `{tag} : prix en jeu de {tool.Id}, comme zone 7 éteinte`)
+			same(power, before[2], `{tag} : force en jeu de {tool.Id}, comme zone 7 éteinte`)
+		else
+			weaponsOff[tool.Id] = { price, power }
+		end
+	end
+	same(AuraMerge.ToolPrice(W.config("Tools").ById.AngleGrinder), 12000000000000000, tag .. " : Angle Grinder en jeu à 12 Qa (6 + l'aura Royal)")
+	same(AuraMerge.ToolPrice(W.config("Tools").ById.MagmaHammer), 90000000000000000, tag .. " : Magma Hammer en jeu à 90 Qa")
 	local hammer = W.config("Tools").ById.MagmaHammer
 	check(hammer.Power == 200000 and hammer.Price == 90000000000000000, tag .. ` : Magma Hammer 200K, 90 Qa ({hammer.Power}, {hammer.Price})`)
 	-- Un modèle par niveau à partir de 26 ; pas livré : le dernier palier (Casino).

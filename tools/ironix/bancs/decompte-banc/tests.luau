@@ -23,7 +23,7 @@ end
 local SERVICE, TITLE, RAIN, TITLES, EVENTS, FEATURES =
 	"server/Services/CountdownService", "server/Services/PlayerTitleService", "server/Services/ItemRainService", "shared/Config/Titles", "shared/Config/LiveEvents", "shared/Config/Features"
 if SCENARIO == "off" then
-	check(string.find(SOURCES[FEATURES], "\tCelebrationCountdown = false,", 1, true) ~= nil and string.find(SOURCES[FEATURES], "\tCelebrationCountdownDev = false,", 1, true) ~= nil, "éteint partout dans le fichier")
+	check(string.find(SOURCES[FEATURES], "\tCelebrationCountdown = false,", 1, true) ~= nil and string.find(SOURCES[FEATURES], "\tCelebrationCountdownDev = true,", 1, true) ~= nil, "éteint en PROD, allumé au DEV dans le fichier (Cantin 23/12)")
 elseif ON then
 	patch(FEATURES, "\tCelebrationCountdown = false,", "\tCelebrationCountdown = true,")
 end
