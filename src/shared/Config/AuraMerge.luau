@@ -55,7 +55,10 @@ for index, zone in Zones do
 	local aura = if auraId ~= nil then Cosmetics.ById[auraId] else nil
 	if aura ~= nil and aura.Kind == "Aura" then
 		zoneAura[index] = aura
-		kitAura[zone.Kit[1]] = aura
+		-- 23/12 : une zone qui garde l'aura de la zone d'avant (Royal, zones 7 à 12) ne la fait pas repayer avec son arme.
+		if zoneAura[index - 1] ~= aura then
+			kitAura[zone.Kit[1]] = aura
+		end
 	end
 end
 

@@ -147,6 +147,15 @@ local function notify(player: Player, message: string, kind: string)
 	end
 end
 
+-- 23/12 : « Quest complete! Claim your reward. » seulement si l'écran UI_Quests de Clément est dans la place : sans lui, rien ne
+-- permet de réclamer. La quête reste comptée, prête à être réclamée le jour de sa livraison.
+local function screenDelivered(): boolean
+	local ok, found = pcall(function(): Instance?
+		return game:GetService("StarterGui"):FindFirstChild("UI_Quests")
+	end)
+	return not ok or found ~= nil
+end
+
 local function on(): boolean
 	return Features.Quests == true
 end
@@ -495,7 +504,9 @@ local function add(player: Player, event: Quests.Event, amount: number, key: str
 			changed = true
 			if entry.Progress >= entry.Goal then
 				log(`{player.Name} : quête {entry.Id} finie`)
-				notify(player, MESSAGES.Complete, "Success")
+				if screenDelivered() then
+					notify(player, MESSAGES.Complete, "Success")
+				end
 			end
 		end
 	end

@@ -1895,12 +1895,12 @@ local Features = {
 	-- Cantin (07/12 : « pour le signal au bord de mon écran, prépare une version activable pour l'essai […] je veux essayer
 	-- d'abord avec le vigile et sa lampe seuls, puis activer le signal ») : avec GuardStateReadable, un liseré au bord de
 	-- l'écran du joueur tant que le serveur le voit, lui (état Seen de Guard/Readable), même si un autre joueur est dans
-	-- le magasin ; créé par le code, version grise (GuardSeenEdgeController, Guards.Readable.Edge). ÉTEINT PARTOUT, DEV
-	-- compris : Cantin l'allume pendant l'essai par « /feature SeenEdgeSignalDev on » (Config/LiveFeatures.Hot). false =
+	-- le magasin ; créé par le code, version grise (GuardSeenEdgeController, Guards.Readable.Edge). Allumé dans le jeu DEV
+	-- le 23/12 (Cantin : « tu allumes tout en dev ») ; « /feature SeenEdgeSignalDev off » le coupe tout de suite. false =
 	-- rien n'est créé.
 	SeenEdgeSignal = false,
-	-- Éteint aussi dans le jeu DEV tant que Cantin ne l'allume pas (commande d'admin ci-dessus).
-	SeenEdgeSignalDev = false,
+	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
+	SeenEdgeSignalDev = true,
 	-- L-605 (Clément, 03/12) : défense de la boutique. Chaque coup compté sur la porte d'un vrai joueur marque le frappeur
 	-- sur cette boutique (PvP.DefenseMarkDuration s après son dernier coup, prolongé tant qu'il est dedans) : contour
 	-- rouge à travers les murs chez le propriétaire (ShopMarkController), batte du propriétaire partout (usage « Intruder »)
@@ -4980,7 +4980,7 @@ local Features = {
 	StealStreak = true,
 	StealStreakDev = true,
 	-- Cantin 21/12 : aura du palier de la série, vue par tous (StealStreakAuraController ; repli provisoire du code tant que les
-	-- modèles FX_StealStreak_1 à _3 de Clément manquent). Éteinte jusqu'à son visuel. false = aucune aura.
+	-- modèles FX_StealStreak_1 à _3 de Clément manquent). DEV seul depuis le 23/12. false = aucune aura.
 	StealStreakAura = false,
 	StealStreakAuraDev = true,
 	-- Cantin 21/12 (« classement du meilleur défenseur ») : classement de la semaine « TOP DEFENDER WEEK » (stat WeeklyDefense) :
@@ -5016,14 +5016,14 @@ local Features = {
 	OwnerWindowExit = true,
 	OwnerWindowExitDev = true,
 	-- Cantin 21/12 (« vrai mini-jeu : compteur, texte, UI inutiles masquées pendant ce mini-jeu seulement ») : textes de fuite,
-	-- grand compteur de repli et HUD allégé (LockTrapController, Config/LockTrap.Chase). ÉTEINT : l'écran UI_LockTrap de
-	-- Clément manque. false = la ligne de texte d'avant, aucun écran masqué.
+	-- grand compteur de repli et HUD allégé (LockTrapController, Config/LockTrap.Chase). DEV seul depuis le 23/12, avec
+	-- le repli du code tant que l'écran UI_LockTrap de Clément manque. false = la ligne de texte d'avant, aucun écran masqué.
 	LockChase = false,
-	LockChaseDev = false,
+	LockChaseDev = true,
 	-- Cantin 21/12 (« coups de batte entre joueurs imprécis (réseau) ») : le serveur juge le coup de batte sur ce que le
 	-- frappeur voyait (places relevées par le serveur, retour en arrière borné ; Services/PvP/BatRewind, Config/Bat.Rewind), et
 	-- le son du coup part tout de suite chez lui (BatController). false = portée et marge d'avant, aucun relevé.
-	-- ÉTEINT, choix de Cantin attendu : banc batrewind (réseau simulé, joueurs en course), coups vus touchés refusés 85 % → 23 %,
+	-- DEV seul depuis le 23/12, essai à deux attendu : banc batrewind (réseau simulé, joueurs en course), coups vus touchés refusés 85 % → 23 %,
 	-- mais coups vus ratés comptés 6,5 % → 23 %, et la victime voit son frappeur à 50 studs en moyenne au lieu de 13.
 	BatServerRewind = false,
 	BatServerRewindDev = true,
@@ -5036,8 +5036,8 @@ local Features = {
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	ProdProfileResetDev = true,
 	-- « WANTED » (Cantin 21/12, lancé le 22/12) : les intrus présents dans ma boutique, avec une croix rouge quand ils en sortent
-	-- (server/Services/WantedService, client/Controllers/WantedController). Écran UI_Wanted de Clément
-	-- livré ; lu à chaque passage côté serveur, au démarrage côté client. false = ni liste, ni message, comme avant.
+	-- (server/Services/WantedService, client/Controllers/WantedController). DEV seul depuis le 23/12 : l'écran UI_Wanted de Clément
+	-- est posé ; lu à chaque passage côté serveur, au démarrage côté client. false = ni liste, ni message, comme avant.
 	WantedList = false,
 	-- La même chose allumée dans le jeu DEV (et TEST, LAB) seulement (Config/ProductIds.IsDev).
 	WantedListDev = true,
@@ -5204,7 +5204,7 @@ local Features = {
 	BaseShieldShopDev = false,
 	-- L-817, L-905 (Réserve, Cantin 14/12 : « ce sera pour le prochain ») : offres Robux selon l'endroit (ContextOfferService,
 	-- Config/ContextOffers). ContextOffers : l'effet de ce qui est payé et la proposition ; false = rien de proposé, un reçu reste
-	-- à Roblox, ce qui est déjà payé attend au profil, exactement comme avant pour tous. Éteint partout : aucun produit créé.
+	-- à Roblox, ce qui est déjà payé attend au profil, exactement comme avant pour tous. DEV seul depuis le 23/12, sans effet tant qu'aucun produit n'est créé.
 	ContextOffers = false,
 	ContextOffersDev = true,
 	-- La vente de chaque offre, seule (demande aussi ContextOffers) : Lock 30 min, porte d'un coup, vitrine d'un coup, Quick
@@ -5234,11 +5234,11 @@ local Features = {
 	UpgradesBoardLook = true,
 	UpgradesBoardLookDev = true,
 	-- Roi de la colline (Cantin 21/12) : événement live, un drapeau dans le couloir, celui qui y tient seul le plus longtemps gagne
-	-- un objet (HillService, HillController, Config/Hill ; format HillKing de Config/LiveEvents, lancé au panel admin). Éteint
-	-- partout tant que la zone (tag HillZone) de Clément n'est pas posée. Lu au démarrage : pris au prochain serveur.
+	-- un objet (HillService, HillController, Config/Hill ; format HillKing de Config/LiveEvents, lancé au panel admin). DEV
+	-- seul depuis le 23/12 ; zone provisoire du code tant que celle (tag HillZone) de Clément manque. Lu au démarrage : pris au prochain serveur.
 	-- false = ni format, ni service, comme avant.
 	HillEvent = false,
-	HillEventDev = false,
+	HillEventDev = true,
 	-- Cantin 18/12 (« dans les prochaines zones […] caméras, éventuellement lasers […] des pièges ») : pièges des magasins PNJ des
 	-- zones 7 à 12, serveur (StoreHazardService) et image (StoreHazardController) ; réglages et répartition :
 	-- Config/StoreHazards. Lu à chaque contrôle. Éteint partout : attend les zones et les pièces de Clément (dossier
@@ -5484,24 +5484,24 @@ local Features = {
 	-- Modèle pas livré : le tapis d'avant. Lu à chaque usage. false = comme avant.
 	TreadmillNewModels = true,
 	TreadmillNewModelsDev = true,
-	-- Idée 1 du 22/12 (pas encore choisie par Cantin) : à l'aube, une annonce désigne un magasin PNJ dont un ou deux colis sont
+	-- Idée 1 du 22/12 (allumée au DEV seul par Cantin le 23/12) : à l'aube, une annonce désigne un magasin PNJ dont un ou deux colis sont
 	-- garantis d'une rareté au-dessus du colis typique de sa zone, jusqu'à la nuit (FeaturedStoreService, Config/FeaturedStore).
 	-- Lu à chaque aube. false = rien, comme avant.
 	FeaturedStore = false,
 	FeaturedStoreDev = true,
-	-- Idée 8 du 22/12 (Cantin n'a pas encore choisi) : compte à rebours de fête, puis feux d'artifice, pluie d'objets et un titre gardé
+	-- Idée 8 du 22/12 (allumée au DEV seul par Cantin le 23/12) : compte à rebours de fête, puis feux d'artifice, pluie d'objets et un titre gardé
 	-- par les joueurs présents à zéro (CountdownService, Config/Countdown ; format Countdown de Config/LiveEvents, titre de Config/Titles).
 	-- Lancé au panneau admin ou aux heures de la clé Countdown_UnixTimes (Creator Hub > Configs). Lu au démarrage. Après la fête, le
 	-- laisser allumé : éteint, le titre gagné n'est plus montré (le profil le garde). false = ni format, ni titre, ni service, comme avant.
 	CelebrationCountdown = false,
 	CelebrationCountdownDev = true,
-	-- 23/12, idée 2 de agents/essaim-2212/idees.md (pas encore choisie par Cantin) : quêtes du jour tirées parmi 16 selon le
+	-- 23/12, idée 2 de agents/essaim-2212/idees.md (allumée au DEV seul par Cantin le 23/12 ; invisible sans l'écran UI_Quests) : quêtes du jour tirées parmi 16 selon le
 	-- joueur et le serveur, un genre une seule fois par jour, bonus quand les 3 sont réclamées (Config/Quests.PlusList,
 	-- QuestService). Lu à chaque tirage ; sans effet si MoneyFixes2212 est coupé. Argent et sauvegarde : PROD après un essai. false = le tirage parmi 6, sans bonus ; une
 	-- quête en plus déjà tirée reste valable jusqu'à minuit UTC.
 	QuestsPlus = false,
 	QuestsPlusDev = true,
-	-- Idée 3 du 22/12 (pas encore choisie par Cantin : éteinte partout) : prime sur le voleur en série (BountyService,
+	-- Idée 3 du 22/12 (allumée au DEV seul par Cantin le 23/12) : prime sur le voleur en série (BountyService,
 	-- Config/Bounty). À 5 vols réels d'affilée (demande StealStreak), son nom et sa prime sont annoncés ; celui qui le frappe
 	-- pendant qu'il porte un objet, hors zone safe, la touche ; chaque vol de plus la fait monter. Une prime par couple de
 	-- joueurs et par jour (champ facultatif BountyDay du profil). Argent : test joué avant la PROD. Lu au démarrage.
