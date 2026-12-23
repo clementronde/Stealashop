@@ -113,6 +113,17 @@ for part in $PARTS; do
 		W="$TMP/profils-garde.sh"
 		sed -e "s|^H=\"\$(cd \"\$(dirname \"\$0\")\" \&\& pwd)\"|H=\"$NOTES/prodmode-banc\"|" -e "s|^trap 'rm -rf \"\$TMP\"' EXIT|echo \"GARDE \$TMP\"|" "$NOTES/prodmode-banc/profils.sh" > "$W"
 		grep -q "^echo \"GARDE " "$W" && grep -q "^H=\"$NOTES/prodmode-banc\"" "$W" || { ko "profils : copie du banc profils impossible (forme changée)"; continue; }
+		# 23/12 : les attentes du banc profils mises à jour le 22/12 (notes/bancs-rouges-2212/profils.pl, avec leurs décisions), posées par un
+		# faux luau.exe comme le fait son enveloppe ; patch sans effet : échec.
+		PH="$TMP/home-profils"; PL="$(cd "$ME/../notes/bancs-rouges-2212" && pwd)/profils.pl"
+		mkdir -p "$PH/.rokit/bin"
+		{
+			echo '#!/usr/bin/env bash'
+			echo 'f="$(cygpath -u "$1")"'
+			echo "PATCH_OK=\"$TMP/profils-patch\" perl -0777 -pi \"$PL\" \"\$f\" || { echo \"profils.pl en erreur\"; exit 1; }"
+			echo "exec \"$HOME/.rokit/bin/luau.exe\" \"\$@\""
+		} > "$PH/.rokit/bin/luau.exe"
+		chmod +x "$PH/.rokit/bin/luau.exe"
 		for v in on off; do
 			R="$TMP/depot-$v"
 			mkdir -p "$R/tools/ironix"
@@ -125,10 +136,11 @@ for part in $PARTS; do
 			[ "$v" = on ] && mutate "$R/src" profilcle
 			if [ "$(grep -cE "^	RtbfKeysFix(Dev)? = $V," "$R/src/shared/Config/Features.luau")" = "2" ]; then ok "profils $v : RtbfKeysFix et RtbfKeysFixDev = $V"; else ko "profils $v : RtbfKeysFix = $V pas posé"; fi
 			(cd "$R" && git init -q && git -c user.name=banc -c user.email=banc@banc.invalid add src/shared/Config/Features.luau && git -c user.name=banc -c user.email=banc@banc.invalid commit -q -m "banc ref1712") || ko "profils $v : dépôt git factice"
-			out=$(VERBOSE=1 bash "$NOTES/sortie-lot1-banc/coupe.sh" "$W" "$R" lot1 fichier 2>&1) # VERBOSE : chaque contrôle et sa valeur dans out.<lot>.txt, comparés plus bas
+			out=$(HOME="$PH" VERBOSE=1 bash "$NOTES/sortie-lot1-banc/coupe.sh" "$W" "$R" lot1 fichier 2>&1) # VERBOSE : chaque contrôle et sa valeur dans out.<lot>.txt, comparés plus bas
 			printf '%s\n' "$out" > "$TMP/profils-$v.txt"
 			count "profils $v" "$out" "^banc profils .* : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$"
 		done
+		[ -s "$TMP/profils-patch" ] || ko "profils : profils.pl n'a rien changé"
 		A="$(grep -o "^GARDE .*" "$TMP/profils-on.txt" | head -1 | cut -d' ' -f2)"
 		B="$(grep -o "^GARDE .*" "$TMP/profils-off.txt" | head -1 | cut -d' ' -f2)"
 		if [ -n "$A" ] && grep -q "RtbfKeysFix = true" "$A/run.profils.lot1.luau" 2>/dev/null; then ok "profils on : lancement lot1 joué avec RtbfKeysFix = true"; else ko "profils on : lancement lot1 sans RtbfKeysFix = true"; fi
