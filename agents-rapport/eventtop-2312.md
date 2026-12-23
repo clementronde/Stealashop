@@ -53,7 +53,7 @@
 
 - Banc `eventtop` : 191 vérifications, 0 échec ; `eventtopmut` : 27 mutants sur 27 attrapés. Vrai code et écran relevé dans le DEV ; la mise en page de Roblox n'est pas simulée : tailles et recouvrements à voir en jeu.
 - Voisins verts, un à la fois : `pillsf2r`, `pastilles`, `l851`, `rubanachats`, `hudmaskintent`, `manette1812`, `barrezone8`, `treadmillgoal`, `l898`, `fileannonces`, `hud1612`, `centreui`, `lotl1612`, `unlockv5`, `l791`, `a120`. Attentes mises à jour exprès : `a312` (écran neuf au contrat), `lotl1612` (47 replis au lieu de 46), `centreui` (faux joueur local).
-- `a312` garde un rouge qui n'est pas de ce lot : `UI_GiftPicker` (`Root.Empty` ajouté, `Root.CloseButton` devenu exigé), déjà dans integration-2212.
+- `a312` compris (18 reçus verts, 17 bancs, arbre du commit fc67555c). La liste de `UI_EventTop` dans `a312.pl` vient du contrat écrit ici : elle protège les changements suivants, elle ne prouve pas la pose ; l'écran, lui, a été relevé dans le DEV.
 - Typecheck : 28 / 1, aucune erreur de plus.
 - À inscrire dans `BANCS` du lanceur :
   - `"eventtop:$REPO/tools/ironix/bancs/eventtop-banc/run.sh:$REPO"`
