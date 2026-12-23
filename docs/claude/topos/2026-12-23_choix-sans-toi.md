@@ -1,6 +1,6 @@
 # Ce que j'ai choisi sans toi, et ce qui t'attend (17 au 23/12)
 
-À jour du 23/12 vers 2 h, sur la version en ligne du code, `50f3d714`. Les valeurs viennent du jeu lui-même, pas des notes.
+À jour du 23/12 vers 3 h 30. Les valeurs viennent du jeu lui-même, pas des notes.
 
 ## Si tu n'as que 5 minutes
 
@@ -168,6 +168,7 @@ Leurs tests sont verts, ceux des écrans voisins aussi (les rouges restants sont
 | **C12** | Une récompense en plus pour chaque objet découvert dans l'Index ? | Non, la Speed par rareté suffit |
 | **C35** | Sur la page Roblox du jeu, on peut acheter le ×64 Cash ou le ×64 Speed directement à 799 R$, au lieu de 1 564 R$ pour toute l'échelle. On laisse ? | Oui : le bloquer punirait quelqu'un qui a payé |
 | **C36** | Sur cette même page, un joueur dont le compte interdit les achats au hasard peut acheter le ×2 Luck, qui ne lui fera rien. On laisse ? | L'écrire dans la description du pass |
+| **C43** | Gamepasses avec essai gratuit : si Roblox tombe en panne juste après l'achat, puis de nouveau au retour du joueur, son pass attend la réponse de Roblox. Avec +4 Displays, les 4 objets en plus rentrent dans l'inventaire et il doit les reposer (rien n'est perdu). Très rare, pas en PROD, mais partirait avec la prochaine publication. Je corrige ? | Oui : dans le doute, garder le pass à l'acheteur. En échange, un essai commencé pendant une panne durerait jusqu'à la réponse de Roblox |
 
 ### Vol, triche et règles entre joueurs
 
