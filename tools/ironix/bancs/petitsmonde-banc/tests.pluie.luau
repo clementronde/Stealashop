@@ -8,7 +8,13 @@ function stub.PlaceItemDrop(payload, ground, lifetime)
 	table.insert(DROPS, { Zone = payload.Zone, At = ground, Lifetime = lifetime })
 	return id, nil -- ramassé tout de suite : le plafond ne joue pas ici
 end
+local REACH: number? = nil -- 23/12 (Shared/EventReach, règle vérifiée par le banc portee) : nil, un joueur de la zone 6 est là
 local get = mountAll({
+	["shared/EventReach"] = { Last = function() return REACH end, Keep = function(zones)
+		local kept = {}
+		for _, zone in zones do if REACH == nil or zone <= REACH then table.insert(kept, zone) end end
+		return kept
+	end },
 	["shared/Config/ProductIds"] = { IsDev = true, Environment = "Dev" },
 	["shared/Net/Net"] = { Server = { Notify = { FireAll = function(_, message) table.insert(NOTIFIES, message) end } } },
 	["server/Services/CarryService"] = stub,
@@ -106,6 +112,21 @@ else
 end
 Events.Stop("banc")
 run(2)
+
+-- 23/12 : zones neuves ouvertes, personne ne peut braquer plus loin que la zone 2 : il ne pleut qu'en zones 1 et 2.
+if ON then
+	REACH = 2
+	simTime += 1000
+	local first = #DROPS + 1
+	check(Events.Launch("ItemRain", "banc") == true, "à portée : lancée")
+	run(400)
+	local count = { 0, 0, 0, 0, 0, 0 }
+	for index = first, #DROPS do count[DROPS[index].Zone] += 1 end
+	check(count[1] >= 5 and count[2] >= 5 and count[1] + count[2] == #DROPS - first + 1, `à portée : zones 1 et 2 seulement ({table.concat(count, ", ")})`)
+	Events.Stop("banc")
+	run(2)
+	REACH = nil
+end
 
 -- Plus aucun sol : impossible.
 for _, floor in floors do
