@@ -121,6 +121,9 @@ mutant() { # mutant <nom>
 		noteachat) F=server/Services/MonetizationService.luau; E='s/ and not MonetizationService.Trials.noted\(player, pass.Key\) then/ then/' ;;
 		notecadeau) F=server/Services/MonetizationService.luau; E='s/monetization.Passes\[key\] == "Unsure" and not .*$/monetization.Passes[key] == "Unsure"/' ;;
 		coupeachat) F=server/Services/MonetizationService.luau; E='s/not hasPass\(player, pass.Key\) or MonetizationService.Trials.noted\(player, pass.Key\)/not hasPass(player, pass.Key)/' ;;
+		essaiachat) F=server/Services/MonetizationService.luau; E='s/if entry ~= nil and not trial then/if false then/' ;;
+		essaicolle) F=server/Services/MonetizationService.luau; E='s/kind = if trial or \(before ~= nil and before.kind == "Trial"\) then/kind = if (before == nil and trial) or (before ~= nil and before.kind == "Trial") then/' ;;
+		cadeaunote) F=server/Services/MonetizationService.luau; E='s/^(\t*)if state.bought\[key\] then/\1if false then/' ;;
 		boutiquepossede) F=client/Controllers/RobuxShopController.luau; E='s/ and localPlayer:GetAttribute\(PASS_TRIAL_PREFIX .. key\) ~= true//' ;;
 		bandeauperdu) F=client/Controllers/UnlockBannerController.luau; E='s/if current ~= nil and OfferGate ~= nil then/if false then/' ;;
 		carteperdue) F=client/Controllers/HelpInviteController.luau; E='s/if not ok or shown ~= true then/if false then/' ;;
@@ -143,7 +146,7 @@ mutant() { # mutant <nom>
 if [ "${R2212_MUTANTS:-}" = "1" ]; then
 	bad=0
 	# mutant:scénarios qui doivent le voir
-	for spec in "sansecart:file nouveau" "cartereste:tapis" "sansordre:nouveau" "pendanttuto:file" "essaigarde:essai" "essaijamaisrelu:essai" "pannegarde:panne" "unvide:essai" "cacheperdu:panne" "sansnote:revenu" "notesure:revenu" "noteignoree:revenu" "essainote:revenu" "notereste:revenu" "noteachat:revenu" "notecadeau:revenu" "coupeachat:revenucoupe" "recompte:panne" "enchaine:file" "boutiquepossede:boutique" "bandeauperdu:ecran" "carteperdue:ecran" "sansduree:file" "accordavant:accord" "essaicompte:essai" "deuxparjour:notifs" "demaindeuxfois:nouveau" "speedpartout:capture"; do
+	for spec in "sansecart:file nouveau" "cartereste:tapis" "sansordre:nouveau" "pendanttuto:file" "essaigarde:essai" "essaijamaisrelu:essai" "pannegarde:panne" "unvide:essai" "cacheperdu:panne" "sansnote:revenu" "notesure:revenu" "noteignoree:revenu" "essainote:revenu" "notereste:revenu" "noteachat:revenu" "notecadeau:revenu" "coupeachat:revenucoupe" "essaiachat:revenu" "essaicolle:revenu" "cadeaunote:revenu" "recompte:panne" "enchaine:file" "boutiquepossede:boutique" "bandeauperdu:ecran" "carteperdue:ecran" "sansduree:file" "accordavant:accord" "essaicompte:essai" "deuxparjour:notifs" "demaindeuxfois:nouveau" "speedpartout:capture"; do
 		m="${spec%%:*}"
 		r=$(R2212_MUTANTS= R2212_MUTANT=$m R2212_SCENARIOS="${spec#*:}" bash "$0" "$ROOT" 2>&1)
 		n=$(printf '%s\n' "$r" | tail -1 | sed -nE 's/.*, ([0-9]+) échec.*/\1/p')

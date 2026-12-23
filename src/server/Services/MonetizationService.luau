@@ -734,7 +734,7 @@ function MonetizationService.Trials.read(player: Player, pass: Pass): "Owned" | 
 	return "Unsure"
 end
 
--- À noter avant setOwned. Un essai déjà vu le reste pendant une panne. Sans yield.
+-- À noter avant setOwned. Un essai déjà vu le reste pendant une panne, sauf nouvelle fin d'achat (Trials.start). Sans yield.
 function MonetizationService.Trials.note(state: State, key: string, trial: boolean, count: boolean)
 	local list = state.trial or {}
 	local before = list[key]
@@ -3936,6 +3936,9 @@ function MonetizationService.Trials.start(player: Player, pass: Pass, trial: boo
 	end
 	-- Un doute né à l'arrivée (count = false) le reste : Roblox le disait déjà à lui, un signal de fin d'achat ne le fait pas recompter.
 	local entry = MonetizationService.Trials.entry(state, pass.Key)
+	if entry ~= nil and not trial then
+		entry.kind = "Unsure" -- C43 : fin d'achat pendant un essai certain : peut-être un achat, un doute jusqu'à la réponse de Roblox
+	end
 	MonetizationService.Trials.note(state, pass.Key, trial, entry == nil or entry.count)
 	setOwned(player, pass, true, if trial then "essai gratuit" else "pas encore confirmé acheté par Roblox")
 	if not had then
@@ -4006,6 +4009,9 @@ function MonetizationService.Trials.recheckAll(player: Player, state: State)
 			state.trialAt = math.min(state.trialAt or math.huge, os.clock() + MonetizationService.Trials.Confirm)
 		else
 			MonetizationService.Trials.clear(state, key)
+			if state.bought[key] then
+				writeCache(player, key, false) -- C43 : offert pendant le doute : setOwned ne retire plus rien, la note part ici
+			end
 			setOwned(player, pass, false, "essai gratuit fini")
 		end
 	end

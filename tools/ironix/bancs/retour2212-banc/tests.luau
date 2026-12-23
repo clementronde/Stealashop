@@ -536,6 +536,111 @@ if SCENARIO == "revenu" or SCENARIO == "revenucoupe" then
 		trial(5206, false)
 	end
 
+	if ON then
+		local function certain(name, id) -- essai certain, puis « acheté ou essai ? » en panne
+			WEEKLY = {}
+			local player = first(name, id)
+			trial(id, true)
+			take(player)
+			full(player, "essai certain")
+			check(noted(player, nil) and player:GetAttribute("PassTrialDoubleCash") == true, "essai certain : rien de noté")
+			outage("lecture")
+			return player
+		end
+		section("essai certain, puis vrai achat pendant une panne, retour en panne")
+		p = certain("EssaiAchat", 5211)
+		pass(5211, true)
+		trial(5211, false)
+		for _, passId in BOTH do
+			finishPassPurchase(p, passId, true)
+		end
+		advance(1) -- parti avant la fin des 3 lectures (4,3 s)
+		check(noted(p, "Unsure") and p:GetAttribute("PassTrialDoubleCash") == nil, "achat pendant l'essai, Roblox muet : un doute, noté tout de suite")
+		outage("tout")
+		p = again(p, "EssaiAchat", 5211)
+		full(p, "retour en panne")
+		check(noted(p, "Unsure") and MonetizationService.Gift.coveredBy(p, "DoubleCash") == "DoubleCash", "toujours un doute, cadeau refusé")
+		outage(nil)
+		advance(65)
+		full(p, "Roblox revenu")
+		check(noted(p, true) and #WEEKLY == 0, `achat vu : gardé pour de bon ; confirmé dans une autre séance, pas au classement, comme avant ({#WEEKLY})`)
+		leave(p)
+		section("essai certain, puis vrai achat pendant une panne, confirmé dans la même séance")
+		p = certain("EssaiSeance", 5212)
+		pass(5212, true)
+		trial(5212, false)
+		for _, passId in BOTH do
+			finishPassPurchase(p, passId, true)
+		end
+		advance(130)
+		check(noted(p, "Unsure") and #WEEKLY == 0, "panne : un doute, pas encore compté")
+		outage(nil)
+		advance(65)
+		check(noted(p, true) and #WEEKLY == 2, `Roblox revenu : gardé, les deux achats comptés une fois ({#WEEKLY})`)
+		leave(p)
+		section("essai certain, panne, aucun achat")
+		p = certain("SansAchat", 5213)
+		advance(300)
+		check(noted(p, nil) and p:GetAttribute("PassTrialDoubleCash") == true, "essai prolongé dans la panne : jamais noté")
+		outage("tout")
+		p = again(p, "SansAchat", 5213)
+		advance(5)
+		none(p, "retour en panne : pas d'effet")
+		leave(p)
+		outage(nil)
+		section("essai certain, signal de fin d'achat relancé pendant une panne, aucun achat")
+		p = certain("Relance", 5214)
+		finishPassPurchase(p, CASH.Id, true)
+		finishPassPurchase(p, STANDS.Id, true)
+		advance(130)
+		check(noted(p, "Unsure"), "peut-être un achat : un doute")
+		outage(nil)
+		advance(62)
+		check(noted(p, nil) and p:GetAttribute("PassTrialDoubleCash") == true and #WEEKLY == 0, "Roblox répond « essai » : la note part en 62 s au plus, rien de compté")
+		outage("lecture")
+		finishPassPurchase(p, CASH.Id, true)
+		finishPassPurchase(p, STANDS.Id, true)
+		advance(1)
+		trial(5214, false)
+		outage("tout")
+		for trip = 1, 3 do
+			p = again(p, "Relance", 5214)
+			advance(130)
+			check(noted(p, "Unsure"), `retour {trip} en panne : un doute, jamais true`)
+		end
+		outage("lecture")
+		p = again(p, "Relance", 5214)
+		advance(3)
+		none(p, "Roblox dit « pas possédé » à l'arrivée : fini en 3 s")
+		outage("tout")
+		p = again(p, "Relance", 5214)
+		advance(5)
+		none(p, "nouvelle panne : rien ne revient")
+		leave(p)
+		outage(nil)
+
+		section("gamepass offert pendant un doute, puis Roblox répond « rien »")
+		p = first("OffertDoute", 5215)
+		trial(5215, true)
+		outage("lecture")
+		take(p)
+		check(noted(p, "Unsure"), "doute noté")
+		local offer = nil
+		for _, gift in Monetization.Gifts.Offers do
+			if gift.Kind == "Pass" and gift.Key == "DoubleCash" then
+				offer = gift
+			end
+		end
+		MonetizationService.Gift.grant(p, dataOf(p), offer)
+		trial(5215, false)
+		outage(nil)
+		advance(75)
+		check(noted(p, nil), "« rien » deux fois : la note part, en 75 s au plus")
+		check(dataOf(p).Monetization.GiftedPasses.DoubleCash == true and MonetizationService.GetIncomeMultiplier(p) == 2 and p:GetAttribute("PassDoubleCash") == true, "son cadeau reste")
+		check(p:GetAttribute("PassExtraStands") == nil, "le gamepass pas offert est retiré")
+		leave(p)
+	end
+
 	section("essai pendant une panne, retour en panne, puis vrai achat")
 	WEEKLY = {}
 	p = first("Achete", 5207)

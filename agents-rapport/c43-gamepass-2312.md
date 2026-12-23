@@ -16,7 +16,7 @@ Branche `worktree-agent-a4da4f74b2e8e6c47`, base `6fc735ac`, code `ea2901bd`. **
 `MonetizationService.luau`, bloc `Trials`. Dans le doute, le profil garde `Monetization.Passes[clé] = "Unsure"`, pas `true` :
 - l'effet est donné tant que Roblox n'a rien dit (`hasPass`) ;
 - un achat sûr (`true`) ne redevient jamais un doute ; un doute ne devient `true` que sur la réponse « acheté » ;
-- un essai certain n'est jamais noté ; un gamepass offert (`GiftedPasses`) passe avant et ne change pas.
+- un essai certain n'est jamais noté, sauf nouveau signal de fin d'achat (section « Après la relecture ») ; un gamepass offert (`GiftedPasses`) passe avant et ne change pas.
 
 **Pourquoi pas `true`, comme le conseillait le rapport du 23/12** : au retour, un vrai achat fait après l'essai n'aurait pas compté à TOP ROBUX WEEK (« déjà possédé »), et la réponse « essai » à la fin d'un achat n'aurait pas effacé la note tout de suite. Une version du code sans C43 ignore cette valeur : pas de risque à revenir en arrière.
 
@@ -53,5 +53,24 @@ Branche `worktree-agent-a4da4f74b2e8e6c47`, base `6fc735ac`, code `ea2901bd`. **
 
 ## À savoir
 
-- `Types/Profile.luau` (hors de mon lot) dit encore `Passes: { [string]: boolean }` : ajouter `| "Unsure"` à la fusion, commentaire seulement, rien n'en dépend.
+- `Types/Profile.luau` : `Passes` accepte maintenant `"Unsure"`.
 - À jouer par Cantin : rien, une panne de Roblox ne se provoque pas en jeu.
+
+## Après la relecture profonde (0 critique)
+
+1. **Essai certain, puis vrai achat pendant une panne** : confirmé, corrigé. Le signal de fin d'achat fait de l'essai un doute, noté tout de suite (`Trials.start`), au lieu d'après les 3 lectures comme conseillé : le joueur parti dans les 4 s est couvert aussi.
+2. **Gamepass offert pendant un doute, puis réponse « rien »** : confirmé, corrigé. La note part à la 2e réponse « rien » (75 s au plus), le cadeau reste.
+3. **Type** `Passes` : corrigé.
+
+| Essai certain, puis panne | Au retour en panne | Quand la note part |
+| --- | --- | --- |
+| vrai achat | ×2, 8 présentoirs, cadeau refusé | Roblox répond « acheté » : gardé pour de bon |
+| rien de plus (essai prolongé) | ×1, 4 présentoirs | jamais notée |
+| signal de fin d'achat relancé, sans achat | ×2, 8 présentoirs, toujours « Unsure » après 3 retours | « essai » : 62 s au plus ; « pas possédé » à l'arrivée : 3 s ; rien ne revient ensuite |
+
+Classement inchangé : confirmé dans la même séance, compté une fois ; confirmé dans une séance suivante, pas compté (limite du 22/12).
+
+**Gains hors ligne et packs de Speed, pas touchés (demandé), à savoir** : `SpeedPacks.gain` et `Trials.cash` ne retirent que la part d'un essai certain. Un doute compte en entier. Un essai devenu doute par un signal relancé en panne compte donc dans les gains hors ligne et double un pack de Speed jusqu'à la réponse de Roblox ; la Speed d'un pack reste acquise. Un client tricheur en essai peut provoquer ce signal, mais il lui faut une panne au même moment.
+
+Preuves : les 31 mutants du banc rejoués, 31 rouges. `revenu` 124 vérifications (42 neuves), 0 échec ; `revenucoupe` 72, 0 échec. 3 mutants neufs, rouges : `essaiachat` (11 échecs), `essaicolle` (13), `cadeaunote` (1). Le type n'a pas de mutant : il ne change rien à l'exécution, le typecheck le contrôle (28 / 1, aucune différence avec la base).
+Les chiffres de la section « Preuves » datent du premier commit.
