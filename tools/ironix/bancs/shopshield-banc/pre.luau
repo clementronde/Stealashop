@@ -37,10 +37,10 @@ local MUTANTS = {
 	{ M, "if product.ShieldSeconds ~= nil and product.Id == 0 then", "if false then" }, -- produit pas créé montré
 	{ SHOP, "local left = (1 - total * k) / 2", "local left = icon.position.X.Scale" }, -- icône pas recentrée
 	{ SHOP, "local k = math.min(1, (1 - 2 * fit.MARGIN) / total)", "local k = 1" }, -- jamais réduit
-	{ SHOP, "RobuxShopController.PriceFit.refresh(card)\n", "\n" }, -- largeur reçue, cartes pas replacées
+	{ SHOP, "\t\t\t\t\tfit.refresh(card)\n", "\n" }, -- largeur reçue, cartes pas replacées
 	{ SHOP, "\tMARGIN = 0.076,", "\tMARGIN = 0.05," }, -- moins de 6 px sur le petit écran
 	{ SHOP, "local lead = parts.over * iconWidth", "local lead = 0" }, -- contour de l'icône oublié
-	{ SHOP, "\t\t\t\tfit.refresh(card)\n", "\n" }, -- carte pas encore mise en page : jamais placée
+	{ SHOP, "parts.waiting = false\n\t\t\t\tfit.refresh(card)\n", "\n" }, -- carte pas encore mise en page : jamais placée
 	{ SHOP, "string.match(text, \"^%d+$\") ~= nil and icon.object.Visible", "true" }, -- « MAX » et « Buy » déplacés
 	{ SHOP, "\tcurrent.state = v2State()\n\tfitContent(current)", "\tcurrent.state = v2State()" }, -- section hors du défilement
 	{ SHOP, "if RobuxShopController.Shield.tab(offer) == current and", "if (offer.tab == current or RobuxShopController.Shield.tab(offer) == current) and" }, -- aussi dans Boosts

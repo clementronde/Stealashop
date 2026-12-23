@@ -1655,7 +1655,7 @@ end
 -- Largeur de `text` en tailles de texte, ou nil tant qu'elle n'est pas mesurée (en tâche de fond, une fois par texte ; les
 -- cartes sont replacées à l'arrivée).
 function RobuxShopController.PriceFit.ratio(font: Font, text: string): number?
-	local fit = RobuxShopController.PriceFit
+	local fit: any = RobuxShopController.PriceFit
 	local key = `{font.Family}|{font.Weight.Name}|{text}`
 	if fit.ratios[key] == nil and not fit.asked[key] then
 		fit.asked[key] = true
@@ -1677,8 +1677,10 @@ function RobuxShopController.PriceFit.ratio(font: Font, text: string): number?
 			end
 			fit.ratios[key] = bounds.X / fit.MEASURE
 			local current = shop
-			for _, card in if current then current.cards else {} do
-				RobuxShopController.PriceFit.refresh(card)
+			if current then
+				for _, card in current.cards do
+					fit.refresh(card)
+				end
 			end
 		end)
 	end
@@ -1686,7 +1688,7 @@ function RobuxShopController.PriceFit.ratio(font: Font, text: string): number?
 end
 
 function RobuxShopController.PriceFit.refresh(card: any)
-	local fit = RobuxShopController.PriceFit
+	local fit: any = RobuxShopController.PriceFit
 	if TIER_V86.ladder(card.offer) == nil then
 		return
 	end
@@ -1832,7 +1834,10 @@ local function refreshCard(card: Card)
 	TIER_V86.refresh(card) -- 14/12 (L-890, RobuxTierCardsV86) : carte v8.6 d'une échelle ; sans TitleMult ou coupé : rien
 	-- L-981 : prix d'une carte à paliers centré avec son icône (dernier texte de Price écrit). pcall : ce placement ne doit jamais
 	-- empêcher la carte de se vendre.
-	local placed, why = pcall(RobuxShopController.PriceFit.refresh, card)
+	local placed, why = pcall(function(): any
+		RobuxShopController.PriceFit.refresh(card)
+		return nil
+	end)
 	if not placed then
 		reportOnce("pricefit", `[RobuxShop] prix pas centré : {why}`)
 	end
