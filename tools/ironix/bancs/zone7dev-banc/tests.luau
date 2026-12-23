@@ -123,7 +123,7 @@ local function engine()
 end
 
 -- Monde : vrais modules dans ce moteur ; `flags` : interrupteurs passés à true ; `off` : Zone7Dev coupé ; `asIs` : le fichier tel
--- quel (zones 7 et 8 au DEV, 23/12), sinon Zone8Dev coupé d'abord.
+-- quel, sinon les zones 8 à 12 coupées d'abord (elles s'allument au DEV une par une).
 local function world(flags, gameId, off, asIs)
 	local E = engine()
 	local W, nodes, cache = { E = E }, {}, {}
@@ -158,7 +158,7 @@ local function world(flags, gameId, off, asIs)
 		if path == "shared/Config/Features" then
 			local k
 			if off then src, k = string.gsub(src, "\n\tZone7Dev = true,", "\n\tZone7Dev = false,"); assert(k == 1, "Zone7Dev = true introuvable") end
-			if not asIs then src, k = string.gsub(src, "\n\tZone8Dev = true,", "\n\tZone8Dev = false,"); assert(k == 1, "Zone8Dev = true introuvable") end
+			if not asIs then for zone = 8, 12 do src = string.gsub(src, `\n\tZone{zone}Dev = true,`, `\n\tZone{zone}Dev = false,`) end end
 			for _, flag in flags do src, k = string.gsub(src, `\n\t{flag} = false,`, `\n\t{flag} = true,`); assert(k == 1, `{flag} = false introuvable`) end
 		end
 		local fn = assert(loadstring(src, "=" .. path))
@@ -337,9 +337,9 @@ do
 	same(#W.E.warned, 0, "zone 7 : aucun avertissement")
 end
 
--- 3. Zones 7 et 8 au DEV, le fichier tel quel : MapEnd_Z7 retiré (L-1015) ------------------------------------------------------------------------------
+-- 3. Zones 7 et 8 : MapEnd_Z7 retiré (L-1015) ------------------------------------------------------------------------------
 do
-	local W = world({}, DEV_GAME, false, true)
+	local W = world({ "Zone8Dev" }, DEV_GAME, false)
 	local map = place(W, ALL)
 	start(W)
 	for tag, want in { NPCStore = 2, ZoneGate = 1, TruckSpawn = 1, NightPatrol = 2, MapEnd = 1 } do same(count(W, tag, 8), want, "zone 8 : tag " .. tag) end
@@ -356,6 +356,23 @@ do
 	local list = walls(W)
 	check(#list == 1 and list[1].Parent.Name == "MapEnd_Z8", "le mur de fin est celui de la zone 8")
 	same(#W.E.warned, 0, "7 et 8 : aucun avertissement")
+end
+
+-- 3 bis. Le fichier tel quel au DEV : les zones qu'il allume, comptées dans son texte (de 7 à la première éteinte) ----------------
+do
+	local lit = 6
+	while lit < 12 and string.find(SOURCES["shared/Config/Features.luau"], `\n\tZone{lit + 1}Dev = true,`, 1, true) ~= nil do lit += 1 end
+	check(lit >= 8, `le fichier : zones 7 et 8 ouvertes au DEV (dernière : {lit}, Cantin 23/12)`)
+	local W = world({}, DEV_GAME, false, true)
+	local map = place(W, ALL)
+	start(W)
+	same(W.E.workspace:GetAttribute("MapLastZone"), lit, "le fichier : dernière zone posée")
+	for zone = 7, 12 do
+		same(count(W, "NPCStore", zone), if zone <= lit then 2 else 0, `le fichier : magasins de la zone {zone}`)
+		same(map:FindFirstChild(`Zone_{zone}`) ~= nil, zone <= lit, `le fichier : zone {zone} dans la map ou non`)
+		if zone < lit then same(map:FindFirstChild(`MapEnd_Z{zone}`, true), nil, `le fichier : pas de fin de rue en zone {zone}`) end
+	end
+	same(#W.E.CS:GetTagged("FortuneVaultSpawn"), 1, "le fichier : un seul point de Fortune Tower")
 end
 
 -- 4. Toutes allumées : fins du milieu rangées, zone 12 sans fin signalée ; dragon marqué ---------------------------------------

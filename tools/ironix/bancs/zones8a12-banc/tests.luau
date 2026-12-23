@@ -63,12 +63,9 @@ local function world(flags, gameId, without)
 		if cache[path] ~= nil then return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
 		if path == "shared/Config/Features" then
-			-- L-1019 (Cantin 23/12) : Zone7Dev et Zone8Dev sont allumés dans le fichier ; chaque cas part de tout éteint.
+			-- L-1019 (Cantin 23/12) : les zones s'allument au DEV une par une dans le fichier ; chaque cas part de tout éteint.
 			local k
-			for _, lit in { "Zone7Dev", "Zone8Dev" } do
-				src, k = string.gsub(src, `\n\t{lit} = true,`, `\n\t{lit} = false,`)
-				assert(k == 1, `{lit} = true introuvable`)
-			end
+			src = string.gsub(src, "\n\t(Zone%d+Dev) = true,", "\n\t%1 = false,")
 			for _, flag in flags do
 				src, k = string.gsub(src, `\n\t{flag} = false,`, `\n\t{flag} = true,`)
 				assert(k == 1, `{flag} = false introuvable`)
