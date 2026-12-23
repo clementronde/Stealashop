@@ -5,7 +5,7 @@
 -- Rôle : toutes les parcelles commencent avec le même tapis (`Treadmill`, posé par Clément). Selon le
 -- niveau Upgrades.Treadmill du profil du propriétaire, ce service le remplace par une copie de
 -- ReplicatedStorage/Assets/Plots/PLOT_Treadmill_<Variante> (paliers : Config/Upgrades,
--- TreadmillVariants et TreadmillTierEvery ; ordre validé par Clément en L-097). Chaque variante a sa
+-- TreadmillVariantFor ; ordre des paliers validé par Clément en L-097). Chaque variante a sa
 -- Belt, ses effets et sa pièce UseZone, que TrainingService lit comme zone de montée. Pas de variante de
 -- banc pour l'instant. Les effets des tapis animés par le code (défilement de BeltTexture, RunBurst…,
 -- notes/boutique-joueur-MOD-015-016.md) ne sont pas branchés ici.
@@ -47,6 +47,9 @@ local Formulas = require(ReplicatedStorage.Shared.Config.Formulas)
 local Upgrades = require(ReplicatedStorage.Shared.Config.Upgrades)
 local DataService = require(script.Parent.DataService)
 local PlotService = require(script.Parent.PlotService)
+-- Chargé s'il est là (bancs à liste de modules fixe) ; absent : coupé, comme avant.
+local liveModule = ReplicatedStorage.Shared:FindFirstChild("LiveFeatures")
+local LiveFeatures: any = if liveModule then require(liveModule :: any) else nil
 
 -- Contrat (2.1, 10.3 et 10.4) et attribut de ShopService.
 local TREADMILL_TAG = "Treadmill"
@@ -57,6 +60,7 @@ local USE_POINT = "UsePoint"
 local BELT = "Belt"
 local UPGRADE_POINT = "UpgradePoint"
 local LEVEL_ATTRIBUTE = "TreadmillLevel"
+local NEW_MODELS = "TreadmillNewModels" -- Features (L-1016)
 
 -- V0 proposé, absent du doc : contrôle de sécurité une fois par seconde (comme RayonService).
 local RECONCILE_PERIOD = 1
@@ -97,21 +101,14 @@ end
 -- Base au niveau affiché 1, Silver aux niveaux 2 et 3… Void au niveau 20. `level` reste le niveau enregistré.
 -- Cantin 22/12 : à partir du niveau affiché 26, un modèle par niveau (Upgrades.TreadmillLevelVariants, nil zone 7 éteinte) ;
 -- un modèle pas encore livré laisse le précédent, à la fin le dernier palier.
+-- L-1016 : dix modèles de plus aux niveaux 3 à 25 (Features.TreadmillNewModels). La règle : Upgrades.TreadmillVariantFor.
 local templateOf: (variant: string) -> Model?
+local function delivered(variant: string): boolean
+	return templateOf(variant) ~= nil
+end
 local function variantFor(level: number): string
-	local own = Upgrades.TreadmillLevelVariants
-	if own ~= nil then
-		for shown = Formulas.TreadmillShownLevel(level), 26, -1 do
-			local variant = own[shown]
-			if variant ~= nil and templateOf(variant) ~= nil then
-				return variant
-			end
-		end
-	end
-	local list = Upgrades.TreadmillVariants
-	local every = math.max(1, Upgrades.TreadmillTierEvery)
-	local index = math.clamp(math.floor(Formulas.TreadmillShownLevel(level) / every) + 1, 1, math.max(#list, 1))
-	return list[index] or BASE
+	local newModels = LiveFeatures ~= nil and LiveFeatures.On(NEW_MODELS)
+	return Upgrades.TreadmillVariantFor(Formulas.TreadmillShownLevel(level), newModels, delivered)
 end
 
 -- Niveau du tapis du propriétaire de la parcelle : 0 sans propriétaire ou sans profil.

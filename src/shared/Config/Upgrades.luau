@@ -183,12 +183,45 @@ if TreadmillLevelVariants ~= nil then
 	end
 end
 
+-- L-1016 (Clément, 23/12) : ses dix tapis, [niveau affiché] = variante, dans les niveaux où le tapis d'avant ne changeait pas
+-- (les paliers ci-dessus gardent leur premier niveau). Répartition V0, du plus simple au plus spectaculaire ; 17, 21 et 24
+-- libres : le tapis du niveau d'avant. Features.TreadmillNewModels / …Dev, lu par l'appelant.
+local TreadmillNewVariants: { [number]: string } = {
+	[3] = "Pizzeria",
+	[5] = "Bowling",
+	[7] = "Ring",
+	[9] = "FireTruck",
+	[11] = "MoneyPress",
+	[13] = "Vault",
+	[15] = "Hamster",
+	[19] = "Forge",
+	[23] = "Castle",
+	[25] = "Turtle",
+}
+
+-- Le tapis du niveau affiché `shown` (seule règle : MachineVariantService et l'image d'UnlockBannerController). On descend depuis
+-- `shown` : le premier niveau qui a son propre modèle livré (`delivered`), sinon le palier dès son premier niveau.
+local function TreadmillVariantFor(shown: number, newModels: boolean, delivered: (variant: string) -> boolean): string
+	local every, last = math.max(1, TreadmillTierEvery), #TreadmillVariants
+	local tier = math.clamp(shown // every + 1, 1, last)
+	for level = shown, (tier - 1) * every, -1 do
+		local own = (if TreadmillLevelVariants then TreadmillLevelVariants[level] else nil)
+			or (if newModels then TreadmillNewVariants[level] else nil)
+		if own ~= nil and delivered(own) then
+			return own
+		end
+	end
+	return TreadmillVariants[tier]
+end
+
 local Upgrades = {
 	List = List,
 	ById = ById,
 	TreadmillTierEvery = TreadmillTierEvery,
 	TreadmillVariants = TreadmillVariants,
 	TreadmillLevelVariants = TreadmillLevelVariants,
+	TreadmillNewVariants = TreadmillNewVariants,
+	TreadmillVariantFor = TreadmillVariantFor,
 	TreadmillLevelGains = TreadmillLevelGains,
 }
 

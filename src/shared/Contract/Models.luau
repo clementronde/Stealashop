@@ -264,9 +264,16 @@ local Treadmill: ModelSpec = {
 	Label = "tapis de course",
 	Category = "Parcelles",
 	Tag = "Treadmill",
+	Prefix = "PLOT_Treadmill_", -- L-1016 : les modèles d'Assets/Plots aussi (MachineVariantService), pas seulement celui des parcelles
 	Parts = {
 		{ Name = "UsePoint", Class = "Attachment" },
 		{ Name = "Belt" },
+		{
+			Name = "UpgradePoint",
+			Class = "Attachment",
+			Optional = true,
+			Note = "facultatif : sans lui, le panneau d'amélioration se pose au-dessus du tapis",
+		},
 	},
 }
 
