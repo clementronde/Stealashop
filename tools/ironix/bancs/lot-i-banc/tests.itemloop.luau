@@ -55,6 +55,9 @@ local function node(class, name, value)
 		end
 		return nil
 	end
+	function n:FindFirstChildWhichIsA() -- L-1018 : le contrôleur y cherche un Motor6D, ces modèles n'en ont pas
+		return nil
+	end
 	function n:add(kid)
 		self.kids[kid.Name] = kid
 		kid.Parent = self
