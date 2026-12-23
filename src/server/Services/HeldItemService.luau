@@ -354,6 +354,9 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 	handle.Anchored = false
 	handle.CFrame = pivot * CFrame.new(center)
 
+	-- L-1018 : objet articulé (Shared/ItemJoints) : ses pièces portées par Root ne sont pas soudées. nil : comme avant.
+	local jointsModule = Shared:FindFirstChild("ItemJoints")
+	local driven: { [BasePart]: CFrame }? = if jointsModule then (require(jointsModule :: any) :: any).Driven(model) else nil
 	for _, descendant in model:GetDescendants() do
 		if descendant:IsA("BasePart") then
 			local part = descendant :: BasePart
@@ -362,10 +365,12 @@ local function buildTool(player: Player, uid: string, entry: ItemEntry): Tool?
 			part.CanTouch = false
 			part.CanQuery = false
 			part.Massless = true
-			local weld = Instance.new("WeldConstraint")
-			weld.Part0 = handle
-			weld.Part1 = part
-			weld.Parent = part
+			if not (driven and driven[part]) then
+				local weld = Instance.new("WeldConstraint")
+				weld.Part0 = handle
+				weld.Part1 = part
+				weld.Parent = part
+			end
 		end
 	end
 

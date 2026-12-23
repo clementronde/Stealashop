@@ -123,6 +123,10 @@ local RAREST_TAG: string? = if RAREST_FLOAT
 	then (if VfxConfig and type(VfxConfig.Rarest) == "table" and type(VfxConfig.Rarest.CopyTag) == "string" then VfxConfig.Rarest.CopyTag else "RarestItem")
 	else nil
 
+-- L-1018 : objets articulés (Motor6D) : seul Root est déplacé, le moteur porte ses pièces. Facultatif, comme les autres.
+local jointsModule = Shared:FindFirstChild("ItemJoints")
+local ItemJoints: any = if jointsModule and jointsModule:IsA("ModuleScript") then require(jointsModule) :: any else nil
+
 -- Posés par DisplayService (mêmes noms là-bas).
 local DISPLAY_TAG = "DisplayItem"
 local HALO_PART = "RarityHalo"
@@ -361,24 +365,32 @@ local function build(model: Model): Entry?
 	-- a317 : avec le flottement, toutes les pièces bougent, halo compris (il suit seulement la hauteur).
 	local pivot = model:GetPivot()
 	local minY: number, minX: number, maxX: number, minZ: number, maxZ: number = math.huge, math.huge, -math.huge, math.huge, -math.huge
+	-- L-1018 : pièces portées par Root, à leur place de repos (repère de Root, sans la pose de la boucle en cours).
+	local driven: { [BasePart]: CFrame }? = if ItemJoints then ItemJoints.Driven(model, true) else nil
+	local root = if driven then model.PrimaryPart else nil
 	for _, descendant in descendants do
 		local piece = pieceOf(descendant, model, piecesOf)
 		local halo = inHalo(descendant, model)
 		if descendant:IsA("BasePart") and (if halo then float else (float or mode ~= nil or piece ~= nil)) then
 			local part = descendant :: BasePart
+			local place = if driven then driven[part] else nil
+			local rest = if place and root then root.CFrame * place else part.CFrame
 			if float and not halo and part.Transparency < 1 then
 				-- Boîte des pièces visibles dans le repère du pivot (comme DisplayService.fitFactor).
 				local half = part.Size / 2
 				for sx = -1, 1, 2 do
 					for sy = -1, 1, 2 do
 						for sz = -1, 1, 2 do
-							local p = pivot:PointToObjectSpace(part.CFrame * Vector3.new(half.X * sx, half.Y * sy, half.Z * sz))
+							local p = pivot:PointToObjectSpace(rest * Vector3.new(half.X * sx, half.Y * sy, half.Z * sz))
 							minY = math.min(minY, p.Y)
 							minX, maxX = math.min(minX, p.X), math.max(maxX, p.X)
 							minZ, maxZ = math.min(minZ, p.Z), math.max(maxZ, p.Z)
 						end
 					end
 				end
+			end
+			if place then
+				continue -- suit Root : jamais déplacée elle-même
 			end
 			table.insert(parts, { part = part, rest = part.CFrame, piece = if halo then nil else piece, halo = halo })
 			table.insert(partList, part)
@@ -404,6 +416,11 @@ local function build(model: Model): Entry?
 	local radius = extra
 	for _, part in partList do
 		radius = math.max(radius, (part.Position - position).Magnitude + part.Size.Magnitude / 2 + extra)
+	end
+	if driven and root then
+		for part, place in driven do
+			radius = math.max(radius, ((root.CFrame * place).Position - position).Magnitude + part.Size.Magnitude / 2 + extra)
+		end
 	end
 	-- a317 : pose flottante (aucune pièce visible : le pivot sert de bas de boîte et d'axe).
 	local seenBox = minY < math.huge
@@ -571,7 +588,7 @@ end
 -- Une pièce, une pièce mobile (Spin_, Wave_) ou le point du billboard qui arrive ou repart change
 -- ce qu'il faut animer : le modèle est relu à l'image suivante, depuis sa position de repos.
 local function matters(inst: Instance): boolean
-	return inst:IsA("BasePart") or pieceKind(inst) ~= nil or inst.Name == BILLBOARD_POINT
+	return inst:IsA("BasePart") or pieceKind(inst) ~= nil or inst.Name == BILLBOARD_POINT or inst:IsA("Motor6D")
 end
 
 local function track(inst: Instance)

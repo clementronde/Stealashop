@@ -21,6 +21,10 @@
 -- pistes sont libérées quand l'objet n'est plus suivi (détruit, remplacé, tag retiré). Coupé : chargée à chaque retour et
 -- détruite à chaque arrêt, comme avant.
 --
+-- L-1018 (Clément 23/12) : objets articulés (Motor6D : les animaux des zones 8 à 12), même Boucle, mais seulement les
+-- ItemIdle.JointedMaxPlaying plus proches de la caméra, à moins de JointedMaxDistance ; les autres restent à leur pose de
+-- repos. Un objet sans Motor6D n'est ni compté ni limité : comme avant.
+--
 -- API (client) :
 --   ItemLoopController.GetStats() -> { Tracked: number, Playing: number }   pour les tests
 --   ItemLoopController.PhaseOf(position: Vector3) -> number                  phase 0 <= p < 1 (pour les tests)
@@ -45,6 +49,7 @@ type Entry = {
 	animator: Animator,
 	animation: Animation,
 	track: AnimationTrack?,
+	jointed: boolean, -- L-1018 : articulé (Motor6D)
 }
 
 local entries: { [Model]: Entry } = {}
@@ -156,7 +161,32 @@ local function track(inst: Instance)
 	if animator == nil or animation == nil then
 		return
 	end
-	entries[model] = { model = model, animator = animator, animation = animation, track = nil }
+	entries[model] = { model = model, animator = animator, animation = animation, track = nil, jointed = model:FindFirstChildWhichIsA("Motor6D", true) ~= nil }
+end
+
+-- L-1018 : objets articulés qui jouent leur boucle, les plus proches de `eye`.
+local function nearestJointed(eye: Vector3?): { [Model]: boolean }
+	type Near = { model: Model, distance: number }
+	local found: { Near } = {}
+	for model, entry in entries do
+		if entry.jointed and eye ~= nil and model:IsDescendantOf(Workspace) then
+			local distance = (model:GetPivot().Position - eye).Magnitude
+			if distance <= ItemIdle.JointedMaxDistance then
+				table.insert(found, { model = model, distance = distance })
+			end
+		end
+	end
+	table.sort(found, function(a: Near, b: Near): boolean
+		return a.distance < b.distance
+	end)
+	local chosen: { [Model]: boolean } = {}
+	for index, near in found do
+		if index > ItemIdle.JointedMaxPlaying then
+			break
+		end
+		chosen[near.model] = true
+	end
+	return chosen
 end
 
 -- Distance caméra ↔ objet : boucle jouée de près, arrêtée de loin ou quand l'objet a quitté la place.
@@ -164,6 +194,7 @@ local function refresh()
 	local camera = Workspace.CurrentCamera
 	local eye = if camera then camera.CFrame.Position else nil
 	local range: number = ItemIdle.LoopMaxDistance
+	local chosen = nearestJointed(eye)
 	for model, entry in entries do
 		if not model:IsDescendantOf(Workspace) then
 			if model.Parent == nil then
@@ -173,7 +204,7 @@ local function refresh()
 			end
 			continue
 		end
-		local near = eye ~= nil and (model:GetPivot().Position - eye).Magnitude <= range
+		local near = if entry.jointed then chosen[model] == true else eye ~= nil and (model:GetPivot().Position - eye).Magnitude <= range
 		if near then
 			play(entry)
 		else

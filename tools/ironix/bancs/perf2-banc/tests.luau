@@ -266,6 +266,9 @@ local function loopRun(features: any): (any, any, any, () -> ())
 		end
 		return nil
 	end
+	function model:FindFirstChildWhichIsA() -- L-1018 : le contrôleur y cherche un Motor6D, ces modèles n'en ont pas
+		return nil
+	end
 	function model:GetPivot()
 		return { Position = self.pos }
 	end

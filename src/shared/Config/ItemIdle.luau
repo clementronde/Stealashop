@@ -44,6 +44,10 @@ local ItemIdle = {
 	LoopEnabled = true, -- V0 proposé (Cantin, 24/11) ; false : aucune boucle jouée
 	LoopMaxDistance = 100, -- V0 proposé (Cantin, 24/11) : studs entre la caméra et l'objet (comme les halos : 120)
 	LoopCheckInterval = 0.5, -- V0 proposé (Cantin, 24/11) : secondes entre deux contrôles de distance
+	-- L-1018 : objets articulés (Motor6D, les animaux des zones 8 à 12), plusieurs pièces à poser par image chacun. Plus
+	-- loin, ou au-delà des plus proches de la caméra : pose de repos. Les autres objets gardent LoopMaxDistance.
+	JointedMaxDistance = 50, -- V0 proposé (23/12) : studs entre la caméra et l'animal
+	JointedMaxPlaying = 12, -- V0 proposé (23/12) : animaux animés en même temps, chez chaque joueur
 }
 
 export type ItemIdle = typeof(ItemIdle)

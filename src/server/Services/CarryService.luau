@@ -510,12 +510,24 @@ local function placeholder(size: Vector3): (Model, BasePart, CFrame)
 	return model, part, CFrame.new(0, -size.Y / 2, 0)
 end
 
+-- L-1018 : pièces d'un objet articulé portées par Root (Shared/ItemJoints) ; nil : objet ordinaire, comme avant.
+local function drivenOf(model: Model): { [BasePart]: CFrame }?
+	local module = Shared:FindFirstChild("ItemJoints")
+	return if module then (require(module :: any) :: any).Driven(model) else nil
+end
+
 -- Modèle du visuel, sa pièce d'accroche, le point d'accroche, et true si c'est le bloc V0.
 local function sourceModel(assetName: string): (Model, BasePart, CFrame, boolean)
 	local model = cloneAsset(assetName)
 	if model then
 		local anchor, offset = anchorOf(model)
 		if anchor then
+			-- L-1018 : un objet articulé se tient par Root, même si son CarryAttachment est dans une pièce qui bouge.
+			local root = model.PrimaryPart
+			local driven = drivenOf(model)
+			if root and driven and driven[anchor] then
+				return model, root, driven[anchor] * offset, false
+			end
 			return model, anchor, offset, false
 		end
 		once(`{assetName}.anchor`, `[CarryService] {assetName} ne contient aucune pièce : bloc V0 à la place`, true)
@@ -526,8 +538,10 @@ local function sourceModel(assetName: string): (Model, BasePart, CFrame, boolean
 end
 
 -- Pièces d'un visuel : sans script ni invite, jamais ancrées, sans collision, sans masse, ignorées
--- par les rayons (caméra, ligne de vue des vigiles), toutes soudées à la pièce d'accroche.
+-- par les rayons (caméra, ligne de vue des vigiles), toutes soudées à la pièce d'accroche (L-1018 : sauf celles
+-- que les articulations de l'objet portent déjà).
 local function prepare(model: Model, anchor: BasePart)
+	local driven = drivenOf(model)
 	for _, descendant in model:GetDescendants() do
 		if not descendant:IsDescendantOf(model) then
 			continue -- dans un objet déjà retiré
@@ -540,7 +554,7 @@ local function prepare(model: Model, anchor: BasePart)
 			descendant.CanTouch = false
 			descendant.CanQuery = false
 			descendant.Massless = true
-			if descendant ~= anchor then
+			if descendant ~= anchor and not (driven and driven[descendant]) then
 				local weld = Instance.new("WeldConstraint")
 				weld.Part0 = anchor
 				weld.Part1 = descendant
