@@ -981,16 +981,17 @@ local function refresh(): boolean
 				pills[entry.Key] = nil
 			end
 		end
-		local ui = pills[entry.Key]
 		-- Cantin 23/12 (« il manque l'icône pour les amis ») : FriendBoost se montre dès l'arrivée, parfois avant que UI_HUD (son
 		-- image) soit là : la pastille est refaite quand son image arrive.
-		if ui and bonuses and string.sub(entry.Key, 1, 6) == "Bonus_" and ui.Image == nil and imageOf(entry) ~= nil then
+		local before = pills[entry.Key]
+		if before and bonuses and string.sub(entry.Key, 1, 6) == "Bonus_" and before.Image == nil and imageOf(entry) ~= nil then
 			if openKey == entry.Key then
 				closeBubble()
 			end
-			ui.Frame:Destroy()
-			ui = nil
+			before.Frame:Destroy()
+			pills[entry.Key] = nil
 		end
+		local ui = pills[entry.Key]
 		if ui == nil then
 			ui = buildPill(entry)
 			ui.Image = imageOf(entry)
