@@ -344,6 +344,9 @@ Root.Empty|GuiObject|false|true|« No other player on this server » écrit dans
 - Screens UI_RobuxShop_v2
 Crate.Odd_6.Chance|nil|false|true|la chance de cette case n'est pas écrite
 + Screens UI_RobuxShop_v2
+DealsSection|GuiObject|false|true|les cartes ×N Cash et ×N Speed vont dans GamepassesSection (L-1008)
+DealsSection.Grid.Template_DoubleCash|GuiObject|true|true|avec DealsSection, cette échelle va dans GamepassesSection (L-1008)
+DealsSection.Grid.Template_DoubleSpeed|GuiObject|true|true|avec DealsSection, cette échelle va dans GamepassesSection (L-1008)
 ShieldSection.Grid.Template_BaseShield24h.BuyButton|GuiButton|false|true|avec sa carte, cette durée ne s'achète pas (L-981)
 ShieldSection.Grid.Template_BaseShield72h.BuyButton|GuiButton|false|true|avec sa carte, cette durée ne s'achète pas (L-981)
 ShieldSection.Grid.Template_BaseShield72h|GuiObject|true|true|avec ShieldSection, cette durée n'est pas montrée (L-981)
