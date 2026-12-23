@@ -116,8 +116,16 @@ prepare() { # prepare <copie> <passe>
 		perl -pi -e 's/^local PURCHASES_OFF = IS_TEST or PURCHASES_CUT\r?$/local PURCHASES_OFF = true -- banc cadeau : jeu TEST/' "$P"
 		grep -q "^local PURCHASES_OFF = true" "$P" || { echo "  achats coupés pas posés"; return 1; }
 	fi
+	# memoire : Studio sans accès aux services d'API ; sansacces : vrai serveur dans le même état (la DataStore en panne).
+	if [ "$PASS" = "memoire" ] || [ "$PASS" = "sansacces" ]; then
+		subst "$COPY/server/Services/DataService.luau" 1 'return ProfileStore\.DataStoreState == "Access"' 'return false' || return 1
+	fi
+	if [ "$PASS" = "sansacces" ]; then
+		subst "$G" 1 'local IS_STUDIO = RunService:IsStudio\(\)' 'local IS_STUDIO = false' || return 1
+	fi
 	case "${CADEAU_MUTANT:-}" in
 		"") ;;
+		memoirepartout) subst "$G" 1 'if IS_STUDIO and not DataService' 'if not DataService' || return 1 ;;
 		acheteur) subst "$G" 1 'local to: number = bound\.To' 'local to: number = buyer.UserId' || return 1 ;;
 		deuxfois) subst "$G" 1 'if done\[id\] ~= nil then' 'if false then' && subst "$G" 1 'if done\[entry\.Id\] == nil and inbox\[entry\.Id\] == nil then' 'if inbox[entry.Id] == nil then' || return 1 ;;
 		sansgarde) subst "$G" 1 'if not pushed then' 'if false then' || return 1 ;;
@@ -145,7 +153,7 @@ prepare() { # prepare <copie> <passe>
 FILES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/GiftService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox client/Controllers/VipChatTagController.luau"
 CFILES="shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/RobuxShopController.luau client/Controllers/GiftController.luau"
 for PART in ${PARTS:-serveur boutique}; do
-	LIST="on paliers sanspass off id0 test"
+	LIST="on paliers sanspass off id0 test memoire sansacces"
 	[ "$PART" = "boutique" ] && LIST="on sanspass off id0 sansecran incomplet sanscroix"
 	for PASS in ${PASSES:-$LIST}; do
 		if [ "$PART" = "boutique" ]; then
