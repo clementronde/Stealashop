@@ -23,7 +23,9 @@ local DEV_GAME = 10774974820
 local TOILET = "Secret_ToilettesEnOr"
 
 -- Monde : vrais modules de src/shared dans un faux arbre ; `flags` : interrupteurs de Config/Features passés à true.
-local function world(flags, gameId, without)
+-- L-1028 : `absent` : objets sans modèle dans la place (nil : pas de dossier Assets/Items) ; `side` : "client" (avec l'attribut Missing
+-- de `attribute`) ou "edit" (Studio, jeu arrêté).
+local function world(flags, gameId, without, absent, side, attribute)
 	local W, nodes, cache = { assets = {} }, {}, {}
 	local function node(path)
 		if nodes[path] then return nodes[path] end
@@ -39,19 +41,21 @@ local function world(flags, gameId, without)
 		function n:FindFirstChild(child) return self.__kids[child] end
 		function n:WaitForChild(child) return assert(self.__kids[child], "WaitForChild " .. child) end
 		function n:IsA(class) return class == "ModuleScript" or class == "Instance" end
-		function n:GetAttribute() return nil end
+		function n:GetAttribute(key) return if key == "Missing" and side == "client" then attribute else nil end
+		function n:SetAttribute(key, value) W.attributes = { [`{self.Name}.{key}`] = value } end
 		return setmetatable(n, { __index = function(self, k) return rawget(self, "__kids")[k] end })
 	end
 	for path in SOURCES do if path ~= without then node((string.gsub(path, "%.luau$", ""))) end end
 	for _, name in { "DataService", "PlotService" } do node("server/Services/" .. name) end
 	local plots = { FindFirstChild = function(_, name) return W.assets[name] end }
-	local assets = { FindFirstChild = function(_, name) return if name == "Plots" then plots else nil end }
+	local items = if absent then { FindFirstChild = function(_, name) return if absent[string.sub(name, 5)] then nil else { Name = name } end } else nil
+	local assets = { FindFirstChild = function(_, name) return if name == "Plots" then plots elseif name == "Items" and side ~= "client" then items else nil end }
 	local replicated = { Shared = node("shared") }
 	function replicated:FindFirstChild(c) return if c == "Assets" then assets else self[c] end
 	replicated.WaitForChild = replicated.FindFirstChild
 	local services = {
 		ReplicatedStorage = replicated,
-		RunService = { IsStudio = function() return false end, IsServer = function() return true end, IsClient = function() return false end },
+		RunService = { IsStudio = function() return side == "edit" end, IsRunning = function() return false end, IsServer = function() return side ~= "client" end, IsClient = function() return side == "client" end },
 	}
 	local game = { GameId = gameId or 0, PlaceId = 0, PrivateServerOwnerId = 0 }
 	function game:GetService(name)
@@ -198,7 +202,7 @@ end
 -- Tirages contre cotes affichées (Shared/ChanceDetails, Shared/ItemOdds), comme zone7prep. Cotes du gros lot, sans mutation (× 0,858) ni
 -- taille rare (× 0,95) : Secret, colis Secret 0,465 % × 62,5 / 96,5, plus 0,21 % par les colis Mythiques : 1 sur 238 ; Divin, colis
 -- Divin 0,465 % × 60 / 74,5 : 1 sur 328. Écrites « 240 » et « 330 ».
-local function draws(W, zone, shelf, jackpot, tag)
+local function draws(W, zone, shelf, jackpot, tag, total) -- L-1028 : jackpot nil : pas livré ; total : objets livrés
 	local P3, Items, ItemOdds, ChanceDetails = W.shared("LuckP3"), W.config("Items"), W.shared("ItemOdds"), W.shared("ChanceDetails")
 	check(P3.On(), tag .. " : Luck P3 allumée (tirage de référence)")
 	math.randomseed(800 + zone)
@@ -234,8 +238,9 @@ local function draws(W, zone, shelf, jackpot, tag)
 		near((ItemOdds.Chance(id) or 0) / ItemOdds.Chance(reference), p / shown[reference], `{tag} : « 1 IN N » de {id} = la même chance`, 1e-6)
 	end
 	near(sum, 1, tag .. " : la vue des chances fait 100 %")
-	same(count, 12, tag .. " : 12 objets montrés")
+	same(count, total or 12, tag .. " : objets montrés")
 	for id in seen do check(shown[id] ~= nil, `{tag} : {id} tiré est dans la vue des chances`) end
+	if jackpot == nil then return end
 	check((seen[jackpot] or 0) > 0 and (seen[TOILET] or 0) == 0, `{tag} : gros lot tiré {seen[jackpot] or 0} fois, Toilettes en or jamais`)
 	same(ItemOdds.OneIn(jackpot), if zone == 12 then 330 else 240, tag .. " : cote montrée du gros lot")
 end
@@ -367,6 +372,78 @@ for _, state in STATES do
 	local name = "PLOT_Treadmill_" .. WANT[last].Variant
 	W.assets[name] = { Name = name, IsA = function(_, class) return class == "Model" end, FindFirstChild = function() return belt end }
 	same(Variant.VariantFor(18 + last), WANT[last].Variant, tag .. " : dernier tapis, modèle livré")
+end
+
+-- 2 bis. Objets pas livrés (L-1028) : la place du DEV relevée le 23/12 (zone 9 : 10 sur 12, zone 10 : 11, zone 11 : 5, zone 12 : 0).
+local LEFT = { Z9_SerpentDeMer = true, Z9_LoupGeant = true, Z10_ScarabeeSacre = true }
+for _, line in WANT[11].Items do LEFT["Z11_" .. line[1]] = true end
+for _, id in { "Epee", "Grimoire", "Couronne", "Graal", "ChateauMiniature" } do LEFT["Z11_" .. id] = nil end
+for _, line in WANT[12].Items do LEFT["Z12_" .. line[1]] = true end
+local function odds(W, zone)
+	local list = {}
+	for _, id in ORDER do
+		local value = W.config("Rarities").ZoneOdds[zone][id]
+		if value then table.insert(list, string.format("%s %.3f", id, value)) end
+	end
+	return table.concat(list, ", ")
+end
+local FULL = "Epic 38.900, Legendary 36.400, Mythic 24.235, Secret 0.465"
+do
+	local W, tag = world(ALL, 0, nil, LEFT), "place du 23/12"
+	local Items, Index, Formulas, Rarities = W.config("Items"), W.config("Index"), W.config("Formulas"), W.config("Rarities")
+	bounds(W, 11, tag) -- zone 12 allumée, aucun objet : fermée
+	for zone, want in { [7] = FULL, [8] = FULL, [9] = FULL, [10] = FULL, [11] = "Epic 38.900, Legendary 61.100" } do same(odds(W, zone), want, `{tag} : chances du rayon de la zone {zone}`) end
+	same(Index.Total, 73 + 12 + 12 + 10 + 11 + 5, tag .. " : objets de l'Index")
+	for zone, want in { [8] = 12, [9] = 10, [10] = 11, [11] = 5 } do
+		same(#Index.ByZone[zone], want, `{tag}, zone {zone} : objets montrés`)
+		local owned, need = {}, 0
+		for rank, line in WANT[zone].Items do
+			local id = `Z{zone}_{line[1]}`
+			if LEFT[id] then
+				check(Items.ById[id] == nil and Items.Resolve(id) == nil and Items.OtherAssets["ITM_" .. id] == true, `{tag} : {id} hors catalogue, gardé s'il est dans un profil`)
+			else
+				near(Formulas.ItemIncome(id), line[3], `{tag} : revenu de {id}, le même que la zone complète`)
+				check(Items.OtherAssets["ITM_" .. id] == nil, `{tag} : {id} au catalogue`)
+				if rank < 12 then need += 1; check(not Index.IsZoneComplete(owned, zone), `{tag}, zone {zone} : pas complète à {need - 1}`); owned[id] = 1 end
+			end
+		end
+		check(Index.IsZoneComplete(owned, zone), `{tag}, zone {zone} : complète à {need}, sans les absents`)
+	end
+	local shelf = { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, Secret = 0.465 }
+	draws(W, 9, shelf, "Z9_MarteauDeThor", tag .. ", zone 9", 10)
+	draws(W, 10, shelf, "Z10_MasqueDeToutankhamon", tag .. ", zone 10", 11)
+	draws(W, 11, { Epic = 38.9, Legendary = 61.1 }, nil, tag .. ", zone 11", 5)
+	for _, rarity in { "Mythic", "Secret", "Divine" } do check(#(Items.PoolFor(11, rarity) or {}) == 0 and not Rarities.Allows(11, rarity), `{tag}, zone 11 : aucun {rarity}`) end
+	-- Le client reçoit la même liste par l'attribut, sans regarder ses Assets.
+	local sent = W.attributes["NewZoneItems.Missing"]
+	check(string.find(sent, "Z9_LoupGeant", 1, true) ~= nil and select(2, string.gsub(sent, ",", "")) == 21, `{tag} : 22 absents envoyés au client`)
+	local C = world(ALL, 0, nil, nil, "client", sent)
+	same(#C.config("Items").List, #Items.List, tag .. " : même catalogue chez le client")
+	for zone = 7, 11 do same(odds(C, zone), odds(W, zone), `{tag} : mêmes chances chez le client, zone {zone}`) end
+	same(#C.config("Zones"), 11, tag .. " : mêmes zones chez le client")
+	same(world(ALL, 0, nil, LEFT, "edit").config("Items").ById.Z9_LoupGeant, nil, "Edit : le contrôle voit les mêmes absents")
+	local E = world(ALL, 0, nil, LEFT, "edit"); E.config("Items")
+	same(E.attributes, nil, "Edit : rien écrit dans la place")
+end
+do
+	-- Tout livré : rien ne change ; sans la livraison lisible (client sans attribut) : la zone complète.
+	for tag, W in { ["tout livré"] = world(ALL, 0, nil, {}), ["client, tout livré"] = world(ALL, 0, nil, nil, "client", ""), ["client sans attribut"] = world(ALL, 0, nil, nil, "client") } do
+		same(#W.config("Zones"), 12, tag .. " : 12 zones"); same(W.config("Index").Total, 145, tag .. " : tous les objets")
+		for zone = 7, 11 do same(odds(W, zone), FULL, `{tag} : chances de la zone {zone}`) end
+	end
+	-- Un modèle posé plus tard entre tout seul au serveur suivant.
+	local later = table.clone(LEFT); later.Z11_Trone = nil
+	local W = world(ALL, 0, nil, later)
+	same(odds(W, 11), "Epic 38.900, Legendary 36.400, Mythic 24.700", "trône livré : le Mythique revient, avec la part du Secret")
+	near(W.config("Formulas").ItemIncome("Z11_Trone"), 97.65625e15, "trône livré : revenu de la note")
+	later.Z12_Corail = nil
+	same(#world(ALL, 0, nil, later).config("Zones"), 12, "un objet livré en zone 12 : elle s'ouvre")
+	-- La rareté la plus basse absente : au-dessus. Une zone vide ferme aussi les suivantes. Éteint : les zones 1 à 6 ne regardent rien.
+	local low = {}; for rank = 1, 4 do low["Z9_" .. WANT[9].Items[rank][1]] = true end
+	same(odds(world(ALL, 0, nil, low), 9), "Legendary 75.300, Mythic 24.235, Secret 0.465", "aucun Épique : sa part au Légendaire")
+	local empty = {}; for _, line in WANT[10].Items do empty["Z10_" .. line[1]] = true end
+	bounds(world(ALL, 0, nil, empty), 9, "zone 10 vide")
+	bounds(world({}, 0, nil, LEFT), 6, "PROD, objets absents")
 end
 
 -- 3. Sans Config/AuraMerge (retrait des auras absent) : la zone 7 rend toujours de l'argent, la zone 2 son aura.

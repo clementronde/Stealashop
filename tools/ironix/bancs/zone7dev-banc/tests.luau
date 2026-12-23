@@ -66,6 +66,7 @@ local function engine()
 	local meta = {}
 	meta.__index = function(self, k)
 		if k == "Parent" then return rawget(self, "parent") end
+		if k == "ExtentsSize" then return rawget(self, "Size") end -- pièces droites
 		if k == "CFrame" then
 			local p = rawget(self, "Position")
 			return setmetatable({ Position = p }, { __add = function(a, v) return { Position = a.Position + v } end })
@@ -382,11 +383,31 @@ do
 	start(W)
 	for zone = 7, 12 do same(count(W, "NPCStore", zone), 2, `tout allumé : 2 magasins en zone {zone}`) end
 	for _, name in { "MapEnd_Z7", "MapEnd_Z8", "MapEnd_Z10", "MapEnd_Z11" } do check(map:FindFirstChild(name, true) == nil, name .. " rangé") end
-	check(street(W, 1190, 2880, 0) == nil, "tout allumé : la rue est libre jusqu'à la zone 12")
+	check(street(W, 1190, 3015, 0) == nil, "tout allumé : la rue est libre jusqu'à la zone 12")
+	-- L-1028 : mur invisible provisoire au bout du sol (x 2885,3 + 265 / 2 = 3017,8), sur ses 128,8 studs de large.
+	local temp = map:FindFirstChild("Zone_12"):FindFirstChild("TempMapEnd")
+	check(temp ~= nil and temp.Transparency == 1 and temp.CanCollide == true and temp.Anchored == true and math.abs(temp.Position.X - 3016.8) < 0.01, "zone 12 : mur invisible au bout du sol")
+	for _, z in { -64, 0, 64 } do check(solid(W, 3017, z) == temp, `zone 12 : fermée à z = {z}`) end
+	for zone = 7, 11 do same(map:FindFirstChild(`Zone_{zone}`):FindFirstChild("TempMapEnd"), nil, `pas de mur provisoire en zone {zone}`) end
 	same(#W.E.CS:GetTagged("FortuneVaultSpawn"), 1, "tout allumé : un seul point de Fortune Tower")
 	check(#W.E.warned == 1 and string.find(W.E.warned[1], "zone 12, la dernière posée, n'a pas de fin de rue", 1, true) ~= nil, "zone 12 sans MapEnd : signalé")
 	local decors = W.E.CS:GetTagged("DecorLoop")
 	check(#decors == 1 and decors[1].Name == "ENV_Z11_OeufDragon" and decors[1].ModelStreamingMode == "ModelStreamingMode.Atomic", "le dragon seul est marqué, entier au streaming ; pas son aperçu")
+end
+
+-- 4 bis. Zone 9 la dernière : mur provisoire ; dès que Clément pose son MapEnd, plus rien de provisoire (L-1028) -----------------------
+do
+	local W = world({ "Zone8Dev", "Zone9Dev" }, DEV_GAME, false)
+	local map = place(W, ALL)
+	start(W)
+	local hit = street(W, 1190, 2100, 0)
+	check(hit ~= nil and hit.Name == "TempMapEnd" and hit.Parent.Name == "Zone_9", "zone 9 sans MapEnd : mur provisoire")
+	local C = world({ "Zone8Dev", "Zone9Dev" }, DEV_GAME, false)
+	map = place(C, ALL)
+	local z9 = C.E.storage:FindFirstChild("_ZonesAVenir"):FindFirstChild("Zone_9")
+	part(C.E, "NextZoneWall", C.E.new("Folder", "MapEnd_Z9", z9, nil, { TagsAPoser = "MapEnd", Zone = 9 }), 2078.6, 52.08, -0.3, 0.44, 106.2, 317.93, true)
+	start(C)
+	check(map:FindFirstChild("TempMapEnd", true) == nil and #C.E.warned == 0, "MapEnd_Z9 livré : aucun mur provisoire, aucun avertissement")
 end
 
 -- 5. Zone allumée mais absente de la place (TEST, LAB) : la rue reste fermée au bon endroit ---------------------------------------

@@ -29,11 +29,16 @@ if [ -n "${MUTATION:-}" ]; then
 		fourgon) f=$C/ArmoredVan.luau; a='Exclude = { "Secret", "Divine" }'; b='Exclude = { "Secret" }' ;;
 		tapis) f=$C/Upgrades.luau; a='13_000_000_000_000_000, 2.5e18, 75e18'; b='13_000_000_000_000_000, 75e18, 2.5e18' ;;
 		gain) f=$C/Formulas.luau; a='if own ~= nil and own[shown] ~= nil then'; b='if false then' ;;
-		ordre) f=$C/Items.luau; a='{ Id = "Z9_Hache", Name = "Bearded Axe", Rarity = "Legendary" }'; b='{ Id = "Z9_Hache", Name = "Bearded Axe", Rarity = "Epic" }' ;;
-		tolere) f=$C/Items.luau; a='{ on = Rarities.ZoneOdds[9] ~= nil, entry = LATER_ZONES_V3[9] },'; b='' ;;
-		ouvert) f=$C/Items.luau; a='for zone, category in LATER_ZONES_V3 do
-	if Rarities.ZoneOdds[zone] ~= nil then'; b='for zone, category in LATER_ZONES_V3 do
-	if zone == 8 or Rarities.ZoneOdds[zone] ~= nil then' ;;
+		ordre) f=$C/NewZoneItems.luau; a='{ Id = "Z9_Hache", Name = "Bearded Axe", Rarity = "Legendary" }'; b='{ Id = "Z9_Hache", Name = "Bearded Axe", Rarity = "Epic" }' ;;
+		tolere) f=$C/Items.luau; a='if Rarities.ZoneOdds[zone] == nil or MISSING[entry.Id] then'; b='if MISSING[entry.Id] then' ;;
+		ouvert) f=$C/Items.luau; a='if category ~= nil and Rarities.ZoneOdds[zone] ~= nil then'; b='if category ~= nil and (zone == 8 or Rarities.ZoneOdds[zone] ~= nil) then' ;;
+		absents) f=$C/Items.luau; a='if slot.Missing then'; b='if false then' ;;
+		rangs) f=$C/Items.luau; a='ranks[slot.Rarity] = (ranks[slot.Rarity] or 0) + 1'; b='' ;;
+		report) f=$C/Rarities.luau; a='carried += value'; b='carried += 0' ;;
+		vide) f=$C/Rarities.luau; a='	if lowest == nil then
+		return nil'; b='	if lowest == nil then
+		return { Epic = 100 }' ;;
+		enedit) f=$C/NewZoneItems.luau; a='if RunService:IsRunning() or not RunService:IsStudio() then'; b='if true then' ;;
 		recompense) f=$C/Index.luau; a='150e18, 1.5e21'; b='15e18, 1.5e21' ;;
 		prime) f=$C/Index.luau; a='30e9, 200e9, 1e12'; b='30e9, 1e12, 200e9' ;;
 		echelle) f=$C/ShelfOpen.luau; a='			{ 1e18, 1e20 },

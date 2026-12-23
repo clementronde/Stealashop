@@ -291,8 +291,47 @@ end
 -- le Secret, nouveau haut de la zone, prend les 0,465 % du haut de la zone 6 (Mythique 0,42 + Secret 0,045). Pas de Rare :
 -- les 12 objets de Clément sont 4 Épiques, 4 Légendaires, 3 Mythiques et le gros lot, Secret (Config/Items). Revenu moyen
 -- d'un colis ≈ × 100 de la zone 6, comme d'une zone à la suivante avant (× 100 à × 250).
+-- L-1028 (Clément 23/12) : zones 7 à 12, objets pas encore livrés (Config/NewZoneItems). Une rareté sans aucun objet livré donne sa
+-- part à celle du dessous (la plus basse : à celle du dessus). nil : aucun objet livré, la zone reste fermée. Tout est livré, ou
+-- module absent (bancs) : `odds` tel quel.
+local NEW_ZONE_ITEMS: any = optional("NewZoneItems")
+local function delivered(zone: number, odds: { [string]: number }): { [string]: number }?
+	local category = if NEW_ZONE_ITEMS.Zones then NEW_ZONE_ITEMS.Zones[zone] else nil
+	if category == nil then
+		return odds
+	end
+	local has: { [string]: boolean } = {}
+	for _, entry in category.Items do
+		if not NEW_ZONE_ITEMS.Missing[entry.Id] then
+			has[entry.Rarity] = true
+		end
+	end
+	local carried = 0
+	local lowest: string? = nil
+	for index = #List, 1, -1 do
+		local id = List[index].Id
+		local value = odds[id]
+		if value == nil then
+			continue
+		elseif has[id] then
+			if carried > 0 then
+				odds[id] = value + carried
+				carried = 0
+			end
+			lowest = id
+		else
+			carried += value
+			odds[id] = nil
+		end
+	end
+	if lowest == nil then
+		return nil
+	end
+	odds[lowest] += carried
+	return odds
+end
 if ZONE7 then
-	ZONE_ODDS[7] = { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, Secret = 0.465 }
+	ZONE_ODDS[7] = delivered(7, { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, Secret = 0.465 }) :: any
 end
 -- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md) : zones 8 à 12 (Features.Zone8 à Zone12, et …Dev), la même ligne que
 -- la zone 7 ; en zone 12, le gros lot est le premier Divin, à la place du Secret. Une zone n'existe que si la précédente existe
@@ -303,7 +342,7 @@ for zone = 8, 12 do
 	if ZONE_ODDS[zone - 1] == nil or not on then
 		break
 	end
-	ZONE_ODDS[zone] = { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, [if zone == 12 then "Divine" else "Secret"] = 0.465 }
+	ZONE_ODDS[zone] = delivered(zone, { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, [if zone == 12 then "Divine" else "Secret"] = 0.465 }) :: any
 end
 
 -- [zone] = raretés de la zone, de la plus basse à la plus haute (List) ; [zone][RarityId] = true.

@@ -91,6 +91,10 @@ local function optional(name: string): any
 end
 local Features: any = optional("Features")
 local ProductIds: any = optional("ProductIds")
+-- L-1028 : objets des zones 7 à 12, et ceux qui n'ont pas encore leur modèle (Config/NewZoneItems ; absent, bancs : aucun objet).
+local NewZoneItems: any = optional("NewZoneItems")
+local NEW_ZONES: { [number]: any } = NewZoneItems.Zones or {}
+local MISSING: { [string]: boolean } = NewZoneItems.Missing or {}
 -- a429 : catalogue v3 allumé partout (ItemsV3) ou dans le jeu DEV seulement (ItemsV3Dev et ProductIds.IsDev).
 local V3: boolean = Features.ItemsV3 == true or (Features.ItemsV3Dev == true and ProductIds.IsDev == true)
 -- L-699 et L-701 : zones 3 (Noël) et 5 (Espace) du catalogue v3 (CHRISTMAS_V3, SPACE_V3, plus bas), seulement avec la v3.
@@ -123,7 +127,8 @@ type Entry = { Id: string, Name: string, Rarity: Rarities.RarityId, TutorialOnly
 type CategoryEntry = { Id: string, Name: string, Items: { Entry } }
 -- a497 : une ligne du rangement d'une zone (LAYOUT_V3) : l'objet, sa rareté dans le jeu, hors tirage ou non.
 -- L-648 : Rank (hors tirage seulement) : rang imposé, pour garder le revenu d'un objet mis en réserve.
-type Slot = { Id: string, Rarity: Rarities.RarityId, OutOfDraw: boolean?, Rank: number? }
+-- L-1028 : Missing : objet d'une zone neuve sans modèle : absent du catalogue, mais son rang reste pris.
+type Slot = { Id: string, Rarity: Rarities.RarityId, OutOfDraw: boolean?, Rank: number?, Missing: boolean? }
 
 -- Raretés tirées dans une zone, dans l'ordre (le Secret est tiré toutes zones confondues).
 local ZONE_RARITIES: { Rarities.RarityId } = { "Common", "Uncommon", "Rare", "Epic", "Legendary", "Mythic" }
@@ -1009,7 +1014,7 @@ end
 local function themedZone(category: CategoryEntry, old: { Slot }): { Slot }
 	local slots: { Slot } = {}
 	for _, entry in category.Items do
-		table.insert(slots, { Id = entry.Id, Rarity = entry.Rarity })
+		table.insert(slots, { Id = entry.Id, Rarity = entry.Rarity, Missing = MISSING[entry.Id] })
 	end
 	for _, slot in reserveOf(old) do
 		table.insert(slots, slot)
@@ -1081,32 +1086,10 @@ end
 -- moins cher au plus cher ; 4 / 4 / 3 / 1, L-643). Raretés : celles de Clément, qui tombent juste sur les raretés de la
 -- zone (rien à faire descendre, contrairement aux zones 3 à 6 de L-710). Le gros lot (Renard à neuf queues) est le Secret
 -- de la zone 7 (Cantin 22/12, note 2026-12-22_calage_zones_7_a_12.md, 1.3) : un Secret tiré en zone 7 donne toujours le
--- Renard, un Secret de la zone 6 toujours les Toilettes en or (poolFor plus bas). Catégorie « Japan » : V0 du code. Modèles ITM_Z7_ pas encore livrés : bloc V0 à la couleur de la
--- rareté (DisplayService).
+-- Renard, un Secret de la zone 6 toujours les Toilettes en or (poolFor plus bas). Catégorie « Japan » : V0 du code. Objets
+-- des zones 7 à 12 : Config/NewZoneItems.
 local ZONE7: boolean = Rarities.ZoneOdds[7] ~= nil
 assert(V3 or not ZONE7, "Config.Items : zone 7 (Rarities.ZoneOdds[7]) sans le catalogue v3")
-local JAPAN_V3: CategoryEntry = {
-	Id = "Japan",
-	Name = "Japan",
-	Items = {
-		{ Id = "Z7_Eventail", Name = "Folding Fan", Rarity = "Epic" },
-		{ Id = "Z7_BolDeRamen", Name = "Ramen Bowl", Rarity = "Epic" },
-		{ Id = "Z7_Shuriken", Name = "Shuriken", Rarity = "Epic" },
-		{ Id = "Z7_ChatPorteBonheur", Name = "Lucky Cat", Rarity = "Epic" },
-		{ Id = "Z7_MasqueDOni", Name = "Oni Mask", Rarity = "Legendary" },
-		{ Id = "Z7_BonsaiCerisier", Name = "Cherry Blossom Bonsai", Rarity = "Legendary" },
-		{ Id = "Z7_CarpeKoi", Name = "Koi Carp", Rarity = "Legendary" },
-		{ Id = "Z7_Katana", Name = "Katana", Rarity = "Legendary" },
-		{ Id = "Z7_ArmureDeSamourai", Name = "Samurai Armor", Rarity = "Mythic" },
-		{ Id = "Z7_TempleMiniature", Name = "Miniature Temple", Rarity = "Mythic" },
-		{ Id = "Z7_DragonJaponais", Name = "Eastern Dragon", Rarity = "Mythic" },
-		{ Id = "Z7_RenardANeufQueues", Name = "Nine-Tailed Fox", Rarity = "Secret" }, -- gros lot : le Secret de la zone
-	},
-}
-if ZONE7 then
-	CATALOG_V3[7] = { JAPAN_V3 }
-	LAYOUT_V3[7] = themedZone(JAPAN_V3, {})
-end
 
 -- Cantin 22/12 : zones 8 à 12, même forme (4 Épiques, 4 Légendaires, 3 Mythiques, le gros lot ; dans chaque rareté, du moins
 -- cher au plus cher), chacune ouverte si et seulement si Rarities.ZoneOdds[zone] existe. Objets : plan du 21/12
@@ -1114,100 +1097,9 @@ end
 -- 2026-12-22_calage_zones_7_a_12.md) : la zone 9 seulement, sans CorbeauDOdin, SerpentDeMer ni LoupGeant. Tout le reste est V0 :
 -- à aligner sur sa livraison AVANT d'allumer la zone (un ItemId entre ensuite dans les sauvegardes). Zone 12 : le premier
 -- Divin du jeu.
-local LATER_ZONES_V3: { [number]: CategoryEntry } = {
-	[8] = {
-		Id = "PetShop",
-		Name = "Pet Shop",
-		Items = {
-			{ Id = "Z8_Hamster", Name = "Hamster", Rarity = "Epic" },
-			{ Id = "Z8_Lapin", Name = "Bunny", Rarity = "Epic" },
-			{ Id = "Z8_Fennec", Name = "Fennec Fox", Rarity = "Epic" },
-			{ Id = "Z8_Chiot", Name = "Puppy", Rarity = "Epic" },
-			{ Id = "Z8_Husky", Name = "Husky", Rarity = "Legendary" },
-			{ Id = "Z8_PandaRoux", Name = "Red Panda", Rarity = "Legendary" },
-			{ Id = "Z8_Paon", Name = "Peacock", Rarity = "Legendary" },
-			{ Id = "Z8_Cameleon", Name = "Chameleon", Rarity = "Legendary" },
-			{ Id = "Z8_BebeTigreBlanc", Name = "White Tiger Cub", Rarity = "Mythic" },
-			{ Id = "Z8_BebePanda", Name = "Baby Panda", Rarity = "Mythic" },
-			{ Id = "Z8_AxolotlDore", Name = "Golden Axolotl", Rarity = "Mythic" },
-			{ Id = "Z8_BebeLicorne", Name = "Baby Unicorn", Rarity = "Secret" },
-		},
-	},
-	[9] = {
-		Id = "Viking",
-		Name = "Viking",
-		Items = {
-			{ Id = "Z9_ChopeDHydromel", Name = "Mead Tankard", Rarity = "Epic" },
-			{ Id = "Z9_CorneABoire", Name = "Drinking Horn", Rarity = "Epic" },
-			{ Id = "Z9_PierreRunique", Name = "Rune Stone", Rarity = "Epic" },
-			{ Id = "Z9_BouclierRond", Name = "Round Shield", Rarity = "Epic" },
-			{ Id = "Z9_CasqueViking", Name = "Viking Helmet", Rarity = "Legendary" },
-			{ Id = "Z9_Hache", Name = "Bearded Axe", Rarity = "Legendary" },
-			{ Id = "Z9_CorbeauDOdin", Name = "Odin's Raven", Rarity = "Legendary" },
-			{ Id = "Z9_SerpentDeMer", Name = "Sea Serpent", Rarity = "Legendary" },
-			{ Id = "Z9_Drakkar", Name = "Longship", Rarity = "Mythic" },
-			{ Id = "Z9_LoupGeant", Name = "Giant Wolf", Rarity = "Mythic" },
-			{ Id = "Z9_Valkyrie", Name = "Valkyrie Statue", Rarity = "Mythic" },
-			{ Id = "Z9_MarteauDeThor", Name = "Thor's Hammer", Rarity = "Secret" },
-		},
-	},
-	[10] = {
-		Id = "Egypt",
-		Name = "Ancient Egypt",
-		Items = {
-			{ Id = "Z10_Ankh", Name = "Ankh", Rarity = "Epic" },
-			{ Id = "Z10_ScarabeeSacre", Name = "Sacred Scarab", Rarity = "Epic" },
-			{ Id = "Z10_OeilDHorus", Name = "Eye of Horus", Rarity = "Epic" },
-			{ Id = "Z10_ChatEgyptien", Name = "Egyptian Cat", Rarity = "Epic" },
-			{ Id = "Z10_Cobra", Name = "Cobra", Rarity = "Legendary" },
-			{ Id = "Z10_Chameau", Name = "Camel", Rarity = "Legendary" },
-			{ Id = "Z10_SceptreDuPharaon", Name = "Pharaoh's Scepter", Rarity = "Legendary" },
-			{ Id = "Z10_Momie", Name = "Mummy", Rarity = "Legendary" },
-			{ Id = "Z10_Sarcophage", Name = "Sarcophagus", Rarity = "Mythic" },
-			{ Id = "Z10_Sphinx", Name = "Sphinx", Rarity = "Mythic" },
-			{ Id = "Z10_PyramideDOr", Name = "Golden Pyramid", Rarity = "Mythic" },
-			{ Id = "Z10_MasqueDeToutankhamon", Name = "Mask of Tutankhamun", Rarity = "Secret" },
-		},
-	},
-	[11] = {
-		Id = "Knights",
-		Name = "Knights",
-		Items = {
-			{ Id = "Z11_Bouclier", Name = "Knight's Shield", Rarity = "Epic" },
-			{ Id = "Z11_Epee", Name = "Knight's Sword", Rarity = "Epic" },
-			{ Id = "Z11_Grimoire", Name = "Spellbook", Rarity = "Epic" },
-			{ Id = "Z11_Couronne", Name = "Royal Crown", Rarity = "Epic" },
-			{ Id = "Z11_Armure", Name = "Knight's Armor", Rarity = "Legendary" },
-			{ Id = "Z11_ChevalEnArmure", Name = "Armored Horse", Rarity = "Legendary" },
-			{ Id = "Z11_Graal", Name = "Holy Grail", Rarity = "Legendary" },
-			{ Id = "Z11_ChateauMiniature", Name = "Miniature Castle", Rarity = "Legendary" },
-			{ Id = "Z11_Trone", Name = "Royal Throne", Rarity = "Mythic" },
-			{ Id = "Z11_Princesse", Name = "Princess", Rarity = "Mythic" },
-			{ Id = "Z11_DragonDeGlace", Name = "Ice Dragon", Rarity = "Mythic" },
-			{ Id = "Z11_DragonDeFeu", Name = "Fire Dragon", Rarity = "Secret" },
-		},
-	},
-	[12] = {
-		Id = "Atlantis",
-		Name = "Atlantis",
-		Items = {
-			{ Id = "Z12_Corail", Name = "Coral", Rarity = "Epic" },
-			{ Id = "Z12_CoquillageAPerle", Name = "Pearl Shell", Rarity = "Epic" },
-			{ Id = "Z12_Meduse", Name = "Jellyfish", Rarity = "Epic" },
-			{ Id = "Z12_Hippocampe", Name = "Seahorse", Rarity = "Epic" },
-			{ Id = "Z12_Tortue", Name = "Sea Turtle", Rarity = "Legendary" },
-			{ Id = "Z12_Scaphandre", Name = "Diving Suit", Rarity = "Legendary" },
-			{ Id = "Z12_Requin", Name = "Shark", Rarity = "Legendary" },
-			{ Id = "Z12_EpaveDeBateau", Name = "Shipwreck", Rarity = "Legendary" },
-			{ Id = "Z12_SousMarin", Name = "Submarine", Rarity = "Mythic" },
-			{ Id = "Z12_Sirene", Name = "Mermaid", Rarity = "Mythic" },
-			{ Id = "Z12_TempleEnglouti", Name = "Sunken Temple", Rarity = "Mythic" },
-			{ Id = "Z12_TridentDePoseidon", Name = "Poseidon's Trident", Rarity = "Divine" },
-		},
-	},
-}
-for zone, category in LATER_ZONES_V3 do
-	if Rarities.ZoneOdds[zone] ~= nil then
+for zone = 7, 12 do -- dans l'ordre : Items.List est rangé zone par zone
+	local category = NEW_ZONES[zone]
+	if category ~= nil and Rarities.ZoneOdds[zone] ~= nil then
 		CATALOG_V3[zone] = { category }
 		LAYOUT_V3[zone] = themedZone(category, {})
 	end
@@ -1322,12 +1214,6 @@ for _, themed in
 		{ on = XMAS_SPACE, entry = SPACE_V3 },
 		{ on = PREHISTO_GREECE, entry = PREHISTORY_V3 },
 		{ on = PREHISTO_GREECE, entry = GREECE_V3 },
-		{ on = ZONE7, entry = JAPAN_V3 }, -- L-771
-		{ on = Rarities.ZoneOdds[8] ~= nil, entry = LATER_ZONES_V3[8] },
-		{ on = Rarities.ZoneOdds[9] ~= nil, entry = LATER_ZONES_V3[9] },
-		{ on = Rarities.ZoneOdds[10] ~= nil, entry = LATER_ZONES_V3[10] },
-		{ on = Rarities.ZoneOdds[11] ~= nil, entry = LATER_ZONES_V3[11] },
-		{ on = Rarities.ZoneOdds[12] ~= nil, entry = LATER_ZONES_V3[12] },
 	}
 do
 	if not themed.on then
@@ -1336,6 +1222,14 @@ do
 			if V3 or entry.Id ~= "Z5_Meteorite" then
 				OTHER_ASSETS[`ITM_{entry.Id}`] = true
 			end
+		end
+	end
+end
+-- L-771, L-1028 : zones 7 à 12, objets d'une zone fermée et objets sans modèle.
+for zone, category in NEW_ZONES do
+	for _, entry in category.Items do
+		if Rarities.ZoneOdds[zone] == nil or MISSING[entry.Id] then
+			OTHER_ASSETS[`ITM_{entry.Id}`] = true
 		end
 	end
 end
@@ -1386,12 +1280,18 @@ for zone, slots in LAYOUT do
 	ByZone[zone] = byRarity
 	local ranks: { [string]: number } = {}
 	local drawn = 0
+	local missing = 0
 	for _, slot in slots do
 		local id = slot.Id
 		local info = written[id]
 		assert(info ~= nil, `Config.Items : la zone {zone} du rangement cite {id}, absent du catalogue`)
 		assert(placed[id] == nil, `Config.Items : {id} rangé deux fois`)
 		placed[id] = true
+		if slot.Missing then
+			ranks[slot.Rarity] = (ranks[slot.Rarity] or 0) + 1
+			missing += 1
+			continue
+		end
 		assert(V3 or info.zone == zone, `Config.Items : {id} rangé en zone {zone}, écrit en zone {info.zone}`)
 		local entry = info.entry
 		-- a497 : en v3, plus aucun objet à part (l'objet du tuto est TUTORIAL_V3, tiré normalement).
@@ -1442,7 +1342,7 @@ for zone, slots in LAYOUT do
 	end
 	-- a497 (Cantin, 26/11) : de 8 à 12 objets tirés par zone (catalogue v3).
 	if V3 then
-		assert(drawn >= DRAWN_PER_ZONE_V3.Min and drawn <= DRAWN_PER_ZONE_V3.Max, `Config.Items : {drawn} objets tirés en zone {zone} (de {DRAWN_PER_ZONE_V3.Min} à {DRAWN_PER_ZONE_V3.Max})`)
+		assert(drawn + missing >= DRAWN_PER_ZONE_V3.Min and drawn <= DRAWN_PER_ZONE_V3.Max, `Config.Items : {drawn} objets tirés en zone {zone} (de {DRAWN_PER_ZONE_V3.Min} à {DRAWN_PER_ZONE_V3.Max})`)
 	end
 end
 assert(#LAYOUT == #CATALOG, `Config.Items : {#LAYOUT} zones rangées pour {#CATALOG} zones au catalogue`)

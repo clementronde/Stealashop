@@ -2155,9 +2155,13 @@ local F2R_ZONE_COLORS: { [number]: { string } } = {
 	[4] = { "#683087", "#933ebc", "#a467c2" },
 	[5] = { "#366180", "#5091be", "#8bb4d1" },
 	[6] = { "#467b25", "#3bd110", "#7ed107" },
-	-- V0 du code (23/12 ; pas dans la maquette, à remplacer par celles de Clément) : rose cerisier, puis orange.
+	-- V0 du code (23/12 ; pas dans la maquette, à remplacer par celles de Clément) : rose cerisier, orange, bleu fjord, sable,
+	-- gris acier.
 	[7] = { "#a83a68", "#d95a8c", "#f0a0c0" },
 	[8] = { "#a8561c", "#e08a35", "#f2bd7d" },
+	[9] = { "#2b5f78", "#4a94b0", "#a3cfdd" },
+	[10] = { "#8a6a3a", "#c49a5a", "#e3c999" },
+	[11] = { "#4a4f5c", "#747c8f", "#aab1c0" },
 }
 -- Fond d'une carte (UIGradient du Template) et couleur du texte Rarity, par rareté.
 local F2R_CARD_COLORS: { [string]: { string } } = {

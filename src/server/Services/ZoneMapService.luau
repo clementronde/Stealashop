@@ -11,7 +11,9 @@
 --      bleue NextZoneWall est rangée ; les deux blocs invisibles laissent un passage de la largeur de l'arche et gardent
 --      leurs côtés (sans eux, on sortirait de la map à côté de la rue de la zone 7).
 -- Les fins des zones du milieu (tag MapEnd : MapEnd_Z7 quand la zone 8 est ouverte…) sont rangées par
--- NextZoneService.ApplyMapEnds, à qui l'attribut MapLastZone du Workspace dit la dernière zone vraiment posée.
+-- NextZoneService.ApplyMapEnds, à qui l'attribut MapLastZone du Workspace dit la dernière zone vraiment posée. Dernière zone sans
+-- MapEnd (9 et 12 au 23/12, L-1028) : un mur invisible provisoire au bout de son sol, qui n'est plus posé dès que Clément livre le
+-- sien.
 --
 -- Rien n'est écrit dans la place : tout se refait à chaque serveur. Zone éteinte : ce service ne touche à rien. Zone allumée
 -- mais absente de la place : une ligne dans la sortie, la fin d'avant reste fermée.
@@ -34,6 +36,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Rarities = require(Shared:WaitForChild("Config"):WaitForChild("Rarities")) :: any
+local newZoneModule = Shared:WaitForChild("Config"):FindFirstChild("NewZoneItems")
+local NewZoneItems: any = if newZoneModule then (require :: any)(newZoneModule) else nil -- L-1028 : objets pas encore livrés
 local Tags = require(Shared:WaitForChild("Contract"):WaitForChild("Tags")) :: any
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
 
@@ -55,6 +59,10 @@ local OLD_END: { { Root: string, Name: string, Sides: boolean } } = {
 	{ Root = "Zone_6", Name = "Collision_Fin", Sides = true },
 	{ Root = "Bounds_Invisible", Name = "Bnd_Fin", Sides = true },
 }
+-- Mur provisoire au bout de la rue : épaisseur et hauteur (studs) des fins de Clément (Collision_Fin, NextZoneWall).
+local TEMP_END, TEMP_END_THICK, TEMP_END_HEIGHT = "TempMapEnd", 2, 106
+local GROUND_LOW, GROUND_HIGH = -1, 1.5 -- studs : dessus d'une pièce de sol (chaussée 0,1 ; bordures 0,8)
+local GROUND_LENGTH = 20 -- studs : une pièce de sol est longue le long de la rue
 local DEFAULT_HALF = 64.5 -- studs : demi-largeur des arches (SignPart de 129), si celle de la zone 7 est illisible
 
 local known: { [string]: boolean } = {}
@@ -164,6 +172,49 @@ local function openOldEnd(map: Instance, half: number, center: number)
 	end
 end
 
+-- Mur invisible au bout du sol de `root` (dernière zone sans MapEnd), sur toute la largeur du sol. false : aucun sol trouvé.
+local function closeStreet(root: Instance): boolean
+	local far, low, high = -math.huge, math.huge, -math.huge
+	for _, part in root:GetDescendants() do
+		if part:IsA("BasePart") and part.CanCollide then
+			local size, at = part.ExtentsSize, part.Position
+			local top = at.Y + size.Y / 2
+			if top >= GROUND_LOW and top <= GROUND_HIGH and size.X >= GROUND_LENGTH then
+				far = math.max(far, at.X + size.X / 2)
+				low, high = math.min(low, at.Z - size.Z / 2), math.max(high, at.Z + size.Z / 2)
+			end
+		end
+	end
+	if far == -math.huge then
+		return false
+	end
+	local wall = Instance.new("Part")
+	wall.Name = TEMP_END
+	wall.Anchored = true
+	wall.CanCollide = true
+	wall.CanQuery = false -- comme les fins de Clément : ne gêne ni tirs ni caméra
+	wall.CanTouch = false
+	wall.Transparency = 1
+	wall.Size = Vector3.new(TEMP_END_THICK, TEMP_END_HEIGHT, high - low)
+	wall.Position = Vector3.new(far - TEMP_END_THICK / 2, TEMP_END_HEIGHT / 2, (low + high) / 2)
+	wall.Parent = root
+	return true
+end
+
+-- Une ligne par zone ouverte à qui il manque des objets.
+local function reportMissing(zone: number)
+	local category = if NewZoneItems then NewZoneItems.Zones[zone] else nil
+	local missing: { string } = {}
+	for _, entry in if category then category.Items else {} do
+		if NewZoneItems.Missing[entry.Id] then
+			table.insert(missing, entry.Id)
+		end
+	end
+	if #missing > 0 then
+		print(`[ZoneMapService] zone {zone} : {#category.Items - #missing} objets sur {#category.Items} livrés, manquent {table.concat(missing, ", ")}`)
+	end
+end
+
 function ZoneMapService.Load(): number
 	local map = Workspace:FindFirstChild("Map")
 	local last = 0
@@ -190,6 +241,7 @@ function ZoneMapService.Load(): number
 		if zone == FIRST then
 			openOldEnd(map, passage(root))
 		end
+		reportMissing(zone)
 		last = zone
 	end
 	if last > 0 then
@@ -201,7 +253,12 @@ function ZoneMapService.Load(): number
 			closed = closed or (instance:GetAttribute("Zone") == last and instance:IsDescendantOf(Workspace))
 		end
 		if not closed then
-			log(`zone {last}, la dernière posée, n'a pas de fin de rue (tag {MAP_END_TAG}, Zone = {last}) : on peut tomber au bout`)
+			local root = if map then map:FindFirstChild(`Zone_{last}`) else nil
+			if root and closeStreet(root) then
+				log(`zone {last}, la dernière posée, n'a pas de fin de rue (tag {MAP_END_TAG}, Zone = {last}) : mur invisible provisoire`)
+			else
+				log(`zone {last}, la dernière posée, n'a pas de fin de rue (tag {MAP_END_TAG}, Zone = {last}) : on peut tomber au bout`)
+			end
 		end
 	end
 	return if last >= FIRST then last else 0
