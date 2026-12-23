@@ -45,7 +45,6 @@ for v in ${VARIANTES:-on off depot}; do
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
 		echo "VARIANTE = \"$v\""
-		if [ -n "${TIRAGES:-}" ]; then echo "TIRAGES = $TIRAGES"; fi # mutants.sh : peu de tirages, fréquences non vérifiées
 		echo 'SOURCES = {}'
 		for path in shared/Config/*.luau shared/ItemWeight.luau shared/ZoneBoxOdds.luau shared/OpenLuck.luau shared/LuckRecal.luau shared/LuckP3.luau shared/Lockpick.luau shared/ItemOdds.luau shared/Format.luau shared/BoxZoneTag.luau shared/ChanceDetails.luau shared/ZoneBoxEverywhere.luau shared/Net/Definitions.luau server/Services/StoreHeistService.luau server/Services/Reveal/OpenPick.luau client/Controllers/LockpickController.luau server/Services/GroupGiftService.luau server/Services/EventService.luau server/Services/WheelService.luau server/Services/MonetizationService.luau client/Controllers/WheelController.luau client/Controllers/RobuxShopController.luau client/Controllers/RobuxShop/ChanceView.luau; do
 			for file in $(cd "$SRC" && ls $path 2>/dev/null); do
@@ -70,6 +69,7 @@ for v in ${VARIANTES:-on off depot}; do
 		failed=$((failed + 1))
 		continue
 	fi
+	if [ -n "${SORTIE:-}" ]; then cp "$OUT" "$SORTIE"; exit 0; fi # mutants.sh : seulement le fichier assemblé
 	out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)
 	line=$(printf '%s\n' "$out" | grep -oE "[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 	if [ -z "$line" ]; then
