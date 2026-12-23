@@ -345,6 +345,37 @@ do
 	same(#W.E.warned, 0, "zone 7 : aucun avertissement")
 end
 
+-- 2 bis. Côtés de la fin de la zone 6 (L-1031) : reculés jusqu'aux boîtes des nouvelles maisons, si elles ferment tout, de x 1196 à 1239 --
+do
+	-- `boxes` : { x, z (vers le dehors), longueur, hauteur }, posées des deux côtés.
+	local function sides(boxes)
+		local W = world({}, DEV_GAME, false)
+		local map = place(W, ALL)
+		local z6 = map:FindFirstChild("Zone_6")
+		for index, b in boxes do
+			for _, sign in { -1, 1 } do part(W.E, `Z6R_Col_{index}`, z6, b[1], b[4] / 2, sign * (b[2] + 8), b[3], b[4], 16, true) end
+		end
+		start(W)
+		return W
+	end
+	local function open(W, z) return street(W, 1197, 1237, z) == nil end
+	local old = sides({})
+	check(open(old, 64) and not open(old, 66) and not open(old, -66), "ancienne zone 6, sans maisons pleines : côtés à 64,5, sans trou")
+	local v3 = sides({ { 1203, 72, 24, 40 }, { 1227, 73.6, 26, 40 } })
+	for _, z in { -71, 71 } do check(open(v3, z), `maisons à 72 et 73,6 : plus de mur invisible devant elles, z {z}`) end
+	for x = 1197, 1238 do
+		for _, z in { -74, 74, -100, 100, -180, 180 } do if solid(v3, x, z) == nil then check(false, `trou à x {x}, z {z}`) end end
+	end
+	check(solid(v3, 1242, 66) ~= nil and solid(v3, 1242, -66) ~= nil, "la jonction avec la zone 7 garde sa largeur (64,5)")
+	for name, boxes in {
+		["trou de 4 studs entre deux maisons"] = { { 1203, 72, 20, 40 }, { 1229, 72, 24, 40 } }, ["maisons trop courtes"] = { { 1210, 72, 30, 40 } },
+		["muret de 6 studs"] = { { 1217, 72, 60, 6 } }, ["maisons trop loin"] = { { 1217, 95, 60, 40 } }, ["maison en avance sur la rue"] = { { 1217, 50, 60, 40 } },
+	} do
+		local W = sides(boxes)
+		check(solid(W, 1213.5, 66) ~= nil and solid(W, 1213.5, -66) ~= nil and solid(W, 1237, 66) ~= nil, name .. " : côtés gardés à 64,5")
+	end
+end
+
 -- 3. Zones 7 et 8 : MapEnd_Z7 retiré (L-1015) ------------------------------------------------------------------------------
 do
 	local W = world({ "Zone8Dev" }, DEV_GAME, false)

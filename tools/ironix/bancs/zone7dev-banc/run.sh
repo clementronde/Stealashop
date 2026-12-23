@@ -21,7 +21,10 @@ if [ -n "${MUTATION:-}" ]; then
 		bout) f=$Z; a='if root and closeStreet(root) then'; b='if root == nil then' ;;
 		tour) f=$Z; a='if tag == TOWER_TAG then'; b='if false then' ;;
 		mur) f=$Z; a='{ Root = "Bounds_Invisible", Name = "Bnd_Fin", Sides = true },'; b='' ;;
-		cotes) f=$Z; a='keepSides(part, half, center)'; b='' ;;
+		cotes) f=$Z; a='keepSides(part, half, center, if entry.Fit then root else nil)'; b='' ;;
+		recul) f=$Z; a='fit = math.max(fit, box.Inner)'; b='' ;;
+		trouee) f=$Z; a='if box.From > reached + FIT_GAP then'; b='if false then' ;;
+		court) f=$Z; a='return if reached >= to - FIT_GAP then fit else half'; b='return fit' ;;
 		apercu) f=$Z; a='stash(preview)'; b='' ;;
 		derniere) f=server/Services/NextZoneService.luau; a='pcall(NextZoneService.ApplyMapEnds, Workspace:GetAttribute("MapLastZone") :: any)'; b='pcall(NextZoneService.ApplyMapEnds, nil)' ;;
 		milieu) f=server/Services/NextZoneService.luau; a='zone == last then'; b='zone >= 7 then' ;;
