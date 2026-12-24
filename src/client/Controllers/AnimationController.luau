@@ -21,6 +21,8 @@
 --     passent par-dessus et la tenue revient après, sans rien d'autre ici.
 --   - attente corps entier d'une arme (L-998, Features.WeaponOwnAnims) : par-dessus cette tenue, ToolIdle_<Famille>_Full tant
 --     que le perso est à l'arrêt, au sol (voir « Attente corps entier »).
+--   - attente tenue (L-1034, Config/Tools.HoldIdle : épée et bouclier, baguettes, bélier, corde) : jouée ici, en plus d'Animate, tant
+--     que l'arme est en main (voir « Attente tenue »).
 --   - animations d'arme (L-1034, Features.WeaponAnimsOnDemand, Shared/Anim/WeaponAnims) : chargées pour l'arme équipée et l'arme en
 --     main, pas toutes à l'apparition.
 -- En Studio, mode test de DEV-006 : voir Shared/Anim/AnimTest.
@@ -88,6 +90,7 @@ type ToolIdleApi = {
 	nameFor: (tool: Instance, twoHands: boolean) -> string?,
 	fallbackFor: (name: string) -> string?,
 	fullFor: (tool: Instance) -> string?,
+	heldFor: (tool: Instance) -> string?,
 }
 local toolIdle: ToolIdleApi? = (function(): ToolIdleApi?
 	local module = AnimFolder:FindFirstChild("ToolIdle")
@@ -656,6 +659,31 @@ local function applyStance()
 	setStance(if name and AnimationController.HasPlayer(name) then name else nil)
 end
 
+-- Attente tenue (L-1034) -----------------------------------------------------------
+
+-- Animate ne regarde la main que toutes les 0,1 s : d'ici là, rien ne tient le bouclier, la 2e baguette ni la corde (Config/Tools.HoldIdle),
+-- et le bouclier se voit dans l'épée à chaque prise en main en courant. L'attente de l'arme joue donc aussi ici, sans fondu, de l'image
+-- où elle arrive à celle où elle part. En priorité Core, sous celle d'Animate (Idle) : dès que la sienne joue, seule la sienne se voit.
+local heldIdle: string? = nil
+
+local function applyHeldIdle()
+	local anims, character, api = current, currentCharacter, toolIdle
+	local tool = if character then character:FindFirstChildOfClass("Tool") else nil
+	local name = if api and tool and api.on() then api.heldFor(tool) else nil
+	if anims == nil or name == heldIdle then
+		return
+	end
+	if heldIdle then
+		anims:Stop(heldIdle, 0)
+	end
+	heldIdle = name
+	local track = if name then anims:GetTrack(name) else nil
+	if name and track then
+		track.Priority = Enum.AnimationPriority.Core
+		anims:Play(name, 0)
+	end
+end
+
 -- Tenue de l'outil en main (L-562, voir l'en-tête) -------------------------------
 
 -- Pose « outil en main » du script Animate de Roblox (StringValue toolnone et son Animation) ; AnimationId d'origine de
@@ -728,11 +756,13 @@ end
 local function onToolChanged(child: Instance)
 	if child:IsA("Tool") then
 		pcall(prepareWeapons)
+		pcall(applyHeldIdle)
 		pcall(applyStance)
 		-- Tout de suite (avant qu'Animate lance toolnone), puis après les attributs et le modèle de l'objet (deux mains).
 		pcall(applyToolIdle)
 		task.defer(function()
 			pcall(applyToolIdle)
+			pcall(applyHeldIdle)
 			pcall(applyStance)
 		end)
 	end
@@ -755,6 +785,7 @@ local function clearCharacter()
 		anims:Destroy()
 	end
 	carryAnim = nil
+	heldIdle = nil
 	holdPlaying = false
 	table.clear(shadows)
 	table.clear(dimmed)
@@ -810,6 +841,7 @@ local function onCharacter(character: Model)
 	updateCarry(horizontalSpeed())
 	applyHold()
 	pcall(applyToolIdle)
+	pcall(applyHeldIdle)
 	pcall(applyStance)
 end
 

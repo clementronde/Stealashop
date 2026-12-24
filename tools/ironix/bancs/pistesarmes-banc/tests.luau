@@ -232,8 +232,8 @@ local function main()
 		if not ON then
 			check(depart == 384, `coupé : {depart} pistes à l'apparition (384 : les 350 du contrat et 34 d'ailleurs), au-delà des 256`)
 		else
-			-- 47 hors armes, 6 des poings (3 coups, 2 corps entier, la joie), 34 d'ailleurs.
-			check(depart == 87, `apparition, poings équipés : {depart} pistes (87 attendues)`)
+			-- 47 hors armes, 6 des poings (3 coups, 2 corps entier, la joie), 34 d'ailleurs, et l'attente des 4 armes HoldIdle (24/12, banc armes14).
+			check(depart == 91, `apparition, poings équipés : {depart} pistes (91 attendues)`)
 			local function change(id)
 				LOCAL:SetAttribute("EquippedTool", id)
 				enMain(id)
@@ -286,7 +286,7 @@ local function main()
 			LOCAL.Character = model
 			LOCAL.CharacterAdded:Fire(model)
 			step(0.3)
-			check(VIVANTES[fresh] == 88, `réapparition : {VIVANTES[fresh]} pistes (88 : 47, les 7 de la hache d'obsidienne, 34 d'ailleurs)`)
+			check(VIVANTES[fresh] == 92, `réapparition : {VIVANTES[fresh]} pistes (92 : 47, les 7 de la hache d'obsidienne, 34 d'ailleurs, 4 attentes tenues)`)
 			enMain("ObsidianAxe")
 			local t = now()
 			tool.Activated:Fire()

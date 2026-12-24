@@ -90,7 +90,7 @@ local Tools = require(Config:WaitForChild("Tools"))
 -- Module absent (arbre partiel) : pas de coups variés, HitWindow ou HitWindowHeavy comme avant.
 type HitVariantsApi = {
 	on: () -> boolean,
-	pick: (series: { string }, last: string?) -> string?,
+	pick: (series: { string }, last: string?, roll: ((number) -> number)?, inOrder: boolean?) -> string?,
 	forMotion: ((series: { string }, moveMagnitude: number) -> { string })?, -- L-562 (coup de pied en mouvement)
 	forWeapon: ((def: any, has: (string) -> boolean) -> any)?, -- L-998 (coups propres d'une arme, ou ceux d'avant)
 	StopFade: number,
@@ -337,7 +337,7 @@ local function playBodyHit(def: any, breaking: string?): AnimationTrack?
 			end
 		end
 	end
-	local name = variants.pick(series, bodyHits.alike(series, lastVariant))
+	local name = variants.pick(series, bodyHits.alike(series, lastVariant), nil, def.HitsInOrder)
 	if name == nil then
 		return nil
 	end
