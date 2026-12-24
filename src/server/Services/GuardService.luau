@@ -369,6 +369,7 @@ local RevealState = {}
 function RevealState.IsProtected(player: any): boolean
 	local ok, value = pcall(function(): any
 		return player:GetAttribute("RevealProtected") == true or player:GetAttribute("TruckSceneSafe") == true -- L-1029 : scène du camion
+			or player:GetAttribute("CutsceneSafe") == true -- L-982 : scènes « home run » et « police » (CutsceneService)
 	end)
 	return ok and value == true
 end
@@ -3885,6 +3886,24 @@ local function catch(guard: Guard, player: Player)
 			end
 		end)
 	end
+	-- L-982 : la mise en scène et le renvoi d'aujourd'hui, ou la scène « police » de Clément, qui renvoie elle-même le joueur.
+	local function sceneThenHome(caught: Player)
+		local function today()
+			if not ragdollOnly then -- a537 (L-501) : ragdoll seul, pas de mise en scène
+				sendCatchScene(caught, false, outcome, homeIn, sceneItem, guard.model)
+			end
+			sendHomeLater(caught)
+		end
+		if driver ~= nil and driver.Police == true and sendHome ~= nil then
+			local ok, playing = pcall(GuardService.PoliceScene, caught, zone, today)
+			if ok and playing == true then
+				return
+			elseif not ok then
+				warn(`[GuardService] PoliceScene({caught.Name}) : {playing}`)
+			end
+		end
+		today()
+	end
 	if track then
 		guard.knockTarget = player
 		guard.onKnock = function(caught: Player)
@@ -3892,10 +3911,7 @@ local function catch(guard: Guard, player: Player)
 			if pickUp then
 				GuardService._CatchShow.Impact(caught) -- a252
 			end
-			if not ragdollOnly then -- a537 (L-501) : ragdoll seul, pas de mise en scène
-				sendCatchScene(caught, false, outcome, homeIn, sceneItem, guard.model)
-			end
-			sendHomeLater(caught)
+			sceneThenHome(caught)
 		end
 		task.delay(impactMaxWait(track), function()
 			if guard.knockTarget == player then
@@ -3911,10 +3927,7 @@ local function catch(guard: Guard, player: Player)
 		if pickUp then
 			GuardService._CatchShow.Impact(player) -- a252
 		end
-		if not ragdollOnly then -- a537 (L-501) : ragdoll seul, pas de mise en scène
-			sendCatchScene(player, false, outcome, homeIn, sceneItem, guard.model)
-		end
-		sendHomeLater(player)
+		sceneThenHome(player)
 	end
 
 	task.spawn(function()
@@ -6810,6 +6823,13 @@ function GuardService.GetSpeedOverride(_player: Player, _zone: number): number?
 end
 
 function GuardService.IsHiddenFromNight(_player: Player): boolean
+	return false
+end
+
+-- L-982 : point d'accroche, « non » par défaut (rien ne change). CutsceneService le remplace : au coup d'un policier qui va renvoyer
+-- `player` chez lui, true = la scène « police » part et s'occupe du renvoi ; `today` = la capture et le renvoi d'aujourd'hui, qu'elle
+-- lance si le client ne peut pas la jouer. Sans yield.
+function GuardService.PoliceScene(_player: Player, _zone: number, _today: () -> ()): boolean
 	return false
 end
 

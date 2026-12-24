@@ -122,6 +122,9 @@
 --       L-1036 : point d'accroche, l'écran de duel du verrou est-il devant l'un des deux ? Le coup, qui aurait porté, est alors refusé
 --       (aucun effet, la recharge du frappeur lui est rendue). false par défaut ; PvPService le remplace. hitter nil : le bot.
 --       Lu en dernier dans candidateFor : batte, bot et équipements (_Gear.Candidate). Sans yield.
+--   BatService.SceneAfterHit(hitter, target, usage, payload?) -> (() -> ())?
+--       L-982 : point d'accroche (scène « home run »), lu avant l'effet d'un coup de batte réussi ; la fonction rendue est lancée
+--       une fois l'effet et les écouteurs d'OnHit passés. nil par défaut ; CutsceneService le remplace. Sans yield.
 --   BatService.IsRagdolled(player) -> boolean   a503 : au sol après un coup de batte libre (avant le relevé)
 --   BatService.Fling(player, direction, distance, airTime) -> boolean
 --       L-800 b : projection en ragdoll vers `direction` (voir la fonction) ; PvPService l'appelle (Features.ShopDefenseFling).
@@ -629,6 +632,11 @@ end
 -- L-1036 : point d'accroche (voir l'en-tête), remplacé par PvPService.
 function BatService.HitPaused(_hitter: Player?, _target: Player): boolean
 	return false
+end
+
+-- L-982 : point d'accroche (voir l'en-tête), remplacé par CutsceneService.
+function BatService.SceneAfterHit(_hitter: Player, _target: Player, _usage: Usage, _payload: Payload?): (() -> ())?
+	return nil
 end
 
 function BatService.OnHit(listener: HitListener): () -> ()
@@ -1184,12 +1192,18 @@ local function onSwingBat(player: Player)
 		end
 		return
 	end
+	local sceneOk, scene = pcall(BatService.SceneAfterHit, player, target.player, target.usage, target.payload) -- L-982
 	applyHit(player.Name, root, target, now)
 	if target.usage == "Push" then
 		return -- Cantin 21/12 : ni défense, ni démasquage, ni statistique
 	end
 	for _, listener in table.clone(hitListeners) do
 		task.spawn(listener, player, target.player, target.usage, target.payload)
+	end
+	if not sceneOk then
+		warn(`[BatService] SceneAfterHit : {scene}`)
+	elseif scene ~= nil then
+		task.spawn(scene)
 	end
 end
 
