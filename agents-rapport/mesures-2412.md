@@ -4,7 +4,7 @@ Base `c2f56fe5`. Statut : **Codé · Vérifié auto**, pas joué. Rien poussé, 
 Interrupteur : `FrictionMeasures = false`, `FrictionMeasuresDev = true`. Mesures seules : rien ne change en jeu, rien n'est écrit dans les profils.
 
 ## Le tableau à lire chaque jour
-Creator Hub > Steal a Shop > **Analytics > Explore**. Une ligne = un graphique : choisir l'événement, « Count unique users », filtrer `Cohort - New` (première partie du joueur), découper par le champ indiqué, puis l'enregistrer. Les chiffres arrivent environ 24 h après.
+Creator Hub > Steal a Shop > **Analytics > Explore**. Une ligne = un graphique : choisir l'événement, « Count unique users », filtrer `Cohort - New` (première partie du joueur), découper par le champ indiqué, puis l'enregistrer. Les chiffres arrivent environ 24 h après. Tant que l'interrupteur est au DEV seul, c'est la page du jeu **DEV** qui les montre.
 
 | Question | Événement | Filtre | Découper par | Ce qu'on lit |
 | --- | --- | --- | --- | --- |
@@ -68,6 +68,7 @@ Raisons : `NotEnoughCash`, `GlassTooHard`, `DisplaysFull`, `BagFull`, `ShopLocke
 - Banc `mesures2412` : vrais services pour chaque blocage, abandon et départ, une capture par un vrai vigile et un vrai vol compris ; limite par joueur et par raison ; envois en panne ; une heure à 6 joueurs. Attentes en littéraux.
 - Coupé = avant : la même partie rejouée sur le vrai commit de base donne les mêmes envois, à la seconde près (163, 35 et 9), au DEV comme en PROD ; aucun événement neuf en PROD.
 - Banc `mesures2412mut` : 80 mutants, un par règle, tous rouges.
+- Deux lancements sur `f0aa4e3c`, 23 bancs verts, un déjà retiré (`a407`) : `/c/StealAShop/.lancements-bancs/20261224-203723-f0aa4e3c` et `…/20261224-204344-f0aa4e3c`.
 - Typecheck A/B : 28 / 1, aucune erreur neuve.
 - Supposé, pas vérifié : la réception chez Roblox (rien ne part depuis Studio) et `MenuOpened` sur téléphone.
 
