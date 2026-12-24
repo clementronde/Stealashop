@@ -461,7 +461,8 @@ for _, opts in { {}, { avant = true }, { cadenasOublie = true } } do
 		cadenas = cadenas or t.seen("LockIcon") or t.seen("LockOpenIcon")
 	end
 	eq(t.text(), "RUN ON THE TREADMILL", `{nom} : consigne du tapis`)
-	eq(t.sub(), if opts.avant then "SPEED HELPS YOU ESCAPE" else "<font color=\"#E996FF\">SPEED</font> HELPS YOU ESCAPE", `{nom} : petite ligne du tapis`)
+	-- Cantin 24/12 (« le treadmill, tu le remets comme avant ») : TutoNoJump éteint, le saut se redit une fois sur le tapis.
+	eq(t.sub(), "THEN JUMP TO GET OFF", `{nom} : petite ligne du tapis`)
 	t.player.Attributes.TrainingMachine = nil
 	t.player.Attributes.Cash = 55
 	t.libre(7, "CollectCash", HOME, 55, 110).play(2)
