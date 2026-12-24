@@ -21,7 +21,13 @@
 -- descendants) s'allument et la pièce passe en Neon ; le jour, tout reprend l'état livré. Rien de
 -- taggé : rien ne change.
 --
--- Coupé par Config/Features.NightCycle = false. API (client) : aucune.
+-- Soirée d'un événement (L-1023, Clément 24/12 : DISCO) : ce contrôleur reste le seul à écrire Brightness, Ambient,
+-- OutdoorAmbient, ExposureCompensation et EnvironmentDiffuseScale. EventDecorController donne une force (SetEvening, 0 à 1) ;
+-- elle s'applique sur l'état du ciel du moment, multipliée par la part de jour : la nuit n'est jamais assombrie deux fois.
+-- Force 0 : exactement les valeurs d'avant (exposition et lumière diffuse relues au démarrage). Marche aussi cycle coupé.
+--
+-- Coupé par Config/Features.NightCycle = false (sauf SetEvening). API (client) :
+--   SkyController.SetEvening(force)      SkyController.GetEvening() -> (force demandée, force écrite)
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -32,6 +38,7 @@ local Workspace = game:GetService("Workspace")
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local Features = require(Config:WaitForChild("Features"))
 local Night = require(Config:WaitForChild("Night"))
+local EventDecor = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("EventDecor"))
 
 type Look = {
 	Clock: number, -- heures, de 0 à 24
@@ -108,15 +115,25 @@ end
 
 local appliedAt = 0 -- os.clock() de la dernière écriture (a283)
 
+-- L-1023 : soirée d'un événement.
+local evening = 0 -- force demandée (SetEvening)
+local eveningApplied = 0 -- force écrite : demandée × part de jour
+local nightShare = 0 -- 0 le jour, 1 la nuit, suit le fondu du ciel
+local fromShare = 0
+local baseExposure = 0
+local baseDiffuse = 1
+local running = false -- le Heartbeat du cycle tourne
+
 -- Vague GC3 (a283, audit a271 point 6) : un état en cours de fondu (`final` faux) n'est écrit que si l'heure a bougé
 -- d'au moins Sky.ClockStep ou Sky.ApplyInterval s après la dernière écriture ; l'état final l'est toujours.
 local function apply(look: Look, final: boolean?)
+	local dusk = evening * (1 - nightShare)
 	local last = applied
-	if last and sameLook(last, look) then
+	if last and sameLook(last, look) and dusk == eveningApplied then
 		return
 	end
 	local now = os.clock()
-	if not final and last ~= nil and now - appliedAt < Sky.ApplyInterval then
+	if not final and dusk == eveningApplied and last ~= nil and now - appliedAt < Sky.ApplyInterval then
 		local moved = math.abs(look.Clock - last.Clock)
 		if math.min(moved, 24 - moved) < Sky.ClockStep then
 			return
@@ -125,9 +142,23 @@ local function apply(look: Look, final: boolean?)
 	applied = look
 	appliedAt = now
 	Lighting.ClockTime = look.Clock
-	Lighting.Brightness = look.Brightness
-	Lighting.Ambient = look.Ambient
-	Lighting.OutdoorAmbient = look.Outdoor
+	if dusk == 0 then
+		Lighting.Brightness = look.Brightness
+		Lighting.Ambient = look.Ambient
+		Lighting.OutdoorAmbient = look.Outdoor
+		if eveningApplied ~= 0 then
+			Lighting.ExposureCompensation = baseExposure
+			Lighting.EnvironmentDiffuseScale = baseDiffuse
+		end
+	else
+		local brightness, ambient, outdoor, exposure, diffuse = EventDecor.Disco.Evening(look.Brightness, look.Ambient, look.Outdoor, baseExposure, baseDiffuse, dusk)
+		Lighting.Brightness = brightness
+		Lighting.Ambient = ambient
+		Lighting.OutdoorAmbient = outdoor
+		Lighting.ExposureCompensation = exposure
+		Lighting.EnvironmentDiffuseScale = diffuse
+	end
+	eveningApplied = dusk
 end
 
 -- Lampadaires --------------------------------------------------------------------------------
@@ -205,6 +236,7 @@ local function onPhaseChanged()
 		playSound(Night.Sounds.End)
 	end
 	phase = name
+	fromShare = nightShare
 	fromLook = current()
 	changedAt = os.clock()
 	setLamps(name == "Night")
@@ -218,6 +250,7 @@ local function update()
 	local transition = math.max(Sky.TransitionTime, 1e-3)
 	local t = math.clamp((os.clock() - changedAt) / transition, 0, 1)
 	local from = fromLook or day
+	nightShare = lerpNumber(fromShare, if phase == "Night" then 1 else 0, t)
 	if phase == "Warning" then
 		local endsAt = Workspace:GetAttribute(ENDS_AT_ATTRIBUTE)
 		local length = math.max(Night.WarningDuration, 1e-3)
@@ -232,16 +265,45 @@ local function update()
 	end
 end
 
+-- Réglages de Clément, relus une fois (au démarrage, ou à la première soirée si le cycle est coupé).
+local function capture(): Look
+	local look = base
+	if look == nil then
+		look = {
+			Clock = Lighting.ClockTime,
+			Brightness = Lighting.Brightness,
+			Ambient = Lighting.Ambient,
+			Outdoor = Lighting.OutdoorAmbient,
+		}
+		base = look
+		applied = look
+		baseExposure = Lighting.ExposureCompensation
+		baseDiffuse = Lighting.EnvironmentDiffuseScale
+	end
+	return look
+end
+
+function SkyController.SetEvening(force: number)
+	local wanted = math.clamp(force, 0, 1)
+	if wanted == evening then
+		return
+	end
+	capture()
+	evening = wanted
+	if not running then -- cycle coupé : pas de Heartbeat, écrit tout de suite
+		apply(current(), true)
+	end
+end
+
+function SkyController.GetEvening(): (number, number)
+	return evening, eveningApplied
+end
+
 function SkyController.Start()
 	if not Features.NightCycle then
 		return
 	end
-	base = {
-		Clock = Lighting.ClockTime,
-		Brightness = Lighting.Brightness,
-		Ambient = Lighting.Ambient,
-		Outdoor = Lighting.OutdoorAmbient,
-	}
+	base = capture()
 	applied = base
 	fromLook = base
 	phase = "Day"
@@ -255,6 +317,7 @@ function SkyController.Start()
 			setLamp(instance :: BasePart, lampsOn)
 		end
 	end)
+	running = true
 	RunService.Heartbeat:Connect(update)
 end
 
