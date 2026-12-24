@@ -40,11 +40,11 @@ Journal détaillé (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agent
 
 ## 3. Ce qui attend Cantin
 
-Tout est dans `docs/claude/topos/2026-12-23_choix-sans-toi.md` (A : à trancher ; B : petits réglages ; C : questions ; D : essais). Avant la PROD, au minimum T-902, T-904 et T-913 (33 min).
+Voir 1. Liste longue des choix : `docs/claude/topos/2026-12-23_choix-sans-toi.md`.
 
 ## 4. Attendu de Clément
 
-L-980 marges télé · L-981 icônes et dôme du bouclier (`BaseShieldUntil`, `BaseShieldTier`) · L-982 home run · L-983 visuels (panneau de boutique, défenseur, auras de série, mutations, équipements, `UI_LockTrap`) · L-985 panneau à 5 cases · L-987, L-988, L-998, L-1008 animations · L-990, L-993, L-1009, L-1011 zones 7 à 12 (rangées dans `ServerStorage/_ZonesAVenir`, sans tag) · L-995 titre « 5 MIN » à changer en « 1 MIN », **avant la PROD** · L-1000 CLAUDE.md · L-1005 pose du HUD · L-1007 `StolenLabel` et `FX_Coveted_1` à `_3` · `SpeedButton` de la carte d'aide (sans lui, l'offre ×2 Speed ouvre toute la boutique Robux) · `WIN_Plot_DisplayGlass`, `UI_TopItems`, `UI_UpdateLog`, `UI_Revenge`, `UI_StealWin`.
+L-981 icônes et dôme du bouclier (`BaseShieldUntil`, `BaseShieldTier`) · L-982 home run · L-983 visuels (panneau de boutique, défenseur, auras de série, mutations, équipements, `UI_LockTrap`) · L-985 panneau à 5 cases · L-987, L-988, L-998, L-1008 animations · L-990, L-993, L-1009, L-1011 zones 7 à 12 (rangées dans `ServerStorage/_ZonesAVenir`, sans tag) · L-995 titre « 5 MIN » à changer en « 1 MIN », **avant la PROD** · L-1000 CLAUDE.md · L-1005 pose du HUD · L-1007 `StolenLabel` et `FX_Coveted_1` à `_3` · `SpeedButton` de la carte d'aide (sans lui, l'offre ×2 Speed ouvre toute la boutique Robux) · `WIN_Plot_DisplayGlass`, `UI_TopItems`, `UI_UpdateLog`, `UI_Revenge`, `UI_StealWin`.
 
 ## 5. À la publication
 
