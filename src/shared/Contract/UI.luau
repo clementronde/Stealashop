@@ -141,7 +141,9 @@ UI.Screens = {
 	{
 		Name = "UI_Chase",
 		Class = "ScreenGui",
-		Elements = {},
+		Elements = {
+			{ Path = "RunBanner", Class = "GuiObject", Optional = true, Note = "RUN! ne compte pas dans l'ordre des bandeaux (L-1045)" },
+		},
 	},
 } :: { Screen }
 
@@ -828,6 +830,8 @@ table.insert(UI.Screens, {
 		{ Path = "Advice.Speed", Class = "TextLabel" },
 		{ Path = "Advice.Damage", Class = "TextLabel" },
 		{ Path = "Difficulty", Class = "TextLabel" },
+		{ Path = "Banner.ZoneIcon", Class = "ImageLabel", Optional = true, Note = "pas d'emblème de zone (L-1045)" },
+		{ Path = "Banner.Band.Body.UIGradient", Class = "UIGradient", Optional = true, Note = "pas de couleur de zone (L-1045)" },
 	} :: { Element },
 })
 -- Bulle des témoins (vague 30, liaison L-111 ; relevé de Studio du 2026-11-12, agents/wave30-studio.md) :

@@ -262,6 +262,8 @@ end
 
 local dev = MODE ~= "prod"
 local on = MODE ~= "coupe"
+-- L-1042 (9) (Clément 24/12) : nom et objet en capitales, au DEV (TopBannerOrder) ; la PROD garde la casse d'avant.
+local dev = MODE == "on"
 
 -- Le texte du serveur dont le client part.
 local w = world(dev)
@@ -271,7 +273,7 @@ for _, r in RARITIES do
 	w = world(dev)
 	push(w, "It" .. r[1], "Bob got a")
 	check(r[1] .. " : la carte est montrée", w.big.Visible == true and w.gui.Enabled == true)
-	check(r[1] .. " : texte", w.message.Text == (if on then "Bob GOT" else "Bob got a"), w.message.Text)
+	check(r[1] .. " : texte", w.message.Text == (if dev then "BOB GOT" elseif on then "Bob GOT" else "Bob got a"), w.message.Text)
 	check(r[1] .. " : fond", color(w) == (if on then r[2] else GOLD), color(w))
 	advance(20)
 	check(r[1] .. " : fond rendu après l'annonce", color(w) == GOLD, color(w))
@@ -280,17 +282,17 @@ end
 
 w = world(dev)
 push(w, "ItEpic", "Ana got an")
-check("article « an » retiré aussi", w.message.Text == (if on then "Ana GOT" else "Ana got an"), w.message.Text)
+check("article « an » retiré aussi", w.message.Text == (if dev then "ANA GOT" elseif on then "Ana GOT" else "Ana got an"), w.message.Text)
 advance(20)
 
 w = world(dev)
 push(w, "ItEpic", "got a fan got a")
-check("nom qui contient « got a » : gardé entier", w.message.Text == (if on then "got a fan GOT" else "got a fan got a"), w.message.Text)
+check("nom qui contient « got a » : gardé entier", w.message.Text == (if dev then "GOT A FAN GOT" elseif on then "got a fan GOT" else "got a fan got a"), w.message.Text)
 advance(20)
 
 w = world(dev)
 push(w, "ItEpic", "Bob found a")
-check("autre forme de message : telle quelle", w.message.Text == "Bob found a", w.message.Text)
+check("autre forme de message : telle quelle", w.message.Text == (if dev then "BOB FOUND A" else "Bob found a"), w.message.Text)
 advance(20)
 
 -- Sans rareté connue (objet inconnu, ou rareté inconnue) : le doré reste.
@@ -320,7 +322,7 @@ w = world(dev)
 push(w, "ItRare", "Bob got a")
 push(w, "ItMissing", "Cid got a")
 for _ = 1, 200 do
-	if w.message.Text == (if on then "Cid GOT" else "Cid got a") then
+	if w.message.Text == (if dev then "CID GOT" elseif on then "Cid GOT" else "Cid got a") then
 		break
 	end
 	advance(0.1)
