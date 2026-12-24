@@ -19,7 +19,8 @@
 --     vente et utile (ni lui ni un palier plus haut possédé, essai compris). Fenêtre d'achat seulement au clic du joueur ;
 --   - Features.SpeedOfferNextTier (Clément 24/12, L-977 point 7) : l'offre est le palier suivant de l'échelle Speed (×2 à ×64,
 --     Monetization.TrainingCardKey), attendu tant que Roblox n'a pas répondu pour tous ; ×64 possédé : rien. Dans Card.SpeedOffer
---     (OfferIcon, OfferLine) à la place d'Icon et Message, sinon dans Message. Le bouton achète le palier affiché.
+--     (OfferIcon, OfferLine) à la place d'Icon et Message, sinon dans Message. Le bouton achète le palier affiché. Prix lu chez
+--     Roblox, demandé dès la capture ; « Buy » tant qu'il n'est pas arrivé (priceText).
 --   Coupés : comme avant.
 -- Features.ScreenFixes2212 : la carte fermée pendant qu'un masque du HUD la cache (fenêtre, poursuite) ne revient pas.
 --
@@ -247,23 +248,29 @@ local function decalTexture(name: string): string
 	return ""
 end
 
--- Carte de l'offre : le prix de `pass` et, `tier` (SpeedOfferNextTier), son palier dans SpeedOffer s'il est posé.
-local function fillOffer(gui: ScreenGui, pass: any, tier: boolean)
-	local price = tostring(pass.Price)
-	write(gui, SPEED.Price, price)
-	if not tier then
-		return
+-- Prix montré, comme sur le bouton du tapis (TreadmillTierButtonController) : celui de Roblox (RobuxShopController.TiersApi, demandé
+-- au premier appel) ; pas (encore) lu : « Buy », ou celui de la Config sans RobuxPriceStrict. 2e valeur : lu chez Roblox.
+local function priceText(pass: any): (string, boolean)
+	local Monetization = require(Config:WaitForChild("Monetization")) :: any
+	local shop = sibling("RobuxShopController")
+	local api = if shop and type(shop.TiersApi) == "function" then shop.TiersApi() else nil
+	local price = if api then api.price(pass.Id) else nil
+	if price then
+		return tostring(math.floor(price)), true
 	end
+	return if Monetization.PriceStrict then SPEED.Buy else tostring(pass.Price), false
+end
+
+-- Prix de l'offre, son ombre et sa place (attribut Place<prix> ; absent : celle de Clément). true : lu chez Roblox.
+local function writePrice(gui: ScreenGui, pass: any): boolean
+	local text, read = priceText(pass)
+	write(gui, SPEED.Price, text)
 	local box = Find.path(gui, SPEED.PriceBox)
-	local place = if box then box:GetAttribute(SPEED.PlaceAttribute .. price) else nil
+	local place = if box then box:GetAttribute(SPEED.PlaceAttribute .. text) else nil
 	if box and box:IsA("GuiObject") and typeof(place) == "UDim2" then
 		(box :: GuiObject).Position = place
 	end
-	write(gui, SPEED.OfferLine, string.format(SPEED.Line, pass.Multiplier))
-	local icon = Find.path(gui, SPEED.OfferIcon)
-	if icon and icon:IsA("ImageLabel") then
-		(icon :: ImageLabel).Image = decalTexture(pass.Icon)
-	end
+	return read
 end
 
 function HelpInviteController.Show(kind: string): boolean -- true : carte affichée
@@ -271,13 +278,26 @@ function HelpInviteController.Show(kind: string): boolean -- true : carte affich
 	if gui == nil then
 		return false
 	end
-	local tier = kind == "SpeedOffer" and nextTierOn()
+	local nextTier = nextTierOn()
+	local tier = kind == "SpeedOffer" and nextTier
+	local priceRead = true
 	if kind == "SpeedOffer" then
 		shownPass = HelpInviteController.SpeedPass()
-		if tier and shownPass == nil then
-			return false -- acheté pendant l'attente de son tour
-		elseif shownPass then
-			fillOffer(gui, shownPass, tier)
+		if tier then
+			if shownPass == nil then
+				return false -- acheté pendant l'attente de son tour
+			end
+			priceRead = writePrice(gui, shownPass)
+			write(gui, SPEED.OfferLine, string.format(SPEED.Line, shownPass.Multiplier))
+			local icon = Find.path(gui, SPEED.OfferIcon)
+			if icon and icon:IsA("ImageLabel") then
+				(icon :: ImageLabel).Image = decalTexture(shownPass.Icon)
+			end
+		else
+			local amount = Find.path(gui, SPEED.Price)
+			if shownPass and amount and amount:IsA("TextLabel") then
+				(amount :: TextLabel).Text = tostring(shownPass.Price)
+			end
 		end
 	end
 	bind(gui)
@@ -286,7 +306,7 @@ function HelpInviteController.Show(kind: string): boolean -- true : carte affich
 		(message :: any).Text = if tier then string.format(SPEED.TierText, shownPass.Multiplier) elseif kind == "SpeedOffer" then SPEED.Text elseif kind == "Speed" then HelpInvite.SpeedText else HelpInvite.StrengthText
 	end
 	-- L-977 point 7 : cadre facultatif de l'offre, à la place de l'icône et du conseil.
-	local offer = Find.path(gui, SPEED.Offer)
+	local offer = if nextTier then Find.path(gui, SPEED.Offer) else nil
 	if offer and offer:IsA("GuiObject") then
 		(offer :: GuiObject).Visible = tier
 		for _, path in { SPEED.AdviceIcon, HelpInvite.Message } do
@@ -315,6 +335,14 @@ function HelpInviteController.Show(kind: string): boolean -- true : carte affich
 		api.SetShown(gui, true)
 	else
 		gui.Enabled = true
+	end
+	if not priceRead then
+		local pass = shownPass
+		task.spawn(function()
+			repeat
+				task.wait(0.25)
+			until token ~= mine or writePrice(gui, pass)
+		end)
 	end
 	if HelpInvite.Duration > 0 then
 		task.delay(HelpInvite.Duration, function()
@@ -460,6 +488,9 @@ local function onCatch(night: boolean)
 	local offerZone = nearestZone()
 	if HelpInviteController.SpeedOfferDue(offerZone, night) then
 		task.spawn(function()
+			if nextTierOn() then
+				priceText(HelpInviteController.SpeedPass()) -- demandé à Roblox pendant la scène, prêt pour la carte
+			end
 			afterScene()
 			local gate = offerGate()
 			if speedOffered or not HelpInviteController.SpeedOfferDue(offerZone, night) or not waitTurn(gate, SPEED_KEY) then

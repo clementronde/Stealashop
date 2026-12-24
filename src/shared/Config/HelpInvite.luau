@@ -39,8 +39,8 @@ local HelpInvite = {
 		Text = '<font color="#FFD23A">Not fast enough?</font> ×2 Speed doubles your treadmill gains.', -- V0
 		-- Clément 24/12 (L-977 point 7 ; Features.SpeedOfferNextTier) : le palier suivant de l'échelle Speed (×2 à ×64) ; PassKey ne
 		-- sert plus que si TrainingTiers est coupé. %d = le multiplicateur du palier. Cadre facultatif Offer, à la place
-		-- d'AdviceIcon et de Message ; sans lui, TierText dans Message. PriceBox prend la position de son attribut Place<prix>
-		-- (« Place199 », UDim2) s'il existe.
+		-- d'AdviceIcon et de Message ; sans lui, TierText dans Message. Prix lu chez Roblox ; Buy : pas (encore) lu. PriceBox prend
+		-- la position de son attribut Place<prix affiché> (« Place199 », UDim2) s'il existe.
 		Offer = "Card.SpeedOffer",
 		OfferIcon = "Card.SpeedOffer.OfferIcon",
 		OfferLine = "Card.SpeedOffer.OfferLine",
@@ -49,6 +49,7 @@ local HelpInvite = {
 		AdviceIcon = "Card.Icon",
 		PriceBox = "Card.SpeedButton.Price",
 		PlaceAttribute = "Place",
+		Buy = "Buy",
 		ShopTab = "Gamepasses",
 		ShopScreen = "UI_RobuxShop_v2",
 	},

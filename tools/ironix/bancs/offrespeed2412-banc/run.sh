@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 # Banc offrespeed2412 (L-977 point 7, demande de Clément du 24/12 ; Features.SpeedOfferNextTier / …Dev) : attrapé en zone 2 faute
 # de vitesse, l'offre propose le palier suivant de l'échelle Speed. Vrais HelpInviteController, OfferGate, AutoOffer, HudMask,
-# Motion, Net et Config ; de la capture (remote CatchScene) au clic. Config/Features tel quel, sauf « publie » et « sansechelle » :
+# Motion, Net et Config ; de la capture (remote CatchScene) au clic. Config/Features tel quel, sauf « publie », « prodon »
+# et « sansechelle » :
 #   dev          le fichier tel quel dans le jeu DEV (interrupteur DEV seul) : les six paliers, ×64, possession inconnue, replis…
 #   publie       DEV publié hors Studio, DevPublishedPurchases allumé : achats fermés tant que l'état du serveur n'est pas reçu ;
 #   publiecoupe  DEV publié, DevPublishedPurchases coupé (le fichier) : aucune offre ;
-#   prod         le fichier tel quel dans le jeu PROD (interrupteur coupé) : l'offre ×2 d'avant ;
+#   prod         le fichier tel quel dans le jeu PROD (interrupteur coupé) : l'offre ×2 d'avant, rien d'autre écrit ;
+#   prodon       jeu PROD, interrupteur allumé : les six paliers et leurs Ids PROD ;
 #   test         jeu TEST : aucune offre ;
 #   sansechelle  DEV, TrainingTiers coupé : ×2.
-# Attentes en littéraux (textes et prix de L-977, Ids des produits DEV et PROD, images lues dans la place DEV le 24/12).
+# Attentes en littéraux (textes et prix de L-977, Ids des produits DEV et PROD, images lues dans la place DEV le 24/12). Prix de
+# Roblox : faux RobuxShopController.TiersApi (stub.luau), sans réponse au premier appel comme le vrai (sa forme : banc tierbtn).
 # Mutants (une règle cassée dans une copie de src) : OS_MUTANTS=1 bash run.sh ; un seul : OS_MUTANT=<nom>.
 # Harnais des notes partagées (a50, a186, a189) et faux de correctifsecrans-banc/stub.luau.
 #   bash run.sh [racine du dépôt]      OS_PASSES="dev prod" ; VERBOSE=1 : sortie complète
@@ -33,7 +36,7 @@ C=client/Controllers
 HI=$C/HelpInviteController.luau
 FILES="shared $C/UI $HI server/Services/DataService.luau server/Services/ToolService.luau server/Services/ShopService.luau $C/WeaponShopController.luau $C/UpgradeController.luau"
 # mutant:passe qui doit le voir
-MUTANTS="fixe:dev inconnu:dev possede:dev recalcul:dev sansverif:dev ombre:dev prix:dev place:dev ligne:dev icone:dev mauvaiseicone:dev cadre:dev conseil:dev message:dev attente:dev boutique:dev deuxfois:dev ferme:publie toujours:prod repli:sansechelle"
+MUTANTS="fixe:dev inconnu:dev possede:dev recalcul:dev sansverif:dev ombre:dev prix:dev prixconfig:dev buy:dev arrivee:dev amorce:dev apresfermeture:dev ombrecoupee:prod cadrecoupe:prod idinverse:prodon place:dev ligne:dev icone:dev mauvaiseicone:dev cadre:dev conseil:dev message:dev attente:dev boutique:dev deuxfois:dev ferme:publie toujours:prod repli:sansechelle"
 if [ "${OS_MUTANTS:-}" = "1" ]; then
 	bad=0
 	for spec in ${OS_LISTE:-$MUTANTS}; do
@@ -55,15 +58,23 @@ mutate() { # mutate <racine src> : casse une règle
 		recalcul) E='s/local pass = shownPass\n/local pass = HelpInviteController.SpeedPass()\n/' ;;
 		sansverif) E='s/if sellable\(pass\) then\n\t\t\t\tlocal ok/if pass then\n\t\t\t\tlocal ok/' ;;
 		ombre) E='s/if shadow and shadow:IsA/if false and shadow:IsA/' ;;
-		prix) E='s/tostring\(pass\.Price\)/"19"/' ;;
+		prix) E='s/tostring\(math\.floor\(price\)\)/"19"/' ;;
+		prixconfig) E='s/tostring\(math\.floor\(price\)\)/tostring(pass.Price)/' ;;
+		buy) E='s/then SPEED\.Buy else/then tostring(pass.Price) else/' ;;
+		arrivee) E='s/until token ~= mine or writePrice\(gui, pass\)/until true/' ;;
+		amorce) E='s/\t\t\t\tpriceText\(HelpInviteController\.SpeedPass\(\)\)/\t\t\t\tlocal _ = 0/' ;;
+		apresfermeture) E='s/until token ~= mine or writePrice/until writePrice/' ;;
+		ombrecoupee) E='s/\(amount :: TextLabel\)\.Text = tostring\(shownPass\.Price\)/write(gui, SPEED.Price, tostring(shownPass.Price))/' ;;
+		cadrecoupe) E='s/if nextTier then Find\.path\(gui, SPEED\.Offer\) else nil/Find.path(gui, SPEED.Offer)/' ;;
+		idinverse) F=shared/Config/Monetization.luau; E='s/2109367253/ID8/; s/2108941461/2109367253/; s/ID8/2108941461/' ;;
 		place) E='s/typeof\(place\) == "UDim2"/false/' ;;
-		ligne) E='s/string\.format\(SPEED\.Line, pass\.Multiplier\)/"Get ×2 Speed!"/' ;;
+		ligne) E='s/string\.format\(SPEED\.Line, shownPass\.Multiplier\)/"Get ×2 Speed!"/' ;;
 		icone) E='s/if icon and icon:IsA/if false and icon:IsA/' ;;
 		mauvaiseicone) E='s/\n\treturn ""\nend\n/\n\treturn "rbxassetid:\/\/2"\nend\n/' ;;
 		cadre) E='s/\(advice :: GuiObject\)\.Visible = not tier/local _ = tier/' ;;
 		conseil) E='s/\(offer :: GuiObject\)\.Visible = tier/if tier then (offer :: GuiObject).Visible = true end/' ;;
 		message) E='s/if tier then string\.format\(SPEED\.TierText, shownPass\.Multiplier\) else/if false then "" else/' ;;
-		attente) E='s/if tier and shownPass == nil then\n\t\t\treturn false/if tier and shownPass == nil then\n\t\t\tshownPass = require(Config:WaitForChild("Monetization")).PassByKey.DoubleSpeed/' ;;
+		attente) E='s/if shownPass == nil then\n\t\t\t\treturn false/if shownPass == nil then\n\t\t\t\tshownPass = require(Config:WaitForChild("Monetization")).PassByKey.DoubleSpeed/' ;;
 		boutique) E='s/if nextTierOn\(\) and HelpInviteController\.SpeedPass\(\) == nil then/if false then/' ;;
 		deuxfois) E='s/\t\t\t\tspeedOffered = true/\t\t\t\tspeedOffered = false/' ;;
 		ferme) E='s/ and not Monetization\.PurchasesBlocked\(\)//' ;;
@@ -78,18 +89,21 @@ mutate() { # mutate <racine src> : casse une règle
 }
 total=0
 failed=0
-for PASS in ${OS_PASSES:-dev publie publiecoupe prod test sansechelle}; do
+for PASS in ${OS_PASSES:-dev publie publiecoupe prod prodon test sansechelle}; do
 	COPY="$SRC"
-	case "${OS_MUTANT:+x}$PASS" in x* | publie | sansechelle) COPY="$TMP/src-$PASS"; cp -r "$SRC" "$COPY" ;; esac
+	case "${OS_MUTANT:+x}$PASS" in x* | publie | prodon | sansechelle) COPY="$TMP/src-$PASS"; cp -r "$SRC" "$COPY" ;; esac
 	[ -n "${OS_MUTANT:-}" ] && mutate "$COPY"
 	if [ "$PASS" = publie ]; then
 		perl -pi -e 's/^(\t)DevPublishedPurchases = false,/$1DevPublishedPurchases = true,/' "$COPY/shared/Config/Features.luau"
 		grep -q "^	DevPublishedPurchases = true," "$COPY/shared/Config/Features.luau" || { echo "  $PASS : DevPublishedPurchases pas allumé"; failed=$((failed + 1)); continue; }
+	elif [ "$PASS" = prodon ]; then
+		perl -pi -e 's/^(\t)SpeedOfferNextTier = false,/$1SpeedOfferNextTier = true,/' "$COPY/shared/Config/Features.luau"
+		grep -q "^	SpeedOfferNextTier = true," "$COPY/shared/Config/Features.luau" || { echo "  $PASS : SpeedOfferNextTier pas allumé"; failed=$((failed + 1)); continue; }
 	elif [ "$PASS" = sansechelle ]; then
 		perl -pi -e 's/^(\t)TrainingTiers(Dev)? = true,/$1TrainingTiers$2 = false,/' "$COPY/shared/Config/Features.luau"
 		[ "$(grep -cE "^	TrainingTiers(Dev)? = false," "$COPY/shared/Config/Features.luau")" = 2 ] || { echo "  $PASS : TrainingTiers pas coupé"; failed=$((failed + 1)); continue; }
 	fi
-	case "$PASS" in prod) GAME=10774998269 ;; test) GAME=10778712931 ;; *) GAME=10774974820 ;; esac
+	case "$PASS" in prod | prodon) GAME=10774998269 ;; test) GAME=10778712931 ;; *) GAME=10774974820 ;; esac
 	OUT="$TMP/run.$PASS.luau"
 	{
 		printf 'OS_PASS = "%s"\nOS_GAME = %s\nWITH_COSMETIC = true\n' "$PASS" "$GAME"
