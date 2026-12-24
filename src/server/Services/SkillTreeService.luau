@@ -57,6 +57,9 @@
 --                   toutes les FLOOR_TOUCH_INTERVAL s (un pas déclenche plusieurs contacts).
 --                   L-901 (Features.LongLockFactor / …Dev) : propriétaire du gamepass FastOpen (Long Lock,
 --                   MonetizationService.HasPass) : durée (bonus VIP compris) × SkillTree.LongLockFactor (2).
+--                   L-1043 (Features.NightQuests / …Dev) : alarme en panne (attribut AlarmBroken de la parcelle, posé la nuit
+--                   par NightQuestService) : verrou gratuit refusé jusqu'à l'aube, celui qui court est levé (StopFreeLock) ; un
+--                   verrou acheté (LockFor) ou posé par un admin garde son effet. Attribut absent : comme avant.
 --                   L-901 (Features.LockNoGap / …Dev, avec LockNoCooldown) : trou de 0 s, verrou relancé dès sa fin, mais
 --                   toujours à la main : au bouton au sol, seul un personnage qui bouge (≥ FLOOR_MIN_SPEED) compte.
 --                   Audit 15/12 (Features.LockShopServerRange / …Dev) : invite et bouton au sol refusés en silence sans
@@ -146,6 +149,7 @@ local MESSAGES = {
 	LockBroken = "Your door is broken: you can't lock it now!",
 	LockActive = "Your shop is already locked.",
 	LockCooldown = "Lock recharging: %ds left.",
+	LockAlarm = "Your alarm is broken: no lock until dawn!", -- L-1043, V0
 	LockedDoor = "This shop is locked! Opens in %ds.",
 }
 -- V0 : au plus un message « shop locked » par voleur toutes les LOCK_NOTICE_INTERVAL s.
@@ -565,6 +569,10 @@ end
 ------------------------------------------------------------------------------
 
 local Lock = SkillTree.Lock
+local ALARM_ATTRIBUTE = "AlarmBroken" -- L-1043 : Config/NightQuests.PlotAttribute
+-- L-1043 : fin (attribut LockedUntil) du dernier verrou gratuit de chaque parcelle ; un verrou en cours qui finit à une autre
+-- heure vient d'un achat ou d'un admin.
+local freeLockEnd: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local function lockedFor(plot: Instance): number
 	local untilAt = plot:GetAttribute(Lock.UntilAttribute)
@@ -613,6 +621,18 @@ local function armLock(plot: Model, endAt: number, delay: number)
 			unlock(plot)
 		end
 	end)
+end
+
+-- L-1043 (NightQuestService) : verrou en cours sur `plot` acheté ou posé par un admin (jamais levé par la panne).
+function SkillTreeService.HasPaidLock(plot: Model): boolean
+	return lockedFor(plot) > 0 and plot:GetAttribute(Lock.UntilAttribute) ~= freeLockEnd[plot]
+end
+
+-- L-1043 : lève le verrou gratuit en cours sur `plot`, et lui seul.
+function SkillTreeService.StopFreeLock(plot: Model)
+	if lockedFor(plot) > 0 and not SkillTreeService.HasPaidLock(plot) then
+		unlock(plot)
+	end
 end
 
 -- Audit 15/12 (Features.LockShopServerRange) : personnage de `player` vivant, HumanoidRootPart à au plus `range` studs de la
@@ -679,6 +699,10 @@ local function onLockShop(player: Player)
 		notify(player, MESSAGES.LockActive, "Warning")
 		return
 	end
+	if plot:GetAttribute(ALARM_ATTRIBUTE) == true then -- L-1043
+		notify(player, MESSAGES.LockAlarm, "Warning")
+		return
+	end
 	local now = Workspace:GetServerTimeNow()
 	local readyAt = player:GetAttribute(Lock.ReadyAttribute)
 	if type(readyAt) == "number" and readyAt > now then
@@ -704,6 +728,7 @@ local function onLockShop(player: Player)
 	if factor ~= 1 and ownsLongLock(player) then
 		duration *= factor
 	end
+	freeLockEnd[plot] = now + duration
 	armLock(plot, now + duration, duration)
 	-- L-786 (Features.LockNoCooldown) : 30 s (LOCK_GAP) après la fin au lieu de Lock.Cooldown (SkillTree.LockCooldown).
 	player:SetAttribute(Lock.ReadyAttribute, now + duration + SkillTree.LockCooldown())

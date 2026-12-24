@@ -26,6 +26,10 @@
 --
 -- L-901 (Features.LongLockFactor / …Dev, relu à chaque tour) : avec le gamepass FastOpen (Long Lock, attribut PassFastOpen),
 -- « Lock (Ns) » montre la durée × SkillTree.LongLockFactor, comme le serveur. Coupé : la durée d'avant.
+--
+-- L-1043 (Features.NightQuests / …Dev) : alarme en panne (attribut AlarmBroken de la parcelle), l'invite et le Timer du bouton au
+-- sol disent « Broken 3:12 » (temps avant l'aube) et l'étiquette « LOCK » se cache ; un verrou acheté passe devant. Attribut
+-- absent : comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -58,6 +62,8 @@ local WINDOW_DISTANCE = 10 -- V0
 local BUTTON_DISTANCE = 12 -- le bouton est petit (0,5 stud) : un peu plus large
 local REFRESH = 0.25 -- s entre deux mises à jour du texte (V0)
 local PASS_LONG_LOCK = "PassFastOpen" -- L-901 : attribut du Player, gamepass FastOpen (Long Lock) possédé
+local ALARM_ATTRIBUTE = "AlarmBroken" -- L-1043 : Config/NightQuests.PlotAttribute
+local DAWN_ATTRIBUTE = "NightPhaseEndsAt" -- NightCycleService : heure serveur de l'aube, la nuit
 -- Bouton au sol (Features.ShopLockFloorButton) : noms du contrat (Contract/Models, PlayerPlot).
 local FLOOR_BUTTON_NAME = "LockButton"
 local TIMER_NAME = "Timer"
@@ -69,6 +75,7 @@ local TEXT = {
 	Ready = "Lock (%ds)",
 	Locked = "Locked %ds",
 	Cooldown = "Ready in %d:%02d",
+	Broken = "Broken %d:%02d", -- L-1043, V0
 }
 
 local player = Players.LocalPlayer
@@ -179,11 +186,25 @@ local function ensureLabel(button: BasePart)
 	label = created
 end
 
+-- L-1043 : texte du verrou en panne de `plot`, nil sinon.
+local function brokenText(plot: Model): string?
+	if plot:GetAttribute(ALARM_ATTRIBUTE) ~= true then
+		return nil
+	end
+	local dawnAt = Workspace:GetAttribute(DAWN_ATTRIBUTE)
+	local left = if type(dawnAt) == "number" then math.max(0, math.ceil(dawnAt - Workspace:GetServerTimeNow())) else 0
+	return string.format(TEXT.Broken, left // 60, left % 60)
+end
+
 local function textFor(plot: Model): string
 	local now = Workspace:GetServerTimeNow()
 	local lockedUntil = plot:GetAttribute(Lock.UntilAttribute)
 	if type(lockedUntil) == "number" and lockedUntil > now then
 		return string.format(TEXT.Locked, math.ceil(lockedUntil - now))
+	end
+	local broken = brokenText(plot)
+	if broken then
+		return broken
 	end
 	local readyAt = player:GetAttribute(Lock.ReadyAttribute)
 	if type(readyAt) == "number" and readyAt > now then
@@ -211,7 +232,7 @@ local function refresh()
 		destroyLabel()
 		return
 	end
-	if button then
+	if button and brokenText(plot) == nil then
 		ensureLabel(button)
 	else
 		destroyLabel()
@@ -260,6 +281,10 @@ local function floorTimerText(plot: Model): string?
 	local lockedUntil = plot:GetAttribute(Lock.UntilAttribute)
 	if type(lockedUntil) == "number" and lockedUntil > now then
 		return string.format(TEXT.Locked, math.ceil(lockedUntil - now))
+	end
+	local broken = brokenText(plot)
+	if broken then
+		return broken
 	end
 	local ownerId = plot:GetAttribute(OWNER_ATTRIBUTE)
 	local owner = if type(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil

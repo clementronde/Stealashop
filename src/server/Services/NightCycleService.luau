@@ -107,11 +107,14 @@
 --   NightCycleService.SendHome(player) -> boolean
 --       Renvoie le joueur sur sa parcelle (PlotService.TeleportHome), sinon juste derrière le mur,
 --       côté safe. Peut yield (2 s au plus). false s'il n'a pu aller nulle part.
---   NightCycleService.SkipTo(phase, duration?) -> boolean   STUDIO SEULEMENT (test)
+--   NightCycleService.WasNightForced() -> boolean           L-1043 : la nuit en cours, ou celle qui vient de finir, a été
+--                                                         lancée ou écourtée par SkipTo (lu par NightQuestService)
+--   NightCycleService.SkipTo(phase, duration?) -> boolean   STUDIO ET JEU DEV SEULEMENT (test)
 --       Passe tout de suite à `phase` ("Day", "Warning", "Night", ou "Dawn" = "Day"), pour `duration`
 --       secondes si elle est donnée (sinon la durée de Config). Applique les effets comme le vrai
 --       cycle : quitter la nuit = aube, entrer dans la nuit = tombée de la nuit (même depuis la
---       nuit : nouvelle nuit complète). Hors de Studio : ne fait rien, avertit et renvoie false.
+--       nuit : nouvelle nuit complète). Ailleurs : ne fait rien, avertit et renvoie false. Au DEV depuis le 24/12 (L-1043,
+--       essai d'une nuit de panne, NightQuestService.Test) ; le panneau admin garde ses propres refus.
 --   Même chose sans require, STUDIO SEULEMENT : la barre de commande serveur a son propre cache de
 --   modules (un require y relancerait le service et Net, note a10). En Play, barre serveur :
 --         workspace:SetAttribute("NightSkipTo", "Night 20")    -- ou "Warning 5", "Day", "Dawn"
@@ -261,6 +264,13 @@ local MESSAGES = {
 }
 
 local IS_STUDIO = RunService:IsStudio()
+-- L-1043 : jeu DEV strict (Config/GameEnv.IsDev : ni TEST, ni LAB, ni PROD) ; module absent (faux arbre d'un banc) : non.
+local IS_DEV: boolean = (function(): boolean
+	local ok, env = pcall(function(): any
+		return require(Shared.Config:FindFirstChild("GameEnv") :: any) :: any
+	end)
+	return ok and type(env) == "table" and env.IsDev == true
+end)()
 local ENABLED: boolean = Features.NightCycle
 
 local NightCycleService = {}
@@ -280,6 +290,7 @@ local listeners: { PhaseListener } = {}
 local groupsReady = false
 local started = false
 local streetOpen = false -- Cantin 23/12 (NightStreetOpen), lu à l'Init
+local nightForced = false -- L-1043 : voir WasNightForced
 local warned: { [string]: boolean } = {}
 local rescued: { [number]: boolean } = {} -- Cantin 14/12 (TutorialNightRescue) : UserId déjà rapatrié sur ce serveur
 
@@ -1119,9 +1130,14 @@ local function dawn()
 	log(`aube : mur baissé, {rebuilt} vitrine(s) reconstruite(s)`)
 end
 
--- Quitte la phase en cours et entre dans `target` pour `duration` s (sinon la durée de Config).
-local function enter(target: Phase, duration: number?)
+-- Quitte la phase en cours et entre dans `target` pour `duration` s (sinon la durée de Config). `forced` : par SkipTo.
+local function enter(target: Phase, duration: number?, forced: boolean?)
 	local previous: Phase = phase
+	if target == "Night" then
+		nightForced = forced == true
+	elseif previous == "Night" and forced then
+		nightForced = true
+	end
 	if previous == "Night" then
 		dawn()
 	end
@@ -1219,6 +1235,10 @@ function NightCycleService.IsNight(): boolean
 	return phase == "Night"
 end
 
+function NightCycleService.WasNightForced(): boolean
+	return nightForced
+end
+
 function NightCycleService.OnPhaseChanged(listener: PhaseListener): () -> ()
 	table.insert(listeners, listener)
 	return function()
@@ -1238,8 +1258,8 @@ function NightCycleService.SendHome(player: Player): boolean
 end
 
 function NightCycleService.SkipTo(target: string, duration: number?): boolean
-	if not IS_STUDIO then
-		warn("[NightCycleService] SkipTo est réservé aux tests dans Studio : ignoré")
+	if not IS_STUDIO and not IS_DEV then
+		warn("[NightCycleService] SkipTo est réservé aux tests dans Studio et au jeu DEV : ignoré")
 		return false
 	end
 	if not ENABLED or not started then
@@ -1261,7 +1281,7 @@ function NightCycleService.SkipTo(target: string, duration: number?): boolean
 		warn(`[NightCycleService] SkipTo : durée invalide ({duration})`)
 		return false
 	end
-	enter(phaseName, duration)
+	enter(phaseName, duration, true)
 	return true
 end
 
