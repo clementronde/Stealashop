@@ -28,10 +28,10 @@
 -- « Lock (Ns) » montre la durée × SkillTree.LongLockFactor, comme le serveur. Coupé : la durée d'avant.
 --
 -- L-1043 (Features.NightQuests / …Dev ; note de Clément 2026-12-24_alarme_et_batbat_code.md, point 5) : alarme en panne (attribut
--- AlarmBroken de la parcelle), vue de tous : le cadre OutOfOrder de Clément, à côté du Label, remplace le texte du Timer du bouton au
--- sol et de l'étiquette de la porte (montrée alors à tout le monde), sa Siren clignote ; l'invite est coupée, la dalle éteinte. Un
--- verrou acheté passe devant : le temps du verrou, comme d'habitude. Sans OutOfOrder : « Broken 3:12 » (temps avant l'aube) dans le
--- Timer, étiquette cachée. Attribut absent : comme avant.
+-- AlarmBroken de la parcelle), vue de tous les joueurs, sur chaque boutique : LockButton.OutOfOrder (BillboardGui) allumé à la place de
+-- Timer, dalle éteinte, et une copie de BB_OutOfOrder (ReplicatedStorage/Assets) sur la porte ; Siren clignote. Chez le propriétaire :
+-- invite coupée, étiquette « LOCK » cachée. Un verrou acheté passe devant : tout reste comme d'habitude. Sans OutOfOrder : « Broken
+-- 3:12 » (temps avant l'aube) dans le Timer. Attribut absent : comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -64,10 +64,11 @@ local WINDOW_DISTANCE = 10 -- V0
 local BUTTON_DISTANCE = 12 -- le bouton est petit (0,5 stud) : un peu plus large
 local REFRESH = 0.25 -- s entre deux mises à jour du texte (V0)
 local PASS_LONG_LOCK = "PassFastOpen" -- L-901 : attribut du Player, gamepass FastOpen (Long Lock) possédé
-local ALARM_ATTRIBUTE = "AlarmBroken" -- L-1043 : Config/NightQuests.PlotAttribute
+-- L-1043 : alarme en panne.
+local ALARM_ATTRIBUTE = "AlarmBroken" -- Config/NightQuests.PlotAttribute
 local DAWN_ATTRIBUTE = "NightPhaseEndsAt" -- NightCycleService : heure serveur de l'aube, la nuit
-local OUT_OF_ORDER = "OutOfOrder"
-local SIREN = "Siren"
+local FLOOR_PANEL = "OutOfOrder"
+local DOOR_PANEL = "BB_OutOfOrder"
 local DARK = 0.6 -- V0 : part de noir de la Siren sombre et de la dalle éteinte
 -- Bouton au sol (Features.ShopLockFloorButton) : noms du contrat (Contract/Models, PlayerPlot).
 local FLOOR_BUTTON_NAME = "LockButton"
@@ -142,25 +143,17 @@ local function destroyLabel()
 	end
 end
 
--- L-1043 : panneau « hors service » de Clément : celui de BB_ShopLock, sinon celui du Timer d'un bouton au sol (étiquette de repli).
-local function panelSource(): Instance?
-	local asset = labelAsset()
-	local own = if asset then asset:FindFirstChild(OUT_OF_ORDER, true) else nil
-	if own then
-		return own
+-- Étiquette « LOCK » au-dessus du bouton, locale à ce client (sous PlayerGui, jamais dans le modèle de Clément).
+local function ensureLabel(button: BasePart)
+	local current = label
+	if current and current.Parent ~= nil and current.Adornee == button then
+		return
 	end
-	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
-		local button = plot:FindFirstChild(FLOOR_BUTTON_NAME, true)
-		local found = if button then button:FindFirstChild(OUT_OF_ORDER, true) else nil
-		if found then
-			return found
-		end
+	destroyLabel()
+	local playerGui = player:FindFirstChildOfClass("PlayerGui")
+	if playerGui == nil then
+		return
 	end
-	return nil
-end
-
--- Étiquette « LOCK » au-dessus de `button`, locale à ce client (sous PlayerGui, jamais dans le modèle de Clément).
-local function newLabel(button: BasePart, playerGui: Instance): BillboardGui
 	local created: BillboardGui
 	local asset = labelAsset()
 	if asset then
@@ -196,75 +189,11 @@ local function newLabel(button: BasePart, playerGui: Instance): BillboardGui
 	created.MaxDistance = LABEL_MAX_DISTANCE
 	created.Adornee = button
 	created.Parent = playerGui
-	return created
-end
-
-local function ensureLabel(button: BasePart)
-	local current = label
-	if current and current.Parent ~= nil and current.Adornee == button then
-		return
-	end
-	destroyLabel()
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	if playerGui then
-		label = newLabel(button, playerGui)
-	end
-end
-
--- L-1043 : panneau de Clément « hors service » de `root` (Timer ou étiquette) montré à la place de son Label, ou l'inverse. Rend s'il
--- y est. Siren : 1 s allumée, 1 s sombre.
-local sirens: { [Instance]: Color3 } = setmetatable({}, { __mode = "k" }) :: any -- couleur de Clément
-local function setOutOfOrder(root: Instance, on: boolean): boolean
-	local text = root:FindFirstChild(TIMER_LABEL_NAME, true)
-	local panel: Instance? = root:FindFirstChild(OUT_OF_ORDER, true)
-	local source = if on and panel == nil then panelSource() else nil
-	if source then
-		local copy = source:Clone()
-		copy.Parent = root
-		panel = copy
-	end
-	if panel == nil or not panel:IsA("GuiObject") then
-		return false
-	end
-	panel.Visible = on
-	if text and text:IsA("TextLabel") then
-		text.Visible = not on
-	end
-	local siren = panel:FindFirstChild(SIREN, true)
-	if on and siren and siren:IsA("ImageLabel") then
-		local color = sirens[siren] or siren.ImageColor3
-		sirens[siren] = color
-		siren.ImageColor3 = if math.floor(Workspace:GetServerTimeNow()) % 2 == 0 then color else color:Lerp(Color3.new(0, 0, 0), DARK)
-	end
-	return true
-end
-
--- L-1043 : dalle du bouton au sol éteinte (sombre, sans néon) ou rendue telle que Clément l'a posée.
-local slabs: { [BasePart]: { Color: Color3, Material: Enum.Material } } = setmetatable({}, { __mode = "k" }) :: any
-local function setSlabOff(button: BasePart, off: boolean)
-	local rest = slabs[button]
-	if off and not rest then
-		slabs[button] = { Color = button.Color, Material = button.Material }
-		button.Color = button.Color:Lerp(Color3.new(0, 0, 0), DARK)
-		button.Material = Enum.Material.SmoothPlastic
-	elseif rest and not off then
-		slabs[button] = nil
-		button.Color, button.Material = rest.Color, rest.Material
-	end
-end
-
--- L-1043 : texte du verrou en panne de `plot`, nil sinon.
-local function brokenText(plot: Model): string?
-	if plot:GetAttribute(ALARM_ATTRIBUTE) ~= true then
-		return nil
-	end
-	local dawnAt = Workspace:GetAttribute(DAWN_ATTRIBUTE)
-	local left = if type(dawnAt) == "number" then math.max(0, math.ceil(dawnAt - Workspace:GetServerTimeNow())) else 0
-	return string.format(TEXT.Broken, left // 60, left % 60)
+	label = created
 end
 
 -- L-1043 : en panne, et aucun verrou acheté en cours.
-local function isOutOfOrder(plot: Model): boolean
+local function isOutOfOrder(plot: Instance): boolean
 	local lockedUntil = plot:GetAttribute(Lock.UntilAttribute)
 	return SkillTree.LockOn() and plot:GetAttribute(ALARM_ATTRIBUTE) == true and not (type(lockedUntil) == "number" and lockedUntil > Workspace:GetServerTimeNow())
 end
@@ -302,10 +231,10 @@ local function refresh()
 		return
 	end
 	local broken = isOutOfOrder(plot)
-	if button and not (broken and panelSource() == nil) then -- en panne sans panneau de Clément : rien plutôt que « LOCK »
+	if button then
 		ensureLabel(button)
 		if label then
-			setOutOfOrder(label, broken)
+			label.Enabled = not broken
 		end
 	else
 		destroyLabel()
@@ -338,44 +267,104 @@ local function refresh()
 	end
 end
 
--- L-1043 : étiquette « hors service » sur la porte des autres boutiques en panne, vue par ce joueur le temps de la panne.
-local otherLabels: { [Instance]: BillboardGui } = {}
-local function refreshOthers()
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local shown: { [Instance]: boolean } = {}
-	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
-		if playerGui == nil or not plot:IsA("Model") or not isOutOfOrder(plot) or plot:GetAttribute(OWNER_ATTRIBUTE) == player.UserId then
-			continue
-		end
-		local anchor = anchorOf(buttonOf(plot)) or anchorOf(windowOf(plot))
-		local current: BillboardGui? = otherLabels[plot]
-		if anchor and (current == nil or current.Parent == nil) and panelSource() ~= nil then
-			local created = newLabel(anchor, playerGui)
-			otherLabels[plot] = created
-			current = created
-		end
-		shown[plot] = current ~= nil and setOutOfOrder(current :: BillboardGui, true)
+-- L-1043 : une boutique en panne. Lights : couleur de Clément de chaque Siren ; Restore : remet la dalle et le Timer.
+type Outage = { Door: BillboardGui?, Restore: (() -> ())?, Lights: { [ImageLabel]: Color3 } }
+local outages: { [Instance]: Outage } = {}
+
+local function blink(outage: Outage, panel: Instance)
+	local siren = panel:FindFirstChild("Siren", true)
+	if siren and siren:IsA("ImageLabel") then
+		local color = outage.Lights[siren] or siren.ImageColor3
+		outage.Lights[siren] = color
+		siren.ImageColor3 = if math.floor(Workspace:GetServerTimeNow()) % 2 == 0 then color else color:Lerp(Color3.new(0, 0, 0), DARK)
 	end
-	for plot, current in otherLabels do
-		if not shown[plot] then
-			current:Destroy()
-			otherLabels[plot] = nil
+end
+
+local function layer(root: Instance?, name: string): LayerCollector?
+	local found = if root then root:FindFirstChild(name) else nil
+	return if found and found:IsA("LayerCollector") then found else nil
+end
+
+local function showOutage(plot: Instance, outage: Outage)
+	local button = plot:FindFirstChild(FLOOR_BUTTON_NAME, true)
+	if button and button:IsA("BasePart") then
+		local panel, timer = layer(button, FLOOR_PANEL), layer(button, TIMER_NAME)
+		if not outage.Restore then
+			local color, material = button.Color, button.Material
+			button.Color = color:Lerp(Color3.new(0, 0, 0), DARK)
+			button.Material = Enum.Material.SmoothPlastic
+			outage.Restore = function()
+				button.Color, button.Material = color, material
+				local shown, clock = layer(button, FLOOR_PANEL), layer(button, TIMER_NAME)
+				if shown then
+					shown.Enabled = false
+					if clock then
+						clock.Enabled = true
+					end
+				end
+			end
+		end
+		if panel then
+			panel.Enabled = true
+			if timer then
+				timer.Enabled = false
+			end
+			blink(outage, panel)
+		end
+	end
+	local door = outage.Door
+	if door == nil or door.Parent == nil then
+		local assets = ReplicatedStorage:FindFirstChild("Assets")
+		local source = if assets then assets:FindFirstChild(DOOR_PANEL, true) else nil
+		local anchor = anchorOf(buttonOf(plot :: Model)) or anchorOf(windowOf(plot :: Model))
+		local playerGui = player:FindFirstChildOfClass("PlayerGui")
+		if source and source:IsA("BillboardGui") and anchor and playerGui then
+			local copy = source:Clone()
+			copy.Adornee = anchor
+			copy.Enabled = true
+			copy.Parent = playerGui
+			outage.Door = copy
+			door = copy
+		end
+	end
+	if door then
+		blink(outage, door)
+	end
+end
+
+local function refreshOutages()
+	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
+		if isOutOfOrder(plot) then
+			local outage: Outage = outages[plot] or { Door = nil, Restore = nil, Lights = {} } :: Outage
+			outages[plot] = outage
+			showOutage(plot, outage)
+		end
+	end
+	for plot, outage in outages do
+		if not isOutOfOrder(plot) or not plot:IsDescendantOf(Workspace) then
+			outages[plot] = nil
+			if outage.Door then
+				outage.Door:Destroy()
+			end
+			if outage.Restore then
+				outage.Restore()
+			end
+			for siren, color in outage.Lights do
+				siren.ImageColor3 = color
+			end
 		end
 	end
 end
 
 -- Bouton au sol : texte du Timer de chaque parcelle (voir l'en-tête). `original` = texte posé par Clément.
-type Timer = { label: TextLabel?, original: string, scannedAt: number, button: BasePart?, gui: Instance? }
+type Timer = { label: TextLabel?, original: string, scannedAt: number }
 local timers: { [Model]: Timer } = setmetatable({}, { __mode = "k" }) :: any
 
-local function timerLabelOf(plot: Model): (TextLabel?, BasePart?, Instance?)
+local function timerLabelOf(plot: Model): TextLabel?
 	local button = plot:FindFirstChild(FLOOR_BUTTON_NAME, true)
 	local gui = if button and button:IsA("BasePart") then button:FindFirstChild(TIMER_NAME) else nil
 	local text = if gui and gui:IsA("LayerCollector") then gui:FindFirstChild(TIMER_LABEL_NAME, true) else nil
-	if text and text:IsA("TextLabel") then
-		return text, button :: BasePart, gui
-	end
-	return nil, nil, nil
+	return if text and text:IsA("TextLabel") then text else nil
 end
 
 -- Temps du verrou de la parcelle, ou de la recharge de son propriétaire ; nil sinon.
@@ -385,9 +374,10 @@ local function floorTimerText(plot: Model): string?
 	if type(lockedUntil) == "number" and lockedUntil > now then
 		return string.format(TEXT.Locked, math.ceil(lockedUntil - now))
 	end
-	local broken = brokenText(plot)
-	if broken then
-		return broken
+	if isOutOfOrder(plot) then -- L-1043, vu seulement sans OutOfOrder
+		local dawnAt = Workspace:GetAttribute(DAWN_ATTRIBUTE)
+		local left = if type(dawnAt) == "number" then math.max(0, math.ceil(dawnAt - now)) else 0
+		return string.format(TEXT.Broken, left // 60, left % 60)
 	end
 	local ownerId = plot:GetAttribute(OWNER_ATTRIBUTE)
 	local owner = if type(ownerId) == "number" then Players:GetPlayerByUserId(ownerId) else nil
@@ -409,7 +399,7 @@ local function refreshTimers()
 		local model = plot :: Model
 		local entry: Timer? = timers[model]
 		if entry == nil then
-			local created: Timer = { label = nil, original = "", scannedAt = -math.huge, button = nil, gui = nil }
+			local created: Timer = { label = nil, original = "", scannedAt = -math.huge }
 			timers[model] = created
 			entry = created
 		end
@@ -421,21 +411,13 @@ local function refreshTimers()
 				continue
 			end
 			current.scannedAt = clock
-			local found, foundButton, foundGui = timerLabelOf(model)
+			local found = timerLabelOf(model)
 			if found == nil then
 				continue
 			end
-			current.button, current.gui = foundButton, foundGui
 			current.label = found
 			current.original = found.Text
 			label = found
-		end
-		local broken = on and isOutOfOrder(model)
-		if current.gui then
-			setOutOfOrder(current.gui, broken) -- L-1043
-		end
-		if current.button then
-			setSlabOff(current.button, broken)
 		end
 		local text: string? = if on then floorTimerText(model) else nil
 		local wanted: string = text or current.original
@@ -450,7 +432,7 @@ function ShopLockController.Start()
 	while true do
 		local ok, err = pcall(function()
 			refresh()
-			refreshOthers()
+			refreshOutages()
 		end)
 		if not ok then
 			warn(`[ShopLockController] {err}`)

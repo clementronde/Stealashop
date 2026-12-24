@@ -1095,15 +1095,30 @@ elseif SCENARIO == "client" or SCENARIO == "autres" or SCENARIO == "panneau" the
 	check(prompt ~= nil and prompt.Enabled == false, "invite de la propriétaire coupée")
 	check(string.match(timerLabel.Text, "^Broken %d:%d%d$") ~= nil, `repli : le temps avant l'aube (trouvé « {timerLabel.Text} »)`)
 	check(FLOOR_BUTTON.Color.R < 0.5, "dalle éteinte")
-	check(gui:FindFirstChild("ShopLockLabel") == nil, "étiquette « LOCK » cachée")
-
-	section("puis avec OutOfOrder")
-	local panel = piece("Frame", "OutOfOrder", timer)
-	piece("ImageLabel", "Siren", panel, { Visible = true })
-	advance(0.5)
-	check(panel.Visible and timerLabel.Visible == false, "panneau à la place du texte")
 	local label = gui:FindFirstChild("ShopLockLabel")
-	check(label ~= nil and part(label, "OutOfOrder").Visible and part(label, "Label").Visible == false, "sur sa porte aussi, copié du bouton au sol")
+	check(label ~= nil and label.Enabled == false, "étiquette « LOCK » cachée")
+
+	section("puis avec LockButton.OutOfOrder et BB_OutOfOrder")
+	local function outOfOrder(name, parent)
+		local board = make("BillboardGui", { Name = name, Enabled = false }, parent)
+		piece("ImageLabel", "Siren", piece("Frame", "Panel", board, { Visible = true }), { Visible = true })
+		return board
+	end
+	local panel = outOfOrder("OutOfOrder", FLOOR_BUTTON)
+	outOfOrder("BB_OutOfOrder", ASSETS)
+	advance(0.5)
+	check(panel.Enabled and timer.Enabled == false, "dalle : le panneau à la place du Timer")
+	local function doors() -- boutiques dont la porte porte le panneau
+		local list = {}
+		for _, child in gui:GetChildren() do
+			if child.Name == "BB_OutOfOrder" and child.Enabled then
+				list[child.Adornee] = true
+			end
+		end
+		return list
+	end
+	local mine, theirs = plot:FindFirstChild("ShutterButton", true), plotOf(ada):FindFirstChild("ShutterButton", true)
+	check(doors()[mine] == true and #gui:GetChildren() == 2, "porte : une copie du modèle, sur son bouton")
 	local seen = {}
 	for _ = 1, 8 do
 		advance(0.5)
@@ -1112,22 +1127,19 @@ elseif SCENARIO == "client" or SCENARIO == "autres" or SCENARIO == "panneau" the
 	check(seen["1"] and next(seen, next(seen)) ~= nil, "la sirène clignote")
 	SkillTree.LockFor(cyd, 100)
 	advance(0.5)
-	check(panel.Visible == false and timerLabel.Visible and timerLabel.Text == "Locked 100s" and prompt.Enabled and FLOOR_BUTTON.Color.R == 1, `un verrou acheté passe devant (trouvé « {timerLabel.Text} »)`)
+	check(panel.Enabled == false and timer.Enabled and timerLabel.Text == "Locked 100s" and prompt.Enabled and label.Enabled and FLOOR_BUTTON.Color.R == 1 and next(doors()) == nil, `un verrou acheté passe devant (trouvé « {timerLabel.Text} »)`)
 	plot:SetAttribute("LockedUntil", nil)
-	advance(0.5)
 	plotOf(ada):SetAttribute(ALARM, true) -- une deuxième boutique en panne, vue par Max
 	advance(0.5)
-	local others = 0
-	for _, child in gui:GetChildren() do
-		others += if child.Name == "ShopLockLabel" and part(child, "OutOfOrder").Visible then 1 else 0
-	end
-	check(others == 2, `le panneau se voit aussi sur la porte d'un autre (trouvé {others})`)
+	check(doors()[mine] == true and doors()[theirs] == true, "le panneau se voit aussi sur la porte d'un autre")
 	plotOf(ada):SetAttribute(ALARM, nil)
+	advance(0.5)
+	check(doors()[theirs] == nil and doors()[mine] == true, "et s'en va avec sa panne")
 
 	section("l'aube : le verrou comme avant")
 	dawnNow()
 	advance(1)
-	check(panel.Visible == false and timerLabel.Visible and timerLabel.Text == "LOCK" and prompt.Enabled and FLOOR_BUTTON.Color.R == 1 and FLOOR_BUTTON.Material == "Néon", "verrou comme avant")
+	check(panel.Enabled == false and timer.Enabled and timerLabel.Text == "LOCK" and next(doors()) == nil and part(panel, "Siren").ImageColor3.R == 1 and label.Enabled and prompt.Enabled and FLOOR_BUTTON.Color.R == 1 and FLOOR_BUTTON.Material == "Néon", "verrou comme avant")
 	end
 end
 

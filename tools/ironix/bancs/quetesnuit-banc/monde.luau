@@ -36,7 +36,7 @@ local MUTANTS = {
 	vide = { "choix", { QUEST, "elseif next(DisplayService.GetExposed(player)) == nil then", "elseif false then" } },
 	charge = { "choix", { QUEST, " or DisplayService.IsHidden(player)", "" } },
 	hier = { "choix", { QUEST, "elseif chosenLastNight[player.UserId] then", "elseif false then" } },
-	hiernuitvide = { "choix", { QUEST, "\tchosenLastNight, chosenTonight = chosenTonight, {}\n\tlocal players = Players:GetPlayers()\n\tif #players < NightQuests.MinPlayers then\n\t\treturn\n\tend\n", "\tlocal players = Players:GetPlayers()\n\tif #players < NightQuests.MinPlayers then\n\t\treturn\n\tend\n\tchosenLastNight, chosenTonight = chosenTonight, {}\n" } },
+	hiernuitvide = { "choix", { QUEST, "\tchosenLastNight, chosenTonight = chosenTonight, {}\n", "" }, { QUEST, "\tlocal waiting: { Player } = {}\n", "\tchosenLastNight, chosenTonight = chosenTonight, {}\n\tlocal waiting: { Player } = {}\n" } },
 	attente = { "choix", { QUEST, "then sinceA < sinceB", "then sinceA > sinceB" } },
 	attenteremise = { "choix", { QUEST, "\twaitingSince[player] = os.clock()\n\tplot:", "\tplot:" } },
 	-- verrou
@@ -92,9 +92,12 @@ local MUTANTS = {
 	flechealenvers = { "autres", { MARKER, "if right >= 0 then 1 else -1", "if right >= 0 then -1 else 1" } },
 	dedans = { "autres", { MARKER, "distance > SETTINGS.HideStuds", "true" } },
 	decorgarde = { "autres", { DECOR, "\t\tif not broken[plot] then", "\t\tif false then" } },
-	invite = { "panneau", { LOCKUI, ".Enabled = not broken", ".Enabled = true" } },
+	invite = { "panneau", { LOCKUI, "(current :: ProximityPrompt).Enabled = not broken", "local _ = broken" } },
 	payedevant = { "panneau", { LOCKUI, ' and not (type(lockedUntil) == "number" and lockedUntil > Workspace:GetServerTimeNow())', "" } },
-	dalle = { "panneau", { LOCKUI, "elseif rest and not off then", "elseif false then" } },
+	dalle = { "panneau", { LOCKUI, "\t\t\t\tbutton.Color, button.Material = color, material\n", "" } },
+	timer = { "panneau", { LOCKUI, "\t\t\t\t\tif clock then\n\t\t\t\t\t\tclock.Enabled = true\n\t\t\t\t\tend\n", "" } },
+	porte = { "panneau", { LOCKUI, "\t\t\t\toutage.Door:Destroy()\n", "\t\t\t\tlocal _ = outage\n" } },
+	etiquette = { "panneau", { LOCKUI, "label.Enabled = not broken", "label.Enabled = true" } },
 }
 if MUTANT then
 	local entry = assert(MUTANTS[MUTANT], "mutant inconnu")
