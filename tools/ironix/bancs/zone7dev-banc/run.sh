@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Banc zone7dev (L-1019, 23/12) : ZoneMapService pose les rues des zones 7 à 12 allumées dans une place simulée (noms, places et
-# tailles relevés dans le DEV le 23/12, en lecture seule), NextZoneService range les fins du milieu, ContractChecker compte une
+# tailles relevés dans le DEV les 23 et 24/12, en lecture seule), NextZoneService range les fins du milieu, ContractChecker compte une
 # zone encore rangée (Edit), DecorLoopController joue le petit dragon. Vrais modules ; attendus en littéraux.
 #   bash run.sh [racine du dépôt]   VERBOSE=1 ; MUTATION=<nom> (mutants.sh ; sur la copie assemblée, jamais dans le dépôt)
 set -u
