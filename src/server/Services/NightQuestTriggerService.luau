@@ -24,7 +24,7 @@ local NightQuestService = require(script.Parent.NightQuestService)
 
 local NightQuestTriggerService = {}
 
-local COMMANDS = { ["/alarm"] = "break", ["/dawn"] = "dawn" }
+local COMMANDS: { [string]: string } = { ["/alarm"] = "break", ["/dawn"] = "dawn" }
 
 local function allowed(): boolean
 	return BaseShieldService.TestAllowed() == true and LiveFeatures.On("NightQuests") == true

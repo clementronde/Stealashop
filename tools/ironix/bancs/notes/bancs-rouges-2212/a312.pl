@@ -7,6 +7,7 @@
 #   WinGlow (L-350) 72811020 ; StolenLabel f8702641 (L-1007) ; Crate.Odd_6.Chance : seule la note change (6eed0b41, L-985) ;
 #   UI_TruckGuide 1bd0395c (L-1029, oui de Cantin 23/12) ; UI_EventTop (L-1030, Clément et Cantin 23/12, relevé dans le DEV v2916).
 #   24/12 : UI_CashOffer (CashShortOffer, L-1039, Cantin), UI_Explain (L-1040, Cantin et Clément), UI_LockDuel (L-1036, Clément et Cantin).
+#   UI_AlarmBands, UI_AlarmTop, BB_OutOfOrder (L-1043), emblème et couleur de zone, RUN! (L-1045), échelle Luck (L-1035).
 # « @ » : écran neuf, facultatif ; « + » : ajout à un écran d'avant ; « - » : note d'avant, remplacée juste après.
 my $photo = <<'PHOTO';
 @ Screens UI_TopItems ScreenGui
@@ -183,6 +184,22 @@ Stage.Bands.ThiefBand.Thief_4_Text.PlayerNameShadow|TextLabel|false|false|nil
 Stage.Bands.ThiefBand.Thief_5.Portrait|ViewportFrame|false|false|nil
 Stage.Bands.ThiefBand.Thief_5_Text.PlayerName|TextLabel|false|false|nil
 Stage.Bands.ThiefBand.Thief_5_Text.PlayerNameShadow|TextLabel|false|false|nil
+@ Screens UI_AlarmBands ScreenGui
+Broken|GuiObject|false|true|Broken ne se montre pas
+Broken.RewardText|TextLabel|false|true|Broken : RewardText pas écrit
+DawnWon|GuiObject|false|true|DawnWon ne se montre pas
+DawnWon.NightText|TextLabel|false|true|DawnWon : NightText pas écrit
+DawnLost|GuiObject|false|true|DawnLost ne se montre pas
+DawnLost.KeepText|TextLabel|false|true|DawnLost : KeepText pas écrit
+DawnLost.KeepCount|TextLabel|false|true|DawnLost : KeepCount pas écrit
+@ Screens UI_AlarmTop ScreenGui
+Reminder|GuiObject|false|true|Reminder ne se montre pas
+Reminder.DawnTimer|TextLabel|false|true|Reminder : DawnTimer pas écrit
+Announce|GuiObject|false|true|Announce ne se montre pas
+Announce.OwnerLabel|TextLabel|false|true|Announce : OwnerLabel pas écrit
+Marker|GuiObject|false|true|Marker ne se montre pas
+Marker.OwnerLabel|TextLabel|false|true|Marker : OwnerLabel pas écrit
+Marker.DistanceLabel|TextLabel|false|true|Marker : DistanceLabel pas écrit
 @ Screens UI_EventTop ScreenGui
 Row|Frame|false|false|nil
 Row.DeviceScale|UIScale|false|false|nil
@@ -328,6 +345,8 @@ ListPanel.Pop.List.Template.BoostName|TextLabel|false|false|nil
 ListPanel.Pop.List.Template.SourceText|TextLabel|false|false|nil
 ListPanel.Pop.List.Template.EventTimer|TextLabel|false|false|nil
 ListPanel.Pop.List.Template.Icon|ImageLabel|false|false|nil
+@ Billboards BB_OutOfOrder BillboardGui
+Panel.Siren|ImageLabel|false|true|la sirène ne clignote pas
 @ Billboards BB_Prompt BillboardGui
 Card.Action|TextLabel|false|false|nil
 Card.Object|TextLabel|false|true|le nom de l'objet n'est pas écrit
@@ -382,9 +401,10 @@ Root.Empty|GuiObject|false|true|« No other player on this server » écrit dans
 - Screens UI_RobuxShop_v2
 Crate.Odd_6.Chance|nil|false|true|la chance de cette case n'est pas écrite
 + Screens UI_RobuxShop_v2
-DealsSection|GuiObject|false|true|les cartes ×N Cash et ×N Speed vont dans GamepassesSection (L-1008)
-DealsSection.Grid.Template_DoubleCash|GuiObject|true|true|avec DealsSection, cette échelle va dans GamepassesSection (L-1008)
-DealsSection.Grid.Template_DoubleSpeed|GuiObject|true|true|avec DealsSection, cette échelle va dans GamepassesSection (L-1008)
+DealsSection|GuiObject|false|true|les cartes ×N Cash, ×N Speed et ×N Luck vont dans GamepassesSection (L-1008, L-1035)
+DealsSection.Grid.Template_DoubleCash|GuiObject|true|true|avec DealsSection, cette échelle va dans GamepassesSection (L-1008, L-1035)
+DealsSection.Grid.Template_DoubleSpeed|GuiObject|true|true|avec DealsSection, cette échelle va dans GamepassesSection (L-1008, L-1035)
+DealsSection.Grid.Template_DoubleLuck|GuiObject|true|true|avec DealsSection, cette échelle va dans GamepassesSection (L-1008, L-1035)
 ShieldSection.Grid.Template_BaseShield24h.BuyButton|GuiButton|false|true|avec sa carte, cette durée ne s'achète pas (L-981)
 ShieldSection.Grid.Template_BaseShield72h.BuyButton|GuiButton|false|true|avec sa carte, cette durée ne s'achète pas (L-981)
 ShieldSection.Grid.Template_BaseShield72h|GuiObject|true|true|avec ShieldSection, cette durée n'est pas montrée (L-981)
@@ -402,6 +422,11 @@ Card.SpeedOffer|Frame|false|true|l'offre s'écrit dans Message
 Card.SpeedOffer.OfferIcon|ImageLabel|false|true|pas d'icône du palier
 Card.SpeedOffer.OfferTitle|TextLabel|false|true|texte de Clément, le code ne l'écrit pas
 Card.SpeedOffer.OfferLine|TextLabel|false|true|le palier de l'offre n'est pas écrit
++ Screens UI_Chase
+RunBanner|GuiObject|false|true|RUN! ne compte pas dans l'ordre des bandeaux (L-1045)
++ Screens UI_ZoneBanner
+Banner.ZoneIcon|ImageLabel|false|true|pas d'emblème de zone (L-1045)
+Banner.Band.Body.UIGradient|UIGradient|false|true|pas de couleur de zone (L-1045)
 PHOTO
 my $lua = "PHOTO_2312 = [==========[\n$photo]==========]\n" . <<'LUA';
 do
