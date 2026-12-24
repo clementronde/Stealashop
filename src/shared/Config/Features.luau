@@ -5619,6 +5619,12 @@ local Features = {
 	ZoneCalmMomentsDev = true,
 	ZoneAmbience = false,
 	ZoneAmbienceDev = true,
+	-- L-1040 (Cantin et Clément, 24/12) : l'attente de l'antivol se voit dans le tuto v7 (barre qui se remplit, cadenas, « UNLOCKED! »,
+	-- sans coche), un mot en couleur dans la petite ligne, et les explications de la batte en grand (UI_Explain) à la place du petit
+	-- message du bas. TutorialV4Controller et Controllers/UI/Explain, relu à chaque passe et à chaque message. Première minute du
+	-- joueur : PROD après l'essai de Cantin (C2). Écrans d'avant : textes nus, message du bas. false = comme avant.
+	TutoWaitBar = false,
+	TutoWaitBarDev = true,
 }
 
 export type Features = typeof(Features)

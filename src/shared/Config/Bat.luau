@@ -103,6 +103,8 @@ local Bat = {
 		TargetShieldedFree = "Beginner shield: you can't hit them yet.", -- a503, V0 : au frappeur, cible qui ne porte rien
 		UseTool = "Use your tool to break windows!", -- L-824 (Features.BatGlassHint), texte de Clément : batte sur une vitrine PNJ
 	},
+	-- L-1040 (texte de Clément, 24/12 ; Features.TutoWaitBar) : Messages.UseTool en grand dans UI_Explain (NotifyController).
+	UseToolExplain = 'BREAK <font color="#FFB82E">WINDOWS</font> WITH YOUR TOOL!',
 	-- L-824 (Features.BatGlassHint) : au plus un message UseTool toutes les GlassHintInterval s par joueur. V0 :
 	GlassHintInterval = 5,
 }

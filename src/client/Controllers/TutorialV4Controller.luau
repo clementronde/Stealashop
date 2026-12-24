@@ -101,6 +101,10 @@
 --     rendu (argent, Speed), sans ADMIN ni colonnes (V5.Mask.Hide).
 --   AfterState() -> "Shown" | "Wait" | nil : consigne d'après le tuto à l'écran, retenue, ou aucune (TreadmillGoalController lui
 --     laisse la place).
+-- L-1040 (Features.TutoWaitBar, avec le v7 ; Config/Tutorial.WaitBar) : l'antivol se voit : ProgressBar se remplit à chaque image
+-- d'après UnlockAt de l'objet au sol (V7S.Wait, FillWait), LockIcon au bout ; fini : barre pleine, LockOpenIcon et « UNLOCKED! » au
+-- moins DoneTime s et jusqu'à l'indice suivant du serveur, sans coche. Tapis et GET $110 : cadenas cachés. Un mot en couleur dans
+-- SubLabel s'il est en RichText. Batte prise en main après le tuto : sa phrase dans UI_Explain (NotifyController.Explain).
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -583,6 +587,8 @@ type Objective = {
 	edge: GuiObject?,
 	progress: GuiObject?,
 	fill: GuiObject?,
+	lock: GuiObject?, -- L-1040 : LockIcon et LockOpenIcon de ProgressBar
+	lockOpen: GuiObject?,
 	goal: GuiObject?,
 	amount: TextLabel?,
 	goalFill: GuiObject?,
@@ -753,6 +759,8 @@ local function resolveObjective(needed: boolean): Objective?
 				edge = asGui(Find.path(screen, "EdgeArrow")),
 				progress = asGui(Find.path(screen, "ProgressBar")),
 				fill = asGui(Find.path(screen, "ProgressBar.Fill")),
+				lock = asGui(Find.path(screen, "ProgressBar.LockIcon")),
+				lockOpen = asGui(Find.path(screen, "ProgressBar.LockOpenIcon")),
 				goal = asGui(Find.path(screen, "Goal")),
 				amount = asLabel(Find.path(screen, "Goal.AmountLabel")),
 				goalFill = asGui(Find.path(screen, "Goal.GoalBar.Fill")),
@@ -2117,6 +2125,16 @@ local V7S = {
 	MatAt = nil :: number?,
 	MatStill = false,
 	Net = nil :: any,
+	-- L-1040 (Features.TutoWaitBar, V7S.Wait) : interrupteur de la passe ; UnlockAt lu sur l'objet au sol ; durée (la plus longue vue) ;
+	-- « UNLOCKED! » depuis quand ; il était à l'écran à la passe d'avant ; barre déjà apparue ; phrase de la batte dans UI_Explain
+	-- (nil : pas encore demandé).
+	WaitOn = false,
+	WaitAt = nil :: number?,
+	WaitTotal = 0,
+	WaitDoneAt = nil :: number?,
+	WaitOpen = false,
+	WaitPopped = false,
+	BatCard = nil :: boolean?,
 }
 
 -- L-905 correctif (4) : pendant le tuto, ADMIN et les colonnes du HUD masqués (Controllers/UI/HudMask, Tutorial.V5.Mask).
@@ -2418,6 +2436,106 @@ local function playSound(name: string): boolean
 	end
 	return false
 end
+V7S.Tick = function()
+	for _, name in Tutorial.V7.CheckSounds do
+		if playSound(name) then
+			break
+		end
+	end
+end
+
+-- L-1040 : UnlockAt (heure du serveur) de l'objet à soi posé au sol, le plus près de la cible ; nil : pas (encore) là.
+V7S.FloorUnlockAt = function(target: Vector3?): number?
+	local best: number, found: number? = math.huge, nil
+	for _, item in CollectionService:GetTagged("FloorItem") do
+		local at = item:GetAttribute("UnlockAt")
+		if type(at) == "number" and item:GetAttribute("OwnerUserId") == localPlayer.UserId then
+			local center = centerOf(item)
+			local distance = if target and center then (center - target).Magnitude else 0
+			if distance < best then
+				best, found = distance, at
+			end
+		end
+	end
+	return found
+end
+
+-- L-1040 (Features.TutoWaitBar) : l'attente de l'antivol, à chaque passe : ce qui reste, sa durée (Need du serveur, ou le plus long
+-- reste vu), puis « UNLOCKED! ». Affichage seulement : l'étape suivante vient toujours du serveur (indice TakeUnlocked).
+V7S.Wait = function(ctx: TutorialV4.Context, target: Vector3?, clock: number)
+	V7S.WaitOn = ctx.v7 == true and TutorialV4.On(Features, isDev, "TutoWaitBar")
+	if V7S.WaitOn then
+		local objective = resolveObjective(false)
+		local sub = if objective then objective.sub else nil
+		ctx.rich = sub ~= nil and sub.RichText and V7S.SubRich == nil -- SubRich : RichText posé le temps du message du cadeau
+	end
+	local waiting = ctx.hint == "WaitUnlock"
+	if not V7S.WaitOn or not (waiting or (ctx.hint == "TakeUnlocked" and V7S.WaitAt ~= nil)) then
+		V7S.WaitAt, V7S.WaitTotal, V7S.WaitDoneAt, V7S.WaitPopped = nil, 0, nil, false
+		return
+	end
+	if waiting then
+		local at: number? = V7S.FloorUnlockAt(target) or V7S.WaitAt
+		V7S.WaitAt = at
+		if at == nil then
+			return -- objet pas encore là : le décompte du serveur seul, comme avant
+		end
+		local left = at - now()
+		V7S.WaitTotal = math.max(V7S.WaitTotal, left, ctx.need or 0)
+		if left > 0 then
+			V7S.WaitDoneAt = nil
+			ctx.waitLeft, ctx.waitTotal = left, V7S.WaitTotal
+			return
+		end
+	end
+	local since: number = V7S.WaitDoneAt or clock
+	if V7S.WaitDoneAt == nil then
+		V7S.WaitDoneAt = clock
+		V7S.HoldUntil, checkUntil = 0, 0 -- pas de coche à ce passage, le cadenas ouvert dit déjà que c'est réussi
+		if not playSound("UI_Tuto_Unlock") then
+			V7S.Tick()
+		end
+	end
+	ctx.waitDone = waiting or clock - since < Tutorial.WaitBar.DoneTime
+end
+
+-- L-1040, à chaque image : la barre avance sans à-coups entre deux passes.
+V7S.FillWait = function()
+	local at, guide, objective = V7S.WaitAt, lastGuide, clementObjective or fallbackObjective
+	if at and guide and guide.Padlock == "Closed" and objective then
+		setFill(objective.fill, TutorialV4.WaitShare(at - now(), V7S.WaitTotal))
+	end
+end
+
+-- L-1040 : cadenas de l'antivol au bout de la barre (jamais pour le tapis ni l'argent) ; la barre apparaît une fois par attente.
+V7S.DrawWait = function(objective: Objective, padlock: string?, hidden: boolean)
+	setVisible(objective.lock, padlock == "Closed")
+	setVisible(objective.lockOpen, padlock == "Open")
+	if padlock == nil or hidden or objective.progress == nil or V7S.WaitPopped then
+		return
+	end
+	V7S.WaitPopped = true
+	local api = V7S.Motion()
+	if not reducedMotion() and api and type(api.Pop) == "function" then
+		local pop = Tutorial.WaitBar.Pop
+		pcall(api.Pop, objective.progress, pop.From, TweenInfo.new(pop.Time, Enum.EasingStyle.Back, Enum.EasingDirection.Out))
+	end
+end
+
+-- L-1040 : la phrase de la batte en grand (UI_Explain), une fois. Vrai : la consigne ne garde que sa sous-ligne (la règle de la zone
+-- safe), jamais la même phrase deux fois. Interrupteur coupé, écran absent ou masqué : faux, la consigne d'avant.
+V7S.BatExplained = function(): boolean
+	if V7S.BatCard == nil then
+		local api = sibling("NotifyController")
+		local objective = resolveObjective(false)
+		local ok, shown = false, nil
+		if api and type(api.Explain) == "function" and objective and objective.sub then
+			ok, shown = pcall(api.Explain, Tutorial.Explain.Bat)
+		end
+		V7S.BatCard = ok and shown == true
+	end
+	return V7S.BatCard == true
+end
 
 local function hideAll()
 	local objective = clementObjective or fallbackObjective
@@ -2436,6 +2554,7 @@ local function hideAll()
 	setTutorialMask(false) -- L-905 correctif (4) : le HUD rendu
 	V7S.Rank, V7S.HoldUntil, V7S.BonusUntil = nil, 0, 0 -- L-934
 	V7S.TrainDoneAt = nil -- L-995 point 5
+	V7S.WaitAt, V7S.WaitTotal, V7S.WaitDoneAt, V7S.WaitOpen, V7S.WaitPopped = nil, 0, nil, false, false -- L-1040
 	Demo.Name = nil
 	wantedText, wantedSub, textChangedAt = "", nil, nil
 	updateShopSign(false)
@@ -2693,7 +2812,9 @@ local function refresh()
 		flyPending = not reducedMotion() -- décision 5 : la vignette vole vers sa case (pas de vol si mouvements réduits)
 	end
 	if lastHint == "WaitUnlock" and hint == "TakeUnlocked" then
-		playSound("UI_Tuto_Unlock")
+		if V7S.WaitAt == nil then -- L-1040 : sinon joué avec « UNLOCKED! » (V7S.Wait)
+			playSound("UI_Tuto_Unlock")
+		end
 		if lockFull then
 			lockOpenAt = clock -- L-883 (2) : le cadenas complet s'ouvre (animateLock) ; secondes seules : elles partent
 		end
@@ -2804,6 +2925,7 @@ local function refresh()
 	local v5 = TutorialV4.On(Features, isDev, "TutorialV5")
 	ctx.v5 = v5
 	ctx.v7 = v7
+	V7S.Wait(ctx, target, clock) -- L-1040
 	-- L-934 (8) : un test de crochetage de l'ouverture à l'écran (LockpickController) : sa consigne ; la touche de la manette.
 	if v7 and hint == "WaitReveal" then
 		local pick = stateOf("LockpickController")
@@ -2973,7 +3095,7 @@ local function refresh()
 	if step <= 0 and clock < batTipUntil then
 		result = TutorialV4.Resolve(({ step = 0, input = input } :: any) :: TutorialV4.Context)
 		result.Key = "BatTip"
-		result.Text = V4.Texts.BatTip
+		result.Text = if V7S.BatExplained() then "" else V4.Texts.BatTip
 		result.Sub = V4.Subs.BatTip
 	elseif afterKey then
 		result = TutorialV4.Resolve(({ step = 0, input = input } :: any) :: TutorialV4.Context)
@@ -3002,20 +3124,17 @@ local function refresh()
 				checkUntil = clock + V4.CheckTime
 			end
 		end
-		if result.Text ~= wantedText and wantedText ~= "" and rank ~= nil and V7S.Rank ~= nil and rank > (V7S.Rank :: number) and clock >= V7S.HoldUntil then
+		if result.Text ~= wantedText and wantedText ~= "" and rank ~= nil and V7S.Rank ~= nil and rank > (V7S.Rank :: number) and clock >= V7S.HoldUntil and not V7S.WaitOpen then
 			V7S.HoldUntil = clock + V4.CheckTime
 			V7S.HoldText, V7S.HoldSub = wantedText, wantedSub
 			checkUntil = math.max(checkUntil, V7S.HoldUntil)
 			if step == V7S.Step then
-				for _, name in Tutorial.V7.CheckSounds do
-					if playSound(name) then
-						break
-					end
-				end
+				V7S.Tick()
 			end
 		end
 		instant = result.Key == "Unlocking" and V7S.Key == "Unlocking"
 		V7S.Rank, V7S.Step, V7S.Key = rank, step, result.Key
+		V7S.WaitOpen = result.Padlock == "Open" -- L-1040 : pas de coche en sortant de « UNLOCKED! »
 		if clock < V7S.HoldUntil then
 			shownText, shownSub, instant = V7S.HoldText, V7S.HoldSub, false
 		end
@@ -3030,7 +3149,7 @@ local function refresh()
 
 	-- Ligne d'objectif.
 	Arrow3d.GroundWanted, Arrow3d.Wanted = nil, nil -- L-905 correctif (1) : reposés plus bas s'il le faut
-	local hidden = covered() or (shownText == "" and not (rewarded and clock < V7S.BonusUntil))
+	local hidden = covered() or (shownText == "" and shownSub == nil and not (rewarded and clock < V7S.BonusUntil))
 	local objective = resolveObjective(not hidden)
 	if objective then
 		if objective.gui.Enabled ~= not hidden then
@@ -3047,6 +3166,8 @@ local function refresh()
 				shownSub = string.gsub(shownSub :: string, "\n", " · ")
 			end
 			shownText = shownText .. "\n" .. (string.match(shownSub :: string, "^[^\n]+") or (shownSub :: string))
+		elseif giftKeyShown and V7S.WaitOn and type(shownSub) == "string" then
+			shownSub = (string.gsub(shownSub, "\n", " · ")) -- L-1040 : SubLabel, plus grand, tient sur une ligne
 		end
 		if objective.label then
 			if giftInLabel then
@@ -3113,6 +3234,7 @@ local function refresh()
 		end
 		setVisible(objective.progress, result.Progress ~= nil)
 		setFill(objective.fill, result.Progress)
+		V7S.DrawWait(objective, result.Padlock, hidden)
 		-- Jauge vers l'arme : BB_TutorialGoal de Clément au-dessus de la cible (sinon du joueur), sinon celle du repli. L-883 (3),
 		-- D2 : sur la plaque, posée sur son dessus (l'écart est celui du billboard de Clément, 24 à 28 px).
 		local goalAt = if result.Perimeter and worldObject then topOf(worldObject, target)
@@ -3280,6 +3402,7 @@ local function animate()
 	local clock = os.clock()
 	local still = reducedMotion()
 	animateText(clock, still)
+	V7S.FillWait()
 	animateDemo(clock, still)
 	animateLock(clock, still)
 	placeGround(clock, still) -- L-905 correctif (1) : à chaque image (rien sans consigne de déplacement)

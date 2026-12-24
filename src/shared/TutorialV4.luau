@@ -127,6 +127,12 @@ export type Context = {
 	short: boolean?,
 	why: boolean?, -- L-1032 (Features.TutoWhy)
 	jumpLate: boolean?,
+	-- L-1040 (Features.TutoWaitBar, tuto v7) : antivol lu sur l'objet au sol (UnlockAt) : s restantes, sans arrondi, et durée de
+	-- l'attente ; done : fini, « UNLOCKED! ». rich : SubLabel lit le RichText. Absents (coupé, objet pas trouvé) : comme avant.
+	waitLeft: number?,
+	waitTotal: number?,
+	waitDone: boolean?,
+	rich: boolean?,
 }
 
 export type Guide = {
@@ -138,6 +144,7 @@ export type Guide = {
 	Gui: ("Tool" | "Item" | "Bag" | "Buy")?, -- élément d'écran à encadrer (UI_TutorialFocus)
 	Corners: boolean, -- coins dorés sur la cible du monde (BB_TutorialTarget)
 	Progress: number?, -- 0 à 1 (tapis, antivol, argent)
+	Padlock: ("Closed" | "Open")?, -- L-1040 : cadenas au bout de la barre (antivol seulement)
 	Lock: number?, -- secondes d'antivol restantes (BB_TutorialLock sur l'objet au sol)
 	Goal: boolean, -- jauge « $X / $prix » et « NEXT • outil »
 	GoalProgress: number?, -- 0 à 1 : argent en poche / prix de l'arme
@@ -751,14 +758,30 @@ local function v7Bring(ctx: Context): Guide
 	return g
 end
 
+-- L-1040 : part de l'attente passée (0 à 1), barre de l'antivol ; left : s restantes, total : durée.
+function TutorialV4.WaitShare(left: number, total: number): number
+	return if total > 0 then math.clamp(1 - left / total, 0, 1) else 0
+end
+
+-- L-1032, L-1040 : à quoi ça sert, sous la consigne ; un mot en couleur si l'écran sait le lire.
+local function whySub(ctx: Context, key: string): string?
+	return if not ctx.why then nil elseif ctx.rich then V4.RichSubs[key] else SUBS[key]
+end
+
 -- Étape 5 : l'antivol (WAIT {n} SECONDS), TAKE YOUR ITEM, DISPLAY YOUR ITEM ; nil : pas un indice de cette famille.
 local function v7Display(ctx: Context): Guide?
 	local hint = ctx.hint
 	if hint == "PlaceFloorItem" then
 		return v7Bring(ctx)
+	elseif ctx.waitDone and (hint == "WaitUnlock" or hint == "TakeUnlocked") then
+		local g = v7Guide("Unlocking", Tutorial.WaitBar.Unlocked) -- L-1040
+		g.Gestures = false
+		g.Progress = 1
+		g.Padlock = "Open"
+		return g
 	elseif hint == "WaitUnlock" then
-		-- L-934 (4) : le décompte dans la consigne, plus de barre, de « 3s » ni de cadenas.
-		local left = ctx.have
+		-- L-934 (4) : le décompte dans la consigne, plus de « 3s » ; L-1040 : la barre et son cadenas dessous.
+		local left = ctx.waitLeft or ctx.have
 		local text = V4.Texts.Unlocking
 		if left ~= nil then
 			local n = math.max(1, math.ceil(left))
@@ -766,6 +789,10 @@ local function v7Display(ctx: Context): Guide?
 		end
 		local g = v7Guide("Unlocking", text)
 		g.Gestures = false
+		if ctx.waitLeft and ctx.waitTotal then
+			g.Progress = TutorialV4.WaitShare(ctx.waitLeft, ctx.waitTotal)
+			g.Padlock = "Closed"
+		end
 		return g
 	elseif hint == "TakeUnlocked" then
 		local g = v7Guide("TakeUnlocked", V4.Texts.TakeItem)
@@ -798,15 +825,15 @@ local function v7Train(ctx: Context, bar: boolean): Guide
 		g.Gestures = false
 		if ctx.jumpHint then
 			g.Sub = V7.JumpSub
-		elseif bar and ctx.why then
-			g.Sub = SUBS.SpeedHelps
+		elseif bar then
+			g.Sub = whySub(ctx, "SpeedHelps")
 		end
 	else
 		g = v7Guide("StepOnTreadmill", T7.Treadmill)
 		g.Corners = true
 		g.Demo = "Steps"
-		if bar and ctx.why then
-			g.Sub = SUBS.SpeedHelps
+		if bar then
+			g.Sub = whySub(ctx, "SpeedHelps")
 		end
 	end
 	local have, need = ctx.have or 0, ctx.need or 0
@@ -848,12 +875,12 @@ local function v7Buy(ctx: Context): Guide
 	if ctx.promptShown == "Shop" then
 		local g = v7Guide("OpenShop", text)
 		g.Demo = demoFor(ctx.input, false)
-		g.Sub = if ctx.why then SUBS.ToolHelps else nil
+		g.Sub = whySub(ctx, "ToolHelps")
 		return g
 	end
 	local g = v7Guide("GoToToolShop", text)
 	g.Demo = "Steps"
-	g.Sub = if ctx.why then SUBS.ToolHelps else nil
+	g.Sub = whySub(ctx, "ToolHelps")
 	return g
 end
 
@@ -946,8 +973,11 @@ local function shorten(g: Guide, ctx: Context): Guide
 			return g -- « PRESS R1 FOR YOUR ITEM » : le nom du bouton ne se devine pas
 		end
 	elseif key == "Unlocking" then
-		if ctx.have ~= nil then
-			g.Sub = TutorialV4.Fill(SHORT.UnlockSub, { n = math.max(1, math.ceil(ctx.have)) })
+		local left = ctx.waitLeft or ctx.have
+		if g.Padlock == "Open" then
+			g.Sub = g.Text -- L-1040 : « UNLOCKED! » à la place du décompte, la consigne reste DISPLAY YOUR ITEM
+		elseif left ~= nil then
+			g.Sub = TutorialV4.Fill(SHORT.UnlockSub, { n = math.max(1, math.ceil(left)) })
 		end
 	elseif key == "JumpOff" and ctx.jumpLate then
 		name = "JumpOff"
