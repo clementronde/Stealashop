@@ -11,16 +11,16 @@ files=("$D" "$D" "$D" "$D" "$D" "$D" "$D" "$D" "$D" "$D" "$D")
 froms=(
 	'luck = ChanceDetails.PickDrawLuck(luck, parts.Picks)'
 	'local okDraw, drawn = pcall(recal.DrawLuck, base, luck)'
-	'after.Personal = personal / passNow * math.max(passNow, passBuy)'
+	'after.Personal = personal / passNow * math.max(passNow, passWith)'
 	'then math.floor(picks) else 0'
 	'if type(level) ~= "number" or level ~= level then
 			return false'
-	'if key == "Luck3" or (key == "DoubleLuck" and ChanceDetails.ConformOn()) then'
+	'if key == "Luck3" or (Monetization.IsLuckPass(key) and ChanceDetails.ConformOn()) then'
 	'local value = OpenLuck.Bought({ Server = p.Server })'
 	'local total = math.max(boosted, 100)'
 	'base, after = without, with'
 	'without.Dose = nil'
-	'without.Pass = nil'
+	'without.Pass = passWithout'
 )
 tos=(
 	'luck = luck'
