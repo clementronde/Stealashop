@@ -1024,6 +1024,9 @@ local Tutorial = {
 		GiveUp = 600, -- s de consigne en tout : il a choisi autre chose, plus rien
 	},
 
+	-- L-1037 (Clément 24/12) : coche d'une consigne réussie (CheckIcon), à droite du texte, sur la même ligne. En px.
+	Check = { Size = 24, Gap = 19 },
+
 	-- L-1037 (Clément 24/12 ; Features.TutoNoJump) : plus aucune consigne « JUMP » ; sur le tapis, dès que la consigne envoie
 	-- ailleurs, avancer suffit pour en descendre (TutorialV4Controller). Un déplacement tenu depuis la montée (il passait en
 	-- marchant) compte seulement après HeldTime s. V0.

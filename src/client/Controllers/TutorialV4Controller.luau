@@ -2588,6 +2588,20 @@ V7S.AfterHold = function(key: string, target: Vector3?)
 	end
 end
 
+-- L-1037 (Clément 24/12) : la coche à droite de la consigne, sur la même ligne (Tutorial.Check), quelle que soit la longueur du
+-- texte ; refait à chaque passe tant qu'elle est montrée. Le repli gris garde sa place.
+V7S.PlaceCheck = function(objective: Objective)
+	local check, label = objective.check, objective.label
+	local bounds: Vector2? = if label then label.TextBounds else nil
+	if check == nil or label == nil or bounds == nil or objective.fallback then
+		return
+	end
+	local size, at = Tutorial.Check.Size, label.Position
+	check.AnchorPoint = Vector2.new(0.5, 0.5)
+	check.Size = UDim2.fromOffset(size, size)
+	check.Position = UDim2.new(at.X.Scale, at.X.Offset + bounds.X / 2 + Tutorial.Check.Gap + size / 2, at.Y.Scale, at.Y.Offset)
+end
+
 -- L-1037 (Clément 24/12, Features.TutoNoJump) : sur le tapis, bouger ne fait rien et seul un saut en fait descendre (L-608). Plus
 -- aucune consigne ne le dit : dès que celle à l'écran envoie ailleurs (étape finie au serveur, retour sur le tapis plus tard dans
 -- le tuto, consigne d'après), avancer suffit, au clavier, au doigt ou à la manette. Même demande que le saut (TrainLeave) : le
@@ -3075,7 +3089,11 @@ local function refresh()
 		end
 		V7S.GiftShown = giftShown
 		-- L-883 (6) : CheckIcon facultatif ; sans image (coche retirée de la maquette), jamais montré.
-		setVisible(objective.check, clock < checkUntil and checkShowable(objective))
+		local checkShown = clock < checkUntil and checkShowable(objective)
+		if checkShown then
+			V7S.PlaceCheck(objective)
+		end
+		setVisible(objective.check, checkShown)
 		-- L-934 (6, tuto v7) : « +$X » (ObjectiveBonus de Clément, facultatif) posé sur la plaque du premier encaissement, en
 		-- Scale de son parent, V7.BonusTime s ; jamais de trajet vers le compteur.
 		if v7 then

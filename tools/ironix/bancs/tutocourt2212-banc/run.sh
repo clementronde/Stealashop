@@ -71,6 +71,8 @@ if [ "${MUTANTS:-}" = 1 ]; then
 	mutant ancien-texte $R 's/OpenBox = "StealItem", //'
 	mutant coche-au-premier-coup $C 's/if V7S\.Passed and result\.Text ~= wantedText then/if V7S.Passed then/'
 	mutant coches-v7 $C 's/V7Rank\(step, hint, result\.Key, true\)/V7Rank(step, hint, result.Key)/'
+	mutant coche-au-milieu $C 's/V7S\.PlaceCheck\(objective\)/local _ = nil/'
+	mutant coche-collee $K 's/Gap = 19 \}/Gap = 0 }/'
 	mutant son-premier-coup $T 's/passedStep == 1 or/false or/'
 	mutant etiquette $S 's/return "V4Short"/return "V4"/'
 	mutant toujours-court $C 's/ctx\.short = V7S\.Short/ctx.short = true/' off

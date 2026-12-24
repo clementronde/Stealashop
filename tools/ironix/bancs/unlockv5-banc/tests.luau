@@ -120,6 +120,11 @@ local function player(over)
 	return a
 end
 local function shown(value) return if ON then value else "-" end
+-- L-1042 (Clément 24/12) : titre et nom des cartes validées, dans toutes les passes.
+local function texts(a, title, name, what)
+	local t, n = a.find("Title").Text, a.find("ItemName").Text
+	check(t == title and n == name, `{what} : « {title} » et « {name} » (reçu « {t} », « {n} »)`)
+end
 
 -- 1. Arme : 1 000 $ et les poings, la Wrench. Puissance des cartes de la boutique d'armes (AuraMerge.ToolPower) :
 -- poings 1, Plunger 2 (zone 1, sans aura), Wrench 5 × 2 (aura Shine de la zone 2) = 10.
@@ -127,6 +132,7 @@ do
 	local a = cardWorld({ attributes = player() })
 	tick()
 	check(a.id() == "Wrench", `arme : Wrench proposée (reçu {tostring(a.id())})`)
+	texts(a, "NEW WEAPON!", "WRENCH", "textes de l'arme")
 	check(a.values() == shown("1 > 10"), `arme : « 1 > 10 » (reçu « {a.values()} »)`)
 	check(a.find("ValueIcon").Image == (if ON then "force" else "posée"), "arme : icône de la force")
 	check(a.color("ItemName") == "blanc" and a.color("ValueAfter") == "doré" and a.color("StyleTrail") == "bleu", "arme : dégradés posés")
@@ -159,6 +165,7 @@ do
 	-- La carte suivante (150 $ : Dust ; Foam n'est plus payable), puis un trail sans couleur, puis une arme.
 	a.player:SetAttribute("Cash", 150)
 	advance(8) advance(31) tick()
+	texts(a, "NEW TRAIL!", "DUST", "textes du trail")
 	check(a.id() == "Dust" and a.color("StyleTrail") == (if ON then "fond Dust" else "bleu"), `trail suivant : Dust à sa couleur (reçu {tostring(a.id())})`)
 	a.player:SetAttribute("Cash", 50)
 	advance(8) advance(31) tick()
@@ -193,6 +200,7 @@ do
 	end
 	local a = treadmill({ TreadmillLevel = 0 })
 	check(a.id() == "Treadmill", `tapis proposé (reçu {tostring(a.id())})`)
+	texts(a, "NEW TREADMILL!", "LEVEL 2", "textes du tapis")
 	check(a.values() == shown("+6/s > +12/s"), `tapis niveau 1 : « +6/s > +12/s » (reçu « {a.values()} »)`)
 	check(a.find("ValueIcon").Image == (if ON then "vitesse" else "posée") and a.color("ItemName") == "blanc", "tapis : icône de la vitesse, texte posé")
 	a = treadmill({ TreadmillLevel = 3 })

@@ -19,7 +19,7 @@
 --
 -- BUY (Rules.BuyAction) :
 --   - tapis : achat tout de suite, BuyItem("Treadmill") ; le serveur (ShopService) vérifie argent, niveau, prix et place.
---     Achat confirmé (TreadmillLevel monte en BUY_WAIT s au plus) : ItemName écrit le niveau obtenu (« Treadmill Lv 6 »),
+--     Achat confirmé (TreadmillLevel monte en BUY_WAIT s au plus) : ItemName écrit le niveau obtenu (« LEVEL 6 »),
 --     Icon fait un saut (Motion.Pop), Motion.Success sur BUY, puis le bandeau remonte après RESULT_HOLD s. Refusé : le
 --     serveur prévient (Notify), le bandeau remonte ;
 --   - arme ou trail : la boutique s'ouvre sur la carte de l'objet (WeaponShopController.OpenOn, AuraShopController.OpenOn),
@@ -130,13 +130,14 @@ local CARDS_V5 = "UnlockCardsV5" -- L-1014 : valeurs, couleurs du trail et Owned
 local SCREEN = "UI_NextPurchase"
 local UPGRADE_ID = "Treadmill"
 local KINDS = { "Trail", "Weapon", "Upgrade", "Zone" }
+-- L-1042 (Clément 24/12) : textes des cartes validées ; le nom s'écrit en capitales, le tapis « LEVEL 2 ».
 local TITLES: { [string]: string } = {
-	Trail = "NEW TRAIL UNLOCKED!",
-	Weapon = "NEW WEAPON UNLOCKED!",
-	Upgrade = "NEW UPGRADE UNLOCKED!",
+	Trail = "NEW TRAIL!",
+	Weapon = "NEW WEAPON!",
+	Upgrade = "NEW TREADMILL!", -- la seule amélioration proposée
 }
 local TEXT = {
-	Level = "%s Lv %d",
+	Level = "LEVEL %d",
 	GoWeapon = "Go to the Weapon Shop: it will open on %s.",
 	GoTrail = "Go to the Trail Shop: it will open on %s.",
 }
@@ -498,8 +499,7 @@ local function itemName(c: Candidate): string
 		local def = Cosmetics.ById[c.id]
 		return if def then def.DisplayName else c.id
 	end
-	local upgrade = Upgrades.ById[c.id]
-	return string.format(TEXT.Level, if upgrade then upgrade.DisplayName else c.id, Formulas.TreadmillShownLevel(number(LEVEL) + 1))
+	return string.format(TEXT.Level, Formulas.TreadmillShownLevel(number(LEVEL) + 1))
 end
 
 -- L-1014, cartes v5 ------------------------------------------------------------------------------------------------
@@ -633,7 +633,7 @@ local function show(c: Candidate)
 		setVisible("Style" .. kind, kind == c.kind)
 	end
 	setText("Title", TITLES[c.kind] or "")
-	setText("ItemName", itemName(c))
+	setText("ItemName", string.upper(itemName(c)))
 	setText("Price", Format.money(c.price))
 	setVisible("PriceIcon", true)
 	setVisible("Price", true)
@@ -682,8 +682,7 @@ local function bought(newLevel: number?)
 		return
 	end
 	if newLevel ~= nil then
-		local upgrade = Upgrades.ById[c.id]
-		setText("ItemName", string.format(TEXT.Level, if upgrade then upgrade.DisplayName else c.id, Formulas.TreadmillShownLevel(newLevel)))
+		setText("ItemName", string.format(TEXT.Level, Formulas.TreadmillShownLevel(newLevel)))
 	end
 	setVisible("PriceIcon", false)
 	setVisible("Price", false)

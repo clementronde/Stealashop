@@ -24,6 +24,9 @@ MUTANTS() {
 	mutant "couleurs pas rendues" 's/^\t\tgradient\.Color = color/\t\tlocal _ = color/'
 	mutant "icône des valeurs oubliée" 's/values\.icon\.Image = icon/local _ = icon/'
 	mutant "image du tapis porté, pas du proposé" 's/TreadmillShownLevel\(number\(LEVEL\) \+ 1\)$/TreadmillShownLevel(number(LEVEL))/'
+	mutant "ancien titre du tapis" 's/"NEW TREADMILL!"/"NEW UPGRADE UNLOCKED!"/'
+	mutant "nom sans capitales" 's/string\.upper\(itemName\(c\)\)/itemName(c)/'
+	mutant "niveau écrit Lv" 's/"LEVEL %d"/"Lv %d"/'
 	mutant "OWNED jamais montré" 's/owned\.Visible = true;/local _ = nil;/'
 	mutant "OWNED jamais rangé" 's/card\.owned\.Visible = false/local _ = nil/'
 }

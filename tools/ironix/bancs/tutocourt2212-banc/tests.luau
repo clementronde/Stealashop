@@ -186,7 +186,7 @@ local function game1(opts)
 	-- UI_TutorialObjective du DEV (relevé dans la note du 22/12) : ObjectiveLabel, CheckIcon, barre ; pas de SubLabel aujourd'hui.
 	local screen = gui:Add(el("ScreenGui", "UI_TutorialObjective", { Enabled = false }))
 	local base = screen:Add(el("Frame", "Root"))
-	local label = base:Add(el("TextLabel", "ObjectiveLabel", { Text = "", TextTransparency = 0, RichText = false }))
+	local label = base:Add(el("TextLabel", "ObjectiveLabel", { Text = "", TextTransparency = 0, RichText = false, Position = dim(0.5, 0, 0.13, 0) }))
 	local sub = if opts.sub then base:Add(el("TextLabel", "SubLabel", { Text = "", TextTransparency = 0, RichText = false })) else nil
 	local icon = base:Add(el("ImageLabel", "CheckIcon", { Image = "rbxassetid://1", Visible = false }))
 	local progress = base:Add(el("Frame", "ProgressBar"))
@@ -231,13 +231,23 @@ local function game1(opts)
 	})
 	local controller = w.req("client/Controllers/TutorialV4Controller")
 	controller.Start()
-	local t = { texts = {}, ticks = {}, w = w, s = s, player = player, root = root, slot = slot, shop = shop, pad = pad, controller = controller }
+	local t = { texts = {}, ticks = {}, placed = 0, misplaced = 0, w = w, s = s, player = player, root = root, slot = slot, shop = shop, pad = pad, controller = controller }
 	local lastText, lastIcon = "", false
 	-- `seconds` de jeu, image par image : note chaque texte montré (nouveau) et chaque coche allumée (avec la consigne finie).
 	function t.play(seconds)
 		for _ = 1, math.floor(seconds / 0.1 + 0.5) do
 			clock += 0.1
+			local was = label.Text
+			label.TextBounds = Vector2.new(10 * #was, 34)
 			for _, beat in beats do beat(0.1) end
+			-- L-1037 (24/12) : la coche, 24 px, à 19 px du bout du texte, centrée sur sa ligne.
+			if icon.Visible and label.Text == was then
+				local p, z = icon.Position, icon.Size
+				t.placed += 1
+				if not (p.X.Scale == 0.5 and p.X.Offset == 5 * #was + 31 and p.Y.Scale == 0.13 and p.Y.Offset == 0 and z.X.Offset == 24 and z.Y.Offset == 24 and z.X.Scale == 0) then
+					t.misplaced += 1
+				end
+			end
 			local text = if screen.Enabled and label.Visible then label.Text else ""
 			if text ~= lastText then
 				lastText = text
@@ -326,6 +336,7 @@ local function parcours(opts, wait)
 	go(0) t.play(1)
 	t.note = note
 	check(#t.w.warns == 0, `aucune erreur du contrôleur ({t.w.warns[1] or ""})`)
+	check(t.placed > 0 and t.misplaced == 0, `coche à droite de la consigne ({t.placed} images, {t.misplaced} mal placées)`)
 	return t, note
 end
 
