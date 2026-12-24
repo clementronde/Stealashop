@@ -154,6 +154,11 @@ local Attributes = {
 		{ Name = "TruckMaxHP", On = "Workspace : PV max du camion", By = "TruckEventService, future carte de UI_EventTop (L-1030)" },
 		{ Name = "TruckSceneSafe", On = "Player protégé pendant la scène du camion (booléen) : ni coup, ni capture", By = "Services/Truck/SceneSafe, BatService, GuardService" },
 		{ Name = "GuardStunned", On = "Player attrapé, pendant l'étourdissement de capture (booléen, GuardService ; seulement Features.NoHitWhenCaught allumé, 29/11)", By = "HitController, ShatterController" },
+		-- L-1043 (24/12, Features.NightQuests) : alarme en panne et nuits gagnées.
+		{ Name = "AlarmBroken", On = "parcelle PlayerPlot dont l'alarme est en panne cette nuit (true) ; absent sinon (L-1043)", By = "NightQuestService, SkillTreeService, ShopLockController, NightQuest/Decor" },
+		{ Name = "NightsSurvived", On = "Player : nuits gagnées avec une alarme en panne (L-1043)", By = "NightQuestService, NightQuestController" },
+		{ Name = "NightQuest", On = "Player : Holding pendant sa panne (Void : elle ne compte plus), puis Won ou Lost jusqu'à la nuit suivante ; absent sinon (L-1043)", By = "NightQuestService, NightQuestController" },
+		{ Name = "NightQuestSpot", On = "Player en panne : haut de la porte de sa boutique (Vector3, L-1043)", By = "NightQuestService, NightQuestController" },
 	} :: { { Name: string, On: string, By: string } },
 }
 

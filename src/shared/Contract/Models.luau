@@ -254,8 +254,11 @@ local Plot: ModelSpec = {
 					Note = "facultatif : BillboardGui ou SurfaceGui du temps restant",
 					Inside = { { Name = "Label", Class = "TextLabel", Optional = true, Note = "texte du temps restant" } },
 				},
+				{ Name = "OutOfOrder", Class = "LayerCollector", Optional = true, Note = "facultatif : panneau du verrou en panne, L-1043" },
 			},
 		},
+		{ Name = "AlarmLight_%02d", From = 1, To = 6, Class = "Attachment", Silent = true }, -- L-1043 : gyrophares
+		{ Name = "RepairWorker_%02d", From = 1, To = 2, Class = "Attachment", Silent = true }, -- L-1043 : ouvriers
 	},
 }
 

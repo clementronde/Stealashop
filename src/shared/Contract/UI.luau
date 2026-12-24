@@ -3386,4 +3386,21 @@ UI.First = {
 	},
 }
 
+-- L-1043 (Features.NightQuests) : alarme en panne, NightQuestController ; tout est facultatif.
+do
+	local function screen(name: string, moments: { [string]: { string } })
+		local elements: { Element } = {}
+		for moment, texts in moments do
+			table.insert(elements, { Path = moment, Class = "GuiObject", Optional = true, Note = `{moment} ne se montre pas` })
+			for _, text in texts do
+				table.insert(elements, { Path = `{moment}.{text}`, Class = "TextLabel", Optional = true, Note = `{moment} : {text} pas écrit` })
+			end
+		end
+		table.insert(UI.Screens, { Name = name, Class = "ScreenGui", Optional = true, Elements = elements })
+	end
+	screen("UI_AlarmBands", { Broken = { "RewardText" }, DawnWon = { "NightText" }, DawnLost = { "KeepText", "KeepCount" } })
+	screen("UI_AlarmTop", { Reminder = { "DawnTimer" }, Announce = { "OwnerLabel" }, Marker = { "OwnerLabel", "DistanceLabel" } })
+	table.insert(UI.Billboards, { Name = "BB_OutOfOrder", Class = "BillboardGui", Optional = true, Elements = { { Path = "Panel.Siren", Class = "ImageLabel", Optional = true, Note = "la sirène ne clignote pas" } } })
+end
+
 return UI
