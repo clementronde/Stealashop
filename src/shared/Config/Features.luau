@@ -5684,6 +5684,14 @@ local Features = {
 	-- coup 2,5 s après la croix, comme avant.
 	WantedFade = false,
 	WantedFadeDev = true,
+	-- L-1005 (Clément 24/12, docs/claude/notes/2026-12-24_barre_zone_code.md) : barre vers la zone suivante, version 2, avec le modèle
+	-- BB_TreadmillGoal qui porte l'attribut Design = "v9" (sans lui, la barre d'avant). Sur le tapis, les « + » de Speed volent vers elle
+	-- (5 par seconde au plus, même somme), elle monte à leur arrivée avec le compteur Speed, puis « ZONE n UNLOCKED! » ; couleurs de
+	-- chaque zone ; « NEW ZONE: … » quand tout est ouvert (TreadmillGoalController, Controllers/UI/ZoneGoalFx, TreadmillRhythmController ;
+	-- réglages Config/TreadmillFX.ZoneGoal). Il faut NextZoneTreadmillOnly, NextZoneAlways et NextZoneBarV8. Affichage seul, lu à chaque
+	-- passage. PROD après l'essai de Cantin et l'accord de Clément. false = comme avant, exactement.
+	ZoneGoalV9 = false,
+	ZoneGoalV9Dev = true,
 }
 
 export type Features = typeof(Features)
