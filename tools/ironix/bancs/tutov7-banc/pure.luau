@@ -444,7 +444,12 @@ check(has(VC, "shownText, shownSub, instant = V7S.HoldText, V7S.HoldSub, false")
 -- (6) « +$X » sur la plaque.
 check(has(S, "player:SetAttribute(Tutorial.V7.CashGainAttribute, amount)"), "(6) serveur : le gain réel du premier encaissement (attribut)")
 check(has(VC, '"ObjectiveBonus"') and has(VC, "UDim2.fromScale((at.X - origin.X) / parent.AbsoluteSize.X"), "(6) ObjectiveBonus de Clément posé sur la plaque (Scale)")
-check(not has(VC, "fromOffset"), "aucune taille ni position en pixels (fromOffset)")
+-- L-1037 (attente changée exprès, Clément 24/12 : sa coche fait 24 px) : une seule taille en pixels, celle de CheckIcon (V7S.PlaceCheck).
+do
+	local pixels = 0
+	for _ in string.gmatch(SOURCES[VC], "fromOffset") do pixels += 1 end
+	check(pixels == 1 and has(VC, "\tcheck.Size = UDim2.fromOffset(size, size)\n"), `aucune taille ni position en pixels (fromOffset), sauf la coche de Clément ({pixels})`)
+end
 -- (7) BreakFaster.
 check(has(S, "and not v7() then -- L-934 (7)") and has(S, "if not v7() then\n\t\t\tsend(session, session.step, \"BreakFaster\", nil)"), "(7) serveur : plus de BreakFaster avec le v7")
 -- (8) nuit.

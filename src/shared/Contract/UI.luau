@@ -2712,6 +2712,18 @@ table.insert(UI.Screens, {
 		{ Path = "EdgeArrow", Optional = true, Note = "pas d'indicateur de bord (cible hors du champ)" },
 		{ Path = "ProgressBar", Optional = true, Note = "pas de barre (tapis, antivol)" },
 		{ Path = "ProgressBar.Fill", Optional = true, Note = "pas de remplissage de la barre" },
+		-- L-1040 (24/12) : l'attente de l'antivol (TutoWaitBar).
+		{ Path = "ProgressBar.LockIcon", Class = "GuiObject", Optional = true, Note = "pas de cadenas pendant l'antivol" },
+		{ Path = "ProgressBar.LockOpenIcon", Class = "GuiObject", Optional = true, Note = "pas de cadenas ouvert à « UNLOCKED! »" },
+	} :: { Element },
+})
+-- L-1040 (24/12) : phrase courte de la batte et de la vitrine (Controllers/UI/Explain).
+table.insert(UI.Screens, {
+	Name = "UI_Explain",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Card.Message", Class = "TextLabel", Optional = true, Note = "petit message du bas à la place" },
 	} :: { Element },
 })
 -- Jauge vers l'arme (tools/clement/tut002_guidage.luau) : billboard posé au-dessus de la cible (plaque, tapis, comptoir).

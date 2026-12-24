@@ -257,7 +257,14 @@ check(count(HM, "BuyOffer(") == 1 and count(TT, "api.buy(key)") == 2 and matches
 -- Hors ligne : ×2 au clic de DoubleButton.
 check(count(OC, "onDouble") == 2 and has(OC, "Motion.Activated(doubleButton):Connect(onDouble)"), "T-776 (1) hors ligne : onDouble seulement au clic de DoubleButton")
 -- Boutique Robux : buy(card) au clic d'une carte (onClick), buyTier par l'API des paliers (clics ci-dessus).
-check(count(RS, "buy(card)") == 4 and select(2, string.gsub(SOURCES[RS], "onClick%([%w%.]+, function%(%)%s+buy%(card%)", "")) == 3 and matches(RS, "onClick%(card%.buy, function%(%)%s+if fixesOn%(%) then%s+buy%(card%)"), "T-776 (1) boutique Robux : les 4 appels buy(card) sont dans un onClick")
+check(count(RS, "buy(card)") == 5 and select(2, string.gsub(SOURCES[RS], "onClick%([%w%.]+, function%(%)%s+buy%(card%)", "")) == 3 and matches(RS, "onClick%(card%.buy, function%(%)%s+if fixesOn%(%) then%s+buy%(card%)"), "T-776 (1) boutique Robux : 4 des 5 appels buy(card) sont dans un onClick")
+-- 5e appel et buy({…}) (attente changée exprès, Cantin 24/12, CashShortOffer) : RobuxShopController.BuyOffer, appelé une seule fois,
+-- au clic de BuyButton de la carte « pas assez d'argent », jamais montrée pendant le tuto (Shared/CashShort.Blocked, banc argentmanque).
+do
+	local CS = "client/Controllers/CashShortController.luau"
+	check(count(RS, "function RobuxShopController.BuyOffer(") == 1 and count(RS, "buy({") == 1 and matches(RS, "function RobuxShopController%.BuyOffer%(.-buy%(card%).-buy%({ offer = offer.-\nend"), "T-776 (1) boutique Robux : le 5e appel est celui de BuyOffer")
+	check(count(CS, "BuyOffer(") == 1 and matches(CS, "Motion%.Activated%(buy%):Connect%(function%(%)%s+local shop = sibling%(\"RobuxShopController\"%)%s+closeCard%(gui%)%s+if shop ~= nil and fresh%.key ~= \"\" then%s+shop%.BuyOffer%("), "T-776 (1) pas assez d'argent : BuyOffer seulement au clic de BuyButton")
+end
 check(count(RS, "buyTier") == 2 and has(RS, "buy = buyTier,"), "T-776 (1) boutique Robux : buyTier seulement par l'API des paliers")
 -- Starter Pack : achat au clic de BuyButton ; l'ouverture automatique de l'offre bloquée pendant le tuto.
 check(count(SP, "buy()") == 1 and has(SP, "click(buyButton, buy)"), "T-776 (1) Starter Pack : fenêtre d'achat au clic de BuyButton seulement")
