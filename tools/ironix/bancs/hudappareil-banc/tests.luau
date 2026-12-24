@@ -156,6 +156,7 @@ local function new(class, props, parent)
 	return self
 end
 function proto:SetParent(parent)
+	assert(parent == nil or not rawget(self, "__dead"), "The Parent property of " .. self.Name .. " is locked")
 	local old = rawget(self, "__parent")
 	if old then table.remove(old.__kids, table.find(old.__kids, self)) end
 	rawset(self, "__parent", parent)
@@ -226,7 +227,11 @@ function proto:GetPropertyChangedSignal(name)
 	end
 	return s
 end
-function proto:Destroy() self.Parent = nil end
+function proto:Destroy() -- comme Roblox : tout ce qu'il contient est détruit aussi, et un détruit n'a plus jamais de parent
+	for _, kid in self:GetChildren() do kid:Destroy() end
+	self.Parent = nil
+	rawset(self, "__dead", true)
+end
 function proto:Clone()
 	local props = {}
 	for k, v in self.__props do
@@ -272,10 +277,20 @@ local function starterGui()
 	return root
 end
 
--- Le vrai script de pose de Clément, sur ce StarterGui, essai coupé.
-local function poser(starter)
+-- 24/12 (L-1025, DEV v2932) : CashRow.Content de Clément contient la liste, l'icône, l'argent et « +$/s ».
+local function poserContent(starter)
+	local row = starter:FindFirstChild("CashRow", true)
+	local kids = row:GetChildren()
+	local content = new("Frame", { Name = "Content", Size = UDim2.fromScale(1, 1), Position = UDim2.fromScale(0.5, 0.5), AnchorPoint = Vector2.new(0.5, 0.5) }, row)
+	for _, kid in kids do kid.Parent = content end
+end
+
+-- Le vrai script de pose de Clément, sur ce StarterGui, essai coupé ; compteurs à `bas` px du bord : 31 (22/12) ou 5 (24/12).
+local function poser(starter, bas)
 	local source, n = string.gsub(POSE, "local DRY_RUN = true", "local DRY_RUN = false")
 	assert(n == 1, "DRY_RUN introuvable dans la pose")
+	source, n = string.gsub(source, "UDim2%.new%(0%.2, %-20, 1, %-%d+%)", `UDim2.new(0.2, -20, 1, -{bas})`)
+	assert(n == 1, "PhonePosition des compteurs introuvable dans la pose")
 	local storage = new("ServerStorage")
 	local services = { StarterGui = starter, ServerStorage = storage,
 		ChangeHistoryService = { TryBeginRecording = function() return "id" end, FinishRecording = function() end } }
@@ -377,12 +392,14 @@ local APPAREILS = {
 local BARRE = 58
 
 ---------------------------------------------------------------- monde : vrais HudController, HotbarController, UI/HudDevice et Shared
+local VRAI_MOTION = "client/Controllers/UI/Motion.luau"
 local function world(app, options)
 	local BARRE = options.barre or BARRE -- 23/12 : console sans barre de Roblox
 	table.clear(loops)
 	table.clear(warnings)
 	local starter = starterGui()
-	if options.pose then poser(starter) end
+	if not options.sansContent then poserContent(starter) end
+	if options.pose then poser(starter, if options.pose == true then 5 else options.pose) end
 	local replicated = new("Folder", { Name = "ReplicatedStorage" })
 	local shared = new("Folder", { Name = "Shared" }, replicated)
 	local controllers = new("Folder", { Name = "Controllers" })
@@ -390,7 +407,7 @@ local function world(app, options)
 	for path in SOURCES do
 		local root, rest = shared, string.match(path, "^shared/(.*)%.luau$")
 		if rest == nil then root, rest = controllers, string.match(path, "^client/Controllers/(.*)%.luau$") end
-		if not (options.sansModule and path == "client/Controllers/UI/HudDevice.luau") then
+		if path ~= VRAI_MOTION and not (options.sansModule and path == "client/Controllers/UI/HudDevice.luau") then
 			local node, parts = root, string.split(rest, "/")
 			for i, part in parts do
 				node = node:FindFirstChild(part) or new(if i == #parts then "ModuleScript" else "Folder", { Name = part }, node)
@@ -510,6 +527,13 @@ local function world(app, options)
 		Camera = workspace.CurrentCamera, Inventaire = function() for _, fn in listeners do fn() end end }
 	-- Section 7 : la barre de zone (vrai TreadmillGoalController), joueur sur le tapis ; taille du modèle v8 relevée le 23/12.
 	W.PlayerGui = playerGui
+	W.Recree = function() -- écran détruit puis recopié de StarterGui
+		screens.UI_HUD:Destroy()
+		copier("UI_HUD")
+		dessiner()
+		heartbeat:Fire(0.1)
+		W.Hud = screens.UI_HUD
+	end
 	W.Tv = function() -- vrai TvPositionController, comme le Loader (Init)
 		playerGui.DescendantAdded = signal()
 		req(controllers:FindFirstChild("TvPositionController")).Init()
@@ -517,6 +541,11 @@ local function world(app, options)
 	W.Arrive = function(gui) -- Roblox : DescendantAdded pour l'écran et tout ce qu'il contient
 		playerGui.DescendantAdded:Fire(gui)
 		for _, object in gui:GetDescendants() do playerGui.DescendantAdded:Fire(object) end
+	end
+	W.Motion = function() -- le vrai, à côté du faux des contrôleurs
+		local module = new("ModuleScript", { Name = "VraiMotion" }, ui)
+		rawset(module, "__source", VRAI_MOTION)
+		return req(module)
 	end
 	W.Marge = function() return req(ui:FindFirstChild("HudDevice")).TvMargin() end
 	W.Gui = guiService
@@ -574,12 +603,13 @@ end
 
 ---------------------------------------------------------------- recouvrements
 -- Ce que le joueur voit en même temps, pire cas : offre ×2 Speed et carte de pub montrées, quatre bonus, DROP, et (au doigt) les commandes de Roblox : bouton de saut ; joystick au téléphone (cercles de l'image de Clément).
-local function elements(W)
+local function dans(node, name) return assert(node:FindFirstChild(name, true), name) end
+local function elements(W, bonus)
 	local hud, bar, app = W.Hud, W.Bar, W.App
 	local touch = app.doigt
 	local rail = hud:FindFirstChild(if touch then "RightRailTouch" else "RightRail")
 	local shown = { rail.SpeedBoostButton, hud.DropButton }
-	for _, pill in { "FriendBoost", "VipBoost", "CashBoost", "TrainingBoost" } do table.insert(shown, hud.BottomLeft.BottomRow[pill]) end
+	for i, pill in { "FriendBoost", "VipBoost", "CashBoost", "TrainingBoost" } do hud.BottomLeft.BottomRow[pill].Visible = i <= (bonus or 4) end
 	for _, node in shown do node.Visible = true end
 	local all, list = W.Mesure(), {}
 	local function add(name, rect) table.insert(list, { name = name, rect = assert(rect, name) }) end
@@ -591,15 +621,17 @@ local function elements(W)
 	list[#list].node = rail.SpeedBoostButton
 	add("pub x2 Speed", all[W.Ad:FindFirstChild("AdCard", true)])
 	add("DROP", all[hud.DropButton])
-	for _, pill in { "FriendBoost", "VipBoost", "CashBoost", "TrainingBoost" } do add(pill, all[hud.BottomLeft.BottomRow[pill]]) end
+	for _, pill in { "FriendBoost", "VipBoost", "CashBoost", "TrainingBoost" } do
+		if hud.BottomLeft.BottomRow[pill].Visible then add(pill, all[hud.BottomLeft.BottomRow[pill]]) end
+	end
 	local stats = hud.BottomLeft.StatsPanel
 	add("icône force", all[stats.StrengthDamageRow.StrengthIcon])
 	add("force", textRect(stats.StrengthDamageRow.Strength, all[stats.StrengthDamageRow.Strength]))
 	add("icône vitesse", all[stats.SpeedRow.SpeedIcon])
 	add("vitesse", textRect(stats.SpeedRow.Speed, all[stats.SpeedRow.Speed]))
-	add("icône argent", all[stats.CashRow.CashIcon])
-	add("argent", textRect(stats.CashRow.Cash, all[stats.CashRow.Cash]))
-	add("+$/s", textRect(stats.CashRow.Income, all[stats.CashRow.Income]))
+	add("icône argent", all[dans(stats.CashRow, "CashIcon")])
+	add("argent", textRect(dans(stats.CashRow, "Cash"), all[dans(stats.CashRow, "Cash")]))
+	add("+$/s", textRect(dans(hud.BottomLeft, "Income"), all[dans(hud.BottomLeft, "Income")]))
 	add("Night in", textRect(hud.NightCountdown, all[hud.NightCountdown]))
 	add("lune", all[hud.NightCountdown.MoonIcon])
 	for _, cell in bar:GetChildren() do
@@ -658,34 +690,71 @@ for _, app in APPAREILS do
 	local avant = world(app, { sansModule = true }).Photo()
 	local sans = differences(world(app, {}).Photo(), avant)
 	check(#sans == 0, `{app.nom}, sans la pose : HUD identique à aujourd'hui ({table.concat(sans, " ; ")})`)
-	local avantPose = world(app, { pose = true, sansModule = true }).Photo()
-	local coupe = differences(world(app, { pose = true, coupe = { "HudPerDevice" } }).Photo(), avantPose)
-	check(#coupe == 0, `{app.nom}, pose faite et interrupteur coupé : comme le code d'avant ({table.concat(coupe, " ; ")})`)
+	for _, bas in { 31, 5 } do
+		local avantPose = world(app, { pose = bas, sansModule = true }).Photo()
+		local coupe = differences(world(app, { pose = bas, coupe = { "HudPerDevice" } }).Photo(), avantPose)
+		check(#coupe == 0, `{app.nom}, pose à {bas} px et interrupteur coupé : comme le code d'avant ({table.concat(coupe, " ; ")})`)
+	end
 end
 
 ---------------------------------------------------------------- 3. avec la pose : aucun recouvrement, et les valeurs de la note
-for _, app in APPAREILS do
-	for _, barreDabord in { false, true } do
-		local W = world(app, { pose = true, barreDabord = barreDabord })
+-- 24/12 : compteurs à 31 px du bas (22/12), et à 5 px (dernière version validée) : « +$/s » à droite des bonus, DROP au-dessus.
+-- Texte « +$1.2K/s » à 31 px : bord gauche, haut, hauteur, relevés avec le code du 22/12 (UIPadding), avant ce changement.
+local REVENU_31 = { [667] = { 210.1, 299.5, 10.6 }, [844] = { 282.6, 293.5, 10.6 }, [1180] = { 390.7, 683.8, 20.1 } }
+for _, essai in { { 31, false }, { 31, true }, { 5, false }, { 5, true }, { 31, false, true }, { 5, false, true } } do
+	local bas, barreDabord, sansContent = essai[1], essai[2], essai[3]
+	for _, app in APPAREILS do
+		local W = world(app, { pose = bas, barreDabord = barreDabord, sansContent = sansContent })
 		local list, all = elements(W)
 		local found = overlaps(list)
-		if DETAIL and not barreDabord then
-			for _, e in list do print(string.format("  %s | %s : x %.0f à %.0f, y %.0f à %.0f", app.nom, e.name, e.rect.x, e.rect.x + e.rect.w, e.rect.y, e.rect.y + e.rect.h)) end
+		if DETAIL and not barreDabord and not sansContent then
+			for _, e in list do print(string.format("  %s, %d px | %s : x %.0f à %.0f, y %.0f à %.0f", app.nom, bas, e.name, e.rect.x, e.rect.x + e.rect.w, e.rect.y, e.rect.y + e.rect.h)) end
 		end
-		local tag = app.nom .. (if barreDabord then " (barre branchée avant le HUD)" else "")
+		local tag = `{app.nom}, {bas} px` .. (if barreDabord then " (barre branchée avant le HUD)" else "") .. (if sansContent then " (sans CashRow.Content)" else "")
 		check(#found == 0, `{tag} : {#list} éléments, aucun n'en recouvre un autre ({table.concat(found, " ; ")})`)
 		local hud, bar = W.Hud, W.Bar
 		local night, counters = hud.NightCountdown, hud.BottomLeft
 		local w, h = app.w - app.gauche - app.droite, app.h - app.bas - BARRE
 		if app.doigt then
 			-- point 1
-			check(counters.Position == UDim2.new(0.2, -20, 1, -31) and hud.DropButton.Position == UDim2.new(0.5, 40, 0.934, -35), `{tag} : compteurs et DROP à leur PhonePosition`)
+			local drop = hud.DropButton
+			check(counters.Position == UDim2.new(0.2, -20, 1, -bas), `{tag} : compteurs à leur PhonePosition`)
 			-- point 2
-			local income, speed, cash = all[counters.StatsPanel.CashRow.Income], all[counters.StatsPanel.SpeedRow], all[counters.StatsPanel.CashRow]
-			check(near(income.box.y, income.y - 2.45 * income.h) and near(income.box.h, income.h), `{tag} : « +$/s » monté de 2,45 fois sa hauteur`)
-			check(income.box.y >= speed.y - 1 and income.box.y + income.box.h <= cash.y + 1, `{tag} : « +$/s » dans la ligne de la vitesse`)
+			local label = dans(counters, "Income")
+			local income, speed, cash = textRect(label, all[label]), all[counters.StatsPanel.SpeedRow], all[counters.StatsPanel.CashRow]
+			local want = REVENU_31[app.w]
+			if bas == 31 then
+				check(drop.Position == UDim2.new(0.5, 40, 0.934, -35), `{tag} : DROP à sa PhonePosition`)
+				check(near(income.x, want[1]) and near(income.y, want[2]) and near(income.h, want[3]), string.format("%s : « +$/s » à la place du 22/12 (%.1f, %.1f, haut de %.1f px)", tag, income.x, income.y, income.h))
+				check(income.y >= speed.y - 1 and income.y + income.h <= cash.y + 1, `{tag} : « +$/s » dans la ligne de la vitesse`)
+			else
+				for bonus = 4, 0, -1 do
+					local seen, rects = elements(W, bonus)
+					local covered = overlaps(seen)
+					check(#covered == 0, `{tag}, {bonus} bonus : aucun recouvrement ({table.concat(covered, " ; ")})`)
+					local row = counters.BottomRow
+					local last = if bonus > 0 then rects[row[({ "FriendBoost", "VipBoost", "CashBoost", "TrainingBoost" })[bonus]]] else nil
+					local pill, text = rects[row], textRect(label, rects[label])
+					local left = if last then last.x + last.w + 6 else pill.x
+					check(near(text.x, left) and near(text.y + text.h / 2, pill.y + pill.h / 2), string.format("%s, %d bonus : « +$/s » %s, au milieu de la ligne (x %.1f)", tag, bonus, if last then "6 px à droite du dernier" else "au début de la ligne", text.x))
+					check(near(text.h, want[3]), string.format("%s, %d bonus : « +$/s » de la même taille qu'à 31 px (%.1f px)", tag, bonus, text.h))
+					local d = rects[drop]
+					check(pill.y - d.y - d.h >= 5 and pill.y - d.y - d.h <= 8 and drop.Position.X == UDim.new(0.5, 40), string.format("%s, %d bonus : DROP juste au-dessus des bonus (%.1f px), même largeur d'écran", tag, bonus, pill.y - d.y - d.h))
+				end
+				list, all = elements(W)
+			end
+			check(all[drop].w >= 44 and all[drop].h >= 44, `{tag} : DROP d'au moins 44 px`)
+			-- le « + » de l'argent (44 px au doigt) déborde de son icône : entier à l'écran, sur rien d'autre qui se touche
+			local plus = all[dans(counters, "CashPlusButton")]
+			check(plus.w >= 44 and plus.h >= 44 and plus.y + plus.h <= app.h + 0.5, `{tag} : bouton + de l'argent de 44 px, entier à l'écran`)
+			for _, e in list do
+				if string.sub(e.name, 1, 4) == "case" or e.name == "joystick" or e.name == "DROP" then
+					check(#overlaps({ { name = "+", rect = plus }, e }) == 0, `{tag} : bouton + de l'argent, pas sur {e.name}`)
+				end
+			end
 		else
-			check(counters.StatsPanel.CashRow.Income:FindFirstChildOfClass("UIPadding") == nil, `{tag} : « +$/s » pas touché hors tactile`)
+			local label = dans(counters, "Income")
+			check(label.Parent.Name == (if sansContent then "CashRow" else "Content") and label.Size == UDim2.new(0.25, 0, 0.4, 0) and counters:FindFirstChild("IncomeSlot", true) == nil, `{tag} : « +$/s » pas touché hors tactile`)
 		end
 		local cells = {}
 		for _, cell in bar:GetChildren() do
@@ -732,15 +801,77 @@ for _, app in APPAREILS do
 end
 
 -- Les nombres les plus larges. Limite connue, signalée à Clément : sur la tablette, « $999.9B » touche la première case (1,4 px).
-for _, app in APPAREILS do
-	local found = overlaps((elements(world(app, { pose = true, larges = true }))), if app.kind == "Tablet" then 1.5 else 1)
-	check(#found == 0, `{app.nom}, nombres les plus larges : aucun recouvrement ({table.concat(found, " ; ")})`)
+for _, bas in { 31, 5 } do
+	for _, app in APPAREILS do
+		local found = overlaps((elements(world(app, { pose = bas, larges = true }))), if app.kind == "Tablet" then 1.5 else 1)
+		check(#found == 0, `{app.nom}, {bas} px, nombres les plus larges : aucun recouvrement ({table.concat(found, " ; ")})`)
+	end
+end
+
+-- 24/12 : « +$/s » et DROP à 5 px sur d'autres tailles d'écran (bords non sûrs compris), nombres larges.
+for _, d in { { 568, 320, 0, 0, "Phone" }, { 640, 360, 0, 0, "Phone" }, { 740, 360, 0, 0, "Phone" }, { 932, 430, 59, 21, "Phone" }, { 1024, 600, 0, 0, "Tablet" }, { 1024, 768, 0, 0, "Tablet" }, { 1366, 1024, 0, 20, "Tablet" } } do
+	local app = { nom = `{d[1]} × {d[2]}`, w = d[1], h = d[2], gauche = d[3], droite = d[3], bas = d[4], doigt = true, kind = d[5] }
+	for _, larges in { false, true } do
+		local W = world(app, { pose = 5, larges = larges })
+		local found = {}
+		for _, text in overlaps((elements(W))) do
+			if string.find(text, "+$/s", 1, true) or string.find(text, "DROP", 1, true) then table.insert(found, text) end
+		end
+		check(#found == 0, `{app.nom}, 5 px{if larges then ", nombres larges" else ""} : ni « +$/s » ni DROP ne recouvrent rien ({table.concat(found, " ; ")})`)
+	end
+end
+
+-- 24/12 (L-1025) : « +$/s » saute (Displayed.PlaceMoment.IncomePop, de 1,15 à 1) avec le vrai Motion : le milieu du texte ne bouge pas.
+for _, bas in { 31, 5 } do
+	for i = 1, 3 do
+		local W = world(APPAREILS[i], { pose = bas })
+		local label = dans(W.Hud, "Income")
+		label.BackgroundTransparency, label.TextYAlignment, label.AutomaticSize = 1, Enum.TextYAlignment.Center, Enum.AutomaticSize.None -- place DEV
+		local function milieu()
+			local all = W.Mesure()
+			for node, rect in all do
+				if node.ClassName ~= "ScreenGui" then node.AbsoluteSize, node.AbsolutePosition = Vector2.new(rect.w, rect.h), Vector2.new(rect.x, rect.y) end
+			end
+			local text = textRect(label, all[label])
+			label.TextBounds = Vector2.new(text.w, text.h)
+			return text.x + text.w / 2, text.y + text.h / 2, text.h
+		end
+		local x, y, h = milieu()
+		local scale = new("UIScale", {}, label)
+		local Motion = W.Motion()
+		Motion.Center(label, scale)
+		scale.Scale = 1.15
+		local x2, y2, h2 = milieu()
+		check(near(h2, 1.15 * h) and near(x, x2) and near(y, y2), string.format("%s, %d px : « +$/s » grossit depuis son centre (%.1f, %.1f contre %.1f, %.1f)", APPAREILS[i].nom, bas, x2, y2, x, y))
+		scale:Destroy()
+		Motion.Uncenter(label, scale)
+		local x3, y3 = milieu()
+		check(near(x, x3) and near(y, y3), `{APPAREILS[i].nom}, {bas} px : « +$/s » revient à sa place`)
+	end
+end
+
+-- Clément monte DROP plus haut que la ligne des bonus : sa place tient. Écran détruit puis recopié : mêmes places, aucune erreur.
+do
+	local W = world(APPAREILS[2], { pose = 5 })
+	local before = W.Photo()
+	W.Recree()
+	local changed = differences(W.Photo(), before)
+	for _, text in warnings do
+		if string.find(text, "HudDevice", 1, true) then table.insert(changed, text) end
+	end
+	check(#changed == 0, `écran détruit puis recopié : mêmes places, aucune erreur ({table.concat(changed, " ; ")})`)
+	W.Hud.DropButton:SetAttribute("PhonePosition", UDim2.new(0.5, 40, 0.5, 0))
+	W.UIS.KeyboardEnabled = true
+	W.UIS.KeyboardEnabled = false
+	check(W.Hud.DropButton.Position == UDim2.new(0.5, 40, 0.5, 0), "DROP posé plus haut par Clément : sa place tient")
 end
 
 -- Écran déjà dessiné, HUD branché en dernier : ni changement de taille ni barre ne viendront corriger les places ensuite.
 for i = 1, 2 do
-	local W = world(APPAREILS[i], { pose = true, dejaDessine = true, barreDabord = true })
-	check(W.Hud.NightCountdown.Position == UDim2.new(1, -6, 1, 6) and #overlaps((elements(W))) == 0, `{APPAREILS[i].nom}, écran déjà dessiné au branchement : « Night in » à sa place, aucun recouvrement`)
+	for _, bas in { 31, 5 } do
+		local W = world(APPAREILS[i], { pose = bas, dejaDessine = true, barreDabord = true })
+		check(W.Hud.NightCountdown.Position == UDim2.new(1, -6, 1, 6) and #overlaps((elements(W))) == 0, `{APPAREILS[i].nom}, {bas} px, écran déjà dessiné au branchement : « Night in » à sa place, aucun recouvrement`)
+	end
 end
 
 ---------------------------------------------------------------- 4. le banc mord : la pose sans le code recouvre au téléphone
@@ -755,9 +886,10 @@ do
 	local W = world(APPAREILS[2], { pose = true })
 	W.UIS.KeyboardEnabled = true
 	W.Pas()
-	local night, bar, income = W.Hud.NightCountdown, W.Bar, W.Hud.BottomLeft.StatsPanel.CashRow.Income
+	local night, bar, income, drop = W.Hud.NightCountdown, W.Bar, dans(W.Hud, "Income"), W.Hud.DropButton
 	local ok = W.Hud.BottomLeft.Position == UDim2.new(0.0198, 0, 0.9726, 0) and night.Position == UDim2.new(1, -8, 1, -4) and night.TextScaled == true
-		and income:FindFirstChildOfClass("UIPadding") == nil and near(night.UIPadding.PaddingTop.Scale, 0.23333) and bar.UIListLayout.Padding == UDim.new(0, 10)
+		and income.Parent.Name == "Content" and income.Size == UDim2.new(0.25, 0, 0.4, 0) and income.Position == UDim2.new(0, 0, 0, 0)
+		and W.Hud:FindFirstChild("IncomeSlot", true) == nil and drop.Position == UDim2.new(0.5, 0, 1, -113) and near(night.UIPadding.PaddingTop.Scale, 0.23333) and bar.UIListLayout.Padding == UDim.new(0, 10)
 	check(ok, "clavier branché sur un téléphone : toutes les places de Clément reviennent")
 	local wrong = 0
 	for _, cell in bar:GetChildren() do
@@ -771,7 +903,7 @@ do
 	for _, cell in bar:GetChildren() do
 		if BUTTON[cell.ClassName] and cell.TouchMin.MinSize ~= Vector2.new(44, 44) then again += 1 end
 	end
-	check(again == 0 and night.TextSize == 13 and W.Hud.BottomLeft.Position == UDim2.new(0.2, -20, 1, -31), "clavier retiré : les places du téléphone reviennent")
+	check(again == 0 and night.TextSize == 13 and W.Hud.BottomLeft.Position == UDim2.new(0.2, -20, 1, -5) and income.Parent.Name == "IncomeSlot", "clavier retiré : les places du téléphone reviennent")
 	check(#overlaps((elements(W))) == 0, "clavier branché puis retiré : toujours aucun recouvrement")
 	-- la caméra dit 1 × 1 avant sa première image : la tablette n'est pas un téléphone pour autant
 	local T = world(tablette, { pose = true })
