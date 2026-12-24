@@ -1,6 +1,6 @@
 # Barre vers la zone suivante, version 2 (L-1005)
 
-[les onze zones](../captures/2026-12-24_vision/02_barre_zone_toutes.jpg)
+[Vidéo, seconde partie](../captures/2026-12-24_vision/02_barre_zone_speed_qui_vole.mp4) · [les onze zones](../captures/2026-12-24_vision/02_barre_zone_toutes.jpg)
 
 Le modèle se pose dans le DEV dès que ses deux images sont publiées.
 
