@@ -197,9 +197,12 @@ partie("avant", function()
 		end
 		verifie(#nets == 0, `{PASSE} : Config/{name} comme avant ({nets[1] or ""})`)
 	end
-	-- Le contrat d'animations garde ses lignes ; seuls s'ajoutent les 112 noms neufs, à la fin.
+	-- Le contrat d'animations garde ses lignes ; seuls s'ajoutent, à la fin, les 112 noms neufs, puis les 7 de L-982 (24/12).
 	local P, Q = s.shared("Contract/Animations").Player, vieux.shared("Contract/Animations").Player
-	egal(#P - #Q, 112, `{PASSE} : noms ajoutés au contrat`)
+	egal(#P - #Q, 112 + 7, `{PASSE} : noms ajoutés au contrat (112 des armes, 7 des scènes de L-982)`)
+	local scenes = {}
+	for i = #P - 6, #P do table.insert(scenes, P[i].Name) end
+	egal(table.concat(scenes, " "), "HomeRunHitter HomeRunThiefSeen HomeRunVictim HomeRunSpace HomeRunCrash PoliceCaught PoliceHome", `{PASSE} : les 7 noms de L-982, à la fin`)
 	local meme = true
 	for i, anim in Q do meme = meme and #table_egale(P[i], anim, "", {}) == 0 end
 	verifie(meme, `{PASSE} : lignes d'avant du contrat inchangées`)
