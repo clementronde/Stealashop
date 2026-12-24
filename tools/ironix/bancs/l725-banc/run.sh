@@ -15,7 +15,7 @@ OUT="$(mktemp -d)/l725.luau"
 {
 	if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; else echo "VERBOSE = false"; fi
 	echo "SOURCES = {}"
-	for f in shared/Config/DeepFreeze.luau shared/Config/Rarities.luau shared/Config/Features.luau shared/Config/LiveFeatures.luau shared/Config/Reveal.luau shared/Config/Unbox.luau shared/Contract/Animations.luau shared/UnboxPlan.luau client/Controllers/Reveal/Unbox.luau; do
+	for f in shared/Config/DeepFreeze.luau shared/Config/Rarities.luau shared/Config/Features.luau shared/Config/LiveFeatures.luau shared/Config/Reveal.luau shared/Config/Unbox.luau shared/Config/Tools.luau shared/Contract/Animations.luau shared/UnboxPlan.luau client/Controllers/Reveal/Unbox.luau; do
 		printf 'SOURCES["%s"] = [==========[\n' "$f"
 		tr -d '\r' < "$ROOT/src/$f"
 		printf '\n]==========]\n'

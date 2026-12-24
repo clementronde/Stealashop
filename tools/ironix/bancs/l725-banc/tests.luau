@@ -120,7 +120,12 @@ local UnboxCfg = config("Unbox")
 loaded.Rarities = Rarities
 local New = UnboxCfg.New
 local Vfx = UnboxCfg.RevealVfx
-local Anims = (assert(loadstring(src("shared/Contract/Animations.luau"), "Animations")) :: any)()
+-- L-1034 (24/12) : le contrat lit les coups des 14 armes neuves dans Config/Tools.
+local Anims = (assert(loadstring("local script, require = ...\n" .. src("shared/Contract/Animations.luau"), "Animations")) :: any)({
+	Parent = { Parent = { FindFirstChild = function(): any
+		return { FindFirstChild = function(_, name): any return name end }
+	end } },
+}, config)
 
 local U = "client/Controllers/Reveal/Unbox.luau"
 local PLAN = "shared/UnboxPlan.luau"

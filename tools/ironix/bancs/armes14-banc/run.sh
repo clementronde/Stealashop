@@ -11,7 +11,7 @@
 #   coupes     WeaponOwnAnims et ToolIdleOwnPoses coupés : les quatre armes gardent leur attente
 #   vieilles   le même joueur avec les 25 armes d'avant, code d'avant puis d'aujourd'hui : journaux comparés ligne à ligne
 #   <scénario>:<mutant>   une règle du vrai code cassée : au moins un écart attendu
-#   bash run.sh [racine du dépôt] [scénarios…]   VERBOSE=1 : sortie complète
+#   bash run.sh [racine du dépôt] [scénarios…]   VERBOSE=1 : sortie complète      GARDE_T=<dossier> : garde les sorties
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-$H/../../../..}"; ROOT="${ROOT%/src}"; shift || true
