@@ -28,7 +28,7 @@ Pas des achats en argent du jeu, donc hors de la règle :
 ## Règles prises (V0)
 1. Le serveur envoie `CashShort(missing, itemName)` juste après son message ; le client n'envoie rien.
 2. Bouton : à chaque refus. Plaque : une fois par passage, et au plus une fois par 30 s. Un passage finit après 3 s sans refus de cette plaque (V0, `CashShort.PadGap`).
-3. Rien ne s'ouvre pendant le tuto, en portant un objet, poursuivi, dans un magasin, pendant une ouverture de colis ou une scène qui masque la boutique (`HudMask`), ni si les achats sont fermés (jeu TEST, compte restreint, état du serveur pas reçu, boutique en vitrine).
+3. Rien ne s'ouvre pendant le tuto, en portant un objet, poursuivi, dans un magasin, pendant une ouverture de colis ou une scène qui masque la boutique (`HudMask`), ni si les achats sont fermés (jeu TEST, état du serveur pas reçu ou profil qui coupe les achats, boutique en vitrine). Pas de garde de compte restreint : un pack d'argent n'est pas un objet payant au hasard.
 4. Pack mis en avant : le plus petit dont le montant affiché sur sa carte couvre ce qui manque. La boutique défile jusqu'à lui, sans nouveau dessin.
 5. Une autre fenêtre ouverte (Upgrades, boutique d'armes) n'empêche pas l'ouverture : la boutique Robux la remplace, comme le « + » du HUD.
 6. **La fenêtre d'où vient l'achat ne revient pas quand la boutique Robux se ferme** : le jeu ne sait pas le faire (`UI/Motion` ferme les autres fenêtres du groupe et ne garde pas la précédente).
@@ -43,13 +43,15 @@ ScreenGui `UI_CashOffer`, éteint dans StarterGui, aucun script. Noms exacts lus
 | `Card.ItemName` | TextLabel (facultatif) | le nom de l'achat refusé (« Plunger ») |
 | `Card.Missing` | TextLabel (facultatif) | « You need $7K more » |
 | `Card.BuyButton` | bouton | achète le plus petit pack qui couvre (fenêtre d'achat de Roblox) |
-| `Card.BuyButton.Price` | TextLabel (facultatif) | le prix du pack en Robux (« 69 ») |
+| `Card.BuyButton.Price` | TextLabel (facultatif) | le prix du pack en Robux lu chez Roblox, « Buy » en attendant |
 | `Card.MoreButton` | bouton | ferme la carte, ouvre la boutique sur l'argent |
 | `Card.CloseButton` | bouton | ferme la carte |
 
 - Présente avec ses trois boutons : elle s'affiche à la place de l'ouverture directe, seulement quand un pack couvre ce qui manque. Sinon, ou sans elle : ouverture directe.
 - Le code ne construit aucun écran et ne touche à aucune taille, couleur ni position.
-- **À régler à la pose** : une fenêtre ouverte cache tout écran qu'elle ne connaît pas (`PanelFocus`). Pour que la carte passe par-dessus Upgrades ou la boutique d'armes, soit Clément pose l'attribut `Focus = true` sur l'écran (elle devient une fenêtre et ferme l'autre), soit le chef ajoute `"UI_CashOffer"` à `PanelFocus.Keep` dans `src/shared/Config/UiMotion.luau` (vers la ligne 876, à côté de `"UI_Obtained"`). Supposé d'après le code, pas vérifié : la carte n'existe pas encore.
+- La carte passe par-dessus la fenêtre de l'achat (Upgrades, boutique d'armes), qui reste derrière : `"UI_CashOffer"` est dans `UiMotion.PanelFocus.Keep`.
+- Prix du pack : celui lu chez Roblox (L-617) ; « Buy » tant qu'il n'est pas lu, écrit dès qu'il arrive.
+- Carte encore ouverte et nouveau refus qu'aucun pack ne couvre : la carte se ferme, la boutique s'ouvre.
 
 ## Fichiers
 - Neufs : `src/shared/CashShort.luau` (la règle), `src/client/Controllers/CashShortController.luau`, `tools/ironix/bancs/argentmanque-banc/`.
@@ -59,17 +61,16 @@ ScreenGui `UI_CashOffer`, éteint dans StarterGui, aucun script. Noms exacts lus
 - Pas touchés : `ChanceView`, `UnlockBannerController`, `OfferGate`, `TopSlot`, `HelpInviteController`. Aucun n'a besoin de changer.
 
 ## Vérifié automatiquement
-- Banc `argentmanque` (vrais modules, attentes en littéraux), 170 contrôles : chaque achat de la liste refusé faute d'argent envoie le montant qui manque et le nom, après son message ; les autres refus et un achat réussi n'envoient rien ; boutique ouverte sur CashSection et arrêtée sur le bon pack pour quatre montants ; six moments interdits ; jeu TEST et achats bloqués ; plaques une fois par passage et par 30 s ; carte présente (BUY, MORE, CLOSE), absente ou incomplète ; coupé = avant ; aucune fenêtre d'achat sans clic, rien envoyé au serveur.
-- Mutants : 41, tous rouges, un par règle (`mutants.sh`).
-- Voisins verts : `boutique1612`, `boutiquev38`, `boutique1412`, `catalogue950`, `achats1312`, `equipements`, `bandeau2212`, `lockbutton`, `armes812`, `l801`.
-- **Validation : OUI pour l'arbre src 45b3efff0ffce268aa008f280d314759ca483909 = commit f619fcf3 (12 SUCCES)**, dossier `/c/StealAShop/.lancements-bancs/20261224-144949-f619fcf3`.
-- Typecheck A/B : 28 / 1 avant et après, aucune nouvelle erreur.
+- Banc `argentmanque` (vrais modules, attentes en littéraux), 176 contrôles : chaque achat de la liste refusé faute d'argent envoie le montant qui manque et le nom, après son message ; les autres refus et un achat réussi n'envoient rien ; boutique ouverte sur CashSection et arrêtée sur le bon pack pour quatre montants ; six moments interdits ; jeu TEST et achats bloqués ; plaques une fois par passage et par 30 s ; carte présente (BUY, MORE, CLOSE, « Buy » puis prix reçu de Roblox, fermée avant la boutique, visible par-dessus UI_WeaponShop avec le vrai masque PanelFocus), absente ou incomplète ; coupé = avant ; aucune fenêtre d'achat sans clic, rien envoyé au serveur.
+- Mutants : 44, tous rouges, un par règle (`mutants.sh`).
+- Voisins verts : `boutique1612`, `boutiquev38`, `boutique1412`, `catalogue950`, `achats1312`, `equipements`, `bandeau2212`, `lockbutton`, `armes812`, `l801`, `correctifsecrans`, `eventtop`, `l881`, `l885`.
+- **Validation : OUI pour l'arbre src 8ea8ef5556311a16d5a35b68883ab8a37f0dad44 = commit 317fd074 (16 SUCCES)**, dossier `/c/StealAShop/.lancements-bancs/20261224-150923-317fd074`.
+- Typecheck A/B contre la base : 28 / 1 avant et après, aucune nouvelle erreur.
 - Place DEV lue en Edit : `UI_RobuxShop_v2` a sa `CashSection`, `CashPlusButton` est dans le HUD, pas de `UI_CashOffer`.
 
 ## Supposé, pas vérifié
 - Le rendu et le ressenti (la boutique qui s'ouvre tout de suite après le message).
 - Les Ids DEV des packs : les bancs prennent les Ids PROD.
-- La carte de Clément par-dessus une autre fenêtre (voir plus haut).
 
 ## Fiche d'essai (achat Robux proposé : catégorie obligatoire)
 - **Préparer** : DEV publié avec ce commit, hors tuto, peu d'argent, à la boutique d'armes.
