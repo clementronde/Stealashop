@@ -4,13 +4,13 @@
 # NotifyController, UI/Explain, UI/HudMask, UI/Motion et UI/PanelFocus dans le faux arbre de tutoreward2212, joués image par image ;
 # le serveur (indices, reste arrondi, contrôle toutes les 0,5 s) est joué à la main. Passes, sur des copies de src :
 #   on       fichiers tels quels (DEV) ;  court : tuto à 8 consignes ;  off : TutoWaitBar coupé, tout comme avant.
-#   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète ; MUTANTS=0 : sans les mutants (SEULS="a b" : ceux-là)
+#   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète ; mutants.sh : un mutant par règle
 #   TRACE=1 bash run.sh <racine> off             tout ce qui est montré, à comparer avec un autre arbre
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-on court off}"
+PASSES="${*:-on court off}"; [ "${MUTANTS:-}" = 1 ] && PASSES=""
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 F=shared/Config/Features.luau
@@ -39,6 +39,7 @@ jouer() { # <nom> <passe> [fichier changé] [sa copie]
 		cat "$TMP/sources.luau"
 		source_de "$F" "$f"
 		if [ -n "${3:-}" ]; then source_de "$3" "$4"; fi
+		echo 'do local vrai, memo = loadstring, {} loadstring = function(s, n) memo[s] = memo[s] or vrai(s, n) return memo[s] end end' # chaque module compilé une fois
 		cat "$TMP/faux.luau"
 		tr -d '\r' < "$H/tests.luau"
 	} > "$out"
@@ -71,7 +72,7 @@ mutant() { # <nom> <fichier> <perl> [passe] : quatre à la fois, verdict dans $T
 		fi > "$TMP/$1.verdict"
 	) &
 }
-if [ "${MUTANTS:-1}" = 1 ]; then
+if [ "${MUTANTS:-}" = 1 ]; then
 	mutant remplissage-par-bonds $C 's/\tV7S\.FillWait\(\)\r?\n//'
 	mutant reste-arrondi $C 's/ctx\.waitLeft, ctx\.waitTotal = left,/ctx.waitLeft, ctx.waitTotal = ctx.have,/; s/\tV7S\.FillWait\(\)\r?\n//'
 	mutant duree-du-serveur $C 's/math\.max\(V7S\.WaitTotal, left, ctx\.need or 0\)/ctx.need or 0/'
