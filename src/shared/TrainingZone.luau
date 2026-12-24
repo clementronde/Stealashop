@@ -21,6 +21,8 @@
 --     n'importe quelle hauteur), et on y monte par n'importe quel côté (track ne demande plus d'arriver par un bord
 --     permis). Le cœur (inCore : remonter après une séance sans sortir du cercle) ne change pas. Éteint : tout comme
 --     avant.
+--   - Cantin (24/12 ; Features.TreadmillMoveExit, TrainingZone.moveExit) : bouger ou sauter fait descendre ; exitPoint donne
+--     le premier point hors de toute zone de montée dans une direction (TrainingController y pose le joueur).
 
 local Training = require(script.Parent.Config.Training)
 
@@ -50,6 +52,17 @@ function TrainingZone.locked(): boolean
 		return false
 	end
 	local ok, on = pcall(live.On, "TreadmillLock")
+	return ok and on == true
+end
+
+-- Cantin (24/12) : bouger ou sauter fait descendre du tapis, à côté (Features.TreadmillMoveExit / TreadmillMoveExitDev), lu à
+-- chaque appel (mêmes valeurs au serveur et au client, comme locked).
+function TrainingZone.moveExit(): boolean
+	local live = liveFeatures
+	if live == nil then
+		return false
+	end
+	local ok, on = pcall(live.On, "TreadmillMoveExit")
 	return ok and on == true
 end
 
@@ -201,6 +214,32 @@ function TrainingZone.beltBox(zone: Zone): (CFrame, Vector3)
 	end
 	local size = TrainingZone.FALLBACK_BELT_SIZE
 	return zone.usePoint.WorldCFrame * CFrame.new(0, -size.Y / 2, 0), size
+end
+
+-- Cantin (24/12) : point où descendre, de `from` (sur le tapis) dans `direction` (unité, à l'horizontale) : le premier qui est
+-- à Training.Treadmill.MoveExit.Margin studs hors de la zone de zoneBox ET du cercle d'L-608, quel que soit l'interrupteur qui
+-- choisit entre les deux. À la hauteur de `from` : la place libre et le sol se cherchent chez l'appelant.
+function TrainingZone.exitPoint(zone: Zone, from: Vector3, direction: Vector3): Vector3
+	local margin: number = Training.Treadmill.MoveExit.Margin
+	local cframe, size = TrainingZone.zoneBox(zone)
+	local p = cframe:PointToObjectSpace(from)
+	local d = cframe:PointToObjectSpace(from + direction) - p
+	local distance = math.huge
+	if math.abs(d.X) > 1e-6 then
+		distance = ((if d.X > 0 then 1 else -1) * (size.X / 2 + margin) - p.X) / d.X
+	end
+	if math.abs(d.Z) > 1e-6 then
+		distance = math.min(distance, ((if d.Z > 0 then 1 else -1) * (size.Z / 2 + margin) - p.Z) / d.Z)
+	end
+	local radius = lockRadius() + margin
+	local center = TrainingZone.beltBox(zone)
+	local x, z = from.X - center.Position.X, from.Z - center.Position.Z
+	local along = x * direction.X + z * direction.Z
+	local left = along * along - (x * x + z * z) + radius * radius
+	if left > 0 then
+		distance = math.max(distance, math.sqrt(left) - along)
+	end
+	return from + direction * math.max(distance, 0)
 end
 
 -- `position` est-elle au-dessus de la bande : dans son emprise élargie de `margin`, de BELT_BELOW sous
@@ -416,6 +455,16 @@ function TrainingZone.adopt(approach: Approach, zone: Zone)
 	approach.fromSide = true
 end
 
+-- Hauteur du centre du HumanoidRootPart d'un joueur debout au-dessus du sol. R15 : HipHeight + la moitié de sa hauteur ;
+-- R6 : HipHeight vaut 0 et les jambes font 2 studs.
+function TrainingZone.standHeight(humanoid: Humanoid, root: BasePart): number
+	local height = humanoid.HipHeight + root.Size.Y / 2
+	if humanoid.RigType == Enum.HumanoidRigType.R6 then
+		height += 2
+	end
+	return height
+end
+
 -- Place du HumanoidRootPart : debout, pieds sur le UsePoint, tourné vers l'avant du UsePoint (son axe
 -- −Z, LookVector) ramené à l'horizontale.
 function TrainingZone.standingCFrame(usePoint: Attachment, humanoid: Humanoid, root: BasePart): CFrame
@@ -424,13 +473,7 @@ function TrainingZone.standingCFrame(usePoint: Attachment, humanoid: Humanoid, r
 	if look.Magnitude < 1e-3 then
 		look = Vector3.new(0, 0, -1)
 	end
-	-- R15 : le centre du HumanoidRootPart est à HipHeight + la moitié de sa hauteur au-dessus du sol.
-	-- R6 : HipHeight vaut 0 et les jambes font 2 studs.
-	local height = humanoid.HipHeight + root.Size.Y / 2
-	if humanoid.RigType == Enum.HumanoidRigType.R6 then
-		height += 2
-	end
-	local position = point.Position + Vector3.new(0, height, 0)
+	local position = point.Position + Vector3.new(0, TrainingZone.standHeight(humanoid, root), 0)
 	return CFrame.lookAt(position, position + look.Unit)
 end
 
