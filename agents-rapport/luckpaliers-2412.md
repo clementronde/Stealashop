@@ -9,7 +9,8 @@ Statut : `Codé`, `Vérifié auto`. Interrupteur `LuckLadder` : éteint en PROD,
 - **ODDS sur chaque carte** : les chances sans puis avec le palier vendu (×2 acheté, carte ×4 : ×2 → ×4), les mêmes que le tirage.
 - **Caisse payante** : dès ×4, l'Épique ne sort plus. Sa ligne reste, à 0 % (vrai), et la note le dit : « Luck ×4: always Legendary or better ». À ×64 : Secret 36 %, Divin 64 %.
 - **Compte que Roblox restreint** : pas de vente, pas d'effet. **Pas de cadeau** Robux sur la Luck (l'échelle Cash n'est pas offrable non plus).
-- **Éteint** : la ×2 Luck à 199 R$, comme avant ; un palier déjà payé garde son effet.
+- **Éteint** : la ×2 Luck à 199 R$, comme avant ; un palier déjà payé garde son effet, et la ×2 n'est plus proposée à qui a mieux.
+- **Texte de la carte d'aujourd'hui** : « ×4 Luck: shelf boxes, wheel & crate, forever · replaces lower passes, adds up with boosts » (éteint : le texte d'avant). Les cartes v38 gardent ceux de Clément.
 
 ## La carte
 
@@ -47,8 +48,8 @@ Statut : `Codé`, `Vérifié auto`. Interrupteur `LuckLadder` : éteint en PROD,
 - **`luckpaliers`** (neuf, inscrit au lanceur) : attendus calculés à part par `attentes.py` (tables recopiées à la main, règle réécrite ; recoupés avec l'étude `luck64-2412`).
   - *chances* : vrai tirage du serveur (colis, rayon d'événement, `grantCrate`, roue) = vue = calcul, de 0 à 6 paliers, avec dose, compte restreint, zones 1, 3, 6 et 7. Passes `dev`, `prod` (tels quels : Ids 0, rien en vente), `coupe`, `sansgarde`.
   - *boutique* : vraie boutique et vraie vue ODDS, écrans v38 (cartes de Clément, une seule carte ×2, aucune carte Luck dans `DealsSection`) et d'aujourd'hui, PROD, Ids à 0, essai gratuit, compte restreint, MAX.
-  - *serveur* : vrai `MonetizationService` : achats un par un, faux signal d'achat refusé, retour, 1 200 objets de caisse payante à ×4 et ×64, PROD à l'Id 0.
-- **`luckpaliersmut`** : 31 mutants, un par règle, dont deux Ids DEV inversés et un Id posé en PROD.
+  - *serveur* : vrai `MonetizationService` : achats un par un confirmés par Roblox (`GetPassOwnershipAsync`), faux signal refusé, retour, essai gratuit du ×64 puis sa fin (Luck et caisse payante reviennent à ×2), achat pendant une panne de Roblox, 2 000 objets de caisse payante, PROD à l'Id 0.
+- **`luckpaliersmut`** : 37 mutants, un par règle, dont deux Ids DEV inversés et un Id posé en PROD.
 - **Attentes changées exprès** (L-970, copies `.avant-l970note`) : `oddsfix` (notes et « WHEN ACTIVE » ; trois mutants de plus, un retiré : la règle qu'il cassait n'existe plus) et `l885` (mention d'arrondi courte, écran sans `RoundNote`).
 
 - **Lancements** : 21 bancs essentiels (dont `luckpaliers`, `luckp3`, `oddsfix`, `caisse5`, `odds2`, `oddsconform`, `robuxcrate`, `boutiquev38`, `catalogue950`, `cadeau`, `offres984`, `publicationpaires`) puis 46 voisins et mutants : dossiers dans le rendu. Typecheck 28 / 1, comme la base.
@@ -63,8 +64,8 @@ Statut : `Codé`, `Vérifié auto`. Interrupteur `LuckLadder` : éteint en PROD,
 
 - P0 si faux (Robux) : chance montrée ≠ chance tirée, palier revendu, effet perdu. Couvert par les bancs et leurs mutants.
 - **Fiche pour Cantin** (achat, obligatoire avant la PROD)
-  - Préparer : DEV publié, compte admin, boutique ouverte sur TOP DEALS.
-  - Faire : admin → Give gamepass → `×2 Luck`, puis `×4 Luck` ; ouvrir ODDS sur la carte à chaque fois ; ODDS de la caisse exclusive.
-  - Observer : la carte passe à ×4 puis ×8 ; ODDS dit « ×2 → ×4 » puis « ×4 → ×8 » ; la caisse dit « always Legendary or better ».
-  - Problème si : deux cartes Luck, un prix qui n'est pas celui de Roblox, un palier déjà donné encore en vente.
-  - Déjà vérifié auto : tirages, chances, Ids, refus. Durée : 3 min.
+  - Préparer : Play dans Studio, place DEV, compte admin (un achat y est un achat de test, aucun Robux pris). Admin → Give gamepass → `×2 Luck`.
+  - Faire : boutique → TOP DEALS → carte ×4 Luck : ouvrir ODDS, puis **acheter le ×4** ; relire la carte, ODDS et l'ODDS de la caisse exclusive.
+  - Observer : la fenêtre de Roblox dit **×4 Luck, 49 Robux**, comme la carte ; après l'achat, la carte passe à ×8 (99) ; ODDS dit « ×2 → ×4 » avant, « ×4 → ×8 » après ; la caisse dit « always Legendary or better ».
+  - Problème si : un autre prix ou un autre nom sur la fenêtre, deux cartes Luck, un palier déjà acheté encore en vente. Si la carte ne bouge pas et que la Sortie dit « sans possession confirmée par Roblox : rien donné » : Studio n'a pas confirmé l'achat de test (la doc de Roblox ne dit pas s'il le fait) ; me l'envoyer, puis finir avec Give gamepass → `×4 Luck`.
+  - Déjà vérifié auto : tirages, chances, Ids, refus, achat confirmé, essai gratuit et sa fin, panne de Roblox. Durée : 5 min.

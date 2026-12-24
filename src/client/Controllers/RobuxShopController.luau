@@ -1121,15 +1121,21 @@ function L950.shown(offer: Offer): boolean
 end
 -- Cartes montrées des deux familles (v2State : cartes refaites quand le facteur en cours change).
 function L950.state(): string
-	local out = Monetization.LuckCardKey(passOwned) or "" -- L-1035 : la carte Luck montrée (palier suivant) aussi
+	local out = Monetization.LuckCardKey(passOwned) or (if Monetization.LuckMultiplier(passOwned) > 2 then "-" else "") -- L-1035 : la carte Luck montrée aussi (passShown)
 	for _, kind in (Monetization :: any).ServerBoosts.Kinds do
 		out ..= L950.card(kind) or ""
 	end
 	return out
 end
--- L-1035 (Features.LuckLadder) : une seule carte de Luck permanente, celle du palier suivant. Coupé : la ×2 Luck, comme avant.
+-- L-1035 (Features.LuckLadder) : une seule carte de Luck permanente, celle du palier suivant. Coupé : la ×2 Luck, comme avant, sauf
+-- pour qui a déjà un palier plus haut (acheté avant la coupure, il compte toujours) : elle ne lui apporterait rien.
 function L950.passShown(offer: Offer): boolean
-	return offer.pass == nil or not Monetization.IsLuckTier(offer.key) or offer.key == Monetization.LuckCardKey(passOwned)
+	if offer.pass == nil or not Monetization.IsLuckPass(offer.key) then
+		return true
+	elseif Monetization.IsLuckTier(offer.key) then
+		return offer.key == Monetization.LuckCardKey(passOwned)
+	end
+	return owns(offer) or Monetization.LuckMultiplier(passOwned) <= (offer.pass.LuckFactor or 1)
 end
 -- Modèle de Clément de l'offre (hors de l'écran) pour la section `tab`, ou nil (interrupteur coupé, modèle absent, autre offre).
 function L950.template(tab: Tab, offer: Offer): GuiObject?

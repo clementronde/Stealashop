@@ -371,8 +371,13 @@ local L950 = switchOn("RobuxCatalogL950")
 -- L-1035 (Clément ; Cantin 24/12 : ×64, sans plafond ; Features.LuckLadder, LuckLadderDev) : Luck permanente en paliers ×2 → ×64,
 -- une seule carte, comme Cash et Speed ; seulement là où la ×2 Luck se vend. Coupé : la ×2 Luck seule, à 199 R$, comme avant.
 local LUCK_TIERS = switchOn("LuckLadder") and L950 and LUCK_V2
+-- Texte d'effet d'un palier : le plus haut remplace les autres, seuls les boosts s'ajoutent. Coupé : celui d'avant.
 local function luckEffect(factor: number): string
-	return if LUCK_P3_TEXTS then `×{factor} Luck: shelf boxes, wheel & crate, forever · adds up` else `×{factor} luck on every box, forever`
+	if not LUCK_P3_TEXTS then
+		return `×{factor} luck on every box, forever`
+	end
+	local rule = if not LUCK_TIERS then "adds up" elseif factor > 2 then "replaces lower passes, adds up with boosts" else "adds up with boosts"
+	return `×{factor} Luck: shelf boxes, wheel & crate, forever · {rule}`
 end
 local VIP_EFFECT = if VIP_X2
 	then "+15% income, +15% speed, VIP title, chat tag"

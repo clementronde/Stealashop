@@ -36,6 +36,12 @@ my @mutants = (
 	["écran d'aujourd'hui : paliers hors de la carte de Clément", "boutique:actuel", $S, "offer.pass ~= nil and Monetization.IsLuckPass(offer.key) then", "offer.key == \"DoubleLuck\" then"],
 	["note du téléphone : trois lignes", "boutique:deals", $C, "RoundedEnd = \"%s · rounded", "RoundedEnd = \"%s\\nRounded"],
 	["gamepass donné sur le seul signal du client", "serveur:dev", $V, "MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.Id)", "true or MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.Id)"],
+	["achat confirmé pris pour un essai", "serveur:dev", $V, "return if info.Owned == true then \"Owned\" elseif", "return if false then \"Owned\" elseif"],
+	["essai pris pour un achat", "serveur:dev", $V, "elseif info.Active == true then \"Trial\" else \"None\"", "elseif info.Active == true then \"Owned\" else \"None\""],
+	["essai fini, Luck gardée", "serveur:dev", $V, "			setOwned(player, pass, false, \"essai gratuit fini\")\n", ""],
+	["panne de Roblox : l'acheteur n'a rien", "serveur:dev", $V, "					MonetizationService.Trials.start(player, pass, false)\n", ""],
+	["interrupteur recoupé : la ×2 vendue à qui a mieux", "boutique:prod", $S, "return owns(offer) or Monetization.LuckMultiplier(passOwned) <= (offer.pass.LuckFactor or 1)", "return true"],
+	["texte : les paliers ont l'air de s'additionner", "chances:dev", $M, "replaces lower passes, adds up", "adds up"],
 );
 if ($ARGV[0] eq "liste") { my $n = 0; printf "%d|%s|%s\n", ++$n, $_->[1], $_->[0] for @mutants; exit 0; }
 my ($n, $src) = @ARGV;

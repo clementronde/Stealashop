@@ -128,6 +128,9 @@ do
 		check(pass ~= nil and pass.Price == prices[i] and pass.LuckFactor == FACTORS[i] and pass.DisplayName == `×{FACTORS[i]} Luck`, `{key} : ×{FACTORS[i]} Luck à {prices[i]} R$ (lu {pass and pass.DisplayName}, {pass and pass.Price})`)
 		check(pass.Id == (if PASSE == "prod" then prodIds else devIds)[i], `{key} : Id {pass.Id}, attendu {(if PASSE == "prod" then prodIds else devIds)[i]}`)
 		check(pass.Ready == (i == 1 or ON), `{key} : {if pass.Ready then "en vente" else "pas en vente"}`)
+		-- Le plus haut palier remplace les autres, seuls les boosts s'ajoutent : jamais « ×2 et ×4 s'additionnent ».
+		local effect = `×{FACTORS[i]} Luck: shelf boxes, wheel & crate, forever · {if not ON then "adds up" elseif i == 1 then "adds up with boosts" else "replaces lower passes, adds up with boosts"}`
+		check(pass.Effect == effect, `{key} : « {pass.Effect} »`)
 		check(Monetization.GiftOfferFor(key) == nil and Monetization.Gifts.ByKey[key] == nil, `{key} : pas de cadeau`)
 		check(Monetization.IsLuckTier(key) == ON and Monetization.IsLuckPass(key), `{key} : palier de la carte {if ON then "allumé" else "coupé"}, gamepass de Luck toujours`)
 	end

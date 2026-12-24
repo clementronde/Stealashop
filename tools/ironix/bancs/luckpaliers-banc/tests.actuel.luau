@@ -23,7 +23,7 @@ for i = 0, 6 do
 	check(luckCards() == key, `{i} palier(s) : une carte, {key} (lu « {luckCards()} »)`)
 	check(where(key) == FROM and el(key, "Icon").Image == "rbxassetid://Template_DoubleLuck", `{key} : carte et image de Clément ({where(key)})`)
 	local factor = ({ 2, 4, 8, 16, 32, 64 })[at]
-	check(text(key, "ItemName") == `×{factor} Luck` and text(key, "F2R_Shadow_ItemName") == `×{factor} Luck` and text(key, "Effect") == `×{factor} Luck: shelf boxes, wheel & crate, forever · adds up`, `{key} : « {text(key, "ItemName")} », « {text(key, "Effect")} »`)
+	check(text(key, "ItemName") == `×{factor} Luck` and text(key, "F2R_Shadow_ItemName") == `×{factor} Luck` and text(key, "Effect") == `×{factor} Luck: shelf boxes, wheel & crate, forever · {if not ON then "adds up" elseif factor == 2 then "adds up with boosts" else "replaces lower passes, adds up with boosts"}`, `{key} : « {text(key, "ItemName")} », « {text(key, "Effect")} »`)
 	check(vis(key, "ChancesButton") == "true", `{key} : ODDS montré`)
 	local owned = if ON then i == 6 else i > 0
 	check((vis(key, "Owned") == "true") == owned and (vis(key, "BuyButton") == "true") == not owned, `{key} : {if owned then "possédé" else "à vendre"}`)

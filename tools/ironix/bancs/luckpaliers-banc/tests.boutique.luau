@@ -316,6 +316,17 @@ else
 	for _, key in LUCK_KEYS do
 		own(key, nil)
 	end
+	-- Interrupteur recoupé après une vente : un palier plus haut compte toujours, la ×2 ne lui apporterait rien. Un essai ne compte pas.
+	settle()
+	check(#cardsOf(LUCK_KEYS) == 1, "sans palier : la ×2 Luck proposée")
+	own("LuckTier8", true)
+	settle()
+	check(#cardsOf(LUCK_KEYS) == 0, `×8 déjà payé, interrupteur recoupé : la ×2 Luck n'est plus proposée ({#cardsOf(LUCK_KEYS)})`)
+	P1:SetAttribute("PassTrialLuckTier8", true)
+	settle()
+	check(#cardsOf(LUCK_KEYS) == 1, "×8 en essai seulement : la ×2 Luck proposée")
+	P1:SetAttribute("PassTrialLuckTier8", nil)
+	own("LuckTier8", nil)
 	settle()
 	local note = odds(cardsOf(LUCK_KEYS)[1]:FindFirstChild("ChancesButton", true))
 	check(note == "Your Luck adds up: ×1 → ×2, forever\nNo lockpick · rounded to 5 digits", `ODDS de la ×2 Luck : « {note} »`)
