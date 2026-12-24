@@ -10,12 +10,13 @@
 -- SecondAlarmPlayers. Celui qui attend depuis le plus longtemps (son arrivée, ou sa dernière panne) d'abord. Jamais : Refusal.
 -- En panne : attribut AlarmBroken de la parcelle ; SkillTreeService arrête le verrou gratuit et le refuse jusqu'à l'aube ; ce qui
 -- est acheté (verrou, bouclier) et toutes les autres défenses marchent.
--- Perdue : à l'aube, il manque un objet pris DANS cette boutique pendant cette nuit et mis en sûreté par un voleur
--- (PvPService.OnTheftEnded, « Stolen »). Ne manque pas : repris en route ; revolé au voleur et rapporté chez soi (même uid dans le
--- profil) ; racheté avec Revenge avant l'aube (RevengeService.OnDelivered). Ne comptent pas : un objet déjà parti avant la nuit,
--- même ramassé au sol par un autre pendant la nuit ; un vol encore en route à l'aube. Les nuits déjà gagnées le restent.
--- Ne compte pas, ni gagnée ni perdue : le propriétaire est parti ; moins de MinPlayers joueurs à l'aube ; nuit lancée ou écourtée
--- par NightCycleService.SkipTo ailleurs qu'au DEV ou dans une place d'essai de Studio.
+-- Perdue : à l'aube, un objet pris DANS cette boutique pendant cette nuit n'a pas été repris : mis en sûreté par un voleur
+-- (PvPService.OnTheftEnded, « Stolen »), dans ses bras ou au sol. Repris : revenu en route ; revolé au voleur et rapporté chez soi (même
+-- uid dans le profil), même vendu ensuite ; racheté avec Revenge avant l'aube (RevengeService.OnDelivered, pour CE vol). Un objet déjà
+-- parti avant la nuit ne compte pas, même ramassé au sol par un autre pendant la nuit. Les nuits déjà gagnées le restent.
+-- Ne compte pas, ni gagnée ni perdue : le propriétaire est parti ; il a rangé plus de StashShare du revenu qu'il exposait (attribut
+-- « Void », watchStock ; prévenu une fois) ; moins de MinPlayers joueurs à l'aube ; nuit lancée ou écourtée par
+-- NightCycleService.SkipTo ailleurs qu'au DEV ou dans une place d'essai de Studio.
 -- Gagnée : NightsSurvived du profil + 1, sauvegarde demandée tout de suite. Rien d'autre n'est écrit : les récompenses s'en déduisent.
 -- Affichage : les écrans de Clément suivent les attributs (NightQuestController) ; tant qu'un écran n'est pas dans StarterGui, la même
 -- chose part par Shared/Announce, jamais les deux.
@@ -50,18 +51,23 @@ local PvPService = require(script.Parent.PvPService)
 local RevengeService = require(script.Parent.RevengeService)
 local SkillTreeService = require(script.Parent.SkillTreeService)
 local TutorialService = require(script.Parent.TutorialService)
+local UnboxService = require(script.Parent.UnboxService)
 
 local MESSAGES = NightQuests.Messages
 local OPEN_ATTRIBUTE = "NightStreetOpen" -- NightCycleService
 
-type Theft = { ItemId: string, ThiefId: number, Bought: boolean } -- Bought : copie rachetée avec Revenge
+type Theft = { ItemId: string, ThiefId: number, At: number } -- At : os.time() du dépôt
 
 -- Une boutique en panne, cette nuit.
 type Night = {
 	Plot: Model,
 	Taken: { [string]: boolean }, -- uid des objets pris dans la boutique depuis la tombée de la nuit
 	Carried: { [Player]: string }, -- uid que porte chaque voleur
-	Stolen: { [string]: Theft }, -- par uid : pris cette nuit, mis en sûreté par un voleur
+	Stolen: { [string]: Theft }, -- par uid : pris cette nuit, mis en sûreté par un voleur, pas repris
+	Stock: { [string]: number }, -- revenu de chaque objet exposé au moment de la panne, par uid
+	StashedFor: number, -- s passées avec trop d'objets rangés
+	Warned: boolean,
+	Void: boolean, -- trop d'objets rangés, trop longtemps : la nuit ne compte plus
 	Test: boolean, -- panne demandée par Test : compte même à moins de MinPlayers
 }
 
@@ -75,8 +81,8 @@ local chosenTonight: { [number]: boolean } = {}
 local waitingSince: { [Player]: number } = {} -- os.clock() de l'arrivée, puis de la dernière panne
 local anchors: { [Player]: { Position: Vector3, At: number } } = {} -- dernier vrai déplacement
 
-local function notify(player: Player, message: string)
-	Net.Server.Notify:Fire(player, message, "Info")
+local function notify(player: Player, message: string, kind: string)
+	Net.Server.Notify:Fire(player, message, kind)
 end
 
 -- Écran de Clément posé dans StarterGui : le client le montre, aucune annonce à envoyer.
@@ -162,7 +168,11 @@ local function breakAlarm(player: Player, test: boolean): boolean
 	if plot == nil then
 		return false
 	end
-	nights[player] = { Plot = plot, Taken = {}, Carried = {}, Stolen = {}, Test = test }
+	local stock: { [string]: number } = {}
+	for _, item in DisplayService.GetExposed(player) do
+		stock[item.Uid] = item.Income
+	end
+	nights[player] = { Plot = plot, Taken = {}, Carried = {}, Stolen = {}, Stock = stock, StashedFor = 0, Warned = false, Void = false, Test = test }
 	chosenTonight[player.UserId] = true
 	waitingSince[player] = os.clock()
 	plot:SetAttribute(NightQuests.PlotAttribute, true)
@@ -179,14 +189,52 @@ local function breakAlarm(player: Player, test: boolean): boolean
 	return true
 end
 
--- Fin de la panne de `player`. `verdict` : « Won », « Lost », ou nil (la nuit ne compte pas).
-local function close(player: Player, verdict: string?)
+-- Fin de la panne de `player`, sans verdict.
+local function close(player: Player)
 	local night = nights[player]
 	if night then
 		nights[player] = nil
 		night.Plot:SetAttribute(NightQuests.PlotAttribute, nil)
 		player:SetAttribute(NightQuests.SpotAttribute, nil)
-		player:SetAttribute(NightQuests.StateAttribute, verdict)
+		player:SetAttribute(NightQuests.StateAttribute, nil)
+	end
+end
+
+-- Le propriétaire a-t-il rangé lui-même plus de StashShare de ce qu'il exposait ? Un objet pris par un voleur cette nuit n'est jamais
+-- « rangé », quoi qu'il devienne ; un objet remis en place, ou un autre exposé à sa place, compte.
+local function isStashed(player: Player, night: Night): boolean
+	local shown: { [string]: boolean } = {}
+	local total, kept = 0, 0
+	for _, item in DisplayService.GetExposed(player) do
+		shown[item.Uid] = true
+		if night.Stock[item.Uid] == nil then
+			kept += item.Income
+		end
+	end
+	for uid, income in night.Stock do
+		total += income
+		if shown[uid] or night.Taken[uid] then
+			kept += income
+		end
+	end
+	return total - kept > total * NightQuests.StashShare
+end
+
+local function watchStock(seconds: number)
+	for player, night in nights do
+		if night.Void or not isStashed(player, night) then
+			continue
+		end
+		if not night.Warned then
+			night.Warned = true
+			notify(player, MESSAGES.Stashed, "Warning")
+		end
+		night.StashedFor += seconds
+		if night.StashedFor >= NightQuests.StashSeconds then
+			night.Void = true
+			player:SetAttribute(NightQuests.StateAttribute, "Void")
+			print(`[NightQuestService] {player.Name} a rangé ses objets : sa nuit ne compte plus`)
+		end
 	end
 end
 
@@ -217,10 +265,10 @@ local function nightfall()
 	end
 end
 
--- Un objet volé cette nuit lui manque-t-il encore ?
-local function isRobbed(night: Night, data: any): boolean
-	for uid, theft in night.Stolen do
-		if not theft.Bought and data.Items[uid] == nil then
+-- Un objet pris cette nuit n'est-il pas repris ? Chez un voleur, dans ses bras, ou tombé au sol.
+local function isRobbed(player: Player, night: Night): boolean
+	for uid in night.Taken do
+		if night.Stolen[uid] or DisplayService.IsHeld(player, uid) or UnboxService.IsFloorHeld(player, uid) then
 			return true
 		end
 	end
@@ -252,25 +300,31 @@ local function lose(player: Player, data: any)
 	end
 end
 
+local function judge(player: Player, night: Night, forced: boolean, present: number)
+	local data: any = DataService.Get(player)
+	if data == nil or night.Void then
+		return
+	elseif forced then
+		notify(player, MESSAGES.Forced, "Info")
+	elseif present < NightQuests.MinPlayers and not night.Test then
+		notify(player, MESSAGES.TooFew, "Info")
+	elseif isRobbed(player, night) then
+		lose(player, data)
+		player:SetAttribute(NightQuests.StateAttribute, "Lost")
+	else
+		win(player, data)
+		player:SetAttribute(NightQuests.StateAttribute, "Won") -- en dernier : l'écran lit le nombre de nuits à ce moment
+	end
+end
+
 local function dawn()
 	local forced = NightCycleService.WasNightForced() and not BaseShieldService.TestAllowed()
 	local present = #Players:GetPlayers()
 	for player, night in table.clone(nights) do
-		local data: any = DataService.Get(player)
-		if data == nil then
-			close(player)
-		elseif forced then
-			close(player)
-			notify(player, MESSAGES.Forced)
-		elseif present < NightQuests.MinPlayers and not night.Test then
-			close(player)
-			notify(player, MESSAGES.TooFew)
-		elseif isRobbed(night, data) then
-			close(player, "Lost")
-			lose(player, data)
-		else
-			win(player, data) -- d'abord le nombre de nuits : l'écran le lit au changement d'état
-			close(player, "Won")
+		close(player) -- l'alarme d'abord : une erreur plus bas ne la laisse jamais en panne
+		local ok, err = pcall(judge :: any, player, night, forced, present) -- :: any : l'ancien solveur croit que pcall ne renvoie qu'une valeur
+		if not ok then
+			warn(`[NightQuestService] nuit de {player.Name} : {err}`)
 		end
 	end
 end
@@ -289,6 +343,16 @@ local function onTheftStarted(thief: Player, victim: Player)
 end
 
 local function onTheftEnded(thief: Player, victim: Player, itemId: string, result: string)
+	-- Le « voleur » est lui-même en panne : ce qu'il vient de rapporter chez lui est repris, pour de bon.
+	local own = nights[thief]
+	local data: any = if own then DataService.Get(thief) else nil
+	if own and data and result == "Stolen" then
+		for uid in own.Stolen do
+			if data.Items[uid] ~= nil then
+				own.Stolen[uid] = nil
+			end
+		end
+	end
 	local night = nights[victim]
 	local uid = if night then night.Carried[thief] else nil
 	if night == nil or uid == nil then
@@ -296,19 +360,20 @@ local function onTheftEnded(thief: Player, victim: Player, itemId: string, resul
 	end
 	night.Carried[thief] = nil
 	if result == "Stolen" and night.Taken[uid] then
-		night.Stolen[uid] = { ItemId = itemId, ThiefId = thief.UserId, Bought = false }
+		night.Stolen[uid] = { ItemId = itemId, ThiefId = thief.UserId, At = os.time() }
 	end
 end
 
--- RevengeService : `buyer` vient de recevoir sa copie de l'objet volé par `thiefId`.
-local function onRevenge(buyer: Player, itemId: string, thiefId: number)
+-- RevengeService : `buyer` vient de recevoir sa copie de l'objet volé par `thiefId` à `stolenAt`. L'heure dit de quel vol il s'agit : la
+-- copie d'un vol du jour n'efface pas celui du même objet la nuit (à 1 s près : les deux heures sont lues dans le même dépôt).
+local function onRevenge(buyer: Player, itemId: string, thiefId: number, stolenAt: number)
 	local night = nights[buyer]
 	if night == nil then
 		return
 	end
-	for _, theft in night.Stolen do
-		if not theft.Bought and theft.ItemId == itemId and theft.ThiefId == thiefId then
-			theft.Bought = true
+	for uid, theft in night.Stolen do
+		if theft.ItemId == itemId and theft.ThiefId == thiefId and math.abs(theft.At - stolenAt) <= 1 then
+			night.Stolen[uid] = nil
 			return
 		end
 	end
@@ -391,7 +456,7 @@ end
 function NightQuestService.Start()
 	while active do
 		watchMoves()
-		task.wait(NightQuests.AfkInterval)
+		watchStock(task.wait(NightQuests.CheckInterval))
 	end
 end
 

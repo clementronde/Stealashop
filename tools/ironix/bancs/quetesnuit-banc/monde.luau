@@ -49,11 +49,25 @@ local MUTANTS = {
 	repris = { "vols", { QUEST, 'if result == "Stolen" and', "if" } },
 	avantlanuit = { "vols", { QUEST, "if PvPService.IsInside(thief, night.Plot) then", "if true then" } },
 	relais = { "vols", { QUEST, "\tnight.Carried[thief] = theft.ItemUid\n", "\tif PvPService.IsInside(thief, night.Plot) then night.Carried[thief] = theft.ItemUid end\n" } },
-	perduquandmeme = { "vols", { QUEST, "elseif isRobbed(night, data) then", "elseif false then" } },
-	revole = { "vols", { QUEST, "if not theft.Bought and data.Items[uid] == nil then", "if not theft.Bought then" } },
-	rachat = { "vols", { QUEST, "if not theft.Bought and data.Items[uid] == nil then", "if data.Items[uid] == nil then" } },
-	rachattout = { "vols", { QUEST, "if not theft.Bought and theft.ItemId == itemId and theft.ThiefId == thiefId then\n\t\t\ttheft.Bought = true\n\t\t\treturn", "if true then\n\t\t\ttheft.Bought = true" } },
-	rachatdit = { "vols", { REVENGE, "\t\ttask.spawn(listener, player, kept.Id, theft.Thief)\n", "" } },
+	perduquandmeme = { "vols", { QUEST, "elseif isRobbed(player, night) then", "elseif false then" } },
+	revole = { "vols", { QUEST, "\t\t\t\town.Stolen[uid] = nil\n", "\t\t\t\tlocal _ = uid\n" } },
+	revendu = { "vols", { QUEST, "\t\t\t\town.Stolen[uid] = nil\n", "\t\t\t\tlocal _ = uid\n" }, { QUEST, "if night.Stolen[uid] or", "if (night.Stolen[uid] and (DataService.Get(player) :: any).Items[uid] == nil) or" } },
+	redonne = { "renaissance", { QUEST, "\t\t\t\town.Stolen[uid] = nil\n", "\t\t\t\tlocal _ = uid\n" }, { QUEST, "if night.Stolen[uid] or", "if (night.Stolen[uid] and (DataService.Get(player) :: any).Items[uid] == nil) or" } },
+	enroute = { "vols", { QUEST, "DisplayService.IsHeld(player, uid) or", "false or" } },
+	enroutesol = { "vols", { QUEST, " or UnboxService.IsFloorHeld(player, uid) then", " then" } },
+	rachat = { "vols", { QUEST, "\t\t\tnight.Stolen[uid] = nil\n\t\t\treturn\n", "\t\t\treturn\n" } },
+	rachattout = { "vols", { QUEST, "if theft.ItemId == itemId and theft.ThiefId == thiefId and math.abs(theft.At - stolenAt) <= 1 then\n\t\t\tnight.Stolen[uid] = nil\n\t\t\treturn\n", "if true then\n\t\t\tnight.Stolen[uid] = nil\n" } },
+	rachatdujour = { "vols", { QUEST, " and math.abs(theft.At - stolenAt) <= 1 then", " then" } },
+	-- objets rangés
+	range = { "range", { QUEST, "\t\t\tnight.Void = true\n", "" }, { QUEST, '\t\t\tplayer:SetAttribute(NightQuests.StateAttribute, "Void")\n', "" } },
+	rangetot = { "range", { CONFIG, "StashSeconds = 20", "StashSeconds = 1" } },
+	rangepart = { "range", { CONFIG, "StashShare = 0.5", "StashShare = 0.3" } },
+	rangevole = { "range", { QUEST, "if shown[uid] or night.Taken[uid] then", "if shown[uid] then" } },
+	rangeremplace = { "range", { QUEST, "\t\t\tkept += item.Income\n", "" } },
+	rangeavertit = { "range", { QUEST, "\t\t\tnight.Warned = true\n", "" } },
+	-- ordre à l'aube
+	fermedabord = { "erreur", { QUEST, "\t\tclose(player) -- l'alarme d'abord", "\t\t-- l'alarme d'abord" }, { QUEST, "present) -- :: any : l'ancien solveur croit que pcall ne renvoie qu'une valeur\n", "present)\n\t\tif ok then close(player) end\n" } },
+	rachatdit = { "vols", { REVENGE, "\t\ttask.spawn(listener, player, kept.Id, theft.Thief, theft.At)\n", "" } },
 	-- nuits
 	gagne = { "nuits", { QUEST, "+ 1\n\tdata.NightsSurvived", "\n\tdata.NightsSurvived" } },
 	ecrit = { "nuits", { QUEST, "\tdata.NightsSurvived = count\n", "" } },
@@ -77,6 +91,8 @@ local MUTANTS = {
 	pasprete = { "livre", { CONFIG, "return tier.Live and NightQuests.Count(value)", "return NightQuests.Count(value)" } },
 	essaiprod = { "essaiprod", { QUEST, "if not BaseShieldService.TestAllowed() then", "if false then" } },
 	essaiseul = { "essai", { QUEST, " and not night.Test then", " then" } },
+	skipdev = { "off", { NIGHT, 'live.On("NightQuests") == true', "true" } },
+	longlock = { "verrou", { TREE, "\tfreeLockEnd[plot] = now + duration\n", "\tfreeLockEnd[plot] = if ownsLongLock(player) then nil else now + duration\n" } },
 	coupe = { "off", { QUEST, 'active = LiveFeatures.On("NightQuests") and', "active =" } },
 	titrecoupe = { "off", { TITLES, "if features.NightQuests == true or (features.NightQuestsDev == true and dev) then", "if true then" } },
 	-- client
@@ -120,7 +136,7 @@ elseif SCENARIO == "forcee" or SCENARIO == "essaiprod" then
 	setFeature("NightStreetOpen", true)
 elseif SCENARIO == "fermee" then
 	setFeature("NightStreetOpenDev", false)
-elseif SCENARIO == "vols" then
+elseif SCENARIO == "vols" or SCENARIO == "renaissance" then
 	setFeature("DevPublishedPurchases", true) -- achats ouverts au DEV publié : Revenge se vend
 end
 -- Récompense livrée après coup : l'aura du 2e palier passe à Live = true entre deux serveurs.
@@ -161,6 +177,17 @@ for _, name in { "TelemetryService", "TutorialService", "AdminService", "Monetiz
 	moduleScript(SERVICES, name, `stub/{name}`)
 end
 SOURCES["stub/NightCycleService"] = SOURCES[NIGHT] -- a32 range déjà ce nom : le vrai service à la place du sien
+if SCENARIO == "renaissance" then -- la vraie renaissance ; ses voisins sans rôle ici ne font rien
+	setFeature("Rebirth", true)
+	setFeature("RebirthBT", true)
+	SOURCES["stub/Muet"] = "return setmetatable({ Priority = 100 }, { __index = function() return function() return nil end end })"
+	for _, name in { "CosmeticService", "IndexService", "InventoryService", "MachineVariantService", "RayonService", "ShopService", "TrainingService", "HeldItemService" } do
+		moduleScript(SERVICES, name, "stub/Muet")
+	end
+	SOURCES["stub/ToolService"] = string.gsub(SOURCES["stub/ToolService"], "return ToolService%s*$", "function ToolService.Equip() return true end function ToolService.RefreshDamage() end return ToolService")
+	SOURCES["stub/UnboxService"] = string.gsub(SOURCES["stub/UnboxService"], "return U%s*$", "function U.Refresh() end return U")
+	moduleScript(SERVICES, "RebirthService", "server/Services/RebirthService.luau")
+end
 for _, name in { "SkillTreeService", "BaseShieldService", "PlayerTitleService", "RevengeService", "NightQuestService" } do
 	moduleScript(SERVICES, name, `server/Services/{name}.luau`)
 end

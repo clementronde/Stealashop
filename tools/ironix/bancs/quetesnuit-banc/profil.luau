@@ -32,6 +32,9 @@ local BOUCHONS = {
 	BaseShieldService = function()
 		return { TestAllowed = function() return true end, IsShielded = function() return false end }
 	end,
+	DisplayService = function() -- aucun objet exposé : rien à voler ni à ranger
+		return { GetExposed = function() return {} end, IsHeld = function() return false end, IsHidden = function() return false end }
+	end,
 	RevengeService = function()
 		return { OnDelivered = function() end }
 	end,

@@ -27,7 +27,12 @@ local NightQuests = {
 	-- tapis compte comme absent, jamais volé par erreur.
 	AfkSeconds = 120,
 	AfkStuds = 3,
-	AfkInterval = 5, -- s entre deux relevés
+	CheckInterval = 1, -- s entre deux relevés des absents et des présentoirs
+
+	-- Ranger ses objets une fois choisi (relecture du 24/12) : plus de StashShare du revenu exposé au moment de la panne retiré par le
+	-- propriétaire lui-même, StashSeconds s en tout dans la nuit (le temps de déplacer un objet), et la nuit ne compte pas.
+	StashShare = 0.5,
+	StashSeconds = 20,
 
 	-- Récompenses de la 1re à la 5e nuit gagnée (Clément), gardées pour toujours, jamais volables -----------------------------------
 	-- Weapon (Bat Bat) : la puissance de la meilleure arme du joueur, jamais plus.
@@ -44,7 +49,8 @@ local NightQuests = {
 	-- Attributs répliqués, écrits par NightQuestService seul (l'heure de l'aube : NightPhaseEndsAt du Workspace) -----------------
 	PlotAttribute = "AlarmBroken", -- parcelle : true pendant la panne, sinon absent
 	CountAttribute = "NightsSurvived", -- Player : nuits gagnées
-	-- Player : « Holding » la nuit de sa panne, puis « Won » ou « Lost » de l'aube à la nuit suivante ; sinon absent.
+	-- Player : « Holding » la nuit de sa panne (« Void » : objets rangés, elle ne compte plus), puis « Won » ou « Lost » de l'aube à la
+	-- nuit suivante ; sinon absent.
 	StateAttribute = "NightQuest",
 	SpotAttribute = "NightQuestSpot", -- Player en panne : point de sa boutique (Vector3), pour le repère même quand elle est loin
 
@@ -82,6 +88,7 @@ local NightQuests = {
 		Keep = "You keep %s",
 		Survived = "%s survived the night!", -- aux autres, écrans posés ou non
 		SurvivedDetail = "Broken alarm, nothing lost",
+		Stashed = "Too many items put away: put them back, or this night won't count!",
 		TooFew = "Not enough players at dawn: this night doesn't count.",
 		Forced = "This night was cut short: it doesn't count.",
 	},

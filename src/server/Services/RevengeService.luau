@@ -44,8 +44,8 @@
 
 --
 -- API (serveur) :
---   RevengeService.OnDelivered(listener)   L-1043 : listener(acheteur, itemId, UserId du voleur) après chaque copie livrée par un
---                                          reçu. Sans yield ; une erreur ne touche jamais au don. Pour NightQuestService.
+--   RevengeService.OnDelivered(listener)   L-1043 : listener(acheteur, itemId, UserId du voleur, os.time() du vol) après chaque copie
+--                                          livrée par un reçu. Sans yield ; une erreur ne touche jamais au don. Pour NightQuestService.
 
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -85,7 +85,7 @@ local asking: { [Player]: { id: string, at: number } } = {} -- demande en cours,
 local opened: { [Player]: string } = {} -- dernier vol dont la fenêtre d'achat est vraiment partie
 local loadedAt: { [Player]: number } = {} -- os.clock() du chargement du profil
 local reserved: { [string]: Reservation } = {} -- [paire de joueurs] : copie achetée ou en cours d'achat
-local deliveredListeners: { (Player, string, number) -> () } = {}
+local deliveredListeners: { (Player, string, number, number) -> () } = {}
 
 ------------------------------------------------------------------------------
 -- Outils
@@ -516,7 +516,7 @@ local function grant(player: Player, data: any, offer: Offer): string
 		warn(`[RevengeService] rangement de la copie {kept.Id} : {err} (objet gardé dans l'inventaire)`)
 	end
 	for _, listener in deliveredListeners do
-		task.spawn(listener, player, kept.Id, theft.Thief)
+		task.spawn(listener, player, kept.Id, theft.Thief, theft.At)
 	end
 	local text = if slot then MESSAGES.Display else MESSAGES.Inventory
 	answer(player, theftId, if slot then "Display" else "Inventory", string.format(text, Items.ById[kept.Id].DisplayName))
@@ -527,7 +527,7 @@ end
 -- Démarrage
 ------------------------------------------------------------------------------
 
-function RevengeService.OnDelivered(listener: (buyer: Player, itemId: string, thiefId: number) -> ())
+function RevengeService.OnDelivered(listener: (buyer: Player, itemId: string, thiefId: number, stolenAt: number) -> ())
 	table.insert(deliveredListeners, listener)
 end
 

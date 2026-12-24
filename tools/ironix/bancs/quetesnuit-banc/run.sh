@@ -6,6 +6,7 @@
 #              reconnexion, perdue, reprise ; verdict à l'aube ;
 #   choix      chaque règle de choix, une par une ;      verrou   verrou gratuit coupé, verrou payé et bouclier gardés ;
 #   vols       chaque sorte de vol, repris ou racheté (vrai RevengeService) avant l'aube ;                     depart   propriétaire parti, trop peu de joueurs à l'aube ;
+#   renaissance  repris au voleur puis donné à la vraie renaissance ; range  objets rangés par le propriétaire ; erreur  à l'aube ;
 #   prive      serveur privé payant ;                    fermee   rue fermée la nuit ;
 #   forcee     nuit lancée ou écourtée sur la PROD ;     livre    récompense livrée après coup ;
 #   essai, essaiprod  NightQuestService.Test, au DEV et place PROD ouverte dans Studio ; prod  valeurs du dépôt en PROD ;
@@ -21,7 +22,7 @@ H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-$(cd "$H/../../../.." && pwd)}"; ROOT="${ROOT%/src}"; shift || true
 SRC="$ROOT/src"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
-SCENARIOS="${*:-nuits choix verrou vols depart prive fermee forcee livre essai essaiprod off prod client autres panneau profil}"
+SCENARIOS="${*:-nuits choix verrou vols renaissance range erreur depart prive fermee forcee livre essai essaiprod off prod client autres panneau profil}"
 LABEL="banc quetesnuit (alarme en panne, quêtes de nuit)"
 N="${NOTES_BANCS:-}"
 if [ -z "$N" ]; then
@@ -36,7 +37,7 @@ fi
 T="$(mktemp -d)"; trap 'rm -rf "${T:?}"' EXIT
 w() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else echo "$1"; fi; }
 FILES="shared client/Controllers/UI client/Controllers/NightQuest"
-for s in TheftAlertService PvPService BaseShieldService SkillTreeService BatService StatsService DisplayService PlotService WindowService CarryService NightCycleService NightQuestService PlayerTitleService RevengeService PvP/ShopAttack PvP/RobRules; do FILES="$FILES server/Services/$s.luau"; done
+for s in TheftAlertService PvPService BaseShieldService SkillTreeService BatService StatsService DisplayService PlotService WindowService CarryService NightCycleService NightQuestService PlayerTitleService RevengeService RebirthService PvP/ShopAttack PvP/RobRules; do FILES="$FILES server/Services/$s.luau"; done
 for c in NightQuestController ShopLockController TheftAlertController BatController ShelfBoxController; do FILES="$FILES client/Controllers/$c.luau"; done
 (cd "$SRC" && find $FILES -name '*.luau' | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }' > "$T/sources.luau"
 

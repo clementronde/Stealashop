@@ -109,12 +109,12 @@
 --       côté safe. Peut yield (2 s au plus). false s'il n'a pu aller nulle part.
 --   NightCycleService.WasNightForced() -> boolean           L-1043 : la nuit en cours, ou celle qui vient de finir, a été
 --                                                         lancée ou écourtée par SkipTo (lu par NightQuestService)
---   NightCycleService.SkipTo(phase, duration?) -> boolean   STUDIO ET JEU DEV SEULEMENT (test)
+--   NightCycleService.SkipTo(phase, duration?) -> boolean   STUDIO SEULEMENT (test), et jeu DEV avec Features.NightQuests
 --       Passe tout de suite à `phase` ("Day", "Warning", "Night", ou "Dawn" = "Day"), pour `duration`
 --       secondes si elle est donnée (sinon la durée de Config). Applique les effets comme le vrai
 --       cycle : quitter la nuit = aube, entrer dans la nuit = tombée de la nuit (même depuis la
---       nuit : nouvelle nuit complète). Ailleurs : ne fait rien, avertit et renvoie false. Au DEV depuis le 24/12 (L-1043,
---       essai d'une nuit de panne, NightQuestService.Test) ; le panneau admin garde ses propres refus.
+--       nuit : nouvelle nuit complète). Ailleurs : ne fait rien, avertit et renvoie false. Au DEV avec les quêtes de nuit
+--       allumées depuis le 24/12 (L-1043, NightQuestService.Test) ; le panneau admin garde ses propres refus.
 --   Même chose sans require, STUDIO SEULEMENT : la barre de commande serveur a son propre cache de
 --   modules (un require y relancerait le service et Net, note a10). En Play, barre serveur :
 --         workspace:SetAttribute("NightSkipTo", "Night 20")    -- ou "Warning 5", "Day", "Dawn"
@@ -1257,9 +1257,17 @@ function NightCycleService.SendHome(player: Player): boolean
 	return sendHome(player)
 end
 
+-- L-1043 : jeu DEV avec les quêtes de nuit allumées.
+local function devSkipOn(): boolean
+	local ok, live = pcall(function(): any
+		return require(Shared.LiveFeatures) :: any
+	end)
+	return IS_DEV and ok and type(live) == "table" and live.On("NightQuests") == true
+end
+
 function NightCycleService.SkipTo(target: string, duration: number?): boolean
-	if not IS_STUDIO and not IS_DEV then
-		warn("[NightCycleService] SkipTo est réservé aux tests dans Studio et au jeu DEV : ignoré")
+	if not IS_STUDIO and not devSkipOn() then
+		warn("[NightCycleService] SkipTo est réservé aux tests dans Studio (et au jeu DEV avec NightQuests) : ignoré")
 		return false
 	end
 	if not ENABLED or not started then

@@ -141,7 +141,7 @@ local function announce(owner: Player, limit: number)
 		task.wait(REFRESH)
 	end
 	TopSlot.Enqueue(OWNER, function()
-		if os.clock() >= limit or stateOf(owner) ~= "Holding" then
+		if os.clock() >= limit or owner:GetAttribute(NightQuests.SpotAttribute) == nil then -- plus en panne
 			return
 		elseif not free() then
 			task.spawn(announce, owner, limit) -- sa place vient d'être prise : elle attend de nouveau, sans bloquer la file
