@@ -17,15 +17,16 @@
 #   memoirepartout  cadeaux gardés en mémoire sur un vrai serveur (perdus à son arrêt) ; passe sansacces
 #   doublecompte  même reçu appelé deux fois pendant l'écriture : compté deux fois au classement
 #   hebdo      cadeau oublié de TOP ROBUX WEEK      sansecran  bouton cadeau montré sans l'écran de Clément (boutique)
+#   ecrancache  choix du joueur caché par la boutique ouverte    milieu  bouton cadeau laissé au milieu de la carte (boutique)
 #   bash mutants.sh [racine du dépôt]
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"
 OUTS="$(mktemp -d)"; trap 'rm -rf "$OUTS"' EXIT
-MUTANTS="acheteur deuxfois sansgarde roblox soimeme possede interdit coupe intention envol autocollect relecture lecturepanne envolgarde echelle recoupe hebdo doublecompte memoirepartout sansecran"
+MUTANTS="acheteur deuxfois sansgarde roblox soimeme possede interdit coupe intention envol autocollect relecture lecturepanne envolgarde echelle recoupe hebdo doublecompte memoirepartout sansecran ecrancache milieu"
 one() { # one <mutant> : sortie et code dans $OUTS
 	local mutant="$1" pass=on part=serveur
-	case "$mutant" in coupe) pass=off ;; recoupe) pass=sanspass ;; roblox | possede) pass=paliers ;; sansecran) pass=sansecran part=boutique ;; memoirepartout) pass=sansacces ;; esac
+	case "$mutant" in coupe) pass=off ;; recoupe) pass=sanspass ;; roblox | possede) pass=paliers ;; sansecran) pass=sansecran part=boutique ;; ecrancache | milieu) part=boutique ;; memoirepartout) pass=sansacces ;; esac
 	CADEAU_MUTANT="$mutant" PARTS="$part" PASSES="$pass" bash "$ME/run.sh" "$ROOT" > "$OUTS/$mutant.out" 2>&1
 	echo $? > "$OUTS/$mutant.code"
 }

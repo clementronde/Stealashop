@@ -873,6 +873,9 @@ local UiMotion = {
 			-- L-583 (08/12) : la vue « Détails des chances » (RobuxShop/ChanceView) s'ouvre aussi depuis la boutique et se
 			-- ferme avec elle ; sa version grise prend l'autre nom quand l'écran de Clément est incomplet.
 			"UI_ChanceDetails", "UI_ChanceDetailsFallback",
+			-- Cantin 24/12 : « quand je clique sur les cadeaux, il n'y a aucun UI » : le choix du joueur (GiftController) s'ouvre
+			-- depuis la boutique et se ferme avec elle ; sans cette ligne, il s'allumait et était caché dans la même image.
+			"UI_GiftPicker",
 			"UI_Obtained", -- L-999 (22/12) : la carte d'un achat s'ouvre par-dessus la boutique, et a son propre masque
 		},
 		YieldTo = { "Chase" }, -- clé du masque de ChaseFeelController

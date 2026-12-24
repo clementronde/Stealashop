@@ -602,7 +602,8 @@ local reducedNow = false
 -- exclusive ni une offre de chance (pas dans Monetization.Gifts). Coupé (Réserve, Cantin 18/12 : « il ne faut plus que le
 -- bouton cadeau […] soit visible ») : aucun bouton cadeau visible sur aucune carte, ceux que la maquette laisse visibles
 -- compris, et aucun clic branché. Sur la table du module (plafond de variables locales du fichier).
-RobuxShopController.Gift = { controller = nil :: any, tried = false }
+-- Gap, Far : parts de la largeur de la carte, écart voulu avec le bouton d'achat et écart à partir duquel il est mal posé.
+RobuxShopController.Gift = { controller = nil :: any, tried = false, Gap = 0.013, Far = 0.06 }
 
 function RobuxShopController.Gift.on(): boolean
 	local on: (() -> boolean)? = (Monetization :: any).GiftsOn
@@ -662,6 +663,21 @@ function RobuxShopController.Gift.bind(card: any): RBXScriptConnection?
 	local shadow = if button.Parent then button.Parent:FindFirstChild("F2R_Shadow_" .. button.Name) else nil
 	card.gift = button
 	card.giftShadow = if shadow and shadow:IsA("GuiObject") then shadow else nil
+	-- Cantin 24/12 : sur les boosts de l'écran actuel (×2 Cash, ×2 Speed, Lock), le bouton cadeau flottait au milieu de la carte, à 13 %
+	-- du bouton d'achat ; les autres cartes l'ont à 1,3 à 4 %. Trop loin : il se colle au bouton d'achat, au même écart que les
+	-- grandes cartes. La v38 de Clément l'a déjà à sa place.
+	local buy: GuiObject? = card.buy
+	local a: Vector2?, b: Vector2? = button.AnchorPoint, if buy then buy.AnchorPoint else nil -- nil : faux écran d'un banc
+	if buy and buy.Parent == button.Parent and a ~= nil and a.X == 0 and b ~= nil and b.X == 0 then
+		local self = RobuxShopController.Gift
+		local shift = buy.Position.X.Scale - button.Size.X.Scale - self.Gap - button.Position.X.Scale
+		if shift > self.Far - self.Gap then
+			for _, object in { button, card.giftShadow } :: { GuiObject } do
+				local at = object.Position
+				object.Position = UDim2.new(at.X.Scale + shift, at.X.Offset, at.Y.Scale, at.Y.Offset)
+			end
+		end
+	end
 	RobuxShopController.Gift.refresh(card)
 	local function open()
 		local controller = RobuxShopController.Gift.module()

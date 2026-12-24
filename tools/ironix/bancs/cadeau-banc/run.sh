@@ -145,6 +145,8 @@ prepare() { # prepare <copie> <passe>
 		hebdo) subst "$G" 1 'MonetizationService\.WeeklyRobux\(buyer, offer\)' 'local _ = offer' || return 1 ;;
 		doublecompte) subst "$G" 1 'if purchases\[purchaseId\] == nil then -- relu' 'if true then -- relu' || return 1 ;;
 		sansecran) subst "$COPY/client/Controllers/GiftController.luau" 1 'return resolveView\(\) ~= nil' 'return true' || return 1 ;;
+		ecrancache) subst "$COPY/shared/Config/UiMotion.luau" 1 '^\t\t\t"UI_GiftPicker",' '' || return 1 ;;
+		milieu) subst "$COPY/client/Controllers/RobuxShopController.luau" 1 'if shift > self\.Far - self\.Gap then' 'if false then' || return 1 ;;
 		*) echo "  mutant inconnu : $CADEAU_MUTANT"; return 1 ;;
 	esac
 	return 0

@@ -12,6 +12,17 @@ local HUD = buildHud(PLAYER_GUI)
 local V2 = buildRobuxShopV2(PLAYER_GUI)
 local function buyButton(parent)
 	local buy = make("TextButton", { Name = "BuyButton", Text = "" }, parent)
+	-- Places relevées dans la place DEV le 24/12 : les boosts ont le cadeau à 13 % de la carte du bouton d'achat, le reste à 1,3 à 4 %.
+	local boost = string.sub(parent.Parent.Parent.Name, 1, 6) == "Boosts"
+	buy.Position, buy.Size = if boost then UDim2.fromScale(0.7887, 0.425) else UDim2.fromScale(0.579, 0.6292), if boost then UDim2.fromScale(0.1903, 0.4978) else UDim2.fromScale(0.3816, 0.33)
+	buy.AnchorPoint = Vector2.new(0, 0)
+	for _, name in { "GiftButton", "F2R_Shadow_GiftButton" } do
+		local gift = parent:FindFirstChild(name)
+		if gift then
+			gift.AnchorPoint = Vector2.new(0, 0)
+			gift.Position, gift.Size = if boost then UDim2.fromScale(0.5586, 0.4741) else UDim2.fromScale(0.3882, 0.6292), if boost then UDim2.fromScale(0.0968, 0.5172) else UDim2.fromScale(0.1645, 0.304)
+		end
+	end
 	local content = make("Frame", { Name = "Content" }, buy)
 	make("ImageLabel", { Name = "RobuxIcon" }, content)
 	make("TextLabel", { Name = "Price", Text = "" }, content)
@@ -191,6 +202,18 @@ else
 	check(list:FindFirstChild("Player_101") == nil, "jamais soi-même")
 	check(list.Player_202.PlayerName.Text == "Bo" and list.Player_203.PlayerName.Text == "Cleo", "noms affichés")
 	check(list.Player_202.Owned.Visible == false and list.Player_203.Owned.Visible == false, "produit : jamais « Already owned »")
+	-- Cantin 24/12 : « quand je clique, il n'y a aucun UI ». Boutique ouverte, le masque de la fenêtre cache tout écran absent de sa
+	-- liste : ceux qui s'ouvrent depuis la boutique doivent y être.
+	local focusModule = CONTROLLERS:FindFirstChild("UI"):FindFirstChild("PanelFocus") or moduleScript(CONTROLLERS:FindFirstChild("UI"), "PanelFocus", "client/Controllers/UI/PanelFocus.luau")
+	local kept = requireModule(focusModule, "client").Spec({ V2 }, {}).KeepScreens
+	check(table.find(kept, "UI_GiftPicker") ~= nil and table.find(kept, "UI_ChanceDetails") ~= nil, "boutique ouverte : le choix du joueur et les chances restent à l'écran")
+	check(table.find(kept, "UI_Displayed") == nil or table.find(kept, "UI_HUD") == nil, "le reste de l'UI est bien caché")
+	-- Cantin 24/12 : boutons cadeau au milieu de la carte sur ×2 Cash, ×2 Speed et Lock.
+	local far, near26 = card("CashX2"), card("Cash10")
+	local moved = far:FindFirstChild("GiftButton", true)
+	check(math.abs(moved.Position.X.Scale - 0.6789) < 0.0005 and math.abs(moved.Position.Y.Scale - 0.4741) < 0.0005, `×2 Cash : cadeau collé au bouton d'achat ({moved.Position.X.Scale})`)
+	check(math.abs(far:FindFirstChild("F2R_Shadow_GiftButton", true).Position.X.Scale - 0.6789) < 0.0005, "son ombre aussi")
+	check(math.abs(near26:FindFirstChild("GiftButton", true).Position.X.Scale - 0.3882) < 0.0005, "carte déjà bien posée : rien ne bouge")
 	click(list.Player_203)
 	advance(0.3)
 	local sent = fires()
