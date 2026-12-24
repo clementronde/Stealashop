@@ -213,6 +213,7 @@ for _, key in { "ServerLuck2", "Luck3", "Crate" } do
 		check(title == "DROP CHANCES (%)", `{key} : titre « DROP CHANCES (%) » ({title})`)
 		local mention = "Probabilities are rounded"
 		if CLEMENT then
+			mention = "ounded to 5 digits" -- 24/12 (L-970) : la mention courte, la note tient sur deux lignes au téléphone
 			check(string.find(note, mention, 1, true) ~= nil, `{key} : mention à la suite de Note (pas de RoundNote chez Clément)`)
 		else
 			local roundNote = v:FindFirstChild("RoundNote", true)

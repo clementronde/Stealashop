@@ -5657,6 +5657,14 @@ local Features = {
 	-- avant que les animations des armes 7 à 12 partent dans la place publique. false = tout le contrat chargé à l'apparition, comme avant.
 	WeaponAnimsOnDemand = false,
 	WeaponAnimsOnDemandDev = true,
+	-- L-1035 (Clément ; décidé par Cantin le 24/12 : jusqu'à ×64, sans plafond, caisse exclusive comprise) : la Luck permanente par
+	-- paliers ×2, ×4, ×8, ×16, ×32, ×64 (19, 49, 99, 199, 399, 799 R$), comme Cash et Speed : une seule carte, celle du palier suivant,
+	-- puis MAX ; le plus haut palier possédé compte seul (Config/Monetization.LuckTiers, OpenLuck.PassFactorOf, ChanceDetails, ODDS). Il
+	-- faut RobuxCatalogL950 et LuckModelV2. Lu au démarrage. Le jour où il passe à true : créer les 5 passes PROD et mettre la ×2 Luck
+	-- à 19 R$ chez Roblox. Achat Robux : PROD après l'essai de Cantin. false = la ×2 Luck à 199 R$ seule, comme avant ; un palier
+	-- déjà payé garde son effet (PaidEffectKept).
+	LuckLadder = false,
+	LuckLadderDev = true,
 }
 
 export type Features = typeof(Features)

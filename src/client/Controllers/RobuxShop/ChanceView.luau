@@ -45,9 +45,13 @@
 -- l'autre s'il le faut ; sinon dans BoxTabs et sous les raretés, comme avant. Les chances sont les mêmes.
 -- 24/12 (L-970) : une section dont le Heading n'a pas NowTitle, AfterTitle ou WhenActiveTitle a ses titres dans ColNow,
 -- ColAfter et ColWhenActive, écrits « NOW » et « AFTER » par Clément alors que les colonnes sont « sans » et « avec » le boost
--- (OddsWithoutWith) : le code y écrit « WITHOUT » et « WITH », et « When your ×N is active » dans la troisième.
--- OddsWithoutWith coupé : « NOW » et « AFTER » de Clément, justes alors, sont rendus ; caisse ou ChanceHeadingTitles coupé :
+-- (OddsWithoutWith) : le code y écrit « WITHOUT » et « WITH ».
+-- OddsWithoutWith coupé : les textes de Clément, justes alors, sont rendus ; caisse ou ChanceHeadingTitles coupé :
 -- tous ses textes.
+-- 24/12 (L-970, textes trop longs au téléphone) : la troisième colonne dit « WHEN ACTIVE », partout ; la note tient sur deux lignes
+-- (noteFor) : ce que l'offre change (somme des ×N, durée), puis à quel crochetage valent ces chances et leur arrondi.
+-- L-1035 : les six paliers de Luck permanente (×2 à ×64) ont cette vue, sans puis avec le palier de la carte. Caisse exclusive : dès
+-- que la chance du joueur vide une rareté (ses lignes : 0 %, le vrai tirage), la note dit la plus basse qui sort encore.
 --
 -- API :
 --   ChanceView.ScreenName      "UI_ChanceDetails"
@@ -133,7 +137,7 @@ local TEXT = {
 	Now = "Now",
 	After = "After buying",
 	With = "With %s",
-	Active = "When your ×%s is active",
+	Active = "WHEN ACTIVE",
 	Chance = "Chance",
 	ServerStarts = "Whole server · starts right away",
 	ServerExtends = "×%s active · your ×%s extends it",
@@ -141,6 +145,10 @@ local TEXT = {
 	ServerQueued = "×%s active · your ×%s is queued",
 	Personal = "Only you · %s min",
 	Crate = "Chance of each item in one crate",
+	-- L-1035 : caisse à la chance du joueur (×N) ; CrateBetter : la plus basse rareté qui sort encore
+	CrateLuck = "Chance of each item at Luck ×%s",
+	CrateBetter = "Luck ×%s: always %s or better",
+	PerCrate = "Odds per crate",
 	Shelf = "Next box put on the shelves · zone %d (boxes already there keep their rarity)",
 	Rarities = "Item rarity · %s",
 	Items = "Each item (all versions) · %s",
@@ -148,12 +156,14 @@ local TEXT = {
 	CrateItems = "Each item",
 	-- L-885 (Features.ChanceDropScreen)
 	DropTitle = "DROP CHANCES (%)",
-	Rounding = "Probabilities are rounded to 4 decimal places after the first non-zero digit.",
+	Rounding = "Probabilities are rounded to 4 decimal places after the first non-zero digit.", -- Root.RoundNote
+	Rounded = "Rounded to 5 digits", -- L-970 : la même chose, dans Note
+	RoundedEnd = "%s · rounded to 5 digits",
 	-- Cantin 18/12 (Features.OddsConform)
 	Forever = "Only you · forever",
 	PickTab = "Lockpick %d/%d",
-	PickNote = "Lockpick result %d/%d (each opening: odds depend on lockpick tests passed)",
-	NoPick = "No lockpick skill: these are your odds",
+	PickNote = "Lockpick %d/%d",
+	NoPick = "No lockpick",
 	Mutation = "Mutation: %s",
 	NoMutation = "No mutation",
 	-- Cantin 18/12 (Features.LuckP3) : classes de poids de l'objet tiré (ChanceDetails.Weights)
@@ -163,7 +173,9 @@ local TEXT = {
 	-- Cantin 18/12 (Features.OddsWithoutWith : offer.WithoutWith) : colonnes sans / avec le boost de l'offre
 	Without = "WITHOUT",
 	WithBoost = "WITH",
-	SumsWith = "Luck bonuses add up: ×%s without → ×%s with",
+	SumsWith = "%s adds up: ×%s → ×%s, %s", -- L-970 : « Your Luck adds up: ×2 → ×4, forever »
+	Luck = "Luck",
+	YourLuck = "Your Luck",
 	Weights = { Normal = "Weight: under 250 kg", Huge = "Weight: Huge (250 kg+)", Colossal = "Weight: Colossal (2.5 t+)", Titan = "Weight: Titan (50 t+)", Cosmic = "Weight: Cosmic (100 t+)" },
 }
 local ROUND_NOTE = "RoundNote" -- L-885 : élément facultatif de Clément (hors contrat) ; sinon la mention suit Note
@@ -580,7 +592,7 @@ local function noteOf(offer: any): string
 	if offer.Kind == "Crate" then
 		return TEXT.Crate
 	end
-	if offer.Kind == "PersonalLuck" and offer.Key == "DoubleLuck" then
+	if offer.Kind == "PersonalLuck" and Monetization.IsLuckPass(offer.Key) then
 		return TEXT.Forever
 	end
 	if offer.Kind == "PersonalLuck" then
@@ -611,7 +623,7 @@ local function columnTitle(offer: any, column: string): string
 	elseif column == "After" then
 		return if offer.Kind == "PersonalLuck" then string.format(TEXT.With, offerName(offer.Key)) else TEXT.After
 	end
-	return string.format(TEXT.Active, factorText(offer.Factor))
+	return TEXT.Active
 end
 
 -- Titre d'une colonne sur Col<Colonne> d'une section (24/12) : text, ou nil pour rendre le texte de Clément.
@@ -841,6 +853,50 @@ local function signature(offer: any, shown: any): string
 	return table.concat(parts, "|")
 end
 
+-- L-970 : la note, deux lignes au plus (au téléphone : 192 × 25 px, environ 35 caractères par ligne). `rounded` : la mention d'arrondi
+-- y va aussi (pas de Root.RoundNote).
+local function noteFor(offer: any, shown: any, rounded: boolean): string
+	local function x(value: number): string
+		return string.format("%g", math.floor(value * 100 + 0.5) / 100)
+	end
+	local first = noteOf(offer)
+	local second: string? = nil
+	if offer.Kind == "Crate" then
+		local luck = offer.Factor or 1
+		if luck > 1 then
+			local lowest: string?, gone = nil, false
+			for _, line in shown.Rarities do -- de la plus rare à la plus commune
+				if line.Now > 0 then
+					lowest = line.Id
+				else
+					gone = true
+				end
+			end
+			first = if gone and lowest then string.format(TEXT.CrateBetter, x(luck), rarityName(lowest)) else string.format(TEXT.CrateLuck, x(luck))
+			second = TEXT.PerCrate
+		end
+	else
+		-- Luck P3 additive : la vraie somme des ×N, sans → avec l'offre (OddsWithoutWith coupé : maintenant → après l'achat).
+		local sums = offer.Sums
+		if sums ~= nil and offer.WithoutWith == true then
+			local when = string.match(first, " · (.+)$") or first -- « Only you · 30 min » : « 30 min »
+			first = string.format(TEXT.SumsWith, if offer.Kind == "PersonalLuck" then TEXT.YourLuck else TEXT.Luck, x(sums.Now), x(sums.After), when)
+		elseif sums ~= nil then
+			first = (if sums.Active ~= nil then string.format(TEXT.SumsActive, x(sums.Now), x(sums.After), x(sums.Active)) else string.format(TEXT.Sums, x(sums.Now), x(sums.After))) .. " · " .. first
+		end
+		-- OddsConform (C2) : le résultat de crochetage montré, ou l'absence de compétence.
+		if offer.PickSteps ~= nil then
+			second = string.format(TEXT.PickNote, offer.Picks or 0, offer.PickSteps)
+		elseif ChanceDetails.ConformOn() and LiveFeatures.On("LockpickOnOpen") then
+			second = TEXT.NoPick
+		end
+	end
+	if rounded then
+		second = if second then string.format(TEXT.RoundedEnd, second) else TEXT.Rounded
+	end
+	return if second then `{first}\n{second}` else first
+end
+
 function ChanceView.Refresh()
 	local current, key = view, currentKey
 	if current == nil or key == nil or not isShown(current.screen) then
@@ -856,27 +912,6 @@ function ChanceView.Refresh()
 	local name = if shown and not crate then boxName(shown.Box) else ""
 
 	local drop = dropOn()
-	-- OddsConform (C2) : le résultat de crochetage montré, ou l'absence de compétence, dit dans la note.
-	local pickLine: string? = nil
-	if offer.PickSteps ~= nil then
-		pickLine = string.format(TEXT.PickNote, offer.Picks or 0, offer.PickSteps)
-	elseif not crate and ChanceDetails.ConformOn() and LiveFeatures.On("LockpickOnOpen") then
-		pickLine = TEXT.NoPick
-	end
-	-- Luck P3 additive : la règle de cumul et la vraie somme des ×N, maintenant → après l'achat, en tête de la note.
-	local sums = offer.Sums
-	local sumLine: string? = nil
-	if sums ~= nil then
-		local function x(value: number): string
-			return string.format("%g", math.floor(value * 100 + 0.5) / 100)
-		end
-		sumLine = if offer.WithoutWith == true then string.format(TEXT.SumsWith, x(sums.Now), x(sums.After))
-			elseif sums.Active ~= nil then string.format(TEXT.SumsActive, x(sums.Now), x(sums.After), x(sums.Active)) else string.format(TEXT.Sums, x(sums.Now), x(sums.After))
-	end
-	local function withPick(text: string): string
-		local full = if sumLine then sumLine .. "\n" .. text else text
-		return if pickLine then full .. "\n" .. pickLine else full
-	end
 	if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true then
 		local body = Find.path(current.screen, "Root.Body")
 		if body and body:IsA("GuiObject") then
@@ -885,17 +920,14 @@ function ChanceView.Refresh()
 	end
 	setText(current.title, if drop then TEXT.DropTitle else string.format(TEXT.Title, offerName(key)))
 	if drop then
-		local noteText = withPick(noteOf(offer))
 		local roundNote = current.roundNote
+		setText(current.note, noteFor(offer, shown, roundNote == nil))
 		if roundNote then
-			setText(current.note, noteText)
 			setText(roundNote, TEXT.Rounding)
 			setVisible(roundNote, true)
-		else
-			setText(current.note, noteText .. "\n" .. TEXT.Rounding)
 		end
 	else
-		setText(current.note, withPick(noteOf(offer)))
+		setText(current.note, noteFor(offer, shown, false))
 		setVisible(current.roundNote, false)
 	end
 	setVisible(current.zoneBar, not crate)
@@ -941,7 +973,7 @@ function ChanceView.Refresh()
 		for _, column in { "Now", "After", "Active" } do
 			local field = if column == "Active" then "WhenActive" else column
 			local onHeading = section.heading ~= nil and Find.path(section.heading, field .. "Title") ~= nil
-			local rewrite = offer.WithoutWith == true or column == "Active" -- sinon « NOW » et « AFTER » de Clément sont justes
+			local rewrite = offer.WithoutWith == true -- sinon « NOW », « AFTER » et « WHEN ACTIVE » de Clément sont justes
 			writeColumnTitle(current, section, field, if headingTitles and not onHeading and rewrite and hasColumn(offer, column) then columnTitle(offer, column) else nil)
 		end
 	end

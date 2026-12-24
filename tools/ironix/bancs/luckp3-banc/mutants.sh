@@ -70,7 +70,8 @@ froms=(
 		-- Luck P3 : plus de saturation.'
 	'		after.Dose = factor -- Luck P3 additive'
 	'local weights = if p3 ~= nil then p3.ContentWeights(boxRarity, 1, zone) else ShelfBoxes.ContentWeights(boxRarity, luck, zone)'
-	'Effect = if LUCK_P3_TEXTS then "×2 Luck: shelf boxes, wheel & crate, forever · adds up" else'
+	'	if not LUCK_P3_TEXTS then
+		return `×{factor} luck on every box, forever`'
 	'				}, hits)'
 	'{ Name = "device", Kind = "int", Min = 1, Max = 3, Optional = true },'
 	'rarity = math.max(rarity, minLuck / Rules.RarityReference)'
@@ -154,7 +155,8 @@ tos=(
 		-- Luck P3 : plus de saturation.'
 	'		after.Dose = factor * (base.Pass or 1) -- Luck P3 additive'
 	'local weights = ShelfBoxes.ContentWeights(boxRarity, luck, zone)'
-	'Effect = if false then "×2 Luck: shelf boxes, wheel & crate, forever · adds up" else'
+	'	if true then
+		return `×{factor} luck on every box, forever`'
 	'				}, 1)'
 	'{ Name = "device", Kind = "int", Min = 1, Max = 99, Optional = true },'
 	'rarity = rarity + minLuck / Rules.RarityReference'

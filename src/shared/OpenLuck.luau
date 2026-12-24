@@ -41,11 +41,11 @@
 --   OpenLuck.V2: boolean
 --   OpenLuck.PersonalFactor(value, endsAt, now) -> number    value si finie ≥ 1 et endsAt > now ; 1 sinon
 --   OpenLuck.PersonalFactorOf(player) -> number              PersonalFactor des attributs du joueur (0 sans V2 : ×1)
---                                                            L-950 : × PassFactorOf(player) (gamepass ×2 Luck permanent)
---   OpenLuck.PassFactorOf(player) -> number                  L-950 : Config/Monetization.DoubleLuck.Factor si le joueur
---                                                            possède le gamepass (attribut PassDoubleLuck, posé par le serveur
---                                                            seul) et si son compte permet les objets payants au hasard
---                                                            (PaidRandomItems = « allowed », comme ServerLuckFor) ; 1 sinon
+--                                                            L-950 : × PassFactorOf(player) (gamepass de Luck permanente)
+--   OpenLuck.PassFactorOf(player) -> number                  L-950, L-1035 : le plus haut palier de Luck permanente possédé, ×2
+--                                                            à ×64 (Config/Monetization.LuckMultiplier ; attributs Pass<Clé>,
+--                                                            posés par le serveur seul), si le compte permet les objets payants
+--                                                            au hasard (PaidRandomItems = « allowed », comme ServerLuckFor) ; 1 sinon
 --   OpenLuck.Bought(parts) -> number                         Personal × Skill × Server (chaque facteur ≥ 1)
 --   OpenLuck.ServerLuckFor(player?) -> any                   01/12 (L-583) : la chance du serveur qui pèse sur ce joueur
 --        (attribut ServerLuck du Workspace) seulement si la règle Roblox de son compte, lue par le serveur, permet les
@@ -170,21 +170,17 @@ function OpenLuck.PersonalFactor(value: any, endsAt: any, now: number): number
 	return factor(value, 1)
 end
 
--- L-950 (Cantin 17/12 tard, gamepass ×2 Luck permanent ; Config/Monetization.DoubleLuck, chargé au premier appel : absent d'un
--- banc à liste de modules fixe, ×1). L'effet suit la possession (attribut du serveur), pas l'interrupteur de la vente.
-local doubleLuck: any = nil
+-- L-950 (Cantin 17/12 tard, gamepass ×2 Luck permanent) puis L-1035 (paliers ×2 à ×64) ; Config/Monetization chargé au premier
+-- appel (absent d'un banc à liste de modules fixe : ×1). L'effet suit la possession (attribut du serveur), pas l'interrupteur de la vente.
+local monetization: any = nil
 function OpenLuck.PassFactorOf(player: Player): number
-	if doubleLuck == nil then
-		local pass = optional("Monetization").DoubleLuck
-		doubleLuck = if type(pass) == "table" then pass else false
-	end
-	if doubleLuck == false or type(doubleLuck.Attribute) ~= "string" then
+	monetization = monetization or optional("Monetization")
+	if monetization.LuckMultiplier == nil or player:GetAttribute("PaidRandomItems") ~= "allowed" then
 		return 1
 	end
-	if player:GetAttribute(doubleLuck.Attribute) ~= true or player:GetAttribute("PaidRandomItems") ~= "allowed" then
-		return 1
-	end
-	return factor(doubleLuck.Factor, 1)
+	return factor((monetization.LuckMultiplier :: any)(function(key: string): boolean
+		return player:GetAttribute("Pass" .. key) == true
+	end), 1)
 end
 
 -- Luck P3 additive (18/12) : la dose ×3 Luck de 30 min SEULE (×1 sans V2, sans dose ou dose finie), à part du gamepass.
@@ -207,7 +203,7 @@ function OpenLuck.PersonalFactorOf(player: Player): number
 	if type(ShelfOpen.LuckV2) ~= "table" then
 		return 1
 	end
-	-- L-950 : la dose ×3 de 30 min et le gamepass ×2 se multiplient (V0 ; tirage publié. Luck P3 : ils s'additionnent, P3Parts)
+	-- L-950 : la dose ×3 de 30 min et le gamepass de Luck se multiplient (V0 ; tirage publié. Luck P3 : ils s'additionnent, P3Parts)
 	return OpenLuck.DoseFactorOf(player) * OpenLuck.PassFactorOf(player)
 end
 
@@ -357,7 +353,7 @@ function OpenLuck.P3Event(always: boolean?): (any, any)
 end
 
 -- Luck P3 additive : les ×N qui pèsent sur `player` pour un colis de rayon de magasin (Config/LuckP3.Boosts : chacun
--- compté à part, leur somme est faite par Shared/LuckP3.Boosts) : dose ×3 Luck, gamepass ×2 Luck et Server Luck (ces deux-là :
+-- compté à part, leur somme est faite par Shared/LuckP3.Boosts) : dose ×3 Luck, gamepass ×2 à ×64 Luck et Server Luck (ces deux-là :
 -- rien pour un compte restreint), Luck Rush, boost d'admin. Ni la tuile Box Luck, ni le cadeau du groupe (Cantin : il ne
 -- donne qu'un objet). `events` = false : sans événement ni admin (caisse exclusive, roue) ; `always` = true : rayon
 -- d'événement (Luck Rush toujours compté, comme le tirage publié de ces rayons). Le méga tirage d'un admin se

@@ -124,6 +124,8 @@
 --                      que la chance du serveur (MonetizationService.ServerBoost) ; revenus ou gains du tapis de tous × facteur
 --   ×2 Luck permanent  L-950 : gamepass DoubleLuck, attribut PassDoubleLuck lu par Shared/OpenLuck.PassFactorOf (chance
 --                      personnelle ×2, multipliée avec la dose Luck3) ; ×32 et ×64 Cash : suite de l'échelle Cash
+--   ×2 → ×64 Luck      L-1035 (Features.LuckLadder / LuckLadderDev, Monetization.LuckTiers) : DoubleLuck, puis LuckTier4 à 64 ; le
+--                      plus haut palier possédé seul, sans plafond, caisse exclusive comprise (OpenLuck.PassFactorOf) ; rien ici
 --   Arme ou trail      L-440 (Features.CosmeticRobuxBuy / CosmeticRobuxBuyDev, Monetization.ItemRobux ; boutons
 --   en Robux           RobuxBuyButton de UI_WeaponShop et UI_AuraShop, Shared/ItemRobuxButton) : un produit par objet,
 --                      vendu interrupteur allumé, boutique coupée comprise ; le reçu donne l'objet comme un achat en
