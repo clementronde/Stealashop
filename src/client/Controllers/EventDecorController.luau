@@ -1,0 +1,251 @@
+--!strict
+-- EventDecorController (L-1023, Clément 24/12, accord de Cantin ; Features.EventDiscoReflections, EventDiscoReflectionsPhone,
+-- EventVolcano, EventMeteorDrops) : le décor de DISCO et de METEOR SHOWER chez ce client. Le serveur décide et publie
+-- ReplicatedStorage/EventScene (EventActionsService ; Shared/EventDecor) ; ici on dessine, dans la zone où se trouve le joueur :
+--   DISCO          la boule au milieu de SA rue (elle le suit quand il change de zone), le ciel du soir, les taches, rayons, lampes
+--                  et façades (EventDecor/DiscoScene) ; la boule s'ouvre à l'heure du serveur. La soirée (lumière baissée) passe par
+--                  SkyController.SetEvening, seul maître de ces réglages ; tout est remis à la fin, au STOP, et reste juste après une
+--                  mort (rien n'est attaché au personnage).
+--   METEOR SHOWER  l'éruption, les fumées, les roches en vol et leur ouverture (EventDecor/VolcanoScene), le ciel du volcan.
+-- VISUAL EFFECTS OFF : la boule et le volcan restent, sans taches, lampes ni fumée. Téléphone : ses réglages téléphone ; DISCO sur
+-- téléphone sans EventDiscoReflectionsPhone : la boule et le ciel, sans taches ni lampes.
+-- Rien ne tourne par image tant qu'aucune scène n'est publiée (un relevé par seconde, sans création).
+--
+-- API (client, bancs) : EventDecorController.GetState() -> { Kind, Zone, Effects, Evening, Sky, Loop, Errors } ; Poll() ; Step(dt)
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Config = require(Shared:WaitForChild("Config"):WaitForChild("EventActions"))
+local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
+local EventDecor = require(Shared:WaitForChild("EventDecor"))
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
+
+local EventDecorController = {}
+
+local ZONE_HOLD = 2 -- relevés (s) dans une autre rue avant que la boule y passe
+
+local scene: any = nil -- DiscoScene ou VolcanoScene en cours
+local sceneKey: string? = nil -- ce qui l'a construite (début, zone, effets) : change = reconstruite
+local kind: string? = nil
+local zone: number? = nil
+local effects = false
+local otherZone: number? = nil
+local otherCount = 0
+local evening = 0 -- force de la soirée, 0 à 1
+local eveningWanted = 0
+local eventSky: Sky? = nil -- ciel de l'événement, dans Lighting
+local realSky: Sky? = nil -- ciel de Clément, rangé pendant ce temps
+local skyName: string? = nil
+local loop: RBXScriptConnection? = nil
+local errors = 0 -- relevés ou images en erreur (bancs)
+
+local function sibling(name: string): any
+	local ok, value = pcall(function(): any
+		local module = script.Parent:FindFirstChild(name)
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" then value else nil
+end
+
+local function part(name: string): any
+	return (require :: any)(script.Parent:WaitForChild("EventDecor"):WaitForChild(name))
+end
+
+local function isPhone(): boolean
+	local ok, phone = pcall(function(): boolean
+		return (UserInputService :: any).PreferredInput == (Enum :: any).PreferredInput.Touch
+	end)
+	return ok and phone == true
+end
+
+local function position(): Vector3?
+	local character = Players.LocalPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root ~= nil and root:IsA("BasePart") then root.Position else nil
+end
+
+local function setEvening(force: number)
+	local sky = sibling("SkyController")
+	if sky ~= nil and type(sky.SetEvening) == "function" then
+		(sky.SetEvening :: any)(force)
+	end
+end
+
+-- Ciel de l'événement à la place de celui de Clément, rangé puis remis tel quel.
+local function setSky(name: string?)
+	if name == skyName then
+		return
+	end
+	if eventSky ~= nil then
+		eventSky:Destroy()
+		eventSky = nil
+	end
+	if realSky ~= nil then
+		realSky.Parent = Lighting
+		realSky = nil
+	end
+	skyName = nil
+	local assets = EventDecor.Assets()
+	local template = if name ~= nil and assets ~= nil then assets:FindFirstChild(name) else nil
+	if name ~= nil and template ~= nil and template:IsA("Sky") then
+		realSky = Lighting:FindFirstChildOfClass("Sky")
+		local copy = template:Clone()
+		if realSky ~= nil then
+			realSky.Parent = nil
+		end
+		copy.Parent = Lighting
+		eventSky = copy
+		skyName = name
+	end
+end
+
+local function clearScene()
+	if scene ~= nil then
+		scene:Destroy()
+	end
+	scene, sceneKey = nil, nil
+end
+
+-- Un relevé : ce que le serveur publie, où est le joueur, ses réglages ; construit, déplace ou retire la scène.
+local function refresh()
+	local folder = EventDecor.Scene()
+	local published = if folder then folder:GetAttribute("Kind") else nil
+	local wanted: string? = if type(published) == "string" and EventDecor.Ready(published) then published else nil
+	if wanted == EventDecor.Kinds.Volcano and not LiveFeatures.On(EventDecor.Switches.Volcano) then
+		wanted = nil
+	end
+	local phone = isPhone()
+	local reduced = Settings.VfxReduced(Players.LocalPlayer)
+	if wanted == nil or folder == nil then
+		kind, zone = nil, nil
+		clearScene()
+		eveningWanted = 0
+		if evening == 0 then
+			setSky(nil)
+		end
+		return
+	end
+	kind = wanted
+	local assets = EventDecor.Assets() :: Instance
+	if wanted == EventDecor.Kinds.Disco then
+		local middles: { [number]: any } = {}
+		for name, value in folder:GetAttributes() do
+			local index = tonumber(string.match(name, "^Ball_(%d+)$"))
+			if index ~= nil and typeof(value) == "Vector3" then
+				middles[index] = value
+			end
+		end
+		local here = position()
+		local near = if here then EventDecor.NearestZone(middles, here) else nil
+		if zone == nil or middles[zone] == nil then
+			zone = near
+		elseif near ~= nil and near ~= zone then -- il a changé de rue : la boule l'y rejoint après ZONE_HOLD relevés
+			otherCount = if near == otherZone then otherCount + 1 else 1
+			otherZone = near
+			if otherCount >= ZONE_HOLD then
+				zone, otherCount = near, 0
+			end
+		else
+			otherCount = 0
+		end
+		effects = not reduced and LiveFeatures.On(if phone then EventDecor.Switches.DiscoPhone else EventDecor.Switches.Disco)
+		eveningWanted = 1
+		setSky(EventDecor.Models.DiscoSky)
+		local base: any = if zone then middles[zone] else nil
+		local key = `{folder:GetAttribute("At")}|{zone}|{effects}|{phone}`
+		if base == nil then
+			clearScene()
+		elseif key ~= sceneKey then
+			clearScene()
+			scene = part("DiscoScene").new({ Assets = assets, Base = base, Phone = phone, Effects = effects, Evening = true, Position = position })
+			sceneKey = key
+		end
+	else
+		zone, effects, eveningWanted = nil, not reduced, 0
+		setSky(EventDecor.Models.VolcanoSky)
+		local template = assets:FindFirstChild(EventDecor.Models.Volcano) :: Instance
+		local key = `{folder:GetAttribute("At")}|{effects}|{phone}`
+		if key ~= sceneKey then
+			clearScene()
+			scene = part("VolcanoScene").new({ Assets = assets, Scene = folder, Place = template:GetAttribute("Place"), Phone = phone, Effects = effects, Position = position, Decor = Config.Decor })
+			sceneKey = key
+		end
+	end
+end
+
+local function step(dt: number)
+	if evening ~= eveningWanted then
+		local pace = dt / math.max(Config.Decor.FadeTime, 0.1)
+		evening = if eveningWanted > evening then math.min(eveningWanted, evening + pace) else math.max(eveningWanted, evening - pace)
+		setEvening(evening * evening * (3 - 2 * evening))
+		if evening == 0 and kind == nil then
+			setSky(nil)
+		end
+	end
+	local current, folder = scene, EventDecor.Scene()
+	if current ~= nil and folder ~= nil then
+		local now = Workspace:GetServerTimeNow()
+		local at = folder:GetAttribute("At")
+		local t = now - (if type(at) == "number" then at else now)
+		if kind == EventDecor.Kinds.Disco then
+			local openAt = folder:GetAttribute("OpenAt")
+			current:Step(t, dt, if type(openAt) == "number" then EventDecor.Disco.Opening(now - openAt, Config.Decor.BallOpenHold) else 0)
+		else
+			current:Step(t, dt, now)
+		end
+	elseif current == nil and evening == 0 and eveningWanted == 0 and loop ~= nil then
+		loop:Disconnect() -- plus rien à dessiner : aucun travail par image
+		loop = nil
+	end
+end
+
+local function poll()
+	local ok, err = pcall(refresh :: any) -- :: any : l'ancien solveur croit que pcall ne renvoie qu'une valeur
+	if not ok then
+		errors += 1
+		warn(`[EventDecorController] {err}`)
+	end
+	if (scene ~= nil or evening ~= eveningWanted) and loop == nil then
+		loop = RunService.Heartbeat:Connect(function(dt: number)
+			local okStep, errStep = pcall(step :: any, dt)
+			if not okStep then
+				errors += 1
+				warn(`[EventDecorController] {errStep}`)
+			end
+		end)
+	end
+end
+
+function EventDecorController.GetState(): { Kind: string?, Zone: number?, Effects: boolean, Evening: number, Sky: boolean, Loop: boolean, Errors: number }
+	return { Kind = kind, Zone = zone, Effects = scene ~= nil and effects, Evening = evening, Sky = eventSky ~= nil, Loop = loop ~= nil, Errors = errors }
+end
+
+EventDecorController.Poll = poll -- bancs
+EventDecorController.Step = step -- bancs
+
+function EventDecorController.Start()
+	ReplicatedStorage.ChildAdded:Connect(function(child: Instance)
+		if child.Name == EventDecor.SceneName then
+			poll()
+		end
+	end)
+	ReplicatedStorage.ChildRemoved:Connect(function(child: Instance)
+		if child.Name == EventDecor.SceneName then
+			poll()
+		end
+	end)
+	task.spawn(function()
+		while true do
+			poll()
+			task.wait(1)
+		end
+	end)
+end
+
+return EventDecorController

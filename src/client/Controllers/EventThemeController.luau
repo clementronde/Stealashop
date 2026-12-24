@@ -28,6 +28,11 @@
 -- chacun entre et sort par son fondu et garde sa pluie ; lumière mélangée (Mix), remise exactement à la sortie du dernier ; une
 -- seule musique (celle du premier thème entré qui en a une). Coupé : un seul thème, exactement comme avant.
 --
+-- L-1023 (Clément 24/12, Shared/EventDecor) : quand le serveur publie le décor de DISCO ou de METEOR SHOWER (ses modèles sont dans
+-- la place et l'interrupteur est allumé), la lumière du thème prend les valeurs de ses scripts (EventDecor.ThemeLight, pleine force).
+-- La teinte qui défile de FX_Event_Disco (Color1 à Color3) est coupée partout, décor publié ou non (Clément 24/12, oui de
+-- Cantin) : elle recolorait tout l'écran, objets et caisses compris ; CcTint du modèle reste. Le reste, sans décor : comme avant.
+--
 -- API (client, bancs) :
 --   EventThemeController.Blend(orig, attrs, k, tint?) -> valeurs   pure : valeurs de lumière à la force k (0 = orig exact)
 --   EventThemeController.Wanted(adminTheme?, liveEventId?, liveEndsAt?, now, map) -> Id?   pure : thème voulu
@@ -57,6 +62,13 @@ local LiveEvents: any = optional("LiveEvents")
 local Features: any = optional("Features")
 local ProductIds: any = optional("ProductIds")
 local Music: any = optional("Music")
+local EventDecor: any = (function(): any
+	local ok, value = pcall(function(): any
+		local module = Shared:FindFirstChild("EventDecor")
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" then value else nil
+end)()
 
 local EventThemeController = {}
 
@@ -199,6 +211,7 @@ type Active = {
 	lastRain: number,
 	sound: Sound?,
 	musicVolume: number,
+	decor: boolean, -- L-1023 : attrs pris dans le décor de Clément
 }
 
 local active: Active? = nil
@@ -299,6 +312,37 @@ local function fxModel(id: string): Instance?
 	local fx = if assets then assets:FindFirstChild("FX") else nil
 	return if fx then fx:FindFirstChild(def.Fx) else nil
 end
+
+-- L-1023 : le décor de ce thème est-il publié par le serveur (ReplicatedStorage/EventScene) ?
+local function decorOn(id: string): boolean
+	if EventDecor == nil or EventDecor.ThemeKind[id] == nil then
+		return false
+	end
+	local scene = EventDecor.Scene()
+	return scene ~= nil and scene:GetAttribute("Kind") == EventDecor.ThemeKind[id]
+end
+
+-- Attributs du thème : ceux de son modèle FX ; décor publié : la lumière des scripts de Clément, sans la teinte qui défile.
+local function themeAttrs(id: string, model: Instance, decor: boolean): { [string]: any }
+	local attrs = model:GetAttributes()
+	if EventDecor ~= nil then
+		for _, name in EventDecor.TintDrop do
+			attrs[name] = nil
+		end
+	end
+	if decor then
+		for _, name in EventDecor.ThemeDrop do
+			attrs[name] = nil
+		end
+		for name, value in EventDecor.ThemeLight[id] do
+			attrs[name] = value
+		end
+		attrs.Strength = 1
+	end
+	return attrs
+end
+
+EventThemeController.ThemeAttrs = themeAttrs -- bancs
 
 local function readOrig(atm: Atmosphere?, cc: ColorCorrectionEffect?): Values
 	return {
@@ -486,7 +530,8 @@ local function enter(id: string): Active?
 		end
 		return nil
 	end
-	local attrs = model:GetAttributes()
+	local decor = decorOn(id)
+	local attrs = themeAttrs(id, model, decor)
 	local atm = Lighting:FindFirstChildOfClass("Atmosphere")
 	local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 	local state: Active = {
@@ -505,6 +550,7 @@ local function enter(id: string): Active?
 		lastRain = 0,
 		sound = nil,
 		musicVolume = num(attrs.MusicVolume, 0.15),
+		decor = decor,
 	}
 	local tintOnly = lowEnd()
 	if not tintOnly then
@@ -765,6 +811,18 @@ function EventThemeController.WantedAll(adminTheme: string?, running: any, boost
 end
 
 local function refresh()
+	-- L-1023 : décor publié ou retiré pendant que le thème joue (le serveur le publie un demi-tour après l'attribut du thème).
+	local playing: { Active } = table.clone(actives)
+	if active ~= nil then
+		table.insert(playing, active)
+	end
+	for _, state in playing do
+		local decor = decorOn(state.id)
+		if decor ~= state.decor then
+			state.decor = decor
+			state.attrs = themeAttrs(state.id, state.model, decor)
+		end
+	end
 	local id: string? = nil
 	if on() and fixesOn() then
 		-- Lot D : plusieurs thèmes à la fois (le mode d'un seul thème sort en fondu s'il jouait).

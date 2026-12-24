@@ -5586,6 +5586,22 @@ local Features = {
 	-- Achat Robux : PROD après l'essai de Cantin (C2). Lu à chaque capture. false = l'offre ×2, comme avant.
 	SpeedOfferNextTier = false,
 	SpeedOfferNextTierDev = true,
+	-- L-1023 (Clément 24/12, accord de Cantin) : le décor de DISCO et de METEOR SHOWER sur la map (Shared/EventDecor, EventDecorController,
+	-- EventActionsService ; réglages Config/EventActions.Decor). Rien ne joue tant que ses modèles ne sont pas dans
+	-- ReplicatedStorage/Assets/FX/Evenements. EventDiscoReflections : la soirée disco (boule au milieu de la rue de chaque joueur, ciel
+	-- du soir, taches, rayons, lampes, façades ; la boule s'ouvre et lâche les caisses dans la rue où chacun se trouve ; la teinte qui
+	-- défile de FX_Event_Disco est coupée). EventDiscoReflectionsPhone : pareil sur téléphone, à ses réglages téléphone ; coupé, le
+	-- téléphone garde la boule et le ciel sans taches ni lampes. EventVolcano : le volcan derrière le lobby, son ciel, sa lave, ses
+	-- fumées. EventMeteorDrops (avec EventVolcano) : les météores partent du cratère en arc et tombent dans les rues occupées, se
+	-- fendent sous les coups et s'ouvrent. PROD après l'essai de Cantin et le regard de Clément. false = exactement comme avant.
+	EventDiscoReflections = false,
+	EventDiscoReflectionsDev = true,
+	EventDiscoReflectionsPhone = false,
+	EventDiscoReflectionsPhoneDev = true,
+	EventVolcano = false,
+	EventVolcanoDev = true,
+	EventMeteorDrops = false,
+	EventMeteorDropsDev = true,
 }
 
 export type Features = typeof(Features)

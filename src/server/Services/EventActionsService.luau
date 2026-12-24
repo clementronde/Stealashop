@@ -19,9 +19,21 @@
 --   - fin du thème, interrupteur coupé, tombée de la nuit : tout est retiré (une ouverture commencée va au bout, _EndEventStore).
 --     Joueur parti : son droit et sa caisse encore fermée aussi.
 --
+-- Décor sur la map (Clément 24/12, Shared/EventDecor ; Features.EventDiscoReflections, EventDiscoReflectionsPhone, EventVolcano,
+-- EventMeteorDrops ; réglages Config.Decor). Seulement quand ses modèles sont dans Assets/FX/Evenements ; sinon, et interrupteurs
+-- coupés, tout ce qui précède, exactement. Le serveur publie ReplicatedStorage/EventScene (début, graine, milieu des rues,
+-- ouverture de la boule, roches en vol) ; chaque client dessine le reste (EventDecorController). Ce qui change ici :
+--   DISCO          plus de boule dans le Workspace : chaque joueur la voit au milieu de la rue où il est. La caisse de chacun
+--                  tombe de cette boule, dans la rue où il se trouvait au début de la vague (rue pleine ou fermée : la rue tirée).
+--   METEOR SHOWER  le volcan est posé derrière le lobby (attribut Place, Persistent, sans collision). Avec EventMeteorDrops, les
+--                  météores partent du cratère en arc (3 à 5 s) et tombent dans les rues où il y a des joueurs : jamais dans un
+--                  magasin ni en zone safe (FindSpotIn), ni sur un joueur, ni derrière un obstacle sur la fin du vol ; cassé, le
+--                  météore reste ouvert (attribut MeteorOpen) jusqu'à la fin de la vague. Aucun dégât.
+-- Nombre de caisses, droits, raretés, vagues : inchangés.
+--
 -- Tester en Studio : panneau admin, DISCO ou METEOR SHOWER, « THIS SERVER ».
 --
--- API (serveur) : EventActionsService.GetState() -> { Wave: number, Zone: number?, Crates: number, Meteors: number }
+-- API (serveur) : EventActionsService.GetState() -> { Wave: number, Zone: number?, Crates: number, Meteors: number, Decor: string? }
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -37,6 +49,7 @@ local Rewards = require(Shared.Config.Rewards)
 local Zones = require(Shared.Config.Zones)
 local BoxZoneTag = require(Shared.BoxZoneTag)
 local ClientMotion = require(Shared.ClientMotion)
+local EventDecor = require(Shared.EventDecor)
 local EventReach = require(Shared.EventReach)
 local LiveFeatures = require(Shared.LiveFeatures)
 local Net = require(Shared.Net.Net)
@@ -58,18 +71,22 @@ local SPOT_TRIES = 3 -- recherches de FindSpotIn par point
 local TARGET_HP = 1e300
 
 type Crate = { Id: string, Zone: number, Box: Instance? }
-type Meteor = { Model: Model, Ground: Vector3, Target: string?, Hits: { [number]: number }, Left: number }
+type Meteor = { Model: Model, Ground: Vector3, Zone: number, Target: string?, Hits: { [number]: number }, Left: number, Rock: Instance? }
+-- Décor publié (Shared/EventDecor) : milieu de la rue de chaque zone, au sol ; volcan posé et son cratère.
+type Scene = { Kind: string, Folder: Folder, Middles: { [number]: Vector3 }, Volcano: Model?, Crater: Vector3? }
 type Wave = {
 	Number: number,
 	Zone: number,
 	Center: Vector3,
 	Present: { [number]: number }, -- UserId -> zone, relevés au début de la vague
+	Stand: { [number]: number }, -- UserId -> rue où il se trouvait au début de la vague (décor seulement)
+	Opened: { Model }, -- météores cassés restés ouverts (décor seulement)
 	Rights: { [number]: number }, -- UserId -> zone de sa caisse, une fois la caisse posée
 	Crates: { Crate },
 	Meteors: { Meteor },
 	Taken: { Vector3 },
 }
-type Run = { Key: string, Theme: string, StartsAt: number, Last: number, Zones: { number }, Ball: Model? }
+type Run = { Key: string, Theme: string, StartsAt: number, Last: number, Zones: { number }, Ball: Model?, Scene: Scene? }
 
 local EventActionsService = {}
 
@@ -98,6 +115,10 @@ end
 local function newModel(asset: string, size: number, color: Color3, bottomPivot: boolean): Model?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local template = if assets then assets:FindFirstChild(asset, true) else nil
+	local decor = EventDecor.Assets()
+	if template ~= nil and decor ~= nil and template:IsDescendantOf(decor) then
+		template = nil -- modèles du décor (Assets/FX/Evenements) : lus par le décor seulement, jamais par la boule ni le météore d'avant
+	end
 	local model: Model
 	if template ~= nil and template:IsA("Model") then
 		model = template:Clone()
@@ -134,21 +155,25 @@ end
 
 -- Caisses ----------------------------------------------------------------------------------------------------------
 
--- Point libre près de `center` (dans la même rue), sinon sur le cercle libre autour de lui.
-local function crateSpot(current: Wave, center: Vector3, radius: number, index: number): Vector3
+-- Point libre près de `center` (dans la rue de `street`), sinon, avec `ring`, sur le cercle libre autour de lui.
+local function crateSpot(current: Wave, street: number, center: Vector3, radius: number, index: number, ring: boolean): Vector3?
 	for _ = 1, SPOT_TRIES do
-		local spot = ItemRainService.FindSpotIn({ Zone = current.Zone, Taken = current.Taken, Spacing = Config.CrateSpacing, Clearance = 3, Near = center, Radius = radius })
+		local spot = ItemRainService.FindSpotIn({ Zone = street, Taken = current.Taken, Spacing = Config.CrateSpacing, Clearance = 3, Near = center, Radius = radius })
 		if spot ~= nil then
 			table.insert(current.Taken, spot)
 			return spot
 		end
 	end
+	if not ring then
+		return nil
+	end
 	local angle = index / Config.MaxCrates * 2 * math.pi
 	return center + Vector3.new(math.cos(angle), 0, math.sin(angle)) * Config.RingRadius
 end
 
--- Une caisse de la zone de `userId`, partie de `from`, et le droit de l'ouvrir.
-local function dropCrate(current: Wave, userId: number, center: Vector3, radius: number, from: Vector3, lifetime: number): boolean
+-- Une caisse de la zone de `userId`, partie de `from`, près de `center` dans la rue de `street`, et le droit de l'ouvrir.
+-- `other` (décor) : sans place dans cette rue, la caisse tombe au centre de la vague, partie de `other`.
+local function dropCrate(current: Wave, userId: number, street: number, center: Vector3, radius: number, from: Vector3, lifetime: number, other: Vector3?): boolean
 	local zone = current.Present[userId]
 	if zone == nil or current.Rights[userId] ~= nil or #current.Crates >= Config.MaxCrates then
 		return false
@@ -160,7 +185,12 @@ local function dropCrate(current: Wave, userId: number, center: Vector3, radius:
 	end
 	crateCount += 1
 	local id = Config.StoreIdPrefix .. crateCount
-	local spot = crateSpot(current, center, radius, #current.Crates + 1)
+	local wanted: any = crateSpot(current, street, center, radius, #current.Crates + 1, other == nil)
+	if wanted == nil then
+		from = other or from
+		wanted = crateSpot(current, current.Zone, current.Center, radius, #current.Crates + 1, true)
+	end
+	local spot: Vector3 = wanted
 	-- Rayon de zone 1 et caisse de zone N : l'étiquette « ZONE N » se montre (Shared/BoxZoneTag) et l'objet sort de la zone N.
 	local tagged = BoxZoneTag.Enabled()
 	local shelf = StoreHeistService.AddEventShelf({
@@ -233,6 +263,9 @@ local function removeMeteor(current: Wave, meteor: Meteor)
 	if meteor.Target ~= nil then
 		WindowService.RemoveTarget(meteor.Target)
 	end
+	if meteor.Rock ~= nil then
+		meteor.Rock:Destroy()
+	end
 	meteor.Model:Destroy()
 end
 
@@ -247,6 +280,9 @@ local function clearWave()
 	end
 	for _, crate in current.Crates do
 		StoreHeistService.RemoveEventShelf(crate.Id)
+	end
+	for _, model in current.Opened do
+		model:Destroy()
 	end
 end
 
@@ -301,15 +337,171 @@ local function discoWave(active: Run, current: Wave)
 			return
 		end
 		for userId in current.Present do
-			dropCrate(current, userId, current.Center, Config.CrateRadius, above, Config.CrateLifetime)
+			dropCrate(current, userId, current.Zone, current.Center, Config.CrateRadius, above, Config.CrateLifetime, nil)
 		end
 	end)
 end
 
+-- Décor ------------------------------------------------------------------------------------------------------------
+
+-- Premier obstacle visible sur le segment (les volumes invisibles ne comptent pas, comme dans les scripts de Clément).
+local function visibleHit(origin: Vector3, direction: Vector3): RaycastResult?
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	local ignore: { Instance } = {}
+	for _ = 1, 16 do
+		params.FilterDescendantsInstances = ignore
+		local hit = Workspace:Raycast(origin, direction, params)
+		if hit == nil or hit.Instance.Transparency < 0.9 then
+			return hit
+		end
+		table.insert(ignore, hit.Instance)
+	end
+	return nil
+end
+
+-- Décor voulu pour ce thème : interrupteurs allumés et modèles de Clément dans la place ; nil : comme avant.
+local function decorKind(theme: string): string?
+	if theme == Config.DiscoTheme then
+		local on = LiveFeatures.On(EventDecor.Switches.Disco) or LiveFeatures.On(EventDecor.Switches.DiscoPhone)
+		return if on and EventDecor.Ready(EventDecor.Kinds.Disco) then EventDecor.Kinds.Disco else nil
+	end
+	return if LiveFeatures.On(EventDecor.Switches.Volcano) and EventDecor.Ready(EventDecor.Kinds.Volcano) then EventDecor.Kinds.Volcano else nil
+end
+
+local function closeScene(active: Run)
+	local scene = active.Scene
+	active.Scene = nil
+	if scene ~= nil then
+		scene.Folder:Destroy()
+		if scene.Volcano ~= nil then
+			scene.Volcano:Destroy()
+		end
+	end
+end
+
+local function openScene(active: Run, kind: string)
+	local folder = Instance.new("Folder")
+	folder.Name = EventDecor.SceneName
+	folder:SetAttribute("Kind", kind)
+	folder:SetAttribute("At", active.StartsAt)
+	folder:SetAttribute("Seed", random:NextInteger(1, 2 ^ 30))
+	local scene: Scene = { Kind = kind, Folder = folder, Middles = {}, Volcano = nil, Crater = nil }
+	for zone, middle in EventDecor.StreetMiddles() do
+		local hit = visibleHit(middle + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
+		local ground = if hit then Vector3.new(middle.X, hit.Position.Y, middle.Z) else middle
+		scene.Middles[zone] = ground
+		folder:SetAttribute(`Ball_{zone}`, ground)
+	end
+	if kind == EventDecor.Kinds.Volcano then
+		local assets = EventDecor.Assets() :: Instance
+		local volcano = (assets:FindFirstChild(EventDecor.Models.Volcano) :: Model):Clone()
+		local place = volcano:GetAttribute("Place") :: CFrame
+		for _, descendant in volcano:GetDescendants() do
+			if descendant:IsA("LuaSourceContainer") then
+				descendant:Destroy()
+			elseif descendant:IsA("BasePart") then
+				descendant.Anchored = true
+				descendant.CanCollide = false
+				descendant.CanTouch = false
+				descendant.CanQuery = false
+			end
+		end
+		volcano.Name = "EventVolcano"
+		volcano.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		volcano:PivotTo(place)
+		volcano.Parent = Workspace
+		scene.Volcano = volcano
+		scene.Crater = EventDecor.Volcano.Crater(place)
+		folder:SetAttribute("Crater", scene.Crater)
+	end
+	folder.Parent = ReplicatedStorage
+	if active.Ball ~= nil then -- la boule d'avant laisse la place à celle de chaque client
+		active.Ball:Destroy()
+		active.Ball = nil
+	end
+	active.Scene = scene
+end
+
+-- La boule de chaque rue s'ouvre, puis la caisse de chacun tombe dans la rue où il se trouvait.
+local function discoDecorWave(scene: Scene, current: Wave)
+	scene.Folder:SetAttribute("OpenAt", Workspace:GetServerTimeNow() + Config.BallMoveTime - EventDecor.Disco.OpenTime)
+	local up = Vector3.new(0, EventDecor.Disco.BaseHeight + EventDecor.Disco.CenterHeight, 0)
+	task.delay(Config.BallMoveTime, function()
+		if wave ~= current then
+			return
+		end
+		for userId in current.Present do
+			local street = current.Stand[userId] or current.Zone
+			local middle = scene.Middles[street] or current.Center
+			dropCrate(current, userId, street, middle, Config.CrateRadius, middle + up, Config.CrateLifetime, (scene.Middles[current.Zone] or current.Center) + up)
+		end
+	end)
+end
+
+-- Fin du vol sans obstacle visible : les RockPathClear derniers studs de l'arc, du plus haut vers le sol.
+local function pathClear(crater: Vector3, ground: Vector3, side: number): boolean
+	local points: { Vector3 } = { ground + Vector3.new(0, 3, 0) }
+	for step = 1, 40 do
+		local point = EventDecor.Volcano.Traj(crater, ground, 1 - step / 100, side)
+		table.insert(points, point)
+		if (point - ground).Magnitude >= Config.Decor.RockPathClear then
+			break
+		end
+	end
+	for index = #points, 2, -1 do
+		if visibleHit(points[index], points[index - 1] - points[index]) ~= nil then
+			return false
+		end
+	end
+	return true
+end
+
+local function playerNear(ground: Vector3, radius: number): boolean
+	for _, player in Players:GetPlayers() do
+		local character = player.Character
+		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+		if root ~= nil and root:IsA("BasePart") and Vector3.new(root.Position.X - ground.X, 0, root.Position.Z - ground.Z).Magnitude < radius then
+			return true
+		end
+	end
+	return false
+end
+
+-- Point de chute d'une roche dans la rue de `street`, et l'écart de son arc (du côté opposé à la chute) ; nil : pas de place.
+local function rockSpot(scene: Scene, current: Wave, street: number): (Vector3?, number)
+	local crater = scene.Crater :: Vector3
+	local middle: any = scene.Middles[street]
+	for _ = 1, SPOT_TRIES * 2 do
+		local ground: any = ItemRainService.FindSpotIn({ Zone = street, Taken = current.Taken, Spacing = Config.Decor.RockSpacing, Clearance = Config.CenterClearance })
+		if ground ~= nil and not playerNear(ground, Config.Decor.RockPlayerClear) then
+			local away = if middle ~= nil and ground.Z > middle.Z then -1 else 1
+			local side = away * random:NextNumber(Config.Decor.RockSideMin, Config.Decor.RockSideMax)
+			if pathClear(crater, ground, side) then
+				return ground, side
+			end
+		end
+	end
+	return nil, 0
+end
+
 local function breakMeteor(current: Wave, meteor: Meteor)
-	removeMeteor(current, meteor)
+	if meteor.Rock == nil then
+		removeMeteor(current, meteor)
+	else -- décor : la roche reste ouverte autour des caisses, sans cible, jusqu'à la fin de la vague
+		table.remove(current.Meteors, table.find(current.Meteors, meteor) :: number)
+		if meteor.Target ~= nil then
+			WindowService.RemoveTarget(meteor.Target)
+		end
+		meteor.Rock:Destroy()
+		meteor.Model:SetAttribute("MeteorOpen", true)
+		table.insert(current.Opened, meteor.Model)
+		task.delay(Config.MeteorCrateLifetime, function() -- elle part avec ses caisses (clearWave la retire aussi)
+			meteor.Model:Destroy()
+		end)
+	end
 	for userId, hits in meteor.Hits do
-		if hits >= Config.MinHits and dropCrate(current, userId, meteor.Ground, Config.MeteorCrateRadius, meteor.Ground + Vector3.new(0, 4, 0), Config.MeteorCrateLifetime) then
+		if hits >= Config.MinHits and dropCrate(current, userId, meteor.Zone, meteor.Ground, Config.MeteorCrateRadius, meteor.Ground + Vector3.new(0, 4, 0), Config.MeteorCrateLifetime, nil) then
 			local player = Players:GetPlayerByUserId(userId)
 			if player ~= nil then
 				notify(player, Config.Messages.MeteorBroken, "Success")
@@ -337,7 +529,7 @@ local function meteorWave(current: Wave, players: number)
 		model:PivotTo(landed)
 		model.Parent = Workspace
 		ClientMotion.Start(model, landed + Config.FallFrom, landed, Config.FallTime, "QuadIn")
-		local meteor: Meteor = { Model = model, Ground = ground, Target = nil, Hits = {}, Left = hits }
+		local meteor: Meteor = { Model = model, Ground = ground, Zone = current.Zone, Target = nil, Hits = {}, Left = hits, Rock = nil }
 		table.insert(current.Meteors, meteor)
 		task.delay(Config.FallTime, function()
 			if table.find(current.Meteors, meteor) ~= nil then
@@ -345,6 +537,71 @@ local function meteorWave(current: Wave, players: number)
 			end
 		end)
 		task.delay(Config.FallTime + Config.MeteorLifetime, function()
+			if table.find(current.Meteors, meteor) ~= nil then
+				removeMeteor(current, meteor)
+			end
+		end)
+	end
+end
+
+-- Décor (EventMeteorDrops) : mêmes météores et mêmes coups, mais ils partent du cratère et tombent dans les rues occupées.
+local function rockWave(scene: Scene, current: Wave, players: number)
+	local count = math.clamp(math.ceil(players / Config.PlayersPerMeteor), 1, Config.MaxMeteors)
+	local hits = math.ceil(Config.HitsPerPlayer * players / count)
+	local streets: { number } = {}
+	for _, street in current.Stand do
+		if table.find(streets, street) == nil then
+			table.insert(streets, street)
+		end
+	end
+	table.sort(streets)
+	local assets = EventDecor.Assets() :: Instance
+	for index = 1, count do
+		local street = streets[(index - 1) % math.max(#streets, 1) + 1] or current.Zone
+		local ground: any, side = rockSpot(scene, current, street)
+		if ground == nil and street ~= current.Zone then
+			street = current.Zone
+			ground, side = rockSpot(scene, current, street)
+		end
+		if ground == nil then
+			continue
+		end
+		local model = (assets:FindFirstChild(EventDecor.Models.Meteor) :: Model):Clone()
+		model.Name = "EventMeteor"
+		for _, descendant in model:GetDescendants() do
+			if descendant:IsA("LuaSourceContainer") then
+				descendant:Destroy()
+			elseif descendant:IsA("BasePart") then
+				descendant.Anchored = true
+				descendant.CanCollide = false
+				descendant.CanTouch = false
+				descendant.CanQuery = false
+			end
+		end
+		table.insert(current.Taken, ground)
+		model:SetAttribute(Config.HitsAttribute, hits)
+		model:SetAttribute(Config.MaxHitsAttribute, hits)
+		model:PivotTo(CFrame.new(ground))
+		local crater = scene.Crater :: Vector3
+		local flight = math.clamp((ground - crater).Magnitude / Config.Decor.RockSpeed, Config.Decor.RockFlightMin, Config.Decor.RockFlightMax)
+		local rock = Instance.new("Configuration")
+		rock.Name = "Rock"
+		rock:SetAttribute("To", ground)
+		rock:SetAttribute("At", Workspace:GetServerTimeNow())
+		rock:SetAttribute("Flight", flight)
+		rock:SetAttribute("Side", side)
+		rock:SetAttribute("Spin", random:NextNumber(0, 2 * math.pi))
+		rock.Parent = scene.Folder
+		local meteor: Meteor = { Model = model, Ground = ground, Zone = street, Target = nil, Hits = {}, Left = hits, Rock = rock }
+		table.insert(current.Meteors, meteor)
+		task.delay(flight, function()
+			if table.find(current.Meteors, meteor) ~= nil then
+				rock:SetAttribute("Landed", true)
+				model.Parent = Workspace
+				meteor.Target = WindowService.AddTarget(model, TARGET_HP)
+			end
+		end)
+		task.delay(flight + Config.MeteorLifetime, function()
 			if table.find(current.Meteors, meteor) ~= nil then
 				removeMeteor(current, meteor)
 			end
@@ -385,11 +642,32 @@ local function beginWave(active: Run, number: number)
 	if zone == nil or center == nil then
 		return
 	end
-	local current: Wave = { Number = number, Zone = zone, Center = center, Present = present, Rights = {}, Crates = {}, Meteors = {}, Taken = {} }
+	local current: Wave = { Number = number, Zone = zone, Center = center, Present = present, Stand = {}, Opened = {}, Rights = {}, Crates = {}, Meteors = {}, Taken = {} }
 	wave = current
+	local scene = active.Scene
+	if scene ~= nil then
+		for _, player in Players:GetPlayers() do
+			local character = player.Character
+			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+			local street = if root ~= nil and root:IsA("BasePart") then EventDecor.NearestZone(scene.Middles, root.Position) else nil
+			if street ~= nil and present[player.UserId] ~= nil then
+				current.Stand[player.UserId] = street
+			end
+		end
+	end
 	if active.Theme == Config.DiscoTheme then
-		discoWave(active, current)
-		Net.Server.Notify:FireAll(string.format(Config.Messages.DiscoWave, zone), "Info")
+		if scene ~= nil then
+			discoDecorWave(scene, current)
+			Net.Server.Notify:FireAll(Config.Decor.Messages.DiscoWave, "Info")
+		else
+			discoWave(active, current)
+			Net.Server.Notify:FireAll(string.format(Config.Messages.DiscoWave, zone), "Info")
+		end
+	elseif scene ~= nil and LiveFeatures.On(EventDecor.Switches.Drops) then
+		rockWave(scene, current, players)
+		if #current.Meteors > 0 then
+			Net.Server.Notify:FireAll(Config.Decor.Messages.MeteorWave, "Info")
+		end
 	else
 		meteorWave(current, players)
 		if #current.Meteors > 0 then
@@ -416,6 +694,9 @@ local function endRun()
 	if run ~= nil and run.Ball ~= nil then
 		run.Ball:Destroy()
 	end
+	if run ~= nil then
+		closeScene(run)
+	end
 	run = nil
 end
 
@@ -439,8 +720,15 @@ local function step()
 	if theme == nil then
 		return
 	end
-	local active: Run = run or { Key = key, Theme = theme, StartsAt = startsAt, Last = 0, Zones = {}, Ball = nil }
+	local active: Run = run or { Key = key, Theme = theme, StartsAt = startsAt, Last = 0, Zones = {}, Ball = nil, Scene = nil }
 	run = active
+	local kind = decorKind(theme) -- lu à chaque tour : interrupteur coupé ou modèles arrivés en cours d'événement
+	if active.Scene ~= nil and active.Scene.Kind ~= kind then
+		closeScene(active)
+	end
+	if active.Scene == nil and kind ~= nil then
+		openScene(active, kind)
+	end
 	local elapsed = Workspace:GetServerTimeNow() - startsAt - Config.FirstDelay
 	local number = math.floor(elapsed / Config.WaveInterval) + 1
 	if elapsed < 0 or number > Config.Waves or number <= active.Last then
@@ -471,18 +759,20 @@ local function onLeave(player: Player)
 	end
 	current.Rights[userId] = nil
 	current.Present[userId] = nil
+	current.Stand[userId] = nil
 	for _, meteor in current.Meteors do
 		meteor.Hits[userId] = nil
 	end
 end
 
-function EventActionsService.GetState(): { Wave: number, Zone: number?, Crates: number, Meteors: number }
+function EventActionsService.GetState(): { Wave: number, Zone: number?, Crates: number, Meteors: number, Decor: string? }
 	local current = wave
 	return {
 		Wave = if current then current.Number else 0,
 		Zone = if current then current.Zone else nil,
 		Crates = if current then #current.Crates else 0,
 		Meteors = if current then #current.Meteors else 0,
+		Decor = if run ~= nil and run.Scene ~= nil then run.Scene.Kind else nil,
 	}
 end
 

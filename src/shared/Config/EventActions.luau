@@ -61,6 +61,31 @@ local EventActions = {
 	HitsAttribute = "MeteorHits",
 	MaxHitsAttribute = "MeteorMaxHits",
 
+	-- Décor sur la map (Clément 24/12, Shared/EventDecor ; Features.EventDiscoReflections, EventDiscoReflectionsPhone, EventVolcano,
+	-- EventMeteorDrops). Lu seulement quand ses modèles sont dans ReplicatedStorage/Assets/FX/Evenements. Le mouvement et les
+	-- couleurs sont dans ses scripts (Shared/EventDecor) ; ici, les réglages de jeu, tous V0.
+	Decor = {
+		BallOpenHold = 2, -- la boule reste ouverte 2 s (elle s'ouvre et se referme en 1 s, valeur de Clément)
+		FadeTime = 2, -- soirée et ciel : fondu d'entrée et de sortie, comme les thèmes
+		-- Roches du volcan : « 3 à 5 s de vol » selon la distance (studs par seconde), écart de l'arc 60 à 160 (son tirage).
+		RockSpeed = 400,
+		RockFlightMin = 3,
+		RockFlightMax = 5,
+		RockSideMin = 60,
+		RockSideMax = 160,
+		RockSpacing = 25, -- entre deux points de chute (son tirage)
+		RockPlayerClear = 12, -- jamais sur un joueur : personne à moins de 12 studs du point au moment du tirage
+		RockPathClear = 90, -- les 90 derniers studs du vol sans rien de visible (porte de zone, guirlande, auvent)
+		RockShadowLead = 1, -- ombre au sol 1 s avant l'impact
+		-- Coups restants ÷ coups de départ : fendu à 2/3, prêt à s'ouvrir à 1/3, ouvert quand il est cassé.
+		CrackShare = 0.66,
+		ReadyShare = 0.33,
+		Messages = {
+			DiscoWave = "DISCO: the ball above your street is dropping crates! One for each player: run!",
+			MeteorWave = "METEOR SHOWER: the volcano is throwing meteors into the street! Break them together!",
+		},
+	},
+
 	-- Textes du jeu (anglais), bandeau Notify d'avant.
 	Messages = {
 		DiscoWave = "DISCO: the ball drops crates in Zone %d! One for each player: run!",
@@ -75,6 +100,8 @@ local EventActions = {
 local meteorTotal = EventActions.FallTime + EventActions.MeteorLifetime + EventActions.MeteorCrateLifetime
 assert(meteorTotal <= EventActions.WaveInterval, "Config.EventActions : météore et ses caisses plus longs que WaveInterval")
 assert(EventActions.BallMoveTime + EventActions.CrateLifetime <= EventActions.WaveInterval, "Config.EventActions : caisses plus longues que WaveInterval")
+assert(EventActions.Decor.RockFlightMax + EventActions.MeteorLifetime + EventActions.MeteorCrateLifetime <= EventActions.WaveInterval, "Config.EventActions : roche du volcan et ses caisses plus longues que WaveInterval")
+assert(EventActions.BallMoveTime >= 1, "Config.EventActions : la boule s'ouvre en 1 s, dans BallMoveTime")
 assert(EventActions.RingRadius <= EventActions.CenterClearance, "Config.EventActions : cercle de secours hors de la place libre")
 
 export type EventActions = typeof(EventActions)
