@@ -4,10 +4,10 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **À l'arrivée, le chef vérifie** qu'il trouve ici : le point de reprise, l'ordre de travail, les questions à Cantin, les règles. S'il manque quelque chose, il le dit à Cantin et le complète.
 
-## 1. Point de reprise : 23/12, 20 h
+## 1. Point de reprise : 24/12, 13 h 30
 
-- **Poussé** : `43be471f`. **Studio** : encore `48684ad2` (Cantin en Play depuis 18 h 50) ; à mettre à jour sur son « mets à jour », hors Play : `git -C C:/StealAShop merge --ff-only <commit>`, puis comparer `agents/reserve-2112/groupes-disque.py` et le même relevé en Luau.
-- Série complète sur `43be471f` lancée à 19 h 50 (`bancs-2212`) : la lire, juger les rouges. Celle de l'après-midi (59d6a98a) : 848/852, les 4 autres étaient des bancs périmés, corrigés.
+- **Poussé** : tout, `src` = `f37e843c` (les commits d'après sont des docs et des bancs). **Studio** (`C:/StealAShop`) : `50e4ff60`, à avancer sur le « mets à jour » de Cantin, hors Play : `git -C C:/StealAShop merge --ff-only origin/main`, puis comparer `agents/reserve-2112/groupes-disque.py` et le même relevé en Luau. Place DEV : v2929 (Clément, 24/12). L'id MCP de Studio change à chaque ouverture : `list_roblox_studios`.
+- **Série complète** du 23/12 (43be471f) : 847/860 ; les 13 autres sont expliqués, corrigés et rejoués verts. Aucun rouge connu. Aucun agent ni programme en cours.
 - PROD : version du 20/12 (`47120c77`). **Cantin a dit oui à la préparation** : contenu, ordre et retour arrière dans `docs/claude/publications/2026-12-23_prochaine-prod.md`. Il faut T-902, T-904, T-913 joués, puis son « oui, publie ». Zone 7 en PROD le 26/12 à 16 h si son essai passe.
 - **Où Cantin joue** : dans Roblox Studio, place DEV (guide : `docs/claude/essais/2026-12-22_essais-cantin.md`). Plus jamais lui demander de publier le DEV ni d'ouvrir une clé Configs. Studio n'a pas accès aux sauvegardes : chaque Play repart d'un joueur neuf ; quitter/revenir et RESET (T-905, T-906) n'y sont pas testables.
 - **Règle de Cantin (23/12)** : tout ce qui est codé s'allume au DEV, sauf refus ; argent, achats, sauvegardes, première minute : DEV seul jusqu'à son essai.
@@ -16,9 +16,12 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **Essais à lui proposer, dans l'ordre** : début du jeu (25 min) ; zone 7 à 11 (5 min) ; événements en haut (5 min) ; camion (4 min) ; cadeaux à deux ; zone 6 (3 min) ; manette (8 min). Fiches : `agents-rapport/` (zones9a12, eventtop, camion, manette).
 
-**En cours** : boutique v38, un modèle par offre (lot shopshield, suite).
-**Attend Cantin** : créer les produits du bouclier et des offres d'un coup, une fois la v38 prête ; paliers en cadeau ; notifications `GiftUnlocked` et `DailyReady` ; `docs/claude/topos/2026-12-23_choix-sans-toi.md`.
-**Attend Clément** : L-1032 (visuels Speed et armes dans le tuto), L-1029 (`UI_TruckGuide` et 6 réponses), L-1030 (3 réponses, 3 looks), L-1016 (8 tapis, 18 icônes), L-1028 (objets manquants, vigiles), L-1031 (4 murs, socle), L-1005 (pose du HUD, peut partir), L-1025 (`Content` : à poser une fois Studio à jour, le lui dire), L-1008 (modèles de cartes, panneau à 5 cases), L-923, L-1024, L-1000.
+**Boutique v38** : le code la sait lire, elle reste éteinte ; étapes d'allumage dans `agents-rapport/boutiquev38-2312.md` (réponse de Clément sur huit cartes, panneau à 5 cases, puis `ExclusiveCrateFiveDev` dans la même version).
+**À faire côté code, petit (L-1017, Clément 24/12)** : ContractChecker, accepter `Alert` sur les vigiles, et un nom répété quand un enfant direct le porte (18 lignes sur `UI_EventTop`, sans effet en jeu).
+**À présenter à Cantin (L-1033, Clément 24/12)** : il demande les essais T-902, T-904, T-913 dès aujourd'hui, puis la mise en ligne. **Écart à trancher** : il écrit que la nuit ne part pas avec cette publication, alors que Cantin a dit oui à la nuit ouverte si son essai passe.
+**Décidé le 23/12 au soir** : un joueur encore dans le tuto peut recevoir un cadeau Robux ; en zone 6, camion et fourgon ne donnent que des objets de zone 6.
+**Attend Cantin** : les essais ci-dessus ; créer les produits du bouclier et des offres d'un coup, une fois la v38 prête ; paliers en cadeau ; notifications `GiftUnlocked` et `DailyReady` ; `docs/claude/topos/2026-12-23_choix-sans-toi.md`.
+**Attend Clément** : L-1032 (visuels Speed et armes dans le tuto), L-1029 (`UI_TruckGuide` et 6 réponses), L-1030 (3 réponses, 3 looks), L-1016 (8 tapis, 18 icônes), L-1028 (objets manquants, vigiles), L-1031 (4 murs, socle), L-1005 (pose du HUD, peut partir), L-1025 (`Content`, peut être posé), L-1008 (modèles de cartes, panneau à 5 cases), L-923, L-1024, L-1000.
 
 Journal détaillé (hors git) : `agents/reserve-2112/ETAT.md`. Rapports : `agents-rapport/`. Texte du `CLAUDE.md` neuf : `docs/claude/organisation/2026-12-22_CLAUDE-propose.md`.
 
