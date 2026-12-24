@@ -34,7 +34,7 @@ Toutes : R15, `Loop = false`, `Priority = "Action"`, fin tenue 0,2 s. Publiées 
 | Player | `HomeRunSpace` | 5,617 | Space 1,100 · Fall 1,800 |
 | Player | `HomeRunCrash` | 7,933 | Fall 0,050 · Land 0,333 · Legs 0,767 · Dazed 0,883 · GetUp 1,217 · Control 2,267 |
 | Player | `PoliceCaught` | 0 | Step 0,067 · 0,383 · 0,683 · Grab 0,950 · Brake 1,167 · Limp 1,817 · CageDrop 2,783 · Windup 3,200 · Release 3,383 · Impact 3,617 · Clang 3,917 |
-| NPC_Police | `Catch` | 0 | Grab 0,950 · Brake 1,167 · Windup 3,200 · Release 3,383 |
+| NPC_Police | `PoliceCatchScene` (nom neuf ; le `Catch` actuel et son marqueur `Impact` ne changent pas) | 0 | Grab 0,950 · Brake 1,167 · Windup 3,200 · Release 3,383 |
 | Player | `PoliceHome` | 4,550 | ChainDown 0,083 · Land 0,567 · Open 0,950 · Control 2,183 |
 
 - `Control` : le joueur reprend la main.

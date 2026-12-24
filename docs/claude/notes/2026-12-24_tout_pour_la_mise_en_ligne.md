@@ -17,8 +17,8 @@
 | 7 | Cartes Unlocked, annonces, onglets | Posé, v2962 pour l'annonce admin | Textes restants dans L-1042 | [cartes](../captures/2026-12-24_vision/04_cartes_unlocked.jpg), [annonce](../captures/2026-12-24_vision/05_annonce_admin.jpg) |
 | 8 | Cartes WANTED | En place | La carte barrée descend en fondu, puis les suivantes arrivent ; L-1045 | |
 | 9 | Écran de duel | Posé v2963, éteint (`UI_LockDuel`) | [note](2026-12-24_ecran_de_duel_code.md), module `tools/clement/duel-v1/DuelBandes.luau` ; L-1036 | [image](../captures/2026-12-24_vision/06_duel.jpg) |
-| 10 | Home run et police | En pose | [note](2026-12-24_cutscenes_home_run_police.md), données `docs/claude/cutscenes/cutscenes_donnees.luau` ; L-982 | |
-| 11 | Nouvelles armes, toutes à une main sauf le bélier et les baguettes | Nigiri et hache en pose ; épée, bélier et baguettes prêtes, à publier | [note](2026-12-24_armes_et_titre_code.md) ; L-1034. Une arme ne s'active qu'avec son modèle **et** ses animations | [zones 7 et 9](../captures/2026-12-24_vision/09_armes_une_main.jpg), [château](../captures/2026-12-24_vision/10_armes_chateau.jpg) |
+| 10 | Home run et police | **Attend 8 noms dans `Contract/Animations`** (L-982), puis pose | [note](2026-12-24_cutscenes_home_run_police.md), données `docs/claude/cutscenes/cutscenes_donnees.luau` ; L-982 | |
+| 11 | Nouvelles armes, toutes à une main sauf le bélier et les baguettes | Nigiri et hache publiés, pose en correction ; épée, bélier et baguettes prêtes, à publier | [note](2026-12-24_armes_et_titre_code.md) ; L-1034. Une arme ne s'active qu'avec son modèle **et** ses animations | [zones 7 et 9](../captures/2026-12-24_vision/09_armes_une_main.jpg), [château](../captures/2026-12-24_vision/10_armes_chateau.jpg) |
 | 12 | Disco et volcan | Posés v2956 | [note](2026-12-24_evenements_disco_volcan.md) ; L-1023 | |
 | 13 | Frapper le casseur à travers sa propre vitrine | Rien à poser | L-1044 | |
 | 14 | Nuit : alarmes en panne, faux vigile, titre `NIGHT SURVIVOR` | Faux vigile posé v2957 ; titre en pose | L-1024, L-1043, [note du titre](2026-12-24_armes_et_titre_code.md) | [titre](../captures/2026-12-24_vision/11_titre_night_survivor.jpg) |
