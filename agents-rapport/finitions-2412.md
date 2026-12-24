@@ -71,7 +71,15 @@ table.insert(UI.Screens, {
 - **`finitions2412mut`** : 39 mutants, un par règle, tous rouges.
 - `argentmanque` : **une attente changée exprès** (`Card.Message` garde le texte de Clément), copie d'avant gardée (`client.luau.avant-finitions2412`).
 - Typecheck : 28 et 1, comme la base.
-- LANCEMENTS
+- **Validation : OUI pour l'arbre src d482ebc5 = commit 96691273**, 36 bancs, 36 SUCCES, dossiers `/c/StealAShop/.lancements-bancs/` :
+  - `20261224-202317-96691273` : `finitions2412 finitions2412mut argentmanque argentmanquemut hautlibre hautecran eventtop eventtopmut manette1812 hudappareil lotd1612 oddsfix` ;
+  - `20261224-202742-96691273` : `l851 pastilles pastillescoupe hud1612 pillsf2r fileannonces adminannonce rubanachats feedback correctifsecrans bandeau2212 tutov4` ;
+  - `20261224-202908-96691273` : `l805 lotl1612 rtbf grandeannonce boxcard centreui a492 a508 quetesnuit offresmoment boutiquev38 l885`.
+
+## Bancs à jouer sur l'ensemble fusionné
+Ils chargent un de mes fichiers, pas joués ici :
+`hautecranmut quetesnuitmut offresmomentmut l772 petitsmonde camion2312 p1tuto adminannoncecoupe catalogue950 offres984 a450 centreuimut boutiquev38mut rtbfcoupe`
+`UI/Motion` et `Config/UiMotion` (quelques lignes ajoutées) sont chargés par environ 240 bancs : la série complète les couvre.
 
 ## Supposé, pas vérifié
 - `A` sur la case du message ouvre le clavier : la doc de Roblox dit qu'une TextBox prend le focus « par la sélection à la manette ». À voir avec une vraie manette.
