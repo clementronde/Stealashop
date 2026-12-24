@@ -133,6 +133,14 @@ local Hud = {
 	PerDevice = {
 		SmallSide = 500, -- px : petit côté de l'écran sous lequel un écran tactile est un téléphone (sinon une tablette)
 		IncomeRaise = 2.45, -- tactile : « +$/s » monte de 2,45 fois sa hauteur, sur la ligne de la vitesse
+		-- Compteurs tout en bas (Clément 24/12 : 5 px) : le bas de BottomLeft à moins de LowCounters px de celui de l'écran.
+		LowCounters = 20,
+		-- « +$/s » à droite de FriendBoost, après les autres bonus : taille en part de BottomRow = celle qu'il a dans CashRow
+		-- (10,6 px de haut au téléphone, 20 sur une tablette de 820 px).
+		IncomeOrder = 100,
+		IncomeLow = { Phone = { X = 0.2, Y = 0.482 }, Tablet = { X = 0.2, Y = 0.69 } } :: { [string]: { X: number, Y: number } },
+		-- Le bas de DROP, compté depuis celui de BottomLeft : la hauteur des compteurs et des bonus, plus 6 px (part de l'écran, px).
+		DropLift = { Phone = { Scale = 0.0141, Offset = 102 }, Tablet = { Scale = 0.2438, Offset = 6 } } :: { [string]: { Scale: number, Offset: number } },
 		Hotbar = { Cell = 44, Gap = 2 }, -- téléphone : px d'une case au moins, et entre deux cases
 		-- Téléphone : « Night in », en px ; place depuis le coin bas droit de l'écran.
 		Night = {

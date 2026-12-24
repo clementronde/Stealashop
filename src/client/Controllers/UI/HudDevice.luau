@@ -5,7 +5,8 @@
 -- HotbarController UI_Hotbar ; valeurs dans Config/Hud.PerDevice.
 --   - Rien ne bouge tant que la pose n'est pas faite : elle se reconnaît à l'attribut PhonePosition de UI_HUD.BottomLeft.
 --   - Tactile (téléphone et tablette) : BottomLeft, DropButton et NightCountdown prennent leur attribut PhonePosition (et
---     PhoneAnchorPoint) ; « +$/s » (Income) remonte sur la ligne de la vitesse.
+--     PhoneAnchorPoint) ; « +$/s » (Income) remonte sur la ligne de la vitesse. Compteurs tout en bas (5 px, validé par
+--     Clément le 24/12) : « +$/s » passe à droite de FriendBoost, et DROP au-dessus des bonus.
 --   - Téléphone (petit côté sous SmallSide) : cases de la barre d'objets et « Night in » réduits.
 --   - Console : ce que la pose met au bord de l'écran rentre dans les marges télé de L-980.
 --   - PC : rien, la pose suffit.
@@ -98,22 +99,46 @@ local function placeForTouch(object: GuiObject?)
 	end
 end
 
--- « +$/s » sur la ligne de la vitesse : la marge décale le texte, la case reste dans CashRow (sa liste ne bouge pas).
-local function raiseIncome(income: GuiObject?)
+local function fromTop(gui: ScreenGui, y: UDim): number
+	return y.Scale * gui.AbsoluteSize.Y + y.Offset
+end
+
+-- « +$/s » sort de la liste de CashRow dans un cadre à lui, qui grossit donc depuis son centre (L-1025). Compteurs hauts : le
+-- cadre garde sa place dans la liste, le texte est sur la ligne de la vitesse. Compteurs bas : il y couvrirait la première
+-- case, le cadre va au bout des bonus (la liste de BottomRow le met à droite du dernier montré).
+local function placeIncome(income: GuiObject?, bonuses: GuiObject?, lowSize: { X: number, Y: number }?)
 	if income == nil then
 		return
 	end
-	local padding = income:FindFirstChildOfClass("UIPadding")
-	if padding == nil then
-		local created = Instance.new("UIPadding")
-		created.Parent = income
-		table.insert(undo, function()
-			created:Destroy()
-		end)
-		padding = created
+	local home = income.Parent
+	local slot = Instance.new("Frame")
+	slot.Name = "IncomeSlot"
+	slot.BackgroundTransparency = 1
+	local low = bonuses ~= nil and lowSize ~= nil
+	slot.Size = if lowSize and low then UDim2.fromScale(lowSize.X, lowSize.Y) else income.Size
+	slot.LayoutOrder = if low then PER.IncomeOrder else income.LayoutOrder
+	slot.Parent = if low then bonuses else home
+	table.insert(undo, function()
+		if income.Parent == slot then -- sinon l'écran a été détruit
+			income.Parent = home
+		end
+		slot:Destroy()
+	end)
+	income.Parent = slot
+	set(income, "Size", UDim2.fromScale(1, 1))
+	set(income, "Position", UDim2.fromScale(0, if low then 0 else -PER.IncomeRaise))
+end
+
+-- Compteurs bas : DROP au-dessus de la ligne des bonus, sauf si la place de Clément est déjà plus haute.
+local function raiseDrop(gui: ScreenGui, drop: GuiObject?, counters: GuiObject, lift: { Scale: number, Offset: number })
+	if drop == nil then
+		return
 	end
-	set(padding :: UIPadding, "PaddingTop", UDim.new(-PER.IncomeRaise, 0))
-	set(padding :: UIPadding, "PaddingBottom", UDim.new(PER.IncomeRaise, 0))
+	local x, bottom = drop.Position.X, counters.Position.Y
+	local y = UDim.new(bottom.Scale - lift.Scale, bottom.Offset - lift.Offset)
+	if fromTop(gui, drop.Position.Y) > fromTop(gui, y) then
+		set(drop, "Position", UDim2.new(x.Scale, x.Offset, y.Scale, y.Offset))
+	end
 end
 
 local function shrinkNight(night: GuiObject?)
@@ -272,10 +297,15 @@ apply = function()
 	local kind = HudDevice.Kind()
 	local drop, night, bar = guiObject(hud, "DropButton"), guiObject(hud, "NightCountdown"), guiObject(hotbar, "Bar")
 	if kind == "Phone" or kind == "Tablet" then
-		placeForTouch(guiObject(hud, "BottomLeft"))
+		local counters = guiObject(hud, "BottomLeft") :: GuiObject -- là : Ready
+		placeForTouch(counters)
 		placeForTouch(drop)
 		placeForTouch(night)
-		raiseIncome(guiObject(hud, "CashRow.Income"))
+		local low = hud.AbsoluteSize.Y - fromTop(hud, counters.Position.Y) < PER.LowCounters
+		placeIncome(guiObject(hud, "CashRow.Income"), guiObject(hud, "BottomRow"), if low then PER.IncomeLow[kind] else nil)
+		if low then
+			raiseDrop(hud, drop, counters, PER.DropLift[kind])
+		end
 		if kind == "Phone" then
 			shrinkNight(night)
 			shrinkHotbar(bar)
