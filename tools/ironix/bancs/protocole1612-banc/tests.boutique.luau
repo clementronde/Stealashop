@@ -35,6 +35,12 @@ if PASS == "frames" then
 		buttons[i] = frame
 	end
 end
+-- 24/12 (c7319b20, L-985, L-1008) : caisse à cinq objets au jeu DEV (ExclusiveCrateFiveDev), vendue seulement par un écran à cinq cases,
+-- celui de la boutique v38 (UI_RobuxShop_v2_F2R de la place, relevé le 24/12 : Odd_1 à Odd_5, trois BuyButton). Sur l'écran d'avant, à six
+-- cases, elle est retirée de la vente : banc caisse5. Passes prod et frames : six objets, six cases.
+if PASS == "dev" then
+	v2El(V2, "Crate"):FindFirstChild("Odd_6", true):Destroy()
+end
 layoutV2(V2)
 startClient()
 

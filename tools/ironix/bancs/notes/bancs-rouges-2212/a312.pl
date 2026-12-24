@@ -8,6 +8,8 @@
 #   UI_TruckGuide 1bd0395c (L-1029, oui de Cantin 23/12) ; UI_EventTop (L-1030, Clément et Cantin 23/12, relevé dans le DEV v2916).
 #   24/12 : UI_CashOffer (CashShortOffer, L-1039, Cantin), UI_Explain (L-1040, Cantin et Clément), UI_LockDuel (L-1036, Clément et Cantin).
 #   UI_AlarmBands, UI_AlarmTop, BB_OutOfOrder (L-1043), emblème et couleur de zone, RUN! (L-1045), échelle Luck (L-1035).
+#   24/12 au soir : UI_CashOffer, image et montant du pack, note de Card.Message (5311b4aa, L-1039, Cantin) ; UI_PadHints (« B : fermer ») et
+#   L1 / R1 d'UI_Hotbar (79e4f7db, L-980, Cantin).
 # « @ » : écran neuf, facultatif ; « + » : ajout à un écran d'avant ; « - » : note d'avant, remplacée juste après.
 my $photo = <<'PHOTO';
 @ Screens UI_TopItems ScreenGui
@@ -148,13 +150,21 @@ Card.GainIcon|GuiObject|false|true|le montant est seul
 Card.Gain|TextLabel|false|false|nil
 Card.OkButton|GuiButton|false|false|nil
 @ Screens UI_CashOffer ScreenGui
-Card.Message|TextLabel|false|true|« Not enough cash! » n'est pas écrit
+Card.Message|TextLabel|false|true|texte de Clément, jamais écrit par le code (L-1039)
+Card.PackAmount|TextLabel|false|true|le montant du pack proposé n'est pas écrit
+Card.PackImages|GuiObject|false|true|pas d'image du pack (un enfant par clé : Cash10, Cash30, Cash60, Cash180, Cash300, Cash720)
 Card.ItemName|TextLabel|false|true|le nom de l'achat refusé n'est pas écrit
 Card.Missing|TextLabel|false|true|le montant qui manque n'est pas écrit
 Card.BuyButton|GuiButton|false|false|nil
 Card.BuyButton.Price|TextLabel|false|true|le prix en Robux du pack n'est pas écrit
 Card.MoreButton|GuiButton|false|false|nil
 Card.CloseButton|GuiButton|false|false|nil
+@ Screens UI_PadHints ScreenGui
+PadBack|GuiObject|false|true|« B : fermer » n'est pas montré à la manette (L-980)
+PadBack.KeyIcon|ImageLabel|false|true|l'image de la touche B n'est pas écrite
++ Screens UI_Hotbar
+Bar.PadPrev|GuiObject|false|true|L1 n'est pas montré à la manette (L-980)
+Bar.PadNext|GuiObject|false|true|R1 n'est pas montré à la manette (L-980)
 @ Screens UI_Explain ScreenGui
 Card.Message|TextLabel|false|true|petit message du bas à la place
 @ Screens UI_LockDuel ScreenGui
