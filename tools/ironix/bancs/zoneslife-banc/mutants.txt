@@ -1,0 +1,65 @@
+copie|shared/ZoneLife.luau|s/SLEIGH_TIME = 8\.2/SLEIGH_TIME = 8.3/
+attente|shared/Config/ZoneMoments.luau|s/StayTime = 8/StayTime = 3/
+depuis|client/Controllers/ZoneLifeController.luau|s/if here ~= zone or position\(\) == nil then/if false then/
+magasin|client/Controllers/ZoneLifeController.luau|s/StoreZone\.Contains\(here\) ~= nil/false/
+poursuivi|client/Controllers/ZoneLifeController.luau|s/ChaseController\.IsChased\(\) or //
+vigile|client/Controllers/ZoneLifeController.luau|s/ or guardChasing\(here\)//
+portee|shared/Config/ZoneMoments.luau|s/GuardRange = 90/GuardRange = 95/
+vigilecalme|client/Controllers/ZoneLifeController.luau|s/ and target > 0//
+theme|client/Controllers/ZoneLifeController.luau|s/EventThemeController\.GetState\(\)\.Theme ~= nil or //
+decor|client/Controllers/ZoneLifeController.luau|s/ or EventDecorController\.GetState\(\)\.Kind ~= nil//
+camion|client/Controllers/ZoneLifeController.luau|s/"EventTruck", "ArmoredVan"/"ArmoredVan"/
+fourgon|client/Controllers/ZoneLifeController.luau|s/"EventTruck", "ArmoredVan"/"EventTruck"/
+autrezone|client/Controllers/ZoneLifeController.luau|s/ == index then\n\t\t\t\t\treturn true/ > 0 then\n\t\t\t\t\treturn true/
+ouverture|client/Controllers/ZoneLifeController.luau|s/localPlayer:GetAttribute\(OPENING_ATTRIBUTE\) == true/false/
+fenetre|client/Controllers/ZoneLifeController.luau|s/HudMask\.IsActive\(\) or //
+camera|client/Controllers/ZoneLifeController.luau|s/ or camera\.CameraType ~= Enum\.CameraType\.Custom//
+nuit|client/Controllers/ZoneLifeController.luau|s/Workspace:GetAttribute\("NightPhase"\) == "Night"/false/
+tuto|client/Controllers/ZoneLifeController.luau|s/type\(step\) == "number" and step > 0/false/
+vfx|client/Controllers/ZoneLifeController.luau|s/Settings\.VfxReduced\(localPlayer\) or //
+reduits|client/Controllers/ZoneLifeController.luau|s/ or GuiService\.ReducedMotionEnabled//
+mort|client/Controllers/ZoneLifeController.luau|s/ or humanoid\.Health <= 0//
+quittee|client/Controllers/ZoneLifeController.luau|s/ZoneGateController\.GetZone\(\) ~= index/false/
+sansarret|client/Controllers/ZoneLifeController.luau|s/if blocked\(sceneZone\) ~= nil then/if false then/
+brutal|client/Controllers/ZoneLifeController.luau|s/current\.Stop\(t\)/current.Hide() finish()/
+gapmin|shared/Config/ZoneMoments.luau|s/GapMin = 60/GapMin = 50/
+gapmax|shared/Config/ZoneMoments.luau|s/GapMax = 100/GapMax = 120/
+sansgap|client/Controllers/ZoneLifeController.luau|s/ or now < nextMoment//
+pluiepremiere|shared/Config/ZoneMoments.luau|s/RainFirst = 180/RainFirst = 100/
+pluiemin|shared/Config/ZoneMoments.luau|s/RainGapMin = 8/RainGapMin = 5/
+pluiemax|shared/Config/ZoneMoments.luau|s/RainGapMax = 12/RainGapMax = 20/
+pluiegap|client/Controllers/ZoneLifeController.luau|s/ or \(moment\.Layers and now < nextRain\)//
+connexion|client/Controllers/ZoneLifeController.luau|s/\t\tlink:Disconnect\(\)\n//
+menage|client/Controllers/ZoneLifeController.luau|s/\t\tscene\.Destroy\(\)\n//
+telephone|client/Controllers/ZoneLifeController.luau|s/return isPhone\(\) or /return /
+perf|client/Controllers/ZoneLifeController.luau|s/Settings\.Flag\(localPlayer, "Perf"\) or //
+faible|client/Controllers/ZoneLifeController.luau|s/ or ShatterController\.IsLowEnd\(\)//
+reglage|client/Controllers/ZoneLifeController.luau|s/if sceneLight ~= wantsLight\(\) then/if false then/
+qualite|client/Controllers/ZoneLifeController.luau|s/level < ZoneMoments\.RainMinQuality/false/
+livre|client/Controllers/ZoneLifeController.luau|s/if scene ~= nil or not delivered\(moment\) then/if scene ~= nil then/
+offset|client/Controllers/ZoneLifeController.luau|s/ or typeof\(part:GetAttribute\("Offset"\)\) ~= "CFrame"//
+repere|shared/Config/ZoneMoments.luau|s/OriginRetry = 5/OriginRetry = 0/
+coupe|client/Controllers/ZoneLifeController.luau|s/if not LiveFeatures\.On\(CALM_SWITCH\) and not LiveFeatures\.On\(RAIN_SWITCH\) then/if false then/
+sorte|client/Controllers/ZoneLifeController.luau|s/if moment\.Layers then RAIN_SWITCH else CALM_SWITCH/CALM_SWITCH/
+prod|shared/Config/Features.luau|s/ZoneCalmMoments = false/ZoneCalmMoments = true/
+erreur|client/Controllers/ZoneLifeController.luau|s/if not ok and not failed then/if false then/
+voileerreur|client/Controllers/ZoneLifeController.luau|s/\tend\n\tsetVeil\(0\)\nend/\tend\nend/
+voilefilm|client/Controllers/ZoneLifeController.luau|s/ and localPlayer:GetAttribute\(OPENING_ATTRIBUTE\) ~= true//
+voileretenu|client/Controllers/ZoneLifeController.luau|s/\tsetVeil\(veilWanted\)[^\n]*\n//
+voileavant|client/Controllers/EventThemeController.luau|s/if veil then veil\.orig else readOrig\(atm, cc\)/readOrig(atm, cc)/
+voileun|client/Controllers/EventThemeController.luau|s/veiled\(current\.orig, 1 - smooth\)/veiled(current.orig, 1)/
+voileplusieurs|client/Controllers/EventThemeController.luau|s/1 - cover \* cover \* \(3 - 2 \* cover\)/1/
+voilerevientun|client/Controllers/EventThemeController.luau|s/\tshowVeil\(\) -- L-1038 : une pluie[^\n]*\n//
+voilerevientplus|client/Controllers/EventThemeController.luau|s/\t\t\tshowVeil\(\) -- L-1038\n//
+voileciel|client/Controllers/EventThemeController.luau|s/\tskyVeil\(q, recipe\)\n//
+voilenuit|client/Controllers/SkyController.luau|s/veil \* \(1 - nightShare\) \* \(1 - dusk\)/veil * (1 - dusk)/
+voilesoir|client/Controllers/SkyController.luau|s/veil \* \(1 - nightShare\) \* \(1 - dusk\)/veil * (1 - nightShare)/
+voileecrit|client/Controllers/SkyController.luau|s/ and rain == veilApplied//
+voilecycle|client/Controllers/SkyController.luau|s/\tveil, veilRecipe = wanted, recipe\n\tif not running then/\tveil, veilRecipe = wanted, recipe\n\tif false then/
+commandecondition|client/Controllers/ZoneLifeController.luau|s/why = blocked\(here\)/why = nil/
+serveurjeu|server/Services/ZoneMomentTriggerService.luau|s/GameEnv\.IsDev == true/GameEnv.IsDevLike == true/
+serveurstudio|server/Services/ZoneMomentTriggerService.luau|s/ and \(gameId == nil or gameId == 0 or gameId == GameEnv\.DevGameId\)//
+serveurgarde|server/Services/ZoneMomentTriggerService.luau|s/if not ZoneMomentTriggerService\.Allowed\(\) or not listed/if not listed/
+serveurliste|server/Services/ZoneMomentTriggerService.luau|s/ or not listed//
+serveuradmin|server/Services/ZoneMomentTriggerService.luau|s/ or not AdminService\.IsAdmin\(player\)//
+serveurcoupe|server/Services/ZoneMomentTriggerService.luau|s/if not LiveFeatures\.On\("ZoneCalmMoments"\) and not LiveFeatures\.On\("ZoneAmbience"\) then/if false then/

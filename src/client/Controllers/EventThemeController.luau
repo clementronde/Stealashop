@@ -33,12 +33,18 @@
 -- La teinte qui défile de FX_Event_Disco (Color1 à Color3) est coupée partout, décor publié ou non (Clément 24/12, oui de
 -- Cantin) : elle recolorait tout l'écran, objets et caisses compris ; CcTint du modèle reste. Le reste, sans décor : comme avant.
 --
+-- L-1038 (Clément 24/12, ZoneLifeController) : voile de la petite pluie, un thème léger de la plus basse priorité. Il s'écrit sur la
+-- lumière du jeu et sous les thèmes : il s'efface à mesure qu'un thème entre, et les valeurs « d'avant » d'un thème sont toujours
+-- celles du jeu, jamais celles du voile. SetVeil(0) : retour exact. La part de Lighting (Brightness, OutdoorAmbient) passe par
+-- SkyController.SetVeil, seul à l'écrire ; la nuit y passe devant. Sans pluie : rien ici ne change.
+--
 -- API (client, bancs) :
 --   EventThemeController.Blend(orig, attrs, k, tint?) -> valeurs   pure : valeurs de lumière à la force k (0 = orig exact)
 --   EventThemeController.Wanted(adminTheme?, liveEventId?, liveEndsAt?, now, map) -> Id?   pure : thème voulu
 --   EventThemeController.WantedAll(adminTheme?, running, boostMap, liveEventId?, liveEndsAt?, now, map) -> { Id }   pure (Lot D)
 --   EventThemeController.Mix(orig, { { values, weight } }) -> valeurs   pure (Lot D) : lumière de plusieurs thèmes
 --   EventThemeController.GetState() -> { Theme: string?, Weight: number, Cells: number, RainOn: boolean, Themes: { string } }
+--   EventThemeController.SetVeil(force, recette)   L-1038 : voile de pluie, 0 à 1 ; recette = ZoneLife.RainLight
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -380,6 +386,89 @@ local function write(state: Active, values: Values)
 end
 
 ------------------------------------------------------------------------------
+-- Voile de la petite pluie (L-1038)
+------------------------------------------------------------------------------
+
+type VeilRecipe = {
+	AtmosphereColor: Color3,
+	AtmosphereDecay: Color3,
+	AtmosphereBlend: number,
+	DensityAdd: number,
+	HazeAdd: number,
+	BrightnessCut: number,
+	OutdoorAmbient: Color3,
+	OutdoorBlend: number,
+	Tint: Color3,
+	Saturation: number,
+	Contrast: number,
+}
+type Veil = { force: number, recipe: VeilRecipe, orig: Values, atm: Atmosphere?, cc: ColorCorrectionEffect? }
+
+local veil: Veil? = nil -- nil : aucune pluie, rien n'est touché
+
+local function skyVeil(force: number, recipe: VeilRecipe)
+	local sky = controller("SkyController")
+	if sky ~= nil and type(sky.SetVeil) == "function" then
+		(sky.SetVeil :: any)(force, recipe)
+	end
+end
+
+-- `orig` sous le voile, à la part `share` (0 : un thème le couvre en entier) de sa force, la même part donnée à SkyController ;
+-- sans voile : `orig` lui-même.
+local function veiled(orig: Values, share: number): Values
+	local current = veil
+	if current == nil then
+		return orig
+	end
+	local recipe = current.recipe
+	local q = current.force * share
+	skyVeil(q, recipe)
+	if q <= 0 then
+		return orig
+	end
+	local values = table.clone(orig)
+	values.AtmColor = if orig.AtmColor then orig.AtmColor:Lerp(recipe.AtmosphereColor, recipe.AtmosphereBlend * q) else nil
+	values.AtmDecay = if orig.AtmDecay then orig.AtmDecay:Lerp(recipe.AtmosphereDecay, recipe.AtmosphereBlend * q) else nil
+	values.AtmDensity = if orig.AtmDensity then orig.AtmDensity + recipe.DensityAdd * q else nil
+	values.AtmHaze = if orig.AtmHaze then orig.AtmHaze + recipe.HazeAdd * q else nil
+	values.CcTint = if orig.CcTint then orig.CcTint:Lerp(recipe.Tint, q) else nil
+	values.CcSaturation = if orig.CcSaturation then orig.CcSaturation + recipe.Saturation * q else nil
+	values.CcContrast = if orig.CcContrast then orig.CcContrast + recipe.Contrast * q else nil
+	return values
+end
+
+-- Écrit le voile seul (aucun thème ne joue) ; à force 0, les valeurs du jeu exactement.
+local function showVeil()
+	local current = veil
+	if current ~= nil then
+		write({ atm = current.atm, cc = current.cc } :: any, veiled(current.orig, 1))
+	end
+end
+
+function EventThemeController.SetVeil(force: number, recipe: VeilRecipe)
+	local wantedForce = math.clamp(force, 0, 1)
+	local current = veil
+	if current == nil then
+		if wantedForce == 0 then
+			return
+		end
+		local atm = Lighting:FindFirstChildOfClass("Atmosphere")
+		local cc = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
+		local orig = if base then base.orig elseif active then active.orig else readOrig(atm, cc)
+		current = { force = 0, recipe = recipe, orig = orig, atm = atm, cc = cc }
+		veil = current
+	end
+	(current :: Veil).force = wantedForce
+	if active == nil and #actives == 0 then
+		showVeil() -- un thème qui joue s'écrit lui-même à chaque pas, le voile dessous
+	end
+	if wantedForce == 0 then
+		veil = nil
+		skyVeil(0, recipe)
+	end
+end
+
+------------------------------------------------------------------------------
 -- Pluie
 ------------------------------------------------------------------------------
 
@@ -538,7 +627,7 @@ local function enter(id: string): Active?
 		id = id,
 		model = model,
 		attrs = attrs,
-		orig = readOrig(atm, cc),
+		orig = if veil then veil.orig else readOrig(atm, cc), -- L-1038 : jamais les valeurs du voile de pluie
 		atm = atm,
 		cc = cc,
 		weight = 0,
@@ -595,6 +684,7 @@ end
 
 local function leave(state: Active)
 	write(state, state.orig) -- retour exact aux valeurs relues au démarrage
+	showVeil() -- L-1038 : une pluie encore là reprend sa part
 	release(state)
 end
 
@@ -698,10 +788,16 @@ local function stepMulti(dt: number)
 	if #actives == 0 then
 		if shared ~= nil then
 			write({ atm = shared.atm, cc = shared.cc } :: any, shared.orig) -- retour exact aux valeurs relues au début
+			showVeil() -- L-1038
 		end
 		base = nil
 		return
 	end
+	local cover = 0 -- L-1038 : le thème le plus entré couvre d'autant le voile de pluie
+	for _, current in actives do
+		cover = math.max(cover, current.weight)
+	end
+	local under = if shared ~= nil then veiled(shared.orig, 1 - cover * cover * (3 - 2 * cover)) else nil
 	for _, current in actives do
 		local fade = math.max(num(current.attrs.FadeTime, 2), 0.1)
 		local targetK = math.clamp(num(current.attrs.Strength, 1), 0, 1) * (if night then num(current.attrs.NightFactor, 0.5) else 1)
@@ -712,7 +808,7 @@ local function stepMulti(dt: number)
 		local w = current.weight
 		local smooth = w * w * (3 - 2 * w)
 		local tint = cycleTint(current.attrs, os.clock())
-		table.insert(parts, { values = EventThemeController.Blend(current.orig, current.attrs, current.k, tint), weight = smooth })
+		table.insert(parts, { values = EventThemeController.Blend(under or current.orig, current.attrs, current.k, tint), weight = smooth })
 		local sound = current.sound
 		if sound then
 			sound.Volume = if musicTaken then 0 else current.musicVolume * smooth * musicVolumeScale()
@@ -727,8 +823,8 @@ local function stepMulti(dt: number)
 			end
 		end
 	end
-	if shared ~= nil then
-		write(actives[1], EventThemeController.Mix(shared.orig, parts))
+	if under ~= nil then
+		write(actives[1], EventThemeController.Mix(under, parts))
 	end
 end
 
@@ -772,7 +868,7 @@ local function step(dt: number)
 	local w = current.weight
 	local smooth = w * w * (3 - 2 * w)
 	local tint = cycleTint(current.attrs, os.clock())
-	write(current, EventThemeController.Blend(current.orig, current.attrs, smooth * current.k, tint))
+	write(current, EventThemeController.Blend(veiled(current.orig, 1 - smooth), current.attrs, smooth * current.k, tint))
 	local sound = current.sound
 	if sound then
 		sound.Volume = current.musicVolume * smooth * musicVolumeScale()
