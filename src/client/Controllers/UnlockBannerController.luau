@@ -803,7 +803,11 @@ local function onBuy()
 	if c == nil or busy or os.clock() < shownAt + ENTER then
 		return -- pas de clic pendant la descente
 	end
-	if not LiveFeatures.On(SWITCH) or outdated(c) then
+	if not LiveFeatures.On(SWITCH) then
+		leave()
+		return
+	end
+	if outdated(c) then
 		leave()
 		return
 	end

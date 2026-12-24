@@ -41,7 +41,7 @@ my %m = (
 	speedreferme => ['dev', $H, 'or (shownKind == "SpeedOffer" and playerBusy())', ''],
 	speedboutique => ['dev', $H, "\t\t\t\t\t(shop :: any).Leave()\n", ''],
 	speedchronocoupe => ['prod', $H, 'if gate ~= nil and gate.Switch("SpeedOfferAllZones") then sibling("CashShortController")', 'if gate ~= nil then sibling("CashShortController")'],
-	perimeclic => ['dev', $U, 'if not LiveFeatures.On(SWITCH) or outdated(c) then', 'if not LiveFeatures.On(SWITCH) then'],
+	perimeclic => ['dev', $U, "\tif outdated(c) then\n", "\tif false then\n"],
 	perimeecran => ['dev', $U, 'or gateBusy or outdated(current) or', 'or gateBusy or'],
 	perimeniveau => ['dev', $U, "\tif level ~= shownLevel then\n\t\treturn true\n\telseif c.id == UPGRADE_ID then\n\t\treturn Formulas.UpgradeCost(c.id, level) ~= c.price\n\tend", "\tif c.id == UPGRADE_ID then\n\t\treturn false\n\tend"],
 	perimeprix => ['dev', $U, 'return ShopFloor.StandCost(level, number(FLOOR_STANDS)) ~= c.price', 'return ShopFloor == nil'],
