@@ -24,9 +24,13 @@ names=(
 	"l970-ligne-sans-chance"
 	"l970-chance-changee"
 	"l970-repli-perdu"
+	"titres-jamais-ecrits"
+	"titres-pas-rendus"
+	"titres-troisieme-colonne"
+	"titres-malgre-heading"
 )
-files=("$VIEW" "$VIEW" "$VIEW" "$DETAILS" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW")
-variantes=(on on on on on on notint l970 l970 l970 l970 l970 l970 l970 l970 on)
+files=("$VIEW" "$VIEW" "$VIEW" "$DETAILS" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW")
+variantes=(on on on on on on notint l970 l970 l970 l970 l970 l970 l970 l970 on on on on on)
 froms=(
 	'not fix or not crate, not fix or crate'
 	'			tidySection(section)'
@@ -44,6 +48,10 @@ froms=(
 	'		mutations.template = nil'
 	'writeRow(frame, "RarityName", label, line, offer, mutationTexts)'
 	'if current.pickTabs.template then current.pickTabs else current.tabs'
+	'local rewrite = offer.WithoutWith == true or column == "Active"'
+	'		setText(label, posed)'
+	'local rewrite = offer.WithoutWith == true or column == "Active"'
+	'headingTitles and not onHeading and rewrite'
 )
 tos=(
 	'not fix or not crate, true'
@@ -62,6 +70,10 @@ tos=(
 	'		-- mutant'
 	'writeRow(frame, "RarityName", label, line, offer, if mutationSection == current.mutations then nil else mutationTexts)'
 	'current.pickTabs'
+	'local rewrite = false'
+	'		-- mutant'
+	'local rewrite = offer.WithoutWith == true'
+	'headingTitles and rewrite'
 )
 bad=0
 for i in "${!names[@]}"; do
@@ -73,6 +85,9 @@ for i in "${!names[@]}"; do
 		bad=$((bad + 1))
 	elif VARIANTES="${variantes[$i]}" bash "$H/run.sh" "$TMP" >"$TMP/out.txt" 2>&1; then
 		echo "  mutant ${names[$i]} : VERT (le banc ne le voit pas)"
+		bad=$((bad + 1))
+	elif ! grep -q 'ÉCHEC' "$TMP/out.txt"; then
+		echo "  mutant ${names[$i]} : banc arrêté sans vérification ratée (ne prouve rien)"
 		bad=$((bad + 1))
 	else
 		echo "  mutant ${names[$i]} : rouge ($(grep -c 'ÉCHEC' "$TMP/out.txt") ÉCHEC) : $(grep -m1 'ÉCHEC' "$TMP/out.txt" | sed 's/^ *//')"

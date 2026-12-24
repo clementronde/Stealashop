@@ -43,6 +43,11 @@
 -- L-970 (Clément, 22/12) : ces onglets vont dans sa rangée Root.PickTabs et ces lignes (mutations et classes de poids) dans sa
 -- section Root.Mutations dès que leur Template est posé (mêmes enfants que ceux de BoxTabs et de Rarities), l'un sans
 -- l'autre s'il le faut ; sinon dans BoxTabs et sous les raretés, comme avant. Les chances sont les mêmes.
+-- 24/12 (L-970) : une section dont le Heading n'a pas NowTitle, AfterTitle ou WhenActiveTitle a ses titres dans ColNow,
+-- ColAfter et ColWhenActive, écrits « NOW » et « AFTER » par Clément alors que les colonnes sont « sans » et « avec » le boost
+-- (OddsWithoutWith) : le code y écrit « WITHOUT » et « WITH », et « When your ×N is active » dans la troisième.
+-- OddsWithoutWith coupé : « NOW » et « AFTER » de Clément, justes alors, sont rendus ; caisse ou ChanceHeadingTitles coupé :
+-- tous ses textes.
 --
 -- API :
 --   ChanceView.ScreenName      "UI_ChanceDetails"
@@ -187,6 +192,7 @@ type View = {
 	mutations: Section, -- L-970 : sans Template, les mutations et les poids vont dans rarities
 	items: Section,
 	close: GuiObject?,
+	posed: { [TextLabel]: string }, -- textes de Clément des ColNow, ColAfter et ColWhenActive réécrits, pour les rendre
 	clones: { GuiObject },
 	connections: { RBXScriptConnection },
 }
@@ -461,6 +467,7 @@ local function viewOf(screen: Instance): View?
 		mutations = mutations,
 		items = items,
 		close = gui(screen, "Root.Close"),
+		posed = {},
 		clones = {},
 		connections = {},
 	}
@@ -605,6 +612,23 @@ local function columnTitle(offer: any, column: string): string
 		return if offer.Kind == "PersonalLuck" then string.format(TEXT.With, offerName(offer.Key)) else TEXT.After
 	end
 	return string.format(TEXT.Active, factorText(offer.Factor))
+end
+
+-- Titre d'une colonne sur Col<Colonne> d'une section (24/12) : text, ou nil pour rendre le texte de Clément.
+local function writeColumnTitle(current: View, section: Section, field: string, text: string?)
+	local frame = section.frame
+	local label = if frame then frame:FindFirstChild("Col" .. field) else nil
+	if label == nil or not label:IsA("TextLabel") then
+		return
+	end
+	local posed = current.posed[label]
+	if text ~= nil then
+		current.posed[label] = posed or label.Text
+		setText(label, text)
+	elseif posed ~= nil then
+		current.posed[label] = nil
+		setText(label, posed)
+	end
 end
 
 -- Lignes -----------------------------------------------------------------------------------------------------------
@@ -912,7 +936,16 @@ function ChanceView.Refresh()
 			end
 		end
 	end
-	if titlesOn() and current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true then
+	local headingTitles = titlesOn() and current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true
+	for _, section in { current.shelf, current.rarities, current.mutations, current.items } do
+		for _, column in { "Now", "After", "Active" } do
+			local field = if column == "Active" then "WhenActive" else column
+			local onHeading = section.heading ~= nil and Find.path(section.heading, field .. "Title") ~= nil
+			local rewrite = offer.WithoutWith == true or column == "Active" -- sinon « NOW » et « AFTER » de Clément sont justes
+			writeColumnTitle(current, section, field, if headingTitles and not onHeading and rewrite and hasColumn(offer, column) then columnTitle(offer, column) else nil)
+		end
+	end
+	if headingTitles then
 		-- L-583 (UI-025 v2) : les Heading de Clément sont fixes (« ITEM RARITY », « BOX ON SHELF »), jamais réécrits ; seuls
 		-- NowTitle, AfterTitle et WhenActiveTitle (enfants de chaque Heading) sont écrits ou cachés.
 		for _, section in { current.shelf, current.rarities, current.mutations, current.items } do

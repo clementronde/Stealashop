@@ -9,6 +9,7 @@
 #   notint OddsRarityTint coupé : vue corrigée, pastilles de Clément non teintées (L-967).
 #   l970, l970liste   l'écran avec Root.PickTabs et Root.Mutations de Clément (L-970), sans puis avec UIListLayout : onglets
 #         Lockpick et mutations à leur place, mêmes chances que sur l'écran d'aujourd'hui ; incomplet : repli.
+#         Toutes sauf off : titres de colonnes « WITHOUT » / « WITH » écrits dans ColNow et ColAfter (24/12), rendus coupé.
 #   off   OddsViewFix et OddsViewFixDev coupés : comme avant (exemples de Clément restés, objets sur les offres de Luck).
 # Rouge sur la base 9e9460b8 (pas d'OddsViewFix : arrêt d'emblée) ; mutants : mutants.sh.
 #   bash run.sh [racine du dépôt]   VARIANTES="on off" : variantes choisies ; VERBOSE=1 : lignes ok

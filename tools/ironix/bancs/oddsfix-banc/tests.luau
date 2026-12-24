@@ -67,12 +67,14 @@ local function buildClementScreen(parts)
 	make("TextLabel", { Name = "Heading", Text = "ITEM RARITY" }, rarities)
 	make("TextLabel", { Name = "ColNow", Text = "NOW" }, rarities)
 	make("TextLabel", { Name = "ColAfter", Text = "AFTER" }, rarities)
+	make("TextLabel", { Name = "ColWhenActive", Text = "WHEN ACTIVE", Visible = false }, rarities) -- dans la place depuis (relevé du 24/12)
 	local function rarityRow(name, y, rarity, now, after, visible)
 		local row = make("Frame", { Name = name, Visible = visible, LayoutOrder = 0, Position = UDim2.new(0, 0, y, 0), Size = UDim2.new(1, 0, 0.253333002, 0) }, rarities)
 		make("Frame", { Name = "Pill" }, row)
 		make("TextLabel", { Name = "RarityName", Text = rarity }, row)
 		make("TextLabel", { Name = "Now", Text = now }, row)
 		make("TextLabel", { Name = "After", Text = after }, row)
+		make("TextLabel", { Name = "WhenActive", Text = "", Visible = false }, row)
 	end
 	rarityRow("Template", 0.146667004, "RARE", "0.94%", "3.19%", false)
 	rarityRow("Preview_1", 0.146667004, "RARE", "0.94%", "3.19%", true)
@@ -485,6 +487,61 @@ if FIX then
 		local expected = CD.Box(6, box, CD.PartsOf(P1))
 		check(ok and nItems == 0 and nRows == #expected.Rarities, `zone 6, colis {box} : {#expected.Rarities} raretés l'une sous l'autre, aucun objet ({nRows} ; {why})`)
 	end
+end
+
+---------------------------------------------------------------- F titres de colonnes (24/12) : ColNow, ColAfter, ColWhenActive
+if FIX then
+	section("F titres de colonnes")
+	local live = sharedModule("LiveFeatures")
+	local baseOn, cut = live.On, {}
+	live.On = function(name)
+		return cut[name] ~= true and baseOn(name)
+	end
+	local function titles(sectionName)
+		local frame = "Root." .. sectionName
+		local third = el(frame .. ".ColWhenActive")
+		return `{el(frame .. ".ColNow").Text}|{el(frame .. ".ColAfter").Text}|{third.Text}|{if shown(third) then "montré" else "caché"}`
+	end
+	local SECTIONS = if L970 then { "Rarities", "Mutations" } else { "Rarities" }
+	local function expect(label, wanted)
+		for _, name in SECTIONS do
+			check(titles(name) == wanted, `{label}, {name} : {wanted} (lu : {titles(name)})`)
+		end
+	end
+	for _, key in { "ServerLuck2", "Luck3" } do
+		openFor(key)
+		expect(key, "WITHOUT|WITH|WHEN ACTIVE|caché")
+	end
+	-- Interrupteurs coupés en route : les textes de Clément reviennent, puis les titres justes au rallumage.
+	cut.ChanceHeadingTitles = true
+	openFor("ServerLuck2")
+	expect("ChanceHeadingTitles coupé", "NOW|AFTER|WHEN ACTIVE|caché")
+	cut.ChanceHeadingTitles = nil
+	openFor("ServerLuck2")
+	expect("rallumé", "WITHOUT|WITH|WHEN ACTIVE|caché")
+	cut.OddsWithoutWith = true
+	openFor("ServerLuck2")
+	expect("OddsWithoutWith coupé", "NOW|AFTER|WHEN ACTIVE|caché")
+	-- Une ×4 Server Luck part pendant que la vue de la ×2 est ouverte (sa carte quitte la boutique) : troisième colonne.
+	local chanceView = requireModule(ROBUX_SHOP:FindFirstChild("ChanceView"), "client")
+	Workspace:SetAttribute("ServerLuck", 4)
+	chanceView.Refresh()
+	expect("OddsWithoutWith coupé, ×2 en attente", "NOW|AFTER|When your ×2 is active|montré")
+	cut.OddsWithoutWith = nil
+	chanceView.Refresh()
+	expect("rallumé, ×4 en cours", "WITHOUT|WITH|WHEN ACTIVE|caché")
+	Workspace:SetAttribute("ServerLuck", nil)
+	advance(1.2)
+	openFor("Crate")
+	check(el("Root.Items.ColNow").Text == "NOW", `caisse : le titre de Clément reste ({el("Root.Items.ColNow").Text})`)
+	-- Un Heading qui porte ses titres (L-583) les garde : ColNow et ColAfter rendus.
+	local heading = el("Root.Rarities.Heading")
+	local own = { make("TextLabel", { Name = "NowTitle", Text = "t" }, heading), make("TextLabel", { Name = "AfterTitle", Text = "t" }, heading) }
+	openFor("ServerLuck2")
+	check(own[1].Text == "WITHOUT" and own[2].Text == "WITH" and titles("Rarities") == "NOW|AFTER|WHEN ACTIVE|caché", `Heading.NowTitle et AfterTitle posés : écrits là, ColNow et ColAfter rendus ({own[1].Text}, {own[2].Text} ; {titles("Rarities")})`)
+	own[1]:Destroy()
+	own[2]:Destroy()
+	live.On = baseOn
 end
 
 ---------------------------------------------------------------- E crochetage et mutations : à leur place (L-970)
