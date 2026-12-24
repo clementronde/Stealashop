@@ -38,6 +38,8 @@ local CODE_ONLY = {
 	["client/Controllers/PromptDynamicController.luau"] = "écran des invites, partagé avec celui de Roblox (L-996)",
 	["client/Controllers/PromptDynamic/Look.luau"] = "invite E au dessin de Roblox tant que BB_Prompt n'est pas posé (L-996)",
 	["client/Controllers/Reveal/Unbox.luau"] = "fichier réservé au lot ouverture du 16/12 (panneau de l'ouverture, non relu)",
+	-- 24/12 (L-982) : traits de vitesse, voile blanc et vue de l'espace, aux mesures de la démo de Clément ; aucun écran à lui remplacé.
+	["client/Controllers/Cutscene/Overlay.luau"] = "calque des scènes home run et police (L-982)",
 }
 
 section = function(name)
