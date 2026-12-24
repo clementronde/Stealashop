@@ -5684,6 +5684,11 @@ local Features = {
 	-- coup 2,5 s après la croix, comme avant.
 	WantedFade = false,
 	WantedFadeDev = true,
+	-- L-1042 point 10 (Clément 24/12) : onglets à deux états tous posés pareil (vue des chances : caisses, crochetage) : le texte de
+	-- l'onglet choisi descend avec son bouton, de l'écart des « Rectangle 2 » de Pressed et Relief (UI/PressedState). Lu quand les
+	-- onglets sont faits. Visuel seulement. false = ce texte ne bouge pas, comme avant.
+	PressedTabText = false,
+	PressedTabTextDev = true,
 }
 
 export type Features = typeof(Features)
