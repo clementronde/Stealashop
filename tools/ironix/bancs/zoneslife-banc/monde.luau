@@ -3,6 +3,15 @@
 -- EventThemeController, SkyController, ZoneGateController, HudMask, ZoneMomentTriggerService. Façades : ChaseController,
 -- EventDecorController, NotifyController, ShatterController (une réponse chacun), AdminService et Net.
 -- Places relevées dans le DEV en Édition le 24/12 : arches, Bounds des magasins, Z10Origine, Z11Origine, lumière.
+if PREMIER then
+	local judge = check
+	check = function(cond, label)
+		judge(cond, label)
+		if not cond then
+			error("mutant attrapé")
+		end
+	end
+end
 RAND = 0 -- tirage du contrôleur : 0 = le bas de la fourchette, 1 = le haut
 ENDLESS = 0 -- attentes sans fin (WaitForChild d'un nom absent)
 PRERENDER = newSignal()
