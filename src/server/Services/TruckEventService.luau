@@ -655,7 +655,9 @@ local function borrowDrivers(model: Model): number
 	return count
 end
 
--- Les deux pièces d'une articulation ou d'une soudure (Motor6D, Weld, WeldConstraint…), sinon nil.
+-- Les deux pièces d'une articulation ou d'une soudure (Motor6D, Weld, WeldConstraint…), sinon nil. L-1049 : aussi les
+-- AnimationConstraint des membres et la RigidConstraint d'un accessoire (rigs R15 d'aujourd'hui, ceux de Clément) ; sans
+-- la seconde, un chapeau resté ancré retiendrait la tête.
 local function jointParts(instance: Instance): (BasePart?, BasePart?)
 	if instance:IsA("JointInstance") then
 		local joint = instance :: JointInstance
@@ -663,6 +665,14 @@ local function jointParts(instance: Instance): (BasePart?, BasePart?)
 	elseif instance:IsA("WeldConstraint") then
 		local weld = instance :: WeldConstraint
 		return weld.Part0, weld.Part1
+	elseif instance:IsA("AnimationConstraint") or instance:IsA("RigidConstraint") then
+		local constraint = instance :: Constraint
+		local a0, a1 = constraint.Attachment0, constraint.Attachment1
+		local part0 = if a0 then a0.Parent else nil
+		local part1 = if a1 then a1.Parent else nil
+		if part0 and part1 and part0:IsA("BasePart") and part1:IsA("BasePart") then
+			return part0, part1
+		end
 	end
 	return nil, nil
 end

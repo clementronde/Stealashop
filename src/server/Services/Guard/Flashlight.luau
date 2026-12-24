@@ -12,10 +12,10 @@
 -- Toutes ses pièces : sans collision, sans masse, CanQuery et CanTouch coupés (ni rayons de vue, ni contacts) ; aucun
 -- script (une copie livrée en est vidée).
 -- Le faisceau : un Attachment du code (BeamName) dans le HumanoidRootPart, là où se trouve la lentille quand le bras est
--- au repos (pose lue sur les joints Motor6D du rig, taille du vigile comprise ; sinon Flashlight.LightOffset), tourné
--- comme le HumanoidRootPart : la lumière garde l'avant du vigile et ne balance pas avec la marche. La SpotLight du code
--- s'y range (Guard/DayAlert pour le jour, GuardService.addFlashlight pour le rig de nuit de remplacement) et la
--- détection du vigile de jour part du même point (DayAlert.Eye) : la lampe dit vrai.
+-- au repos (pose lue sur les Motor6D ou les AnimationConstraint du rig, taille du vigile comprise ; sinon
+-- Flashlight.LightOffset), tourné comme le HumanoidRootPart : la lumière garde l'avant du vigile et ne balance pas avec
+-- la marche. La SpotLight du code s'y range (Guard/DayAlert pour le jour, GuardService.addFlashlight pour le rig de nuit
+-- de remplacement) et la détection du vigile de jour part du même point (DayAlert.Eye) : la lampe dit vrai.
 -- Aucune animation n'est créée ni modifiée : la pose du bras (lampe tenue devant soi) est à Clément.
 --
 -- API :
@@ -167,14 +167,22 @@ local function handleOf(torch: Instance): BasePart?
 end
 
 -- La main au repos, dans le repère de `root` : produit des C0 · C1⁻¹ des Motor6D de la main jusqu'à la racine (pose du
--- rig sans animation). nil si la chaîne ne se lit pas.
+-- rig sans animation). L-1049 : ou des deux Attachment des AnimationConstraint, celles des vigiles de Clément et des
+-- avatars de Roblox (une pièce qui a les deux : son Motor6D). nil si la chaîne ne se lit pas.
 local function restOf(model: Model, root: BasePart, hand: BasePart): CFrame?
-	local joints: { [BasePart]: Motor6D } = {}
+	local joints: { [BasePart]: { Part0: BasePart?, Offset: CFrame } } = {}
 	for _, inst in model:GetDescendants() do
 		if inst:IsA("Motor6D") then
 			local part1 = inst.Part1
 			if part1 then
-				joints[part1] = inst
+				joints[part1] = { Part0 = inst.Part0, Offset = inst.C0 * inst.C1:Inverse() }
+			end
+		elseif inst:IsA("AnimationConstraint") then
+			local a0, a1 = inst.Attachment0, inst.Attachment1
+			local part0 = if a0 then a0.Parent else nil
+			local part1 = if a1 then a1.Parent else nil
+			if a0 and a1 and part0 and part1 and part0:IsA("BasePart") and part1:IsA("BasePart") and joints[part1] == nil then
+				joints[part1] = { Part0 = part0, Offset = a0.CFrame * a1.CFrame:Inverse() }
 			end
 		end
 	end
@@ -184,15 +192,28 @@ local function restOf(model: Model, root: BasePart, hand: BasePart): CFrame?
 		if part == root then
 			return rel
 		end
-		local joint: Motor6D? = joints[part]
+		local joint = joints[part]
 		local part0 = if joint then joint.Part0 else nil
 		if joint == nil or part0 == nil then
 			return nil
 		end
-		rel = joint.C0 * joint.C1:Inverse() * rel
+		rel = joint.Offset * rel
 		part = part0
 	end
 	return nil
+end
+
+-- L-1049 : distance (studs) de `point` à la pièce la plus proche de la lampe (0 : dedans).
+local function gapTo(torch: Instance, point: Vector3): number
+	local best = math.huge
+	for _, part in parts(torch) do
+		local at, half = part.CFrame:PointToObjectSpace(point), part.Size / 2
+		local dx = math.max(math.abs(at.X) - half.X, 0)
+		local dy = math.max(math.abs(at.Y) - half.Y, 0)
+		local dz = math.max(math.abs(at.Z) - half.Z, 0)
+		best = math.min(best, Vector3.new(dx, dy, dz).Magnitude)
+	end
+	return best
 end
 
 function Flashlight.Equip(model: Model): Attachment?
@@ -244,9 +265,11 @@ function Flashlight.Equip(model: Model): Attachment?
 				made:Destroy()
 			end
 		end
-		-- La lentille dans le repère de la main (HitPoint, sinon le bout avant de la pièce tenue).
+		-- La lentille dans le repère de la main (HitPoint, sinon le bout avant de la pièce tenue). L-1049 : un HitPoint loin
+		-- de sa lampe (LensMaxGap ; 2,4 à 3,5 studs sur Guard_Z2, Z3, Z4 et Z6 au 24/12) compte comme absent : le faisceau et
+		-- la détection partiraient du vide. Corrigé dans le modèle, il sert de nouveau.
 		local tip = if torch then torch:FindFirstChild(LENS_NAME, true) else nil
-		if tip and tip:IsA("Attachment") then
+		if torch and tip and tip:IsA("Attachment") and gapTo(torch, tip.WorldPosition) <= c.LensMaxGap then
 			lensInHand = hand.CFrame:ToObjectSpace(tip.WorldCFrame)
 		elseif torch then
 			local handle = handleOf(torch)
