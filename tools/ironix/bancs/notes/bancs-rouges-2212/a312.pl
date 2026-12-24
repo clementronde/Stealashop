@@ -6,6 +6,7 @@
 #   56604e8f (L-999) ; BB_Prompt 92994c80 (L-425, Cantin 22/12) ; BigAnnounce.RarityBack 4094fdef (L-1008) ; BoxCard 080dbbdc (L-1013, oui de Cantin 23/12) ; ItemViewport (L-898) et
 #   WinGlow (L-350) 72811020 ; StolenLabel f8702641 (L-1007) ; Crate.Odd_6.Chance : seule la note change (6eed0b41, L-985) ;
 #   UI_TruckGuide 1bd0395c (L-1029, oui de Cantin 23/12) ; UI_EventTop (L-1030, Clément et Cantin 23/12, relevé dans le DEV v2916).
+#   24/12 : UI_CashOffer (CashShortOffer, L-1039, Cantin), UI_Explain (L-1040, Cantin et Clément), UI_LockDuel (L-1036, Clément et Cantin).
 # « @ » : écran neuf, facultatif ; « + » : ajout à un écran d'avant ; « - » : note d'avant, remplacée juste après.
 my $photo = <<'PHOTO';
 @ Screens UI_TopItems ScreenGui
@@ -145,6 +146,43 @@ Card.ItemName|TextLabel|false|true|le nom du pack n'est pas écrit
 Card.GainIcon|GuiObject|false|true|le montant est seul
 Card.Gain|TextLabel|false|false|nil
 Card.OkButton|GuiButton|false|false|nil
+@ Screens UI_CashOffer ScreenGui
+Card.Message|TextLabel|false|true|« Not enough cash! » n'est pas écrit
+Card.ItemName|TextLabel|false|true|le nom de l'achat refusé n'est pas écrit
+Card.Missing|TextLabel|false|true|le montant qui manque n'est pas écrit
+Card.BuyButton|GuiButton|false|false|nil
+Card.BuyButton.Price|TextLabel|false|true|le prix en Robux du pack n'est pas écrit
+Card.MoreButton|GuiButton|false|false|nil
+Card.CloseButton|GuiButton|false|false|nil
+@ Screens UI_Explain ScreenGui
+Card.Message|TextLabel|false|true|petit message du bas à la place
+@ Screens UI_LockDuel ScreenGui
+Dim|nil|false|false|nil
+Stage.Fit|UIScale|false|false|nil
+Stage.Versus|ImageLabel|false|false|nil
+Stage.Versus.VersusText|TextLabel|false|false|nil
+Stage.Bands.OwnerBand.Speed|nil|false|false|nil
+Stage.Bands.OwnerBand.Owner.Portrait|ViewportFrame|false|false|nil
+Stage.Bands.OwnerBand.Owner_Text.PlayerName|TextLabel|false|false|nil
+Stage.Bands.OwnerBand.Owner_Text.PlayerNameShadow|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Speed|nil|false|false|nil
+Stage.Bands.ThiefBand.Thief_1_Text.Role|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_1_Text.RoleShadow|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_1.Portrait|ViewportFrame|false|false|nil
+Stage.Bands.ThiefBand.Thief_1_Text.PlayerName|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_1_Text.PlayerNameShadow|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_2.Portrait|ViewportFrame|false|false|nil
+Stage.Bands.ThiefBand.Thief_2_Text.PlayerName|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_2_Text.PlayerNameShadow|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_3.Portrait|ViewportFrame|false|false|nil
+Stage.Bands.ThiefBand.Thief_3_Text.PlayerName|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_3_Text.PlayerNameShadow|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_4.Portrait|ViewportFrame|false|false|nil
+Stage.Bands.ThiefBand.Thief_4_Text.PlayerName|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_4_Text.PlayerNameShadow|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_5.Portrait|ViewportFrame|false|false|nil
+Stage.Bands.ThiefBand.Thief_5_Text.PlayerName|TextLabel|false|false|nil
+Stage.Bands.ThiefBand.Thief_5_Text.PlayerNameShadow|TextLabel|false|false|nil
 @ Screens UI_EventTop ScreenGui
 Row|Frame|false|false|nil
 Row.DeviceScale|UIScale|false|false|nil
