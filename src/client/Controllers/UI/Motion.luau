@@ -98,6 +98,9 @@
 --                               la fonction de fermeture du contrôleur de cet écran (son propre
 --                               chemin : état « ouvert », lignes à retirer…), appelée quand un
 --                               autre écran du même groupe s'ouvre ; nil la retire.
+--   Motion.SetOpening(gui, from, info)
+--                               L-1039 (24/12) : cet écran s'ouvre par ses cadres racine de `from` à 1 (`info`), au lieu
+--                               de Config/UiMotion.Open ; sa fermeture ne change pas.
 --
 -- a492 (L-430, Features.PanelFocus / PanelFocusDev) : allumé, toutes les fenêtres (Controllers/UI/PanelFocus.IsPanel :
 -- Config/UiMotion.Windows, PanelFocus.Extra, attribut Focus ou HideHud) forment aussi un seul groupe : en ouvrir une
@@ -244,6 +247,7 @@ local rolls: { [TextLabel]: Rolling } = setmetatable({}, { __mode = "k" }) :: an
 local noticed: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 local closers: { [Instance]: () -> () } = setmetatable({}, { __mode = "k" }) :: any -- SetCloser
 local apart: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- KeepScale : animés à part
+local openings: { [Instance]: Transition } = setmetatable({}, { __mode = "k" }) :: any -- SetOpening
 local rollTokens = 0
 
 -- Contrat (L-089 point 4) : attribut des ScreenGui de Clément, sa valeur nomme le groupe.
@@ -1350,10 +1354,14 @@ function Motion.Open(gui: ScreenGui)
 	groupClosing = true
 	closeGroup(gui)
 	groupClosing = false
-	enter(gui, OPEN)
+	enter(gui, openings[gui] or OPEN)
 	if opening then
 		Motion.PlaySound(UiMotion.Sounds.Open)
 	end
+end
+
+function Motion.SetOpening(gui: ScreenGui, from: number, info: TweenInfo)
+	openings[gui] = { scale = from, info = info }
 end
 
 -- Cadre racine animé à part (RunBanner de UI_Chase, L-092 3a) : Open et Close de son écran ne le
