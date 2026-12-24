@@ -5,7 +5,7 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-R=shared/Ragdoll.luau; F=server/Services/Guard/Flashlight.luau
+R=shared/Ragdoll.luau; F=server/Services/Guard/Flashlight.luau; T=server/Services/TruckEventService.luau
 bad=0; n=0
 # mutant <règle> <fichier> <texte exact> <remplacement>
 mutant() {
@@ -44,5 +44,8 @@ mutant "lampe : attaches dans l'autre sens" $F 'Offset = a0.CFrame * a1.CFrame:I
 mutant "lampe : l'AnimationConstraint passe devant le Motor6D" $F ' and joints[part1] == nil then' ' then'
 mutant "lampe : HitPoint loin de la lampe gardé" $F ' and gapTo(torch, tip.WorldPosition) <= c.LensMaxGap then' ' then'
 mutant "lampe : HitPoint jamais lu" $F 'gapTo(torch, tip.WorldPosition) <= c.LensMaxGap' 'gapTo(torch, tip.WorldPosition) < 0'
+mutant "camion : AnimationConstraint pas lue" $T 'instance:IsA("AnimationConstraint") or instance:IsA("RigidConstraint")' 'instance:IsA("RigidConstraint")'
+mutant "camion : accessoire laissé ancré" $T 'instance:IsA("AnimationConstraint") or instance:IsA("RigidConstraint")' 'instance:IsA("AnimationConstraint")'
+mutant "camion : Motor6D plus lu" $T 'if instance:IsA("JointInstance") then' 'if instance:IsA("Weld") then'
 echo "mutants articulations : $n posés, $((n - bad)) rougis, $bad manqué(s)"
 exit $((bad > 0))

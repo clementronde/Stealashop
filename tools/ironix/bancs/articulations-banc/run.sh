@@ -6,6 +6,7 @@
 # ServerStorage).
 # Rigs R15 à 15 articulations, noms, attaches et contraintes relevés sur NPC_Police du DEV (24/12). Le faux Roblox n'a pas de
 # physique des membres : « mou » = plus aucun lien rigide allumé entre les deux pièces et exactement une rotule allumée.
+# Conducteurs du camion (tests.conducteurs.luau) : vrai TruckEventService sur le faux Roblox et la rue de camion2312-banc.
 #   bash run.sh [racine du dépôt]     VERBOSE=1 : toutes les lignes ; mutants : mutants.sh
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
@@ -26,9 +27,37 @@ tr -d '\r' < "$H/../notes/a315-banc/stubs.luau" | perl -0777 -pe '
 ' > "$OUT" || { echo "banc articulations : faux Roblox pas complété"; exit 1; }
 (cd "$SRC" && { find shared -name '*.luau'; for f in $FILES; do echo "$f"; done; } | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }' >> "$OUT"
 tr -d '\r' < "$H/tests.luau" >> "$OUT"
-out=$(timeout 300 "$HOME/.rokit/bin/luau.exe" "$(cygpath -w "$OUT")" 2>&1)
-line=$(printf '%s\n' "$out" | grep -E "^[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
-if [ -z "$line" ]; then printf '%s\n' "$out" | tail -25; echo "banc articulations : arrêté avant la fin (erreur ci-dessus)"; exit 1; fi
-if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR|^==|^--|^  mesure" || true; fi
-echo "banc articulations (L-1049) : $line"
-case "$line" in *" 0 échec(s)") exit 0 ;; *) exit 1 ;; esac
+checks=0; fails=0
+# joue <nom> <fichier .luau> : ajoute ses vérifications et ses échecs
+joue() {
+	local out line c f
+	out=$(timeout 300 "$HOME/.rokit/bin/luau.exe" "$(cygpath -w "$2")" 2>&1)
+	line=$(printf '%s\n' "$out" | grep -E "[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
+	if [ -z "$line" ]; then
+		printf '%s\n' "$out" | tail -25; echo "  $1 : arrêté avant la fin (erreur ci-dessus)"; fails=$((fails + 1)); return
+	fi
+	if [ "${VERBOSE:-}" = "1" ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC|ERREUR|^==|^--" || true; fi
+	c=$(printf '%s' "$line" | sed -E 's/^(.*[^0-9])?([0-9]+) vérif.*/\2/'); f=$(printf '%s' "$line" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
+	echo "  $1 : $c contrôles, $f raté(s)"
+	checks=$((checks + c)); fails=$((fails + f))
+}
+joue "chute, relevé et lampe" "$OUT"
+
+C="$H/../camion2312-banc"; TRUCK="$TMP/camion.luau"
+SV=server/Services CL=client/Controllers
+tr -d '\r' < "$C/stubs.luau" | perl -0777 -pe '
+	my $n = s/(\n\tWeld = \{ "JointInstance" \},)/$1\n\tMotor6D = { "JointInstance" },\n\tAnimationConstraint = { "Constraint" },\n\tRigidConstraint = { "Constraint" },/;
+	die "stubs du camion : articulations pas posées\n" unless $n == 1;
+' > "$TRUCK" || { echo "banc articulations : faux Roblox du camion pas complété"; exit 1; }
+{
+	tr -d '\r' < "$C/stub-anticheat.luau"
+	(cd "$SRC" && find shared $SV/WindowService.luau $SV/CarryService.luau $SV/TruckEventService.luau $SV/UnboxService.luau $SV/ContractChecker.luau $SV/Truck \
+		$SV/BatService.luau $SV/GuardService.luau $CL/HitController.luau $CL/TruckController.luau $CL/TruckSceneController.luau $CL/Truck $CL/UI/HudMask.luau -name '*.luau' | sort) |
+		awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
+	echo "CUTSCENE = false GUIDE = false"
+	cat "$C/monde.luau" "$C/setup.luau" "$C/rue.luau" "$H/tests.conducteurs.luau" | tr -d '\r'
+	echo 'summary("conducteurs du camion")'
+} >> "$TRUCK"
+joue "conducteurs du camion" "$TRUCK"
+echo "banc articulations (L-1049) : $checks vérification(s), $fails échec(s)"
+exit $((fails > 0))
