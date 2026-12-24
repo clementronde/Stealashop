@@ -106,7 +106,7 @@ end
 -- « +$/s » sort de la liste de CashRow dans un cadre à lui, qui grossit donc depuis son centre (L-1025). Compteurs hauts : le
 -- cadre garde sa place dans la liste, le texte est sur la ligne de la vitesse. Compteurs bas : il y couvrirait la première
 -- case, le cadre va au bout des bonus (la liste de BottomRow le met à droite du dernier montré).
-local function placeIncome(income: GuiObject?, bonuses: GuiObject?, lowSize: UDim2?)
+local function placeIncome(income: GuiObject?, bonuses: GuiObject?, lowSize: { X: number, Y: number }?)
 	if income == nil then
 		return
 	end
@@ -115,7 +115,7 @@ local function placeIncome(income: GuiObject?, bonuses: GuiObject?, lowSize: UDi
 	slot.Name = "IncomeSlot"
 	slot.BackgroundTransparency = 1
 	local low = bonuses ~= nil and lowSize ~= nil
-	slot.Size = if lowSize and low then lowSize else income.Size
+	slot.Size = if lowSize and low then UDim2.fromScale(lowSize.X, lowSize.Y) else income.Size
 	slot.LayoutOrder = if low then PER.IncomeOrder else income.LayoutOrder
 	slot.Parent = if low then bonuses else home
 	table.insert(undo, function()
@@ -130,7 +130,7 @@ local function placeIncome(income: GuiObject?, bonuses: GuiObject?, lowSize: UDi
 end
 
 -- Compteurs bas : DROP au-dessus de la ligne des bonus, sauf si la place de Clément est déjà plus haute.
-local function raiseDrop(gui: ScreenGui, drop: GuiObject?, counters: GuiObject, lift: UDim)
+local function raiseDrop(gui: ScreenGui, drop: GuiObject?, counters: GuiObject, lift: { Scale: number, Offset: number })
 	if drop == nil then
 		return
 	end
