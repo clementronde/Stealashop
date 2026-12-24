@@ -26,11 +26,27 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local RarityFx = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("RarityFx"))
 local Motion = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
+-- Cantin 24/12 (Features.TopNoOverlap) : le bandeau se met sous ce qui est déjà en haut (UI/TopSpace) et y reste s'il en arrive ;
+-- les annonces attendent sa fin (UI/TopSlot). Modules absents (bancs) ou coupé : à sa place, comme avant.
+local function helper(name: string): any
+	local ui = script.Parent.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild(name) else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end
+local SLOT_KEY = "Secured"
+local WATCH = 0.1 -- s entre deux regards tant que le bandeau est à l'écran
+
 export type Info = { ItemId: string, Income: number? }
 type Saved = { object: Instance, property: string, value: any }
 type State = {
 	banner: GuiObject,
 	rest: UDim2,
+	anchor: Vector2, -- au repos : Motion.Center le change le temps de l'animation
+	leaving: boolean?,
 	saved: { Saved },
 	created: { UIScale },
 	tweens: { Tween },
@@ -133,11 +149,21 @@ function SecuredBanner.Find(screen: ScreenGui): GuiObject?
 	return if found and found:IsA("GuiObject") then found :: GuiObject else nil
 end
 
+-- Sa place en ce moment ; `scale` : échelle passagère du bandeau.
+local function placeOf(current: State, scale: number): UDim2
+	local space = helper("TopSpace")
+	return if space and space.On() then space.Below(current.banner, current.rest, scale, current.anchor) else current.rest
+end
+
 function SecuredBanner.Stop()
 	local current = state
 	state = nil
 	if current == nil then
 		return
+	end
+	local slot = helper("TopSlot")
+	if slot then
+		slot.Release(SLOT_KEY)
 	end
 	for _, tween in current.tweens do
 		tween:Cancel()
@@ -166,7 +192,7 @@ function SecuredBanner.Play(screen: ScreenGui, info: Info): boolean
 	if banner == nil or def == nil then
 		return false
 	end
-	local current: State = { banner = banner, rest = banner.Position, saved = {}, created = {}, tweens = {}, rarity = nil }
+	local current: State = { banner = banner, rest = banner.Position, anchor = banner.AnchorPoint, saved = {}, created = {}, tweens = {}, rarity = nil }
 	state = current
 	for _, name in SPEC.Hide do
 		local part = Find.path(screen, name)
@@ -179,14 +205,32 @@ function SecuredBanner.Play(screen: ScreenGui, info: Info): boolean
 	fill(current, info, def)
 	local scale, full = scaleOf(current, banner)
 	scale.Scale = full * SPEC.In.From
+	local space, slot = helper("TopSpace"), helper("TopSlot")
+	local spaced = space ~= nil and space.On()
+	if spaced and slot and slot.On() then
+		slot.Hold(SLOT_KEY, SPEC.In.Delay + SPEC.Hold + SPEC.Out.Time)
+	end
 	task.delay(SPEC.In.Delay, function()
 		if state ~= current or banner.Parent == nil then
 			return
 		end
+		local target = placeOf(current, SPEC.In.From)
 		banner.Visible = true
 		local tweenInfo = TweenInfo.new(SPEC.In.Time, SPEC.In.Style, SPEC.In.Direction)
-		play(current, TweenService:Create(banner, tweenInfo, { Position = Motion.Placed(banner, current.rest) }))
+		play(current, TweenService:Create(banner, tweenInfo, { Position = Motion.Placed(banner, target) }))
 		play(current, TweenService:Create(scale, tweenInfo, { Scale = full }))
+		if not spaced then
+			return
+		end
+		task.wait(SPEC.In.Time)
+		while state == current and not current.leaving and banner.Parent ~= nil do
+			local want = placeOf(current, 1)
+			if want ~= target then
+				target = want
+				play(current, TweenService:Create(banner, TweenInfo.new(SPEC.Out.Time, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = Motion.Placed(banner, want) }))
+			end
+			task.wait(WATCH)
+		end
 	end)
 	local icon = Find.path(banner, "ItemIcon")
 	if icon and icon:IsA("GuiObject") then
@@ -212,6 +256,7 @@ function SecuredBanner.Leave()
 	if current == nil or current.banner.Parent == nil then
 		return
 	end
+	current.leaving = true
 	local info = TweenInfo.new(SPEC.Out.Time, SPEC.Out.Style, SPEC.Out.Direction)
 	play(current, TweenService:Create(current.banner, info, { Position = Motion.Placed(current.banner, above(current)) }))
 end

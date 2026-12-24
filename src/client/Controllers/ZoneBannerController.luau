@@ -185,15 +185,45 @@ local function topSlot(): any
 	return if ok and type(value) == "table" and value.On() == true then value else nil
 end
 
+-- Cantin 24/12 : règle du haut de l'écran allumée (Features.TopNoOverlap, Controllers/UI/TopSpace) ; module absent : non.
+local function noOverlap(): boolean
+	local ui = script.Parent and script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("TopSpace") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return false
+	end
+	local ok, result = pcall(require, module :: any)
+	local value: any = result
+	return ok and type(value) == "table" and value.On() == true
+end
+
 -- Une annonce du haut est montrée ou attend (file allumée seulement).
 local function slotTaken(): boolean
 	local slot = topSlot()
-	return slot ~= nil and slot.Busy() == true
+	if slot == nil then
+		return false
+	end
+	if slot.Busy() == true then
+		return true
+	end
+	-- Cantin 24/12 (Features.TopNoOverlap) : place réservée par une carte du joueur (ITEM SECURED, REVENGE!).
+	local held = if noOverlap() then slot.GetState().Held else nil
+	return held ~= nil and held ~= "Zone"
 end
 
--- RUN! ou l'alerte de vol : pas de bandeau du tout.
+-- Cantin 24/12 (Features.TopNoOverlap) : ITEM SECURED (UI_Escape) est à l'écran, à la même place.
+local function escapeShown(): boolean
+	if not noOverlap() then
+		return false
+	end
+	local feel = sibling("UiFeelController")
+	local state = if feel and type(feel.GetEscapeState) == "function" then feel.GetEscapeState() else nil
+	return type(state) == "table" and state.Active == true
+end
+
+-- RUN!, l'alerte de vol ou ITEM SECURED : pas de bandeau du tout.
 local function blocked(): boolean
-	return asks(chase, "IsChased") or asks(theftAlert, "IsShown")
+	return asks(chase, "IsChased") or asks(theftAlert, "IsShown") or escapeShown()
 end
 
 -- Le chrono « HEIST » : le bandeau attend.

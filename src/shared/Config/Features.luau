@@ -5561,6 +5561,12 @@ local Features = {
 	-- incomplet : l'affichage d'avant. À true au feu vert de Cantin après un essai. false = exactement comme avant.
 	EventTop = false,
 	EventTopDev = true,
+
+	-- Cantin 24/12 : « des UI qui apparaissent en haut se chevauchent » (item ramené et proposition d'achat). Le haut de l'écran ne
+	-- montre jamais deux cartes l'une sur l'autre (Controllers/UI/TopSpace) : le bandeau d'achat attend, ITEM SECURED et les écrans
+	-- de vol se mettent dessous. La carte des caisses rares (UI_Announce.BoxCard) passe du milieu au haut de l'écran. Affichage
+	-- seul, partout. false = exactement comme avant.
+	TopNoOverlap = true,
 }
 
 export type Features = typeof(Features)

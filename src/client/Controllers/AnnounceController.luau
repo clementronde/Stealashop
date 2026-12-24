@@ -474,7 +474,13 @@ local function showOne(entry: Entry, top: boolean)
 		local bannerObject = if banner and banner:IsA("GuiObject") then banner :: GuiObject else nil
 		local bannerShown = bannerObject ~= nil and bannerObject.Visible
 		local appear = boxCard:GetAttribute("Appear")
+		local place = boxCard.Position
 		if bannerObject then
+			-- Cantin 24/12 : la carte était posée au milieu de l'écran (42 % de la hauteur) ; « elles devraient être en haut » : la
+			-- place de Banner, rangée des événements comprise (EventTop/Under). Mêmes AnchorPoint dans l'écran de Clément.
+			if featureOn("TopNoOverlap") and boxCard.AnchorPoint == bannerObject.AnchorPoint then
+				boxCard.Position = bannerObject.Position
+			end
 			bannerObject.Visible = false
 			boxCard:SetAttribute("Appear", bannerObject:GetAttribute("Appear")) -- même entrée et même sortie
 		end
@@ -496,6 +502,7 @@ local function showOne(entry: Entry, top: boolean)
 		task.wait(math.max(Settings.Gap, 0))
 		boxCard.Visible = false
 		boxCard:SetAttribute("Appear", appear)
+		boxCard.Position = place
 		for _, state in scrolled do
 			restoreScroll(state)
 		end

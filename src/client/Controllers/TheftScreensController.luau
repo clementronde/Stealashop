@@ -213,6 +213,16 @@ local function fill(gui: ScreenGui, panel: GuiObject, card: Card): () -> ()
 end
 
 -- Place du panneau, écran allumé : celle de Clément, ou plus bas si un bouton de Roblox (barre du haut) est trop près.
+-- Cantin 24/12 (Features.TopNoOverlap) : puis sous ce qui est déjà en haut (UI/TopSpace).
+local function clear(panel: GuiObject, rest: UDim2): UDim2
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("TopSpace") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return rest
+	end
+	return (require :: any)(module).Below(panel, rest)
+end
+
 local function restOf(gui: ScreenGui, panel: GuiObject): UDim2
 	local home = homes[panel] or panel.Position
 	local gap, top = gui:GetAttribute("SideGap"), gui:GetAttribute("SmallScreenTop")
@@ -221,13 +231,13 @@ local function restOf(gui: ScreenGui, panel: GuiObject): UDim2
 	end)
 	local width = panel.AbsoluteSize.X
 	if type(gap) ~= "number" or type(top) ~= "number" or not ok or inset == nil or width <= 0 or inset.Max.X <= inset.Min.X then
-		return home
+		return clear(panel, home)
 	end
 	local left = gui.AbsolutePosition.X + gui.AbsoluteSize.X * home.X.Scale + home.X.Offset - width * panel.AnchorPoint.X
 	if left < inset.Min.X + gap or left + width > inset.Max.X - gap then
-		return UDim2.new(home.X.Scale, home.X.Offset, 0, top)
+		return clear(panel, UDim2.new(home.X.Scale, home.X.Offset, 0, top))
 	end
-	return home
+	return clear(panel, home)
 end
 
 local function above(panel: GuiObject): UDim2

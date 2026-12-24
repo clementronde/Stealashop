@@ -106,6 +106,19 @@ local OfferGate: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 local OFFER_KEY = "UnlockBanner" -- Shared/AutoOffer.Order
+-- Cantin 24/12 (Features.TopNoOverlap, Controllers/UI/TopSpace) : jamais sur une autre carte du haut (ITEM SECURED, alerte de vol,
+-- annonce…) : il attend que sa place soit libre, et repart si une carte la prend. Absent (bancs) ou coupé : comme avant.
+local TopSpace: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("TopSpace") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local AFTER_CARRY = 1 -- s, V0 : l'objet vient d'être rendu, ITEM SECURED arrive (deux messages du serveur, dans n'importe quel ordre)
+local WATCH = 0.2 -- s entre deux regards tant que le bandeau est à l'écran
 
 local SWITCH = "UnlockBannerAction"
 local FIX = "SignsFix1612" -- lot H du 16/12 : clic des boutons posés dans BUY et la croix
@@ -374,6 +387,32 @@ local function placePrice()
 	end
 end
 
+-- Sa place à l'écran : celle de Clément, ou plus bas sous la rangée des événements (L-1030, attribut posé par EventTop/Under :
+-- son bas, en px de l'écran entier).
+local function placeOf(v: View): UDim2
+	local low, rest = localPlayer:GetAttribute("EventTopBottom"), v.rest
+	if type(low) == "number" then
+		rest += UDim2.fromOffset(0, math.max(low - (rest.Y.Scale * (v.banner.Parent :: GuiObject).AbsoluteSize.Y + rest.Y.Offset), 0))
+	end
+	return rest
+end
+
+-- Une autre carte du haut occupe sa place, ou arrive (TopSpace).
+local wasCarrying, freeAt = false, -math.huge -- l'objet était porté au dernier regard ; heure où on l'a vu rendu
+local function taken(v: View, carrying: boolean): boolean
+	if TopSpace == nil or not TopSpace.On() then
+		return false
+	end
+	if wasCarrying and not carrying then
+		freeAt = os.clock()
+	end
+	wasCarrying = carrying
+	if carrying or os.clock() - freeAt < AFTER_CARRY then
+		return true
+	end
+	return TopSpace.Taken(v.banner, placeOf(v)) ~= nil
+end
+
 local function away(v: View): UDim2
 	return UDim2.new(v.rest.X.Scale, v.rest.X.Offset, -0.5, 0) -- au-dessus de l'écran (le bandeau fait 30 % au plus)
 end
@@ -623,12 +662,7 @@ local function show(c: Candidate)
 	end
 	banner.Position = away(v)
 	banner.Visible = true
-	-- L-1030 : jamais sur la rangée des événements (attribut posé par EventTop/Under : son bas, en px de l'écran entier).
-	local low, rest = localPlayer:GetAttribute("EventTopBottom"), v.rest
-	if type(low) == "number" then
-		rest += UDim2.fromOffset(0, math.max(low - (rest.Y.Scale * (banner.Parent :: GuiObject).AbsoluteSize.Y + rest.Y.Offset), 0))
-	end
-	local tween = TweenService:Create(banner, TweenInfo.new(ENTER, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = rest })
+	local tween = TweenService:Create(banner, TweenInfo.new(ENTER, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = placeOf(v) })
 	slide = tween
 	tween:Play()
 	local mine = token
@@ -907,6 +941,7 @@ local function check()
 	local b = blocks()
 	local gated = OfferGate ~= nil and OfferGate.On()
 	local gateBusy = gated and OfferGate.Busy()
+	gateBusy = taken(view :: View, b.carrying) or gateBusy
 	if current ~= nil then
 		local isBlocked = b.onTreadmill or b.chased or b.carrying or b.tutorial or gateBusy
 		if (not on or isBlocked) and not busy then
@@ -914,7 +949,7 @@ local function check()
 		end
 		return
 	end
-	if gated and (gateBusy or not OfferGate.Turn(OFFER_KEY)) then
+	if gateBusy or (gated and not OfferGate.Turn(OFFER_KEY)) then
 		return
 	end
 	if Rules.CanShow({
@@ -946,7 +981,7 @@ function UnlockBannerController.Start()
 				warn(`[UnlockBanner] {err}`)
 				task.wait(5)
 			end
-			task.wait(CHECK)
+			task.wait(if current ~= nil and TopSpace ~= nil and TopSpace.On() then WATCH else CHECK)
 		end
 	end)
 end

@@ -241,6 +241,10 @@ local function blocked(): boolean
 	if yes("HudController", "IsHeistTimerShown") == true or yes("TheftAlertController", "IsShown") == true then
 		return true
 	end
+	local arrived = if LiveFeatures.On("TopNoOverlap") then yes("UiFeelController", "GetEscapeState") else nil -- ITEM SECURED (24/12)
+	if type(arrived) == "table" and arrived.Active == true then
+		return true
+	end
 	local zoneBanner, lockpick = yes("ZoneBannerController", "GetState"), yes("LockpickController", "GetState")
 	if (type(zoneBanner) == "table" and zoneBanner.Shown == true) or (type(lockpick) == "table" and lockpick.Open == true) then
 		return true
