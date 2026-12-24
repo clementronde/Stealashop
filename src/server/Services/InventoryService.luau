@@ -150,6 +150,15 @@ local function optionalConfig(name: string): any
 end
 local Features: any = optionalConfig("Features")
 local ProductIds: any = optionalConfig("ProductIds")
+-- Cantin 24/12 (Features.DisplayOfferOnFull) : Shared/MomentOffer ; absent (faux arbre d'un banc) : rien, comme avant.
+local MomentOffer: any = (function(): any
+	local module = Shared:FindFirstChild("MomentOffer")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local function ownerOnly(): boolean
 	local features = Features
@@ -437,6 +446,9 @@ local function onPlaceItemAuto(player: Player, itemUid: string)
 	local slot = api.PlaceAuto(player, itemUid)
 	if slot == nil then
 		notify(player, MESSAGES.DisplaysFull, WARNING_KIND)
+		if MomentOffer ~= nil then
+			MomentOffer.Send(player, "Displays")
+		end
 		return
 	end
 	guardedSync(player)

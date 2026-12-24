@@ -61,7 +61,17 @@
 -- ensuite ; achat réussi : Owned à la place de BuyButton ; tapis : l'image du Decal UI_Icon_Treadmill_<Variante> du niveau
 -- proposé. Élément, attribut ou image absent, ou coupé : comme avant.
 --
+-- Cantin 24/12 (Features.WeaponOfferOnFail, DisplayOfferOnFull ; MomentOfferController) : le même bandeau pour l'achat proposé au
+-- moment où le joueur bloque, hors de son tour de rôle et de GAP, même trop cher : BUY part quand même, le serveur refuse et la
+-- suite est celle de tout refus (Shared/CashShort). Mêmes blocages, plus ceux de l'offre (Moment.Blocked). Bouton Robux
+-- facultatif de Clément (Banner.RobuxBuyButton, prix dans Content.RobuxPrice ; Shared/ItemRobuxButton), montré seulement là, sur
+-- une arme en vente en Robux dont le prix est écrit ; sans lui, l'achat en argent du jeu seul.
+--
 -- API : UnlockBannerController.Close() -> boolean   comme la croix ; faux : rien à fermer (ButtonB, Config/Gamepad.Cards)
+--       UnlockBannerController.WeaponOffer() -> Candidate?   l'arme à proposer (Rules.WeaponToOffer), nil : aucune
+--       UnlockBannerController.OnOwnPlot() -> boolean        dans sa boutique (le serveur n'y vend les présentoirs que là)
+--       UnlockBannerController.CanOffer() -> boolean         le bandeau peut descendre maintenant pour une offre
+--       UnlockBannerController.Offer(candidate, moment) -> boolean   montre l'offre ; faux : rien d'affiché
 --       (règles : Shared/UnlockBannerRules pour les bancs).
 
 local CollectionService = game:GetService("CollectionService")
@@ -150,6 +160,7 @@ local CHECK = 1
 local BUY_WAIT = 5
 local RESULT_HOLD = 1.2
 local POP_FROM = 1.3
+local MISSED = 2 -- s, V0 (24/12) : une offre de moment coupée avant n'a pas pu se lire, elle ne compte pas
 local PRICE_ICON_GAP = 3 -- px entre le nom et les billets (v7.4)
 local VALUE_MAX = 5 -- L-1014 : caractères au plus pour montrer les deux valeurs
 local TREADMILL_ICON = "UI_Icon_Treadmill_%s" -- L-1014 : Decal d'Assets/Icons, comme UI_Icon_Zone<n> (jamais ICON_)
@@ -169,7 +180,15 @@ local TUTORIAL_STEP = "TutorialStep"
 local PLOT_TAG = "PlayerPlot"
 local OWNER = "OwnerUserId"
 
+local ROBUX_BUTTON = "RobuxBuyButton" -- 24/12 : bouton facultatif de Clément (Shared/ItemRobuxButton)
+
 type Candidate = Rules.Candidate
+-- 24/12 : l'offre au moment où le joueur bloque.
+export type Moment = {
+	Key: string, -- sa clé dans la file commune (Shared/AutoOffer.Order)
+	Blocked: () -> boolean, -- ce n'est plus le moment : le bandeau remonte
+	Missed: () -> (), -- remonté avant MISSED s
+}
 
 -- L-1014 : ce que les cartes v5 changent dans l'écran, et l'état posé par Clément, rendu à chaque nouveau bandeau.
 type Values = { row: GuiObject, icon: ImageLabel, before: TextLabel, arrow: GuiObject, after: TextLabel, only: TextLabel }
@@ -198,12 +217,14 @@ local localPlayer = Players.LocalPlayer
 local net: any = nil
 local view: View? = nil
 local current: Candidate? = nil
+local moment: Moment? = nil -- `current` est une offre de MomentOfferController ; nil : bandeau ordinaire
 local shownAt = 0
 local lastEnd = -math.huge
 local busy = false -- achat du tapis en attente de la réponse du serveur
 local token = 0
 local seen: { [string]: boolean } = {}
 local lastKind: string? = nil -- genre du dernier bandeau montré (TURNS)
+local robuxWatched = false -- OnPrice branché une fois (24/12)
 local slide: Tween? = nil
 local timer: Tween? = nil
 
@@ -261,12 +282,16 @@ local function chosen(list: { Rules.Entry }, owned: { [string]: boolean }): Rule
 	return Rules.NextUnowned(list, owned)
 end
 
-local function nextWeapon(): Rules.Entry?
+local function weapons(): { Rules.Entry }
 	local list: { Rules.Entry } = {}
 	for _, tool in Tools.List do
 		table.insert(list, { Id = tool.Id, Order = tool.Order, Price = toolPrice(tool) })
 	end
-	return chosen(list, ownedSet(OWNED_TOOLS, Tools.DefaultId))
+	return list
+end
+
+local function nextWeapon(): Rules.Entry?
+	return chosen(weapons(), ownedSet(OWNED_TOOLS, Tools.DefaultId))
 end
 
 local function nextTrail(): Rules.Entry?
@@ -434,10 +459,11 @@ local function leave()
 	if current ~= nil then
 		lastEnd = os.clock()
 		if OfferGate ~= nil then
-			OfferGate.Hide(OFFER_KEY)
+			OfferGate.Hide(if moment then moment.Key else OFFER_KEY)
 		end
 	end
 	current = nil
+	moment = nil
 	if v == nil or not v.banner.Visible then
 		return
 	end
@@ -456,6 +482,21 @@ local function leave()
 	tween:Play()
 end
 
+-- Image du Decal `name` d'Assets/Icons (sinon d'Assets) ; nil : pas livrée.
+local function decalOf(name: string): string?
+	local assets = ReplicatedStorage:FindFirstChild("Assets")
+	if assets == nil then
+		return nil
+	end
+	for _, root in { assets:FindFirstChild("Icons") or assets, assets } do
+		local decal = root:FindFirstChild(name, true)
+		if decal and decal:IsA("Decal") and decal.Texture ~= "" then
+			return decal.Texture
+		end
+	end
+	return nil
+end
+
 -- L-1014 : tapis du niveau proposé, par la règle de MachineVariantService (Upgrades.TreadmillVariantFor), et son image ; nil :
 -- pas d'image livrée.
 local function treadmillIcon(): string?
@@ -468,18 +509,13 @@ local function treadmillIcon(): string?
 	local variant = Upgrades.TreadmillVariantFor(shown, LiveFeatures.On("TreadmillNewModels"), function(name: string): boolean
 		return plots ~= nil and plots:FindFirstChild(string.format(TREADMILL_MODEL, name)) ~= nil
 	end)
-	local wanted = string.format(TREADMILL_ICON, variant)
-	for _, root in { assets:FindFirstChild("Icons") or assets, assets } do
-		local decal = root:FindFirstChild(wanted, true)
-		if decal and decal:IsA("Decal") and decal.Texture ~= "" then
-			return decal.Texture
-		end
-	end
-	return nil
+	return decalOf(string.format(TREADMILL_ICON, variant))
 end
 
 local function iconOf(c: Candidate): string?
-	if c.kind == "Weapon" then
+	if c.icon ~= nil then
+		return decalOf(c.icon) or "" -- jamais l'image d'un autre article
+	elseif c.kind == "Weapon" then
 		return Icons.get("TOOL_" .. c.id)
 	elseif c.kind == "Trail" then
 		local def = Cosmetics.ById[c.id]
@@ -492,7 +528,9 @@ local function iconOf(c: Candidate): string?
 end
 
 local function itemName(c: Candidate): string
-	if c.kind == "Weapon" then
+	if c.name ~= nil then
+		return c.name
+	elseif c.kind == "Weapon" then
 		local tool = Tools.ById[c.id]
 		return if tool then tool.DisplayName else c.id
 	elseif c.kind == "Trail" then
@@ -541,7 +579,7 @@ local function valuesOf(c: Candidate): (string?, string?)
 			return Format.short(if merge then merge.ToolPower(tool) else tool.Power)
 		end
 		return power(old), power(new)
-	elseif c.kind == "Upgrade" then
+	elseif c.kind == "Upgrade" and c.id == UPGRADE_ID then
 		local level, factor = number(LEVEL), treadmillFactor()
 		return `+{Format.short(Formulas.TreadmillGain(level) * factor)}/s`, `+{Format.short(Formulas.TreadmillGain(level + 1) * factor)}/s`
 	end
@@ -615,6 +653,34 @@ local function dress(v: View, c: Candidate)
 	task.defer(placeValues) -- TextBounds du nouveau texte
 end
 
+-- 24/12 : l'arme proposée s'achète aussi en Robux, si Clément a posé le bouton : montré seulement en vente, avec son prix écrit.
+local function robuxApi(): any
+	local ok, api = pcall(function(): any
+		return (require :: any)(Shared:FindFirstChild("ItemRobuxButton"))
+	end)
+	return if ok and type(api) == "table" then api else nil
+end
+
+local function refreshRobux()
+	local v, c = view, current
+	local button = child(ROBUX_BUTTON)
+	if v == nil or button == nil or not button:IsA("GuiObject") then
+		return
+	end
+	local shown = false
+	if c ~= nil and moment ~= nil and c.kind == "Weapon" then
+		local api = robuxApi()
+		local Monetization = require(Config:WaitForChild("Monetization")) :: any
+		local offer = Monetization.ItemRobux.ByItem[c.id]
+		if api ~= nil and offer ~= nil and offer.Ready and offer.Id ~= 0 and not Monetization.PurchasesBlocked() then
+			api.Apply(v.banner, c.id, ownedSet(OWNED_TOOLS, nil)[c.id] == true)
+			local _, label = api.Of(v.banner)
+			shown = button.Visible and label ~= nil and tonumber(label.Text) ~= nil
+		end
+	end
+	button.Visible = shown
+end
+
 local function show(c: Candidate)
 	local v = view
 	if v == nil then
@@ -624,15 +690,17 @@ local function show(c: Candidate)
 	current = c
 	busy = false
 	shownAt = os.clock()
-	seen[c.key] = true
-	lastKind = c.kind
+	if moment == nil then
+		seen[c.key] = true
+		lastKind = c.kind
+	end
 	local banner = v.banner
 	banner:SetAttribute("Kind", c.kind)
 	banner:SetAttribute("ItemId", c.id)
 	for _, kind in KINDS do
 		setVisible("Style" .. kind, kind == c.kind)
 	end
-	setText("Title", TITLES[c.kind] or "")
+	setText("Title", c.title or TITLES[c.kind] or "")
 	setText("ItemName", string.upper(itemName(c)))
 	setText("Price", Format.money(c.price))
 	setVisible("PriceIcon", true)
@@ -643,6 +711,7 @@ local function show(c: Candidate)
 	if icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
 		(icon :: any).Image = iconOf(c) or v.iconImage
 	end
+	refreshRobux()
 	dress(v, c)
 	placePrice()
 	task.defer(placePrice) -- TextBounds du nouveau texte
@@ -681,7 +750,7 @@ local function bought(newLevel: number?)
 	if c == nil or v == nil then
 		return
 	end
-	if newLevel ~= nil then
+	if newLevel ~= nil and c.id == UPGRADE_ID then
 		setText("ItemName", string.format(TEXT.Level, Formulas.TreadmillShownLevel(newLevel)))
 	end
 	setVisible("PriceIcon", false)
@@ -725,12 +794,18 @@ local function onBuy()
 	if Rules.BuyAction(c.kind) == "Buy" then
 		immediate = true -- le tapis (comme avant)
 	end
+	if immediate and moment ~= nil and number(CASH) < c.price then
+		net.Client.BuyItem:Fire(c.id) -- 24/12 : le serveur refuse, prévient et propose de l'argent (CashShort)
+		leave()
+		return
+	end
 	if immediate then
 		busy = true
 		stopTimer()
-		local before = number(LEVEL)
+		local levelName = c.id .. "Level" -- ShopService : TreadmillLevel, DisplaySlotsLevel
+		local before = number(levelName)
 		local mine = token
-		local watched = if c.kind == "Weapon" then OWNED_TOOLS elseif c.kind == "Trail" then OWNED_COSMETICS else LEVEL
+		local watched = if c.kind == "Weapon" then OWNED_TOOLS elseif c.kind == "Trail" then OWNED_COSMETICS else levelName
 		local connection: RBXScriptConnection? = nil
 		connection = localPlayer:GetAttributeChangedSignal(watched):Connect(function()
 			if direct then
@@ -746,7 +821,7 @@ local function onBuy()
 				end
 				return
 			end
-			local now = number(LEVEL)
+			local now = number(levelName)
 			if now > before and token == mine then
 				if connection then
 					connection:Disconnect()
@@ -781,6 +856,20 @@ local function onBuy()
 	leave()
 end
 
+-- Bouton Robux de l'arme proposée : la fenêtre d'achat de Roblox, au clic seulement ; le serveur donne l'arme (MonetizationService).
+local function onRobux()
+	local c = current
+	local button = child(ROBUX_BUTTON)
+	if c == nil or moment == nil or busy or os.clock() < shownAt + ENTER or button == nil or not (button :: any).Visible then
+		return
+	end
+	local api = robuxApi()
+	leave()
+	if api ~= nil then
+		api.Prompt(c.id, ownedSet(OWNED_TOOLS, nil)[c.id] == true)
+	end
+end
+
 local function unbind()
 	local v = view
 	view = nil
@@ -790,9 +879,10 @@ local function unbind()
 		end
 	end
 	if current ~= nil and OfferGate ~= nil then
-		OfferGate.Hide(OFFER_KEY) -- écran parti, bandeau affiché : sa place est rendue
+		OfferGate.Hide(if moment then moment.Key else OFFER_KEY) -- écran parti, bandeau affiché : sa place est rendue
 	end
 	current = nil
+	moment = nil
 end
 
 -- L-1014 : éléments des cartes v5 présents dans l'écran, et leurs dégradés posés.
@@ -903,6 +993,19 @@ local function bind(gui: ScreenGui)
 	end
 	bindInner(buy, onBuy)
 	bindInner(close, onClose)
+	local robux = Find.path(banner, ROBUX_BUTTON) -- 24/12, facultatif
+	if robux and robux:IsA("GuiObject") then
+		robux.Visible = false
+		if robux:IsA("GuiButton") then
+			table.insert(made.connections, Motion.Activated(robux :: GuiButton):Connect(onRobux))
+		end
+		bindInner(robux, onRobux)
+		local api: any = if robuxWatched then nil else robuxApi()
+		if api ~= nil then
+			robuxWatched = true
+			api.OnPrice(refreshRobux) -- prix arrivé de Roblox pendant que l'offre est à l'écran
+		end
+	end
 	local name = (banner:FindFirstChild("ItemName") or Find.path(banner, "ItemName"))
 	if name and name:IsA("TextLabel") then
 		table.insert(made.connections, (name :: TextLabel):GetPropertyChangedSignal("TextBounds"):Connect(placePrice))
@@ -919,6 +1022,38 @@ function UnlockBannerController.Close(): boolean
 		return false
 	end
 	leave()
+	return true
+end
+
+function UnlockBannerController.WeaponOffer(): Candidate?
+	local equipped = localPlayer:GetAttribute(EQUIPPED_TOOL)
+	local entry = Rules.WeaponToOffer(
+		weapons(),
+		ownedSet(OWNED_TOOLS, Tools.DefaultId),
+		if type(equipped) == "string" then equipped else Tools.DefaultId,
+		number(CASH)
+	)
+	return if entry then { kind = "Weapon", id = entry.Id, price = entry.Price, key = "Weapon:" .. entry.Id } else nil
+end
+
+UnlockBannerController.OnOwnPlot = onOwnPlot
+
+function UnlockBannerController.CanOffer(): boolean
+	local v = view
+	if v == nil or current ~= nil or not LiveFeatures.On(SWITCH) then
+		return false
+	end
+	local b = blocks()
+	return not (b.onTreadmill or b.chased or b.carrying or b.tutorial) and not taken(v, b.carrying)
+end
+
+-- La place dans la file commune est déjà prise par l'appelant (OfferGate.WaitTurn) ; rendue ici quand le bandeau remonte.
+function UnlockBannerController.Offer(c: Candidate, asked: Moment): boolean
+	if not UnlockBannerController.CanOffer() then
+		return false
+	end
+	moment = asked
+	show(c)
 	return true
 end
 
@@ -942,9 +1077,14 @@ local function check()
 	local gateBusy = gated and OfferGate.Busy()
 	gateBusy = taken(view :: View, b.carrying) or gateBusy
 	if current ~= nil then
-		local isBlocked = b.onTreadmill or b.chased or b.carrying or b.tutorial or gateBusy
+		local asked = moment
+		local isBlocked = b.onTreadmill or b.chased or b.carrying or b.tutorial or gateBusy or (asked ~= nil and asked.Blocked())
 		if (not on or isBlocked) and not busy then
+			local missed = os.clock() < shownAt + ENTER + MISSED
 			leave()
+			if asked ~= nil and missed then
+				asked.Missed()
+			end
 		end
 		return
 	end

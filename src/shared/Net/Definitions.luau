@@ -1660,6 +1660,18 @@ local List: { RemoteDef } = {
 			{ Name = "itemName", Kind = "string", Max = MAX_MESSAGE_LENGTH, Optional = true },
 		},
 	},
+	{
+		-- Cantin 24/12 (Features.WeaponOfferOnFail, DisplayOfferOnFull ; Shared/MomentOffer.Send) : ce joueur vient d'être bloqué, juste
+		-- après son message : moment = « Weapon » (vitrine du magasin de la zone `zone` pas cassée à temps) ou « Displays » (présentoirs
+		-- pleins). MomentOfferController propose l'achat qui débloque. Affichage seulement : rien ne revient au serveur.
+		Name = "MomentOffer",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "moment", Kind = "string", Max = 8 },
+			{ Name = "zone", Kind = "number", Min = 1, Max = 99, Optional = true },
+		},
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

@@ -13,6 +13,7 @@
 --
 -- API (client) :
 --   CashShortController.GetState() -> { Last: CashShort.Plan?, Card: string? }   dernier refus traité, pack de la carte ouverte (bancs)
+--   CashShortController.Context() -> CashShort.Context   l'état du joueur maintenant, pour CashShort.Blocked (MomentOfferController)
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -183,6 +184,8 @@ local function onShort(missing: number, itemName: string?)
 		end)
 	end
 end
+
+CashShortController.Context = context
 
 function CashShortController.GetState(): { Last: CashShort.Plan?, Card: string? }
 	local card = screen(CashShort.Screen)
