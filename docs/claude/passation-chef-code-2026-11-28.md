@@ -4,7 +4,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **À l'arrivée, le chef vérifie** qu'il trouve ici : le point de reprise, l'ordre de travail, les questions à Cantin, les règles. S'il manque quelque chose, il le dit à Cantin et le complète.
 
-## 1. Point de reprise : 24/12, 13 h 30
+## 1. Point de reprise : 24/12, 13 h 45
 
 - **Poussé** : tout, `src` = `f37e843c` (les commits d'après sont des docs et des bancs). **Studio** (`C:/StealAShop`) : `50e4ff60`, à avancer sur le « mets à jour » de Cantin, hors Play : `git -C C:/StealAShop merge --ff-only origin/main`, puis comparer `agents/reserve-2112/groupes-disque.py` et le même relevé en Luau. Place DEV : v2929 (Clément, 24/12). L'id MCP de Studio change à chaque ouverture : `list_roblox_studios`.
 - **Série complète** du 23/12 (43be471f) : 847/860 ; les 13 autres sont expliqués, corrigés et rejoués verts. Aucun rouge connu. Aucun agent ni programme en cours.
@@ -18,7 +18,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **Boutique v38** : le code la sait lire, elle reste éteinte ; étapes d'allumage dans `agents-rapport/boutiquev38-2312.md` (réponse de Clément sur huit cartes, panneau à 5 cases, puis `ExclusiveCrateFiveDev` dans la même version).
 **À faire côté code, petit (L-1017, Clément 24/12)** : ContractChecker, accepter `Alert` sur les vigiles, et un nom répété quand un enfant direct le porte (18 lignes sur `UI_EventTop`, sans effet en jeu).
-**À présenter à Cantin (L-1033, Clément 24/12)** : il demande les essais T-902, T-904, T-913 dès aujourd'hui, puis la mise en ligne. **Écart à trancher** : il écrit que la nuit ne part pas avec cette publication, alors que Cantin a dit oui à la nuit ouverte si son essai passe.
+**Mise en ligne (Cantin, 24/12)** : tout reste allumé au DEV ; la nuit ouverte est **prévue pour la PROD**, comme le reste du dossier, mais rien ne part tant que les essais ne sont pas faits, et il peut encore la retirer : lui redemander avant de publier. Clément (L-1033) demande T-902, T-904 et T-913 dès que possible.
 **Décidé le 23/12 au soir** : un joueur encore dans le tuto peut recevoir un cadeau Robux ; en zone 6, camion et fourgon ne donnent que des objets de zone 6.
 **Attend Cantin** : les essais ci-dessus ; créer les produits du bouclier et des offres d'un coup, une fois la v38 prête ; paliers en cadeau ; notifications `GiftUnlocked` et `DailyReady` ; `docs/claude/topos/2026-12-23_choix-sans-toi.md`.
 **Attend Clément** : L-1032 (visuels Speed et armes dans le tuto), L-1029 (`UI_TruckGuide` et 6 réponses), L-1030 (3 réponses, 3 looks), L-1016 (8 tapis, 18 icônes), L-1028 (objets manquants, vigiles), L-1031 (4 murs, socle), L-1005 (pose du HUD, peut partir), L-1025 (`Content`, peut être posé), L-1008 (modèles de cartes, panneau à 5 cases), L-923, L-1024, L-1000.
