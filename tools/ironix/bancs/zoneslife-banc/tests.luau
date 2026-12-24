@@ -1,7 +1,7 @@
 -- Banc zoneslife : les vérifications. Attentes en littéraux, tirées des deux notes de Clément du 24/12 et de la lumière relevée dans la
 -- place (jamais de Config/ZoneMoments ni de la recette du module).
 local LABEL = "banc zoneslife"
-local X = { [1] = 60, [2] = 200, [3] = 400, [4] = 600, [10] = 2150, [11] = 2500 } -- un point de chaque rue
+local X = { 60, 200, 400, 600, 850, 1080, 1330, 1600, 1890, 2150, 2500, 2840 } -- un point de chaque rue
 local DEV, TEST, LAB, PROD = 10774974820, 10778712931, 10779757060, 10774998269
 local OFF = { ZoneCalmMoments = false, ZoneCalmMomentsDev = false, ZoneAmbience = false, ZoneAmbienceDev = false }
 
@@ -22,25 +22,63 @@ local function rgb(c, r, g, b)
 end
 
 section("1. chaque zone, du démarrage à la fin")
-for index, spec in { [1] = { "Umbrella", 8.4 }, [2] = { "Crab", 9 }, [3] = { "Sleigh", 8.2 }, [10] = { "DryGrass", 8.4 } } do
-	local W = world({ at = X[index] })
+-- Durées des en-têtes de Clément ; écart au milieu des deux magasins (studs, le long de la rue) 4 s après le départ, lu sur ses courbes.
+local EACH = {
+	[1] = { "Umbrella", 8.4, 41 },
+	[2] = { "Crab", 9, 63 },
+	[3] = { "Sleigh", 8.2, -7.4 }, -- traîneau à 2,7 ; ses rennes (12 pièces sur 18) 15,2 studs devant
+	[5] = { "Rover", 10, 50.5 },
+	[6] = { "Amphora", 7.5, 46 },
+	[7] = { "PaperCrane", 10, 23 },
+	[8] = { "Hamster", 9.4, 60 },
+	[9] = { "Shield", 8, 55 },
+	[10] = { "DryGrass", 8.4, 78 - 156 }, -- repère à l'entrée de la rue, 156 studs avant les magasins
+	[11] = { "BabyDragon", 9, 12 },
+	[12] = { "MantaRay", 12, 38 },
+}
+local all = {}
+for index, spec in EACH do
+	all[index] = spec[1]
+	local folders = if index == 11 then "BabyDragon Rain" else spec[1]
+	ASKED = {}
+	local W = world({ at = X[index], dragon = true })
 	advance(7)
 	check(not W.playing() and W.links() == 0, `zone {index} : rien avant 8 s`)
-	check(W.folders() == spec[1] and W.visible() == 0, `zone {index} : les pièces attendent, rangées ({W.folders()})`)
+	check(W.folders() == folders and W.visible() == 0, `zone {index} : les pièces attendent, rangées ({W.folders()})`)
 	local wait = W.till(W.playing, 4)
 	check(wait ~= nil and wait >= 0.9 and wait <= 2.2, `zone {index} : le moment part entre 8 et 9 s ({wait})`)
-	check(W.links() == 1, `zone {index} : une seule connexion par image`)
+	check(W.links() == 1 and W.what() == spec[1], `zone {index} : une seule connexion par image`)
 	advance(4)
-	check(W.visible() > 0, `zone {index} : on le voit`)
+	check(W.visible() > 0 and near(W.middle() - STORES[index], spec[3], 8), `zone {index} : on le voit, à sa place dans la rue ({W.middle() - STORES[index]} studs des magasins, attendu {spec[3]})`)
 	local left = W.till(function() return not W.playing() end, 10)
 	check(left ~= nil and near(4 + left, spec[2], 0.25), `zone {index} : il dure {spec[2]} s ({left and 4 + left})`)
-	check(W.visible() == 0 and W.links() == 0 and W.folders() == spec[1], `zone {index} : fini, rangé, plus de travail par image`)
+	check(W.visible() == 0 and W.links() == 0 and W.folders() == folders, `zone {index} : fini, rangé, plus de travail par image`)
 	check(W.sameLight() and W.warnings() == 0 and ENDLESS == 0, `zone {index} : lumière intacte, aucun message`)
+	-- Les pièces attendues avant de partir (Config/ZoneMoments) sont exactement celles que le module demande.
+	for _, moment in requireModule(ReplicatedStorage.Shared.Config.ZoneMoments, "client").Zones[index] do
+		local want, extra = 0, ""
+		for _, list in { moment.Pieces, moment.Layers or {} } do
+			for _, name in list do
+				want += 1
+				extra ..= if (ASKED[moment.Model] or {})[name] then "" else " " .. name
+			end
+		end
+		local asked = 0
+		for _ in ASKED[moment.Model] or {} do
+			asked += 1
+		end
+		check(asked == want and extra == "", `zone {index}, {moment.Make} : {asked} pièces demandées, {want} attendues{extra}`)
+	end
 end
 do
 	local W = world({ at = X[4] })
 	advance(30, 0.1)
-	check(not W.playing() and W.folders() == "", "zone 4 : rien de validé, rien")
+	check(not W.playing() and W.folders() == "", "zone 4 : ptérodactyle posé mais pas validé, rien")
+	check(W.command() == "Warning: Zone 4: no moment now, it is not approved yet." and W.folders() == "", `et « /moment » le dit ({W.shown[1]})`)
+	W = world({ at = X[4], approved = true })
+	check(W.till(W.playing, 11) ~= nil and W.what() == "Pterodactyl", "son mot Off retiré : il part")
+	local left = W.till(function() return not W.playing() end, 10)
+	check(left ~= nil and near(left, 8, 0.25) and ENDLESS == 0, `il dure 8 s ({left})`)
 	W = world({ at = 0 })
 	advance(30, 0.1)
 	check(not W.playing() and W.folders() == "", "au lobby : rien")
@@ -217,6 +255,59 @@ for _, cause in WHOLE do
 	end
 	advance(5)
 	check(W.sameLight() and W.links() == 0 and W.warnings() == 0, `pluie, {cause[1]} : lumière rendue à l'identique`)
+end
+
+section("5 bis. zone 11 : le bébé dragon et la pluie")
+do
+	local W = world({ at = X[11], dragon = true })
+	W.till(W.playing, 12)
+	check(W.what() == "BabyDragon" and now() - W.startedAt < 10, `avant 3 minutes, le bébé dragon passe ({W.what()})`)
+	advance(5)
+	check(W.sameLight() and W.rates() == 0, "sans pluie ni voile")
+	local rained = W.till(function() return W.what() == "Rain" end, 260)
+	local at = now() - W.startedAt
+	check(rained ~= nil and at >= 180 and at <= 260, `puis la pluie, après 3 minutes, dès que l'attente entre deux moments le permet ({at})`)
+	local alone = true
+	while W.playing() do
+		advance(0.25, 0.05)
+		alone = alone and (W.what() == nil or W.what() == "Rain") and Workspace.ZoneLife_BabyDragon.Body.CFrame.Y < -300
+	end
+	check(alone, "pas de bébé dragon pendant la pluie, séchage compris")
+	local from = now()
+	W.till(W.playing, 130)
+	check(W.what() == "BabyDragon" and near(now() - from, 60, 1.6), `le bébé dragon revient 60 s après ({W.what()}, {now() - from})`)
+	local together, rains, last = true, 0, nil
+	for _ = 1, 2400 do
+		advance(0.25, 0.25)
+		rains += if W.what() == "Rain" and last ~= "Rain" then 1 else 0
+		together = together and W.links() <= 1
+		last = W.what()
+	end
+	check(together and rains == 1, `en 10 minutes de plus : une pluie, et jamais deux choses à la fois ({rains})`)
+	W.walk(X[12])
+	advance(25)
+	check(W.folders() == "MantaRay" and W.sameLight(), `zone quittée : les deux ambiances sont détruites ({W.folders()})`)
+end
+do
+	local W = world({ at = X[11], dragon = true })
+	QUALITY = 2
+	check(W.till(W.playing, 11) ~= nil and W.what() == "BabyDragon", "qualité 2 : le bébé dragon reste")
+	advance(300, 0.25)
+	check(W.folders() == "BabyDragon" and W.what() ~= "Rain", "qualité 2 : pas de pluie, pas même ses pièces")
+	W = world({ at = X[11], dragon = true, switches = { ZoneAmbience = false, ZoneAmbienceDev = false } })
+	advance(12)
+	check(W.what() == "BabyDragon" and W.folders() == "BabyDragon", "ZoneCalmMoments seul : le bébé dragon seul")
+	W = world({ at = X[11], dragon = true, switches = { ZoneCalmMoments = false, ZoneCalmMomentsDev = false } })
+	check(W.till(W.playing, 200, 0.25) ~= nil and W.what() == "Rain" and W.folders() == "Rain", "ZoneAmbience seul : la pluie seule")
+	W = world({ at = X[11], dragon = true })
+	advance(1.5)
+	check(W.command() == "Info: Zone 11 moment: Rain.", `« /moment » : la pluie ({W.shown[1]})`)
+	W.says.chased = true
+	W.till(function() return not W.playing() end, 14)
+	W.says.chased = false
+	check(W.command() == "Info: Zone 11 moment: BabyDragon." and W.what() == "BabyDragon", `« /moment » de nouveau : le bébé dragon ({W.shown[1]})`)
+	W.till(function() return not W.playing() end, 14)
+	check(W.command() == "Info: Zone 11 moment: Rain.", `et encore : la pluie ({W.shown[1]})`)
 end
 
 section("6. la nuit et les événements passent devant le voile")
@@ -459,9 +550,9 @@ do
 	W.walk(X[11])
 	advance(1.5)
 	check(W.command() == "Info: Zone 11 moment: Rain." and W.folders() == "Rain", `la pluie avant ses 3 minutes ({W.shown[1]})`)
-	W = world({ at = X[4] })
+	W = world({ at = 0 })
 	advance(1)
-	check(W.command() == "Warning: Zone 4: no moment now, none is planned here.", `zone sans moment ({W.shown[1]})`)
+	check(W.command() == "Warning: Zone 0: no moment now, none is planned here.", `au lobby ({W.shown[1]})`)
 	W = world({ at = X[2], before = function(W) W.fx.FX_Crab:Destroy() end })
 	advance(1)
 	check(W.command() == "Warning: Zone 2: no moment now, FX_Crab is not in the place.", `modèle pas encore posé ({W.shown[1]})`)
@@ -516,10 +607,10 @@ end
 
 section("11. un tour de toutes les zones")
 do
-	local W = world({ at = 0 })
+	local W = world({ at = 0, dragon = true })
 	local children, beats = #Workspace:GetChildren(), #HEARTBEAT.handlers
 	for _ = 1, 2 do
-		for _, index in { 1, 2, 3, 10, 11, 4 } do
+		for index = 1, 12 do
 			W.walk(X[index])
 			advance(35, 0.1)
 		end

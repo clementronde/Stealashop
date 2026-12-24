@@ -5611,7 +5611,7 @@ local Features = {
 	TreadmillMoveExit = false,
 	TreadmillMoveExitDev = true,
 	-- L-1038 (Clément 24/12) : quand il ne se passe rien dans la zone du joueur (ZoneLifeController, Shared/ZoneLife, Config/ZoneMoments).
-	-- ZoneCalmMoments : un petit objet passe (parapluie zone 1, crabe 2, traîneau 3, boule d'herbes 10). ZoneAmbience : la petite
+	-- ZoneCalmMoments : un petit objet passe (un par zone, zone 4 pas encore validée). ZoneAmbience : la petite
 	-- pluie calme du Château (zone 11), sa lumière par EventThemeController. Visuel seulement, chez chaque joueur ; modèle absent :
 	-- rien. Commande « /moment » : DEV et Studio seulement. Lus au démarrage. PROD après l'accord de Clément et de Cantin.
 	-- false = rien, comme avant.

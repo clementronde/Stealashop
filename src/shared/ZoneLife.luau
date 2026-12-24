@@ -4,6 +4,14 @@
 --   Umbrella  le parapluie emporté par le vent, zone 1 (8,4 s)
 --   Crab      le crabe sort du sable, trotte, claque des pinces et se renterre, zone 2 (9 s)
 --   Sleigh    le traîneau et deux rennes au galop passent au-dessus de la rue, zone 3 (8,2 s)
+--   Pterodactyl  le ptérodactyle plane très haut, zone 4 (8 s), PAS ENCORE VALIDÉ, à laisser éteint
+--   Rover        le rover roule, s'arrête, nous regarde, repart, zone 5 (10 s)
+--   Amphora      l'amphore tourne comme une toupie et vacille, zone 6 (7,5 s)
+--   PaperCrane   la grue en origami passe au-dessus de la rue, zone 7 (10 s)
+--   Hamster      le hamster dans sa boule, zone 8 (9,4 s)
+--   Shield       le bouclier roule, tourne et tombe à plat, zone 9 (8 s)
+--   BabyDragon   le bébé dragon vole de travers, zone 11 (9 s)
+--   MantaRay     la raie manta ondule au-dessus de la rue, zone 12 (12 s)
 --   Rain      la petite pluie calme, zone 11 (28 s, puis le sol sèche en 9 s)
 --
 -- Module à reprendre tel quel dans src/shared. Il calcule et place, rien de plus : il ne décide pas quand une ambiance part
@@ -11,13 +19,15 @@
 -- Aucune connexion, aucun remote, aucune collision. Tout est calculé à partir du temps t ; rien n'est créé pendant que ça tourne.
 -- Les gestes, tailles et couleurs sont validés : ne pas les changer ici.
 --
--- Modèles : ReplicatedStorage/Assets/FX/ZoneLife (FX_DryGrass, FX_Umbrella, FX_Crab, FX_Sleigh, FX_Rain), posés par Clément.
+-- Modèles : ReplicatedStorage/Assets/FX/ZoneLife (FX_DryGrass, FX_Umbrella, FX_Crab, FX_Sleigh, FX_Rain, puis FX_Rover, FX_Amphora, FX_PaperCrane, FX_Hamster, FX_Shield, FX_BabyDragon, FX_MantaRay), posés par Clément.
 --
 -- API (client) :
 --   ZoneLife.Origin(zone) -> Vector3?          repère au sol de la zone 1, 2, 3, 10 ou 11 ; nil si elle n'est pas encore là
 --   ZoneLife.DryGrass(origin, light?) -> Scene  light : réglage allégé (téléphone, qualité basse)
 --   ZoneLife.Umbrella(origin) -> Scene ; ZoneLife.Crab(origin) -> Scene ; ZoneLife.Sleigh(origin) -> Scene
 --   ZoneLife.Rain(origin, light?) -> Scene
+--   ZoneLife.Middle(zone) -> Vector3?          milieu des deux magasins, au sol : le repère de Pterodactyl, Rover, Amphora, PaperCrane, Hamster, Shield, BabyDragon et MantaRay
+--   ZoneLife.Rover(middle), .Amphora, .PaperCrane, .Hamster, .Shield, .BabyDragon, .MantaRay, .Pterodactyl -> Scene
 --   Scene.Step(t, camera) -> (boolean, number)  à chaque image, t en secondes depuis le départ. false : fini, tout est rangé.
 --                                               Le nombre est la force du voile de pluie, 0 à 1, pour RainLight ; 0 pour les objets.
 --   Scene.Stop(t)     fin propre avant l'heure : l'objet rapetisse en 0,5 s, la pluie s'arrête en 1,5 s et le sol sèche
@@ -439,6 +449,179 @@ function ZoneLife.Sleigh(origin: Vector3): Scene
 	end)
 end
 
+-- ==== Zones 4 à 9, 11 et 12 : un objet articulé par scène. Chaque pièce suit une articulation, ou l'objet entier.
+type Joints = { [string]: CFrame }
+type Rig = { { Piece: Piece, Joint: string? } }
+
+local RIGS: { [string]: { { string } } } = {
+	Rover = { { "Body" }, { "Gold" }, { "Panels" }, { "Antenna" }, { "Head", "Head" }, { "Lenses", "Head" }, { "Pupils", "Head" }, { "Tyre", "WheelAR" }, { "Rim", "WheelAR" }, { "Tyre", "WheelAL" }, { "Rim", "WheelAL" }, { "Tyre", "WheelBR" }, { "Rim", "WheelBR" }, { "Tyre", "WheelBL" }, { "Rim", "WheelBL" }, { "Tyre", "WheelCR" }, { "Rim", "WheelCR" }, { "Tyre", "WheelCL" }, { "Rim", "WheelCL" } },
+	Amphora = { { "Clay" }, { "Black" }, { "Pattern" } },
+	PaperCrane = { { "Body" }, { "Neck" }, { "Beak" }, { "Tail" }, { "WingR", "WingR" }, { "WingL", "WingL" }, { "EdgeR", "WingR" }, { "EdgeL", "WingL" } },
+	Hamster = { { "Ring", "Ball" }, { "Glass", "Ball" }, { "Body", "Body" }, { "Cream", "Body" }, { "Black", "Body" }, { "PawsA", "PawsA" }, { "PawsB", "PawsB" } },
+	Shield = { { "Red" }, { "Cream" }, { "Iron" } },
+	BabyDragon = { { "Body" }, { "Belly" }, { "Spikes" }, { "Eyes" }, { "Pupils" }, { "WingR", "WingR" }, { "WingL", "WingL" }, { "BoneR", "WingR" }, { "BoneL", "WingL" } },
+	MantaRay = { { "Back" }, { "Belly" }, { "Horns" }, { "Eyes" }, { "Tail", "Tail" }, { "Wing1R", "Wing1R" }, { "Wing1L", "Wing1L" }, { "Under1R", "Wing1R" }, { "Under1L", "Wing1L" }, { "Wing2R", "Wing2R" }, { "Wing2L", "Wing2L" }, { "Under2R", "Wing2R" }, { "Under2L", "Wing2L" } },
+	Pterodactyl = { { "Body" }, { "Beak" }, { "Eyes" }, { "Wing1R", "Wing1R" }, { "Wing1L", "Wing1L" }, { "Bone1R", "Wing1R" }, { "Bone1L", "Wing1L" }, { "Wing2R", "Wing2R" }, { "Wing2L", "Wing2L" }, { "Bone2R", "Wing2R" }, { "Bone2L", "Wing2L" } },
+}
+
+local function rig(name: string, parent: Instance): Rig
+	local source, result = model("FX_" .. name), {} :: Rig
+	for i, q in RIGS[name] do
+		result[i] = { Piece = piece(source, q[1], parent), Joint = q[2] }
+	end
+	return result
+end
+
+local function placeRig(r: Rig, base: CFrame, scale: number, joints: Joints, parts: { BasePart }, frames: { CFrame })
+	for _, q in r do
+		local joint = if q.Joint then joints[q.Joint] else nil
+		place(q.Piece, if joint then base * CF(joint.Position * scale) * joint.Rotation else base, scale, parts, frames)
+	end
+end
+
+-- deux ailes ou deux roues : même geste en miroir
+local function pair(joints: Joints, name: string, x: number, y: number, z: number, roll: number)
+	joints[name .. "R"] = CF(x, y, z) * ANGLES(0, 0, roll)
+	joints[name .. "L"] = CF(-x, y, z) * ANGLES(0, 0, -roll)
+end
+
+local function facing(at: Vector3, dir: Vector3, roll: number): CFrame
+	return CFrame.lookAt(at, at - dir) * ANGLES(0, 0, roll)
+end
+
+-- courbe en cloche : départ, point qui tire, arrivée ; rend la place et la direction, aplatie
+local function curve(from: Vector3, pull: Vector3, to: Vector3, u: number, flat: number): (Vector3, Vector3)
+	local v = 1 - u
+	local d = (pull - from) * (2 * v) + (to - pull) * (2 * u)
+	return from * (v * v) + pull * (2 * u * v) + to * (u * u), V3(d.X, d.Y * flat, d.Z).Unit
+end
+
+-- entrée et sortie : l'objet grandit puis rapetisse, jamais d'apparition d'un coup
+local function grow(t: number, rise: number, duration: number, fall: number): number
+	return smooth(0, rise, t) * (1 - smooth(duration - fall, duration, t))
+end
+
+local function rigged(name: string, duration: number, pose: (t: number) -> (CFrame, number, Joints)): Scene
+	local parent = folder(name)
+	local r = rig(name, parent)
+	return passing(parent, duration, function(t, fade, parts, frames)
+		local base, scale, joints = pose(t)
+		placeRig(r, base, scale * fade, joints, parts, frames)
+	end)
+end
+
+function ZoneLife.Pterodactyl(middle: Vector3): Scene
+	return rigged("Pterodactyl", 8, function(t)
+		local p, d = curve(V3(124, 108, 3), V3(0, 62, 1), V3(-108, 100, -6), t / 8, 0.4)
+		local beat = (1 - smooth(1.6, 2.3, t)) + smooth(5.6, 6.2, t) -- il plane au-dessus des squelettes, il bat aux deux bouts
+		local a = 0.1 + 0.03 * sin(t * 3) + 0.55 * beat * sin(t * 6.3)
+		local b = 0.55 * beat * sin(t * 6.3 - 1.1) - 0.06
+		local J: Joints = {}
+		pair(J, "Wing1", 0.7, 0.25, 0, a)
+		J.Wing2R = J.Wing1R * CF(4.6, 0.15, 0) * ANGLES(0, 0, b)
+		J.Wing2L = J.Wing1L * CF(-4.6, 0.15, 0) * ANGLES(0, 0, -b)
+		return facing(middle + p, d, 0.28 * sin(t * 0.85 + 0.4)), 1.8 * grow(t, 0.5, 8, 0.5), J
+	end)
+end
+
+function ZoneLife.Rover(middle: Vector3): Scene
+	return rigged("Rover", 10, function(t)
+		local s = 12.5 * smooth(0, 3.4, t) + 12.5 * smooth(6.4, 10, t)
+		local still = smooth(3.3, 3.9, t) * (1 - smooth(6, 6.5, t))
+		local J: Joints = {}
+		for i, name in { "A", "B", "C" } do
+			pair(J, "Wheel" .. name, 1.75, 0.8, 1.7 * (i - 2), 0)
+			for _, side in { "R", "L" } do
+				J["Wheel" .. name .. side] *= ANGLES(s / (0.86 * 1.35), 0, 0)
+			end
+		end
+		local nod = if t > 4.7 and t < 5.6 then 0.16 * still * sin((t - 4.7) * 7) else 0
+		J.Head = CF(0, 3.35, 1.2) * ANGLES(nod, 1.5 * still + 0.12 * sin(t * 1.7) * (1 - still), 0)
+		return facing(middle + V3(63 - s, 0.12, -45), V3(-1, 0, 0), 0.03 * sin(s * 2.1)), 1.35 * grow(t, 0.4, 10, 0.4), J
+	end)
+end
+
+function ZoneLife.Amphora(middle: Vector3): Scene
+	return rigged("Amphora", 7.5, function(t)
+		local spin = 26 * (1 - (1 - min(t, 6) / 6) ^ 2.2) -- la vitesse tombe doucement à zéro
+		local lean = (0.05 + 0.36 * smooth(1.6, 4, t) * (1 - smooth(4.4, 5.8, t))) * (1 - smooth(5.6, 6.2, t)) -- elle penche de plus en plus, puis se rattrape
+		local w = t * 3.1 + 0.25 * t * t
+		local rim = 0.62 * 1.25 * sin(lean) -- le bord du pied reste au sol
+		local p = middle + V3(50 - 5 * smooth(0, 5, t) + 0.5 * cos(w), rim + 0.17, -46.4 + 0.5 * sin(w))
+		return CF(p) * CFrame.fromAxisAngle(V3(sin(w), 0, -cos(w)), lean) * ANGLES(0, spin, 0), 1.25 * grow(t, 0.4, 7.5, 0.4), {}
+	end)
+end
+
+function ZoneLife.PaperCrane(middle: Vector3): Scene
+	return rigged("PaperCrane", 10, function(t)
+		local p, d = curve(V3(108, 64, -46), V3(0, -14, -4), V3(-100, 68, 50), t / 10, 0.35)
+		local J: Joints = {}
+		pair(J, "Wing", 0.4, 0.3, 0, 0.12 + 0.6 * sin(t * 3.6))
+		return facing(middle + p + V3(0, -0.9 * sin(t * 3.6 - 0.5), 0), d, 0.16 * sin(t * 0.8)), 2.3 * grow(t, 0.5, 10, 0.5), J
+	end)
+end
+
+function ZoneLife.Hamster(middle: Vector3): Scene
+	return rigged("Hamster", 9.4, function(t)
+		local e = 1.15
+		local u = min(1, max(0, (t - 4.1) / 0.7)) -- le choc, puis le petit recul
+		local s = if t < 4.1 then 17 * (t / 4.1) ^ 1.25 else 17 - 1.6 * sin(pi * u) * (1 - 0.5 * u) - 19 * smooth(5.4, 9.4, t)
+		local shock = if t > 4.1 then 1 - u else 0
+		local turn = -(smooth(4.5, 4.8, t) + smooth(5.15, 5.45, t)) * pi / 2 -- il se tourne vers la rue, nous regarde, puis repart ; la boule roule dans les deux sens
+		local run = smooth(0, 0.4, t) * (1 - smooth(4.05, 4.15, t)) + smooth(5.3, 5.7, t)
+		local h = t * 17
+		local body = ANGLES(0, turn, 0) * ANGLES(0.2 * run + 0.9 * shock * sin(shock * 9), 0, 0) * CF(0, 0.1 * run * abs(sin(h)), 0)
+		local J: Joints = {
+			Ball = ANGLES(s / (2.6 * e), 0, 0),
+			Body = body,
+			PawsA = body * CF(0, 0, 0.2 * run * sin(h)),
+			PawsB = body * CF(0, 0, -0.2 * run * sin(h)),
+		}
+		return facing(middle + V3(44 + s, 2.6 * e + 0.8 * shock * abs(sin(shock * 5)), -46.8), V3(1, 0, 0), 0.05 * sin(t * 2)), e * grow(t, 0.35, 9.4, 0.4), J
+	end)
+end
+
+function ZoneLife.Shield(middle: Vector3): Scene
+	return rigged("Shield", 8, function(t)
+		local R = 2.72 * 1.35
+		local s = 19 * smooth(-1.6, 2.9, t) - 19 * smooth(-1.6, 2.9, 0)
+		local fall = max(0, min(1, (t - 2.3) / 3.6))
+		local lean = if fall >= 1 then 0 else 1.5 * (1 - fall ^ 1.7) + 0.02 -- angle entre le disque et le sol : debout, puis à plat
+		local w = 0.35 + (if t < 2.3 then 0 else 2.2 * (t - 2.3) + 0.95 * (min(t, 5.9) - 2.3) ^ 2.35) -- le point de contact tourne de plus en plus vite
+		local axis = V3(sin(lean) * sin(w), cos(lean), sin(lean) * cos(w))
+		local side = V3(-cos(w), 0, sin(w))
+		local down = V3(cos(lean) * sin(w), -sin(lean), cos(lean) * cos(w)) -- du centre vers le point de contact
+		local k = if t < 2.3 then 1 else 1 - smooth(2.3, 3.4, t)
+		local p = middle + V3(41 + s, 0, -49) - V3(down.X, 0, down.Z) * (R * (1 - k)) + V3(0, R * sin(lean) + 0.3 * cos(lean), 0)
+		return CFrame.fromMatrix(p, side, axis, side:Cross(axis)) * ANGLES(0, s / R - 0.25 * w, 0), 1.35 * grow(t, 0.4, 8, 0.4), {}
+	end)
+end
+
+function ZoneLife.BabyDragon(middle: Vector3): Scene
+	return rigged("BabyDragon", 9, function(t)
+		local p, d = curve(V3(100, 62, 46), V3(0, -14, 2), V3(-96, 66, -46), t / 9, 0.3)
+		local drop = smooth(3.6, 4.5, t) * (1 - smooth(4.7, 5.8, t)) -- le trou d'air
+		local f = t * 15
+		local J: Joints = {}
+		pair(J, "Wing", 0.55, 0.85, 0.1, 0.35 + (0.75 - 0.45 * drop) * sin(f) + 0.5 * drop)
+		local at = middle + p + V3(0, 0.35 * cos(f) - 6 * drop + 1.2 * sin(t * 1.9), 0)
+		return facing(at, d, 0.3 * sin(t * 1.9 + 1)) * ANGLES(0.35 * drop - 0.16, 0, 0), 1.9 * grow(t, 0.5, 9, 0.5), J
+	end)
+end
+
+function ZoneLife.MantaRay(middle: Vector3): Scene
+	return rigged("MantaRay", 12, function(t)
+		local p, d = curve(V3(112, 58, 46), V3(0, -8, -6), V3(-108, 62, -46), t / 12, 0.3)
+		local a = t * 2
+		local J: Joints = {}
+		pair(J, "Wing1", 1.05, 0.2, 0.2, 0.05 + 0.4 * sin(a))
+		J.Wing2R = J.Wing1R * CF(3.2, 0.05, 0) * ANGLES(0, 0, 0.45 * sin(a - 1))
+		J.Wing2L = J.Wing1L * CF(-3.2, 0.05, 0) * ANGLES(0, 0, -0.45 * sin(a - 1))
+		J.Tail = CF(0, 0.1, -2.1) * ANGLES(0.12 * sin(a - 1.6), 0.15 * sin(t * 1.1), 0) * CF(0, -0.1, 2.1)
+		return facing(middle + p + V3(0, -0.8 * sin(a - 0.4), 0), d, 0.2 * sin(t * 0.6)), 2 * grow(t, 0.6, 12, 0.6), J
+	end)
+end
+
 -- ==== Zone 11 : la petite pluie calme. Trois boîtes d'émission placées devant la caméra ; le moteur fait tomber les gouttes.
 local RAIN_TIME, RAIN_FADE, DRY_TIME = 28, 3, 9
 local RAIN_LEAN = 0.07 -- 4 degrés : une petite pluie presque droite
@@ -688,16 +871,12 @@ function ZoneLife.Rain(origin: Vector3, light: boolean?): Scene
 	}
 end
 
--- ==== Repère au sol d'une zone. Zones 10 et 11 : attribut posé par Clément. Zones 1, 2 et 3 : milieu des deux magasins, dans l'axe de la rue.
-function ZoneLife.Origin(zone: number): Vector3?
+-- ==== Repères au sol. Middle : milieu des deux magasins, dans l'axe de la rue.
+function ZoneLife.Middle(zone: number): Vector3?
 	local map = Workspace:FindFirstChild("Map")
 	local target = map and map:FindFirstChild("Zone_" .. zone)
 	if not target then
 		return nil
-	end
-	if zone == 10 or zone == 11 then
-		local at = target:GetAttribute(if zone == 10 then "Z10Origine" else "Z11Origine")
-		return if typeof(at) == "Vector3" then at + V3(0, if zone == 10 then 0.12 else 0.11, 0) else nil
 	end
 	local count, x, y = 0, 0, 0
 	for _, child in target:GetDescendants() do
@@ -706,6 +885,17 @@ function ZoneLife.Origin(zone: number): Vector3?
 		end
 	end
 	return if count == 2 then V3(x / 2, y / 2, 0) else nil
+end
+
+-- Repère de DryGrass (zone 10) et de Rain (zone 11) : attribut posé par Clément. Partout ailleurs : Middle.
+function ZoneLife.Origin(zone: number): Vector3?
+	if zone ~= 10 and zone ~= 11 then
+		return ZoneLife.Middle(zone)
+	end
+	local map = Workspace:FindFirstChild("Map")
+	local target = map and map:FindFirstChild("Zone_" .. zone)
+	local at = target and target:GetAttribute(if zone == 10 then "Z10Origine" else "Z11Origine")
+	return if typeof(at) == "Vector3" then at + V3(0, if zone == 10 then 0.12 else 0.11, 0) else nil
 end
 
 return ZoneLife
