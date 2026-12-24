@@ -9,7 +9,8 @@
 --
 --   View.Missing(gui) -> string?          premier élément du contrat absent (nil : écran complet)
 --   View.new(gui) -> View                 prépare la copie, tout caché
---   view:Layout(kind) -> ()               échelles et marges pour la taille de l'écran ; kind = HudDevice.Kind()
+--   view:Layout(kind, margin?) -> ()      échelles et marges pour la taille de l'écran ; kind = HudDevice.Kind() ; jamais à moins de
+--                                         `margin` px du haut (télé, L-980)
 --   view:Widths() -> widths, maxWidth     pour Model.Row
 --   view:Row(slots, now) / Tick(slots, now, beat) / ShowRow(on)   la rangée
 --   view:Announce(panel, spec, alive)     une annonce, jusqu'à sa sortie (yield) ; alive() faux : elle sort tout de suite
@@ -187,7 +188,7 @@ function View.new(gui: any, iconOf: (string) -> string?): any
 	return self
 end
 
-function View.Layout(self: any, kind: string)
+function View.Layout(self: any, kind: string, margin: number?)
 	local gui = self.gui
 	local size: Vector2 = gui.AbsoluteSize
 	local width, height = size.X, size.Y
@@ -201,6 +202,7 @@ function View.Layout(self: any, kind: string)
 	self.announce = scaleAt(Settings.AnnounceScale, width)
 	local small = width <= (Settings.SmallWidth + Settings.PhoneWidth) / 2
 	self.top = gui:GetAttribute(if kind == "Console" then "TopTv" elseif height >= Settings.BigHeight then "TopLarge" elseif small then "TopSmall" else "TopPhone")
+	self.top = math.max(self.top, margin or 0)
 	local narrow, large = gui:GetAttribute("MaxWidthSmall"), gui:GetAttribute("MaxWidthPhone")
 	self.maxWidth = if width >= Settings.PhoneWidth
 		then large
