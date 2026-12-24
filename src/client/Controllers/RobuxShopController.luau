@@ -3268,11 +3268,13 @@ function RobuxShopController.OpenOn(chosen: Tab): boolean
 end
 
 -- Cantin 24/12 (Features.CashShortOffer, CashShortController) : un achat en argent du jeu refusé faute d'argent.
---   CashPacks() : les packs d'argent que ce joueur peut acheter maintenant (clé, montant affiché sur leur carte, prix en Robux) ;
---                 nil : boutique pas prête, en vitrine, ou achats fermés (jeu TEST, compte restreint, état du serveur pas reçu) ;
+--   CashPacks() : les packs d'argent que ce joueur peut acheter maintenant (clé, montant affiché sur leur carte, prix en Robux lu
+--                 chez Roblox ; L-617, RobuxPriceStrict : nil tant qu'il n'est pas lu, jamais celui de la Config) ;
+--                 nil : boutique pas prête, en vitrine, ou achats fermés (jeu TEST, état du serveur pas reçu ou profil qui
+--                 coupe les achats). Pas de garde de compte restreint : un pack d'argent n'est pas un objet payant au hasard ;
 --   OpenOnOffer(tab, key?) : comme OpenOn, le défilement s'arrête sur la carte de `key` si elle est à l'écran ;
 --   BuyOffer(key, button?) : l'achat de la carte de cette offre (mêmes gardes : buy), fenêtre d'achat de Roblox comprise.
-function RobuxShopController.CashPacks(): { { Key: string, Amount: number, Price: number } }?
+function RobuxShopController.CashPacks(): { { Key: string, Amount: number, Price: number? } }?
 	if not started or not LIVE or purchasesOff() then
 		return nil
 	end
@@ -3286,7 +3288,7 @@ function RobuxShopController.CashPacks(): { { Key: string, Amount: number, Price
 				table.insert(packs, {
 					Key = offer.key,
 					Amount = Monetization.CashPackAmount(income or 0, product.Minutes),
-					Price = robloxPrice(id, false) or product.Price,
+					Price = robloxPrice(id, false) or (if PRICE_STRICT then nil else product.Price),
 				})
 			end
 		end

@@ -20,7 +20,7 @@
 --   CashShort.Plan(missing, packs, context, card) -> Plan   ce que le client fait de ce refus
 --   CashShort.Refuse(player, price, itemName?, pad?) serveur : envoie le refus au joueur (après le message du service)
 
-export type Pack = { Key: string, Amount: number, Price: number }
+export type Pack = { Key: string, Amount: number, Price: number? } -- Price : nil tant que le prix n'est pas lu chez Roblox
 export type PadState = { last: { [string]: number }, offered: number? }
 -- Moments où rien ne s'ouvre : le message seul, comme avant.
 export type Context = {
@@ -102,7 +102,7 @@ function CashShort.PickPack(missing: number, packs: { Pack }): Pack?
 	return best
 end
 
--- `packs` : les packs d'argent en vente pour ce joueur ; nil ou vide : achats fermés (jeu TEST, compte restreint, vitrine).
+-- `packs` : les packs d'argent en vente pour ce joueur ; nil ou vide : achats fermés (jeu TEST, état du serveur pas reçu, vitrine).
 -- `card` : UI_CashOffer est dans la place. Elle ne s'affiche que si un pack couvre ce qui manque (son bouton BUY l'achète).
 function CashShort.Plan(missing: number, packs: { Pack }?, context: Context, card: boolean): Plan
 	local why = CashShort.Blocked(context)

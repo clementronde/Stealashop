@@ -26,7 +26,8 @@ local HudMask = require(UI:WaitForChild("HudMask"))
 local Motion = require(UI:WaitForChild("Motion"))
 
 local SHOP_SCREEN = "UI_RobuxShop_v2"
-local TEXT = { Message = "Not enough cash!", Missing = "You need %s more" }
+local TEXT = { Message = "Not enough cash!", Missing = "You need %s more", Buy = "Buy" } -- Buy : prix pas encore lu chez Roblox (L-617)
+local PRICE_WATCH = 0.5 -- s entre deux lectures du prix tant qu'il n'est pas arrivé
 
 type Bound = { key: string }
 
@@ -126,6 +127,24 @@ local function bindCard(gui: ScreenGui): Bound
 	return fresh
 end
 
+-- Prix en Robux du pack `key`, lu chez Roblox par la boutique ; nil : pas encore lu.
+local function priceOf(shop: any, key: string): number?
+	local packs: { CashShort.Pack }? = shop.CashPacks()
+	if packs ~= nil then
+		for _, pack in packs do
+			if pack.Key == key then
+				return pack.Price
+			end
+		end
+	end
+	return nil
+end
+
+local function priceText(shop: any, key: string): string
+	local price = priceOf(shop, key)
+	return if price ~= nil then tostring(price) else TEXT.Buy
+end
+
 local function onShort(missing: number, itemName: string?)
 	if not CashShort.On() then
 		return
@@ -139,22 +158,29 @@ local function onShort(missing: number, itemName: string?)
 	local plan = CashShort.Plan(missing, packs, context(), card ~= nil)
 	last = plan
 	if plan.Mode == "Shop" then
+		if card ~= nil then
+			closeCard(card) -- carte encore ouverte d'un refus d'avant : une seule des deux à l'écran
+		end
 		shop.OpenOnOffer(CashShort.Tab, plan.Key)
 	elseif plan.Mode == "Card" and card ~= nil and plan.Key ~= nil then
-		local pack: CashShort.Pack? = nil
-		for _, candidate in packs :: { CashShort.Pack } do
-			if candidate.Key == plan.Key then
-				pack = candidate
-			end
-		end
-		bindCard(card).key = plan.Key
+		local entry = bindCard(card)
+		local key = plan.Key
+		entry.key = key
 		setText(card, "Card.Message", TEXT.Message)
 		setText(card, "Card.ItemName", itemName or "")
 		setText(card, "Card.Missing", string.format(TEXT.Missing, Format.money(missing)))
-		if pack then
-			setText(card, "Card.BuyButton.Price", tostring(pack.Price))
-		end
+		setText(card, "Card.BuyButton.Price", priceText(shop, key))
 		Motion.Open(card)
+		-- L-617 : prix lu chez Roblox ; « Buy » en attendant, écrit dès qu'il arrive (carte encore ouverte sur ce pack).
+		task.spawn(function()
+			while priceOf(shop, key) == nil do
+				task.wait(PRICE_WATCH)
+				if entry.key ~= key or card.Parent == nil or not HudMask.IsShown(card) then
+					return
+				end
+			end
+			setText(card, "Card.BuyButton.Price", priceText(shop, key))
+		end)
 	end
 end
 

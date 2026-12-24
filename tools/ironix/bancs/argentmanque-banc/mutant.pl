@@ -46,7 +46,10 @@ my %m = (
 	plus => ['carte', $C, "shop.OpenOnOffer(CashShort.Tab, if fresh.key ~= \"\" then fresh.key else nil)", "shop.BuyOffer(fresh.key, buy)"],
 	ferme => ['carte', $C, "\tMotion.Activated(button(gui, \"Card.CloseButton\") :: GuiButton):Connect(function()\n\t\tcloseCard(gui)\n\tend)", "\tMotion.Activated(button(gui, \"Card.CloseButton\") :: GuiButton):Connect(function() end)"],
 	textes => ['carte', $C, 'string.format(TEXT.Missing, Format.money(missing))', 'string.format(TEXT.Missing, Format.money(missing * 2))'],
-	prixcarte => ['carte', $C, 'tostring(pack.Price)', 'tostring(pack.Amount)'],
+	prixconfig => ['carte', $B, 'or (if PRICE_STRICT then nil else product.Price),', 'or product.Price,'],
+	prixarrive => ['carte', $C, "\t\t\tsetText(card, \"Card.BuyButton.Price\", priceText(shop, key))\n\t\tend)", "\t\tend)"],
+	cartereste => ['carte', $C, "\t\t\tcloseCard(card) -- carte encore ouverte", "\t\t\tlocal _ = card -- carte encore ouverte"],
+	fenetre => ['carte', 'shared/Config/UiMotion.luau', "\t\t\t\"UI_CashOffer\", -- Cantin 24/12", "\t\t\t-- Cantin 24/12"],
 );
 if ($nom eq 'liste') { print join("\n", sort keys %m), "\n"; exit 0; }
 my $e = $m{$nom} or die "mutant inconnu : $nom\n";

@@ -137,7 +137,10 @@ check(OFFER.Enabled == true and V2.Enabled == false, `carte ouverte, boutique fe
 check(el("Card.Message").Text == "Not enough cash!", `Message : {el("Card.Message").Text}`)
 check(el("Card.ItemName").Text == "Plunger", `ItemName : {el("Card.ItemName").Text}`)
 check(el("Card.Missing").Text == "You need $7K more", `Missing : {el("Card.Missing").Text}`)
-check(el("Card.BuyButton.Price").Text == "69", `prix du pack Cash30 : {el("Card.BuyButton.Price").Text}`)
+check(el("Card.BuyButton.Price").Text == "Buy", `prix pas encore lu chez Roblox : « Buy », jamais les 69 de la Config ({el("Card.BuyButton.Price").Text})`)
+MARKET.info[3735788830] = { PriceInRobux = 1069 }
+advance(32) -- nouvel essai de lecture du prix (30 s), puis la carte le relit
+check(OFFER.Enabled == true and el("Card.BuyButton.Price").Text == "1069", `prix reçu de Roblox, carte encore ouverte : 1069 ({el("Card.BuyButton.Price").Text})`)
 check(why() == "Card/nil/Cash30" and Controller.GetState().Card == "Cash30", `plan : {why()}`)
 check(#MARKET.prompts == prompts, "aucune fenêtre d'achat sans clic")
 click(el("Card.CloseButton"))
@@ -164,7 +167,35 @@ check(OFFER.Enabled == false and V2.Enabled == false, "carte fermée, boutique f
 check(#NET_FIRES == fires, "rien n'est envoyé au serveur")
 prompts = #MARKET.prompts
 
-section("C4 cas sans carte")
+section("C4 carte ouverte, puis un refus qu'aucun pack ne couvre")
+short(7000, "Plunger")
+check(OFFER.Enabled == true and V2.Enabled == false, "carte ouverte")
+short(500000, "Reinforced Door")
+check(OFFER.Enabled == false and V2.Enabled == true and list.CanvasPosition.Y == 1500, `la carte se ferme, la boutique s'ouvre sur CashSection ({tostring(OFFER.Enabled)}, {tostring(V2.Enabled)}, Y = {list.CanvasPosition.Y})`)
+closeShop()
+
+section("C5 par-dessus une fenêtre ouverte (vrai masque PanelFocus)")
+if uiFolder:FindFirstChild("PanelFocus") == nil then
+	moduleScript(uiFolder, "PanelFocus", "client/Controllers/UI/PanelFocus.luau")
+end
+local PanelFocus = requireModule(uiFolder:FindFirstChild("PanelFocus"), "client")
+local weapon = make("ScreenGui", { Name = "UI_WeaponShop", Enabled = true, ResetOnSpawn = false }, PLAYER_GUI)
+HudMask.Push("WindowHud", PanelFocus.Spec({ weapon }, { "UI_RobuxShop_v2", "UI_WeaponShop" }))
+flush()
+advance(0.5)
+check(HUD.Enabled == false and weapon.Enabled == true, `UI_WeaponShop ouvert : le HUD est masqué, la fenêtre reste ({tostring(HUD.Enabled)}, {tostring(weapon.Enabled)})`)
+short(7000, "Plunger")
+advance(0.5)
+check(OFFER.Enabled == true and weapon.Enabled == true and V2.Enabled == false, `refus dans la boutique d'armes : carte visible par-dessus, la fenêtre reste derrière ({tostring(OFFER.Enabled)}, {tostring(weapon.Enabled)}, {tostring(V2.Enabled)})`)
+click(el("Card.CloseButton"))
+settle()
+check(OFFER.Enabled == false and weapon.Enabled == true, "CLOSE : la boutique d'armes est toujours là")
+HudMask.Pop("WindowHud")
+weapon:Destroy()
+flush()
+advance(0.5)
+
+section("C6 cas sans carte")
 short(500000, "Reinforced Door")
 check(OFFER.Enabled == false and V2.Enabled == true and list.CanvasPosition.Y == 1500, `aucun pack ne couvre : la boutique, sur CashSection ({tostring(OFFER.Enabled)}, Y = {list.CanvasPosition.Y})`)
 closeShop()
