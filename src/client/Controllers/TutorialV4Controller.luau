@@ -2113,6 +2113,10 @@ local V7S = {
 	BlockedAt = 0,
 	Blocked = false,
 	HeldHere = false,
+	-- L-1037 (V7S.WalkOff) : sur le tapis depuis quand ; arrêté de bouger depuis ; Shared/Net/Net, chargé au premier usage.
+	MatAt = nil :: number?,
+	MatStill = false,
+	Net = nil :: any,
 }
 
 -- L-905 correctif (4) : pendant le tuto, ADMIN et les colonnes du HUD masqués (Controllers/UI/HudMask, Tutorial.V5.Mask).
@@ -2584,6 +2588,40 @@ V7S.AfterHold = function(key: string, target: Vector3?)
 	end
 end
 
+-- L-1037 (Clément 24/12, Features.TutoNoJump) : sur le tapis, bouger ne fait rien et seul un saut en fait descendre (L-608). Plus
+-- aucune consigne ne le dit : dès que celle à l'écran envoie ailleurs (étape finie au serveur, retour sur le tapis plus tard dans
+-- le tuto, consigne d'après), avancer suffit, au clavier, au doigt ou à la manette. Même demande que le saut (TrainLeave) : le
+-- serveur finit la séance et rend vitesse et rotation sur place, rien ne déplace le joueur.
+V7S.WalkOff = function(clock: number)
+	if localPlayer:GetAttribute("TrainingMachine") ~= "Treadmill" then
+		V7S.MatAt, V7S.MatStill = nil, false
+		return
+	end
+	local since: number = V7S.MatAt or clock
+	V7S.MatAt = since
+	local character = localPlayer.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	if humanoid == nil then
+		return
+	end
+	if humanoid.MoveDirection.Magnitude <= 0.05 then
+		V7S.MatStill = true
+		return
+	end
+	local guide = lastGuide
+	if guide == nil or not TutorialV4.LeavesTreadmill(guide.Key) or not TutorialV4.On(Features, isDev, "TutoNoJump") then
+		return
+	end
+	if not V7S.MatStill and clock - since < Tutorial.WalkOff.HeldTime then
+		return -- monté en marchant : il a le temps de relâcher
+	end
+	V7S.MatAt, V7S.MatStill = clock, false -- pas de seconde demande avant HeldTime s
+	if V7S.Net == nil then
+		V7S.Net = (require :: any)((Shared:FindFirstChild("Net") :: any).Net)
+	end
+	V7S.Net.Client.TrainLeave:Fire()
+end
+
 local function refresh()
 	if not on() then
 		V7S.AfterState = nil
@@ -2683,8 +2721,8 @@ local function refresh()
 	local v7 = TutorialV4.On(Features, isDev, "TutorialV5") and TutorialV4.On(Features, isDev, "TutorialV7")
 	-- Cantin (18/12, Features.TutoHotbarOnSafe) : barre du bas dès l'arrivée en zone safe avec l'objet du premier braquage.
 	V7S.SafeBar = v7 and TutorialV4.On(Features, isDev, "TutoHotbarOnSafe")
-	-- Cantin (18/12, Features.TutoJumpHint) : sauter pour sortir du tapis.
-	local jumpHint = v7 and TutorialV4.On(Features, isDev, "TutoJumpHint")
+	-- Cantin (18/12, Features.TutoJumpHint) : sauter pour sortir du tapis. L-1037 (TutoNoJump) : plus jamais, V7S.WalkOff à la place.
+	local jumpHint = v7 and TutorialV4.On(Features, isDev, "TutoJumpHint") and not TutorialV4.On(Features, isDev, "TutoNoJump")
 	V7S.SafeBarSeen = V7S.SafeBar and TutorialV4.V7SafeBar(step, hint, carrying, V7S.SafeBarSeen)
 	ctx.tapItem = V7S.SafeBarSeen
 	ctx.jumpHint = jumpHint
@@ -3350,6 +3388,9 @@ function TutorialV4Controller.Start()
 		if elapsed >= REFRESH then
 			elapsed = 0
 			local ok, err = pcall(refresh :: any)
+			if ok then
+				ok, err = pcall(V7S.WalkOff :: any, os.clock())
+			end
 			if not ok then
 				warn(`[TutorialV4Controller] {err}`)
 			end

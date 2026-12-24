@@ -37,7 +37,7 @@ sources() { # <src> <fichiers…>
 regler() { # <fichier> <passe>
 	local i e=()
 	r() { e+=(-e "s/^\t$1 = [a-z]*,/\t$1 = $2,/" -e "s/^\t$1Dev = [a-z]*,/\t$1Dev = $2,/"); }
-	for i in TutorialSkipInStudio BotShop TutoRewardScreen; do r $i false; done
+	for i in TutorialSkipInStudio BotShop TutoRewardScreen TutoNoJump; do r $i false; done # TutoNoJump allumé (L-1037) : banc tutosaut
 	for i in TutorialV3 WeaponsV2 AurasRemoved TutorialV4 TutorialTrain5 TutorialBatLater TutorialSpawnSafe ItemsV3 TutorialSecondBoxLuck TutorialV5 TutorialV5Fix TutorialV7 TutorialGiftMessage TutorialGiftEarly TutoHotbarOnSafe TutoJumpHint; do r $i true; done
 	r TutorialShort "$([ "$COURT" = 1 ] && echo true || echo false)"
 	r TutoAfterGuide "$([ "$2" = on ] || [ "$2" = guide ] && echo true || echo false)"

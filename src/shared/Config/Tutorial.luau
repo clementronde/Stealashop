@@ -1008,7 +1008,7 @@ local Tutorial = {
 		TellAttribute = "TutoAfterTell",
 		Texts = {
 			TakeGift = "TAKE YOUR {name}!",
-			TakeGiftJump = "JUMP OFF, TAKE YOUR {name}!", -- sur le tapis : seul un saut en fait descendre
+			TakeGiftJump = "JUMP OFF, TAKE YOUR {name}!", -- sur le tapis, TutoNoJump coupé : seul un saut en fait descendre
 			PlaceGift = "PLACE YOUR {name} ON THE FLOOR", -- jamais posé, resté dans l'inventaire
 			DisplayGift = "DISPLAY YOUR {name}!",
 			Train = "RUN ON THE TREADMILL",
@@ -1023,6 +1023,11 @@ local Tutorial = {
 		HoldRange = 10, -- studs du présentoir : l'objet offert est mis en main, une fois par approche
 		GiveUp = 600, -- s de consigne en tout : il a choisi autre chose, plus rien
 	},
+
+	-- L-1037 (Clément 24/12 ; Features.TutoNoJump) : plus aucune consigne « JUMP » ; sur le tapis, dès que la consigne envoie
+	-- ailleurs, avancer suffit pour en descendre (TutorialV4Controller). Un déplacement tenu depuis la montée (il passait en
+	-- marchant) compte seulement après HeldTime s. V0.
+	WalkOff = { HeldTime = 1 },
 
 	-- Cantin (10/12 au soir : « refais le tuto comme s'il n'existait plus ») : Features.BotShop = false, plus de boutique du
 	-- bot. Les étapes du vol sur le bot (BotSteps : 11, 12, 13 et 14) ne se jouent jamais : le tuto finit au même moment
