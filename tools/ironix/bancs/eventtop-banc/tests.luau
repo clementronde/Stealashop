@@ -29,6 +29,25 @@ local function scenario(name, fn)
 	check(`{name} : jusqu'au bout`, ok, err)
 end
 
+---- 0. Cantin 24/12 : une icône géante au milieu de l'écran (la réserve Looks de Clément, visible et pleine taille)
+scenario("scénario 0", function()
+	local W = world(PC)
+	W.boost("Speed", 2, 300)
+	settle()
+	local shown, total = 0, 0
+	for _, look in W.top().Looks:GetChildren() do
+		for _, object in look:GetChildren() do
+			if object:IsA("GuiObject") then
+				total += 1
+				if object.Visible then shown += 1 end
+			end
+		end
+	end
+	check("réserve Looks : aucune icône à l'écran", W.top().Enabled and total >= 5 and shown == 0, `{shown} sur {total}`)
+	local card = W.top().Row:FindFirstChildOfClass("Frame")
+	check("la carte garde son icône", card ~= nil and #TWEENS > 0)
+end)
+
 ---- 1. Interrupteur coupé, écran absent, écran incomplet : les pastilles d'avant ; allumé : jamais les deux
 scenario("scénario 1", function()
 	local W = world(PC, { off = true })

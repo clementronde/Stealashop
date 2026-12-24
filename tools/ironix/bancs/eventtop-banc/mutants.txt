@@ -25,3 +25,4 @@ autrejoueur|client/Controllers/EventTopController.luau|s/ or opener ~= localPlay
 sousrangee|client/Controllers/EventTop/Under.luau|s/if shift > 0 then/if false then/
 unechose|client/Controllers/EventTop/Under.luau|s/heist and HudDevice\.Kind\(\) == "Phone"/false/
 coffre|server/Services/EventTopService.luau|s/model:GetAttribute\("OpenedAt"\) == nil/true/
+reserve|client/Controllers/EventTop/View.luau|s/^\t\t\tobject\.Visible = false$/\t\t\tlocal _ = object/m

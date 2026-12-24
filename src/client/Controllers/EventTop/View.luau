@@ -177,6 +177,13 @@ function View.new(gui: any, iconOf: (string) -> string?): any
 	end
 	gui.Row.Visible = false
 	gui.RowHit.Visible = false
+	-- Looks est une réserve, et un Folder ne cache pas ce qu'il contient : ses 14 icônes, pleine taille, couvraient tout l'écran dès
+	-- qu'il s'allumait (Cantin, 24/12). Le code n'y lit que l'image et les couleurs.
+	for _, object in gui.Looks:GetDescendants() do
+		if object:IsA("GuiObject") then
+			object.Visible = false
+		end
+	end
 	return self
 end
 
