@@ -1,14 +1,15 @@
 # ÉCRAN DE DUEL (verrou de boutique) : ce que le code doit fournir
-24/12, L-1036. Clément a choisi la direction 2, « les deux bandes » : « C'est énorme, on laisse comme ça. » Lu dans origin/main : Config/LockTrap, LockTrapService, LockTrapController, Contract/UI, Settings. Rien n'est codé.
+Pour Ironix, L-1036. Clément a choisi la direction 2 (les deux bandes) le 24/12 : fige/duel.png. Lu dans origin/main : Config/LockTrap, LockTrapService, LockTrapController, Contract/UI, Settings. Rien n'est codé.
 
 DEMANDE DE CLÉMENT
-Quand le propriétaire ferme sa boutique avec un voleur dedans, un écran de combat s'ouvre : propriétaire à gauche, voleur à droite, VS, puis on se bat. Tout en UI, rien dans le monde.
+Quand le propriétaire ferme sa boutique avec un ou plusieurs voleurs dedans, un écran de combat s'ouvre : propriétaire à gauche, tous les enfermés à droite, VS, puis on se bat. Tout en UI, rien dans le monde.
 
 1. QUI ET COMBIEN (manque aujourd'hui)
 Le serveur ne pose que LockTrapState et LockTrapEndsAt : aucun client ne sait qui est en face.
 Proposé : un remote serveur vers client LockDuel, envoyé une fois au propriétaire et à chaque enfermé :
   { DuelId, OwnerId, ThiefIds = { ... }, StartsAt, EndsAt }   (heures serveur)
-- ThiefIds : ceux enfermés par ce verrou, le plus proche du propriétaire en premier. L'écran en montre 3 au plus ; au-delà, « +N ».
+- Moment (Clément, 24/12, 15 h 55) : quand le propriétaire verrouille sa boutique, avec un ou plusieurs voleurs dedans. Une équipe contre l'autre.
+- ThiefIds : TOUS ceux enfermés à cet instant, le plus proche du propriétaire en premier (c'est le grand avatar). L'écran en montre cinq, le plus qu'un serveur de six joueurs permet : chacun a son avatar et son nom, il n'y a plus de « +N ». Dès deux, « THIEF » devient « THIEVES » (le module le fait).
 - Les noms se lisent chez le client (DisplayName).
 - Départ : dans LockTrapService.sync, après la boucle qui remplit records, en un seul envoi (pas un par voleur). Holds() appelle aussi sync : l'envoi suit la création des fiches, pas l'appelant.
 
@@ -25,29 +26,46 @@ Proposé : un remote serveur vers client LockDuel, envoyé une fois au propriét
 - Question pour Cantin : pendant ces 1,5 s, on ne voit pas la boutique. Proposition : aucun coup ne compte avant la fin de l'ouverture, sinon on est frappé sans voir. Décision de jeu, pas de visuel.
 
 4. PORTRAITS
-- Vrais avatars des joueurs, buste, arme en main : un ViewportFrame avec WorldModel par joueur, copie du personnage (Archivable le temps du Clone, scripts et sons retirés), pose fixe, arme tenue. L'arme du voleur est celle qu'il tient, sinon ses poings.
-- Repli si la copie n'est pas prête : rbxthumb AvatarBust du joueur.
-- À vérifier dans Roblox : le rendu des vêtements en couches dans un ViewportFrame, et le coût de 4 copies sur un petit téléphone.
-- À préparer quand le voleur entre dans la boutique, pas au moment du verrou, pour ne pas geler l'image.
+- Vrais avatars des joueurs, buste, arme en main : un ViewportFrame avec WorldModel par joueur, copie du personnage (Archivable le temps du Clone, scripts et sons retirés), pose fixe, arme tenue. Arme : celle qu'il tient, sinon la batte de base (dessin validé).
+- Repli si le personnage n'est pas prêt : le bonhomme en blocs du module, automatique.
+- À vérifier dans Roblox : le rendu des vêtements en couches dans un ViewportFrame, et le coût sur un petit téléphone.
+- La préparation s'étale sur plusieurs images (voir 6 bis).
 
 5. EFFETS COUPÉS
-- Settings.VfxReduced ou ReducedMotionEnabled : pas de volets, pas de glissement, pas de tremblement ; une image fixe 0,6 s, puis le compteur.
+- Settings.VfxReduced ou ReducedMotionEnabled : pas de glissement, pas de tremblement ; une image fixe 0,9 s, puis le compteur.
 - Réglage « Shake » coupé : tout sauf le tremblement.
 - Le tremblement déplace seulement l'UI de l'écran de duel, jamais la caméra.
 
-6. NOMS PROPOSÉS (à annoncer dans la liaison avant la pose)
-UI_LockDuel (nouveau, facultatif) : Owner, Thief_1, Thief_2, Thief_3, chacun avec Portrait (ViewportFrame), PortraitImage (repli) et PlayerName ; More (« +N ») ; Versus.
-UI_LockTrap (déjà au contrat) : Message, Timer. En plus, facultatifs : OwnerFace, ThiefFaces/Template, Bar/Fill (largeur = temps restant / 15).
-- Masqués pendant l'ouverture : l'alerte UI_TheftAlert et les pastilles UI_Intruders. Pendant le décompte, UI_LockTrap prend leur place en haut au centre ; elles ne doivent pas se superposer.
+6. NOMS DÉFINITIFS (direction 2, les deux bandes, choisie par Clément le 24/12)
+UI_LockDuel (ScreenGui, nouveau, facultatif, éteint au repos, DisplayOrder 90) :
+  Dim ; Stage (844 × 390) > Fit (UIScale)
+  Stage.Bands.OwnerBand > Owner (Portrait = ViewportFrame), Owner_Text (PlayerName, PlayerNameShadow, Role, RoleShadow), Speed
+  Stage.Bands.ThiefBand > Thief_1 à Thief_5 (Portrait), Thief_1_Text à Thief_5_Text (PlayerName, PlayerNameShadow ; Role et RoleShadow dans Thief_1_Text), Speed
+  Stage.Versus (ImageLabel), avec VersusText dessous si l'image manque
+UI_LockTrap (déjà au contrat) : Plate.Message, Plate.Timer, et en plus Plate.OwnerFace.Rim.Face et Plate.ThiefFace.Rim.Face (ImageLabel, facultatifs, rbxthumb AvatarHeadShot).
+  Ton contrôleur les trouve déjà (recherche récursive), mais Contract/UI.luau doit dire « Plate.Message » et « Plate.Timer », sinon ligne rouge. Nous ne posons ce compteur qu'après.
+Tout écrit deux fois : un nom va dans PlayerName ET PlayerNameShadow.
+- Masqués pendant l'ouverture : l'alerte UI_TheftAlert et les pastilles UI_Intruders. Pendant le décompte, UI_LockTrap prend leur place en haut au centre.
 - Le masque du HUD de LockChase (HideScreens, HideHud) convient tel quel.
 
+6 bis. LE CODE D'ANIMATION EST ÉCRIT : tools/clement/duel-v1/DuelBandes.luau (sans dépendance)
+  local d = DuelBandes.preparer(ecran, { proprio = J, voleurs = { J, ... }, reduit = bool, secousse = bool, taille = Vector2 })
+  J = { nom = DisplayName, modele = personnage ou nil, arme = Tool tenu, sinon Assets.Tools.TOOL_Batte }
+  Puis d.poser(t) à chaque image (t = temps serveur - StartsAt) ; rend false à la fin. d.ajuster(taille) si l'écran change, d.fermer() pour enlever les avatars.
+- preparer s'étale sur plusieurs images (3 ms de travail à la fois). L'appeler dans un task.spawn dès la réception de LockDuel, avec la liste des enfermés, écran éteint ; mettre StartsAt un peu après l'envoi (proposition : 0,3 s), puis poser(t). Au départ, plus rien n'est créé. d.mesure donne le coût, d.fermer() enlève les avatars.
+- Temps : bande bleue 0 à 0,12 s depuis la gauche ; rouge 0,06 à 0,18 s depuis la droite ; VS à 0,20 s, depuis son centre, posé à 0,36 s ; arrêt jusqu'à 1,17 s ; sortie de chaque bande par son bord ; fini à 1,30 s. Effets coupés : image fixe 0,9 s.
+- Secousse : l'écran de duel seulement, 7 px au plus, jamais la caméra. secousse = false si « Shake » est coupé.
+- Personnage incomplet ou pas arrivé : un bonhomme en blocs prend sa place, même pose, même contour, même arme.
+- Nom trop long : le texte rétrécit, puis « … » sous 14 px (à 844 × 390).
+
 7. TEXTES (anglais, courts)
-- Ouverture : les noms, OWNER, THIEF, VS. Rien d'autre.
+- Ouverture : les noms, OWNER, THIEF (THIEVES dès deux), VS. Rien d'autre.
 - Compteur : Timer « 12 » (Config écrit « 12s »). Propriétaire « STOP THE THIEF! » (à plusieurs « STOP THE THIEVES! »). Voleur « HOLD ON! ». À la fin, voleur « SMASH A WINDOW! », propriétaire « THEY'RE ESCAPING! ». Les phrases actuelles avec les secondes sont trop longues pour le téléphone.
 
 8. INTERRUPTEUR
 Un LockDuelIntro / LockDuelIntroDev, éteint en PROD tant que Clément et deux vrais joueurs ne l'ont pas testé.
 
 9. À SAVOIR
-- Les visages fâchés des dessins ne seront pas dans le jeu : chaque avatar garde son propre visage. C'est la pose qui donne l'attitude.
-- Style partagé avec les bandes de l'ouverture : tools/clement/ouverture-v51/Challenger.luau (angle -8°, bord 140617, filet blanc, Montserrat Heavy Italic). Son mode à deux noms n'a pas été essayé.
+- Chaque avatar garde son propre visage : c'est la pose qui donne l'attitude.
+- La pose, le contour noir et le filet blanc sont faits par le module, dans un ViewportFrame placé dans le ScreenGui (un ViewportFrame ne se dessine pas dans un SurfaceGui de Workspace).
+- Les deux images sont publiées et approuvées (24/12) ; l'écran se pose éteint dans le DEV.
