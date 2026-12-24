@@ -55,6 +55,7 @@
 --   Quit.StepChanged(player, step, outcome)  remplaçant de TutorialService.OnStepChanged (outcome : Start, Forward, Back,
 --                                     Skip, End ; step 0 = plus de tuto).
 --   Quit.Tick()                       relevé et battement (appelé toutes les PollInterval s par la boucle de Start).
+--   Quit.Peek(player) -> table?       L-1048 (Telemetry/Friction) : l'état du joueur, en lecture seule ; nil s'il n'est pas suivi.
 
 type Deps = {
 	LogEvent: (player: Player, key: string, a: string?, b: string?, c: string?, value: number?) -> boolean,
@@ -460,6 +461,24 @@ end
 
 function Quit.Action(player: Player, action: string)
 	note(player, action)
+end
+
+function Quit.Peek(player: Player): any
+	local st = states[player]
+	if st == nil then
+		return nil
+	end
+	return {
+		Loaded = st.loaded,
+		New = st.cohort == "New",
+		Started = st.started,
+		Zone = st.zone,
+		Phase = phaseOf(st),
+		Tuto = st.tutoStep > 0,
+		Carrying = st.carrying,
+		LastAction = lastAction(st, clock()),
+		ActionAt = st.actionAt,
+	}
 end
 
 function Quit.Zone(player: Player, zone: number)
