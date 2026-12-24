@@ -2,7 +2,8 @@
 # Banc petitsmonde (Cantin 22/12, lot petits-monde) : vrais modules sur un faux Roblox (fake.luau, ext.luau).
 #   pluie     L-186 ItemRainGround : la pluie d'objets tombe au sol des 6 zones, ou se refuse avec sa raison
 #   contours  L-443 OutlineOwnShopOff : dans sa boutique, plus de contour sur les portes ni sur le hub
-#   contrat   L-785, L-483, L-519, L-796 : zones préparées comptées à part, Template imbriqué, coffre qui casse
+#   contrat   L-785, L-483, L-519, L-796, L-1017 : zones préparées comptées à part, Template imbriqué, nom répété sous
+#             un enfant direct (UI_EventTop), animation Alert des vigiles, coffre qui casse
 #   vent      L-322 WindSway : déco du hub, nombre de pièces relevé dans la place, plafonds, coupures, coût
 # Passes : on ; off (interrupteurs à false dans une copie : comme avant) ; vent en « prod » (coupé) ; un mutant par
 # correctif (sur une copie), qui doit rougir.
@@ -68,6 +69,15 @@ for P in ${PASSES:-on off prod mutants}; do
 			mutant jumeaux contrat $CC 'if parent == nil or parent == root then
 			table.insert(kept, match)' 'if #kept == 0 then
 			table.insert(kept, match)'
+			mutant enfantdirect contrat $CC 'if #matches > 1 and direct == nil and' 'if #matches > 1 and'
+			mutant suitdirect contrat $CC 'current = direct or matches[1]' 'current = matches[1]'
+			mutant deuxdirects contrat $CC 'if direct ~= nil then
+				return nil
+			end' ''
+			mutant profond contrat $CC 'if match.Parent == root then
+			if direct' 'if true then
+			if direct'
+			mutant alert contrat shared/Contract/Animations.luau 'table.insert(Animations.Guard, { Name = "Alert"' 'table.insert({} :: { Anim }, { Name = "Alert"'
 			mutant coffre contrat shared/Contract/Models.luau 'Name = "BreaksAway",' 'Name = "BreaksAwayX",'
 			mutant plafond vent $WIND 'if total + record.PartCount > MAX_PARTS then' 'if false then'
 			mutant repos vent $WIND 'if #leaving > 0 then' 'if false then'

@@ -1457,6 +1457,22 @@ local function withoutNestedTemplates(root: Instance, segment: string, matches: 
 	return kept
 end
 
+-- L-1017 (Clément, 24/12) : quand un seul enfant direct de `root` porte le nom, le code prend toujours celui-là (Find.path :
+-- FindFirstChild récursif regarde les enfants directs avant de descendre, mesuré dans Studio). Le même nom répété plus bas
+-- (« Pop » d'une carte et « Pop » de sa ligne) n'est donc pas un doublon. nil : aucun enfant direct, ou plusieurs.
+local function onlyDirectChild(root: Instance, matches: { Instance }): Instance?
+	local direct: Instance? = nil
+	for _, match in matches do
+		if match.Parent == root then
+			if direct ~= nil then
+				return nil
+			end
+			direct = match
+		end
+	end
+	return direct
+end
+
 local function checkScreen(category: string, gui: Instance, screen: Screen)
 	local reported: { [string]: boolean } = {}
 	local missing: { Missing } = {}
@@ -1481,11 +1497,12 @@ local function checkScreen(category: string, gui: Instance, screen: Screen)
 				found = false
 				break
 			end
-			if #matches > 1 and not reported[walked .. "*"] and not wantedTwins(screen.Name, segment, matches) then
+			local direct = onlyDirectChild(current, matches)
+			if #matches > 1 and direct == nil and not reported[walked .. "*"] and not wantedTwins(screen.Name, segment, matches) then
 				reported[walked .. "*"] = true
 				problem(category, `{screen.Name}.{walked} : {#matches} éléments portent ce nom, le code n'en prendra qu'un`)
 			end
-			current = matches[1]
+			current = direct or matches[1]
 		end
 		if found then
 			local shown = `{screen.Name}.{element.Path}`

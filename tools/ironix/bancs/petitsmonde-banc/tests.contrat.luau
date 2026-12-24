@@ -32,6 +32,39 @@ for i = 1, 40 do
 	box(string.format("Shard_%02d", i), fractured, 0, 0, 0, 1, 1, 1)
 end
 local breaks = newInstance("Folder", { Name = "BreaksAway", Parent = vault })
+-- L-1017 (Clément, 24/12) : UI_EventTop répète Pop, PopScale et EventTimer dans ses lignes, rangées ici AVANT l'enfant direct.
+local top = gui("ScreenGui", "UI_EventTop", StarterGui)
+local function rowBefore(card) -- la ligne clonée d'une carte, avec ses propres Pop et PopScale
+	local pop = gui("Frame", "Pop", gui("Frame", "Template", gui("Frame", "BoostList", card)))
+	newInstance("UIScale", { Name = "PopScale", Parent = pop })
+	return pop
+end
+local cardFull = gui("Frame", "CardFull", top)
+rowBefore(cardFull)
+newInstance("UIScale", { Name = "PopScale", Parent = gui("Frame", "Pop", cardFull) })
+local startEvent = gui("Frame", "StartEvent", top)
+local startPop = gui("Frame", "Pop", startEvent)
+gui("Frame", "EventTimer", rowBefore(startPop)) -- pas la bonne classe, mais ce n'est pas lui que le code prend
+gui("TextLabel", "EventTimer", startPop)
+local recap = gui("Frame", "Recap", top) -- l'inverse : le bon plus bas, le mauvais en enfant direct
+local recapPop = gui("Frame", "Pop", recap)
+rowBefore(recapPop)
+gui("Frame", "PopScale", recapPop)
+local cardTarget = gui("Frame", "CardTarget", top) -- deux enfants directs du même nom
+gui("Frame", "Pop", cardTarget)
+gui("Frame", "Pop", cardTarget)
+local tile = gui("Frame", "Tile", top) -- aucun enfant direct : deux plus bas
+gui("Frame", "Pop", gui("Frame", "Left", tile))
+gui("Frame", "Pop", gui("Frame", "Right", tile))
+local Guards = newInstance("Folder", { Name = "Guards", Parent = Assets })
+for _, name in { "Guard_Z1", "NightGuard" } do
+	local m = newInstance("Model", { Name = name, Parent = Guards })
+	newInstance("Humanoid", { Name = "Humanoid", RigType = Enum.HumanoidRigType.R15, Parent = m })
+	local animations = newInstance("Folder", { Name = "Animations", Parent = m })
+	for _, anim in { "Alert", "Pirouette" } do
+		newInstance("Animation", { Name = anim, AnimationId = "", Parent = animations })
+	end
+end
 local Checker = get("server/Services/ContractChecker")
 local function run()
 	table.clear(LOG)
@@ -51,6 +84,15 @@ end
 check(logs("Template : 2 éléments portent ce nom") == 0, "Template dans un Template : pas un doublon")
 check(logs("ENV_Event_FortuneVault.WindowFractured") == 0 and logs("ENV_Event_FortuneVault.BreaksAway") == 0, "coffre découpé de Clément : rien à dire")
 check(logs("ENV_Event_FortuneVault : Shard_") == 0, "ses 40 éclats : rien à dire")
+check(logs("UI_EventTop.CardFull.Pop : ") == 0 and logs("UI_EventTop.CardFull.Pop.PopScale : ") == 0, "Pop de la carte et Pop de sa ligne : pas un doublon")
+check(logs("UI_EventTop.StartEvent.Pop.EventTimer") == 0, "EventTimer : l'enfant direct est contrôlé, pas celui de la ligne")
+check(logs("UI_EventTop.Recap.Pop.PopScale doit être un UIScale", "WARN") == 1, "enfant direct de la mauvaise classe : signalé, même si la ligne en a un bon")
+check(logs("UI_EventTop.CardTarget.Pop : 2 éléments portent ce nom", "WARN") == 1, "deux enfants directs : toujours un doublon")
+check(logs("UI_EventTop.Tile.Pop : 2 éléments portent ce nom", "WARN") == 1, "aucun enfant direct, deux plus bas : toujours un doublon")
+check(logs("Guard_Z1.Animations.Alert : animation hors contrat") == 0, "Alert d'un vigile de magasin : au contrat")
+check(logs("Guard_Z1.Animations.Alert : AnimationId vide", "WARN") == 1, "Alert d'un vigile de magasin : contrôlée comme les autres")
+check(logs("Guard_Z1.Animations.Pirouette : animation hors contrat", "WARN") == 1, "animation inconnue : toujours signalée")
+check(logs("NightGuard.Animations.Alert : animation hors contrat", "WARN") == 1, "vigile de nuit : Alert reste hors contrat")
 -- Vrai doublon : deux Template côte à côte.
 gui("TextButton", "Template", list)
 breaks.Parent = nil

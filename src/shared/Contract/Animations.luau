@@ -104,7 +104,7 @@ Animations.Player = {
 	-- liaison, section 2) : Sleep, joueur AFK depuis 2 min hors tapis (AfkController, Features.PlayerAnimsL526), boucle 4 s, Idle,
 	-- marqueur Snore à 0,133 s et 2,467 s (pour les ZZZ de FX_AfkZzz, en attente de Clément) ; Collect, encaissement sur la plaque
 	-- CollectPad (DisplayController), 0,6 s, Action, haut du corps, marqueur Collect à 0,333 s. Facultatives : absentes, orange
-	-- au ContractChecker et rien ne se joue. Alert (vigile) : pas encore au contrat, en attente de la réponse de Clément (L-931).
+	-- au ContractChecker et rien ne se joue.
 	{ Name = "Sleep", Loop = true, Priority = "Idle", Marker = "Snore" },
 	{ Name = "Collect", Loop = false, Priority = "Action", Marker = "Collect", UpperBodyOnly = true },
 	-- L-237 (Clément, livrées pour la nouvelle ouverture du colis, L-236) : corps entier, sans boucle, marqueur Impact à
@@ -352,6 +352,11 @@ table.insert(Animations.Guard, { Name = "PickUp", Loop = false, Priority = "Acti
 -- de Run au-dessus de Chase.Sprint.FromFactor × sa course normale (Guard/Gait). Pas encore livrée : orange au
 -- ContractChecker, Run se joue à sa place. Boucle et priorité comme Run.
 table.insert(Animations.Guard, { Name = "Sprint", Loop = true, Priority = "Movement" })
+
+-- L-1017 (Clément, 24/12 ; livrée par L-526) : sursaut du vigile de magasin (pas les vigiles de nuit), 0,5 s, marqueur Alert à
+-- 0,167 s. Au contrat pour que le ContractChecker la vérifie ; aucun code ne la joue depuis L-931 (le vigile ne réagit plus à
+-- la casse).
+table.insert(Animations.Guard, { Name = "Alert", Loop = false, Priority = "Action", Marker = "Alert" })
 
 -- L-987 (Clément, validées et publiées le 22/12 ; Features.GuardLife) : vie du vigile de magasin (pas les vigiles de nuit) :
 -- il sifflote, sursaute, siffle au départ de la poursuite et dort sur une chaise. Jouées par GuardLifeController (client).
