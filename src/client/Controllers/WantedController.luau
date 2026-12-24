@@ -16,6 +16,12 @@
 --   - Sans l'écran : rien, aucun repli. Écran arrivé plus tard ou recopié (ResetOnSpawn) : rempli aussitôt.
 --   - Pendant l'alerte de vol (UI_TheftAlert, 23/12), List descend sous son bandeau, qui restait en partie caché ; si elle devait
 --     passer le milieu de l'écran, elle attend la fin de l'alerte. Revu toutes les PLACE_TICK s, seulement avec un intrus.
+--   - L-1045 (Clément 24/12, Features.WantedFade, lu quand l'écran arrive) : la croix posée, l'affiche reste FADE_CROSS_TIME s, puis
+--     descend d'un quart de sa hauteur en devenant transparente (LEAVE_TIME s) ; sa place reste prise jusque-là, puis les autres
+--     glissent et celles du « +N » grossissent depuis leur milieu (GLIDE_TIME s). Pour glisser, les affiches sont placées ici, au
+--     même endroit que le UIListLayout de Clément, retiré de la copie du joueur. Revenu pendant la sortie : une affiche normale.
+--   - L-1045 (Features.TopBannerOrder, UI/TopSpace) : les affiches attendent la fin de l'entrée de zone, à la même place, et se
+--     tiennent sous la rangée des événements (sur PC, elle descend plus bas que la place de Clément).
 -- Le code n'écrit que Enabled, la hauteur de List, les copies, leur LayoutOrder et ces éléments. UI_TheftAlert n'est pas touché
 -- (TheftAlertController). Interrupteur coupé : rien n'est branché.
 --
@@ -24,6 +30,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
@@ -38,6 +45,13 @@ local SCREEN_NAME = "UI_Wanted"
 local CROSS_TIME = 2.5 -- s, V0 : croix rouge visible avant que la ligne parte
 local STAMP_FROM = 1.8 -- V0 : la croix arrive 1,8 fois trop grande et se pose, comme un tampon
 local STAMP_INFO = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In) -- V0
+-- L-1045 (WantedFade) : durées proposées par Clément, à régler en jeu ; courbes V0.
+local FADE_CROSS_TIME = 1.2
+local LEAVE_TIME = 0.35
+local LEAVE_DROP = 0.25 -- part de la hauteur de l'affiche
+local LEAVE_INFO = TweenInfo.new(LEAVE_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+local GLIDE_TIME = 0.25
+local GLIDE_INFO = TweenInfo.new(GLIDE_TIME, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 
 local ALERT_SCREEN = "UI_TheftAlert"
 local ALERT_BANNER = "Banner"
@@ -52,7 +66,8 @@ type Entry = {
 	Crossed: boolean,
 	Order: number,
 	Visit: number, -- change à chaque retour : une sortie annulée ne retire pas la ligne
-	Row: GuiObject?,
+	Row: GuiObject?, -- son affiche ; pendant sa sortie (WantedFade), le cadre qui garde sa place
+	Leaving: boolean?,
 }
 
 local WantedController = {}
@@ -65,6 +80,10 @@ local avatars: { [number]: string } = {} -- vignettes déjà reçues
 local homes: { [GuiObject]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any -- place de List posée par Clément
 local waiting = false -- pas de place sous l'alerte de vol : les affiches attendent
 local placing = false
+local fading = false -- WantedFade, pour l'écran branché
+local spacing = 0 -- px entre deux affiches (UIListLayout de Clément)
+local goals: { [GuiObject]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any -- WantedFade : place de chaque affiche montrée
+local glides: { [GuiObject]: Tween? } = setmetatable({}, { __mode = "k" }) :: any
 
 local function setVisible(row: Instance, name: string, on: boolean): GuiObject?
 	local object = Find.path(row, name)
@@ -135,8 +154,62 @@ local function paintHolding(row: GuiObject, entry: Entry)
 	end
 end
 
+-- WantedFade : `object` à sa place, `x` px à droite du milieu de List. glide : déjà là, il y glisse ; sinon il grossit sur place.
+local function put(object: GuiObject, x: number, glide: boolean)
+	local goal, before = UDim2.new(0.5, x, 0.5, 0), goals[object]
+	if before == goal then
+		return -- déjà là, ou en train d'y glisser
+	end
+	goals[object] = goal
+	local running = glides[object]
+	glides[object] = nil
+	if running then
+		running:Cancel()
+	end
+	if glide and before and not Motion.IsReduced() then
+		local tween = TweenService:Create(object, GLIDE_INFO, { Position = goal })
+		glides[object] = tween
+		tween:Play()
+		return
+	end
+	object.Position = goal
+	if glide and before == nil then
+		Motion.Pop(object, 0, GLIDE_INFO)
+	end
+end
+
+-- WantedFade : les affiches montrées côte à côte au milieu de List, puis « +N ».
+local function arrange(rows: { Entry }, more: Instance?, widthOf: (GuiObject) -> number, glide: boolean)
+	local list: { GuiObject } = {}
+	table.sort(rows, function(a: Entry, b: Entry): boolean
+		return a.Order < b.Order
+	end)
+	for _, entry in rows do
+		table.insert(list, entry.Row :: GuiObject)
+	end
+	if more and more:IsA("GuiObject") then
+		more.AnchorPoint = Vector2.new(0.5, 0.5)
+		table.insert(list, more)
+	end
+	local total = 0
+	for _, object in list do
+		total += if object.Visible then widthOf(object) else 0
+	end
+	local x = -(total - spacing) / 2
+	for _, object in list do
+		if object.Visible then
+			local width = widthOf(object)
+			put(object, x + (width - spacing) / 2, glide)
+			x += width
+		else
+			goals[object] = nil
+		end
+	end
+end
+
 -- Affiches qui tiennent dans List, « +N » pour les autres (List.More). Leur largeur est en part de la hauteur de List.
-local function fit()
+-- glide (WantedFade) : une place vient de se libérer.
+local function fit(glide: boolean?)
 	local gui = screen
 	local list = if gui then Find.path(gui, "List") else nil
 	if list == nil or not list:IsA("GuiObject") then
@@ -156,7 +229,7 @@ local function fit()
 	end)
 	local more = Find.path(list, "More")
 	local layout = list:FindFirstChildOfClass("UIListLayout")
-	local gap = if layout then layout.Padding.Offset else 0
+	local gap = if layout then layout.Padding.Offset else spacing
 	local room, height = list.AbsoluteSize.X, list.AbsoluteSize.Y
 	local function widthOf(object: GuiObject): number
 		return object.Size.X.Scale * height + gap
@@ -184,6 +257,9 @@ local function fit()
 			label.Text = `+{hidden}`
 		end
 	end
+	if fading then
+		arrange(rows, more, widthOf, glide == true)
+	end
 end
 
 -- Met la ligne de `entry` à jour, créée au besoin dans l'écran branché.
@@ -203,6 +279,9 @@ local function paint(entry: Entry)
 			label.Text = entry.Name
 		end
 		setAvatar(copy, entry.UserId)
+		if fading then
+			copy.AnchorPoint = Vector2.new(0.5, 0.5)
+		end
 		copy.Visible = true
 		copy.Parent = template.Parent
 		entry.Row = copy
@@ -225,6 +304,16 @@ local function alertBottom(): number?
 	return if factor < 0.5 then -1 else banner.AbsolutePosition.Y + banner.AbsoluteSize.Y / factor
 end
 
+-- L-1045 (UI/TopSpace ; coupé ou absent d'un banc : faux, nil) : l'entrée de zone est à l'écran, à la même place ; px de l'écran
+-- entier sous la rangée des événements (attribut posé par EventTop/Under), plus haute que la place de Clément sur PC.
+local function above(): (boolean, number?)
+	local ok, zone, row = pcall(function(): (boolean, any)
+		local space = require((script.Parent :: any).UI:FindFirstChild("TopSpace")) :: any
+		return space.Banner() == "Zone", if space.OrderOn() then localPlayer:GetAttribute("EventTopBottom") else nil
+	end)
+	return ok and zone, if ok and type(row) == "number" then row else nil
+end
+
 -- Place de List : celle de Clément, ou sous l'alerte de vol ; met `waiting` si elle passerait le milieu de l'écran.
 local function place()
 	local gui = screen
@@ -236,8 +325,10 @@ local function place()
 	homes[list] = home
 	local bottom = alertBottom()
 	if bottom == nil then
-		waiting = false
-		list.Position = home
+		local zone, row = above()
+		waiting = zone
+		local lower = row and gui.IgnoreGuiInset and row > home.Y.Scale * gui.AbsoluteSize.Y + home.Y.Offset
+		list.Position = if lower then UDim2.new(home.X.Scale, home.X.Offset, 0, row) else home
 	elseif bottom >= 0 then
 		local height = gui.AbsoluteSize.Y
 		local y = math.max(home.Y.Scale * height + home.Y.Offset, bottom - gui.AbsolutePosition.Y + ALERT_GAP)
@@ -254,12 +345,12 @@ local function placeAndShow()
 	end
 end
 
-local function refreshScreen()
+local function refreshScreen(glide: boolean?)
 	if screen == nil then
 		return
 	end
 	placeAndShow()
-	fit()
+	fit(glide)
 	if next(entries) ~= nil and not placing then
 		placing = true
 		task.spawn(function()
@@ -279,14 +370,22 @@ local function bind(gui: Instance)
 	end
 	screen = gui
 	setVisible(gui, "List.Template", false)
+	local list = Find.path(gui, "List")
+	fading = LiveFeatures.On("WantedFade")
+	local layout = if fading and list then list:FindFirstChildOfClass("UIListLayout") else nil
+	if layout then
+		spacing = layout.Padding.Offset
+		layout:Destroy()
+	end
 	for _, entry in entries do
 		entry.Row = nil
 		paint(entry)
 	end
 	refreshScreen()
-	local list = Find.path(gui, "List")
 	if list and list:IsA("GuiObject") then
-		list:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit) -- écran allumé et mesuré, ou tourné
+		list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+			fit() -- écran allumé et mesuré, ou tourné
+		end)
 	end
 end
 
@@ -296,7 +395,46 @@ local function remove(entry: Entry)
 	if row then
 		row:Destroy()
 	end
-	refreshScreen()
+	refreshScreen(true)
+end
+
+-- WantedFade : l'affiche barrée descend en devenant transparente, dans un CanvasGroup plus grand qu'elle (il coupe ce qui dépasse) ;
+-- un cadre vide de sa taille garde sa place jusqu'à remove. Comptée dans « +N » : rien à montrer.
+local function fadeAway(entry: Entry)
+	local row = entry.Row
+	entry.Leaving = true
+	if row == nil or not row.Visible or row.Size.X.Scale <= 0 then
+		return
+	end
+	local holder = Instance.new("Frame")
+	holder.Name, holder.LayoutOrder, holder.ZIndex = row.Name, row.LayoutOrder, row.ZIndex
+	holder.BackgroundTransparency = 1
+	holder.AnchorPoint, holder.Position = row.AnchorPoint, row.Position
+	holder.Size, holder.SizeConstraint = row.Size, row.SizeConstraint
+	local wide = row.Size.X.Scale -- en part de la hauteur de List, comme `fit`
+	local group = Instance.new("CanvasGroup")
+	group.BackgroundTransparency = 1
+	group.AnchorPoint, group.Position = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5)
+	group.Size = UDim2.fromScale((wide + 1) / wide, 2) -- une demi-hauteur de chaque côté
+	group.Parent = holder
+	holder.Parent = row.Parent
+	local goal, running = goals[row], glides[row]
+	if running then
+		running:Cancel()
+	end
+	goals[row], glides[row] = nil, nil
+	row.SizeConstraint = Enum.SizeConstraint.RelativeXY
+	row.Position, row.Size = UDim2.fromScale(0.5, 0.5), UDim2.fromScale(wide / (wide + 1), 0.5)
+	row.Parent = group
+	entry.Row = holder
+	goals[holder] = goal
+	if running and goal then -- elle glissait encore : la place finit son chemin
+		local tween = TweenService:Create(holder, GLIDE_INFO, { Position = goal })
+		glides[holder] = tween
+		tween:Play()
+	end
+	TweenService:Create(group, LEAVE_INFO, { GroupTransparency = 1 }):Play()
+	TweenService:Create(row, LEAVE_INFO, { Position = UDim2.fromScale(0.5, 0.5 + LEAVE_DROP / 2) }):Play()
 end
 
 local function onWanted(userId: number, name: string, inside: boolean, holding: boolean, itemId: string?)
@@ -313,6 +451,13 @@ local function onWanted(userId: number, name: string, inside: boolean, holding: 
 		if current.Crossed then
 			current.Crossed = false
 			current.Visit += 1
+			if current.Leaving then -- revenu pendant la sortie : une affiche neuve, à la même place
+				current.Leaving = false
+				if current.Row then
+					current.Row:Destroy()
+					current.Row = nil
+				end
+			end
 		end
 		current.Holding = holding
 		current.ItemId = itemId
@@ -336,8 +481,24 @@ local function onWanted(userId: number, name: string, inside: boolean, holding: 
 		Motion.Pop(cross, STAMP_FROM, STAMP_INFO)
 	end
 	local visit = entry.Visit
+	local function still(): boolean
+		return entries[userId] == entry and entry.Crossed and entry.Visit == visit
+	end
+	if fading and not Motion.IsReduced() then
+		task.delay(FADE_CROSS_TIME, function()
+			if still() then
+				fadeAway(entry)
+			end
+		end)
+		task.delay(FADE_CROSS_TIME + LEAVE_TIME, function()
+			if still() then
+				remove(entry)
+			end
+		end)
+		return
+	end
 	task.delay(CROSS_TIME, function()
-		if entries[userId] == entry and entry.Crossed and entry.Visit == visit then
+		if still() then
 			remove(entry)
 		end
 	end)

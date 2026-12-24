@@ -15,7 +15,7 @@ if [ ! -f "$ROOT/src/client/Controllers/EventTopController.luau" ]; then
 	echo "$LABEL : SAUTÉ, pas d'EventTopController : 0 vérification(s), 0 échec(s)"; exit 0
 fi
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
-FILES="shared client/Controllers/UI/HudMask.luau client/Controllers/UI/TopSlot.luau client/Controllers/UI/HudDevice.luau client/Controllers/EventTop client/Controllers/EventTopController.luau client/Controllers/EventPillsController.luau client/Controllers/HudMenuController.luau server/Services/EventTopService.luau"
+FILES="shared client/Controllers/UI/HudMask.luau client/Controllers/UI/TopSlot.luau client/Controllers/UI/TopSpace.luau client/Controllers/UI/HudDevice.luau client/Controllers/EventTop client/Controllers/EventTopController.luau client/Controllers/EventPillsController.luau client/Controllers/HudMenuController.luau server/Services/EventTopService.luau"
 programme() { # <src>
 	echo "VERBOSE = $([ "${VERBOSE:-}" = 1 ] && echo true || echo false)"; echo "SOURCES = {}"
 	(cd "$1" && find $FILES -name '*.luau' | sort) | awk -v root="$1" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'

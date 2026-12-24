@@ -11,12 +11,15 @@
 --   EventTopTheftY   TheftAlertController : hauteur du bandeau dans son écran ; hors de l'écran si HeistTimer est là (téléphone)
 --   EventTopHudY     TreadmillGoalController : hauteur la plus petite de la barre de zone dans UI_HUD
 --   EventTopBottom   UnlockBannerController : bas de la rangée, en px de l'écran entier
+-- L-1045 (Features.TopBannerOrder, UI/TopSpace) : l'entrée de zone du 24/12 (Banner a Icon_Zone<n>) reste tout en haut, à la place de
+-- Clément ; la rangée se cache.
 
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Settings = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("EventTop")) :: any
+local LiveFeatures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiveFeatures")) :: any
 local HudDevice = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("HudDevice")) :: any
 local Motion = require(script.Parent.Parent:WaitForChild("UI"):WaitForChild("Motion")) :: any
 
@@ -56,10 +59,11 @@ function Under.Set(bottom: number?)
 	if playerGui == nil then
 		return
 	end
+	local zoneOnTop = LiveFeatures.On("TopBannerOrder")
 	for _, path in PLACED do
 		local screen = playerGui:FindFirstChild(path[1])
 		local object = if screen then screen:FindFirstChild(path[2]) else nil
-		if object and object:IsA("GuiObject") then
+		if object and object:IsA("GuiObject") and not (zoneOnTop and object:GetAttribute("Icon_Zone1") ~= nil) then
 			place(object, bottom)
 		end
 	end

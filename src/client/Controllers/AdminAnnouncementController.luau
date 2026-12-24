@@ -28,6 +28,8 @@
 -- L-895 (Features.AdminAnnounceBig / …Dev, lu à chaque annonce) : Root.FitScale.Scale écrit selon le ViewportSize
 -- (FitScaleFor, bornes Config/AdminAnnounce.FitMin à FitMax ; rien sans FitScale), ChatMaxLinesBig lignes au plus, et le
 -- voile Band s'efface avec sa ligne même sans AdminL880. Coupé : comme avant.
+-- L-1045 et L-1042 point 8 (Clément 24/12, Features.TopBannerOrder) : l'annonce attend la fin de RUN! (UI/TopSlot) ; une seule ligne
+-- à la fois, l'auteur suivi de deux-points (« Alex: »). Coupé : comme avant.
 --
 -- Cantin 17/12 tard (Features.AdminAnnounceClear / …Dev, lu à chaque annonce et à chaque retrait) : remote
 -- AdminAnnouncementClear(by) d'AdminAnnounceService → Clear(by) : les lignes de chat de l'admin `by` s'effacent (ChatFade), son
@@ -104,6 +106,14 @@ local function turnOff(screen: ScreenGui)
 	else
 		screen.Enabled = false
 	end
+end
+
+-- L-1045 : Features.TopBannerOrder ; UI/TopSpace absent (bancs) : coupé.
+local function topOrder(): boolean
+	local ok, on = pcall(function(): any
+		return (require :: any)(script.Parent:FindFirstChild("UI"):FindFirstChild("TopSpace")).OrderOn()
+	end)
+	return ok and on == true
 end
 
 -- DisplayOrder à prendre : AdminAnnounce.DisplayOrder, ou un de plus que le plus haut autre ScreenGui de `playerGui`.
@@ -567,7 +577,8 @@ local function showChat(text: string, by: number?, byName: string?): boolean
 	local line = view.line:Clone()
 	line.Name = `Line_{chatOrder}`
 	line.LayoutOrder = chatOrder
-	setText(line, "AuthorLabel", if byName ~= nil and byName ~= "" then byName else "Admin")
+	local ordered = topOrder() -- L-1042 : « Alex: », une seule ligne
+	setText(line, "AuthorLabel", (if byName ~= nil and byName ~= "" then byName else "Admin") .. (if ordered then ":" else ""))
 	setText(line, "MessageLabel", text)
 	if by ~= nil and by > 0 then
 		headOf(line, by)
@@ -578,7 +589,7 @@ local function showChat(text: string, by: number?, byName: string?): boolean
 	if by ~= nil then
 		lineBy[line] = by -- Cantin 17/12 : pour Clear(by)
 	end
-	local maxLines: number = if bigOn() and type(Settings.ChatMaxLinesBig) == "number" then Settings.ChatMaxLinesBig else Settings.ChatMaxLines
+	local maxLines: number = if ordered then 1 elseif bigOn() and type(Settings.ChatMaxLinesBig) == "number" then Settings.ChatMaxLinesBig else Settings.ChatMaxLines
 	while #chatLines > math.max(1, maxLines) do
 		dropLine(view, chatLines[1], 0)
 	end

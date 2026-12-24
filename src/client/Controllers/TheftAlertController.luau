@@ -966,6 +966,11 @@ function TheftAlertController.Start()
 	local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
 	Net.Client.TheftAlert:Connect(onTheftAlert)
 	hideScreens()
+	if liveOn("TopBannerOrder") then -- L-1045 : RUN! arrive ou part, le bandeau change de place tout de suite
+		localPlayer:GetAttributeChangedSignal("EventTopTheftY"):Connect(function()
+			dirty = true
+		end)
+	end
 	local function onError(err: any) -- a283 (audit a271 point 12) : définie une fois, pas une fermeture par image
 		if os.clock() - lastError >= ERROR_INTERVAL then
 			lastError = os.clock()

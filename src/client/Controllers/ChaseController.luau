@@ -465,6 +465,16 @@ local function showHintOnly(screen: ScreenGui, hint: GuiObject)
 	setVisible(hint, true)
 end
 
+-- L-1045 (Features.TopBannerOrder) : RUN! et les bords partent en fondu, joué par UiFeelController qui les anime ; faux : la
+-- sortie d'avant.
+local function fadesOut(): boolean
+	local module = script.Parent:FindFirstChild("UiFeelController")
+	local ok, fading = pcall(function(): any
+		return (require(module :: any) :: any).CloseChase(restoreHint)
+	end)
+	return ok and fading == true
+end
+
 -- Allume UI_Chase pendant la poursuite (et, avec HeistHint, pendant un braquage pas encore repéré), l'éteint sinon.
 local function applyScreen()
 	local gui = localPlayer:FindFirstChildOfClass("PlayerGui")
@@ -498,7 +508,7 @@ local function applyScreen()
 		elseif not chaseScreen.Enabled then
 			chaseScreen.Enabled = true
 		end
-	elseif chaseScreen.Enabled then
+	elseif chaseScreen.Enabled and not fadesOut() then
 		if api then
 			-- sortie animée (ce que le palier 1 a caché est remis une fois l'écran éteint) ; arrivé allumé au
 			-- repos : éteint d'un coup

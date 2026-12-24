@@ -15,7 +15,7 @@
 --   view:Announce(panel, spec, alive)     une annonce, jusqu'à sa sortie (yield) ; alive() faux : elle sort tout de suite
 --   view:Last(title, seconds?)            les 10 dernières secondes ; seconds = nil : caché
 --   view:List(entries?, now)              la liste ; nil : cachée
---   view:Bottom() -> number?              px de l'écran entier sous ce qui est montré, avec l'écart ; nil : rien
+--   view:Bottom(covered?) -> number?      px de l'écran entier sous ce qui est montré, avec l'écart ; nil : rien
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -221,8 +221,9 @@ function View.Under(self: any, height: number, scale: number): number
 	return math.max(self.top + (height + Settings.UnderGap) * scale, Settings.UnderMin)
 end
 
-function View.Bottom(self: any): number?
-	if self.gui.Enabled ~= true then
+-- covered (L-1045) : la rangée est cachée par un bandeau plus fort, elle va revenir ; ce qui se tient dessous garde sa place.
+function View.Bottom(self: any, covered: boolean?): number?
+	if self.gui.Enabled ~= true and not covered then
 		return nil -- écran masqué (fenêtre ouverte, poursuite)
 	elseif self.panel ~= nil then
 		return self:Under(self.gui[self.panel].Size.Y.Offset, self.announce)

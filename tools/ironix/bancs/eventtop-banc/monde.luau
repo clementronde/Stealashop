@@ -370,7 +370,7 @@ function newWorld(opts)
 	-- Écrans du joueur.
 	local function screen(name, insetTop, childName, y, class)
 		local s = Instance.new("ScreenGui")
-		s.Name, s.Enabled = name, true
+		s.Name, s.Enabled = name, name ~= "UI_ZoneBanner" -- éteint au repos : allumé, il cache la rangée (L-1045)
 		s.AbsoluteSize, s.AbsolutePosition = Vector2.new(W.w, W.h - insetTop), Vector2.new(0, insetTop - bar)
 		local child = Instance.new(class or "Frame")
 		child.Name, child.Position, child.Size = childName, y, UDim2.new(0.5, 0, 0, 40)
