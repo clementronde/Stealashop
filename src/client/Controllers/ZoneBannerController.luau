@@ -216,9 +216,12 @@ local function escapeShown(): boolean
 	if not noOverlap() then
 		return false
 	end
-	local feel: any = sibling("UiFeelController")
-	local read: (() -> any)? = if feel then feel.GetEscapeState else nil
-	return read ~= nil and read().Active == true
+	local feel = sibling("UiFeelController")
+	if feel == nil or type(feel.GetEscapeState) ~= "function" then
+		return false
+	end
+	local ok, state = pcall(feel.GetEscapeState)
+	return ok and type(state) == "table" and state.Active == true
 end
 
 -- RUN!, l'alerte de vol ou ITEM SECURED : pas de bandeau du tout.
