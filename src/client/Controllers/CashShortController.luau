@@ -244,7 +244,7 @@ function CashShortController.Close()
 	end
 end
 
-function CashShortController.GetState():{ Last: CashShort.Plan?, Card: string? }
+function CashShortController.GetState(): { Last: CashShort.Plan?, Card: string? }
 	local card = screen(CashShort.Screen)
 	local entry = if card then bound[card] else nil
 	return { Last = last, Card = if card and entry and HudMask.IsShown(card) then entry.key else nil }
