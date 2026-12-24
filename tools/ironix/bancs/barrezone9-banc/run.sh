@@ -70,6 +70,8 @@ partie() { # <partie> ; écrit TMP/<partie>.txt
 		lancer "$copy" rythme "$taille" v9 "$TMP/r-$1-on"; lancer "$copy-off" rythme "$taille" v9 "$TMP/r-$1-off"
 		{ traces "$1" "rythme du tapis, barre allumée ou coupée" "$TMP/r-$1-off.txt" "$TMP/r-$1-on.txt" 1000; compte "$1"; } > "$TMP/$1.txt"
 	elif [ "$mode" = coupe ]; then
+		# 24/12 : hors du tapis, la barre se cache maintenant sans TutoAfterGuide (barrezone8) ; coupé ici, seule la version 2 est comparée
+		perl -pi -e 's/^(\tNextZoneOffMatHidden(?:Dev)? = )true,/${1}false,/' "$copy/shared/Config/Features.luau"
 		if ! git -C "$ROOT" cat-file -e "$BASE^{commit}" 2>/dev/null; then echo "SAUTÉ : commit $BASE absent, 0 vérification(s), 0 échec(s)" > "$TMP/$1.txt"; return; fi
 		mkdir -p "$TMP/avant-$1"; git -C "$ROOT" archive "$BASE" src | tar -x -C "$TMP/avant-$1"
 		copie "$TMP/avant-$1/src" "$TMP/avant-$1/copie" on
