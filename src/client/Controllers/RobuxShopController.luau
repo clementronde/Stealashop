@@ -3228,7 +3228,9 @@ end
 
 -- L-935 point 14 (RobuxShopFixes1612) : bouton « + » du HUD : la boutique s'ouvre (ou reste ouverte) et défile jusqu'à la
 -- section de l'onglet, une fois la fenêtre ouverte (Motion), au plus OPEN_WAIT s plus tard.
-local function openOn(chosen: Tab)
+-- Cantin 24/12 (CashShortController) : `key` = une offre à montrer : le défilement s'arrête sur sa carte si elle est à l'écran,
+-- sinon sur la section, comme avant.
+local function openOn(chosen: Tab, key: string?)
 	if not started then
 		return
 	end
@@ -3245,6 +3247,14 @@ local function openOn(chosen: Tab)
 			waited += task.wait()
 		end
 		if shop == current and isOpen then
+			if key ~= nil then
+				for _, card in current.cards do
+					if card.offer.key == key and card.frame.Visible and card.frame.Parent ~= nil then
+						scrollTo(current, card.frame)
+						return
+					end
+				end
+			end
 			setTab(chosen)
 		end
 	end)
@@ -3255,6 +3265,58 @@ end
 function RobuxShopController.OpenOn(chosen: Tab): boolean
 	openOn(chosen)
 	return started and isOpen
+end
+
+-- Cantin 24/12 (Features.CashShortOffer, CashShortController) : un achat en argent du jeu refusé faute d'argent.
+--   CashPacks() : les packs d'argent que ce joueur peut acheter maintenant (clé, montant affiché sur leur carte, prix en Robux) ;
+--                 nil : boutique pas prête, en vitrine, ou achats fermés (jeu TEST, compte restreint, état du serveur pas reçu) ;
+--   OpenOnOffer(tab, key?) : comme OpenOn, le défilement s'arrête sur la carte de `key` si elle est à l'écran ;
+--   BuyOffer(key, button?) : l'achat de la carte de cette offre (mêmes gardes : buy), fenêtre d'achat de Roblox comprise.
+function RobuxShopController.CashPacks(): { { Key: string, Amount: number, Price: number } }?
+	if not started or not LIVE or purchasesOff() then
+		return nil
+	end
+	local income = numberAttribute(Monetization.RewardIncomeAttribute) or numberAttribute(INCOME_ATTRIBUTE) -- comme packAmount
+	local packs = {}
+	for _, offer in offers do
+		local product = offer.product
+		if product and product.Minutes then
+			local id = purchaseOf(offer)
+			if id ~= nil and not notForSale(offer, id) and not Monetization.OfferHidden(offer.key) then
+				table.insert(packs, {
+					Key = offer.key,
+					Amount = Monetization.CashPackAmount(income or 0, product.Minutes),
+					Price = robloxPrice(id, false) or product.Price,
+				})
+			end
+		end
+	end
+	return packs
+end
+
+function RobuxShopController.OpenOnOffer(chosen: Tab, key: string?): boolean
+	openOn(chosen, key)
+	return started and isOpen
+end
+
+function RobuxShopController.BuyOffer(key: string, button: GuiObject?): boolean
+	if not started then
+		return false
+	end
+	local current = shop
+	for _, card in (if current then current.cards else {}) :: { Card } do
+		if card.offer.key == key then
+			buy(card)
+			return true
+		end
+	end
+	for _, offer in offers do
+		if offer.key == key and button ~= nil then
+			buy({ offer = offer, frame = button, buy = button, cloned = false })
+			return true
+		end
+	end
+	return false
 end
 
 -- Vague 66 (a223, L-210 point 7) : le joueur sort de la plaque ShopPad du comptoir : l'écran se ferme s'il est ouvert.
