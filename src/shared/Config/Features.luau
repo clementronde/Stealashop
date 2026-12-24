@@ -5581,6 +5581,11 @@ local Features = {
 	-- Achat Robux proposé : DEV seul jusqu'à l'essai de Cantin. false = le message seul, comme avant.
 	CashShortOffer = false,
 	CashShortOfferDev = true,
+	-- L-977 point 7 (Clément 24/12, accord de Cantin) : l'offre de SpeedOfferOnCatch propose le palier suivant de l'échelle Speed, à son
+	-- prix (rien → ×2, ×2 → ×4… ×64 ; ×64 possédé : rien), au lieu de toujours ×2 (HelpInviteController.SpeedPass, Config/HelpInvite).
+	-- Achat Robux : PROD après l'essai de Cantin (C2). Lu à chaque capture. false = l'offre ×2, comme avant.
+	SpeedOfferNextTier = false,
+	SpeedOfferNextTierDev = true,
 }
 
 export type Features = typeof(Features)
