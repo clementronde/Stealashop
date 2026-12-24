@@ -159,6 +159,7 @@ local Attributes = {
 		{ Name = "NightsSurvived", On = "Player : nuits gagnées avec une alarme en panne (L-1043)", By = "NightQuestService, NightQuestController" },
 		{ Name = "NightQuest", On = "Player : Holding pendant sa panne (Void : elle ne compte plus), puis Won ou Lost jusqu'à la nuit suivante ; absent sinon (L-1043)", By = "NightQuestService, NightQuestController" },
 		{ Name = "NightQuestSpot", On = "Player en panne : haut de la porte de sa boutique (Vector3, L-1043)", By = "NightQuestService, NightQuestController" },
+		{ Name = "CutsceneSafe", On = "Player dans une scène « home run » ou « police » (booléen, L-982) : ni coup, ni capture, ni vol, ni prise", By = "CutsceneService, GuardService, CarryService, StoreHeistService" },
 	} :: { { Name: string, On: string, By: string } },
 }
 

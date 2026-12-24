@@ -284,6 +284,18 @@ local List: { RemoteDef } = {
 		RatePerSecond = 2, -- V0 proposé
 	},
 	{
+		-- L-982 (Features.HomeRunScene, PoliceScene ; CutsceneService) : ce joueur ne joue pas, ou plus, sa scène (« Reduced », « Missing »,
+		-- « Street », « Camera »… ; « End » : finie). Ne fait que lever SA protection et reprendre la suite d'aujourd'hui.
+		Name = "CutsceneDone",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {
+			{ Name = "id", Kind = "int", Min = 1 },
+			{ Name = "reason", Kind = "string", Max = 16 },
+		},
+		RatePerSecond = 2, -- V0 proposé
+	},
+	{
 		-- L-1004 (Cantin 22/12, Features.LoadingBreak, Services/ArrivalService) : le joueur a vu son avatar casser l'écran de
 		-- chargement ; il ne la reverra plus. Aucun argument ; mentir ne change que sa propre arrivée.
 		Name = "LoadingBreakSeen",
@@ -1702,6 +1714,36 @@ local List: { RemoteDef } = {
 			{ Name = "thief3", Kind = "int", Optional = true },
 			{ Name = "thief4", Kind = "int", Optional = true },
 			{ Name = "thief5", Kind = "int", Optional = true },
+		},
+	},
+	{
+		-- L-982 (24/12, Features.HomeRunScene, PoliceScene) : la scène de ce joueur, envoyée à lui seul (CutsceneService,
+		-- CutsceneController). startAt = heure serveur de la première image, la même pour les deux ; otherId = UserId de l'autre
+		-- (0 : police) ; at, yaw = la place où elle commence (boutique du coup, ou rue de la capture) ; homeAt, homeYaw = sa boutique ;
+		-- itemId = l'objet qu'on volait. Affichage seulement : tout est déjà décidé.
+		Name = "Cutscene",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "id", Kind = "int" },
+			{ Name = "scene", Kind = "string", Max = 16 },
+			{ Name = "startAt", Kind = "number" },
+			{ Name = "otherId", Kind = "int" },
+			{ Name = "at", Kind = "Vector3" },
+			{ Name = "yaw", Kind = "number" },
+			{ Name = "homeAt", Kind = "Vector3" },
+			{ Name = "homeYaw", Kind = "number" },
+			{ Name = "itemId", Kind = "string", Max = MAX_ID_LENGTH, Optional = true },
+		},
+	},
+	{
+		-- L-982 : le serveur arrête la scène de ce joueur (la nuit tombe).
+		Name = "CutsceneStop",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "id", Kind = "int" },
+			{ Name = "reason", Kind = "string", Max = 16 },
 		},
 	},
 }

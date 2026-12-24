@@ -5693,6 +5693,16 @@ local Features = {
 	-- coup 2,5 s après la croix, comme avant.
 	WantedFade = false,
 	WantedFadeDev = true,
+	-- L-982 (Clément 24/12) : la scène « home run » : le propriétaire a verrouillé et frappe à la batte le dernier intrus, qui s'envole
+	-- (CutsceneService, CutsceneController). Chez les deux joueurs seulement, 8,5 et 10,5 s immobiles et protégés ; l'intrus finit dans
+	-- sa boutique. Lu à chaque coup ; il faut LockTrapGame. Rien tant que Clément n'a pas posé ses modèles et animations. PROD : après
+	-- l'essai de Cantin. false = le coup d'aujourd'hui, exactement.
+	HomeRunScene = false,
+	HomeRunSceneDev = true,
+	-- L-982 (Clément 24/12) : la scène « police » : un policier attrape un joueur, cage, puis retour dans sa boutique (7,7 s), à la place
+	-- de l'écran de capture et du renvoi. Lu à chaque capture ; mêmes conditions. false = l'arrestation d'aujourd'hui, exactement.
+	PoliceScene = false,
+	PoliceSceneDev = true,
 	-- L-1044 (Clément 24/12 : « taper les joueurs quand on est dans notre magasin et qu'ils sont en train de taper notre vitre ») :
 	-- resté dans sa boutique, le propriétaire frappe à la batte, à travers sa propre vitre (porte, façade, côtés, étage), le joueur
 	-- qui la casse ou qui y est marqué ; elle ne prend rien, et le voleur part vers l'extérieur. Personne d'autre, aucune autre

@@ -913,6 +913,9 @@ function CarryService.StartCarry(player: Player, payload: Payload): boolean
 	if carries[player] ~= nil or player.Parent ~= Players then
 		return false
 	end
+	if player:GetAttribute("CutsceneSafe") == true then
+		return false -- L-982 : dans une scène (CutsceneService), qui va le ramener chez lui : rien n'arrive dans ses mains, d'où que ça vienne
+	end
 	local problem = invalidReason(payload)
 	if problem then
 		warn(debug.traceback(`[CarryService] StartCarry({player.Name}) refusé : {problem}`, 2))

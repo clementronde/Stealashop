@@ -49,6 +49,7 @@
 --   LockTrapService.Step()                                  un passage (appelé à chaque image)
 --   LockTrapService.Holds(player, plot) -> boolean          retenu dans cette boutique verrouillée (pas de sortie par le serveur)
 --   LockTrapService.InDuel(player) -> boolean               son écran de duel est ouvert : aucun coup ne compte pour lui
+--   LockTrapService.LastIntruder(owner, target) -> boolean  L-982 : `target`, enfermé par le verrou de `owner`, est le dernier dedans
 --   LockTrapService.GetState(player) -> { Plot: Model, EndsAt: number, Escaping: boolean }?
 
 local Players = game:GetService("Players")
@@ -263,6 +264,26 @@ function LockTrapService.InDuel(player: Player): boolean
 		end
 	end
 	return false
+end
+
+-- L-982 (scène « home run ») : la boutique de `owner` est verrouillée, `target` y a été enfermé (décompte fini ou non) et plus aucun
+-- autre joueur n'est dedans ; un corps en plein vol n'y est plus.
+function LockTrapService.LastIntruder(owner: Player, target: Player): boolean
+	local record = records[target]
+	if not LockTrapService.IsOn() or record == nil or record.Owner ~= owner or not ShopGlassExit.Locked(record.Plot, Workspace:GetServerTimeNow()) then
+		return false
+	end
+	local box = bounds(record.Plot)
+	if box == nil then
+		return false
+	end
+	for _, player in Players:GetPlayers() do
+		local _, root = body(player)
+		if player ~= owner and player ~= target and root ~= nil and not thrown(player) and ShopInside.Contains(record.Plot, box, root.Position) then
+			return false
+		end
+	end
+	return true
 end
 
 function LockTrapService.GetState(player: Player): { Plot: Model, EndsAt: number, Escaping: boolean }?
