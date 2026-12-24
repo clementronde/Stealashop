@@ -20,7 +20,8 @@ my %m = (
 	runrendu => [$F, "\t\tMotion.Uncenter(state.object, scale)\n", ""],
 	banniere => [$F, "\tMotion.Center(object, scale) -- L-1025\n", ""],
 	securise => [$S, "\tMotion.Center(object, made) -- L-1025 : grossit autour de son centre\n", ""],
-	chute => [$S, "{ Position = Motion.Placed(banner, current.rest) }", "{ Position = current.rest }"],
+	# 24/12 (1f8c680e, Cantin : jamais deux cartes l'une sur l'autre en haut de l'écran) : la chute va vers `target` (placeOf), plus `current.rest`.
+	chute => [$S, "{ Position = Motion.Placed(banner, target) }", "{ Position = target }"],
 	gain => [$G, "\t\tMotion.Center(row, scale) -- L-1025\n", "", 2],
 	compteur => [$G, "\tMotion.Center(pop, scale) -- L-1025 : autour du milieu du texte (sa case est bien plus large), une fois à l'écran\n", ""],
 	dessin => [$M, "\tif pivot then\n\t\treturn pivot\n\tend\n", ""],
