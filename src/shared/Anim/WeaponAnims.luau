@@ -10,7 +10,8 @@
 -- Interrupteur Features.WeaponAnimsOnDemand / WeaponAnimsOnDemandDev, lu à chaque apparition ; coupé : tout à l'apparition.
 --
 --   WeaponAnims.on() -> boolean
---   WeaponAnims.onDemand(name) -> boolean              une animation d'arme (Contract/Animations.Player)
+--   WeaponAnims.onDemand(name) -> boolean              une animation d'arme (Contract/Animations.Player), sauf l'attente d'une arme
+--                                                      HoldIdle (Config/Tools), qui doit jouer dès l'image où l'arme arrive en main
 --   WeaponAnims.namesOf(toolId, has) -> { string }     ce que cette arme joue : ses coups, leurs _Full, son attente corps entier ;
 --                                                      `has(name)` : l'animation est livrée. L'attente haut du corps n'y est pas :
 --                                                      le script Animate la charge lui-même.
@@ -44,8 +45,15 @@ function WeaponAnims.on(): boolean
 	return Features.WeaponAnimsOnDemand == true or (Features.WeaponAnimsOnDemandDev == true and isDev)
 end
 
+local alwaysLoaded: { [string]: boolean } = {}
+for _, tool in Tools.List do
+	if tool.HoldIdle then
+		alwaysLoaded[`ToolIdle_{tool.Idle}`] = true
+	end
+end
+
 function WeaponAnims.onDemand(name: string): boolean
-	return string.sub(name, 1, 4) == "Hit_" or string.sub(name, 1, 9) == "ToolIdle_"
+	return string.sub(name, 1, 4) == "Hit_" or (string.sub(name, 1, 9) == "ToolIdle_" and not alwaysLoaded[name])
 end
 
 function WeaponAnims.namesOf(toolId: string, has: (string) -> boolean): { string }

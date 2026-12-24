@@ -153,6 +153,11 @@ export type Tool = {
 	New: boolean?,
 	-- L-1034 : arme vendue seulement quand son modèle et ses animations sont dans la place : voir ZoneWeapons plus bas.
 	NeedsModel: boolean?,
+	-- L-1034 (Clément, 24/12) : une pièce de l'arme ou la main gauche ne tient que par ses animations (bouclier, 2e baguette, corde, 2e
+	-- boucle du bélier) : son attente joue de l'image où l'arme arrive en main à celle où elle part (AnimationController).
+	HoldIdle: boolean?,
+	HitsInOrder: boolean?, -- L-1034 : ses coups se suivent dans l'ordre de HitAnimations, au lieu d'être tirés au hasard
+	HitStop: number?, -- L-1034, armes NeedsModel : arrêt sur image (s) à l'Impact, si ce n'est pas celui de HitAnimation (Config/AnimFeel)
 }
 
 -- Vague 68 (a226, Cantin : « de 20 000 à 2 millions d'un coup, c'est pas normal ») : marche des dégâts du panneau
@@ -253,29 +258,31 @@ end)()
 -- Une arme NeedsModel n'entre dans la liste que livrée en entier (Clément, 24/12 : « avec son modèle et ses animations ») : son modèle
 -- dans ReplicatedStorage/Assets/Tools, ses trois coups et son attente dans Assets/Animations/Player. Posée plus tard, elle arrive
 -- seule au prochain serveur. Bearded Axe prend la place de Sail Axe (même puissance, même prix) : voir Replaced.
--- Noms : note 2026-12-24_armes_et_titre_code.md pour les baguettes et les zones 10 à 12 ; les autres, et les trois coups de l'épée
--- (Hit_Knight_), V0 : pas encore donnés par Clément. Before ne sert qu'avec WeaponOwnAnims coupé, V0 : des coups à une main de 0,4 s ;
--- à deux mains pour les baguettes et le bélier.
+-- Modèles et attentes : les noms de Clément (L-1034, 24/12, 22 h 10). Coups : encore les nôtres pour plusieurs, il refait les attaques
+-- (22 h 37). Tout ce qui dépend d'un coup s'écrit ici, sur la ligne de l'arme, et nulle part ailleurs : ses trois noms (HitAnimations),
+-- son poids (HitAnimation : HitWindow, son léger et 0,04 s d'arrêt ; HitWindowHeavy, son lourd et 0,1 s) et, s'il diffère, HitStop. Le
+-- contrat (Contract/Animations), les sons (Anim/MarkerSounds) et les arrêts (Config/AnimFeel) s'en déduisent. `Before` vide : pas
+-- d'ancienne version, comme Fish Bone.
 local ZoneWeapons: { Tool } = {
-	{ Id = "MochiMallet", Order = 0, DisplayName = "Mochi Mallet", Power = 280_000, Price = 250e15, TargetZones = { 7, 7 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_MochiMallet_Overhead", "Hit_MochiMallet_Side", "Hit_MochiMallet_Rising" }, FullHits = true, Idle = "MochiMallet", Before = { Idle = "TikiClub", HitAnimations = { "Hit_Tiki_Smash", "Hit_Tiki_Swing", "Hit_Tiki_Uppercut" } }, Asset = "TOOL_MochiMallet", NeedsModel = true },
-	{ Id = "GiantNigiri", Order = 0, DisplayName = "Giant Nigiri", Power = 400_000, Price = 730e15, TargetZones = { 7, 7 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_GiantNigiri_Overhead", "Hit_GiantNigiri_Side", "Hit_GiantNigiri_Rising" }, FullHits = true, Idle = "GiantNigiri", Before = { Idle = "FryingPan", HitAnimations = { "Hit_Pan_Flat", "Hit_Pan_Overhead", "Hit_Pan_Backhand" } }, Asset = "TOOL_NigiriGeant", NeedsModel = true },
-	{ Id = "GiantChopsticks", Order = 0, DisplayName = "Giant Chopsticks", Power = 570_000, Price = 2.1e18, TargetZones = { 7, 7 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Chopsticks_Right", "Hit_Chopsticks_Left", "Hit_Chopsticks_Both" }, FullHits = true, Idle = "GiantChopsticks", Before = { Idle = "Sledgehammer", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" } }, Asset = "TOOL_BaguettesGeantes", NeedsModel = true },
+	{ Id = "MochiMallet", Order = 0, DisplayName = "Mochi Mallet", Power = 280_000, Price = 250e15, TargetZones = { 7, 7 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_MochiMallet_Overhead", "Hit_MochiMallet_Side", "Hit_MochiMallet_Rising" }, FullHits = true, Idle = "MochiMallet", Before = {}, Asset = "TOOL_MailletMochi", NeedsModel = true },
+	{ Id = "GiantNigiri", Order = 0, DisplayName = "Giant Nigiri", Power = 400_000, Price = 730e15, TargetZones = { 7, 7 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_GiantNigiri_Overhead", "Hit_GiantNigiri_Side", "Hit_GiantNigiri_Rising" }, FullHits = true, Idle = "GiantNigiri", Before = {}, Asset = "TOOL_NigiriGeant", NeedsModel = true },
+	{ Id = "GiantChopsticks", Order = 0, DisplayName = "Giant Chopsticks", Power = 570_000, Price = 2.1e18, TargetZones = { 7, 7 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Chopsticks_Right", "Hit_Chopsticks_Left", "Hit_Chopsticks_Both" }, FullHits = true, Idle = "GiantChopsticks", Before = {}, Asset = "TOOL_BaguettesGeantes", NeedsModel = true, HoldIdle = true, HitsInOrder = true },
 	{ Id = "FishBone", Order = 22, DisplayName = "Fish Bone", Power = 800_000, Price = 6e18, TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_FishBone_Lash", "Hit_FishBone_Slap", "Hit_FishBone_Flick" }, FullHits = true, Idle = "FishBone", Before = {}, Asset = "TOOL_AreteDePoisson" },
-	{ Id = "CatPaw", Order = 0, DisplayName = "Cat Paw", Power = 1_300_000, Price = 20e18, TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_CatPaw_Overhead", "Hit_CatPaw_Side", "Hit_CatPaw_Rising" }, FullHits = true, Idle = "CatPaw", Before = { Idle = "FryingPan", HitAnimations = { "Hit_Pan_Flat", "Hit_Pan_Overhead", "Hit_Pan_Backhand" } }, Asset = "TOOL_CatPaw", NeedsModel = true },
-	{ Id = "RopeToy", Order = 0, DisplayName = "Rope Toy", Power = 2_000_000, Price = 61e18, TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_RopeToy_Overhead", "Hit_RopeToy_Side", "Hit_RopeToy_Rising" }, FullHits = true, Idle = "RopeToy", Before = { Idle = "TikiClub", HitAnimations = { "Hit_Tiki_Smash", "Hit_Tiki_Swing", "Hit_Tiki_Uppercut" } }, Asset = "TOOL_RopeToy", NeedsModel = true },
+	{ Id = "CatPaw", Order = 0, DisplayName = "Cat Paw", Power = 1_300_000, Price = 20e18, TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_CatPaw_Overhead", "Hit_CatPaw_Side", "Hit_CatPaw_Rising" }, FullHits = true, Idle = "CatPaw", Before = {}, Asset = "TOOL_PatteDeChat", NeedsModel = true },
+	{ Id = "RopeToy", Order = 0, DisplayName = "Rope Toy", Power = 2_000_000, Price = 61e18, TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_RopeToy_Overhead", "Hit_RopeToy_Side", "Hit_RopeToy_Rising" }, FullHits = true, Idle = "RopeToy", Before = {}, Asset = "TOOL_CordeANoeuds", NeedsModel = true, HoldIdle = true },
 	{ Id = "SailAxe", Order = 23, DisplayName = "Sail Axe", Power = 3_200_000, Price = 200e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Obsidian_Cleave", "Hit_Obsidian_Reap", "Hit_Obsidian_Rise" }, FullHits = true, Idle = "ObsidianAxe", Before = {}, Asset = "TOOL_HacheVoile" },
-	{ Id = "BeardedAxe", Order = 0, DisplayName = "Bearded Axe", Power = 3.2e6, Price = 200e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_BeardedAxe_Overhead", "Hit_BeardedAxe_Side", "Hit_BeardedAxe_Rising" }, FullHits = true, Idle = "BeardedAxe", Before = { Idle = "ObsidianAxe", HitAnimations = { "Hit_Obsidian_Cleave", "Hit_Obsidian_Reap", "Hit_Obsidian_Rise" } }, Asset = "TOOL_HacheBarbue", NeedsModel = true },
-	{ Id = "BeerTankard", Order = 0, DisplayName = "Beer Tankard", Power = 5_100_000, Price = 430e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_BeerTankard_Overhead", "Hit_BeerTankard_Side", "Hit_BeerTankard_Rising" }, FullHits = true, Idle = "BeerTankard", Before = { Idle = "Wrench", HitAnimations = { "Hit_Light_Overhead", "Hit_Light_Side", "Hit_Light_Backhand" } }, Asset = "TOOL_BeerTankard", NeedsModel = true },
-	{ Id = "VikingShield", Order = 0, DisplayName = "Viking Shield", Power = 8_100_000, Price = 940e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_VikingShield_Overhead", "Hit_VikingShield_Side", "Hit_VikingShield_Rising" }, FullHits = true, Idle = "VikingShield", Before = { Idle = "FryingPan", HitAnimations = { "Hit_Pan_Flat", "Hit_Pan_Overhead", "Hit_Pan_Backhand" } }, Asset = "TOOL_VikingShield", NeedsModel = true },
+	{ Id = "BeardedAxe", Order = 0, DisplayName = "Bearded Axe", Power = 3.2e6, Price = 200e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_BeardedAxe_Overhead", "Hit_BeardedAxe_Side", "Hit_BeardedAxe_Rising" }, FullHits = true, Idle = "BeardedAxe", Before = {}, Asset = "TOOL_HacheBarbue", NeedsModel = true, HitStop = 0.07 },
+	{ Id = "BeerTankard", Order = 0, DisplayName = "Beer Tankard", Power = 5_100_000, Price = 430e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_BeerTankard_Overhead", "Hit_BeerTankard_Side", "Hit_BeerTankard_Rising" }, FullHits = true, Idle = "BeerTankard", Before = {}, Asset = "TOOL_ChopeViking", NeedsModel = true },
+	{ Id = "VikingShield", Order = 0, DisplayName = "Viking Shield", Power = 8_100_000, Price = 940e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_VikingShield_Overhead", "Hit_VikingShield_Side", "Hit_VikingShield_Rising" }, FullHits = true, Idle = "VikingShield", Before = {}, Asset = "TOOL_BouclierViking", NeedsModel = true },
 	{ Id = "GoldKhopesh", Order = 24, DisplayName = "Gold Khopesh", Power = 12_800_000, Price = 2e21, TargetZones = { 10, 10 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Machete_DiagDown", "Hit_Khopesh_Slice", "Hit_Machete_DiagUp" }, FullHits = true, Idle = "Machete", Before = {}, Asset = "TOOL_KhopeshDOr" },
-	{ Id = "MummyFist", Order = 0, DisplayName = "Mummy Fist", Power = 20_000_000, Price = 4.2e21, TargetZones = { 10, 10 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Mummy_Punch", "Hit_Mummy_Hammerfist", "Hit_Mummy_Backfist" }, FullHits = true, Idle = "MummyFist", Before = { Idle = "Wrench", HitAnimations = { "Hit_Light_Overhead", "Hit_Light_Side", "Hit_Light_Backhand" } }, Asset = "TOOL_PoingMomie", NeedsModel = true },
-	{ Id = "JackalSceptre", Order = 0, DisplayName = "Jackal Sceptre", Power = 32_000_000, Price = 9.2e21, TargetZones = { 10, 10 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Jackal_Smash", "Hit_Jackal_Bite", "Hit_Jackal_Sweep" }, FullHits = true, Idle = "JackalSceptre", Before = { Idle = "Crowbar", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" } }, Asset = "TOOL_SceptreChacal", NeedsModel = true },
+	{ Id = "MummyFist", Order = 0, DisplayName = "Mummy Fist", Power = 20_000_000, Price = 4.2e21, TargetZones = { 10, 10 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Mummy_Punch", "Hit_Mummy_Hammerfist", "Hit_Mummy_Backfist" }, FullHits = true, Idle = "MummyFist", Before = {}, Asset = "TOOL_PoingMomie", NeedsModel = true },
+	{ Id = "JackalSceptre", Order = 0, DisplayName = "Jackal Sceptre", Power = 32_000_000, Price = 9.2e21, TargetZones = { 10, 10 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Jackal_Smash", "Hit_Jackal_Bite", "Hit_Jackal_Sweep" }, FullHits = true, Idle = "JackalSceptre", Before = {}, Asset = "TOOL_SceptreChacal", NeedsModel = true },
 	{ Id = "MorningStar", Order = 25, DisplayName = "Morning Star", Power = 51_200_000, Price = 20e21, TargetZones = { 11, 11 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Magma_Meteor", "Hit_Magma_Sweep", "Hit_MorningStar_Erupt" }, FullHits = true, Idle = "MagmaHammer", Before = {}, Asset = "TOOL_MasseDArmes" },
-	{ Id = "SwordAndShield", Order = 0, DisplayName = "Sword & Shield", Power = 81_000_000, Price = 45e21, TargetZones = { 11, 11 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Knight_Overhead", "Hit_Knight_Side", "Hit_Knight_Rising" }, FullHits = true, Idle = "SwordAndShield", Before = { Idle = "Machete", HitAnimations = { "Hit_Machete_DiagDown", "Hit_Machete_Slice", "Hit_Machete_DiagUp" } }, Asset = "TOOL_EpeeEtBouclier", NeedsModel = true },
-	{ Id = "BatteringRam", Order = 0, DisplayName = "Battering Ram", Power = 130_000_000, Price = 100e21, TargetZones = { 11, 11 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Ram_Ram", "Hit_Ram_Swing", "Hit_Ram_Heave" }, FullHits = true, Idle = "BatteringRam", Before = { Idle = "Sledgehammer", HitAnimations = { "Hit_Sledge_Overhead", "Hit_Sledge_Side", "Hit_Sledge_Rising" } }, Asset = "TOOL_BelierDeSiege", NeedsModel = true },
+	{ Id = "SwordAndShield", Order = 0, DisplayName = "Sword & Shield", Power = 81_000_000, Price = 45e21, TargetZones = { 11, 11 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Knight_Overhead", "Hit_Knight_Side", "Hit_Knight_Rising" }, FullHits = true, Idle = "SwordAndShield", Before = {}, Asset = "TOOL_EpeeEtBouclier", NeedsModel = true, HoldIdle = true },
+	{ Id = "BatteringRam", Order = 0, DisplayName = "Battering Ram", Power = 130_000_000, Price = 100e21, TargetZones = { 11, 11 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Ram_Ram", "Hit_Ram_Swing", "Hit_Ram_Heave" }, FullHits = true, Idle = "BatteringRam", Before = {}, Asset = "TOOL_BelierDeSiege", NeedsModel = true, HoldIdle = true },
 	{ Id = "GoldTrident", Order = 26, DisplayName = "Gold Trident", Power = 204_800_000, Price = 225e21, TargetZones = { 12, 12 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Trident_Thrust", "Hit_Trident_Stab", "Hit_Trident_Sweep" }, FullHits = true, Idle = "GoldTrident", Before = {}, Asset = "TOOL_TridentDOr" },
-	{ Id = "LobsterClaw", Order = 0, DisplayName = "Lobster Claw", Power = 330_000_000, Price = 520e21, TargetZones = { 12, 12 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Lobster_Smash", "Hit_Lobster_Pinch", "Hit_Lobster_Side" }, FullHits = true, Idle = "LobsterClaw", Before = { Idle = "TikiClub", HitAnimations = { "Hit_Tiki_Smash", "Hit_Tiki_Swing", "Hit_Tiki_Uppercut" } }, Asset = "TOOL_PinceDeHomard", NeedsModel = true },
-	{ Id = "Hammerhead", Order = 0, DisplayName = "Hammerhead", Power = 520_000_000, Price = 1.1e24, TargetZones = { 12, 12 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Shark_Swing", "Hit_Shark_Dive", "Hit_Shark_Ram" }, FullHits = true, Idle = "Hammerhead", Before = { Idle = "StoneAxe", HitAnimations = { "Hit_StoneAxe_Chop", "Hit_StoneAxe_Side", "Hit_StoneAxe_Wild" } }, Asset = "TOOL_RequinMarteau", NeedsModel = true },
+	{ Id = "LobsterClaw", Order = 0, DisplayName = "Lobster Claw", Power = 330_000_000, Price = 520e21, TargetZones = { 12, 12 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Lobster_Smash", "Hit_Lobster_Pinch", "Hit_Lobster_Side" }, FullHits = true, Idle = "LobsterClaw", Before = {}, Asset = "TOOL_PinceDeHomard", NeedsModel = true },
+	{ Id = "Hammerhead", Order = 0, DisplayName = "Hammerhead", Power = 520_000_000, Price = 1.1e24, TargetZones = { 12, 12 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Shark_Swing", "Hit_Shark_Dive", "Hit_Shark_Ram" }, FullHits = true, Idle = "Hammerhead", Before = {}, Asset = "TOOL_RequinMarteau", NeedsModel = true },
 }
 
 -- Armes NeedsModel livrées en entier. Le serveur regarde la place une fois, au chargement, et l'écrit dans l'attribut de ce module ; le
@@ -344,7 +351,11 @@ local Replaced: { [string]: ToolId } = {}
 if placed.BeardedAxe and ZONE_ODDS[9] ~= nil then
 	Replaced.SailAxe = "BeardedAxe"
 end
+local NewWeapons: { Tool } = {} -- les 14 armes NeedsModel, en vente ou non
 for _, tool in ZoneWeapons do
+	if tool.NeedsModel then
+		table.insert(NewWeapons, tool)
+	end
 	if (tool.NeedsModel and not placed[tool.Id]) or Replaced[tool.Id] ~= nil then
 		continue
 	end
@@ -380,6 +391,7 @@ local Tools = {
 	IdleFallback = IdleFallback,
 	Replaced = Replaced, -- L-1034 : voir plus haut
 	Waiting = Waiting, -- L-1034 : voir plus haut
+	NewWeapons = NewWeapons, -- L-1034 : lues par Contract/Animations (donc les sons) et Config/AnimFeel
 }
 
 export type Tools = typeof(Tools)

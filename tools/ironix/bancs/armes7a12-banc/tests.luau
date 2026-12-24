@@ -22,33 +22,31 @@ local function partie(name, f)
 end
 
 -- Attendus -------------------------------------------------------------------------------------------------------------------------
--- { Id, nom, zone, puissance, prix, ×puissance et ×prix sur la précédente, coups d'avant, attente d'avant, son, arrêt sur image, modèle,
---   début de ses coups et leurs fins (note de Clément 2026-12-24_armes_et_titre_code.md ; V0 pour ceux qu'il n'a pas nommés) }
+-- { Id, nom, zone, puissance, prix, ×puissance et ×prix sur la précédente, HitAnimation, son, arrêt sur image, modèle, début de ses
+--   coups et leurs fins (modèles : note de Clément 2026-12-24_animations_14_armes.md ;
+--   coups : nos noms, en attendant les siens, L-1034, 22 h 37) }
 local L, H = "HitWindow_Impact", "HitWindowHeavy_Impact"
-local TIKI, PAN = "Hit_Tiki_Smash Hit_Tiki_Swing Hit_Tiki_Uppercut", "Hit_Pan_Flat Hit_Pan_Overhead Hit_Pan_Backhand"
-local LIGHT, MACHETE = "Hit_Light_Overhead Hit_Light_Side Hit_Light_Backhand", "Hit_Machete_DiagDown Hit_Machete_Slice Hit_Machete_DiagUp"
-local OBSIDIAN, CROWBAR = "Hit_Obsidian_Cleave Hit_Obsidian_Reap Hit_Obsidian_Rise", "Hit_Crowbar_Overhead Hit_Crowbar_Thrust Hit_Crowbar_Side"
-local SLEDGE, V0 = "Hit_Sledge_Overhead Hit_Sledge_Side Hit_Sledge_Rising", "Overhead Side Rising"
+local COURT, LONG = "HitWindow", "HitWindowHeavy"
 local NEUVES = {
-	{ "MochiMallet", "Mochi Mallet", 7, 280000, 250000000000000000, 1.40, 2.78, TIKI, "TikiClub", H, 0.1, "TOOL_MochiMallet", "Hit_MochiMallet_", V0 },
-	{ "GiantNigiri", "Giant Nigiri", 7, 400000, 730000000000000000, 1.43, 2.92, PAN, "FryingPan", H, 0.1, "TOOL_NigiriGeant", "Hit_GiantNigiri_", V0 },
-	{ "GiantChopsticks", "Giant Chopsticks", 7, 570000, 2100000000000000000, 1.43, 2.88, SLEDGE, "Sledgehammer", L, nil, "TOOL_BaguettesGeantes", "Hit_Chopsticks_", "Right Left Both" },
-	{ "CatPaw", "Cat Paw", 8, 1300000, 20000000000000000000, 1.63, 3.33, PAN, "FryingPan", H, 0.1, "TOOL_CatPaw", "Hit_CatPaw_", V0 },
-	{ "RopeToy", "Rope Toy", 8, 2000000, 61000000000000000000, 1.54, 3.05, TIKI, "TikiClub", H, 0.1, "TOOL_RopeToy", "Hit_RopeToy_", V0 },
-	{ "BeardedAxe", "Bearded Axe", 9, 3200000, 200000000000000000000, 1.60, 3.28, OBSIDIAN, "ObsidianAxe", H, 0.07, "TOOL_HacheBarbue", "Hit_BeardedAxe_", V0 },
-	{ "BeerTankard", "Beer Tankard", 9, 5100000, 430000000000000000000, 1.59, 2.15, LIGHT, "Wrench", H, 0.1, "TOOL_BeerTankard", "Hit_BeerTankard_", V0 },
-	{ "VikingShield", "Viking Shield", 9, 8100000, 940000000000000000000, 1.59, 2.19, PAN, "FryingPan", H, 0.1, "TOOL_VikingShield", "Hit_VikingShield_", V0 },
-	{ "MummyFist", "Mummy Fist", 10, 20000000, 4200000000000000000000, 1.56, 2.10, LIGHT, "Wrench", H, 0.1, "TOOL_PoingMomie", "Hit_Mummy_", "Punch Hammerfist Backfist" },
-	{ "JackalSceptre", "Jackal Sceptre", 10, 32000000, 9200000000000000000000, 1.60, 2.19, CROWBAR, "Crowbar", H, 0.1, "TOOL_SceptreChacal", "Hit_Jackal_", "Smash Bite Sweep" },
-	{ "SwordAndShield", "Sword & Shield", 11, 81000000, 45000000000000000000000, 1.58, 2.25, MACHETE, "Machete", L, nil, "TOOL_EpeeEtBouclier", "Hit_Knight_", V0 },
-	{ "BatteringRam", "Battering Ram", 11, 130000000, 100000000000000000000000, 1.60, 2.22, SLEDGE, "Sledgehammer", H, 0.1, "TOOL_BelierDeSiege", "Hit_Ram_", "Ram Swing Heave" },
-	{ "LobsterClaw", "Lobster Claw", 12, 330000000, 520000000000000000000000, 1.61, 2.31, TIKI, "TikiClub", H, 0.1, "TOOL_PinceDeHomard", "Hit_Lobster_", "Smash Pinch Side" },
-	{ "Hammerhead", "Hammerhead", 12, 520000000, 1100000000000000000000000, 1.58, 2.12, "Hit_StoneAxe_Chop Hit_StoneAxe_Side Hit_StoneAxe_Wild", "StoneAxe", H, 0.1, "TOOL_RequinMarteau", "Hit_Shark_", "Swing Dive Ram" },
+	{ "MochiMallet", "Mochi Mallet", 7, 280000, 250000000000000000, 1.40, 2.78, LONG, H, 0.1, "TOOL_MailletMochi", "Hit_MochiMallet_", "Overhead Side Rising" },
+	{ "GiantNigiri", "Giant Nigiri", 7, 400000, 730000000000000000, 1.43, 2.92, LONG, H, 0.1, "TOOL_NigiriGeant", "Hit_GiantNigiri_", "Overhead Side Rising" },
+	{ "GiantChopsticks", "Giant Chopsticks", 7, 570000, 2100000000000000000, 1.43, 2.88, COURT, L, nil, "TOOL_BaguettesGeantes", "Hit_Chopsticks_", "Right Left Both" },
+	{ "CatPaw", "Cat Paw", 8, 1300000, 20000000000000000000, 1.63, 3.33, LONG, H, 0.1, "TOOL_PatteDeChat", "Hit_CatPaw_", "Overhead Side Rising" },
+	{ "RopeToy", "Rope Toy", 8, 2000000, 61000000000000000000, 1.54, 3.05, LONG, H, 0.1, "TOOL_CordeANoeuds", "Hit_RopeToy_", "Overhead Side Rising" },
+	{ "BeardedAxe", "Bearded Axe", 9, 3200000, 200000000000000000000, 1.60, 3.28, LONG, H, 0.07, "TOOL_HacheBarbue", "Hit_BeardedAxe_", "Overhead Side Rising" },
+	{ "BeerTankard", "Beer Tankard", 9, 5100000, 430000000000000000000, 1.59, 2.15, LONG, H, 0.1, "TOOL_ChopeViking", "Hit_BeerTankard_", "Overhead Side Rising" },
+	{ "VikingShield", "Viking Shield", 9, 8100000, 940000000000000000000, 1.59, 2.19, LONG, H, 0.1, "TOOL_BouclierViking", "Hit_VikingShield_", "Overhead Side Rising" },
+	{ "MummyFist", "Mummy Fist", 10, 20000000, 4200000000000000000000, 1.56, 2.10, LONG, H, 0.1, "TOOL_PoingMomie", "Hit_Mummy_", "Punch Hammerfist Backfist" },
+	{ "JackalSceptre", "Jackal Sceptre", 10, 32000000, 9200000000000000000000, 1.60, 2.19, LONG, H, 0.1, "TOOL_SceptreChacal", "Hit_Jackal_", "Smash Bite Sweep" },
+	{ "SwordAndShield", "Sword & Shield", 11, 81000000, 45000000000000000000000, 1.58, 2.25, COURT, L, nil, "TOOL_EpeeEtBouclier", "Hit_Knight_", "Overhead Side Rising" },
+	{ "BatteringRam", "Battering Ram", 11, 130000000, 100000000000000000000000, 1.60, 2.22, LONG, H, 0.1, "TOOL_BelierDeSiege", "Hit_Ram_", "Ram Swing Heave" },
+	{ "LobsterClaw", "Lobster Claw", 12, 330000000, 520000000000000000000000, 1.61, 2.31, LONG, H, 0.1, "TOOL_PinceDeHomard", "Hit_Lobster_", "Smash Pinch Side" },
+	{ "Hammerhead", "Hammerhead", 12, 520000000, 1100000000000000000000000, 1.58, 2.12, LONG, H, 0.1, "TOOL_RequinMarteau", "Hit_Shark_", "Swing Dive Ram" },
 }
 local function coupsDe(arme, fin)
 	local out = {}
-	for mot in string.gmatch(arme[14], "%a+") do
-		table.insert(out, arme[13] .. mot .. (fin or ""))
+	for mot in string.gmatch(arme[13], "%a+") do
+		table.insert(out, arme[12] .. mot .. (fin or ""))
 	end
 	return out
 end
@@ -100,7 +98,7 @@ local function serveur(poses, abimes, vrais, anims)
 						end
 					end
 					local class = if abimes then abimes[arme[1]] else nil
-					local tool = node(server, "Tool", arme[12], tools)
+					local tool = node(server, "Tool", arme[11], tools)
 					if class ~= false then
 						node(server, class or "MeshPart", "Handle", tool)
 					end
@@ -183,7 +181,7 @@ partie("avant", function()
 	local s = serveur(true)
 	local vieux = Serveur({ gameId = GAME, version = "avant", vrais = { "DataService" } })
 	local T, V = s.shared("Config/Tools"), vieux.shared("Config/Tools")
-	local out = table_egale(copie_sans(copie_sans(T, "Replaced"), "Waiting"), V, "Tools", {})
+	local out = table_egale(copie_sans(copie_sans(copie_sans(T, "Replaced"), "Waiting"), "NewWeapons"), V, "Tools", {})
 	verifie(#out == 0, `{PASSE} : Config/Tools comme avant, les 14 modèles posés ({#out} écart(s) {out[1] or ""})`)
 	verifie(#V.List == (if PASSE == "prod" then 21 else 26), `{PASSE} : {#V.List} armes avant`)
 	egal(next(T.Replaced), nil, `{PASSE} : aucune arme remplacée`)
@@ -221,7 +219,7 @@ partie("liste", function()
 	egal(s.shared("Config/Zones")[9].Kit[1], "SailAxe", "aucun modèle : kit de la zone 9")
 	egal(module(s, "Config/Tools"):GetAttribute("ZoneWeaponsPlaced"), "", "aucun modèle : attribut vide pour le client")
 	local vieux = Serveur({ gameId = GAME, version = "avant", vrais = { "DataService" } })
-	local out = table_egale(copie_sans(copie_sans(T, "Replaced"), "Waiting"), vieux.shared("Config/Tools"), "Tools", {})
+	local out = table_egale(copie_sans(copie_sans(copie_sans(T, "Replaced"), "Waiting"), "NewWeapons"), vieux.shared("Config/Tools"), "Tools", {})
 	verifie(#out == 0, `aucun modèle : chaque arme comme avant ({out[1] or ""})`)
 	local n = 0
 	for _ in T.Waiting do n += 1 end
@@ -289,10 +287,10 @@ partie("valeurs", function()
 	icones = icones()
 	egal(#NEUVES, 14, "14 armes neuves")
 	for _, arme in NEUVES do
-		local id, nom, zone, puissance, prix, xp, xc, avant, attente, son, stop = table.unpack(arme, 1, 11)
+		local id, nom, zone, puissance, prix, xp, xc, repli, son, stop = table.unpack(arme, 1, 10)
 		local trois = coupsDe(arme)
 		local tool = T.ById[id]
-		verifie(tool.DisplayName == nom and tool.Asset == arme[12] and tool.TargetZones[1] == zone and tool.TargetZones[2] == zone, `{id} : nom, modèle et zone`)
+		verifie(tool.DisplayName == nom and tool.Asset == arme[11] and tool.TargetZones[1] == zone and tool.TargetZones[2] == zone, `{id} : nom, modèle et zone`)
 		egal(tool.Power, puissance, id .. " : puissance")
 		egal(tool.Price, prix, id .. " : prix")
 		egal(Merge.ToolPower(tool), puissance * 20, id .. " : dégâts d'un coup, comme les autres armes de ces zones (× 20)")
@@ -302,7 +300,7 @@ partie("valeurs", function()
 		verifie(math.abs(tool.Power / d.Power - xp) <= 0.0051, `{id} : ×{xp} de puissance sur {d.Id} (obtenu {tool.Power / d.Power})`)
 		verifie(math.abs(tool.Price / d.Price - xc) <= 0.0051, `{id} : ×{xc} de prix sur {d.Id} (obtenu {tool.Price / d.Price})`)
 		verifie(table.find(icones, "TOOL_" .. id) ~= nil, `{id} : icône ICON_TOOL_{id} acceptée`)
-		-- Animations : huit noms au contrat ; rien de posé, les coups d'avant ; posées, les siennes.
+		-- Animations : huit noms au contrat ; aucune ancienne version (Before vide, comme Fish Bone).
 		local siens = table.concat(trois, " ")
 		egal(table.concat(tool.HitAnimations, " "), siens, id .. " : coups attendus de Clément")
 		for name in string.gmatch(siens, "%S+") do
@@ -310,23 +308,17 @@ partie("valeurs", function()
 			verifie(haut and haut.UpperBodyOnly == true and haut.Marker == "Impact" and haut.Loop == false and haut.Priority == "Action", name .. " au contrat, haut du corps")
 			verifie(plein and plein.UpperBodyOnly == nil and plein.Marker == "Impact" and plein.Loop == false and plein.Priority == "Action", name .. "_Full au contrat, corps entier")
 			verifie(sons[name] == son and sons[name .. "_Full"] == son, `{name} : son {son}`)
-			verifie(arret[name] == stop and arret[name .. "_Full"] == stop, `{name} : arrêt sur image {stop or "par défaut"}`)
+			verifie(arret[name] == (stop or 0.04) and arret[name .. "_Full"] == (stop or 0.04), `{name} : arrêt sur image {stop or 0.04}`)
 		end
 		local t1, t2 = spec["ToolIdle_" .. id], spec[`ToolIdle_{id}_Full`]
 		verifie(t1 and t2 and t1.Loop and t2.Loop and t1.UpperBodyOnly == true and t2.UpperBodyOnly == nil and t1.Marker == nil, id .. " : attentes au contrat")
 		local enMain = { GetAttribute = function(_, k) return if k == "ToolId" then id else nil end }
 		egal(ToolIdle.nameFor(enMain, false), "ToolIdle_" .. id, id .. " : attente à elle")
-		egal(ToolIdle.fallbackFor("ToolIdle_" .. id), "ToolIdle_" .. attente, id .. " : attente d'avant, tant que la sienne manque")
-		verifie(spec["ToolIdle_" .. attente] ~= nil, id .. " : attente d'avant au contrat")
-		local function rien() return false end
+		egal(ToolIdle.fallbackFor("ToolIdle_" .. id), nil, id .. " : pas d'attente d'avant")
+		verifie(type(tool.Before) == "table" and next(tool.Before) == nil and tool.FullHits == true, id .. " : Before vide, FullHits")
+		egal(tool.HitAnimation, repli, id .. " : repli HitAnimation")
 		local function tout() return true end
-		local function sansUnCoup(name) return name ~= trois[2] end
-		for cas, has in { ["rien de posé"] = rien, ["un coup manque"] = sansUnCoup } do
-			egal(table.concat(HitVariants.forWeapon(tool, has).HitAnimations, " "), avant, `{id}, {cas} : coups d'avant`)
-		end
-		for name in string.gmatch(avant, "%S+") do
-			verifie(spec[name] ~= nil and sons[name] ~= nil, `{id} : {name}, coup d'avant au contrat et sonore`)
-		end
+		egal(table.concat(HitVariants.forWeapon(tool, function() return false end).HitAnimations, " "), siens, id .. " : ses coups, jamais ceux d'une autre arme")
 		egal(table.concat(BodyHits.names(HitVariants.forWeapon(tool, tout), false, tout), " "), table.concat(coupsDe(arme, "_Full"), " "), id .. " : tout posé, coups corps entier")
 	end
 	for zone, kit in KITS do

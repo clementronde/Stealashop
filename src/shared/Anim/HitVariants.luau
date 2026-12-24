@@ -5,9 +5,10 @@
 --
 --   HitVariants.on() -> boolean
 --   HitVariants.StopFade : number                      Config/AnimFeel.VariantStopFade
---   HitVariants.pick(series, last, roll?) -> string?   un coup de `series` tiré au hasard, jamais `last` si la série en a
+--   HitVariants.pick(series, last, roll?, inOrder?) -> string?   un coup de `series` tiré au hasard, jamais `last` si la série en a
 --                                                       plusieurs ; nil si la série est vide. `roll(n)` rend un entier de
---                                                       1 à n (défaut : Random).
+--                                                       1 à n (défaut : Random). `inOrder` (L-1034, Config/Tools.HitsInOrder) :
+--                                                       celui qui suit `last`, le premier s'il n'y est pas.
 --   HitVariants.swapOn() -> boolean                    L-562 : Features.MovingKickSwap, ou MovingKickSwapDev dans le jeu DEV
 --   HitVariants.forMotion(series, moveMagnitude) -> { string }
 --                                                       L-562 : la série à tirer. Perso en mouvement (moveMagnitude au-dessus
@@ -109,7 +110,7 @@ function HitVariants.forWeapon(def: WeaponDef, has: (string) -> boolean): Weapon
 	}
 end
 
-function HitVariants.pick(series: { string }, last: string?, roll: ((number) -> number)?): string?
+function HitVariants.pick(series: { string }, last: string?, roll: ((number) -> number)?, inOrder: boolean?): string?
 	local count = #series
 	if count == 0 then
 		return nil
@@ -119,6 +120,9 @@ function HitVariants.pick(series: { string }, last: string?, roll: ((number) -> 
 		return series[1]
 	end
 	local skip = table.find(series, last :: any)
+	if inOrder then
+		return series[(skip or 0) % count + 1]
+	end
 	if skip == nil then
 		return series[draw(count)]
 	end

@@ -199,11 +199,10 @@ MarkerSounds.Player = {
 	{ Anim = "Arrested", Marker = "Grab", Sound = "Arrested_Grab" },
 } :: { Entry }
 
--- L-1034 : coups des armes neuves des zones 7 à 12, V0 : son lourd, sauf les baguettes et l'épée (comme le Khopesh).
+-- L-1034 : coups des armes neuves des zones 7 à 12, V0 : le son de leur HitAnimation (Config/Tools), léger ou lourd.
 for _, weapon in Animations.ZoneWeapons3 do
-	local light = weapon.Id == "GiantChopsticks" or weapon.Id == "SwordAndShield"
-	local sound = if light then "HitWindow_Impact" else "HitWindowHeavy_Impact"
-	for _, hit in weapon.Hits do
+	local sound = `{weapon.HitAnimation}_Impact`
+	for _, hit in weapon.HitAnimations do
 		table.insert(MarkerSounds.Player, { Anim = hit, Marker = "Impact", Sound = sound })
 		table.insert(MarkerSounds.Player, { Anim = `{hit}_Full`, Marker = "Impact", Sound = sound })
 	end

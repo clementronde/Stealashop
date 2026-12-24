@@ -13,6 +13,8 @@
 --   ToolIdle.fullFor(tool) -> string?                      L-998 : la version corps entier de l'attente propre de cette arme
 --                                                          (« _Full »), jouée à l'arrêt par AnimationController ; nil : l'arme
 --                                                          n'en a pas, ou Features.WeaponOwnAnims coupé.
+--   ToolIdle.heldFor(tool) -> string?                      L-1034 : l'attente d'une arme HoldIdle (Config/Tools), qu'AnimationController
+--                                                          joue lui-même tant qu'elle est en main ; nil : les autres.
 
 local Shared = script.Parent.Parent
 local ConfigFolder = Shared:WaitForChild("Config")
@@ -52,8 +54,11 @@ function ToolIdle.fallbackFor(name: string): string?
 	return if old then ToolIdle.Prefix .. old else nil
 end
 
--- L-998 : cette arme prend son attente propre ; sinon celle d'avant (Before.Idle).
+-- L-998 : cette arme prend son attente propre ; sinon celle d'avant (Before.Idle). L-1034 : HoldIdle, toujours la sienne.
 local function ownIdle(def: Tools.Tool): boolean
+	if def.HoldIdle then
+		return true
+	end
 	return def.Before ~= nil
 		and ToolIdle.ownPosesOn()
 		and (Features.WeaponOwnAnims == true or (Features.WeaponOwnAnimsDev == true and isDev))
@@ -75,6 +80,11 @@ end
 function ToolIdle.fullFor(tool: Instance): string?
 	local def = weaponOf(tool)
 	return if def and def.Idle and ownIdle(def) then `{ToolIdle.Prefix}{def.Idle}_Full` else nil
+end
+
+function ToolIdle.heldFor(tool: Instance): string?
+	local def = weaponOf(tool)
+	return if def and def.HoldIdle then `{ToolIdle.Prefix}{def.Idle}` else nil
 end
 
 function ToolIdle.nameFor(tool: Instance, twoHands: boolean): string?
