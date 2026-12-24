@@ -433,6 +433,21 @@ for _, store in stores do
 	check(resets(store) <= r6[store] + 2 and count(boxes(store)) <= 10, `N6k {store.Name} : plus rien ne se remet à neuf entre deux passages`)
 end
 
+-- Cantin 24/12 : « la nuit va durer la moitié de la durée du jour » : jour 8 min (30 s d'alerte comprises), nuit 4 min.
+section("N6z Durée de la nuit, horloge naturelle")
+Night.SkipTo("Warning", 1)
+advance(1.5)
+local nightLeft = Night.GetPhaseEndsAt() - Workspace:GetServerTimeNow()
+if ON then
+	check(Night.IsNight() and math.abs(nightLeft - 239.5) < 1.5, `N6z la nuit dure 4 min ({nightLeft} s après 0,5 s)`)
+	Night.SkipTo("Night", 1)
+	advance(1.5)
+	local dayLeft = Night.GetPhaseEndsAt() - Workspace:GetServerTimeNow()
+	check(not Night.IsNight() and math.abs(dayLeft + 30 - 479.5) < 1.5, `N6z le jour garde ses 8 min ({dayLeft + 30} s)`)
+else
+	check(Night.IsNight() and nightLeft <= 120, `N6z rue fermée : jamais plus de 2 min ({nightLeft} s)`)
+end
+
 section("N7 Rien d'autre que les magasins PNJ")
 check(truck.Parent == Workspace, "N7a rayon d'événement : jamais touché par quatre passages")
 check(strikes(ada) + strikes(bob) + strikes(cara) == 0, "N7b aucune sanction de l'anti-triche")

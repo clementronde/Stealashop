@@ -72,7 +72,7 @@
 --
 -- Cantin 23/12 (Features.NightStreetOpen / …Dev, lu une fois à l'Init, publié dans l'attribut NightStreetOpen du
 -- Workspace) : « Durant la nuit, il n'y a plus de barrière et il n'y a plus de téléportation. » Allumé, la nuit garde son
--- ciel, sa musique, son compte à rebours et sa durée entière (NightDuration), et rien d'autre ne sépare la nuit du jour :
+-- ciel, sa musique, son compte à rebours et sa durée entière (OpenNightDuration), et rien d'autre ne sépare la nuit du jour :
 --   - le mur ne monte pas, ni passage, ni renvoi, ni téléportation, aucun portage perdu, pas de vigile de nuit (même
 --     avec NightGuards), la rue n'est pas vidée (NightClearsCorridor sans effet), la nuit n'est plus raccourcie ;
 --   - « au passage du jour à la nuit, ça reset ; au passage de la nuit au jour, ça reset » : aux deux passages, chaque
@@ -796,7 +796,7 @@ local function lengthOf(target: Phase): number
 	elseif target == "Warning" then
 		return math.max(math.min(Night.WarningDuration, Night.DayDuration), 0)
 	end
-	return math.max(Night.NightDuration, 0)
+	return math.max(if streetOpen then Night.OpenNightDuration else Night.NightDuration, 0)
 end
 
 local function publish(nightFallsAt: number)

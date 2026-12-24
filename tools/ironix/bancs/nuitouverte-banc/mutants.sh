@@ -9,6 +9,7 @@ S=$D/StoreHeistService.luau
 R=$D/Heist/NightReset.luau
 # nom|passe|fichier|perl
 LISTE="
+duree-de-nuit|on|$N|s/if streetOpen then Night\.OpenNightDuration else/if false then 0 else/
 aube-sans-remise|on|$N|s/openPassage\(MESSAGES\.DawnOpen\)/local _ = 0/
 nuit-sans-remise|on|$N|s/openPassage\(MESSAGES\.NightfallOpen\)/local _ = 0/
 mur-et-renvoi|on|$N|s/(local function nightfall\(\)\r?\n\t)if streetOpen then/\${1}if false then/

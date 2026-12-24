@@ -1,6 +1,6 @@
 --!strict
 -- Cycle jour / nuit, une seule horloge par serveur (Partie 1, section 5.12, NightCycleService).
--- Un cycle = Jour (8 min, dont l'alerte des 30 dernières secondes) puis Nuit (2 min) ;
+-- Un cycle = Jour (8 min, dont l'alerte des 30 dernières secondes) puis Nuit (4 min rue ouverte, 2 min rue fermée) ;
 -- l'aube est instantanée.
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
@@ -17,7 +17,10 @@ export type Phase = "Day" | "Warning" | "Night"
 local Night = {
 	DayDuration = 8 * 60,
 	WarningDuration = 30, -- les 30 dernières secondes du jour
-	NightDuration = 2 * 60,
+	NightDuration = 2 * 60, -- rue fermée la nuit (Features.NightStreetOpen coupé)
+	-- Cantin 24/12 : « la durée de la nuit va durer la moitié de la durée du jour » : 8 min de jour, 4 min de nuit. Rue ouverte
+	-- seulement (NightStreetOpen) : fermée, on attendrait 4 min devant le mur.
+	OpenNightDuration = 4 * 60,
 	-- V0 d'Ironix (2026-11-08, liaison L-078), absent du doc : dès que plus aucun joueur n'est dans le
 	-- couloir, la nuit ne dure plus qu'au plus ce nombre de secondes (on n'attend plus devant le mur
 	-- pour rien). Les rayons se remplissent toujours à la tombée de la nuit.
