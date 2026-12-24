@@ -26,14 +26,13 @@ names=(
 	"l970-repli-perdu"
 	"titres-jamais-ecrits"
 	"titres-pas-rendus"
-	"titres-troisieme-colonne"
 	"titres-malgre-heading"
 	"active-trop-long"
 	"note-trois-lignes"
 	"note-sans-crochetage"
 )
-files=("$VIEW" "$VIEW" "$VIEW" "$DETAILS" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW")
-variantes=(on on on on on on notint l970 l970 l970 l970 l970 l970 l970 l970 on on on on on on on on)
+files=("$VIEW" "$VIEW" "$VIEW" "$DETAILS" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW")
+variantes=(on on on on on on notint l970 l970 l970 l970 l970 l970 l970 l970 on on on on on on on)
 froms=(
 	'not fix or not crate, not fix or crate'
 	'			tidySection(section)'
@@ -51,9 +50,8 @@ froms=(
 	'		mutations.template = nil'
 	'writeRow(frame, "RarityName", label, line, offer, mutationTexts)'
 	'if current.pickTabs.template then current.pickTabs else current.tabs'
-	'local rewrite = offer.WithoutWith == true or column == "Active"'
+	'local rewrite = offer.WithoutWith == true'
 	'		setText(label, posed)'
-	'local rewrite = offer.WithoutWith == true or column == "Active"'
 	'headingTitles and not onHeading and rewrite'
 	'Active = "WHEN ACTIVE"'
 	'RoundedEnd = "%s · rounded'
@@ -78,7 +76,6 @@ tos=(
 	'current.pickTabs'
 	'local rewrite = false'
 	'		-- mutant'
-	'local rewrite = offer.WithoutWith == true'
 	'headingTitles and rewrite'
 	'Active = "When your boost is active"'
 	'RoundedEnd = "%s\nRounded'

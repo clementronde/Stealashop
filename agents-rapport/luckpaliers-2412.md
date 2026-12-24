@@ -49,7 +49,10 @@ Statut : `Codé`, `Vérifié auto`. Interrupteur `LuckLadder` : éteint en PROD,
   - *boutique* : vraie boutique et vraie vue ODDS, écrans v38 (cartes de Clément, une seule carte ×2, aucune carte Luck dans `DealsSection`) et d'aujourd'hui, PROD, Ids à 0, essai gratuit, compte restreint, MAX.
   - *serveur* : vrai `MonetizationService` : achats un par un, faux signal d'achat refusé, retour, 1 200 objets de caisse payante à ×4 et ×64, PROD à l'Id 0.
 - **`luckpaliersmut`** : 31 mutants, un par règle, dont deux Ids DEV inversés et un Id posé en PROD.
-- **Attentes changées exprès** (L-970, copies `.avant-l970note`) : `oddsfix` (notes et « WHEN ACTIVE », trois mutants de plus) et `l885` (mention d'arrondi courte, écran sans `RoundNote`).
+- **Attentes changées exprès** (L-970, copies `.avant-l970note`) : `oddsfix` (notes et « WHEN ACTIVE » ; trois mutants de plus, un retiré : la règle qu'il cassait n'existe plus) et `l885` (mention d'arrondi courte, écran sans `RoundNote`).
+
+- **Lancements** : 21 bancs essentiels (dont `luckpaliers`, `luckp3`, `oddsfix`, `caisse5`, `odds2`, `oddsconform`, `robuxcrate`, `boutiquev38`, `catalogue950`, `cadeau`, `offres984`, `publicationpaires`) puis 46 voisins et mutants : dossiers dans le rendu. Typecheck 28 / 1, comme la base.
+- **Deux rouges d'avant ce lot** : a294 et a412 attendent 6 objets dans la caisse, elle en a 5 au DEV depuis c7319b20. Mêmes échecs sur le code de la base.
 
 ## Vu, pas touché
 

@@ -46,9 +46,9 @@
 -- 24/12 (L-970) : une section dont le Heading n'a pas NowTitle, AfterTitle ou WhenActiveTitle a ses titres dans ColNow,
 -- ColAfter et ColWhenActive, écrits « NOW » et « AFTER » par Clément alors que les colonnes sont « sans » et « avec » le boost
 -- (OddsWithoutWith) : le code y écrit « WITHOUT » et « WITH ».
--- OddsWithoutWith coupé : « NOW » et « AFTER » de Clément, justes alors, sont rendus ; caisse ou ChanceHeadingTitles coupé :
+-- OddsWithoutWith coupé : les textes de Clément, justes alors, sont rendus ; caisse ou ChanceHeadingTitles coupé :
 -- tous ses textes.
--- 24/12 (L-970, textes trop longs au téléphone) : cette troisième colonne dit « WHEN ACTIVE » ; la note tient sur deux lignes
+-- 24/12 (L-970, textes trop longs au téléphone) : la troisième colonne dit « WHEN ACTIVE », partout ; la note tient sur deux lignes
 -- (noteFor) : ce que l'offre change (somme des ×N, durée), puis à quel crochetage valent ces chances et leur arrondi.
 -- L-1035 : les six paliers de Luck permanente (×2 à ×64) ont cette vue, sans puis avec le palier de la carte. Caisse exclusive : dès
 -- que la chance du joueur vide une rareté (ses lignes : 0 %, le vrai tirage), la note dit la plus basse qui sort encore.
@@ -973,7 +973,7 @@ function ChanceView.Refresh()
 		for _, column in { "Now", "After", "Active" } do
 			local field = if column == "Active" then "WhenActive" else column
 			local onHeading = section.heading ~= nil and Find.path(section.heading, field .. "Title") ~= nil
-			local rewrite = offer.WithoutWith == true or column == "Active" -- sinon « NOW » et « AFTER » de Clément sont justes
+			local rewrite = offer.WithoutWith == true -- sinon « NOW », « AFTER » et « WHEN ACTIVE » de Clément sont justes
 			writeColumnTitle(current, section, field, if headingTitles and not onHeading and rewrite and hasColumn(offer, column) then columnTitle(offer, column) else nil)
 		end
 	end
