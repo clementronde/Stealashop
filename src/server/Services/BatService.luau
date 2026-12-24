@@ -118,6 +118,10 @@
 --   BatService.IsHeld(player) -> boolean
 --       22/12 : point d'accroche, `player` est-il retenu par un équipement (piège, menottes, lasso) ? Il ne frappe pas et ne
 --       ramasse rien. false par défaut ; GearService le remplace (Features.Gear). Appelé à chaque coup et ramassage, sans yield.
+--   BatService.HitPaused(hitter?, target) -> boolean
+--       L-1036 : point d'accroche, l'écran de duel du verrou est-il devant l'un des deux ? Le coup, qui aurait porté, est alors refusé
+--       (aucun effet, la recharge du frappeur lui est rendue). false par défaut ; PvPService le remplace. hitter nil : le bot.
+--       Lu en dernier dans candidateFor : batte, bot et équipements (_Gear.Candidate). Sans yield.
 --   BatService.IsRagdolled(player) -> boolean   a503 : au sol après un coup de batte libre (avant le relevé)
 --   BatService.Fling(player, direction, distance, airTime) -> boolean
 --       L-800 b : projection en ragdoll vers `direction` (voir la fonction) ; PvPService l'appelle (Features.ShopDefenseFling).
@@ -311,6 +315,7 @@ local GROUND_RAY_DOWN = 50
 local SHIELD_NOTICE_INTERVAL = 3
 local SHIELD_REFUSAL = "bouclier débutant"
 local SHIELD_REFUSAL_FREE = "bouclier débutant (mains vides)" -- a503 : usage « Free »
+local DUEL_REFUSAL = "écran de duel du verrou" -- L-1036
 -- a503 : pièces du ragdoll posées par ce service (Shared/Ragdoll), et relevé posé LAND_LIFT studs au-dessus du sol
 -- (comme GlassThrowService) ; sol cherché LAND_RAY_DOWN studs sous le HumanoidRootPart.
 local RAGDOLL_NAME = "BatRagdoll"
@@ -621,6 +626,11 @@ function BatService.IsHeld(_player: Player): boolean
 	return false
 end
 
+-- L-1036 : point d'accroche (voir l'en-tête), remplacé par PvPService.
+function BatService.HitPaused(_hitter: Player?, _target: Player): boolean
+	return false
+end
+
 function BatService.OnHit(listener: HitListener): () -> ()
 	table.insert(hitListeners, listener)
 	return function()
@@ -767,6 +777,9 @@ local function candidateFor(
 		end
 	elseif distance > 1e-3 and not CatchReach.CanTouch(hitterRoot.Position, root, rayParams()) then
 		return nil, "un mur entre eux"
+	end
+	if BatService.HitPaused(hitter, other) then
+		return nil, DUEL_REFUSAL -- en dernier : le coup aurait porté, sa recharge est rendue (onSwingBat)
 	end
 	return {
 		player = other,
@@ -1119,6 +1132,7 @@ local function onSwingBat(player: Player)
 		refuse(player, "SwingBat refusé : retenu par un équipement")
 		return
 	end
+	local lastBefore, nextBefore = lastSwingAt[player], nextSwingAt[player]
 	lastSwingAt[player] = now
 	nextSwingAt[player] = math.max(now, nextSwingAt[player] or -math.huge) + Bat.Cooldown
 
@@ -1128,6 +1142,7 @@ local function onSwingBat(player: Player)
 	local refusals: { string } = {} -- joueurs à portée refusés, pour la sortie
 	local shieldRefused = false
 	local freeShieldRefused = false -- a503
+	local duelRefused = false -- L-1036
 	for _, other in Players:GetPlayers() do
 		if other == player then
 			continue
@@ -1143,6 +1158,7 @@ local function onSwingBat(player: Player)
 				best = candidate
 			end
 		else
+			duelRefused = duelRefused or reason == DUEL_REFUSAL
 			local otherRoot = bodyOf(other)
 			if otherRoot and (otherRoot.Position - root.Position).Magnitude <= Bat.Range * REFUSAL_LOG_RANGE then
 				table.insert(refusals, `{other.Name} : {reason}`)
@@ -1155,6 +1171,10 @@ local function onSwingBat(player: Player)
 	if target == nil then
 		if #refusals > 0 then
 			log(`{player.Name} frappe dans le vide ({table.concat(refusals, " ; ")})`)
+		end
+		if duelRefused then
+			lastSwingAt[player], nextSwingAt[player] = lastBefore, nextBefore -- L-1036 : la recharge n'est pas consommée
+			return
 		end
 		if (shieldRefused or freeShieldRefused) and now - (lastShieldNotice[player] or -math.huge) >= SHIELD_NOTICE_INTERVAL then
 			lastShieldNotice[player] = now

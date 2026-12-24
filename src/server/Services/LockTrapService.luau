@@ -4,7 +4,7 @@
 -- dedans a Duration (15) s pour les frapper ; ensuite ils s'échappent en fonçant dans une vitre. Dedans, ils gardent leurs
 -- actions (vol au présentoir ou au sol, portage, sortie avec l'objet : PvPService garde leur fenêtre de vol, Cantin 17/12).
 --
--- Le serveur décide tout, à chaque image (rien ne vient du client, aucun remote neuf) :
+-- Le serveur décide tout, à chaque image (rien ne vient du client) :
 --   - Déclencheur : la boutique d'un vrai joueur passe de « pas verrouillée » à « verrouillée » (Shared/ShopGlassExit.Locked :
 --     attribut LockedUntil de la parcelle, donc tout verrou : invite, bouton au sol, Lock 10 min, Long Lock, méga lock).
 --     Chaque autre joueur vivant qui est dedans à ce moment (Shared/ShopInside) est enfermé jusqu'à maintenant + Duration,
@@ -37,12 +37,18 @@
 --   après, lui aussi traverse les murs invisibles de SA boutique depuis l'intérieur (même passage, même éclat de la vitre,
 --   refermé derrière lui) ; état « Chase » tant qu'il l'a. Verrou fini, mort, départ : retiré. Coupé : « Escaping », comme avant.
 -- Vitre passée entre deux relevés (Features.UpperGlassBurst) : elle éclate aussi (voir `burst`).
+-- Écran de duel (L-1036, Clément et Cantin 24/12 ; Features.LockDuelIntro / …Dev, lu au verrou ; Config/LockTrap.Duel) : le remote
+--   LockDuel part une fois par piège, à la création des fiches, à chaque joueur enfermé par ce verrou et au propriétaire (sauf si
+--   son décompte court déjà pour un autre enfermé). L'écran s'ouvre Lead s après le verrou et dure Length s : pendant ce temps,
+--   aucun coup ne compte pour ceux qui le voient (InDuel, accroche PvPService.HitsPaused) ; leurs Duration s commencent à sa fin.
+--   Coupé : ni remote, ni pause, décompte depuis le verrou, comme avant.
 -- Coupé : rien n'est posé, l'accroche répond toujours non, tout ce qui était en cours est retiré au passage suivant.
 --
 -- API (serveur ; bancs) :
 --   LockTrapService.IsOn() -> boolean
 --   LockTrapService.Step()                                  un passage (appelé à chaque image)
 --   LockTrapService.Holds(player, plot) -> boolean          retenu dans cette boutique verrouillée (pas de sortie par le serveur)
+--   LockTrapService.InDuel(player) -> boolean               son écran de duel est ouvert : aucun coup ne compte pour lui
 --   LockTrapService.GetState(player) -> { Plot: Model, EndsAt: number, Escaping: boolean }?
 
 local Players = game:GetService("Players")
@@ -53,6 +59,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage.Shared
 local LockTrap = require(Shared.Config.LockTrap)
 local LiveFeatures = require(Shared.LiveFeatures)
+local Net = require(Shared.Net.Net)
 local ShopGlassExit = require(Shared.ShopGlassExit)
 local ShopInside = require(Shared.ShopInside)
 
@@ -61,6 +68,7 @@ local PlotService = require(script.Parent.PlotService)
 local PvPService = require(script.Parent.PvPService)
 
 local STATES = LockTrap.States
+local DUEL = LockTrap.Duel
 local BOUNDS_NAME = "Bounds" -- contrat 10.4
 local BURST_GAP = 1 -- s entre deux vitres éclatées par un même joueur (une vitre éclate une fois, pas à chaque image)
 
@@ -76,6 +84,8 @@ type Record = {
 	LastAt: number,
 	BurstAt: number,
 	Peak: number, -- LockExitNoReentry : plus grande distance hors des murs depuis que son passage est ouvert (0 dedans)
+	DuelEnd: number, -- LockDuelIntro : heure serveur de fin de son écran de duel (0 : pas d'écran)
+	OwnerSees: boolean, -- LockDuelIntro : le propriétaire voit cet écran lui aussi
 }
 
 type Wanted = { State: string, EndsAt: number? }
@@ -88,6 +98,7 @@ local records: { [Player]: Record } = {}
 local chases: { [Player]: Record } = {}
 local lockedBefore: { [Model]: boolean? } = {}
 local marked: { [Player]: boolean } = {} -- joueurs qui portent nos attributs
+local duelCount = 0 -- LockDuelIntro : numéro du dernier écran de duel de ce serveur
 local boundsOf: { [Model]: BasePart? } = setmetatable({}, { __mode = "k" }) :: any
 
 local function log(message: string)
@@ -145,12 +156,49 @@ local function drop(record: Record, why: string)
 	log(`{record.Player.Name} : fin dans {record.Plot.Name} ({why})`)
 end
 
+-- LockDuelIntro : envoie l'écran de duel qui finit à `duelEnd` aux joueurs que ce verrou vient d'enfermer dans `plot` (fiches du
+-- même DuelEnd), et au propriétaire si aucun décompte ne court déjà pour lui. En face de lui : tous ceux dont le décompte court.
+local function announceDuel(plot: Model, owner: Player, duelEnd: number, now: number)
+	local team: { Record } = {}
+	local ownerSees = true
+	for _, record in records do
+		if record.Plot == plot and now < record.EndsAt then
+			table.insert(team, record)
+			ownerSees = ownerSees and record.DuelEnd == duelEnd
+		end
+	end
+	local _, ownerRoot = body(owner)
+	local function distance(record: Record): number
+		local _, root = body(record.Player)
+		return if root and ownerRoot then (root.Position - ownerRoot.Position).Magnitude else 0
+	end
+	table.sort(team, function(a: Record, b: Record): boolean
+		return distance(a) < distance(b)
+	end)
+	local thieves: { number } = {}
+	for index = 1, math.min(#team, DUEL.MaxThieves) do
+		table.insert(thieves, team[index].Player.UserId)
+	end
+	duelCount += 1
+	for _, record in team do
+		if record.DuelEnd == duelEnd then
+			record.OwnerSees = ownerSees
+			Net.Server.LockDuel:Fire(record.Player, duelCount, owner.UserId, duelEnd - DUEL.Length, table.unpack(thieves))
+		end
+	end
+	if ownerSees then
+		Net.Server.LockDuel:Fire(owner, duelCount, owner.UserId, duelEnd - DUEL.Length, table.unpack(thieves))
+	end
+end
+
 -- Verrou de `plot` vu maintenant ; au passage de « pas verrouillée » à « verrouillée », ceux qui sont dedans sont enfermés.
 local function sync(plot: Model, now: number): boolean
 	local owner = PlotService.GetOwner(plot)
 	local locked = owner ~= nil and ShopGlassExit.Locked(plot, now)
 	if locked and owner ~= nil and lockedBefore[plot] ~= true then
 		local box = bounds(plot)
+		local duelEnd = if LiveFeatures.On("LockDuelIntro") then now + DUEL.Lead + DUEL.Length else 0
+		local trapped = false
 		for _, player in Players:GetPlayers() do
 			if player == owner or box == nil then
 				continue
@@ -171,15 +219,24 @@ local function sync(plot: Model, now: number): boolean
 				Character = character,
 				Plot = plot,
 				Owner = owner,
-				EndsAt = now + LockTrap.Duration,
+				EndsAt = (if duelEnd > 0 then duelEnd else now) + LockTrap.Duration,
 				Pass = nil,
 				Free = false,
 				Last = nil,
 				LastAt = 0,
 				BurstAt = -math.huge,
 				Peak = 0,
+				DuelEnd = duelEnd,
+				OwnerSees = false,
 			}
+			trapped = true
 			log(`{player.Name} enfermé {LockTrap.Duration} s dans {plot.Name} (verrou de {owner.Name})`)
+		end
+		if trapped and duelEnd > 0 then
+			local ok, err = pcall(announceDuel :: any, plot, owner, duelEnd, now)
+			if not ok then
+				warn(`[LockTrapService] écran de duel : {err}`) -- le piège continue sans lui
+			end
 		end
 	end
 	lockedBefore[plot] = if locked then true else nil
@@ -194,6 +251,18 @@ function LockTrapService.Holds(player: Player, plot: Model): boolean
 	local locked = sync(plot, Workspace:GetServerTimeNow())
 	local record = records[player]
 	return locked and record ~= nil and record.Plot == plot and not record.Free
+end
+
+-- L'écran de duel de `player` est ouvert en ce moment (accroche PvPService.HitsPaused).
+function LockTrapService.InDuel(player: Player): boolean
+	local now = Workspace:GetServerTimeNow()
+	for _, record in records do
+		if now < record.DuelEnd and now >= record.DuelEnd - DUEL.Length
+			and (record.Player == player or (record.OwnerSees and record.Owner == player)) then
+			return true
+		end
+	end
+	return false
 end
 
 function LockTrapService.GetState(player: Player): { Plot: Model, EndsAt: number, Escaping: boolean }?
@@ -288,6 +357,8 @@ local function chaseStep(owners: { [Player]: Wanted }, plots: { [Player]: Model 
 					LastAt = 0,
 					BurstAt = -math.huge,
 					Peak = 0,
+					DuelEnd = 0,
+					OwnerSees = false,
 				}
 			end
 		end
@@ -450,6 +521,7 @@ end
 function LockTrapService.Init()
 	-- PvPService : un joueur retenu n'est pas sorti devant la porte d'une boutique verrouillée (accroche, « non » par défaut).
 	PvPService.KeepsInside = LockTrapService.Holds
+	PvPService.HitsPaused = LockTrapService.InDuel
 	Players.PlayerRemoving:Connect(function(player: Player)
 		marked[player] = nil
 		for _, record in table.clone(records) do
