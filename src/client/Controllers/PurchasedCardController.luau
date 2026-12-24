@@ -187,7 +187,7 @@ local function show(gui: ScreenGui, purchase: Purchase)
 	local entry = bind(gui)
 	local product = Monetization.ProductByKey[purchase.key]
 	setText(gui, "Card.Tag", SPEC.Tag)
-	setText(gui, "Card.ItemName", if product then product.DisplayName else "")
+	setText(gui, "Card.ItemName", if product then string.upper(product.DisplayName) else "") -- L-1042 : en capitales
 	entry.gain.Text = string.format(SPEC.Gain, Format.money(purchase.amount))
 	local icon = Find.path(gui, "Card.Icon")
 	local image = if product then packImage(purchase.key, product.Icon) else nil

@@ -101,7 +101,7 @@ end
 
 local function fill(current: State, info: Info, def: Items.Item)
 	local rarity = Rarities.ById[def.Rarity]
-	setText(current, "ItemName", def.DisplayName) -- sans RarityFx : il reste blanc
+	setText(current, "ItemName", string.upper(def.DisplayName)) -- L-1042 : en capitales ; sans RarityFx : il reste blanc
 	local label = setText(current, "Rarity", rarity.DisplayNameUpper)
 	if label then
 		current.rarity = label

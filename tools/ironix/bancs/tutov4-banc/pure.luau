@@ -487,7 +487,13 @@ do
 	for _ in string.gmatch(SOURCES[VC], "Net%.Client") do client += 1 end
 	check(not has(VC, "FireServer") and sends == 1 and client == 1 and has(VC, "\tV7S.Net.Client.TrainLeave:Fire()\n"), `un seul envoi au serveur, TrainLeave ({sends}, {client})`)
 end
-check(has(VC, "UIAspectRatioConstraint") and not has(VC, "fromOffset"), "repli : tailles en Scale, UIAspectRatioConstraint, aucune taille en pixels")
+-- L-1037 (attente changée exprès, Clément 24/12 : sa coche fait 24 px) : une seule taille en pixels, celle de CheckIcon dans
+-- V7S.PlaceCheck, qui ne touche jamais le repli ; toute autre reste rouge.
+do
+	local pixels = 0
+	for _ in string.gmatch(SOURCES[VC], "fromOffset") do pixels += 1 end
+	check(has(VC, "UIAspectRatioConstraint") and pixels == 1 and has(VC, "\tcheck.Size = UDim2.fromOffset(size, size)\n") and has(VC, "bounds == nil or objective.fallback then"), `repli : tailles en Scale, UIAspectRatioConstraint, aucune taille en pixels sauf la coche de Clément ({pixels})`)
+end
 check(has(TC, "wantedVeil = V2.Veil and focusButton ~= nil and focusButton ~= guiOverride"), "voile seulement pour la carte d'une boutique, jamais sur la barre")
 -- L-893 (attente changée exprès, décision de Cantin du 14/12 : le voile de Clément) : le cadre de V2 ne revient qu'avec le v4 sans
 -- marques (voile, rectangle sobre) ; avec marques, toujours ni cadre ni voile ; jamais de contour.
