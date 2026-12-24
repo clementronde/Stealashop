@@ -653,7 +653,8 @@ local function dress(v: View, c: Candidate)
 	task.defer(placeValues) -- TextBounds du nouveau texte
 end
 
--- 24/12 : l'arme proposée s'achète aussi en Robux, si Clément a posé le bouton : montré seulement en vente, avec son prix écrit.
+-- 24/12 : l'arme proposée s'achète aussi en Robux, si Clément a posé le bouton : montré seulement quand ItemRobuxButton y écrit un
+-- prix (« Soon » ou achats fermés : caché).
 local function robuxApi(): any
 	local ok, api = pcall(function(): any
 		return (require :: any)(Shared:FindFirstChild("ItemRobuxButton"))
@@ -670,9 +671,7 @@ local function refreshRobux()
 	local shown = false
 	if c ~= nil and moment ~= nil and c.kind == "Weapon" then
 		local api = robuxApi()
-		local Monetization = require(Config:WaitForChild("Monetization")) :: any
-		local offer = Monetization.ItemRobux.ByItem[c.id]
-		if api ~= nil and offer ~= nil and offer.Ready and offer.Id ~= 0 and not Monetization.PurchasesBlocked() then
+		if api ~= nil then
 			api.Apply(v.banner, c.id, ownedSet(OWNED_TOOLS, nil)[c.id] == true)
 			local _, label = api.Of(v.banner)
 			shown = button.Visible and label ~= nil and tonumber(label.Text) ~= nil
