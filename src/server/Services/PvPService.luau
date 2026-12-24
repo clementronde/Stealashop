@@ -124,6 +124,10 @@
 -- L-605 (Clément, 03/12 ; Features.ShopDefenseMark / …Dev) : qui frappe la porte d'un vrai joueur est marqué (contour
 -- rouge à travers les murs chez le propriétaire, batte du propriétaire partout) et l'interdiction dure
 -- PvP.DefenseKickCooldown (30) s au lieu de 60 : voir « Marquage du casseur », plus bas.
+-- L-1044 (Clément, 24/12 ; Features.HitThroughOwnGlass / …Dev, Services/PvP/OwnGlass) : resté dans sa boutique, le propriétaire
+-- frappe aussi à travers sa propre vitre celui qui la casse ou qui y est marqué (BatService.GlassPass, branché dans Init) ;
+-- personne d'autre, aucune autre vitre, aucun mur. La vitre ne prend rien. Frappé ainsi, il est dehors : jamais projeté à
+-- travers une vitre (kickOut), seulement vers l'extérieur de la parcelle.
 -- Un joueur mort dans le volume Bounds d'une boutique qui n'est pas la sienne (joueur ou bot) prend la
 -- même interdiction sur cette boutique (pièges de l'arbre à venir compris). Interdictions oubliées au
 -- départ du joueur, et celles d'une boutique quand son propriétaire part (OnPlotReleased).
@@ -458,10 +462,11 @@ end
 type BatApi = {
 	IsIntruder: (hitter: Player, target: Player) -> boolean,
 	IsBotIntruder: (plot: Model, target: Player) -> boolean, -- a177
-	OnHit: (listener: (hitter: Player, target: Player, usage: string, payload: any) -> ()) -> () -> (),
+	OnHit: (listener: (hitter: Player, target: Player, usage: string, payload: any, glass: boolean?) -> ()) -> () -> (),
 	-- Vague 37 : coups du bot (absent d'un ancien BatService).
 	OnBotHit: ((listener: (plot: Model, target: Player, usage: string, payload: any) -> ()) -> () -> ())?,
 	HitPaused: ((hitter: Player?, target: Player) -> boolean)?, -- L-1036 (absent d'un ancien BatService)
+	GlassPass: ((hitter: Player, target: Player) -> any)?, -- L-1044 (absent d'un ancien BatService)
 	-- L-800 b : projection en ragdoll (absent d'un ancien BatService).
 	Fling: ((player: Player, direction: Vector3, distance: number, airTime: number) -> boolean)?,
 }
@@ -2522,13 +2527,15 @@ end
 -- L-800 b (Features.ShopDefenseFling ; `intruderHit` : coup « Intruder » du propriétaire) : l'attaquant, pas projeté à
 -- travers une vitre et les mains vides, part en ragdoll vers l'extérieur de la parcelle (du centre de Bounds vers lui ;
 -- sorti devant la porte d'abord s'il était dedans), PvP.DefenseFling.Distance studs environ (BatService.Fling).
-local function kickOut(plot: Model, target: Player, why: string, duration: number?, hitter: Player?, intruderHit: boolean?): boolean
+-- L-1044 (`glass` : coup passé par la vitre) : la cible est dehors, contre la vitre ; Bounds va plus loin que les murs (derrière
+-- le mur du fond), et throwThrough la ferait traverser la boutique : pas de throwThrough.
+local function kickOut(plot: Model, target: Player, why: string, duration: number?, hitter: Player?, intruderHit: boolean?, glass: boolean?): boolean
 	local seconds = duration or robCooldown()
 	-- a177 : frappé pendant qu'il casse la porte ; L-605 : ou marqué pour l'avoir frappée (lu avant ban, qui l'efface).
 	local breaker = breaking(plot, target) or isMarked(target, plot)
 	ban(target, plot, if breaker then `{why}, en cassant la porte` else why, seconds)
 	local bounds = refsFor(plot).Bounds
-	local thrown = hitter ~= nil and bounds ~= nil and throwThrough(hitter, target, plot, bounds)
+	local thrown = not glass and hitter ~= nil and bounds ~= nil and throwThrough(hitter, target, plot, bounds)
 	local moved = thrown or (bounds ~= nil and putOut(target, plot, bounds))
 	local attack, bat = ShopAttack, BatHooks
 	local fling = if bat then bat.Fling else nil
@@ -2562,7 +2569,7 @@ end
 
 -- Coup de batte réussi (BatService.OnHit, l'effet déjà appliqué : l'objet volé au frappeur est déjà revenu).
 -- Seuls les coups du propriétaire sur un intrus (« Intruder ») ou sur son voleur (« Defend ») comptent ici.
-local function onBatHit(hitter: Player, target: Player, usage: string, _payload: any)
+local function onBatHit(hitter: Player, target: Player, usage: string, _payload: any, glass: boolean?)
 	if usage ~= "Intruder" and usage ~= "Defend" then
 		return
 	end
@@ -2570,7 +2577,7 @@ local function onBatHit(hitter: Player, target: Player, usage: string, _payload:
 	if plot == nil or not present(target) then
 		return
 	end
-	if kickOut(plot, target, if usage == "Intruder" then `frappé dans la boutique par {hitter.Name}` else `frappé par {hitter.Name} avec son objet`, nil, hitter, usage == "Intruder") then
+	if kickOut(plot, target, if usage == "Intruder" then `frappé dans la boutique par {hitter.Name}` else `frappé par {hitter.Name} avec son objet`, nil, hitter, usage == "Intruder", glass) then
 		notify(hitter, string.format(MESSAGES.IntruderOut, target.DisplayName), "Success")
 		log(`{target.Name} sorti de {plot.Name} par son propriétaire {hitter.Name}`)
 	end
@@ -2974,6 +2981,22 @@ function PvPService.Init()
 		bat.IsBotIntruder = isBotIntruder -- a177 (absent d'un ancien BatService : champ ajouté sans effet)
 		bat.HitPaused = function(hitter: Player?, target: Player): boolean -- L-1036
 			return PvPService.HitsPaused(target) or (hitter ~= nil and PvPService.HitsPaused(hitter))
+		end
+		-- L-1044 : protégé, module absent (faux arbre d'un banc) = la vitre bloque, comme avant.
+		local loaded, ownGlass = pcall(function(): any
+			return (require :: any)((script.Parent :: any).PvP.OwnGlass)
+		end)
+		if loaded then
+			bat.GlassPass = function(hitter: Player, target: Player): any
+				if not ownGlass.On() then
+					return nil
+				end
+				local plot = PlotService.GetPlot(hitter)
+				if plot == nil or not PvPService.IsInside(hitter, plot) or not isIntruder(hitter, target) then
+					return nil
+				end
+				return ownGlass.Pass(plot)
+			end
 		end
 		bat.OnHit(onBatHit)
 		local onBotHit = bat.OnBotHit
