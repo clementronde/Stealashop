@@ -1875,7 +1875,7 @@ function Late.giftGuide(player: Player, data: Data): (string?, Vector3?)
 		if at == nil then
 			return nil, nil -- pas affiché, ou un voleur l'a en main
 		end
-		return if player:GetAttribute(MACHINE_ATTRIBUTE) ~= nil then "TakeGiftJump" else "TakeGift", at
+		return if player:GetAttribute(MACHINE_ATTRIBUTE) ~= nil and not auditOn("TutoNoJump") then "TakeGiftJump" else "TakeGift", at
 	elseif state == "Bag" then
 		return "PlaceGift", shopTarget(player)
 	elseif state == "Free" then
@@ -1936,7 +1936,7 @@ function Late.zoneGuide(player: Player, position: Vector3): (string?, Vector3?)
 	local ready = type(speed) == "number" and zone ~= nil and speed >= zone.SpeedRequired
 	local night = Late.nightSoon()
 	if ready and not night then
-		return if onTreadmill then "GoZoneJump" else "GoZone", positionOf(taggedInMap(GATE_TAG, Tutorial.GoalZone))
+		return if onTreadmill and not auditOn("TutoNoJump") then "GoZoneJump" else "GoZone", positionOf(taggedInMap(GATE_TAG, Tutorial.GoalZone))
 	end
 	local treadmill = machinePoint(player, TREADMILL_TAG)
 	if onTreadmill or corridor or treadmill == nil then

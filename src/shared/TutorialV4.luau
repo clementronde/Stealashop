@@ -1227,6 +1227,16 @@ function TutorialV4.Moves(key: string): boolean
 	return MOVES[key] == true
 end
 
+-- L-1037 (Features.TutoNoJump) : la consigne `key` envoie-t-elle ailleurs que sur le tapis (avancer en fait alors descendre) ?
+-- Non : le tapis lui-même, et les messages qui ne demandent pas de bouger.
+local STAYS: { [string]: boolean } = {
+	StepOnTreadmill = true, StayOnTreadmill = true, BackOnTreadmill = true, AfterTrain = true, AfterNightTrain = true,
+	AfterTell1 = true, AfterTell2 = true, BatTip = true, [""] = true,
+}
+function TutorialV4.LeavesTreadmill(key: string): boolean
+	return STAYS[key] ~= true
+end
+
 -- L-893 (v5.1, a) : la flèche rouge sur la cible à l'écran : cx (centre en x), top et bottom (bords haut et bas) en px de
 -- l'écran (w, h). Centre du bord haut, pointe vers le bas, au-dessus du bord ; bord trop haut (sous la consigne) : dans le
 -- rectangle, sous le bord. Rend (parts de l'écran, direction 90° = vers le bas, 0 = vers la droite, sens horaire) ; nil si

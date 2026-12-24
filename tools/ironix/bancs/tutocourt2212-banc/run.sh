@@ -36,7 +36,8 @@ jouer() { # <nom> <passe>
 	"$LUAU" "$(cygpath -w "$out")" > "$TMP/$1.out" 2>&1
 }
 total=0; failed=0
-cp -r "$SRC" "$TMP/depart"; SRC="$TMP/depart"; perl -pi -e 's/^(\tTutoFixes2212(?:Dev)? = )true,/${1}false,/' "$SRC/$F" # lot dix-minutes : le texte d'avant ; le nouveau : banc dixminutes
+cp -r "$SRC" "$TMP/depart"; SRC="$TMP/depart"; perl -pi -e 's/^(\tTutoNoJump(?:Dev)? = )true,/${1}false,/' "$SRC/$F" # L-1037 : les textes « JUMP » d'avant (la PROD) ; allumé : banc tutosaut
+perl -pi -e 's/^(\tTutoFixes2212(?:Dev)? = )true,/${1}false,/' "$SRC/$F" # lot dix-minutes : le texte d'avant ; le nouveau : banc dixminutes
 compter() { # <nom>
 	local line
 	line=$(grep -oE "^[0-9]+ vérification\(s\), [0-9]+ échec\(s\)" "$TMP/$1.out" | tail -1)

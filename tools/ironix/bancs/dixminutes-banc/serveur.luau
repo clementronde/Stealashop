@@ -158,6 +158,7 @@ local function partie(nom, opts)
 		local surTapis = p:GetAttribute("TrainingMachine") ~= nil
 		local tapis = cle == "Step6" or cle == "StandOnTreadmill" or cle == "NightTrain" or cle == "AfterTrain" or cle == "AfterNightTrain"
 		if surTapis then
+			if VRAI_TAPIS then return VRAI_TAPIS(j, if tapis then nil else but) end -- tutosaut-banc : le vrai tapis, jamais de saut
 			if tapis then return end
 			p:SetAttribute("TrainingMachine", nil) -- il saute
 			return
@@ -225,7 +226,7 @@ local function partie(nom, opts)
 		elseif cle == "Step7" and data.Cash >= 110 and fait(2) then
 			data.Cash -= 110
 			table.insert(data.Tools.Owned, "Plunger")
-		elseif tapis then
+		elseif tapis and VRAI_TAPIS == nil then
 			p:SetAttribute("TrainingMachine", "Treadmill")
 		end
 	end
@@ -293,6 +294,7 @@ local function partie(nom, opts)
 			phase = NIGHT_PHASE, ends = if FIN_ALERTE then FIN_ALERTE - heure() else 0, store = p:GetAttribute("StealthStore"), cash = data.Cash,
 			mort = p.Character == nil, held = p:GetAttribute("HeldItem"), attach = j.absent ~= nil and j.parti == true,
 		})
+		if IMAGE then IMAGE(j, j.trames[#j.trames]) end -- tutosaut-banc
 	end
 	if j.absent == nil then leave(j.p) end
 	TRAMES[nom] = j.trames

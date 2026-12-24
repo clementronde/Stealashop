@@ -775,6 +775,50 @@ local function motion(a: { [string]: any }, t: number): CFrame
 		* CFrame.fromAxisAngle(AXES[a.RunAxis] or Vector3.xAxis, math.rad(angle))
 end
 
+-- L-1016 (Clément 24/12, notes/2026-12-24_tapis_tri_colis.md), repris tel quel : colis du tapis Sorting.
+-- RunPath (tours/s) : la pièce suit en boucle les attaches Path01, Path02… de la pièce Frame, depuis sa place RunPhase (0 à 1).
+-- Elle rapetisse au bout de la ligne et regrandit au début, sans saut visible. À t = 0, elle est exactement à sa place.
+local function follow(anim: Anim, model: Instance, group: Group, a: { [string]: any }): boolean
+	local line: { CFrame } = {}
+	local frame = model:FindFirstChild("Frame")
+	while frame ~= nil do
+		local point = frame:FindFirstChild(string.format("Path%02d", #line + 1))
+		if point == nil or not point:IsA("Attachment") then
+			break
+		end
+		table.insert(line, (point :: Attachment).WorldCFrame)
+	end
+	if #line < 2 then
+		return false
+	end
+	local function at(v: number): CFrame
+		local x = v * (#line - 1)
+		local i = math.min(math.floor(x), #line - 2)
+		return line[i + 1]:Lerp(line[i + 2], x - i)
+	end
+	local phase: number, speed: number = a.RunPhase or 0, a.RunPath
+	local home = at(phase):ToObjectSpace(group.pivot)
+	local sizes: { Vector3 } = {}
+	for i, entry in group.parts do
+		save(anim, entry.part, "Size")
+		sizes[i] = entry.part.Size
+	end
+	local last = 1
+	addStep(anim, function(_dt: number, t: number)
+		local v = (phase + speed * t) % 1
+		local s = math.clamp(math.min(v, 1 - v) / 0.05, 0.05, 1)
+		local moved = at(v) * (home.Rotation + home.Position * s)
+		for i, entry in group.parts do
+			if s ~= last then
+				entry.part.Size = sizes[i] * s
+			end
+			entry.part.CFrame = moved * (entry.rel.Rotation + entry.rel.Position * s)
+		end
+		last = s
+	end)
+	return true
+end
+
 local function fromAttributes(anim: Anim, model: Instance, fx: Instance)
 	local burst = fx:FindFirstChild("RunBurst") :: Instance
 	switchOn(anim, burst)
@@ -786,6 +830,9 @@ local function fromAttributes(anim: Anim, model: Instance, fx: Instance)
 		if group ~= nil then
 			if a.RunHit then
 				period, last = a.RunPeriod, 0 -- le premier coup tombe quand le marteau redescend, pas au départ
+			end
+			if a.RunPath and follow(anim, model, group, a) then
+				continue
 			end
 			motion(a, 0) -- attribut mal posé : l'erreur sort ici (pcall de start), pas à chaque image
 			addStep(anim, function(_dt: number, t: number)

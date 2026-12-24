@@ -360,4 +360,114 @@ run(me, true)
 tick(STEP, 5)
 check(Ctl.IsAnimating(bad) and #warns == (if ON then 1 else 0) and bad.Belt.BeltTexture.OffsetStudsV > 0, `attribut mal posé : {#warns} ligne, bande en marche`)
 
+-- 3. Sorting (L-1016, Clément 24/12) : les colis suivent le convoyeur et reviennent en boucle -----------------------
+-- Ligne écrite à la main, 37 attaches comme son modèle : 9 studs vers +X (Path01 à Path19), virage à 90° vers la droite, puis
+-- 9 studs vers +Z (Path19 à Path37) : 18 studs, un tour en 1 / 0,15 s, donc 2,7 studs par seconde.
+bad.Parent = nil
+run(me, false)
+do
+	local mt = getmetatable(CFrame.new()) -- Lerp de Roblox pour ces lignes : droites, tournées autour de Y seulement
+	local before = mt.__index
+	mt.__index = function(cf, k)
+		if k ~= "Lerp" then return before(cf, k) end
+		return function(a, b, f)
+			local angle = math.atan2(a.RightVector:Cross(b.RightVector).Y, a.RightVector:Dot(b.RightVector))
+			return CFrame.new(a.Position + (b.Position - a.Position) * f) * a.Rotation * CFrame.Angles(0, angle * f, 0)
+		end
+	end
+end
+local PHASES = { 0.05, 0.2, 0.35, 0.5, 0.65, 0.9 }
+local function sorting(points)
+	local model = newInst("Model", "Treadmill")
+	setp(model, "Pivot", AT)
+	newInst("Texture", "BeltTexture", newInst("Part", "Belt", model))
+	local frame = newInst("Part", "Frame", model)
+	setp(frame, "CFrame", AT)
+	for i = 1, points do
+		local at = if i <= 19 then CFrame.new((i - 1) * 0.5, 2, 5) else CFrame.new(9, 2, 5 + (i - 19) * 0.5)
+		setp(newInst("Attachment", string.format("Path%02d", i), frame), "WorldCFrame", AT * at * CFrame.Angles(0, if i <= 19 then 0 else -math.pi / 2, 0))
+	end
+	newInst("Folder", "RunBurst", newInst("Folder", "SortingFX", model))
+	local parcels = {}
+	for i, phase in PHASES do
+		-- Posé sur la ligne à sa place, 0,4 stud au-dessus et un peu tourné ; un colis en deux pièces (carton et étiquette).
+		local x = phase * 18
+		local on = if x <= 9 then CFrame.new(x, 2, 5) else CFrame.new(9, 2, 5 + x - 9) * CFrame.Angles(0, -math.pi / 2, 0)
+		local rest = AT * on * CFrame.new(0, 0.4, 0.1) * CFrame.Angles(0, 0.2, 0)
+		local parcel = newInst("Model", `Parcel{i}`)
+		setp(parcel, "Pivot", rest)
+		local box, tag = newInst("MeshPart", "Box", parcel), newInst("MeshPart", "Tag", parcel)
+		setp(box, "CFrame", rest) setp(box, "Size", Vector3.new(1.2, 0.8, 1))
+		setp(tag, "CFrame", rest * CFrame.new(0.2, 0.42, 0)) setp(tag, "Size", Vector3.new(0.4, 0.04, 0.4))
+		for k, v in { RunPath = 0.15, RunPhase = phase, RunStep = V2(0.05, 0), RunTempo = 3 } do parcel:SetAttribute(k, v) end
+		parcel.Parent = model
+		parcels[i] = { box = box, tag = tag, box0 = box.CFrame, tag0 = tag.CFrame }
+	end
+	model.Parent = plot
+	CollectionService:AddTag(model, "Treadmill")
+	return model, parcels
+end
+local function size(p, k) return nearV(p.box.Size, Vector3.new(1.2, 0.8, 1) * k, 1e-6) and nearV(p.tag.Size, Vector3.new(0.4, 0.04, 0.4) * k, 1e-6) end
+local function rest(parcels) for _, p in parcels do if not (same(p.box.CFrame, p.box0) and same(p.tag.CFrame, p.tag0) and size(p, 1)) then return false end end return true end
+do
+	local model, parcels = sorting(37)
+	run(me, true)
+	check(rest(parcels), "Sorting : au départ, chaque colis est exactement à sa place")
+	HEARTBEAT:Fire(1) -- une seconde : 2,7 studs plus loin sur la ligne
+	local line = AT * CFrame.new(0, 0.4, 0) -- places écrites à la main, à 0,4 au-dessus de la ligne
+	local want = { -- { x, z } de la ligne après 1 s : départ 0,9 / 3,6 / 6,3 (droite), 9 / 11,7 / 16,2 (après le virage)
+		{ 3.6, 5 }, { 6.3, 5 }, { 9, 5 }, { 9, 7.7 }, { 9, 10.4 }, { 0.9, 5 }, -- le 6e a fini la ligne (18) et repart du début
+	}
+	for i, w in want do
+		local p = parcels[i]
+		local turned = i == 4 or i == 5
+		if i == 3 then continue end -- au point du virage : son décalage de 0,1 dépend du demi-angle, pas noté ici
+		local at = line * CFrame.new(w[1], 2, w[2]) * CFrame.Angles(0, if turned then -math.pi / 2 else 0, 0) * CFrame.new(0, 0, 0.1) * CFrame.Angles(0, 0.2, 0)
+		check(same(p.box.CFrame, if ON then at else p.box0), `Sorting : colis {i} après 1 s : {if ON then "avancé de 2,7 studs" else "immobile"}`)
+		check(same(p.tag.CFrame, p.box.CFrame * CFrame.new(0.2, 0.42, 0)) and size(p, 1), `Sorting : colis {i}, étiquette collée, taille entière`)
+	end
+	-- Un tour, image par image : aucun saut visible (0,045 stud par image), et chacun revient à sa place.
+	run(me, false)
+	run(me, true)
+	local worst, small, moved = 0, 1, 0
+	local last = {}
+	for i, p in parcels do last[i] = p.box.CFrame.Position end
+	for _ = 1, 400 do -- 400 images à 60 par seconde = 6,667 s = un tour
+		HEARTBEAT:Fire(1 / 60)
+		for i, p in parcels do
+			local d = (p.box.CFrame.Position - last[i]).Magnitude
+			last[i] = p.box.CFrame.Position
+			local k = p.box.Size.X / 1.2
+			small = math.min(small, k)
+			moved += d
+			if k > 0.06 then worst = math.max(worst, d) end -- le retour au début se fait à 5 % de la taille
+		end
+	end
+	if ON then
+		check(worst > 0.04 and worst <= 0.1, `Sorting : jamais plus de 0,1 stud par image quand le colis se voit ({worst})`)
+		check(math.abs(small - 0.05) < 1e-6, `Sorting : réduit à 5 % au bout de la ligne ({small})`)
+		check(moved > 100, `Sorting : les six colis avancent ({moved} studs)`)
+	else
+		check(moved == 0, "Sorting, coupé : rien ne bouge")
+	end
+	check(rest(parcels), "Sorting : après un tour, chaque colis est revenu à sa place, à sa taille")
+	HEARTBEAT:Fire(0.6) -- le 6e est presque au bout : petit
+	me:SetAttribute("VfxEnabled", false)
+	tick(STEP, 3)
+	check(rest(parcels), "Sorting : VISUAL EFFECTS OFF, places et tailles rendues")
+	me:SetAttribute("VfxEnabled", nil)
+	tick(STEP, 3)
+	run(me, false)
+	check(rest(parcels), "Sorting : arrêt, places et tailles rendues")
+	model.Parent = nil
+	-- Sans la ligne (ancien modèle) : les colis tremblent sur place, comme avant.
+	local old, still = sorting(0)
+	run(me, true)
+	HEARTBEAT:Fire(1 / 6) -- 0,05 stud × 0,5556 (départ en 0,3 s) × 0,9755 (sinus à 0,55 tour) = 0,0271
+	local up = still[1].box.CFrame.Position - still[1].box0.Position
+	check(nearV(up, Vector3.new(0, if ON then 0.0271 else 0, 0), 1e-4), `sans Path01 : le mouvement d'avant ({up})`)
+	run(me, false)
+	old.Parent = nil
+end
+
 print(`banc tapisneufs {MODE} : {CHECKS} vérification(s), {FAILS} échec(s)`)

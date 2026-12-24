@@ -5567,6 +5567,14 @@ local Features = {
 	-- de vol se mettent dessous. La carte des caisses rares (UI_Announce.BoxCard) passe du milieu au haut de l'écran. Affichage
 	-- seul, partout. false = exactement comme avant.
 	TopNoOverlap = true,
+
+	-- L-1037 (Clément 24/12 : « ne pas mettre jump off treadmill, mettre la prochaine étape » ; accord de Cantin) : l'étape du tapis
+	-- finie, la consigne suivante s'affiche tout de suite avec sa flèche ; plus aucun texte « JUMP », pendant le tuto (malgré
+	-- TutoJumpHint) ni après (TutorialService). Tant que la consigne envoie ailleurs, avancer suffit pour descendre du tapis, le saut
+	-- marche aussi (TutorialV4Controller.V7S.WalkOff, Config/Tutorial.WalkOff). Lu à chaque passe. Première minute : PROD après un
+	-- essai. false = les textes « JUMP » et le saut seul, comme avant.
+	TutoNoJump = false,
+	TutoNoJumpDev = true,
 }
 
 export type Features = typeof(Features)
