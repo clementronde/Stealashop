@@ -221,6 +221,17 @@ local function mix(name)
 	return "Rotule"
 end
 
+do -- la forme d'un vrai joueur du DEV, relevée en Play le 24/12 : 15 AnimationConstraint, 14 BallSocketConstraint, 0 Motor6D
+	local n = { AnimationConstraint = 0, BallSocketConstraint = 0, Motor6D = 0 }
+	for _, d in buildRig("Forme", all("Rotule")):GetDescendants() do
+		if n[d.ClassName] then
+			n[d.ClassName] += 1
+		end
+	end
+	check(n.AnimationConstraint == 15 and n.BallSocketConstraint == 14 and n.Motor6D == 0,
+		`rig « avec rotules » : la forme d'un vrai joueur, 15, 14 et 0 ({n.AnimationConstraint}, {n.BallSocketConstraint}, {n.Motor6D})`)
+end
+
 -- Une fois au sol : les 13 articulations molles, les deux autres tenues. `added` : rotules posées par le jeu.
 local function checkDown(label, model, parts, tag, added)
 	local soft, wrong = 0, {}
