@@ -13,6 +13,7 @@
 --   anims:AdjustSpeed("Run", 1.3) -- vitesse de lecture d'une piste en cours (rien si elle ne joue pas)
 --   local off = anims:OnMarker("Catch", "Impact", function(param) ... end)
 --   anims:Stop("Run") ; anims:StopAll() ; off()
+--   anims:Unload("Run")           -- libère sa piste si elle ne joue pas ; rechargée au prochain besoin, marqueurs compris
 --   anims:Destroy()               -- appelé tout seul si l'Animator est détruit
 --
 -- Un nom absent, un objet qui n'est pas une Animation ou un AnimationId vide ne font rien, sans
@@ -43,6 +44,7 @@ type Fields = {
 	subs: { Sub },
 	destroyed: boolean,
 	destroying: RBXScriptConnection?,
+	onDemand: ((name: string) -> boolean)?,
 }
 
 local AnimPlayer = {}
@@ -134,8 +136,15 @@ end
 -- `animator` : l'Animator du modèle animé. `folder` : son dossier d'objets Animation (nil s'il
 -- n'est pas encore livré : rien ne se joue). `specs` : la liste du contrat (Animations.Player,
 -- .Guard ou .Vendor), qui dit lesquelles bouclent et lesquelles précharger. `label` : nom court
--- pour les avertissements (« Joueur », « Vigile »…).
-function AnimPlayer.new(animator: Animator, folder: Instance?, specs: { Anim }?, label: string?): AnimPlayer
+-- pour les avertissements (« Joueur », « Vigile »…). `onDemand` (L-1034, WeaponAnims) : les noms que ni LoadAll ni OnMarker ne
+-- chargent, seulement GetTrack ou Play ; nil : aucun.
+function AnimPlayer.new(
+	animator: Animator,
+	folder: Instance?,
+	specs: { Anim }?,
+	label: string?,
+	onDemand: ((name: string) -> boolean)?
+): AnimPlayer
 	local byName: { [string]: Anim } = {}
 	for _, spec in specs or {} do
 		byName[spec.Name] = spec
@@ -149,6 +158,7 @@ function AnimPlayer.new(animator: Animator, folder: Instance?, specs: { Anim }?,
 		subs = {},
 		destroyed = false,
 		destroying = nil,
+		onDemand = onDemand,
 	}
 	local self = setmetatable(fields, AnimPlayer)
 	fields.destroying = animator.Destroying:Connect(function()
@@ -294,15 +304,41 @@ local function namesOf(self: AnimPlayer): { string }
 end
 
 -- Charge tout de suite les pistes de toutes les animations livrées (sans avertir pour les
--- manquantes), au lieu d'attendre leur premier Play. Renvoie le nombre de pistes prêtes.
+-- manquantes, ni toucher à celles d'`onDemand`), au lieu d'attendre leur premier Play. Renvoie le nombre de pistes prêtes.
 function AnimPlayer.LoadAll(self: AnimPlayer): number
 	local count = 0
+	local onDemand = self.onDemand
 	for _, name in namesOf(self) do
-		if load(self, name, false) then
+		if not (onDemand and onDemand(name)) and load(self, name, false) then
 			count += 1
 		end
 	end
 	return count
+end
+
+-- Libère la piste de `name`. Ses branchements (OnMarker) reviennent dans le même ordre à son prochain chargement. Renvoie false, sans
+-- rien faire, si elle joue encore.
+function AnimPlayer.Unload(self: AnimPlayer, name: string): boolean
+	local track: AnimationTrack? = self.tracks[name]
+	if track == nil then
+		return true
+	end
+	if track.IsPlaying then
+		return false
+	end
+	for _, sub in self.subs do
+		local connection = sub.connection
+		if sub.anim == name and connection then
+			connection:Disconnect()
+			sub.connection = nil
+		end
+	end
+	self.tracks[name] = nil
+	local unused: AnimationTrack = track
+	pcall(function()
+		unused:Destroy()
+	end)
+	return true
 end
 
 -- Appelle `callback(param)` à chaque passage du marqueur `marker` de l'animation `name` (posé
@@ -319,7 +355,8 @@ function AnimPlayer.OnMarker(
 	end
 	local sub: Sub = { anim = name, marker = marker, callback = callback, connection = nil }
 	table.insert(self.subs, sub)
-	local track = load(self, name, false)
+	local onDemand = self.onDemand
+	local track = if onDemand and onDemand(name) then self.tracks[name] else load(self, name, false)
 	if track and sub.connection == nil then
 		connectSub(track, sub)
 	end

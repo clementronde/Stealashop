@@ -326,7 +326,8 @@ local LATER_ZONES: { ZoneBase } = {
 		StoreIds = { "LonghouseTraders", "RuneForge" },
 		SpeedRequired = 100e12,
 		EcoSpeedRequired = 6e15,
-		Kit = { "SailAxe", "Royal" },
+		-- L-1034 : Bearded Axe, à la même puissance, dès que son modèle est dans la place (Config/Tools.Replaced).
+		Kit = { if Tools.ById.BeardedAxe ~= nil then "BeardedAxe" else "SailAxe", "Royal" },
 		ReturnDistance = if SHORT then 853 else 1_575,
 		BaseIncome = 12_800_000,
 	},

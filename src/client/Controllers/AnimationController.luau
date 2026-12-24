@@ -21,6 +21,8 @@
 --     passent par-dessus et la tenue revient après, sans rien d'autre ici.
 --   - attente corps entier d'une arme (L-998, Features.WeaponOwnAnims) : par-dessus cette tenue, ToolIdle_<Famille>_Full tant
 --     que le perso est à l'arrêt, au sol (voir « Attente corps entier »).
+--   - animations d'arme (L-1034, Features.WeaponAnimsOnDemand, Shared/Anim/WeaponAnims) : chargées pour l'arme équipée et l'arme en
+--     main, pas toutes à l'apparition.
 -- En Studio, mode test de DEV-006 : voir Shared/Anim/AnimTest.
 --
 -- « Grab a posé le colis » (AfterGrab) : au marqueur Grab de l'animation Grab (Clément le pose sur
@@ -89,6 +91,21 @@ type ToolIdleApi = {
 }
 local toolIdle: ToolIdleApi? = (function(): ToolIdleApi?
 	local module = AnimFolder:FindFirstChild("ToolIdle")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result :: any else nil
+end)()
+
+-- L-1034 : animations d'arme chargées à l'équipement (Shared/Anim/WeaponAnims). Absent ou en erreur : toutes à l'apparition, comme avant.
+type WeaponAnimsApi = {
+	on: () -> boolean,
+	onDemand: (name: string) -> boolean,
+	prepare: (anims: AnimPlayer, recent: { string }, toolId: string, has: (string) -> boolean) -> (),
+}
+local weaponAnims: WeaponAnimsApi? = (function(): WeaponAnimsApi?
+	local module = AnimFolder:FindFirstChild("WeaponAnims")
 	if module == nil or not module:IsA("ModuleScript") then
 		return nil
 	end
@@ -610,6 +627,27 @@ local function setStance(name: string?)
 	updateStance()
 end
 
+-- Animations de l'arme équipée et de l'arme en main (L-1034), avant tout coup ------
+local EQUIPPED_TOOL = "EquippedTool" -- attribut du Player (ShopService)
+local TOOL_ID = "ToolId" -- attribut du Tool (ToolService)
+local weaponRecent: { string }? = nil -- armes chargées sur ce personnage ; nil : tout est chargé à l'apparition
+
+local function prepareWeapons()
+	local api, anims, recent, character = weaponAnims, current, weaponRecent, currentCharacter
+	if api == nil or anims == nil or recent == nil then
+		return
+	end
+	local tool = if character then character:FindFirstChildOfClass("Tool") else nil
+	local equipped = player:GetAttribute(EQUIPPED_TOOL)
+	local held = if tool then tool:GetAttribute(TOOL_ID) else nil
+	if type(equipped) == "string" then
+		api.prepare(anims, recent, equipped, AnimationController.HasPlayer)
+	end
+	if type(held) == "string" and held ~= equipped then
+		api.prepare(anims, recent, held, AnimationController.HasPlayer)
+	end
+end
+
 local function applyStance()
 	local character = currentCharacter
 	local tool = if character then character:FindFirstChildOfClass("Tool") else nil
@@ -689,6 +727,7 @@ end
 
 local function onToolChanged(child: Instance)
 	if child:IsA("Tool") then
+		pcall(prepareWeapons)
 		pcall(applyStance)
 		-- Tout de suite (avant qu'Animate lance toolnone), puis après les attributs et le modèle de l'objet (deux mains).
 		pcall(applyToolIdle)
@@ -737,9 +776,13 @@ local function onCharacter(character: Model)
 		end
 		return
 	end
-	local anims = AnimPlayer.new(animator, playerFolder, Animations.Player, "Joueur")
+	local api = weaponAnims
+	local onDemand = if api and api.on() then api.onDemand else nil
+	local anims = AnimPlayer.new(animator, playerFolder, Animations.Player, "Joueur", onDemand)
 	current = anims
+	weaponRecent = if onDemand then {} else nil
 	anims:LoadAll()
+	pcall(prepareWeapons)
 	for _, sub in subs do
 		bindSub(anims, sub)
 	end
@@ -838,6 +881,9 @@ function AnimationController.Start()
 	end
 
 	player:GetAttributeChangedSignal(TRAINING_MACHINE):Connect(applyTreadmill)
+	player:GetAttributeChangedSignal(EQUIPPED_TOOL):Connect(function()
+		pcall(prepareWeapons)
+	end)
 
 	player.CharacterAdded:Connect(onCharacter)
 	player.CharacterRemoving:Connect(onCharacterRemoving)

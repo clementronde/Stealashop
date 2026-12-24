@@ -192,6 +192,32 @@ local AnimFeel = {
 	MarkerSoundRadius = 100,
 }
 
+-- L-1034 : coups des armes neuves des zones 7 à 12 (Contract/Animations.ZoneWeapons3) et leurs _Full, V0 : lourds, la hache comme les
+-- haches ; les baguettes et l'épée gardent Default, comme le Khopesh.
+for _, group in
+	{
+		{ Seconds = 0.07, Hits = { "Hit_BeardedAxe_Overhead", "Hit_BeardedAxe_Side", "Hit_BeardedAxe_Rising" } },
+		{ Seconds = 0.1, Hits = {
+			"Hit_MochiMallet_Overhead", "Hit_MochiMallet_Side", "Hit_MochiMallet_Rising",
+			"Hit_GiantNigiri_Overhead", "Hit_GiantNigiri_Side", "Hit_GiantNigiri_Rising",
+			"Hit_CatPaw_Overhead", "Hit_CatPaw_Side", "Hit_CatPaw_Rising",
+			"Hit_RopeToy_Overhead", "Hit_RopeToy_Side", "Hit_RopeToy_Rising",
+			"Hit_BeerTankard_Overhead", "Hit_BeerTankard_Side", "Hit_BeerTankard_Rising",
+			"Hit_VikingShield_Overhead", "Hit_VikingShield_Side", "Hit_VikingShield_Rising",
+			"Hit_Mummy_Punch", "Hit_Mummy_Hammerfist", "Hit_Mummy_Backfist",
+			"Hit_Jackal_Smash", "Hit_Jackal_Bite", "Hit_Jackal_Sweep",
+			"Hit_Ram_Ram", "Hit_Ram_Swing", "Hit_Ram_Heave",
+			"Hit_Lobster_Smash", "Hit_Lobster_Pinch", "Hit_Lobster_Side",
+			"Hit_Shark_Swing", "Hit_Shark_Dive", "Hit_Shark_Ram",
+		} },
+	}
+do
+	for _, hit in group.Hits do
+		AnimFeel.Hitstop[hit] = group.Seconds
+		AnimFeel.Hitstop[`{hit}_Full`] = group.Seconds
+	end
+end
+
 export type AnimFeel = typeof(AnimFeel)
 
 return DeepFreeze(AnimFeel)
