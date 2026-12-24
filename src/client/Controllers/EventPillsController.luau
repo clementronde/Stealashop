@@ -715,15 +715,17 @@ local function openOnSelect(hit: any, key: string)
 	if pad == nil then
 		return
 	end
-	hit.SelectionGained:Connect(function()
-		if pad.IsActive() then
-			openBubble(key)
-		end
-	end)
-	hit.SelectionLost:Connect(function()
-		if openKey == key then
-			closeBubble()
-		end
+	pcall(function() -- faux Roblox d'un ancien banc sans ces deux signaux : la souris et le doigt seuls
+		hit.SelectionGained:Connect(function()
+			if pad.IsActive() then
+				openBubble(key)
+			end
+		end)
+		hit.SelectionLost:Connect(function()
+			if openKey == key then
+				closeBubble()
+			end
+		end)
 	end)
 end
 
