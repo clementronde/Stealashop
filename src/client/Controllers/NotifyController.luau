@@ -42,8 +42,13 @@
 -- L-1003 (Controllers/UI/TutoReward) : tant que l'écran du cadeau du tuto est ouvert (SetHold), les messages de UI_Toast
 -- attendent dans la même file, celui qui était à l'écran compris ; ils repartent à sa fermeture. Jamais appelé : rien ne change.
 --
+-- L-1040 (Features.TutoWaitBar ; Controllers/UI/Explain) : la batte sur une vitrine (Bat.Messages.UseTool) s'affiche en grand dans
+-- UI_Explain à la place du message du bas ; jamais les deux : tant que la carte est là, les autres messages de UI_Toast attendent,
+-- comme ci-dessus. Coupé, écran absent ou masqué : le message du bas, comme avant.
+--
 -- API (client) :
 --   NotifyController.SetHold(on)   voir ci-dessus
+--   NotifyController.Explain(text) -> boolean   la carte UI_Explain (TutorialV4Controller : la batte) ; false : rien n'est montré
 --   NotifyController.OnNotify(fn(message, kind?)) -> déconnexion
 --   NotifyController.Show(message, kind?)
 --       Un message du client lui-même, montré comme un Notify du serveur (OfflineController : « Soon »).
@@ -518,6 +523,26 @@ end)()
 
 local held = false -- L-1003 : SetHold
 
+-- L-1040 : Controllers/UI/Explain ; false : module absent (bancs).
+local explainModule: any = nil
+local function explainApi(): any
+	if explainModule == nil then
+		local folder = script.Parent:FindFirstChild("UI")
+		local module = if folder then folder:FindFirstChild("Explain") else nil
+		local ok, result = false, nil
+		if module and module:IsA("ModuleScript") then
+			ok, result = pcall(require, module :: any)
+		end
+		explainModule = if ok and type(result) == "table" then result else false
+	end
+	return explainModule
+end
+
+local function explaining(): boolean
+	local api = explainApi()
+	return api ~= false and api.IsOpen()
+end
+
 -- Un message de UI_Toast encore là, ou en train de s'effacer.
 local function toastBusy(): boolean
 	if os.clock() < toastFreeAt then
@@ -546,6 +571,18 @@ local function enqueue(message: string, kind: string?, count: number)
 	end
 end
 
+-- Les messages de UI_Toast à l'écran retournent en tête de la file (L-1003, L-1040).
+local function putBack()
+	local place = 1
+	for _, entry in table.clone(entries) do
+		if entry.Toast and entry.Object.Parent ~= nil then
+			removeEntry(entry, true)
+			table.insert(pending, place, { Message = entry.Message, Kind = entry.Kind, Count = entry.Count })
+			place += 1
+		end
+	end
+end
+
 -- `count` : messages identiques regroupés en attente (vague 38) ; `queued` : sorti de la file, ne la refait pas.
 local function display(message: string, kind: string?, count: number?, queued: boolean?)
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
@@ -564,7 +601,17 @@ local function display(message: string, kind: string?, count: number?, queued: b
 	end
 	-- Vague 38 : pendant le tuto, un seul message à la fois dans UI_Toast ; les autres attendent leur tour.
 	-- L-881 point 5 : pendant l'ouverture d'un colis, tous attendent (sceneHold).
-	if not queued and ((inTutorial() and (toastBusy() or #pending > 0)) or held or sceneHold()) then
+	local wait = not queued and ((inTutorial() and (toastBusy() or #pending > 0)) or held or sceneHold())
+	if not wait then
+		-- L-1040 : ce message-là en grand ; les autres attendent que la carte parte.
+		local api = explainApi()
+		local text: string? = if api then api.TextOf(message) else nil
+		if text and NotifyController.Explain(text) then
+			return
+		end
+		wait = explaining()
+	end
+	if wait then
 		local _, toastReady = toastTemplate(playerGui)
 		if toastReady then
 			enqueue(message, kind, repeats)
@@ -676,8 +723,8 @@ local function step()
 			local _, template = toastTemplate(playerGui)
 			toastReady = template
 		end
-		if toastReady ~= nil and (held or sceneHold()) then
-			-- L-881 point 5 : l'ouverture du colis joue encore, tout attend
+		if toastReady ~= nil and (held or sceneHold() or explaining()) then
+			-- L-881 point 5 : l'ouverture du colis joue encore, tout attend ; L-1040 : la carte UI_Explain aussi
 		elseif not inTutorial() or toastReady == nil then
 			local waiting = pending
 			pending = {}
@@ -716,17 +763,18 @@ end
 
 function NotifyController.SetHold(on: boolean)
 	held = on
-	if not on then
-		return
+	if on then
+		putBack()
 	end
-	local place = 1
-	for _, entry in table.clone(entries) do
-		if entry.Toast and entry.Object.Parent ~= nil then
-			removeEntry(entry, true)
-			table.insert(pending, place, { Message = entry.Message, Kind = entry.Kind, Count = entry.Count })
-			place += 1
-		end
+end
+
+function NotifyController.Explain(text: string): boolean
+	local api = explainApi()
+	if api == false or not api.Show(text) then
+		return false
 	end
+	putBack()
+	return true
 end
 
 function NotifyController.Show(message: string, kind: string?)

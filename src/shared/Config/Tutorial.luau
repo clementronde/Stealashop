@@ -743,6 +743,12 @@ local Tutorial = {
 			BatTip = "SAFE ZONE: ONLY TO DEFEND YOUR SHOP",
 			LightEdge = "STEP OUT OF THE BEAM", -- sous la lampe, sans point hors lumière fiable : la limite (tache au sol)
 		} :: { [string]: string },
+		-- L-1040 (textes et couleurs de Clément ; Features.TutoWaitBar) : les mêmes avec un mot en couleur, seulement si SubLabel
+		-- est en RichText ; sinon ceux de Subs, sans balise.
+		RichSubs = {
+			SpeedHelps = '<font color="#E996FF">SPEED</font> HELPS YOU ESCAPE',
+			ToolHelps = 'BREAKS <font color="#FFB82E">WINDOWS</font> FASTER',
+		} :: { [string]: string },
 		-- Section 10 : gestes selon l'entrée (Keyboard = souris et clavier, Touch, Gamepad). {key} : touche réelle de l'invite
 		-- ou de la case (lue dans le jeu), {action} : texte de l'invite. Absent : aucun geste écrit (« ne jamais afficher un
 		-- bouton supposé »).
@@ -1031,6 +1037,14 @@ local Tutorial = {
 	-- ailleurs, avancer suffit pour en descendre (TutorialV4Controller). Un déplacement tenu depuis la montée (il passait en
 	-- marchant) compte seulement après HeldTime s. V0.
 	WalkOff = { HeldTime = 1 },
+
+	-- L-1040 (validé par Clément le 24/12 ; Features.TutoWaitBar ; docs/claude/notes/2026-12-24_tuto_attente_code.md) : l'attente
+	-- de l'antivol se voit (ProgressBar et ses cadenas) ; à la fin, Unlocked au moins DoneTime s, barre pleine et cadenas ouvert.
+	-- Pop : apparition de la barre et de la carte UI_Explain (Controllers/UI/Motion.Pop, Back Out ; Time : V0, celui de GiftPop).
+	WaitBar = { Unlocked = "UNLOCKED!", DoneTime = 0.5, Pop = { From = 0.6, Time = 0.35 } },
+	-- L-1040 : explication en grand (UI_Explain.Card.Message, Controllers/UI/Explain), Hold s. Bat : la batte prise en main la
+	-- première fois après le tuto ; la règle de la zone safe reste dans la sous-ligne V4.Subs.BatTip. L'autre : Config/Bat.UseToolExplain.
+	Explain = { Screen = "UI_Explain", Hold = 3, Bat = 'BAT: ONLY FOR HITTING <font color="#FF786E">PLAYERS!</font>' },
 
 	-- Cantin (10/12 au soir : « refais le tuto comme s'il n'existait plus ») : Features.BotShop = false, plus de boutique du
 	-- bot. Les étapes du vol sur le bot (BotSteps : 11, 12, 13 et 14) ne se jouent jamais : le tuto finit au même moment
