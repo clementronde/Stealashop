@@ -41,7 +41,13 @@
 --   - L-825 (Clément, 12/12 ; Features.TreadmillZoneEnter / TreadmillZoneEnterDev, TrainingZone.zoneEnter) : allumé, la zone
 --     du tapis est sa UseZone, où l'on monte par n'importe quel côté (console, retombée d'un saut, haut), sans condition de
 --     bord ni de hauteur (calculs dans Shared/TrainingZone, rien de changé ici : propriétaire seul, blocage après une
---     descente et départs du tuto restent) ; coupé, EntryEdges et le cercle d'avant.
+--     descente et départs du tuto restent) ; coupé, EntryEdges et le cercle d'avant ;
+--   - Cantin (24/12 ; Features.TreadmillMoveExit / TreadmillMoveExitDev, TrainingZone.moveExit) : allumé, le client envoie
+--     TrainLeave dès que le joueur bouge ou saute et le pose lui-même à côté du tapis (TrainingController). Ici : la séance finit
+--     comme avant (plus aucun gain, la bulle comprise), l'attribut TreadmillLeaves compte ces descentes (une descente demandée
+--     par un autre écran, le tuto, fait alors le même pas de côté), et ce tapis ne reprend le joueur que quand son client le
+--     redemande (TrainTap hors séance, envoyé à la montée : lui seul sait si le joystick est encore tenu). Le serveur ne déplace
+--     personne et ne dit rien à l'anti-triche ; TrainLeave en double ou en retard ne fait rien de plus.
 --
 -- Gains (v2) : chaque seconde passée sur le tapis rapporte Formulas.TreadmillGain(niveau) en Vitesse, soit
 --   2^(niveau affiché − 1) : 1 par seconde au niveau 1 (profil neuf, Upgrades.Treadmill = 0), ×2 à chaque
@@ -57,6 +63,7 @@
 -- Attributs du Player :
 --   TrainingMachine  "Treadmill" ou nil (pas sur le tapis) : AnimationController joue TreadmillRun tant
 --                    qu'il est posé, TutorialService compte le temps d'entraînement
+--   TreadmillLeaves  Cantin 24/12 (TreadmillMoveExit) : nombre de séances finies par TrainLeave ; écrit juste avant TrainingMachine
 --   TreadmillMultiplier  Cantin 08/12, revu le 09/12 (Features.TreadmillRhythm / TreadmillRhythmDev, lu à chaque contrôle) :
 --                    multiplicateur de la bulle (1 sans bulle ; nil interrupteur coupé). Mis à N dès la prise, puis, à
 --                    chaque crédit du tapis, au multiplicateur DE CE CRÉDIT, écrit juste avant sa hausse de Speed : le
@@ -150,7 +157,8 @@ type Boost = { multiplier: number, left: number }
 type Standing = { machine: Machine, since: number }
 -- Machine bloquée pour un joueur (pas de remontée en boucle) ; armed : il a quitté le cœur de la
 -- machine depuis, y revenir le fait remonter.
-type Block = { machine: Machine, armed: boolean }
+-- left (Cantin, 24/12) : descendu de lui-même (TrainLeave) : bloquée jusqu'à ce que son client redemande (onTap).
+type Block = { machine: Machine, armed: boolean, left: boolean? }
 
 local IS_STUDIO = RunService:IsStudio()
 
@@ -162,6 +170,8 @@ local PLOT_TAG = "PlayerPlot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
 -- Clé du modificateur de StatsService qui immobilise le joueur sur le tapis.
 local SPEED_MODIFIER = "Training"
+-- Cantin (24/12, TreadmillMoveExit) : nombre de séances finies par TrainLeave (voir l'en-tête).
+local LEAVES_ATTRIBUTE = "TreadmillLeaves"
 -- 5.1 : « +1 par seconde » : le tapis crédite seconde par seconde.
 local TREADMILL_TICK = 1
 
@@ -191,6 +201,9 @@ local STAY_ABOVE = 12
 local SWAP_GRACE: number = if type(Training.Treadmill.SwapGrace) == "number" then Training.Treadmill.SwapGrace else 0.5
 -- a200 : écart (studs) entre l'ancienne et la nouvelle place au-dessous duquel le joueur n'est pas replacé.
 local SWAP_REPLACE_EPSILON = 0.05
+-- Cantin (24/12, TreadmillMoveExit), V0 : à moins de cet écart (studs), le client s'est déjà mis en place : le serveur ne le
+-- replace pas (son placement, en retard d'un aller-retour, ramenait sur le tapis un joueur déjà descendu).
+local IN_PLACE = 0.5
 
 -- Cantin (08/12) : rythme du tapis (Features.TreadmillRhythm, lu à chaque contrôle par Shared/LiveFeatures ; module
 -- facultatif : absent, l'interrupteur compte pour coupé). Attribut du Player, crochets de Studio (voir l'en-tête).
@@ -447,7 +460,9 @@ local function start(player: Player, machine: Machine): boolean
 	standing[player] = nil
 
 	AntiCheatService.Allow(player, 0, "TrainingService (placement sur la machine)") -- déplacement du code (DEV-060)
-	character:PivotTo(session.target)
+	if not TrainingZone.moveExit() or (root.Position - session.target.Position).Magnitude > IN_PLACE then
+		character:PivotTo(session.target)
+	end
 	-- Gardé en place, sans rotation (a115) : il descend dès qu'il bouge (TrainLeave du client).
 	StatsService.SetSpeedModifier(player, SPEED_MODIFIER, 0)
 	humanoid.AutoRotate = false
@@ -518,6 +533,9 @@ local function blockedMachine(player: Player, position: Vector3?): Machine?
 		return nil
 	end
 	local machine = block.machine
+	if block.left and position ~= nil and machines[machine.model] == machine then
+		return machine -- Cantin (24/12) : descendu de lui-même, son client ne l'a pas encore redemandé
+	end
 	if position == nil or machines[machine.model] ~= machine or not overZone(machine, position) then
 		-- Sorti de la zone (ou plus de personnage, ou machine retirée) : la prochaine entrée compte.
 		blocked[player] = nil
@@ -712,7 +730,13 @@ end
 local function onTap(player: Player)
 	local session = sessions[player]
 	if session == nil then
-		return -- pas sur une machine : tap ignoré
+		-- Pas sur une machine : tap ignoré. Cantin (24/12, TreadmillMoveExit) : après une descente, le client qui remonte sur son
+		-- tapis le dit par ce tap ; la zone et le propriétaire se vérifient ensuite comme toujours (checkZones).
+		local block = blocked[player]
+		if block and block.left then
+			blocked[player] = nil
+		end
+		return
 	end
 	session.lastTap = os.clock() -- bonus × (1 + Training.Treadmill.TapBonus) sur la seconde qui suit (0 depuis le 28/11)
 end
@@ -723,6 +747,22 @@ end
 -- est se bloque, comme après une séance, pour qu'il n'y soit pas remis.
 local function onLeave(player: Player)
 	local session = sessions[player]
+	if TrainingZone.moveExit() then
+		-- Cantin (24/12) : la séance finit, et son tapis attend que son client le redemande, où que soit le joueur (sa position
+		-- d'ici est en retard). Déjà descendu (demande en double ou en retard) : rien d'autre à faire.
+		if session then
+			local count = player:GetAttribute(LEAVES_ATTRIBUTE)
+			player:SetAttribute(LEAVES_ATTRIBUTE, (if type(count) == "number" then count else 0) + 1)
+			stop(player, "a bougé")
+		end
+		for _, machine in machines do
+			if isOwner(player, machine) then
+				blocked[player] = { machine = machine, armed = false, left = true }
+				standing[player] = nil
+			end
+		end
+		return
+	end
 	if session then
 		stop(player, "a bougé")
 		return

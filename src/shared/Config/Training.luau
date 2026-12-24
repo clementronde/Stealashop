@@ -65,6 +65,11 @@ local Training = {
 		-- L-608 : V0 proposé, absent du doc : délai (s) après la montée pendant lequel un saut ne fait pas descendre (un
 		-- joueur qui arrive en sautant, touche de saut tenue, n'est pas aussitôt relâché à l'atterrissage).
 		LockJumpSettle = 0.25,
+		-- Cantin (24/12 ; Features.TreadmillMoveExit / TreadmillMoveExitDev) : bouger ou sauter fait descendre, à côté du tapis
+		-- (TrainingController). V0 proposés : HeldTime, déplacement déjà tenu à la montée, compté seulement après ce délai (s ;
+		-- comme Tutorial.WalkOff) ; Margin, studs entre le bord de la zone de montée et le joueur posé ; Time, durée (s) du
+		-- passage du tapis au sol, sans téléportation (la caméra suit) ; Hop, hauteur (studs) du petit bond qu'il fait.
+		MoveExit = { HeldTime = 1, Margin = 1, Time = 0.25, Hop = 1.5 },
 	},
 }
 

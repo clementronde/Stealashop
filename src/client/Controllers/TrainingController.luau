@@ -27,6 +27,15 @@
 --     téléphone, A de la manette : état Jumping du Humanoid) le fait descendre, comme un mouvement avant : TrainLeave,
 --     vitesse rendue (il peut se diriger en l'air), TreadmillRun arrêté. Un saut commencé avant la montée ou dans les
 --     Training.Treadmill.LockJumpSettle s qui la suivent ne compte pas ;
+--   - Cantin (24/12 ; Features.TreadmillMoveExit / TreadmillMoveExitDev, TrainingZone.moveExit), à la place du point d'avant :
+--     bouger (joystick, clavier, manette) OU sauter fait descendre tout de suite, et le client pose le joueur à côté du tapis,
+--     hors de toute la zone de montée (stepAside : TrainingZone.exitPoint, Training.Treadmill.MoveExit), du côté où il pousse si
+--     la place y est libre, sinon du côté libre le plus proche (45° par 45°) ; il continue ensuite dans la direction tenue. Le
+--     passage dure MoveExit.Time s, image par image : pas de téléportation, la caméra suit. Aucune place libre : il descend sur
+--     place. Un déplacement tenu depuis la montée compte une fois relâché puis repris, ou au bout de MoveExit.HeldTime s. Pas de
+--     remontée tant qu'il pousse toujours du même côté (Block.push) ; en remontant, TrainTap le dit au serveur, qui bloque ce
+--     tapis jusque-là. Descente demandée par un autre écran (tuto) : même pas de côté, à la fin de séance du serveur (attribut
+--     TreadmillLeaves). Fin de séance décidée par le serveur seul : rien ne change ;
 --   - a200 : tapis remplacé par sa variante pendant la séance (amélioration) : la séance continue sur le
 --     nouveau, comme au serveur (followSwap) ;
 --   - TreadmillRun est rejoué s'il s'arrête pendant la séance (boucle garantie, même si une autre
@@ -62,7 +71,10 @@ type Limiter = {
 -- Machine vue par le client : son modèle taggé, sa zone (Shared/TrainingZone) et sa parcelle.
 type Machine = { model: Instance, zone: any, plot: Instance? }
 -- Machine bloquée (pas de remontée en boucle) ; armed : le cœur de la machine a été quitté depuis.
-type Block = { machine: Machine, armed: boolean }
+-- push (Cantin, 24/12) : direction poussée en descendant, tant qu'elle n'a été ni lâchée ni retournée.
+type Block = { machine: Machine, armed: boolean, push: Vector3? }
+-- Cantin (24/12) : pas de côté en cours (stepAside) ; last : dernière place écrite.
+type Slide = { root: BasePart, from: Vector3, to: Vector3, startedAt: number, last: Vector3 }
 -- Vitesse d'avant la mise en place (rendue, avec la rotation, si le client descend ou annule lui-même).
 type Frozen = { humanoid: Humanoid, walkSpeed: number }
 
@@ -83,6 +95,22 @@ local SWAP_REPLACE_EPSILON = 0.05
 local TREADMILL_TAG = "Treadmill"
 local PLOT_TAG = "PlayerPlot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
+local LEAVES_ATTRIBUTE = "TreadmillLeaves" -- TrainingService : séances finies par TrainLeave
+
+-- Cantin (24/12, TreadmillMoveExit). Côtés essayés pour descendre, en degrés depuis celui où le joueur pousse, du plus proche
+-- au plus loin.
+local EXIT_TURNS = { 0, 45, -45, 90, -90, 135, -135, 180 }
+-- V0 (studs) : place d'un corps debout (épaules sans les bras), à partir de BODY_LOW au-dessus du sol (en dessous, on enjambe) ;
+-- corps balayé du tapis à cette place ; sol cherché de FLOOR_UP au-dessus du tapis (plus haut, c'est un meuble) à FLOOR_DOWN en
+-- dessous (le sol du hub est à 0,86) ; pente la plus raide où l'on tient (Normal.Y) ; au-delà de SLIDE_LOST d'écart, le jeu a
+-- déplacé le joueur : le pas s'arrête.
+local BODY_SIZE = Vector3.new(1.9, 4.5, 1.9)
+local BODY_LOW = 0.3
+local SWEEP_SIZE = Vector3.new(1.9, 3, 1.9)
+local FLOOR_UP = 0.1
+local FLOOR_DOWN = 4
+local FLOOR_FLAT = 0.7
+local SLIDE_LOST = 15
 
 local TrainingController = {}
 
@@ -112,6 +140,9 @@ local mountedAt = -math.huge
 local jumpedAt = -math.huge
 local jumpHumanoid: Humanoid? = nil
 local jumpConnection: RBXScriptConnection? = nil
+-- Cantin (24/12, TreadmillMoveExit) : pas de côté en cours, dernier TreadmillLeaves vu.
+local slide: Slide? = nil
+local seenLeaves: any = nil
 
 local function newLimiter(limit: number): Limiter
 	return { limit = limit, times = table.create(limit, -math.huge), cursor = 1 }
@@ -345,12 +376,21 @@ local function ownMachineAt(position: Vector3): Machine?
 end
 
 -- Machine encore bloquée à `position` (même règle que TrainingService.blockedMachine), ou nil.
-local function blockedMachine(position: Vector3): Machine?
+local function blockedMachine(position: Vector3, humanoid: Humanoid): Machine?
 	local b = block
 	if b == nil then
 		return nil
 	end
 	local m = b.machine
+	local push = b.push
+	if push and m.model.Parent ~= nil then
+		-- Cantin (24/12) : descendu en poussant de ce côté : bloquée tant qu'il n'a ni lâché ni fait demi-tour.
+		if isMoving(humanoid) and humanoid.MoveDirection:Dot(push) > 0 then
+			return m
+		end
+		b.push = nil
+		b.armed = false
+	end
 	if m.model.Parent == nil or not TrainingZone.overZone(m.zone, position) then
 		block = nil
 		return nil
@@ -369,6 +409,10 @@ local function predict(m: Machine, humanoid: Humanoid, root: BasePart)
 	current = m
 	pendingAt = os.clock()
 	mountedAt = pendingAt :: number
+	if TrainingZone.moveExit() then
+		crossedLeaveAt = nil
+		net.Client.TrainTap:Fire() -- il remonte vraiment : le serveur débloque son tapis (TrainingService.onTap)
+	end
 	freeze(humanoid)
 	local character = localPlayer.Character
 	if character then
@@ -399,6 +443,100 @@ local function followSwap(m: Machine?, humanoid: Humanoid, root: BasePart)
 	end
 end
 
+-- Cantin (24/12) : place libre où poser le HumanoidRootPart à côté du tapis `m`, du côté où il pousse (sans déplacement : la
+-- droite du tapis), sinon du côté libre le plus proche ; nil : aucune. Libre : un sol plat sous lui, rien de solide sur le trajet
+-- (son tapis à part) ni à l'arrivée, ni la zone d'un autre tapis, ni la boutique d'une autre parcelle.
+local function exitSpot(m: Machine, humanoid: Humanoid, root: BasePart): Vector3?
+	local character = localPlayer.Character :: Model
+	local from = root.Position
+	local point = m.zone.usePoint.WorldCFrame
+	local push = if isMoving(humanoid) then humanoid.MoveDirection else point.RightVector
+	local first = (push * Vector3.new(1, 0, 1)).Unit
+	local cast = RaycastParams.new()
+	cast.FilterDescendantsInstances = { character, m.model }
+	cast.RespectCanCollide = true
+	cast.CollisionGroup = root.CollisionGroup
+	local overlap = OverlapParams.new()
+	overlap.FilterDescendantsInstances = { character }
+	overlap.RespectCanCollide = true
+	overlap.CollisionGroup = root.CollisionGroup
+
+	local function reserved(spot: Vector3): boolean
+		for _, model in CollectionService:GetTagged(TREADMILL_TAG) do
+			local other = machineOf(model, TREADMILL_TAG)
+			if other and other ~= m and TrainingZone.overZone(other.zone, spot) then
+				return true
+			end
+		end
+		for _, plot in CollectionService:GetTagged(PLOT_TAG) do
+			local bounds = if plot ~= m.plot and plot:IsDescendantOf(workspace) then plot:FindFirstChild("Bounds") else nil
+			if bounds and bounds:IsA("BasePart") then
+				local p = bounds.CFrame:PointToObjectSpace(spot)
+				if math.abs(p.X) <= bounds.Size.X / 2 and math.abs(p.Z) <= bounds.Size.Z / 2 then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	for _, degrees in EXIT_TURNS do
+		local at = TrainingZone.exitPoint(m.zone, from, CFrame.Angles(0, math.rad(degrees), 0):VectorToWorldSpace(first))
+		local top = Vector3.new(at.X, point.Position.Y + FLOOR_UP, at.Z)
+		local floor = workspace:Raycast(top, Vector3.new(0, -FLOOR_UP - FLOOR_DOWN, 0), cast)
+		if floor and floor.Normal.Y >= FLOOR_FLAT and floor.Material ~= Enum.Material.Water then
+			local spot = floor.Position + Vector3.new(0, TrainingZone.standHeight(humanoid, root), 0)
+			local body = CFrame.new(floor.Position + Vector3.new(0, BODY_LOW + BODY_SIZE.Y / 2, 0)) * point.Rotation
+			if
+				#workspace:GetPartBoundsInBox(body, BODY_SIZE, overlap) == 0
+				and workspace:Blockcast(CFrame.new(from + Vector3.new(0, 0.5, 0)) * point.Rotation, SWEEP_SIZE, spot - from, cast) == nil
+				and not reserved(spot)
+			then
+				return spot
+			end
+		end
+	end
+	return nil
+end
+
+-- Cantin (24/12) : le joueur quitte le tapis `m` de lui-même : ce tapis se bloque tant qu'il pousse du même côté, et le pas de
+-- côté commence (advanceSlide). Interrupteur coupé : rien.
+local function stepAside(m: Machine?)
+	local humanoid, root = body()
+	if m == nil or humanoid == nil or root == nil or not TrainingZone.moveExit() then
+		return
+	end
+	block = { machine = m, armed = false, push = if isMoving(humanoid) then humanoid.MoveDirection.Unit else nil }
+	local spot = exitSpot(m, humanoid, root)
+	if spot then
+		slide = { root = root, from = root.Position, to = spot, startedAt = os.clock(), last = root.Position }
+	end
+end
+
+-- Pas de côté : une image de plus, du tapis au sol, en gardant son orientation ; à la fin, il marche dans la direction tenue.
+local function advanceSlide(now: number, humanoid: Humanoid, root: BasePart)
+	local s = slide
+	local character = localPlayer.Character
+	if s == nil then
+		return
+	end
+	if character == nil or s.root ~= root or (root.Position - s.last).Magnitude > SLIDE_LOST then
+		slide = nil
+		return
+	end
+	local settings = treadmillConfig.MoveExit
+	local t = math.min((now - s.startedAt) / settings.Time, 1)
+	local at = s.from:Lerp(s.to, t) + Vector3.new(0, 4 * settings.Hop * t * (1 - t), 0)
+	character:PivotTo(CFrame.lookAt(at, at + root.CFrame.LookVector * Vector3.new(1, 0, 1)))
+	s.last = at
+	if t < 1 then
+		root.AssemblyLinearVelocity = (s.to - s.from) * Vector3.new(1, 0, 1) / settings.Time
+	else
+		slide = nil
+		root.AssemblyLinearVelocity = humanoid.MoveDirection * humanoid.WalkSpeed
+	end
+end
+
 -- Descente du tapis décidée ici (le joueur bouge) : le serveur est prévenu, tout est rendu tout de suite.
 local function leaveTreadmill(now: number)
 	if serverMachine ~= nil then
@@ -408,11 +546,13 @@ local function leaveTreadmill(now: number)
 	end
 	pendingAt = nil
 	blockCurrent()
+	local left = current
 	current = nil
 	unfreeze()
 	refresh()
 	-- En dernier : tout l'état local est déjà à jour quand la fin de séance du serveur revient.
 	net.Client.TrainLeave:Fire()
+	stepAside(left)
 end
 
 local function onHeartbeat()
@@ -430,8 +570,10 @@ local function onHeartbeat()
 	if humanoid == nil or root == nil then
 		approach.lastPosition = nil
 		approach.zone = nil
+		slide = nil
 		return
 	end
+	advanceSlide(now, humanoid, root)
 	-- a180 : suivi à chaque image, même au tapis (comme le serveur) ; un tapis n'accueille que sur sa
 	-- bande, entré par un de ses grands côtés.
 	local position = root.Position
@@ -442,7 +584,25 @@ local function onHeartbeat()
 	end
 	watchJumps(humanoid)
 	local kind = machine
-	if kind == "Treadmill" and TrainingZone.locked() then
+	if kind == "Treadmill" and TrainingZone.moveExit() then
+		-- Cantin (24/12) : un saut après la montée, ou un déplacement repris (ou tenu HeldTime s) depuis la montée.
+		local moving = isMoving(humanoid)
+		if not moving then
+			moveReleased = true
+		end
+		if
+			jumpedAt > mountedAt + jumpSettle()
+			or (moving and (moveReleased or now - mountedAt >= treadmillConfig.MoveExit.HeldTime))
+		then
+			leaveTreadmill(now)
+			return
+		end
+		local anim = animation
+		if anim then
+			anim.PlayPlayer("TreadmillRun")
+		end
+		return
+	elseif kind == "Treadmill" and TrainingZone.locked() then
 		-- L-608 : bouger ne fait rien (figé sur la bande) ; un saut après la montée fait descendre.
 		if jumpedAt > mountedAt + jumpSettle() then
 			leaveTreadmill(now)
@@ -467,12 +627,15 @@ local function onHeartbeat()
 		end
 		return
 	elseif kind ~= nil or leftAt ~= nil or serverMachine ~= nil then
+		if TrainingZone.moveExit() then
+			blockedMachine(position, humanoid) -- le joystick lâché en attendant le serveur compte
+		end
 		return
 	end
 	if humanoid.SeatPart ~= nil then
 		return
 	end
-	local blockedOne = blockedMachine(position)
+	local blockedOne = blockedMachine(position, humanoid)
 	if m and m ~= blockedOne then
 		predict(m, humanoid, root)
 	end
@@ -510,9 +673,14 @@ local function onMachineChanged()
 		end
 	else
 		-- Fin de séance du serveur : il rend lui-même vitesse et rotation (répliquées).
+		local leaves = localPlayer:GetAttribute(LEAVES_ATTRIBUTE)
 		if leftAt == nil then
 			blockCurrent()
+			if leaves ~= seenLeaves then
+				stepAside(current) -- descente demandée par un autre écran (tuto) : la même
+			end
 		end
+		seenLeaves = leaves
 		leftAt = nil
 		current = nil
 		frozen = nil
@@ -541,6 +709,7 @@ local function onCharacterAdded()
 	current = nil
 	frozen = nil
 	block = nil
+	slide = nil
 	if approach then
 		approach.lastPosition = nil
 		approach.zone = nil

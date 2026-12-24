@@ -5603,6 +5603,13 @@ local Features = {
 	EventVolcanoDev = true,
 	EventMeteorDrops = false,
 	EventMeteorDropsDev = true,
+	-- Cantin (24/12 : « quand on saute ou quand on bouge, ça va nous faire sortir complètement du tapis ») : sur le tapis, joystick,
+	-- clavier, manette ou saut font descendre tout de suite, et le joueur se retrouve à côté, hors de la zone de montée, du côté où il
+	-- pousse si la place est libre (TrainingController, TrainingService, Shared/TrainingZone, Training.Treadmill.MoveExit). Remplace le
+	-- « seul un saut » de TreadmillLock (L-608), dont la zone reste. Lu à chaque contrôle, mêmes valeurs au serveur et au client.
+	-- Première minute : PROD après l'essai de Cantin. false = exactement comme avant.
+	TreadmillMoveExit = false,
+	TreadmillMoveExitDev = true,
 }
 
 export type Features = typeof(Features)
