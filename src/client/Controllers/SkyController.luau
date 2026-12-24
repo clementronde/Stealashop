@@ -24,7 +24,7 @@
 -- Soirée d'un événement (L-1023, Clément 24/12 : DISCO) : ce contrôleur reste le seul à écrire Brightness, Ambient,
 -- OutdoorAmbient, ExposureCompensation et EnvironmentDiffuseScale. EventDecorController donne une force (SetEvening, 0 à 1) ;
 -- elle s'applique sur l'état du ciel du moment, multipliée par la part de jour : la nuit n'est jamais assombrie deux fois.
--- Force 0 : exactement les valeurs d'avant (exposition et lumière diffuse relues au démarrage). Marche aussi cycle coupé.
+-- Force 0 : exactement les valeurs d'avant (exposition et lumière diffuse relues à la première soirée). Marche aussi cycle coupé.
 --
 -- Coupé par Config/Features.NightCycle = false (sauf SetEvening). API (client) :
 --   SkyController.SetEvening(force)      SkyController.GetEvening() -> (force demandée, force écrite)
@@ -122,6 +122,7 @@ local nightShare = 0 -- 0 le jour, 1 la nuit, suit le fondu du ciel
 local fromShare = 0
 local baseExposure = 0
 local baseDiffuse = 1
+local eveningRead = false
 local running = false -- le Heartbeat du cycle tourne
 
 -- Vague GC3 (a283, audit a271 point 6) : un état en cours de fondu (`final` faux) n'est écrit que si l'heure a bougé
@@ -279,8 +280,6 @@ local function capture(): Look
 	}
 	base = look
 	applied = look
-	baseExposure = Lighting.ExposureCompensation
-	baseDiffuse = Lighting.EnvironmentDiffuseScale
 	return look
 end
 
@@ -290,6 +289,11 @@ function SkyController.SetEvening(force: number)
 		return
 	end
 	capture()
+	if not eveningRead then -- exposition et lumière diffuse de Clément, relues à la première soirée (jamais écrites avant)
+		eveningRead = true
+		baseExposure = Lighting.ExposureCompensation
+		baseDiffuse = Lighting.EnvironmentDiffuseScale
+	end
 	evening = wanted
 	if not running then -- cycle coupé : pas de Heartbeat, écrit tout de suite
 		apply(current(), true)
