@@ -22,7 +22,7 @@
 --   TopSpace.Leaving(object) -> boolean              la proposition d'achat ou le chrono, qui s'en vont, touchent encore `object`
 --   TopSpace.RunBottom() -> number?                  px de l'écran entier sous RUN! au repos, avec l'écart
 --   TopSpace.On() -> boolean
---   TopSpace.Taken(object, rest) -> string?          la carte affichée qui toucherait `object` à la place `rest` ; nil : libre
+--   TopSpace.Taken(object, rest, scale?) -> string?  la carte affichée qui toucherait `object` à la place `rest` ; nil : libre
 --   TopSpace.Below(object, rest, scale?, anchor?) -> UDim2   `rest`, ou plus bas sous ce qui est affiché. scale : échelle passagère
 --                                                    de l'objet (UIScale en cours) ; anchor : son AnchorPoint au repos
 
@@ -189,11 +189,11 @@ local function rectAt(object: GuiObject, rest: UDim2, scale: number?, anchor: Ve
 	return { Left = left, Top = top, Right = left + width, Bottom = top + height }
 end
 
-function TopSpace.Taken(object: GuiObject, rest: UDim2): string?
+function TopSpace.Taken(object: GuiObject, rest: UDim2, scale: number?): string?
 	if not TopSpace.On() then
 		return nil
 	end
-	local mine = rectAt(object, rest)
+	local mine = rectAt(object, rest, scale)
 	if mine == nil then
 		return nil
 	end

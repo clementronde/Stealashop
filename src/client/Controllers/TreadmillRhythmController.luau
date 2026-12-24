@@ -11,6 +11,8 @@
 --     BasePerSecond par seconde, × N pour un crédit d'une bulle ×N (N fois plus d'apparitions, même valeur chacune),
 --     plafonnées (PC, téléphone) puis regroupées, même total. Chaque apparition : GainController.RhythmPop (copie de
 --     BB_Gain, pop, montée, fondu, son limité), en colonnes au-delà de LaneRate par seconde. Aucun remote ;
+--     L-1005 (Features.ZoneGoalV9) : barre de zone version 2 à l'écran : chaque apparition part vers elle, groupée avec ses
+--     voisines (TreadmillGoalController.Credit, TakeGain) ; l'horloge, les foulées et le tic ne changent pas ;
 --   - multiplicateur : attribut TreadmillMultiplier du Player, publié par TrainingService (Cantin, 09/12 : seule une
 --     bulle accélère ; le pass grossit les apparitions, pas la cadence) : N dès la prise d'une bulle, puis celui de
 --     chaque crédit, écrit juste avant lui ; lu à l'arrivée de chaque crédit (Deliver) ;
@@ -66,6 +68,7 @@ local MarkerSounds: any = optionalModule(Shared:FindFirstChild("Anim"), "MarkerS
 
 local gain: any = nil -- GainController
 local anim: any = nil -- AnimationController
+local zoneGoal: any = nil -- TreadmillGoalController (L-1005)
 local clock: any = if SPEC and Logic then Logic.new(SPEC, false) else nil
 local wasOn = false
 local lastMultiplier: number? = nil -- dernier attribut vu (nil : pas encore lu)
@@ -378,7 +381,9 @@ local function step()
 	for _, emit in clock:Step(now) do
 		local api = gain
 		if api ~= nil and api.RhythmPop ~= nil then
-			(api.RhythmPop :: any)(`+{Format.short(emit.value)}`, emit.lane)
+			if zoneGoal == nil or not zoneGoal.TakeGain(emit.value) then
+				(api.RhythmPop :: any)(`+{Format.short(emit.value)}`, emit.lane)
+			end
 			-- Lot G (L-935 point 18, Features.HudFixes1612) : le tic à chaque gain affiché, aussi sans bulle. Coupé : seulement avec une bulle.
 			if multiplier > 1 or hudFixesOn() then
 				playTick(now)
@@ -421,6 +426,9 @@ function TreadmillRhythmController.Deliver(amount: number): boolean
 		step()
 	end
 	clock:Deliver(amount, os.clock())
+	if zoneGoal ~= nil then
+		zoneGoal.Credit(amount)
+	end
 	return true
 end
 
@@ -439,6 +447,8 @@ function TreadmillRhythmController.Start()
 	end
 	gain = sibling("GainController")
 	anim = sibling("AnimationController")
+	local goal = sibling("TreadmillGoalController")
+	zoneGoal = if type(goal) == "table" and goal.TakeGain ~= nil then goal else nil
 	RunService.Heartbeat:Connect(function()
 		local ok, err = pcall(step :: any) -- :: any : l'ancien solveur croit que pcall ne renvoie qu'une valeur
 		if not ok and IS_STUDIO then

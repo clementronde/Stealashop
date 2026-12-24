@@ -2620,6 +2620,15 @@ table.insert(UI.Billboards, {
 		{ Path = "Panel.Current", Class = "TextLabel", Optional = true, Note = "barre v8 : sans lui, le panneau d'avant" },
 		{ Path = "Panel.GoalRow.RowScale", Class = "UIScale", Optional = true, Note = "barre v8 : les grands nombres peuvent déborder" },
 		{ Path = "Panel.Progress.PlayerHead", Class = "ImageLabel", Optional = true, Note = "barre v8 : pas de tête du joueur" },
+		-- L-1005 (barre version 2, Features.ZoneGoalV9) : attribut Design = "v9" sur BB_TreadmillGoal ; attribut Theme (ColorSequence) sur
+		-- Monuments.Zone2 à Zone12 ; Art et OpenArt : un UIGradient enfant. PlayerHead n'y est plus.
+		{ Path = "Panel.Progress.Fill.Art", Class = "GuiObject", Optional = true, Note = "barre version 2 : couleurs du modèle dans toutes les zones" },
+		{ Path = "BandOpen.OpenBar.OpenArt", Class = "GuiObject", Optional = true, Note = "barre version 2 : fête aux couleurs du modèle" },
+		{ Path = "BandOpen.OpenFull", Class = "TextLabel", Optional = true, Note = "barre version 2 : « ZONE 2 » et « UNLOCKED! » côte à côte" },
+		{ Path = "Flash", Class = "GuiObject", Optional = true, Note = "barre version 2 : pas de flash" },
+		{ Path = "Star", Class = "ImageLabel", Optional = true, Note = "barre version 2 : ni étoiles ni éclat" },
+		{ Path = "GainFly", Class = "GuiObject", Optional = true, Note = "barre version 2 : les « + » restent autour du joueur" },
+		{ Path = "GainFly.Amount", Class = "TextLabel", Optional = true, Note = "barre version 2 : « + » sans nombre" },
 		{ Path = "Monuments", Class = "GuiObject", Optional = true, Note = "barre v8 : Zone2 à Zone12, pas de monument sans lui" },
 	} :: { Element },
 })

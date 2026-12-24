@@ -5483,7 +5483,7 @@ local Features = {
 	NextZoneBarV8Dev = true,
 	-- L-1016 (Clément 23/12) : la barre de zone seulement sur le tapis ; ailleurs, seule l'arrivée dans une zone se montre. Change
 	-- NextZoneAlways (L-977, barre partout), sans effet s'il est coupé. false = la barre reste hors du tapis, comme avant.
-	-- 23/12 : sans effet tant que TutoAfterGuide est coupé (sinon plus rien ne dit son but à un nouveau joueur hors du tapis).
+	-- 24/12 (Cantin : « tu enlèves le fait qu'ils conseillent d'aller en zone 2 ») : ne dépend plus de TutoAfterGuide.
 	NextZoneOffMatHidden = true,
 	NextZoneOffMatHiddenDev = true,
 	-- L-1025 (Clément 23/12 : « tout ce qui grossit part du centre ») : Motion garde le centre fixe pendant une animation de
@@ -5712,6 +5712,14 @@ local Features = {
 	-- onglets sont faits. Visuel seulement. false = ce texte ne bouge pas, comme avant.
 	PressedTabText = false,
 	PressedTabTextDev = true,
+	-- L-1005 (Clément 24/12, docs/claude/notes/2026-12-24_barre_zone_code.md) : barre vers la zone suivante, version 2, avec le modèle
+	-- BB_TreadmillGoal qui porte l'attribut Design = "v9" (sans lui, la barre d'avant). Sur le tapis, les « + » de Speed volent vers elle
+	-- (5 par seconde au plus, même somme), elle monte à leur arrivée avec le compteur Speed, puis « ZONE n UNLOCKED! » ; couleurs de
+	-- chaque zone ; « NEW ZONE: … » quand tout est ouvert (TreadmillGoalController, Controllers/UI/ZoneGoalFx, TreadmillRhythmController ;
+	-- réglages Config/TreadmillFX.ZoneGoal). Il faut NextZoneTreadmillOnly, NextZoneAlways et NextZoneBarV8. Affichage seul, lu à chaque
+	-- passage. PROD après l'essai de Cantin et l'accord de Clément. false = comme avant, exactement.
+	ZoneGoalV9 = false,
+	ZoneGoalV9Dev = true,
 }
 
 export type Features = typeof(Features)

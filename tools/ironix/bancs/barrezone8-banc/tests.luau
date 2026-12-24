@@ -307,10 +307,12 @@ do -- la règle « hors du tapis » seule coupée : la barre v8 reste partout, c
 	m.pass(1234, false)
 	check(m.seen() and m.at("Current").Text == "1.2K /" and near(m.at("NextZoneScale").Scale, 0.7), "NextZoneOffMatHidden coupé : barre v8 en petit hors du tapis")
 end
-do -- 23/12, réglages de la PROD : sans les consignes d'après le tuto, la barre reste hors du tapis (sinon plus rien ne dit le but)
+do -- 24/12 (Cantin : plus de conseil de zone 2 hors du tapis ; Clément : barre sur le tapis seulement) : même sans TutoAfterGuide
 	local m = monde({ flags = { NextZoneBarV8 = true, NextZoneOffMatHidden = true } })
 	m.pass(1234, false)
-	check(m.seen() and m.at("Current").Text == "1.2K /" and near(m.at("NextZoneScale").Scale, 0.7), "TutoAfterGuide coupé : barre v8 en petit hors du tapis, règle du 23/12 sans effet")
+	check(not m.seen(), "TutoAfterGuide coupé : rien hors du tapis")
+	m.pass(1234, true)
+	check(m.seen() and m.at("Current").Text == "1.2K /", "TutoAfterGuide coupé : la barre sur le tapis")
 end
 
 ------------------------------------------------------------------------------ 7. tailles
