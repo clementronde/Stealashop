@@ -3,7 +3,8 @@
 -- AnalyticsService par FunnelService. Le tutoriel garde l'entonnoir d'onboarding de Roblox (TutorialService, étapes
 -- Config/Tutorial.FunnelSteps, inchangé : c'est le parcours de chaque nouveau joueur, et ses bancs restent justes).
 -- Lus dans le Creator Hub : tableau de bord de l'expérience > Analytics > Funnels (un onglet par entonnoir : 9 avec
--- l'onboarding, sur 10 permis). Le joueur ne les voit jamais.
+-- l'onboarding, sur 10 permis). Le joueur ne les voit jamais. Le 10e reste libre (L-1048, 24/12) : après le tuto, l'ordre des
+-- étapes change d'un joueur à l'autre, elles partent en événements (FirstSession, Telemetry/Friction).
 --
 -- Interrupteurs : Features.Analytics et Config/Telemetry.Enabled ; l'un des deux à false = rien n'est envoyé.
 --

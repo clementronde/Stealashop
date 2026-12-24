@@ -1,7 +1,7 @@
 -- Chaque règle seule : l'écran et le tapis vrais, l'étape du serveur posée à la main (interrupteurs du fichier, jeu DEV).
 local PLAQUE = { 5.5, 15.9 } -- CollectPad_01 du DEV, repère du tapis (relevé dans Studio le 24/12)
 local features = SOURCES["shared/Config/Features.luau"]
-check(string.find(features, "\tTutoNoJump = false,", 1, true) ~= nil and string.find(features, "\tTutoNoJumpDev = true,", 1, true) ~= nil, "TutoNoJump : éteint en PROD, allumé au DEV")
+check(string.find(features, "\tTutoNoJump = true,", 1, true) ~= nil, "TutoNoJump forcé dans cette passe (éteint partout dans le fichier : run.sh)")
 
 local function duo(entree)
 	local T, E = nouveauTapis(), nouvelEcran(entree or "Touch")

@@ -92,7 +92,8 @@ local function world(gameId, subs)
 	}
 end
 
-local NOMS = { "EarlyPrices", "Zone2Sign", "Zone3Sign", "Zone4Sign", "TutorialGiftEarly" }
+-- 24/12 (essai de Cantin) : le Hoverboard revient à la toute fin du tuto (TutoHoverboardEnd, DEV) ; TutorialGiftEarly éteint partout.
+local NOMS = { "EarlyPrices", "Zone2Sign", "Zone3Sign", "Zone4Sign", "TutorialGiftEarly", "TutoHoverboardEnd" }
 local function regle(valeur, dev)
 	local subs = {}
 	for _, nom in NOMS do
@@ -170,7 +171,8 @@ for _, cas in ON do
 	check(R.Margin[6].AtPanel == 3.8 and R.Margin[6].Slope == 120 and R.Margin[6].LawSlack == nil and R.Margin[3] == nil, tag .. " : zones 3 et 6 inchangées")
 	-- cadeau
 	local G = W.Tutorial.V5.Gift
-	check(G.ItemId == "Z3_Hoverboard" and G.LockSeconds == 180 and G.Early == true, tag .. " : cadeau Hoverboard, 180 s, tôt")
+	local tot, fin = string.find(tag, "fichier", 1, true) == nil, tag == "fichier, DEV" -- hors « fichier » : tous les interrupteurs forcés
+	check(G.ItemId == (if tot or fin then "Z3_Hoverboard" else "Z3_ProjecteurGalaxie") and G.LockSeconds == (if tot or fin then 180 else 900) and G.Early == tot, tag .. " : cadeau (DEV : Hoverboard, 180 s, à la fin ; PROD : celui d'avant)")
 	check(W.Items.ById.Z3_Hoverboard ~= nil and W.Items.ById.Z3_Hoverboard.Rarity == "Rare", tag .. " : Hoverboard au catalogue, Rare")
 	eq(W.Formulas.RoundIncome(W.Formulas.ItemIncome("Z3_Hoverboard")), 6250, tag .. " revenu de base du Hoverboard")
 	local palier = W.Monetization.OpenNowTier(180)

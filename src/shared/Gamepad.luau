@@ -21,6 +21,8 @@
 --                                                 Selectable, et ButtonA sur lui (sélectionné) appelle handler
 --                                                 (GamepadController) ; coupé : rien
 --   Gamepad.ClickHandler(object) -> (() -> ())?   le handler d'un cadre de Clickable (GamepadController, bancs)
+--   Gamepad.FixesOn() -> boolean                  L-980 (24/12) : SupportOn et PadFixes2412 allumé
+--   Gamepad.KeyImage(key) -> string               image du bouton de la manette branchée (GetImageForKeyCode) ; "" : aucune
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -61,10 +63,7 @@ end
 
 local liveFeatures: any = nil -- Shared/LiveFeatures (false : absent, faux arbre d'un banc)
 
-function Gamepad.SupportOn(): boolean
-	if Gamepad.Config() == nil then
-		return false
-	end
+local function switchOn(name: string): boolean
 	if liveFeatures == nil then
 		local shared = ReplicatedStorage:FindFirstChild("Shared")
 		local module = if shared then shared:FindFirstChild("LiveFeatures") else nil
@@ -75,13 +74,21 @@ function Gamepad.SupportOn(): boolean
 		liveFeatures = if ok and type(result) == "table" and type(result.On) == "function" then result else false
 	end
 	if liveFeatures then
-		local ok, on = pcall(liveFeatures.On, "GamepadSupport")
+		local ok, on = pcall(liveFeatures.On, name)
 		if ok then
 			return on == true
 		end
 	end
 	local features = configModule("Features")
-	return features ~= nil and features.GamepadSupport == true
+	return features ~= nil and features[name] == true
+end
+
+function Gamepad.SupportOn(): boolean
+	return Gamepad.Config() ~= nil and switchOn("GamepadSupport")
+end
+
+function Gamepad.FixesOn(): boolean
+	return Gamepad.SupportOn() and switchOn("PadFixes2412")
 end
 
 local clickHandlers: { [Instance]: () -> () } = setmetatable({}, { __mode = "k" }) :: any
@@ -161,6 +168,13 @@ function Gamepad.KeyText(key: Enum.KeyCode): string
 	local name = if ok and type(text) == "string" and text ~= "" then text else tostring((key :: any).Name or key)
 	local short = string.gsub(name, "^Button", "")
 	return if short ~= "" then short else name
+end
+
+function Gamepad.KeyImage(key: Enum.KeyCode): string
+	local ok, image = pcall(function(): any
+		return UserInputService:GetImageForKeyCode(key)
+	end)
+	return if ok and type(image) == "string" then image else ""
 end
 
 return Gamepad

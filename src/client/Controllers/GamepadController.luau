@@ -31,7 +31,11 @@
 --     entre dans les boutons de l'écran (Select), la sélection part sur leur premier bouton ;
 --   - une vue de Popups marquée Calm (sondage) ouverte pendant que le joueur est occupé reste une carte jusqu'à sa fermeture ;
 --   - sans fenêtre ni carte, ButtonB rend la sélection restée dans le HUD (le perso remarche).
--- Seul est touché : GuiService.SelectedObject. Aucun visuel, rien de créé dans l'UI.
+-- L-980 (24/12 ; Features.PadFixes2412, Shared/Gamepad.FixesOn) :
+--   - vues de Popups marquées Fixes (UI_Feedback, UI_CashOffer) : fenêtres comme les autres ; coupé : rien, comme avant ;
+--   - aides des touches de Clément (Config/Gamepad.Hints, facultatives) : L1 et R1 tant que le joueur est à la manette, B tant
+--     qu'une fenêtre que B ferme est ouverte ; cachées dès qu'il reprend la souris, le clavier ou le doigt.
+-- Seuls sont touchés : GuiService.SelectedObject, et Visible et l'image de ces aides. Rien de créé dans l'UI.
 --
 -- API (client ; bancs, barre de commande) :
 --   GamepadController.Update()                 revoit la sélection tout de suite (comme à chaque Tick)
@@ -63,6 +67,7 @@ local lastMenu: ScreenGui? = nil
 local siblings: { [string]: any } = {}
 local cards: { [Instance]: boolean } = {} -- vue Calm ouverte pendant que le joueur est occupé : une carte jusqu'à sa fermeture
 local hadSelection = false -- une sélection au passage précédent
+local hintsShown = false -- une aide des touches a été montrée depuis le dernier passage hors manette
 
 local function sibling(name: string): any
 	local found = siblings[name]
@@ -101,7 +106,8 @@ local function popupOf(gui: Instance): { Module: string, Close: string, Calm: bo
 	if popups == nil or not Gamepad.SupportOn() then
 		return nil
 	end
-	return popups[gui.Name]
+	local spec = popups[gui.Name]
+	return if spec and spec.Fixes and not Gamepad.FixesOn() then nil else spec
 end
 
 local function isMenu(gui: Instance): boolean
@@ -241,8 +247,38 @@ local function release()
 	end
 end
 
+local function keptOnBack(menu: ScreenGui): boolean
+	return table.find(settings.KeepOnBack, menu.Name) ~= nil
+end
+
+-- L-980 : aides des touches de Clément ; `menu` = la fenêtre du dessus, `active` faux : toutes cachées. Une aide absente : rien.
+local function showHints(active: boolean, menu: ScreenGui?)
+	hintsShown = active
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	for name, spec in settings.Hints do
+		local gui = if playerGui then playerGui:FindFirstChild(spec.Screen) else nil
+		local hint = if gui then gui:FindFirstChild(name, true) else nil
+		if hint and hint:IsA("GuiObject") then
+			local on = active and (spec.Key ~= "Back" or (menu ~= nil and not keptOnBack(menu)))
+			local icon = if hint:IsA("ImageLabel") then hint else hint:FindFirstChild(settings.HintIcon, true)
+			local image = if on and icon and icon:IsA("ImageLabel") then Gamepad.KeyImage(settings[spec.Key]) else ""
+			if image ~= "" and (icon :: ImageLabel).Image ~= image then
+				(icon :: ImageLabel).Image = image
+			end
+			if hint.Visible ~= on then
+				hint.Visible = on
+			end
+		end
+	end
+end
+
 local function update()
-	if settings == nil or not Gamepad.IsActive() then
+	local active = settings ~= nil and Gamepad.IsActive()
+	local hints = active and Gamepad.FixesOn()
+	if hintsShown and not hints then
+		showHints(false, nil)
+	end
+	if not active then
 		return
 	end
 	local selected = GuiService.SelectedObject
@@ -250,6 +286,9 @@ local function update()
 	local entered = selected ~= nil and not hadSelection -- le joueur vient d'entrer dans les boutons de l'écran (Select)
 	hadSelection = selected ~= nil
 	local menu = topMenu()
+	if hints then
+		showHints(true, menu)
+	end
 	if menu ~= lastMenu then
 		lastMenu = menu
 		table.clear(remembered) -- menu ouvert (ou changé) : son premier bouton
@@ -313,7 +352,7 @@ local function back(): boolean
 	local menu = topMenu()
 	if menu == nil and Gamepad.SupportOn() then
 		return backInGame(card, cardSpec)
-	elseif menu == nil or table.find(settings.KeepOnBack, menu.Name) ~= nil then
+	elseif menu == nil or keptOnBack(menu) then
 		return false
 	end
 	local popup = popupOf(menu)
@@ -436,9 +475,8 @@ function GamepadController.Start()
 		end
 	end)
 	Gamepad.OnChanged(function(active: boolean)
-		if active then
-			update()
-		else
+		update()
+		if not active then
 			release()
 		end
 	end)

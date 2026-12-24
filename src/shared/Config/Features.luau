@@ -5483,7 +5483,7 @@ local Features = {
 	NextZoneBarV8Dev = true,
 	-- L-1016 (Clément 23/12) : la barre de zone seulement sur le tapis ; ailleurs, seule l'arrivée dans une zone se montre. Change
 	-- NextZoneAlways (L-977, barre partout), sans effet s'il est coupé. false = la barre reste hors du tapis, comme avant.
-	-- 23/12 : sans effet tant que TutoAfterGuide est coupé (sinon plus rien ne dit son but à un nouveau joueur hors du tapis).
+	-- 24/12 (Cantin : « tu enlèves le fait qu'ils conseillent d'aller en zone 2 ») : ne dépend plus de TutoAfterGuide.
 	NextZoneOffMatHidden = true,
 	NextZoneOffMatHiddenDev = true,
 	-- L-1025 (Clément 23/12 : « tout ce qui grossit part du centre ») : Motion garde le centre fixe pendant une animation de
@@ -5703,6 +5703,39 @@ local Features = {
 	-- de l'écran de capture et du renvoi. Lu à chaque capture ; mêmes conditions. false = l'arrestation d'aujourd'hui, exactement.
 	PoliceScene = false,
 	PoliceSceneDev = true,
+	-- L-1044 (Clément 24/12 : « taper les joueurs quand on est dans notre magasin et qu'ils sont en train de taper notre vitre ») :
+	-- resté dans sa boutique, le propriétaire frappe à la batte, à travers sa propre vitre (porte, façade, côtés, étage), le joueur
+	-- qui la casse ou qui y est marqué ; elle ne prend rien, et le voleur part vers l'extérieur. Personne d'autre, aucune autre
+	-- vitre, aucun mur (BatService.GlassPass, Services/PvP/OwnGlass). Lu à chaque coup. PROD après un essai à deux et l'accord de
+	-- Cantin. false = la vitre bloque le coup, comme avant.
+	HitThroughOwnGlass = false,
+	HitThroughOwnGlassDev = true,
+	-- L-980 (Clément 24/12, docs/claude/notes/2026-12-24_console_manette_tactile.md), avec GamepadSupport : UI_Feedback et UI_CashOffer
+	-- choisis à la manette et fermés par B (Config/Gamepad.Popups) ; la bulle d'une pastille de boost choisie à la manette s'ouvre ;
+	-- aides des touches L1, R1 et B montrées à la manette seulement (Config/Gamepad.Hints, éléments facultatifs de Clément) ; sur console,
+	-- UI_EventTop et UI_Announce jamais au-dessus de la marge télé. Lu à chaque usage, sauf la place d'UI_Announce (à son arrivée).
+	-- false = comme avant ; souris et téléphone : jamais touchés.
+	PadFixes2412 = false,
+	PadFixes2412Dev = true,
+	-- L-1042 point 10 (Clément 24/12) : onglets à deux états tous posés pareil (vue des chances : caisses, crochetage) : le texte de
+	-- l'onglet choisi descend avec son bouton, de l'écart des « Rectangle 2 » de Pressed et Relief (UI/PressedState). Lu quand les
+	-- onglets sont faits. Visuel seulement. false = ce texte ne bouge pas, comme avant.
+	PressedTabText = false,
+	PressedTabTextDev = true,
+	-- L-1005 (Clément 24/12, docs/claude/notes/2026-12-24_barre_zone_code.md) : barre vers la zone suivante, version 2, avec le modèle
+	-- BB_TreadmillGoal qui porte l'attribut Design = "v9" (sans lui, la barre d'avant). Sur le tapis, les « + » de Speed volent vers elle
+	-- (5 par seconde au plus, même somme), elle monte à leur arrivée avec le compteur Speed, puis « ZONE n UNLOCKED! » ; couleurs de
+	-- chaque zone ; « NEW ZONE: … » quand tout est ouvert (TreadmillGoalController, Controllers/UI/ZoneGoalFx, TreadmillRhythmController ;
+	-- réglages Config/TreadmillFX.ZoneGoal). Il faut NextZoneTreadmillOnly, NextZoneAlways et NextZoneBarV8. Affichage seul, lu à chaque
+	-- passage. PROD après l'essai de Cantin et l'accord de Clément. false = comme avant, exactement.
+	ZoneGoalV9 = false,
+	ZoneGoalV9Dev = true,
+	-- L-1048 (Clément et Cantin, 24/12) : savoir ce qui bloque un nouveau joueur, ce qu'il abandonne et d'où il part : événements Blocked,
+	-- GaveUp, Lost, EscMenu, LeaveSpot, SessionTech, FirstSession (TelemetryService/Telemetry/Friction, FrictionController ; réglages
+	-- Config/Telemetry.Friction). Mesures seules : rien ne change en jeu, rien n'est écrit dans le profil. Lu à chaque envoi au serveur,
+	-- au démarrage chez le joueur. PROD après l'accord de Cantin. false = les envois d'avant, exactement.
+	FrictionMeasures = false,
+	FrictionMeasuresDev = true,
 }
 
 export type Features = typeof(Features)

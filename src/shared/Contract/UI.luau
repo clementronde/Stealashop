@@ -588,6 +588,8 @@ table.insert(UI.Screens, {
 local hotbarElements = {
 	{ Path = "Bar" },
 	{ Path = "Bar.Template", Class = BUTTON, Template = true },
+	{ Path = "Bar.PadPrev", Class = "GuiObject", Optional = true, Note = "L1 n'est pas montré à la manette (L-980)" },
+	{ Path = "Bar.PadNext", Class = "GuiObject", Optional = true, Note = "R1 n'est pas montré à la manette (L-980)" },
 } :: { Element }
 -- Vague 34 (L-127 points 3 et 4 de Clément) : AntiTheft (voile, LockLabel caché ici), SlotAlert (pastille « ! »)
 -- et son UIScale Pulse, en fin de liste.
@@ -2618,6 +2620,15 @@ table.insert(UI.Billboards, {
 		{ Path = "Panel.Current", Class = "TextLabel", Optional = true, Note = "barre v8 : sans lui, le panneau d'avant" },
 		{ Path = "Panel.GoalRow.RowScale", Class = "UIScale", Optional = true, Note = "barre v8 : les grands nombres peuvent déborder" },
 		{ Path = "Panel.Progress.PlayerHead", Class = "ImageLabel", Optional = true, Note = "barre v8 : pas de tête du joueur" },
+		-- L-1005 (barre version 2, Features.ZoneGoalV9) : attribut Design = "v9" sur BB_TreadmillGoal ; attribut Theme (ColorSequence) sur
+		-- Monuments.Zone2 à Zone12 ; Art et OpenArt : un UIGradient enfant. PlayerHead n'y est plus.
+		{ Path = "Panel.Progress.Fill.Art", Class = "GuiObject", Optional = true, Note = "barre version 2 : couleurs du modèle dans toutes les zones" },
+		{ Path = "BandOpen.OpenBar.OpenArt", Class = "GuiObject", Optional = true, Note = "barre version 2 : fête aux couleurs du modèle" },
+		{ Path = "BandOpen.OpenFull", Class = "TextLabel", Optional = true, Note = "barre version 2 : « ZONE 2 » et « UNLOCKED! » côte à côte" },
+		{ Path = "Flash", Class = "GuiObject", Optional = true, Note = "barre version 2 : pas de flash" },
+		{ Path = "Star", Class = "ImageLabel", Optional = true, Note = "barre version 2 : ni étoiles ni éclat" },
+		{ Path = "GainFly", Class = "GuiObject", Optional = true, Note = "barre version 2 : les « + » restent autour du joueur" },
+		{ Path = "GainFly.Amount", Class = "TextLabel", Optional = true, Note = "barre version 2 : « + » sans nombre" },
 		{ Path = "Monuments", Class = "GuiObject", Optional = true, Note = "barre v8 : Zone2 à Zone12, pas de monument sans lui" },
 	} :: { Element },
 })
@@ -3273,7 +3284,9 @@ table.insert(UI.Screens, {
 	Class = "ScreenGui",
 	Optional = true,
 	Elements = {
-		{ Path = "Card.Message", Class = "TextLabel", Optional = true, Note = "« Not enough cash! » n'est pas écrit" },
+		{ Path = "Card.Message", Class = "TextLabel", Optional = true, Note = "texte de Clément, jamais écrit par le code (L-1039)" },
+		{ Path = "Card.PackAmount", Class = "TextLabel", Optional = true, Note = "le montant du pack proposé n'est pas écrit" },
+		{ Path = "Card.PackImages", Class = "GuiObject", Optional = true, Note = "pas d'image du pack (un enfant par clé : Cash10, Cash30, Cash60, Cash180, Cash300, Cash720)" },
 		{ Path = "Card.ItemName", Class = "TextLabel", Optional = true, Note = "le nom de l'achat refusé n'est pas écrit" },
 		{ Path = "Card.Missing", Class = "TextLabel", Optional = true, Note = "le montant qui manque n'est pas écrit" },
 		{ Path = "Card.BuyButton", Class = BUTTON },
@@ -3406,5 +3419,16 @@ do
 	screen("UI_AlarmTop", { Reminder = { "DawnTimer" }, Announce = { "OwnerLabel" }, Marker = { "OwnerLabel", "DistanceLabel" } })
 	table.insert(UI.Billboards, { Name = "BB_OutOfOrder", Class = "BillboardGui", Optional = true, Elements = { { Path = "Panel.Siren", Class = "ImageLabel", Optional = true, Note = "la sirène ne clignote pas" } } })
 end
+
+-- L-980 (Features.PadFixes2412) : « B : fermer » à la manette, tant qu'une fenêtre que B ferme est ouverte (GamepadController).
+table.insert(UI.Screens, {
+	Name = "UI_PadHints",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "PadBack", Class = "GuiObject", Optional = true, Note = "« B : fermer » n'est pas montré à la manette (L-980)" },
+		{ Path = "PadBack.KeyIcon", Class = "ImageLabel", Optional = true, Note = "l'image de la touche B n'est pas écrite" },
+	} :: { Element },
+})
 
 return UI

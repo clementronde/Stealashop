@@ -2,7 +2,7 @@
 local vec = Vector3.new
 do
 	local f = SOURCES["shared/Config/Features.luau"]
-	check(string.find(f, "\tTreadmillMoveExit = false,", 1, true) ~= nil and string.find(f, "\tTreadmillMoveExitDev = true,", 1, true) ~= nil, "TreadmillMoveExit : éteint en PROD, allumé au DEV")
+	check(string.find(f, "\tTreadmillMoveExit = false,", 1, true) ~= nil and string.find(f, "\tTreadmillMoveExitDev = false,", 1, true) ~= nil, "TreadmillMoveExit : éteint partout (Cantin 24/12 : « tu le remets comme avant »)")
 end
 -- SECTIONS (run.sh, mutants) : ne jouer que ces parties.
 local function section(n) return SECTIONS == nil or string.find(SECTIONS, tostring(n), 1, true) ~= nil end

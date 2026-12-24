@@ -883,6 +883,7 @@ local UiMotion = {
 			"UI_Obtained", -- L-999 (22/12) : la carte d'un achat s'ouvre par-dessus la boutique, et a son propre masque
 			"UI_CashOffer", -- Cantin 24/12 (CashShortOffer) : la carte « pas assez d'argent » passe par-dessus la fenêtre de l'achat, qui reste derrière
 			"UI_Explain", -- L-1040 (24/12) : l'explication en grand remplace un message du bas (UI_Toast), que rien ne cache
+			"UI_PadHints", -- L-980 (24/12, PadFixes2412) : « B : fermer » à la manette, pendant qu'une fenêtre est ouverte
 		},
 		YieldTo = { "Chase" }, -- clé du masque de ChaseFeelController
 		TestAttribute = "PanelFocusTest", -- Studio : workspace:SetAttribute("PanelFocusTest", true ou false) force l'interrupteur

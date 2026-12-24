@@ -22,6 +22,7 @@ if [ -z "$NOTES" ]; then
 fi
 rate() { echo "$NAME : $1 : 0 vérification(s), 1 échec(s)"; exit 1; }
 grep -q "TutoNoJump = " "$ROOT/src/shared/Config/Features.luau" 2>/dev/null || rate "arbre sans TutoNoJump"
+[ "$(tr -d '\r' < "$ROOT/src/shared/Config/Features.luau" | grep -cE "^	TutoNoJump(Dev)? = false,")" = 2 ] || rate "TutoNoJump : éteint partout depuis l'essai de Cantin du 24/12 (le tapis comme avant)"
 A28="$NOTES/a169-banc/autres-bancs/a28"; A121="$NOTES/a121-banc"; A124="$NOTES/a124-banc"; PRE="$B/tutov5-banc/pre.luau"
 HARNAIS="$NOTES/a134-banc/autres-bancs/a65/harness.luau"; EXT="$NOTES/a134-banc/autres-bancs/a115/ext.luau"
 for f in "$A28/stubs.luau" "$A28/ext.luau" "$A28/ext28.luau" "$A28/tests.luau" "$A121/bot.luau" "$A124/bot-extra.luau" "$PRE" "$HARNAIS" "$EXT" "$B/dixminutes-banc/serveur.luau" "$B/dixminutes-banc/ecran.luau" "$B/tutocourt2212-banc/tests.luau"; do [ -f "$f" ] || rate "mise en place introuvable ($f)"; done
@@ -56,7 +57,7 @@ regler() { # <passe>
 	for i in TutorialSkipInStudio BotShop TutoRewardScreen; do r $i false; done
 	for i in TutorialV3 WeaponsV2 AurasRemoved TutorialV4 TutorialTrain5 TutorialBatLater TutorialSpawnSafe ItemsV3 TutorialSecondBoxLuck TutorialV5 TutorialV5Fix TutorialV7 TutorialGiftMessage TutorialGiftEarly TutoHotbarOnSafe TutoJumpHint TutoAfterGuide TutoFixes2212 TutoGiftMeasures TutoWhy; do r $i true; done
 	r TutorialShort "$([ "$1" = court ] && echo true || echo false)"
-	case "$1" in coupe) r TutoNoJump false ;; regles) ;; *) r TutoNoJump true ;; esac # regles : les valeurs du fichier
+	case "$1" in coupe) r TutoNoJump false ;; *) r TutoNoJump true ;; esac # regles aussi : le fichier l'a éteint partout (Cantin 24/12)
 	sed "${e[@]}"
 }
 jouer() { # <src> <passe> <sortie>

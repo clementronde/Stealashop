@@ -1685,6 +1685,20 @@ local List: { RemoteDef } = {
 		},
 	},
 	{
+		-- L-1048 (24/12, Features.FrictionMeasures) : ce que seul le client voit, pour des mesures (FrictionController ;
+		-- TelemetryService/Telemetry/Friction). kind = « Menu » (menu de Roblox ouvert), « Open » (fenêtre du jeu ouverte), « Fps » (value =
+		-- images par seconde), « Screen_<nom> » (fenêtre refermée tout de suite ; value = secondes) ; tout autre est ignoré. Jamais
+		-- d'argent, d'état de jeu ni de texte du joueur : un client qui ment ne fausse que ses propres mesures, au débit borné du serveur.
+		Name = "Friction",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {
+			{ Name = "kind", Kind = "string", Max = 24 },
+			{ Name = "value", Kind = "number", Min = 0, Max = 1000, Optional = true },
+		},
+		RatePerSecond = 4,
+	},
+	{
 		-- L-1036 (24/12, Features.LockDuelIntro) : l'écran de duel du verrou, envoyé une fois par piège à chaque joueur qui le voit
 		-- (LockTrapService ; LockDuelController). startsAt = heure serveur de l'ouverture ; thief1 à thief5 = UserId des enfermés, le
 		-- plus proche du propriétaire d'abord. Affichage seulement : rien ne revient au serveur. UserId négatifs en test Studio.

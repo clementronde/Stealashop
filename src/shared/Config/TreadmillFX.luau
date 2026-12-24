@@ -206,6 +206,64 @@ local TreadmillFX = {
 			Calm = { MaxVoices = 1, MinGap = 0.3, PitchJitter = 0 },
 		},
 	},
+	-- L-1005 (Clément 24/12, Features.ZoneGoalV9) : barre vers la zone suivante, version 2 (Controllers/UI/ZoneGoalFx). Valeurs de sa
+	-- note docs/claude/notes/2026-12-24_barre_zone_code.md, sans changement ; « V0 » : la note ne la donne pas. Unités : s, et px du
+	-- modèle (320 × 58), multipliés par l'échelle du bandeau (1 au téléphone, PcScale sur ordinateur).
+	ZoneGoal = {
+		Design = "v9", -- attribut Design de BB_TreadmillGoal
+		PcScale = 1.75, -- 560 × 101 px
+		FillTime = 0.12, -- nombre, remplissage et compteur Speed (Linear)
+		Stale = 2.5, -- V0 : un gain annoncé que le rythme n'a pas montré après ce temps compte quand même
+		-- Un « + » : apparition, pause, vol (0,76 s en tout).
+		Flight = {
+			PerSecond = 5,
+			NearX = 38, -- départ : une fois à gauche, une fois à droite du joueur, entre NearX et FarX, ± SpreadY en hauteur
+			FarX = 104,
+			SpreadY = 24,
+			PopTime = 0.1, -- 0 à PopPeak (Back, Out)
+			PopPeak = 1.28,
+			PopOver = 1.70158, -- dépassement de Back dans Roblox
+			SettleTime = 0.06, -- PopPeak à 1 (Linear)
+			Hold = 0.24,
+			Rise = 10, -- montée entre le départ et la fin de la pause
+			FlyTime = 0.36, -- Quad, In
+			EndScale = 0.38,
+			Bend = 40, -- écart au plus sur le côté : c × sin(pi × u)
+			FadeTime = 0.12, -- V0 : bandeau caché pendant un vol, le « + » rétrécit et disparaît
+		},
+		Push = { Time = 0.18, Peak = 1.045 }, -- demi-sinus
+		Entry = { Time = 0.35, Over = 1.9 }, -- 0 à 100 % (Back, Out, dépassement 1,9)
+		-- « Petit éclat blanc au bout du remplissage » : une étoile blanche, le temps de la poussée (taille et durée V0).
+		Glint = { Time = 0.18, Size = 14, Color = Color3.new(1, 1, 1) },
+		Party = {
+			Delay = 0.1, -- après la dernière arrivée
+			FlashTime = 0.16, -- BackgroundTransparency 0 à 1 (Linear)
+			Peak = 1.2, -- 100 % à 120 % puis 100 % en PeakTime (demi-sinus), puis respiration
+			PeakTime = 0.3,
+			Breath = 0.012,
+			BreathTime = 0.9,
+			Star = {
+				Count = 46,
+				CountWeak = 20, -- appareil modeste (ShatterController.IsLowEnd)
+				Colors = { Color3.fromRGB(255, 214, 60), Color3.new(1, 1, 1), Color3.fromRGB(255, 150, 40) },
+				StartX = 130, -- départ : ellipse autour du centre
+				StartY = 20,
+				SpeedMin = 90,
+				SpeedMax = 300,
+				LifeMin = 0.5,
+				LifeMax = 1.15,
+				Reach = 0.75, -- distance = vitesse × vie × Reach × (1 - (1 - u) ^ Slow), hauteur × Flat, chute Fall × u²
+				Slow = 2.2,
+				Flat = 0.8,
+				Fall = 60,
+				Size = 14, -- × (SizeMin à SizeMax) × (From à To pendant sa vie)
+				SizeMin = 0.6,
+				SizeMax = 1.1,
+				From = 2.6,
+				To = 1,
+			},
+		},
+	},
 	-- L-539 (Clément, 28/11) : tapis Casino (Features.TreadmillCasino / TreadmillCasinoDev). Noms relevés par le chef 3D
 	-- (journal de Studio, 28/11) : chaque rouleau (Model de 7 MeshParts) tourne d'un bloc autour de l'axe X de son pivot ;
 	-- le levier (3 MeshParts, pivot à sa base) s'abaisse autour de son X à chaque gain de vitesse (attribut Speed du

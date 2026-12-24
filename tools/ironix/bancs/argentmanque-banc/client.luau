@@ -134,7 +134,7 @@ section("C1 carte UI_CashOffer présente : la carte à la place de la boutique")
 local function el(path) return v2El(OFFER, path) end
 short(7000, "Plunger")
 check(OFFER.Enabled == true and V2.Enabled == false, `carte ouverte, boutique fermée ({tostring(OFFER.Enabled)}, {tostring(V2.Enabled)})`)
-check(el("Card.Message").Text == "Not enough cash!", `Message : {el("Card.Message").Text}`)
+check(el("Card.Message").Text == "exemple", `Message : le texte de Clément, pas écrit (L-1039) ({el("Card.Message").Text})`)
 check(el("Card.ItemName").Text == "Plunger", `ItemName : {el("Card.ItemName").Text}`)
 check(el("Card.Missing").Text == "You need $7K more", `Missing : {el("Card.Missing").Text}`)
 check(el("Card.BuyButton.Price").Text == "Buy", `prix pas encore lu chez Roblox : « Buy », jamais les 69 de la Config ({el("Card.BuyButton.Price").Text})`)

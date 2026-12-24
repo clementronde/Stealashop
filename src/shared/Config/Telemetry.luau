@@ -171,6 +171,15 @@ local Events: { [string]: string } = {
 	-- Battement (fiche ANA-001, V0 : un envoi au départ peut se perdre) : toutes les Quit.PulseInterval s pour chaque
 	-- joueur chargé ; valeur = durée de la session (s) ; champs LastAction, Phase, Cohort (comme SessionEnd).
 	SessionPulse = "SessionPulse",
+	-- L-1048 (24/12 ; Features.FrictionMeasures / FrictionMeasuresDev, TelemetryService/Telemetry/Friction, dont l'en-tête dit tout) :
+	-- ce qui bloque un joueur, ce qu'il abandonne, d'où il part. Champs en listes fermées (Friction plus bas) ; Cohort : New ou Back.
+	Blocked = "Blocked", -- un refus du jeu ; valeur = refus depuis l'envoi d'avant ; champs Reason, Zone, Cohort
+	GaveUp = "GaveUp", -- commencé puis laissé ; valeur = secondes ; champs What, Zone, Cohort
+	Lost = "Lost", -- LostAfter s sans action utile ; valeur = secondes de partie ; champs Zone, Phase, Cohort
+	EscMenu = "EscMenu", -- menu de Roblox ouvert ; valeur = secondes ; champs Outcome (Left, Stayed), LastAction, Cohort
+	LeaveSpot = "LeaveSpot", -- au départ ; valeur = vols subis ; champs Zone, Blocked (dernier refus récent, sinon None), Cohort
+	SessionTech = "SessionTech", -- au départ ; valeur = durée de la partie (s) ; champs Fps, Ping, Cohort
+	FirstSession = "FirstSession", -- première partie, chaque étape une fois ; valeur = secondes de partie ; champ Step
 }
 
 -- L-811 (fiche ANA-001) : réglages des événements du départ (TelemetryService/Telemetry/Quit). Valeurs V0 de la fiche.
@@ -190,6 +199,49 @@ local Quit = {
 		"Shutdown",
 	},
 	Moments = { "FirstSecured", "Secured", "Robbed", "Caught", "Died", "FirstUnbox", "Purchase", "RobuxPrompt" },
+}
+
+-- L-1048 : réglages de TelemetryService/Telemetry/Friction. Durées demandées par Clément (24/12), sauf « V0 ».
+local Friction = {
+	PerMinute = 6, -- V0 : envois par joueur et par minute au plus (Roblox en donne 20 par joueur, plus 120 par serveur)
+	PollInterval = 1,
+	BlockedEvery = 60,
+	BlockedWindow = 120, -- V0 : un refus plus vieux au départ ne compte plus (LeaveSpot)
+	WindowIdle = 10, -- V0 : vitrine laissée après ce temps sans coup ; plus long que Balance.Window.BreakTimer
+	TreadmillMin = 10,
+	ScreenMin = 2,
+	LostAfter = 30,
+	MenuStay = 60,
+	Minutes = { 5, 10, 20, 30 },
+	-- Clé de Shared/Friction.Blocked = raison envoyée. Une autre clé est ignorée.
+	Reasons = {
+		Cash = "NotEnoughCash",
+		Weapon = "GlassTooHard",
+		Displays = "DisplaysFull",
+		BagFull = "BagFull",
+		Lock = "ShopLocked",
+		Speed = "SpeedTooLow",
+	} :: { [string]: string },
+	-- Tranches, de la plus basse à la plus haute.
+	Fps = {
+		{ Below = 20, Name = "0-20" }, { Below = 30, Name = "20-30" }, { Below = 45, Name = "30-45" },
+		{ Below = 55, Name = "45-55" }, { Below = math.huge, Name = "55+" },
+	},
+	Ping = { -- ms, aller et retour
+		{ Below = 80, Name = "0-80" }, { Below = 150, Name = "80-150" }, { Below = 250, Name = "150-250" }, { Below = math.huge, Name = "250+" },
+	},
+	-- Fenêtres suivies par FrictionController : ScreenGui = nom envoyé (Screen_<nom>) ; aucun autre nom n'est accepté.
+	Screens = {
+		UI_WeaponShop = "Weapons", UI_AuraShop = "Trails", UI_RobuxShop = "Robux", UI_RobuxShop_v2 = "Robux",
+		UI_Index = "Index", UI_Index_v2 = "Index", UI_Index_v3 = "Index", UI_Index_v4 = "Index", UI_Displayed = "Items",
+		UI_Rebirth = "Rebirth", UI_Rewards = "Rewards", UI_SkillTree = "Skills", UI_Upgrades = "Upgrades", UI_Quests = "Quests",
+		UI_Wheel = "Wheel", UI_PawnShop = "Pawn", UI_StarterPack = "StarterPack",
+	} :: { [string]: string },
+	-- Images par seconde, lues par le client (Stats.FrameTime) toutes les FpsSample s, moyenne envoyée au serveur après FpsFirst s
+	-- puis toutes les FpsEvery s ; elle ne part chez Roblox qu'au départ (SessionTech).
+	FpsSample = 2,
+	FpsFirst = 15,
+	FpsEvery = 60,
 }
 
 local Telemetry = {
@@ -214,6 +266,7 @@ local Telemetry = {
 	Economy = Economy,
 	Events = Events,
 	Quit = Quit, -- L-811
+	Friction = Friction, -- L-1048
 }
 
 export type Telemetry = typeof(Telemetry)

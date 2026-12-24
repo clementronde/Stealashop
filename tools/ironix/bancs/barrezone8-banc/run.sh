@@ -35,8 +35,9 @@ if [ "${MUTANTS:-}" = 1 ]; then
 		jouer "$TMP/$1.src" "$1"
 		if grep -q ÉCHEC "$TMP/$1.out"; then echo "mutant $1 : rouge ($(grep -c ÉCHEC "$TMP/$1.out"))"; else echo "mutant $1 : ÉCHEC, reste vert ou arrêté"; tail -3 "$TMP/$1.out"; failed=$((failed + 1)); fi
 	}
+	mutant avec-guide 's/LiveFeatures\.On\("NextZoneOffMatHidden"\)/LiveFeatures.On("NextZoneOffMatHidden") and LiveFeatures.On("TutoAfterGuide")/'
 	mutant hors-tapis 's/local offMat = not onTreadmill and [^\n]*/local offMat = false/'
-	mutant sans-arrivee 's/if offMat and \(not ready or [^\n]* == nil\) then/if offMat then/'
+	mutant sans-arrivee 's/if offMat and not waited and \(not ready or [^\n]* == nil\) then/if offMat then/'
 	mutant monument 's/`Zone\{zone\}`/"Zone2"/'
 	mutant tete-sans-bornes 's/local x = math\.clamp\([^\n]*/local x = ratio/'
 	mutant image-pas-prete 's/ok and ready == true and/ok and/'

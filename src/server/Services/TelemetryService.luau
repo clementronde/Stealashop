@@ -110,6 +110,9 @@
 --       battement SessionPulse ; champs LastLeaveAt, LastMoment, LastPhase, FirstUnboxAt du profil. Branché ici : départ
 --       (DataService.OnProfileReleasing, Players.PlayerRemoving, game:BindToClose), zones du relevé (ZoneEnter), événement
 --       Rebirth (action Rebirth), étapes du tuto (TutorialService.OnStepChanged remplacé). Module absent (bancs) : rien.
+--   L-1048 (Clément et Cantin 24/12 ; Features.FrictionMeasures / FrictionMeasuresDev) : ce qui bloque un joueur, ce qu'il
+--       abandonne et d'où il part, module Telemetry/Friction (son en-tête dit tout) : Blocked, GaveUp, Lost, EscMenu, LeaveSpot,
+--       SessionTech, FirstSession. Il lit l'état de Telemetry/Quit : sans lui, rien.
 --
 -- Noms et champs : texte sans virgule, guillemet ni apostrophe, droits ou typographiques (Roblox refuse
 -- l'événement sinon, « Event field … is invalid », vu en Studio le 2026-11-07 pour le funnel). Au
@@ -238,15 +241,17 @@ local MAX_ZONE: number = (function(): number
 	end)
 	return if ok and type(count) == "number" and count >= 6 then count else 6
 end)()
--- L-811 (Features.QuitAnalytics) : module Telemetry/Quit s'il est là (bancs à liste de modules fixe : absent, rien).
-local Quit: any = (function(): any
+-- Module du dossier Telemetry s'il est là (bancs à liste de modules fixe : absent, rien).
+local function part(name: string): any
 	local ok, result = pcall(function(): any
 		local folder = script.Parent:FindFirstChild("Telemetry")
-		local module = if folder then folder:FindFirstChild("Quit") else nil
+		local module = if folder then folder:FindFirstChild(name) else nil
 		return if module then (require :: any)(module) else nil
 	end)
 	return if ok and type(result) == "table" then result else nil
-end)()
+end
+local Quit: any = part("Quit") -- L-811 (Features.QuitAnalytics)
+local Friction: any = part("Friction") -- L-1048 (Features.FrictionMeasures)
 
 ------------------------------------------------------------------------------
 -- Outils
@@ -988,8 +993,65 @@ local function startQuit()
 	end)
 end
 
+-- L-1048 : clé dont tous les présents reçoivent l'événement ; ce n'est pas une action du joueur.
+local PASSIVE: { [string]: boolean } = { LiveEventStart = true, LiveEventEnd = true }
+
+-- L-1048 (Features.FrictionMeasures, ou FrictionMeasuresDev dans le jeu DEV) : lu à chaque envoi (Shared/LiveFeatures).
+local function frictionOn(): boolean
+	return Features.FrictionMeasures == true or (Features.FrictionMeasuresDev == true and ProductIds.IsDev == true)
+end
+
+local function startFriction()
+	local function shared(name: string): any
+		local module = Shared:FindFirstChild(name)
+		return if module then (require :: any)(module) else nil
+	end
+	local ok, err = pcall(function()
+		Friction.Start({
+			LogEvent = logEvent,
+			Field = field,
+			On = frictionOn,
+			Closing = serverClosing,
+			Peek = Quit.Peek,
+			ZoneOf = zoneOfModel,
+			Settings = Telemetry.Friction,
+			Bus = shared("Friction"),
+			Advice = shared("AdvicePanel"),
+			Zones = (require :: any)((Shared :: any).Config.Zones),
+			Players = Players,
+			DataService = DataService,
+			CarryService = CarryService,
+			GuardService = GuardService,
+			NightCycleService = NightCycleService,
+			PvPService = PvPService,
+			ShopService = ShopService,
+			WindowService = sibling("WindowService"),
+			UnboxService = sibling("UnboxService"),
+			Net = Net,
+			Spawn = function(fn: () -> ())
+				task.spawn(fn)
+			end,
+		})
+	end)
+	if not ok then
+		warn(`[TelemetryService] Friction pas démarré : {err}`)
+		return
+	end
+	-- Après Quit (startQuit), dont l'état sert encore : son Forget est différé.
+	DataService.OnProfileReleasing(function(player: Player)
+		pcall(Friction.Leave, player, false)
+	end)
+	Players.PlayerRemoving:Connect(function(player: Player)
+		pcall(Friction.Leave, player, false)
+		task.defer(Friction.Forget, player)
+	end)
+end
+
 function TelemetryService.LogEconomy(player: Player, kind: string, amount: number, sku: string?, fields: { string }?): boolean
 	local extra = fields or {}
+	if Friction then
+		pcall(Friction.Useful, player) -- L-1048 : récompense, vente, prime… : ce joueur n'est pas perdu
+	end
 	return logEconomy(player, kind, amount, sku, extra[1], extra[2])
 end
 
@@ -1002,6 +1064,9 @@ function TelemetryService.LogEvent(player: Player, key: string, fields: { string
 	local extra = fields or {}
 	if key == "Rebirth" and Quit then
 		pcall(Quit.Action, player, "Rebirth") -- L-811 : dernière action avant un départ
+	end
+	if Friction and not PASSIVE[key] then
+		pcall(Friction.Useful, player) -- L-1048
 	end
 	return logEvent(player, key, extra[1], extra[2], extra[3], value)
 end
@@ -1073,6 +1138,9 @@ function TelemetryService.Init()
 	task.spawn(zoneLoop) -- vague 41 : ZoneReached
 	if Quit then
 		startQuit()
+	end
+	if Quit and Friction then
+		startFriction()
 	end
 	-- Départ : DisplayService a déjà encaissé les plaques (il s'abonne avant ce service).
 	DataService.OnProfileReleasing(flushPlayer)

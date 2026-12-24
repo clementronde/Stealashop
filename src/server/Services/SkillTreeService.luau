@@ -837,6 +837,7 @@ local function lockGate(player: Player, _windowId: string, kind: string, model: 
 		lockNoticeAt[player] = now
 		notify(player, string.format(MESSAGES.LockedDoor, math.ceil(left)), "Alert")
 	end
+	pcall(function() (require(Shared.Friction) :: any).Blocked(player, "Lock") end) -- L-1048
 	return false
 end
 

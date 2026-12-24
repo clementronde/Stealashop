@@ -996,6 +996,7 @@ StoreHeistService.FullGuard = (function(): any
 			guard.Notice[player] = t
 			Net.Server.Notify:Fire(player, guard.Message, require(Shared.InventoryFullAlert).KindFor("Warning")) -- L-842
 		end
+		pcall(function() (require(Shared.Friction) :: any).Blocked(player, "BagFull") end) -- L-1048
 		return true
 	end
 	return guard
@@ -2774,8 +2775,10 @@ local function stepEntries(store: Store)
 					out = {}
 					StoreHeistService.ReentryOut[store] = out
 				end
+				if not out[player] then -- 24/12 : une fois par sortie (ce pas repasse ici tant que le porteur est dehors)
+					log(`{player.Name} sorti de {store.Id} : entrée libre tant que la vitrine est cassée (StoreReentryFree)`)
+				end
 				out[player] = true
-				log(`{player.Name} sorti de {store.Id} : entrée libre tant que la vitrine est cassée (StoreReentryFree)`)
 			else
 				store.Locked[player] = "Closed"
 				publishClosed(player)
@@ -2801,7 +2804,7 @@ local function stepEntries(store: Store)
 				else
 					log(`{player.Name} sorti de {store.Id} sans objet : rideau baissé pour lui, plus de chrono ni de vigile`)
 				end
-			else
+			elseif not free then
 				log(`{player.Name} sorti de {store.Id} : rideau baissé pour lui jusqu'à la réouverture`)
 			end
 		end

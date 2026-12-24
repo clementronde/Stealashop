@@ -64,7 +64,20 @@ local Gamepad = {
 		UI_Poll = { Module = "PollController", Close = "Close", Calm = true },
 		UI_Poll_F2R = { Module = "PollController", Close = "Close", Calm = true },
 		UI_Obtained = { Module = "PurchasedCardController", Close = "Close" }, -- L-999 (22/12) : carte d'un pack d'argent acheté
-	} :: { [string]: { Module: string, Close: string, Calm: boolean? } },
+		-- L-980 (24/12) : Fixes = seulement avec Features.PadFixes2412. Boîte aux lettres, et carte « pas assez d'argent » (L-1039).
+		UI_Feedback = { Module = "FeedbackController", Close = "Close", Fixes = true },
+		UI_CashOffer = { Module = "CashShortController", Close = "Close", Fixes = true },
+	} :: { [string]: { Module: string, Close: string, Calm: boolean?, Fixes: boolean? } },
+	-- L-980 (24/12, Features.PadFixes2412 ; GamepadController) : aides des touches de Clément, facultatives, cachées (Visible = false)
+	-- dans sa place. À la manette seulement : montrées, avec l'image de la touche de la manette branchée (KeyIcon, un ImageLabel, ou
+	-- l'élément lui-même s'il en est un). PadPrev et PadNext : tant que le joueur est à la manette ; PadBack : tant que ButtonB ferme une
+	-- fenêtre ouverte. Key = la ligne de cette table qui donne la touche.
+	Hints = {
+		PadPrev = { Screen = "UI_Hotbar", Key = "HotbarPrev" },
+		PadNext = { Screen = "UI_Hotbar", Key = "HotbarNext" },
+		PadBack = { Screen = "UI_PadHints", Key = "Back" },
+	} :: { [string]: { Screen: string, Key: string } },
+	HintIcon = "KeyIcon",
 	-- 23/12 (Features.GamepadSupport) : cartes posées seules sur le jeu, sans l'arrêter : jamais de sélection prise. ButtonB les
 	-- ferme si rien d'autre ne s'en sert (Close peut rendre false : rien à fermer, l'appui passe) ; Select (Roblox) va d'abord
 	-- à leur premier bouton.

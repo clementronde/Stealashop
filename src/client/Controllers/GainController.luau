@@ -1562,6 +1562,13 @@ local function projectTo(screen: ScreenGui, point: Vector3): Vector2?
 	return Vector2.new(screenPoint.X - origin.X, screenPoint.Y - origin.Y)
 end
 
+-- L-1005 (ZoneGoalV9) : le joueur à l'écran, en px de UI_HUD : le même point que le départ de flyGain. Champ du module (fichier à la
+-- limite des 200 locales).
+function GainController.PlayerPoint(): Vector2?
+	local screen, root = hudScreen(), rootPart()
+	return if screen and root then projectTo(screen, root.Position + Vector3.new(0, FLOAT.Height, 0)) else nil
+end
+
 -- Point du monde → pixels du repère de UI_HUD, ou nil s'il n'est pas à l'écran.
 local function toScreen(refs: HudRefs, point: Vector3): Vector2?
 	return projectTo(refs.screen, point)

@@ -47,7 +47,15 @@
 --   - Features.NextZoneOffMatHidden / …Dev : hors du tapis, le cadre ne montre plus que l'arrivée (sans effet si NextZoneAlways
 --     est coupé). Coupés ou ancien modèle : comme avant.
 --
+-- L-1005 (Clément 24/12, Features.ZoneGoalV9 / …Dev ; docs/claude/notes/2026-12-24_barre_zone_code.md), modèle à l'attribut Design =
+-- "v9", avec NextZoneAlways et NextZoneBarV8 : toute la carte se remplit, aux couleurs de la zone (Theme de Monuments.Zone<n>), et
+-- les « + » de Speed volent vers elle (UI/ZoneGoalFx). Son nombre et son remplissage montent à leur arrivée, avec le compteur Speed.
+-- Zone atteinte : BandOpen.OpenFull « ZONE n UNLOCKED! » ; tout ouvert : « NEW ZONE: 2d 04h 12m » ou « NEW ZONE SOON ». Le cadre
+-- grossit depuis son centre (AnchorPoint au milieu). Coupé ou modèle d'avant : `fx` reste nil, rien ne change.
+--
 -- API :
+--   TreadmillGoalController.Credit(amount)               TreadmillRhythmController : gain accordé par le serveur (L-1005)
+--   TreadmillGoalController.TakeGain(amount) -> boolean  un gain du rythme vole vers la barre ; false : à montrer comme avant
 --   TreadmillGoalController.Place(onTreadmill, blocked, ready, allOpen) -> "Hidden" | "Treadmill" | "Small"   (NextZoneAlways)
 --   TreadmillGoalController.Opened(state, rank, shown, now) -> number?   rang de la zone à annoncer ouverte (nil : aucune) ;
 --       rank = rang de la zone visée (nombre de zones + 1 : toutes ouvertes) ; `state` est gardé par l'appelant
@@ -105,6 +113,9 @@ local TEXT_OPEN = "ZONE %d OPEN"
 local PC_SCALE_V8 = 1.57
 local GLIDE = REFRESH
 local FACE_RETRY, FACE_RETRY_MAX = 5, 60
+-- L-1005 (ZoneGoalV9) : textes de la note de Clément.
+local TEXT_V9 = { Unlocked = "ZONE %d UNLOCKED!", NewZone = "NEW ZONE: %s", Soon = "NEW ZONE SOON" }
+local THEME, THEMED = "Theme", { "Panel.Progress.Fill.Art", "BandOpen.OpenBar.OpenArt" }
 -- Écrans du haut de l'écran sans contrôleur à interroger (sondage, annonces façon chat et leur repli).
 local TOP_SCREENS = { "UI_Wanted", "UI_Poll", "UI_Poll_F2R", "UI_AnnounceChat", "UI_AnnounceChat_Code" }
 
@@ -144,6 +155,12 @@ local hudV8 = false -- NextZoneBarV8 quand le cadre a été copié : changé en 
 local hudShown = false
 local hudTween: Tween? = nil
 local hudRest = UDim2.new(0.5, 0, 0, HUD_TOP) -- sa place à l'écran, la dernière prise
+-- L-1005 (ZoneGoalV9) : fx = ce qui bouge dans la barre version 2 (UI/ZoneGoalFx), nil sans elle ; need = vitesse de la zone visée, nil
+-- quand le bandeau dit autre chose ; partied = rang de la zone déjà fêtée.
+local fx: any = nil
+local hudV9 = false
+local need: number? = nil
+local partied: number? = nil
 
 function TreadmillGoalController.Goal(speeds: { number }, shown: number): { open: boolean, speed: number?, ratio: number, index: number? }
 	for index, required in speeds do
@@ -238,7 +255,7 @@ local function blocked(): boolean
 	end
 	-- L-1045 (Features.TopBannerOrder) : la barre vient en dernier ; toute autre carte à sa place (le fourgon s'il est rallumé) la cache.
 	local space = helper(ui, "TopSpace")
-	if space and hud and space.OrderOn() and space.Taken(hud, hudRest) ~= nil then
+	if space and hud and space.OrderOn() and space.Taken(hud, hudRest, if fx then fx.Factor() else nil) ~= nil then
 		return true
 	end
 	if yes("ChaseController", "IsChased") == true or yes("HeistController", "InHeist") == true then
@@ -365,6 +382,8 @@ local function hudTop(): number
 	return full.Min.Y + 8
 end
 
+local fitGoal = 0 -- échelle visée par fitHud
+
 -- Lot H : échelle du cadre (UIScale NextZoneScale), 1 sans elle.
 local function hudScale(frame: Frame): number
 	local scale = frame:FindFirstChild(HUD_SCALE)
@@ -372,17 +391,20 @@ local function hudScale(frame: Frame): number
 end
 
 local function hudAway(frame: Frame): UDim2
+	if fx then -- ancré au milieu
+		return UDim2.new(0.5, 0, 0, math.min(hudTop(), 0) - frame.Size.Y.Offset * fitGoal / 2 - HUD_TOP - 8)
+	end
 	return UDim2.new(0.5, 0, 0, math.min(hudTop(), 0) - (frame.Size.Y.Offset * hudScale(frame) + HUD_TOP + 8))
 end
 
 -- Lot H (SignsFix1612) : le cadre prend la largeur du bandeau UI_NextPurchase.Banner de Clément (mesurée, même caché) ;
 -- coupé, sans bandeau ou sans taille : l'échelle est retirée (taille du modèle, comme avant).
 -- L-977 : `factor` (SMALL hors du tapis, 1 sinon) multiplie cette taille ; le changement glisse si le cadre est à l'écran.
-local fitGoal = 0
 local function fitHud(frame: Frame, factor: number)
 	local current = frame:FindFirstChild(HUD_SCALE)
 	local kind = device()
-	local k: number? = if kind == "Pc" and isV8(frame) then PC_SCALE_V8 elseif kind then DEVICE_SCALE[kind] else nil
+	local pcScale: number = if fx then fx.Spec.PcScale else PC_SCALE_V8
+	local k: number? = if kind == "Pc" and isV8(frame) then pcScale elseif kind then DEVICE_SCALE[kind] else nil
 	if k == nil and fixOn() and frame.Size.X.Offset > 0 then
 		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 		local screen = if playerGui then playerGui:FindFirstChild(BANNER_SCREEN) else nil
@@ -390,12 +412,17 @@ local function fitHud(frame: Frame, factor: number)
 		if banner and banner:IsA("GuiObject") and (banner :: GuiObject).AbsoluteSize.X > 0 then
 			k = (banner :: GuiObject).AbsoluteSize.X / frame.Size.X.Offset
 			if isV8(frame) then
-				k = math.min(k :: number, PC_SCALE_V8) -- pose L-1005 pas faite : jamais plus que l'image validée
+				k = math.min(k :: number, pcScale) -- pose L-1005 pas faite : jamais plus que l'image validée
 			end
 		end
 	end
 	if factor ~= 1 and kind == nil then
 		k = (k or 1) * factor
+	end
+	if fx then
+		fitGoal = k or 1
+		fx.SetBase(fitGoal)
+		return
 	end
 	if k == nil then
 		if current then
@@ -424,14 +451,85 @@ local function fitHud(frame: Frame, factor: number)
 	end
 end
 
+-- L-1005 : la barre version 2, si le modèle posé est le sien ; nil sinon.
+local function shownSpeed(): number
+	local shown = localPlayer:GetAttribute(SHOWN_SPEED)
+	return if type(shown) == "number" and shown == shown then shown else 0
+end
+
+local function calm(): boolean
+	local appear = helper(script.Parent:FindFirstChild("UI"), "Appear")
+	return appear ~= nil and appear.Reduced() == true
+end
+
+local function writeValue(frame: Frame, value: number)
+	local fill = Find.path(frame, "Panel.Progress.Fill")
+	if need == nil then
+		return -- « UNLOCKED! » ou « NEW ZONE »
+	elseif fill and fill:IsA("GuiObject") then
+		fill.Size = UDim2.new(math.clamp(value / need, 0, 1), 0, fill.Size.Y.Scale, fill.Size.Y.Offset)
+	end
+	setText(frame, "Panel.Current", Format.short(value) .. " /")
+end
+
+local function startFx(frame: Frame, screen: ScreenGui, asset: Instance): any
+	local module = helper(script.Parent:FindFirstChild("UI"), "ZoneGoalFx")
+	if module == nil or asset:GetAttribute("Design") ~= module.Spec.Design or not isV8(frame) then
+		return nil
+	end
+	local fill = Find.path(frame, "Panel.Progress.Fill")
+	local counter, gains = sibling("HudController", "HoldSpeed"), sibling("GainController", "PlayerPoint")
+	local shatter = sibling("ShatterController", "IsLowEnd")
+	return module.new({
+		Frame = frame,
+		Screen = screen,
+		Speed = shownSpeed,
+		Need = function(): number?
+			return need
+		end,
+		Edge = function(): Vector2?
+			if fill == nil or not fill:IsA("GuiObject") then
+				return nil
+			end
+			return fill.AbsolutePosition + Vector2.new(fill.AbsoluteSize.X, fill.AbsoluteSize.Y / 2) - screen.AbsolutePosition
+		end,
+		Start = function(): Vector2?
+			return if gains then gains.PlayerPoint() else nil
+		end,
+		Write = function(value: number)
+			writeValue(frame, value)
+		end,
+		Hold = function(base: number): () -> ()
+			return if counter then counter.HoldSpeed(base) else function() end
+		end,
+		Full = function()
+			(TreadmillGoalController :: any).Refresh()
+		end,
+		Rest = function(amount: number)
+			if gains then
+				gains.RhythmPop(`+{Format.short(amount)}`, 0)
+			end
+		end,
+		Calm = calm,
+		Weak = function(): boolean
+			return shatter ~= nil and shatter.IsLowEnd() == true
+		end,
+	})
+end
+
 local function ensureHud(): Frame?
 	local current, v8 = hud, LiveFeatures.On("NextZoneBarV8")
-	if current and current.Parent and hudV8 == v8 then
+	local v9 = v8 and always() and LiveFeatures.On("ZoneGoalV9")
+	if current and current.Parent and hudV8 == v8 and hudV9 == v9 then
 		return current
 	elseif current then
 		current:Destroy()
 	end
-	hud, hudShown, hudV8 = nil, false, v8
+	if fx then
+		fx.Destroy()
+		fx, need = nil, nil
+	end
+	hud, hudShown, hudV8, hudV9 = nil, false, v8, v9
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 	local screen = if playerGui then playerGui:FindFirstChild(HUD_SCREEN) else nil
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
@@ -465,6 +563,10 @@ local function ensureHud(): Frame?
 	end
 	frame.Parent = screen
 	hud = frame
+	fx = if v9 then startFx(frame, screen, asset) else nil
+	if fx then
+		frame.AnchorPoint = Vector2.new(0.5, 0.5) -- elle grossit depuis son centre
+	end
 	return frame
 end
 
@@ -510,6 +612,9 @@ local function hideHud()
 		return
 	end
 	hudShown = false
+	if fx then
+		fx.Cancel()
+	end
 	slideHud(frame, hudAway(frame), HUD_LEAVE, Enum.EasingDirection.In, function()
 		frame.Visible = false
 	end)
@@ -526,6 +631,9 @@ local function onTopChange()
 		hudTween = nil
 	end
 	hudShown = false
+	if fx then
+		fx.Cancel()
+	end
 	frame.Visible = false
 end
 
@@ -619,6 +727,29 @@ local function fitRow(current: Instance)
 	end
 end
 
+-- L-1005 : couleurs de la zone `zone` ; `full` : le grand texte de BandOpen, seul, à la place du titre (nil : la barre qui se remplit).
+local function writeV9(current: Instance, zone: number, full: string?)
+	local alone = full ~= nil and Find.path(current, "BandOpen.OpenFull") ~= nil
+	if full then
+		setText(current, "BandOpen.OpenFull", full)
+	end
+	setVisible(current, "BandOpen.OpenFull", alone)
+	setVisible(current, "BandOpen.OpenLabel", not alone)
+	setVisible(current, "Title", not alone)
+	local monument = Find.path(current, `Monuments.Zone{zone}`)
+	local theme = if monument then monument:GetAttribute(THEME) else nil
+	if typeof(theme) ~= "ColorSequence" then
+		return
+	end
+	for _, path in THEMED do
+		local art = Find.path(current, path)
+		local gradient = if art then art:FindFirstChildOfClass("UIGradient") else nil
+		if gradient and gradient.Color ~= theme then
+			gradient.Color = theme
+		end
+	end
+end
+
 -- L-977 : « ZONE n OPEN », `rank` = rang de la zone qui vient de s'ouvrir.
 local function writeOpen(current: Instance, rank: number)
 	local zone = Zones[rank]
@@ -633,15 +764,19 @@ local function writeOpen(current: Instance, rank: number)
 	if fixOn() then
 		setText(current, PROGRESS_LABEL, string.format(TEXT_V74.Ratio, required, required))
 	end
-	setBar(current, 1, v8)
+	setBar(current, 1, v8 and fx == nil)
 	if v8 then
 		writeV8(current, nil, zone.Index or rank)
+	end
+	if fx then
+		need = nil
+		writeV9(current, zone.Index or rank, string.format(TEXT_V9.Unlocked, zone.Index or rank))
 	end
 end
 
 local function writeGoal(current: Instance)
-	local shown = localPlayer:GetAttribute(SHOWN_SPEED)
-	local speed = if type(shown) == "number" and shown == shown then shown else 0
+	local bar = if current == hud then fx else nil -- L-1005
+	local speed = if bar then bar.View() else shownSpeed()
 	local goal = TreadmillGoalController.Goal(zoneSpeeds(), speed)
 	local hint = Find.path(current, "Panel.Hint")
 	if hint and hint:IsA("TextLabel") and hintTexts[hint] == nil then
@@ -665,12 +800,54 @@ local function writeGoal(current: Instance)
 		local unix = Workspace:GetAttribute(NextZone.UnixAttribute)
 		local result = Countdown.Compute(if type(unix) == "number" then unix else 0, Workspace:GetServerTimeNow(), NextZone.DaySeconds)
 		setText(current, "Panel.Hint", if result.soon then TEXT.Soon else (result.countdown or TEXT.Soon))
+		if bar then
+			need = nil
+			setVisible(current, "Panel.Hint", false)
+			writeV9(current, Zones[#Zones].Index, if result.countdown then string.format(TEXT_V9.NewZone, result.countdown) else TEXT_V9.Soon)
+		end
+	elseif bar then
+		need = goal.speed
+		setText(current, "Panel.Goal", Format.short(goal.speed :: number))
+		speed = bar.Look(hudShown)
+		writeValue(current :: Frame, speed)
+		writeV9(current, if zone then zone.Index else goal.index or 0, nil)
 	else
 		setText(current, "Panel.Goal", string.format(TEXT.Speed, Format.short(goal.speed :: number)))
 		setBar(current, goal.ratio, v8)
 	end
 	if v8 then
 		writeV8(current, if goal.open then nil else speed, if zone then zone.Index else nil)
+	end
+end
+
+-- L-1005 : barre version 2 à sa place et à l'écran ; `opened` : la zone à fêter, une seule fois.
+local function showV9(frame: Frame, opened: number?)
+	local low = localPlayer:GetAttribute("EventTopHudY")
+	local top = math.max(hudTop(), if type(low) == "number" then low else -math.huge)
+	local rest = UDim2.new(0.5, 0, 0, top + frame.Size.Y.Offset * fitGoal / 2)
+	if not hudShown or rest ~= hudRest then
+		if hudTween then
+			hudTween:Cancel()
+			hudTween = nil
+		end
+		hudRest = rest
+		frame.Position = rest
+	end
+	if not hudShown then
+		hudShown = true
+		frame.Visible = true
+		fx.Enter()
+	end
+	if opened ~= partied then
+		partied = opened
+		if opened then
+			if fx.Busy() then
+				fx.Cancel() -- vitesse venue d'ailleurs : ce qui volait s'efface
+			end
+			fx.Party()
+		else
+			fx.Enter() -- la zone d'après
+		end
 	end
 end
 
@@ -685,14 +862,16 @@ local function refreshAlways()
 	local shown = localPlayer:GetAttribute(SHOWN_SPEED)
 	local ready = type(shown) == "number" and shown == shown
 	local speeds = zoneSpeeds()
-	local goal = TreadmillGoalController.Goal(speeds, if ready then shown :: number else 0)
+	local goal = TreadmillGoalController.Goal(speeds, if not ready then 0 elseif fx then fx.View() else shown :: number)
 	local rank = goal.index or #speeds + 1
 	local onTreadmill = localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL
 	-- L-1016 (NextZoneOffMatHidden) : hors du tapis, seulement une arrivée à dire ; sinon caché, sans rien d'autre à lire.
-	-- 23/12 : seulement avec les consignes d'après le tuto (TutoAfterGuide), qui prennent le relais ; sans elles, un nouveau
-	-- joueur descendu du tapis n'aurait plus rien pour lui dire son but : la petite barre reste (L-977).
-	local offMat = not onTreadmill and LiveFeatures.On("NextZoneOffMatHidden") and LiveFeatures.On("TutoAfterGuide")
-	if offMat and (not ready or TreadmillGoalController.Opened(openState, rank, false, os.clock()) == nil) then
+	-- 24/12 : même sans consignes d'après le tuto (TutoAfterGuide) : Cantin ne veut plus qu'on conseille la zone 2 hors du tapis
+	-- (« tu leur laisses faire leur vie »), et Clément veut cette barre sur le tapis seulement.
+	local offMat = not onTreadmill and LiveFeatures.On("NextZoneOffMatHidden")
+	local waited = fx ~= nil and hudShown and fx.Busy() -- L-1005 : descendu, les « + » en vol arrivent d'abord
+	if offMat and not waited and (not ready or TreadmillGoalController.Opened(openState, rank, false, os.clock()) == nil) then
+		partied = nil
 		hideHud()
 		return
 	end
@@ -707,6 +886,7 @@ local function refreshAlways()
 	local place = TreadmillGoalController.Place(onTreadmill, busy, ready, goal.open and opened == nil)
 	local frame = if place ~= "Hidden" then ensureHud() else nil
 	if frame == nil then
+		partied = if opened then partied else nil
 		hideHud()
 		return
 	end
@@ -715,8 +895,12 @@ local function refreshAlways()
 	else
 		writeGoal(frame)
 	end
-	fitHud(frame, if place == "Small" then SMALL else 1)
-	showHud(frame)
+	fitHud(frame, if place == "Small" and not waited then SMALL else 1)
+	if fx then
+		showV9(frame, opened)
+	else
+		showHud(frame)
+	end
 	fitRow(frame)
 end
 
@@ -766,8 +950,32 @@ local function refresh()
 	fitRow(current)
 end
 
--- Un passage de mise à jour (bancs).
+-- Un passage de mise à jour (bancs, et ZoneGoalFx quand la barre est pleine).
 TreadmillGoalController.Refresh = refresh
+
+-- L-1005 (ZoneGoalV9) : les gains du rythme du tapis (TreadmillRhythmController). Ils volent vers la barre tant qu'elle se remplit à
+-- l'écran et que le joueur court ; sinon, ou effets réduits, ils se montrent comme avant.
+local function takes(): boolean
+	local frame = hud
+	return fx ~= nil and frame ~= nil and frame.Parent ~= nil and hudShown and need ~= nil and openState.open == nil
+		and localPlayer:GetAttribute(MACHINE_ATTRIBUTE) == TREADMILL and not calm()
+end
+
+function TreadmillGoalController.Credit(amount: number)
+	if takes() then
+		fx.Credit(amount)
+	end
+end
+
+function TreadmillGoalController.TakeGain(amount: number): boolean
+	if fx == nil then
+		return false
+	elseif takes() and fx.Take(amount) then
+		return true
+	end
+	fx.Skip(amount)
+	return false
+end
 
 function TreadmillGoalController.Start()
 	local space = helper(script.Parent:FindFirstChild("UI"), "TopSpace")

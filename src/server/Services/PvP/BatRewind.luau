@@ -20,7 +20,8 @@
 --   BatRewind.Record(now)                     relève tous les joueurs (Heartbeat ; ne fait rien si coupé)
 --   BatRewind.ViewOf(hitter, root, now, params) -> View       la scène vue par le frappeur
 --   BatRewind.Seen(view, target, root, minDot, now) -> (Vector3?, string)     place de la cible où le coup touche, ou le refus
---   BatRewind.Clear(view, at, params) -> boolean         rien entre le frappeur et cette place (droit, ou « en L », CatchReach)
+--   BatRewind.Clear(view, at, params, pass?) -> boolean  rien entre le frappeur et cette place (droit, ou « en L », CatchReach) ;
+--       `pass` (L-1044) : pièces que la ligne traverse (CatchReach.Pass)
 --   BatRewind.Forget(player)
 
 local Players = game:GetService("Players")
@@ -190,17 +191,20 @@ function BatRewind.Seen(view: View, target: Player, root: BasePart, minDot: numb
 	return nil, reason
 end
 
-local function free(from: Vector3, to: Vector3, params: RaycastParams): boolean
+local function free(from: Vector3, to: Vector3, params: RaycastParams, pass: CatchReach.Pass?): boolean
+	if pass ~= nil then
+		return CatchReach.Clear(from, to, params, pass)
+	end
 	local ray = to - from
 	return ray.Magnitude < TINY or Workspace:Raycast(from, ray, params) == nil
 end
 
-function BatRewind.Clear(view: View, at: Vector3, params: RaycastParams): boolean
-	if free(view.From, at, params) then
+function BatRewind.Clear(view: View, at: Vector3, params: RaycastParams, pass: CatchReach.Pass?): boolean
+	if free(view.From, at, params, pass) then
 		return true
 	end
 	local corner = Vector3.new(view.From.X, at.Y, view.From.Z)
-	return free(view.From, corner, params) and free(corner, at, params)
+	return free(view.From, corner, params, pass) and free(corner, at, params, pass)
 end
 
 return BatRewind
