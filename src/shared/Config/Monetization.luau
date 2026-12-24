@@ -57,6 +57,8 @@
 -- ×2 Speed 19, ×4 49, ×8 99, ×16 199, ×32 399, ×64 799 ; ×2 Cash 19 ; échelle ×N Cash (Features.CashTiers, CashTiersDev
 -- en DEV : CashTier4, 8, 16 à 49, 99, 199, CashTiers et CashMultiplier plus bas, même logique que l'échelle Speed) ;
 -- packs de Speed (Features.SpeedPacks, SpeedPacksDev en DEV : Speed10 à Speed480, onglet « Speed », SpeedPackAmount).
+-- L-1035 (Clément ; Cantin 24/12) : échelle ×N Luck (Features.LuckLadder, LuckLadderDev en DEV) : ×2 Luck 19, puis LuckTier4 à
+-- LuckTier64 à 49, 99, 199, 399, 799 (LuckTiers, LuckMultiplier, LuckCardKey plus bas, même logique que l'échelle Cash).
 -- Boutique du 14/12 (Clément ; L-886, L-888, L-890, L-901, réponses de L-892 points 4 à 6), un interrupteur par demande :
 --   - Features.VipAndX2Boosts (L-886) : VIP à +15 % de revenus et +15 % de gains du tapis, sans +10 s de verrou ; produits
 --     ×2 Cash et ×2 Speed (CashX2, SpeedX2 : 30 min, joueur seul, 19 R$ ; X2Boosts plus bas) ;
@@ -132,6 +134,11 @@ export type PassKey =
 	| "CashTier32" -- L-950 : paliers ×32 et ×64 de l'argent (Features.RobuxCatalogL950)
 	| "CashTier64"
 	| "DoubleLuck" -- L-950 : ×2 Luck permanent, chance personnelle (DoubleLuck plus bas)
+	| "LuckTier4" -- L-1035 : paliers ×4 à ×64 de la Luck permanente (LuckTiers plus bas)
+	| "LuckTier8"
+	| "LuckTier16"
+	| "LuckTier32"
+	| "LuckTier64"
 export type ProductKey =
 	"OpenNow"
 	| "Cash10"
@@ -190,7 +197,7 @@ export type Pass = {
 	-- s'il est possédé, si l'Id vaut 0, si la boutique est coupée ou tant que le serveur n'a pas eu la réponse de
 	-- Roblox (attribut PassKnown<Key>).
 	HudButton: string?,
-	LuckFactor: number?, -- L-950 : ×2 Luck permanent, facteur de la chance personnelle (Monetization.DoubleLuck, Shared/OpenLuck)
+	LuckFactor: number?, -- L-950, L-1035 : Luck permanente ×2 à ×64, facteur de la chance personnelle (LuckMultiplier, Shared/OpenLuck)
 }
 
 -- Un palier de prix d'« Ouvrir maintenant » : un produit développeur par palier (un produit Roblox a
@@ -361,6 +368,12 @@ local SHOP_LOCK = (Features :: any).ShopLock ~= false
 -- L-950 (Cantin 17/12 tard ; Features.RobuxCatalogL950, RobuxCatalogL950Dev) : ×32 et ×64 Cash, gamepass ×2 Luck permanent,
 -- Server Cash et Server Speed (ServerBoosts plus bas). Coupé : comme avant (rien montré ni vendu ; un effet payé reste).
 local L950 = switchOn("RobuxCatalogL950")
+-- L-1035 (Clément ; Cantin 24/12 : ×64, sans plafond ; Features.LuckLadder, LuckLadderDev) : Luck permanente en paliers ×2 → ×64,
+-- une seule carte, comme Cash et Speed ; seulement là où la ×2 Luck se vend. Coupé : la ×2 Luck seule, à 199 R$, comme avant.
+local LUCK_TIERS = switchOn("LuckLadder") and L950 and LUCK_V2
+local function luckEffect(factor: number): string
+	return if LUCK_P3_TEXTS then `×{factor} Luck: shelf boxes, wheel & crate, forever · adds up` else `×{factor} luck on every box, forever`
+end
 local VIP_EFFECT = if VIP_X2
 	then "+15% income, +15% speed, VIP title, chat tag"
 	elseif SHOP_LOCK then "+10% income, VIP title, chat tag, +10s lock"
@@ -418,7 +431,15 @@ local Passes: { Pass } = {
 	-- (Shared/OpenLuck.PersonalFactorOf, modèle de chance R2 : vendu seulement là où il est lu, comme Luck3), multiplié avec la
 	-- dose ×3 Luck de 30 min (V0). Droit propre : gamepass, attribut PassDoubleLuck ; jamais les reçus de Luck3. Carte verte
 	-- Template_DoubleLuck de Clément (RobuxShopController). Id à 0 : pas encore créé : « Soon ». Rang V0 : après les autres.
-	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = if LUCK_P3_TEXTS then "×2 Luck: shelf boxes, wheel & crate, forever · adds up" else "×2 luck on every box, forever", Icon = "UI_Icon_DP_Luck3" },
+	-- L-1035 : 19 R$ avec Features.LuckLadder ; le prix du gamepass chez Roblox doit être changé avec elle.
+	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = if LUCK_TIERS then 19 else 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = luckEffect(2), Icon = "UI_Icon_DP_Luck3" },
+	-- L-1035 (Clément et Cantin, 24/12) : paliers ×4 à ×64 de la Luck permanente, vendus avec Features.LuckLadder (Ready). PROD : pas
+	-- créés, Ids à 0 = rien de vendu (DEV : Config/ProductIds). Image : celle de la carte de Clément ; Icon ne sert qu'à un écran sans elle.
+	{ Key = "LuckTier4", Id = 0, Order = 9, Price = 49, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 4, DisplayName = "×4 Luck", Effect = luckEffect(4), Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "LuckTier8", Id = 0, Order = 9, Price = 99, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 8, DisplayName = "×8 Luck", Effect = luckEffect(8), Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "LuckTier16", Id = 0, Order = 9, Price = 199, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 16, DisplayName = "×16 Luck", Effect = luckEffect(16), Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "LuckTier32", Id = 0, Order = 9, Price = 399, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 32, DisplayName = "×32 Luck", Effect = luckEffect(32), Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "LuckTier64", Id = 0, Order = 9, Price = 799, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 64, DisplayName = "×64 Luck", Effect = luckEffect(64), Icon = "UI_Icon_DP_Luck3" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
@@ -483,6 +504,16 @@ if CASH_TIERS then
 				pass.Order = 1
 			end
 		end
+	end
+end
+
+-- L-1035 : l'échelle de la Luck permanente, du plus bas au plus haut (ordre des lignes à LuckFactor) : ×2 Luck (DoubleLuck, déjà vendu : Id, clé et attribut
+-- PassDoubleLuck inchangés), puis ×4 à ×64. Le plus haut palier possédé compte seul (LuckMultiplier) ; la boutique ne montre qu'une
+-- carte, celle du palier suivant (LuckCardKey).
+local LUCK_LADDER: { { Key: PassKey, Multiplier: number } } = {}
+for _, pass in Passes do
+	if pass.LuckFactor ~= nil then
+		table.insert(LUCK_LADDER, { Key = pass.Key, Multiplier = pass.LuckFactor })
 	end
 end
 
@@ -704,7 +735,7 @@ end
 -- proposé, mais leurs offres restent dans Offers / ByKey pour qu'un cadeau déjà payé soit toujours reçu et livré).
 -- Cartes à paliers (échelles ×N Cash et ×N Speed) : Réserve (Cantin 18/12), derrière Features.RobuxGiftTiers /
 -- RobuxGiftTiersDev (Monetization.GiftTiersOn), de la même façon : pas proposées, mais reçues et livrées si déjà payées.
--- V0 du code, à confirmer : pas non plus les offres qui changent des chances au hasard (×3 Luck, gamepass ×2 Luck : règle des
+-- V0 du code, à confirmer : pas non plus les offres qui changent des chances au hasard (×3 Luck, gamepasses ×2 à ×64 Luck : règle des
 -- objets payants au hasard du compte du DESTINATAIRE), ni Open Now (son prix dépend de l'objet qui attend chez le
 -- destinataire), ni le pack de départ (offre unique de la première heure), ni Sleeping Guards et Invisible (boosts du HUD à
 -- effet immédiat). Une offre pas Ready dans ce jeu n'est pas offrable.
@@ -878,6 +909,11 @@ local Monetization = {
 		Enabled = CASH_TIERS,
 		Ladder = CASH_LADDER,
 	},
+	-- L-1035 (Features.LuckLadder dans ce jeu) : Enabled ; Ladder = l'échelle ×2 → ×64 Luck (LUCK_LADDER plus haut), toujours entière.
+	LuckTiers = {
+		Enabled = LUCK_TIERS,
+		Ladder = LUCK_LADDER,
+	},
 	-- L-807 (Features.SpeedPacks dans ce jeu ; ECO-001 section 4) : packs de Speed (produits à SpeedMinutes). Live =
 	-- l'interrupteur de ce jeu ; GainAttribute = attribut du Player posé par MonetizationService (gain de Speed d'une seconde
 	-- de tapis, base des packs : niveau du tapis × gamepasses Speed ; sans bulle, événement ni admin abuse), lu par la
@@ -919,9 +955,9 @@ local Monetization = {
 	Lock10 = {
 		Text = "Your shop is locked for %d min!",
 	},
-	-- L-950 (Features.RobuxCatalogL950) : gamepass ×2 Luck permanent. Live = vendu dans ce jeu (Ready de la ligne DoubleLuck) ;
-	-- Attribute = attribut Pass<Clé> du Player posé par MonetizationService (possession), lu par Shared/OpenLuck des deux côtés ;
-	-- Factor = facteur de la chance personnelle (LuckFactor de la ligne). L'effet suit la possession seule (un gamepass payé
+	-- L-950 (Features.RobuxCatalogL950) : gamepass ×2 Luck permanent, premier palier de LuckTiers (L-1035). Live = vendu dans ce jeu
+	-- (Ready de la ligne DoubleLuck) ; Attribute = attribut Pass<Clé> du Player posé par MonetizationService (possession) ; Factor =
+	-- facteur de la chance personnelle (LuckFactor de la ligne). L'effet (LuckMultiplier) suit la possession seule (un gamepass payé
 	-- garde son effet interrupteur coupé).
 	DoubleLuck = {
 		Live = L950 and LUCK_V2,
@@ -1681,6 +1717,46 @@ end
 -- L-807 : `key` est-il un palier de l'échelle de l'argent (Features.CashTiers allumé) ?
 function Monetization.IsCashTier(key: string): boolean
 	return CASH_TIERS and table.find(CASH_TIER_KEYS, key) ~= nil
+end
+
+-- L-1035 (Features.LuckLadder) : ×N de Luck permanente d'un joueur, `owns(clé)` disant s'il possède un gamepass : le plus haut palier
+-- possédé, seul ; 1 sans palier. Vente coupée, un palier payé compte toujours (décision n° 13, PaidEffectKept), comme CashMultiplier ;
+-- les deux coupés : la ×2 Luck seule, comme avant. Lu des deux côtés par Shared/OpenLuck.PassFactorOf.
+function Monetization.LuckMultiplier(owns: (key: string) -> boolean): number
+	local result = 1
+	for _, step in LUCK_LADDER do
+		if (LUCK_TIERS or PAID_EFFECT_KEPT or step.Key == "DoubleLuck") and owns(step.Key) then
+			result = math.max(result, step.Multiplier)
+		end
+	end
+	return result
+end
+
+-- L-1035 : clé du gamepass de la carte Luck de la boutique Robux : le palier juste au-dessus du plus haut possédé, ou le dernier
+-- (×64, « MAX ») s'il est possédé ; ×2 sans aucun palier. nil coupé (la ×2 Luck, comme avant).
+function Monetization.LuckCardKey(owns: (key: string) -> boolean): string?
+	if not LUCK_TIERS then
+		return nil
+	end
+	local highest = 0
+	for index, step in LUCK_LADDER do
+		if owns(step.Key) then
+			highest = index
+		end
+	end
+	return LUCK_LADDER[math.min(highest + 1, #LUCK_LADDER)].Key
+end
+
+-- L-1035 : `key` est-il un palier de l'échelle de la Luck (Features.LuckLadder allumé) ?
+function Monetization.IsLuckTier(key: string): boolean
+	return LUCK_TIERS and Monetization.IsLuckPass(key)
+end
+
+-- L-1035 : `key` est-il un gamepass de Luck permanente (×2 à ×64), interrupteur allumé ou non ? Il change des chances d'objets
+-- payants au hasard : vue Odds, et jamais vendu à un compte que la règle Roblox restreint.
+function Monetization.IsLuckPass(key: string): boolean
+	local pass = PassByKey[key]
+	return pass ~= nil and pass.LuckFactor ~= nil
 end
 
 -- L-807 (Features.SpeedPacks ; ECO-001 section 4) : Speed d'un pack de `minutes` minutes pour un gain de `gainPerSecond`

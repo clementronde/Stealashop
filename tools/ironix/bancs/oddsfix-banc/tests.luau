@@ -526,7 +526,7 @@ if FIX then
 	local chanceView = requireModule(ROBUX_SHOP:FindFirstChild("ChanceView"), "client")
 	Workspace:SetAttribute("ServerLuck", 4)
 	chanceView.Refresh()
-	expect("OddsWithoutWith coupé, ×2 en attente", "NOW|AFTER|When your ×2 is active|montré")
+	expect("OddsWithoutWith coupé, ×2 en attente", "NOW|AFTER|WHEN ACTIVE|montré") -- 24/12 (L-970) : avant, « When your ×2 is active »
 	cut.OddsWithoutWith = nil
 	chanceView.Refresh()
 	expect("rallumé, ×4 en cours", "WITHOUT|WITH|WHEN ACTIVE|caché")
@@ -542,6 +542,25 @@ if FIX then
 	own[1]:Destroy()
 	own[2]:Destroy()
 	live.On = baseOn
+end
+
+---------------------------------------------------------------- G note du bas : deux lignes au plus (24/12, L-970)
+-- Au téléphone la note fait 192 × 25 px : deux lignes de 36 caractères au plus pour une offre du joueur ou la caisse. Elle garde ce qui
+-- fait les vraies chances : la somme des ×N sans et avec l'offre, sa durée, le crochetage, l'arrondi.
+section("G note")
+for key, wanted in {
+	Luck3 = (if VARIANTE ~= "avantp3" then "Your Luck adds up: ×1 → ×3, 30 min" else "Only you · 30 min") .. "\nNo lockpick · rounded to 5 digits",
+	Crate = "Chance of each item in one crate\nRounded to 5 digits",
+} do
+	openFor(key)
+	local note = el("Root.Note").Text
+	check(note == wanted, `{key} : note « {string.gsub(note, "\n", " / ")} »`)
+	local lines = string.split(note, "\n")
+	local longest = 0
+	for _, line in lines do
+		longest = math.max(longest, utf8.len(line))
+	end
+	check(#lines <= 2 and longest <= 36, `{key} : {#lines} ligne(s), {longest} caractères au plus`)
 end
 
 ---------------------------------------------------------------- E crochetage et mutations : à leur place (L-970)
@@ -603,7 +622,8 @@ if VARIANTE == "on" or L970 then
 	openFor("ServerLuck2")
 	check(#clonesIn("BoxTabs", "Pick_") == 0 and #clonesIn("PickTabs", "Pick_") == 0, "sans la compétence : aucun onglet Lockpick")
 	check(not L970 or shown(el("Root.PickTabs")) == false, "sans la compétence : la rangée PickTabs est cachée, ses exemples avec")
-	check(el("Root.Note").Text:find("No lockpick skill", 1, true) ~= nil, "sans la compétence : la note le dit")
+	local noSkill = el("Root.Note").Text
+	check(noSkill == "Luck adds up: ×1 → ×2, starts right away\nNo lockpick · rounded to 5 digits", `sans la compétence : la note le dit (« {string.gsub(noSkill, "\n", " / ")} »)`)
 
 	local tree = sharedModule("Config/SkillTree")
 	P1:SetAttribute(tree.AttributePrefix .. "BoxLuck", 1)
@@ -651,7 +671,7 @@ if VARIANTE == "on" or L970 then
 			check(table.concat(selected, ",") == PICK_TEXTS[count + 1] and table.concat(pressed, ",") == PICK_TEXTS[count + 1], `{key}, clic {PICK_TEXTS[count + 1]} : lui seul choisi et enfoncé ({table.concat(selected, ",")} ; {table.concat(pressed, ",")})`)
 			withParts[key .. count] = snapshot()
 		end
-		check(el("Root.Note").Text:find("Lockpick result 4/4", 1, true) ~= nil, `{key} : la note dit le résultat choisi`)
+		check(el("Root.Note").Text:find("\nLockpick 4/4 · rounded to 5 digits", 1, true) ~= nil, `{key} : la note dit le résultat choisi`)
 	end
 	-- Littéraux de l'étude Luck P3 (28,4 % d'objets mutés sous ×2 Server à 4/4, 42,6 % sous ×3 Luck à 4/4) : le reste sans
 	-- mutation. À 0,001 point près : la plus grande ligne porte l'arrondi des autres (colonne à 100 % juste, L-885).

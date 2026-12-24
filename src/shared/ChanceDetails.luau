@@ -100,6 +100,9 @@
 --   C1 : OfferKind("DoubleLuck") = "PersonalLuck" (le gamepass ×2 Luck permanent a sa vue Odds) ; After = la chance
 --        personnelle après l'achat, comme OpenLuck.PersonalFactorOf : dose en cours × gamepass (Parts.PassNow, Parts.PassBuy :
 --        Monetization.DoubleLuck.Factor, ×1 pour un compte restreint, comme PassFactorOf).
+--        L-1035 : de même chaque palier ×4 à ×64 (Monetization.IsLuckPass). Parts.PassOwned = les paliers que le joueur possède :
+--        sans l'offre = le plus haut des AUTRES paliers possédés, avec = le plus haut avec elle (Monetization.LuckMultiplier, le
+--        calcul du tirage) : ×2 possédé, carte ×4 : ×2 → ×4.
 --   C2 : un joueur qui a le crochetage (ChanceDetails.LockpickOf : LockpickOnOpen, tuile Box Luck ≥ 1 avec LockpickSkill,
 --        règle de Reveal/OpenPick.Windows) ouvre chaque colis de rayon par une série : le tirage prend
 --        LuckRecal.DrawLuck(base, Lockpick.OpenLuck(base, réussites)) (StoreHeistService.startReveal et Pick.Resolve). Parts.Lockpick
@@ -154,7 +157,7 @@ local ZoneBoxOdds = require(Shared:WaitForChild("ZoneBoxOdds")) :: any
 
 local ChanceDetails = {}
 
-export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number?, Pass: number?, Lockpick: boolean?, Picks: number?, PassNow: number?, PassBuy: number?, Dose: number?, Admin: number? } -- Gift : cadeau du groupe (12/12) ; Mega : méga tirage d'un admin (13/12) ; Pass : gamepass ×2 Luck (18/12, compris dans Personal) ; Luck P3 additive : Dose (dose ×3 seule), Pass, Server, Event (Luck Rush seul), Admin (boost d'admin) et Mega s'additionnent
+export type Parts = { Server: number?, Skill: number?, Personal: number?, Event: number?, Gift: number?, Mega: number?, Pass: number?, Lockpick: boolean?, Picks: number?, PassNow: number?, PassBuy: number?, PassOwned: { [string]: boolean }?, Dose: number?, Admin: number? } -- Gift : cadeau du groupe (12/12) ; Mega : méga tirage d'un admin (13/12) ; Pass : gamepass ×2 Luck (18/12, compris dans Personal) ; Luck P3 additive : Dose (dose ×3 seule), Pass, Server, Event (Luck Rush seul), Admin (boost d'admin) et Mega s'additionnent
 export type Line = { Id: string, Rarity: string?, Percent: number }
 
 -- Interrupteur `name` en vigueur maintenant : Shared/LiveFeatures.On (vrai jeu : la même valeur chez le serveur et chez ses
@@ -560,10 +563,19 @@ function ChanceDetails.PartsOf(player: Player): Parts
 	local reveal = ShelfOpen.Reveal or {}
 	local conform = ChanceDetails.ConformOn()
 	local passBuy: number? = nil
+	local passOwned: { [string]: boolean }? = nil
 	if conform then
 		local pass = Monetization.DoubleLuck
 		local factor = if type(pass) == "table" and type(pass.Factor) == "number" and pass.Factor >= 1 then pass.Factor else 1
-		passBuy = if player:GetAttribute("PaidRandomItems") == "allowed" then factor else 1 -- comme OpenLuck.PassFactorOf
+		local allowed = player:GetAttribute("PaidRandomItems") == "allowed" -- comme OpenLuck.PassFactorOf
+		passBuy = if allowed then factor else 1
+		if allowed then
+			local owned: { [string]: boolean } = {}
+			for _, step in Monetization.LuckTiers.Ladder do
+				owned[step.Key] = player:GetAttribute("Pass" .. step.Key) == true
+			end
+			passOwned = owned
+		end
 	end
 	local event: any = (workspace :: any):GetAttribute(if reveal.EventLuck then "LiveEventShelfLuck" else AdminAbuse.LuckAttribute)
 	local dose: number?, admin: number? = nil, nil
@@ -580,6 +592,7 @@ function ChanceDetails.PartsOf(player: Player): Parts
 		Lockpick = if conform and ChanceDetails.LockpickOf(player) then true else nil,
 		PassNow = if conform and OpenLuck.V2 then OpenLuck.PassFactorOf(player) else nil,
 		PassBuy = passBuy,
+		PassOwned = passOwned, -- L-1035 : paliers de Luck permanente possédés ; nil : compte restreint
 		-- 18/12 (OddsBoostFix) : le gamepass ×2 Luck, déjà compris dans Personal ; ForOffer le garde sous la dose achetée.
 		Pass = pass,
 		Server = OpenLuck.ServerLuckFor(player),
@@ -723,7 +736,7 @@ export type BoxView = { Box: string, BoxPercent: number?, Rarities: { Row }, Ite
 export type OfferView = {
 	Key: string,
 	Kind: string, -- "ServerLuck" | "PersonalLuck" | "Crate"
-	Factor: number?, -- facteur acheté (Server Luck, ×3 Luck)
+	Factor: number?, -- facteur acheté (Server Luck, ×3 Luck, palier de Luck) ; caisse : la chance du joueur
 	Queue: string?, -- Server Luck : ServerLuckQueue(Factor)
 	Columns: { string }, -- "Now", puis "After" et "Active" s'il y a lieu
 	Shelf: { Row }?, -- Server Luck : prochain colis mis en rayon dans la zone
@@ -912,7 +925,7 @@ function ChanceDetails.Crate(parts: Parts?): { Rarities: { Line }, Items: { Line
 end
 
 function ChanceDetails.OfferKind(key: string): string?
-	if key == "Luck3" or (key == "DoubleLuck" and ChanceDetails.ConformOn()) then
+	if key == "Luck3" or (Monetization.IsLuckPass(key) and ChanceDetails.ConformOn()) then
 		return "PersonalLuck"
 	end
 	local product = Monetization.ProductByKey[key]
@@ -947,6 +960,25 @@ local function sameOrder(lines: (Parts?) -> { Line }, now: Parts, after: Parts, 
 	return rows
 end
 
+local function valid(value: number?): number
+	return if type(value) == "number" and value == value and value >= 1 and value < math.huge then value else 1
+end
+
+-- L-1035 : ×N de Luck permanente du joueur sans, puis avec, le gamepass `key` (le plus haut palier possédé compte seul). Sans
+-- PassOwned (compte restreint : PassBuy = 1) : sans gamepass, puis PassBuy.
+local function luckPassColumns(key: string, parts: Parts): (number, number)
+	local owned = parts.PassOwned
+	if owned == nil then
+		return 1, valid(parts.PassBuy)
+	end
+	local function best(with: boolean): number
+		return Monetization.LuckMultiplier(function(other: string): boolean
+			return if other == key then with else owned[other] == true
+		end)
+	end
+	return best(false), best(true)
+end
+
 function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: number?): OfferView?
 	local kind = ChanceDetails.OfferKind(key)
 	if kind == nil then
@@ -957,6 +989,7 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: n
 		local crateView: OfferView = {
 			Key = key,
 			Kind = kind,
+			Factor = ChanceDetails.CrateLuck(now), -- L-1035 : la chance du tirage, écrite dans la note
 			Columns = { "Now" },
 			Boxes = { { Box = "Crate", Rarities = merge(crate.Rarities), Items = merge(crate.Items) } },
 		}
@@ -982,9 +1015,6 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: n
 		local without: Parts = table.clone(base)
 		local with: Parts = table.clone(base)
 		view.WithoutWith = true
-		local function valid(value: number?): number
-			return if type(value) == "number" and value == value and value >= 1 and value < math.huge then value else 1
-		end
 		if kind == "ServerLuck" then
 			local factor = Monetization.ProductByKey[key].Luck :: number
 			view.Factor = factor
@@ -995,16 +1025,15 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: n
 				view.Mutations = sameOrder(ChanceDetails.Mutations, without, with)
 			end
 			view.Shelf = merge(ChanceDetails.ShelfStock(zone, nil), ChanceDetails.ShelfStock(zone, factor))
-		elseif key == "DoubleLuck" then
-			-- Personal = dose × gamepass (OpenLuck.PersonalFactorOf) : sans = la dose seule, avec = la dose × le gamepass.
-			local passNow = valid(base.PassNow)
-			local passBuy = valid(base.PassBuy)
-			local dose = valid(base.Personal) / passNow
-			view.Factor = passBuy
-			without.Personal = dose
-			with.Personal = dose * passBuy
-			without.Pass = nil -- Luck P3 additive : le gamepass est un ×N à part
-			with.Pass = passBuy
+		elseif Monetization.IsLuckPass(key) then
+			-- Personal = dose × gamepass (OpenLuck.PersonalFactorOf) : la même dose, sans puis avec ce palier de Luck.
+			local passWithout, passWith = luckPassColumns(key, base)
+			local dose = valid(base.Personal) / valid(base.PassNow)
+			view.Factor = passWith
+			without.Personal = dose * passWithout
+			with.Personal = dose * passWith
+			without.Pass = passWithout -- Luck P3 additive : le gamepass est un ×N à part (×1 : pas un bonus)
+			with.Pass = passWith
 		else
 			local config = ShelfOpen.LuckV2
 			local factor = if type(config) == "table" and type(config.PersonalFactor) == "number" then config.PersonalFactor else 1
@@ -1039,15 +1068,15 @@ function ChanceDetails.ForOffer(key: string, now: Parts?, zone: number, picks: n
 			ChanceDetails.ShelfStock(zone, ChanceDetails.ServerLuckAfter(factor)),
 			activeShelf
 		)
-	elseif key == "DoubleLuck" then
+	elseif Monetization.IsLuckPass(key) then
 		-- C1 : après l'achat du gamepass, PersonalFactorOf = dose en cours × gamepass (déjà possédé : rien ne change).
-		local passNow = if type(base.PassNow) == "number" and base.PassNow >= 1 then base.PassNow else 1
-		local passBuy = if type(base.PassBuy) == "number" and base.PassBuy >= 1 then base.PassBuy else 1
+		local passNow = valid(base.PassNow)
+		local _, passWith = luckPassColumns(key, base)
 		local personal = if type(base.Personal) == "number" and base.Personal > 0 then base.Personal else 1
-		view.Factor = passBuy
-		after.Personal = personal / passNow * math.max(passNow, passBuy)
+		view.Factor = passWith
+		after.Personal = personal / passNow * math.max(passNow, passWith)
 		-- Luck P3 additive : le gamepass est un ×N à part (déjà possédé : rien ne change).
-		after.Pass = math.max(if type(base.Pass) == "number" and base.Pass >= 1 then base.Pass else 1, passBuy)
+		after.Pass = math.max(valid(base.Pass), passWith)
 	else
 		local dose = ShelfOpen.LuckV2
 		local factor = if type(dose) == "table" and type(dose.PersonalFactor) == "number" then dose.PersonalFactor else 1

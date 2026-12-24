@@ -28,9 +28,12 @@ names=(
 	"titres-pas-rendus"
 	"titres-troisieme-colonne"
 	"titres-malgre-heading"
+	"active-trop-long"
+	"note-trois-lignes"
+	"note-sans-crochetage"
 )
-files=("$VIEW" "$VIEW" "$VIEW" "$DETAILS" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW")
-variantes=(on on on on on on notint l970 l970 l970 l970 l970 l970 l970 l970 on on on on on)
+files=("$VIEW" "$VIEW" "$VIEW" "$DETAILS" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW" "$VIEW")
+variantes=(on on on on on on notint l970 l970 l970 l970 l970 l970 l970 l970 on on on on on on on on)
 froms=(
 	'not fix or not crate, not fix or crate'
 	'			tidySection(section)'
@@ -52,6 +55,9 @@ froms=(
 	'		setText(label, posed)'
 	'local rewrite = offer.WithoutWith == true or column == "Active"'
 	'headingTitles and not onHeading and rewrite'
+	'Active = "WHEN ACTIVE"'
+	'RoundedEnd = "%s · rounded'
+	'second = string.format(TEXT.PickNote, offer.Picks or 0, offer.PickSteps)'
 )
 tos=(
 	'not fix or not crate, true'
@@ -74,6 +80,9 @@ tos=(
 	'		-- mutant'
 	'local rewrite = offer.WithoutWith == true'
 	'headingTitles and rewrite'
+	'Active = "When your boost is active"'
+	'RoundedEnd = "%s\nRounded'
+	'second = nil'
 )
 bad=0
 for i in "${!names[@]}"; do

@@ -191,8 +191,15 @@
 --   2. palier ×4 à ×64 de Cash ou de Speed : la carte ×2 de son échelle (Template_DoubleCash, Template_DoubleSpeed) ;
 --   3. offre sans carte : pas montrée (Clément 24/12 : « trop d'offres de cash et de speed » ; produits et achats faits gardés).
 --      Seules les échelles, sur un écran sans leur carte, prennent Template : nom, effet et icône de la Config.
--- DealsSection porte les deux échelles permanentes (×N Cash, ×N Speed), une carte chacune, au palier suivant. Les cartes d'exemple
+-- DealsSection porte les échelles permanentes (×N Cash, ×N Speed, ×N Luck), une carte chacune, au palier suivant. Les cartes d'exemple
 -- Preview_* sont retirées ; une section sans offre est cachée.
+-- 24/12 (L-1035 ; Clément : docs/claude/notes/2026-12-24_cartes_x2_a_x64.md) :
+--   - Luck permanente par paliers (Features.LuckLadder, Monetization.LuckCardKey) : une seule carte, comme Cash et Speed, « MAX » au
+--     bout, bouton ODDS sur chacune, jamais vendue à un compte restreint. Sa carte : Template_<Clé> du palier, sinon
+--     Template_DoubleLuck, dans DealsSection ; sans l'une ni l'autre là-bas, dans GamepassesSection (jamais les deux sections). Écran
+--     d'aujourd'hui : les mêmes noms dans ReplicatedStorage.UI_Gamepasses_v26. Coupé : la ×2 Luck dans GamepassesSection, comme avant ;
+--   - cartes d'échelle à GainArrow de la v38 : « DOUBLE » au ×2, puis « ×4 »… ; « Cash! », « Speed! », « Luck! » ; dernier palier
+--     possédé : Gain caché, MaxGain montré (« 64x »). Une carte v38 sans GainArrow : « ×2 », « CASH », comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local MarketplaceService = game:GetService("MarketplaceService")
@@ -949,7 +956,6 @@ end
 -- (routes) et interrupteur allumé ; sinon le modèle de la section, comme toute autre offre.
 local L950 = {
 	FOLDERS = { Gamepasses = "UI_Gamepasses_v26", Boosts = "UI_ServerBoosts_v26" },
-	PASS_KEY = "DoubleLuck",
 	PASS_TEMPLATE = "Template_DoubleLuck",
 	LUCK_TEMPLATE = "Template_ServerLuck",
 	KIND_TEMPLATE = "Template_Server%s",
@@ -1115,11 +1121,15 @@ function L950.shown(offer: Offer): boolean
 end
 -- Cartes montrées des deux familles (v2State : cartes refaites quand le facteur en cours change).
 function L950.state(): string
-	local out = ""
+	local out = Monetization.LuckCardKey(passOwned) or "" -- L-1035 : la carte Luck montrée (palier suivant) aussi
 	for _, kind in (Monetization :: any).ServerBoosts.Kinds do
 		out ..= L950.card(kind) or ""
 	end
 	return out
+end
+-- L-1035 (Features.LuckLadder) : une seule carte de Luck permanente, celle du palier suivant. Coupé : la ×2 Luck, comme avant.
+function L950.passShown(offer: Offer): boolean
+	return offer.pass == nil or not Monetization.IsLuckTier(offer.key) or offer.key == Monetization.LuckCardKey(passOwned)
 end
 -- Modèle de Clément de l'offre (hors de l'écran) pour la section `tab`, ou nil (interrupteur coupé, modèle absent, autre offre).
 function L950.template(tab: Tab, offer: Offer): GuiObject?
@@ -1128,7 +1138,7 @@ function L950.template(tab: Tab, offer: Offer): GuiObject?
 	end
 	local name: string? = nil
 	local kind = L950.kind(offer)
-	if tab == "Gamepasses" and offer.key == L950.PASS_KEY and offer.pass ~= nil then
+	if tab == "Gamepasses" and offer.pass ~= nil and Monetization.IsLuckPass(offer.key) then
 		name = L950.PASS_TEMPLATE
 	elseif tab == "Boosts" and kind then
 		name = string.format(L950.KIND_TEMPLATE, kind)
@@ -1138,6 +1148,9 @@ function L950.template(tab: Tab, offer: Offer): GuiObject?
 	local folderName = (L950.FOLDERS :: any)[tab]
 	local folder = if name and folderName then ReplicatedStorage:FindFirstChild(folderName) else nil
 	local model = if folder and name then folder:FindFirstChild(name) else nil
+	if folder and name == L950.PASS_TEMPLATE then
+		model = folder:FindFirstChild(`Template_{offer.key}`) or model -- L-1035 : la carte de ce palier, si elle est posée
+	end
 	if name and model == nil then
 		reportOnce(`l950:{name}`, `[RobuxShop] {folderName or "?"}.{name} introuvable dans ReplicatedStorage : {offer.key} garde le modèle de sa section`)
 	end
@@ -1146,7 +1159,7 @@ end
 
 local MAX_TEXT = "MAX"
 local function ladderTop(offer: Offer): boolean
-	return offer.pass ~= nil and tierCardsOn() and (Monetization.IsTrainingTier(offer.key) or Monetization.IsCashTier(offer.key))
+	return offer.pass ~= nil and tierCardsOn() and (Monetization.IsTrainingTier(offer.key) or Monetization.IsCashTier(offer.key) or Monetization.IsLuckTier(offer.key))
 end
 
 -- L-1008, L-981 : modèles de carte de l'écran v38 (voir l'en-tête). Règle : l'offre affichée est l'offre vendue ; une offre sans
@@ -1156,15 +1169,15 @@ RobuxShopController.Models = {
 	SHIELD = "Shield" :: Tab,
 	DEALS = "Deals" :: Tab,
 	V26 = "Template_Cash", -- modèle propre à la boutique v26 : l'écran n'est pas la v38
-	LADDER = { Cash = "DoubleCash", Speed = "DoubleSpeed" } :: { [string]: string }, -- carte ×2 de chaque échelle
+	LADDER = { Cash = "DoubleCash", Speed = "DoubleSpeed", Luck = "DoubleLuck" } :: { [string]: string }, -- carte ×2 de chaque échelle
 }
 
--- Échelle de gamepasses de l'offre (« Cash », « Speed »), nil pour toute autre offre.
+-- Échelle de gamepasses de l'offre (« Cash », « Speed », « Luck »), nil pour toute autre offre.
 function RobuxShopController.Models.ladder(offer: any): string?
 	if offer.pass == nil then
 		return nil
 	end
-	return if Monetization.IsCashTier(offer.key) then "Cash" elseif Monetization.IsTrainingTier(offer.key) then "Speed" else nil
+	return if Monetization.IsCashTier(offer.key) then "Cash" elseif Monetization.IsTrainingTier(offer.key) then "Speed" elseif Monetization.IsLuckTier(offer.key) then "Luck" else nil
 end
 
 -- L'écran a-t-il un modèle par offre (Template_<Clé>) ? Template_OpenNow existe aussi sur la v26, à côté de Template_Cash.
@@ -1187,8 +1200,8 @@ function RobuxShopController.Models.routes(tab: Tab, grid: Instance): ({ [string
 	for _, offer in offers do
 		local model = grid:FindFirstChild(string.format(RobuxShopController.Models.TEMPLATE, offer.key))
 		local kind = "own"
-		local ladder = if tab == RobuxShopController.Models.DEALS then RobuxShopController.Models.ladder(offer) else nil
-		if model == nil and ladder then
+		local ladder = RobuxShopController.Models.ladder(offer)
+		if model == nil and ladder and (tab == RobuxShopController.Models.DEALS or ladder == "Luck") then
 			model = grid:FindFirstChild(string.format(RobuxShopController.Models.TEMPLATE, RobuxShopController.Models.LADDER[ladder]))
 			kind = "family"
 		end
@@ -1201,8 +1214,8 @@ function RobuxShopController.Models.routes(tab: Tab, grid: Instance): ({ [string
 end
 
 -- Section d'une offre, nil : pas montrée. Bouclier de base : ShieldSection si l'écran l'a, et seulement avec le modèle de sa durée
--- (Duration n'est jamais réécrite : une autre carte vendrait la mauvaise) ; sans ShieldSection, BoostsSection. Échelles de Cash et
--- de Speed : DealsSection si elle a leur carte. Écran v38, offre sans carte : pas montrée (Clément 24/12), sauf ces échelles, avec un
+-- (Duration n'est jamais réécrite : une autre carte vendrait la mauvaise) ; sans ShieldSection, BoostsSection. Échelles de Cash, de
+-- Speed et de Luck : DealsSection si elle a leur carte. Écran v38, offre sans carte : pas montrée (Clément 24/12), sauf ces échelles, avec un
 -- Template qui a Icon, pour y mettre la leur.
 function RobuxShopController.Models.tab(offer: any): Tab?
 	local current = shop
@@ -1240,7 +1253,7 @@ end
 local function offersOf(current: Tab): { Offer }
 	local list: { Offer } = {}
 	for _, offer in offers do
-		if RobuxShopController.Models.tab(offer) == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not Monetization.OfferHidden(offer.key) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
+		if RobuxShopController.Models.tab(offer) == current and (offer.key ~= "StarterPack" or starterOffered()) and extraStandsShown(offer) and trainingShown(offer) and cashShown(offer) and L950.passShown(offer) and luckShown(offer) and L950.shown(offer) and not stairsHidden(offer) and not Monetization.OfferHidden(offer.key) and not (offer.key == "OpenNow" and Monetization.OpenNowShopHidden()) and not (offer.key == VIP_KEY and vipOnTop()) then
 			table.insert(list, offer)
 		end
 	end
@@ -1553,21 +1566,24 @@ end
 
 -- 14/12 (L-890, boutique v8.6 ; Features.RobuxTierCardsV86) : voir l'en-tête. Dans une table (une seule variable locale).
 local TIER_V86 = {
-	TITLE = { Cash = "Cash!", Speed = "Speed!", Luck = "Server Luck!", ServerCash = "Server Cash!", ServerSpeed = "Server Speed!" },
+	TITLE = { Cash = "Cash!", Speed = "Speed!", PassLuck = "Luck!", Luck = "Server Luck!", ServerCash = "Server Cash!", ServerSpeed = "Server Speed!" },
 	DOUBLE = "DOUBLE",
 	POP_FROM = 1.06,
 	POP_TIME = 0.2,
 	seen = {} :: { [string]: string }, -- [échelle] = état de sa carte au dernier rafraîchissement (pop au changement)
 }
 
--- Échelle de la carte (« Cash », « Speed », « Luck »), palier montré à gauche (GainFrom), palier de la carte (Gain) et MAX ;
--- nil hors échelle.
+-- Échelle de la carte (« Cash », « Speed », « Luck » : Server Luck, « PassLuck » : Luck permanente), palier montré à gauche (GainFrom),
+-- palier de la carte (Gain) et MAX ; nil hors échelle.
 function TIER_V86.ladder(offer: Offer): (string?, number, number, boolean)
 	local pass = offer.pass
 	if pass and Monetization.IsCashTier(offer.key) then
 		return "Cash", Monetization.CashMultiplier(passOwned), pass.Multiplier or 1, owns(offer)
 	elseif pass and Monetization.IsTrainingTier(offer.key) then
 		return "Speed", Monetization.TrainingMultiplier(passOwned), pass.Multiplier or 1, owns(offer)
+	elseif pass and Monetization.IsLuckTier(offer.key) then
+		-- L-1035 : la Luck PERMANENTE du joueur, avant → après (« 2x → 4x ») ; avec ses boosts en cours, le total est dans la vue Odds.
+		return "PassLuck", Monetization.LuckMultiplier(passOwned), pass.LuckFactor or 1, owns(offer)
 	end
 	local product = offer.product
 	if product and type(product.Luck) == "number" then
@@ -1666,8 +1682,10 @@ function TIER_V86.refresh(card: Card)
 	local function times(value: number): string
 		return `{math.floor(value)}x`
 	end
-	setText(frame, "TitleMult", if gain == 2 and not max and card.model == nil then TIER_V86.DOUBLE else `×{math.floor(gain)}`)
-	setText(frame, "Title", if card.model ~= nil then ladder else TIER_V86.TITLE[ladder]) -- v38 : « ×2 CASH », sans « ! »
+	-- L-1035 (Clément 24/12) : cartes v38 des trois échelles permanentes, reconnues à GainArrow : « DOUBLE Cash! », comme la v8.6.
+	local plain = card.model ~= nil and not (card.offer.pass ~= nil and guiObject(frame, "GainArrow") ~= nil)
+	setText(frame, "TitleMult", if gain == 2 and not max and not plain then TIER_V86.DOUBLE else `×{math.floor(gain)}`)
+	setText(frame, "Title", if not plain then TIER_V86.TITLE[ladder] elseif ladder == "PassLuck" then "Luck" else ladder) -- v38 : « ×2 CASH », sans « ! »
 	setText(frame, "Gain", times(gain))
 	setText(frame, "GainFrom", times(from))
 	-- Dernier palier possédé : « MAX », bouton voilé et sans achat. Server Luck au plus haut en cours : pas de « 8x → 8x ».
@@ -1676,6 +1694,12 @@ function TIER_V86.refresh(card: Card)
 	setVisible(guiObject(frame, "GainArrow"), not hideFrom)
 	setVisible(guiObject(frame, "RobuxIcon"), not max)
 	setVisible(guiObject(frame, "DisabledVeil"), max)
+	local maxGain = guiObject(frame, "MaxGain")
+	if maxGain then -- L-1035 : au MAX, « 64x » centré à la place de « 32x → 64x »
+		setText(frame, "MaxGain", times(gain))
+		setVisible(maxGain, max)
+		setVisible(guiObject(frame, "Gain"), not max)
+	end
 	if max then
 		setVisible(card.owned, false)
 		setVisible(card.buy, true)
@@ -1836,11 +1860,15 @@ end
 
 -- Textes d'une carte de l'écran v38, à la place de ItemName et Effect de la Config. Modèle de l'offre : ceux de Clément, sauf le
 -- montant d'un pack (« +$432K », celui que le serveur verse). Template : nom et effet de l'offre ; ce qui ne vaut que pour l'offre
--- de Clément (Title, BestValue) est caché. Palier d'une échelle avec TitleMult : TIER_V86.refresh.
+-- de Clément (Title, BestValue) est caché. Palier d'une échelle avec TitleMult : TIER_V86.refresh ; sans TitleMult (petite carte
+-- « ×2 LUCK » de GamepassesSection prise pour un autre palier) : son nom.
 function RobuxShopController.Models.texts(card: any)
 	local frame, offer = card.frame, card.offer
 	local product = offer.product
 	local common = card.model == "common"
+	if card.model == "family" and Find.path(frame, "TitleMult") == nil then
+		setText(frame, "ItemName", offer.displayName)
+	end
 	if common then
 		setText(frame, "ItemName", (string.gsub(offer.displayName, " of %a+$", ""))) -- « 30 Minutes of Cash » : « 30 MINUTES », comme ses voisines
 		setVisible(guiObject(frame, "Title"), false)
@@ -1930,7 +1958,9 @@ local function refreshCard(card: Card)
 		local ownedBox = card.owned
 		if owned and card.cloned and ownedBox and ladderTop(offer) then
 			-- L-890 : le texte du cadre Owned de Clément (lui-même ou son premier TextLabel), sur cette copie seulement.
-			local holder = textHolder(ownedBox) :: any
+			-- L-1035 : OwnedLabel d'abord (petite carte ×2 LUCK de la v38 : son premier TextLabel est l'ombre du texte).
+			setText(ownedBox, "OwnedLabel", MAX_TEXT)
+			local holder = (if Find.path(ownedBox, "OwnedLabel") then nil else textHolder(ownedBox)) :: any
 			if holder then
 				local written = matchCase(holder.Text, MAX_TEXT)
 				if holder.Text ~= written then
@@ -2046,8 +2076,8 @@ local function buy(card: Card)
 	-- 01/12 (L-583) : chance du serveur et dose Luck3 (elles changent les chances d'objets au hasard) : fenêtre d'achat
 	-- seulement si le SERVEUR a lu la règle Roblox du compte et qu'elle les permet (attribut PaidRandomItems de
 	-- MonetizationService ; absent : pas encore lue, on réessaie au clic suivant).
-	-- L-950 : de même le gamepass ×2 Luck permanent (il change les chances d'objets au hasard).
-	if (product and (product.Luck ~= nil or offer.key == "Luck3")) or offer.key == L950.PASS_KEY then
+	-- L-950, L-1035 : de même les gamepasses de Luck permanente (ils changent les chances d'objets au hasard).
+	if (product and (product.Luck ~= nil or offer.key == "Luck3")) or Monetization.IsLuckPass(offer.key) then
 		local policy = localPlayer:GetAttribute("PaidRandomItems")
 		if policy ~= "allowed" then
 			reportOnce(`policy:{offer.key}:{tostring(policy)}`, `[RobuxShop] {offer.key} : règle des objets payants au hasard « {tostring(policy)} » (serveur) : pas d'achat`)
@@ -2204,7 +2234,7 @@ local function bindChancesButton(frame: GuiObject, key: string, onCrate: boolean
 	local chances = if CHANCE_VIEW then chanceDetailsView() else nil
 	local button = guiObject(frame, CHANCES_BUTTON)
 	local product = Monetization.ProductByKey[key]
-	local luckOffer = key == "Luck3" or key == "DoubleLuck" or (product ~= nil and type(product.Luck) == "number")
+	local luckOffer = key == "Luck3" or Monetization.IsLuckPass(key) or (product ~= nil and type(product.Luck) == "number")
 	if chances == nil or not chances.Concerns(key) or (LUCK_ODDS_HIDDEN and luckOffer and not onCrate) then
 		setVisible(button, false)
 		return nil

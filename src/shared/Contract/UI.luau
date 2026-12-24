@@ -1492,9 +1492,11 @@ do
 	end
 	-- L-1008 (écran v38) : les deux échelles permanentes, une carte chacune au palier suivant. Les autres sections de la v38 ont aussi
 	-- un Template_<Clé> par offre (facultatif : sans lui, Template avec l'icône et les textes de la Config).
-	table.insert(elements, { Path = "DealsSection", Class = "GuiObject", Optional = true, Note = "les cartes ×N Cash et ×N Speed vont dans GamepassesSection (L-1008)" })
-	for _, key in { "DoubleCash", "DoubleSpeed" } do
-		table.insert(elements, { Path = `DealsSection.Grid.Template_{key}`, Class = "GuiObject", Optional = true, Template = true, Note = "avec DealsSection, cette échelle va dans GamepassesSection (L-1008)" })
+	-- L-1035 : de même la Luck permanente. Chaque palier peut avoir sa carte (Template_CashTier4…, Template_LuckTier4 à LuckTier64) ;
+	-- sans elle, la carte ×2 de son échelle. Cartes à GainArrow : MaxGain (« 64x ») et DisabledVeil au dernier palier, cachés.
+	table.insert(elements, { Path = "DealsSection", Class = "GuiObject", Optional = true, Note = "les cartes ×N Cash, ×N Speed et ×N Luck vont dans GamepassesSection (L-1008, L-1035)" })
+	for _, key in { "DoubleCash", "DoubleSpeed", "DoubleLuck" } do
+		table.insert(elements, { Path = `DealsSection.Grid.Template_{key}`, Class = "GuiObject", Optional = true, Template = true, Note = "avec DealsSection, cette échelle va dans GamepassesSection (L-1008, L-1035)" })
 	end
 	table.insert(elements, { Path = "Featured", Class = "GuiObject", Optional = true, Note = "pas de pack de départ dans la v2" })
 	table.insert(elements, { Path = "Featured.BuyButton", Class = BUTTON, Optional = true, Note = "le pack de départ ne s'achète pas" })

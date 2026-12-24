@@ -106,6 +106,13 @@ local Dev: { [string]: number } = {
 	CashTier32 = 2130284387,
 	CashTier64 = 2132330276,
 	DoubleLuck = 2130140397,
+	-- L-1035 (Features.LuckLadder) : paliers ×4 à ×64 de la Luck permanente, 49, 99, 199, 399, 799 R$ ; créés dans le DEV le 24/12 (oui
+	-- de Cantin). PROD : pas créés, Ids à 0 dans Config/Monetization.
+	LuckTier4 = 2129664133,
+	LuckTier8 = 2132982867,
+	LuckTier16 = 2133316304,
+	LuckTier32 = 2133000655,
+	LuckTier64 = 2133250349,
 	HydraulicGloves = 0,
 	-- Produits développeur
 	StarterPack = 3735786424,
