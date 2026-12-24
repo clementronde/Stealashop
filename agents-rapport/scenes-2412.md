@@ -48,7 +48,7 @@ Quatre défauts reproduits au banc sur `88c6d8d8`, puis fermés :
 4. **Fenêtre de l'anti-triche** pour le frappeur et après `CutsceneDone` ; **`stopAll`** arrêté par une erreur.
 
 Pas de quatrième voie trouvée : il n'y a pas d'échange entre joueurs ; receleur et pose ne touchent que ses propres objets ; les récompenses (bulles, quêtes, codes) ne dépendent pas de l'endroit.
-Déjà là avant, pas touché : sans scène, `SendHome` peut encore attendre 2 s le chargement alors que l'objet se reprend 2,4 s après la capture (0,2 s de trou au plus).
+Déjà là avant, pas touché : sans scène, le renvoi de la police peut finir jusqu'à 3 s après la capture (coup, 0,6 s, puis 2 s de chargement), alors que l'objet se reprend dès 2,4 s : même trou, plus étroit, déduit du code, pas reproduit.
 
 ## Écarts avec la note de Clément
 1. **Fumée** : ni modèle, ni place, ni moment dans ses données. Pas jouée.
@@ -79,8 +79,9 @@ Rien à ajouter à `Contract/Models` ni `UI` : noms lus dans `Config/Cutscene.Ne
 P1 au plus : un joueur immobile 10 s de trop si le serveur ne le libérait pas ; prouvé sans réponse du client. Aucun argent, aucune sauvegarde.
 
 ## Vérifications
+- Après la relecture : commit `8fc47132`, typecheck 28 / 1, `.lancements-bancs/20261224-211053-8fc47132`, 12 SUCCES sur 12 : `scenes2412`, `scenes2412mut`, `a100`, `a503`, `a252`, `carrynotlost`, `fullguard`, `volsimple`, `prendre`, `correctifsvol`, `grosobjets`, `cachettejour`.
 - Commit de code `e992e1b0` ; typecheck 28 / 1, aucune erreur nouvelle.
-- Bancs : `.lancements-bancs/20261224-204422-e992e1b0`, 12 SUCCES sur 12, validés pour l'arbre du commit : `scenes2412`, `scenes2412mut` (76 mutants), `duel2412`, `verroupiege`, `a503`, `a100`, `a252`, `sleepguards`, `ragdollstate`, `batrewind`, `equipements`, `camion2312`.
+- Bancs : `.lancements-bancs/20261224-204422-e992e1b0`, 12 SUCCES sur 12, validés pour l'arbre du commit : `scenes2412`, `scenes2412mut` (77 mutants), `duel2412`, `verroupiege`, `a503`, `a100`, `a252`, `sleepguards`, `ragdollstate`, `batrewind`, `equipements`, `camion2312`.
 - Les deux ids neufs sont dans le lanceur commun.
 - Pas joués ici, à passer après la fusion :
   - verrou et boutique : `duel2412mut`, `trouexpulsion`, `lockchase`, `bouclierbase`, `defenses`, `l800`, `l801`, `pvp2112`, `vitredefense` ;
