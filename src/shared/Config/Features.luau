@@ -5653,8 +5653,9 @@ local Features = {
 	ZoneWeapons3Dev = true,
 	-- L-1034 (24/12) : les animations d'arme du joueur (coups et attentes) se chargent à l'équipement (Shared/Anim/WeaponAnims), au lieu de
 	-- toutes à chaque apparition : le contrat en compte plus que les 256 pistes qu'un Animator accepte, et au-delà d'autres ne se jouent
-	-- plus (Grab…). Lu à chaque apparition. Rien ne change à l'écran. false = tout le contrat chargé à l'apparition, comme avant.
-	WeaponAnimsOnDemand = true,
+	-- plus (Grab…). Lu à chaque apparition. Rien ne change à l'écran. PROD : après l'essai de Cantin, et
+	-- avant que les animations des armes 7 à 12 partent dans la place publique. false = tout le contrat chargé à l'apparition, comme avant.
+	WeaponAnimsOnDemand = false,
 	WeaponAnimsOnDemandDev = true,
 }
 

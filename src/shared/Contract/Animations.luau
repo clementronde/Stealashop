@@ -529,4 +529,20 @@ Animations.ShopGuard = {
 -- sans elle reste immobile, sans message). Ne jamais renommer le MeshPart d'un objet animé (la pose porte son nom).
 Animations.ItemLoop = { Name = "Boucle", Loop = true, Priority = "Idle" } :: Anim
 
+-- L-982 : scènes « home run » et « police » (Clément, 24/12), jouées sur des copies locales pendant la cutscene.
+for _, anim in {
+	{ Name = "HomeRunHitter", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "HomeRunThiefSeen", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "HomeRunVictim", Loop = false, Priority = "Action", Marker = "Impact" },
+	{ Name = "HomeRunSpace", Loop = false, Priority = "Action", Marker = "Space" },
+	{ Name = "HomeRunCrash", Loop = false, Priority = "Action", Marker = "Land" },
+	{ Name = "PoliceCaught", Loop = false, Priority = "Action", Marker = "Grab" },
+	{ Name = "PoliceHome", Loop = false, Priority = "Action", Marker = "Land" },
+} :: { Anim } do
+	table.insert(Animations.Player, anim)
+end
+-- NPC_Police : celles des vigiles (Catch et son marqueur Impact ne changent pas), plus la capture de la scène.
+Animations.Police = table.clone(Animations.Guard)
+table.insert(Animations.Police, { Name = "PoliceCatchScene", Loop = false, Priority = "Action", Marker = "Grab" })
+
 return Animations

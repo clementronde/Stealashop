@@ -12,21 +12,13 @@ do
 	end
 	local F, T, C = "shared/Config/Features.luau", "shared/Config/Tools.luau", "shared/Contract/Animations.luau"
 	ON = MODE ~= "avant" and MODE ~= "sanslefix"
-	if not ON then
-		patch(F, "\tWeaponAnimsOnDemand = true,\n\tWeaponAnimsOnDemandDev = true,\n", "\tWeaponAnimsOnDemand = false,\n\tWeaponAnimsOnDemandDev = false,\n")
-	end
+	-- 24/12 : éteint en PROD jusqu'à l'essai de Cantin ; les passes allumées posent les deux.
+	patch(F, "\tWeaponAnimsOnDemand = false,\n\tWeaponAnimsOnDemandDev = true,\n", `\tWeaponAnimsOnDemand = {tostring(ON)},\n\tWeaponAnimsOnDemandDev = {tostring(ON)},\n`)
 	-- Les 39 armes : zones 7 à 12 ouvertes, les 14 neuves livrées.
 	patch(F, "\tZoneWeapons3 = false,", "\tZoneWeapons3 = true,")
 	for zone = 7, 12 do patch(F, `\tZone{zone} = false,`, `\tZone{zone} = true,`) end
 	patch(T, "local placed: { [string]: boolean } = {}", "local placed: any = setmetatable({}, { __index = function() return true end })")
-	-- Les 7 animations du joueur à venir (L-982, note 2026-12-24_cutscenes_home_run_police.md).
-	patch(C, "\nAnimations.ZoneWeapons3 = {\n", [[
-
-for _, name in { "HomeRunHitter", "HomeRunThiefSeen", "HomeRunVictim", "HomeRunSpace", "HomeRunCrash", "PoliceCaught", "PoliceHome" } do
-	table.insert(Animations.Player, { Name = name, Loop = false, Priority = "Action", Marker = "Impact" })
-end
-Animations.ZoneWeapons3 = {
-]])
+	-- Les 7 animations du joueur de L-982 (HomeRun…, Police…) sont au contrat depuis le 24/12.
 	local WA, AP = "shared/Anim/WeaponAnims.luau", "shared/Anim/AnimPlayer.luau"
 	local MUTANTS = {
 		toutrecharge = { AP, "if not (onDemand and onDemand(name)) and load(self, name, false) then", "if load(self, name, false) then" },

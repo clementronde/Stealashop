@@ -1851,6 +1851,7 @@ local function checkAnimatedModels(scanned: { Instance }, jobs: { Job })
 				elseif vendor then Animations.Vendor
 				elseif shopGuard then Animations.ShopGuard
 				elseif inst.Name == NIGHT_GUARD_NAME then Animations.NightGuard
+				elseif inst.Name == "NPC_Police" then Animations.Police
 				else Animations.Guard
 			local names: { string } = {}
 			for _, spec in specs do
@@ -1887,6 +1888,7 @@ local function checkAnimatedModels(scanned: { Instance }, jobs: { Job })
 					elseif vendor then Animations.Vendor
 					elseif shopGuard then Animations.ShopGuard
 					elseif inst.Name == NIGHT_GUARD_NAME then Animations.NightGuard
+					elseif inst.Name == "NPC_Police" then Animations.Police
 					else Animations.Guard,
 				jobs
 			)

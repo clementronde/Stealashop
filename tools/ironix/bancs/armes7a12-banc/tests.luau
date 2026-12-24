@@ -31,11 +31,11 @@ local OBSIDIAN, CROWBAR = "Hit_Obsidian_Cleave Hit_Obsidian_Reap Hit_Obsidian_Ri
 local SLEDGE, V0 = "Hit_Sledge_Overhead Hit_Sledge_Side Hit_Sledge_Rising", "Overhead Side Rising"
 local NEUVES = {
 	{ "MochiMallet", "Mochi Mallet", 7, 280000, 250000000000000000, 1.40, 2.78, TIKI, "TikiClub", H, 0.1, "TOOL_MochiMallet", "Hit_MochiMallet_", V0 },
-	{ "GiantNigiri", "Giant Nigiri", 7, 400000, 730000000000000000, 1.43, 2.92, PAN, "FryingPan", H, 0.1, "TOOL_GiantNigiri", "Hit_GiantNigiri_", V0 },
+	{ "GiantNigiri", "Giant Nigiri", 7, 400000, 730000000000000000, 1.43, 2.92, PAN, "FryingPan", H, 0.1, "TOOL_NigiriGeant", "Hit_GiantNigiri_", V0 },
 	{ "GiantChopsticks", "Giant Chopsticks", 7, 570000, 2100000000000000000, 1.43, 2.88, SLEDGE, "Sledgehammer", L, nil, "TOOL_BaguettesGeantes", "Hit_Chopsticks_", "Right Left Both" },
 	{ "CatPaw", "Cat Paw", 8, 1300000, 20000000000000000000, 1.63, 3.33, PAN, "FryingPan", H, 0.1, "TOOL_CatPaw", "Hit_CatPaw_", V0 },
 	{ "RopeToy", "Rope Toy", 8, 2000000, 61000000000000000000, 1.54, 3.05, TIKI, "TikiClub", H, 0.1, "TOOL_RopeToy", "Hit_RopeToy_", V0 },
-	{ "BeardedAxe", "Bearded Axe", 9, 3200000, 200000000000000000000, 1.60, 3.28, OBSIDIAN, "ObsidianAxe", H, 0.07, "TOOL_BeardedAxe", "Hit_BeardedAxe_", V0 },
+	{ "BeardedAxe", "Bearded Axe", 9, 3200000, 200000000000000000000, 1.60, 3.28, OBSIDIAN, "ObsidianAxe", H, 0.07, "TOOL_HacheBarbue", "Hit_BeardedAxe_", V0 },
 	{ "BeerTankard", "Beer Tankard", 9, 5100000, 430000000000000000000, 1.59, 2.15, LIGHT, "Wrench", H, 0.1, "TOOL_BeerTankard", "Hit_BeerTankard_", V0 },
 	{ "VikingShield", "Viking Shield", 9, 8100000, 940000000000000000000, 1.59, 2.19, PAN, "FryingPan", H, 0.1, "TOOL_VikingShield", "Hit_VikingShield_", V0 },
 	{ "MummyFist", "Mummy Fist", 10, 20000000, 4200000000000000000000, 1.56, 2.10, LIGHT, "Wrench", H, 0.1, "TOOL_PoingMomie", "Hit_Mummy_", "Punch Hammerfist Backfist" },
