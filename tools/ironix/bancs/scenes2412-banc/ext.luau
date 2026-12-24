@@ -112,9 +112,10 @@ function Methods.WorldToViewportPoint(self, p)
 	return at, at.Z > 0 and at.X >= 0 and at.X <= self.ViewportSize.X and at.Y >= 0 and at.Y <= self.ViewportSize.Y
 end
 STREAMS = {} -- { t, player, position }
+STREAM_WAIT = 0.2
 function Methods.RequestStreamAroundAsync(self, position, timeout)
 	table.insert(STREAMS, { t = now(), player = self, position = position })
-	taskLib.wait(0.2)
+	taskLib.wait(STREAM_WAIT)
 end
 Workspace.StreamingEnabled = true
 CAMERA.CameraType = "Enum.CameraType.Custom"

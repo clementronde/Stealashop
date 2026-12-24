@@ -3888,21 +3888,21 @@ local function catch(guard: Guard, player: Player)
 	end
 	-- L-982 : la mise en scène et le renvoi d'aujourd'hui, ou la scène « police » de Clément, qui renvoie elle-même le joueur.
 	local function sceneThenHome(caught: Player)
-		local function today()
+		local function capture()
 			if not ragdollOnly then -- a537 (L-501) : ragdoll seul, pas de mise en scène
 				sendCatchScene(caught, false, outcome, homeIn, sceneItem, guard.model)
 			end
-			sendHomeLater(caught)
 		end
 		if driver ~= nil and driver.Police == true and sendHome ~= nil then
-			local ok, playing = pcall(GuardService.PoliceScene, caught, zone, today)
+			local ok, playing = pcall(GuardService.PoliceScene, caught, zone, capture)
 			if ok and playing == true then
 				return
 			elseif not ok then
 				warn(`[GuardService] PoliceScene({caught.Name}) : {playing}`)
 			end
 		end
-		today()
+		capture()
+		sendHomeLater(caught)
 	end
 	if track then
 		guard.knockTarget = player
@@ -6827,9 +6827,9 @@ function GuardService.IsHiddenFromNight(_player: Player): boolean
 end
 
 -- L-982 : point d'accroche, « non » par défaut (rien ne change). CutsceneService le remplace : au coup d'un policier qui va renvoyer
--- `player` chez lui, true = la scène « police » part et s'occupe du renvoi ; `today` = la capture et le renvoi d'aujourd'hui, qu'elle
--- lance si le client ne peut pas la jouer. Sans yield.
-function GuardService.PoliceScene(_player: Player, _zone: number, _today: () -> ()): boolean
+-- `player` chez lui, true = la scène « police » part et s'occupe du renvoi ; `capture` = l'écran de capture d'aujourd'hui, qu'elle
+-- montre si le client ne peut pas la jouer. Sans yield.
+function GuardService.PoliceScene(_player: Player, _zone: number, _capture: () -> ()): boolean
 	return false
 end
 

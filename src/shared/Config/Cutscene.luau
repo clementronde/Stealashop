@@ -11,7 +11,7 @@ local Cutscene = {
 	LateMax = 1, -- s, V0 : message, avatars ou animations arrivés plus tard que ça : pas de scène, le jeu d'aujourd'hui
 	EndMargin = 0.5, -- s, V0 : passé la durée prévue, tout est rendu de force
 	StreamTime = 4, -- s, V0 : attente au plus de RequestStreamAroundAsync, lancé dès la décision
-	HomeWait = 3, -- s, V0 : retour à la boutique encore en cours (chargement) après la fin : le joueur est libéré quand même
+	HomeWait = 3, -- s, V0 : retour à la boutique qui n'aboutit pas (PlotService attend le chargement 2 s au plus) : libéré quand même
 
 	-- Secondes depuis la première image. Control : « main rendue » ; Home : le serveur ramène le joueur dans sa boutique (home run :
 	-- entre 5,62 et 7,93 ; police : 4,55).
@@ -21,7 +21,7 @@ local Cutscene = {
 		Police = { Control = 6.733, Home = 4.55 },
 	} :: { [string]: { Control: number, Home: number? } },
 
-	SafeAttribute = "CutsceneSafe", -- Player : dans une scène (posé et retiré par CutsceneService, lu par GuardService)
+	SafeAttribute = "CutsceneSafe", -- Player : dans une scène (posé et retiré par CutsceneService, lu par GuardService, CarryService et StoreHeistService)
 	SpeedKey = "Cutscene", -- StatsService.SetSpeedModifier
 	StealRefused = "This player can't be robbed for a few seconds!", -- V0 : voleur refusé pendant la scène de sa victime
 

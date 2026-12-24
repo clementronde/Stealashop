@@ -11,7 +11,10 @@
 -- commune (Config.Lead s plus tard) :
 --   - chacun est immobile (StatsService) jusqu'à « main rendue » (Control), et jusqu'à la fin ni frappé, ni attrapé (attribut
 --     SafeAttribute, lu par GuardService ; PvPService.HitsPaused), ni volé (prises refusées dans sa boutique), et il ne frappe pas ;
---   - à Home s, la personne est ramenée dans sa boutique par le chemin d'aujourd'hui (NightCycleService.SendHome) ;
+--     rien n'arrive dans ses mains, client modifié compris : ni prise, d'où qu'elle vienne, ni colis ouvert (SafeAttribute, lu par
+--     CarryService.StartCarry et StoreHeistService) ;
+--   - à Home s, la personne est ramenée dans sa boutique par le chemin d'aujourd'hui (NightCycleService.SendHome, qui peut attendre
+--     le chargement) ; la protection tient jusqu'à ce qu'elle y soit ;
 --   - à la durée prévue, tout est levé, que les clients répondent ou non.
 --
 -- Pas de scène, et le jeu d'aujourd'hui exactement : interrupteur coupé, modèles ou animations pas posés, nuit, tuto de l'un des deux,
@@ -27,7 +30,7 @@
 -- API (serveur) :
 --   CutsceneService.InScene(player) -> string?     "HomeRunHitter", "HomeRunVictim", "Police", ou nil
 --   CutsceneService.HomeRun(hitter, target, usage, payload) -> (() -> ())?     accroche de BatService (SceneAfterHit)
---   CutsceneService.Police(player, zone, today) -> boolean                     accroche de GuardService (PoliceScene)
+--   CutsceneService.Police(player, zone, capture) -> boolean                   accroche de GuardService (PoliceScene)
 --   CutsceneService.Step()                         un passage (à chaque image)
 
 local CollectionService = game:GetService("CollectionService")
@@ -38,6 +41,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
 local Config = require(Shared.Config.Cutscene)
+local Night = require(Shared.Config.Night)
 local Settings = require(Shared.Config.Settings)
 local Data = require(Shared.Cutscene.Data)
 local Stage = require(Shared.Cutscene.Stage)
@@ -69,11 +73,11 @@ type Seat = {
 	ControlAt: number,
 	EndAt: number,
 	HomeAt: number?, -- retour à sa boutique
-	Homing: boolean, -- retour lancé
+	HomingAt: number?, -- retour lancé
 	Home: boolean, -- retour fini
 	Free: boolean, -- « main rendue »
 	Cut: boolean, -- arrêtée avant la fin : la suite est décidée, le client n'y change plus rien
-	Today: (() -> ())?, -- police : l'arrestation d'aujourd'hui, si la scène n'a pas pu commencer
+	Capture: (() -> ())?, -- police : l'écran de capture d'aujourd'hui, si la scène n'a pas pu commencer
 }
 
 local CutsceneService = {}
@@ -128,7 +132,7 @@ local function falling(player: Player): boolean
 end
 
 local function goHome(seat: Seat)
-	seat.Homing = true
+	seat.HomingAt = Workspace:GetServerTimeNow()
 	task.spawn(function()
 		local ok, err = pcall(NightCycleService.SendHome, seat.Player) -- peut attendre (chargement) ; perd un objet porté, comme aujourd'hui
 		if not ok then
@@ -145,17 +149,20 @@ local function stepSeat(seat: Seat, now: number)
 		return
 	end
 	local homeAt = seat.HomeAt
-	if homeAt ~= nil and not seat.Homing and now >= homeAt and not falling(player) then
+	if homeAt ~= nil and seat.HomingAt == nil and now >= homeAt and (not falling(player) or now >= homeAt + Config.HomeWait) then
 		goHome(seat)
 	end
 	if not seat.Free and now >= seat.ControlAt then
 		seat.Free = true
-		-- Son client pose son personnage là où la copie de la scène se trouvait (CutsceneController).
-		AntiCheatService.Allow(player, math.max(seat.EndAt - now, 0) + 1, "CutsceneService (main rendue)")
+		if homeAt ~= nil and not seat.Cut then
+			-- Ramené chez lui, son client pose son personnage là où la copie de la scène se trouve (Cutscene/Scene, takeOver).
+			AntiCheatService.Allow(player, math.max(seat.EndAt - now, 0) + 1, "CutsceneService (main rendue)")
+		end
 		StatsService.SetSpeedModifier(player, Config.SpeedKey, nil)
 	end
-	if now >= seat.EndAt and (homeAt == nil or seat.Home or now >= seat.EndAt + Config.HomeWait) then
-		release(seat, "durée prévue")
+	local homingAt = seat.HomingAt
+	if now >= seat.EndAt and (homeAt == nil or seat.Home or (homingAt ~= nil and now >= homingAt + Config.HomeWait)) then
+		release(seat, "fini")
 	end
 end
 
@@ -170,13 +177,13 @@ function CutsceneService.Step()
 	end
 end
 
--- La scène s'arrête là : libéré tout de suite, ou une fois dans sa boutique (`home`).
-local function cut(seat: Seat, home: boolean)
+-- La scène s'arrête là : libéré tout de suite, ou une fois dans sa boutique (`home`, au plus tôt `delay` s plus tard).
+local function cut(seat: Seat, home: boolean, delay: number?)
 	local now = Workspace:GetServerTimeNow()
 	seat.Cut = true
 	seat.EndAt = now
 	if home then
-		seat.HomeAt = math.min(seat.HomeAt or now, now)
+		seat.HomeAt = now + (delay or 0)
 	else
 		seat.HomeAt = nil
 		seat.ControlAt = now
@@ -186,7 +193,10 @@ end
 
 local function stopAll(reason: string)
 	for player, seat in table.clone(seats) do
-		cut(seat, seat.HomeAt ~= nil)
+		local ok, err = pcall(cut :: any, seat, seat.HomeAt ~= nil)
+		if not ok then
+			warn(`[CutsceneService] arrêt de {player.Name} : {err}`) -- repris au passage suivant
+		end
 		Net.Server.CutsceneStop:Fire(player, seat.Id, reason)
 	end
 end
@@ -198,12 +208,12 @@ local function onDone(player: Player, id: number, reason: string)
 		return -- « End » : le serveur finit à son heure
 	end
 	log(`{player.Name} ne joue pas ou plus {seat.Scene} : {reason}`)
-	local today = seat.Today
-	if today ~= nil and not seat.Homing and Workspace:GetServerTimeNow() <= seat.StartAt + Config.LateMax then
-		release(seat, reason)
-		today() -- la police : l'arrestation d'aujourd'hui, retour à la base compris
+	local capture = seat.Capture
+	if capture ~= nil and Workspace:GetServerTimeNow() <= seat.StartAt + Config.LateMax then
+		cut(seat, true, Night.SendHomeDelay)
+		capture() -- la police : l'arrestation d'aujourd'hui, l'écran de capture puis le retour à la base
 	else
-		cut(seat, seat.HomeAt ~= nil and (reason == "Reduced" or seat.Scene == "Police" or seat.Homing))
+		cut(seat, seat.HomeAt ~= nil and (reason == "Reduced" or seat.Scene == "Police" or seat.HomingAt ~= nil))
 	end
 end
 
@@ -222,7 +232,7 @@ local function yawOf(frame: CFrame): number
 	return math.deg(yaw)
 end
 
-local function take(id: number, player: Player, scene: SceneName, startAt: number, today: (() -> ())?): Seat
+local function take(id: number, player: Player, scene: SceneName, startAt: number, capture: (() -> ())?): Seat
 	local times = Config.Scenes[scene]
 	local made: Seat = {
 		Id = id,
@@ -233,11 +243,11 @@ local function take(id: number, player: Player, scene: SceneName, startAt: numbe
 		ControlAt = startAt + times.Control,
 		EndAt = startAt + (Data :: any)[scene].Duration,
 		HomeAt = if times.Home then startAt + times.Home else nil,
-		Homing = false,
+		HomingAt = nil,
 		Home = false,
 		Free = false,
 		Cut = false,
-		Today = today,
+		Capture = capture,
 	}
 	seats[player] = made
 	StatsService.SetSpeedModifier(player, Config.SpeedKey, 0)
@@ -310,7 +320,7 @@ local function zoneAt(position: Vector3): number?
 	return found
 end
 
-function CutsceneService.Police(player: Player, zone: number, today: () -> ()): boolean
+function CutsceneService.Police(player: Player, zone: number, capture: () -> ()): boolean
 	if not LiveFeatures.On("PoliceScene") or NightCycleService.IsNight() or Settings.VfxReduced(player) or Stage.Assets("Police") == nil then
 		return false
 	end
@@ -328,7 +338,7 @@ function CutsceneService.Police(player: Player, zone: number, today: () -> ()): 
 	local startAt = Workspace:GetServerTimeNow() + Config.Lead
 	stream(player, place.Position)
 	stream(player, home.Position)
-	take(count, player, "Police", startAt, today)
+	take(count, player, "Police", startAt, capture)
 	Net.Server.Cutscene:Fire(player, count, "Police", startAt, 0, place.Position, yawOf(place), home.Position, yawOf(home), nil)
 	log(`police : {player.Name}`)
 	return true

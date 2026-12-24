@@ -30,12 +30,25 @@ Interrupteurs : `HomeRunScene` et `PoliceScene` à `false`, `…Dev` à `true`. 
 | Retour entre 5,62 et 7,93 s ; police à 4,55 s ; main rendue à 8,07, 10,20 et 6,73 s ; fin à la durée prévue, clients muets compris | `homerun-*`, `homerun-O-4`, `muet` |
 | Les six boutiques (places de la place DEV), les zones 1 à 12, Mini Mart, camion garé en zone 1 | `homerun-H-1` à `V-6`, `police-a`, `-b`, `policerue` |
 | Nuit, mort, départ, autre scène, caisse, erreur, animation pas chargée, effets réduits | un scénario chacun, vu des deux côtés |
+| Client modifié : rien n'arrive dans ses mains pendant la scène, retour à la boutique compris ; aucun colis ouvert | `ramasse`, `ramassetard`, `colis` |
+| Anti-triche : fenêtre ouverte seulement pour qui a été ramené et va au bout ; ni le frappeur, ni après `CutsceneDone` | `fenetre`, `fenetreerreur`, `fenetrecoupee` |
+| Une erreur chez un joueur n'empêche pas l'arrêt des autres | `arretabime` |
 | Tout rendu : chaque propriété d'affichage du monde et du HUD comparée avant et après | `allBack` |
 | Coupé = comme avant : trace du serveur identique, ligne à ligne, à celle du même code sans `CutsceneService` | `coupe` |
 
 Lu dans la place DEV (rayons, en Edit) : aucun mur ni meuble entre la caméra et les personnages, dans les six boutiques, sur le vol vers la rue depuis chacune, et aux 12 places de la police. Les objets exposés des joueurs n'y sont pas : à voir en jeu.
 
 Pas démontré : le rendu, les vraies animations, un vrai téléphone, les visages sur les têtes animées de Roblox.
+
+## Après la relecture indépendante (24/12)
+Quatre défauts reproduits au banc sur `88c6d8d8`, puis fermés :
+1. **Objet au sol ramassé pendant l'attente de `SendHome`** : il arrivait chez lui avec. Fermé dans `CarryService.StartCarry`, la porte commune de tout ce qui se porte (objet au sol, rayon, camion, Fortune Tower, objet d'événement, présentoir, objet sous antivol, objet repris à un dénoncé).
+2. **Même trou quand le client refuse la scène au dernier moment** (jusqu'à 1,3 s plus tard) : la protection tient maintenant jusqu'à la boutique. `GuardService` ne donne plus que l'écran de capture ; `CutsceneService` fait le renvoi, 0,6 s après comme aujourd'hui.
+3. **Colis de rayon ouvert en scène** : refusé dans `StoreHeistService.reachRefusal`.
+4. **Fenêtre de l'anti-triche** pour le frappeur et après `CutsceneDone` ; **`stopAll`** arrêté par une erreur.
+
+Pas de quatrième voie trouvée : il n'y a pas d'échange entre joueurs ; receleur et pose ne touchent que ses propres objets ; les récompenses (bulles, quêtes, codes) ne dépendent pas de l'endroit.
+Déjà là avant, pas touché : sans scène, `SendHome` peut encore attendre 2 s le chargement alors que l'objet se reprend 2,4 s après la capture (0,2 s de trou au plus).
 
 ## Écarts avec la note de Clément
 1. **Fumée** : ni modèle, ni place, ni moment dans ses données. Pas jouée.
@@ -67,7 +80,7 @@ P1 au plus : un joueur immobile 10 s de trop si le serveur ne le libérait pas ;
 
 ## Vérifications
 - Commit de code `e992e1b0` ; typecheck 28 / 1, aucune erreur nouvelle.
-- Bancs : `.lancements-bancs/20261224-204422-e992e1b0`, 12 SUCCES sur 12, validés pour l'arbre du commit : `scenes2412`, `scenes2412mut` (69 mutants), `duel2412`, `verroupiege`, `a503`, `a100`, `a252`, `sleepguards`, `ragdollstate`, `batrewind`, `equipements`, `camion2312`.
+- Bancs : `.lancements-bancs/20261224-204422-e992e1b0`, 12 SUCCES sur 12, validés pour l'arbre du commit : `scenes2412`, `scenes2412mut` (76 mutants), `duel2412`, `verroupiege`, `a503`, `a100`, `a252`, `sleepguards`, `ragdollstate`, `batrewind`, `equipements`, `camion2312`.
 - Les deux ids neufs sont dans le lanceur commun.
 - Pas joués ici, à passer après la fusion :
   - verrou et boutique : `duel2412mut`, `trouexpulsion`, `lockchase`, `bouclierbase`, `defenses`, `l800`, `l801`, `pvp2112`, `vitredefense` ;

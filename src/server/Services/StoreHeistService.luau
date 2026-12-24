@@ -2882,6 +2882,9 @@ local function reachRefusal(player: Player, slot: Slot, lenient: boolean): strin
 	if reveals[player] ~= nil then
 		return "cinématique d'ouverture en cours" -- vague 62 : un seul colis par braquage, ni prise ni ouverture
 	end
+	if player:GetAttribute("CutsceneSafe") == true then
+		return "dans une scène" -- L-982 (CutsceneService) : attrapé par la police ou envolé, il n'ouvre et ne prend rien
+	end
 	if store.Locked[player] then
 		return "magasin fermé pour lui : son vigile n'est pas encore rentré"
 	end

@@ -9,6 +9,7 @@
 #   <arrêt>-H, -V  nuit, mort, mortfrappeur, depart, camera, caisse, erreur, muet, reduits (réglage du jeu, puis de l'appareil), lent
 #   refus          absents, sansanimation, renfort, ouvert, deverrouille, autrescene, duel, tuto, portee, nuitavant ; vide : intrus sans objet
 #   police-a, -b   la scène dans les zones 1 à 12 ; police* : refus, rue pas chargée, arrêts
+#   ramasse, ramassetard, colis   client modifié : objet au sol, colis de rayon ; fenetre* : anti-triche ; arretabime : erreur chez l'un
 #   coupe          interrupteurs coupés, et le même arbre sans CutsceneService : même trace, ligne à ligne (coup, puis arrestation)
 #   mut-<nom>      une règle cassée dans le vrai code : au moins un échec attendu (mutants.sh les joue tous)
 #   bash run.sh [racine du dépôt] [scénarios…]      VERBOSE=1 : sortie complète ; SORTIE=<dossier> : fichiers joués et sorties gardés
@@ -29,7 +30,7 @@ LABEL="banc scenes2412 (scènes home run et police, L-982)"
 ALL="donnees homerun-H-1 homerun-H-2 homerun-H-3 homerun-H-4 homerun-H-5 homerun-H-6 homerun-V-1 homerun-V-2 homerun-V-3 homerun-V-4 homerun-V-5 homerun-V-6 homerun-O-4
 nuit-H nuit-V mort-H mort-V mortfrappeur-H mortfrappeur-V depart-H depart-V camera-H camera-V caisse-V erreur-H erreur-V muet-H muet-V reduits-H reduits-V reduits-Hc reduits-Vc lent-H lent-V
 absents-H sansanimation-H renfort-O ouvert-H deverrouille-H autrescene-H duel-H tuto-H portee-H nuitavant-H vide-V
-police-a police-b policeabsente-P policenuit-P policereduite-P policemouvement-P policetuto-P policerue-P policestopnuit-P policemort-P policeerreur-P policedouble-P policedepart-P coupe"
+police-a police-b policeabsente-P policenuit-P policereduite-P policemouvement-P policetuto-P policerue-P policestopnuit-P policemort-P policeerreur-P policedouble-P policedepart-P ramasse-P ramassetard-O fenetre-O fenetreerreur-O fenetrecoupee-O arretabime-O colis coupe"
 if [ "${MUTANTS:-}" = "1" ]; then
 	ALL="$(tr -d '\r' < "$H/mutants.luau" | sed -nE 's/^[[:space:]]*\["(mut-[a-z0-9-]+)"\] = .*/\1/p' | tr '\n' ' ')"
 	LABEL="banc scenes2412, mutants (scènes home run et police, L-982)"
@@ -86,7 +87,7 @@ compte() { # <nom> <ligne de résumé>
 	fi
 	if [ "${VERBOSE:-}" = "1" ]; then cat "$OUTDIR/$1.out"; else grep -E "ÉCHEC|ERREUR" "$OUTDIR/$1.out" || true; fi
 	local c f
-	c=$(printf '%s' "$2" | sed -E 's/.* : ([0-9]+) vérification.*/\1/') f=$(printf '%s' "$2" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
+	c=$(printf '%s' "$2" | sed -E 's/^(.* : )?([0-9]+) vérification.*/\2/') f=$(printf '%s' "$2" | sed -E 's/.*, ([0-9]+) échec.*/\1/')
 	echo "  $1 : $c contrôles, $f raté(s)"
 	checks=$((checks + c)) fails=$((fails + f))
 }
@@ -109,7 +110,10 @@ for name in $SCENARIOS; do
 			def="$(tr -d '\r' < "$H/mutants.luau" | sed -nE "s/^[[:space:]]*\[\"$name\"\] = \{ \"([a-z]+)\", \"([A-Za-z]+)\".*/\1 \2/p")"
 			set -- $def
 			on=on; [ "$1" = trace ] && on=off
-			line="$(joue "$name" "$1" "$2" 4 $on "MUTANT = \"$name\" ZONES = \",2,\"")"
+			if [ "$1" = colis ]; then
+				MUTANT="$name" NOTES="$NOTES" bash "$H/colis.sh" "$ROOT" "$OUTDIR/run.$name.luau" > "$OUTDIR/$name.out" 2>&1
+				line="$(grep -E "vérification\(s\), [0-9]+ échec\(s\)$" "$OUTDIR/$name.out" | tail -1)"
+			else line="$(joue "$name" "$1" "$2" 4 $on "MUTANT = \"$name\" ZONES = \",2,\"")"; fi
 			checks=$((checks + 1))
 			if [ -n "$line" ] && printf '%s' "$line" | grep -q ", 0 échec(s)$"; then
 				echo "  ÉCHEC mutant $name : resté vert"; fails=$((fails + 1))
@@ -121,6 +125,9 @@ for name in $SCENARIOS; do
 		homerun-*) k="${name##*-}"; v="${name#homerun-}"; compte "$name" "$(joue "$name" homerun "$(vue "${v%-*}")" "$k" on)" ;;
 		police-a) compte "$name" "$(joue "$name" police Police 4 on 'ZONES = ",1,2,3,4,5,6,"')" ;;
 		police-b) compte "$name" "$(joue "$name" police Police 6 on 'ZONES = ",7,8,9,10,11,12,"')" ;;
+		colis)
+			NOTES="$NOTES" bash "$H/colis.sh" "$ROOT" "$OUTDIR/run.colis.luau" > "$OUTDIR/colis.out" 2>&1
+			compte colis "$(grep -E "^(scénario .* : )?.*[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" "$OUTDIR/colis.out" | tail -1)" ;;
 		*c) v="${name##*-}"; compte "$name" "$(joue "$name" "${name%-*}" "$(vue "${v%c}")" 4 on 'REDUCED = "client"')" ;;
 		*) compte "$name" "$(joue "$name" "${name%-*}" "$(vue "${name##*-}")" 4 on)" ;;
 	esac

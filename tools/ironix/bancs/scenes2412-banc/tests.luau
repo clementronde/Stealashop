@@ -731,9 +731,10 @@ local function todayArrest(label, prepare, viaClient)
 		at(if viaClient == "late" then 1.2 else 0.1)
 	end
 	check(#sent("CatchScene", victim) == 1 and sent("CatchScene", victim)[1].args[3] == 0.6, `{label} : l'écran de capture d'aujourd'hui, renvoi dans 0,6 s`)
-	check(cutscene.InScene(victim) == nil and victim:GetAttribute("CutsceneSafe") == nil and stage() == nil, `{label} : personne en scène`)
+	check((victim:GetAttribute("CutsceneSafe") == true) == (viaClient == true) and stage() == nil, `{label} : pas de film ; refusé par le client, protégé jusqu'à sa boutique`)
 	advance(1.2)
 	check(inOwn(victim) and CAMERA.CameraType == "Enum.CameraType.Custom", `{label} : dans sa boutique, comme aujourd'hui`)
+	check(cutscene.InScene(victim) == nil and victim:GetAttribute("CutsceneSafe") == nil, `{label} : plus rien de la scène`)
 	advance(3)
 	check(walkSpeed(victim) == WALK, `{label} : libre`)
 end
@@ -833,6 +834,129 @@ function RUN.policeerreur()
 		advance(1)
 		check(inOwn(victim) and cutscene.InScene(victim) == nil and walkSpeed(victim) == WALK, "renvoyé dans sa boutique, comme aujourd'hui")
 	end)
+end
+-- Client modifié (les invites sont cachées, pas les remotes) : rien n'arrive dans ses mains tant que la scène n'est pas finie, retour
+-- à la boutique compris (SendHome attend jusqu'à 2 s le chargement, après avoir vidé ses mains).
+local function dropNear(player)
+	for _, model in CollectionService:GetTagged("BoxDrop") do
+		return model
+	end
+	local folder = Workspace:FindFirstChild("CarryDrops")
+	return if folder then folder:GetChildren()[1] else nil
+end
+local function profileOf(player)
+	local count = 0
+	for _ in DataService.Get(player).Items do
+		count += 1
+	end
+	return count
+end
+function RUN.ramasse()
+	start()
+	moveTo(victim, Vector3.new(600, 3, 5))
+	assert(CarryService.StartCarry(victim, table.clone(NPC_ITEM)), "porte un objet")
+	assert(arrest(600, "attrapé"), "scène")
+	local drop = dropNear(victim)
+	local id = if drop then drop:GetAttribute("DropId") else nil
+	assert(id and CarryService.GetDrop(id), "objet au sol")
+	local items = profileOf(victim)
+	STREAM_WAIT = 1.5
+	at(4.3)
+	fireAs(victim, "GrabDropped", id, "Begin")
+	at(4.9) -- pendant l'attente de SendHome, mains déjà vidées
+	check(not inOwn(victim), "SendHome attend encore")
+	fireAs(victim, "GrabDropped", id, "End")
+	flush()
+	check(not CarryService.IsCarrying(victim) and CarryService.GetDrop(id) ~= nil, "objet au sol, prise finie pendant l'attente : refusée, il reste au sol")
+	check(CarryService.StartCarry(victim, table.clone(NPC_ITEM)) == false, "aucune autre prise ne passe (rayon, camion, présentoir : la même porte)")
+	at(6.6)
+	check(inOwn(victim) and not CarryService.IsCarrying(victim), "il arrive chez lui les mains vides")
+	at(9)
+	check(profileOf(victim) == items and CarryService.GetDrop(id) ~= nil, "inventaire inchangé, l'objet attend toujours dans la rue")
+	STREAM_WAIT = 0.2
+	check(cutscene.InScene(victim) == nil and CarryService.StartCarry(victim, table.clone(NPC_ITEM)) == true, "la scène finie, il porte de nouveau")
+end
+-- Le même, quand le client refuse la scène au dernier moment : l'arrestation d'aujourd'hui, sans trou non plus.
+function RUN.ramassetard()
+	start()
+	moveTo(victim, Vector3.new(600, 3, 5))
+	assert(CarryService.StartCarry(victim, table.clone(NPC_ITEM)), "porte un objet")
+	assert(arrest(600, "attrapé"), "scène")
+	local id = dropNear(victim):GetAttribute("DropId")
+	STREAM_WAIT = 1.9
+	at(0.95)
+	fireAs(victim, "CutsceneDone", sent("Cutscene", victim)[1].args[1], "Late")
+	at(1.8)
+	fireAs(victim, "GrabDropped", id, "Begin")
+	at(2.4)
+	fireAs(victim, "GrabDropped", id, "End")
+	flush()
+	check(not CarryService.IsCarrying(victim), "retour en cours : refusée")
+	at(5)
+	check(inOwn(victim) and not CarryService.IsCarrying(victim) and #sent("CatchScene", victim) == 1, "chez lui les mains vides, après l'écran de capture d'aujourd'hui")
+	advance(1)
+	check(cutscene.InScene(victim) == nil and walkSpeed(victim) == WALK, "libre")
+end
+-- La fenêtre de l'anti-triche ne s'ouvre que pour qui a été ramené et voit sa scène jusqu'au bout.
+local function allowed(player)
+	local count = 0
+	for _, entry in serverModule("AntiCheatService").allows do
+		if entry.player == player and string.find(entry.reason, "CutsceneService", 1, true) then
+			count += 1
+		end
+	end
+	return count
+end
+function RUN.fenetre()
+	start()
+	heist()
+	assert(strike(), "le coup porte")
+	at(12)
+	check(allowed(hitter) == 0, "le frappeur, jamais déplacé : aucune fenêtre")
+	check(allowed(victim) == 1, "la personne ramenée chez elle : une fenêtre, à la main rendue")
+end
+function RUN.fenetreerreur()
+	start()
+	heist()
+	assert(strike(), "le coup porte")
+	at(1)
+	for _, player in { hitter, victim } do
+		fireAs(player, "CutsceneDone", sent("Cutscene", player)[1].args[1], "Error")
+	end
+	at(12)
+	check(allowed(hitter) == 0 and allowed(victim) == 0, "CutsceneDone(« Error ») : aucune fenêtre")
+end
+function RUN.fenetrecoupee()
+	start()
+	assert(arrest(600, "attrapé"), "scène")
+	STREAM_WAIT = 2.5 -- chargement lent : le retour finit après l'heure de la main rendue
+	at(4.7)
+	fireAs(victim, "CutsceneDone", sent("Cutscene", victim)[1].args[1], "Error")
+	at(6.9)
+	check(cutscene.InScene(victim) == "Police" and not inOwn(victim), "coupée pendant le retour : protégé jusqu'au bout")
+	at(8)
+	check(allowed(victim) == 0 and inOwn(victim) and cutscene.InScene(victim) == nil, "ramené, libre, aucune fenêtre")
+end
+-- Une erreur chez un joueur n'empêche pas l'arrêt des autres.
+function RUN.arretabime()
+	start()
+	heist()
+	assert(strike(), "le coup porte")
+	at(2)
+	local stats = serverModule("StatsService")
+	local set, failed = stats.SetSpeedModifier, false
+	stats.SetSpeedModifier = function(player, ...)
+		if player == hitter and not failed then
+			failed = true
+			error("cassé par le banc")
+		end
+		return set(player, ...)
+	end
+	assert(night.SkipTo("Night"), "nuit")
+	advance(1.5)
+	stats.SetSpeedModifier = set
+	check(failed and cutscene.InScene(victim) == nil and inOwn(victim) and #sent("CutsceneStop", victim) == 1, "l'autre est arrêtée et ramenée chez elle")
+	check(cutscene.InScene(hitter) == nil and #sent("CutsceneStop", hitter) == 1, "le frappeur aussi est arrêté")
 end
 -- Un second policier lancé pendant la scène : il attend, il n'attrape pas.
 function RUN.policedouble()
