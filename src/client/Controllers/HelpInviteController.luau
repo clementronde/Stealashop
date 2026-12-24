@@ -253,7 +253,7 @@ end
 local function priceText(pass: any): (string, boolean)
 	local Monetization = require(Config:WaitForChild("Monetization")) :: any
 	local shop = sibling("RobuxShopController")
-	local api = if shop and type(shop.TiersApi) == "function" then shop.TiersApi() else nil
+	local api = if shop and type(shop.TiersApi) == "function" then (shop :: any).TiersApi() else nil
 	local price = if api then api.price(pass.Id) else nil
 	if price then
 		return tostring(math.floor(price)), true
