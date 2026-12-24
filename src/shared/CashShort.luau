@@ -120,6 +120,7 @@ end
 local padStates: { [any]: PadState } = setmetatable({}, { __mode = "k" }) :: any
 
 function CashShort.Refuse(player: Player, price: number, itemName: string?, pad: string?)
+	pcall(function() (require(script.Parent.Friction) :: any).Blocked(player, "Cash") end) -- L-1048 : compté, même offre coupée
 	if not CashShort.On() then
 		return
 	end

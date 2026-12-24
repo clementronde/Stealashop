@@ -24,6 +24,7 @@ function MomentOffer.On(moment: Moment): boolean
 end
 
 function MomentOffer.Send(player: Player, moment: Moment, zone: number?)
+	pcall(function() (require(script.Parent.Friction) :: any).Blocked(player, moment, zone) end) -- L-1048 : compté, même offre coupée
 	if not MomentOffer.On(moment) then
 		return
 	end

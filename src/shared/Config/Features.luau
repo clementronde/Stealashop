@@ -5693,6 +5693,12 @@ local Features = {
 	-- coup 2,5 s après la croix, comme avant.
 	WantedFade = false,
 	WantedFadeDev = true,
+	-- L-1048 (Clément et Cantin, 24/12) : savoir ce qui bloque un nouveau joueur, ce qu'il abandonne et d'où il part : événements Blocked,
+	-- GaveUp, Lost, EscMenu, LeaveSpot, SessionTech, FirstSession (TelemetryService/Telemetry/Friction, FrictionController ; réglages
+	-- Config/Telemetry.Friction). Mesures seules : rien ne change en jeu, rien n'est écrit dans le profil. Lu à chaque envoi au serveur,
+	-- au démarrage chez le joueur. PROD après l'accord de Cantin. false = les envois d'avant, exactement.
+	FrictionMeasures = false,
+	FrictionMeasuresDev = true,
 }
 
 export type Features = typeof(Features)

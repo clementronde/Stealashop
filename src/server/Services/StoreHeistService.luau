@@ -996,6 +996,7 @@ StoreHeistService.FullGuard = (function(): any
 			guard.Notice[player] = t
 			Net.Server.Notify:Fire(player, guard.Message, require(Shared.InventoryFullAlert).KindFor("Warning")) -- L-842
 		end
+		pcall(function() (require(Shared.Friction) :: any).Blocked(player, "BagFull") end) -- L-1048
 		return true
 	end
 	return guard
