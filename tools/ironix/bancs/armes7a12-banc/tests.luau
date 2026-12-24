@@ -193,9 +193,11 @@ partie("avant", function()
 		local ecarts = table_egale(s.shared("Config/" .. name), vieux.shared("Config/" .. name), name, {})
 		local nets = {}
 		for _, e in ecarts do -- fonctions : autre objet, même code
-			if not string.find(e, "function: ", 1, true) then table.insert(nets, e) end
+			-- L-1035 (24/12) : les passes de Luck, et elles seules, ont changé Config/Monetization depuis.
+			local luck = name == "Monetization" and (string.find(e, "^Monetization%.Passes%.1[89]") ~= nil or string.find(e, "^Monetization%.Passes%.2[0-3]") ~= nil or string.find(e, "Luck", 1, true) ~= nil)
+			if not string.find(e, "function: ", 1, true) and not luck then table.insert(nets, e) end
 		end
-		verifie(#nets == 0, `{PASSE} : Config/{name} comme avant ({nets[1] or ""})`)
+		verifie(#nets == 0, `{PASSE} : Config/{name} comme avant ({table.concat(nets, " ; ", 1, math.min(#nets, 6))})`)
 	end
 	-- Le contrat d'animations garde ses lignes ; seuls s'ajoutent, à la fin, les 112 noms neufs, puis les 7 de L-982 (24/12).
 	local P, Q = s.shared("Contract/Animations").Player, vieux.shared("Contract/Animations").Player
