@@ -143,6 +143,7 @@ local hud: Frame? = nil
 local hudV8 = false -- NextZoneBarV8 quand le cadre a été copié : changé en route, le cadre est recopié du modèle
 local hudShown = false
 local hudTween: Tween? = nil
+local hudRest = UDim2.new(0.5, 0, 0, HUD_TOP) -- sa place à l'écran, la dernière prise
 
 function TreadmillGoalController.Goal(speeds: { number }, shown: number): { open: boolean, speed: number?, ratio: number, index: number? }
 	for index, required in speeds do
@@ -233,6 +234,11 @@ local function blocked(): boolean
 	local ui = script.Parent:FindFirstChild("UI")
 	local mask, slot = helper(ui, "HudMask"), helper(ui, "TopSlot")
 	if (mask and mask.IsActive() == true) or (slot and slot.Busy() == true) then
+		return true
+	end
+	-- L-1045 (Features.TopBannerOrder) : la barre vient en dernier ; toute autre carte à sa place (le fourgon s'il est rallumé) la cache.
+	local space = helper(ui, "TopSpace")
+	if space and hud and space.OrderOn() and space.Taken(hud, hudRest) ~= nil then
 		return true
 	end
 	if yes("ChaseController", "IsChased") == true or yes("HeistController", "InHeist") == true then
@@ -467,6 +473,9 @@ local function slideHud(frame: Frame, goal: UDim2, time: number, direction: Enum
 	if previous then
 		previous:Cancel()
 	end
+	if direction == Enum.EasingDirection.Out then
+		hudRest = goal
+	end
 	local tween = TweenService:Create(frame, TweenInfo.new(time, Enum.EasingStyle.Quad, direction), { Position = goal })
 	hudTween = tween
 	tween.Completed:Connect(function(state: Enum.PlaybackState)
@@ -504,6 +513,20 @@ local function hideHud()
 	slideHud(frame, hudAway(frame), HUD_LEAVE, Enum.EasingDirection.In, function()
 		frame.Visible = false
 	end)
+end
+
+-- L-1045 : ce qui arrive en haut passe devant ; la barre s'en va tout de suite, sans remonter dessous, et redescend après.
+local function onTopChange()
+	local frame = hud
+	if frame == nil or not frame.Visible or not blocked() then
+		return
+	end
+	if hudTween then
+		hudTween:Cancel()
+		hudTween = nil
+	end
+	hudShown = false
+	frame.Visible = false
 end
 
 -- Textes et barre de l'objectif, dans le billboard ou dans le cadre du HUD (mêmes noms).
@@ -747,6 +770,12 @@ end
 TreadmillGoalController.Refresh = refresh
 
 function TreadmillGoalController.Start()
+	local space = helper(script.Parent:FindFirstChild("UI"), "TopSpace")
+	if space then
+		task.spawn(space.OnChange, function() -- L-1045 ; après celui qui l'allume : sa place et son état sont écrits
+			task.defer(onTopChange)
+		end)
+	end
 	task.spawn(function()
 		while true do
 			local ok, err = pcall(refresh :: any)

@@ -39,6 +39,15 @@
 -- passage d'arche ne montre rien, ni pendant ni après ; montrée, elle réserve l'emplacement le temps de son fondu
 -- (FadeIn + Hold + FadeOut) et une annonce arrivée entre-temps attend sa fin, jamais plus. Coupé : comme avant.
 --
+-- L-1045 (Clément 24/12, docs/claude/notes/2026-12-24_run_zone_fourgon_code.md ; Features.TopBannerOrder / …Dev, Controllers/UI/
+-- TopSpace) : l'écran du 24/12, tout en haut, sans être redescendu.
+--   - Emblème (Banner.ZoneIcon) et couleur (Banner.Band.Body.UIGradient) de la zone, lus dans les attributs Icon_Zone<n> et
+--     Back_Zone<n> de Banner ; attributs absents (écran d'avant) : rien n'est écrit, et l'entrée reste le fondu d'avant.
+--   - Entrée : UIScale passager 0 → ENTER_PEAK → 1 depuis le milieu, à la place du fondu ; tenue et sortie inchangées.
+--   - Jamais sur une autre carte du haut : s'il y en a une (WANTED, sondage…), l'entrée est perdue ; la proposition d'achat et le
+--     chrono qui s'en vont ont LEAVE_WAIT s ; une carte ou RUN! qui arrive éteint le bandeau tout de suite, sans fondu.
+-- Coupé : comme avant.
+--
 -- API (client) :
 --   ZoneBannerController.Show(zone)   allume le bandeau de la zone (Config/Zones), comme un passage d'arche, avec
 --                                     les mêmes règles (essai dans Studio, barre de commande côté client ;
@@ -49,6 +58,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
@@ -82,6 +92,13 @@ type Screen = {
 	Speed: TextLabel?,
 	Damage: TextLabel?,
 	Difficulty: TextLabel?,
+	-- L-1045 ; IconImage, IconVisible, BackColor : l'état posé par Clément
+	Banner: GuiObject?, -- écran du 24/12 (il a Icon_Zone<n>) ; nil : écran d'avant, son entrée d'avant
+	Icon: ImageLabel?,
+	IconImage: string,
+	IconVisible: boolean,
+	Back: UIGradient?,
+	BackColor: ColorSequence?,
 }
 
 local SETTINGS = UiMotion.ZoneBanner
@@ -89,6 +106,14 @@ local SCREEN_NAME: string = SETTINGS.Screen
 local FADE_IN: number = SETTINGS.FadeIn
 local HOLD: number = SETTINGS.Hold
 local FADE_OUT: number = SETTINGS.FadeOut
+
+-- L-1045 : entrée de Clément (note du 24/12, V0), s.
+local ENTER_PEAK = 1.06
+local ENTER_RISE = 0.22 -- Back, Out
+local ENTER_SETTLE = 0.12 -- Quad, Out
+local ENTER_TIME = ENTER_RISE + ENTER_SETTLE
+local LEAVE_WAIT = 0.6 -- V0 : au plus, le temps que la proposition d'achat (UnlockBannerController : 0,2 + 0,25) laisse la place
+local SCALE_NAME = "ZoneEnterScale"
 
 -- Textes de L-110.
 local DIFFICULTY_TEXT: { [Level]: string } = { Green = "Easy", Orange = "Medium", Red = "Hard" }
@@ -109,6 +134,8 @@ local fadeFrom = 0 -- opacité au départ du fondu d'entrée en cours
 local elapsed = 0 -- s depuis le dernier Show
 local connection: RBXScriptConnection? = nil -- tant que le bandeau est allumé ou qu'une zone attend
 local pending: number? = nil -- zone qui attend la fin du chrono « HEIST »
+local rising: { Space: any, Waited: number, Started: boolean }? = nil -- L-1045 : ce passage entre par son échelle, pas en fondu
+local grow: UIScale? = nil -- L-1045 : son UIScale passager
 local said: { [string]: boolean } = {}
 
 -- Contrôleurs voisins (Start) : nil s'ils manquent.
@@ -185,16 +212,28 @@ local function topSlot(): any
 	return if ok and type(value) == "table" and value.On() == true then value else nil
 end
 
--- Cantin 24/12 : règle du haut de l'écran allumée (Features.TopNoOverlap, Controllers/UI/TopSpace) ; module absent : non.
-local function noOverlap(): boolean
+-- Un module de Controllers/UI ; absent : nil.
+local function uiModule(name: string): any
 	local ui = script.Parent and script.Parent:FindFirstChild("UI")
-	local module = if ui then ui:FindFirstChild("TopSpace") else nil
+	local module = if ui then ui:FindFirstChild(name) else nil
 	if module == nil or not module:IsA("ModuleScript") then
-		return false
+		return nil
 	end
 	local ok, result = pcall(require, module :: any)
 	local value: any = result
-	return ok and type(value) == "table" and value.On() == true
+	return if ok and type(value) == "table" then value else nil
+end
+
+-- Cantin 24/12 : règle du haut de l'écran allumée (Features.TopNoOverlap, Controllers/UI/TopSpace) ; module absent : non.
+local function noOverlap(): boolean
+	local space = uiModule("TopSpace")
+	return space ~= nil and space.On() == true
+end
+
+-- L-1045 : Controllers/UI/TopSpace si l'ordre des bandeaux est allumé (Features.TopBannerOrder) ; nil : comme avant.
+local function ordered(): any
+	local space = uiModule("TopSpace")
+	return if space ~= nil and space.OrderOn() == true then space else nil
 end
 
 -- Une annonce du haut est montrée ou attend (file allumée seulement).
@@ -224,9 +263,19 @@ local function escapeShown(): boolean
 	return ok and type(state) == "table" and state.Active == true
 end
 
+-- L-1045 : RUN! (sa sortie comprise), une annonce d'admin ou une autre carte du haut est à l'écran.
+local function outranked(): boolean
+	local space = ordered()
+	if space == nil then
+		return false
+	end
+	local top = space.Banner()
+	return (top ~= nil and top ~= "Zone") or space.Crowded() ~= nil
+end
+
 -- RUN!, l'alerte de vol ou ITEM SECURED : pas de bandeau du tout.
 local function blocked(): boolean
-	return asks(chase, "IsChased") or asks(theftAlert, "IsShown") or escapeShown()
+	return asks(chase, "IsChased") or asks(theftAlert, "IsShown") or escapeShown() or outranked()
 end
 
 -- Le chrono « HEIST » : le bandeau attend.
@@ -305,6 +354,9 @@ local function currentScreen(): Screen?
 		sayOnce("screen", `{SCREEN_NAME} absent du PlayerGui : pas de bandeau d'entrée de zone (L-110)`)
 		return nil
 	end
+	local banner, icon, back = Find.path(gui, "Banner"), Find.path(gui, "Banner.ZoneIcon"), Find.path(gui, "Banner.Band.Body.UIGradient")
+	local image = if icon and icon:IsA("ImageLabel") then icon else nil
+	local gradient = if back and back:IsA("UIGradient") then back else nil
 	local built: Screen = {
 		Gui = gui,
 		Fades = collectFades(gui),
@@ -312,6 +364,12 @@ local function currentScreen(): Screen?
 		Speed = label(gui, "Advice.Speed"),
 		Damage = label(gui, "Advice.Damage"),
 		Difficulty = label(gui, "Difficulty"),
+		Banner = if banner and banner:IsA("GuiObject") and banner:GetAttribute("Icon_Zone1") ~= nil then banner else nil,
+		Icon = image,
+		IconImage = if image then image.Image else "",
+		IconVisible = image ~= nil and image.Visible,
+		Back = gradient,
+		BackColor = if gradient then gradient.Color else nil,
 	}
 	-- Vague 71 (a237, L-219 point 5) : un autre code qui rallume l'écran au repos (HudMask remet à la fin d'un masque
 	-- la valeur qu'il avait gardée, « allumé » si le bandeau était à l'écran quand le masque est arrivé) ne le laisse
@@ -349,9 +407,68 @@ local function recolor()
 	end
 end
 
+-- L-1045 : emblème et couleur de la zone ; attribut absent : ce que Clément a posé.
+local function dress(target: Screen, zoneIndex: number)
+	local banner, icon, back = target.Banner, target.Icon, target.Back
+	if banner == nil then
+		return
+	end
+	local image, color = banner:GetAttribute(`Icon_Zone{zoneIndex}`), banner:GetAttribute(`Back_Zone{zoneIndex}`)
+	local named = type(image) == "string" and image ~= ""
+	if icon then
+		icon.Image = if named then image :: string else target.IconImage
+		icon.Visible = named or target.IconVisible
+	end
+	if back and target.BackColor then
+		back.Color = if typeof(color) == "ColorSequence" then color else target.BackColor
+	end
+end
+
+-- L-1045 : le bandeau grossit depuis son milieu (UI/Motion : jamais d'un coin), puis son UIScale s'en va.
+local function stopGrow()
+	local scale = grow
+	grow = nil
+	local banner = if scale then scale.Parent else nil
+	if scale then
+		scale:Destroy()
+		if banner and banner:IsA("GuiObject") then
+			uiModule("Motion").Uncenter(banner, scale)
+		end
+	end
+end
+
+local function startGrow(banner: GuiObject)
+	local motion = uiModule("Motion")
+	if motion == nil or motion.IsReduced() or banner:FindFirstChildOfClass("UIScale") ~= nil then
+		return -- animations réduites, ou UIScale de Clément : il est là d'un coup
+	end
+	local scale = Instance.new("UIScale")
+	scale.Name = SCALE_NAME
+	scale.Scale = 0
+	scale.Parent = banner
+	motion.Center(banner, scale)
+	grow = scale
+	local rise = TweenService:Create(scale, TweenInfo.new(ENTER_RISE, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = ENTER_PEAK })
+	rise.Completed:Connect(function()
+		if grow ~= scale then
+			return
+		end
+		local settle = TweenService:Create(scale, TweenInfo.new(ENTER_SETTLE, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1 })
+		settle.Completed:Connect(function()
+			if grow == scale then
+				stopGrow()
+			end
+		end)
+		settle:Play()
+	end)
+	rise:Play()
+end
+
 -- Éteint le bandeau (la boucle continue tant qu'une zone attend).
 local function hide()
 	local target = screen
+	stopGrow()
+	rising = nil
 	if target then
 		if target.Gui.Parent ~= nil then
 			setEnabled(target.Gui, false) -- F-074
@@ -374,14 +491,31 @@ local function stepBanner(dt: number)
 		hide()
 		return
 	end
-	local fadeIn = FADE_IN * (1 - fadeFrom)
-	if elapsed < fadeIn + HOLD and (blocked() or heistShown()) then
+	local entrance = rising
+	local fadeIn = if entrance then ENTER_TIME else FADE_IN * (1 - fadeFrom)
+	local ranked = ordered() ~= nil
+	if (ranked or elapsed < fadeIn + HOLD) and (blocked() or heistShown()) then
+		if ranked then
+			hide() -- L-1045 : jamais deux cartes l'une sur l'autre, même le temps d'un fondu
+			return
+		end
 		-- RUN!, l'alerte ou le chrono arrive : saut au fondu de sortie, depuis l'opacité en cours.
 		elapsed = fadeIn + HOLD + (1 - alpha) * FADE_OUT
 	end
+	if entrance and not entrance.Started then
+		-- L-1045 : l'écran est allumé mais transparent ; la proposition d'achat le voit (UI/TopSpace) et lui laisse la place.
+		entrance.Waited += dt
+		if target.Banner and entrance.Waited < LEAVE_WAIT and entrance.Space.Leaving(target.Banner) then
+			return
+		end
+		entrance.Started = true
+		if target.Banner then
+			startGrow(target.Banner)
+		end
+	end
 	elapsed += dt
 	if elapsed < fadeIn then
-		alpha = fadeFrom + (1 - fadeFrom) * (elapsed / fadeIn)
+		alpha = if entrance then 1 else fadeFrom + (1 - fadeFrom) * (elapsed / fadeIn)
 	elseif elapsed < fadeIn + HOLD then
 		alpha = 1
 	elseif elapsed < fadeIn + HOLD + FADE_OUT then
@@ -431,6 +565,15 @@ function display(zoneIndex: number)
 	if target == nil then
 		return
 	end
+	local space = ordered()
+	if space then -- L-1045
+		dress(target, zoneIndex)
+		if shownZone == nil and target.Banner then
+			rising = { Space = space, Waited = 0, Started = false }
+		elseif rising and rising.Started then
+			rising = nil -- déjà à l'écran : les textes et l'emblème changent, il ne grossit pas une seconde fois
+		end
+	end
 	shownZone = zoneIndex
 	local zoneName, speed, damage = target.ZoneName, target.Speed, target.Damage
 	if zoneName then
@@ -450,7 +593,8 @@ function display(zoneIndex: number)
 	setEnabled(target.Gui, true) -- F-074
 	local slot = topSlot()
 	if slot then
-		slot.Hold("Zone", FADE_IN + HOLD + FADE_OUT) -- Cantin 17/12 : emplacement du haut réservé, au plus la durée du bandeau
+		-- Cantin 17/12 : emplacement du haut réservé, au plus la durée du bandeau
+		slot.Hold("Zone", (if rising then LEAVE_WAIT + ENTER_TIME else FADE_IN) + HOLD + FADE_OUT)
 	end
 	ensureLoop()
 end
@@ -492,6 +636,20 @@ function ZoneBannerController.GetState(): BannerState
 	}
 end
 
+-- L-1045 : les emblèmes, chargés d'avance : sinon le premier passage dans une zone montrerait le bandeau sans le sien.
+local function preloadIcons()
+	local gui = (playerGui :: Instance):WaitForChild(SCREEN_NAME, 30)
+	local banner = if gui then Find.path(gui, "Banner") else nil
+	local attributes: { [string]: any } = if banner then banner:GetAttributes() else {}
+	local images: { any } = {}
+	for name, value in attributes do
+		if string.sub(name, 1, 9) == "Icon_Zone" then
+			table.insert(images, value)
+		end
+	end
+	game:GetService("ContentProvider"):PreloadAsync(images)
+end
+
 function ZoneBannerController.Start()
 	chase = sibling("ChaseController")
 	hud = sibling("HudController")
@@ -505,6 +663,9 @@ function ZoneBannerController.Start()
 			ZoneBannerController.Show(zone)
 		end
 	end)
+	if ordered() then
+		task.spawn(pcall, preloadIcons) -- L-1045
+	end
 end
 
 return ZoneBannerController

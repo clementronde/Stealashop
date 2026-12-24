@@ -11,6 +11,8 @@
 --     annonce. Un boost acheté : sa carte seulement (Cantin 17/12, PurchaseRibbonOff).
 --   - Pendant un vol (le sien, ou dans sa boutique), une poursuite ou une ouverture : ni annonce, ni dernières secondes, ni bilan ;
 --     une annonce commencée sort. La rangée reste ; UI_Chase (RUN!) la cache comme avant les pastilles : même place.
+--   - L-1045 (Clément 24/12, Features.TopBannerOrder, UI/TopSpace) : l'écran se cache tant que RUN!, l'annonce d'un admin ou l'entrée
+--     de zone est à l'écran, à la même place, puis revient ; sous RUN!, l'alerte de vol descend (EventTop/Under). Coupé : comme avant.
 --   - Fenêtre ouverte : UI/HudMask cache l'écran, le temps continue.
 --   - Bilan d'un thème : argent gagné (hausses de l'attribut Cash) et objets sortis avec sa mutation (remote RevealStarted, déjà
 --     envoyé à tous), depuis son début ou l'arrivée du joueur. Remplacé par un autre thème : pas de bilan.
@@ -40,6 +42,7 @@ local HudDevice = require(UI:WaitForChild("HudDevice")) :: any
 local HudMask = require(UI:WaitForChild("HudMask")) :: any
 local Motion = require(UI:WaitForChild("Motion")) :: any
 local TopSlot = require(UI:WaitForChild("TopSlot")) :: any
+local TopSpace = require(UI:WaitForChild("TopSpace"))
 
 type Launch = Model.Launch
 type Ledger = { Theme: string, Title: string, EndsAt: number, Cash: number, Items: number }
@@ -64,6 +67,7 @@ local dirty = false
 local loop: thread? = nil
 local listToken = 0
 local reported = false
+local onScreen = false -- quelque chose à montrer, même si un bandeau plus fort (L-1045) cache l'écran
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -109,7 +113,33 @@ local function iconOf(id: string): string?
 end
 
 local function placeUnder()
-	Under.Set(if view then view:Bottom() else nil)
+	-- L-1045 : sous RUN! aussi (l'alerte de vol, jamais cachée).
+	local top = TopSpace.Banner()
+	local run = if top == "Run" then TopSpace.RunBottom() else nil
+	Under.Set(run or (if view then view:Bottom(top ~= nil) else nil))
+end
+
+-- L'écran allumé ou éteint, sauf derrière un bandeau plus fort (L-1045).
+local function show(on: boolean)
+	onScreen = on
+	HudMask.Write(view.gui, on and TopSpace.Banner() == nil)
+end
+
+local over: string? = nil
+local function onTopChange()
+	local name = TopSpace.Banner()
+	if name == over then
+		return
+	end
+	over = name
+	if view then
+		show(onScreen)
+	end
+	-- RUN! part de l'échelle 0 : sa taille se lit une image plus tard.
+	while TopSpace.Banner() == "Run" and TopSpace.RunBottom() == nil do
+		task.wait()
+	end
+	placeUnder()
 end
 
 local function stop()
@@ -197,7 +227,7 @@ local function enqueue(panel: string, spec: any, still: () -> boolean)
 		current:List(nil, now())
 		current:Last("", nil)
 		announcing = true
-		HudMask.Write(current.gui, true)
+		show(true)
 		local ok, err = pcall(function()
 			current:Announce(panel, spec, function(): boolean
 				placeUnder()
@@ -452,7 +482,7 @@ local function refresh(beat: boolean): boolean
 	end
 	noteTheme() -- après la rangée : le bilan prend sa place
 	local shown = #entries > 0 or announcing or os.clock() < view.leavingUntil
-	HudMask.Write(view.gui, shown)
+	show(shown)
 	placeUnder()
 	return shown
 end
@@ -535,6 +565,7 @@ function EventTopController.Start()
 		end
 	end)
 	EventTopController.Refresh()
+	TopSpace.OnChange(onTopChange) -- L-1045
 	-- HeistTimer apparaît ou disparaît : ce qui se tient sous la rangée change tout de suite.
 	local hud = playerGui:WaitForChild("UI_HUD", 30)
 	local timer: any = if hud then hud:FindFirstChild("HeistTimer") else nil

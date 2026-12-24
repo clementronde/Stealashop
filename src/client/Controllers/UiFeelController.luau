@@ -27,6 +27,9 @@
 --     RunBanner (L-092 3a) : entrée 0 → 1,18 → 1 par un UIScale passager (RunBanner.ScaleName),
 --     puis il bat (+5 %) et penche (± 1,5°) au rythme des bords ; à la fin, UIScale détruit et
 --     Rotation d'origine remise. Motion.KeepScale l'écarte de l'échelle de Motion.Open.
+--     L-1045 (Clément 24/12, Features.TopBannerOrder, UI/TopSpace) : entrée jusqu'à RunBanner.TopPeak (bandeau tout en haut) ; à la
+--     fin, bandeau et bords partent en fondu de RunBanner.FadeOut s, puis l'écran s'éteint (CloseChase, demandé par
+--     ChaseController) et tout reprend la valeur de Clément. Un objet ramené coupe ce fondu : même place. Coupé : comme avant.
 --   - Arrivée en zone safe (L-095 point 4, SafeFlash ; le remote BoxSecured du colis porté est retiré
 --     en vague 52, seul ItemSecured reste) :
 --     Heist_SafeFlash puis Heist_Escape ; champ de vision rendu d'un coup par la poursuite, + FovAdd puis
@@ -60,6 +63,7 @@
 --   UiFeelController.Escape(tier?, rarity?, itemId?)  joue l'arrivée en zone safe (aussi pour un test en Studio)
 --   UiFeelController.RevealFlash()                    flash et zoom de la révélation, sans bannière
 --   UiFeelController.GetEscapeState()                 { Count, Active, Escaping, Reveals, Kind } (banc)
+--   UiFeelController.CloseChase(after) -> boolean     L-1045 : vrai, UI_Chase part en fondu, s'éteint, puis after()
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -423,6 +427,22 @@ local function tweenFov(goal: number, info: TweenInfo, finish: (() -> ())?)
 	tween:Play()
 end
 
+-- Un module de Controllers/UI ; absent (bancs à liste de modules fixe) : nil.
+local function uiModule(name: string): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild(name) else nil
+	local ok, result = pcall(function(): any
+		return (require :: any)(module)
+	end)
+	return if ok and type(result) == "table" then result else nil
+end
+
+-- L-1045 : un seul bandeau tout en haut de l'écran (Features.TopBannerOrder).
+local function topOrder(): boolean
+	local space = uiModule("TopSpace")
+	return space ~= nil and space.OrderOn() == true
+end
+
 -- RunBanner (L-092 3a) : entrée 0 → Peak → 1 par son UIScale passager, puis battement et
 -- inclinaison au rythme des bords (step). Un UIScale qui n'est pas le sien (Clément) : pas d'échelle.
 local function startBanner()
@@ -447,7 +467,7 @@ local function startBanner()
 	scale.Parent = object
 	Motion.Center(object, scale) -- L-1025 : grossit et bat autour de son centre
 	state.scale = scale
-	local enter = TweenService:Create(scale, BANNER_IN_INFO, { Scale = BANNER.Peak })
+	local enter = TweenService:Create(scale, BANNER_IN_INFO, { Scale = if topOrder() then BANNER.TopPeak else BANNER.Peak })
 	state.tween = enter
 	enter.Completed:Connect(function(playback: Enum.PlaybackState)
 		if playback ~= Enum.PlaybackState.Completed or banner ~= state then
@@ -504,7 +524,100 @@ local function beatBanner(elapsed: number)
 	state.object.Rotation = state.rotation + BANNER.Tilt * tilt
 end
 
+-- L-1045 : sortie de RUN! et des bords en fondu.
+type ChaseFade = { screen: ScreenGui, parts: { Pulse }, tweens: { Tween }, closing: boolean, after: (() -> ())? }
+local chaseFade: ChaseFade? = nil
+
+-- Fin du fondu : écran éteint si `off`, puis tout comme Clément l'a fait.
+local function endChaseFade(off: boolean)
+	local state = chaseFade
+	if state == nil then
+		return
+	end
+	chaseFade = nil
+	for _, tween in state.tweens do
+		tween:Cancel()
+	end
+	if off and state.screen.Parent ~= nil then
+		local mask = uiModule("HudMask")
+		if mask then
+			mask.SetShown(state.screen, false) -- masqué entre-temps (capture) : il ne revient pas avec le HUD
+		else
+			state.screen.Enabled = false
+		end
+	end
+	for _, part in state.parts do
+		if part.object.Parent ~= nil then
+			(part.object :: any)[part.property] = part.base
+		end
+	end
+	stopBanner()
+	if state.after then
+		state.after()
+	end
+end
+
+-- Commence le fondu si RUN! est à l'écran ; faux : coupé, pas de bandeau, ou animations réduites (sortie d'avant).
+local function startChaseFade(): boolean
+	local gui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local screen = if gui then gui:FindFirstChild(CHASE_SCREEN) else nil
+	if banner == nil or not topOrder() or Motion.IsReduced() or screen == nil or not screen:IsA("ScreenGui") or not screen.Enabled then
+		return false
+	end
+	local state: ChaseFade = { screen = screen, parts = {}, tweens = {}, closing = false, after = nil }
+	local info = TweenInfo.new(BANNER.FadeOut, Enum.EasingStyle.Linear)
+	local function fade(object: Instance, property: string)
+		local base = (object :: any)[property]
+		for _, pulse in pulses do
+			if pulse.object == object and pulse.property == property then
+				base = pulse.base -- un bord qui bat : la valeur de Clément
+			end
+		end
+		if (object :: any)[property] < 1 then
+			table.insert(state.parts, { object = object, property = property, base = base })
+			table.insert(state.tweens, TweenService:Create(object, info, { [property] = 1 }))
+		end
+	end
+	for _, object in screen:GetDescendants() do
+		if object:IsA("UIStroke") then
+			fade(object, "Transparency")
+		elseif object:IsA("GuiObject") then
+			fade(object, "BackgroundTransparency")
+			if object:IsA("ImageLabel") then
+				fade(object, "ImageTransparency")
+			elseif object:IsA("TextLabel") then
+				fade(object, "TextTransparency")
+				fade(object, "TextStrokeTransparency")
+			end
+		end
+	end
+	table.clear(pulses)
+	chaseFade = state
+	for _, tween in state.tweens do
+		tween:Play()
+	end
+	if escape ~= nil and (escape :: Escape).kind == "Escape" then
+		endChaseFade(true) -- l'objet ramené est déjà là, à la même place
+		return true
+	end
+	task.delay(BANNER.FadeOut, function()
+		if chaseFade == state then
+			endChaseFade(state.closing)
+		end
+	end)
+	return true
+end
+
+function UiFeelController.CloseChase(after: () -> ()): boolean
+	local state = if chaseFade ~= nil or startChaseFade() then chaseFade else nil
+	if state then
+		state.closing, state.after = true, after
+	end
+	return state ~= nil
+end
+
 local function startChase()
+	endChaseFade(false) -- L-1045 : repéré de nouveau pendant le fondu
 	chaseStartedAt = os.clock()
 	collectPulses()
 	startBanner()
@@ -524,8 +637,10 @@ local function startChase()
 end
 
 local function stopChase()
-	restorePulses()
-	stopBanner()
+	if chaseFade == nil and not startChaseFade() then
+		restorePulses()
+		stopBanner()
+	end
 	local base = fovBase
 	if base and not escaping then -- arrivée en zone safe en cours : elle rend elle-même le champ de vision
 		tweenFov(base, FOV_OUT_INFO, function()
@@ -974,6 +1089,7 @@ local function escapeScreen(tier: string?, rarity: string?, itemId: string?, sec
 	if screen == nil then
 		return
 	end
+	endChaseFade(true) -- L-1045 : l'objet ramené prend la place de RUN!, qui s'en va
 	local state = newEscape(screen, "Escape")
 	local win = sibling("TheftScreensController") -- L-1002 : « YOU STOLE IT! » (UI_StealWin) à la place de la carte
 	local bannered = (win ~= nil and win.CoverEscape(screen, itemId, secured)) or playBanner(screen, itemId, secured) -- L-999 : avant lineFlash, qui rend Card comme il la trouve (cachée)

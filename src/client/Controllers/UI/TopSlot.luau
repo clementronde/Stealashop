@@ -11,6 +11,8 @@
 -- L'entrée de zone (ZoneBannerController) n'attend pas : elle ne s'affiche que si rien n'est montré ni en attente (Busy),
 -- et réserve l'emplacement le temps de son fondu (Hold / Release) ; une annonce arrivée pendant ce temps attend au plus la
 -- durée réservée.
+-- L-1045 (Clément 24/12, Features.TopBannerOrder ; UI/TopSpace) : l'annonce d'un admin attend aussi la fin de RUN!, et avec elle
+-- celles qui la suivent. Coupé : montrée tout de suite, cachée par la poursuite.
 -- Coupé (ou module absent) : les contrôleurs font exactement comme avant.
 --
 -- API (client) :
@@ -30,8 +32,9 @@ type Job = { Owner: string, Run: () -> (), Tag: any }
 
 local TopSlot = {}
 
-local POLL = 0.1 -- s entre deux regards sur une réservation (seulement pendant qu'une annonce attend l'entrée de zone)
+local POLL = 0.1 -- s entre deux regards (seulement pendant qu'une annonce attend l'entrée de zone, ou RUN!)
 local DEFAULT_MAX = 30
+local ADMIN = "Admin" -- AdminAnnouncementController
 
 local jobs: { Job } = {}
 local running = false
@@ -71,15 +74,25 @@ local function maxQueue(): number
 	return if type(value) == "number" and value >= 1 then value else DEFAULT_MAX
 end
 
+-- L-1045 : RUN! est à l'écran (UI/TopSpace ; absent d'un banc ou coupé : non).
+local function runShown(): boolean
+	local ok, name = pcall(function(): any
+		return (require(script.Parent:FindFirstChild("TopSpace") :: any) :: any).Banner()
+	end)
+	return ok and name == "Run"
+end
+
 local function pump()
 	if running then
 		return
 	end
 	running = true
 	while #jobs > 0 do
-		-- Entrée de zone à l'écran : on attend sa fin (Release), au plus le temps qu'elle a réservé (Hold).
-		while held ~= nil do
+		-- Entrée de zone à l'écran : on attend sa fin (Release), au plus le temps qu'elle a réservé (Hold). Relu à chaque tour :
+		-- l'annonce qui attend peut être retirée entre-temps (Drop).
+		if held ~= nil or (jobs[1].Owner == ADMIN and runShown()) then
 			task.wait(POLL)
+			continue
 		end
 		local job = table.remove(jobs, 1) :: Job
 		shown = job.Owner

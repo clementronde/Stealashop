@@ -12,6 +12,7 @@
 -- L-1008 point 4 (b) (Features.BigAnnounceRarity / …Dev ; seulement avec la carte de Clément du 22/12, qui a
 -- BigAnnounce.RarityBack) : Message = « <joueur> GOT », et RarityBack prend la couleur de la rareté de l'objet
 -- (Config/Rarities ; Secret : l'arc-en-ciel défile), seule sa teinte change, rendue après l'annonce.
+-- L-1042 point 9 (Features.TopBannerOrder) : sur cette carte, « ALEX GOT » et le nom de l'objet en capitales.
 --
 -- L-1013 (Features.BoxAnnounceCard / …Dev ; Clément 23/12) : une annonce de colis Légendaire, Mythique ou Secret
 -- (Announce.boxes, Announce.dawnBox) montre UI_Announce.BoxCard à la place de Banner, le temps de cette annonce : même
@@ -207,9 +208,14 @@ local function fillBig(gui: ScreenGui, entry: Entry): (GuiObject?, (() -> ())?)
 	local rarity = if def then Rarities.ById[def.Rarity] else nil
 	local back = Find.path(card, "RarityBack") -- absent de l'ancienne carte : comme avant
 	local styled = back ~= nil and back:IsA("ImageLabel") and bigRarityOn()
-	text(card, "Message", if styled then gotText(big.Who) else big.Who)
+	local who = if styled then gotText(big.Who) else big.Who
+	local itemName = if big.Name ~= "" then big.Name elseif def then def.DisplayName else ""
+	if styled and featureOn("TopBannerOrder") then -- L-1042
+		who, itemName = string.upper(who), string.upper(itemName)
+	end
+	text(card, "Message", who)
 	text(card, "Detail", entry.Detail)
-	text(card, "ItemName", if big.Name ~= "" then big.Name elseif def then def.DisplayName else "")
+	text(card, "ItemName", itemName)
 	text(card, "Income", `+{Format.money(big.Income)}/s`)
 	local weightText = ""
 	local weightModule = Shared:FindFirstChild("ItemWeight")

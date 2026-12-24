@@ -9,7 +9,18 @@
 -- Les annonces ont leur file (UI/TopSlot) et la rangée des événements sa place (EventTop/Under) : lues ici, pas changées.
 -- Coupé, module absent ou tailles inconnues : chacun garde sa place, comme avant.
 --
+-- L-1045 (Clément 24/12, Features.TopBannerOrder) : tout en haut, un seul bandeau à la fois, du plus fort au plus faible : RUN!,
+-- annonce d'un admin, entrée de zone, fourgon, barre vers la zone suivante. Banner dit lequel des trois premiers est à l'écran ;
+-- les plus faibles s'effacent devant lui (EventTopController : la rangée des événements ; EventBannerController : le fourgon ;
+-- TreadmillGoalController : la barre) et reviennent après. L'annonce d'un admin attend la fin de RUN! (UI/TopSlot).
+--
 -- API (client) :
+--   TopSpace.OrderOn() -> boolean
+--   TopSpace.Banner() -> "Run" | "Admin" | "Zone" | nil   le plus fort à l'écran, sortie comprise ; coupé : nil
+--   TopSpace.OnChange(fn)                            fn() dès qu'une carte ou un bandeau du haut arrive ou part ; coupé : jamais appelé
+--   TopSpace.Crowded() -> string?                    une carte du haut affichée, quelle que soit sa place (l'entrée de zone ne vient pas)
+--   TopSpace.Leaving(object) -> boolean              la proposition d'achat ou le chrono, qui s'en vont, touchent encore `object`
+--   TopSpace.RunBottom() -> number?                  px de l'écran entier sous RUN! au repos, avec l'écart
 --   TopSpace.On() -> boolean
 --   TopSpace.Taken(object, rest) -> string?          la carte affichée qui toucherait `object` à la place `rest` ; nil : libre
 --   TopSpace.Below(object, rest, scale?, anchor?) -> UDim2   `rest`, ou plus bas sous ce qui est affiché. scale : échelle passagère
@@ -20,16 +31,20 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LiveFeatures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiveFeatures"))
 
-type Card = { Screen: string, Path: string, List: boolean?, Soft: boolean? }
+type Card = { Screen: string, Path: string, List: boolean?, Soft: boolean?, Order: boolean? }
 type Rect = { Left: number, Top: number, Right: number, Bottom: number }
 
 local SWITCH = "TopNoOverlap"
+local ORDER_SWITCH = "TopBannerOrder"
 local GAP = 8 -- px, comme sous la rangée des événements (EventTop/Under, note de Clément)
 local LOWEST = 0.75 -- part de la hauteur de l'écran : plus bas, la carte cacherait le jeu, elle garde sa place
 
 -- List : cadre plus large que son dessin, mesuré sur ses enfants visibles. Soft : s'efface tout seul devant une carte du joueur
--- (chrono du braquage, entrée de zone), elle ne se décale donc pas pour lui.
+-- (chrono du braquage, entrée de zone), elle ne se décale donc pas pour lui. Order : compté avec TopBannerOrder seulement, à sa
+-- taille au repos (RUN! grossit et bat).
 local CARDS: { Card } = {
+	{ Screen = "UI_Chase", Path = "RunBanner", Order = true },
+	{ Screen = "UI_EventBanner", Path = "Banner", Order = true }, -- fourgon
 	{ Screen = "UI_Escape", Path = "SecuredBanner" },
 	{ Screen = "UI_Escape", Path = "Card" },
 	{ Screen = "UI_StealWin", Path = "Panel" },
@@ -46,11 +61,24 @@ local CARDS: { Card } = {
 	{ Screen = "UI_ZoneBanner", Path = "Banner", Soft = true },
 	{ Screen = "UI_HUD", Path = "HeistTimer", Soft = true },
 }
+-- L-1045 : les trois bandeaux les plus forts, dans l'ordre ; Path : l'élément qui doit être visible dans l'écran.
+type Banner = { Name: string, Screens: { string }, Path: string? }
+local BANNERS: { Banner } = {
+	{ Name = "Run", Screens = { "UI_Chase" }, Path = "RunBanner" },
+	{ Name = "Admin", Screens = { "UI_AnnounceChat", "UI_AnnounceChat_Code", "UI_Announcement", "UI_Announcement_Code" } },
+	{ Name = "Zone", Screens = { "UI_ZoneBanner" } },
+}
+-- Ce qui laisse la place à l'entrée de zone, le temps de sa propre sortie.
+local LEAVING: { Card } = { { Screen = "UI_NextPurchase", Path = "Banner" }, { Screen = "UI_HUD", Path = "HeistTimer" } }
 
 local TopSpace = {}
 
 function TopSpace.On(): boolean
 	return LiveFeatures.On(SWITCH)
+end
+
+function TopSpace.OrderOn(): boolean
+	return LiveFeatures.On(ORDER_SWITCH)
 end
 
 local function rectOf(object: GuiObject): Rect?
@@ -82,8 +110,25 @@ local function shown(object: Instance, screen: Instance): boolean
 	return screen:IsA("ScreenGui") and screen.Enabled
 end
 
+-- Le rectangle à la taille au repos : l'échelle passagère de RUN! (entrée, battement) n'y compte pas ; il grossit autour de son
+-- point d'ancrage du moment (UI/Motion le met au milieu).
+local function restRect(object: GuiObject): Rect?
+	local rect = rectOf(object)
+	local uiScale = object:FindFirstChildOfClass("UIScale")
+	local scale = if uiScale then uiScale.Scale else 1
+	if rect == nil or scale <= 0 or scale == 1 then
+		return rect
+	end
+	local pivot, width, height = object.AnchorPoint, rect.Right - rect.Left, rect.Bottom - rect.Top
+	local left = rect.Left + pivot.X * width * (1 - 1 / scale)
+	local top = rect.Top + pivot.Y * height * (1 - 1 / scale)
+	return { Left = left, Top = top, Right = left + width / scale, Bottom = top + height / scale }
+end
+
 local function cardRect(card: Card, object: GuiObject): Rect?
-	if not card.List then
+	if card.Order then
+		return restRect(object)
+	elseif not card.List then
 		return rectOf(object)
 	end
 	local all: Rect? = nil
@@ -106,22 +151,22 @@ local function touches(a: Rect, b: Rect): boolean
 	return a.Left < b.Right and b.Left < a.Right and a.Top < b.Bottom and b.Top < a.Bottom
 end
 
+-- Le rectangle de `card` si elle est affichée en ce moment ; `own` : écran laissé de côté.
+local function shownRect(card: Card, own: Instance?): Rect?
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local screen = if playerGui then playerGui:FindFirstChild(card.Screen) else nil
+	local found = if screen and screen ~= own and screen:IsA("ScreenGui") and screen.Enabled then screen:FindFirstChild(card.Path, true) else nil
+	return if screen and found and found:IsA("GuiObject") and shown(found, screen) then cardRect(card, found) else nil
+end
+
 -- Les cartes affichées en ce moment, sauf celles de l'écran de `object`.
 local function visibleCards(object: GuiObject, soft: boolean): { { Name: string, Rect: Rect } }
 	local list = {}
-	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	local own = screenOf(object)
-	if playerGui == nil then
-		return list
-	end
+	local own, order = screenOf(object), TopSpace.OrderOn()
 	for _, card in CARDS do
-		local screen = playerGui:FindFirstChild(card.Screen)
-		local found = if screen and screen ~= own and (soft or not card.Soft) then screen:FindFirstChild(card.Path, true) else nil
-		if screen and found and found:IsA("GuiObject") and shown(found, screen) then
-			local rect = cardRect(card, found)
-			if rect then
-				table.insert(list, { Name = card.Screen .. "." .. card.Path, Rect = rect })
-			end
+		local rect = if (soft or not card.Soft) and (order or not card.Order) then shownRect(card, own) else nil
+		if rect then
+			table.insert(list, { Name = card.Screen .. "." .. card.Path, Rect = rect })
 		end
 	end
 	return list
@@ -192,6 +237,100 @@ function TopSpace.Below(object: GuiObject, rest: UDim2, scale: number?, anchor: 
 		return rest
 	end
 	return rest + UDim2.fromOffset(0, math.ceil(shift))
+end
+
+---------------------------------------------------------------- L-1045 : un seul bandeau tout en haut
+
+function TopSpace.Banner(): string?
+	local playerGui = if TopSpace.OrderOn() then Players.LocalPlayer:FindFirstChildOfClass("PlayerGui") else nil
+	if playerGui == nil then
+		return nil
+	end
+	for _, banner in BANNERS do
+		for _, name in banner.Screens do
+			local screen = playerGui:FindFirstChild(name)
+			local object = if screen and banner.Path then screen:FindFirstChild(banner.Path, true) else screen
+			if screen and object and shown(object, screen) then
+				return banner.Name
+			end
+		end
+	end
+	return nil
+end
+
+local listeners: { () -> () } = {}
+
+local function changed()
+	for _, fn in listeners do
+		task.spawn(fn)
+	end
+end
+
+function TopSpace.OnChange(fn: () -> ())
+	if not TopSpace.OrderOn() then
+		return
+	end
+	table.insert(listeners, fn)
+	if #listeners > 1 then
+		return
+	end
+	local paths: { [string]: { string } } = {} -- écran : ses éléments suivis en plus d'Enabled
+	for _, banner in BANNERS do
+		for _, name in banner.Screens do
+			paths[name] = {}
+		end
+	end
+	for _, cards in { CARDS, LEAVING } do
+		for _, card in cards do
+			paths[card.Screen] = paths[card.Screen] or {}
+			table.insert(paths[card.Screen], card.Path)
+		end
+	end
+	local function watch(screen: Instance)
+		if paths[screen.Name] == nil or not screen:IsA("ScreenGui") then
+			return
+		end
+		screen:GetPropertyChangedSignal("Enabled"):Connect(changed)
+		for _, path in paths[screen.Name] do
+			local object = screen:FindFirstChild(path, true)
+			if object and object:IsA("GuiObject") then
+				object:GetPropertyChangedSignal("Visible"):Connect(changed)
+			end
+		end
+		changed()
+	end
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	playerGui.ChildAdded:Connect(watch)
+	for _, screen in playerGui:GetChildren() do
+		watch(screen)
+	end
+end
+
+function TopSpace.Crowded(): string?
+	for _, card in CARDS do
+		if not card.Soft and not card.Order and shownRect(card, nil) then
+			return card.Screen .. "." .. card.Path
+		end
+	end
+	return nil
+end
+
+function TopSpace.Leaving(object: GuiObject): boolean
+	local mine = rectOf(object)
+	for _, card in LEAVING do
+		local rect = shownRect(card, nil)
+		if rect and mine and touches(rect, mine) then
+			return true
+		end
+	end
+	return false
+end
+
+function TopSpace.RunBottom(): number?
+	local rect = shownRect(CARDS[1], nil)
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local screen = if playerGui then playerGui:FindFirstChild(CARDS[1].Screen) else nil
+	return if rect and screen and screen:IsA("ScreenGui") then rect.Bottom - screen.AbsolutePosition.Y + GAP else nil
 end
 
 return TopSpace

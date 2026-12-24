@@ -20,6 +20,13 @@ function Methods.LoadAnimation(self, animation)
 	end
 	return track
 end
+-- L-1045 (WantedFade) : une affiche WANTED sort dans un CanvasGroup.
+PROPS.Frame.SizeConstraint = PROPS.Frame.SizeConstraint or "Enum.SizeConstraint.RelativeXY"
+if PROPS.CanvasGroup == nil then
+	ISA.CanvasGroup = { "GuiObject", "GuiBase2d" }
+	PROPS.CanvasGroup = table.clone(PROPS.Frame)
+	PROPS.CanvasGroup.GroupTransparency = 0
+end
 THUMBNAILS = {}
 function Methods.GetUserThumbnailAsync(_self, userId)
 	table.insert(THUMBNAILS, userId)

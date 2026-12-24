@@ -17,6 +17,8 @@
 -- StateAttribute « Soon » ou « Road » et EndsAtAttribute, posés par ArmoredVanService) passe après l'événement live et
 -- avant la chance du serveur : Title et Effect de ArmoredVan.Banner[état], Timer = temps jusqu'au départ (Soon) ou
 -- jusqu'à sa fuite (Road). Config/ArmoredVan absente (bancs) : rien de plus.
+-- L-1045 (Clément 24/12, Features.TopBannerOrder, UI/TopSpace) : si on rallume le fourgon (ArmoredVanBanner), il s'efface tant
+-- que RUN!, l'annonce d'un admin ou l'entrée de zone est à l'écran, puis revient, sans entrée.
 -- 11/12 (admin abuse, Features.AdminAbuse ; Config/AdminAbuse) : le boost lancé sur tous les serveurs (attributs du
 -- Workspace AdminAbuseBoost, AdminAbuseFactor, AdminAbuseEndsAt, posés par AdminAbuseService) se montre dans l'écran
 -- facultatif de Clément UI_AdminAbuseBanner (Title « ADMIN ABUSE », Boost « ×3 LUCK », Effect, Timer), allumé à part ;
@@ -486,6 +488,14 @@ local function refreshAbuse(): boolean
 	return true
 end
 
+-- L-1045 : Controllers/UI/TopSpace ; absent (bancs) : nil.
+local function topSpace(): any
+	local ok, api = pcall(function(): any
+		return require((script.Parent :: any).UI:FindFirstChild("TopSpace")) :: any
+	end)
+	return if ok and type(api) == "table" then api else nil
+end
+
 -- Écran à jour (allumé, textes) ; renvoie vrai tant qu'il y a quelque chose à montrer.
 local function refresh(): boolean
 	local abuseShown = refreshAbuse()
@@ -505,7 +515,8 @@ local function refresh(): boolean
 		setText(gui, "Title", content.Title)
 		setText(gui, "Effect", content.Effect)
 		setText(gui, "Timer", timerText :: string)
-		setEnabled(gui, true) -- F-074
+		local space: any = if content.Id == VAN_ID then topSpace() else nil
+		setEnabled(gui, space == nil or space.Banner() == nil) -- F-074 ; L-1045
 	end
 	return true
 end
@@ -569,6 +580,10 @@ function EventBannerController.Start()
 	if VAN then
 		Workspace:GetAttributeChangedSignal((VAN :: VanBanner).StateAttribute):Connect(onChanged)
 		Workspace:GetAttributeChangedSignal((VAN :: VanBanner).EndsAtAttribute):Connect(onChanged)
+		local space = topSpace()
+		if space then
+			task.spawn(space.OnChange, onChanged) -- L-1045
+		end
 	end
 	if LUCK.Enabled then
 		Workspace:GetAttributeChangedSignal(LUCK.Attribute):Connect(onChanged)

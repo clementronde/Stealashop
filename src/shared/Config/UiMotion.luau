@@ -356,6 +356,10 @@ local UiMotion = {
 		Direction = Enum.EasingDirection.Out,
 		Beat = 0.05,
 		Tilt = 1.5,
+		-- L-1045 (note de Clément du 24/12, Features.TopBannerOrder) : bandeau tout en haut de l'écran. TopPeak remplace Peak, sinon
+		-- son haut est coupé un instant ; FadeOut (s) : bandeau et bords en fondu à la fin de la poursuite. Coupé : Peak, sans fondu.
+		TopPeak = 1.1,
+		FadeOut = 0.3,
 	},
 	-- Bords rouges de poursuite (UI_Chase : ScreenEdges, Vignette.Edge) : la transparence bat en sinus.
 	ChasePulse = {

@@ -5619,6 +5619,19 @@ local Features = {
 	ZoneCalmMomentsDev = true,
 	ZoneAmbience = false,
 	ZoneAmbienceDev = true,
+	-- L-1045 (Clément 24/12, docs/claude/notes/2026-12-24_run_zone_fourgon_code.md) : tout en haut de l'écran, un seul bandeau à la
+	-- fois (UI/TopSpace.Banner) : RUN!, annonce d'un admin, entrée de zone, fourgon, barre vers la zone suivante ; la rangée des
+	-- événements se cache pour les trois premiers. Entrée de zone à la place de Clément, avec l'emblème et la couleur de la zone
+	-- (attributs Icon_Zone<n> et Back_Zone<n>) ; RUN! part en fondu ; annonce d'un admin : une ligne, « Alex: » ; grande annonce en
+	-- capitales (L-1042). Lu au démarrage et à chaque affichage. Visuel seulement : PROD après l'accord de Clément et de Cantin, avec
+	-- ses écrans posés. false = comme avant, exactement.
+	TopBannerOrder = false,
+	TopBannerOrderDev = true,
+	-- L-1045 (Clément 24/12) : une carte WANTED barrée reste 1,2 s, descend en devenant transparente, puis les autres glissent à leur
+	-- place et celles du « +N » arrivent (WantedController). Lu quand l'écran arrive. Visuel seulement. false = la carte disparaît d'un
+	-- coup 2,5 s après la croix, comme avant.
+	WantedFade = false,
+	WantedFadeDev = true,
 }
 
 export type Features = typeof(Features)
