@@ -66,8 +66,8 @@ for _, rarity in Rarities.List do
 	table.insert(OTHER_ICON_IDS, "BOX_" .. rarity.Id)
 end
 -- L-1034 (24/12) : icônes des armes neuves des zones 7 à 12, acceptées avant leur modèle et leur zone.
-for _, id in Animations.ZoneWeapons3 do
-	table.insert(OTHER_ICON_IDS, "TOOL_" .. id)
+for _, weapon in Animations.ZoneWeapons3 do
+	table.insert(OTHER_ICON_IDS, "TOOL_" .. weapon.Id)
 end
 -- Vague 56 (a181, L-171) : icônes de boutique des traînées et des auras (AuraShopController) : ICON_Trail_<Nom> et
 -- ICON_Aura_<Nom>, <Nom> = Texture de Config/Cosmetics sans « FX_<Kind>_ ». Pas des objets du catalogue.
@@ -1382,6 +1382,15 @@ local function checkIcons(scanned: { Instance })
 	end
 	for _, id in OTHER_ICON_IDS do
 		names[Icons.name(id)] = true
+	end
+	-- L-1034 : armes neuves pas encore en vente, et ce qui manque à chacune (Features.ZoneWeapons3 coupé : aucune).
+	local waiting: { string } = {}
+	for id, what in Tools.Waiting do
+		table.insert(waiting, `{id} ({table.concat(what, ", ")})`)
+	end
+	if #waiting > 0 then
+		table.sort(waiting)
+		pending("Objets", `armes des zones 7 à 12 pas encore en vente, il leur manque : {table.concat(waiting, " ; ")}`)
 	end
 	-- a429 (L-339) : icônes de l'autre catalogue d'objets (v2 quand la v3 est allumée) : reconnues, jamais attendues.
 	for asset in Items.OtherAssets do

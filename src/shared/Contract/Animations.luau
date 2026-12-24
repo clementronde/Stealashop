@@ -328,32 +328,33 @@ Animations.Player = {
 	{ Name = "Hit_MorningStar_Erupt_Full", Loop = false, Priority = "Action", Marker = "Impact" },
 } :: { Anim }
 
--- L-1034 (24/12) : les 14 armes neuves des zones 7 à 12 (Config/Tools, NeedsModel), huit noms chacune, que Clément livrera : trois
--- coups Hit_<Arme>_Overhead, _Side et _Rising, l'attente ToolIdle_<Arme>, et leurs versions corps entier _Full. Tant que les trois
--- coups (ou l'attente) d'une arme manquent, elle joue ceux de Before (Config/Tools). Toujours au contrat, comme les 20 de L-993.
+-- L-1034 (24/12) : les 14 armes neuves des zones 7 à 12 (Config/Tools, NeedsModel ; une arme se vend quand son modèle, ses trois coups et
+-- son attente sont dans la place). Huit noms chacune : ses trois coups, l'attente ToolIdle_<Id>, et leurs versions corps entier _Full.
+-- Noms de Clément (note 2026-12-24_armes_et_titre_code.md) pour les baguettes et les zones 10 à 12 ; V0 pour les autres et pour les
+-- trois coups de l'épée. Toujours au contrat, comme les 20 de L-993.
 Animations.ZoneWeapons3 = {
-	"MochiMallet",
-	"GiantNigiri",
-	"GiantChopsticks",
-	"CatPaw",
-	"RopeToy",
-	"BeardedAxe",
-	"BeerTankard",
-	"VikingShield",
-	"MummyFist",
-	"JackalSceptre",
-	"SwordAndShield",
-	"BatteringRam",
-	"LobsterClaw",
-	"Hammerhead",
+	{ Id = "MochiMallet", Hits = { "Hit_MochiMallet_Overhead", "Hit_MochiMallet_Side", "Hit_MochiMallet_Rising" } },
+	{ Id = "GiantNigiri", Hits = { "Hit_GiantNigiri_Overhead", "Hit_GiantNigiri_Side", "Hit_GiantNigiri_Rising" } },
+	{ Id = "GiantChopsticks", Hits = { "Hit_Chopsticks_Right", "Hit_Chopsticks_Left", "Hit_Chopsticks_Both" } },
+	{ Id = "CatPaw", Hits = { "Hit_CatPaw_Overhead", "Hit_CatPaw_Side", "Hit_CatPaw_Rising" } },
+	{ Id = "RopeToy", Hits = { "Hit_RopeToy_Overhead", "Hit_RopeToy_Side", "Hit_RopeToy_Rising" } },
+	{ Id = "BeardedAxe", Hits = { "Hit_BeardedAxe_Overhead", "Hit_BeardedAxe_Side", "Hit_BeardedAxe_Rising" } },
+	{ Id = "BeerTankard", Hits = { "Hit_BeerTankard_Overhead", "Hit_BeerTankard_Side", "Hit_BeerTankard_Rising" } },
+	{ Id = "VikingShield", Hits = { "Hit_VikingShield_Overhead", "Hit_VikingShield_Side", "Hit_VikingShield_Rising" } },
+	{ Id = "MummyFist", Hits = { "Hit_Mummy_Punch", "Hit_Mummy_Hammerfist", "Hit_Mummy_Backfist" } },
+	{ Id = "JackalSceptre", Hits = { "Hit_Jackal_Smash", "Hit_Jackal_Bite", "Hit_Jackal_Sweep" } },
+	{ Id = "SwordAndShield", Hits = { "Hit_Knight_Overhead", "Hit_Knight_Side", "Hit_Knight_Rising" } },
+	{ Id = "BatteringRam", Hits = { "Hit_Ram_Ram", "Hit_Ram_Swing", "Hit_Ram_Heave" } },
+	{ Id = "LobsterClaw", Hits = { "Hit_Lobster_Smash", "Hit_Lobster_Pinch", "Hit_Lobster_Side" } },
+	{ Id = "Hammerhead", Hits = { "Hit_Shark_Swing", "Hit_Shark_Dive", "Hit_Shark_Ram" } },
 }
-for _, id in Animations.ZoneWeapons3 do
-	for _, hit in { "Overhead", "Side", "Rising" } do
-		table.insert(Animations.Player, { Name = `Hit_{id}_{hit}`, Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true })
-		table.insert(Animations.Player, { Name = `Hit_{id}_{hit}_Full`, Loop = false, Priority = "Action", Marker = "Impact" })
+for _, weapon in Animations.ZoneWeapons3 do
+	for _, hit in weapon.Hits do
+		table.insert(Animations.Player, { Name = hit, Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true })
+		table.insert(Animations.Player, { Name = `{hit}_Full`, Loop = false, Priority = "Action", Marker = "Impact" })
 	end
-	table.insert(Animations.Player, { Name = `ToolIdle_{id}`, Loop = true, Priority = "Action", UpperBodyOnly = true })
-	table.insert(Animations.Player, { Name = `ToolIdle_{id}_Full`, Loop = true, Priority = "Action" })
+	table.insert(Animations.Player, { Name = `ToolIdle_{weapon.Id}`, Loop = true, Priority = "Action", UpperBodyOnly = true })
+	table.insert(Animations.Player, { Name = `ToolIdle_{weapon.Id}_Full`, Loop = true, Priority = "Action" })
 end
 
 -- 5 animations dans chaque modèle de vigile, de jour comme de nuit (mêmes noms) ; plus PickUp pour les vigiles de

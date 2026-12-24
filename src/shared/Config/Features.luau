@@ -5604,12 +5604,17 @@ local Features = {
 	EventMeteorDrops = false,
 	EventMeteorDropsDev = true,
 	-- L-1034 (Clément 24/12, accord de Cantin) : trois armes par zone de 7 à 12 (Config/Tools.ZoneWeapons, NeedsModel), chacune en
-	-- vente dès que son modèle TOOL_<Id> est dans la place, au prochain serveur, et seulement si sa zone est ouverte. TOOL_BeardedAxe
-	-- posé : Bearded Axe remplace Sail Axe, et qui avait Sail Axe la reçoit à la connexion (DataService.replaceWeapons ; Sail Axe reste
-	-- dans la sauvegarde, sans effet). Lu au chargement. Argent et sauvegarde : PROD après un essai. false = les armes d'avant,
+	-- vente dès que son modèle, ses trois coups et son attente sont dans la place, au prochain serveur, et seulement si sa zone est
+	-- ouverte. Bearded Axe livrée : elle remplace Sail Axe, et qui avait Sail Axe la reçoit à la connexion (DataService.replaceWeapons ;
+	-- Sail Axe reste dans la sauvegarde, sans effet). Lu au chargement. Argent et sauvegarde : PROD après un essai. false = les armes d'avant,
 	-- aucune lecture de la place, aucune écriture de profil.
 	ZoneWeapons3 = false,
 	ZoneWeapons3Dev = true,
+	-- L-1034 (24/12) : les animations d'arme du joueur (coups et attentes) se chargent à l'équipement (Shared/Anim/WeaponAnims), au lieu de
+	-- toutes à chaque apparition : le contrat en compte plus que les 256 pistes qu'un Animator accepte, et au-delà d'autres ne se jouent
+	-- plus (Grab…). Lu à chaque apparition. Rien ne change à l'écran. false = tout le contrat chargé à l'apparition, comme avant.
+	WeaponAnimsOnDemand = true,
+	WeaponAnimsOnDemandDev = true,
 }
 
 export type Features = typeof(Features)

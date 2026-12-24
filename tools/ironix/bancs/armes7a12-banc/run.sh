@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Banc armes7a12 (L-1034, Clément et Cantin 24/12 ; Features.ZoneWeapons3) : trois armes par zone de 7 à 12, vendues seulement quand
-# leur modèle est dans la place, et Sail Axe remplacée par Bearded Axe dans la sauvegarde. Vrais ProfileStore, DataService, ToolService,
+# leur modèle et leurs animations sont dans la place, et Sail Axe remplacée par Bearded Axe dans la sauvegarde. Vrais ProfileStore, DataService, ToolService,
 # ShopService et Config, sur le faux Roblox à plusieurs serveurs du banc ancienprofil (monde.luau). Trois passes : jeu DEV ; jeu PROD ;
 # DEV avec l'interrupteur coupé (ces deux-là comparées à la révision d'avant, fc1cd8b5). Puis un mutant par règle, sur une copie.
 #   bash run.sh [racine du dépôt]      VERBOSE=1 : lignes ok      MUTANTS=0 : sans les mutants      MUTANTS="nom …" : ceux-là seuls
@@ -71,7 +71,10 @@ mutant() { # $1 = nom, $2 = passe, $3 = partie, $4 = fichier (depuis src/), $5 =
 if [ "${MUTANTS:-1}" != 0 ]; then
 	TO=shared/Config/Tools.luau; DS=server/Services/DataService.luau
 	mutant vendue-sans-modele dev liste $TO 's/\(tool\.NeedsModel and not placed\[tool\.Id\]\)/false/' "aucun modèle : la liste d'avant"
-	mutant sans-poignee dev liste $TO 's/if handle and handle:IsA\("BasePart"\) then/if model then/' "modèle sans pièce Handle : pas vendu"
+	mutant sans-poignee dev liste $TO 's/if handle == nil or not handle:IsA\("BasePart"\) then/if model == nil then/' "modèle sans pièce Handle : pas vendu"
+	mutant sans-animations dev liste $TO 's/\t\t\t\ttable\.insert\(missing, name\)\n//' "nigiri et hache sans animations : la liste d'avant"
+	mutant sans-attente dev liste $TO 's/\t\ttable\.insert\(names, `ToolIdle_\{tool\.Idle\}`\)\n//' "hache, l'attente manque : pas vendue"
+	mutant id-vide dev liste $TO 's/ or string\.match\(animation\.AnimationId, "%w\+\$"\) == nil then/ then/' "hache, un coup manque (AnimationId vide) : pas vendue"
 	mutant ordre dev liste $TO 's/(\t\{ Id = "CatPaw"[^\n]*\n)(\t\{ Id = "RopeToy"[^\n]*\n)/$2$1/' "tous les modèles : les 39 armes dans l'ordre"
 	mutant puissance dev valeurs $TO 's/Power = 5_100_000/Power = 5_900_000/' "BeerTankard : puissance"
 	mutant prix dev valeurs $TO 's/Price = 9\.2e21/Price = 9.2e20/' "JackalSceptre : prix"
@@ -84,10 +87,10 @@ if [ "${MUTANTS:-1}" != 0 ]; then
 	mutant edit-ecrit dev client $TO 's/if isServer and \(RunService:IsRunning\(\) or not RunService:IsStudio\(\)\) then/if isServer then/' "Edit : rien n'est écrit dans la place"
 	mutant zone-fermee dev client $TO 's/placed\.BeardedAxe and ZONE_ODDS\[9\] ~= nil/placed.BeardedAxe/' "zone 9 fermée : rien n'est remplacé"
 	mutant sans-repli dev valeurs $TO 's/(Id = "LobsterClaw".*?), HitAnimations = \{ "Hit_Tiki_Smash", "Hit_Tiki_Swing", "Hit_Tiki_Uppercut" \} \}/$1 }/' "LobsterClaw, rien de posé : coups d'avant"
-	mutant contrat dev valeurs shared/Contract/Animations.luau 's/Name = `Hit_\{id\}_\{hit\}_Full`/Name = `Hit_{id}_{hit}_Plein`/' "Hit_CatPaw_Side_Full au contrat"
-	mutant muet dev valeurs shared/Anim/MarkerSounds.luau 's/Anim = `Hit_\{id\}_\{hit\}_Full`/Anim = `Hit_{id}_{hit}_Plein`/' "Hit_CatPaw_Side : son"
-	mutant arret dev valeurs shared/Config/AnimFeel.luau 's/BeardedAxe = 0\.07/BeardedAxe = 0.1/' "Hit_BeardedAxe_Side : arrêt sur image"
-	mutant icone dev valeurs server/Services/ContractChecker.luau 's/table\.insert\(OTHER_ICON_IDS, "TOOL_" \.\. id\)/table.insert(OTHER_ICON_IDS, "TOOL_" .. id) break/' "Hammerhead : icône"
+	mutant contrat dev valeurs shared/Contract/Animations.luau 's/Name = `\{hit\}_Full`/Name = `{hit}_Plein`/' "Hit_CatPaw_Side_Full au contrat"
+	mutant muet dev valeurs shared/Anim/MarkerSounds.luau 's/Anim = `\{hit\}_Full`/Anim = `{hit}_Plein`/' "Hit_CatPaw_Side : son"
+	mutant arret dev valeurs shared/Config/AnimFeel.luau 's/Seconds = 0\.07, Hits/Seconds = 0.1, Hits/' "Hit_BeardedAxe_Side : arrêt sur image"
+	mutant icone dev valeurs server/Services/ContractChecker.luau 's/table\.insert\(OTHER_ICON_IDS, "TOOL_" \.\. weapon\.Id\)/table.insert(OTHER_ICON_IDS, "TOOL_" .. weapon.Id) break/' "Hammerhead : icône"
 	mutant jamais-appelee dev conversion $DS 's/pcall\(replaceWeapons :: any, profile\.Data, migrationLog\)/true, nil/' "dev, équipée : armes dans la sauvegarde"
 	mutant sans-condition dev conversion $TO 's/if placed\.BeardedAxe and ZONE_ODDS\[9\] ~= nil then/if ZONE_ODDS[9] ~= nil then/' "dev, équipée : modèle absent, profil intact"
 	mutant en-prod prod conversion $TO 's/if placed\.BeardedAxe and ZONE_ODDS\[9\] ~= nil then/if true then/' "prod, équipée : armes dans la sauvegarde"

@@ -200,11 +200,12 @@ MarkerSounds.Player = {
 } :: { Entry }
 
 -- L-1034 : coups des armes neuves des zones 7 à 12, V0 : son lourd, sauf les baguettes et l'épée (comme le Khopesh).
-for _, id in Animations.ZoneWeapons3 do
-	local sound = if id == "GiantChopsticks" or id == "SwordAndShield" then "HitWindow_Impact" else "HitWindowHeavy_Impact"
-	for _, hit in { "Overhead", "Side", "Rising" } do
-		table.insert(MarkerSounds.Player, { Anim = `Hit_{id}_{hit}`, Marker = "Impact", Sound = sound })
-		table.insert(MarkerSounds.Player, { Anim = `Hit_{id}_{hit}_Full`, Marker = "Impact", Sound = sound })
+for _, weapon in Animations.ZoneWeapons3 do
+	local light = weapon.Id == "GiantChopsticks" or weapon.Id == "SwordAndShield"
+	local sound = if light then "HitWindow_Impact" else "HitWindowHeavy_Impact"
+	for _, hit in weapon.Hits do
+		table.insert(MarkerSounds.Player, { Anim = hit, Marker = "Impact", Sound = sound })
+		table.insert(MarkerSounds.Player, { Anim = `{hit}_Full`, Marker = "Impact", Sound = sound })
 	end
 end
 
