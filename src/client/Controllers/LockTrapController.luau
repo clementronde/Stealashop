@@ -16,7 +16,11 @@
 -- sous l'emplacement des annonces du haut : elle ne passe pas par la file des annonces (UI/TopSlot) et ne la recouvre pas.
 -- Sans état (ou interrupteur coupé : le serveur ne pose rien) : écran éteint, repli retiré.
 --
+-- L-1036 (Features.LockDuelIntro / …Dev) : l'écran de duel d'abord (LockDuelController), puis le compteur ; les secondes ne
+-- dépassent jamais les 15 du piège (l'écran peut finir avant l'heure du serveur, effets réduits).
+--
 -- API (client ; banc, barre de commande) :
+--   LockTrapController.Covered() -> boolean                            point d'accroche : l'écran de duel passe d'abord (non par défaut)
 --   LockTrapController.Text(state, endsAt, now) -> (string?, string)   phrase (nil : rien à montrer) et texte de Timer
 --   LockTrapController.Step()                                          un passage
 --   LockTrapController.GetState() -> { Text: string?, Timer: string, Source: string }   Source : "UI_LockTrap", "V0" ou ""
@@ -51,8 +55,16 @@ local shownSource = ""
 local maskUntil = -math.huge -- heure serveur : fin du HUD allégé
 local masked = false
 
+-- L-1036 : remplacé par LockDuelController.
+function LockTrapController.Covered(): boolean
+	return false
+end
+
 function LockTrapController.Text(state: any, endsAt: any, now: number): (string?, string)
 	local left = if type(endsAt) == "number" then math.max(math.ceil(endsAt - now), 0) else 0
+	if LiveFeatures.On("LockDuelIntro") then
+		left = math.min(left, LockTrap.Duration)
+	end
 	if LiveFeatures.On("LockChase") then
 		if state == STATES.Trapped then
 			return string.format(CHASE.Trapped, left), string.format(TEXTS.Timer, left)
@@ -159,7 +171,7 @@ function LockTrapController.Step()
 		return
 	end
 	local state, now = localPlayer:GetAttribute(LockTrap.StateAttribute), Workspace:GetServerTimeNow()
-	local text, timer = LockTrapController.Text(state, localPlayer:GetAttribute(LockTrap.EndsAtAttribute), now)
+	local text, timer = LockTrapController.Text(if LockTrapController.Covered() then nil else state, localPlayer:GetAttribute(LockTrap.EndsAtAttribute), now)
 	mask(state, now)
 	local screen = playerGui:FindFirstChild(LockTrap.Screen)
 	local message = if screen and screen:IsA("ScreenGui") then screen:FindFirstChild(LockTrap.MessageName, true) else nil

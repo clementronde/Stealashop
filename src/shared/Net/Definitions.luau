@@ -1672,6 +1672,24 @@ local List: { RemoteDef } = {
 			{ Name = "zone", Kind = "number", Min = 1, Max = 99, Optional = true },
 		},
 	},
+	{
+		-- L-1036 (24/12, Features.LockDuelIntro) : l'écran de duel du verrou, envoyé une fois par piège à chaque joueur qui le voit
+		-- (LockTrapService ; LockDuelController). startsAt = heure serveur de l'ouverture ; thief1 à thief5 = UserId des enfermés, le
+		-- plus proche du propriétaire d'abord. Affichage seulement : rien ne revient au serveur. UserId négatifs en test Studio.
+		Name = "LockDuel",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "duelId", Kind = "int" },
+			{ Name = "ownerId", Kind = "int" },
+			{ Name = "startsAt", Kind = "number" },
+			{ Name = "thief1", Kind = "int" },
+			{ Name = "thief2", Kind = "int", Optional = true },
+			{ Name = "thief3", Kind = "int", Optional = true },
+			{ Name = "thief4", Kind = "int", Optional = true },
+			{ Name = "thief5", Kind = "int", Optional = true },
+		},
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

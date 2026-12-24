@@ -5638,6 +5638,12 @@ local Features = {
 	WeaponOfferOnFailDev = true,
 	DisplayOfferOnFull = false,
 	DisplayOfferOnFullDev = true,
+	-- L-1036 (Clément et Cantin, 24/12) : verrou posé avec des voleurs dedans, l'écran de duel de Clément (UI_LockDuel, 1,3 s)
+	-- s'ouvre chez le propriétaire et chez eux ; aucun coup ne compte pendant l'écran pour ceux qui le voient, et les 15 s du
+	-- piège commencent à sa fin (LockTrapService, PvPService, BatService, LockDuelController ; réglages Config/LockTrap.Duel).
+	-- Lu à chaque piège. PROD après un essai à deux joueurs et le regard de Clément. false = le piège d'avant, chrono compris.
+	LockDuelIntro = false,
+	LockDuelIntroDev = true,
 }
 
 export type Features = typeof(Features)

@@ -61,6 +61,20 @@ local LockTrap = {
 	FallbackWidth = 0.7,
 	FallbackHeight = 0.06,
 
+	-- Écran de duel au début du piège (L-1036, Clément et Cantin 24/12 ; Features.LockDuelIntro / …Dev) : propriétaire contre
+	-- enfermés, chez ceux qui viennent d'entrer dans le piège. LockTrapService (serveur) et LockDuelController (client).
+	Duel = {
+		Lead = 0.3, -- s entre le verrou et l'ouverture : les clients préparent les avatars (note de Clément)
+		-- Durée de l'écran, celle du module de Clément (DuelBandes.FIN). Aucun coup ne compte pour ceux qui le voient ; les
+		-- Duration secondes du piège commencent à sa fin.
+		Length = 1.3,
+		LateMax = 0.5, -- s de retard sur l'ouverture (message ou préparation) au-delà desquelles l'écran ne s'ouvre pas
+		MaxThieves = 5, -- voleurs à l'écran, le plus proche du propriétaire d'abord
+		Screen = "UI_LockDuel",
+		Weapon = "TOOL_Batte", -- ReplicatedStorage/Assets/Tools : arme montrée si le joueur n'en tient pas
+		HideScreens = { "UI_TheftAlert", "UI_Intruders" }, -- cachés pendant l'écran (note de Clément)
+	},
+
 	-- Mini-jeu complet (Cantin 21/12, Features.LockChase) : textes de l'intrus, compteur de repli et écrans masqués.
 	Chase = {
 		Trapped = "Locked in! Escape through the window in %d s", -- V0

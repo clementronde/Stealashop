@@ -461,6 +461,7 @@ type BatApi = {
 	OnHit: (listener: (hitter: Player, target: Player, usage: string, payload: any) -> ()) -> () -> (),
 	-- Vague 37 : coups du bot (absent d'un ancien BatService).
 	OnBotHit: ((listener: (plot: Model, target: Player, usage: string, payload: any) -> ()) -> () -> ())?,
+	HitPaused: ((hitter: Player?, target: Player) -> boolean)?, -- L-1036 (absent d'un ancien BatService)
 	-- L-800 b : projection en ragdoll (absent d'un ancien BatService).
 	Fling: ((player: Player, direction: Vector3, distance: number, airTime: number) -> boolean)?,
 }
@@ -592,6 +593,13 @@ end
 -- sorties « porte intacte » et « porte reconstruite » (ejectStep, onRebuilt), et garde son droit de voler (Sealed, Inside :
 -- onRebuilt, sealedStep ; Cantin 17/12). Le joueur interdit sort toujours.
 function PvPService.KeepsInside(_player: Player, _plot: Model): boolean
+	return false
+end
+
+-- Écran de duel du verrou (L-1036, Cantin 24/12, Features.LockDuelIntro / …Dev) : point d'accroche, « non » par défaut (rien ne
+-- change). LockTrapService le remplace : tant que `player` voit cet écran, aucun coup ne compte pour lui, ni donné ni reçu
+-- (BatService.HitPaused, branché dans Init), ni sur une vitre (canBeHit).
+function PvPService.HitsPaused(_player: Player): boolean
 	return false
 end
 
@@ -1083,6 +1091,9 @@ end
 
 -- Remplace WindowService.CanBeHit (voir l'en-tête).
 local function canBeHit(player: Player, windowId: string): boolean
+	if PvPService.HitsPaused(player) then
+		return false -- L-1036 : écran de duel devant lui
+	end
 	lowerShield(player, "coup sur une vitre") -- Cantin 18/12 : une action de jeu lève sa propre protection
 	local plot = plotOfWindow(windowId)
 	if plot then
@@ -2961,6 +2972,9 @@ function PvPService.Init()
 	if bat then
 		bat.IsIntruder = isIntruder
 		bat.IsBotIntruder = isBotIntruder -- a177 (absent d'un ancien BatService : champ ajouté sans effet)
+		bat.HitPaused = function(hitter: Player?, target: Player): boolean -- L-1036
+			return PvPService.HitsPaused(target) or (hitter ~= nil and PvPService.HitsPaused(hitter))
+		end
 		bat.OnHit(onBatHit)
 		local onBotHit = bat.OnBotHit
 		if onBotHit then
