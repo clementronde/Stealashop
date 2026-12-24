@@ -20,10 +20,12 @@
 --
 -- API :
 --   CatchReach.InRange(from, to, reach) -> boolean
---   CatchReach.CanTouch(from, targetRoot, params) -> (boolean, string)
+--   CatchReach.CanTouch(from, targetRoot, params, pass?) -> (boolean, string)
 --       `from` : centre du HumanoidRootPart du chasseur (ou du frappeur) ; `params` : ses RaycastParams
 --       (Exclude, RespectCanCollide). Renvoie true et la façon (« vue », « perché », « dans une pièce »),
---       ou false et « un mur entre eux ».
+--       ou false et « un mur entre eux ». `pass` (L-1044, facultatif) : pièces que les deux premières lignes traversent
+--       (la vitre de la boutique du frappeur : Services/PvP/OwnGlass) ; absent : tout ce qui bloque coupe la ligne.
+--   CatchReach.Clear(from, to, params, pass?) -> boolean      une seule de ces lignes, pour PvP/BatRewind
 
 local Workspace = game:GetService("Workspace")
 
@@ -34,13 +36,41 @@ local CatchReach = {}
 -- En dessous (studs), un bout de rayon n'a pas de longueur : il est libre.
 local TINY = 1e-3
 
-local function clear(from: Vector3, to: Vector3, params: RaycastParams): boolean
+-- L-1044 : `pass(part, from, to)` : la pièce `part`, touchée par le rayon de `from` à `to`, se laisse-t-elle traverser ?
+export type Pass = (part: Instance, from: Vector3, to: Vector3) -> boolean
+
+-- Pièces traversées au plus par un rayon (deux vantaux et leurs cadres : 4).
+local PASS_LIMIT = 8
+
+local function clear(from: Vector3, to: Vector3, params: RaycastParams, pass: Pass?): boolean
 	local direction = to - from
 	if direction.Magnitude < TINY then
 		return true
 	end
-	return Workspace:Raycast(from, direction, params) == nil
+	local hit: RaycastResult? = Workspace:Raycast(from, direction, params)
+	if hit == nil or pass == nil then
+		return hit == nil
+	end
+	-- La pièce traversée est ignorée, et le rayon repart du même point.
+	local beyond = RaycastParams.new()
+	beyond.FilterType = params.FilterType
+	beyond.RespectCanCollide = params.RespectCanCollide
+	beyond.IgnoreWater = params.IgnoreWater
+	local ignored = table.clone(params.FilterDescendantsInstances)
+	for _ = 1, PASS_LIMIT do
+		if hit == nil then
+			return true
+		end
+		if not pass(hit.Instance, from, to) then
+			return false
+		end
+		table.insert(ignored, hit.Instance)
+		beyond.FilterDescendantsInstances = ignored
+		hit = Workspace:Raycast(from, direction, beyond)
+	end
+	return hit == nil
 end
+CatchReach.Clear = clear
 
 function CatchReach.InRange(from: Vector3, to: Vector3, reach: number): boolean
 	local offset = to - from
@@ -66,13 +96,13 @@ local function insidePart(root: BasePart, params: RaycastParams): boolean
 	return false
 end
 
-function CatchReach.CanTouch(from: Vector3, targetRoot: BasePart, params: RaycastParams): (boolean, string)
+function CatchReach.CanTouch(from: Vector3, targetRoot: BasePart, params: RaycastParams, pass: Pass?): (boolean, string)
 	local to = targetRoot.Position
-	if clear(from, to, params) then
+	if clear(from, to, params, pass) then
 		return true, "vue"
 	end
 	local corner = Vector3.new(from.X, to.Y, from.Z)
-	if math.abs(to.Y - from.Y) >= TINY and clear(from, corner, params) and clear(corner, to, params) then
+	if math.abs(to.Y - from.Y) >= TINY and clear(from, corner, params, pass) and clear(corner, to, params, pass) then
 		return true, "perché"
 	end
 	if insidePart(targetRoot, params) then

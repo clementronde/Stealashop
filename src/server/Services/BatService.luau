@@ -92,9 +92,10 @@
 -- API (serveur) :
 --   BatService.IsStunned(player) -> boolean     étourdi par un coup de batte
 --   BatService.OnHit(listener) -> déconnexion
---       listener(hitter, target, usage, payload?) après chaque coup réussi, l'effet déjà appliqué
+--       listener(hitter, target, usage, payload?, glass?) après chaque coup réussi, l'effet déjà appliqué
 --       (portage de la cible fini). usage = "Defend" (usage 1), "Box" (usage 2), "Intruder" (intrus
---       dans la boutique du frappeur ; payload nil s'il ne porte rien) ou "Thief" (tiers).
+--       dans la boutique du frappeur ; payload nil s'il ne porte rien) ou "Thief" (tiers). glass (L-1044) : vrai si le
+--       coup est passé par la vitre de la boutique du frappeur (GlassPass) : la cible est de l'autre côté, dehors.
 --   BatService.IsIntruder(hitter, target) -> boolean
 --       Point d'accroche (comme WindowService.CanBeHit) : `target` est-il un intrus que `hitter` peut
 --       frapper chez lui ? false par défaut ; PvPService le remplace (target dans Bounds de la boutique
@@ -122,6 +123,11 @@
 --       L-1036 : point d'accroche, l'écran de duel du verrou est-il devant l'un des deux ? Le coup, qui aurait porté, est alors refusé
 --       (aucun effet, la recharge du frappeur lui est rendue). false par défaut ; PvPService le remplace. hitter nil : le bot.
 --       Lu en dernier dans candidateFor : batte, bot et équipements (_Gear.Candidate). Sans yield.
+--   BatService.GlassPass(hitter, target) -> CatchReach.Pass?
+--       L-1044 (Features.HitThroughOwnGlass / …Dev) : point d'accroche, lu seulement quand un coup de batte est arrêté par « un mur
+--       entre eux » : ce que ce coup traverse, la vitre de la boutique où `hitter` se trouve et qui est la sienne, contre un joueur
+--       qui la casse ou qui y est marqué (Services/PvP/OwnGlass). nil par défaut (rien) ; PvPService le remplace. Pas pour le bot
+--       ni les équipements. Le coup passé par là le dit à ses écouteurs (OnHit, dernier argument). Sans yield.
 --   BatService.IsRagdolled(player) -> boolean   a503 : au sol après un coup de batte libre (avant le relevé)
 --   BatService.Fling(player, direction, distance, airTime) -> boolean
 --       L-800 b : projection en ragdoll vers `direction` (voir la fonction) ; PvPService l'appelle (Features.ShopDefenseFling).
@@ -254,7 +260,7 @@ local ToolService = require(script.Parent.ToolService)
 type Payload = CarryTypes.Payload
 
 export type Usage = "Defend" | "Box" | "Intruder" | "Thief" | "Unmask" | "Free" | "Push" -- a503 : « Free », PvP libre ; 21/12 : « Push », coup léger en zone safe
-export type HitListener = (hitter: Player, target: Player, usage: Usage, payload: Payload?) -> ()
+export type HitListener = (hitter: Player, target: Player, usage: Usage, payload: Payload?, glass: boolean?) -> ()
 export type BotHitListener = (plot: Model, target: Player, usage: Usage, payload: Payload?) -> ()
 
 -- Une cible possible d'un coup.
@@ -266,6 +272,7 @@ type Candidate = {
 	usage: Usage,
 	distance: number,
 	push: Vector3?, -- BatServerRewind : du frappeur à la cible, tels que le frappeur les voyait
+	glass: boolean, -- L-1044 : à travers la vitre de la boutique du frappeur (GlassPass)
 }
 
 type Hold = { DropId: string, StartedAt: number }
@@ -631,6 +638,11 @@ function BatService.HitPaused(_hitter: Player?, _target: Player): boolean
 	return false
 end
 
+-- L-1044 : point d'accroche (voir l'en-tête), remplacé par PvPService.
+function BatService.GlassPass(_hitter: Player, _target: Player): CatchReach.Pass?
+	return nil
+end
+
 function BatService.OnHit(listener: HitListener): () -> ()
 	table.insert(hitListeners, listener)
 	return function()
@@ -669,7 +681,8 @@ local function candidateFor(
 	now: number,
 	botBounds: BasePart?,
 	botPlot: Model?,
-	view: any? -- BatServerRewind : la scène vue par le frappeur (BatRewind.ViewOf)
+	view: any?, -- BatServerRewind : la scène vue par le frappeur (BatRewind.ViewOf)
+	swing: boolean? -- L-1044 : coup de batte d'un joueur (ni bot, ni équipement)
 ): (Candidate?, string)
 	local root, humanoid = bodyOf(other)
 	if root == nil or humanoid == nil then
@@ -770,13 +783,28 @@ local function candidateFor(
 		return nil, `immunité de {Bat.HitImmunity} s`
 	end
 	-- Mur entre eux : la cible reste touchée, perchée sur un meuble bas ou dans un mur (shared/CatchReach).
+	local blocked: boolean
 	if seen ~= nil then
 		local params = rayParams()
-		if not BatRewind.Clear(view, seen, params) and select(2, CatchReach.CanTouch(hitterRoot.Position, root, params)) ~= "dans une pièce" then
+		blocked = not BatRewind.Clear(view, seen, params) and select(2, CatchReach.CanTouch(hitterRoot.Position, root, params)) ~= "dans une pièce"
+	else
+		blocked = distance > 1e-3 and not CatchReach.CanTouch(hitterRoot.Position, root, rayParams())
+	end
+	if blocked then
+		-- L-1044 : le propriétaire, dans sa boutique, contre qui casse sa vitre : jugé une seconde fois à travers elle.
+		local pass = if swing and hitter then BatService.GlassPass(hitter, other) else nil
+		if pass == nil then
 			return nil, "un mur entre eux"
 		end
-	elseif distance > 1e-3 and not CatchReach.CanTouch(hitterRoot.Position, root, rayParams()) then
-		return nil, "un mur entre eux"
+		local through: boolean
+		if seen ~= nil then
+			through = BatRewind.Clear(view, seen, rayParams(), pass)
+		else
+			through = CatchReach.CanTouch(hitterRoot.Position, root, rayParams(), pass)
+		end
+		if not through then
+			return nil, "un mur entre eux"
+		end
 	end
 	if BatService.HitPaused(hitter, other) then
 		return nil, DUEL_REFUSAL -- en dernier : le coup aurait porté, sa recharge est rendue (onSwingBat)
@@ -789,6 +817,7 @@ local function candidateFor(
 		usage = usage,
 		distance = distance,
 		push = if seen then seen - view.From else nil,
+		glass = blocked,
 	},
 		""
 end
@@ -1147,7 +1176,7 @@ local function onSwingBat(player: Player)
 		if other == player then
 			continue
 		end
-		local candidate, reason = candidateFor(player, root, hitterSafe, other, now, nil, nil, view)
+		local candidate, reason = candidateFor(player, root, hitterSafe, other, now, nil, nil, view, true)
 		if candidate then
 			local current = best
 			if
@@ -1189,7 +1218,7 @@ local function onSwingBat(player: Player)
 		return -- Cantin 21/12 : ni défense, ni démasquage, ni statistique
 	end
 	for _, listener in table.clone(hitListeners) do
-		task.spawn(listener, player, target.player, target.usage, target.payload)
+		task.spawn(listener, player, target.player, target.usage, target.payload, target.glass)
 	end
 end
 

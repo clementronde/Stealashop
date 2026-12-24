@@ -239,6 +239,8 @@ local LiveFeatures = {
 		HeistFixes2212Dev = true,
 		CovetedItems = true, -- L-1007 : CovetedService et Config/Coveted, à chaque vol et à chaque modèle construit
 		CovetedItemsDev = true,
+		HitThroughOwnGlass = true, -- L-1044 : PvP/OwnGlass.On, à chaque coup de batte arrêté par un mur (serveur seul)
+		HitThroughOwnGlassDev = true,
 	} ::{ [string]: boolean },
 	-- Interrupteurs réglés par le fichier Config/Features seulement : leur clé ConfigService est ignorée (une ligne dans la
 	-- console), parce qu'ils doivent changer dans la même publication que la place.

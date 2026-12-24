@@ -5684,6 +5684,13 @@ local Features = {
 	-- coup 2,5 s après la croix, comme avant.
 	WantedFade = false,
 	WantedFadeDev = true,
+	-- L-1044 (Clément 24/12 : « taper les joueurs quand on est dans notre magasin et qu'ils sont en train de taper notre vitre ») :
+	-- resté dans sa boutique, le propriétaire frappe à la batte, à travers sa propre vitre (porte, façade, côtés, étage), le joueur
+	-- qui la casse ou qui y est marqué ; elle ne prend rien, et le voleur part vers l'extérieur. Personne d'autre, aucune autre
+	-- vitre, aucun mur (BatService.GlassPass, Services/PvP/OwnGlass). Lu à chaque coup. PROD après un essai à deux et l'accord de
+	-- Cantin. false = la vitre bloque le coup, comme avant.
+	HitThroughOwnGlass = false,
+	HitThroughOwnGlassDev = true,
 }
 
 export type Features = typeof(Features)
