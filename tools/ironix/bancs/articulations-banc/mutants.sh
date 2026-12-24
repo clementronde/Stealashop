@@ -21,7 +21,7 @@ mutant() {
 	line=$(printf '%s\n' "$out" | tail -1)
 	reds=$(printf '%s\n' "$out" | grep -c "ÉCHEC")
 	if [ "$reds" -gt 0 ]; then
-		echo "  mutant $n ($1) : rougi, $reds échec(s) ; $(printf '%s\n' "$out" | grep -m1 'ÉCHEC' | cut -c1-150)"
+		echo "  mutant $n ($1) : rougi, $reds échec(s) ; $(printf '%s\n' "$out" | grep -m1 'ÉCHEC' | sed 's/ *ÉCHEC //' | cut -c1-120)"
 	else
 		echo "  mutant $n ($1) : SURVIT ou banc planté ($line)"; bad=$((bad + 1))
 	fi
@@ -47,5 +47,5 @@ mutant "lampe : HitPoint jamais lu" $F 'gapTo(torch, tip.WorldPosition) <= c.Len
 mutant "camion : AnimationConstraint pas lue" $T 'instance:IsA("AnimationConstraint") or instance:IsA("RigidConstraint")' 'instance:IsA("RigidConstraint")'
 mutant "camion : accessoire laissé ancré" $T 'instance:IsA("AnimationConstraint") or instance:IsA("RigidConstraint")' 'instance:IsA("AnimationConstraint")'
 mutant "camion : Motor6D plus lu" $T 'if instance:IsA("JointInstance") then' 'if instance:IsA("Weld") then'
-echo "mutants articulations : $n posés, $((n - bad)) rougis, $bad manqué(s)"
+echo "mutants articulations ($((n - bad)) rougis sur $n) : $n vérification(s), $bad échec(s)"
 exit $((bad > 0))
