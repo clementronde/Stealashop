@@ -21,8 +21,8 @@
 | 11 | Nouvelles armes, toutes à une main sauf le bélier et les baguettes | Nigiri et hache **posés v2967** (`TOOL_*`), leurs icônes attendent les deux armes dans `Config/Tools` ; épée, bélier et baguettes prêtes, à publier | [note](2026-12-24_armes_et_titre_code.md) ; L-1034. Une arme ne s'active qu'avec son modèle **et** ses animations | [zones 7 et 9](../captures/2026-12-24_vision/09_armes_une_main.jpg), [château](../captures/2026-12-24_vision/10_armes_chateau.jpg) |
 | 12 | Disco et volcan | Posés v2956 | [note](2026-12-24_evenements_disco_volcan.md) ; L-1023 | |
 | 13 | Frapper le casseur à travers sa propre vitrine | Rien à poser | L-1044 | |
-| 14 | Nuit : alarmes en panne, faux vigile, titre `NIGHT SURVIVOR` | Faux vigile posé v2957 ; titre en pose | L-1024, L-1043, [note du titre](2026-12-24_armes_et_titre_code.md) | [titre](../captures/2026-12-24_vision/11_titre_night_survivor.jpg) |
-| 15 | « RUN! » et entrée de zone, **tout en haut de l'écran** | En pose | [note](2026-12-24_run_zone_fourgon_code.md) : couleur et emblème de chaque zone (deux lignes de code), un seul bandeau à la fois ; L-1045 | [image](../captures/2026-12-24_vision/17_run_zone_fourgon.jpg) |
+| 14 | Nuit : alarmes en panne, faux vigile, titre `NIGHT SURVIVOR` | Faux vigile posé v2957 ; titre **posé v2968** | L-1024, L-1043, [note du titre](2026-12-24_armes_et_titre_code.md) | [titre](../captures/2026-12-24_vision/11_titre_night_survivor.jpg) |
+| 15 | « RUN! » et entrée de zone, **tout en haut de l'écran** | **Posés** : RUN! v2969, entrée de zone v2970 | [note](2026-12-24_run_zone_fourgon_code.md) : couleur et emblème de chaque zone (deux lignes de code), un seul bandeau à la fois ; L-1045 | [image](../captures/2026-12-24_vision/17_run_zone_fourgon.jpg) |
 
 ## 2. Ce qui arrive encore de chez nous
 
