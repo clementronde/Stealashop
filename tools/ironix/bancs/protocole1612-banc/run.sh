@@ -3,7 +3,7 @@
 # des deux fiches de Contract/UI (UI.Fiches), sur le code réel, sans aucun contrôleur modifié ni vrai achat.
 #   boutique     vrai RobuxShopController (écran v2 d'a208, faux Roblox d'a39) : Buy x1, x3, x10 de l'Exclusive Crate visent
 #                Crate1, Crate3, Crate10, une fenêtre par appui, avant et après fermeture et réouverture ; passes prod (Ids de
-#                Config/Monetization), dev (Ids de Config/ProductIds, jeu DEV), frames (boutons posés en Frame, comme le DEV
+#                Config/Monetization), dev (Ids de Config/ProductIds, jeu DEV, caisse et écran à cinq cases), frames (boutons posés en Frame, comme le DEV
 #                au 16/12, L-943) ;
 #   recompenses  vrais RewardService et RewardsController (harnais d'a53 et a166, comme rewardsready) : les mots d'état de la
 #                maquette (« READY! » de Preview_3.RewardName, Template, Timer ; Today_Preview et Claimed visibles) ne
