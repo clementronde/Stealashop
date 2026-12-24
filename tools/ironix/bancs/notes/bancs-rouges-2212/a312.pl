@@ -355,6 +355,15 @@ ShieldSection.Grid.Template_BaseShield1h|GuiObject|true|true|avec ShieldSection,
 ShieldSection|GuiObject|false|true|les durées du bouclier de base vont dans BoostsSection (L-981)
 ShieldSection.Grid.Template_BaseShield24h|GuiObject|true|true|avec ShieldSection, cette durée n'est pas montrée (L-981)
 Crate.Odd_6.Chance|nil|false|true|normal avec l'écran à 5 cases (L-985, ExclusiveCrateFive) ; avec la caisse à 6 objets, la caisse n'est pas vendue
++ Screens UI_HelpInvite
+Card.Icon|ImageLabel|false|true|nil
+Card.SpeedButton|GuiButton|false|true|l'offre de Speed ouvre la boutique Robux
+Card.SpeedButton.Price|GuiObject|false|true|prix de l'offre pas affiché
+Card.SpeedButton.Price.Amount|TextLabel|false|true|prix de l'offre pas affiché
+Card.SpeedOffer|Frame|false|true|l'offre s'écrit dans Message
+Card.SpeedOffer.OfferIcon|ImageLabel|false|true|pas d'icône du palier
+Card.SpeedOffer.OfferTitle|TextLabel|false|true|texte de Clément, le code ne l'écrit pas
+Card.SpeedOffer.OfferLine|TextLabel|false|true|le palier de l'offre n'est pas écrit
 PHOTO
 my $lua = "PHOTO_2312 = [==========[\n$photo]==========]\n" . <<'LUA';
 do
