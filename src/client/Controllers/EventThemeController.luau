@@ -29,8 +29,9 @@
 -- seule musique (celle du premier thème entré qui en a une). Coupé : un seul thème, exactement comme avant.
 --
 -- L-1023 (Clément 24/12, Shared/EventDecor) : quand le serveur publie le décor de DISCO ou de METEOR SHOWER (ses modèles sont dans
--- la place et l'interrupteur est allumé), la lumière du thème prend les valeurs de ses scripts (EventDecor.ThemeLight, pleine force)
--- et la teinte qui défile (Color1 à Color3) est coupée : elle recolorait tout l'écran. Sans décor publié : comme avant.
+-- la place et l'interrupteur est allumé), la lumière du thème prend les valeurs de ses scripts (EventDecor.ThemeLight, pleine force).
+-- La teinte qui défile de FX_Event_Disco (Color1 à Color3) est coupée partout, décor publié ou non (Clément 24/12, oui de
+-- Cantin) : elle recolorait tout l'écran, objets et caisses compris ; CcTint du modèle reste. Le reste, sans décor : comme avant.
 --
 -- API (client, bancs) :
 --   EventThemeController.Blend(orig, attrs, k, tint?) -> valeurs   pure : valeurs de lumière à la force k (0 = orig exact)
@@ -324,6 +325,11 @@ end
 -- Attributs du thème : ceux de son modèle FX ; décor publié : la lumière des scripts de Clément, sans la teinte qui défile.
 local function themeAttrs(id: string, model: Instance, decor: boolean): { [string]: any }
 	local attrs = model:GetAttributes()
+	if EventDecor ~= nil then
+		for _, name in EventDecor.TintDrop do
+			attrs[name] = nil
+		end
+	end
 	if decor then
 		for _, name in EventDecor.ThemeDrop do
 			attrs[name] = nil

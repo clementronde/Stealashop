@@ -115,6 +115,10 @@ end
 local function newModel(asset: string, size: number, color: Color3, bottomPivot: boolean): Model?
 	local assets = ReplicatedStorage:FindFirstChild("Assets")
 	local template = if assets then assets:FindFirstChild(asset, true) else nil
+	local decor = EventDecor.Assets()
+	if template ~= nil and decor ~= nil and template:IsDescendantOf(decor) then
+		template = nil -- modèles du décor (Assets/FX/Evenements) : lus par le décor seulement, jamais par la boule ni le météore d'avant
+	end
 	local model: Model
 	if template ~= nil and template:IsA("Model") then
 		model = template:Clone()

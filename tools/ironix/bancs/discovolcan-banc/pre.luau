@@ -1,7 +1,7 @@
 -- Interrupteurs, mutants et bouchons (avant la mise en place). Modes : on (modèles là, interrupteurs allumés), absent (interrupteurs
 -- allumés, modèles absents), off (modèles là, interrupteurs coupés). Un mutant joue dans le mode où sa règle se voit.
 local MUTANT = string.match(SCENARIO, "^mut%-(.+)$")
-MODE = if SCENARIO == "off" or MUTANT == "coupe" then "off" elseif SCENARIO == "absent" or MUTANT == "absent" then "absent" else "on"
+MODE = if SCENARIO == "off" or MUTANT == "coupe" or MUTANT == "piege" then "off" elseif SCENARIO == "absent" or MUTANT == "absent" then "absent" else "on"
 local function patch(key, from, to)
 	local source = SOURCES[key]
 	local at, stop = string.find(source, from, 1, true)
@@ -21,6 +21,7 @@ for _, name in { "EventDiscoReflections", "EventDiscoReflectionsPhone", "EventVo
 	switch(name .. "Dev", MODE ~= "off")
 end
 local S, D, C = "server/Services/EventActionsService.luau", "shared/EventDecor.luau", "shared/Config/EventActions.luau"
+local CTL = "client/Controllers/EventDecorController.luau"
 local MUTANTS = {
 	ouverture = { D, "Disco.OpenAngle = rad(44)", "Disco.OpenAngle = rad(40)" },
 	vitesse = { D, "Disco.Speed = rad(6.4)", "Disco.Speed = rad(6)" },
@@ -30,7 +31,14 @@ local MUTANTS = {
 	joueur = { S, "if ground ~= nil and not playerNear(ground, Config.Decor.RockPlayerClear) then", "if ground ~= nil then" },
 	nuit = { "client/Controllers/SkyController.luau", "local dusk = evening * (1 - nightShare)", "local dusk = evening" },
 	remise = { "client/Controllers/SkyController.luau", "Lighting.ExposureCompensation = baseExposure", "" },
-	teinte = { D, 'EventDecor.ThemeDrop = { "Color1", "Color2", "Color3", "AtmGlare", "ColorShiftTop" }', 'EventDecor.ThemeDrop = { "AtmGlare", "ColorShiftTop" }' },
+	teinte = { D, 'EventDecor.TintDrop = { "Color1", "Color2", "Color3" }', 'EventDecor.TintDrop = {}' },
+	piege = { S, "template = nil -- modèles du décor", "template = template -- modèles du décor" },
+	menage = { CTL, "\tif scene ~= nil then\n\t\tscene:Destroy()\n\tend\n", "" },
+	ciel = { CTL, "\t\trealSky.Parent = Lighting\n", "" },
+	boucle = { CTL, "\t\tloop:Disconnect() -- plus rien à dessiner : aucun travail par image\n", "" },
+	manque = { "client/Controllers/EventDecor/VolcanoScene.luau", "\t\tif source == nil then\n\t\t\treturn nil\n\t\tend\n", "" },
+	vfx = { CTL, "effects = not reduced and LiveFeatures.On(", "effects = LiveFeatures.On(" },
+	telephone = { D, "for i = 0, (if phone then 59 else 99) do", "for i = 0, 99 do" },
 	coupe = { S, "return if on and EventDecor.Ready(EventDecor.Kinds.Disco) then", "return if EventDecor.Ready(EventDecor.Kinds.Disco) then" },
 	absent = { D, "if folder == nil then\n\t\treturn false\n\tend\n\tif kind == EventDecor.Kinds.Disco then", "if kind == EventDecor.Kinds.Disco then return true end\n\tif folder == nil then\n\t\treturn false\n\tend\n\tif kind == EventDecor.Kinds.Disco then" },
 }

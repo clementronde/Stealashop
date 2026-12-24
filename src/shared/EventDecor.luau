@@ -137,8 +137,11 @@ EventDecor.ThemeLight = {
 	MeteorShower = { AtmColor = RGB(236, 150, 122), AtmDecay = RGB(176, 74, 56), AtmDensity = 0.13, AtmHaze = 0.8, AtmOffset = 0.35, CcTint = RGB(248, 234, 228), CcSaturationDelta = 0, CcContrastDelta = 0.02, CcBrightnessDelta = 0 },
 } :: { [string]: { [string]: any } }
 EventDecor.ThemeKind = { Disco = "Disco", MeteorShower = "Volcano" } :: { [string]: string } -- Id du thème (Config/AdminAbuse) -> Kind
--- Ce que le décor retire du thème d'avant : la teinte qui défile (elle recolore tout l'écran), et ce que ses scripts ne règlent pas.
-EventDecor.ThemeDrop = { "Color1", "Color2", "Color3", "AtmGlare", "ColorShiftTop" }
+-- La teinte qui défile de FX_Event_Disco (Color1 à Color3) recolore tout l'écran, objets compris : coupée partout, décor ou non
+-- (note de Clément du 24/12, oui de Cantin).
+EventDecor.TintDrop = { "Color1", "Color2", "Color3" }
+-- Ce que le décor retire en plus du thème d'avant : ce que ses scripts ne règlent pas.
+EventDecor.ThemeDrop = { "AtmGlare", "ColorShiftTop" }
 
 function Disco.Theta(t: number): number
 	return Disco.Speed * t

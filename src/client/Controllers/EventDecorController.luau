@@ -11,7 +11,7 @@
 -- téléphone sans EventDiscoReflectionsPhone : la boule et le ciel, sans taches ni lampes.
 -- Rien ne tourne par image tant qu'aucune scène n'est publiée (un relevé par seconde, sans création).
 --
--- API (client, bancs) : EventDecorController.GetState() -> { Kind, Zone, Effects, Evening, Sky, Loop } ; Poll() ; Step(dt)
+-- API (client, bancs) : EventDecorController.GetState() -> { Kind, Zone, Effects, Evening, Sky, Loop, Errors } ; Poll() ; Step(dt)
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -43,6 +43,7 @@ local eventSky: Sky? = nil -- ciel de l'événement, dans Lighting
 local realSky: Sky? = nil -- ciel de Clément, rangé pendant ce temps
 local skyName: string? = nil
 local loop: RBXScriptConnection? = nil
+local errors = 0 -- relevés ou images en erreur (bancs)
 
 local function sibling(name: string): any
 	local ok, value = pcall(function(): any
@@ -207,20 +208,22 @@ end
 local function poll()
 	local ok, err = pcall(refresh :: any) -- :: any : l'ancien solveur croit que pcall ne renvoie qu'une valeur
 	if not ok then
+		errors += 1
 		warn(`[EventDecorController] {err}`)
 	end
 	if (scene ~= nil or evening ~= eveningWanted) and loop == nil then
 		loop = RunService.Heartbeat:Connect(function(dt: number)
 			local okStep, errStep = pcall(step :: any, dt)
 			if not okStep then
+				errors += 1
 				warn(`[EventDecorController] {errStep}`)
 			end
 		end)
 	end
 end
 
-function EventDecorController.GetState(): { Kind: string?, Zone: number?, Effects: boolean, Evening: number, Sky: boolean, Loop: boolean }
-	return { Kind = kind, Zone = zone, Effects = scene ~= nil and effects, Evening = evening, Sky = eventSky ~= nil, Loop = loop ~= nil }
+function EventDecorController.GetState(): { Kind: string?, Zone: number?, Effects: boolean, Evening: number, Sky: boolean, Loop: boolean, Errors: number }
+	return { Kind = kind, Zone = zone, Effects = scene ~= nil and effects, Evening = evening, Sky = eventSky ~= nil, Loop = loop ~= nil, Errors = errors }
 end
 
 EventDecorController.Poll = poll -- bancs

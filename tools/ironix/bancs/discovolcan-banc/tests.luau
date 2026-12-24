@@ -20,15 +20,34 @@ if MODE ~= "absent" then
 	for name, at in { Coque_D = Vector3.new(-18.723, 37.5, 0), Coque_G = Vector3.new(18.723, 37.5, 0), Calotte = Vector3.new(0, 86.309, 0), Ballons = Vector3.new(0, 128.628, 0), Herse = Vector3.new(0, 101.731, 0) } do
 		make("Part", { Name = name, Anchored = true, Size = Vector3.new(4, 4, 4), CFrame = CFrame.new(at) }, ball)
 	end
+	make("Part", { Name = "Ceinture", Anchored = true, Size = Vector3.new(1, 4, 4), CFrame = CFrame.new(-0.45, 37.5, 0) }, ball)
+	make("Part", { Name = "Ceinture", Anchored = true, Size = Vector3.new(1, 4, 4), CFrame = CFrame.new(0.45, 37.5, 0) }, ball)
+	make("Sky", { Name = "SKY_Event_Disco" }, ev)
+	make("Sky", { Name = "SKY_Event_Volcano" }, ev)
+	local pieces, looks = folder(ev, "Pieces"), folder(ev, "Matieres")
+	for i = 0, 2 do
+		make("Part", { Name = "goutte" .. i, Anchored = true, Size = Vector3.new(1, 1, 1) }, pieces)
+	end
+	make("SurfaceAppearance", { Name = "magma_vif" }, looks)
+	make("SurfaceAppearance", { Name = "magma_moyen" }, looks)
+	for _, name in { "nappe_pres", "nappe_loin", "eclat", "rayon", "coulee", "jet_corps", "jet_langues", "traine" } do
+		ev:SetAttribute("Tex_" .. name, "rbxassetid://1")
+	end
 	ball:SetAttribute("Charniere_D", Vector3.new(-9, 73.4, 0))
 	ball:SetAttribute("Charniere_G", Vector3.new(9, 73.4, 0))
 	ball:SetAttribute("Ouverture", 44)
 	local volcano = make("Model", { Name = "ENV_Event_Volcano" }, ev)
 	volcano.PrimaryPart = make("Part", { Name = "Volcan_Roche", Anchored = true, CanCollide = true, Size = Vector3.new(20, 20, 20), CFrame = CFrame.new(0, 10, 0) }, volcano)
+	make("SurfaceAppearance", { Name = "SurfaceAppearance" }, volcano.PrimaryPart)
+	local chimney = make("Part", { Name = "Fumee_Panache", Anchored = true, Transparency = 1, Size = Vector3.new(4, 4, 4), CFrame = CFrame.new(0, 30, 0) }, volcano)
+	make("ParticleEmitter", { Name = "FX_FumeeVolcan_Panache", Rate = 4.6, Enabled = false }, chimney)
 	volcano:SetAttribute("Place", PLACE)
 	local meteor = make("Model", { Name = "ENV_Event_Meteor" }, ev)
 	meteor.PrimaryPart = make("Part", { Name = "Coeur", Anchored = true, Size = Vector3.new(4, 3, 3), CFrame = CFrame.new(0, 3, 0) }, meteor)
-	make("Part", { Name = "Eclat_01", Anchored = true, Size = Vector3.new(4, 4, 3), CFrame = CFrame.new(-1.2, 3.7, 2.6) }, meteor)
+	local shard = make("Part", { Name = "Eclat_01", Anchored = true, Size = Vector3.new(4, 4, 3), CFrame = CFrame.new(-1.2, 3.7, 2.6) }, meteor)
+	shard:SetAttribute("fendu", CFrame.new(1, 2, 3))
+	shard:SetAttribute("pret", CFrame.new(2, 3, 4))
+	shard:SetAttribute("eclats", CFrame.new(10, 1, 4))
 end
 moduleScript(SERVICES, "AdminAbuseService", "stub/AdminAbuseService")
 moduleScript(SERVICES, "TelemetryService", "stub/TelemetryService")
@@ -114,6 +133,7 @@ if MODE ~= "on" then
 	till(at + 14)
 	check(scene() == nil, "aucune scène publiée")
 	check(#named("EventDiscoBall") == 1, `la boule d'avant est dans le Workspace ({#named("EventDiscoBall")})`)
+	check(#named("EventDiscoBall") == 1 and named("EventDiscoBall")[1]:FindFirstChild("Coque_D") == nil and named("EventDiscoBall")[1]:FindFirstChild("Root") ~= nil, "c'est la boule provisoire du code : le modèle rangé dans Assets/FX/Evenements n'est pas pris par l'ancien code")
 	check(Actions.GetState().Decor == nil, "GetState : pas de décor")
 	local zone = Actions.GetState().Zone
 	check(#notifies(`crates in Zone {zone}`) > 0, "message d'avant, avec la zone tirée")
@@ -129,6 +149,18 @@ if MODE ~= "on" then
 	till(at + 10.7)
 	check(scene() == nil and #named("EventVolcano") == 0, "METEOR SHOWER : ni scène, ni volcan")
 	check(#named("EventMeteor") == 2, `les météores tombent tout de suite, comme avant ({#named("EventMeteor")})`)
+	check(named("EventMeteor")[1]:FindFirstChild("Eclat_01") == nil, "le météore provisoire du code, pas le modèle du décor")
+	stop()
+	section("Client : démarrage et événements entiers sans décor")
+	local cl = decorClient(A)
+	local base = cl.look()
+	at = launch("Disco")
+	for _ = 1, 150 do
+		cl.beat(0.1)
+	end
+	local state = cl.Decor.GetState()
+	check(state.Errors == 0 and state.Kind == nil and not state.Loop and cl.live() == cl.idle, `démarrage sans erreur, aucune boucle ({state.Errors} erreur)`)
+	check(#named("EventDecorDisco") + #named("EventDecorVolcano") == 0 and cl.sameLook(base) and cl.RealSky.Parent == cl.Lighting and #cl.Lighting:GetChildren() == 1, "rien de créé, lumière et ciel du jeu")
 	stop()
 	summary("banc discovolcan " .. SCENARIO)
 	return
@@ -264,7 +296,8 @@ do
 		fx:SetAttribute(name, value)
 	end
 	local before, after = Theme.ThemeAttrs("Disco", fx, false), Theme.ThemeAttrs("Disco", fx, true)
-	check(before.Color1 ~= nil and before.CcSaturationDelta == -0.45 and before.Strength == 0.8, "2k sans décor : les attributs du modèle FX, comme avant")
+	check(before.Color1 == nil and before.Color2 == nil and before.Color3 == nil, "2k sans décor aussi, la teinte qui défile (Color1 à Color3) est coupée")
+	check(before.CcSaturationDelta == -0.45 and before.Strength == 0.8 and before.CycleTime == 15 and before.AtmGlare == 0, "2k' sans décor : le reste des attributs du modèle FX, comme avant")
 	check(after.Color1 == nil and after.Color2 == nil and after.Color3 == nil, "2l avec le décor : la teinte qui défile (Color1 à Color3) est coupée")
 	check(after.AtmColor == Color3.fromRGB(134, 84, 176) and after.CcSaturationDelta == 0.06 and after.CcContrastDelta == 0.08 and after.AtmDensity == 0.24 and after.Strength == 1 and after.MusicName == "MUS_Event_Disco", "2m lumière du soir de son script, musique gardée")
 	local volcano = Theme.ThemeAttrs("MeteorShower", fx, true)
@@ -407,5 +440,236 @@ do
 	end
 	check(bad == 0, `5a rue pleine de joueurs : aucune roche à moins de 12 studs de l'un d'eux ({#rocks()} roches, {bad} trop près)`)
 	stop()
+end
+section("6. Client : les vrais modules, du démarrage à la fin (PC, téléphone, VISUAL EFFECTS OFF, jour, nuit, arrêt, réapparition)")
+do
+	for _, p in Players:GetPlayers() do
+		if string.sub(p.Name, 1, 5) == "Foule" then
+			leave(p)
+		end
+	end
+	moveTo(A, Vector3.new(190, 3, 0))
+	moveTo(B, Vector3.new(330, 3, 0))
+	flush()
+	local Settings = sharedModule("Config/Settings")
+	local Night = sharedModule("Config/Night")
+	local cl = decorClient(A)
+	local L = cl.Lighting
+	local base = cl.look()
+	local function st()
+		return cl.Decor.GetState()
+	end
+	local function decors()
+		return #named("EventDecorDisco") + #named("EventDecorVolcano")
+	end
+	local function count(root, class, name)
+		local n = 0
+		for _, d in (if root then root:GetDescendants() else {}) do
+			if d.ClassName == class and (name == nil or d.Name == name) and (class ~= "Beam" or name ~= "on" ) then
+				n += 1
+			end
+		end
+		return n
+	end
+	local function shown(root, name)
+		local n = 0
+		for _, d in (if root then root:GetDescendants() else {}) do
+			if d.ClassName == "Beam" and d.Name == name and d.Enabled ~= false then
+				n += 1
+			end
+		end
+		return n
+	end
+	local function beatTill(t)
+		while Workspace:GetServerTimeNow() < t do
+			cl.beat(0.1)
+		end
+	end
+	local function clean(label)
+		check(decors() == 0 and not st().Loop and cl.live() == cl.idle and st().Kind == nil, `{label} : aucun objet, aucune boucle ni connexion qui reste ({decors()} dossiers, {cl.live() - cl.idle} connexions)`)
+		check(cl.RealSky.Parent == L and #L:GetChildren() == 1 and cl.sameLook(base), `{label} : ciel de Clément remis, lumière rendue à l'identique (Brightness {L.Brightness}, exposition {L.ExposureCompensation})`)
+	end
+	cl.beat(2)
+	check(decors() == 0 and not st().Loop and st().Errors == 0 and cl.sameLook(base), "6a au repos : rien de créé, aucune boucle")
+
+	-- DISCO sur PC, de jour
+	local at = launch("Disco")
+	cl.beat(3)
+	local F = named("EventDecorDisco")[1]
+	local g = scene():GetAttribute("Ball_2")
+	check(st().Kind == "Disco" and st().Zone == 2 and st().Effects and st().Loop and st().Sky and st().Errors == 0 and F ~= nil, `6b DISCO : la boule de la rue 2, où est le joueur ({st().Zone}, {st().Errors} erreur)`)
+	check(L:FindFirstChild("SKY_Event_Disco") ~= nil and cl.RealSky.Parent == nil, "6c ciel du soir à la place de celui du jeu")
+	check(near(L.Brightness, 1.35, 1e-6) and near(L.ExposureCompensation, -0.15, 1e-6) and near(L.EnvironmentDiffuseScale, 0.6, 1e-6), `6d soirée écrite par SkyController après son fondu (Brightness {L.Brightness})`)
+	check(shown(F, "Eclat") == 100 and shown(F, "Rayon") == 50 and shown(F, "Nappe") == 2 and count(F, "SpotLight") == 4, `6e PC : 100 éclats, 50 rayons, 2 nappes, 4 lampes ({shown(F, "Eclat")}, {shown(F, "Rayon")}, {shown(F, "Nappe")}, {count(F, "SpotLight")})`)
+	local openAt = scene():GetAttribute("OpenAt")
+	check(openAt == nil, "6f pas encore de vague : la boule est fermée")
+	beatTill(at + 11.5)
+	openAt = scene():GetAttribute("OpenAt")
+	beatTill(openAt + 1.5)
+	do -- positions comparées aux formules de son script (PLACE tournée de 90 degrés, tout tourne de 6,4 degrés par seconde)
+		local theta = math.rad(6.4) * (Workspace:GetServerTimeNow() - at)
+		local ball = F:FindFirstChild("ENV_Event_DiscoBall")
+		local top = ball:FindFirstChild("Calotte").Position
+		check(near3(top, g.X, g.Y + 62 + 86.309, g.Z, 0.01), `6g la boule au milieu de la rue, 62 studs au-dessus du sol ({top})`)
+		local shell = ball:FindFirstChild("Coque_D").Position
+		check(near3(shell, g.X - 40.9323764 * math.sin(theta), g.Y + 62 + 54.3298645, g.Z + 40.9323764 * math.cos(theta), 0.01), `6h coque ouverte de 44 degrés et tournée avec la fête ({shell})`)
+		local spot
+		for _, d in F:GetDescendants() do
+			if d.ClassName == "Beam" and d.Name == "Nappe" and spot == nil then
+				spot = d.Attachment0.WorldCFrame.Position
+			end
+		end
+		check(spot ~= nil and near3(spot, g.X - 118 * math.cos(theta), g.Y + 0.18, g.Z - 118 * math.sin(theta), 0.01), `6i une tache au sol, à 0,18 stud, tourne autour de l'axe de la boule ({spot})`)
+	end
+	beatTill(openAt + 4.2)
+	check(near(F:FindFirstChild("ENV_Event_DiscoBall"):FindFirstChild("Coque_D").Position.Y, g.Y + 62 + 37.5, 0.01), "6j refermée 4 s après")
+	-- réapparition
+	spawnCharacter(A, Vector3.new(190, 3, 0))
+	cl.beat(1.5)
+	check(st().Kind == "Disco" and st().Errors == 0 and decors() == 1 and near(L.Brightness, 1.35, 1e-6), "6k réapparition du joueur : la soirée continue, sans erreur")
+	-- téléphone
+	cl.input.PreferredInput = Enum.PreferredInput.Touch
+	cl.beat(1.5)
+	F = named("EventDecorDisco")[1]
+	check(decors() == 1 and shown(F, "Eclat") == 60 and count(F, "SpotLight") == 1 and st().Errors == 0, `6l téléphone : 60 éclats, une seule lampe ({shown(F, "Eclat")}, {count(F, "SpotLight")})`)
+	cl.input.PreferredInput = Enum.PreferredInput.KeyboardAndMouse
+	-- VISUAL EFFECTS OFF
+	A:SetAttribute(Settings.VfxAttribute, false)
+	cl.beat(1.5)
+	F = named("EventDecorDisco")[1]
+	check(decors() == 1 and count(F, "Beam") == 0 and count(F, "SpotLight") == 0 and F:FindFirstChild("ENV_Event_DiscoBall") ~= nil and not st().Effects and st().Sky and st().Errors == 0, `6m VISUAL EFFECTS OFF : la boule et le ciel restent, ni tache ni lampe ({count(F, "Beam")} Beams)`)
+	local before = F:FindFirstChild("ENV_Event_DiscoBall"):FindFirstChild("Coque_D").Position
+	cl.beat(1)
+	check((F:FindFirstChild("ENV_Event_DiscoBall"):FindFirstChild("Coque_D").Position - before).Magnitude > 0.5, "6n elle tourne toujours")
+	A:SetAttribute(Settings.VfxAttribute, nil)
+	-- de nuit
+	Workspace:SetAttribute("NightPhase", "Night")
+	cl.beat(Night.Sky.TransitionTime + 2)
+	check(L.Brightness == Night.Sky.NightBrightness and L.ExposureCompensation == 0.1 and L.EnvironmentDiffuseScale == 1 and st().Kind == "Disco", `6o de nuit : la nuit seule, la soirée ne s'y ajoute pas (Brightness {L.Brightness})`)
+	Workspace:SetAttribute("NightPhase", "Day")
+	cl.beat(Night.Sky.TransitionTime + 2)
+	check(near(L.Brightness, 1.35, 1e-6), "6p au matin la soirée revient")
+	-- arrêt en plein milieu
+	stop()
+	cl.beat(4)
+	check(st().Errors == 0, `6q arrêt en plein milieu sans erreur ({st().Errors})`)
+	clean("6r DISCO arrêté")
+
+	-- METEOR SHOWER sur PC
+	at = launch("MeteorShower")
+	beatTill(at + 3.05)
+	local V = named("EventDecorVolcano")[1]
+	local server = named("EventVolcano")[1]
+	check(st().Kind == "Volcano" and V ~= nil and st().Errors == 0 and L:FindFirstChild("SKY_Event_Volcano") ~= nil, `6s METEOR SHOWER : éruption dessinée, ciel du volcan ({st().Errors} erreur)`)
+	check(cl.sameLook(base), "6t pas de soirée pour le volcan : lumière du jeu")
+	check(shown(V, "Coulee") == 4 and count(V, "Beam", "Coulee") == 12, `6u coulées révélées du haut vers le bas : 4 sur 12 à 3 s ({shown(V, "Coulee")})`)
+	check(count(V, "Beam", "Jet") == 86 and shown(V, "Jet") > 0, `6v colonne : 43 nappes de deux Beams ({count(V, "Beam", "Jet")})`)
+	local smoke = server:FindFirstChild("FX_FumeeVolcan_Panache", true)
+	check(smoke.Enabled == true and smoke.Rate == 4.6, "6w fumées allumées dès le début, à leur débit")
+	beatTill(at + 7)
+	check(shown(V, "Coulee") == 12 and count(V, "Part", "Goutte") > 0 and count(V, "Part", "Goutte") <= 40, `6x à 7 s : toute la coulée, des gouttes, 40 au plus ({count(V, "Part", "Goutte")})`)
+	beatTill(at + 12)
+	do -- une roche en vol : sa traînée part du point de l'arc (fonction traj de son script)
+		local list2 = rocks()
+		local now = Workspace:GetServerTimeNow()
+		local found, wanted = 0, 0
+		for _, rock in list2 do
+			local to, k, side = rock:GetAttribute("To"), (now - rock:GetAttribute("At")) / rock:GetAttribute("Flight"), rock:GetAttribute("Side")
+			local from = Vector3.new(-1000, 570, 0)
+			local arc = 4 * math.max(140, 0.275 * (to - from).Magnitude - 140) * k * (1 - k)
+			local want = Vector3.new(from.X + (to.X - from.X) * k, from.Y + (to.Y - from.Y) * k + arc, from.Z + (to.Z - from.Z) * k + 4 * side * k * (1 - k))
+			wanted += 1
+			for _, d in V:GetDescendants() do
+				if d.ClassName == "Beam" and d.Name == "TraineFeu" and (d.Attachment0.WorldCFrame.Position - want).Magnitude < 0.05 then
+					found += 1
+					break
+				end
+			end
+		end
+		check(wanted == 2 and found == 2 and #named("ENV_Event_Meteor") == 0 and count(V, "Model", "ENV_Event_Meteor") == 2, `6y deux roches en vol sur leur arc, grosses, sans leur coffre ({found} sur {wanted})`)
+		check(count(V, "Part", "Coeur") == 0 and shown(V, "TraineFumee") > 0, "6z traînée de feu et de fumée")
+	end
+	beatTill(at + 16.5)
+	local M = named("EventMeteor")[1]
+	check(M ~= nil and count(V, "Model", "ENV_Event_Meteor") == 0 and count(V, "Part", "Ombre") == 0 and st().Errors == 0, "6A posées : les roches en vol et leurs ombres sont retirées")
+	do
+		local pos = M:GetPivot().Position
+		moveTo(A, Vector3.new(pos.X, 3, pos.Z + 7), Vector3.new(0, 0, -1))
+		equipCasse(A)
+		for _ = 1, 21 do
+			fireAs(A, "HitWindow", M:GetAttribute("WindowId"))
+			cl.beat(0.3)
+		end
+		cl.beat(1)
+		local piece = M:FindFirstChild("Eclat_01")
+		check(M:GetAttribute("MeteorHits") == 39 and near3(piece.Position, pos.X + 1, pos.Y + 2, pos.Z + 3, 0.01), `6B 21 coups sur 60 : fendu, l'éclat va à sa place « fendu » ({piece.Position - pos})`)
+		check(count(V, "Part", "CoeurMagma") == 1, "6C le cœur de magma luit dans la fente")
+	end
+	stop()
+	cl.beat(3)
+	check(st().Errors == 0 and #named("EventVolcano") == 0, "6D arrêt en plein milieu sans erreur")
+	clean("6E METEOR SHOWER arrêté")
+	-- téléphone et VISUAL EFFECTS OFF
+	cl.input.PreferredInput = Enum.PreferredInput.Touch
+	A:SetAttribute(Settings.VfxAttribute, false)
+	at = launch("MeteorShower")
+	beatTill(at + 4)
+	V, server = named("EventDecorVolcano")[1], named("EventVolcano")[1]
+	check(count(V, "Beam", "Jet") == 40 and server:FindFirstChild("FX_FumeeVolcan_Panache", true).Enabled == false and count(V, "SurfaceLight") == 0 and st().Errors == 0, `6F téléphone, VISUAL EFFECTS OFF : 20 nappes, pas de fumée, pas de lueur ({count(V, "Beam", "Jet")})`)
+	stop()
+	cl.beat(3)
+	cl.input.PreferredInput = Enum.PreferredInput.KeyboardAndMouse
+	A:SetAttribute(Settings.VfxAttribute, nil)
+	clean("6G fini")
+
+	section("7. Un modèle ou un attribut manquant : pas d'erreur, ce qui manque ne s'affiche pas")
+	local ev = ReplicatedStorage.Assets.FX.Evenements
+	for _, name in { "Pieces", "Matieres", "SKY_Event_Disco", "SKY_Event_Volcano" } do
+		ev:FindFirstChild(name):Destroy()
+	end
+	for name in ev:GetAttributes() do
+		ev:SetAttribute(name, nil)
+	end
+	ev.ENV_Event_DiscoBall:SetAttribute("Charniere_D", nil)
+	ev.ENV_Event_Meteor.Eclat_01:SetAttribute("fendu", nil)
+	ev.ENV_Event_Volcano:FindFirstChild("FX_FumeeVolcan_Panache", true):Destroy()
+	moveTo(A, Vector3.new(190, 3, 0))
+	at = launch("Disco")
+	beatTill(at + 15)
+	check(st().Kind == "Disco" and st().Errors == 0 and #named("EventDecorDisco") == 1 and not st().Sky and cl.RealSky.Parent == L, `7a DISCO sans ciel, sans images ni charnière : joué sans erreur, le ciel du jeu reste ({st().Errors})`)
+	stop()
+	cl.beat(4)
+	clean("7b DISCO incomplet arrêté")
+	at = launch("MeteorShower")
+	beatTill(at + 16.5)
+	V = named("EventDecorVolcano")[1]
+	check(st().Kind == "Volcano" and st().Errors == 0 and V ~= nil and count(V, "Part", "Goutte") == 0 and count(V, "Part", "Ombre") == 0, `7c METEOR SHOWER sans Pieces ni Matieres : ni goutte ni ombre, aucune erreur ({st().Errors})`)
+	M = named("EventMeteor")[1]
+	do
+		local pos = M:GetPivot().Position
+		local rest = M:FindFirstChild("Eclat_01").Position
+		moveTo(A, Vector3.new(pos.X, 3, pos.Z + 7), Vector3.new(0, 0, -1))
+		equipCasse(A)
+		for _ = 1, 21 do
+			fireAs(A, "HitWindow", M:GetAttribute("WindowId"))
+			cl.beat(0.3)
+		end
+		cl.beat(1)
+		check(st().Errors == 0 and (M:FindFirstChild("Eclat_01").Position - rest).Magnitude < 0.01, "7d éclat sans attribut « fendu » : il ne bouge pas")
+	end
+	stop()
+	cl.beat(3)
+	clean("7e METEOR SHOWER incomplet arrêté")
+	ev.ENV_Event_DiscoBall.Coque_G:Destroy()
+	ev.ENV_Event_Volcano:SetAttribute("Place", nil)
+	at = launch("Disco")
+	beatTill(at + 14)
+	check(scene() == nil and st().Kind == nil and decors() == 0 and st().Errors == 0 and #named("EventDiscoBall") == 1 and named("EventDiscoBall")[1]:FindFirstChild("Coque_D") == nil, "7f boule sans sa coque : pas de décor, la boule d'avant, aucune erreur")
+	stop()
+	at = launch("MeteorShower")
+	beatTill(at + 12)
+	check(scene() == nil and st().Kind == nil and decors() == 0 and #named("EventVolcano") == 0 and st().Errors == 0 and cl.sameLook(base), "7g volcan sans Place : pas de décor, aucune erreur")
+	stop()
+	cl.beat(2)
 end
 summary("banc discovolcan " .. SCENARIO)

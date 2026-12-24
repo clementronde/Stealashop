@@ -22,7 +22,7 @@ shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
 LABEL="banc discovolcan (décor de DISCO et de METEOR SHOWER)"
-SCENARIOS="${*:-on absent off mut-ouverture mut-vitesse mut-traj mut-vol mut-rue mut-joueur mut-nuit mut-remise mut-teinte mut-coupe mut-absent}"
+SCENARIOS="${*:-on absent off mut-ouverture mut-vitesse mut-traj mut-vol mut-rue mut-joueur mut-nuit mut-remise mut-teinte mut-coupe mut-absent mut-piege mut-menage mut-ciel mut-boucle mut-manque mut-vfx mut-telephone}"
 if [ ! -f "$SRC/server/Services/EventActionsService.luau" ]; then
 	echo "$LABEL : SAUTÉ, pas d'EventActionsService : 0 vérification(s), 0 échec(s)"
 	exit 0
@@ -30,7 +30,7 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 BASE202="$N/a66-banc/autres-bancs/a30-banc"
-FILES="shared server/Services/BatService.luau server/Services/CarryService.luau server/Services/GuardService.luau server/Services/StoreHeistService.luau server/Services/WindowService.luau server/Services/ToolService.luau server/Services/StatsService.luau server/Services/TruckEventService.luau server/Services/Heist server/Services/ItemRainService.luau server/Services/EventActionsService.luau client/Controllers/BatController.luau client/Controllers/HitController.luau client/Controllers/TruckController.luau client/Controllers/SkyController.luau client/Controllers/EventThemeController.luau"
+FILES="shared server/Services/BatService.luau server/Services/CarryService.luau server/Services/GuardService.luau server/Services/StoreHeistService.luau server/Services/WindowService.luau server/Services/ToolService.luau server/Services/StatsService.luau server/Services/TruckEventService.luau server/Services/Heist server/Services/ItemRainService.luau server/Services/EventActionsService.luau client/Controllers/BatController.luau client/Controllers/HitController.luau client/Controllers/TruckController.luau client/Controllers/SkyController.luau client/Controllers/EventThemeController.luau client/Controllers/EventDecorController.luau client/Controllers/EventDecor"
 assemble() { # assemble <scénario> <sortie>
 	{
 		printf -- '--!nocheck\nSCENARIO = "%s"\n' "$1"
@@ -40,6 +40,7 @@ assemble() { # assemble <scénario> <sortie>
 		tr -d '\r' < "$H/pre.luau"
 		cat "$N/a134-banc/levier-force.luau" "$N/a134-banc/coups-en-rafale.luau" "$N/a202-banc/pre.luau" "$BASE202/setup.luau"
 		cat "$N/a114-banc/autres-bancs/a103-banc/head.luau" "$N/a202-banc/head.luau" "$N/a453-banc/harnais/head453.luau"
+		tr -d '\r' < "$H/client.luau"
 		tr -d '\r' < "$H/tests.luau"
 	} > "$2"
 	sed -E -i -f "$N/f56-banc/patches/a202.sed" "$2"
