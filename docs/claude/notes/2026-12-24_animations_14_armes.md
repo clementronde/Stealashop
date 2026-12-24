@@ -1,6 +1,6 @@
 # 14 armes neuves des zones 7 à 12 : animations (texte pour la liaison, sans numéro)
 
-**Validé par Clément le 24/12 au soir. Pas encore publié : il lance la commande lui-même.** 112 animations, toutes neuves : pour chaque arme, une attente et trois coups, chacun en deux versions (haut du corps pour marcher, `_Full` corps entier à l'arrêt).
+**EN REPRISE (24/12, 22 h 45) : Clément veut des attaques propres à chaque arme. Les noms de modèles en bas de page restent bons ; les coups, durées et lignes de contrat ci-dessous vont changer.** 112 animations, toutes neuves : pour chaque arme, une attente et trois coups, chacun en deux versions (haut du corps pour marcher, `_Full` corps entier à l'arrêt).
 Toutes à UNE main, la droite (Clément, 24/12), sur la base des coups déjà validés ; exceptions validées par Clément : les baguettes, une dans chaque main, et le bélier, porté à deux bras. Aucune réaction de joie.
 
 ## 1. Les armes
