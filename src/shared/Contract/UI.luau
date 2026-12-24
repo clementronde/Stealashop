@@ -2849,6 +2849,31 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-1036 (24/12, Features.LockDuelIntro / …Dev ; LockDuelController, UI/DuelBandes, Config/LockTrap.Duel) : écran de duel du verrou.
+-- Éteint au repos ; le code en joue une copie et n'écrit rien dans l'original. Absent : pas d'écran, le compteur tout de suite.
+do
+	local elements: { Element } = {
+		{ Path = "Dim" },
+		{ Path = "Stage.Fit", Class = "UIScale" },
+		{ Path = "Stage.Versus", Class = "ImageLabel" },
+		{ Path = "Stage.Versus.VersusText", Class = "TextLabel" },
+		{ Path = "Stage.Bands.OwnerBand.Speed" },
+		{ Path = "Stage.Bands.OwnerBand.Owner.Portrait", Class = "ViewportFrame" },
+		{ Path = "Stage.Bands.OwnerBand.Owner_Text.PlayerName", Class = "TextLabel" },
+		{ Path = "Stage.Bands.OwnerBand.Owner_Text.PlayerNameShadow", Class = "TextLabel" },
+		{ Path = "Stage.Bands.ThiefBand.Speed" },
+		{ Path = "Stage.Bands.ThiefBand.Thief_1_Text.Role", Class = "TextLabel" },
+		{ Path = "Stage.Bands.ThiefBand.Thief_1_Text.RoleShadow", Class = "TextLabel" },
+	}
+	for index = 1, 5 do
+		local band = `Stage.Bands.ThiefBand.Thief_{index}`
+		table.insert(elements, { Path = `{band}.Portrait`, Class = "ViewportFrame" })
+		table.insert(elements, { Path = `{band}_Text.PlayerName`, Class = "TextLabel" })
+		table.insert(elements, { Path = `{band}_Text.PlayerNameShadow`, Class = "TextLabel" })
+	end
+	table.insert(UI.Screens, { Name = "UI_LockDuel", Class = "ScreenGui", Optional = true, Elements = elements })
+end
+
 -- L-856 (Clément, L-892 point 8 ; maquette UI-019 v7) : POLLS et titres de la semaine du panneau admin (Admin/PanelV6b ;
 -- Features.AdminPollsTab, AdminTitlesTab). Tout est facultatif : absent, repli gris du code aux mêmes noms. WeeklyList est
 -- cherchée à toute profondeur (TitlesSection de la v7, TargetBoostSection de la v5).
