@@ -5,6 +5,7 @@
 #   course   vrai TreadmillFxController sur les dix modèles (attributs relevés dans la place DEV ouverte dans Studio, par MCP, le 23/12) :
 #            chaque pièce à plusieurs instants contre la fonction motion de la NOTE de Clément (pas celle du jeu) et contre
 #            des angles écrits à la main ; coups, arrêt, VISUAL EFFECTS OFF, distance, hors champ, autre joueur.
+#   tri      Sorting (24/12) : ses colis suivent la ligne Path01 à Path37 et reviennent en boucle ; places écrites à la main.
 # Passes on (zones 7 à 12 ouvertes), today (zones du dépôt), off (interrupteur coupé) ; puis des mutants sur une copie.
 # Faux Roblox : fidelitemonde-banc/monde.luau.   bash run.sh [racine du dépôt]     VERBOSE=1 : lignes ok
 set -u
@@ -77,6 +78,9 @@ mutant "amorti du coup oublié" $F 's/g = math\.exp\(-a\.RunDecay \* u\)/g = 1/'
 mutant "marteau : coup au départ" $F 's/period, last = a\.RunPeriod, 0/period = a.RunPeriod/'
 mutant "place des pièces pas rendue" $F 's/^				save\(anim, part, "CFrame"\)/				local _ = nil/'
 mutant "écrit hors du champ" $F 's/anim\.center ~= nil and PerfLite/false and PerfLite/'
+mutant "colis du tri : la ligne ignorée" $F 's/if a\.RunPath and follow/if false and follow/'
+mutant "colis du tri : pas de boucle" $F 's/local v = \(phase \+ speed \* t\) % 1/local v = math.min(phase + speed * t, 1)/'
+mutant "colis du tri : taille pas rendue" $F 's/^		save\(anim, entry\.part, "Size"\)/		local _ = nil/'
 mutant "réglage VISUAL EFFECTS ignoré" $F 's/^	if not Settings\.VfxReduced\(localPlayer\) then/	if true then/'
 echo "$NAME : $total vérification(s), $failed échec(s)"
 [ "$failed" -eq 0 ]
