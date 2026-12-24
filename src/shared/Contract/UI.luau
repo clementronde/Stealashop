@@ -1658,6 +1658,16 @@ table.insert(UI.Screens, {
 		{ Path = "Card.Message", Class = "TextLabel", Optional = true, Note = "le conseil garde le texte posé par Clément" },
 		{ Path = "Card.InviteButton", Class = BUTTON, Optional = true, Note = "pas d'invitation depuis le conseil" },
 		{ Path = "Card.CloseButton", Class = BUTTON, Optional = true, Note = "le conseil s'éteint seul (HelpInvite.Duration)" },
+		-- L-977 point 7 (Clément 24/12) : offre du palier Speed suivant (Features.SpeedOfferNextTier). SpeedOffer remplace Icon et
+		-- Message le temps de l'offre ; le code écrit OfferIcon, OfferLine et Amount, jamais OfferTitle.
+		{ Path = "Card.Icon", Class = "ImageLabel", Optional = true },
+		{ Path = "Card.SpeedButton", Class = BUTTON, Optional = true, Note = "l'offre de Speed ouvre la boutique Robux" },
+		{ Path = "Card.SpeedButton.Price", Class = "GuiObject", Optional = true, Note = "prix de l'offre pas affiché" },
+		{ Path = "Card.SpeedButton.Price.Amount", Class = "TextLabel", Optional = true, Note = "prix de l'offre pas affiché" },
+		{ Path = "Card.SpeedOffer", Class = "Frame", Optional = true, Note = "l'offre s'écrit dans Message" },
+		{ Path = "Card.SpeedOffer.OfferIcon", Class = "ImageLabel", Optional = true, Note = "pas d'icône du palier" },
+		{ Path = "Card.SpeedOffer.OfferTitle", Class = "TextLabel", Optional = true, Note = "texte de Clément, le code ne l'écrit pas" },
+		{ Path = "Card.SpeedOffer.OfferLine", Class = "TextLabel", Optional = true, Note = "le palier de l'offre n'est pas écrit" },
 	} :: { Element },
 })
 -- Vague 73 (a255, L-241 point 4, L-248 ; décision de Cantin du 18/11) : l'inventaire est la réserve d'UI_Displayed, sous
