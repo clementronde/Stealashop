@@ -1,6 +1,6 @@
 # Quêtes de nuit et alarme en panne (L-1043, L-1024 point 1 ; Clément et Cantin, 24/12)
 
-Base `32952f16`, commits `abdca5c2` (règles), `2c0d20e4` (écrans de Clément, nuit jugée à l'aube) et `ad9d8b0a` (panneau du verrou). Statut : **Codé · Vérifié auto**, pas joué. Rien poussé, liaison pas touchée, place pas ouverte.
+Base `32952f16`, commits `abdca5c2` (règles), `2c0d20e4` (écrans de Clément, nuit jugée à l'aube), `ad9d8b0a` (panneau du verrou) et `750306b0` (corrections de la relecture). Statut : **Codé · Vérifié auto**, pas joué. Rien poussé, liaison pas touchée, place pas ouverte.
 Interrupteur : `NightQuests = false`, `NightQuestsDev = true` (sauvegarde et objets volés : DEV seul jusqu'à l'essai de Cantin). Lu au démarrage du serveur. Coupé : la nuit d'avant, verrou compris.
 
 ## Ce que le joueur voit au DEV
@@ -10,15 +10,18 @@ Interrupteur : `NightQuests = false`, `NightQuestsDev = true` (sauvegarde et obj
 - **À l'aube, s'il a tenu**, les autres lisent « Bob survived the night! » (annonce ordinaire dans tous les cas : aucun écran de Clément ne la remplace).
 
 ## La nuit perdue (règle du 24/12 au soir)
-Jugée à l'aube : perdue s'il manque un objet pris dans sa boutique pendant la nuit et mis en sûreté par un voleur. Ne manque pas : repris en route ; revolé au voleur et rapporté chez soi ; racheté avec Revenge avant l'aube. Les nuits gagnées restent gagnées.
+Jugée à l'aube : perdue si un objet pris dans sa boutique pendant la nuit n'est pas repris, qu'il soit chez un voleur, dans ses bras ou tombé dehors. Repris : revenu en route ; revolé au voleur et rapporté chez soi, même vendu ou donné à la renaissance ensuite ; racheté avec Revenge avant l'aube, pour ce vol-là (la copie d'un vol du jour n'efface pas celui de la nuit). Les nuits gagnées restent gagnées.
+
+## Objets rangés une fois choisi
+Plus de la moitié du revenu exposé au moment de la panne retiré par le propriétaire lui-même : il en est prévenu une fois, tout de suite (« Too many items put away: put them back, or this night won't count! »). Au bout de 20 s en tout dans la nuit, elle ne compte plus, ni gagnée ni perdue, même s'il remet tout juste avant l'aube. Ces 20 s laissent déplacer un objet. Un objet volé n'est jamais « rangé », quoi qu'il devienne ; un objet remis, ou un autre exposé à sa place, compte. Valeurs : `StashShare`, `StashSeconds`.
 
 ## Règles prises en plus de celles du chef (V0)
-1. **Vol encore en route à l'aube** : la nuit est gagnée.
+1. **Objets rangés** : les 20 s de battement ci-dessus sont une V0 ajoutée par moi.
 2. **Objet pris avant la nuit** et déposé pendant : ne compte pas, même lâché dehors puis ramassé par un autre. Pris la nuit et déposé par un second voleur : compte.
 3. **Absent** : moins de 3 studs en 2 min (L-439). Le serveur ne voit pas les touches : resté 2 min sur son tapis, un joueur compte comme absent, donc jamais choisi.
 4. **Débutant** : moins de 10 min de jeu, ou encore protégé des vols (15 min). Un joueur sur l'écran de chargement n'est pas choisi non plus.
 5. **Verrou payé** : tout verrou en cours qui n'est pas le verrou gratuit (acheté, offre de 30 min, posé par un admin). Il passe aussi devant le panneau OUT OF ORDER : le temps du verrou s'affiche.
-6. **Long Lock** et VIP rallongent le verrou gratuit : en panne, plus de verrou à rallonger, pour eux aussi. À trancher, voir la question.
+6. **Long Lock** et VIP rallongent le verrou gratuit : en panne, plus de verrou à rallonger, pour eux aussi. À trancher par Cantin ; pour l'inverser au banc : `LONG_LOCK_KEPT` dans `tests.luau`.
 7. « Choisi la nuit d'avant » se retient par compte : partir et revenir ne l'efface pas.
 8. Le titre se met tout seul à la première nuit gagnée, et seulement à qui n'en montre aucun. Il est exclu de GIVE TITLE (note de Clément).
 9. **Récompense pas encore livrée** : ni image, ni « WIN THIS AURA » sur les écrans. Rien n'est promis avant d'exister.
@@ -26,10 +29,7 @@ Jugée à l'aube : perdue s'il manque un objet pris dans sa boutique pendant la 
 11. Un bandeau ou une annonce qui n'a pas pu se montrer en 20 s est perdu ; le rappel et le repère se cachent, puis reviennent sans rejouer l'entrée.
 12. Haut de l'écran : l'annonce passe par la file existante et attend sa place ; la rangée des événements se cache pour elle. Le rappel s'efface devant toute autre carte et se tient sous la rangée des événements.
 13. Dalle du verrou « éteinte » : couleur assombrie de 60 %, sans néon, le temps de la panne. Rendue telle quelle ensuite.
-14. `NightCycleService.SkipTo` marche maintenant aussi au jeu DEV (avant : Studio seulement), pour l'essai ; TEST, LAB et PROD le refusent toujours.
-
-## Limite connue, pas traitée
-Un propriétaire en panne peut ranger ses objets dans son inventaire et tenir la nuit sans risque. Il perd son revenu pendant ce temps, et les récompenses ne donnent ni argent ni puissance.
+14. `NightCycleService.SkipTo` marche aussi au jeu DEV quand `NightQuests` est allumé (avant : Studio seulement), pour l'essai ; TEST, LAB et PROD le refusent toujours.
 
 ## Pas fait, à mettre en lot
 - **Titre animé** (reflet, cinq étoiles, `TitleStyles/NightSurvivor/Layout`) : pas court. La fonction à copier, `tools/clement/titre_night_survivor_dev.luau`, n'est pas dans le dépôt (cherchée jusqu'à `07557d87`), et il faut toucher `PlayerTitleController` et l'onglet TITLES. En attendant : le style simple de Clément.
@@ -55,7 +55,7 @@ Ouvriers : un `Animator` et `Animations/Repair`, jouée en boucle. Pièces ancr�
 | --- | --- | --- |
 | `AlarmBroken` | parcelle | `true` pendant la panne, sinon absent |
 | `NightsSurvived` | Player, et champ du profil | nuits gagnées |
-| `NightQuest` | Player | `Holding` pendant sa panne, puis `Won` ou `Lost` jusqu'à la nuit suivante ; sinon absent |
+| `NightQuest` | Player | `Holding` pendant sa panne (`Void` : objets rangés, elle ne compte plus), puis `Won` ou `Lost` jusqu'à la nuit suivante ; sinon absent |
 | `NightQuestSpot` | Player en panne | haut de sa porte (Vector3), pour le repère quand la boutique n'est pas chargée |
 | `NightPhaseEndsAt` | Workspace | existait : heure serveur de l'aube |
 
@@ -66,7 +66,7 @@ Le profil ne garde que `NightsSurvived` : facultatif, absent du gabarit, écrit 
 ```lua
 		{ Name = "AlarmBroken", On = "parcelle PlayerPlot dont l'alarme est en panne cette nuit (true) ; absent sinon (L-1043)", By = "NightQuestService, SkillTreeService, ShopLockController, NightQuest/Decor" },
 		{ Name = "NightsSurvived", On = "Player : nuits gagnées avec une alarme en panne (L-1043)", By = "NightQuestService, NightQuestController" },
-		{ Name = "NightQuest", On = "Player : Holding pendant sa panne, puis Won ou Lost jusqu'à la nuit suivante ; absent sinon (L-1043)", By = "NightQuestService, NightQuestController" },
+		{ Name = "NightQuest", On = "Player : Holding pendant sa panne (Void : elle ne compte plus), puis Won ou Lost jusqu'à la nuit suivante ; absent sinon (L-1043)", By = "NightQuestService, NightQuestController" },
 		{ Name = "NightQuestSpot", On = "Player en panne : haut de la porte de sa boutique (Vector3, L-1043)", By = "NightQuestService, NightQuestController" },
 ```
 `Contract/Models.luau`, dans `Parts` de `PlayerPlot` :
@@ -115,12 +115,12 @@ end
 - `Config/Night` : pas eu besoin d'y toucher.
 
 ## Vérifié automatiquement
-- **Validation : OUI pour l'arbre src a37de5a1 = commit `ad9d8b0a` (15 SUCCES)**, dossier `/c/StealAShop/.lancements-bancs/20261224-190509-ad9d8b0a` : `quetesnuit`, `quetesnuitmut`, `lockbutton`, `lockchase`, `verroupiege`, `longlock`, `lockplus5`, `lockshoprange`, `l786`, `l800`, `a159`, `bouclierbase`, `revenge2212`, `l741`, `ancienprofil`.
-- Banc `quetesnuit`, 273 contrôles, attentes en littéraux, vrais services : nuits entières au rythme du vrai cycle, chaque règle de choix une par une, verrou gratuit refusé et verrou payé gardé, chaque sorte de vol, reprise chez le voleur, rachat par le vrai RevengeService, départ, trop peu de joueurs, serveur privé, rue fermée, nuit forcée, récompense livrée après coup, coupé, PROD, écrans et panneau d'abord absents puis posés.
+- **Validation : OUI pour l'arbre src 0d637d6b = commit `750306b0` (12 SUCCES)**, dossier `/c/StealAShop/.lancements-bancs/20261224-192610-750306b0` : `quetesnuit`, `quetesnuitmut`, `revenge2212`, `nuitouverte`, `nuitouvertemut`, `murnuit`, `nuitnettoie`, `nuitmaison`, `bouclierbase`, `lockbutton`, `l741`, `ancienprofil`.
+- Banc `quetesnuit`, 319 contrôles, attentes en littéraux, vrais services : nuits entières au rythme du vrai cycle, chaque règle de choix une par une, verrou gratuit refusé et verrou payé gardé, chaque sorte de vol, reprise chez le voleur puis vente ou vraie renaissance, rachat par le vrai RevengeService (vol du jour et de la nuit), objets rangés, erreur au moment de créditer, départ, trop peu de joueurs, serveur privé, rue fermée, nuit forcée, récompense livrée après coup, Long Lock, coupé, PROD, écrans et panneau d'abord absents puis posés.
 - Sauvegarde : vrais ProfileStore et DataService, serveur coupé net 10 s après l'aube, départ, retour, interrupteur coupé puis rallumé : rien de perdu.
-- `quetesnuitmut` : 73 mutants, un par règle, tous rouges.
+- `quetesnuitmut` : 87 mutants, un par règle, tous rouges.
 - Typecheck A/B : 28 / 1 avant et après.
-- **À rejouer sur l'ensemble fusionné.** Verts sur `abdca5c2` ou `2c0d20e4`, pas rejoués sur le dernier commit : `nuitouverte`, `nuitouvertemut`, `murnuit`, `nuitnettoie`, `nuitmaison`, `tutonight`, `vedette`, `equipements`, `bouclierachat`, `lockfor`, `decompte`, `adminv6b`, `l797`, `l804`, `a61`, `a84`, `a442`, `prodreset`, `publicationpaires`, `ecransvol`, `hautlibre`, `bandeau2212`. Jamais joués ici, ils lisent un fichier touché : `colline`, `adminf2r`, `adminv5`, `argentmanque`, `defenses`, `l1001`, `offresuncoup`, `petitsecrans`, `pvp2112`, `trouexpulsion`, `upgclic`, `vitrepresentoir`, `wanted2212`, `ecransvolmut`.
+- **À rejouer sur l'ensemble fusionné.** Verts sur un commit précédent de ce lot : `tutonight`, `vedette`, `equipements`, `bouclierachat`, `lockfor`, `lockchase`, `lockplus5`, `lockshoprange`, `longlock`, `verroupiege`, `l786`, `l800`, `a159`, `decompte`, `adminv6b`, `l797`, `l804`, `a61`, `a84`, `a442`, `prodreset`, `publicationpaires`, `ecransvol`, `hautlibre`, `bandeau2212`. Jamais joués ici, ils lisent un fichier touché : `colline`, `adminf2r`, `adminv5`, `argentmanque`, `defenses`, `l1001`, `offresuncoup`, `petitsecrans`, `pvp2112`, `trouexpulsion`, `upgclic`, `vitrepresentoir`, `wanted2212`, `ecransvolmut`.
 - Les deux bancs neufs sont inscrits au lanceur, en fin de tableau.
 
 ## Supposé, pas vérifié
