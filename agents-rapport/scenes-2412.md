@@ -64,3 +64,13 @@ Rien à ajouter à `Contract/Models` ni `UI` : noms lus dans `Config/Cutscene.Ne
 
 ## Risque
 P1 au plus : un joueur immobile 10 s de trop si le serveur ne le libérait pas ; prouvé sans réponse du client. Aucun argent, aucune sauvegarde.
+
+## Vérifications
+- Commit de code `e992e1b0` ; typecheck 28 / 1, aucune erreur nouvelle.
+- Bancs : `.lancements-bancs/20261224-204422-e992e1b0`, 12 SUCCES sur 12, validés pour l'arbre du commit : `scenes2412`, `scenes2412mut` (69 mutants), `duel2412`, `verroupiege`, `a503`, `a100`, `a252`, `sleepguards`, `ragdollstate`, `batrewind`, `equipements`, `camion2312`.
+- Les deux ids neufs sont dans le lanceur commun.
+- Pas joués ici, à passer après la fusion :
+  - verrou et boutique : `duel2412mut`, `trouexpulsion`, `lockchase`, `bouclierbase`, `defenses`, `l800`, `l801`, `pvp2112`, `vitredefense` ;
+  - vigiles : `a192`, `a250`, `a420`, `a421`, `a518`, `fullguard`, `invisible`, `vigiles2212`, `vigilesmagasin`, `gracefilm`, `articulations` ;
+  - remotes et interrupteurs : `a154`, `a276`, `a428`, `a442`, `a596`, `remotes2`, `menage2212`, `perfserveur`.
+- À la fusion : `BatService` et `Shared/Ragdoll` ont bougé dans `integration-2212` (L-1044, L-1049). Les copies de la scène rallument aussi les `AnimationConstraint`, elles suivent sans changement.
