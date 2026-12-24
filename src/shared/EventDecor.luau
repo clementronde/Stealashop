@@ -82,7 +82,7 @@ end
 
 -- Milieu de la rue de chaque zone (centre des volumes Bounds de ses magasins PNJ, à plat), pour le serveur.
 function EventDecor.StreetMiddles(): { [number]: Vector3 }
-	local sums: { [number]: { x0: number, x1: number, z: number, n: number, y: number } } = {}
+	local sums: { [number]: any } = {}
 	for _, store in CollectionService:GetTagged("NPCStore") do
 		local zone = store:GetAttribute("Zone")
 		local bounds = store:FindFirstChild("Bounds", true)
@@ -91,7 +91,7 @@ function EventDecor.StreetMiddles(): { [number]: Vector3 }
 		end
 		local half = math.abs(bounds.CFrame.RightVector.X) * bounds.Size.X / 2 + math.abs(bounds.CFrame.LookVector.X) * bounds.Size.Z / 2
 		local p = bounds.Position
-		local s = sums[zone] or { x0 = math.huge, x1 = -math.huge, z = 0, n = 0, y = math.huge }
+		local s: any = sums[zone] or { x0 = math.huge, x1 = -math.huge, z = 0, n = 0, y = math.huge }
 		s.x0, s.x1 = math.min(s.x0, p.X - half), math.max(s.x1, p.X + half)
 		s.z += p.Z
 		s.n += 1

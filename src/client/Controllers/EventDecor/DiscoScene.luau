@@ -61,7 +61,7 @@ function DiscoScene.new(options: Options): any
 
 	-- ==== la boule : le modèle de Clément, son centre posé au-dessus du milieu de la rue
 	local TOURNE: { BasePart }, REPOS: { CFrame } = {}, {}
-	local hinged: { { index: number, closed: CFrame, hinge: Vector3, right: boolean } } = {}
+	local hinged: { any } = {}
 	local model = (options.Assets:FindFirstChild(EventDecor.Models.Ball) :: Model):Clone()
 	for _, d in model:GetDescendants() do
 		if d:IsA("LuaSourceContainer") then
@@ -80,16 +80,17 @@ function DiscoScene.new(options: Options): any
 		if not d:IsA("BasePart") then
 			continue
 		end
-		local belt = string.sub(d.Name, 1, 8) == "Ceinture"
-		local shell = d.Name == "Coque_D" or d.Name == "Coque_G"
-		if shell or belt or d.Name == "Calotte" then -- les ballons et la structure restent fixes
+		local name: any = d.Name
+		local belt = string.sub(name, 1, 8) == "Ceinture"
+		local shell = name == "Coque_D" or name == "Coque_G"
+		if shell or belt or name == "Calotte" then -- les ballons et la structure restent fixes
 			table.insert(TOURNE, d)
 			table.insert(REPOS, d.CFrame - axis)
 			if shell or belt then
 				local closed = pivot:ToObjectSpace(d.CFrame)
-				local right = if shell then d.Name == "Coque_D" else closed.Position.X < 0
+				local right = if shell then name == "Coque_D" else closed.Position.X < 0
 				local key = if right then "Charniere_D" else "Charniere_G"
-				local hinge = model:GetAttribute(key)
+				local hinge: any = model:GetAttribute(key)
 				table.insert(hinged, { index = #TOURNE, closed = closed, hinge = if typeof(hinge) == "Vector3" then hinge else CHARNIERE[if right then "Coque_D" else "Coque_G"], right = right })
 			end
 		end
@@ -375,7 +376,7 @@ function DiscoScene.new(options: Options): any
 					end
 				end
 			end
-			local function lie(a: any, b: any): boolean
+			local function lie(a: any, b: any): any
 				return a and b and a.n:Dot(b.n) > 0.9 and math.abs((b.p - a.p):Dot(a.n)) < 1.2
 			end
 			local seuls = {}

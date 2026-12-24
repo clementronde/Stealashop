@@ -267,19 +267,20 @@ end
 
 -- Réglages de Clément, relus une fois (au démarrage, ou à la première soirée si le cycle est coupé).
 local function capture(): Look
-	local look = base
-	if look == nil then
-		look = {
-			Clock = Lighting.ClockTime,
-			Brightness = Lighting.Brightness,
-			Ambient = Lighting.Ambient,
-			Outdoor = Lighting.OutdoorAmbient,
-		}
-		base = look
-		applied = look
-		baseExposure = Lighting.ExposureCompensation
-		baseDiffuse = Lighting.EnvironmentDiffuseScale
+	local known = base
+	if known ~= nil then
+		return known
 	end
+	local look: Look = {
+		Clock = Lighting.ClockTime,
+		Brightness = Lighting.Brightness,
+		Ambient = Lighting.Ambient,
+		Outdoor = Lighting.OutdoorAmbient,
+	}
+	base = look
+	applied = look
+	baseExposure = Lighting.ExposureCompensation
+	baseDiffuse = Lighting.EnvironmentDiffuseScale
 	return look
 end
 

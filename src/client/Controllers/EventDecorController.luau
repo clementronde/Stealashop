@@ -71,8 +71,9 @@ end
 
 local function setEvening(force: number)
 	local sky = sibling("SkyController")
-	if sky ~= nil and type(sky.SetEvening) == "function" then
-		sky.SetEvening(force)
+	local set: any = if sky ~= nil then sky.SetEvening else nil
+	if type(set) == "function" then
+		set(force)
 	end
 end
 
@@ -156,7 +157,7 @@ local function refresh()
 		effects = not reduced and LiveFeatures.On(if phone then EventDecor.Switches.DiscoPhone else EventDecor.Switches.Disco)
 		eveningWanted = 1
 		setSky(EventDecor.Models.DiscoSky)
-		local base = if zone then middles[zone] else nil
+		local base: any = if zone then middles[zone] else nil
 		local key = `{folder:GetAttribute("At")}|{zone}|{effects}|{phone}`
 		if base == nil then
 			clearScene()

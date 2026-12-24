@@ -52,7 +52,8 @@ function VolcanoScene.new(options: Options): any
 	end
 	local pieces: { BasePart } = {}
 	local folder = options.Assets:FindFirstChild(EventDecor.Models.Pieces)
-	for _, child in (if folder then folder:GetChildren() else {}) do
+	local shapes: { Instance } = if folder then folder:GetChildren() else {}
+	for _, child in shapes do
 		if child:IsA("BasePart") then
 			table.insert(pieces, child)
 		end
@@ -61,12 +62,13 @@ function VolcanoScene.new(options: Options): any
 		return a.Name < b.Name
 	end)
 	local materials = options.Assets:FindFirstChild(EventDecor.Models.Materials)
+	local looks: { Instance } = if materials then materials:GetChildren() else {}
 	local function dress(part: BasePart, hot: boolean)
 		local old = part:FindFirstChildOfClass("SurfaceAppearance")
 		if old then
 			old:Destroy()
 		end
-		for _, child in (if materials then materials:GetChildren() else {}) do
+		for _, child in looks do
 			if child:IsA("SurfaceAppearance") and string.find(string.lower(child.Name), if hot then "vif" else "moyen") ~= nil then
 				child:Clone().Parent = part
 				return
@@ -165,12 +167,12 @@ function VolcanoScene.new(options: Options): any
 
 	-- ==== gouttes, roches, météores posés
 	local dropsMax = if phone then 12 else 40
-	local drops: { [number]: { part: BasePart, size: Vector3, hot: boolean } } = {}
+	local drops: { [number]: any } = {}
 	local dropCount = 0
 	local rocks: { [Instance]: any } = {}
 	local landed: { [Instance]: any } = {}
 	local watch = WATCH
-	local glowLamp: BasePart? = nil
+	local glowLamp: any = nil
 
 	local function rockVisual(rock: Instance): any?
 		local template = options.Assets:FindFirstChild(EventDecor.Models.Meteor)
@@ -449,7 +451,7 @@ function VolcanoScene.new(options: Options): any
 				local back = V3(crater.X - here.X, 0, crater.Z - here.Z)
 				local feet = here - V3(0, 3, 0)
 				if back.Magnitude > 1 then
-					(lamp :: BasePart).CFrame = CFrame.lookAt(feet + back.Unit * 12 + V3(0, 1.5, 0), feet + V3(0, 6.5, 0))
+					lamp.CFrame = CFrame.lookAt(feet + back.Unit * 12 + V3(0, 1.5, 0), feet + V3(0, 6.5, 0))
 				end
 			end
 		end

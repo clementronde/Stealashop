@@ -181,11 +181,12 @@ local function dropCrate(current: Wave, userId: number, street: number, center: 
 	end
 	crateCount += 1
 	local id = Config.StoreIdPrefix .. crateCount
-	local spot = crateSpot(current, street, center, radius, #current.Crates + 1, other == nil)
-	if spot == nil then
+	local wanted: any = crateSpot(current, street, center, radius, #current.Crates + 1, other == nil)
+	if wanted == nil then
 		from = other or from
-		spot = crateSpot(current, current.Zone, current.Center, radius, #current.Crates + 1, true) :: Vector3
+		wanted = crateSpot(current, current.Zone, current.Center, radius, #current.Crates + 1, true)
 	end
+	local spot: Vector3 = wanted
 	-- Rayon de zone 1 et caisse de zone N : l'étiquette « ZONE N » se montre (Shared/BoxZoneTag) et l'objet sort de la zone N.
 	local tagged = BoxZoneTag.Enabled()
 	local shelf = StoreHeistService.AddEventShelf({
@@ -466,9 +467,9 @@ end
 -- Point de chute d'une roche dans la rue de `street`, et l'écart de son arc (du côté opposé à la chute) ; nil : pas de place.
 local function rockSpot(scene: Scene, current: Wave, street: number): (Vector3?, number)
 	local crater = scene.Crater :: Vector3
-	local middle = scene.Middles[street]
+	local middle: any = scene.Middles[street]
 	for _ = 1, SPOT_TRIES * 2 do
-		local ground = ItemRainService.FindSpotIn({ Zone = street, Taken = current.Taken, Spacing = Config.Decor.RockSpacing, Clearance = Config.CenterClearance })
+		local ground: any = ItemRainService.FindSpotIn({ Zone = street, Taken = current.Taken, Spacing = Config.Decor.RockSpacing, Clearance = Config.CenterClearance })
 		if ground ~= nil and not playerNear(ground, Config.Decor.RockPlayerClear) then
 			local away = if middle ~= nil and ground.Z > middle.Z then -1 else 1
 			local side = away * random:NextNumber(Config.Decor.RockSideMin, Config.Decor.RockSideMax)
@@ -553,7 +554,7 @@ local function rockWave(scene: Scene, current: Wave, players: number)
 	local assets = EventDecor.Assets() :: Instance
 	for index = 1, count do
 		local street = streets[(index - 1) % math.max(#streets, 1) + 1] or current.Zone
-		local ground, side = rockSpot(scene, current, street)
+		local ground: any, side = rockSpot(scene, current, street)
 		if ground == nil and street ~= current.Zone then
 			street = current.Zone
 			ground, side = rockSpot(scene, current, street)
