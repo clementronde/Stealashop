@@ -13,6 +13,8 @@
 --           par la date de création du profil (la fenêtre de la première semaine est retirée).
 --   VIP     (L-804, Features.VIPPass) le gamepass VIP (MonetizationService.HasPass), aussi acheté en cours de partie ;
 --           absent de List quand l'offre VIP est coupée.
+--   NightSurvivor  (L-1043, Features.NightQuests) nuits gagnées du profil (Config/NightQuests, première nuit) ; absent de List coupé ;
+--           jamais proposé ni donné par GIVE TITLE (Clément, 24/12).
 -- Chaque titre se gagne seul (un compte peut en avoir plusieurs) ; le joueur en montre un seul, ou aucun.
 -- En Studio, avec StudioGrantAll, tout joueur possède tous les titres (pour essayer l'onglet et les styles).
 -- Styles (dégradé, contour, mouvement) : ReplicatedStorage/Assets/UI/BB_PlayerTag/TitleStyles/<Id> de Clément ; Label
@@ -46,6 +48,7 @@ export type Info = {
 	Studio: boolean,
 	OG: boolean?,
 	VIP: boolean?, -- L-804 : gamepass VIP possédé (MonetizationService.HasPass, lu par PlayerTitleService)
+	NightsSurvived: number?, -- L-1043 : nuits gagnées (champ du profil)
 }
 
 local List: { Title } = {
@@ -105,6 +108,20 @@ pcall(function()
 	end
 end)
 
+-- L-1043 (Clément et Cantin, 24/12 ; Features.NightQuests / …Dev ; cherchés sans erreur, absents d'un banc = coupé) : titre de la
+-- première nuit gagnée, en dernier ; Weekly = true : jamais proposé ni donné par GIVE TITLE. Coupé : la liste d'avant ; le profil garde son nombre de nuits.
+local nightQuests: any = nil
+pcall(function()
+	local features: any = (require :: any)(script.Parent:FindFirstChild("Features"))
+	local products = script.Parent:FindFirstChild("ProductIds")
+	local dev = products ~= nil and (require :: any)(products).IsDev == true
+	if features.NightQuests == true or (features.NightQuestsDev == true and dev) then
+		nightQuests = (require :: any)(script.Parent:FindFirstChild("NightQuests"))
+		local title = nightQuests.Title
+		table.insert(List, { Id = title.Id, Label = title.Label, Desc = title.Desc, Weekly = true })
+	end
+end)
+
 local ById: { [string]: Title } = {}
 for _, title in List do
 	assert(ById[title.Id] == nil, `Config/Titles : titre en double {title.Id}`)
@@ -159,6 +176,8 @@ local function ownsTitle(id: string, info: Info): boolean
 		return info.OG == true or has(Titles.OGUserIds, info.UserId)
 	elseif id == "VIP" then
 		return info.VIP == true -- L-804 : le gamepass seul (dans la liste seulement offre VIP allumée)
+	elseif nightQuests ~= nil and id == nightQuests.Title.Id then
+		return nightQuests.Has(info.NightsSurvived, "Title") -- L-1043
 	end
 	return false
 end

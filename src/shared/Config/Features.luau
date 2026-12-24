@@ -5665,6 +5665,12 @@ local Features = {
 	-- déjà payé garde son effet (PaidEffectKept).
 	LuckLadder = false,
 	LuckLadderDev = true,
+	-- L-1043 et L-1024 point 1 (Clément et Cantin, 24/12) : la nuit, rue ouverte (NightStreetOpen), l'alarme d'une boutique tombe en
+	-- panne (deux dès 5 joueurs) : pas de verrou gratuit jusqu'à l'aube. Rien ne lui manque à l'aube : une nuit gagnée,
+	-- titre NIGHT SURVIVOR à la première (NightQuestService, NightQuestController, Config/NightQuests, Config/Titles). Lu au
+	-- démarrage du serveur. Sauvegarde et objets perdus : PROD après l'essai de Cantin (C2). false = la nuit d'avant, verrou compris.
+	NightQuests = false,
+	NightQuestsDev = true,
 }
 
 export type Features = typeof(Features)

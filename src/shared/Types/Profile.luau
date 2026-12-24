@@ -501,6 +501,10 @@ export type Data = {
 	-- l'interrupteur allumé (chance cachée des premières minutes de jeu, comptées par Lifetime.PlaySeconds). Champ facultatif, sans
 	-- changement de version, absent du gabarit ; jamais écrit sur un profil qui a déjà joué.
 	NewPlayerLuck: boolean?,
+	-- L-1043 (Features.NightQuests, NightQuestService, Config/NightQuests) : nuits gagnées avec une alarme en panne (entier ≥ 0) ;
+	-- les récompenses s'en déduisent, aucune n'est sauvegardée. Champ facultatif, sans changement de version, absent du gabarit :
+	-- absent = 0 ; écrit seulement à une nuit gagnée.
+	NightsSurvived: number?,
 	PendingGrants: { [string]: PendingGrant }?, -- 29/11 (don raté) : [PurchaseId] = achat Robux payé dont le don a levé
 	-- une erreur (MonetizationService) ; noté dans Purchases quand même (jamais deux dons du reçu), redonné plus tard et
 	-- retiré dans la même exécution que le don réussi. Champ facultatif, sans changement de version : {} dans le gabarit

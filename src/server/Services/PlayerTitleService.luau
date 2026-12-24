@@ -11,6 +11,7 @@
 --     à chaque réponse de Roblox pour ce gamepass et Equip(« VIP ») à l'achat s'il ne montre aucun titre ;
 --   - OG : plus de règle par la date de création du profil (Cantin, 12/12 : OG seulement par le jour 2 des récompenses,
 --     Features.DailyJ2OGTitle, RewardService, champ TitleOG du profil) ; ici OG = TitleOG du profil ou OGUserIds ;
+--   - NIGHT SURVIVOR (L-1043, Features.NightQuests) : nuits gagnées du profil (NightsSurvived, NightQuestService) ;
 --   - le titre sauvegardé (champ Title du profil, Titles.Sanitize) est montré à tous par l'attribut PlayerTitle, s'il
 --     est possédé ; sinon rien n'est montré, mais le choix reste sauvegardé (un groupe illisible ce jour-là ne l'efface
 --     pas) ;
@@ -207,6 +208,7 @@ local function compute(player: Player): { string }?
 	local data = DataService.Get(player)
 	info.OG = data ~= nil and data.TitleOG == true
 	info.VIP = Titles.ById.VIP ~= nil and ownsVip(player)
+	info.NightsSurvived = if data ~= nil then data.NightsSurvived else nil -- L-1043
 	local list = Titles.Owned(info)
 	local extra = granted[player] -- L-797 : titres donnés par un admin (session)
 	if extra ~= nil then
