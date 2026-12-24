@@ -4,6 +4,8 @@ MUTANT = string.match(SCENARIO, "^mut%-(.+)$")
 local QUEST, NIGHT, TREE, TITLE = "server/Services/NightQuestService.luau", "server/Services/NightCycleService.luau", "server/Services/SkillTreeService.luau", "server/Services/PlayerTitleService.luau"
 local CONFIG, TITLES, FEATURES = "shared/Config/NightQuests.luau", "shared/Config/Titles.luau", "shared/Config/Features.luau"
 local LOCKUI, QUESTUI = "client/Controllers/ShopLockController.luau", "client/Controllers/NightQuestController.luau"
+local SHOW, MARKER, DECOR = "client/Controllers/NightQuest/Show.luau", "client/Controllers/NightQuest/Marker.luau", "client/Controllers/NightQuest/Decor.luau"
+local REVENGE = "server/Services/RevengeService.luau"
 local function patch(key, from, to)
 	local source = SOURCES[key]
 	local at, stop = string.find(source, from, 1, true)
@@ -42,22 +44,27 @@ local MUTANTS = {
 	arret = { "verrou", { QUEST, "\tSkillTreeService.StopFreeLock(plot)\n", "" } },
 	toutlever = { "verrou", { TREE, "if lockedFor(plot) > 0 and not SkillTreeService.HasPaidLock(plot) then", "if lockedFor(plot) > 0 then" } },
 	rendu = { "verrou", { QUEST, "\t\tnight.Plot:SetAttribute(NightQuests.PlotAttribute, nil)\n", "" } },
-	-- vols
-	compte = { "vols", { QUEST, "night.Taken[uid] and not night.Lost then", "false then" } },
+	-- vols et rachats
+	compte = { "vols", { QUEST, 'if result == "Stolen" and night.Taken[uid] then', "if false then" } },
 	repris = { "vols", { QUEST, 'if result == "Stolen" and', "if" } },
 	avantlanuit = { "vols", { QUEST, "if PvPService.IsInside(thief, night.Plot) then", "if true then" } },
 	relais = { "vols", { QUEST, "\tnight.Carried[thief] = theft.ItemUid\n", "\tif PvPService.IsInside(thief, night.Plot) then night.Carried[thief] = theft.ItemUid end\n" } },
-	perduquandmeme = { "vols", { QUEST, "\t\tif night.Lost then\n\t\t\tcontinue", "\t\tif false then\n\t\t\tcontinue" } },
+	perduquandmeme = { "vols", { QUEST, "elseif isRobbed(night, data) then", "elseif false then" } },
+	revole = { "vols", { QUEST, "if not theft.Bought and data.Items[uid] == nil then", "if not theft.Bought then" } },
+	rachat = { "vols", { QUEST, "if not theft.Bought and data.Items[uid] == nil then", "if data.Items[uid] == nil then" } },
+	rachattout = { "vols", { QUEST, "if not theft.Bought and theft.ItemId == itemId and theft.ThiefId == thiefId then\n\t\t\ttheft.Bought = true\n\t\t\treturn", "if true then\n\t\t\ttheft.Bought = true" } },
+	rachatdit = { "vols", { REVENGE, "\t\ttask.spawn(listener, player, kept.Id, theft.Thief)\n", "" } },
 	-- nuits
-	gagne = { "nuits", { QUEST, "+ 1\n\tdata.NightsWon", "\n\tdata.NightsWon" } },
-	ecrit = { "nuits", { QUEST, "\tdata.NightsWon = won\n", "" } },
+	gagne = { "nuits", { QUEST, "+ 1\n\tdata.NightsSurvived", "\n\tdata.NightsSurvived" } },
+	ecrit = { "nuits", { QUEST, "\tdata.NightsSurvived = count\n", "" } },
 	sauve = { "nuits", { QUEST, "\tDataService.Save(player)\n", "" } },
-	titre = { "nuits", { TITLE, "\tinfo.NightsWon = if data ~= nil then data.NightsWon else nil -- L-1043\n", "" } },
+	titre = { "nuits", { TITLE, "\tinfo.NightsSurvived = if data ~= nil then data.NightsSurvived else nil -- L-1043\n", "" } },
 	titremontre = { "nuits", { QUEST, "\tPlayerTitleService.Republish(player)\n", "" } },
 	titrechoisi = { "nuits", { QUEST, ' and Titles.Sanitize(data.Title) == ""', "" } },
 	titreimpose = { "nuits", { QUEST, 'if tier and tier.Kind == "Title" and', 'if' } },
+	titredonne = { "nuits", { TITLES, "Desc = title.Desc, Weekly = true })\n\tend\nend)\n\nlocal ById", "Desc = title.Desc })\n\tend\nend)\n\nlocal ById" } },
 	-- départ, serveur privé, rue fermée, nuit forcée
-	parti = { "depart", { QUEST, "\t\tclose(player)\n\t\twaitingSince", "\t\twaitingSince" }, { QUEST, "\tPlotService.OnPlotReleased(close)\n", "" } },
+	parti = { "depart", { QUEST, "\t\tclose(player)\n\t\twaitingSince", "\t\twaitingSince" }, { QUEST, "\tPlotService.OnPlotReleased(function(player: Player)\n\t\tclose(player)\n\tend)\n", "" } },
 	aube = { "depart", { QUEST, "elseif present < NightQuests.MinPlayers and not night.Test then", "elseif false then" } },
 	revenu = { "depart", { QUEST, "\t\tanchors[player] = nil\n\tend)", "\t\tanchors[player] = nil\n\t\tchosenTonight[player.UserId] = nil\n\tend)" } },
 	prive = { "prive", { QUEST, " and not privateServer()", "" } },
@@ -66,16 +73,28 @@ local MUTANTS = {
 	ecourtee = { "forcee", { NIGHT, "\telseif previous == \"Night\" and forced then\n\t\tnightForced = true\n", "" } },
 	naturelle = { "forcee", { NIGHT, "nightForced = forced == true", "nightForced = true" } },
 	-- récompenses, essai, coupé
-	seuil = { "livre", { CONFIG, "return tier.Live and nights >= tier.Nights", "return tier.Live and nights > tier.Nights" } },
-	pasprete = { "livre", { CONFIG, "return tier.Live and nights >= tier.Nights", "return nights >= tier.Nights" } },
+	seuil = { "livre", { CONFIG, "NightQuests.Count(value) >= index", "NightQuests.Count(value) > index" } },
+	pasprete = { "livre", { CONFIG, "return tier.Live and NightQuests.Count(value)", "return NightQuests.Count(value)" } },
 	essaiprod = { "essaiprod", { QUEST, "if not BaseShieldService.TestAllowed() then", "if false then" } },
 	essaiseul = { "essai", { QUEST, " and not night.Test then", " then" } },
 	coupe = { "off", { QUEST, 'active = LiveFeatures.On("NightQuests") and', "active =" } },
 	titrecoupe = { "off", { TITLES, "if features.NightQuests == true or (features.NightQuestsDev == true and dev) then", "if true then" } },
 	-- client
-	ecranjour = { "client", { QUESTUI, '\t\tand Workspace:GetAttribute(PHASE_ATTRIBUTE) == "Night"\n', "" } },
-	decorgarde = { "client", { QUESTUI, "\t\tif not broken[plot] then\n\t\t\tclear(plot)", "\t\tif false then\n\t\t\tclear(plot)" } },
-	invite = { "client", { LOCKUI, "	local broken = brokenText(plot)\n	if broken then\n		return broken\n	end\n	local readyAt = player", "	local readyAt = player" } },
+	doublon = { "client", { QUEST, "return gui ~= nil and gui:FindFirstChild(moment) ~= nil", "return false" } },
+	promis = { "client", { SHOW, "local live = NightQuests.TierAt(night) ~= nil", "local live = true" } },
+	rappeltoujours = { "client", { QUESTUI, 'can and stateOf(localPlayer) == "Holding"', "can" } },
+	rejoue = { "client", { QUESTUI, "if not reminded then", "if true then" } },
+	ouverture = { "client", { QUESTUI, ' or player:GetAttribute("RevealProtected") == true then', " then" } },
+	horloge = { "client", { QUESTUI, "\thideHudClock(reminder)\n", "" } },
+	gardezero = { "client", { QUESTUI, "Show.Visible(object, part, count > 0)", "Show.Visible(object, part, true)" } },
+	tutoecran = { "autres", { QUESTUI, '(type(step) == "number" and step > 0) or ', "" } },
+	rangee = { "autres", { QUESTUI, "\t\tHudMask.Pop(OWNER)\n", "" } },
+	flechealenvers = { "autres", { MARKER, "if right >= 0 then 1 else -1", "if right >= 0 then -1 else 1" } },
+	dedans = { "autres", { MARKER, "distance > SETTINGS.HideStuds", "true" } },
+	decorgarde = { "autres", { DECOR, "\t\tif not broken[plot] then", "\t\tif false then" } },
+	invite = { "panneau", { LOCKUI, ".Enabled = not broken", ".Enabled = true" } },
+	payedevant = { "panneau", { LOCKUI, ' and not (type(lockedUntil) == "number" and lockedUntil > Workspace:GetServerTimeNow())', "" } },
+	dalle = { "panneau", { LOCKUI, "elseif rest and not off then", "elseif false then" } },
 }
 if MUTANT then
 	local entry = assert(MUTANTS[MUTANT], "mutant inconnu")
@@ -98,6 +117,8 @@ elseif SCENARIO == "forcee" or SCENARIO == "essaiprod" then
 	setFeature("NightStreetOpen", true)
 elseif SCENARIO == "fermee" then
 	setFeature("NightStreetOpenDev", false)
+elseif SCENARIO == "vols" then
+	setFeature("DevPublishedPurchases", true) -- achats ouverts au DEV publié : Revenge se vend
 end
 -- Récompense livrée après coup : l'aura du 2e palier passe à Live = true entre deux serveurs.
 if SCENARIO == "livre" then
@@ -114,7 +135,8 @@ IN_TUTO, HIDDEN, PASSES, FLOOR, RESETS = {}, {}, {}, {}, {}
 SOURCES["stub/TelemetryService"] = "local T = {} function T.LogEconomy() end function T.LogEvent() end return T"
 SOURCES["stub/TutorialService"] = "local T = {} function T.IsActive(p) return IN_TUTO[p] == true end return T"
 SOURCES["stub/AdminService"] = "local A = {} function A.IsAdmin(p) return true end return A"
-SOURCES["stub/MonetizationService"] = "return { HasPass = function(p, key) return PASSES[p] ~= nil and PASSES[p][key] == true end }"
+SOURCES["stub/MonetizationService"] = "return { HasPass = function(p, key) return PASSES[p] ~= nil and PASSES[p][key] == true end, IsEnabled = function() return true end, Revenge = { refresh = function() end } }"
+patch("server/Services/RevengeService.luau", "local DAY = 86400", "local DAY = 1") -- une copie par jour entre deux joueurs : un jour d'une seconde
 SOURCES["stub/GuardService"] = "return { StartNightPatrol = function() return 0 end, StopNightPatrol = function() end }"
 SOURCES["stub/StoreHeistService"] = "return { ResetAll = function() table.insert(RESETS, os.clock()) return 12 end, RefillAll = function() return 12 end }"
 -- Objets au sol sous antivol : FLOOR[uid] = { Owner, Position, ItemId, Held }.
@@ -136,7 +158,7 @@ for _, name in { "TelemetryService", "TutorialService", "AdminService", "Monetiz
 	moduleScript(SERVICES, name, `stub/{name}`)
 end
 SOURCES["stub/NightCycleService"] = SOURCES[NIGHT] -- a32 range déjà ce nom : le vrai service à la place du sien
-for _, name in { "SkillTreeService", "BaseShieldService", "PlayerTitleService", "NightQuestService" } do
+for _, name in { "SkillTreeService", "BaseShieldService", "PlayerTitleService", "RevengeService", "NightQuestService" } do
 	moduleScript(SERVICES, name, `server/Services/{name}.luau`)
 end
 moduleScript(folder(SERVICES, "PvP"), "ShopAttack", "server/Services/PvP/ShopAttack.luau")
@@ -167,6 +189,8 @@ do
 		GetService = function(_, name)
 			if name == "RunService" then
 				return run
+			elseif name == "MarketplaceService" then
+				return { PromptProductPurchaseFinished = newSignal(), PromptProductPurchase = function() end }
 			elseif name == "GroupService" then
 				return { GetGroupsAsync = function() return {} end }
 			end
@@ -178,8 +202,14 @@ do
 end
 -- Bouton au sol du verrou (contrat PlayerPlot) dans la boutique de la première arrivée, et ce que NightQuestController demande.
 FLOOR_BUTTON = make("Part", { Name = "LockButton", Anchored = true, Size = Vector3.new(4, 1, 4), CFrame = CFrame.new(0, 0.5, 90) }, SHOPS[1].model)
-if SCENARIO == "client" then
-	moduleScript(CONTROLLERS:FindFirstChild("UI"), "HudMask", "client/Controllers/UI/HudMask.luau")
+if SCENARIO == "client" or SCENARIO == "autres" or SCENARIO == "panneau" then
+	for _, name in { "HudMask", "TopSlot", "TopSpace" } do
+		moduleScript(CONTROLLERS:FindFirstChild("UI"), name, `client/Controllers/UI/{name}.luau`)
+	end
+	local modules = folder(CONTROLLERS, "NightQuest")
+	for _, name in { "Show", "Marker", "Decor" } do
+		moduleScript(modules, name, `client/Controllers/NightQuest/{name}.luau`)
+	end
 	moduleScript(CONTROLLERS, "NightQuestController", QUESTUI)
 	moduleScript(CONTROLLERS, "ShopLockController", LOCKUI)
 end

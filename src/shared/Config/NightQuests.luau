@@ -1,22 +1,22 @@
 --!strict
 -- Quêtes de nuit et alarme en panne (L-1043, L-1024 point 1 ; Clément et Cantin, 24/12 ; Features.NightQuests / NightQuestsDev).
--- La nuit, l'alarme d'une boutique tombe en panne : son verrou gratuit ne marche plus jusqu'à l'aube. Son propriétaire tient
--- jusqu'à l'aube sans se faire voler : une nuit gagnée. Lu par NightQuestService (règles), PlayerTitleService par Config/Titles
--- (titre), NightQuestController (écran et décor de Clément). SkillTreeService et ShopLockController lisent PlotAttribute.
+-- La nuit, l'alarme d'une boutique tombe en panne : son verrou gratuit ne marche plus jusqu'à l'aube. À l'aube, son propriétaire a
+-- encore, ou a repris, tout ce qu'on lui a volé dans la nuit : une nuit gagnée. Lu par NightQuestService (règles), Config/Titles
+-- (titre), NightQuestController et ses modules (écrans et décor). SkillTreeService et ShopLockController lisent PlotAttribute.
+-- Écrans, qui voit quoi, mouvements : docs/claude/notes/2026-12-24_alarme_et_batbat_code.md (Clément).
 --
--- Le profil ne garde que le nombre de nuits gagnées (NightsWon) ; chaque récompense s'en déduit (Has). Une récompense livrée plus
--- tard arrive donc seule à ceux qui l'ont déjà méritée : son contenu posé, passer Live à true et la donner là où elle se porte.
--- Valeurs V0 du chef code et de Cantin (24/12) ; textes en anglais.
+-- Le profil ne garde que le nombre de nuits gagnées (NightsSurvived) ; chaque récompense s'en déduit (Has). Une récompense livrée
+-- plus tard arrive donc seule à ceux qui l'ont déjà méritée : son contenu posé, passer Live à true et la donner là où elle se porte.
+-- Valeurs V0 du chef code et de Cantin (24/12), sauf mention ; textes en anglais.
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
 export type RewardKind = "Title" | "Aura" | "Weapon" | "Shop" | "Item"
 
 export type Tier = {
-	Nights: number, -- nuits gagnées qu'il faut
 	Kind: RewardKind,
-	Name: string, -- affiché sur le palier (RewardLabel)
-	Live: boolean, -- false : contenu pas livré, rien n'est donné (« Soon » sur le palier)
+	Name: string, -- dans l'annonce de repli
+	Live: boolean, -- false : contenu pas livré, rien n'est donné ni promis à l'écran
 }
 
 local NightQuests = {
@@ -29,86 +29,94 @@ local NightQuests = {
 	AfkStuds = 3,
 	AfkInterval = 5, -- s entre deux relevés
 
-	-- Récompenses, gardées pour toujours, jamais volables ----------------------------------------------------------------------
-	-- Weapon : la puissance de la meilleure arme du joueur, jamais plus (Cantin, 24/12).
+	-- Récompenses de la 1re à la 5e nuit gagnée (Clément), gardées pour toujours, jamais volables -----------------------------------
+	-- Weapon (Bat Bat) : la puissance de la meilleure arme du joueur, jamais plus.
 	Tiers = {
-		{ Nights = 1, Kind = "Title", Name = "NIGHT SURVIVOR", Live = true },
-		{ Nights = 2, Kind = "Aura", Name = "AURA", Live = false },
-		{ Nights = 3, Kind = "Weapon", Name = "WEAPON", Live = false },
-		{ Nights = 4, Kind = "Shop", Name = "SHOP DESIGN", Live = false },
-		{ Nights = 5, Kind = "Item", Name = "EXCLUSIVE ITEM", Live = false },
+		{ Kind = "Title", Name = "NIGHT SURVIVOR", Live = true },
+		{ Kind = "Aura", Name = "AURA", Live = false },
+		{ Kind = "Weapon", Name = "BAT BAT", Live = false },
+		{ Kind = "Shop", Name = "SHOP DESIGN", Live = false },
+		{ Kind = "Item", Name = "EXCLUSIVE ITEM", Live = false },
 	} :: { Tier },
-	-- Titre du premier palier (Clément, 24/12), ajouté à Config/Titles ; style TitleStyles/NightSurvivor quand il sera posé.
-	Title = { Id = "NightSurvivor", Label = "NIGHT SURVIVOR", Desc = "Held a night with a broken alarm" },
+	-- Titre de la première nuit, ajouté à Config/Titles (style BB_PlayerTag/TitleStyles/NightSurvivor).
+	Title = { Id = "NightSurvivor", Label = "NIGHT SURVIVOR", Desc = "Survived a night with a broken alarm" },
 
 	-- Attributs répliqués, écrits par NightQuestService seul (l'heure de l'aube : NightPhaseEndsAt du Workspace) -----------------
-	ServerAttribute = "NightQuests", -- Workspace : true si les nuits comptent sur ce serveur ; absent : serveur privé, ou coupé
 	PlotAttribute = "AlarmBroken", -- parcelle : true pendant la panne, sinon absent
-	WonAttribute = "NightsWon", -- Player : nuits gagnées
-	StateAttribute = "NightQuest", -- Player, la nuit de sa panne : « Holding » (il tient) ou « Lost » (volé), sinon absent
+	CountAttribute = "NightsSurvived", -- Player : nuits gagnées
+	-- Player : « Holding » la nuit de sa panne, puis « Won » ou « Lost » de l'aube à la nuit suivante ; sinon absent.
+	StateAttribute = "NightQuest",
+	SpotAttribute = "NightQuestSpot", -- Player en panne : point de sa boutique (Vector3), pour le repère même quand elle est loin
 
-	-- Écran et décor de Clément (NightQuestController) : tout est facultatif, chaque élément sert dès qu'il est posé ------------
-	Screen = "UI_NightQuests",
-	TierFormat = "Tier_%02d",
-	-- Modèles de ReplicatedStorage/Assets, copiés chez chaque joueur sur les Attachments de la boutique en panne, retirés à l'aube.
+	-- Écrans de Clément (tout est facultatif, chaque élément sert dès qu'il est posé) ---------------------------------------------
+	Bands = "UI_AlarmBands", -- Broken, DawnWon, DawnLost ; attribut Seconds de chacun
+	Top = "UI_AlarmTop", -- Reminder, Announce, Marker
+	BandSeconds = { Broken = 2.6, DawnWon = 2.4, DawnLost = 2 } :: { [string]: number }, -- attribut Seconds absent
+	AnnounceSeconds = 2.4,
+	WaitSeconds = 20, -- un moment qui n'a pas pu se montrer dans ce délai est perdu
+	-- Entrée et sortie (note de Clément) : PopScale 0 → Peak (Back, Out), puis 1 (Quad, Out) ; fondu.
+	Pop = { Peak = 1.06, InTime = 0.22, SettleTime = 0.12, FadeTime = 0.6 },
+	Marker = {
+		Edge = 98, -- px entre le centre du repère et le bord de l'écran, au moins (Clément)
+		HideStuds = 15, -- plus près que cela de la boutique, ou dedans : caché (Clément)
+		SideHeight = 0.5, -- V0 : hauteur du repère au bord, en part de l'écran
+	},
+	-- Modèles de ReplicatedStorage/Assets, copiés chez chaque joueur sur les Attachments de la boutique en panne, retirés à l'aube
+	-- (noms proposés à Clément).
 	Decor = {
 		{ Asset = "ENV_Night_AlarmLight", Point = "AlarmLight_%02d", Max = 6 },
-		{ Asset = "ENV_Night_RepairWorker", Point = "RepairWorker_%02d", Max = 4 },
+		{ Asset = "ENV_Night_RepairWorker_01", Point = "RepairWorker_01", Max = 1 },
+		{ Asset = "ENV_Night_RepairWorker_02", Point = "RepairWorker_02", Max = 1 },
 	},
 	WorkerAnimation = "Repair", -- <modèle>/Animations/Repair, jouée en boucle
-	Panel = "BB_LockBroken", -- BillboardGui, posé sur le bouton du verrou ; Label (facultatif) = temps avant l'aube
-	Texts = {
-		Won = "NIGHTS WON: %d",
-		Need = "%d NIGHT",
-		NeedMany = "%d NIGHTS",
-		Holding = "YOUR ALARM IS BROKEN! HOLD UNTIL DAWN",
-		Lost = "ROBBED! TRY AGAIN ANOTHER NIGHT",
-		Broken = "BROKEN ALARM: %s",
-		None = "NO BROKEN ALARM TONIGHT",
-	},
 
-	-- Annonces (Shared/Announce : phrase, puis petite ligne) et messages au propriétaire (Notify). %s : nom du joueur -------------
+	-- Repli tant que les écrans ne sont pas posés : Shared/Announce (phrase, puis petite ligne) ; et messages au propriétaire (Notify).
 	Messages = {
-		Broken = "%s's alarm is BROKEN!",
+		Broken = "%s ALARM IS BROKEN!", -- %s : « MAXBUILDS' »
 		BrokenDetail = "No shop lock until dawn",
 		YourAlarm = "YOUR ALARM IS BROKEN!",
-		YourAlarmDetail = "No lock! Hold until dawn without being robbed",
-		Held = "%s held the night!",
-		HeldDetail = "Broken alarm, nothing stolen",
-		YouHeld = "YOU HELD THE NIGHT!",
-		YouHeldDetail = "Nights won: %d",
+		YourAlarmDetail = "No shop lock: survive until dawn",
+		YouWon = "YOU SURVIVED THE NIGHT!",
 		Unlocked = "%s unlocked!",
-		YouLost = "NIGHT LOST!",
-		YouLostDetail = "A thief got away with your item",
+		YouLost = "ROBBED BEFORE DAWN!",
+		Keep = "You keep %s",
+		Survived = "%s survived the night!", -- aux autres, écrans posés ou non
+		SurvivedDetail = "Broken alarm, nothing lost",
 		TooFew = "Not enough players at dawn: this night doesn't count.",
 		Forced = "This night was cut short: it doesn't count.",
 	},
 }
 
 -- Nombre de nuits lisible (profil, attribut) : entier ≥ 0.
-function NightQuests.Won(value: any): number
+function NightQuests.Count(value: any): number
 	return if type(value) == "number" and value > 0 and value < math.huge then math.floor(value) else 0
-end
-
--- Palier atteint par une nuit gagnée de plus, s'il est livré.
-function NightQuests.TierAt(nights: number): Tier?
-	for _, tier in NightQuests.Tiers do
-		if tier.Live and tier.Nights == nights then
-			return tier
-		end
-	end
-	return nil
 end
 
 -- La récompense `kind` est-elle à un joueur qui a gagné `value` nuits ?
 function NightQuests.Has(value: any, kind: RewardKind): boolean
-	local nights = NightQuests.Won(value)
-	for _, tier in NightQuests.Tiers do
+	for index, tier in NightQuests.Tiers do
 		if tier.Kind == kind then
-			return tier.Live and nights >= tier.Nights
+			return tier.Live and NightQuests.Count(value) >= index
 		end
 	end
 	return false
+end
+
+-- Récompense de la nuit n° `night`, si elle est livrée.
+function NightQuests.TierAt(night: number): Tier?
+	local tier: Tier? = NightQuests.Tiers[night]
+	return if tier and tier.Live then tier else nil
+end
+
+-- « 3 OF 5 » ; au-delà de la dernière récompense : « 6 ».
+function NightQuests.Progress(count: number): string
+	return if count > #NightQuests.Tiers then tostring(count) else `{count} OF {#NightQuests.Tiers}`
+end
+
+-- « MAXBUILDS' », « BOB'S » (règle de Clément).
+function NightQuests.Possessive(name: string): string
+	local upper = string.upper(name)
+	return if string.sub(upper, -1) == "S" then upper .. "'" else upper .. "'S"
 end
 
 export type NightQuests = typeof(NightQuests)

@@ -43,6 +43,8 @@ local CARDS: { Card } = {
 	{ Screen = "UI_AnnounceChat_Code", Path = "Root", List = true },
 	{ Screen = "UI_Poll", Path = "Root" },
 	{ Screen = "UI_Poll_F2R", Path = "Root" },
+	{ Screen = "UI_AlarmTop", Path = "Announce" }, -- L-1043 (NightQuestController)
+	{ Screen = "UI_AlarmTop", Path = "Reminder" },
 	{ Screen = "UI_ZoneBanner", Path = "Banner", Soft = true },
 	{ Screen = "UI_HUD", Path = "HeistTimer", Soft = true },
 }

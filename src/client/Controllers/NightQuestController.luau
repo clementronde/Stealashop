@@ -1,244 +1,260 @@
 --!strict
--- NightQuestController (client ; L-1043, L-1024 point 1 ; Features.NightQuests / …Dev, lu au démarrage) : montre les quêtes de nuit et
--- les alarmes en panne avec les écrans et les modèles de Clément. Noms, textes et paliers : Config/NightQuests. Le serveur décide
--- tout (NightQuestService) ; l'état vient d'attributs répliqués, rien n'est envoyé. Tout élément est facultatif et sert dès qu'il est
--- posé ; le code ne construit aucun écran et n'écrit que ce qui suit.
---   - UI_NightQuests : allumé la nuit seulement, si les nuits comptent sur ce serveur et hors du tuto (UI/HudMask). Timer (temps avant
---     l'aube), Status (la panne de ce soir), WonLabel (nuits gagnées) ; Tier_01 à Tier_05 : NeedLabel, RewardLabel, Unlocked visible
---     quand le palier est gagné, Soon visible tant que sa récompense n'est pas livrée.
---   - Boutique en panne (attribut AlarmBroken), pour tous les joueurs : une copie de chaque modèle de Decor sur ses Attachments, sans
---     collision (Animations/Repair en boucle s'il y en a une) ; BB_LockBroken sur le bouton au sol du verrou, sinon sur celui de la
---     porte, sinon sur sa vitre, Label = temps avant l'aube. Copies locales, retirées à la fin de la panne.
+-- NightQuestController (client ; L-1043, L-1024 point 1 ; Features.NightQuests / …Dev, lu au démarrage) : montre l'alarme en panne avec
+-- les écrans de Clément. Qui voit quoi, textes et mouvements : docs/claude/notes/2026-12-24_alarme_et_batbat_code.md ; réglages :
+-- Config/NightQuests. Le serveur décide tout (NightQuestService) ; l'état vient d'attributs répliqués, rien n'est envoyé.
+--   - Propriétaire (son attribut NightQuest) : UI_AlarmBands.Broken quand sa panne commence, puis UI_AlarmTop.Reminder jusqu'à l'aube, à la
+--     place de « Dawn in » ; à l'aube DawnWon ou DawnLost.
+--   - Les autres : UI_AlarmTop.Announce par la file du haut (UI/TopSlot), puis un Marker par boutique (NightQuest/Marker).
+--   - Rien pendant le tuto, un duel, une ouverture, une poursuite ou un panneau ouvert : bandeaux et annonce attendent WaitSeconds au plus
+--     puis sont perdus ; Reminder et Marker se cachent, puis reviennent sans rejouer l'entrée.
+--   - Haut de l'écran : une seule carte à la fois (UI/TopSpace). Announce attend sa place, la rangée des événements se cache pour elle ;
+--     Reminder s'efface devant toute autre carte et se tient sous la rangée des événements.
+--   - Gyrophares et ouvriers : NightQuest/Decor. État du verrou (OutOfOrder) : ShopLockController.
+-- Un écran absent : rien ici, le serveur envoie l'annonce ordinaire. Portrait (avatar) : vide en attendant AlarmPortrait de Clément.
 --
--- API (client ; bancs) :
---   NightQuestController.Refresh()     un passage : écran, puis boutiques
+-- API (client ; bancs) : NightQuestController.Refresh()     un passage
 
-local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Config = Shared:WaitForChild("Config")
-local NightQuests = require(Config:WaitForChild("NightQuests"))
-local Night = require(Config:WaitForChild("Night"))
-local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
+local NightQuests = require(Shared:WaitForChild("Config"):WaitForChild("NightQuests"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
-local HudMask = require(script.Parent:WaitForChild("UI"):WaitForChild("HudMask"))
+local UI = script.Parent:WaitForChild("UI")
+local HudMask = require(UI:WaitForChild("HudMask"))
+local TopSlot = require(UI:WaitForChild("TopSlot"))
+local TopSpace = require(UI:WaitForChild("TopSpace"))
+local Folder = script.Parent:WaitForChild("NightQuest")
+local Decor = require(Folder:WaitForChild("Decor"))
+local Marker = require(Folder:WaitForChild("Marker"))
+local Show = require(Folder:WaitForChild("Show"))
 
-local PLOT_TAG = "PlayerPlot"
-local OWNER_ATTRIBUTE = "OwnerUserId" -- PlotService
-local PHASE_ATTRIBUTE = "NightPhase" -- NightCycleService
-local DAWN_ATTRIBUTE = "NightPhaseEndsAt"
-local TUTORIAL_STEP_ATTRIBUTE = "TutorialStep" -- TutorialService
-local PANEL_PLACES = { "LockButton", "PlotDoor.ShutterButton", "PlotDoor.Window" }
-local REFRESH = 0.5 -- s entre deux passages
-local SCAN = 3 -- s entre deux recherches de ce qui manque sur une boutique en panne (streaming)
-
--- Copies posées sur une boutique en panne : par point d'accroche, et le panneau (clé Config.Panel).
-type Shown = { ScannedAt: number, Copies: { [string]: Instance } }
-
-local TEXTS = NightQuests.Texts
+local REFRESH = 0.25 -- s entre deux passages
+local OWNER = "AlarmBroken" -- nom dans la file du haut et le masque du HUD
 
 local NightQuestController = {}
 
-local shops: { [Instance]: Shown } = {}
+local states: { [Player]: string } = {} -- dernier état vu de chaque joueur (« » : aucun)
+local band: string? = nil -- bandeau plein écran montré
+local announcing = false
+local reminded = false -- l'entrée du rappel de cette nuit est jouée
+local hudHidden = false -- « Dawn in » du HUD caché par le rappel
+local rests: { [GuiObject]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any -- place de Clément du rappel
 
-local function setText(root: Instance, path: string, text: string)
-	local label = Find.path(root, path)
-	if label and label:IsA("TextLabel") and label.Text ~= text then
-		label.Text = text
-	end
+local function chased(): boolean
+	local module = script.Parent:FindFirstChild("ChaseController")
+	local ok, value = pcall(function(): any
+		return (require(module :: any) :: any).IsChased()
+	end)
+	return ok and value == true
 end
 
-local function setVisible(root: Instance, name: string, on: boolean)
-	local object = Find.path(root, name)
-	if object and object:IsA("GuiObject") then
-		object.Visible = on
-	end
-end
-
-local function clock(): string
-	local dawnAt = Workspace:GetAttribute(DAWN_ATTRIBUTE)
-	local left = if type(dawnAt) == "number" then math.max(0, math.ceil(dawnAt - Workspace:GetServerTimeNow())) else 0
-	return string.format("%d:%02d", left // 60, left % 60)
-end
-
--- Écran ---------------------------------------------------------------------------------------------------------------------
-
-local function statusText(player: Player): string
-	local mine = player:GetAttribute(NightQuests.StateAttribute)
-	if mine == "Lost" then
-		return TEXTS.Lost
-	elseif mine ~= nil then
-		return TEXTS.Holding
-	end
-	local names: { string } = {}
-	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
-		local ownerId = plot:GetAttribute(OWNER_ATTRIBUTE)
-		local owner = if plot:GetAttribute(NightQuests.PlotAttribute) == true and type(ownerId) == "number"
-			then Players:GetPlayerByUserId(ownerId)
-			else nil
-		if owner then
-			table.insert(names, owner.DisplayName)
-		end
-	end
-	return if #names > 0 then string.format(TEXTS.Broken, table.concat(names, ", ")) else TEXTS.None
-end
-
-local function refreshScreen()
+-- `gui` peut-il montrer quelque chose maintenant ? Un film, une fenêtre et la poursuite le masquent (UI/HudMask).
+local function allowed(gui: ScreenGui): boolean
 	local player = Players.LocalPlayer
-	local playerGui = player:FindFirstChildOfClass("PlayerGui")
-	local gui = if playerGui then playerGui:FindFirstChild(NightQuests.Screen) else nil
-	if gui == nil or not gui:IsA("ScreenGui") then
+	local step = player:GetAttribute("TutorialStep")
+	if (type(step) == "number" and step > 0) or player:GetAttribute("RevealProtected") == true then
+		return false
+	end
+	local duel = Show.Screen("UI_LockDuel")
+	return not (duel and duel.Enabled) and not HudMask.IsMasked(gui) and not chased()
+end
+
+local function stateOf(player: Player): string
+	local value = player:GetAttribute(NightQuests.StateAttribute)
+	return if type(value) == "string" then value else ""
+end
+
+-- Bandeaux plein écran du propriétaire -------------------------------------------------------------------------------------------
+
+local function paintBand(name: string, object: GuiObject)
+	local count = NightQuests.Count(Players.LocalPlayer:GetAttribute(NightQuests.CountAttribute))
+	if name == "Broken" then
+		local word = Show.Reward(object, count + 1)
+		Show.Text(object, "RewardText", if word then `WIN THIS {word}` else "")
+	elseif name == "DawnWon" then
+		Show.Reward(object, count)
+		Show.Text(object, "NightText", `NIGHT {NightQuests.Progress(count)}`)
+		Show.Nights(object, count)
+	else -- DawnLost : rien à garder sans nuit gagnée (Clément)
+		for _, part in { "KeepText", "KeepCount", "Nights" } do
+			Show.Visible(object, part, count > 0)
+		end
+		Show.Text(object, "KeepCount", NightQuests.Progress(count))
+		Show.Nights(object, count)
+	end
+end
+
+-- Montre le bandeau `name` dès que c'est possible, tant que l'état du joueur est encore `state`.
+local function showBand(name: string, state: string)
+	local gui = Show.Screen(NightQuests.Bands)
+	local object = Show.Part(gui, name)
+	if gui == nil or object == nil then
 		return
 	end
-	local step = player:GetAttribute(TUTORIAL_STEP_ATTRIBUTE)
-	local on = Workspace:GetAttribute(NightQuests.ServerAttribute) == true
-		and Workspace:GetAttribute(PHASE_ATTRIBUTE) == "Night"
-		and not (type(step) == "number" and step > 0)
-	if on then
-		local won = NightQuests.Won(player:GetAttribute(NightQuests.WonAttribute))
-		setText(gui, "Timer", string.format(Night.NightCountdownText, clock()))
-		setText(gui, "Status", statusText(player))
-		setText(gui, "WonLabel", string.format(TEXTS.Won, won))
-		for index, tier in NightQuests.Tiers do
-			local row = Find.path(gui, string.format(NightQuests.TierFormat, index))
-			if row then
-				setText(row, "NeedLabel", string.format(if tier.Nights == 1 then TEXTS.Need else TEXTS.NeedMany, tier.Nights))
-				setText(row, "RewardLabel", tier.Name)
-				setVisible(row, "Unlocked", won >= tier.Nights)
-				setVisible(row, "Soon", not tier.Live)
+	local limit = os.clock() + NightQuests.WaitSeconds
+	while band ~= nil or announcing or not allowed(gui) do
+		if os.clock() >= limit then
+			return
+		end
+		task.wait(REFRESH)
+	end
+	if stateOf(Players.LocalPlayer) ~= state then
+		return
+	end
+	band = name
+	local ok, err = pcall(function()
+		paintBand(name, object)
+		object.Visible = true
+		HudMask.SetShown(gui, true)
+		Show.Enter(object)
+		local seconds = object:GetAttribute("Seconds")
+		local stop = os.clock() + (if type(seconds) == "number" then seconds else NightQuests.BandSeconds[name])
+		while os.clock() < stop and allowed(gui) do
+			task.wait()
+		end
+		Show.Fade(object)
+	end)
+	object.Visible = false
+	HudMask.SetShown(gui, false)
+	band = nil
+	if not ok then
+		warn(`[NightQuestController] {name} : {err}`)
+	end
+end
+
+-- Haut de l'écran ---------------------------------------------------------------------------------------------------------------
+
+local function announce(owner: Player, limit: number)
+	local gui = Show.Screen(NightQuests.Top)
+	local object = Show.Part(gui, "Announce")
+	if gui == nil or object == nil then
+		return
+	end
+	local function free(): boolean
+		return band == nil and allowed(gui) and TopSpace.Taken(object, object.Position) == nil
+	end
+	while not free() do
+		if os.clock() >= limit then
+			return
+		end
+		task.wait(REFRESH)
+	end
+	TopSlot.Enqueue(OWNER, function()
+		if os.clock() >= limit or stateOf(owner) ~= "Holding" then
+			return
+		elseif not free() then
+			task.spawn(announce, owner, limit) -- sa place vient d'être prise : elle attend de nouveau, sans bloquer la file
+			return
+		end
+		announcing = true
+		HudMask.Push(OWNER, { HideScreens = { "UI_EventTop" } })
+		local ok, err = pcall(function()
+			Show.Text(object, "OwnerLabel", NightQuests.Possessive(owner.DisplayName))
+			object.Visible = true
+			NightQuestController.Refresh()
+			Show.Enter(object)
+			local stop = os.clock() + NightQuests.AnnounceSeconds
+			while os.clock() < stop and allowed(gui) do
+				task.wait()
 			end
-		end
-	end
-	HudMask.SetShown(gui, on)
-end
-
--- Boutiques en panne -----------------------------------------------------------------------------------------------------------
-
-local function asset(name: string): Instance?
-	local assets = ReplicatedStorage:FindFirstChild("Assets")
-	return if assets then assets:FindFirstChild(name, true) else nil
-end
-
-local function copyOf(source: Instance): Instance
-	local copy = source:Clone()
-	for _, descendant in copy:GetDescendants() do
-		if descendant:IsA("BaseScript") then
-			descendant:Destroy()
-		elseif descendant:IsA("BasePart") then
-			descendant.CanCollide = false
-			descendant.CanTouch = false
-			descendant.CanQuery = false
-		end
-	end
-	return copy
-end
-
-local function playRepair(model: Instance)
-	local animation = Find.path(model, `Animations.{NightQuests.WorkerAnimation}`)
-	local animator = model:FindFirstChildWhichIsA("Animator", true)
-	if animation and animation:IsA("Animation") and animator then
-		local ok, track = pcall(function(): AnimationTrack
-			return animator:LoadAnimation(animation)
+			Show.Fade(object)
 		end)
-		if ok then
-			track.Looped = true
-			track:Play()
+		object.Visible = false
+		HudMask.Pop(OWNER)
+		announcing = false
+		if not ok then
+			warn(`[NightQuestController] annonce : {err}`)
+		end
+	end)
+end
+
+-- Rappel du propriétaire. Rend s'il est montré.
+local function refreshReminder(gui: ScreenGui, now: boolean): boolean
+	local object = Show.Part(gui, "Reminder")
+	if object == nil then
+		return false
+	end
+	local rest = rests[object] or object.Position
+	rests[object] = rest
+	local on = now and band == nil and not announcing and TopSpace.Taken(object, rest) == nil
+	object.Visible = on
+	if on then
+		Show.Text(object, "DawnTimer", Show.Clock())
+		Show.Reward(object, NightQuests.Count(Players.LocalPlayer:GetAttribute(NightQuests.CountAttribute)) + 1)
+		object.Position = TopSpace.Below(object, rest)
+		if not reminded then
+			reminded = true
+			Show.Enter(object)
 		end
 	end
+	return on
 end
 
-local function placeModel(source: Instance, point: Attachment): Instance?
-	if not source:IsA("PVInstance") then
-		return nil
+-- « Dawn in » du HUD : caché tant que le rappel le dit.
+local function hideHudClock(hide: boolean)
+	local label = Show.Part(Show.Screen("UI_HUD"), "NightCountdown")
+	if label and (hide or hudHidden) then
+		label.Visible = not hide
 	end
-	local copy = copyOf(source) :: PVInstance
-	local base = if copy:IsA("Model") then copy.PrimaryPart else copy :: BasePart
-	if base then
-		base.Anchored = true
-	end
-	copy:PivotTo(point.WorldCFrame)
-	copy.Parent = Workspace
-	playRepair(copy)
-	return copy
+	hudHidden = hide and label ~= nil
 end
 
-local function placePanel(source: Instance, plot: Instance): Instance?
-	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if not source:IsA("BillboardGui") or playerGui == nil then
-		return nil
+local function refreshTop()
+	local gui = Show.Screen(NightQuests.Top)
+	if gui == nil then
+		hideHudClock(false)
+		return
 	end
-	for _, path in PANEL_PLACES do
-		local place = Find.path(plot, path)
-		local part = if place == nil or place:IsA("BasePart") then place else place:FindFirstChildWhichIsA("BasePart", true)
-		if part then
-			local copy = copyOf(source) :: BillboardGui
-			copy.Adornee = part :: BasePart
-			copy.Enabled = true
-			copy.Parent = playerGui
-			return copy
-		end
-	end
-	return nil
-end
-
--- Pose ce qui manque sur `plot` : un modèle, un point ou la boutique elle-même peuvent arriver après (streaming).
-local function scan(plot: Instance, copies: { [string]: Instance })
-	for _, decor in NightQuests.Decor do
-		local source = asset(decor.Asset)
-		for index = 1, if source then decor.Max else 0 do
-			local name = string.format(decor.Point, index)
-			local point = if not copies[name] then Find.path(plot, name) else nil
-			if point and point:IsA("Attachment") then
-				copies[name] = placeModel(source :: Instance, point) :: any
+	local localPlayer = Players.LocalPlayer
+	local can = allowed(gui)
+	local reminder = refreshReminder(gui, can and stateOf(localPlayer) == "Holding")
+	hideHudClock(reminder)
+	local targets: { [Player]: Vector3 } = {}
+	if can and band == nil then
+		for _, player in Players:GetPlayers() do
+			local spot = player:GetAttribute(NightQuests.SpotAttribute)
+			if player ~= localPlayer and typeof(spot) == "Vector3" then
+				targets[player] = spot
 			end
 		end
 	end
-	local panel = asset(NightQuests.Panel)
-	if panel and not copies[NightQuests.Panel] then
-		copies[NightQuests.Panel] = placePanel(panel, plot) :: any
-	end
+	Marker.Set(Show.Part(gui, "Marker"), targets)
+	HudMask.SetShown(gui, reminder or announcing or next(targets) ~= nil)
 end
 
-local function clear(plot: Instance)
-	local shown = shops[plot]
-	if shown then
-		shops[plot] = nil
-		for _, copy in shown.Copies do
-			copy:Destroy()
-		end
-	end
-end
+-- Passages ------------------------------------------------------------------------------------------------------------------------
 
-local function refreshShops()
-	local broken: { [Instance]: boolean } = {}
-	for _, plot in CollectionService:GetTagged(PLOT_TAG) do
-		if plot:GetAttribute(NightQuests.PlotAttribute) == true then
-			broken[plot] = true
-			local shown: Shown = shops[plot] or { ScannedAt = -math.huge, Copies = {} } :: Shown
-			shops[plot] = shown
-			if os.clock() - shown.ScannedAt >= SCAN then
-				shown.ScannedAt = os.clock()
-				scan(plot, shown.Copies)
-			end
-			local panel: Instance? = shown.Copies[NightQuests.Panel]
-			if panel then
-				setText(panel, "Label", clock())
-			end
+local function onState(player: Player, state: string)
+	if player == Players.LocalPlayer then
+		if state == "Holding" then
+			reminded = false
+			task.spawn(showBand, "Broken", state)
+		elseif state == "Won" then
+			task.spawn(showBand, "DawnWon", state)
+		elseif state == "Lost" then
+			task.spawn(showBand, "DawnLost", state)
 		end
-	end
-	for plot in table.clone(shops) do
-		if not broken[plot] then
-			clear(plot)
-		end
+	elseif state == "Holding" then
+		task.spawn(announce, player, os.clock() + NightQuests.WaitSeconds)
 	end
 end
 
 function NightQuestController.Refresh()
-	refreshScreen()
-	refreshShops()
+	for _, player in Players:GetPlayers() do
+		local state, known = stateOf(player), states[player]
+		states[player] = state
+		if known ~= nil and known ~= state then -- premier passage : état d'avant l'arrivée, rien à annoncer
+			onState(player, state)
+		end
+	end
+	for player in states do
+		if player.Parent ~= Players then
+			states[player] = nil
+		end
+	end
+	refreshTop()
+	Decor.Refresh()
 end
 
 function NightQuestController.Start()

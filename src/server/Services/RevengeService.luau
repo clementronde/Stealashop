@@ -42,6 +42,11 @@
 -- Limite connue (V0) : un reçu en retard (ou un don refait, PendingGrants) qui passe pendant qu'une nouvelle fenêtre du même
 -- palier est ouverte livre l'objet de cette fenêtre ; le reçu suivant livre l'autre. Jamais une copie de moins que de paiements.
 
+--
+-- API (serveur) :
+--   RevengeService.OnDelivered(listener)   L-1043 : listener(acheteur, itemId, UserId du voleur) après chaque copie livrée par un
+--                                          reçu. Sans yield ; une erreur ne touche jamais au don. Pour NightQuestService.
+
 local HttpService = game:GetService("HttpService")
 local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
@@ -80,6 +85,7 @@ local asking: { [Player]: { id: string, at: number } } = {} -- demande en cours,
 local opened: { [Player]: string } = {} -- dernier vol dont la fenêtre d'achat est vraiment partie
 local loadedAt: { [Player]: number } = {} -- os.clock() du chargement du profil
 local reserved: { [string]: Reservation } = {} -- [paire de joueurs] : copie achetée ou en cours d'achat
+local deliveredListeners: { (Player, string, number) -> () } = {}
 
 ------------------------------------------------------------------------------
 -- Outils
@@ -509,6 +515,9 @@ local function grant(player: Player, data: any, offer: Offer): string
 	if not ok then
 		warn(`[RevengeService] rangement de la copie {kept.Id} : {err} (objet gardé dans l'inventaire)`)
 	end
+	for _, listener in deliveredListeners do
+		task.spawn(listener, player, kept.Id, theft.Thief)
+	end
 	local text = if slot then MESSAGES.Display else MESSAGES.Inventory
 	answer(player, theftId, if slot then "Display" else "Inventory", string.format(text, Items.ById[kept.Id].DisplayName))
 	return `copie de {kept.Id}, {if slot then `présentoir {slot}` else "inventaire"}`
@@ -517,6 +526,10 @@ end
 ------------------------------------------------------------------------------
 -- Démarrage
 ------------------------------------------------------------------------------
+
+function RevengeService.OnDelivered(listener: (buyer: Player, itemId: string, thiefId: number) -> ())
+	table.insert(deliveredListeners, listener)
+end
 
 function RevengeService.Init()
 	-- Toujours posés : un reçu payé est livré même interrupteur coupé (sans produit créé, il n'en arrive aucun).

@@ -1,7 +1,7 @@
 --!strict
 -- NightQuestService (L-1043, L-1024 point 1 ; Features.NightQuests / …Dev, lu à l'Init) : la nuit, l'alarme d'une boutique tombe en
--- panne ; son propriétaire tient jusqu'à l'aube sans se faire voler, il gagne une nuit. Réglages, textes, paliers et attributs :
--- Config/NightQuests.
+-- panne ; à l'aube, si rien de ce qu'on a volé à son propriétaire cette nuit-là ne lui manque, il gagne une nuit. Réglages, textes,
+-- récompenses et attributs : Config/NightQuests.
 --
 -- Actif seulement rue ouverte la nuit (attribut NightStreetOpen), et jamais en serveur privé payant (PrivateServerOwnerId ≠ 0,
 -- comme WeeklyLeaderboardService) : ni panne, ni nuit comptée. Inactif : rien n'est branché, posé ni écrit.
@@ -10,12 +10,15 @@
 -- SecondAlarmPlayers. Celui qui attend depuis le plus longtemps (son arrivée, ou sa dernière panne) d'abord. Jamais : Refusal.
 -- En panne : attribut AlarmBroken de la parcelle ; SkillTreeService arrête le verrou gratuit et le refuse jusqu'à l'aube ; ce qui
 -- est acheté (verrou, bouclier) et toutes les autres défenses marchent.
--- Perdue : un voleur met en sûreté (PvPService.OnTheftEnded, « Stolen ») un objet pris DANS cette boutique pendant cette nuit. Un
--- objet déjà parti avant la nuit ne compte pas, même ramassé au sol par un autre pendant la nuit ; un objet repris en route non plus.
--- Un vol encore en route à l'aube ne compte pas : la nuit se juge à l'aube.
+-- Perdue : à l'aube, il manque un objet pris DANS cette boutique pendant cette nuit et mis en sûreté par un voleur
+-- (PvPService.OnTheftEnded, « Stolen »). Ne manque pas : repris en route ; revolé au voleur et rapporté chez soi (même uid dans le
+-- profil) ; racheté avec Revenge avant l'aube (RevengeService.OnDelivered). Ne comptent pas : un objet déjà parti avant la nuit,
+-- même ramassé au sol par un autre pendant la nuit ; un vol encore en route à l'aube. Les nuits déjà gagnées le restent.
 -- Ne compte pas, ni gagnée ni perdue : le propriétaire est parti ; moins de MinPlayers joueurs à l'aube ; nuit lancée ou écourtée
 -- par NightCycleService.SkipTo ailleurs qu'au DEV ou dans une place d'essai de Studio.
--- Gagnée : NightsWon du profil + 1, sauvegarde demandée tout de suite. Rien d'autre n'est écrit : les récompenses s'en déduisent.
+-- Gagnée : NightsSurvived du profil + 1, sauvegarde demandée tout de suite. Rien d'autre n'est écrit : les récompenses s'en déduisent.
+-- Affichage : les écrans de Clément suivent les attributs (NightQuestController) ; tant qu'un écran n'est pas dans StarterGui, la même
+-- chose part par Shared/Announce, jamais les deux.
 --
 -- API :
 --   NightQuestService.IsActive() -> boolean
@@ -27,6 +30,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local StarterGui = game:GetService("StarterGui")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage.Shared
@@ -43,18 +47,21 @@ local NightCycleService = require(script.Parent.NightCycleService)
 local PlayerTitleService = require(script.Parent.PlayerTitleService)
 local PlotService = require(script.Parent.PlotService)
 local PvPService = require(script.Parent.PvPService)
+local RevengeService = require(script.Parent.RevengeService)
 local SkillTreeService = require(script.Parent.SkillTreeService)
 local TutorialService = require(script.Parent.TutorialService)
 
 local MESSAGES = NightQuests.Messages
 local OPEN_ATTRIBUTE = "NightStreetOpen" -- NightCycleService
 
+type Theft = { ItemId: string, ThiefId: number, Bought: boolean } -- Bought : copie rachetée avec Revenge
+
 -- Une boutique en panne, cette nuit.
 type Night = {
 	Plot: Model,
 	Taken: { [string]: boolean }, -- uid des objets pris dans la boutique depuis la tombée de la nuit
 	Carried: { [Player]: string }, -- uid que porte chaque voleur
-	Lost: boolean,
+	Stolen: { [string]: Theft }, -- par uid : pris cette nuit, mis en sûreté par un voleur
 	Test: boolean, -- panne demandée par Test : compte même à moins de MinPlayers
 }
 
@@ -72,6 +79,12 @@ local function notify(player: Player, message: string)
 	Net.Server.Notify:Fire(player, message, "Info")
 end
 
+-- Écran de Clément posé dans StarterGui : le client le montre, aucune annonce à envoyer.
+local function hasScreen(screen: string, moment: string): boolean
+	local gui = StarterGui:FindFirstChild(screen)
+	return gui ~= nil and gui:FindFirstChild(moment) ~= nil
+end
+
 -- Annonce pour `player` seul.
 local function announceTo(player: Player, message: string, detail: string)
 	local others = Players:GetPlayers()
@@ -85,7 +98,7 @@ end
 local function publish(player: Player)
 	local data: any = DataService.Get(player)
 	if data then
-		player:SetAttribute(NightQuests.WonAttribute, NightQuests.Won(data.NightsWon))
+		player:SetAttribute(NightQuests.CountAttribute, NightQuests.Count(data.NightsSurvived))
 	end
 end
 
@@ -134,36 +147,55 @@ end
 
 -- La nuit ------------------------------------------------------------------------------------------------------------------
 
+-- Haut de la porte de `plot` : le point que montre le repère des autres joueurs.
+local function spotOf(plot: Model): Vector3
+	local door = plot:FindFirstChild("PlotDoor")
+	if door and door:IsA("Model") then
+		local frame, size = door:GetBoundingBox()
+		return frame.Position + Vector3.new(0, size.Y / 2, 0)
+	end
+	return plot:GetPivot().Position
+end
+
 local function breakAlarm(player: Player, test: boolean): boolean
 	local plot = PlotService.GetPlot(player)
 	if plot == nil then
 		return false
 	end
-	nights[player] = { Plot = plot, Taken = {}, Carried = {}, Lost = false, Test = test }
+	nights[player] = { Plot = plot, Taken = {}, Carried = {}, Stolen = {}, Test = test }
 	chosenTonight[player.UserId] = true
 	waitingSince[player] = os.clock()
 	plot:SetAttribute(NightQuests.PlotAttribute, true)
 	SkillTreeService.StopFreeLock(plot)
+	player:SetAttribute(NightQuests.SpotAttribute, spotOf(plot))
 	player:SetAttribute(NightQuests.StateAttribute, "Holding")
 	print(`[NightQuestService] alarme de {player.Name} en panne{if test then " (essai)" else ""}`)
-	announceTo(player, MESSAGES.YourAlarm, MESSAGES.YourAlarmDetail)
-	Announce.send(string.format(MESSAGES.Broken, player.DisplayName), MESSAGES.BrokenDetail, nil, nil, { player })
+	if not hasScreen(NightQuests.Bands, "Broken") then
+		announceTo(player, MESSAGES.YourAlarm, MESSAGES.YourAlarmDetail)
+	end
+	if not hasScreen(NightQuests.Top, "Announce") then
+		Announce.send(string.format(MESSAGES.Broken, NightQuests.Possessive(player.DisplayName)), MESSAGES.BrokenDetail, nil, nil, { player })
+	end
 	return true
 end
 
--- Fin de la panne de `player`, sans verdict.
-local function close(player: Player)
+-- Fin de la panne de `player`. `verdict` : « Won », « Lost », ou nil (la nuit ne compte pas).
+local function close(player: Player, verdict: string?)
 	local night = nights[player]
 	if night then
 		nights[player] = nil
 		night.Plot:SetAttribute(NightQuests.PlotAttribute, nil)
-		player:SetAttribute(NightQuests.StateAttribute, nil)
+		player:SetAttribute(NightQuests.SpotAttribute, nil)
+		player:SetAttribute(NightQuests.StateAttribute, verdict)
 	end
 end
 
 local function nightfall()
 	chosenLastNight, chosenTonight = chosenTonight, {}
 	local players = Players:GetPlayers()
+	for _, player in players do
+		player:SetAttribute(NightQuests.StateAttribute, nil) -- verdict de la nuit d'avant
+	end
 	if #players < NightQuests.MinPlayers then
 		return
 	end
@@ -185,38 +217,60 @@ local function nightfall()
 	end
 end
 
-local function win(player: Player)
-	local data: any = DataService.Get(player)
-	if data == nil then
-		return
+-- Un objet volé cette nuit lui manque-t-il encore ?
+local function isRobbed(night: Night, data: any): boolean
+	for uid, theft in night.Stolen do
+		if not theft.Bought and data.Items[uid] == nil then
+			return true
+		end
 	end
-	local won = NightQuests.Won(data.NightsWon) + 1
-	data.NightsWon = won
+	return false
+end
+
+local function win(player: Player, data: any)
+	local count = NightQuests.Count(data.NightsSurvived) + 1
+	data.NightsSurvived = count
 	publish(player)
 	PlayerTitleService.Republish(player)
-	local tier = NightQuests.TierAt(won)
+	local tier = NightQuests.TierAt(count)
 	if tier and tier.Kind == "Title" and Titles.Sanitize(data.Title) == "" then
 		PlayerTitleService.Equip(player, NightQuests.Title.Id) -- montré tout de suite à qui n'en montre aucun
 	end
 	DataService.Save(player)
-	print(`[NightQuestService] {player.Name} a tenu la nuit : {won} nuit(s) gagnée(s)`)
-	announceTo(player, MESSAGES.YouHeld, if tier then string.format(MESSAGES.Unlocked, tier.Name) else string.format(MESSAGES.YouHeldDetail, won))
-	Announce.send(string.format(MESSAGES.Held, player.DisplayName), MESSAGES.HeldDetail, nil, nil, { player })
+	print(`[NightQuestService] {player.Name} a tenu la nuit : {count} nuit(s) gagnée(s)`)
+	if not hasScreen(NightQuests.Bands, "DawnWon") then
+		announceTo(player, MESSAGES.YouWon, if tier then string.format(MESSAGES.Unlocked, tier.Name) else `Night {NightQuests.Progress(count)}`)
+	end
+	Announce.send(string.format(MESSAGES.Survived, player.DisplayName), MESSAGES.SurvivedDetail, nil, nil, { player })
+end
+
+local function lose(player: Player, data: any)
+	print(`[NightQuestService] {player.Name} a perdu sa nuit`)
+	if not hasScreen(NightQuests.Bands, "DawnLost") then
+		local count = NightQuests.Count(data.NightsSurvived)
+		announceTo(player, MESSAGES.YouLost, if count > 0 then string.format(MESSAGES.Keep, NightQuests.Progress(count)) else "")
+	end
 end
 
 local function dawn()
 	local forced = NightCycleService.WasNightForced() and not BaseShieldService.TestAllowed()
 	local present = #Players:GetPlayers()
 	for player, night in table.clone(nights) do
-		close(player)
-		if night.Lost then
-			continue -- dit au moment du vol
+		local data: any = DataService.Get(player)
+		if data == nil then
+			close(player)
 		elseif forced then
+			close(player)
 			notify(player, MESSAGES.Forced)
 		elseif present < NightQuests.MinPlayers and not night.Test then
+			close(player)
 			notify(player, MESSAGES.TooFew)
+		elseif isRobbed(night, data) then
+			close(player, "Lost")
+			lose(player, data)
 		else
-			win(player)
+			win(player, data) -- d'abord le nombre de nuits : l'écran le lit au changement d'état
+			close(player, "Won")
 		end
 	end
 end
@@ -234,18 +288,29 @@ local function onTheftStarted(thief: Player, victim: Player)
 	end
 end
 
-local function onTheftEnded(thief: Player, victim: Player, _itemId: string, result: string)
+local function onTheftEnded(thief: Player, victim: Player, itemId: string, result: string)
 	local night = nights[victim]
 	local uid = if night then night.Carried[thief] else nil
 	if night == nil or uid == nil then
 		return
 	end
 	night.Carried[thief] = nil
-	if result == "Stolen" and night.Taken[uid] and not night.Lost then
-		night.Lost = true
-		victim:SetAttribute(NightQuests.StateAttribute, "Lost")
-		print(`[NightQuestService] {victim.Name} a perdu sa nuit ({uid} volé par {thief.Name})`)
-		announceTo(victim, MESSAGES.YouLost, MESSAGES.YouLostDetail)
+	if result == "Stolen" and night.Taken[uid] then
+		night.Stolen[uid] = { ItemId = itemId, ThiefId = thief.UserId, Bought = false }
+	end
+end
+
+-- RevengeService : `buyer` vient de recevoir sa copie de l'objet volé par `thiefId`.
+local function onRevenge(buyer: Player, itemId: string, thiefId: number)
+	local night = nights[buyer]
+	if night == nil then
+		return
+	end
+	for _, theft in night.Stolen do
+		if not theft.Bought and theft.ItemId == itemId and theft.ThiefId == thiefId then
+			theft.Bought = true
+			return
+		end
 	end
 end
 
@@ -272,7 +337,7 @@ function NightQuestService.Test(player: Player, action: string): (boolean, strin
 		NightCycleService.SkipTo("Night")
 	end
 	local night = nights[player]
-	if night and not night.Lost then
+	if night then
 		night.Test = true
 	elseif not breakAlarm(player, true) then
 		return false, "You have no shop."
@@ -294,7 +359,6 @@ function NightQuestService.Init()
 	if not active then
 		return
 	end
-	Workspace:SetAttribute(NightQuests.ServerAttribute, true)
 	NightCycleService.OnPhaseChanged(function(phase, previous)
 		if previous == "Night" then
 			dawn()
@@ -305,7 +369,10 @@ function NightQuestService.Init()
 	end)
 	PvPService.OnTheftStarted(onTheftStarted)
 	PvPService.OnTheftEnded(onTheftEnded)
-	PlotService.OnPlotReleased(close)
+	RevengeService.OnDelivered(onRevenge)
+	PlotService.OnPlotReleased(function(player: Player)
+		close(player)
+	end)
 	DataService.OnProfileLoaded(publish)
 	local function arrived(player: Player)
 		waitingSince[player] = waitingSince[player] or os.clock()

@@ -127,7 +127,7 @@ local function lock(player)
 	return lockLeft(player) > 0
 end
 local function won(player)
-	return STORE[player.UserId].NightsWon
+	return STORE[player.UserId].NightsSurvived
 end
 local function owns(player, id)
 	return table.find(TitleService.Owned(player) or {}, id) ~= nil
@@ -158,15 +158,15 @@ local function take(thief, victim, slot)
 	flush()
 	return CarryService.IsCarrying(thief)
 end
-local HOLDING, LOST = "Holding", "Lost"
+local HOLDING, WON, LOST = "Holding", "Won", "Lost"
 
 if SCENARIO == "nuits" then
 	section("première nuit, au rythme du vrai cycle : tenue")
 	local ada = join("Ada", profile("Ada"))
 	local bob = join("Bob", profile("Bob", { Title = "OG", TitleOG = true }))
-	local cyd = join("Cyd", profile("Cyd", { NightsWon = 1, Title = "" }))
-	check(Quest.IsActive() and Workspace:GetAttribute("NightQuests") == true, "actif au DEV avec les valeurs du dépôt")
-	check(cyd:GetAttribute("NightsWon") == 1 and ada:GetAttribute("NightsWon") == 0, "nuits gagnées lues à l'arrivée")
+	local cyd = join("Cyd", profile("Cyd", { NightsSurvived = 1, Title = "" }))
+	check(Quest.IsActive(), "actif au DEV avec les valeurs du dépôt")
+	check(cyd:GetAttribute("NightsSurvived") == 1 and ada:GetAttribute("NightsSurvived") == 0, "nuits gagnées lues à l'arrivée")
 	check(owns(cyd, "NightSurvivor") and not owns(ada, "NightSurvivor"), "titre à qui a déjà gagné une nuit, pas aux autres")
 	check(cyd:GetAttribute("PlayerTitle") == nil, "Cyd avait choisi de ne montrer aucun titre")
 	idle(470)
@@ -178,25 +178,25 @@ if SCENARIO == "nuits" then
 	check(ada:GetAttribute("NightQuest") == HOLDING and bob:GetAttribute("NightQuest") == nil, "l'état de la nuit est sur la propriétaire seule")
 	local left = Workspace:GetAttribute("NightPhaseEndsAt") - serverNow()
 	check(left > 236 and left <= 240, `l'heure de l'aube est publiée : 4 min (trouvé {left})`)
-	check(said(ada, from) == "YOUR ALARM IS BROKEN! | No lock! Hold until dawn without being robbed", `annonce à la propriétaire (trouvé « {said(ada, from)} »)`)
-	check(said(bob, from) == "Ada's alarm is BROKEN! | No shop lock until dawn" and said(cyd, from) == said(bob, from), `annonce à chacun (trouvé « {said(bob, from)} »)`)
+	check(said(ada, from) == "YOUR ALARM IS BROKEN! | No shop lock: survive until dawn", `annonce à la propriétaire (trouvé « {said(ada, from)} »)`)
+	check(said(bob, from) == "ADA'S ALARM IS BROKEN! | No shop lock until dawn" and said(cyd, from) == said(bob, from), `annonce à chacun (trouvé « {said(bob, from)} »)`)
 	idle(230)
 	check(phase() == "Night" and broken() == "Ada" and won(ada) == nil, "10 s avant l'aube : toujours en panne, rien de gagné")
 	local saves = #DataService.saves
 	from = mark()
 	idle(12)
-	check(phase() == "Day" and brokenPlots() == 0 and ada:GetAttribute("NightQuest") == nil, "l'aube : l'alarme est réparée")
-	check(won(ada) == 1 and ada:GetAttribute("NightsWon") == 1, `une nuit gagnée (trouvé {won(ada)})`)
+	check(phase() == "Day" and brokenPlots() == 0 and ada:GetAttribute("NightQuest") == WON and ada:GetAttribute("NightQuestSpot") == nil, "l'aube : l'alarme est réparée, verdict lisible par l'écran")
+	check(won(ada) == 1 and ada:GetAttribute("NightsSurvived") == 1, `une nuit gagnée (trouvé {won(ada)})`)
 	check(owns(ada, "NightSurvivor") and ada:GetAttribute("PlayerTitle") == "NightSurvivor", "titre reçu et montré tout de suite")
-	check(TITLE_LIST.ById.NightSurvivor.Label == "NIGHT SURVIVOR", "son texte : NIGHT SURVIVOR")
-	check(said(ada, from) == "YOU HELD THE NIGHT! | NIGHT SURVIVOR unlocked!", `annonce du palier (trouvé « {said(ada, from)} »)`)
-	check(said(bob, from) == "Ada held the night! | Broken alarm, nothing stolen", `annonce à chacun (trouvé « {said(bob, from)} »)`)
+	check(TITLE_LIST.ById.NightSurvivor.Label == "NIGHT SURVIVOR" and select(2, TitleService.AdminGrant(bob, "NightSurvivor")) == "Unknown", "son texte ; GIVE TITLE ne le donne jamais")
+	check(said(ada, from) == "YOU SURVIVED THE NIGHT! | NIGHT SURVIVOR unlocked!", `annonce du palier (trouvé « {said(ada, from)} »)`)
+	check(said(bob, from) == "Ada survived the night! | Broken alarm, nothing lost", `annonce à chacun (trouvé « {said(bob, from)} »)`)
 	local snapshot = nil
 	for index = saves + 1, #DataService.saves do
 		local save = DataService.saves[index]
 		snapshot = if save.player == ada then save.snapshot else snapshot
 	end
-	check(snapshot ~= nil and snapshot.NightsWon == 1 and snapshot.Title == "NightSurvivor", "sauvegarde demandée à l'aube, nuit et titre dedans")
+	check(snapshot ~= nil and snapshot.NightsSurvived == 1 and snapshot.Title == "NightSurvivor", "sauvegarde demandée à l'aube, nuit et titre dedans")
 	check(won(bob) == nil and won(cyd) == 1, "les autres n'ont rien gagné")
 
 	section("deuxième nuit : une autre, jamais deux nuits de suite")
@@ -208,10 +208,10 @@ if SCENARIO == "nuits" then
 
 	section("partir et revenir")
 	leave(ada)
-	check(STORE[ada.UserId].NightsWon == 1, "profil écrit au départ : une nuit")
+	check(STORE[ada.UserId].NightsSurvived == 1, "profil écrit au départ : une nuit")
 	idle(30)
 	ada = rejoin(ada)
-	check(ada:GetAttribute("NightsWon") == 1 and owns(ada, "NightSurvivor") and ada:GetAttribute("PlayerTitle") == "NightSurvivor", "revenue : nuit, titre et choix gardés")
+	check(ada:GetAttribute("NightsSurvived") == 1 and owns(ada, "NightSurvivor") and ada:GetAttribute("PlayerTitle") == "NightSurvivor", "revenue : nuit, titre et choix gardés")
 
 	section("troisième nuit : un vol, puis quatrième : un vol repris")
 	wait("Night")
@@ -220,11 +220,12 @@ if SCENARIO == "nuits" then
 	check(take(bob, cyd, 1), "(Bob prend le soda)")
 	runHome(bob, plotOf(cyd))
 	check(STORE[cyd.UserId].Items["Cyd-1"] == nil, "(objet perdu)")
-	check(said(cyd, from) == "NIGHT LOST! | A thief got away with your item", `dit à elle seule (trouvé « {said(cyd, from)} »)`)
-	check(not string.find(said(ada, from), "NIGHT LOST", 1, true) and not string.find(said(bob, from), "NIGHT LOST", 1, true), "les autres ne l'entendent pas")
+	check(said(cyd, from) == "" and cyd:GetAttribute("NightQuest") == HOLDING, "au moment du vol : rien n'est joué, elle peut encore reprendre son objet")
 	from = mark()
 	wait("Day")
-	check(won(cyd) == 1 and said(cyd, from) == "", "à l'aube : rien de plus, ses nuits d'avant restent")
+	check(won(cyd) == 1 and cyd:GetAttribute("NightQuest") == LOST, "à l'aube, il manque : perdue ; ses nuits d'avant restent")
+	check(said(cyd, from) == "ROBBED BEFORE DAWN! | You keep 1 OF 5", `dit à elle seule (trouvé « {said(cyd, from)} »)`)
+	check(said(ada, from) == "" and said(bob, from) == "", "les autres ne l'entendent pas")
 	wait("Night")
 	check(broken() == "Bob", `Bob attend depuis la 2e nuit, Ada depuis son retour (trouvé « {broken()} »)`)
 	wait("Day")
@@ -236,7 +237,7 @@ if SCENARIO == "nuits" then
 	from = mark()
 	wait("Day")
 	check(won(ada) == 2, `objet repris en chemin : la nuit est gagnée (trouvé {won(ada)})`)
-	check(said(ada, from) == "YOU HELD THE NIGHT! | Nights won: 2", `palier pas livré : seulement le compte (trouvé « {said(ada, from)} »)`)
+	check(said(ada, from) == "YOU SURVIVED THE NIGHT! | Night 2 OF 5", `palier pas livré : seulement le compte (trouvé « {said(ada, from)} »)`)
 
 	section("aucun titre voulu : jamais remis de force")
 	wait("Night")
@@ -403,8 +404,8 @@ elseif SCENARIO == "choix" then
 	check(#string.split(broken(), " ") == 2, `5 joueurs : deux (trouvé « {broken()} »)`)
 	local from = mark()
 	dawnNow()
-	local held = select(2, string.gsub(said(dan, from), "held the night!", ""))
-	check(held + (if string.find(said(dan, from), "YOU HELD", 1, true) then 1 else 0) == 2, `deux nuits gagnées à l'aube (trouvé « {said(dan, from)} »)`)
+	local held = select(2, string.gsub(said(dan, from), "survived the night!", ""))
+	check(held + (if string.find(said(dan, from), "YOU SURVIVED", 1, true) then 1 else 0) == 2, `deux nuits gagnées à l'aube (trouvé « {said(dan, from)} »)`)
 elseif SCENARIO == "verrou" then
 	local ada = join("Ada", profile("Ada"))
 	local bob = join("Bob", profile("Bob"))
@@ -445,8 +446,8 @@ elseif SCENARIO == "verrou" then
 	idle(10) -- fin de la recharge du verrou arrêté
 	check(lock(ada) and lockLeft(ada) > 20, "le verrou gratuit marche de nouveau")
 elseif SCENARIO == "vols" then
-	local ada = join("Ada", profile("Ada", { BaseShieldTrial = true })) -- bouclier offert au premier vol subi : déjà eu
-	local bob = join("Bob", profile("Bob"))
+	local ada = join("Ada", profile("Ada", { BaseShieldTrial = true, Monetization = { Passes = {} } })) -- bouclier offert au premier vol subi : déjà eu
+	local bob = join("Bob", profile("Bob", { BaseShieldTrial = true }))
 	local cyd = join("Cyd", profile("Cyd"))
 	join("Dan", profile("Dan"))
 	WindowService.GetPlotRegen = function()
@@ -484,12 +485,18 @@ elseif SCENARIO == "vols" then
 			moveTo(player, refsOfShop(plotOf(player)).center)
 		end
 		local data = STORE[ada.UserId]
-		if data.Items["Ada-1"] == nil then
+		for slot = 1, 2 do
+			local uid = `Ada-{slot}`
 			for _, player in { bob, cyd } do
-				STORE[player.UserId].Items["Ada-1"] = nil
+				DisplayService.Unplace(player, uid)
+				STORE[player.UserId].Items[uid] = nil
 			end
-			addItem(data, "Ada-1", COMMONS[1])
-			DisplayService.PlaceItem(ada, "Ada-1", 1)
+			data.Items[uid] = data.Items[uid] or { Id = COMMONS[slot], Source = "NPC", At = 0, Zone = 1 }
+			local there = DisplayService.GetExposed(ada)[slot]
+			if there and there.Uid ~= uid then
+				DisplayService.Unplace(ada, there.Uid)
+			end
+			DisplayService.PlaceItem(ada, uid, slot)
 		end
 		advance(1)
 	end
@@ -504,18 +511,74 @@ elseif SCENARIO == "vols" then
 	section("pris et mis en sûreté pendant la nuit")
 	adaNight()
 	check(take(bob, ada, 1), "(prise)")
-	check(ada:GetAttribute("NightQuest") == HOLDING, "tant qu'il court, rien n'est perdu")
 	runHome(bob, plot)
-	check(STORE[bob.UserId].Items["Ada-1"] ~= nil and ada:GetAttribute("NightQuest") == LOST, "déposé chez lui : perdue")
+	check(STORE[bob.UserId].Items["Ada-1"] ~= nil and ada:GetAttribute("NightQuest") == HOLDING, "déposé chez lui : elle a jusqu'à l'aube pour le reprendre")
 	check(isBroken(ada) and not lock(ada), "l'alarme reste en panne jusqu'à l'aube")
-	verdict("vol réussi", false)
+	local before = mark()
+	verdict("vol réussi, pas repris", false)
+	check(said(ada, before) == "ROBBED BEFORE DAWN! | ", `aucune nuit à garder (trouvé « {said(ada, before)} »)`)
 
-	section("repris en chemin par la batte de la propriétaire")
+	section("repris chez le voleur avant l'aube")
+	adaNight()
+	check(take(bob, ada, 1), "(prise)")
+	runHome(bob, plot)
+	local shown = nil -- présentoir où Bob l'expose
+	for slot, item in DisplayService.GetExposed(bob) do
+		shown = if item.Uid == "Ada-1" then slot else shown
+	end
+	if shown == nil then
+		DisplayService.Unplace(bob, "Bob-1")
+		assert(DisplayService.PlaceItem(bob, "Ada-1", 1), "objet pas exposé chez Bob")
+		shown = 1
+	end
+	check(take(ada, bob, shown), "(Ada le reprend chez Bob)")
+	runHome(ada, plotOf(bob))
+	check(STORE[ada.UserId].Items["Ada-1"] ~= nil and STORE[bob.UserId].Items["Ada-1"] == nil, "(de retour dans son profil)")
+	verdict("revolé au voleur", true)
+
+	section("racheté avec Revenge avant l'aube")
+	-- La copie de l'objet volé par `thief`, livrée par le vrai chemin du reçu (la fenêtre d'achat, ouverte avant, marque sa fiche).
+	local function buyBack(thief)
+		local data = STORE[ada.UserId]
+		local last = nil -- sa dernière fiche
+		for _, theft in data.Monetization.Revenge.Thefts do
+			theft.Asked = nil
+			last = if theft.Thief == thief.UserId and (last == nil or theft.At > last.At) then theft else last
+		end
+		assert(last, "aucune fiche Revenge")
+		last.Asked, last.Seen, last.Windows = 1, 1, 1
+		local price = sharedModule("Config/Monetization").RevengeOfferFor("Common")
+		assert(price, "aucune offre Revenge pour un commun")
+		assert(serverModule("MonetizationService").Revenge.problem(ada, data, price) == nil, "reçu refusé")
+		serverModule("MonetizationService").Revenge.grant(ada, data, price)
+		flush()
+	end
+	adaNight()
+	check(take(bob, ada, 1), "(prise)")
+	runHome(bob, plot)
+	advance(1)
+	buyBack(bob)
+	check(STORE[ada.UserId].Items["Ada-1"] == nil and STORE[bob.UserId].Items["Ada-1"] ~= nil, "(le voleur garde le sien, elle a sa copie)")
+	verdict("copie rachetée", true)
+
+	section("deux objets volés, un seul repris")
+	adaNight()
+	check(take(cyd, ada, 1), "(prise de Cyd)")
+	runHome(cyd, plot)
+	check(take(bob, ada, 2), "(prise de Bob)")
+	runHome(bob, plot)
+	advance(1)
+	buyBack(cyd)
+	verdict("il en manque un", false)
+
+	section("repris en chemin par la batte de la propriétaire, qui le vend ensuite")
 	adaNight()
 	check(take(bob, ada, 1), "(prise)")
 	CarryService.Fail(bob, "Bat")
 	advance(0.3)
-	check(ada:GetAttribute("NightQuest") == HOLDING, "revenu sur son présentoir")
+	check(STORE[ada.UserId].Items["Ada-1"] ~= nil, "(revenu chez elle)")
+	DisplayService.Unplace(ada, "Ada-1")
+	STORE[ada.UserId].Items["Ada-1"] = nil
 	verdict("objet repris", true)
 
 	section("repris, puis repris de nouveau et déposé")
@@ -551,7 +614,6 @@ elseif SCENARIO == "vols" then
 	adaNight()
 	check(take(bob, ada, 1), "(prise)")
 	dropAndPass(bob, cyd)
-	check(ada:GetAttribute("NightQuest") == HOLDING, "au sol, puis ramassé : pas encore perdue")
 	runHome(cyd, plot)
 	check(STORE[cyd.UserId].Items["Ada-1"] ~= nil, "(déposé par Cyd)")
 	verdict("pris la nuit, déposé par un autre", false)
@@ -585,9 +647,11 @@ elseif SCENARIO == "vols" then
 
 	section("un vol chez quelqu'un d'autre")
 	adaNight()
-	check(take(cyd, bob, 1), "(Cyd vole Bob)")
+	local slot = next(DisplayService.GetExposed(bob))
+	local uid = DisplayService.GetExposed(bob)[slot].Uid
+	check(take(cyd, bob, slot), "(Cyd vole Bob)")
 	runHome(cyd, plotOf(bob))
-	check(STORE[bob.UserId].Items["Bob-1"] == nil, "(déposé)")
+	check(STORE[bob.UserId].Items[uid] == nil, "(déposé)")
 	verdict("vol chez Bob", true)
 elseif SCENARIO == "depart" then
 	local ada = join("Ada", profile("Ada"))
@@ -601,11 +665,11 @@ elseif SCENARIO == "depart" then
 	leave(ada)
 	advance(0.5)
 	check(brokenPlots() == 0, "plus aucune boutique en panne")
-	check(STORE[ada.UserId].NightsWon == nil, "rien de gagné")
+	check(STORE[ada.UserId].NightsSurvived == nil, "rien de gagné")
 	ada = rejoin(ada)
 	check(not isBroken(ada) and lock(ada), "revenue la même nuit : son alarme marche, la nuit est finie pour elle")
 	dawnNow()
-	check(STORE[ada.UserId].NightsWon == nil and said(bob, from) == "", "à l'aube : rien, ni gagnée ni perdue, aucune annonce")
+	check(STORE[ada.UserId].NightsSurvived == nil and said(bob, from) == "", "à l'aube : rien, ni gagnée ni perdue, aucune annonce")
 	local dan = join("Dan", profile("Dan"))
 	for _, player in { bob, cyd, dan } do
 		IN_TUTO[player] = true
@@ -625,21 +689,21 @@ elseif SCENARIO == "depart" then
 	check(isBroken(ada), "(elle tient, à 2)")
 	from = mark()
 	dawnNow()
-	check(STORE[ada.UserId].NightsWon == nil and not isBroken(ada), "la nuit ne compte pas")
+	check(STORE[ada.UserId].NightsSurvived == nil and not isBroken(ada), "la nuit ne compte pas")
 	check(told(ada, "Not enough players at dawn: this night doesn't count.", from) == 1 and said(bob, from) == "", "elle sait pourquoi, sans annonce")
 elseif SCENARIO == "prive" or SCENARIO == "fermee" then
 	section(if SCENARIO == "prive" then "serveur privé payant" else "rue fermée la nuit")
-	local ada = join("Ada", profile("Ada", { NightsWon = 1, Title = "NightSurvivor" }))
+	local ada = join("Ada", profile("Ada", { NightsSurvived = 1, Title = "NightSurvivor" }))
 	local bob = join("Bob", profile("Bob"))
 	join("Cyd", profile("Cyd"))
-	check(not Quest.IsActive() and Workspace:GetAttribute("NightQuests") == nil, "inactif, et le client le sait")
+	check(not Quest.IsActive(), "inactif")
 	idle(478)
 	check(lock(bob), "(verrou gratuit)")
 	idle(6)
 	check(phase() == "Night" and brokenPlots() == 0, "la nuit : aucune alarme en panne")
 	check(lockLeft(bob) > 0 or lock(bob), "le verrou marche")
 	idle(245)
-	check(phase() == "Day" and STORE[ada.UserId].NightsWon == 1 and STORE[bob.UserId].NightsWon == nil, "rien ne compte")
+	check(phase() == "Day" and STORE[ada.UserId].NightsSurvived == 1 and STORE[bob.UserId].NightsSurvived == nil, "rien ne compte")
 	check(owns(ada, "NightSurvivor") and ada:GetAttribute("PlayerTitle") == "NightSurvivor", "un titre déjà gagné reste")
 	local ok = Quest.Test(ada, "break")
 	check(ok == false and brokenPlots() == 0, "l'essai est refusé")
@@ -653,13 +717,13 @@ elseif SCENARIO == "forcee" then
 	nightNow()
 	check(broken() == "Ada", "(Ada)")
 	idle(241)
-	check(phase() == "Day" and STORE[ada.UserId].NightsWon == nil, "nuit lancée à la main, finie toute seule : ne compte pas")
+	check(phase() == "Day" and STORE[ada.UserId].NightsSurvived == nil, "nuit lancée à la main, finie toute seule : ne compte pas")
 	check(told(ada, "This night was cut short: it doesn't count.") == 1, "elle le sait")
 	section("nuit naturelle")
 	idle(480)
 	check(phase() == "Night" and broken() == "Bob", "(Bob)")
 	idle(241)
-	check(STORE[bob.UserId].NightsWon == 1, "compte")
+	check(STORE[bob.UserId].NightsSurvived == 1, "compte")
 	section("nuit naturelle écourtée")
 	idle(480)
 	check(phase() == "Night" and broken() == "Cyd", `(Cyd ; trouvé « {broken()} »)`)
@@ -668,19 +732,19 @@ elseif SCENARIO == "forcee" then
 	check(told(Players:GetPlayers()[3], "This night was cut short: it doesn't count.") == 1 and brokenPlots() == 0, "ne compte pas")
 elseif SCENARIO == "livre" then
 	section("l'aura du 2e palier est livrée : elle arrive seule à qui l'a déjà méritée")
-	local before = profile("Ada", { NightsWon = 2 })
+	local before = profile("Ada", { NightsSurvived = 2 })
 	local keys = {}
 	for key in before do
 		keys[key] = true
 	end
 	local ada = join("Ada", before)
-	local bob = join("Bob", profile("Bob", { NightsWon = 1 }))
-	local cyd = join("Cyd", profile("Cyd", { NightsWon = 7.9 }))
+	local bob = join("Bob", profile("Bob", { NightsSurvived = 1 }))
+	local cyd = join("Cyd", profile("Cyd", { NightsSurvived = 7.9 }))
 	local has = NIGHT_QUESTS.Has
-	check(has(ada:GetAttribute("NightsWon"), "Aura") == true, "Ada, 2 nuits avant la livraison : l'aura est à elle")
-	check(has(bob:GetAttribute("NightsWon"), "Aura") == false, "Bob, 1 nuit : pas encore")
+	check(has(ada:GetAttribute("NightsSurvived"), "Aura") == true, "Ada, 2 nuits avant la livraison : l'aura est à elle")
+	check(has(bob:GetAttribute("NightsSurvived"), "Aura") == false, "Bob, 1 nuit : pas encore")
 	check(owns(ada, "NightSurvivor") and owns(bob, "NightSurvivor"), "le titre aux deux")
-	check(cyd:GetAttribute("NightsWon") == 7 and has(7, "Weapon") == false and has(7, "Shop") == false and has(7, "Item") == false, "paliers pas livrés : rien, même à 7 nuits")
+	check(cyd:GetAttribute("NightsSurvived") == 7 and has(7, "Weapon") == false and has(7, "Shop") == false and has(7, "Item") == false, "paliers pas livrés : rien, même à 7 nuits")
 	check(has(nil, "Title") == false and has(0, "Title") == false and has(1, "Title") == true, "titre : dès une nuit")
 	local added = ""
 	for key in STORE[ada.UserId] do
@@ -693,7 +757,7 @@ elseif SCENARIO == "livre" then
 	check(broken() == "Bob", "(Bob)")
 	local from = mark()
 	dawnNow()
-	check(said(bob, from) == "YOU HELD THE NIGHT! | AURA unlocked!" and has(bob:GetAttribute("NightsWon"), "Aura") == true, `Bob gagne sa 2e nuit : l'aura (trouvé « {said(bob, from)} »)`)
+	check(said(bob, from) == "YOU SURVIVED THE NIGHT! | AURA unlocked!" and has(bob:GetAttribute("NightsSurvived"), "Aura") == true, `Bob gagne sa 2e nuit : l'aura (trouvé « {said(bob, from)} »)`)
 elseif SCENARIO == "essai" then
 	section("Test : une nuit de panne tout de suite, seul, au DEV")
 	local ada = join("Ada", profile("Ada"))
@@ -705,7 +769,7 @@ elseif SCENARIO == "essai" then
 	check(lockLeft(ada) == 0 and not lock(ada), "verrou arrêté, refusé")
 	check(select(1, Quest.Test(ada, "dawn")) == true, "(aube maintenant)")
 	advance(0.3)
-	check(phase() == "Day" and STORE[ada.UserId].NightsWon == 1 and ada:GetAttribute("PlayerTitle") == "NightSurvivor", "la vraie fin : une nuit gagnée, même seul")
+	check(phase() == "Day" and STORE[ada.UserId].NightsSurvived == 1 and ada:GetAttribute("PlayerTitle") == "NightSurvivor", "la vraie fin : une nuit gagnée, même seul")
 	section("en pleine nuit, juste après sa dernière panne, avec un verrou payé")
 	nightNow()
 	check(brokenPlots() == 0, "(seul : aucune panne naturelle)")
@@ -713,7 +777,7 @@ elseif SCENARIO == "essai" then
 	check(select(1, Quest.Test(ada, "break")) == true and isBroken(ada) and lockLeft(ada) > 590, "en panne sans aucune règle de choix ; le verrou payé garde son effet")
 elseif SCENARIO == "essaiprod" or SCENARIO == "prod" then
 	section(if SCENARIO == "prod" then "valeurs du dépôt, serveur de la PROD" else "Studio ouvert sur la place PROD : Test refusé")
-	local ada = join("Ada", profile("Ada", { NightsWon = 1, Title = "NightSurvivor" }))
+	local ada = join("Ada", profile("Ada", { NightsSurvived = 1, Title = "NightSurvivor" }))
 	join("Bob", profile("Bob"))
 	join("Cyd", profile("Cyd"))
 	idle(5)
@@ -721,14 +785,14 @@ elseif SCENARIO == "essaiprod" or SCENARIO == "prod" then
 	if SCENARIO == "prod" then
 		check(not Quest.IsActive() and Night.SkipTo("Night") == false and phase() == "Day", "coupé en PROD ; SkipTo refusé hors de Studio et du DEV")
 		check(TITLE_LIST.ById.NightSurvivor == nil and ada:GetAttribute("PlayerTitle") == nil and STORE[ada.UserId].Title == "NightSurvivor", "titre hors de la liste, choix gardé dans le profil")
-		check(ada:GetAttribute("NightsWon") == nil, "aucun attribut")
+		check(ada:GetAttribute("NightsSurvived") == nil, "aucun attribut")
 	end
 elseif SCENARIO == "off" then
 	section("coupé : la nuit d'aujourd'hui, verrou compris")
-	local ada = join("Ada", profile("Ada", { NightsWon = 1, Title = "NightSurvivor" }))
+	local ada = join("Ada", profile("Ada", { NightsSurvived = 1, Title = "NightSurvivor" }))
 	local bob = join("Bob", profile("Bob"))
 	join("Cyd", profile("Cyd"))
-	check(not Quest.IsActive() and Workspace:GetAttribute("NightQuests") == nil and ada:GetAttribute("NightsWon") == nil, "rien de posé")
+	check(not Quest.IsActive() and ada:GetAttribute("NightsSurvived") == nil, "rien de posé")
 	check(TITLE_LIST.ById.NightSurvivor == nil and ada:GetAttribute("PlayerTitle") == nil, "pas de titre")
 	idle(470)
 	check(lock(ada), "(verrou gratuit avant la nuit)")
@@ -742,49 +806,247 @@ elseif SCENARIO == "off" then
 	idle(200)
 	check(phase() == "Day" and #RESETS == 2 and brokenPlots() == 0, "(l'aube)")
 	check(said(ada, from) == "" and said(bob, from) == "", "aucune annonce")
-	check(#DataService.saves == saves and STORE[ada.UserId].NightsWon == 1 and STORE[bob.UserId].NightsWon == nil and STORE[ada.UserId].Title == "NightSurvivor", "aucune écriture de profil")
-elseif SCENARIO == "client" then
-	local ada = join("Ada", profile("Ada", { NightsWon = 1 }))
-	local bob = join("Bob", profile("Bob"))
-	join("Cyd", profile("Cyd"))
-	CLIENT_PLAYER, Players.LocalPlayer = bob, bob
+	check(#DataService.saves == saves and STORE[ada.UserId].NightsSurvived == 1 and STORE[bob.UserId].NightsSurvived == nil and STORE[ada.UserId].Title == "NightSurvivor", "aucune écriture de profil")
+elseif SCENARIO == "client" or SCENARIO == "autres" or SCENARIO == "panneau" then
+	-- Un joueur local par passe (des contrôleurs le lisent au chargement) : Bob, propriétaire en panne ; Ada, une autre joueuse ;
+	-- Max, propriétaire, pour l'état de son verrou.
+	local ada = join("Ada", profile("Ada", { NightsSurvived = 2 }))
+	local bob = join("Bob", profile("Bob", { BaseShieldTrial = true }))
+	local cyd = join("Max", profile("Max"))
+	-- La panne de `player` seul : les autres sont dans le tuto au moment du choix.
+	local function breakOnly(player)
+		for _, other in Players:GetPlayers() do
+			IN_TUTO[other] = if other ~= player then true else nil
+		end
+		assert(Quest.Test(player, "break"))
+		table.clear(IN_TUTO)
+	end
+	local me = if SCENARIO == "client" then bob elseif SCENARIO == "autres" then ada else cyd
+	CLIENT_PLAYER, Players.LocalPlayer = me, me
+	local gui = me:FindFirstChild("PlayerGui")
 	local Client = clientModule("NightQuestController")
-	local gui = bob:FindFirstChild("PlayerGui")
+	local Marker = requireModule(CONTROLLERS:FindFirstChild("NightQuest"):FindFirstChild("Marker"), "client")
+	-- Le contrôleur passe toutes les 0,25 s, comme dans Start.
+	local function play(seconds)
+		for _ = 1, math.round(seconds / 0.25) do
+			Client.Refresh()
+			advance(0.25, 1 / 30)
+		end
+	end
 	idle(5)
 	section("sans aucun élément de Clément : rien ne manque, rien ne plante")
-	Client.Refresh()
+	play(0.5)
 	nightNow()
 	check(broken() == "Ada", "(Ada)")
-	local ok = pcall(Client.Refresh)
+	local ok = pcall(play, 1)
 	check(ok and #gui:GetChildren() == 0, "ni erreur, ni écran construit par le code")
+	dawnNow()
+	play(1)
 
-	section("l'écran, posé en pleine nuit")
-	local screen = make("ScreenGui", { Name = "UI_NightQuests", Enabled = false }, gui)
+	-- Écrans de Clément, aux noms de sa note ; tout éteint.
+	local function piece(class, name, parent, props)
+		local all = { Name = name, Visible = false, BackgroundTransparency = 1 }
+		if class == "TextLabel" then
+			all.Text, all.TextTransparency, all.TextStrokeTransparency = "?", 0, 1
+		elseif class == "ImageLabel" then
+			all.ImageTransparency, all.ImageColor3 = 0, Color3.new(1, 1, 1)
+		end
+		for key, value in props or {} do
+			all[key] = value
+		end
+		return make(class, all, parent)
+	end
 	local function text(name, parent)
-		return make("TextLabel", { Name = name, Text = "?" }, parent or screen)
+		piece("TextLabel", name, parent, { Visible = true })
+		piece("TextLabel", name .. "Shadow", parent, { Visible = true })
 	end
-	local timer, status, wonLabel = text("Timer"), text("Status"), text("WonLabel")
-	local tiers = {}
-	for index = 1, 4 do -- le 5e palier n'est pas dessiné
-		local tier = make("Frame", { Name = `Tier_0{index}` }, screen)
-		tiers[index] = { need = text("NeedLabel", tier), reward = text("RewardLabel", tier), unlocked = make("Frame", { Name = "Unlocked", Visible = true }, tier), soon = make("Frame", { Name = "Soon", Visible = true }, tier) }
+	local WORDS = { "TITLE", "AURA", "WEAPON", "SHOP", "ITEM" }
+	local function content(parent, texts, extra)
+		local pop = piece("Frame", "Pop", parent, { Visible = true })
+		make("UIScale", { Name = "PopScale", Scale = 1 }, pop)
+		local tilt = piece("Frame", "Tilt", pop, { Visible = true })
+		for _, name in texts do
+			text(name, tilt)
+		end
+		if extra.Reward then
+			local reward = piece("Frame", "Reward", tilt, { Visible = true })
+			for index, word in WORDS do
+				piece("ImageLabel", `Night_{index}`, reward):SetAttribute("RewardWord", word)
+			end
+		end
+		if extra.Nights then
+			local nights = piece("Frame", "Nights", tilt, { Visible = true })
+			for index = 1, 5 do
+				piece("Frame", "Won", piece("Frame", `Cell_{index}`, nights, { Visible = true }))
+			end
+		end
 	end
-	Client.Refresh()
-	check(screen.Enabled == true and timer.Text == "Dawn in 4:00", `allumé la nuit (trouvé « {timer.Text} »)`)
-	check(status.Text == "BROKEN ALARM: Ada" and wonLabel.Text == "NIGHTS WON: 0", `pour Bob (trouvé « {status.Text} », « {wonLabel.Text} »)`)
-	check(tiers[1].need.Text == "1 NIGHT" and tiers[2].need.Text == "2 NIGHTS" and tiers[1].reward.Text == "NIGHT SURVIVOR", "paliers écrits")
-	check(tiers[1].unlocked.Visible == false and tiers[1].soon.Visible == false and tiers[2].soon.Visible == true, "titre à gagner, aura « bientôt »")
-	bob:SetAttribute("TutorialStep", 3)
-	Client.Refresh()
-	check(screen.Enabled == false, "jamais pendant le tuto")
-	bob:SetAttribute("TutorialStep", nil)
+	local function screens(parent)
+		local bands = make("ScreenGui", { Name = "UI_AlarmBands", Enabled = false }, parent)
+		for name, spec in {
+			Broken = { 2.6, { "TitleTop", "TitleBottom", "Goal", "RewardText" }, { Reward = true } },
+			DawnWon = { 2.4, { "TitleTop", "TitleBottom", "NightText" }, { Reward = true, Nights = true } },
+			DawnLost = { 2, { "TitleTop", "TitleBottom", "KeepText", "KeepCount" }, { Nights = true } },
+		} do
+			local moment = piece("Frame", name, bands)
+			moment:SetAttribute("Seconds", spec[1])
+			content(piece("Frame", "Stage", moment, { Visible = true }), spec[2], spec[3])
+		end
+		local top = make("ScreenGui", { Name = "UI_AlarmTop", Enabled = false }, parent)
+		content(piece("Frame", "Reminder", top, { Position = UDim2.new(0.5, 0, 0, 5) }), { "DawnText", "DawnTimer", "GoalTop", "GoalBottom" }, { Reward = true })
+		content(piece("Frame", "Announce", top, { Position = UDim2.new(0.5, 0, 0, 5) }), { "OwnerLabel", "BrokenText" }, {})
+		local marker = piece("Frame", "Marker", top, { AbsoluteSize = Vector2.new(180, 90), Position = UDim2.new(0, 0, 0, 0) })
+		text("OwnerLabel", marker)
+		text("DistanceLabel", marker)
+		piece("ImageLabel", "ArrowSide", marker, { Position = UDim2.new(0.9, 4, 0.5, 0), Rotation = 0 })
+		return bands, top
+	end
+	local function part(root, path)
+		local current = root
+		for name in string.gmatch(path, "[^/]+") do
+			current = current and current:FindFirstChild(name, true)
+		end
+		return current
+	end
+	local function reads(root, name)
+		local a, b = part(root, name), part(root, name .. "Shadow")
+		return if a and b and a.Text == b.Text then a.Text else `{a and a.Text} / {b and b.Text}`
+	end
+	local function rewards(root)
+		local list = {}
+		for index = 1, 5 do
+			if part(root, `Reward/Night_{index}`).Visible then
+				table.insert(list, index)
+			end
+		end
+		return table.concat(list, " ")
+	end
+	local function cells(root)
+		local count = 0
+		for index = 1, 5 do
+			count += if part(root, `Nights/Cell_{index}/Won`).Visible then 1 else 0
+		end
+		return count
+	end
+	CAMERA.ViewportSize = Vector2.new(800, 360)
+	VIEW = Vector3.new(400, 120, 30) -- où la boutique tombe à l'écran
+	Methods.WorldToViewportPoint = function()
+		return VIEW, true
+	end
 
-	section("gyrophares, ouvriers et panneau, posés en pleine nuit")
-	local plot = plotOf(ada)
+	if SCENARIO == "client" then
+	section("le serveur ne double pas les écrans posés")
+	screens(StarterGui)
+	local from = mark()
+	idle(5)
+	nightNow()
+	check(broken() == "Bob", "(Bob)")
+	check(said(bob, from) == "" and said(ada, from) == "", `écrans posés : aucune annonce ordinaire (trouvé « {said(bob, from)} », « {said(ada, from)} »)`)
+	from = mark()
+	dawnNow()
+	check(said(bob, from) == "" and said(ada, from) == "Bob survived the night! | Broken alarm, nothing lost", "à l'aube : son écran pour lui, l'annonce ordinaire pour les autres")
+
+	play(1) -- le client a vu cette nuit, sans écran chez lui
+	section("le propriétaire : bandeau, rappel, puis l'aube")
+	local hud = make("ScreenGui", { Name = "UI_HUD", Enabled = true }, gui)
+	local clock = piece("TextLabel", "NightCountdown", hud, { Visible = true })
+	local bands, top = screens(gui)
+	play(0.5)
+	check(bands.Enabled == false and top.Enabled == false, "le jour : rien, même avec le verdict de la nuit d'avant")
+	breakOnly(bob)
+	play(1)
+	local band = part(bands, "Broken")
+	check(bands.Enabled and band.Visible and reads(band, "RewardText") == "" and rewards(band) == "", `bandeau de la panne ; 2e nuit : l'aura n'est pas livrée, rien n'est promis (trouvé « {reads(band, "RewardText")} », images « {rewards(band)} »)`)
+	check(part(top, "Reminder").Visible == false, "le rappel attend la fin du bandeau")
+	play(3)
+	local reminder = part(top, "Reminder")
+	check(bands.Enabled == false and band.Visible == false and part(band, "TitleTop").TextTransparency == 0, "bandeau sorti après 2,6 s et son fondu, transparences rendues")
+	check(top.Enabled and reminder.Visible and reads(reminder, "DawnTimer") == "3:57", `rappel (trouvé « {reads(reminder, "DawnTimer")} »)`)
+	check(clock.Visible == false, "« Dawn in » du HUD caché : le rappel le remplace")
+	check(part(top, "Marker").Visible == false and #top:GetChildren() == 3, "aucun repère vers sa propre boutique")
+	bob:SetAttribute("RevealProtected", true)
+	play(0.5)
+	check(top.Enabled == false and clock.Visible == true, "pendant une ouverture : caché")
+	bob:SetAttribute("RevealProtected", nil)
+	part(reminder, "Pop/PopScale").Scale = 0.5
+	play(0.5)
+	check(top.Enabled and reminder.Visible and part(reminder, "Pop/PopScale").Scale == 0.5, "il revient sans rejouer son entrée")
+	dawnNow()
+	play(1)
+	local wonBand = part(bands, "DawnWon")
+	check(bands.Enabled and wonBand.Visible and reads(wonBand, "NightText") == "NIGHT 2 OF 5" and cells(wonBand) == 2, `aube tenue (trouvé « {reads(wonBand, "NightText")} », {cells(wonBand)} cases)`)
+	check(top.Enabled == false and clock.Visible == true, "rappel éteint, « Night in » rendu")
+	play(4)
+	check(bands.Enabled == false, "puis plus rien")
+
+	section("volé, pas repris")
+	STORE[bob.UserId].NightsSurvived = nil
+	bob:SetAttribute("NightsSurvived", 0)
+	breakOnly(bob)
+	play(5)
+	check(take(ada, bob, 1), "(Ada vole Bob)")
+	runHome(ada, plotOf(bob))
+	dawnNow()
+	play(1)
+	local lostBand = part(bands, "DawnLost")
+	check(lostBand.Visible and part(lostBand, "KeepText").Visible == false and part(lostBand, "KeepCountShadow").Visible == false and part(lostBand, "Nights").Visible == false, "sans nuit gagnée : ni « YOU KEEP », ni cases")
+	play(4)
+	STORE[bob.UserId].NightsSurvived = 2
+	breakOnly(bob)
+	play(5)
+	check(take(ada, bob, 2), "(Ada vole encore Bob)")
+	runHome(ada, plotOf(bob))
+	bob:SetAttribute("NightsSurvived", 2)
+	dawnNow()
+	play(1)
+	check(lostBand.Visible and part(lostBand, "KeepText").Visible and reads(lostBand, "KeepCount") == "2 OF 5" and cells(lostBand) == 2, `deux nuits gardées (trouvé « {reads(lostBand, "KeepCount")} »)`)
+	play(4)
+
+	elseif SCENARIO == "autres" then
+	section("les autres : l'annonce, puis le repère")
+	local bands, top = screens(gui)
+	local row = make("ScreenGui", { Name = "UI_EventTop", Enabled = true }, gui)
+	play(0.5)
+	breakOnly(cyd)
+	play(0.75)
+	local band2 = part(top, "Announce")
+	check(top.Enabled and band2.Visible and reads(band2, "OwnerLabel") == "MAX'S", `annonce (trouvé « {reads(band2, "OwnerLabel")} »)`)
+	check(row.Enabled == false, "la rangée des événements lui laisse la place")
+	check(part(bands, "Broken").Visible == false, "pas de bandeau du propriétaire")
+	play(3.5)
+	check(band2.Visible == false and row.Enabled == true, "sortie, rangée rendue")
+	local copy = part(top, `Marker_{cyd.UserId}`)
+	check(copy ~= nil and copy.Visible and reads(copy, "OwnerLabel") == "MAX" and string.match(reads(copy, "DistanceLabel"), "^%d+ m$") ~= nil, `repère (trouvé « {copy and reads(copy, "DistanceLabel")} »)`)
+	check(copy.Position.X.Offset == 400 and copy.Position.Y.Offset == 120 and part(copy, "ArrowSide").Visible == false, "au-dessus de la porte, sans flèche")
+	VIEW = Vector3.new(-300, 100, -5) -- derrière la caméra
+	CAMERA.CFrame = CFrame.lookAt(Vector3.new(0, 10, 0), Vector3.new(0, 10, 0) - (cyd:GetAttribute("NightQuestSpot") - Vector3.new(0, 10, 0)))
+	play(0.25)
+	local x = copy.Position.X.Offset
+	check((x == 98 or x == 702) and part(copy, "ArrowSide").Visible and part(copy, "ArrowSide").Rotation == (if x == 98 then 180 else 0), `hors champ : à 98 px du bord, flèche du bon côté (trouvé {x})`)
+	local px, _, side = Marker.Place(Vector3.new(900, 50, 10), Vector2.new(800, 360), -1)
+	check(px == 98 and side == -1, "à gauche : 98 px")
+	px, _, side = Marker.Place(Vector3.new(900, 50, 10), Vector2.new(800, 360), 1)
+	check(px == 702 and side == 1, "à droite : 702 px sur 800")
+	px = Marker.Place(Vector3.new(20, 5, 10), Vector2.new(800, 360), 1)
+	check(px == 98, "près du bord : jamais à moins de 98 px")
+	moveTo(ada, refsOfShop(plotOf(cyd)).center)
+	play(0.25)
+	check(copy.Visible == false, "dans la boutique : caché")
+	moveTo(ada, HUB_CENTER)
+	ada:SetAttribute("TutorialStep", 3)
+	play(0.5)
+	check(top.Enabled == false and part(top, `Marker_{cyd.UserId}`) == nil, "jamais pendant le tuto")
+	ada:SetAttribute("TutorialStep", nil)
+	play(0.5)
+	check(top.Enabled and part(top, "Announce").Visible == false, "le repère revient, l'annonce ne se rejoue pas")
+
+	section("gyrophares et ouvriers, posés en pleine nuit")
+	local plot = plotOf(cyd)
 	local floor = plot:FindFirstChild("PlotFloor")
 	make("Attachment", { Name = "AlarmLight_01" }, floor).CFrame = CFrame.new(3, 10, 0)
 	make("Attachment", { Name = "AlarmLight_02" }, floor).CFrame = CFrame.new(-3, 10, 0)
 	make("Attachment", { Name = "RepairWorker_01" }, floor)
+	make("Attachment", { Name = "RepairWorker_02" }, floor)
 	make("Attachment", { Name = "AlarmLight_01" }, plotOf(bob):FindFirstChild("PlotFloor"))
 	local function model(name)
 		local source = make("Model", { Name = name }, ASSETS)
@@ -792,12 +1054,10 @@ elseif SCENARIO == "client" then
 		return source
 	end
 	model("ENV_Night_AlarmLight")
-	local worker = model("ENV_Night_RepairWorker")
+	local worker = model("ENV_Night_RepairWorker_01")
 	make("Animator", { Name = "Animator" }, make("Humanoid", { Name = "Humanoid" }, worker))
 	make("Animation", { Name = "Repair" }, make("Folder", { Name = "Animations" }, worker))
 	make("Script", { Name = "Oubli" }, worker)
-	local panel = make("BillboardGui", { Name = "BB_LockBroken", Enabled = false }, ASSETS)
-	make("TextLabel", { Name = "Label", Text = "?" }, panel)
 	local function copies(name)
 		local list = {}
 		for _, child in Workspace:GetChildren() do
@@ -807,35 +1067,68 @@ elseif SCENARIO == "client" then
 		end
 		return list
 	end
-	advance(3.1)
-	Client.Refresh()
-	Client.Refresh()
-	local lights, workers = copies("ENV_Night_AlarmLight"), copies("ENV_Night_RepairWorker")
+	play(4)
+	local lights, workers = copies("ENV_Night_AlarmLight"), copies("ENV_Night_RepairWorker_01")
 	check(#lights == 2 and #workers == 1, `deux gyrophares et un ouvrier, sur la seule boutique en panne, une fois chacun (trouvé {#lights} et {#workers})`)
 	check(lights[1] and lights[1].PrimaryPart.CanCollide == false and lights[1].PrimaryPart.Anchored == true, "sans collision, ancrés")
 	check(workers[1] and workers[1]:FindFirstChild("Oubli") == nil and ANIM_LOG[#ANIM_LOG] and ANIM_LOG[#ANIM_LOG].name == "Repair", "script oublié retiré, animation jouée")
-	local shown = gui:FindFirstChild("BB_LockBroken")
-	check(shown ~= nil and shown.Enabled == true and shown.Adornee == plot:FindFirstChild("LockButton", true) and shown:FindFirstChild("Label").Text == "3:57", `panneau sur le bouton du verrou, avec le temps (trouvé « {shown and shown:FindFirstChild("Label").Text} »)`)
-
-	section("le texte du verrou")
-	CLIENT_PLAYER, Players.LocalPlayer = ada, ada
-	taskLib.spawn(clientModule("ShopLockController").Start)
-	advance(0.5)
-	local prompt = plot:FindFirstChild("LockPrompt", true)
-	check(prompt ~= nil and prompt.ActionText == "Broken 3:57", `invite de la propriétaire (trouvé « {prompt and prompt.ActionText} »)`)
-	SkillTree.LockFor(ada, 100)
-	advance(0.5)
-	check(prompt.ActionText == "Locked 100s", `un verrou acheté passe devant (trouvé « {prompt.ActionText} »)`)
-	plot:SetAttribute("LockedUntil", nil)
-	CLIENT_PLAYER, Players.LocalPlayer = bob, bob
 
 	section("l'aube : tout s'éteint")
 	dawnNow()
-	Client.Refresh()
-	check(screen.Enabled == false, "écran éteint le jour")
-	check(#copies("ENV_Night_AlarmLight") == 0 and #copies("ENV_Night_RepairWorker") == 0 and gui:FindFirstChild("BB_LockBroken") == nil, "gyrophares, ouvrier et panneau retirés")
+	play(4)
+	check(top.Enabled == false and part(top, `Marker_{cyd.UserId}`) == nil, "repère retiré")
+	check(#copies("ENV_Night_AlarmLight") == 0 and #copies("ENV_Night_RepairWorker_01") == 0, "gyrophares et ouvrier retirés")
+	else
+	section("le verrou, sans le panneau de Clément")
+	local plot = plotOf(cyd)
+	for _, player in { ada, cyd } do -- bouton de la porte (contrat PlayerPlot), absent des boutiques d'a32
+		make("Part", { Name = "ShutterButton", Anchored = true, Size = Vector3.new(1, 1, 1), CFrame = CFrame.new(0, 5, 0) }, plotOf(player):FindFirstChild("PlotDoor"))
+	end
+	breakOnly(cyd)
+	FLOOR_BUTTON.Parent = plot -- le bouton au sol de cette boutique
+	FLOOR_BUTTON.Color, FLOOR_BUTTON.Material = Color3.new(1, 0, 0), "Néon"
+	local timer = make("BillboardGui", { Name = "Timer" }, FLOOR_BUTTON)
+	local timerLabel = piece("TextLabel", "Label", timer, { Visible = true, Text = "LOCK" })
+	taskLib.spawn(clientModule("ShopLockController").Start)
+	advance(4)
+	local prompt = plot:FindFirstChild("LockPrompt", true)
+	check(prompt ~= nil and prompt.Enabled == false, "invite de la propriétaire coupée")
+	check(string.match(timerLabel.Text, "^Broken %d:%d%d$") ~= nil, `repli : le temps avant l'aube (trouvé « {timerLabel.Text} »)`)
+	check(FLOOR_BUTTON.Color.R < 0.5, "dalle éteinte")
+	check(gui:FindFirstChild("ShopLockLabel") == nil, "étiquette « LOCK » cachée")
+
+	section("puis avec OutOfOrder")
+	local panel = piece("Frame", "OutOfOrder", timer)
+	piece("ImageLabel", "Siren", panel, { Visible = true })
 	advance(0.5)
-	check(string.sub(prompt.ActionText, 1, 6) == "Lock (", `invite d'avant (trouvé « {prompt.ActionText} »)`)
+	check(panel.Visible and timerLabel.Visible == false, "panneau à la place du texte")
+	local label = gui:FindFirstChild("ShopLockLabel")
+	check(label ~= nil and part(label, "OutOfOrder").Visible and part(label, "Label").Visible == false, "sur sa porte aussi, copié du bouton au sol")
+	local seen = {}
+	for _ = 1, 8 do
+		advance(0.5)
+		seen[tostring(part(panel, "Siren").ImageColor3.R)] = true
+	end
+	check(seen["1"] and next(seen, next(seen)) ~= nil, "la sirène clignote")
+	SkillTree.LockFor(cyd, 100)
+	advance(0.5)
+	check(panel.Visible == false and timerLabel.Visible and timerLabel.Text == "Locked 100s" and prompt.Enabled and FLOOR_BUTTON.Color.R == 1, `un verrou acheté passe devant (trouvé « {timerLabel.Text} »)`)
+	plot:SetAttribute("LockedUntil", nil)
+	advance(0.5)
+	plotOf(ada):SetAttribute(ALARM, true) -- une deuxième boutique en panne, vue par Max
+	advance(0.5)
+	local others = 0
+	for _, child in gui:GetChildren() do
+		others += if child.Name == "ShopLockLabel" and part(child, "OutOfOrder").Visible then 1 else 0
+	end
+	check(others == 2, `le panneau se voit aussi sur la porte d'un autre (trouvé {others})`)
+	plotOf(ada):SetAttribute(ALARM, nil)
+
+	section("l'aube : le verrou comme avant")
+	dawnNow()
+	advance(1)
+	check(panel.Visible == false and timerLabel.Visible and timerLabel.Text == "LOCK" and prompt.Enabled and FLOOR_BUTTON.Color.R == 1 and FLOOR_BUTTON.Material == "Néon", "verrou comme avant")
+	end
 end
 
 section("sortie")
