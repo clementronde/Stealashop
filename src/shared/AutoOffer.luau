@@ -39,21 +39,24 @@ AutoOffer.Priority = {
 } :: { [string]: number }
 
 -- File commune (22/12). Between : V0 du lot, 20 s. L'ordre : l'accord pour les notifications (au moment du cadeau) ; l'offre
--- de Speed (juste après la capture) ; le Starter Pack, qui expire ; le Free Gift ; le conseil après une capture ; le bandeau
--- « Unlock » ; la carte de la pub du tapis.
+-- de Speed (juste après la capture) ; l'achat qui débloque le joueur (24/12, MomentOfferController : bandeau, puis carte
+-- +4 Displays) ; le Starter Pack, qui expire ; le Free Gift ; le conseil après une capture ; le bandeau « Unlock » ; la carte de
+-- la pub du tapis.
 AutoOffer.Between = 20
 AutoOffer.Order = {
 	Notifications = 1,
 	SpeedOffer = 2,
-	StarterPack = 3,
-	FreeGift = 4,
-	HelpInvite = 5,
-	UnlockBanner = 6,
-	TreadmillAd = 7,
+	MomentOffer = 3,
+	ExtraStands = 4,
+	StarterPack = 5,
+	FreeGift = 6,
+	HelpInvite = 7,
+	UnlockBanner = 8,
+	TreadmillAd = 9,
 } :: { [string]: number }
-AutoOffer.Major = { SpeedOffer = true, StarterPack = true, FreeGift = true } :: { [string]: boolean }
+AutoOffer.Major = { SpeedOffer = true, ExtraStands = true, StarterPack = true, FreeGift = true } :: { [string]: boolean }
 AutoOffer.Yields = { TreadmillAd = true } :: { [string]: boolean }
--- Une sollicitation liée à une capture (SpeedOffer, HelpInvite) attend son tour ce temps au plus, puis elle est abandonnée. V0.
+-- Une sollicitation liée à un moment (capture, joueur bloqué) attend son tour ce temps au plus, puis elle est abandonnée. V0.
 AutoOffer.ContextWait = 20
 -- Starter Pack (Features.StarterPackAfterCash ; Cantin 22/12 : « 30 à 60 s après le premier encaissement »). V0 : 45 s.
 AutoOffer.StarterAfterCash = 45

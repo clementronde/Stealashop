@@ -13,6 +13,10 @@
 --       Cantin 17/12 (Features.BannerBestPick) : dernier article de `list` (Order le plus grand) ni possédé, ni retiré, ni
 --       gratuit, que `cash` paie, et meilleur que le meilleur déjà possédé (Order plus grand : « ça ne sert à rien de
 --       proposer quelque chose de plus nul que ce qu'on a déjà ») ; nil si aucun.
+--   Rules.WeaponToOffer(list, owned, equipped, cash) -> Entry?
+--       Cantin 24/12 (Features.WeaponOfferOnFail) : l'arme à proposer à qui n'a pas cassé une vitrine : la meilleure que `cash`
+--       paie (BestAffordable), sinon la suivante de la meilleure possédée, même trop chère. nil : tout possédé, ou une meilleure
+--       arme déjà possédée que celle en main (`equipped`) : l'équiper suffit.
 --   Rules.Pick(input) -> Candidate?
 --       article à montrer : l'arme, puis l'amélioration du tapis, puis le trail (UI-018 v4 : la zone, puis l'arme,
 --       l'amélioration et le trail ; la zone n'est pas un bandeau Unlock) ; seulement si l'argent le paie et s'il n'a pas
@@ -31,7 +35,8 @@
 local Rules = {}
 
 export type Entry = { Id: string, Order: number, Price: number, Retired: boolean? }
-export type Candidate = { kind: string, id: string, price: number, key: string }
+-- title, name, icon (nom d'un Decal d'Assets/Icons) : écrits à la place de ceux du genre (offre de présentoir du 24/12).
+export type Candidate = { kind: string, id: string, price: number, key: string, title: string?, name: string?, icon: string? }
 export type PickInput = {
 	cash: number,
 	weapon: Entry?, -- prochaine arme (NextUnowned), prix en jeu
@@ -91,6 +96,27 @@ function Rules.BestAffordable(list: { Entry }, owned: { [string]: boolean }, cas
 		end
 	end
 	return best
+end
+
+function Rules.WeaponToOffer(list: { Entry }, owned: { [string]: boolean }, equipped: string, cash: number): Entry?
+	local best: Entry? = nil
+	for _, entry in list do
+		if owned[entry.Id] and (best == nil or entry.Order > (best :: Entry).Order) then
+			best = entry
+		end
+	end
+	if best == nil or best.Id ~= equipped then
+		return nil
+	end
+	local after: Entry? = nil
+	for _, entry in list do
+		if not owned[entry.Id] and entry.Retired ~= true and entry.Price > 0 and entry.Order > best.Order then
+			if after == nil or entry.Order < (after :: Entry).Order then
+				after = entry
+			end
+		end
+	end
+	return Rules.BestAffordable(list, owned, cash) or after
 end
 
 -- Article d'un genre montrable (payable, pas encore vu), ou nil.

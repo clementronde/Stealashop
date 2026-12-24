@@ -5625,6 +5625,19 @@ local Features = {
 	-- joueur : PROD après l'essai de Cantin (C2). Écrans d'avant : textes nus, message du bas. false = comme avant.
 	TutoWaitBar = false,
 	TutoWaitBarDev = true,
+	-- Cantin 24/12 (« tu mets ça en place et on regarde ça en dev ») : trois propositions d'achat au moment où le joueur bloque. Jamais
+	-- pendant le tuto, un portage, une poursuite, un braquage, une ouverture ou une cinématique ; aucune fenêtre d'achat Robux sans un
+	-- clic sur une offre dont le prix est visible. PROD après l'essai de Cantin (C2). Lus à chaque fois. false = comme avant.
+	-- SpeedOfferAllZones : l'offre de SpeedOfferOnCatch dans toutes les zones, pas seulement la 2 ; toujours une par partie
+	-- (HelpInviteController). WeaponOfferOnFail : vitrine pas cassée à temps, force sous celle du panneau : l'arme suivante dans
+	-- UI_NextPurchase. DisplayOfferOnFull : « All your displays are full! » : +1 présentoir en argent dans UI_NextPurchase ; tout
+	-- acheté : la carte +4 Displays de la boutique Robux (les deux : Shared/MomentOffer, MomentOfferController).
+	SpeedOfferAllZones = false,
+	SpeedOfferAllZonesDev = true,
+	WeaponOfferOnFail = false,
+	WeaponOfferOnFailDev = true,
+	DisplayOfferOnFull = false,
+	DisplayOfferOnFullDev = true,
 }
 
 export type Features = typeof(Features)

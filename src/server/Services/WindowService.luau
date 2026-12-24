@@ -209,6 +209,15 @@ local RefusedHit: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- Cantin 24/12 (Features.WeaponOfferOnFail) : Shared/MomentOffer ; absent (faux arbre d'un banc) : rien, comme avant.
+local MomentOffer: any = (function(): any
+	local module = Shared:FindFirstChild("MomentOffer")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 -- Cantin 21/12 : Features.WindowHitSmooth (ou …Dev en DEV et TEST), lu à chaque coup ; Config absent (faux arbres) : coupé.
 local HitSmooth: any = (Balance.Hit :: any).Smooth
@@ -1184,6 +1193,9 @@ local function step(dt: number)
 					if hitter.Parent == Players then
 						Net.Server.HeistTimer:Fire(hitter, window.Id, 0)
 						Net.Server.Notify:Fire(hitter, BREAK_TOO_SLOW, "Alert")
+						if MomentOffer ~= nil then
+							MomentOffer.Send(hitter, "Weapon", window.Zone)
+						end
 					end
 				end
 			end

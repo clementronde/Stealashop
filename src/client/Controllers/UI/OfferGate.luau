@@ -12,6 +12,9 @@
 --   OfferGate.Busy(except?) -> boolean     moment où rien ne s'ouvre seul : tuto, masque du HUD (film d'ouverture, poursuite,
 --                                          capture), autre fenêtre que `except`, objet porté, dans un magasin, vigile aux trousses
 --   OfferGate.Turn(key) / Show(key) / Hide(key) / Want(key, on) / Mine(key)   AutoOffer, à l'heure du client
+--   OfferGate.WaitTurn(key, screen?, ready?) -> boolean   attend son tour, AutoOffer.ContextWait s au plus ; vrai : c'est à elle,
+--                                          noté affiché. screen() : son écran, pas compté comme une autre fenêtre ; ready() : une
+--                                          condition de plus. Attend (yield).
 --   OfferGate.HideWhenClosed(key, gui)     Hide(key) dès que cet écran s'éteint ; caché par un masque du HUD, il va revenir :
 --                                          sa place est gardée (Features.ScreenFixes2212, HudMask.FixesOn)
 
@@ -100,6 +103,20 @@ end
 
 function OfferGate.Mine(key: string): boolean
 	return AutoOffer ~= nil and AutoOffer.Current() == key
+end
+
+function OfferGate.WaitTurn(key: string, screen: (() -> Instance?)?, ready: (() -> boolean)?): boolean
+	local limit = os.clock() + (if AutoOffer ~= nil then AutoOffer.ContextWait else 0)
+	OfferGate.Want(key, true)
+	repeat
+		if not OfferGate.Busy(if screen then screen() else nil) and (ready == nil or ready()) and OfferGate.Turn(key) then
+			OfferGate.Show(key)
+			return true
+		end
+		task.wait(WATCH)
+	until os.clock() >= limit
+	OfferGate.Want(key, false)
+	return false
 end
 
 local function isShown(gui: ScreenGui): boolean

@@ -30,7 +30,7 @@ local HelpInvite = {
 	-- panneau : l'offre ×2 Speed à la place du conseil, une fois par séance. Le gamepass à vie (19 R$), pas le ×2 de 30 min
 	-- (SpeedX2) vendu au même prix : à prix égal, on ne propose que le meilleur des deux.
 	SpeedOffer = {
-		Zone = 2,
+		Zone = 2, -- la seule zone de l'offre quand Features.SpeedOfferAllZones est coupé (allumé : toutes, Cantin 24/12)
 		PassKey = "DoubleSpeed", -- Config/Monetization.PassByKey
 		-- Bouton facultatif de Clément dans la carte (Price.Amount = le prix), montré seulement pour l'offre. Absent : la boutique
 		-- Robux de Clément s'ouvre sur l'onglet ShopTab, où est la carte ×2 Speed.
