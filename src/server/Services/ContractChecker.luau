@@ -65,6 +65,10 @@ end)()
 for _, rarity in Rarities.List do
 	table.insert(OTHER_ICON_IDS, "BOX_" .. rarity.Id)
 end
+-- L-1034 (24/12) : icônes des armes neuves des zones 7 à 12, acceptées avant leur modèle et leur zone.
+for _, id in Animations.ZoneWeapons3 do
+	table.insert(OTHER_ICON_IDS, "TOOL_" .. id)
+end
 -- Vague 56 (a181, L-171) : icônes de boutique des traînées et des auras (AuraShopController) : ICON_Trail_<Nom> et
 -- ICON_Aura_<Nom>, <Nom> = Texture de Config/Cosmetics sans « FX_<Kind>_ ». Pas des objets du catalogue.
 local Cosmetics = require(Shared:WaitForChild("Config"):WaitForChild("Cosmetics"))

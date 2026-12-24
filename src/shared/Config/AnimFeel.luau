@@ -192,6 +192,30 @@ local AnimFeel = {
 	MarkerSoundRadius = 100,
 }
 
+-- L-1034 : coups des armes neuves des zones 7 à 12 (Contract/Animations.ZoneWeapons3), V0 : lourds, la hache comme les haches ; les
+-- baguettes et l'épée gardent Default, comme le Khopesh.
+for id, seconds in
+	({
+		MochiMallet = 0.1,
+		GiantNigiri = 0.1,
+		CatPaw = 0.1,
+		RopeToy = 0.1,
+		BeardedAxe = 0.07,
+		BeerTankard = 0.1,
+		VikingShield = 0.1,
+		MummyFist = 0.1,
+		JackalSceptre = 0.1,
+		BatteringRam = 0.1,
+		LobsterClaw = 0.1,
+		Hammerhead = 0.1,
+	} :: { [string]: number })
+do
+	for _, hit in { "Overhead", "Side", "Rising" } do
+		AnimFeel.Hitstop[`Hit_{id}_{hit}`] = seconds
+		AnimFeel.Hitstop[`Hit_{id}_{hit}_Full`] = seconds
+	end
+end
+
 export type AnimFeel = typeof(AnimFeel)
 
 return DeepFreeze(AnimFeel)

@@ -199,6 +199,15 @@ MarkerSounds.Player = {
 	{ Anim = "Arrested", Marker = "Grab", Sound = "Arrested_Grab" },
 } :: { Entry }
 
+-- L-1034 : coups des armes neuves des zones 7 à 12, V0 : son lourd, sauf les baguettes et l'épée (comme le Khopesh).
+for _, id in Animations.ZoneWeapons3 do
+	local sound = if id == "GiantChopsticks" or id == "SwordAndShield" then "HitWindow_Impact" else "HitWindowHeavy_Impact"
+	for _, hit in { "Overhead", "Side", "Rising" } do
+		table.insert(MarkerSounds.Player, { Anim = `Hit_{id}_{hit}`, Marker = "Impact", Sound = sound })
+		table.insert(MarkerSounds.Player, { Anim = `Hit_{id}_{hit}_Full`, Marker = "Impact", Sound = sound })
+	end
+end
+
 -- Vigiles, de jour comme de nuit (mêmes noms d'animations) : pour GuardService.
 MarkerSounds.Guard = {
 	{ Anim = "Catch", Marker = "Impact", Sound = "Catch_Impact" },

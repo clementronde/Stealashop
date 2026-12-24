@@ -1004,6 +1004,33 @@ local function removeRetiredDefenses(data: any, log: MigrationLog, storeName: st
 	return removed
 end
 
+-- L-1034 (Cantin, 24/12) : une arme retirée de la vente et remplacée par une autre (Config/Tools.Replaced : Sail Axe par Bearded Axe
+-- quand son modèle est dans la place ; vide sinon, et en PROD tant que la zone 9 est fermée : rien n'est écrit). Qui a l'ancienne
+-- reçoit la nouvelle, sans payer, équipée si l'ancienne l'était. À chaque chargement, sans marque : déjà fait, rien ne change.
+-- L'ancienne reste dans Owned, sans effet (le jeu ignore une arme hors de sa liste) : interrupteur coupé ou ancienne version du
+-- jeu remise, le joueur l'a encore (poings en main jusqu'à ce qu'il la reprenne).
+local function replaceWeapons(data: any, log: MigrationLog)
+	local module = ReplicatedStorage.Shared.Config:FindFirstChild("Tools") -- lu ici seulement, comme Config/Economy (switchEconomy)
+	local replaced: any = if module ~= nil then (require(module :: any) :: any).Replaced else nil
+	for old, new in replaced or {} do
+		local tools = data.Tools
+		if table.find(tools.Owned, old) == nil then
+			continue
+		end
+		local given = table.find(tools.Owned, new) == nil
+		if given then
+			table.insert(tools.Owned, new)
+		end
+		local equipped = tools.Equipped == old
+		if equipped then
+			tools.Equipped = new
+		end
+		if given or equipped then
+			log(`arme {old} remplacée par {new}{if given then ", donnée" else ""}{if equipped then ", équipée" else ""} (L-1034)`)
+		end
+	end
+end
+
 local function isSaving(): boolean
 	return ProfileStore.DataStoreState == "Access"
 end
@@ -1165,6 +1192,11 @@ local function loadProfile(player: Player)
 	local retired, retiredProblem = pcall(removeRetiredDefenses :: any, profile.Data, migrationLog, STORE_NAME)
 	if not retired then
 		warn(`[DataService] {player.Name} ({key}) : retrait des défenses impossible ({retiredProblem}), profil gardé tel quel`)
+	end
+	-- L-1034 : Sail Axe remplacée par Bearded Axe, si elle est en vente sur ce serveur (replaceWeapons).
+	local swapped, swapProblem = pcall(replaceWeapons :: any, profile.Data, migrationLog)
+	if not swapped then
+		warn(`[DataService] {player.Name} ({key}) : remplacement d'arme impossible ({swapProblem}), armes gardées telles quelles`)
 	end
 	-- Vague 31 (L-112) : colis déjà rangés → objets de l'inventaire (convertBoxes), avant tout écouteur.
 	-- Vague 50 (a158) : sans condition (plus aucun colis rangé ni ouvert en base, quel que soit Features.ShelfOpen).

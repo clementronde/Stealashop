@@ -55,6 +55,20 @@ export type ToolId =
 	| "GoldKhopesh"
 	| "MorningStar"
 	| "GoldTrident"
+	| "MochiMallet"
+	| "GiantNigiri"
+	| "GiantChopsticks"
+	| "CatPaw"
+	| "RopeToy"
+	| "BeardedAxe"
+	| "BeerTankard"
+	| "VikingShield"
+	| "MummyFist"
+	| "JackalSceptre"
+	| "SwordAndShield"
+	| "BatteringRam"
+	| "LobsterClaw"
+	| "Hammerhead"
 
 -- L-562 : famille de tenue en main (animation ToolIdle_<Famille>). ToolIdle_Low et ToolIdle_Hip (L-510) ne servent plus.
 -- L-998, L-1008 : les vingt armes de Clément ont chacune la leur, avec une version corps entier (ToolIdle_<Famille>_Full).
@@ -85,6 +99,20 @@ export type IdleFamily =
 	| "AngleGrinder"
 	| "FishBone"
 	| "GoldTrident"
+	| "MochiMallet"
+	| "GiantNigiri"
+	| "GiantChopsticks"
+	| "CatPaw"
+	| "RopeToy"
+	| "BeardedAxe"
+	| "BeerTankard"
+	| "VikingShield"
+	| "MummyFist"
+	| "JackalSceptre"
+	| "SwordAndShield"
+	| "BatteringRam"
+	| "LobsterClaw"
+	| "Hammerhead"
 
 export type Tool = {
 	Id: ToolId,
@@ -123,6 +151,8 @@ export type Tool = {
 	-- 01/12 (L-578, L-579, L-581) : une des 12 armes intermédiaires de Clément ; dans la liste seulement avec
 	-- Features.WeaponsV2, ou WeaponsV2Dev dans le jeu DEV et TEST (Config/GameEnv.IsDevLike).
 	New: boolean?,
+	-- L-1034 : arme vendue seulement quand son modèle (Asset, avec sa pièce Handle) est dans la place : voir ZoneWeapons plus bas.
+	NeedsModel: boolean?,
 }
 
 -- Vague 68 (a226, Cantin : « de 20 000 à 2 millions d'un coup, c'est pas normal ») : marche des dégâts du panneau
@@ -216,14 +246,89 @@ local ZONE_ODDS: { [number]: any } = (function(): { [number]: any }
 	end)
 	return if ok and type(result) == "table" then result else {}
 end)()
+-- L-1034 (Clément, 24/12, accord de Cantin ; Features.ZoneWeapons3 / ZoneWeapons3Dev, lu au chargement : pris au prochain
+-- serveur) : trois armes par zone de 7 à 12, 14 neuves (NeedsModel). Puissances et prix : la méthode du 01/12 (plus haut) entre les
+-- armes de deux kits qui se suivent, à marches égales (×1,41 en zone 7, ×1,59 ensuite) ; après Gold Trident, la même marche.
+-- L'arme du kit reste la première de sa zone : ni les vitrines ni les panneaux ne bougent.
+-- Une arme NeedsModel n'entre dans la liste que si son modèle est dans ReplicatedStorage/Assets/Tools ; posé plus tard, elle arrive
+-- seule au prochain serveur. Bearded Axe prend la place de Sail Axe (même puissance, même prix) : voir Replaced.
+-- Coups et attente : les noms que Clément livrera (Contract/Animations.ZoneWeapons3) ; d'ici là Before, V0 : des coups à une main de
+-- 0,4 s, la durée des armes à une main du jeu.
+local function ownHits(id: string): { string }
+	return { `Hit_{id}_Overhead`, `Hit_{id}_Side`, `Hit_{id}_Rising` }
+end
 local ZoneWeapons: { Tool } = {
+	{ Id = "MochiMallet", Order = 0, DisplayName = "Mochi Mallet", Power = 280_000, Price = 250e15, TargetZones = { 7, 7 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("MochiMallet"), FullHits = true, Idle = "MochiMallet", Before = { Idle = "TikiClub", HitAnimations = { "Hit_Tiki_Smash", "Hit_Tiki_Swing", "Hit_Tiki_Uppercut" } }, Asset = "TOOL_MochiMallet", NeedsModel = true },
+	{ Id = "GiantNigiri", Order = 0, DisplayName = "Giant Nigiri", Power = 400_000, Price = 730e15, TargetZones = { 7, 7 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("GiantNigiri"), FullHits = true, Idle = "GiantNigiri", Before = { Idle = "FryingPan", HitAnimations = { "Hit_Pan_Flat", "Hit_Pan_Overhead", "Hit_Pan_Backhand" } }, Asset = "TOOL_GiantNigiri", NeedsModel = true },
+	{ Id = "GiantChopsticks", Order = 0, DisplayName = "Giant Chopsticks", Power = 570_000, Price = 2.1e18, TargetZones = { 7, 7 }, HitAnimation = "HitWindow", HitAnimations = ownHits("GiantChopsticks"), FullHits = true, Idle = "GiantChopsticks", Before = { Idle = "Machete", HitAnimations = { "Hit_Machete_DiagDown", "Hit_Machete_Slice", "Hit_Machete_DiagUp" } }, Asset = "TOOL_GiantChopsticks", NeedsModel = true },
 	{ Id = "FishBone", Order = 22, DisplayName = "Fish Bone", Power = 800_000, Price = 6e18, TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_FishBone_Lash", "Hit_FishBone_Slap", "Hit_FishBone_Flick" }, FullHits = true, Idle = "FishBone", Before = {}, Asset = "TOOL_AreteDePoisson" },
+	{ Id = "CatPaw", Order = 0, DisplayName = "Cat Paw", Power = 1_300_000, Price = 20e18, TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("CatPaw"), FullHits = true, Idle = "CatPaw", Before = { Idle = "FryingPan", HitAnimations = { "Hit_Pan_Flat", "Hit_Pan_Overhead", "Hit_Pan_Backhand" } }, Asset = "TOOL_CatPaw", NeedsModel = true },
+	{ Id = "RopeToy", Order = 0, DisplayName = "Rope Toy", Power = 2_000_000, Price = 61e18, TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("RopeToy"), FullHits = true, Idle = "RopeToy", Before = { Idle = "TikiClub", HitAnimations = { "Hit_Tiki_Smash", "Hit_Tiki_Swing", "Hit_Tiki_Uppercut" } }, Asset = "TOOL_RopeToy", NeedsModel = true },
 	{ Id = "SailAxe", Order = 23, DisplayName = "Sail Axe", Power = 3_200_000, Price = 200e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Obsidian_Cleave", "Hit_Obsidian_Reap", "Hit_Obsidian_Rise" }, FullHits = true, Idle = "ObsidianAxe", Before = {}, Asset = "TOOL_HacheVoile" },
+	{ Id = "BeardedAxe", Order = 0, DisplayName = "Bearded Axe", Power = 3.2e6, Price = 200e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("BeardedAxe"), FullHits = true, Idle = "BeardedAxe", Before = { Idle = "ObsidianAxe", HitAnimations = { "Hit_Obsidian_Cleave", "Hit_Obsidian_Reap", "Hit_Obsidian_Rise" } }, Asset = "TOOL_BeardedAxe", NeedsModel = true },
+	{ Id = "BeerTankard", Order = 0, DisplayName = "Beer Tankard", Power = 5_100_000, Price = 430e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("BeerTankard"), FullHits = true, Idle = "BeerTankard", Before = { Idle = "Wrench", HitAnimations = { "Hit_Light_Overhead", "Hit_Light_Side", "Hit_Light_Backhand" } }, Asset = "TOOL_BeerTankard", NeedsModel = true },
+	{ Id = "VikingShield", Order = 0, DisplayName = "Viking Shield", Power = 8_100_000, Price = 940e18, TargetZones = { 9, 9 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("VikingShield"), FullHits = true, Idle = "VikingShield", Before = { Idle = "FryingPan", HitAnimations = { "Hit_Pan_Flat", "Hit_Pan_Overhead", "Hit_Pan_Backhand" } }, Asset = "TOOL_VikingShield", NeedsModel = true },
 	{ Id = "GoldKhopesh", Order = 24, DisplayName = "Gold Khopesh", Power = 12_800_000, Price = 2e21, TargetZones = { 10, 10 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Machete_DiagDown", "Hit_Khopesh_Slice", "Hit_Machete_DiagUp" }, FullHits = true, Idle = "Machete", Before = {}, Asset = "TOOL_KhopeshDOr" },
+	{ Id = "MummyFist", Order = 0, DisplayName = "Mummy Fist", Power = 20_000_000, Price = 4.2e21, TargetZones = { 10, 10 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("MummyFist"), FullHits = true, Idle = "MummyFist", Before = { Idle = "Wrench", HitAnimations = { "Hit_Light_Overhead", "Hit_Light_Side", "Hit_Light_Backhand" } }, Asset = "TOOL_MummyFist", NeedsModel = true },
+	{ Id = "JackalSceptre", Order = 0, DisplayName = "Jackal Sceptre", Power = 32_000_000, Price = 9.2e21, TargetZones = { 10, 10 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("JackalSceptre"), FullHits = true, Idle = "JackalSceptre", Before = { Idle = "Crowbar", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" } }, Asset = "TOOL_JackalSceptre", NeedsModel = true },
 	{ Id = "MorningStar", Order = 25, DisplayName = "Morning Star", Power = 51_200_000, Price = 20e21, TargetZones = { 11, 11 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Magma_Meteor", "Hit_Magma_Sweep", "Hit_MorningStar_Erupt" }, FullHits = true, Idle = "MagmaHammer", Before = {}, Asset = "TOOL_MasseDArmes" },
+	{ Id = "SwordAndShield", Order = 0, DisplayName = "Sword and Shield", Power = 81_000_000, Price = 45e21, TargetZones = { 11, 11 }, HitAnimation = "HitWindow", HitAnimations = ownHits("SwordAndShield"), FullHits = true, Idle = "SwordAndShield", Before = { Idle = "Machete", HitAnimations = { "Hit_Machete_DiagDown", "Hit_Machete_Slice", "Hit_Machete_DiagUp" } }, Asset = "TOOL_SwordAndShield", NeedsModel = true },
+	{ Id = "BatteringRam", Order = 0, DisplayName = "Battering Ram", Power = 130_000_000, Price = 100e21, TargetZones = { 11, 11 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("BatteringRam"), FullHits = true, Idle = "BatteringRam", Before = { Idle = "Crowbar", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Thrust", "Hit_Crowbar_Side" } }, Asset = "TOOL_BatteringRam", NeedsModel = true },
 	{ Id = "GoldTrident", Order = 26, DisplayName = "Gold Trident", Power = 204_800_000, Price = 225e21, TargetZones = { 12, 12 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_Trident_Thrust", "Hit_Trident_Stab", "Hit_Trident_Sweep" }, FullHits = true, Idle = "GoldTrident", Before = {}, Asset = "TOOL_TridentDOr" },
+	{ Id = "LobsterClaw", Order = 0, DisplayName = "Lobster Claw", Power = 330_000_000, Price = 520e21, TargetZones = { 12, 12 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("LobsterClaw"), FullHits = true, Idle = "LobsterClaw", Before = { Idle = "TikiClub", HitAnimations = { "Hit_Tiki_Smash", "Hit_Tiki_Swing", "Hit_Tiki_Uppercut" } }, Asset = "TOOL_LobsterClaw", NeedsModel = true },
+	{ Id = "Hammerhead", Order = 0, DisplayName = "Hammerhead", Power = 520_000_000, Price = 1.1e24, TargetZones = { 12, 12 }, HitAnimation = "HitWindowHeavy", HitAnimations = ownHits("Hammerhead"), FullHits = true, Idle = "Hammerhead", Before = { Idle = "StoneAxe", HitAnimations = { "Hit_StoneAxe_Chop", "Hit_StoneAxe_Side", "Hit_StoneAxe_Wild" } }, Asset = "TOOL_Hammerhead", NeedsModel = true },
 }
+
+-- Armes NeedsModel dont le modèle est dans la place. Le serveur la regarde une fois, au chargement, et l'écrit dans l'attribut de ce
+-- module ; le client lit cet attribut, arrivé avec le module (comme Config/NewZoneItems) ; sans lui, il regarde sa propre place. Dans
+-- le doute (dossier absent, bancs) : pas dans la place, donc pas vendue. Coupé : rien n'est lu ni écrit.
+local PLACED_ATTRIBUTE = "ZoneWeaponsPlaced"
+local ZONE_WEAPONS_3: boolean = (function(): boolean
+	local ok, on = pcall(function(): any
+		local features = (require :: any)(script.Parent:FindFirstChild("Features"))
+		return features.ZoneWeapons3 == true
+			or (features.ZoneWeapons3Dev == true and (require :: any)(script.Parent:FindFirstChild("GameEnv")).IsDevLike == true)
+	end)
+	return ok and on == true
+end)()
+local placed: { [string]: boolean } = {}
+local function readPlace(): { string }
+	local ids: { string } = {}
+	local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+	local folder = if assets then assets:FindFirstChild("Tools") else nil
+	for _, tool in ZoneWeapons do
+		local model = if folder and tool.NeedsModel and tool.Asset then folder:FindFirstChild(tool.Asset, true) else nil
+		local handle = if model then model:FindFirstChild("Handle") else nil -- sans elle, ToolService donnerait sa poignée grise
+		if handle and handle:IsA("BasePart") then
+			table.insert(ids, tool.Id)
+		end
+	end
+	return ids
+end
+if ZONE_WEAPONS_3 then
+	pcall(function()
+		local RunService = game:GetService("RunService")
+		local isServer = RunService:IsServer()
+		local sent = if isServer then nil else script:GetAttribute(PLACED_ATTRIBUTE)
+		local ids: { string } = if type(sent) == "string" then string.split(sent, ",") else readPlace()
+		for _, id in ids do
+			placed[id] = true
+		end
+		if isServer and (RunService:IsRunning() or not RunService:IsStudio()) then -- jamais en Edit : l'attribut resterait dans la place
+			script:SetAttribute(PLACED_ATTRIBUTE, table.concat(ids, ","))
+		end
+	end)
+end
+-- Arme retirée de la vente -> celle qui la remplace sur ce serveur (vide sinon). Lu ici et par DataService.replaceWeapons, qui la
+-- donne à la connexion à qui avait l'ancienne.
+local Replaced: { [string]: ToolId } = {}
+if placed.BeardedAxe and ZONE_ODDS[9] ~= nil then
+	Replaced.SailAxe = "BeardedAxe"
+end
 for _, tool in ZoneWeapons do
+	if (tool.NeedsModel and not placed[tool.Id]) or Replaced[tool.Id] ~= nil then
+		continue
+	end
 	if ZONE_ODDS[tool.TargetZones[1]] ~= nil then
 		table.insert(List, tool)
 		tool.Order = #List -- sans WeaponsV2, la liste est plus courte
@@ -254,6 +359,7 @@ local Tools = {
 	BatIdle = "Shoulder" :: IdleFamily,
 	HeldItemIdle = "Item" :: IdleFamily,
 	IdleFallback = IdleFallback,
+	Replaced = Replaced, -- L-1034 : voir plus haut
 }
 
 export type Tools = typeof(Tools)

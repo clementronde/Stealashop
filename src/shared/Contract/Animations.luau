@@ -328,6 +328,34 @@ Animations.Player = {
 	{ Name = "Hit_MorningStar_Erupt_Full", Loop = false, Priority = "Action", Marker = "Impact" },
 } :: { Anim }
 
+-- L-1034 (24/12) : les 14 armes neuves des zones 7 à 12 (Config/Tools, NeedsModel), huit noms chacune, que Clément livrera : trois
+-- coups Hit_<Arme>_Overhead, _Side et _Rising, l'attente ToolIdle_<Arme>, et leurs versions corps entier _Full. Tant que les trois
+-- coups (ou l'attente) d'une arme manquent, elle joue ceux de Before (Config/Tools). Toujours au contrat, comme les 20 de L-993.
+Animations.ZoneWeapons3 = {
+	"MochiMallet",
+	"GiantNigiri",
+	"GiantChopsticks",
+	"CatPaw",
+	"RopeToy",
+	"BeardedAxe",
+	"BeerTankard",
+	"VikingShield",
+	"MummyFist",
+	"JackalSceptre",
+	"SwordAndShield",
+	"BatteringRam",
+	"LobsterClaw",
+	"Hammerhead",
+}
+for _, id in Animations.ZoneWeapons3 do
+	for _, hit in { "Overhead", "Side", "Rising" } do
+		table.insert(Animations.Player, { Name = `Hit_{id}_{hit}`, Loop = false, Priority = "Action", Marker = "Impact", UpperBodyOnly = true })
+		table.insert(Animations.Player, { Name = `Hit_{id}_{hit}_Full`, Loop = false, Priority = "Action", Marker = "Impact" })
+	end
+	table.insert(Animations.Player, { Name = `ToolIdle_{id}`, Loop = true, Priority = "Action", UpperBodyOnly = true })
+	table.insert(Animations.Player, { Name = `ToolIdle_{id}_Full`, Loop = true, Priority = "Action" })
+end
+
 -- 5 animations dans chaque modèle de vigile, de jour comme de nuit (mêmes noms) ; plus PickUp pour les vigiles de
 -- magasin (a252, plus bas).
 Animations.Guard = {
