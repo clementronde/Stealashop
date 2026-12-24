@@ -3,16 +3,17 @@
 # message du cadeau du tuto. Vrais TutorialV4Controller, UI/TutoReward, UI/HudMask, UI/Motion, UI/PanelFocus et NotifyController
 # dans un faux arbre, joués image par image avec les indices de TutorialService. Attendus écrits à la main d'après
 # docs/claude/notes/2026-12-22_ecran_cadeau_tuto.md. Passes, sur des copies de src :
-#   tot       fichiers tels quels (DEV) : cadeau tôt, Hoverboard, +$6.2K/s, 3:00
+#   tot       TutorialGiftEarly allumé : cadeau tôt, Hoverboard, +$6.2K/s, 3:00
 #   fin       TutorialGiftEarly coupé : cadeau de la fin, Galaxy Projector, +$91.5K/s, 15:00
-#   totcourt, fincourt   les mêmes avec TutorialShort allumé (tuto à 8 consignes)
+#   finhover  TutoHoverboardEnd (24/12, Cantin ; DEV) : cadeau de la fin, Hoverboard, +$6.2K/s, 3:00, TUTORIAL COMPLETE!
+#   totcourt, fincourt, finhovercourt   les mêmes avec TutorialShort allumé (tuto à 8 consignes)
 #   off       TutoRewardScreen coupé : le message d'avant
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète ; MUTANTS=1 : chaque mutant doit être rouge (SEULS="a b" : ceux-là)
 set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-/c/StealAShop}"; ROOT="${ROOT%/src}"; SRC="$ROOT/src"
 shift || true
-PASSES="${*:-tot fin totcourt fincourt off}"
+PASSES="${*:-tot fin finhover totcourt fincourt finhovercourt off}"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 F=shared/Config/Features.luau
@@ -27,7 +28,8 @@ regler() { # <copie> <interrupteur> <valeur>
 	[ "$(grep -cE "^	$2(Dev)? = $3," "$1/$F")" = 2 ] || { echo "$2 pas réglé"; failed=$((failed + 1)); }
 }
 preparer() { # <copie> <passe>
-	case "$2" in fin*) regler "$1" TutorialGiftEarly false ;; esac
+	case "$2" in fin*) regler "$1" TutorialGiftEarly false ;; *) regler "$1" TutorialGiftEarly true ;; esac
+	case "$2" in finhover*) regler "$1" TutoHoverboardEnd true ;; *) regler "$1" TutoHoverboardEnd false ;; esac
 	case "$2" in *court) regler "$1" TutorialShort true ;; esac
 	if [ "$2" = off ]; then regler "$1" TutoRewardScreen false; fi
 }
@@ -74,7 +76,7 @@ if [ "${MUTANTS:-}" = 1 ]; then
 	mutant titre-fin $W 's/if GIFT\.Early then REWARD\.Titles\.Early/if true then REWARD.Titles.Early/' fin
 	mutant nom $W 's/string\.upper\(Items\.ById\[GIFT\.ItemId\]\.DisplayName\)/Items.ById[GIFT.ItemId].DisplayName/'
 	mutant gain $W 's/Formulas\.RoundIncome\(Formulas\.ItemIncome\(GIFT\.ItemId\)\)/2 * Formulas.ItemIncome(GIFT.ItemId)/'
-	mutant verrou $K 's/LockSeconds = if GIFT_EARLY then 180/LockSeconds = if GIFT_EARLY then 300/'
+	mutant verrou $K 's/LockSeconds = if GIFT_HOVERBOARD then 180/LockSeconds = if GIFT_HOVERBOARD then 300/'
 	mutant verrou-fin $K 's/then 180 else 900/then 180 else 600/' fin
 	mutant pastilles $K 's/"CashPill", "SpeedPill" \}/"CashPill" }/'
 	mutant ok-sourd $W 's/Motion\.Activated\(ok\):Connect\(TutoReward\.Close\)/local _ = ok/'

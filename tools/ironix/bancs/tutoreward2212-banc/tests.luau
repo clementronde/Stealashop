@@ -1,7 +1,9 @@
 -- Banc tutoreward2212 : scénarios (voir run.sh). SOURCES, PASS et VERBOSE posés par run.sh. Attendus écrits à la main d'après
 -- docs/claude/notes/2026-12-22_ecran_cadeau_tuto.md (Clément). PASS : "tot" (cadeau tôt, Hoverboard), "fin" (cadeau de la fin,
 -- Galaxy Projector), "off" (TutoRewardScreen coupé).
-local EARLY, OFF = PASS ~= "fin", PASS == "off"
+local EARLY, OFF = string.sub(PASS, 1, 3) ~= "fin", PASS == "off"
+-- 24/12 (Cantin, TutoHoverboardEnd) : passe « finhover », le Hoverboard donné à la fin.
+local HOVERB = EARLY or PASS == "finhover"
 local checks, fails = 0, 0
 local function check(ok, what)
 	checks += 1
@@ -235,7 +237,7 @@ end
 local DEV_GAME = world(0, new("Player", "P"), {}, {}).req("shared/Config/Balance").Profiles.DevGameId
 
 local HOVER, GALAXY = "Z3_Hoverboard", "Z3_ProjecteurGalaxie"
-local GIFT = if EARLY then HOVER else GALAXY
+local GIFT = if HOVERB then HOVER else GALAXY
 
 -- UI_TutoReward de Clément, version Hoverboard, d'après la note (Stage plus haut que large ici pour vérifier les repères).
 local function rewardScreen(opts)
@@ -409,7 +411,7 @@ local function game1(opts)
 	return t
 end
 
-local MESSAGE = if EARLY then "YOU GOT A HOVERBOARD!\n<font color=\"#8DFF2A\">+$6,250/s</font>" else "YOU GOT A GALAXY PROJECTOR!\n<font color=\"#8DFF2A\">+$91,506/s</font>"
+local MESSAGE = if HOVERB then "YOU GOT A HOVERBOARD!\n<font color=\"#8DFF2A\">+$6,250/s</font>" else "YOU GOT A GALAXY PROJECTOR!\n<font color=\"#8DFF2A\">+$91,506/s</font>"
 local NEXT = "RUN ON THE TREADMILL"
 
 -- Le message d'aujourd'hui, en entier : cadeau tôt : 4 s puis le tapis ; cadeau de la fin : TUTORIAL COMPLETE! 4 s, puis lui.
@@ -444,14 +446,14 @@ do
 	t.play(1.5)
 	check(t.shown(), "écran allumé")
 	eq(t.find("Title").Text, if EARLY then "YOUR FIRST HEIST!" else "TUTORIAL COMPLETE!", "titre")
-	eq(t.find("ItemName").Text, if EARLY then "HOVERBOARD" else "GALAXY PROJECTOR", "nom")
-	eq(t.find("Gain").Text, if EARLY then "+$6.2K/s" else "+$91.5K/s", "gain")
-	eq(t.find("Time").Text, if EARLY then "3:00" else "15:00", "verrou")
+	eq(t.find("ItemName").Text, if HOVERB then "HOVERBOARD" else "GALAXY PROJECTOR", "nom")
+	eq(t.find("Gain").Text, if HOVERB then "+$6.2K/s" else "+$91.5K/s", "gain")
+	eq(t.find("Time").Text, if HOVERB then "3:00" else "15:00", "verrou")
 	eq(t.find("LockTag").Visible, true, "cadenas montré")
-	eq(t.find("Item").Image, if EARLY then "img-Item-hover" else "img-Item-galaxy", "image de l'objet")
-	eq(t.find("ItemShadow").Image, if EARLY then "img-ItemShadow-hover" else "img-ItemShadow-galaxy", "image de l'ombre")
-	near(t.find("Item"):FindFirstChildOfClass("UIScale").Scale, if EARLY then 1.2 else 0.8, 1e-6, "échelle de l'objet")
-	near(t.find("ItemShadow"):FindFirstChildOfClass("UIScale").Scale, if EARLY then 1.2 else 0.8, 1e-6, "échelle de l'ombre")
+	eq(t.find("Item").Image, if HOVERB then "img-Item-hover" else "img-Item-galaxy", "image de l'objet")
+	eq(t.find("ItemShadow").Image, if HOVERB then "img-ItemShadow-hover" else "img-ItemShadow-galaxy", "image de l'ombre")
+	near(t.find("Item"):FindFirstChildOfClass("UIScale").Scale, if HOVERB then 1.2 else 0.8, 1e-6, "échelle de l'objet")
+	near(t.find("ItemShadow"):FindFirstChildOfClass("UIScale").Scale, if HOVERB then 1.2 else 0.8, 1e-6, "échelle de l'ombre")
 	for _, name in { "Separator", "BonusLabel", "CashPill", "SpeedPill" } do eq(t.find(name).Visible, false, `{name} caché`) end
 	check(not t.hud.Enabled and not t.other.Enabled and not t.hotbar.Enabled, "HUD caché tant que l'écran est ouvert")
 	eq(t.text(), "", "la consigne en ligne se tait")
@@ -471,10 +473,10 @@ do
 	t.play(0.25)
 	local biggest = 0
 	for _ = 1, 4 do biggest = math.max(biggest, item:FindFirstChildOfClass("UIScale").Scale) t.play(0.05) end
-	check(biggest > if EARLY then 1.2 else 0.8, "l'objet rebondit")
-	check(gain.Visible and gain.Text ~= (if EARLY then "+$6.2K/s" else "+$91.5K/s"), "le gain compte")
+	check(biggest > if HOVERB then 1.2 else 0.8, "l'objet rebondit")
+	check(gain.Visible and gain.Text ~= (if HOVERB then "+$6.2K/s" else "+$91.5K/s"), "le gain compte")
 	t.play(0.6)
-	eq(gain.Text, if EARLY then "+$6.2K/s" else "+$91.5K/s", "gain compté en 0,55 s")
+	eq(gain.Text, if HOVERB then "+$6.2K/s" else "+$91.5K/s", "gain compté en 0,55 s")
 	t.play(0.55)
 	check(not ok.Visible, "OK pas encore à 1,8 s")
 	t.play(0.4)

@@ -220,6 +220,11 @@ local GIFT_EARLY: boolean = (function(): boolean
 	end
 	return f.TutorialGiftEarlyDev == true and (optionalSibling("ProductIds") or {}).IsDev == true
 end)()
+-- Cantin (24/12 ; Features.TutoHoverboardEnd / …Dev) : le Hoverboard, posé tout seul, mais à la fin du tuto. Vrai aussi pour le cadeau tôt.
+local GIFT_HOVERBOARD: boolean = GIFT_EARLY or (function(): boolean
+	local f = optionalSibling("Features") or {}
+	return f.TutoHoverboardEnd == true or (f.TutoHoverboardEndDev == true and (optionalSibling("ProductIds") or {}).IsDev == true)
+end)()
 local function v3On(): boolean
 	if PLUNGER == nil then
 		return false
@@ -884,9 +889,12 @@ local Tutorial = {
 		-- L-977 (Cantin, 22/12 ; TutorialGiftEarly) : Early = donné dès le premier encaissement ; le Hoverboard (Rare hors tirage de
 		-- la zone 2, 6 250 $/s sans poids) et 180 s : un palier Open Now de 3 min le couvre en entier.
 		Gift = {
-			ItemId = if GIFT_EARLY then "Z3_Hoverboard" else "Z3_ProjecteurGalaxie",
-			LockSeconds = if GIFT_EARLY then 180 else 900,
+			ItemId = if GIFT_HOVERBOARD then "Z3_Hoverboard" else "Z3_ProjecteurGalaxie",
+			LockSeconds = if GIFT_HOVERBOARD then 180 else 900,
 			Early = GIFT_EARLY,
+			AutoPlace = GIFT_HOVERBOARD, -- posé tout seul au sol de sa boutique (TutorialService.placeEndGift)
+			-- s avant cette pose : à la fin, UI_TutoReward s'ouvre tant que l'objet est encore dans l'inventaire (Controllers/UI/TutoReward).
+			PlaceDelay = if GIFT_EARLY then 0 else 3,
 			Promised = { Z3_Hoverboard = true, Z3_ProjecteurGalaxie = true } :: { [string]: boolean }, -- 22/12 : les deux cadeaux donnés jusqu'ici gardent leur heure promise à la pose
 		},
 	},

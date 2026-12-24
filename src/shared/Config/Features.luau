@@ -5075,8 +5075,14 @@ local Features = {
 	-- second vol ni ses 300 s ; Hoverboard au lieu du Galaxy Projector, antivol de 180 s au lieu de 900, posé tout seul au
 	-- sol de sa boutique avec le compte à rebours de l'antivol (Config/Tutorial.V5.Gift, TutorialService, UnboxService.PlaceLocked).
 	-- Avec le tuto v5. Lu au chargement : pris au prochain serveur. false = le cadeau d'avant, à la fin, exactement.
-	TutorialGiftEarly = true,
-	TutorialGiftEarlyDev = true,
+	-- ÉTEINT PARTOUT le 24/12 après son essai (Cantin : « le Hoverboard, c'est tout à la fin du tuto, pas en plein milieu »).
+	TutorialGiftEarly = false,
+	TutorialGiftEarlyDev = false,
+	-- Cantin (24/12) : le Hoverboard, son antivol de 180 s et sa pose toute seule dans la boutique, mais donnés à la vraie fin du tuto
+	-- (après le second vol), avec « TUTORIAL COMPLETE! » au même moment (Config/Tutorial.V5.Gift). Lu au chargement. Première minute :
+	-- PROD après son essai, avec EarlyPrices (prix réglés pour ce cadeau). false = le Galaxy Projector, 900 s, dans l'inventaire.
+	TutoHoverboardEnd = false,
+	TutoHoverboardEndDev = true,
 	-- L-977 point 3, L-802 (Cantin, 22/12 ; accord de Clément) : prix du début, variante 6b (Config/Economy.EARLY_PRICES : tapis 4
 	-- à 10, présentoirs 3 et 4, étage, kit de la zone 3, arbre, revenus Commun et Peu commun, poids volés). Lu au
 	-- chargement : pris au prochain serveur ; aucun profil converti. false = les prix d'avant, exactement.
@@ -5424,8 +5430,9 @@ local Features = {
 	-- gains hors ligne et cadeau du lendemain dits une fois, puis le tapis et l'arche de la zone 2. Seulement un joueur qui
 	-- finit le tuto allumé (Tutorial.Gifts.AfterGuide). TutorialService, TutorialV4Controller, TreadmillGoalController. Relu à
 	-- chaque contrôle. false = rien après le tuto, comme avant.
+	-- DEV éteint le 24/12 après son essai (Cantin : ne plus conseiller la zone 2, « tu leur laisses faire leur vie »).
 	TutoAfterGuide = false,
-	TutoAfterGuideDev = true,
+	TutoAfterGuideDev = false,
 	-- 2. Corrections du tuto : alerte avant la nuit (la consigne ne change qu'à Fixes.NightSoon s de la nuit), magasin sans
 	-- colis jamais visé, « UNLOCKS IN 3 MIN » écrit sans SubLabel, argent et Speed visibles pendant le second vol, second vol
 	-- de Fixes.SecondSteal s au plus. Relu à chaque contrôle. false = comme avant, exactement.
@@ -5574,8 +5581,9 @@ local Features = {
 	-- TutoJumpHint) ni après (TutorialService). Tant que la consigne envoie ailleurs, avancer suffit pour descendre du tapis, le saut
 	-- marche aussi (TutorialV4Controller.V7S.WalkOff, Config/Tutorial.WalkOff). Lu à chaque passe. Première minute : PROD après un
 	-- essai. false = les textes « JUMP » et le saut seul, comme avant.
+	-- DEV éteint le 24/12 au soir avec TreadmillMoveExit (Cantin : le tapis « exactement comme il était avant ») : sans l'un, pas l'autre.
 	TutoNoJump = false,
-	TutoNoJumpDev = true,
+	TutoNoJumpDev = false,
 	-- Cantin (24/12) : un achat en argent du jeu refusé faute d'argent (armes, trails, améliorations, compétences, équipements)
 	-- ouvre, après le message d'avant, la boutique Robux sur les packs d'argent, ou la carte UI_CashOffer si elle est dans la place
 	-- (Shared/CashShort.Refuse dans ShopService, SkillTreeService et GearService ; CashShortController). Lu à chaque refus.
@@ -5608,8 +5616,9 @@ local Features = {
 	-- pousse si la place est libre (TrainingController, TrainingService, Shared/TrainingZone, Training.Treadmill.MoveExit). Remplace le
 	-- « seul un saut » de TreadmillLock (L-608), dont la zone reste. Lu à chaque contrôle, mêmes valeurs au serveur et au client.
 	-- Première minute : PROD après l'essai de Cantin. false = exactement comme avant.
+	-- DEV éteint le 24/12 au soir après son essai (Cantin : « c'est buggé, ça marche pas, tu remets exactement comme avant »).
 	TreadmillMoveExit = false,
-	TreadmillMoveExitDev = true,
+	TreadmillMoveExitDev = false,
 	-- L-1038 (Clément 24/12) : quand il ne se passe rien dans la zone du joueur (ZoneLifeController, Shared/ZoneLife, Config/ZoneMoments).
 	-- ZoneCalmMoments : un petit objet passe (un par zone, zone 4 pas encore validée). ZoneAmbience : la petite
 	-- pluie calme du Château (zone 11), sa lumière par EventThemeController. Visuel seulement, chez chaque joueur ; modèle absent :

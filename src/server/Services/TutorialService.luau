@@ -962,9 +962,9 @@ local function isAntiTheft(entry: any): boolean
 	return type(entry) == "table" and entry.AntiTheft == true
 end
 
--- L-977 (cadeau tôt) : l'objet offert encore verrouillé ; aucune consigne ne l'attend (180 s). Éteint : jamais vrai.
+-- L-977 : l'objet offert encore verrouillé, posé tout seul ; aucune consigne ne l'attend (180 s). Éteint : jamais vrai.
 local function lockedGift(entry: any): boolean
-	return Tutorial.V5.Gift.Early
+	return Tutorial.V5.Gift.AutoPlace
 		and isAntiTheft(entry)
 		and entry.Id == Tutorial.V5.Gift.ItemId
 		and type(entry.UnlockAt) == "number"
@@ -2218,8 +2218,8 @@ local function giveEndGift(player: Player, data: Data): boolean
 		Late.watched[player] = true
 	end
 	watchGiftUnlock(player, data)
-	if spec.Early then
-		task.delay(0, placeEndGift, player, uid)
+	if spec.AutoPlace then -- cadeau tôt, ou Hoverboard de la fin (24/12, TutoHoverboardEnd)
+		task.delay(spec.PlaceDelay, placeEndGift, player, uid)
 	end
 	return true
 end
