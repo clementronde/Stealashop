@@ -76,7 +76,7 @@ function VolcanoScene.new(options: Options): any
 		end
 	end
 	local function piece(index: number, name: string): BasePart?
-		local source = pieces[(index % math.max(#pieces, 1)) + 1]
+		local source: any = pieces[(index % math.max(#pieces, 1)) + 1]
 		if source == nil then
 			return nil
 		end
@@ -257,7 +257,7 @@ function VolcanoScene.new(options: Options): any
 				end
 				local ground = entry.pivot.Position
 				if (state == "fendu" or state == "pret") and entry.core == nil then -- le cœur de magma qui luit dans la fente
-					local core = piece(1, "CoeurMagma")
+					local core: any = piece(1, "CoeurMagma")
 					if core then
 						core.Size *= 2.75
 						core.CFrame = CFrame.new(ground + V3(0, 4.2, 0))
@@ -341,7 +341,7 @@ function VolcanoScene.new(options: Options): any
 				continue
 			end
 			if held == nil then
-				local part = if dropCount < dropsMax then piece(k, "Goutte") else nil
+				local part: any = if dropCount < dropsMax then piece(k, "Goutte") else nil
 				if part == nil then
 					continue
 				end
@@ -407,7 +407,7 @@ function VolcanoScene.new(options: Options): any
 				end
 			end
 			if visual.shadow == nil and (1 - k) * visual.flight <= options.Decor.RockShadowLead then -- ombre au bord irrégulier, 1 s avant
-				local shadow = piece(1, "Ombre")
+				local shadow: any = piece(1, "Ombre")
 				if shadow then
 					shadow.Size, shadow.CFrame, shadow.Color, shadow.Material, shadow.Transparency = V3(11, 0.12, 9), CFrame.new(visual.to + V3(0, 0.1, 0)), RGB(20, 12, 14), Enum.Material.SmoothPlastic, 0.3
 					visual.shadow = shadow

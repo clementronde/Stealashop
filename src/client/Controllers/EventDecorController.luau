@@ -71,9 +71,8 @@ end
 
 local function setEvening(force: number)
 	local sky = sibling("SkyController")
-	local set: any = if sky ~= nil then sky.SetEvening else nil
-	if type(set) == "function" then
-		set(force)
+	if sky ~= nil and type(sky.SetEvening) == "function" then
+		(sky.SetEvening :: any)(force)
 	end
 end
 
@@ -134,7 +133,7 @@ local function refresh()
 	kind = wanted
 	local assets = EventDecor.Assets() :: Instance
 	if wanted == EventDecor.Kinds.Disco then
-		local middles: { [number]: Vector3 } = {}
+		local middles: { [number]: any } = {}
 		for name, value in folder:GetAttributes() do
 			local index = tonumber(string.match(name, "^Ball_(%d+)$"))
 			if index ~= nil and typeof(value) == "Vector3" then

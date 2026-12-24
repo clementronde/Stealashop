@@ -30,6 +30,8 @@ local V3, RGB, rad = Vector3.new, Color3.fromRGB, math.rad
 local TAU = 2 * math.pi
 local HAUT = 0.18 -- hauteur réelle des taches au-dessus du sol
 local COTE = V3(-0.45, 0.72, 0.53) * 24 -- d'où vient la lampe du joueur
+local SHELLS: { [string]: boolean } = { Coque_D = true, Coque_G = true }
+local TURNING: { [string]: boolean } = { Calotte = true }
 local CHARNIERE = { Coque_D = V3(-9, 73.4, 0), Coque_G = V3(9, 73.4, 0) } -- repli sans attribut
 
 export type Options = { Assets: Instance, Base: Vector3, Phone: boolean, Effects: boolean, Evening: boolean, Position: () -> Vector3? }
@@ -82,13 +84,13 @@ function DiscoScene.new(options: Options): any
 		end
 		local name: any = d.Name
 		local belt = string.sub(name, 1, 8) == "Ceinture"
-		local shell = name == "Coque_D" or name == "Coque_G"
-		if shell or belt or name == "Calotte" then -- les ballons et la structure restent fixes
+		local shell = SHELLS[name] == true
+		if shell or belt or TURNING[name] == true then -- les ballons et la structure restent fixes
 			table.insert(TOURNE, d)
 			table.insert(REPOS, d.CFrame - axis)
 			if shell or belt then
 				local closed = pivot:ToObjectSpace(d.CFrame)
-				local right = if shell then name == "Coque_D" else closed.Position.X < 0
+				local right: boolean = if shell then string.sub(name, -1) == "D" else closed.Position.X < 0
 				local key = if right then "Charniere_D" else "Charniere_G"
 				local hinge: any = model:GetAttribute(key)
 				table.insert(hinged, { index = #TOURNE, closed = closed, hinge = if typeof(hinge) == "Vector3" then hinge else CHARNIERE[if right then "Coque_D" else "Coque_G"], right = right })
