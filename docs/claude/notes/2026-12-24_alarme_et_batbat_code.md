@@ -1,6 +1,6 @@
 # Alarme en panne et BAT BAT : ce que le code doit savoir (24/12)
 
-Mise à jour le 24/12 à 18 h 25 : noms définitifs, écrans construits, pas encore vus dans Studio ni posés au DEV. Image : ../captures/2026-12-24_vision/alarme_en_panne.jpg.
+Mise à jour le 24/12 à 18 h 53 : écrans et panneau de verrou vus au LAB, téléphone et ordinateur ; pose au DEV dès que les 8 images sont publiées. Image : ../captures/2026-12-24_vision/alarme_en_panne.jpg.
 
 ALARME EN PANNE : CE QUE L'UI ATTEND DU CODE (pour Cantin ; complète L-1024 et L-1043)
 Les six écrans sont validés par Clément (24/12). Les noms ci-dessous sont définitifs : ce sont ceux du script de pose. Pas encore dans le DEV : 8 images à publier.
@@ -25,10 +25,13 @@ StarterGui.UI_AlarmTop (tout en haut)
    Reminder   rappel du propriétaire jusqu'à l'aube : Pop.PopScale, Pop.Tilt (DawnText, DawnTimer, GoalTop, GoalBottom, Siren, Reward)
    Announce   bandeau des autres joueurs, 2,4 s : Pop.PopScale, Pop.Tilt (OwnerLabel, BrokenText, Siren)
    Marker     repère vers la boutique : Siren, OwnerLabel, DistanceLabel, ArrowSide
-OutOfOrder (Frame, éteint), à côté du Label, dans BB_ShopLock et dans LockButton.Timer de chaque parcelle : Plate, Siren, TitleTop, TitleBottom.
+Verrou : un BillboardGui à part, Enabled = false, jamais dans le Timer (Roblox ne dessine pas un texte qui sort du cadre d'un BillboardGui).
+   LockButton.OutOfOrder                          dalle au sol, à côté du Timer, sur chaque parcelle
+   ReplicatedStorage/Assets/UI/BB_OutOfOrder      modèle à cloner pour la porte
+   Dans les deux : Panel (Plate, Siren, TitleTop, TitleBottom), 4,4 x 1,84 studs.
 
 - Chaque texte a un jumeau noir, <nom>Shadow : écrire le même texte dans les deux (OwnerLabel et OwnerLabelShadow, DawnTimer et DawnTimerShadow…). Un nom long rétrécit tout seul.
-- Reward : Night_1 à Night_5, une seule image visible. L'attribut RewardWord donne le mot : TITLE, AURA, WEAPON, SHOP, ITEM. Texte : « WIN THIS » + ce mot. Night_2, Night_4 et Night_5 ont Empty = true : dessin pas encore choisi, place vide.
+- Reward : Night_1 à Night_5, une seule image visible. L'attribut RewardWord donne le mot : TITLE, AURA, WEAPON, SHOP, ITEM. La phrase doit suivre la récompense, elle ne change pas toute seule : RewardText.Text = "WIN THIS " .. image:GetAttribute("RewardWord"), et le même texte dans RewardTextShadow. Première nuit : « WIN THIS TITLE », jamais « WIN THIS WEAPON » (le texte posé est celui de la nuit 3). Dans Reminder, Night_1 est l'étoile violette du titre : le titre entier y serait illisible. Night_2, Night_4 et Night_5 ont Empty = true : dessin pas encore choisi, place vide.
 - Nights : Cell_1 à Cell_5 ; montrer Won dans les nuits gagnées.
 - Portrait : ViewportFrame vide. L'avatar se remplit comme dans l'écran de duel : tools/clement/alarme-v1/AlarmPortrait.luau, avec DuelBandes.luau.
 - Marker : Position = le point de la boutique à l'écran (c'est le centre du gyrophare). Au bord de l'écran : ArrowSide visible, Rotation 0 à droite ; à gauche, Rotation 180 et Position.X = 1 moins sa valeur posée. Garder le centre du repère à 98 px au moins du bord : le nom fait 180 px de large au plus sur téléphone.
@@ -46,9 +49,12 @@ OutOfOrder (Frame, éteint), à côté du Label, dans BB_ShopLock et dans LockBu
 - Rangée des événements et boosts : cachée pendant Announce ; pendant Reminder (toute la nuit), elle descend dessous. À toi de voir.
 
 5. LE VERROU
-- Pendant la panne : OutOfOrder visible, Label caché, LockPrompt.Enabled = false, dalle rouge éteinte. L'inverse à l'aube.
-- OutOfOrder.Siren clignote lentement : 1 s allumée, 1 s sombre (ImageColor3).
-- BB_ShopLock n'est montré qu'au propriétaire aujourd'hui : pendant la panne, tous doivent le voir. S'il n'est pas dans le DEV, ton panneau de secours n'aura pas OutOfOrder : cloner celui d'un LockButton.Timer.
+- Dalle, pendant la panne : LockButton.OutOfOrder.Enabled = true et LockButton.Timer.Enabled = false. L'inverse à l'aube. Chaque client le fait pour toutes les parcelles : tout le monde voit la panne. Label n'est pas touché.
+- Porte, pendant la panne : cloner BB_OutOfOrder, Adornee = PlotDoor/ShutterButton de la boutique en panne, Enabled = true, chez tous les joueurs. Chez le propriétaire, cacher en plus son étiquette LOCK (ShopLockLabel.Enabled = false). À l'aube, détruire la copie.
+- BB_ShopLock reste absent : ton code continue de dessiner son étiquette LOCK, rien ne change là.
+- LockPrompt.Enabled = false et dalle rouge éteinte pendant la panne.
+- Panel.Siren clignote lentement : 1 s allumée, 1 s sombre (ImageColor3).
+- Ne pas changer la taille de ces deux BillboardGui sans garder la proportion 196 x 82, et ne rien y ajouter qui dépasse.
 
 6. LA NUIT PERDUE : PROPOSITION, PAS UNE RÈGLE
 Clément a validé les écrans ; il n'a pas répondu à part sur cette règle.
