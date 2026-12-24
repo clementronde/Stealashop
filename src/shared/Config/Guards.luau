@@ -233,9 +233,11 @@ local Guards = {
 		Hand = "RightHand", -- R15
 		-- Pièce tenue (Handle) par rapport à la main : un peu sous la paume, dépassant vers l'avant (studs, avant = −Z).
 		Grip = CFrame.new(0, -0.15, -0.45), -- V0
-		-- Origine du faisceau si la pose de repos du bras ne se lit pas (joints Motor6D) : repère du HumanoidRootPart
-		-- (droite, haut, avant = −Z). Sinon : la lentille au repos, mesurée sur le rig (taille du vigile comprise).
+		-- Origine du faisceau si la pose de repos du bras ne se lit pas (Motor6D ou AnimationConstraint) : repère du
+		-- HumanoidRootPart (droite, haut, avant = −Z). Sinon : la lentille au repos, mesurée sur le rig (taille comprise).
 		LightOffset = Vector3.new(1.5, -1, -1.1), -- V0
+		-- L-1049 : un HitPoint à plus de tant de studs de toute pièce de la lampe est mal posé, donc ignoré (bout du Handle).
+		LensMaxGap = 2, -- V0 (les lampes justes : 0 ; les quatre mal posées : 2,45 et plus)
 		-- Version grise du code (pas de lampe livrée) : corps cylindrique sombre et lentille claire en Neon.
 		BodyLength = 1.2, -- V0 (studs)
 		BodyDiameter = 0.35, -- V0 (studs)
