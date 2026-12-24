@@ -8,8 +8,9 @@
 -- Le texte de l'onglet (enfant direct `labelName`, et son ombre F2R_Shadow_<labelName>) est plus bas quand le bouton est
 -- enfoncé dans la maquette : l'écart est LU dans l'écran de Clément (un bouton posé enfoncé et un posé en relief dans le
 -- même groupe : différence de leurs Position.Y) ; sans les deux dans le groupe (onglets clonés d'un Template, tous en
--- relief), le texte ne bouge pas. Aucune valeur inventée : seuls Visible de Relief / Pressed et Position.Y du texte
--- (entre ses deux places de la maquette) sont écrits.
+-- relief), l'écart est celui de la face du bouton, « Rectangle 2 » dans Pressed et dans Relief (L-1042 point 10,
+-- Features.PressedTabText / …Dev, lu par Group ; coupé, ou sans ces deux cadres : le texte ne bouge pas). Aucune valeur
+-- inventée : seuls Visible de Relief / Pressed et Position.Y du texte (entre ses deux places de la maquette) sont écrits.
 -- Features.F2RPressedStates / …Dev, lu à chaque Set : coupé, rien n'est écrit (Relief et Pressed figés, comme avant).
 --
 -- API (client) :
@@ -23,6 +24,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LiveFeatures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiveFeatures"))
 
 local SWITCH = "F2RPressedStates"
+local TEXT_SWITCH = "PressedTabText"
+local FACE = "Rectangle 2"
 local SHADOW_PREFIX = "F2R_Shadow_"
 
 type Placed = { element: GuiObject, position: UDim2 }
@@ -54,6 +57,7 @@ function PressedState.Group(buttons: { GuiObject }, labelName: string?): Group
 	local group: Group = { entries = {}, drop = nil }
 	local down: UDim? = nil -- Position.Y du texte d'un bouton posé enfoncé
 	local up: UDim? = nil -- … d'un bouton posé en relief
+	local pressedFace: GuiObject?, reliefFace: GuiObject? = nil, nil -- L-1042 : face du premier bouton qui a les deux
 	for _, button in buttons do
 		local pressed = child(button, "Pressed")
 		local relief = child(button, "Relief")
@@ -79,6 +83,12 @@ function PressedState.Group(buttons: { GuiObject }, labelName: string?): Group
 				up = first.position.Y
 			end
 		end
+		if pressedFace == nil or reliefFace == nil then
+			pressedFace, reliefFace = child(pressed, FACE), child(relief, FACE)
+		end
+	end
+	if (down == nil or up == nil) and pressedFace ~= nil and reliefFace ~= nil and LiveFeatures.On(TEXT_SWITCH) then
+		down, up = pressedFace.Position.Y, reliefFace.Position.Y
 	end
 	if down ~= nil and up ~= nil then
 		local drop = UDim.new(down.Scale - up.Scale, down.Offset - up.Offset)

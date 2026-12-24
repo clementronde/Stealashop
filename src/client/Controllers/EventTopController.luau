@@ -156,6 +156,13 @@ local function stop()
 	known, readyAt = {}, nil
 end
 
+-- Places de la rangée et des annonces. L-980 (Features.PadFixes2412) : à la télé, sous la marge du haut quelle que soit la taille
+-- de l'écran (TopTv, l'attribut de Clément, vaut 54 px : la marge à 1080 px de haut).
+local function layout(target: any)
+	local kind = HudDevice.Kind()
+	target:Layout(kind, if kind == "Console" and LiveFeatures.On("PadFixes2412") then HudDevice.TvMargin().Y else nil)
+end
+
 -- Branche l'écran du joueur ; vrai s'il est là, complet, et l'interrupteur allumé.
 local function ready(): boolean
 	if not LiveFeatures.On("EventTop") then
@@ -186,11 +193,11 @@ local function ready(): boolean
 	readyAt = readyAt or os.clock() + Settings.JoinGrace
 	local built = View.new(gui, iconOf)
 	view, signature = built, ""
-	built:Layout(HudDevice.Kind())
+	layout(built)
 	localPlayer:SetAttribute(ON, true)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if view == built then
-			built:Layout(HudDevice.Kind())
+			layout(built)
 			signature = ""
 			EventTopController.Refresh()
 		end

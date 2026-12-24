@@ -4,7 +4,9 @@
 -- La règle est dans Shared/CashShort.Plan ; ici, seulement l'état du joueur et l'ouverture :
 --   - carte UI_CashOffer de Clément dans la place (facultative, Contract/UI) et un pack couvre ce qui manque : la carte.
 --     BuyButton achète ce pack (RobuxShopController.BuyOffer : la fenêtre d'achat de Roblox, rien sans ce clic), MoreButton ouvre
---     la boutique sur les packs d'argent, CloseButton ferme ;
+--     la boutique sur les packs d'argent, CloseButton ferme. L-1039 (validée par Clément le 24/12) : PackAmount = le montant du
+--     pack proposé, PackImages = son image seule (enfant du nom de sa clé, « Cash60 »), prix en chiffres seuls ; Message est écrit
+--     par Clément ; elle s'ouvre depuis son centre (OPEN_FROM à 1 en OPEN_INFO). Manette : Config/Gamepad.Popups ;
 --   - sinon la boutique Robux s'ouvre sur la section de l'argent (RobuxShopController.OpenOnOffer, comme le « + » du HUD), arrêtée
 --     sur le plus petit pack qui couvre ce qui manque s'il y en a un ;
 --   - tuto, objet porté, poursuite, magasin, ouverture d'un colis ou cinématique (écran masqué par HudMask), achats fermés : rien,
@@ -12,6 +14,7 @@
 -- Rien n'est envoyé au serveur. Aucun écran n'est construit ici.
 --
 -- API (client) :
+--   CashShortController.Close()                ferme la carte ouverte, comme CloseButton (ButtonB à la manette)
 --   CashShortController.GetState() -> { Last: CashShort.Plan?, Card: string? }   dernier refus traité, pack de la carte ouverte (bancs)
 --   CashShortController.PlayerBusy() -> boolean   le joueur n'est pas libre : un moment de CashShort.Blocked, ou un chrono de vitrine ou
 --                                          de braquage qui court (MomentOfferController, HelpInviteController)
@@ -29,8 +32,10 @@ local HudMask = require(UI:WaitForChild("HudMask"))
 local Motion = require(UI:WaitForChild("Motion"))
 
 local SHOP_SCREEN = "UI_RobuxShop_v2"
-local TEXT = { Message = "Not enough cash!", Missing = "You need %s more", Buy = "Buy" } -- Buy : prix pas encore lu chez Roblox (L-617)
+local TEXT = { Missing = "You need %s more", Amount = "+%s", Buy = "Buy" } -- Buy : prix pas encore lu chez Roblox (L-617)
 local PRICE_WATCH = 0.5 -- s entre deux lectures du prix tant qu'il n'est pas arrivé
+local OPEN_FROM = 0.9 -- L-1039 : « depuis le centre, 0,9 à 1 en 0,15 s »
+local OPEN_INFO = TweenInfo.new(0.15, Enum.EasingStyle.Quad, Enum.EasingDirection.Out) -- V0 : la courbe
 
 type Bound = { key: string }
 
@@ -89,10 +94,15 @@ local function context(): CashShort.Context
 	}
 end
 
+-- Texte, et son ombre F2R_Shadow_<Nom> (sœur, faite par le convertisseur de Clément).
 local function setText(gui: ScreenGui, path: string, text: string)
 	local label = Find.path(gui, path)
 	if label and label:IsA("TextLabel") then
 		(label :: TextLabel).Text = text
+		local shadow = if label.Parent then label.Parent:FindFirstChild("F2R_Shadow_" .. label.Name) else nil
+		if shadow and shadow:IsA("TextLabel") then
+			(shadow :: TextLabel).Text = text
+		end
 	end
 end
 
@@ -109,6 +119,7 @@ local function bindCard(gui: ScreenGui): Bound
 	end
 	local fresh: Bound = { key = "" }
 	bound[gui] = fresh
+	Motion.SetOpening(gui, OPEN_FROM, OPEN_INFO)
 	local buy = button(gui, "Card.BuyButton") :: GuiButton
 	Motion.Activated(buy):Connect(function()
 		local shop = sibling("RobuxShopController")
@@ -130,17 +141,34 @@ local function bindCard(gui: ScreenGui): Bound
 	return fresh
 end
 
--- Prix en Robux du pack `key`, lu chez Roblox par la boutique ; nil : pas encore lu.
-local function priceOf(shop: any, key: string): number?
-	local packs: { CashShort.Pack }? = shop.CashPacks()
+local function packOf(packs: { CashShort.Pack }?, key: string): CashShort.Pack?
 	if packs ~= nil then
 		for _, pack in packs do
 			if pack.Key == key then
-				return pack.Price
+				return pack
 			end
 		end
 	end
 	return nil
+end
+
+-- Prix en Robux du pack `key`, lu chez Roblox par la boutique ; nil : pas encore lu.
+local function priceOf(shop: any, key: string): number?
+	local pack = packOf(shop.CashPacks(), key)
+	return if pack ~= nil then pack.Price else nil
+end
+
+-- L'image du pack `key`, seule montrée dans Card.PackImages.
+local function showImage(gui: ScreenGui, key: string)
+	local images = Find.path(gui, "Card.PackImages")
+	if images == nil then
+		return
+	end
+	for _, image in images:GetChildren() do
+		if image:IsA("GuiObject") then
+			image.Visible = image.Name == key
+		end
+	end
 end
 
 local function priceText(shop: any, key: string): string
@@ -168,10 +196,12 @@ local function onShort(missing: number, itemName: string?)
 	elseif plan.Mode == "Card" and card ~= nil and plan.Key ~= nil then
 		local entry = bindCard(card)
 		local key = plan.Key
+		local pack = packOf(packs, key) :: CashShort.Pack -- là : Plan l'a pris dans `packs`
 		entry.key = key
-		setText(card, "Card.Message", TEXT.Message)
 		setText(card, "Card.ItemName", itemName or "")
 		setText(card, "Card.Missing", string.format(TEXT.Missing, Format.money(missing)))
+		setText(card, "Card.PackAmount", string.format(TEXT.Amount, Format.money(pack.Amount)))
+		showImage(card, key)
 		setText(card, "Card.BuyButton.Price", priceText(shop, key))
 		Motion.Open(card)
 		-- L-617 : prix lu chez Roblox ; « Buy » en attendant, écrit dès qu'il arrive (carte encore ouverte sur ce pack).
@@ -205,6 +235,13 @@ function CashShortController.PlayerBusy(): boolean
 		end
 	end
 	return false
+end
+
+function CashShortController.Close()
+	local card = screen(CashShort.Screen)
+	if card then
+		closeCard(card)
+	end
 end
 
 function CashShortController.GetState(): { Last: CashShort.Plan?, Card: string? }

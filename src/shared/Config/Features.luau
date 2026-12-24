@@ -5700,6 +5700,18 @@ local Features = {
 	-- Cantin. false = la vitre bloque le coup, comme avant.
 	HitThroughOwnGlass = false,
 	HitThroughOwnGlassDev = true,
+	-- L-980 (Clément 24/12, docs/claude/notes/2026-12-24_console_manette_tactile.md), avec GamepadSupport : UI_Feedback et UI_CashOffer
+	-- choisis à la manette et fermés par B (Config/Gamepad.Popups) ; la bulle d'une pastille de boost choisie à la manette s'ouvre ;
+	-- aides des touches L1, R1 et B montrées à la manette seulement (Config/Gamepad.Hints, éléments facultatifs de Clément) ; sur console,
+	-- UI_EventTop et UI_Announce jamais au-dessus de la marge télé. Lu à chaque usage, sauf la place d'UI_Announce (à son arrivée).
+	-- false = comme avant ; souris et téléphone : jamais touchés.
+	PadFixes2412 = false,
+	PadFixes2412Dev = true,
+	-- L-1042 point 10 (Clément 24/12) : onglets à deux états tous posés pareil (vue des chances : caisses, crochetage) : le texte de
+	-- l'onglet choisi descend avec son bouton, de l'écart des « Rectangle 2 » de Pressed et Relief (UI/PressedState). Lu quand les
+	-- onglets sont faits. Visuel seulement. false = ce texte ne bouge pas, comme avant.
+	PressedTabText = false,
+	PressedTabTextDev = true,
 }
 
 export type Features = typeof(Features)

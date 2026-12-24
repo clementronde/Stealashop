@@ -33,6 +33,7 @@
 -- L-1030 (Features.EventTop / …Dev) : tant que l'attribut EventTopOn du joueur local est vrai (posé par EventTopController), événements et
 -- boosts à durée passent par UI_EventTop : ici, ni ruban ni pastille pour eux. Les bonus permanents (amis, VIP, ×N Cash, ×N Speed ; Cantin
 -- 23/12) gardent leurs pastilles en bas à droite, sans le ×2 argent à durée. Attribut retiré : comme avant.
+-- L-980 (Features.PadFixes2412) : à la manette, la bulle s'ouvre quand la pastille est choisie et se ferme quand elle ne l'est plus.
 --
 -- API (client) :
 --   EventPillsController.On() -> boolean                       interrupteur lu à chaque appel
@@ -700,6 +701,34 @@ local function buildPillF2R(entry: Entry): PillUi
 	return ui
 end
 
+-- L-980 (Features.PadFixes2412) : Shared/Gamepad ; nil coupé, ou module absent (faux arbre d'un banc) : comme avant.
+local function padApi(): any
+	local ok, api = pcall(function(): any
+		return (require :: any)(Shared:FindFirstChild("Gamepad"))
+	end)
+	return if ok and type(api) == "table" and api.FixesOn() then api else nil
+end
+
+-- L-980 : à la manette, la bulle est ouverte tant que la pastille est choisie (Select, puis la croix ou le stick).
+local function openOnSelect(hit: any, key: string)
+	local pad = padApi()
+	if pad == nil then
+		return
+	end
+	pcall(function() -- faux Roblox d'un ancien banc sans ces deux signaux : la souris et le doigt seuls
+		hit.SelectionGained:Connect(function()
+			if pad.IsActive() then
+				openBubble(key)
+			end
+		end)
+		hit.SelectionLost:Connect(function()
+			if openKey == key then
+				closeBubble()
+			end
+		end)
+	end)
+end
+
 local function buildPill(entry: Entry): PillUi
 	if f2rMode then
 		local ui = buildPillF2R(entry)
@@ -724,6 +753,7 @@ local function buildPill(entry: Entry): PillUi
 				end
 			end
 		end)
+		openOnSelect(hit, key)
 		return ui
 	end
 	local text = if small() then 16 else 22
@@ -819,6 +849,7 @@ local function buildPill(entry: Entry): PillUi
 			end
 		end
 	end)
+	openOnSelect(hit, key)
 	return ui
 end
 
@@ -1101,6 +1132,15 @@ function EventPillsController.Start()
 	pcall(function()
 		Players.LocalPlayer:GetAttributeChangedSignal("EventTopOn"):Connect(onChanged) -- L-1030
 	end)
+	-- L-980 : le joueur reprend la souris, le clavier ou le doigt : la bulle d'une pastille encore choisie ne reste pas.
+	local pad = padApi()
+	if pad then
+		pad.OnChanged(function(active: boolean)
+			if not active then
+				closeBubble()
+			end
+		end)
+	end
 	-- L-851 : l'écran de Clément arrive après le premier boost (copie de StarterGui) : il remplace le repli tout de suite
 	-- (ensureGui), sans attendre le tour suivant ; un instant plus tard, le temps que ses enfants arrivent.
 	if fix851On() then
