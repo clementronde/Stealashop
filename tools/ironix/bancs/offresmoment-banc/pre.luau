@@ -35,6 +35,7 @@ local function open(tab, key)
 	game:GetService("Players").LocalPlayer.PlayerGui.UI_RobuxShop_v2.Enabled = true
 	return true
 end
+function S.Leave() game:GetService("Players").LocalPlayer.PlayerGui.UI_RobuxShop_v2.Enabled = false end
 S.OpenOn = open
 S.OpenOnOffer = open
 function S.Models.tab(offer) return if NO_CARD then nil else offer.tab end

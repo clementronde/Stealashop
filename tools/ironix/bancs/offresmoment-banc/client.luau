@@ -14,6 +14,8 @@ for _, name in { "MomentOfferController", "UnlockBannerController", "CashShortCo
 	moduleScript(CONTROLLERS, name, `client/Controllers/{name}.luau`)
 end
 moduleScript(CONTROLLERS, "RobuxShopController", "stub/RobuxShopController")
+HEIST_MODULE:Destroy()
+moduleScript(CONTROLLERS, "HeistController", "client/Controllers/HeistController.luau")
 moduleScript(CONTROLLERS, "InviteController", "stub/Empty")
 for id, image in { TOOL_Machete = "machete", TOOL_Crowbar = "crowbar", TOOL_TikiClub = "tiki", TOOL_Shovel = "shovel" } do
 	new("Decal", { Name = "ICON_" .. id, Texture = image }, ICONS_FOLDER)
@@ -140,8 +142,8 @@ local function nothing(label)
 	check(not seen and not up() and #SHOP_OPENS == 0 and #PROMPTS == 0 and #BOUGHT == 0, `{label} : rien ({tostring(ui.banner:GetAttribute("ItemId"))}, {#SHOP_OPENS}, {#PROMPTS}, {#BOUGHT})`)
 	check(S.Queue.Current() == nil, `{label} : aucune place gardée dans la file ({tostring(S.Queue.Current())})`)
 end
-local function timer(on) -- le chrono du braquage du HUD (remote HeistTimer)
-	S.HeistController.Emit("STORE_Z3", if on then Workspace:GetServerTimeNow() + 30 else 0)
+local function timer(on) -- le chrono d'une vitrine (remote HeistTimer de WindowService)
+	S.Net.Server.HeistTimer:Fire(P1, "STORE_Z3", if on then Workspace:GetServerTimeNow() + 30 else 0, true)
 	step(0.1)
 end
 -- Les moments interdits, un par un : { nom, commence, finit }.
@@ -151,6 +153,7 @@ local FORBIDDEN = {
 	{ "poursuivi", function() S.ChaseController.chased = true end, function() S.ChaseController.chased = false end },
 	{ "dans un magasin", function() P1:SetAttribute("StealthStore", "STORE_Z3") end, function() P1:SetAttribute("StealthStore", nil) end },
 	{ "chrono de braquage à l'écran", function() timer(true) end, function() timer(false) end },
+	{ "vitrine cassée, chrono caché", function() S.Net.Server.HeistTimer:Fire(P1, "STORE_Z3", Workspace:GetServerTimeNow() + 30, false) step(0.1) end, function() timer(false) end },
 	{ "pendant une ouverture", function() P1:SetAttribute("RevealProtected", true) end, function() P1:SetAttribute("RevealProtected", nil) end },
 	{ "pendant une cinématique", function() S.Mask.Push("Reveal", { KeepScreens = { "UI_Unbox" } }) end, function() S.Mask.Pop("Reveal") end },
 }
@@ -253,6 +256,36 @@ step(200)
 second = catch(if DEV then 3 else 2)
 check(first == "SpeedOffer" and second == "Speed", `une seule par partie, toutes zones confondues : l'offre puis le conseil ({tostring(first)}, {tostring(second)})`)
 
+-- Son attente de 20 s et le chrono d'une vitrine (relecture du 24/12).
+slow()
+root.CFrame = CFrame.new(500 + 2 * 300, 3, 20)
+S.Net.Server.CatchScene:Fire(P1, false, "", 0)
+timer(true) -- rattrapé, il refrappe aussitôt
+step(6)
+if DEV then
+	check(not ui.help.Enabled, "un chrono court pendant l'attente : l'offre de Speed attend")
+	timer(false)
+	step(1.5)
+	check(ui.help.Enabled and S.HelpInviteController.GetState().Kind == "SpeedOffer", "chrono fini dans les 20 s : elle arrive")
+	timer(true)
+	step(1)
+	check(not ui.help.Enabled and S.Queue.Current() == nil, "un chrono démarre, offre à l'écran : elle se referme et rend sa place")
+	timer(false)
+	slow()
+	ui.speed:Destroy() -- sans le bouton de Clément : la boutique Robux s'ouvre sur l'onglet
+	catch(3)
+	check(#SHOP_OPENS == 1 and ui.shop.Enabled, "sans SpeedButton : la boutique s'ouvre pour l'offre")
+	timer(true)
+	step(1)
+	check(not ui.shop.Enabled, "un chrono démarre : la boutique ouverte pour l'offre se referme")
+	timer(false)
+else
+	check(ui.help.Enabled, "coupé : l'offre de la zone 2 ignore le chrono, comme avant")
+	step(1)
+	check(ui.help.Enabled, "coupé : elle reste à l'écran, comme avant")
+	timer(false)
+end
+
 if not DEV then
 	print("== coupé (jeu PROD, le fichier tel quel) : rien pour l'arme ni les présentoirs")
 	session()
@@ -315,6 +348,7 @@ local function rich(cash, moment)
 	P1:SetAttribute("Cash", cash)
 	moment(1.5)
 	S.Queue.Reset()
+	S.Queue.Want("MomentOffer", true) -- Reset oublie aussi qui attend
 	step(3)
 end
 session()
@@ -383,6 +417,29 @@ full()
 check(shown() == "DisplaySlots", "… celui des présentoirs reste allumé")
 interdits(function(seconds) fail(3, seconds) end, "Machete")
 
+-- La fin du chrono et l'offre partent au même instant du serveur (WindowService) : le HUD montre encore le chrono à cette image.
+session()
+timer(true)
+S.Net.Server.HeistTimer:Fire(P1, "STORE_Z3", 0)
+check(S.HudController.IsHeistTimerShown(), "même image : le HUD montre encore le chrono")
+fail(3)
+check(shown() == "Machete", `chrono fini et offre dans la même image : elle arrive ({tostring(shown())})`)
+session()
+timer(true)
+seen = false
+S.Net.Server.MomentOffer:Fire(P1, "Weapon", 3)
+S.Net.Server.HeistTimer:Fire(P1, "STORE_Z3", 0)
+pass(2)
+check(shown() == "Machete", `même image, dans l'autre ordre : elle arrive aussi ({tostring(shown())})`)
+session()
+fail(3, 0.2)
+S.Net.Server.HeistTimer:Fire(P1, "STORE_Z3", Workspace:GetServerTimeNow() + 30, true)
+pass(4)
+S.Net.Server.HeistTimer:Fire(P1, "STORE_Z3", 0)
+S.Net.Server.MomentOffer:Fire(P1, "Weapon", 3)
+pass(2)
+check(shown() == "Machete", `il a refrappé et raté encore pendant l'attente : une seule offre, la bonne ({tostring(shown())})`)
+
 print("== bouton Robux facultatif")
 local CROWBAR = { set = { OwnedTools = "Fists,Wrench,Machete,TikiClub,StoneAxe", EquippedTool = "StoneAxe" } }
 session(CROWBAR)
@@ -442,6 +499,26 @@ full(3)
 click(ui.buy)
 step(1)
 check(#BOUGHT == 1 and #SHOP_OPENS == 1 and SHOP_OPENS[1].tab == "Cash" and not up(), `pas assez d'argent : refusé, la boutique sur l'argent ({#BOUGHT}, {#SHOP_OPENS})`)
+-- Le niveau change ailleurs (panneau de la boutique) pendant que le bandeau est à l'écran (relecture du 24/12) : jamais un achat à un
+-- prix pas montré. Le clic part avant le contrôle du bandeau (0,2 s), puis sans clic il remonte seul.
+for _, case in {
+	{ "présentoir 8 affiché, acheté au panneau : la suite est l'étage, 900 000 $", { DisplaySlotsLevel = 3 }, "DisplaySlotsLevel", 4, "$20K" },
+	{ "place d'étage affichée, une place de moins posée", { DisplaySlotsLevel = 12 }, "FloorStands", 7, "$28T" },
+} do
+	for _, clicks in { true, false } do
+		session({ at = HOME, set = case[2] })
+		full(3)
+		check(shown() == "DisplaySlots" and text("Price") == case[5], `{case[1]} : bandeau à {case[5]} ({text("Price")})`)
+		P1:SetAttribute("Cash", 1e30)
+		P1:SetAttribute(case[3], case[4])
+		if clicks then
+			ui.buy.Activated:Fire()
+			check(#BOUGHT == 0, `{case[1]} : BUY n'envoie rien ({#BOUGHT})`)
+		end
+		step(1)
+		check(#BOUGHT == 0 and shown() == nil, `{case[1]}, {if clicks then "clic" else "sans clic"} : le bandeau remonte ({tostring(shown())}, {#BOUGHT})`)
+	end
+end
 session({ at = STREET })
 full(25)
 nothing("hors de sa boutique (le serveur n'y vend pas)")
@@ -460,6 +537,28 @@ session({ at = HOME, edit = function() editSource("shared/Config/Features.luau",
 full(25)
 nothing("interrupteur des présentoirs coupé")
 interdits(full, "DisplaySlots", { at = HOME })
+
+print("== bandeau ordinaire du tapis")
+for _, clicks in { true, false } do -- même défaut, plus ancien : tapis niveau 2 affiché (150 $), monté au panneau
+	session({ at = HOME, set = { Cash = 200, OwnedCosmetics = "Dust,Confetti,Foam" } })
+	step(1)
+	check(up() and ui.banner:GetAttribute("ItemId") == "Treadmill" and text("Price") == "$150", `tapis à 150 $ ({tostring(ui.banner:GetAttribute("ItemId"))}, {text("Price")})`)
+	P1:SetAttribute("Cash", 1e30)
+	P1:SetAttribute("TreadmillLevel", 1)
+	if clicks then
+		ui.buy.Activated:Fire()
+		check(#BOUGHT == 0, `tapis monté au panneau, puis BUY : rien n'est envoyé ({#BOUGHT})`)
+	end
+	step(1)
+	check(#BOUGHT == 0 and not up(), `tapis monté au panneau, {if clicks then "clic" else "sans clic"} : le bandeau remonte ({#BOUGHT})`)
+end
+session({ at = HOME, set = { Cash = 200, OwnedCosmetics = "Dust,Confetti,Foam" } })
+step(1)
+click(ui.buy)
+check(#BOUGHT == 1 and BOUGHT[1] == "Treadmill", `tapis inchangé : BUY l'achète ({#BOUGHT})`)
+P1:SetAttribute("TreadmillLevel", 1)
+step(0.5)
+check(up() and ui.banner.Owned.Visible, "son propre achat ne referme pas le bandeau : OWNED")
 
 print("== carte +4 Displays")
 local function all(extra) -- 4 + 4 présentoirs en bas, l'étage et ses 8 places

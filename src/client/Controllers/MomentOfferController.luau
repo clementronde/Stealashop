@@ -9,7 +9,7 @@
 --       carte +4 Displays, si elle est en vente pour lui.
 --
 -- Rien n'est acheté sans un clic sur un prix, et le serveur seul vend ou refuse. Moments interdits : ceux de CashShort (tuto, objet
--- porté, poursuite, magasin, ouverture ou cinématique), un chrono de braquage à l'écran, une autre fenêtre ou une autre carte
+-- porté, poursuite, magasin, ouverture ou cinématique), un chrono de vitrine ou de braquage, une autre fenêtre ou une autre carte
 -- (UI/OfferGate : une offre à la fois, attend son tour AutoOffer.ContextWait s au plus ; UI/TopSpace). Bloqué dès le message : rien,
 -- le message seul. Au plus Config/MomentOffers.PerItem fois par partie et par article ; une offre jamais vraiment vue (abandonnée, ou
 -- coupée tout de suite) ne compte pas. Interrupteurs coupés : rien, comme avant.
@@ -26,7 +26,7 @@ local MomentOffers = require(Config:WaitForChild("MomentOffers"))
 local Monetization = require(Config:WaitForChild("Monetization"))
 local Zones = require(Config:WaitForChild("Zones"))
 local AdvicePanel = require(Shared:WaitForChild("AdvicePanel"))
-local CashShort = require(Shared:WaitForChild("CashShort"))
+
 local MomentOffer = require(Shared:WaitForChild("MomentOffer"))
 local ShopFloor = require(Shared:WaitForChild("ShopFloor"))
 local CashShortController = require(script.Parent:WaitForChild("CashShortController"))
@@ -64,10 +64,6 @@ local function sibling(name: string): any
 	return if ok and type(result) == "table" then result else nil
 end
 
-local function blocked(): boolean
-	local hud = sibling("HudController")
-	return CashShort.Blocked(CashShortController.Context()) ~= nil or (hud ~= nil and hud.IsHeistTimerShown() == true)
-end
 
 local function bannerOffer(candidate: any): Offer
 	return {
@@ -77,7 +73,7 @@ local function bannerOffer(candidate: any): Offer
 		Show = function(): boolean
 			return UnlockBannerController.Offer(candidate, {
 				Key = BANNER_KEY,
-				Blocked = blocked,
+				Blocked = CashShortController.PlayerBusy,
 				Missed = function()
 					offered[candidate.key] = math.max((offered[candidate.key] or 0) - 1, 0)
 				end,
@@ -179,7 +175,7 @@ local function propose(moment: MomentOffer.Moment, zone: number?)
 	end
 	local ready = offer.Ready
 	local function free(): boolean
-		return not blocked() and ready()
+		return not CashShortController.PlayerBusy() and ready()
 	end
 	if not OfferGate.WaitTurn(offer.Key, nil, free) then
 		return -- pas son tour à temps : le prochain blocage la proposera
@@ -193,11 +189,15 @@ local function propose(moment: MomentOffer.Moment, zone: number?)
 end
 
 local function onMoment(moment: MomentOffer.Moment, zone: number?)
-	if waiting or not MomentOffer.On(moment) or blocked() then
+	if waiting or not MomentOffer.On(moment) then
 		return
 	end
 	waiting = true
-	local ok, err = pcall(propose :: any, moment, zone)
+	task.wait() -- la fin du chrono (HeistTimer) part au même instant que ce message
+	local ok, err = true, nil
+	if not CashShortController.PlayerBusy() then
+		ok, err = pcall(propose :: any, moment, zone)
+	end
 	waiting = false
 	if not ok then
 		warn(`[MomentOffer] {moment} : {err}`)

@@ -21,7 +21,8 @@
 --     Monetization.TrainingCardKey), attendu tant que Roblox n'a pas répondu pour tous ; ×64 possédé : rien. Dans Card.SpeedOffer
 --     (OfferIcon, OfferLine) à la place d'Icon et Message, sinon dans Message. Le bouton achète le palier affiché. Prix lu chez
 --     Roblox, demandé dès la capture ; « Buy » tant qu'il n'est pas arrivé (priceText) ;
---   - Features.SpeedOfferAllZones (Cantin 24/12) : dans toutes les zones, toujours une fois par séance, zones confondues.
+--   - Features.SpeedOfferAllZones (Cantin 24/12) : dans toutes les zones, toujours une fois par séance, zones confondues ; elle
+--     attend que le joueur soit libre (CashShortController.PlayerBusy) et se ferme dès qu'il ne l'est plus : un chrono démarre.
 --   Coupés : comme avant.
 -- Features.ScreenFixes2212 : la carte fermée pendant qu'un masque du HUD la cache (fenêtre, poursuite) ne revient pas.
 --
@@ -391,12 +392,19 @@ local function nearestZone(): number?
 	return best
 end
 
+-- Features.SpeedOfferAllZones : le joueur n'est pas libre pour l'offre de Speed ; coupé, ou sans CashShortController (bancs) : jamais.
+local function playerBusy(): boolean
+	local gate = offerGate()
+	local api = if gate ~= nil and gate.Switch("SpeedOfferAllZones") then sibling("CashShortController") else nil
+	return api ~= nil and api.PlayerBusy() == true
+end
+
 -- La carte s'éteint si le joueur ouvre une fenêtre, repart braquer ou est poursuivi.
 local function yieldToPlayer(gate: any)
 	local mine = token
 	task.spawn(function()
 		while token == mine and shownKind ~= nil do
-			if gate.Busy(screen()) then
+			if gate.Busy(screen()) or (shownKind == "SpeedOffer" and playerBusy()) then
 				hide()
 				return
 			end
@@ -442,6 +450,15 @@ local function showSpeedOffer(gate: any): boolean
 	local shopGui = if playerGui then playerGui:FindFirstChild(SPEED.ShopScreen) else nil
 	if gate and shopGui and shopGui:IsA("ScreenGui") then
 		gate.HideWhenClosed(SPEED_KEY, shopGui)
+		task.spawn(function() -- ouverte pour l'offre : elle se referme aussi quand il n'est plus libre
+			while gate.Mine(SPEED_KEY) do
+				if playerBusy() then
+					(shop :: any).Leave()
+					return
+				end
+				task.wait(0.5)
+			end
+		end)
 	elseif gate then
 		gate.Hide(SPEED_KEY)
 	end
@@ -483,7 +500,10 @@ local function onCatch(night: boolean)
 			end
 			afterScene()
 			local gate = offerGate()
-			if speedOffered or not HelpInviteController.SpeedOfferDue(offerZone, night) or not gate.WaitTurn(SPEED_KEY, screen) then
+			local function free(): boolean
+				return not playerBusy()
+			end
+			if speedOffered or not HelpInviteController.SpeedOfferDue(offerZone, night) or not gate.WaitTurn(SPEED_KEY, screen, free) then
 				return -- pas son tour à temps : la prochaine capture la proposera
 			end
 			if present(gate, SPEED_KEY, showSpeedOffer, gate) then

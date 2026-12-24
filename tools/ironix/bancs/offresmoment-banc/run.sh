@@ -29,7 +29,7 @@ if [ ! -f "$ROOT/src/client/Controllers/MomentOfferController.luau" ]; then echo
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 total=0; failed=0
 C=client/Controllers
-CLIENT="shared $C/UI $C/HudController.luau $C/GainController.luau $C/UiFeelController.luau $C/NotifyController.luau $C/UnlockBannerController.luau $C/CashShortController.luau $C/HelpInviteController.luau $C/MomentOfferController.luau"
+CLIENT="shared $C/UI $C/HeistController.luau $C/HudController.luau $C/GainController.luau $C/UiFeelController.luau $C/NotifyController.luau $C/UnlockBannerController.luau $C/CashShortController.luau $C/HelpInviteController.luau $C/MomentOfferController.luau"
 SHOP="shared $C/UI $C/HudController.luau $C/RobuxShopController.luau $C/CashShortController.luau $C/UnlockBannerController.luau $C/MomentOfferController.luau"
 SERVER="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau server/Services/WindowService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
 sources() { # <src> <chemins>

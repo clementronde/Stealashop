@@ -174,6 +174,8 @@ local OWNED_COSMETICS = "OwnedCosmetics"
 local EQUIPPED_TOOL = "EquippedTool"
 local EQUIPPED_TRAIL = "EquippedTrail"
 local LEVEL = "TreadmillLevel"
+local LEVEL_SUFFIX = "Level" -- ShopService : TreadmillLevel, DisplaySlotsLevel
+local FLOOR_STANDS = "FloorStands" -- DisplayService
 local MACHINE = "TrainingMachine"
 local CARRYING = "Carrying"
 local TUTORIAL_STEP = "TutorialStep"
@@ -219,6 +221,7 @@ local view: View? = nil
 local current: Candidate? = nil
 local moment: Moment? = nil -- `current` est une offre de MomentOfferController ; nil : bandeau ordinaire
 local shownAt = 0
+local shownLevel = 0 -- niveau de l'amélioration au moment où le bandeau est descendu
 local lastEnd = -math.huge
 local busy = false -- achat du tapis en attente de la réponse du serveur
 local token = 0
@@ -689,6 +692,7 @@ local function show(c: Candidate)
 	current = c
 	busy = false
 	shownAt = os.clock()
+	shownLevel = number(c.id .. LEVEL_SUFFIX)
 	if moment == nil then
 		seen[c.key] = true
 		lastKind = c.kind
@@ -778,12 +782,28 @@ local function bought(newLevel: number?)
 	end)
 end
 
+-- 24/12 (relecture) : l'amélioration affichée a changé de niveau ou de prix (achetée au panneau de la boutique, en Robux…). BUY
+-- paierait la suivante, à un prix jamais montré : le bandeau remonte et rien ne part (même garde qu'UpgradeController.onBuy).
+local function outdated(c: Candidate): boolean
+	if c.kind ~= "Upgrade" then
+		return false
+	end
+	local level = number(c.id .. LEVEL_SUFFIX)
+	if level ~= shownLevel then
+		return true
+	elseif c.id == UPGRADE_ID then
+		return Formulas.UpgradeCost(c.id, level) ~= c.price
+	end
+	local ShopFloor = require(Shared:WaitForChild("ShopFloor")) :: any -- présentoirs et étage
+	return ShopFloor.StandCost(level, number(FLOOR_STANDS)) ~= c.price
+end
+
 local function onBuy()
 	local c = current
 	if c == nil or busy or os.clock() < shownAt + ENTER then
 		return -- pas de clic pendant la descente
 	end
-	if not LiveFeatures.On(SWITCH) then
+	if not LiveFeatures.On(SWITCH) or outdated(c) then
 		leave()
 		return
 	end
@@ -801,7 +821,7 @@ local function onBuy()
 	if immediate then
 		busy = true
 		stopTimer()
-		local levelName = c.id .. "Level" -- ShopService : TreadmillLevel, DisplaySlotsLevel
+		local levelName = c.id .. LEVEL_SUFFIX
 		local before = number(levelName)
 		local mine = token
 		local watched = if c.kind == "Weapon" then OWNED_TOOLS elseif c.kind == "Trail" then OWNED_COSMETICS else levelName
@@ -1077,7 +1097,7 @@ local function check()
 	gateBusy = taken(view :: View, b.carrying) or gateBusy
 	if current ~= nil then
 		local asked = moment
-		local isBlocked = b.onTreadmill or b.chased or b.carrying or b.tutorial or gateBusy or (asked ~= nil and asked.Blocked())
+		local isBlocked = b.onTreadmill or b.chased or b.carrying or b.tutorial or gateBusy or outdated(current) or (asked ~= nil and asked.Blocked())
 		if (not on or isBlocked) and not busy then
 			local missed = os.clock() < shownAt + ENTER + MISSED
 			leave()
