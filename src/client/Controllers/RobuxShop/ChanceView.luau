@@ -40,6 +40,14 @@
 -- compétence, la note « No lockpick ». Server Luck : lignes de mutation d'effet (offer.Mutations : « Mutation: Shiny »…,
 -- « No mutation ») clonées du Template de Rarities sous les raretés (Mutation_<Id>), leurs pourcentages écrits à part (somme
 -- 100 % par colonne). Coupé : comme avant.
+-- L-970 (Clément, 22/12) : ces onglets vont dans sa rangée Root.PickTabs et ces lignes (mutations et classes de poids) dans sa
+-- section Root.Mutations dès que leur Template est posé (mêmes enfants que ceux de BoxTabs et de Rarities), l'un sans
+-- l'autre s'il le faut ; sinon dans BoxTabs et sous les raretés, comme avant. Les chances sont les mêmes.
+-- 24/12 (L-970) : une section dont le Heading n'a pas NowTitle, AfterTitle ou WhenActiveTitle a ses titres dans ColNow,
+-- ColAfter et ColWhenActive, écrits « NOW » et « AFTER » par Clément alors que les colonnes sont « sans » et « avec » le boost
+-- (OddsWithoutWith) : le code y écrit « WITHOUT » et « WITH », et « When your ×N is active » dans la troisième.
+-- OddsWithoutWith coupé : « NOW » et « AFTER » de Clément, justes alors, sont rendus ; caisse ou ChanceHeadingTitles coupé :
+-- tous ses textes.
 --
 -- API :
 --   ChanceView.ScreenName      "UI_ChanceDetails"
@@ -164,7 +172,8 @@ local PREVIEW_PREFIX = "Preview_" -- OddsViewFix : lignes d'exemple de Clément,
 local localPlayer = Players.LocalPlayer
 
 -- tidied, step : OddsViewFix (Preview_* retirées une fois ; pas entre deux lignes, d'après Preview_1 et Preview_2).
-type Section = { frame: GuiObject?, template: GuiObject?, heading: Instance?, tidied: boolean?, step: number? }
+-- axis : sens de la suite des clones, "Y" (l'un sous l'autre) sauf PickTabs, "X" (côte à côte).
+type Section = { frame: GuiObject?, template: GuiObject?, heading: Instance?, axis: "X" | "Y", tidied: boolean?, step: number? }
 type View = {
 	screen: ScreenGui,
 	root: GuiObject,
@@ -177,10 +186,13 @@ type View = {
 	zoneName: Instance?,
 	columns: GuiObject?,
 	tabs: Section,
+	pickTabs: Section, -- L-970 : sans Template, les onglets de crochetage vont dans tabs
 	shelf: Section,
 	rarities: Section,
+	mutations: Section, -- L-970 : sans Template, les mutations et les poids vont dans rarities
 	items: Section,
 	close: GuiObject?,
+	posed: { [TextLabel]: string }, -- textes de Clément des ColNow, ColAfter et ColWhenActive réécrits, pour les rendre
 	clones: { GuiObject },
 	connections: { RBXScriptConnection },
 }
@@ -411,7 +423,7 @@ end
 local function sectionOf(screen: Instance, name: string): Section
 	local frame = gui(screen, `Root.{name}`)
 	local template = if frame then gui(frame, "Template") else nil
-	return { frame = frame, template = template, heading = if frame then Find.path(frame, "Heading") else nil }
+	return { frame = frame, template = template, heading = if frame then Find.path(frame, "Heading") else nil, axis = if name == "PickTabs" then "X" else "Y" }
 end
 
 local function viewOf(screen: Instance): View?
@@ -431,6 +443,11 @@ local function viewOf(screen: Instance): View?
 	if Find.path(itemTemplate, "ItemName") == nil or Find.path(itemTemplate, "Now") == nil then
 		return nil
 	end
+	local mutations = sectionOf(screen, "Mutations")
+	local mutationTemplate = mutations.template
+	if mutationTemplate and (Find.path(mutationTemplate, "RarityName") == nil or Find.path(mutationTemplate, "Now") == nil) then
+		mutations.template = nil -- une ligne sans nom ou sans chance ne montre rien : elles restent sous les raretés
+	end
 	local zoneBar = gui(screen, "Root.ZoneBar")
 	return {
 		screen = screen,
@@ -444,10 +461,13 @@ local function viewOf(screen: Instance): View?
 		zoneName = if zoneBar then Find.path(zoneBar, "ZoneName") else nil,
 		columns = gui(screen, "Root.Columns"),
 		tabs = sectionOf(screen, "BoxTabs"),
+		pickTabs = sectionOf(screen, "PickTabs"),
 		shelf = sectionOf(screen, "Shelf"),
 		rarities = rarities,
+		mutations = mutations,
 		items = items,
 		close = gui(screen, "Root.Close"),
+		posed = {},
 		clones = {},
 		connections = {},
 	}
@@ -594,6 +614,23 @@ local function columnTitle(offer: any, column: string): string
 	return string.format(TEXT.Active, factorText(offer.Factor))
 end
 
+-- Titre d'une colonne sur Col<Colonne> d'une section (24/12) : text, ou nil pour rendre le texte de Clément.
+local function writeColumnTitle(current: View, section: Section, field: string, text: string?)
+	local frame = section.frame
+	local label = if frame then frame:FindFirstChild("Col" .. field) else nil
+	if label == nil or not label:IsA("TextLabel") then
+		return
+	end
+	local posed = current.posed[label]
+	if text ~= nil then
+		current.posed[label] = posed or label.Text
+		setText(label, text)
+	elseif posed ~= nil then
+		current.posed[label] = nil
+		setText(label, posed)
+	end
+end
+
 -- Lignes -----------------------------------------------------------------------------------------------------------
 
 type Line = { Id: string, Rarity: string?, Now: number, After: number?, Active: number? }
@@ -676,7 +713,7 @@ local function tidySection(section: Section)
 	end
 	local first, second = previews[1], previews[2]
 	if first and second then
-		local step = second.Position.Y.Scale - first.Position.Y.Scale
+		local step = (second.Position :: any)[section.axis].Scale - (first.Position :: any)[section.axis].Scale
 		if step > 0 then
 			section.step = step
 		end
@@ -687,7 +724,8 @@ local function tidySection(section: Section)
 end
 
 -- OddsViewFix : sans UIListLayout (écran de Clément), les clones se posent l'un sous l'autre au pas de ses exemples, à
--- partir du Template ; s'ils dépassent le bas de leur cadre, pas et hauteur sont resserrés d'autant.
+-- partir du Template ; s'ils dépassent le bas de leur cadre, pas et hauteur sont resserrés d'autant. PickTabs (axis "X") :
+-- la même règle, côte à côte, sur la largeur.
 local function placeRows(section: Section, frames: { GuiObject })
 	local template = section.template
 	local parent = if template then template.Parent else nil
@@ -698,15 +736,17 @@ local function placeRows(section: Section, frames: { GuiObject })
 		return -- la mise en page de l'écran (version grise du code, ou Clément s'il en pose une) place les lignes
 	end
 	local origin, size = template.Position, template.Size
-	local height = size.Y.Scale
-	local step = section.step or height
-	local span = (#frames - 1) * step + height
-	local room = 1 - origin.Y.Scale
+	local across = section.axis == "X"
+	local length = if across then size.X.Scale else size.Y.Scale
+	local step = section.step or length
+	local span = (#frames - 1) * step + length
+	local room = 1 - (if across then origin.X.Scale else origin.Y.Scale)
 	local ratio = if span > room and span > 0 and room > 0 then room / span else 1
 	for index, frame in frames do
-		frame.Position = UDim2.new(origin.X.Scale, origin.X.Offset, origin.Y.Scale + (index - 1) * step * ratio, origin.Y.Offset)
+		local shift = (index - 1) * step * ratio
+		frame.Position = UDim2.new(origin.X.Scale + (if across then shift else 0), origin.X.Offset, origin.Y.Scale + (if across then 0 else shift), origin.Y.Offset)
 		if ratio < 1 then
-			frame.Size = UDim2.new(size.X.Scale, size.X.Offset, height * ratio, size.Y.Offset)
+			frame.Size = UDim2.new(size.X.Scale * (if across then ratio else 1), size.X.Offset, size.Y.Scale * (if across then 1 else ratio), size.Y.Offset)
 		end
 	end
 end
@@ -872,18 +912,23 @@ function ChanceView.Refresh()
 			end
 		end
 	end
+	-- L-970 : la rangée des onglets de crochetage et la section des mutations de Clément, sinon BoxTabs et Rarities.
+	local pickSection = if current.pickTabs.template then current.pickTabs else current.tabs
+	local mutationSection = if current.mutations.template then current.mutations else current.rarities
 	setVisible(current.tabs.frame, not crate)
+	setVisible(current.pickTabs.frame, pickSection == current.pickTabs and not crate and offer.PickSteps ~= nil)
 	setVisible(current.shelf.frame, offer.Shelf ~= nil)
 	-- OddsViewFix : caisse = ses objets seulement ; offres de Luck = raretés seulement (ce que la luck change).
 	local fix = fixOn()
 	local showRarities, showItems = not fix or not crate, not fix or crate
+	setVisible(current.mutations.frame, mutationSection == current.mutations and showRarities and #extraLines(offer) > 0)
 	if fix then
-		for _, section in { current.tabs, current.shelf, current.rarities, current.items } do
+		for _, section in { current.tabs, current.pickTabs, current.shelf, current.rarities, current.mutations, current.items } do
 			tidySection(section)
 		end
 		setVisible(current.rarities.frame, showRarities)
 		setVisible(current.items.frame, showItems)
-		for _, section in { current.shelf, current.rarities, current.items } do
+		for _, section in { current.shelf, current.rarities, current.mutations, current.items } do
 			local frame = section.frame
 			if frame then
 				setVisible(frame:FindFirstChild("ColAfter"), hasColumn(offer, "After"))
@@ -891,10 +936,19 @@ function ChanceView.Refresh()
 			end
 		end
 	end
-	if titlesOn() and current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true then
+	local headingTitles = titlesOn() and current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) ~= true
+	for _, section in { current.shelf, current.rarities, current.mutations, current.items } do
+		for _, column in { "Now", "After", "Active" } do
+			local field = if column == "Active" then "WhenActive" else column
+			local onHeading = section.heading ~= nil and Find.path(section.heading, field .. "Title") ~= nil
+			local rewrite = offer.WithoutWith == true or column == "Active" -- sinon « NOW » et « AFTER » de Clément sont justes
+			writeColumnTitle(current, section, field, if headingTitles and not onHeading and rewrite and hasColumn(offer, column) then columnTitle(offer, column) else nil)
+		end
+	end
+	if headingTitles then
 		-- L-583 (UI-025 v2) : les Heading de Clément sont fixes (« ITEM RARITY », « BOX ON SHELF »), jamais réécrits ; seuls
 		-- NowTitle, AfterTitle et WhenActiveTitle (enfants de chaque Heading) sont écrits ou cachés.
-		for _, section in { current.shelf, current.rarities, current.items } do
+		for _, section in { current.shelf, current.rarities, current.mutations, current.items } do
 			local heading = section.heading
 			if heading then
 				for _, column in { "Now", "After", "Active" } do
@@ -941,18 +995,22 @@ function ChanceView.Refresh()
 			if PressedState ~= nil then
 				tabGroup = PressedState.Group(cloned, "BoxName")
 			end
-			-- OddsConform (C2) : onglets de résultat de crochetage, après ceux des caisses, au même gabarit.
+			-- OddsConform (C2) : onglets de résultat de crochetage, dans leur rangée (L-970), sinon après ceux des caisses, au
+			-- même gabarit.
 			local pickTabs: { GuiObject } = {}
-			if template and offer.PickSteps ~= nil then
+			local pickTemplate = pickSection.template
+			if pickTemplate and offer.PickSteps ~= nil then
 				for count = 0, offer.PickSteps do
-					local tab = template:Clone()
+					local tab = pickTemplate:Clone()
 					tab.Name = "Pick_" .. count
-					tab.LayoutOrder = template.LayoutOrder + #offer.Boxes + 1 + count
+					tab.LayoutOrder = pickTemplate.LayoutOrder + #offer.Boxes + 1 + count
 					tab.Visible = true
-					tab.Parent = template.Parent
+					tab.Parent = pickTemplate.Parent
 					table.insert(current.clones, tab)
-					table.insert(cloned, tab)
 					table.insert(pickTabs, tab)
+					if pickSection == current.tabs then
+						table.insert(cloned, tab)
+					end
 					connectClick(tab, function()
 						if picks ~= count then
 							picks = count
@@ -964,6 +1022,9 @@ function ChanceView.Refresh()
 			pickGroup = if PressedState ~= nil and #pickTabs > 0 then PressedState.Group(pickTabs, "BoxName") else nil
 			if fix then
 				placeRows(current.tabs, cloned)
+				if pickSection ~= current.tabs then
+					placeRows(pickSection, pickTabs)
+				end
 			end
 		end
 		local shelfRows = cloneRows(current, current.shelf, offer.Shelf or {}, "Shelf_")
@@ -973,10 +1034,15 @@ function ChanceView.Refresh()
 		if shown then
 			if showRarities then
 				local rarityRows = cloneRows(current, current.rarities, shown.Rarities, "Rarity_", function(line: Line): string? return line.Id end)
-				-- OddsConform : mutations d'effet (Server Luck) sous les raretés, même gabarit.
-				for _, frame in cloneRows(current, current.rarities, extraLines(offer), "Mutation_") do
-					frame.LayoutOrder += #shown.Rarities
-					table.insert(rarityRows, frame)
+				-- OddsConform : mutations d'effet dans leur section (L-970), sinon sous les raretés, même gabarit.
+				local mutationRows = cloneRows(current, mutationSection, extraLines(offer), "Mutation_")
+				if mutationSection == current.rarities then
+					for _, frame in mutationRows do
+						frame.LayoutOrder += #shown.Rarities
+						table.insert(rarityRows, frame)
+					end
+				elseif fix then
+					placeRows(mutationSection, mutationRows)
 				end
 				if fix then
 					placeRows(current.rarities, rarityRows)
@@ -1015,7 +1081,7 @@ function ChanceView.Refresh()
 	end
 	local chosenPick: GuiObject? = nil
 	for count = 0, (if crate then -1 else offer.PickSteps or -1) do
-		local tab = rowFrame(current.tabs, "Pick_", tostring(count))
+		local tab = rowFrame(pickSection, "Pick_", tostring(count))
 		if tab then
 			local selected = count == offer.Picks
 			if selected then
@@ -1054,7 +1120,7 @@ function ChanceView.Refresh()
 			local mutationLines: { Line } = if showRarities then family else {}
 			local mutationTexts = if drop then textsOf(mutationLines) else nil
 			for _, line in mutationLines do
-				local frame = rowFrame(current.rarities, "Mutation_", line.Id)
+				local frame = rowFrame(mutationSection, "Mutation_", line.Id)
 				if frame then
 					local label = TEXT.Weights[line.Id] or (if line.Id == "None" then TEXT.NoMutation else string.format(TEXT.Mutation, line.Id))
 					writeRow(frame, "RarityName", label, line, offer, mutationTexts)

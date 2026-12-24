@@ -2201,7 +2201,8 @@ table.insert(UI.Screens, {
 -- Heading et WhenActive : écran facultatif (absent ou incomplet, une version grise construite par le code aux mêmes noms). Le
 -- code montre et cache l'écran (Enabled) et les éléments, écrit tous les textes (chances en %, de Shared/ChanceDetails),
 -- clone chaque Template (Box_<Rareté>, Shelf_<Rareté>, Rarity_<Rareté>, Item_<ItemId>) et pose l'attribut Selected sur
--- l'onglet de la caisse montrée.
+-- l'onglet de la caisse montrée. L-970 : PickTabs (onglets « Lockpick 0/4 » à « 4/4 », Pick_<n>, une rangée côte à côte) et
+-- Mutations (mutations et classes de poids, Mutation_<Id>), mêmes enfants que BoxTabs.Template et Rarities.Template.
 table.insert(UI.Screens, {
 	Name = "UI_ChanceDetails",
 	Class = "ScreenGui",
@@ -2221,6 +2222,9 @@ table.insert(UI.Screens, {
 		{ Path = "Root.BoxTabs", Class = "GuiObject", Optional = true, Note = "une seule caisse montrée (la plus fréquente en rayon)" },
 		{ Path = "Root.BoxTabs.Template", Class = BUTTON, Template = true, Optional = true, Note = "une seule caisse montrée" },
 		{ Path = "Root.BoxTabs.Template.BoxName", Class = "TextLabel", Optional = true, Note = "le nom s'écrit sur le bouton (TextButton)" },
+		{ Path = "Root.PickTabs", Class = "GuiObject", Optional = true, Note = "les onglets de crochetage restent à la suite des caisses, dans BoxTabs" },
+		{ Path = "Root.PickTabs.Template", Class = BUTTON, Template = true, Optional = true, Note = "les onglets de crochetage restent dans BoxTabs" },
+		{ Path = "Root.PickTabs.Template.BoxName", Class = "TextLabel", Optional = true, Note = "« Lockpick 0/4 » s'écrit sur le bouton (TextButton)" },
 		{ Path = "Root.Shelf", Class = "GuiObject", Optional = true, Note = "pas de ligne « Rayons » sur les fiches Server Luck" },
 		{ Path = "Root.Shelf.Heading", Class = "TextLabel", Optional = true, Note = "pas de mention « les colis déjà en rayon gardent leur rareté »" },
 		{ Path = "Root.Shelf.Template", Class = "GuiObject", Template = true, Optional = true, Note = "pas de ligne « Rayons »" },
@@ -2230,11 +2234,20 @@ table.insert(UI.Screens, {
 		{ Path = "Root.Shelf.Template.WhenActive", Class = "TextLabel", Optional = true, Note = "pas de colonne « quand il sera actif »" },
 		{ Path = "Root.Rarities", Class = "GuiObject" },
 		{ Path = "Root.Rarities.Heading", Class = "TextLabel", Optional = true, Note = "la caisse montrée n'est pas nommée" },
+		{ Path = "Root.Rarities.ColNow", Class = "TextLabel", Optional = true, Note = "pas de titre « WITHOUT » (sauf Heading.NowTitle)" },
+		{ Path = "Root.Rarities.ColAfter", Class = "TextLabel", Optional = true, Note = "pas de titre « WITH » (sauf Heading.AfterTitle)" },
+		{ Path = "Root.Rarities.ColWhenActive", Class = "TextLabel", Optional = true, Note = "pas de titre « When your ×N is active » (sauf Heading.WhenActiveTitle)" },
 		{ Path = "Root.Rarities.Template", Class = "GuiObject", Template = true },
 		{ Path = "Root.Rarities.Template.RarityName", Class = "TextLabel" },
 		{ Path = "Root.Rarities.Template.Now", Class = "TextLabel" },
 		{ Path = "Root.Rarities.Template.After", Class = "TextLabel", Optional = true, Note = "pas de colonne « après l'achat »" },
 		{ Path = "Root.Rarities.Template.WhenActive", Class = "TextLabel", Optional = true, Note = "pas de colonne « quand il sera actif »" },
+		{ Path = "Root.Mutations", Class = "GuiObject", Optional = true, Note = "les mutations et les poids restent sous les raretés, dans Rarities" },
+		{ Path = "Root.Mutations.Template", Class = "GuiObject", Template = true, Optional = true, Note = "les mutations et les poids restent sous les raretés" },
+		{ Path = "Root.Mutations.Template.RarityName", Class = "TextLabel", Optional = true, Note = "les mutations et les poids restent sous les raretés" },
+		{ Path = "Root.Mutations.Template.Now", Class = "TextLabel", Optional = true, Note = "les mutations et les poids restent sous les raretés" },
+		{ Path = "Root.Mutations.Template.After", Class = "TextLabel", Optional = true, Note = "pas de colonne « après l'achat »" },
+		{ Path = "Root.Mutations.Template.WhenActive", Class = "TextLabel", Optional = true, Note = "pas de colonne « quand il sera actif »" },
 		{ Path = "Root.Items", Class = "GuiObject" },
 		{ Path = "Root.Items.Heading", Class = "TextLabel", Optional = true, Note = "la caisse montrée n'est pas nommée" },
 		{ Path = "Root.Items.Template", Class = "GuiObject", Template = true },

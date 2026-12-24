@@ -3,6 +3,7 @@
 -- Variantes (run.sh) : on (OddsViewFix du dépôt, allumé), off (OddsViewFix et OddsViewFixDev coupés : comme avant).
 -- Attentes en littéraux (objets et chances de la caisse, textes de démonstration de Clément) ; les chances par rareté des
 -- offres de Luck sont recalculées à part par ChanceDetails.Box (pas par ForOffer ni par la vue).
+-- l970 et l970liste (L-970) : le même écran avec Root.PickTabs et Root.Mutations de Clément ; section E pour « on » aussi.
 local HUD = buildHud(PLAYER_GUI)
 local V2 = buildRobuxShopV2(PLAYER_GUI)
 V2.DisplayOrder = 30
@@ -11,15 +12,19 @@ local ROBUX_SHOP = folder(CONTROLLERS, "RobuxShop")
 moduleScript(ROBUX_SHOP, "TrainingTiers", "client/Controllers/RobuxShop/TrainingTiers.luau")
 moduleScript(ROBUX_SHOP, "ChanceView", "client/Controllers/RobuxShop/ChanceView.luau")
 moduleScript(CONTROLLERS:FindFirstChild("UI"), "PanelFocus", "client/Controllers/UI/PanelFocus.luau")
+if CONTROLLERS:FindFirstChild("UI"):FindFirstChild("PressedState") == nil then
+	moduleScript(CONTROLLERS:FindFirstChild("UI"), "PressedState", "client/Controllers/UI/PressedState.luau")
+end
 moduleScript(CONTROLLERS, "ZoneGateController", "oddsfix/ZoneGateController")
 v2El(V2, "BoostsSection.Grid.Template.Studs").ZIndex = 127
 v2El(V2, "Crate.Title").ZIndex = 90
 
 local FIX = VARIANTE ~= "off"
-local TINT = VARIANTE == "on" or VARIANTE == "avantp3"
+local L970 = VARIANTE == "l970" or VARIANTE == "l970liste"
+local TINT = VARIANTE == "on" or VARIANTE == "avantp3" or L970
 -- LuckP3 (Cantin 18/12 soir, allumé partout) : le ×3 Luck est une dose à part (champ Dose, pas Personal) et toute Luck
 -- monte les mutations d'effet et les poids.
-local P3 = VARIANTE == "on" or VARIANTE == "notint"
+local P3 = VARIANTE == "on" or VARIANTE == "notint" or L970
 
 -- ChancesButton de Clément (carte des boosts et caisse), comme dans UI_RobuxShop_v2 du DEV.
 make("TextButton", { Name = "ChancesButton", Text = "", Visible = true }, v2El(V2, "BoostsSection.Grid.Template"))
@@ -29,7 +34,10 @@ make("TextButton", { Name = "ChancesButton", Text = "", Visible = true }, v2El(V
 -- UIListLayout, pas de Shelf, titres de colonnes ColNow / ColAfter frères de Heading.
 local DEMO_ITEMS = { "Decorated Tree", "Golden Reindeer", "Crystal Snowflake", "Santa's Sleigh", "Snow Globe" }
 local DEMO_RARITIES = { "RARE", "UNCOMMON", "COMMON" }
-do
+-- parts (L-970) : nil = l'écran d'aujourd'hui ; "l970" = PickTabs et Mutations sans mise en page (exemples Preview_*, comme
+-- Rarities) ; "l970liste" = les deux dans un cadre Choices à UIListLayout (comme BoxTabs du DEV) ; "incomplet" = PickTabs
+-- sans Template et Mutations.Template sans Now.
+local function buildClementScreen(parts)
 	local screen = make("ScreenGui", { Name = "UI_ChanceDetails", Enabled = false, ResetOnSpawn = false, DisplayOrder = 5 })
 	local root = make("Frame", { Name = "Root" }, screen)
 	make("Frame", { Name = "Body" }, root)
@@ -43,8 +51,8 @@ do
 		local tab = make("TextButton", { Name = name, Text = "", Visible = visible, LayoutOrder = 0, Position = UDim2.new(0.0428569987, 0, y, -5), Size = UDim2.new(0.914286017, 0, 0.25, 10) }, tabs)
 		make("Frame", { Name = "Relief" }, tab)
 		make("Frame", { Name = "Pressed", Visible = false }, tab)
-		make("TextLabel", { Name = "F2R_Shadow_BoxName", Text = text }, tab)
-		make("TextLabel", { Name = "BoxName", Text = text }, tab)
+		make("TextLabel", { Name = "F2R_Shadow_BoxName", Text = text, Position = UDim2.fromScale(0.0508, 0.3136) }, tab)
+		make("TextLabel", { Name = "BoxName", Text = text, Position = UDim2.fromScale(0.028, 0.175) }, tab)
 	end
 	tabLike("Template", 0.0340909995, "COMMON", false)
 	tabLike("Preview_1", 0.0340909995, "COMMON", true)
@@ -59,12 +67,14 @@ do
 	make("TextLabel", { Name = "Heading", Text = "ITEM RARITY" }, rarities)
 	make("TextLabel", { Name = "ColNow", Text = "NOW" }, rarities)
 	make("TextLabel", { Name = "ColAfter", Text = "AFTER" }, rarities)
+	make("TextLabel", { Name = "ColWhenActive", Text = "WHEN ACTIVE", Visible = false }, rarities) -- dans la place depuis (relevé du 24/12)
 	local function rarityRow(name, y, rarity, now, after, visible)
 		local row = make("Frame", { Name = name, Visible = visible, LayoutOrder = 0, Position = UDim2.new(0, 0, y, 0), Size = UDim2.new(1, 0, 0.253333002, 0) }, rarities)
 		make("Frame", { Name = "Pill" }, row)
 		make("TextLabel", { Name = "RarityName", Text = rarity }, row)
 		make("TextLabel", { Name = "Now", Text = now }, row)
 		make("TextLabel", { Name = "After", Text = after }, row)
+		make("TextLabel", { Name = "WhenActive", Text = "", Visible = false }, row)
 	end
 	rarityRow("Template", 0.146667004, "RARE", "0.94%", "3.19%", false)
 	rarityRow("Preview_1", 0.146667004, "RARE", "0.94%", "3.19%", true)
@@ -87,8 +97,53 @@ do
 	end
 	make("Frame", { Name = "ScrollTrack" }, items)
 	make("Frame", { Name = "ScrollThumb" }, items)
+	if parts ~= nil then
+		local list = parts == "l970liste"
+		local function holderOf(section)
+			if not list then
+				return section
+			end
+			local choices = make("ScrollingFrame", { Name = "Choices" }, section)
+			make("UIListLayout", { Name = "UIListLayout" }, choices)
+			return choices
+		end
+		local pickTabs = make("Frame", { Name = "PickTabs" }, root)
+		local pickHolder = holderOf(pickTabs)
+		local function pickTab(name, x, text, visible)
+			local tab = make("TextButton", { Name = name, Text = "", Visible = visible, LayoutOrder = 0, Position = UDim2.new(x, 0, 0, 0), Size = UDim2.new(0.18, 0, 1, 0) }, pickHolder)
+			make("Frame", { Name = "Relief" }, tab)
+			make("Frame", { Name = "Pressed", Visible = false }, tab)
+			make("TextLabel", { Name = "BoxName", Text = text, Position = UDim2.fromScale(0.028, 0.175) }, tab)
+		end
+		if parts ~= "incomplet" then
+			pickTab("Template", 0.01, "LOCKPICK 0/4", false)
+		end
+		pickTab("Preview_1", 0.01, "LOCKPICK 0/4", true)
+		pickTab("Preview_2", 0.21, "LOCKPICK 1/4", true)
+		local mutations = make("Frame", { Name = "Mutations" }, root)
+		make("TextLabel", { Name = "Heading", Text = "MUTATIONS" }, mutations)
+		make("TextLabel", { Name = "ColNow", Text = "NOW" }, mutations)
+		make("TextLabel", { Name = "ColAfter", Text = "AFTER" }, mutations)
+		make("TextLabel", { Name = "ColWhenActive", Text = "WHEN ACTIVE" }, mutations)
+		local mutationHolder = holderOf(mutations)
+		local function mutationRow(name, y, visible)
+			local row = make("Frame", { Name = name, Visible = visible, LayoutOrder = 0, Position = UDim2.new(0, 0, y, 0), Size = UDim2.new(1, 0, 0.08, 0) }, mutationHolder)
+			make("Frame", { Name = "Pill" }, row)
+			make("TextLabel", { Name = "RarityName", Text = "SHINY" }, row)
+			if parts ~= "incomplet" then
+				make("TextLabel", { Name = "Now", Text = "1.11%" }, row)
+			end
+			make("TextLabel", { Name = "After", Text = "2.22%" }, row)
+			make("TextLabel", { Name = "WhenActive", Text = "3.33%" }, row)
+		end
+		mutationRow("Template", 0.1, false)
+		mutationRow("Preview_1", 0.1, true)
+		mutationRow("Preview_2", 0.19, true)
+	end
 	screen.Parent = PLAYER_GUI
+	return screen
 end
+buildClementScreen(if L970 then VARIANTE else nil)
 
 startClient()
 local CD = sharedModule("ChanceDetails")
@@ -131,8 +186,8 @@ local function shownRows(sectionName)
 end
 local function mutationRows()
 	local n = 0
-	local frame = el("Root.Rarities")
-	for _, child in (frame and frame:GetChildren() or {}) do
+	local frame = el(if L970 then "Root.Mutations" else "Root.Rarities")
+	for _, child in (frame and frame:GetDescendants() or {}) do
 		if child:IsA("GuiObject") and string.sub(child.Name, 1, 9) == "Mutation_" and shown(child) then
 			n += 1
 		end
@@ -431,6 +486,234 @@ if FIX then
 		local box = string.match(name, "^Box_(.+)$")
 		local expected = CD.Box(6, box, CD.PartsOf(P1))
 		check(ok and nItems == 0 and nRows == #expected.Rarities, `zone 6, colis {box} : {#expected.Rarities} raretés l'une sous l'autre, aucun objet ({nRows} ; {why})`)
+	end
+end
+
+---------------------------------------------------------------- F titres de colonnes (24/12) : ColNow, ColAfter, ColWhenActive
+if FIX then
+	section("F titres de colonnes")
+	local live = sharedModule("LiveFeatures")
+	local baseOn, cut = live.On, {}
+	live.On = function(name)
+		return cut[name] ~= true and baseOn(name)
+	end
+	local function titles(sectionName)
+		local frame = "Root." .. sectionName
+		local third = el(frame .. ".ColWhenActive")
+		return `{el(frame .. ".ColNow").Text}|{el(frame .. ".ColAfter").Text}|{third.Text}|{if shown(third) then "montré" else "caché"}`
+	end
+	local SECTIONS = if L970 then { "Rarities", "Mutations" } else { "Rarities" }
+	local function expect(label, wanted)
+		for _, name in SECTIONS do
+			check(titles(name) == wanted, `{label}, {name} : {wanted} (lu : {titles(name)})`)
+		end
+	end
+	for _, key in { "ServerLuck2", "Luck3" } do
+		openFor(key)
+		expect(key, "WITHOUT|WITH|WHEN ACTIVE|caché")
+	end
+	-- Interrupteurs coupés en route : les textes de Clément reviennent, puis les titres justes au rallumage.
+	cut.ChanceHeadingTitles = true
+	openFor("ServerLuck2")
+	expect("ChanceHeadingTitles coupé", "NOW|AFTER|WHEN ACTIVE|caché")
+	cut.ChanceHeadingTitles = nil
+	openFor("ServerLuck2")
+	expect("rallumé", "WITHOUT|WITH|WHEN ACTIVE|caché")
+	cut.OddsWithoutWith = true
+	openFor("ServerLuck2")
+	expect("OddsWithoutWith coupé", "NOW|AFTER|WHEN ACTIVE|caché")
+	-- Une ×4 Server Luck part pendant que la vue de la ×2 est ouverte (sa carte quitte la boutique) : troisième colonne.
+	local chanceView = requireModule(ROBUX_SHOP:FindFirstChild("ChanceView"), "client")
+	Workspace:SetAttribute("ServerLuck", 4)
+	chanceView.Refresh()
+	expect("OddsWithoutWith coupé, ×2 en attente", "NOW|AFTER|When your ×2 is active|montré")
+	cut.OddsWithoutWith = nil
+	chanceView.Refresh()
+	expect("rallumé, ×4 en cours", "WITHOUT|WITH|WHEN ACTIVE|caché")
+	Workspace:SetAttribute("ServerLuck", nil)
+	advance(1.2)
+	openFor("Crate")
+	check(el("Root.Items.ColNow").Text == "NOW", `caisse : le titre de Clément reste ({el("Root.Items.ColNow").Text})`)
+	-- Un Heading qui porte ses titres (L-583) les garde : ColNow et ColAfter rendus.
+	local heading = el("Root.Rarities.Heading")
+	local own = { make("TextLabel", { Name = "NowTitle", Text = "t" }, heading), make("TextLabel", { Name = "AfterTitle", Text = "t" }, heading) }
+	openFor("ServerLuck2")
+	check(own[1].Text == "WITHOUT" and own[2].Text == "WITH" and titles("Rarities") == "NOW|AFTER|WHEN ACTIVE|caché", `Heading.NowTitle et AfterTitle posés : écrits là, ColNow et ColAfter rendus ({own[1].Text}, {own[2].Text} ; {titles("Rarities")})`)
+	own[1]:Destroy()
+	own[2]:Destroy()
+	live.On = baseOn
+end
+
+---------------------------------------------------------------- E crochetage et mutations : à leur place (L-970)
+if VARIANTE == "on" or L970 then
+	section("E crochetage et mutations (L-970)")
+	local PICK_TEXTS = { "Lockpick 0/4", "Lockpick 1/4", "Lockpick 2/4", "Lockpick 3/4", "Lockpick 4/4" }
+	-- Mutations d'effet dans l'ordre de Config/Mutations, « No mutation », puis les 5 classes de poids : 13 lignes.
+	local MUTATION_TEXTS = {
+		"Mutation: Shiny", "No mutation", "Weight: under 250 kg", "Weight: Huge (250 kg+)", "Weight: Colossal (2.5 t+)",
+		"Weight: Titan (50 t+)", "Weight: Cosmic (100 t+)",
+	}
+	-- Clones `prefix` d'une section, dans l'ordre d'affichage (LayoutOrder).
+	local function clonesIn(sectionName, prefix)
+		local out = {}
+		local frame = el("Root." .. sectionName)
+		for _, child in (frame and frame:GetDescendants() or {}) do
+			if child:IsA("GuiObject") and string.sub(child.Name, 1, #prefix) == prefix then
+				table.insert(out, child)
+			end
+		end
+		table.sort(out, function(a, b)
+			return a.LayoutOrder < b.LayoutOrder
+		end)
+		return out
+	end
+	-- Toutes les chances montrées : « Rarity_Common.Now » -> texte, plus la note ; quelle que soit la section.
+	local function snapshot()
+		local out = { Note = el("Root.Note").Text }
+		for _, d in view():GetDescendants() do
+			if (string.sub(d.Name, 1, 7) == "Rarity_" or string.sub(d.Name, 1, 9) == "Mutation_") and shown(d) then
+				for _, column in { "RarityName", "Now", "After" } do
+					local cell = d:FindFirstChild(column)
+					out[`{d.Name}.{column}`] = if cell and shown(cell) then cell.Text else "absent"
+				end
+			end
+		end
+		return out
+	end
+	local function sameAs(a, b)
+		local n = 0
+		for key, text in a do
+			n += 1
+			if b[key] ~= text then
+				return false, `{key} : {text} / {b[key]}`
+			end
+		end
+		for key in b do
+			if a[key] == nil then
+				return false, `{key} en trop`
+			end
+		end
+		return true, `{n} textes`
+	end
+	local function pickTabNamed(count)
+		return clonesIn(if L970 then "PickTabs" else "BoxTabs", "Pick_" .. count)[1]
+	end
+
+	-- Sans la compétence : aucun onglet de crochetage, rangée cachée.
+	openFor("ServerLuck2")
+	check(#clonesIn("BoxTabs", "Pick_") == 0 and #clonesIn("PickTabs", "Pick_") == 0, "sans la compétence : aucun onglet Lockpick")
+	check(not L970 or shown(el("Root.PickTabs")) == false, "sans la compétence : la rangée PickTabs est cachée, ses exemples avec")
+	check(el("Root.Note").Text:find("No lockpick skill", 1, true) ~= nil, "sans la compétence : la note le dit")
+
+	local tree = sharedModule("Config/SkillTree")
+	P1:SetAttribute(tree.AttributePrefix .. "BoxLuck", 1)
+	local HOME, OTHER = "BoxTabs", "PickTabs"
+	local MUT_HOME, MUT_OTHER = "Rarities", "Mutations"
+	if L970 then
+		HOME, OTHER, MUT_HOME, MUT_OTHER = OTHER, HOME, MUT_OTHER, MUT_HOME
+	end
+	local withParts = {}
+	for _, key in { "ServerLuck2", "Luck3" } do
+		openFor(key)
+		local tabs = clonesIn(HOME, "Pick_")
+		local texts = {}
+		for index, tab in tabs do
+			texts[index] = tab.BoxName.Text
+		end
+		check(table.concat(texts, "|") == table.concat(PICK_TEXTS, "|"), `{key} : 5 onglets Lockpick 0/4 à 4/4, dans l'ordre, dans {HOME} ({table.concat(texts, "|")})`)
+		check(#clonesIn(OTHER, "Pick_") == 0, `{key} : aucun onglet Lockpick dans {OTHER}`)
+		local visible = 0
+		for _, tab in tabs do
+			visible += if shown(tab) then 1 else 0
+		end
+		check(visible == 5, `{key} : les 5 onglets se voient ({visible})`)
+		check(previewsLeft() == 0, `{key} : aucun exemple Preview_* ({previewsLeft()})`)
+		local rows = clonesIn(MUT_HOME, "Mutation_")
+		check(#rows == 13 and #clonesIn(MUT_OTHER, "Mutation_") == 0, `{key} : 13 lignes de mutation et de poids dans {MUT_HOME}, aucune dans {MUT_OTHER} ({#rows}, {#clonesIn(MUT_OTHER, "Mutation_")})`)
+		local names = {}
+		for index, row in rows do
+			names[index] = row.RarityName.Text
+		end
+		local got = table.concat({ names[1], names[8], names[9], names[10], names[11], names[12], names[13] }, "|")
+		check(got == table.concat(MUTATION_TEXTS, "|"), `{key} : mutations, « No mutation », puis poids, dans l'ordre ({got})`)
+		for count = 0, 4 do
+			click(pickTabNamed(count))
+			advance(0.1)
+			local selected, pressed = {}, {}
+			for _, tab in clonesIn(HOME, "Pick_") do
+				if tab:GetAttribute("Selected") == true then
+					table.insert(selected, tab.BoxName.Text)
+				end
+				if tab.Pressed.Visible and not tab.Relief.Visible then
+					table.insert(pressed, tab.BoxName.Text)
+				end
+			end
+			check(table.concat(selected, ",") == PICK_TEXTS[count + 1] and table.concat(pressed, ",") == PICK_TEXTS[count + 1], `{key}, clic {PICK_TEXTS[count + 1]} : lui seul choisi et enfoncé ({table.concat(selected, ",")} ; {table.concat(pressed, ",")})`)
+			withParts[key .. count] = snapshot()
+		end
+		check(el("Root.Note").Text:find("Lockpick result 4/4", 1, true) ~= nil, `{key} : la note dit le résultat choisi`)
+	end
+	-- Littéraux de l'étude Luck P3 (28,4 % d'objets mutés sous ×2 Server à 4/4, 42,6 % sous ×3 Luck à 4/4) : le reste sans
+	-- mutation. À 0,001 point près : la plus grande ligne porte l'arrondi des autres (colonne à 100 % juste, L-885).
+	for name, percent in { ServerLuck24 = 71.6, Luck34 = 57.4 } do
+		local text = withParts[name]["Mutation_None.After"]
+		check(math.abs((percentOf(text) or 0) - percent) < 0.001, `{name} (4/4) : No mutation {percent} % ({text})`)
+	end
+	check(not sameAs(withParts.Luck30, withParts.Luck34), "×3 Luck : 0/4 et 4/4 ne montrent pas les mêmes chances")
+
+	if VARIANTE == "l970" then
+		-- Sans mise en page : les onglets côte à côte au pas de ses exemples (0,20), les lignes l'une sous l'autre, resserrées.
+		openFor("ServerLuck2")
+		local good = 0
+		for index, tab in clonesIn("PickTabs", "Pick_") do
+			local x = ({ 0.01, 0.21, 0.41, 0.61, 0.81 })[index]
+			if math.abs(tab.Position.X.Scale - x) < 1e-6 and tab.Position.Y.Scale == 0 and math.abs(tab.Size.X.Scale - 0.18) < 1e-6 and tab.Size.Y.Scale == 1 then
+				good += 1
+			end
+		end
+		check(good == 5, `PickTabs : 5 onglets côte à côte, à leur taille ({good}/5)`)
+		local rows = clonesIn("Mutations", "Mutation_")
+		local ok, why = stacked(rows)
+		check(ok and math.abs(rows[1].Position.Y.Scale - 0.1) < 1e-6, `Mutations : 13 lignes l'une sous l'autre dans leur cadre ({why})`)
+	elseif VARIANTE == "l970liste" then
+		-- Sa mise en page place les clones : le code ne touche ni Position ni Size.
+		local moved = 0
+		for _, tab in clonesIn("PickTabs", "Pick_") do
+			moved += if tab.Position.X.Scale == 0.01 and tab.Size.X.Scale == 0.18 and tab.Parent.Name == "Choices" then 0 else 1
+		end
+		for _, row in clonesIn("Mutations", "Mutation_") do
+			moved += if row.Position.Y.Scale == 0.1 and row.Size.Y.Scale == 0.08 and row.Parent.Name == "Choices" then 0 else 1
+		end
+		check(moved == 0, `UIListLayout : aucun clone déplacé par le code ({moved})`)
+	end
+	if L970 then
+		-- Rarities retrouve sa place : ses lignes seules, au pas et à la hauteur de ses exemples (0,28 et 0,2533).
+		openFor("ServerLuck2")
+		local rarityRows = clonesIn("Rarities", "Rarity_")
+		check(math.abs(rarityRows[1].Position.Y.Scale - 0.146667004) < 1e-6 and (#rarityRows > 3 or math.abs(rarityRows[1].Size.Y.Scale - 0.253333002) < 1e-6), `Rarities : ses {#rarityRows} lignes seules, plus serrées par les mutations`)
+		check(shown(el("Root.Mutations.ColAfter")) and el("Root.Mutations.ColWhenActive").Visible == false, "Mutations : titre AFTER montré, WHEN ACTIVE caché (deux colonnes)")
+		check(el("Root.Mutations.Heading").Text == "MUTATIONS", "Mutations : le Heading de Clément n'est jamais réécrit")
+		openFor("Crate")
+		check(shown(el("Root.PickTabs")) == false and shown(el("Root.Mutations")) == false, "caisse : ni rangée Lockpick ni section Mutations")
+		-- Les mêmes chances sur l'écran d'aujourd'hui (sans les deux éléments), puis sur un écran à moitié posé.
+		for _, parts in { "aujourd'hui", "incomplet" } do
+			view():Destroy()
+			buildClementScreen(if parts == "incomplet" then parts else nil)
+			local same, seen = 0, ""
+			for _, key in { "ServerLuck2", "Luck3" } do
+				openFor(key)
+				for count = 0, 4 do
+					click(clonesIn("BoxTabs", "Pick_" .. count)[1])
+					advance(0.1)
+					local ok, why = sameAs(withParts[key .. count], snapshot())
+					same += if ok then 1 else 0
+					seen = if ok then seen else why
+				end
+			end
+			check(same == 10, `écran {parts} : mêmes chances et même note, 2 offres × 5 résultats ({same}/10 {seen})`)
+			check(#clonesIn("BoxTabs", "Pick_") == 5 and #clonesIn("Rarities", "Mutation_") == 13, `écran {parts} : onglets dans BoxTabs, mutations sous les raretés`)
+			check(parts ~= "incomplet" or (shown(el("Root.PickTabs")) == false and shown(el("Root.Mutations")) == false), "écran incomplet : PickTabs et Mutations cachés, leurs exemples avec")
+		end
 	end
 end
 
