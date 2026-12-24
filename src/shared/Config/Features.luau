@@ -5444,7 +5444,8 @@ local Features = {
 	-- récompense d'Index. Lus au chargement par Config/Rarities (prochain serveur) ; une zone ne s'ouvre que si la précédente
 	-- est ouverte. Éteinte : le jeu d'avant, exactement. À allumer une par une, quand la map et les modèles sont livrés. Zone 8 au
 	-- DEV depuis le 23/12 (Cantin : « tu allumes tout en dev » ; objets de Clément posés, L-1026) ; zones 9 à 11 aussi (L-1028),
-	-- sans attendre tous leurs objets : seuls ceux qui ont leur modèle se tirent (Config/NewZoneItems). Zone 12 : aucun objet.
+	-- sans attendre tous leurs objets : seuls ceux qui ont leur modèle se tirent (Config/NewZoneItems). Zone 12 au DEV le 24/12
+	-- (L-1028, Clément : « même s'il manque des objets ») : 3 objets sur 12, donc que du Légendaire et du Mythique.
 	Zone8 = false,
 	Zone8Dev = true, -- …Dev : jeu DEV (et TEST, LAB) seulement
 	Zone9 = false,
@@ -5454,7 +5455,7 @@ local Features = {
 	Zone11 = false,
 	Zone11Dev = true,
 	Zone12 = false,
-	Zone12Dev = false,
+	Zone12Dev = true,
 	-- Chasse aux bugs du 22/12 (A6, A7, A8, receleur, cadeaux), lu à chaque usage : fin de semaine écrite puis lue une fois pour
 	-- toutes (WeeklyLeaderboardService) ; récompense de semaine « rien donné » gardée, erreur dite au joueur ; quêtes et temps de
 	-- jeu pas relancés par une horloge en retard (QuestService, RewardService) ; « tout vendre » du receleur : mêmes objets que

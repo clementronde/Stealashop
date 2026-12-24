@@ -22,7 +22,7 @@ Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __i
 local DEV_GAME = 10774974820
 local TOILET = "Secret_ToilettesEnOr"
 
--- Monde : vrais modules de src/shared dans un faux arbre ; `flags` : interrupteurs de Config/Features passés à true.
+-- Monde : vrais modules de src/shared dans un faux arbre ; `flags` : interrupteurs de Config/Features passés à true (nil : le fichier tel quel).
 -- L-1028 : `absent` : objets sans modèle dans la place (nil : pas de dossier Assets/Items) ; `side` : "client" (avec l'attribut Missing
 -- de `attribute`) ou "edit" (Studio, jeu arrêté).
 local function world(flags, gameId, without, absent, side, attribute)
@@ -66,7 +66,7 @@ local function world(flags, gameId, without, absent, side, attribute)
 		local path = n.__path
 		if cache[path] ~= nil then return cache[path] end
 		local src = assert(SOURCES[path .. ".luau"], "source absente : " .. path)
-		if path == "shared/Config/Features" then
+		if path == "shared/Config/Features" and flags then
 			-- L-1019 (Cantin 23/12) : les zones s'allument au DEV une par une dans le fichier ; chaque cas part de tout éteint.
 			local k
 			src = string.gsub(src, "\n\t(Zone%d+Dev) = true,", "\n\t%1 = false,")
@@ -229,7 +229,7 @@ local function draws(W, zone, shelf, jackpot, tag, total) -- L-1028 : jackpot ni
 	for _, box in ChanceDetails.Shelf(zone, { Picks = P3.Steps() }) do
 		for _, line in box.Items do shown[line.Id] = (shown[line.Id] or 0) + box.BoxPercent / 100 * line.Percent / 100 end
 	end
-	local reference = Items.ByZone[zone].Epic[1].Id
+	local reference = (Items.ByZone[zone].Epic[1] or Items.ByZone[zone].Legendary[1]).Id -- zone 12 du 24/12 : pas d'Épique
 	for id, p in shown do
 		sum += p
 		count += 1
@@ -374,11 +374,14 @@ for _, state in STATES do
 	same(Variant.VariantFor(18 + last), WANT[last].Variant, tag .. " : dernier tapis, modèle livré")
 end
 
--- 2 bis. Objets pas livrés (L-1028) : la place du DEV relevée le 23/12 (zone 9 : 10 sur 12, zone 10 : 11, zone 11 : 5, zone 12 : 0).
+-- 2 bis. Objets pas livrés (L-1028), dans deux places du DEV relevées en Edit. 23/12 : zone 9 : 10 sur 12, zone 10 : 11, zone 11 : 5,
+-- zone 12 : 0. 24/12 : 10, 11, 9 et 3 (Tortue, Scaphandre, SousMarin : ni Épique ni Divin).
 local LEFT = { Z9_SerpentDeMer = true, Z9_LoupGeant = true, Z10_ScarabeeSacre = true }
 for _, line in WANT[11].Items do LEFT["Z11_" .. line[1]] = true end
 for _, id in { "Epee", "Grimoire", "Couronne", "Graal", "ChateauMiniature" } do LEFT["Z11_" .. id] = nil end
 for _, line in WANT[12].Items do LEFT["Z12_" .. line[1]] = true end
+local TODAY = table.clone(LEFT)
+for _, id in { "Z11_Armure", "Z11_Bouclier", "Z11_DragonDeFeu", "Z11_Trone", "Z12_Tortue", "Z12_Scaphandre", "Z12_SousMarin" } do TODAY[id] = nil end
 local function odds(W, zone)
 	local list = {}
 	for _, id in ORDER do
@@ -388,13 +391,24 @@ local function odds(W, zone)
 	return table.concat(list, ", ")
 end
 local FULL = "Epic 38.900, Legendary 36.400, Mythic 24.235, Secret 0.465"
-do
-	local W, tag = world(ALL, 0, nil, LEFT), "place du 23/12"
+local SHELF = { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, Secret = 0.465 }
+-- Last : dernière zone ouverte ; Odds, Counts : par zone ; Total : objets de l'Index ; Absents : liste envoyée au client ; Draws : { zone,
+-- chances du rayon, gros lot, objets } ; Empty : raretés sans objet de la dernière zone.
+local PLACES = {
+	{ Tag = "place du 23/12", Left = LEFT, Last = 11, Total = 73 + 12 + 12 + 10 + 11 + 5, Absents = 22, Counts = { [8] = 12, [9] = 10, [10] = 11, [11] = 5 },
+		Odds = { [7] = FULL, [8] = FULL, [9] = FULL, [10] = FULL, [11] = "Epic 38.900, Legendary 61.100" }, Empty = { "Mythic", "Secret", "Divine" },
+		Draws = { { 9, SHELF, "Z9_MarteauDeThor", 10 }, { 10, SHELF, "Z10_MasqueDeToutankhamon", 11 }, { 11, { Epic = 38.9, Legendary = 61.1 }, nil, 5 } } },
+	{ Tag = "place du 24/12", Left = TODAY, Last = 12, Total = 73 + 12 + 12 + 10 + 11 + 9 + 3, Absents = 15, Counts = { [8] = 12, [9] = 10, [10] = 11, [11] = 9, [12] = 3 },
+		Odds = { [7] = FULL, [8] = FULL, [9] = FULL, [10] = FULL, [11] = FULL, [12] = "Legendary 75.300, Mythic 24.700" }, Empty = { "Epic", "Secret", "Divine" },
+		Draws = { { 11, SHELF, "Z11_DragonDeFeu", 9 }, { 12, { Legendary = 75.3, Mythic = 24.7 }, nil, 3 } } },
+}
+for _, P in PLACES do
+	local W, tag, LEFT, last = world(ALL, 0, nil, P.Left), P.Tag, P.Left, P.Last
 	local Items, Index, Formulas, Rarities = W.config("Items"), W.config("Index"), W.config("Formulas"), W.config("Rarities")
-	bounds(W, 11, tag) -- zone 12 allumée, aucun objet : fermée
-	for zone, want in { [7] = FULL, [8] = FULL, [9] = FULL, [10] = FULL, [11] = "Epic 38.900, Legendary 61.100" } do same(odds(W, zone), want, `{tag} : chances du rayon de la zone {zone}`) end
-	same(Index.Total, 73 + 12 + 12 + 10 + 11 + 5, tag .. " : objets de l'Index")
-	for zone, want in { [8] = 12, [9] = 10, [10] = 11, [11] = 5 } do
+	bounds(W, last, tag) -- 23/12 : zone 12 allumée, aucun objet : fermée
+	for zone, want in P.Odds do same(odds(W, zone), want, `{tag} : chances du rayon de la zone {zone}`) end
+	same(Index.Total, P.Total, tag .. " : objets de l'Index")
+	for zone, want in P.Counts do
 		same(#Index.ByZone[zone], want, `{tag}, zone {zone} : objets montrés`)
 		local owned, need = {}, 0
 		for rank, line in WANT[zone].Items do
@@ -409,21 +423,27 @@ do
 		end
 		check(Index.IsZoneComplete(owned, zone), `{tag}, zone {zone} : complète à {need}, sans les absents`)
 	end
-	local shelf = { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, Secret = 0.465 }
-	draws(W, 9, shelf, "Z9_MarteauDeThor", tag .. ", zone 9", 10)
-	draws(W, 10, shelf, "Z10_MasqueDeToutankhamon", tag .. ", zone 10", 11)
-	draws(W, 11, { Epic = 38.9, Legendary = 61.1 }, nil, tag .. ", zone 11", 5)
-	for _, rarity in { "Mythic", "Secret", "Divine" } do check(#(Items.PoolFor(11, rarity) or {}) == 0 and not Rarities.Allows(11, rarity), `{tag}, zone 11 : aucun {rarity}`) end
+	for _, d in P.Draws do draws(W, d[1], d[2], d[3], `{tag}, zone {d[1]}`, d[4]) end
+	for _, rarity in P.Empty do check(#(Items.PoolFor(last, rarity) or {}) == 0 and not Rarities.Allows(last, rarity), `{tag}, zone {last} : aucun {rarity}`) end
 	-- Le client reçoit la même liste par l'attribut, sans regarder ses Assets.
 	local sent = W.attributes["NewZoneItems.Missing"]
-	check(string.find(sent, "Z9_LoupGeant", 1, true) ~= nil and select(2, string.gsub(sent, ",", "")) == 21, `{tag} : 22 absents envoyés au client`)
+	check(string.find(sent, "Z9_LoupGeant", 1, true) ~= nil and select(2, string.gsub(sent, ",", "")) == P.Absents - 1, `{tag} : {P.Absents} absents envoyés au client`)
 	local C = world(ALL, 0, nil, nil, "client", sent)
 	same(#C.config("Items").List, #Items.List, tag .. " : même catalogue chez le client")
-	for zone = 7, 11 do same(odds(C, zone), odds(W, zone), `{tag} : mêmes chances chez le client, zone {zone}`) end
-	same(#C.config("Zones"), 11, tag .. " : mêmes zones chez le client")
-	same(world(ALL, 0, nil, LEFT, "edit").config("Items").ById.Z9_LoupGeant, nil, "Edit : le contrôle voit les mêmes absents")
+	for zone = 7, last do same(odds(C, zone), odds(W, zone), `{tag} : mêmes chances chez le client, zone {zone}`) end
+	same(#C.config("Zones"), last, tag .. " : mêmes zones chez le client")
+	same(world(ALL, 0, nil, LEFT, "edit").config("Items").ById.Z9_LoupGeant, nil, tag .. ", Edit : le contrôle voit les mêmes absents")
 	local E = world(ALL, 0, nil, LEFT, "edit"); E.config("Items")
-	same(E.attributes, nil, "Edit : rien écrit dans la place")
+	same(E.attributes, nil, tag .. ", Edit : rien écrit dans la place")
+end
+do
+	-- Le fichier Features tel quel (L-1028, 24/12) : zone 12 ouverte au DEV avec les objets du 24/12, fermée en PROD.
+	local D, R = world(nil, DEV_GAME, nil, TODAY), world(nil, 0, nil, TODAY)
+	same(#D.config("Zones"), 12, "le fichier, DEV : 12 zones")
+	same(odds(D, 12), "Legendary 75.300, Mythic 24.700", "le fichier, DEV : chances de la zone 12")
+	check(D.config("Items").ById.Z12_Tortue ~= nil and D.config("Items").ById.Z12_Corail == nil, "le fichier, DEV : la tortue se tire, pas le corail")
+	check(R.config("Rarities").ZoneOdds[12] == nil and R.config("Zones")[12] == nil and R.config("Items").ById.Z12_Tortue == nil, "le fichier, PROD : zone 12 fermée, ses objets hors catalogue")
+	check(R.config("Index").ByZone[12] == nil and R.config("Items").OtherAssets.ITM_Z12_Tortue == true, "le fichier, PROD : rien de la zone 12 dans l'Index, modèle posé toléré")
 end
 do
 	-- Tout livré : rien ne change ; sans la livraison lisible (client sans attribut) : la zone complète.
@@ -438,6 +458,11 @@ do
 	near(W.config("Formulas").ItemIncome("Z11_Trone"), 97.65625e15, "trône livré : revenu de la note")
 	later.Z12_Corail = nil
 	same(#world(ALL, 0, nil, later).config("Zones"), 12, "un objet livré en zone 12 : elle s'ouvre")
+	-- Zone 12 : les Épiques puis le Trident arrivent après les trois premiers objets.
+	local epics = table.clone(TODAY); epics.Z12_Corail = nil
+	same(odds(world(ALL, 0, nil, epics), 12), "Epic 38.900, Legendary 36.400, Mythic 24.700", "corail livré : l'Épique reprend sa part au Légendaire")
+	epics.Z12_TridentDePoseidon = nil
+	same(odds(world(ALL, 0, nil, epics), 12), "Epic 38.900, Legendary 36.400, Mythic 24.235, Divine 0.465", "trident livré : le Divin reprend sa part au Mythique")
 	-- La rareté la plus basse absente : au-dessus. Une zone vide ferme aussi les suivantes. Éteint : les zones 1 à 6 ne regardent rien.
 	local low = {}; for rank = 1, 4 do low["Z9_" .. WANT[9].Items[rank][1]] = true end
 	same(odds(world(ALL, 0, nil, low), 9), "Legendary 75.300, Mythic 24.235, Secret 0.465", "aucun Épique : sa part au Légendaire")

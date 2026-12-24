@@ -180,14 +180,21 @@ local function world(flags, gameId, off, asIs)
 	return W
 end
 
--- La place du DEV, relevée le 23/12 (x = le long de la rue). `folders` : zones présentes dans _ZonesAVenir.
+-- La place du DEV, relevée le 24/12 (x = le long de la rue). `folders` : zones présentes dans _ZonesAVenir ; `old` : celle du 23/12,
+-- sans MapEnd en zones 9 et 12, la fin de la zone 9 (Fond, Au_Dela) posée à part.
 local GATE = { [7] = 1238.8, [8] = 1503.8, [9] = 1783.8, [10] = 2078.8, [11] = 2390.8, [12] = 2715.8 }
 local STORES = {
 	[7] = { "NineTailsShrine", "ShogunsArmory" }, [8] = { "PetPalace", "ExoticPets" }, [9] = { "Longhouse", "RuneForge" },
 	[10] = { "TombTreasures", "PharaohsBazaar" }, [11] = { "DragonsRoost", "RoyalArmory" }, [12] = { "CoralPalace", "PearlVault" },
 }
 local MID = { [7] = 1371.3, [8] = 1643.8, [9] = 1931.3, [10] = 2234.8, [11] = 2553.3, [12] = 2885.3 }
-local END_X = { [7] = 1503.6, [8] = 1783.6, [10] = 2390.6, [11] = 2715.6 } -- pas de MapEnd en zones 9 et 12
+local END_X = { [7] = 1503.6, [8] = 1783.6, [9] = 2078.6, [10] = 2390.6, [11] = 2715.6, [12] = 3055.6 }
+local FLOOR = { [7] = { 1238.8, 1503.8 }, [8] = { 1503.8, 1783.8 }, [9] = { 1783.8, 2078.8 }, [10] = { 2078.8, 2390.8 }, [11] = { 2390.8, 2715.8 }, [12] = { 2715.8, 3055.8 } }
+-- Pièces pleines de part et d'autre du passage 11 vers 12 : { nom, x, z, longueur, largeur } (bords de rue, tours du château, lampes).
+local SIDES = {
+	[11] = { { "bords_fin", 2644.25, 66.3, 107.1, 3.4 }, { "chateau_tour", 2697.8, 77.5, 29, 29 } },
+	[12] = { { "bords_debut", 2781.6, 66.3, 131.6, 3.4 }, { "lampe", 2759.8, 59, 1.4, 1.4 }, { "bords_fin", 2989, 66.3, 133.6, 3.4 } },
+}
 local function part(E, name, parent, x, y, z, sx, sy, sz, solid, attrs)
 	return E.new("Part", name, parent, { Position = Vector3.new(x, y, z), Size = Vector3.new(sx, sy, sz), CanCollide = solid }, attrs)
 end
@@ -204,7 +211,7 @@ local function dragon(E, parent, name)
 	E.new("PointLight", "Lueur", mouth, { Enabled = false, Brightness = 0 }, { Duree = 0.95, Eclat = 1.6 })
 	return m, animator
 end
-local function place(W, folders)
+local function place(W, folders, old)
 	local E = W.E
 	local map = E.new("Folder", "Map", E.workspace)
 	local z6 = E.new("Folder", "Zone_6", map)
@@ -221,8 +228,12 @@ local function place(W, folders)
 	local previews = E.new("Folder", "_PREVIEW_ZONES", E.workspace)
 	for _, n in folders do
 		local z = E.new("Folder", `Zone_{n}`, hold)
-		part(E, "Sable", E.new("Folder", "Sol", z), MID[n], -0.35, 0, 265, 0.6, 128.8, true)
-		if END_X[n] then
+		local bare = old and (n == 9 or n == 12)
+		part(E, "Sable", E.new("Folder", "Sol", z), (FLOOR[n][1] + FLOOR[n][2]) / 2, -0.35, 0, FLOOR[n][2] - FLOOR[n][1], 0.6, 128.8, true)
+		for _, b in SIDES[n] or {} do
+			for _, sign in { -1, 1 } do part(E, b[1], z, b[2], 20, sign * b[3], b[4], 40, b[5], true) end
+		end
+		if not bare then
 			local fin = E.new("Folder", `MapEnd_Z{n}`, z, nil, { TagsAPoser = "MapEnd", Zone = n })
 			part(E, "NextZoneWall", fin, END_X[n], 52.08, -0.3, 0.44, 106.2, 317.93, true)
 			part(E, "Collision_Fin", fin, END_X[n] + 1.2, 20.05, 0, 2, 40, 129, true)
@@ -234,12 +245,13 @@ local function place(W, folders)
 		local gate = E.new("Model", `ZoneGate_{n}`, z, nil, { TagsAPoser = "ZoneGate", Zone = n })
 		part(E, "SignPart", gate, GATE[n], 31.5, 0, 3, 9, 129, false)
 		part(E, "TruckSpawn_Repere", z, MID[n], 0.3, 0, 13, 0.2, 34, false, { TagsAPoser = "TruckSpawn", Zone = n })
-		if n == 9 then -- sa fin, hors d'un MapEnd : elle déborde dans la zone 10
-			part(E, "Collision_Fin", E.new("Folder", "Fond", z), 2079.3, 20, 0, 1, 40, 129, true)
-			part(E, "Z9R__001_0", E.new("Folder", "Au_Dela", z), 2176.9, 65, 0, 182.8, 134, 280, false)
+		if n == 9 then -- sa fin déborde dans la zone 10 : dans MapEnd_Z9, ou à part le 23/12 (il reste un dossier Fond vide)
+			local fond = E.new("Folder", "Fond", z)
+			if bare then part(E, "Collision_Fin", fond, 2079.3, 20, 0, 1, 40, 129, true) end
+			part(E, "Z9R__001_0", if bare then E.new("Folder", "Au_Dela", z) else z:FindFirstChild("MapEnd_Z9"), 2176.9, 65, 0, 182.8, 134, 280, false)
 		end
-		if n >= 8 then part(E, "FortuneVaultSpawn_Repere", z, MID[n], 0.3, 0, 4, 0.2, 4, false, { TagsAPoser = "FortuneVaultSpawn", Zone = n }) end
-		if n ~= 9 and n ~= 12 then
+		if n >= 7 then part(E, "FortuneVaultSpawn_Repere", z, MID[n], 0.3, 0, 4, 0.2, 4, false, { TagsAPoser = "FortuneVaultSpawn", Zone = n }) end
+		if not bare then
 			part(E, `NightPatrol_Z{n}_A`, z, MID[n] - 66, 0.2, 0, 3, 0.1, 3, false, { TagsAPoser = "NightPatrol", Zone = n })
 			part(E, `NightPatrol_Z{n}_B`, z, MID[n] + 66, 0.2, 0, 3, 0.1, 3, false, { TagsAPoser = "NightPatrol", Zone = n })
 		end
@@ -289,8 +301,8 @@ local function walls(W) -- murs NEW ZONE vus par le client et le fourgon (Worksp
 end
 
 -- 1. Éteinte : rien ne bouge -------------------------------------------------------------------------------------------
-for _, case in { { "DEV, Zone7Dev coupé", {}, DEV_GAME, true }, { "PROD (le fichier)", {}, 0, false }, { "PROD, Zone8 sans la 7", { "Zone8" }, 0, false } } do
-	local tag, W = case[1], world(case[2], case[3], case[4])
+for _, case in { { "DEV, Zone7Dev coupé", {}, DEV_GAME, true }, { "PROD (le fichier)", {}, 0, false, true }, { "PROD, Zone8 sans la 7", { "Zone8" }, 0, false } } do
+	local tag, W = case[1], world(case[2], case[3], case[4], case[5])
 	place(W, ALL)
 	local before = dump(W)
 	start(W)
@@ -401,7 +413,7 @@ end
 do
 	local lit = 6
 	while lit < 12 and string.find(SOURCES["shared/Config/Features.luau"], `\n\tZone{lit + 1}Dev = true,`, 1, true) ~= nil do lit += 1 end
-	check(lit >= 8, `le fichier : zones 7 et 8 ouvertes au DEV (dernière : {lit}, Cantin 23/12)`)
+	same(lit, 12, "le fichier : zones 7 à 12 ouvertes au DEV (L-1028, 24/12)")
 	local W = world({}, DEV_GAME, false, true)
 	local map = place(W, ALL)
 	start(W)
@@ -412,23 +424,45 @@ do
 		if zone < lit then same(map:FindFirstChild(`MapEnd_Z{zone}`, true), nil, `le fichier : pas de fin de rue en zone {zone}`) end
 	end
 	same(#W.E.CS:GetTagged("FortuneVaultSpawn"), 1, "le fichier : un seul point de Fortune Tower")
-	local reach = END_X[lit] or MID[lit] -- bout de la dernière zone, ou son milieu sans MapEnd
-	for z = -45, 45, 15 do check(street(W, 1190, reach - 3, z) == nil, `le fichier : rue libre jusqu'à la zone {lit} à z = {z}`) end
-	if lit >= 10 then check(map:FindFirstChild("Au_Dela", true) == nil, "le fichier : le fjord de la zone 9 n'est plus dans la zone 10") end
+	for z = -45, 45, 15 do
+		local hit, x = street(W, 1190, 3070, z)
+		check(hit and hit:GetFullName() == "Workspace.Map.Zone_12.MapEnd_Z12.NextZoneWall" and x == 3055.5, `le fichier : rue libre jusqu'au mur de la zone 12 à z = {z} (x {x})`)
+	end
+	check(map:FindFirstChild("Z9R__001_0", true) == nil, "le fichier : le fjord de la zone 9 n'est plus dans la zone 10")
+	same(#W.E.workspace:FindFirstChild("_PREVIEW_ZONES"):GetChildren(), 0, "le fichier : tous les aperçus rangés, celui de la zone 12 compris")
 end
 
--- 4. Toutes allumées : fins du milieu rangées, zone 12 sans fin signalée ; dragon marqué ---------------------------------------
+-- 4. Toutes allumées : fins du milieu rangées, celle de la zone 12 ferme la rue ; dragon marqué. Place du 24/12 --------------------
 do
 	local W = world({ "Zone8Dev", "Zone9Dev", "Zone10Dev", "Zone11Dev", "Zone12Dev" }, DEV_GAME, false)
 	local map = place(W, ALL)
 	start(W)
+	for tag, want in { NPCStore = 2, ZoneGate = 1, TruckSpawn = 1, NightPatrol = 2, MapEnd = 1 } do same(count(W, tag, 12), want, "zone 12 : tag " .. tag) end
+	for zone = 7, 11 do check(map:FindFirstChild(`MapEnd_Z{zone}`, true) == nil and W.E.storage:FindFirstChild(`MapEnd_Z{zone}`, true) ~= nil, `MapEnd_Z{zone} rangé`) end
+	for z = -56, 56, 8 do check(street(W, 2640, 3055, z) == nil, `passage de la zone 11 à la zone 12 libre à z = {z}`) end
+	for _, z in { -66, 66 } do for _, x in { 2690, 2720, 2840, 2930, 3050 } do check(solid(W, x, z) ~= nil, `côté fermé à x {x}, z {z}`) end end
+	for _, z in { -64, 0, 64 } do check(solid(W, 3055.6, z) ~= nil, `zone 12 : fermée au bout à z = {z}`) end
+	check(map:FindFirstChild("TempMapEnd", true) == nil, "MapEnd_Z12 livré : aucun mur provisoire")
+	same(W.E.workspace:GetAttribute("MapLastZone"), 12, "dernière zone posée : 12")
+	local list = walls(W)
+	check(#list == 1 and list[1].Parent.Name == "MapEnd_Z12", "un seul mur NEW ZONE dans la map, celui de la zone 12")
+	same(#W.E.warned, 0, "tout allumé, place du 24/12 : aucun avertissement")
+	same(#W.E.CS:GetTagged("FortuneVaultSpawn"), 1, "tout allumé, place du 24/12 : un seul point de Fortune Tower")
+end
+
+-- 4 ter. Même chose dans la place du 23/12, sans MapEnd en zones 9 et 12 : fin de la zone 12 signalée, mur provisoire ------------------
+do
+	local W = world({ "Zone8Dev", "Zone9Dev", "Zone10Dev", "Zone11Dev", "Zone12Dev" }, DEV_GAME, false)
+	local map = place(W, ALL, true)
+	start(W)
 	for zone = 7, 12 do same(count(W, "NPCStore", zone), 2, `tout allumé : 2 magasins en zone {zone}`) end
 	for _, name in { "MapEnd_Z7", "MapEnd_Z8", "MapEnd_Z10", "MapEnd_Z11" } do check(map:FindFirstChild(name, true) == nil, name .. " rangé") end
-	check(street(W, 1190, 3015, 0) == nil, "tout allumé : la rue est libre jusqu'à la zone 12")
-	-- L-1028 : mur invisible provisoire au bout du sol (x 2885,3 + 265 / 2 = 3017,8), sur ses 128,8 studs de large.
+	check(street(W, 1190, 3053, 0) == nil, "tout allumé : la rue est libre jusqu'à la zone 12")
+	check(map:FindFirstChild("Au_Dela", true) == nil, "le fjord de la zone 9, posé à part, n'est plus dans la zone 10")
+	-- L-1028 : mur invisible provisoire au bout du sol (x 3055,8), sur ses 128,8 studs de large.
 	local temp = map:FindFirstChild("Zone_12"):FindFirstChild("TempMapEnd")
-	check(temp ~= nil and temp.Transparency == 1 and temp.CanCollide == true and temp.Anchored == true and math.abs(temp.Position.X - 3016.8) < 0.01, "zone 12 : mur invisible au bout du sol")
-	for _, z in { -64, 0, 64 } do check(solid(W, 3017, z) == temp, `zone 12 : fermée à z = {z}`) end
+	check(temp ~= nil and temp.Transparency == 1 and temp.CanCollide == true and temp.Anchored == true and math.abs(temp.Position.X - 3054.8) < 0.01, "zone 12 : mur invisible au bout du sol")
+	for _, z in { -64, 0, 64 } do check(solid(W, 3055, z) == temp, `zone 12 : fermée à z = {z}`) end
 	for zone = 7, 11 do same(map:FindFirstChild(`Zone_{zone}`):FindFirstChild("TempMapEnd"), nil, `pas de mur provisoire en zone {zone}`) end
 	same(#W.E.CS:GetTagged("FortuneVaultSpawn"), 1, "tout allumé : un seul point de Fortune Tower")
 	check(#W.E.warned == 1 and string.find(W.E.warned[1], "zone 12, la dernière posée, n'a pas de fin de rue", 1, true) ~= nil, "zone 12 sans MapEnd : signalé")
@@ -439,15 +473,13 @@ end
 -- 4 bis. Zone 9 la dernière : mur provisoire ; dès que Clément pose son MapEnd, plus rien de provisoire (L-1028) -----------------------
 do
 	local W = world({ "Zone8Dev", "Zone9Dev" }, DEV_GAME, false)
-	local map = place(W, ALL)
+	local map = place(W, ALL, true)
 	start(W)
 	local hit = street(W, 1190, 2100, 0)
 	check(hit ~= nil and hit.Name == "TempMapEnd" and hit.Parent.Name == "Zone_9", "zone 9 sans MapEnd : mur provisoire")
 	check(map:FindFirstChild("Fond", true) ~= nil and map:FindFirstChild("Au_Dela", true) ~= nil, "zone 9 la dernière : son fond et son fjord restent")
 	local C = world({ "Zone8Dev", "Zone9Dev" }, DEV_GAME, false)
 	map = place(C, ALL)
-	local z9 = C.E.storage:FindFirstChild("_ZonesAVenir"):FindFirstChild("Zone_9")
-	part(C.E, "NextZoneWall", C.E.new("Folder", "MapEnd_Z9", z9, nil, { TagsAPoser = "MapEnd", Zone = 9 }), 2078.6, 52.08, -0.3, 0.44, 106.2, 317.93, true)
 	start(C)
 	check(map:FindFirstChild("TempMapEnd", true) == nil and #C.E.warned == 0, "MapEnd_Z9 livré : aucun mur provisoire, aucun avertissement")
 end

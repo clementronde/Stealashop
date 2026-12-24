@@ -219,7 +219,7 @@ do
 	-- L-1019, L-1026, L-1028 : un tapis de plus par zone ouverte au DEV après la 6 (25 sans elles), comptées dans le texte de Config/Features.
 	local lit = 6
 	while lit < 12 and string.find(SOURCES["shared/Config/Features.luau"], `\n\tZone{lit + 1}Dev = true,`, 1, true) do lit += 1 end
-	check(lit >= 8 and today.max == 19 + lit and open.max == 31, `tapis : dernier niveau vendu {19 + lit} au DEV (zones 7 à {lit}), 31 zones 7 à 12 ouvertes (reçu {today.max}, {open.max})`)
+	check(lit == 12 and today.max == 31 and open.max == 31, `tapis : dernier niveau vendu 31 au DEV, zones 7 à 12 ouvertes (L-1028, 24/12 ; dernière zone {lit}, reçu {today.max}, {open.max})`)
 	for _, c in {
 		{ 2, "Silver" }, { 3, "Silver" }, { 4, "Gold" }, { 6, "CashRegister" }, { 8, "Police" }, { 10, "LaserVault" }, { 12, "Ice" }, { 14, "Toxic" },
 		{ 16, "Candy" }, { 18, "Fire" }, { 19, "Fire" }, { 20, "Void" }, { 21, "Void" }, { 22, "Casino" }, { 25, "Casino" }, { 26, "Japan" },

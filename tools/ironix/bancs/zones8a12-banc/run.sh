@@ -35,6 +35,8 @@ if [ -n "${MUTATION:-}" ]; then
 		absents) f=$C/Items.luau; a='if slot.Missing then'; b='if false then' ;;
 		rangs) f=$C/Items.luau; a='ranks[slot.Rarity] = (ranks[slot.Rarity] or 0) + 1'; b='' ;;
 		report) f=$C/Rarities.luau; a='carried += value'; b='carried += 0' ;;
+		monte) f=$C/Rarities.luau; a='	odds[lowest] += carried'; b='' ;;
+		ferme) f=$C/Features.luau; a='	Zone12Dev = true,'; b='	Zone12Dev = false,' ;;
 		vide) f=$C/Rarities.luau; a='	if lowest == nil then
 		return nil'; b='	if lowest == nil then
 		return { Epic = 100 }' ;;
