@@ -9,7 +9,7 @@
 | Ordre | Quoi | État dans le DEV | Ce que le code doit faire | Image |
 | --- | --- | --- | --- | --- |
 | 1 | Zones vivantes | Lot 1 posé v2958 ; crabe et traîneau posés v2964 (`Assets/FX/ZoneLife`) | [note](2026-12-24_zone_life_code.md), module `tools/clement/ZoneLife.luau` (à recopier, il a grandi) ; L-1038 | [crabe, traîneau](../captures/2026-12-24_vision/07_crabe_traineau.jpg), [zones 5 à 12](../captures/2026-12-24_vision/08_scenes_zones_5_12.jpg) |
-| 2 | Boutique v38 et cartes Cash et Speed ×2 à ×64 | v38 posée, éteinte ; cartes Cash et Speed posées v2963 dans `UI_RobuxShop_v2_F2R` | Allumer la v38, une seule carte par famille : [note](2026-12-24_cartes_x2_a_x64.md) ; L-1008, L-1035 | [panneau du hub](../captures/2026-12-24_vision/15_panneau_hub.jpg) |
+| 2 | Boutique v38 et cartes Cash et Speed ×2 à ×64 | v38 posée, éteinte ; cartes Cash et Speed posées v2963 dans `UI_RobuxShop_v2_F2R` | Allumer la v38. **Ordre : Exclusive Crate, Starter Pack, puis Cash et Speed.** Une seule carte par famille : 1x → 2x, puis 2x → 4x **à la même place** une fois achetée. Les dessins des cartes vont changer, pas leurs noms : [note](2026-12-24_cartes_x2_a_x64.md) ; L-1008, L-1035 | [panneau du hub](../captures/2026-12-24_vision/15_panneau_hub.jpg) |
 | 3 | Tuto : barre d'attente, petite ligne, message court | Posé v2960 | [note](2026-12-24_tuto_attente_code.md) ; L-1040, L-1042 (coche) | [image](../captures/2026-12-24_vision/03_tuto_attente.jpg) |
 | 4 | HUD aligné et hiérarchie | Posé v2961 | Rien, à vérifier en jeu ; L-1005 | [image](../captures/2026-12-24_vision/01_hud_aligne.jpg) |
 | 5 | Barre vers la zone suivante, **version 2** | Prête, deux images à publier avant la pose | [note](2026-12-24_barre_zone_code.md) : les « +speed » volent vers elle ; L-1005 | [image, la 2](../captures/2026-12-24_vision/02_barre_zone_suivante.jpg) |
@@ -25,7 +25,7 @@
 
 ## 2. Ce qui arrive encore de chez nous
 
-Rien de tout cela ne doit retarder la mise en ligne : images de la Luck, vue des chances (L-970, [image](../captures/2026-12-24_vision/14_vue_des_chances.jpg)), quêtes de jour et de nuit, serrurier de l'antivol ([le 1](../captures/2026-12-24_vision/13_antivol_serrurier.jpg), L-1046), arme `BAT BAT` ([la 1](../captures/2026-12-24_vision/12_arme_nuit_bat_bat.jpg)), carrosse du hibou ([image](../captures/2026-12-24_vision/16_carrosse_hibou.jpg)), nouvelle ouverture des caisses, Inventaire, prêteur sur gages, « RUN! », entrée de zone, bandeau du fourgon. Chaque pose est notée dans sa ligne avec la version du DEV.
+Rien de tout cela ne doit retarder la mise en ligne : images de la Luck, vue des chances (L-970, [image](../captures/2026-12-24_vision/14_vue_des_chances.jpg)), quêtes de jour et de nuit, serrurier de l'antivol ([le 1](../captures/2026-12-24_vision/13_antivol_serrurier.jpg), L-1046), arme `BAT BAT` ([la 1](../captures/2026-12-24_vision/12_arme_nuit_bat_bat.jpg)), carrosse du hibou ([image](../captures/2026-12-24_vision/16_carrosse_hibou.jpg)), nouvelle ouverture des caisses, Inventaire, boutique de nuit. « RUN! », entrée de zone et fourgon : dessins validés, pose bientôt, **tout en haut de l'écran** (L-1045). Le prêteur sur gages ne change pas. Chaque pose est notée dans sa ligne avec la version du DEV.
 
 ## 3. Puis la mise en ligne
 
