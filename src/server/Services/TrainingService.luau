@@ -510,8 +510,10 @@ local function tryStart(player: Player, machine: Machine, now: number)
 		log(
 			`{player.Name} ne peut pas s'entraîner sur {machine.plot:GetFullName()} : OwnerUserId = {machine.plot:GetAttribute(OWNER_ATTRIBUTE)}, son UserId = {player.UserId}`
 		)
+		-- 24/12 : pas à un joueur au sol ou projeté, que le coup du propriétaire a fait passer au-dessus de son tapis.
+		local humanoid = if player.Character then player.Character:FindFirstChildOfClass("Humanoid") else nil
 		local last = refusedAt[player]
-		if last == nil or now - last >= NOT_OWNER_COOLDOWN then
+		if not (humanoid and humanoid.PlatformStand) and (last == nil or now - last >= NOT_OWNER_COOLDOWN) then
 			refusedAt[player] = now
 			Net.Server.Notify:Fire(player, NOT_OWNER_MESSAGE, "Warning")
 		end
