@@ -217,8 +217,11 @@ local function escapeShown(): boolean
 		return false
 	end
 	local feel = sibling("UiFeelController")
-	local state = if feel and type(feel.GetEscapeState) == "function" then feel.GetEscapeState() else nil
-	return type(state) == "table" and state.Active == true
+	if feel == nil or feel.GetEscapeState == nil then
+		return false
+	end
+	local state: any = feel.GetEscapeState()
+	return state.Active == true
 end
 
 -- RUN!, l'alerte de vol ou ITEM SECURED : pas de bandeau du tout.

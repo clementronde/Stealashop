@@ -223,7 +223,7 @@ function SecuredBanner.Play(screen: ScreenGui, info: Info): boolean
 			return
 		end
 		task.wait(SPEC.In.Time)
-		while state == current and not current.leaving and banner.Parent ~= nil do
+		while state == current and not current.leaving do
 			local want = placeOf(current, 1)
 			if want ~= target then
 				target = want

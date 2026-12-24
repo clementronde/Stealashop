@@ -54,7 +54,7 @@ function TopSpace.On(): boolean
 end
 
 local function rectOf(object: GuiObject): Rect?
-	local at, size = object.AbsolutePosition, object.AbsoluteSize
+	local at: Vector2?, size: Vector2? = object.AbsolutePosition, object.AbsoluteSize -- nil : faux écran d'un banc
 	if at == nil or size == nil or size.X <= 0 or size.Y <= 0 then
 		return nil
 	end
@@ -130,7 +130,7 @@ end
 -- Le rectangle qu'aura `object` à la place `rest` ; nil : tailles inconnues (écran pas encore dessiné).
 local function rectAt(object: GuiObject, rest: UDim2, scale: number?, anchor: Vector2?): Rect?
 	local parent: any = object.Parent
-	local size = object.AbsoluteSize
+	local size: Vector2? = object.AbsoluteSize
 	if parent == nil or parent.AbsoluteSize == nil or parent.AbsolutePosition == nil or size == nil or size.X <= 0 or size.Y <= 0 then
 		return nil
 	end
