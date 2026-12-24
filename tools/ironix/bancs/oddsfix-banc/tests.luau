@@ -539,6 +539,16 @@ if FIX then
 	local own = { make("TextLabel", { Name = "NowTitle", Text = "t" }, heading), make("TextLabel", { Name = "AfterTitle", Text = "t" }, heading) }
 	openFor("ServerLuck2")
 	check(own[1].Text == "WITHOUT" and own[2].Text == "WITH" and titles("Rarities") == "NOW|AFTER|WHEN ACTIVE|caché", `Heading.NowTitle et AfterTitle posés : écrits là, ColNow et ColAfter rendus ({own[1].Text}, {own[2].Text} ; {titles("Rarities")})`)
+	-- WhenActiveTitle posé aussi : le code y écrit « WHEN ACTIVE » (24/12, L-970), jamais une phrase plus longue que sa colonne.
+	local third = make("TextLabel", { Name = "WhenActiveTitle", Text = "t" }, heading)
+	cut.OddsWithoutWith = true
+	Workspace:SetAttribute("ServerLuck", 4)
+	chanceView.Refresh()
+	check(third.Text == "WHEN ACTIVE" and shown(third), `Heading.WhenActiveTitle, ×2 en attente : « {third.Text} »`)
+	Workspace:SetAttribute("ServerLuck", nil)
+	cut.OddsWithoutWith = nil
+	third:Destroy()
+	advance(1.2)
 	own[1]:Destroy()
 	own[2]:Destroy()
 	live.On = baseOn
