@@ -26,8 +26,13 @@
 -- elle s'applique sur l'état du ciel du moment, multipliée par la part de jour : la nuit n'est jamais assombrie deux fois.
 -- Force 0 : exactement les valeurs d'avant (exposition et lumière diffuse relues à la première soirée). Marche aussi cycle coupé.
 --
--- Coupé par Config/Features.NightCycle = false (sauf SetEvening). API (client) :
+-- Voile de la petite pluie (L-1038, Clément 24/12) : la part de lumière que ce contrôleur est seul à écrire (Brightness,
+-- OutdoorAmbient). EventThemeController.SetVeil donne sa force et la recette de Clément (ZoneLife.RainLight). Il passe sous la
+-- nuit et sous la soirée : il s'efface à mesure qu'elles entrent. Force 0 : exactement les valeurs d'avant.
+--
+-- Coupé par Config/Features.NightCycle = false (sauf SetEvening et SetVeil). API (client) :
 --   SkyController.SetEvening(force)      SkyController.GetEvening() -> (force demandée, force écrite)
+--   SkyController.SetVeil(force, recette)
 
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
@@ -125,12 +130,32 @@ local baseDiffuse = 1
 local eveningRead = false
 local running = false -- le Heartbeat du cycle tourne
 
+-- L-1038 : voile de la petite pluie.
+type VeilRecipe = { BrightnessCut: number, OutdoorAmbient: Color3, OutdoorBlend: number }
+local veil = 0 -- force demandée (SetVeil)
+local veilApplied = 0 -- force écrite : demandée × part de jour × part sans soirée
+local veilRecipe: VeilRecipe? = nil
+
+local function veiled(look: Look, force: number): Look
+	local recipe = veilRecipe
+	if force == 0 or recipe == nil then
+		return look
+	end
+	return {
+		Clock = look.Clock,
+		Brightness = look.Brightness * (1 - recipe.BrightnessCut * force),
+		Ambient = look.Ambient,
+		Outdoor = look.Outdoor:Lerp(recipe.OutdoorAmbient, recipe.OutdoorBlend * force),
+	}
+end
+
 -- Vague GC3 (a283, audit a271 point 6) : un état en cours de fondu (`final` faux) n'est écrit que si l'heure a bougé
 -- d'au moins Sky.ClockStep ou Sky.ApplyInterval s après la dernière écriture ; l'état final l'est toujours.
 local function apply(look: Look, final: boolean?)
 	local dusk = evening * (1 - nightShare)
+	local rain = veil * (1 - nightShare) * (1 - dusk) -- L-1038 : la nuit et la soirée passent devant
 	local last = applied
-	if last and sameLook(last, look) and dusk == eveningApplied then
+	if last and sameLook(last, look) and dusk == eveningApplied and rain == veilApplied then
 		return
 	end
 	local now = os.clock()
@@ -142,17 +167,18 @@ local function apply(look: Look, final: boolean?)
 	end
 	applied = look
 	appliedAt = now
+	local under = veiled(look, rain)
 	Lighting.ClockTime = look.Clock
 	if dusk == 0 then
-		Lighting.Brightness = look.Brightness
-		Lighting.Ambient = look.Ambient
-		Lighting.OutdoorAmbient = look.Outdoor
+		Lighting.Brightness = under.Brightness
+		Lighting.Ambient = under.Ambient
+		Lighting.OutdoorAmbient = under.Outdoor
 		if eveningApplied ~= 0 then
 			Lighting.ExposureCompensation = baseExposure
 			Lighting.EnvironmentDiffuseScale = baseDiffuse
 		end
 	else
-		local brightness, ambient, outdoor, exposure, diffuse = EventDecor.Disco.Evening(look.Brightness, look.Ambient, look.Outdoor, baseExposure, baseDiffuse, dusk)
+		local brightness, ambient, outdoor, exposure, diffuse = EventDecor.Disco.Evening(under.Brightness, under.Ambient, under.Outdoor, baseExposure, baseDiffuse, dusk)
 		Lighting.Brightness = brightness
 		Lighting.Ambient = ambient
 		Lighting.OutdoorAmbient = outdoor
@@ -160,6 +186,7 @@ local function apply(look: Look, final: boolean?)
 		Lighting.EnvironmentDiffuseScale = diffuse
 	end
 	eveningApplied = dusk
+	veilApplied = rain
 end
 
 -- Lampadaires --------------------------------------------------------------------------------
@@ -302,6 +329,19 @@ end
 
 function SkyController.GetEvening(): (number, number)
 	return evening, eveningApplied
+end
+
+-- L-1038 : appelé par EventThemeController.SetVeil seulement.
+function SkyController.SetVeil(force: number, recipe: VeilRecipe)
+	local wanted = math.clamp(force, 0, 1)
+	if wanted == veil then
+		return
+	end
+	capture()
+	veil, veilRecipe = wanted, recipe
+	if not running then -- cycle coupé : pas de Heartbeat, écrit tout de suite
+		apply(current(), true)
+	end
 end
 
 function SkyController.Start()

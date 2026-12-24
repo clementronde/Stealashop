@@ -27,6 +27,8 @@
 -- API (client) :
 --   ZoneGateController.GetZone() -> number
 --       Zone du joueur local, de 0 (hub, ou pas encore connue) à 6.
+--   ZoneGateController.ZoneAt(position) -> number
+--       Zone d'un point du monde (L-1038 : le fourgon est-il dans la rue du joueur ?), 0 sans axe connu.
 --   ZoneGateController.OnZoneChanged(callback) -> () -> ()
 --       callback(zone, previous) à chaque passage d'arche, dans les deux sens. Renvoie la fonction
 --       qui retire l'écoute.
@@ -204,6 +206,11 @@ end
 
 function ZoneGateController.GetZone(): number
 	return currentZone or 0
+end
+
+function ZoneGateController.ZoneAt(position: Vector3): number
+	local axis = corridorAxis()
+	return if axis then zoneAt(position, axis, 0) else 0
 end
 
 function ZoneGateController.OnZoneChanged(callback: Listener): () -> ()
