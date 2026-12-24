@@ -2,7 +2,8 @@
 -- Lighting, caméra, UserInputService, GuiService, UserSettings, BulkMoveTo. Vrais modules : Shared (tout), ZoneLifeController,
 -- EventThemeController, SkyController, ZoneGateController, HudMask, ZoneMomentTriggerService. Façades : ChaseController,
 -- EventDecorController, NotifyController, ShatterController (une réponse chacun), AdminService et Net.
--- Places relevées dans le DEV en Édition le 24/12 : arches, Bounds des magasins, Z10Origine, Z11Origine, lumière.
+-- Places relevées dans le DEV en Édition le 24/12 : arches, Bounds des magasins, Z10Origine, Z11Origine, lumière. Pièces des modèles :
+-- celles que nomme le module de Clément. Bébé dragon : seulement avec opts.dragon (la zone 11 a alors deux ambiances).
 if PREMIER then
 	local judge = check
 	check = function(cond, label)
@@ -33,8 +34,16 @@ Methods.BulkMoveTo = function(_, parts, frames)
 		part.CFrame = frames[i]
 	end
 end
+ASKED = {} -- modèle → pièces que le module de Clément lui a demandées
+CFrame.fromMatrix = function(p, x, y, z)
+	return cf(p, { x.X, y.X, z.X, x.Y, y.Y, z.Y, x.Z, y.Z, z.Z })
+end
 Methods.WaitForChild = function(self, name)
 	local found = Methods.FindFirstChild(self, name)
+	if string.sub(self.Name, 1, 3) == "FX_" then
+		ASKED[self.Name] = ASKED[self.Name] or {}
+		ASKED[self.Name][name] = true
+	end
 	if found == nil then
 		ENDLESS += 1
 		error(`attente sans fin : {name}`)
@@ -57,14 +66,22 @@ UserSettings = function()
 	return { GetService = function() return { SavedQualityLevel = { Value = QUALITY } } end }
 end
 
-local GATES = { [1] = 30.4, [2] = 138.2, [3] = 328.2, [4] = 533.2, [10] = 2078.81, [11] = 2390.81, [12] = 2715.81 }
-local STORES = { [1] = 84.28, [2] = 237.66, [3] = 430.7, [4] = 643.2, [10] = 2234.81, [11] = 2553.31 }
+local GATES = { 30.4, 138.2, 328.2, 533.2, 753.2, 988.2, 1238.81, 1503.81, 1783.81, 2078.81, 2390.81, 2715.81 }
+STORES = { 84.28, 237.66, 430.7, 643.2, 870.7, 1113.52, 1371.31, 1643.81, 1931.31, 2234.81, 2553.31, 2884.81 }
 local PIECES = {
 	FX_DryGrass = { "Light", "Dark", "Puff" },
 	FX_Umbrella = { "Red", "White", "Shaft", "Handle" },
 	FX_Crab = { "Shell", "Belly", "Eyes", "Pupils", "LegsA", "LegsB", "ArmR", "ArmL", "ClawR", "ClawL" },
 	FX_Sleigh = { "Body", "Runners", "Sack", "SantaRed", "SantaSkin", "SantaWhite", "Deer", "Nose", "Antlers", "Harness", "Legs" },
 	FX_Rain = { "Puddle", "Ripple", "Crown" },
+	FX_Pterodactyl = { "Body", "Beak", "Eyes", "Wing1R", "Wing1L", "Bone1R", "Bone1L", "Wing2R", "Wing2L", "Bone2R", "Bone2L" },
+	FX_Rover = { "Body", "Gold", "Panels", "Antenna", "Head", "Lenses", "Pupils", "Tyre", "Rim" },
+	FX_Amphora = { "Clay", "Black", "Pattern" },
+	FX_PaperCrane = { "Body", "Neck", "Beak", "Tail", "WingR", "WingL", "EdgeR", "EdgeL" },
+	FX_Hamster = { "Ring", "Glass", "Body", "Cream", "Black", "PawsA", "PawsB" },
+	FX_Shield = { "Red", "Cream", "Iron" },
+	FX_BabyDragon = { "Body", "Belly", "Spikes", "Eyes", "Pupils", "WingR", "WingL", "BoneR", "BoneL" },
+	FX_MantaRay = { "Back", "Belly", "Horns", "Eyes", "Tail", "Wing1R", "Wing1L", "Under1R", "Under1L", "Wing2R", "Wing2L", "Under2R", "Under2L" },
 }
 local LIGHTING = { "ClockTime", "Brightness", "Ambient", "OutdoorAmbient", "ColorShift_Top", "ExposureCompensation", "EnvironmentDiffuseScale" }
 local ATMOSPHERE = { "Color", "Decay", "Density", "Haze", "Glare", "Offset" }
@@ -172,6 +189,9 @@ function world(opts)
 	local fx = folder(folder(ReplicatedStorage, "Assets"), "FX")
 	W.fx = folder(fx, "ZoneLife")
 	for name, pieces in PIECES do
+		if name == "FX_BabyDragon" and not opts.dragon then
+			continue
+		end
 		local model = make("Model", { Name = name }, W.fx)
 		for _, piece in pieces do
 			local mesh = make("MeshPart", { Name = piece, Size = Vector3.new(2, 2, 2), Anchored = true, CanCollide = false }, model)
@@ -191,7 +211,12 @@ function world(opts)
 	end
 
 	-- Scripts, d'après les chemins de SOURCES ; interrupteurs du scénario.
-	local kept = SOURCES["shared/Config/Features.luau"]
+	local kept, keptMoments = SOURCES["shared/Config/Features.luau"], SOURCES["shared/Config/ZoneMoments.luau"]
+	if opts.approved then -- le ptérodactyle validé : son mot Off retiré
+		local text, n = string.gsub(keptMoments, "\n%s+Off = true,[^\n]*", "")
+		assert(n == 1, "un seul Off attendu")
+		SOURCES["shared/Config/ZoneMoments.luau"] = text
+	end
 	for name, value in opts.switches or {} do
 		local text, n = string.gsub(SOURCES["shared/Config/Features.luau"], "\n(%s+)" .. name .. " = %a+,", "\n%1" .. name .. " = " .. tostring(value) .. ",")
 		assert(n == 1, `Features.{name} introuvable`)
@@ -247,11 +272,13 @@ function world(opts)
 	W.themes.Start()
 	W.idleQueue, W.idleBeats = #queue, #HEARTBEAT.handlers
 	clearLog() -- lignes des autres modules à leur chargement
+	W.startedAt = now()
 	taskLib.spawn(W.main.Start)
-	SOURCES["shared/Config/Features.luau"] = kept
+	SOURCES["shared/Config/Features.luau"], SOURCES["shared/Config/ZoneMoments.luau"] = kept, keptMoments
 
 	-- Lecture.
-	function W.playing() return W.main.GetState().Playing end
+	function W.what() return W.main.GetState().Playing end
+	function W.playing() return W.what() ~= nil end
 	function W.stopping() return W.main.GetState().Stopping end
 	function W.links() return #PRERENDER.handlers end
 	function W.folders()
@@ -281,6 +308,17 @@ function world(opts)
 			end
 		end
 		return n
+	end
+	function W.middle() -- place moyenne, le long de la rue, des pièces visibles
+		local sum, n = 0, 0
+		for _, child in Workspace:GetChildren() do
+			for _, piece in if string.sub(child.Name, 1, 9) == "ZoneLife_" then child:GetChildren() else {} do
+				if piece:IsA("BasePart") and piece.CFrame.Y > -300 then
+					sum, n = sum + piece.CFrame.X, n + 1
+				end
+			end
+		end
+		return sum / n
 	end
 	function W.rates()
 		local sum = 0

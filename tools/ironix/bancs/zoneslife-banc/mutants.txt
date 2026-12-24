@@ -20,15 +20,15 @@ vfx|client/Controllers/ZoneLifeController.luau|s/Settings\.VfxReduced\(localPlay
 reduits|client/Controllers/ZoneLifeController.luau|s/ or GuiService\.ReducedMotionEnabled//
 mort|client/Controllers/ZoneLifeController.luau|s/ or humanoid\.Health <= 0//
 quittee|client/Controllers/ZoneLifeController.luau|s/ZoneGateController\.GetZone\(\) ~= index/false/
-sansarret|client/Controllers/ZoneLifeController.luau|s/if blocked\(sceneZone\) ~= nil then/if false then/
-brutal|client/Controllers/ZoneLifeController.luau|s/current\.Stop\(t\)/current.Hide() finish()/
+sansarret|client/Controllers/ZoneLifeController.luau|s/if blocked\(sceneZone, moment\) ~= nil then/if false then/
+brutal|client/Controllers/ZoneLifeController.luau|s/scene\.Stop\(t\)/scene.Hide() finish()/
 gapmin|shared/Config/ZoneMoments.luau|s/GapMin = 60/GapMin = 50/
 gapmax|shared/Config/ZoneMoments.luau|s/GapMax = 100/GapMax = 120/
-sansgap|client/Controllers/ZoneLifeController.luau|s/ or now < nextMoment//
+sansgap|client/Controllers/ZoneLifeController.luau|s/ and now >= nextMoment//
 pluiepremiere|shared/Config/ZoneMoments.luau|s/RainFirst = 180/RainFirst = 100/
 pluiemin|shared/Config/ZoneMoments.luau|s/RainGapMin = 8/RainGapMin = 5/
 pluiemax|shared/Config/ZoneMoments.luau|s/RainGapMax = 12/RainGapMax = 20/
-pluiegap|client/Controllers/ZoneLifeController.luau|s/ or \(moment\.Layers and now < nextRain\)//
+pluiegap|client/Controllers/ZoneLifeController.luau|s/ and not \(moment\.Layers and now < nextRain\)//
 connexion|client/Controllers/ZoneLifeController.luau|s/\t\tlink:Disconnect\(\)\n//
 menage|client/Controllers/ZoneLifeController.luau|s/\t\tscene\.Destroy\(\)\n//
 telephone|client/Controllers/ZoneLifeController.luau|s/return isPhone\(\) or /return /
@@ -36,7 +36,7 @@ perf|client/Controllers/ZoneLifeController.luau|s/Settings\.Flag\(localPlayer, "
 faible|client/Controllers/ZoneLifeController.luau|s/ or ShatterController\.IsLowEnd\(\)//
 reglage|client/Controllers/ZoneLifeController.luau|s/if sceneLight ~= wantsLight\(\) then/if false then/
 qualite|client/Controllers/ZoneLifeController.luau|s/level < ZoneMoments\.RainMinQuality/false/
-livre|client/Controllers/ZoneLifeController.luau|s/if scene ~= nil or not delivered\(moment\) then/if scene ~= nil then/
+livre|client/Controllers/ZoneLifeController.luau|s/ or not delivered\(moment\) then/ then/
 offset|client/Controllers/ZoneLifeController.luau|s/ or typeof\(part:GetAttribute\("Offset"\)\) ~= "CFrame"//
 repere|shared/Config/ZoneMoments.luau|s/OriginRetry = 5/OriginRetry = 0/
 coupe|client/Controllers/ZoneLifeController.luau|s/if not LiveFeatures\.On\(CALM_SWITCH\) and not LiveFeatures\.On\(RAIN_SWITCH\) then/if false then/
@@ -56,10 +56,20 @@ voilenuit|client/Controllers/SkyController.luau|s/veil \* \(1 - nightShare\) \* 
 voilesoir|client/Controllers/SkyController.luau|s/veil \* \(1 - nightShare\) \* \(1 - dusk\)/veil * (1 - nightShare)/
 voileecrit|client/Controllers/SkyController.luau|s/ and rain == veilApplied//
 voilecycle|client/Controllers/SkyController.luau|s/\tveil, veilRecipe = wanted, recipe\n\tif not running then/\tveil, veilRecipe = wanted, recipe\n\tif false then/
-commandecondition|client/Controllers/ZoneLifeController.luau|s/why = blocked\(here\)/why = nil/
+commandecondition|client/Controllers/ZoneLifeController.luau|s/reason = blocked\(here, moment\)/reason = nil/
 serveurjeu|server/Services/ZoneMomentTriggerService.luau|s/GameEnv\.IsDev == true/GameEnv.IsDevLike == true/
 serveurstudio|server/Services/ZoneMomentTriggerService.luau|s/ and \(gameId == nil or gameId == 0 or gameId == GameEnv\.DevGameId\)//
 serveurgarde|server/Services/ZoneMomentTriggerService.luau|s/if not ZoneMomentTriggerService\.Allowed\(\) or not listed/if not listed/
 serveurliste|server/Services/ZoneMomentTriggerService.luau|s/ or not listed//
 serveuradmin|server/Services/ZoneMomentTriggerService.luau|s/ or not AdminService\.IsAdmin\(player\)//
 serveurcoupe|server/Services/ZoneMomentTriggerService.luau|s/if not LiveFeatures\.On\("ZoneCalmMoments"\) and not LiveFeatures\.On\("ZoneAmbience"\) then/if false then/
+repereherbe|shared/Config/ZoneMoments.luau|s/(Model = "FX_DryGrass", From = )"Origin"/$1"Middle"/
+reperedragon|shared/Config/ZoneMoments.luau|s/(Model = "FX_BabyDragon",\n\s+From = )"Middle"/$1"Origin"/
+repere2|client/Controllers/ZoneLifeController.luau|s/if moment\.From == "Origin" then ZoneLife\.Origin\(sceneZone\) else ZoneLife\.Middle\(sceneZone\)/ZoneLife.Origin(sceneZone)/
+valide|client/Controllers/ZoneLifeController.luau|s/if moment\.Off then/if false then/
+pieces|shared/Config/ZoneMoments.luau|s/"Pupils", "Tyre", "Rim"/"Pupils", "Tyre"/
+priorite|client/Controllers/ZoneLifeController.luau|s/for _, moment in planned\(here\) do\n\t\tif refused\(moment\) ~= nil then\n\t\t\tdrop/for _, moment in (function() local l = table.clone(planned(here)) if #l == 2 then l[1], l[2] = l[2], l[1] end return l end)() do\n\t\tif refused(moment) ~= nil then\n\t\t\tdrop/
+ensemble|client/Controllers/ZoneLifeController.luau|s/\tif link ~= nil then\n\t\treturn\n\tend\n\tclear\(here\)/\tclear(here)/
+alterne|client/Controllers/ZoneLifeController.luau|s/\(played\[moment\.Make\] or 0\) < \(played\[best\.Make\] or 0\)/false/
+interdite|client/Controllers/ZoneLifeController.luau|s/\t\t\tdrop\(moment\)\n//
+autrezone2|client/Controllers/ZoneLifeController.luau|s/\tclear\(here\)\n\tlocal ready/\tlocal ready/

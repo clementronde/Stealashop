@@ -56,3 +56,12 @@ Le rendu et la fluidité dans le vrai jeu, un vrai téléphone, la vraie command
 - **Faire** : taper `/moment` dans le chat ; recommencer en zones 10 et 11 (onglet Teleport du panneau admin) ; pendant la pluie, entrer dans un magasin.
 - **Observer** : le parapluie, la boule d'herbes, puis la pluie ; en entrant, elle s'arrête en 1,5 s, le sol sèche et le ciel redevient comme avant en 12 s.
 - **Problème si** : un objet reste à l'écran, disparaît d'un coup, ou la lumière reste grise.
+
+## Suite du 24/12 au soir : zones 5 à 12
+- Module de Clément repris de `origin/main` (`5cb6857f`), tel quel. Empreinte SHA-256, fins de ligne LF : `d59a5e72b251d1a9c70b5761de695448dc438a15bbce05ce2420981d5cbf68a0`.
+- `Config/ZoneMoments` : rover (5), amphore (6), grue en papier (7), hamster (8), bouclier (9), bébé dragon (11), raie manta (12), au repère `ZoneLife.Middle` ; boule d'herbes et pluie gardent `ZoneLife.Origin`. Modèle absent : rien.
+- **Ptérodactyle (4)** : sa ligne porte `Off = true`. Le rallumer = retirer ce mot. `/moment` y répond « it is not approved yet ».
+- **Zone 11, deux ambiances** : une seule à la fois. Quand les deux peuvent partir, la pluie passe devant (elle est rare). `/moment` joue l'une, puis l'autre.
+- La pluie peut donc partir un peu après ses 3 minutes : elle attend, comme un objet, 60 à 100 s après le dernier bébé dragon.
+- Banc `zoneslife` : 381 vérifications ; en plus, la place de chaque objet dans sa rue, et les pièces attendues par la Config comparées à celles que le module demande vraiment. 75 mutants.
+- Tuto : aucun moment, gardé (accord du chef).

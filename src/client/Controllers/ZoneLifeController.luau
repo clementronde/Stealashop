@@ -1,6 +1,6 @@
 --!strict
 -- ZoneLifeController (client ; L-1038, Clément 24/12 ; Features.ZoneCalmMoments, ZoneAmbience) : quand il ne se passe rien dans
--- sa zone, le joueur voit passer un petit objet (parapluie, crabe, traîneau, boule d'herbes) ; au Château, une petite pluie calme.
+-- sa zone, le joueur voit passer un petit objet (parapluie, crabe, traîneau, rover…) ; au Château, aussi une petite pluie calme.
 -- Visuel seulement, chez ce joueur : aucun remote, aucune collision, aucune récompense.
 --
 -- Ce contrôleur décide seulement QUAND ; ce qu'on voit est le module de Clément, Shared/ZoneLife, repris tel quel. Règle et durées :
@@ -8,6 +8,7 @@
 -- StayTime ; dans la rue (ni magasin, ni boutique) ; ni poursuivi, ni un vigile qui poursuit quelqu'un à moins de GuardRange ; ni
 -- événement, camion ou fourgon dans la zone ; ni ouverture de colis, scène ou fenêtre ; le jour ; assez de temps depuis le dernier.
 -- V0 du code : rien non plus pendant le tuto. VISUAL EFFECTS OFF, ou mouvements réduits de Roblox : rien.
+-- Une seule chose à la fois : pas d'objet pendant la pluie, pas de pluie pendant qu'un objet passe.
 -- Une condition tombe en route : Scene.Stop, l'objet rapetisse, la pluie s'arrête et le sol sèche ; jamais coupé d'un coup. La
 -- zone quittée : pareil, puis les pièces sont détruites.
 --
@@ -18,7 +19,7 @@
 -- message. Erreur : une ligne, tout est rangé, plus rien jusqu'à la prochaine arrivée. Interrupteurs lus au démarrage ; les deux
 -- coupés : ni boucle, ni écoute, ni pièce.
 --
--- API (client, bancs) : ZoneLifeController.GetState() -> { Zone, Scene, Playing, Stopping, Veil }
+-- API (client, bancs) : ZoneLifeController.GetState() -> { Zone, Playing, Stopping, Veil }
 
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
@@ -56,14 +57,16 @@ local random = Random.new()
 
 local ZoneLifeController = {}
 
-local scene: ZoneLife.Scene? = nil -- pièces de la zone où il est, rangées entre deux moments
+local scenes: { [string]: ZoneLife.Scene } = {} -- Moment.Make → ses pièces, dans la zone où il est, rangées entre deux moments
 local sceneZone = 0
-local sceneLight = false -- construite au réglage allégé
-local origins: { [number]: Vector3 } = {} -- repères déjà trouvés (ils ne bougent pas)
-local nextOrigin = 0
+local sceneLight = false -- construites au réglage allégé
+local origins: { [string]: Vector3 } = {} -- repères déjà trouvés (ils ne bougent pas)
+local nextOrigin: { [string]: number } = {}
 local zone, zoneSince = 0, 0
 local nextMoment, nextRain = 0, 0
-local link: RBXScriptConnection? = nil -- un moment joue
+local current: Moment? = nil -- ce qui joue
+local played: { [string]: number } = {} -- Moment.Make → son dernier départ (« /moment »)
+local link: RBXScriptConnection? = nil -- tant que quelque chose joue
 local startedAt, nextCheck, stopping = 0, 0, false
 local veilWanted, veilSent = 0, 0
 local failed = false
@@ -88,22 +91,25 @@ local function wantsLight(): boolean
 	return isPhone() or Settings.Flag(localPlayer, "Perf") or ShatterController.IsLowEnd()
 end
 
--- Ce qui peut passer dans la zone `index` avec les réglages du joueur ; nil et la raison sinon (sans raison : rien de prévu ici).
-local function momentOf(index: number): (Moment?, string?)
-	local moment = ZoneMoments.Zones[index]
-	if moment == nil then
-		return nil, nil
+local function planned(index: number): { Moment }
+	return ZoneMoments.Zones[index] or {}
+end
+
+-- Ce qui interdit `moment` tel qu'il est réglé, ou tel que le joueur est réglé ; nil : rien.
+local function refused(moment: Moment): string?
+	if moment.Off then
+		return "it is not approved yet"
 	elseif not LiveFeatures.On(if moment.Layers then RAIN_SWITCH else CALM_SWITCH) then
-		return nil, "it is switched off"
+		return "it is switched off"
 	elseif Settings.VfxReduced(localPlayer) or GuiService.ReducedMotionEnabled then
-		return nil, "visual effects are off"
+		return "visual effects are off"
 	elseif moment.Layers then
 		local level = quality()
 		if level > 0 and level < ZoneMoments.RainMinQuality then
-			return nil, "graphics quality is too low"
+			return "graphics quality is too low"
 		end
 	end
-	return moment, nil
+	return nil
 end
 
 local function position(): Vector3?
@@ -143,9 +149,9 @@ local function vehicleIn(index: number): boolean
 	return false
 end
 
--- Ce qui empêche un moment de partir ou de continuer dans la zone `index` (les attentes sont à part) ; nil : rien.
-local function blocked(index: number): string?
-	local _, off = momentOf(index)
+-- Ce qui empêche `moment` de partir ou de continuer dans la zone `index` (les attentes sont à part) ; nil : rien.
+local function blocked(index: number, moment: Moment): string?
+	local off = refused(moment)
 	if off ~= nil then
 		return off
 	end
@@ -208,31 +214,45 @@ local function delivered(moment: Moment): boolean
 	return true
 end
 
-local function clear()
+local function drop(moment: Moment)
+	local scene = scenes[moment.Make]
 	if scene ~= nil then
+		scenes[moment.Make] = nil
 		scene.Destroy()
-		scene = nil
 	end
 end
 
-local function prepare(index: number, moment: Moment)
-	if scene ~= nil or not delivered(moment) then
+-- Les pièces d'une autre zone (ou toutes, sans `index`) sont détruites.
+local function clear(index: number?)
+	if sceneZone ~= index then
+		for _, moment in planned(sceneZone) do
+			drop(moment)
+		end
+		sceneZone = index or 0
+	end
+end
+
+local function prepare(moment: Moment)
+	if scenes[moment.Make] ~= nil or not delivered(moment) then
 		return
 	end
-	local origin: Vector3? = origins[index]
+	local key = `{moment.From} {sceneZone}`
+	local origin: Vector3? = origins[key]
 	if origin == nil then
-		if os.clock() < nextOrigin then
+		if os.clock() < (nextOrigin[key] or 0) then
 			return
 		end
-		nextOrigin = os.clock() + ZoneMoments.OriginRetry
-		origin = ZoneLife.Origin(index)
+		nextOrigin[key] = os.clock() + ZoneMoments.OriginRetry
+		origin = if moment.From == "Origin" then ZoneLife.Origin(sceneZone) else ZoneLife.Middle(sceneZone)
 		if origin == nil then
 			return
 		end
-		origins[index] = origin :: Vector3
+		origins[key] = origin :: Vector3
 	end
-	sceneZone, sceneLight = index, wantsLight()
-	scene = (ZoneLife :: any)[moment.Make](origin, sceneLight)
+	if next(scenes) == nil then
+		sceneLight = wantsLight()
+	end
+	scenes[moment.Make] = (ZoneLife :: any)[moment.Make](origin, sceneLight)
 end
 
 ------------------------------------------------------------------------------
@@ -251,7 +271,7 @@ end
 local function finish()
 	if link ~= nil then
 		link:Disconnect()
-		link = nil
+		link, current = nil, nil
 		nextMoment = os.clock() + random:NextNumber(ZoneMoments.GapMin, ZoneMoments.GapMax)
 	end
 	setVeil(0)
@@ -269,34 +289,38 @@ local function protect(run: () -> ())
 end
 
 local function step()
-	local current = scene
+	local moment = current
+	local scene = if moment then scenes[moment.Make] else nil
 	local camera = Workspace.CurrentCamera
-	if current == nil or camera == nil then
+	if moment == nil or scene == nil or camera == nil then
 		return
 	end
 	local now = os.clock()
 	local t = now - startedAt
 	if not stopping and now >= nextCheck then
 		nextCheck = now + ZoneMoments.CheckTime
-		if blocked(sceneZone) ~= nil then
+		if blocked(sceneZone, moment) ~= nil then
 			stopping = true
-			current.Stop(t)
+			scene.Stop(t)
 		end
 	end
-	local running, force = current.Step(t, camera.CFrame)
+	local running, force = scene.Step(t, camera.CFrame)
 	setVeil(force)
 	if not running then
 		finish()
 	end
 end
 
-local function play(index: number, moment: Moment)
-	if sceneLight ~= wantsLight() then -- réglages changés depuis la construction
+local function play(moment: Moment)
+	if sceneLight ~= wantsLight() then -- réglages changés depuis la construction : l'autre scène se refait après
+		local index = sceneZone
 		clear()
-		prepare(index, moment)
+		sceneZone = index
+		prepare(moment)
 	end
 	startedAt = os.clock()
 	nextCheck, stopping = startedAt + ZoneMoments.CheckTime, false
+	current, played[moment.Make] = moment, startedAt
 	if moment.Layers then
 		nextRain = startedAt + random:NextNumber(ZoneMoments.RainGapMin, ZoneMoments.RainGapMax)
 	end
@@ -315,53 +339,63 @@ local function poll()
 	if link ~= nil then
 		return
 	end
-	local moment = momentOf(here)
-	if moment == nil or sceneZone ~= here then
-		clear()
-	end
-	if moment == nil then
-		return
-	end
-	prepare(here, moment)
-	if scene == nil or now - zoneSince < ZoneMoments.StayTime or now < nextMoment or (moment.Layers and now < nextRain) then
-		return
-	end
-	if blocked(here) == nil then
-		play(here, moment)
+	clear(here)
+	local ready = now - zoneSince >= ZoneMoments.StayTime and now >= nextMoment
+	for _, moment in planned(here) do
+		if refused(moment) ~= nil then
+			drop(moment)
+			continue
+		end
+		prepare(moment)
+		if ready and scenes[moment.Make] ~= nil and not (moment.Layers and now < nextRain) and blocked(here, moment) == nil then
+			play(moment)
+			return
+		end
 	end
 end
 
--- Commande « /moment » : le moment de cette zone sans attendre ; les autres conditions restent, et la réponse dit laquelle manque.
+-- Commande « /moment » : celui de cette zone sans attendre (deux possibles : celui qui n'a pas joué depuis le plus longtemps) ; les
+-- autres conditions restent, et la réponse dit laquelle manque.
 local function test()
 	local here = ZoneGateController.GetZone()
-	local moment, why = momentOf(here)
+	local best: Moment? = nil
+	local why: string? = nil
 	if link ~= nil then
 		why = "one is already playing"
-	elseif moment == nil then
-		why = why or "none is planned here"
 	else
-		if sceneZone ~= here then
-			clear()
-		end
-		nextOrigin = 0
-		prepare(here, moment)
-		why = blocked(here)
-		if scene == nil then
-			why = if delivered(moment) then "the street is not loaded yet" else `{moment.Model} is not in the place`
+		clear(here)
+		table.clear(nextOrigin)
+		for _, moment in planned(here) do
+			local reason = refused(moment)
+			if reason == nil then
+				prepare(moment)
+				if scenes[moment.Make] ~= nil then
+					reason = blocked(here, moment)
+				else
+					reason = if delivered(moment) then "the street is not loaded yet" else `{moment.Model} is not in the place`
+				end
+			end
+			if reason ~= nil then
+				if why == nil then
+					why = reason
+				end
+			elseif best == nil or (played[moment.Make] or 0) < (played[best.Make] or 0) then
+				best = moment
+			end
 		end
 	end
-	if why == nil and moment ~= nil then
-		play(here, moment)
-		NotifyController.Show(string.format(ZoneMoments.Messages.Playing, here, moment.Make), "Info")
+	if best ~= nil then
+		play(best)
+		NotifyController.Show(string.format(ZoneMoments.Messages.Playing, here, best.Make), "Info")
 	else
-		NotifyController.Show(string.format(ZoneMoments.Messages.Refused, here, tostring(why)), "Warning")
+		NotifyController.Show(string.format(ZoneMoments.Messages.Refused, here, why or "none is planned here"), "Warning")
 	end
 end
 
 ------------------------------------------------------------------------------
 
-function ZoneLifeController.GetState(): { Zone: number, Scene: number?, Playing: boolean, Stopping: boolean, Veil: number }
-	return { Zone = zone, Scene = if scene ~= nil then sceneZone else nil, Playing = link ~= nil, Stopping = link ~= nil and stopping, Veil = veilSent }
+function ZoneLifeController.GetState(): { Zone: number, Playing: string?, Stopping: boolean, Veil: number }
+	return { Zone = zone, Playing = if current then current.Make else nil, Stopping = current ~= nil and stopping, Veil = veilSent }
 end
 
 function ZoneLifeController.Start()
