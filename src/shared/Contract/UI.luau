@@ -2829,6 +2829,9 @@ table.insert(UI.Screens, {
 		{ Path = "Banner.PriceIcon", Class = "GuiObject", Optional = true, Note = "le prix reste à la place de Clément" },
 		{ Path = "Banner.Icon", Class = "ImageLabel", Optional = true, Note = "pas d'icône de l'article" },
 		{ Path = "Banner.BuyButton", Class = BUTTON },
+		-- 24/12 (WeaponOfferOnFail) : vitrine trop dure, l'arme proposée s'achète aussi directement en Robux.
+		{ Path = "Banner.RobuxBuyButton", Class = BUTTON, Optional = true, Note = "pas d'achat direct en Robux de l'arme proposée" },
+		{ Path = "Banner.RobuxBuyButton.Content.RobuxPrice", Class = "TextLabel", Optional = true, Note = "sans prix écrit, le bouton reste caché" },
 		{ Path = "Banner.CloseButton", Class = BUTTON },
 		{ Path = "Banner.TimerBar.Fill", Class = "GuiObject", Optional = true, Note = "pas de barre de temps" },
 		{ Path = "Banner.StyleTrail", Class = "GuiObject", Optional = true, Note = "pas de ruban du trail" },
