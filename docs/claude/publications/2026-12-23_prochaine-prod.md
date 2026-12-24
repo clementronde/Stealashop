@@ -4,6 +4,15 @@ Rien n'est publié. Cantin décide. De la PROD actuelle `47120c77` (20/12, 17 h 
 
 Lu dans le code de `59d6a98a` et dans la place DEV en Edit, sans Play et sans rien écrire. **Aucune des nouveautés n'a été jouée.**
 
+## Mise à jour du 24/12 au soir (à lire avant le reste)
+
+- **Le mur** : samedi 2 janvier 2027, 16 h de Paris (Cantin). Dans le code (`NotBefore`) ; pour la PROD d'aujourd'hui, clé Configs `NextZone_UnixTime = 1798902000`, à poser par Cantin (l'outil n'a pas le droit d'écriture). La zone 7 ne s'ouvre donc plus le 26/12.
+- **Le tuto a changé** : `TutorialGiftEarly` est éteint partout. À la place, `TutoHoverboardEnd` : Hoverboard et « TUTORIAL COMPLETE! » à la toute fin. **À allumer avec `EarlyPrices`**, sinon le cadeau redevient le Galaxy Projector et casse les prix du début. T-902 se joue avec ce réglage (celui du DEV).
+- **Plus de consigne après le tuto** (`TutoAfterGuide` éteint) et **barre de zone sur le tapis seulement** : `NextZoneOffMatHidden` agit maintenant seul (il est déjà à `true` pour la PROD).
+- **Partent ensemble ou pas du tout** : écran v38, panneau du hub à 5 cases et `ExclusiveCrateFive` ; modèle de barre v9 et `ZoneGoalV9` ; `SpeedOfferNextTier` et la carte Speed.
+- **La chute des joueurs** (L-1049) est à publier sans attendre : elle ne marche plus sur les avatars que Roblox crée aujourd'hui.
+- **Essayé par Claude dans Studio, à deux joueurs, sans image** : tuto entier, vol, défense, duel, home run, police, achats. Ne remplace ni T-902, ni T-904, ni T-913.
+
 ## En bref
 
 1. **73 fonctions s'allument**, plus des valeurs changées sans interrupteur. Une quinzaine touchent le début de partie, l'argent ou les achats : il faut T-902, T-904 et T-913 avant (33 min).
