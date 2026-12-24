@@ -3210,6 +3210,23 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- Cantin 24/12 (Features.CashShortOffer, CashShortController) : carte « pas assez d'argent », facultative. Absente ou sans ses trois
+-- boutons : la boutique Robux s'ouvre directement sur les packs d'argent. Éteinte dans StarterGui ; aucun script.
+table.insert(UI.Screens, {
+	Name = "UI_CashOffer",
+	Class = "ScreenGui",
+	Optional = true,
+	Elements = {
+		{ Path = "Card.Message", Class = "TextLabel", Optional = true, Note = "« Not enough cash! » n'est pas écrit" },
+		{ Path = "Card.ItemName", Class = "TextLabel", Optional = true, Note = "le nom de l'achat refusé n'est pas écrit" },
+		{ Path = "Card.Missing", Class = "TextLabel", Optional = true, Note = "le montant qui manque n'est pas écrit" },
+		{ Path = "Card.BuyButton", Class = BUTTON },
+		{ Path = "Card.BuyButton.Price", Class = "TextLabel", Optional = true, Note = "le prix en Robux du pack n'est pas écrit" },
+		{ Path = "Card.MoreButton", Class = BUTTON },
+		{ Path = "Card.CloseButton", Class = BUTTON },
+	} :: { Element },
+})
+
 -- L-1030 (Clément et Cantin 23/12, Features.EventTop) : événements, boosts, camion et coffre en haut au centre (EventTopController).
 -- Éteint et tout caché dans StarterGui. Écran absent : les pastilles d'avant. Attributs de l'écran : ScalePhone, ScaleLarge, ScaleFull,
 -- TopSmall, TopPhone, TopLarge, TopTv, MaxWidthSmall, MaxWidthPhone (nombres). Looks.<Id> (Theme_<Id>, Boost_<Id>, Truck, Van, Vault,

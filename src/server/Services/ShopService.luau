@@ -95,6 +95,7 @@ local Tools = require(Shared.Config.Tools)
 local Upgrades = require(Shared.Config.Upgrades)
 local Find = require(Shared.Contract.Find)
 local Format = require(Shared.Format)
+local CashShort = require(Shared.CashShort) -- Cantin 24/12 (Features.CashShortOffer) : refus faute d'argent, la boutique Robux s'ouvre
 local ShopFloor = require(Shared.ShopFloor) -- a280 : 2e étage
 local Net = require(Shared.Net.Net)
 local ProfileTypes = require(Shared.Types.Profile)
@@ -367,8 +368,9 @@ end
 -- Achats
 ------------------------------------------------------------------------------
 
-local function notEnoughCash(player: Player, price: number)
+local function notEnoughCash(player: Player, price: number, itemName: string)
 	notify(player, string.format(MESSAGES.NotEnoughCash, Format.money(price)), "Warning")
+	CashShort.Refuse(player, price, itemName)
 end
 
 -- Achat payé et donné : prévient les écouteurs d'OnPurchase (voir l'en-tête).
@@ -465,7 +467,7 @@ local function buyTool(player: Player, tool: ToolDef)
 	end
 	local price = toolPrice(tool) -- L-645 : lu une fois, le même pour le débit, un remboursement et la télémétrie
 	if not DataService.SpendCash(player, price) then
-		notEnoughCash(player, price)
+		notEnoughCash(player, price, tool.DisplayName)
 		return
 	end
 	if not ToolService.Grant(player, tool.Id) then
@@ -538,7 +540,7 @@ local function buyUpgrade(player: Player, data: Data, upgrade: UpgradeDef)
 		return
 	end
 	if not DataService.SpendCash(player, cost) then
-		notEnoughCash(player, cost)
+		notEnoughCash(player, cost, upgrade.DisplayName)
 		return
 	end
 	local newLevel = raiseLevel(player, data, upgrade, level, stands)
@@ -572,7 +574,7 @@ local function buyCosmetic(player: Player, cosmetic: CosmeticDef)
 		return
 	end
 	if not DataService.SpendCash(player, cosmetic.Price) then
-		notEnoughCash(player, cosmetic.Price)
+		notEnoughCash(player, cosmetic.Price, cosmetic.DisplayName)
 		return
 	end
 	local okGrant, granted = pcall(api.Grant, player, cosmetic.Id)

@@ -5575,6 +5575,12 @@ local Features = {
 	-- essai. false = les textes « JUMP » et le saut seul, comme avant.
 	TutoNoJump = false,
 	TutoNoJumpDev = true,
+	-- Cantin (24/12) : un achat en argent du jeu refusé faute d'argent (armes, trails, améliorations, compétences, équipements)
+	-- ouvre, après le message d'avant, la boutique Robux sur les packs d'argent, ou la carte UI_CashOffer si elle est dans la place
+	-- (Shared/CashShort.Refuse dans ShopService, SkillTreeService et GearService ; CashShortController). Lu à chaque refus.
+	-- Achat Robux proposé : DEV seul jusqu'à l'essai de Cantin. false = le message seul, comme avant.
+	CashShortOffer = false,
+	CashShortOfferDev = true,
 }
 
 export type Features = typeof(Features)

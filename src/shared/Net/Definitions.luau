@@ -1648,6 +1648,18 @@ local List: { RemoteDef } = {
 			{ Name = "message", Kind = "string", Max = MAX_MESSAGE_LENGTH },
 		},
 	},
+	{
+		-- Cantin 24/12 (Features.CashShortOffer, Shared/CashShort.Refuse) : un achat en argent du jeu vient d'être refusé à ce
+		-- joueur faute d'argent, juste après son message. missing = les dollars qui manquent ; itemName = ce qu'il voulait.
+		-- CashShortController ouvre la boutique Robux sur les packs d'argent. Affichage seulement : rien ne revient au serveur.
+		Name = "CashShort",
+		Direction = "ServerToClient",
+		Reliable = true,
+		Args = {
+			{ Name = "missing", Kind = "number", Min = 1 },
+			{ Name = "itemName", Kind = "string", Max = MAX_MESSAGE_LENGTH, Optional = true },
+		},
+	},
 }
 
 -- a486 (économie « B/T ») : avec la table 2 de l'économie, la borne de `value` du remote AdminCommand suit

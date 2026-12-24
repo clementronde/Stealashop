@@ -33,6 +33,7 @@ local Shared = ReplicatedStorage.Shared
 local Bat = require(Shared.Config.Bat)
 local CatchReach = require(Shared.CatchReach)
 local Format = require(Shared.Format)
+local CashShort = require(Shared.CashShort) -- Cantin 24/12 (Features.CashShortOffer)
 local Gear = require(Shared.Config.Gear)
 local HeldItem = require(Shared.Config.HeldItem)
 local Net = require(Shared.Net.Net)
@@ -208,6 +209,7 @@ function GearService.Buy(player: Player, id: string): boolean
 	end
 	if not DataService.SpendCash(player, gear.Price) then
 		notify(player, string.format(Gear.Messages.NotEnoughCash, Format.money(gear.Price), gear.DisplayName), "Warning")
+		CashShort.Refuse(player, gear.Price, gear.DisplayName)
 		return false
 	end
 	local data: any = DataService.Get(player) -- chargé : SpendCash vient de réussir, sans yield

@@ -102,6 +102,7 @@ local Balance = require(Shared.Config.Balance)
 local PvP = require(Shared.Config.PvP)
 local SkillTree = require(Shared.Config.SkillTree)
 local Format = require(Shared.Format)
+local CashShort = require(Shared.CashShort) -- Cantin 24/12 (Features.CashShortOffer)
 local Net = require(Shared.Net.Net)
 local ProfileTypes = require(Shared.Types.Profile)
 local LiveFeatures = require(Shared.LiveFeatures) -- Features.ShopLockFloorButton (bouton au sol du verrou)
@@ -469,6 +470,7 @@ local function onBuySkill(player: Player, id: string)
 	end
 	if not DataService.SpendCash(player, price) then
 		notify(player, string.format(MESSAGES.NotEnoughCash, Format.money(price)), "Warning")
+		CashShort.Refuse(player, price, skill.DisplayName)
 		return
 	end
 	setLevel(player, data, skill, nextLevel)
