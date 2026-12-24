@@ -66,14 +66,14 @@ local function part(name, columns, rows)
 	end
 	return frame
 end
-if PASS ~= "sansdeals" then
+if PASS ~= "sansdeals" and PASS ~= "sansicone" then
 	part("DealsSection", 2, {
 		{ Key = "DoubleSpeed", TitleMult = "×2", Title = "SPEED", Effect = "FOREVER", Price = "19" },
 		{ Key = "DoubleCash", TitleMult = "×2", Title = "CASH", Effect = "FOREVER", Price = "19" },
 	})
 end
 local gamepasses = part("GamepassesSection", 2, {
-	{ Key = "ExtraStands", ItemName = "+4", Title = "DISPLAYS", Effect = "Unlocks with\nFloor 1", Price = "349", Owned = true, Gift = true },
+	{ Key = "ExtraStands", ItemName = "+4", Title = "DISPLAYS", Effect = "Unlocks with\nFloor 1", Price = "349", Owned = true, Gift = true, Best = PASS == "sansdeals" },
 	{ Key = "DoubleLuck", ItemName = "×2 LUCK", Effect = "FOREVER", Price = "199", Odds = true, Owned = true },
 	{ Key = "AutoCollect", ItemName = "AUTO COLLECT", Effect = "ANYWHERE", Price = "99", Owned = true, Gift = true },
 	{ Key = "FastOpen", ItemName = "LONG LOCK", Effect = "×2 LONGER", Price = "99", Owned = true, Gift = true },
@@ -205,33 +205,34 @@ if PASS == "v38" or PASS == "bouclier" then
 	-- 100 $/s : 10 min = 60 000 $, 30 min = 180 000 $, 1 h = 360 000 $, 3 h = 1,08 M$, 5 h = 1,8 M$, 12 h = 4,32 M$ (le jeu écrit une décimale, sans
 	-- arrondir au-dessus).
 	offer("Cash10", "CashSection", "Template_Cash10", { ItemName = "10 MINUTES", Effect = "+$60K", Icon = "image:Cash10" })
-	offer("Cash30", "CashSection", "Template", { ItemName = "30 MINUTES", Effect = "+$180K", Icon = "config:UI_Icon_DP_Cash_2" })
 	offer("Cash60", "CashSection", "Template_Cash60", { ItemName = "1 HOUR", Effect = "+$360K", Icon = "image:Cash60" })
-	offer("Cash180", "CashSection", "Template", { ItemName = "3 HOURS", Effect = "+$1M", Icon = "config:UI_Icon_DP_Cash_4" })
-	offer("Cash300", "CashSection", "Template", { ItemName = "5 HOURS", Effect = "+$1.8M", Icon = "config:UI_Icon_DP_Cash_5" })
 	offer("Cash720", "CashSection", "Template_Cash720", { ItemName = "12 HOURS", Effect = "+$4.3M", Icon = "image:Cash720", Best = true })
 	-- Gain du tapis pas encore reçu : la durée, jamais le montant d'exemple.
 	offer("Speed10", "SpeedSection", "Template_Speed10", { ItemName = "10 MINUTES", Effect = "10 MIN OF TREADMILL", Icon = "image:Speed10" })
-	offer("Speed30", "SpeedSection", "Template", { ItemName = "30 MINUTES", Effect = "30 MIN OF TREADMILL", Icon = "config:UI_Icon_DP_Speed_2" })
 	offer("Speed60", "SpeedSection", "Template_Speed60", { ItemName = "1 HOUR", Effect = "1 HOUR OF TREADMILL", Icon = "image:Speed60" })
-	offer("Speed180", "SpeedSection", "Template", { ItemName = "3 HOURS", Effect = "3 HOURS OF TREADMILL", Icon = false })
 	offer("Speed480", "SpeedSection", "Template_Speed480", { ItemName = "8 HOURS", Effect = "8 HOURS OF TREADMILL", Icon = "image:Speed480" })
 	offer("Luck3", "BoostsSection", "Template_Luck3", { ItemName = "LUCK BOOST ×3", Effect = "30 MIN", Icon = "image:Luck3", Odds = true })
 	offer("SleepGuards", "BoostsSection", "Template_SleepGuards", { ItemName = "GUARDS + POLICE", Effect = "SLEEP 60S", Icon = "image:SleepGuards" })
-	offer("CashX2", "BoostsSection", "Template", { ItemName = "×2 CASH", Effect = "×2 INCOME · 30 MIN", Icon = "config:UI_Icon_GP_x2Cash" })
-	offer("SpeedX2", "BoostsSection", "Template", { ItemName = "×2 SPEED", Effect = "×2 TREADMILL SPEED · 30 MIN", Icon = "config:UI_Icon_SpeedBoost" })
+	-- Clément 24/12 : les huit offres sans carte ne s'affichent pas (attentes changées exprès ; avant : copies de Template).
+	for _, key in { "Cash30", "Cash180", "Cash300", "Speed30", "Speed180", "CashX2", "SpeedX2", "Lock10" } do
+		absent(key, "sans carte")
+	end
+	-- « Pas assez d'argent » (CashShortOffer) ne vise que les packs à l'écran.
+	local packs = {}
+	for _, pack in requireModule(CONTROLLERS:FindFirstChild("RobuxShopController"), "client").CashPacks() or {} do
+		table.insert(packs, `{pack.Key}={pack.Amount}`)
+	end
+	check(table.concat(packs, " ") == "Cash10=60000 Cash60=360000 Cash720=4320000", `packs proposés : ceux de l'écran ({table.concat(packs, " ")})`)
 	if PASS == "bouclier" then
-		absent("Lock10", "bouclier en vente")
 		for _, key in { "BaseShield1h", "BaseShield24h", "BaseShield72h" } do
 			offer(key, "ShieldSection", "Template_" .. key, { Effect = "-", Icon = "image:" .. key })
 		end
 	else
-		offer("Lock10", "BoostsSection", "Template", { ItemName = "LOCK 10 MIN", Effect = "YOUR SHOP LOCKED FOR 10 MIN", Icon = "config:UI_Icon_GP_FastOpen" })
 		absent("BaseShield1h", "pas en vente")
 	end
 	absent("VIP", "carte du haut")
 	check(vip:FindFirstChild("Price", true).Text == "1249", "VIP du haut : prix lu chez Roblox")
-	for _, row in { { "DealsSection", 2 }, { "GamepassesSection", 4 }, { "CashSection", 6 }, { "SpeedSection", 5 }, { "BoostsSection", if PASS == "bouclier" then 4 else 5 } } do
+	for _, row in { { "DealsSection", 2 }, { "GamepassesSection", 4 }, { "CashSection", 3 }, { "SpeedSection", 3 }, { "BoostsSection", 2 } } do
 		check(cards(row[1]) == row[2], `{row[1]} : {cards(row[1])} carte(s), aucune en double`)
 	end
 
@@ -269,12 +270,11 @@ elseif PASS == "sansdeals" then
 	settle()
 	offer("CashTier4", "GamepassesSection", "Template", { ItemName = "×4 Cash", Effect = "×4 all your income", Icon = "config:UI_Icon_GP_x4Cash" })
 elseif PASS == "sansicone" then
-	-- Template sans Icon : son image est peut-être dans son fond ; une offre sans son modèle n'est pas montrée.
-	for _, key in { "Cash30", "Cash180", "Cash300", "Speed30", "Speed180", "CashX2", "SpeedX2", "Lock10" } do
+	-- Ni DealsSection ni Icon dans Template : l'image de Template est peut-être dans son fond, une échelle n'est pas montrée.
+	for _, key in { "DoubleCash", "DoubleSpeed", "Cash30", "SpeedX2", "Lock10" } do
 		absent(key, "ni modèle ni Icon")
 	end
 	offer("Cash60", "CashSection", "Template_Cash60", { ItemName = "1 HOUR", Effect = "+$360K", Icon = "image:Cash60" })
-	offer("DoubleCash", "DealsSection", "Template_DoubleCash", { TitleMult = "×2", Title = "CASH", Effect = "FOREVER", Icon = "image:DoubleCash" })
 	check(cards("CashSection") == 3 and cards("SpeedSection") == 3 and cards("BoostsSection") == 2, "seulement les offres qui ont leur modèle")
 end
 summary(`boutiquev38 {PASS}`)

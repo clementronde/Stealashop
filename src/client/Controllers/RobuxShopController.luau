@@ -189,7 +189,8 @@
 -- (Models.screen) : un écran d'avant garde tout ce qui précède. Modèle d'une carte, dans l'ordre :
 --   1. Template_<Clé> dans la Grid de sa section : image et textes de Clément, seul le montant des packs est écrit ;
 --   2. palier ×4 à ×64 de Cash ou de Speed : la carte ×2 de son échelle (Template_DoubleCash, Template_DoubleSpeed) ;
---   3. Template : nom et effet de la Config, image = l'icône de l'offre (Config/Monetization), aucune si elle manque.
+--   3. offre sans carte : pas montrée (Clément 24/12 : « trop d'offres de cash et de speed » ; produits et achats faits gardés).
+--      Seules les échelles, sur un écran sans leur carte, prennent Template : nom, effet et icône de la Config.
 -- DealsSection porte les deux échelles permanentes (×N Cash, ×N Speed), une carte chacune, au palier suivant. Les cartes d'exemple
 -- Preview_* sont retirées ; une section sans offre est cachée.
 
@@ -1201,7 +1202,8 @@ end
 
 -- Section d'une offre, nil : pas montrée. Bouclier de base : ShieldSection si l'écran l'a, et seulement avec le modèle de sa durée
 -- (Duration n'est jamais réécrite : une autre carte vendrait la mauvaise) ; sans ShieldSection, BoostsSection. Échelles de Cash et
--- de Speed : DealsSection si elle a leur carte. Écran v38, offre sans modèle : il faut un Template avec Icon, pour y mettre la sienne.
+-- de Speed : DealsSection si elle a leur carte. Écran v38, offre sans carte : pas montrée (Clément 24/12), sauf ces échelles, avec un
+-- Template qui a Icon, pour y mettre la leur.
 function RobuxShopController.Models.tab(offer: any): Tab?
 	local current = shop
 	if current == nil then
@@ -1223,6 +1225,9 @@ function RobuxShopController.Models.tab(offer: any): Tab?
 		end
 	end
 	if current.perOffer and home and not (home.routes and home.routes[offer.key]) and L950.template(offer.tab, offer) == nil then
+		if RobuxShopController.Models.ladder(offer) == nil then
+			return nil
+		end
 		local icon = if home.template then Find.path(home.template, "Icon") else nil
 		if icon == nil or not (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
 			reportOnce(`model:{offer.key}`, `[RobuxShop] {offer.key} : ni {string.format(RobuxShopController.Models.TEMPLATE, offer.key)} ni Template avec Icon dans {home.frame.Name}.Grid : pas montré`)
@@ -3300,7 +3305,8 @@ function RobuxShopController.CashPacks(): { { Key: string, Amount: number, Price
 		local product = offer.product
 		if product and product.Minutes then
 			local id = purchaseOf(offer)
-			if id ~= nil and not notForSale(offer, id) and not Monetization.OfferHidden(offer.key) then
+			-- L-1008 : un pack sans carte sur l'écran v38 n'est pas proposé.
+			if id ~= nil and not notForSale(offer, id) and not Monetization.OfferHidden(offer.key) and RobuxShopController.Models.tab(offer) ~= nil then
 				table.insert(packs, {
 					Key = offer.key,
 					Amount = Monetization.CashPackAmount(income or 0, product.Minutes),

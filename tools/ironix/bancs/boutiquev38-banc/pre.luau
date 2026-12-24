@@ -35,6 +35,8 @@ local MUTANTS = {
 	{ SHOP, "gui:FindFirstChild(RobuxShopController.Models.V26, true) ~= nil then", "false then", "\tcurrent.perOffer = not v26 and ", "\tcurrent.perOffer = " }, -- v26 prise pour la v38
 	{ SHOP, "if icon == nil or not (icon:IsA(\"ImageLabel\") or icon:IsA(\"ImageButton\")) then", "if false then" }, -- sans Icon : image d'une autre offre
 	{ SHOP, "local kind = \"own\"\n", "local kind = \"common\"\n" }, -- textes et image de Clément écrasés
+	{ SHOP, "if RobuxShopController.Models.ladder(offer) == nil then\n\t\t\treturn nil", "if false then\n\t\t\treturn nil" }, -- 24/12 : offre sans carte montrée
+	{ SHOP, " and RobuxShopController.Models.tab(offer) ~= nil then", " then" }, -- 24/12 : pack caché proposé par « pas assez d'argent »
 }
 if BV38_MUTANT > 0 then
 	local m = MUTANTS[BV38_MUTANT]

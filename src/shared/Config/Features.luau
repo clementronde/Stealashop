@@ -5173,8 +5173,9 @@ local Features = {
 	-- Ball 60 %, Golden Gramophone 25 % (devient Légendaire, ×25 de revenu pour ceux qui en ont), Crystal Skull 10 %, Neon Jukebox
 	-- 4 %, Golden Planet 1 % ; plus de Golden Rocket (celles déjà possédées restent entières). Config/Items (rareté) et
 	-- Config/Monetization.Crate (Odds, Items), donc le tirage, la boutique, la caisse du hub, la vue des chances et
-	-- l'ouverture. Lu au chargement : pris au prochain serveur. ÉTEINT DES DEUX CÔTÉS EXPRÈS : à allumer (les deux) dans la même
-	-- publication que l'écran v33 et BB_ExclusiveShowcase à 5 cases de Clément ; avec les anciens écrans, les icônes
+	-- l'ouverture. Lu au chargement : pris au prochain serveur. DEV allumé le 24/12 : panneau du hub à 5 cases posé (place v2947),
+	-- la caisse de la boutique revient avec l'écran v38. PROD : à allumer dans la même
+	-- publication que l'écran v38 et BB_ExclusiveShowcase à 5 cases de Clément ; avec les anciens écrans, les icônes
 	-- des cases 3 à 5 ne seraient pas celles des objets : tant que l'écran n'a pas une case par objet, la caisse n'est pas vendue.
 	-- PAR CE FICHIER SEULEMENT, jamais par la clé Configs Feature_ExclusiveCrateFive (refusée : Config/LiveFeatures.FileOnly) :
 	-- elle changerait la caisse sans l'écran. Retour arrière sans republier : Feature_RobuxCrate = false (caisse retirée au
@@ -5182,7 +5183,7 @@ local Features = {
 	-- qu'une fois la caisse rallumée. Le jour de l'allumage, fermer les anciens serveurs (ils tirent encore 6 objets).
 	-- false = la caisse à 6 objets, exactement.
 	ExclusiveCrateFive = false,
-	ExclusiveCrateFiveDev = false,
+	ExclusiveCrateFiveDev = true,
 	-- L-998 (Clément, validées ; accord de Cantin 22/12) : poêle, masse, tronçonneuse, machette, clé, massue tiki, hache de pierre,
 	-- pied-de-biche, pioche et rame ont leurs propres coups et leur propre attente, la ventouse sa propre attente : corps entier à
 	-- l'arrêt (`_Full`), haut du corps en marche (Config/Tools : Idle, HitAnimations, FullHits, Before ; Shared/Anim/HitVariants,
