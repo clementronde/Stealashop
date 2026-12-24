@@ -478,7 +478,15 @@ check(has(VC, 'root.Position = UDim2.fromScale(0.5, 0.78)') and has(VC, 'goal.Po
 local gx, gy = V4.SafePosition(0.98, 0.42)
 check(near(gx, 0.98) and near(gy, 0.42), "jauge du repli hors de la zone du saut")
 check(not has(VC, "Instance.new(\"Highlight\")") and not has(VC, "Instance.new(\"Script\")") and not has(VC, "Instance.new(\"LocalScript\")"), "aucun Highlight ni script créé")
-check(not has(VC, "FireServer") and not has(VC, ":Fire(") and not has(VC, "Net.Client"), "rien d'envoyé au serveur")
+-- L-1037 (attente changée exprès, Clément 24/12 ; avant : pure.luau.avant-tutosaut, « rien d'envoyé au serveur ») : un seul envoi, la
+-- descente du tapis (TrainLeave, sans argument, celle du saut), une seule fois dans le fichier ; tout autre envoi reste rouge. Quand il
+-- part, et jamais interrupteur coupé : banc tutosaut.
+do
+	local sends, client = 0, 0
+	for _ in string.gmatch(SOURCES[VC], ":Fire%(") do sends += 1 end
+	for _ in string.gmatch(SOURCES[VC], "Net%.Client") do client += 1 end
+	check(not has(VC, "FireServer") and sends == 1 and client == 1 and has(VC, "\tV7S.Net.Client.TrainLeave:Fire()\n"), `un seul envoi au serveur, TrainLeave ({sends}, {client})`)
+end
 check(has(VC, "UIAspectRatioConstraint") and not has(VC, "fromOffset"), "repli : tailles en Scale, UIAspectRatioConstraint, aucune taille en pixels")
 check(has(TC, "wantedVeil = V2.Veil and focusButton ~= nil and focusButton ~= guiOverride"), "voile seulement pour la carte d'une boutique, jamais sur la barre")
 -- L-893 (attente changée exprès, décision de Cantin du 14/12 : le voile de Clément) : le cadre de V2 ne revient qu'avec le v4 sans
