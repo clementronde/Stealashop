@@ -1,6 +1,6 @@
 # Décor de DISCO et de METEOR SHOWER sur la map (L-1023, 24/12)
 
-Base 32ba0b03. Statut : **Codé · Vérifié auto (serveur, calculs, lumière) · scènes client jamais exécutées · Validé T- : sans objet pour l'instant · pas en PROD**.
+Base 32ba0b03. Statut : **Codé · Vérifié auto (serveur, calculs, lumière, modules client joués du démarrage à la fin sur le faux Roblox) · jamais vu dans Studio · Validé T- : sans objet pour l'instant · pas en PROD**.
 
 ## Ce qui est fait
 
@@ -10,12 +10,13 @@ Tant que les modèles de Clément ne sont pas dans `ReplicatedStorage/Assets/FX/
 - **Client** (`EventDecorController`, `EventDecor/DiscoScene`, `EventDecor/VolcanoScene`) : dessine la soirée disco autour de la boule de la rue du joueur, et l'éruption (lave, colonne, gouttes, fumées, roches en arc avec traînée et ombre, météore qui se fend puis s'ouvre).
 - **Calculs communs** (`Shared/EventDecor`) : valeurs et courbes reprises des deux scripts du 24/12.
 - **Lumière** : `SkyController.SetEvening(force)` ; il reste seul à écrire Brightness, Ambient, OutdoorAmbient, ExposureCompensation, EnvironmentDiffuseScale.
-- **Teinte qui défile** : coupée dans `EventThemeController` dès que le décor est publié ; la lumière du thème prend alors les valeurs du script (soir disco, ciel « neuf » du volcan).
+- **Teinte qui défile** (Color1 à Color3 de `FX_Event_Disco`) : coupée partout dans `EventThemeController`, décor ou non, sans interrupteur (oui de Cantin, 24/12). Quand le décor est publié, la lumière du thème prend en plus les valeurs du script (soir disco, ciel « neuf » du volcan).
+- **Ancien code** : la boule et le météore d'avant ne prennent plus un modèle rangé dans `Assets/FX/Evenements` ; interrupteurs coupés, ce sont les formes provisoires du code, comme aujourd'hui.
 - **Interrupteurs** (`X = false`, `XDev = true`) : `EventDiscoReflections`, `EventDiscoReflectionsPhone`, `EventVolcano`, `EventMeteorDrops`. `AdminAbuseThemes` non touché. Réserve mise à jour.
 
 ## V0 prises (à confirmer)
 
-1. **Teinte qui défile** : coupée seulement quand le décor joue (modèles là, interrupteur allumé). Sans modèles elle défile encore, comme aujourd'hui, PROD comprise. La couper partout tout de suite = une ligne.
+1. **Teinte qui défile** : tranché, coupée partout (elle disparaît donc aussi en PROD à la prochaine publication ; `CcTint` et le reste du thème ne changent pas).
 2. **Soirée et nuit** : la soirée s'applique sur le ciel du moment, multipliée par la part de jour. De nuit : la nuit seule, ni exposition ni lumière diffuse touchées. Fondu d'entrée et de sortie de 2 s (son script n'en a pas : image fixe). Remise exacte à force 0 ; la mort ne change rien (rien n'est attaché au personnage) ; au départ du joueur il n'y a rien à remettre.
 3. **« Dans la zone où se trouve le joueur » : oui, le tirage de la rue change quand le décor joue.** DISCO : la caisse de chacun tombe de la boule de la rue où il se tenait au début de la vague (rue la plus proche s'il est au lobby ; rue pleine ou fermée : la rue tirée, comme avant). METEOR SHOWER (`EventMeteorDrops`) : les météores tombent dans les rues où se tiennent des joueurs, chacune son tour, sinon dans la rue tirée. Nombre de caisses et droits inchangés. Messages neufs sans numéro de zone (`Config.Decor.Messages`).
 4. **VISUAL EFFECTS OFF** : la boule (elle tourne et s'ouvre), le ciel, le volcan, sa lave et ses roches restent ; sans taches, rayons, lampes, façades, projecteurs, fumée ni lampes de caisse. **Téléphone** : ses réglages téléphone (60 éclats, 0 lampe de plus, façades à 150 studs, 20 nappes, 12 gouttes, fumée à moitié). Téléphone avec `EventDiscoReflectionsPhone` coupé : boule et ciel seuls.
@@ -49,7 +50,7 @@ Dans `ReplicatedStorage/Assets/FX/Evenements`, sans script :
 | `Matieres` (dossier) | `SurfaceAppearance` dont le nom contient « vif » et « moyen » |
 | attributs du dossier | `Tex_nappe_pres`, `Tex_nappe_loin`, `Tex_eclat`, `Tex_rayon`, `Tex_coulee`, `Tex_jet_corps`, `Tex_jet_langues`, `Tex_traine` (texte) |
 
-À confirmer par lui : le repère des charnières, les noms dans `Pieces` et `Matieres`, la `Place` du volcan dans le DEV. Attention : coupé, le code d'avant cherche déjà `ENV_Event_DiscoBall` et `ENV_Event_Meteor` par leur nom dans tout `Assets` ; ils serviront donc de boule et de météore du serveur dès leur arrivée, même interrupteurs coupés.
+À confirmer par lui : le repère des charnières, les noms dans `Pieces` et `Matieres`, la `Place` du volcan dans le DEV.
 
 ## Vérifié automatiquement
 
@@ -61,17 +62,18 @@ Banc `discovolcan` (`tools/ironix/bancs/discovolcan-banc`), vrais modules, atten
 - DISCO : scène publiée, plus de boule serveur, caisse de chacun dans sa rue, droits inchangés ;
 - METEOR SHOWER : volcan à sa place, Persistent, sans collision ; chutes dans la rue, hors zone safe, loin des joueurs, 3 à 5 s de vol ; frappable seulement posé ; cassé = ouvert, une caisse pour qui a assez frappé ;
 - modèles absents et interrupteurs coupés : boule, message et tirage d'avant ;
-- 11 mutants, un par règle, tous attrapés.
+- client, vrais `EventDecorController`, `DiscoScene`, `VolcanoScene`, `SkyController` (faux Roblox complété dans `client.luau` : Lighting, BulkMoveTo, fromMatrix, WorldCFrame en écriture, AddToFilter) : modèles absents = démarrage sans erreur, rien de créé ; un DISCO puis un METEOR SHOWER entiers sur PC, téléphone, VISUAL EFFECTS OFF, de jour, de nuit, réapparition, arrêt en plein milieu ; à la fin aucun objet, connexion ni boucle, ciel et lumière à l'identique ; positions de la boule, d'une coque ouverte, d'une tache et d'une roche en vol comparées aux formules de ses scripts ; modèle ou attribut manquant (ciels, `Pieces`, `Matieres`, images, charnière, place « fendu », fumée, coque, `Place`) : aucune erreur, ce qui manque ne s'affiche pas ;
+- 18 mutants, un par règle, tous attrapés.
 
 Typecheck : 28 / 1 avant et après, aucune erreur nouvelle.
 
-Lancement `/c/StealAShop/.lancements-bancs/20261224-145312-ac0e64b7` : discovolcan, abuseaction, adminabuse, admin1612, l791, l880, l898, petitsmonde, portee, a128, a149, a318.
-**Validation : OUI pour l'arbre src d2fbfc507c41549ee36b64d59fd5a180606298ec = commit ac0e64b7 (12 SUCCES)**
-(Un lancement d'avant avait rougi a128, a149 et l898 : leur faux Lighting n'a pas `ExposureCompensation` ; SkyController ne le lit plus qu'à la première soirée.) Aucune attente changée dans `abuseaction` ni `adminabuse`.
+Lancement `/c/StealAShop/.lancements-bancs/20261224-151637-ecc88cc6` : discovolcan, abuseaction, adminabuse, admin1612, l791, l880, l898, petitsmonde, portee, a128, a149, a318.
+**Validation : OUI pour l'arbre src 5237421b627daad2c40c9f014d979678f0cbc0ad = commit ecc88cc6 (12 SUCCES)**
+Aucune attente changée dans `abuseaction` ni `adminabuse`.
 
 ## Supposé, non vérifié
 
-- **`DiscoScene`, `VolcanoScene` et `EventDecorController` n'ont jamais été exécutés** : le faux Roblox n'a ni Lighting, ni Beam, ni BulkMoveTo, et les modèles ne sont pas dans la place. Seuls leurs calculs (dans `Shared/EventDecor`) sont au banc ; ils passent le typecheck. Premier essai en Studio à prévoir avec les modèles : erreurs possibles au premier lancement.
+- Les modules client ont tourné sur le faux Roblox seulement, avec de faux modèles (pavés) : jamais dans Studio, jamais avec les vrais maillages. Le calcul des façades s'exécute sans erreur mais aucune tache de façade n'est contrôlée ; ses tranches de 1,5 ms ne se voient pas au banc (horloge figée). Pas de mutant propre à la réapparition (elle est jouée, sans erreur).
 - « Deux clients, mêmes chutes » : prouvé par construction (points, heures et écarts publiés par le serveur ; éclats et gouttes à tirage fixe), pas par deux clients réels.
 - Coût par image : non mesuré.
 - Lecture de la place DEV (MCP, Edit) : `Assets/FX/Evenements` absent ; `FX_Event_Disco` porte Color1 à Color3 et une saturation de -0,45.
