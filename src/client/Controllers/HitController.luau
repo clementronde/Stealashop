@@ -377,7 +377,7 @@ local function playHit(tool: Tool, breaking: string?): AnimationTrack?
 		if forMotion then
 			series = forMotion(series, moveMagnitude())
 		end
-		local name = variants.pick(series, lastVariant, nil, def and def.HitsInOrder)
+		local name = variants.pick(series, lastVariant)
 		if name then
 			local previous = lastVariant
 			if previous and previous ~= name then
