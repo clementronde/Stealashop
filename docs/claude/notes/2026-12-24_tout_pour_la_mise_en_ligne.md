@@ -12,7 +12,7 @@
 | 2 | Boutique v38 et cartes Cash et Speed ×2 à ×64 | v38 posée, éteinte ; cartes Cash et Speed posées v2963 dans `UI_RobuxShop_v2_F2R` | Allumer la v38, une seule carte par famille : [note](2026-12-24_cartes_x2_a_x64.md) ; L-1008, L-1035 | [panneau du hub](../captures/2026-12-24_vision/15_panneau_hub.jpg) |
 | 3 | Tuto : barre d'attente, petite ligne, message court | Posé v2960 | [note](2026-12-24_tuto_attente_code.md) ; L-1040, L-1042 (coche) | [image](../captures/2026-12-24_vision/03_tuto_attente.jpg) |
 | 4 | HUD aligné et hiérarchie | Posé v2961 | Rien, à vérifier en jeu ; L-1005 | [image](../captures/2026-12-24_vision/01_hud_aligne.jpg) |
-| 5 | Barre vers la zone suivante, **version 2** | Script de pose en préparation | Les « +speed » volent vers elle ; durées à suivre ; L-1005 | [image, la 2](../captures/2026-12-24_vision/02_barre_zone_suivante.jpg) |
+| 5 | Barre vers la zone suivante, **version 2** | Prête, deux images à publier avant la pose | [note](2026-12-24_barre_zone_code.md) : les « +speed » volent vers elle ; L-1005 | [image, la 2](../captures/2026-12-24_vision/02_barre_zone_suivante.jpg) |
 | 6 | Bouton Speed et son offre | Posé v2959 | L-977 | |
 | 7 | Cartes Unlocked, annonces, onglets | Posé, v2962 pour l'annonce admin | Textes restants dans L-1042 | [cartes](../captures/2026-12-24_vision/04_cartes_unlocked.jpg), [annonce](../captures/2026-12-24_vision/05_annonce_admin.jpg) |
 | 8 | Cartes WANTED | En place | La carte barrée descend en fondu, puis les suivantes arrivent ; L-1045 | |
