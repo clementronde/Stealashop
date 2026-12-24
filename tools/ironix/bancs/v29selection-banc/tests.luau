@@ -552,7 +552,8 @@ check(crateConfig.Reveal.ShopId == "ExclusiveCrate", "Config/Monetization.Crate.
 -- Cotes « 1 IN N » des cases, calculées à la main (30, 30, 25, 10, 4, 1 %) : 3, 3, 4, 10, 25, 100.
 local expected = { Exclusive_DiscoBall = 3, Exclusive_GoldenGramophone = 3, Exclusive_GoldenRocket = 4, Exclusive_CrystalSkull = 10, Exclusive_NeonJukebox = 25, Exclusive_GoldenPlanet = 100 }
 local crateCells = 6
-if sharedModule("Config/Features").ExclusiveCrateFive == true then -- L-985 (Cantin 22/12) : 60, 25, 10, 4, 1 % ; 100 / 60 = 1,67 → 2
+local flags = sharedModule("Config/Features") -- DEV allumé le 24/12 (L-1008) : le banc joue ce jeu-là
+if flags.ExclusiveCrateFive == true or (flags.ExclusiveCrateFiveDev == true and sharedModule("Config/ProductIds").IsDev == true) then -- L-985 (Cantin 22/12) : 60, 25, 10, 4, 1 % ; 100 / 60 = 1,67 → 2
 	expected = { Exclusive_DiscoBall = 2, Exclusive_GoldenGramophone = 4, Exclusive_CrystalSkull = 10, Exclusive_NeonJukebox = 25, Exclusive_GoldenPlanet = 100 }
 	crateCells = 5
 end

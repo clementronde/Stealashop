@@ -68,6 +68,17 @@ label(bCard, "ItemName", "SAMPLE")
 label(bCard, "Effect", "SAMPLE")
 make("ImageLabel", { Name = "Icon", Image = "rbxassetid://1" }, bCard)
 buyButton(bCard, "79", true)
+if V38 then -- comme la vraie v38 : une carte à elle pour l'offre ; sans carte, une offre n'est pas montrée (Clément 24/12)
+	local card = frameIn(bGrid, "Template_SleepGuards", 2)
+	label(card, "ItemName", "GUARDS + POLICE")
+	label(card, "Effect", "SLEEP 60S")
+	make("ImageLabel", { Name = "Icon", Image = "rbxassetid://1" }, card)
+	buyButton(card, "79", true)
+	local cash = v2El(V2, "CashSection").Grid
+	local pack = cash.Template:Clone()
+	pack.Name, pack.Visible = "Template_Cash10", false
+	pack.Parent = cash
+end
 if not V38 then
 	for _, name in { "Template_Cash", "Template_Speed" } do
 		local card = frameIn(bGrid, name, 1)
@@ -201,12 +212,14 @@ if ONSALE and PASS ~= "partiel" and V38 then
 	check(near(shield.UIAspectRatioConstraint.AspectRatio, 1.8782894611, 1e-4) and near(sGrid.Size.Y.Scale, 0.7105), "hauteurs de Clément gardées (une rangée)")
 end
 -- Défilement (précision de Clément, 23/12) : la hauteur de la liste suit la section montrée.
--- Sans elle, 4,22 largeurs ; avec elle, 1 / 1,8783 de plus (sa hauteur) et 0,04 (l'écart du banc entre deux blocs).
+-- Sans elle, 3,02 largeurs (24/12 : un seul pack d'argent et aucun pack de Speed, les offres sans carte ne s'affichent plus ; 4,22
+-- avant) ; avec elle, 1 / 1,8783 de plus (sa hauteur) et 0,04 (l'écart du banc entre deux blocs) : 3,5924.
 if V38 then
 	local tall = 1 / v2El(V2, "Content").UIAspectRatioConstraint.AspectRatio
-	check(near(tall, if ONSALE then 4.7924 else 4.22, 1e-3), `hauteur de la liste {tall}`)
+	check(near(tall, if ONSALE then 3.5924 else 3.02, 1e-3), `hauteur de la liste {tall}`)
 end
-check((v2Card(V2, "Lock10") ~= nil) == not ONSALE, `Lock 10 min {if ONSALE then "retiré" else "montré"}`)
+-- Attente changée exprès (Clément, 23 et 24/12 : « Oui, retire-le ») : la v38 n'a pas de carte Lock 10 min, bouclier en vente ou non.
+check((v2Card(V2, "Lock10") ~= nil) == (not ONSALE and not V38), "Lock 10 min retiré")
 local boostKeys = 0
 for _, child in bGrid:GetChildren() do
 	if string.sub(child.Name, 1, 16) == "Offer_BaseShield" then
