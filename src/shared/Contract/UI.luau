@@ -3013,6 +3013,21 @@ do
 		table.insert(UI.Screens, { Name = name, Class = "ScreenGui", Optional = true, Elements = elements })
 	end
 	theftScreen("UI_Revenge", "Thief", { "Hit_GetBack", "Hit_Close" }, { "ItemName", "ItemRarity", "ItemRate", "CopyLabel", "ActionLabel", "GetBackButton.PriceText" })
+	-- L-1052 (Clément 25/12 ; Features.RevengeList) : la bande des deux autres voleurs, éteinte au repos (Visible = false). Les noms de
+	-- ses lignes existent aussi dans le panneau : à chercher depuis la ligne.
+	local revengeElements = UI.Screens[#UI.Screens].Elements
+	local alone = "un voleur à la fois"
+	table.insert(revengeElements, { Path = "Panel.Others", Class = "GuiObject", Optional = true, Note = alone })
+	for index = 2, 3 do
+		local row = `Panel.Others.Row_{index}`
+		table.insert(revengeElements, { Path = row, Class = "GuiObject", Optional = true, Note = alone })
+		for _, name in { "ThiefName", "ItemRate", "GetBackButton.PriceText" } do
+			table.insert(revengeElements, { Path = `{row}.{name}`, Class = "TextLabel", Optional = true, Note = alone })
+		end
+		table.insert(revengeElements, { Path = `{row}.ItemName`, Class = "TextLabel", Optional = true, Note = "ligne sans le nom de l'objet" })
+		table.insert(revengeElements, { Path = `{row}.ItemIcon`, Class = "ImageLabel", Optional = true, Note = "ligne sans icône" })
+		table.insert(revengeElements, { Path = `{row}.Hit_GetBack`, Class = BUTTON, Optional = true, Note = alone })
+	end
 	theftScreen("UI_StealWin", "Victim", { "Hit_Skip" }, { "ItemName", "ItemRarity", "ItemRate" })
 end
 

@@ -33,6 +33,8 @@
 -- la place et l'interrupteur est allumé), la lumière du thème prend les valeurs de ses scripts (EventDecor.ThemeLight, pleine force).
 -- La teinte qui défile de FX_Event_Disco (Color1 à Color3) est coupée partout, décor publié ou non (Clément 24/12, oui de
 -- Cantin) : elle recolorait tout l'écran, objets et caisses compris ; CcTint du modèle reste. Le reste, sans décor : comme avant.
+-- Clément 25/12 : le décor est suivi dès qu'il arrive (plus au relevé suivant, un saut de couleur vers 1 s) ; un thème qui s'en va
+-- garde sa lumière pendant son fondu, le serveur retirant le décor juste après lui.
 --
 -- L-1038 (Clément 24/12, ZoneLifeController) : voile de la petite pluie, un thème léger de la plus basse priorité. Il s'écrit sur la
 -- lumière du jeu et sous les thèmes : il s'efface à mesure qu'un thème entre, et les valeurs « d'avant » d'un thème sont toujours
@@ -911,19 +913,22 @@ function EventThemeController.WantedAll(adminTheme: string?, running: any, boost
 	return list
 end
 
-local function refresh()
-	-- L-1023 : décor publié ou retiré pendant que le thème joue (le serveur le publie un demi-tour après l'attribut du thème).
+-- L-1023 : décor publié ou retiré pendant que le thème joue (le serveur le publie un demi-tour après l'attribut du thème).
+local function followDecor()
 	local playing: { Active } = table.clone(actives)
 	if active ~= nil then
 		table.insert(playing, active)
 	end
 	for _, state in playing do
 		local decor = decorOn(state.id)
-		if decor ~= state.decor then
+		if decor ~= state.decor and isWanted(state.id) then
 			state.decor = decor
 			state.attrs = themeAttrs(state.id, state.model, decor)
 		end
 	end
+end
+
+local function refresh()
 	local id: string? = nil
 	if on() and fixesOn() then
 		-- Lot D : plusieurs thèmes à la fois (le mode d'un seul thème sort en fondu s'il jouait).
@@ -948,6 +953,7 @@ local function refresh()
 			end
 		end
 		wanted = nil
+		followDecor()
 		if (#wantedOrder > 0 or #actives > 0 or active ~= nil) and loop == nil then
 			loop = RunService.Heartbeat:Connect(function(dt: number)
 				local okStep, err = pcall(step :: any, dt) -- :: any : ancien solveur (pcall à une valeur)
@@ -979,6 +985,7 @@ local function refresh()
 		end
 	end
 	wanted = id
+	followDecor()
 	if (id ~= nil or active ~= nil) and loop == nil then
 		loop = RunService.Heartbeat:Connect(function(dt: number)
 			local ok, err = pcall(step :: any, dt) -- :: any : ancien solveur (pcall à une valeur)
@@ -1032,6 +1039,15 @@ function EventThemeController.Start()
 			refresh()
 		end
 	end)
+	if EventDecor ~= nil then
+		local function onScene(child: Instance)
+			if child.Name == EventDecor.SceneName then
+				refresh()
+			end
+		end
+		ReplicatedStorage.ChildAdded:Connect(onScene)
+		ReplicatedStorage.ChildRemoved:Connect(onScene)
+	end
 	-- Fin à l'heure sans changement d'attribut (serveur en retard d'un tour), interrupteur à chaud : relu chaque seconde.
 	task.spawn(function()
 		while true do
