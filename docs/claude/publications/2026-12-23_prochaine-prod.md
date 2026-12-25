@@ -11,6 +11,9 @@ Lu dans le code de `59d6a98a` et dans la place DEV en Edit, sans Play et sans ri
 - **Plus de consigne après le tuto** (`TutoAfterGuide` éteint) et **barre de zone sur le tapis seulement** : `NextZoneOffMatHidden` agit maintenant seul (il est déjà à `true` pour la PROD).
 - **Partent ensemble ou pas du tout** : écran v38, panneau du hub à 5 cases et `ExclusiveCrateFive` ; modèle de barre v9 et `ZoneGoalV9` ; `SpeedOfferNextTier` et la carte Speed.
 - **La chute des joueurs** (L-1049) est à publier sans attendre : elle ne marche plus sur les avatars que Roblox crée aujourd'hui.
+- **Décidé par Cantin le 25/12** : `FrictionMeasures` part allumé ; un jour manqué ne fait plus reculer les récompenses du jour ; un objet capturé tombe toujours au sol ; home run même si l'intrus n'a rien volé ; coup à travers sa vitre même boutique verrouillée ; Long Lock sans effet pendant une panne d'alarme.
+- **Luck par paliers, le jour où `LuckLadder` part** : l'ancien pass ×2 à 199 R$ (2130518376) devient le pass ×8 (renommé, 99 R$, Id de `LuckTier8`) ; ×2 à 19 R$ : un pass **neuf** (nouvel Id de `DoubleLuck`) ; créer aussi ×4, ×16, ×32, ×64. Ne jamais baisser le prix de l'ancien pass.
+- **Zone 7 : force 8M** (la zone 6 demande 4M). Seul, il faut une arme de la zone 7 (Giant Nigiri, Giant Chopsticks) ou la Fish Bone (zone 8) ; au Magma Hammer, à deux. Vérifier avant d'ouvrir la zone 7 en PROD qu'au moins une de ces armes y est en vente.
 - **Essayé par Claude dans Studio, à deux joueurs, sans image** : tuto entier, vol, défense, duel, home run, police, achats. Ne remplace ni T-902, ni T-904, ni T-913.
 
 ## En bref
