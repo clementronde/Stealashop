@@ -31,7 +31,8 @@ Ton worktree part de `main` à `<commit>`. Lance d'abord `git rev-parse HEAD` : 
 
 - Typecheck A/B : `git archive <commit de base> src | tar -x -C <A>` et `cp -r src <B>`, puis `bash /c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3/typecheck.sh <A> <B>` : aucune erreur nouvelle (référence dans le skill `bancs`). Jamais typecheck2 sur le dépôt.
 - Banc de la demande : `tools/ironix/bancs/<id>-banc/run.sh` (modèle : un banc récent, `l806-banc`, `l807-banc`), interrupteur allumé = nouveau comportement, coupé = comme avant ; attentes en littéraux, jamais recalculées par la formule testée.
-- Bancs de ce que tu touches : ids trouvés par grep de tes fichiers dans le lanceur (`run-all-bancs.finale.sh`, cité en tête de `bancs.sh`), puis `bash tools/ironix/bancs/lanceur/bancs.sh lancer --repo <ton worktree> <ids…>`. Une seule passe, à la fin.
+- Lance seulement ce banc (et ceux que tu as modifiés), une fois : `bash tools/ironix/bancs/lanceur/bancs.sh lancer --repo "$(git rev-parse --show-toplevel)" <ids>`. Plus de 5 min d'attente : rends ton travail et dis ce qui reste.
+- Bancs voisins : cherche leurs ids par grep de tes fichiers dans le lanceur (`run-all-bancs.finale.sh`, cité en tête de `bancs.sh`) et donne-les dans ton rapport ; c'est le chef qui les lance.
 - Un banc existant qui rate seulement parce que ta demande change exprès son attente : dis lequel et quelle attente, ne le modifie pas.
 - Pas de Studio, pas de Play, rien sur Roblox (ni produit, ni publication).
 - 3 essais ratés sur le même point : arrête-toi (statut BLOQUÉ, ce que tu as tenté).

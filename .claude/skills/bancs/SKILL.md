@@ -26,9 +26,12 @@ Outils : `tools/ironix/bancs/lanceur/` (`bancs.sh`, `suite.sh`, `recu.pl`, `resu
 
 ## L'essentiel
 
-1. Un agent lance ses **bancs ciblés** (ceux qu'il touche) et le typecheck. La **suite complète** se lance seulement pour une version candidate importante, un changement transversal ou une publication qui l'exige (Cantin 17/12, CLAUDE.md « Tests et sortie »), par le chef, au calme ; sinon, les bancs du changement et de ses dépendances.
+1. **Qui lance quoi (Cantin, 25/12, plan A)**
+   - **Agent** : typecheck et son banc neuf ou modifié (1 à 3 ids), une fois, après son commit. Il ne lance pas les bancs voisins : il donne leurs ids au chef. Un résultat qui dépasse 5 min ne s'attend pas : il rend son travail.
+   - **Chef** : après la fusion d'un groupe de branches, une seule passe sur l'union des ids. Exception : un changement d'argent, d'achat ou de sauvegarde se vérifie avant de fusionner autre chose par-dessus.
+   - **Suite complète** : seulement pour une version candidate importante, un changement transversal ou une publication qui l'exige, par le chef, au calme (Cantin 17/12).
 2. Un banc n'est vert que si la ligne « Validation » dit OUI **pour l'arbre du commit** testé.
-3. Rouge sur un banc existant : jamais l'affaiblir. Lire le verdict (ci-dessous), puis agir.
+3. Rouge sur un banc existant : jamais l'affaiblir. Lire le verdict (ci-dessous), puis « Un banc rouge » plus bas.
 4. Arrêter par `bancs.sh arreter` / `suite.sh arreter`, jamais `TaskStop` seul (il laisse luau.exe et jetons).
 
 ## Trouver ses ids, en inscrire un neuf
@@ -45,7 +48,7 @@ Doit afficher `[OK]`, « inconnus du lanceur : aucun » et « Scripts introuvabl
 ```
 bash tools/ironix/bancs/lanceur/bancs.sh lancer --repo <dépôt ou worktree> id1 id2 …
 ```
-- Sans id : refus (`lancer --tout` seulement exprès). `--jobs N` règle le parallélisme ; au plus 14 bancs tournent à la fois sur la machine, tous agents confondus (`jeton.sh`) : si des agents prennent toutes les places, le chef met `R1_JETONS=20` devant sa commande et passe sans attendre (Cantin, 21/12) ; `F104_DELAI=<s>` (600 par défaut) rallonge le délai d'un banc long.
+- Sans id : refus (`lancer --tout` seulement exprès). `--jobs N` règle le parallélisme ; au plus 8 bancs tournent à la fois sur la machine, tous agents confondus (`jeton.sh` ; V0 du 25/12, avant 14 : à mesurer PC libre). PC libre et chef pressé : `R1_JETONS=14` devant sa commande. Si Cantin joue sur ce PC, ne pas monter ; `F104_DELAI=<s>` (600 par défaut) rallonge le délai d'un banc long.
 - Dossier du lancement : `.lancements-bancs/<date>-<commit>[-k]/` ; le relire plus tard : `bancs.sh etat <dossier>`.
 - Lancer **après le commit** : le reçu note l'arbre `src` réel (modifications locales comprises). Rien ne doit changer dans `src` pendant le lancement.
 - Code de sortie 0 = tout SUCCES ou DESACTIVE, au moins un SUCCES, `src` inchangé.
@@ -86,10 +89,26 @@ bash tools/ironix/bancs/lanceur/suite.sh lancer [--repo D] [--jobs N] [--forcer]
 - a171 tourne seul dans une phase 2 réservée. Verdict : VERT, ROUGE (liste donnée) ou INCOMPLET (délais, a171 sans empreinte). Un lancement INCOMPLET se complète : `suite.sh a171`, `suite.sh verdict <suite>`.
 - Attendre la fin sans relancer ; ne rien changer dans `src`.
 
+## Un banc rouge (Cantin, 25/12, plan A)
+
+Lire l'échec, puis choisir. Une minute de lecture, pas un chantier.
+
+| Cause | Quoi faire |
+| --- | --- |
+| Le jeu est cassé | corriger le jeu |
+| Une décision a changé la règle, et le banc touche argent, achats, récompenses, sauvegardes, vol, tuto ou droits admin | mettre l'attente à jour dans le banc lui-même |
+| Une décision a changé la règle, ailleurs | **archiver** le banc |
+| Cause pas claire | le dire au chef ; ne pas archiver |
+
+- **Archiver** : dans le lanceur, mettre `#archive ` devant la ligne du banc, et ajouter une ligne à `tools/ironix/bancs/ARCHIVES.md` (id, date, décision qui l'a périmé). Les fichiers restent. Un banc archivé n'est pas un banc réussi. Le rouvrir : retirer `#archive `.
+- Plus aucune enveloppe ni correctif posé autour d'un vieux banc, et plus d'agent chargé d'en réparer une liste.
+
 ## Écrire ou changer un banc
 
 - Un banc calcule ses attentes en **littéraux**, jamais avec la formule qu'il teste.
 - Une décision change exprès une attente : mettre l'attente à jour (garder une copie `.avant-<id>`), jamais l'affaiblir ni retirer le contrôle.
+- Vérifier un résultat (argent, objet, état, refus), jamais le texte du code, la place d'un bloc ni la valeur d'un interrupteur : ce sont ces attentes qui se périment.
+- Les mutants se rejouent quand le banc ou la règle change, pas à chaque passage.
 - Un banc doit afficher un nombre de vérifications réelles ; « 0 vérification » n'est pas un succès.
 - Bancs hors dépôt connus pour tromper : **a181** (ECHEC_JEU : K21 à passer en SAUTÉ), **a96** (ERREUR_BANC : fichiers absents), a92 (`coupe.sh` ligne 57), **a71** (ne vérifie plus rien depuis le 13/11), a540 (compte 1). Les trois premiers rougissent la suite tant qu'ils ne sont pas corrigés : le dire, ne pas les masquer. Rouges anciens connus : liste de la passation, tenue là seulement.
 

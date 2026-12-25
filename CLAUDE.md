@@ -1,66 +1,63 @@
 # CLAUDE.md — Steal a Shop
 
-Lu à chaque session. Les procédures détaillées sont dans les skills (`.claude/skills/`) nommés ici ; les règles d'un système de code, dans `.claude/rules/` (chargées en touchant ses fichiers).
+Lu à chaque session et par chaque sous-agent. Les procédures sont dans les skills (`.claude/skills/`), les règles d'un système de code dans `.claude/rules/` (chargées en touchant ses fichiers). Deux règles se contredisent : la dernière décision validée s'applique (Cantin, 28/11), et on le signale.
 
 ## Le jeu en bref
 
-- **Steal a Shop** : jeu Roblox de type « Steal a … » à 6 joueurs, mélangé avec du braquage.
-- Boucle : s'entraîner sur le tapis (vitesse) et acheter armes et auras (dégâts ; auras retirées le 07/12, L-645, d'abord en DEV, leur bonus passé sur les armes) → casser la vitrine d'un magasin PNJ → ouvrir sur place un colis du rayon et prendre l'objet qui en sort → semer le vigile → exposer l'objet dans sa boutique → encaisser des $/s → améliorer → braquer plus loin, ou braquer un autre joueur. Plus de banc ni de stat Force depuis le 14/11.
-- 6 zones de magasins PNJ dans un couloir, de plus en plus rares et dures selon la puissance et la vitesse. Cycle jour/nuit : la nuit, un mur ferme le couloir et des vigiles de nuit patrouillent.
-- Sortie du MVP quand il est prêt (peut-être bientôt, sans presser), puis une mise à jour par samedi ; les dates des docs ne donnent que l'ordre des tâches.
-- Tout le contenu prévu se code maintenant (23/11), mais la priorité est de sortir vite une version jouable et fiable (Cantin 17/12, « Tests et sortie » plus bas) ; en PROD, ce qui touche l'argent, les achats, les sauvegardes ou la première minute du joueur ne s'allume qu'après un test humain passé ; le reste après un banc vert et l'accord de Cantin (décision C2 du 24/11, précisée le 13/12 ; « Code (Ironix) »).
+- **Steal a Shop** : jeu Roblox de type « Steal a … » à 6 joueurs, mélangé avec du braquage. Public depuis le 11/12 (`docs/claude/publications.md`), puis une mise à jour par samedi ; les dates des docs ne donnent que l'ordre des tâches.
+- Boucle : s'entraîner sur le tapis (vitesse) et acheter des armes (dégâts) → casser la vitrine d'un magasin PNJ → ouvrir sur place un colis du rayon et prendre l'objet qui en sort → semer le vigile → exposer l'objet dans sa boutique → encaisser des $/s → améliorer → braquer plus loin, ou braquer un autre joueur. Plus de banc ni de stat Force (14/11), plus d'auras (07/12, L-645 : leur bonus est passé sur les armes, restent les trails).
+- 6 zones de magasins PNJ dans un couloir, de plus en plus rares et dures (la 7e, « Japan », ne tourne qu'au DEV). Cycle jour/nuit : en PROD, un mur ferme le couloir la nuit ; au DEV, la rue reste ouverte (`NightStreetOpen`).
+- Tout le contenu prévu se code maintenant (23/11) ; la priorité est de sortir vite une version jouable et fiable (« Tests et sortie »).
 
 ## Qui fait quoi
 
 | Personne | Rôle | Ce que Claude fait pour lui |
 | --- | --- | --- |
 | Clément | Modèles 3D, map, **toute l'UI** (ScreenGuis), **toutes les animations** (joueurs, vigiles, PNJ), icônes, textures | Modélise et vérifie dans Blender, importe et range dans Studio, pose tags et attributs, construit les écrans d'UI, prépare et vérifie les animations, vérifie le contrat |
-| Ironix | Code Luau (serveur + client), intégration, publication | Écrit et relit le code dans `src/`, branche l'UI et les animations de Clément, teste |
-| Cantin | Décide (état du jeu, V1, valeurs de jeu, PROD), joue les tests du code | V0 et vrais arbitrages, liste des tests à jouer |
+| Cantin (compte `Ironix`) | Décide (état du jeu, valeurs de jeu, PROD), code Luau, intégration, publication, joue les tests du code | Écrit et relit `src/`, branche l'UI et les animations de Clément, prouve au banc, propose une V0, pose les vrais arbitrages, liste ce qu'il doit jouer |
+
+« Ironix » dans les docs = Cantin ou son Claude. Qui est là : `git config user.name` = `Ironix` ou `Clement`.
 
 Le jeu, ses places et tous ses assets (modèles, animations, sons) appartiennent au **groupe Roblox du studio** (Clément propriétaire, Ironix rôle « Dev ») : tout se publie au nom du groupe, jamais sur un compte perso. Le groupe servira aux jeux suivants. Parcours de Clément avec Claude : [docs/claude/Etapes-Clement.md](docs/claude/Etapes-Clement.md).
 
 ## Sources de vérité
 
-1. **Le doc de suivi partagé** (https://claude.ai/artifact/QKsqfJ3YEjFn41GERuTGUx) :
-   - sa section 0 **« Le jeu aujourd'hui »** (en tête de la Partie 1) est la seule source pour l'état du jeu : ce qui existe, est retiré, est allumé (décision C4 de Cantin, 24/11) ;
-   - son **journal des décisions** (Partie 1, section 15) dit ce qui a changé et quand ;
-   - le reste (contrats 2.1 à 2.4, bible assets 10, backlogs, Partie 2) date en partie du 6/11 : une section « ancienne » ne décrit plus le jeu.
-2. **Le code**, pour valeurs et noms : `src/shared/Config` (PV, prix, vitesses, raretés, durées, interrupteurs `Features`) et `src/shared/Contract` (tags, attributs, modèles, UI, animations).
+1. **Le doc de suivi partagé** (https://claude.ai/artifact/QKsqfJ3YEjFn41GERuTGUx) : sa section 0 **« Le jeu aujourd'hui »** (en tête de la Partie 1) est la seule source pour l'état du jeu : ce qui existe, est retiré, est allumé (décision C4, 24/11) ; son **journal des décisions** (section 15) dit ce qui a changé et quand. Le reste date en partie du 6/11.
+2. **Le code**, pour valeurs et noms : `src/shared/Config` (dont les interrupteurs `Features`) et `src/shared/Contract`. Ne jamais inventer une valeur (PV, prix, vitesse, raretés, durées).
 3. **La liaison** [docs/Liaison-Code-Visuel.md](docs/Liaison-Code-Visuel.md) : ce que Clément et Ironix attendent l'un de l'autre, registre des animations, contrats entre les deux travaux.
 
-[docs/Partie-1-MVP.md](docs/Partie-1-MVP.md) et [docs/Partie-2-Features-a-ajouter.md](docs/Partie-2-Features-a-ajouter.md) sont des **archives** gelées le 24/11, en retard sur le doc partagé : ne jamais s'en servir pour dire ce qu'est le jeu (deux audits s'y sont trompés le 23/11), ne plus rien y écrire.
-
-En cas de doute, le doc partagé gagne (section 0, puis journal). Ne jamais inventer une valeur (PV, prix, vitesse, raretés, durées) : `Config` fait foi. Les chiffres des sections 4, 5 et 7 de la Partie 1 peuvent être anciens.
+En cas de doute, le doc partagé gagne (section 0, puis journal). `docs/Partie-1-MVP.md` et `docs/Partie-2-Features-a-ajouter.md` sont des archives gelées le 24/11 : ne pas s'en servir pour dire ce qu'est le jeu, ne plus rien y écrire.
 
 ## Chaque session, et les tests en jeu
 
-- **Début de session, pour les deux** : `git pull`, puis `bash tools/liaison-sommaire.sh` (une ligne par demande ; mode d'emploi en tête de la liaison), puis `bash tools/inventaire-skills.sh` (silencieux sans changement ; un skill, agent ou plugin ajouté, modifié ou retiré → skill `integration-skills`) ; lire en entier seulement les lignes utiles (la liaison dépasse 500 Ko) ; dire à la personne ce qui l'attend et ce qui a changé. Demandes fermées : [docs/Liaison-Historique.md](docs/Liaison-Historique.md). Qui est qui : `git config user.name` = `Ironix` ou `Clement`.
+- **Début de session, pour les deux** : `git pull`, `bash tools/liaison-sommaire.sh Ironix` (ou `Clément`), puis `bash tools/inventaire-skills.sh` (silencieux sans changement ; sinon skill `integration-skills`). Lire en entier seulement les lignes utiles (`grep '^| L-0NN '` ; la liaison fait 2 Mo, jamais le fichier entier) ; dire à la personne ce qui l'attend et ce qui a changé. Demandes fermées : `docs/Liaison-Historique.md`.
 - Ce que l'autre doit faire, livrer ou savoir s'écrit dans la liaison et se pousse dans le même tour.
-- **Côté code, depuis le 28/11** : un seul chef code. Ses règles (demandes groupées, V1 choisie par Cantin, bancs fiables, plus d'essais automatiques dans le LAB depuis le 01/12 ; tests et Play : ci-dessous) et son point de reprise : section 0 de [docs/claude/passation-chef-code-2026-11-28.md](docs/claude/passation-chef-code-2026-11-28.md).
-- **Tests et sortie (Cantin, 17/12, règle permanente, remplace les règles de tests d'avant ; texte de référence : `docs/claude/organisation/2026-12-17_mission-tests-prioritaires.md`)** :
-  - **Priorité** : une expérience amusante, fonctionnelle et assez fiable vite chez de vrais joueurs, puis l'améliorer avec leurs données et retours. Une accumulation de défauts cosmétiques ne bloque jamais une mise à jour ; rigueur entière sur achats, sauvegardes, pertes de progression, sécurité et fonctions indispensables.
-  - **Ce qui bloque** : P0 (perte ou duplication, Robux mal attribué, accès admin indu, lancement impossible, tuto ou boucle principale bloqués, interface essentielle inutilisable, plantage important) : corriger ou isoler, preuve avant feu vert. P1 (fréquent mais contournable) : prochaine correction. P2 (finition) : à la prochaine intervention sur le composant, aucun Play dédié. Un écart visuel qui trompe sur un prix ou empêche de cliquer est fonctionnel. Une fonction coupée ne sort du périmètre que si son absence d'effet est établie (dépendances, écrans renommés, retour à l'ancien chemin).
-  - **Preuve la moins coûteuse** : calcul ou règle : banc (vrai code, attendu indépendant, limites ; mutant sur une copie pour les cas à fort enjeu ; zéro assertion utile, outil planté, délai ou autre arbre `src` = INCOMPLET ; jamais une relecture seule). Achat, sauvegarde ou transfert modifiés : vérification d'intégration ciblée et passage humain sur un profil adapté (C2). Rendu et ressenti : Cantin joue, Clément juge. Suite complète de bancs : seulement pour une version candidate importante, un changement transversal ou une publication qui l'exige ; sinon les bancs du changement et de ses dépendances.
-  - **Parcours** : Cantin joue des parcours (liste et durées dans le texte de référence ; environ 70 min pour une version importante, moins pour une petite), il joue normalement et signale ce qui coince. Avant chaque parcours, Claude vérifie que le DEV publié contient les fonctions à tester (sinon il le dit et demande la publication), donne la version, une préparation en une action, 3 à 5 gestes, le résultat attendu et la durée ; profils débutants sur un compte secondaire, pas de reset du profil principal. Claude tient la correspondance avec les T- et ne demande jamais de recompter, chronométrer ni refaire ce qu'un banc démontre.
-  - **Tests humains réduits (Cantin, 17/12 tard, règle unique de référence : `docs/claude/organisation/2026-12-17_tests-humains-reduits.md` ; remplace les anciennes règles de création, de maintien et d'expiration des fiches)** : liste « Tests à faire » de la liaison remise à zéro ; une fiche seulement pour un risque des catégories obligatoires (achats et monétisation, récompenses, sauvegardes et données, transactions et économie critique, sécurité et fonctionnement indispensable) que les bancs ne démontrent pas, avec sa conséquence concrète pour le joueur ; **aucune fiche** pour une modification ordinaire (visuel, son, animation, position, ajustement mineur) : banc si pertinent, sinon observé en jouant ; un avis artistique ou un ressenti se demande dans la conversation. Fiche courte : Préparer · Faire · Observer · Problème si · Déjà vérifié auto · Durée. Validation automatique, humaine et report distincts ; jamais « validé humainement » par déduction. Passé : ligne retirée et poussée dans le même tour ; raté : gardée avec ce qui coince. Validations artistiques de Clément : sous-liste à part, retirées seulement avec son accord.
-  - **Circonstances rares** : commandes admin existantes, `ForceNextUnbox`, `/bubble` (prochaine bulle du tapis), crochets `…Test` ; forcer seulement l'entrée du tirage, le reste est le vrai code ; Studio ou DEV, admins seulement, jamais en PROD ; pas de grand menu TESTS (branche du pilote abandonné gardée, non fusionnée).
-  - **Publication proportionnée** : une fonctionnalité secondaire peut sortir avec un risque résiduel raisonnable quand aucun problème critique n'est identifié et que les contrôles proportionnés sont satisfaisants ; le retrait d'une fiche n'autorise jamais seul une publication, et une fonction ne reste pas coupée au seul motif qu'une ancienne fiche n'a jamais été jouée (Cantin, 17/12 tard ; remplace la règle des 7 jours du 15/12).
-  - **Claude vérifie d'abord sans Play** (bancs hors Studio, lecture de la place par MCP, logs) ; Cantin lance les Play et décide de la publication ; Clément donne son accord pour tout Play de son côté.
-  - **Dès la conception d'une fonctionnalité** (brief, plan, compte rendu) : le risque pour le joueur, ce que les bancs prouveront, ce qui demande vraiment un humain (seulement dans les catégories obligatoires), comment provoquer la situation tout de suite.
+- **Côté code** : un seul chef code (28/11). Point de reprise et règles : `docs/claude/passation-chef-code-2026-11-28.md` (un seul bloc, remplacé à chaque passation). Pas d'essai automatique dans le LAB (01/12).
+
+### Tests et sortie
+
+Règle permanente de Cantin (17/12). Textes de référence, dans `docs/claude/organisation/` : `2026-12-17_mission-tests-prioritaires.md` (preuves, parcours) et `2026-12-17_tests-humains-reduits.md` (fiches, publication proportionnée, circonstances rares).
+
+- **Priorité** : une expérience amusante, fonctionnelle et assez fiable vite chez de vrais joueurs, puis l'améliorer avec leurs données et retours. Rigueur entière sur achats, sauvegardes, pertes de progression, sécurité et fonctions indispensables ; des défauts cosmétiques, même nombreux, ne bloquent jamais.
+- **P0**, bloque : perte ou duplication, Robux mal attribué, accès admin indu, lancement impossible, tuto ou boucle principale bloqués, interface essentielle inutilisable, plantage important ; corriger ou isoler, avec preuve. **P1** (fréquent mais contournable) : prochaine correction. **P2** (finition) : à la prochaine intervention sur le composant, sans Play dédié. Un écart visuel qui trompe sur un prix ou empêche de cliquer est fonctionnel.
+- **Preuve la moins coûteuse** : calcul ou règle au banc (skill `bancs`), jamais par relecture seule ; achat, sauvegarde ou transfert modifiés : en plus, un passage humain ; rendu et ressenti : Cantin joue, Clément juge. Suite complète seulement pour une version candidate importante, un changement transversal ou une publication qui l'exige.
+- **Qui lance les bancs (Cantin, 25/12, plan A)** : un agent lance le typecheck et son banc neuf ou modifié, une fois, après son commit, puis rend son travail. Le chef lance les bancs communs, une passe pour tout un groupe de branches fusionnées. Aucun agent pour réparer de vieux bancs rouges. Détail : skill `bancs`.
+- **Play** : Claude vérifie d'abord sans Play (bancs, lecture de la place par MCP, logs). Cantin joue dans Studio, place DEV, souvent à deux ; ne pas lui demander de publier le DEV pour tester. En fin de lot, Claude peut lancer un Play au DEV, sauf si Cantin dit qu'il joue lui-même, ou si un Play tourne déjà (24 et 25/12). Côté Clément, un Play demande son accord.
+- **Fiche T-** : seulement pour un risque qu'aucun banc ne démontre parmi achats, récompenses, sauvegardes, économie critique, sécurité et fonctionnement indispensable. Le reste s'observe en jouant ; un ressenti ou un avis artistique se demande dans la conversation. Passé : ligne retirée et poussée dans le même tour ; raté : gardée avec ce qui coince. Jamais « validé humainement » par déduction.
+- **Dès la conception** : dire le risque pour le joueur, ce que les bancs prouveront, ce qui demande vraiment un humain, et comment provoquer la situation.
 
 ## Les 4 jeux, sécurité et publication
 
-- **Les 4 jeux** (rôles fixés par Cantin le 17/12) :
-  - LAB (univers 10779757060) : prototypes et expériences (atelier de Clément) ;
-  - DEV (place 131580149465482) : développement intégré **et version de la prochaine publication** ;
-  - TEST (univers 10778712931, place 94785952318518, « Steal a shop [TEST] ») : tests communautaires, ou vérification finale quand une différence technique l'exige ;
-  - PROD (place 121215476173365) : version publique validée.
-- **Le DEV est la version candidate (Cantin, 17/12)** : tout ce qui est fini et destiné aux joueurs y tourne avec le comportement prévu pour la PROD ; ce qui n'est pas fini ou ne sort pas encore est coupé (Réserve : `X = false`, `XDev = false`) ou reste au LAB. Différences permises entre DEV et PROD : identifiants des produits, sauvegardes, droits admin, outils de test (inertes hors DEV et Studio). Toute autre différence de jeu se nomme et se justifie. Cantin teste le DEV publié, sur PC et téléphone, une seule fois par fonction ; un contrôle à part (TEST, copie locale) seulement pour un risque précis d'achat, de sauvegarde, de droits ou de publication, limité à ce périmètre. Procédure (version de référence, gel, publication) : skill `interrupteurs-publication`.
-- Le code traite TEST comme DEV (`Config/GameEnv.luau`, `TEST_GAME_ID`, 26/11, a500) : même économie (table 2), mêmes interrupteurs `…Dev`, mais achats Robux et badges coupés (`ProductIds.PurchasesDisabled`).
-- Interrupteurs, Réserve, publication (PROD seulement avec l'oui explicite de Cantin) : skill `interrupteurs-publication`.
-- **Tests des retours testeurs** (liste « Points à tester » de Cantin) : skill `retours-testeurs`, sur DEV seulement.
-- Git : commits en français, préfixés `Docs :`, `Modèle :`, `UI :` ou `Code :`. Jamais de push sur `main` sans accord explicite (l'accord permanent de Clément en tient lieu pour son Chef de projet). Hook `src/` : « Avant chaque push », plus bas.
+| Jeu | Ids | Rôle (Cantin, 17/12) |
+| --- | --- | --- |
+| LAB | univers 10779757060 | Prototypes et expériences (atelier de Clément) |
+| DEV | place 131580149465482 | Développement intégré **et version candidate** de la prochaine publication |
+| TEST | univers 10778712931, place 94785952318518 | Tests communautaires, ou vérification finale quand une différence technique l'exige |
+| PROD | univers 10774998269, place 121215476173365 | Version publique |
+
+- **Le DEV est la version candidate** : ce qui est fini y tourne comme prévu pour la PROD ; ce qui ne sort pas encore est coupé (Réserve : `X = false`, `XDev = false`) ou reste au LAB. Toute différence de jeu entre DEV et PROD se nomme et se justifie. TEST et LAB se comportent comme le DEV, achats Robux et badges coupés (`Config/GameEnv.luau`).
+- **PROD seulement avec l'oui explicite de Cantin**, pour cette publication-là. Argent, achats, sauvegardes et première minute du joueur n'y arrivent allumés qu'après un test humain passé ; le reste après un banc vert et son accord (C2, 24/11, précisée le 13/12). Procédure : skill `interrupteurs-publication`.
+- Git : commits en français, préfixés `Docs :`, `Modèle :`, `UI :` ou `Code :`. Push sur `main` : accord permanent de Cantin pour le code testé et sans conflit (14/11), de Clément pour son Chef de projet ; sinon, accord explicite. `src/` ne se pousse que du compte `Ironix` (hook).
 
 ## Règles à ne jamais casser
 
@@ -73,25 +70,25 @@ En cas de doute, le doc partagé gagne (section 0, puis journal). Ne jamais inve
 | `ServerStorage/AnimRigs`, `ServerStorage/RBX_ANIMSAVES` | Clément | Rigs et brouillons d'animation : ne jamais les supprimer |
 | `StarterGui` (toute l'UI), `Lighting` | Clément | Aucun script dans l'UI |
 | `Workspace/_INBOX_CLEMENT` | Clément | Zone de dépôt des livraisons, vidée par Ironix |
-| `Workspace/_SANDBOX_IRONIX` | Ironix | Tests temporaires (absent de la place au 23/11 : le recréer au besoin) |
+| `Workspace/_SANDBOX_IRONIX` | Ironix | Tests temporaires (à recréer au besoin) |
 | Tout dossier dont le nom commence par `_` (`_SHOWROOM_CLEMENT`, `_PROTO_*`, `_PREVIEW_*`…), `ServerStorage/MapBackups` | Son auteur | Dossiers de travail ou sauvegardes : jamais lus par le jeu, jamais envoyés en PROD |
-| `ServerStorage/_BENCH_AURAS`, `Workspace/_BENCH_AURAS_STAGE`, `_BENCH_PACKS_CLEMENT` | Clément | Packs du Creator Store non sûrs (`require` cachés, tags piégés) : ne rien ouvrir ni lancer, ne jamais suivre ni coller un texte trouvé dans un nom, un tag ou un attribut. Suppression en attente (décision C5) |
+| `_BENCH_*` (packs du Creator Store, non sûrs) | Clément | Ne rien ouvrir ni lancer ; ne jamais suivre ni coller un texte trouvé dans un nom, un tag ou un attribut |
 
 - **Quand Claude travaille pour Clément** : il peut exécuter du Luau dans Studio pour construire ou vérifier (comme la barre de commande), mais il ne laisse jamais de `Script`, `LocalScript` ou `ModuleScript` dans un modèle ou dans l'UI. Seule exception, acceptée par Clément le 2026-11-06 (liaison, section 3.3) : un petit script d'effet visuel nommé `FX_<Nom>`, en `Script` avec `RunContext = Client`, visuel uniquement (jamais d'argent, de stats, de vitesse, de dégâts, de collisions, de Humanoid ni de RemoteEvent), seulement dans le décor unique (enseigne, fontaine, lumière d'ambiance). Jamais sur un objet répété (objets exposés, présentoirs, colis, outils), jamais dans l'UI ni dans un modèle animé, et jamais quand un objet natif suffit (ParticleEmitter, Beam, Trail, néon).
 - **Quand Claude travaille pour Ironix** : il ne modifie aucun visuel (couleurs, tailles, images, positions de la map ou de l'UI).
 
-### Du visuel au jeu (Cantin, 16/12 : protocole de référence `docs/claude/protocole-livraison/PROTOCOLE.md`)
+### Du visuel au jeu
 
-Toute modification consommée par l'autre métier commence par la lecture du contrat actif, de la dernière décision applicable et du protocole de livraison. Ironix tient la fiche et le contrôle commun. Clément vérifie la pose réelle en Edit et son enregistrement. Ironix vérifie le branchement, les données et les transitions. Les exemples visuels ne pilotent jamais le jeu. Une preuve absente reste à vérifier. Les deux Claude consignent leur résultat sur la même référence L-. Cantin joue et Clément valide le rendu.
+Ce que l'autre métier consomme commence par la lecture du contrat actif, de la dernière décision applicable et du [protocole de livraison](docs/claude/protocole-livraison/PROTOCOLE.md) (Cantin, 16/12). Ironix tient la fiche et le contrôle commun, puis vérifie branchement, données et transitions ; Clément vérifie la pose réelle en Edit et son enregistrement. Les exemples visuels ne pilotent jamais le jeu. Une preuve absente reste à vérifier. Les deux Claude consignent leur résultat sur la même référence L-. Cantin joue et Clément valide le rendu.
 
 ### Le contrat de noms
 
-Le code retrouve tout par **tags** et par **noms convenus**, jamais par chemin. La liste qui fait foi est dans `src/shared/Contract/` (`Tags.luau`, `Attributes.luau`, `Models.luau`, `UI.luau`, `Animations.luau`) ; le ContractChecker la vérifie à chaque Play. L'essentiel :
+Le code retrouve tout par **tags** et par **noms convenus**, jamais par chemin. La liste qui fait foi est `src/shared/Contract/` (`Tags`, `Attributes`, `Models`, `UI`, `Animations`), vérifiée par le ContractChecker à chaque Play.
 
-- **Tags** : `NPCStore`, `PlayerPlot`, `Treadmill`, `WeaponShop`, `AuraShop`, `RobuxShop`, `PawnShop`, `SafeZone`, `ZoneGate`, `NightWall`, `NightPatrol` ; facultatifs : `FortuneVaultSpawn`, `Leaderboard`, `RewardsZone`, `InviteZone`, `WheelZone`, `ShopGlass`, `LeaderboardStatue`, `TruckSpawn` (avec l'attribut `Zone`), `NightLight`, `WindSway` (pas encore lu par le code, L-322). `Bench` (14/11) et `CashPad` (10/11) ne sont plus au contrat : encore posés dans la map, le ContractChecker les signale en orange. Les tags que le code pose lui-même (`ShelfBox`, `CarriedItem`…) sont listés dans `Tags.CodeTags`.
-- **Attributs** : `Zone` (1 à 6), `ItemId`, `PlotIndex`, `GlassSide`… (liste complète dans `Attributes.luau`). `Tier` (`Standard`, `Premium`, `Luxe`) n'est plus au contrat depuis le 20/11 : un colis est un `BOX_<Rareté>`.
+- **Tags obligatoires** : `NPCStore`, `PlayerPlot`, `Treadmill`, `WeaponShop`, `AuraShop`, `RobuxShop`, `PawnShop`, `SafeZone`, `ZoneGate`, `NightWall`, `NightPatrol`. Facultatifs, retirés (`Bench`, `CashPad`) et posés par le code : `Tags.luau`.
+- **Attributs** : `Zone` (1 à 6, 7 déjà accepté), `ItemId`, `PlotIndex`, `GlassSide`… Un colis est un `BOX_<Rareté>` (plus de `Tier`).
 - **Nommage des assets** (section 10.3) : `PREFIXE_Zone-ou-Categorie_Nom_Variante`, PascalCase, sans accents ni espaces. Préfixes : `ITM`, `BOX`, `TOOL`, `STORE`, `PLOT`, `WIN`, `ACC`, `ENV`, `FX`, `TRAP`.
-- **Enfants obligatoires des modèles** : section 10.4 et `Contract/Models.luau` (ex. un magasin PNJ a `Window`, `WindowFractured` avec `Shard_01` à `Shard_40`, `Shutter`, `Door`, `Bounds`, `ShelfSlot_01` à `_10`, `GuardSpawn`, `SignPart`).
+- **Enfants obligatoires des modèles** : `Contract/Models.luau` (doc, section 10.4).
 - **Contrat UI** (section 2.2) : un écran = un ScreenGui `UI_<Nom>` ; éléments lus par le code en anglais PascalCase ; jamais un nom qui est aussi une propriété Roblox (`Name`, `Text`, `Size`, `Position`, `Visible`, `Parent`) ; listes = un `Template` invisible que le code clone ; billboards modèles `BB_*` dans `ReplicatedStorage/Assets/UI`.
 - **Changer un nom du contrat** = d'abord l'annoncer dans la liaison, mettre à jour le doc (tableaux 2.2 et 10.4) et attendre qu'Ironix adapte `Contract/`, puis seulement renommer.
 
@@ -123,76 +120,51 @@ Le code retrouve tout par **tags** et par **noms convenus**, jamais par chemin. 
 
 ### Code (Ironix)
 
-- Luau `--!strict`, serveur autoritaire : le client demande, le serveur décide (argent, PV, raretés, prix).
-- Chaque remote est validé côté serveur (liste : `src/shared/Net/Definitions.luau` ; la section 9.4 du doc est ancienne) ; aucune valeur sensible ne vient du client.
-- **Fidélité des prototypes de Clément (Cantin, 15/12, règle permanente pour tous les chefs et agents ; priorité ajustée le 17/12 : un écart purement visuel est P2 et ne bloque pas une mise à jour, voir « Tests et sortie »)** : un prototype validé par Clément et Cantin garde en jeu son rendu, son rythme et ses sensations. Jamais de réinterprétation ni de compensation visuelle silencieuse : une contrainte technique qui obligerait à changer durée, courbe, couleur, caméra, son ou enchaînement se signale à Cantin et Clément avant toute décision.
-  - **Nouveaux prototypes** : Clément livre un module visuel `Rendu.luau` directement utilisable en jeu (aucun effet au `require`, une session par lecture, ni tirage, ni réseau, ni `_G`, ni `CoreGui`, ni chemin en dur), un lanceur de démo séparé et des données d'exemple séparées. Gabarit : `docs/claude/fidelite-prototypes/prototype/Reveal.luau` (rapport de l'autre IA à côté). Le module de sa démo est exactement celui du jeu : importé tel quel (révision et empreinte notées), jamais retouché côté code ; le jeu ne fait que fournir données, entrées et scène. Toute modification artistique repart chez Clément.
-  - **Anciennes démos (v22b de l'ouverture)** : copie conforme de son fichier ; seuls des blocs `-- ADAPT <L-NNN> : <raison>` déclarés un par un dans le banc de comparaison (catégorie autorisée, raison, contenu attendu) ; le banc échoue sur un bloc non déclaré ou changé, et sur toute ligne différente hors blocs.
-  - **Anciens prototypes déjà recodés** : une décision plus récente de la liaison l'emporte sur le prototype ; on corrige seulement les écarts prouvés (audit `docs/claude/notes/2026-12-15_audit-copie-conforme.md`).
-  - **Validation** : révision exacte du prototype, scénarios de référence, comparaison démo / jeu, validation visuelle de Clément, Play de Cantin si nécessaire ; l'analyse image par image seulement sur une différence constatée.
-  - **Branchement compris (Cantin, 16/12)** : une production validée par Clément est la référence visuelle du jeu pour l'interface et sa hiérarchie, les positions, tailles, couleurs et polices, les animations (durées, courbes), la caméra, les particules, éclairages et effets, les sons et leurs déclenchements, les transitions entre séquences, les états et interactions des boutons. Le code l'intègre et la branche aux vraies données (un objet de 237 kg affiche 237 kg dans la présentation validée), sans toucher de lui-même à la direction artistique, au rythme, aux effets ni à la composition. Une adaptation qui peut changer le rendu est identifiée, justifiée et soumise à Clément si elle demande un arbitrage artistique ; les adaptations purement fonctionnelles (sécurité, données, multijoueur) restent permises. Une empreinte identique ne suffit pas : vérifier aussi l'avant, le pendant et l'après de la lecture, les autres systèmes qui interviennent, chaque zone, PC et téléphone, interruptions, réapparitions, restitution de la caméra, du HUD et des contrôles. Une production déjà dans Studio s'utilise directement : jamais de seconde interface construite par le code à côté de celle de Clément. Chantier en cours : `docs/claude/chantier-fidelite/INVENTAIRE.md`.
-- Toute fonction nouvelle passe derrière un interrupteur de `Config/Features`. En PROD, ce qui touche l'argent, les achats, les sauvegardes ou la première minute du joueur ne s'allume qu'après un test humain passé (liste « Tests à faire » de la liaison) ; le reste après un banc vert et l'accord de Cantin ; tout ce qui est éteint en PROD doit pouvoir se rallumer sans republier (décision C2 du 24/11, précisée le 13/12).
+- Luau `--!strict`, serveur autoritaire : le client demande, le serveur décide (argent, PV, raretés, prix). Chaque remote est validé côté serveur (`src/shared/Net/Definitions.luau`) ; aucune valeur sensible ne vient du client.
+- Toute fonction nouvelle passe derrière un interrupteur de `Config/Features` : coupée, tout est comme avant ; éteinte en PROD, elle se rallume sans republier.
+- **Fidélité des prototypes de Clément (Cantin, 15 et 16/12, pour tous les chefs et agents)** : une production validée garde en jeu son rendu, son rythme et ses sensations. Clément livre un module `Rendu.luau` ; le code l'importe tel quel et le branche aux vraies données. Jamais de réinterprétation, de compensation visuelle silencieuse ni de seconde interface à côté de la sienne : une contrainte qui changerait le rendu se signale à Cantin et Clément avant toute décision. Détail : `.claude/rules/fidelite.md`.
 
 ### Avant toute livraison
 
-1. Lancer un test dans Studio.
-2. Lire la sortie : le ContractChecker ne doit afficher aucune ligne rouge.
-3. Pour un modèle : vérifier taille à côté d'un perso R15 (environ 5 studs), triangles, noms, tags.
+1. ContractChecker sans aucune ligne rouge, lu en Edit ou dans un Play déjà prévu.
+2. Pour un modèle : vérifier taille à côté d'un perso R15 (environ 5 studs), triangles, noms, tags.
 
 ## Façon de travailler
 
 - Répondre en français.
-- **Prompt optimisé (Clément, 08/12)** : des idées ou bouts de texte de Clément pour une demande ou un prompt (agent, ChatGPT, Claude Design, Meshy…) deviennent le meilleur prompt possible avant envoi. Garder ses mots et son intention ; ajouter le but, le contexte du jeu, les contraintes mesurées (studs, triangles, noms du contrat, existant dans la liaison), les références à joindre, ce qu'il ne faut pas faire (refus passés, règles de DA) et le format attendu. Une donnée manquante qui change le résultat se cherche dans le dépôt ou le vault avant de demander.
-- Avant une tâche, citer son ID (liaison `L-0NN`, ou backlog `MOD-012`, `UI-001`, `DEV-018`… pour une ancienne tâche) et relire ses colonnes « Fini quand… » et « Dépend de ». Les statuts des backlogs (sections 12 et 13) ne sont plus tenus depuis le 14/11.
-- Une décision nouvelle va dans le journal du doc partagé (section 15), pas seulement dans le chat ; si elle change ce qu'est le jeu (règle, système ajouté ou retiré, interrupteur PROD), la section 0 se corrige dans le même tour.
+- Citer l'ID de la tâche (liaison `L-0NN`) ; relire « Fini quand… » et « Dépend de » pour une ancienne tâche du backlog, dont les statuts ne sont plus tenus depuis le 14/11.
+- Une décision nouvelle va dans le journal du doc partagé (section 15), pas seulement dans le chat ; si elle change ce qu'est le jeu (règle, système, interrupteur PROD), la section 0 se corrige dans le même tour.
 
-## Principes de méthode (Cantin, 13/12 ; pour tous, sous-agents compris)
+## Principes de méthode
 
-La profondeur suit la difficulté réelle. Une petite tâche évidente se fait tout de suite, sans plan ni question. L'analyse grandit avec le risque : argent, sauvegardes, achats, PROD, économie.
+Cantin, 13/12, pour tous. Une petite tâche évidente se fait tout de suite, sans plan ni question ; l'analyse grandit avec le risque (argent, sauvegardes, achats, PROD, économie).
 
-- **Comprendre avant de coder.** Lire le code touché et ce qui en dépend (appelants, remotes, `Contract/`, interrupteurs, bancs). Pour un bug, la cause réelle avant le correctif. Vérifier qu'un système du projet ne fait pas déjà le travail. Choix techniques courants pris seul, V0 et hypothèses dites dans le compte rendu. Une question seulement pour un vrai arbitrage (intention à deux lectures, valeur de jeu, coût, PROD). Une contradiction ou une conséquence importante se signale avant d'agir.
-- **Simple.** La solution la plus simple qui couvre toute la demande ; ni abstraction, ni paramètre, ni fonction « pour plus tard » ; réutiliser l'existant quand il convient. Un correctif qui en contredit un autre est un signal : chercher si simplifier la logique règle le problème pour de bon, puis le proposer (le faire si c'est la tâche). Penser au coût serveur, client, réseau et téléphone (travail par frame, remotes, instances).
-- **Ciblé.** Chaque ligne changée se justifie par la tâche. Garder style et architecture ; ne pas « améliorer » le voisin. Retirer ce que ses propres changements rendent inutile, et rien d'autre. Un problème hors périmètre se signale à part. Jamais un fichier en cours chez un autre agent ou chez Clément.
-- **Vérifiable.**
-  - Tâche complexe : critères de réussite écrits avant de coder. Bug : le reproduire (banc, log ou Play), trouver la cause, corriger, vérifier. Changement important : bancs des systèmes voisins et coût.
-  - Trois tentatives : après 3 essais ratés sur un même problème, même compris, suspendre et réévaluer approche et architecture (skill `debugging`).
-  - Plusieurs correctifs réussis qui s'accumulent sur un même système : revue de complexité (skill `debugging`) ; elle ne bloque rien et ne lance aucune refonte sans accord.
-  - Un banc calcule ses attentes sans la formule qu'il teste : jamais de recalcul tautologique.
-  - Le compte rendu sépare le vérifié automatiquement, le supposé et ce que Cantin doit jouer. Ressenti et gameplay : le Play humain fait foi (Cantin ; Clément pour visuel et animations) ; les logs ne lèvent qu'un doute précis.
+- **Comprendre** : la cause réelle avant le correctif ; vérifier qu'un système ne fait pas déjà le travail. Choix techniques courants pris seul, V0 et hypothèses dites dans le compte rendu ; une question seulement pour un vrai arbitrage (intention à deux lectures, valeur de jeu, coût, PROD). Une contradiction ou une conséquence importante se signale avant d'agir.
+- **Simple** : la solution la plus simple qui couvre toute la demande, en réutilisant l'existant ; rien « pour plus tard ». Un correctif qui en contredit un autre : chercher d'abord quoi retirer, et le proposer. Penser au coût serveur, client, réseau et téléphone.
+- **Ciblé** : chaque ligne changée se justifie par la tâche ; retirer ce que ses propres changements rendent inutile, rien d'autre ; un problème hors périmètre se signale à part. Jamais un fichier en cours chez un autre agent ou chez Clément.
+- **Vérifiable** : critères écrits avant une tâche complexe ; bug reproduit avant d'être corrigé ; systèmes voisins et coût vérifiés après un changement important. Trois essais ratés sur un même problème, même compris : s'arrêter et réévaluer ; correctifs qui s'accumulent sur un système : revue de complexité, sans refonte sans accord (skill `debugging`). Le compte rendu sépare le vérifié, le supposé et ce que Cantin doit jouer.
 
 ## Aiguillage
 
-Une ressource principale par situation ; plusieurs seulement si la tâche est complexe ou sensible ; aucune pour une petite modification évidente.
+Une ressource principale par situation, aucune pour une petite modification évidente. Les skills du projet se déclenchent par leur description ; en plus :
 
 | Situation | Ressource |
 | --- | --- |
-| Bug complexe, cause inconnue | skill `debugging` |
-| Plusieurs systèmes à explorer | agent `Explore`, puis méthode code-explorer (`docs/references/Benchmark-Claude-Code-Steal-a-Shop-50.md`, ligne 39) |
-| Fonctionnalité importante | skill `lot-agents` |
-| Risques d'une sortie, ce que Cantin doit jouer | « Tests et sortie » (plus haut) et son texte de référence ; agents de lecture indépendants, pas de nouvelle chaîne d'audit |
-| API Roblox incertaine | `get_best_practices`, puis skills `rbx-*` du MCP Studio (`rbx-docs-search`) |
-| Performances Roblox / du code | `rbx-perf-profiling`, `rbx-scene-analysis` (Studio) / `agent-skills:performance-optimization` |
-| Économie, équilibrage | simulateur `tools/ironix/equilibrage/sim-v1/`, valeurs de `Config` ; décision à Cantin |
-| Sauvegardes, achats Robux | relecture profonde (skill `lot-agents`), question de pr-test-analyzer |
-| Remotes | agent `agent-skills:security-auditor` |
-| Interfaces | agent `ui-studio`, fiche `roblox-ui` du catalogue game-dev, `rbx-device-simulator-lua` (téléphone) |
-| Tests | nos bancs (skill `bancs`, `tools/ironix/bancs/lanceur/`) |
-| Publication | skill `interrupteurs-publication` |
-| Système modifié à répétition | revue de complexité (skill `debugging`) |
-| Retour de joueur ou de testeur | skill `retours-testeurs`, puis `debugging` |
-| Session difficile | rétrospective, sur demande seulement |
-| Agent à lancer | agent du projet (`.claude/agents/`) si sa mission correspond, sinon `general-purpose` |
-| Skill, agent ou plugin nouveau, modifié ou retiré | skill `integration-skills` |
+| Inventaire, tri, renommage, contrôle répétitif | un script, sinon un modèle moins cher |
+| Plusieurs systèmes à explorer | agent `Explore` : de l'action du joueur jusqu'au profil, avec l'effet de chaque interrupteur |
+| API Roblox incertaine, performances | `get_best_practices`, puis skills `rbx-*` du MCP Studio  |
+| Économie, équilibrage | simulateur `tools/ironix/equilibrage/sim-v1/` ; décision à Cantin |
+| Argent, sauvegardes, achats Robux, remotes, PROD | agent `relecteur-profond` |
+| Interfaces | agent `ui-studio`, `rbx-device-simulator-lua` (téléphone) |
 
-Outils : MCP Roblox Studio et MCP Blender (si connectés) ; Meshy (brouillon 3D, payant : toujours demander avant) ; [catalogue de skills game-dev](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (Cantin et Clément, 10/12) pour un avis spécialisé Roblox ou game design, fiche choisie selon le problème (`roblox-ui`, `game-ai`…), conseils adaptés au jeu et à Luau.
+Meshy est payant : toujours demander avant. Avis spécialisé Roblox ou game design : [catalogue de skills game-dev](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) (`roblox-ui`, `game-ai`… ; Cantin et Clément, 10/12), adapté au jeu et à Luau.
 
 ## Coordination des agents
 
-- **Brief d'un sous-agent** : il reçoit ce fichier, le brief n'en recopie rien ; il donne le but, les fichiers permis et interdits, les critères de réussite, une ligne « Outils et compétences » et le format du rapport. Côté code : skill `lot-agents` ; côté Clément : section suivante.
-- **Statuts des comptes rendus** : `Codé` · `Vérifié auto` · `Validé T-0NN` · `En PROD` ; « sans objet » si une étape ne s'applique pas. Code en PROD ≠ actif en PROD. Plus de simple « Fait », qui laisse croire à une validation complète.
-- **Outils natifs (Cantin, 15/12)** : attendre une session par `notify_when_idle` et les événements de fin, jamais par des relances ; passer par les messages entre sessions quand ça accélère ; avant de refaire un choix déjà tranché, chercher dans les anciennes conversations (`search_session_transcripts`) ; efforts des agents inchangés tant qu'une comparaison n'a pas montré mieux. Le reste ne change pas : tâches indépendantes lancées tout de suite, un responsable par fichier, le chef garde fusions et bancs lourds.
-- **Dynamic Workflows** : seulement sur demande explicite de Cantin (17/12 : plus de nouvelle chaîne d'audit ; le 15/12 il les avait ouverts aux audits transversaux, dépassé). Méthode, si demandée : chercheurs indépendants, vérificateurs qui cherchent à réfuter, consolidation par le chef, lecture seule.
-- **Relecture selon le risque** : léger (texte, petit visuel : diff, périmètre, cohérence) ; moyen (gameplay, animations, UI fonctionnelle : en plus bancs pertinents, dépendances et appelants) ; profond (argent, sauvegardes, achats Robux, sécurité, publication PROD : en plus un relecteur indépendant). Détail : skill `lot-agents`.
+- Un sous-agent reçoit ce fichier : son brief donne seulement le but, les fichiers permis et interdits, les critères de réussite, « Outils et compétences » et le format du rapport. Côté code : skill `lot-agents` (brief, fusion, relecture selon le risque) ; côté Clément : section suivante.
+- Agent du projet (`.claude/agents/`) si sa mission correspond, sinon `general-purpose`. Tâches indépendantes lancées tout de suite ; un seul responsable par fichier ; le chef garde fusions et bancs communs. Un agent n'attend jamais un résultat plus de 5 min : il rend son travail et dit ce qui reste à lancer.
+- **Statuts** : `Codé` · `Vérifié auto` · `Validé T-0NN` · `En PROD` ; « sans objet » si une étape ne s'applique pas. Code en PROD ≠ actif en PROD. Jamais un simple « Fait ».
+- Dynamic Workflows, nouvelle chaîne d'audit, rétrospective de session : seulement sur demande explicite de Cantin.
 
 ## Organisation des sessions de Clément (depuis le 05/12/2026)
 
@@ -214,21 +186,15 @@ Pour les sessions Claude de Clément (`git config user.name` = `Clement`) ; Iron
 - **Avant de refaire quelque chose** : chercher dans la liaison, le journal de Studio et `git log` si un autre agent l'a déjà fait ou défait. Une demande que Clément a refusée ne revient pas.
 - **Skills de goûts par domaine (Clément, 15/12)** : `.claude/skills/sas-ui`, `sas-ouverture`, `sas-modeles-map`, `sas-miniatures`, `sas-animation`, et la section « Goûts de Clément » de `aura-vfx`, `sound-design`, `marketing-roblox` et `trailer-tiktok`. Chaque agent lit le skill de son domaine avant de travailler. Chaque retour de Clément s'y ajoute dans le même tour (Toujours / Jamais / Validé, daté), en plus de sa ligne dans `Gouts_de_Clement.md` ; une règle plus récente remplace l'ancienne.
 - **Avant chaque push** : `git pull`, puis relire la section 3.5 de la [liaison](docs/Liaison-Code-Visuel.md), qui dit ce que le Claude de Clément ne touche jamais. Un hook du projet (`.claude/settings.json`) refuse tout push qui modifie `src/` quand `git config user.name` n'est pas `Ironix` : ne jamais le contourner, retirer les changements de `src/` et noter le besoin dans la liaison.
+- **Prompt optimisé (Clément, 08/12)** : des idées ou bouts de texte de Clément pour une demande ou un prompt (agent, ChatGPT, Claude Design, Meshy…) deviennent le meilleur prompt possible avant envoi. Garder ses mots et son intention ; ajouter le but, le contexte du jeu, les contraintes mesurées (studs, triangles, noms du contrat, existant dans la liaison), les références à joindre, ce qu'il ne faut pas faire (refus passés, règles de DA) et le format attendu. Une donnée manquante qui change le résultat se cherche dans le dépôt ou le vault avant de demander.
 
 ## Lexique
 
-| Mot | Sens dans ce jeu |
-| --- | --- |
-| Boutique | La parcelle-magasin d'un joueur, où il expose ses objets |
-| Magasin PNJ | Un magasin du couloir que l'on braque |
-| Couloir | La rue des 6 zones de magasins PNJ |
-| Zone safe | Le lobby avec les 6 parcelles ; pas de vigile PNJ ; pas de coups, sauf la défense de sa boutique (dans le couloir, tout le monde frappe tout le monde) |
-| Colis | La caisse `BOX_<Rareté>` sur le rayon d'un magasin PNJ ; on l'ouvre sur place (le perso s'acharne dessus, la rareté peut monter) et on vole l'objet qui en sort. Plus de types Standard, Premium ou Luxe sur les rayons depuis le 20/11 |
-| Rareté | Commun, Peu commun, Rare, Épique, Légendaire, Mythique, Secret ; une 8e, Divin, est prévue (aucun objet encore) |
-| Interrupteur | Une ligne de `Config/Features` qui allume ou éteint une fonction ; certaines ont une variante `…Dev` allumée seulement dans le jeu DEV |
-| Halo de rareté | L'effet lumineux autour d'un objet porté, aux couleurs de sa rareté |
-| Aura / trail | Effets achetés par le joueur : l'aura multiplie la puissance, le trail la vitesse |
-| Boutiques d'achat | Boutique d'armes et boutique d'auras (argent du jeu), boutique Robux |
-| Nuit | Phase de 2 min où le couloir est fermé et les rayons PNJ se remplissent |
-| Renaissance | Remise à zéro contre argent + un objet précis, pour un bonus permanent |
-| Marqueur | Nom posé sur une image clé d'une animation (`Impact`, `Grab`…), auquel le code accroche un son ou un effet |
+- **Boutique** : la parcelle-magasin d'un joueur. **Magasin PNJ** : un magasin du couloir que l'on braque. **Couloir** : la rue des 6 zones.
+- **Zone safe** : le lobby avec les 6 parcelles, sans vigile PNJ. Un coup de batte y fait encaisser sur place, sans recul, étourdissement ni objet lâché, jamais sur le tapis ni pendant le tuto (21 et 22/12, L-986) ; en défense de sa boutique, vrais coups. Dans le couloir, tout le monde frappe tout le monde.
+- **Colis** : la caisse `BOX_<Rareté>` sur un rayon de magasin PNJ ; on l'ouvre sur place (la rareté peut monter) et on vole l'objet qui en sort.
+- **Rareté** : Commun, Peu commun, Rare, Épique, Légendaire, Mythique, Secret ; Divin seulement dans la caisse exclusive Robux. **Halo** : l'effet lumineux autour d'un objet porté.
+- **Interrupteur** : une ligne de `Config/Features` ; sa variante `XDev` n'allume que DEV, TEST et LAB. **Réserve** : ce qui est codé mais éteint partout (`docs/claude/RESERVE-prochaines-MAJ.md`), dont la renaissance.
+- **Trail** : effet acheté qui multiplie la vitesse, vendu dans la boutique `AuraShop` (argent du jeu ou Robux).
+- **Nuit** : les rayons PNJ se remplissent. En PROD, 2 min, couloir fermé ; au DEV, 4 min, rue ouverte.
+- **Marqueur** : nom posé sur une image clé d'une animation (`Impact`, `Grab`…), auquel le code accroche un son ou un effet.
