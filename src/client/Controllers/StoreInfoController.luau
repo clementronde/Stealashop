@@ -48,6 +48,11 @@
 -- cassée ou cachée au joueur : pas de panneau, comme la barre. Pendant le tuto (TutorialStep > 0) : le panneau d'avant, de loin,
 -- à l'InfoPoint. Taille et style de Clément inchangés. Coupé : comme avant, exactement.
 --
+-- Retour de Clément du 25/12, seulement si son modèle porte l'attribut ValuesOnly = true (sinon rien ne change) : Damage et Speed
+-- n'écrivent que le nombre (« 320K », l'icône dit déjà Strength ou Speed) ; de près, le panneau grossit depuis son centre en
+-- APPEAR s et sort en fondu comme la barre de PV (OnGlass.FadeOut) ; un magasin en remplace un autre : l'ancien finit sa sortie
+-- à sa place pendant que le nouveau entre.
+--
 -- API (client) :
 --   StoreInfoController.StoreNameOf(store, zone) -> string
 --       Nom anglais du magasin (ou de la zone), le même pour le panneau planté StoreReqSign.
@@ -86,10 +91,22 @@ export type PanelInfo = {
 	Speed: Level?,
 }
 
+type Fade = { Object: Instance, Property: string, Value: number }
+-- Entrée et sortie douces d'un panneau de près (ValuesOnly) : tailles et transparences du modèle, avancement.
+type Soft = {
+	Size: UDim2,
+	SizeOffset: Vector2,
+	Fades: { Fade },
+	Point: Attachment?, -- le sien : il reste en place pendant sa sortie
+	Grow: number, -- 0 à 1
+	Alpha: number, -- 1 à 0
+}
+
 type Panel = {
 	Store: Model,
 	Zone: number,
 	Gui: BillboardGui?,
+	Soft: Soft?,
 	Damage: TextLabel?,
 	Speed: TextLabel?,
 	DamageLevel: Level?,
@@ -132,6 +149,17 @@ local NEAR_GAP_PX = 8
 local NEAR_CHECK = 0.2
 local NEAR_POINT_NAME = "BB_StoreInfo_Aim" -- notre Attachment local de Workspace.Terrain
 local TUTORIAL_ATTRIBUTE = "TutorialStep"
+local VALUES_ONLY = "ValuesOnly" -- attribut du modèle de Clément (25/12)
+local APPEAR = 0.2 -- s, Quad Out (Clément 25/12)
+local APPEAR_FROM = 0.05
+-- Transparences du fondu de sortie, les mêmes que la barre de PV (WindowController).
+local FADE_PROPS = {
+	{ "GuiObject", "BackgroundTransparency" },
+	{ "TextLabel", "TextTransparency" },
+	{ "TextLabel", "TextStrokeTransparency" },
+	{ "ImageLabel", "ImageTransparency" },
+	{ "UIStroke", "Transparency" },
+}
 local Features = require(Config:WaitForChild("Features")) :: any
 local isDev: boolean = (function(): boolean
 	local module = Config:FindFirstChild("ProductIds")
@@ -154,6 +182,7 @@ local said: { [string]: boolean } = {} -- lignes de Studio déjà écrites, une 
 local near = false -- L-1050 point 19 : panneaux de près (relu au démarrage et quand le tuto commence ou finit)
 local nearPanel: Panel? = nil -- le panneau montré, un seul à la fois
 local nearPoint: Attachment? = nil
+local leaving: { [Panel]: boolean } = {} -- panneaux en train de sortir (ValuesOnly)
 
 local function sayOnce(key: string, message: string, isProblem: boolean?)
 	if not IS_STUDIO or said[key] then
@@ -279,6 +308,18 @@ local function recolorAll()
 	end
 end
 
+local function softOf(gui: BillboardGui): Soft
+	local fades: { Fade } = {}
+	for _, object in gui:GetDescendants() do
+		for _, rule in FADE_PROPS do
+			if object:IsA(rule[1]) then
+				table.insert(fades, { Object = object, Property = rule[2], Value = (object :: any)[rule[2]] })
+			end
+		end
+	end
+	return { Size = gui.Size, SizeOffset = gui.SizeOffset, Fades = fades, Point = nil, Grow = 0, Alpha = 1 }
+end
+
 -- Copie du modèle de Clément, textes écrits ; seules les couleurs changent ensuite.
 local function build(panel: Panel, template: BillboardGui): BillboardGui
 	local zone = Zones[panel.Zone]
@@ -310,6 +351,14 @@ local function build(panel: Panel, template: BillboardGui): BillboardGui
 	if speed then
 		speed.Text = AdvicePanel.speedText(zone)
 	end
+	if gui:GetAttribute(VALUES_ONLY) == true then
+		for _, value in { damage, speed } do
+			if value then
+				value.Text = (string.gsub(value.Text, "^%a+ ", "")) -- « Strength 320K » : « 320K »
+			end
+		end
+		panel.Soft = if near then softOf(gui) else nil
+	end
 	panel.Damage, panel.Speed = damage, speed
 	return gui
 end
@@ -318,9 +367,13 @@ local function clearGui(panel: Panel)
 	if nearPanel == panel then
 		nearPanel = nil
 	end
-	local gui = panel.Gui
-	panel.Gui, panel.Damage, panel.Speed = nil, nil, nil
+	local gui, soft = panel.Gui, panel.Soft
+	panel.Gui, panel.Damage, panel.Speed, panel.Soft = nil, nil, nil, nil
 	panel.Anchor, panel.AnchorKind = nil, nil
+	leaving[panel] = nil
+	if soft and soft.Point then
+		soft.Point:Destroy()
+	end
 	if gui then
 		gui:Destroy()
 	end
@@ -419,6 +472,7 @@ local function track(instance: Instance)
 		Store = instance :: Model,
 		Zone = zone,
 		Gui = nil,
+		Soft = nil,
 		Damage = nil,
 		Speed = nil,
 		DamageLevel = nil,
@@ -492,16 +546,76 @@ local function glassPoint(panel: Panel, position: Vector3): Vector3?
 	return (frame:PointToWorldSpace(Vector3.new(math.clamp(p.X, -h.X, h.X), math.clamp(p.Y, -h.Y, h.Y), math.clamp(p.Z, -h.Z, h.Z))))
 end
 
-local function aimAttachment(): Attachment
-	local current = nearPoint
+local function aimAttachment(soft: Soft?): Attachment
+	local current = if soft then soft.Point else nearPoint
 	if current and current.Parent ~= nil then
 		return current
 	end
 	local created = Instance.new("Attachment")
 	created.Name = NEAR_POINT_NAME
 	created.Parent = Workspace.Terrain -- Terrain au centre du monde : Position = point du monde
-	nearPoint = created
+	if soft then
+		soft.Point = created
+	else
+		nearPoint = created
+	end
 	return created
+end
+
+-- Entrée et sortie douces (ValuesOnly) --
+
+local function setAlpha(soft: Soft, alpha: number)
+	if soft.Alpha == alpha then
+		return
+	end
+	soft.Alpha = alpha
+	for _, fade in soft.Fades do
+		(fade.Object :: any)[fade.Property] = 1 - (1 - fade.Value) * alpha
+	end
+end
+
+-- Une image de l'entrée ; montré de nouveau pendant sa sortie : il reprend où il en est, sans clignoter.
+local function grow(soft: Soft, gui: BillboardGui, dt: number)
+	if not gui.Enabled then
+		soft.Grow = 0
+	end
+	setAlpha(soft, math.min(1, soft.Alpha + dt / OnGlass.FadeOut))
+	if soft.Grow >= 1 then
+		return
+	end
+	soft.Grow = math.min(1, soft.Grow + dt / APPEAR)
+	local s = math.max(APPEAR_FROM, 1 - (1 - soft.Grow) ^ 2)
+	local size = soft.Size
+	gui.Size = UDim2.new(size.X.Scale * s, size.X.Offset * s, size.Y.Scale * s, size.Y.Offset * s)
+	gui.SizeOffset = soft.SizeOffset / s -- son centre ne bouge pas
+end
+
+-- Le panneau s'en va : en fondu (ValuesOnly), sinon tout de suite.
+local function dismiss(panel: Panel)
+	local gui = panel.Gui
+	if gui == nil or not gui.Enabled then
+		return
+	elseif panel.Soft then
+		leaving[panel] = true
+	else
+		gui.Enabled = false
+	end
+end
+
+local function stepLeaving(dt: number)
+	for panel in leaving do
+		local gui, soft = panel.Gui, panel.Soft
+		if gui == nil or soft == nil then
+			leaving[panel] = nil
+			continue
+		end
+		setAlpha(soft, math.max(0, soft.Alpha - dt / OnGlass.FadeOut))
+		if soft.Alpha <= 0 then
+			leaving[panel] = nil
+			gui.Enabled = false
+			setAlpha(soft, 1)
+		end
+	end
 end
 
 -- Le panneau montré : celui de la vitre la plus proche à portée ; tous les autres restent éteints.
@@ -521,8 +635,8 @@ local function pickNear()
 	local old = nearPanel
 	if old ~= best then
 		nearPanel = best
-		if old and old.Gui then
-			old.Gui.Enabled = false
+		if old then
+			dismiss(old)
 		end
 	end
 end
@@ -539,10 +653,12 @@ local function followNear(dt: number)
 	local aim = glassPoint(panel, position)
 	local target = if aim then glassPoint(panel, Vector3.new(aim.X, position.Y + OnGlass.HeadLift, aim.Z)) else nil
 	if target == nil then
-		gui.Enabled = false
+		dismiss(panel)
 		return
 	end
-	local point = aimAttachment()
+	local soft = panel.Soft
+	leaving[panel] = nil
+	local point = aimAttachment(soft)
 	local shown = if gui.Enabled then point.Position:Lerp(target, 1 - math.exp(-3 * dt / OnGlass.Smooth)) else target
 	point.Position = shown
 	-- Haut de la barre de PV au contact, en px au-dessus du point (WindowController : centre à AimLiftPx, hauteur = largeur ×
@@ -554,6 +670,9 @@ local function followNear(dt: number)
 	local studsPerPx = 2 * math.tan(math.rad(camera.FieldOfView) / 2) * depth / math.max(1, view.Y)
 	gui.StudsOffset = Vector3.new(0, (OnGlass.AimLiftPx + bar / 2 + NEAR_GAP_PX) * studsPerPx, 0)
 	gui.Adornee = point
+	if soft then
+		grow(soft, gui, dt)
+	end
 	gui.Enabled = true
 end
 
@@ -608,6 +727,7 @@ function StoreInfoController.Start()
 			if nearPanel then
 				followNear(dt)
 			end
+			stepLeaving(dt)
 		end)
 	end
 	-- Avec StreamingEnabled, les magasins arrivent et repartent avec la zone autour du joueur.
