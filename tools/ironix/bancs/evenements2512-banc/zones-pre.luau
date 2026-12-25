@@ -28,6 +28,7 @@ local MUTANTS = {
 	tous = { S, "if stop == Config.Zones.DropStops and not shared then weakest else last", "last" },
 	fermee = { S, "return math.min(math.max(EventReach.Last() or #Zones, Config.Zones.MinReach), #Zones)", "return #Zones" },
 	coffre = { S, "if planned == stop and dropCrate(", "if dropCrate(" },
+	vide = { S, "current.Number == stop // perWave + 1 and ", "" },
 	force = { S, "math.min(damage / meteor.Strength, Config.Zones.MaxStrength)", "1" },
 	plafond = { S, "math.min(damage / meteor.Strength, Config.Zones.MaxStrength)", "damage / meteor.Strength" },
 	faible = { S, "local first = random:NextInteger(1, weakest)", "local first = lastZone()" },

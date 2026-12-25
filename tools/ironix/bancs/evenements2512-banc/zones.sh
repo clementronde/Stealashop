@@ -7,7 +7,7 @@ set -u
 H="$(cd "$(dirname "$0")" && pwd)"
 SRC="$1"; N="$2"; shift 2
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on sans off mut-poids mut-repete mut-portee mut-tous mut-coffre mut-force mut-plafond mut-faible mut-rues mut-suit mut-reflets mut-ballons}"
+SCENARIOS="${*:-on sans off mut-poids mut-repete mut-portee mut-tous mut-coffre mut-vide mut-force mut-plafond mut-faible mut-rues mut-suit mut-reflets mut-ballons}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 BASE202="$N/a66-banc/autres-bancs/a30-banc"
