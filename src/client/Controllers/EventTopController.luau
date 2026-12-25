@@ -52,9 +52,14 @@ local Format = require(Shared:WaitForChild("Format")) :: any
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
 local Folder = script.Parent:WaitForChild("EventTop")
 local Model = require(Folder:WaitForChild("Model"))
-local StartSound = require(Folder:WaitForChild("StartSound"))
 local Under = require(Folder:WaitForChild("Under"))
 local View = require(Folder:WaitForChild("View")) :: any
+-- L-1057 : absent (bancs à liste de modules fixe), aucun son.
+local StartSound: any = (function(): any
+	local module = Folder:FindFirstChild("StartSound")
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else { Play = function() end }
+end)()
 local UI = script.Parent:WaitForChild("UI")
 local HudDevice = require(UI:WaitForChild("HudDevice")) :: any
 local HudMask = require(UI:WaitForChild("HudMask")) :: any

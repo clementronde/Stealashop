@@ -85,11 +85,9 @@ end)()
 
 -- L-1057 : absent (bancs), comme avant.
 local moments: any = (function(): any
-	local module = Shared:FindFirstChild("MomentSounds")
-	if module == nil or not module:IsA("ModuleScript") then
-		return nil
-	end
-	local ok, result = pcall(require, module :: any)
+	local ok, result = pcall(function(): any
+		return (require :: any)(Shared:FindFirstChild("MomentSounds"))
+	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
 
