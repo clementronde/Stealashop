@@ -34,7 +34,7 @@ compte() { # <sortie d'un script> ; ligne « PARTIE » ou « N vérification(s),
 }
 if [ "${2:-}" = mutants ]; then
 	LABEL="$LABEL (mutants)"
-	compte "$(bash "$ME/zones.sh" "$ROOT/src" "$NOTES" mut-poids mut-repete mut-portee mut-tous mut-coffre mut-force mut-plafond mut-faible mut-rues mut-suit mut-reflets mut-ballons)"
+	compte "$(bash "$ME/zones.sh" "$ROOT/src" "$NOTES" mut-poids mut-repete mut-portee mut-tous mut-coffre mut-vide mut-force mut-plafond mut-faible mut-rues mut-suit mut-reflets mut-ballons)"
 	compte "$(bash "$ME/musique.sh" "$ROOT/src" "$NOTES" mut-rang mut-doublon mut-retour mut-attente)"
 	compte "$(bash "$ME/../hautecran-banc/mutants.sh" "$ROOT" partagecache partageplace partageretour partagedessous)"
 else

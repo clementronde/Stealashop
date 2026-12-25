@@ -616,8 +616,10 @@ local function strollStep(active: Run, elapsed: number)
 	local zone = table.remove(stroll.Route, 1) or drawStreet(stroll.Middles, #Zones, stroll.Zone)
 	local travel = moveBall(active, stroll, zone)
 	local current = wave
-	local inWave = stop % (Config.WaveInterval // Config.Zones.StopInterval) + 1
-	if current ~= nil and inWave <= Config.Zones.DropStops then
+	local perWave = Config.WaveInterval // Config.Zones.StopInterval
+	local inWave = stop % perWave + 1
+	-- `wave` reste celle d'avant après la dernière, ou quand une vague est sautée (nuit proche) : ses caisses sont déjà tombées.
+	if current ~= nil and current.Number == stop // perWave + 1 and inWave <= Config.Zones.DropStops then
 		dropStop(active, current, inWave, zone, stroll.Middles[zone], travel)
 	end
 end

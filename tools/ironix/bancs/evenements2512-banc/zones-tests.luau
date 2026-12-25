@@ -286,6 +286,34 @@ do
 	if serverModule("CarryService").IsCarrying(A) then serverModule("CarryService").Consume(A) end
 end
 
+if MODE == "on" then
+	section("3 bis. La boule ne s'ouvre jamais à vide")
+	-- Un événement de 480 s : vagues à 10, 120 et 230 s, la 2e sautée (nuit dans 10 s) ; ensuite plus aucune vague, la boule voyage toujours.
+	local at = launch("Disco", 480)
+	Workspace:SetAttribute("NightFallsAt", at + 130)
+	local opened, before, empty, moves = {}, nil, {}, 0
+	local lastAt = nil
+	while Workspace:GetServerTimeNow() < at + 478 do
+		local count = #shelves()
+		advance(0.5)
+		if Workspace:GetServerTimeNow() > at + 128 then Workspace:SetAttribute("NightFallsAt", at + 1e6) end
+		local open, ballAt = scene():GetAttribute("OpenAt"), scene():GetAttribute("BallAt")
+		if ballAt ~= lastAt then moves += 1 end
+		lastAt = ballAt
+		if open ~= before then
+			before = open
+			table.insert(opened, math.round(open - at))
+			till(open + 1.2)
+			if #shelves() <= count then table.insert(empty, math.round(open - at)) end
+		end
+	end
+	check(#empty == 0, `3e à chaque ouverture, une caisse tombe (à vide à {table.concat(empty, ", ")} s ; ouvertures à {table.concat(opened, ", ")} s)`)
+	check(#opened >= 2 and #opened <= 4 and opened[#opened] <= 262, `3f ouverte seulement pour les vagues 1 et 3 ({table.concat(opened, ", ")} s)`)
+	check(moves >= 22, `3g elle voyage jusqu'au bout ({moves} rues)`)
+	stop()
+	advance(20)
+end
+
 section("4. METEOR SHOWER : trois rues, plus dur plus loin")
 local ADVISED = {} -- forces conseillées de Config/Zones, relevées : les attentes de PV sont écrites à la main plus bas
 for zone = 1, 12 do ADVISED[zone] = Zones[zone].AdvisedDamage end
