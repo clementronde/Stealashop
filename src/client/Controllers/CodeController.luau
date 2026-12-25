@@ -16,6 +16,17 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Codes = require(Shared:WaitForChild("Config"):WaitForChild("Codes"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Reward_Claim quand un code est accepté. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local SCREENS = { "UI_Settings", "UI_Rewards" }
 local REFRESH = 1 -- V0 : cadence (s) du compte à rebours
 
@@ -99,7 +110,10 @@ local CodeController = {}
 
 function CodeController.Start()
 	net = require(Shared:WaitForChild("Net"):WaitForChild("Net") :: ModuleScript) :: any
-	net.Client.CodeResult:Connect(function(_status: string, message: string)
+	net.Client.CodeResult:Connect(function(status: string, message: string)
+		if status == "Redeemed" and cues then
+			cues.Action("Reward_Claim")
+		end
 		for _, label in statuses do
 			label.Text = message
 		end

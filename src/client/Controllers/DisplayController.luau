@@ -802,6 +802,17 @@ end
 -- libres quand il tient un objet en main
 ------------------------------------------------------------------------------
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Item_Remove quand le serveur a retiré l'objet. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local function newPrompt(name: string, action: string): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.Name = name
@@ -845,6 +856,9 @@ local function trackTake(model: Instance)
 	end
 	prompt.Triggered:Connect(function()
 		if net then
+			if cues then
+				cues.ItemRemoved(uid)
+			end
 			net.Client.TakeDisplayItem:Fire(uid)
 		end
 	end)

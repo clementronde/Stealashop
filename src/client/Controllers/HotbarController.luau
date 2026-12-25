@@ -232,6 +232,16 @@ local CARD_BAT = "Tool_Bat"
 
 -- Textes, en anglais (L-036) : prototype de Clément (« $22.5K/s »). a477 (L-378) : plus de « … equipped! ».
 local INCOME_TEXT = "%s/s"
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : un objet retiré du présentoir et mis en main dit Item_Remove, pas UI_Equip en plus. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local EQUIP_SOUND = "UI_Equip" -- ReplicatedStorage/Assets/Sounds/UI/UI_Equip
 local DARKEN = 0.45 -- Clip : couleur de la rareté assombrie de 45 % (ligne 23)
 local TICK = 0.25 -- V0 proposé, absent du doc : s entre deux vérifications de la poursuite
@@ -1286,7 +1296,9 @@ local function onEquipped(tool: Tool)
 	local heldUid = tool:GetAttribute(HeldItem.ToolAttribute)
 	if type(heldUid) == "string" then
 		-- Agent a142 : objet de l'inventaire en main : son et réussite T.33 sur sa case, sans message.
-		Motion.PlaySound(EQUIP_SOUND)
+		if cues == nil or not cues.Covers(heldUid) then
+			Motion.PlaySound(EQUIP_SOUND)
+		end
 		local current = screen
 		local view = if current then current.views["Item_" .. heldUid] else nil
 		if view and view.frame.Parent ~= nil then

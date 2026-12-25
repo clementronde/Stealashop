@@ -38,6 +38,17 @@ local Format = require(Shared:WaitForChild("Format"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Reward_Claim quand le serveur a donné la récompense. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 type Slot = {
 	id: string?,
 	progress: number,
@@ -272,6 +283,9 @@ local function claim(slot: number)
 	local slots = readSlots()
 	if net == nil or slots[slot] == nil or not isReady(slots[slot]) then
 		return
+	end
+	if cues then
+		cues.Confirm(string.format(ATTRIBUTES.Claimed, slot), "Reward_Claim")
 	end
 	net.Client.ClaimQuest:Fire(slot)
 end

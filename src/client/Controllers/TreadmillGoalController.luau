@@ -150,6 +150,18 @@ local function isV8(root: Instance): boolean
 	return LiveFeatures.On("NextZoneBarV8") and Find.path(root, "Panel.Current") ~= nil
 end
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Tier_Up quand une zone s'ouvre à l'entraînement. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+local tierSaid: number? = nil -- rang de la zone déjà dite
+
 local hud: Frame? = nil
 local hudV8 = false -- NextZoneBarV8 quand le cadre a été copié : changé en route, le cadre est recopié du modèle
 local hudShown = false
@@ -882,6 +894,9 @@ local function refreshAlways()
 	if ready then -- avant la première vitesse du serveur : rien à comparer
 		opened = TreadmillGoalController.Opened(openState, rank, not busy, os.clock())
 	end
+	if opened == nil then
+		tierSaid = nil
+	end
 	busy = busy or (guide ~= nil and opened == nil)
 	local place = TreadmillGoalController.Place(onTreadmill, busy, ready, goal.open and opened == nil)
 	local frame = if place ~= "Hidden" then ensureHud() else nil
@@ -891,6 +906,10 @@ local function refreshAlways()
 		return
 	end
 	if opened then
+		if opened ~= tierSaid and onTreadmill and cues then
+			cues.Play("Tier_Up") -- avec « ZONE n UNLOCKED! »
+		end
+		tierSaid = opened
 		writeOpen(frame, opened)
 	else
 		writeGoal(frame)

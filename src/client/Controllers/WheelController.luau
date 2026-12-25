@@ -54,6 +54,17 @@ local Hub = require(Config:WaitForChild("Hub")) -- L-843 point 2 : tag WheelZone
 local HubZone = require(Shared:WaitForChild("HubZone")) -- L-843 point 2 : même boîte que HubController
 local CollectionService = game:GetService("CollectionService")
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Wheel_Tick à chaque case franchie, Reward_Claim au gain. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 type Screen = {
 	gui: ScreenGui,
 	wheel: GuiObject?,
@@ -676,6 +687,42 @@ local function blinkWinGlow(current: Screen, index: number)
 	end)
 end
 
+-- L-1057 : un tic par case qui passe sous Pointer, tant que la roue tourne à l'écran ; plusieurs cases en une image : un seul.
+-- MomentSounds espace les tics du départ, trop serrés pour s'entendre un par un.
+local tickCell: ((rotation: number) -> number)? = nil -- nil : la roue ne tourne pas
+local lastCell = 0
+
+local function startTicks(current: Screen)
+	local count = #Wheel.Sectors
+	local offset = segmentAngles(current)[1] - pointerAngle(current)
+	local function cell(rotation: number): number
+		return math.floor((rotation + offset) * count / 360 + 0.5)
+	end
+	tickCell = cell
+	lastCell = cell(number((current.wheel :: GuiObject).Rotation))
+end
+
+local function tickCase(current: Screen)
+	local cell = tickCell
+	if cell == nil then
+		return
+	end
+	local now = cell(number((current.wheel :: GuiObject).Rotation))
+	if now ~= lastCell then
+		lastCell = now
+		if isOpen and screen == current then
+			cues.Play("Wheel_Tick")
+		end
+	end
+end
+
+-- Le lot, donné par le serveur, est montré ; message vide : une caisse s'ouvre, avec ses sons à elle.
+local function rewardSound(message: string)
+	if message ~= "" and cues then
+		cues.Action("Reward_Claim")
+	end
+end
+
 local function onWheelResult(index: number, message: string)
 	if Wheel.Sectors[index] == nil then
 		return
@@ -689,6 +736,7 @@ local function onWheelResult(index: number, message: string)
 		if message ~= "" then
 			showResult(message)
 		end
+		rewardSound(message)
 		refresh()
 		return
 	end
@@ -699,12 +747,17 @@ local function onWheelResult(index: number, message: string)
 	local tween = TweenService:Create(wheel, TweenInfo.new(Wheel.SpinSeconds, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Rotation = rotation })
 	tween.Completed:Connect(function()
 		spinning = false
+		tickCell = nil
 		if message ~= "" then
 			showResult(message)
 		end
+		rewardSound(message)
 		refresh()
 		blinkWinGlow(current, index)
 	end)
+	if cues then
+		startTicks(current)
+	end
 	tween:Play()
 end
 
@@ -816,6 +869,7 @@ local function bind(gui: ScreenGui)
 		-- (rien avec Features.WheelRealSpin, qui oriente à l'ouverture et au départ du tour).
 		table.insert(current.connections, wheel:GetPropertyChangedSignal("Rotation"):Connect(function()
 			applyUpright(current)
+			tickCase(current)
 		end))
 	end
 	screen = current

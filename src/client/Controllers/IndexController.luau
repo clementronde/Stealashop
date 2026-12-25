@@ -132,6 +132,17 @@ local Format = require(Shared:WaitForChild("Format"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Index_New pour un objet découvert, Reward_Claim pour une prime réclamée. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 type Item = Items.Item
 
 -- Une zone de l'index (nil = les Secrets) et son chemin dans l'écran (contrat 2.2) : onglet de UI_Index
@@ -1262,10 +1273,18 @@ local function onClaimedChanged()
 	local waiting = pendingClaim
 	if waiting and gained then
 		pendingClaim = nil
-		Motion.PlaySound("Index_Reward") -- vague 72 (a246, L-229 B) : la prime de la zone est confirmée
+		-- L-1057 : Reward_Claim à la place d'Index_Reward et d'UI_Success (Motion.Confirmed se tait : un son vient de partir).
+		local rewarded = cues ~= nil and cues.Action("Reward_Claim")
+		if not rewarded then
+			Motion.PlaySound("Index_Reward") -- vague 72 (a246, L-229 B) : la prime de la zone est confirmée
+		end
 		local button = waiting.button
 		if os.clock() - waiting.at < CLAIM_WAIT and button.Parent ~= nil and button:IsA("GuiButton") then
-			Motion.Success(button :: GuiButton)
+			if rewarded then
+				Motion.Confirmed(button :: GuiButton)
+			else
+				Motion.Success(button :: GuiButton)
+			end
 		end
 	elseif waiting and os.clock() - waiting.at >= CLAIM_WAIT then
 		pendingClaim = nil
@@ -3078,8 +3097,19 @@ function IndexController.Start()
 			end
 		end
 	end
+	local indexKnown = localPlayer:GetAttribute(Index.Attribute) ~= nil
 	localPlayer:GetAttributeChangedSignal(Index.Attribute):Connect(function()
+		local before, known = discovered, indexKnown
+		indexKnown = localPlayer:GetAttribute(Index.Attribute) ~= nil
 		readDiscovered()
+		if known and cues then -- L-1057 : pas l'Index qui arrive avec le profil
+			for itemId in discovered do
+				if not before[itemId] then
+					cues.WhenCalm("Index_New") -- après l'arrivée en zone safe ou l'ouverture, qui ont déjà leurs sons
+					break
+				end
+			end
+		end
 		refresh()
 		alerts()
 	end)

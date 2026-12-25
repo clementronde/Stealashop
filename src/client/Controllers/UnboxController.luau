@@ -138,6 +138,24 @@ local AntiTheftChains = if UnboxFolder:FindFirstChild("AntiTheftChains")
 	then require(UnboxFolder:WaitForChild("AntiTheftChains")) -- déjà là : pas d'attente
 	else nil
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Gift_Unlock quand l'antivol du cadeau du tuto se termine. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+-- L'objet offert par le tuto (Config/Tutorial.V5.Gift), posé tout seul ou par le joueur. V0 : reconnu à son ItemId.
+local function isTutoGift(model: Instance): boolean
+	local ok, gift = pcall(function(): any
+		return ((require :: any)(Shared:FindFirstChild("Config"):FindFirstChild("Tutorial"))).V5.Gift.ItemId
+	end)
+	return ok and gift ~= nil and model:GetAttribute("ItemId") == gift
+end
+
 type AnimationApi = {
 	PlayPlayer: (name: string) -> AnimationTrack?,
 }
@@ -373,7 +391,9 @@ local function refreshFloorView(view: FloorView, now: number, origin: Vector3?)
 			if AntiTheftChains then AntiTheftChains.Release(chains) end -- vague 34 : le cadenas saute, tout s'efface, puis est détruit
 		end
 		if view.mine and view.seenLocked then
-			playUiSound(UNLOCK_SOUND) -- « UNLOCKED! » chez le propriétaire (V0 : UI_Success)
+			if cues == nil or not isTutoGift(view.model) or not cues.Action("Gift_Unlock") then
+				playUiSound(UNLOCK_SOUND) -- « UNLOCKED! » chez le propriétaire (V0 : UI_Success)
+			end
 		end
 	elseif not unlocked then
 		view.seenLocked = true

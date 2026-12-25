@@ -126,6 +126,17 @@ type Entrance = {
 	Leaving: boolean,
 }
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Zone_Enter quand le nom d'une zone apparaît. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local SETTINGS = UiMotion.ZoneBanner
 local SCREEN_NAME: string = SETTINGS.Screen
 local FADE_IN: number = SETTINGS.FadeIn
@@ -517,6 +528,13 @@ local function startGrow(banner: GuiObject)
 	rise:Play()
 end
 
+-- L-1057 : le nom d'une zone apparaît vraiment (pas une attente derrière un masque, ni un second passage dans la même zone).
+local function enterSound()
+	if cues then
+		cues.Play("Zone_Enter")
+	end
+end
+
 -- Éteint le bandeau (la boucle continue tant qu'une zone attend).
 local function hide()
 	local target = screen
@@ -567,6 +585,7 @@ local function stepBanner(dt: number)
 			return
 		end
 		entrance.Started = true
+		enterSound()
 		if target.Banner then
 			startGrow(target.Banner)
 		end
@@ -635,6 +654,15 @@ local function stepEntrance(current: Entrance, dt: number)
 		end
 		current.Started = true
 		current.Motion.Drop(current.Banner, current.Rest, current.Delay)
+		if current.Delay > 0 then
+			task.delay(current.Delay, function()
+				if entrance == current and not current.Leaving then
+					enterSound()
+				end
+			end)
+		else
+			enterSound()
+		end
 	end
 	current.Elapsed += dt
 	if current.Elapsed >= current.Delay + v4Settings().DropTime + HOLD then
@@ -775,6 +803,9 @@ function display(zoneIndex: number)
 		elseif rising and rising.Started then
 			rising = nil -- déjà à l'écran : les textes et l'emblème changent, il ne grossit pas une seconde fois
 		end
+	end
+	if shownZone ~= zoneIndex and rising == nil then
+		enterSound() -- celui qui grossit sonne à son départ (stepBanner)
 	end
 	shownZone = zoneIndex
 	writeTexts(target, zone)

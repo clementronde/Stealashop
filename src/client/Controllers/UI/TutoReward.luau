@@ -72,6 +72,7 @@ end
 
 local controllers = script.Parent.Parent
 local PanelFocus = optional(script.Parent, "PanelFocus")
+local moments = optional(Shared, "MomentSounds") -- L-1057 : Tuto_Reward à la place d'UI_Open
 
 local function playerGui(): Instance?
 	return localPlayer:FindFirstChildOfClass("PlayerGui")
@@ -376,7 +377,7 @@ local function open(target: View)
 	if target.animate then
 		target.animate(0)
 	end
-	Motion.Open(gui)
+	Motion.Open(gui, if moments and moments.Has("Tuto_Reward") then "Tuto_Reward" else nil)
 end
 
 local function interrupted(current: View): boolean

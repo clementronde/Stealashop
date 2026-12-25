@@ -20,6 +20,11 @@
 --   AlertBadge.IsOn(badge) -> boolean   allumée par ce module (bancs, barre de commande)
 --   AlertBadge.Find(root, name) -> { GuiObject }   toutes les pastilles `name` sous `root` (Contract/Find)
 
+-- L-1057 (Features.MomentSounds, Shared/MomentSounds) : Badge_Pop quand une pastille du HUD (« …Alert » de SCREENS) passe de cachée à
+-- visible en cours de jeu : elle a été éteinte ici QUIET s au moins (ni au chargement, ni à la réapparition), profil chargé et écran
+-- de chargement parti depuis SETTLE s, son écran allumé. Jamais les pastilles des fenêtres (posées à leur ouverture) ni des cases de
+-- la barre du bas (recréées). Un son par POP_GAP s au plus.
+
 local RunService = game:GetService("RunService")
 
 local Find = require(script.Parent:WaitForChild("Contract"):WaitForChild("Find"))
@@ -27,6 +32,13 @@ local Find = require(script.Parent:WaitForChild("Contract"):WaitForChild("Find")
 local PULSE = "Pulse" -- UIScale posé par Clément dans chaque pastille (L-127)
 local PEAK = 1.15 -- L-127 : Scale 1 → 1,15 → 1
 local PERIOD = 0.8 -- L-127 : en 0,8 s, en boucle
+
+local POP_SOUND = "Badge_Pop"
+local SUFFIX = "Alert"
+local SCREENS = { UI_HUD = true, UI_Hotbar = true }
+local SLOT = "SlotAlert"
+local READY = { "ProfileLoaded", "LoadingDone" } -- attributs du joueur : DataService, écran de chargement
+local QUIET, SETTLE, POP_GAP = 1, 5, 1 -- s ; V0, sauf POP_GAP
 
 local AlertBadge = {}
 
@@ -46,6 +58,40 @@ local function forget(badge: GuiObject)
 	pulses[badge] = nil
 	if pulse and pulse.Scale ~= 1 then
 		pulse.Scale = 1
+	end
+end
+
+local offAt: { [GuiObject]: number } = setmetatable({}, { __mode = "k" }) :: any -- éteinte depuis
+local readyAt: number? = nil -- le jeu a commencé
+local poppedAt = -math.huge
+
+local function watched(badge: GuiObject): boolean
+	return string.sub(badge.Name, -#SUFFIX) == SUFFIX and badge.Name ~= SLOT
+end
+
+local function checkReady()
+	local player = game:GetService("Players").LocalPlayer
+	for _, name in READY do
+		if player:GetAttribute(name) ~= true then
+			return
+		end
+	end
+	readyAt = os.clock()
+end
+
+local function pop(badge: GuiObject, since: number)
+	local now = os.clock()
+	local ready = readyAt
+	if ready == nil or now - ready < SETTLE or now - since < QUIET or now - poppedAt < POP_GAP then
+		return
+	end
+	local screen = badge:FindFirstAncestorOfClass("ScreenGui")
+	if screen == nil or not SCREENS[screen.Name] or not screen.Enabled then
+		return
+	end
+	local module = script.Parent:FindFirstChild("MomentSounds")
+	if module and ((require :: any)(module)).Play(POP_SOUND) then
+		poppedAt = now
 	end
 end
 
@@ -81,6 +127,11 @@ function AlertBadge.Set(badge: Instance?, on: boolean)
 		if object.Visible ~= true then
 			object.Visible = true
 		end
+		local since = offAt[object]
+		if since then
+			offAt[object] = nil
+			pcall(pop, object, since)
+		end
 		if not lit[object] then
 			lit[object] = true
 			local pulse = pulseOf(object)
@@ -95,6 +146,12 @@ function AlertBadge.Set(badge: Instance?, on: boolean)
 	else
 		if object.Visible ~= false then
 			object.Visible = false
+		end
+		if offAt[object] == nil and watched(object) then
+			offAt[object] = os.clock()
+		end
+		if readyAt == nil then
+			pcall(checkReady)
 		end
 		if lit[object] then
 			forget(object)

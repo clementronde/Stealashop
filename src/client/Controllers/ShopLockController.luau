@@ -50,6 +50,17 @@ local ProductIds = require(Config:WaitForChild("ProductIds"))
 local SkillTree = require(Config:WaitForChild("SkillTree"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) -- Features.ShopLockFloorButton
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Shop_Lock quand le verrou de sa boutique se ferme. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local PLOT_TAG = "PlayerPlot"
 local OWNER_ATTRIBUTE = "OwnerUserId"
 local DOOR_NAME = "PlotDoor"
@@ -217,9 +228,50 @@ local function textFor(plot: Model): string
 	return string.format(TEXT.Ready, (duration or Lock.BaseDuration) * factor)
 end
 
+-- L-1057 : Shop_Lock à la place d'UI_Success du message. Un verrou prolongé (achat pendant le verrou) ne se referme pas, et un verrou
+-- déjà là quand la parcelle devient la sienne ne sonne pas.
+local soundPlot: Model? = nil
+local soundLink: RBXScriptConnection? = nil
+
+local function watchLock(plot: Model?)
+	if cues == nil or plot == soundPlot then
+		return
+	end
+	soundPlot = plot
+	if soundLink then
+		soundLink:Disconnect()
+		soundLink = nil
+	end
+	if plot == nil then
+		return
+	end
+	local function read(): number
+		local value = plot:GetAttribute(Lock.UntilAttribute)
+		return if type(value) == "number" then value else 0
+	end
+	local last = read()
+	soundLink = plot:GetAttributeChangedSignal(Lock.UntilAttribute):Connect(function()
+		local untilAt, now = read(), Workspace:GetServerTimeNow()
+		if untilAt <= 0 then
+			task.delay(0.5, function() -- levé pour de bon, ou posé de nouveau aussitôt (SkillTreeService.armLock)
+				if soundPlot == plot and read() <= 0 then
+					last = 0
+				end
+			end)
+			return
+		end
+		local closes = last <= now and untilAt > now
+		last = untilAt
+		if closes and player:GetAttribute("LoadingDone") == true then -- pas le verrou acheté remis pendant le chargement
+			cues.Action("Shop_Lock")
+		end
+	end)
+end
+
 local function refresh()
 	-- Cantin (11/12, Features.ShopLock) : verrou éteint = ni invite ni étiquette (relu à chaque tour).
 	local plot = if SkillTree.LockOn() then myPlot() else nil
+	watchLock(plot)
 	local button = if plot and buttonEnabled() then anchorOf(buttonOf(plot)) else nil
 	local anchor = button or anchorOf(windowOf(plot))
 	if plot == nil or anchor == nil then
