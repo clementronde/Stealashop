@@ -1722,6 +1722,8 @@ local List: { RemoteDef } = {
 		-- L-982 (24/12, Features.HomeRunScene, PoliceScene) : la scène de ce joueur, envoyée à lui seul (CutsceneService,
 		-- CutsceneController). startAt = heure serveur de la première image, la même pour les deux ; otherId = UserId de l'autre
 		-- (0 : police) ; at, yaw = la place où elle commence (boutique du coup, ou rue de la capture) ; homeAt, homeYaw = sa boutique ;
+		-- film court du home run (HomeRunShort, scene = HomeRunHitter8 ou HomeRunVictim8) : at, yaw = les pieds de la personne frappée et le
+		-- sens du coup ; chez le frappeur, homeAt, homeYaw = ses pieds et son regard ;
 		-- itemId = l'objet qu'on volait. Affichage seulement : tout est déjà décidé.
 		Name = "Cutscene",
 		Direction = "ServerToClient",

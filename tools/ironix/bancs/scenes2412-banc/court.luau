@@ -45,6 +45,15 @@ end
 local function filming()
 	return stage() ~= nil and CAMERA.CameraType == "Enum.CameraType.Scriptable"
 end
+-- À chaque image : tant que son film tient l'écran, ce joueur est protégé.
+local FILMED, EXPOSED, LAST_FILMED = 0, 0, 0
+ON_FRAME = function()
+	if COURT and CLIENT_PLAYER and filming() then
+		FILMED += 1
+		LAST_FILMED = serverNow()
+		EXPOSED += if CLIENT_PLAYER:GetAttribute("CutsceneSafe") == true then 0 else 1
+	end
+end
 local function chips(kind)
 	local list = {}
 	local kit = Workspace:FindFirstChild("_CutsceneFx")
@@ -107,7 +116,7 @@ local function reference(from, to, look)
 	for _, player in { hitter, victim } do
 		table.insert(doors, shopOf(player):FindFirstChild("PlotDoor"))
 	end
-	local sight = stageModule.Sight(doors)
+	local sight = stageModule.Sight(doors, to)
 	return PLAN().New(from, to, look, sight), sight
 end
 
@@ -152,8 +161,8 @@ function RUN.courtdedans()
 		check(close(thief().HumanoidRootPart.Position, place, 0.05), "la personne frappée est là où elle était, pas déplacée avant le coup")
 		check(close(actor("HomeRunHitter").HumanoidRootPart.Position, mine, 1), "le frappeur part d'où il est")
 	else
-		at2(0.18)
-		check(filming() and near(filmTime(), 0.18, 0.012), `chez elle, le film commence à l'Impact, dès la réception ({filmTime()})`)
+		at2(0.2) -- le plan se calcule une image après les copies
+		check(filming() and near(filmTime(), 0.2, 0.012), `chez elle, le film commence à l'Impact, dès la réception ({filmTime()})`)
 	end
 	at2(0.267)
 	-- Au coup, elle est poussée de 2,21 studs et 0,09 de haut en 0,1 s (tableau PUSH).
@@ -235,7 +244,9 @@ function RUN.courtdedans()
 		at2(4.77)
 		check(not filming() and playing().Last == "End" and CAMERA.CameraType == "Enum.CameraType.Custom" and CAMERA.FieldOfView == 70, "4,75 s : caméra rendue")
 		check(hitter:GetAttribute("CutsceneSafe") == true and cutscene.InScene(hitter) ~= nil, "protégé jusqu'à la fin de son film")
-		atServer(4.8)
+		atServer(4.95)
+		check(cutscene.InScene(hitter) ~= nil, "le serveur garde la marge d'un film parti tard")
+		atServer(5.05)
 		check(cutscene.InScene(hitter) == nil and hitter:GetAttribute("CutsceneSafe") == nil, "puis libre")
 		check(cutscene.InScene(victim) == "HomeRunVictim" and walkSpeed(victim) == 0, "la personne frappée, elle, continue")
 	else
@@ -260,13 +271,15 @@ function RUN.courtdedans()
 		check(filming() and victim:GetAttribute("CutsceneSafe") == true, "le film va jusqu'à 7,85 s")
 		at2(7.88)
 		check(not filming() and playing().Last == "End" and victim:GetAttribute("CutsceneSafe") == true, "fini, protégée jusque-là")
-		atServer(4.8)
+		atServer(8.45)
+		check(cutscene.InScene(victim) ~= nil, "le serveur garde la marge d'un film parti tard")
 	end
-	atServer(7.9)
+	atServer(8.6)
 	check(cutscene.InScene(victim) == nil and cutscene.InScene(hitter) == nil, "tous deux libres")
 	advance(2)
 	check(PvPService.GetRobCooldown(victim, shopOf(hitter)) > 0 and #sent("GlassThrow") == 0, "interdit de vol, comme après tout coup du propriétaire ; jamais projeté")
 	check(#EMITS > 0 and #serverCalls("CutsceneDone") == 1, "le client a dit la fin une fois")
+	check(FILMED > 300 and EXPOSED == 0, `protégé à chaque image de son film ({EXPOSED} sur {FILMED})`)
 	courtFreed(viewer, before, "après la scène")
 end
 
@@ -320,7 +333,9 @@ end
 -- La vitrine d'un magasin : elle éclate chez lui, sans toucher à la transparence que le jeu change lui-même.
 function RUN.courtvitrine()
 	local viewer = start()
-	local window = make("Part", { Name = "Window", Anchored = true, Transparency = 0.35, CFrame = CFrame.new(-40, 8, 0) * CFrame.Angles(0, math.pi / 2, 0), Size = Vector3.new(20, 14, 0.4) }, HUB)
+	local store = make("Model", { Name = "STORE_Z1_Banc" }, HUB)
+	addTag(store, "NPCStore")
+	local window = make("Part", { Name = "Window", Anchored = true, Transparency = 0.35, CFrame = CFrame.new(-40, 8, 0) * CFrame.Angles(0, math.pi / 2, 0), Size = Vector3.new(20, 14, 0.4) }, store)
 	local glints = make("Decal", { Name = "FX_WindowGlints" }, window)
 	chased(-60, 0)
 	local before = photo()
@@ -334,6 +349,18 @@ function RUN.courtvitrine()
 	check(window.Transparency == 1 and window.LocalTransparencyModifier == 0, "cassée pour de vrai pendant la scène : elle le reste")
 	window.Transparency = 0.35
 	courtFreed(viewer, before, "vitrine")
+end
+-- Une grande pièce qu'on voit à travers, mais pas une vitre : il la traverse, elle ne bouge pas.
+function RUN.courttranslucide()
+	local viewer = start()
+	local veil = make("Part", { Name = "Voile", Anchored = true, Transparency = 0.5, CFrame = CFrame.new(-40, 30, 0), Size = Vector3.new(1, 60, 200) }, HUB)
+	chased(-60, 0)
+	local before = photo()
+	check(hitNow() == 2, "la scène part")
+	at2(1.4)
+	check(veil.Transparency == 0.5 and veil.LocalTransparencyModifier == 0 and FRAGMENTS == 0 and #chips("Shard") == 0 and #chips("Hole") == 0, "ni cachée, ni éclatée, ni trouée")
+	atServer(10)
+	courtFreed(viewer, before, "pièce translucide")
 end
 -- Par l'ouverture de la porte cassée.
 function RUN.courtporte()
@@ -384,6 +411,77 @@ function RUN.courtlent()
 	check(walkSpeed(viewer) == WALK, "libre")
 	sodaHome("animation pas chargée")
 end
+-- Message arrivé 3 s après le coup : pas de film, le jeu d'aujourd'hui.
+function RUN.courttrop()
+	local viewer = start()
+	robbed(20, -10)
+	local before = photo()
+	assert(hitNow(0.05, 3) == 2, "scène")
+	atServer(8)
+	check(FILMED == 0 and playing().Last == "Late" and playing().Played == 1, `message trop vieux : aucune image ({FILMED}, {playing().Last})`)
+	atServer(10)
+	courtFreed(viewer, before, "message trop vieux")
+end
+-- Les copies de ce joueur se chargent : `at` s après le coup.
+local function loadedAt(late)
+	TRACK_LENGTH.HomeRunHitter = 0
+	local viewer = start()
+	robbed(20, -10)
+	assert(hitNow() == 2, "scène")
+	atServer(late)
+	for _, track in TRACKS do
+		if track.Name == "HomeRunHitter" then
+			track.Length = 8.72
+		end
+	end
+	return viewer
+end
+-- 0,9 s après la réception : trop tard, au lieu d'un film plus long que la protection.
+function RUN.courtcharge()
+	loadedAt(0.95)
+	atServer(10)
+	check(FILMED == 0 and playing().Last == "Late", `animation arrivée 0,9 s après la réception : refusé ({FILMED})`)
+	check(EXPOSED == 0, `jamais à l'écran sans protection ({EXPOSED})`)
+	sodaHome("animation tardive")
+end
+-- À la limite : le film joue en entier, protégé jusqu'à sa dernière image.
+local function whole(label, ends)
+	check(FILMED > 200 and playing().Last == "End", `{label} : il joue jusqu'au bout ({FILMED})`)
+	check(near(LAST_FILMED - HIT_AT, ends, 0.06), `{label} : dernière image {ends} s après le coup ({LAST_FILMED - HIT_AT})`)
+	check(EXPOSED == 0, `{label} : protégé jusqu'à la dernière image ({EXPOSED} sans)`)
+	sodaHome(label)
+end
+function RUN.courtlimite()
+	loadedAt(0.8) -- LateMax tombe 0,833 s après le coup
+	atServer(10)
+	whole("chargé juste à temps", if VIEW == "Hitter" then 4.96 else 8.06) -- part de 0,60 à 0,81
+end
+function RUN.courtlimitemessage() -- chez l'éjecté, un message tardif joue tout le film, depuis l'Impact
+	start()
+	robbed(20, -10)
+	assert(hitNow(0, 0.8) == 2, "scène")
+	atServer(10)
+	whole("message juste à temps", 8.48)
+	check(close(rootOf(victim).Position, P(victim, 0, 3, -31.6), 1), "il finit chez lui, à la place de la copie")
+end
+-- Une poursuite vient de finir : son champ de vision revient encore vers sa base quand la scène prend l'écran.
+function RUN.courtchamp()
+	start()
+	robbed(20, -10)
+	CAMERA.FieldOfView = 76
+	assert(hitNow() == 2, "scène")
+	at2(5)
+	check(FILMED > 0 and CAMERA.FieldOfView == 70, `rendu à sa vraie valeur ({CAMERA.FieldOfView})`)
+end
+function RUN.courtchampcaisse() -- retour d'ouverture d'un colis : sa valeur d'arrivée est publiée sur la caméra
+	start()
+	robbed(20, -10)
+	CAMERA.FieldOfView = 66
+	CAMERA:SetAttribute("UnboxFovBase", 72)
+	assert(hitNow() == 2, "scène")
+	at2(5)
+	check(FILMED > 0 and CAMERA.FieldOfView == 72, `rendu à la valeur annoncée ({CAMERA.FieldOfView})`)
+end
 -- Aucun objet à rendre : la vue du frappeur s'arrête à l'étincelle.
 function RUN.courtsansobjet()
 	local viewer = start()
@@ -394,7 +492,7 @@ function RUN.courtsansobjet()
 	check(filming() and BINDS.CutsceneWalk ~= nil and itemAt() == nil, "elle joue jusqu'à 3,15 s")
 	at2(3.18)
 	check(not filming() and playing().Last == "End" and BINDS.CutsceneWalk == nil, "3,15 s : fin et main rendue")
-	atServer(3.18)
+	atServer(3.45)
 	check(cutscene.InScene(hitter) == nil and walkSpeed(hitter) == WALK, "libre pour le serveur aussi")
 	check(cutscene.InScene(victim) == "HomeRunVictim", "la personne frappée finit la sienne")
 	atServer(10)
@@ -434,9 +532,10 @@ function RUN.courtclicfaux()
 	sodaHome("clic faux")
 	atServer(3.2)
 	check(inOwn(victim) and #sent("GlassThrow") == 0, "la personne frappée rentre à son heure")
-	atServer(4.8)
+	atServer(5.05)
 	check(cutscene.InScene(hitter) == nil and walkSpeed(hitter) == WALK, "lui est libre à la sienne")
-	atServer(8)
+	check(EXPOSED == 0, "et son film ne dure pas plus que sa protection")
+	atServer(8.6)
 	check(cutscene.InScene(victim) == nil and CAMERA.CameraType == "Enum.CameraType.Custom" and stage() == nil, "rien ne reste")
 	local sentUp = 0
 	for _, call in serverCalls("SwingBat") do
@@ -449,8 +548,8 @@ end
 function RUN.courtvue()
 	start()
 	local stageModule = requireModule(SHARED:FindFirstChild("Cutscene"):FindFirstChild("Stage"), "client")
-	local function see(hidden)
-		return stageModule.Sight(hidden or {})(Vector3.new(400, 5, 0), Vector3.new(60, 0, 0))
+	local function see(hidden, near)
+		return stageModule.Sight(hidden or {}, near or shopOf(bob):GetPivot().Position)(Vector3.new(400, 5, 0), Vector3.new(60, 0, 0))
 	end
 	local function box(name, x, transparency)
 		return make("Part", { Name = name, Anchored = true, Transparency = transparency or 0, CFrame = CFrame.new(x, 5, 0), Size = Vector3.new(1, 10, 10) }, MAP)
@@ -469,11 +568,18 @@ function RUN.courtvue()
 	ghost.LocalTransparencyModifier = 0
 	check(near(see().Distance, 19.5, 0.01) and near(see({ ghost }).Distance, 50, 0.01), "visible, elle compte, sauf si la scène la cache")
 	ghost.Transparency = 0.35
-	check(see().Glass == true, "une vitrine : du verre")
+	check(see().Part == wall, "translucide, mais pas une vitre : elle ne compte pas")
+	local store = make("Model", { Name = "STORE_Z1_Banc" }, MAP)
+	addTag(store, "NPCStore")
+	ghost.Parent = make("Model", { Name = "Window" }, store)
+	check(see().Glass == true and see().Part == ghost, "dans la vitrine d'un magasin : du verre")
+	ghost.Transparency = 0
+	check(see().Glass == false and see().Part == ghost, "son cadre opaque : un mur")
 	ghost:Destroy()
 	local pane = make("Part", { Name = "Pane_L", Anchored = true, CanQuery = false, Transparency = 0.65, CFrame = CFrame.new(430, 5, 0), Size = Vector3.new(0.3, 10, 10) }, shopOf(bob))
 	hit = see()
 	check(hit.Part == pane and hit.Glass and near(hit.Distance, 30, 0.01), "une vitre de boutique, qu'un rayon ne voit pas (CanQuery coupé)")
+	check(see(nil, shopOf(bob):GetPivot().Position + Vector3.new(0, 0, 130)).Part == wall, "boutique loin de la personne frappée : ses vitres ne sont pas relevées")
 	pane.CFrame = CFrame.new(430, 5, 5.5)
 	check(near(see().Distance, 50, 0.01), "à côté de la vitre : le mur")
 	pane.CFrame = CFrame.new(455, 5, 0)
@@ -582,7 +688,7 @@ function RUN.courtmuet()
 	for name in BINDS do
 		BINDS[name].fn = function() end
 	end
-	atServer(4.8)
+	atServer(5.05)
 	check(cutscene.InScene(hitter) == nil, "images arrêtées : le serveur libère le frappeur seul")
 	atServer(10)
 	check(cutscene.InScene(victim) == nil and inOwn(victim) and walkSpeed(victim) == WALK, "et ramène la personne frappée")

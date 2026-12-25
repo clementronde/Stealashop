@@ -76,10 +76,13 @@ local Cutscene = {
 		NoItem = 3.15, -- aucun objet à rendre : la vue du frappeur finit là, et il a la main
 		Remote = { HomeRunHitter = "HomeRunHitter8", HomeRunVictim = "HomeRunVictim8" } :: { [string]: string }, -- remote Cutscene, `scene`
 		LastStart = 0.6, -- V0 de Clément : une première image plus tardive part de là, pour ne jamais sauter le départ
+		RestFov = 70, -- champ de vision de Roblox, que le jeu ne change qu'un instant : rendu à la fin
 		SpeedLines = { 0.7, 2.7 },
 		Item = { Lift = 6, Up = 30, Fall = 6, Back = 1.6, Spin = 260 }, -- l'objet volé après le départ : studs au-dessus des pieds, studs/s, studs/s², studs/s vers le frappeur, degrés/s
 		ItemCatch = CFrame.new(35.5, 0, 1), -- du frappeur au repère des clés StolenItem du plan « loin »
-		Sight = { Unseen = 0.95, Glass = 0.3 }, -- transparences : au-delà, un rayon passe ; dès Glass (V0 : les vitrines des magasins sont à 0,35), on voit à travers
+		-- Transparences : au-delà d'Unseen, un rayon passe ; dès Glass (V0 : les vitrines des magasins sont à 0,35), une vitre se casse et
+		-- toute autre pièce laisse passer. Near : studs entre la personne frappée et une boutique dont les vitres comptent.
+		Sight = { Unseen = 0.95, Glass = 0.3, Near = 115 },
 
 		-- Fumée : réglages de chaque genre dans Plan.Emitters ; ici, ce qui dépend de la texture.
 		Air = "rbxassetid://73997285799133", -- FX_Air_Doux

@@ -24,8 +24,9 @@
 --   Stage.Crossing(plot, frame, keys, from, to) -> (BasePart?, number?)   la vitre de la boutique que le corps traverse, et quand
 --   Film court (Clément 25/12, Features.HomeRunShort ; Cutscene/Plan) :
 --   Stage.Feet(root) -> Vector3                 les pieds d'un joueur : le sol sous lui
---   Stage.Sight(hidden) -> Sight                ce que Plan demande de la map : le premier obstacle d'un rayon, vitres des boutiques comprises
---       (CanQuery coupé, un rayon ne les voit pas) ; ni personnages, ni pièces invisibles, ni ce qui est dans `hidden`
+--   Stage.Sight(hidden, near) -> Sight          ce que Plan demande de la map : le premier obstacle d'un rayon, vitres des boutiques proches
+--       de `near` comprises (CanQuery coupé, un rayon ne les voit pas) ; ni personnages, ni pièces invisibles, ni ce qui est dans `hidden`.
+--       Glass : une vraie vitre, d'une boutique ou d'un magasin ; une autre pièce qu'on voit à travers ne compte pas
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -289,7 +290,24 @@ function Stage.Feet(root: BasePart): Vector3
 	return Vector3.new(at.X, y or at.Y - root.Size.Y / 2 - (if humanoid then humanoid.HipHeight else 2), at.Z)
 end
 
-function Stage.Sight(hidden: { Instance }): Sight
+-- Vitre d'une boutique (Pane_*) ou vitrine d'un magasin PNJ (Window, pièce ou modèle).
+local function isPane(part: BasePart): boolean
+	if string.sub(part.Name, 1, #ShopGlass.NamePrefix) == ShopGlass.NamePrefix then
+		return true
+	end
+	local above: Instance? = part
+	local inWindow = false
+	while above and above ~= Workspace do
+		if CollectionService:HasTag(above, "NPCStore") then
+			return inWindow
+		end
+		inWindow = inWindow or above.Name == "Window"
+		above = above.Parent
+	end
+	return false
+end
+
+function Stage.Sight(hidden: { Instance }, near: Vector3): Sight
 	local rules = Config.Short.Sight
 	local ignored = movingThings()
 	table.move(hidden, 1, #hidden, #ignored + 1, ignored)
@@ -299,7 +317,7 @@ function Stage.Sight(hidden: { Instance }): Sight
 	params.FilterDescendantsInstances = ignored
 	local panes: { Pane } = {}
 	for _, plot in CollectionService:GetTagged("PlayerPlot") do
-		if plot:IsDescendantOf(Workspace) then
+		if plot:IsA("Model") and plot:IsDescendantOf(Workspace) and (plot:GetPivot().Position - near).Magnitude <= rules.Near then
 			addPanes(panes, plot, Vector3.zAxis)
 		end
 	end
@@ -317,9 +335,10 @@ function Stage.Sight(hidden: { Instance }): Sight
 			end
 			local part = hit.Instance :: BasePart
 			local solid = part.ClassName == "Terrain"
-			if solid or not unseen(part) then
+			local glass = not solid and not unseen(part) and part.Transparency >= rules.Glass and isPane(part)
+			if solid or glass or part.Transparency < rules.Glass and not unseen(part) then
 				nearest = hit.Distance
-				best = { Distance = nearest, Glass = not solid and part.Transparency >= rules.Glass, Normal = hit.Normal, Part = part } :: Obstacle
+				best = { Distance = nearest, Glass = glass, Normal = hit.Normal, Part = part } :: Obstacle
 				break
 			end
 			table.insert(ignored, part)

@@ -28,7 +28,8 @@
 -- Film court (Clément 25/12 ; Features.HomeRunShort / …Dev, avec HomeRunLastThief, relu à chaque coup) : 4,75 s, l'impact 0,17 s après
 -- le clic. Plus de Lead : le message part au coup, avec les pieds des deux joueurs et le regard du frappeur, lus avant son effet, et
 -- chaque client commence à la réception (Shared/Cutscene/Plan ; aucun refus faute de place). Ici t = 0 est Plan.Times.Impact s avant le
--- coup reçu ; la protection tient autant de plus à la fin, car leurs films sont en retard du réseau. Le clic, daté par le client du
+-- coup reçu ; leurs films sont en retard du réseau et du chargement : la protection couvre une première image à Config.LateMax, la
+-- dernière que Scene accepte. Le clic, daté par le client du
 -- frappeur, ne change que son image : rien n'en revient. Coupé : le film long, exactement.
 --
 -- Pas de scène, et le jeu d'aujourd'hui exactement : interrupteur coupé, modèles ou animations pas posés, nuit, tuto de l'un des deux,
@@ -261,6 +262,8 @@ type Times = { Control: number, Home: number?, Duration: number }
 -- `short` : les heures du film court ; nil : celles du film long.
 local function take(id: number, player: Player, scene: SceneName, startAt: number, capture: (() -> ())?, short: Times?): Seat
 	local times: { Control: number, Home: number? } = short or Config.Scenes[scene]
+	-- Film court : où il commence, au plus tôt, quand sa première image arrive à LateMax (Cutscene/Scene).
+	local first = if scene == "HomeRunHitter" then Config.Short.LastStart else Plan.Times.Impact
 	local made: Seat = {
 		Id = id,
 		Player = player,
@@ -268,7 +271,7 @@ local function take(id: number, player: Player, scene: SceneName, startAt: numbe
 		Character = player.Character :: Model,
 		StartAt = startAt,
 		ControlAt = startAt + times.Control,
-		EndAt = startAt + (if short then short.Duration + Plan.Times.Impact else (Data :: any)[scene].Duration),
+		EndAt = startAt + (if short then short.Duration + Config.LateMax - first else (Data :: any)[scene].Duration),
 		HomeAt = if times.Home then startAt + times.Home else nil,
 		HomingAt = nil,
 		Home = false,

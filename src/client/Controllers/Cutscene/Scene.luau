@@ -10,8 +10,8 @@
 --   - L-1050 point 3 (Features.HomeRunLastThief) : le repère Pane arrive à l'endroit réel du coup. La vitre qui éclate est celle que le
 --     corps traverse là (Stage.Crossing), quand il la traverse ; aucune sur son trajet (dehors, par la porte) : rien n'éclate.
 --   - Film court du home run (L-1050 point 3, Clément 25/12 ; Features.HomeRunShort) : Shared/Cutscene/Plan calcule le film à la place
---     réelle des deux joueurs, une seule fois, à la préparation. t = 0 est le clic du frappeur, daté chez lui ; la personne frappée
---     commence à l'Impact. Chacun part à la réception, sans attendre l'autre ; l'éjecté finit par ses plans « rue », « terre » et
+--     réelle des deux joueurs, une seule fois, à l'image qui suit la préparation. t = 0 est le clic du frappeur, daté chez lui ; la personne frappée
+--     commence à l'Impact. Chacun part à la réception, sans attendre l'autre, et jamais plus de LateMax s après le coup du serveur ; l'éjecté finit par ses plans « rue », « terre » et
 --     « base » de Data, inchangés, avancés de Plan.AnimFrom s. Fumée et pièces : Cutscene/Effects.
 --   - Première image à StartAt : caméra, HUD et marche pris, vrais personnages, vigiles, passants, camion et porte cachés.
 --   - Main rendue (Config.Scenes.Control) : la marche revient. Ramené chez lui par le serveur, son vrai personnage prend la place de
@@ -103,7 +103,6 @@ type Session = {
 	Film: any, -- Data[Order.Scene]
 	Duration: number,
 	Control: number, -- « main rendue »
-	ReceivedAt: number, -- os.clock
 	ZeroAt: number, -- film court : os.clock de t = 0
 	Short: Short?,
 	Folder: Folder,
@@ -244,8 +243,8 @@ local function shortOf(order: Order, folder: Folder): Short
 		local plot = plotOf(player)
 		hide(if plot then plot:FindFirstChild("PlotDoor") else nil)
 	end
-	local sight = Stage.Sight(hidden)
 	local struck, way = order.Place.Position, order.Place.LookVector
+	local sight = Stage.Sight(hidden, struck)
 	local made: Plan.Made
 	if order.Scene == "HomeRunHitter" then
 		made = Plan.New(order.Home.Position, struck, order.Home.LookVector, sight)
@@ -276,9 +275,6 @@ local function shortOf(order: Order, folder: Folder): Short
 end
 
 local function prepare(order: Order, current: Session)
-	if order.Short then
-		current.Short = shortOf(order, current.Folder)
-	end
 	local film = current.Film
 	local folder = current.Folder
 	local roles, space = rolesOf(film)
@@ -485,6 +481,10 @@ local function open(current: Session)
 	local camera = current.Camera
 	current.Open = true
 	current.Fov = camera.FieldOfView
+	if current.Short then -- un retour de poursuite peut encore la faire varier : la rendre là la figerait
+		local pending = camera:GetAttribute(FOV_BASE)
+		current.Fov = if type(pending) == "number" then pending else Config.Short.RestFov
+	end
 	camera:SetAttribute(FOV_BASE, current.Fov)
 	camera.CameraType = Enum.CameraType.Scriptable
 	HudMask.Push(KEY, { KeepScreens = { WANTED }, Also = HeistFeel.NeverMask })
@@ -701,13 +701,17 @@ end
 
 local function step(current: Session): string?
 	local order, film, short = current.Order, current.Film, current.Short
-	local t = if short then os.clock() - current.ZeroAt else Workspace:GetServerTimeNow() - order.StartAt
+	local t = if order.Short then os.clock() - current.ZeroAt else Workspace:GetServerTimeNow() - order.StartAt
 	if current.Humanoid.Health <= 0 or localPlayer.Character ~= current.Character then
 		return "Dead"
 	elseif t < 0 then
 		return nil
 	elseif not current.Open then
-		local late = (if short then os.clock() - current.ReceivedAt else t) > Config.LateMax
+		local late = Workspace:GetServerTimeNow() - order.StartAt > Config.LateMax
+		if order.Short and short == nil and not late then
+			current.Short = shortOf(order, current.Folder) -- une image après les copies : pas les deux calculs dans la même
+			return nil
+		end
 		if not loaded(current) or late then
 			return if late then "Late" else nil
 		end
@@ -861,7 +865,9 @@ function Scene.Play(order: Order, done: (reason: string) -> ())
 		local times = Config.Short.Scenes[order.Scene]
 		duration, control = times.Duration, times.Control
 		if order.Scene == "HomeRunHitter" then
-			zeroAt = order.SwungAt or zeroAt
+			-- Jamais après l'arrivée de son coup au serveur : un second clic entre-temps ferait durer le film plus que la protection.
+			local since = Workspace:GetServerTimeNow() - order.StartAt - Plan.Times.Impact
+			zeroAt = math.min(order.SwungAt or math.huge, receivedAt - since)
 			if order.ItemId == nil then
 				duration, control = Config.Short.NoItem, Config.Short.NoItem
 			end
@@ -876,7 +882,6 @@ function Scene.Play(order: Order, done: (reason: string) -> ())
 		Film = film,
 		Duration = duration,
 		Control = control,
-		ReceivedAt = receivedAt,
 		ZeroAt = zeroAt,
 		Short = nil,
 		Folder = folder,

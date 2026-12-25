@@ -158,12 +158,14 @@ CAMERA.CameraType = "Enum.CameraType.Custom"
 CAMERA.FieldOfView = 70
 CAMERA.ViewportSize = Vector2.new(1280, 720)
 
+TRACKS = {} -- toutes les pistes chargées
 -- Une piste garde l'heure qu'on lui donne ; PLAYING : la dernière piste jouée par chaque Animator.
 do
 	local load = Methods.LoadAnimation
 	function Methods.LoadAnimation(self, animation)
 		local track = load(self, animation)
 		track.Animator = self
+		table.insert(TRACKS, track)
 		local play, stop = track.Play, track.Stop
 		function track.Play(t, fade, weight, speed)
 			t.Speed = speed or 1

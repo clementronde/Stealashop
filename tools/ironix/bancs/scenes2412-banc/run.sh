@@ -41,7 +41,7 @@ REEL="reeldedans-H-4 reeldedans-V-4 reeldedans-H-2 reeldedans-V-5 reelporte-H re
 reelverroutard-V reelverroucamera-V reelverroucaisse-V reelverrouerreur-V reelmenteurplaying-O reelmenteurmissing-O reelmenteurloading-O reelmenteurdead-O reelmenteurinvente-O reelmenteurfin-O
 reelverroufrappeur-O reelverroudepart-O reelverroumort-O reelverrouretour-O reelverroureduit-V"
 COURT_MUTANTS="^mut-court"
-COURT="plan courtdedans-H-4 courtdedans-V-4 courtdedans-H-2 courtdedans-V-5 courtdehors-H courtdehors-V courtmur-H courttard-H courtlent-H courtlent-V courtsansobjet-H courtunefois-H courtvue-H
+COURT="plan courtdedans-H-4 courtdedans-V-4 courtdedans-H-2 courtdedans-V-5 courtdehors-H courtdehors-V courtmur-H courttranslucide-H courtchamp-H courtchampcaisse-H courttrop-H courttrop-V courtcharge-H courtcharge-V courtlimite-H courtlimite-V courtlimitemessage-V courttard-H courtlent-H courtlent-V courtsansobjet-H courtunefois-H courtvue-H
 courtmort-H courtmort-V courtnuit-H courtnuit-V courtcamera-H courtcamera-V courtcaisse-V courterreur-H courterreur-V courtdepart-H courtdepart-V courtmuet-H courtmuet-V courtreduits-H courtreduits-V courtreduits-Hc courtreduits-Vc
 courtporte-H courtporteautre-H courtvitrine-H courtfuyard-H courtrenfort-H courtpassant-H courtpoursuivi-H courtavantnuit-H courtclicfaux-H
 courtverroutard-V courtverroucamera-V courtverroucaisse-V courtverrouerreur-V courtmenteurplaying-O courtmenteurmissing-O courtmenteurloading-O courtmenteurdead-O courtmenteurinvente-O courtmenteurfin-O
@@ -144,7 +144,7 @@ for name in $SCENARIOS; do
 			if [ ! -d "$OUTDIR/avant" ]; then
 				mkdir "$OUTDIR/avant" && cp -r "$SRC" "$OUTDIR/avant/src"
 				rm -f "$OUTDIR/avant/src/shared/Cutscene/Plan.luau" "$OUTDIR/avant/src/client/Controllers/Cutscene/Effects.luau"
-				for f in shared/Cutscene/Stage.luau shared/Config/Cutscene.luau $S/CutsceneService.luau $C/Cutscene/Scene.luau $C/CutsceneController.luau $C/BatController.luau; do
+				for f in shared/Cutscene/Stage.luau shared/Config/Cutscene.luau shared/Net/Definitions.luau $S/CutsceneService.luau $C/Cutscene/Scene.luau $C/CutsceneController.luau $C/BatController.luau; do
 					git -C "$H" show "$AVANT:src/$f" > "$OUTDIR/avant/src/$f" || echo "  ÉCHEC $f introuvable dans $AVANT"
 				done
 				lit "$OUTDIR/avant/src" > "$OUTDIR/sources.avant.luau"
