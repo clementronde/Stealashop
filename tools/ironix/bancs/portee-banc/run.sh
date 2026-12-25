@@ -31,7 +31,7 @@ mutate() {
 		moyenne) f=shared/EventReach.luau; a='last = math.max(last, EventReach.Of(player))'; b='last = EventReach.Of(player)' ;;
 		orange) f=shared/EventReach.luau; a='if damage ~= "Green" or speed ~= "Green" then'; b='if damage ~= "Green" then' ;;
 		sac) f=server/Services/EventActionsService.luau; a='if current.Zones[index] > last then'; b='if false then' ;;
-		disco) f=server/Services/EventActionsService.luau; a='for zone = 1, last do'; b='for zone = 1, #Zones do' ;;
+		disco) f=server/Services/EventActionsService.luau; a=$'\t\t\tfor zone = 1, last do'; b=$'\t\t\tfor zone = 1, #Zones do' ;; # pickPlace (L-1050 : drawStreet a la même boucle, un cran plus à gauche)
 		camion) f=server/Services/TruckEventService.luau; a='EventReach.Keep(TruckEvent.SpawnZones)'; b='TruckEvent.SpawnZones' ;;
 		arches) f=server/Services/ArmoredVanService.luau; a='and zone <= ArmoredVan.LastZone '; b='' ;;
 		mur) f=server/Services/ArmoredVanService.luau; a='if typeof(opened) == "Vector3" then'; b='if false then' ;;

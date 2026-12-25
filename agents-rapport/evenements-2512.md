@@ -72,4 +72,14 @@ Panneau admin, onglet ABUSE, THIS SERVER. DISCO : la boule qui part et arrive, l
 Pour Clément : le voyage de la boule (ligne droite, départ et arrivée en douceur, projecteurs éteints pendant le trajet) est une V0, pas dans son script.
 
 ## Preuves
-Voir la fin du fichier (« Lancements »).
+- Banc neuf `evenements2512` : 438 vérifications, 0 échec. Vrais services et contrôleurs, passes allumée, sans les modèles de Clément, coupée. `evenements2512mut` : 20 mutants, tous rouges (12 pour 11 et 12, 4 pour 14, 4 pour 15). Inscrits au lanceur.
+- 10 : `eventtop`, scénario 12 (deux mutants). 14 : `hautecran`, parties « partage » (douze zones, puis chaque autre carte du haut avant et après : jamais l'une sur l'autre), et ses traces image par image, coupé : identiques à avant. 17 : `tapisneufs`, passe « last » (deux mutants), niveaux 1 à 31 écrits à la main.
+- Voisins, lancements `20261225-022111-974a5d3d` et `20261225-023204-974a5d3d` : `discovolcan`, `abuseaction`, `hautecran`, `tapisneufs`, `l791`, `a477`, `admin1612`, `pastilles`, `hud1612`, `zones8a12`, `zoneslife`, `fidelitechase`, `l880`, puis `unlockv5`, `l851`, `zone7prep`, `portee` verts, sur le même arbre `src` d26ae912.
+- Attentes changées exprès : `unlockv5` cherchait l'image d'un tapis neuf au niveau 3, elle se vérifie au 23 ; un mutant de `portee` vise maintenant `pickPlace` sans ambiguïté ; `discovolcan` et `abuseaction` tournent avec `EventZones` coupé (ils prouvent « comme avant »), `eventtop` et `hautecran` gardent `EventDisplay` coupé hors de leurs parties neuves.
+- Typecheck : 28 / 1 avant et après, aucune différence.
+- Place DEV lue en Edit : modèles du décor présents dans `Assets/FX/Evenements`, aucun `MUS_Event_*` dans `Assets/Music`, places de `UI_ZoneBanner` et `UI_EventTop`.
+
+## Supposé, pas vérifié
+- Le voyage de la boule avec ses vrais maillages, son coût sur un téléphone, et le trajet jusqu'à une caisse lointaine en 75 s : jamais vus en jeu.
+- Les rues des zones 7 à 12 viennent de `ZoneMapService` au lancement ; ici, seulement des rues du banc.
+- `EventZones` est à ranger dans la Réserve (doc hors de mes fichiers).
