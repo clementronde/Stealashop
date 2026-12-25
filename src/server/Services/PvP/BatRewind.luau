@@ -204,10 +204,10 @@ function BatRewind.Seen(view: View, target: Player, root: BasePart, minDot: numb
 		return nil, "aucun relevé à cet instant" -- arrivé ou téléporté depuis : jamais jugé sur une place qu'il n'avait pas
 	end
 	for index, offset in OFFSETS do
-		local place, covered = placeAt(track, view.At + offset * window)
+		local place = placeAt(track, view.At + offset * window)
 		local away = flat(place - view.From)
 		local refusal: string? = nil
-		if wide and (not covered or (place - center).Magnitude + view.Slip > Bat.SeenHit.MaxStuds) then
+		if wide and (place - center).Magnitude + view.Slip > Bat.SeenHit.MaxStuds then
 			refusal = "trop d'écart avec l'image estimée"
 		elseif not CatchReach.InRange(view.From, place, Bat.Range) then
 			refusal = `trop loin, vu à {math.round(away.Magnitude * 10) / 10} studs`

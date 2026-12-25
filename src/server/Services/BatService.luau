@@ -1207,33 +1207,25 @@ local function resolveSwing(player: Player, root: BasePart, now: number, view: a
 	return false
 end
 
--- Le joueur peut-il frapper en ce moment ? La raison sinon.
-local function swingRefusal(player: Player): string?
-	if not ToolService.IsHoldingBat(player) then
-		return "batte pas en main"
-	elseif CarryService.IsCarrying(player) then
-		return "porte quelque chose"
-	elseif stunTokens[player] ~= nil then
-		return "étourdi"
-	elseif BatService.IsHeld(player) then
-		return "retenu par un équipement"
-	end
-	return nil
+-- Un coup gardé reste-t-il permis ? Non si le frappeur a rangé sa batte, porte quelque chose, est retenu, attrapé, projeté, assommé
+-- ou protégé (ouverture d'un colis, scène) depuis son clic.
+local function canStillSwing(player: Player): boolean
+	return ToolService.IsHoldingBat(player)
+		and not CarryService.IsCarrying(player)
+		and not BatService.IsHeld(player)
+		and busyReason(player, true, false) == nil
+		and not RevealState.IsProtected(player)
 end
 
 -- BatSeenHit : le coup `view` reçu à `now` n'a touché personne là où le chemin du frappeur le menait ; sa vraie place au moment du
--- clic arrive au serveur Rewind.UpSeconds plus tard (± SeenHit.UpSlack) : le coup est rejugé sur elle, contre la même image. Perdu si
--- le frappeur est entre-temps attrapé, projeté, assommé ou protégé (ouverture d'un colis, scène).
+-- clic arrive au serveur Rewind.UpSeconds plus tard (± SeenHit.UpSlack) : le coup est rejugé sur elle, contre la même image.
 local function holdSwing(player: Player, root: BasePart, now: number, view: any, giveBack: () -> ())
 	local first, last = Bat.Rewind.UpSeconds - Bat.SeenHit.UpSlack, Bat.Rewind.UpSeconds + Bat.SeenHit.UpSlack
 	local waited = 0
 	while waited < last do
 		task.wait()
 		waited = os.clock() - now
-		if lastSwingAt[player] ~= now or bodyOf(player) ~= root or swingRefusal(player) ~= nil then
-			return
-		end
-		if busyReason(player, true, false) ~= nil or RevealState.IsProtected(player) then
+		if lastSwingAt[player] ~= now or bodyOf(player) ~= root or not canStillSwing(player) then
 			return
 		end
 		if waited >= first and not resolveSwing(player, root, os.clock(), BatRewind.Later(view, root, waited), giveBack, true) then
@@ -1264,9 +1256,20 @@ local function onSwingBat(player: Player)
 		refuse(player, "SwingBat refusé : déplacement sanctionné par l'anti-triche (audit 9.8)")
 		return -- téléporté juste avant le coup : vu avant d'agir, pas 0,25 s après
 	end
-	local refusal = swingRefusal(player)
-	if refusal then
-		refuse(player, `SwingBat refusé : {refusal}`)
+	if not ToolService.IsHoldingBat(player) then
+		refuse(player, "SwingBat refusé : batte pas en main")
+		return
+	end
+	if CarryService.IsCarrying(player) then
+		refuse(player, "SwingBat refusé : porte quelque chose")
+		return
+	end
+	if stunTokens[player] ~= nil then
+		refuse(player, "SwingBat refusé : étourdi")
+		return
+	end
+	if BatService.IsHeld(player) then
+		refuse(player, "SwingBat refusé : retenu par un équipement")
 		return
 	end
 	local lastBefore, nextBefore = lastSwingAt[player], nextSwingAt[player]

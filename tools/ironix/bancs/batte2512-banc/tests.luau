@@ -39,7 +39,7 @@ local MUTANTS = {
 	verifie = { BAT, "if held and not AntiCheatService.Verify(player) then", "if false then" },
 	releve = { REWIND, "local track = record(target, root, now, not wide)", "local track = record(target, root, now, true)" },
 	couvert = { REWIND, "if wide and not known then", "if false then" },
-	capture = { BAT, "if busyReason(player, true, false) ~= nil or RevealState.IsProtected(player) then", "if false then" },
+	capture = { BAT, "and busyReason(player, true, false) == nil\n\t\tand not RevealState.IsProtected(player)", "" },
 	mur = { BAT, "blocked = not BatRewind.Clear(view, seen, params) and", "blocked = false and" },
 	cadence = { BAT, "if BatRewind.Wide() then Bat.SeenHit.CooldownSlack else", "if false then 0 else" },
 	sure = { CLIENT, "elseif target and sureHit(swing, target) then", "elseif target then" },
@@ -616,10 +616,12 @@ if ON then
 			end
 		end or nil).Hit, `{n} frappeur(s) : le coup vu touché compte toujours`)
 	end
-	r = trial(0.1, 140, fixed(still, X, function(t) -- Ben, téléporté devant Ann 0,1 s après l'image qu'elle voyait
-		return if t < 0.1 then X * 300 else X * 5
-	end, LIAR))
-	check(not r.Hit, "cible téléportée devant le frappeur depuis l'image : refusé, aucun relevé à cet instant")
+	for _, after in { 0.05, 0.1 } do
+		r = trial(0.1, 140, fixed(still, X, function(t)
+			return if t < after then X * 300 else X * 5
+		end, LIAR))
+		check(not r.Hit, `cible téléportée devant le frappeur {after} s après l'image frappée : refusé, aucun relevé à cet instant`)
+	end
 
 	section("8. frappeur attrapé pendant l'attente")
 	for _, case in {
