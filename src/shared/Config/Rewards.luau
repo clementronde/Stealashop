@@ -257,10 +257,9 @@ local Rewards = {
 	-- numéro du jour UTC).
 	DayLength = 86400,
 
-	-- 3.3 : un jour manqué fait reculer d'un jour au lieu de repartir à J1. V0 (le doc ne dit pas pour
-	-- plusieurs jours) : un jour de recul par jour manqué, jamais avant J1. Après J7, un nouveau cycle
-	-- repart à J1.
-	BackPerMissedDay = 1,
+	-- Jours de recul du calendrier par jour manqué. 0 (Cantin, 25/12) : on reprend où on en était ; avant, 1 (doc 3.3). Après J7,
+	-- un nouveau cycle repart à J1.
+	BackPerMissedDay = 0,
 
 	-- Coffre hebdomadaire (3.3 ; agent a166, MAJ 1), coupé par Features.WeeklyChest. Semaine = du lundi
 	-- 00:00 UTC au dimanche (V0 : UTC, comme le calendrier) ; son numéro = (jour UTC + MondayOffset) // 7.

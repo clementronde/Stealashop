@@ -15,7 +15,7 @@ local NextZone = {
 	DefaultUnix = 0,
 	-- Cantin 17/12 tard (« le compteur est pour ce samedi 16 h ; mets-le au samedi 16 h de la semaine prochaine ») : sans clé
 	-- Configs, le mur ne vise jamais avant cette date ; ensuite, le rendez-vous
-	-- du samedi reprend. 0 = aucun plancher.
+	-- du samedi reprend. 0 = aucun plancher. Appliqué par Codes.NextUpdateAt : « NEXT UPDATE IN » de la fenêtre Rewards suit aussi (25/12).
 	-- 24/12 (Cantin : « tu mets 7 jours, samedi prochain ») : du 26/12/2026 au samedi 02/01/2027, 16 h de Paris = 15 h UTC.
 	NotBefore = 1798902000,
 	-- Creator Hub > le jeu > Configs : clé de type nombre (secondes unix, UTC), publiée. > 0 : date ponctuelle (prioritaire).

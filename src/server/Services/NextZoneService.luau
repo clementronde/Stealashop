@@ -29,15 +29,10 @@ local function enabled(): boolean
 end
 
 -- La date en vigueur (0 = « SOON ») : clé ConfigService positive, sinon (clé absente, 0 ou illisible) le prochain
--- rendez-vous de la MAJ ; clé négative : 0. `now` : secondes unix (os.time() par défaut).
+-- rendez-vous de la MAJ (Codes.NextUpdateAt, plancher NextZone.NotBefore compris) ; clé négative : 0. `now` : secondes unix (os.time() par défaut).
 function NextZoneService.ReadUnix(now: number?): number
 	local at = if now ~= nil then now else os.time()
 	local value: number = Codes.NextUpdateAt(at)
-	-- Cantin 17/12 tard : jamais avant Config/NextZone.NotBefore (samedi 26/12 16 h de Paris), tant que cette date n'est pas passée.
-	local notBefore = (Settings :: any).NotBefore
-	if type(notBefore) == "number" and notBefore > at and value < notBefore then
-		value = notBefore
-	end
 	local ok, snapshot = pcall(function(): any
 		return game:GetService("ConfigService"):GetConfigAsync()
 	end)

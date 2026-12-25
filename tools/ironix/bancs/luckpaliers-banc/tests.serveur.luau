@@ -2,7 +2,10 @@
 -- Vrai MonetizationService sur le faux Roblox de catalogue950 (préambule : pre.serveur.luau), interrupteurs du fichier.
 --   dev   jeu DEV, Ids du DEV : achat d'un palier confirmé par Roblox, retour, caisse payante achetée avec ×4 puis ×64 ; essai
 --         gratuit du ×64 puis sa fin ; achat pendant une panne de Roblox ;
---   prod  jeu PROD : paliers à l'Id 0 : rien demandé, rien vendu, rien donné, aucune erreur.
+--         achat de test (25/12, Cantin : « aucun achat ne marche dans le dev ») : fin d'achat jamais confirmée par Roblox : donné au DEV ;
+--   prod  jeu PROD : paliers à l'Id 0 : rien demandé, rien vendu, rien donné, aucune erreur ; signal sans possession : refusé ;
+--   prodechelle  jeu PROD, échelle allumée comme le jour de la publication (Cantin, 25/12) : l'ancien pass à 199 R$ est l'Id de
+--         LuckTier8, la ×2 à 19 R$ est un pass neuf : qui a payé 199 R$ a la ×8, sans rien faire.
 local DEV = LP_PASS == "dev"
 local LUCK = { DoubleLuck = 2130140397, LuckTier4 = 2129664133, LuckTier8 = 2132982867, LuckTier16 = 2133316304, LuckTier32 = 2133000655, LuckTier64 = 2133250349 }
 local TIERS = { "LuckTier4", "LuckTier8", "LuckTier16", "LuckTier32", "LuckTier64" }
@@ -38,10 +41,6 @@ if DEV then
 	check(luck(ana) == 2, `Ana, ×2 Luck : colis ×{luck(ana)}`)
 	for index, key in TIERS do
 		local factor = 2 ^ (index + 1)
-		-- Signal d'achat sans possession chez Roblox (client tricheur) : rien.
-		finishPassPurchase(ana, LUCK[key], true)
-		advance(8)
-		check(MS.HasPass(ana, key) == false and luck(ana) == factor / 2, `{key}, signal sans possession confirmée : refusé (×{luck(ana)})`)
 		MARKET.owns[301][LUCK[key]] = true
 		finishPassPurchase(ana, LUCK[key], true)
 		advance(3)
@@ -57,6 +56,33 @@ if DEV then
 	back:SetAttribute("PaidRandomItems", "restricted")
 	check(luck(back) == 1, "compte restreint : ×1")
 	back:SetAttribute("PaidRandomItems", "allowed")
+
+	section("achat de test (Studio, Team Test) : Roblox ne dit jamais le gamepass possédé")
+	local tom = join("Tom", newProfile8(), 315)
+	advance(3)
+	finishPassPurchase(tom, LUCK.LuckTier64, false)
+	advance(8)
+	check(luck(tom) == 1, `fenêtre fermée sans acheter : rien (×{luck(tom)})`)
+	finishPassPurchase(tom, LUCK.LuckTier64, true)
+	advance(1)
+	check(luck(tom) == 64 and tom:GetAttribute("PassLuckTier64") == true and count(tom, "×64 Luck unlocked!") == 1, `achat de test : ×{luck(tom)} tout de suite, un message`)
+	advance(90, 0.5)
+	check(luck(tom) == 64, `gardé pendant la séance (×{luck(tom)})`)
+	leave(tom)
+	advance(2)
+	local tom2 = join("Tom", newProfile8(), 315)
+	advance(3)
+	check(luck(tom2) == 1, `retour : Roblox ne le connaît pas, ×{luck(tom2)}`)
+	local ownsNow = MarketplaceStub.UserOwnsGamePassAsync
+	function MarketplaceStub.UserOwnsGamePassAsync()
+		error("Argument 1 : joueur local", 0)
+	end
+	finishPassPurchase(tom2, LUCK.LuckTier4, true)
+	advance(1)
+	local tot = luck(tom2)
+	advance(8)
+	MarketplaceStub.UserOwnsGamePassAsync = ownsNow
+	check(tot == 1 and luck(tom2) == 4, `Roblox en erreur (joueur local de Studio) : ×{tot}, puis ×{luck(tom2)} après les 3 essais`)
 
 	section("caisse payante : ×4 et ×64 comptent en entier")
 	MARKET.owns[312] = { [LUCK.LuckTier4] = true }
@@ -129,7 +155,32 @@ if DEV then
 	DOWN[314] = nil
 	advance(90, 0.5)
 	check(luck(eva) == 4 and kept(eva, "LuckTier4") == true and count(eva, "×4 Luck unlocked!") == 1, `Roblox répond : achat confirmé ({tostring(kept(eva, "LuckTier4"))}), un seul message`)
+elseif LP_PASS == "prodechelle" then
+	section("PROD, échelle allumée : l'ancien pass à 199 R$ est la ×8")
+	local OLD, NEW = 2130518376, 990000001
+	check(Mon.PassByKey.LuckTier8.Id == OLD and Mon.PassByKey.DoubleLuck.Id == NEW and Mon.PassByKey.DoubleLuck.Price == 19, "Ids du jour de la publication")
+	MARKET.owns[321] = { [OLD] = true } -- a payé la ×2 199 R$ avant
+	local lea = join("Lea", newProfile8(), 321)
+	advance(3)
+	check(luck(lea) == 8 and lea:GetAttribute("PassLuckTier8") == true and lea:GetAttribute("PassDoubleLuck") == nil, `payé 199 R$ : ×{luck(lea)}`)
+	check(Mon.LuckCardKey(function(key) return MS.HasPass(lea, key) end) == "LuckTier16", "sa carte propose la ×16")
+	MARKET.owns[322] = { [NEW] = true } -- achète la ×2 neuve à 19 R$
+	local max = join("Max", newProfile8(), 322)
+	advance(3)
+	check(luck(max) == 2 and Mon.LuckCardKey(function(key) return MS.HasPass(max, key) end) == "LuckTier4", `payé 19 R$ : ×{luck(max)}, sa carte propose la ×4`)
+	local nul = join("Nul", newProfile8(), 323)
+	advance(3)
+	finishPassPurchase(nul, OLD, true)
+	finishPassPurchase(nul, NEW, true)
+	advance(12)
+	check(luck(nul) == 1, `signal sans possession confirmée : refusé en PROD (×{luck(nul)})`)
 else
+	section("signal d'achat sans possession chez Roblox (client tricheur)")
+	local nul = join("Nul", newProfile8(), 323)
+	advance(3)
+	finishPassPurchase(nul, 2130518376, true)
+	advance(12)
+	check(luck(nul) == 1 and MS.HasPass(nul, "DoubleLuck") == false, `refusé en PROD (×{luck(nul)})`)
 	section("paliers pas créés en PROD")
 	MARKET.owns[303] = { [0] = true, [2130518376] = true }
 	for _, id in LUCK do

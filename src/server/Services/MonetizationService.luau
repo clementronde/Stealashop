@@ -42,7 +42,7 @@
 -- Gamepasses : possession lue à l'arrivée (UserOwnsGamePassAsync, dans un pcall : PassCheck.Attempts
 -- essais espacés de PassCheck.RetryDelay s, puis un essai toutes les PassCheck.SlowRetry s tant que
 -- Roblox ne répond pas) et à la fin d'un achat (PromptGamePassPurchaseFinished, wasPurchased = true : donné
--- seulement si UserOwnsGamePassAsync le confirme, a274 / H1 ; le signal seul ne donne rien).
+-- seulement si UserOwnsGamePassAsync le confirme, a274 / H1 ; le signal seul ne donne rien, sauf dans le jeu DEV : TestPurchases).
 -- Tant que Roblox n'a pas répondu, la possession vue à la dernière session compte
 -- (Monetization.Passes du profil, mis à jour à chaque réponse) : les objets des présentoirs bonus ne
 -- retournent pas dans l'inventaire pendant les premières secondes. Un gamepass remboursé s'arrête à la
@@ -4134,6 +4134,16 @@ end
 -- vérification de l'arrivée suivante le donnera s'il a vraiment été acheté). Yield.
 local verifying: { [Player]: { [number]: boolean } } = {}
 
+-- 25/12 (Cantin : « aucun achat ne marche dans le dev ») : le jeu DEV seulement (privé ; jamais PROD, TEST ni un autre jeu).
+-- Un achat de test (Studio, Team Test) ne coûte rien et Roblox ne dit pas le gamepass possédé : la fin d'achat y suffit,
+-- pour la séance (relu chez Roblox à la prochaine arrivée).
+function MonetizationService.TestPurchases(): boolean
+	local ok, isDev = pcall(function(): any
+		return (require :: any)(Shared.Config.GameEnv).IsDev
+	end)
+	return ok and isDev == true
+end
+
 local function verifyPurchase(player: Player, pass: Pass)
 	local mine = verifying[player]
 	if mine == nil then
@@ -4150,6 +4160,10 @@ local function verifyPurchase(player: Player, pass: Pass)
 			return MarketplaceService:UserOwnsGamePassAsync(player.UserId, pass.Id)
 		end)
 		if player.Parent ~= Players then
+			break
+		end
+		if not (ok and owns == true) and (ok or attempt == check.Attempts) and MonetizationService.TestPurchases() then
+			MonetizationService.Trials.bought(player, pass, "achat de test, jeu DEV")
 			break
 		end
 		-- 08/12 (Features.SilentFailFix) : « pas possédé » juste après l'achat (réponse de Roblox peut-être en retard) :

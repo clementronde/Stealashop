@@ -11,9 +11,8 @@
 -- réclamation) : une réclamation par jour UTC. Le jour à réclamer aujourd'hui :
 --   - rien de réclamé, ou cycle fini (J7 réclamé un jour d'avant) : J1 ;
 --   - réclamé hier : le jour suivant ;
---   - n jours manqués entre-temps : on recule de n × BackPerMissedDay jours (3.3 : « on recule d'un
---     jour au lieu de repartir à J1 » ; V0 : un jour par jour manqué), jamais avant J1. Ex. : J4
---     réclamé lundi, rien mardi, retour mercredi → J4 à nouveau ;
+--   - n jours manqués entre-temps : on recule de n × BackPerMissedDay jours, jamais avant J1. 0 (Cantin, 25/12) :
+--     aucun recul. Ex. : J4 réclamé lundi, rien mardi, retour mercredi → J5 ;
 --   - déjà réclamé aujourd'hui (ou un LastDay dans le futur, horloge qui recule) : rien jusqu'à minuit UTC.
 -- Temps de jeu (Rewards.Playtime : Day, Seconds, Claimed) : chaque seconde de présence (profil chargé)
 -- compte pour la journée UTC en cours ; à minuit UTC, Seconds et Claimed repartent à zéro (V0 3.3 :

@@ -945,7 +945,10 @@ local Features = {
 	-- Lu par Config/ProductIds au chargement : pris au prochain serveur. Côté client, voir aussi
 	-- Config/ProductIds.PurchasesBlocked (client sans l'état du serveur). Cantin (14/12) : s'appelait V1CandidatePurchases
 	-- jusqu'à la suppression du profil « V1 candidate » (clé de ConfigService : Feature_DevPublishedPurchases).
-	DevPublishedPurchases = false,
+	-- 25/12 (Cantin : « aucun achat ne marche dans le dev ») : true. En Team Test, le serveur tourne chez Roblox (IsStudio faux) et se
+	-- croyait dans le DEV publié : il refusait tout. Le DEV est privé (l'équipe seule) ; Studio et Team Test : achats de test, gratuits ;
+	-- entrer dans le DEV publié depuis l'appli Roblox : vrais Robux.
+	DevPublishedPurchases = true,
 	-- a513 (Cantin, 27/11 ; liaison L-444 b) : poids → revenu proportionnel (10 kg ×1, 100 kg ×10, 10 000 kg ×1 000 :
 	-- Config/Weight.IncomeExponentV2), paliers de poids V2 (10 000 kg à 1 sur 500 : Weight.TiersV2) et prix de la table 2
 	-- remis à l'échelle (Config/Economy, TABLE_2_WEIGHT_V2). Lu par Config/Economy seul (Economy.WeightIncomeV2), au
@@ -5669,8 +5672,9 @@ local Features = {
 	-- L-1035 (Clément ; décidé par Cantin le 24/12 : jusqu'à ×64, sans plafond, caisse exclusive comprise) : la Luck permanente par
 	-- paliers ×2, ×4, ×8, ×16, ×32, ×64 (19, 49, 99, 199, 399, 799 R$), comme Cash et Speed : une seule carte, celle du palier suivant,
 	-- puis MAX ; le plus haut palier possédé compte seul (Config/Monetization.LuckTiers, OpenLuck.PassFactorOf, ChanceDetails, ODDS). Il
-	-- faut RobuxCatalogL950 et LuckModelV2. Lu au démarrage. Le jour où il passe à true : créer les 5 passes PROD et mettre la ×2 Luck
-	-- à 19 R$ chez Roblox. Achat Robux : PROD après l'essai de Cantin. false = la ×2 Luck à 199 R$ seule, comme avant ; un palier
+	-- faut RobuxCatalogL950 et LuckModelV2. Lu au démarrage. Le jour où il passe à true, en PROD (Cantin, 25/12 : qui
+	-- a payé la ×2 199 R$ reçoit la ×8) : le pass à 199 R$ devient LuckTier8 (son Id, ×8 Luck, 99 R$), et on crée une ×2 neuve à 19 R$
+	-- (nouvel Id de DoubleLuck) et les paliers 4, 16, 32, 64. Jamais baisser le prix de l'ancien pass en le laissant à DoubleLuck. Achat Robux : PROD après l'essai de Cantin. false = la ×2 Luck à 199 R$ seule, comme avant ; un palier
 	-- déjà payé garde son effet (PaidEffectKept).
 	LuckLadder = false,
 	LuckLadderDev = true,
@@ -5733,8 +5737,8 @@ local Features = {
 	-- L-1048 (Clément et Cantin, 24/12) : savoir ce qui bloque un nouveau joueur, ce qu'il abandonne et d'où il part : événements Blocked,
 	-- GaveUp, Lost, EscMenu, LeaveSpot, SessionTech, FirstSession (TelemetryService/Telemetry/Friction, FrictionController ; réglages
 	-- Config/Telemetry.Friction). Mesures seules : rien ne change en jeu, rien n'est écrit dans le profil. Lu à chaque envoi au serveur,
-	-- au démarrage chez le joueur. PROD après l'accord de Cantin. false = les envois d'avant, exactement.
-	FrictionMeasures = false,
+	-- au démarrage chez le joueur. PROD : oui de Cantin (25/12), avec la prochaine publication. false = les envois d'avant, exactement.
+	FrictionMeasures = true,
 	FrictionMeasuresDev = true,
 }
 

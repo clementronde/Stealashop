@@ -436,7 +436,8 @@ local Passes: { Pass } = {
 	-- (Shared/OpenLuck.PersonalFactorOf, modèle de chance R2 : vendu seulement là où il est lu, comme Luck3), multiplié avec la
 	-- dose ×3 Luck de 30 min (V0). Droit propre : gamepass, attribut PassDoubleLuck ; jamais les reçus de Luck3. Carte verte
 	-- Template_DoubleLuck de Clément (RobuxShopController). Id à 0 : pas encore créé : « Soon ». Rang V0 : après les autres.
-	-- L-1035 : 19 R$ avec Features.LuckLadder ; le prix du gamepass chez Roblox doit être changé avec elle.
+	-- L-1035 : 19 R$ avec Features.LuckLadder. En PROD, ce jour-là, cet Id passe à LuckTier8 et DoubleLuck prend celui d'un pass neuf à
+	-- 19 R$ (Cantin, 25/12 : qui a payé 199 R$ a la ×8). DEV : même pass, prix baissé à 19 R$ le 25/12.
 	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = if LUCK_TIERS then 19 else 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = luckEffect(2), Icon = "UI_Icon_DP_Luck3" },
 	-- L-1035 (Clément et Cantin, 24/12) : paliers ×4 à ×64 de la Luck permanente, vendus avec Features.LuckLadder (Ready). PROD : pas
 	-- créés, Ids à 0 = rien de vendu (DEV : Config/ProductIds). Image : celle de la carte de Clément ; Icon ne sert qu'à un écran sans elle.

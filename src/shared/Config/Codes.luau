@@ -22,6 +22,7 @@
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local LiveEvents = require(script.Parent.LiveEvents)
+local NextZone = require(script.Parent.NextZone)
 
 export type CodeRewardKind = "Boost" | "Cash" | "Potion" | "Item"
 export type CodeReward = {
@@ -69,10 +70,12 @@ function Codes.Normalize(text: string): string
 end
 
 
--- Prochaine MAJ après `now` (secondes Unix UTC), strictement : le prochain rendez-vous de LiveEvents.Weekly ; `now`
--- sans rendez-vous (compte à rebours caché).
+-- Prochaine MAJ après `now` (secondes Unix UTC), strictement : le prochain rendez-vous de LiveEvents.Weekly, jamais avant
+-- Config/NextZone.NotBefore tant que cette date n'est pas passée ; `now` sans rendez-vous (compte à rebours caché). Lu par la
+-- fenêtre Rewards et par le mur de la prochaine zone : une seule date (Cantin, 25/12).
 function Codes.NextUpdateAt(now: number): number
-	return LiveEvents.NextWeeklyStart(now) or now
+	local at = LiveEvents.NextWeeklyStart(now) or now
+	return if NextZone.NotBefore > now then math.max(at, NextZone.NotBefore) else at
 end
 
 -- « 2d 04h », « 3h 12m » sous un jour, « 45m » sous une heure (minute entamée comptée) ; nil si fini.
