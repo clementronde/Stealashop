@@ -10,6 +10,7 @@
 #   UI_AlarmBands, UI_AlarmTop, BB_OutOfOrder (L-1043), emblème et couleur de zone, RUN! (L-1045), échelle Luck (L-1035).
 #   24/12 au soir : UI_CashOffer, image et montant du pack, note de Card.Message (5311b4aa, L-1039, Cantin) ; UI_PadHints (« B : fermer ») et
 #   L1 / R1 d'UI_Hotbar (79e4f7db, L-980, Cantin).
+#   25/12 (Clément, lancés par Cantin) : UI_TheftAlert.Banner.TimerPlate (L-1050), UI_Revenge.Panel.Others (L-1052), UI_ZoneBanner et UI_EventTop (L-1053).
 # « @ » : écran neuf, facultatif ; « + » : ajout à un écran d'avant ; « - » : note d'avant, remplacée juste après.
 my $photo = <<'PHOTO';
 @ Screens UI_TopItems ScreenGui
@@ -76,6 +77,21 @@ Panel.ActionLabel|TextLabel|false|false|nil
 Panel.GetBackButton.PriceText|TextLabel|false|false|nil
 Panel.Hit_GetBack|GuiButton|false|false|nil
 Panel.Hit_Close|GuiButton|false|false|nil
+Panel.Others|GuiObject|false|true|un voleur à la fois
+Panel.Others.Row_2|GuiObject|false|true|un voleur à la fois
+Panel.Others.Row_2.ThiefName|TextLabel|false|true|un voleur à la fois
+Panel.Others.Row_2.ItemRate|TextLabel|false|true|un voleur à la fois
+Panel.Others.Row_2.GetBackButton.PriceText|TextLabel|false|true|un voleur à la fois
+Panel.Others.Row_2.ItemName|TextLabel|false|true|ligne sans le nom de l'objet
+Panel.Others.Row_2.ItemIcon|ImageLabel|false|true|ligne sans icône
+Panel.Others.Row_2.Hit_GetBack|GuiButton|false|true|un voleur à la fois
+Panel.Others.Row_3|GuiObject|false|true|un voleur à la fois
+Panel.Others.Row_3.ThiefName|TextLabel|false|true|un voleur à la fois
+Panel.Others.Row_3.ItemRate|TextLabel|false|true|un voleur à la fois
+Panel.Others.Row_3.GetBackButton.PriceText|TextLabel|false|true|un voleur à la fois
+Panel.Others.Row_3.ItemName|TextLabel|false|true|ligne sans le nom de l'objet
+Panel.Others.Row_3.ItemIcon|ImageLabel|false|true|ligne sans icône
+Panel.Others.Row_3.Hit_GetBack|GuiButton|false|true|un voleur à la fois
 @ Screens UI_StealWin ScreenGui
 Panel|GuiObject|false|false|nil
 Panel.VictimView|ViewportFrame|false|true|le portrait 2D à la place de l'avatar
@@ -355,6 +371,8 @@ ListPanel.Pop.List.Template.BoostName|TextLabel|false|false|nil
 ListPanel.Pop.List.Template.SourceText|TextLabel|false|false|nil
 ListPanel.Pop.List.Template.EventTimer|TextLabel|false|false|nil
 ListPanel.Pop.List.Template.Icon|ImageLabel|false|false|nil
+StartEvent.Pop.TitleShadow|TextLabel|false|true|le titre de l'annonce sans son ombre (L-1053)
+StartEvent.Pop.ActionText|TextLabel|false|true|l'annonce ne dit pas quoi faire (L-1053)
 @ Billboards BB_OutOfOrder BillboardGui
 Panel.Siren|ImageLabel|false|true|la sirène ne clignote pas
 @ Billboards BB_Prompt BillboardGui
@@ -375,6 +393,8 @@ BoxCard.Detail|TextLabel|false|true|annonce des caisses rares dans Banner (L-101
 BoxCard.Icon|ImageLabel|false|true|annonce des caisses rares dans Banner (L-1013)
 BoxCard.Detail.Gold|UIGradient|false|true|annonce des caisses rares dans Banner (L-1013)
 + Screens UI_TheftAlert
+Banner.TimerPlate|nil|false|true|l'écran d'avant : les noms des voleurs dans ThiefName, pas de cartes dessous (L-1050)
+Banner.TimerPlate.Timer|TextLabel|false|true|pas de décompte dans le bandeau (L-1050)
 ItemViewport|ViewportFrame|false|true|pas d'objet volé en 3D (L-898)
 + Billboards BB_Item
 StolenLabel|TextLabel|false|true|le nombre de vols n'est pas affiché (L-1007)
@@ -437,6 +457,8 @@ RunBanner|GuiObject|false|true|RUN! ne compte pas dans l'ordre des bandeaux (L-1
 + Screens UI_ZoneBanner
 Banner.ZoneIcon|ImageLabel|false|true|pas d'emblème de zone (L-1045)
 Banner.Band.Body.UIGradient|UIGradient|false|true|pas de couleur de zone (L-1045)
+Banner.ZoneName.Look|UIGradient|false|true|l'entrée de zone d'avant (L-1053)
+Banner.ZoneShadow|TextLabel|false|true|le nom de la zone sans son ombre (L-1053)
 PHOTO
 my $lua = "PHOTO_2312 = [==========[\n$photo]==========]\n" . <<'LUA';
 do
