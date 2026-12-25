@@ -25,6 +25,13 @@
 -- alors (Seat.Out), sinon une boutique verrouillée le garderait (LockTrapService.Holds). Pas de scène en plus :
 -- frappeur ou voleur poursuivi par un vigile ; dehors, aucune place dégagée. Coupé : boutique verrouillée, devant la vitre Pane_FL.
 --
+-- Film court (Clément 25/12 ; Features.HomeRunShort / …Dev, avec HomeRunLastThief, relu à chaque coup) : 4,75 s, l'impact 0,17 s après
+-- le clic. Plus de Lead : le message part au coup, avec les pieds des deux joueurs et le regard du frappeur, lus avant son effet, et
+-- chaque client commence à la réception (Shared/Cutscene/Plan ; aucun refus faute de place). Ici t = 0 est Plan.Times.Impact s avant le
+-- coup reçu ; leurs films sont en retard du réseau et du chargement : la protection couvre une première image à Config.LateMax, la
+-- dernière que Scene accepte. Le clic, daté par le client du
+-- frappeur, ne change que son image : rien n'en revient. Coupé : le film long, exactement.
+--
 -- Pas de scène, et le jeu d'aujourd'hui exactement : interrupteur coupé, modèles ou animations pas posés, nuit, tuto de l'un des deux,
 -- une autre scène, un objet encore porté (son voleur serait ramené chez lui avec), boutique ou sol introuvables. Écran de duel ouvert
 -- (LockDuelIntro) : le coup lui-même est refusé.
@@ -52,6 +59,7 @@ local Config = require(Shared.Config.Cutscene)
 local Night = require(Shared.Config.Night)
 local Settings = require(Shared.Config.Settings)
 local Data = require(Shared.Cutscene.Data)
+local Plan = require(Shared.Cutscene.Plan)
 local Stage = require(Shared.Cutscene.Stage)
 local LiveFeatures = require(Shared.LiveFeatures)
 local Net = require(Shared.Net.Net)
@@ -249,8 +257,13 @@ local function yawOf(frame: CFrame): number
 	return math.deg(yaw)
 end
 
-local function take(id: number, player: Player, scene: SceneName, startAt: number, capture: (() -> ())?): Seat
-	local times = Config.Scenes[scene]
+type Times = { Control: number, Home: number?, Duration: number }
+
+-- `short` : les heures du film court ; nil : celles du film long.
+local function take(id: number, player: Player, scene: SceneName, startAt: number, capture: (() -> ())?, short: Times?): Seat
+	local times: { Control: number, Home: number? } = short or Config.Scenes[scene]
+	-- Film court : où il commence, au plus tôt, quand sa première image arrive à LateMax (Cutscene/Scene).
+	local first = if scene == "HomeRunHitter" then Config.Short.LastStart else Plan.Times.Impact
 	local made: Seat = {
 		Id = id,
 		Player = player,
@@ -258,7 +271,7 @@ local function take(id: number, player: Player, scene: SceneName, startAt: numbe
 		Character = player.Character :: Model,
 		StartAt = startAt,
 		ControlAt = startAt + times.Control,
-		EndAt = startAt + (Data :: any)[scene].Duration,
+		EndAt = startAt + (if short then short.Duration + Config.LateMax - first else (Data :: any)[scene].Duration),
 		HomeAt = if times.Home then startAt + times.Home else nil,
 		HomingAt = nil,
 		Home = false,
@@ -293,8 +306,23 @@ local function lastThief(owner: Player, target: Player): boolean
 	return true
 end
 
--- HomeRunLastThief : le repère de la scène, lu avant l'effet du coup ; nil : pas de scène.
-local function hitPlace(hitter: Player, target: Player, usage: string): CFrame?
+-- Film court : où sont les deux joueurs au moment du coup.
+type Spot = { Struck: CFrame, Hitter: CFrame } -- leurs pieds ; -Z : le sens du coup, et le regard du frappeur
+
+local function spotOf(from: BasePart, to: BasePart): Spot
+	local hitter, struck = Stage.Feet(from), Stage.Feet(to)
+	local function facing(look: Vector3): CFrame?
+		local flat = Vector3.new(look.X, 0, look.Z)
+		return if flat.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, flat) else nil
+	end
+	local look = facing(from.CFrame.LookVector) or CFrame.identity
+	local gap = Vector3.new(struck.X - hitter.X, 0, struck.Z - hitter.Z)
+	local way = if gap.Magnitude > 0.5 then facing(gap) or look else look -- la règle de Plan.New
+	return { Struck = way + struck, Hitter = look + hitter }
+end
+
+-- HomeRunLastThief : le repère de la scène, lu avant l'effet du coup ; nil : pas de scène. `short` : film court, et ses deux places.
+local function hitPlace(hitter: Player, target: Player, usage: string, short: boolean): (CFrame?, Spot?)
 	local why = busy(hitter) or busy(target)
 	if why == nil and (GuardService.IsChased(hitter) or GuardService.IsChased(target)) then
 		why = "poursuivi par un vigile"
@@ -306,16 +334,20 @@ local function hitPlace(hitter: Player, target: Player, usage: string): CFrame?
 	local to = if target.Character then target.Character:FindFirstChild("HumanoidRootPart") else nil
 	if why ~= nil or plot == nil or from == nil or to == nil or not from:IsA("BasePart") or not to:IsA("BasePart") then
 		log(`pas de home run ({hitter.Name}, {target.Name}) : {why or "personnage ou boutique introuvables"}`)
-		return nil
+		return nil, nil
+	end
+	if short then
+		local spot = spotOf(from, to)
+		return spot.Struck, spot
 	end
 	local place = Stage.Hit(to.Position, to.Position - from.Position, if PvPService.IsInside(target, plot) then plot else nil)
 	if place == nil then
 		log(`pas de home run ({hitter.Name}, {target.Name}) : aucune place dégagée autour du coup`)
 	end
-	return place
+	return place, nil
 end
 
-local function startHomeRun(hitter: Player, target: Player, itemId: string?, real: CFrame?)
+local function startHomeRun(hitter: Player, target: Player, itemId: string?, real: CFrame?, spot: Spot?)
 	local wait = held[target]
 	held[target] = nil
 	local why = busy(hitter) or busy(target)
@@ -325,7 +357,7 @@ local function startHomeRun(hitter: Player, target: Player, itemId: string?, rea
 	local plot, home = PlotService.GetPlot(hitter), PlotService.GetPlot(target)
 	local place = real or (if plot then Stage.Pane(plot) else nil)
 	local back = if home then Stage.Shop(home) else nil
-	local mine = if plot then Stage.Shop(plot) else nil
+	local mine = if spot then spot.Hitter elseif plot then Stage.Shop(plot) else nil
 	if why ~= nil or place == nil or back == nil or mine == nil then
 		log(`pas de home run ({hitter.Name}, {target.Name}) : {why or "boutique ou sol introuvables"}`)
 		if wait and wait.Out then
@@ -334,19 +366,24 @@ local function startHomeRun(hitter: Player, target: Player, itemId: string?, rea
 		return
 	end
 	count += 1
-	local startAt = Workspace:GetServerTimeNow() + Config.Lead
+	local short = if spot then Config.Short else nil
+	local startAt = Workspace:GetServerTimeNow() + (if short then -Plan.Times.Impact else Config.Lead)
 	stream(target, Stage.Avenue(place.Y) * Vector3.new(-15, 0, -311)) -- la rue de l'envol
 	stream(target, back.Position)
 	if not Settings.VfxReduced(hitter) then
-		take(count, hitter, "HomeRunHitter", startAt)
-		Net.Server.Cutscene:Fire(hitter, count, "HomeRunHitter", startAt, target.UserId, place.Position, yawOf(place), mine.Position, yawOf(mine), itemId)
+		local times: Times? = if short then short.Scenes.HomeRunHitter else nil
+		if short and itemId == nil then
+			times = { Control = short.NoItem, Home = nil, Duration = short.NoItem } :: Times
+		end
+		take(count, hitter, "HomeRunHitter", startAt, nil, times)
+		Net.Server.Cutscene:Fire(hitter, count, if short then short.Remote.HomeRunHitter else "HomeRunHitter", startAt, target.UserId, place.Position, yawOf(place), mine.Position, yawOf(mine), itemId)
 	end
-	local victim = take(count, target, "HomeRunVictim", startAt)
+	local victim = take(count, target, "HomeRunVictim", startAt, nil, if short then short.Scenes.HomeRunVictim else nil)
 	victim.Out = if wait then wait.Out else nil
 	if Settings.VfxReduced(target) then
 		cut(victim, true)
 	else
-		Net.Server.Cutscene:Fire(target, count, "HomeRunVictim", startAt, hitter.UserId, place.Position, yawOf(place), back.Position, yawOf(back), itemId)
+		Net.Server.Cutscene:Fire(target, count, if short then short.Remote.HomeRunVictim else "HomeRunVictim", startAt, hitter.UserId, place.Position, yawOf(place), back.Position, yawOf(back), itemId)
 	end
 	log(`home run : {hitter.Name} sur {target.Name}`)
 end
@@ -363,9 +400,9 @@ function CutsceneService.HomeRun(hitter: Player, target: Player, usage: string, 
 	then
 		return nil
 	end
-	local place: CFrame? = nil
+	local place: CFrame?, spot: Spot? = nil, nil
 	if anywhere then
-		place = hitPlace(hitter, target, usage)
+		place, spot = hitPlace(hitter, target, usage, LiveFeatures.On("HomeRunShort"))
 		if place == nil then
 			return nil
 		elseif not Settings.VfxReduced(target) then -- sinon, le coup d'aujourd'hui en entier pour lui
@@ -374,7 +411,7 @@ function CutsceneService.HomeRun(hitter: Player, target: Player, usage: string, 
 	end
 	local itemId = if usage == "Defend" and type(payload) == "table" then payload.ItemId else nil
 	return function()
-		startHomeRun(hitter, target, itemId, place)
+		startHomeRun(hitter, target, itemId, place, spot)
 	end
 end
 

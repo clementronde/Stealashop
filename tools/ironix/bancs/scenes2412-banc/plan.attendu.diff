@@ -1,0 +1,18 @@
+272c272,274
+< 	return CFrame.lookAt(at, head + Vector3.new(0, 0.8, 0)), 46
+---
+> 	-- ADAPT L-1050 : type écrit pour --!strict, même calcul
+> 	return CFrame.lookAt(at :: Vector3, head + Vector3.new(0, 0.8, 0)), 46
+> 	-- FIN ADAPT
+354c356,358
+< 	table.sort(list, function(a, b) return a.At < b.At end)
+---
+> 	-- ADAPT L-1050 : type écrit pour --!strict, même calcul
+> 	table.sort(list, function(a: Puff, b: Puff) return a.At < b.At end)
+> 	-- FIN ADAPT
+409c413,415
+< 		throw("Shard", if phone then 12 else 24, plan.Pass, plan.Frame * CFrame.new(0, 5 + height(plan.Wall, plan.Wall, plan.Rise), -plan.Wall), 15, 5, 1.1, 30, 70)
+---
+> 	-- ADAPT L-1050 : type écrit pour --!strict, même calcul
+> 		throw("Shard", if phone then 12 else 24, plan.Pass, (plan :: any).Frame * CFrame.new(0, 5 + height(plan.Wall, plan.Wall, (plan :: any).Rise), -plan.Wall), 15, 5, 1.1, 30, 70)
+> 	-- FIN ADAPT

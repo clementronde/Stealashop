@@ -22,7 +22,13 @@
 --       comme son film ; si un mur ou un meuble gêne, au plus près du coup en allant vers sa place à lui, qui sert toujours. Dehors :
 --       dans le sens du coup, sinon l'orientation dégagée la plus proche ; nil : aucune, pas de scène.
 --   Stage.Crossing(plot, frame, keys, from, to) -> (BasePart?, number?)   la vitre de la boutique que le corps traverse, et quand
+--   Film court (Clément 25/12, Features.HomeRunShort ; Cutscene/Plan) :
+--   Stage.Feet(root) -> Vector3                 les pieds d'un joueur : le sol sous lui
+--   Stage.Sight(hidden, near) -> Sight          ce que Plan demande de la map : le premier obstacle d'un rayon, vitres des boutiques proches
+--       de `near` comprises (CanQuery coupé, un rayon ne les voit pas) ; ni personnages, ni pièces invisibles, ni ce qui est dans `hidden`.
+--       Glass : une vraie vitre, d'une boutique ou d'un magasin ; une autre pièce qu'on voit à travers ne compte pas
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -34,6 +40,8 @@ local Config = require(Shared:WaitForChild("Config"):WaitForChild("Cutscene"))
 local Data = require(script.Parent:WaitForChild("Data"))
 
 export type Spot = { X: number, Z: number, Yaw: number }
+export type Obstacle = { Distance: number, Glass: boolean, Normal: Vector3?, Part: BasePart }
+export type Sight = (origin: Vector3, direction: Vector3) -> Obstacle?
 
 -- Centre de Pane_FL, à plat, dans chacun des deux repères (Cutscene/Data).
 local PANE_IN_SHOP = Vector3.new(-20.35, 0, -16.55)
@@ -211,19 +219,24 @@ local function struckAt(turn: CFrame, at: Vector3): CFrame?
 	return if y then turn + (Vector3.new(at.X, y, at.Z) - turn * STRUCK) else nil
 end
 
-function Stage.Hit(target: Vector3, direction: Vector3, plot: Model?): CFrame?
-	local ignored: { Instance } = {}
+local function movingThings(): { Instance }
+	local list: { Instance } = {}
 	for _, player in Players:GetPlayers() do
 		if player.Character then
-			table.insert(ignored, player.Character)
+			table.insert(list, player.Character)
 		end
 	end
 	for _, name in HIDDEN do
 		local folder = Workspace:FindFirstChild(name)
 		if folder then
-			table.insert(ignored, folder)
+			table.insert(list, folder)
 		end
 	end
+	return list
+end
+
+function Stage.Hit(target: Vector3, direction: Vector3, plot: Model?): CFrame?
+	local ignored = movingThings()
 	if plot then
 		local usual = Stage.Pane(plot)
 		if usual == nil then
@@ -256,17 +269,102 @@ function Stage.Hit(target: Vector3, direction: Vector3, plot: Model?): CFrame?
 	return nil
 end
 
--- `keys` : la piste du corps (Data) ; cherché de `from` à `to` s, image par image.
-function Stage.Crossing(plot: Model, frame: CFrame, keys: any, from: number, to: number): (BasePart?, number?)
-	local panes: { any } = {}
+type Pane = { Part: BasePart, Face: ShopGlass.Frame }
+
+-- Les vitres montrées de `plot`, ajoutées à `panes`, leur normale tournée vers `look`.
+local function addPanes(panes: { Pane }, plot: Instance, look: Vector3)
 	for _, part in plot:GetDescendants() do
 		if part:IsA("BasePart") and string.sub(part.Name, 1, #ShopGlass.NamePrefix) == ShopGlass.NamePrefix and ShopGlass.Shown(part) then
-			local face = ShopGlass.FrameAlong(part, Vector3.yAxis, frame.LookVector)
+			local face = ShopGlass.FrameAlong(part, Vector3.yAxis, look)
 			if face then
 				table.insert(panes, { Part = part, Face = face })
 			end
 		end
 	end
+end
+
+function Stage.Feet(root: BasePart): Vector3
+	local at = root.Position
+	local humanoid = if root.Parent then root.Parent:FindFirstChildOfClass("Humanoid") else nil
+	local y = groundY(at.X, at.Z, at.Y)
+	return Vector3.new(at.X, y or at.Y - root.Size.Y / 2 - (if humanoid then humanoid.HipHeight else 2), at.Z)
+end
+
+-- Vitre d'une boutique (Pane_*) ou vitrine d'un magasin PNJ (Window, pièce ou modèle).
+local function isPane(part: BasePart): boolean
+	if string.sub(part.Name, 1, #ShopGlass.NamePrefix) == ShopGlass.NamePrefix then
+		return true
+	end
+	local above: Instance? = part
+	local inWindow = false
+	while above and above ~= Workspace do
+		if CollectionService:HasTag(above, "NPCStore") then
+			return inWindow
+		end
+		inWindow = inWindow or above.Name == "Window"
+		above = above.Parent
+	end
+	return false
+end
+
+function Stage.Sight(hidden: { Instance }, near: Vector3): Sight
+	local rules = Config.Short.Sight
+	local ignored = movingThings()
+	table.move(hidden, 1, #hidden, #ignored + 1, ignored)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = true
+	params.FilterDescendantsInstances = ignored
+	local panes: { Pane } = {}
+	for _, plot in CollectionService:GetTagged("PlayerPlot") do
+		if plot:IsA("Model") and plot:IsDescendantOf(Workspace) and (plot:GetPivot().Position - near).Magnitude <= rules.Near then
+			addPanes(panes, plot, Vector3.zAxis)
+		end
+	end
+	local function unseen(part: BasePart): boolean
+		return math.max(part.Transparency, part.LocalTransparencyModifier) > rules.Unseen
+	end
+	return function(origin: Vector3, direction: Vector3): Obstacle?
+		local long = direction.Magnitude
+		local best: Obstacle? = nil
+		local nearest = math.huge
+		while true do
+			local hit = Workspace:Raycast(origin, direction, params)
+			if hit == nil then
+				break
+			end
+			local part = hit.Instance :: BasePart
+			local solid = part.ClassName == "Terrain"
+			local glass = not solid and not unseen(part) and part.Transparency >= rules.Glass and isPane(part)
+			if solid or glass or part.Transparency < rules.Glass and not unseen(part) then
+				nearest = hit.Distance
+				best = { Distance = nearest, Glass = glass, Normal = hit.Normal, Part = part } :: Obstacle
+				break
+			end
+			table.insert(ignored, part)
+			params.FilterDescendantsInstances = ignored
+		end
+		for _, pane in panes do
+			local face = pane.Face
+			local a = (origin - face.Center):Dot(face.N)
+			local b = a + direction:Dot(face.N)
+			if a * b < 0 then
+				local k = a / (a - b)
+				local off = origin + direction * k - face.Center
+				if k * long < nearest and math.abs(off:Dot(face.U)) <= face.HalfWidth and math.abs(off:Dot(face.V)) <= face.HalfHeight and not unseen(pane.Part) then
+					nearest = k * long
+					best = { Distance = nearest, Glass = true, Normal = if a > 0 then face.N else -face.N, Part = pane.Part } :: Obstacle
+				end
+			end
+		end
+		return best
+	end
+end
+
+-- `keys` : la piste du corps (Data) ; cherché de `from` à `to` s, image par image.
+function Stage.Crossing(plot: Model, frame: CFrame, keys: any, from: number, to: number): (BasePart?, number?)
+	local panes: { Pane } = {}
+	addPanes(panes, plot, frame.LookVector)
 	local before = frame * ((Data.Read(keys, from) :: CFrame).Position + CHEST)
 	local t = from
 	while t < to do

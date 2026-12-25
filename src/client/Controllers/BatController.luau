@@ -40,7 +40,8 @@
 --
 -- Lu sur les objets (rien n'est cherché par chemin) : attributs BatTool (Tool, ToolService),
 -- Carrying (Player, CarryService), BatStun (Player, BatService), DropId, BoxRarity et BatDrop (colis au
--- sol, CarryService) ; ItemId, MutationSize, MutationEffect (objet NPCItem au sol, L-112 : son nom sur l'invite). API (client) : aucune.
+-- sol, CarryService) ; ItemId, MutationSize, MutationEffect (objet NPCItem au sol, L-112 : son nom sur l'invite).
+-- API (client) : BatController.SwungAt() -> number   heure (os.clock) du dernier clic compté : le film du home run part de là (L-1050)
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -866,6 +867,10 @@ local function watchHits(other: Player)
 end
 
 -- Démarrage ----------------------------------------------------------------------------------------
+
+function BatController.SwungAt(): number
+	return lastSwingAt
+end
 
 function BatController.Start()
 	-- Peut attendre que le serveur ait créé les remotes.

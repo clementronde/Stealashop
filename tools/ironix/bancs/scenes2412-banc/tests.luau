@@ -1,7 +1,7 @@
 ---------------------------------------------------------------- scenes2412 : les scénarios (voir run.sh)
 -- Attentes en littéraux, lues dans la note et les données de Clément (repère de la parcelle : pivot au milieu, -Z vers la rue ; le
 -- repère Shop est 23 studs devant le pivot, Pane 15,3 studs à droite et 2,95 devant Shop), jamais recalculées avec Stage.
-local SHIFT = 0.35 -- la scène part 0,35 s après le coup
+local SHIFT = if COURT and SCENARIO ~= "courttrace" then -0.167 else 0.35 -- la scène part 0,35 s après le coup ; film court : l'impact est à 0,167 s
 
 local cutscene, trap, night, guard, skills
 local players = {}
@@ -1435,5 +1435,3 @@ function RUN.trace()
 	check(#lines > 1000 and #sent("CatchScene", victim) == 1 and #sent("Cutscene") == 0, `trace complète ({#lines} lignes)`)
 end
 
-RUN[SCENARIO]()
-summary(`scénario {LABEL}`)

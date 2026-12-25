@@ -44,6 +44,9 @@ V3Methods.Max = function(a, b)
 	return v3(math.max(a.X, b.X), math.max(a.Y, b.Y), math.max(a.Z, b.Z))
 end
 NumberSequence.new = function(a, b)
+	if type(a) == "table" then -- liste de points (fumée du film court)
+		return setmetatable({ Keypoints = a }, { __type = "NumberSequence" })
+	end
 	local last = if b == nil then a else b
 	return setmetatable({ Start = a, End = last, Keypoints = { { Time = 0, Value = a }, { Time = 1, Value = last } } }, { __type = "NumberSequence" })
 end
@@ -66,6 +69,10 @@ do
 					axis = v3(0, 1, 0)
 				end
 				return cf(at, mulRR(self.r, CFrame.fromAxisAngle(axis.Unit, angle * t).r))
+			end
+		elseif k == "VectorToWorldSpace" then
+			return function(self, v)
+				return self.Rotation * v
 			end
 		elseif k == "ToOrientation" then
 			return function(self)
@@ -111,6 +118,35 @@ function Methods.WorldToViewportPoint(self, p)
 	local at = Vector3.new(self.ViewportSize.X / 2 + q.X / -q.Z * s, self.ViewportSize.Y / 2 - q.Y / -q.Z * s, -q.Z)
 	return at, at.Z > 0 and at.X >= 0 and at.X <= self.ViewportSize.X and at.Y >= 0 and at.Y <= self.ViewportSize.Y
 end
+-- Film court (homerun2512) : fumée émise ou effacée, et réseau du joueur local (s, à l'aller et au retour ; 0 partout ailleurs).
+EMITS, CLEARS = {}, 0 -- { t, emitter, count, at }
+function Methods.Emit(self, count)
+	table.insert(EMITS, { t = now(), emitter = self, count = count, at = self.Parent.CFrame })
+end
+function Methods.Clear(self)
+	CLEARS += 1
+end
+NET = { Up = 0, Down = 0 }
+do
+	local up, down = Methods.FireServer, Methods.FireClient
+	function Methods.FireServer(self, ...)
+		if NET.Up > 0 then
+			taskLib.delay(NET.Up, up, self, ...)
+		else
+			up(self, ...)
+		end
+	end
+	function Methods.FireClient(self, player, ...)
+		if NET.Down > 0 and player == CLIENT_PLAYER then
+			table.insert(REMOTE_LOG, { t = now(), name = self.Name, to = player, args = table.pack(...) })
+			taskLib.delay(NET.Down, function(...)
+				self.OnClientEvent:Fire(...)
+			end, ...)
+		else
+			down(self, player, ...)
+		end
+	end
+end
 STREAMS = {} -- { t, player, position }
 STREAM_WAIT = 0.2
 function Methods.RequestStreamAroundAsync(self, position, timeout)
@@ -122,12 +158,14 @@ CAMERA.CameraType = "Enum.CameraType.Custom"
 CAMERA.FieldOfView = 70
 CAMERA.ViewportSize = Vector2.new(1280, 720)
 
+TRACKS = {} -- toutes les pistes chargées
 -- Une piste garde l'heure qu'on lui donne ; PLAYING : la dernière piste jouée par chaque Animator.
 do
 	local load = Methods.LoadAnimation
 	function Methods.LoadAnimation(self, animation)
 		local track = load(self, animation)
 		track.Animator = self
+		table.insert(TRACKS, track)
 		local play, stop = track.Play, track.Stop
 		function track.Play(t, fade, weight, speed)
 			t.Speed = speed or 1

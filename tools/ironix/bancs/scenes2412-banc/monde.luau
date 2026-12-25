@@ -23,9 +23,12 @@ end
 
 both("HomeRunScene", SWITCHES ~= "off")
 both("PoliceScene", SWITCHES ~= "off")
-both("HomeRunLastThief", string.sub(SCENARIO, 1, 4) == "reel") -- L-1050 point 3 ; les autres : verrou, devant la vitre Pane_FL
+local COURT = string.sub(SCENARIO, 1, 5) == "court" -- film court (banc homerun2512)
+local REEL = string.gsub(SCENARIO, "^court", "reel")
+both("HomeRunLastThief", string.sub(REEL, 1, 4) == "reel") -- L-1050 point 3 ; les autres : verrou, devant la vitre Pane_FL
+both("HomeRunShort", COURT and SCENARIO ~= "courttrace")
 both("RepairWhenEmpty", false)
-local LOCKED_IN = string.find(SCENARIO, "^reelverrou") ~= nil or string.find(SCENARIO, "^reelmenteur") ~= nil
+local LOCKED_IN = string.find(REEL, "^reelverrou") ~= nil or string.find(REEL, "^reelmenteur") ~= nil
 for _, name in { "ShopLock", "LockTrapGame", "LockDuelIntro", "ShopGlassThrow", "NightCycle", "NightStreetOpen", "BatFreePvP", "SafeZoneBat", "SafeHitInPlace",
 	"LockBrokenDoor", "LockNoCooldown", "LockNoGap", "ShopGlassExitThrough", "ShopGlassRebuildWithInside", "LockExitNoReentry" } do
 	setFeature(name, true)
@@ -64,8 +67,10 @@ end
 moduleScript(folder(CONTROLLERS, "GlassThrow"), "Hole", CLIENT .. "GlassThrow/Hole.luau")
 moduleScript(CONTROLLERS, "CutsceneController", CLIENT .. "CutsceneController.luau")
 local sceneFolder = folder(CONTROLLERS, "Cutscene")
-for _, name in { "Scene", "Cast", "Hide", "Overlay" } do
-	moduleScript(sceneFolder, name, `{CLIENT}Cutscene/{name}.luau`)
+for _, name in { "Scene", "Cast", "Hide", "Overlay", "Effects" } do
+	if SOURCES[`{CLIENT}Cutscene/{name}.luau`] then -- Effects : absent du code d'avant le film court (courttrace)
+		moduleScript(sceneFolder, name, `{CLIENT}Cutscene/{name}.luau`)
+	end
 end
 for _, key in { CLIENT .. "Cutscene/Scene.luau", CLIENT .. "UI/HudDevice.luau" } do
 	withServices(key)
