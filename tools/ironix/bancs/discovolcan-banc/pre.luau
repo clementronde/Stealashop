@@ -14,6 +14,9 @@ local function switch(name, value)
 	assert(n == 1, `Features.{name} introuvable`)
 	SOURCES["shared/Config/Features.luau"] = text
 end
+-- L-1050 (25/12) : la promenade de la boule et les météores par zone ont leur banc (evenements2512) ; ici, sans elles.
+switch("EventZones", false)
+switch("EventZonesDev", false)
 switch("EventActions", true)
 switch("EventActionsDev", true)
 for _, name in { "EventDiscoReflections", "EventDiscoReflectionsPhone", "EventVolcano", "EventMeteorDrops" } do

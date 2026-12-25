@@ -120,6 +120,33 @@ for _, list in { OLD, NEW, ZONES } do
 	for _, name in list do if not table.find(ALL, name) then table.insert(ALL, name) end end
 end
 deliver(ALL)
+-- L-1050 point 17 (Clément 25/12) : « les nouveaux viennent après le dernier tapis de la PROD ». Écrit à la main : 1 à 22 comme la PROD
+-- (commit 47120c77, liste OLD), puis 23 à 25, puis un par zone.
+if MODE == "last" then
+	local LAST = table.clone(OLD)
+	LAST[23], LAST[24], LAST[25] = "MoneyPress", "Vault", "SkyMall"
+	for i, name in ZONES do LAST[25 + i] = name end
+	for level = 1, 31 do
+		check(MVS.VariantFor(level - 1) == LAST[level], `niveau {level} : {LAST[level]} (reçu {MVS.VariantFor(level - 1)})`)
+	end
+	-- Un joueur de la PROD au niveau 22 (Casino) : chaque achat suivant apporte un tapis qu'il n'a jamais eu.
+	local had: { [string]: boolean } = {}
+	for level = 1, 22 do had[OLD[level]] = true end
+	local fresh = 0
+	for level = 23, 31 do
+		local name = MVS.VariantFor(level - 1)
+		if not had[name] then fresh += 1 end
+		had[name] = true
+	end
+	check(fresh == 9, `après Casino : 9 achats, 9 tapis jamais vus ({fresh})`)
+	check(Upgrades.ById.Treadmill.MaxLevel == 30 and Formulas.TreadmillGain(2) == 24 and Formulas.TreadmillGain(24) == 100663296 and Formulas.UpgradeCost("Treadmill", 23) == 2.5e15, "niveaux vendus, gains et prix inchangés")
+	deliver({ "Base", "Silver", "Gold", "CashRegister", "Police", "LaserVault", "Ice", "Toxic", "Candy", "Fire", "Void", "Casino" })
+	for level = 1, 25 do
+		check(MVS.VariantFor(level - 1) == OLD[level], `rien de neuf livré, niveau {level} : {OLD[level]} (reçu {MVS.VariantFor(level - 1)})`)
+	end
+	print(`banc tapisneufs {MODE} : {CHECKS} vérification(s), {FAILS} échec(s)`)
+	return
+end
 local zones = MODE ~= "today" or Upgrades.TreadmillLevelVariants ~= nil
 local expected = if ON then NEW else OLD
 for level = 1, 25 do

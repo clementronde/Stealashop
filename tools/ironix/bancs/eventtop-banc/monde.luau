@@ -359,7 +359,11 @@ function newWorld(opts)
 		if cache[m] ~= nil then return cache[m] end
 		if fakes[m] then return fakes[m] end
 		local path = paths[m]
-		local fn, err = loadstring(SOURCES[path] or error("module absent " .. tostring(m)), "=" .. path)
+		local source = SOURCES[path] or error("module absent " .. tostring(m))
+		if path == "shared/Config/Features.luau" and not opts.display then -- L-1050 (EventDisplay) : scénario 12 seulement
+			source = string.gsub(source, "(\n%s+EventDisplayD?e?v? = )true,", "%1false,")
+		end
+		local fn, err = loadstring(source, "=" .. path)
 		if fn == nil then error(err) end
 		setfenv(fn, setmetatable({ script = m, require = W.require }, { __index = env }))
 		cache[m] = fn()

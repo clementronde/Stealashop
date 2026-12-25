@@ -6,6 +6,7 @@
 #            chaque pièce à plusieurs instants contre la fonction motion de la NOTE de Clément (pas celle du jeu) et contre
 #            des angles écrits à la main ; coups, arrêt, VISUAL EFFECTS OFF, distance, hors champ, autre joueur.
 #   tri      Sorting (24/12) : ses colis suivent la ligne Path01 à Path37 et reviennent en boucle ; places écrites à la main.
+#   ordre    L-1050 point 17 (Clément 25/12, Features.TreadmillNewLast) : les nouveaux après Casino, le dernier de la PROD (passe last).
 # Passes on (zones 7 à 12 ouvertes), today (zones du dépôt), off (interrupteur coupé) ; puis des mutants sur une copie.
 # Faux Roblox : fidelitemonde-banc/monde.luau.   bash run.sh [racine du dépôt]     VERBOSE=1 : lignes ok
 set -u
@@ -33,8 +34,8 @@ run_pass() {
 		printf -- '--!nocheck\nMODE = "%s"\nVERBOSE = %s\nSOURCES = {}\n' "$mode" "$([ "${VERBOSE:-}" = 1 ] && echo true || echo false)"
 		cat "$T/sources"
 		[ -n "${2:-}" ] && tr -d '\r' < "$SRC/$2" | sed -E "$3" | bloc "$2"
-		tr -d '\r' < "$SRC/$FEATURES" | case "$mode" in
-			on) sed -E 's/^(	Zone(7|8|9|10|11|12)) = false,/\1 = true,/' ;;
+		tr -d '\r' < "$SRC/$FEATURES" | sed -E "s/^(	TreadmillNewLast(Dev)?) = (true|false),/\\1 = $([ "$mode" = last ] && echo true || echo false),/" | case "$mode" in
+			on | last) sed -E 's/^(	Zone(7|8|9|10|11|12)) = false,/\1 = true,/' ;;
 			off) sed -E 's/^(	TreadmillNewModels(Dev)?) = true,/\1 = false,/; s/^(	Zone(7|8|9|10|11|12)) = false,/\1 = true,/' ;;
 			*) cat ;;
 		esac | bloc "$FEATURES"
@@ -46,7 +47,7 @@ run_pass() {
 	"$LUAU" "$out" 2>&1
 }
 total=0; failed=0
-for MODE in on today off; do
+for MODE in on today off last; do
 	out="$(run_pass "$MODE")"
 	line=$(printf '%s\n' "$out" | grep -E "^$NAME $MODE : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 	if [ -z "$line" ]; then
@@ -61,8 +62,8 @@ done
 mutant() {
 	total=$((total + 1))
 	if tr -d '\r' < "$SRC/$2" | sed -E "$3" | cmp -s - <(tr -d '\r' < "$SRC/$2"); then echo "ÉCHEC mutant sans effet : $1"; failed=$((failed + 1)); return; fi
-	local out; out="$(run_pass on "$2" "$3")"
-	if printf '%s\n' "$out" | grep -qE "^$NAME on : [0-9]+ vérification\(s\), [1-9][0-9]* échec"; then
+	local passe="${4:-on}" out; out="$(run_pass "$passe" "$2" "$3")"
+	if printf '%s\n' "$out" | grep -qE "^$NAME $passe : [0-9]+ vérification\(s\), [1-9][0-9]* échec"; then
 		echo "  mutant vu : $1"
 	else
 		echo "ÉCHEC mutant non vu : $1 : $(printf '%s\n' "$out" | tail -2)"; failed=$((failed + 1))
@@ -70,6 +71,8 @@ mutant() {
 }
 U=shared/Config/Upgrades.luau; F=client/Controllers/TreadmillFxController.luau; M=server/Services/MachineVariantService.luau
 mutant "un tapis au mauvais niveau" $U 's/^	\[5\] = "Ring"/	[6] = "Ring"/'
+mutant "les nouveaux restés entre les anciens" $U 's/for level = 1, lastOld do/for level = 1, 0 do/' last
+mutant "Casino remplacé aussi" $U 's/local lastOld = \(#TreadmillVariants - 1\) \* TreadmillTierEvery/local lastOld = 40/' last
 mutant "tapis de zone d'avant (Knights)" $U 's/"Castle", "Turtle"/"Knights", "Turtle"/'
 mutant "modèle absent posé quand même" $U 's/own ~= nil and delivered\(own\)/own ~= nil/'
 mutant "règle lue sur le niveau enregistré" $M 's/Formulas\.TreadmillShownLevel\(level\), newModels/level, newModels/'

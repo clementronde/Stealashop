@@ -626,4 +626,31 @@ scenario("scénario 11", function()
 	check("coffre ouvert : plus d'attribut ni de carte", W.ws:GetAttribute("VaultEndsAt") == nil and W.cards() == "")
 end)
 
+---- 12. L-1050 point 10 (Features.EventDisplay) : pendant un événement, les pastilles de boost restent en bas à droite
+scenario("scénario 12", function()
+	local W = world(PC, { display = true, hudMenu = true })
+	for _, name in { "VIP", "DoubleCash", "DoubleTraining" } do W.me:SetAttribute("Pass" .. name, true) end
+	settle()
+	same("sans événement : les bonus permanents", table.concat(W.pills.GetState().Pills, " "), "Bonus_Friend Bonus_Vip Bonus_Cash Bonus_Training")
+	W.me:SetAttribute("CashX2Until", CLOCK + 600)
+	W.boost("Luck", 2, 300)
+	settle()
+	local pills = table.concat(W.pills.GetState().Pills, " ")
+	same("Luck ×2 d'un admin : sa pastille est là, avec les autres", pills, "Abuse_Luck Boost_CashX2 Bonus_Friend Bonus_Vip Bonus_Cash Bonus_Training")
+	same("… et la rangée du haut aussi", W.main.GetState().Panel == nil and string.find(W.cards(), "Boost_Luck", 1, true) ~= nil, true)
+	same("son ×N et son temps", W.gui.UI_EventPills.Pills.Pill_Abuse_Luck.FactorLabel.Text .. " " .. tostring(W.gui.UI_EventPills.Pills.Pill_Abuse_Luck.Bubble.BubbleTimer.Visible), "×2 true")
+	same("aucun ruban : l'annonce est en haut", #W.pills.GetState().Ribbons, 0)
+	W.theme("Disco", 200)
+	settle()
+	local kept = true
+	for _ = 1, 100 do
+		advance(1)
+		kept = kept and string.find(table.concat(W.pills.GetState().Pills, " "), "Abuse_Luck", 1, true) ~= nil and W.gui.UI_EventPills.Enabled ~= false
+	end
+	check("pendant tout un DISCO : la pastille Luck ×2 ne disparaît jamais", kept, table.concat(W.pills.GetState().Pills, " "))
+	same("aucun ruban pendant le thème", #W.pills.GetState().Ribbons, 0)
+	advance(201)
+	same("à la fin de Luck : sa pastille part, les autres restent", table.concat(W.pills.GetState().Pills, " "), "Boost_CashX2 Bonus_Friend Bonus_Vip Bonus_Cash Bonus_Training")
+end)
+
 summary()
