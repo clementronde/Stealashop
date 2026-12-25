@@ -25,8 +25,8 @@
 --     tapis) ; BB_TutorialLock (Assets/UI, sans repli : le temps est déjà sur l'objet, BB_AntiTheft) : cadenas et secondes ;
 --     BB_YourShop (Assets/UI) : enseigne locale au-dessus de la porte de sa boutique, étapes 4 à 7, hors de sa boutique ;
 --   - Focus d'UI_TutorialFocus sur la case de la barre (poings, objet) ou le sac : TutorialController.SetGuiTarget ;
---   - sons (Assets/Sounds, par Controllers/UI/Motion) : UI_Tuto_Hit (coup accepté), UI_Tuto_Unlock (antivol fini), UI_Tuto_Coin
---     (encaissement) ; absents : rien (les sons du jeu restent). UI_Tuto_Check : TutorialController (étape passée).
+--   - sons : ceux du jeu au coup, à la fin de l'antivol et à l'encaissement (Clément 25/12, L-1040 : un seul son par geste) ;
+--     UI_Tuto_Check : TutorialController (étape passée), et la coche d'une consigne passée sans changer d'étape (V7S.Tick).
 -- Rien n'est envoyé au serveur ; aucun script, aucun Highlight ; les copies vivent dans le PlayerGui ou la caméra.
 --
 -- Tranche 2 (Cantin 14/12, même document, points restés partiels) :
@@ -2219,7 +2219,6 @@ local lastStep = 0
 local lastHint: string? = nil
 local wasCarrying = false
 local securedUntil = 0
-local lastHitAt: any = nil
 local batTipUntil = 0
 local batTipDone = false
 
@@ -2492,9 +2491,6 @@ V7S.Wait = function(ctx: TutorialV4.Context, target: Vector3?, clock: number)
 	if V7S.WaitDoneAt == nil then
 		V7S.WaitDoneAt = clock
 		V7S.HoldUntil, checkUntil = 0, 0 -- pas de coche à ce passage, le cadenas ouvert dit déjà que c'est réussi
-		if not playSound("UI_Tuto_Unlock") then
-			V7S.Tick()
-		end
 	end
 	ctx.waitDone = waiting or clock - since < Tutorial.WaitBar.DoneTime
 end
@@ -2855,25 +2851,13 @@ local function refresh()
 		flyPending = not reducedMotion() -- décision 5 : la vignette vole vers sa case (pas de vol si mouvements réduits)
 	end
 	if lastHint == "WaitUnlock" and hint == "TakeUnlocked" then
-		if V7S.WaitAt == nil then -- L-1040 : sinon joué avec « UNLOCKED! » (V7S.Wait)
-			playSound("UI_Tuto_Unlock")
-		end
 		if lockFull then
 			lockOpenAt = clock -- L-883 (2) : le cadenas complet s'ouvre (animateLock) ; secondes seules : elles partent
 		end
 	end
-	if lastStep == 5 and step == 6 then
-		playSound("UI_Tuto_Coin")
-	end
 	lastStep, lastHint, wasCarrying = step, hint, carrying
 
 	local hitAt = localPlayer:GetAttribute(HIT_AT_ATTRIBUTE)
-	if hitAt ~= lastHitAt then
-		if type(hitAt) == "number" then
-			playSound("UI_Tuto_Hit") -- coup accepté par le serveur
-		end
-		lastHitAt = hitAt
-	end
 	-- Aide graduée : coup refusé pour une erreur de geste (serveur), compté comme une erreur.
 	local missAt = localPlayer:GetAttribute(MISS_AT_ATTRIBUTE)
 	if missAt ~= lastMissAt then

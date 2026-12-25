@@ -323,7 +323,7 @@ do
 		liste(t.texts, { compte(5), compte(4), compte(3), compte(2), compte(1), ANTIVOL, TAKE }, "5 s : les consignes")
 	end
 	liste(t.checks, { PLACE }, "5 s : une seule coche, celle de la pose")
-	liste(t.s.sounds, { "UI_Click" }, "5 s : un seul son, à « UNLOCKED! » (celui de la pose : TutorialController)")
+	liste(t.s.sounds, {}, "5 s : aucun son du tuto à « UNLOCKED! », UI_Success du jeu suffit (Clément 25/12 ; UnboxController)")
 	eq(#t.s.pops, 1, "5 s : la barre apparaît une fois")
 	local pop = t.s.pops[1] or {}
 	check(pop.name == "ProgressBar" and pop.from == 0.6 and pop.visible, `5 s : Motion.Pop de la barre depuis 0,6 ({pop.name}, {pop.from})`)

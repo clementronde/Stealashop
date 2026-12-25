@@ -89,7 +89,7 @@ if [ "${MUTANTS:-}" = 1 ]; then
 	mutant unlocked-trop-long $K 's/DoneTime = 0\.5/DoneTime = 2/'
 	mutant unlocked-decide-seul $C 's/ctx\.waitDone = waiting or clock/ctx.waitDone = clock/'
 	mutant coche-au-passage $C 's/ and not V7S\.WaitOpen then/ then/'
-	mutant muet $C 's/if not playSound\("UI_Tuto_Unlock"\) then/if false then/'
+	mutant clic-en-trop $C 's/(\t\tV7S\.HoldUntil, checkUntil = 0, 0[^\n]*\n)/$1\t\tV7S.Tick()\n/'
 	mutant attente-pas-oubliee $C 's/V7S\.WaitAt, V7S\.WaitTotal, V7S\.WaitDoneAt, V7S\.WaitPopped = nil, 0, nil, false\r?\n/local _ = 0\n/'
 	mutant huit-consignes $R 's/if g\.Padlock == "Open" then/if false then/' court
 	mutant huit-consignes-texte $R 's/Unlocking = "DisplayItem", TakeUnlocked/TakeUnlocked/' court
