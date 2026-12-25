@@ -1,44 +1,78 @@
 # Passation du Chef de projet
 
-Mise à jour : 09/12/2026 vers 16 h 30, par l'ancienne session du Chef de projet. Elle a été arrêtée parce qu'elle était trop longue (1,1 Go d'historique, voir `StealAShop-Art/_Vault/Savoir/Organisation_Claude.md`). Clément a répondu « Fait au mieux » : on prend une session neuve par grand objectif, avec cette note pour seul point de départ.
+Mise à jour : 25/12/2026 vers 22 h. À remplacer à chaque passation, jamais à empiler. L'état du jeu côté visuel est dans `ETAT_ACTUEL.md`.
 
-## Démarrer (nouvelle session)
-1. `git pull`, puis `bash tools/liaison-sommaire.sh` : lire seulement les lignes utiles.
-2. Lire dans le vault `_Vault/Routeur.md`, puis `_Vault/Savoir/Gouts_de_Clement.md` (à jour au 09/12), puis `_Vault/Savoir/Organisation_Claude.md`.
-3. Prévenir le Chef VFX (`local_61600795-164a-4728-9ea2-858f1deb71e2`) que le Chef de projet est maintenant cette session, en donnant son id, pour qu'il y envoie ses rapports.
-4. Règles de travail :
-   - un sujet par message ;
-   - faire seul, ne demander à Clément que pour valider ;
-   - **chaque validation ou refus de Clément va dans `Gouts_de_Clement.md` dans le même tour** ;
-   - 2 agents à la fois au plus, jamais de sous-agent dans un brief ;
-   - le brief d'un agent cite 1 ou 2 notes du vault, pas une liste de mémoires.
+## Validation visuelle du 17 décembre 2026
 
-## En cours
-| Tâche | Qui | Où en est-on | Prochaine étape |
-| --- | --- | --- | --- |
-| MAP-011 zone 4 Préhistoire | agent map-zones (lancé par l'ancienne session) | Clément a choisi REX & CO. (sud) face à MAMMOTH MART (nord). Planches dans `References/Map/Benchmarks/2026-12-09_zone4_prehistoire/` | L'agent écrit les scripts `zone4_*.luau` en coordonnées de la map (x 998 à 1448) et les maillages Blender (volcan, T-Rex, fougères, falaises). Son résultat sera dans `MAP-011.md`. Ensuite l'exécutant Studio les lance, puis captures et repasse, avant de montrer à Clément |
-| MAP-012 zones au bon endroit | même agent map-zones | Demande de Clément : « Place les zones au bon endroit dans la map aussi ». Les 3 pilotes sont bâtis à +2400 en x (repère OX 2400) | Script `zones_placer_dans_la_map.luau` : -2400 en x ; Skyline gênante rangée dans le stock ; ZoneGate et NightPatrol aux nouvelles limites ; texte de liaison pour Ironix dans `MAP-012.md`. Ensuite l'exécutant lance le placement **avant** la zone 4 |
-| VFX-005 ouverture du colis | Chef VFX (session), jeton du LAB | Essai 3b refusé (« horreur, AI slop »). Référence : `References/VFX/Benchmarks/2026-12-09_ouverture_ref_mutation/` (vidéo à partir de 1:33, capture du texte) | Il boucle sans s'arrêter : vidéo, critique de ChatGPT côte à côte, il refait. Il a ChatGPT pour lui. Il envoie son paquet quand ChatGPT ne voit plus de différence |
-| VFX-004 gyrophares | en attente | Choix de Clément : marqueur au-dessus du toit (conseillé), barre flottante, ou garder | À reposer à Clément plus tard, un sujet à la fois |
-| Miniatures | à lancer | Nouvelle chaîne : scène Blender avec nos modèles, puis retouche ArtCraft (installé) ou Photoshop. Plus de miniatures tout IA | Concept : en premier plan, les mains Roblox qui volent un objet sur un rayon, le garde qui dort derrière. **Clément doit envoyer ses miniatures de référence** |
+Clément confirme ce rappel pour les prochaines livraisons. Il précise les modalités de contrôle du 16 décembre et prime sur les demandes de Play systématique. Les contrats et les exigences de fidélité restent inchangés.
 
-## Organisation (critique ChatGPT du 09/12, sources vérifiées)
-Fiche : `StealAShop-Art/References/Organisation/2026-12-09_critique_chatgpt/fiche.md`.
+> Vérifier le composant modifié avant remise. Réutiliser les preuves du parcours commun. Signaler immédiatement les écarts qui empêchent ou trompent le joueur. Regrouper les finitions pour la prochaine retouche. Ne demander un Play supplémentaire que pour une observation manquante précise.
 
-Fait :
-- le vault est remis à jour ;
-- la règle « validation = vault » est posée ;
-- cette passation est écrite.
+Un seul contrôle du composant suffit. Réutiliser le résultat d’Ironix s’il couvre la même racine, la même version sauvegardée et la révision applicable du contrat, y compris les noms et chemins consommés, les classes interactives et les états dynamiques neutres. Indiquer les mesures impossibles. Ironix centralise le tri, les bancs et les preuves techniques. Ne pas créer de seconde liste.
 
-À faire :
-- **Agents** : passer `effort: max` à `high` (analyste-video, createur-gamepasses, createur-stud-voxel, miniaturiste, planches-chatgpt, prompteur-3d, revue-modeles, ui-studio) et l'exécutant Studio à `medium`, puis ajouter `maxTurns`. Le 09/12, l'outil a refusé cette modification de `.claude/agents/` : **Clément doit la faire lui-même ou l'autoriser**.
-- **`MEMORY.md`** : il est à 84 % du plafond de 25 Ko. Le raccourcir en pointeurs courts, puisque les décisions sont dans le vault.
-- **Journal de Studio** (406 Ko) : archiver par mois. **Liaison** (648 Ko) : le détail va dans les fiches de tâche.
-- **Sessions au repos** (28 sessions liées) : les archiver si Clément est d'accord ; la question lui a été posée, sans réponse pour l'instant.
+Décrire d’abord la conséquence pour le joueur. En cas de blocage ou d’information trompeuse, prévenir immédiatement Ironix sur la ligne L- existante et suspendre uniquement ce composant jusqu’à correction ou retrait du périmètre. Pour un doute de branchement, comparer l’attendu à l’observé et laisser Ironix vérifier le raccord. Reporter les finitions décoratives sans les déclarer validées.
+
+Réutiliser la capture ou la vidéo de Cantin si elle montre le bon état et la bonne version. Sinon préciser le seul plan manquant. Confier à Ironix le déclenchement des variantes rares. Clément garde la décision artistique.
+
+## Livraison visuelle du 16 décembre 2026
+
+Avant conversion ou pose, vérifier le contrat en vigueur, les classes interactives, les états dynamiques, les décisions antérieures et les noms réellement consommés. Après la pose, relire la racine en Edit, contrôler la livraison et vérifier la version enregistrée. Signaler toute incompatibilité dans la liaison avec l’attendu et l’observé. Une maquette validée, une pose sauvegardée et une intégration jouable sont trois étapes distinctes.
+
+Lire la dernière liaison L- et le journal Studio, la référence visuelle identifiée dans .claude/skills/sas-ui/valide.md et src/shared/Contract/UI.luau à la révision partagée. Les décisions L-943 et L-945 prévalent pour les deux pilotes. Vérifier les consommateurs et le repli, les doublons, les calques variables au repos, en attente, disponibles et récupérés. Préparer sur copie hors chemin actif avec retour arrière. Une seule personne effectue les poses, l’exécutant Studio habituel. Respecter les jetons, ne jamais arrêter le Play de Cantin.
+
+Avant chaque livraison, retrouver dans la liaison à jour la référence du contrôle partagé d’Ironix. Lancer sa commande en Edit sur la racine réellement livrée et consigner sa révision, le PlaceId, les nombres contrôlés, écarts et non mesurés, la preuve de sauvegarde dans l’historique et le retour arrière. Si le contrôle manque, est interrompu ou sans règle, faire le relevé manuel provisoire et écrire INCOMPLET, contrat attendu. Aucune copie du contrôle commun, aucune écriture dans src/. Bloquer le composant touché en cas de champ requis absent, doublon actif, action inutilisable ou faux état avéré. Actualiser la ligne L- existante, sinon noter « non transmis ». Attendre la confirmation du branchement avant d’annoncer un test. Les parcours T-889 et boutique se font en Play autorisé uniquement, sans achat.
+
+Document reçu de Clément, conservé dans le dossier du chef de projet (copie de correspondance, pas une référence commune) · C:\Users\Charment\OneDrive\Documents\ChatGPT\Steal a shop\Direction-Steal-a-Shop\Protocole-recu-16-12-2026.txt
+
+## Démarrer (après un `/compact` ou dans une session neuve)
+1. Vérifier l'état du dépôt et lire la révision partagée sans écraser un arbre modifié, puis `bash tools/liaison-sommaire.sh` : lire seulement les lignes utiles.
+2. Lire la fin de la note de reprise : `side-session-notes/local_b14426d3-0e04-4bdd-b8e2-0616e2dd8832/reprise_2026-12-22_nuit2.md`. Elle est tenue minute par minute.
+3. Lire dans le vault `_Vault/Routeur.md`, puis `_Vault/Savoir/Gouts_de_Clement.md` et `_Vault/A_FAIRE_Checklist.md`.
+4. Prendre la première ligne de « En attente de Clément » : un seul sujet par message.
+
+## Règles de travail en vigueur
+- Montrer, valider, poser dans le DEV, écrire la liaison : une validation vaut accord pour poser.
+- Rien n'est montré avant la note : 9,5/10 pour un visuel, 9/10 pour un son. L'œil de Clément prime sur la note.
+- Dire si une vue est un rendu Blender ou une capture du DEV. Dès qu'une zone est au DEV, montrer des captures du DEV.
+- Tout ce qu'on fait est noté dans le vault (Clément, 25/12) ; chaque validation ou refus va dans `Gouts_de_Clement.md` et la note de reprise, dans le même tour.
+- Au moins 5 agents quand le travail est indépendant, un seul par fichier ou écran, jamais de sous-agent dans un brief. Fable seulement si Clément le demande. Codex pour les critiques et analyses.
+- Studio : un seul opérateur, jeton à la ligne 5 du journal de Studio, l'id MCP change à chaque ouverture. Pas de Play ni d'écran pris sans accord.
+- Publication Roblox : `tools/clement/a_publier/publier.ps1`, lots dans `lots.psd1`, lots finis dans `faits.txt`. Clément lance et tape la clé. Jamais `publier_tout.ps1`.
+- Push : seul le Chef de projet, depuis un worktree à jour, jamais `src/`.
+
+## En cours au 25/12, 22 h
+| Sujet | Où en est-on | Prochaine étape |
+| --- | --- | --- |
+| Mise en ligne | L-1056 envoyée à Cantin : sept écrans et leurs interrupteurs | Convenir de l'heure de la copie et ne rien poser pendant ce temps ; proposer T-907 |
+| Décors des zones | 2, 6, 7, 10, 12 et dos du château validés, lots prêts | Clément lance la publication ; poser 12, 11, 7, 6, 10 ; la 2 avec ou après Noël |
+| Zones 3, 4 et 5 | 3 et 5 envoyées ; 4 refusée, versions A et B demandées | Réponse de Clément |
+| Index v20 | Planche envoyée | Choix 1 ou 2, puis pose entière : elle règle la ligne rouge L-930 |
+| Fin du tuto, Hoverboard | Planche envoyée, `besoin_code.md` prêt | Au oui : pose des textes et nouvelle ligne pour Cantin |
+| Sons | 32 sons prêts à écouter ; ouverture v3 en réserve | « Go sons » de Clément |
+| Ouverture des caisses | Film entier envoyé | Avis de Clément |
+| Lancés à 22 h 04 | Lot unique à valider, admin Mega, passe téléphone, performance des zones, vidéo de la page, objets manquants, documents | Relever les livrables, `P/a_valider_2026-12-25_soir` d'abord |
+| Étude des gestes « Nintendo » | Lancée à 22 h 06, `P/gestes_nintendo_2026-12-25` | Relever le livrable |
+
+## En attente de Clément, dans l'ordre conseillé
+1. Lancer la publication des décors de zones.
+2. Zones 3 et 5 en 3D ; zone 4, A ou B.
+3. Panneau roux du mammouth : est-ce la « porte » vue en zone 4 ? Affiches de Noël à 3 panneaux : les retirer (conseil : oui).
+4. Fin du tuto : écran du Hoverboard.
+5. « Go sons », et accord pour 5 packs CC0.
+6. Index v20 : 1 ou 2 (conseil : 1).
+7. BAT BAT frappe-t-elle les joueurs ? (conseil : non pour la sortie)
+8. REVENGE : griser les deux autres boutons pendant un achat ? (conseil : oui)
+
+Les questions suivantes sont dans `avant_mise_en_ligne_2026-12-25.md`, partie B, et `inventaire_restant_2026-12-25.md`, partie 3 (même dossier que la reprise).
+
+## En attente de Cantin
+- T-902, T-904, T-913, puis T-907, et le « oui, publie ».
+- La ligne rouge `UI_Index.ZonePanel` : l'accepter, ou attendre l'Index v20.
+- Les 12 lignes rouges des ouvriers, côté code.
 
 ## Repères
-- DEV : id MCP `e4685c1e-a712-43db-99f7-87a549357a8b`, v1985. LAB : id `703909c3-c9ce-409b-8f4f-2625a7796a05`. Les jetons sont à la ligne 5 du journal de Studio : LAB chez le Chef VFX, DEV libre.
-- Dernier push : e574d360, avec L-663 et T-642 comme derniers numéros. Le main local a des changements non poussés : journal de Studio, `MAP-011.md`, `MAP-010.md`, ce fichier. Pousser depuis le worktree (procédure dans le vault, `Savoir/Pieges_Equipe_Git.md`).
-- Le doc partagé (journal des décisions et section 0) est à jour jusqu'au choix de la zone 4 Préhistoire.
-- Anciennes zones : dans `ServerStorage/_ANCIENNES_ZONES` (MAP-010). Il n'y a aucun magasin PNJ dans le DEV avant le portage (L-663).
-- Ouvert : place de la banque et de la Fortune Tower dans les nouvelles zones ; portage des magasins des pilotes (tags et enfants du contrat) ; thèmes des zones 5 et 6.
+- DEV v3042, ContractChecker 13 / 247 / 31. PROD : version du 20/12 (`47120c77`). Mur de la prochaine zone : 02/01/2027, 16 h ; rien à faire le 26/12.
+- Derniers numéros sur origin/main (30b4de00) : L-1058 (réserve d’objets temporaires) et T-920. Le Hoverboard de fin de tuto prendra L-1059.
+- Documents : `maj_etats_liaison.py` corrige 17 statuts de la liaison ; `journal_decisions_21_25.md` attend d'être collé dans le doc partagé.
+- La section 4 de la passation de Cantin (« Attendu de Clément ») est en grande partie dépassée : le signaler.
+- `P/` = `StealAShop-Art/A_VOIR_AU_REVEIL_2026-12-22/_pas_encore/`.
