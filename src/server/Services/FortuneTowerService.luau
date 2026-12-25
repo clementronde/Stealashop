@@ -116,7 +116,7 @@ type Vault = {
 
 -- L-1050 point 16 : vitrine annoncée, pas encore posée ; ce que les attributs du Workspace disent en ce moment.
 type Announced = { Frame: CFrame, Zone: number, At: number, Forced: boolean }
-local Arrival = { Waiting = nil :: Announced?, Position = nil :: Vector3?, Zone = 0 }
+local Arrival = { Waiting = nil :: Announced?, Position = nil :: Vector3? }
 local function optional(find: () -> Instance?): any -- absent des faux arbres des bancs plus anciens : scène coupée
 	local ok, result = pcall(function(): any
 		local module = find()
@@ -445,8 +445,8 @@ function Arrival.On(): boolean
 end
 
 function Arrival.Announce(position: Vector3, zone: number)
-	Arrival.Position, Arrival.Zone = position, zone
-	Workspace:SetAttribute("VaultZone", zone)
+	Arrival.Position = position
+	Workspace:SetAttribute("VaultZone", zone) -- EventTopService n'y touche pas tant que VaultPosition est là
 	Workspace:SetAttribute("VaultPosition", position)
 end
 
@@ -454,7 +454,6 @@ function Arrival.Refresh(now: number)
 	if Arrival.Position == nil then
 		return
 	end
-	Workspace:SetAttribute("VaultZone", Arrival.Zone) -- EventTopService l'efface sans vitrine à suivre ; même valeur : aucun envoi
 	if Arrival.Safe ~= nil then
 		Arrival.Safe.Step(now)
 	end

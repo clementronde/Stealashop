@@ -8,6 +8,7 @@
 #   scene     annonce, chute, caméra (proche, loin, dos, plus loin que lui), occupé, en retard, chaque arrêt, coups, protection, camion
 #   coupe     interrupteur coupé : posé d'un coup, comme avant
 #   horaire   vitrine automatique : même heure qu'avant (service du commit AVANT, même tirage), annonce 1 s avant, camion et nuit
+#   releve    (à la demande) les attributs Vault* posés par les vrais services, rejoués par le banc annonces2512
 #   trace     scène du camion image par image, code d'aujourd'hui contre celui du commit AVANT
 # Ne démontre pas : le rendu, le chargement réel de la rue, le coût dans Roblox. Client et serveur partagent ici le même coffre.
 #   bash run.sh [racine du dépôt] [scénarios…]      VERBOSE=1 : sortie complète ; mutants : mutants.sh
@@ -102,6 +103,8 @@ for name in $SCENARIOS; do
 			one empreinte 2 "$f" ;;
 		module) report module "$(play module "" module)" ;;
 		scene) report scene "$(play scene "" scene)" ;;
+		releve) # pas dans la liste par défaut : lu par annonces2512
+			play releve "" releve | sed -n 's/^R /R allume /p'; play releve "VAULT = false" releve | sed -n 's/^R /R coupe /p' ;;
 		coupe) report coupe "$(play coupe "VAULT = false EVENT_TOP = false" coupe)" ;;
 		horaire)
 			f=0

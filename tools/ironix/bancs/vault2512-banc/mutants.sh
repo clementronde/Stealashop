@@ -8,7 +8,7 @@ shift || true
 ONLY=" $* "
 F=server/Services/FortuneTowerService.luau A=server/Services/Truck/SceneSafe.luau C=client/Controllers/FortuneTowerController.luau
 T=client/Controllers/TruckSceneController.luau S=client/Controllers/Truck/Scene.luau P=client/Controllers/Truck/Shots.luau
-M=client/Controllers/Truck/CoffreArrivee.luau V=shared/Config/FortuneTower.luau X=shared/Config/Features.luau
+M=client/Controllers/Truck/CoffreArrivee.luau V=shared/Config/FortuneTower.luau E=server/Services/EventTopService.luau X=shared/Config/Features.luau
 # nom | scénario | fichier | texte exact | remplacement
 MUTANTS=(
 	"module retouché|empreinte|$M|HAUT = 90|HAUT = 91"
@@ -46,7 +46,7 @@ MUTANTS=(
 	"camion pendant l'annonce|horaire|$F|if not waiting.Forced and spawnBlocker() ~= nil then|if false then"
 	"due et scène coupée : attend|horaire|$F|if Arrival.On() then math.max(due, now + FortuneTower.Cutscene.AnnounceTime) else due|math.max(due, now + FortuneTower.Cutscene.AnnounceTime)"
 	"coupé mais joué|coupe|$F|and Arrival.Live.On(\"VaultCutscene\") == true|and true"
-	"coupé, zone effacée|coupe|$F|	Workspace:SetAttribute(\"VaultZone\", Arrival.Zone)|	local _ = 0"
+	"coupé, zone effacée|coupe|$E|if name == \"Zone\" and Workspace:GetAttribute(\"VaultPosition\") ~= nil then|if false then"
 	"coffre immobile|scene|$C|		view.Step(t)|		local _ = t"
 	"or jamais effacé|scene|$C|pcall(arrival.View.Fermer)|true, nil"
 	"travail sans fin|scene|$C|		if t >= finish and arrival.Step then|		if false and arrival.Step then"

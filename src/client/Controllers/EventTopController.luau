@@ -551,13 +551,16 @@ local function inScene(launch: Launch): boolean
 	elseif launch.Key ~= "Vault" or not LiveFeatures.On("VaultCutscene") then
 		return false
 	end
-	local endsAt = Workspace:GetAttribute("VaultEndsAt") -- posé avec le coffre
-	return type(endsAt) ~= "number" or now() < endsAt - FortuneTower.Lifetime + Settings.V4.VaultFall
+	-- Heure de son arrivée (FortuneTowerService) ; absente : il est annoncé, il n'est pas encore là. VaultEndsAt ne le dit pas : celui du
+	-- coffre d'avant peut rester une demi-seconde (EventTopService).
+	local spawnedAt = Workspace:GetAttribute("VaultSpawnedAt")
+	return type(spawnedAt) ~= "number" or now() < spawnedAt + FortuneTower.Cutscene.Length
 end
 
 local function announceTarget(launch: Launch)
 	local from = os.clock()
-	while inScene(launch) and os.clock() - from < Settings.V4.SceneMax do
+	-- running : annonce retirée avant l'arrivée (un camion, la nuit) : la suivante aura son tour, pas deux à la fois.
+	while running(launch.Key) and inScene(launch) and os.clock() - from < Settings.V4.SceneMax do
 		task.wait(0.1)
 	end
 	if view and running(launch.Key) and not stealing() then

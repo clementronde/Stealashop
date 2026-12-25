@@ -5,6 +5,7 @@
 # note de Clément (scene.luau). Attentes en littéraux.
 #   zone-*        écran d'entrée de zone neuf          evenement-*   écran des annonces neuf, pastilles, places par appareil
 #   arrivee-*     joueur arrivé pendant l'événement (« tard » : bouton de saut arrivé après)
+#   coffre-*      le coffre, avec les attributs relevés chez les vrais FortuneTowerService et EventTopService (vault2512-banc, « releve »)
 #   ensemble-*    les deux ensemble, et contre toutes les autres cartes du haut ; ensemble-*-zone, -evenement : un seul écran posé
 #   trace-*       écrans d'aujourd'hui, interrupteurs du DEV : toutes les propriétés, image par image, IDENTIQUES au commit BASE
 #   coupe-*       écrans neufs, TopAnnounceV4 coupé : pareil
@@ -17,7 +18,7 @@ if [ -z "${NOTES:-}" ]; then
 	for d in "$BASEDIR"/Claude-Data/*/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3; do [ -d "$d" ] && { NOTES="$d"; break; }; done
 fi
 ROOT="${1:-$(git -C "$ME" rev-parse --show-toplevel)}"; ROOT="${ROOT%/src}"; shift || true
-PARTS="${*:-zone-pc zone-tel evenement-pc evenement-tel evenement-petit evenement-encoche evenement-tablette evenement-tele arrivee-pc arrivee-tard ensemble-pc ensemble-tel ensemble-tel-zone ensemble-tel-evenement trace-pc trace-tel coupe-pc coupe-tel}"
+PARTS="${*:-zone-pc zone-tel evenement-pc evenement-tel evenement-petit evenement-encoche evenement-tablette evenement-tele arrivee-pc arrivee-tard coffre-tel ensemble-pc ensemble-tel ensemble-tel-zone ensemble-tel-evenement trace-pc trace-tel coupe-pc coupe-tel}"
 BASE="${BASE:-c0f0f2d6d}"
 LUAU="$HOME/.rokit/bin/luau.exe"
 LABEL="banc annonces2512 (annonces du haut)"
@@ -58,7 +59,7 @@ partie() { # <partie> ; écrit TMP/<partie>.txt
 	[ -n "$reste" ] && neuf="$reste"
 	[ "$mode" = evenement ] && van=true # la bannière du fourgon, rallumée : elle doit rester éteinte
 	if [ "$mode" = arrivee ]; then
-		avant='START = function() local t = EPOCH + now() + 300; for k, v in { AdminAbuseFactor_Speed = 1.5, AdminAbuseEndsAt_Speed = t, AdminAbuseFactor_Cash = 1.5, AdminAbuseEndsAt_Cash = t, AdminAbuseList = "Cash,Speed", AdminAbuseTheme = "Disco", AdminAbuseThemeEndsAt = t, TruckZone = 3, TruckHP = 5, TruckMaxHP = 9, TruckEndsAt = t, VaultZone = 6, VaultHP = 5, VaultMaxHP = 9, VaultEndsAt = t } do Workspace:SetAttribute(k, v) end end'
+		avant='START = function() local t = EPOCH + now() + 300; for k, v in { AdminAbuseFactor_Speed = 1.5, AdminAbuseEndsAt_Speed = t, AdminAbuseFactor_Cash = 1.5, AdminAbuseEndsAt_Cash = t, AdminAbuseList = "Cash,Speed", AdminAbuseTheme = "Disco", AdminAbuseThemeEndsAt = t, TruckZone = 3, TruckHP = 5, TruckMaxHP = 9, TruckEndsAt = t, VaultZone = 6, VaultPosition = Vector3.new(1, 2, 3), VaultSpawnedAt = t - 298, VaultHP = 5, VaultMaxHP = 9, VaultEndsAt = t } do Workspace:SetAttribute(k, v) end end'
 		[ "$taille" = tard ] && { taille=tel; avant="$avant LATE_JUMP = true"; }
 	fi
 	if [ "$mode" = trace ] || [ "$mode" = coupe ]; then
@@ -76,6 +77,9 @@ partie() { # <partie> ; écrit TMP/<partie>.txt
 	fi
 	copie "$ROOT/src" "$copy" "$on" "$van"
 	if [ -n "${MUTANT:-}" ]; then perl "$ME/mutant.pl" "$MUTANT" "$copy" || { echo "mutant pas posé" > "$TMP/$1.txt"; return; }; fi
+	if [ "$mode" = coffre ]; then
+		avant="RELEVE = { allume = {}, coupe = {} } $(bash "$ME/../vault2512-banc/run.sh" "$ROOT" releve | awk '$1 == "R" { printf "table.insert(RELEVE.%s, { %s, \"%s\", \"%s\" }) ", $2, $3, $4, $5 }')"
+	fi
 	lancer "$copy" "$mode" "$taille" "$neuf" "$avant" "$TMP/$1"
 }
 n=0

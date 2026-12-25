@@ -86,7 +86,6 @@ local EventTop = {
 		LineWidth = 54, -- px d'une copie de BoostList : « ×1.5 » seul
 		NoMutationDrop = 8, -- px : sans mutation, tout descend
 		OfferWait = 0.6, -- V0 : au plus, elle laisse sortir une offre d'achat avant de descendre (comme l'entrée de zone)
-		VaultFall = 2.95, -- s : chute du coffre (fortune_vault_arrivee.md), son annonce vient après
 		SceneMax = 15, -- V0 : au plus, l'annonce d'un camion ou d'un coffre attend la fin de sa scène
 		WaitMax = 15, -- V0 : annonce encore dans la file du haut (longs messages) : la pastille se montre sans l'attendre
 		-- L'emblème file en bas à droite
