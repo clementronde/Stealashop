@@ -485,8 +485,9 @@ end
 
 -- Titres de la semaine relus quand `holder` s'ouvre, si WeeklyList est dedans.
 local function askWeekly(ctx: any, holder: Instance?)
-	local ask = ctx.v16.askWeekly
-	if ask and holder and Find.path(holder, "WeeklyList") ~= nil then
+	local state: State = ctx.v16
+	local ask = state.askWeekly
+	if ask ~= nil and holder and Find.path(holder, "WeeklyList") ~= nil then
 		ask()
 	end
 end
