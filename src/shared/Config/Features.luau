@@ -5826,6 +5826,12 @@ local Features = {
 	-- CutsceneService, Controllers/Cutscene). Lu à chaque coup. PROD : après l'essai de Cantin. false = le film long, exactement.
 	HomeRunShort = false,
 	HomeRunShortDev = true,
+	-- L-1051 (Clément 25/12) : une prise commencée avant que le propriétaire verrouille va au bout, le voleur part avec l'objet
+	-- (enfermé par le mini-jeu du verrou, il peut encore en commencer une, comme avant). Plusieurs voleurs sur le même objet : il va
+	-- au premier qui a commencé et tient toujours, Quick Grab compris (PvPService, « Premier commencé, premier servi » ; PvPController
+	-- et UnboxController : Quick Grab relâché). Lu à chaque prise. Vol entre joueurs : PROD après l'essai à deux de Cantin. false = le premier qui finit, comme avant, exactement.
+	StealFirstCome = false,
+	StealFirstComeDev = true,
 }
 
 export type Features = typeof(Features)

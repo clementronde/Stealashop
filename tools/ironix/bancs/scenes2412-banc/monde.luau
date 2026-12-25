@@ -29,6 +29,7 @@ both("HomeRunLastThief", string.sub(REEL, 1, 4) == "reel") -- L-1050 point 3 ; l
 both("HomeRunShort", COURT and SCENARIO ~= "courttrace")
 both("RepairWhenEmpty", false)
 local LOCKED_IN = string.find(REEL, "^reelverrou") ~= nil or string.find(REEL, "^reelmenteur") ~= nil
+both("StealFirstCome", string.find(SCENARIO, "^reelattente") ~= nil) -- L-1051
 for _, name in { "ShopLock", "LockTrapGame", "LockDuelIntro", "ShopGlassThrow", "NightCycle", "NightStreetOpen", "BatFreePvP", "SafeZoneBat", "SafeHitInPlace",
 	"LockBrokenDoor", "LockNoCooldown", "LockNoGap", "ShopGlassExitThrough", "ShopGlassRebuildWithInside", "LockExitNoReentry" } do
 	setFeature(name, true)
