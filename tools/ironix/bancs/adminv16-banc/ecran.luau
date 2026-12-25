@@ -115,7 +115,10 @@ local function readScreen(screen)
 	end
 	-- Cartes : couleurs du modèle, et son dégradé (absent du relevé, vu dans la place le 25/12)
 	for _, path in { "EventList", "ZoneList", "ChoiceList" } do
-		local card = assert(find(gui, path):FindFirstChild("Template"), path)
+		local list = find(gui, path)
+		list.AbsoluteSize = { X = 800, Y = 250 }
+		node("UIPadding", "UIPadding", list).PaddingTop = UDim.new(0.0246, 0)
+		local card = assert(list:FindFirstChild("Template"), path)
 		find(card, "Fill_2").BackgroundColor3 = "modele"
 		node("UIGradient", "UIGradient", find(card, "Fill_3")).Color = "modele"
 	end

@@ -1419,7 +1419,7 @@ local function abuseStatusText(list: { any }): string
 	if #list == 0 then
 		return "No admin abuse running."
 	end
-	return if #list == 1 then `Running: {abuseRowText(list[1])}` else `{#list} boosts running on all servers`
+	return if #list == 1 then `Running: {abuseRowText(list[1])}` else `{#list} boosts running`
 end
 
 local bindRunning: (Screen, ScreenGui, Instance, boolean, () -> (), TextLabel?) -> ()

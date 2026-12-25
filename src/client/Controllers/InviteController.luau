@@ -66,7 +66,7 @@ local function prompt(): boolean
 	return true
 end
 
-local function invite()
+local function invite(wanted: (() -> boolean)?)
 	if pending then
 		return
 	end
@@ -80,7 +80,7 @@ local function invite()
 		if IS_STUDIO then
 			print("[InviteController] Roblox ne permet pas d'inviter depuis ce compte : rien ne s'ouvre")
 		end
-	else
+	elseif wanted == nil or wanted() then -- Roblox répond parfois plusieurs secondes après
 		local shown, err = pcall(prompt)
 		if not shown and IS_STUDIO then
 			warn(`[InviteController] PromptGameInvite : {err}`)
@@ -102,13 +102,14 @@ local function bind(gui: Instance)
 	local button = found :: GuiButton
 	bound[gui] = true
 	clicked(button):Connect(function()
-		task.spawn(invite)
+		task.spawn(invite, nil)
 	end)
 end
 
--- Vague 50 (L-165 point 2, a160) : la zone du noob du hub (HubController) ouvre l'invitation comme le bouton.
-function InviteController.Prompt()
-	task.spawn(invite)
+-- Vague 50 (L-165 point 2, a160) : la zone du noob du hub (HubController) ouvre l'invitation comme le bouton. `wanted`, relu quand
+-- Roblox a répondu : faux, rien ne s'ouvre (le joueur a déjà quitté la zone).
+function InviteController.Prompt(wanted: (() -> boolean)?)
+	task.spawn(invite, wanted)
 end
 
 function InviteController.Start()

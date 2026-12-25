@@ -107,6 +107,7 @@ if [ "${MUTANTS:-1}" != "0" ]; then
 	mutant "choix pas récrit" P "$CTRL" '		choiceId = id
 		writeChoice()' '		choiceId = id'
 	mutant "aperçu d'annonce figé" T "$CTRL" 'PanelV16.PaintPreview(current.v5, box.Text)' 'local _ = box'
+	mutant "marge des listes en Scale" P "$V16" '	fitListPadding(gui)' '	local _ = fitListPadding'
 	mutant "cartes d'événement sans couleur" P "$V16" 'paintCard(copy, EVENT_LOOKS[entries[index].Key] or PLAIN)' 'local _ = index'
 	mutant "zones sans couleur" T "$CTRL" 'PanelV16.PaintZones(zones.copies)' 'local _ = zones'
 	mutant "colis sans rareté" P "$CTRL" 'if kind.list == "Boxes" then

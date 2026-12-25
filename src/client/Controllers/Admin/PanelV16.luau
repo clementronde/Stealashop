@@ -341,7 +341,27 @@ local function titleOf(who: Player): string?
 	return if title then title.Label else nil
 end
 
+-- Marge du haut des listes : en Scale, Roblox la compte sur toute la hauteur défilante (209 objets : une rangée de vide). Ramenée à la
+-- hauteur visible, celle de la maquette de Clément.
+local function fitListPadding(gui: Instance)
+	for _, found in gui:GetDescendants() do
+		local list = if found:IsA("UIPadding") then found.Parent else nil
+		if list and list:IsA("ScrollingFrame") then
+			local padding = found :: UIPadding
+			local top = padding.PaddingTop.Scale
+			local function fit()
+				padding.PaddingTop = UDim.new(0, math.round(top * list.AbsoluteSize.Y))
+			end
+			if top > 0 then
+				list:GetPropertyChangedSignal("AbsoluteSize"):Connect(fit)
+				fit()
+			end
+		end
+	end
+end
+
 function PanelV16.Prepare(gui: ScreenGui): State
+	fitListPadding(gui)
 	local tabs = Find.path(gui, "Tabs") :: Instance
 	for name, page in PAGES do
 		local tab = Find.path(tabs, name)

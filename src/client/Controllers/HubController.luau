@@ -116,6 +116,15 @@ local function tutorialBlocks(): boolean
 	return inviteGuard() and type(step) == "number" and step > 0
 end
 
+local function inInviteZone(): boolean
+	for _, zone in CollectionService:GetTagged(Hub.InviteZoneTag) do
+		if inside[zone :: BasePart] then
+			return true
+		end
+	end
+	return false
+end
+
 local function onEnter(tag: string)
 	if tag ~= Hub.InviteZoneTag and tutorialBlocks() then
 		return
@@ -128,7 +137,9 @@ local function onEnter(tag: string)
 			return
 		end
 		local InviteController = require(script.Parent:WaitForChild("InviteController")) :: any
-		InviteController.Prompt()
+		InviteController.Prompt(function(): boolean -- 25/12 : la fenêtre arrivait par-dessus la boutique où le joueur était déjà
+			return not inviteGuard() or (inInviteZone() and not inviteBlocked())
+		end)
 	elseif tag == Hub.WheelZoneTag then
 		-- Vague 80 (a266, L-165 point 3) : la roue du hub ouvre UI_Wheel (rien si la roue est coupée ou l'écran absent).
 		local WheelController = require(script.Parent:WaitForChild("WheelController")) :: any

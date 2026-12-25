@@ -57,6 +57,12 @@ end
 is("annonce vide : aperçu vide", free("AnnounceSection.Label_7", "AnnounceSection.Label").Text, "")
 is("cible sans titre", free("TitlesSection.Label_3", "TitlesSection.Label").Text, "Admin has: no title")
 
+-- Marge du haut des listes : une part de la hauteur visible (250 → 6 px), pas de toute la hauteur défilante
+local top = at("ChoiceList.UIPadding").PaddingTop
+is("marge des listes en pixels", `{top.Scale} {top.Offset}`, "0 6")
+at("ChoiceList").AbsoluteSize = { X = 1600, Y = 500 }
+is("marge suivie quand la fenêtre change", at("ChoiceList.UIPadding").PaddingTop.Offset, 12)
+
 -- Onglets
 local target = if PHONE then "" else ",TargetSection"
 is("première page", shownIn(gui), "ForceSection,GiveSection" .. target)
