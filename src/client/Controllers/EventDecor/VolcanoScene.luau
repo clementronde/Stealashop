@@ -13,8 +13,12 @@
 -- (Shared/EventDecor.Volcano.Drop) ; ses six roches de décor en vol ne sont pas reprises (seules les roches du serveur volent) ;
 -- les caisses qui sortent sont celles du serveur, à leur taille.
 --
+-- L-1057 (Clément 25/12, Features.MomentSounds) : le volcan gronde (Volcano_Rumble) puis explose (Volcano_Erupt), pour ce joueur ; un météore
+-- touche le sol (Meteor_Impact, IMPACTS à la fois au plus) ou s'ouvre (Meteor_Break), là où il est. Son absent : rien.
+--
 -- API : VolcanoScene.new(options) -> scene ; scene:Step(t, dt, now) ; scene:Destroy()
---   options : Assets, Scene (dossier publié), Place (CFrame du volcan), Phone, Effects (fumée, lampes), Position, Decor (Config)
+--   options : Assets, Scene (dossier publié), Place (CFrame du volcan), Phone, Effects (fumée, lampes), Position, Decor (Config),
+--             Wakes (vrai : le joueur était là au réveil)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -24,13 +28,24 @@ local EventDecor = require(Shared:WaitForChild("EventDecor"))
 local SafeZone = require(Shared:WaitForChild("SafeZone"))
 local Volcano = EventDecor.Volcano
 local lisse, mel = EventDecor.lisse, EventDecor.mel
+-- L-1057 : absent (bancs), comme avant.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local V3, RGB, rad = Vector3.new, Color3.fromRGB, math.rad
 local TRAILS = { { "Fumee", 0.2, 9, 17, RGB(58, 44, 48), 0 }, { "Feu", 0.1, 8.5, 1, RGB(255, 140, 40), 0.75 } } :: { { any } }
 local STATE_TIME = 0.35 -- s pour qu'un éclat rejoigne sa place (fendu, pret, eclats)
 local WATCH = 0.25 -- s entre deux relevés des météores posés
+local RUMBLE_AT = 0.2 -- s : le cratère commence à rougir (EventDecor.Volcano.Glow)
+local IMPACTS = 4 -- sons d'impact à la fois, au plus
 
-export type Options = { Assets: Instance, Scene: Instance, Place: CFrame, Phone: boolean, Effects: boolean, Position: () -> Vector3?, Decor: any }
+export type Options = { Assets: Instance, Scene: Instance, Place: CFrame, Phone: boolean, Effects: boolean, Position: () -> Vector3?, Decor: any, Wakes: boolean? }
 
 local VolcanoScene = {}
 VolcanoScene.__index = VolcanoScene
@@ -42,6 +57,49 @@ function VolcanoScene.new(options: Options): any
 	F.Name = "EventDecorVolcano"
 	F.Parent = Workspace
 	self.folder, self.dead = F, false
+	-- L-1057
+	local sounds: { Sound } = {} -- coupés avec la scène
+	local impacts: { Sound } = {}
+	local heardRocks: { [Instance]: boolean } = {}
+	local rumbled, erupted = options.Wakes ~= true, options.Wakes ~= true
+	local function say(name: string, at: Vector3?): Sound?
+		if moments == nil then
+			return nil
+		end
+		local sound: Sound? = if at then moments.PlayAt(name, at) else moments.Play(name)
+		if sound then
+			table.insert(sounds, sound)
+		end
+		return sound
+	end
+	local function impact(rock: Instance)
+		local to = rock:GetAttribute("To")
+		if heardRocks[rock] or typeof(to) ~= "Vector3" then
+			return
+		end
+		heardRocks[rock] = true
+		for index = #impacts, 1, -1 do
+			if impacts[index].Parent == nil then -- fini
+				table.remove(impacts, index)
+			end
+		end
+		local sound = if #impacts < IMPACTS then say("Meteor_Impact", to) else nil
+		if sound then
+			table.insert(impacts, sound)
+		end
+	end
+	local function wake(t: number)
+		if not rumbled and t >= RUMBLE_AT then
+			rumbled = true
+			if t < Volcano.TD then -- vu plus tard : l'explosion seule
+				say("Volcano_Rumble")
+			end
+		end
+		if not erupted and t >= Volcano.TD then
+			erupted = true
+			say("Volcano_Erupt")
+		end
+	end
 	local cv = options.Place
 	local frame = Volcano.Frame(cv)
 	local crater = Volcano.Crater(cv)
@@ -229,7 +287,7 @@ function VolcanoScene.new(options: Options): any
 						table.insert(parts, { part = d, rest = d.CFrame, from = d.CFrame, to = d.CFrame })
 					end
 				end
-				landed[child] = { pivot = child:GetPivot(), parts = parts, state = nil, since = math.huge, core = nil, lamps = {} }
+				landed[child] = { pivot = child:GetPivot(), parts = parts, state = nil, since = math.huge, core = nil, lamps = {}, seen = false }
 			end
 		end
 		for model, entry in landed do
@@ -245,7 +303,12 @@ function VolcanoScene.new(options: Options): any
 			end
 			local left, max = model:GetAttribute("MeteorHits"), model:GetAttribute("MeteorMaxHits")
 			local state = Volcano.RockState(if type(left) == "number" then left else 1, if type(max) == "number" then max else 1, model:GetAttribute("MeteorOpen") == true, options.Decor.CrackShare, options.Decor.ReadyShare)
+			local opens = state == "eclats" and entry.seen -- L-1057 : pas celui déjà ouvert quand la scène arrive
+			entry.seen = true
 			if state ~= entry.state then
+				if opens and #entry.parts > 0 then -- sans pièce : trop loin, pas chargé, sa place n'est pas sûre
+					say("Meteor_Break", entry.pivot.Position)
+				end
 				entry.state, entry.since = state, 0
 				for _, p in entry.parts do
 					local offset = if state then p.part:GetAttribute(state) else nil
@@ -286,6 +349,7 @@ function VolcanoScene.new(options: Options): any
 	end
 
 	self.step = function(t: number, dt: number, now: number)
+		wake(t)
 		-- le volcan (arrivé plus tard par le réseau : adopté dès qu'il est là)
 		if not adopted then
 			local volcano = Workspace:FindFirstChild("EventVolcano")
@@ -371,6 +435,9 @@ function VolcanoScene.new(options: Options): any
 		end
 		for rock, visual in rocks do
 			if rock.Parent == nil or rock:GetAttribute("Landed") == true then
+				if rock:GetAttribute("Landed") == true then
+					impact(rock)
+				end
 				dropRock(rock)
 				continue
 			elseif visual == false then
@@ -378,6 +445,7 @@ function VolcanoScene.new(options: Options): any
 			end
 			local k = (now - visual.at) / visual.flight
 			if k >= 1 then
+				impact(rock)
 				dropRock(rock)
 				continue
 			end
@@ -457,6 +525,9 @@ function VolcanoScene.new(options: Options): any
 		end
 	end
 	self.restore = function()
+		for _, sound in sounds do
+			sound:Destroy()
+		end
 		for _, smoke in smokes do
 			if smoke.emitter.Parent ~= nil then
 				smoke.emitter.Enabled = false

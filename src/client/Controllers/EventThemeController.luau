@@ -41,7 +41,11 @@
 -- celles du jeu, jamais celles du voile. SetVeil(0) : retour exact. La part de Lighting (Brightness, OutdoorAmbient) passe par
 -- SkyController.SetVeil, seul à l'écrire ; la nuit y passe devant. Sans pluie : rien ici ne change.
 --
+-- L-1057 (Clément 25/12, Features.MomentSounds) : la pluie ou l'orage d'un thème commence (START_SOUNDS), et la fin de DISCO : un son
+-- chacun, pour ce joueur, une fois. Thème déjà là à l'arrivée du joueur : pas de son de début. Son absent : rien.
+--
 -- API (client, bancs) :
+--   EventThemeController.HasStartSound(born) -> boolean   L-1057 : un thème parti avec ce lancement (os.clock) a son propre son de début
 --   EventThemeController.Blend(orig, attrs, k, tint?) -> valeurs   pure : valeurs de lumière à la force k (0 = orig exact)
 --   EventThemeController.Wanted(adminTheme?, liveEventId?, liveEndsAt?, now, map) -> Id?   pure : thème voulu
 --   EventThemeController.WantedAll(adminTheme?, running, boostMap, liveEventId?, liveEndsAt?, now, map) -> { Id }   pure (Lot D)
@@ -79,7 +83,24 @@ local EventDecor: any = (function(): any
 	return if ok and type(value) == "table" then value else nil
 end)()
 
+-- L-1057 : absent (bancs), comme avant.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local EventThemeController = {}
+
+-- L-1057 : sons de Clément (Assets/Sounds). METEOR SHOWER : le réveil du volcan (EventDecor/VolcanoScene).
+local START_SOUNDS: { [string]: string } = { Cloverfall = "Event_CloverStart", MoneyRain = "Event_MoneyStart", SpeedStorm = "Event_Storm" }
+local VOLCANO_THEME, VOLCANO_SOUND = "MeteorShower", "Volcano_Rumble"
+local DISCO_THEME, DISCO_END_SOUND = "Disco", "Event_DiscoEnd"
+local JOIN_GRACE = 2 -- s : comme Config/EventTop.JoinGrace, ce qui tourne déjà à l'arrivée n'a pas de son de début
+local SAME_LAUNCH = 2 -- s : comme Config/EventTop.BatchMax, un thème et ses boosts arrivent un message à la fois
 
 local RAIN_STEP = 0.25 -- s entre deux relevés de la grille et du toit
 local CELL_LINGER = 10 -- s : une case éteinte laisse finir ses gouttes
@@ -594,6 +615,58 @@ local function stepRain(state: Active)
 end
 
 ------------------------------------------------------------------------------
+-- Sons (L-1057)
+------------------------------------------------------------------------------
+
+local listenFrom = math.huge -- os.clock()
+local startedAt: { [string]: number } = {} -- thèmes voulus : début (os.clock) ; -math.huge : là avant le joueur
+local toPlay: { [string]: boolean } = {} -- son de début à jouer quand sa pluie peut tomber
+local startSounds: { [string]: Sound } = {} -- coupés si le thème s'en va avant leur fin
+
+-- Après chaque relevé : thèmes arrivés et partis.
+local function noteThemes()
+	if moments == nil then
+		return
+	end
+	for id in table.clone(startedAt) do
+		if not isWanted(id) then
+			local sound: Sound? = startSounds[id]
+			if sound then
+				sound:Destroy()
+			end
+			startedAt[id], toPlay[id], startSounds[id] = nil, nil, nil
+			if id == DISCO_THEME then
+				moments.Play(DISCO_END_SOUND)
+			end
+		end
+	end
+	local now = os.clock()
+	for _, id in if wanted ~= nil then { wanted } else wantedOrder do
+		if startedAt[id] == nil then
+			local fresh = now >= listenFrom
+			startedAt[id] = if fresh then now else -math.huge
+			toPlay[id] = if fresh and START_SOUNDS[id] ~= nil then true else nil
+		end
+	end
+end
+
+-- À chaque image d'un thème : la pluie tombe à partir de la moitié du fondu (stepRain), son son part là.
+local function soundStart(state: Active)
+	if toPlay[state.id] and state.weight > 0.5 then
+		toPlay[state.id] = nil
+		startSounds[state.id] = moments.Play(START_SOUNDS[state.id])
+	end
+end
+
+local function volcanoWakes(): boolean
+	local ok, on = pcall(function(): boolean
+		local live: any = (require :: any)(Shared:FindFirstChild("LiveFeatures"))
+		return EventDecor.Ready(EventDecor.Kinds.Volcano) and live.On(EventDecor.Switches.Volcano) and live.On("EventActions")
+	end)
+	return ok and on == true
+end
+
+------------------------------------------------------------------------------
 -- Entrée, sortie, tour
 ------------------------------------------------------------------------------
 
@@ -812,6 +885,7 @@ local function stepMulti(dt: number)
 		if current.k == 0 then
 			current.k = targetK
 		end
+		soundStart(current)
 		local w = current.weight
 		local smooth = w * w * (3 - 2 * w)
 		local tint = cycleTint(current.attrs, os.clock())
@@ -872,6 +946,7 @@ local function step(dt: number)
 	if current.k == 0 then
 		current.k = targetK
 	end
+	soundStart(current)
 	local w = current.weight
 	local smooth = w * w * (3 - 2 * w)
 	local tint = cycleTint(current.attrs, os.clock())
@@ -928,17 +1003,41 @@ local function followDecor()
 	end
 end
 
+-- Lot D : les thèmes voulus à cet instant, d'après les attributs.
+local function readWanted(): { string }
+	local now = Workspace:GetServerTimeNow()
+	local ok, running = pcall(AdminAbuse.ReadTheme, Workspace, now)
+	local adminId = if ok and type(running) == "table" then running.Theme.Id else nil
+	local boosts = if l880On() then AdminAbuse.ReadActive(Workspace, now) else nil
+	local liveId = if LiveEvents then Workspace:GetAttribute(LiveEvents.IdAttribute) else nil
+	local liveEnds = if LiveEvents then Workspace:GetAttribute(LiveEvents.EndsAtAttribute) else nil
+	return EventThemeController.WantedAll(adminId, boosts, AdminAbuse.BoostThemes, liveId, liveEnds, now, AdminAbuse.LiveEventThemes or {})
+end
+
+-- L-1057 : lu à l'annonce d'un lancement (EventTop/StartSound), parfois avant le relevé de ce contrôleur dans la même image.
+function EventThemeController.HasStartSound(born: number): boolean
+	if moments == nil or not on() then
+		return false
+	end
+	for _, id in if fixesOn() then readWanted() elseif wanted ~= nil then { wanted } else {} do
+		local since = startedAt[id]
+		if since == nil or math.abs(since - born) <= SAME_LAUNCH then
+			local name = START_SOUNDS[id]
+			if name ~= nil and fxModel(id) ~= nil and moments.Has(name) then
+				return true
+			elseif id == VOLCANO_THEME and moments.Has(VOLCANO_SOUND) and volcanoWakes() then
+				return true
+			end
+		end
+	end
+	return false
+end
+
 local function refresh()
 	local id: string? = nil
 	if on() and fixesOn() then
 		-- Lot D : plusieurs thèmes à la fois (le mode d'un seul thème sort en fondu s'il jouait).
-		local now = Workspace:GetServerTimeNow()
-		local ok, running = pcall(AdminAbuse.ReadTheme, Workspace, now)
-		local adminId = if ok and type(running) == "table" then running.Theme.Id else nil
-		local boosts = if l880On() then AdminAbuse.ReadActive(Workspace, now) else nil
-		local liveId = if LiveEvents then Workspace:GetAttribute(LiveEvents.IdAttribute) else nil
-		local liveEnds = if LiveEvents then Workspace:GetAttribute(LiveEvents.EndsAtAttribute) else nil
-		local list = EventThemeController.WantedAll(adminId, boosts, AdminAbuse.BoostThemes, liveId, liveEnds, now, AdminAbuse.LiveEventThemes or {})
+		local list = readWanted()
 		table.clear(wantedOrder)
 		table.clear(wantedSet)
 		for _, themeId in list do
@@ -953,6 +1052,7 @@ local function refresh()
 			end
 		end
 		wanted = nil
+		noteThemes()
 		followDecor()
 		if (#wantedOrder > 0 or #actives > 0 or active ~= nil) and loop == nil then
 			loop = RunService.Heartbeat:Connect(function(dt: number)
@@ -985,6 +1085,7 @@ local function refresh()
 		end
 	end
 	wanted = id
+	noteThemes()
 	followDecor()
 	if (id ~= nil or active ~= nil) and loop == nil then
 		loop = RunService.Heartbeat:Connect(function(dt: number)
@@ -1023,6 +1124,7 @@ function EventThemeController.Start()
 	if AdminAbuse == nil or type(AdminAbuse.ReadTheme) ~= "function" then
 		return
 	end
+	listenFrom = os.clock() + JOIN_GRACE
 	local names: { [string]: boolean } = {
 		[AdminAbuse.ThemeAttribute] = true,
 		[AdminAbuse.ThemeEndsAtAttribute] = true,

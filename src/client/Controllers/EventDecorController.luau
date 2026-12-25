@@ -13,6 +13,8 @@
 -- VISUAL EFFECTS OFF : la boule et le volcan restent, sans taches, lampes ni fumée. Téléphone : ses réglages téléphone ; DISCO sur
 -- téléphone sans EventDiscoReflectionsPhone : la boule et le ciel, sans taches ni lampes.
 -- Rien ne tourne par image tant qu'aucune scène n'est publiée (un relevé par seconde, sans création).
+-- L-1057 (Clément 25/12, Features.MomentSounds) : ici, la caisse de DISCO qui touche le sol (Event_CrateLand, avec ou sans décor) et la
+-- fin du volcan (Volcano_End) ; le réveil, l'explosion et les météores sont dans VolcanoScene. Son absent : rien.
 --
 -- API (client, bancs) : EventDecorController.GetState() -> { Kind, Zone, Effects, Evening, Sky, Loop, Errors } ; Poll() ; Step(dt)
 
@@ -29,7 +31,28 @@ local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 local EventDecor = require(Shared:WaitForChild("EventDecor"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 
+-- L-1057 : absent (bancs), comme avant.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local EventDecorController = {}
+
+local THEME_ATTRIBUTE = "AdminAbuseTheme" -- Workspace, AdminAbuseService
+local CRATE_PREFIX = "EventShelf_" .. Config.StoreIdPrefix -- rayon d'une caisse de l'événement (StoreHeistService.AddEventShelf)
+local LANDED_ATTRIBUTE = "Landed" -- StoreHeistService : faux pendant la chute
+local CRATE_SOUND, CRATE_GAP = "Event_CrateLand", 0.1 -- s : les caisses tombées ensemble, un seul son
+local VOLCANO_END = "Volcano_End"
+local JOIN_GRACE = 2 -- s : comme Config/EventTop.JoinGrace, un volcan déjà là à l'arrivée du joueur ne se réveille pas
+local RELAUNCH = 0.5 -- s : METEOR SHOWER relancé, le décor revient aussitôt, ce n'est pas la fin
+local listenFrom = math.huge -- os.clock()
+local volcanoAt: any = nil -- début (At) du dernier volcan construit : refait en route (réglage changé), il ne se réveille pas
+local crateAt = -math.huge
 
 local ZONE_HOLD = 2 -- relevés (s) dans une autre rue avant que la boule y passe
 local SKY_AT = 0.5 -- DISCO : part de la soirée où le ciel change
@@ -138,6 +161,13 @@ local function refresh()
 	local phone = isPhone()
 	local reduced = Settings.VfxReduced(Players.LocalPlayer)
 	if wanted == nil or folder == nil then
+		if kind == EventDecor.Kinds.Volcano and moments and moments.Has(VOLCANO_END) then
+			task.delay(RELAUNCH, function()
+				if kind == nil then
+					moments.Play(VOLCANO_END)
+				end
+			end)
+		end
 		kind, zone = nil, nil
 		clearScene()
 		eveningWanted = 0
@@ -196,7 +226,10 @@ local function refresh()
 		local key = `{folder:GetAttribute("At")}|{effects}|{phone}`
 		if key ~= sceneKey then
 			clearScene()
-			scene = part("VolcanoScene").new({ Assets = assets, Scene = folder, Place = template:GetAttribute("Place"), Phone = phone, Effects = effects, Position = position, Decor = Config.Decor })
+			local at = folder:GetAttribute("At")
+			local wakes = at ~= volcanoAt and os.clock() >= listenFrom -- L-1057
+			volcanoAt = at
+			scene = part("VolcanoScene").new({ Assets = assets, Scene = folder, Place = template:GetAttribute("Place"), Phone = phone, Effects = effects, Position = position, Decor = Config.Decor, Wakes = wakes })
 			sceneKey = key
 		end
 	end
@@ -253,10 +286,41 @@ function EventDecorController.GetState(): { Kind: string?, Zone: number?, Effect
 	return { Kind = kind, Zone = zone, Effects = scene ~= nil and effects, Evening = evening, Sky = eventSky ~= nil, Loop = loop ~= nil, Errors = errors }
 end
 
+-- L-1057 : un rayon d'événement arrive ; pendant DISCO, sa caisse s'entend quand elle touche le sol, une fois.
+local function watchCrate(shelf: Instance)
+	if moments == nil or string.sub(shelf.Name, 1, #CRATE_PREFIX) ~= CRATE_PREFIX or Workspace:GetAttribute(THEME_ATTRIBUTE) ~= Config.DiscoTheme then
+		return
+	end
+	local heard = false
+	local function follow(box: Instance)
+		if box:GetAttribute(LANDED_ATTRIBUTE) ~= false or not box:IsA("PVInstance") then
+			return
+		end
+		box:GetAttributeChangedSignal(LANDED_ATTRIBUTE):Connect(function()
+			if heard or box:GetAttribute(LANDED_ATTRIBUTE) ~= true then
+				return
+			end
+			heard = true
+			if os.clock() - crateAt >= CRATE_GAP then
+				crateAt = os.clock()
+				moments.PlayAt(CRATE_SOUND, box:GetPivot().Position)
+			end
+		end)
+	end
+	shelf.DescendantAdded:Connect(follow)
+	for _, descendant in shelf:GetDescendants() do
+		follow(descendant)
+	end
+end
+
 EventDecorController.Poll = poll -- bancs
 EventDecorController.Step = step -- bancs
 
 function EventDecorController.Start()
+	listenFrom = os.clock() + JOIN_GRACE
+	if moments then
+		Workspace.ChildAdded:Connect(watchCrate)
+	end
 	ReplicatedStorage.ChildAdded:Connect(function(child: Instance)
 		if child.Name == EventDecor.SceneName then
 			poll()
