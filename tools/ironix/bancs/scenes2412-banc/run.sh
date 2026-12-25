@@ -14,6 +14,7 @@
 #                  aussi, sans verrou ; reeldedans-H-k : boutique k. Joués par le banc braquee2512 (REEL_SEUL=1), pas ici ; les autres
 #                  scénarios tournent avec cet interrupteur coupé
 #   reelverrou*, reelmenteur*   boutique verrouillée, la scène du dernier enfermé s'arrête avant la fin : le coup le fait sortir quand même
+#   court*         film court du home run (Features.HomeRunShort), dans court.luau ; joués par le banc homerun2512 (COURT_SEUL=1), pas ici
 #   coupe          interrupteurs coupés, et le même arbre sans CutsceneService : même trace, ligne à ligne (coup, puis arrestation)
 #   mut-<nom>      une règle cassée dans le vrai code : au moins un échec attendu (mutants.sh les joue tous)
 #   bash run.sh [racine du dépôt] [scénarios…]      VERBOSE=1 : sortie complète ; SORTIE=<dossier> : fichiers joués et sorties gardés
@@ -39,12 +40,26 @@ REEL_MUTANTS="^mut-(reel|verrou[a-z]|menteur)" # mut-verrou, sans suite : la rè
 REEL="reeldedans-H-4 reeldedans-V-4 reeldedans-H-2 reeldedans-V-5 reelporte-H reelmeuble-H reelplein-H reeldehors-H reeldehors-V reelmur-H reelcoince-H reelfuyard-H reelrenfort-H reeldeuxcoups-H reelpassant-H reelpoursuivi-H reelrefuse-V reelreduit-V reelnuit-H
 reelverroutard-V reelverroucamera-V reelverroucaisse-V reelverrouerreur-V reelmenteurplaying-O reelmenteurmissing-O reelmenteurloading-O reelmenteurdead-O reelmenteurinvente-O reelmenteurfin-O
 reelverroufrappeur-O reelverroudepart-O reelverroumort-O reelverrouretour-O reelverroureduit-V"
+COURT_MUTANTS="^mut-court"
+COURT="plan courtdedans-H-4 courtdedans-V-4 courtdedans-H-2 courtdedans-V-5 courtdehors-H courtdehors-V courtmur-H courttard-H courtlent-H courtlent-V courtsansobjet-H courtunefois-H courtvue-H
+courtmort-H courtmort-V courtnuit-H courtnuit-V courtcamera-H courtcamera-V courtcaisse-V courterreur-H courterreur-V courtdepart-H courtdepart-V courtmuet-H courtmuet-V courtreduits-H courtreduits-V courtreduits-Hc courtreduits-Vc
+courtporte-H courtporteautre-H courtvitrine-H courtfuyard-H courtrenfort-H courtpassant-H courtpoursuivi-H courtavantnuit-H courtclicfaux-H
+courtverroutard-V courtverroucamera-V courtverroucaisse-V courtverrouerreur-V courtmenteurplaying-O courtmenteurmissing-O courtmenteurloading-O courtmenteurdead-O courtmenteurinvente-O courtmenteurfin-O
+courtverroufrappeur-O courtverroudepart-O courtverroumort-O courtverrouretour-O courtverroureduit-V courttrace-H courttrace-V"
 if [ "${MUTANTS:-}" = "1" ]; then
-	ALL="$(tr -d '\r' < "$H/mutants.luau" | sed -nE 's/^[[:space:]]*\["(mut-[a-z0-9-]+)"\] = .*/\1/p' | grep -vE "$REEL_MUTANTS" | tr '\n' ' ')"
+	ALL="$(tr -d '\r' < "$H/mutants.luau" | sed -nE 's/^[[:space:]]*\["(mut-[a-z0-9-]+)"\] = .*/\1/p' | grep -vE "$REEL_MUTANTS|$COURT_MUTANTS" | tr '\n' ' ')"
 	LABEL="banc scenes2412, mutants (scènes home run et police, L-982)"
 fi
 if [ "${REEL_SEUL:-}" = 1 ]; then # banc braquee2512 : L-1050 point 3 et ses mutants, joués là seulement (délai du lanceur)
 	ALL="$REEL $(tr -d '\r' < "$H/mutants.luau" | sed -nE 's/^[[:space:]]*\["(mut-[a-z0-9-]+)"\] = .*/\1/p' | grep -E "$REEL_MUTANTS" | tr '\n' ' ')"
+fi
+if [ "${COURT_SEUL:-}" = 1 ]; then # banc homerun2512 : le film court et ses mutants, joués là seulement
+	ALL="$COURT"
+	LABEL="banc homerun2512 (film court du home run, L-1050)"
+	if [ "${MUTANTS:-}" = 1 ]; then
+		ALL="$(tr -d '\r' < "$H/mutants.luau" | sed -nE 's/^[[:space:]]*\["(mut-[a-z0-9-]+)"\] = .*/\1/p' | grep -E "$COURT_MUTANTS" | tr '\n' ' ')"
+		LABEL="banc homerun2512, mutants (film court du home run, L-1050)"
+	fi
 fi
 SCENARIOS="${*:-$ALL}"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
@@ -60,7 +75,11 @@ else
 fi
 S=server/Services C=client/Controllers
 FILES="shared $S/TheftAlertService.luau $S/PvPService.luau $S/BatService.luau $S/StatsService.luau $S/DisplayService.luau $S/PlotService.luau $S/WindowService.luau $S/CarryService.luau $S/SkillTreeService.luau $S/GlassThrowService.luau $S/LockTrapService.luau $S/NightCycleService.luau $S/GuardService.luau $S/CutsceneService.luau $C/UI $C/GlassThrow $C/Cutscene $C/CutsceneController.luau $C/TheftAlertController.luau $C/BatController.luau $C/ShelfBoxController.luau"
-(cd "$SRC" && find $FILES -name '*.luau' | sort) | awk -v root="$SRC" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }' > "$OUTDIR/sources.luau"
+lit() { # <src> : les fichiers de FILES, en tables SOURCES
+	(cd "$1" && find $FILES -name '*.luau' | sort) | awk -v root="$1" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
+}
+lit "$SRC" > "$OUTDIR/sources.luau"
+AVANT=c0f0f2d6d # le code d'avant le film court, pour courttrace
 # Les six boutiques, aux pivots relevés dans la place DEV le 24/12 (lecture seule).
 tr -d '\r' < "$O/setup.luau" | sed -E \
 	-e 's/^makeShop\(1, .*/makeShop(1, CFrame.new(-42, 0, 217))/' \
@@ -70,7 +89,7 @@ tr -d '\r' < "$O/setup.luau" | sed -E \
 	-e 's/^makeShop\(5, .*/makeShop(5, CFrame.new(-143.099, 0, -147.785) * CFrame.Angles(0, math.rad(-135), 0)) makeShop(6, CFrame.new(-42, 0, -217) * CFrame.Angles(0, math.pi, 0))/' \
 	> "$OUTDIR/setup.luau"
 
-# assemble <nom> <scénario> <vue> <boutique> <interrupteurs> [lignes en plus] : un fichier, joué ; la sortie dans $OUTDIR/<nom>.out
+# assemble <nom> <scénario> <vue> <boutique> <interrupteurs> [lignes en plus] [fichier SOURCES] : un fichier, joué ; la sortie dans $OUTDIR/<nom>.out
 joue() {
 	local name="$1" out="$OUTDIR/run.$1.luau"
 	{
@@ -79,10 +98,12 @@ joue() {
 		cat "$O/stubs.luau" "$O/ext29.luau" "$O/ext32.luau" | tr -d '\r'
 		tr -d '\r' < "$H/ext.luau"
 		tr -d '\r' < "$O/../stub-anticheat.luau"
-		cat "$OUTDIR/sources.luau" "$OUTDIR/setup.luau"
+		cat "${7:-$OUTDIR/sources.luau}" "$OUTDIR/setup.luau"
 		tr -d '\r' < "$H/monde.luau"
 		[ -f "$H/mutants.luau" ] && tr -d '\r' < "$H/mutants.luau"
 		tr -d '\r' < "$H/tests.luau"
+		tr -d '\r' < "$H/court.luau"
+		printf 'RUN[SCENARIO]()\nsummary(`scénario {LABEL}`)\n'
 	} > "$out"
 	"$LUAU" "$(cygpath -w "$out")" > "$OUTDIR/$name.out" 2>&1
 	grep -E "^scénario .* : [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" "$OUTDIR/$name.out" | tail -1
@@ -110,6 +131,31 @@ for name in $SCENARIOS; do
 				[ "$(head -1 "$SRC/shared/Cutscene/Data.luau" | tr -d '\r')" != "--!nocheck" ]; then
 				echo "  ÉCHEC Shared/Cutscene/Data différent du fichier de Clément"; fails=$((fails + 1))
 			fi ;;
+		plan) # Shared/Cutscene/Plan : le module de Clément, à trois blocs « ADAPT L-1050 » près (types seulement, relus ligne à ligne)
+			checks=$((checks + 2))
+			ORIGINE="$H/../../../../tools/clement/video/homerun_plan.luau"
+			[ "$(tr -d '\r' < "$ORIGINE" | sha256sum | cut -d' ' -f1)" = 48da4b3a61963611d8c9d105858d0cf76b0e7e1f4db8defa1394dd255c6597cd ] || { echo "  ÉCHEC homerun_plan.luau n'est plus le fichier accepté le 25/12"; fails=$((fails + 1)); }
+			tr -d '\r' < "$SRC/shared/Cutscene/Plan.luau" | diff <(tr -d '\r' < "$ORIGINE") - > "$OUTDIR/plan.diff" || true
+			if ! diff "$OUTDIR/plan.diff" <(tr -d '\r' < "$H/plan.attendu.diff") > /dev/null; then
+				echo "  ÉCHEC Shared/Cutscene/Plan : autre chose que ses trois blocs ADAPT a changé"; diff "$OUTDIR/plan.diff" <(tr -d '\r' < "$H/plan.attendu.diff") | cut -c1-200 | head -8; fails=$((fails + 1))
+			fi ;;
+		courttrace-*) # interrupteur coupé : le film long, image par image, identique à celui du code d'avant
+			v="$(vue "${name##*-}")"
+			if [ ! -d "$OUTDIR/avant" ]; then
+				mkdir "$OUTDIR/avant" && cp -r "$SRC" "$OUTDIR/avant/src"
+				rm -f "$OUTDIR/avant/src/shared/Cutscene/Plan.luau" "$OUTDIR/avant/src/client/Controllers/Cutscene/Effects.luau"
+				for f in shared/Cutscene/Stage.luau shared/Config/Cutscene.luau $S/CutsceneService.luau $C/Cutscene/Scene.luau $C/CutsceneController.luau $C/BatController.luau; do
+					git -C "$H" show "$AVANT:src/$f" > "$OUTDIR/avant/src/$f" || echo "  ÉCHEC $f introuvable dans $AVANT"
+				done
+				lit "$OUTDIR/avant/src" > "$OUTDIR/sources.avant.luau"
+			fi
+			compte "$name" "$(joue "$name" courttrace "$v" 4 on)"
+			compte "avant-$name" "$(joue "avant-$name" courttrace "$v" 4 on "" "$OUTDIR/sources.avant.luau")"
+			checks=$((checks + 1))
+			if ! diff <(grep "^TRACE" "$OUTDIR/$name.out") <(grep "^TRACE" "$OUTDIR/avant-$name.out") > "$OUTDIR/diff.txt"; then
+				echo "  ÉCHEC coupé : le film long n'est plus celui d'avant"; head -5 "$OUTDIR/diff.txt" | cut -c1-300; fails=$((fails + 1))
+			else echo "  $name : $(grep -c "^TRACE" "$OUTDIR/$name.out") lignes de trace identiques à $AVANT"; fi ;;
+		courtdedans-*) k="${name##*-}"; v="${name#courtdedans-}"; compte "$name" "$(joue "$name" courtdedans "$(vue "${v%-*}")" "$k" on)" ;;
 		coupe)
 			compte coupe "$(joue coupe trace Victim 4 off)"
 			compte sans "$(joue sans trace Victim 4 without)"

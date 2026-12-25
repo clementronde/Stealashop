@@ -5803,6 +5803,12 @@ local Features = {
 	-- chargement : pris au prochain serveur. false = les treize entre les anciens, un par niveau, comme avant.
 	TreadmillNewLast = true,
 	TreadmillNewLastDev = true,
+	-- L-1050 point 3 (Clément 25/12, film court accepté et lancé par Cantin), avec HomeRunScene et HomeRunLastThief : le home run dure
+	-- 4,75 s au lieu de 8,5 (7,85 s chez l'éjecté) et part au clic : le coup touche 0,17 s après, à la vraie place des deux joueurs, sans
+	-- jamais les déplacer ; il part tout droit, par l'ouverture ou la vitre la plus proche, sinon à travers le mur (Shared/Cutscene/Plan,
+	-- CutsceneService, Controllers/Cutscene). Lu à chaque coup. PROD : après l'essai de Cantin. false = le film long, exactement.
+	HomeRunShort = false,
+	HomeRunShortDev = true,
 }
 
 export type Features = typeof(Features)

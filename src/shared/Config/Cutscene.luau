@@ -3,6 +3,8 @@
 -- durées : Shared/Cutscene/Data, copie conforme du fichier de Clément (docs/claude/cutscenes/cutscenes_donnees.luau). Ici, seulement
 -- ce que sa note donne en plus (docs/claude/notes/2026-12-24_cutscenes_home_run_police.md) et les V0 du code.
 -- Lu par CutsceneService (serveur), CutsceneController et Controllers/Cutscene (client).
+-- Short : le film court du home run (L-1050 point 3, Clément 25/12 ; Features.HomeRunShort / …Dev). Son calcul est Shared/Cutscene/Plan,
+-- copie conforme de tools/clement/video/homerun_plan.luau ; ici, les valeurs de sa note (docs/claude/notes/2026-12-25_home_run_v8.md).
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 
@@ -63,6 +65,42 @@ local Cutscene = {
 		Length = { 0.16, 0.42 },
 		Thick = { 0.004, 0.011 }, -- part de la hauteur
 		Speed = 5,
+	},
+
+	Short = {
+		-- Secondes depuis le clic. Control, Home : comme Scenes ; Duration : fin de la vue.
+		Scenes = {
+			HomeRunHitter = { Control = 4.4, Duration = 4.75 },
+			HomeRunVictim = { Control = 7.517, Home = 2.967, Duration = 7.85 },
+		} :: { [string]: { Control: number, Home: number?, Duration: number } },
+		NoItem = 3.15, -- aucun objet à rendre : la vue du frappeur finit là, et il a la main
+		Remote = { HomeRunHitter = "HomeRunHitter8", HomeRunVictim = "HomeRunVictim8" } :: { [string]: string }, -- remote Cutscene, `scene`
+		LastStart = 0.6, -- V0 de Clément : une première image plus tardive part de là, pour ne jamais sauter le départ
+		SpeedLines = { 0.7, 2.7 },
+		Item = { Lift = 6, Up = 30, Fall = 6, Back = 1.6, Spin = 260 }, -- l'objet volé après le départ : studs au-dessus des pieds, studs/s, studs/s², studs/s vers le frappeur, degrés/s
+		ItemCatch = CFrame.new(35.5, 0, 1), -- du frappeur au repère des clés StolenItem du plan « loin »
+		Sight = { Unseen = 0.95, Glass = 0.3 }, -- transparences : au-delà, un rayon passe ; dès Glass (V0 : les vitrines des magasins sont à 0,35), on voit à travers
+
+		-- Fumée : réglages de chaque genre dans Plan.Emitters ; ici, ce qui dépend de la texture.
+		Air = "rbxassetid://73997285799133", -- FX_Air_Doux
+		SmokeOf = { "ENV_Event_Volcano", "FX_FumeeVolcan_Panache" }, -- planche du volcan : l'image est lue sur son émetteur (Assets/FX/Evenements)
+		SmokeRotation = 180,
+		SmokeSpin = 35,
+		Holders = 4, -- supports par genre, pris à tour de rôle
+		HolderSize = 0.2, -- studs, V0
+		RingThick = 0.05,
+
+		-- Pièces, par genre de Plan.Chips. Count : réserve (ordinateur, téléphone) ; Colors : à tour de rôle ; sans Colors : celle du mur touché.
+		Chips = {
+			Speck = { Class = "Part", Count = { 20, 10 }, Colors = { "F7F8FD", "D9DEEE" } },
+			Tile = { Class = "Part", Count = { 14, 14 }, Colors = { "E6E9F5", "F7F8FD" } },
+			Brick = { Class = "Part", Count = { 18, 9 } },
+			Edge = { Class = "Part", Count = { 16, 16 } },
+			Shard = { Class = "WedgePart", Count = { 24, 12 }, Colors = { "FFFFFF", "7FD6FF" }, Material = "Glass", Transparency = 0.15 },
+			Hole = { Class = "Part", Count = { 6, 6 }, Colors = { "141A33" } },
+			Star = { Class = "WedgePart", Count = { 16, 16 }, Colors = { "FFFFFF", "FFFFFF", "FFF3B0", "FFF3B0" }, Material = "Neon" }, -- deux coins par branche
+			Coin = { Class = "Cylinder", Count = { 18, 18 }, Colors = { "FFC21A" } },
+		} :: { [string]: { Class: string, Count: { number }, Colors: { string }?, Material: string?, Transparency: number? } },
 	},
 }
 

@@ -9,6 +9,10 @@
 --     occupé : rien n'a été pris, le serveur l'apprend et reprend la suite d'aujourd'hui.
 --   - L-1050 point 3 (Features.HomeRunLastThief) : le repère Pane arrive à l'endroit réel du coup. La vitre qui éclate est celle que le
 --     corps traverse là (Stage.Crossing), quand il la traverse ; aucune sur son trajet (dehors, par la porte) : rien n'éclate.
+--   - Film court du home run (L-1050 point 3, Clément 25/12 ; Features.HomeRunShort) : Shared/Cutscene/Plan calcule le film à la place
+--     réelle des deux joueurs, une seule fois, à la préparation. t = 0 est le clic du frappeur, daté chez lui ; la personne frappée
+--     commence à l'Impact. Chacun part à la réception, sans attendre l'autre ; l'éjecté finit par ses plans « rue », « terre » et
+--     « base » de Data, inchangés, avancés de Plan.AnimFrom s. Fumée et pièces : Cutscene/Effects.
 --   - Première image à StartAt : caméra, HUD et marche pris, vrais personnages, vigiles, passants, camion et porte cachés.
 --   - Main rendue (Config.Scenes.Control) : la marche revient. Ramené chez lui par le serveur, son vrai personnage prend la place de
 --     la copie, et la caméra finit son mouvement autour de lui : elle garde son écart au personnage du film.
@@ -37,15 +41,18 @@ local GlassThrow = require(SharedConfig:WaitForChild("GlassThrow"))
 local HeistFeel = require(SharedConfig:WaitForChild("HeistFeel"))
 local Settings = require(SharedConfig:WaitForChild("Settings")) :: any
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
+local ShopGlass = require(Shared:WaitForChild("ShopGlass"))
 local AnimPlayer = require(Shared:WaitForChild("Anim"):WaitForChild("AnimPlayer"))
 local LoadingGate = require(Shared:WaitForChild("LoadingGate"))
 local Data = require(Shared:WaitForChild("Cutscene"):WaitForChild("Data")) :: any
+local Plan = require(Shared:WaitForChild("Cutscene"):WaitForChild("Plan"))
 local Stage = require(Shared:WaitForChild("Cutscene"):WaitForChild("Stage"))
 local Controllers = script.Parent.Parent
 local Hole = require(Controllers:WaitForChild("GlassThrow"):WaitForChild("Hole"))
 local HudDevice = require(Controllers:WaitForChild("UI"):WaitForChild("HudDevice"))
 local HudMask = require(Controllers:WaitForChild("UI"):WaitForChild("HudMask"))
 local Cast = require(script.Parent:WaitForChild("Cast"))
+local Effects = require(script.Parent:WaitForChild("Effects"))
 local Hide = require(script.Parent:WaitForChild("Hide"))
 local Overlay = require(script.Parent:WaitForChild("Overlay"))
 
@@ -58,9 +65,12 @@ local NEAR = 30 -- studs : son vrai personnage est bien arrivé près de la copi
 local MOVING_FOLDERS = { "ActiveGuards", "GuardLightCones", "ActivePassersby", "WitnessCrowd" }
 local MOVING_TAGS = { "WitnessNpc", "EventTruck", "ArmoredVan" }
 local GLASS_FOLDER = "_GlassThrowFX" -- GlassThrowController
+local NOOB = "ENV_Hub_InviteNoob"
 local HIT_FROM = 2.9 -- s : après l'impact, le corps ne fait plus que partir
 local GLASS_LEAD = 0.05 -- s : comme dans le film (Glass à 3,5 s, vitre passée à 3,55 s)
 local ROOT_CLOSE = 0.06 -- s : une piste finie juste avant la fin de son plan tient jusqu'au bout
+local CHEST = Vector3.new(0, 3, 0) -- film court : le rayon qui trouve la vitre ou le mur part de là, au-dessus des pieds
+local SEE = 60 -- studs : sa portée
 
 export type Order = {
 	Id: number,
@@ -70,10 +80,32 @@ export type Order = {
 	Place: CFrame, -- repère Pane (home run) ou Street (police)
 	Home: CFrame, -- repère Shop de ce joueur
 	ItemId: string?,
+	-- Film court. Place : les pieds de la personne frappée, -Z dans le sens du coup ; Home, chez le frappeur : ses pieds et son regard ;
+	-- SwungAt : os.clock de son dernier clic.
+	Short: boolean?,
+	SwungAt: number?,
+}
+-- Le film court, calculé une seule fois.
+type Short = {
+	Made: Plan.Made,
+	Sight: Stage.Sight,
+	Phone: boolean,
+	Puffs: { Plan.Puff },
+	NextPuff: number,
+	Pane: BasePart?, -- la vitre qu'il traverse
+	Wall: Color3, -- la couleur du mur qu'il traverse
+	Catch: any, -- clés de l'objet qui retombe dans la main
+	Eye: CFrame?, -- caméra du retour
+	Fov: number,
 }
 type Session = {
 	Order: Order,
 	Film: any, -- Data[Order.Scene]
+	Duration: number,
+	Control: number, -- « main rendue »
+	ReceivedAt: number, -- os.clock
+	ZeroAt: number, -- film court : os.clock de t = 0
+	Short: Short?,
 	Folder: Folder,
 	View: Overlay.View,
 	Frames: { [string]: CFrame },
@@ -183,7 +215,70 @@ local function sourceOf(role: string, order: Order): Model
 	return source
 end
 
+local function plotOf(player: Player?): Model?
+	local index = if player then player:GetAttribute("PlotIndex") else nil
+	for _, plot in CollectionService:GetTagged("PlayerPlot") do
+		if index ~= nil and plot:GetAttribute("PlotIndex") == index and plot:IsA("Model") and plot:IsDescendantOf(Workspace) then
+			return plot
+		end
+	end
+	return nil
+end
+
+-- Ce que la map décide : le sens de l'envol, la vitre ou le mur, les caméras. Ce que la scène cache ne gêne pas.
+local function shortOf(order: Order, folder: Folder): Short
+	local hidden: { Instance } = { folder }
+	local function hide(instance: Instance?)
+		if instance then
+			table.insert(hidden, instance)
+		end
+	end
+	for _, tag in MOVING_TAGS do
+		for _, model in CollectionService:GetTagged(tag) do
+			hide(model)
+		end
+	end
+	hide(Workspace:FindFirstChild(GLASS_FOLDER))
+	hide(Workspace:FindFirstChild(NOOB, true))
+	for _, player in { localPlayer, order.Other :: Player } do
+		local plot = plotOf(player)
+		hide(if plot then plot:FindFirstChild("PlotDoor") else nil)
+	end
+	local sight = Stage.Sight(hidden)
+	local struck, way = order.Place.Position, order.Place.LookVector
+	local made: Plan.Made
+	if order.Scene == "HomeRunHitter" then
+		made = Plan.New(order.Home.Position, struck, order.Home.LookVector, sight)
+	else -- commence à l'Impact : le pas du frappeur est fait, seul le sens du coup compte
+		made = Plan.New(struck - way * Plan.Reach, struck, way, sight)
+	end
+	local touched = if made.Kind == "Open" then nil else sight(struck + CHEST, made.Frame.LookVector * SEE)
+	local catch: any = nil
+	for _, shot in Data.HomeRunHitter.Shots do
+		if shot.Id == "loin" then
+			catch = shot.Objects.StolenItem
+		end
+	end
+	local phone = HudDevice.Kind() == "Phone"
+	Effects.Load(phone)
+	return {
+		Made = made,
+		Sight = sight,
+		Phone = phone,
+		Puffs = Plan.Smoke(made, phone),
+		NextPuff = 1,
+		Pane = if touched and made.Kind == "Glass" then touched.Part else nil,
+		Wall = if touched then touched.Part.Color else Color3.new(1, 1, 1),
+		Catch = catch,
+		Eye = nil,
+		Fov = 0,
+	}
+end
+
 local function prepare(order: Order, current: Session)
+	if order.Short then
+		current.Short = shortOf(order, current.Folder)
+	end
 	local film = current.Film
 	local folder = current.Folder
 	local roles, space = rolesOf(film)
@@ -280,6 +375,7 @@ local function finish(current: Session, reason: string)
 				Hole.Repair(current.Hole)
 			end
 		end,
+		Effects.Clear,
 		current.View.Destroy,
 		function()
 			current.Folder:Destroy()
@@ -295,16 +391,6 @@ local function finish(current: Session, reason: string)
 end
 
 -- Ouverture : la scène prend l'écran ---------------------------------------------------------------------------------
-
-local function plotOf(player: Player?): Model?
-	local index = if player then player:GetAttribute("PlotIndex") else nil
-	for _, plot in CollectionService:GetTagged("PlayerPlot") do
-		if index ~= nil and plot:GetAttribute("PlotIndex") == index and plot:IsA("Model") and plot:IsDescendantOf(Workspace) then
-			return plot
-		end
-	end
-	return nil
-end
 
 local function coverWorld(current: Session, mine: Model?, hit: Model?)
 	local cover = current.Cover
@@ -339,7 +425,7 @@ local function coverWorld(current: Session, mine: Model?, hit: Model?)
 	coverDoor(mine)
 	coverDoor(hit)
 	if current.Order.Scene ~= "Police" then
-		local noob = Workspace:FindFirstChild("ENV_Hub_InviteNoob", true)
+		local noob = Workspace:FindFirstChild(NOOB, true)
 		if noob then
 			cover.Add(noob)
 		end
@@ -361,7 +447,10 @@ end
 -- La vraie vitre est cachée par sa transparence, et non par LocalTransparencyModifier : GlassThrow/Hole s'en sert et remettrait 1.
 local function coverPane(current: Session, plot: Model)
 	local pane = Stage.PaneOf(plot)
-	if LiveFeatures.On("HomeRunLastThief") then
+	local short = current.Short
+	if short then
+		pane = short.Pane
+	elseif LiveFeatures.On("HomeRunLastThief") then
 		local first, t: number? = current.Film.Shots[1], nil
 		local role = if first.Roots.Thief then "Thief" else "Player"
 		pane = nil
@@ -383,7 +472,12 @@ local function coverPane(current: Session, plot: Model)
 	copy.CanQuery = false
 	copy.CanTouch = false
 	copy.Parent = current.Folder
-	current.Pane, current.PaneBefore, current.PaneCopy = pane, pane.Transparency, copy
+	current.Pane, current.PaneCopy = pane, copy
+	if string.sub(pane.Name, 1, #ShopGlass.NamePrefix) ~= ShopGlass.NamePrefix then
+		current.Cover.Add(pane) -- vitrine d'un magasin : le jeu change lui-même sa transparence quand elle casse
+		return
+	end
+	current.PaneBefore = pane.Transparency
 	pane.Transparency = 1
 end
 
@@ -463,15 +557,13 @@ local function fragment(part: BasePart, sites: { any }): { any }?
 	return GeometryService:FragmentAsync(part, sites, { CollisionFidelity = Enum.CollisionFidelity.Box }) :: any
 end
 
--- La vitre éclate là où le corps la passe.
-local function breakGlass(current: Session, shot: any, frame: CFrame)
+-- La vitre éclate là où le corps la passe (`point`), dans le sens de son vol.
+local function breakGlass(current: Session, point: Vector3, direction: Vector3)
 	local copy = current.PaneCopy
 	if copy == nil or current.Hole ~= nil then
 		return
 	end
-	local body = shot.Roots.Thief or shot.Roots.Player
-	local point = frame * ((Data.Read(body.Keys, current.GlassAt + GLASS_LEAD) :: CFrame).Position + Vector3.new(0, 3, 0))
-	local hole = Hole.Begin(copy, point, frame.LookVector, GlassThrow)
+	local hole = Hole.Begin(copy, point, direction, GlassThrow)
 	current.Hole = hole
 	local random = Random.new()
 	task.spawn(Hole.Carve, hole, GlassThrow, fragment, current.Folder, function(): number
@@ -529,16 +621,95 @@ local function takeOver(current: Session, feet: CFrame)
 	current.Following = true
 end
 
+-- L'objet volé du film court : sur la tête du voleur, lâché au départ, puis dans la main du frappeur. nil : on ne le voit pas.
+local function stolenAt(short: Short, struck: Cast.Person, t: number): CFrame?
+	local made, times, item = short.Made, Plan.Times, Config.Short.Item
+	if t >= times.Back then
+		local key: CFrame = Data.Read(short.Catch, Plan.BackAnimFrom + t - times.Back)
+		return Plan.Hitter(made, t) * Config.Short.ItemCatch * key
+	elseif t >= times.Spark then
+		return nil
+	elseif t >= times.Launch then
+		local x = t - times.Launch
+		local feet = Plan.Victim(made, times.Launch)
+		local rise = Vector3.new(0, item.Lift + item.Up * x - item.Fall * x * x, 0)
+		return feet.Rotation * CFrame.Angles(0, math.rad(item.Spin * x), 0) + feet.Position + rise - made.Face.LookVector * (item.Back * x)
+	end
+	local head = struck.Model:FindFirstChild("Head")
+	if head == nil or not head:IsA("BasePart") then
+		return nil
+	end
+	return Plan.Victim(made, t).Rotation + head.Position + Vector3.new(0, head.Size.Y / 2, 0)
+end
+
+-- Une image du film court, du clic à la fin chez le frappeur, jusqu'au plan « rue » chez l'éjecté.
+local function drawShort(current: Session, short: Short, t: number)
+	local made, times = short.Made, Plan.Times
+	local seen = current.Order.Scene == "HomeRunHitter"
+	local hitter = current.People[if seen then "Player" else "Hitter"]
+	local struck = current.People[if seen then "Thief" else "Player"]
+	local back = t >= times.Back
+
+	Cast.Pose(hitter, Plan.Hitter(made, t), "HomeRunHitter", if back then Plan.BackAnimFrom + t - times.Back else Plan.AnimFrom + t)
+	if t < times.Spark then
+		Cast.Pose(struck, Plan.Victim(made, t), if seen then "HomeRunThiefSeen" else "HomeRunVictim", Plan.AnimFrom + t)
+		Cast.Face(struck, "Scared", "Scared", 1)
+	else
+		Cast.Away(struck)
+	end
+	local item = current.Props.StolenItem
+	if item then
+		local at = stolenAt(short, struck, t)
+		if at then
+			Cast.Place(item, at)
+		else
+			Cast.Away(item)
+		end
+	end
+
+	while short.NextPuff <= #short.Puffs and short.Puffs[short.NextPuff].At <= t do
+		local puff = short.Puffs[short.NextPuff]
+		short.NextPuff += 1
+		Effects.Emit(puff.Kind, puff.Where, puff.Count)
+	end
+	local eye: CFrame, fov: number
+	if back then
+		if short.Eye == nil then
+			short.Eye, short.Fov = Plan.Back(made, short.Sight)
+			Effects.Clear()
+		end
+		eye, fov = short.Eye :: CFrame, short.Fov
+	else
+		eye, fov = Plan.Camera(made, t)
+	end
+	local camera = current.Camera
+	camera.CFrame = eye
+	camera.Focus = eye * CFrame.new(0, 0, -20)
+	camera.FieldOfView = fov
+	current.Written = eye
+	Effects.Show(Plan.Chips(made, t, eye.Position, short.Phone), short.Wall)
+
+	local lines = Config.Short.SpeedLines
+	current.View.Lines(if t >= lines[1] and t < lines[2] then t - lines[1] else nil, function(x: number, y: number, width: number, height: number): boolean
+		return crowded(current, x, y, width, height)
+	end)
+	if made.Pass and made.Wall and t >= made.Pass then
+		local rise = Plan.Feet(made, made.Pass).Y - made.Frame.Position.Y
+		breakGlass(current, (made.Frame * CFrame.new(0, CHEST.Y + rise, -made.Wall)).Position, made.Frame.LookVector)
+	end
+end
+
 local function step(current: Session): string?
-	local order, film = current.Order, current.Film
-	local t = Workspace:GetServerTimeNow() - order.StartAt
+	local order, film, short = current.Order, current.Film, current.Short
+	local t = if short then os.clock() - current.ZeroAt else Workspace:GetServerTimeNow() - order.StartAt
 	if current.Humanoid.Health <= 0 or localPlayer.Character ~= current.Character then
 		return "Dead"
 	elseif t < 0 then
 		return nil
 	elseif not current.Open then
-		if not loaded(current) or t > Config.LateMax then
-			return if t > Config.LateMax then "Late" else nil
+		local late = (if short then os.clock() - current.ReceivedAt else t) > Config.LateMax
+		if not loaded(current) or late then
+			return if late then "Late" else nil
 		end
 		local busy = Scene.Busy()
 		if busy then
@@ -552,14 +723,31 @@ local function step(current: Session): string?
 			current.Frames.Street = spare
 		end
 		open(current)
+		if short and t > Config.Short.LastStart then
+			current.ZeroAt += t - Config.Short.LastStart
+			t = Config.Short.LastStart
+		end
 	end
 	local camera = current.Camera
 	local written = current.Written
 	if Workspace.CurrentCamera ~= camera or camera.CameraType ~= Enum.CameraType.Scriptable
 		or (written and (camera.CFrame.Position - written.Position).Magnitude > STOLEN) then
 		return "Camera"
-	elseif t >= film.Duration then
+	elseif t >= current.Duration then
 		return "End"
+	end
+	if not current.Walking and t >= current.Control then
+		current.Walking = true
+		RunService:UnbindFromRenderStep(WALK_STEP)
+	end
+	if short then
+		local later = t + Plan.AnimFrom
+		if order.Scene == "HomeRunHitter" or shotAt(film, later).Frame == "Pane" then
+			drawShort(current, short, t)
+			return nil
+		end
+		Effects.Clear()
+		t = later -- le reste du film : les plans de Clément, à leur heure dans Data
 	end
 
 	local shot = shotAt(film, t)
@@ -567,11 +755,6 @@ local function step(current: Session): string?
 	local eye, fov = Data.Read(shot.Camera, t)
 	local inSpace = shot.Frame == "Space"
 	local clock = t - shot.Start
-
-	if not current.Walking and t >= Config.Scenes[order.Scene].Control then
-		current.Walking = true
-		RunService:UnbindFromRenderStep(WALK_STEP)
-	end
 
 	local slide = Vector3.zero
 	for role, person in current.People do
@@ -638,7 +821,9 @@ local function step(current: Session): string?
 	end)
 
 	if current.PaneCopy and t >= current.GlassAt and shot.Frame == "Pane" and not shot.SlideTo then
-		breakGlass(current, shot, frame)
+		local body = shot.Roots.Thief or shot.Roots.Player
+		local at: CFrame = Data.Read(body.Keys, current.GlassAt + GLASS_LEAD)
+		breakGlass(current, frame * (at.Position + Vector3.new(0, 3, 0)), frame.LookVector)
 	end
 	if order.Scene == "HomeRunHitter" and not current.Spark and t >= Config.SparkAt then
 		local keys = shot.Roots.Thief.Keys
@@ -669,6 +854,19 @@ function Scene.Play(order: Order, done: (reason: string) -> ())
 		return
 	end
 	local character = localPlayer.Character :: Model
+	local receivedAt = os.clock()
+	local duration, control: number = film.Duration, Config.Scenes[order.Scene].Control
+	local zeroAt = receivedAt - Plan.Times.Impact
+	if order.Short then
+		local times = Config.Short.Scenes[order.Scene]
+		duration, control = times.Duration, times.Control
+		if order.Scene == "HomeRunHitter" then
+			zeroAt = order.SwungAt or zeroAt
+			if order.ItemId == nil then
+				duration, control = Config.Short.NoItem, Config.Short.NoItem
+			end
+		end
+	end
 	local view = Overlay.new(playerGui, HudDevice.Kind() == "Phone")
 	local folder = Instance.new("Folder")
 	folder.Name = "_Cutscene"
@@ -676,6 +874,11 @@ function Scene.Play(order: Order, done: (reason: string) -> ())
 	local current: Session = {
 		Order = order,
 		Film = film,
+		Duration = duration,
+		Control = control,
+		ReceivedAt = receivedAt,
+		ZeroAt = zeroAt,
+		Short = nil,
 		Folder = folder,
 		View = view,
 		Frames = {
@@ -737,7 +940,8 @@ function Scene.Play(order: Order, done: (reason: string) -> ())
 		return
 	end
 	-- Filet : images arrêtées (fenêtre du jeu réduite), tout est rendu quand même.
-	task.delay(math.max(order.StartAt - Workspace:GetServerTimeNow(), 0) + film.Duration + Config.EndMargin, stop("End"))
+	local start = if order.Short then Config.LateMax else math.max(order.StartAt - Workspace:GetServerTimeNow(), 0)
+	task.delay(start + duration + Config.EndMargin, stop("End"))
 end
 
 return Scene
