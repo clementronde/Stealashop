@@ -932,7 +932,13 @@ function AnimationController.Start()
 	player:GetAttributeChangedSignal(TRAINING_MACHINE):Connect(applyTreadmill)
 	player:GetAttributeChangedSignal(EQUIPPED_TOOL):Connect(function()
 		pcall(prepareWeapons)
+		if moments then
+			moments.PrepareWeapon(player:GetAttribute(EQUIPPED_TOOL))
+		end
 	end)
+	if moments then
+		moments.PrepareWeapon(player:GetAttribute(EQUIPPED_TOOL))
+	end
 
 	player.CharacterAdded:Connect(onCharacter)
 	player.CharacterRemoving:Connect(onCharacterRemoving)

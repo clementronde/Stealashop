@@ -9,6 +9,7 @@
 --   MomentSounds.Play(name, at?) -> Sound?              `at` : une pièce ou un Attachment (son 3D) ; nil : pour ce joueur seul (2D)
 --   MomentSounds.PlayAt(name, position) -> Sound?       son 3D à un endroit du monde
 --   MomentSounds.WeaponHit(common, character?) -> string  le son du coup de l'arme en main (Weapons/<Id>_Hit), sinon `common`
+--   MomentSounds.PrepareWeapon(toolId)                  charge ce son d'avance : le premier coup s'entend à l'heure
 --   MomentSounds.Caught()                               le joueur local vient d'être attrapé (scène de capture)
 --   MomentSounds.Covered(name) -> boolean               `name` doublerait le claquement de la capture : à ne pas jouer
 
@@ -77,18 +78,34 @@ function MomentSounds.PlayAt(name: string, position: Vector3): Sound?
 	return sound
 end
 
+local function weaponSound(toolId: any): Sound?
+	if type(toolId) ~= "string" then
+		return nil
+	end
+	local sound = MarkerSounds.find(`{toolId}_Hit`)
+	return if sound ~= nil and sound.Parent ~= nil and sound.Parent.Name == WEAPONS then sound else nil
+end
+
+local prepared: { [string]: boolean } = {}
+
+function MomentSounds.PrepareWeapon(toolId: any)
+	local sound = if MomentSounds.On() then weaponSound(toolId) else nil
+	if sound == nil or prepared[toolId] then
+		return
+	end
+	prepared[toolId] = true
+	task.spawn(pcall, function()
+		game:GetService("ContentProvider"):PreloadAsync({ sound })
+	end)
+end
+
 function MomentSounds.WeaponHit(common: string, character: Instance?): string
 	if not COMMON_HITS[common] or character == nil or not MomentSounds.On() then
 		return common
 	end
 	local tool = character:FindFirstChildOfClass("Tool")
-	local id = if tool then tool:GetAttribute(TOOL_ID) else nil
-	if type(id) ~= "string" then
-		return common
-	end
-	local name = `{id}_Hit`
-	local sound = MarkerSounds.find(name)
-	return if sound ~= nil and sound.Parent ~= nil and sound.Parent.Name == WEAPONS then name else common
+	local sound = weaponSound(if tool then tool:GetAttribute(TOOL_ID) else nil)
+	return if sound then sound.Name else common
 end
 
 function MomentSounds.Caught()
