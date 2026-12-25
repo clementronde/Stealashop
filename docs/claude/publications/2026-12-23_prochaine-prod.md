@@ -16,6 +16,8 @@ Lu dans le code de `59d6a98a` et dans la place DEV en Edit, sans Play et sans ri
 - **Après la publication** : un vrai achat de gamepass en PROD (au DEV, un achat de test est donné sans confirmation, il ne prouve plus rien). Si la clé `NextZone_UnixTime` a été posée, la retirer.
 - **Zone 7 : force 8M** (la zone 6 demande 4M). Seul, il faut une arme de la zone 7 (Giant Nigiri, Giant Chopsticks) ou la Fish Bone (zone 8) ; au Magma Hammer, à deux. Vérifier avant d'ouvrir la zone 7 en PROD qu'au moins une de ces armes y est en vente.
 - **Essayé par Claude dans Studio, à deux joueurs, sans image** : tuto entier, vol, défense, duel, home run, police, achats. Ne remplace ni T-902, ni T-904, ni T-913.
+- **Nuit du 25/12, en plus** : partent allumés, affichage seul : `RobbedOneDisplay`, `Screens2512`, `StoreInfoNear`, `EventDisplay`, `TreadmillNewLast`. Partent éteints, jusqu'à l'essai de Cantin : `UltraPerf` (écrit un réglage dans la sauvegarde), `BatSeenHit`, `HomeRunLastThief`, `RepairWhenEmpty` (choix de Cantin), `EventZones`. Sans interrupteur : un objet attrapé tombe toujours au sol, zone 7 à 8M de force.
+- **À vérifier dans la PROD** : Creator Hub > PROD > Settings > Security, l'accès aux images modifiables (« EditableImage », API Mesh / Image) comme dans le DEV. Sans lui, rien ne plante, mais le nuage de poussière des ouvriers reste sans image et la console affiche une ligne rouge.
 
 ## En bref
 
