@@ -13,6 +13,8 @@
 --     une annonce commencée sort. La rangée reste ; UI_Chase (RUN!) la cache comme avant les pastilles : même place.
 --   - L-1045 (Clément 24/12, Features.TopBannerOrder, UI/TopSpace) : l'écran se cache tant que RUN!, l'annonce d'un admin ou l'entrée
 --     de zone est à l'écran, à la même place, puis revient ; sous RUN!, l'alerte de vol descend (EventTop/Under). Coupé : comme avant.
+--   - L-1050 point 14 (Clément 25/12, Features.EventDisplay) : pendant l'entrée de zone, l'écran ne se cache plus, il se met dessous,
+--     8 px plus bas, puis remonte : jamais l'un sur l'autre, le temps et l'effet restent lisibles. RUN! et l'annonce d'un admin : cachés.
 --   - Fenêtre ouverte : UI/HudMask cache l'écran, le temps continue.
 --   - Bilan d'un thème : argent gagné (hausses de l'attribut Cash) et objets sortis avec sa mutation (remote RevealStarted, déjà
 --     envoyé à tous), depuis son début ou l'arrivée du joueur. Remplacé par un autre thème : pas de bilan.
@@ -119,10 +121,35 @@ local function placeUnder()
 	Under.Set(run or (if view then view:Bottom(top ~= nil) else nil))
 end
 
--- L'écran allumé ou éteint, sauf derrière un bandeau plus fort (L-1045).
+local underZone: number? = nil -- L-1050 : px de l'écran entier sous l'entrée de zone à l'écran ; nil : la place de Clément
+
+-- L'écran allumé ou éteint, sauf derrière un bandeau plus fort (L-1045) ; sous l'entrée de zone, il reste (L-1050).
 local function show(on: boolean)
 	onScreen = on
-	HudMask.Write(view.gui, on and TopSpace.Banner() == nil)
+	HudMask.Write(view.gui, on and (TopSpace.Banner() == nil or underZone ~= nil))
+end
+
+-- Places de la rangée et des annonces. L-980 (Features.PadFixes2412) : à la télé, sous la marge du haut quelle que soit la taille
+-- de l'écran (TopTv, l'attribut de Clément, vaut 54 px : la marge à 1080 px de haut).
+local function layout(target: any)
+	local kind = HudDevice.Kind()
+	local margin: number? = if kind == "Console" and LiveFeatures.On("PadFixes2412") then HudDevice.TvMargin().Y else nil
+	target:Layout(kind, if underZone then math.max(underZone, margin or 0) else margin)
+end
+
+local function sharing(): boolean
+	return TopSpace.Banner() == "Zone" and LiveFeatures.On("EventDisplay")
+end
+
+-- L'écran passe sous l'entrée de zone, ou reprend sa place.
+local function shareTop()
+	local bottom = if sharing() then TopSpace.ZoneBottom() else nil
+	if bottom ~= underZone then
+		underZone = bottom
+		if view then
+			layout(view)
+		end
+	end
 end
 
 local over: string? = nil
@@ -132,12 +159,22 @@ local function onTopChange()
 		return
 	end
 	over = name
+	shareTop()
 	if view then
 		show(onScreen)
 	end
 	-- RUN! part de l'échelle 0 : sa taille se lit une image plus tard.
 	while TopSpace.Banner() == "Run" and TopSpace.RunBottom() == nil do
 		task.wait()
+	end
+	local tries = 0
+	while sharing() and underZone == nil and tries < 30 do -- L-1050 : pareil ; écran d'avant (sans Icon_Zone<n>) : la rangée reste cachée
+		tries += 1
+		task.wait()
+		shareTop()
+		if view and underZone ~= nil then
+			show(onScreen)
+		end
 	end
 	placeUnder()
 end
@@ -154,13 +191,6 @@ local function stop()
 	end
 	slots, entries, signature, batch, ledger = {}, {}, "", nil, nil
 	known, readyAt = {}, nil
-end
-
--- Places de la rangée et des annonces. L-980 (Features.PadFixes2412) : à la télé, sous la marge du haut quelle que soit la taille
--- de l'écran (TopTv, l'attribut de Clément, vaut 54 px : la marge à 1080 px de haut).
-local function layout(target: any)
-	local kind = HudDevice.Kind()
-	target:Layout(kind, if kind == "Console" and LiveFeatures.On("PadFixes2412") then HudDevice.TvMargin().Y else nil)
 end
 
 -- Branche l'écran du joueur ; vrai s'il est là, complet, et l'interrupteur allumé.

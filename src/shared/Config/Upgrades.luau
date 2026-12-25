@@ -202,6 +202,17 @@ local TreadmillNewVariants: { [number]: string } = {
 	[25] = "SkyMall",
 }
 
+-- L-1050 point 17 (Clément 25/12 : « les nouveaux viennent après le dernier tapis de la PROD, pour que ceux qui l'ont déjà en aient
+-- d'autres à acheter » ; Features.TreadmillNewLast / …Dev, lu au chargement) : le dernier palier de la PROD commence au niveau 22
+-- (Casino ; 20, Void, sans lui). Jusque-là, les tapis de la PROD, un tous les deux niveaux ; les nouveaux ensuite : 23, 24, 25, puis ceux
+-- des zones (26 à 31). Les dix autres attendent des niveaux de plus (prix et gains : Cantin). Coupé : la table ci-dessus.
+if Features.TreadmillNewLast == true or (Features.TreadmillNewLastDev == true and ProductIds.IsDev == true) then
+	local lastOld = (#TreadmillVariants - 1) * TreadmillTierEvery
+	for level = 1, lastOld do
+		TreadmillNewVariants[level] = nil
+	end
+end
+
 -- Le tapis du niveau affiché `shown` (seule règle : MachineVariantService et l'image d'UnlockBannerController). On descend depuis
 -- `shown` : le premier niveau qui a son propre modèle livré (`delivered`), sinon le palier dès son premier niveau.
 local function TreadmillVariantFor(shown: number, newModels: boolean, delivered: (variant: string) -> boolean): string

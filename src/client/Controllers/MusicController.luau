@@ -39,6 +39,8 @@
 --      camion de l'événement (tag EventTruck, posé par TruckEventService) ou, après l'explosion, d'un de
 --      ses colis au sol (Workspace/CarryDrops, attribut TruckBox). Une fois dedans, il en sort au-delà
 --      de TruckRadius + TruckExitMargin. Camion et colis hors du streaming : pas comptés ;
+--   3 bis. événement (L-1050 point 15, Features.EventDisplay ; Config/Music.EventPrefix) : MUS_Event_<Id> tant que le thème joué par
+--      EventThemeController, sinon l'événement live, est en cours ; en fondu avec le fond, qui reprend où il en était ;
 --   4. sinon le fond (plus haut).
 -- Une musique d'événement absente (ou qui n'est pas un Sound) ne change rien : la suivante, ou le
 -- fond, continue (une ligne en Studio, une fois). Redescendue au silence, elle repart du début au
@@ -353,6 +355,8 @@ local CHASE_EFFECT = "la musique de fond continue pendant les poursuites (L-071)
 local TRUCK_EFFECT = "la musique de fond continue près du camion (L-071)"
 local HEIST: EventKind = "Heist"
 local HEIST_EFFECT = "pas de musique de tension pendant le braquage (L-097)"
+local EVENT: EventKind = "Event"
+local EVENT_EFFECT = "la musique de fond continue pendant cet événement (L-1050)"
 local STEAL_KIND: EventKind = "Steal"
 local VICTIM_KIND: EventKind = "Victim"
 local STEAL_EFFECT = "pas de musique pendant le vol (L-385)"
@@ -551,6 +555,24 @@ local function opening(): boolean
 	return openingTail
 end
 
+-- L-1050 point 15 : Id de l'événement qui a droit à sa musique : le thème joué (EventThemeController : admin abuse, boost ou événement
+-- live qui porte un thème), sinon l'événement live ; interrupteur, modules ou événement absents : nil.
+local function eventId(): string?
+	local ok, id = pcall(function(): any
+		if not (require(Shared:FindFirstChild("LiveFeatures") :: any) :: any).On("EventDisplay") then
+			return nil
+		end
+		local theme = (require(script.Parent:FindFirstChild("EventThemeController") :: any) :: any).Playing()
+		if theme ~= nil then
+			return theme
+		end
+		local live = require((Shared:FindFirstChild("Config") :: any):FindFirstChild("LiveEvents")) :: any
+		local endsAt = Workspace:GetAttribute(live.EndsAtAttribute)
+		return if type(endsAt) == "number" and endsAt > Workspace:GetServerTimeNow() then Workspace:GetAttribute(live.IdAttribute) else nil
+	end)
+	return if ok and type(id) == "string" then id else nil
+end
+
 -- Musique d'événement à jouer, dans l'ordre de priorité, et son événement ; nil : le fond.
 local function eventTrack(position: Vector3?): (string?, EventKind?)
 	if STEAL_ON then
@@ -582,6 +604,10 @@ local function eventTrack(position: Vector3?): (string?, EventKind?)
 	if nearTruck and ensureTrack(Music.TruckTrack, TRUCK_EFFECT) then
 		return Music.TruckTrack, TRUCK
 	end
+	local running = eventId()
+	if running and ensureTrack(Music.EventPrefix .. running, EVENT_EFFECT) then
+		return Music.EventPrefix .. running, EVENT
+	end
 	return nil, nil
 end
 
@@ -604,6 +630,8 @@ local function check()
 	if kind == nil then
 		-- a477 (L-385 point 5) : arrivée en zone safe, le fond attend SafeReturnDelay s.
 		name = if os.clock() < holdUntil then nil else backgroundTrack()
+	elseif kind == EVENT and os.clock() < holdUntil then -- L-1050 : la musique de l'événement aussi
+		name, kind = nil, nil
 	end
 	if kind == STEAL_KIND then
 		stealOutFast = false -- reprise d'un objet : MUS_Steal remonte normalement

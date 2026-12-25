@@ -64,6 +64,11 @@ local Music = {
 	TruckTrack = "MUS_Truck", -- près du camion de l'événement, ou de ses colis au sol après l'explosion
 	TruckRadius = 100, -- V0 : MUS_Truck commence à moins de 100 studs du camion ou d'un de ses colis au sol…
 	TruckExitMargin = 10, -- V0 : … et s'arrête au-delà de 110 studs (pas d'aller-retour au bord du cercle)
+	-- L-1050 point 15 (Clément 25/12 : « une musique par événement, avec un fondu depuis la musique de fond et retour » ;
+	-- Features.EventDisplay) : la musique d'un événement en cours est EventPrefix .. Id, Id du thème (Config/AdminAbuse.Themes :
+	-- MUS_Event_Cloverfall, MUS_Event_MoneyRain, MUS_Event_SpeedStorm, MUS_Event_Disco, MUS_Event_MeteorShower, les noms déjà écrits par
+	-- Clément sur ses FX_Event_<Id>), sinon de l'événement live (Config/LiveEvents : MUS_Event_ItemRain…). Après le camion, avant le fond.
+	EventPrefix = "MUS_Event_",
 	-- V0 : une musique d'événement redescendue au silence repart du début au prochain événement, au lieu
 	-- de reprendre où elle en était comme le fond.
 	RestartEventTracks = true,
