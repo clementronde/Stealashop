@@ -474,7 +474,7 @@ local function onBuySkill(player: Player, id: string)
 	end
 	if not DataService.SpendCash(player, price) then
 		notify(player, string.format(MESSAGES.NotEnoughCash, Format.money(price)), "Warning")
-		CashShort.Refuse(player, price, skill.DisplayName)
+		CashShort.Refuse(player, price, skill.DisplayName, nil, skill.Icon)
 		return
 	end
 	setLevel(player, data, skill, nextLevel)

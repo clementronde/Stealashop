@@ -1664,14 +1664,15 @@ local List: { RemoteDef } = {
 	},
 	{
 		-- Cantin 24/12 (Features.CashShortOffer, Shared/CashShort.Refuse) : un achat en argent du jeu vient d'être refusé à ce
-		-- joueur faute d'argent, juste après son message. missing = les dollars qui manquent ; itemName = ce qu'il voulait.
-		-- CashShortController ouvre la boutique Robux sur les packs d'argent. Affichage seulement : rien ne revient au serveur.
+		-- joueur faute d'argent, juste après son message. missing = les dollars qui manquent ; itemName = ce qu'il voulait ;
+		-- icon = son image (Shared/CashShort.Refuse). CashShortController propose des packs d'argent. Affichage seulement : rien ne revient au serveur.
 		Name = "CashShort",
 		Direction = "ServerToClient",
 		Reliable = true,
 		Args = {
 			{ Name = "missing", Kind = "number", Min = 1 },
 			{ Name = "itemName", Kind = "string", Max = MAX_MESSAGE_LENGTH, Optional = true },
+			{ Name = "icon", Kind = "string", Max = MAX_ID_LENGTH, Optional = true },
 		},
 	},
 	{

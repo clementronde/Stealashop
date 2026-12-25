@@ -162,7 +162,7 @@ local function label(name, text, parent)
 end
 function FIN_AVANT()
 	local ui = CONTROLLERS:FindFirstChild("UI")
-	for _, name in { "HudMask", "PanelFocus", "PressedState" } do
+	for _, name in { "HudMask", "PanelFocus", "PressedState", "PackShop" } do
 		if ui:FindFirstChild(name) == nil then
 			moduleScript(ui, name, `client/Controllers/UI/{name}.luau`)
 		end
@@ -172,21 +172,7 @@ function FIN_AVANT()
 		moduleScript(CONTROLLERS, name, `client/Controllers/{name}.luau`)
 	end
 
-	-- UI_CashOffer (capture validée du 24/12) : Card en haut à gauche (AnchorPoint 0, 0) exprès, pour voir le recentrage.
-	local offer = make("ScreenGui", { Name = "UI_CashOffer", Enabled = false, ResetOnSpawn = false, DisplayOrder = 40 }, PLAYER_GUI)
-	make("Frame", { Name = "Dim", Size = UDim2.fromScale(1, 1), AnchorPoint = spot(0, 0), Position = UDim2.fromScale(0, 0) }, offer)
-	local card = make("Frame", { Name = "Card", AnchorPoint = spot(0, 0), Position = UDim2.fromScale(0.2, 0.2), Size = UDim2.fromScale(0.6, 0.6) }, offer)
-	label("Message", "NOT ENOUGH CASH!", card)
-	label("ItemName", "Sample", card)
-	label("Missing", "You need $9 more", card)
-	label("PackAmount", "+$9", card)
-	local images = make("Frame", { Name = "PackImages" }, card)
-	for _, key in { "Cash10", "Cash30", "Cash60", "Cash180", "Cash300", "Cash720" } do
-		make("ImageLabel", { Name = key, Image = "pack:" .. key, Visible = key == "Cash720" }, images)
-	end
-	label("Price", "699", button("BuyButton", card, 900, 600))
-	button("MoreButton", card, 700, 612)
-	button("CloseButton", card, 1100, 300)
+	buildPackShop("Cash", make, PLAYER_GUI)
 
 	-- UI_Feedback (place DEV, relevé du 24/12) : boutons BUG et IDEA à Relief et Pressed, texte dans une TextBox.
 	local feedback = make("ScreenGui", { Name = "UI_Feedback", Enabled = false, ResetOnSpawn = false, DisplayOrder = 0 }, PLAYER_GUI)

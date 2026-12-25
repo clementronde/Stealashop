@@ -259,11 +259,12 @@ check(count(OC, "onDouble") == 2 and has(OC, "Motion.Activated(doubleButton):Con
 -- Boutique Robux : buy(card) au clic d'une carte (onClick), buyTier par l'API des paliers (clics ci-dessus).
 check(count(RS, "buy(card)") == 5 and select(2, string.gsub(SOURCES[RS], "onClick%([%w%.]+, function%(%)%s+buy%(card%)", "")) == 3 and matches(RS, "onClick%(card%.buy, function%(%)%s+if fixesOn%(%) then%s+buy%(card%)"), "T-776 (1) boutique Robux : 4 des 5 appels buy(card) sont dans un onClick")
 -- 5e appel et buy({…}) (attente changée exprès, Cantin 24/12, CashShortOffer) : RobuxShopController.BuyOffer, appelé une seule fois,
--- au clic de BuyButton de la carte « pas assez d'argent », jamais montrée pendant le tuto (Shared/CashShort.Blocked, banc argentmanque).
+-- au clic d'un BuyButton des petites boutiques Cash et Speed (UI/PackShop, L-1039, 25/12), jamais montrées pendant le tuto
+-- (Shared/CashShort.Blocked, banc argentmanque ; OfferGate.Busy, banc offresmoment).
 do
-	local CS = "client/Controllers/CashShortController.luau"
+	local PS = "client/Controllers/UI/PackShop.luau"
 	check(count(RS, "function RobuxShopController.BuyOffer(") == 1 and count(RS, "buy({") == 1 and matches(RS, "function RobuxShopController%.BuyOffer%(.-buy%(card%).-buy%({ offer = offer.-\nend"), "T-776 (1) boutique Robux : le 5e appel est celui de BuyOffer")
-	check(count(CS, "BuyOffer(") == 1 and matches(CS, "Motion%.Activated%(buy%):Connect%(function%(%)%s+local shop = sibling%(\"RobuxShopController\"%)%s+closeCard%(gui%)%s+if shop ~= nil and fresh%.key ~= \"\" then%s+shop%.BuyOffer%("), "T-776 (1) pas assez d'argent : BuyOffer seulement au clic de BuyButton")
+	check(count(PS, "BuyOffer(") == 1 and count("client/Controllers/CashShortController.luau", "BuyOffer(") == 0 and matches(PS, "Motion%.Activated%(buy%):Connect%(function%(%)%s+local open = current%s+if open == nil or open%.layout%.frame ~= frame then%s+return[^\n]*%s+end%s+closeNow%(%)%s+local shop = robuxShop%(%)%s+if shop ~= nil then%s+shop%.BuyOffer%("), "T-776 (1) petites boutiques Cash et Speed : BuyOffer seulement au clic de BuyButton")
 end
 check(count(RS, "buyTier") == 2 and has(RS, "buy = buyTier,"), "T-776 (1) boutique Robux : buyTier seulement par l'API des paliers")
 -- Starter Pack : achat au clic de BuyButton ; l'ouverture automatique de l'offre bloquée pendant le tuto.

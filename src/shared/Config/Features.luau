@@ -5589,8 +5589,8 @@ local Features = {
 	TutoNoJump = false,
 	TutoNoJumpDev = false,
 	-- Cantin (24/12) : un achat en argent du jeu refusé faute d'argent (armes, trails, améliorations, compétences, équipements)
-	-- ouvre, après le message d'avant, la carte UI_CashOffer si elle est dans la place (à chaque refus, qu'un pack suffise ou non :
-	-- Cantin 25/12), sinon la boutique Robux sur les packs d'argent
+	-- ouvre, après le message d'avant, la petite boutique UI_CashShop de Clément avec les seuls packs qui suffisent, et rien si aucun ne
+	-- suffit (L-1039, Clément et Cantin 25/12 ; Controllers/UI/PackShop) ; sans cet écran, la boutique Robux sur les packs d'argent
 	-- (Shared/CashShort.Refuse dans ShopService, SkillTreeService et GearService ; CashShortController). Lu à chaque refus.
 	-- Achat Robux proposé : DEV seul jusqu'à l'essai de Cantin. false = le message seul, comme avant.
 	CashShortOffer = false,
@@ -5600,6 +5600,12 @@ local Features = {
 	-- Achat Robux : PROD après l'essai de Cantin (C2). Lu à chaque capture. false = l'offre ×2, comme avant.
 	SpeedOfferNextTier = false,
 	SpeedOfferNextTierDev = true,
+	-- L-977 point 7 (Clément et Cantin 25/12), avec SpeedOfferOnCatch : à la place du gamepass, la petite boutique UI_SpeedShop avec les
+	-- seuls packs de Speed qui suffisent pour semer les vigiles de cette zone ; aucun ne suffit : le conseil d'inviter un ami
+	-- (HelpInviteController, Controllers/UI/PackShop). Achat Robux : PROD après l'essai de Cantin. Lu à chaque capture. false, ou
+	-- écran absent = l'offre du gamepass, comme avant.
+	SpeedPackOffer = false,
+	SpeedPackOfferDev = true,
 	-- L-1023 (Clément 24/12, accord de Cantin) : le décor de DISCO et de METEOR SHOWER sur la map (Shared/EventDecor, EventDecorController,
 	-- EventActionsService ; réglages Config/EventActions.Decor). Rien ne joue tant que ses modèles ne sont pas dans
 	-- ReplicatedStorage/Assets/FX/Evenements. EventDiscoReflections : la soirée disco (boule au milieu de la rue de chaque joueur, ciel
@@ -5716,7 +5722,7 @@ local Features = {
 	-- Cantin. false = la vitre bloque le coup, comme avant.
 	HitThroughOwnGlass = false,
 	HitThroughOwnGlassDev = true,
-	-- L-980 (Clément 24/12, docs/claude/notes/2026-12-24_console_manette_tactile.md), avec GamepadSupport : UI_Feedback et UI_CashOffer
+	-- L-980 (Clément 24/12, docs/claude/notes/2026-12-24_console_manette_tactile.md), avec GamepadSupport : UI_Feedback
 	-- choisis à la manette et fermés par B (Config/Gamepad.Popups) ; la bulle d'une pastille de boost choisie à la manette s'ouvre ;
 	-- aides des touches L1, R1 et B montrées à la manette seulement (Config/Gamepad.Hints, éléments facultatifs de Clément) ; sur console,
 	-- UI_EventTop et UI_Announce jamais au-dessus de la marge télé. Lu à chaque usage, sauf la place d'UI_Announce (à son arrivée).

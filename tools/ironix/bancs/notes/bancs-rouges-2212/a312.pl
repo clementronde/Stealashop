@@ -6,11 +6,12 @@
 #   56604e8f (L-999) ; BB_Prompt 92994c80 (L-425, Cantin 22/12) ; BigAnnounce.RarityBack 4094fdef (L-1008) ; BoxCard 080dbbdc (L-1013, oui de Cantin 23/12) ; ItemViewport (L-898) et
 #   WinGlow (L-350) 72811020 ; StolenLabel f8702641 (L-1007) ; Crate.Odd_6.Chance : seule la note change (6eed0b41, L-985) ;
 #   UI_TruckGuide 1bd0395c (L-1029, oui de Cantin 23/12) ; UI_EventTop (L-1030, Clément et Cantin 23/12, relevé dans le DEV v2916).
-#   24/12 : UI_CashOffer (CashShortOffer, L-1039, Cantin), UI_Explain (L-1040, Cantin et Clément), UI_LockDuel (L-1036, Clément et Cantin).
+#   24/12 : UI_Explain (L-1040, Cantin et Clément), UI_LockDuel (L-1036, Clément et Cantin).
 #   UI_AlarmBands, UI_AlarmTop, BB_OutOfOrder (L-1043), emblème et couleur de zone, RUN! (L-1045), échelle Luck (L-1035).
-#   24/12 au soir : UI_CashOffer, image et montant du pack, note de Card.Message (5311b4aa, L-1039, Cantin) ; UI_PadHints (« B : fermer ») et
+#   24/12 au soir : UI_PadHints (« B : fermer ») et
 #   L1 / R1 d'UI_Hotbar (79e4f7db, L-980, Cantin).
-#   25/12 (Clément, lancés par Cantin) : UI_TheftAlert.Banner.TimerPlate (L-1050), UI_Revenge.Panel.Others (L-1052), UI_ZoneBanner et UI_EventTop (L-1053).
+#   25/12 (Clément, lancés par Cantin) : UI_TheftAlert.Banner.TimerPlate (L-1050), UI_Revenge.Panel.Others (L-1052), UI_ZoneBanner et UI_EventTop (L-1053) ;
+#   UI_CashShop et UI_SpeedShop à la place d'UI_CashOffer (L-1039, L-977 point 7, Clément et Cantin).
 # « @ » : écran neuf, facultatif ; « + » : ajout à un écran d'avant ; « - » : note d'avant, remplacée juste après.
 my $photo = <<'PHOTO';
 @ Screens UI_TopItems ScreenGui
@@ -165,16 +166,80 @@ Card.ItemName|TextLabel|false|true|le nom du pack n'est pas écrit
 Card.GainIcon|GuiObject|false|true|le montant est seul
 Card.Gain|TextLabel|false|false|nil
 Card.OkButton|GuiButton|false|false|nil
-@ Screens UI_CashOffer ScreenGui
-Card.Message|TextLabel|false|true|texte de Clément, jamais écrit par le code (L-1039)
-Card.PackAmount|TextLabel|false|true|le montant du pack proposé n'est pas écrit
-Card.PackImages|GuiObject|false|true|pas d'image du pack (un enfant par clé : Cash10, Cash30, Cash60, Cash180, Cash300, Cash720)
-Card.ItemName|TextLabel|false|true|le nom de l'achat refusé n'est pas écrit
-Card.Missing|TextLabel|false|true|le montant qui manque n'est pas écrit
-Card.BuyButton|GuiButton|false|false|nil
-Card.BuyButton.Price|TextLabel|false|true|le prix en Robux du pack n'est pas écrit
-Card.MoreButton|GuiButton|false|false|nil
-Card.CloseButton|GuiButton|false|false|nil
+@ Screens UI_CashShop ScreenGui
+Window.Packs1|GuiObject|false|false|nil
+Window.Packs1.CloseButton|GuiButton|false|false|nil
+Window.Packs1.Header|GuiObject|false|true|ni ce qui manque, ni pourquoi
+Window.Packs1.Header.TargetImage|ImageLabel|false|true|pas d'image de ce qu'il voulait
+Window.Packs1.Header.Need|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs1.Header.TargetName|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs1.Cash720.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs1.Cash720.BuyButton|GuiButton|false|false|nil
+Window.Packs1.Cash720.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs2|GuiObject|false|false|nil
+Window.Packs2.CloseButton|GuiButton|false|false|nil
+Window.Packs2.Header|GuiObject|false|true|ni ce qui manque, ni pourquoi
+Window.Packs2.Header.TargetImage|ImageLabel|false|true|pas d'image de ce qu'il voulait
+Window.Packs2.Header.Need|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs2.Header.TargetName|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs2.Cash720.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs2.Cash720.BuyButton|GuiButton|false|false|nil
+Window.Packs2.Cash720.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs2.Cash60.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs2.Cash60.BuyButton|GuiButton|false|false|nil
+Window.Packs2.Cash60.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs3|GuiObject|false|false|nil
+Window.Packs3.CloseButton|GuiButton|false|false|nil
+Window.Packs3.Header|GuiObject|false|true|ni ce qui manque, ni pourquoi
+Window.Packs3.Header.TargetImage|ImageLabel|false|true|pas d'image de ce qu'il voulait
+Window.Packs3.Header.Need|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs3.Header.TargetName|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs3.Cash720.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs3.Cash720.BuyButton|GuiButton|false|false|nil
+Window.Packs3.Cash720.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs3.Cash60.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs3.Cash60.BuyButton|GuiButton|false|false|nil
+Window.Packs3.Cash60.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs3.Cash10.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs3.Cash10.BuyButton|GuiButton|false|false|nil
+Window.Packs3.Cash10.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+@ Screens UI_SpeedShop ScreenGui
+Window.Packs1|GuiObject|false|false|nil
+Window.Packs1.CloseButton|GuiButton|false|false|nil
+Window.Packs1.Header|GuiObject|false|true|ni ce qui manque, ni pourquoi
+Window.Packs1.Header.TargetImage|ImageLabel|false|true|pas d'image de ce qu'il voulait
+Window.Packs1.Header.Need|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs1.Header.TargetName|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs1.Speed480.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs1.Speed480.BuyButton|GuiButton|false|false|nil
+Window.Packs1.Speed480.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs2|GuiObject|false|false|nil
+Window.Packs2.CloseButton|GuiButton|false|false|nil
+Window.Packs2.Header|GuiObject|false|true|ni ce qui manque, ni pourquoi
+Window.Packs2.Header.TargetImage|ImageLabel|false|true|pas d'image de ce qu'il voulait
+Window.Packs2.Header.Need|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs2.Header.TargetName|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs2.Speed480.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs2.Speed480.BuyButton|GuiButton|false|false|nil
+Window.Packs2.Speed480.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs2.Speed60.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs2.Speed60.BuyButton|GuiButton|false|false|nil
+Window.Packs2.Speed60.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs3|GuiObject|false|false|nil
+Window.Packs3.CloseButton|GuiButton|false|false|nil
+Window.Packs3.Header|GuiObject|false|true|ni ce qui manque, ni pourquoi
+Window.Packs3.Header.TargetImage|ImageLabel|false|true|pas d'image de ce qu'il voulait
+Window.Packs3.Header.Need|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs3.Header.TargetName|TextLabel|false|true|ce texte n'est pas écrit
+Window.Packs3.Speed480.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs3.Speed480.BuyButton|GuiButton|false|false|nil
+Window.Packs3.Speed480.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs3.Speed60.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs3.Speed60.BuyButton|GuiButton|false|false|nil
+Window.Packs3.Speed60.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
+Window.Packs3.Speed10.Effect|TextLabel|false|true|le montant du pack n'est pas écrit
+Window.Packs3.Speed10.BuyButton|GuiButton|false|false|nil
+Window.Packs3.Speed10.BuyButton.Content.Price|TextLabel|false|true|le prix en Robux n'est pas écrit
 @ Screens UI_PadHints ScreenGui
 PadBack|GuiObject|false|true|« B : fermer » n'est pas montré à la manette (L-980)
 PadBack.KeyIcon|ImageLabel|false|true|l'image de la touche B n'est pas écrite

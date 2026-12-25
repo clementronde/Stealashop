@@ -1040,6 +1040,11 @@ local function bind(gui: ScreenGui)
 	end))
 end
 
+-- Image du tapis que donne le prochain niveau (CashShortController, L-1039) ; nil : pas livrée.
+function UnlockBannerController.TreadmillIcon(): string?
+	return treadmillIcon()
+end
+
 function UnlockBannerController.Close(): boolean
 	if current == nil or busy or os.clock() < shownAt + ENTER then
 		return false

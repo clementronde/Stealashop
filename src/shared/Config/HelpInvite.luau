@@ -50,6 +50,10 @@ local HelpInvite = {
 		PriceBox = "Card.SpeedButton.Price",
 		PlaceAttribute = "Place",
 		Buy = "Buy",
+		-- L-977 point 7 (Clément 25/12 ; Features.SpeedPackOffer) : UI_SpeedShop, textes de Clément. %s : la Speed qui manque ; %d : la zone.
+		PackNeed = "You need %s more Speed",
+		PackTarget = "to outrun Zone %d guards",
+		ZoneIcon = "UI_Icon_Zone%d", -- Decal d'Assets/Icons
 		ShopTab = "Gamepasses",
 		ShopScreen = "UI_RobuxShop_v2",
 	},

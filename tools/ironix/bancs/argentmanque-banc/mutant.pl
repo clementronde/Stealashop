@@ -2,16 +2,16 @@
 use strict; use warnings;
 my ($nom, $src) = @ARGV;
 my $R = 'shared/CashShort.luau'; my $C = 'client/Controllers/CashShortController.luau'; my $B = 'client/Controllers/RobuxShopController.luau';
-my $S = 'server/Services/ShopService.luau'; my $T = 'server/Services/SkillTreeService.luau'; my $G = 'server/Services/GearService.luau';
+my $S = 'server/Services/ShopService.luau'; my $T = 'server/Services/SkillTreeService.luau'; my $G = 'server/Services/GearService.luau'; my $K = 'client/Controllers/UI/PackShop.luau';
 # nom => [partie du banc qui doit rougir, fichier, avant, après]
 # Pas de mutant « jeu TEST » : la partie « ferme » tient par deux gardes (purchasesOff, et tous les Ids à 0), une seule retirée reste verte.
 my %m = (
-	envoiboutique => ['serveur', $S, "\tCashShort.Refuse(player, price, itemName)\n", ""],
-	envoicompetence => ['serveur', $T, "\t\tCashShort.Refuse(player, price, skill.DisplayName)\n", ""],
+	envoiboutique => ['serveur', $S, "\tCashShort.Refuse(player, price, itemName, nil, icon)\n", ""],
+	envoicompetence => ['serveur', $T, "\t\tCashShort.Refuse(player, price, skill.DisplayName, nil, skill.Icon)\n", ""],
 	envoiequipement => ['serveur', $G, "\t\tCashShort.Refuse(player, gear.Price, gear.DisplayName)\n", ""],
-	nom => ['serveur', $S, 'notEnoughCash(player, cost, upgrade.DisplayName)', 'notEnoughCash(player, cost, upgrade.Id)'],
+	nom => ['serveur', $S, 'notEnoughCash(player, cost, upgrade.DisplayName, upgrade.Id)', 'notEnoughCash(player, cost, upgrade.Id, upgrade.Id)'],
 	reussi => ['serveur', $S, "\temitPurchase(player, \"Upgrade\", upgrade.Id, cost, newLevel)", "\tCashShort.Refuse(player, cost * 2, upgrade.DisplayName)\n\temitPurchase(player, \"Upgrade\", upgrade.Id, cost, newLevel)"],
-	autrerefus => ['serveur', $S, "\t\tnotify(player, MESSAGES.FarFromWeaponShop, \"Warning\")", "\t\tnotEnoughCash(player, toolPrice(tool), tool.DisplayName)"],
+	autrerefus => ['serveur', $S, "\t\tnotify(player, MESSAGES.FarFromWeaponShop, \"Warning\")", "\t\tnotEnoughCash(player, toolPrice(tool), tool.DisplayName, tool.Id)"],
 	coupureserveur => ['serveuroff', $R, "\tif not CashShort.On() then\n\t\treturn\n\tend\n", ""],
 	coupureclient => ['clientoff', $C, "\tif not CashShort.On() then\n\t\treturn\n\tend\n", ""],
 	manque => ['serveur', $R, 'math.ceil(price - have)', 'math.ceil(price)'],
@@ -26,8 +26,10 @@ my %m = (
 	magasin => ['regle', $R, "\telseif context.InStore then\n\t\treturn \"InStore\"\n", ""],
 	scene => ['regle', $R, "\telseif context.Scene then\n\t\treturn \"Scene\"\n", ""],
 	fermes => ['regle', $R, 'or packs == nil or #packs == 0 then', 'or packs == nil then'],
-	cartesanspack => ['regle', $R, 'if card then "Card"', 'if card and pack ~= nil then "Card"'],
-	carteabsente => ['regle', $R, 'if card then "Card"', 'if pack ~= nil then "Card"'],
+	aucun => ['regle', $R, "\t\tif #enough == 0 then\n\t\t\treturn { Mode = \"None\", Why = \"NoPack\" }\n\t\tend\n", ""],
+	suffit => ['regle', $R, "\t\tif pack.Amount >= missing then\n\t\t\ttable.insert(enough", "\t\tif pack.Amount > missing then\n\t\t\ttable.insert(enough"],
+	ordre => ['regle', $R, 'return a.Amount < b.Amount', 'return a.Amount > b.Amount'],
+	image => ['regle', $R, 'Fire(player, missing, itemName, icon)', 'Fire(player, missing, itemName)'],
 	tutoclient => ['client', $C, 'Tutorial = type(step) == "number" and step > 0,', 'Tutorial = false,'],
 	porteclient => ['client', $C, 'Carrying = localPlayer:GetAttribute("Carrying") ~= nil,', 'Carrying = false,'],
 	poursuiteclient => ['client', $C, 'Chased = chased,', 'Chased = false,'],
@@ -38,18 +40,23 @@ my %m = (
 	mauvaisecarte => ['client', $B, 'if card.offer.key == key and card.frame.Visible and card.frame.Parent ~= nil then', 'if card.frame.Visible and card.frame.Parent ~= nil then'],
 	sansclic => ['client', $C, "\t\tshop.OpenOnOffer(CashShort.Tab, plan.Key)\n\telseif", "\t\tshop.OpenOnOffer(CashShort.Tab, plan.Key)\n\t\tshop.BuyOffer(plan.Key or \"\")\n\telseif"],
 	achatsbloques => ['bloque', $B, 'if not started or not LIVE or purchasesOff() then', 'if not started or not LIVE or PURCHASES_OFF then'],
-	montantpack => ['client', $B, 'Amount = Monetization.CashPackAmount(income or 0, product.Minutes),', 'Amount = Monetization.CashPackAmount(0, product.Minutes),'],
-	cartedirecte => ['carte', $C, 'local plan = CashShort.Plan(missing, packs, context(), card ~= nil)', 'local plan = CashShort.Plan(missing, packs, context(), false)'],
-	carteincomplete => ['carte', $C, 'or button(gui, "Card.MoreButton") == nil', ''],
-	acheteautre => ['carte', $C, 'shop.BuyOffer(fresh.key, buy)', 'shop.BuyOffer("Cash10", buy)'],
-	achetesansclic => ['carte', $C, "\t\tMotion.Open(card)", "\t\tMotion.Open(card)\n\t\tshop.BuyOffer(plan.Key, nil)"],
-	plus => ['carte', $C, "shop.OpenOnOffer(CashShort.Tab, if fresh.key ~= \"\" then fresh.key else nil)", "shop.BuyOffer(fresh.key, buy)"],
-	ferme => ['carte', $C, "\tMotion.Activated(button(gui, \"Card.CloseButton\") :: GuiButton):Connect(function()\n\t\tcloseCard(gui)\n\tend)", "\tMotion.Activated(button(gui, \"Card.CloseButton\") :: GuiButton):Connect(function() end)"],
-	textes => ['carte', $C, 'string.format(TEXT.Missing, Format.money(missing))', 'string.format(TEXT.Missing, Format.money(missing * 2))'],
+	montantpack => ['client', $B, 'Amount = amount,', 'Amount = 6000,'],
+	cartedirecte => ['carte', $C, 'context(), PackShop.Has("Cash"))', 'context(), false)'],
+	carteincomplete => ['carte', $K, 'return gui ~= nil and #layoutsOf(gui) == LAYOUTS', 'return gui ~= nil'],
+	croix => ['carte', $K, ' and buttonOf(frame, "CloseButton") ~= nil then', ' then'],
+	troppetit => ['carte', $K, 'fits = fits and packOf(packs, key) ~= nil', 'fits = true'],
+	acheteautre => ['carte', $K, 'shop.BuyOffer(key, buy)', 'shop.BuyOffer("Cash10", buy)'],
+	achetesansclic => ['carte', $K, "\tMotion.Show(frame)\n", "\tMotion.Show(frame)\n\trobuxShop().BuyOffer(layout.keys[1], nil)\n"],
+	deuxclics => ['carte', $K, "\t\t\t\tif open == nil or open.layout.frame ~= frame then\n\t\t\t\t\treturn -- déjà fermée : un second clic n'achète rien\n\t\t\t\tend\n", ""],
+	ferme => ['carte', $K, ':: GuiButton):Connect(closeNow)', ':: GuiButton):Connect(function() end)'],
+	textes => ['carte', $C, 'string.format(TEXT.Need, Format.money(missing))', 'string.format(TEXT.Need, Format.money(missing * 2))'],
+	imageavant => ['carte', $K, '(image :: ImageLabel).Image = offer.Image', 'if offer.Image ~= "" then (image :: ImageLabel).Image = offer.Image end'],
+	centre => ['carte', $K, "\t\t\t\t\tcenterHeader(frame)\n", ""],
+	occupe => ['carte', $K, "\t\t\telseif offer.Busy() then\n\t\t\t\tcloseNow()\n\t\t\t\treturn\n", ""],
+	uneseule => ['carte', $K, 'if open ~= nil and open.gui ~= gui then', 'if false then'],
 	prixconfig => ['carte', $B, 'or (if PRICE_STRICT then nil else product.Price),', 'or product.Price,'],
-	prixarrive => ['carte', $C, "\t\t\tsetText(card, \"Card.BuyButton.Price\", priceText(shop, key))\n\t\tend)", "\t\tend)"],
-	achatreste => ['carte', $C, '.Visible = pack ~= nil', '.Visible = true'],
-	fenetre => ['carte', 'shared/Config/UiMotion.luau', "\t\t\t\"UI_CashOffer\", -- Cantin 24/12", "\t\t\t-- Cantin 24/12"],
+	prixarrive => ['carte', $K, "\t\t\twritePrices(kind, layout, cards)\n", ""],
+	fenetre => ['carte', 'shared/Config/UiMotion.luau', "\t\t\t\"UI_CashShop\", -- L-1039", "\t\t\t-- L-1039"],
 );
 if ($nom eq 'liste') { print join("\n", sort keys %m), "\n"; exit 0; }
 my $e = $m{$nom} or die "mutant inconnu : $nom\n";

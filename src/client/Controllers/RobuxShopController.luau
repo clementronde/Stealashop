@@ -1480,14 +1480,14 @@ local function trainingEffect(pass: Pass): string
 	return string.format(TRAINING_EFFECT_TEXT.Gain, current, math.floor(pass.Multiplier or 1))
 end
 
--- Montant d'un pack d'argent (revenu du joueur) ou de Speed (gain du tapis du serveur × trail) tel qu'affiché ; nil hors pack,
--- ou pack de Speed sans gain encore reçu.
-local function packAmount(product: Product): string?
+-- Montant d'un pack d'argent (revenu du joueur) ou de Speed (gain du tapis du serveur × trail) ; nil hors pack, ou pack de
+-- Speed sans gain encore reçu.
+function RobuxShopController.PackValue(product: any): number?
 	if product.Minutes then
 		-- Décision n° 4 (Features.RewardIncomeNoTemp) : le revenu sans les multiplicateurs temporaires posé par le serveur, celui
 		-- du versement (Monetization.RewardIncomeAttribute) ; absent (coupé) : Income, comme avant.
 		local income = numberAttribute(Monetization.RewardIncomeAttribute) or numberAttribute(INCOME_ATTRIBUTE)
-		return Format.money(Monetization.CashPackAmount(income or 0, product.Minutes))
+		return Monetization.CashPackAmount(income or 0, product.Minutes)
 	elseif product.SpeedMinutes then
 		-- L-807 : montant du serveur (gain du tapis, attribut SpeedPackGain) en Speed affichée (× trail, comme le HUD) ; sans
 		-- gain encore reçu : nil.
@@ -1496,9 +1496,18 @@ local function packAmount(product: Product): string?
 			return nil
 		end
 		local trail = numberAttribute(TRAIL_ATTRIBUTE)
-		return Format.short(Monetization.SpeedPackAmount(gain, product.SpeedMinutes) * (if trail and trail > 0 then trail else 1))
+		return Monetization.SpeedPackAmount(gain, product.SpeedMinutes) * (if trail and trail > 0 then trail else 1)
 	end
 	return nil
+end
+
+-- Le même, tel qu'affiché.
+local function packAmount(product: Product): string?
+	local value = RobuxShopController.PackValue(product)
+	if value == nil then
+		return nil
+	end
+	return if product.Minutes then Format.money(value) else Format.short(value)
 end
 
 local function effectOf(offer: Offer): string
@@ -3347,29 +3356,39 @@ end
 --                 chez Roblox ; L-617, RobuxPriceStrict : nil tant qu'il n'est pas lu, jamais celui de la Config) ;
 --                 nil : boutique pas prête, en vitrine, ou achats fermés (jeu TEST, état du serveur pas reçu ou profil qui
 --                 coupe les achats). Pas de garde de compte restreint : un pack d'argent n'est pas un objet payant au hasard ;
+--   SpeedPacks() : pareil pour les packs de Speed, montant en Speed affichée (L-977 point 7, 25/12 : HelpInviteController) ;
+--                 un pack dont le gain n'est pas encore reçu du serveur n'y est pas ;
 --   OpenOnOffer(tab, key?) : comme OpenOn, le défilement s'arrête sur la carte de `key` si elle est à l'écran ;
 --   BuyOffer(key, button?) : l'achat de la carte de cette offre (mêmes gardes : buy), fenêtre d'achat de Roblox comprise.
-function RobuxShopController.CashPacks(): { { Key: string, Amount: number, Price: number? } }?
+local function packsOnSale(minutes: "Minutes" | "SpeedMinutes"): { { Key: string, Amount: number, Price: number? } }?
 	if not started or not LIVE or purchasesOff() then
 		return nil
 	end
-	local income = numberAttribute(Monetization.RewardIncomeAttribute) or numberAttribute(INCOME_ATTRIBUTE) -- comme packAmount
 	local packs = {}
 	for _, offer in offers do
 		local product = offer.product
-		if product and product.Minutes then
+		local amount = if product and (product :: any)[minutes] then RobuxShopController.PackValue(product) else nil
+		if product and amount then
 			local id = purchaseOf(offer)
 			-- L-1008 : un pack sans carte sur l'écran v38 n'est pas proposé.
 			if id ~= nil and not notForSale(offer, id) and not Monetization.OfferHidden(offer.key) and RobuxShopController.Models.tab(offer) ~= nil then
 				table.insert(packs, {
 					Key = offer.key,
-					Amount = Monetization.CashPackAmount(income or 0, product.Minutes),
+					Amount = amount,
 					Price = robloxPrice(id, false) or (if PRICE_STRICT then nil else product.Price),
 				})
 			end
 		end
 	end
 	return packs
+end
+
+function RobuxShopController.CashPacks(): { { Key: string, Amount: number, Price: number? } }?
+	return packsOnSale("Minutes")
+end
+
+function RobuxShopController.SpeedPacks(): { { Key: string, Amount: number, Price: number? } }?
+	return packsOnSale("SpeedMinutes")
 end
 
 function RobuxShopController.OpenOnOffer(chosen: Tab, key: string?): boolean

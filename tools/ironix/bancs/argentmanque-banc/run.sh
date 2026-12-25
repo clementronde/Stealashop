@@ -9,7 +9,7 @@
 #   serveuroff   interrupteur coupé : les mêmes messages, aucun envoi ;
 #   client       vrais CashShortController, RobuxShopController, HudMask, Motion (faux Roblox d'a39, écran v2 d'a208) : boutique
 #                ouverte sur CashSection, arrêtée sur le pack qui couvre ; moments interdits ; aucune fenêtre d'achat sans clic ;
-#   carte        UI_CashOffer dans la place : la carte à la place de la boutique, BUY, MORE, CLOSE ;
+#   carte        UI_CashShop dans la place (L-1039, 25/12) : la petite boutique (UI/PackShop), seulement les packs qui suffisent, BUY, CLOSE ;
 #   clientoff    interrupteur coupé ; ferme (jeu TEST) et bloque (achats fermés sur ce client) : rien ne s'ouvre.
 # Mutants : mutants.sh (MUTANT=<nom>, posé sur une copie de src par mutant.pl).
 #   bash run.sh [racine du dépôt] [parties…]   VERBOSE=1 : lignes ok
@@ -56,7 +56,7 @@ client() { # <src> <passe>
 	printf -- '--!nocheck\nAM_PASS = "%s"\n' "$2"; [ "${VERBOSE:-}" = 1 ] && echo "VERBOSE = true"
 	cat "$A39/stubs.luau" "$A39/ext29.luau" "$A39/ext38.luau"
 	sources "$1" "$CLIENT"
-	cat "$NOTES/a208-banc/common.luau"; tr -d '\r' < "$ME/pre.luau"
+	cat "$NOTES/a208-banc/common.luau"; tr -d '\r' < "$ME/pre.luau"; tr -d '\r' < "$ME/boutiques.luau"
 	cat "$A39/setup.luau"; tr -d '\r' < "$ME/client.luau"
 }
 serveur() { # <src> <passe>

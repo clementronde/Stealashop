@@ -5,7 +5,7 @@
 -- Wrench 530, Machete 2 700, Tiki Club 28 000, Stone Axe 210 000, Crowbar 1 million ; présentoirs 600, 1 600, 6 000, 20 000, étage 900 000.
 local DEV = MODE == "dev"
 if FEEL_MODULE then FEEL_MODULE.Name = "PasUiFeel" end
-for _, name in { "RarityFx", "HudMask", "Appear", "OfferGate", "TopSlot", "TopSpace" } do
+for _, name in { "RarityFx", "HudMask", "Appear", "OfferGate", "TopSlot", "TopSpace", "PackShop" } do
 	if UI_FOLDER:FindFirstChild(name) == nil then
 		moduleScript(UI_FOLDER, name, `client/Controllers/UI/{name}.luau`)
 	end
@@ -46,7 +46,7 @@ local function session(opts)
 	newSession()
 	restoreSources()
 	if opts.edit then opts.edit() end
-	for _, name in { "UI_NextPurchase", "UI_RobuxShop_v2", "UI_Inventory", "UI_TheftAlert", "UI_HelpInvite" } do
+	for _, name in { "UI_SpeedShop", "UI_NextPurchase", "UI_RobuxShop_v2", "UI_Inventory", "UI_TheftAlert", "UI_HelpInvite" } do
 		local old = PLAYER_GUI:FindFirstChild(name)
 		if old then old:Destroy() end
 	end
@@ -285,6 +285,67 @@ else
 	check(ui.help.Enabled, "coupé : elle reste à l'écran, comme avant")
 	timer(false)
 end
+
+---------------------------------------------------------------- 1 bis. Speed : la petite boutique (L-977 point 7, 25/12 ; Features.SpeedPackOffer)
+print("== petite boutique Speed")
+for zone = 2, 7 do
+	new("Decal", { Name = "UI_Icon_Zone" .. zone, Texture = "zone" .. zone }, ICONS_FOLDER)
+end
+local speedShop
+local function slowShop(speed, packs)
+	slow(speed)
+	speedShop = buildPackShop("Speed", function(class, props, parent) -- ce faux Roblox calcule les tailles et ne connaît que ses propriétés
+		for _, name in { "DisplayOrder", "Selectable", "FontFace", "AbsoluteSize", "AbsolutePosition" } do props[name] = nil end
+		return new(class, props, parent)
+	end, PLAYER_GUI)
+	table.clear(SHOP_BUYS)
+	SPEED_PACKS = packs
+end
+local function shopSeen() return packShopShown(speedShop) end
+-- Zone 4 : 60 millions au panneau. 14 millions affichés : il en manque 46 (l'exemple de la fiche de Clément).
+local PACKS = { { Key = "Speed10", Amount = 44.2e6, Price = 19 }, { Key = "Speed60", Amount = 265e6, Price = 79 }, { Key = "Speed480", Amount = 2.1e9 } }
+slowShop(14e6, PACKS)
+local advice = catch(4)
+if DEV then
+	check(shopSeen() == "Packs2 : Speed480 +2.1B Buy, Speed60 +265M 79" and advice == nil, `il manque 46 M : 1 h et 8 h, jamais 10 min (44,2 M) ; prix pas lu : « Buy » ({shopSeen()}, {tostring(advice)})`)
+	check(packShopHeader(speedShop) == "You need 46M more Speed | to outrun Zone 4 guards | zone4", `les textes de Clément ({packShopHeader(speedShop)})`)
+	check(S.Queue.Current() == "SpeedOffer" and #SHOP_BUYS == 0 and #PROMPTS == 0, "elle a sa place dans la file ; rien d'acheté sans clic")
+	step(12)
+	check(speedShop.Enabled, "12 s après : toujours là, le joueur la ferme")
+	click(speedShop.Window.Packs2.Speed60.BuyButton)
+	step(1)
+	check(table.concat(SHOP_BUYS, " ") == "Speed60" and not speedShop.Enabled and #PROMPTS == 0, `achat du pack cliqué, et d'aucun gamepass ({table.concat(SHOP_BUYS, " ")})`)
+	check(S.Queue.Current() == nil, "fermée : sa place est rendue")
+	step(200)
+	check(catch(4) == "Speed" and not speedShop.Enabled, "une seule par partie : ensuite le conseil")
+	slowShop(15.8e6, PACKS)
+	catch(4)
+	check(string.find(shopSeen(), "^Packs3") ~= nil, `il manque 44,2 M tout juste : les trois ({shopSeen()})`)
+	timer(true)
+	step(1)
+	check(not speedShop.Enabled and S.Queue.Current() == nil, "un chrono démarre : elle se referme et rend sa place")
+	timer(false)
+	slowShop(0, { PACKS[1], PACKS[2] })
+	check(catch(5) == "Speed" and not speedShop.Enabled, "aucun pack ne suffit (zone 5) : le conseil, comme avant")
+	slowShop(0, nil)
+	check(catch(4) == "Speed" and not speedShop.Enabled and #PROMPTS == 0, "achats fermés : le conseil")
+	slowShop(60e6, PACKS)
+	check(catch(4) == nil and not speedShop.Enabled, "Speed du panneau : rien")
+	slowShop(0, PACKS)
+	check(catch(4, true) == "Speed" and not speedShop.Enabled, "la nuit : le conseil")
+	slowShop(0, PACKS)
+	for _, key in LADDER do P1:SetAttribute("Pass" .. key, true) end
+	catch(4)
+	check(string.find(shopSeen(), "^Packs2") ~= nil, `tous les gamepasses Speed possédés : les packs restent utiles ({shopSeen()})`)
+	slowShop(0, PACKS)
+	speedShop.Window.Packs1:Destroy()
+	check(catch(4) == "SpeedOffer" and not speedShop.Enabled, "écran incomplet : l'offre du gamepass, comme avant")
+else
+	check(not speedShop.Enabled and advice == "Speed", `jeu PROD, interrupteur coupé : jamais ouverte ({shopSeen()}, {tostring(advice)})`)
+	slowShop(0, PACKS)
+	check(catch(2) == "SpeedOffer" and not speedShop.Enabled, "zone 2 : l'offre du gamepass, comme avant")
+end
+speedShop:Destroy()
 
 if not DEV then
 	print("== coupé (jeu PROD, le fichier tel quel) : rien pour l'arme ni les présentoirs")

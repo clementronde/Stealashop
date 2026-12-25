@@ -47,7 +47,7 @@ copie() { # <partie> : src, jeu DEV ou PROD, boutique Robux ouverte, mutant ; po
 client() { # <src> <mode>
 	echo "MODE = \"$2\""; [ "${VERBOSE:-}" = 1 ] && echo "VERBOSE = true"
 	cat "$B60/stubs.luau" "$B60/ext-motion.luau" "$B60/ext-a60.luau" "$A75/ext-a75.luau"
-	tr -d '\r' < "$ME/../bandeau2212-banc/pre.luau"; tr -d '\r' < "$ME/../ecransvol-banc/pre.luau"; tr -d '\r' < "$ME/../hautlibre-banc/pre.luau"; tr -d '\r' < "$ME/pre.luau"
+	tr -d '\r' < "$ME/../bandeau2212-banc/pre.luau"; tr -d '\r' < "$ME/../ecransvol-banc/pre.luau"; tr -d '\r' < "$ME/../hautlibre-banc/pre.luau"; tr -d '\r' < "$ME/pre.luau"; tr -d '\r' < "$ME/../argentmanque-banc/boutiques.luau"
 	sources "$1" "$CLIENT"
 	cat "$B60/setup.luau" "$B60/setup-a60.luau" "$A75/setup-a75.luau"; tr -d '\r' < "$ME/client.luau"
 }

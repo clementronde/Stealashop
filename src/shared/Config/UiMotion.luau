@@ -881,7 +881,8 @@ local UiMotion = {
 			-- depuis la boutique et se ferme avec elle ; sans cette ligne, il s'allumait et était caché dans la même image.
 			"UI_GiftPicker",
 			"UI_Obtained", -- L-999 (22/12) : la carte d'un achat s'ouvre par-dessus la boutique, et a son propre masque
-			"UI_CashOffer", -- Cantin 24/12 (CashShortOffer) : la carte « pas assez d'argent » passe par-dessus la fenêtre de l'achat, qui reste derrière
+			"UI_CashShop", -- L-1039 (25/12, CashShortOffer) : la petite boutique passe par-dessus la fenêtre de l'achat refusé, qui reste derrière
+			"UI_SpeedShop", -- L-977 point 7 (25/12, SpeedPackOffer) : la même, en Speed
 			"UI_Explain", -- L-1040 (24/12) : l'explication en grand remplace un message du bas (UI_Toast), que rien ne cache
 			"UI_PadHints", -- L-980 (24/12, PadFixes2412) : « B : fermer » à la manette, pendant qu'une fenêtre est ouverte
 		},

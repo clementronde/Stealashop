@@ -368,9 +368,9 @@ end
 -- Achats
 ------------------------------------------------------------------------------
 
-local function notEnoughCash(player: Player, price: number, itemName: string)
+local function notEnoughCash(player: Player, price: number, itemName: string, icon: string)
 	notify(player, string.format(MESSAGES.NotEnoughCash, Format.money(price)), "Warning")
-	CashShort.Refuse(player, price, itemName)
+	CashShort.Refuse(player, price, itemName, nil, icon)
 end
 
 -- Achat payé et donné : prévient les écouteurs d'OnPurchase (voir l'en-tête).
@@ -467,7 +467,7 @@ local function buyTool(player: Player, tool: ToolDef)
 	end
 	local price = toolPrice(tool) -- L-645 : lu une fois, le même pour le débit, un remboursement et la télémétrie
 	if not DataService.SpendCash(player, price) then
-		notEnoughCash(player, price, tool.DisplayName)
+		notEnoughCash(player, price, tool.DisplayName, "TOOL_" .. tool.Id)
 		return
 	end
 	if not ToolService.Grant(player, tool.Id) then
@@ -540,7 +540,7 @@ local function buyUpgrade(player: Player, data: Data, upgrade: UpgradeDef)
 		return
 	end
 	if not DataService.SpendCash(player, cost) then
-		notEnoughCash(player, cost, upgrade.DisplayName)
+		notEnoughCash(player, cost, upgrade.DisplayName, upgrade.Id)
 		return
 	end
 	local newLevel = raiseLevel(player, data, upgrade, level, stands)
@@ -574,7 +574,7 @@ local function buyCosmetic(player: Player, cosmetic: CosmeticDef)
 		return
 	end
 	if not DataService.SpendCash(player, cosmetic.Price) then
-		notEnoughCash(player, cosmetic.Price, cosmetic.DisplayName)
+		notEnoughCash(player, cosmetic.Price, cosmetic.DisplayName, (string.gsub(cosmetic.Texture, "^FX_", "")))
 		return
 	end
 	local okGrant, granted = pcall(api.Grant, player, cosmetic.Id)

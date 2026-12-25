@@ -27,6 +27,8 @@ local ease = EASE
 function EASE(style, direction, u) return ease(if style == "Enum.EasingStyle.Quint" then "Enum.EasingStyle.Quart" else style, direction, u) end
 -- Boutique Robux : ouvertures demandées { tab, key }, carte absente de l'écran (NO_CARD) ; le vrai contrôleur : partie « boutique ».
 SHOP_OPENS = {}
+SHOP_BUYS = {} -- packs achetés au clic (BuyOffer)
+SPEED_PACKS = nil -- packs de Speed en vente ; nil : achats fermés
 NO_CARD = false
 SOURCES["stub/RobuxShopController"] = [==[
 local S = { Models = {} }
@@ -41,6 +43,9 @@ S.OpenOnOffer = open
 function S.Models.tab(offer) return if NO_CARD then nil else offer.tab end
 function S.CashPacks() return { { Key = "Cash10", Amount = 1e30, Price = 19 } } end
 function S.TiersApi() return nil end
+S.PriceFit = { refresh = function() end }
+function S.SpeedPacks() return SPEED_PACKS end
+function S.BuyOffer(key) table.insert(SHOP_BUYS, key) return true end
 return S
 ]==]
 SOURCES["stub/Empty"] = "return {}"

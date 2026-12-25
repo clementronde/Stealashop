@@ -6,8 +6,9 @@ local ON = FIN_PASS == "on"
 local logged = #LOG -- avertissements du démarrage : contrôleurs voisins absents de ce monde
 V2.DisplayOrder = 7
 local Cash = clientModule("CashShortController")
-local OFFER = PLAYER_GUI:FindFirstChild("UI_CashOffer")
-local card = OFFER.Card
+local OFFER = PLAYER_GUI:FindFirstChild("UI_CashShop")
+local function packs(count) return OFFER.Window:FindFirstChild("Packs" .. count) end
+local function shown() return packShopShown(OFFER) end
 local function wait(seconds)
 	flush()
 	advance(seconds)
@@ -31,86 +32,44 @@ local function short(missing, name)
 	NET_HANDLERS.CashShort(missing, name)
 	wait(0.5)
 end
-local function images()
-	local shown = {}
-	for _, image in card.PackImages:GetChildren() do
-		if image.Visible then
-			table.insert(shown, image.Name)
-		end
-	end
-	return table.concat(shown, " ")
-end
-local function both(parent, name)
-	local text, shadow = parent:FindFirstChild(name).Text, parent:FindFirstChild("F2R_Shadow_" .. name).Text
-	return if text == shadow then text else `{text} / ombre {shadow}`
-end
-
 if ON then
-	---------------------------------------------------------------- 1. la carte (souris)
-	section("1 carte : le pack proposé")
+	---------------------------------------------------------------- 1. la petite boutique (souris), packs et prix de la boutique v38
+	section("1 petite boutique : seulement les packs qui suffisent")
 	FIN.tweens = {}
 	short(7000, "Plunger")
-	check(OFFER.Enabled and not V2.Enabled, "7 000 $ manquent : la carte, pas la boutique")
-	check(both(card, "Message") == "NOT ENOUGH CASH!", `Message : le texte de Clément, pas touché ({both(card, "Message")})`)
-	check(both(card, "ItemName") == "Plunger" and both(card, "Missing") == "You need $7K more", `ItemName, Missing ({both(card, "ItemName")}, {both(card, "Missing")})`)
-	check(both(card, "PackAmount") == "+$60K", `PackAmount : le montant du pack de 10 min ({both(card, "PackAmount")})`)
-	check(images() == "Cash10", `PackImages : Cash10 seule ({images()})`)
-	check(both(card.BuyButton, "Price") == "1029", `Price : le chiffre de Roblox, rien d'autre ({both(card.BuyButton, "Price")})`)
+	check(not V2.Enabled and shown() == "Packs3 : Cash10 +$60K 1029, Cash60 +$360K 1119, Cash720 +$4.3M 1699", `7 000 $ manquent : les trois, au prix de Roblox ({shown()})`)
+	check(packShopHeader(OFFER) == "You need $7K more | to buy Plunger | ", packShopHeader(OFFER))
 	local opening = nil
 	for _, tween in FIN.tweens do
-		if tween.On == "Card" and opening == nil then
+		if tween.On == "Packs3" and opening == nil then
 			opening = tween
 		end
 	end
-	check(opening ~= nil and near(opening.From, 0.9) and near(opening.To, 1) and near(opening.Time, 0.15), `ouverture : 0,9 à 1 en 0,15 s ({if opening then `{opening.From}, {opening.To}, {opening.Time}` else "aucune"})`)
-	check(opening ~= nil and near(opening.Anchor.X, 0.5) and near(opening.Anchor.Y, 0.5), "ouverture : depuis le centre de la carte")
-	check(near(card.AnchorPoint.X, 0) and card.Position == UDim2.fromScale(0.2, 0.2) and card:FindFirstChildOfClass("UIScale") == nil, `ensuite : place de Clément rendue ({tostring(card.Position)})`)
+	check(opening ~= nil and near(opening.To, 1) and near(opening.Anchor.X, 0.5) and near(opening.Anchor.Y, 0.5), `ouverture : grandit depuis le centre ({if opening then `{opening.From}, {opening.To}` else "aucune"})`)
+	local price, icon = packs(3).Cash60.BuyButton.Content.Price, packs(3).Cash60.BuyButton.Content.RobuxIcon
+	wait(1)
+	check(price.Position ~= UDim2.fromScale(0.45, 0.14) and icon.Position ~= UDim2.fromScale(0.17, 0.1), `prix et icône centrés ensemble (L-981) ({tostring(price.Position)}, {tostring(icon.Position)})`)
 	short(100000, "Slap Hand")
-	check(images() == "Cash60" and both(card, "PackAmount") == "+$360K" and both(card.BuyButton, "Price") == "1119", `100 000 $ manquent, carte encore ouverte : 1 heure, jamais 30 min que la boutique ne montre pas ({images()}, {both(card, "PackAmount")}, {both(card.BuyButton, "Price")})`)
+	check(shown() == "Packs2 : Cash60 +$360K 1119, Cash720 +$4.3M 1699", `100 000 $, encore ouverte : 1 h et 12 h ({shown()})`)
 	short(4320000, "Slap Hand")
-	check(images() == "Cash720" and both(card, "PackAmount") == "+$4.3M" and both(card.BuyButton, "Price") == "1699", `4 320 000 $ : 12 heures, au dollar près ({images()}, {both(card, "PackAmount")}, {both(card.BuyButton, "Price")})`)
-
-	section("1 carte : le plus gros pack ne couvre pas")
+	check(shown() == "Packs1 : Cash720 +$4.3M 1699", `4 320 000 $ : 12 heures, au dollar près ({shown()})`)
+	click(packs(1).CloseButton)
+	wait(1)
 	short(4320001, "Slap Hand")
-	check(OFFER.Enabled and not V2.Enabled and not card.BuyButton.Visible, `un dollar de plus : la carte reste, sans BUY (Cantin 25/12) ({tostring(OFFER.Enabled)}, {tostring(V2.Enabled)})`)
-	check(images() == "Cash720" and both(card, "PackAmount") == "", `l'image du plus gros pack, aucun montant promis ({images()}, « {both(card, "PackAmount")} »)`)
-	click(card.CloseButton)
-	wait(1)
-	short(9000000, "Slap Hand")
-	check(OFFER.Enabled and not V2.Enabled and not card.BuyButton.Visible, "9 M$ manquent : la carte, jamais la boutique directement")
-	click(card.CloseButton)
-	wait(1)
+	check(shown() == "fermée" and not V2.Enabled, `un dollar de plus : rien ne s'ouvre ({shown()}, {tostring(V2.Enabled)})`)
 
-	section("1 carte : l'achat ne part que de BuyButton")
+	section("1 petite boutique : l'achat ne part que de BuyButton")
 	short(7000, "Plunger")
 	wait(6)
-	check(#MARKET.prompts == prompts, "carte ouverte 6 s : aucune fenêtre d'achat")
-	click(card.CloseButton)
+	check(#MARKET.prompts == prompts, "ouverte 6 s : aucune fenêtre d'achat")
+	click(packs(3).CloseButton)
 	wait(1)
-	check(not OFFER.Enabled and #MARKET.prompts == prompts, "CloseButton : fermée, rien d'acheté")
-	short(7000, "Plunger")
-	click(card.MoreButton)
-	wait(1.5)
-	check(not OFFER.Enabled and V2.Enabled and #MARKET.prompts == prompts, "MoreButton : la boutique, rien d'acheté")
-	closeShop()
+	check(shown() == "fermée" and #MARKET.prompts == prompts, "CloseButton : fermée, rien d'acheté")
 	short(100000, "Slap Hand")
-	click(card.BuyButton)
+	click(packs(2).Cash60.BuyButton)
 	wait(1)
 	check(#MARKET.prompts == prompts + 1 and MARKET.prompts[#MARKET.prompts].id == 3735788938, `BuyButton : une fenêtre, le pack d'1 heure ({#MARKET.prompts - prompts})`)
 	prompts = #MARKET.prompts
-	card.PackImages:FindFirstChild("Cash10"):Destroy()
-	short(7000, "Plunger")
-	check(OFFER.Enabled and images() == "", "image du pack absente : les autres restent cachées, la carte s'ouvre")
-	click(card.CloseButton)
-	wait(1)
-	local spare = card.PackImages
-	spare.Parent = nil
-	card.PackAmount:Destroy()
-	short(7000, "Plunger")
-	check(OFFER.Enabled, "sans PackImages ni PackAmount (facultatifs) : la carte s'ouvre")
-	click(card.CloseButton)
-	wait(1)
-	spare.Parent = card
 	check(#NET_FIRES == fires, "rien n'est envoyé au serveur")
 end
 
@@ -122,30 +81,22 @@ essai.Enabled = true
 wait(0.5)
 check(FIN.gui.SelectedObject == essai.Root.FirstButton, "fenêtre dessous : son bouton choisi")
 short(100000, "Slap Hand")
-if ON then
-	check(OFFER.Enabled and FIN.gui.SelectedObject == card.BuyButton, `carte par-dessus : BuyButton choisi ({tostring(FIN.gui.SelectedObject)})`)
-	FIN.select(card.MoreButton)
+do -- PadFixes2412 ou non : écran neuf du 25/12, fenêtre comme les autres (Motion.SetCloser)
+	local first = FIN.gui.SelectedObject
+	check(OFFER.Enabled and first ~= nil and first:IsDescendantOf(packs(2)) and first.Name == "BuyButton", `petite boutique par-dessus : un de ses BuyButton choisi ({tostring(first)})`)
+	FIN.select(packs(2).Cash720.BuyButton)
 	wait(0.5)
-	check(FIN.gui.SelectedObject == card.MoreButton, "le joueur va sur MoreButton : la sélection y reste")
+	check(FIN.gui.SelectedObject == packs(2).Cash720.BuyButton, "le joueur va sur l'autre pack : la sélection y reste")
 	check(FIN.pressB() == true, "B : pris")
 	wait(1)
 	check(not OFFER.Enabled and essai.Enabled and FIN.gui.SelectedObject == essai.Root.FirstButton, "B : la carte seule se ferme, la fenêtre dessous reprend la sélection")
 	check(#MARKET.prompts == prompts, "B n'achète rien")
 	short(100000, "Slap Hand")
+	FIN.select(packs(2).Cash60.BuyButton)
 	FIN.pressA()
 	wait(1)
 	check(#MARKET.prompts == prompts + 1 and MARKET.prompts[#MARKET.prompts].id == 3735788938 and not OFFER.Enabled, `A sur BuyButton : une fenêtre d'achat, la carte se ferme ({#MARKET.prompts - prompts})`)
 	prompts = #MARKET.prompts
-	short(100000, "Slap Hand")
-	FIN.select(card.MoreButton)
-	FIN.pressA()
-	wait(1.5)
-	check(V2.Enabled and #MARKET.prompts == prompts, "A sur MoreButton : la boutique")
-	closeShop()
-else
-	check(OFFER.Enabled and FIN.gui.SelectedObject == essai.Root.FirstButton, "coupé : la sélection reste dans la fenêtre dessous, comme avant")
-	click(card.CloseButton)
-	wait(1)
 end
 essai.Enabled = false
 wait(0.5)
@@ -154,7 +105,7 @@ for _, name in { "KeyboardAndMouse", "Touch" } do
 	FIN.input(name)
 	short(100000, "Slap Hand")
 	check(OFFER.Enabled and FIN.gui.SelectedObject == nil, `{name} : carte ouverte, aucune sélection`)
-	click(card.CloseButton)
+	click(packs(2).CloseButton)
 	wait(1)
 	check(not OFFER.Enabled, `{name} : CloseButton la ferme`)
 end

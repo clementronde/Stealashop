@@ -2,7 +2,7 @@
 # Banc finitions2412 (24/12 ; L-1039, L-980, L-1042 point 10 ; Features.PadFixes2412, PressedTabText, CashShortOffer). Attentes en littéraux.
 #   on / off        vrais CashShortController, RobuxShopController (écran v38 et monde du banc boutiquev38), GamepadController,
 #                   FeedbackController, EventPillsController, Shared/Gamepad, Motion, HudMask, PanelFocus, sur le faux Roblox d'a39 : la
-#                   carte « pas assez d'argent » (montant, image, prix, ouverture, achat au clic seulement), puis la carte, la boîte aux
+#                   petite boutique UI_CashShop (packs de la boutique v38, prix centrés, ouverture, achat au clic seulement), puis elle, la boîte aux
 #                   lettres, la bulle des pastilles et les aides des touches à la souris, au doigt et à la manette ; off : PadFixes2412
 #                   coupé, comme avant ;
 #   onglets, ongletsoff   vraie vue des chances (RobuxShop/ChanceView, monde du banc oddsfix) et UI/PressedState : le texte de l'onglet
@@ -48,6 +48,7 @@ boutique() { # <passe>
 	sources "shared client/Controllers/UI client/Controllers/HudController.luau client/Controllers/HudMenuController.luau client/Controllers/RobuxShop client/Controllers/RobuxShopController.luau client/Controllers/CashShortController.luau client/Controllers/GamepadController.luau client/Controllers/FeedbackController.luau client/Controllers/EventPillsController.luau"
 	cat "$NOTES/a208-banc/common.luau"
 	tr -d '\r' < "$BANCS/boutiquev38-banc/pre.luau"
+	tr -d '\r' < "$BANCS/argentmanque-banc/boutiques.luau"
 	tr -d '\r' < "$ME/pre.luau"
 	cat "$A39/setup.luau"
 	tr -d '\r' < "$BANCS/boutiquev38-banc/tests.luau" | sed '/aucune fenêtre sans clic/q' | sed 's/^startClient()$/FIN_AVANT()\nstartClient()/'

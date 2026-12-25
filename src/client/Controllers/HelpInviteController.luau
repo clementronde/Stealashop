@@ -23,6 +23,9 @@
 --     Roblox, demandé dès la capture ; « Buy » tant qu'il n'est pas arrivé (priceText) ;
 --   - Features.SpeedOfferAllZones (Cantin 24/12) : dans toutes les zones, toujours une fois par séance, zones confondues ; elle
 --     attend que le joueur soit libre (CashShortController.PlayerBusy) et se ferme dès qu'il ne l'est plus : un chrono démarre.
+--   - Features.SpeedPackOffer (L-977 point 7, Clément et Cantin 25/12) : à la place du gamepass, la petite boutique UI_SpeedShop de
+--     Clément (Controllers/UI/PackShop) : « You need 46M more Speed to outrun Zone 4 guards » et seulement les packs de Speed qui
+--     suffisent, donnés tout de suite ; aucun ne suffit : le conseil. Même moment, même fréquence. Sans son écran : le gamepass.
 --   Coupés : comme avant.
 -- Features.ScreenFixes2212 : la carte fermée pendant qu'un masque du HUD la cache (fenêtre, poursuite) ne revient pas.
 --
@@ -41,6 +44,7 @@ local Config = Shared:WaitForChild("Config")
 local HelpInvite = require(Config:WaitForChild("HelpInvite"))
 local Zones = require(Config:WaitForChild("Zones"))
 local AdvicePanel = require(Shared:WaitForChild("AdvicePanel"))
+local Format = require(Shared:WaitForChild("Format"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 
 type InviteApi = { Prompt: () -> () }
@@ -426,8 +430,62 @@ local function present(gate: any, key: string, show: (any) -> boolean, argument:
 	return true
 end
 
--- L'offre de Speed à l'écran : la carte de Clément si elle a son bouton, sinon sa boutique Robux. true : montrée.
-local function showSpeedOffer(gate: any): boolean
+-- Features.SpeedPackOffer : Controllers/UI/PackShop si UI_SpeedShop est dans la place ; nil : l'offre du gamepass, comme avant.
+local function packShop(): any
+	local gate = offerGate()
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("PackShop") else nil
+	if gate == nil or not gate.Switch("SpeedPackOffer") or module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, api = pcall(require, module :: any)
+	return if ok and type(api) == "table" and (api :: any).Has("Speed") then api else nil
+end
+
+-- Speed affichée qui manque pour celle du panneau de `zone`, et les packs qui la couvrent ; nil : rien ne manque, ou aucun ne suffit.
+local function speedPacks(api: any, zone: number): (number?, { any })
+	local shop = sibling("RobuxShopController")
+	local packs = if shop and type(shop.SpeedPacks) == "function" then (shop :: any).SpeedPacks() else nil
+	local shown = localPlayer:GetAttribute(AdvicePanel.SpeedAttribute)
+	local missing = Zones[zone].SpeedRequired - (if type(shown) == "number" then shown else 0)
+	if packs == nil or missing <= 0 then
+		return nil, {}
+	end
+	local enough = (require(Shared:WaitForChild("CashShort")) :: any).Enough(missing, packs)
+	if not api.Fits("Speed", enough) then
+		return nil, {}
+	end
+	return missing, enough
+end
+
+local function showSpeedPacks(api: any, gate: any, zone: number): boolean
+	local missing, packs = speedPacks(api, zone)
+	if missing == nil then
+		return false
+	end
+	local opened = api.Open("Speed", {
+		Need = string.format(SPEED.PackNeed, Format.short(missing)),
+		Target = string.format(SPEED.PackTarget, zone),
+		Image = decalTexture(string.format(SPEED.ZoneIcon, zone)),
+		Packs = packs,
+		Busy = function(): boolean
+			local cash = sibling("CashShortController")
+			return cash ~= nil and cash.PlayerBusy() == true
+		end,
+	})
+	if opened then
+		gate.HideWhenClosed(SPEED_KEY, api.Screen("Speed"))
+	end
+	return opened
+end
+
+-- L'offre de Speed à l'écran : ses packs (Features.SpeedPackOffer), sinon la carte de Clément si elle a son bouton, sinon sa boutique
+-- Robux. true : montrée.
+local function showSpeedOffer(gate: any, zone: number): boolean
+	local api = packShop()
+	if api ~= nil then
+		return showSpeedPacks(api, gate, zone)
+	end
 	local gui = screen()
 	local button = if gui then Find.path(gui, SPEED.Button) else nil
 	if button and button:IsA("GuiButton") then
@@ -478,6 +536,10 @@ function HelpInviteController.SpeedOfferDue(zone: number?, night: boolean): bool
 		return false -- aucun magasin près du joueur
 	end
 	local _, speed = AdvicePanel.levels(localPlayer, def)
+	local api = packShop()
+	if api ~= nil then
+		return speed ~= "Green" and speedPacks(api, zone :: number) ~= nil
+	end
 	return speed ~= "Green" and HelpInviteController.SpeedPass() ~= nil
 end
 
@@ -495,7 +557,7 @@ local function onCatch(night: boolean)
 	local offerZone = nearestZone()
 	if HelpInviteController.SpeedOfferDue(offerZone, night) then
 		task.spawn(function()
-			if nextTierOn() then
+			if nextTierOn() and packShop() == nil then
 				priceText(HelpInviteController.SpeedPass()) -- demandé à Roblox pendant la scène, prêt pour la carte
 			end
 			afterScene()
@@ -506,7 +568,10 @@ local function onCatch(night: boolean)
 			if speedOffered or not HelpInviteController.SpeedOfferDue(offerZone, night) or not gate.WaitTurn(SPEED_KEY, screen, free) then
 				return -- pas son tour à temps : la prochaine capture la proposera
 			end
-			if present(gate, SPEED_KEY, showSpeedOffer, gate) then
+			local function show(zone: number): boolean
+				return showSpeedOffer(gate, zone)
+			end
+			if present(gate, SPEED_KEY, show, offerZone) then
 				speedOffered = true
 			end
 		end)

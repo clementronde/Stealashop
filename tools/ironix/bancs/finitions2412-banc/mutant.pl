@@ -2,22 +2,16 @@
 use strict; use warnings;
 my ($nom, $src) = @ARGV;
 my $K = 'client/Controllers'; my $C = "$K/CashShortController.luau"; my $G = "$K/GamepadController.luau"; my $P = "$K/EventPillsController.luau";
-my $S = 'shared/Config/Gamepad.luau'; my $R = 'shared/CashShort.luau'; my $T = "$K/TvPositionController.luau"; my $E = "$K/UI/PressedState.luau";
+my $S = 'shared/Config/Gamepad.luau'; my $Q = "$K/UI/PackShop.luau"; my $R = 'shared/CashShort.luau'; my $T = "$K/TvPositionController.luau"; my $E = "$K/UI/PressedState.luau";
 # nom => [partie du banc qui doit rougir, fichier, avant, après]
 my %m = (
-	message => ['on', $C, "\t\tsetText(card, \"Card.ItemName\", itemName or \"\")\n", "\t\tsetText(card, \"Card.ItemName\", itemName or \"\")\n\t\tsetText(card, \"Card.Message\", \"Not enough cash!\")\n"],
-	montant => ['on', $C, 'Format.money(pack.Amount)', 'Format.money(missing)'],
-	image => ['on', $C, 'image.Visible = image.Name == key', 'image.Visible = image.Visible or image.Name == key'],
-	ombre => ['on', $C, "\t\t\t(shadow :: TextLabel).Text = text\n", ''],
-	prix => ['on', $C, 'then tostring(price) else', 'then "R$" .. tostring(price) else'],
-	depart => ['on', $C, 'local OPEN_FROM = 0.9', 'local OPEN_FROM = 0.5'],
-	duree => ['on', $C, 'TweenInfo.new(0.15,', 'TweenInfo.new(0.3,'],
-	ouverture => ['on', "$K/UI/Motion.luau", 'enter(gui, openings[gui] or OPEN)', 'enter(gui, OPEN)'],
-	audollar => ['on', $R, 'pack.Amount >= missing', 'pack.Amount > missing'],
-	pascouvert => ['on', $R, 'if pack.Amount >= missing and (best == nil', 'if (best == nil'],
-	sansclic => ['on', $C, "\t\tMotion.Open(card)\n", "\t\tMotion.Open(card)\n\t\tshop.BuyOffer(key, button(card, \"Card.BuyButton\"))\n"],
-	cartepad => ['on', $S, "\t\tUI_CashOffer = { Module = \"CashShortController\", Close = \"Close\", Fixes = true },\n", ''],
-	fermecarte => ['on', $C, "\tif card then\n\t\tcloseCard(card)\n\tend\n", ''],
+	montant => ['on', $Q, 'KINDS[kind].Write(pack.Amount)', 'KINDS[kind].Write(pack.Amount * 2)'],
+	ombre => ['on', $Q, "\t\t(shadow :: TextLabel).Text = text\n", ''],
+	prix => ['on', $Q, 'then tostring(math.floor(pack.Price)) else', 'then "R$" .. tostring(pack.Price) else'],
+	prixcentre => ['on', $Q, "\t\tshop.PriceFit.refresh(cards[key])\n", ''],
+	ouverture => ['on', $Q, "\tMotion.Show(frame)\n", "\tframe.Visible = true\n"],
+	audollar => ['on', $R, "if pack.Amount >= missing then", "if pack.Amount > missing then"],
+	cartepad => ['on', $Q, "\tMotion.SetCloser(gui, closeNow)\n", ''],
 	boitepad => ['on', $S, "\t\tUI_Feedback = { Module = \"FeedbackController\", Close = \"Close\", Fixes = true },\n", ''],
 	bulleouvre => ['on', $P, "\t\t\tif pad.IsActive() then\n\t\t\t\topenBubble(key)\n\t\t\tend\n", ''],
 	bulleferme => ['on', $P, "\t\thit.SelectionLost:Connect(function()\n\t\t\tif openKey == key then\n", "\t\thit.SelectionLost:Connect(function()\n\t\t\tif false then\n"],

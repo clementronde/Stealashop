@@ -3299,24 +3299,32 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
--- Cantin 24/12 (Features.CashShortOffer, CashShortController) : carte « pas assez d'argent », facultative. Absente ou sans ses trois
--- boutons : la boutique Robux s'ouvre directement sur les packs d'argent. Éteinte dans StarterGui ; aucun script.
-table.insert(UI.Screens, {
-	Name = "UI_CashOffer",
-	Class = "ScreenGui",
-	Optional = true,
-	Elements = {
-		{ Path = "Card.Message", Class = "TextLabel", Optional = true, Note = "texte de Clément, jamais écrit par le code (L-1039)" },
-		{ Path = "Card.PackAmount", Class = "TextLabel", Optional = true, Note = "le montant du pack proposé n'est pas écrit" },
-		{ Path = "Card.PackImages", Class = "GuiObject", Optional = true, Note = "pas d'image du pack (un enfant par clé : Cash10, Cash30, Cash60, Cash180, Cash300, Cash720)" },
-		{ Path = "Card.ItemName", Class = "TextLabel", Optional = true, Note = "le nom de l'achat refusé n'est pas écrit" },
-		{ Path = "Card.Missing", Class = "TextLabel", Optional = true, Note = "le montant qui manque n'est pas écrit" },
-		{ Path = "Card.BuyButton", Class = BUTTON },
-		{ Path = "Card.BuyButton.Price", Class = "TextLabel", Optional = true, Note = "le prix en Robux du pack n'est pas écrit" },
-		{ Path = "Card.MoreButton", Class = BUTTON },
-		{ Path = "Card.CloseButton", Class = BUTTON },
-	} :: { Element },
-})
+-- L-1039, L-977 point 7 (Clément et Cantin 25/12 ; Controllers/UI/PackShop) : les deux petites boutiques, facultatives. Window.Packs<n> :
+-- une disposition par nombre de packs, un cadre par pack, du nom de sa clé. Éteintes dans StarterGui ; aucun script.
+for _, screen in {
+	{ name = "UI_CashShop", keys = { "Cash720", "Cash60", "Cash10" } },
+	{ name = "UI_SpeedShop", keys = { "Speed480", "Speed60", "Speed10" } },
+} do
+	local spec = screen.keys
+	local elements: { Element } = {}
+	for count = 1, #spec do
+		local root = `Window.Packs{count}`
+		table.insert(elements, { Path = root, Class = "GuiObject" })
+		table.insert(elements, { Path = `{root}.CloseButton`, Class = BUTTON })
+		table.insert(elements, { Path = `{root}.Header`, Class = "GuiObject", Optional = true, Note = "ni ce qui manque, ni pourquoi" })
+		table.insert(elements, { Path = `{root}.Header.TargetImage`, Class = "ImageLabel", Optional = true, Note = "pas d'image de ce qu'il voulait" })
+		for _, label in { "Need", "TargetName" } do
+			table.insert(elements, { Path = `{root}.Header.{label}`, Class = "TextLabel", Optional = true, Note = "ce texte n'est pas écrit" })
+		end
+		for index = 1, count do
+			local pack = `{root}.{spec[index]}`
+			table.insert(elements, { Path = `{pack}.Effect`, Class = "TextLabel", Optional = true, Note = "le montant du pack n'est pas écrit" })
+			table.insert(elements, { Path = `{pack}.BuyButton`, Class = BUTTON })
+			table.insert(elements, { Path = `{pack}.BuyButton.Content.Price`, Class = "TextLabel", Optional = true, Note = "le prix en Robux n'est pas écrit" })
+		end
+	end
+	table.insert(UI.Screens, { Name = screen.name, Class = "ScreenGui", Optional = true, Elements = elements })
+end
 
 -- L-1030 (Clément et Cantin 23/12, Features.EventTop) : événements, boosts, camion et coffre en haut au centre (EventTopController).
 -- Éteint et tout caché dans StarterGui. Écran absent : les pastilles d'avant. Attributs de l'écran : ScalePhone, ScaleLarge, ScaleFull,

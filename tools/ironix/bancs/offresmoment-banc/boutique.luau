@@ -8,7 +8,7 @@ for _, name in { "MomentOfferController", "UnlockBannerController", "CashShortCo
 end
 moduleScript(CONTROLLERS, "ChaseController", "fake/ChaseController.luau")
 local uiFolder = CONTROLLERS:FindFirstChild("UI")
-for _, name in { "HudMask", "OfferGate", "TopSpace" } do
+for _, name in { "HudMask", "OfferGate", "TopSpace", "PackShop" } do
 	if uiFolder:FindFirstChild(name) == nil then
 		moduleScript(uiFolder, name, `client/Controllers/UI/{name}.luau`)
 	end

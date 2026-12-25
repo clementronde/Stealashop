@@ -32,7 +32,7 @@
 --   - une vue de Popups marquée Calm (sondage) ouverte pendant que le joueur est occupé reste une carte jusqu'à sa fermeture ;
 --   - sans fenêtre ni carte, ButtonB rend la sélection restée dans le HUD (le perso remarche).
 -- L-980 (24/12 ; Features.PadFixes2412, Shared/Gamepad.FixesOn) :
---   - vues de Popups marquées Fixes (UI_Feedback, UI_CashOffer) : fenêtres comme les autres ; coupé : rien, comme avant ;
+--   - vues de Popups marquées Fixes (UI_Feedback) : fenêtres comme les autres ; coupé : rien, comme avant ;
 --   - aides des touches de Clément (Config/Gamepad.Hints, facultatives) : L1 et R1 tant que le joueur est à la manette, B tant
 --     qu'une fenêtre que B ferme est ouverte ; cachées dès qu'il reprend la souris, le clavier ou le doigt.
 -- Seuls sont touchés : GuiService.SelectedObject, et Visible et l'image de ces aides. Rien de créé dans l'UI.

@@ -12,7 +12,7 @@ local function check(cond, label)
 end
 local NOW, ON, SENT = 0, true, {}
 local LF = { value = { On = function(name) return name == "CashShortOffer" and ON end } }
-local NET = { value = { Server = { CashShort = { Fire = function(_, player, missing, name) table.insert(SENT, { player, missing, name }) end } } } }
+local NET = { value = { Server = { CashShort = { Fire = function(_, player, missing, name, icon) table.insert(SENT, { player, missing, name, icon }) end } } } }
 local fn = assert(loadstring(SOURCE, "CashShort"))
 setfenv(fn, setmetatable({
 	script = { Parent = { LiveFeatures = LF, Net = { Net = NET } } },
@@ -60,10 +60,18 @@ check(C.Plan(600, {}, ctx(), true).Mode == "None", "aucun pack en vente : rien")
 -- Carte présente ou absente
 local p = C.Plan(600, PACKS, ctx(), false)
 check(p.Mode == "Shop" and p.Key == "Cash30", `sans carte : boutique, arrêtée sur Cash30 ({p.Mode}, {tostring(p.Key)})`)
-p = C.Plan(600, PACKS, ctx(), true)
-check(p.Mode == "Card" and p.Key == "Cash30", `carte présente : la carte, pack Cash30 ({p.Mode}, {tostring(p.Key)})`)
-p = C.Plan(40000, PACKS, ctx(), true)
-check(p.Mode == "Card" and p.Key == nil, `carte présente, aucun pack ne couvre : la carte quand même, sans pack (Cantin 25/12) ({p.Mode}, {tostring(p.Key)})`)
+local function plan(missing, packs)
+	local got = C.Plan(missing, packs or PACKS, ctx(), true)
+	local keys = {}
+	for _, pack in got.Packs or {} do table.insert(keys, pack.Key) end
+	return `{got.Mode}/{tostring(got.Why)}/{table.concat(keys, " ")}`
+end
+-- L-1039 (Clément et Cantin 25/12) : UI_CashShop dans la place, seulement les packs qui suffisent, du plus petit au plus gros.
+check(plan(600) == "Window/nil/Cash30 Cash60 Cash180 Cash300 Cash720", `il manque 600 $ : tous sauf Cash10 ({plan(600)})`)
+check(plan(9000) == "Window/nil/Cash180 Cash300 Cash720" and plan(9001) == "Window/nil/Cash300 Cash720", `au dollar près ({plan(9000)}, {plan(9001)})`)
+check(plan(36000) == "Window/nil/Cash720", `36 000 $ : le plus gros seul ({plan(36000)})`)
+check(plan(36001) == "None/NoPack/" and plan(40000) == "None/NoPack/", `aucun ne suffit : rien ne s'ouvre ({plan(36001)})`)
+check(PACKS[1].Key == "Cash720", "la liste reçue n'est pas changée")
 p = C.Plan(40000, PACKS, ctx(), false)
 check(p.Mode == "Shop" and p.Key == nil, `sans carte, aucun pack ne couvre : boutique, section seule ({p.Mode})`)
 
@@ -86,8 +94,8 @@ check(turn("B", 104) == true, "il en descend 4 s puis remonte : offre")
 -- Envoi du serveur (Refuse)
 local function player(cash) return { Name = "Ada", GetAttribute = function(_, name) return if name == "Cash" then cash else nil end } end
 local ada = player(40)
-C.Refuse(ada, 100, "Hammer")
-check(#SENT == 1 and SENT[1][1] == ada and SENT[1][2] == 60 and SENT[1][3] == "Hammer", `bouton : envoi (joueur, 60, "Hammer") ({#SENT})`)
+C.Refuse(ada, 100, "Hammer", nil, "TOOL_Hammer")
+check(#SENT == 1 and SENT[1][1] == ada and SENT[1][2] == 60 and SENT[1][3] == "Hammer" and SENT[1][4] == "TOOL_Hammer", `bouton : envoi (joueur, 60, "Hammer", son image) ({#SENT})`)
 C.Refuse(ada, 100, "Hammer")
 C.Refuse(ada, 250, "Trail")
 check(#SENT == 3 and SENT[3][2] == 210, `bouton : à chaque refus ({#SENT})`)

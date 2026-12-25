@@ -11,6 +11,14 @@ my %m = (
 	speedcoupe => ['prod', $H, 'zone ~= SPEED.Zone and not gate.Switch("SpeedOfferAllZones")', 'false'],
 	speedseuil => ['dev', $H, 'return speed ~= "Green" and HelpInviteController.SpeedPass() ~= nil', 'return HelpInviteController.SpeedPass() ~= nil'],
 	speednuit => ['dev', $H, 'or speedOffered or night then', 'or speedOffered then'],
+	# Speed, petite boutique (L-977 point 7, 25/12)
+	packcoupe => ['prod', $H, 'gate == nil or not gate.Switch("SpeedPackOffer") or', 'gate == nil or'],
+	packmanque => ['dev', $H, 'local missing = Zones[zone].SpeedRequired - (if type(shown) == "number" then shown else 0)', 'local missing = Zones[zone].SpeedRequired'],
+	packconseil => ['dev', $H, 'return speed ~= "Green" and speedPacks(api, zone :: number) ~= nil', 'return speed ~= "Green"'],
+	packzone => ['dev', $H, 'string.format(SPEED.PackTarget, zone)', 'string.format(SPEED.PackTarget, zone - 1)'],
+	packplace => ['dev', $H, "\t\tgate.HideWhenClosed(SPEED_KEY, api.Screen(\"Speed\"))\n", "\t\tlocal _ = gate\n"],
+	packlibre => ['dev', $H, 'return cash ~= nil and cash.PlayerBusy() == true', 'return cash == nil'],
+	packecran => ['dev', 'client/Controllers/UI/PackShop.luau', 'return gui ~= nil and #layoutsOf(gui) == LAYOUTS', 'return gui ~= nil'],
 	speedunefois => ['dev', $H, "\t\t\t\tspeedOffered = true", "\t\t\t\tspeedOffered = false"],
 	# serveur
 	vitresansenvoi => ['serveur', $W, 'MomentOffer.Send(hitter, "Weapon", window.Zone)', 'local _ = hitter'],

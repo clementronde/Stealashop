@@ -64,9 +64,8 @@ local Gamepad = {
 		UI_Poll = { Module = "PollController", Close = "Close", Calm = true },
 		UI_Poll_F2R = { Module = "PollController", Close = "Close", Calm = true },
 		UI_Obtained = { Module = "PurchasedCardController", Close = "Close" }, -- L-999 (22/12) : carte d'un pack d'argent acheté
-		-- L-980 (24/12) : Fixes = seulement avec Features.PadFixes2412. Boîte aux lettres, et carte « pas assez d'argent » (L-1039).
+		-- L-980 (24/12) : Fixes = seulement avec Features.PadFixes2412. Boîte aux lettres.
 		UI_Feedback = { Module = "FeedbackController", Close = "Close", Fixes = true },
-		UI_CashOffer = { Module = "CashShortController", Close = "Close", Fixes = true },
 	} :: { [string]: { Module: string, Close: string, Calm: boolean?, Fixes: boolean? } },
 	-- L-980 (24/12, Features.PadFixes2412 ; GamepadController) : aides des touches de Clément, facultatives, cachées (Visible = false)
 	-- dans sa place. À la manette seulement : montrées, avec l'image de la touche de la manette branchée (KeyIcon, un ImageLabel, ou
