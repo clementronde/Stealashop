@@ -10,6 +10,8 @@
 #   refus          absents, sansanimation, renfort, ouvert, deverrouille, autrescene, duel, tuto, portee, nuitavant ; vide : intrus sans objet
 #   police-a, -b   la scène dans les zones 1 à 12 ; police* : refus, rue pas chargée, arrêts
 #   ramasse, ramassetard, colis   client modifié : objet au sol, colis de rayon ; fenetre* : anti-triche ; arretabime : erreur chez l'un
+#   reel*          L-1050 point 3 (Features.HomeRunLastThief) : la scène à l'endroit réel du coup, dernier voleur seulement, dehors
+#                  aussi, sans verrou ; reeldedans-H-k : boutique k. Les autres scénarios tournent avec cet interrupteur coupé
 #   coupe          interrupteurs coupés, et le même arbre sans CutsceneService : même trace, ligne à ligne (coup, puis arrestation)
 #   mut-<nom>      une règle cassée dans le vrai code : au moins un échec attendu (mutants.sh les joue tous)
 #   bash run.sh [racine du dépôt] [scénarios…]      VERBOSE=1 : sortie complète ; SORTIE=<dossier> : fichiers joués et sorties gardés
@@ -30,7 +32,8 @@ LABEL="banc scenes2412 (scènes home run et police, L-982)"
 ALL="donnees homerun-H-1 homerun-H-2 homerun-H-3 homerun-H-4 homerun-H-5 homerun-H-6 homerun-V-1 homerun-V-2 homerun-V-3 homerun-V-4 homerun-V-5 homerun-V-6 homerun-O-4
 nuit-H nuit-V mort-H mort-V mortfrappeur-H mortfrappeur-V depart-H depart-V camera-H camera-V caisse-V erreur-H erreur-V muet-H muet-V reduits-H reduits-V reduits-Hc reduits-Vc lent-H lent-V
 absents-H sansanimation-H renfort-O ouvert-H deverrouille-H autrescene-H duel-H tuto-H portee-H nuitavant-H vide-V
-police-a police-b policeabsente-P policenuit-P policereduite-P policemouvement-P policetuto-P policerue-P policestopnuit-P policemort-P policeerreur-P policedouble-P policedepart-P ramasse-P ramassetard-O fenetre-O fenetreerreur-O fenetrecoupee-O arretabime-O colis coupe"
+police-a police-b policeabsente-P policenuit-P policereduite-P policemouvement-P policetuto-P policerue-P policestopnuit-P policemort-P policeerreur-P policedouble-P policedepart-P ramasse-P ramassetard-O fenetre-O fenetreerreur-O fenetrecoupee-O arretabime-O colis coupe
+reeldedans-H-4 reeldedans-V-4 reeldedans-H-2 reeldedans-V-5 reelporte-H reelmeuble-H reelplein-H reeldehors-H reeldehors-V reelmur-H reelcoince-H reelfuyard-H reelrenfort-H reeldeuxcoups-H reelpassant-H reelpoursuivi-H reelrefuse-V reelreduit-V reelnuit-H"
 if [ "${MUTANTS:-}" = "1" ]; then
 	ALL="$(tr -d '\r' < "$H/mutants.luau" | sed -nE 's/^[[:space:]]*\["(mut-[a-z0-9-]+)"\] = .*/\1/p' | tr '\n' ' ')"
 	LABEL="banc scenes2412, mutants (scènes home run et police, L-982)"
@@ -122,6 +125,7 @@ for name in $SCENARIOS; do
 			else
 				echo "  mutant $name : rouge comme attendu ($(grep "ÉCHEC" "$OUTDIR/$name.out" | head -1 | sed 's/.*ÉCHEC */casse vue : /' | cut -c1-150))"
 			fi ;;
+		reeldedans-*) k="${name##*-}"; v="${name#reeldedans-}"; compte "$name" "$(joue "$name" reeldedans "$(vue "${v%-*}")" "$k" on)" ;;
 		homerun-*) k="${name##*-}"; v="${name#homerun-}"; compte "$name" "$(joue "$name" homerun "$(vue "${v%-*}")" "$k" on)" ;;
 		police-a) compte "$name" "$(joue "$name" police Police 4 on 'ZONES = ",1,2,3,4,5,6,"')" ;;
 		police-b) compte "$name" "$(joue "$name" police Police 6 on 'ZONES = ",7,8,9,10,11,12,"')" ;;

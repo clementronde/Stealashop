@@ -988,6 +988,273 @@ function RUN.policedepart()
 	end)
 end
 
+---------------------------------------------------------------- L-1050 point 3 : au vrai endroit, dernier voleur seulement
+-- Attentes en littéraux. Dans le film de Clément, la personne frappée est en (−20,5 ; −31,22) de la parcelle : ici, la même image
+-- décalée jusqu'à l'endroit du coup. À 1 s, la caméra du frappeur est 12,13 studs à droite d'elle et 2,14 derrière, à 4,76 de haut.
+-- Le voleur a pris l'objet (sauf `empty`), boutique ouverte, sans verrou ; lui en (x, z) de la boutique, le frappeur 4 studs derrière.
+local function robbed(x, z, options)
+	options = options or {}
+	heist({ open = true, empty = options.empty, wait = 0.1 })
+	moveTo(victim, P(hitter, x, 3.3, z))
+	moveTo(hitter, P(hitter, x, 3.3, z + 4))
+	advance(0.3)
+end
+local function freed(viewer, label)
+	check(stage() == nil and overlay(viewer) == nil and CAMERA.CameraType == "Enum.CameraType.Custom" and CAMERA.FieldOfView == 70 and viewer.PlayerGui.UI_HUD.Enabled and PROMPTS.Enabled, `{label} : caméra, HUD et invites rendus`)
+	for _, player in { hitter, victim } do
+		check(player:GetAttribute("CutsceneSafe") == nil and cutscene.InScene(player) == nil and walkSpeed(player) == WALK, `{label} : {player.Name} libre`)
+	end
+	check(lastWarnings() == "", `{label} : aucun avertissement ({lastWarnings()})`)
+end
+local THIEF = { Hitter = "HomeRunThiefSeen", Victim = "HomeRunVictim" }
+function RUN.reeldedans()
+	local viewer = start()
+	robbed(20, -10)
+	local place = rootOf(victim).Position
+	check(strike() == true, "le coup porte")
+	sodaHome("à l'instant du coup")
+	check(#sent("Cutscene", hitter) == 1 and #sent("Cutscene", victim) == 1 and #sent("Cutscene") == 2, "boutique pas verrouillée, dernier voleur : la scène part")
+	check(#sent("GlassThrow") == 0, "il ne traverse aucune vitre avant la scène")
+	at(0.3)
+	check(close(rootOf(victim).Position, place), "il est resté où il a été frappé")
+	check(CarryService.StartCarry(victim, table.clone(NPC_ITEM)) == false, "rien n'arrive dans ses mains pendant la scène")
+	check(PvPService.StealBlocked(bob, shopOf(hitter), 2) ~= nil, "rien ne se prend chez le frappeur, porte cassée")
+	at(1)
+	if VIEW == "Hitter" then
+		check(close(CAMERA.CFrame.Position, P(hitter, 32.128, 4.759, -7.86), 0.08) and near(CAMERA.FieldOfView, 44.386, 0.02), "caméra de Clément, autour du vrai endroit")
+	end
+	at(2)
+	check(close(actor(THIEF[VIEW]).HumanoidRootPart.Position, P(hitter, 20, 3.3, -10), 0.1), "sa copie est frappée là où il l'a été")
+	check(close(actor("HomeRunHitter").HumanoidRootPart.Position, P(hitter, 20.3, 3.3, -5.73), 0.1), "le frappeur juste derrière")
+	local function broken(name)
+		return stage():FindFirstChild(`GlassFrost_{name}`) ~= nil
+	end
+	at(3.62)
+	check(not broken("Pane_FR") and not broken("Pane_FL") and shopOf(hitter).Stage_1.Frame.Pane_FL.Transparency == 0.65, "la vitre n'éclate pas avant que le corps y soit")
+	at(if VIEW == "Hitter" then 4.1 else 3.65)
+	check(not broken("Pane_FR"), "toujours pas")
+	at(if VIEW == "Hitter" then 4.5 else 3.78)
+	check(broken("Pane_FR") and FRAGMENTS == 1, "elle éclate au passage du corps, et c'est celle devant lui")
+	at(5)
+	check(close(rootOf(victim).Position, place), "à 5 s, toujours là pour le serveur : ni sorti devant la porte, ni projeté")
+	check(WindowService.IsBroken(windowIdOf(shopOf(hitter))), "la porte attend qu'il soit parti")
+	at(7.8)
+	check(inOwn(victim) and close(rootOf(victim).Position, P(victim, 0, 3, -27), 1), "avant 7,93 s : chez lui")
+	check(not WindowService.IsBroken(windowIdOf(shopOf(hitter))), "boutique vide : la porte est réparée")
+	at(13)
+	freed(viewer, "après la scène")
+	check(PvPService.GetRobCooldown(victim, shopOf(hitter)) > 0, "interdit de vol, comme après tout coup du propriétaire")
+	sodaHome("après la scène")
+end
+-- Devant la porte cassée : le corps passe par l'ouverture, aucune vitre n'éclate.
+function RUN.reelporte()
+	local viewer = start()
+	shopOf(hitter).NameSign:Destroy()
+	robbed(4, -20, { empty = true })
+	check(strike() and #sent("Cutscene") == 2, "les mains vides, dedans : la scène part")
+	at(2)
+	check(close(actor(THIEF[VIEW]).HumanoidRootPart.Position, P(hitter, 4, 3.3, -20), 0.1), "là où il a été frappé")
+	at(5)
+	check(FRAGMENTS == 0 and stage():FindFirstChild("Pane_FL") == nil and stage():FindFirstChild("Pane_FR") == nil, "aucune vitre sur son trajet : rien n'éclate")
+	at(13)
+	freed(viewer, "par la porte")
+end
+-- Un meuble cache le vrai endroit à la caméra : au plus près, en allant vers la place de Clément.
+function RUN.reelmeuble()
+	local viewer = start()
+	local model = shopOf(hitter)
+	make("Part", { Name = "Etagere", Anchored = true, CFrame = refsOfShop(model).origin * CFrame.new(28, 6, -8.5), Size = Vector3.new(1, 12, 6) }, model)
+	robbed(20, -10)
+	check(strike() and #sent("Cutscene") == 2, "la scène part")
+	at(2)
+	local p = refsOfShop(model).origin:PointToObjectSpace(actor(THIEF[VIEW]).HumanoidRootPart.Position)
+	-- Cinq pas de 8,1 studs en largeur et 4,24 en profondeur jusqu'à (−20,5 ; −31,22).
+	check(math.abs(p.X - 11.9) < 0.1 and math.abs(p.Z + 14.24) < 0.1, `un pas à côté ({p.X}, {p.Z})`)
+	at(13)
+	freed(viewer, "meuble")
+end
+-- Tout est encombré : la place du film, comme avant.
+function RUN.reelplein()
+	local viewer = start()
+	local model = shopOf(hitter)
+	for x = -26, 30, 4 do
+		make("Part", { Name = "Etagere", Anchored = true, CFrame = refsOfShop(model).origin * CFrame.new(x, 6, -14), Size = Vector3.new(1, 12, 26) }, model)
+	end
+	robbed(20, 6)
+	moveTo(victim, P(hitter, 20, 3.3, 6))
+	check(strike() and #sent("Cutscene") == 2, "la scène part")
+	at(2)
+	check(close(actor(THIEF[VIEW]).HumanoidRootPart.Position, P(hitter, -20.5, 3.3, -31.22), 0.1), "à la place de Clément")
+	at(3.65)
+	check(stage():FindFirstChild("GlassFrost_Pane_FL") ~= nil, "devant sa vitre, qui éclate à la même heure que dans son film")
+	at(13)
+	freed(viewer, "boutique encombrée")
+end
+-- Dehors, en fuite avec l'objet, sur la place du lobby : (−60, 0), frappé vers +X.
+local function chased(x, z, options)
+	robbed(20, -10, options)
+	moveTo(victim, Vector3.new(x, 3.3, z))
+	moveTo(hitter, Vector3.new(x - 4, 3.3, z))
+	advance(0.3)
+end
+function RUN.reeldehors()
+	local viewer = start()
+	chased(-60, 0)
+	check(strike() == true and #sent("Cutscene", hitter) == 1 and #sent("Cutscene", victim) == 1, "le dernier voleur, rattrapé dehors avec l'objet : la scène part")
+	sodaHome("à l'instant du coup")
+	at(2)
+	check(close(actor(THIEF[VIEW]).HumanoidRootPart.Position, Vector3.new(-60, 3, 0), 0.15), "là où il a été rattrapé")
+	check(close(actor("HomeRunHitter").HumanoidRootPart.Position, Vector3.new(-64.27, 3, 0.3), 0.15), "dans le sens du coup")
+	at(3.78)
+	check(actor(THIEF[VIEW]).HumanoidRootPart.Position.X > -50, "il s'envole dans ce sens")
+	at(5)
+	check(FRAGMENTS == 0 and shopOf(hitter).Stage_1.Frame.Pane_FL.Transparency == 0.65, "aucune vitre n'éclate")
+	at(7.8)
+	check(inOwn(victim), "ramené chez lui")
+	at(13)
+	freed(viewer, "dehors")
+	sodaHome("après la scène")
+end
+-- Un bâtiment devant : la scène tourne jusqu'à une orientation dégagée.
+function RUN.reelmur()
+	local viewer = start()
+	make("Part", { Name = "Batiment", Anchored = true, CFrame = CFrame.new(-35, 20, 0), Size = Vector3.new(4, 60, 30) }, HUB)
+	chased(-60, 0)
+	check(strike() and #sent("Cutscene") == 2, "la scène part")
+	at(2)
+	check(close(actor(THIEF[VIEW]).HumanoidRootPart.Position, Vector3.new(-60, 3, 0), 0.15), "toujours là où il a été rattrapé")
+	at(4.4)
+	local p = actor(THIEF[VIEW]).HumanoidRootPart.Position
+	local angle = math.abs(math.deg(math.atan2(p.Z, p.X + 60)))
+	check(angle > 20 and angle < 100, `il part à côté du bâtiment ({angle}°)`)
+	at(13)
+	freed(viewer, "bâtiment devant")
+end
+-- Pas de scène : le coup d'aujourd'hui en entier. `thrown` : il était dedans, il part par la vitre.
+local function today(label, thrown)
+	advance(0.6)
+	check(#sent("Cutscene") == 0 and cutscene.InScene(victim) == nil and hitter:GetAttribute("CutsceneSafe") == nil, `{label} : pas de scène`)
+	check((#sent("GlassThrow") > 0) == thrown, if thrown then `{label} : projeté à travers la vitre, comme aujourd'hui` else `{label} : aucune vitre`)
+	at(9)
+	check(not inOwn(victim) and CAMERA.CameraType == "Enum.CameraType.Custom" and lastWarnings() == "", `{label} : ni retour chez lui, ni avertissement ({lastWarnings()})`)
+end
+function RUN.reelcoince()
+	start()
+	for index = 0, 7 do
+		local turn = CFrame.Angles(0, math.rad(45 * index), 0)
+		make("Part", { Name = "Batiment", Anchored = true, CFrame = CFrame.new(-60, 20, 0) * turn * CFrame.new(0, 0, -8), Size = Vector3.new(7, 60, 1) }, HUB)
+	end
+	chased(-60, 0)
+	check(strike() == true, "le coup porte")
+	today("aucune place dégagée", false)
+	sodaHome("aucune place dégagée")
+end
+-- Bob s'enfuit avec un autre objet : le voleur frappé dedans n'est pas le dernier.
+function RUN.reelfuyard()
+	start()
+	robbed(20, -10)
+	standBy(bob, shopOf(hitter), 2)
+	fireAs(bob, "StealItem", SHOP, 2, "Begin")
+	advance(1)
+	fireAs(bob, "StealItem", SHOP, 2, "End")
+	flush()
+	assert(CarryService.IsCarrying(bob), "Bob a l'autre objet")
+	moveTo(bob, Vector3.new(-60, 3.3, 0))
+	advance(0.5)
+	check(strike() == true, "le coup porte")
+	today("un autre voleur en fuite", true)
+	section("puis lui, rattrapé dehors")
+	moveTo(hitter, Vector3.new(-64, 3.3, 0))
+	T0 = serverNow() + SHIFT
+	check(swing(hitter, bob) == true and #sent("Cutscene", bob) == 1 and #sent("Cutscene", hitter) == 1, "le dernier : la scène part")
+	at(7.8)
+	check(inOwn(bob), "et le ramène chez lui")
+end
+function RUN.reelrenfort()
+	start()
+	robbed(20, -10)
+	moveTo(bob, P(hitter, -10, 3.3, 0))
+	advance(0.5)
+	check(strike() == true, "le coup porte")
+	today("un autre voleur dedans", true)
+end
+-- Deux coups de suite, dedans : le premier voleur est en train de partir, il ne compte plus.
+function RUN.reeldeuxcoups()
+	start()
+	robbed(20, -10)
+	moveTo(bob, P(hitter, 20, 3.3, -11))
+	advance(0.3)
+	moveTo(victim, P(hitter, 14, 3.3, -6))
+	check(swing(hitter, bob) == true and #sent("Cutscene") == 0, "le premier : le coup d'aujourd'hui")
+	advance(0.05)
+	moveTo(bob, P(hitter, 20, 3.3, -11)) -- encore dedans
+	local sweep = 0
+	while #sent("Cutscene") == 0 and sweep < 1.4 do
+		moveTo(hitter, P(hitter, 14, 3.3, -2))
+		T0 = serverNow() + SHIFT
+		swing(hitter, victim)
+		advance(0.1)
+		sweep += 0.1
+	end
+	check(#sent("Cutscene", victim) == 1 and #sent("Cutscene", hitter) == 1 and #sent("Cutscene", bob) == 0, "le second, le dernier : la scène part")
+	check(PvPService.IsInside(bob, shopOf(hitter)), "l'autre est encore dedans, frappé : il ne compte plus")
+end
+-- Il a cassé la porte, n'a rien pris et n'est plus dedans : pas un voleur.
+function RUN.reelpassant()
+	start()
+	chased(-60, 0, { empty = true })
+	local run = cutscene.HomeRun(hitter, victim, "Intruder", nil)
+	check(run == nil, "frappé dehors sans rien : le coup d'aujourd'hui")
+	moveTo(victim, P(hitter, 20, 3.3, -10))
+	moveTo(hitter, P(hitter, 20, 3.3, -6))
+	advance(0.2)
+	check(cutscene.HomeRun(hitter, victim, "Intruder", nil) ~= nil, "le même, dedans : la scène")
+	check(cutscene.HomeRun(hitter, victim, "Thief", nil) == nil and cutscene.HomeRun(hitter, victim, "Free", nil) == nil, "un autre coup que celui du propriétaire : jamais")
+end
+function RUN.reelpoursuivi()
+	start()
+	robbed(20, -10)
+	guard.IsChased = function(player)
+		return player == hitter
+	end
+	check(strike() == true, "le coup porte")
+	today("frappeur poursuivi par un vigile", true)
+end
+function RUN.reelnuit()
+	start()
+	robbed(20, -10)
+	assert(night.SkipTo("Night"), "nuit")
+	advance(0.2)
+	moveTo(victim, P(hitter, 20, 3.3, -10))
+	moveTo(hitter, P(hitter, 20, 3.3, -6))
+	strike()
+	advance(0.6)
+	check(#sent("Cutscene") == 0, "la nuit : pas de scène")
+end
+-- Son client refuse la scène : libre, et sorti de la boutique comme tout joueur interdit.
+function RUN.reelrefuse()
+	start()
+	robbed(20, -10)
+	assert(strike(), "le coup porte")
+	at(1)
+	victim:SetAttribute("RevealProtected", true)
+	advance(0.5)
+	check(playing().Last == "Unbox" and cutscene.InScene(victim) == nil, "une caisse s'ouvre : arrêt")
+	check(not PvPService.IsInside(victim, shopOf(hitter)), "sorti de la boutique")
+	check(WindowService.IsBroken(windowIdOf(shopOf(hitter))) == false, "la porte se répare")
+	sodaHome("scène refusée")
+end
+-- Effets réduits chez le voleur : pour lui, le coup d'aujourd'hui en entier ; le frappeur a sa scène.
+function RUN.reelreduit()
+	start()
+	robbed(20, -10)
+	victim:SetAttribute("VfxEnabled", false)
+	assert(strike(), "le coup porte")
+	check(#sent("Cutscene", victim) == 0 and #sent("Cutscene", hitter) == 1 and #sent("GlassThrow") > 0, "projeté par la vitre, sans scène ; l'autre a la sienne")
+	at(3.2)
+	check(inOwn(victim) and cutscene.InScene(victim) == nil, "relevé, chez lui, libre")
+end
+
 ---------------------------------------------------------------- coupé : une trace de tout ce que le serveur fait, à comparer (run.sh)
 function RUN.trace()
 	start()
