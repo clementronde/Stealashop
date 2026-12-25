@@ -49,6 +49,12 @@
 -- du Template de la maquette (« a<…>→<…><font …>b</font> »), texte brut sinon ; un achat ne part que du BuyButton visible
 -- d'une ligne de l'écran ouvert. Coupé : comme avant.
 --
+-- L-1050 point 7 (Clément, 25/12 : « on ne peut pas faire défiler jusqu'aux défenses » ; Features.Screens2512 / …Dev, lu à chaque
+-- construction des lignes) : l'ancien écran livrait List avec ScrollingEnabled = false et un canvas nul, tout était coupé à partir de la
+-- 4e ligne ; le nouveau (25/12) a un canvas fixe pour 4 lignes. Le code ne touche à rien tant que les lignes tiennent dans le canvas
+-- livré ; sinon (ancien écran, ou une 5e ligne) il l'agrandit juste ce qu'il faut et la liste défile. Un onglet choisi repart en
+-- haut. ScrollBarThickness reste celle de Clément.
+--
 -- API (client ; barre de commande en Studio, bancs) :
 --   UpgradesListController.Open() / .Close() / .Toggle()
 --   UpgradesListController.SelectTab(name) -> boolean       « Defense », « Attack » ou « Money »
@@ -119,6 +125,7 @@ type Screen = {
 	shadow: GuiObject?,
 	shadows: { GuiObject },
 	valueRich: { string }?,
+	canvas: { size: UDim2, enabled: boolean, direction: Enum.ScrollingDirection }?, -- L-1050 point 7 : List telle que livrée
 }
 
 local SCREEN = "UI_Upgrades"
@@ -183,6 +190,11 @@ end
 -- Cantin 16/12 (Features.UpgradesListSlots / …Dev) : lignes aux places de la maquette, clic seulement sur un vrai bouton.
 local function slotsOn(): boolean
 	return features.UpgradesListSlots == true or (features.UpgradesListSlotsDev == true and isDevGame)
+end
+
+-- L-1050 point 7 (Features.Screens2512 / …Dev) : la liste défile.
+local function scrollOn(): boolean
+	return features.Screens2512 == true or (features.Screens2512Dev == true and isDevGame)
 end
 
 -- L-1001 (Features.UpgradesBoardLook / …Dev) : textes et couleurs de la planche de Clément.
@@ -494,6 +506,43 @@ local function paintRow(current: Screen, frame: GuiObject)
 	end
 end
 
+-- L-1050 point 7 : le canvas de List contient toutes les lignes posées par le code. Dans un ScrollingFrame, la Scale d'un enfant se lit
+-- sur le canvas, et celle de CanvasSize sur le parent de la liste (mesuré dans la place, 25/12) : quand il faut `k` fois le canvas
+-- livré, lignes et ombres sont divisées par `k` et gardent leur taille et leur place à l'écran.
+local function fitCanvas(current: Screen)
+	local list = current.list
+	if not list:IsA("ScrollingFrame") or not placed(current) then
+		return
+	end
+	local frame = list :: ScrollingFrame
+	local made = current.canvas or { size = frame.CanvasSize, enabled = frame.ScrollingEnabled, direction = frame.ScrollingDirection }
+	current.canvas = made
+	local top, height = current.template.Position.Y.Scale, current.template.Size.Y.Scale
+	local bottom = slotY(current, #current.rows).Scale + height
+	local k = if scrollOn() and bottom > 1 then bottom + top else 1 -- agrandi : même marge en bas qu'en haut
+	if k <= 1 then
+		frame.CanvasSize, frame.ScrollingEnabled, frame.ScrollingDirection = made.size, made.enabled, made.direction
+	else
+		local objects = table.clone(current.shadows)
+		for _, row in current.rows do
+			table.insert(objects, row.frame)
+		end
+		for _, object in objects do
+			local position, size = object.Position, object.Size
+			object.Position = UDim2.new(position.X.Scale, position.X.Offset, position.Y.Scale / k, position.Y.Offset)
+			object.Size = UDim2.new(size.X.Scale, size.X.Offset, size.Y.Scale / k, size.Y.Offset)
+		end
+		-- Canvas livré nul : Roblox prend la fenêtre, donc la hauteur de la liste.
+		local whole = if made.size.Y.Scale > 0 or made.size.Y.Offset > 0 then made.size.Y else frame.Size.Y
+		frame.CanvasSize = UDim2.new(made.size.X.Scale, made.size.X.Offset, whole.Scale * k, whole.Offset * k)
+		frame.ScrollingDirection = Enum.ScrollingDirection.Y
+		frame.ScrollingEnabled = true
+	end
+	if scrollOn() then
+		frame.CanvasPosition = Vector2.zero
+	end
+end
+
 -- Lignes de l'onglet choisi, clonées du Template.
 local function buildRows(current: Screen)
 	clearRows(current)
@@ -535,6 +584,7 @@ local function buildRows(current: Screen)
 		table.insert(current.rows, row)
 	end
 	applyBest(current)
+	fitCanvas(current)
 end
 
 -- Un onglet a-t-il une ligne qui s'achète avec l'argent du joueur ?
@@ -680,6 +730,7 @@ local function bind(gui: ScreenGui, fallback: boolean): Screen?
 		shadow = nil,
 		shadows = {},
 		valueRich = nil,
+		canvas = nil,
 	}
 	(template :: GuiObject).Visible = false
 	readMockup(current) -- UpgradesListSlots : lecture seule de la maquette (rien n'est écrit ici)

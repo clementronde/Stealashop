@@ -53,11 +53,17 @@
 -- L-1035 : les six paliers de Luck permanente (×2 à ×64) ont cette vue, sans puis avec le palier de la carte. Caisse exclusive : dès
 -- que la chance du joueur vide une rareté (ses lignes : 0 %, le vrai tirage), la note dit la plus basse qui sort encore.
 --
+-- L-1050 point 9 (Clément, 25/12 : « la boutique défile derrière le panneau » ; Features.Screens2512 / …Dev, lu à l'ouverture) : cet
+-- écran est à part, au-dessus de la boutique, et rien dans sa fenêtre n'arrête la molette ni le doigt : la liste d'en dessous les
+-- recevait. api.scroller donne cette liste : ScrollingEnabled coupé tant que la vue est ouverte, puis rendu (Close, écran éteint par
+-- un autre code, écran refait).
+--
 -- API :
 --   ChanceView.ScreenName      "UI_ChanceDetails"
 --   ChanceView.FallbackName    "UI_ChanceDetailsFallback" (écran de Clément présent mais incomplet)
 --   ChanceView.Open(key, api)  key = clé de l'offre (ServerLuck2, Luck3, Crate…) ; api = { zone: () -> number?,
---                                    displayOrder: number? }  -- version grise : au-dessus de cet ordre (la boutique)
+--                                    displayOrder: number?,   -- version grise : au-dessus de cet ordre (la boutique)
+--                                    scroller: (() -> ScrollingFrame?)? }  -- la liste qui défile derrière
 --   ChanceView.Close()
 --   ChanceView.IsOpen() -> boolean
 --   ChanceView.Concerns(key) -> boolean   offre au hasard (ChanceDetails.OfferKind) : elle porte le bouton « Odds »
@@ -117,6 +123,7 @@ end
 export type Api = {
 	zone: () -> number?,
 	displayOrder: number?,
+	scroller: (() -> ScrollingFrame?)?,
 }
 
 local SCREEN_NAME = "UI_ChanceDetails"
@@ -549,7 +556,26 @@ local function dropClones(current: View)
 	built = ""
 end
 
+-- L-1050 point 9 : la liste de la boutique, figée tant que la vue est ouverte (`was` : sa valeur d'avant).
+local frozen: { list: ScrollingFrame, was: boolean }? = nil
+local function thaw()
+	local held = frozen
+	frozen = nil
+	if held then
+		held.list.ScrollingEnabled = held.was
+	end
+end
+local function freeze(api: Api)
+	thaw()
+	local list = if api.scroller and LiveFeatures.On("Screens2512") then api.scroller() else nil
+	if list then
+		frozen = { list = list, was = list.ScrollingEnabled }
+		list.ScrollingEnabled = false
+	end
+end
+
 local function dropView(current: View)
+	thaw()
 	for _, connection in current.connections do
 		connection:Disconnect()
 	end
@@ -1203,6 +1229,13 @@ function ChanceView.Open(key: string, api: Api)
 		keep(connectClick(resolved.zoneNext, function()
 			setZone(zone + 1)
 		end))
+		local function check()
+			if not ChanceView.IsOpen() then
+				thaw() -- éteint par un autre code, ou écran refait
+			end
+		end
+		keep(resolved.screen:GetPropertyChangedSignal("Enabled"):Connect(check))
+		keep(resolved.screen.AncestryChanged:Connect(check))
 	end
 	local current = view :: View
 	if current.screen:GetAttribute(CODE_FALLBACK_ATTRIBUTE) == true and api.displayOrder then
@@ -1218,12 +1251,14 @@ function ChanceView.Open(key: string, api: Api)
 	picks = 0 -- OddsConform : le minimum garanti d'abord
 	currentKey = key
 	current.screen.Enabled = true
+	freeze(api)
 	ChanceView.Refresh()
 end
 
 function ChanceView.Close()
 	local current = view
 	currentKey = nil
+	thaw()
 	if current and isShown(current.screen) then
 		turnOff(current.screen)
 	end

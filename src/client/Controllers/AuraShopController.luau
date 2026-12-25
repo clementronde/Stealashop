@@ -492,6 +492,57 @@ local function applyAuraTab(current: Shop)
 	end
 end
 
+-- L-1050 point 8 (Clément, 25/12 : « la barre horizontale est bloquée, on ne voit pas le dernier » ; Features.Screens2512 /
+-- …Dev, lu au branchement de l'écran). Même cause et même remède que la boutique d'armes le 03/12 (WeaponShopController.fitCanvas) :
+-- l'AutomaticCanvasSize de List s'arrête avant la fin d'un UIGridLayout qui défile en X, d'autant plus court qu'il y a de cartes
+-- (27 trails). Le canvas prend la largeur du contenu ; la CellSize de Clément, en Scale, est posée en pixels sur la fenêtre
+-- visible, sinon elle se lirait sur le canvas, qui grandirait sans fin. Écran livré avec un canvas en Scale (celui de Clément du
+-- 25/12) : sa CellSize se lit déjà sur ce canvas, la part de la fenêtre est donc CellSize.X.Scale × CanvasSize.X.Scale (1/27 × 9 =
+-- 1/3) ; l'ancien (canvas à 0) : CellSize.X.Scale. Taille de Clément gardée par layout : un écran rebranché la retrouve.
+local baseCellSize: { [UIGridLayout]: UDim2 } = setmetatable({}, { __mode = "k" }) :: any
+local function fitCanvas(list: Instance?, keep: (RBXScriptConnection?) -> ())
+	local module = Shared:FindFirstChild("LiveFeatures")
+	local ok, on = pcall(function(): any
+		return (require :: any)(module).On("Screens2512")
+	end)
+	if not ok or on ~= true or list == nil or not list:IsA("ScrollingFrame") then
+		return
+	end
+	local frame = list :: ScrollingFrame
+	local found = frame:FindFirstChildOfClass("UIGridLayout")
+	if found == nil or frame.ScrollingDirection ~= Enum.ScrollingDirection.X then
+		return
+	end
+	local grid = found :: UIGridLayout
+	local made, share = grid.CellSize, frame.CanvasSize.X.Scale
+	local cell = baseCellSize[grid]
+		or (if share > 0 then UDim2.new(made.X.Scale * share, made.X.Offset, made.Y.Scale, made.Y.Offset) else made)
+	baseCellSize[grid] = cell
+	local function refit()
+		local window = frame.AbsoluteWindowSize
+		if window.X <= 0 or window.Y <= 0 then
+			return
+		end
+		local size = UDim2.fromOffset(math.floor(cell.X.Scale * window.X + cell.X.Offset), math.floor(cell.Y.Scale * window.Y + cell.Y.Offset))
+		if grid.CellSize ~= size then
+			grid.CellSize = size
+		end
+		local padding = frame:FindFirstChildOfClass("UIPadding")
+		local sides = if padding
+			then (padding.PaddingLeft.Scale + padding.PaddingRight.Scale) * frame.AbsoluteSize.X + padding.PaddingLeft.Offset + padding.PaddingRight.Offset
+			else 0
+		frame.AutomaticCanvasSize = Enum.AutomaticSize.None
+		local canvas = UDim2.fromOffset(math.ceil(grid.AbsoluteContentSize.X + sides), 0)
+		if frame.CanvasSize ~= canvas then
+			frame.CanvasSize = canvas
+		end
+	end
+	keep(frame:GetPropertyChangedSignal("AbsoluteWindowSize"):Connect(refit))
+	keep(frame:GetPropertyChangedSignal("AbsoluteSize"):Connect(refit))
+	keep(grid:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(refit))
+	refit()
+end
+
 local function bind(gui: ScreenGui)
 	local old = shop
 	if old then
@@ -533,6 +584,7 @@ local function bind(gui: ScreenGui)
 			end
 		end))
 	end
+	fitCanvas(if template then template.Parent else nil, keep)
 	keep(onClick(Find.path(gui, "CloseButton"), closeShop))
 	keep(onClick(Find.path(gui, "Tabs.AurasTab"), function()
 		if aurasRemoved() then
