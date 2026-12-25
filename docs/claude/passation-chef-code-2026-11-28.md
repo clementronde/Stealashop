@@ -20,7 +20,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **Codé le 25/12 au matin** (neuf demandes de Clément, « Lance tout ») : film court du home run, premier voleur servi, cartes de la boutique braquée, annonces version 4, REVENGE à trois, Fortune Vault, disco, panneaux, sons du chargement ; rapports `agents-rapport/*-2512b.md`. **Cantin joue les essais lui-même** ; Clément pose ses écrans (L-1050, L-1053).
 
-**À coder ensuite**, après l'accord de Cantin : auras du grimoire et du Graal (L-1054) ; panneau admin v16 (L-1055) ; noms des coups des 14 armes (L-1034) ; L-1046 serrurier ; récompenses des nuits 2 à 5, dont BAT BAT (L-1043). **Ne plus rien proposer** sur la sortie du tapis en marchant.
+**À coder ensuite**, après l'accord de Cantin : panneau admin v16 (L-1055) ; noms des coups des 14 armes (L-1034) ; L-1046 serrurier ; récompenses des nuits 2 à 5, dont BAT BAT (L-1043). **Ne plus rien proposer** sur la sortie du tapis en marchant.
 
 **Boutique v38** (L-1008) : la caisse à 5 objets se vend au DEV. PROD : `ExclusiveCrateFive`, écran v38 et panneau du hub à 5 cases dans la même publication, après un achat essayé par Cantin (`agents-rapport/boutiquev38-2312.md`). **Attend aussi Cantin** : `docs/claude/topos/2026-12-23_choix-sans-toi.md` ; produits du bouclier et des offres d'un coup ; paliers en cadeau ; notifications `GiftUnlocked` et `DailyReady`.
 
