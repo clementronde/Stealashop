@@ -159,7 +159,11 @@ local FLASH_MARKER = "Flash"
 local ANIMATIONS = "Animations"
 local NIGHT_PHASE = "NightPhase" -- attribut du Workspace (NightCycleService)
 -- Nuit sans foule. Cantin 23/12 (NightStreetOpen, attribut du Workspace) : rue ouverte la nuit, la foule vient comme le jour.
+-- ULTRA PERFORMANCE (Cantin 25/12, Config/Settings.UltraAttribute) : jamais de foule, elle n'est que décor.
 local function crowdOff(): boolean
+	if Players.LocalPlayer:GetAttribute("UltraPerfMode") == true then
+		return true
+	end
 	return not CROWD.AtNight and Workspace:GetAttribute(NIGHT_PHASE) == "Night" and Workspace:GetAttribute("NightStreetOpen") ~= true
 end
 local HEIST_OPEN = "HeistOpen" -- a288 : attribut du magasin (StoreHeistService), true de la casse à la fermeture
@@ -919,7 +923,7 @@ local function form(store: Model, thief: Player, now: number, hold: boolean)
 	if last and now - last < CROWD.Cooldown then
 		return
 	end
-	if crowdOf(store) or Settings.UltraPerf(localPlayer) then -- ULTRA PERFORMANCE (Cantin 25/12) : pas de foule, elle n'est que décor
+	if crowdOf(store) then
 		return
 	end
 	local low = lowEnd()

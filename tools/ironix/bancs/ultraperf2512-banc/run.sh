@@ -96,10 +96,12 @@ if [ "${MUTANTS:-1}" = 1 ]; then
 	C=client/Controllers
 	mutant "objets toujours animés" lecteurs $C/ItemIdleController.luau 's/ and not Settings\.UltraPerf\(Players\.LocalPlayer\)//' "objet exposé au repos en ULTRA"
 	mutant "boucles toujours jouées" lecteurs $C/ItemLoopController.luau 's/ and not Settings\.UltraPerf\(Players\.LocalPlayer\)//' "boucles des objets arrêtées"
-	mutant "mutation toujours animée" lecteurs $C/MutationFxController.luau 's/local still = Settings\.UltraPerf\(Players\.LocalPlayer\)/local still = false/' "posée une fois"
+	mutant "mutation toujours animée" lecteurs $C/MutationFxController.luau 's/local still = Players[^\n]*/local still = false/' "posée une fois"
 	mutant "mutation jamais posée" lecteurs $C/MutationFxController.luau 's/not \(still and not fx\.bursting and fx\.lastAnchor == fx\.anchor\.CFrame\)/not still/' "posée une fois"
 	mutant "geste de l'invite" lecteurs $C/PromptDynamicController.luau 's/ or PlayerSettings\.UltraPerf\(localPlayer\)//' "à sa taille tout de suite"
 	mutant "contours gardés" lecteurs $C/OutlineController.luau 's/if not ultra and /if /' "contour d'un élément : éteint"
+	mutant "foule quand même" lecteurs $C/WitnessCrowdController.luau 's/GetAttribute\("UltraPerfMode"\) == true/GetAttribute("Autre") == true/' "foule : refusée"
+	mutant "auras sourdes" lecteurs $C/CosmeticController.luau 's/ or toggle\.Key == "Ultra"//' "n'écoute que VISUAL EFFECTS"
 	mutant "vitre creusée" lecteurs $C/ShatterController.luau 's/ or Settings\.UltraPerf\(player\) then/ then/' "jamais en ULTRA"
 	mutant "secousses gardées" lecteurs $C/UI/CameraShake.luau 's/Settings\.UltraPerf\(Players\.LocalPlayer\) or //' "secousses : aucune"
 	mutant "un lecteur sourd" lecteurs $C/PotionController.luau 's/Settings\.OnVfxChanged\(localPlayer, function/localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function/' "n'écoute que VISUAL EFFECTS"

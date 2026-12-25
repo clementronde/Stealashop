@@ -342,6 +342,9 @@ local function stop(mine: number)
 	for inst in hidden do
 		push(inst)
 	end
+	for inst in watched do
+		push(inst) -- parti de Lighting pendant le mode : rendu quand même
+	end
 	sweep(mine)
 end
 

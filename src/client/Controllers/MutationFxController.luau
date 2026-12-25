@@ -67,7 +67,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local MutationFx = require(Config:WaitForChild("MutationFx"))
-local Settings = require(Config:WaitForChild("Settings"))
 local Mutations = require(Config:WaitForChild("Mutations"))
 -- a317 (L-304 point 3) : avec Config/DisplayMotion.Enabled, tout objet exposé flotte (ItemIdleController) : il compte
 -- comme animé (saut de Glitch sur une copie, doubles replacés à chaque image). Facultatif : bancs plus anciens.
@@ -1578,8 +1577,8 @@ local function onHeartbeat(dt: number)
 	end
 	local t = os.clock()
 	-- ULTRA PERFORMANCE (Cantin 25/12) : l'effet est posé une fois (couleurs, doubles), puis seulement replacé si l'objet
-	-- bouge ; un saut de Glitch en cours finit. Les textes gardent leur dernière pose.
-	local still = Settings.UltraPerf(Players.LocalPlayer)
+	-- bouge ; un saut de Glitch en cours finit. Les textes gardent leur dernière pose. Attribut : Config/Settings.UltraAttribute.
+	local still = Players.LocalPlayer ~= nil and Players.LocalPlayer:GetAttribute("UltraPerfMode") == true
 	for _, entry in entries do
 		local fx = entry.fx
 		if fx and fx.shown and fx.onScreen and not (still and not fx.bursting and fx.lastAnchor == fx.anchor.CFrame) then

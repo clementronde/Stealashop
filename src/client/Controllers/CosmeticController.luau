@@ -843,15 +843,16 @@ function CosmeticController.Start()
 		othersCutOne(inst) -- SettingsFix : rien tant qu'OTHERS' AURAS est sur ON
 		trackTrail(inst) -- L-661 : rien interrupteur coupé
 	end)
-	Settings.OnVfxChanged(localPlayer, function()
+	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
 		applyVfx()
 		update()
 	end)
 	applyVfx()
 	-- SettingsFix : OTHERS' AURAS et PERFORMANCE MODE (attributs posés seulement interrupteur allumé).
 	for _, toggle in Settings.Toggles do
-		if toggle.Key == "Others" or toggle.Key == "Perf" then
+		if toggle.Key == "Others" or toggle.Key == "Perf" or toggle.Key == "Ultra" then
 			localPlayer:GetAttributeChangedSignal(toggle.Attribute):Connect(function()
+				applyVfx() -- ULTRA PERFORMANCE (Cantin 25/12) vaut VISUAL EFFECTS sur OFF ; sinon rien à faire
 				applyOthers()
 				update()
 			end)

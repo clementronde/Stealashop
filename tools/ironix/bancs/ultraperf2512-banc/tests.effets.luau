@@ -149,6 +149,7 @@ do -- 2. allumé : ce qui est coupé, ce qui reste
 	check(dead(lateDust), "revenu : allégé de nouveau")
 
 	-- 6. éteint : tout revient
+	lateBloom.Parent = nil -- parti de Lighting
 	ultra(false)
 	frames(30)
 	before[s.night].Enabled = true

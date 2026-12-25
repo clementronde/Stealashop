@@ -270,22 +270,28 @@ end
 
 do -- foule, creux de la vitre, secousses, éclats
 	local formed, carved = 0, 0
+	local crowdOff = take("WitnessCrowdController", "local function crowdOff(", {
+		CROWD = { AtNight = false }, NIGHT_PHASE = "NightPhase", Workspace = { GetAttribute = function()
+			return nil
+		end },
+	})
 	local form = take("WitnessCrowdController", "local function form(", {
-		lastAt = {}, crowds = {}, CROWD = { Cooldown = 10, MaxCrowds = 3 }, crowdOf = function()
+		lastAt = {}, crowds = {}, CROWD = { Cooldown = 10, MaxCrowds = 3 }, crowdOff = crowdOff, crowdOf = function()
 			return nil
 		end,
 		lowEnd = function()
-			formed += 1
 			return false
 		end,
-		crowdOff = function()
-			return true -- la suite (création des personnes) n'est pas jouée ici
+		rootOf = function()
+			formed += 1 -- la suite (création des personnes) n'est pas jouée ici
+			return nil
 		end,
+		Workspace = {},
 	})
 	form("magasin", ada, 0, true)
 	ultra(true)
 	form("magasin", ada, 0, true)
-	check(formed == 1, "foule : refusée en ULTRA, tentée sans")
+	check(formed == 1, "foule : refusée en ULTRA, formée sans")
 	ultra(nil)
 
 	local carveHit = take("ShatterController", "local function carveHit(", {
@@ -403,7 +409,8 @@ do -- suivi du réglage : plus aucun lecteur n'écoute VISUAL EFFECTS seul
 	check(called == 2, "OnVfxChanged : VISUAL EFFECTS et ULTRA PERFORMANCE")
 	for name, source in SOURCES do
 		if string.find(source, "GetAttributeChangedSignal(Settings.VfxAttribute)", 1, true) and not string.find(name, "SettingsController", 1, true) then
-			check(string.find(name, "shared/Config/Settings", 1, true) ~= nil, name .. " : n'écoute que VISUAL EFFECTS")
+			local both = string.find(name, "shared/Config/Settings", 1, true) ~= nil or string.find(source, 'toggle.Key == "Ultra"', 1, true) ~= nil -- CosmeticController
+			check(both, name .. " : n'écoute que VISUAL EFFECTS")
 		end
 	end
 end
