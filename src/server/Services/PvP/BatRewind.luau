@@ -46,6 +46,7 @@ export type View = {
 	Look: Vector3, -- son regard, à plat
 	At: number, -- instant (os.clock) de l'image qu'il voyait
 	Slip: number, -- studs déjà pris sur Bat.SeenHit.MaxStuds (Later)
+	Missed: boolean, -- posé par Seen : un joueur a été refusé pour sa place sur cette scène
 }
 
 -- Relevé d'un joueur : anneau de SIZE places (0,8 s et plus à 60 Hz : 0,4 s de retour, plus l'attente d'un coup gardé).
@@ -180,12 +181,13 @@ function BatRewind.ViewOf(hitter: Player, root: BasePart, now: number, params: R
 		Look = flat(root.CFrame.LookVector),
 		At = now - math.min(network + rules.ViewSeconds, rules.MaxSeconds),
 		Slip = 0,
+		Missed = false,
 	}
 end
 
 function BatRewind.Later(view: View, root: BasePart, waited: number): View
 	local slip = walkSpeedOf(root) * math.abs(waited - Bat.Rewind.UpSeconds)
-	return { From = root.Position, Look = flat(root.CFrame.LookVector), At = view.At, Slip = slip }
+	return { From = root.Position, Look = flat(root.CFrame.LookVector), At = view.At, Slip = slip, Missed = false }
 end
 
 function BatRewind.Seen(view: View, target: Player, root: BasePart, minDot: number, now: number): (Vector3?, string)
@@ -211,6 +213,7 @@ function BatRewind.Seen(view: View, target: Player, root: BasePart, minDot: numb
 			reason = refusal
 		end
 	end
+	view.Missed = true
 	return nil, reason
 end
 

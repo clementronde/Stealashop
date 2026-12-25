@@ -394,7 +394,7 @@ end
 
 local function fireSwing()
 	Net.Client.SwingBat:Fire()
-	local ok, shown = pcall(predictPush)
+	local ok, shown = pcall(predictPush, nil)
 	if not (ok and shown) then
 		predictHit()
 	end
@@ -856,7 +856,7 @@ local function watchHits(other: Player)
 				MarkerSounds.play(Bat.HitSound, rootOf(other))
 			end
 			local swing = pending
-			if swing and swing.LaunchedAt and swing.Target and swing.Target.Player == other then
+			if swing and swing.LaunchedAt and swing.Confirmed == nil and (swing.Target == nil or swing.Target.Player == other) then
 				swing.Confirmed = show -- BatSeenHit : la batte n'est pas encore arrivée, l'effet part avec elle
 			else
 				show()

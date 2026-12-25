@@ -409,6 +409,7 @@ if MEASURE then
 		check(percent(all.wrong, all.missed) <= 3, `vus manqués, comptés : 3 % au plus ({percent(all.wrong, all.missed)})`)
 		check(percent(results["170 studs/s"].contactRefused, results["170 studs/s"].contact) <= 12, "même à 170 studs/s : 12 % au plus")
 	else
+		check(TRACE == 1754337099, `coupé : gestes, envois, sons et coups comptés identiques à ceux de 8b0dda89 ({TRACE})`) -- relevé sur 8b0dda89
 		check(percent(all.false_, all.shocks) >= 15, `coupé : le défaut signalé est bien là ({percent(all.false_, all.shocks)} % de faux chocs)`)
 	end
 end
@@ -473,6 +474,10 @@ if ON then
 	wallAt(2.5)
 	local r = trial(0.2, 100, fixed(still, X, always(X * 5)))
 	check(not r.Hit and r.Shocks == 0 and r.Puffs == 1, "un mur entre les deux : ni coup ni choc, le souffle seul")
+	noWalls()
+	table.insert(walls, make("Part", { Name = "Pane", Anchored = true, CanCollide = true, Size = Vector3.new(1, 40, 40), CFrame = CFrame.new(CLI + X * 2.5) }, Workspace))
+	r = trial(0.05, 40, fixed(still, X, always(X * 5)))
+	check(r.Hit and r.Shocks == 1 and near(r.ShockAt, IMPACT, HZ), `obstacle à l'écran que le serveur laisse passer (sa propre vitre) : choc confirmé, à l'Impact ({r.ShockAt})`)
 	noWalls()
 	wallAt(10)
 	r = trial(0.1, 140, fixed(function(t)

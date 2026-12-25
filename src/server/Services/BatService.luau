@@ -694,7 +694,7 @@ local function candidateFor(
 	botPlot: Model?,
 	view: any?, -- BatServerRewind : la scène vue par le frappeur (BatRewind.ViewOf)
 	swing: boolean? -- L-1044 : coup de batte d'un joueur (ni bot, ni équipement)
-): (Candidate?, string, boolean?) -- 3e : refusé pour sa place sur la scène vue (BatServerRewind)
+): (Candidate?, string)
 	local root, humanoid = bodyOf(other)
 	if root == nil or humanoid == nil then
 		return nil, "pas de personnage vivant"
@@ -724,7 +724,7 @@ local function candidateFor(
 		local refusal: string
 		seen, refusal = BatRewind.Seen(view, other, root, if v2 then FRONT_MIN_DOT_V2 else FRONT_MIN_DOT, now)
 		if seen == nil then
-			return nil, refusal, true
+			return nil, refusal
 		end
 		distance = (seen - view.From).Magnitude
 	end
@@ -1144,12 +1144,11 @@ local function resolveSwing(player: Player, root: BasePart, now: number, view: a
 	local shieldRefused = false
 	local freeShieldRefused = false -- a503
 	local duelRefused = false -- L-1036
-	local misplaced = false -- BatSeenHit
 	for _, other in Players:GetPlayers() do
 		if other == player then
 			continue
 		end
-		local candidate, reason, place = candidateFor(player, root, hitterSafe, other, now, nil, nil, view, true)
+		local candidate, reason = candidateFor(player, root, hitterSafe, other, now, nil, nil, view, true)
 		if candidate then
 			local current = best
 			if
@@ -1160,7 +1159,6 @@ local function resolveSwing(player: Player, root: BasePart, now: number, view: a
 				best = candidate
 			end
 		else
-			misplaced = misplaced or place == true
 			duelRefused = duelRefused or reason == DUEL_REFUSAL
 			local otherRoot = bodyOf(other)
 			if otherRoot and (otherRoot.Position - root.Position).Magnitude <= Bat.Range * REFUSAL_LOG_RANGE then
@@ -1180,7 +1178,7 @@ local function resolveSwing(player: Player, root: BasePart, now: number, view: a
 			return false
 		end
 		if held then
-			return misplaced
+			return view.Missed
 		end
 		if (shieldRefused or freeShieldRefused) and now - (lastShieldNotice[player] or -math.huge) >= SHIELD_NOTICE_INTERVAL then
 			lastShieldNotice[player] = now
@@ -1188,7 +1186,7 @@ local function resolveSwing(player: Player, root: BasePart, now: number, view: a
 		elseif not (shieldRefused or freeShieldRefused) then
 			glassHint(player, root, now) -- L-824
 		end
-		return misplaced
+		return view ~= nil and view.Missed
 	end
 	if held and not AntiCheatService.Verify(player) then
 		return false -- téléporté pendant l'attente
