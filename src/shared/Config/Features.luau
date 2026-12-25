@@ -5803,6 +5803,11 @@ local Features = {
 	-- chargement : pris au prochain serveur. false = les treize entre les anciens, un par niveau, comme avant.
 	TreadmillNewLast = true,
 	TreadmillNewLastDev = true,
+	-- L-1052 (Clément 25/12) : UI_Revenge montre jusqu'à trois voleurs à la fois, un bouton par vol (TheftScreensController ; il faut
+	-- Revenge et la bande Panel/Others). Lu au démarrage du client. Achats Robux : PROD après l'essai de Cantin. false, ou bande
+	-- absente = une offre après l'autre, comme avant, exactement.
+	RevengeList = false,
+	RevengeListDev = true,
 }
 
 export type Features = typeof(Features)
