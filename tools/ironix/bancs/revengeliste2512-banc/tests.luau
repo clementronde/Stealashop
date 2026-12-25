@@ -359,6 +359,8 @@ fine(0.3)
 is("EVE|99 BOB|49 DAN|19", "livrée 0,05 s après le toucher : rien ne bouge sous le doigt")
 check(own(1, "ActionLabel") == "ONE MOMENT...", "son bouton ne propose plus rien")
 click(1)
+fine(0.95)
+click(1) -- plus de 1,2 s après la demande, moins d'une seconde après le toucher : la ligne est encore là
 buys("", "une offre finie ne se redemande pas")
 fine(1.2)
 is("BOB|49 DAN|19 -", "1 s sans toucher : Bob passe en grand, Dan seul dans la bande")

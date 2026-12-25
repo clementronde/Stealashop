@@ -9,7 +9,7 @@ my %m = (
 	sourd => ['if os.clock() < (current.ReadyAt[place] or 0) then', 'if false then'],
 	doigt => ['if now - current.TouchedAt < STILL then', 'if false then'],
 	appui => ['button.GuiState == Enum.GuiState.Press', 'false'],
-	pendant => ["	local card = pending(current)\n	if card then\n", "	local card = pending(current)\n	if card then\n		arrange(current, now)\n"],
+	pendant => ["	if card then\n		if now - card.PhaseAt", "	if card then\n		arrange(current, now)\n		if now - card.PhaseAt"],
 	voleur => ['(thief ~= nil and each.UserId == thief)', 'false'],
 	expire => ['if state ~= "Expired" and panel', 'if panel'],
 	annule => ['	current.TouchedAt = os.clock()
