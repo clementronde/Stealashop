@@ -33,6 +33,8 @@ local MUTANTS = {
 	prise = { "on", PVP, "\tif hold.Quick then\n\t\tPvPService.QuickGrab(player, true, plot)", "\tif false then\n\t\tPvPService.QuickGrab(player, true, plot)" }, -- L-1051 : dépense dans takeHeld
 	rate = { "on", PVP, "\tif thefts[player] == nil then\n\t\treturn -- pas pris", "\tif thefts[player] == nil then\n\t\tif hold.Quick then PvPService.QuickGrab(player, true, plot) end\n\t\treturn -- pas pris" },
 	sol = { "on", PVP, "if PvPService.QuickGrab(player, false, plot) then -- L-905 (floor", "if false then -- L-905 (floor" },
+	fileattend = { "file", PVP, "if firstComeOn() and behindAnother(hold", "if firstComeOn() and not hold.Quick and behindAnother(hold" }, -- L-1051 : passe devant
+	filedepense = { "file", PVP, "\t\thold.Done = true\n", "\t\thold.Done = true\n\t\tif hold.Quick then PvPService.QuickGrab(player, true, hold.Plot) end\n" },
 	-- verrou
 	perdu = { "on", SERVICE, "if owed - left > 1 then", "if false then" },
 	repose = { "on", SERVICE, "arm(player, plot, owed - left)", "arm(player, plot, 1800)" },
@@ -82,6 +84,11 @@ local MUTANTS = {
 	fenetre = { "on", SERVICE, "\tif offered ~= key then\n\t\treturn\n\tend\n", "" },
 }
 local PASS = if MUTANT then assert(MUTANTS[MUTANT], "mutant inconnu")[1] else SCENARIO
+local FILE = PASS == "file" -- L-1051 : « on » avec Features.StealFirstCome, et un voleur qui a commencé avant l'acheteur
+if FILE then
+	PASS = "on"
+	CLASS_EVENTS.TriggerEnded = true -- absent du faux Roblox d'a32
+end
 if MUTANT then -- un mutant s'arrête au premier échec : le banc entier tient dans le délai du lanceur
 	local count, realCheck = 0, check
 	function check(ok, label)
@@ -113,6 +120,7 @@ for name, value in {
 	AdminTargetBoosts = true, -- vrai méga lock (AdminTargetService)
 	OneWindowAtATime = true,
 	BaseShield = true,
+	StealFirstCome = FILE,
 	BeginnerRobShield = true,
 	TutorialSafe = true,
 	TutorialNoPaidOffers = true,
@@ -687,6 +695,30 @@ else
 	check(not tap(bob, 1) and paidOf(bob).QuickGrab == 3, "objet pas pris : achat gardé")
 	DisplayService.Hold = hold
 	advance(0.5)
+	if FILE then
+		standBy(eve, plotA, 1)
+		fireAs(eve, "StealItem", indexA, 1, "Begin")
+		advance(0.5)
+		fireAs(bob, "StealItem", indexA, 1, "Begin")
+		advance(0.2)
+		check(not CarryService.IsCarrying(bob) and paidOf(bob).QuickGrab == 3, "L-1051 : Eve a commencé avant, Bob attend, rien de retiré")
+		advance(0.35)
+		fireAs(eve, "StealItem", indexA, 1, "End")
+		advance(0.2)
+		check(CarryService.IsCarrying(eve) and not CarryService.IsCarrying(bob), "Eve prend l'objet")
+		check(paidOf(bob).QuickGrab == 3 and bob:GetAttribute("PaidQuickGrab") == 3, "les 3 prises payées de Bob lui restent")
+		fireAs(bob, "StealItem", indexA, 1, "Cancel")
+		CarryService.Fail(eve, "Bat")
+		advance(0.5)
+		fireAs(eve, "StealItem", indexA, 1, "Begin")
+		advance(0.2)
+		check(not tap(bob, 1), "tapé puis lâché derrière Eve : rien")
+		fireAs(eve, "StealItem", indexA, 1, "Cancel")
+		advance(0.3)
+		check(not CarryService.IsCarrying(bob) and paidOf(bob).QuickGrab == 3, "Eve lâche ensuite : Bob ne reçoit rien, rien de retiré")
+		moveTo(eve, refsOfShop(plotA).outside)
+		advance(0.2)
+	end
 	check(tap(bob, 1) and paidOf(bob).QuickGrab == 2 and bob:GetAttribute("PaidQuickGrab") == 2, "un appui : pris, 1 prise retirée")
 	check(offerAt(bob, doorE) == nil, "objet porté : rien de proposé")
 	runHome(bob, plotA)

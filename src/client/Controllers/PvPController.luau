@@ -225,6 +225,7 @@ local ContextOffers: any = optionalModule(Config, "ContextOffers")
 local function holdTime(plot: Instance): number
 	return if ContextOffers ~= nil then ContextOffers.HoldTime(localPlayer, plot, PvP.StealGrabTime) else PvP.StealGrabTime
 end
+local FIRST_COME: boolean = FeaturesCfg.StealFirstCome == true or (FeaturesCfg.StealFirstComeDev == true and ProductIdsCfg.IsDev == true) -- L-1051
 local SAFE_ZONE_PANELS: boolean = SafeZoneApi ~= nil
 	and (FeaturesCfg.ShopInfoSafeZone == true or (FeaturesCfg.ShopInfoSafeZoneDev == true and ProductIdsCfg.IsDev == true))
 
@@ -409,6 +410,7 @@ local function makePrompt(watch: ItemWatch, plot: Model)
 	prompt.Enabled = false
 	-- a265 (vague 79) : étape envoyée avec chaque appel ; relâché avant la fin = "Cancel" (le serveur vide le maintien).
 	local holdBegan: number? = nil
+	local tapped = false
 	prompt.PromptButtonHoldBegan:Connect(function()
 		holdBegan = os.clock()
 		Net.Client.StealItem:Fire(plotIndex, slot, "Begin") -- début du maintien
@@ -423,9 +425,19 @@ local function makePrompt(watch: ItemWatch, plot: Model)
 	prompt.Triggered:Connect(function()
 		holdBegan = nil
 		-- Fin du maintien ; sans maintien (Quick Grab, L-905), l'appui n'a pas envoyé de début : c'est lui.
+		tapped = prompt.HoldDuration <= 0
 		Net.Client.StealItem:Fire(plotIndex, slot, if prompt.HoldDuration > 0 then "End" else "Begin")
 		playGrab()
 	end)
+	if FIRST_COME then
+		-- L-1051 : Quick Grab tapé derrière un autre voleur puis relâché perd sa place (déjà pris : sans effet).
+		prompt.TriggerEnded:Connect(function()
+			if tapped then
+				tapped = false
+				Net.Client.StealItem:Fire(plotIndex, slot, "Cancel")
+			end
+		end)
+	end
 	prompt.Parent = part
 	watch.Prompt = prompt
 end

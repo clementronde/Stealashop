@@ -96,6 +96,14 @@ local function lockTimeLeftOn(): boolean
 	local okOn, on = pcall((live :: any).On, "LockTimeLeft")
 	return okOn and on == true
 end
+-- L-1051 : même lecture protégée pour StealFirstCome.
+local function firstComeOn(): boolean
+	local module = Shared:FindFirstChild("LiveFeatures")
+	local ok, on = pcall(function(): any
+		return module ~= nil and (require :: any)(module).On("StealFirstCome") == true
+	end)
+	return ok and on == true
+end
 -- L-467 partie 2 : même lecture protégée pour OpenNowPriceTag (le nom sans « Dev » ; LiveFeatures.On ajoute la variante).
 local function openNowPriceTagOn(): boolean
 	local module = Shared:FindFirstChild("LiveFeatures")
@@ -546,6 +554,7 @@ local function addFloorView(inst: Instance)
 			end
 		end
 		local holdBegan: number? = nil
+		local tapped = false
 		table.insert(
 			view.connections,
 			prompt.PromptButtonHoldBegan:Connect(function()
@@ -567,10 +576,23 @@ local function addFloorView(inst: Instance)
 			view.connections,
 			prompt.Triggered:Connect(function()
 				holdBegan = nil
+				tapped = prompt.HoldDuration <= 0
 				fire(if prompt.HoldDuration > 0 then "End" else "Begin") -- fin du maintien ; sans maintien (Quick Grab, L-905) : début
 				playAnimation("Grab")
 			end)
 		)
+		if firstComeOn() then
+			-- L-1051 : Quick Grab tapé derrière un autre voleur puis relâché perd sa place, comme dans PvPController.
+			table.insert(
+				view.connections,
+				prompt.TriggerEnded:Connect(function()
+					if tapped then
+						tapped = false
+						fire("Cancel")
+					end
+				end)
+			)
+		end
 		prompt.Parent = promptParent
 		view.stealPrompt = prompt
 	end

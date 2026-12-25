@@ -5803,10 +5803,10 @@ local Features = {
 	-- chargement : pris au prochain serveur. false = les treize entre les anciens, un par niveau, comme avant.
 	TreadmillNewLast = true,
 	TreadmillNewLastDev = true,
-	-- L-1051 (Clément 25/12) : une prise commencée avant que le propriétaire verrouille va au bout, le voleur part avec l'objet ; boutique
-	-- déjà verrouillée, aucune prise ne commence. Plusieurs voleurs sur le même objet : il va au premier qui a commencé et tient
-	-- toujours, Quick Grab compris (PvPService, « Premier commencé, premier servi »). Lu à chaque prise. Vol entre joueurs : PROD après
-	-- l'essai à deux de Cantin. false = le premier qui finit, comme avant, exactement.
+	-- L-1051 (Clément 25/12) : une prise commencée avant que le propriétaire verrouille va au bout, le voleur part avec l'objet
+	-- (enfermé par le mini-jeu du verrou, il peut encore en commencer une, comme avant). Plusieurs voleurs sur le même objet : il va
+	-- au premier qui a commencé et tient toujours, Quick Grab compris (PvPService, « Premier commencé, premier servi » ; PvPController
+	-- et UnboxController : Quick Grab relâché). Lu à chaque prise. Vol entre joueurs : PROD après l'essai à deux de Cantin. false = le premier qui finit, comme avant, exactement.
 	StealFirstCome = false,
 	StealFirstComeDev = true,
 }

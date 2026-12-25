@@ -36,7 +36,7 @@ nuit-H nuit-V mort-H mort-V mortfrappeur-H mortfrappeur-V depart-H depart-V came
 absents-H sansanimation-H renfort-O ouvert-H deverrouille-H autrescene-H duel-H tuto-H portee-H nuitavant-H vide-V
 police-a police-b policeabsente-P policenuit-P policereduite-P policemouvement-P policetuto-P policerue-P policestopnuit-P policemort-P policeerreur-P policedouble-P policedepart-P ramasse-P ramassetard-O fenetre-O fenetreerreur-O fenetrecoupee-O arretabime-O colis coupe"
 REEL_MUTANTS="^mut-(reel|verrou[a-z]|menteur)" # mut-verrou, sans suite : la règle d'avant
-REEL="reeldedans-H-4 reeldedans-V-4 reeldedans-H-2 reeldedans-V-5 reelporte-H reelmeuble-H reelplein-H reeldehors-H reeldehors-V reelmur-H reelcoince-H reelfuyard-H reelrenfort-H reeldeuxcoups-H reelpassant-H reelpoursuivi-H reelrefuse-V reelreduit-V reelnuit-H
+REEL="reeldedans-H-4 reeldedans-V-4 reeldedans-H-2 reeldedans-V-5 reelporte-H reelmeuble-H reelplein-H reeldehors-H reeldehors-V reelmur-H reelcoince-H reelfuyard-H reelrenfort-H reelattente-H reeldeuxcoups-H reelpassant-H reelpoursuivi-H reelrefuse-V reelreduit-V reelnuit-H
 reelverroutard-V reelverroucamera-V reelverroucaisse-V reelverrouerreur-V reelmenteurplaying-O reelmenteurmissing-O reelmenteurloading-O reelmenteurdead-O reelmenteurinvente-O reelmenteurfin-O
 reelverroufrappeur-O reelverroudepart-O reelverroumort-O reelverrouretour-O reelverroureduit-V"
 if [ "${MUTANTS:-}" = "1" ]; then

@@ -7,7 +7,7 @@ local PVP = "server/Services/PvPService.luau"
 -- [nom] = { passage, avant, après }
 local MUTANTS = {
 	sorti = { "on", "local hold = if firstComeOn() then holds[player] else nil\n", "local hold = nil\n" }, -- prise en cours : sorti au verrou
-	debut = { "piege", "if firstComeOn() and GlassExit ~= nil and GlassExit.Locked(", "if false and GlassExit ~= nil and GlassExit.Locked(" },
+	enferme = { "piege", "\tlocal reason, key, message = stealRefusal(player, plot, slotIndex, starting)\n", '\tlocal reason, key, message = stealRefusal(player, plot, slotIndex, starting)\n\tif reason == nil and starting and GlassExit.Locked(plot, Workspace:GetServerTimeNow()) then reason = "verrou" end\n' }, -- l'enfermé ne peut plus commencer
 	ordre = { "on", "if theirs.Order < hold.Order and", "if false and" }, -- le premier qui finit
 	attente = { "on", "xpcall(serveHolds, warnSubStep, now)", "local _ = serveHolds" }, -- le suivant n'est jamais servi
 	perdu = { "on", "if not holdLost(other, theirs, now) then\n\t\t\t\treturn true", "if true then\n\t\t\t\treturn true" }, -- place gardée hors de portée
@@ -19,7 +19,10 @@ local MUTANTS = {
 	boucle = { "on", "\tholdCount += 1\n\tlocal hold: Hold =", "\tlocal old = holds[player]\n\tif old == nil then holdCount += 1 end\n\tlocal holdCount = if old then old.Order else holdCount\n\tlocal hold: Hold =" },
 	expire = { "on", "if now - hold.StartedAt > PvP.StealGrabTime + HOLD_EXPIRY and", "if false and" },
 	delai = { "on", " and not (hold.Done and firstComeOn()) then", " then" }, -- le suivant perd sa place en même temps que le premier
-	rappui = { "on", "if hold and hold.Done and matching and firstComeOn() then", "if false then" },
+	rappui = { "on", "if hold and hold.Done and matching and firstComeOn() and not", "if false and not" },
+	lache = { "on", 'matching and firstComeOn() and not (hold.Quick and phase == "Cancel") then', "matching and firstComeOn() then" }, -- Quick Grab lâché garde sa place
+	boutonlache = { "on", "tapped = prompt.HoldDuration <= 0", "tapped = false", "client/Controllers/PvPController.luau" }, -- le bouton ne dit plus qu'il est lâché
+	redemande = { "on", " and not hold.UnderLock", "" }, -- « Begin » renvoyé sous verrou : jamais sorti
 	coupe = { "off", "(features.StealFirstCome == true or", "(true or" }, -- interrupteur ignoré
 }
 local PASS = if MUTANT then assert(MUTANTS[MUTANT], "mutant inconnu")[1] else SCENARIO
@@ -33,7 +36,7 @@ local function patch(key, from, to)
 	SOURCES[key] = string.sub(source, 1, at - 1) .. to .. string.sub(source, stop + 1)
 end
 if MUTANT then
-	patch(PVP, MUTANTS[MUTANT][2], MUTANTS[MUTANT][3])
+	patch(MUTANTS[MUTANT][4] or PVP, MUTANTS[MUTANT][2], MUTANTS[MUTANT][3])
 	local count, realCheck = 0, check -- un mutant s'arrête au premier échec
 	function check(ok, label)
 		count += 1
@@ -54,6 +57,7 @@ local function both(name, value)
 	setFeature(name, value)
 	setFeature(name .. "Dev", value, true)
 end
+CLASS_EVENTS.TriggerEnded = true -- absent du faux Roblox d'a32
 both("StealFirstCome", ON)
 both("LockTrapGame", TRAP)
 both("LockDuelIntro", TRAP) -- écran de duel : il ne doit pas toucher à la prise en cours
@@ -171,7 +175,6 @@ local id, S = windowIdOf(plot), refsOfShop(plot)
 local bounds = plot:FindFirstChild("Bounds")
 local index = plot:GetAttribute("PlotIndex")
 local FIRST = "%s grabbed it first!"
-local LOCKED = "This shop is locked: too late to steal!"
 
 local function carrier()
 	local names = {}
@@ -276,7 +279,7 @@ section("verrou posé pendant une prise")
 do
 	reset()
 	-- Le bouton d'Eve (vrai PvPController) : il ne doit pas s'éteindre pendant qu'elle tient.
-	Players.LocalPlayer = eve
+	Players.LocalPlayer, CLIENT_PLAYER = eve, eve
 	local panel = requireModule(moduleScript(folder(folder(CONTROLLERS.Parent, "OfEve"), "Controllers"), "PvPController", "client/Controllers/PvPController.luau"), "client")
 	taskLib.spawn(panel.Start)
 	advance(0.5)
@@ -288,6 +291,18 @@ do
 	end
 	local prompt = item and panel.GetPrompt(item)
 	check(prompt ~= nil and prompt.Enabled == true, "bouton « Steal » allumé avant le verrou")
+	-- Quick Grab (invite sans maintien) : tapé puis relâché, le bouton le dit au serveur (interrupteur allumé seulement).
+	prompt.HoldDuration = 0
+	moveTo(eve, S.outside)
+	local calls = #serverCalls("StealItem")
+	prompt.Triggered:Fire(eve)
+	prompt.TriggerEnded:Fire(eve)
+	flush()
+	local list = serverCalls("StealItem")
+	check(list[calls + 1].args[3] == "Begin" and (if ON then list[calls + 2] ~= nil and list[calls + 2].args[3] == "Cancel" else list[calls + 2] == nil), "bouton Quick Grab tapé puis relâché : « Begin », puis « Cancel » (allumé seulement)")
+	prompt.HoldDuration = 1
+	standBy(eve, plot, 1)
+	advance(0.5)
 	local dropped, moved = false, false
 	local at = rootOf(eve).Position
 	local locked = false
@@ -336,21 +351,13 @@ do
 	advance(0.3)
 	check(isInside(eve) == TRAP, "Eve, dedans au verrou, enfermée seulement avec le mini-jeu")
 	if TRAP then
+		check(PvPService.Refusal(eve, plot, true) == nil and plot:GetAttribute("LockedUntil") ~= nil, "enfermée, boutique verrouillée : aucun refus")
 		play({ { 0, function() Begin(eve) end }, { 1, function() End(eve) end } })
-		check((carrier() == "Eve") == not ON, `prise commencée après le verrou : {carrier()}`)
-		check(count(eve, LOCKED) == (if ON then 1 else 0), "message à Eve (allumé seulement)")
-		check((PvPService.Refusal(eve, plot, true) ~= nil) == ON or CarryService.IsCarrying(eve), "aucune offre Quick Grab sous verrou (Refusal)")
-		if ON then
-			QUICK[eve] = 1
-			Begin(eve)
-			advance(0.3)
-			check(carrier() == "personne" and QUICK[eve] == 1, "Quick Grab sous verrou : refusé, rien dépensé")
-			QUICK[eve] = nil
-			advance(8)
-			play({ { 0, function() Begin(eve) end }, { 1, function() End(eve) end } })
-			check(carrier() == "Eve", "verrou fini, toujours dedans : elle peut de nouveau commencer")
-		end
+		check(carrier() == "Eve" and uidOf(eve) == "v-soda", `enfermée, prise commencée après le verrou : l'objet va à {carrier()} (Cantin 17/12 et 25/12)`)
 	end
+	standBy(bob, plot, 2)
+	play({ { 0, function() Begin(bob, 2) end }, { 1, function() End(bob, 2) end } })
+	check(not CarryService.IsCarrying(bob), "Bob, dehors au verrou puis posé dedans (triche) : prise refusée")
 end
 
 if ON then
@@ -498,6 +505,25 @@ if ON then
 	check(carrier() == "Bob" and QUICK[bob] == 0, "premier sur l'objet : pris au tap, une prise dépensée, comme avant")
 	QUICK[bob] = nil
 
+	section("Quick Grab derrière quelqu'un : la place est à qui reste appuyé (Cantin 25/12)")
+	reset()
+	QUICK[bob] = 1
+	play({ { 0, function() Begin(eve) end }, { 0.2, function() Begin(bob) end }, { 0.3, function() Cancel(bob) end }, { 0.4, function() Begin(dan) end }, { 0.8, function() Cancel(eve) end }, { 1.2, function() check(carrier() == "personne" and QUICK[bob] == 1, "Bob a lâché : Eve partie, il ne reçoit rien") end }, { 1.4, function() End(dan) end } }, 0)
+	check(carrier() == "Dan" and QUICK[bob] == 1, "Dan, resté appuyé, a l'objet ; rien de dépensé pour Bob")
+	reset()
+	play({ { 0, function() Begin(eve) end }, { 0.2, function() Begin(bob) end }, { 0.3, function() Cancel(bob) end }, { 0.4, function() Begin(dan) end }, { 1.4, function() End(dan) end }, { 1.5, function() Cancel(eve) end } }, 0.15)
+	check(carrier() == "Dan" and QUICK[bob] == 1, "pareil quand Dan a déjà mené son maintien au bout")
+	QUICK[bob] = nil
+
+	section("« Begin » renvoyé sans fin sous verrou")
+	reset()
+	local again = { { 0, function() Begin(eve) end }, { 0.3, function() lock(8) end } }
+	for i = 1, 5 do
+		table.insert(again, { i * 0.5, function() Begin(eve) end })
+	end
+	play(again, 0.2)
+	check(isInside(eve) == TRAP, if TRAP then "enfermée par le mini-jeu : dedans, comme avant" else "sans mini-jeu : sortie, la prise recommencée sous verrou ne la retient pas")
+
 	section("les protections font tomber la prise, premier et suivants")
 	for _, case in {
 		{ "bouclier acheté", function() assert(BaseShieldService.GrantFor(ada, 5)) end, function() advance(5.2) end, "This shop has a shield!" },
@@ -566,9 +592,8 @@ do
 		if TRAP then
 			lock(5)
 			advance(0.2)
-			local told = count(eve, LOCKED)
 			play({ { 0, function() floor(eve, "Begin") end }, { 1, function() floor(eve, "End") end } })
-			check(carrier() == "personne" and count(eve, LOCKED) == told + 1, "au sol, commencée après le verrou : refusée")
+			check(carrier() == "Eve" and uidOf(eve) == "v-sol", "au sol, enfermée, commencée après le verrou : prise")
 		end
 	end
 end

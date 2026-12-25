@@ -25,6 +25,7 @@ both("HomeRunScene", SWITCHES ~= "off")
 both("PoliceScene", SWITCHES ~= "off")
 both("HomeRunLastThief", string.sub(SCENARIO, 1, 4) == "reel") -- L-1050 point 3 ; les autres : verrou, devant la vitre Pane_FL
 both("RepairWhenEmpty", false)
+both("StealFirstCome", string.find(SCENARIO, "^reelattente") ~= nil) -- L-1051
 local LOCKED_IN = string.find(SCENARIO, "^reelverrou") ~= nil or string.find(SCENARIO, "^reelmenteur") ~= nil
 for _, name in { "ShopLock", "LockTrapGame", "LockDuelIntro", "ShopGlassThrow", "NightCycle", "NightStreetOpen", "BatFreePvP", "SafeZoneBat", "SafeHitInPlace",
 	"LockBrokenDoor", "LockNoCooldown", "LockNoGap", "ShopGlassExitThrough", "ShopGlassRebuildWithInside", "LockExitNoReentry" } do

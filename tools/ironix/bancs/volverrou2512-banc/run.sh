@@ -26,7 +26,7 @@ ROOT="${ROOT%/src}"
 shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on piege off offpiege mut-sorti mut-debut mut-ordre mut-attente mut-perdu mut-quick mut-depense mut-perime mut-bouclier mut-mot mut-boucle mut-expire mut-delai mut-rappui mut-coupe}"
+SCENARIOS="${*:-on piege off offpiege mut-sorti mut-enferme mut-ordre mut-attente mut-perdu mut-quick mut-depense mut-perime mut-bouclier mut-mot mut-boucle mut-expire mut-delai mut-rappui mut-lache mut-boutonlache mut-redemande mut-coupe}"
 LABEL="banc volverrou2512 (vol pendant un verrou, premier commencé premier servi)"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
 if ! grep -q "StealFirstCome = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then
