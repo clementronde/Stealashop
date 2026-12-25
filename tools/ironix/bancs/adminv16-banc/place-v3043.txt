@@ -1,0 +1,1884 @@
+Arbre complet de UI_Admin_V16 et UI_Admin_V16_Phone, relevé dans Studio (place DEV, StarterGui) le 25/12 au soir, après les pièces de Clément
+(v3043). Un espace par niveau ; (x) = Visible false ; {attributs} ; ='texte' ; img = une image est posée ; top = PaddingTop.Scale.
+Sans les UICorner, UIStroke, contraintes et mises en page. Classes abrégées comme dans place-v3024.txt.
+### UI_Admin_V16
+Root:F{F2R=admin_v16}
+ Body:F
+  AdminAbuseSection:F
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+    Fill_4:F
+    Fill_5:F
+     UIGradient:UIGradient
+    Label:Label ='Live now'
+   Label:Label ='Events'
+   Label_2:Label ='Pick events, then press Start. You can run several at once.'
+   SelectAllButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='Select all'
+   ClearButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='Clear'
+   EventList:ScrollingF
+    UIPadding:UIPadding top=0.0221
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     RowIcon:ILabel img
+     EntryName:Label ='Cloverfall'
+     Selected:F(x)
+      Ring:F
+      Check:ILabel img
+     StateLabel:Label
+     ActionLabel:Label
+   AbuseStatus:Label ='Selected: Cloverfall (x2 Luck), Meteor Shower (x1.5 Luck)'
+   Fill:F
+   Label_4:Label ='Duration (min)'
+   MinutesBox:Box
+    UIPadding:UIPadding top=0.2826
+   Label_5:Label ='Send to'
+   ScopeThisButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Fill_4:F
+    Rim:F
+    Label:Label ='This server'
+   ScopeAllButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='All servers'
+   Label_6:Label ='Boost power'
+   FactorList:ScrollingF
+    UIPadding:UIPadding top=0.1000
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Fill_4:F
+     Rim:F
+     EntryName:Label ='x2'
+     Selected:F(x)
+   FactorBox:Box
+    UIPadding:UIPadding top=0.2500
+   LaunchEventButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Icon:ILabel img
+    Label:Label ='Start'
+   StopEventButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Stop selected'
+   RunningList:ScrollingF
+    UIPadding:UIPadding top=0.0225
+    Template:F(x)
+     Fill:F
+     Fill_2:F
+     Icon:ILabel img
+     EntryName:Label ='Cloverfall'
+     StateLabel:Label ='4:12 left'
+     StopButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Rim:F
+      Label:Label ='Stop'
+   Fill_2:F
+   StopAllButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Stop all'
+   Label_7:Label ='Ends every event'
+   MinutesBoxBg:F
+    Fill:F
+    Fill_2:F
+   FactorBoxBg:F
+    Fill:F
+    Fill_2:F
+  GiveSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+    Fill_4:F
+    Fill_5:F
+     UIGradient:UIGradient
+    Label:Label ='Players'
+    KindBar:F
+   Label:Label ='Give'
+   Label_2:Label ='Pick an item, then give it to the player on the right.'
+   SearchRow:F
+    SearchBox:Box
+     UIPadding:UIPadding top=0.2368
+    MutationButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='None'
+     Icon:ILabel img
+    SearchBoxBg:F
+     Fill:F
+     Fill_2:F
+   Fill:F
+   Fill_2:F
+    UIGradient:UIGradient
+   Label_3:Label ='Items'
+   Label_4:Label ='Boxes'
+   Label_5:Label ='Weapons'
+   Label_6:Label ='Trails'
+   Label_7:Label ='Passes'
+   Label_8:Label ='Potions'
+   Label_9:Label ='Mega'
+   ChoiceList:ScrollingF
+    UIPadding:UIPadding top=0.0246
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     ItemIcon:ILabel img
+     EntryName:Label ='Donut'
+     Selected:F(x)
+   Label_10:Label ='Selected: Treasure Chest (Rare, Zone 2)'
+   Label_11:Label ='Mutation'
+   Label_12:Label ='Weight (kg), for your next box only'
+   GiveRow:F
+    GiveButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Give to Night Owl'
+   KindRow:F
+    ItemKindButton:Button
+     Selected:F
+      UIGradient:UIGradient
+     Label:Label ='Items'
+    BoxKindButton:Button
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Boxes'
+    WeaponKindButton:Button
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Weapons'
+    TrailKindButton:Button
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Trails'
+    GamepassKindButton:Button
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Passes'
+    PotionKindButton:Button
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Potions'
+    MegaKindButton:Button
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Mega'
+   TargetBoostSection:F(x){AdminMega=2026-12-25}
+    Cover:F
+     UIGradient:UIGradient
+     Dots:ILabel img
+    Cover:F
+     UIGradient:UIGradient
+     Dots:ILabel img
+    ItemsPillCover:F
+    StatusPanel:F
+     Fill:F
+     Fill_2:F
+    BoostStatus:Label
+    Hint:Label ='For the player on the right.'
+    MegaLuckCard:F
+     Fill:F
+     Icon:ILabel img
+     BoostName:Label ='Mega luck'
+     BoostHint:Label ='Next box, up to x1000'
+     MegaLuckBoxBg:F
+      Fill:F
+      Fill_2:F
+     MegaLuckBox:Box
+      UIPadding:UIPadding top=0.2826
+     MegaLuckButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Rim:F
+      Label:Label ='Give'
+    MegaLockCard:F
+     Fill:F
+     Icon:ILabel img
+     BoostName:Label ='Mega lock'
+     BoostHint:Label ='Locks their shop'
+     MegaLockBoxBg:F
+      Fill:F
+      Fill_2:F
+     MegaLockBox:Box
+      UIPadding:UIPadding top=0.2826
+     MegaLockButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Rim:F
+      Label:Label ='Give'
+    MegaForceCard:F
+     Fill:F
+     Icon:ILabel img
+     BoostName:Label ='Mega force'
+     BoostHint:Label ='One hit breaks glass'
+     MegaForceBoxBg:F
+      Fill:F
+      Fill_2:F
+     MegaForceBox:Box
+      UIPadding:UIPadding top=0.2826
+     MegaForceButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Rim:F
+      Label:Label ='Give'
+    ClearBoostsButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Clear boosts'
+  ForceSection:F(x)
+   WeightBox:Box
+    UIPadding:UIPadding top=0.2143
+   ForceButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='My next box'
+   WeightBoxBg:F
+    Fill:F
+    Fill_2:F
+  StatsSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+    Fill_4:F
+    Fill_5:F
+     UIGradient:UIGradient
+    Label:Label ='Players'
+   Label:Label ='Player'
+   Label_2:Label ='For the player on the right.'
+   CashRow:F
+    Fill:F
+    Icon:ILabel img
+    StatName:Label ='Cash'
+    NowLabel:Label ='Now: $12.4M'
+    CashBox:Box
+     UIPadding:UIPadding top=0.2837
+    GiveCashButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Give cash'
+    CashBoxBg:F
+     Fill:F
+     Fill_2:F
+   SpeedRow:F
+    Fill:F
+    Icon:ILabel img
+    StatName:Label ='Speed'
+    NowLabel:Label ='Now: 420'
+    SpeedBox:Box
+     UIPadding:UIPadding top=0.2837
+    GiveSpeedButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Give speed'
+    SpeedBoxBg:F
+     Fill:F
+     Fill_2:F
+   Label_3:Label ='Very big amounts ask you to confirm.'
+  AnnounceSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   Label:Label ='Announce'
+   Label_2:Label ='A banner on top of every screen, in every server.'
+   Label_3:Label ='Message'
+   AnnounceCount:Label ='38 / 150'
+   AnnounceField:F
+    AnnounceBox:Box
+     UIPadding:UIPadding top=0.0962
+    AnnounceBoxBg:F
+     Fill:F
+     Fill_2:F
+   Label_5:Label ='Duration (s)'
+   SecondsBox:Box
+    UIPadding:UIPadding top=0.2727
+   Label_6:Label ='Preview'
+   Fill:F
+   Fill_2:F
+    UIGradient:UIGradient
+   Icon:ILabel img
+   Label_7:Label ='Sale night in 5 minutes, be ready!'
+   Fill_3:F
+   SendAllButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Send to all servers'
+   ClearAnnounceButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Clear banner'
+   Label_8:Label ='Both ask to confirm.'
+   SecondsBoxBg:F
+    Fill:F
+    Fill_2:F
+   ScopeTitle:Label{AdminMega=2026-12-25} ='Send to'
+   ScopeThisButton:Button{AdminMega=2026-12-25}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F
+     UIGradient:UIGradient
+    Label:Label ='This server'
+   ScopeAllButton:Button{AdminMega=2026-12-25}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='All servers'
+  PollsSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+    Fill_4:F
+    Fill_5:F
+     UIGradient:UIGradient
+    Label:Label ='Live poll'
+   Label:Label ='Polls'
+   Label_2:Label ='Ask a question to everyone in this server.'
+   Label_3:Label ='Question'
+   PollQuestionBox:Box
+    UIPadding:UIPadding top=0.2786
+   Label_4:Label ='Answers'
+   AnswerBox1Row:F
+    AnswerBox1:Box
+     UIPadding:UIPadding top=0.2690
+    AnswerBox1Bg:F
+     Fill:F
+     Fill_2:F
+   AnswerBox2Row:F
+    AnswerBox2:Box
+     UIPadding:UIPadding top=0.2690
+    AnswerBox2Bg:F
+     Fill:F
+     Fill_2:F
+   AnswerBox3Row:F
+    AnswerBox3:Box
+     UIPadding:UIPadding top=0.2690
+    AnswerBox3Bg:F
+     Fill:F
+     Fill_2:F
+   AnswerBox4Row:F
+    AnswerBox4:Box
+     UIPadding:UIPadding top=0.2690
+    AnswerBox4Bg:F
+     Fill:F
+     Fill_2:F
+   Label_5:Label ='Duration'
+   PollDurationList:ScrollingF
+    UIPadding:UIPadding top=0.1177
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='30 s'
+     Selected:F(x)
+   LaunchPollButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Start poll'
+   PollLive:F
+    PollResultList:ScrollingF
+     UIPadding:UIPadding top=0.0302
+     Template:F(x)
+      EntryName:Label ='Zone 2'
+      PercentLabel:Label ='52%'
+      Fill:F
+      Fill_2:F
+      BarFill:F
+       UIGradient:UIGradient
+    EndPollButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='End poll'
+   PollStatus:Label ='23 votes - 0:41 left'
+   PollQuestionBoxBg:F
+    Fill:F
+    Fill_2:F
+  MailSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   Label:Label ='Feedback'
+   Label_2:Label ='Messages sent by players.'
+   DayList:ScrollingF
+    UIPadding:UIPadding top=0.1177
+    Template:F(x)
+     DayButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Fill_4:F
+      Rim:F
+      Label:Label ='Today'
+   CountLabel:Label ='4 messages'
+   MailList:ScrollingF
+    UIPadding:UIPadding top=0.0157
+    Template:F(x)
+     Fill:F
+     Fill_2:F
+     Avatar:ILabel
+     SenderName:Label ='Moon'
+     When:Label ='2h ago'
+     MessageText:Label ='The truck got stuck behind the fountain.'
+  LogSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   Label:Label ='Log'
+   Label_2:Label ='What admins did, newest first.'
+   FilterAll:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Fill_4:F
+    Rim:F
+    Label:Label ='All'
+   FilterMe:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='Me'
+   FilterBans:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='Bans'
+   FilterEvents:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='Events'
+   Label_3:Label ='Time'
+   Label_4:Label ='Who'
+   Label_5:Label ='Action'
+   Label_6:Label ='Server'
+   LogList:ScrollingF
+    UIPadding:UIPadding top=0.0132
+    Template:F(x)
+     Fill:F
+     Time:Label ='14:32'
+     Who:Label ='Bolt'
+     Action:Label ='GiveItem > Night Owl  Treasure Chest'
+     Server:Label ='this'
+  DangerSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+    Fill_4:F
+    Fill_5:F
+     UIGradient:UIGradient
+    Label:Label ='Players'
+   Label:Label ='Reset'
+   Label_2:Label ='For Night Owl. Each one asks you to type RESET. No undo.'
+   ResetList:ScrollingF
+    UIPadding:UIPadding top=0.0178
+    Template:F(x)
+     Fill:F
+     Fill_2:F
+     EntryName:Label ='Cash'
+     ResetItemButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Rim:F
+      Label:Label ='Reset'
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+   Label_3:Label ='Whole profile'
+   Label_4:Label ='Everything goes back to a new account.'
+   ResetRow:F
+    ResetProfileButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Reset all'
+  TeleportSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+    Fill_4:F
+    Fill_5:F
+     UIGradient:UIGradient
+    Label:Label ='Players'
+   Label:Label ='Player'
+   Label_2:Label ='For the player on the right.'
+   ZoneList:ScrollingF
+    UIPadding:UIPadding top=0.0200
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Icon:ILabel img
+     EntryName:Label ='Safe zone'
+     Selected:F(x)
+   Label_3:Label ='One click sends them there.'
+  TitlesSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+    Fill_4:F
+    Fill_5:F
+     UIGradient:UIGradient
+    Label:Label ='Players'
+   Label:Label ='Player'
+   Label_2:Label ='For the player on the right.'
+   TitleOwnerButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Icon:ILabel img
+    Label:Label ='OWNER'
+   TitleOgButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Icon:ILabel img
+    Label:Label ='OG'
+   TitleTesterButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Icon:ILabel img
+    Label:Label ='TESTER'
+    Selected:F
+     Ring:F
+     Check:ILabel img
+   TitleVipButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Icon:ILabel img
+    Label:Label ='VIP'
+   Label_3:Label ='Night Owl has: VIP'
+   GiveTitleButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Give title to Night Owl'
+   RemoveTitleButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Remove title'
+   WeeklyTitle:Label{AdminMega=2026-12-25} ='Titles of the week, until Monday'
+   WeeklyList:ScrollingF{AdminMega=2026-12-25}
+    UIPadding:UIPadding top=0.0714
+    Template:F(x)
+     Fill:F
+     Fill_2:F
+     Avatar:ILabel
+     EntryName:Label ='FASTEST'
+     HolderLabel:Label
+     ValueLabel:Label
+     AwardButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Rim:F
+      Label:Label ='Award'
+  BaseSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+    Fill_4:F
+    Fill_5:F
+     UIGradient:UIGradient
+    Label:Label ='Players'
+   Label:Label ='Player'
+   Label_2:Label ='For the player on the right.'
+   TreadmillRow:F
+    Fill:F
+    Label:Label ='Treadmill'
+    TreadmillLevelLabel:Label ='Level 3'
+    TreadmillMinusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='-'
+    TreadmillPlusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='+'
+   ShopLevelRow:F
+    Fill:F
+    Label:Label ='Shop level'
+    ShopLevelLevelLabel:Label ='Level 5'
+    ShopLevelMinusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='-'
+    ShopLevelPlusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='+'
+   RayonsRow:F
+    Fill:F
+    Label:Label ='Shelves'
+    RayonsLevelLabel:Label ='Level 2'
+    RayonsMinusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='-'
+    RayonsPlusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='+'
+   Label_3:Label ='Changes the level of their shop base.'
+  TargetSection:F(x)
+   PlayerSearchBoxBg:F{AdminMega=2026-12-25}
+    Fill:F
+    Fill_2:F
+   PlayerSearchBox:Box{AdminMega=2026-12-25}
+    UIPadding:UIPadding top=0.2500
+   PlayerList:ScrollingF{AdminMega=2026-12-25}
+    UIPadding:UIPadding top=0.0120
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Selected:F(x)
+      Ring:F
+     Avatar:ILabel
+     NameClip:F
+      EntryName:Label
+      UserLabel:Label
+  PlayerSubTabs:F(x)
+   SubMoneyButton:Button{Page=StatsSection}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='Money'
+   SubTeleportButton:Button{Page=TeleportSection}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='Teleport'
+   SubTitlesButton:Button{Page=TitlesSection}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='Titles'
+   SubBaseButton:Button{Page=BaseSection}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='Base'
+ Header:F
+  Fill:F
+  Fill_2:F
+   UIGradient:UIGradient
+  Dots:ILabel img
+  Stripes:ILabel img
+  Rim:F
+  Icon:ILabel img
+  Title:Label ='ADMIN PANEL'
+  Fill_3:F
+  Fill_4:F
+  ContextBar:F
+   EnvChip:Label ='DEV'
+  RoleChip:Button
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Pattern:ILabel img
+   Rim:F
+   Label:Label ='OWNER'
+  CloseButton:Button
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Pattern:ILabel img
+   Rim:F
+   Label:Label ='X'
+ ResetConfirm:F(x)
+  ConfirmPanel:F
+   Fill:F
+   Fill_2:F
+    UIGradient:UIGradient
+   Rim:F
+   ConfirmText:Label ='Reset all of Night Owl?'
+   Label:Label ='Type RESET to confirm. There is no undo.'
+   ConfirmBox:Box
+    UIPadding:UIPadding top=0.2690
+   CancelButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Cancel'
+   ConfirmButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Confirm'
+   ConfirmBoxBg:F
+    Fill:F
+    Fill_2:F
+  ResetDim:F
+ Tabs:ScrollingF
+  GiveTab:Button{Page=GiveSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Give'
+  AbuseTab:Button{Page=AdminAbuseSection}
+   Selected:F
+   TabIcon:ILabel img
+   Label:Label ='Events'
+  StatsTab:Button{Page=StatsSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Player'
+  AnnounceTab:Button{Page=AnnounceSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Announce'
+  PollsTab:Button{Page=PollsSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Polls'
+  MailTab:Button{Page=MailSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Feedback'
+  LogTab:Button{Page=LogSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Log'
+  ResetTab:Button{Page=DangerSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Reset'
+ StatusLabel:Label
+ ConfirmScrim:F(x)
+ ConfirmDialog:F(x)
+  Fill:F
+  Fill_2:F
+   UIGradient:UIGradient
+  Rim:F
+  DialogTitle:Label ='Send to all servers?'
+  DialogText:Label ='This reaches every server.'
+  DialogNoButton:Button
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Pattern:ILabel img
+   Rim:F
+   Label:Label ='Cancel'
+  DialogYesButton:Button
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Pattern:ILabel img
+   Rim:F
+   Label:Label ='Yes, send'
+  ConfirmBoxBg:F
+   Fill:F
+   Fill_2:F
+### UI_Admin_V16_Phone
+Root:F{F2R=admin_v16}
+ Body:F
+  AdminAbuseSection:F
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   EventList:ScrollingF
+    UIPadding:UIPadding top=0.0361
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     RowIcon:ILabel img
+     EntryName:Label ='Cloverfall'
+     Selected:F(x)
+      Ring:F
+      Check:ILabel img
+     StateLabel:Label
+     ActionLabel:Label
+   MinutesBox:Box
+    UIPadding:UIPadding top=0.3079
+   PowerMenuButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='Boost x2'
+    Icon:ILabel img
+   ScopeMenuButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='To: this server'
+    Icon:ILabel img
+   ClearButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Clear (2)'
+   LaunchEventButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Start'
+   StopEventButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Stop selected'
+   MinutesBoxBg:F
+    Fill:F
+    Fill_2:F
+  GiveSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   SearchRow:F
+    KindMenuButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='Items'
+     Icon:ILabel img
+    SearchBox:Box
+     UIPadding:UIPadding top=0.3011
+    MutationButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='No mutation'
+     Icon:ILabel img
+    SearchBoxBg:F
+     Fill:F
+     Fill_2:F
+   ChoiceList:ScrollingF
+    UIPadding:UIPadding top=0.0349
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     ItemIcon:ILabel img
+     EntryName:Label ='Donut'
+     Selected:F(x)
+   GiveRow:F
+    GiveButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Give to Night Owl'
+   KindRow:F(x)
+    KindRowBg:F
+    ItemKindButton:Button
+     Base:F
+      UIGradient:UIGradient
+     Selected:F
+      UIGradient:UIGradient
+     Label:Label ='Items'
+    BoxKindButton:Button
+     Base:F
+      UIGradient:UIGradient
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Boxes'
+    WeaponKindButton:Button
+     Base:F
+      UIGradient:UIGradient
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Weapons'
+    TrailKindButton:Button
+     Base:F
+      UIGradient:UIGradient
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Trails'
+    GamepassKindButton:Button
+     Base:F
+      UIGradient:UIGradient
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Passes'
+    PotionKindButton:Button
+     Base:F
+      UIGradient:UIGradient
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Potions'
+    MegaKindButton:Button
+     Base:F
+      UIGradient:UIGradient
+     Selected:F(x)
+      UIGradient:UIGradient
+     Label:Label ='Mega'
+   TargetBoostSection:F(x){AdminMega=2026-12-25}
+    Cover:F
+     UIGradient:UIGradient
+     Dots:ILabel img
+    StatusPanel:F
+     Fill:F
+     Fill_2:F
+    BoostStatus:Label
+    MegaLuckCard:F
+     Fill:F
+     Fill_2:F
+     Icon:ILabel img
+     BoostName:Label ='Mega luck'
+     BoostHint:Label ='Next box, up to x1000'
+     MegaLuckBoxBg:F
+      Fill:F
+      Fill_2:F
+     MegaLuckBox:Box
+      UIPadding:UIPadding top=0.3011
+     MegaLuckButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Rim:F
+      Label:Label ='Give'
+    MegaLockCard:F
+     Fill:F
+     Fill_2:F
+     Icon:ILabel img
+     BoostName:Label ='Mega lock'
+     BoostHint:Label ='Locks their shop'
+     MegaLockBoxBg:F
+      Fill:F
+      Fill_2:F
+     MegaLockBox:Box
+      UIPadding:UIPadding top=0.3011
+     MegaLockButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Rim:F
+      Label:Label ='Give'
+    MegaForceCard:F
+     Fill:F
+     Fill_2:F
+     Icon:ILabel img
+     BoostName:Label ='Mega force'
+     BoostHint:Label ='One hit breaks glass'
+     MegaForceBoxBg:F
+      Fill:F
+      Fill_2:F
+     MegaForceBox:Box
+      UIPadding:UIPadding top=0.3011
+     MegaForceButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Rim:F
+      Label:Label ='Give'
+    ClearBoostsButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Clear boosts'
+  ForceSection:F(x)
+   ForceButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='My next box'
+  StatsSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   CashRow:F
+    Fill:F
+    Fill_2:F
+    Icon:ILabel img
+    StatName:Label ='Cash'
+    NowLabel:Label ='Now: $12.4M'
+    CashBox:Box
+     UIPadding:UIPadding top=0.2869
+    GiveCashButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Give cash'
+    CashBoxBg:F
+     Fill:F
+     Fill_2:F
+   SpeedRow:F
+    Fill:F
+    Fill_2:F
+    Icon:ILabel img
+    StatName:Label ='Speed'
+    NowLabel:Label ='Now: 420'
+    SpeedBox:Box
+     UIPadding:UIPadding top=0.2869
+    GiveSpeedButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Give speed'
+    SpeedBoxBg:F
+     Fill:F
+     Fill_2:F
+  AnnounceSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   AnnounceField:F
+    AnnounceBox:Box
+     UIPadding:UIPadding top=0.1351
+    AnnounceBoxBg:F
+     Fill:F
+     Fill_2:F
+     AnnounceCount:Label ='38 / 150'
+   SecondsBox:Box
+    UIPadding:UIPadding top=0.3011
+   Fill:F
+   Fill_2:F
+    UIGradient:UIGradient
+   Icon:ILabel img
+   Label:Label ='Sale night in 5 minutes, be ready!'
+   SendAllButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Send to all servers'
+   ClearAnnounceButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Clear banner'
+   SecondsBoxBg:F
+    Fill:F
+    Fill_2:F
+   ScopeThisButton:Button{AdminMega=2026-12-25}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F
+     UIGradient:UIGradient
+    Label:Label ='This server'
+   ScopeAllButton:Button{AdminMega=2026-12-25}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='All servers'
+  PollsSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   PollQuestionBox:Box
+    UIPadding:UIPadding top=0.2869
+   AnswerBox1Row:F
+    AnswerBox1:Box
+     UIPadding:UIPadding top=0.2869
+    AnswerBox1Bg:F
+     Fill:F
+     Fill_2:F
+   AnswerBox2Row:F
+    AnswerBox2:Box
+     UIPadding:UIPadding top=0.2869
+    AnswerBox2Bg:F
+     Fill:F
+     Fill_2:F
+   AnswerBox3Row:F
+    AnswerBox3:Box
+     UIPadding:UIPadding top=0.2869
+    AnswerBox3Bg:F
+     Fill:F
+     Fill_2:F
+   AnswerBox4Row:F
+    AnswerBox4:Box
+     UIPadding:UIPadding top=0.2869
+    AnswerBox4Bg:F
+     Fill:F
+     Fill_2:F
+   PollDurationList:ScrollingF
+    UIPadding:UIPadding top=0.1035
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='30 s'
+     Selected:F(x)
+   PollLive:F
+    EndPollButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='End poll (0:41)'
+   LaunchPollButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Start poll'
+   PollQuestionBoxBg:F
+    Fill:F
+    Fill_2:F
+  MailSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   DayList:ScrollingF
+    UIPadding:UIPadding top=0.1035
+    Template:F(x)
+     DayButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Fill_4:F
+      Rim:F
+      Label:Label ='Today'
+   MailList:ScrollingF
+    UIPadding:UIPadding top=0.0272
+    Template:F(x)
+     Fill:F
+     Fill_2:F
+     Avatar:ILabel
+     SenderName:Label ='Moon'
+     When:Label ='2h ago'
+     MessageText:Label ='The truck got stuck behind the fountain.'
+  LogSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   FilterAll:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Fill_4:F
+    Rim:F
+    Label:Label ='All'
+   FilterMe:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='Me'
+   FilterBans:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='Bans'
+   FilterEvents:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Rim:F
+    Label:Label ='Events'
+   LogList:ScrollingF
+    UIPadding:UIPadding top=0.0273
+    Template:F(x)
+     Fill:F
+     Time:Label ='14:32'
+     Who:Label ='Bolt'
+     Action:Label ='GiveItem > Night Owl  Treasure Chest'
+     Server:Label ='this'
+  DangerSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   ResetList:ScrollingF
+    UIPadding:UIPadding top=0.0341
+    Template:F(x)
+     ResetItemButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Rim:F
+      Label:Label ='Reset'
+     EntryName:Label ='Cash'
+   Fill:F
+   Fill_2:F
+   Label:Label ='Whole profile'
+   Label_2:Label ='You type RESET. No undo.'
+   ResetRow:F
+    ResetProfileButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Reset all'
+  TeleportSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   ZoneList:ScrollingF
+    UIPadding:UIPadding top=0.0279
+    Template:Button(x)
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Icon:ILabel img
+     EntryName:Label ='Safe zone'
+     Selected:F(x)
+  TitlesSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   TitleOwnerButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Icon:ILabel img
+    Label:Label ='OWNER'
+   TitleOgButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Icon:ILabel img
+    Label:Label ='OG'
+   TitleTesterButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Icon:ILabel img
+    Label:Label ='TESTER'
+    Selected:F
+     Ring:F
+     Check:ILabel img
+   TitleVipButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Icon:ILabel img
+    Label:Label ='VIP'
+   Label:Label ='Night Owl has: VIP'
+   GiveTitleButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Give title'
+   RemoveTitleButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Remove title'
+  BaseSection:F(x)
+   Backdrop:F
+    Fill:F
+    Fill_2:F
+     UIGradient:UIGradient
+    Dots:ILabel img
+    Rim:F
+    Fill_3:F
+   TreadmillRow:F
+    Fill:F
+    Fill_2:F
+    Label:Label ='Treadmill'
+    TreadmillLevelLabel:Label ='Level 3'
+    TreadmillMinusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='-'
+    TreadmillPlusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='+'
+   ShopLevelRow:F
+    Fill:F
+    Fill_2:F
+    Label:Label ='Shop level'
+    ShopLevelLevelLabel:Label ='Level 5'
+    ShopLevelMinusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='-'
+    ShopLevelPlusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='+'
+   RayonsRow:F
+    Fill:F
+    Fill_2:F
+    Label:Label ='Shelves'
+    RayonsLevelLabel:Label ='Level 2'
+    RayonsMinusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='-'
+    RayonsPlusButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Rim:F
+     Label:Label ='+'
+  PlayerSubTabs:F(x)
+   SubMoneyButton:Button{Page=StatsSection}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='Money'
+   SubTeleportButton:Button{Page=TeleportSection}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='Teleport'
+   SubTitlesButton:Button{Page=TitlesSection}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='Titles'
+   SubBaseButton:Button{Page=BaseSection}
+    Base:F
+     UIGradient:UIGradient
+    Selected:F(x)
+     UIGradient:UIGradient
+    Label:Label ='Base'
+ Header:F
+  Fill:F
+  Fill_2:F
+   UIGradient:UIGradient
+  Dots:ILabel img
+  Stripes:ILabel img
+  Rim:F
+  Icon:ILabel img
+  Title:Label ='EVENTS'
+  LiveMenuButton:Button
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Rim:F
+   Fill_4:F
+   Label:Label ='Live: 3'
+   Icon:ILabel img
+  PlayerMenuButton:Button(x)
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Rim:F
+   Avatar:ILabel
+   TargetChipLabel:Label ='Night Owl'
+   Icon:ILabel img
+  Fill_3:F
+  Fill_4:F
+  ContextBar:F
+   EnvChip:Label ='DEV'
+  CloseButton:Button
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Pattern:ILabel img
+   Rim:F
+   Label:Label ='X'
+ ResetConfirm:F(x)
+  ConfirmPanel:F
+   Fill:F
+   Fill_2:F
+    UIGradient:UIGradient
+   Rim:F
+   ConfirmText:Label ='Reset all of Night Owl?'
+   Label:Label ='Type RESET to confirm. There is no undo.'
+   ConfirmBox:Box
+    UIPadding:UIPadding top=0.2690
+   CancelButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Cancel'
+   ConfirmButton:Button
+    Fill:F
+    Fill_2:F
+    Fill_3:F
+     UIGradient:UIGradient
+    Pattern:ILabel img
+    Rim:F
+    Label:Label ='Confirm'
+   ConfirmBoxBg:F
+    Fill:F
+    Fill_2:F
+  ResetDim:F
+ LiveMenu:F(x)
+  Dim:F
+  Fill:F
+  Fill_2:F
+   UIGradient:UIGradient
+  Rim:F
+  RunningList:ScrollingF
+   UIPadding:UIPadding top=0.0314
+   Template:F(x)
+    Fill:F
+    Fill_2:F
+    Icon:ILabel img
+    EntryName:Label ='Cloverfall'
+    StateLabel:Label ='4:12 left'
+    StopButton:Button
+     Fill:F
+     Fill_2:F
+     Fill_3:F
+      UIGradient:UIGradient
+     Pattern:ILabel img
+     Rim:F
+     Label:Label ='Stop'
+  Fill_3:F
+  StopAllButton:Button
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Pattern:ILabel img
+   Rim:F
+   Label:Label ='Stop all events'
+ PlayerMenu:F(x)
+  Dim:F
+  Fill:F
+  Fill_2:F
+   UIGradient:UIGradient
+  Rim:F
+  PlayerSearchBox:Box
+   UIPadding:UIPadding top=0.2745
+  PlayerSearchBoxBg:F
+   Fill:F
+   Fill_2:F
+  WeeklyPanel:F{AdminMega=2026-12-25}
+   Fill:F
+   Fill_2:F
+    UIGradient:UIGradient
+   Rim:F
+   WeeklyTitle:Label ='Titles of the week'
+   WeeklyList:ScrollingF
+    UIPadding:UIPadding top=0.0261
+    Template:F(x)
+     Fill:F
+     Fill_2:F
+     Avatar:ILabel
+     EntryName:Label ='FASTEST'
+     HolderLabel:Label
+     ValueLabel:Label
+     AwardButton:Button
+      Fill:F
+      Fill_2:F
+      Fill_3:F
+       UIGradient:UIGradient
+      Pattern:ILabel img
+      Rim:F
+      Label:Label ='Award'
+  PlayerList:ScrollingF{AdminMega=2026-12-25}
+   UIPadding:UIPadding top=0.0269
+   Template:Button(x)
+    Fill:F
+    Fill_2:F
+    Selected:F(x)
+     Ring:F
+     Check:ILabel img
+    Avatar:ILabel
+    NameClip:F
+     EntryName:Label
+     UserLabel:Label
+ Tabs:ScrollingF
+  GiveTab:Button{Page=GiveSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Give'
+  AbuseTab:Button{Page=AdminAbuseSection}
+   Selected:F
+   TabIcon:ILabel img
+   Label:Label ='Events'
+  StatsTab:Button{Page=StatsSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Player'
+  AnnounceTab:Button{Page=AnnounceSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Announce'
+  PollsTab:Button{Page=PollsSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Polls'
+  MailTab:Button{Page=MailSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Feedback'
+  LogTab:Button{Page=LogSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Log'
+  ResetTab:Button{Page=DangerSection}
+   Selected:F(x)
+   TabIcon:ILabel img
+   Label:Label ='Reset'
+ TabsMoreHint:ILabel img
+ StatusLabel:Label
+ ConfirmScrim:F(x)
+ ConfirmDialog:F(x)
+  Fill:F
+  Fill_2:F
+   UIGradient:UIGradient
+  Rim:F
+  DialogTitle:Label ='Send to all servers?'
+  DialogText:Label ='This reaches every server.'
+  DialogNoButton:Button
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Pattern:ILabel img
+   Rim:F
+   Label:Label ='Cancel'
+  DialogYesButton:Button
+   Fill:F
+   Fill_2:F
+   Fill_3:F
+    UIGradient:UIGradient
+   Pattern:ILabel img
+   Rim:F
+   Label:Label ='Yes, send'
+  ConfirmBoxBg:F
+   Fill:F
+   Fill_2:F

@@ -13,13 +13,16 @@
 --     sont espacés du délai que le serveur impose (Admin.EventsAll.Cooldown).
 --   - Confirmation (ConfirmDialog, ConfirmScrim) avant un lancement sur tous les serveurs et avant toute annonce ; un arrêt part
 --     tout de suite.
---   - Player (StatsTab) : StatsSection, TeleportSection, TitlesSection et BaseSection ensemble ; téléphone : une à la fois
---     (PlayerSubTabs). TargetSection (ordinateur) : pages Give, Player et Reset.
+--   - Player (StatsTab) : StatsSection, TeleportSection, TitlesSection ou BaseSection, une à la fois (PlayerSubTabs) ; ordinateur sans
+--     ces sous-onglets : les quatre ensemble. TargetSection (ordinateur) : pages Give, Player et Reset.
 --   - Téléphone : PlayerMenu, LiveMenu et KindRow sont des volets ouverts par leur bouton ; PowerMenuButton et ScopeMenuButton
 --     passent à la valeur suivante.
---   - Mega de GIVE n'est pas dessiné dans la v16 : MegaKindButton ouvre le panneau d'avant sur cette page (ctx.openMega) ; fermer et
---     rouvrir le panneau rend la v16.
---   - Annonce : la v16 n'a pas de choix de portée, elle part à tous les serveurs.
+--   - Mega de GIVE (GiveSection.TargetBoostSection, commandes : Admin/TargetBoosts) : montré par MegaKindButton, caché par une autre
+--     sorte. Écran sans cette section : MegaKindButton ouvre le panneau d'avant sur cette page (ctx.openMega) ; fermer et rouvrir le
+--     panneau rend la v16.
+--   - Annonce : ScopeThisButton / ScopeAllButton, ce serveur par défaut ; SendAllButton.Label dit la portée. Écran sans ce choix : tous
+--     les serveurs.
+--   - Titres de la semaine (WeeklyList, Admin/PanelV6b) : redemandés à l'ouverture de Titles ou de PlayerMenu, là où est la liste.
 --   - Textes d'exemple de Clément remplacés : son joueur « Night Owl » (partout où il l'a écrit) devient la cible ; les autres au fur et
 --     à mesure (sélection, puissance, portée, en cours…). ForceSection sans poids tapé : un poids tiré au hasard (« Empty = random »).
 --
@@ -32,6 +35,7 @@
 --   PanelV16.Scope(ctx, section, key) -> () -> boolean  vrai = THIS SERVER
 --   PanelV16.Confirm(ctx, title, text, onYes)
 --   PanelV16.ShowPage(ctx, page)
+--   PanelV16.Opened(ctx)                                panneau ouvert : la page gardée d'avant est remise à jour
 --   PanelV16.Reset(ctx)                                 volets et confirmation fermés
 --   PanelV16.StopPending()                              ce qui restait à lancer est abandonné (STOP ALL)
 --   PanelV16.StatusText(commandId, ok, message) -> string   réponses d'un même LAUNCH réunies
@@ -72,13 +76,17 @@ type Order = { command: string, value: number?, text: string, text2: string? }
 export type State = {
 	phone: boolean,
 	page: string,
-	sub: string, -- téléphone : section montrée par la page Player
+	single: boolean, -- page Player : une section à la fois (PlayerSubTabs)
+	sub: string, -- section montrée par la page Player quand single
 	selected: { [string]: boolean }, -- EntryId de EventList
 	pending: (() -> ())?, -- ce que lance YES
 	drawers: { GuiObject },
 	names: { { label: any, text: string } }, -- étiquettes où Clément a écrit SAMPLE_PLAYER, avec leur texte
 	samples: { [string]: TextLabel? }, -- clé de SAMPLES → étiquette
 	levels: { [string]: string }, -- <Ligne>LevelLabel → son texte d'exemple (le nombre y est remplacé ; Admin/PanelV5)
+	mega: GuiObject?, -- GiveSection.TargetBoostSection ; visible = Mega ouvert
+	kinds: { buttons: { [string]: GuiButton }, chosen: string }?, -- dernier PaintKind
+	askWeekly: (() -> ())?, -- demande des titres de la semaine (posée par Admin/PanelV6b, si le serveur les permet)
 }
 
 local PanelV16 = {}
@@ -86,6 +94,8 @@ local PanelV16 = {}
 local PC_SCREEN, PHONE_SCREEN = "UI_Admin_V16", "UI_Admin_V16_Phone"
 local EVENTS_SECTION = "AdminAbuseSection"
 local PLAYER_PAGE = "StatsSection"
+local TITLES_SECTION = "TitlesSection"
+local MEGA_BUTTON = "MegaKindButton"
 local PLAYER_SECTIONS = { "StatsSection", "TeleportSection", "TitlesSection", "BaseSection" }
 local PAGES: { [string]: string } = {
 	GiveTab = "GiveSection",
@@ -376,9 +386,12 @@ function PanelV16.Prepare(gui: ScreenGui): State
 		end
 	end
 	local state: State = {
-		phone = gui.Name == PHONE_SCREEN, page = "", sub = PLAYER_PAGE, selected = {}, pending = nil, drawers = {}, names = {},
-		samples = {}, levels = {},
+		phone = gui.Name == PHONE_SCREEN, page = "", single = true, sub = PLAYER_PAGE, selected = {}, pending = nil, drawers = {}, names = {},
+		samples = {}, levels = {}, mega = nil, kinds = nil, askWeekly = nil,
 	}
+	for name in SUB_TABS do
+		state.single = state.single and Find.path(gui, `PlayerSubTabs.{name}`) ~= nil
+	end
 	for _, name in FILLED_LATER do
 		local label = Find.path(gui, name)
 		if label and label:IsA("TextLabel") then
@@ -470,6 +483,26 @@ function PanelV16.Confirm(ctx: any, title: string, text: string, onYes: () -> ()
 	show(dialog, true)
 end
 
+-- Titres de la semaine relus quand `holder` s'ouvre, si WeeklyList est dedans.
+local function askWeekly(ctx: any, holder: Instance?)
+	local state: State = ctx.v16
+	local ask = state.askWeekly
+	if ask ~= nil and holder and Find.path(holder, "WeeklyList") ~= nil then
+		ask()
+	end
+end
+
+local function askShownTitles(ctx: any)
+	local titles = Find.path(ctx.gui, TITLES_SECTION)
+	if titles and titles:IsA("GuiObject") and titles.Visible then
+		askWeekly(ctx, titles)
+	end
+end
+
+function PanelV16.Opened(ctx: any)
+	askShownTitles(ctx)
+end
+
 function PanelV16.ShowPage(ctx: any, page: string)
 	local state: State = ctx.v16
 	local body = Find.path(ctx.gui, "Body") :: Instance
@@ -478,10 +511,10 @@ function PanelV16.ShowPage(ctx: any, page: string)
 		show(Find.path(body, name), name == page)
 	end
 	for _, name in PLAYER_SECTIONS do
-		show(Find.path(body, name), page == PLAYER_PAGE and (not state.phone or name == state.sub))
+		show(Find.path(body, name), page == PLAYER_PAGE and (not state.single or name == state.sub))
 	end
 	show(Find.path(body, "ForceSection"), page == "GiveSection") -- « My next box » : l'objet choisi dans GIVE
-	show(Find.path(ctx.gui, "PlayerSubTabs"), state.phone and page == PLAYER_PAGE)
+	show(Find.path(ctx.gui, "PlayerSubTabs"), state.single and page == PLAYER_PAGE)
 	for name, section in SUB_TABS do
 		mark(Find.path(ctx.gui, `PlayerSubTabs.{name}`), section == state.sub)
 	end
@@ -499,11 +532,33 @@ function PanelV16.ShowPage(ctx: any, page: string)
 		show(Find.path(ctx.gui, "TargetSection"), target)
 	end
 	PanelV16.Reset(ctx)
+	askShownTitles(ctx)
 end
 
 local function over(object: GuiObject, point: Vector3): boolean
 	local from, size = object.AbsolutePosition, object.AbsoluteSize
 	return point.X >= from.X and point.X <= from.X + size.X and point.Y >= from.Y and point.Y <= from.Y + size.Y
+end
+
+-- Mega de GIVE : sa section posée par-dessus la page, ouverte par MegaKindButton, fermée par une autre sorte (ou par
+-- Admin/TargetBoosts quand le serveur ne la permet plus).
+local function bindMega(ctx: any, section: GuiObject)
+	ctx.v16.mega = section
+	section.Visible = false
+	ctx.connect(section:GetPropertyChangedSignal("Visible"):Connect(function()
+		local kinds = ctx.v16.kinds
+		if kinds then
+			PanelV16.PaintKind(ctx, kinds.buttons, kinds.chosen)
+		end
+	end))
+	local row = Find.path(ctx.gui, "GiveSection.KindRow") :: Instance
+	for _, child in row:GetDescendants() do
+		if child:IsA("GuiButton") then
+			hook(ctx, row, child.Name, function()
+				section.Visible = child.Name == MEGA_BUTTON
+			end)
+		end
+	end
 end
 
 function PanelV16.Bind(ctx: any)
@@ -519,7 +574,10 @@ function PanelV16.Bind(ctx: any)
 	hook(ctx, gui, "ConfirmDialog.DialogNoButton", function()
 		closeConfirm(ctx)
 	end)
-	if Find.path(gui, "GiveSection.TargetBoostSection") == nil then
+	local mega = Find.path(gui, "GiveSection.TargetBoostSection")
+	if mega and mega:IsA("GuiObject") then
+		bindMega(ctx, mega)
+	else
 		show(Find.path(gui, "KindRow.MegaKindButton"), ctx.megaOn())
 		hook(ctx, gui, "KindRow.MegaKindButton", ctx.openMega)
 	end
@@ -532,13 +590,18 @@ function PanelV16.Bind(ctx: any)
 					local open = not drawer.Visible
 					PanelV16.CloseDrawers(ctx)
 					drawer.Visible = open
+					if open then
+						askWeekly(ctx, drawer)
+					end
 				end)
 				-- Un appui sur le voile, hors du volet et de son bouton, le referme.
 				local dim, panel, opener = drawer:FindFirstChild("Dim"), drawer:FindFirstChild("Fill"), Find.path(gui, button)
+				local weekly = drawer:FindFirstChild("WeeklyPanel") -- PlayerMenu : les titres de la semaine, à côté du volet
 				if dim and dim:IsA("GuiObject") and panel and panel:IsA("GuiObject") and opener and opener:IsA("GuiObject") then
 					ctx.connect(dim.InputBegan:Connect(function(input: InputObject)
 						local touch = input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
-						if touch and not over(panel, input.Position) and not over(opener, input.Position) then
+						local onWeekly = weekly ~= nil and weekly:IsA("GuiObject") and over(weekly, input.Position)
+						if touch and not onWeekly and not over(panel, input.Position) and not over(opener, input.Position) then
 							drawer.Visible = false
 						end
 					end))
@@ -553,6 +616,8 @@ function PanelV16.Bind(ctx: any)
 				end)
 			end
 		end
+	end
+	if state.single then
 		for name, section in SUB_TABS do
 			hook(ctx, gui, `PlayerSubTabs.{name}`, function()
 				state.sub = section
@@ -563,12 +628,20 @@ function PanelV16.Bind(ctx: any)
 	PanelV16.Reset(ctx)
 end
 
--- Sorte choisie ; téléphone : écrite aussi sur KindMenuButton (le volet des sortes est fermé), avec le texte de son propre bouton.
+-- Sorte choisie, ou Mega quand sa section est ouverte ; téléphone : écrite aussi sur KindMenuButton (le volet des sortes est fermé), avec
+-- le texte de son propre bouton.
 function PanelV16.PaintKind(ctx: any, buttons: { [string]: GuiButton }, chosen: string)
+	local state: State = ctx.v16
+	state.kinds = { buttons = buttons, chosen = chosen }
+	local section = state.mega
+	local megaButton = if section then Find.path(ctx.gui, `KindRow.{MEGA_BUTTON}`) else nil
+	local megaOpen = section ~= nil and section.Visible and megaButton ~= nil
 	for name, button in buttons do
-		mark(button, name == chosen)
+		mark(button, name == chosen and not megaOpen)
 	end
-	local label = if buttons[chosen] then Find.path(buttons[chosen], "Label") else nil
+	mark(megaButton, megaOpen)
+	local shown: Instance? = if megaOpen then megaButton else buttons[chosen]
+	local label = if shown then Find.path(shown, "Label") else nil
 	if label and label:IsA("TextLabel") then
 		setMenuText(Find.path(ctx.gui, "KindMenuButton"), label.Text)
 	end
@@ -583,7 +656,7 @@ local scopes: { [string]: boolean } = {} -- clé de section → THIS SERVER ; ga
 function PanelV16.Scope(ctx: any, section: Instance, key: string): () -> boolean
 	if #findAll(section, { "ScopeThisButton", "ScopeAllButton", "ScopeMenuButton" }) == 0 then
 		return function(): boolean
-			return false -- pas de choix dans cette page (« Send to all servers »)
+			return false -- pas de choix dans cet écran (annonce : « Send to all servers »)
 		end
 	end
 	if scopes[key] == nil then
@@ -594,6 +667,7 @@ function PanelV16.Scope(ctx: any, section: Instance, key: string): () -> boolean
 		mark(Find.path(section, "ScopeThisButton"), here)
 		mark(Find.path(section, "ScopeAllButton"), not here)
 		setMenuText(Find.path(section, "ScopeMenuButton"), if here then "To: this server" else "To: all servers")
+		setMenuText(Find.path(section, "SendAllButton"), if here then "Send to this server" else "Send to all servers") -- annonce
 	end
 	hook(ctx, section, "ScopeThisButton", function()
 		choose(true)
@@ -935,14 +1009,15 @@ end
 ------------------------------------------------------------------------------
 
 function PanelV16.PlayerEntries(ctx: any): { Entry }
-	local query = string.lower(trimmed(Find.path(ctx.gui, "PlayerSearchBox")))
+	local query = string.lower(trimmed(Find.path(ctx.gui, "PlayerSearchBox"))) -- nom affiché, pseudo ou « @pseudo »
+	local hasUserLabel = Find.path(ctx.gui, "PlayerList.Template.UserLabel") ~= nil -- « (you) » y est écrit (PaintPlayers)
 	local entries: { Entry } = {}
 	local function add(player: Player, label: string)
-		if query == "" or string.find(string.lower(`{player.DisplayName}\n{player.Name}`), query, 1, true) ~= nil then
+		if query == "" or string.find(string.lower(`{player.DisplayName}\n@{player.Name}`), query, 1, true) ~= nil then
 			table.insert(entries, { Id = tostring(player.UserId), Label = label })
 		end
 	end
-	add(localPlayer, if ctx.v16.phone then localPlayer.DisplayName else `{localPlayer.DisplayName} (you)`) -- téléphone : UserLabel le dit
+	add(localPlayer, if hasUserLabel then localPlayer.DisplayName else `{localPlayer.DisplayName} (you)`)
 	for _, player in Players:GetPlayers() do
 		if player ~= localPlayer then
 			add(player, player.DisplayName)

@@ -1,5 +1,6 @@
 -- Banc adminv16 : ajouté après adminf2r-banc/faux.luau (mêmes outils, ses locales sont visibles ici). Les modules de la v16, et les
--- deux écrans de Clément reconstruits depuis leur relevé dans la place (place-v3024.txt : noms, classes, niveaux, textes).
+-- deux écrans de Clément reconstruits depuis leur relevé dans la place : place-v3043.txt (tout l'arbre), ou, avec ANCIEN = true,
+-- place-v3024.txt (avant Mega, titres de la semaine, portée de l'annonce, recherche sur ordinateur et nouvelle carte de joueur).
 module("PanelV16", AdminF, "src/client/Controllers/Admin/PanelV16.luau")
 module("UI", ContractF, "src/shared/Contract/UI.luau")
 KIND = "Pc" -- appareil dit par HudDevice
@@ -53,6 +54,56 @@ local function texts(screen)
 		end
 	end
 	return out
+end
+local function readTree(screen) -- place-v3043.txt : une ligne par instance
+	local gui = node("ScreenGui", screen)
+	local stack, reading, count = { [0] = gui }, false, 0
+	for line in string.gmatch(PLACE_NEUVE, "[^\n]+") do
+		local title = string.match(line, "^### (%S+)")
+		if title then
+			reading = title == screen
+			continue
+		end
+		local spaces, name, class, rest = string.match(line, "^( *)([%w_]+):(%a+)(.*)$")
+		if not reading or name == nil then
+			continue
+		end
+		local depth = #spaces + 1
+		local made = node(CLASSES[class] or class, name, stack[depth - 1])
+		stack[depth] = made
+		count += 1
+		local text = string.match(rest, " ='(.*)'$")
+		local head = if text then string.sub(rest, 1, #rest - #text - 5) else rest
+		made.Text = text or ""
+		made.Visible = string.find(head, "(x)", 1, true) == nil
+		made.Position, made.Size = UDim2.fromScale(0, 0), UDim2.fromScale(1, 1)
+		made.Image = if string.find(head, " img", 1, true) then "modele" else ""
+		for key, value in string.gmatch(string.match(head, "{(.*)}") or "", "(%w+)=([^,}]+)") do
+			made:SetAttribute(key, value)
+		end
+		if class == "UIPadding" then
+			made.PaddingTop = UDim.new(tonumber(string.match(head, "top=([%d%.]+)")), 0)
+		elseif class == "UIGradient" then
+			made.Color = "modele"
+		elseif class == "ScrollingF" then
+			made.AbsoluteSize = { X = 800, Y = 250 }
+		end
+		if name == "Fill_2" then
+			made.BackgroundColor3 = "modele"
+		end
+	end
+	assert(count > 700, `{screen} : {count} instances relevées`)
+	return gui
+end
+local function examples(gui, sets) -- textes d'exemple posés, et retenus pour samples()
+	for _, set in sets do
+		for path, text in set do
+			assert(find(gui, path), path).Text = text
+			if path ~= "Header.Title" then -- « EVENTS » est aussi le vrai titre de la page Events
+				table.insert(EXAMPLES, text)
+			end
+		end
+	end
 end
 local function readScreen(screen)
 	local gui = node("ScreenGui", screen)
@@ -126,7 +177,14 @@ local function readScreen(screen)
 	return gui
 end
 function V16_SCREEN(phone)
-	return readScreen(if phone then "UI_Admin_V16_Phone" else "UI_Admin_V16")
+	local screen = if phone then "UI_Admin_V16_Phone" else "UI_Admin_V16"
+	if ANCIEN then
+		return readScreen(screen)
+	end
+	local gui = readTree(screen)
+	examples(gui, { BOTH, OWN[screen] })
+	gui.Enabled = false
+	return gui
 end
 
 -- Les trois écrans du DEV : l'ancien et les deux v16, éteints, aussi dans StarterGui.

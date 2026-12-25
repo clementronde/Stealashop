@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Banc adminv16 (L-1055, Clément 22/12 ; Features.AdminV16 / AdminV16Dev) : le VRAI AdminController, ses modules Admin/* et le vrai
-# Contract/UI, sur le faux Roblox du banc adminf2r et les deux écrans v16 tels qu'ils sont dans la place (place-v3024.txt).
+# Contract/UI, sur le faux Roblox du banc adminf2r et les deux écrans v16 tels qu'ils sont dans la place (place-v3043.txt).
 #   P ordinateur, T téléphone : chaque page, chaque commande (attentes en littéraux), sélection, confirmations, recherche.
+#   PA, TA : les mêmes écrans avant les pièces du 25/12 au soir (place-v3024.txt) : comme avant, Mega dans l'ancien panneau.
 #   C coupé, A écran absent, I écran incomplet : le panneau d'aujourd'hui, la v16 pas touchée. R : retour d'un écran à l'autre.
 #   M : mutants de PanelV16 et d'AdminController, chacun doit rougir (sauté : MUTANTS=0).
 # Usage : bash run.sh [racine du dépôt]      VERBOSE=1 : lignes ok
@@ -42,6 +43,7 @@ monter() { # $1 = sortie, $2 = src, $3 = réglages (luau), $4 = fichier de tests
 		tr -d '\r' < "$H/../adminf2r-banc/faux.luau"
 		echo 'function CHECKS() return `{checks} vérification(s), {fails} échec(s)` end'
 		echo 'PLACE = [==========['; tr -d '\r' < "$H/place-v3024.txt"; echo ']==========]'
+		echo 'PLACE_NEUVE = [==========['; tr -d '\r' < "$H/place-v3043.txt"; echo ']==========]'
 		tr -d '\r' < "$H/ecran.luau"
 		tr -d '\r' < "$H/$4"
 	} > "$1"
@@ -64,6 +66,8 @@ partie() { # $1 = nom, $2 = réglages, $3 = tests
 }
 partie P "" tests.v16.luau
 partie T "PHONE = true" tests.v16.luau
+partie PA "ANCIEN = true" tests.ancien.luau
+partie TA "ANCIEN = true PHONE = true" tests.ancien.luau
 partie C 'PART = "C" FEATURE_OVERRIDES = { AdminV16 = false, AdminV16Dev = false }' tests.avant.luau
 partie A 'PART = "A"' tests.avant.luau
 partie I 'PART = "I"' tests.avant.luau
@@ -72,16 +76,17 @@ partie R 'PART = "R"' tests.avant.luau
 # Mutants : une règle retirée dans une copie de src ; la partie nommée doit rougir (échec compté, pas un arrêt).
 V16=client/Controllers/Admin/PanelV16.luau
 CTRL=client/Controllers/AdminController.luau
-mutant() { # $1 = nom, $2 = partie (P ou T), $3 = fichier, $4 = texte, $5 = remplacement
-	local out n reglage=""
-	[ "$2" = "T" ] && reglage="PHONE = true"
+mutant() { # $1 = nom, $2 = partie (P, T, PA ou TA), $3 = fichier, $4 = texte, $5 = remplacement
+	local out n reglage="" tests=tests.v16.luau
+	case "$2" in T*) reglage="PHONE = true" ;; esac
+	case "$2" in ?A) reglage="$reglage ANCIEN = true"; tests=tests.ancien.luau ;; esac
 	rm -rf "$T/m" && cp -r "$T/base" "$T/m"
 	n=$(A="$4" B="$5" perl -0pi -e 'BEGIN { $n = 0 } s/\r\n/\n/g; $n += s/\Q$ENV{A}\E/$ENV{B}/; END { print STDERR $n }' "$T/m/$3" 2>&1)
 	total=$((total + 1))
 	if [ "$n" != "1" ]; then
 		echo "ÉCHEC M : $1 : texte à changer introuvable"; fails=$((fails + 1)); return
 	fi
-	monter "$T/m.luau" "$T/m" "$reglage" tests.v16.luau
+	monter "$T/m.luau" "$T/m" "$reglage" "$tests"
 	out=$("$LUAU" "$(w "$T/m.luau")" 2>&1)
 	if printf '%s\n' "$out" | grep -q "^ÉCHEC"; then
 		[ "${VERBOSE:-}" = "1" ] && echo "ok    M : $1 : $(printf '%s\n' "$out" | grep -m1 '^ÉCHEC')"
@@ -101,7 +106,7 @@ if [ "${MUTANTS:-1}" != "0" ]; then
 	mutant "STOP n'annule pas l'envoi" P "$V16" '	run += 1' '	run += 0'
 	mutant "STOP arrête aussi ce qui ne tourne pas" T "$V16" 'if running[entry.Key] == nil then' 'if false then'
 	mutant "recherche sans effet" T "$V16" 'if query == "" or' 'if true or'
-	mutant "annonce sur ce serveur" P "$V16" "			return false -- pas de choix" "			return true -- pas de choix"
+	mutant "annonce sur ce serveur" PA "$V16" "			return false -- pas de choix" "			return true -- pas de choix"
 	mutant "habillage du choix figé" P "$V16" 'local on = look.button:GetAttribute("Selected") == true' 'local on = false'
 	mutant "nom d'exemple laissé" T "$V16" 'entry.label.Text = string.gsub' 'local _ = string.gsub'
 	mutant "choix pas récrit" P "$CTRL" '		choiceId = id
@@ -113,11 +118,23 @@ if [ "${MUTANTS:-1}" != "0" ]; then
 	mutant "colis sans rareté" P "$CTRL" 'if kind.list == "Boxes" then
 				return id' 'if false then
 				return id'
-	mutant "MEGA refermé par l'annonce tardive" P "$CTRL" 'if screen ~= nil and screen.gui == child then' 'if false then'
-	mutant "MEGA garde la v16" P "$CTRL" '		showMega()
+	mutant "MEGA refermé par l'annonce tardive" PA "$CTRL" 'if screen ~= nil and screen.gui == child then' 'if false then'
+	mutant "MEGA garde la v16" PA "$CTRL" '		showMega()
 	end
 	setStatus' '	end
 	setStatus'
+	mutant "sections de Player ensemble" P "$V16" '(not state.single or name == state.sub)' 'true'
+	mutant "bouton d'annonce figé" P "$V16" 'setMenuText(Find.path(section, "SendAllButton")' 'local _ = (Find.path(section, "SendAllButton")'
+	mutant "portée de l'annonce pas envoyée" T "$CTRL" 'if here then
+				net.Client.AdminAnnounce' 'if false then
+				net.Client.AdminAnnounce'
+	mutant "Mega pas écrit sur le menu" T "$V16" 'if megaOpen then megaButton else' 'if false then megaButton else'
+	mutant "Mega reste ouvert" P "$V16" 'section.Visible = child.Name == MEGA_BUTTON' 'section.Visible = section.Visible or child.Name == MEGA_BUTTON'
+	mutant "titres pas redemandés, ordinateur" P "$V16" '	PanelV16.Reset(ctx)
+	askShownTitles(ctx)' '	PanelV16.Reset(ctx)'
+	mutant "titres pas redemandés, téléphone" T "$V16" 'askWeekly(ctx, drawer)' 'local _ = drawer'
+	mutant "recherche sans @pseudo" P "$V16" 'n@{player.Name}' 'n{player.Name}'
+	mutant "titres touchés : volet fermé" T "$V16" 'if touch and not onWeekly and' 'if touch and'
 	mutant "puissance oubliée" T "$V16" 'value = power,' 'value = 2,'
 fi
 echo "$NAME : $total vérification(s), $fails échec(s)"
