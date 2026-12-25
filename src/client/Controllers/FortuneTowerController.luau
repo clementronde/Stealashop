@@ -16,6 +16,12 @@
 --     vides (attribut Carrying) et pas étourdi (BatStun). Début du maintien : GrabDropped(dropId) ;
 --     invite déclenchée : GrabDropped(dropId) une seconde fois et animation Grab. Le serveur vérifie tout.
 --     Plusieurs colis à portée : Roblox n'en montre qu'une par touche (Exclusivity OnePerButton).
+--   - L-1050 point 16 (Features.VaultCutscene / …Dev, lu par le serveur) : une vitrine qui porte l'attribut ArriveEndsAt tombe du
+--     ciel, s'ouvre, déborde d'or et claque, chez chaque joueur qui l'a chargée, avec ou sans la caméra : module de Clément
+--     Truck/CoffreArrivee, pris tel quel. Il bouge la vitrine du serveur chez ce joueur seulement et la remet à sa place exacte.
+--     Reçue en cours de route : prise là où elle en est ; reçue après : l'or est déjà au sol. ArriveEndsAt effacé (elle s'ouvre) ou
+--     vitrine partie : tout s'arrête, l'or s'efface. Moins d'or au toucher et en ULTRA PERFORMANCE. Sans barre de PV jusqu'à la fin
+--     de l'arrivée, comme le camion. Sans l'attribut : rien, comme avant.
 --
 -- Coupé par Config/Features.FortuneTower = false hors de Studio (en Studio, le crochet de test du serveur
 -- peut faire apparaître une vitrine même coupé : ce contrôleur la montre).
@@ -27,6 +33,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -51,6 +58,9 @@ type AnimationApi = {
 	PlayPlayer: (name: string) -> AnimationTrack?,
 }
 
+-- Arrivée de Clément, en cours ou finie (l'or reste au sol). Step : la connexion qui la joue, nil une fois finie.
+type Arrival = { View: any, Step: RBXScriptConnection? }
+
 type VaultWatch = {
 	Model: Model,
 	Billboard: BillboardGui?,
@@ -59,6 +69,7 @@ type VaultWatch = {
 	Label: TextLabel?,
 	Fraction: number?,
 	Connections: { RBXScriptConnection },
+	Arrival: Arrival?,
 }
 
 type DropWatch = {
@@ -81,6 +92,8 @@ local DROP_ID_ATTRIBUTE = "DropId"
 local TIER_ATTRIBUTE = "Tier"
 local CARRYING_ATTRIBUTE = "Carrying"
 local STUN_ATTRIBUTE = "BatStun"
+local SPAWNED_AT_ATTRIBUTE = "SpawnedAt"
+local ARRIVE_ENDS_AT_ATTRIBUTE = "ArriveEndsAt" -- L-1050 point 16
 local DROPS_FOLDER = "CarryDrops"
 local GRAB_ANIMATION = "Grab" -- contrat 2.4
 local PROMPT_NAME = "GrabPrompt"
@@ -172,7 +185,8 @@ local function refreshBar(watch: VaultWatch)
 	local model = watch.Model
 	local maxValue = model:GetAttribute(MAX_HP_ATTRIBUTE)
 	local maxHp = if type(maxValue) == "number" then maxValue else 0
-	if maxHp <= 0 or model:GetAttribute(BROKEN_ATTRIBUTE) == true then
+	local arriving = watch.Arrival ~= nil and watch.Arrival.Step ~= nil
+	if maxHp <= 0 or arriving or model:GetAttribute(BROKEN_ATTRIBUTE) == true then
 		gui.Enabled = false
 		return
 	end
@@ -230,6 +244,78 @@ local function makeBillboard(watch: VaultWatch)
 	refreshBar(watch)
 end
 
+-- Arrivée (L-1050 point 16) ------------------------------------------------------------------------------
+
+local function endArrival(watch: VaultWatch)
+	local arrival = watch.Arrival
+	if arrival == nil then
+		return
+	end
+	watch.Arrival = nil
+	if arrival.Step then
+		arrival.Step:Disconnect()
+	end
+	local ok, err = pcall(arrival.View.Fermer)
+	if not ok then
+		warn(`[FortuneTowerController] fin de l'arrivée : {err}`)
+	end
+	refreshBar(watch)
+end
+
+-- Moins d'or et de particules : au toucher, et en ULTRA PERFORMANCE (note de Clément).
+local function light(): boolean
+	local ok, touch = pcall(function(): boolean
+		return UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	end)
+	local Settings = require(Config:WaitForChild("Settings"))
+	return (ok and touch) or Settings.UltraPerf(player)
+end
+
+local function impactSound(view: any)
+	local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
+	MarkerSounds.play(FortuneTower.Cutscene.ImpactSound, view.Dossier:FindFirstChild("Socle")) -- pièce du module, au sol sous la vitrine
+end
+
+local function startArrival(watch: VaultWatch)
+	local model = watch.Model
+	local spawnedAt = model:GetAttribute(SPAWNED_AT_ATTRIBUTE)
+	if type(spawnedAt) ~= "number" or type(model:GetAttribute(ARRIVE_ENDS_AT_ATTRIBUTE)) ~= "number" then
+		return
+	end
+	local CoffreArrivee = require(script.Parent:WaitForChild("Truck"):WaitForChild("CoffreArrivee")) :: any
+	local impact: number, finish: number = CoffreArrivee.C.IMPACT, CoffreArrivee.C.FIN
+	local view = CoffreArrivee.New(model, { Telephone = light() })
+	local arrival: Arrival = { View = view, Step = nil }
+	watch.Arrival = arrival
+	local crashed = false
+	local function step()
+		local t = Workspace:GetServerTimeNow() - spawnedAt
+		view.Step(t)
+		if t >= impact and not crashed then
+			crashed = true
+			if t < impact + FortuneTower.Cutscene.ImpactLate then
+				impactSound(view)
+			end
+		end
+		if t >= finish and arrival.Step then
+			arrival.Step:Disconnect()
+			arrival.Step = nil
+			refreshBar(watch)
+		end
+	end
+	local function guarded()
+		local ok, err = pcall(step :: any)
+		if not ok then
+			warn(`[FortuneTowerController] arrivée arrêtée : {err}`)
+			endArrival(watch)
+		end
+	end
+	if Workspace:GetServerTimeNow() - spawnedAt < finish then
+		arrival.Step = RunService.RenderStepped:Connect(guarded)
+	end
+	guarded() -- dès maintenant : pas une image de la vitrine posée au sol ; arrivée finie : son dernier état
+end
+
 local function untrackVault(instance: Instance)
 	local watch = vaults[instance]
 	if watch == nil then
@@ -239,6 +325,7 @@ local function untrackVault(instance: Instance)
 	for _, connection in watch.Connections do
 		connection:Disconnect()
 	end
+	endArrival(watch)
 	local gui = watch.Billboard
 	watch.Billboard = nil
 	if gui then
@@ -259,6 +346,7 @@ local function trackVault(instance: Instance)
 		Label = nil,
 		Fraction = nil,
 		Connections = {},
+		Arrival = nil,
 	}
 	vaults[instance] = watch
 	for _, name in { HP_ATTRIBUTE, MAX_HP_ATTRIBUTE, BROKEN_ATTRIBUTE } do
@@ -268,6 +356,16 @@ local function trackVault(instance: Instance)
 				refreshBar(watch)
 			end)
 		)
+	end
+	table.insert(
+		watch.Connections,
+		model:GetAttributeChangedSignal(ARRIVE_ENDS_AT_ATTRIBUTE):Connect(function()
+			endArrival(watch) -- le serveur l'efface quand la vitrine s'ouvre
+		end)
+	)
+	local ok, err = pcall(startArrival :: any, watch)
+	if not ok then
+		warn(`[FortuneTowerController] arrivée pas jouée : {err}`)
 	end
 	makeBillboard(watch)
 end

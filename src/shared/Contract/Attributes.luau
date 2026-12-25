@@ -152,7 +152,12 @@ local Attributes = {
 		{ Name = "TruckEndsAt", On = "Workspace : heure serveur du départ du camion, à sa pose (apparition = TruckEndsAt − Config/TruckEvent.Lifetime)", By = "TruckEventService, TruckSceneController" },
 		{ Name = "TruckHP", On = "Workspace : PV du camion, republiés au plus 2 fois par seconde", By = "TruckEventService, future carte de UI_EventTop (L-1030)" },
 		{ Name = "TruckMaxHP", On = "Workspace : PV max du camion", By = "TruckEventService, future carte de UI_EventTop (L-1030)" },
-		{ Name = "TruckSceneSafe", On = "Player protégé pendant la scène du camion (booléen) : ni coup, ni capture", By = "Services/Truck/SceneSafe, BatService, GuardService" },
+		{ Name = "TruckSceneSafe", On = "Player protégé pendant la scène du camion ou du coffre (booléen) : ni coup, ni capture", By = "Services/Truck/SceneSafe, BatService, GuardService" },
+		-- L-1050 point 16 : le coffre de la Fortune Tower, posés sur Workspace par FortuneTowerService 1 s avant qu'il arrive, retirés dès
+		-- qu'il est cassé, refermé ou parti (VaultZone aussi par EventTopService, même valeur).
+		{ Name = "VaultPosition", On = "Workspace : place du coffre (Vector3), posé ou sur le point d'arriver", By = "FortuneTowerService, TruckSceneController" },
+		{ Name = "VaultZone", On = "Workspace : zone du coffre (attribut Zone de son repère FortuneVaultSpawn)", By = "FortuneTowerService, EventTopService" },
+		{ Name = "VaultSpawnedAt", On = "Workspace : heure serveur de l'apparition du coffre, seulement si la scène est allumée (Features.VaultCutscene)", By = "FortuneTowerService, TruckSceneController" },
 		{ Name = "GuardStunned", On = "Player attrapé, pendant l'étourdissement de capture (booléen, GuardService ; seulement Features.NoHitWhenCaught allumé, 29/11)", By = "HitController, ShatterController" },
 		-- L-1043 (24/12, Features.NightQuests) : alarme en panne et nuits gagnées.
 		{ Name = "AlarmBroken", On = "parcelle PlayerPlot dont l'alarme est en panne cette nuit (true) ; absent sinon (L-1043)", By = "NightQuestService, SkillTreeService, ShopLockController, NightQuest/Decor" },
