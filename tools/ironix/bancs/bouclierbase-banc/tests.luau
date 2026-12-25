@@ -241,6 +241,7 @@ else
 	local told = #notifies(dan, "This shop has a shield! It ends in 9m")
 	check(told >= 7 and told <= 9, `Dan prévenu toutes les 3 s, sans rafale (22 s de coups, {told} messages)`)
 	Players.LocalPlayer = dan
+	CLASS_EVENTS.TriggerEnded = true -- L-1051 : absent du faux Roblox d'a32 (PvPController, StealFirstCome)
 	local panel = requireModule(moduleScript(CONTROLLERS, "PvPController", "client/Controllers/PvPController.luau"), "client")
 	taskLib.spawn(panel.Start)
 	moveTo(dan, refsOfShop(plotA).outside)
