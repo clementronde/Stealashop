@@ -4,3 +4,4 @@ Règle : skill `bancs`, « Un banc rouge ». Un banc archivé ne se lance plus e
 
 | Banc | Archivé le | Décision qui l'a périmé | Ce qui vérifie la règle du jour |
 | --- | --- | --- | --- |
+| a227 | 25/12 | L-1050 (`RobbedCards`) : `Banner.TimerPlate` ajoutée, facultative, au contrat de `UI_TheftAlert` ; il comptait les avertissements de l'ancien bandeau | `robbedcards2512`, `ecransvol`, `l898` ; contrat : `a312` |

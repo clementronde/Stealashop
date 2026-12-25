@@ -39,7 +39,7 @@ local function owner(W, id)
 	local DataService = { Get = function() return data end }
 	local api = W.extract("server/Services/ToolService.luau", "local function owns(", "\nlocal function auraMultiplier(", { Tools = Tools }, "player: Player): number return 0 end\nreturn { owns = owns, equipped = equippedDef }")
 	local gave = 0
-	local ToolService = { RefreshDamage = function() end, GetEquippedId = function() return api.equipped(data).Id end }
+	local ToolService = { RefreshDamage = function() end, GetEquippedId = function() return api.equipped(data).Id end, Owns = function(_, what) return api.owns(data, what) end }
 	W.extract("server/Services/ToolService.luau", "function ToolService.Equip(", "\nend\n", {
 		ToolService = ToolService, Tools = Tools, DataService = DataService, owns = api.owns,
 		giveTool = function() gave += 1 end, ensureBat = function() end, ensureTool = function() end,
