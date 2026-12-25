@@ -319,6 +319,7 @@ WindowService._Occupied = nil :: any -- L-616 : posé plus bas, avec AddOccupied
 -- WindowRepairController (visuel seul). La vitre garde son heure : une réparation prévue est annoncée Lead s avant
 -- (breakWindow ; StoreHeistService.RegenSchedule pour les 10 s des magasins PNJ), les autres (capture, verrou, aube) quand
 -- elles se font, sauf si les ouvriers viennent de travailler ; une casse retire l'attribut. Coupé : rien n'est écrit ici.
+-- L-1050 point 4 (Clément 25/12 ; Features.RepairWhenEmpty) : boutique d'un joueur ou du bot, voir repairOnceEmpty.
 WindowService.Workers = (function(): any
 	local ok, live = pcall(function(): any
 		return require(Shared:FindFirstChild("LiveFeatures") :: any) :: any
@@ -330,8 +331,16 @@ WindowService.Workers = (function(): any
 		On = function(): boolean
 			return ok and type(live) == "table" and live.On("WindowRepairWorkers") == true
 		end,
+		EmptyFirst = function(): boolean
+			return ok and type(live) == "table" and live.On("RepairWhenEmpty") == true
+		end,
 	}
 end)()
+
+-- Point d'accroche (RepairWhenEmpty) : plus aucun intrus dans la boutique `model` ? Remplacé par PvPService. Sans yield.
+function WindowService.ShopEmpty(_model: Model): boolean
+	return true
+end
 
 local windows: { [string]: Window } = {}
 local byModel: { [Instance]: Window } = {}
@@ -565,7 +574,10 @@ local function rebuild(window: Window): boolean
 	if not window.Broken then
 		return false
 	end
-	announceRepair(window)
+	-- RepairWhenEmpty : porte refermée d'un coup (verrou) sur des voleurs encore dedans : pas d'ouvriers.
+	if window.Kind ~= "Plot" or not WindowService.Workers.EmptyFirst() or WindowService.ShopEmpty(window.Model) then
+		announceRepair(window)
+	end
 	window.Broken = false
 	window.RebuildToken += 1
 	restoreGlass(window)
@@ -597,6 +609,45 @@ end
 local function rebuildDelay(window: Window): number
 	local openFor = if window.Kind == "NPC" then Balance.Heist.Duration else PvP.StealDuration
 	return openFor + Balance.Window.RebuildDelay
+end
+
+-- L-1050 point 4 (Clément 25/12 : « la réparation ne commence que quand la boutique est vidée de tous les voleurs » ;
+-- RepairWhenEmpty) : porte de boutique. Au plus tôt à l'heure d'avant, les ouvriers commencent quand plus aucun intrus n'est
+-- dedans, et la porte revient quand ils ont fini ; quelqu'un entre pendant ce temps : ils s'arrêtent, et tout recommence.
+-- Garde-fou (joueur immobile dedans) : EMPTY_MAX_WAIT s après l'heure prévue, la réparation se fait quand même, avec les points
+-- d'attente d'avant (PvPService.rebuildGate) : la porte ne se referme sur quelqu'un que si la vitre le laisse sortir à pied.
+local EMPTY_MAX_WAIT = 60 -- s, V0
+
+local function repairOnceEmpty(window: Window, token: number)
+	local workers = WindowService.Workers
+	local lead = if workers.On() then workers.Lead else 0
+	task.wait(math.max(rebuildDelay(window) - lead, 0))
+	local limit = os.clock() + EMPTY_MAX_WAIT
+	local function mine(): boolean
+		return window.RebuildToken == token and windows[window.Id] == window
+	end
+	local function free(): boolean
+		return gatesOpen(window) and (os.clock() >= limit or WindowService.ShopEmpty(window.Model))
+	end
+	while mine() do
+		if not free() then
+			task.wait(GATE_POLL)
+			continue
+		end
+		announceRepair(window)
+		local ends = os.clock() + lead
+		while mine() and os.clock() < ends and free() do
+			task.wait(math.min(GATE_POLL, ends - os.clock()))
+		end
+		if not mine() then
+			return
+		elseif os.clock() >= ends and free() then
+			rebuild(window)
+			return
+		elseif workers.On() then
+			window.Model:SetAttribute(workers.Attribute, nil) -- un voleur est entré : les ouvriers s'en vont
+		end
+	end
 end
 
 -- Prévient les écouteurs d'OnBroken.
@@ -635,6 +686,11 @@ local function breakWindow(window: Window, breaker: Player, impactPoint: Vector3
 	local workers = WindowService.Workers
 	if workers.On() then
 		window.Model:SetAttribute(workers.Attribute, nil) -- recassée pendant la réparation : les ouvriers s'arrêtent
+	end
+	local emptyFirst = window.Kind == "Plot" and workers.EmptyFirst()
+	if emptyFirst then
+		task.spawn(repairOnceEmpty, window, token)
+	elseif workers.On() then
 		task.delay(math.max(rebuildDelay(window) - workers.Lead, 0), function()
 			if window.RebuildToken == token and windows[window.Id] == window and gatesOpen(window) then
 				announceRepair(window)
@@ -642,6 +698,9 @@ local function breakWindow(window: Window, breaker: Player, impactPoint: Vector3
 		end)
 	end
 	task.delay(rebuildDelay(window), function()
+		if emptyFirst then
+			return
+		end
 		-- Points d'attente (AddRebuildGate) : le magasin ne se rouvre pas tant que ses vigiles ne
 		-- sont pas rentrés (GuardService). Au plus GATE_MAX_WAIT s d'attente en plus, par sécurité.
 		local waited = 0

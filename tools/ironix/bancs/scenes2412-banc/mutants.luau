@@ -8,8 +8,8 @@ local MUTANTS = {
 	-- quand la scène part
 	["mut-dernier"] = { "renfort", "Other", function() mutate(TRAP, "if player ~= owner and player ~= target and root ~= nil", "if false and root ~= nil") end },
 	["mut-verrou"] = { "deverrouille", "Hitter", function() mutate(TRAP, "record.Owner ~= owner or not ShopGlassExit.Locked(record.Plot, Workspace:GetServerTimeNow())", "record.Owner ~= owner") end },
-	["mut-usage"] = { "renfort", "Other", function() mutate(CUT, "or not LockTrapService.LastIntruder(hitter, target)", "") end },
-	["mut-nuit"] = { "nuitavant", "Hitter", function() mutate(CUT, "or NightCycleService.IsNight()\n\t\tor not LockTrap", "or not LockTrap") end },
+	["mut-usage"] = { "renfort", "Other", function() mutate(CUT, "else LockTrapService.LastIntruder(hitter, target))", "else true)") end },
+	["mut-nuit"] = { "nuitavant", "Hitter", function() mutate(CUT, "or NightCycleService.IsNight()\n\t\tor not (if", "or not (if") end },
 	["mut-policenuit"] = { "policenuit", "Police", function() mutate(CUT, "or NightCycleService.IsNight() or Settings", "or Settings") end },
 	["mut-tuto"] = { "tuto", "Hitter", function() mutate(CUT, "elseif TutorialService.IsActive(player) then", "elseif false then") end },
 	["mut-duel"] = { "duel", "Hitter", function() mutate(TRAP, "PvPService.HitsPaused = LockTrapService.InDuel", "") end },

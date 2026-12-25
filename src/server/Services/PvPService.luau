@@ -2962,6 +2962,7 @@ function PvPService.Init()
 	end
 	-- Vague 33 : porte cassée tant qu'un intrus est dedans.
 	WindowService.AddRebuildGate(rebuildGate)
+	WindowService.ShopEmpty = noIntruder -- L-1050 point 4 (RepairWhenEmpty)
 	CarryService.OnCarryEnded(onCarryEnded)
 	-- Cantin 11/12 (Features.ThiefHitByAnyone, Services/PvP/RobRules) : points d'accroche et écouteurs des objets volés
 	-- au sol. Absents (faux CarryService ou arbre d'un banc ancien) : règle coupée.

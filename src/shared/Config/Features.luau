@@ -5740,6 +5740,24 @@ local Features = {
 	-- au démarrage chez le joueur. PROD : oui de Cantin (25/12), avec la prochaine publication. false = les envois d'avant, exactement.
 	FrictionMeasures = true,
 	FrictionMeasuresDev = true,
+	-- L-1050 points 1 et 5 (Clément 25/12) : boutique braquée, un seul affichage chez le propriétaire. L'alerte « YOUR SHOP IS BEING
+	-- ROBBED! » porte les noms de tous les voleurs (ThiefName) ; tant qu'elle est là, ni cartes WANTED, ni ligne du verrou (« You
+	-- have 3 s… »). Une carte WANTED n'est barrée que si son voleur a été frappé à la batte ; sorti sans coup, avec ou sans
+	-- objet, il disparaît sans croix (WantedController, TheftAlertController). Affichage seul, lu à chaque fois. false = comme avant.
+	RobbedOneDisplay = true,
+	RobbedOneDisplayDev = true,
+	-- L-1050 point 3 (Clément 25/12), avec HomeRunScene : la scène « home run » se joue là où le coup est donné, dans la boutique ou
+	-- dehors, sans que le voleur traverse la vitre avant, et seulement pour le dernier voleur : plus aucun autre dedans, ni en fuite
+	-- avec un objet ; le verrou n'est plus demandé (CutsceneService, Shared/Cutscene/Stage, Controllers/Cutscene/Scene). Lu à chaque
+	-- coup. PROD : après l'essai de Cantin. false = la scène d'avant : boutique verrouillée, devant la vitre Pane_FL.
+	HomeRunLastThief = false,
+	HomeRunLastThiefDev = true,
+	-- L-1050 point 4 (Clément 25/12) : la porte cassée d'une boutique ne se répare, ouvriers compris, qu'une fois plus aucun voleur
+	-- dedans (WindowService.repairOnceEmpty) ; 60 s après l'heure prévue, elle se répare quand même, et qui est dedans sort par la vitre
+	-- comme avant. Remplace la réparation à l'heure de ShopGlassRebuildWithInside. Lu à chaque casse. PROD : après l'essai de
+	-- Cantin. false = la réparation 30 s après la casse, même avec un voleur dedans.
+	RepairWhenEmpty = false,
+	RepairWhenEmptyDev = true,
 }
 
 export type Features = typeof(Features)

@@ -12,6 +12,8 @@
 --     Rien au-delà de Config/StoreSmash.HearDistance studs, ni pendant sa propre ouverture d'un colis (film de Clément), ni
 --     devant un magasin où les ouvriers de la casse F27 travaillent déjà ; RepairMaxScenes scènes au plus (RepairMaxScenesTouch
 --     au tactile), les plus proches. Coupé : la capture seule, comme avant.
+--   - L-1050 point 4 (Clément 25/12 ; Features.RepairWhenEmpty) : pas d'ouvriers pour une vitre trouée tant que la boutique est
+--     ouverte au vol (attribut StealOpen : porte cassée, ou voleurs encore dedans). La porte : l'heure du serveur (WindowService).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -28,6 +30,7 @@ local Frame = require(Shared.StoreSmash.Frame) :: any
 local STORE_TAG = "NPCStore"
 local PLOT_TAG = "PlayerPlot"
 local REPAIR_AT_ATTRIBUTE = "WindowRepairAt" -- WindowService.Workers.Attribute, StoreHeistService.CatchRepair.Attribute
+local STEAL_OPEN_ATTRIBUTE = "StealOpen" -- PvPService
 local PROTECTED_ATTRIBUTE = "RevealProtected" -- Shared/ShelfOpenState.ProtectedAttribute : ma cinématique d'ouverture tourne
 local FOLDER_PREFIX = "StoreSmash_Repair_" -- « StoreSmash_ » : dossiers de la casse, jamais cachés par FilmEaseWalls
 local SMASH_PREFIX = "StoreSmash_"
@@ -271,6 +274,9 @@ local function onGlassThrow(kind: string, pane: Instance?, point: Vector3?)
 			return -- un trou plus récent sur cette façade
 		end
 		paneEnds[key] = nil
+		if LiveFeatures.On("RepairWhenEmpty") and plot:GetAttribute(STEAL_OPEN_ATTRIBUTE) == true then
+			return
+		end
 		if running[key] == nil then
 			local seed = math.floor(math.abs(point.X * 7 + point.Y * 31 + point.Z * 113) * 100) % 2147483647 -- point du serveur
 			play(key, frame, Workspace:GetServerTimeNow() + (ends - os.clock()) - Config.RepairSeconds, seed)

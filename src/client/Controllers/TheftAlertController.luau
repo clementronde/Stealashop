@@ -53,6 +53,10 @@
 -- L-898 (alerte v14, Features.SmallScreens2212 / …Dev) : ItemChip.ItemViewport (ViewportFrame) reçoit une copie de l'objet volé et une
 -- caméra de face, ItemIcon caché ; une seule copie à la fois, faite une fois par objet, détruite à la fermeture de l'écran.
 -- ItemViewport ou modèle absent, ou coupé : l'icône, comme avant.
+-- L-1050 point 5 (Clément 25/12, Features.RobbedOneDisplay, relu à chaque fois) : un seul affichage chez le propriétaire braqué.
+-- ThiefName de Clément porte les noms de tous les voleurs annoncés (MAX_NAMES au plus, puis « +N »), celui de l'objet et de la flèche
+-- d'abord ; la ligne du verrou qui lui est adressée (LockTrapController : « You have 3 s… ») attend la fin de l'alerte, comme les
+-- cartes WANTED (WantedController). Coupé : le nom d'un seul voleur, et les trois affichages ensemble.
 -- La batte s'équipe toute seule à l'alerte (6.2) : c'est BatController (PvP.AutoEquipBatOnAlert).
 --
 -- API (client) :
@@ -169,6 +173,7 @@ local BANNER_HEIGHT = 0.16
 local VEIL_TRANSPARENCY = 0.85 -- voile rouge plein écran : transparence moyenne, ± VEIL_PULSE
 local VEIL_PULSE = 0.07
 local VEIL_PERIOD = 0.7 -- s
+local MAX_NAMES = 3 -- L-1050 : noms écrits en entier dans ThiefName
 local MAX_HIGHLIGHTS = 3 -- voleurs surlignés à la fois au plus (les plus récents)
 local HIGHLIGHT_FILL_TRANSPARENCY = 0.55
 local REFRESH_INTERVAL = 0.2 -- s : écran repris, surbrillances revues
@@ -575,11 +580,24 @@ local function placeBanner(target: View)
 	end
 end
 
+-- L-1050 (RobbedOneDisplay) : « BOB, EVE, CY +2 », le voleur de `theft` puis les autres, du plus récent au plus ancien.
+local function allThieves(theft: Theft): string
+	local names = { string.upper(theft.Thief.DisplayName) }
+	for index = #thefts, 1, -1 do
+		local thief = thefts[index].Thief
+		if thief ~= theft.Thief and #names < MAX_NAMES then
+			table.insert(names, string.upper(thief.DisplayName))
+		end
+	end
+	local more = #thefts - #names -- un seul vol par voleur dans `thefts`
+	return table.concat(names, ", ") .. (if more > 0 then ` +{more}` else "")
+end
+
 local function showView(target: View, theft: Theft)
 	local thiefText = string.upper(theft.Thief.DisplayName)
 	-- Vague 33 : alerte d'intrusion (porte cassée, intrus dans la boutique), sans objet.
 	local itemText = if theft.ItemId == "" then INTRUSION_TEXT else string.upper(itemName(theft.ItemId))
-	setText(target.thiefName, thiefText)
+	setText(target.thiefName, if liveOn("RobbedOneDisplay") then allThieves(theft) else thiefText)
 	setText(target.itemName, itemText)
 	local headline = target.headline
 	if headline then
@@ -962,7 +980,28 @@ function TheftAlertController.IsRobbed(): boolean
 	return false
 end
 
+-- L-1050 (RobbedOneDisplay) : la ligne du verrou écrite pour le propriétaire se tait pendant l'alerte. Accroche de LockTrapController
+-- (celle de l'écran de duel, posée dans son Init, est gardée) ; la ligne de l'intrus enfermé n'est pas touchée.
+local function quietLockLine()
+	local module = script.Parent:FindFirstChild("LockTrapController")
+	if module == nil or not module:IsA("ModuleScript") then
+		return
+	end
+	local LockTrapController = (require :: any)(module)
+	local LockTrap = require(Config:WaitForChild("LockTrap"))
+	local covered: () -> boolean = LockTrapController.Covered
+	LockTrapController.Covered = function(): boolean
+		if covered() then
+			return true
+		end
+		local state = localPlayer:GetAttribute(LockTrap.StateAttribute)
+		local states = LockTrap.States
+		return shown and (state == states.Hunt or state == states.Escaping or state == states.Chase) and liveOn("RobbedOneDisplay")
+	end
+end
+
 function TheftAlertController.Start()
+	quietLockLine()
 	local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
 	Net.Client.TheftAlert:Connect(onTheftAlert)
 	hideScreens()

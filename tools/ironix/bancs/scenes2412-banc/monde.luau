@@ -23,6 +23,8 @@ end
 
 both("HomeRunScene", SWITCHES ~= "off")
 both("PoliceScene", SWITCHES ~= "off")
+both("HomeRunLastThief", REAL == true) -- L-1050 (banc braquee2512) ; ici, la scène d'avant : verrou, devant la vitre Pane_FL
+both("RepairWhenEmpty", false)
 for _, name in { "ShopLock", "LockTrapGame", "LockDuelIntro", "ShopGlassThrow", "NightCycle", "NightStreetOpen", "BatFreePvP", "SafeZoneBat", "SafeHitInPlace",
 	"LockBrokenDoor", "LockNoCooldown", "LockNoGap", "ShopGlassExitThrough", "ShopGlassRebuildWithInside", "LockExitNoReentry" } do
 	setFeature(name, true)
