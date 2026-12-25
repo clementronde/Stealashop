@@ -238,18 +238,21 @@ do
 	end
 	a = treadmill({ TreadmillLevel = 24 }, assets(nil, "Japan"), true)
 	check(a.find("Icon").Image == (if ON then "tex:Casino" else "posée"), `niveau 26 sans le modèle Japan : le Casino, comme dans la boutique (reçu {a.find("Icon").Image})`)
-	-- L-1016 (Features.TreadmillNewModels, allumé dans le dépôt) : le tapis neuf du niveau proposé, quand son modèle est livré.
-	local function supermarket(image)
+	-- L-1016 (Features.TreadmillNewModels, allumé dans le dépôt) : le tapis neuf du niveau proposé, quand son modèle est livré. L-1050
+	-- point 17 (25/12) : les neufs commencent après Casino, au niveau 23 ; plus aucun entre les anciens.
+	local function fresh(name, image)
 		return function(root)
 			assets()(root)
-			root:FindFirstChild("Plots"):Add(new("Model", "PLOT_Treadmill_Supermarket"))
-			if image then root:FindFirstChild("Icons"):Add(new("Decal", "UI_Icon_Treadmill_Supermarket", { Texture = "tex:Supermarket" })) end
+			root:FindFirstChild("Plots"):Add(new("Model", "PLOT_Treadmill_" .. name))
+			if image then root:FindFirstChild("Icons"):Add(new("Decal", "UI_Icon_Treadmill_" .. name, { Texture = "tex:" .. name })) end
 		end
 	end
-	a = treadmill({ TreadmillLevel = 1 }, supermarket(true))
-	check(a.find("Icon").Image == (if ON then "tex:Supermarket" else "posée"), `niveau 3, Supermarket livré : son image (reçu {a.find("Icon").Image})`)
-	a = treadmill({ TreadmillLevel = 1 }, supermarket(false))
-	check(a.find("Icon").Image == "posée" and #a.w.warns == 0, "niveau 3, Supermarket sans image livrée : celle de l'écran, pas celle d'un autre tapis")
+	a = treadmill({ TreadmillLevel = 21 }, fresh("MoneyPress", true))
+	check(a.find("Icon").Image == (if ON then "tex:MoneyPress" else "posée"), `niveau 23, MoneyPress livré : son image (reçu {a.find("Icon").Image})`)
+	a = treadmill({ TreadmillLevel = 21 }, fresh("MoneyPress", false))
+	check(a.find("Icon").Image == "posée" and #a.w.warns == 0, "niveau 23, MoneyPress sans image livrée : celle de l'écran, pas celle d'un autre tapis")
+	a = treadmill({ TreadmillLevel = 1 }, fresh("Supermarket", true))
+	check(a.find("Icon").Image == (if ON then "tex:Silver" else "posée"), `niveau 3, Supermarket livré : Silver, comme en PROD (reçu {a.find("Icon").Image})`)
 	a = treadmill({ TreadmillLevel = 2 }, assets("Gold"))
 	check(a.id() == "Treadmill" and a.find("Icon").Image == "posée" and #a.w.warns == 0, "image Gold absente : celle de l'écran, sans message")
 	a = treadmill({ TreadmillLevel = 2 })
