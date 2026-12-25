@@ -47,6 +47,12 @@ Trois copies préparées dans `SoundService` avant la casse, préchargées à pa
 - `ecransvol-banc/mutant.pl` : deux mutants visent maintenant les lignes neuves ; aucune attente changée.
 - Voisins : 51 bancs lancés à 6 au plus, tous verts sur l'arbre `src` du commit `88d8ff62b`. Dossier `20261225-111806-88d8ff62` : 48 verts, 3 délais dépassés (machine chargée). Ces trois, `discovolcan`, `portee` et `braquee2512`, relancés seuls avec un délai de 1 800 s : verts, dossier `20261225-114119-88d8ff62`.
 
+## Après la relecture (REVENGE)
+- Une annulation, une reprise ou un délai compte comme un toucher : aucune ligne ne change pendant 1 s, le bouton garde l'offre et le prix d'avant.
+- `RevengeBuy` est limité à 1 appel par seconde, l'excédent est jeté sans réponse. Un clic à moins de 1,2 s (V0) de la dernière demande est donc ignoré côté client, sans rien bloquer. Vaut aussi interrupteur coupé : le défaut existait déjà.
+- Bande livrée visible, interrupteur coupé ou ligne incomplète : le code l'éteint. Écran détruit : une seule offre perdue.
+- Banc : l'essai passe par le vrai `Net` et sa limite, et une partie « chaine » joue le vrai `RevengeService` (trois vols, bonne fenêtre, bon produit, bonne copie). Mutants ajoutés : `annule`, `tropvite`, `detruit`, `allumee`.
+
 ## Ce que Clément peut poser
 - B : `tools/clement/meteorite_contour_noir_2026-12-25.luau`.
 - C : `BB_StoreInfo` rhabillé, avec l'attribut `ValuesOnly` à vrai.

@@ -67,6 +67,7 @@ local MIN_LEFT = 3 -- s : dérangée avec moins que cela, la carte ne revient pa
 local ASK_WAIT = Monetization.Revenge.SaveWait + 5 -- s : sans réponse du serveur, le bouton se rend
 local OPENED_WAIT = 120 -- s : fenêtre d'achat ouverte sans suite, de même
 local DEAF = 0.5 -- s : une place qui vient de changer d'offre ignore un doigt déjà parti
+local BUY_GAP = 1.2 -- s entre deux demandes : Net jette sans réponse la 2e reçue dans la même seconde (RevengeBuy, RatePerSecond = 1)
 local BAND_MIN = 80 -- px : hauteur de la bande tant que ses tailles ne sont pas mesurées
 local CLOSED_TEXT = "COMING SOON"
 local WAIT_TEXT = "ONE MOMENT..."
@@ -137,6 +138,7 @@ local lastStep = 0
 local running = false
 local listOn = false
 local thiefOf: { [string]: number } = {} -- [vol] = UserId du voleur
+local askedAt = -math.huge -- os.clock() de la dernière demande envoyée
 local net: any = nil
 local homes: { [GuiObject]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any -- place de Clément
 local actions: { [ScreenGui]: string } = setmetatable({}, { __mode = "k" }) :: any -- « GET IT BACK » de Clément
@@ -266,7 +268,10 @@ end
 -- la moitié chacune, sans ce nom.
 local function fillBand(current: Shown)
 	local band, rows = current.Panel:FindFirstChild("Others"), current.Rows
-	if rows == nil or band == nil or not band:IsA("GuiObject") then
+	if band == nil or not band:IsA("GuiObject") then
+		return
+	elseif rows == nil then
+		band.Visible = false -- livrée allumée par erreur, interrupteur coupé ou ligne incomplète : jamais ses textes d'exemple
 		return
 	end
 	local alone = #current.Cards == 2
@@ -523,6 +528,24 @@ local function touched(current: Shown, now: number): boolean
 	return false
 end
 
+-- L'achat de `card` s'est fini sans copie : sa ligne reste. Le joueur revient de la fenêtre et va peut-être toucher de nouveau :
+-- compté comme un toucher, rien ne change de place pendant STILL s.
+local function rearm(current: Shown, card: Card)
+	card.Phase = "Idle"
+	current.Left = math.max(current.Left, MIN_LEFT)
+	current.TouchedAt = os.clock()
+end
+
+-- Les offres montrées, sauf `except` et les finies, retournent dans la file.
+local function putBack(current: Shown, left: number, except: Card?)
+	for _, card in current.Cards do
+		if card ~= except and not card.Gone then
+			card.Left = left
+			table.insert(offers, card)
+		end
+	end
+end
+
 -- L-1052 : retire les offres finies et fait entrer celles qui attendent, toujours par $/s. Jamais appelée pendant un achat.
 local function arrange(current: Shown, now: number)
 	if current.Rows == nil then
@@ -566,15 +589,15 @@ local function arrange(current: Shown, now: number)
 end
 
 local function stepShown(current: Shown, now: number, elapsed: number)
-	if current.Gui.Parent == nil then
+	local card = pending(current)
+	if current.Gui.Parent == nil then -- écran détruit : une seule offre part avec lui
 		hide()
+		putBack(current, math.max(current.Left, MIN_LEFT), card or current.Cards[1])
 		return
 	end
-	local card = pending(current)
 	if card then
 		if now - card.PhaseAt >= (if card.Phase == "Asking" then ASK_WAIT else OPENED_WAIT) then
-			card.Phase = "Idle"
-			current.Left = math.max(current.Left, MIN_LEFT)
+			rearm(current, card)
 		end
 	else
 		current.Left -= elapsed
@@ -583,11 +606,8 @@ local function stepShown(current: Shown, now: number, elapsed: number)
 			return
 		elseif current.Cards[1].Kind == "Revenge" and (#wins > 0 or busy(current.Gui)) then
 			hide()
-			for _, back in current.Cards do
-				if current.Left >= MIN_LEFT and not back.Gone then
-					back.Left = current.Left
-					table.insert(offers, back)
-				end
+			if current.Left >= MIN_LEFT then
+				putBack(current, current.Left, nil)
 			end
 			return
 		end
@@ -688,7 +708,11 @@ local function onGetBack(place: number)
 		end
 		return
 	end
-	card.Phase, card.PhaseAt = "Asking", os.clock()
+	if os.clock() - askedAt < BUY_GAP then
+		return -- le serveur ne la verrait pas : « ONE MOMENT... » resterait sans réponse
+	end
+	askedAt = os.clock()
+	card.Phase, card.PhaseAt = "Asking", askedAt
 	paintAction(current)
 	net.Client.RevengeBuy:Fire(card.Id)
 end
@@ -763,8 +787,7 @@ local function onState(theftId: string, state: string)
 		end
 	elseif state == "Cancelled" or state == "Busy" or state == "Retry" then
 		if current and card then
-			card.Phase = "Idle"
-			current.Left = math.max(current.Left, MIN_LEFT)
+			rearm(current, card)
 			paintAction(current)
 		end
 	else -- Limit, Expired, Display, Inventory : offre finie (le message vient du serveur)

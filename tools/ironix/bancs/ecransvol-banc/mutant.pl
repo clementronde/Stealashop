@@ -12,9 +12,9 @@ my %m = (
 	ordre => [$C, 'card.Income > offers[best].Income', 'card.Income < offers[best].Income'],
 	tuto => [$C, 'if inTutorial() or Items.ById', 'if Items.ById'],
 	range => [$C, '(#wins > 0 or busy(current.Gui))', 'false'],
-	comptearrete => [$C, '	local card = pending(current)
-	if card then', '	local card = pending(current)
-	if card and false then'],
+	comptearrete => [$C, '	if card then
+		if now - card.PhaseAt', '	if card and false then
+		if now - card.PhaseAt'],
 	doubledemande => [$C, 'or card.Gone or pending(current) ~= nil then', 'or card.Gone then'],
 	barre => [$C, 'if left < inset.Min.X + gap or', 'if'],
 	message => [$C, 'setHold(true)', 'setHold(false)'],
