@@ -33,14 +33,12 @@ for _, name in { "BatServerRewind", "BatFreePvP", "BatReachV2", "SafeZoneBat", "
 end
 local BAT, REWIND, CLIENT = "server/Services/BatService.luau", "server/Services/PvP/BatRewind.luau", "client/Controllers/BatController.luau"
 local MUTANTS = {
-	tolerance = { REWIND, "if BatRewind.Wide() then\n\t\tlocal place", "if false then\n\t\tlocal place" },
-	plafond = { REWIND, "<= rules.MaxStuds", "<= math.huge" },
+	plafond = { REWIND, "+ view.Slip > Bat.SeenHit.MaxStuds", "+ view.Slip > math.huge" },
+	fenetre = { REWIND, "if wide then Bat.SeenHit.ViewSlack else", "if false then 0 else" },
 	garde = { BAT, "if resolveSwing(player, root, now, view, giveBack, false) and rewind", "if resolveSwing(player, root, now, view, giveBack, false) and false" },
 	verifie = { BAT, "if held and not AntiCheatService.Verify(player) then", "if false then" },
-	regard = { REWIND, "{ minDot, math.cos(math.rad(rules.LookHalfAngle)) }", "{ minDot }" },
-	mur = { REWIND, "far = math.max(flat(wall.Position - from).Magnitude - 1, 0)", "far = far" },
+	mur = { BAT, "blocked = not BatRewind.Clear(view, seen, params) and", "blocked = false and" },
 	cadence = { BAT, "if BatRewind.Wide() then Bat.SeenHit.CooldownSlack else", "if false then 0 else" },
-	doute = { BAT, "+ doubt * Bat.Range", "+ 0" },
 	sure = { CLIENT, "elseif target and sureHit(swing, target) then", "elseif target then" },
 	bouclier = { CLIENT, "or plotShielded(target.Player))", ")" },
 	manque = { CLIENT, 'and reading(mine) ~= "Near" then', "then" },
@@ -310,7 +308,7 @@ local KINDS = {
 }
 local LAT = { 0.05, 0.1, 0.2 }
 local SPEEDS = { 40, 70, 100, 140, 170 }
-local TRIES = if MUTANT then 3 else 10
+local TRIES = if MUTANT == "fenetre" then 10 elseif MUTANT then 3 else 10
 local results = {}
 local function add(key, r)
 	local e = results[key] or { clicked = 0, clickedRefused = 0, contact = 0, contactRefused = 0, missed = 0, wrong = 0, shocks = 0, false_ = 0, silent = 0, hits = 0, at = 0, shockAt = 0 }
@@ -359,7 +357,7 @@ local function trace(r)
 		TRACE = (TRACE * 131 + math.round((r[name] or 9) * 1000)) % 2147483647
 	end
 end
-local MEASURE = MUTANT == nil or table.find({ "tolerance", "regard", "sure", "manque", "clic", "souffle", "attente", "garde" }, MUTANT) ~= nil
+local MEASURE = MUTANT == nil or table.find({ "fenetre", "manque", "clic", "souffle", "attente", "garde" }, MUTANT) ~= nil
 if MEASURE then
 	section("1. mesure")
 	local puffs, twice, shockEarly, other = 0, 0, 0, 0
@@ -396,7 +394,7 @@ if MEASURE then
 	row("tout")
 	print(`TRACE {SCENARIO} {TRACE}`)
 	local all, still = results.tout, results["arrêt"]
-	check(all.contact >= 60 and all.missed >= 60 and all.clicked >= 60, `assez d'essais ({all.contact} vus touchés à l'Impact, {all.missed} vus manqués)`)
+	check(MUTANT ~= nil or (all.contact >= 60 and all.missed >= 60 and all.clicked >= 60), `assez d'essais ({all.contact} vus touchés à l'Impact, {all.missed} vus manqués)`)
 	check(still.contactRefused == 0 and still.wrong == 0 and still.false_ == 0, "deux joueurs arrêtés : jamais d'écart")
 	check(twice == 0 and other == 0, `un clic, un envoi et un choc au plus ({twice})`)
 	check(shockEarly == 0, `jamais de choc avant l'arrivée de la batte ({shockEarly})`)
@@ -481,6 +479,10 @@ if ON then
 		return X * (8 + 140 * math.min(t, 0))
 	end, X, always(X * 13)))
 	check(not r.Hit and r.Shocks == 0, "lancé à 140 studs/s contre un mur, cible derrière : jamais touchée à travers")
+	r = trial(0.1, 140, fixed(function(t)
+		return X * (8 + 140 * math.min(t, 0))
+	end, X, always(X * 17), LIAR))
+	check(not r.Hit, "pareil, client menteur et cible à 9 studs : la tolérance ne passe pas le mur")
 	noWalls()
 
 	section("4. coups que le serveur refuse par règle : jamais de choc")

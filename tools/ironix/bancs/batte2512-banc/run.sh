@@ -25,7 +25,7 @@ ROOT="${ROOT%/src}"
 shift || true
 SRC="$ROOT/src"
 LUAU="$HOME/.rokit/bin/luau.exe"
-SCENARIOS="${*:-on on-2 large off mut-tolerance mut-plafond mut-garde mut-verifie mut-regard mut-mur mut-cadence mut-doute mut-sure mut-bouclier mut-manque mut-clic mut-souffle mut-attente}"
+SCENARIOS="${*:-on on-2 large off mut-plafond mut-fenetre mut-garde mut-verifie mut-mur mut-cadence mut-sure mut-bouclier mut-manque mut-clic mut-souffle mut-attente}"
 LABEL="banc batte2512 (coup de batte vu = coup compté, souffle au clic)"
 [ -f "$O/setup.luau" ] || { echo "$LABEL : mise en place d'a32 introuvable ($O) : 0 vérification(s), 1 échec(s)"; exit 1; }
 if ! grep -q "BatServerRewind = " "$SRC/shared/Config/Features.luau" 2>/dev/null; then
