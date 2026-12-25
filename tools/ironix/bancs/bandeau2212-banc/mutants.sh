@@ -8,7 +8,7 @@ ok=0; bad=0
 for nom in ${*:-$(perl "$ME/mutant.pl" liste)}; do
 	case "$nom" in
 	interrupteur) part=ecranoff ;;
-	origineclient | arrivee | delai | hauteur | courbe | pop | reste | sortie | divin | tour | fond | glow | nomteint | revenu | exemple | remise | cache | carteremontre | arret | second) part=ecran ;;
+	origineclient | arrivee | delai | hauteur | courbe | pop | reste | sortie | divin | tour | fond | glow | nomteint | revenu | exemple | remise | cache | carteremontre | arret | second | flashs) part=ecran ;;
 	originemagasin | originejoueur) part=origine ;;
 	cadeau | cadeausale | montantserveur | doublon) part=serveur ;;
 	coupureserveur) part=serveuroff ;;
