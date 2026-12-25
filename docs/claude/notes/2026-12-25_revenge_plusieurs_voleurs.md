@@ -12,3 +12,9 @@ TheftScreensController montre les offres l'une après l'autre, 12 s chacune, la 
 6. Même voleur, deux vols : après la première copie, le serveur refuse l'autre (une par jour entre deux joueurs). Retirer aussi son autre ligne tout de suite, pour ne pas proposer un achat qui sera refusé.
 7. La croix ferme les trois. Un nouveau vol pendant l'affichage : il s'ajoute, mais jamais pendant qu'un achat est ouvert, et les lignes ne changent pas de place sous le doigt (attendre 1 s sans toucher).
 8. Durée : 12 s pour une offre. Pour 2 ou 3 : 18 s (accepté par Clément).
+
+## À savoir en branchant la bande (ajouté le 25/12)
+1. Chercher les noms des lignes à partir de `Row_2` ou `Row_3`, jamais de `Panel` : `ThiefName`, `ItemIcon` et les autres existent aussi dans le grand panneau.
+2. Bande allumée : ajouter sa hauteur dans `above()`, sinon elle dépasse en haut de l'écran.
+3. `TopSpace` ne mesure que `Panel` : compter aussi la bande.
+4. Deux voleurs : `Row_2.Size` = (1, 0, 1, 0), son `ItemName` et l'ombre montrés, `Row_3` caché.
