@@ -698,7 +698,7 @@ if MODE == "ensemble" then
 	end
 	local LIMIT = { ["Run+Theft"] = 0.11, ["Run+Timer"] = 0.07, ["Admin+Timer"] = 0.11, ["Admin+Theft"] = 0.17, ["Admin+Secured"] = 0.11, ["Admin+Offer"] = 0.21,
 		["Zone+Event"] = 0.24, -- elles se croisent : demandé (l'une monte, l'autre descend)
-		["Event+Secured"] = 0.21, ["Event+Wanted"] = 0.17 } -- croisements d'avant, mesurés pareils avec l'écran d'aujourd'hui
+		["Event+Secured"] = 0.21 } -- mesuré pareil avec l'écran d'aujourd'hui
 	-- Défauts d'aujourd'hui, gardés avec l'écran d'aujourd'hui (« exactement comme avant ») ; l'écran neuf n'en a pas.
 	LIMIT["Event+Offer"] = if V4_EVENT then 0.04 else 4
 	if not V4_ZONE then LIMIT["Zone+Offer"] = 0.27 end
