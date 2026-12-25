@@ -195,7 +195,9 @@ partie("avant", function()
 			local luck = name == "Monetization" and (string.find(e, "^Monetization%.Passes%.1[89]") ~= nil or string.find(e, "^Monetization%.Passes%.2[0-3]") ~= nil or string.find(e, "Luck", 1, true) ~= nil)
 			-- 25/12 (Cantin) : la zone 7 demande 8M de force, et sa vitrine a les PV qui vont avec ; ces deux nombres exacts, et eux seuls.
 			local zone7 = e == "Zones.7.AdvisedDamage : 8000000 / 4000000" or e == "Zones.7.WindowHP : 217573222 / 108786611"
-			if not string.find(e, "function: ", 1, true) and not luck and not zone7 then table.insert(nets, e) end
+			-- 25/12 (953e3415) : le magasin viking porte le nom de son modèle dans la place.
+			local viking = e == "Zones.9.StoreIds.1 : Longhouse / LonghouseTraders"
+			if not string.find(e, "function: ", 1, true) and not luck and not zone7 and not viking then table.insert(nets, e) end
 		end
 		verifie(#nets == 0, `{PASSE} : Config/{name} comme avant ({table.concat(nets, " ; ", 1, math.min(#nets, 6))})`)
 	end

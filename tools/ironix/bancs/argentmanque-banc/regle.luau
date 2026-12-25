@@ -56,7 +56,7 @@ for _, key in { "Tutorial", "Carrying", "Chased", "InStore", "Scene" } do
 	check(shop.Mode == "None" and shop.Why == key and card.Mode == "None", `{key} : rien ne s'ouvre ({shop.Mode}, {tostring(shop.Why)}, {card.Mode})`)
 end
 check(C.Plan(600, nil, ctx(), false).Mode == "None" and C.Plan(600, nil, ctx(), true).Why == "Closed", "achats fermés (aucune liste de packs) : rien")
-check(C.Plan(600, {}, ctx(), true).Mode == "None", "aucun pack en vente : rien")
+check(C.Plan(600, {}, ctx(), true).Why == "Closed", "aucun pack en vente : rien")
 -- Carte présente ou absente
 local p = C.Plan(600, PACKS, ctx(), false)
 check(p.Mode == "Shop" and p.Key == "Cash30", `sans carte : boutique, arrêtée sur Cash30 ({p.Mode}, {tostring(p.Key)})`)

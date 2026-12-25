@@ -71,7 +71,7 @@ local function context(): CashShort.Context
 	}
 end
 
--- Image de l'achat refusé (Shared/CashShort.Refuse, `icon`) ; vide s'il n'en a pas (équipements) : jamais celle d'un autre.
+-- Image de l'achat refusé (Shared/CashShort.Refuse, `icon`) ; vide si elle n'est pas livrée : jamais celle d'un autre.
 local function imageOf(icon: string?): string
 	if icon == nil then
 		return ""
@@ -105,6 +105,7 @@ local function onShort(missing: number, itemName: string?, icon: string?)
 			Need = string.format(TEXT.Need, Format.money(missing)),
 			Target = if itemName then string.format(TEXT.Target, itemName) else "",
 			Image = imageOf(icon),
+			Missing = missing,
 			Packs = plan.Packs or {},
 			Busy = function(): boolean
 				return CashShort.Blocked(context()) ~= nil

@@ -209,7 +209,7 @@ function GearService.Buy(player: Player, id: string): boolean
 	end
 	if not DataService.SpendCash(player, gear.Price) then
 		notify(player, string.format(Gear.Messages.NotEnoughCash, Format.money(gear.Price), gear.DisplayName), "Warning")
-		CashShort.Refuse(player, gear.Price, gear.DisplayName)
+		CashShort.Refuse(player, gear.Price, gear.DisplayName, nil, gear.Model)
 		return false
 	end
 	local data: any = DataService.Get(player) -- chargé : SpendCash vient de réussir, sans yield

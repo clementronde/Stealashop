@@ -467,10 +467,13 @@ local function showSpeedPacks(api: any, gate: any, zone: number): boolean
 		Need = string.format(SPEED.PackNeed, Format.short(missing)),
 		Target = string.format(SPEED.PackTarget, zone),
 		Image = decalTexture(string.format(SPEED.ZoneIcon, zone)),
+		Missing = missing,
 		Packs = packs,
-		Busy = function(): boolean
+		Busy = function(): boolean -- plus libre, ou une fenêtre ouverte par le joueur : la nôtre s'efface
 			local cash = sibling("CashShortController")
-			return cash ~= nil and cash.PlayerBusy() == true
+			local windows = require(Shared:WaitForChild("FreeGiftAutoOpen")) :: any
+			return (cash ~= nil and cash.PlayerBusy() == true)
+				or windows.OtherWindow(localPlayer:FindFirstChildOfClass("PlayerGui"), api.Screen("Speed")) == true
 		end,
 	})
 	if opened then

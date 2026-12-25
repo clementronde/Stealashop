@@ -8,7 +8,7 @@
 -- Écrits : Header.TargetImage, Header.Need, Header.TargetName, <Clé>.Effect, <Clé>.BuyButton.Content.Price (et leurs ombres
 -- F2R_Shadow_<Nom>), la place de Header (recentré sur ses textes : formule de la note) et du prix (RobuxShopController.PriceFit).
 -- Achat au clic seulement, par RobuxShopController.BuyOffer (fenêtre d'achat de Roblox). Une seule des deux ouverte à la fois ; elle se
--- ferme dès que le joueur est occupé (Offer.Busy). Manette : fenêtre comme les autres (Motion.SetCloser).
+-- ferme dès que le joueur est occupé (Offer.Busy), ou qu'un pack montré ne suffit plus (revenu qui baisse pendant qu'elle est ouverte). Manette : fenêtre comme les autres (Motion.SetCloser).
 --
 -- API :
 --   PackShop.Fits(kind, packs) -> boolean   l'écran est dans la place et a une disposition pour ces packs
@@ -33,6 +33,7 @@ export type Offer = {
 	Need: string, -- « You need $9M more »
 	Target: string, -- « to buy Pickaxe »
 	Image: string, -- rbxassetid, vide : pas d'image
+	Missing: number, -- ce qui manque : chaque pack montré en donne au moins autant
 	Packs: { Pack }, -- ceux qui suffisent (Shared/CashShort.Enough)
 	Busy: () -> boolean, -- le joueur n'est plus libre : la boutique se ferme
 }
@@ -45,7 +46,7 @@ local KINDS = {
 }
 local LAYOUTS = 3
 local TEXT = { Amount = "+%s", Buy = "Buy" } -- Buy : prix pas encore lu chez Roblox (L-617)
-local WATCH = 0.25 -- s entre deux passes tant que la boutique est ouverte (prix qui arrive, joueur occupé)
+local WATCH = 0.25 -- s entre deux passes tant que la boutique est ouverte (prix qui arrive, montant qui change, joueur occupé)
 
 local PackShop = {}
 
@@ -199,22 +200,26 @@ local function bind(gui: ScreenGui)
 	end
 end
 
--- Prix de chaque pack montré, écrit dès qu'il est lu chez Roblox, icône et chiffre centrés ensemble (L-981).
-local function writePrices(kind: Kind, layout: Layout, cards: { [string]: any })
+-- Montant de chaque pack montré (celui que le serveur donnerait maintenant) et son prix, écrit dès qu'il est lu chez Roblox, icône et
+-- chiffre centrés ensemble (L-981). false : un pack montré n'est plus en vente ou ne suffit plus, rien n'est écrit.
+local function writePacks(kind: Kind, layout: Layout, cards: { [string]: any }, missing: number): boolean
 	local shop = robuxShop()
-	if shop == nil then
-		return
-	end
-	local packs: { Pack }? = shop[KINDS[kind].Packs]()
+	local packs: { Pack }? = if shop ~= nil then shop[KINDS[kind].Packs]() else nil
 	for _, key in layout.keys do
 		local pack = packOf(packs, key)
-		local item = layout.frame:FindFirstChild(key) :: Instance
-		if pack ~= nil then
-			setText(item, "BuyButton.Content.Price", if pack.Price ~= nil then tostring(math.floor(pack.Price)) else TEXT.Buy)
+		if pack == nil or pack.Amount < missing then
+			return false
 		end
+	end
+	for _, key in layout.keys do
+		local pack = packOf(packs, key) :: Pack
+		local item = layout.frame:FindFirstChild(key) :: Instance
+		setText(item, "Effect", string.format(TEXT.Amount, KINDS[kind].Write(pack.Amount)))
+		setText(item, "BuyButton.Content.Price", if pack.Price ~= nil then tostring(math.floor(pack.Price)) else TEXT.Buy)
 		cards[key] = cards[key] or { offer = { key = key }, buy = buttonOf(item, "BuyButton"), model = "common" }
 		shop.PriceFit.refresh(cards[key])
 	end
+	return true
 end
 
 local priceCards: { [GuiObject]: { [string]: any } } = setmetatable({}, { __mode = "k" }) :: any -- PriceFit garde les places de Clément
@@ -225,25 +230,23 @@ function PackShop.Open(kind: Kind, offer: Offer): boolean
 	if gui == nil or layout == nil or offer.Busy() then
 		return false
 	end
+	local frame = layout.frame
+	local cards = priceCards[frame] or {}
+	priceCards[frame] = cards
+	if not writePacks(kind, layout, cards, offer.Missing) then
+		return false
+	end
 	local open = current
 	if open ~= nil and open.gui ~= gui then
 		closeNow() -- une seule des deux à la fois
 	end
 	bind(gui)
-	local frame = layout.frame
 	local image = Find.path(frame, "Header.TargetImage")
 	if image and image:IsA("ImageLabel") then
 		(image :: ImageLabel).Image = offer.Image
 	end
 	setText(frame, "Header.Need", offer.Need)
 	setText(frame, "Header.TargetName", offer.Target)
-	for _, key in layout.keys do
-		local pack = packOf(offer.Packs, key) :: Pack
-		setText(frame:FindFirstChild(key) :: Instance, "Effect", string.format(TEXT.Amount, KINDS[kind].Write(pack.Amount)))
-	end
-	local cards = priceCards[frame] or {}
-	priceCards[frame] = cards
-	writePrices(kind, layout, cards)
 	local shown = HudMask.IsShown(gui)
 	for _, other in layoutsOf(gui) do
 		if other.frame ~= frame or not shown then
@@ -263,11 +266,10 @@ function PackShop.Open(kind: Kind, offer: Offer): boolean
 			elseif gui.Parent == nil or not HudMask.IsShown(gui) then
 				current = nil -- éteinte par un autre
 				return
-			elseif offer.Busy() then
+			elseif offer.Busy() or not writePacks(kind, layout, cards, offer.Missing) then
 				closeNow()
 				return
 			end
-			writePrices(kind, layout, cards)
 		end
 	end)
 	return true

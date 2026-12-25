@@ -61,7 +61,7 @@ local function counter(tag, position)
 	return part
 end
 -- Un achat refusé faute d'argent : le message d'avant, puis (allumé) CashShort(manque, nom) ; rien de débité.
-local function refused(label, player, act, cash, message, missing, name)
+local function refused(label, player, act, cash, message, missing, name, icon)
 	setCash(player, cash)
 	advance(2) -- débit des remotes (Net)
 	local from = #REMOTE_LOG
@@ -72,7 +72,7 @@ local function refused(label, player, act, cash, message, missing, name)
 	check(first ~= nil and first.name == "Notify" and first.args[1] == message and first.args[2] == "Warning", `{label} : message d'avant « {message} » ({if first then tostring(first.args[1]) else "aucun"})`)
 	check(dataOf(player).Cash == cash, `{label} : rien de débité ({dataOf(player).Cash})`)
 	if ON then
-		check(#list == 2 and second.name == "CashShort" and second.args[1] == missing and second.args[2] == name, `{label} : puis CashShort({missing}, "{name}") ({#list} envois ; {if second then `{second.name}, {tostring(second.args[1])}, {tostring(second.args[2])}` else "aucun"})`)
+		check(#list == 2 and second.name == "CashShort" and second.args[1] == missing and second.args[2] == name and second.args[3] == icon, `{label} : puis CashShort({missing}, "{name}", {tostring(icon)}) ({#list} envois ; {if second then `{second.name}, {tostring(second.args[1])}, {tostring(second.args[2])}` else "aucun"})`)
 	else
 		check(#list == 1, `{label} : coupé, le message seul ({#list} envois)`)
 	end
@@ -105,13 +105,13 @@ local function gear(player, id) return function() G.Buy(player, id) end end
 
 -- ShopService : armes, trails (comptoirs à 3 studs), améliorations (sur sa parcelle)
 moveTo(ada, here)
-refused("arme (Plunger, 110 $)", ada, buy(ada, "Plunger"), 30, "Not enough cash: $110 needed.", 80, "Plunger")
-refused("trail (Sweat, 40 $)", ada, buy(ada, "Sweat"), 15, "Not enough cash: $40 needed.", 25, "Sweat")
+refused("arme (Plunger, 110 $)", ada, buy(ada, "Plunger"), 30, "Not enough cash: $110 needed.", 80, "Plunger", "TOOL_Plunger")
+refused("trail (Sweat, 40 $)", ada, buy(ada, "Sweat"), 15, "Not enough cash: $40 needed.", 25, "Sweat", "Trail_Sueur")
 moveTo(ada, plot:GetPivot().Position + Vector3.new(0, 3, 0))
-refused("tapis (Treadmill, 150 $)", ada, buy(ada, "Treadmill"), 149, "Not enough cash: $150 needed.", 1, "Treadmill")
-refused("présentoir (DisplaySlots, 600 $)", ada, buy(ada, "DisplaySlots"), 0, "Not enough cash: $600 needed.", 600, "Display Stands")
+refused("tapis (Treadmill, 150 $)", ada, buy(ada, "Treadmill"), 149, "Not enough cash: $150 needed.", 1, "Treadmill", "Treadmill")
+refused("présentoir (DisplaySlots, 600 $)", ada, buy(ada, "DisplaySlots"), 0, "Not enough cash: $600 needed.", 600, "Display Stands", "DisplaySlots")
 -- SkillTreeService : compétences
-refused("compétence (GlassThickness, 1 000 $)", ada, skill(ada, "GlassThickness"), 400, "Not enough cash: $1K needed.", 600, "Reinforced Door")
+refused("compétence (GlassThickness, 1 000 $)", ada, skill(ada, "GlassThickness"), 400, "Not enough cash: $1K needed.", 600, "Reinforced Door", "rbxassetid://76731488222083")
 -- GearService : équipements
 local from = #REMOTE_LOG
 setCash(ada, 20000)
@@ -120,7 +120,7 @@ flush()
 local list = since(ada, from)
 check(list[1] ~= nil and list[1].name == "Notify" and list[1].args[1] == "You need $50K for the Spring Boots.", `équipement : message d'avant ({if list[1] then tostring(list[1].args[1]) else "aucun"})`)
 if ON then
-	check(#list == 2 and list[2].name == "CashShort" and list[2].args[1] == 30000 and list[2].args[2] == "Spring Boots", `équipement : puis CashShort(30000, "Spring Boots") ({#list} envois)`)
+	check(#list == 2 and list[2].name == "CashShort" and list[2].args[1] == 30000 and list[2].args[2] == "Spring Boots" and list[2].args[3] == "TOOL_Springs", `équipement : puis CashShort(30000, "Spring Boots") ({#list} envois)`)
 else
 	check(#list == 1, `équipement : coupé, le message seul ({#list} envois)`)
 end

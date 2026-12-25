@@ -17,7 +17,8 @@ my %m = (
 	packconseil => ['dev', $H, 'return speed ~= "Green" and speedPacks(api, zone :: number) ~= nil', 'return speed ~= "Green"'],
 	packzone => ['dev', $H, 'string.format(SPEED.PackTarget, zone)', 'string.format(SPEED.PackTarget, zone - 1)'],
 	packplace => ['dev', $H, "\t\tgate.HideWhenClosed(SPEED_KEY, api.Screen(\"Speed\"))\n", "\t\tlocal _ = gate\n"],
-	packlibre => ['dev', $H, 'return cash ~= nil and cash.PlayerBusy() == true', 'return cash == nil'],
+	packlibre => ['dev', $H, 'return (cash ~= nil and cash.PlayerBusy() == true)', 'return cash == nil'],
+	packfenetre => ['dev', $H, 'or windows.OtherWindow(localPlayer:FindFirstChildOfClass("PlayerGui"), api.Screen("Speed")) == true', 'or windows == nil'],
 	packecran => ['dev', 'client/Controllers/UI/PackShop.luau', 'return gui ~= nil and #layoutsOf(gui) == LAYOUTS', 'return gui ~= nil'],
 	speedunefois => ['dev', $H, "\t\t\t\tspeedOffered = true", "\t\t\t\tspeedOffered = false"],
 	# serveur

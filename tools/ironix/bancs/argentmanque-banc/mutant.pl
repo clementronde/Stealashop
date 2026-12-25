@@ -8,7 +8,7 @@ my $S = 'server/Services/ShopService.luau'; my $T = 'server/Services/SkillTreeSe
 my %m = (
 	envoiboutique => ['serveur', $S, "\tCashShort.Refuse(player, price, itemName, nil, icon)\n", ""],
 	envoicompetence => ['serveur', $T, "\t\tCashShort.Refuse(player, price, skill.DisplayName, nil, skill.Icon)\n", ""],
-	envoiequipement => ['serveur', $G, "\t\tCashShort.Refuse(player, gear.Price, gear.DisplayName)\n", ""],
+	envoiequipement => ['serveur', $G, "\t\tCashShort.Refuse(player, gear.Price, gear.DisplayName, nil, gear.Model)\n", ""],
 	nom => ['serveur', $S, 'notEnoughCash(player, cost, upgrade.DisplayName, upgrade.Id)', 'notEnoughCash(player, cost, upgrade.Id, upgrade.Id)'],
 	reussi => ['serveur', $S, "\temitPurchase(player, \"Upgrade\", upgrade.Id, cost, newLevel)", "\tCashShort.Refuse(player, cost * 2, upgrade.DisplayName)\n\temitPurchase(player, \"Upgrade\", upgrade.Id, cost, newLevel)"],
 	autrerefus => ['serveur', $S, "\t\tnotify(player, MESSAGES.FarFromWeaponShop, \"Warning\")", "\t\tnotEnoughCash(player, toolPrice(tool), tool.DisplayName, tool.Id)"],
@@ -44,7 +44,7 @@ my %m = (
 	cartedirecte => ['carte', $C, 'context(), PackShop.Has("Cash"))', 'context(), false)'],
 	carteincomplete => ['carte', $K, 'return gui ~= nil and #layoutsOf(gui) == LAYOUTS', 'return gui ~= nil'],
 	croix => ['carte', $K, ' and buttonOf(frame, "CloseButton") ~= nil then', ' then'],
-	troppetit => ['carte', $K, 'fits = fits and packOf(packs, key) ~= nil', 'fits = true'],
+	troppetit => ['carte', $K, 'fits = fits and packOf(packs, key) ~= nil', 'fits = true or #packs > 0'],
 	acheteautre => ['carte', $K, 'shop.BuyOffer(key, buy)', 'shop.BuyOffer("Cash10", buy)'],
 	achetesansclic => ['carte', $K, "\tMotion.Show(frame)\n", "\tMotion.Show(frame)\n\trobuxShop().BuyOffer(layout.keys[1], nil)\n"],
 	deuxclics => ['carte', $K, "\t\t\t\tif open == nil or open.layout.frame ~= frame then\n\t\t\t\t\treturn -- déjà fermée : un second clic n'achète rien\n\t\t\t\tend\n", ""],
@@ -52,10 +52,11 @@ my %m = (
 	textes => ['carte', $C, 'string.format(TEXT.Need, Format.money(missing))', 'string.format(TEXT.Need, Format.money(missing * 2))'],
 	imageavant => ['carte', $K, '(image :: ImageLabel).Image = offer.Image', 'if offer.Image ~= "" then (image :: ImageLabel).Image = offer.Image end'],
 	centre => ['carte', $K, "\t\t\t\t\tcenterHeader(frame)\n", ""],
-	occupe => ['carte', $K, "\t\t\telseif offer.Busy() then\n\t\t\t\tcloseNow()\n\t\t\t\treturn\n", ""],
+	occupe => ['carte', $K, 'elseif offer.Busy() or not', 'elseif not'],
 	uneseule => ['carte', $K, 'if open ~= nil and open.gui ~= gui then', 'if false then'],
 	prixconfig => ['carte', $B, 'or (if PRICE_STRICT then nil else product.Price),', 'or product.Price,'],
-	prixarrive => ['carte', $K, "\t\t\twritePrices(kind, layout, cards)\n", ""],
+	prixarrive => ['carte', $K, 'offer.Busy() or not writePacks(kind, layout, cards, offer.Missing) then', 'offer.Busy() then'],
+	suffitplus => ['carte', $K, 'if pack == nil or pack.Amount < missing then', 'if pack == nil then'],
 	fenetre => ['carte', 'shared/Config/UiMotion.luau', "\t\t\t\"UI_CashShop\", -- L-1039", "\t\t\t-- L-1039"],
 );
 if ($nom eq 'liste') { print join("\n", sort keys %m), "\n"; exit 0; }

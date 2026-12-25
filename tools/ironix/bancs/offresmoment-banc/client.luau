@@ -325,6 +325,13 @@ if DEV then
 	step(1)
 	check(not speedShop.Enabled and S.Queue.Current() == nil, "un chrono démarre : elle se referme et rend sa place")
 	timer(false)
+	slowShop(14e6, PACKS)
+	catch(4)
+	check(speedShop.Enabled, "ouverte")
+	ui.inventory.Enabled = true
+	step(1)
+	check(not speedShop.Enabled, "le joueur ouvre une fenêtre : elle s'efface")
+	ui.inventory.Enabled = false
 	slowShop(0, { PACKS[1], PACKS[2] })
 	check(catch(5) == "Speed" and not speedShop.Enabled, "aucun pack ne suffit (zone 5) : le conseil, comme avant")
 	slowShop(0, nil)
