@@ -136,7 +136,8 @@ local function giveBack(inst: Instance, kind: Kind)
 		return
 	end
 	inst:SetAttribute(WAS, nil)
-	if (inst :: any)[kind.property] == kind.cut then
+	local value = (inst :: any)[kind.property]
+	if (if kind == LIFE then value.Max == 0 else value == kind.cut) then
 		(inst :: any)[kind.property] = was
 	end
 end
