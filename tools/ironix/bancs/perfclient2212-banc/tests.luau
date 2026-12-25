@@ -262,7 +262,7 @@ local function hubRun(features)
 	local shared = folderOf({
 		PerfLite = perfLite(features), HubZone = hubZone, Contract = { folder = { Find = find } },
 		ChanceDetails = { PartsOf = function() return {} end, CrateTexts = function() count.lucks += 1 return { TEXTS[luck] } end },
-		Config = { folder = { Features = { ExclusiveShowcase = true }, Hub = HUBCFG, Monetization = monetization, ProductIds = {} } },
+		Config = { folder = { Settings = { UltraPerf = function() return false end }, Features = { ExclusiveShowcase = true }, Hub = HUBCFG, Monetization = monetization, ProductIds = {} } },
 	})
 	local services = {
 		CollectionService = CollectionService, Workspace = world, Players = { LocalPlayer = player },
@@ -351,7 +351,7 @@ local function inviteRun(features)
 	local zoneShared = { WaitForChild = function() return { WaitForChild = function() return HUBCFG end, FindFirstChild = function() return nil end } end }
 	local shared = folderOf({
 		PerfLite = perfLite(features), HubZone = load(HUBZONE, "HubZone", { script = { Parent = zoneShared }, require = function(m) return m end }),
-		Contract = { folder = { Find = {} } }, Config = { folder = { Hub = HUBCFG } },
+		Contract = { folder = { Find = {} } }, Config = { folder = { Settings = { UltraPerf = function() return false end }, Hub = HUBCFG } },
 	})
 	local invite = moduleOf("InviteController", { Prompt = function() opened += 1 end })
 	local services = {

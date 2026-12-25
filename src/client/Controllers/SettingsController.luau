@@ -48,6 +48,9 @@
 --     posé dans les blocs Settings.HudParts de UI_HUD. Sauvegardés avec les autres (arguments facultatifs de
 --     SaveSettings). La liste (ScrollingFrame) ne défile pas pendant qu'on glisse un curseur. Coupé : rien de tout
 --     cela (ces boutons ne font que le son de clic, comme avant).
+--   - ULTRA PERFORMANCE (Cantin 25/12, Features.UltraPerf / …Dev) : rangée UltraPerfRow de Clément si elle est dans l'écran,
+--     sinon une copie de PerfRow faite ici (ultraRow), juste après elle. PERFORMANCE MODE et elle s'éteignent l'une l'autre.
+--     Ses effets : Settings.Flag, Settings.VfxReduced et UltraPerfController. Coupé : pas de rangée, rien d'envoyé.
 --   - Défilement de la liste (L-432, Features.SettingsScrollTick / …Dev) : un tic doux par rangée qui passe
 --     (Config/UiMotion.ScrollTick). Coupé : aucun son, comme avant.
 -- Ce qui est touché dans l'écran de Clément, et rien d'autre : Enabled, les textes, Visible de OnFill /
@@ -186,6 +189,17 @@ local function fixOn(): boolean
 	return ok and value == true
 end
 
+-- Cantin 25/12 : ULTRA PERFORMANCE, seulement avec les rangées de SettingsFix.
+local function ultraOn(): boolean
+	if not fixOn() then
+		return false
+	end
+	local ok, value = pcall(function(): any
+		return (require((Shared :: any).LiveFeatures) :: any).On("UltraPerf")
+	end)
+	return ok and value == true
+end
+
 -- Lot G (L-935 point 17, T-426 raté ; Features.HudFixes1612, lu à chaque tic) : un tic à chaque cran franchi pendant le glissement
 -- d'un curseur (MUSIC, SOUND EFFECTS) : Assets/Sounds/UI/UI_SliderTick, Volume de Clément gardé, PlaybackSpeed de MinSpeed (valeur
 -- au plus bas) à MaxSpeed (au plus haut), un seul son par cran. Coupé : aucun tic, comme avant.
@@ -308,7 +322,11 @@ local function scheduleSave()
 		end
 		-- SettingsFix : les rangées de confort et de performance partent avec (ordre de Net/Definitions).
 		local function flag(key: string): boolean
-			return Settings.Flag(localPlayer, key)
+			return Settings.Own(localPlayer, key)
+		end
+		if ultraOn() then
+			net.Client.SaveSettings:Fire(values.Music, values.Sfx, values.Vfx, values.Click, flag("Perf"), flag("Others"), flag("Shake"), flag("Fov"), flag("Flash"), hudSize().Id, flag("Ultra"))
+			return
 		end
 		net.Client.SaveSettings:Fire(values.Music, values.Sfx, values.Vfx, values.Click, flag("Perf"), flag("Others"), flag("Shake"), flag("Fov"), flag("Flash"), hudSize().Id)
 	end)
@@ -522,7 +540,7 @@ local function paint(current: Screen, animate: boolean)
 	paintChoice(current, values.Click)
 	if fixOn() then -- coupé : ces rangées gardent l'affichage de Clément
 		for key, switch in current.extras do
-			paintToggle(switch, Settings.Flag(localPlayer, key), animate)
+			paintToggle(switch, Settings.Own(localPlayer, key), animate)
 		end
 		setText(current.hudChoice, hudSize().DisplayName)
 	end
@@ -787,6 +805,33 @@ local function mirror(spot: Spot): Spot
 	}
 end
 
+-- ULTRA PERFORMANCE : la rangée de Clément si elle est là (cachée interrupteur coupé), sinon une copie de PerfRow, à la
+-- même place dans l'ordre : le UIListLayout range deux LayoutOrder égaux dans l'ordre d'arrivée.
+local function ultraRow(gui: ScreenGui)
+	for _, spec in Settings.Toggles do
+		local model = spec.CloneOf
+		if model == nil then
+			continue
+		end
+		local row = guiObject(gui, spec.Row)
+		if row then
+			if not ultraOn() then
+				row.Visible = false
+			end
+			continue
+		end
+		local source = guiObject(gui, model)
+		if source == nil or not ultraOn() then
+			continue
+		end
+		local copy = source:Clone()
+		copy.Name = spec.Row
+		setText(Find.path(copy, "RowLabel"), spec.Label or "")
+		setText(Find.path(copy, "RowHint"), spec.Hint or "")
+		copy.Parent = source.Parent
+	end
+end
+
 local function bind(gui: ScreenGui)
 	local old = screen
 	if old then
@@ -893,9 +938,10 @@ local function bind(gui: ScreenGui)
 	-- SettingsFix : bascules de Settings.Toggles (facultatives : une rangée absente n'est pas branchée, sans bruit).
 	local extras: { [string]: Switch } = {}
 	local extraToggles: { [string]: Instance } = {}
+	ultraRow(gui)
 	for _, spec in Settings.Toggles do
 		local found = Find.path(gui, `{spec.Row}.Toggle`)
-		if found and found:IsA("GuiButton") then
+		if found and found:IsA("GuiButton") and (spec.Key ~= "Ultra" or ultraOn()) then
 			extras[spec.Key] = readSwitch(found)
 			extraToggles[spec.Key] = found
 		end
@@ -952,11 +998,21 @@ local function bind(gui: ScreenGui)
 		local button = extraToggles[spec.Key]
 		if button then
 			onExtra(button, function()
-				local on = not Settings.Flag(localPlayer, spec.Key)
+				local on = not Settings.Own(localPlayer, spec.Key)
 				if screen == current then
 					paintToggle(current.extras[spec.Key], on, true)
 				end
 				change(spec.Attribute, on)
+				-- Cantin 25/12 : PERFORMANCE MODE et ULTRA PERFORMANCE, « soit l'un, soit l'autre ». Après le premier : entre les
+				-- deux, rien n'est rallumé.
+				local rival = Settings.Rival(spec.Key)
+				if on and rival and Settings.Own(localPlayer, rival.Key) then
+					local switch = current.extras[rival.Key]
+					if screen == current and switch then
+						paintToggle(switch, false, true)
+					end
+					change(rival.Attribute, false)
+				end
 			end)
 		end
 	end

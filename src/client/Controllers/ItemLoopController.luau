@@ -30,11 +30,13 @@
 --   ItemLoopController.PhaseOf(position: Vector3) -> number                  phase 0 <= p < 1 (pour les tests)
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemIdle = require(Shared:WaitForChild("Config"):WaitForChild("ItemIdle"))
+local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 local Animations = require(Shared:WaitForChild("Contract"):WaitForChild("Animations"))
 local Features = require(Shared:WaitForChild("Config"):WaitForChild("Features")) :: any
 local TrackCache = require(Shared:WaitForChild("Anim"):WaitForChild("TrackCache"))
@@ -192,7 +194,8 @@ end
 -- Distance caméra ↔ objet : boucle jouée de près, arrêtée de loin ou quand l'objet a quitté la place.
 local function refresh()
 	local camera = Workspace.CurrentCamera
-	local eye = if camera then camera.CFrame.Position else nil
+	-- ULTRA PERFORMANCE (Cantin 25/12) : aucune boucle, comme sans caméra.
+	local eye = if camera and not Settings.UltraPerf(Players.LocalPlayer) then camera.CFrame.Position else nil
 	local range: number = ItemIdle.LoopMaxDistance
 	local chosen = nearestJointed(eye)
 	for model, entry in entries do

@@ -2105,7 +2105,7 @@ end
 -- y en a déjà un, le coup attend son tour (Carve.MaxQueued au plus : au-delà, le plus ancien coup
 -- en attente est fusionné dans celui-ci, et le creux grandit quand même de ses PerHit).
 local function carveHit(windowId: string, point: Vector3)
-	if brokenWindows[windowId] then
+	if brokenWindows[windowId] or Settings.UltraPerf(player) then -- ULTRA PERFORMANCE (Cantin 25/12) : vitre jamais creusée, calcul trop lourd
 		return
 	end
 	local state = carveState(windowId)
@@ -2339,7 +2339,7 @@ local function prepareShards(windowId: string, impact: Vector3, distance: number
 	for index, source in sources do
 		starts[index] = if place then place * source.CFrame else source.CFrame
 	end
-	local selected = pickShards(starts, impact, if full then #starts else LowEnd.Shards)
+	local selected = pickShards(starts, impact, if full then #starts elseif Settings.UltraPerf(player) then Settings.Ultra.Shards else LowEnd.Shards)
 	local exclude: { Instance } = { w }
 	if fractured then
 		table.insert(exclude, fractured)

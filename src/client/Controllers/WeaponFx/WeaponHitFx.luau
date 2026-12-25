@@ -266,7 +266,7 @@ function WeaponHitFx.Start()
 	Players.PlayerRemoving:Connect(function(who: Player)
 		drop(who)
 	end)
-	player:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
+	Settings.OnVfxChanged(player, function()
 		if Settings.VfxReduced(player) then
 			for who in table.clone(entries) do
 				drop(who, true)

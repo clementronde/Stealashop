@@ -568,6 +568,8 @@ local List: { RemoteDef } = {
 			{ Name = "fov", Kind = "boolean", Optional = true },
 			{ Name = "flash", Kind = "boolean", Optional = true },
 			{ Name = "hud", Kind = "string", Max = 16, Optional = true },
+			-- Cantin 25/12 : ULTRA PERFORMANCE, envoyé seulement avec Features.UltraPerf ; absent : gardé tel quel.
+			{ Name = "ultra", Kind = "boolean", Optional = true },
 		},
 		RatePerSecond = 4, -- V0 proposé, absent du doc (Config/Settings.SaveRate) ; le client attend 0,5 s entre deux envois
 	},

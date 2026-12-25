@@ -5758,6 +5758,12 @@ local Features = {
 	-- Cantin. false = la réparation 30 s après la casse, même avec un voleur dedans.
 	RepairWhenEmpty = false,
 	RepairWhenEmptyDev = true,
+	-- Cantin 25/12 (« un mode ultra performance où vraiment on réduit à fond […] pour vraiment les téléphones horribles ») : réglage
+	-- ULTRA PERFORMANCE à côté de PERFORMANCE MODE, soit l'un, soit l'autre ; sauvegardé, éteint par défaut (SettingsController,
+	-- SettingsService, UltraPerfController ; Config/Settings.Ultra). Visuel seulement, chez ce joueur. Il faut SettingsFix. Lu au
+	-- démarrage, à chaque clic et à chaque sauvegarde. false = ni rangée, ni attribut, ni proposition : comme avant, exactement.
+	UltraPerf = true,
+	UltraPerfDev = true,
 }
 
 export type Features = typeof(Features)

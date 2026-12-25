@@ -34,6 +34,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Hub = require(Shared:WaitForChild("Config"):WaitForChild("Hub"))
+local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 local HubZone = require(Shared:WaitForChild("HubZone"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 
@@ -232,6 +233,9 @@ end
 -- Vague GC3 (a283, audit a271 point 10) : sur Heartbeat (plus RenderStepped) ; un cadeau loin de la caméra
 -- (Hub.Gift.AnimDistance) ou hors de l'écran (Hub.Gift.OnScreenOnly) n'est pas déplacé, sa phase avance quand même.
 local function stepGifts(dt: number)
+	if Settings.UltraPerf(localPlayer) then
+		return -- ULTRA PERFORMANCE (Cantin 25/12) : les cadeaux gardent leur pose
+	end
 	local period = math.max(Hub.Gift.FloatPeriod, 0.1)
 	local camera = Workspace.CurrentCamera
 	for target, gift in gifts do

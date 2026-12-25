@@ -758,8 +758,8 @@ local function animate()
 		nextCull = t + HaloConfig.EffectsInterval
 		cullEffects(eye)
 	end
-	if next(animated) == nil then
-		return
+	if next(animated) == nil or (settings ~= nil and settings.UltraPerf(localPlayer)) then
+		return -- rien à animer ; ULTRA PERFORMANCE (Cantin 25/12) : halos coupés, rien à tourner
 	end
 	local screenOnly = HaloConfig.RaysOnScreenOnly and readView(camera)
 	for model, entry in animated do

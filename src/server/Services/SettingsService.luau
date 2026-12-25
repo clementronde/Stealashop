@@ -13,6 +13,8 @@
 --     vérifie que click est l'un des sons de Config/Settings.Clicks ; refusé, rien ne change (une ligne
 --     en Studio). Accepté : profil Settings remplacé, attributs remis aux valeurs enregistrées.
 -- Rien de sensible : aucune valeur de jeu (argent, stats, raretés) ne dépend des réglages.
+-- Cantin 25/12 (Features.UltraPerf) : ULTRA PERFORMANCE et PERFORMANCE MODE jamais allumés ensemble, règle tenue ici aussi
+-- (exclusive). Interrupteur coupé : son attribut n'est pas posé et la valeur sauvegardée est gardée.
 --
 -- API (côté serveur) :
 --   SettingsService.Get(player) -> Values?   réglages en vigueur (défaut si rien n'est sauvegardé) ;
@@ -46,6 +48,22 @@ local function fixOn(): boolean
 	return LiveFeatures.On("SettingsFix")
 end
 
+local function ultraOn(): boolean
+	return LiveFeatures.On("UltraPerf")
+end
+
+-- PERFORMANCE MODE et ULTRA PERFORMANCE demandés ensemble : celui que le joueur vient d'allumer reste (`ultra` : ce que dit
+-- son message ; les deux dans le même message : ULTRA).
+local function exclusive(values: Values, ultra: boolean?)
+	if values.Perf == true and values.Ultra == true then
+		if ultra == true then
+			values.Perf = false
+		else
+			values.Ultra = false
+		end
+	end
+end
+
 local function publish(player: Player, values: Values)
 	player:SetAttribute(Settings.MusicAttribute, values.Music)
 	player:SetAttribute(Settings.SfxAttribute, values.Sfx)
@@ -57,7 +75,7 @@ local function publish(player: Player, values: Values)
 	-- Une rangée jamais réglée n'a pas d'attribut : les lecteurs prennent sa valeur par défaut (Settings.Flag).
 	for _, toggle in Settings.Toggles do
 		local value = (values :: any)[toggle.Key]
-		if value ~= nil then
+		if value ~= nil and (toggle.Key ~= "Ultra" or ultraOn()) then
 			player:SetAttribute(toggle.Attribute, value)
 		end
 	end
@@ -92,7 +110,8 @@ local function onSave(
 	shake: boolean?,
 	fov: boolean?,
 	flash: boolean?,
-	hud: string?
+	hud: string?,
+	ultra: boolean?
 )
 	if not Settings.IsClick(click) then
 		log(`{player.Name} : son de clic « {click} » inconnu, réglages refusés`)
@@ -113,6 +132,7 @@ local function onSave(
 	local function pick(new: any, kept: any): any
 		return if on and new ~= nil then new else kept
 	end
+	local wantedUltra = if on and ultraOn() then ultra else nil
 	local values: Values = {
 		Music = music,
 		Sfx = sfx,
@@ -124,7 +144,9 @@ local function onSave(
 		Fov = pick(fov, old.Fov),
 		Flash = pick(flash, old.Flash),
 		Hud = pick(hud, old.Hud),
+		Ultra = pick(wantedUltra, old.Ultra),
 	}
+	exclusive(values, wantedUltra)
 	data.Settings = values
 	publish(player, values)
 end

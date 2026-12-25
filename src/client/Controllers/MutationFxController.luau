@@ -59,6 +59,7 @@
 --   MutationFxController.GetStats() -> { Tracked, Dressed, Shown, Texts }
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
@@ -1575,13 +1576,18 @@ local function onHeartbeat(dt: number)
 		checkEntries()
 	end
 	local t = os.clock()
+	-- ULTRA PERFORMANCE (Cantin 25/12) : l'effet est posé une fois (couleurs, doubles), puis seulement replacé si l'objet
+	-- bouge ; un saut de Glitch en cours finit. Les textes gardent leur dernière pose. Attribut : Config/Settings.UltraAttribute.
+	local still = Players.LocalPlayer ~= nil and Players.LocalPlayer:GetAttribute("UltraPerfMode") == true
 	for _, entry in entries do
 		local fx = entry.fx
-		if fx and fx.shown and fx.onScreen then
+		if fx and fx.shown and fx.onScreen and not (still and not fx.bursting and fx.lastAnchor == fx.anchor.CFrame) then
 			updateFx(fx, t)
 		end
 	end
-	updateTexts(t)
+	if not still then
+		updateTexts(t)
+	end
 end
 
 ------------------------------------------------------------------------------

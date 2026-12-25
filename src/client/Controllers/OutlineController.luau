@@ -80,6 +80,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Outlines = require(Config:WaitForChild("Outlines"))
+local Settings = require(Config:WaitForChild("Settings"))
 
 -- Noms et tags hors du contrat (posés par le code ou nom d'un enfant du contrat), mêmes noms que là-bas.
 local DISPLAY_TAG = "DisplayItem" -- DisplayService
@@ -683,13 +684,14 @@ local function refresh(cameraPosition: Vector3)
 	local list: { Candidate } = {}
 	local maxDistance = Outlines.MaxDistance
 	local atHome = inOwnShop() -- L-443
+	local ultra = Settings.UltraPerf(Players.LocalPlayer) -- ULTRA PERFORMANCE (Cantin 25/12) : aucun contour
 	for target, candidate in candidates do
 		if target.Parent == nil then
 			unregister(target)
 			continue
 		end
 		local wanted = false
-		if target:IsDescendantOf(Workspace) and not (atHome and HIDDEN_IN_OWN_SHOP[candidate.Kind]) then
+		if not ultra and target:IsDescendantOf(Workspace) and not (atHome and HIDDEN_IN_OWN_SHOP[candidate.Kind]) then
 			local position = positionOf(target)
 			local distance = if position then (position - cameraPosition).Magnitude else math.huge
 			candidate.Distance = distance

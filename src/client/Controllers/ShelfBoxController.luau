@@ -51,6 +51,7 @@ local Workspace = game:GetService("Workspace")
 
 local Config = ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config")
 local ShelfBoxes = require(Config:WaitForChild("ShelfBoxes"))
+local Settings = require(Config:WaitForChild("Settings"))
 local ShelfOpenState = require(ReplicatedStorage.Shared:WaitForChild("ShelfOpenState"))
 
 -- a446 (L-305, L-344) : contours « façon BD » allumés (Config/Outlines.Enabled) : les colis sont à OutlineController.
@@ -223,7 +224,7 @@ local function refreshOutlines(cameraPosition: Vector3, now: number)
 	table.sort(list, function(a: OutlineEntry, b: OutlineEntry): boolean
 		return a.Distance < b.Distance
 	end)
-	local limit = ShelfBoxes.MaxOutlines
+	local limit = if Settings.UltraPerf(localPlayer) then 0 else ShelfBoxes.MaxOutlines -- ULTRA PERFORMANCE (Cantin 25/12)
 	for _, count in reserved do
 		limit -= count
 	end
