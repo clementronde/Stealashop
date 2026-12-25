@@ -18,13 +18,16 @@
 -- 25/12 (Features.BatSeenHit / …Dev, Bat.SeenHit) : les deux tampons ne sont connus qu'à ± 0,1 s, soit ± 14 studs à 140 studs/s :
 -- 4 coups vus sur 10 étaient encore refusés à cette vitesse. Allumé, si l'image estimée ne touche pas, les instants voisins sont
 -- essayés, le plus probable d'abord : le frappeur plus ou moins avancé sur son chemin (jamais à travers un mur), la cible à
--- une autre place où le serveur l'a vraiment vue. L'écart total est plafonné en studs, nul entre deux joueurs arrêtés.
+-- une autre place où le serveur l'a vraiment vue. L'écart total est plafonné en studs, nul entre deux joueurs arrêtés. Un frappeur
+-- qui vient de tourner ou de faire demi-tour n'est pas là où son chemin le menait : BatService garde alors le coup, le temps que
+-- sa vraie place arrive (Later).
 --
 -- API (serveur, sans yield) :
 --   BatRewind.On() -> boolean
 --   BatRewind.Wide() -> boolean               BatSeenHit allumé
 --   BatRewind.Record(now)                     relève tous les joueurs (Heartbeat ; ne fait rien si coupé)
 --   BatRewind.ViewOf(hitter, root, now, params) -> View       la scène vue par le frappeur
+--   BatRewind.Later(view, root, waited) -> View   la même image, le frappeur à la place reçue `waited` s après (coup gardé, BatSeenHit)
 --   BatRewind.Seen(view, target, root, minDot, now) -> (Vector3?, string, View, number)     place de la cible où le coup touche, ou
 --       le refus ; la scène retenue ; le doute (0 : l'image estimée ; plus : un instant ou un angle moins probable)
 --   BatRewind.Clear(view, at, params, pass?) -> boolean  rien entre le frappeur et cette place (droit, ou « en L », CatchReach) ;
@@ -48,9 +51,10 @@ export type View = {
 	Place: Vector3, -- le frappeur, tel que le serveur l'a reçu
 	Pace: Vector3, -- son allure (studs/s, à plat)
 	Far: number, -- studs qu'il a pu faire depuis Place avant un mur
+	Slip: number, -- studs déjà pris sur Bat.SeenHit.MaxStuds (coup gardé : reçu plus tôt ou plus tard que prévu)
 }
 
--- Relevé d'un joueur : anneau de SIZE places (0,6 s et plus à 60 Hz).
+-- Relevé d'un joueur : anneau de SIZE places (0,8 s à 60 Hz ; un coup gardé regarde 0,84 s en arrière au plus).
 type Track = {
 	Root: BasePart,
 	Times: { number },
@@ -60,7 +64,7 @@ type Track = {
 	MovedAt: number, -- dernière place différente de la précédente
 }
 
-local SIZE = 48
+local SIZE = 60
 -- Instants essayés autour de l'image estimée, en parts de Bat.Rewind.WindowSeconds, le plus probable d'abord.
 local OFFSETS = { 0, -0.5, 0.5, -1, 1 }
 local TINY = 1e-3
@@ -198,6 +202,19 @@ function BatRewind.ViewOf(hitter: Player, root: BasePart, now: number, params: R
 		Place = root.Position,
 		Pace = velocity,
 		Far = far,
+		Slip = 0,
+	}
+end
+
+function BatRewind.Later(view: View, root: BasePart, waited: number): View
+	return {
+		From = root.Position,
+		Look = flat(root.CFrame.LookVector),
+		At = view.At,
+		Place = root.Position,
+		Pace = Vector3.zero,
+		Far = 0,
+		Slip = walkSpeedOf(root) * math.abs(waited - Bat.Rewind.UpSeconds),
 	}
 end
 
@@ -215,7 +232,7 @@ local function nearby(view: View, track: Track, minDot: number): (Vector3?, View
 			local place = placeAt(track, view.At + try.Y * rules.ViewSlack)
 			local away = flat(place - from)
 			if
-				(from - view.From).Magnitude + (place - center).Magnitude <= rules.MaxStuds
+				view.Slip + (from - view.From).Magnitude + (place - center).Magnitude <= rules.MaxStuds
 				and CatchReach.InRange(from, place, Bat.Range)
 				and (away.Magnitude < Bat.PointBlankRange or view.Look.Magnitude <= TINY or away.Unit:Dot(view.Look.Unit) >= dot)
 			then

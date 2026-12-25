@@ -43,7 +43,6 @@
 -- sol, CarryService) ; ItemId, MutationSize, MutationEffect (objet NPCItem au sol, L-112 : son nom sur l'invite). API (client) : aucune.
 
 local CollectionService = game:GetService("CollectionService")
-local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -549,7 +548,7 @@ local function preloadSounds()
 			table.insert(sounds, sound)
 		end
 	end
-	ContentProvider:PreloadAsync(sounds)
+	game:GetService("ContentProvider"):PreloadAsync(sounds)
 end
 
 -- Envoie le coup en attente `swing`, une seule fois (marqueur, délai max ou clic suivant).
