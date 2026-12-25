@@ -4,6 +4,8 @@ Rien n'est publié. Cantin décide. De la PROD actuelle `47120c77` (20/12, 17 h 
 
 Lu dans le code de `59d6a98a` et dans la place DEV en Edit, sans Play et sans rien écrire. **Aucune des nouveautés n'a été jouée.**
 
+**26/12 : les essais à jouer et le tri des 88 réglages encore éteints en PROD sont dans `docs/claude/essais/2026-12-26_avant-publication.md`, qui passe avant les parties 1, 2 et 5.A de ce dossier.**
+
 ## Mise à jour du 24/12 au soir (à lire avant le reste)
 
 - **Le mur** : samedi 2 janvier 2027, 16 h de Paris (Cantin). Dans le code (`NotBefore`) ; pour la PROD d'aujourd'hui, clé Configs `NextZone_UnixTime = 1798902000`, à poser par Cantin (l'outil n'a pas le droit d'écriture). La zone 7 ne s'ouvre donc plus le 26/12.
