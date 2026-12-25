@@ -15,10 +15,17 @@
 -- long pour sa WalkSpeed) vide le relevé : on ne frappe pas quelqu'un là d'où il a été téléporté.
 -- Les règles (zone safe, bouclier, boutique, objet porté…) restent jugées par BatService sur la place présente.
 --
+-- 25/12 (Features.BatSeenHit / …Dev, Bat.SeenHit) : les deux tampons ne sont connus qu'à 0,1 s près, soit 14 studs à 140 studs/s,
+-- et un frappeur qui vient de tourner n'est pas là où son chemin le menait : un coup vu sur deux restait refusé à cette vitesse.
+-- Allumé, l'image de la cible est cherchée un peu plus largement, et BatService garde un coup refusé le temps que la vraie place
+-- du frappeur à son clic arrive au serveur (Later), au lieu de la deviner. Les deux places comparées sont donc toujours réelles.
+--
 -- API (serveur, sans yield) :
 --   BatRewind.On() -> boolean
+--   BatRewind.Wide() -> boolean               BatSeenHit allumé
 --   BatRewind.Record(now)                     relève tous les joueurs (Heartbeat ; ne fait rien si coupé)
 --   BatRewind.ViewOf(hitter, root, now, params) -> View       la scène vue par le frappeur
+--   BatRewind.Later(view, root, waited) -> View   la même image de la cible, le frappeur là où le serveur le reçoit `waited` s après
 --   BatRewind.Seen(view, target, root, minDot, now) -> (Vector3?, string)     place de la cible où le coup touche, ou le refus
 --   BatRewind.Clear(view, at, params, pass?) -> boolean  rien entre le frappeur et cette place (droit, ou « en L », CatchReach) ;
 --       `pass` (L-1044) : pièces que la ligne traverse (CatchReach.Pass)
@@ -38,9 +45,11 @@ export type View = {
 	From: Vector3, -- place du frappeur au moment du coup
 	Look: Vector3, -- son regard, à plat
 	At: number, -- instant (os.clock) de l'image qu'il voyait
+	Slip: number, -- studs déjà pris sur Bat.SeenHit.MaxStuds (Later)
+	Missed: boolean, -- posé par Seen : un joueur a été refusé pour sa place sur cette scène
 }
 
--- Relevé d'un joueur : anneau de SIZE places (0,6 s et plus à 60 Hz).
+-- Relevé d'un joueur : anneau de SIZE places (0,8 s et plus à 60 Hz : 0,4 s de retour, plus l'attente d'un coup gardé).
 type Track = {
 	Root: BasePart,
 	Times: { number },
@@ -50,8 +59,8 @@ type Track = {
 	MovedAt: number, -- dernière place différente de la précédente
 }
 
-local SIZE = 48
--- Instants essayés autour de l'image estimée, en parts de Bat.Rewind.WindowSeconds, le plus probable d'abord.
+local SIZE = 54
+-- Instants essayés autour de l'image estimée, en parts de Bat.Rewind.WindowSeconds (ou SeenHit.ViewSlack), le plus probable d'abord.
 local OFFSETS = { 0, -0.5, 0.5, -1, 1 }
 local TINY = 1e-3
 
@@ -61,6 +70,10 @@ local BatRewind = {}
 
 function BatRewind.On(): boolean
 	return Features.BatServerRewind == true or (Features.BatServerRewindDev == true and ProductIds.IsDev == true)
+end
+
+function BatRewind.Wide(): boolean
+	return Features.BatSeenHit == true or (Features.BatSeenHitDev == true and ProductIds.IsDev == true)
 end
 
 local function flat(v: Vector3): Vector3
@@ -167,17 +180,29 @@ function BatRewind.ViewOf(hitter: Player, root: BasePart, now: number, params: R
 		From = from,
 		Look = flat(root.CFrame.LookVector),
 		At = now - math.min(network + rules.ViewSeconds, rules.MaxSeconds),
+		Slip = 0,
+		Missed = false,
 	}
+end
+
+function BatRewind.Later(view: View, root: BasePart, waited: number): View
+	local slip = walkSpeedOf(root) * math.abs(waited - Bat.Rewind.UpSeconds)
+	return { From = root.Position, Look = flat(root.CFrame.LookVector), At = view.At, Slip = slip, Missed = false }
 end
 
 function BatRewind.Seen(view: View, target: Player, root: BasePart, minDot: number, now: number): (Vector3?, string)
 	local track = record(target, root, now)
 	local reason = ""
+	local wide = BatRewind.Wide()
+	local window = if wide then Bat.SeenHit.ViewSlack else Bat.Rewind.WindowSeconds
+	local center = placeAt(track, view.At)
 	for index, offset in OFFSETS do
-		local place = placeAt(track, view.At + offset * Bat.Rewind.WindowSeconds)
+		local place = placeAt(track, view.At + offset * window)
 		local away = flat(place - view.From)
 		local refusal: string? = nil
-		if not CatchReach.InRange(view.From, place, Bat.Range) then
+		if wide and (place - center).Magnitude + view.Slip > Bat.SeenHit.MaxStuds then
+			refusal = "trop d'écart avec l'image estimée"
+		elseif not CatchReach.InRange(view.From, place, Bat.Range) then
 			refusal = `trop loin, vu à {math.round(away.Magnitude * 10) / 10} studs`
 		elseif away.Magnitude >= Bat.PointBlankRange and view.Look.Magnitude > TINY and away.Unit:Dot(view.Look.Unit) < minDot then
 			refusal = "pas devant le frappeur"
@@ -188,6 +213,7 @@ function BatRewind.Seen(view: View, target: Player, root: BasePart, minDot: numb
 			reason = refusal
 		end
 	end
+	view.Missed = true
 	return nil, reason
 end
 

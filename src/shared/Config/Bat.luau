@@ -45,6 +45,16 @@ local Bat = {
 		CooldownSlack = 0.25, -- V0 : un coup peut arriver en avance d'autant (gigue) ; la cadence moyenne reste 1 par Cooldown
 		PredictMemory = 1, -- V0 : s pendant lesquelles le son joué d'avance chez le frappeur remplace celui de la confirmation
 	},
+	-- 25/12 (Features.BatSeenHit / …Dev, avec BatServerRewind ; banc batte2512) : un coup vu touché compte, même en courant très
+	-- vite. Les tampons de Rewind ne sont connus qu'à peu près : à 140 studs/s, 0,1 s d'erreur fait 14 studs. Le serveur attend donc
+	-- la vraie place du frappeur ; le client, lui, n'envoie pas un coup qu'il voit manquer de peu. Tout est V0.
+	SeenHit = {
+		UpSlack = 0.12, -- s : un coup refusé pour sa place est rejugé de UpSeconds − ça à UpSeconds + ça après son arrivée
+		ViewSlack = 0.08, -- s : erreur admise sur l'image de la cible, au lieu de Rewind.WindowSeconds
+		MaxStuds = 24, -- studs : ces deux écarts ensemble, au plus (170 studs/s et 0,2 s en feraient 34) ; aucun à l'arrêt
+		CooldownSlack = 0.42, -- s, au lieu de Rewind.CooldownSlack : le coup part au clic ou à l'Impact (0,167 s d'écart) ; même cadence
+		AnswerSeconds = 0.1, -- s après l'aller-retour : sans réponse du serveur à l'Impact, le coup est refusé, pas de son de choc
+	},
 	ImpactMaxWait = 0.3, -- V0 : le coup part au marqueur Impact de SwingBat, au plus tard 0,3 s après le clic (comme les vitrines)
 
 	-- Knockback du porteur de colis (usage 2) : force absente du doc

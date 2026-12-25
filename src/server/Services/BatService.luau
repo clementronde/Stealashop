@@ -173,6 +173,9 @@
 -- joueur jugés sur la scène que le frappeur voyait (places relevées ici, retour en arrière borné), au lieu des places présentes
 -- et de la marge de ReachV2 ; le recul suit la même scène. Les règles (usages, zone safe, protections) gardent la place
 -- présente. Recharge : un coup arrivé en avance (gigue) passe, la cadence moyenne reste d'un coup par Bat.Cooldown. Bot : inchangé.
+-- 25/12 (Features.BatSeenHit / …Dev, lu à chaque coup ; Config/Bat.SeenHit) : un coup refusé pour sa seule place est gardé (holdSwing),
+-- 0,34 s au plus, le temps que la vraie place du frappeur à son clic arrive au serveur ; et une avance de plus sur la recharge,
+-- car le coup part au clic ou à l'Impact.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -1132,48 +1135,9 @@ local function glassHint(player: Player, root: BasePart, now: number)
 	end
 end
 
-local function onSwingBat(player: Player)
-	local now = os.clock()
-	local rewind = BatRewind ~= nil and BatRewind.On() == true
-	local early: boolean
-	if rewind then
-		early = now + Bat.Rewind.CooldownSlack < (nextSwingAt[player] or -math.huge)
-	else
-		early = now - (lastSwingAt[player] or -math.huge) + COOLDOWN_TOLERANCE < Bat.Cooldown
-	end
-	if early then
-		refuse(player, "SwingBat refusé : recharge")
-		return
-	end
-	local root, humanoid = bodyOf(player)
-	if root == nil or humanoid == nil then
-		return
-	end
-	if not AntiCheatService.Verify(player) then
-		refuse(player, "SwingBat refusé : déplacement sanctionné par l'anti-triche (audit 9.8)")
-		return -- téléporté juste avant le coup : vu avant d'agir, pas 0,25 s après
-	end
-	if not ToolService.IsHoldingBat(player) then
-		refuse(player, "SwingBat refusé : batte pas en main")
-		return
-	end
-	if CarryService.IsCarrying(player) then
-		refuse(player, "SwingBat refusé : porte quelque chose")
-		return
-	end
-	if stunTokens[player] ~= nil then
-		refuse(player, "SwingBat refusé : étourdi")
-		return
-	end
-	if BatService.IsHeld(player) then
-		refuse(player, "SwingBat refusé : retenu par un équipement")
-		return
-	end
-	local lastBefore, nextBefore = lastSwingAt[player], nextSwingAt[player]
-	lastSwingAt[player] = now
-	nextSwingAt[player] = math.max(now, nextSwingAt[player] or -math.huge) + Bat.Cooldown
-
-	local view: any = if rewind then BatRewind.ViewOf(player, root, now, rayParams()) else nil
+-- Choisit la cible du coup de `player` et applique l'effet. `giveBack` : la recharge n'est pas consommée. `held` : coup gardé
+-- (holdSwing), sans message. Rend true si rien n'est touché et qu'un joueur a été refusé pour sa seule place.
+local function resolveSwing(player: Player, root: BasePart, now: number, view: any, giveBack: () -> (), held: boolean): boolean
 	local hitterSafe = isInSafeZone(root.Position)
 	local best: Candidate? = nil
 	local refusals: { string } = {} -- joueurs à portée refusés, pour la sortie
@@ -1206,12 +1170,15 @@ local function onSwingBat(player: Player)
 	end
 	local target = best
 	if target == nil then
-		if #refusals > 0 then
+		if #refusals > 0 and not held then
 			log(`{player.Name} frappe dans le vide ({table.concat(refusals, " ; ")})`)
 		end
 		if duelRefused then
-			lastSwingAt[player], nextSwingAt[player] = lastBefore, nextBefore -- L-1036 : la recharge n'est pas consommée
-			return
+			giveBack() -- L-1036 : la recharge n'est pas consommée
+			return false
+		end
+		if held then
+			return view.Missed
 		end
 		if (shieldRefused or freeShieldRefused) and now - (lastShieldNotice[player] or -math.huge) >= SHIELD_NOTICE_INTERVAL then
 			lastShieldNotice[player] = now
@@ -1219,12 +1186,15 @@ local function onSwingBat(player: Player)
 		elseif not (shieldRefused or freeShieldRefused) then
 			glassHint(player, root, now) -- L-824
 		end
-		return
+		return view ~= nil and view.Missed
+	end
+	if held and not AntiCheatService.Verify(player) then
+		return false -- téléporté pendant l'attente
 	end
 	local sceneOk, scene = pcall(BatService.SceneAfterHit, player, target.player, target.usage, target.payload) -- L-982
 	applyHit(player.Name, root, target, now)
 	if target.usage == "Push" then
-		return -- Cantin 21/12 : ni défense, ni démasquage, ni statistique
+		return false -- Cantin 21/12 : ni défense, ni démasquage, ni statistique
 	end
 	for _, listener in table.clone(hitListeners) do
 		task.spawn(listener, player, target.player, target.usage, target.payload, target.glass)
@@ -1233,6 +1203,78 @@ local function onSwingBat(player: Player)
 		warn(`[BatService] SceneAfterHit : {scene}`)
 	elseif scene ~= nil then
 		task.spawn(scene)
+	end
+	return false
+end
+
+-- Le joueur peut-il frapper en ce moment ? La raison sinon.
+local function swingRefusal(player: Player): string?
+	if not ToolService.IsHoldingBat(player) then
+		return "batte pas en main"
+	elseif CarryService.IsCarrying(player) then
+		return "porte quelque chose"
+	elseif stunTokens[player] ~= nil then
+		return "étourdi"
+	elseif BatService.IsHeld(player) then
+		return "retenu par un équipement"
+	end
+	return nil
+end
+
+-- BatSeenHit : le coup `view` reçu à `now` n'a touché personne là où le chemin du frappeur le menait ; sa vraie place au moment du
+-- clic arrive au serveur Rewind.UpSeconds plus tard (± SeenHit.UpSlack) : le coup est rejugé sur elle, contre la même image.
+local function holdSwing(player: Player, root: BasePart, now: number, view: any, giveBack: () -> ())
+	local first, last = Bat.Rewind.UpSeconds - Bat.SeenHit.UpSlack, Bat.Rewind.UpSeconds + Bat.SeenHit.UpSlack
+	local waited = 0
+	while waited < last do
+		task.wait()
+		waited = os.clock() - now
+		if lastSwingAt[player] ~= now or bodyOf(player) ~= root or swingRefusal(player) ~= nil then
+			return
+		end
+		if waited >= first and not resolveSwing(player, root, os.clock(), BatRewind.Later(view, root, waited), giveBack, true) then
+			return
+		end
+	end
+end
+
+local function onSwingBat(player: Player)
+	local now = os.clock()
+	local rewind = BatRewind ~= nil and BatRewind.On() == true
+	local early: boolean
+	if rewind then
+		local slack = if BatRewind.Wide() then Bat.SeenHit.CooldownSlack else Bat.Rewind.CooldownSlack
+		early = now + slack < (nextSwingAt[player] or -math.huge)
+	else
+		early = now - (lastSwingAt[player] or -math.huge) + COOLDOWN_TOLERANCE < Bat.Cooldown
+	end
+	if early then
+		refuse(player, "SwingBat refusé : recharge")
+		return
+	end
+	local root, humanoid = bodyOf(player)
+	if root == nil or humanoid == nil then
+		return
+	end
+	if not AntiCheatService.Verify(player) then
+		refuse(player, "SwingBat refusé : déplacement sanctionné par l'anti-triche (audit 9.8)")
+		return -- téléporté juste avant le coup : vu avant d'agir, pas 0,25 s après
+	end
+	local refusal = swingRefusal(player)
+	if refusal then
+		refuse(player, `SwingBat refusé : {refusal}`)
+		return
+	end
+	local lastBefore, nextBefore = lastSwingAt[player], nextSwingAt[player]
+	lastSwingAt[player] = now
+	nextSwingAt[player] = math.max(now, nextSwingAt[player] or -math.huge) + Bat.Cooldown
+	local function giveBack()
+		lastSwingAt[player], nextSwingAt[player] = lastBefore, nextBefore
+	end
+
+	local view: any = if rewind then BatRewind.ViewOf(player, root, now, rayParams()) else nil
+	if resolveSwing(player, root, now, view, giveBack, false) and rewind and BatRewind.Wide() then
+		holdSwing(player, root, now, view, giveBack)
 	end
 end
 

@@ -505,6 +505,19 @@ local function main()
 	batTool:SetAttribute("BatTool", true)
 	batTool.Parent = LOCAL.Character
 	step(1)
+	if SCENARIO == "souffle" or SCENARIO == "mut-muet" then
+		-- 25/12 (BatSeenHit) : le vrai AnimationController joue le son du marqueur ; le souffle parti au clic ne se rejoue pas.
+		new("Sound", { Name = "SwingBat_Impact" }, assets.Sounds)
+		local click = now()
+		batTool.Activated:Fire()
+		check(TRACKS.SwingBat.IsPlaying and TRACKS.SwingBat.FadeIn == 0.03, "geste lancé à l'image du clic, fondu court des coups")
+		check(soundsSince("SwingBat_Impact", click) == 1, "souffle à l'image du clic")
+		step(0.15)
+		check(TRACKS.SwingBat.Speed == 0, "arrêt sur image à l'Impact, comme avant")
+		step(0.3)
+		check(TRACKS.SwingBat.Speed == 1 and soundsSince("SwingBat_Impact", click) == 1, `un seul souffle en tout ({soundsSince("SwingBat_Impact", click)})`)
+		return
+	end
 	local function swing()
 		local since = now()
 		batTool.Activated:Fire()
