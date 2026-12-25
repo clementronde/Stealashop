@@ -17,6 +17,12 @@
 --     le chargement) ; la protection tient jusqu'à ce qu'elle y soit ;
 --   - à la durée prévue, tout est levé, que les clients répondent ou non.
 --
+-- L-1050 point 3 (Clément 25/12 ; Features.HomeRunLastThief / …Dev, relu à chaque coup) : le home run part de l'endroit réel du coup
+-- (Stage.Hit), dans la boutique ou dehors, et seulement pour le dernier voleur (lastThief) ; le verrou n'est plus demandé. Le coup garde
+-- tout son effet (objet rendu, étourdi, interdiction) sauf la sortie de la boutique : ni projeté à travers la vitre, ni posé devant la
+-- porte (accroches GlassThrowService.Throw et IsThrown) ; il reste où il est jusqu'à son retour chez lui (Home). Pas de scène en plus :
+-- frappeur ou voleur poursuivi par un vigile ; dehors, aucune place dégagée. Coupé : boutique verrouillée, devant la vitre Pane_FL.
+--
 -- Pas de scène, et le jeu d'aujourd'hui exactement : interrupteur coupé, modèles ou animations pas posés, nuit, tuto de l'un des deux,
 -- une autre scène, un objet encore porté (son voleur serait ramené chez lui avec), boutique ou sol introuvables. Écran de duel ouvert
 -- (LockDuelIntro) : le coup lui-même est refusé.
@@ -77,6 +83,7 @@ type Seat = {
 	Home: boolean, -- retour fini
 	Free: boolean, -- « main rendue »
 	Cut: boolean, -- arrêtée avant la fin : la suite est décidée, le client n'y change plus rien
+	Stays: boolean?, -- HomeRunLastThief : pas projeté par le coup, encore dans la boutique jusqu'à son retour
 	Capture: (() -> ())?, -- police : l'écran de capture d'aujourd'hui, si la scène n'a pas pu commencer
 }
 
@@ -85,6 +92,11 @@ CutsceneService.Priority = 145 -- après les services dont il complète les accr
 
 local seats: { [Player]: Seat } = {}
 local count = 0
+-- HomeRunLastThief : coup qui va lancer une scène ; sa projection à travers la vitre est retenue (Throw : la faire quand même).
+type Held = { At: number, Throw: (() -> boolean)? }
+local held: { [Player]: Held } = {}
+local HELD_MAX = 0.5 -- s : au-delà, un coup interrompu ne retient plus rien
+local flying = GlassThrowService.IsThrown -- l'état réel, avant l'accroche posée dans Init
 
 local function log(message: string)
 	if RunService:IsStudio() then
@@ -128,7 +140,7 @@ end
 
 -- Encore projeté par le coup : ramené dans sa boutique une fois relevé.
 local function falling(player: Player): boolean
-	return GlassThrowService.IsThrown(player) or BatService.IsRagdolled(player)
+	return flying(player) or BatService.IsRagdolled(player)
 end
 
 local function goHome(seat: Seat)
@@ -257,17 +269,63 @@ end
 
 -- Home run --------------------------------------------------------------------------------------------------------
 
-local function startHomeRun(hitter: Player, target: Player, itemId: string?)
+-- HomeRunLastThief : `target` est dans la boutique de `owner` ou s'enfuit avec un de ses objets, et il ne reste aucun autre voleur : ni
+-- dedans (celui que le propriétaire vient de frapper ne compte plus), ni annoncé à la porte, ni en fuite avec un objet.
+local function lastThief(owner: Player, target: Player): boolean
+	local plot = PlotService.GetPlot(owner)
+	if plot == nil or not (PvPService.IsThiefOf(target, owner) or PvPService.IsInside(target, plot)) then
+		return false
+	end
+	local announced = PvPService.GetIntruders(owner)
+	for _, player in Players:GetPlayers() do
+		if player == owner or player == target then
+			continue
+		elseif PvPService.IsThiefOf(player, owner) or table.find(announced, player) ~= nil
+			or (PvPService.IsInside(player, plot) and PvPService.GetRobCooldown(player, plot) <= 0) then
+			return false
+		end
+	end
+	return true
+end
+
+-- HomeRunLastThief : le repère de la scène, lu avant l'effet du coup ; nil : pas de scène.
+local function hitPlace(hitter: Player, target: Player, usage: string): CFrame?
+	local why = busy(hitter) or busy(target)
+	if why == nil and (GuardService.IsChased(hitter) or GuardService.IsChased(target)) then
+		why = "poursuivi par un vigile"
+	elseif why == nil and usage == "Intruder" and CarryService.IsCarrying(target) then
+		why = "porte l'objet d'un autre"
+	end
+	local plot = PlotService.GetPlot(hitter)
+	local from = if hitter.Character then hitter.Character:FindFirstChild("HumanoidRootPart") else nil
+	local to = if target.Character then target.Character:FindFirstChild("HumanoidRootPart") else nil
+	if why ~= nil or plot == nil or from == nil or to == nil or not from:IsA("BasePart") or not to:IsA("BasePart") then
+		log(`pas de home run ({hitter.Name}, {target.Name}) : {why or "personnage ou boutique introuvables"}`)
+		return nil
+	end
+	local place = Stage.Hit(to.Position, to.Position - from.Position, if PvPService.IsInside(target, plot) then plot else nil)
+	if place == nil then
+		log(`pas de home run ({hitter.Name}, {target.Name}) : aucune place dégagée autour du coup`)
+	end
+	return place
+end
+
+local function startHomeRun(hitter: Player, target: Player, itemId: string?, real: CFrame?)
+	local wait = held[target]
+	held[target] = nil
 	local why = busy(hitter) or busy(target)
 	if why == nil and CarryService.IsCarrying(target) then
 		why = "porte encore un objet"
 	end
 	local plot, home = PlotService.GetPlot(hitter), PlotService.GetPlot(target)
-	local place = if plot then Stage.Pane(plot) else nil
+	local place = real or (if plot then Stage.Pane(plot) else nil)
 	local back = if home then Stage.Shop(home) else nil
 	local mine = if plot then Stage.Shop(plot) else nil
 	if why ~= nil or place == nil or back == nil or mine == nil then
 		log(`pas de home run ({hitter.Name}, {target.Name}) : {why or "boutique ou sol introuvables"}`)
+		if wait and wait.Throw then
+			wait.Throw()
+		end
 		return
 	end
 	count += 1
@@ -279,6 +337,7 @@ local function startHomeRun(hitter: Player, target: Player, itemId: string?)
 		Net.Server.Cutscene:Fire(hitter, count, "HomeRunHitter", startAt, target.UserId, place.Position, yawOf(place), mine.Position, yawOf(mine), itemId)
 	end
 	local victim = take(count, target, "HomeRunVictim", startAt)
+	victim.Stays = wait ~= nil
 	if Settings.VfxReduced(target) then
 		cut(victim, true)
 	else
@@ -289,18 +348,28 @@ end
 
 -- Avant l'effet du coup, quand la boutique est encore telle que le propriétaire la voit.
 function CutsceneService.HomeRun(hitter: Player, target: Player, usage: string, payload: any): (() -> ())?
+	local anywhere = LiveFeatures.On("HomeRunLastThief")
 	if
 		(usage ~= "Intruder" and usage ~= "Defend")
 		or not LiveFeatures.On("HomeRunScene")
 		or NightCycleService.IsNight()
-		or not LockTrapService.LastIntruder(hitter, target)
+		or not (if anywhere then lastThief(hitter, target) else LockTrapService.LastIntruder(hitter, target))
 		or Stage.Assets("HomeRun") == nil
 	then
 		return nil
 	end
+	local place: CFrame? = nil
+	if anywhere then
+		place = hitPlace(hitter, target, usage)
+		if place == nil then
+			return nil
+		elseif not Settings.VfxReduced(target) then -- sinon, le coup d'aujourd'hui en entier pour lui
+			held[target] = { At = os.clock() }
+		end
+	end
 	local itemId = if usage == "Defend" and type(payload) == "table" then payload.ItemId else nil
 	return function()
-		startHomeRun(hitter, target, itemId)
+		startHomeRun(hitter, target, itemId, place)
 	end
 end
 
@@ -354,6 +423,22 @@ end
 function CutsceneService.Init()
 	BatService.SceneAfterHit = CutsceneService.HomeRun
 	GuardService.PoliceScene = CutsceneService.Police
+	-- HomeRunLastThief : le voleur de la scène n'est pas projeté, et PvPService ne le sort pas de la boutique avant son retour.
+	local throw = GlassThrowService.Throw
+	GlassThrowService.Throw = function(hitter: Player, target: Player, plot: Model, bounds: BasePart, onDone: ((outside: boolean) -> ())?): boolean
+		local wait = held[target]
+		if wait == nil or os.clock() - wait.At > HELD_MAX then
+			return throw(hitter, target, plot, bounds, onDone)
+		end
+		wait.Throw = function(): boolean
+			return throw(hitter, target, plot, bounds, onDone)
+		end
+		return true
+	end
+	GlassThrowService.IsThrown = function(player: Player): boolean
+		local seat = seats[player]
+		return flying(player) or (seat ~= nil and seat.Stays == true and not seat.Home)
+	end
 	-- Ni frappé, ni frappeur (joueur, bot, équipement, vitre) : les accroches d'avant gardées.
 	local paused = PvPService.HitsPaused
 	PvPService.HitsPaused = function(player: Player): boolean
@@ -379,6 +464,7 @@ function CutsceneService.Init()
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player: Player)
+		held[player] = nil
 		seats[player] = nil
 	end)
 end

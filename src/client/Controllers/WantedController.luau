@@ -22,6 +22,10 @@
 --     même endroit que le UIListLayout de Clément, retiré de la copie du joueur. Revenu pendant la sortie : une affiche normale.
 --   - L-1045 (Features.TopBannerOrder, UI/TopSpace) : les affiches attendent la fin de l'entrée de zone, à la même place, et se
 --     tiennent sous la rangée des événements (sur PC, elle descend plus bas que la place de Clément).
+--   - L-1050 points 1 et 5 (Clément 25/12, Features.RobbedOneDisplay, relu à chaque fois) : croix seulement pour un voleur frappé à
+--     la batte pendant qu'il est dedans (attribut BatStun de BatService, le même que le son du coup) ; sorti sans coup, avec ou
+--     sans objet, son affiche part sans croix. Tant que l'alerte de vol est là, aucune affiche : ses noms suffisent
+--     (TheftAlertController) ; après elle, une affiche barrée se montre tout de suite, les autres ALERT_REST s plus tard.
 -- Le code n'écrit que Enabled, la hauteur de List, les copies, leur LayoutOrder et ces éléments. UI_TheftAlert n'est pas touché
 -- (TheftAlertController). Interrupteur coupé : rien n'est branché.
 --
@@ -57,6 +61,9 @@ local ALERT_SCREEN = "UI_TheftAlert"
 local ALERT_BANNER = "Banner"
 local ALERT_GAP = 6 -- px, V0 : entre le bandeau de l'alerte et les affiches (l'écart entre deux affiches de Clément)
 local PLACE_TICK = 0.1 -- s
+-- L-1050 (RobbedOneDisplay)
+local STUN_ATTRIBUTE = "BatStun" -- BatService, posé à chaque coup de batte réussi
+local ALERT_REST = 0.5 -- s, V0 : le temps que le serveur annonce la sortie du dernier voleur, un peu après la fin de l'alerte
 
 type Entry = {
 	UserId: number,
@@ -68,6 +75,8 @@ type Entry = {
 	Visit: number, -- change à chaque retour : une sortie annulée ne retire pas la ligne
 	Row: GuiObject?, -- son affiche ; pendant sa sortie (WantedFade), le cadre qui garde sa place
 	Leaving: boolean?,
+	Hit: boolean?, -- frappé à la batte pendant qu'il est dedans
+	HitLink: RBXScriptConnection?,
 }
 
 local WantedController = {}
@@ -79,6 +88,7 @@ local screen: ScreenGui? = nil
 local avatars: { [number]: string } = {} -- vignettes déjà reçues
 local homes: { [GuiObject]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any -- place de List posée par Clément
 local waiting = false -- pas de place sous l'alerte de vol : les affiches attendent
+local alertAt = -math.huge -- RobbedOneDisplay : os.clock() où l'alerte de vol était là, ou allait arriver
 local placing = false
 local fading = false -- WantedFade, pour l'écran branché
 local spacing = 0 -- px entre deux affiches (UIListLayout de Clément)
@@ -304,6 +314,28 @@ local function alertBottom(): number?
 	return if factor < 0.5 then -1 else banner.AbsolutePosition.Y + banner.AbsoluteSize.Y / factor
 end
 
+local function oneDisplay(): boolean
+	return LiveFeatures.On("RobbedOneDisplay")
+end
+
+-- RobbedOneDisplay : l'alerte de vol est là (`bottom` : son bandeau, pas encore refermé), ou vient de partir.
+local function alertCovers(bottom: number?): boolean
+	local module = script.Parent:FindFirstChild("TheftAlertController")
+	local ok, on = pcall(function(): any
+		return (require(module :: any) :: any).IsShown()
+	end)
+	if bottom ~= nil or (ok and on == true) then
+		alertAt = os.clock()
+		return true
+	end
+	for _, entry in entries do
+		if entry.Crossed then
+			return false
+		end
+	end
+	return os.clock() - alertAt < ALERT_REST
+end
+
 -- L-1045 (UI/TopSpace ; coupé ou absent d'un banc : faux, nil) : l'entrée de zone est à l'écran, à la même place ; px de l'écran
 -- entier sous la rangée des événements (attribut posé par EventTop/Under), plus haute que la place de Clément sur PC.
 local function above(): (boolean, number?)
@@ -324,7 +356,9 @@ local function place()
 	local home = homes[list] or list.Position
 	homes[list] = home
 	local bottom = alertBottom()
-	if bottom == nil then
+	if oneDisplay() and alertCovers(bottom) then
+		waiting = true
+	elseif bottom == nil then
 		local zone, row = above()
 		waiting = zone
 		local lower = row and gui.IgnoreGuiInset and row > home.Y.Scale * gui.AbsoluteSize.Y + home.Y.Offset
@@ -391,6 +425,9 @@ end
 
 local function remove(entry: Entry)
 	entries[entry.UserId] = nil
+	if entry.HitLink then
+		entry.HitLink:Disconnect()
+	end
 	local row = entry.Row
 	if row then
 		row:Destroy()
@@ -437,6 +474,18 @@ local function fadeAway(entry: Entry)
 	TweenService:Create(row, LEAVE_INFO, { Position = UDim2.fromScale(0.5, 0.5 + LEAVE_DROP / 2) }):Play()
 end
 
+-- RobbedOneDisplay : retient le coup de batte reçu par `entry`.
+local function watchHit(entry: Entry)
+	local player = Players:GetPlayerByUserId(entry.UserId)
+	if player then
+		entry.HitLink = player:GetAttributeChangedSignal(STUN_ATTRIBUTE):Connect(function()
+			if player:GetAttribute(STUN_ATTRIBUTE) ~= nil then
+				entry.Hit = true
+			end
+		end)
+	end
+end
+
 local function onWanted(userId: number, name: string, inside: boolean, holding: boolean, itemId: string?)
 	local found: Entry? = entries[userId]
 	if inside then
@@ -447,9 +496,12 @@ local function onWanted(userId: number, name: string, inside: boolean, holding: 
 			counter += 1
 			current = { UserId = userId, Name = name, Holding = holding, Crossed = false, Order = counter, Visit = 0 } :: Entry
 			entries[userId] = current
+			watchHit(current)
+			alertAt = os.clock() -- l'alerte arrive en même temps que lui, parfois juste après : pas d'affiche avant elle
 		end
-		if current.Crossed then
+		if current.Crossed or current.Leaving then
 			current.Crossed = false
+			current.Hit = nil
 			current.Visit += 1
 			if current.Leaving then -- revenu pendant la sortie : une affiche neuve, à la même place
 				current.Leaving = false
@@ -465,10 +517,24 @@ local function onWanted(userId: number, name: string, inside: boolean, holding: 
 		refreshScreen()
 		return
 	end
-	if found == nil or found.Crossed then
+	if found == nil or found.Crossed or found.Leaving then
 		return
 	end
 	local entry: Entry = found
+	if oneDisplay() and not entry.Hit then
+		if not fading or Motion.IsReduced() then
+			remove(entry)
+			return
+		end
+		fadeAway(entry)
+		local before = entry.Visit
+		task.delay(LEAVE_TIME, function()
+			if entries[userId] == entry and entry.Visit == before then
+				remove(entry)
+			end
+		end)
+		return
+	end
 	entry.Crossed = true
 	entry.Holding = holding
 	if itemId then -- déposé ou parti : le serveur ne sait plus lequel, celui d'avant reste

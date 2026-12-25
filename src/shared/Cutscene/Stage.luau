@@ -16,12 +16,19 @@
 --   Stage.Spot(spot) -> CFrame?                 une place de Data.PoliceSpots ; nil : son sol n'est pas là
 --   Stage.Loaded(frame) -> boolean              le sol de ce repère est chargé chez ce joueur
 --   Stage.Fallback() -> { X, Z, Yaw }           devant Mini Mart (zone 1 si le camion y est garé : il touche le repli)
+--   L-1050 point 3 (Clément 25/12, Features.HomeRunLastThief) : le repère Pane à l'endroit réel du coup.
+--   Stage.Hit(target, direction, plot?) -> CFrame?   la personne frappée y est là où elle est vraiment (`target`, sa racine). Caméras,
+--       trajets et durées de Clément ne changent pas : seul le repère bouge, donc il faut la place. `plot` (dans la boutique) : vers la rue,
+--       comme son film ; si un mur ou un meuble gêne, au plus près du coup en allant vers sa place à lui, qui sert toujours. Dehors :
+--       dans le sens du coup, sinon l'orientation dégagée la plus proche ; nil : aucune, pas de scène.
+--   Stage.Crossing(plot, frame, keys, from, to) -> (BasePart?, number?)   la vitre de la boutique que le corps traverse, et quand
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = script.Parent.Parent
+local ShopGlass = require(Shared:WaitForChild("ShopGlass"))
 local AnimPlayer = require(Shared:WaitForChild("Anim"):WaitForChild("AnimPlayer"))
 local Config = require(Shared:WaitForChild("Config"):WaitForChild("Cutscene"))
 local Data = require(script.Parent:WaitForChild("Data"))
@@ -34,6 +41,19 @@ local PANE_IN_PANE = Vector3.new(-35.65, 0, -13.6)
 local ACTIVE_GUARDS = "ActiveGuards" -- GuardService
 local SHOP_RAY = 6 -- studs au-dessus du pied de la parcelle
 local STREET_RAY = 20
+
+-- L-1050 : ce que les deux vues doivent avoir de dégagé (repère Pane), lu dans les données de Clément.
+local STRUCK = (Data.Read(Data.HomeRunHitter.Shots[1].Roots.Thief.Keys, 2.8) :: CFrame).Position -- à l'arrêt, juste avant l'Impact
+local CHEST = Vector3.new(0, 3, 0)
+local HITTER_SEEN = { 1.5, 3.3 } -- s : le frappeur est à sa place et dans le plan
+local SLIDES = 5 -- V0 : places essayées entre l'endroit du coup et celle de Clément
+local TURN = math.rad(30) -- V0 : écart entre deux orientations essayées dehors
+local SEE_THROUGH = 0.5 -- transparence d'une vitre ou d'un mur invisible : ne gêne pas
+local VIEWS = {
+	{ Film = Data.HomeRunHitter, Struck = "Thief", Hitter = "Player", Sight = { 0.3, 0.9, 1.6, 2.4, 3.3, 3.5, 3.9, 4.5, 4.8 }, Flight = { 2.8, 3.4, 3.6, 3.9, 4.2, 4.5, 4.8 } },
+	{ Film = Data.HomeRunVictim, Struck = "Player", Hitter = "Hitter", Sight = { 0.3, 0.9, 1.2, 1.6, 2.4, 3.3, 3.5, 3.6 }, Flight = { 2.8, 3.5, 3.6, 3.7, 3.77 } },
+}
+local HIDDEN = { "ActiveGuards", "ActivePassersby", "WitnessCrowd", "CarryVisuals" } -- cachés pendant la scène
 
 local Stage = {}
 
@@ -127,6 +147,142 @@ function Stage.Pane(plot: Model): CFrame?
 		return nil
 	end
 	return pane + Vector3.new(0, shop.Y - pane.Y, 0) -- un seul sol pour toute la boutique
+end
+
+-- L-1050 : traits à vérifier, une fois pour toutes : du corps vers la caméra (un mur se voit de dehors), puis le vol du corps.
+local lines: { { Vector3 } }? = nil
+local function sightLines(): { { Vector3 } }
+	local known = lines
+	if known then
+		return known
+	end
+	local list: { { Vector3 } } = {}
+	local function read(film: any, track: string, role: string?, t: number): Vector3
+		local shot = film.Shots[1]
+		for _, other in film.Shots do
+			if t >= other.Start then
+				shot = other
+			end
+		end
+		local found: CFrame = Data.Read(if role then shot.Roots[role].Keys else shot[track], t)
+		return found.Position + (if role then CHEST else Vector3.zero)
+	end
+	for _, view in VIEWS do
+		for _, t in view.Sight do
+			local eye = read(view.Film, "Camera", nil, t)
+			table.insert(list, { read(view.Film, "Roots", view.Struck, t), eye })
+			if t >= HITTER_SEEN[1] and t <= HITTER_SEEN[2] then
+				table.insert(list, { read(view.Film, "Roots", view.Hitter, t), eye })
+			end
+		end
+		for index = 2, #view.Flight do
+			table.insert(list, { read(view.Film, "Roots", view.Struck, view.Flight[index - 1]), read(view.Film, "Roots", view.Struck, view.Flight[index]) })
+		end
+	end
+	lines = list
+	return list
+end
+
+-- Rien d'opaque sur ces traits, `frame` étant le repère Pane. `ignored` s'allonge des vitres et murs invisibles rencontrés.
+local function isClear(frame: CFrame, ignored: { Instance }): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = true
+	params.FilterDescendantsInstances = ignored
+	for _, line in sightLines() do
+		local from, to = frame * line[1], frame * line[2]
+		while true do
+			local hit = Workspace:Raycast(from, to - from, params)
+			if hit == nil then
+				break
+			elseif not hit.Instance:IsA("BasePart") or hit.Instance:IsA("Terrain") or hit.Instance.Transparency < SEE_THROUGH then
+				return false
+			end
+			table.insert(ignored, hit.Instance)
+			params.FilterDescendantsInstances = ignored
+		end
+	end
+	return true
+end
+
+-- Le repère Pane, tourné comme `turn`, où la personne frappée est à l'aplomb de `at` ; nil : pas de sol.
+local function struckAt(turn: CFrame, at: Vector3): CFrame?
+	local y = groundY(at.X, at.Z, at.Y)
+	return if y then turn + (Vector3.new(at.X, y, at.Z) - turn * STRUCK) else nil
+end
+
+function Stage.Hit(target: Vector3, direction: Vector3, plot: Model?): CFrame?
+	local ignored: { Instance } = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character then
+			table.insert(ignored, player.Character)
+		end
+	end
+	for _, name in HIDDEN do
+		local folder = Workspace:FindFirstChild(name)
+		if folder then
+			table.insert(ignored, folder)
+		end
+	end
+	if plot then
+		local usual = Stage.Pane(plot)
+		if usual == nil then
+			return nil
+		end
+		local door = plot:FindFirstChild("PlotDoor") -- cachée pendant la scène
+		if door then
+			table.insert(ignored, door)
+		end
+		local goal = usual * STRUCK
+		for index = 0, SLIDES - 1 do
+			local frame = struckAt(usual.Rotation, target:Lerp(Vector3.new(goal.X, target.Y, goal.Z), index / SLIDES))
+			if frame and isClear(frame, ignored) then
+				return frame
+			end
+		end
+		return usual
+	end
+	local look = Vector3.new(direction.X, 0, direction.Z)
+	local turn = if look.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, look) else CFrame.identity
+	for index = 0, math.floor(math.pi / TURN + 0.5) do
+		local sides: { number } = if index == 0 then { 0 } else { 1, -1 }
+		for _, side in sides do
+			local frame = struckAt(turn * CFrame.Angles(0, side * index * TURN, 0), target)
+			if frame and isClear(frame, ignored) then
+				return frame
+			end
+		end
+	end
+	return nil
+end
+
+-- `keys` : la piste du corps (Data) ; cherché de `from` à `to` s, image par image.
+function Stage.Crossing(plot: Model, frame: CFrame, keys: any, from: number, to: number): (BasePart?, number?)
+	local panes: { any } = {}
+	for _, part in plot:GetDescendants() do
+		if part:IsA("BasePart") and string.sub(part.Name, 1, #ShopGlass.NamePrefix) == ShopGlass.NamePrefix and ShopGlass.Shown(part) then
+			local face = ShopGlass.FrameAlong(part, Vector3.yAxis, frame.LookVector)
+			if face then
+				table.insert(panes, { Part = part, Face = face })
+			end
+		end
+	end
+	local before = frame * ((Data.Read(keys, from) :: CFrame).Position + CHEST)
+	local t = from
+	while t < to do
+		t += 1 / 60
+		local now = frame * ((Data.Read(keys, t) :: CFrame).Position + CHEST)
+		for _, pane in panes do
+			local face: ShopGlass.Frame = pane.Face
+			local a, b = (before - face.Center):Dot(face.N), (now - face.Center):Dot(face.N)
+			local off = now - face.Center
+			if a <= 0 and b > 0 and math.abs(off:Dot(face.U)) <= face.HalfWidth and math.abs(off:Dot(face.V)) <= face.HalfHeight then
+				return pane.Part, t
+			end
+		end
+		before = now
+	end
+	return nil, nil
 end
 
 function Stage.Avenue(y: number): CFrame

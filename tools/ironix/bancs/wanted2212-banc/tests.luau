@@ -22,6 +22,7 @@ end
 for _, name in { "ShopGlassExitThrough", "ShopGlassRebuildWithInside", "ShopInsideBackWall", "NoIntactDoorEject" } do
 	setFeature(name, true)
 end
+setFeature("RobbedOneDisplay", false) -- L-1050 (25/12) : croix seulement après un coup de batte, vu par le banc braquee2512 ; ici, la règle d'avant
 local SERVICE, CONTROLLER = "server/Services/WantedService.luau", "client/Controllers/WantedController.luau"
 local MUTANTS = {
 	sortie = { SERVICE, "if not PvPService.IsInside(intruder, plot, EXIT_MARGIN) then", "if false then" },

@@ -7,6 +7,8 @@
 -- Déroulé
 --   - Préparation dès le message, sans rien montrer : copies des personnages, animations, modèles. Un manque, une erreur ou un joueur
 --     occupé : rien n'a été pris, le serveur l'apprend et reprend la suite d'aujourd'hui.
+--   - L-1050 point 3 (Features.HomeRunLastThief) : le repère Pane arrive à l'endroit réel du coup. La vitre qui éclate est celle que le
+--     corps traverse là (Stage.Crossing), quand il la traverse ; aucune sur son trajet (dehors, par la porte) : rien n'éclate.
 --   - Première image à StartAt : caméra, HUD et marche pris, vrais personnages, vigiles, passants, camion et porte cachés.
 --   - Main rendue (Config.Scenes.Control) : la marche revient. Ramené chez lui par le serveur, son vrai personnage prend la place de
 --     la copie, et la caméra finit son mouvement autour de lui : elle garde son écart au personnage du film.
@@ -34,6 +36,7 @@ local Config = require(SharedConfig:WaitForChild("Cutscene"))
 local GlassThrow = require(SharedConfig:WaitForChild("GlassThrow"))
 local HeistFeel = require(SharedConfig:WaitForChild("HeistFeel"))
 local Settings = require(SharedConfig:WaitForChild("Settings")) :: any
+local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local AnimPlayer = require(Shared:WaitForChild("Anim"):WaitForChild("AnimPlayer"))
 local LoadingGate = require(Shared:WaitForChild("LoadingGate"))
 local Data = require(Shared:WaitForChild("Cutscene"):WaitForChild("Data")) :: any
@@ -55,6 +58,8 @@ local NEAR = 30 -- studs : son vrai personnage est bien arrivé près de la copi
 local MOVING_FOLDERS = { "ActiveGuards", "GuardLightCones", "ActivePassersby", "WitnessCrowd" }
 local MOVING_TAGS = { "WitnessNpc", "EventTruck", "ArmoredVan" }
 local GLASS_FOLDER = "_GlassThrowFX" -- GlassThrowController
+local HIT_FROM = 2.9 -- s : après l'impact, le corps ne fait plus que partir
+local GLASS_LEAD = 0.05 -- s : comme dans le film (Glass à 3,5 s, vitre passée à 3,55 s)
 local ROOT_CLOSE = 0.06 -- s : une piste finie juste avant la fin de son plan tient jusqu'au bout
 
 export type Order = {
@@ -90,6 +95,7 @@ type Session = {
 	Pane: BasePart?,
 	PaneBefore: number?,
 	PaneCopy: BasePart?,
+	GlassAt: number, -- s : la vitre éclate
 	Hole: any?,
 	Spark: boolean,
 	Done: (reason: string) -> (),
@@ -341,7 +347,7 @@ local function coverWorld(current: Session, mine: Model?, hit: Model?)
 		local function coverGlass(folder: Instance)
 			if folder.Name == GLASS_FOLDER then
 				cover.Add(folder, function(piece: Instance): boolean
-					return piece.Name == "GlassFrost_Pane_FL" or string.sub(piece.Name, 1, 11) == "GlassShard_"
+					return piece.Name == `GlassFrost_{if current.Pane then current.Pane.Name else "Pane_FL"}` or string.sub(piece.Name, 1, 11) == "GlassShard_"
 				end)
 			end
 		end
@@ -355,6 +361,17 @@ end
 -- La vraie vitre est cachée par sa transparence, et non par LocalTransparencyModifier : GlassThrow/Hole s'en sert et remettrait 1.
 local function coverPane(current: Session, plot: Model)
 	local pane = Stage.PaneOf(plot)
+	if LiveFeatures.On("HomeRunLastThief") then
+		local first, t: number? = current.Film.Shots[1], nil
+		local role = if first.Roots.Thief then "Thief" else "Player"
+		pane = nil
+		for _, shot in current.Film.Shots do
+			if pane == nil and shot.Frame == "Pane" and not shot.SlideTo and shot.Roots[role] then
+				pane, t = Stage.Crossing(plot, current.Frames.Pane, shot.Roots[role].Keys, math.max(shot.Start, HIT_FROM), shot.End)
+			end
+		end
+		current.GlassAt = (t or 0) - GLASS_LEAD
+	end
 	if pane == nil then
 		return
 	end
@@ -381,10 +398,10 @@ local function open(current: Session)
 	ProximityPromptService.Enabled = false
 	local mine = plotOf(localPlayer)
 	local hit = if current.Order.Scene == "HomeRunVictim" then plotOf(current.Order.Other) else mine
-	coverWorld(current, mine, hit)
 	if current.Order.Scene ~= "Police" and hit then
 		coverPane(current, hit)
 	end
+	coverWorld(current, mine, hit)
 	local humanoid = current.Humanoid
 	RunService:BindToRenderStep(WALK_STEP, Enum.RenderPriority.Input.Value + 2, function()
 		humanoid:Move(Vector3.zero, false)
@@ -453,7 +470,7 @@ local function breakGlass(current: Session, shot: any, frame: CFrame)
 		return
 	end
 	local body = shot.Roots.Thief or shot.Roots.Player
-	local point = frame * ((Data.Read(body.Keys, Config.GlassAt + 0.05) :: CFrame).Position + Vector3.new(0, 3, 0))
+	local point = frame * ((Data.Read(body.Keys, current.GlassAt + GLASS_LEAD) :: CFrame).Position + Vector3.new(0, 3, 0))
 	local hole = Hole.Begin(copy, point, frame.LookVector, GlassThrow)
 	current.Hole = hole
 	local random = Random.new()
@@ -620,7 +637,7 @@ local function step(current: Session): string?
 		return crowded(current, x, y, width, height)
 	end)
 
-	if current.PaneCopy and t >= Config.GlassAt and shot.Frame == "Pane" and not shot.SlideTo then
+	if current.PaneCopy and t >= current.GlassAt and shot.Frame == "Pane" and not shot.SlideTo then
 		breakGlass(current, shot, frame)
 	end
 	if order.Scene == "HomeRunHitter" and not current.Spark and t >= Config.SparkAt then
@@ -686,6 +703,7 @@ function Scene.Play(order: Order, done: (reason: string) -> ())
 		Pane = nil,
 		PaneBefore = nil,
 		PaneCopy = nil,
+		GlassAt = Config.GlassAt,
 		Hole = nil,
 		Spark = false,
 		Done = done,

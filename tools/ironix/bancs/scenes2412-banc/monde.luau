@@ -23,6 +23,8 @@ end
 
 both("HomeRunScene", SWITCHES ~= "off")
 both("PoliceScene", SWITCHES ~= "off")
+both("HomeRunLastThief", string.sub(SCENARIO, 1, 4) == "reel") -- L-1050 point 3 ; les autres : verrou, devant la vitre Pane_FL
+both("RepairWhenEmpty", false)
 for _, name in { "ShopLock", "LockTrapGame", "LockDuelIntro", "ShopGlassThrow", "NightCycle", "NightStreetOpen", "BatFreePvP", "SafeZoneBat", "SafeHitInPlace",
 	"LockBrokenDoor", "LockNoCooldown", "LockNoGap", "ShopGlassExitThrough", "ShopGlassRebuildWithInside", "LockExitNoReentry" } do
 	setFeature(name, true)
