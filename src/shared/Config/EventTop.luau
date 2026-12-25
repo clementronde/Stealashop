@@ -38,7 +38,6 @@ local EventTop = {
 	ThemeGap = 5, -- V0 : un boost du thème, à son facteur, qui finit à moins de 5 s de lui vient de lui (mêmes messages)
 	JoinGrace = 2, -- V0 : ce qui tourne déjà quand le joueur arrive n'est pas annoncé
 	AnnounceTime = 3,
-	SameEnd = 2, -- V0 : deux fins à moins de 2 s l'une de l'autre = « même durée »
 	-- Échelle selon la largeur de l'écran ; en ligne droite entre deux largeurs, en proportion au-delà (V0).
 	AnnounceScale = { { 667, 0.86 }, { 844, 1 }, { 1024, 1.2 }, { 1366, 1.3 }, { 1920, 1.75 } } :: { { number } },
 	-- Titre de StartEvent : largeur = attribut TitleWidth, milieu à TitleLeft + TitleWidth / 2. Sans l'attribut (boosts) : CharWidth px
@@ -126,7 +125,7 @@ local EventTop = {
 		More = "+%d",
 		EndsIn = "%s ENDS IN",
 		Over = "%s IS OVER! YOU GOT:",
-		Mutation = "STOLEN ITEMS CAN TURN %s",
+		Mutation = "Stolen items can turn %s",
 		MutationTag = "%s ITEMS",
 		Event = "EVENT",
 		Server = "SERVER",

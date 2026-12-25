@@ -68,6 +68,11 @@ partie() { # <partie> ; écrit TMP/<partie>.txt
 		copie "$ROOT/src" "$copy" "$on" true
 		if [ -n "${MUTANT:-}" ]; then perl "$ME/mutant.pl" "$MUTANT" "$copy" || { echo "mutant pas posé" > "$TMP/$1.txt"; return; }; fi
 		mkdir -p "$TMP/avant-$1"; git -C "$ROOT" archive "$BASE" src | tar -x -C "$TMP/avant-$1"
+		# Seuls changements voulus depuis (Clément 25/12, L-1053), posés ici dans la version d'avant : durées et textes en minuscules, la durée
+		# sous chaque boost même quand elles sont égales. Tout le reste doit rester identique, image par image.
+		perl -pi -e 's/"%d S"/"%d s"/; s/`\{minutes\} MIN`/`{minutes} min`/; s/`\{hours\} H` else `\{hours\} H \{rest\}`/`{hours} h` else `{hours} h {rest}`/' "$TMP/avant-$1/src/$C/EventTopController.luau"
+		perl -pi -e 's/STOLEN ITEMS CAN TURN %s/Stolen items can turn %s/' "$TMP/avant-$1/src/shared/Config/EventTop.luau"
+		perl -0777 -pi -e 's/\r//g; s/local same = spec\.Same == true/local same = false/ or die; s/\t\tsetText\(body\.EventTimer, spec\.Time or ""\)\n\t\tpart\(body\.EventTimer, Settings\.PartTime\)\n(?=\t\tlocal lines: \{ BoostLine \} = spec\.Lines or \{\}\n\t\tlocal list)// or die; s/setText\(frame\.BoostName, self:TitleOf\(line\.Look, nil\)\)/setText(frame.BoostName, (string.gsub(string.lower(self:TitleOf(line.Look, nil)), "^%l", string.upper)))/ or die; s/TEXTS\.Mutation, mutation\.Name\)/TEXTS.Mutation, string.lower(mutation.Name))/ or die' "$TMP/avant-$1/src/$C/EventTop/View.luau" || echo "version d'avant pas accordée" > "$TMP/avant-$1/src/$C/EventTop/View.luau"
 		copie "$TMP/avant-$1/src" "$TMP/avant-$1/copie" "$on" true
 		lancer "$copy" trace "$taille" "$neuf" "" "$TMP/t-$1-apres"; lancer "$TMP/avant-$1/copie" trace "$taille" "$neuf" "" "$TMP/t-$1-avant"
 		local n; n=$(grep -c '^T ' "$TMP/t-$1-avant.txt")

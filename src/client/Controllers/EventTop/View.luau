@@ -47,7 +47,6 @@ export type Spec = {
 	Title: string?,
 	Time: string?,
 	Lines: { BoostLine }?, -- StartEvent : BoostList ; StartBoosts2 à 5 : les cartes
-	Same: boolean?, -- StartBoosts2 à 5 : même durée
 	Mutation: { Name: string, Factor: string }?,
 	Cash: string?,
 	Items: string?,
@@ -570,7 +569,7 @@ function View.Fill(self: any, name: string, spec: Spec): { Part }
 		local mutation = spec.Mutation
 		body.MutationRow.Visible = mutation ~= nil
 		if mutation then
-			setText(body.MutationRow.EffectText, string.format(TEXTS.Mutation, mutation.Name))
+			setText(body.MutationRow.EffectText, string.format(TEXTS.Mutation, string.lower(mutation.Name)))
 			setText(body.MutationRow.MutationFactor, mutation.Factor)
 			part(body.MutationRow, Settings.PartTime)
 		end
@@ -586,16 +585,13 @@ function View.Fill(self: any, name: string, spec: Spec): { Part }
 		part(body.CashGained, Settings.PartTime)
 		part(body.ItemsGained, Settings.PartTime)
 	else -- StartBoosts2 à StartBoosts5
-		local same = spec.Same == true
+		-- Clément 25/12 (L-1053) : la durée sous chaque boost, même quand elles sont toutes égales ; jamais à côté du titre.
 		local side = body:FindFirstChild("EventTitleSide")
-		body.EventTitle.Visible = not (side and same)
 		if side then
-			side.Visible = same
+			side.Visible = false
 		end
-		part(if side and same then side else body.EventTitle, Settings.TitleTime)
-		body.EventTimer.Visible = same
-		setText(body.EventTimer, spec.Time or "")
-		part(body.EventTimer, Settings.PartTime)
+		body.EventTitle.Visible, body.EventTimer.Visible = true, false
+		part(body.EventTitle, Settings.TitleTime)
 		local lines: { BoostLine } = spec.Lines or {}
 		local list = body.BoostList
 		local long = false
@@ -603,7 +599,7 @@ function View.Fill(self: any, name: string, spec: Spec): { Part }
 			local look = self:LookOf(line.Look)
 			long = long or (look ~= nil and look:GetAttribute("LongName") ~= nil)
 		end
-		local frameName = if same then "SameTime" else "OwnTime"
+		local frameName = "OwnTime"
 		if long and list.Template.Pop:FindFirstChild(frameName .. "Long") then
 			frameName ..= "Long"
 		end
@@ -624,10 +620,9 @@ function View.Fill(self: any, name: string, spec: Spec): { Part }
 			local frame = copy.Pop[frameName]
 			self:Dress(line.Look, nil, copy.Pop.Face.Look, frame.Icon, nil)
 			setText(frame.FactorLabel, line.Factor or "")
-			setText(frame.BoostName, self:TitleOf(line.Look, nil))
-			if not same then
-				setText(frame.EventTimer, line.Time)
-			end
+			local name = self:TitleOf(line.Look, nil)
+			setText(frame.BoostName, string.upper(string.sub(name, 1, 1)) .. string.lower(string.sub(name, 2))) -- « Weak glass »
+			setText(frame.EventTimer, line.Time)
 			part(copy.Pop, Settings.PartTime)
 		end
 	end

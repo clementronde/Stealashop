@@ -410,16 +410,16 @@ end
 
 local function durationText(endsAt: number): string
 	local seconds = math.max(endsAt - now(), 0)
-	-- « 6 MIN », « 45 S », « 1 H 30 » : l'écriture du ruban (EventPillsController), à une seconde près.
+	-- « 6 min », « 45 s », « 1 h 30 » (Clément 25/12, L-1053 : en minuscules), à une seconde près.
 	if seconds < 59.5 then
-		return string.format("%d S", math.max(1, math.round(seconds)))
+		return string.format("%d s", math.max(1, math.round(seconds)))
 	end
 	local minutes = math.round((seconds + 1) / 60)
 	if minutes < 60 then
-		return `{minutes} MIN`
+		return `{minutes} min`
 	end
 	local hours, rest = minutes // 60, minutes % 60
-	return if rest == 0 then `{hours} H` else `{hours} H {rest}`
+	return if rest == 0 then `{hours} h` else `{hours} h {rest}`
 end
 
 local function launches(): { Launch }
@@ -482,17 +482,17 @@ local function announce(list: { Launch })
 	end
 	local lines: { any } = {}
 	local seen: { [string]: boolean } = {}
-	local first: number, last: number = math.huge, -math.huge
+	local last = -math.huge
 	for _, launch in list do
 		for _, effect in launch.Effects do
 			if not seen[effect.Effect] and #lines < 5 then
 				seen[effect.Effect] = true
-				first, last = math.min(first, launch.EndsAt), math.max(last, launch.EndsAt)
+				last = math.max(last, launch.EndsAt)
 				table.insert(lines, { Look = "Boost_" .. effect.Effect, Factor = Model.FactorText(effect.Factor), Time = durationText(launch.EndsAt) })
 			end
 		end
 	end
-	local spec: any = { Lines = lines, Same = (last :: any) - (first :: any) <= Settings.SameEnd, Time = durationText(last :: any), Keys = keys }
+	local spec: any = { Lines = lines, Time = durationText(last), Keys = keys }
 	if #lines == 1 then
 		spec.Look, spec.Fly = lines[1].Look, keys[1]
 		spec.Title = view:TitleOf(spec.Look, nil)

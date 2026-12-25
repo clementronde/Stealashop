@@ -28,3 +28,8 @@ sousrangee|client/Controllers/EventTop/Under.luau|s/if shift > 0 then/if false t
 unechose|client/Controllers/EventTop/Under.luau|s/heist and HudDevice\.Kind\(\) == "Phone"/false/
 coffre|server/Services/EventTopService.luau|s/model:GetAttribute\("OpenedAt"\) == nil/true/
 reserve|client/Controllers/EventTop/View.luau|s/^\t\t\tobject\.Visible = false$/\t\t\tlocal _ = object/m
+sousboost|client/Controllers/EventTop/View.luau|s/local frameName = "OwnTime"/local frameName = "SameTime"/
+dureeducote|client/Controllers/EventTop/View.luau|s/body\.EventTimer\.Visible = true, false/body.EventTimer.Visible = true, true/
+nomminuscule|client/Controllers/EventTop/View.luau|s/string\.lower\(string\.sub\(name, 2\)\)/string.sub(name, 2)/
+mutationminuscule|client/Controllers/EventTop/View.luau|s/string\.lower\(mutation\.Name\)/mutation.Name/
+dureeminuscule|client/Controllers/EventTopController.luau|s/`\{minutes\} min`/`{minutes} MIN`/

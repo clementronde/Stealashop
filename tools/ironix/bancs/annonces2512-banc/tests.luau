@@ -522,7 +522,7 @@ if MODE == "evenement" then
 	vaultScene = false
 	vault("Position", Vector3.new(1, 2, 3)) vault("Zone", 9)
 	local early = watch(1)
-	check(at(early, "Event") > 0.8 and pop.ActionText.Text == "BREAK IT IN ZONE 9!" and pop.EventTimer.Text == "3 MIN", `coffre annoncé dès VaultZone ({at(early, "Event")} s, {pop.ActionText.Text}, {pop.EventTimer.Text})`)
+	check(at(early, "Event") > 0.8 and pop.ActionText.Text == "BREAK IT IN ZONE 9!" and pop.EventTimer.Text == "3 min", `coffre annoncé dès VaultZone ({at(early, "Event")} s, {pop.ActionText.Text}, {pop.EventTimer.Text})`)
 	vault("EndsAt", EPOCH + now() + 180) vault("HP", 2.7e9) vault("MaxHP", 2.7e9)
 	watch(7)
 	check(icons() == "Vault" and pill("Vault").Bubble.BubbleLine.Text == "ZONE 9 · 2.7B / 2.7B", `sa pastille ({icons()})`)
@@ -657,7 +657,7 @@ if MODE == "coffre" then
 		local start, last, times = first(19)
 		local label = if camera then "caméra prise" else "sans caméra"
 		check(start and start >= spawned + 2.95 and start <= spawned + 3.3, `{label} : l'annonce à la fin de la chute ({start}, arrivé à {spawned})`)
-		check(times == 1 and last - start > 5.9 and pop.ActionText.Text == "BREAK IT IN ZONE 5!" and pop.EventTimer.Text == "3 MIN", `{label} : une seule, 6 s, sa zone ({pop.ActionText.Text}, {pop.EventTimer.Text})`)
+		check(times == 1 and last - start > 5.9 and pop.ActionText.Text == "BREAK IT IN ZONE 5!" and pop.EventTimer.Text == "3 min", `{label} : une seule, 6 s, sa zone ({pop.ActionText.Text}, {pop.EventTimer.Text})`)
 		check(icons() == "Vault" and pill("Vault").Bubble.BubbleLine.Text == "ZONE 5 · 2.7B / 2.7B", `{label} : puis sa pastille ({icons()})`)
 		watch(3.5)
 		check(icons() == "" and seen("Event") == nil, `{label} : cassé, plus rien`)
