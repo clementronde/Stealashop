@@ -69,7 +69,7 @@ local function features(subs)
 	end
 end
 local ROBUX_ON = {}
-local M_DEV, F_DEV = world(DEV_GAME, features({ { "\tDevPublishedPurchases = false,", "\tDevPublishedPurchases = true," } })) -- achats ouverts dans ce faux DEV
+local M_DEV, F_DEV = world(DEV_GAME, features({ { "\tDevPublishedPurchases = %a+,", "\tDevPublishedPurchases = true," } })) -- achats ouverts dans ce faux DEV
 
 -- Attendu indépendant (Config/Monetization, paliers en vente : 19 R$ jusqu'à 60 s, 39 R$ au-delà, rien à 10 s ou moins),
 -- écrit ici en dur, sans OpenNowTier ni LockedSkipTier.
@@ -83,7 +83,7 @@ end
 local function priceOf(tier) return if tier then tier.Price else nil end
 
 -- Mondes : DEV (achats ouverts), allumé ; coupé (les deux interrupteurs à false) ; mutant (SyncMargin = 0, sur une copie).
-local OPEN = { "\tDevPublishedPurchases = false,", "\tDevPublishedPurchases = true," }
+local OPEN = { "\tDevPublishedPurchases = %a+,", "\tDevPublishedPurchases = true," }
 local M_ON = world(DEV_GAME, features({ OPEN }))
 local M_OFF = world(DEV_GAME, features({ OPEN, { "\tOpenNowPriceSync = true,", "\tOpenNowPriceSync = false," }, { "\tOpenNowPriceSyncDev = true,", "\tOpenNowPriceSyncDev = false," } }))
 local function mutant(path, src)

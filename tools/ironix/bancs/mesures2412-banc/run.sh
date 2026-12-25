@@ -34,10 +34,14 @@ sources() { # <src> <chemins>
 	(cd "$1" && find $2 -name '*.luau' 2>/dev/null | sort) | awk -v root="$1" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 }
 OFFRES='s/^(\t(CashShortOffer|WeaponOfferOnFail|DisplayOfferOnFull)Dev = )true,/${1}false,/'
-copie() { # <arbre> <Dev|Prod> <avec|sans> <dossier>
+copie() { # <arbre> <Dev|Prod> <avec|sans|reel> <dossier> ; Prod avec : interrupteur coupé ; reel : le fichier tel quel
 	cp -r "$1" "$4"
 	perl -pi -e "s/^local ENVIRONMENT: Environment = \"Auto\"/local ENVIRONMENT: Environment = \"$2\"/" "$4/shared/Config/ProductIds.luau"
 	grep -q "^local ENVIRONMENT: Environment = \"$2\"" "$4/shared/Config/ProductIds.luau" || return 1
+	if [ "$2$3" = Prodavec ]; then # 25/12 (Cantin) : allumé en PROD aussi ; la passe « coupé » le coupe ici
+		perl -pi -e 's/^(\t)FrictionMeasures = true,/${1}FrictionMeasures = false,/' "$4/shared/Config/Features.luau"
+		grep -qE "^	FrictionMeasures = false," "$4/shared/Config/Features.luau" || return 1
+	fi
 	if [ "$3" = sans ]; then
 		rm -f "$4/$S/Telemetry/Friction.luau" "$4/shared/Friction.luau"
 		perl -0777 -pi -e 's/\r//g; s/\t\tName = "Friction",\n/\t\tName = "FrictionAbsent",\n/' "$4/shared/Net/Definitions.luau"
@@ -116,6 +120,7 @@ for part in $PARTS; do
 		jouer "$part" "$TMP/$part-dev" true "$part-dev" || continue
 		[ -n "${MUTANT:-}" ] && [ "${COMPARER:-}" != 1 ] && continue
 		copie "$ROOT/src" Prod avec "$TMP/$part-prod" && jouer "$part" "$TMP/$part-prod" false "$part-prod" || continue
+		[ "$part" = boutique ] && copie "$ROOT/src" Prod reel "$TMP/$part-prodreel" && jouer "$part" "$TMP/$part-prodreel" true "$part-prodreel" # PROD, fichier tel quel
 		for E in Dev Prod; do
 			(MUTANT=; copie "$REF/src" $E $SANS "$TMP/$part-ref$E") && jouer "$part" "$TMP/$part-ref$E" false "$part-ref$E"
 		done

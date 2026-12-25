@@ -5,7 +5,7 @@
 # et « sansechelle » :
 #   dev          le fichier tel quel dans le jeu DEV (interrupteur DEV seul) : les six paliers, ×64, possession inconnue, replis…
 #   publie       DEV publié hors Studio, DevPublishedPurchases allumé : achats fermés tant que l'état du serveur n'est pas reçu ;
-#   publiecoupe  DEV publié, DevPublishedPurchases coupé (le fichier) : aucune offre ;
+#   publiecoupe  DEV publié, DevPublishedPurchases coupé : aucune offre ;
 #   prod         le fichier tel quel dans le jeu PROD (interrupteur coupé) : l'offre ×2 d'avant, rien d'autre écrit ;
 #   prodon       jeu PROD, interrupteur allumé : les six paliers et leurs Ids PROD ;
 #   test         jeu TEST : aucune offre ;
@@ -91,11 +91,14 @@ total=0
 failed=0
 for PASS in ${OS_PASSES:-dev publie publiecoupe prod prodon test sansechelle}; do
 	COPY="$SRC"
-	case "${OS_MUTANT:+x}$PASS" in x* | publie | prodon | sansechelle) COPY="$TMP/src-$PASS"; cp -r "$SRC" "$COPY" ;; esac
+	case "${OS_MUTANT:+x}$PASS" in x* | publie | publiecoupe | prodon | sansechelle) COPY="$TMP/src-$PASS"; cp -r "$SRC" "$COPY" ;; esac
 	[ -n "${OS_MUTANT:-}" ] && mutate "$COPY"
 	if [ "$PASS" = publie ]; then
-		perl -pi -e 's/^(\t)DevPublishedPurchases = false,/$1DevPublishedPurchases = true,/' "$COPY/shared/Config/Features.luau"
+		perl -pi -e 's/^(\t)DevPublishedPurchases = (true|false),/$1DevPublishedPurchases = true,/' "$COPY/shared/Config/Features.luau"
 		grep -q "^	DevPublishedPurchases = true," "$COPY/shared/Config/Features.luau" || { echo "  $PASS : DevPublishedPurchases pas allumé"; failed=$((failed + 1)); continue; }
+	elif [ "$PASS" = publiecoupe ]; then # 25/12 : allumé dans le fichier (achats du DEV rouverts), coupé ici
+		perl -pi -e 's/^(\t)DevPublishedPurchases = (true|false),/$1DevPublishedPurchases = false,/' "$COPY/shared/Config/Features.luau"
+		grep -q "^	DevPublishedPurchases = false," "$COPY/shared/Config/Features.luau" || { echo "  $PASS : DevPublishedPurchases pas coupé"; failed=$((failed + 1)); continue; }
 	elif [ "$PASS" = prodon ]; then
 		perl -pi -e 's/^(\t)SpeedOfferNextTier = false,/$1SpeedOfferNextTier = true,/' "$COPY/shared/Config/Features.luau"
 		grep -q "^	SpeedOfferNextTier = true," "$COPY/shared/Config/Features.luau" || { echo "  $PASS : SpeedOfferNextTier pas allumé"; failed=$((failed + 1)); continue; }

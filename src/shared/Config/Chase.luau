@@ -143,8 +143,9 @@ local Chase = {
 	-- magasin, vigile de nuit, policier, conducteur du camion ; quel que soit le porteur, l'objet tombé puis
 	-- ramassé par un autre compte toujours), l'objet ne tombe pas : il revole tel quel sur son rayon, comme une
 	-- capture dans son magasin (GuardService). Compteur effacé quand l'objet est rangé en zone safe ou revient
-	-- au rayon. 0 = jamais.
-	ReturnToShelfAfterCatches = 3, -- V0 (Cantin : « au bout de la troisième fois »)
+	-- au rayon. 0 = jamais : l'objet tombe au sol à chaque capture hors de son magasin (Cantin, 25/12 : « à chaque fois il tombe
+	-- par terre » ; avant : 3).
+	ReturnToShelfAfterCatches = 0,
 	-- a193 (Cantin, 2026-11-15, T-069 : « plus on est rapide, plus on a l'impression que le vigile est loin de
 	-- nous », « il nous attrape de loin ») : le personnage appartient au client, le serveur reçoit sa position
 	-- en retard (l'aller), et le client voit le vigile en retard (le retour). Pour tous les poursuivants

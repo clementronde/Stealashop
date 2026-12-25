@@ -195,6 +195,7 @@ type ZoneBase = {
 	Kit: { string },
 	GuardSpeed: number?, -- fixé seulement pour la zone 1, à l'échelle 1 (× RealSpeedScale plus bas)
 	WindowHP: number?, -- fixé seulement pour la zone 1 (vague 61) ; sinon calculé
+	Damage: number?, -- force du panneau, à la place de celle du Kit (la zone 7 seulement)
 	ReturnDistance: number,
 	BaseIncome: number,
 	-- L-771 : Speed demandée avec la table 2 de l'économie pour une zone que Config/Economy.SpeedRequired n'a pas encore
@@ -285,7 +286,9 @@ local List: { ZoneBase } = {
 --     (× 10 de la zone 6 ; 143 studs/s au panneau ; Cantin 22/12, note 2026-12-22_calage_zones_7_a_12.md ; avant : 3,2Qa) ;
 --   Kit : la meilleure arme et la meilleure aura qui existent (Magma Hammer 200K × Royal ×20 = 4M, × 2 de la zone 6) ;
 --     Magma Hammer est l'arme de la zone 7, prix et puissance inchangés (Cantin, 22/12) ;
---   WindowHP : cassable seul au kit, comme les zones 1 à 5 (Cantin, 22/12) : 27,197 × 4M ;
+--   Damage : 8M (Cantin, 25/12 : « censé être plus dur la zone 7 » ; V0) : entre la zone 6 (panneau 4M) et la zone 8 (16M). Au kit, 4M,
+--     son panneau et ses vitrines étaient ceux de la zone 6. C'est la force du Giant Nigiri, l'arme du milieu de la zone 7 ;
+--   WindowHP : cassable seul à la force du panneau, comme les zones 1 à 5 (Cantin, 22/12) : 27,197 × 8M ; au Magma Hammer (4M), à deux ;
 --   GuardSpeed : la règle du vigile de jour (0,9 × marche du panneau + 1, × l'échelle réelle) ;
 --   ReturnDistance : + 225 (75, 175, 300, 450, 625, 825 : + 25 d'écart à chaque zone) = 1 050 ;
 --   BaseIncome : × 8 (plus lu par Formulas.ItemIncome depuis la vague 76 ; gardé pour la forme de la table).
@@ -299,6 +302,7 @@ if ZONE7 then
 		EcoSpeedRequired = 120_000_000_000_000,
 		-- Magma Hammer n'existe qu'avec Features.WeaponsV2 (Config/Tools) ; sans lui, le kit de la zone 6.
 		Kit = { if Tools.ById.MagmaHammer ~= nil then "MagmaHammer" else "AngleGrinder", "Royal" },
+		Damage = 8_000_000,
 		ReturnDistance = if SHORT then 569 else 1_050, -- L-873 : map courte, voir SHORT
 		BaseIncome = 200_000,
 	})
@@ -437,7 +441,7 @@ for index, base in List do
 		assert(aura and aura.Kind == "Aura", `Config/Zones : aura inconnue {auraId} (zone {index})`)
 		auraMultiplier = aura.Multiplier
 	end
-	local damage = tool.Power * auraMultiplier
+	local damage = base.Damage or tool.Power * auraMultiplier
 	if ZONE2_EASY and index == 2 then
 		damage = Tools.ById[ZONE2_EASY_TOOL].Power -- la ventouse du tuto (voir ZONE2_EASY)
 	end

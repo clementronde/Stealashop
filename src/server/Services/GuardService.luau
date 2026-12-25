@@ -151,6 +151,7 @@
 -- revole tel quel sur son rayon (CarryService.FailNoDrop « Caught », comme une capture dans son magasin ;
 -- StoreHeistService le pose sur un autre rayon libre du magasin si le sien est pris). Le compteur s'efface quand
 -- le portage finit sans chute (rangé en zone safe, revenu au rayon) ou quand l'objet resté au sol revole.
+-- 25/12 (Cantin) : ReturnToShelfAfterCatches = 0, jamais de retour : l'objet tombe au sol à chaque capture hors de son magasin.
 -- a518 (27/11), chacun derrière son interrupteur (Config/Features, X en PROD et XDev en DEV et TEST ; Config/Guards) :
 --   - L-437 (GuardScale, Guard/Scale) : chaque clone de vigile de magasin et de nuit passe à Model:ScaleTo(Guards.Scale.Size,
 --     1,5 × un joueur) avant d'être posé ; agent du chemin plafonné (Scale.AgentRadiusMax). Capture, vitesses et poussée

@@ -69,7 +69,7 @@ local function features(subs)
 	end
 end
 local ROBUX_ON = {}
-local M_DEV, F_DEV = world(DEV_GAME, features({ { "\tDevPublishedPurchases = false,", "\tDevPublishedPurchases = true," } })) -- achats ouverts dans ce faux DEV
+local M_DEV, F_DEV = world(DEV_GAME, features({ { "\tDevPublishedPurchases = %a+,", "\tDevPublishedPurchases = true," } })) -- achats ouverts dans ce faux DEV
 local M_PROD = world(0, features(ROBUX_ON))
 -- Interrupteurs : allumés en PROD et en DEV (alignement du 17/12 tard ; avant, PROD false : .avant-alignement).
 local featSrc = SOURCES["shared/Config/Features.luau"]
