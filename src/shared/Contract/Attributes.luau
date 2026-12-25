@@ -99,6 +99,8 @@ local Attributes = {
 		{ Name = "SwayAngle", On = "modèle WindSway du hub (degrés, L-322)", By = "WindSwayController" },
 		{ Name = "ReferenceSize", On = "modèle FX_Coveted_1 à _3 (studs, facultatif, L-1007)", By = "CovetedFxController" },
 		{ Name = "SurEtiquette", On = "Attachment de FX_Coveted_1 à _3 (avec Hauteur, ou CoteObjet et HauteurObjet ; Texte* sur le modèle, L-1007)", By = "CovetedFxController" },
+		{ Name = "HauteurObjet", On = "modèle FX_AuraObjet_<ItemId> (studs : hauteur de l'objet pour laquelle l'aura est dessinée, L-1054)", By = "ObjectAuraController" },
+		{ Name = "Orbite", On = "pièce d'une aura d'objet (0 à 3 : sa place sur le cercle, L-1054)", By = "ObjectAuraController" },
 		{ Name = "RowCut", On = "gabarit PLOT_Shop (booléen, L-190)", By = "Config/ShopGrowth, ShopStageService" },
 		{ Name = "LabelColor", On = "LabelPoint d'un comptoir du hub (Color3, L-165)", By = "Config/Hub, HubController" },
 		{ Name = "Stat", On = "panneaux et statues de classement du hub", By = "Config/Leaderboard, Config/WeeklyLeaderboard" },

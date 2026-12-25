@@ -911,6 +911,22 @@ local CovetedFx: ModelSpec = {
 Models.CovetedFx = CovetedFx
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, CovetedFx)
 
+-- L-1054 : ReplicatedStorage/Assets/FX/AurasObjets/FX_AuraObjet_<ItemId>, facultatif (ObjectAuraController, Config/ObjectAuras). PrimaryPart
+-- Root, pivot en bas au centre, attribut HauteurObjet. Le code bouge les pièces à attribut Orbite, Oeil_…, Signe<n>…, la Gerbe et les
+-- lumières LumiereOeil et LumiereFeu ; les autres suivent l'objet.
+local ObjectAuraFx: ModelSpec = {
+	Key = "ObjectAuraFx",
+	Label = "auras propres à un objet (FX_AuraObjet)",
+	Category = "Objets",
+	Names = { "FX_AuraObjet_Z11_Grimoire", "FX_AuraObjet_Z11_Graal" },
+	Class = "Model",
+	Parts = {
+		{ Name = "Root", Class = "BasePart", Optional = true, Note = "sans elle (PrimaryPart), l'aura n'est pas montrée, L-1054" },
+	},
+}
+Models.ObjectAuraFx = ObjectAuraFx
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, ObjectAuraFx)
+
 -- L-993, L-1016 (23/12) : effet de coup propre à une arme, ReplicatedStorage/Assets/FX/FX_Hit_<ToolId> (Id de Config/Tools),
 -- lu par WeaponFx/WeaponHitFx. Facultatif : sans lui, l'arme garde l'effet commun, et rien n'est écrit.
 local WeaponHitFx: ModelSpec = {

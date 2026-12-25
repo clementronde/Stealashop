@@ -198,6 +198,7 @@ local SPARKLE_EMISSION = 0.3
 local RAY_EMISSION = 0.3
 local RAY_TRANSPARENCY = 0.6
 local HALO_MARGIN = 0.3 -- écart entre l'objet et le volume d'où partent les particules
+RarityHalo.DisplayMargin = HALO_MARGIN -- lu par ObjectAuraController : la boîte de l'objet, sans l'écart
 local PARTICLE_LIFETIME = NumberRange.new(0.9, 1.5)
 local PARTICLE_SPEED = NumberRange.new(0.3, 0.8)
 local PARTICLE_RISE = Vector3.new(0, 0.6, 0)

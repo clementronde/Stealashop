@@ -1833,6 +1833,10 @@ local function buildItemModel(
 
 	local boxCFrame, boxSize = display:GetBoundingBox()
 	RarityHalo.AddDisplayed(display, rarity, boxCFrame, boxSize)
+	local aurasModule = if billboard then ReplicatedStorage.Shared.Config:FindFirstChild("ObjectAuras") else nil
+	if aurasModule then
+		(require(aurasModule :: any) :: any).StripSparkles(display, def.Id, RarityHalo.DisplayPart) -- L-1054 : l'aura de Clément remplace les étincelles
+	end
 	if billboard or label == true then
 		addBillboard(display, def, rarity, income, boxCFrame, boxSize, mutation, weight, fit)
 	end

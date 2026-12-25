@@ -5847,6 +5847,12 @@ local Features = {
 	-- UI_EventTop. Affichage seul. false, ou écran d'avant = exactement comme avant.
 	TopAnnounceV4 = true,
 	TopAnnounceV4Dev = true,
+	-- L-1054 (Clément 25/12, accord de Cantin) : l'aura propre à un objet exposé (grimoire : pierres, pages et œil ; Graal : feu), si son
+	-- modèle Assets/FX/AurasObjets/FX_AuraObjet_<ItemId> est dans la place ; elle remplace les étincelles du halo (ObjectAuraController,
+	-- DisplayService ; réglages Config/ObjectAuras). Affichage seul. Lu toutes les 0,25 s, et à la pose de l'objet pour les
+	-- étincelles. Aujourd'hui, deux objets de la zone 11, qui n'est pas ouverte en PROD. false = le halo seul, comme avant.
+	ObjectAuras = true,
+	ObjectAurasDev = true,
 }
 
 export type Features = typeof(Features)
