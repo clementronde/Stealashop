@@ -124,6 +124,8 @@
 -- L-605 (Clément, 03/12 ; Features.ShopDefenseMark / …Dev) : qui frappe la porte d'un vrai joueur est marqué (contour
 -- rouge à travers les murs chez le propriétaire, batte du propriétaire partout) et l'interdiction dure
 -- PvP.DefenseKickCooldown (30) s au lieu de 60 : voir « Marquage du casseur », plus bas.
+-- L-1051 (Clément, 25/12 ; Features.StealFirstCome / …Dev, relu à chaque prise) : une prise commencée avant le verrou va au bout,
+-- et un même objet visé par plusieurs voleurs va au premier qui a commencé : voir « Premier commencé, premier servi », plus bas.
 -- L-1044 (Clément, 24/12 ; Features.HitThroughOwnGlass / …Dev, Services/PvP/OwnGlass) : resté dans sa boutique, le propriétaire
 -- frappe aussi à travers sa propre vitre celui qui la casse ou qui y est marqué (BatService.GlassPass, branché dans Init) ;
 -- personne d'autre, aucune autre vitre, aucun mur. La vitre ne prend rien. Frappé ainsi, il est dehors : jamais projeté à
@@ -221,7 +223,8 @@
 --   PvPService.QuickGrab(player, spend, plot) -> boolean
 --       L-905 : point d'accroche posé par ContextOfferService (false par défaut) ; au début du maintien d'une prise permise.
 --       spend = false : ce joueur a-t-il une prise payée sans rester appuyé ? Alors l'objet est pris tout de suite, aux règles
---       strictes de la fin du maintien ; spend = true : l'objet est pris, la prise payée est retirée. Sans yield.
+--       strictes de la fin du maintien (L-1051 : à son tour, si un autre a commencé avant lui) ; spend = true : l'objet est pris,
+--       la prise payée est retirée. Sans yield.
 --   PvPService.Refusal(player, plot, inside) -> string?
 --       L-817, L-905 : raison, sans message ni effet, qui interdit à `player` de casser la porte de `plot` (débutant, tuto,
 --       chargement, interdiction, boutique libre ; le verrou et le bouclier sont à leurs services) ou, inside, d'y voler ; nil : rien.
@@ -311,6 +314,9 @@ type Hold = {
 	Uid: string,
 	StartedAt: number, -- os.clock()
 	Floor: boolean, -- vague 31 : objet sous antivol posé au sol (StealFloorItem), pas un présentoir
+	Order: number, -- L-1051 : ordre de départ des maintiens sur ce serveur
+	Quick: boolean?, -- L-905 : prise sans maintien (QuickGrab), dépensée quand l'objet est pris
+	Done: boolean?, -- L-1051 : maintien fini, un autre a commencé cet objet avant : il attend son tour
 }
 
 type Theft = {
@@ -581,6 +587,8 @@ local MESSAGES: { [string]: string } = {
 	BeginnerSafe = "This player is new: you can't rob them yet!", -- Cantin 21/12 (Features.BeginnerRobShield), V0 : voleur refusé
 	BeginnerOver = "New player protection is over: other players can rob your shop now!", -- Cantin 21/12, V0 : au débutant
 	LoadingSafe = "This player is still loading!", -- Cantin 18/12 (Features.ShopHiddenWhileLoading), V0 : voleur refusé
+	GrabbedFirst = "%s grabbed it first!", -- L-1051 (Features.StealFirstCome), V0 : à qui visait le même objet
+	LockedShop = "This shop is locked: too late to steal!", -- L-1051, V0 : prise commencée après le verrou
 }
 
 local IS_STUDIO = RunService:IsStudio()
@@ -616,6 +624,7 @@ end
 
 local shops: { [Model]: Shop } = {}
 local holds: { [Player]: Hold } = {}
+local holdCount = 0 -- L-1051 : Order du dernier maintien ouvert
 local thefts: { [Player]: Theft } = {}
 -- Cantin 11/12 (ThiefHitByAnyone) : vols dont l'objet est au sol (CarryService.DropStolen), par payload ; l'objet reste tenu chez
 -- la victime (présentoir vide, profil inchangé) jusqu'à sa reprise, son retour ou le départ de la victime.
@@ -1135,6 +1144,42 @@ local function canBeHit(player: Player, windowId: string): boolean
 	return previous == nil or previous(player, windowId)
 end
 
+-- Premier commencé, premier servi (L-1051, Clément 25/12) --------------------------------------------------
+--
+-- Features.StealFirstCome / …Dev, relus à chaque appel. Coupé : comme avant (le premier qui finit prend l'objet, une fenêtre de vol
+-- fermée vide les maintiens). Allumé, au présentoir comme au sol :
+--   - verrou posé pendant une prise : elle va au bout (staysInside : pas sorti de la boutique tant qu'il tient, même sans le
+--     mini-jeu du verrou). Boutique déjà verrouillée : aucune prise ne commence (lockRefusal), enfermé compris. Les protections
+--     (bouclier, tuto, débutant, chargement, interdiction après un coup) font tomber la prise à tout moment, comme avant ;
+--   - même objet visé par plusieurs voleurs : il va au premier dont le « Begin » est arrivé (Hold.Order) et qui tient toujours.
+--     Un maintien fini avant son tour attend (Hold.Done, ni relâcher ni rappuyer n'y change rien) ; revu 10 fois par seconde
+--     (serveHolds), l'objet lui revient dès que ceux d'avant lui ont perdu leur place : relâché, trop loin, frappé, mort, parti,
+--     ou maintien pas conclu StealGrabTime + HOLD_EXPIRY s après son début (personne ne garde une place plus longtemps) ;
+--   - Quick Grab prend tout de suite s'il est le premier ; sinon il attend son tour, et n'est dépensé que si l'objet est pris ;
+--   - un nouveau « Begin » repart à la fin de la file : l'envoyer en boucle ne garde aucune place.
+local function firstComeOn(): boolean
+	local features = markFeatures
+	return features ~= nil
+		and (features.StealFirstCome == true or (features.StealFirstComeDev == true and markInDevGame))
+end
+
+-- Refus d'une prise qui commence dans une boutique verrouillée (nil : permise).
+local function lockRefusal(plot: Model): (string?, string?, string?)
+	if firstComeOn() and GlassExit ~= nil and GlassExit.Locked(plot, Workspace:GetServerTimeNow()) == true then
+		return "boutique verrouillée (L-1051)", "LockedShop", MESSAGES.LockedShop
+	end
+	return nil, nil, nil
+end
+
+-- Le serveur laisse-t-il `player` dans `plot`, porte refaite ? Retenu par le mini-jeu du verrou, ou en pleine prise.
+local function staysInside(player: Player, plot: Model): boolean
+	if PvPService.KeepsInside(player, plot) then
+		return true
+	end
+	local hold = if firstComeOn() then holds[player] else nil
+	return hold ~= nil and hold.Plot == plot
+end
+
 -- Ouverture et fermeture --------------------------------------------------------------------------
 
 local function closeShop(shop: Shop, why: string)
@@ -1318,10 +1363,10 @@ local function countOf(set: { [Player]: boolean }): number
 	return n
 end
 
--- Cantin 17/12 (mini-jeu du verrou) : ceux de `set` que le verrou retient dans `plot` (PvPService.KeepsInside).
+-- Cantin 17/12 (mini-jeu du verrou) : ceux de `set` que le verrou retient dans `plot`, ou en pleine prise (staysInside).
 local function keptOnly(set: { [Player]: boolean }, plot: Model): { [Player]: boolean }
 	for player in table.clone(set) do
-		if not PvPService.KeepsInside(player, plot) then
+		if not staysInside(player, plot) then
 			set[player] = nil
 		end
 	end
@@ -1525,10 +1570,10 @@ local function depositAllowed(plot: Model, point: Vector3): boolean
 	return depositInside.BeforeBack(plot, point, ShopInside.BackWall(plot))
 end
 
--- Filtre de ejectFrom : ceux que le mini-jeu du verrou ne retient pas dans `plot` (PvPService.KeepsInside).
+-- Filtre de ejectFrom : ceux que ni le mini-jeu du verrou ni une prise en cours ne retiennent dans `plot` (staysInside).
 local function notKept(plot: Model): (Player) -> boolean
 	return function(player: Player): boolean
-		return not PvPService.KeepsInside(player, plot)
+		return not staysInside(player, plot)
 	end
 end
 
@@ -2263,6 +2308,107 @@ beginTheft = function(
 	end
 end
 
+-- Le maintien `hold` ne tient plus : objet parti ou changé, maintien pas conclu à temps, ou prise refusée (distance souple au
+-- présentoir). L-1051 : un maintien fini attend sans délai à lui, ceux d'avant lui ont le leur.
+local function holdLost(player: Player, hold: Hold, now: number): boolean
+	if now - hold.StartedAt > PvP.StealGrabTime + HOLD_EXPIRY and not (hold.Done and firstComeOn()) then
+		return true
+	end
+	if hold.Floor then
+		return floorRefusal(player, hold.Plot, hold.Uid) ~= nil
+	end
+	local exposed = exposedOf(hold.Plot, hold.Victim)[hold.Slot]
+	return exposed == nil or exposed.Uid ~= hold.Uid or stealRefusal(player, hold.Plot, hold.Slot, true) ~= nil
+end
+
+-- L-1051 : un autre a-t-il commencé ce même objet avant `hold`, et le tient-il encore ? Qui ne le tient plus perd sa place ici.
+local function behindAnother(hold: Hold, now: number): boolean
+	for other, theirs in table.clone(holds) do
+		if theirs.Order < hold.Order and theirs.Plot == hold.Plot and theirs.Uid == hold.Uid then
+			if not holdLost(other, theirs, now) then
+				return true
+			end
+			holds[other] = nil
+		end
+	end
+	return false
+end
+
+-- L'objet du maintien `hold` va à `player`. L-1051 : les autres maintiens sur cet objet tombent, avec un mot.
+local function takeHeld(player: Player, hold: Hold)
+	local plot, victim = hold.Plot, hold.Victim
+	holds[player] = nil
+	if not hold.Floor then
+		grant(player, victim, plot, hold.Slot, hold.Uid)
+	elseif victim then
+		grantFloor(player, victim, plot, hold.Uid)
+	end
+	if thefts[player] == nil then
+		return -- pas pris : l'objet reste aux suivants
+	end
+	if hold.Quick then
+		PvPService.QuickGrab(player, true, plot)
+	end
+	if not firstComeOn() then
+		return
+	end
+	for other, theirs in table.clone(holds) do
+		if theirs.Plot == plot and theirs.Uid == hold.Uid then
+			holds[other] = nil
+			notice(other, "GrabbedFirst", string.format(MESSAGES.GrabbedFirst, player.DisplayName))
+		end
+	end
+end
+
+-- Maintien fini, règles de la fin déjà vérifiées : l'objet est pris, sauf si un autre l'a commencé avant (L-1051 : il attend).
+local function finishHold(player: Player, hold: Hold)
+	if firstComeOn() and behindAnother(hold, os.clock()) then
+		hold.Done = true
+		return
+	end
+	takeHeld(player, hold)
+end
+
+-- L-1051, 10 fois par seconde : les maintiens finis dont c'est le tour, aux règles de la fin du maintien.
+local function serveHolds(now: number)
+	for player, hold in table.clone(holds) do
+		if holds[player] ~= hold or not hold.Done or behindAnother(hold, now) then
+			continue
+		end
+		local plot = hold.Plot
+		local reason: string?, key: string?, message: string? = nil, nil, nil
+		if hold.Floor then
+			reason, key, message = floorRefusal(player, plot, hold.Uid)
+		else
+			reason, key, message = stealRefusal(player, plot, hold.Slot)
+		end
+		if reason == nil and not AntiCheatService.Verify(player) then
+			reason = "déplacement sanctionné par l'anti-triche (audit 9.8)"
+		elseif reason == nil and hold.Quick and not PvPService.QuickGrab(player, false, plot) then
+			reason = "plus de prise Quick Grab"
+		elseif reason == nil and not breakerSteals(player, plot, hold.Victim, false) then
+			reason = "casseur de la porte sous bouclier, averti (L-981)"
+		end
+		if reason then
+			holds[player] = nil
+			refuse(player, "Prise en attente", reason)
+			if key and message then
+				notice(player, key, message)
+			end
+		else
+			takeHeld(player, hold)
+		end
+	end
+end
+
+local function openHold(player: Player, plot: Model, victim: Player?, slot: number, uid: string, floor: boolean): Hold
+	holdCount += 1
+	local hold: Hold =
+		{ Plot = plot, Victim = victim, Slot = slot, Uid = uid, StartedAt = os.clock(), Floor = floor, Order = holdCount }
+	holds[player] = hold
+	return hold
+end
+
 -- StealItem(plotIndex, slotIndex, phase) : début, fin ou annulation du maintien ; sans phase : refusé (voir
 -- l'en-tête).
 local function onStealItem(player: Player, plotIndex: number, slotIndex: number, phase: string?)
@@ -2278,6 +2424,9 @@ local function onStealItem(player: Player, plotIndex: number, slotIndex: number,
 	end
 	local hold = holds[player]
 	local matching = hold ~= nil and not hold.Floor and hold.Plot == plot and hold.Slot == slotIndex
+	if hold and hold.Done and matching and firstComeOn() then
+		return -- L-1051 : maintien déjà fini, il attend son tour
+	end
 	if phase == "Cancel" then -- a265 : relâché avant la fin, maintien vidé tout de suite
 		if matching then
 			holds[player] = nil
@@ -2292,6 +2441,9 @@ local function onStealItem(player: Player, plotIndex: number, slotIndex: number,
 	-- Vague 51 : souple au premier appel (début du maintien), stricte au second (fin du maintien).
 	local starting = phase == "Begin"
 	local reason, key, message = stealRefusal(player, plot, slotIndex, starting)
+	if reason == nil and starting then
+		reason, key, message = lockRefusal(plot)
+	end
 	if reason then
 		if hold and hold.Plot == plot and hold.Slot == slotIndex then
 			holds[player] = nil
@@ -2314,8 +2466,7 @@ local function onStealItem(player: Player, plotIndex: number, slotIndex: number,
 	if phase ~= "Begin" and hold and hold.Plot == plot and hold.Slot == slotIndex and hold.Uid == uid then
 		local elapsed = now - hold.StartedAt
 		if elapsed + GRAB_TIME_TOLERANCE >= PvP.StealGrabTime then
-			holds[player] = nil
-			grant(player, victim, plot, slotIndex, uid)
+			finishHold(player, hold)
 		else
 			-- Comme a263 (StoreHeistService) : maintien vidé, sinon un nouvel « End » passait sans nouvel appui.
 			holds[player] = nil
@@ -2327,13 +2478,10 @@ local function onStealItem(player: Player, plotIndex: number, slotIndex: number,
 		refuse(player, what, "fin de maintien sans début ouvert sur cet objet") -- a265 : rien n'est donné
 		return
 	end
-	holds[player] = { Plot = plot, Victim = victim, Slot = slotIndex, Uid = uid, StartedAt = now, Floor = false }
+	local opened = openHold(player, plot, victim, slotIndex, uid, false)
 	if PvPService.QuickGrab(player, false, plot) and stealRefusal(player, plot, slotIndex) == nil then -- L-905
-		holds[player] = nil
-		grant(player, victim, plot, slotIndex, uid)
-		if thefts[player] ~= nil then
-			PvPService.QuickGrab(player, true, plot)
-		end
+		opened.Quick = true
+		finishHold(player, opened)
 	end
 end
 
@@ -2350,6 +2498,9 @@ local function onStealFloorItem(player: Player, plotIndex: number, itemUid: stri
 		return
 	end
 	local hold = holds[player]
+	if hold and hold.Done and hold.Plot == plot and hold.Floor and hold.Uid == itemUid and firstComeOn() then
+		return -- L-1051 : maintien déjà fini, il attend son tour
+	end
 	if phase == "Cancel" then -- a265 : relâché avant la fin, maintien vidé tout de suite
 		if hold and hold.Plot == plot and hold.Floor and hold.Uid == itemUid then
 			holds[player] = nil
@@ -2362,6 +2513,9 @@ local function onStealFloorItem(player: Player, plotIndex: number, itemUid: stri
 		return
 	end
 	local reason, key, message = floorRefusal(player, plot, itemUid)
+	if reason == nil and phase == "Begin" then
+		reason, key, message = lockRefusal(plot)
+	end
 	if reason then
 		if hold and hold.Plot == plot and hold.Floor and hold.Uid == itemUid then
 			holds[player] = nil
@@ -2383,8 +2537,7 @@ local function onStealFloorItem(player: Player, plotIndex: number, itemUid: stri
 	if phase ~= "Begin" and hold and hold.Plot == plot and hold.Floor and hold.Uid == itemUid then
 		local elapsed = now - hold.StartedAt
 		if elapsed + GRAB_TIME_TOLERANCE >= PvP.StealGrabTime then
-			holds[player] = nil
-			grantFloor(player, victim, plot, itemUid)
+			finishHold(player, hold)
 		else
 			-- Comme a263 (StoreHeistService) : maintien vidé, sinon un nouvel « End » passait sans nouvel appui.
 			holds[player] = nil
@@ -2396,13 +2549,10 @@ local function onStealFloorItem(player: Player, plotIndex: number, itemUid: stri
 		refuse(player, what, "fin de maintien sans début ouvert sur cet objet") -- a265 : rien n'est donné
 		return
 	end
-	holds[player] = { Plot = plot, Victim = victim, Slot = 0, Uid = itemUid, StartedAt = now, Floor = true }
+	local opened = openHold(player, plot, victim, 0, itemUid, true)
 	if PvPService.QuickGrab(player, false, plot) then -- L-905 (floorRefusal est déjà strict)
-		holds[player] = nil
-		grantFloor(player, victim, plot, itemUid)
-		if thefts[player] ~= nil then
-			PvPService.QuickGrab(player, true, plot)
-		end
+		opened.Quick = true
+		finishHold(player, opened)
 	end
 end
 
@@ -2726,21 +2876,12 @@ end
 local function step()
 	local now = os.clock()
 	for player, hold in table.clone(holds) do
-		if hold.Floor then
-			if now - hold.StartedAt > PvP.StealGrabTime + HOLD_EXPIRY or floorRefusal(player, hold.Plot, hold.Uid) ~= nil then
-				holds[player] = nil
-			end
-			continue
-		end
-		local exposed = exposedOf(hold.Plot, hold.Victim)[hold.Slot]
-		if
-			exposed == nil
-			or exposed.Uid ~= hold.Uid
-			or now - hold.StartedAt > PvP.StealGrabTime + HOLD_EXPIRY
-			or stealRefusal(player, hold.Plot, hold.Slot, true) ~= nil
-		then
+		if holdLost(player, hold, now) then
 			holds[player] = nil
 		end
+	end
+	if firstComeOn() then
+		xpcall(serveHolds, warnSubStep, now) -- L-1051
 	end
 	for thief, theft in table.clone(thefts) do
 		if thefts[thief] ~= theft then
@@ -2909,7 +3050,7 @@ end
 -- L-817, L-905 (ContextOfferService) : voir l'en-tête. Mêmes règles que canBeHit (porte) et shopRefusal (vol).
 function PvPService.Refusal(player: Player, plot: Model, inside: boolean): string?
 	if inside then
-		return (shopRefusal(player, plot))
+		return (shopRefusal(player, plot)) or (lockRefusal(plot))
 	end
 	local victim = PlotService.GetOwner(plot)
 	if victim == player or (victim == nil and not isBotPlot(plot)) then

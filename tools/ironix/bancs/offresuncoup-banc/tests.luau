@@ -30,8 +30,8 @@ local MUTANTS = {
 	offsert = { "off", SERVICE, "local paid = if ContextOfferService.IsOn() then paidOf(player) else nil", "local paid = paidOf(player)" },
 	-- Quick Grab
 	portee = { "on", PVP, "PvPService.QuickGrab(player, false, plot) and stealRefusal(player, plot, slotIndex) == nil then", "PvPService.QuickGrab(player, false, plot) then" },
-	prise = { "on", PVP, "\t\tgrant(player, victim, plot, slotIndex, uid)\n\t\tif thefts[player] ~= nil then", "\t\tgrant(player, victim, plot, slotIndex, uid)\n\t\tif false then" },
-	rate = { "on", PVP, "\t\tgrant(player, victim, plot, slotIndex, uid)\n\t\tif thefts[player] ~= nil then", "\t\tgrant(player, victim, plot, slotIndex, uid)\n\t\tif true then" },
+	prise = { "on", PVP, "\tif hold.Quick then\n\t\tPvPService.QuickGrab(player, true, plot)", "\tif false then\n\t\tPvPService.QuickGrab(player, true, plot)" }, -- L-1051 : dépense dans takeHeld
+	rate = { "on", PVP, "\tif thefts[player] == nil then\n\t\treturn -- pas pris", "\tif thefts[player] == nil then\n\t\tif hold.Quick then PvPService.QuickGrab(player, true, plot) end\n\t\treturn -- pas pris" },
 	sol = { "on", PVP, "if PvPService.QuickGrab(player, false, plot) then -- L-905 (floor", "if false then -- L-905 (floor" },
 	-- verrou
 	perdu = { "on", SERVICE, "if owed - left > 1 then", "if false then" },
