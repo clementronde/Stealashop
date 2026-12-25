@@ -115,6 +115,16 @@ local OfferGate: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : NextPurchase_Pop quand le bandeau descend. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local OFFER_KEY = "UnlockBanner" -- Shared/AutoOffer.Order
 -- Cantin 24/12 (Features.TopNoOverlap, Controllers/UI/TopSpace) : jamais sur une autre carte du haut (ITEM SECURED, alerte de vol,
 -- annonce…) : il attend que sa place soit libre, et repart si une carte la prend. Absent (bancs) ou coupé : comme avant.
@@ -746,6 +756,9 @@ local function show(c: Candidate)
 	local tween = TweenService:Create(banner, TweenInfo.new(ENTER, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Position = placeOf(v) })
 	slide = tween
 	tween:Play()
+	if cues then
+		cues.Play("NextPurchase_Pop")
+	end
 	local mine = token
 	task.delay(ENTER + SHOW_SECONDS, function()
 		if token == mine and not busy then

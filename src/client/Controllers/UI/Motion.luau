@@ -1348,14 +1348,15 @@ local function masked(gui: ScreenGui): boolean
 	return ok and type(screens) == "table" and table.find(screens, gui) ~= nil
 end
 
-function Motion.Open(gui: ScreenGui)
+-- L-1057 : `sound`, le son de cet écran à la place d'UI_Open (absent d'Assets/Sounds : UI_Open).
+function Motion.Open(gui: ScreenGui, sound: string?)
 	local entry = entries[gui]
 	local opening = isWindow(gui) and (not isShown(gui) or (entry ~= nil and entry.phase == "Closing")) and not masked(gui)
 	groupClosing = true
 	closeGroup(gui)
 	groupClosing = false
 	enter(gui, openings[gui] or OPEN)
-	if opening then
+	if opening and (sound == nil or not Motion.TryPlaySound(sound)) then
 		Motion.PlaySound(UiMotion.Sounds.Open)
 	end
 end
@@ -1567,6 +1568,26 @@ function Motion.SuccessMode(button: GuiButton): "Click" | "Server" | "None"
 	return "Click"
 end
 
+-- L-1057 (Features.MomentSounds) : un onglet (bouton « …Tab », ou rangé dans « …Tabs » ou Categories) dit Tab_Switch à la place du
+-- son de clic. V0 : aussi sur l'onglet déjà ouvert, comme le clic d'avant. Son absent ou coupé : le son de clic.
+local TAB_SOUND = "Tab_Switch"
+local momentSounds: any = nil -- false : introuvable
+
+local function tabSound(button: GuiButton): boolean
+	local parent = button.Parent
+	local home = if parent then parent.Name else ""
+	if string.sub(button.Name, -3) ~= "Tab" and string.sub(home, -4) ~= "Tabs" and home ~= "Categories" then
+		return false
+	end
+	if momentSounds == nil then
+		local ok, result = pcall(function(): any
+			return (require :: any)((ReplicatedStorage:FindFirstChild("Shared") :: any):FindFirstChild("MomentSounds"))
+		end)
+		momentSounds = if ok and type(result) == "table" then result else false
+	end
+	return momentSounds ~= false and momentSounds.Has(TAB_SOUND) and Motion.TryPlaySound(TAB_SOUND)
+end
+
 -- Clic d'un bouton (vague 59) : `play` joue le son de clic (SettingsController, UI_Click_<Id>), sauf si l'action a
 -- déjà le sien : bouton de réussite (Success.Buttons, hors Success.SkipScreens : UI_Success suit), ou son d'action
 -- joué par Motion (UI_Open, UI_Close…) dans les ClickGuard s autour du clic (attendu jusqu'à la fin de l'image).
@@ -1577,7 +1598,7 @@ function Motion.Click(button: GuiButton, play: () -> ())
 	end
 	local at = os.clock()
 	task.defer(function()
-		if lastActionSound >= at - UiMotion.ClickGuard then
+		if lastActionSound >= at - UiMotion.ClickGuard or tabSound(button) then
 			return
 		end
 		play()

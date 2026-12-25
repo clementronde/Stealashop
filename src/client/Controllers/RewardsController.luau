@@ -126,6 +126,17 @@ end)()
 local AUTO_OFFER_KEY = "FreeGift" -- Shared/AutoOffer.Priority
 local CollectionService = game:GetService("CollectionService")
 
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Reward_Claim quand le serveur a donné la récompense. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 type Tab = "Daily" | "Playtime" | "Gift" -- Gift : Free Gift (Cantin, 12/12, Features.GroupGiftClaim)
 
 -- 12/12 : page Free Gift de Clément (GiftPage) et son onglet ; tout est facultatif. fallback : bouton gris du code quand
@@ -884,10 +895,18 @@ local function giftReady(): boolean
 	return giftWaiting() and giftMember()
 end
 
+-- L-1057 : à appeler juste avant la demande.
+local function soundOnAnswer(attribute: string, tag: string?, accepted: ((value: any) -> boolean)?)
+	if cues then
+		cues.Confirm(attribute, "Reward_Claim", tag, accepted)
+	end
+end
+
 local function claimGift()
 	if not giftOn() or giftClaimed() or net == nil then
 		return
 	end
+	soundOnAnswer(GIFT_CLAIM.ClaimedAttribute)
 	net.Client.ClaimGroupGift:Fire()
 end
 
@@ -1365,6 +1384,7 @@ local function claimDaily()
 	if not status.known or status.dailyClaimed or net == nil then
 		return
 	end
+	soundOnAnswer(ATTRIBUTES.DailyClaimed)
 	net.Client.ClaimDaily:Fire()
 end
 
@@ -1373,6 +1393,9 @@ local function claimPlaytime(minutes: number)
 	if not status.known or status.playClaimed[minutes] or status.playSeconds < minutes * 60 or net == nil then
 		return
 	end
+	soundOnAnswer(ATTRIBUTES.PlayClaimed, tostring(minutes), function(): boolean
+		return readStatus().playClaimed[minutes] == true -- ce palier-là, pas un autre réclamé en même temps
+	end)
 	net.Client.ClaimPlaytime:Fire(minutes)
 end
 
@@ -1380,6 +1403,7 @@ local function claimWeekly()
 	if not weeklyPending(readStatus()) or net == nil then
 		return
 	end
+	soundOnAnswer(ATTRIBUTES.WeeklyClaimed)
 	net.Client.ClaimWeekly:Fire()
 end
 

@@ -224,6 +224,16 @@ local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) -- L-741 : Fea
 local Unbox = require(Config:WaitForChild("Unbox"))
 local ShelfOpen = require(Config:WaitForChild("ShelfOpen"))
 local AlertBadge = require(Shared:WaitForChild("AlertBadge"))
+-- L-1057 (Features.MomentSounds, UI/MomentCues) : Item_Remove quand le serveur a retiré l'objet. Absent (bancs à liste de modules fixe) : comme avant.
+local cues: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("MomentCues") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local Format = require(Shared:WaitForChild("Format"))
 -- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
 local FallbackSignal: any = (function(): any
@@ -1546,6 +1556,9 @@ local function paintItem(view: CardView, entry: InventoryState.ItemEntry, free: 
 	end
 	local function unplace()
 		if net and canSend("UnplaceItem:" .. uid) then
+			if cues then
+				cues.ItemRemoved(uid)
+			end
 			net.Client.UnplaceItem:Fire(uid)
 		end
 	end
