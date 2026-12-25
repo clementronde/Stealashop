@@ -113,6 +113,10 @@ UI.Screens = {
 			{ Path = "ItemRate", Class = "TextLabel", Optional = true, Note = "pas de revenu par seconde de l'objet volé (L-898)" },
 			{ Path = "Hint", Optional = true, Note = "pas de repère « HIT THEM! » (L-898)" },
 			{ Path = "Hint.HintLabel", Class = "TextLabel", Optional = true, Note = "pas de texte « HIT THEM! » (L-898)" },
+			-- L-1050 (25/12, Features.RobbedCards) : nouvel écran « boutique braquée », le décompte du verrou dans le bandeau et une carte
+			-- UI_Wanted par voleur dessous. TimerPlate est Visible = false au repos ; ThiefName, Arrow, Hint, ItemChip n'y sont plus.
+			{ Path = "Banner.TimerPlate", Optional = true, Note = "l'écran d'avant : les noms des voleurs dans ThiefName, pas de cartes dessous (L-1050)" },
+			{ Path = "Banner.TimerPlate.Timer", Class = "TextLabel", Optional = true, Note = "pas de décompte dans le bandeau (L-1050)" },
 		},
 	},
 	{

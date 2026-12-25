@@ -26,6 +26,11 @@
 --     la batte pendant qu'il est dedans (attribut BatStun de BatService, le même que le son du coup) ; sorti sans coup, avec ou
 --     sans objet, son affiche part sans croix. Tant que l'alerte de vol est là, aucune affiche : ses noms suffisent
 --     (TheftAlertController) ; après elle, une affiche barrée se montre tout de suite, les autres ALERT_REST s plus tard.
+--   - L-1050 (Clément 25/12, Features.RobbedCards ; nouvel écran de l'alerte, TheftAlertController.TimerPlate) : l'inverse, un seul bloc
+--     avec l'alerte. Les affiches sont ALERT_GAP px sous son bandeau, qu'elles suivent, et seulement avec lui ; une par voleur, y
+--     compris celui qui a cassé la porte et n'est pas entré (TheftAlertController.Thieves). Sorti avec l'objet : la sienne part. Alerte
+--     finie : celle d'un voleur frappé finit sa sortie à la même place. Un nom trop long est coupé « … » au lieu de rapetisser. Écran
+--     d'avant, ou coupé : les règles du dessus, inchangées.
 -- Le code n'écrit que Enabled, la hauteur de List, les copies, leur LayoutOrder et ces éléments. UI_TheftAlert n'est pas touché
 -- (TheftAlertController). Interrupteur coupé : rien n'est branché.
 --
@@ -61,8 +66,11 @@ local ALERT_SCREEN = "UI_TheftAlert"
 local ALERT_BANNER = "Banner"
 local ALERT_GAP = 6 -- px, V0 : entre le bandeau de l'alerte et les affiches (l'écart entre deux affiches de Clément)
 local PLACE_TICK = 0.1 -- s
+-- RobbedCards : ce qui se montre à la hauteur des affiches sans s'écarter : le chrono du braquage, l'annonce à tout le serveur.
+local OVER: { { string } } = { { "UI_HUD", "HeistTimer" }, { "UI_Announce", "Banner" } }
 -- L-1050 (RobbedOneDisplay)
 local STUN_ATTRIBUTE = "BatStun" -- BatService, posé à chaque coup de batte réussi
+local NAME_MIN = 0.9 -- RobbedCards (note de Clément) : plus petite taille du nom, en part de la hauteur de PlayerName
 local ALERT_REST = 0.5 -- s, V0 : le temps que le serveur annonce la sortie du dernier voleur, un peu après la fin de l'alerte
 
 type Entry = {
@@ -72,6 +80,7 @@ type Entry = {
 	ItemId: string?, -- objet qu'il porte, gardé après sa sortie (croix)
 	Crossed: boolean,
 	Order: number,
+	Inside: boolean, -- annoncé dedans par le serveur (WantedService) ; faux : seulement à la porte (RobbedCards)
 	Visit: number, -- change à chaque retour : une sortie annulée ne retire pas la ligne
 	Row: GuiObject?, -- son affiche ; pendant sa sortie (WantedFade), le cadre qui garde sa place
 	Leaving: boolean?,
@@ -90,6 +99,9 @@ local homes: { [GuiObject]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any
 local waiting = false -- pas de place sous l'alerte de vol : les affiches attendent
 local alertAt = -math.huge -- RobbedOneDisplay : os.clock() où l'alerte de vol était là, ou allait arriver
 local placing = false
+local atDoor: { [number]: string? } = {} -- RobbedCards : voleurs annoncés par l'alerte, sans objet : UserId, nom affiché
+local block = false -- RobbedCards : un seul bloc avec l'alerte, sur son nouvel écran
+local alertGui: Instance? = nil -- … l'écran de l'alerte suivi (followAlert)
 local fading = false -- WantedFade, pour l'écran branché
 local spacing = 0 -- px entre deux affiches (UIListLayout de Clément)
 local goals: { [GuiObject]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any -- WantedFade : place de chaque affiche montrée
@@ -167,7 +179,7 @@ end
 -- WantedFade : `object` à sa place, `x` px à droite du milieu de List. glide : déjà là, il y glisse ; sinon il grossit sur place.
 local function put(object: GuiObject, x: number, glide: boolean)
 	local goal, before = UDim2.new(0.5, x, 0.5, 0), goals[object]
-	if before == goal then
+	if before == goal and (glide or not block) then
 		return -- déjà là, ou en train d'y glisser
 	end
 	goals[object] = goal
@@ -272,6 +284,35 @@ local function fit(glide: boolean?)
 	end
 end
 
+-- RobbedCards : l'alerte de vol, quand elle a son nouvel écran ; nil : écran d'avant, coupé, ou contrôleur absent d'un banc.
+local function newAlert(): any
+	if not LiveFeatures.On("RobbedCards") then
+		return nil
+	end
+	local ok, alert = pcall(function(): any
+		local api = require(script.Parent:FindFirstChild("TheftAlertController") :: any) :: any
+		return if api.TimerPlate() then api else nil
+	end)
+	return if ok then alert else nil
+end
+
+-- RobbedCards : la taille du nom ne descend pas sous NAME_MIN de sa hauteur ; plus long, il est coupé « … ».
+local function holdName(label: TextLabel)
+	local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
+	if limit == nil then
+		return
+	end
+	local function measure()
+		local size = math.floor(label.AbsoluteSize.Y * NAME_MIN)
+		if size > 0 then
+			limit.MinTextSize = math.min(size, limit.MaxTextSize)
+		end
+	end
+	label.TextTruncate = Enum.TextTruncate.AtEnd
+	label:GetPropertyChangedSignal("AbsoluteSize"):Connect(measure)
+	measure()
+end
+
 -- Met la ligne de `entry` à jour, créée au besoin dans l'écran branché.
 local function paint(entry: Entry)
 	local gui = screen
@@ -287,6 +328,9 @@ local function paint(entry: Entry)
 		local label = Find.path(copy, "PlayerName")
 		if label and label:IsA("TextLabel") then
 			label.Text = entry.Name
+			if newAlert() then
+				holdName(label)
+			end
 		end
 		setAvatar(copy, entry.UserId)
 		if fading then
@@ -301,16 +345,24 @@ local function paint(entry: Entry)
 	setVisible(row :: GuiObject, "Cross", entry.Crossed)
 end
 
--- Bas du bandeau de l'alerte de vol à l'écran (px), taille au repos ; nil : pas d'alerte ; -1 : il s'ouvre ou se ferme.
-local function alertBottom(): number?
+-- Bandeau de l'alerte de vol à l'écran et son échelle (UI/Motion, le temps de son entrée) ; nil : pas d'alerte.
+local function alertBanner(): (GuiObject?, number)
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 	local gui = if playerGui then playerGui:FindFirstChild(ALERT_SCREEN) else nil
 	local banner = if gui then Find.path(gui, ALERT_BANNER) else nil
 	if gui == nil or not gui:IsA("ScreenGui") or not gui.Enabled or banner == nil or not banner:IsA("GuiObject") or not banner.Visible then
+		return nil, 1
+	end
+	local scale = banner:FindFirstChildOfClass("UIScale")
+	return banner, if scale then scale.Scale else 1
+end
+
+-- Bas de ce bandeau (px), taille au repos ; nil : pas d'alerte ; -1 : il s'ouvre ou se ferme.
+local function alertBottom(): number?
+	local banner, factor = alertBanner()
+	if banner == nil then
 		return nil
 	end
-	local scale = banner:FindFirstChildOfClass("UIScale") -- UI/Motion, le temps de son entrée
-	local factor = if scale then scale.Scale else 1
 	return if factor < 0.5 then -1 else banner.AbsolutePosition.Y + banner.AbsoluteSize.Y / factor
 end
 
@@ -346,6 +398,58 @@ local function above(): (boolean, number?)
 	return ok and zone, if ok and type(row) == "number" then row else nil
 end
 
+-- RobbedCards : `y` (px depuis `top`), ou plus bas, sous les éléments d'OVER affichés qu'une bande de `height` px y toucherait.
+local function clearOf(y: number, height: number, top: number): number
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	for _ = 1, #OVER do -- sous l'un, il peut y avoir l'autre
+		for _, path in OVER do
+			local gui = if playerGui then playerGui:FindFirstChild(path[1]) else nil
+			local object = if gui and gui:IsA("ScreenGui") and gui.Enabled then gui:FindFirstChild(path[2]) else nil
+			if object and object:IsA("GuiObject") and object.Visible then
+				local from = object.AbsolutePosition.Y - top
+				local to = from + object.AbsoluteSize.Y
+				if from < y + height and y < to then
+					y = math.ceil(to) + ALERT_GAP
+				end
+			end
+		end
+	end
+	return y
+end
+
+-- RobbedCards : List ALERT_GAP px sous le bandeau d'`alert`, à sa taille au repos (il grossit autour de son point d'ancrage du
+-- moment). Bandeau masqué, sorti de l'écran ou pas encore là : les affiches attendent. Alerte finie : elles s'en vont avec lui, sauf
+-- celle d'un voleur frappé, qui finit à la même place (ou sous la rangée des événements, qui y revient).
+local function placeUnder(alert: any, gui: ScreenGui, list: GuiObject)
+	local shown: boolean, banner: GuiObject?, factor: number = alert.IsShown(), alertBanner()
+	local zone, row = above()
+	local struck = false -- une affiche barrée, ou qui va l'être
+	for _, entry in entries do
+		struck = struck or entry.Crossed or entry.Hit == true
+	end
+	local top, bottom = gui.AbsolutePosition.Y, nil :: number?
+	if banner and factor > 0 then
+		local size = banner.AbsoluteSize.Y
+		bottom = banner.AbsolutePosition.Y + banner.AnchorPoint.Y * size * (1 - 1 / factor) + size / factor
+	end
+	local at, height = list.Position, gui.AbsoluteSize.Y
+	local before = at.Y.Scale * height + at.Y.Offset
+	local y = before
+	if bottom and (shown or not struck) then
+		y = clearOf(math.ceil(bottom - top) + ALERT_GAP, list.AbsoluteSize.Y, top)
+	elseif not shown and row and gui.IgnoreGuiInset then
+		y = math.max(y, math.ceil(row))
+	end
+	if y ~= before then
+		list.Position = UDim2.new(at.X.Scale, at.X.Offset, 0, y)
+	end
+	if shown then
+		waiting = zone or bottom == nil or bottom <= top or y + list.AbsoluteSize.Y > height / 2
+	else
+		waiting = zone or (not struck and (waiting or bottom == nil))
+	end
+end
+
 -- Place de List : celle de Clément, ou sous l'alerte de vol ; met `waiting` si elle passerait le milieu de l'écran.
 local function place()
 	local gui = screen
@@ -355,6 +459,12 @@ local function place()
 	end
 	local home = homes[list] or list.Position
 	homes[list] = home
+	local alert = newAlert()
+	block = alert ~= nil
+	if alert then
+		placeUnder(alert, gui, list)
+		return
+	end
 	local bottom = alertBottom()
 	if oneDisplay() and alertCovers(bottom) then
 		waiting = true
@@ -376,6 +486,20 @@ local function placeAndShow()
 	if gui then
 		place()
 		HudMask.SetShown(gui, next(entries) ~= nil and not waiting)
+	end
+end
+
+-- RobbedCards : le bandeau s'allume, bouge, s'éteint ou se fait masquer (écran de duel) : les affiches avec lui, sans attendre
+-- PLACE_TICK.
+local function followAlert(alert: any)
+	local found = alert.TimerPlate():FindFirstAncestorWhichIsA("ScreenGui")
+	if found ~= alertGui then
+		alertGui = found
+		found:GetPropertyChangedSignal("Enabled"):Connect(placeAndShow)
+		local banner = Find.path(found, ALERT_BANNER)
+		if banner and banner:IsA("GuiObject") then
+			banner:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeAndShow)
+		end
 	end
 end
 
@@ -486,41 +610,44 @@ local function watchHit(entry: Entry)
 	end
 end
 
-local function onWanted(userId: number, name: string, inside: boolean, holding: boolean, itemId: string?)
+-- Une affiche pour ce voleur, ou la sienne remise à jour ; `inside` : dedans, sinon à la porte (RobbedCards).
+local function arrive(userId: number, name: string, inside: boolean, holding: boolean, itemId: string?)
 	local found: Entry? = entries[userId]
-	if inside then
-		local current: Entry
-		if found then
-			current = found
-		else
-			counter += 1
-			current = { UserId = userId, Name = name, Holding = holding, Crossed = false, Order = counter, Visit = 0 } :: Entry
-			entries[userId] = current
-			watchHit(current)
-			alertAt = os.clock() -- l'alerte arrive en même temps que lui, parfois juste après : pas d'affiche avant elle
-		end
-		if current.Crossed or current.Leaving then
-			current.Crossed = false
-			current.Hit = nil
-			current.Visit += 1
-			if current.Leaving then -- revenu pendant la sortie : une affiche neuve, à la même place
-				current.Leaving = false
-				if current.Row then
-					current.Row:Destroy()
-					current.Row = nil
-				end
+	local current: Entry
+	if found then
+		current = found
+	else
+		counter += 1
+		current = { UserId = userId, Name = name, Holding = holding, Crossed = false, Order = counter, Inside = inside, Visit = 0 } :: Entry
+		entries[userId] = current
+		watchHit(current)
+		alertAt = os.clock() -- l'alerte arrive en même temps que lui, parfois juste après : pas d'affiche avant elle
+	end
+	if current.Crossed or current.Leaving then
+		current.Crossed = false
+		current.Hit = nil
+		current.Visit += 1
+		if current.Leaving then -- revenu pendant la sortie : une affiche neuve, à la même place
+			current.Leaving = false
+			if current.Row then
+				current.Row:Destroy()
+				current.Row = nil
 			end
 		end
-		current.Holding = holding
-		current.ItemId = itemId
-		paint(current)
-		refreshScreen()
+	end
+	current.Inside = inside
+	current.Holding = holding
+	current.ItemId = itemId
+	paint(current)
+	refreshScreen()
+end
+
+local function depart(entry: Entry, holding: boolean, itemId: string?)
+	local userId = entry.UserId
+	entry.Inside = false
+	if entry.Crossed or entry.Leaving then
 		return
 	end
-	if found == nil or found.Crossed or found.Leaving then
-		return
-	end
-	local entry: Entry = found
 	if oneDisplay() and not entry.Hit then
 		if not fading or Motion.IsReduced() then
 			remove(entry)
@@ -570,6 +697,46 @@ local function onWanted(userId: number, name: string, inside: boolean, holding: 
 	end)
 end
 
+local function onWanted(userId: number, name: string, inside: boolean, holding: boolean, itemId: string?)
+	local entry = entries[userId]
+	if inside then
+		arrive(userId, name, true, holding, itemId)
+	elseif entry and atDoor[userId] and not (entry.Crossed or entry.Leaving) then
+		arrive(userId, name, false, false, nil) -- RobbedCards : sorti, mais l'alerte l'annonce encore (syncDoor suit)
+	elseif entry then
+		depart(entry, holding, itemId)
+	end
+end
+
+-- RobbedCards : les voleurs que l'alerte annonce sans objet ont une affiche même pas entrés ; plus annoncés ni dedans : elle part.
+local function syncDoor()
+	local alert = newAlert()
+	if alert == nil and next(atDoor) == nil then
+		return
+	end
+	atDoor = {}
+	if alert then
+		followAlert(alert)
+		for _, theft in alert.Thieves() do
+			if theft.ItemId == "" then
+				atDoor[theft.Thief.UserId] = theft.Thief.DisplayName
+			end
+		end
+	end
+	for userId, name in atDoor do
+		local entry = entries[userId]
+		if entry == nil or entry.Leaving then
+			arrive(userId, name :: string, false, false, nil)
+		end
+	end
+	for userId, entry in table.clone(entries) do
+		if not entry.Inside and atDoor[userId] == nil then
+			depart(entry, entry.Holding, nil)
+		end
+	end
+	placeAndShow()
+end
+
 function WantedController.GetState(): { { UserId: number, Name: string, Holding: boolean, Crossed: boolean } }
 	local list: { Entry } = {}
 	for _, entry in entries do
@@ -596,6 +763,11 @@ function WantedController.Start()
 	local present = playerGui:FindFirstChild(SCREEN_NAME)
 	if present then
 		bind(present)
+	end
+	if LiveFeatures.On("RobbedCards") then
+		pcall(function() -- contrôleur absent d'un banc : rien
+			(require(script.Parent:FindFirstChild("TheftAlertController") :: any) :: any).OnChange(syncDoor)
+		end)
 	end
 end
 

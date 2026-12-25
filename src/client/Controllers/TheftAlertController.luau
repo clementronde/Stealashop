@@ -57,6 +57,9 @@
 -- ThiefName de Clément porte les noms de tous les voleurs annoncés (MAX_NAMES au plus, puis « +N »), celui de l'objet et de la flèche
 -- d'abord ; la ligne du verrou qui lui est adressée (LockTrapController : « You have 3 s… ») attend la fin de l'alerte, comme les
 -- cartes WANTED (WantedController). Coupé : le nom d'un seul voleur, et les trois affichages ensemble.
+-- L-1050 (Clément 25/12, Features.RobbedCards, avec RobbedOneDisplay) : nouvel écran, reconnu à sa plaque Banner.TimerPlate. Un seul
+-- bloc : le bandeau, avec le décompte du verrou dans la plaque (LockTrapController l'écrit) et une carte par voleur dessous
+-- (WantedController), plus de noms dans ThiefName. Sans TimerPlate (l'écran d'avant) ou coupé : tout ce qui précède, inchangé.
 -- La batte s'équipe toute seule à l'alerte (6.2) : c'est BatController (PvP.AutoEquipBatOnAlert).
 --
 -- API (client) :
@@ -67,6 +70,9 @@
 --   TheftAlertController.IsShown() -> boolean
 --   TheftAlertController.IsRobbed() -> boolean   a477 (L-385) : un voleur porte un objet du joueur (MUS_Victim)
 --       L'alerte est à l'écran (pour ZoneBannerController, qui ne s'affiche pas par-dessus ; Cantin, 2026-11-13).
+--   TheftAlertController.TimerPlate() -> GuiObject?   RobbedCards : la plaque du nouvel écran ; nil : écran d'avant, ou coupé
+--   TheftAlertController.Thieves() -> { { Thief: Player, ItemId: string } }   voleurs annoncés ; ItemId "" : sans objet
+--   TheftAlertController.OnChange(fn)   fn() quand cette liste a changé, l'image d'après
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -132,6 +138,7 @@ local ITEM_ICON = "ItemIcon"
 local ITEM_VIEWPORT = "ItemViewport"
 local ITEM_RATE = "ItemRate"
 local HINT_LABEL = "Hint.HintLabel"
+local TIMER_PLATE = "Banner.TimerPlate" -- L-1050 (RobbedCards) : décompte du verrou, sur le nouvel écran seulement
 local POLICE_STACK_ATTRIBUTE = "Banner@PoliceStackY" -- attribut de Banner : hauteur (échelle) quand le bloc POLICE est là
 -- Posé par CarryService sur l'objet volé (même nom là-bas).
 local STOLEN_OUTLINE = "StolenOutline"
@@ -186,6 +193,8 @@ local localPlayer = Players.LocalPlayer
 local TheftAlertController = {}
 
 local thefts: { Theft } = {} -- ordre d'arrivée ; le dernier est affiché
+local listeners: { () -> () } = {} -- TheftAlertController.OnChange
+local notify = false -- la liste vient de changer : à leur dire
 local dirty = false -- un message est arrivé : appliqué à la prochaine image
 local shown = false
 local view: View? = nil
@@ -296,6 +305,14 @@ end
 local function guiObject(root: Instance, name: string): GuiObject?
 	local found = Find.path(root, name)
 	return if found and found:IsA("GuiObject") then found :: GuiObject else nil
+end
+
+-- L-1050 (RobbedCards) : la plaque du décompte du nouvel écran ; nil : écran d'avant, ou coupé.
+local function timerPlate(): GuiObject?
+	local gui = playerGui()
+	local screen = if gui then gui:FindFirstChild(SCREEN_NAME) else nil
+	local plate = if screen and screen:IsA("ScreenGui") then guiObject(screen, TIMER_PLATE) else nil
+	return if plate and liveOn("RobbedCards") and liveOn("RobbedOneDisplay") then plate else nil
 end
 
 local function clementView(screen: ScreenGui): View
@@ -604,7 +621,7 @@ local function showView(target: View, theft: Theft)
 		setText(headline, string.format(HEADLINE, thiefText, itemText))
 	end
 	setVisible(target.banner, true)
-	setVisible(target.thiefName, true)
+	setVisible(target.thiefName, timerPlate() == nil or not liveOn("WantedList")) -- L-1050 : les cartes portent les noms
 	setVisible(target.itemName, true)
 	if not target.fallback and v4On() then
 		showItem(target, theft)
@@ -904,8 +921,15 @@ local function step(deltaTime: number)
 			dirty = true
 		end
 	end
+	if notify then -- à l'image d'après : une erreur de surbrillance dans `apply` ne prive pas les cartes de la liste
+		notify = false
+		for _, fn in listeners do
+			task.spawn(fn)
+		end
+	end
 	sinceRefresh += deltaTime
 	if dirty or sinceRefresh >= REFRESH_INTERVAL then
+		notify = dirty
 		dirty = false
 		sinceRefresh = 0
 		apply()
@@ -980,8 +1004,31 @@ function TheftAlertController.IsRobbed(): boolean
 	return false
 end
 
+TheftAlertController.TimerPlate = timerPlate
+
+function TheftAlertController.Thieves(): { Theft }
+	return table.clone(thefts)
+end
+
+function TheftAlertController.OnChange(fn: () -> ())
+	table.insert(listeners, fn)
+end
+
+-- L-1050 (RobbedCards, point 7) : haut de la place 2, en px de l'écran entier : celui de Banner (ancré en haut) sans événement.
+local function secondPlace(): number?
+	local plate = timerPlate()
+	local screen = if plate then plate:FindFirstAncestorWhichIsA("ScreenGui") else nil
+	local banner = if screen then guiObject(screen, BANNER) else nil
+	if screen == nil or banner == nil then
+		return nil
+	end
+	local home = bannerBase[banner] or Motion.Unplaced(banner, banner.Position)
+	return screen.AbsolutePosition.Y + home.Y.Scale * screen.AbsoluteSize.Y + home.Y.Offset
+end
+
 -- L-1050 (RobbedOneDisplay) : la ligne du verrou écrite pour le propriétaire se tait pendant l'alerte. Accroche de LockTrapController
--- (celle de l'écran de duel, posée dans son Init, est gardée) ; la ligne de l'intrus enfermé n'est pas touchée.
+-- (celle de l'écran de duel, posée dans son Init, est gardée) ; la ligne de l'intrus enfermé n'est pas touchée. RobbedCards : la
+-- plaque où ce contrôleur écrit le décompte, et la place de la ligne de l'intrus.
 local function quietLockLine()
 	local module = script.Parent:FindFirstChild("LockTrapController")
 	if module == nil or not module:IsA("ModuleScript") then
@@ -989,6 +1036,8 @@ local function quietLockLine()
 	end
 	local LockTrapController = (require :: any)(module)
 	local LockTrap = require(Config:WaitForChild("LockTrap"))
+	LockTrapController.AlertPlate = timerPlate
+	LockTrapController.SecondPlace = secondPlace
 	local covered: () -> boolean = LockTrapController.Covered
 	LockTrapController.Covered = function(): boolean
 		if covered() then

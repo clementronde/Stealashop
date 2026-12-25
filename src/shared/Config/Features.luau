@@ -5803,6 +5803,12 @@ local Features = {
 	-- chargement : pris au prochain serveur. false = les treize entre les anciens, un par niveau, comme avant.
 	TreadmillNewLast = true,
 	TreadmillNewLastDev = true,
+	-- L-1050 points 1 et 5, note de Clément du 25/12 (« boutique braquée », écran accepté) : avec son nouvel écran UI_TheftAlert, reconnu
+	-- à sa plaque Banner.TimerPlate, un seul bloc chez le propriétaire : le bandeau, le décompte du verrou dans la plaque, une petite
+	-- carte UI_Wanted par voleur juste dessous (TheftAlertController, WantedController, LockTrapController). Il faut RobbedOneDisplay, et
+	-- WantedList pour les cartes. Affichage seul, relu à chaque fois. false, ou écran sans TimerPlate = comme avant, exactement.
+	RobbedCards = true,
+	RobbedCardsDev = true,
 }
 
 export type Features = typeof(Features)
