@@ -5,6 +5,7 @@
 --
 -- Pour les magasins à moins de ShowDistance studs : la caméra tourne (`Head`, `Cone`), le rayon s'annonce en battant puis
 -- s'allume (`Beam`), et les sons facultatifs de Clément jouent (`WarnSound` à l'annonce, `HitSound` au déclenchement).
+-- Sans WarnSound dans la pièce : Hazard_Warn d'Assets/Sounds, sur le rayon (L-1057, Features.MomentSounds).
 -- Seules la pose de Head et Cone et la transparence de Cone et Beam changent, chez ce joueur ; tout est remis au repos (cône
 -- et rayons invisibles, tête droite) quand il s'éloigne, quand l'interrupteur est coupé, ou quand ses pièges ne comptent pas
 -- (attribut HazardArmedAt du serveur) : ce qui est visible est ce qui est dangereux.
@@ -19,6 +20,16 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = require(Shared:WaitForChild("Config"):WaitForChild("StoreHazards"))
 local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find")) :: any
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
+
+-- L-1057 (Shared/MomentSounds, Features.MomentSounds) : Hazard_Warn à l'annonce d'un rayon. Absent : rien.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local Rules = Config.Rules
 local Look = Config.Look
@@ -49,6 +60,8 @@ local function playSound(piece: Piece, name: string)
 	local sound = piece.Model:FindFirstChild(name, true)
 	if sound and sound:IsA("Sound") then
 		sound:Play()
+	elseif moments and name == "WarnSound" then
+		moments.Play("Hazard_Warn", piece.Box)
 	end
 end
 

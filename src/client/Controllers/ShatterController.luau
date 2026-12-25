@@ -128,6 +128,15 @@ local function vaultBreakOn(): boolean
 end
 local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
+-- L-1057 (Shared/MomentSounds, Features.MomentSounds) : Heist_Alarm à la casse d'un magasin PNJ. Absent : comme avant.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- F-048 : repli signalé en DEV (Shared/FallbackSignal) ; module absent (faux arbres des bancs) : rien.
 local FallbackSignal: any = (function(): any
 	local module = Shared:FindFirstChild("FallbackSignal")
@@ -1213,6 +1222,19 @@ end
 
 local function layerPitch(): number
 	return jitter(Break.PitchVariation)
+end
+
+-- L-1057 : l'alarme du magasin PNJ `windowId`, à la vitrine qui vient de casser. Seulement à la casse (remote WindowBroken) : un
+-- magasin déjà cassé quand il arrive chez ce joueur ne sonne pas ; un magasin pas chargé non plus (trop loin).
+local function storeAlarm(windowId: string, impact: Vector3)
+	local api = windowApi
+	if moments == nil or api == nil or not moments.Has("Heist_Alarm") then
+		return
+	end
+	local _, model = api.GetWindow(windowId)
+	if model and game:GetService("CollectionService"):HasTag(model, "NPCStore") then
+		moments.PlayAt("Heist_Alarm", impact)
+	end
 end
 
 -- Repère dont l'axe Y suit `up` (direction d'envol des particules).
@@ -2397,6 +2419,7 @@ local function prepareBreak(windowId: string, impact: Vector3): () -> ()
 		end
 		safe(playSound, Sounds.BreakThud, impact, layerPitch())
 		safe(playSound, Sounds.BreakShatter, impact, layerPitch())
+		safe(storeAlarm, windowId, impact)
 		local debrisAt = Break.FreezeFrame + Break.DebrisSoundFallback
 		if prepared == nil then
 			task.delay(debrisAt, safe, playSound, Sounds.BreakDebris, impact, layerPitch())

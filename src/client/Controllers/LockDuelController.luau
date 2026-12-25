@@ -15,6 +15,13 @@
 --   - Effets réduits (Settings.VfxReduced ou « Réduire les mouvements ») : image fixe du module ; réglage Shake coupé : pas de
 --     tremblement de l'écran.
 --
+-- Sons du duel (L-1057, Features.MomentSounds ; Shared/MomentSounds : son absent, rien), chez ceux qui reçoivent ce message
+-- seulement : Duel_Start quand l'écran s'ouvre, Duel_Tick à chaque seconde du compteur (15 à 1), puis un seul verdict :
+--   voleur          Duel_Lose dès que le propriétaire le frappe dehors ; Duel_Win s'il est encore dedans à la fin des 15 s ;
+--   propriétaire    Duel_Win quand son dernier voleur est dehors avant la fin ; Duel_Lose si l'un d'eux a tenu les 15 s.
+--   Le coup se lit sur GlassThrow (« Throw ») ou sur la scène du home run, sinon sur LockTrapState qui s'efface avant l'heure, la
+--   boutique toujours verrouillée. Verrou ou boutique partis : fin sans verdict.
+--
 -- API (client ; banc) :
 --   LockDuelController.IsBusy() -> boolean   un écran de duel est en préparation ou ouvert
 
@@ -27,6 +34,15 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local LockTrap = require(Shared:WaitForChild("Config"):WaitForChild("LockTrap"))
+-- L-1057 (Shared/MomentSounds, Features.MomentSounds) : les sons du duel. Absent : rien.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net"))
 local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 
@@ -51,7 +67,17 @@ type Duel = {
 
 local LockDuelController = {}
 
+-- Le duel que ce joueur entend, jusqu'à son verdict.
+type Match = {
+	OwnerId: number,
+	Mine: boolean, -- ce joueur est le propriétaire
+	Thieves: { [number]: boolean }, -- UserId des voleurs encore dedans
+	StartsAt: number,
+	EndsAt: number?, -- heure serveur de la fin du compteur, dernière lue
+}
+
 local localPlayer = Players.LocalPlayer
+local match: Match? = nil
 local current: Duel? = nil
 local lastId: number? = nil
 local frames: RBXScriptConnection? = nil
@@ -102,6 +128,100 @@ local function fighter(player: Player): any
 		weapon = if tools then tools:FindFirstChild(DUEL.Weapon) else nil
 	end
 	return { nom = player.DisplayName, modele = character, arme = weapon }
+end
+
+-- Sons du duel (voir l'en-tête) ---------------------------------------------------------------------------------------------------
+
+local function settle(verdict: string?)
+	match = nil
+	if verdict then
+		moments.Play(verdict)
+	end
+end
+
+local function shopLocked(ownerId: number): boolean
+	local ShopGlassExit = require(Shared:WaitForChild("ShopGlassExit"))
+	for _, plot in game:GetService("CollectionService"):GetTagged("PlayerPlot") do
+		if plot:GetAttribute("OwnerUserId") == ownerId then
+			return ShopGlassExit.Locked(plot, Workspace:GetServerTimeNow())
+		end
+	end
+	return false
+end
+
+local function onTrapState()
+	local now, mine = Workspace:GetServerTimeNow(), match
+	if mine == nil then
+		return
+	end
+	local state = localPlayer:GetAttribute(LockTrap.StateAttribute)
+	if state == LockTrap.States.Trapped or state == LockTrap.States.Hunt then
+		return
+	elseif state ~= nil then -- les 15 s sont passées, et un voleur est encore dedans
+		settle(if mine.Mine then "Duel_Lose" else "Duel_Win")
+	elseif mine.EndsAt then
+		local out = now < mine.EndsAt and shopLocked(mine.OwnerId)
+		settle(if not out then nil elseif mine.Mine then "Duel_Win" else "Duel_Lose")
+	end
+end
+
+-- Le propriétaire `hitterId` vient de frapper dehors le voleur `victimId`.
+local function onKicked(hitterId: number, victimId: number)
+	local mine = match
+	if mine == nil or hitterId ~= mine.OwnerId or not mine.Thieves[victimId] then
+		return
+	end
+	mine.Thieves[victimId] = nil
+	if not mine.Mine then
+		if victimId == localPlayer.UserId then
+			settle("Duel_Lose")
+		end
+		return
+	end
+	for thiefId in mine.Thieves do
+		if Players:GetPlayerByUserId(thiefId) then
+			return
+		end
+	end
+	settle("Duel_Win")
+end
+
+-- Un tic par seconde affichée ; s'arrête au verdict.
+local function countdown(mine: Match)
+	local last = math.huge
+	while match == mine do
+		local now = Workspace:GetServerTimeNow()
+		local endsAt = localPlayer:GetAttribute(LockTrap.EndsAtAttribute)
+		local pause = 0.2
+		if type(endsAt) == "number" then
+			mine.EndsAt = endsAt
+			local seconds = math.ceil(endsAt - now)
+			if seconds < 1 then
+				return
+			elseif seconds <= LockTrap.Duration and seconds < last then
+				last = seconds
+				moments.Play("Duel_Tick")
+			end
+			pause = math.max(endsAt - math.min(seconds - 1, LockTrap.Duration) - now, 0.02)
+		elseif now > mine.StartsAt + DUEL.Length then
+			settle(nil) -- pas de piège pour ce joueur
+		end
+		task.wait(pause)
+	end
+end
+
+local function hear(ownerId: number, startsAt: number, thiefIds: { number })
+	settle(nil)
+	if moments == nil or not moments.On() then
+		return
+	end
+	local thieves: { [number]: boolean } = {}
+	for _, thiefId in thiefIds do
+		thieves[thiefId] = true
+	end
+	local mine: Match = { OwnerId = ownerId, Mine = ownerId == localPlayer.UserId, Thieves = thieves, StartsAt = startsAt, EndsAt = nil }
+	match = mine
+	task.spawn(countdown, mine)
 end
 
 -- Taille de l'écran ; avant sa première image, celle de la vue.
@@ -209,6 +329,9 @@ local function step(duel: Duel)
 	end
 	if not duel.Shown then
 		duel.Shown = true
+		if moments then
+			moments.Play("Duel_Start")
+		end
 		-- Also : UI_TheftAlert n'obéit qu'aux masques qui le nomment (HeistFeel.NeverMask).
 		HudMask.Push(MASK_KEY, { HideScreens = DUEL.HideScreens, Also = DUEL.HideScreens })
 	end
@@ -243,6 +366,7 @@ local function onDuel(duelId: number, ownerId: number, startsAt: number, ...: nu
 		log("joueur parti : pas d'écran de duel")
 		return
 	end
+	hear(ownerId, startsAt, { ... })
 	local duel: Duel = { StartsAt = startsAt, Copy = nil, Play = nil, Size = nil, Shown = false, Over = false }
 	current = duel
 	frames = RunService.RenderStepped:Connect(function()
@@ -262,6 +386,21 @@ end
 function LockDuelController.Init()
 	LockTrapController.Covered = LockDuelController.IsBusy
 	Net.Client.LockDuel:Connect(onDuel)
+	if moments then
+		localPlayer:GetAttributeChangedSignal(LockTrap.StateAttribute):Connect(onTrapState)
+		Net.Client.GlassThrow:Connect(function(kind: string, _pane: any, _point: any, _direction: any, victim: Player?, hitter: Player?)
+			if kind == "Throw" and victim and hitter then
+				onKicked(hitter.UserId, victim.UserId)
+			end
+		end)
+		Net.Client.Cutscene:Connect(function(_id: number, scene: string, _startAt: number, otherId: number)
+			if string.find(scene, "^HomeRunHitter") then
+				onKicked(localPlayer.UserId, otherId)
+			elseif string.find(scene, "^HomeRunVictim") then
+				onKicked(otherId, localPlayer.UserId)
+			end
+		end)
+	end
 end
 
 -- Les images de l'écran en mémoire avant le premier duel.
