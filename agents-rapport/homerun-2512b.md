@@ -14,15 +14,15 @@ Interrupteur `HomeRunShort` (PROD false, DEV true), avec `HomeRunScene` et `Home
 
 ## Comment
 - `Shared/Cutscene/Plan` : le module de Clément. SHA-256 (fins de ligne LF) `48da4b3a61963611d8c9d105858d0cf76b0e7e1f4db8defa1394dd255c6597cd`. Trois blocs `ADAPT L-1050`, des types demandés par `--!strict` ; le banc `plan` refuse toute autre différence.
-- **Serveur** (`CutsceneService`) : plus de `Lead`. Le message part au coup avec les pieds des deux joueurs et le regard du frappeur, lus avant l'effet du coup. Il ramène l'éjecté 2,8 s après le coup et garde les deux protégés 0,167 s de plus que leur film, qui a le retard du réseau.
-- **Client** (`Cutscene/Scene`) : t = 0 est le clic, daté par `BatController.SwungAt()`. Cette heure ne quitte pas le client. Le plan est calculé une fois, à la préparation. Au plan « rue », l'éjecté reprend les données de Clément inchangées.
+- **Serveur** (`CutsceneService`) : plus de `Lead`. Le message part au coup avec les pieds des deux joueurs et le regard du frappeur, lus avant l'effet du coup. Il ramène l'éjecté 2,8 s après le coup et les garde protégés plus longtemps que leur film (0,4 s chez le frappeur, 0,83 s chez l'éjecté) : c'est le pire retard accepté (voir « Après la relecture »).
+- **Client** (`Cutscene/Scene`) : t = 0 est le clic, daté par `BatController.SwungAt()`. Cette heure ne quitte pas le client. Le plan est calculé une fois, à l'image qui suit les copies. Au plan « rue », l'éjecté reprend les données de Clément inchangées.
 - **Effets** (`Cutscene/Effects`, neuf) : 32 supports de fumée et 132 pièces créés une fois au chargement, réutilisés, effacés à chaque fin.
 - **Ce que Plan voit** (`Stage.Sight`) : un rayon, plus les vitres des boutiques qu'un rayon ne voit pas.
-- Le remote `Cutscene` garde sa forme (`Net/Definitions` pas touché) : `scene` vaut `HomeRunHitter8` ou `HomeRunVictim8` ; chez le frappeur, `homeAt` et `homeYaw` portent ses pieds et son regard. Le commentaire de `Definitions` ne le dit pas encore.
+- Le remote `Cutscene` garde sa forme : `scene` vaut `HomeRunHitter8` ou `HomeRunVictim8` ; chez le frappeur, `homeAt` et `homeYaw` portent ses pieds et son regard.
 
 ## V0
-1. Première image après 0,60 s : elle part de 0,60 (V0 de Clément). Appliquée aussi à un téléphone qui charge ses copies en retard. Plus d'une seconde après la réception : pas de scène, comme avant.
-2. On voit à travers dès 0,3 de transparence (vitrines des magasins PNJ : 0,35).
+1. Première image après 0,60 s : elle part de 0,60 (V0 de Clément). Appliquée aussi à un téléphone qui charge ses copies en retard. Plus de 0,83 s après le coup reçu par le serveur : pas de scène.
+2. Dès 0,3 de transparence, une vraie vitre éclate (`Pane_*`, `Window` d'un magasin PNJ : 0,35) ; toute autre pièce laisse passer, sans être cachée ni cassée.
 3. Vitrine d'un magasin touchée dans la rue : elle éclate chez ces deux joueurs seulement, et revient à la fin.
 4. Pieds : le sol sous le joueur, même en plein saut.
 5. L'objet volé tourne autour de la verticale ; étincelle blanche et jaune, une couleur par branche ; briques à la couleur du mur, sans sa matière.
@@ -49,6 +49,14 @@ Risque pour le joueur : rester bloqué ou perdre l'objet si une scène finit mal
 
 ## À regarder en jeu, à deux
 Frapper le dernier voleur contre la vitrine, au fond de la boutique, dehors, contre un mur, puis sur téléphone. Ce qui serait un défaut : un temps mort après le clic, la caméra dans un mur, un joueur qui ne peut plus bouger à la fin.
+
+## Après la relecture du chef (commit `8d66ceaf6`, arbre `src` `12d2b127`)
+1. **Film plus long que la protection : confirmé, corrigé.** Le retard se compte depuis l'heure du serveur, plus depuis la réception. La piste du relecteur (0,4 s) suffit chez le frappeur, pas chez l'éjecté : un message tardif lui joue le film entier, il faut 0,83 s. Sur le code d'avant, les nouveaux essais montrent de 25 à 76 images sans protection. Un second clic avant la réponse ne rallonge plus le film. Coût : quand tout va bien, les deux joueurs restent protégés, sans pouvoir frapper ni prendre, 0,2 et 0,7 s de plus qu'avant.
+2. **Champ de vision : confirmé, corrigé dans le film court.** On rend la valeur annoncée par l'ouverture d'un colis, sinon 70. Le film long et la scène de police gardent le défaut : les corriger changerait ce qui doit rester identique.
+3. **Pièces translucides : confirmé, corrigé** (V0 2).
+4. **À-coup : réduit.** 132 rayons avant comme après (c'est le calcul de Clément) ; vitres essayées 1 548 puis 516 dans le monde du banc, seules les boutiques à 115 studs au plus étant relevées. Copies et plan ne sont plus dans la même image. Le gain dans Roblox n'est pas mesuré.
+5. **Commentaire de `Net/Definitions`** complété.
+- `.lancements-bancs/20261225-115732-8d66ceaf`, validation OUI : `homerun2512` (659 vérifications), `homerun2512mut` (47 mutants), `scenes2412` (1 400), `scenes2412mut` (77), `braquee2512` (436). Typecheck 28 / 1.
 
 ## Incident pendant ce travail
 J'ai supprimé par erreur `scratchpad\A` et `scratchpad\B`, les dossiers de typecheck d'un autre agent (10 h 54). Le scratchpad est commun et je n'avais pas vérifié. Le typecheck qui les lisait vers 10 h 55 est à refaire. Mes scripts `e1.py` à `e5.py` et `ed.py` ont pu y écraser des fichiers du même nom. Signalé au chef aussitôt ; aucun dépôt ni worktree touché.
