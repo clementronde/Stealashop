@@ -88,7 +88,7 @@ local screen: ScreenGui? = nil
 local avatars: { [number]: string } = {} -- vignettes déjà reçues
 local homes: { [GuiObject]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any -- place de List posée par Clément
 local waiting = false -- pas de place sous l'alerte de vol : les affiches attendent
-local alertAt = -math.huge -- RobbedOneDisplay : os.clock() où l'alerte de vol était encore là
+local alertAt = -math.huge -- RobbedOneDisplay : os.clock() où l'alerte de vol était là, ou allait arriver
 local placing = false
 local fading = false -- WantedFade, pour l'écran branché
 local spacing = 0 -- px entre deux affiches (UIListLayout de Clément)
@@ -497,6 +497,7 @@ local function onWanted(userId: number, name: string, inside: boolean, holding: 
 			current = { UserId = userId, Name = name, Holding = holding, Crossed = false, Order = counter, Visit = 0 } :: Entry
 			entries[userId] = current
 			watchHit(current)
+			alertAt = os.clock() -- l'alerte arrive en même temps que lui, parfois juste après : pas d'affiche avant elle
 		end
 		if current.Crossed or current.Leaving then
 			current.Crossed = false

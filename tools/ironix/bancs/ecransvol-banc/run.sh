@@ -34,7 +34,7 @@ copie() { # <partie> : src, environnement forcé, mutant ; pose COPY
 	[ "$1" = serveurprod ] && E=Prod
 	perl -pi -e "s/^local ENVIRONMENT: Environment = \"Auto\"/local ENVIRONMENT: Environment = \"$E\"/" "$COPY/shared/Config/ProductIds.luau"
 	grep -q "^local ENVIRONMENT: Environment = \"$E\"" "$COPY/shared/Config/ProductIds.luau" || { echo "  $1 : environnement pas posé"; return 1; }
-	perl -pi -e 's/^(\tRobuxShop = )false,/${1}true,/' "$F"
+	perl -pi -e 's/^(\tRobuxShop = )false,/${1}true,/; s/^(\tRobbedOneDisplay(?:Dev)? = )true,/${1}false,/' "$F" # RobbedOneDisplay (L-1050) : banc braquee2512
 	case "$1" in
 	coupe) perl -pi -e 's/^(\t(?:Revenge|StealWin|WantedList)(?:Dev)? = )true,/${1}false,/' "$F" ;;
 	serveur*) # 23/12 : produits DEV créés ; ces parties jouent l'achat fermé (Ids à 0 dans la copie). La vraie vente : banc revenge2212.

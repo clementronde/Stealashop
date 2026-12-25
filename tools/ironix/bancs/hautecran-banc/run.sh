@@ -35,7 +35,7 @@ sources() {
 copie() { # <src> <dossier> <on|off> : interrupteurs posés, le reste comme au DEV pour ces écrans
 	mkdir -p "$2"; (cd "$1" && cp -r --parents $FILES "$2" 2>/dev/null)
 	local v=true; [ "$3" = off ] && v=false
-	perl -pi -e "s/^(\\t(?:TopBannerOrder|WantedFade) = )(?:true|false),/\${1}$v,/; s/^(\\t(?:EventTop|WantedList|TutoAfterGuide|Zone7|Zone8|Zone9|Zone10|Zone11|Zone12) = )false,/\${1}true,/; s/^(\\tNextZoneOffMatHidden = )true,/\${1}false,/; s/^(\\tArmoredVanBanner = )false,/\${1}${VAN:-false},/" "$2/shared/Config/Features.luau"
+	perl -pi -e "s/^(\\t(?:TopBannerOrder|WantedFade) = )(?:true|false),/\${1}$v,/; s/^(\\t(?:EventTop|WantedList|TutoAfterGuide|Zone7|Zone8|Zone9|Zone10|Zone11|Zone12) = )false,/\${1}true,/; s/^(\\tNextZoneOffMatHidden = )true,/\${1}false,/; s/^(\\tArmoredVanBanner = )false,/\${1}${VAN:-false},/; s/^(\\tRobbedOneDisplay(?:Dev)? = )true,/\${1}false,/" "$2/shared/Config/Features.luau" # RobbedOneDisplay (L-1050) : banc braquee2512
 }
 programme() { # <src> <mode> <taille>
 	echo "MODE = \"$2\" SIZE = \"$3\" OLD = $([ "$2" = ancien ] && echo true || echo false)"; [ "${VERBOSE:-}" = 1 ] && echo "VERBOSE = true"
