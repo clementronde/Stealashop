@@ -67,8 +67,8 @@ mutant() { # $1 = nom, $2 = passe, $3 = partie, $4 = fichier (depuis src/), $5 =
 if [ "${MUTANTS:-1}" != 0 ]; then
 	TO=shared/Config/Tools.luau; TS=server/Services/ToolService.luau; SH=server/Services/ShopService.luau; EY=client/Controllers/NightWeaponEyeController.luau
 	# Puissance
-	mutant force-des-poings dev puissance $TS 's/powerSource\(data, equippedDef\(data\)\.Id\)\.Power/equippedDef(data).Power/' "avant achat : la force du pied-de-biche"
-	mutant sans-compensation dev puissance $TS 's/if data then powerSource\(data, equippedDef\(data\)\.Id\)/if data then equippedDef(data)/' "avant achat : la force du pied-de-biche"
+	mutant force-des-poings dev puissance $TS 's/HitDamage\(equippedDef\(data\)\.Power/HitDamage(heldDef(data).Power/' "avant achat : la force du pied-de-biche"
+	mutant sans-compensation dev puissance $TS 's/if data then equippedDef\(data\) else/if data then heldDef(data) else/' "avant achat : la force du pied-de-biche"
 	mutant plus-forte-de-toutes dev puissance $TO 's/if owns\(List\[index\]\.Id\) then/if true then/' "avant achat : la force du pied-de-biche"
 	mutant plus-faible dev puissance $TO 's/(return ById\[toolId\]\n\tend\n\tfor index = )#List, 1, -1 do/${1}1, #List do/' "avant achat : la force du pied-de-biche"
 	mutant hud-en-retard dev puissance $TS 's/(\t\t\tensureBat\(player\)\n\t\tend\n)\t\tToolService\.RefreshDamage\(player\)\n/$1/' "après l'achat du marteau : sa force, tout de suite"
@@ -90,7 +90,7 @@ if [ "${MUTANTS:-1}" != 0 ]; then
 	mutant repli-poings dev sauvegarde $TS 's/return if id == Tools\.NightWeapon\.Id then powerSource\(data, id\) else/return/' "modèle absent : sa meilleure arme en main"
 	mutant sans-modele dev sauvegarde $TO 's/here = handle ~= nil and handle:IsA\("BasePart"\)/here = true/' "modèle absent : pas montrée"
 	mutant sans-poignee dev sauvegarde $TO 's/here = handle ~= nil and handle:IsA\("BasePart"\)/here = model ~= nil/' "modèle sans Handle : pas montrée"
-	mutant achat-repli dev sauvegarde $TS 's/if equippedDef\(data\)\.Id ~= before then/if false then/' "modèle absent, puis un achat"
+	mutant achat-repli dev sauvegarde $TS 's/if heldDef\(data\)\.Id ~= before then/if false then/' "modèle absent, puis un achat"
 	# Interrupteur
 	mutant interrupteur coupe comme-avant $TO 's/if not \(on\("NightBatBat"\) and on\("NightQuests"\)\) then/if not on("NightQuests") then/' "coupe : inconnue du jeu"
 	mutant en-prod prod comme-avant $TO 's/\(dev and features\[name \.\. "Dev"\] == true\)/features[name .. "Dev"] == true/' "prod : inconnue du jeu"

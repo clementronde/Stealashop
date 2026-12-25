@@ -152,8 +152,9 @@ local function powerSource(data: Data, toolId: string): ToolDef
 	end) or Tools.ById[Tools.DefaultId]
 end
 
--- Outil équipé du profil s'il est connu et possédé, sinon l'outil de départ (les poings) ; l'arme de nuit : la meilleure possédée.
-local function equippedDef(data: Data): ToolDef
+-- Outil en main : l'équipé du profil s'il est connu et possédé, sinon l'outil de départ (les poings) ; l'arme de nuit plus à lui ou pas
+-- en jeu : la meilleure possédée.
+local function heldDef(data: Data): ToolDef
 	local id = data.Tools.Equipped
 	local def = Tools.ById[id]
 	if def ~= nil and owns(data, def.Id) then
@@ -162,13 +163,18 @@ local function equippedDef(data: Data): ToolDef
 	return if id == Tools.NightWeapon.Id then powerSource(data, id) else Tools.ById[Tools.DefaultId]
 end
 
+-- L'arme dont la force compte : celle en main ; l'arme de nuit : la meilleure possédée.
+local function equippedDef(data: Data): ToolDef
+	return powerSource(data, heldDef(data).Id)
+end
+
 local function auraMultiplier(player: Player): number
 	-- L-645 (Features.AurasRemoved, Config/AuraMerge, lu à chaque coup) : auras retirées, plus de multiplicateur d'aura ;
 	-- à sa place, la compensation de l'arme équipée (l'aura du kit de sa zone, AuraMerge.ZoneMultiplier) : un coup vaut
 	-- alors la puissance compensée de l'arme (AuraMerge.ToolPower), calculée de la même façon.
 	if AuraMerge ~= nil and AuraMerge.On() then
 		local data = DataService.Get(player)
-		local def = if data then powerSource(data, equippedDef(data).Id) else Tools.ById[Tools.DefaultId]
+		local def = if data then equippedDef(data) else Tools.ById[Tools.DefaultId]
 		return AuraMerge.ZoneMultiplier(def.TargetZones[1])
 	end
 	local ok, value = pcall(ToolService.GetAuraMultiplier, player)
@@ -374,7 +380,7 @@ local function giveTool(player: Player)
 	if old then
 		old:Destroy()
 	end
-	local tool = buildTool(equippedDef(data))
+	local tool = buildTool(heldDef(data))
 	tool.Parent = backpack
 	liveTools[player] = tool
 	if wasHeld and character then
@@ -424,7 +430,7 @@ function ToolService.GetHitDamage(player: Player): number
 		return 0
 	end
 	-- L-645 : auras retirées, auraMultiplier rend la compensation de l'arme (voir plus haut) : Power × M de sa zone.
-	return Formulas.HitDamage(powerSource(data, equippedDef(data).Id).Power, auraMultiplier(player))
+	return Formulas.HitDamage(equippedDef(data).Power, auraMultiplier(player))
 end
 
 function ToolService.Equip(player: Player, toolId: string): boolean
@@ -449,10 +455,10 @@ function ToolService.Grant(player: Player, toolId: string): boolean
 		return false
 	end
 	if not owns(data, toolId) then
-		local before = equippedDef(data).Id
+		local before = heldDef(data).Id
 		table.insert(data.Tools.Owned, toolId)
 		-- L-1043 : l'arme de nuit équipée suit la meilleure arme ; quand elle n'est pas en jeu, c'est cette arme-là qui est en main.
-		if equippedDef(data).Id ~= before then
+		if heldDef(data).Id ~= before then
 			giveTool(player)
 			ensureBat(player)
 		end
@@ -468,7 +474,7 @@ end
 
 function ToolService.GetEquippedId(player: Player): string?
 	local data = DataService.Get(player)
-	return if data then equippedDef(data).Id else nil
+	return if data then heldDef(data).Id else nil
 end
 
 function ToolService.IsHoldingTool(player: Player): boolean
