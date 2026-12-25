@@ -1,5 +1,7 @@
 # Haut de l'écran : boutique braquée d'abord, transitions ensuite (Clément, 25/12)
 
+> **Transitions et entrée de zone : remplacées par `2026-12-25_annonces_haut_ecran_v4.md` (L-1053).** Ici, seuls les points 5, 6, 7 et 9 sur la boutique braquée restent valables.
+
 **Ordre.** Clément a accepté la **boutique braquée** : fais d'abord les points 5, 6, 7 et 9, on pose l'écran juste après.
 **Remplacé ce matin par Clément** : l'événement ne reste plus en place 1 pendant toute sa durée. Son annonce reste environ 6 s, puis glisse en bas à droite en petite icône (`2026-12-25_evenements_disco_contour_glissement.md`, point 3). Tout ce qui suit sur « l'événement toujours visible en haut » (règle, points 1 et 8) ne vaut donc que pendant ces 6 s.
 **Transitions** (l'ancien monte, le nouveau descend) : demande de Clément, point 23. Le dessin de l'entrée de zone est refait, mais le mouvement ne change pas.
