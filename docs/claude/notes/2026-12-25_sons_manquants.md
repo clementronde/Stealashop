@@ -1,6 +1,6 @@
 # Sons manquants ou faibles, 25/12/2026
 
-**88 trous** : P0 18, P1 54, P2 16. Candidat sûr (A) : 63. À mesurer (B) : 20. Rien de bon (C) : 5.
+**88 trous** : P0 18, P1 54, P2 16. Candidat sûr (A) : 64. À mesurer (B) : 19. Rien de bon (C) : 5.
 
 Personne n'a écouté ces sons pour cette liste. Tout passe par l'oreille de Clément avant la pose.
 
@@ -23,23 +23,23 @@ Personne n'a écouté ces sons pour cette liste. Tout passe par l'oreille de Cl�
 | N° | Moment | Aujourd'hui | Nom lu par le code | Candidat | ID ou fichier | Licence | Sûreté | Priorité |
 |---|---|---|---|---|---|---|---|---|
 | 1 | Coup des premières armes sur la vitre (8 armes, table 2) | Faible : un seul son sourd pour toutes, inaudible au téléphone | À demander à Cantin : `Weapons/<Id>_Hit` | Un son par matière d'arme | Table 2 | Bibliothèque Roblox | A | P0 |
-| 2 | L'alarme du magasin quand la vitrine casse | Muet | À demander à Cantin : `Heist_Alarm` | Cloche d'alarme ; autre : 9113084849 | 9125544264 | Bibliothèque Roblox | A | P0 |
+| 2 | L'alarme du magasin quand la vitrine casse | Muet | À demander à Cantin : `Heist_Alarm` | Alarme antivol, le plus proche de l'exemple de Clément (2C) ; autre : 9119160209, sirène courte (2D). Cloches écartées : trop aiguës | 9113719092 | Bibliothèque Roblox | A | P0 |
 | 3 | Le vigile te repère | Le nom manque : un bip de repli, déjà refusé | `Guard_Notice` | Grésillement de talkie-walkie, sans voix ; autre : 9120456889 | 9118021734 | Bibliothèque Roblox | A | P0 |
 | 4 | Le nom d'une zone s'affiche à l'entrée | Muet | À demander à Cantin : `Zone_Enter` | Cordes pincées, courtes ; volume 0,67 | 9040172806 | Bibliothèque Roblox (APM) | A | P0 |
-| 5 | Le joueur encaisse sur son pad | Présent, mais mis en ligne par un joueur, sans licence | `Cash_Pad` (changer le SoundId) | Caisse enregistreuse 5 ; autre : 11113679, le Ching classique | 9113728756 | Bibliothèque Roblox | A | P0 |
+| 5 | Le joueur encaisse sur son pad | Présent, mais mis en ligne par un joueur, sans licence | `Cash_Pad` (changer le SoundId) | Caisse enregistreuse 5, volume 0,79 ; autre : 11113679, le Ching classique | 9113728756 | Bibliothèque Roblox | A | P0 |
 | 6 | Le joueur ramène son objet chez lui | Deux sons à la fois, dont un aigu | `Heist_Escape` seul, sans `Heist_SafeFlash` | Garder `Heist_Escape`, volume 0,84 ; autre : 9045298695 | Déjà dans le DEV | Déjà posé | A | P0 |
-| 7 | Un autre joueur ramène un objet | Muet : le nom manque | `Heist_ServerWin` | Un simple ding de sonnette de comptoir ; autre : 9125485871 (74 % d'aigu) | 9125485591 | Bibliothèque Roblox | B | P0 |
+| 7 | Un autre joueur ramène un objet | Muet : le nom manque | `Heist_ServerWin` | Un simple ding de sonnette de comptoir (7A). 7B écarté : 74 % d'aigu | 9125485591 | Bibliothèque Roblox | B | P0 |
 | 8 | Fin du tuto : écran « YOU GOT A HOVERBOARD » | Faible : seulement `UI_Open` | À demander à Cantin : `Tuto_Reward` | Deux notes Roblox ; autre : 17208327798 | 15675043410 | Bibliothèque Roblox | A | P0 |
 | 9 | Les 3 minutes sont finies, l'hoverboard se débloque | Muet | À demander à Cantin : `Gift_Unlock` | Clé dans la serrure ; volume 0,77 | 9116324156 | Bibliothèque Roblox | A | P0 |
 | 10 | La rue de jour en zone 1 | Muet | Aucun code : `Sound` dans le Workspace, attribut `PlayAt` = `Day` | Foule dehors, très bas ; autre : 9112841002 | 9112766533 | Bibliothèque Roblox | A | P0 |
 | 11 | La batte touche un joueur | Faible (−38 dB) | `SwingBat_Hit`, `Batte_Coup` | Batte n° 3, « la moins pire » pour Clément | 75976280585380 | CC0 (Freesound 478150) | A | P0 |
 | 12 | Le joueur est attrapé | Trois chocs à la fois | `Catch_Slam` seul | Garder `Catch_Slam`, couper `Catch_Impact` et `Arrested_Grab` chez lui | 9113535051 | Bibliothèque Roblox | A | P0 |
 | 13 | L'objet se pose sur le présentoir | Faible et en retard de 0,98 s | `Place_Release` | Même son, volume 2,50, départ à 0,98 s ; autre : 9113562640 | Déjà dans le DEV | Déjà posé | A | P0 |
-| 14 | Une récompense est réclamée (quête, journalier, cadeau) | Muet | À demander à Cantin : `Reward_Claim` | Pièces de machine à sous, sans aigu ; autre : 9113848943 (l'ancien choix, 9113849492, était aigu à 99 %) | 9119220620 | Bibliothèque Roblox | A | P0 |
-| 15 | « Tu peux acheter » : le bandeau apparaît | Muet | À demander à Cantin : `NextPurchase_Pop` | Petit pop | 15675055424 | Bibliothèque Roblox | A | P0 |
-| 16 | Une pastille « ! » ou un cadeau prêt apparaît | Muet | À demander à Cantin : `Badge_Pop` | Pop doux | 9117839765 | Bibliothèque Roblox | B | P0 |
-| 17 | Nouvel objet dans l'Index | Muet | À demander à Cantin : `Index_New` | Cloche grave de flipper | 16480570986 | Bibliothèque Roblox | B | P0 |
-| 18 | Une amélioration se débloque | Inaudible (−44 dB) | `Unlock` | Carillon Roblox ; volume 0,72 | 15675085146 | Bibliothèque Roblox | A | P0 |
+| 14 | Une récompense est réclamée (quête, journalier, cadeau) | Muet | À demander à Cantin : `Reward_Claim` | Pièces de machine à sous (14A). 14B écarté : 21 % d'aigu | 9119220620 | Bibliothèque Roblox | A | P0 |
+| 15 | « Tu peux acheter » : le bandeau apparaît | Muet | À demander à Cantin : `NextPurchase_Pop` | Petit pop (15A) ; déjà `Unbox_UpgradePop` à l'ouverture, à dire à Cantin | 15675055424 | Bibliothèque Roblox | A | P0 |
+| 16 | Une pastille « ! » ou un cadeau prêt apparaît | Muet | À demander à Cantin : `Badge_Pop` | Une note de boîte à musique (16B), pour ne plus ressembler au pop du 15 | 9117042092 | Bibliothèque Roblox | A | P0 |
+| 17 | Nouvel objet dans l'Index | Muet | À demander à Cantin : `Index_New` | Cloche grave (17A) ; autre : 9118833449, un album qu'on referme (17B) | 16480570986 | Bibliothèque Roblox | B | P0 |
+| 18 | Une amélioration se débloque | Inaudible (−44 dB) | `Unlock` | Carillon Roblox, volume 0,72 (18A) ; autre : 9116785204, une clé à cliquet (18B) | 15675085146 | Bibliothèque Roblox | A | P0 |
 
 ## P1
 
@@ -131,8 +131,8 @@ Le code joue `HitWindow_Impact` ou `HitWindowHeavy_Impact` pour toutes. Il faut 
 | Plunger | `Plunger_Hit` | Ventouse | 9119667379 | 0,67 | P0 |
 | FryingPan | `FryingPan_Hit` | Casserole | 9125782644 | 0,35 | P0 |
 | Wrench | `Wrench_Hit` | Tuyau de métal | 9117387948 | 0,45 | P0 |
-| Crowbar | `Crowbar_Hit` | Tuyau de métal | 9117387948 | 0,45 | P0 |
-| Machete | `Machete_Hit` | Hache dans le bois | 9120811299 | 0,83 | P0 |
+| Crowbar | `Crowbar_Hit` | Masse sur l'acier (hors écoute P0) | 9125672551 | 0,46 | P0 |
+| Machete | `Machete_Hit` | Tôle frappée (hors écoute P0) | 9116649764 | 0,40 | P0 |
 | TikiClub | `TikiClub_Hit` | Planche contre un poteau | 9120888980 | 0,48 | P0 |
 | StoneAxe | `StoneAxe_Hit` | Pierre contre pierre | 9118607553 | 0,80 | P0 |
 | Shovel | `Shovel_Hit` | Tôle frappée | 9116649764 | 0,40 | P1 |
