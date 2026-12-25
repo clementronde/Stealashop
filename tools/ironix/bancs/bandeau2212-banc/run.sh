@@ -9,6 +9,8 @@
 #   carte    vrai PurchasedCardController avec HudMask, Motion, NotifyController ;
 #   serveur, serveuroff  vrais MonetizationService et DataService (harnais d'achats1312) : PurchasedCard allumé, coupé ;
 #   origine  les deux envois d'ItemSecured (UnboxService, PvPService).
+# 25/12 (L-1050 point 6) : la carte pour tous les achats Robux (Features.Screens2512) a son banc, ecrans2512 ; coupée ici : ce banc
+# garde la règle de L-999, les packs d'argent seuls.
 # Mutants : mutants.sh (MUTANT=<nom>, posé sur une copie de src).
 #   bash run.sh [racine du dépôt] [parties…]   VERBOSE=1 : lignes ok
 set -u
@@ -40,7 +42,7 @@ copie() { # <nom> <SecuredBanner> <PurchasedCard> : src avec les interrupteurs p
 	COPY="$TMP/src-$1"; [ -d "$COPY" ] && return 0
 	cp -r "$ROOT/src" "$COPY"
 	local F="$COPY/shared/Config/Features.luau"
-	perl -pi -e "s/^(\\tSecuredBanner = )(true|false),/\${1}$2,/; s/^(\\tPurchasedCard = )(true|false),/\${1}$3,/; s/^(\\t(?:SecuredBanner|PurchasedCard)Dev = )true,/\${1}false,/; s/^(\\tRobuxShop = )false,/\${1}true,/; s/^(\\tServerOffersHidden(?:Dev)? = )true,/\${1}false,/" "$F"
+	perl -pi -e "s/^(\\tSecuredBanner = )(true|false),/\${1}$2,/; s/^(\\tPurchasedCard = )(true|false),/\${1}$3,/; s/^(\\t(?:SecuredBanner|PurchasedCard)Dev = )true,/\${1}false,/; s/^(\\tRobuxShop = )false,/\${1}true,/; s/^(\\tServerOffersHidden(?:Dev)? = )true,/\${1}false,/; s/^(\\tScreens2512(?:Dev)? = )true,/\${1}false,/" "$F"
 	if ! grep -q "^	SecuredBanner = $2," "$F" || ! grep -q "^	PurchasedCard = $3," "$F"; then echo "  $1 : interrupteurs pas posés"; failed=$((failed + 1)); return 1; fi
 	if [ -n "${MUTANT:-}" ] && ! perl "$ME/mutant.pl" "$MUTANT" "$COPY"; then echo "  $1 : mutant $MUTANT pas posé"; failed=$((failed + 1)); return 1; fi
 	return 0

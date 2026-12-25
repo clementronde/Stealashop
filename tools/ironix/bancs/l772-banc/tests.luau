@@ -22,6 +22,11 @@ if FLAT_OFF then
 	assert(n1 == 1 and n2 == 1, "interrupteurs StoreReqSignFlat introuvables dans Config/Features")
 	SOURCES["shared/Config/Features.luau"] = g2
 end
+-- 25/12 (L-1050 point 19) : les panneaux montrés seulement de près (StoreInfoNear) ont leur banc, ecrans2512 ; coupés ici : ce banc
+-- juge la pose de L-772, BB_StoreInfo à l'InfoPoint.
+for _, name in { "StoreInfoNear", "StoreInfoNearDev" } do
+	SOURCES["shared/Config/Features.luau"] = string.gsub(SOURCES["shared/Config/Features.luau"], "\n\t" .. name .. " = true,", "\n\t" .. name .. " = false,")
+end
 PROPS.TextLabel.TextColor3 = Color3.new(1, 1, 1)
 
 local Shared = folder(ReplicatedStorage, "Shared")
