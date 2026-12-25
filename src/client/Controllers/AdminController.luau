@@ -76,6 +76,8 @@
 --     Shared/Format (« 2Qa ») et « 2e15 » ; sorte WEAPON de GIVE (WeaponKindButton, commande GiveWeapon) ; image ItemIcon de
 --     chaque carte de GIVE (objets, raretés, armes, trails, gamepasses) ; RunningList : un rang STOP par événement en cours
 --     (live, camion, fourgon, Fortune Vault) et STOP d'un thème qui arrête aussi ses boosts.
+--   - L-1055 (Features.AdminV16 / AdminV16Dev ; module Admin/PanelV16) : panneau v16 de Clément, UI_Admin_V16 sur ordinateur et
+--     UI_Admin_V16_Phone sur téléphone, choisi à chaque ouverture ; coupé, absent ou incomplet : le panneau d'avant.
 -- Ce qui est touché dans l'écran de Clément : Enabled, Visible de AdminButton, des Selected, de MutationTitle /
 -- MutationList et des copies de Template, les textes de StatusLabel, TargetLabel et EntryName. Écran recréé
 -- (ResetOnSpawn) : rebranché, fermé.
@@ -184,6 +186,16 @@ local PanelF2R: any = (function(): any
 	return if ok and type(value) == "table" and type(value.Is) == "function" then value else nil
 end)()
 
+-- L-1055 : panneau v16 (module Admin/PanelV16), protégé (absent d'un faux arbre de banc : le panneau d'avant).
+local PanelV16: any = (function(): any
+	local ok, value = pcall(function(): any
+		local folder = script.Parent:FindFirstChild("Admin")
+		local module = if folder then folder:FindFirstChild("PanelV16") else nil
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.Pick) == "function" then value else nil
+end)()
+
 local function f2rOn(): boolean
 	if PanelF2R == nil then
 		return false
@@ -281,6 +293,7 @@ type Screen = {
 	f2r: boolean, -- L-910 point 8 : écran F2R de Clément (Admin/PanelF2R) : rien n'y est construit
 	showTab: ((string) -> ())?, -- L-910 : page d'un onglet (bindTabs)
 	mutationButton: GuiObject?, -- L-910 : MutationButton de la maquette (à la place de MutationList)
+	v16: any?, -- L-1055 : état du panneau v16 (Admin/PanelV16) ; nil : un autre écran
 }
 
 -- Bandeau de contexte (ContextBar de Clément, sinon le repli gris construit ici).
@@ -653,6 +666,9 @@ local function updateBar(current: Screen)
 		return
 	end
 	if bar == nil then
+		if current.v16 ~= nil and Find.path(current.gui, "ContextBar") == nil then
+			return -- L-1055 : rien n'est construit dans l'écran v16
+		end
 		bar = contextBar(current.gui)
 		current.bar = bar
 	end
@@ -915,11 +931,20 @@ refreshPlayers = function(current: Screen)
 		end
 	end
 	local selectedId = tostring(if chosen then chosen.UserId else localPlayer.UserId)
+	if current.v16 ~= nil then
+		entries = PanelV16.PlayerEntries(current.v5) -- L-1055 : PlayerSearchBox
+	end
 	fill(current, current.players, entries, function(id: string): boolean
 		return id == selectedId
 	end, function(id: string)
 		chooseTarget(current, id)
+		if current.v16 ~= nil then
+			PanelV16.CloseDrawers(current.v5)
+		end
 	end)
+	if current.v16 ~= nil and current.players then
+		PanelV16.PaintPlayers(current.players.copies)
+	end
 	updateBar(current) -- 10/12 : cible et nombre de joueurs du bandeau
 end
 
@@ -930,6 +955,9 @@ refreshChoices = function(current: Screen)
 		if button then
 			setSelected(button, index == kindIndex)
 		end
+	end
+	if current.v16 ~= nil then
+		PanelV16.PaintKind(current.v5, current.kindButtons[kind.button])
 	end
 	local isItem = kind.list == "Items"
 	if current.mutationTitle then
@@ -984,6 +1012,9 @@ local function close()
 	isOpen = false
 	local current = screen
 	if current then
+		if current.v16 ~= nil then
+			PanelV16.Reset(current.v5)
+		end
 		Motion.Close(current.gui)
 	end
 end
@@ -1364,9 +1395,23 @@ local function abuseStatusText(list: { any }): string
 	return if #list == 1 then `Running: {abuseRowText(list[1])}` else `{#list} boosts running on all servers`
 end
 
+local bindRunning: (Screen, ScreenGui, Instance, boolean, () -> (), TextLabel?) -> ()
+
 -- Branche AdminAbuseSection (de Clément, sinon le repli) ; avant bindTabs, qui doit voir l'onglet.
 local function bindAbuse(current: Screen, gui: ScreenGui)
 	if AdminAbuse == nil then
+		return
+	end
+	if current.v16 ~= nil then
+		-- L-1055 : événements choisis à plusieurs ; RunningList et StopAllButton cherchés dans tout l'écran (téléphone : LiveMenu).
+		PanelV16.BindEvents(current.v5, function(list: List?, entries: { Entry }, isChosen: (string) -> boolean, onClick: (string) -> ())
+			fill(current, list, entries, isChosen, onClick)
+		end, AdminLists.Entries("Events"))
+		onActivated(current, "StopAllButton", function()
+			PanelV16.StopPending()
+			send("AdminAbuse", nil, AdminAbuse.StopId)
+		end)
+		bindRunning(current, gui, gui, true, function() end, labelIn(gui, "AbuseStatus"))
 		return
 	end
 	local section = Find.path(gui, ABUSE_SECTION)
@@ -1537,6 +1582,11 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 		end
 	end
 	showThemes()
+	bindRunning(current, gui, root, hasThemes, showThemes, status)
+end
+
+-- « En cours » de la page ABUSE (`root` : là où chercher RunningList).
+bindRunning = function(current: Screen, gui: ScreenGui, root: Instance, hasThemes: boolean, showThemes: () -> (), status: TextLabel?)
 	-- 12/12 : boosts en cours, un STOP chacun (RunningList de Clément, sinon le repli).
 	if Find.path(root, "RunningList.Template") == nil and not current.f2r then
 		local ok, err = pcall(buildRunningList, gui, root)
@@ -1839,7 +1889,9 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 		recount()
 	end
 	local announceHere: any = nil -- () -> boolean (Admin/PanelV5.Scope)
-	if current.v5 ~= nil then -- L-856 : portée de l'annonce
+	if current.v16 ~= nil then
+		announceHere = PanelV16.Scope(current.v5, root, ANNOUNCE_SECTION)
+	elseif current.v5 ~= nil then -- L-856 : portée de l'annonce
 		local ok, getter = pcall(PanelV5.Scope, current.v5, root, ANNOUNCE_SECTION)
 		announceHere = if ok then getter else nil
 	end
@@ -1860,12 +1912,21 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 			setStatus("Admin remote unavailable.")
 			return
 		end
-		setStatus(Admin.Messages.Sent)
-		if announceHere ~= nil and v5On() and (announceHere :: any)() == true then
-			net.Client.AdminAnnounce:Fire(text, math.floor(seconds), true) -- L-856 : THIS SERVER
+		local here = announceHere ~= nil and v5On() and (announceHere :: any)() == true
+		local function fire()
+			setStatus(Admin.Messages.Sent)
+			if here then
+				net.Client.AdminAnnounce:Fire(text, math.floor(seconds), true) -- L-856 : THIS SERVER
+				return
+			end
+			net.Client.AdminAnnounce:Fire(text, math.floor(seconds))
+		end
+		if current.v16 ~= nil then -- L-1055 : confirmation avant toute annonce
+			local title = if here then "THIS SERVER" else "ALL SERVERS"
+			PanelV16.Confirm(current.v5, title, `Send this announcement for {math.floor(seconds)} s?\n{text}`, fire)
 			return
 		end
-		net.Client.AdminAnnounce:Fire(text, math.floor(seconds))
+		fire()
 	end)
 	bindAnnounceClear(current, gui, root)
 	showAnnounce(gui)
@@ -1902,8 +1963,11 @@ local function bindTabs(current: Screen, gui: ScreenGui)
 		return a.LayoutOrder < b.LayoutOrder
 	end)
 	local function show(page: string)
+		if current.v16 ~= nil then
+			PanelV16.ShowPage(current.v5, page) -- L-1055 : page Player regroupée, colonne TARGET
+		end
 		for _, section in body:GetChildren() do
-			if section:IsA("GuiObject") then
+			if section:IsA("GuiObject") and current.v16 == nil then
 				local name = section.Name
 				local own = if name == "ForceSection" or name == "RollSection" then "GiveSection" else name
 				if v5 and name == "BaseSection" then
@@ -1936,9 +2000,12 @@ local function bindTabs(current: Screen, gui: ScreenGui)
 	end
 	current.showTab = show
 	if #buttons > 0 then
-		show(buttons[1]:GetAttribute("Page") :: string)
+		show(if current.v16 ~= nil then "GiveSection" else buttons[1]:GetAttribute("Page") :: string)
 	end
 end
+
+-- L-1055 : écrans déjà branchés ; un écran ne se branche qu'une fois (ses listes seraient copiées en double).
+local used: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function bind(gui: ScreenGui)
 	local old = screen
@@ -1947,13 +2014,15 @@ local function bind(gui: ScreenGui)
 			connection:Disconnect()
 		end
 	end
+	used[gui] = true
 	isOpen = false
 	resetArmedAt = nil
 	gui.Enabled = false -- fermé jusqu'au bouton du HUD
 	Motion.SetCloser(gui, close)
 	-- L-910 point 8 : écran F2R de Clément (interrupteur allumé) : pages des onglets posées, rien n'y sera construit.
-	local isF2r = PanelF2R ~= nil and f2rOn() and PanelF2R.Is(gui) == true
-	if isF2r then
+	local isV16 = PanelV16 ~= nil and PanelV16.Is(gui) == true -- L-1055 : un écran F2R, avec ses propres pages
+	local isF2r = isV16 or (PanelF2R ~= nil and f2rOn() and PanelF2R.Is(gui) == true)
+	if isF2r and not isV16 then
 		PanelF2R.Prepare(gui)
 	end
 
@@ -1981,6 +2050,7 @@ local function bind(gui: ScreenGui)
 		events = nil,
 		ruleHidden = {},
 		f2r = isF2r,
+		v16 = if isV16 then PanelV16.Prepare(gui) else nil,
 	}
 	current.resetText = if current.resetLabel then current.resetLabel.Text else nil
 	screen = current
@@ -2002,6 +2072,7 @@ local function bind(gui: ScreenGui)
 			labelIn = labelIn,
 			activated = pressed, -- L-910 : Motion.Activated pour un bouton ; un onglet Frame de l'écran F2R aussi
 			f2r = isF2r, -- L-910 : écran F2R, rien n'y est construit
+			v16 = current.v16, -- L-1055
 			connect = function(connection: RBXScriptConnection)
 				table.insert(current.connections, connection)
 			end,
@@ -2044,6 +2115,16 @@ local function bind(gui: ScreenGui)
 			end
 		elseif not ok then
 			reportOnce("v7", `[Admin] onglet unique pas branché : {pages}`)
+		end
+	end
+
+	if isV16 then -- L-1055 : volets, sous-onglets, confirmation, recherche d'un joueur
+		PanelV16.Bind(current.v5)
+		local playerSearch = textBox(gui, "PlayerSearchBox")
+		if playerSearch then
+			table.insert(current.connections, playerSearch:GetPropertyChangedSignal("Text"):Connect(function()
+				refreshPlayers(current)
+			end))
 		end
 	end
 
@@ -2245,10 +2326,10 @@ local function bind(gui: ScreenGui)
 		pcall(PanelF2R.BindNow, v5)
 	end
 
-	current.events = listOf(gui, "EventList.Template")
+	current.events = if isV16 then nil else listOf(gui, "EventList.Template") -- L-1055 : EventList branchée par bindAbuse
 	-- L-901 point 3 (Features.AdminEventsAllServers) : portée THIS SERVER / ALL SERVERS d'EventsSection ; coupé : nil, comme avant.
 	local eventsHere: any = nil
-	if v5 ~= nil then
+	if v5 ~= nil and not isV16 then
 		local ok, getter = pcall(PanelV5.EventsScope, v5)
 		eventsHere = if ok then getter else nil
 	end
@@ -2335,6 +2416,10 @@ end
 -- Écran arrivé dans PlayerGui (ou déjà là au démarrage) : branché comme avant ; interrupteur allumé, l'écran F2R prend la
 -- place et l'ancien UI_Admin reste fermé (comme bind le fermait).
 local function bindChild(playerGui: Instance, child: ScreenGui)
+	if screen ~= nil and screen.v16 ~= nil and screen.gui.Parent ~= nil then
+		child.Enabled = false -- L-1055 : le panneau v16 est en service
+		return
+	end
 	local f2rName = if PanelF2R ~= nil and f2rOn() then PanelF2R.Screen else nil
 	if child.Name == f2rName then
 		local other = playerGui:FindFirstChild(SCREEN)
@@ -2352,10 +2437,48 @@ local function bindChild(playerGui: Instance, child: ScreenGui)
 	end
 end
 
+-- L-1055 : `gui`, ou une copie neuve de StarterGui s'il a déjà été branché (retour à cet écran après l'autre).
+local function fresh(gui: ScreenGui): ScreenGui
+	if not used[gui] then
+		return gui
+	end
+	local model = game:GetService("StarterGui"):FindFirstChild(gui.Name)
+	if model == nil or not model:IsA("ScreenGui") then
+		return gui
+	end
+	local copy = model:Clone()
+	local parent = gui.Parent
+	gui:Destroy()
+	copy.Enabled = false
+	copy.Parent = parent
+	return copy
+end
+
+-- L-1055 : l'écran v16 de cet appareil prend la place à l'ouverture ; coupé, absent ou incomplet, l'ancien la reprend.
+local function chooseV16()
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	if PanelV16 == nil or playerGui == nil then
+		return
+	end
+	local wanted: ScreenGui? = PanelV16.Pick(playerGui)
+	local current = screen
+	if wanted ~= nil then
+		if current == nil or current.gui ~= wanted then
+			bind(fresh(wanted))
+		end
+	elseif current ~= nil and current.v16 ~= nil then
+		local before = pickScreen(playerGui)
+		if before then
+			bind(fresh(before))
+		end
+	end
+end
+
 local function open()
 	if not isAdmin() then
 		return
 	end
+	chooseV16()
 	local current = screen
 	if current == nil or current.gui.Parent == nil then
 		local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
@@ -2427,8 +2550,8 @@ function AdminController.Start()
 	end)
 	if ok then
 		net = result
-		net.Client.AdminResult:Connect(function(_commandId: string, _ok: boolean, message: string)
-			setStatus(message)
+		net.Client.AdminResult:Connect(function(commandId: string, done: boolean, message: string)
+			setStatus(if PanelV16 ~= nil then PanelV16.StatusText(commandId, done, message) else message)
 		end)
 	end
 	localPlayer:GetAttributeChangedSignal(ADMIN_ATTRIBUTE):Connect(showButton)
