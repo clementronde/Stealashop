@@ -36,6 +36,11 @@
 -- L-1050 point 10 (Clément 25/12 ; Features.EventDisplay) : avec UI_EventTop aussi, toutes les pastilles restent en bas à droite
 -- (événements, boosts et ×2 argent à durée compris), sans ruban : l'annonce du haut le remplace. Coupé : la ligne L-1030.
 -- L-980 (Features.PadFixes2412) : à la manette, la bulle s'ouvre quand la pastille est choisie et se ferme quand elle ne l'est plus.
+-- L-1053 (Clément 25/12, Features.TopAnnounceV4) : avec son écran UI_EventTop neuf (Follow, appelé par EventTopController), une seule
+-- pastille par événement, la plus à droite, avec son temps écrit dessous (« 4:32 », « 1h ») : thème (ses boosts sont dedans), événement
+-- live, boost d'admin, camion, fourgon, coffre ; image : son emblème dans Looks. Elle ne vient qu'une fois son annonce finie, quand son
+-- emblème arrive. Les boosts et les bonus du joueur se rangent à sa gauche ; au téléphone trois cases en tout, à gauche du bouton de
+-- saut (UI/HudDevice.EventCell), puis « +N », dont la bulle donne les noms. Écran d'avant, ou coupé : rien de tout ça.
 --
 -- API (client) :
 --   EventPillsController.On() -> boolean                       interrupteur lu à chaque appel
@@ -47,6 +52,10 @@
 --   EventPillsController.RibbonText(entry) -> string           « ×2 LUCK 6 MIN »
 --   EventPillsController.DurationText(seconds) -> string       « 6 MIN », « 45 S », « 1 H 30 »
 --   EventPillsController.GetState() -> { Ribbons: { string }, Pills: { string }, Open: string? }
+--   EventPillsController.Follow(source: Source?)               L-1053 : d'où viennent les événements ; nil : comme avant
+--   EventPillsController.Refresh()                             L-1053 : à revoir tout de suite
+--   EventPillsController.Cell(key) -> GuiObject?               L-1053 : l'icône de cette pastille, à sa place ; nil : pas de case
+--   EventPillsController.Land(key)                             L-1053 : l'emblème est arrivé : petit rebond, puis le temps
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -74,6 +83,17 @@ export type Entry = {
 	EndsAt: number,
 	Remaining: number,
 	Sig: string, -- change quand le boost est relancé (autre facteur ou autre fin) : nouveau ruban
+	Event: boolean?, -- L-1053 : son temps est écrit dessous
+	Empty: boolean?, -- L-1053 : sa case est gardée, son emblème arrive
+	Look: any?, -- L-1053 : l'image de Looks à recopier
+}
+
+-- L-1053 : voir pillSource (EventTopController).
+type Extra = { Key: string, Name: string, Line: string, EndsAt: number }
+export type Source = {
+	Collect: () -> ({ Extra }, { [string]: boolean }),
+	State: (key: string) -> string?,
+	Look: (key: string) -> any,
 }
 
 local RIBBON_SECONDS = 10
@@ -479,7 +499,7 @@ local function styleText(label: any, size: number, hex: string, stroke: number)
 	end)
 end
 
-type PillUi = { Frame: any, Bubble: any, Name: any, Line: any, Timer: any, Factor: any?, Entry: Entry, Image: string? }
+type PillUi = { Frame: any, Bubble: any, Name: any, Line: any, Timer: any, Factor: any?, Entry: Entry, Image: string?, Time: any?, TimeAt: number? }
 
 local gui: any = nil
 local ribbonFrame: any = nil
@@ -495,6 +515,12 @@ local loop: thread? = nil
 local f2rMode = false -- lot G : l'écran en cours est un clone d'UI_EventPills_F2R
 local pillTemplate: any = nil
 local ribbonTemplate: any = nil
+-- L-1053
+local source: Source? = nil
+local started = false
+local homeRight: number?, homeBottom: number? = nil, nil -- marges de l'écran de Clément, en part de sa taille ; nil : pas encore lues
+local cellSize: number? = nil -- px, au téléphone ; ailleurs celle de Clément
+local retries = 0
 
 -- Lot G (F-043) : l'écran de Clément UI_EventPills_F2R, complet : Ribbon (TextLabel), Pills > Pill_* (Icon, FactorLabel, Hit,
 -- Bubble > BubbleName, BubbleLine, BubbleTimer). Rend l'écran, la pastille et le ruban modèles ; nil : le repli.
@@ -558,6 +584,7 @@ local function ensureGui(): boolean
 		return false
 	end
 	f2rMode = false
+	homeRight, homeBottom, cellSize = nil, nil, nil
 	if EventPillsController.F2ROn() then
 		local screen, ribbon, pill = findF2R()
 		if not (screen and ribbon and pill) then
@@ -960,6 +987,162 @@ local function addRibbon(entry: Entry)
 	end)
 end
 
+---------------------------------------------------------------- L-1053 : les événements à droite, les boosts à leur gauche
+
+local function v4Settings(): any
+	return ((require :: any)(Shared:WaitForChild("Config"):WaitForChild("EventTop")) :: any).V4
+end
+
+local function shortTime(seconds: number): string
+	return if seconds >= 3600 then `{math.floor(seconds / 3600)}h` else LiveEvents.FormatTimer(seconds)
+end
+
+-- La liste d'avant, événements d'abord ; ceux dont l'annonce n'est pas finie n'y sont pas.
+local function arrange(from: Source, list: { Entry }): { Entry }
+	local extras, given = from.Collect()
+	local events: { Entry }, others: { Entry } = {}, {}
+	for _, extra in extras do
+		local look = from.Look(extra.Key)
+		table.insert(events, {
+			Key = extra.Key, Name = extra.Name, Line = extra.Line, Short = extra.Name, Color = YELLOW,
+			Icon = if look then look.Image else nil, EndsAt = extra.EndsAt,
+			Remaining = extra.EndsAt - Workspace:GetServerTimeNow(), Sig = tostring(math.floor(extra.EndsAt)),
+		} :: any)
+	end
+	for _, entry in list do
+		local launched = string.sub(entry.Key, 1, 5) == "Live_" or string.sub(entry.Key, 1, 6) == "Abuse_"
+		if not given[entry.Key] then
+			table.insert(if launched then events else others, entry)
+		end
+	end
+	local out: { Entry } = {}
+	for _, entry in events do
+		local state = from.State(entry.Key)
+		if state ~= "Wait" then
+			local look = from.Look(entry.Key)
+			entry.Event, entry.Empty, entry.Look = true, state == "Fly", look
+			if look then
+				entry.Icon, entry.Sources = look.Image, nil
+			end
+			table.insert(out, entry)
+		end
+	end
+	return table.move(others, 1, #others, #out + 1, out)
+end
+
+-- Trop de pastilles pour la place : la dernière case dit combien il en reste, sa bulle dit lesquelles.
+local function limit(list: { Entry }, cells: number): { Entry }
+	if #list <= cells then
+		return list
+	end
+	local v4 = v4Settings()
+	local out, names = {}, {}
+	for index, entry in list do
+		if index < cells then
+			table.insert(out, entry)
+		else
+			table.insert(names, entry.Name)
+		end
+	end
+	local text = string.format(v4.More, #names)
+	table.insert(out, {
+		Key = "More", Name = string.format(v4.MoreName, #names), Line = table.concat(names, " · "), Short = text, Factor = text, Color = "#FFFFFF",
+		EndsAt = math.huge, Remaining = math.huge, Sig = text,
+	} :: any)
+	return out
+end
+
+-- Place des pastilles : celle de l'écran de Clément, ou plus loin du bouton de saut et de « Night in ». Rend le nombre de cases ; nil :
+-- écran pas encore dessiné, à refaire à l'image suivante.
+local function placeCorner(): number?
+	local area, size: Vector2 = pillsFrame.AbsolutePosition, pillsFrame.AbsoluteSize
+	local padding = pillsFrame:FindFirstChildOfClass("UIPadding")
+	local first: any = nil
+	for _, ui in pills do
+		first = first or ui.Frame
+	end
+	local tall: number = if first then first.AbsoluteSize.Y else 0
+	if size.X <= 0 or gui.AbsoluteSize.X <= 0 then
+		return nil
+	end
+	-- Écran de Clément : pillsFrame est tout l'écran, ses marges placent la liste. Écran du code : la liste a sa taille.
+	if homeRight == nil or homeBottom == nil then
+		homeRight = if padding then padding.PaddingRight.Scale else 1 - pillsFrame.Position.X.Scale
+		homeBottom = if padding then padding.PaddingBottom.Scale else 1 - pillsFrame.Position.Y.Scale
+	end
+	local whole: Vector2, corner: Vector2 = gui.AbsoluteSize, gui.AbsolutePosition
+	if padding then
+		whole, corner = size, area
+	end
+	local time = v4Settings().Corner.Time
+	local hudDevice = (require :: any)((script.Parent :: any).UI:FindFirstChild("HudDevice")) :: any
+	local cell = hudDevice.EventCell({
+		Right = corner.X + whole.X * (1 - (homeRight :: number)), Bottom = corner.Y + whole.Y * (1 - (homeBottom :: number)),
+		Size = tall, Gap = 6, Under = tall * (time.Height + time.Gap), Cells = math.huge, Phone = false,
+	})
+	cellSize = if cell.Phone then cell.Size else nil
+	local right, bottom = corner.X + whole.X - cell.Right, corner.Y + whole.Y - cell.Bottom
+	if padding then
+		padding.PaddingRight, padding.PaddingBottom = UDim.new(0, right), UDim.new(0, bottom)
+	else
+		pillsFrame.Position = UDim2.new(1, -right, 1, -bottom)
+		if cellSize then
+			pillsFrame.Size = UDim2.new(pillsFrame.Size.X.Scale, pillsFrame.Size.X.Offset, 0, cellSize)
+		end
+	end
+	return if tall > 0 or cell.Phone then cell.Cells else nil
+end
+
+-- Ce que l'écran neuf ajoute à une pastille : son emblème, son temps dessous.
+local function finishPill(ui: PillUi)
+	local entry, frame = ui.Entry, ui.Frame
+	local icon = frame:FindFirstChild("Icon")
+	if entry.Look and icon then
+		icon.Image, icon.ImageRectOffset, icon.ImageRectSize = entry.Look.Image, entry.Look.ImageRectOffset, entry.Look.ImageRectSize
+	end
+	if not entry.Event then
+		return
+	end
+	local label: any
+	if f2rMode then
+		label = pillTemplate:FindFirstChild("FactorLabel"):Clone()
+	else
+		label = make("TextLabel", { TextScaled = true, ZIndex = 4 }, nil)
+		styleText(label, 24, "#FFFFFF", 2)
+	end
+	local corner = v4Settings().Corner
+	local time = if cellSize then corner.PhoneTime else corner.Time
+	label.Name = "TimeLabel"
+	label.Text = ""
+	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.AnchorPoint = Vector2.new(0.5, 0)
+	label.Position = UDim2.fromScale(0.5, 1 + time.Gap)
+	label.Size = UDim2.fromScale(1, time.Height) -- pas plus large : le bouton de saut et la pastille d'à côté sont tout près
+	label.Parent = frame
+	ui.Time = label
+end
+
+local function dressPill(ui: PillUi, entry: Entry, index: number)
+	ui.Frame.LayoutOrder = -index -- le premier est à droite
+	if cellSize and f2rMode then
+		ui.Frame.Size = UDim2.fromOffset(cellSize, cellSize)
+	end
+	local here = not entry.Empty
+	for _, name in { "Icon", "Glyph" } do
+		local picture = ui.Frame:FindFirstChild(name)
+		if picture then
+			picture.Visible = here and (name == "Glyph" or ui.Image ~= nil)
+		end
+	end
+	if ui.Factor then
+		ui.Factor.Visible = here
+	end
+	if ui.Time then
+		ui.Time.Visible = here and os.clock() >= (ui.TimeAt or 0)
+		ui.Time.Text = shortTime(entry.Remaining)
+	end
+end
+
 local function clearAll()
 	closeBubble()
 	for key in table.clone(ribbons) do
@@ -985,8 +1168,9 @@ end
 -- Écran à jour ; vrai tant qu'il y a un boost (les chronos de la bulle tournent).
 local function refresh(): boolean
 	local top = Players.LocalPlayer:GetAttribute("EventTopOn") == true -- L-1030
-	local moved = top and not switchOn("EventDisplay") -- L-1050
-	local events = EventPillsController.On() and not moved
+	local from = source -- L-1053
+	local moved = top and not switchOn("EventDisplay") and from == nil -- L-1050
+	local events = from ~= nil or EventPillsController.On() and not moved
 	local boosts = EventPillsController.BoostsOn() and not moved -- L-875
 	local bonuses = EventPillsController.BonusOn() -- lot G
 	if not events and not boosts and not bonuses then
@@ -1002,12 +1186,25 @@ local function refresh(): boolean
 	if bonuses then
 		collectBonuses(list, if moved then math.huge else Workspace:GetServerTimeNow()) -- L-1030 : au bout du temps, les permanents seuls
 	end
+	if from then
+		list = arrange(from, list)
+	end
 	if #list == 0 then
 		clearAll()
 		return false
 	end
 	if not ensureGui() then
 		return false
+	end
+	if from then
+		local cells = placeCorner()
+		if cells then
+			retries = 0
+			list = limit(list, cells)
+		elseif retries < 5 then
+			retries += 1
+			task.delay(0, EventPillsController.Refresh) -- écran ou première pastille pas encore dessinés ; ensuite, une fois par seconde
+		end
 	end
 	local present: { [string]: boolean } = {}
 	for index, entry in list do
@@ -1041,9 +1238,15 @@ local function refresh(): boolean
 			ui = buildPill(entry)
 			ui.Image = imageOf(entry)
 			pills[entry.Key] = ui
+			if from then
+				finishPill(ui)
+			end
 		end
 		ui.Entry = entry
 		ui.Frame.LayoutOrder = index
+		if from then
+			dressPill(ui, entry, index)
+		end
 		ui.Name.Text = entry.Name
 		ui.Line.Text = entry.Line
 		local permanent = entry.Remaining == math.huge -- lot G : un bonus sans durée n'a pas de chrono
@@ -1085,11 +1288,50 @@ local function onChanged()
 	end)
 end
 
+function EventPillsController.Follow(new: Source?)
+	if source == new then
+		return
+	end
+	source = new
+	if started then
+		clearAll() -- une pastille se fait autrement avec et sans
+		onChanged()
+	end
+end
+
+function EventPillsController.Refresh()
+	if started and source then
+		onChanged()
+	end
+end
+
+function EventPillsController.Cell(key: string): GuiObject?
+	local ui = pills[key]
+	return if ui then ui.Frame:FindFirstChild("Icon") else nil
+end
+
+function EventPillsController.Land(key: string)
+	local ui = pills[key]
+	local icon = if ui then ui.Frame:FindFirstChild("Icon") else nil
+	if ui == nil or icon == nil then
+		return
+	end
+	local v4 = v4Settings()
+	ui.TimeAt = os.clock() + v4.LandTime
+	if ui.Time then
+		ui.Time.Visible = false
+	end
+	local motion = (require :: any)((script.Parent :: any).UI:FindFirstChild("Motion")) :: any
+	motion.Pop(icon, v4.LandFrom, TweenInfo.new(v4.LandTime, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+	task.delay(v4.LandTime, EventPillsController.Refresh)
+end
+
 function EventPillsController.GetState(): { Ribbons: { string }, Pills: { string }, Open: string? }
 	return { Ribbons = table.clone(ribbonKeys), Pills = table.clone(order), Open = openKey }
 end
 
 function EventPillsController.Start()
+	started = true
 	local watched: { [string]: boolean } = { [LiveEvents.IdAttribute] = true, [LiveEvents.EndsAtAttribute] = true }
 	if LUCK.Enabled then
 		watched[LUCK.Attribute] = true

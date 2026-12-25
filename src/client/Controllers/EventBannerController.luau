@@ -18,7 +18,8 @@
 -- avant la chance du serveur : Title et Effect de ArmoredVan.Banner[état], Timer = temps jusqu'au départ (Soon) ou
 -- jusqu'à sa fuite (Road). Config/ArmoredVan absente (bancs) : rien de plus.
 -- L-1045 (Clément 24/12, Features.TopBannerOrder, UI/TopSpace) : si on rallume le fourgon (ArmoredVanBanner), il s'efface tant
--- que RUN!, l'annonce d'un admin ou l'entrée de zone est à l'écran, puis revient, sans entrée.
+-- que RUN!, l'annonce d'un admin ou l'entrée de zone est à l'écran, puis revient, sans entrée. L-1053 (Features.TopAnnounceV4) : avec
+-- l'écran UI_EventTop neuf (attribut EventTopV4 du joueur local), plus de fourgon ici.
 -- 11/12 (admin abuse, Features.AdminAbuse ; Config/AdminAbuse) : le boost lancé sur tous les serveurs (attributs du
 -- Workspace AdminAbuseBoost, AdminAbuseFactor, AdminAbuseEndsAt, posés par AdminAbuseService) se montre dans l'écran
 -- facultatif de Clément UI_AdminAbuseBanner (Title « ADMIN ABUSE », Boost « ×3 LUCK », Effect, Timer), allumé à part ;
@@ -302,7 +303,7 @@ local function currentContent(): Content?
 		return { Id = format.Id, Title = format.DisplayName, Effect = format.Effect, Remaining = untilAttribute(LiveEvents.EndsAtAttribute) }
 	end
 	local van = VAN -- a425 : le fourgon blindé, annoncé ou en route
-	if van then
+	if van and Players.LocalPlayer:GetAttribute("EventTopV4") ~= true then -- L-1053 : il s'annonce dans UI_EventTop
 		local state = Workspace:GetAttribute(van.StateAttribute)
 		local text = if type(state) == "string" then van.Banner[state] else nil
 		local left = untilAttribute(van.EndsAtAttribute)

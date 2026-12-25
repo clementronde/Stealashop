@@ -66,6 +66,51 @@ local EventTop = {
 	-- Fourgon : code prêt, éteint. Sa carte attend l'accord de Clément (bannière coupée depuis le 02/12, L-598).
 	VanCard = false,
 
+	-- L-1053 (Clément 25/12, Features.TopAnnounceV4 ; docs/claude/notes/2026-12-25_annonces_haut_ecran_v4.md) : entrées de zone et
+	-- annonces, avec les écrans de Clément du 25/12 seulement (Looks.<Id>.AnnounceTitle ; ZoneName.Look et Name_Zone<n>). Ses valeurs,
+	-- sauf celles marquées V0. Écrans d'avant : celles du dessus.
+	V4 = {
+		-- Mouvements du haut (UI/TopMotion)
+		RiseTime = 0.28, -- l'ancienne monte hors de l'écran : Quad, In
+		NextDelay = 0.12, -- la nouvelle part après l'ancienne
+		DropTime = 0.36, -- elle descend : Back, Out…
+		DropBack = 1.2, -- … léger : dépassement de sa note du matin (celui de Roblox : 1,7)
+		GlideTime = 0.22, -- ce qui est dessous glisse : Quad, Out
+		FadeTime = 0.15, -- mouvements réduits : simple fondu
+		-- Entrée de zone
+		ZoneSettle = 0.25, -- s dans la zone avant qu'elle vienne
+		ZoneAgain = 10, -- s avant de remontrer la même
+		-- Annonce d'événement
+		AnnounceTime = 6,
+		AnnounceScale = { { 667, 0.86 }, { 844, 1 }, { 1024, 1.2 }, { 1366, 1.3 }, { 1920, 1.6 } } :: { { number } },
+		LineWidth = 54, -- px d'une copie de BoostList : « ×1.5 » seul
+		NoMutationDrop = 8, -- px : sans mutation, tout descend
+		OfferWait = 0.6, -- V0 : au plus, elle laisse sortir une offre d'achat avant de descendre (comme l'entrée de zone)
+		VaultFall = 2.95, -- s : chute du coffre (fortune_vault_arrivee.md), son annonce vient après
+		SceneMax = 15, -- V0 : au plus, l'annonce d'un camion ou d'un coffre attend la fin de sa scène
+		WaitMax = 15, -- V0 : annonce encore dans la file du haut (longs messages) : la pastille se montre sans l'attendre
+		-- L'emblème file en bas à droite
+		TextFade = 0.16,
+		FlyTime = 0.55,
+		FlyBend = 0.8, -- V0 : courbe de l'arc ; 0 : tout droit, 1 : d'abord tout à droite, puis en bas
+		LandTime = 0.18,
+		LandFrom = 1.2, -- V0 : hauteur du petit rebond
+		-- Pastilles : l'icône de l'événement est la plus à droite, son temps dessous. Téléphone : px depuis le coin bas droit. Ailleurs :
+		-- la pastille de Clément, 57,7 px à 1920 × 1080 ; son temps en part de l'icône (y 965 à 987 sous une icône qui finit à 960,8).
+		Corner = {
+			Icon = 36.5,
+			X = -121,
+			Y = -58,
+			Cells = 3, -- téléphone : cases en tout, puis « +N » dans la dernière
+			MinCells = 2, -- barre d'outils trop près : l'événement et « +N »
+			Gap = 8, -- px gardés avec le bouton de saut, la barre d'outils et « Night in »
+			PhoneTime = { Height = 0.329, Gap = 0.048 }, -- 12 px, 1,75 px plus bas
+			Time = { Height = 0.381, Gap = 0.072 },
+		},
+		More = "+%d",
+		MoreName = "%d MORE", -- V0 : nom dans la bulle de « +N »
+	},
+
 	-- Événements live sans apparence dans Looks (Config/LiveEvents, formats sans effet chiffré) : carte aux couleurs de CardFull,
 	-- telle que Clément l'a posée, image de leur ancienne pastille, nom de Config/LiveEvents. Lignes d'effet et largeurs V0. Un dossier
 	-- Looks.Event_<Id> de Clément les remplace.

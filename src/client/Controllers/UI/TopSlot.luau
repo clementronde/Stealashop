@@ -13,22 +13,29 @@
 -- durée réservée.
 -- L-1045 (Clément 24/12, Features.TopBannerOrder ; UI/TopSpace) : l'annonce d'un admin attend aussi la fin de RUN!, et avec elle
 -- celles qui la suivent. Coupé : montrée tout de suite, cachée par la poursuite.
+-- L-1053 (Clément 25/12, Features.TopAnnounceV4) : l'entrée de zone et l'annonce d'un événement se remplacent, sans file : la
+-- dernière gagne. Celle qui est là donne sa façon de s'en aller (Hold, Yield) ; celle qui arrive la fait partir et prend la place
+-- (Enqueue avec swap, Swap). Les écrans d'avant n'en donnent pas : ils attendent, comme avant.
 -- Coupé (ou module absent) : les contrôleurs font exactement comme avant.
 --
 -- API (client) :
 --   TopSlot.On() -> boolean                     Features.TopAnnounceQueue, ou TopAnnounceQueueDev dans le jeu DEV (IsDev)
---   TopSlot.Enqueue(owner: string, run: () -> (), tag: any?)   run montre l'annonce et ne rend la main qu'une fois sortie
+--   TopSlot.Enqueue(owner: string, run: () -> (), tag: any?, swap: boolean?)   run montre l'annonce et ne rend la main qu'une fois
+--                                               sortie ; swap : elle fait partir l'entrée de zone au lieu d'attendre sa fin
+--   TopSlot.Yield(leave: (() -> ())?)           annonce à l'écran : comment la faire partir tout de suite
+--   TopSlot.Swap() -> boolean                   fait partir l'annonce à l'écran ; faux si elle ne sait pas, ou si une autre attend
 --   TopSlot.Drop(owner: string, tag: any) -> number   Cantin 17/12 (retrait d'une annonce admin) : retire de l'attente les
 --                                               annonces de `owner` marquées `tag` ; l'ordre et les durées des autres ne
 --                                               changent pas ; rend le nombre retiré
 --   TopSlot.Busy() -> boolean                   une annonce est montrée ou attend
---   TopSlot.Hold(owner: string, seconds: number)  réserve l'emplacement (entrée de zone), au plus `seconds`
+--   TopSlot.Hold(owner: string, seconds: number, leave: (() -> ())?)  réserve l'emplacement (entrée de zone), au plus `seconds` ;
+--                                               leave : comment la faire partir tout de suite
 --   TopSlot.Release(owner: string)              libère la réservation de `owner`
 --   TopSlot.GetState() -> { Shown: string?, Waiting: { string }, Held: string?, Dropped: number }   (bancs)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-type Job = { Owner: string, Run: () -> (), Tag: any }
+type Job = { Owner: string, Run: () -> (), Tag: any, Swap: boolean }
 
 local TopSlot = {}
 
@@ -40,6 +47,8 @@ local jobs: { Job } = {}
 local running = false
 local shown: string? = nil
 local held: string? = nil
+local heldLeave: (() -> ())? = nil -- L-1053 : l'entrée de zone sait s'en aller
+local shownLeave: (() -> ())? = nil -- L-1053 : l'annonce à l'écran sait s'en aller
 local holdToken = 0 -- change à chaque Hold et Release : la fin de réservation d'un ancien Hold ne libère rien
 local dropped = 0
 
@@ -82,12 +91,22 @@ local function runShown(): boolean
 	return ok and name == "Run"
 end
 
+local function free()
+	held, heldLeave = nil, nil
+	holdToken += 1
+end
+
 local function pump()
 	if running then
 		return
 	end
 	running = true
 	while #jobs > 0 do
+		local leave = if held ~= nil and jobs[1].Swap then heldLeave else nil
+		if leave then
+			free()
+			leave()
+		end
 		-- Entrée de zone à l'écran : on attend sa fin (Release), au plus le temps qu'elle a réservé (Hold). Relu à chaque tour :
 		-- l'annonce qui attend peut être retirée entre-temps (Drop).
 		if held ~= nil or (jobs[1].Owner == ADMIN and runShown()) then
@@ -100,13 +119,13 @@ local function pump()
 		if not ok then
 			warn(`[TopSlot] annonce {job.Owner} en erreur : {err}`)
 		end
-		shown = nil
+		shown, shownLeave = nil, nil
 	end
 	running = false
 end
 
-function TopSlot.Enqueue(owner: string, run: () -> (), tag: any?)
-	table.insert(jobs, { Owner = owner, Run = run, Tag = tag })
+function TopSlot.Enqueue(owner: string, run: () -> (), tag: any?, swap: boolean?)
+	table.insert(jobs, { Owner = owner, Run = run, Tag = tag, Swap = swap == true })
 	while #jobs > maxQueue() do
 		table.remove(jobs, 1)
 		dropped += 1
@@ -130,21 +149,33 @@ function TopSlot.Busy(): boolean
 	return running or #jobs > 0
 end
 
-function TopSlot.Hold(owner: string, seconds: number)
-	held = owner
+function TopSlot.Yield(leave: (() -> ())?)
+	shownLeave = leave
+end
+
+function TopSlot.Swap(): boolean
+	local leave = shownLeave
+	if leave == nil or #jobs > 0 then
+		return false
+	end
+	leave()
+	return true
+end
+
+function TopSlot.Hold(owner: string, seconds: number, leave: (() -> ())?)
+	held, heldLeave = owner, leave
 	holdToken += 1
 	local mine = holdToken
 	task.delay(math.max(seconds, 0), function()
 		if holdToken == mine then
-			held = nil
+			held, heldLeave = nil, nil
 		end
 	end)
 end
 
 function TopSlot.Release(owner: string)
 	if held == owner then
-		held = nil
-		holdToken += 1
+		free()
 	end
 end
 

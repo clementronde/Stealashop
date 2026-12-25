@@ -5803,6 +5803,15 @@ local Features = {
 	-- chargement : pris au prochain serveur. false = les treize entre les anciens, un par niveau, comme avant.
 	TreadmillNewLast = true,
 	TreadmillNewLastDev = true,
+	-- L-1053 (Clément 25/12, docs/claude/notes/2026-12-25_annonces_haut_ecran_v4.md ; accord de Cantin) : haut de l'écran, juste des
+	-- lettres et une icône. Entrée de zone et annonces : l'ancienne monte, la nouvelle descend ; l'annonce d'un événement reste 6 s,
+	-- puis son icône file en bas à droite avec le temps restant ; camion, fourgon et coffre s'annoncent aussi (ZoneBannerController,
+	-- EventTopController, EventTop/Announce, EventPillsController, UI/TopMotion, UI/HudDevice ; Config/EventTop.V4). Chaque écran à
+	-- part, et seulement s'il est neuf : UI_ZoneBanner avec Name_Zone<n> et ZoneName.Look, UI_EventTop avec Looks.<Id>.AnnounceTitle ;
+	-- il faut aussi TopBannerOrder pour les zones et EventTop pour les événements. Lu à chaque passage d'arche, et à l'arrivée de
+	-- UI_EventTop. Affichage seul. false, ou écran d'avant = exactement comme avant.
+	TopAnnounceV4 = true,
+	TopAnnounceV4Dev = true,
 }
 
 export type Features = typeof(Features)

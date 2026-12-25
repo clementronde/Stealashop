@@ -48,6 +48,15 @@
 --     chrono qui s'en vont ont LEAVE_WAIT s ; une carte ou RUN! qui arrive éteint le bandeau tout de suite, sans fondu.
 -- Coupé : comme avant.
 --
+-- L-1053 (Clément 25/12, docs/claude/notes/2026-12-25_annonces_haut_ecran_v4.md ; Features.TopAnnounceV4) : son écran du 25/12, juste des
+-- lettres et l'emblème (reconnu à ZoneName.Look et à l'attribut Name_Zone<n> de Banner ; sinon tout ce qui précède, exactement).
+--   - ZoneName.Look prend la couleur Name_Zone<n>, ZoneShadow le même texte ; Speed et Damage verts ou rouges, plus d'orange :
+--     « Medium » a au moins un chiffre rouge, « Easy » jamais.
+--   - Montrée après ZoneSettle s dans la zone, et pas deux fois la même en ZoneAgain s ; pas de file, la dernière gagne.
+--   - Elle descend de derrière le bord, reste HOLD s, remonte (UI/TopMotion). Zone suivante : une copie de l'ancienne monte pendant
+--     que la nouvelle descend. L'annonce d'un événement et elle se remplacent pareil (UI/TopSlot). Retour au hub : elle remonte.
+--   - RUN!, l'alerte, le chrono, une autre carte du haut : comme avant, elle s'éteint tout de suite, ou ne vient pas.
+--
 -- API (client) :
 --   ZoneBannerController.Show(zone)   allume le bandeau de la zone (Config/Zones), comme un passage d'arche, avec
 --                                     les mêmes règles (essai dans Studio, barre de commande côté client ;
@@ -99,6 +108,22 @@ type Screen = {
 	IconVisible: boolean,
 	Back: UIGradient?,
 	BackColor: ColorSequence?,
+	-- L-1053 ; Rest et LookColor : l'état posé par Clément
+	New: { Banner: GuiObject, Rest: UDim2, Look: UIGradient, LookColor: ColorSequence, Shadow: TextLabel? }?,
+}
+
+-- L-1053 : entrée de zone de l'écran neuf, à l'écran.
+type Entrance = {
+	Zone: number,
+	Banner: GuiObject,
+	Rest: UDim2,
+	Motion: any, -- UI/TopMotion
+	Space: any, -- UI/TopSpace
+	Delay: number, -- s avant de descendre
+	Waited: number, -- s à attendre qu'une offre lui laisse la place
+	Started: boolean,
+	Elapsed: number, -- s depuis qu'elle descend
+	Leaving: boolean,
 }
 
 local SETTINGS = UiMotion.ZoneBanner
@@ -136,6 +161,9 @@ local connection: RBXScriptConnection? = nil -- tant que le bandeau est allumé 
 local pending: number? = nil -- zone qui attend la fin du chrono « HEIST »
 local rising: { Space: any, Waited: number, Started: boolean }? = nil -- L-1045 : ce passage entre par son échelle, pas en fondu
 local grow: UIScale? = nil -- L-1045 : son UIScale passager
+local entrance: Entrance? = nil -- L-1053
+local asked = 0 -- L-1053 : change à chaque passage d'arche : le dernier gagne
+local seenAt: { [number]: number } = {} -- L-1053 : os.clock() de la dernière fois, par zone
 local said: { [string]: boolean } = {}
 
 -- Contrôleurs voisins (Start) : nil s'ils manquent.
@@ -357,6 +385,11 @@ local function currentScreen(): Screen?
 	local banner, icon, back = Find.path(gui, "Banner"), Find.path(gui, "Banner.ZoneIcon"), Find.path(gui, "Banner.Band.Body.UIGradient")
 	local image = if icon and icon:IsA("ImageLabel") then icon else nil
 	local gradient = if back and back:IsA("UIGradient") then back else nil
+	local neat: any = nil -- L-1053
+	local look, shadow = Find.path(gui, "Banner.ZoneName.Look"), Find.path(gui, "Banner.ZoneShadow")
+	if banner and banner:IsA("GuiObject") and look and look:IsA("UIGradient") and banner:GetAttribute("Name_Zone1") ~= nil then
+		neat = { Banner = banner, Rest = banner.Position, Look = look, LookColor = look.Color, Shadow = if shadow and shadow:IsA("TextLabel") then shadow else nil }
+	end
 	local built: Screen = {
 		Gui = gui,
 		Fades = collectFades(gui),
@@ -370,6 +403,7 @@ local function currentScreen(): Screen?
 		IconVisible = image ~= nil and image.Visible,
 		Back = gradient,
 		BackColor = if gradient then gradient.Color else nil,
+		New = neat,
 	}
 	-- Vague 71 (a237, L-219 point 5) : un autre code qui rallume l'écran au repos (HudMask remet à la fin d'un masque
 	-- la valeur qu'il avait gardée, « allumé » si le bandeau était à l'écran quand le masque est arrivé) ne le laisse
@@ -394,6 +428,10 @@ local function recolor()
 	local damageLevel: Level, speedLevel: Level = AdvicePanel.levels(localPlayer, Zones[zoneIndex])
 	local worst: Level = if RANK[damageLevel] >= RANK[speedLevel] then damageLevel else speedLevel
 	difficulty = worst
+	if entrance then -- L-1053 : rouge ou vert, comme devant les vitrines (StoreInfoNear)
+		damageLevel = if damageLevel == "Orange" then "Red" else damageLevel
+		speedLevel = if speedLevel == "Orange" then "Red" else speedLevel
+	end
 	local damage, speed, difficultyLabel = target.Damage, target.Speed, target.Difficulty
 	if damage then
 		damage.TextColor3 = AdvicePanel.Colors[damageLevel]
@@ -421,6 +459,21 @@ local function dress(target: Screen, zoneIndex: number)
 	end
 	if back and target.BackColor then
 		back.Color = if typeof(color) == "ColorSequence" then color else target.BackColor
+	end
+end
+
+-- Nom de la zone, vitesse et force demandées.
+local function writeTexts(target: Screen, zone: any)
+	local zoneName, speed, damage = target.ZoneName, target.Speed, target.Damage
+	if zoneName then
+		local city: string? = zone.City
+		zoneName.Text = if city then city else string.upper(zone.Theme)
+	end
+	if speed then
+		speed.Text = `Speed {Format.short(zone.SpeedRequired)}`
+	end
+	if damage then
+		damage.Text = AdvicePanel.strengthText(zone) -- vague 68 : « Strength 2M ×2 players » en dernière zone (a412 : Strength, L-108, L-110)
 	end
 end
 
@@ -469,6 +522,11 @@ local function hide()
 	local target = screen
 	stopGrow()
 	rising = nil
+	local current = entrance
+	entrance = nil
+	if current then
+		current.Motion.Stop(current.Banner, current.Rest)
+	end
 	if target then
 		if target.Gui.Parent ~= nil then
 			setEnabled(target.Gui, false) -- F-074
@@ -527,14 +585,157 @@ local function stepBanner(dt: number)
 	applyAlpha(target, alpha)
 end
 
+---------------------------------------------------------------- L-1053 : l'entrée de zone neuve
+
+-- UI/TopMotion si l'interrupteur est allumé et l'écran neuf ; nil : l'entrée d'avant.
+local function neatMotion(): any
+	local space = ordered()
+	if not asks(space, "V4On") then
+		return nil
+	end
+	local target = currentScreen()
+	return if target and target.New then uiModule("TopMotion") else nil
+end
+
+local function v4Settings(): any
+	return (require(Config:WaitForChild("EventTop")) :: any).V4
+end
+
+-- Elle remonte, puis s'éteint.
+local function leave()
+	local current = entrance
+	if current == nil or current.Leaving then
+		return
+	elseif not current.Started then
+		hide()
+		return
+	end
+	current.Leaving = true
+	current.Motion.Rise(current.Banner, current.Rest, nil, function()
+		if entrance == current then
+			hide()
+		end
+	end)
+end
+
+local function stepEntrance(current: Entrance, dt: number)
+	if screen == nil or screen.Gui.Parent == nil then
+		screen = nil -- écran refait par Roblox : la copie neuve est au repos
+		hide()
+		return
+	elseif blocked() or heistShown() then
+		hide() -- L-1045 : jamais deux cartes l'une sur l'autre
+		return
+	end
+	if not current.Started then
+		current.Waited += dt
+		if current.Waited < LEAVE_WAIT and current.Space.Leaving(current.Banner) then
+			return
+		end
+		current.Started = true
+		current.Motion.Drop(current.Banner, current.Rest, current.Delay)
+	end
+	current.Elapsed += dt
+	if current.Elapsed >= current.Delay + v4Settings().DropTime + HOLD then
+		leave()
+	end
+end
+
+local ensureLoop: () -> () -- plus bas
+
+-- swapped : l'annonce d'un événement s'en va pour elle.
+local function enter(zoneIndex: number, motion: any, swapped: boolean)
+	local target = currentScreen() :: Screen
+	local neat = target.New :: any
+	local v4 = v4Settings()
+	local before = entrance
+	local banner: GuiObject = neat.Banner
+	if before and before.Started then
+		local copy = banner:Clone()
+		copy.Name = "BannerOut"
+		copy.Parent = banner.Parent
+		motion.Copy(banner, copy, neat.Rest, nil, function()
+			copy:Destroy()
+		end)
+	end
+	local current: Entrance = {
+		Zone = zoneIndex, Banner = banner, Rest = neat.Rest, Motion = motion, Space = ordered(),
+		Delay = if swapped or before then v4.NextDelay else 0, Waited = 0, Started = false, Elapsed = 0, Leaving = false,
+	}
+	entrance, shownZone, alpha = current, zoneIndex, 1
+	seenAt[zoneIndex] = os.clock()
+	local color = banner:GetAttribute(`Name_Zone{zoneIndex}`)
+	neat.Look.Color = if typeof(color) == "ColorSequence" then color else neat.LookColor
+	dress(target, zoneIndex)
+	writeTexts(target, Zones[zoneIndex])
+	if neat.Shadow and target.ZoneName then
+		neat.Shadow.Text = target.ZoneName.Text
+		neat.Shadow.Visible = true
+	end
+	recolor()
+	motion.Drop(banner, neat.Rest, LEAVE_WAIT) -- au-dessus du bord, le temps qu'une offre s'en aille (stepEntrance)
+	setEnabled(target.Gui, true) -- F-074
+	local slot = topSlot()
+	if slot then
+		slot.Hold("Zone", LEAVE_WAIT + current.Delay + v4.DropTime + HOLD + v4.RiseTime, leave)
+	end
+	ensureLoop()
+end
+
+-- Le joueur est dans cette zone depuis ZoneSettle s.
+local function tryEnter(zoneIndex: number, motion: any)
+	pending = nil
+	if blocked() then
+		trace(`zone {zoneIndex} : rien (RUN!, alerte de vol ou autre carte à l'écran)`)
+		return
+	elseif heistShown() then
+		pending = zoneIndex
+		trace(`zone {zoneIndex} : attend la fin du chrono HEIST`)
+		ensureLoop()
+		return
+	end
+	local current = entrance
+	local seen = seenAt[zoneIndex]
+	if seen and os.clock() - seen < v4Settings().ZoneAgain then
+		trace(`zone {zoneIndex} : déjà montrée il y a moins de {v4Settings().ZoneAgain} s`)
+		if current and current.Zone ~= zoneIndex then
+			leave() -- il n'est plus dans la zone écrite
+		end
+		return
+	end
+	local swapped = false
+	if slotTaken() then
+		local slot = topSlot()
+		swapped = slot ~= nil and slot.Swap()
+		if not swapped then
+			trace(`zone {zoneIndex} : rien (annonce du haut à l'écran ou en attente)`)
+			leave()
+			return
+		end
+	end
+	trace(`zone {zoneIndex} : bandeau`)
+	enter(zoneIndex, motion, swapped)
+end
+
+---------------------------------------------------------------- boucle
+
 local display: (zoneIndex: number) -> ()
 
 local function step(dt: number)
-	if shownZone ~= nil then
+	local current = entrance
+	if current then
+		stepEntrance(current, dt)
+	elseif shownZone ~= nil then
 		stepBanner(dt)
 	end
 	local waiting = pending
-	if waiting ~= nil and not heistShown() then
+	local neat = if waiting ~= nil and not heistShown() then neatMotion() else nil
+	if waiting ~= nil and neat then
+		pending = nil
+		if ZoneGateController.GetZone() == waiting then
+			tryEnter(waiting, neat)
+		end
+	elseif waiting ~= nil and not heistShown() then
 		pending = nil
 		if not blocked() and not slotTaken() and ZoneGateController.GetZone() == waiting then
 			display(waiting)
@@ -549,7 +750,7 @@ local function step(dt: number)
 	end
 end
 
-local function ensureLoop()
+function ensureLoop()
 	if connection == nil then
 		connection = RunService.Heartbeat:Connect(step)
 	end
@@ -575,17 +776,7 @@ function display(zoneIndex: number)
 		end
 	end
 	shownZone = zoneIndex
-	local zoneName, speed, damage = target.ZoneName, target.Speed, target.Damage
-	if zoneName then
-		local city: string? = zone.City
-		zoneName.Text = if city then city else string.upper(zone.Theme)
-	end
-	if speed then
-		speed.Text = `Speed {Format.short(zone.SpeedRequired)}`
-	end
-	if damage then
-		damage.Text = AdvicePanel.strengthText(zone) -- vague 68 : « Strength 2M ×2 players » en dernière zone (a412 : Strength, L-108, L-110)
-	end
+	writeTexts(target, zone)
 	recolor()
 	-- Repart pour une durée complète, depuis l'opacité en cours (0 si le bandeau était éteint).
 	fadeFrom, elapsed = alpha, 0
@@ -603,6 +794,17 @@ end
 
 function ZoneBannerController.Show(zoneIndex: number)
 	if Zones[zoneIndex] == nil then
+		return
+	end
+	local motion = neatMotion()
+	if motion then -- L-1053
+		asked += 1
+		local mine = asked
+		task.delay(v4Settings().ZoneSettle, function()
+			if asked == mine then
+				tryEnter(zoneIndex, motion)
+			end
+		end)
 		return
 	end
 	if blocked() then
@@ -661,6 +863,10 @@ function ZoneBannerController.Start()
 	ZoneGateController.OnZoneChanged(function(zone: number, _previous: number)
 		if zone >= 1 then
 			ZoneBannerController.Show(zone)
+		elseif neatMotion() then -- L-1053 : de retour au hub (à pied, mort, téléporté)
+			asked += 1
+			pending = nil
+			leave()
 		end
 	end)
 	if ordered() then

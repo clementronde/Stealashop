@@ -14,7 +14,11 @@
 -- les plus faibles s'effacent devant lui (EventTopController : la rangée des événements ; EventBannerController : le fourgon ;
 -- TreadmillGoalController : la barre) et reviennent après. L'annonce d'un admin attend la fin de RUN! (UI/TopSlot).
 --
+-- L-1053 (Clément 25/12, Features.TopAnnounceV4) : une entrée de zone qui descend (UI/TopMotion) compte à sa place d'arrivée.
+-- L-1052 : la carte REVENGE compte avec sa bande des autres voleurs (Panel.Others), posée dessous, quand elle est montrée.
+--
 -- API (client) :
+--   TopSpace.V4On() -> boolean                       L-1053 : l'interrupteur ; l'appelant regarde si son écran est neuf
 --   TopSpace.OrderOn() -> boolean
 --   TopSpace.Banner() -> "Run" | "Admin" | "Zone" | nil   le plus fort à l'écran, sortie comprise ; coupé : nil
 --   TopSpace.OnChange(fn)                            fn() dès qu'une carte ou un bandeau du haut arrive ou part ; coupé : jamais appelé
@@ -32,7 +36,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local LiveFeatures = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("LiveFeatures"))
 
-type Card = { Screen: string, Path: string, List: boolean?, Soft: boolean?, Order: boolean? }
+type Card = { Screen: string, Path: string, List: boolean?, Soft: boolean?, Order: boolean?, Under: string? }
 type Rect = { Left: number, Top: number, Right: number, Bottom: number }
 
 local SWITCH = "TopNoOverlap"
@@ -42,14 +46,14 @@ local LOWEST = 0.75 -- part de la hauteur de l'écran : plus bas, la carte cache
 
 -- List : cadre plus large que son dessin, mesuré sur ses enfants visibles. Soft : s'efface tout seul devant une carte du joueur
 -- (chrono du braquage, entrée de zone), elle ne se décale donc pas pour lui. Order : compté avec TopBannerOrder seulement, à sa
--- taille au repos (RUN! grossit et bat).
+-- taille au repos (RUN! grossit et bat). Under : son enfant qui dépasse dessous, compté quand il est montré.
 local CARDS: { Card } = {
 	{ Screen = "UI_Chase", Path = "RunBanner", Order = true },
 	{ Screen = "UI_EventBanner", Path = "Banner", Order = true }, -- fourgon
 	{ Screen = "UI_Escape", Path = "SecuredBanner" },
 	{ Screen = "UI_Escape", Path = "Card" },
 	{ Screen = "UI_StealWin", Path = "Panel" },
-	{ Screen = "UI_Revenge", Path = "Panel" },
+	{ Screen = "UI_Revenge", Path = "Panel", Under = "Others" },
 	{ Screen = "UI_TheftAlert", Path = "Banner" },
 	{ Screen = "UI_Wanted", Path = "List", List = true },
 	{ Screen = "UI_Announce", Path = "Banner" },
@@ -72,7 +76,9 @@ local BANNERS: { Banner } = {
 	{ Name = "Zone", Screens = { "UI_ZoneBanner" } },
 }
 -- Ce qui laisse la place à l'entrée de zone, le temps de sa propre sortie.
-local LEAVING: { Card } = { { Screen = "UI_NextPurchase", Path = "Banner" }, { Screen = "UI_HUD", Path = "HeistTimer" } }
+local OFFER_SCREEN = "UI_NextPurchase"
+local LEAVING: { Card } = { { Screen = OFFER_SCREEN, Path = "Banner" }, { Screen = "UI_HUD", Path = "HeistTimer" } }
+local EVENT_PANELS = { "StartEvent", "StartBoosts2", "StartBoosts3", "StartBoosts4", "StartBoosts5" }
 
 local TopSpace = {}
 
@@ -82,6 +88,10 @@ end
 
 function TopSpace.OrderOn(): boolean
 	return LiveFeatures.On(ORDER_SWITCH)
+end
+
+function TopSpace.V4On(): boolean
+	return LiveFeatures.On("TopAnnounceV4")
 end
 
 local function rectOf(object: GuiObject): Rect?
@@ -128,11 +138,41 @@ local function restRect(object: GuiObject): Rect?
 	return { Left = left, Top = top, Right = left + width / scale, Bottom = top + height / scale }
 end
 
+-- L-1053 : place d'arrivée d'un élément qui entre (UI/TopMotion) ; nil : il ne bouge pas, ou le module n'est pas là.
+local function arrival(object: GuiObject): UDim2?
+	local module = script.Parent:FindFirstChild("TopMotion")
+	local ok, rest = pcall(function(): any
+		return (require(module :: any) :: any).Rest(object)
+	end)
+	return if ok then rest else nil
+end
+
+local rectAt: (object: GuiObject, rest: UDim2, scale: number?, anchor: Vector2?) -> Rect? -- plus bas
+
+local function arrivalRect(object: GuiObject): Rect?
+	local rest = if TopSpace.V4On() then arrival(object) else nil
+	return if rest then rectAt(object, rest) else nil
+end
+
+-- L-1052 : px que `name`, un enfant montré, dépasse sous `object`.
+local function below(object: GuiObject, name: string?): number
+	local child = if name then object:FindFirstChild(name) else nil
+	local own = rectOf(object)
+	local rect = if child and child:IsA("GuiObject") and child.Visible then rectOf(child) else nil
+	return if own and rect then math.max(rect.Bottom - own.Bottom, 0) else 0
+end
+
 local function cardRect(card: Card, object: GuiObject): Rect?
 	if card.Order then
 		return restRect(object)
+	elseif card.Under then
+		local rect = rectOf(object)
+		if rect then
+			rect.Bottom += below(object, card.Under)
+		end
+		return rect
 	elseif not card.List then
-		return rectOf(object)
+		return (if card.Soft then arrivalRect(object) else nil) or rectOf(object)
 	end
 	local all: Rect? = nil
 	for _, child in object:GetChildren() do
@@ -176,7 +216,7 @@ local function visibleCards(object: GuiObject, soft: boolean): { { Name: string,
 end
 
 -- Le rectangle qu'aura `object` à la place `rest` ; nil : tailles inconnues (écran pas encore dessiné).
-local function rectAt(object: GuiObject, rest: UDim2, scale: number?, anchor: Vector2?): Rect?
+function rectAt(object: GuiObject, rest: UDim2, scale: number?, anchor: Vector2?): Rect?
 	local parent: any = object.Parent
 	local size: Vector2? = object.AbsoluteSize
 	if parent == nil or parent.AbsoluteSize == nil or parent.AbsolutePosition == nil or size == nil or size.X <= 0 or size.Y <= 0 then
@@ -190,9 +230,28 @@ local function rectAt(object: GuiObject, rest: UDim2, scale: number?, anchor: Ve
 	return { Left = left, Top = top, Right = left + width, Bottom = top + height }
 end
 
+-- L-1053 : l'annonce d'un événement, sur l'écran neuf (attribut EventTopV4 : EventTopController). Une offre ne vient pas avec elle, et
+-- lui laisse la place si elle est déjà là.
+local function eventBefore(object: GuiObject): boolean
+	local screen = screenOf(object)
+	if screen == nil or screen.Name ~= OFFER_SCREEN or Players.LocalPlayer:GetAttribute("EventTopV4") ~= true then
+		return false
+	end
+	local events = if screen.Parent then screen.Parent:FindFirstChild("UI_EventTop") else nil
+	for _, name in EVENT_PANELS do
+		local panel = if events then events:FindFirstChild(name) else nil
+		if events and panel and shown(panel, events) then
+			return true
+		end
+	end
+	return false
+end
+
 function TopSpace.Taken(object: GuiObject, rest: UDim2, scale: number?): string?
 	if not TopSpace.On() then
 		return nil
+	elseif eventBefore(object) then
+		return "UI_EventTop"
 	end
 	local mine = rectAt(object, rest, scale)
 	if mine == nil then
@@ -216,6 +275,11 @@ function TopSpace.Below(object: GuiObject, rest: UDim2, scale: number?, anchor: 
 	end
 	local cards = visibleCards(object, false)
 	local screen = screenOf(object)
+	for _, card in CARDS do
+		if card.Under and screen and screen.Name == card.Screen and object.Name == card.Path then
+			mine.Bottom += below(object, card.Under) / math.max(scale or 1, 0.01)
+		end
+	end
 	local origin = if screen then screen.AbsolutePosition.Y else 0
 	-- Rangée des événements (EventTop/Under) : son bas, en px de l'écran entier.
 	local row = Players.LocalPlayer:GetAttribute("EventTopBottom")
@@ -319,7 +383,7 @@ function TopSpace.Crowded(): string?
 end
 
 function TopSpace.Leaving(object: GuiObject): boolean
-	local mine = rectOf(object)
+	local mine = arrivalRect(object) or rectOf(object)
 	for _, card in LEAVING do
 		local rect = shownRect(card, nil)
 		if rect and mine and touches(rect, mine) then
@@ -344,7 +408,7 @@ function TopSpace.ZoneBottom(): number?
 	if screen == nil or banner == nil or not screen:IsA("ScreenGui") or not banner:IsA("GuiObject") or banner:GetAttribute("Icon_Zone1") == nil or not shown(banner, screen) then
 		return nil
 	end
-	local rect = restRect(banner)
+	local rect = arrivalRect(banner) or restRect(banner)
 	return if rect then rect.Bottom - screen.AbsolutePosition.Y + GAP else nil
 end
 

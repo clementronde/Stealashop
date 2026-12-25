@@ -834,6 +834,9 @@ table.insert(UI.Screens, {
 		{ Path = "Difficulty", Class = "TextLabel" },
 		{ Path = "Banner.ZoneIcon", Class = "ImageLabel", Optional = true, Note = "pas d'emblème de zone (L-1045)" },
 		{ Path = "Banner.Band.Body.UIGradient", Class = "UIGradient", Optional = true, Note = "pas de couleur de zone (L-1045)" },
+		-- L-1053 (Features.TopAnnounceV4) : avec les attributs Name_Zone<n> (ColorSequence) de Banner, l'entrée de zone du 25/12.
+		{ Path = "Banner.ZoneName.Look", Class = "UIGradient", Optional = true, Note = "l'entrée de zone d'avant (L-1053)" },
+		{ Path = "Banner.ZoneShadow", Class = "TextLabel", Optional = true, Note = "le nom de la zone sans son ombre (L-1053)" },
 	} :: { Element },
 })
 -- Bulle des témoins (vague 30, liaison L-111 ; relevé de Studio du 2026-11-12, agents/wave30-studio.md) :
@@ -3334,6 +3337,10 @@ do
 	add("StartEvent.Pop", "TextLabel", { "EventTitle", "EventTimer", "BoostList.Template.Pop.FactorLabel", "MutationRow.EffectText", "MutationRow.MutationFactor" })
 	add("StartEvent.Pop", "ImageLabel", { "EventIcon", "BoostList.Template.Pop.Icon" })
 	add("StartEvent.Pop", "UIScale", { "EventIcon.PopScale", "EventTitle.PopScale", "EventTimer.PopScale", "MutationRow.PopScale", "BoostList.Template.Pop.PopScale" })
+	-- L-1053 (Features.TopAnnounceV4) : annonces du 25/12, dès qu'un Looks.<Id> porte AnnounceTitle ; ses autres attributs, facultatifs :
+	-- Action (« %d » = la zone), BoostLeft, AnnounceWidth ; son dégradé Announce.
+	table.insert(elements, { Path = "StartEvent.Pop.TitleShadow", Class = "TextLabel", Optional = true, Note = "le titre de l'annonce sans son ombre (L-1053)" })
+	table.insert(elements, { Path = "StartEvent.Pop.ActionText", Class = "TextLabel", Optional = true, Note = "l'annonce ne dit pas quoi faire (L-1053)" })
 	add("StartBoosts2.Pop", "TextLabel", { "EventTitleSide" })
 	for count = 2, 5 do
 		local root = `StartBoosts{count}.Pop`
