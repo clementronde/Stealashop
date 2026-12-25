@@ -143,11 +143,11 @@ local Dev: { [string]: number } = {
 	SpeedX2 = 3746305075, -- 15/12 : créé par Open Cloud (DEV), 19 R$
 	-- 14/12 (L-901, Features.LockOffersL901) : Lock 10 min, 30 R$ ; pas encore créé (« Soon »)
 	Lock10 = 3746305082, -- 15/12 : créé par Open Cloud (DEV), 30 R$
-	-- L-981 (Features.BaseShieldShop ; Config/BaseShield.Offers) : bouclier de base 1 h, 24 h, 72 h, 19 / 59 / 119 R$ ; pas
-	-- encore créés (au nom du groupe) : 0 = ni carte ni achat. PROD dans Config/Monetization.
-	BaseShield1h = 0,
-	BaseShield24h = 0,
-	BaseShield72h = 0,
+	-- L-981 (Features.BaseShieldShop ; Config/BaseShield.Offers) : bouclier de base 1 h, 24 h, 72 h, 19 / 59 / 119 R$ ; créés
+	-- par Open Cloud le 26/12 (oui de Cantin). PROD : dans Config/Monetization.
+	BaseShield1h = 3752439403,
+	BaseShield24h = 3752439406,
+	BaseShield72h = 3752439414,
 	-- L-817, L-905 (Features.ContextOffers ; Config/ContextOffers) : Lock 30 min, porte d'un coup, vitrine d'un coup, Quick Grab ;
 	-- pas encore créés (au nom du groupe) : 0 = jamais proposés. PROD dans Config/Monetization.
 	ShopLock30 = 0,

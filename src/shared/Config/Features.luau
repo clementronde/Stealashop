@@ -5209,10 +5209,10 @@ local Features = {
 	-- (sauvegardes, C2). false = ni attribut, ni refus, ni écriture de profil, exactement comme avant.
 	BaseShield = false,
 	BaseShieldDev = true,
-	-- L-981 : vente du bouclier en Robux (3 durées, Config/BaseShield.Offers). Éteint partout : aucun produit créé chez Roblox,
-	-- prix de Clément (23/12). En vente, Lock 10 min sort de la boutique. Demande aussi BaseShield. false = ni offre ni achat.
+	-- L-981 : vente du bouclier en Robux (3 durées, Config/BaseShield.Offers). DEV depuis le 26/12 (Cantin : « on fait aussi le bouclier
+	-- de base ») ; PROD : après la création des trois produits et son essai. Prix de Clément (23/12). En vente, Lock 10 min sort de la boutique. Demande aussi BaseShield. false = ni offre ni achat.
 	BaseShieldShop = false,
-	BaseShieldShopDev = false,
+	BaseShieldShopDev = true,
 	-- L-817, L-905 (Réserve, Cantin 14/12 : « ce sera pour le prochain ») : offres Robux selon l'endroit (ContextOfferService,
 	-- Config/ContextOffers). ContextOffers : l'effet de ce qui est payé et la proposition ; false = rien de proposé, un reçu reste
 	-- à Roblox, ce qui est déjà payé attend au profil, exactement comme avant pour tous. DEV seul depuis le 23/12, sans effet tant qu'aucun produit n'est créé.
