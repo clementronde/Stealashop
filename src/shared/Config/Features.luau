@@ -5859,6 +5859,12 @@ local Features = {
 	-- Récompense et sauvegarde : PROD après l'essai de Cantin (C2). false = comme avant ; qui l'avait en main reprend sa meilleure arme.
 	NightBatBat = false,
 	NightBatBatDev = true,
+	-- L-1055 (Clément 22/12, accord de Cantin 25/12) : panneau admin v16, ordinateur (UI_Admin_V16) et téléphone (UI_Admin_V16_Phone) :
+	-- événements choisis à plusieurs, recherche d'un joueur, confirmation avant une annonce et avant « tous les serveurs »
+	-- (Admin/PanelV16). Mêmes commandes et mêmes droits : le serveur ne change pas. Il faut aussi AdminPanelV5. Lu à chaque ouverture
+	-- du panneau. false, ou écran de l'appareil absent ou incomplet (Contract/UI.AdminV16Needed) = le panneau d'aujourd'hui.
+	AdminV16 = false,
+	AdminV16Dev = true,
 }
 
 export type Features = typeof(Features)

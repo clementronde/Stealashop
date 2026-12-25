@@ -3465,4 +3465,148 @@ table.insert(UI.Screens, {
 	} :: { Element },
 })
 
+-- L-1055 (Clément 22/12, validé ; docs/claude/notes/2026-12-25_admin_v16.md ; Features.AdminV16 / AdminV16Dev, Admin/PanelV16) : le
+-- panneau admin v16, ordinateur et téléphone. AdminV16Needed : ce qu'il faut pour ouvrir chaque écran (Admin/PanelV16 lit cette liste) ;
+-- un seul élément absent ou d'une autre classe = le panneau d'aujourd'hui. Le reste (soft) : la commande manque, l'écran s'ouvre.
+UI.AdminV16Needed = {} :: { [string]: { Element } }
+do
+	local function element(path: string, class: string?): Element
+		return { Path = path, Class = class or (if string.match(path, "Button$") then BUTTON else "GuiObject") }
+	end
+	local both = {
+		element("StatusLabel", "TextLabel"),
+		element("Header.CloseButton"),
+		element("Body"),
+		element("GiveSection.KindRow.ItemKindButton"),
+		element("GiveSection.ChoiceList.Template", BUTTON),
+		element("GiveSection.ChoiceList.Template.EntryName"),
+		element("AdminAbuseSection.EventList.Template", BUTTON),
+		element("AdminAbuseSection.EventList.Template.EntryName", "TextLabel"),
+		element("AdminAbuseSection.EventList.Template.Selected"),
+		element("AdminAbuseSection.LaunchEventButton"),
+		element("AdminAbuseSection.StopEventButton"),
+		element("AdminAbuseSection.ClearButton"),
+		element("AdminAbuseSection.MinutesBox", "TextBox"),
+		element("StatsSection.CashBox", "TextBox"),
+		element("StatsSection.GiveCashButton"),
+		element("StatsSection.SpeedBox", "TextBox"),
+		element("StatsSection.GiveSpeedButton"),
+		element("TeleportSection.ZoneList.Template", BUTTON),
+		element("TitlesSection.GiveTitleButton"),
+		element("TitlesSection.RemoveTitleButton"),
+		element("AnnounceSection.AnnounceBox", "TextBox"),
+		element("AnnounceSection.SecondsBox", "TextBox"),
+		element("AnnounceSection.SendAllButton"),
+		element("PollsSection.PollQuestionBox", "TextBox"),
+		element("PollsSection.AnswerBox1", "TextBox"),
+		element("PollsSection.AnswerBox2", "TextBox"),
+		element("PollsSection.PollDurationList.Template"),
+		element("PollsSection.LaunchPollButton"),
+		element("MailSection.DayList.Template"),
+		element("MailSection.MailList.Template"),
+		element("LogSection.LogList.Template"),
+		element("DangerSection.ResetList.Template"),
+		element("DangerSection.ResetProfileButton"),
+		element("ResetConfirm.ConfirmBox", "TextBox"),
+		element("ResetConfirm.ConfirmButton"),
+		element("ResetConfirm.CancelButton"),
+		element("ConfirmDialog.DialogText", "TextLabel"),
+		element("ConfirmDialog.DialogYesButton"),
+		element("ConfirmDialog.DialogNoButton"),
+	}
+	for _, tab in { "Give", "Abuse", "Stats", "Announce", "Polls", "Mail", "Log", "Reset" } do
+		table.insert(both, element(`Tabs.{tab}Tab`, "GuiObject"))
+	end
+	for _, row in { "Treadmill", "ShopLevel", "Rayons" } do
+		table.insert(both, element(`BaseSection.{row}Row.{row}MinusButton`))
+		table.insert(both, element(`BaseSection.{row}Row.{row}PlusButton`))
+	end
+	local own: { [string]: { Element } } = {
+		UI_Admin_V16 = {
+			element("TargetSection.PlayerList.Template", BUTTON),
+			element("AdminAbuseSection.SelectAllButton"),
+			element("AdminAbuseSection.FactorList.Template", BUTTON),
+			element("AdminAbuseSection.FactorBox", "TextBox"),
+			element("AdminAbuseSection.ScopeThisButton"),
+			element("AdminAbuseSection.ScopeAllButton"),
+			element("AdminAbuseSection.RunningList.Template"),
+			element("AdminAbuseSection.RunningList.Template.StopButton"),
+			element("AdminAbuseSection.StopAllButton"),
+		},
+		UI_Admin_V16_Phone = {
+			element("Header.PlayerMenuButton"),
+			element("Header.LiveMenuButton"),
+			element("PlayerMenu.PlayerList.Template", BUTTON),
+			element("LiveMenu.RunningList.Template"),
+			element("LiveMenu.RunningList.Template.StopButton"),
+			element("LiveMenu.StopAllButton"),
+			element("PlayerMenu.PlayerSearchBox", "TextBox"),
+			element("SearchRow.KindMenuButton"),
+			element("PowerMenuButton"),
+			element("ScopeMenuButton"),
+			element("PlayerSubTabs.SubMoneyButton"),
+			element("PlayerSubTabs.SubTeleportButton"),
+			element("PlayerSubTabs.SubTitlesButton"),
+			element("PlayerSubTabs.SubBaseButton"),
+		},
+	}
+	local soft: { Element } = {
+		element("ConfirmScrim"),
+		element("ConfirmDialog.DialogTitle", "TextLabel"),
+		element("ContextBar.EnvChip", "TextLabel"),
+		element("PlayerList.Template.EntryName", "TextLabel"),
+		element("PlayerList.Template.Selected"),
+		element("GiveSection.SearchBox", "TextBox"),
+		element("GiveSection.MutationButton"),
+		element("GiveSection.ChoiceList.Template.ItemIcon"),
+		element("GiveSection.KindRow.BoxKindButton"),
+		element("GiveSection.KindRow.TrailKindButton"),
+		element("GiveSection.KindRow.WeaponKindButton"),
+		element("GiveSection.KindRow.GamepassKindButton"),
+		element("GiveSection.KindRow.MegaKindButton"),
+		element("ForceSection.ForceButton"),
+		element("AdminAbuseSection.EventList.Template.StateLabel", "TextLabel"),
+		element("AdminAbuseSection.EventList.Template.RowIcon", "ImageLabel"),
+		element("RunningList.Template.EntryName", "TextLabel"),
+		element("RunningList.Template.StateLabel", "TextLabel"),
+		element("RunningList.Template.Icon", "ImageLabel"),
+		element("AnnounceSection.AnnounceCount", "TextLabel"),
+		element("AnnounceSection.ClearAnnounceButton"),
+		element("PollsSection.PollLive.EndPollButton"),
+	}
+	-- Ce qu'un seul des deux écrans a (relevé du DEV v3024 : tools/ironix/bancs/adminv16-banc/place-v3024.txt).
+	local ownSoft: { [string]: { Element } } = {
+		UI_Admin_V16 = {
+			element("AdminAbuseSection.AbuseStatus", "TextLabel"),
+			element("ForceSection.WeightBox", "TextBox"),
+			element("PollsSection.PollStatus", "TextLabel"),
+			element("PollsSection.PollLive.PollResultList.Template"),
+			element("MailSection.CountLabel", "TextLabel"),
+			element("Header.RoleChip", BUTTON),
+		},
+		UI_Admin_V16_Phone = {
+			element("PlayerMenuButton.TargetChipLabel", "TextLabel"),
+			element("PlayerList.Template.UserLabel", "TextLabel"),
+			element("PlayerList.Template.Avatar", "ImageLabel"),
+		},
+	}
+	for name, elements in own do
+		local needed = table.clone(both)
+		table.move(elements, 1, #elements, #needed + 1, needed)
+		UI.AdminV16Needed[name] = needed
+		local all: { Element } = {}
+		for note, list in {
+			["écran v16 incomplet : le panneau d'aujourd'hui s'ouvre (L-1055)"] = needed,
+			["la v16 s'ouvre sans lui (L-1055)"] = soft,
+			["cet écran s'ouvre sans lui (L-1055)"] = ownSoft[name],
+		} :: { [string]: { Element } } do
+			for _, entry in list do
+				local template = if string.match(entry.Path, "%.Template$") then true else nil
+				table.insert(all, { Path = entry.Path, Class = entry.Class, Template = template, Optional = true, Note = note })
+			end
+		end
+		table.insert(UI.Screens, { Name = name, Class = "ScreenGui", Optional = true, Elements = all })
+	end
+end
+
 return UI

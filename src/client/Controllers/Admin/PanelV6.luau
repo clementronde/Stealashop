@@ -374,6 +374,10 @@ local function paintMail(data: any)
 		if copy:IsA("TextButton") and Find.path(copy, "DayButton") == nil then
 			(copy :: any).Text = PanelV6.DayLabel(day)
 		end
+		if ctx.v16 ~= nil and Find.path(button, "Label") ~= nil then
+			setText(copy, "DayButton", "") -- L-1055 : écran v16, le jour est dans DayButton.Label
+			setText(button, "Label", PanelV6.DayLabel(day))
+		end
 		mark(copy, day == mailState.day)
 		if button:IsA("GuiButton") then
 			ctx.connect(ctx.activated(button):Connect(function()
