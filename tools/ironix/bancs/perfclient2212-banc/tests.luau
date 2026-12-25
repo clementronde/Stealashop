@@ -358,13 +358,21 @@ local function inviteRun(features)
 		CollectionService = CollectionService, Workspace = world, Players = { LocalPlayer = player }, ReplicatedStorage = { WaitForChild = function() return shared end },
 		RunService = { IsStudio = function() return false end, Heartbeat = { Connect = function(_, fn) table.insert(beats, fn) end } },
 	}
+	local clock, waiting = 0, {}
 	load(HUB, "HubController", {
 		game = { GetService = function(_, n) return services[n] end }, require = requireFake, workspace = world, warn = function() end,
 		script = { Parent = { WaitForChild = function(_, n) assert(n == "InviteController", n) return invite end } }, CFrame = CFrameFake, Vector3 = Vector3Fake,
+		task = { delay = function(s, fn) table.insert(waiting, { at = clock + s, fn = fn }) end },
 	}).Start()
-	local function stand(x) -- 1 s à cet endroit
+	local function stand(x, frames) -- 1,2 s à cet endroit
 		root.Position = vec(x, 3, 0)
-		for _ = 1, 50 do for _, fn in beats do fn(0.02) end end
+		for _ = 1, frames or 60 do
+			clock += 0.02
+			for _, fn in beats do fn(0.02) end
+			for i = #waiting, 1, -1 do
+				if waiting[i].at <= clock then table.remove(waiting, i).fn() end
+			end
+		end
 	end
 	local out = {}
 	local function cross(label) -- traverse la zone et ressort
@@ -380,11 +388,13 @@ local function inviteRun(features)
 	player:SetAttribute("Carrying", "Rare") stand(0) player:SetAttribute("Carrying", nil) stand(0)
 	table.insert(out, `lâché dedans {opened}`) -- rien ne s'ouvre tout seul
 	stand(50) cross("revenu")
+	stand(0, 25) stand(50) table.insert(out, `en courant {opened}`) -- 0,5 s dans la zone (Cantin 25/12 : essais)
+	stand(0, 30) stand(50, 5) stand(0, 30) stand(50) table.insert(out, `deux passages {opened}`) -- 0,6 s deux fois : jamais 1 s d'affilée
 	return table.concat(out, ", ")
 end
 do
-	local before = "libre 1, porte 2, rendu 3, tuto 4, tuto fini 5, lâché dedans 6, revenu 7"
-	local guarded = "libre 1, porte 1, rendu 2, tuto 2, tuto fini 3, lâché dedans 3, revenu 4"
+	local before = "libre 1, porte 2, rendu 3, tuto 4, tuto fini 5, lâché dedans 6, revenu 7, en courant 8, deux passages 10"
+	local guarded = "libre 1, porte 1, rendu 2, tuto 2, tuto fini 3, lâché dedans 3, revenu 4, en courant 4, deux passages 4"
 	local on, off = inviteRun(FEATURES), inviteRun(OFF)
 	check(off == before, `invitation, coupé : à chaque entrée, comme avant ({off})`)
 	check(on == (if EXPECT_ON then guarded else before), `invitation : ({on})`)

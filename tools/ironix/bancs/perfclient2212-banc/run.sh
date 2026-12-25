@@ -61,6 +61,8 @@ mutant "chance périmée au retour" ExclusiveShowcaseController 's/luckAsleep = 
 mutant "caisse pas trouvée" ExclusiveShowcaseController 's/scan\("#" \.\. SHOWCASE\.Model\)/scan(SHOWCASE.Model)/'
 mutant "étiquette pas trouvée" HubController 's/scan\("#" \.\. Hub\.LabelBillboard\)/scan(Hub.LabelBillboard)/'
 mutant "invitation ouverte un objet porté" HubController 's/return localPlayer:GetAttribute\("Carrying"\) ~= nil or /return /'
+mutant "invitation en traversant la zone" HubController 's/INVITE_STAY = 1/INVITE_STAY = 0/'
+mutant "deux passages courts comptés ensemble" HubController 's/mine == inviteEntry and //'
 mutant "invitation ouverte pendant le tuto" HubController 's/ or \(type\(step\) == "number" and step > 0\)//'
 mutant "achat tardif ignoré" OfflineController 's/not buying\(\) and not late/not buying()/'
 mutant "claim libre à 60 s" OfflineController 's/if doubleFix\(\) then BUY_OPEN_MAX else BUY_OPEN_TIMEOUT/BUY_OPEN_TIMEOUT/'
