@@ -1009,6 +1009,16 @@ refreshChoices = function(current: Screen)
 	if choices then
 		showFullNames(choices)
 	end
+	if choices and current.v16 ~= nil then -- L-1055 : la couleur de la rareté
+		local items = if isItem then optionalShared({ "Config", "Items" }) else nil
+		PanelV16.PaintChoices(choices.copies, function(id: string): string?
+			if kind.list == "Boxes" then
+				return id
+			end
+			local item = if items then items.ById[id] else nil
+			return if item then item.Rarity else nil
+		end)
+	end
 	if choices and fixesOn() then
 		for _, copy in choices.copies do
 			local id = copy:GetAttribute("EntryId")
@@ -2396,11 +2406,15 @@ local function bind(gui: ScreenGui)
 		end
 		pcall(PanelV5.BindEvents, v5, current.events, labels)
 	end
-	fill(current, listOf(gui, "ZoneList.Template"), AdminLists.Entries("Zones"), function(_id: string): boolean
+	local zones = listOf(gui, "ZoneList.Template")
+	fill(current, zones, AdminLists.Entries("Zones"), function(_id: string): boolean
 		return false
 	end, function(id: string)
 		send("Teleport", tonumber(id))
 	end)
+	if current.v16 ~= nil and zones then
+		PanelV16.PaintZones(zones.copies)
+	end
 
 	-- L-918 (maquette F2R v10) : ResetProfileButton ouvre ResetConfirm (Admin/PanelV5.BindReset) ; plus de double clic.
 	local resetTaken = v5 ~= nil and (v5 :: any).resetProfileTaken == true

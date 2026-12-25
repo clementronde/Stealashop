@@ -6,6 +6,9 @@ KIND = "Pc" -- appareil dit par HudDevice
 cache[module("HudDevice", UIF)] = { Kind = function() return KIND end }
 STARTER = node("StarterGui", "StarterGui")
 services.StarterGui = STARTER
+-- Couleurs lisibles : « #haut>#bas » pour un dégradé, le code lui-même pour une couleur.
+Color3.fromHex = function(hex) return hex end
+ColorSequence.new = function(top, bottom) return `{tostring(top)}>{tostring(bottom)}` end
 CLOSERS = {}
 Motion.SetCloser = function(gui, close) CLOSERS[gui] = close end
 CLOCK = 100
@@ -110,6 +113,12 @@ local function readScreen(screen)
 			end
 		end
 	end
+	-- Cartes : couleurs du modèle, et son dégradé (absent du relevé, vu dans la place le 25/12)
+	for _, path in { "EventList", "ZoneList", "ChoiceList" } do
+		local card = assert(find(gui, path):FindFirstChild("Template"), path)
+		find(card, "Fill_2").BackgroundColor3 = "modele"
+		node("UIGradient", "UIGradient", find(card, "Fill_3")).Color = "modele"
+	end
 	gui.Enabled = false
 	return gui
 end
@@ -143,6 +152,9 @@ function sentSince(from) -- commandes parties depuis le rang `from`
 		table.insert(out, last({ SENT[index] }))
 	end
 	return table.concat(out, " / ")
+end
+function colors(card) -- bord et dégradé d'une carte
+	return `{find(card, "Fill_2").BackgroundColor3} {find(card, "Fill_3.UIGradient").Color}`
 end
 function pumps(count)
 	for _ = 1, count do

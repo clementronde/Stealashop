@@ -41,6 +41,7 @@
 --   PanelV16.PaintTitle(ctx) ; PanelV16.PaintChoice(ctx, name?, item?) ; PanelV16.PaintPreview(ctx, text)
 --   PanelV16.PaintKind(ctx, buttons, chosen)            sorte de GIVE choisie
 --   PanelV16.PaintRunning(copy, template, id)           icône d'un rang de RunningList
+--   PanelV16.PaintZones(copies) ; PanelV16.PaintChoices(copies, rarityOf)   couleurs des cartes (celles de Clément)
 -- ctx : celui du panneau v5 (Admin/PanelV5), plus v16 (State), megaOn() et openMega().
 
 local Players = game:GetService("Players")
@@ -114,6 +115,52 @@ local SAMPLES: { [string]: { section: string, text: string } } = {
 }
 local FILLED_LATER = { "AbuseStatus", "CountLabel", "PollStatus", "ConfirmText", "TreadmillLevelLabel", "ShopLevelLevelLabel", "RayonsLevelLabel" }
 local MODEL_ICON = "Theme:Cloverfall" -- l'événement dont l'image est dans les modèles d'EventList et de RunningList
+-- Couleurs des cartes, relevées dans tools/clement/ui_admin_v16_2026-12-22.luau (entrées Sample_*) : bord (Fill_2), haut et bas du
+-- dégradé (Fill_3). Une carte qu'il n'a pas dessinée : PLAIN, le gris de sa « Safe zone ».
+type CardLook = { edge: string, top: string, bottom: string }
+local function look(edge: string, top: string, bottom: string): CardLook
+	return { edge = edge, top = top, bottom = bottom }
+end
+local PLAIN = look("#343948", "#858ea5", "#5d6781")
+local TRUCK = look("#1a4680", "#5da3ff", "#307ee6")
+local LUCK = look("#3c6618", "#94d65a", "#6db82c")
+local SPEED = look("#13597a", "#51c1f7", "#22a0dc")
+local VIOLET = look("#4a3280", "#aa82ff", "#8659e6")
+local EVENT_LOOKS: { [string]: CardLook } = { -- clé d'EventList
+	["Theme:Cloverfall"] = look("#1e6b2e", "#63de7d", "#36c153"),
+	["Theme:MoneyRain"] = look("#0c6251", "#45cfb5", "#15b092"),
+	["Theme:SpeedStorm"] = look("#805a00", "#ffc333", "#e6a200"),
+	["Theme:Disco"] = look("#74256b", "#ed6ede", "#d143c1"),
+	["Theme:MeteorShower"] = look("#803a13", "#ff9051", "#e66822"),
+	["Boost:Luck"] = LUCK,
+	["Boost:Cash"] = look("#76580b", "#f1c045", "#d59e14"),
+	["Boost:Speed"] = SPEED,
+	["Boost:Glass"] = look("#0c636f", "#47d1e5", "#16b2c8"),
+	["Boost:Trucks"] = TRUCK,
+	["Event:Truck"] = TRUCK,
+	["Event:Van"] = look("#414862", "#9ba7d0", "#7582b0"),
+	["Event:ItemRain"] = VIOLET,
+	["Event:LuckRush"] = LUCK, -- V0 : même effet que le boost
+	["Event:TrainingWeekend"] = SPEED, -- V0 : même effet que le boost
+}
+local ZONE_LOOKS: { [string]: CardLook } = { -- « 0 » = zone safe
+	["0"] = PLAIN,
+	["1"] = look("#643310", "#d4854c", "#b55c1c"),
+	["2"] = look("#15406b", "#5599de", "#2672c1"),
+	["3"] = look("#641e25", "#d2626e", "#b33543"),
+	["4"] = look("#50381e", "#b38d63", "#906636"),
+	["5"] = look("#392a6c", "#8e76e0", "#674cc2"),
+	["6"] = look("#104f47", "#4cb1a5", "#1c8e80"),
+}
+local RARITY_LOOKS: { [string]: CardLook } = {
+	Common = look("#464a54", "#a3aab9", "#7e8697"),
+	Uncommon = look("#10603c", "#4ccc92", "#1cac6b"),
+	Rare = look("#184678", "#59a3f3", "#2a7ed8"),
+	Epic = VIOLET, -- V0 : pas dans ses exemples, le violet de son ITEM RAIN
+	Legendary = look("#7a5400", "#f7b933", "#dc9700"),
+	Mythic = look("#78192d", "#f35b7b", "#d82d51"),
+	Secret = look("#701316", "#e65155", "#ca2227"),
+}
 local ALL_MARGIN = 0.5 -- s de plus que Admin.EventsAll.Cooldown entre deux StartEventAll
 
 local localPlayer = Players.LocalPlayer
@@ -139,6 +186,15 @@ local function mark(button: Instance?, on: boolean)
 	if button then
 		button:SetAttribute("Selected", on)
 		show(button:FindFirstChild("Selected", true), on)
+	end
+end
+
+local function paintCard(card: Instance, colors: CardLook)
+	local edge, face = card:FindFirstChild("Fill_2"), card:FindFirstChild("Fill_3")
+	local gradient = if face then face:FindFirstChildOfClass("UIGradient") else nil
+	if edge and edge:IsA("GuiObject") and gradient then
+		edge.BackgroundColor3 = Color3.fromHex(colors.edge)
+		gradient.Color = ColorSequence.new(Color3.fromHex(colors.top), Color3.fromHex(colors.bottom))
 	end
 end
 
@@ -703,6 +759,7 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 		paint()
 	end)
 	for index, copy in list.copies do
+		paintCard(copy, EVENT_LOOKS[entries[index].Key] or PLAIN)
 		local icon = Find.path(copy, "RowIcon")
 		if icon and icon:IsA("ImageLabel") and entries[index].Key ~= MODEL_ICON then
 			icon.Image = entries[index].Icon or "" -- sans icône connue (Config) : rien, jamais celle d'un autre
@@ -961,6 +1018,20 @@ function PanelV16.PaintRunning(copy: Instance, template: Instance, id: string)
 		image = if pill then pill.Icon else nil
 	end
 	icon.Image = image or ""
+end
+
+function PanelV16.PaintZones(copies: { GuiButton })
+	for _, copy in copies do
+		paintCard(copy, ZONE_LOOKS[tostring(copy:GetAttribute("EntryId"))] or PLAIN)
+	end
+end
+
+-- Cartes de GIVE à la couleur de leur rareté ; `rarityOf(id)` nil (arme, trail, gamepass…) : PLAIN.
+function PanelV16.PaintChoices(copies: { GuiButton }, rarityOf: (string) -> string?)
+	for _, copy in copies do
+		local rarity = rarityOf(tostring(copy:GetAttribute("EntryId")))
+		paintCard(copy, if rarity then RARITY_LOOKS[rarity] or PLAIN else PLAIN)
+	end
 end
 
 function PanelV16.PaintPlayers(copies: { GuiButton })
