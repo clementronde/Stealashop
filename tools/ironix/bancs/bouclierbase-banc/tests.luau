@@ -174,7 +174,7 @@ if SCENARIO == "dev" or SCENARIO == "prod" then
 	check(ok == DEV and (STORE[bob.UserId].BaseShieldTrial == true) == DEV, "/shield trial : donné au DEV, inerte en PROD")
 	check((left(bob) > 0) == DEV, "bouclier posé au DEV seulement")
 	local Live = sharedModule("LiveFeatures")
-	check(not Live.On("BaseShieldShop"), "vente coupée partout")
+	check(Live.On("BaseShieldShop") == DEV, "vente au DEV seulement (Cantin, 26/12)")
 elseif not ON then
 	section("coupé : rien n'est lu, refusé ni écrit")
 	local ada = join("Ada", profile(3600, { BaseShieldUntil = serverNow() + 86400 }))

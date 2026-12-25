@@ -16,19 +16,26 @@ end
 for _, name in { "RobuxShop", "VIPPass", "TrainingTiers", "CashTiers", "RobuxTierCards", "RobuxTierCardsV86", "UiMatchMockups", "RobuxShopFixes1612", "RobuxShopV26Fixes1612", "LockOffersL901", "ShopLock", "VipAndX2Boosts", "RobuxCatalogL950", "RobuxPriceStrict", "BaseShield" } do
 	switch(name, true)
 end
--- Le dépôt n'a aucun Id du bouclier et ne le vend pas : contrôlé sur les sources, avant les Ids de banc.
+-- Cantin, 26/12 : le bouclier se vend au DEV, avec les trois Ids de Roblox. PROD : trois Ids à 0 tant que les produits n'y sont pas
+-- créés, sinon trois Ids différents. Contrôlé sur les sources, avant les Ids de banc.
+local PROD_IDS = assert(string.match(SOURCES[M], "BaseShield1h = %d+, BaseShield24h = %d+, BaseShield72h = %d+"), "shopshield : Ids PROD introuvables")
+local function trio(text, pattern)
+	local a, b, c = string.match(text, pattern)
+	return if a == nil then "absents" elseif a == "0" and b == "0" and c == "0" then "zero" elseif a ~= b and b ~= c and a ~= c and #a >= 9 and #b >= 9 and #c >= 9 then "crees" else "melange"
+end
 SS_REPO = {
 	shop = string.match(SOURCES[F], "\n\tBaseShieldShop = (%a+),"),
 	shopDev = string.match(SOURCES[F], "\n\tBaseShieldShopDev = (%a+),"),
-	prod = string.find(SOURCES[M], "BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0", 1, true) ~= nil,
-	dev = string.find((string.gsub(SOURCES["shared/Config/ProductIds.luau"], "\r", "")), "\n\tBaseShield1h = 0,\n\tBaseShield24h = 0,\n\tBaseShield72h = 0,\n", 1, true) ~= nil,
+	prod = trio(PROD_IDS, "1h = (%d+), BaseShield24h = (%d+), BaseShield72h = (%d+)"),
+	dev = trio((string.gsub(SOURCES["shared/Config/ProductIds.luau"], "\r", "")), "\n\tBaseShield1h = (%d+),\n\tBaseShield24h = (%d+),\n\tBaseShield72h = (%d+),\n"),
 }
 switch("BaseShieldShop", SS_PASS ~= "eteint")
 switch("BaseShieldShopDev", SS_PASS ~= "eteint")
 switch("RobuxPriceCenter", SS_PASS ~= "coupe")
 switch("RobuxPriceCenterDev", SS_PASS ~= "coupe")
-if SS_PASS ~= "id0" then
-	replace(M, "BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0", "BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103")
+local BANC_IDS = if SS_PASS ~= "id0" then "BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103" else "BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0"
+if BANC_IDS ~= PROD_IDS then
+	replace(M, PROD_IDS, BANC_IDS)
 end
 
 local MUTANTS = {

@@ -158,9 +158,9 @@ local function el(key, name)
 	return c and c:FindFirstChild(name, true)
 end
 
-section(`D0 le dépôt ne vend pas le bouclier ({PASS})`)
-check(SS_REPO.shop == "false" and SS_REPO.shopDev == "false", `BaseShieldShop éteint partout ({SS_REPO.shop}, {SS_REPO.shopDev})`)
-check(SS_REPO.prod and SS_REPO.dev, "Ids du bouclier à 0 (PROD et DEV) : aucun produit inventé")
+section(`D0 le bouclier se vend au DEV ({PASS})`)
+check(SS_REPO.shopDev == "true" and SS_REPO.dev == "crees", `vente au DEV, trois produits créés ({SS_REPO.shopDev}, {SS_REPO.dev})`)
+check(SS_REPO.prod == "zero" or SS_REPO.prod == "crees", `PROD : trois Ids à 0, ou trois Ids créés ({SS_REPO.prod})`)
 
 click(hudButton(HUD, "RobuxShopButton"))
 section(`O1 ouverture ({PASS})`)
