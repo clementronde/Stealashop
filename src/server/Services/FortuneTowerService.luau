@@ -66,6 +66,14 @@
 --       workspace:SetAttribute("FortuneTest", "Seal")   -- la vitrine en jeu se referme tout de suite
 --   Le service lit l'attribut, l'efface et agit, même de nuit ou seul. Hors de Studio, rien n'est écouté.
 --
+-- L-1050 point 16 (25/12) : la place est choisie Cutscene.AnnounceTime s avant l'arrivée (Config/FortuneTower) et annoncée par les
+-- attributs VaultPosition et VaultZone du Workspace (zone du repère, sinon FortuneTower.Zone), retirés dès que la vitrine est
+-- cassée, refermée ou partie. L'heure d'arrivée ne change pas ; déjà due (elle attendait la nuit, un camion ou un joueur) ou lancée
+-- à la main, elle vient une seconde après l'annonce, ou tout de suite si la scène est coupée. Features.VaultCutscene / …Dev, relu à chaque vitrine : elle tombe du
+-- ciel chez les joueurs (FortuneTowerController, attribut ArriveEndsAt de la vitrine) et la caméra y va (TruckSceneController,
+-- attribut VaultSpawnedAt) ; jusqu'à ArriveEndsAt sa porte ne prend aucun coup et ceux qui regardent sont protégés
+-- (Truck/SceneSafe). Coupé : posée d'un coup, frappée tout de suite, comme avant.
+--
 -- API (serveur, vague 39) : Force(« Spawn » | « Open » | « Seal ») → (ok, message), pour AdminService (commande
 -- StartEvent, événements Fortune, FortuneOpen, FortuneSeal) et le crochet de test. Le camion
 -- (TruckEventService) n'apparaît pas tant qu'une vitrine est en jeu (tag FortuneVault). Posé par ce service, lu par FortuneTowerController : le tag FortuneVault et les
@@ -103,9 +111,26 @@ type Vault = {
 	WindowId: string,
 	EndsAt: number, -- os.clock()
 	State: "Active" | "Open",
+	HitFrom: number, -- os.clock() : aucun coup sur la porte avant (L-1050 point 16)
 }
 
-
+-- L-1050 point 16 : vitrine annoncée, pas encore posée ; ce que les attributs du Workspace disent en ce moment.
+type Announced = { Frame: CFrame, Zone: number, At: number, Forced: boolean }
+local Arrival = { Waiting = nil :: Announced?, Position = nil :: Vector3?, Zone = 0 }
+local function optional(find: () -> Instance?): any -- absent des faux arbres des bancs plus anciens : scène coupée
+	local ok, result = pcall(function(): any
+		local module = find()
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end
+Arrival.Live = optional(function(): Instance?
+	return Shared:FindFirstChild("LiveFeatures")
+end)
+Arrival.Safe = optional(function(): Instance?
+	local folder = script.Parent:FindFirstChild("Truck")
+	return if folder then folder:FindFirstChild("SceneSafe") else nil
+end)
 
 -- Noms proposés à Clément (Contract/Models.FortuneVault, facultatif ; L-108 point 8).
 local VAULT_ASSET = "ENV_Event_FortuneVault"
@@ -133,6 +158,7 @@ local NUMBER_ATTRIBUTE = "VaultNumber"
 local SPAWNED_AT_ATTRIBUTE = "SpawnedAt"
 local ENDS_AT_ATTRIBUTE = "EndsAt"
 local OPENED_AT_ATTRIBUTE = "OpenedAt"
+local ARRIVE_ENDS_AT_ATTRIBUTE = "ArriveEndsAt" -- L-1050 point 16 : fin de l'arrivée (heure serveur), lue par FortuneTowerController
 local TEST_ATTRIBUTE = "FortuneTest" -- Studio seulement, voir l'en-tête
 local STORE_PREFIX = "Truck_Fortune_"
 
@@ -311,18 +337,19 @@ local function corridor(zone: number): (Vector3, Vector3?)
 	return Vector3.xAxis, gate
 end
 
--- Pivot de la vitrine (voir l'en-tête, point 1), ou nil.
-local function spawnFrame(): CFrame?
+-- Pivot de la vitrine (voir l'en-tête, point 1), ou nil, et zone de son repère (sinon FortuneTower.Zone).
+local function spawnFrame(): (CFrame?, number)
 	local zone = FortuneTower.Zone
-	local points: { CFrame } = {}
+	local points: { { Frame: CFrame, Zone: number } } = {}
 	for _, instance in CollectionService:GetTagged(SPAWN_TAG) do
 		local frame = frameOf(instance)
 		if frame and inMap(instance) then
-			table.insert(points, frame)
+			table.insert(points, { Frame = frame, Zone = zoneOf(instance) or zone })
 		end
 	end
 	if #points > 0 then
-		return points[random:NextInteger(1, #points)]
+		local point = points[random:NextInteger(1, #points)]
+		return point.Frame, point.Zone
 	end
 	local direction, gate = corridor(zone)
 	local sum, count = Vector3.zero, 0
@@ -339,11 +366,11 @@ local function spawnFrame(): CFrame?
 	elseif gate then
 		center = gate
 	else
-		return nil
+		return nil, zone
 	end
 	local spot = center + direction * FortuneTower.ComputedOffset
 	local position = Vector3.new(spot.X, groundY(spot, center.Y), spot.Z)
-	return CFrame.lookAt(position, position - direction) -- face avant (−Z) vers les joueurs qui arrivent
+	return CFrame.lookAt(position, position - direction), zone -- face avant (−Z) vers les joueurs qui arrivent
 end
 
 -- Modèle de Clément, ou nil.
@@ -412,11 +439,53 @@ end
 
 -- Vitrine ---------------------------------------------------------------------------------------------
 
+-- L-1050 point 16 : annonce (attributs du Workspace), coups refusés et protection pendant l'arrivée.
+function Arrival.On(): boolean
+	return Arrival.Live ~= nil and Arrival.Safe ~= nil and Arrival.Live.On("VaultCutscene") == true
+end
+
+function Arrival.Announce(position: Vector3, zone: number)
+	Arrival.Position, Arrival.Zone = position, zone
+	Workspace:SetAttribute("VaultZone", zone)
+	Workspace:SetAttribute("VaultPosition", position)
+end
+
+function Arrival.Refresh(now: number)
+	if Arrival.Position == nil then
+		return
+	end
+	Workspace:SetAttribute("VaultZone", Arrival.Zone) -- EventTopService l'efface sans vitrine à suivre ; même valeur : aucun envoi
+	if Arrival.Safe ~= nil then
+		Arrival.Safe.Step(now)
+	end
+end
+
+function Arrival.Clear()
+	Arrival.Waiting = nil
+	if Arrival.Position == nil then
+		return
+	end
+	Arrival.Position = nil
+	if Arrival.Safe ~= nil then
+		Arrival.Safe.Clear()
+	end
+	for _, name in { "VaultSpawnedAt", "VaultPosition", "VaultZone" } do
+		Workspace:SetAttribute(name, nil)
+	end
+end
+
+-- Coup refusé jusqu'à la fin de l'arrivée : les joueurs voient encore la vitrine tomber.
+local function hitGate(_player: Player, windowId: string, _kind: string, _model: Model): boolean
+	local vault = current
+	return not (vault ~= nil and vault.WindowId == windowId and os.clock() < vault.HitFrom)
+end
+
 local function removeVault(vault: Vault, message: string?)
 	if current ~= vault then
 		return
 	end
 	current = nil
+	Arrival.Clear()
 	WindowService.RemoveTarget(vault.WindowId)
 	pushOut(vault.Model, "quand elle s'est refermée") -- vague 42 : jamais enfermé
 	removeShelf(vault)
@@ -426,7 +495,7 @@ local function removeVault(vault: Vault, message: string?)
 	end
 end
 
-local function spawnVault(): boolean
+local function spawnVault(announced: Announced?): boolean
 	local template = findTemplate()
 	local model: Model
 	if template then
@@ -443,7 +512,12 @@ local function spawnVault(): boolean
 		warnOnce("template", `{VAULT_ASSET} introuvable dans ReplicatedStorage/{ASSETS_NAME} (ni ServerStorage) : pas de vitrine`)
 		return false
 	end
-	local frame = spawnFrame()
+	local frame: CFrame?, zone: number = nil, FortuneTower.Zone
+	if announced then
+		frame, zone = announced.Frame, announced.Zone
+	else
+		frame, zone = spawnFrame()
+	end
 	if frame == nil then
 		model:Destroy()
 		warnOnce("frame", `zone {FortuneTower.Zone} : ni point {SPAWN_TAG}, ni magasin, ni arche dans la map : pas de vitrine`)
@@ -459,10 +533,14 @@ local function spawnVault(): boolean
 	vaultCount += 1
 	local serverNow = Workspace:GetServerTimeNow()
 	model.Name = VAULT_NAME
-	model:SetAttribute(ZONE_ATTRIBUTE, FortuneTower.Zone)
+	model:SetAttribute(ZONE_ATTRIBUTE, zone)
 	model:SetAttribute(NUMBER_ATTRIBUTE, vaultCount)
 	model:SetAttribute(SPAWNED_AT_ATTRIBUTE, serverNow)
 	model:SetAttribute(ENDS_AT_ATTRIBUTE, serverNow + FortuneTower.Lifetime)
+	local arriving = Arrival.On()
+	if arriving then
+		model:SetAttribute(ARRIVE_ENDS_AT_ATTRIBUTE, serverNow + FortuneTower.Cutscene.Length)
+	end
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:PivotTo(frame)
 	model.Parent = Workspace
@@ -479,12 +557,35 @@ local function spawnVault(): boolean
 		WindowId = windowId,
 		EndsAt = os.clock() + FortuneTower.Lifetime,
 		State = "Active",
+		HitFrom = if arriving then os.clock() + FortuneTower.Cutscene.Length else -math.huge,
 	}
+	Arrival.Announce(frame.Position, zone)
+	if arriving then
+		Arrival.Safe.Grant(FortuneTower.Cutscene) -- avant l'annonce : un client occupé rend la sienne aussitôt
+		Workspace:SetAttribute("VaultSpawnedAt", serverNow)
+	end
 	notifyAll(FortuneTower.Messages.Spawned)
 	local p = frame.Position
 	log(
-		`vitrine n° {vaultCount} en zone {FortuneTower.Zone} ({math.round(p.X)}, {math.round(p.Y)}, {math.round(p.Z)}), {FortuneTower.MaxHP} PV, se referme dans {FortuneTower.Lifetime} s`
+		`vitrine n° {vaultCount} en zone {zone} ({math.round(p.X)}, {math.round(p.Y)}, {math.round(p.Z)}), {FortuneTower.MaxHP} PV, se referme dans {FortuneTower.Lifetime} s`
 	)
+	return true
+end
+
+-- L-1050 point 16 : annonce une vitrine due à l'heure `due` (os.clock()), avec AnnounceTime s devant elle si la scène est allumée ;
+-- rien à attendre (due, scène coupée) : posée tout de suite, comme avant. Sans modèle ou sans place : spawnVault dit pourquoi.
+local function callVault(due: number, forced: boolean): boolean
+	local now = os.clock()
+	local at = if Arrival.On() then math.max(due, now + FortuneTower.Cutscene.AnnounceTime) else due
+	local frame: CFrame?, zone: number = nil, FortuneTower.Zone
+	if at > now and (IS_STUDIO or findTemplate() ~= nil) then
+		frame, zone = spawnFrame()
+	end
+	if frame == nil then
+		return spawnVault(nil)
+	end
+	Arrival.Announce(frame.Position, zone)
+	Arrival.Waiting = { Frame = frame, Zone = zone, At = at, Forced = forced }
 	return true
 end
 
@@ -603,7 +704,9 @@ local function openVault(vault: Vault, breaker: Player?)
 		return
 	end
 	vault.State = "Open"
+	Arrival.Clear()
 	local model = vault.Model
+	model:SetAttribute(ARRIVE_ENDS_AT_ATTRIBUTE, nil) -- cassée en pleine arrivée : remise à sa place chez les joueurs avant la casse
 	local window = Find.path(model, WINDOW_NAME)
 	if window then
 		hideAll(window, false)
@@ -722,17 +825,37 @@ local function step()
 	if vault then
 		if vault.Model.Parent == nil then
 			current = nil -- retirée par quelqu'un d'autre
-		elseif vault.State == "Active" and now >= vault.EndsAt then
+			Arrival.Clear()
+			return
+		end
+		Arrival.Refresh(now)
+		if vault.State == "Active" and now >= vault.EndsAt then
 			log(`vitrine n° {vault.Number} pas cassée en {FortuneTower.Lifetime} s : refermée`)
 			removeVault(vault, FortuneTower.Messages.Sealed)
 		end
 		return
 	end
-	if not ENABLED or now < nextSpawnAt or spawnBlocker() ~= nil then
+	local waiting = Arrival.Waiting
+	if waiting then -- annoncée, pas encore posée
+		Arrival.Refresh(now)
+		if now < waiting.At then
+			return
+		end
+		Arrival.Waiting = nil
+		if not waiting.Forced and spawnBlocker() ~= nil then
+			Arrival.Clear() -- la nuit ou un camion est arrivé entre-temps : elle attend, comme avant
+			nextSpawnAt = now
+		elseif not spawnVault(waiting) then
+			Arrival.Clear()
+		end
 		return
 	end
-	nextSpawnAt = now + randomInterval()
-	spawnVault()
+	local due = nextSpawnAt
+	if not ENABLED or now < due - FortuneTower.Cutscene.AnnounceTime - TICK or spawnBlocker() ~= nil then
+		return
+	end
+	nextSpawnAt = math.max(due, now) + randomInterval()
+	callVault(due, false)
 end
 
 local function onPhaseChanged(phase: string, previous: string)
@@ -784,10 +907,11 @@ function FortuneTowerService.Force(action: string): (boolean, string)
 		if vault then
 			removeVault(vault, nil)
 		end
-		if not spawnVault() then
+		Arrival.Clear()
+		if not callVault(os.clock(), true) then
 			return false, "No Fortune vault could spawn (see the output)."
 		end
-		return true, `Fortune vault {vaultCount} spawned`
+		return true, if Arrival.Waiting then `Fortune vault {vaultCount + 1} is coming` else `Fortune vault {vaultCount} spawned`
 	end
 	return false, "Unknown Fortune Tower action."
 end
@@ -798,6 +922,10 @@ end
 -- (faux, raison) : « NoneRunning » (aucune vitrine) ou « Opened » (vitrine ouverte).
 function FortuneTowerService.Stop(): (boolean, string?)
 	local vault = current
+	if vault == nil and Arrival.Waiting ~= nil then
+		Arrival.Clear() -- annoncée, pas encore posée
+		return true, nil
+	end
 	if vault == nil then
 		return false, "NoneRunning"
 	end
@@ -848,6 +976,14 @@ function FortuneTowerService.Init()
 		log("StoreHeistService.AddEventShelf indisponible : la vitrine s'ouvrira sans colis (plus de colis porté)")
 	end
 	WindowService.OnBroken(onBroken)
+	-- Accès protégé : les faux WindowService des bancs n'ont pas tous AddHitGate.
+	local addHitGate: ((gate: typeof(hitGate)) -> ())? = (WindowService :: any).AddHitGate
+	if addHitGate then
+		addHitGate(hitGate)
+	end
+	if Arrival.Safe ~= nil then
+		Arrival.Safe.Init()
+	end
 	NightCycleService.OnPhaseChanged(onPhaseChanged)
 end
 

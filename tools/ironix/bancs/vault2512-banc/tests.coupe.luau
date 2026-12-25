@@ -1,0 +1,42 @@
+--!nocheck
+-- Interrupteur coupé : posé d'un coup, frappé tout de suite, aucune scène ; seuls VaultPosition et VaultZone s'ajoutent. EventTop coupé
+-- aussi : EventTopService efface VaultZone toutes les 0,5 s, FortuneTowerService la repose.
+advance(1)
+local links = HEARTBEAT:ConnectionCount()
+giveTool(BOB, "Bat")
+moveTo(BOB, Vector3.new(625, 3, 0), EX)
+moveTo(ALICE, Vector3.new(640, 3, 0), EX) -- dans la vitrine : posée devant, comme avant
+local ok, message = spawnVault()
+local vault = coffre()
+check(ok and message == "Fortune vault 1 spawned" and vault ~= nil, "lancé à la main : posé tout de suite, " .. tostring(message))
+check(offPlace(vault) < 1e-9 and vault:GetAttribute("ArriveEndsAt") == nil and Workspace:GetAttribute("VaultSpawnedAt") == nil, "à sa place dès la première image, sans heure d'arrivée")
+check(near(ALICE.Character:GetPivot().Position.X, 624.5, 0.01), `le joueur pris dedans est posé devant ({ALICE.Character:GetPivot().Position.X})`)
+check((Workspace:GetAttribute("VaultPosition") - VAULT_AT).Magnitude < 1e-6 and Workspace:GetAttribute("VaultZone") == 5, "place et zone dites, pour les annonces")
+check(#STREAMS == 0 and #dossiers() == 0 and not Scene.IsPlaying() and next(BINDS) == nil and HUD.Enabled, "ni rue demandée, ni or, ni caméra")
+check(HEARTBEAT:ConnectionCount() == links, "aucun travail par image en plus")
+check(not safeOf(ALICE) and not safeOf(BOB) and done() == 0, "personne n'est protégé, rien n'est envoyé")
+check(bar() ~= nil and bar().Enabled, "barre de PV tout de suite")
+local hp = vault:GetAttribute("HP")
+fireAs(BOB, "HitWindow", vault:GetAttribute("WindowId"))
+advance(0.2)
+check(hp - vault:GetAttribute("HP") == 10, "le premier coup compte, à 0 s")
+local gap, longest = 0, 0
+ON_FRAME = function() if Workspace:GetAttribute("VaultZone") == 5 then gap = 0 else gap += FRAME longest = math.max(longest, gap) end end
+advance(4)
+ON_FRAME = nil
+check(longest <= 0.12, `zone jamais absente plus d'un dixième de seconde ({longest})`)
+check(heard("SFX_TruckHit") == 0 and offPlace(vault) < 1e-9 and BULK == 0, "il n'a pas bougé, aucun choc")
+check(select(1, FT.Force("Open")) and vault.Window.Transparency == 1 and SHELVES[1].Zone == 6 and #SHELVES[1].Spots == 6, "ouvert : 6 caisses de zone 6")
+flush()
+advance(1.2)
+check(noAttrs(), "attributs retirés à la casse")
+advance(61, 0.1)
+check(coffre() == nil, "retiré 60 s après, comme avant")
+check(select(1, FT.Force("Spawn")) and select(1, FT.Force("Seal")) and coffre() == nil, "refermé")
+flush()
+advance(1)
+check(noAttrs(), "attributs retirés à la fermeture")
+check(#notifies("sealed itself. Too slow!") >= 1, "message de fermeture d'aujourd'hui")
+check(logCount("FortuneTowerService]", "WARN") == 0, "aucun avertissement du service")
+clearLog()
+check(WARNED == 0, "aucun avertissement du client")

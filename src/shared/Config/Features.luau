@@ -5814,6 +5814,12 @@ local Features = {
 	-- absente = une offre après l'autre, comme avant, exactement.
 	RevengeList = false,
 	RevengeListDev = true,
+	-- L-1050 point 16 (Clément 25/12) : l'arrivée du coffre de la Fortune Tower, 2,95 s : il tombe du ciel, la porte s'ouvre, l'or déborde,
+	-- elle claque ; la caméra du camion y emmène qui est libre (Truck/CoffreArrivee, Truck/Scene, FortuneTowerService). Pendant ce temps, sa
+	-- porte ne prend aucun coup et ceux qui regardent sont protégés. Ni butin, ni PV, ni durée. Lu à chaque coffre. false = il apparaît
+	-- posé, sans caméra, comme avant.
+	VaultCutscene = false,
+	VaultCutsceneDev = true,
 }
 
 export type Features = typeof(Features)

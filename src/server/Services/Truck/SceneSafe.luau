@@ -13,8 +13,11 @@
 --     autre joueur ; ou frappe quelqu'un ou une vitre (écouteurs de BatService et de WindowService).
 -- Jamais donnée à un joueur qui n'est pas libre à ce moment : ni voleur, ni porteur, ni poursuivi.
 -- Ne protège pas sa boutique : sa scène s'arrête à l'alerte de vol (TruckSceneController).
+-- L-1050 point 16 : la même pour ceux qui regardent arriver le coffre de la Fortune Tower (FortuneTowerService, Grant(sa durée et
+-- ses réglages)). Un seul événement à la fois : une nouvelle protection remplace celle d'avant.
 --
--- API (serveur, sans yield) : Init() · Grant() · Step(now) · Drop(player) · Clear() · Length() -> number
+-- API (serveur, sans yield) : Init() · Grant(show?) · Step(now) · Drop(player) · Clear() · Length() -> number
+--   show : { Length, SafeSettle, SafeMove } ; nil : la scène du camion
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,7 +28,10 @@ local TruckEvent = require(Shared.Config.TruckEvent)
 local ATTRIBUTE = "TruckSceneSafe" -- mêmes lettres dans BatService et GuardService
 
 type Safe = { Since: number, From: Vector3? }
+export type Show = { Length: number, SafeSettle: number, SafeMove: number }
 local safe: { [Player]: Safe } = {}
+local shown: Show? = nil -- la scène protégée ; nil : celle du camion
+local started = false
 
 local SceneSafe = {}
 
@@ -52,6 +58,9 @@ local function says(name: string, method: string, player: Player): boolean
 end
 
 function SceneSafe.Length(): number
+	if shown then
+		return shown.Length
+	end
 	local cut = TruckEvent.Cutscene
 	local impact = TruckEvent.ArriveDriveTime + TruckEvent.ArriveSkidTime + TruckEvent.ArriveTipTime
 	return impact + (cut.Plans[#cut.Plans].After :: number) + cut.ReturnTime
@@ -108,8 +117,9 @@ function SceneSafe.Clear()
 	end
 end
 
-function SceneSafe.Grant()
+function SceneSafe.Grant(show: Show?)
 	SceneSafe.Clear()
+	shown = show
 	local now = os.clock()
 	for _, player in Players:GetPlayers() do
 		if rootOf(player) ~= nil and not busy(player) then
@@ -123,7 +133,7 @@ function SceneSafe.Step(now: number)
 	if next(safe) == nil then
 		return
 	end
-	local cut = TruckEvent.Cutscene
+	local cut: { SafeSettle: number, SafeMove: number } = shown or TruckEvent.Cutscene
 	for player, state in table.clone(safe) do
 		local root = rootOf(player)
 		if root == nil or now - state.Since >= SceneSafe.Length() or busy(player) then
@@ -140,6 +150,10 @@ function SceneSafe.Step(now: number)
 end
 
 function SceneSafe.Init()
+	if started then
+		return -- camion et coffre l'appellent tous les deux
+	end
+	started = true
 	local ok, err = pcall(function()
 		local Net = require(Shared.Net.Net) :: any
 		Net.Server.TruckSceneDone:Connect(SceneSafe.Drop)

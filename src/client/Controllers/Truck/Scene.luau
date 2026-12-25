@@ -3,6 +3,8 @@
 -- Lancée par TruckSceneController. Caméra : Truck/Shots ; portes et caisses : Truck/Cargo ; fumée : Truck/Smoke ; textes :
 -- partie Scene de UI_TruckGuide (absente : la scène se joue sans texte). Temps comptés depuis l'apparition du camion, heure du
 -- serveur ; valeurs dans Config/TruckEvent.Cutscene.
+-- L-1050 point 16 : la même scène pour l'arrivée du coffre de la Fortune Tower (Truck.Event, donné par TruckSceneController) : mêmes
+-- conditions, même caméra, même sortie, avec ses plans à lui ; ni portes et caisses, ni fumée, ni textes, ni alarme du camion.
 --
 -- Une seule sortie, finish : tout ce que la scène a pris (caméra, champ, HUD, marche, fumée, copie du camion, textes) est rendu
 -- là, chaque morceau protégé des autres, au plus tard EndMargin s après la fin prévue. Elle s'arrête à la première image où :
@@ -14,7 +16,7 @@
 --
 -- API (client) :
 --   Scene.Busy() -> string?       pourquoi la scène ne peut pas se jouer maintenant (nil : elle peut)
---   Scene.Play(truck, done) -> boolean     truck : { Zone, Spawn, SpawnedAt } ; done(raison) une seule fois, à la fin
+--   Scene.Play(truck, done) -> boolean     truck : { Zone, Spawn, SpawnedAt, Event? } ; done(raison) une seule fois, à la fin
 --   Scene.Stop(reason)
 --   Scene.IsPlaying() -> boolean
 --   Scene.Street() -> Vector3     sens de la rue, à plat
@@ -45,10 +47,18 @@ local CAMERA_STEP, WALK_STEP = "TruckSceneCamera", "TruckSceneWalk"
 local TRUCK_TAG = "EventTruck"
 local FOV_BASE = "UnboxFovBase" -- attribut de la caméra lu par UiFeelController : le vrai champ, si une poursuite commence
 
-export type Truck = { Zone: number, Spawn: CFrame, SpawnedAt: number }
+-- Ce qui arrive, s'il ne s'agit pas du camion.
+export type Event = {
+	Cut: any, -- même forme que TruckEvent.Cutscene : caméra (Truck/Shots), TruckBy, EndMargin
+	Impact: number, -- s après l'apparition
+	Tag: string, -- tag de son modèle, cherché à sa place
+	Side: number?, -- côté de la rue du Z de ses plans ; nil : lu sur le repère, comme le camion
+}
+export type Truck = { Zone: number, Spawn: CFrame, SpawnedAt: number, Event: Event? }
 type Session = {
 	View: Shots.View,
 	Truck: Truck,
+	Event: Event,
 	Camera: Camera,
 	CameraType: Enum.CameraType,
 	Fov: number,
@@ -61,6 +71,13 @@ type Session = {
 	Crashed: boolean,
 	Alarmed: boolean,
 	Done: (reason: string) -> (),
+}
+
+local TRUCK: Event = {
+	Cut = CUT,
+	Impact = TruckEvent.ArriveDriveTime + TruckEvent.ArriveSkidTime + TruckEvent.ArriveTipTime,
+	Tag = TRUCK_TAG,
+	Side = nil,
 }
 
 local Scene = {}
@@ -322,9 +339,10 @@ local function finish(current: Session, reason: string)
 	current.Done(reason)
 end
 
-local function truckHere(position: Vector3): boolean
-	for _, model in CollectionService:GetTagged(TRUCK_TAG) do
-		if model:IsA("Model") and model:IsDescendantOf(Workspace) and (model:GetPivot().Position - position).Magnitude < 5 then
+-- À plat : le coffre est encore en l'air quand la caméra arrive.
+local function arrived(tag: string, position: Vector3): boolean
+	for _, model in CollectionService:GetTagged(tag) do
+		if model:IsA("Model") and model:IsDescendantOf(Workspace) and ((model:GetPivot().Position - position) * Vector3.new(1, 0, 1)).Magnitude < 5 then
 			return true
 		end
 	end
@@ -343,7 +361,7 @@ local function step(current: Session): string?
 	local t = Workspace:GetServerTimeNow() - truck.SpawnedAt
 	if t >= Shots.End(view) then
 		return "End"
-	elseif t >= CUT.TruckBy and t < view.Impact and not truckHere(truck.Spawn.Position) then
+	elseif t >= current.Event.Cut.TruckBy and t < view.Impact and not arrived(current.Event.Tag, truck.Spawn.Position) then
 		return "NoTruck"
 	end
 	local eye, at, fov = Shots.At(view, t, current.Root.Position - view.Root)
@@ -355,6 +373,9 @@ local function step(current: Session): string?
 	current.Camera.Focus = CFrame.new(at)
 	current.Camera.FieldOfView = fov
 	current.Written = frame
+	if current.Event ~= TRUCK then
+		return nil -- le reste est au camion ; le coffre bouge et sonne sans la scène (FortuneTowerController)
+	end
 
 	local api = controller("TruckController")
 	if current.Cargo == nil and api then
@@ -438,18 +459,21 @@ function Scene.Play(truck: Truck, done: (reason: string) -> ()): boolean
 	end
 	local camera = Workspace.CurrentCamera :: Camera
 	local way = Scene.Street()
+	local event = truck.Event or TRUCK
 	local current: Session = {
 		View = Shots.New({
-			Impact = TruckEvent.ArriveDriveTime + TruckEvent.ArriveSkidTime + TruckEvent.ArriveTipTime,
+			Cut = event.Cut,
+			Impact = event.Impact,
 			Spawn = truck.Spawn.Position,
 			Street = way,
-			Side = Shots.Side(truck.Spawn.LookVector, way),
+			Side = event.Side or Shots.Side(truck.Spawn.LookVector, way),
 			Eye = camera.CFrame.Position,
 			Look = camera.CFrame.LookVector,
 			Fov = camera.FieldOfView,
 			Root = root.Position,
 		}),
 		Truck = truck,
+		Event = event,
 		Camera = camera,
 		CameraType = camera.CameraType,
 		Fov = camera.FieldOfView,
@@ -484,9 +508,11 @@ function Scene.Play(truck: Truck, done: (reason: string) -> ()): boolean
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera:SetAttribute(FOV_BASE, current.Fov)
 		HudMask.Push(KEY, { KeepScreens = { CUT.Screen } })
-		Gui.Want(KEY, true)
-		for _, path in { "Scene.Banner", "Scene.Prompt", "Scene.Bat" } do
-			Gui.Scale(path)
+		if event == TRUCK then
+			Gui.Want(KEY, true)
+			for _, path in { "Scene.Banner", "Scene.Prompt", "Scene.Bat" } do
+				Gui.Scale(path)
+			end
 		end
 		RunService:BindToRenderStep(WALK_STEP, Enum.RenderPriority.Input.Value + 2, function()
 			humanoid:Move(Vector3.zero, false)
@@ -508,7 +534,7 @@ function Scene.Play(truck: Truck, done: (reason: string) -> ()): boolean
 		finish(current, "Error")
 	end
 	-- Filet : images arrêtées (fenêtre du jeu réduite) ou horloge folle, tout est rendu quand même.
-	task.delay(math.max(Shots.End(current.View) - (Workspace:GetServerTimeNow() - truck.SpawnedAt), 0) + CUT.EndMargin, stop("Timeout"))
+	task.delay(math.max(Shots.End(current.View) - (Workspace:GetServerTimeNow() - truck.SpawnedAt), 0) + event.Cut.EndMargin, stop("Timeout"))
 	return ok
 end
 

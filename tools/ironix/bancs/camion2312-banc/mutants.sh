@@ -15,7 +15,7 @@ MUTANTS=(
 	"HUD pas rendu|$S|HudMask.Pop(KEY)|HudMask.Refresh()"
 	"marche pas rendue|$S|RunService:UnbindFromRenderStep(WALK_STEP)|local _ = 0"
 	"sujet de la caméra effacé|$S|	camera:SetAttribute(FOV_BASE, nil)|	camera.CameraSubject = nil camera:SetAttribute(FOV_BASE, nil)"
-	"filet retiré|$S|+ CUT.EndMargin, stop(\"Timeout\")|+ 60, stop(\"Timeout\")"
+	"filet retiré|$S|+ event.Cut.EndMargin, stop(\"Timeout\")|+ 60, stop(\"Timeout\")"
 	"objet porté ignoré|$S|localPlayer:GetAttribute(\"Carrying\") ~= nil or|false or"
 	"poursuite ignorée|$S|says(\"ChaseController\", \"IsChased\")|false"
 	"caisse ignorée au départ|$S|localPlayer:GetAttribute(\"RevealProtected\") == true then|false then"
@@ -29,7 +29,7 @@ MUTANTS=(
 	"toucher ignoré|$S|kind == Enum.UserInputType.Touch or|false or"
 	"manette ignorée|$S|== \"Gamepad\" and|== \"Rien\" and"
 	"impact en dur|$S|Impact = TruckEvent.ArriveDriveTime + TruckEvent.ArriveSkidTime + TruckEvent.ArriveTipTime|Impact = 2.205"
-	"camion jamais là|$S|and not truckHere(truck.Spawn.Position)|and false"
+	"camion jamais là|$S|and not arrived(current.Event.Tag, truck.Spawn.Position)|and false"
 	"sens du repère ignoré|$P|return if spawnLook:Dot(street:Cross(UP)) >= 0 then 1 else -1|return 1"
 	"course sans saut|$P|Direct = ahead and far <= CUT.Course|Direct = ahead"
 	"demi-tour par le plus long|$P|local turn = between(facing, forward)|local turn = between(facing, forward) + 2 * math.pi"
@@ -43,8 +43,8 @@ MUTANTS=(
 	"caisses oubliées|$K|			for _, model in crates do
 				model:Destroy()
 			end|"
-	"rue pas chargée acceptée|$C|os.clock() - from < CUT.StreamTime and|true and"
-	"sol pas vérifié|$C|Vector3.new(0, -60, 0)) == nil then|Vector3.new(0, -60, 0)) == 0 then"
+	"rue pas chargée acceptée|$C|os.clock() - from < streamTime and|true and"
+	"sol pas vérifié|$C|Vector3.new(0, -60, 0)) ~= nil|Vector3.new(0, -60, 0)) ~= 0"
 	"serveur pas prévenu|$C|Net.Client.TruckSceneDone:Fire()|local _ = 0"
 	"interrupteur du repère ignoré|$C|if LiveFeatures.On(\"TruckGuide\") then|if true then"
 	"repère jamais caché|$G|if distance < CUT.HideNear then|if false then"

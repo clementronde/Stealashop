@@ -168,6 +168,24 @@ local FortuneTower = {
 		SealedNight = "Night is coming: the Fortune vault sealed itself.",
 	},
 	GrabActionText = "Grab", -- invite d'un colis de la vitrine au sol (comme le camion et la batte)
+
+	-- Arrivée du coffre (L-1050 point 16, docs/claude/notes/2026-12-25_fortune_vault_arrivee.md ; Features.VaultCutscene / …Dev). La chute
+	-- et les plans de caméra sont dans le module de Clément (Controllers/Truck/CoffreArrivee : C et CUT) ; ici, ce que sa note
+	-- demande de donner en plus à Truck/Scene, et ce que lit le serveur. Temps en s depuis SpawnedAt.
+	Cutscene = {
+		AnnounceTime = TruckEvent.Cutscene.AnnounceTime, -- Clément : place et zone annoncées 1 s avant, comme le camion
+		Length = 2.95, -- Clément (CoffreArrivee.C.FIN) : fin de la scène ; la porte ne prend aucun coup avant
+		StreamTime = TruckEvent.Cutscene.StreamTime,
+		StartWindow = TruckEvent.Cutscene.StartWindow,
+		TruckBy = 0.9, -- Clément : coffre toujours pas reçu quand la caméra arrive : la scène s'arrête
+		EndMargin = TruckEvent.Cutscene.EndMargin,
+		AlarmAtReturn = false, -- Clément
+		Side = 1, -- V0 : côté de la rue du Z des plans ; le coffre fait face au joueur, son repère ne le dit pas comme celui du camion
+		ImpactSound = "SFX_TruckHit", -- Clément : en attendant ; entendu avec ou sans la caméra (FortuneTowerController)
+		ImpactLate = 0.4, -- Clément (CoffreArrivee, poussière du choc) : coffre reçu plus tard après le choc : pas de son
+		SafeSettle = TruckEvent.Cutscene.SafeSettle,
+		SafeMove = TruckEvent.Cutscene.SafeMove,
+	},
 }
 
 export type FortuneTower = typeof(FortuneTower)

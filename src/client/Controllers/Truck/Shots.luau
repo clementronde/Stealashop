@@ -9,11 +9,13 @@
 --            quand elle va le plus vite, et l'autre moitié dans la rue du camion, toujours droit devant à l'écran.
 --   Retour   le même en marche arrière, avec le même saut ; elle finit dans le sens du regard du joueur, toujours par la rue
 --            (V0 pour un joueur tourné sur le côté ou vers le hub).
+-- L-1050 point 16 : la même caméra pour un autre événement, avec ses plans à lui (Setup.Cut, même forme que TruckEvent.Cutscene :
+-- Recoil, Depth, Plans, ReturnTime, Course, ReturnRise, Turn, Shake).
 --
 -- API :
---   Shots.New({ Impact, Spawn, Street, Side, Eye, Look, Fov, Root }) -> View
+--   Shots.New({ Impact, Spawn, Street, Side, Eye, Look, Fov, Root, Cut? }) -> View
 --       Spawn : place du repère ; Street : sens de la rue (unité, à plat) ; Side : +1 ou −1, côté d'où vient le camion ;
---       Eye, Look, Fov : caméra du joueur au départ ; Root : place du joueur
+--       Eye, Look, Fov : caméra du joueur au départ ; Root : place du joueur ; Cut : sinon ceux du camion
 --   Shots.At(view, t, shift?) -> (œil, point regardé, champ)     shift : déplacement du joueur depuis le départ (retour)
 --   Shots.End(view) -> number                                     fin de la scène, s
 --   Shots.Side(spawnLook, street) -> number
@@ -22,7 +24,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local TruckEvent = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Config"):WaitForChild("TruckEvent"))
-local CUT = TruckEvent.Cutscene
+local TRUCK_CUT = TruckEvent.Cutscene
 
 local UP = Vector3.new(0, 1, 0)
 local FAR_LOOK = 60 -- LAB : point regardé pendant les courses, à cette distance
@@ -37,8 +39,10 @@ export type Setup = {
 	Look: Vector3,
 	Fov: number,
 	Root: Vector3,
+	Cut: any?,
 }
 export type View = {
+	Cut: any,
 	Impact: number,
 	Street: Vector3,
 	Root: Vector3,
@@ -91,6 +95,7 @@ function Shots.Side(spawnLook: Vector3, street: Vector3): number
 end
 
 function Shots.New(setup: Setup): View
+	local CUT = setup.Cut or TRUCK_CUT
 	local street = setup.Street
 	local across = street:Cross(UP) * setup.Side
 	local function place(p: { X: number, Y: number, Z: number }): Vector3
@@ -120,6 +125,7 @@ function Shots.New(setup: Setup): View
 	local turn = between(facing, forward)
 	local share = math.abs(turn) / math.pi
 	return {
+		Cut = CUT,
 		Impact = setup.Impact,
 		Street = street,
 		Root = setup.Root,
@@ -138,10 +144,11 @@ function Shots.New(setup: Setup): View
 end
 
 function Shots.End(view: View): number
-	return view.Plans[#view.Plans].T + CUT.ReturnTime
+	return view.Plans[#view.Plans].T + view.Cut.ReturnTime
 end
 
 local function outward(view: View, t: number): (Vector3, Vector3, number)
+	local CUT = view.Cut
 	local first = view.Plans[1]
 	local k = soft(t / view.TurnTime)
 	local eye, at, fov = mix(view.Player, view.Recoil, k)
@@ -166,6 +173,7 @@ local function outward(view: View, t: number): (Vector3, Vector3, number)
 end
 
 local function homeward(view: View, t: number, shift: Vector3): (Vector3, Vector3, number)
+	local CUT = view.Cut
 	local last = view.Plans[#view.Plans]
 	local u = softer((t - last.T) / CUT.ReturnTime)
 	local home = view.Player
@@ -203,8 +211,9 @@ function Shots.Shake(view: View, t: number): Vector3
 	if after < 0 then
 		return Vector3.new(0, 0, 0)
 	end
-	local size = CUT.Shake.Size * math.exp(-after / CUT.Shake.Decay)
-	return Vector3.new(math.sin(after * CUT.Shake.Rate) * size, math.cos(after * CUT.Shake.Rate) * size, 0)
+	local shake = view.Cut.Shake
+	local size = shake.Size * math.exp(-after / shake.Decay)
+	return Vector3.new(math.sin(after * shake.Rate) * size, math.cos(after * shake.Rate) * size, 0)
 end
 
 return Shots
