@@ -1006,6 +1006,14 @@ local function freed(viewer, label)
 	end
 	check(lastWarnings() == "", `{label} : aucun avertissement ({lastWarnings()})`)
 end
+local function told(player, text)
+	for _, e in sent("Notify", player) do
+		if string.find(tostring(e.args[1]), text, 1, true) then
+			return true
+		end
+	end
+	return false
+end
 local THIEF = { Hitter = "HomeRunThiefSeen", Victim = "HomeRunVictim" }
 function RUN.reeldedans()
 	local viewer = start()
@@ -1044,6 +1052,7 @@ function RUN.reeldedans()
 	at(13)
 	freed(viewer, "après la scène")
 	check(PvPService.GetRobCooldown(victim, shopOf(hitter)) > 0, "interdit de vol, comme après tout coup du propriétaire")
+	check(told(victim, "Kicked out!") and told(hitter, "was kicked out of your shop!"), "les messages de la boutique, aux deux")
 	sodaHome("après la scène")
 end
 -- Devant la porte cassée : le corps passe par l'ouverture, aucune vitre n'éclate.
@@ -1101,6 +1110,8 @@ function RUN.reeldehors()
 	local viewer = start()
 	chased(-60, 0)
 	check(strike() == true and #sent("Cutscene", hitter) == 1 and #sent("Cutscene", victim) == 1, "le dernier voleur, rattrapé dehors avec l'objet : la scène part")
+	check(not told(victim, "Kicked out!") and not told(hitter, "kicked out of your shop"), "dans la rue, personne n'est « mis dehors »")
+	check(told(victim, "You can rob this shop again in 60s."), "il apprend combien de temps il est interdit, comme pour tout coup dehors")
 	sodaHome("à l'instant du coup")
 	at(2)
 	check(close(actor(THIEF[VIEW]).HumanoidRootPart.Position, Vector3.new(-60, 3, 0), 0.15), "là où il a été rattrapé")
@@ -1231,7 +1242,7 @@ function RUN.reelnuit()
 	advance(0.6)
 	check(#sent("Cutscene") == 0, "la nuit : pas de scène")
 end
--- Son client refuse la scène : libre, et sorti de la boutique comme tout joueur interdit.
+-- Son client refuse la scène, boutique pas verrouillée : libre, et sorti de la boutique par le coup.
 function RUN.reelrefuse()
 	start()
 	robbed(20, -10)
@@ -1240,9 +1251,136 @@ function RUN.reelrefuse()
 	victim:SetAttribute("RevealProtected", true)
 	advance(0.5)
 	check(playing().Last == "Unbox" and cutscene.InScene(victim) == nil, "une caisse s'ouvre : arrêt")
+	check(#sent("GlassThrow") > 0, "la projection retenue se fait alors")
+	advance(1.7) -- relevé
 	check(not PvPService.IsInside(victim, shopOf(hitter)), "sorti de la boutique")
 	check(WindowService.IsBroken(windowIdOf(shopOf(hitter))) == false, "la porte se répare")
 	sodaHome("scène refusée")
+end
+-- Boutique verrouillée, le dernier enfermé frappé, puis sa scène s'arrête avant la fin (`stop`) : le verrou ne le garde pas dedans, le
+-- coup le fait sortir comme aujourd'hui. `thrown` faux : plus de frappeur pour le projeter, il est posé devant la porte.
+local function lockedIn(label, stop, thrown)
+	local viewer = start()
+	heist()
+	moveTo(victim, P(hitter, 20, 3.3, -10))
+	moveTo(hitter, P(hitter, 20, 3.3, -6))
+	advance(0.1)
+	local shop = shopOf(hitter)
+	local ends = trap.GetState(victim).EndsAt
+	assert(strike(), "le coup porte")
+	check(#sent("Cutscene", victim) == 1 and #sent("GlassThrow") == 0 and trap.Holds(victim, shop), `{label} : la scène part, projection retenue, encore enfermé`)
+	stop(viewer)
+	advance(2.2)
+	check(serverNow() < ends, `{label} : le décompte du verrou court encore`)
+	check(cutscene.InScene(victim) == nil and victim:GetAttribute("CutsceneSafe") == nil, `{label} : libre`)
+	check(not PvPService.IsInside(victim, shop) and not trap.Holds(victim, shop), `{label} : le coup l'a fait sortir de la boutique verrouillée`)
+	check((#sent("GlassThrow") > 0) == (thrown ~= false), `{label} : {if thrown == false then "posé devant la porte" else "projeté par la vitre, comme aujourd'hui"}`)
+	check(PvPService.GetRobCooldown(victim, shop) > 45, `{label} : interdit de vol une seule fois`)
+end
+local function clientStops(label, reason, cause)
+	lockedIn(label, function(viewer)
+		at(if reason == "Late" then 0.9 else 2)
+		if cause then
+			cause(viewer)
+		end
+		advance(0.3)
+		check(playing().Last == reason, `{label} : son client arrête la scène ({playing().Last})`)
+	end)
+end
+function RUN.reelverroutard()
+	TRACK_LENGTH.HomeRunCrash = 0 -- téléphone lent : animation jamais arrivée
+	clientStops("trop tard", "Late")
+end
+function RUN.reelverroucamera()
+	clientStops("caméra prise", "Camera", function()
+		CAMERA.CFrame = CFrame.new(500, 50, 500)
+	end)
+end
+function RUN.reelverroucaisse()
+	clientStops("une caisse s'ouvre", "Unbox", function(viewer)
+		viewer:SetAttribute("RevealProtected", true)
+	end)
+end
+function RUN.reelverrouerreur()
+	clientStops("erreur", "Error", function()
+		requireModule(CONTROLLERS.Cutscene.Cast, "client").Pose = function()
+			error("cassé par le banc")
+		end
+	end)
+end
+-- Les autres raisons, dites par un client menteur dès le départ de la scène.
+for name, reason in { playing = "Playing", missing = "Missing", loading = "Loading", dead = "Dead", invente = "n'importe quoi" } do
+	RUN[`reelmenteur{name}`] = function()
+		lockedIn(`client qui dit « {reason} »`, function()
+			at(0.05)
+			fireAs(victim, "CutsceneDone", sent("Cutscene", victim)[1].args[1], reason)
+			flush()
+		end)
+	end
+end
+-- « End » n'arrête rien : le serveur finit à son heure, chez lui.
+function RUN.reelmenteurfin()
+	start()
+	heist()
+	assert(strike(), "le coup porte")
+	at(0.05)
+	fireAs(victim, "CutsceneDone", sent("Cutscene", victim)[1].args[1], "End")
+	at(5)
+	check(cutscene.InScene(victim) == "HomeRunVictim", "« End » trop tôt : toujours en scène")
+	at(7.8)
+	check(inOwn(victim) and #sent("GlassThrow") == 0, "puis chez lui")
+end
+function RUN.reelverroufrappeur() -- le frappeur meurt, puis le client du voleur refuse : plus personne pour le projeter
+	lockedIn("frappeur mort", function()
+		at(1)
+		kill(hitter)
+		advance(0.1)
+		fireAs(victim, "CutsceneDone", sent("Cutscene", victim)[1].args[1], "Error")
+		flush()
+	end, false)
+end
+function RUN.reelverroudepart()
+	start()
+	heist()
+	local shop = shopOf(hitter)
+	assert(strike(), "le coup porte")
+	at(1)
+	leave(hitter)
+	advance(0.1)
+	fireAs(victim, "CutsceneDone", sent("Cutscene", victim)[1].args[1], "Error")
+	flush()
+	advance(0.1)
+	check(cutscene.InScene(victim) == nil and not PvPService.IsInside(victim, shop), "le frappeur parti : sorti de sa boutique tout de suite")
+end
+function RUN.reelverroumort()
+	start()
+	heist()
+	assert(strike(), "le coup porte")
+	at(2)
+	kill(victim)
+	advance(0.2)
+	check(cutscene.InScene(victim) == nil and #sent("GlassThrow") == 0, "mort pendant la scène : fini, son corps n'est pas projeté")
+	spawnCharacter(victim, Vector3.new(0, 3, 0))
+	advance(0.5)
+	check(inOwn(victim) and walkSpeed(victim) == WALK, "réapparu chez lui, libre")
+end
+-- Le retour chez lui échoue : à la fin prévue, il sort quand même de la boutique verrouillée.
+function RUN.reelverrouretour()
+	lockedIn("retour impossible", function()
+		night.SendHome = function()
+			return false
+		end
+		at(10.6)
+	end)
+end
+-- Effets réduits dits par son client : chez lui tout de suite, verrou ou pas.
+function RUN.reelverroureduit()
+	start()
+	heist()
+	GUI_SERVICE.ReducedMotionEnabled = true
+	assert(strike(), "le coup porte")
+	at(1)
+	check(inOwn(victim) and cutscene.InScene(victim) == nil, "ramené chez lui")
 end
 -- Effets réduits chez le voleur : pour lui, le coup d'aujourd'hui en entier ; le frappeur a sa scène.
 function RUN.reelreduit()

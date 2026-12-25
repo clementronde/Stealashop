@@ -23,7 +23,6 @@ Le point 4 renverse sa demande du 12/12 (« elle doit se refermer même s'il y a
 ## Limites du home run
 - Le film a besoin de place : 13 studs à droite, 16 derrière, la vue sur le ciel. Dans la boutique, si un mur ou un meuble gêne, la scène glisse au plus près du coup vers la place de Clément, qui sert toujours en dernier. Dehors, elle tourne par 30° ; aucune orientation dégagée : le coup normal.
 - Dehors, loin du lobby, le glissement vers la rue (0,46 s, vue du voleur) part de plus loin : à juger à l'œil.
-- Les places réelles des six boutiques n'ont pas été mesurées (pas de Studio) : à quelle fréquence la scène glisse, inconnu.
 - Pendant la scène, les autres joueurs voient le voleur frappé rester sur place, puis disparaître, au lieu de le voir passer la vitre.
 
 ## V0
@@ -34,7 +33,12 @@ Le point 4 renverse sa demande du 12/12 (« elle doit se refermer même s'il y a
 - WANTED ne se voit plus que quand l'alerte est finie : la carte barrée du dernier voleur frappé.
 
 ## Failles de L-982, toujours fermées (banc)
-Objet refusé dans les mains pendant la scène, vol refusé chez le frappeur porte cassée, protection jusqu'au retour, client qui refuse la scène : libéré et sorti de la boutique.
+Objet refusé dans les mains pendant la scène, vol refusé chez le frappeur porte cassée, protection jusqu'au retour.
+
+## Après la relecture du chef (25/12)
+1. **Boutique verrouillée, scène arrêtée avant la fin** : le voleur était libéré sur place et le verrou le gardait dedans ; le coup ne le faisait plus sortir. Mon banc ne le voyait pas : il coupait `ShopInsideBackWall`, allumé au DEV et en PROD. Reproduit sur le code d'avant pour chaque raison (« Late », « Camera », « Unbox », « Error », « Playing », « Missing », « Loading », « Dead », texte inventé), frappeur mort ou parti, retour chez lui impossible. Corrigé à l'endroit où finit toute scène (`CutsceneService.release`) : encore dedans, il est projeté par la vitre comme aujourd'hui, ou posé devant la porte s'il n'y a plus de frappeur. « Reduced » : chez lui tout de suite, comme avant. Mort : il réapparaît chez lui.
+2. **Coup donné dehors** : plus de « Kicked out! » ni de « … was kicked out of your shop! » ; le voleur lit « You can rob this shop again in 60s. », comme pour tout coup donné dehors.
+3. Mesuré par le chef dans la vraie place : 44 endroits sur 49 par boutique donnent la scène pile à l'endroit du coup, 9 studs d'écart au plus ailleurs ; dehors, 65 sur 77 dans le hub et 54 sur 54 dans la rue ; 0,16 ms par calcul.
 
 ## Preuves
 Code testé : arbre `src` `5a6a6de6`, le même pour les deux lancements.
