@@ -37,7 +37,7 @@ local function owner(W, id)
 	local attributes = {}
 	local player = { SetAttribute = function(_, name, value) attributes[name] = value end }
 	local DataService = { Get = function() return data end }
-	local api = W.extract("server/Services/ToolService.luau", "local function owns(", "\treturn Tools.ById[Tools.DefaultId]\nend\n", { Tools = Tools }, "\nreturn { owns = owns, equipped = equippedDef }")
+	local api = W.extract("server/Services/ToolService.luau", "local function owns(", "\nlocal function auraMultiplier(", { Tools = Tools }, "player: Player): number return 0 end\nreturn { owns = owns, equipped = equippedDef }")
 	local gave = 0
 	local ToolService = { RefreshDamage = function() end, GetEquippedId = function() return api.equipped(data).Id end }
 	W.extract("server/Services/ToolService.luau", "function ToolService.Equip(", "\nend\n", {

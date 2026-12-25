@@ -173,7 +173,8 @@ local sansA, sansB = serveur("actuel"), serveur("base")
 pareil(sansA.shared("Config/Tools").List, sansB.shared("Config/Tools").List, "rien de posé : les 26 armes d'avant, comme avant")
 do
 	local tools = table.clone(serveur("actuel", TOUT, nil, EN_PROD).shared("Config/Tools"))
-	tools.NewWeapons = nil -- la seule clé neuve
+	tools.NewWeapons = nil -- clé neuve
+	tools.NightWeapon, tools.PowerSource = nil, nil -- 25/12 (L-1043) : Bat Bat, absente de List et de ById en PROD (banc batbat)
 	pareil(tools, serveur("base", PROVISOIRE, nil, EN_PROD).shared("Config/Tools"), "PROD : Config/Tools comme avant")
 end
 
