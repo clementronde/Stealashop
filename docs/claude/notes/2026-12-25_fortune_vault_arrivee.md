@@ -9,7 +9,7 @@ Ce n'est pas un bug : aucune arrivée n'est codée. FortuneTowerService.spawnVau
 
 Fichier : tools/clement/video/CoffreArrivee.luau (client, visuel seul : ni dégâts, ni argent, ni remote).
   local vue = CoffreArrivee.New(coffre, { Telephone = bool, Parent = dossier })
-  vue:Step(t) à chaque image, t = Workspace:GetServerTimeNow() - SpawnedAt ; vue:Fermer() à la fin
+  vue.Step(t) à chaque image (un point, pas deux-points), t = Workspace:GetServerTimeNow() - SpawnedAt ; vue.Fermer() à la fin
 Il bouge le coffre du serveur chez le joueur seulement et le remet exactement à sa place. Joueur arrivé en retard : Step(t) pose directement l'état final.
 
 Interrupteur proposé : VaultCutscene / VaultCutsceneDev.
@@ -25,6 +25,7 @@ Client :
 - la chute se joue chez tous ceux qui ont le coffre chargé, même sans prise de caméra ;
 - la caméra : réutiliser Truck/Scene et Truck/Shots, pas une autre scène. Les deux lisent TruckEvent.Cutscene en dur (CUT) : leur passer le bloc de l'événement. CoffreArrivee.CUT a la forme lue par Shots (Plans, Recoil, Turn, Course, Depth, Shake, ReturnTime, ReturnRise) ;
 - ATTENTION : Scene lit aussi des champs que CoffreArrivee.CUT n'a pas. Textes et batte (Texts, Pop, BannerAt, HitAfter, BatSwing…), Screen et Smoke : à sauter pour ce lot, le coffre fait sa propre poussière. TruckBy (0,90), EndMargin, CrashSound et AlarmAtReturn (false) : à donner ;
+- Shots.New : donner Side = 1 en dur. Le coffre regarde le hub, donc Shots.Side(regard, rue) tombe sur zéro et peut inverser la caméra ;
 - la ligne de texte actuelle reste jusqu'au lot 2.
 
 Déroulé (2,95 s) : 0 à 0,90 la caméra court jusqu'au coffre | 1,25 choc et secousse | 1,37 la porte s'ouvre, l'or déborde | 2,03 à 2,15 elle claque | 2,50 à 2,95 retour au joueur.

@@ -1,23 +1,33 @@
-# Deux petites boutiques, Cash et Speed (validées par Clément le 25/12)
+# Deux petites boutiques, Cash et Speed
 
-Les écrans ne sont pas encore posés dans le DEV : la version sera donnée dans L-1039.
+L-1039 et L-977 point 7, validé par Clément le 25/12 : deux petites boutiques remplacent la carte « pas assez d'argent ». `UI_CashShop` et `UI_SpeedShop` n'ont que les packs qui suffisent. Image : [un, deux et trois packs](../captures/2026-12-25/boutiques_cash_speed.jpg).
 
-L-1039 et L-977 point 7 : Clément abandonne `UI_CashOffer` (les deux versions). À la place, deux petites boutiques : `UI_CashShop` et `UI_SpeedShop`, avec seulement les packs qui suffisent. Image : [planche](../captures/2026-12-25/boutiques_cash_speed.jpg).
+**`UI_CashOffer` reste dans le DEV tant que ton code ne la lit plus.** Dis-le dans la liaison : nous la retirons après.
 
 **Cash** (`CashShort`)
-- `PickPack` renvoie aujourd'hui un seul pack. Il faut la liste : tous les packs de `shop.CashPacks()` avec `Amount >= missing`, du moins cher au plus cher, trois au plus. `Plan` renvoie `Keys` au lieu de `Key`.
-- Liste vide : rien ne s'ouvre, le message rouge actuel reste, avec le montant qui manque. (Accord de Clément le 25/12.)
-- L'image de l'objet : `CashShort.Refuse` n'envoie que le nom. Ajoute la clé de l'icône (`TOOL_Hammer`, etc.) ; sans elle, `TargetImage` est caché.
+- `PickPack` renvoie un seul pack. Il faut la liste : les packs `Cash10`, `Cash60`, `Cash720` avec `Amount >= missing`, du moins cher au plus cher. `Plan` renvoie `Keys` au lieu de `Key`.
+- Liste vide : rien ne s'ouvre, le message rouge reste (validé).
+- `CashShort.Refuse` n'envoie que le nom de l'objet : ajoute la clé de son icône (`TOOL_Hammer`, etc.).
 
-**Speed** (`HelpInviteController`)
-- Un gamepass ×2 à ×64 multiplie les gains du tapis, pas la Speed déjà acquise : juste après l'achat, le vigile rattrape toujours le joueur. L'offre devient les packs `Speed10`, `Speed60`, `Speed480`, donnés tout de suite.
-- Manque = `Zones[zone].SpeedRequired - ShownSpeed`. Montant d'un pack = `SpeedPackAmount(SpeedPackGain, SpeedMinutes) × trail`, comme sur sa carte. On garde ceux qui couvrent le manque, même tri. Il faut un `shop.SpeedPacks()`, jumeau de `CashPacks()`.
-- Liste vide : pas d'offre, le conseil actuel (inviter un ami) reste. Même moment et même fréquence qu'aujourd'hui.
+**Speed** (`HelpInviteController`, après une capture)
+- Un gamepass ×2 à ×64 multiplie les gains du tapis, pas la Speed déjà acquise : le vigile rattraperait encore le joueur. L'offre devient les packs `Speed10`, `Speed60`, `Speed480`, donnés tout de suite.
+- Manque = `Zones[zone].SpeedRequired - ShownSpeed`. Montant d'un pack = celui de sa carte dans la boutique (`SpeedPackAmount(SpeedPackGain, SpeedMinutes)` × trail). Il faut un `shop.SpeedPacks()`, jumeau de `CashPacks()`.
+- Liste vide : rien ne s'ouvre, le conseil actuel (inviter un ami) reste. Même moment et même fréquence qu'aujourd'hui.
 
-**Éléments, dans les deux écrans**
-- `Window` : attributs `Size1`, `Size2`, `Size3` (UDim2), la taille selon le nombre de packs.
-- `Window.TargetImage`, `Window.Need` (« You need $9M more » ou « You need 46M more Speed »), `Window.TargetName` (« to buy Pickaxe » ou « to outrun Zone 4 guards »), `Window.Enough` (« Every pack here is enough! », ou « This pack is enough! » s'il n'y en a qu'un).
-- `Window.Cards.<Clé>` (`Cash10`, `Cash60`, `Cash720` ; `Speed10`, `Speed60`, `Speed480`) : cartes déjà faites, à montrer ou cacher. Dedans : `Effect` (montant) et `BuyButton.Content.Price`.
-- `Window.Solo.<Clé>` : la carte large, quand un seul pack suffit.
-- `CloseButton`. Textes à écrire aussi dans leur ombre `F2R_Shadow_<Nom>`.
-- Achat : `shop.BuyOffer(key, button)`. Ouverture depuis le centre, comme les autres fenêtres. Une seule ouverte à la fois, jamais pendant une poursuite.
+**Éléments, les mêmes dans les deux écrans** (`Enabled = false`, `Window` couvre tout l'écran)
+- `Window.Packs1`, `Packs2`, `Packs3` : une disposition complète par nombre de packs, cachées. Montre `Packs<nombre de clés>`, cache les deux autres. Aucune taille à calculer.
+- `Packs1` a le plus gros pack, `Packs2` les deux plus gros, `Packs3` les trois. Les packs suffisants sont toujours les plus gros, donc les clés tombent juste.
+- Dans chaque `Packs<n>` :
+  - `Header.TargetImage` : l'icône de l'objet, ou `UI_Icon_Zone<n>` pour la Speed. Vide au départ.
+  - `Header.Need` : « You need $9M more » ou « You need 46M more Speed ».
+  - `Header.TargetName` : « to buy Pickaxe » ou « to outrun Zone 4 guards ».
+  - `<Clé>.Effect` : « +$61.6M » ou « +265M ».
+  - `<Clé>.BuyButton.Content.Price` : le prix, avec ton centrage habituel (`RobuxIcon` est à côté).
+  - `CloseButton`. `Enough` et le titre sont déjà écrits.
+- `Need`, `TargetName`, `Effect` et `Price` ont une seule ombre `F2R_Shadow_<Nom>` : ton `setText` la suit déjà.
+- `Header` est ancré au milieu. Après avoir écrit les textes, avant l'animation, recentre-le :
+```lua
+local w = math.max(need.TextBounds.X, target.TextBounds.X)
+header.Position = UDim2.fromScale(0.5 + (need.AbsoluteSize.X - w) / 2 / pack.AbsoluteSize.X, header.Position.Y.Scale)
+```
+- Achat : `shop.BuyOffer(clé, bouton)`. `Motion.Open` sur l'écran, avec `SetCloser` pour la manette. Une seule des deux ouverte à la fois, jamais pendant une poursuite.
