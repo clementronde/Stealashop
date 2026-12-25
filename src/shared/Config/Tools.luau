@@ -69,6 +69,7 @@ export type ToolId =
 	| "BatteringRam"
 	| "LobsterClaw"
 	| "Hammerhead"
+	| "BatBat"
 
 -- L-562 : famille de tenue en main (animation ToolIdle_<Famille>). ToolIdle_Low et ToolIdle_Hip (L-510) ne servent plus.
 -- L-998, L-1008 : les vingt armes de Clément ont chacune la leur, avec une version corps entier (ToolIdle_<Famille>_Full).
@@ -370,6 +371,53 @@ for _, tool in List do
 	ById[tool.Id] = tool
 end
 
+-- L-1043 (Clément, 24/12 ; Features.NightBatBat, avec NightQuests, lus au chargement) : l'arme de la 3e nuit gagnée. Jamais dans List :
+-- ni vendue, ni proposée, ni comptée dans un ordre ou un prix ; dans ById seulement si son modèle est dans la place (coups et attente :
+-- ceux d'autres armes, déjà livrés). Power ne sert pas : sa force est celle de la meilleure arme du joueur, à lire par PowerSource.
+-- Qui l'a : Config/NightQuests.Has. Le client suit l'attribut écrit par le serveur, comme pour ZoneWeapons.
+local NightWeapon: Tool = { Id = "BatBat", Order = 0, DisplayName = "Bat Bat", Power = 1, Price = 0, TargetZones = { 1, 1 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_Crowbar_Overhead", "Hit_Crowbar_Side", "Hit_Crowbar_Thrust" }, Idle = "Shoulder", Asset = "TOOL_BatBat" }
+local NIGHT_ATTRIBUTE = "NightWeaponPlaced"
+pcall(function()
+	local features = (require :: any)(script.Parent:FindFirstChild("Features"))
+	local dev = (require :: any)(script.Parent:FindFirstChild("GameEnv")).IsDevLike == true
+	local function on(name: string): boolean
+		return features[name] == true or (dev and features[name .. "Dev"] == true)
+	end
+	if not (on("NightBatBat") and on("NightQuests")) then
+		return
+	end
+	local RunService = game:GetService("RunService")
+	local isServer = RunService:IsServer()
+	local here: any = if isServer then nil else script:GetAttribute(NIGHT_ATTRIBUTE)
+	if type(here) ~= "boolean" then
+		local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+		local models = if assets then assets:FindFirstChild("Tools") else nil
+		local model = if models then models:FindFirstChild(NightWeapon.Asset :: string, true) else nil
+		local handle = if model then model:FindFirstChild("Handle") else nil
+		here = handle ~= nil and handle:IsA("BasePart")
+	end
+	if here then
+		ById[NightWeapon.Id] = NightWeapon
+	end
+	if isServer and (RunService:IsRunning() or not RunService:IsStudio()) then -- jamais en Edit : l'attribut resterait dans la place
+		script:SetAttribute(NIGHT_ATTRIBUTE, here)
+	end
+end)
+
+-- L'arme dont `toolId` a la puissance : elle-même, sauf pour l'arme de nuit, qui a celle de la meilleure arme de la liste que le joueur
+-- possède (`owns` ; List va de la plus faible à la plus forte). nil : Id inconnu.
+local function powerSource(toolId: string, owns: (string) -> boolean): Tool?
+	if toolId ~= NightWeapon.Id then
+		return ById[toolId]
+	end
+	for index = #List, 1, -1 do
+		if owns(List[index].Id) then
+			return List[index]
+		end
+	end
+	return List[1]
+end
+
 -- L-698 (Features.ToolIdleOwnPoses) : famille d'avant pour les 3 armes qui ont leur pose (interrupteur coupé, ou animation
 -- pas encore posée : repli, Shared/Anim/ToolIdle). L-998 : pareil pour l'attente propre des autres armes (Before.Idle).
 local IdleFallback: { [string]: IdleFamily } = { ShipOar = "ShoulderBar", Machete = "Shoulder", TikiClub = "Shoulder" }
@@ -384,6 +432,8 @@ local Tools = {
 	DefaultId = "Fists" :: ToolId, -- possédé et équipé à la création du profil (9.5)
 	List = List,
 	ById = ById, -- clé = Id ; indexer avec une chaîne venue du client renvoie nil si inconnue
+	NightWeapon = NightWeapon, -- L-1043 : voir plus haut ; en jeu seulement si ById la connaît
+	PowerSource = powerSource, -- L-1043 : voir plus haut
 	-- L-562 (Features.ToolIdle) : tenue de la batte (slot 2, attribut BatTool) et d'un petit objet de l'inventaire en main
 	-- (HeldItemService ; un objet à deux mains garde HoldItem par-dessus, et toolnone dessous, comme avant).
 	BatIdle = "Shoulder" :: IdleFamily,

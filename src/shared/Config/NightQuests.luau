@@ -10,6 +10,7 @@
 -- Valeurs V0 du chef code et de Cantin (24/12), sauf mention ; textes en anglais.
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
+local Tools = require(script.Parent.Tools)
 
 export type RewardKind = "Title" | "Aura" | "Weapon" | "Shop" | "Item"
 
@@ -35,16 +36,20 @@ local NightQuests = {
 	StashSeconds = 20,
 
 	-- Récompenses de la 1re à la 5e nuit gagnée (Clément), gardées pour toujours, jamais volables -----------------------------------
-	-- Weapon (Bat Bat) : la puissance de la meilleure arme du joueur, jamais plus.
+	-- Weapon (Bat Bat, Config/Tools.NightWeapon) : la puissance de la meilleure arme du joueur, jamais plus ; livrée dès que son modèle est
+	-- dans la place (Features.NightBatBat). Équipée depuis l'inventaire, comme les autres armes.
 	Tiers = {
 		{ Kind = "Title", Name = "NIGHT SURVIVOR", Live = true },
 		{ Kind = "Aura", Name = "AURA", Live = false },
-		{ Kind = "Weapon", Name = "BAT BAT", Live = false },
+		{ Kind = "Weapon", Name = "BAT BAT", Live = Tools.ById[Tools.NightWeapon.Id] ~= nil },
 		{ Kind = "Shop", Name = "SHOP DESIGN", Live = false },
 		{ Kind = "Item", Name = "EXCLUSIVE ITEM", Live = false },
 	} :: { Tier },
 	-- Titre de la première nuit, ajouté à Config/Titles (style BB_PlayerTag/TitleStyles/NightSurvivor).
 	Title = { Id = "NightSurvivor", Label = "NIGHT SURVIVOR", Desc = "Survived a night with a broken alarm" },
+
+	-- L'œil de Bat Bat (Clément) : la pièce Part de l'outil se montre au marqueur Impact de chaque coup, pendant Seconds s.
+	Eye = { Part = "OeilOuvert", Seconds = 0.4 },
 
 	-- Attributs répliqués, écrits par NightQuestService seul (l'heure de l'aube : NightPhaseEndsAt du Workspace) -----------------
 	PlotAttribute = "AlarmBroken", -- parcelle : true pendant la panne, sinon absent

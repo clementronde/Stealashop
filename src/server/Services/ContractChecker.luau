@@ -1380,6 +1380,7 @@ local function checkIcons(scanned: { Instance })
 	for _, tool in Tools.List do
 		names[Icons.name("TOOL_" .. tool.Id)] = true
 	end
+	names[Icons.name("TOOL_" .. Tools.NightWeapon.Id)] = true -- L-1043 : acceptée avant son modèle
 	for _, id in OTHER_ICON_IDS do
 		names[Icons.name(id)] = true
 	end

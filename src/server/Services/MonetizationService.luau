@@ -3280,7 +3280,11 @@ local function giveTool(player: Player, toolId: string): string
 	end
 	local tool = Tools.ById[toolId]
 	local equippedId = ToolService.GetEquippedId(player)
-	local equipped = if equippedId then Tools.ById[equippedId] else nil
+	local equipped = if equippedId
+		then Tools.PowerSource(equippedId, function(id: string): boolean -- L-1043 : l'arme de nuit vaut la meilleure possédée
+			return ToolService.Owns(player, id)
+		end)
+		else nil
 	-- L-645 (Features.AurasRemoved) : puissances en jeu (Config/AuraMerge, compensées quand les auras sont retirées ;
 	-- l'arme vendue en Robux a la même puissance que celle de la boutique) ; sans le module, celles de Config/Tools.
 	local okMerge, AuraMerge = pcall(function(): any

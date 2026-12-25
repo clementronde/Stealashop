@@ -285,6 +285,9 @@ local function win(player: Player, data: any)
 		PlayerTitleService.Equip(player, NightQuests.Title.Id) -- montré tout de suite à qui n'en montre aucun
 	end
 	DataService.Save(player)
+	if tier and tier.Kind == "Weapon" then
+		(require(script.Parent.ShopService) :: any).RefreshPlayer(player) -- attribut OwnedTools : l'arme arrive dans l'inventaire
+	end
 	print(`[NightQuestService] {player.Name} a tenu la nuit : {count} nuit(s) gagnée(s)`)
 	if not hasScreen(NightQuests.Bands, "DawnWon") then
 		announceTo(player, MESSAGES.YouWon, if tier then string.format(MESSAGES.Unlocked, tier.Name) else `Night {NightQuests.Progress(count)}`)

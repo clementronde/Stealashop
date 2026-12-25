@@ -403,13 +403,8 @@ end
 local function toolName(tool: Tool?): (string, string)
 	local id = if tool then tool:GetAttribute(TOOL_ID_ATTRIBUTE) else nil
 	-- Pas encore d'outil (profil pas chargé) : celui du départ, comme l'écran (Tools.DefaultId).
-	local wanted: string = if type(id) == "string" and Tools.ById[id] ~= nil then id else Tools.DefaultId
-	for _, def in Tools.List do
-		if def.Id == wanted then
-			return def.DisplayName, def.Id
-		end
-	end
-	return wanted, wanted
+	local def = (if type(id) == "string" then Tools.ById[id] else nil) or Tools.ById[Tools.DefaultId]
+	return def.DisplayName, def.Id
 end
 
 local function emptySlot(rank: number): Slot
