@@ -41,7 +41,14 @@ Objet refusé dans les mains pendant la scène, vol refusé chez le frappeur por
 3. Mesuré par le chef dans la vraie place : 44 endroits sur 49 par boutique donnent la scène pile à l'endroit du coup, 9 studs d'écart au plus ailleurs ; dehors, 65 sur 77 dans le hub et 54 sur 54 dans la rue ; 0,16 ms par calcul.
 
 ## Preuves
-Code testé : arbre `src` `5a6a6de6`, le même pour les deux lancements.
+**Après la relecture** (arbre `src` `324cceba`, base `bcdbbced`) :
+- `.lancements-bancs/20261225-032321-0f87f14a`, validation OUI : `braquee2512` (436 vérifications, dont le home run et ses 29 mutants), `scenes2412` (1 400), `scenes2412mut` (77 mutants).
+- `.lancements-bancs/20261225-031118-633c7fdd`, même `src` : `verroupiege`, `vitresortie`, `duel2412`, `trouexpulsion`, `pvp2112` SUCCES ; les trois autres y ont dépassé 600 s (machine chargée), rejoués ci-dessus.
+- Les scénarios `reel…` et leurs mutants ne tournent plus que dans `braquee2512`, pour tenir le délai du lanceur.
+- `reelrefuse` changé exprès : la sortie se fait par la projection, donc jugée au relevé (2,2 s après) et non 0,5 s après.
+- Typecheck : 28 / 1 des deux côtés.
+
+**Avant la relecture** : code testé, arbre `src` `5a6a6de6`, le même pour les deux lancements.
 - Banc neuf `braquee2512` (inscrit au lanceur commun) : 334 vérifications, 0 échec ; chaque point allumé et coupé, 10 mutants rouges, plus 12 pour le home run (scénarios `reel…` ajoutés à `scenes2412`, boutiques 2, 4 et 5).
 - `.lancements-bancs/20261225-022232-86bbdc4d`, 8 SUCCES sur 8, validation OUI : `braquee2512`, `ecransvol`, `hautecran`, `duel2412`, `vitresortie`, `trouexpulsion`, `pvp2112`, `vitredefense`.
 - `.lancements-bancs/20261225-021537-97d826e1` : `scenes2412`, `scenes2412mut` (89 mutants), `wanted2212`, `ouvriers2212`, `l898`, `vitreferme`, `verroupiege` SUCCES ; `braquee2512` y était rouge pour un nom de scénario mal lu par son script, corrigé depuis.
