@@ -331,10 +331,23 @@ Arrêt d'une expérience : un défaut d'argent, d'achat ou de sauvegarde manqué
 | --- | --- |
 | Agent : son banc une fois ; chef : bancs communs par groupe | Écrit : `CLAUDE.md`, skills `bancs` et `lot-agents`, gabarit de brief |
 | Plus d'agent sur les vieux bancs rouges, archivage | Écrit : skill `bancs`, `tools/ironix/bancs/ARCHIVES.md`. Aucun banc archivé pour l'instant |
-| Limite de bancs | 8 à la fois au lieu de 14, **pas encore mesuré** : essai arrêté car Cantin jouait sur le PC |
-| Appel direct du moteur Luau | Posé dans le lanceur, essayé sur deux bancs |
+| Limite de bancs | 8 à la fois au lieu de 14, mesuré le 25/12 PC libre (tableau dessous) : gardé |
+| Appel direct du moteur Luau | Posé dans le lanceur, essayé sur 16 bancs verts et sur trois casses volontaires, toutes trois rouges |
 | Compaction à 400 000, deux modules retirés | Posé dans les réglages de Claude sur ce PC |
 | `CLAUDE.md` court | 200 lignes au lieu de 234, 27 800 octets au lieu de 38 400 |
-| Dossier hors Git | Archive de 70 Mo dans `Documents/RoundStone-Sauvegardes`, sur le même disque : une copie ailleurs reste à faire |
+| Dossier hors Git | Archive de 70 Mo dans `Documents/RoundStone-Sauvegardes`, copiée dans OneDrive (sha256 identique). Photo du 25/12 : elle ne suit pas les changements suivants |
+
+Mesure de la limite (25/12, PC libre, Studio et Discord ouverts, mêmes 16 bancs tirés au sort, tous verts à chaque passe, dans cet ordre) :
+
+| Bancs à la fois | Durée | Processeur moyen | Relevés à 95 % ou plus |
+| --- | --- | --- | --- |
+| 8 (1re passe, `a204` à 89 s contre 22 à 39 ensuite) | 91 s | 77 % | 36 % |
+| 4 | 101 s | 48 % | 0 % |
+| 14 | 75 s | 78 % | 58 % |
+| 8 (2e passe) | 77 s | 71 % | 30 % |
+
+À 14, chaque banc dure en moyenne 45 s au lieu de 29 : presque rien n'est gagné sur ce lot. Une seule passe à 4 et à 14, donc un écart de quelques secondes ne prouve rien ; sur une suite complète, 14 gagnerait au plus une douzaine de pour cent (estimation par le calcul, pas mesurée). Cantin joue sur le PC : 4 à la fois.
+
+Casses volontaires, sur une copie jetable de `src` : récompense payée deux fois (`rarete2212`), erreur de syntaxe (`zoneslife`), module qui plante (`chancesvraies`) : trois rouges ; `pastilles`, non touché, et `zoneslife` sur une copie saine : verts. `lanceur/tests/rejouer.sh` : 31 cas sur 31.
 
 Retour arrière : `git revert` du commit ; copies `.avant-plan-a` à côté du lanceur et de `jeton.sh` ; anciens réglages dans le dossier des sauvegardes.
