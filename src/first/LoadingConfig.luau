@@ -140,6 +140,14 @@ local LoadingConfig: LoadingConfig = {
 		TurnAfter = 0.43, -- demi-tour, après le 3e Release (image 84 du film, 3,36 s)
 		TurnTime = 1.2,
 		LeaveFade = 0.2, -- fondu du SKIP et de la fin
+		-- Clément 25/12 (docs/claude/notes/2026-12-25_chargement_sons.md) : [moment][rang] = Sound de ReplicatedStorage/<SoundFolder>, volume
+		-- réglé sur l'objet. Grab, Release, Turn, Done : pas de son. Absents : la casse est muette.
+		SoundFolder = { "Assets", "Sounds", "UI" },
+		Sounds = {
+			Impact = { "Loading_GlassHit1", "Loading_GlassHit2" },
+			Drop = { "Loading_GlassBreak" },
+		} :: { [string]: { string } },
+		SoundStop = 0.1, -- SKIP : le son en cours se tait en 0,1 s
 		StepBack = 1.6, -- l'animation recule le joueur d'autant : centre du demi-tour
 		StepBackMax = 2.5, -- V0 : borne du recul du vrai personnage
 		GroundReach = 8, -- V0 : le sol se cherche jusqu'à ces studs sous le bassin
@@ -184,6 +192,11 @@ table.freeze(LoadingConfig.Tips)
 table.freeze(LoadingConfig.AuraTip)
 table.freeze(LoadingConfig.LockTip)
 table.freeze(LoadingConfig.NightTip)
+table.freeze(LoadingConfig.Break.SoundFolder)
+for _, files in LoadingConfig.Break.Sounds do
+	table.freeze(files)
+end
+table.freeze(LoadingConfig.Break.Sounds)
 table.freeze(LoadingConfig.Break.Camera)
 table.freeze(LoadingConfig.Break.Fall)
 table.freeze(LoadingConfig.Break)

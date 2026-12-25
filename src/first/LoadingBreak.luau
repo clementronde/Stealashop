@@ -17,8 +17,9 @@
 --   arrival.Full() -> boolean         à 100 % : vrai, l'arrivée s'occupe de la fermeture
 --   arrival.IsRunning() -> boolean    la séquence est à l'écran
 --   arrival.Restore(skipped)          rend tout, une seule fois
---   LoadingBreak.Moment(name, rank)   appelé à chaque moment fort (Impact, Grab, Release, Drop, Turn, Done) : vide, le jour où
---                                     Clément choisit des sons, ils se branchent là
+--   LoadingBreak.Moment(name, rank)   appelé à chaque moment fort (Impact, Grab, Release, Drop, Turn, Done) : joue son son, s'il
+--                                     en a un (LoadingConfig.Break.Sounds, Clément 25/12). Un son absent, pas encore chargé ou
+--                                     en erreur : rien, ni attente, ni casse annulée
 -- Purs : LoadingBreak.Pose, LoadingBreak.Yaw, LoadingBreak.Fall.
 
 local CollectionService = game:GetService("CollectionService")
@@ -26,6 +27,7 @@ local ContentProvider = game:GetService("ContentProvider")
 local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local BIND_NAME = "LoadingBreak"
@@ -68,8 +70,6 @@ type Shard = {
 }
 
 local LoadingBreak = {}
-
-function LoadingBreak.Moment(_name: string, _rank: number) end
 
 -- Purs --------------------------------------------------------------------------------------------------
 
@@ -120,6 +120,59 @@ local function find(from: Instance?, path: { string }): Instance?
 		current = if current then current:FindFirstChild(name) else nil
 	end
 	return current
+end
+
+-- Sons de la casse : une copie de chacun dans SoundService (2D, elle survit à l'écran), prête avant la casse.
+local sounds: { [string]: Sound } = {} -- « Impact1 »
+
+-- À part du reste de la préparation : un son qui manque ou ne se charge pas n'y change rien. Attend (yield).
+local function readySounds(B: any)
+	local folder = find(ReplicatedStorage, B.SoundFolder)
+	local list: { Instance } = {}
+	for name, files in B.Sounds do
+		for rank, file in files do
+			local source = if folder then folder:FindFirstChild(file) else nil
+			if source and source:IsA("Sound") then
+				local sound = source:Clone()
+				sound.Parent = game:GetService("SoundService")
+				sounds[`{name}{rank}`] = sound
+				table.insert(list, sound)
+			end
+		end
+	end
+	if #list > 0 then
+		ContentProvider:PreloadAsync(list)
+	end
+end
+
+function LoadingBreak.Moment(name: string, rank: number)
+	local sound: Sound? = sounds[`{name}{rank}`]
+	if sound then
+		attempt(function()
+			if sound.IsLoaded then -- sinon il partirait en retard
+				sound:Play()
+			end
+		end)
+	end
+end
+
+-- SKIP : le son en cours se tait en `fade` s ; sinon il finit. Puis les copies partent.
+local function endSounds(skipped: boolean, fade: number)
+	for key, sound in sounds do
+		sounds[key] = nil
+		attempt(function()
+			local rest = 0
+			if sound.IsPlaying and skipped then
+				rest = fade
+				TweenService:Create(sound, TweenInfo.new(fade), { Volume = 0 }):Play()
+			elseif sound.IsPlaying then
+				rest = math.max(sound.TimeLength - sound.TimePosition, 0) + fade
+			end
+			task.delay(rest, function()
+				sound:Destroy()
+			end)
+		end)
+	end
 end
 
 local function flat(v: Vector3): Vector3?
@@ -663,6 +716,11 @@ function LoadingBreak.new(context: Context): any
 			broken = "animation LoadingBreak absente ou sans identifiant"
 		end
 		if broken == nil then
+			task.spawn(function()
+				attempt(function()
+					readySounds(B)
+				end)
+			end)
 			local front, back = B.Camera.FrontDistance, B.Camera.BackDistance
 			for _, offset in { forward * front, forward * -back } do
 				task.spawn(function()
@@ -854,6 +912,7 @@ function LoadingBreak.new(context: Context): any
 			end)
 		end
 		over = true
+		endSounds(skipped, B.SoundStop)
 		pcall(function()
 			RunService:UnbindFromRenderStep(BIND_NAME)
 		end)
