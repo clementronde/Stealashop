@@ -1,7 +1,9 @@
 --!strict
 -- WindowRepairController (client) : les ouvriers et le nuage de Clément (Controllers/StoreSmash : Nuage, Ouvriers, Cadence de
--- la casse F27, tels quels) devant une vitre qui se répare, pendant Config/StoreSmash.RepairSeconds s. Visuel local seulement,
--- sans son : ni vitre, ni collision, ni caméra touchées ; tout est retiré à la fin.
+-- la casse F27, tels quels) devant une vitre qui se répare, pendant Config/StoreSmash.RepairSeconds s. Chez ce joueur seulement :
+-- ni vitre, ni collision, ni caméra touchées ; tout est retiré à la fin.
+--   - L-1057 (Features.MomentSounds) : Repair_Hammer à chaque coup de marteau et de hache de Cadence, sur l'ouvrier qui frappe
+--     (coupé avec la scène). Son absent, ou coupé : sans son, comme avant.
 --   - Cantin 21/12 (Features.NpcCatchWorkers) : vitrine d'un magasin PNJ refaite parce qu'un joueur y a été attrapé.
 --   - Cantin 22/12 (« à chaque réparation de vitrine, les ouvriers » ; Features.WindowRepairWorkers) : toute vitrine, et la
 --     porte des boutiques des joueurs. WindowService publie l'heure serveur du DÉBUT dans l'attribut WindowRepairAt du magasin
@@ -27,6 +29,16 @@ local LiveFeatures = require(Shared.LiveFeatures) :: any
 local Config = require(Shared.Config.StoreSmash) :: any
 local Frame = require(Shared.StoreSmash.Frame) :: any
 
+-- L-1057 (Shared/MomentSounds, Features.MomentSounds) : Repair_Hammer. Absent : rien.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local STORE_TAG = "NPCStore"
 local PLOT_TAG = "PlayerPlot"
 local REPAIR_AT_ATTRIBUTE = "WindowRepairAt" -- WindowService.Workers.Attribute, StoreHeistService.CatchRepair.Attribute
@@ -35,6 +47,9 @@ local PROTECTED_ATTRIBUTE = "RevealProtected" -- Shared/ShelfOpenState.Protected
 local FOLDER_PREFIX = "StoreSmash_Repair_" -- « StoreSmash_ » : dossiers de la casse, jamais cachés par FilmEaseWalls
 local SMASH_PREFIX = "StoreSmash_"
 local SMASH_CREW = "CharpentierBabord" -- groupe créé par Ouvriers : les ouvriers de la casse F27 sont là
+local CREWS = { [1] = SMASH_CREW, [-1] = "CharpentierTribord" } -- groupe de l'ouvrier de chaque côté (StoreSmash/Ouvriers)
+local BLOWS = { hammer = true, axe = true } -- V0 : outils qui frappent ; perceuse et scie sans son
+local BLOW_LATE = 0.15 -- s : coup déjà passé (joueur arrivé en cours, image longue) : pas de son
 local SMASH_NEAR = 60 -- studs autour de la façade (deux magasins face à face : 129)
 local RECHECK = 0.25 -- s entre deux contrôles (film, casse F27) d'une scène en cours
 
@@ -123,6 +138,33 @@ local function makeRoom(camera: Vector3, distance: number): boolean
 	return false
 end
 
+-- L-1057 : fait sonner les coups de `beats` (StoreSmash/Cadence) sur leur ouvrier ; rend ce qui joue ceux arrivés à `age`.
+local function hammering(folder: Folder, beats: any): (age: number) -> ()
+	local blows: { { At: number, Crew: string } } = {}
+	for _, row in beats do
+		if BLOWS[row.tool] then
+			for _, at in row.hits do
+				table.insert(blows, { At = at, Crew = CREWS[row.dir] })
+			end
+		end
+	end
+	table.sort(blows, function(a, b): boolean
+		return a.At < b.At
+	end)
+	local nextBlow = 1
+	return function(age: number)
+		while nextBlow <= #blows and age >= blows[nextBlow].At do
+			local blow = blows[nextBlow]
+			nextBlow += 1
+			local crew = if age - blow.At <= BLOW_LATE then folder:FindFirstChild(blow.Crew) else nil
+			local worker = if crew then crew:FindFirstChild("Visage") else nil
+			if worker then
+				moments.Play("Repair_Hammer", worker)
+			end
+		end
+	end
+end
+
 -- Joue la réparation de la façade `key`, commencée à l'heure serveur `at`.
 local function play(key: string, frame: CFrame?, at: number, seed: number)
 	local camera = Workspace.CurrentCamera
@@ -158,9 +200,13 @@ local function play(key: string, frame: CFrame?, at: number, seed: number)
 	end
 	scene = { Stop = stop, Position = frame.Position }
 	running[key] = scene
+	local hammer: ((number) -> ())? = nil
 	local ok, update = pcall(function(): any
 		local modules = script.Parent:FindFirstChild("StoreSmash") :: any
 		local beats = (require(modules.Cadence) :: any)(seed) -- même graine chez tous les joueurs
+		if moments then
+			hammer = hammering(folder, beats)
+		end
 		return (require(modules.Nuage) :: any)(folder, frame, require(modules.Ouvriers) :: any, false, beats)
 	end)
 	if not ok then
@@ -180,6 +226,8 @@ local function play(key: string, frame: CFrame?, at: number, seed: number)
 		end
 		if age >= Config.RepairSeconds or not pcall(update, math.max(age, 0)) then
 			stop()
+		elseif hammer then
+			hammer(age)
 		end
 	end))
 end

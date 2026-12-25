@@ -13,6 +13,7 @@
 --           sinon GuardHush (lèvres fermées)
 --   Notice  GuardHuh ; à Freeze la mélodie se coupe et les notes en l'air tombent ; coupé au départ du trot
 --   Sleep   chaise et GuardDoze, « ZZZ » à chaque Snore ; GuardWake finit avec le boost (racheté : il se rendort)
+--           L-1057 (Features.MomentSounds) : Guard_Snore sur sa tête, en boucle, coupé dès GuardWake
 --   Chase   WhistleRun (WhistleGiant : vigile agrandi), sifflet en main ; OnWhistle au marqueur (ChaseFeelController)
 --
 -- Visuels de Clément, cherchés à chaque usage, absents = rien : Assets/UI/BB_GuardNote et BB_GuardSnore,
@@ -36,6 +37,15 @@ local GuardSpecs = (require(Shared:WaitForChild("Contract"):WaitForChild("Animat
 local AnimPlayer = require(Shared:WaitForChild("Anim"):WaitForChild("AnimPlayer")) :: any
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds")) :: any
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
+-- L-1057 (Shared/MomentSounds, Features.MomentSounds) : Guard_Snore tant qu'un vigile dort. Absent : rien.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 
 local ACTIVE_FOLDER = "ActiveGuards" -- GuardService
 local FOLDER_NAME = "GuardLife" -- Workspace, chez ce client : chaise et sifflet
@@ -43,6 +53,8 @@ local FLASHLIGHT = "TOOL_Guard_Flashlight" -- Guard/Flashlight
 local AUDIO_GROUP = "GuardLife" -- écouteur et émetteurs de ce module, à part de tout autre
 local RANGE_EVERY = 0.25 -- s entre deux contrôles de distance
 local WHISTLE_LATE = 0.5 -- s : départ vu plus tard que ça (joueur arrivé en cours) : pas de sifflet
+local SNORE_SOUND = "Guard_Snore"
+local SNORE_RETRY = 1 -- s : au moins entre deux départs du ronflement (son pas encore posé, ou très court)
 local FADE_NOTE = 0.5 -- s, fin de vie d'une note ou d'un « Z »
 
 type Sign = {
@@ -86,6 +98,8 @@ type Rec = {
 	whistled: boolean,
 	whistle: Model?,
 	audio: Audio?,
+	snoring: Sound?, -- ronflement en cours (Guard_Snore)
+	snoringNext: number, -- os.clock : pas de nouveau départ avant
 }
 
 local GuardLifeController = {}
@@ -741,6 +755,33 @@ local function enter(rec: Rec, state: string?)
 	hideLeft(rec, state ~= nil and (state ~= "Chase" or rec.whistleAt ~= nil))
 end
 
+-- Ronflement (L-1057) : en boucle sur sa tête tant qu'il dort, coupé net dès qu'il se réveille. Une copie se joue en entier, puis la
+-- suivante : Looped est retiré, une copie en boucle serait coupée au milieu à la fin de sa vie (MarkerSounds, 10 s).
+local function hushSnore(rec: Rec)
+	local sound = rec.snoring
+	rec.snoring = nil
+	if sound then
+		sound:Destroy()
+	end
+end
+
+local function stepSnoring(rec: Rec, clock: number)
+	local asleep = moments ~= nil and rec.state == "Sleep" and rec.wakeAt == nil
+	local sound = rec.snoring
+	if sound and (not asleep or sound.Parent == nil or not moments.On()) then
+		hushSnore(rec)
+	end
+	if asleep and rec.snoring == nil and clock >= rec.snoringNext then
+		rec.snoringNext = clock + SNORE_RETRY
+		local at = headOf(rec.model) or rootOf(rec.model)
+		local started: Sound? = if at then moments.Play(SNORE_SOUND, at) else nil
+		if started then
+			started.Looped = false
+		end
+		rec.snoring = started
+	end
+end
+
 -- Plus rien chez ce joueur : trop loin, vigile parti, erreur.
 local function release(rec: Rec)
 	rec.near = false
@@ -753,6 +794,7 @@ local function release(rec: Rec)
 	clearSigns(rec.notes)
 	clearSigns(rec.snores)
 	table.clear(rec.snoreAt)
+	hushSnore(rec)
 	dropChair(rec)
 	dropAudio(rec)
 	rec.phraseEnd, rec.beats, rec.hushing, rec.wakeAt = nil, 0, false, nil
@@ -795,6 +837,7 @@ local function stepRec(rec: Rec, clock: number, dt: number)
 	if #rec.snores > 0 or #rec.snoreAt > 0 then
 		stepSnores(rec, clock)
 	end
+	stepSnoring(rec, clock)
 	stepChair(rec, clock)
 	stepAudio(rec, dt)
 end
@@ -857,6 +900,8 @@ local function track(child: Instance)
 		whistled = false,
 		whistle = nil,
 		audio = nil,
+		snoring = nil,
+		snoringNext = 0,
 	}
 end
 

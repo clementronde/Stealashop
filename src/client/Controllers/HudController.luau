@@ -92,6 +92,15 @@ local Find = require(Shared:WaitForChild("Contract"):WaitForChild("Find"))
 local Format = require(Shared:WaitForChild("Format"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 local Motion = require(script.Parent:WaitForChild("UI"):WaitForChild("Motion"))
+-- L-1057 (Shared/MomentSounds, Features.MomentSounds) : Night_Warning. Absent : rien.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local UiMotion = require(Config:WaitForChild("UiMotion"))
 -- L-1005 : places du HUD par appareil (UI/HudDevice ; facultatif : faux arbres des bancs).
 local HudDevice: any = (function(): any
@@ -748,6 +757,18 @@ local function updateNightCountdown(current: Hud, now: number)
 	end
 end
 
+-- L-1057 : « NIGHT FALLS IN 30s » sonne au passage du jour à l'alerte, une fois par nuit ; pas à l'arrivée d'un joueur pendant
+-- l'alerte, ni pendant le tuto (comme l'annonce du serveur, NightCycleService).
+local phaseSeen: any = nil
+local function nightWarning()
+	local before = phaseSeen
+	phaseSeen = Workspace:GetAttribute(PHASE_ATTRIBUTE)
+	local step = localPlayer:GetAttribute("TutorialStep")
+	if moments and before == "Day" and phaseSeen == "Warning" and not (type(step) == "number" and step > 0) then
+		moments.Play("Night_Warning")
+	end
+end
+
 -- Écran ---------------------------------------------------------------------------------------
 
 -- Vague 70 : écran tactile sans clavier (règle d'HotbarController). Service lu à l'appel et protégé : false sans lui.
@@ -967,9 +988,11 @@ function HudController.Start()
 	end
 
 	-- Vague 39 : le compte à rebours est recalculé quand une de ses trois valeurs change.
+	phaseSeen = Workspace:GetAttribute(PHASE_ATTRIBUTE)
 	for _, attribute in { PHASE_ATTRIBUTE, ENDS_AT_ATTRIBUTE, FALLS_AT_ATTRIBUTE } do
 		Workspace:GetAttributeChangedSignal(attribute):Connect(function()
 			countdownDirty = true
+			nightWarning()
 		end)
 	end
 	RunService.Heartbeat:Connect(update)

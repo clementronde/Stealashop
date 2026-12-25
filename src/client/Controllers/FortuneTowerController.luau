@@ -51,6 +51,15 @@ local FallbackSignal: any = (function(): any
 	local module = Shared:FindFirstChild("FallbackSignal")
 	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
 end)()
+-- L-1057 (Shared/MomentSounds, Features.MomentSounds) : Vault_Land à l'impact du coffre, à la place du son du camion. Absent : comme avant.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 local UI = require(Contract:WaitForChild("UI"))
 local Format = require(Shared:WaitForChild("Format"))
 
@@ -272,8 +281,13 @@ local function light(): boolean
 end
 
 local function impactSound(view: any)
+	local base = view.Dossier:FindFirstChild("Socle") -- pièce du module, au sol sous la vitrine
+	if moments and moments.Has("Vault_Land") then
+		moments.Play("Vault_Land", base)
+		return
+	end
 	local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
-	MarkerSounds.play(FortuneTower.Cutscene.ImpactSound, view.Dossier:FindFirstChild("Socle")) -- pièce du module, au sol sous la vitrine
+	MarkerSounds.play(FortuneTower.Cutscene.ImpactSound, base)
 end
 
 local function startArrival(watch: VaultWatch)

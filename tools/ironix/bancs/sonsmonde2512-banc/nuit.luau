@@ -1,0 +1,43 @@
+do -- Signal:Once, absent de ce faux Roblox
+	local signal = getmetatable(newSignal())
+	signal.Once = signal.Once or function(self, fn)
+		local link
+		link = self:Connect(function(...)
+			link:Disconnect()
+			fn(...)
+		end)
+		return link
+	end
+end
+posed(new, ReplicatedStorage:FindFirstChild("Assets") or new("Folder", { Name = "Assets" }, ReplicatedStorage), { "Night_Warning" })
+local function phase(name, seconds)
+	Workspace:SetAttribute("NightPhase", name)
+	Workspace:SetAttribute("NightPhaseEndsAt", serverNow() + seconds)
+	Workspace:SetAttribute("NightFallsAt", if name == "Day" then serverNow() + seconds + 30 else nil)
+	step(0.2)
+end
+local function bells(want, text)
+	local got = #heard("Night_Warning")
+	ok(got == (if ON then want else 0), `{text} : {got} cloche(s)`)
+end
+phase("Warning", 20)
+bells(0, "arrivé pendant l'alerte")
+phase("Night", 120)
+phase("Day", 450)
+bells(0, "nuit puis jour")
+phase("Warning", 30)
+bells(1, "« NIGHT FALLS IN 30s »")
+step(5)
+Workspace:SetAttribute("NightPhaseEndsAt", serverNow() + 22)
+step(5)
+bells(1, "alerte en cours, heure de fin corrigée")
+phase("Night", 120)
+phase("Day", 450)
+phase("Warning", 30)
+bells(2, "nuit suivante")
+phase("Night", 120)
+phase("Day", 450)
+P1:SetAttribute("TutorialStep", 3)
+phase("Warning", 30)
+bells(2, "pendant le tuto : rien")
+fin()
