@@ -23,6 +23,8 @@ Contents : « le shop est vraiment cool », l'animation du camion « est good »
 15. **Une musique par événement**, avec un fondu depuis la musique de fond et retour. Morceaux chez nous ; il faut un nom de son par thème dans `Assets/Music`.
 16. **Fortune Vault** : apparu pendant un Speed Storm, aucune animation vue. Scène chez nous.
 
+23. **Transitions entre bandeaux** : de la zone 5 à la zone 6, le nouveau remplace l'ancien d'un coup. Clément veut **l'ancien qui monte pendant que l'autre descend**, et la même règle pour tous les bandeaux du haut. Durées, courbes et film chez nous, bientôt.
+
 ## C. Réglages et contenu
 17. **Tapis** : les nouveaux viennent **après** le dernier tapis de la PROD, pour que ceux qui l'ont déjà en aient d'autres à acheter.
 18. **Exclusive Shop** : revoir ce que rapportent les objets, et **montrer le $/s** de chaque objet, sans survol. Au survol, petite animation. Aujourd'hui on ne voit que le pourcentage.
