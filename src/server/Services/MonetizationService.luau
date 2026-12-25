@@ -1696,6 +1696,7 @@ local function grantCrate(player: Player, data: Data, pack: CratePack): string
 		if not started then
 			notifyCrateItems(player, got)
 		end
+		MonetizationService.Card.crate(player, got, weights) -- L-1050 point 6
 	end)
 	return `caisse ×{pack.Count} : {table.concat(got, ", ")}{if crateLuck > 1 then ` (chance ×{crateLuck})` else ""}`
 end
@@ -3336,6 +3337,65 @@ function MonetizationService.CashPackShown(player: Player, product: Product, amo
 	notify(player, message)
 end
 
+-- L-1050 point 6 (Clément et Cantin, 25/12 : un écran pour tout ce qui s'achète ; Features.Screens2512, avec PurchasedCard) : la carte
+-- UI_Obtained pour chaque achat Robux, chez celui qui l'a payé (remote PurchaseShown ; PurchasedCardController choisit les textes d'après
+-- la clé). Seulement l'affichage, après le don réussi et noté : rien n'est donné, lu dans le reçu ni sauvegardé ici, et une erreur
+-- n'est qu'un avertissement. Appelée une fois par don : jamais pour un reçu déjà donné, un cadeau, une pub, ni un gamepass relu à
+-- l'arrivée. Pas de carte : pack d'argent (CashPackShown), Open Now (son ouverture suffit).
+MonetizationService.Card = {}
+
+function MonetizationService.Card.send(player: Player, key: string, amount: number)
+	if player.Parent ~= Players or not (MonetizationService.Audit.on("PurchasedCard") and MonetizationService.Audit.on("Screens2512")) then
+		return
+	end
+	local ok, err = pcall(function()
+		Net.Server.PurchaseShown:Fire(player, key, math.max(finite(amount), 0), "")
+	end)
+	if not ok then
+		warn(`[MonetizationService] carte de {key} vers {player.Name} : {err}`)
+	end
+end
+
+-- Le nombre montré par la carte d'un produit : argent du pack de départ, Speed gagnée (celle qui s'affiche, × trail), secondes de
+-- protection qui restent (bouclier ou verrou, temps déjà en cours compris) ; 0 : aucun.
+function MonetizationService.Card.amount(player: Player, product: Product): number
+	if product.Key == "StarterPack" then
+		return Monetization.StarterPack.Cash
+	elseif product.SpeedMinutes ~= nil then
+		local stats = lazy("StatsService", script.Parent, "StatsService")
+		return Monetization.SpeedPackAmount(MonetizationService.SpeedPacks.gain(player) :: number, product.SpeedMinutes) * finite(stats.GetTrailMultiplier(player))
+	elseif product.ShieldSeconds ~= nil then
+		return MonetizationService.VIP.service("BaseShieldService").TimeLeft(player)
+	elseif product.LockMinutes ~= nil then
+		local plot = lazy("PlotService", script.Parent, "PlotService").GetPlot(player)
+		local lock = lazy("SkillTree", Shared.Config, "SkillTree").Lock
+		return finite(plot:GetAttribute(lock.UntilAttribute)) - serverNow()
+	end
+	return 0
+end
+
+-- Une vente livrée (processSale, retryPending), juste après avoir été notée.
+function MonetizationService.Card.sold(player: Player, sale: Sale)
+	local product = sale.product
+	if sale.ad or sale.gift ~= nil or sale.pack ~= nil or sale.tier ~= nil or product.Minutes ~= nil then
+		return -- caisse : Card.crate
+	end
+	local ok, amount = pcall(MonetizationService.Card.amount :: any, player, product)
+	if not ok then
+		warn(`[MonetizationService] carte de {product.Key}, nombre illisible : {amount}`)
+	end
+	MonetizationService.Card.send(player, product.Key, if ok then amount else 0)
+end
+
+-- Un lot de la caisse : l'objet le plus rare et son revenu, une fois l'ouverture lancée ou sautée (hors zone safe). Le client la
+-- garde jusqu'à la fin des ouvertures : elle ne dévoile rien.
+function MonetizationService.Card.crate(player: Player, got: { string }, weights: { [number]: number })
+	local itemId = crateRevealPick(got)
+	if itemId then
+		MonetizationService.Card.send(player, itemId, revealIncomeOf(itemId, nil, weights[table.find(got, itemId) or 0]) or 0)
+	end
+end
+
 local function grantCashPack(player: Player, product: Product, bought: boolean): string
 	-- Revenu actuel, tous les bonus compris (les % de Premium et de l'index, puis les ×2), comme le HUD.
 	-- Décision n° 4 (Features.RewardIncomeNoTemp) : sans les multiplicateurs temporaires (GetRewardTemporary ; 1 coupé).
@@ -3745,6 +3805,7 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 		if ok then
 			log(`{player.Name} : {key} donné, reçu {purchaseId} : {detail}`)
 			MonetizationService.WeeklyRobux(player, sale) -- L-975 : une fois par PurchaseId (noté ci-dessus, même exécution)
+			MonetizationService.Card.sold(player, sale) -- L-1050 point 6 : l'écran de l'achat
 			if promiseOn and not sale.ad then
 				-- 11/12 (Features.PromiseFixes) : livraison réussie, une fois par reçu (un reçu rappelé est « déjà donné »).
 				-- 15/12 (L-911) : pas pour la récompense d'une pub (aucune vente : pas de RobuxDelivered à 0 R$).
@@ -3877,6 +3938,7 @@ local function retryPending(player: Player, onLoad: boolean)
 			print(`[MonetizationService] {player.Name} : don à refaire de {key} (reçu {purchaseId}) donné au {tries + 1}e essai : {detail}`)
 			logPending(player, key, "Delivered", tries)
 			MonetizationService.WeeklyRobux(player, sale) -- L-975 : don refait, entrée retirée ci-dessus (une seule fois)
+			MonetizationService.Card.sold(player, sale) -- L-1050 point 6
 			local promise = MonetizationService.Promise
 			if promise ~= nil and promise.On() and not sale.ad then
 				-- 11/12 (Features.PromiseFixes) : livraison réussie (entrée retirée ci-dessus : une seule fois).
@@ -4164,6 +4226,7 @@ local function verifyPurchase(player: Player, pass: Pass)
 		end
 		if not (ok and owns == true) and (ok or attempt == check.Attempts) and MonetizationService.TestPurchases() then
 			MonetizationService.Trials.bought(player, pass, "achat de test, jeu DEV")
+			MonetizationService.Card.send(player, pass.Key, 0) -- L-1050 point 6
 			break
 		end
 		-- 08/12 (Features.SilentFailFix) : « pas possédé » juste après l'achat (réponse de Roblox peut-être en retard) :
@@ -4181,6 +4244,7 @@ local function verifyPurchase(player: Player, pass: Pass)
 				end
 				if kind == "Owned" then
 					MonetizationService.Trials.bought(player, pass, "acheté, confirmé par Roblox")
+					MonetizationService.Card.send(player, pass.Key, 0) -- L-1050 point 6
 				elseif kind == "Trial" then
 					MonetizationService.Trials.start(player, pass, true)
 				end

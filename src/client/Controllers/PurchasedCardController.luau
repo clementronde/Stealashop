@@ -10,6 +10,12 @@
 -- Écran absent de la place ou incomplet : le message d'avant (NotifyController).
 -- Fermée par OkButton, un toucher sur Dim hors de Card, ou ButtonB à la manette (Config/Gamepad.Popups).
 --
+-- L-1050 point 6 (Clément, 25/12 : « un écran pour tout ce qui s'achète, Exclusive Crate comprise » ; Features.Screens2512 avec
+-- PurchasedCard, lus par le serveur : MonetizationService.Card) : la même carte pour tout achat Robux payé par le joueur. `key` = la clé
+-- de l'offre (objet le plus rare pour la caisse), `amount` = le nombre du serveur ; étiquette, nom, image et ligne : offerOf, d'après le
+-- tableau de docs/claude/notes/2026-12-25_retours_shop_code.md. GainIcon (le billet) seulement devant de l'argent. Caisse : après ses
+-- ouvertures (CRATE_CALM). Sans la carte dans la place : rien de plus, le serveur a déjà envoyé son message.
+--
 -- API (client) :
 --   PurchasedCardController.Close()                    ferme la carte ouverte (la suivante vient après)
 --   PurchasedCardController.GetState() -> { Shown: string?, Waiting: number }   clé du pack montré, cartes en attente (bancs)
@@ -31,7 +37,13 @@ local Motion = require(UI:WaitForChild("Motion"))
 local MASK_KEY = "PurchasedCard"
 local SHOP_CARD = "Offer_" -- carte d'une offre dans la boutique (RobuxShopController, CARD_PREFIX)
 
-type Purchase = { key: string, amount: number, message: string }
+-- L-1050 point 6. V0 : textes en anglais (étiquettes : tableau de Clément), effet d'une passe en EFFECT_MAX lettres au plus.
+local EFFECT_MAX = 22
+local CRATE_CALM = 1.5 -- s sans ouverture en cours avant la carte de la caisse : elle ne se glisse pas entre deux caisses d'un lot
+
+-- Ce que la carte dit d'une offre : `icon` = Decal de son image, `cash` = GainIcon devant `line`, `calm` = attente (s).
+type Offer = { tag: string, name: string, line: string, icon: string, cash: boolean, calm: number }
+type Purchase = { key: string, amount: number, message: string, offer: Offer? }
 type Bound = { gain: TextLabel, icon: GuiObject?, gap: number? }
 
 local PurchasedCardController = {}
@@ -41,6 +53,7 @@ local queue: { Purchase } = {}
 local shown: Purchase? = nil
 local shownGui: ScreenGui? = nil
 local running = false
+local freeSince: number? = nil -- depuis quand rien n'empêche la carte (Offer.calm)
 local bound: { [ScreenGui]: Bound } = setmetatable({}, { __mode = "k" }) :: any
 
 local function sibling(name: string): any
@@ -132,6 +145,115 @@ local function placeIcon(entry: Bound)
 	icon.Position = icon.Position + UDim2.new(move, 0, 0, 0)
 end
 
+-- L-1050 point 6 : durée en toutes lettres (« 10 MINUTES », « 24 HOURS »).
+local function span(seconds: number): string
+	local minutes = math.floor(seconds / 60 + 0.5)
+	if minutes < 60 then
+		return if minutes == 1 then "1 minute" else `{minutes} minutes`
+	end
+	local hours = minutes // 60
+	return if hours == 1 then "1 hour" else `{hours} hours`
+end
+
+-- Temps qui reste à une protection : « ENDS IN 1H 05M », « ENDS IN 10M ».
+local function endsIn(seconds: number): string
+	local minutes = math.max(1, math.ceil(seconds / 60 - 0.01))
+	return if minutes < 60 then `Ends in {minutes}m` else string.format("Ends in %dh %02dm", minutes // 60, minutes % 60)
+end
+
+-- L'effet d'une passe en EFFECT_MAX lettres au plus : celui de sa carte s'il tient, sinon un texte court.
+local function passLine(pass: Monetization.Pass): string
+	local key: string = pass.Key
+	if pass.LuckFactor then
+		return `×{pass.LuckFactor} luck forever`
+	elseif Monetization.IsCashTier(key) and pass.Multiplier then
+		return `×{pass.Multiplier} all your income`
+	elseif pass.Multiplier then
+		return `×{pass.Multiplier} treadmill speed`
+	elseif pass.Stands then
+		return `{pass.Stands} extra displays`
+	elseif key == "VIP" then
+		return string.format("+%d%% income", math.floor(Monetization.VIP.IncomeBonus * 100 + 0.5))
+	elseif key == "AutoCollect" then
+		return "Cash collects itself"
+	elseif (utf8.len(pass.Effect) or math.huge) <= EFFECT_MAX then
+		return pass.Effect
+	end
+	return if key == "FastOpen" then "Shop lock lasts 2×" else ""
+end
+
+local function config(name: string): any
+	return (require :: any)(Config:FindFirstChild(name))
+end
+
+-- Étiquette, nom, ligne et image de l'offre `key` ; nil : pack d'argent, ou clé inconnue.
+local function offerOf(key: string, amount: number): Offer?
+	local function made(tag: string, name: string, line: string?, icon: string?, cash: boolean?): Offer
+		return { tag = tag, name = name, line = line or "", icon = icon or "", cash = cash == true, calm = 0 }
+	end
+	local pass = Monetization.PassByKey[key]
+	if pass then
+		return made("GAME PASS", pass.DisplayName, passLine(pass), pass.Icon)
+	end
+	if table.find(Monetization.Crate.Items, key) then
+		local offer = made("EXCLUSIVE CRATE", config("Items").ById[key].DisplayName, `+{Format.money(amount)}/s`, "ICON_" .. key, true)
+		offer.calm = CRATE_CALM
+		return offer
+	end
+	for _, offer in Monetization.ItemRobux.Offers do
+		if offer.Key ~= key then
+			continue
+		elseif offer.Kind == "Weapon" then
+			local tool = config("Tools").ById[offer.ItemId]
+			local okPower, power = pcall(function(): any
+				return config("AuraMerge").ToolPower(tool) -- la puissance écrite dans la boutique d'armes (L-645)
+			end)
+			return made("WEAPON", tool.DisplayName, `Power: {Format.short(if okPower then power else tool.Power)}`, "ICON_TOOL_" .. offer.ItemId)
+		end
+		local trail = config("Cosmetics").ById[offer.ItemId]
+		return made("TRAIL", trail.DisplayName, string.format("×%g speed", trail.Multiplier), (string.gsub(trail.Texture, "^FX_", "ICON_")))
+	end
+	for _, boost in Monetization.ShopBoosts do
+		if boost.Key == key then
+			local seconds = boost.Boost.Duration
+			return made("BOOST", boost.DisplayName, if seconds < 120 then `{seconds} seconds` else span(seconds), boost.Icon)
+		end
+	end
+	local product: any = Monetization.ProductByKey[key]
+	for _, list in { Monetization.ContextOffers, Monetization.Revenge.Offers } :: { any } do
+		for _, offer in list do
+			product = product or if offer.Key == key then offer.Product else nil
+		end
+	end
+	if product == nil then
+		local bubble = string.match(key, "^Bubble(%d+)$")
+		if bubble then
+			return made("BOOST", `×{bubble} treadmill`)
+		elseif key == Monetization.LevelSkip.Key then
+			return made("TREADMILL", "+1 level")
+		elseif key == Monetization.OfflineDouble.Key then
+			return made("OFFLINE CASH", "Offline cash ×2")
+		end
+		return nil
+	elseif product.Minutes then
+		return nil
+	elseif key == "StarterPack" then
+		return made("STARTER PACK", product.DisplayName, string.format(SPEC.Gain, Format.money(amount)), product.Icon, true)
+	elseif product.SpeedMinutes then
+		return made("SPEED PACK", product.DisplayName, `+{Format.short(amount)} speed`, product.Icon)
+	elseif product.ShieldSeconds or product.LockMinutes then
+		local bought = product.ShieldSeconds or product.LockMinutes * 60
+		return made("SHOP SHIELD", span(bought), endsIn(math.max(amount, bought)), product.Icon)
+	elseif product.Luck or product.Server then
+		return made("SERVER BOOST", product.DisplayName, span((product.LuckMinutes or product.ServerMinutes) * 60), product.Icon)
+	elseif product.X2 then
+		return made("BOOST", product.DisplayName, span(Monetization.X2Boosts.Minutes * 60), product.Icon)
+	elseif key == "Luck3" then
+		return made("BOOST", product.DisplayName, span(config("ShelfOpen").LuckV2.PersonalMinutes * 60), product.Icon)
+	end
+	return made("BOOST", product.DisplayName, product.Effect, product.Icon)
+end
+
 local function insideCard(gui: ScreenGui, x: number, y: number): boolean
 	local card = Find.path(gui, "Card")
 	if card == nil or not card:IsA("GuiObject") then
@@ -186,11 +308,19 @@ local function show(gui: ScreenGui, purchase: Purchase)
 	shown, shownGui = purchase, gui
 	local entry = bind(gui)
 	local product = Monetization.ProductByKey[purchase.key]
-	setText(gui, "Card.Tag", SPEC.Tag)
-	setText(gui, "Card.ItemName", if product then string.upper(product.DisplayName) else "") -- L-1042 : en capitales
-	entry.gain.Text = string.format(SPEC.Gain, Format.money(purchase.amount))
+	local offer = purchase.offer
+	setText(gui, "Card.Tag", if offer then offer.tag else SPEC.Tag)
+	setText(gui, "Card.ItemName", if offer then string.upper(offer.name) elseif product then string.upper(product.DisplayName) else "") -- L-1042 : en capitales
+	if offer then
+		entry.gain.Text = if offer.cash then offer.line else string.upper(offer.line)
+	else
+		entry.gain.Text = string.format(SPEC.Gain, Format.money(purchase.amount))
+	end
+	if entry.icon then
+		entry.icon.Visible = offer == nil or offer.cash
+	end
 	local icon = Find.path(gui, "Card.Icon")
-	local image = if product then packImage(purchase.key, product.Icon) else nil
+	local image = if offer then packImage(purchase.key, offer.icon) or "" elseif product then packImage(purchase.key, product.Icon) else nil
 	if icon and icon:IsA("ImageLabel") and image then
 		icon.Image = image
 	end
@@ -220,13 +350,14 @@ end
 
 -- Un tour : range la carte si le moment ne va plus, sinon montre la suivante.
 local function step()
+	freeSince = if occupied() then nil else freeSince or os.clock()
 	local current = shownGui
 	if current then
 		if current.Parent ~= nil and not HudMask.IsShown(current) then
 			hide() -- éteinte par un autre code : fermée, le masque ne reste jamais seul
 			return
 		end
-		if current.Parent == nil or occupied() then
+		if current.Parent == nil or freeSince == nil then
 			local purchase = hide()
 			if purchase then
 				table.insert(queue, 1, purchase) -- elle revient en tête, rien n'est perdu
@@ -245,12 +376,13 @@ local function step()
 	if gui == nil or not complete(gui) then
 		table.remove(queue, 1)
 		local notify = sibling("NotifyController")
-		if notify then
+		if notify and purchase.offer == nil then -- autre achat : le serveur a déjà envoyé son message
 			notify.Show(purchase.message, "Info")
 		end
 		return
 	end
-	if not occupied() and Motion.GetState(gui) ~= "Closing" then
+	local calm = if purchase.offer then purchase.offer.calm else 0
+	if freeSince ~= nil and os.clock() - freeSince >= calm and Motion.GetState(gui) ~= "Closing" then
 		table.remove(queue, 1)
 		show(gui, purchase)
 	end
@@ -261,6 +393,7 @@ local function run()
 		return
 	end
 	running = true
+	freeSince = nil
 	while shown ~= nil or #queue > 0 do
 		local ok, err = pcall(function(): any
 			step()
@@ -271,7 +404,7 @@ local function run()
 			warn(`[PurchasedCard] carte en erreur : {err}`)
 			local purchase = hide() or table.remove(queue, 1)
 			local notify = sibling("NotifyController")
-			if purchase and notify then
+			if purchase and purchase.offer == nil and notify then
 				notify.Show(purchase.message, "Info")
 			end
 		end
@@ -294,7 +427,12 @@ function PurchasedCardController.Start()
 	local ok, err = pcall(function()
 		local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
 		Net.Client.PurchaseShown:Connect(function(key: string, amount: number, message: string)
-			table.insert(queue, { key = key, amount = amount, message = message })
+			local okOffer, offer = pcall(offerOf :: any, key, amount)
+			if not okOffer or (offer == nil and message == "") then
+				warn(`[PurchasedCard] pas de carte pour {key} : {if okOffer then "clé inconnue" else tostring(offer)}`)
+				return
+			end
+			table.insert(queue, { key = key, amount = amount, message = message, offer = offer })
 			task.spawn(run)
 		end)
 	end)

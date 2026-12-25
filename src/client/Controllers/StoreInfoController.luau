@@ -41,6 +41,13 @@
 -- Seuls les textes, la couleur du texte de Damage et Speed, l'accroche et, sans InfoPoint, le
 -- StudsOffset de la copie sont touchés : ni taille, ni position d'élément, ni style de Clément.
 --
+-- L-1050 point 19 (Clément, 25/12 ; Features.StoreInfoNear / …Dev) : hors du tuto, plus rien de loin. Le panneau d'un magasin se
+-- montre à moins de Shatter.OnGlass.DistHide studs de sa vitrine (la distance où se montre sa barre de PV, WindowController,
+-- L-889), juste au-dessus de cette barre et qui la suit : même point de la vitre (le plus proche du joueur, HeadLift au-dessus de
+-- lui), même hauteur à l'écran, NEAR_GAP_PX px plus haut. Une valeur que le joueur n'a pas est rouge (plus d'orange). Vitrine
+-- cassée ou cachée au joueur : pas de panneau, comme la barre. Pendant le tuto (TutorialStep > 0) : le panneau d'avant, de loin,
+-- à l'InfoPoint. Taille et style de Clément inchangés. Coupé : comme avant, exactement.
+--
 -- API (client) :
 --   StoreInfoController.StoreNameOf(store, zone) -> string
 --       Nom anglais du magasin (ou de la zone), le même pour le panneau planté StoreReqSign.
@@ -66,6 +73,7 @@ local Format = require(Shared:WaitForChild("Format"))
 -- Textes, couleurs et modèles communs avec les panneaux des arches (ZoneGateController).
 local AdvicePanel = require(Shared:WaitForChild("AdvicePanel"))
 local SignPose = require(Shared:WaitForChild("SignPose"))
+local OnGlass = require(Config:WaitForChild("Shatter")).OnGlass
 
 export type Level = AdvicePanel.Level
 export type AnchorKind = "InfoPoint" | "Window"
@@ -118,6 +126,12 @@ local FALLBACK_GAP = 0.4
 local FALLBACK_FORWARD = 3.05
 -- Cantin 14/12 (Features.StoreInfoFar / …Dev) : distance d'affichage du panneau × 2.
 local FAR_FACTOR = 2
+-- L-1050 point 19 (V0) : écart entre le haut de la barre de PV et le bas du panneau, à l'écran ; s entre deux recherches du
+-- magasin proche.
+local NEAR_GAP_PX = 8
+local NEAR_CHECK = 0.2
+local NEAR_POINT_NAME = "BB_StoreInfo_Aim" -- notre Attachment local de Workspace.Terrain
+local TUTORIAL_ATTRIBUTE = "TutorialStep"
 local Features = require(Config:WaitForChild("Features")) :: any
 local isDev: boolean = (function(): boolean
 	local module = Config:FindFirstChild("ProductIds")
@@ -137,6 +151,9 @@ local StoreInfoController = {}
 local panels: { [Instance]: Panel } = {}
 local playerGui: Instance? = nil
 local said: { [string]: boolean } = {} -- lignes de Studio déjà écrites, une fois chacune
+local near = false -- L-1050 point 19 : panneaux de près (relu au démarrage et quand le tuto commence ou finit)
+local nearPanel: Panel? = nil -- le panneau montré, un seul à la fois
+local nearPoint: Attachment? = nil
 
 local function sayOnce(key: string, message: string, isProblem: boolean?)
 	if not IS_STUDIO or said[key] then
@@ -242,6 +259,10 @@ end
 
 local function recolor(panel: Panel)
 	local damageLevel: Level, speedLevel: Level = AdvicePanel.levels(localPlayer, Zones[panel.Zone])
+	if near then
+		damageLevel = if damageLevel == "Orange" then "Red" else damageLevel
+		speedLevel = if speedLevel == "Orange" then "Red" else speedLevel
+	end
 	panel.DamageLevel, panel.SpeedLevel = damageLevel, speedLevel
 	local damage, speed = panel.Damage, panel.Speed
 	if damage then
@@ -266,7 +287,11 @@ local function build(panel: Panel, template: BillboardGui): BillboardGui
 	gui.ResetOnSpawn = false -- survit à la réapparition du personnage, comme les barres de PV
 	-- Cantin 14/12 (Features.StoreInfoFar) : les joueurs ne voient le panneau que de trop près ; il se voit de
 	-- FAR_FACTOR fois plus loin que la distance du modèle de Clément (0 = sans limite, gardé tel quel).
-	if Features.StoreInfoFar == true or (Features.StoreInfoFarDev == true and isDev) then
+	if near then
+		gui.Enabled = false -- followNear le montre
+		gui.MaxDistance = math.huge -- la distance se compte du joueur à la vitre, pas de la caméra
+		gui.AlwaysOnTop = true -- comme la barre de PV : jamais coupé par la vitre ni la façade
+	elseif Features.StoreInfoFar == true or (Features.StoreInfoFarDev == true and isDev) then
 		gui.MaxDistance *= FAR_FACTOR
 	end
 	local storeName = label(gui, "StoreName")
@@ -290,6 +315,9 @@ local function build(panel: Panel, template: BillboardGui): BillboardGui
 end
 
 local function clearGui(panel: Panel)
+	if nearPanel == panel then
+		nearPanel = nil
+	end
 	local gui = panel.Gui
 	panel.Gui, panel.Damage, panel.Speed = nil, nil, nil
 	panel.Anchor, panel.AnchorKind = nil, nil
@@ -314,7 +342,7 @@ local function place(panel: Panel)
 	local anchor: Instance? = nil
 	local kind: AnchorKind? = nil
 	local part: BasePart? = nil
-	local info = store:FindFirstChild(INFO_POINT_NAME, true)
+	local info = if near then nil else store:FindFirstChild(INFO_POINT_NAME, true)
 	if info and info:IsA("Attachment") then
 		anchor, kind = info, "InfoPoint"
 	else
@@ -338,8 +366,12 @@ local function place(panel: Panel)
 	local existing = panel.Gui
 	local gui: BillboardGui = if existing and existing.Parent ~= nil then existing else build(panel, template)
 	panel.Gui = gui
-	gui.Adornee = anchor
-	if part then
+	if not near then
+		gui.Adornee = anchor
+	end
+	if near then
+		gui.StudsOffset = Vector3.zero -- followNear pose le point et la hauteur
+	elseif part then
 		gui.StudsOffset = template.StudsOffset + fallbackOffset(store, part, template)
 		sayOnce(
 			`fallback:{store:GetFullName()}`,
@@ -425,6 +457,119 @@ local function untrack(instance: Instance)
 	clearGui(panel)
 end
 
+-- L-1050 point 19 : le panneau de près -------------------------------------------------------------
+
+local function nearOn(): boolean
+	if not (Features.StoreInfoNear == true or (Features.StoreInfoNearDev == true and isDev)) then
+		return false
+	end
+	local step = localPlayer:GetAttribute(TUTORIAL_ATTRIBUTE)
+	return not (type(step) == "number" and step > 0)
+end
+
+local function rootPosition(): Vector3?
+	local character = localPlayer.Character
+	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
+	return if root and root:IsA("BasePart") then (root :: BasePart).Position else nil
+end
+
+-- Point de la vitre le plus proche de `position` ; nil : pas de vitre, cassée, ou cachée au joueur (WindowController fait de même).
+local function glassPoint(panel: Panel, position: Vector3): Vector3?
+	local store = panel.Store
+	local window = store:FindFirstChild(WINDOW_NAME) or store:FindFirstChild(WINDOW_NAME, true)
+	if window == nil or window:GetAttribute("Broken") == true or window:GetAttribute("HiddenInsideLocal") == true then
+		return nil
+	end
+	local frame: CFrame, size: Vector3
+	if window:IsA("BasePart") then
+		frame, size = window.CFrame, window.Size
+	elseif window:IsA("Model") then
+		frame, size = window:GetBoundingBox()
+	else
+		return nil
+	end
+	local p, h = frame:PointToObjectSpace(position), size / 2
+	return (frame:PointToWorldSpace(Vector3.new(math.clamp(p.X, -h.X, h.X), math.clamp(p.Y, -h.Y, h.Y), math.clamp(p.Z, -h.Z, h.Z))))
+end
+
+local function aimAttachment(): Attachment
+	local current = nearPoint
+	if current and current.Parent ~= nil then
+		return current
+	end
+	local created = Instance.new("Attachment")
+	created.Name = NEAR_POINT_NAME
+	created.Parent = Workspace.Terrain -- Terrain au centre du monde : Position = point du monde
+	nearPoint = created
+	return created
+end
+
+-- Le panneau montré : celui de la vitre la plus proche à portée ; tous les autres restent éteints.
+local function pickNear()
+	local position = if near then rootPosition() else nil
+	local best: Panel? = nil
+	local bestDistance: number = OnGlass.DistHide
+	if position then
+		for _, panel in panels do
+			local point = if panel.Gui then glassPoint(panel, position) else nil
+			local distance = if point then (point - position).Magnitude else math.huge
+			if distance <= bestDistance then
+				best, bestDistance = panel, distance
+			end
+		end
+	end
+	local old = nearPanel
+	if old ~= best then
+		nearPanel = best
+		if old and old.Gui then
+			old.Gui.Enabled = false
+		end
+	end
+end
+
+-- Chaque image, tant qu'un panneau est montré : le point de la barre de PV sur la vitre, le panneau NEAR_GAP_PX au-dessus d'elle.
+local function followNear(dt: number)
+	local panel = nearPanel
+	local gui = if panel then panel.Gui else nil
+	local position = rootPosition()
+	local camera = Workspace.CurrentCamera
+	if panel == nil or gui == nil or position == nil or camera == nil then
+		return
+	end
+	local aim = glassPoint(panel, position)
+	local target = if aim then glassPoint(panel, Vector3.new(aim.X, position.Y + OnGlass.HeadLift, aim.Z)) else nil
+	if target == nil then
+		gui.Enabled = false
+		return
+	end
+	local point = aimAttachment()
+	local shown = if gui.Enabled then point.Position:Lerp(target, 1 - math.exp(-3 * dt / OnGlass.Smooth)) else target
+	point.Position = shown
+	-- Haut de la barre de PV au contact, en px au-dessus du point (WindowController : centre à AimLiftPx, hauteur = largeur ×
+	-- HeightRatio) ; plus loin la barre rétrécit, le panneau reste au-dessus. En studs à la distance du point, où 1 stud fait
+	-- hauteur d'écran / (2 × tan(champ / 2) × distance) px.
+	local view = camera.ViewportSize
+	local bar = math.clamp(view.X * OnGlass.WidthFraction, OnGlass.MinWidthPx, OnGlass.MaxWidthPx) * OnGlass.HeightRatio
+	local depth = math.max(1, (shown - camera.CFrame.Position):Dot(camera.CFrame.LookVector))
+	local studsPerPx = 2 * math.tan(math.rad(camera.FieldOfView) / 2) * depth / math.max(1, view.Y)
+	gui.StudsOffset = Vector3.new(0, (OnGlass.AimLiftPx + bar / 2 + NEAR_GAP_PX) * studsPerPx, 0)
+	gui.Adornee = point
+	gui.Enabled = true
+end
+
+-- Tuto commencé ou fini : tous les panneaux refaits dans l'autre pose.
+local function refreshMode()
+	local wanted = nearOn()
+	if wanted == near then
+		return
+	end
+	near = wanted
+	for _, panel in panels do
+		clearGui(panel)
+		place(panel)
+	end
+end
+
 -- API -----------------------------------------------------------------------------------------------
 
 function StoreInfoController.GetPanels(): { PanelInfo }
@@ -449,6 +594,21 @@ function StoreInfoController.Start()
 	playerGui = localPlayer:WaitForChild("PlayerGui")
 	for _, attribute in { AdvicePanel.DamageAttribute, AdvicePanel.SpeedAttribute } do
 		localPlayer:GetAttributeChangedSignal(attribute):Connect(recolorAll)
+	end
+	near = nearOn()
+	if Features.StoreInfoNear == true or (Features.StoreInfoNearDev == true and isDev) then
+		localPlayer:GetAttributeChangedSignal(TUTORIAL_ATTRIBUTE):Connect(refreshMode)
+		local elapsed = NEAR_CHECK
+		RunService.Heartbeat:Connect(function(dt: number)
+			elapsed += dt
+			if elapsed >= NEAR_CHECK then
+				elapsed = 0
+				pickNear()
+			end
+			if nearPanel then
+				followNear(dt)
+			end
+		end)
 	end
 	-- Avec StreamingEnabled, les magasins arrivent et repartent avec la zone autour du joueur.
 	CollectionService:GetInstanceAddedSignal(STORE_TAG):Connect(track)

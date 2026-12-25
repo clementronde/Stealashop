@@ -5740,6 +5740,19 @@ local Features = {
 	-- au démarrage chez le joueur. PROD : oui de Cantin (25/12), avec la prochaine publication. false = les envois d'avant, exactement.
 	FrictionMeasures = true,
 	FrictionMeasuresDev = true,
+	-- L-1050 (retours de Clément, partie dans le DEV du 25/12), points 6, 7, 8 et 9 : écrans. La carte PURCHASED pour tout achat Robux,
+	-- plus seulement les packs d'argent (PurchasedCardController ; il faut aussi PurchasedCard, éteint en PROD) ; la liste d'Upgrades
+	-- défile jusqu'à la dernière défense (UpgradesListController) ; celle des trails va jusqu'à la dernière carte (AuraShopController) ;
+	-- la boutique Robux ne défile plus derrière le panneau ODDS (RobuxShop/ChanceView). Lu à chaque ouverture, à chaque achat ;
+	-- la liste des trails, au branchement de l'écran. false = comme avant, exactement.
+	Screens2512 = true,
+	Screens2512Dev = true,
+	-- L-1050 point 19 (Clément, 25/12 : les panneaux « cachent les façades » ; remplace la distance ×2 de StoreInfoFar, 14/12) :
+	-- BB_StoreInfo se montre seulement près de la vitrine (là où sa barre de PV se montre, Shatter.OnGlass.DistHide), juste au-dessus
+	-- de cette barre, force ou vitesse qui manque en rouge ; vitrine cassée : rien. Pendant le tuto (TutorialStep > 0) : comme avant,
+	-- de loin (StoreInfoController ; lu au démarrage et au début ou à la fin du tuto). false = comme avant, exactement.
+	StoreInfoNear = true,
+	StoreInfoNearDev = true,
 }
 
 export type Features = typeof(Features)

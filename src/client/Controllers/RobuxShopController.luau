@@ -301,7 +301,7 @@ end
 
 -- L-583 (Monetization.ChanceView ; plan de sortie, section 6) : vue « Détails des chances » (RobuxShop/ChanceView), chargée
 -- au premier besoin, sans require statique (absente : aucun bouton « Odds »).
-type ChanceApi = { zone: () -> number?, displayOrder: number? }
+type ChanceApi = { zone: () -> number?, displayOrder: number?, scroller: (() -> ScrollingFrame?)? }
 type ChanceViewModule = {
 	ScreenName: string,
 	FallbackName: string,
@@ -2205,7 +2205,13 @@ local function playerZone(): number?
 	return lastZone
 end
 
-local CHANCE_API: ChanceApi = { zone = playerZone, displayOrder = nil }
+local CHANCE_API: ChanceApi = {
+	zone = playerZone,
+	displayOrder = nil,
+	scroller = function(): ScrollingFrame?
+		return if shop then shop.list else nil -- L-1050 point 9 : ne défile plus derrière la vue
+	end,
+}
 
 -- L-583 : ouvre la vue des chances de l'offre `key` (au-dessus de l'écran de la boutique pour la version grise du code).
 local function openChances(key: string)
