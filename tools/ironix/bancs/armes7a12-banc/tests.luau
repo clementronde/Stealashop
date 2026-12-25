@@ -23,22 +23,21 @@ end
 
 -- Attendus -------------------------------------------------------------------------------------------------------------------------
 -- { Id, nom, zone, puissance, prix, ×puissance et ×prix sur la précédente, HitAnimation, son, arrêt sur image, modèle, début de ses
---   coups et leurs fins (modèles : note de Clément 2026-12-24_animations_14_armes.md ;
---   coups : nos noms, en attendant les siens, L-1034, 22 h 37) }
+--   coups et leurs fins (note de Clément 2026-12-24_animations_14_armes.md, coups redonnés le 25/12, L-1034) }
 local L, H = "HitWindow_Impact", "HitWindowHeavy_Impact"
 local COURT, LONG = "HitWindow", "HitWindowHeavy"
 local NEUVES = {
-	{ "MochiMallet", "Mochi Mallet", 7, 280000, 250000000000000000, 1.40, 2.78, LONG, H, 0.1, "TOOL_MailletMochi", "Hit_MochiMallet_", "Overhead Side Rising" },
-	{ "GiantNigiri", "Giant Nigiri", 7, 400000, 730000000000000000, 1.43, 2.92, LONG, H, 0.1, "TOOL_NigiriGeant", "Hit_GiantNigiri_", "Overhead Side Rising" },
+	{ "MochiMallet", "Mochi Mallet", 7, 280000, 250000000000000000, 1.40, 2.78, LONG, H, 0.1, "TOOL_MailletMochi", "Hit_Mochi_", "Pound Side Stick" },
+	{ "GiantNigiri", "Giant Nigiri", 7, 400000, 730000000000000000, 1.43, 2.92, LONG, H, 0.1, "TOOL_NigiriGeant", "Hit_GiantNigiri_", "Slam Side Heave" },
 	{ "GiantChopsticks", "Giant Chopsticks", 7, 570000, 2100000000000000000, 1.43, 2.88, COURT, L, nil, "TOOL_BaguettesGeantes", "Hit_Chopsticks_", "Right Left Both" },
-	{ "CatPaw", "Cat Paw", 8, 1300000, 20000000000000000000, 1.63, 3.33, LONG, H, 0.1, "TOOL_PatteDeChat", "Hit_CatPaw_", "Overhead Side Rising" },
-	{ "RopeToy", "Rope Toy", 8, 2000000, 61000000000000000000, 1.54, 3.05, LONG, H, 0.1, "TOOL_CordeANoeuds", "Hit_RopeToy_", "Overhead Side Rising" },
-	{ "BeardedAxe", "Bearded Axe", 9, 3200000, 200000000000000000000, 1.60, 3.28, LONG, H, 0.07, "TOOL_HacheBarbue", "Hit_BeardedAxe_", "Overhead Side Rising" },
-	{ "BeerTankard", "Beer Tankard", 9, 5100000, 430000000000000000000, 1.59, 2.15, LONG, H, 0.1, "TOOL_ChopeViking", "Hit_BeerTankard_", "Overhead Side Rising" },
-	{ "VikingShield", "Viking Shield", 9, 8100000, 940000000000000000000, 1.59, 2.19, LONG, H, 0.1, "TOOL_BouclierViking", "Hit_VikingShield_", "Overhead Side Rising" },
+	{ "CatPaw", "Cat Paw", 8, 1300000, 20000000000000000000, 1.63, 3.33, COURT, L, nil, "TOOL_PatteDeChat", "Hit_CatPaw_", "Slap Scratch Backhand" },
+	{ "RopeToy", "Rope Toy", 8, 2000000, 61000000000000000000, 1.54, 3.05, LONG, H, 0.1, "TOOL_CordeANoeuds", "Hit_RopeToy_", "Whirl Lash Tug" },
+	{ "BeardedAxe", "Bearded Axe", 9, 3200000, 200000000000000000000, 1.60, 3.28, LONG, H, 0.07, "TOOL_HacheBarbue", "Hit_BeardedAxe_", "Cleave Hook Reap" },
+	{ "BeerTankard", "Viking Mug", 9, 5100000, 430000000000000000000, 1.59, 2.15, LONG, H, 0.1, "TOOL_ChopeViking", "Hit_Tankard_", "Backhand Cheers Pound" },
+	{ "VikingShield", "Viking Shield", 9, 8100000, 940000000000000000000, 1.59, 2.19, LONG, H, 0.1, "TOOL_BouclierViking", "Hit_Shield_", "Bash Charge Swipe" },
 	{ "MummyFist", "Mummy Fist", 10, 20000000, 4200000000000000000000, 1.56, 2.10, LONG, H, 0.1, "TOOL_PoingMomie", "Hit_Mummy_", "Punch Hammerfist Backfist" },
 	{ "JackalSceptre", "Jackal Sceptre", 10, 32000000, 9200000000000000000000, 1.60, 2.19, LONG, H, 0.1, "TOOL_SceptreChacal", "Hit_Jackal_", "Smash Bite Sweep" },
-	{ "SwordAndShield", "Sword & Shield", 11, 81000000, 45000000000000000000000, 1.58, 2.25, COURT, L, nil, "TOOL_EpeeEtBouclier", "Hit_Knight_", "Overhead Side Rising" },
+	{ "SwordAndShield", "Sword & Shield", 11, 81000000, 45000000000000000000000, 1.58, 2.25, COURT, L, nil, "TOOL_EpeeEtBouclier", "Hit_Knight_", "Slash Thrust Rise" },
 	{ "BatteringRam", "Battering Ram", 11, 130000000, 100000000000000000000000, 1.60, 2.22, LONG, H, 0.1, "TOOL_BelierDeSiege", "Hit_Ram_", "Ram Swing Heave" },
 	{ "LobsterClaw", "Lobster Claw", 12, 330000000, 520000000000000000000000, 1.61, 2.31, LONG, H, 0.1, "TOOL_PinceDeHomard", "Hit_Lobster_", "Smash Pinch Side" },
 	{ "Hammerhead", "Hammerhead", 12, 520000000, 1100000000000000000000000, 1.58, 2.12, LONG, H, 0.1, "TOOL_RequinMarteau", "Hit_Shark_", "Swing Dive Ram" },
@@ -233,8 +232,8 @@ partie("liste", function()
 	local dev = serveur({ "GiantNigiri", "BeardedAxe" }, nil, nil, function() return nil end).shared("Config/Tools")
 	egal(liste(dev), AVANT, "nigiri et hache sans animations : la liste d'avant")
 	egal(next(dev.Replaced), nil, "hache sans animations : Sail Axe reste")
-	egal(table.concat(dev.Waiting.BeardedAxe, " "), "Hit_BeardedAxe_Overhead Hit_BeardedAxe_Side Hit_BeardedAxe_Rising ToolIdle_BeardedAxe", "hache : il lui manque ses animations")
-	for cas, retire in { ["un coup manque"] = "Hit_BeardedAxe_Side", ["l'attente manque"] = "ToolIdle_BeardedAxe" } do
+	egal(table.concat(dev.Waiting.BeardedAxe, " "), "Hit_BeardedAxe_Cleave Hit_BeardedAxe_Hook Hit_BeardedAxe_Reap ToolIdle_BeardedAxe", "hache : il lui manque ses animations")
+	for cas, retire in { ["un coup manque"] = "Hit_BeardedAxe_Hook", ["l'attente manque"] = "ToolIdle_BeardedAxe" } do
 		local presque = serveur({ "BeardedAxe" }, nil, nil, function(_, nom) return if nom == retire then nil else "rbxassetid://123" end).shared("Config/Tools")
 		egal(liste(presque), AVANT, "hache, " .. cas .. " : pas vendue")
 		egal(table.concat(presque.Waiting.BeardedAxe, " "), retire, "hache, " .. cas .. " : dit au ContractChecker")

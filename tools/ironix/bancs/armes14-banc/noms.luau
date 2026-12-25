@@ -1,7 +1,7 @@
 -- Banc armes14, partie « noms » (voir run.sh). Attendus : la note de Clément (NOTE), lue par ses tableaux, jamais le code. Il refait les
 -- attaques (L-1034, 24/12, 22 h 37) : tant que COUPS_DE_CLEMENT est faux, les coups attendus sont ceux de la révision d'avant (9d712363),
 -- la note ne donne que les modèles et les attentes. Sa nouvelle note livrée : sa révision dans run.sh, et vrai ici.
-local COUPS_DE_CLEMENT = false
+local COUPS_DE_CLEMENT = true -- 25/12, 19 h 21 : mêmes noms que sa note du 24/12
 local total, echecs = 0, 0
 local function verifie(ok, label)
 	total += 1
@@ -18,13 +18,13 @@ end
 
 local MUTANTS = {
 	modele = { "shared/Config/Tools.luau", 'Asset = "TOOL_ChopeViking"', 'Asset = "TOOL_BeerTankard"' },
-	coup = { "shared/Config/Tools.luau", '"Hit_Knight_Side"', '"Hit_Knight_Slice"' },
-	repli = { "shared/Config/Tools.luau", 'TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_CatPaw', 'TargetZones = { 8, 8 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_CatPaw' },
+	coup = { "shared/Config/Tools.luau", '"Hit_Knight_Slash"', '"Hit_Knight_Slice"' },
+	repli = { "shared/Config/Tools.luau", 'TargetZones = { 8, 8 }, HitAnimation = "HitWindow", HitAnimations = { "Hit_CatPaw', 'TargetZones = { 8, 8 }, HitAnimation = "HitWindowHeavy", HitAnimations = { "Hit_CatPaw' },
 	avant = { "shared/Config/Tools.luau", 'Idle = "MummyFist", Before = {}', 'Idle = "MummyFist", Before = { Idle = "Wrench" }' },
 	contrat = { "shared/Contract/Animations.luau", "{ Name = `ToolIdle_{weapon.Id}`, Loop = true", "{ Name = `ToolIdle_{weapon.Id}`, Loop = false" },
 	son = { "shared/Anim/MarkerSounds.luau", "`{weapon.HitAnimation}_Impact`", '"HitWindowHeavy_Impact"' },
 	arret = { "shared/Config/AnimFeel.luau", "weapon.HitStop or ", "" },
-	copie = { "shared/Contract/Animations.luau", "Animations.ZoneWeapons3 = (function()", '-- "Hit_RopeToy_Side"\nAnimations.ZoneWeapons3 = (function()' },
+	copie = { "shared/Contract/Animations.luau", "Animations.ZoneWeapons3 = (function()", '-- "Hit_RopeToy_Lash"\nAnimations.ZoneWeapons3 = (function()' },
 	id = { "shared/Config/Tools.luau", 'Id = "CatPaw", Order', 'Id = "PatteDeChat", Order' },
 	prix = { "shared/Config/Tools.luau", "Power = 81_000_000, Price = 45e21", "Power = 81_000_000, Price = 46e21" },
 	vente = { "shared/Config/Tools.luau", "if #missing == 0 then", "if true then" },
@@ -152,7 +152,7 @@ for _, arme in ARMES do
 	verifie(tool.FullHits == true and type(tool.Before) == "table" and next(tool.Before) == nil, id .. " : FullHits, Before vide")
 	verifie(arme.Impact < attenteMax and arme.Impact < arme.Duree, `{id} : l'Impact ({arme.Impact} s) vient avant l'attente maximale du code ({attenteMax} s)`)
 	local w = V.ById[id]
-	verifie(w ~= nil and tool.Power == w.Power and tool.Price == w.Price and tool.Order == w.Order and tool.DisplayName == w.DisplayName, id .. " : puissance, prix, ordre et nom affiché comme avant")
+	verifie(w ~= nil and tool.Power == w.Power and tool.Price == w.Price and tool.Order == w.Order and tool.DisplayName == (if id == "BeerTankard" then "Viking Mug" else w.DisplayName), id .. " : puissance, prix et ordre comme avant, nom affiché (Viking Mug : 25/12)")
 	pareil(tool.TargetZones, w and w.TargetZones, id .. " : zone comme avant")
 end
 local tenues = {}
@@ -216,7 +216,7 @@ for _, arme in ARMES do
 		for _, nom in { coup, coup .. "_Full" } do
 			egal(sons[nom], son, nom .. " : son à l'Impact")
 			egal(arret[nom], stop, nom .. " : arrêt sur image")
-			egal(arretAvant[nom] or arretAvant.Default, stop, nom .. " : arrêt sur image d'avant")
+			if not COUPS_DE_CLEMENT then egal(arretAvant[nom] or arretAvant.Default, stop, nom .. " : arrêt sur image d'avant") end
 		end
 	end
 end
@@ -236,7 +236,7 @@ verifie(ailleurs, "arrêts sur image des autres coups comme avant")
 do
 	local chemin, garde = "shared/Config/Tools.luau", SOURCES.actuel["shared/Config/Tools.luau"]
 	local ligne = string.match(garde, '\n(\t{ Id = "RopeToy", Order[^\n]+)')
-	local neuve = string.gsub(string.gsub(string.gsub(ligne, "Hit_RopeToy_Overhead", "Hit_Neuf_Un"), "Hit_RopeToy_Side", "Hit_Neuf_Deux"), "Hit_RopeToy_Rising", "Hit_Neuf_Trois")
+	local neuve = string.gsub(string.gsub(string.gsub(ligne, "Hit_RopeToy_Whirl", "Hit_Neuf_Un"), "Hit_RopeToy_Lash", "Hit_Neuf_Deux"), "Hit_RopeToy_Tug", "Hit_Neuf_Trois")
 	neuve = string.gsub(neuve, 'HitAnimation = "HitWindowHeavy"', 'HitAnimation = "HitWindow"')
 	local a, b = string.find(garde, ligne, 1, true)
 	SOURCES.actuel[chemin] = string.sub(garde, 1, a - 1) .. neuve .. string.sub(garde, b + 1)
@@ -246,7 +246,7 @@ do
 	for _, anim in autre.shared("Contract/Animations").Player do noms[anim.Name] = anim end
 	for _, entry in autre.shared("Anim/MarkerSounds").Player do sonNeuf[entry.Anim] = entry.Sound end
 	local stop = autre.shared("Config/AnimFeel").Hitstop
-	local suit = autre.shared("Config/Tools").ById.RopeToy ~= nil and noms.Hit_RopeToy_Side == nil and sonNeuf.Hit_RopeToy_Side == nil and stop.Hit_RopeToy_Side == nil
+	local suit = autre.shared("Config/Tools").ById.RopeToy ~= nil and noms.Hit_RopeToy_Lash == nil and sonNeuf.Hit_RopeToy_Lash == nil and stop.Hit_RopeToy_Lash == nil
 	for _, nom in { "Hit_Neuf_Un", "Hit_Neuf_Deux_Full", "Hit_Neuf_Trois" } do
 		suit = suit and noms[nom] ~= nil and sonNeuf[nom] == "HitWindow_Impact" and stop[nom] == 0.04
 	end
@@ -273,7 +273,7 @@ local function vendues(Tools)
 	end
 	return table.concat(out, " ")
 end
-egal(vendues(serveur("actuel", PROVISOIRE).shared("Config/Tools")), "GiantNigiri GiantChopsticks BeardedAxe MummyFist JackalSceptre SwordAndShield BatteringRam LobsterClaw Hammerhead", "modèles posés sous nos noms d'avant : pas les cinq que Clément nomme autrement")
+egal(vendues(serveur("actuel", PROVISOIRE).shared("Config/Tools")), "GiantChopsticks MummyFist JackalSceptre BatteringRam LobsterClaw Hammerhead", "modèles posés sous nos noms d'avant : les six dont il garde les coups")
 for _, arme in ARMES do
 	local seule = serveur("actuel", { posee(arme) }).shared("Config/Tools")
 	egal(vendues(seule), arme.Id, arme.Id .. " posée seule : en vente, elle seule")
