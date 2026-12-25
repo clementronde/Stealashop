@@ -2,7 +2,7 @@
 -- Cutscene/Scene (client ; L-982) : joue une des trois vues de Clément (HomeRunHitter, HomeRunVictim, Police) : Shared/Cutscene/Data
 -- donne chaque image (caméra, places, porte de la cage, voile, visages, traits), à l'heure du serveur. Lancée par
 -- CutsceneController. Copies : Cutscene/Cast ; interface : Cutscene/Overlay ; ce qui est caché : Cutscene/Hide ; vitre : le trou du
--- jeu (GlassThrow/Hole), sur une copie de Pane_FL.
+-- jeu (GlassThrow/Hole), sur une copie de Pane_FL ; sons : Shared/Cutscene/Sounds (L-1057).
 --
 -- Déroulé
 --   - Préparation dès le message, sans rien montrer : copies des personnages, animations, modèles. Un manque, une erreur ou un joueur
@@ -46,6 +46,7 @@ local AnimPlayer = require(Shared:WaitForChild("Anim"):WaitForChild("AnimPlayer"
 local LoadingGate = require(Shared:WaitForChild("LoadingGate"))
 local Data = require(Shared:WaitForChild("Cutscene"):WaitForChild("Data")) :: any
 local Plan = require(Shared:WaitForChild("Cutscene"):WaitForChild("Plan"))
+local Sounds = require(Shared:WaitForChild("Cutscene"):WaitForChild("Sounds"))
 local Stage = require(Shared:WaitForChild("Cutscene"):WaitForChild("Stage"))
 local Controllers = script.Parent.Parent
 local Hole = require(Controllers:WaitForChild("GlassThrow"):WaitForChild("Hole"))
@@ -107,6 +108,7 @@ type Session = {
 	Short: Short?,
 	Folder: Folder,
 	View: Overlay.View,
+	Sounds: Sounds.Track,
 	Frames: { [string]: CFrame },
 	People: { [string]: Cast.Person },
 	Space: Cast.Person?,
@@ -370,6 +372,9 @@ local function finish(current: Session, reason: string)
 			if current.Hole then
 				Hole.Repair(current.Hole)
 			end
+		end,
+		function()
+			current.Sounds.Stop(reason ~= "End")
 		end,
 		Effects.Clear,
 		current.View.Destroy,
@@ -744,6 +749,8 @@ local function step(current: Session): string?
 		current.Walking = true
 		RunService:UnbindFromRenderStep(WALK_STEP)
 	end
+	local pass = if short and short.Made.Pass then short.Made.Pass + Plan.AnimFrom else nil
+	current.Sounds.Step(if short then t + Plan.AnimFrom else t, pass, short ~= nil and short.Made.Kind == "Glass")
 	if short then
 		local later = t + Plan.AnimFrom
 		if order.Scene == "HomeRunHitter" or shotAt(film, later).Frame == "Pane" then
@@ -789,6 +796,9 @@ local function step(current: Session): string?
 		end
 		local at, door = Data.Read(keys, t)
 		Cast.Place(prop, frame * at, door)
+		if name == "Cage" and door then
+			current.Sounds.Door(door)
+		end
 	end
 
 	local view = current.View
@@ -827,6 +837,7 @@ local function step(current: Session): string?
 	if current.PaneCopy and t >= current.GlassAt and shot.Frame == "Pane" and not shot.SlideTo then
 		local body = shot.Roots.Thief or shot.Roots.Player
 		local at: CFrame = Data.Read(body.Keys, current.GlassAt + GLASS_LEAD)
+		current.Sounds.Glass()
 		breakGlass(current, frame * (at.Position + Vector3.new(0, 3, 0)), frame.LookVector)
 	end
 	if order.Scene == "HomeRunHitter" and not current.Spark and t >= Config.SparkAt then
@@ -877,6 +888,13 @@ function Scene.Play(order: Order, done: (reason: string) -> ())
 	local folder = Instance.new("Folder")
 	folder.Name = "_Cutscene"
 	folder.Parent = Workspace
+	local roots: { Instance } = {}
+	for _, player in { localPlayer, order.Other :: Player } do
+		local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
+		if root then
+			table.insert(roots, root)
+		end
+	end
 	local current: Session = {
 		Order = order,
 		Film = film,
@@ -886,6 +904,7 @@ function Scene.Play(order: Order, done: (reason: string) -> ())
 		Short = nil,
 		Folder = folder,
 		View = view,
+		Sounds = Sounds.new(order.Scene, roots),
 		Frames = {
 			Pane = order.Place,
 			Street = order.Place,

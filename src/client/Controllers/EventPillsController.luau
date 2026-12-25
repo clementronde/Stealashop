@@ -42,6 +42,9 @@
 -- emblème arrive. Les boosts et les bonus du joueur se rangent à sa gauche ; au téléphone trois cases en tout, à gauche du bouton de
 -- saut (UI/HudDevice.EventCell), puis « +N », dont la bulle donne les noms. Écran d'avant, ou coupé : rien de tout ça.
 --
+-- L-1057 (Clément 25/12, Features.MomentSounds) : le ruban d'un événement (admin, événement live) part avec le son « un événement
+-- commence » (EventTop/StartSound), un seul pour tous les boosts lancés ensemble.
+--
 -- API (client) :
 --   EventPillsController.On() -> boolean                       interrupteur lu à chaque appel
 --   EventPillsController.ImageOf(key) -> string?               image de la pastille d'un événement live (« Live_ItemRain »)
@@ -958,8 +961,22 @@ local function noRibbon(key: string): boolean
 	return switchOn("PurchaseRibbonOff")
 end
 
-local function addRibbon(entry: Entry)
+-- L-1057 : EventTop/StartSound ; absent (bancs) : nil.
+local startSound: any = (function(): any
+	local ok, api = pcall(function(): any
+		return (require :: any)((script.Parent :: any):FindFirstChild("EventTop"):FindFirstChild("StartSound"))
+	end)
+	return if ok and type(api) == "table" then api else nil
+end)()
+
+-- `launched` : le lancement qui vient de commencer (StartSound.Group), nil sans son.
+local function addRibbon(entry: Entry, launched: any)
 	local key = entry.Key
+	local function sound()
+		if launched then
+			startSound.Play(launched)
+		end
+	end
 	local slot = topSlot()
 	if slot then
 		-- File du haut : le ruban attend son tour, reste RIBBON_SECONDS s, s'efface, puis rend la main. V0 : un boost fini
@@ -969,6 +986,7 @@ local function addRibbon(entry: Entry)
 				return
 			end
 			local label = showRibbon(entry)
+			sound()
 			task.wait(RIBBON_SECONDS)
 			if ribbons[key] == label then
 				removeRibbon(key, true)
@@ -980,6 +998,7 @@ local function addRibbon(entry: Entry)
 		return
 	end
 	local label = showRibbon(entry)
+	sound()
 	task.delay(RIBBON_SECONDS, function()
 		if ribbons[key] == label then
 			removeRibbon(key, true)
@@ -1211,9 +1230,12 @@ local function refresh(): boolean
 	for index, entry in list do
 		present[entry.Key] = true
 		if known[entry.Key] ~= entry.Sig then -- nouveau boost, ou relancé : un ruban de 10 s
+			local fresh = known[entry.Key] == nil -- L-1057 : relancé pendant qu'il tourne, un ruban mais pas de son
 			known[entry.Key] = entry.Sig
+			local live = string.sub(entry.Key, 1, 5) == "Live_" or string.sub(entry.Key, 1, 6) == "Abuse_"
+			local launched = if startSound and live then startSound.Group(entry.Key, entry.Sig) else nil
 			if not top and string.sub(entry.Key, 1, 6) ~= "Bonus_" and not noRibbon(entry.Key) then -- lot G : un bonus permanent n'a pas de ruban ; Cantin 17/12 : un boost acheté non plus
-				addRibbon(entry)
+				addRibbon(entry, if fresh then launched else nil)
 			end
 			local old = pills[entry.Key]
 			if old then -- relancé : pastille refaite (icône, ×N)
@@ -1333,6 +1355,9 @@ end
 
 function EventPillsController.Start()
 	started = true
+	if startSound then
+		startSound.Begin()
+	end
 	local watched: { [string]: boolean } = { [LiveEvents.IdAttribute] = true, [LiveEvents.EndsAtAttribute] = true }
 	if LUCK.Enabled then
 		watched[LUCK.Attribute] = true

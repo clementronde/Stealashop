@@ -30,6 +30,9 @@
 --   - L'annonce et l'entrée de zone se remplacent (UI/TopSlot) : la dernière gagne. Attribut EventTopV4 du joueur local : le fourgon
 --     n'est plus dans UI_EventBanner (EventBannerController).
 --
+-- L-1057 (Clément 25/12, Features.MomentSounds) : le son « un événement commence » part avec l'annonce (EventTop/StartSound) ; pas pour un
+-- camion, un fourgon ni le coffre, qui ont déjà les leurs, ni pour le bilan.
+--
 -- API (client ; banc) : EventTopController.GetState() -> { On, Panel, Cards, Entries }
 
 local Players = game:GetService("Players")
@@ -49,6 +52,7 @@ local Format = require(Shared:WaitForChild("Format")) :: any
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures")) :: any
 local Folder = script.Parent:WaitForChild("EventTop")
 local Model = require(Folder:WaitForChild("Model"))
+local StartSound = require(Folder:WaitForChild("StartSound"))
 local Under = require(Folder:WaitForChild("Under"))
 local View = require(Folder:WaitForChild("View")) :: any
 local UI = script.Parent:WaitForChild("UI")
@@ -326,6 +330,7 @@ local function announceV4(current: any, panel: string, spec: any)
 	current.lifted = false
 	announcing = true
 	show(true)
+	StartSound.Play(spec.Sound)
 	local ok, err = pcall(function()
 		-- Chargé ici : l'écran d'avant n'en a pas besoin.
 		local Announce = require(Folder:WaitForChild("Announce") :: any) :: any
@@ -389,6 +394,7 @@ local function enqueue(panel: string, spec: any, still: () -> boolean)
 		current:Last("", nil)
 		announcing = true
 		show(true)
+		StartSound.Play(spec.Sound)
 		local ok, err = pcall(function()
 			current:Announce(panel, spec, function(): boolean
 				placeUnder()
@@ -458,6 +464,7 @@ local function announce(list: { Launch })
 	if main then
 		local launch = main
 		local spec: any = { Time = durationText(launch.EndsAt), Lines = {}, Keys = keys, Fly = launch.Key }
+		spec.Sound = if launch.Kind == "Target" then nil else { Born = batchStart, Played = false }
 		if launch.Kind == "Target" then
 			spec.Look, spec.Zone = launch.Id, launch.Zone
 		elseif launch.Kind == "Theme" then
@@ -492,7 +499,7 @@ local function announce(list: { Launch })
 			end
 		end
 	end
-	local spec: any = { Lines = lines, Time = durationText(last), Keys = keys }
+	local spec: any = { Lines = lines, Time = durationText(last), Keys = keys, Sound = { Born = batchStart, Played = false } }
 	if #lines == 1 then
 		spec.Look, spec.Fly = lines[1].Look, keys[1]
 		spec.Title = view:TitleOf(spec.Look, nil)
