@@ -919,7 +919,7 @@ local function form(store: Model, thief: Player, now: number, hold: boolean)
 	if last and now - last < CROWD.Cooldown then
 		return
 	end
-	if crowdOf(store) then
+	if crowdOf(store) or Settings.UltraPerf(localPlayer) then -- ULTRA PERFORMANCE (Cantin 25/12) : pas de foule, elle n'est que décor
 		return
 	end
 	local low = lowEnd()

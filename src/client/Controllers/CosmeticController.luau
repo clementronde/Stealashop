@@ -843,7 +843,7 @@ function CosmeticController.Start()
 		othersCutOne(inst) -- SettingsFix : rien tant qu'OTHERS' AURAS est sur ON
 		trackTrail(inst) -- L-661 : rien interrupteur coupé
 	end)
-	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
+	Settings.OnVfxChanged(localPlayer, function()
 		applyVfx()
 		update()
 	end)

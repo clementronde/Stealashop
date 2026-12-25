@@ -18,7 +18,12 @@
 --   Settings.ClickIndex(id) -> number             rang du son de clic (1 si inconnu)
 --   Settings.ClickSound(id) -> string             nom de l'objet Sound de Clément (UI_Click_<Id>)
 --   Settings.ReadVolume(value) -> number?         volume lu sur un attribut (0 à 1), nil si invalide
---   Settings.VfxReduced(player) -> boolean        effets visuels coupés (VfxEnabled = false)
+--   Settings.VfxReduced(player) -> boolean        effets visuels coupés (VfxEnabled = false), ou ULTRA PERFORMANCE
+--   Settings.UltraPerf(player) -> boolean         ULTRA PERFORMANCE allumé (Features.UltraPerf ; UltraPerfController)
+--   Settings.Flag(player, key) -> boolean         réglage en vigueur d'une rangée de Toggles (ULTRA PERFORMANCE compris)
+--   Settings.Own(player, key) -> boolean          le choix du joueur pour cette rangée (écran, sauvegarde)
+--   Settings.Rival(key) -> Toggle?                la rangée que celle-ci éteint en s'allumant (PERFORMANCE / ULTRA)
+--   Settings.OnVfxChanged(player, fn)             fn à chaque changement de ce que VfxReduced lit
 
 local DeepFreeze = require(script.Parent.DeepFreeze)
 local Music = require(script.Parent.Music)
@@ -31,6 +36,7 @@ export type Values = {
 	Click: string, -- Id d'un son de Settings.Clicks
 	-- SettingsFix (Cantin 06/12) : rangées de confort et de performance (L-432). nil = jamais réglé (valeur par défaut).
 	Perf: boolean?, -- PERFORMANCE MODE
+	Ultra: boolean?, -- ULTRA PERFORMANCE (Cantin 25/12, Features.UltraPerf) ; jamais vrai en même temps que Perf
 	Others: boolean?, -- OTHERS' AURAS
 	Shake: boolean?, -- CAMERA SHAKE
 	Fov: boolean?, -- FOV EFFECTS
@@ -39,8 +45,19 @@ export type Values = {
 }
 
 export type Click = { Id: string, DisplayName: string }
-export type Toggle = { Row: string, Key: string, Attribute: string, Default: boolean }
+-- CloneOf : sans rangée Row dans l'écran de Clément, le code copie celle-ci, juste après elle, avec Label et Hint.
+export type Toggle = {
+	Row: string,
+	Key: string,
+	Attribute: string,
+	Default: boolean,
+	CloneOf: string?,
+	Label: string?,
+	Hint: string?,
+}
 export type HudSize = { Id: string, DisplayName: string, Scale: number }
+
+local ULTRA_ATTRIBUTE = "UltraPerfMode" -- ULTRA PERFORMANCE (Cantin 25/12)
 
 local Settings = {
 	-- Attributs du Player, posés par SettingsService (chargement, sauvegarde acceptée) et par
@@ -49,6 +66,7 @@ local Settings = {
 	SfxAttribute = "SfxVolume", -- Clément (ui-settings.md) : de 0 à 1
 	VfxAttribute = "VfxEnabled", -- Clément (ui-settings.md) : booléen
 	ClickAttribute = "ClickSound", -- Clément (ui-settings.md) : Id du son de clic
+	UltraAttribute = ULTRA_ATTRIBUTE,
 
 	Default = {
 		Music = 0.8, -- Clément : prototype settings_proto.luau (state.Music = 0.8), ValueLabel « 80% »
@@ -91,6 +109,16 @@ local Settings = {
 		{ Row = "ShakeRow", Key = "Shake", Attribute = "CamShake", Default = true }, -- tremblement de caméra à la casse
 		{ Row = "FovRow", Key = "Fov", Attribute = "FovFx", Default = true }, -- zoom de caméra en poursuite
 		{ Row = "FlashRow", Key = "Flash", Attribute = "FlashFx", Default = true }, -- éclair d'écran à la casse
+		-- Cantin 25/12 : le jeu réduit au minimum pour les téléphones très faibles (Settings.Ultra). Textes V0.
+		{
+			Row = "UltraPerfRow",
+			Key = "Ultra",
+			Attribute = ULTRA_ATTRIBUTE,
+			Default = false,
+			CloneOf = "PerfRow",
+			Label = "ULTRA PERFORMANCE",
+			Hint = "For weak phones, almost no effects",
+		},
 	} :: { Toggle },
 	-- HUD SIZE (HudSizeRow : PrevButton, NextButton, ChoiceLabel, comme ClickRow) : un UIScale HudScaleName posé par
 	-- le code dans chaque bloc HudParts de UI_HUD (mis à l'échelle autour de son AnchorPoint ; un bloc qui a déjà un
@@ -111,6 +139,38 @@ local Settings = {
 	Perf = {
 		AuraFactor = 0.25, -- V0 : comme une aura lointaine (Config/Cosmetics, CutFactor)
 		Effects = { "BlurEffect", "DepthOfFieldEffect" }, -- V0
+	},
+
+	-- Cantin 25/12 : « soit l'un, soit l'autre, tu peux pas activer les 2 en même temps ». Allumer l'un éteint l'autre
+	-- (SettingsController, et SettingsService qui valide).
+	Rivals = { Perf = "Ultra", Ultra = "Perf" } :: { [string]: string },
+	-- ULTRA PERFORMANCE sur ON (Features.UltraPerf), chez ce joueur seulement. Il vaut d'abord PERFORMANCE MODE et VISUAL
+	-- EFFECTS sur OFF (Flag, VfxReduced), sans secousse, zoom ni éclair d'écran (Forced) ; UltraPerfController coupe en plus
+	-- ce qui suit. Aucune valeur de jeu n'en dépend. Toutes les valeurs : V0.
+	Ultra = {
+		Forced = { Perf = true, Shake = false, Fov = false, Flash = false } :: { [string]: boolean },
+		-- Jamais coupé : ce qui est sous un objet de ce nom ou de ce tag (flèche du tuto ; cône et lampe des vigiles, qui
+		-- montrent leur portée ; pièges armés), pour les lumières et les Beam ; et ces contours, qui désignent quelqu'un.
+		KeepUnder = { TutorialArrow = true, ActiveGuards = true } :: { [string]: boolean },
+		KeepTag = "PlotTrap", -- Config/Traps.Tag
+		KeepOutlines = {
+			TutorialHighlight = true,
+			TheftAlertHighlight = true,
+			CameraHighlight = true,
+			ShopMarkHighlight = true,
+		} :: { [string]: boolean },
+		-- Buissons, fleurs et herbes du jardin du hub (tag de Clément) : cachés, sauf les modèles dont le nom contient un mot
+		-- de DecorKeep (les arbres) et toute pièce solide.
+		DecorTag = "WindSway",
+		DecorKeep = { "Tree" },
+		Passers = "ActivePassersby", -- Workspace : passants du marché (Config/Passerby.ActiveFolder), décor sans rôle de jeu
+		Shards = 4, -- éclats d'une vitre cassée (10 sur appareil faible)
+		-- Étalement : éléments traités par image au plus, et secondes de calcul au plus.
+		PerFrame = 150,
+		FrameBudget = 0.002,
+		-- Proposé une fois par session, jamais allumé seul : images par seconde (Stats.FrameTime, comme FrictionController)
+		-- sous Fps en moyenne pendant Time s, relevées toutes les Every s.
+		Offer = { Fps = 20, Time = 30, Every = 2, Text = "Game running slow? Try ULTRA PERFORMANCE in Settings!" },
 	},
 
 	-- Effets visuels coupés (VfxEnabled = false) : ce que les contrôleurs allègent.
@@ -169,9 +229,31 @@ function Settings.ReadVolume(value: any): number?
 	return nil
 end
 
+-- ULTRA PERFORMANCE : l'attribut n'est posé que si Features.UltraPerf est allumé (SettingsService, SettingsController).
+function Settings.UltraPerf(player: Instance?): boolean
+	return player ~= nil and player:GetAttribute(ULTRA_ATTRIBUTE) == true
+end
+
+function Settings.Rival(key: string): Toggle?
+	for _, toggle in Settings.Toggles do
+		if toggle.Key == Settings.Rivals[key] then
+			return toggle
+		end
+	end
+	return nil
+end
+
 -- SettingsFix : réglage ON / OFF d'une rangée de Settings.Toggles (Key), lu sur l'attribut du Player ; attribut
 -- absent ou invalide (interrupteur coupé, jamais réglé) : la valeur par défaut.
 function Settings.Flag(player: Instance?, key: string): boolean
+	local forced = Settings.Ultra.Forced[key]
+	if forced ~= nil and Settings.UltraPerf(player) then
+		return forced
+	end
+	return Settings.Own(player, key)
+end
+
+function Settings.Own(player: Instance?, key: string): boolean
 	for _, toggle in Settings.Toggles do
 		if toggle.Key == key then
 			local value = if player then player:GetAttribute(toggle.Attribute) else nil
@@ -206,8 +288,10 @@ function Settings.Sanitize(value: any): Values
 	local function flag(v: any): boolean?
 		return if type(v) == "boolean" then v else nil
 	end
+	local ultra = flag(source.Ultra)
 	return {
-		Perf = flag(source.Perf),
+		Perf = if ultra == true and source.Perf == true then false else flag(source.Perf), -- jamais les deux
+		Ultra = ultra,
 		Others = flag(source.Others),
 		Shake = flag(source.Shake),
 		Fov = flag(source.Fov),
@@ -221,7 +305,12 @@ function Settings.Sanitize(value: any): Values
 end
 
 function Settings.VfxReduced(player: Instance?): boolean
-	return player ~= nil and player:GetAttribute(Settings.VfxAttribute) == false
+	return player ~= nil and (player:GetAttribute(Settings.VfxAttribute) == false or Settings.UltraPerf(player))
+end
+
+function Settings.OnVfxChanged(player: Instance, fn: () -> ())
+	player:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(fn)
+	player:GetAttributeChangedSignal(ULTRA_ATTRIBUTE):Connect(fn)
 end
 
 export type Settings = typeof(Settings)

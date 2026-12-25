@@ -5740,6 +5740,12 @@ local Features = {
 	-- au démarrage chez le joueur. PROD : oui de Cantin (25/12), avec la prochaine publication. false = les envois d'avant, exactement.
 	FrictionMeasures = true,
 	FrictionMeasuresDev = true,
+	-- Cantin 25/12 (« un mode ultra performance où vraiment on réduit à fond […] pour vraiment les téléphones horribles ») : réglage
+	-- ULTRA PERFORMANCE à côté de PERFORMANCE MODE, soit l'un, soit l'autre ; sauvegardé, éteint par défaut (SettingsController,
+	-- SettingsService, UltraPerfController ; Config/Settings.Ultra). Visuel seulement, chez ce joueur. Il faut SettingsFix. Lu au
+	-- démarrage, à chaque clic et à chaque sauvegarde. false = ni rangée, ni attribut, ni proposition : comme avant, exactement.
+	UltraPerf = true,
+	UltraPerfDev = true,
 }
 
 export type Features = typeof(Features)

@@ -86,12 +86,14 @@
 -- comme un objet exposé (Features.RarestFloat / RarestFloatDev) : elle flotte pareil, sans tour ni saut.
 
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local ItemIdle = require(Shared:WaitForChild("Config"):WaitForChild("ItemIdle"))
+local Settings = require(Shared:WaitForChild("Config"):WaitForChild("Settings"))
 -- a317 : facultatif (bancs plus anciens : sans lui, comme avant).
 local motionModule = Shared:WaitForChild("Config"):FindFirstChild("DisplayMotion")
 local DisplayMotion: any = if motionModule and motionModule:IsA("ModuleScript") then require(motionModule) :: any else nil
@@ -551,7 +553,7 @@ local function evaluate(entry: Entry, camera: Camera?)
 	-- a317 : un objet qui flotte est animé jusqu'à DisplayMotion.MaxDistance (au moins ItemIdle.MaxDistance), puis
 	-- posé à la hauteur de son flottement, immobile (pas redescendu sur le présentoir).
 	local limit = if entry.float then math.max(ItemIdle.MaxDistance, DisplayMotion.MaxDistance) else ItemIdle.MaxDistance
-	local near = distance <= limit
+	local near = distance <= limit and not Settings.UltraPerf(Players.LocalPlayer) -- ULTRA PERFORMANCE (Cantin 25/12) : au repos, comme au loin
 	if not near then
 		if entry.float then
 			if not entry.parked then

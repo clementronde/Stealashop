@@ -36,6 +36,7 @@ local BigItemPrompt = require(Shared:WaitForChild("BigItemPrompt"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local OnGlass = require(Config:WaitForChild("Shatter")).OnGlass
 local Settings = require(Config:WaitForChild("PromptDynamic"))
+local PlayerSettings = require(Config:WaitForChild("Settings"))
 local Look = require(script.Parent:WaitForChild("PromptDynamic"):WaitForChild("Look"))
 
 type Gesture = { From: number?, To: number, Time: number, Style: Enum.EasingStyle, Direction: Enum.EasingDirection }
@@ -430,7 +431,7 @@ end
 local function stepEntry(entry: Entry, dt: number)
 	-- Lue avant d'avancer : la première image d'un geste montre sa valeur de départ (× 1,15), même à 30 images par seconde.
 	local gesture = entry.Gesture
-	if entry.GestureAt >= gesture.Time then
+	if entry.GestureAt >= gesture.Time or PlayerSettings.UltraPerf(localPlayer) then -- ULTRA PERFORMANCE (Cantin 25/12) : sans geste
 		entry.Scale = gesture.To
 	else
 		local k = TweenService:GetValue(entry.GestureAt / gesture.Time, gesture.Style, gesture.Direction)

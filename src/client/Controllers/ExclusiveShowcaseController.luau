@@ -38,6 +38,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local Features = require(Config:WaitForChild("Features"))
 local Hub = require(Config:WaitForChild("Hub"))
+local Settings = require(Config:WaitForChild("Settings"))
 local Monetization = require(Config:WaitForChild("Monetization"))
 local ProductIds = require(Config:WaitForChild("ProductIds"))
 local HubZone = require(Shared:WaitForChild("HubZone"))
@@ -581,6 +582,9 @@ local function animate(dt: number)
 	clock += dt
 	if luckAsleep and readable() then
 		runStep() -- la caisse redevient lisible : chances à jour dans cette image
+	end
+	if Settings.UltraPerf(localPlayer) then
+		return -- ULTRA PERFORMANCE (Cantin 25/12) : la caisse garde sa pose
 	end
 	local camera = Workspace.CurrentCamera
 	local angle = 2 * math.pi * clock / math.max(SHOWCASE.SpinPeriod, 0.1)

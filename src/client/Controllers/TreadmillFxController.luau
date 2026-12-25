@@ -1115,7 +1115,7 @@ function TreadmillFxController.Start()
 	CollectionService:GetInstanceAddedSignal(TREADMILL_TAG):Connect(requestRefresh)
 	CollectionService:GetInstanceRemovedSignal(TREADMILL_TAG):Connect(requestRefresh)
 	-- VISUAL EFFECTS : tout repart avec le nouveau réglage.
-	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
+	Settings.OnVfxChanged(localPlayer, function()
 		stopAll()
 		table.clear(idles) -- L-539 : rouleaux du Casino au repos repris avec le nouveau réglage
 		refresh()

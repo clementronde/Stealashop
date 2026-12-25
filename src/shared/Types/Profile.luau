@@ -319,6 +319,7 @@ export type Settings = {
 	-- SettingsFix (Cantin 06/12) : rangées de confort et de performance (Config/Settings.Toggles, HudSizes) ; absent =
 	-- jamais réglé (valeur par défaut).
 	Perf: boolean?,
+	Ultra: boolean?, -- ULTRA PERFORMANCE (Cantin 25/12, Features.UltraPerf) ; absent = éteint ; jamais vrai avec Perf
 	Others: boolean?,
 	Shake: boolean?,
 	Fov: boolean?,

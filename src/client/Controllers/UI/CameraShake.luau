@@ -193,8 +193,8 @@ function CameraShake.Add(source: string, spec: Spec): boolean
 	if spec.Duration <= 0 then
 		return true
 	end
-	if CameraShake.Scope[source] == true and Settings and not Settings.Flag(Players.LocalPlayer, "Shake") then
-		return true -- CAMERA SHAKE sur OFF
+	if Settings and (Settings.UltraPerf(Players.LocalPlayer) or (CameraShake.Scope[source] == true and not Settings.Flag(Players.LocalPlayer, "Shake"))) then
+		return true -- CAMERA SHAKE sur OFF ; ULTRA PERFORMANCE (Cantin 25/12) : toutes les sources
 	end
 	if spec.Replace then
 		for index = #shakes, 1, -1 do

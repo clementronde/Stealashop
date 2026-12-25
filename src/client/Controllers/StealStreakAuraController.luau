@@ -115,7 +115,7 @@ function StealStreakAuraController.Start()
 		watch(player)
 	end
 	Players.PlayerRemoving:Connect(clear)
-	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
+	Settings.OnVfxChanged(localPlayer, function()
 		for _, player in Players:GetPlayers() do
 			refresh(player)
 		end

@@ -709,7 +709,7 @@ function PotionController.Start()
 	end
 	itemIdle = sibling(script.Parent, "ItemIdleController")
 	motion = sibling(script.Parent:FindFirstChild("UI"), "Motion")
-	localPlayer:GetAttributeChangedSignal(Settings.VfxAttribute):Connect(function()
+	Settings.OnVfxChanged(localPlayer, function()
 		local off = reduced()
 		for _, entry in shown do
 			applyVfx(entry, off)
