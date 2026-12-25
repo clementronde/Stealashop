@@ -5740,6 +5740,23 @@ local Features = {
 	-- au démarrage chez le joueur. PROD : oui de Cantin (25/12), avec la prochaine publication. false = les envois d'avant, exactement.
 	FrictionMeasures = true,
 	FrictionMeasuresDev = true,
+	-- L-1050 points 11 et 12 (Clément 25/12) : DISCO, la boule va d'une rue à l'autre et lâche ses caisses au hasard, plus rarement loin ;
+	-- METEOR SHOWER, un météore dans trois rues, ses PV suivent la force conseillée de sa zone (Config/EventActions.Zones,
+	-- EventActionsService, EventDecorController). Même nombre de caisses, même contenu. Lu au début de chaque événement ; il faut
+	-- EventActions. Donne des objets : PROD après l'essai de Cantin. false = les caisses et les météores où sont les joueurs, comme avant.
+	EventZones = false,
+	EventZonesDev = true,
+	-- L-1050 points 10, 14 et 15 (Clément 25/12), pendant un événement : les pastilles de boost en bas à droite restent, sans ruban
+	-- (EventPillsController) ; pendant l'entrée de zone, la rangée du haut se met dessous au lieu de se cacher (EventTopController) ;
+	-- musique MUS_Event_<Id> de l'événement en fondu avec celle du fond (MusicController ; absente : le fond continue). Affichage et son
+	-- seuls, lus à chaque usage. false = comme avant, exactement.
+	EventDisplay = true,
+	EventDisplayDev = true,
+	-- L-1050 point 17 (Clément 25/12) : les nouveaux modèles de tapis (TreadmillNewModels) seulement après le dernier tapis de la PROD,
+	-- Casino (niveau 22) : 23 à 25 ; plus aucun entre les niveaux 3 et 21 (Config/Upgrades). Ni prix, ni gain, ni niveau. Visuel seul, lu au
+	-- chargement : pris au prochain serveur. false = les treize entre les anciens, un par niveau, comme avant.
+	TreadmillNewLast = true,
+	TreadmillNewLastDev = true,
 }
 
 export type Features = typeof(Features)

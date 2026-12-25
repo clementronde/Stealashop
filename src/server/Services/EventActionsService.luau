@@ -31,6 +31,14 @@
 --                  météore reste ouvert (attribut MeteorOpen) jusqu'à la fin de la vague. Aucun dégât.
 -- Nombre de caisses, droits, raretés, vagues : inchangés.
 --
+-- L-1050 points 11 et 12 (Clément 25/12 ; Features.EventZones, lu au début de chaque événement ; réglages Config.Zones), avec ou sans décor :
+--   DISCO          la boule repart toutes les StopInterval s vers une autre rue, tirée ici (BallWeights : plus loin, plus rare). À une
+--                  vague, la caisse de chacun est tirée dans l'une des DropStops rues qui viennent, jamais plus loin que ce qu'il peut
+--                  atteindre ; son joueur est prévenu quand elle tombe. Où se tient le joueur ne compte plus.
+--   METEOR SHOWER  Zones.Meteors météores, chacun dans sa rue ; PV = coups × force conseillée de la zone ; un coup retire la force du
+--                  frappeur (attributs MeteorHP, MeteorMaxHP, MeteorZone, MeteorLanded pour la barre de Clément).
+-- Nombre de caisses, zone de l'objet, droits et vagues : toujours les mêmes. Coupé : tout ce qui précède, exactement.
+--
 -- Tester en Studio : panneau admin, DISCO ou METEOR SHOWER, « THIS SERVER ».
 --
 -- API (serveur) : EventActionsService.GetState() -> { Wave: number, Zone: number?, Crates: number, Meteors: number, Decor: string? }
@@ -71,7 +79,8 @@ local SPOT_TRIES = 3 -- recherches de FindSpotIn par point
 local TARGET_HP = 1e300
 
 type Crate = { Id: string, Zone: number, Box: Instance? }
-type Meteor = { Model: Model, Ground: Vector3, Zone: number, Target: string?, Hits: { [number]: number }, Left: number, Rock: Instance? }
+-- Left : coups restants (Config.Zones : en coups d'un joueur à la force conseillée, Strength ; Strength nil : un coup = 1).
+type Meteor = { Model: Model, Ground: Vector3, Zone: number, Target: string?, Hits: { [number]: number }, Left: number, Rock: Instance?, Strength: number? }
 -- Décor publié (Shared/EventDecor) : milieu de la rue de chaque zone, au sol ; volcan posé et son cratère.
 type Scene = { Kind: string, Folder: Folder, Middles: { [number]: Vector3 }, Volcano: Model?, Crater: Vector3? }
 type Wave = {
@@ -85,8 +94,13 @@ type Wave = {
 	Crates: { Crate },
 	Meteors: { Meteor },
 	Taken: { Vector3 },
+	-- Config.Zones : UserId -> rue de la boule (1 à DropStops) où sa caisse tombera ; rues des météores, dans l'ordre.
+	Plan: { [number]: number },
+	Streets: { number }?,
 }
-type Run = { Key: string, Theme: string, StartsAt: number, Last: number, Zones: { number }, Ball: Model?, Scene: Scene? }
+-- Promenade de la boule (Config.Zones) : numéro et zone de sa rue, milieu des rues au sol, prochaines rues déjà tirées.
+type Stroll = { Stop: number, Zone: number, Middles: { [number]: Vector3 }, Route: { number } }
+type Run = { Key: string, Theme: string, StartsAt: number, Last: number, Zones: { number }, Ball: Model?, Scene: Scene?, Spread: boolean, Stroll: Stroll? }
 
 local EventActionsService = {}
 
@@ -244,6 +258,9 @@ local function eventGate(player: Player, storeId: string): boolean
 				end
 			end
 		end
+		if right == nil and current.Plan[player.UserId] ~= nil then
+			text = Config.Zones.Messages.InBall
+		end
 	end
 	local now = os.clock()
 	if now - (noticedAt[player] or -math.huge) >= Config.NoticeInterval then
@@ -380,17 +397,24 @@ local function closeScene(active: Run)
 	end
 end
 
+-- Milieu de la rue de chaque zone, posé sur le sol.
+local function streetGrounds(): { [number]: Vector3 }
+	local grounds: { [number]: Vector3 } = {}
+	for zone, middle in EventDecor.StreetMiddles() do
+		local hit = visibleHit(middle + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
+		grounds[zone] = if hit then Vector3.new(middle.X, hit.Position.Y, middle.Z) else middle
+	end
+	return grounds
+end
+
 local function openScene(active: Run, kind: string)
 	local folder = Instance.new("Folder")
 	folder.Name = EventDecor.SceneName
 	folder:SetAttribute("Kind", kind)
 	folder:SetAttribute("At", active.StartsAt)
 	folder:SetAttribute("Seed", random:NextInteger(1, 2 ^ 30))
-	local scene: Scene = { Kind = kind, Folder = folder, Middles = {}, Volcano = nil, Crater = nil }
-	for zone, middle in EventDecor.StreetMiddles() do
-		local hit = visibleHit(middle + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
-		local ground = if hit then Vector3.new(middle.X, hit.Position.Y, middle.Z) else middle
-		scene.Middles[zone] = ground
+	local scene: Scene = { Kind = kind, Folder = folder, Middles = streetGrounds(), Volcano = nil, Crater = nil }
+	for zone, ground in scene.Middles do
 		folder:SetAttribute(`Ball_{zone}`, ground)
 	end
 	if kind == EventDecor.Kinds.Volcano then
@@ -437,6 +461,223 @@ local function discoDecorWave(scene: Scene, current: Wave)
 			dropCrate(current, userId, street, middle, Config.CrateRadius, middle + up, Config.CrateLifetime, (scene.Middles[current.Zone] or current.Center) + up)
 		end
 	end)
+end
+
+-- Zones tirées (Config.Zones) -----------------------------------------------------------------------------------------
+
+-- Dernière zone où une caisse ou un météore peut tomber maintenant : jamais une zone fermée (#Zones).
+local function lastZone(): number
+	return math.min(math.max(EventReach.Last() or #Zones, Config.Zones.MinReach), #Zones)
+end
+
+-- La prochaine rue de la boule, au poids de sa zone ; jamais deux fois la même de suite s'il y en a une autre.
+local function drawStreet(middles: { [number]: Vector3 }, last: number, except: number): number
+	local total = 0
+	local parts: { [number]: number } = {}
+	for zone = 1, last do
+		if middles[zone] ~= nil and zone ~= except then
+			parts[zone] = Config.Zones.BallWeights[zone] or 0
+			total += parts[zone]
+		end
+	end
+	local roll = random:NextNumber() * total
+	for zone = 1, last do
+		local part = parts[zone] or 0
+		if part > 0 and roll < part then
+			return zone
+		end
+		roll -= part
+	end
+	return except
+end
+
+-- La boule part vers la rue de `zone` et y est après la durée rendue. Décor : publié, chaque client la dessine ; sinon : la boule du code.
+local function moveBall(active: Run, stroll: Stroll, zone: number): number
+	local settings = Config.Zones
+	local from, to = stroll.Middles[stroll.Zone], stroll.Middles[zone]
+	local travel = math.clamp((to - from).Magnitude / settings.TravelSpeed, settings.TravelMin, settings.TravelMax)
+	stroll.Zone = zone
+	local scene = active.Scene
+	if scene ~= nil then
+		scene.Folder:SetAttribute("BallFrom", from)
+		scene.Folder:SetAttribute("BallTo", to)
+		scene.Folder:SetAttribute("BallTime", travel)
+		scene.Folder:SetAttribute("BallAt", Workspace:GetServerTimeNow())
+		return travel
+	end
+	local above = CFrame.new(to + Vector3.new(0, Config.BallHeight, 0))
+	local ball = active.Ball
+	if ball == nil then
+		ball = newModel(Config.BallAsset, Config.FallbackBallSize, Color3.fromRGB(214, 220, 235), false)
+		if ball ~= nil then
+			ball.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- se voit de toute la rue
+			ball:PivotTo(above)
+			ball.Parent = Workspace
+			active.Ball = ball
+		end
+	else
+		ClientMotion.Start(ball, ball:GetPivot(), above * ball:GetPivot().Rotation, travel, "QuadOut")
+	end
+	return travel
+end
+
+-- Les rues de la vague, et celle où tombera la caisse de chacun : au hasard parmi celles qu'il peut atteindre (aucune : la plus proche).
+local function planWave(stroll: Stroll, current: Wave)
+	local last, previous = lastZone(), stroll.Zone
+	table.clear(stroll.Route)
+	for _ = 1, Config.Zones.DropStops do
+		previous = drawStreet(stroll.Middles, last, previous)
+		table.insert(stroll.Route, previous)
+	end
+	for userId in current.Present do
+		local player = Players:GetPlayerByUserId(userId)
+		local reach = math.max(if player then EventReach.Of(player) else 1, Config.Zones.MinReach)
+		local open: { number }, nearest = {}, 1
+		for stop, zone in stroll.Route do
+			if zone <= reach then
+				table.insert(open, stop)
+			end
+			if zone < stroll.Route[nearest] then
+				nearest = stop
+			end
+		end
+		current.Plan[userId] = if #open > 0 then open[random:NextInteger(1, #open)] else nearest
+	end
+end
+
+-- Les caisses prévues dans cette rue : la boule s'ouvre en arrivant, elles en tombent, chacun est prévenu de la sienne.
+local function dropStop(active: Run, current: Wave, stop: number, zone: number, middle: Vector3, travel: number)
+	local wanted = false
+	for _, planned in current.Plan do
+		wanted = wanted or planned == stop
+	end
+	if not wanted then
+		return
+	end
+	local scene = active.Scene
+	local height = if scene ~= nil then EventDecor.Disco.BaseHeight + EventDecor.Disco.CenterHeight else Config.BallHeight
+	if scene ~= nil then
+		scene.Folder:SetAttribute("OpenAt", Workspace:GetServerTimeNow() + travel)
+	end
+	task.delay(travel + EventDecor.Disco.OpenTime, function()
+		if wave ~= current then
+			return
+		end
+		current.Zone = zone
+		current.Center = ItemRainService.FindSpotIn({ Zone = zone, Taken = {}, Spacing = 0, Clearance = Config.CenterClearance, Near = middle, Radius = Config.CrateRadius }) or middle
+		for userId, planned in current.Plan do
+			if planned == stop and dropCrate(current, userId, zone, current.Center, Config.CrateRadius, middle + Vector3.new(0, height, 0), Config.CrateLifetime, nil) then
+				local player = Players:GetPlayerByUserId(userId)
+				if player ~= nil then
+					notify(player, string.format(Config.Zones.Messages.Crate, zone), "Success")
+				end
+			end
+		end
+	end)
+end
+
+-- DISCO : la promenade de la boule, dès le début de l'événement ; elle attend au-dessus de sa première rue.
+local function openStroll(active: Run)
+	if active.Stroll == nil then
+		local middles = streetGrounds()
+		local zone = drawStreet(middles, #Zones, 0)
+		if middles[zone] == nil then
+			warnOnce("rues", "aucun magasin PNJ : pas de rue pour la boule")
+			return
+		end
+		active.Stroll = { Stop = -1, Zone = zone, Middles = middles, Route = {} }
+	end
+	local stroll = active.Stroll :: Stroll
+	local scene = active.Scene
+	if (if scene ~= nil then scene.Folder:GetAttribute("BallTo") == nil else active.Ball == nil) then
+		moveBall(active, stroll, stroll.Zone) -- elle apparaît (ou le décor vient d'arriver) : sur place
+	end
+end
+
+-- La boule repart toutes les StopInterval s ; les premières rues d'une vague sont celles de planWave.
+local function strollStep(active: Run, elapsed: number)
+	local stroll = active.Stroll
+	local stop = math.floor(elapsed / Config.Zones.StopInterval)
+	if stroll == nil or elapsed < 0 or stop <= stroll.Stop then
+		return
+	end
+	stroll.Stop = stop
+	local zone = table.remove(stroll.Route, 1) or drawStreet(stroll.Middles, #Zones, stroll.Zone)
+	local travel = moveBall(active, stroll, zone)
+	local current = wave
+	local inWave = stop % (Config.WaveInterval // Config.Zones.StopInterval) + 1
+	if current ~= nil and inWave <= Config.Zones.DropStops then
+		dropStop(active, current, inWave, zone, stroll.Middles[zone], travel)
+	end
+end
+
+-- Rues des météores : la première à la portée du plus faible des présents, puis toutes les autres au hasard.
+local function spreadStreets(current: Wave): { number }
+	local weakest = #Zones
+	for userId in current.Present do
+		local player = Players:GetPlayerByUserId(userId)
+		weakest = math.min(weakest, if player then EventReach.Of(player) else 1)
+	end
+	local first = random:NextInteger(1, weakest)
+	local list: { number } = {}
+	for zone = 1, lastZone() do
+		if zone ~= first then
+			table.insert(list, random:NextInteger(1, #list + 1), zone)
+		end
+	end
+	table.insert(list, 1, first)
+	return list
+end
+
+-- Météores de la vague et coups de chacun, à la force conseillée.
+local function meteorCount(current: Wave, players: number): (number, number)
+	if current.Streets ~= nil then
+		local count = math.clamp(Config.Zones.Meteors, 1, Config.MaxMeteors)
+		return count, math.ceil(Config.HitsPerPlayer * math.max(1, players / count))
+	end
+	local count = math.clamp(math.ceil(players / Config.PlayersPerMeteor), 1, Config.MaxMeteors)
+	return count, math.ceil(Config.HitsPerPlayer * players / count)
+end
+
+-- PV restants, en coups et (Config.Zones) en dégâts.
+local function showHits(meteor: Meteor)
+	local left = math.max(meteor.Left, 0)
+	meteor.Model:SetAttribute(Config.HitsAttribute, math.ceil(left))
+	if meteor.Strength ~= nil then
+		meteor.Model:SetAttribute(Config.Zones.HPAttribute, math.ceil(left * meteor.Strength))
+	end
+end
+
+-- Un météore neuf : ses PV de départ, et la force de sa zone.
+local function newMeteor(current: Wave, model: Model, ground: Vector3, zone: number, hits: number, rock: Instance?): Meteor
+	local strength: number? = if current.Streets ~= nil then Zones[zone].AdvisedDamage else nil
+	local meteor: Meteor = { Model = model, Ground = ground, Zone = zone, Target = nil, Hits = {}, Left = hits, Rock = rock, Strength = strength }
+	model:SetAttribute(Config.MaxHitsAttribute, hits)
+	if strength ~= nil then
+		model:SetAttribute(Config.Zones.MaxHPAttribute, math.ceil(hits * strength))
+		model:SetAttribute(Config.Zones.ZoneAttribute, zone)
+	end
+	showHits(meteor)
+	return meteor
+end
+
+local function land(meteor: Meteor)
+	meteor.Target = WindowService.AddTarget(meteor.Model, TARGET_HP)
+	if meteor.Strength ~= nil then
+		meteor.Model:SetAttribute(Config.Zones.LandedAttribute, true)
+	end
+end
+
+-- La prochaine rue de la liste où `find` trouve une place ; liste finie : rien.
+local function nextStreet(streets: { number }, find: (zone: number) -> any): (any, number)
+	while #streets > 0 do
+		local zone = table.remove(streets, 1) :: number
+		local spot = find(zone)
+		if spot ~= nil then
+			return spot, zone
+		end
+	end
+	return nil, 0
 end
 
 -- Fin du vol sans obstacle visible : les RockPathClear derniers studs de l'arc, du plus haut vers le sol.
@@ -511,29 +752,36 @@ local function breakMeteor(current: Wave, meteor: Meteor)
 end
 
 local function meteorWave(current: Wave, players: number)
-	local count = math.clamp(math.ceil(players / Config.PlayersPerMeteor), 1, Config.MaxMeteors)
-	local hits = math.ceil(Config.HitsPerPlayer * players / count)
-	for index = 1, count do
-		local ground: Vector3? = if index == 1 then current.Center else nil
+	local count, hits = meteorCount(current, players)
+	local function find(zone: number): Vector3?
+		local ground: Vector3? = nil
 		for _ = 1, SPOT_TRIES do
-			ground = ground or ItemRainService.FindSpotIn({ Zone = current.Zone, Taken = current.Taken, Spacing = Config.MeteorSpacing, Clearance = Config.CenterClearance })
+			ground = ground or ItemRainService.FindSpotIn({ Zone = zone, Taken = current.Taken, Spacing = Config.MeteorSpacing, Clearance = Config.CenterClearance })
+		end
+		return ground
+	end
+	for index = 1, count do
+		local zone = current.Zone
+		local ground: Vector3? = nil
+		if current.Streets ~= nil then
+			ground, zone = nextStreet(current.Streets, find)
+		else
+			ground = if index == 1 then current.Center else find(zone)
 		end
 		local model = if ground ~= nil then newModel(Config.MeteorAsset, Config.FallbackMeteorSize, Color3.fromRGB(74, 48, 40), true) else nil
 		if ground == nil or model == nil then
 			continue
 		end
 		table.insert(current.Taken, ground)
-		model:SetAttribute(Config.HitsAttribute, hits)
-		model:SetAttribute(Config.MaxHitsAttribute, hits)
+		local meteor = newMeteor(current, model, ground, zone, hits, nil)
 		local landed = CFrame.new(ground)
 		model:PivotTo(landed)
 		model.Parent = Workspace
 		ClientMotion.Start(model, landed + Config.FallFrom, landed, Config.FallTime, "QuadIn")
-		local meteor: Meteor = { Model = model, Ground = ground, Zone = current.Zone, Target = nil, Hits = {}, Left = hits, Rock = nil }
 		table.insert(current.Meteors, meteor)
 		task.delay(Config.FallTime, function()
 			if table.find(current.Meteors, meteor) ~= nil then
-				meteor.Target = WindowService.AddTarget(model, TARGET_HP)
+				land(meteor)
 			end
 		end)
 		task.delay(Config.FallTime + Config.MeteorLifetime, function()
@@ -544,10 +792,10 @@ local function meteorWave(current: Wave, players: number)
 	end
 end
 
--- Décor (EventMeteorDrops) : mêmes météores et mêmes coups, mais ils partent du cratère et tombent dans les rues occupées.
+-- Décor (EventMeteorDrops) : mêmes météores et mêmes coups, mais ils partent du cratère et tombent dans les rues occupées
+-- (Config.Zones : dans les rues tirées, comme sans décor).
 local function rockWave(scene: Scene, current: Wave, players: number)
-	local count = math.clamp(math.ceil(players / Config.PlayersPerMeteor), 1, Config.MaxMeteors)
-	local hits = math.ceil(Config.HitsPerPlayer * players / count)
+	local count, hits = meteorCount(current, players)
 	local streets: { number } = {}
 	for _, street in current.Stand do
 		if table.find(streets, street) == nil then
@@ -558,8 +806,17 @@ local function rockWave(scene: Scene, current: Wave, players: number)
 	local assets = EventDecor.Assets() :: Instance
 	for index = 1, count do
 		local street = streets[(index - 1) % math.max(#streets, 1) + 1] or current.Zone
-		local ground: any, side = rockSpot(scene, current, street)
-		if ground == nil and street ~= current.Zone then
+		local ground: any, side = nil, 0
+		if current.Streets ~= nil then
+			ground, street = nextStreet(current.Streets, function(zone: number): Vector3?
+				local spot: Vector3?
+				spot, side = rockSpot(scene, current, zone)
+				return spot
+			end)
+		else
+			ground, side = rockSpot(scene, current, street)
+		end
+		if ground == nil and street ~= current.Zone and current.Streets == nil then
 			street = current.Zone
 			ground, side = rockSpot(scene, current, street)
 		end
@@ -579,8 +836,6 @@ local function rockWave(scene: Scene, current: Wave, players: number)
 			end
 		end
 		table.insert(current.Taken, ground)
-		model:SetAttribute(Config.HitsAttribute, hits)
-		model:SetAttribute(Config.MaxHitsAttribute, hits)
 		model:PivotTo(CFrame.new(ground))
 		local crater = scene.Crater :: Vector3
 		local flight = math.clamp((ground - crater).Magnitude / Config.Decor.RockSpeed, Config.Decor.RockFlightMin, Config.Decor.RockFlightMax)
@@ -592,13 +847,13 @@ local function rockWave(scene: Scene, current: Wave, players: number)
 		rock:SetAttribute("Side", side)
 		rock:SetAttribute("Spin", random:NextNumber(0, 2 * math.pi))
 		rock.Parent = scene.Folder
-		local meteor: Meteor = { Model = model, Ground = ground, Zone = street, Target = nil, Hits = {}, Left = hits, Rock = rock }
+		local meteor = newMeteor(current, model, ground, street, hits, rock)
 		table.insert(current.Meteors, meteor)
 		task.delay(flight, function()
 			if table.find(current.Meteors, meteor) ~= nil then
 				rock:SetAttribute("Landed", true)
 				model.Parent = Workspace
-				meteor.Target = WindowService.AddTarget(model, TARGET_HP)
+				land(meteor)
 			end
 		end)
 		task.delay(flight + Config.MeteorLifetime, function()
@@ -609,7 +864,7 @@ local function rockWave(scene: Scene, current: Wave, players: number)
 	end
 end
 
-local function onHit(player: Player, windowId: string, kind: string)
+local function onHit(player: Player, windowId: string, kind: string, _model: Model, damage: number)
 	local current = wave
 	if kind ~= "Event" or current == nil or current.Present[player.UserId] == nil then
 		return -- arrivé en cours de vague : ses coups ne comptent pas
@@ -617,9 +872,9 @@ local function onHit(player: Player, windowId: string, kind: string)
 	for _, meteor in current.Meteors do
 		if meteor.Target == windowId then
 			meteor.Hits[player.UserId] = (meteor.Hits[player.UserId] or 0) + 1
-			meteor.Left -= 1
-			meteor.Model:SetAttribute(Config.HitsAttribute, meteor.Left)
-			if meteor.Left <= 0 then
+			meteor.Left -= if meteor.Strength ~= nil then math.min(damage / meteor.Strength, Config.Zones.MaxStrength) else 1
+			showHits(meteor)
+			if meteor.Left <= 1e-6 then -- arrondi des nombres à virgule
 				breakMeteor(current, meteor)
 			end
 			return
@@ -638,12 +893,26 @@ local function beginWave(active: Run, number: number)
 	if players == 0 then
 		return
 	end
-	local zone, center = pickPlace(active)
+	local stroll = active.Stroll
+	local zone: number?, center: Vector3? = nil, nil
+	if stroll ~= nil then
+		zone, center = stroll.Zone, stroll.Middles[stroll.Zone]
+	else
+		zone, center = pickPlace(active)
+	end
 	if zone == nil or center == nil then
 		return
 	end
-	local current: Wave = { Number = number, Zone = zone, Center = center, Present = present, Stand = {}, Opened = {}, Rights = {}, Crates = {}, Meteors = {}, Taken = {} }
+	local current: Wave = { Number = number, Zone = zone, Center = center, Present = present, Stand = {}, Opened = {}, Rights = {}, Crates = {}, Meteors = {}, Taken = {}, Plan = {}, Streets = nil }
 	wave = current
+	if stroll ~= nil then
+		planWave(stroll, current) -- strollStep la joue dans le même tour
+		Net.Server.Notify:FireAll(Config.Zones.Messages.DiscoWave, "Info")
+		print(`[EventActionsService] {active.Theme}, vague {number} sur {Config.Waves} : rues {table.concat(stroll.Route, ", ")}, {players} joueur(s)`)
+		return
+	elseif active.Spread then
+		current.Streets = spreadStreets(current)
+	end
 	local scene = active.Scene
 	if scene ~= nil then
 		for _, player in Players:GetPlayers() do
@@ -666,13 +935,17 @@ local function beginWave(active: Run, number: number)
 	elseif scene ~= nil and LiveFeatures.On(EventDecor.Switches.Drops) then
 		rockWave(scene, current, players)
 		if #current.Meteors > 0 then
-			Net.Server.Notify:FireAll(Config.Decor.Messages.MeteorWave, "Info")
+			Net.Server.Notify:FireAll(if active.Spread then Config.Zones.Messages.MeteorWave else Config.Decor.Messages.MeteorWave, "Info")
 		end
 	else
 		meteorWave(current, players)
 		if #current.Meteors > 0 then
-			Net.Server.Notify:FireAll(string.format(Config.Messages.MeteorWave, zone), "Info")
+			Net.Server.Notify:FireAll(if active.Spread then Config.Zones.Messages.MeteorWave else string.format(Config.Messages.MeteorWave, zone), "Info")
 		end
+	end
+	if active.Spread and #current.Meteors > 0 then
+		zone = current.Meteors[1].Zone
+		current.Zone = current.Meteors[1].Zone
 	end
 	print(`[EventActionsService] {active.Theme}, vague {number} sur {Config.Waves} : zone {zone}, {players} joueur(s), {#current.Meteors} météore(s)`)
 end
@@ -711,6 +984,18 @@ local function wantedRun(): (string?, number)
 	return if theme ~= nil and theme.Theme == id then id else nil, if theme then theme.StartsAt else 0
 end
 
+-- La vague due à ce tour, s'il y en a une.
+local function waveStep(active: Run, elapsed: number)
+	local number = math.floor(elapsed / Config.WaveInterval) + 1
+	if elapsed < 0 or number > Config.Waves or number <= active.Last then
+		return
+	end
+	active.Last = number
+	if elapsed - (number - 1) * Config.WaveInterval <= Config.LateStart and dayLeft() >= Config.MinDayLeft then
+		beginWave(active, number)
+	end
+end
+
 local function step()
 	local theme, startsAt = wantedRun()
 	local key = `{theme}@{startsAt}`
@@ -720,7 +1005,7 @@ local function step()
 	if theme == nil then
 		return
 	end
-	local active: Run = run or { Key = key, Theme = theme, StartsAt = startsAt, Last = 0, Zones = {}, Ball = nil, Scene = nil }
+	local active: Run = run or { Key = key, Theme = theme, StartsAt = startsAt, Last = 0, Zones = {}, Ball = nil, Scene = nil, Spread = LiveFeatures.On("EventZones"), Stroll = nil }
 	run = active
 	local kind = decorKind(theme) -- lu à chaque tour : interrupteur coupé ou modèles arrivés en cours d'événement
 	if active.Scene ~= nil and active.Scene.Kind ~= kind then
@@ -730,14 +1015,11 @@ local function step()
 		openScene(active, kind)
 	end
 	local elapsed = Workspace:GetServerTimeNow() - startsAt - Config.FirstDelay
-	local number = math.floor(elapsed / Config.WaveInterval) + 1
-	if elapsed < 0 or number > Config.Waves or number <= active.Last then
-		return
+	if active.Spread and theme == Config.DiscoTheme then
+		openStroll(active)
 	end
-	active.Last = number
-	if elapsed - (number - 1) * Config.WaveInterval <= Config.LateStart and dayLeft() >= Config.MinDayLeft then
-		beginWave(active, number)
-	end
+	waveStep(active, elapsed)
+	strollStep(active, elapsed)
 end
 
 local function onLeave(player: Player)
@@ -760,6 +1042,7 @@ local function onLeave(player: Player)
 	current.Rights[userId] = nil
 	current.Present[userId] = nil
 	current.Stand[userId] = nil
+	current.Plan[userId] = nil
 	for _, meteor in current.Meteors do
 		meteor.Hits[userId] = nil
 	end

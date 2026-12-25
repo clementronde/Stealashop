@@ -6,6 +6,8 @@
 --                  et façades (EventDecor/DiscoScene) ; la boule s'ouvre à l'heure du serveur. La soirée (lumière baissée) passe par
 --                  SkyController.SetEvening, seul maître de ces réglages ; tout est remis à la fin, au STOP, et reste juste après une
 --                  mort (rien n'est attaché au personnage).
+--                  L-1050 (Features.EventZones) : une seule boule, celle que le serveur promène d'une rue à l'autre (BallFrom, BallTo…) ;
+--                  ses taches et ses rayons la suivent, les façades restent celles de la rue du joueur.
 --   METEOR SHOWER  l'éruption, les fumées, les roches en vol et leur ouverture (EventDecor/VolcanoScene), le ciel du volcan.
 -- VISUAL EFFECTS OFF : la boule et le volcan restent, sans taches, lampes ni fumée. Téléphone : ses réglages téléphone ; DISCO sur
 -- téléphone sans EventDiscoReflectionsPhone : la boule et le ciel, sans taches ni lampes.
@@ -31,6 +33,7 @@ local EventDecorController = {}
 local ZONE_HOLD = 2 -- relevés (s) dans une autre rue avant que la boule y passe
 
 local scene: any = nil -- DiscoScene ou VolcanoScene en cours
+local sceneBase: Vector3? = nil -- L-1050 : rue où elle a été construite ; la boule s'en éloigne (Step, shift)
 local sceneKey: string? = nil -- ce qui l'a construite (début, zone, effets) : change = reconstruite
 local kind: string? = nil
 local zone: number? = nil
@@ -109,7 +112,17 @@ local function clearScene()
 	if scene ~= nil then
 		scene:Destroy()
 	end
-	scene, sceneKey = nil, nil
+	scene, sceneKey, sceneBase = nil, nil, nil
+end
+
+-- L-1050 : point au sol sous la boule promenée par le serveur ; nil : pas de promenade.
+local function strollAt(folder: Instance, now: number): Vector3?
+	local from, to = folder:GetAttribute("BallFrom"), folder:GetAttribute("BallTo")
+	local at, time = folder:GetAttribute("BallAt"), folder:GetAttribute("BallTime")
+	if typeof(from) ~= "Vector3" or typeof(to) ~= "Vector3" or type(at) ~= "number" or type(time) ~= "number" then
+		return nil
+	end
+	return EventDecor.Disco.BallAt(from, to, now - at, time)
 end
 
 -- Un relevé : ce que le serveur publie, où est le joueur, ses réglages ; construit, déplace ou retire la scène.
@@ -158,13 +171,17 @@ local function refresh()
 		eveningWanted = 1
 		setSky(EventDecor.Models.DiscoSky)
 		local base: any = if zone then middles[zone] else nil
+		if LiveFeatures.On("EventZones") then
+			local to = folder:GetAttribute("BallTo") -- pas encore publiée : au prochain relevé
+			base = if typeof(to) == "Vector3" then to else nil
+		end
 		local key = `{folder:GetAttribute("At")}|{zone}|{effects}|{phone}`
 		if base == nil then
 			clearScene()
 		elseif key ~= sceneKey then
 			clearScene()
 			scene = part("DiscoScene").new({ Assets = assets, Base = base, Phone = phone, Effects = effects, Evening = true, Position = position })
-			sceneKey = key
+			sceneKey, sceneBase = key, base
 		end
 	else
 		zone, effects, eveningWanted = nil, not reduced, 0
@@ -195,7 +212,8 @@ local function step(dt: number)
 		local t = now - (if type(at) == "number" then at else now)
 		if kind == EventDecor.Kinds.Disco then
 			local openAt = folder:GetAttribute("OpenAt")
-			current:Step(t, dt, if type(openAt) == "number" then EventDecor.Disco.Opening(now - openAt, Config.Decor.BallOpenHold) else 0)
+			local ball = if sceneBase ~= nil then strollAt(folder, now) else nil
+			current:Step(t, dt, if type(openAt) == "number" then EventDecor.Disco.Opening(now - openAt, Config.Decor.BallOpenHold) else 0, if ball then ball - sceneBase :: Vector3 else nil)
 		else
 			current:Step(t, dt, now)
 		end
