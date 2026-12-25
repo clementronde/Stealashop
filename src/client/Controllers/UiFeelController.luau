@@ -141,6 +141,16 @@ local banner: Banner? = nil
 
 -- Arrivée en zone safe (SafeFlash, L-095 point 4) : l'écran UI_Escape en cours, ses tweens, ses UIScale
 -- passagers, et les valeurs de Clément à remettre (Rotation de Title, transparence de Flash).
+-- L-1057 (Features.MomentSounds) : Heist_Escape seul à l'arrivée en zone safe. Absent : comme avant.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local SAFE = UiMotion.SafeFlash
 local SAFE_FLASH_INFO = TweenInfo.new(SAFE.FlashTime, SAFE.FlashStyle, Enum.EasingDirection.Out)
 local SAFE_FOV_IN_INFO = TweenInfo.new(SAFE.FovInTime, SAFE.FovStyle, Enum.EasingDirection.Out)
@@ -1218,7 +1228,12 @@ function UiFeelController.Escape(tier: string?, rarity: string?, itemId: string?
 	-- a521 (L-465, Features.SafeLineFlash) : le son d'arrivée part LineFlash.SoundDelay s après le flash.
 	local settings = securedSettings()
 	local soundDelay = if settings and type(itemId) == "string" and switchOn("SafeLineFlash") then settings.LineFlash.SoundDelay else 0
+	-- L-1057 : l'éclair aigu d'avant ne double plus Heist_Escape (les sons d'avant le dernier se taisent si le dernier est posé).
+	local alone = moments ~= nil and moments.Has(SAFE.Sounds[#SAFE.Sounds])
 	for rank, name in SAFE.Sounds do
+		if alone and rank < #SAFE.Sounds then
+			continue
+		end
 		if rank == 1 and soundDelay <= 0 then
 			Motion.PlaySound(name)
 		else

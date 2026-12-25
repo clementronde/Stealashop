@@ -5865,6 +5865,12 @@ local Features = {
 	-- du panneau. false, ou écran de l'appareil absent ou incomplet (Contract/UI.AdminV16Needed) = le panneau d'aujourd'hui.
 	AdminV16 = false,
 	AdminV16Dev = true,
+	-- L-1057 (Clément 25/12, « il nous faut absolument des sound design » ; accord de Cantin) : les moments muets jouent leur son dès que
+	-- Clément l'a posé dans Assets/Sounds, sinon rien, sans avertissement (Shared/MomentSounds, noms dans la liaison) ; le coup de chaque
+	-- arme lit Weapons/<Id>_Hit avant le son commun ; à l'arrivée en zone safe Heist_Escape seul, et attrapé Catch_Slam seul. Lu à chaque
+	-- son. Affichage et son seulement. false = comme avant, exactement.
+	MomentSounds = true,
+	MomentSoundsDev = true,
 }
 
 export type Features = typeof(Features)

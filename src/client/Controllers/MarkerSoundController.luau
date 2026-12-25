@@ -16,10 +16,26 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Net = require(Shared:WaitForChild("Net"):WaitForChild("Net"))
 local MarkerSounds = require(Shared:WaitForChild("Anim"):WaitForChild("MarkerSounds"))
 
+-- L-1057 (Features.MomentSounds) : attrapé, le joueur n'entend que Catch_Slam, pas le choc du vigile en double. Absent : comme avant.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 local ANCHOR_NAME = "MarkerSound_At"
 local ANCHOR_LIFETIME = 10 -- s, comme la durée de vie maximale d'un son de MarkerSounds
 
+local CATCH_SOUND = "Catch_Impact"
+local CATCH_RECENT = 0.5 -- s : le choc part au même coup que la scène de capture, juste avant ou juste après
+
 local MarkerSoundController = {}
+
+local lastCatch: Sound? = nil
+local lastCatchAt = 0
 
 function MarkerSoundController.Play(name: string, position: Vector3, at: Instance?): Sound?
 	if at ~= nil and at:IsA("BasePart") and at:IsDescendantOf(Workspace) then
@@ -43,8 +59,25 @@ function MarkerSoundController.Start()
 		if type(name) ~= "string" or typeof(position) ~= "Vector3" then
 			return
 		end
-		MarkerSoundController.Play(name, position, if typeof(at) == "Instance" then at else nil)
+		if moments and moments.Covered(name) then
+			return
+		end
+		local sound = MarkerSoundController.Play(name, position, if typeof(at) == "Instance" then at else nil)
+		if name == CATCH_SOUND then
+			lastCatch, lastCatchAt = sound, os.clock()
+		end
 	end)
+	if moments then
+		-- Remote CatchScene : au seul joueur attrapé. Le choc de sa capture, s'il vient de partir, s'arrête.
+		Net.Client.CatchScene:Connect(function()
+			moments.Caught()
+			local sound = lastCatch
+			lastCatch = nil
+			if sound and os.clock() - lastCatchAt < CATCH_RECENT and moments.Covered(CATCH_SOUND) then
+				sound:Destroy()
+			end
+		end)
+	end
 end
 
 return MarkerSoundController

@@ -83,6 +83,16 @@ local strikeFeel: StrikeFeel? = (function(): StrikeFeel?
 	return if ok and type(result) == "table" then result :: any else nil
 end)()
 
+-- L-1057 (Features.MomentSounds) : le son du coup de chaque arme (Weapons/<Id>_Hit), et un seul choc quand on est attrapé. Absent : comme avant.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 -- L-562 (L-510, Features.ToolIdle / ToolIdleDev) : tenue de l'outil ou du petit objet en main (Shared/Anim/ToolIdle).
 -- Absent ou en erreur : la pose toolnone de Roblox, comme avant.
 type ToolIdleApi = {
@@ -888,7 +898,14 @@ function AnimationController.Start()
 			if shadows[entry.Anim] then
 				return -- L-988 : le son vient de la piste relayée
 			end
-			MarkerSounds.play(entry.Sound, rootPart())
+			local name = entry.Sound
+			if moments then
+				if moments.Covered(name) then
+					return -- L-1057 : attrapé, le claquement de la capture seul
+				end
+				name = moments.WeaponHit(name, player.Character)
+			end
+			MarkerSounds.play(name, rootPart())
 		end)
 	end
 	-- Grab a posé le colis sur la tête : la boucle de portage et le colis du porteur suivent (L-071).
