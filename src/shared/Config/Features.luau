@@ -5740,6 +5740,13 @@ local Features = {
 	-- au démarrage chez le joueur. PROD : oui de Cantin (25/12), avec la prochaine publication. false = les envois d'avant, exactement.
 	FrictionMeasures = true,
 	FrictionMeasuresDev = true,
+	-- 25/12 (Cantin : « quand on court hyper vite, on a le son comme si on l'avait tapé, sauf que ça le tape pas » ; Clément : « un temps
+	-- de latence énorme » entre le clic et le coup de batte). Il faut BatServerRewind. Client (BatController) : souffle au clic, coup
+	-- envoyé dès le clic si quelqu'un est à portée à l'écran (sinon à l'Impact), son de choc seulement si la touche est sûre ou
+	-- confirmée, rien d'envoyé pour un coup vu manqué de peu. Serveur (BatRewind, BatService) : tolérance bornée sur les deux tampons
+	-- du réseau (Config/Bat.SeenHit). Lu à chaque coup. Coups entre joueurs : PROD après l'essai de Cantin. false = comme avant, exactement.
+	BatSeenHit = false,
+	BatSeenHitDev = true,
 }
 
 export type Features = typeof(Features)

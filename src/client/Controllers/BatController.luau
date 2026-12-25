@@ -22,6 +22,11 @@
 --     sur place (Pushed, _Hands avec un outil ou un objet porté, _Mirror touchée à droite) ; effet Bat.SafeHit.Effect au côté
 --     de sa tête et son Bat.SafeHit.Sound chez tous ; arrêt sur image chez elle et chez le frappeur, qui voit et entend tout
 --     dès l'Impact (predictPush). Pas encore livrés : Bat.HitSound seul.
+--     25/12 (Features.BatSeenHit / …Dev, avec BatServerRewind ; Config/Bat.SeenHit) : le souffle (son du marqueur) part au clic avec
+--     le geste ; quelqu'un à portée à l'écran dès le clic : SwingBat part au clic, et la réponse du serveur est souvent là à
+--     l'Impact ; personne : à l'Impact, comme avant, sauf un coup vu manqué de peu, qui ne part pas (le serveur, qui voit en retard,
+--     pourrait le compter). À l'Impact, l'effet et le son de choc : touche confirmée, ou touche sûre (sureHit) ; sinon rien
+--     d'autre que le souffle, et ils viennent avec la confirmation.
 --   - Étourdi par un coup (attribut BatStun du joueur local, posé par BatService) : « Knockback »
 --     → Knockback, puis Stunned tant que l'attribut reste ; « Stun » → Stunned tant qu'il reste.
 --     Fin (attribut retiré) : Stunned s'arrête. Animations pas livrées : rien ne se joue.
@@ -38,6 +43,7 @@
 -- sol, CarryService) ; ItemId, MutationSize, MutationEffect (objet NPCItem au sol, L-112 : son nom sur l'invite). API (client) : aucune.
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -95,12 +101,20 @@ type AnimationApi = {
 	HoldPlayer: ((duration: number) -> ())?, -- L-986
 }
 
+-- Un joueur que l'écran montre touché.
+type Seen = { Player: Player, Root: BasePart }
+
 -- Coup d'un clic qui attend le marqueur Impact de SwingBat.
 type PendingSwing = {
 	Tool: Tool,
 	Character: Model,
 	Sent: boolean, -- déjà parti (ou abandonné) : plus rien ne le renvoie
 	Connection: RBXScriptConnection?,
+	-- BatSeenHit :
+	Track: AnimationTrack?,
+	LaunchedAt: number?, -- os.clock de l'envoi au serveur, au clic ou à l'Impact
+	Target: Seen?, -- vu touché à cet instant
+	Confirmed: (() -> ())?, -- le serveur a déjà compté le coup sur Target : effet et son, à jouer à l'Impact
 }
 
 type DropWatch = {
@@ -121,6 +135,7 @@ local DROP_ID_ATTRIBUTE = "DropId"
 local BAT_DROP_ATTRIBUTE = "BatDrop"
 -- Contrat 2.4.
 local SWING_ANIMATION = "SwingBat"
+local SWING_SOUND = "SwingBat_Impact" -- le souffle (MarkerSounds.Player)
 local STUNNED_ANIMATION = "Stunned"
 local KNOCKBACK_ANIMATION = "Knockback"
 local GRAB_ANIMATION = "Grab"
@@ -199,9 +214,9 @@ end
 
 -- Le joueur le plus proche que l'écran montre touché (portée et cône de Config/Bat, rien entre eux, ni au sol ni en pleine
 -- ouverture), ou nil.
-local function aimed(mine: BasePart): { Player: Player, Root: BasePart }?
+local function aimed(mine: BasePart, halfAngle: number?): Seen?
 	local look = flat(mine.CFrame.LookVector)
-	local best: { Player: Player, Root: BasePart }? = nil
+	local best: Seen? = nil
 	local bestDistance = Bat.Range
 	local characters: { Instance } = {}
 	for _, other in Players:GetPlayers() do
@@ -216,7 +231,7 @@ local function aimed(mine: BasePart): { Player: Player, Root: BasePart }?
 		local away = flat(offset)
 		local inFront = away.Magnitude < Bat.PointBlankRange
 			or look.Magnitude < 1e-3
-			or away.Unit:Dot(look.Unit) >= math.cos(math.rad(Bat.FrontHalfAngle))
+			or away.Unit:Dot(look.Unit) >= math.cos(math.rad(halfAngle or Bat.FrontHalfAngle))
 		if away.Magnitude <= bestDistance and math.abs(offset.Y) <= Bat.Range and inFront then
 			best = { Player = other, Root = root }
 			bestDistance = away.Magnitude
@@ -233,10 +248,11 @@ local function aimed(mine: BasePart): { Player: Player, Root: BasePart }?
 	return if Workspace:Raycast(mine.Position, target.Root.Position - mine.Position, params) then nil else target
 end
 
--- Cantin 21/12 (Features.BatServerRewind) : le son du coup tout de suite. Le serveur juge le coup à part.
-local function predictHit()
+-- Cantin 21/12 (Features.BatServerRewind) : le son du coup tout de suite. Le serveur juge le coup à part. `seen` (BatSeenHit) : la
+-- cible déjà choisie.
+local function predictHit(seen: Seen?)
 	local mine = rootOf(player)
-	local target = if mine and featureOn("BatServerRewind") then aimed(mine) else nil
+	local target = seen or (if mine and featureOn("BatServerRewind") then aimed(mine) else nil)
 	if target then
 		predicted[target.Player] = os.clock()
 		MarkerSounds.play(Bat.HitSound, target.Root)
@@ -318,8 +334,8 @@ local function inMyShop(position: Vector3): boolean
 end
 
 -- Le frappeur voit et entend son coup léger dès l'Impact, sans attendre le serveur. false : ce n'en est pas un à coup sûr (hors
--- zone safe, tapis, tuto, cible qui porte un objet, chez lui) : l'effet viendra de la confirmation.
-local function predictPush(): boolean
+-- zone safe, tapis, tuto, cible qui porte un objet, chez lui) : l'effet viendra de la confirmation. `seen` : comme predictHit.
+local function predictPush(seen: Seen?): boolean
 	local mine = rootOf(player)
 	if mine == nil or SafeZone == nil or ShopInside == nil or not (featureOn("SafeZoneBat") and featureOn("SafeHitInPlace")) then
 		return false
@@ -328,7 +344,7 @@ local function predictPush(): boolean
 	if player:GetAttribute("TrainingMachine") ~= nil or (type(step) == "number" and step > 0) or not SafeZone.Contains(mine.Position) then
 		return false
 	end
-	local target = aimed(mine)
+	local target = seen or aimed(mine)
 	if target == nil then
 		return false
 	end
@@ -394,6 +410,148 @@ local function canStrike(tool: Tool, character: Model): boolean
 	return humanoid ~= nil and humanoid.Health > 0
 end
 
+-- Coup vu, coup compté (BatSeenHit) ----------------------------------------------------------------
+
+local CatchReach: any = sharedModule("CatchReach")
+local RefusedHit: any = sharedModule("RefusedHit")
+local StrikeFeel: any = (function(): any
+	local module = Shared.Anim:FindFirstChild("StrikeFeel")
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+local function seenHitOn(): boolean
+	return CatchReach ~= nil and RefusedHit ~= nil and featureOn("BatSeenHit") and featureOn("BatServerRewind")
+end
+
+-- Cône du serveur (BatService).
+local function halfAngle(): number
+	return if featureOn("BatReachV2") then Bat.ReachV2.FrontHalfAngle else Bat.FrontHalfAngle
+end
+
+-- Le coup d'un joueur en `mine` : "In", quelqu'un est à portée à l'écran (règle du serveur, sans les murs) ; "Near", personne, mais
+-- quelqu'un est si près, à ces vitesses, que le serveur pourrait s'y tromper ; "Out", personne.
+local function reading(mine: BasePart): string
+	local rules = Bat.SeenHit
+	local look = flat(mine.CFrame.LookVector)
+	local result = "Out"
+	for _, other in Players:GetPlayers() do
+		local root = if other ~= player then rootOf(other) else nil
+		if root == nil then
+			continue
+		end
+		local away = flat(root.Position - mine.Position)
+		if CatchReach.InRange(mine.Position, root.Position, Bat.Range) then
+			if away.Magnitude < Bat.PointBlankRange or look.Magnitude < 1e-3 or away.Unit:Dot(look.Unit) >= math.cos(math.rad(halfAngle())) then
+				return "In"
+			end
+		end
+		local drift = flat(mine.AssemblyLinearVelocity).Magnitude * rules.UpSlack + flat(root.AssemblyLinearVelocity).Magnitude * rules.ViewSlack
+		if away.Magnitude <= Bat.Range + 2 * drift then -- son erreur, puis sa tolérance
+			result = "Near"
+		end
+	end
+	return result
+end
+
+local function launch(swing: PendingSwing, mine: BasePart)
+	swing.LaunchedAt = os.clock()
+	swing.Target = aimed(mine, halfAngle())
+	Net.Client.SwingBat:Fire()
+end
+
+local function plotShielded(owner: Player): boolean
+	for _, plot in CollectionService:GetTagged("PlayerPlot") do
+		if plot:GetAttribute("OwnerUserId") == owner.UserId then
+			return plot:GetAttribute("NewPlayerShield") == true
+		end
+	end
+	return false
+end
+
+-- Le serveur comptera-t-il ce coup, vu touché et pas encore confirmé ? Dans le doute, non : l'effet attendra la confirmation.
+local function sureHit(swing: PendingSwing, target: Seen): boolean
+	local other = target.Player
+	local ok, ping = pcall(function(): number
+		return player:GetNetworkPing()
+	end)
+	local network = if ok and type(ping) == "number" and ping > 0 then ping else 0
+	if network + Bat.Rewind.ViewSeconds > Bat.Rewind.MaxSeconds or os.clock() - (swing.LaunchedAt or 0) > network + Bat.SeenHit.AnswerSeconds then
+		return false -- image trop vieille pour lui, ou réponse déjà due : refusé
+	end
+	local step = other:GetAttribute("TutorialStep")
+	return not (
+		isStunned()
+		or isCarrying()
+		or other:GetAttribute(STUN_ATTRIBUTE) ~= nil
+		or other:GetAttribute("TruckSceneSafe") == true
+		or (type(step) == "number" and step > 0)
+	)
+end
+
+-- Coup dans la rue, ou contre un intrus chez soi : ni l'un ni l'autre en zone safe, pas de bouclier débutant possible.
+local function streetHit(target: Seen): boolean
+	local mine = rootOf(player)
+	if mine == nil or SafeZone == nil or ShopInside == nil then
+		return false
+	end
+	return inMyShop(target.Root.Position)
+		or not (SafeZone.Contains(mine.Position) or SafeZone.Contains(target.Root.Position) or plotShielded(target.Player))
+end
+
+-- L'Impact du coup `swing` (marqueur, ou au plus tard Bat.ImpactMaxWait s après le clic), une seule fois.
+local function contact(swing: PendingSwing)
+	if swing.Sent then
+		return
+	end
+	swing.Sent = true
+	local connection = swing.Connection
+	swing.Connection = nil
+	if connection then
+		connection:Disconnect()
+	end
+	local mine = rootOf(player)
+	if swing.LaunchedAt == nil and mine and canStrike(swing.Tool, swing.Character) and reading(mine) ~= "Near" then
+		launch(swing, mine)
+	end
+	if pending == swing then
+		pending = nil
+	end
+	local confirmed, target = swing.Confirmed, swing.Target
+	if confirmed then
+		confirmed()
+	elseif target and sureHit(swing, target) then
+		local ok, shown = pcall(predictPush, target)
+		if not (ok and shown) and streetHit(target) then
+			predictHit(target)
+		end
+	end
+end
+
+-- Le clic : souffle, puis envoi tout de suite si quelqu'un est à portée à l'écran.
+local function begin(swing: PendingSwing)
+	local mine = rootOf(player)
+	if swing.Track then
+		RefusedHit.setMuted(swing.Track, true) -- le marqueur ne rejoue pas le souffle
+		MarkerSounds.play(SWING_SOUND, mine)
+	end
+	if mine and reading(mine) == "In" then
+		launch(swing, mine)
+	end
+end
+
+-- Sons de la batte chargés d'avance : le premier coup ne les attend pas.
+local function preloadSounds()
+	local sounds: { Instance } = {}
+	for _, name in { SWING_SOUND, Bat.HitSound, Bat.SafeHit.Sound } do
+		local sound = MarkerSounds.find(name)
+		if sound then
+			table.insert(sounds, sound)
+		end
+	end
+	ContentProvider:PreloadAsync(sounds)
+end
+
 -- Envoie le coup en attente `swing`, une seule fois (marqueur, délai max ou clic suivant).
 local function sendSwing(swing: PendingSwing)
 	if swing.Sent then
@@ -428,6 +586,28 @@ local function onActivated(tool: Tool)
 		sendSwing(previous) -- avant que l'animation reparte du début
 	end
 	local track = play(SWING_ANIMATION)
+	if seenHitOn() then
+		local swing: PendingSwing = { Tool = tool, Character = character, Sent = false, Track = track }
+		pending = swing
+		begin(swing)
+		if track == nil then
+			contact(swing) -- pas d'animation : tout au clic
+			return
+		end
+		local ok, signal = pcall(function()
+			return track:GetMarkerReachedSignal(IMPACT_MARKER)
+		end)
+		if ok and signal then
+			swing.Connection = signal:Connect(function()
+				if StrikeFeel then
+					pcall(StrikeFeel.impact, SWING_ANIMATION, track) -- l'arrêt sur image du marqueur, que la lecture muette ne fait plus
+				end
+				contact(swing)
+			end)
+		end
+		task.delay(Bat.ImpactMaxWait, contact, swing)
+		return
+	end
 	if track == nil then
 		fireSwing() -- pas d'animation : le coup part au clic
 		return
@@ -663,17 +843,25 @@ local function watchHits(other: Player)
 			if other:GetAttribute(attribute) == nil then
 				return
 			end
-			if attribute == PUSH_ATTRIBUTE and featureOn("SafeHitInPlace") then
+			local function show()
+				if attribute == PUSH_ATTRIBUTE and featureOn("SafeHitInPlace") then
+					predicted[other] = nil
+					onPushed(other)
+					return
+				end
+				local at = predicted[other]
 				predicted[other] = nil
-				onPushed(other)
-				return
+				if at ~= nil and os.clock() - at <= Bat.Rewind.PredictMemory then
+					return -- déjà entendu, à l'instant du coup
+				end
+				MarkerSounds.play(Bat.HitSound, rootOf(other))
 			end
-			local at = predicted[other]
-			predicted[other] = nil
-			if at ~= nil and os.clock() - at <= Bat.Rewind.PredictMemory then
-				return -- déjà entendu, à l'instant du coup
+			local swing = pending
+			if swing and swing.LaunchedAt and swing.Target and swing.Target.Player == other then
+				swing.Confirmed = show -- BatSeenHit : la batte n'est pas encore arrivée, l'effet part avec elle
+			else
+				show()
 			end
-			MarkerSounds.play(Bat.HitSound, rootOf(other))
 		end)
 	end
 end
@@ -691,6 +879,9 @@ function BatController.Start()
 		end
 	end
 
+	if seenHitOn() then
+		task.spawn(pcall, preloadSounds)
+	end
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
 		watchCharacter(player.Character)

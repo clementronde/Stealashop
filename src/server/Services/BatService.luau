@@ -173,6 +173,8 @@
 -- joueur jugés sur la scène que le frappeur voyait (places relevées ici, retour en arrière borné), au lieu des places présentes
 -- et de la marge de ReachV2 ; le recul suit la même scène. Les règles (usages, zone safe, protections) gardent la place
 -- présente. Recharge : un coup arrivé en avance (gigue) passe, la cadence moyenne reste d'un coup par Bat.Cooldown. Bot : inchangé.
+-- 25/12 (Features.BatSeenHit / …Dev, lu à chaque coup ; Config/Bat.SeenHit) : tolérance bornée autour de cette scène (coups en courant
+-- très vite), et une avance de plus sur la recharge, car le coup part au clic ou à l'Impact. À cible égale, la moins douteuse gagne.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -719,11 +721,12 @@ local function candidateFor(
 	local seen: Vector3? = nil
 	if view ~= nil then
 		local refusal: string
-		seen, refusal = BatRewind.Seen(view, other, root, if v2 then FRONT_MIN_DOT_V2 else FRONT_MIN_DOT, now)
+		local doubt: number
+		seen, refusal, view, doubt = BatRewind.Seen(view, other, root, if v2 then FRONT_MIN_DOT_V2 else FRONT_MIN_DOT, now)
 		if seen == nil then
 			return nil, refusal
 		end
-		distance = (seen - view.From).Magnitude
+		distance = (seen - view.From).Magnitude + doubt * Bat.Range -- BatSeenHit : entre deux cibles, la moins douteuse
 	end
 	local range = if v2 and hitter then Bat.Range + batPad(hitter, root) else Bat.Range
 	if seen == nil and not CatchReach.InRange(hitterRoot.Position, root.Position, range) then
@@ -1137,7 +1140,8 @@ local function onSwingBat(player: Player)
 	local rewind = BatRewind ~= nil and BatRewind.On() == true
 	local early: boolean
 	if rewind then
-		early = now + Bat.Rewind.CooldownSlack < (nextSwingAt[player] or -math.huge)
+		local slack = if BatRewind.Wide() then Bat.SeenHit.CooldownSlack else Bat.Rewind.CooldownSlack
+		early = now + slack < (nextSwingAt[player] or -math.huge)
 	else
 		early = now - (lastSwingAt[player] or -math.huge) + COOLDOWN_TOLERANCE < Bat.Cooldown
 	end
