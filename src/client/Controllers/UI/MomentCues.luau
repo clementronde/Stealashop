@@ -40,7 +40,7 @@ local function optional(parent: Instance?, name: string): any
 end
 
 local moments: any = optional(Shared, "MomentSounds")
-local waits: { [string]: RBXScriptConnection } = {}
+local waits: { [string]: any } = {} -- RBXScriptConnection
 local removed: { [string]: number } = {} -- [uid] : os.clock() du retrait confirmé
 local queued: { [string]: boolean } = {}
 
@@ -114,7 +114,10 @@ end
 
 function MomentCues.Covers(uid: string): boolean
 	local state = optional(Shared, "InventoryState")
-	return posed("Item_Remove") and state ~= nil and (removed[uid] ~= nil or waits[state.Attribute .. ":" .. uid] ~= nil)
+	if state == nil or not posed("Item_Remove") then
+		return false
+	end
+	return removed[uid] ~= nil or waits[state.Attribute .. ":" .. uid] ~= nil
 end
 
 local function inScene(): boolean
@@ -129,7 +132,7 @@ local function inScene(): boolean
 	end
 	-- La roue donne l'objet dès le départ du tour : rien avant qu'elle s'arrête.
 	local wheel = optional(script.Parent.Parent, "WheelController")
-	return wheel ~= nil and type(wheel.GetState) == "function" and wheel.GetState().Spinning == true
+	return wheel ~= nil and wheel.GetState().Spinning == true
 end
 
 function MomentCues.WhenCalm(name: string)
