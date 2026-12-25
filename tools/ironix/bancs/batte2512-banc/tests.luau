@@ -154,8 +154,15 @@ for _, attribute in { "BatStun", "BatPushSide", "BatPush" } do
 end
 Players.LocalPlayer = annC
 CLIENT_PLAYER = make("Player", { Name = "Parti" })
+-- Le client n'écoute que ses jumeaux : les vrais Ann, Ben et Cat sont de l'autre côté du réseau.
+for _, p in { ann, ben, cat } do
+	p.Parent = nil
+end
 clientModule("BatController").Start()
 flush()
+for _, p in { ann, ben, cat } do
+	p.Parent = Players
+end
 
 -- Tampons du frappeur et de l'affichage, au plus court et au plus long ; « large » : bien au-delà de ce que Config/Bat suppose.
 local BUFFERS = if SCENARIO == "large" then { 0.05, 0.42, 0.03, 0.25 } else { 0.12, 0.32, 0.07, 0.17 }
