@@ -421,11 +421,11 @@ if MODE == "verrou" then
 	play(1)
 	record = "masque"
 	local seen = 0
-	for _ = 1, 4 do -- à quatre moments du relevé des affiches
+	for k = 1, 6 do -- à plusieurs moments du relevé des affiches
 		HudMask.Push("LockDuel", { HideScreens = { "UI_TheftAlert" }, Also = { "UI_TheftAlert" } })
 		play(1.3 + IMAGE, function(list, top) seen += #list + (if top then 1 else 0) end)
 		HudMask.Pop("LockDuel")
-		play(0.5 + IMAGE)
+		play(0.5 + k * IMAGE)
 	end
 	check(seen == 0, `ni bandeau, ni carte, dès la première image ({seen})`)
 	record = nil
