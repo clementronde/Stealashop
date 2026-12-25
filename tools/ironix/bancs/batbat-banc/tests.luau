@@ -169,6 +169,22 @@ partie("puissance", function()
 		egal(`{p:GetAttribute("EquippedTool")} {ToolService.GetHitDamage(p)}`, "BatBat 10000", `{fichier} : une arme plus faible donnée ne remplace pas Bat Bat`)
 	end
 	egal(outils(part(s, p, id)), "Fists Crowbar Hammer Plunger Wrench FryingPan | BatBat", "sauvegarde : les armes reçues, Bat Bat seulement équipée")
+	-- Relecture du 25/12 : une arme ordinaire en main, les mêmes dons qu'avant Bat Bat ; et une plus forte reçue avec elle en main.
+	for _, fichier in { "Services/RewardService.luau", "Services/MonetizationService.luau" } do
+		for _, cas in {
+			{ "Fists Hammer", "Hammer", "Wrench", "Hammer 10000", "plus faible : l'arme en main reste" },
+			{ "Fists Crowbar", "Crowbar", "Hammer", "Hammer 10000", "plus forte : prise en main" },
+			{ "Fists Crowbar", "BatBat", "Hammer", "10000", "plus forte que la meilleure, Bat Bat en main : la force suit" },
+		} do
+			local qui = arrive(s, range(s, profil(3, string.split(cas[1], " "), cas[2])))
+			local f = donsDe(fichier)
+			setfenv(f, setmetatable(table.clone(env), { __index = getfenv(0) }))
+			f()(qui, cas[3])
+			verifie(ToolService.Owns(qui, cas[3]), `{fichier} : {cas[3]} possédée, {cas[2]} en main`)
+			local lu = if cas[2] == "BatBat" then tostring(ToolService.GetHitDamage(qui)) else `{qui:GetAttribute("EquippedTool")} {ToolService.GetHitDamage(qui)}`
+			egal(lu, cas[4], `{fichier} : {cas[5]}`)
+		end
+	end
 	-- List va de la plus faible à la plus forte, en jeu : la dernière possédée est la meilleure.
 	local avant = 0
 	for _, tool in T.List do

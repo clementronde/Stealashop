@@ -75,6 +75,7 @@ if [ "${MUTANTS:-1}" != 0 ]; then
 	mutant remplacee-a-l-achat dev puissance $SH 's/then Tools\.PowerSource\(equippedId, function\(id: string\): boolean\n\t\t\treturn ToolService\.Owns\(player, id\)\n\t\tend\)/then Tools.ById[equippedId]/' "Bat Bat reste en main après l'achat"
 	mutant remplacee-par-un-cadeau dev puissance server/Services/RewardService.luau 's/then Tools\.PowerSource\(equippedId, function\(id: string\): boolean[^\n]*\n\t\t\treturn ToolService\.Owns\(player, id\)\n\t\tend\)/then Tools.ById[equippedId]/' "RewardService.luau : une arme plus faible"
 	mutant remplacee-par-un-robux dev puissance server/Services/MonetizationService.luau 's/then Tools\.PowerSource\(equippedId, function\(id: string\): boolean[^\n]*\n\t\t\treturn ToolService\.Owns\(player, id\)\n\t\tend\)/then Tools.ById[equippedId]/' "MonetizationService.luau : une arme plus faible"
+	mutant don-toujours-en-main dev puissance server/Services/RewardService.luau 's/if finite\(powerOf\(tool\)\) > equippedPower then/if true then/' "plus faible : l'arme en main reste"
 	# Possession
 	mutant deux-nuits dev possession shared/Config/NightQuests.luau 's/NightQuests\.Count\(value\) >= index/NightQuests.Count(value) >= index - 1/' "2 nuit(s) (number) : armes montrées"
 	mutant a-tous dev possession $TS 's/return NightQuests ~= nil and NightQuests\.Has\(data\.NightsSurvived, "Weapon"\)/return true/' "0 nuit(s) (number) : armes montrées"
