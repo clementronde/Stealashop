@@ -67,6 +67,7 @@ partie() { # <partie> ; écrit TMP/<partie>.txt
 		if ! git -C "$ROOT" cat-file -e "$BASE^{commit}" 2>/dev/null; then echo "SAUTÉ : commit $BASE absent, 0 vérification(s), 0 échec(s)" > "$TMP/$1.txt"; return; fi
 		local neuf=false; [ "$mode" = coupe ] && neuf=true
 		mkdir -p "$TMP/avant-$1"; git -C "$ROOT" archive "$BASE" src | tar -x -C "$TMP/avant-$1"
+		bash "$ME/../annonces2512-banc/accorde-avant.sh" "$TMP/avant-$1/src"
 		copie "$TMP/avant-$1/src" "$TMP/avant-$1/copie" true
 		programme "$copy" trace "$taille" $neuf "" trace > "$TMP/t-$1-apres.luau"; lance "$TMP/t-$1-apres"
 		programme "$TMP/avant-$1/copie" trace "$taille" $neuf "" trace > "$TMP/t-$1-avant.luau"; lance "$TMP/t-$1-avant"
