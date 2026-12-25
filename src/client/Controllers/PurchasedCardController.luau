@@ -40,6 +40,14 @@ local SHOP_CARD = "Offer_" -- carte d'une offre dans la boutique (RobuxShopContr
 -- L-1050 point 6. V0 : textes en anglais (étiquettes : tableau de Clément), effet d'une passe en EFFECT_MAX lettres au plus.
 local EFFECT_MAX = 22
 local CRATE_CALM = 1.5 -- s sans ouverture en cours avant la carte de la caisse : elle ne se glisse pas entre deux caisses d'un lot
+-- Offres sans image à elles (pas de carte en boutique) : un Decal déjà livré, par le début de leur clé.
+local ICONS: { [string]: string } = {
+	Bubble = "UI_Icon_SpeedBoost",
+	LevelSkip = "UI_Icon_Treadmill_Base",
+	OfflineX = "UI_Icon_GP_x2Cash",
+	Revenge = "UI_Icon_DP_Revenge",
+	ShopLock = "UI_Icon_GP_FastOpen",
+}
 
 -- Ce que la carte dit d'une offre : `icon` = Decal de son image, `cash` = GainIcon devant `line`, `calm` = attente (s).
 type Offer = { tag: string, name: string, line: string, icon: string, cash: boolean, calm: number }
@@ -179,7 +187,7 @@ local function passLine(pass: Monetization.Pass): string
 	elseif (utf8.len(pass.Effect) or math.huge) <= EFFECT_MAX then
 		return pass.Effect
 	end
-	return if key == "FastOpen" then "Shop lock lasts 2×" else ""
+	return if key == "FastOpen" then "×2 shop lock time" else ""
 end
 
 local function config(name: string): any
@@ -189,7 +197,8 @@ end
 -- Étiquette, nom, ligne et image de l'offre `key` ; nil : pack d'argent, ou clé inconnue.
 local function offerOf(key: string, amount: number): Offer?
 	local function made(tag: string, name: string, line: string?, icon: string?, cash: boolean?): Offer
-		return { tag = tag, name = name, line = line or "", icon = icon or "", cash = cash == true, calm = 0 }
+		local image = if icon and icon ~= "" then icon else ICONS[string.match(key, "^%a+") or ""] or ""
+		return { tag = tag, name = name, line = line or "", icon = image, cash = cash == true, calm = 0 }
 	end
 	local pass = Monetization.PassByKey[key]
 	if pass then
@@ -251,7 +260,7 @@ local function offerOf(key: string, amount: number): Offer?
 	elseif key == "Luck3" then
 		return made("BOOST", product.DisplayName, span(config("ShelfOpen").LuckV2.PersonalMinutes * 60), product.Icon)
 	end
-	return made("BOOST", product.DisplayName, product.Effect, product.Icon)
+	return made(if string.find(key, "^Revenge") then "REVENGE" else "BOOST", product.DisplayName, product.Effect, product.Icon)
 end
 
 local function insideCard(gui: ScreenGui, x: number, y: number): boolean

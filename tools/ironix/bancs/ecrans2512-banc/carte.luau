@@ -3,7 +3,7 @@ local function achat(key, amount)
 	NetServer.Server.PurchaseShown:Fire(P1, key, amount or 0, "")
 end
 new("ImageLabel", { Name = "Icon", Image = "rbxassetid://carte-passe" }, new("Frame", { Name = "Offer_DoubleCash" }, shop))
-for name, id in { ICON_TOOL_Crowbar = "pied-de-biche", ICON_Trail_Vent = "vent", ICON_Exclusive_DiscoBall = "disco" } do
+for name, id in { ICON_TOOL_Crowbar = "pied-de-biche", ICON_Trail_Vent = "vent", ICON_Exclusive_DiscoBall = "disco", UI_Icon_DP_Revenge = "copie", UI_Icon_SpeedBoost = "bulle" } do
 	new("Decal", { Name = name, Texture = "rbxassetid://" .. id }, ASSETS:FindFirstChild("UiIcons"))
 end
 -- clé, nombre du serveur, étiquette, nom, ligne, GainIcon visible, image (nil : pas jugée)
@@ -25,8 +25,10 @@ local rows = {
 	{ "BaseShield24h", 86399.4, "SHOP SHIELD", "24 HOURS", "ENDS IN 24H 00M", false },
 	{ "Lock10", 599.8, "SHOP SHIELD", "10 MINUTES", "ENDS IN 10M", false },
 	{ "ShopLock30", 0, "SHOP SHIELD", "30 MINUTES", "ENDS IN 30M", false },
-	{ "Bubble50", 0, "BOOST", "×50 TREADMILL", "", false },
+	{ "Bubble50", 0, "BOOST", "×50 TREADMILL", "", false, "rbxassetid://bulle" },
 	{ "LevelSkip", 0, "TREADMILL", "+1 LEVEL", "", false },
+	{ "FastOpen", 0, "GAME PASS", "LONG LOCK", "×2 SHOP LOCK TIME", false },
+	{ "Revenge1", 0, "REVENGE", "STOLEN ITEM COPY", "", false, "rbxassetid://copie" },
 	{ "OfflineX2", 0, "OFFLINE CASH", "OFFLINE CASH ×2", "", false },
 }
 for _, row in rows do
