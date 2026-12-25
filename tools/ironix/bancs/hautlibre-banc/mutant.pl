@@ -12,7 +12,7 @@ my %m = (
 	tropbas => [$S, 'or (screen and mine.Bottom + shift > origin + screen.AbsoluteSize.Y * LOWEST)', ''],
 	reserve => [$B, 'if spaced and slot and slot.On() then', 'if false then'],
 	suit => [$B, 'if want ~= target then', 'if false then'],
-	consigne => [$T, 'local shift = V7S.TopSpace.Below(label, rest).Y.Offset - rest.Y.Offset', 'local shift = 0'],
+	consigne => [$T, 'local shift = below.Y.Offset - rest.Y.Offset', 'local shift = 0'],
 	zone => [$Z, 'or escapeShown()', ''],
 	caisse => [$A, 'boxCard.Position = bannerObject.Position', 'local _ = bannerObject'],
 	caisserendue => [$A, "		boxCard.Position = place\n", ''],

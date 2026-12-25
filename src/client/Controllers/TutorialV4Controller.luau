@@ -2712,35 +2712,40 @@ end
 -- Relu 10 fois par seconde : la carte grossit et glisse en entrant. Module absent (bancs) ou coupé : à sa place.
 V7S.KeepClear = function(objective: Objective, clock: number)
 	local label = objective.label
-	if label == nil or objective.fallback or clock < (V7S.ClearAt or 0) then
+	local state: any = V7S
+	if label == nil or objective.fallback or clock < (state.ClearAt or 0) then
 		return
 	end
-	V7S.ClearAt = clock + 0.1
-	if V7S.TopSpace == nil then
+	state.ClearAt = clock + 0.1
+	if state.TopSpace == nil then
 		local ui = script.Parent:FindFirstChild("UI")
 		local module = if ui then ui:FindFirstChild("TopSpace") else nil
 		local ok, result = pcall(require, module :: any)
-		V7S.TopSpace = if module ~= nil and ok and type(result) == "table" then result else false
+		state.TopSpace = if module ~= nil and ok and type(result) == "table" then result else false
 	end
-	if V7S.TopSpace == false then
+	if state.TopSpace == false then
 		return
 	end
-	if V7S.Rests == nil or V7S.Rests.label ~= label then
-		V7S.Rests = { label = label, list = { { Object = label, Rest = label.Position } } }
+	type Placed = { Object: GuiObject, Rest: UDim2 }
+	if state.ClearLabel ~= label then
+		local list: { Placed } = { { Object = label, Rest = label.Position } }
 		for _, name in { "sub", "progress" } do
 			local object: GuiObject? = (objective :: any)[name]
 			if object then
-				table.insert(V7S.Rests.list, { Object = object, Rest = object.Position })
+				table.insert(list, { Object = object, Rest = object.Position })
 			end
 		end
+		state.ClearLabel, state.ClearList = label, list
 	end
-	local rest = V7S.Rests.list[1].Rest
-	local shift = V7S.TopSpace.Below(label, rest).Y.Offset - rest.Y.Offset
-	for _, entry in V7S.Rests.list do
-		local own: UDim2 = entry.Rest
+	local list: { Placed } = state.ClearList
+	local rest = list[1].Rest
+	local below: UDim2 = state.TopSpace.Below(label, rest)
+	local shift = below.Y.Offset - rest.Y.Offset
+	for _, placed in list do
+		local own = placed.Rest
 		local at = if shift == 0 then own else UDim2.new(own.X.Scale, own.X.Offset, own.Y.Scale, own.Y.Offset + shift)
-		if entry.Object.Position ~= at then
-			entry.Object.Position = at
+		if placed.Object.Position ~= at then
+			placed.Object.Position = at
 		end
 	end
 end
