@@ -37,3 +37,18 @@ Le point 4 renverse sa demande du 12/12 (« elle doit se refermer même s'il y a
 Objet refusé dans les mains pendant la scène, vol refusé chez le frappeur porte cassée, protection jusqu'au retour, client qui refuse la scène : libéré et sorti de la boutique.
 
 ## Preuves
+Code testé : arbre `src` `5a6a6de6`, le même pour les deux lancements.
+- Banc neuf `braquee2512` (inscrit au lanceur commun) : 334 vérifications, 0 échec ; chaque point allumé et coupé, 10 mutants rouges, plus 12 pour le home run (scénarios `reel…` ajoutés à `scenes2412`, boutiques 2, 4 et 5).
+- `.lancements-bancs/20261225-022232-86bbdc4d`, 8 SUCCES sur 8, validation OUI : `braquee2512`, `ecransvol`, `hautecran`, `duel2412`, `vitresortie`, `trouexpulsion`, `pvp2112`, `vitredefense`.
+- `.lancements-bancs/20261225-021537-97d826e1` : `scenes2412`, `scenes2412mut` (89 mutants), `wanted2212`, `ouvriers2212`, `l898`, `vitreferme`, `verroupiege` SUCCES ; `braquee2512` y était rouge pour un nom de scénario mal lu par son script, corrigé depuis.
+- `alerttapis` vert, lancé directement (sans reçu).
+- Bancs changés exprès : `wanted2212`, `hautecran`, `ecransvol` et les scénarios d'avant de `scenes2412` tournent avec les nouveaux interrupteurs coupés, attentes inchangées ; `hautecran` compare 1 482 images à la version d'avant : identiques.
+- Typecheck : 28 / 1 des deux côtés, aucune erreur nouvelle.
+
+Pas démontré : le rendu, la fluidité, un vrai téléphone, la longueur de trois noms dans `ThiefName`.
+
+## À regarder en jeu (Cantin et Clément, à deux ou trois)
+1. Un voleur sort avec l'objet : pas de croix ; frappé : croix.
+2. Frapper le dernier voleur au milieu de la boutique, puis un autre dehors : la scène part de là, sans qu'il traverse la vitre avant.
+3. Porte cassée, voleur dedans plus de 30 s : pas d'ouvriers ; il sort, ils arrivent.
+4. Pendant le braquage : un seul bandeau, avec les noms.
