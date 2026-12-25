@@ -14,7 +14,15 @@
 -- nouvel appareil. « Tactile » = la règle de HudController et HotbarController (TouchEnabled sans clavier) : la même partout,
 -- sinon les colonnes, le nombre de cases et les places ne seraient plus d'accord.
 --
+-- L-1053 (Clément 25/12, Features.TopAnnounceV4) : au téléphone, « Night in » laisse le coin bas droit à l'icône des événements et passe
+-- au-dessus d'elle (EventTopController l'allume avec l'écran neuf de Clément) ; les deux restent à gauche du bouton de saut de Roblox,
+-- lu là où il est vraiment.
+--
 -- API (client) :
+--   HudDevice.EventCorner(on: boolean)          « Night in » à la place de Config/Hud.PerDevice.Night.Corner, ou à celle d'avant
+--   HudDevice.EventCell(cell: Cell) -> Cell     place de cette icône : `cell` est la sienne sur l'écran de Clément ; au téléphone, celle
+--                                               de Config/EventTop.V4.Corner. Rendue sans toucher ni le bouton de saut, ni « Night
+--                                               in », avec le nombre de cases avant la barre d'outils
 --   HudDevice.Bind(gui: ScreenGui)              branche UI_HUD ou UI_Hotbar et pose les places de l'appareil
 --   HudDevice.Ready() -> boolean                interrupteur allumé et pose faite
 --   HudDevice.Kind() -> string                  "Phone", "Tablet", "Console" ou "Pc"
@@ -38,8 +46,13 @@ local POSITION, ANCHOR = HudConfig.NightPhone.PositionAttribute, HudConfig.Night
 local HUD, HOTBAR = "UI_HUD", "UI_Hotbar"
 local RETRY, TRIES = 1, 60 -- HidePlayerList : s entre deux essais, essais au plus
 
+-- Px de l'écran (AbsolutePosition). Under : ce que l'icône a sous elle (son temps) ; Cells : cases de cette taille, elle comprise ;
+-- Phone : Size et la place viennent de Config, pas de l'écran de Clément.
+export type Cell = { Right: number, Bottom: number, Size: number, Gap: number, Under: number, Cells: number, Phone: boolean }
+
 local HudDevice = {}
 
+local eventCorner = false -- L-1053
 local screens: { [string]: ScreenGui } = {}
 local undo: { () -> () } = {} -- remet les valeurs de Clément, de la dernière écrite à la première
 
@@ -141,12 +154,38 @@ local function raiseDrop(gui: ScreenGui, drop: GuiObject?, counters: GuiObject, 
 	end
 end
 
+type Box = { Left: number, Top: number, Right: number, Bottom: number }
+local function boxOf(object: Instance?): Box?
+	if object == nil or not object:IsA("GuiObject") or object.AbsoluteSize.X <= 0 then
+		return nil
+	end
+	local at, size = object.AbsolutePosition, object.AbsoluteSize
+	return { Left = at.X, Top = at.Y, Right = at.X + size.X, Bottom = at.Y + size.Y }
+end
+
+-- Bouton de saut de Roblox (PlayerScripts : TouchGui) ; nil : pas là, ou pas encore.
+local function jumpButton(): Instance?
+	local player = game:GetService("Players").LocalPlayer
+	local playerGui = if player then player:FindFirstChild("PlayerGui") else nil
+	local touch = if playerGui then playerGui:FindFirstChild("TouchGui") else nil
+	return if touch then touch:FindFirstChild("JumpButton", true) else nil
+end
+
 local function shrinkNight(night: GuiObject?)
 	if night == nil or not night:IsA("TextLabel") then
 		return
 	end
 	local label: TextLabel = night
 	local small = PER.Night
+	local x, y = small.OffsetX, small.OffsetY
+	if eventCorner then
+		local jump = boxOf(jumpButton())
+		local right = screens[HUD].AbsolutePosition.X + screens[HUD].AbsoluteSize.X
+		x, y = small.Corner.OffsetX, small.Corner.OffsetY
+		if jump then
+			x = math.min(x, jump.Left - small.Corner.JumpGap - right)
+		end
+	end
 	local ratio, limit = label:FindFirstChildOfClass("UIAspectRatioConstraint"), label:FindFirstChildOfClass("UISizeConstraint")
 	if ratio then
 		set(ratio, "AspectRatio", small.Width / small.Height)
@@ -161,7 +200,7 @@ local function shrinkNight(night: GuiObject?)
 		end
 	end
 	set(label, "Size", UDim2.fromOffset(small.Width, small.Height))
-	set(label, "Position", UDim2.new(1, small.OffsetX, 1, small.OffsetY))
+	set(label, "Position", UDim2.new(1, x, 1, y))
 	set(label, "TextScaled", false)
 	set(label, "TextWrapped", false)
 	set(label, "TextSize", small.TextSize)
@@ -282,6 +321,10 @@ local function watchAll()
 	for _, gui in screens do
 		watch(gui, "AbsoluteSize") -- vaut 0 tant que l'écran neuf n'a pas été dessiné
 	end
+	local jump = if eventCorner then jumpButton() else nil
+	if jump then
+		watch(jump, "AbsolutePosition")
+	end
 end
 
 apply = function()
@@ -321,12 +364,84 @@ apply = function()
 	end
 end
 
-function HudDevice.Bind(gui: ScreenGui)
-	screens[gui.Name] = gui
+local function applySafely()
 	local ok, err = pcall(apply :: any) -- une erreur ici ne doit jamais empêcher le HUD de se brancher
 	if not ok then
 		warn(`[HudDevice] places par appareil non posées : {err}`)
 	end
+end
+
+function HudDevice.Bind(gui: ScreenGui)
+	screens[gui.Name] = gui
+	applySafely()
+end
+
+local seesJump = false
+function HudDevice.EventCorner(on: boolean)
+	if eventCorner ~= on then
+		eventCorner = on
+		applySafely()
+	end
+	local player = game:GetService("Players").LocalPlayer
+	local playerGui = if on and player and not seesJump then player:FindFirstChild("PlayerGui") else nil
+	if playerGui then
+		seesJump = true -- Roblox pose son bouton de saut après nos écrans, et le refait parfois
+		playerGui.DescendantAdded:Connect(function(object: Instance)
+			if eventCorner and object.Name == "JumpButton" then
+				applySafely()
+			end
+		end)
+	end
+end
+
+-- Les cases visibles de la barre d'outils : son cadre est plus large qu'elles.
+local function hotbarBox(): Box?
+	local bar = guiObject(screens[HOTBAR], "Bar")
+	local all: Box? = nil
+	local cells: { Instance } = if bar and bar.Visible and screens[HOTBAR].Enabled then bar:GetChildren() else {}
+	for _, cell in cells do
+		local box = if cell:IsA("GuiObject") and cell.Visible then boxOf(cell) else nil
+		if box then
+			local sum: Box = all or box
+			all = {
+				Left = math.min(sum.Left, box.Left),
+				Top = math.min(sum.Top, box.Top),
+				Right = math.max(sum.Right, box.Right),
+				Bottom = math.max(sum.Bottom, box.Bottom),
+			}
+		end
+	end
+	return all
+end
+
+function HudDevice.EventCell(cell: Cell): Cell
+	local corner = (require(Shared:WaitForChild("Config"):WaitForChild("EventTop")) :: any).V4.Corner
+	local gap: number = corner.Gap
+	local hud: any = screens[HUD] -- nil : UI_HUD pas encore branché
+	local phone: boolean = hud ~= nil and hud.AbsoluteSize.X > 0 and HudDevice.Kind() == "Phone"
+	local out: Cell = table.clone(cell)
+	out.Cells, out.Phone = math.huge, phone
+	if phone then
+		out.Size, out.Cells = corner.Icon, corner.Cells
+		out.Under = corner.Icon * (corner.PhoneTime.Height + corner.PhoneTime.Gap)
+		out.Right = hud.AbsolutePosition.X + hud.AbsoluteSize.X + corner.X + corner.Icon / 2
+		out.Bottom = hud.AbsolutePosition.Y + hud.AbsoluteSize.Y + corner.Y + corner.Icon / 2
+	end
+	local jump = boxOf(jumpButton())
+	if jump and out.Right + gap > jump.Left and out.Right - out.Size < jump.Right and out.Bottom + out.Under + gap > jump.Top and out.Bottom - out.Size - gap < jump.Bottom then
+		out.Right = jump.Left - gap
+	end
+	local label = guiObject(hud, "NightCountdown")
+	-- Téléphone, places de Clément posées : « Night in » est déjà au-dessus (EventCorner).
+	local night = if label and label.Visible and not (phone and HudDevice.Ready()) then boxOf(label) else nil
+	if night and out.Right > night.Left and out.Right - out.Size < night.Right and out.Bottom + out.Under + gap > night.Top and out.Bottom - out.Size < night.Bottom then
+		out.Bottom = night.Top - gap - out.Under
+	end
+	local bar = hotbarBox()
+	if bar and out.Right > bar.Right and out.Bottom + gap > bar.Top and out.Bottom - out.Size - gap < bar.Bottom then
+		out.Cells = math.clamp((out.Right - bar.Right - gap + out.Gap) // (out.Size + out.Gap), corner.MinCells, out.Cells)
+	end
+	return out
 end
 
 function HudDevice.HidePlayerList()

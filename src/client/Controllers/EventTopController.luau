@@ -20,6 +20,16 @@
 --     envoyé à tous), depuis son début ou l'arrivée du joueur. Remplacé par un autre thème : pas de bilan.
 --   - Coût : rien par image ; une reprise à chaque changement d'attribut, puis une par seconde tant qu'il y a quelque chose à montrer.
 --
+-- L-1053 (Clément 25/12, Features.TopAnnounceV4), avec son écran neuf seulement (View.IsV4, lu à l'arrivée de l'écran) : plus de rangée,
+-- de liste, de dernières secondes ni de bilan : le haut est vide hors des annonces.
+--   - Une annonce de 6 s (EventTop/Announce), puis l'événement est une pastille en bas à droite, avec son temps
+--     (EventPillsController.Follow) : une seule par événement, jamais avant la fin de son annonce ; déjà en cours à l'arrivée du joueur,
+--     ou annonce empêchée (vol, poursuite) : la pastille tout de suite.
+--   - Camion, fourgon et coffre s'annoncent aussi : après la scène du camion (Truck/Scene) ; à l'annonce du coffre (attribut VaultZone),
+--     ou après sa chute si elle est jouée (Features.VaultCutscene).
+--   - L'annonce et l'entrée de zone se remplacent (UI/TopSlot) : la dernière gagne. Attribut EventTopV4 du joueur local : le fourgon
+--     n'est plus dans UI_EventBanner (EventBannerController).
+--
 -- API (client ; banc) : EventTopController.GetState() -> { On, Panel, Cards, Entries }
 
 local Players = game:GetService("Players")
@@ -29,6 +39,8 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+local AdminAbuse = require(Config:WaitForChild("AdminAbuse")) :: any
+local FortuneTower = require(Config:WaitForChild("FortuneTower")) :: any
 local LiveEvents = require(Config:WaitForChild("LiveEvents")) :: any
 local Mutations = require(Config:WaitForChild("Mutations")) :: any
 local Settings = require(Config:WaitForChild("EventTop")) :: any
@@ -50,6 +62,7 @@ type Launch = Model.Launch
 type Ledger = { Theme: string, Title: string, EndsAt: number, Cash: number, Items: number }
 
 local ON = "EventTopOn"
+local ON_V4 = "EventTopV4"
 
 local EventTopController = {}
 
@@ -70,6 +83,8 @@ local loop: thread? = nil
 local listToken = 0
 local reported = false
 local onScreen = false -- quelque chose à montrer, même si un bandeau plus fort (L-1045) cache l'écran
+local waiting: { [string]: string } = {} -- L-1053 : pastilles pas encore à leur place : "Wait" (annonce en cours), "Fly" (son emblème vole)
+local waitingFrom: { [string]: number } = {} -- os.clock()
 
 local function now(): number
 	return Workspace:GetServerTimeNow()
@@ -95,14 +110,43 @@ local function stealing(): boolean
 		or asks("TheftAlertController", "IsShown")
 end
 
+local function isV4(gui: Instance): boolean
+	return LiveFeatures.On("TopAnnounceV4") and View.IsV4(gui)
+end
+
 -- Écran de Clément de ce joueur, complet ; sinon la raison.
 local function screenOf(parent: Instance?): (any, string?)
 	local gui = if parent then parent:FindFirstChild(Settings.Screen) else nil
 	if gui == nil or not gui:IsA("ScreenGui") then
 		return nil, "écran absent"
 	end
-	local missing = View.Missing(gui)
+	local missing = View.Missing(gui, isV4(gui))
 	return if missing == nil then gui else nil, if missing then `écran incomplet : {missing}` else nil
+end
+
+local function pillsController(): any
+	local module = script.Parent:FindFirstChild("EventPillsController")
+	local ok, api = pcall(function(): any
+		return require(module :: any) :: any
+	end)
+	return if ok and type(api) == "table" then api else nil
+end
+
+local pillSource: any -- plus bas
+
+-- L-1053 : les événements passent en bas à droite (`on` : écran neuf), ou plus.
+local cornerOn = false
+local function setCorner(on: boolean)
+	if cornerOn == on then
+		return -- écran d'avant : rien n'est touché
+	end
+	cornerOn = on
+	localPlayer:SetAttribute(ON_V4, if on then true else nil)
+	HudDevice.EventCorner(on)
+	local pills = pillsController()
+	if pills then
+		pills.Follow(if on then pillSource else nil)
+	end
 end
 
 -- Image de l'ancienne pastille d'un événement live.
@@ -118,6 +162,10 @@ local function placeUnder()
 	-- L-1045 : sous RUN! aussi (l'alerte de vol, jamais cachée).
 	local top = TopSpace.Banner()
 	local run = if top == "Run" then TopSpace.RunBottom() else nil
+	if run == nil and view and view.v4 then
+		Under.Glide(view:Bottom(top ~= nil)) -- L-1053
+		return
+	end
 	Under.Set(run or (if view then view:Bottom(top ~= nil) else nil))
 end
 
@@ -126,6 +174,10 @@ local underZone: number? = nil -- L-1050 : px de l'écran entier sous l'entrée 
 -- L'écran allumé ou éteint, sauf derrière un bandeau plus fort (L-1045) ; sous l'entrée de zone, il reste (L-1050).
 local function show(on: boolean)
 	onScreen = on
+	if view.v4 and TopSpace.Banner() == "Zone" then
+		HudMask.Write(view.gui, on) -- L-1053 : l'une monte pendant que l'autre descend
+		return
+	end
 	HudMask.Write(view.gui, on and (TopSpace.Banner() == nil or underZone ~= nil))
 end
 
@@ -137,7 +189,7 @@ local function layout(target: any)
 end
 
 local function sharing(): boolean
-	return TopSpace.Banner() == "Zone" and LiveFeatures.On("EventDisplay")
+	return TopSpace.Banner() == "Zone" and LiveFeatures.On("EventDisplay") and not (view and view.v4)
 end
 
 -- L'écran passe sous l'entrée de zone, ou reprend sa place.
@@ -180,6 +232,8 @@ end
 
 local function stop()
 	localPlayer:SetAttribute(ON, nil)
+	setCorner(false)
+	waiting = {}
 	if view then
 		local gui = view.gui
 		view = nil
@@ -216,14 +270,16 @@ local function ready(): boolean
 		else
 			view = nil
 			localPlayer:SetAttribute(ON, true)
+			setCorner(isV4(source))
 		end
 		return false
 	end
 	readyAt = readyAt or os.clock() + Settings.JoinGrace
-	local built = View.new(gui, iconOf)
+	local built = View.new(gui, iconOf, isV4(gui))
 	view, signature = built, ""
 	layout(built)
 	localPlayer:SetAttribute(ON, true)
+	setCorner(built.v4)
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if view == built then
 			layout(built)
@@ -237,7 +293,7 @@ local function ready(): boolean
 		end
 	end)
 	Motion.Activated(gui.RowHit):Connect(function()
-		if view == built then
+		if view == built and not built.v4 then
 			listToken += 1
 			local mine = listToken
 			built:List(if built.listOpen then nil else entries, now())
@@ -253,11 +309,80 @@ end
 
 ---------------------------------------------------------------- annonces
 
+-- L-1053 : ces lancements n'attendent plus d'annonce : leur pastille se montre.
+local function release(keys: { string })
+	for _, key in keys do
+		waiting[key] = nil
+	end
+	local pills = pillsController()
+	if pills then
+		pills.Refresh()
+	end
+end
+
+-- L-1053 : l'annonce de l'écran neuf. spec.Keys : lancements qu'elle annonce ; spec.Fly : celui dont l'emblème file en bas.
+local function announceV4(current: any, panel: string, spec: any)
+	local pills = pillsController()
+	current.lifted = false
+	announcing = true
+	show(true)
+	local ok, err = pcall(function()
+		-- Chargé ici : l'écran d'avant n'en a pas besoin.
+		local Announce = require(Folder:WaitForChild("Announce") :: any) :: any
+		TopSlot.Yield(function()
+			current.leave()
+		end)
+		Announce.Play(current, panel, spec, {
+			Leaving = function(): boolean
+				local frame = current.gui[panel]
+				return frame.AbsoluteSize.X <= 0 or TopSpace.Leaving(frame) -- 0 : pas encore dessinée, sa place ne se lit pas
+			end,
+			Alive = function(): boolean
+				placeUnder()
+				return current == view and not stealing()
+			end,
+			Leaves = function()
+				current.lifted = true
+				placeUnder()
+			end,
+			Target = function(): GuiObject?
+				if spec.Fly == nil or pills == nil or TopSpace.Banner() ~= nil then
+					return nil
+				end
+				waiting[spec.Fly] = "Fly"
+				pills.Refresh() -- sa case se fait, vide : l'emblème sait où aller
+				return pills.Cell(spec.Fly)
+			end,
+			Landed = function()
+				local flew = spec.Fly ~= nil and waiting[spec.Fly] == "Fly"
+				release(spec.Keys)
+				if flew and pills then
+					pills.Land(spec.Fly)
+				end
+				EventTopController.Refresh()
+			end,
+		})
+	end)
+	announcing = false
+	if not ok then
+		warn(`[EventTopController] annonce {panel} : {err}`)
+		release(spec.Keys)
+	end
+	EventTopController.Refresh()
+end
+
 -- Passe par la file du haut (UI/TopSlot) si elle est allumée ; `still` faux au moment de passer : rien.
 local function enqueue(panel: string, spec: any, still: () -> boolean)
 	local function run()
 		local current = view
 		if current == nil or not still() or stealing() then
+			if current and current.v4 then
+				release(spec.Keys)
+			end
+			return
+		end
+		if current.v4 then
+			announceV4(current, panel, spec)
 			return
 		end
 		current:List(nil, now())
@@ -277,7 +402,7 @@ local function enqueue(panel: string, spec: any, still: () -> boolean)
 		EventTopController.Refresh()
 	end
 	if TopSlot.On() then
-		TopSlot.Enqueue("EventTop", run)
+		TopSlot.Enqueue("EventTop", run, nil, view ~= nil and view.v4)
 	else
 		task.spawn(run)
 	end
@@ -297,8 +422,18 @@ local function durationText(endsAt: number): string
 	return if rest == 0 then `{hours} H` else `{hours} H {rest}`
 end
 
+local function launches(): { Launch }
+	local list = Model.Launches(Workspace, now())
+	if view and view.v4 then
+		for _, target in Model.Targets(Workspace, now()) do
+			table.insert(list, target)
+		end
+	end
+	return list
+end
+
 local function running(key: string): boolean
-	for _, launch in Model.Launches(Workspace, now()) do
+	for _, launch in launches() do
 		if launch.Key == key and launch.Kind ~= "Given" then
 			return true
 		end
@@ -309,7 +444,11 @@ end
 -- Une seule annonce pour tous ces lancements : le thème, sinon l'événement, sinon les boosts.
 local function announce(list: { Launch })
 	local main: Launch? = nil
-	for _, kind in { "Theme", "Event" } do
+	local keys: { string } = {}
+	for _, launch in list do
+		table.insert(keys, launch.Key)
+	end
+	for _, kind in { "Target", "Theme", "Event" } do
 		for _, launch in list do
 			if main == nil and launch.Kind == kind then
 				main = launch
@@ -318,8 +457,10 @@ local function announce(list: { Launch })
 	end
 	if main then
 		local launch = main
-		local spec: any = { Time = durationText(launch.EndsAt), Lines = {} }
-		if launch.Kind == "Theme" then
+		local spec: any = { Time = durationText(launch.EndsAt), Lines = {}, Keys = keys, Fly = launch.Key }
+		if launch.Kind == "Target" then
+			spec.Look, spec.Zone = launch.Id, launch.Zone
+		elseif launch.Kind == "Theme" then
 			spec.Look = "Theme_" .. launch.Id
 			for _, entry in Model.Collect(Workspace, localPlayer, now()) do
 				if entry.Theme == launch.Id then
@@ -351,9 +492,9 @@ local function announce(list: { Launch })
 			end
 		end
 	end
-	local spec: any = { Lines = lines, Same = (last :: any) - (first :: any) <= Settings.SameEnd, Time = durationText(last :: any) }
+	local spec: any = { Lines = lines, Same = (last :: any) - (first :: any) <= Settings.SameEnd, Time = durationText(last :: any), Keys = keys }
 	if #lines == 1 then
-		spec.Look = lines[1].Look
+		spec.Look, spec.Fly = lines[1].Look, keys[1]
 		spec.Title = view:TitleOf(spec.Look, nil)
 	end
 	enqueue(if #lines == 1 then "StartEvent" else `StartBoosts{#lines}`, spec, function(): boolean
@@ -385,16 +526,63 @@ local function endBatch()
 	end
 	if #still > 0 and not stealing() then
 		announce(still)
+	else
+		still = {}
+	end
+	if view.v4 then -- L-1053 : sans annonce, leur pastille tout de suite
+		local quiet: { string } = {}
+		for _, launch in list do
+			if table.find(still, launch) == nil then
+				table.insert(quiet, launch.Key)
+			end
+		end
+		release(quiet)
 	end
 	EventTopController.Refresh()
 end
 
-local function noteLaunches()
+-- L-1053 : une scène montre ce camion ou ce coffre en ce moment, ou va le faire : l'annonce vient après.
+local function inScene(launch: Launch): boolean
+	local ok, playing = pcall(function(): boolean
+		return ((require :: any)((script.Parent :: any).Truck.Scene) :: any).IsPlaying()
+	end)
+	if ok and playing == true then
+		return true
+	elseif launch.Key ~= "Vault" or not LiveFeatures.On("VaultCutscene") then
+		return false
+	end
+	local endsAt = Workspace:GetAttribute("VaultEndsAt") -- posé avec le coffre
+	return type(endsAt) ~= "number" or now() < endsAt - FortuneTower.Lifetime + Settings.V4.VaultFall
+end
+
+local function announceTarget(launch: Launch)
+	local from = os.clock()
+	while inScene(launch) and os.clock() - from < Settings.V4.SceneMax do
+		task.wait(0.1)
+	end
+	if view and running(launch.Key) and not stealing() then
+		announce({ launch })
+	else
+		release({ launch.Key })
+	end
+end
+
+-- Vrai si un lancement est arrivé ou parti.
+local function noteLaunches(): boolean
+	local changed = false
 	local present: { [string]: boolean } = {}
 	local from: number = readyAt or math.huge
-	for _, launch in Model.Launches(Workspace, now()) do
+	for _, launch in launches() do
 		present[launch.Key] = true
+		changed = changed or not known[launch.Key]
 		if launch.Kind ~= "Given" and not known[launch.Key] and os.clock() >= from and launch.EndsAt - now() > Settings.MinLeft then
+			if view.v4 then
+				waiting[launch.Key], waitingFrom[launch.Key] = "Wait", os.clock()
+			end
+			if launch.Kind == "Target" then
+				task.defer(announceTarget, launch) -- la scène du camion commence au même changement d'attribut
+				continue
+			end
 			if batch == nil then
 				batch, batchStart = {}, os.clock()
 				task.delay(Settings.BatchTime, endBatch)
@@ -403,8 +591,73 @@ local function noteLaunches()
 			table.insert(batch :: { Launch }, launch)
 		end
 	end
+	for key in known do
+		if not present[key] then
+			changed = true
+			waiting[key] = nil -- L-1053 : fini avant son annonce
+		end
+	end
 	known = present
+	return changed
 end
+
+---------------------------------------------------------------- L-1053 : les événements en bas à droite
+
+local function targetLine(launch: Launch): string
+	local words: { string } = {}
+	if launch.Zone then
+		table.insert(words, string.format(Settings.Texts.Zone, launch.Zone))
+	end
+	if launch.HP and launch.MaxHP then
+		table.insert(words, `{Format.hp(launch.HP)} / {Format.hp(launch.MaxHP)}`)
+	end
+	return table.concat(words, Settings.Texts.Separator)
+end
+
+-- Ce que lit EventPillsController ; écran neuf seulement (setCorner).
+pillSource = {
+	-- Les pastilles qu'il n'a pas : le thème en cours, le camion, le fourgon, le coffre ; et ce que le thème donne déjà (dans la sienne).
+	Collect = function(): ({ any }, { [string]: boolean })
+		local list: { any }, given: { [string]: boolean } = {}, {}
+		local t = now()
+		for _, entry in Model.Collect(Workspace, localPlayer, t) do
+			if entry.Theme then
+				local words: { string } = {}
+				local parts: { Model.Part } = entry.Parts or {}
+				for _, part in parts do
+					table.insert(words, `{part.Text} {part.Name}`)
+				end
+				table.insert(list, { Key = entry.Key, Name = AdminAbuse.ThemeById[entry.Theme].DisplayName, Line = table.concat(words, Settings.Texts.Separator), EndsAt = entry.EndsAt })
+			end
+		end
+		for _, launch in Model.Launches(Workspace, t) do
+			given[launch.Key] = launch.Kind == "Given"
+		end
+		for _, launch in Model.Targets(Workspace, t) do
+			if launch.Here then
+				local look = pillSource.Look(launch.Key)
+				local title = if look then look.Parent:GetAttribute("Title") else nil
+				table.insert(list, { Key = launch.Key, Name = if type(title) == "string" then title else string.upper(launch.Id), Line = targetLine(launch), EndsAt = launch.EndsAt })
+			end
+		end
+		return list, given
+	end,
+	-- "Wait" : pas encore ; "Fly" : sa case, vide ; nil : à l'écran. Un lancement pas encore vu ici va peut-être s'annoncer.
+	State = function(key: string): string?
+		if waiting[key] == "Wait" and os.clock() - waitingFrom[key] > Settings.V4.WaitMax then
+			return nil
+		end
+		local coming = view ~= nil and known[key] == nil and readyAt ~= nil and os.clock() >= readyAt
+		return waiting[key] or (if coming then "Wait" else nil)
+	end,
+	-- Son emblème dans Looks, celui de l'annonce.
+	Look = function(key: string): any
+		local gui: Instance? = if view then view.gui else StarterGui:FindFirstChild(Settings.Screen)
+		local looks = if gui then gui:FindFirstChild("Looks") else nil
+		local look = if looks then looks:FindFirstChild((string.gsub((string.gsub(key, "^Abuse_", "Boost_")), "^Live_", "Event_"))) else nil
+		return if look then look:FindFirstChild("Icon") else nil
+	end,
+}
 
 ---------------------------------------------------------------- bilan
 
@@ -498,7 +751,15 @@ local function refresh(beat: boolean): boolean
 	end
 	local t = now()
 	entries = Model.Collect(Workspace, localPlayer, t)
-	noteLaunches()
+	local changed = noteLaunches()
+	if view.v4 then -- L-1053
+		show(announcing or view.flying > 0)
+		placeUnder()
+		if changed then
+			release({})
+		end
+		return next(known) ~= nil or onScreen
+	end
 	-- Pendant la demi-seconde d'attente et l'annonce, la rangée garde ce qu'elle montrait : les cartes neuves entrent après.
 	if not announcing and (batch == nil or stealing()) then
 		local widths, maxWidth = view:Widths()
@@ -563,8 +824,10 @@ end
 
 -- Avant tous les Start : les anciennes pastilles ne se montrent pas du tout.
 function EventTopController.Init()
-	if LiveFeatures.On("EventTop") and screenOf(StarterGui) ~= nil then
+	local source = if LiveFeatures.On("EventTop") then screenOf(StarterGui) else nil
+	if source then
 		localPlayer:SetAttribute(ON, true)
+		setCorner(isV4(source)) -- L-1053
 	end
 end
 

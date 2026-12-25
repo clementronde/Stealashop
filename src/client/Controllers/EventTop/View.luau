@@ -7,13 +7,18 @@
 -- couleur ni une taille à lui. Row.UIListLayout est retiré de la copie : la rangée est placée ici, pour que les cartes glissent.
 -- Coût : une animation = un tween de Roblox ; rien n'est fait par image.
 --
---   View.Missing(gui) -> string?          premier élément du contrat absent (nil : écran complet)
---   View.new(gui) -> View                 prépare la copie, tout caché
+-- L-1053 (Features.TopAnnounceV4) : écran de Clément du 25/12 (View.IsV4) : seulement des annonces, montrées par EventTop/Announce ; la
+-- rangée, la liste et les dernières secondes ne servent plus.
+--
+--   View.IsV4(gui) -> boolean             écran du 25/12 : un Looks.<Id> porte AnnounceTitle
+--   View.Missing(gui, v4?) -> string?     premier élément du contrat absent (nil : écran complet)
+--   View.new(gui, iconOf, v4?) -> View    prépare la copie, tout caché
 --   view:Layout(kind, margin?, zone?) -> ()   échelles et marges pour la taille de l'écran ; kind = HudDevice.Kind() ; jamais à moins de
 --                                         `margin` px du haut (télé, L-980), ni de `zone` px (sous l'entrée de zone, L-1050)
 --   view:Widths() -> widths, maxWidth     pour Model.Row
 --   view:Row(slots, now) / Tick(slots, now, beat) / ShowRow(on)   la rangée
 --   view:Announce(panel, spec, alive)     une annonce, jusqu'à sa sortie (yield) ; alive() faux : elle sort tout de suite
+--   view:Fill(panel, spec) -> { Part }    ses textes et ses couleurs, chaque élément à l'échelle 0 ; dans l'ordre d'entrée
 --   view:Last(title, seconds?)            les 10 dernières secondes ; seconds = nil : caché
 --   view:List(entries?, now)              la liste ; nil : cachée
 --   view:Bottom(covered?) -> number?      px de l'écran entier sous ce qui est montré, avec l'écart ; nil : rien. Sous l'entrée de zone :
@@ -34,6 +39,7 @@ local Model = require(script.Parent:WaitForChild("Model"))
 type Entry = Model.Entry
 type Slot = Model.Slot
 type Card = { Frame: any, Pop: UIScale, Template: string, Key: string, X: number, Width: number, Red: boolean }
+export type Part = { Scale: UIScale, Time: number }
 export type BoostLine = { Look: string, Factor: string?, Time: string }
 export type Spec = {
 	Look: string?,
@@ -45,6 +51,7 @@ export type Spec = {
 	Mutation: { Name: string, Factor: string }?,
 	Cash: string?,
 	Items: string?,
+	Zone: number?, -- L-1053 : « %d » d'Action
 }
 
 local TEXTS = Settings.Texts
@@ -91,7 +98,18 @@ end
 
 local ATTRIBUTES = { "ScalePhone", "ScaleLarge", "ScaleFull", "TopSmall", "TopPhone", "TopLarge", "TopTv", "MaxWidthSmall", "MaxWidthPhone" }
 
-function View.Missing(gui: Instance): string?
+function View.IsV4(gui: Instance?): boolean
+	local looks = if gui then gui:FindFirstChild("Looks") else nil
+	local list: { Instance } = if looks then looks:GetChildren() else {}
+	for _, look in list do
+		if type(look:GetAttribute("AnnounceTitle")) == "string" then
+			return true
+		end
+	end
+	return false
+end
+
+function View.Missing(gui: Instance, v4: boolean?): string?
 	for _, name in ATTRIBUTES do
 		if type(gui:GetAttribute(name)) ~= "number" then
 			return `attribut {name}`
@@ -103,7 +121,7 @@ function View.Missing(gui: Instance): string?
 			return root
 		end
 		for _, path in paths do
-			if at(found, path) == nil then
+			if at(found, path) == nil and not (v4 and root == "StartEvent" and path == "Pop.Face.Look") then -- L-1053 : rien derrière les lettres
 				return `{root}.{path}`
 			end
 		end
@@ -149,10 +167,19 @@ local function scaleAt(points: { { number } }, x: number): number
 end
 View.ScaleAt = scaleAt
 
-function View.new(gui: any, iconOf: (string) -> string?): any
+local function idle() end
+
+function View.new(gui: any, iconOf: (string) -> string?, v4: boolean?): any
 	local self: any = setmetatable({
 		gui = gui,
 		iconOf = iconOf,
+		v4 = v4 == true,
+		drop = 0, -- L-1053 : px (du panneau) dont l'annonce à l'écran est descendue
+		lifted = false, -- L-1053 : l'annonce s'en va, le haut est libre
+		flying = 0, -- L-1053 : emblèmes en vol
+		leave = idle, -- L-1053 : posés par EventTop/Announce : l'annonce à l'écran s'en va ; elle reprend sa place, l'écran a changé
+		moved = idle,
+		width = gui.StartEvent.Size.X.Offset, -- L-1053 : largeur de Clément, sans AnnounceWidth
 		row = gui.Row,
 		cards = {} :: { [string]: Card },
 		gap = 6,
@@ -201,7 +228,7 @@ function View.Layout(self: any, kind: string, margin: number?, zone: number?)
 	self.scale = if height <= Settings.PhoneHeight
 		then phone
 		else scaleAt({ { Settings.PhoneHeight, phone }, { Settings.LargeHeight, gui:GetAttribute("ScaleLarge") }, { Settings.FullHeight, gui:GetAttribute("ScaleFull") } }, height)
-	self.announce = scaleAt(Settings.AnnounceScale, width)
+	self.announce = scaleAt(if self.v4 then Settings.V4.AnnounceScale else Settings.AnnounceScale, width)
 	local small = width <= (Settings.SmallWidth + Settings.PhoneWidth) / 2
 	self.home = gui:GetAttribute(if kind == "Console" then "TopTv" elseif height >= Settings.BigHeight then "TopLarge" elseif small then "TopSmall" else "TopPhone")
 	self.home = math.max(self.home, margin or 0)
@@ -214,6 +241,10 @@ function View.Layout(self: any, kind: string, margin: number?, zone: number?)
 	local middle = self.top + gui.Row.Size.Y.Offset / 2 * self.scale
 	gui.Row.Position = UDim2.new(0.5, 0, 0, middle)
 	gui.RowHit.Position = gui.Row.Position
+	if self.v4 then
+		self.moved()
+		return
+	end
 	for _, name in PANELS do
 		local panel = gui[name]
 		local tall = panel.Size.Y.Offset / 2
@@ -230,8 +261,10 @@ end
 function View.Bottom(self: any, covered: boolean?): number?
 	if self.gui.Enabled ~= true and not covered then
 		return nil -- écran masqué (fenêtre ouverte, poursuite)
+	elseif self.lifted then
+		return nil
 	elseif self.panel ~= nil then
-		return self:Under(self.gui[self.panel].Size.Y.Offset, self.announce, self.home)
+		return self:Under(self.gui[self.panel].Size.Y.Offset + self.drop, self.announce, self.home)
 	end
 	return if self.rowOn then self:Under(self.row.Size.Y.Offset, self.scale, self.home) else nil
 end
@@ -505,17 +538,15 @@ local function hidePart(part: any)
 	part.PopScale.Scale = 0
 end
 
--- Une annonce : le panneau grossit, puis ses éléments l'un après l'autre ; elle reste AnnounceTime s en tout, puis sort.
-function View.Announce(self: any, name: string, spec: Spec, alive: () -> boolean)
-	local panel = self.gui[name]
-	local body = panel.Pop
-	local parts: { { Scale: UIScale, Time: number } } = {}
+function View.Fill(self: any, name: string, spec: Spec): { Part }
+	local body = self.gui[name].Pop
+	local parts: { Part } = {}
 	local function part(object: any, time: number)
 		hidePart(object)
 		table.insert(parts, { Scale = object.PopScale, Time = time })
 	end
 	if name == "StartEvent" then
-		self:Dress(spec.Look, spec.Event, body.Face.Look, body.EventIcon, body.EventTitle.Look)
+		self:Dress(spec.Look, spec.Event, at(body, "Face.Look"), body.EventIcon, body.EventTitle.Look)
 		local look = self:LookOf(spec.Look)
 		local title = spec.Title or ""
 		setText(body.EventTitle, title)
@@ -600,6 +631,14 @@ function View.Announce(self: any, name: string, spec: Spec, alive: () -> boolean
 			part(copy.Pop, Settings.PartTime)
 		end
 	end
+	return parts
+end
+
+-- Une annonce : le panneau grossit, puis ses éléments l'un après l'autre ; elle reste AnnounceTime s en tout, puis sort.
+function View.Announce(self: any, name: string, spec: Spec, alive: () -> boolean)
+	local parts = self:Fill(name, spec)
+	local panel = self.gui[name]
+	local body = panel.Pop
 
 	self.panel = name
 	self:ShowRow(self.rowOn)

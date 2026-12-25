@@ -148,6 +148,9 @@ local Hud = {
 			Height = 24,
 			OffsetX = -6,
 			OffsetY = 6,
+			-- L-1053 (Clément 25/12, Features.TopAnnounceV4) : l'icône des événements passe dessous ; au plus à droite, il garde JumpGap px
+			-- avec le bouton de saut.
+			Corner = { OffsetX = -103, OffsetY = -79, JumpGap = 8 },
 			TextSize = 13,
 			Moon = 12, -- côté de la lune, à gauche du texte (texte aligné à droite : mesuré)
 			MoonGap = 3, -- mesuré : px entre la lune et le texte

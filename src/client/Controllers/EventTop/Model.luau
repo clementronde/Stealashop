@@ -11,6 +11,7 @@
 --   Model.Collect(workspace, player, now) -> { Entry }   dans l'ordre : à faire (camion, fourgon, coffre), événements, boosts ;
 --                                                        celui qui finit en premier d'abord
 --   Model.Launches(workspace, now) -> { Launch }         ce qu'un admin (ou le planning) a lancé et qui tourne : à annoncer
+--   Model.Targets(workspace, now) -> { Launch }          L-1053 : camion, fourgon en route et coffre, à annoncer aussi
 --   Model.Row(entries, maxWidth, widths) -> { Slot }     forme de la rangée (carte, courte, tuile, « +N »)
 --   Model.FactorText(n) -> "×1.5"
 
@@ -19,6 +20,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
 local AdminAbuse = require(Config:WaitForChild("AdminAbuse")) :: any
+local FortuneTower = require(Config:WaitForChild("FortuneTower")) :: any
 local ArmoredVan = require(Config:WaitForChild("ArmoredVan")) :: any
 local LiveEvents = require(Config:WaitForChild("LiveEvents")) :: any
 local Monetization = require(Config:WaitForChild("Monetization")) :: any
@@ -49,10 +51,14 @@ export type Entry = {
 }
 export type Launch = {
 	Key: string,
-	Kind: string, -- "Theme", "Event", "Boost", ou "Given" : boost parti avec le thème en cours, qui l'annonce
+	Kind: string, -- "Theme", "Event", "Boost", "Target" (Targets), ou "Given" : boost parti avec le thème en cours, qui l'annonce
 	Id: string,
 	EndsAt: number,
 	Effects: { { Effect: string, Factor: number } }, -- "Boost" : les effets à montrer
+	Zone: number?, -- "Target"
+	HP: number?,
+	MaxHP: number?,
+	Here: boolean?, -- "Target" : déjà posé ; faux : le coffre est annoncé, il arrive
 }
 export type Slot = { Template: string, Width: number, Entry: Entry?, More: number? }
 
@@ -283,6 +289,29 @@ function Model.Launches(workspace: Instance, now: number): { Launch }
 			Key = "Abuse_" .. item.Boost.Id, Kind = if ofTheme(theme, item) then "Given" else "Boost", Id = item.Boost.Id,
 			EndsAt = item.EndsAt, Effects = { { Effect = item.Boost.Id, Factor = item.Factor } },
 		})
+	end
+	return list
+end
+
+-- L-1053 : VaultZone et VaultPosition arrivent une seconde avant le coffre (FortuneTowerService), VaultEndsAt et ses PV avec lui
+-- (EventTopService).
+function Model.Targets(workspace: Instance, now: number): { Launch }
+	local list: { Launch } = {}
+	for _, name in { "Truck", "Vault" } do
+		local endsAt = ending(workspace, name .. "EndsAt", now)
+		local zone, hp = finite(workspace:GetAttribute(name .. "Zone")), finite(workspace:GetAttribute(name .. "HP"))
+		local coming = name == "Vault" and zone ~= nil and workspace:GetAttribute("VaultEndsAt") == nil
+		if (endsAt or coming) and (hp == nil or hp > 0) then
+			table.insert(list, {
+				Key = name, Kind = "Target", Id = name, EndsAt = endsAt or now + FortuneTower.Lifetime, Effects = {},
+				Zone = zone or (if name == "Vault" then FortuneTower.Zone else nil), Here = endsAt ~= nil,
+				HP = hp, MaxHP = finite(workspace:GetAttribute(name .. "MaxHP")),
+			})
+		end
+	end
+	local vanEnds = ending(workspace, ArmoredVan.EndsAtAttribute, now)
+	if vanEnds and workspace:GetAttribute(ArmoredVan.StateAttribute) == "Road" then
+		table.insert(list, { Key = "Van", Kind = "Target", Id = "Van", EndsAt = vanEnds, Effects = {}, Here = true })
 	end
 	return list
 end

@@ -5832,6 +5832,15 @@ local Features = {
 	-- et UnboxController : Quick Grab relâché). Lu à chaque prise. Vol entre joueurs : PROD après l'essai à deux de Cantin. false = le premier qui finit, comme avant, exactement.
 	StealFirstCome = false,
 	StealFirstComeDev = true,
+	-- L-1053 (Clément 25/12, docs/claude/notes/2026-12-25_annonces_haut_ecran_v4.md ; accord de Cantin) : haut de l'écran, juste des
+	-- lettres et une icône. Entrée de zone et annonces : l'ancienne monte, la nouvelle descend ; l'annonce d'un événement reste 6 s,
+	-- puis son icône file en bas à droite avec le temps restant ; camion, fourgon et coffre s'annoncent aussi (ZoneBannerController,
+	-- EventTopController, EventTop/Announce, EventPillsController, UI/TopMotion, UI/HudDevice ; Config/EventTop.V4). Chaque écran à
+	-- part, et seulement s'il est neuf : UI_ZoneBanner avec Name_Zone<n> et ZoneName.Look, UI_EventTop avec Looks.<Id>.AnnounceTitle ;
+	-- il faut aussi TopBannerOrder pour les zones et EventTop pour les événements. Lu à chaque passage d'arche, et à l'arrivée de
+	-- UI_EventTop. Affichage seul. false, ou écran d'avant = exactement comme avant.
+	TopAnnounceV4 = true,
+	TopAnnounceV4Dev = true,
 }
 
 export type Features = typeof(Features)
