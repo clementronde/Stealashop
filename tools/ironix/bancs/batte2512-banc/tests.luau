@@ -308,7 +308,7 @@ local KINDS = {
 }
 local LAT = { 0.05, 0.1, 0.2 }
 local SPEEDS = { 40, 70, 100, 140, 170 }
-local TRIES = if MUTANT == "fenetre" then 10 elseif MUTANT then 3 else 10
+local TRIES = if MUTANT then 3 else 10
 local results = {}
 local function add(key, r)
 	local e = results[key] or { clicked = 0, clickedRefused = 0, contact = 0, contactRefused = 0, missed = 0, wrong = 0, shocks = 0, false_ = 0, silent = 0, hits = 0, at = 0, shockAt = 0 }
@@ -357,7 +357,7 @@ local function trace(r)
 		TRACE = (TRACE * 131 + math.round((r[name] or 9) * 1000)) % 2147483647
 	end
 end
-local MEASURE = MUTANT == nil or table.find({ "fenetre", "manque", "clic", "souffle", "attente", "garde" }, MUTANT) ~= nil
+local MEASURE = MUTANT == nil or table.find({ "manque", "clic", "souffle", "attente", "garde" }, MUTANT) ~= nil
 if MEASURE then
 	section("1. mesure")
 	local puffs, twice, shockEarly, other = 0, 0, 0, 0
@@ -545,6 +545,11 @@ if ON then
 	r = trial(0.1, 40, fixed(still, X, near5))
 	check(near(r.SentAt, 0) and r.Hit and r.Puffs == 0 and r.Shocks == 1, "animation absente : le coup part au clic")
 	NO_TRACK = false
+
+	r = trial(0.1, 140, fixed(still, X, function(t)
+		return Vector3.new(4, 0, 140 * t)
+	end, { View = 0.17, Jitter = 0.03 }))
+	check(r.Hit and r.Shocks == 1, "cible qui croise à 140 studs/s, 0,08 s de plus que le retard prévu : touchée")
 
 	section("6. entre deux cibles")
 	settle()

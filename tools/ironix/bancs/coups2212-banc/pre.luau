@@ -13,6 +13,11 @@ do
 		patch("shared/Config/Features.luau", "\t" .. name .. " = true,\n", "\t" .. name .. " = " .. tostring(ON) .. ",\n")
 		patch("shared/Config/Features.luau", "\t" .. name .. "Dev = true,\n", "\t" .. name .. "Dev = false,\n")
 	end
+	if SCENARIO == "souffle" or SCENARIO == "mut-muet" then -- 25/12 : BatSeenHit, avec BatServerRewind
+		for _, name in { "BatSeenHit", "BatServerRewind" } do
+			patch("shared/Config/Features.luau", "\t" .. name .. " = false,\n", "\t" .. name .. " = true,\n")
+		end
+	end
 	local HC, BH = "client/Controllers/HitController.luau", "shared/Anim/BodyHits.luau"
 	local MUTANTS = {
 		confirme = { BH, 'if active.phase == "Hit" and active.mine then', 'if active.phase == "Hit" then' },
@@ -20,6 +25,7 @@ do
 		clics = { HC, "if body and body:Blocks() then", "if false then" },
 		serveur = { "server/Services/WindowService.luau", "impactPoint, breaker)", "impactPoint)" },
 		prevu = { "client/Controllers/WindowController.luau", "return hp <= damage", "return hp <= damage * 5" },
+		muet = { "client/Controllers/BatController.luau", "RefusedHit.setMuted(swing.Track, true)", "local _ = 0" },
 		pousse = { "client/Controllers/BatController.luau", "pushPredicted[other] = os.clock()", "" },
 	}
 	local mutant = string.match(SCENARIO, "^mut%-(.+)$")

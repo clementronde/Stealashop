@@ -8,6 +8,7 @@
 #   lent        pareil, 150 ms par trajet
 #   off         les deux interrupteurs coupés, animations de Clément posées : comme avant
 #   vide        allumé, aucune des nouvelles animations ni effet ni son posés : comme avant, sans erreur
+#   souffle     « on », avec Features.BatSeenHit (25/12) : le souffle de la batte part au clic et le marqueur ne le rejoue pas
 #   mut-<nom>   « on » avec une ligne du vrai code cassée : au moins un échec attendu
 #   bash run.sh [racine du dépôt] [scénarios…]   VERBOSE=1 : sortie complète
 set -u
@@ -22,7 +23,7 @@ if ! grep -q "FullBodyHits = " "$SRC/shared/Config/Features.luau" 2>/dev/null; t
 	echo "$LABEL : SAUTÉ, arbre sans Features.FullBodyHits : 0 vérification(s), 0 échec(s)"
 	exit 0
 fi
-SCENARIOS="${*:-on lent off vide mut-confirme mut-qui mut-clics mut-relais mut-serveur mut-prevu mut-pousse}"
+SCENARIOS="${*:-on lent off vide souffle mut-muet mut-confirme mut-qui mut-clics mut-relais mut-serveur mut-prevu mut-pousse}"
 A16="$H/../notes/a44-banc/autres-bancs/a16-banc"
 FILES="shared server/Services/WindowService.luau server/Services/Heist client/Controllers/WindowController.luau client/Controllers/ShatterController.luau client/Controllers/HitController.luau client/Controllers/BatController.luau"
 OUTDIR="$(mktemp -d)"
