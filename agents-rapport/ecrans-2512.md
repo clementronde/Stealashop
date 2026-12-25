@@ -48,6 +48,8 @@ Textes de la carte pour les offres hors du tableau (BOOST ×50 TREADMILL, TREADM
 - Banc neuf `ecrans2512` : vrai code, allumé et coupé, un scénario par point ; 37 mutants, tous rouges.
 - `bandeau2212` et `l772` gardent leur règle : l'interrupteur neuf y est coupé.
 - Typecheck : 28 / 1, comme la base.
+- Voisins, code final (`c6dd6870`) : ecrans2512, bandeau2212, l772, l1001, achats1312, caisse5, robuxweek, cadeau, 8 SUCCÈS. Avant la dernière retouche de la carte (`fa5ce587`) : upgclic, l801, oddsfix, oddsconform, boutiquev38, finitions2412, fidelitechase, petitssons, auras, hudmaskintent, retour2212, luckpaliers, publicationpaires, bandeaux, tous SUCCÈS.
+- `MonetizationService` touché : relecture profonde à faire avant la fusion (règle des achats Robux).
 
 ## Reste
 - Jouer : un achat de chaque sorte, défilement au téléphone et à la manette (la mise en page est calculée d'après des mesures de la place, pas vue).
