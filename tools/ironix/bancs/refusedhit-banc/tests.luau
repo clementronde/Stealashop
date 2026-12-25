@@ -290,7 +290,7 @@ local function main()
 	print("\n== 11. AnimationController : marqueur muet pour un coup refusé")
 	local anim = REAL_ANIMATION_CONTROLLER
 	local soundAt = string.find(anim, "if impactMuted(entry.Anim) then", 1, true)
-	local playAt = string.find(anim, "MarkerSounds.play(entry.Sound, rootPart())", 1, true)
+	local playAt = string.find(anim, "MarkerSounds.play(name, rootPart())", 1, true)
 	check(soundAt ~= nil and playAt ~= nil and soundAt < playAt, "son du marqueur : vérifie la piste muette avant de jouer")
 	check(string.find(anim, "if track and not impactMuted(name) then", 1, true) ~= nil, "arrêt sur image : pas pour une piste muette")
 

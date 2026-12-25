@@ -14,7 +14,7 @@ EXTRA="shared"
 MUTANTS() {
 	mutant "ligne des valeurs cachée" 's/^\tvalues\.row\.Visible = true/\tlocal _ = nil/'
 	mutant "puissance sans la fusion des auras" 's/merge\.ToolPower\(tool\)/tool.Power/'
-	mutant "arme portée ignorée" 's/localPlayer:GetAttribute\(EQUIPPED_TOOL\) or //'
+	mutant "arme portée ignorée" 's/local equipped = localPlayer:GetAttribute\(EQUIPPED_TOOL\)/local equipped = nil/'
 	mutant "trail porté ignoré" 's/if old then old\.Multiplier else 1/1/'
 	mutant "gain du tapis brut" 's/local level, factor = number\(LEVEL\), treadmillFactor\(\)/local level, factor = number(LEVEL), 1/'
 	mutant "limite à 6 caractères" 's/VALUE_MAX = 5/VALUE_MAX = 6/'

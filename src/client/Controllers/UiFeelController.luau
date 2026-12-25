@@ -913,9 +913,26 @@ local function newEscape(screen: ScreenGui, kind: string): Escape
 end
 
 -- Flash : de `from` à 1 ; la transparence de Clément est gardée une seule fois par écran.
-local function escapeFlash(state: Escape, from: number, info: TweenInfo)
+-- Le Flash de l'écran, ou nil : absent, ou FLASHING LIGHTS sur OFF (Clément, 25/12, L-432) : il reste invisible.
+local function flashOf(state: Escape): GuiObject?
 	local flash = Find.path(state.screen, "Flash")
-	if flash and flash:IsA("GuiObject") then
+	if flash == nil or not flash:IsA("GuiObject") then
+		return nil
+	end
+	local object = flash :: GuiObject
+	if Settings.Flag(localPlayer, "Flash") then
+		return object
+	end
+	if state.transparencies[object] == nil then
+		state.transparencies[object] = object.BackgroundTransparency
+	end
+	object.BackgroundTransparency = 1
+	return nil
+end
+
+local function escapeFlash(state: Escape, from: number, info: TweenInfo)
+	local flash = flashOf(state)
+	if flash then
 		if state.transparencies[flash] == nil then
 			state.transparencies[flash] = flash.BackgroundTransparency
 		end
@@ -960,8 +977,8 @@ local function tensionFlash(state: Escape): boolean
 	if not ok or on ~= true then
 		return false
 	end
-	local flash = Find.path(state.screen, "Flash")
-	if flash == nil or not flash:IsA("GuiObject") then
+	local flash = flashOf(state)
+	if flash == nil then
 		return true -- pas de Flash livré : rien, comme avant
 	end
 	local spec = api.Config.Flash
@@ -1039,9 +1056,9 @@ local function lineFlash(state: Escape, color: Color3): boolean
 	if type(spec) ~= "table" then
 		return false
 	end
-	local flash = Find.path(state.screen, "Flash")
-	if flash and flash:IsA("GuiObject") then
-		local object = flash :: GuiObject
+	local flash = flashOf(state)
+	if flash then
+		local object = flash
 		if state.transparencies[object] == nil then
 			state.transparencies[object] = object.BackgroundTransparency
 		end

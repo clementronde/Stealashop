@@ -25,6 +25,7 @@ my %m = (
 	arret => [$F, "\t\tsecured.Stop()", "\t\tlocal _ = secured"],
 	interrupteur => [$F, 'or not switchOn("SecuredBanner")', 'or false'],
 	second => [$F, "task.delay(UiMotion.SecuredBanner.Hold, function()\n\t\t\tif escape == state then", "task.delay(UiMotion.SecuredBanner.Hold, function()\n\t\t\tif true then"],
+	flashs => [$F, 'if Settings.Flag(localPlayer, "Flash") then', 'if true then'],
 	originemagasin => ['server/Services/UnboxService.luau', ', "Store")', ')'],
 	originejoueur => ['server/Services/PvPService.luau', 'nil, "Player")', 'nil, "Store")'],
 	montant => [$C, 'Format.money(purchase.amount)', 'Format.money(purchase.amount * 2)'],

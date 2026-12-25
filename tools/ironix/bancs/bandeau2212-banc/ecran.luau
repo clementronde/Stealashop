@@ -294,6 +294,26 @@ check(banner.ItemIcon.Visible == false, "sans icône : jamais l'image d'exemple"
 fine(2)
 check(restored())
 
+print("\n== F. FLASHING LIGHTS sur OFF (attribut FlashFx, Config/Settings.Toggles)")
+P1:SetAttribute("FlashFx", false)
+for _, case in { { "arrivée", function() fire(epic, 50, "Store") end }, { "objet d'un joueur", function() fire(epic, 50, "Player") end }, { "révélation", function() Feel.RevealFlash() end } } do
+	case[2]()
+	local lit = gui.Flash.BackgroundTransparency
+	for _ = 1, 20 do
+		fine(0.03)
+		if gui.Enabled then
+			lit = math.min(lit, gui.Flash.BackgroundTransparency)
+		end
+	end
+	check(lit == 1, `{case[1]} : aucun flash`, lit)
+	fine(3)
+	check(restored())
+end
+P1:SetAttribute("FlashFx", nil)
+fire(epic, 50, "Store")
+check(gui.Flash.BackgroundTransparency < 0.1, "réglage rendu : le flash revient")
+fine(3)
+
 print("\n== D. Réapparition : copie neuve de l'écran")
 fire(epic, 50, "Store")
 fine(0.5)

@@ -804,12 +804,9 @@ end
 
 -- L-1057 (Features.MomentSounds, UI/MomentCues) : Item_Remove quand le serveur a retiré l'objet. Absent (bancs à liste de modules fixe) : comme avant.
 local cues: any = (function(): any
-	local ui = script.Parent:FindFirstChild("UI")
-	local module = if ui then ui:FindFirstChild("MomentCues") else nil
-	if module == nil or not module:IsA("ModuleScript") then
-		return nil
-	end
-	local ok, result = pcall(require, module :: any)
+	local ok, result = pcall(function(): any
+		return (require :: any)((script.Parent :: any):FindFirstChild("UI"):FindFirstChild("MomentCues"))
+	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
 
