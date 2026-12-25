@@ -641,11 +641,14 @@ local function noteThemes()
 		end
 	end
 	local now = os.clock()
-	for _, id in if wanted ~= nil then { wanted } else wantedOrder do
+	local ids: { string } = if wanted ~= nil then { wanted } else wantedOrder
+	for _, id in ids do
 		if startedAt[id] == nil then
 			local fresh = now >= listenFrom
 			startedAt[id] = if fresh then now else -math.huge
-			toPlay[id] = if fresh and START_SOUNDS[id] ~= nil then true else nil
+			if fresh and START_SOUNDS[id] ~= nil then
+				toPlay[id] = true
+			end
 		end
 	end
 end
@@ -1019,7 +1022,8 @@ function EventThemeController.HasStartSound(born: number): boolean
 	if moments == nil or not on() then
 		return false
 	end
-	for _, id in if fixesOn() then readWanted() elseif wanted ~= nil then { wanted } else {} do
+	local ids: { string } = if fixesOn() then readWanted() elseif wanted ~= nil then { wanted } else {}
+	for _, id in ids do
 		local since = startedAt[id]
 		if since == nil or math.abs(since - born) <= SAME_LAUNCH then
 			local name = START_SOUNDS[id]
