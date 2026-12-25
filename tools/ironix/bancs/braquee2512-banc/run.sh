@@ -70,7 +70,7 @@ for name in ${*:-$ALL}; do
 	m-entre) mutant "$name" porte $V 's/while mine() and os\.clock() < ends and free() do/while mine() and os.clock() < ends do/'; continue ;;
 	m-afk) mutant "$name" porte $V 's/^local EMPTY_MAX_WAIT = 60/local EMPTY_MAX_WAIT = math.huge/'; continue ;;
 	m-ouvriers) mutant "$name" porte $V 's/if window\.Kind ~= "Plot" or not WindowService\.Workers\.EmptyFirst() or/if true or/'; continue ;;
-	m-vitre) mutant "$name" vitre $R 's/plot:GetAttribute(STEAL_OPEN_ATTRIBUTE) == true/false/'; continue ;;
+	m-vitre) mutant "$name" vitre $R 's/shop:GetAttribute(STEAL_OPEN_ATTRIBUTE) == true/false/'; continue ;;
 	homerun)
 		# Le banc scenes2412 pose lui-même ses interrupteurs : il tourne sur le vrai dépôt, pas sur la copie de coupe.sh.
 		out=$(env -u SORTIE_LOT1_COUPE bash "$H/../scenes2412-banc/run.sh" "${BRAQUEE_VRAI:-$ROOT}" $(grep -oE '\breel[a-z]+-[HVO](-[1-6])?\b' "$H/../scenes2412-banc/run.sh" | grep -v '^reeldedans-H-k' | sort -u) $(grep -oE 'mut-reel[a-z]+' "$H/../scenes2412-banc/mutants.luau" | sort -u) 2>&1)

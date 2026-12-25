@@ -347,7 +347,7 @@ local function coverWorld(current: Session, mine: Model?, hit: Model?)
 		local function coverGlass(folder: Instance)
 			if folder.Name == GLASS_FOLDER then
 				cover.Add(folder, function(piece: Instance): boolean
-					return piece.Name == "GlassFrost_Pane_FL" or string.sub(piece.Name, 1, 11) == "GlassShard_"
+					return piece.Name == `GlassFrost_{if current.Pane then current.Pane.Name else "Pane_FL"}` or string.sub(piece.Name, 1, 11) == "GlassShard_"
 				end)
 			end
 		end
@@ -398,10 +398,10 @@ local function open(current: Session)
 	ProximityPromptService.Enabled = false
 	local mine = plotOf(localPlayer)
 	local hit = if current.Order.Scene == "HomeRunVictim" then plotOf(current.Order.Other) else mine
-	coverWorld(current, mine, hit)
 	if current.Order.Scene ~= "Police" and hit then
 		coverPane(current, hit)
 	end
+	coverWorld(current, mine, hit)
 	local humanoid = current.Humanoid
 	RunService:BindToRenderStep(WALK_STEP, Enum.RenderPriority.Input.Value + 2, function()
 		humanoid:Move(Vector3.zero, false)

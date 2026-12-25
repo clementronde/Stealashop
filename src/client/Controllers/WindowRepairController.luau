@@ -259,8 +259,9 @@ local function onGlassThrow(kind: string, pane: Instance?, point: Vector3?)
 	if plot == nil then
 		return
 	end
-	local frame, face = plotFrame(plot, pane.Position)
-	local key = `{plot.Name}_{face}`
+	local shop: Instance = plot
+	local frame, face = plotFrame(shop, pane.Position)
+	local key = `{shop.Name}_{face}`
 	local duration = (require(Shared.Config.GlassThrow) :: any).HoleDuration
 	local ends = os.clock() + duration
 	paneEnds[key] = ends
@@ -274,7 +275,7 @@ local function onGlassThrow(kind: string, pane: Instance?, point: Vector3?)
 			return -- un trou plus récent sur cette façade
 		end
 		paneEnds[key] = nil
-		if LiveFeatures.On("RepairWhenEmpty") and plot:GetAttribute(STEAL_OPEN_ATTRIBUTE) == true then
+		if LiveFeatures.On("RepairWhenEmpty") and shop:GetAttribute(STEAL_OPEN_ATTRIBUTE) == true then
 			return
 		end
 		if running[key] == nil then

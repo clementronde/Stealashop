@@ -245,7 +245,8 @@ function Stage.Hit(target: Vector3, direction: Vector3, plot: Model?): CFrame?
 	local look = Vector3.new(direction.X, 0, direction.Z)
 	local turn = if look.Magnitude > 1e-3 then CFrame.lookAt(Vector3.zero, look) else CFrame.identity
 	for index = 0, math.floor(math.pi / TURN + 0.5) do
-		for _, side in if index == 0 then { 0 } else { 1, -1 } do
+		local sides: { number } = if index == 0 then { 0 } else { 1, -1 }
+		for _, side in sides do
 			local frame = struckAt(turn * CFrame.Angles(0, side * index * TURN, 0), target)
 			if frame and isClear(frame, ignored) then
 				return frame
