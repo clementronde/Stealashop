@@ -2,7 +2,6 @@
 -- remote et les mêmes arguments que le panneau d'aujourd'hui (attentes en littéraux, celles du banc adminf2r).
 local N = if PHONE then "T" else "P"
 KIND = if PHONE then "Phone" else "Pc"
-MEGA_PANEL = function() return F2R_SCREEN("UI_Admin") end -- le panneau en service au DEV : la v10
 cache[module("ItemWeight", SharedF)] = { Roll = function() return 7.5 end }
 cache[module("Items", ConfigF)] = { ById = { HotDog = { Rarity = "Rare", Zone = 2 }, Burger = { Rarity = "Secret" } } }
 cache[module("Rarities", ConfigF)] = { ById = { Rare = { DisplayName = "Rare" }, Secret = { DisplayName = "Secret" } } }
@@ -19,6 +18,13 @@ local function ok(label, cond, detail)
 end
 local function is(label, got, want)
 	check(`{N} : {label}`, got == want, `{tostring(got)} au lieu de {tostring(want)}`)
+end
+local function asked() -- demandes des titres de la semaine
+	local count = 0
+	for _, query in PANEL do
+		count += if query.tab == "Titles" and query.a == nil then 1 else 0
+	end
+	return count
 end
 local function at(path)
 	return assert(find(gui, path), path)
@@ -57,11 +63,11 @@ end
 is("annonce vide : aperçu vide", free("AnnounceSection.Label_7", "AnnounceSection.Label").Text, "")
 is("cible sans titre", free("TitlesSection.Label_3", "TitlesSection.Label").Text, "Admin has: no title")
 
--- Marge du haut des listes : une part de la hauteur visible (250 → 6 px), pas de toute la hauteur défilante
+-- Marge du haut des listes : une part de la hauteur visible (250 px), pas de toute la hauteur défilante
 local top = at("ChoiceList.UIPadding").PaddingTop
-is("marge des listes en pixels", `{top.Scale} {top.Offset}`, "0 6")
+is("marge des listes en pixels", `{top.Scale} {top.Offset}`, if PHONE then "0 9" else "0 6")
 at("ChoiceList").AbsoluteSize = { X = 1600, Y = 500 }
-is("marge suivie quand la fenêtre change", at("ChoiceList.UIPadding").PaddingTop.Offset, 12)
+is("marge suivie quand la fenêtre change", at("ChoiceList.UIPadding").PaddingTop.Offset, if PHONE then 17 else 12)
 
 -- Onglets
 local target = if PHONE then "" else ",TargetSection"
@@ -72,7 +78,7 @@ is("aucun exemple visible à l'ouverture", samples(gui), "")
 for tab, page in {
 	AbuseTab = "AdminAbuseSection", AnnounceTab = "AnnounceSection", PollsTab = "PollsSection", MailTab = "MailSection",
 	LogTab = "LogSection", GiveTab = "ForceSection,GiveSection" .. target, ResetTab = "DangerSection" .. target,
-	StatsTab = if PHONE then "PlayerSubTabs,StatsSection" else "BaseSection,StatsSection,TargetSection,TeleportSection,TitlesSection",
+	StatsTab = "PlayerSubTabs,StatsSection" .. target, -- une seule section
 } do
 	click(at(`Tabs.{tab}`))
 	is(`page de {tab}`, shownIn(gui), page)
@@ -85,15 +91,67 @@ for tab, page in {
 		is(`{tab} : joueur ou « en cours » dans l'en-tête`, at("PlayerMenuButton").Visible == wanted and at("LiveMenuButton").Visible ~= wanted, true)
 	end
 end
-if PHONE then
-	click(at("Tabs.StatsTab"))
-	for sub, page in { SubTeleportButton = "TeleportSection", SubTitlesButton = "TitlesSection", SubBaseButton = "BaseSection", SubMoneyButton = "StatsSection" } do
-		click(at(sub))
-		is(`sous-onglet {sub}`, shownIn(gui), `{if page < "PlayerSubTabs" then page .. ",PlayerSubTabs" else "PlayerSubTabs," .. page}`)
-		is(`{sub} marqué`, at(`{sub}.Selected`).Visible, true)
-		pump()
-		is(`{sub} : aucun exemple visible`, samples(gui), "")
+-- Page Player : une section à la fois, sur les deux écrans
+click(at("Tabs.StatsTab"))
+for sub, page in { SubTeleportButton = "TeleportSection", SubTitlesButton = "TitlesSection", SubBaseButton = "BaseSection", SubMoneyButton = "StatsSection" } do
+	click(at(sub))
+	local shown = { page, "PlayerSubTabs", if PHONE then nil else "TargetSection" }
+	table.sort(shown)
+	is(`sous-onglet {sub} : sa section seule`, shownIn(gui), table.concat(shown, ","))
+	local lit = {}
+	for _, name in { "SubMoneyButton", "SubTeleportButton", "SubTitlesButton", "SubBaseButton" } do
+		if at(`{name}.Selected`).Visible then
+			table.insert(lit, name)
+		end
 	end
+	is(`{sub} seul marqué`, table.concat(lit, ","), sub)
+	pump()
+	is(`{sub} : aucun exemple visible`, samples(gui), "")
+end
+click(at("SubTitlesButton"))
+click(at("Tabs.GiveTab"))
+is("sous-onglets cachés hors de Player", at("PlayerSubTabs").Visible or at("TitlesSection").Visible, false)
+click(at("Tabs.StatsTab"))
+is("retour sur Player : la même section", at("TitlesSection").Visible and not at("StatsSection").Visible, true)
+click(at("SubMoneyButton"))
+
+-- Titres de la semaine : redemandés à chaque ouverture de Titles (ordinateur) ou de PlayerMenu (téléphone)
+local weekly = if PHONE then at("PlayerMenu.WeeklyPanel.WeeklyList") else at("TitlesSection.WeeklyList")
+local count = asked()
+local function openWeekly()
+	click(at(if PHONE then "PlayerMenuButton" else "SubTitlesButton"))
+end
+openWeekly()
+is("titres de la semaine redemandés", asked() - count, 1)
+DECODE.titles = { Entries = {
+	{ Id = "Fastest", Label = "FASTEST", UserId = 2, Value = "12K", AwardedTo = 0 },
+	{ Id = "Richest", Label = "RICHEST", UserId = 7, Value = "$3M", AwardedTo = 7 },
+	{ Id = "Thief", Label = "TOP THIEF", UserId = 0, Value = "-", AwardedTo = 0 },
+} }
+NET.Client.AdminPanelData:Fire("Titles", "titles")
+local rows = copies(weekly)
+is("trois lignes, modèle caché", #rows == 3 and find(weekly, "Template").Visible, false)
+is("ligne : titre, premier, valeur, tête", `{find(rows[1], "EntryName").Text}|{find(rows[1], "HolderLabel").Text}|{find(rows[1], "ValueLabel").Text}|{find(rows[1], "Avatar").Image}`, "FASTEST|user2|12K|rbxthumb://2")
+is("AWARD : montré, sauf titre déjà donné ou sans premier", `{find(rows[1], "AwardButton").Visible} {find(rows[2], "AwardButton").Visible} {find(rows[3], "AwardButton").Visible}`, "true false false")
+click(find(rows[1], "AwardButton"))
+is("AWARD : la commande d'aujourd'hui", `{PANEL[#PANEL].tab}|{PANEL[#PANEL].a}|{PANEL[#PANEL].b}`, "Titles|Fastest|2")
+if PHONE then
+	click(at("PlayerMenuButton"))
+	count = asked()
+	click(at("SubTitlesButton"))
+	is("téléphone : Titles ne montre pas la liste, rien demandé", asked(), count)
+else
+	click(at("CloseButton"))
+	click(hudButton)
+	is("rouvert sur Titles : redemandés", asked() - count, 2)
+end
+click(at("SubMoneyButton"))
+count = asked()
+openWeekly()
+is("rouvert : redemandés encore", asked() - count, 1)
+if PHONE then
+	click(at("PlayerMenuButton"))
+	is("volet refermé : rien de plus", asked() - count, 1)
 end
 click(at("Tabs.MailTab"))
 is("MAIL demandé", PANEL[#PANEL].tab, "Mail")
@@ -376,20 +434,37 @@ is("STOP d'un événement live", last(SENT), "StartEvent|nil|nil|StopLive|nil")
 click(at("StopAllButton"))
 is("STOP ALL", last(SENT), "AdminAbuse|nil|nil|StopAll|nil")
 
--- Annonce : toujours confirmée
+-- Annonce : portée au choix (ce serveur d'abord), toujours confirmée
+click(at("Tabs.AnnounceTab"))
+local function scope()
+	return `{at("AnnounceSection.ScopeThisButton.Selected").Visible} {at("AnnounceSection.ScopeAllButton.Selected").Visible} {at("SendAllButton.Label").Text}`
+end
+is("portée au départ : ce serveur, dite par le bouton", scope(), "true false Send to this server")
 at("AnnounceBox").Text = "Hello <b>all"
 at("SecondsBox").Text = "8"
 local preview = free("AnnounceSection.Label_7", "AnnounceSection.Label")
 is("aperçu : le texte tapé, balises pas interprétées", preview.Text .. tostring(preview.RichText), "Hello <b>allfalse")
 click(at("SendAllButton"))
 is("annonce : rien avant YES", #ANNOUNCES, 0)
-is("annonce : texte montré", at("DialogText").Text, "Send this announcement for 8 s?\nHello <b>all")
-is("annonce : portée montrée", at("DialogTitle").Text, "ALL SERVERS")
+is("ce serveur : texte montré", `{at("DialogTitle").Text} / {at("DialogText").Text}`, "THIS SERVER / Send to this server for 8 s?\nHello <b>all")
 is("annonce : balises pas interprétées", at("DialogText").RichText, false)
 click(at("DialogYesButton"))
-is("annonce : à tous les serveurs, comme le dit le bouton", #ANNOUNCES == 1 and `{ANNOUNCES[1][1]}|{ANNOUNCES[1][2]}|{ANNOUNCES[1][3]}`, "Hello <b>all|8|nil")
+is("ce serveur : l'annonce y reste", #ANNOUNCES == 1 and `{ANNOUNCES[1][1]}|{ANNOUNCES[1][2]}|{ANNOUNCES[1][3]}`, "Hello <b>all|8|true")
 click(at("DialogYesButton"))
 is("annonce : une seule fois", #ANNOUNCES, 1)
+click(at("AnnounceSection.ScopeAllButton"))
+is("tous les serveurs : choix marqué, dit par le bouton", scope(), "false true Send to all servers")
+click(at("SendAllButton"))
+is("tous les serveurs : rien avant YES", #ANNOUNCES, 1)
+is("tous les serveurs : texte montré", `{at("DialogTitle").Text} / {at("DialogText").Text}`, "ALL SERVERS / Send to ALL servers for 8 s?\nHello <b>all")
+click(at("DialogNoButton"))
+is("tous les serveurs : rien après NO", #ANNOUNCES, 1)
+click(at("SendAllButton"))
+click(at("DialogYesButton"))
+is("tous les serveurs : partie partout", #ANNOUNCES == 2 and `{ANNOUNCES[2][1]}|{ANNOUNCES[2][2]}|{ANNOUNCES[2][3]}`, "Hello <b>all|8|nil")
+is("la portée des événements n'a pas bougé", if PHONE then at("ScopeMenuButton.Label").Text else at("AdminAbuseSection.ScopeThisButton"):GetAttribute("Selected"), if PHONE then "To: this server" else true)
+click(at("AnnounceSection.ScopeThisButton"))
+is("retour à ce serveur", scope(), "true false Send to this server")
 is("compteur", string.match(at("AnnounceCount").Text, "^12 / %d+$") ~= nil, true)
 click(at("ClearAnnounceButton"))
 is("annonce retirée", CLEARS, 1)
@@ -425,7 +500,7 @@ is("filtre ME : l'habillage du choix", at("FilterMe.Fill_4").Visible and not at(
 click(at("FilterAll"))
 is("journal", find(copies(at("LogList"))[1], "Action").Text, "GiveCash")
 
--- Joueurs : recherche (téléphone seulement), choix
+-- Joueurs : recherche, carte, choix
 local players
 if PHONE then
 	click(at("PlayerMenuButton"))
@@ -434,6 +509,7 @@ if PHONE then
 		object.AbsolutePosition, object.AbsoluteSize = Vector2.new(x, y), Vector2.new(w, h)
 	end
 	rect(at("PlayerMenu.Fill"), 100, 100, 200, 200)
+	rect(at("PlayerMenu.WeeklyPanel"), 20, 100, 70, 200)
 	rect(at("PlayerMenuButton"), 100, 50, 100, 40)
 	local dim = at("PlayerMenu.Dim")
 	local function touch(x, y)
@@ -441,20 +517,54 @@ if PHONE then
 	end
 	touch(150, 150)
 	touch(150, 60)
-	is("un appui dans le volet, ou sur son bouton, ne le ferme pas", at("PlayerMenu").Visible, true)
+	touch(40, 150)
+	is("un appui dans le volet, sur son bouton ou sur les titres ne le ferme pas", at("PlayerMenu").Visible, true)
 	touch(10, 10)
 	is("un appui à côté le ferme", at("PlayerMenu").Visible, false)
 	click(at("PlayerMenuButton"))
-	players = copies(at("PlayerList"))
-	is("soi : nom et pseudo", find(players[1], "EntryName").Text .. "|" .. find(players[1], "UserLabel").Text, "Admin|@Admin  (you)")
-	is("Bob : nom et pseudo", find(players[2], "EntryName").Text .. "|" .. find(players[2], "UserLabel").Text, "Bobby|@Bob")
-	is("tête du joueur", find(players[2], "Avatar").Image, "rbxthumb://2")
-	at("PlayerSearchBox").Text = "bOBb"
-	is("recherche sur le nom affiché", #copies(at("PlayerList")) == 1 and find(copies(at("PlayerList"))[1], "EntryName").Text, "Bobby")
-	at("PlayerSearchBox").Text = ""
+else
+	click(at("Tabs.GiveTab"))
+	is("ordinateur : recherche montrée avec la liste", at("TargetSection").Visible and at("TargetSection.PlayerSearchBox").Visible, true)
 end
 players = copies(at("PlayerList"))
-is("deux joueurs", #players == 2 and find(players[1], "EntryName").Text, if PHONE then "Admin" else "Admin (you)")
+is("deux joueurs", #players, 2)
+is("soi : nom et pseudo", find(players[1], "NameClip.EntryName").Text .. "|" .. find(players[1], "NameClip.UserLabel").Text, "Admin|@Admin  (you)")
+is("Bob : nom et pseudo", find(players[2], "NameClip.EntryName").Text .. "|" .. find(players[2], "NameClip.UserLabel").Text, "Bobby|@Bob")
+is("tête du joueur", find(players[2], "Avatar").Image, "rbxthumb://2")
+do -- la carte : le modèle tel quel, sauf Text, Image et Selected
+	local model, changed = at("PlayerList.Template"):GetDescendants(), {}
+	local copy = players[2]:GetDescendants()
+	for index, object in model do
+		local other = copy[index]
+		for key, value in rawget(object, "props") do
+			local free = key == "Text" or key == "Image" or (key == "Visible" and object.Name == "Selected")
+			if not free and rawget(other, "props")[key] ~= value then
+				table.insert(changed, `{object.Name}.{key}`)
+			end
+		end
+		for key in rawget(other, "props") do
+			if rawget(object, "props")[key] == nil then
+				table.insert(changed, `{object.Name}.{key} ajouté`)
+			end
+		end
+	end
+	is("carte : seuls Text, Image et Selected écrits", `{#copy == #model} {table.concat(changed, ", ")}`, "true ")
+end
+local searchBox = at("PlayerSearchBox")
+local function search(text)
+	searchBox.Text = text
+	local names = {}
+	for _, copy in copies(at("PlayerList")) do
+		table.insert(names, find(copy, "EntryName").Text)
+	end
+	return table.concat(names, ",")
+end
+is("recherche sur le nom affiché", search("bOBb"), "Bobby")
+is("recherche sur le @pseudo", search("@bob"), "Bobby")
+is("recherche sur le pseudo sans @", search("admin"), "Admin")
+is("personne", search("zzz"), "")
+is("recherche vidée : tous", search(""), "Admin,Bobby")
+players = copies(at("PlayerList"))
 click(players[2])
 players = copies(at("PlayerList"))
 is("Bob choisi", find(players[2], "Selected").Visible and not find(players[1], "Selected").Visible, true)
@@ -514,23 +624,64 @@ is("pas de liste en double", #copies(at("EventList")), 14)
 CLOSERS[gui]()
 is("fermé par SetCloser", gui.Enabled, false)
 
--- MEGA : le panneau d'avant (v10), sur sa page Mega, même cible ; fermer et rouvrir rend la v16
+-- MEGA : ses cartes dans GIVE, pour la cible (Bob), avec les commandes d'aujourd'hui
 click(hudButton)
+click(at("Tabs.GiveTab"))
+local mega = at("GiveSection.TargetBoostSection")
+local function kinds()
+	local lit = {}
+	for _, button in at("GiveSection.KindRow"):GetDescendants() do
+		if button:IsA("GuiButton") and find(button, "Selected").Visible then
+			table.insert(lit, button.Name)
+		end
+	end
+	return table.concat(lit, ",") .. if PHONE then "|" .. at("KindMenuButton.Label").Text else ""
+end
+local function menu(text)
+	return if PHONE then "|" .. text else ""
+end
+is("Mega fermé d'abord", mega.Visible, false)
+is("sorte choisie : Passes", kinds(), "GamepassKindButton" .. menu("Passes"))
+if PHONE then
+	click(at("KindMenuButton"))
+end
 click(at("MegaKindButton"))
-local old = PLAYER_GUI:FindFirstChild("UI_Admin")
-is("MEGA : v16 fermée, panneau d'avant ouvert", old.Enabled and not gui.Enabled, true)
-rawget(PLAYER_GUI, "_sig").ChildAdded:Fire(old) -- Roblox annonce la copie neuve après coup
-is("MEGA : encore ouvert après l'annonce tardive de l'écran", old.Enabled, true)
-is("MEGA : page des boosts d'un joueur", shownIn(old) == "GiveSection" and find(old, "TargetBoostSection").Visible, true)
-find(old, "MegaLuckBox").Text = "250"
-click(find(old, "MegaLuckButton"))
+is("MEGA : ses cartes, dans la v16", mega.Visible and gui.Enabled and not PLAYER_GUI:FindFirstChild("UI_Admin").Enabled, true)
+is("MEGA : seul choisi, écrit sur le menu du téléphone", kinds(), "MegaKindButton" .. menu("Mega"))
+if PHONE then
+	is("MEGA : volet des sortes refermé", at("GiveSection.KindRow").Visible, false)
+end
+at("GiveSection.SearchBox").Text = "v"
+is("MEGA reste choisi quand la liste est relue", kinds(), "MegaKindButton" .. menu("Mega"))
+at("GiveSection.SearchBox").Text = ""
+at("MegaLuckBox").Text = "x250"
+click(at("MegaLuckButton"))
 is("MEGA LUCK à Bob", last(SENT), "MegaLuck|Bob|250|nil|nil")
-click(find(old, "Tabs.TitlesTab"))
-is("titres de la semaine là aussi", find(old, "WeeklyList") ~= nil and find(old, "TitlesSection").Visible, true)
-click(find(old, "CloseButton"))
-click(hudButton)
-local again = PLAYER_GUI:FindFirstChild(gui.Name)
-is("rouvert : la v16", again.Enabled and not old.Enabled, true)
-is("copie neuve, pas de liste en double", again ~= gui and #copies(find(again, "EventList")), 14)
-is("même cible", find(again, "GiveButton.Label").Text, "Give to Bobby")
+at("MegaLuckBox").Text = "abc"
+from = #SENT
+click(at("MegaLuckButton"))
+is("MEGA LUCK illisible : rien ne part", sentSince(from), "")
+at("MegaLockBox").Text = "10"
+click(at("MegaLockButton"))
+is("MEGA LOCK à Bob", last(SENT), "MegaLock|Bob|nil|10|nil")
+click(at("MegaForceButton"))
+is("MEGA FORCE sans durée : celle du serveur", last(SENT), "MegaForce|Bob|nil|nil|nil")
+from = #SENT
+click(at("ClearBoostsButton"))
+is("CLEAR BOOSTS : les trois", sentSince(from), "MegaLuck|Bob|nil|Clear|nil / MegaLock|Bob|nil|Clear|nil / MegaForce|Bob|nil|Clear|nil")
+pump()
+is("état : aucun boost, le titre donné", at("BoostStatus").Text, 'ACTIVE ON<font color="#FFFFFF"> Bob\nLUCK off · LOCK off · FORCE off · TITLE OG</font>')
+BOB:SetAttribute("AdminMegaLuck", 250)
+BOB:SetAttribute("AdminMegaLockEndsAt", 1000599)
+pump()
+is("état : boosts de Bob", at("BoostStatus").Text, 'ACTIVE ON<font color="#FFFFFF"> Bob\nLUCK ×250 · LOCK 9:59 · FORCE off · TITLE OG</font>')
+is("MEGA : aucun exemple visible", samples(gui), "")
+click(at("GamepassKindButton"))
+is("même sorte qu'avant : MEGA fermé, sorte réécrite", tostring(mega.Visible) .. kinds(), "falseGamepassKindButton" .. menu("Passes"))
+click(at("MegaKindButton"))
+click(at("ItemKindButton"))
+is("autre sorte : MEGA fermé", tostring(mega.Visible) .. kinds(), "falseItemKindButton" .. menu("Items"))
+click(at("MegaKindButton"))
+LOCAL:SetAttribute("AdminTargetOn", false)
+is("plus permis par le serveur : bouton et cartes cachés, sorte réécrite", `{at("MegaKindButton").Visible} {mega.Visible} {kinds()}`, "false false ItemKindButton" .. menu("Items"))
 print(`banc adminv16 {N} : {CHECKS()}`)

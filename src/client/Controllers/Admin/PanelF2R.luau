@@ -122,9 +122,8 @@ function PanelF2R.BindKinds(ctx: any, showPage: (string) -> ())
 	-- une autre sorte de GIVE la cache. Sans cette section (v9) : le message d'avant.
 	local mega = Find.path(ctx.gui, "KindRow.MegaKindButton")
 	local boosts = Find.path(ctx.gui, "GiveSection.TargetBoostSection")
-	local drawn = boosts ~= nil
-	if ctx.v16 ~= nil and not drawn then
-		return -- L-1055 : MegaKindButton ouvre le panneau d'avant (Admin/PanelV16) ; ni CASH ni SPEED dans GIVE
+	if ctx.v16 ~= nil then
+		return -- L-1055 : MegaKindButton est à Admin/PanelV16 ; ni CASH ni SPEED dans GIVE
 	end
 	if mega and mega:IsA("GuiButton") and boosts and boosts:IsA("GuiObject") then
 		local section = boosts :: GuiObject
@@ -138,7 +137,7 @@ function PanelF2R.BindKinds(ctx: any, showPage: (string) -> ())
 			end
 			section.Visible = true
 		end
-		ctx.showMega = showMega -- L-1055 : MEGA de la v16
+		ctx.showMega = showMega -- L-1055 : MEGA d'une v16 sans TargetBoostSection (AdminController, openMega)
 		ctx.connect(ctx.activated(megaButton):Connect(showMega))
 		for _, child in kindRow:GetChildren() do
 			if child:IsA("GuiButton") and child ~= megaButton and child.Name ~= "CashKindButton" and child.Name ~= "SpeedKindButton" then

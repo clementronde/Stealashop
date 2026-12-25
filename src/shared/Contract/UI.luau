@@ -3573,8 +3573,31 @@ do
 		element("AnnounceSection.AnnounceCount", "TextLabel"),
 		element("AnnounceSection.ClearAnnounceButton"),
 		element("PollsSection.PollLive.EndPollButton"),
+		-- Pièces ajoutées par Clément le 25/12 au soir.
+		element("PlayerList.Template.UserLabel", "TextLabel"),
+		element("PlayerList.Template.Avatar", "ImageLabel"),
+		element("AnnounceSection.ScopeThisButton"),
+		element("AnnounceSection.ScopeThisButton.Selected"),
+		element("AnnounceSection.ScopeAllButton"),
+		element("AnnounceSection.ScopeAllButton.Selected"),
+		element("AnnounceSection.SendAllButton.Label", "TextLabel"),
+		element("GiveSection.TargetBoostSection"),
+		element("GiveSection.TargetBoostSection.MegaLuckBox", "TextBox"),
+		element("GiveSection.TargetBoostSection.MegaLuckButton"),
+		element("GiveSection.TargetBoostSection.MegaLockBox", "TextBox"),
+		element("GiveSection.TargetBoostSection.MegaLockButton"),
+		element("GiveSection.TargetBoostSection.MegaForceBox", "TextBox"),
+		element("GiveSection.TargetBoostSection.MegaForceButton"),
+		element("GiveSection.TargetBoostSection.ClearBoostsButton"),
+		element("GiveSection.TargetBoostSection.BoostStatus", "TextLabel"),
+		element("WeeklyList.Template"),
+		element("WeeklyList.Template.EntryName", "TextLabel"),
+		element("WeeklyList.Template.HolderLabel", "TextLabel"),
+		element("WeeklyList.Template.ValueLabel", "TextLabel"),
+		element("WeeklyList.Template.Avatar", "ImageLabel"),
+		element("WeeklyList.Template.AwardButton"),
 	}
-	-- Ce qu'un seul des deux écrans a (relevé du DEV v3024 : tools/ironix/bancs/adminv16-banc/place-v3024.txt).
+	-- Ce qu'un seul des deux écrans a (relevé du DEV v3043 : tools/ironix/bancs/adminv16-banc/place-v3043.txt).
 	local ownSoft: { [string]: { Element } } = {
 		UI_Admin_V16 = {
 			element("AdminAbuseSection.AbuseStatus", "TextLabel"),
@@ -3583,11 +3606,16 @@ do
 			element("PollsSection.PollLive.PollResultList.Template"),
 			element("MailSection.CountLabel", "TextLabel"),
 			element("Header.RoleChip", BUTTON),
+			element("TargetSection.PlayerSearchBox", "TextBox"),
+			element("TitlesSection.WeeklyList"),
+			element("PlayerSubTabs.SubMoneyButton"),
+			element("PlayerSubTabs.SubTeleportButton"),
+			element("PlayerSubTabs.SubTitlesButton"),
+			element("PlayerSubTabs.SubBaseButton"),
 		},
 		UI_Admin_V16_Phone = {
 			element("PlayerMenuButton.TargetChipLabel", "TextLabel"),
-			element("PlayerList.Template.UserLabel", "TextLabel"),
-			element("PlayerList.Template.Avatar", "ImageLabel"),
+			element("PlayerMenu.WeeklyPanel.WeeklyList"),
 		},
 	}
 	for name, elements in own do

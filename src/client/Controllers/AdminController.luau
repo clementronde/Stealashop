@@ -1956,7 +1956,8 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 		end
 		if current.v16 ~= nil then -- L-1055 : confirmation avant toute annonce
 			local title = if here then "THIS SERVER" else "ALL SERVERS"
-			PanelV16.Confirm(current.v5, title, `Send this announcement for {math.floor(seconds)} s?\n{text}`, fire)
+			local where = if here then "this server" else "ALL servers"
+			PanelV16.Confirm(current.v5, title, `Send to {where} for {math.floor(seconds)} s?\n{text}`, fire)
 			return
 		end
 		fire()
@@ -2534,7 +2535,7 @@ local function chooseV16()
 	end
 end
 
--- L-1055 : MEGA de la v16 (pas dessiné) : le panneau d'avant, sur sa page des boosts d'un joueur, même cible ; fermé puis rouvert, la v16
+-- L-1055 : MEGA d'une v16 sans TargetBoostSection : le panneau d'avant, sur sa page des boosts d'un joueur, même cible ; fermé puis rouvert, la v16
 -- revient (chooseV16).
 openMega = function()
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
@@ -2584,6 +2585,9 @@ local function open()
 	end
 	isOpen = true
 	refreshPlayers(current)
+	if current.v16 ~= nil then
+		PanelV16.Opened(current.v5)
+	end
 	Motion.Open(current.gui)
 end
 

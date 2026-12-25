@@ -382,6 +382,11 @@ function PanelV6b.BindTitles(ctx: any, tools: any): string?
 			ctx.query("Titles")
 		end)
 	end
+	if ctx.v16 ~= nil then
+		ctx.v16.askWeekly = function() -- L-1055 : Admin/PanelV16 redemande à l'ouverture de Titles ou de PlayerMenu
+			ctx.query("Titles")
+		end
+	end
 	ctx.query("Titles")
 	return page
 end
