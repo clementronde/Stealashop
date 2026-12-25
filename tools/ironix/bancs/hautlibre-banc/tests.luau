@@ -31,6 +31,8 @@ local PLACES = {
 	Announce = { { 410, 62, 1100, 55 }, { 84, 62, 675, 33 } },
 	Box = { { 740, 512, 440, 129 }, { 282, 222, 279, 81 } },
 	Zone = { { 570, 62, 780, 226 }, { 182, 62, 479, 139 } },
+	Tuto = { { 326, 81, 1267, 119 }, { 143, 29, 557, 43 } }, -- 25/12 : UI_TutorialObjective.Root.ObjectiveLabel
+	TutoBar = { { 714, 171, 492, 24 }, { 296, 74, 252, 20 } }, -- Root.ProgressBar
 }
 local function screenOf(name, enabled)
 	return new("ScreenGui", { Name = name, Enabled = enabled, ResetOnSpawn = false, IgnoreGuiInset = true }, PLAYER_GUI)
@@ -66,7 +68,10 @@ new("UIGradient", { Name = "Gold", Enabled = false }, new("TextLabel", { Name = 
 local zoneGui = screenOf("UI_ZoneBanner", false)
 local zoneBanner = new("Frame", { Name = "Banner", AnchorPoint = Vector2.new(0.5, 0), BackgroundTransparency = 0 }, zoneGui)
 new("TextLabel", { Name = "ZoneName", Text = "" }, zoneBanner)
-local OBJECTS = { Unlock = unlock, Secured = secured, Theft = theft, Announce = announce, Box = box, Zone = zoneBanner }
+local tutoGui = screenOf("UI_TutorialObjective", false)
+local tuto = new("TextLabel", { Name = "ObjectiveLabel", Text = "RUN TO YOUR SHOP!", AnchorPoint = Vector2.new(0.5, 0) }, tutoGui)
+local tutoBar = new("Frame", { Name = "ProgressBar", AnchorPoint = Vector2.new(0.5, 0) }, tutoGui)
+local OBJECTS = { Tuto = tuto, TutoBar = tutoBar, Unlock = unlock, Secured = secured, Theft = theft, Announce = announce, Box = box, Zone = zoneBanner }
 local annonces = folder(ICONS_FOLDER, "Annonce")
 for _, name in { "ANNONCEFOND_Mythic", "ANNONCE_Mythic", "ANNONCE_Z7_Mythic" } do
 	new("Decal", { Name = name, Texture = "rbxassetid://" .. name }, annonces)
@@ -130,6 +135,42 @@ do
 	local index, label = size, if SIZE == "pc" then "PC" else "téléphone"
 	print(`\n== {label}`)
 	quiet(1)
+	-- 0. 25/12 : la consigne du tuto (« RUN TO YOUR SHOP! ») et l'objet ramené. La vraie fonction de TutorialV4Controller, appelée
+	-- toutes les 0,1 s comme sa passe.
+	do
+		local source = SOURCES["client/Controllers/TutorialV4Controller.luau"]
+		local from = string.find(source, "V7S.KeepClear = function(objective: Objective, clock: number)", 1, true)
+		local to = from and select(2, string.find(source, "\nend\n", from, true))
+		check(to ~= nil and string.find(source, "\t\t\tV7S.KeepClear(objective, clock)\n", 1, true) ~= nil, `{label} : consigne du tuto, fonction présente et appelée`)
+		local v7s = {}
+		local make = loadstring("local V7S, script = ...\n" .. string.sub(source, from, to))
+		setfenv(make, setmetatable({ require = function(module) return requireModule(module, "client") end }, { __index = getfenv() }))
+		make(v7s, { Parent = CONTROLLERS })
+		local objective = { label = tuto, sub = nil, progress = tutoBar, fallback = false }
+		tutoGui.Enabled = true
+		local restY, barY = tuto.AbsolutePosition.Y, tutoBar.AbsolutePosition.Y
+		local both, moved, clock, carried = 0, 0, 0, 0
+		secure()
+		for i = 1, 8 * 30 do
+			step(1 / 30)
+			clock += 1 / 30
+			if i % 3 == 0 then v7s.KeepClear(objective, clock) end
+			if overlap("Tuto", "Secured") or overlap("TutoBar", "Secured") then both += 1 / 30 end
+			if seen("Secured") then carried += 1 / 30 end
+			moved = math.max(moved, tuto.AbsolutePosition.Y - restY)
+			if math.abs((tuto.AbsolutePosition.Y - restY) - (tutoBar.AbsolutePosition.Y - barY)) > 0.5 then both += 100 end -- toujours ensemble
+		end
+		check(carried > 1, `{label} : l'objet ramené est montré pendant le tuto ({carried} s)`)
+		if ON then
+			check(both <= 0.35, `{label} : la consigne passe dessous le temps de l'entrée ({both} s l'une sur l'autre au plus)`)
+			check(moved > 20, `{label} : elle est descendue de {moved} px`)
+		else
+			check(both > 1 and moved == 0, `{label}, coupé : le chevauchement d'avant est là ({both} s, descendue de {moved} px)`)
+		end
+		check(tuto.AbsolutePosition.Y == restY and tutoBar.AbsolutePosition.Y == barY, `{label} : puis revient à la place de Clément`)
+		tutoGui.Enabled = false
+		quiet(20)
+	end
 	-- 1. Le cas de Cantin : il rend l'objet avec assez d'argent pour une arme.
 	carry(true)
 	P1:SetAttribute("Cash", RICH)

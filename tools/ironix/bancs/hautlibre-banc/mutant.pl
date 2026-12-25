@@ -2,7 +2,7 @@
 use strict; use warnings;
 my ($nom, $src) = @ARGV;
 my $S = 'client/Controllers/UI/TopSpace.luau'; my $U = 'client/Controllers/UnlockBannerController.luau'; my $B = 'client/Controllers/Escape/SecuredBanner.luau';
-my $Z = 'client/Controllers/ZoneBannerController.luau'; my $A = 'client/Controllers/AnnounceController.luau';
+my $T = 'client/Controllers/TutorialV4Controller.luau'; my $Z = 'client/Controllers/ZoneBannerController.luau'; my $A = 'client/Controllers/AnnounceController.luau';
 my %m = (
 	bandeausourd => [$U, 'gateBusy = taken(view :: View, b.carrying) or gateBusy', 'local _ = taken'],
 	apresportage => [$U, 'if carrying or os.clock() - freeAt < AFTER_CARRY then', 'if carrying then'],
@@ -12,6 +12,7 @@ my %m = (
 	tropbas => [$S, 'or (screen and mine.Bottom + shift > origin + screen.AbsoluteSize.Y * LOWEST)', ''],
 	reserve => [$B, 'if spaced and slot and slot.On() then', 'if false then'],
 	suit => [$B, 'if want ~= target then', 'if false then'],
+	consigne => [$T, 'local shift = V7S.TopSpace.Below(label, rest).Y.Offset - rest.Y.Offset', 'local shift = 0'],
 	zone => [$Z, 'or escapeShown()', ''],
 	caisse => [$A, 'boxCard.Position = bannerObject.Position', 'local _ = bannerObject'],
 	caisserendue => [$A, "		boxCard.Position = place\n", ''],

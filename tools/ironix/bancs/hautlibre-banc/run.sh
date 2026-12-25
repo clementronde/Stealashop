@@ -21,7 +21,7 @@ if [ ! -f "$B60/stubs.luau" ]; then echo "$LABEL : faux Roblox introuvable : 0 v
 if [ ! -f "$ROOT/src/client/Controllers/UI/TopSpace.luau" ]; then echo "$LABEL : SAUTÉ (arbre d'avant TopSpace), 0 vérification(s), 0 échec(s)"; exit 0; fi
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 C=client/Controllers
-FILES="shared $C/UI $C/Escape $C/HudController.luau $C/GainController.luau $C/UiFeelController.luau $C/NotifyController.luau $C/UnlockBannerController.luau $C/AnnounceController.luau $C/ZoneBannerController.luau"
+FILES="shared $C/UI $C/Escape $C/HudController.luau $C/GainController.luau $C/UiFeelController.luau $C/NotifyController.luau $C/UnlockBannerController.luau $C/AnnounceController.luau $C/ZoneBannerController.luau $C/TutorialV4Controller.luau"
 sources() {
 	(cd "$1" && find $FILES -name '*.luau' 2>/dev/null | sort) | awk -v root="$1" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 }

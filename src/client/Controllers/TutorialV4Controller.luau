@@ -2707,6 +2707,43 @@ V7S.AfterHold = function(key: string, target: Vector3?)
 	end
 end
 
+-- 25/12 (règle de Cantin du 24/12, Features.TopNoOverlap : jamais deux cartes l'une sur l'autre en haut) : « RUN TO YOUR SHOP! »
+-- s'écrivait sur la carte ITEM SECURED. La consigne, sa ligne secondaire et sa barre passent dessous (UI/TopSpace), puis reviennent.
+-- Relu 10 fois par seconde : la carte grossit et glisse en entrant. Module absent (bancs) ou coupé : à sa place.
+V7S.KeepClear = function(objective: Objective, clock: number)
+	local label = objective.label
+	if label == nil or objective.fallback or clock < (V7S.ClearAt or 0) then
+		return
+	end
+	V7S.ClearAt = clock + 0.1
+	if V7S.TopSpace == nil then
+		local ui = script.Parent:FindFirstChild("UI")
+		local module = if ui then ui:FindFirstChild("TopSpace") else nil
+		local ok, result = pcall(require, module :: any)
+		V7S.TopSpace = if module ~= nil and ok and type(result) == "table" then result else false
+	end
+	if V7S.TopSpace == false then
+		return
+	end
+	if V7S.Rests == nil or V7S.Rests.label ~= label then
+		V7S.Rests = { label = label, list = { { Object = label, Rest = label.Position } } }
+		for _, name in { "sub", "progress" } do
+			local object: GuiObject? = (objective :: any)[name]
+			if object then
+				table.insert(V7S.Rests.list, { Object = object, Rest = object.Position })
+			end
+		end
+	end
+	local rest = V7S.Rests.list[1].Rest
+	local shift = V7S.TopSpace.Below(label, rest).Y.Offset - rest.Y.Offset
+	for _, entry in V7S.Rests.list do
+		local at = entry.Rest + UDim2.fromOffset(0, shift)
+		if entry.Object.Position ~= at then
+			entry.Object.Position = at
+		end
+	end
+end
+
 -- L-1037 (Clément 24/12) : la coche à droite de la consigne, sur la même ligne (Tutorial.Check), quelle que soit la longueur du
 -- texte ; refait à chaque passe tant qu'elle est montrée. Le repli gris garde sa place.
 V7S.PlaceCheck = function(objective: Objective)
@@ -3209,6 +3246,9 @@ local function refresh()
 			end
 		end
 		V7S.GiftShown = giftShown
+		if not hidden then
+			V7S.KeepClear(objective, clock)
+		end
 		-- L-883 (6) : CheckIcon facultatif ; sans image (coche retirée de la maquette), jamais montré.
 		local checkShown = clock < checkUntil and checkShowable(objective)
 		if checkShown then
