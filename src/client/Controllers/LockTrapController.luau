@@ -18,9 +18,15 @@
 --
 -- L-1036 (Features.LockDuelIntro / …Dev) : l'écran de duel d'abord (LockDuelController), puis le compteur ; les secondes ne
 -- dépassent jamais les 15 du piège (l'écran peut finir avant l'heure du serveur, effets réduits).
+-- L-1050 (Clément 25/12, Features.RobbedCards ; accroches AlertPlate et SecondPlace, posées par TheftAlertController) : avec le
+-- nouvel écran de l'alerte de vol, le propriétaire lit « 12s » dans UI_TheftAlert.Banner.TimerPlate.Timer (plaque montrée pendant
+-- Hunt seulement), jamais ici. La ligne des autres états se met en haut, à la place 2, et descend sous ce qui y est déjà
+-- (UI/TopSpace : sa propre boutique braquée, un événement). Sans cet écran, ou coupé : les accroches répondent nil, rien ne change.
 --
 -- API (client ; banc, barre de commande) :
 --   LockTrapController.Covered() -> boolean                            point d'accroche : l'écran de duel passe d'abord (non par défaut)
+--   LockTrapController.AlertPlate() -> GuiObject?                      point d'accroche : plaque du décompte dans l'alerte (nil par défaut)
+--   LockTrapController.SecondPlace() -> number?                        point d'accroche : px de l'écran entier, haut de la place 2 (nil)
 --   LockTrapController.Text(state, endsAt, now) -> (string?, string)   phrase (nil : rien à montrer) et texte de Timer
 --   LockTrapController.Step()                                          un passage
 --   LockTrapController.GetState() -> { Text: string?, Timer: string, Source: string }   Source : "UI_LockTrap", "V0" ou ""
@@ -39,6 +45,7 @@ local FallbackSignal: any = (function(): any
 end)()
 
 local REFRESH = 0.2 -- s entre deux passages (les secondes affichées changent une fois par seconde)
+local REFRESH_PLACE = 0.05 -- s, L-1050 (RobbedCards) : une ligne à l'écran, qui cède la place aux cartes qui arrivent
 local STATES = LockTrap.States
 local TEXTS = LockTrap.Texts
 local CHASE = LockTrap.Chase
@@ -58,6 +65,15 @@ local masked = false
 -- L-1036 : remplacé par LockDuelController.
 function LockTrapController.Covered(): boolean
 	return false
+end
+
+-- L-1050 : remplacés par TheftAlertController.
+function LockTrapController.AlertPlate(): GuiObject?
+	return nil
+end
+
+function LockTrapController.SecondPlace(): number?
+	return nil
 end
 
 function LockTrapController.Text(state: any, endsAt: any, now: number): (string?, string)
@@ -165,13 +181,52 @@ local function fallback(playerGui: Instance): TextLabel
 	return made
 end
 
+-- L-1050 (RobbedCards) : le décompte du propriétaire dans la plaque de l'alerte ; éteinte dans tout autre état.
+local function paintPlate(plate: GuiObject, state: any, endsAt: any, now: number)
+	local label = plate:FindFirstChild(LockTrap.TimerName, true)
+	if state == STATES.Hunt and label and label:IsA("TextLabel") then
+		local _, timer = LockTrapController.Text(state, endsAt, now)
+		if label.Text ~= timer then
+			label.Text = timer
+		end
+	end
+	if plate.Visible ~= (state == STATES.Hunt) then
+		plate.Visible = state == STATES.Hunt
+	end
+end
+
+local homes: { [GuiObject]: UDim2? } = setmetatable({}, { __mode = "k" }) :: any -- place d'origine des lignes déplacées
+
+-- L-1050 (RobbedCards, point 7) : `line` jamais sur une autre carte du haut (UI/TopSpace) ; `top` : partie de cette hauteur (px de
+-- l'écran entier), sinon de sa place d'origine, comme tant qu'elle n'est pas mesurée (Clément l'a posée sous les cartes). Rend son
+-- déplacement.
+local function place(line: GuiObject, top: number?): UDim2
+	local home: UDim2 = homes[line] or line.Position
+	homes[line] = home
+	local want = home
+	if top and line.AbsoluteSize.Y > 0 then
+		local origin: number = (line.Parent :: any).AbsolutePosition.Y
+		want = UDim2.new(home.X.Scale, home.X.Offset, 0, top - origin + line.AnchorPoint.Y * line.AbsoluteSize.Y)
+	end
+	want = (require :: any)(script.Parent:WaitForChild("UI"):WaitForChild("TopSpace")).Below(line, want)
+	if line.Position ~= want then
+		line.Position = want
+	end
+	return want - home
+end
+
 function LockTrapController.Step()
 	local playerGui = if localPlayer then localPlayer:FindFirstChildOfClass("PlayerGui") else nil
 	if localPlayer == nil or playerGui == nil then
 		return
 	end
 	local state, now = localPlayer:GetAttribute(LockTrap.StateAttribute), Workspace:GetServerTimeNow()
-	local text, timer = LockTrapController.Text(if LockTrapController.Covered() then nil else state, localPlayer:GetAttribute(LockTrap.EndsAtAttribute), now)
+	local endsAt, plate = localPlayer:GetAttribute(LockTrap.EndsAtAttribute), LockTrapController.AlertPlate()
+	if plate then
+		paintPlate(plate, state, endsAt, now)
+	end
+	local covered = LockTrapController.Covered() or (plate ~= nil and state == STATES.Hunt)
+	local text, timer = LockTrapController.Text(if covered then nil else state, endsAt, now)
 	mask(state, now)
 	local screen = playerGui:FindFirstChild(LockTrap.Screen)
 	local message = if screen and screen:IsA("ScreenGui") then screen:FindFirstChild(LockTrap.MessageName, true) else nil
@@ -196,6 +251,10 @@ function LockTrapController.Step()
 			if timerLabel and timerLabel:IsA("TextLabel") and timerLabel.Text ~= timer then
 				timerLabel.Text = timer
 			end
+			local banner = gui:FindFirstChild("Banner")
+			if plate and banner and banner:IsA("GuiObject") then
+				place(banner, LockTrapController.SecondPlace())
+			end
 		end
 		return
 	end
@@ -215,6 +274,13 @@ function LockTrapController.Step()
 		made.Text = text
 	end
 	bigTimer(made, timer)
+	if plate then
+		local moved = place(made)
+		local big = (made.Parent :: Instance):FindFirstChild(LockTrap.TimerName) :: TextLabel?
+		if big then
+			big.Position = UDim2.fromScale(0.5, CHASE.TimerY) + moved
+		end
+	end
 end
 
 function LockTrapController.GetState(): { Text: string?, Timer: string, Source: string }
@@ -229,7 +295,7 @@ function LockTrapController.Start()
 		if not ok then
 			warn(`[LockTrapController] {err}`)
 		end
-		task.wait(REFRESH)
+		task.wait(if shownText ~= nil and LockTrapController.AlertPlate() ~= nil then REFRESH_PLACE else REFRESH)
 	end
 end
 
