@@ -749,6 +749,11 @@ local function breakMeteor(current: Wave, meteor: Meteor)
 		end
 		meteor.Rock:Destroy()
 		meteor.Model:SetAttribute("MeteorOpen", true)
+		-- Clément 25/12 : sans son contour, sinon les éclats le gardent. Éteint, il serait rallumé (ShelfBoxController allume les plus proches).
+		local outline = meteor.Model:FindFirstChild("OutlineHighlight", true)
+		if outline ~= nil then
+			outline:Destroy()
+		end
 		table.insert(current.Opened, meteor.Model)
 		task.delay(Config.MeteorCrateLifetime, function() -- elle part avec ses caisses (clearWave la retire aussi)
 			meteor.Model:Destroy()

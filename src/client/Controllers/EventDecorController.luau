@@ -5,7 +5,8 @@
 --   DISCO          la boule au milieu de SA rue (elle le suit quand il change de zone), le ciel du soir, les taches, rayons, lampes
 --                  et façades (EventDecor/DiscoScene) ; la boule s'ouvre à l'heure du serveur. La soirée (lumière baissée) passe par
 --                  SkyController.SetEvening, seul maître de ces réglages ; tout est remis à la fin, au STOP, et reste juste après une
---                  mort (rien n'est attaché au personnage).
+--                  mort (rien n'est attaché au personnage). Clément 25/12 (« plein d'éléments super saturés pendant 2-3 s ») : la
+--                  scène, réglée pour le soir, n'est construite que la soirée tombée ; le ciel change à mi-chemin.
 --                  L-1050 (Features.EventZones) : une seule boule, celle que le serveur promène d'une rue à l'autre (BallFrom, BallTo…) ;
 --                  ses taches et ses rayons la suivent, les façades restent celles de la rue du joueur.
 --   METEOR SHOWER  l'éruption, les fumées, les roches en vol et leur ouverture (EventDecor/VolcanoScene), le ciel du volcan.
@@ -31,6 +32,7 @@ local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local EventDecorController = {}
 
 local ZONE_HOLD = 2 -- relevés (s) dans une autre rue avant que la boule y passe
+local SKY_AT = 0.5 -- DISCO : part de la soirée où le ciel change
 
 local scene: any = nil -- DiscoScene ou VolcanoScene en cours
 local sceneBase: Vector3? = nil -- L-1050 : rue où elle a été construite ; la boule s'en éloigne (Step, shift)
@@ -169,7 +171,9 @@ local function refresh()
 		end
 		effects = not reduced and LiveFeatures.On(if phone then EventDecor.Switches.DiscoPhone else EventDecor.Switches.Disco)
 		eveningWanted = 1
-		setSky(EventDecor.Models.DiscoSky)
+		if evening >= SKY_AT then
+			setSky(EventDecor.Models.DiscoSky)
+		end
 		local base: any = if zone then middles[zone] else nil
 		if LiveFeatures.On("EventZones") then
 			local to = folder:GetAttribute("BallTo") -- pas encore publiée : au prochain relevé
@@ -180,8 +184,10 @@ local function refresh()
 			clearScene()
 		elseif key ~= sceneKey then
 			clearScene()
-			scene = part("DiscoScene").new({ Assets = assets, Base = base, Phone = phone, Effects = effects, Evening = true, Position = position })
-			sceneKey, sceneBase = key, base
+			if evening >= 1 then -- avant, ses faisceaux s'ajouteraient au plein jour ; step rappelle refresh dès que la soirée est tombée
+				scene = part("DiscoScene").new({ Assets = assets, Base = base, Phone = phone, Effects = effects, Evening = true, Position = position })
+				sceneKey, sceneBase = key, base
+			end
 		end
 	else
 		zone, effects, eveningWanted = nil, not reduced, 0
@@ -199,10 +205,13 @@ end
 local function step(dt: number)
 	if evening ~= eveningWanted then
 		local pace = dt / math.max(Config.Decor.FadeTime, 0.1)
+		local before = evening
 		evening = if eveningWanted > evening then math.min(eveningWanted, evening + pace) else math.max(eveningWanted, evening - pace)
 		setEvening(evening * evening * (3 - 2 * evening))
 		if evening == 0 and kind == nil then
 			setSky(nil)
+		elseif kind == EventDecor.Kinds.Disco and ((before < SKY_AT and evening >= SKY_AT) or (before < 1 and evening >= 1)) then
+			refresh() -- le ciel, puis la scène, sans attendre le relevé suivant
 		end
 	end
 	local current, folder = scene, EventDecor.Scene()
