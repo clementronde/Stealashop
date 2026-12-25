@@ -115,11 +115,15 @@ local PvP = {
 	},
 	-- Cantin 18/12 (Features.ShopHiddenWhileLoading / …Dev, Services/PvP/LoadingShield) : la boutique d'un joueur qui charge est
 	-- cachée et intouchable. MinSeconds : un signal de fin de chargement (remote LoadingFinished) reçu moins de MinSeconds s après
-	-- l'arrivée est refusé (V0) ; MaxSeconds : la protection tombe au plus tard ce nombre de s après l'arrivée, même sans signal
-	-- (V0 du chef : 60, comme LoadingGate.TimeoutSeconds).
+	-- l'arrivée est refusé (V0) ; AfterSeconds : après ce signal (100 %), la boutique se voit mais reste intouchable, le temps que
+	-- l'écran parte (LoadingConfig.Break : l'avatar le casse en 4,6 s ; Cantin 25/12) ; MaxSeconds : sans signal, la protection tombe
+	-- ce nombre de s après que l'appareil a chargé le jeu et fini sa pub (Player.Presence Connected ; l'écran de chargement dure 45 s
+	-- au plus, LoadingConfig.MaxWait) ; MaxTotalSeconds : jamais Connected, au plus tard ce nombre de s après l'arrivée (V0).
 	LoadingShield = {
 		MinSeconds = 3,
+		AfterSeconds = 6,
 		MaxSeconds = 60,
+		MaxTotalSeconds = 180,
 	},
 }
 

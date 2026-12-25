@@ -4801,7 +4801,7 @@ local Features = {
 	-- objets exposés et leurs étiquettes hors de la map (DisplayService.SetHidden), porte non cassable, aucune prise (PvPService,
 	-- message « This player is still loading! »). Tout apparaît en même temps pour tout le monde au signal de fin de l'écran de
 	-- chargement (remote LoadingFinished : une seule fois, pas avant PvP.LoadingShield.MinSeconds s, Player.Presence Connected),
-	-- au plus tard PvP.LoadingShield.MaxSeconds (60) s après l'arrivée, ou tout de suite à une action de jeu du joueur (coup
+	-- puis PvP.LoadingShield.AfterSeconds s ; sans signal, délais de Config/PvP.LoadingShield ; ou tout de suite à une action de jeu du joueur (coup
 	-- sur une vitre, prise d'un objet, sortie de sa boutique). Revenus et reste du jeu du propriétaire inchangés. Lu à chaque
 	-- appel (Services/PvP/LoadingShield). false = comme avant.
 	ShopHiddenWhileLoading = true,

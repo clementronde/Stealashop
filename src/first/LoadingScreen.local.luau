@@ -25,7 +25,7 @@
 -- sur le Player : Shared/LoadingGate le lit pour le tuto et les gains hors ligne.
 -- Cantin 18/12 (Features.ShopHiddenWhileLoading) : à la première fermeture, le remote LoadingFinished (LoadingConfig.ShieldRemote)
 -- part aussi vers le serveur, une seule fois, au plus tôt LoadingConfig.ShieldSignalAfter s de jeu : la boutique du joueur,
--- cachée et protégée pendant son chargement, apparaît alors pour tout le monde (PvPService, Services/PvP/LoadingShield).
+-- cachée et protégée pendant son chargement, apparaît alors pour tout le monde, volable quelques secondes après (Services/PvP/LoadingShield).
 -- L-1004 (Clément et Cantin 22/12, Features.LoadingBreak / LoadingBreakDev, vrai déroulé seulement) : l'arrivée dans le jeu,
 -- LoadingBreak (même dossier) : première visite, l'avatar du joueur casse l'écran à 90 % ; ensuite, demi-tour de caméra à
 -- 100 %. Elle demande la fermeture à ce script, qui reste seul à fermer (finish) : fin, SKIP (visible et actif dès le début

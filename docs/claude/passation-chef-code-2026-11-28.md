@@ -16,7 +16,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **Vu par le chef dans Studio, sans image** (PC en veille ; méthode : mémoire `reference-studio-partie-a-deux`) : les 26 armes, T-904, T-915, T-916, T-918, le tuto jusqu'au tapis, ULTRA PERFORMANCE, la place du home run dans les six boutiques, DISCO et météorites, l'alarme en panne avec les écrans de Clément, la carte « pas assez d'argent » ; à deux joueurs simulés : coup de batte au clic, home run dans une boutique verrouillée, voleur dont l'appareil refuse la scène (projeté par la vitre). **Reste à voir à l'écran, à deux** : batte en courant vite, scène du home run, boutique braquée ; seul : ULTRA sur un téléphone faible, défilements, cartes d'achat, événements, objets vivants (`/moment`).
 
-**Questions posées à Cantin le 25/12 au matin** (réponses à reporter ici) : ouvriers une fois la boutique vide (Clément) ou même avec quelqu'un dedans (lui, 12/12) ; Traps retirés (Clément) ou gardés (lui, 22/12) ; zone 7 à 8M ; panneaux des magasins de près seulement ; dix modèles de tapis sans niveau ; débutant à qui la carte propose un pack à 699 R$ ; ULTRA PERFORMANCE en PROD après son essai.
+**Réponses de Cantin, 25/12 au matin** : ouvriers comme avant (`RepairWhenEmpty` éteint) ; pièges retirés d'Upgrades (`Traps` éteint) ; zone 7 à 8M gardée, une arme de la zone 7 pour y arriver seul ; panneaux des magasins de près : on essaie la version de Clément ; pas assez d'argent : toujours la carte qui l'explique et mène à la boutique, qu'il manque 10 $ ou 5K ; attrapé dans le magasin même : l'objet retourne sur son rayon. **Ouvert** : dix modèles de tapis sans niveau ; ULTRA PERFORMANCE en PROD après son essai.
 
 **À coder ensuite** : film court du home run (4,75 s) quand Clément le livre, sans recoder la scène ; noms des coups des 14 armes (une ligne par arme dans `Config/Tools`, L-1034) ; L-1046 serrurier ; récompenses des nuits 2 à 5, dont BAT BAT à mettre au contrat (L-1043) ; L-1050 points 13, 16, 20 à 23 après les dessins de Clément. **Ne plus rien proposer** sur la sortie du tapis en marchant.
 
@@ -33,7 +33,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 - Zone 7 : pack de Speed à 399 R$ accepté ; finir l'Index donne 6 Qa d'argent au lieu de la traînée.
 - Bouclier de base : 1 h, 24 h, 72 h à **19, 59, 119 R$** (Clément et Cantin, 23/12), en heures réelles ; Lock 10 min sort de la boutique quand il est en vente ; 10 min offertes après le premier vol subi.
 - Équipements : ni gifle ni taser en zone safe, pas de soda avec un objet volé ; piège, menottes et lasso permis sur un poursuivi.
-- Défenses de boutique : les pièges restent ; caméras, radar, marquage, agent, garde, filet, trappe abandonnés pour l'instant.
+- Défenses de boutique : pièges retirés le 25/12 ; caméras, radar, marquage, agent, garde, filet, trappe abandonnés pour l'instant.
 - **24 et 25/12** : jamais deux cartes l'une sur l'autre en haut ; nuit de 4 min, rue ouverte ; Luck permanente jusqu'à ×64, sans plafond, caisse payante comprise ; un objet attrapé tombe toujours au sol ; jour de récompense manqué sans recul ; Long Lock sans effet pendant une panne ; duel : aucun coup pendant l'écran de 1,5 s ; cadeau Robux permis pendant le tuto ; en zone 6, camion et fourgon ne donnent que du zone 6 ; tuto : aucune consigne après la fin ; gadgets : attendre les modèles ; aucune demande de plus d'une semaine.
 
 ## 4. Attendu de Clément

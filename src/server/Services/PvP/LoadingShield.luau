@@ -14,16 +14,19 @@
 --   - la protection tombe au signal de fin de chargement (Signal : remote LoadingFinished de l'écran de chargement), accepté
 --     une seule fois, pas avant PvP.LoadingShield.MinSeconds s après l'arrivée et seulement quand Player.Presence vaut
 --     Connected (Roblox : le jeu est chargé sur l'appareil, publicité d'avant-partie finie) ; un signal trop tôt est
---     refusé sans rien consommer (un vrai signal plus tard passe) ;
---   - au plus tard PvP.LoadingShield.MaxSeconds s après l'arrivée, même sans signal (un tricheur ne garde pas sa
---     boutique à l'abri en ne finissant jamais de charger) ;
+--     refusé sans rien consommer (un vrai signal plus tard passe). Cantin 25/12 (« durant le loading screen, personne peut se
+--     faire braquer ») : au signal (100 %), l'écran est encore là quelques secondes ; la boutique se voit, mais reste intouchable
+--     AfterSeconds s de plus ;
+--   - sans signal, MaxSeconds s après la première lecture de Connected, jamais compté depuis l'arrivée : une longue pub ou un
+--     téléphone lent mangeait tout le délai avant l'écran de chargement (un tricheur ne garde pas sa boutique à l'abri en ne
+--     finissant jamais de charger). Jamais Connected : MaxTotalSeconds s après l'arrivée ;
 --   - tout de suite à une action de jeu (Drop : coup sur une vitre, prise d'un objet, sortie de sa boutique).
 --
 -- API (serveur, sans yield ; `now` = os.clock()) :
 --   LoadingShield.On() -> boolean
 --   LoadingShield.Start(player, now) -> boolean                  protégé à partir de maintenant (une seule fois par joueur)
---   LoadingShield.Signal(player, now) -> (boolean, string)       true, "Accepted" ; false et la raison : "NotShielded",
---                                                               "TooEarly", "NotConnected"
+--   LoadingShield.Signal(player, now) -> (boolean, string)       true, "Accepted" (à montrer, encore protégé AfterSeconds s) ;
+--                                                               false et la raison : "NotShielded", "TooEarly", "NotConnected"
 --   LoadingShield.Drop(player) -> boolean                         true s'il était protégé (la protection tombe)
 --   LoadingShield.IsShielded(player, now) -> boolean
 --   LoadingShield.SeenInside(player) -> boolean  /  LoadingShield.MarkInside(player)   déjà vu dans sa boutique (sortie)
@@ -31,7 +34,7 @@
 --                                                               retirées : à l'appelant de tout montrer
 --   LoadingShield.Pending() -> { Player }                         joueurs encore protégés (pas suivant)
 --   LoadingShield.Forget(player)                                  départ
---   LoadingShield.MinSeconds() / MaxSeconds() -> number
+--   LoadingShield.MinSeconds() / AfterSeconds() / MaxSeconds() / MaxTotalSeconds() -> number
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -51,9 +54,16 @@ local IN_DEV_GAME = ids ~= nil and ids.IsDev == true
 
 -- Valeurs de repli si Config/PvP n'a pas ces lignes (faux arbre d'un banc) : celles du 18/12.
 local DEFAULT_MIN = 3
+local DEFAULT_AFTER = 6
 local DEFAULT_MAX = 60
+local DEFAULT_TOTAL = 180
 
-type State = { JoinedAt: number, Inside: boolean }
+type State = {
+	JoinedAt: number,
+	Inside: boolean,
+	ConnectedAt: number?, -- première lecture de Presence Connected
+	EndsAt: number?, -- signal accepté : fin de la protection
+}
 local states: { [Player]: State } = setmetatable({}, { __mode = "k" }) :: any
 
 local function setting(name: string, fallback: number): number
@@ -66,8 +76,16 @@ function LoadingShield.MinSeconds(): number
 	return setting("MinSeconds", DEFAULT_MIN)
 end
 
+function LoadingShield.AfterSeconds(): number
+	return setting("AfterSeconds", DEFAULT_AFTER)
+end
+
 function LoadingShield.MaxSeconds(): number
 	return setting("MaxSeconds", DEFAULT_MAX)
+end
+
+function LoadingShield.MaxTotalSeconds(): number
+	return setting("MaxTotalSeconds", DEFAULT_TOTAL)
 end
 
 function LoadingShield.On(): boolean
@@ -96,14 +114,30 @@ function LoadingShield.Start(player: Player, now: number): boolean
 	return true
 end
 
+-- Protection finie par le temps. Lu 10 fois par seconde (Due) : c'est là que Connected est daté.
+local function expired(player: Player, state: State, now: number): boolean
+	local endsAt = state.EndsAt
+	if endsAt ~= nil then
+		return now >= endsAt
+	end
+	if state.ConnectedAt == nil and presenceOf(player) == (Enum :: any).PlayerPresence.Connected then
+		state.ConnectedAt = now
+	end
+	local connectedAt = state.ConnectedAt
+	if connectedAt ~= nil then
+		return now - connectedAt >= LoadingShield.MaxSeconds()
+	end
+	return now - state.JoinedAt >= LoadingShield.MaxTotalSeconds()
+end
+
 function LoadingShield.IsShielded(player: Player, now: number): boolean
 	local state = states[player]
-	return state ~= nil and LoadingShield.On() and now - state.JoinedAt < LoadingShield.MaxSeconds()
+	return state ~= nil and LoadingShield.On() and not expired(player, state, now)
 end
 
 function LoadingShield.Signal(player: Player, now: number): (boolean, string)
 	local state = states[player]
-	if state == nil then
+	if state == nil or state.EndsAt ~= nil then
 		return false, "NotShielded" -- deuxième signal, protection déjà tombée, ou jamais protégé
 	end
 	if now - state.JoinedAt < LoadingShield.MinSeconds() then
@@ -113,7 +147,7 @@ function LoadingShield.Signal(player: Player, now: number): (boolean, string)
 	if presence ~= nil and presence ~= (Enum :: any).PlayerPresence.Connected then
 		return false, "NotConnected"
 	end
-	states[player] = nil
+	state.EndsAt = now + LoadingShield.AfterSeconds()
 	return true, "Accepted"
 end
 
@@ -148,9 +182,8 @@ end
 function LoadingShield.Due(now: number): { Player }
 	local due = {}
 	local on = LoadingShield.On()
-	local max = LoadingShield.MaxSeconds()
 	for player, state in table.clone(states) do
-		if not on or now - state.JoinedAt >= max then
+		if not on or expired(player, state, now) then
 			states[player] = nil
 			table.insert(due, player)
 		end

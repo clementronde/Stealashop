@@ -92,10 +92,10 @@
 -- « This player is still in the tutorial! » au voleur (au plus un par NOTICE_INTERVAL s). Le bot n'est jamais concerné.
 -- Cantin 18/12 (Features.ShopHiddenWhileLoading / …Dev, Services/PvP/LoadingShield) : la boutique d'un joueur qui charge
 -- encore ne se braque pas non plus (mêmes deux points, Notify « This player is still loading! ») et ses objets exposés
--- restent hors de la map (DisplayService.SetHidden). Protection posée à l'arrivée, levée au remote LoadingFinished de
--- l'écran de chargement (une fois, pas trop tôt), au plus tard PvP.LoadingShield.MaxSeconds s après l'arrivée, ou tout
--- de suite quand le joueur frappe une vitre, tente une prise ou sort de sa boutique (vu dedans, puis dehors) : alors
--- tout réapparaît pour tout le monde en même temps.
+-- restent hors de la map (DisplayService.SetHidden). Protection posée à l'arrivée. Au remote LoadingFinished de l'écran de
+-- chargement (une fois, pas trop tôt), tout réapparaît pour tout le monde en même temps, et la boutique devient volable
+-- PvP.LoadingShield.AfterSeconds s après. Sans ce signal, délais de Config/PvP.LoadingShield ; tout de suite quand le joueur
+-- frappe une vitre, tente une prise ou sort de sa boutique (vu dedans, puis dehors).
 --
 -- Défense par le propriétaire (Cantin, 2026-11-12) : BatService.IsIntruder est remplacé ici : le
 -- propriétaire frappe à la batte tout autre joueur qui est dans le volume Bounds de SA boutique, même
@@ -1085,7 +1085,7 @@ end
 -- La protection de chargement de `player` tombe (signal, action de jeu, délai) : ses objets exposés réapparaissent.
 local function showShop(player: Player, why: string)
 	pcall(DisplayService.SetHidden, player, false)
-	log(`{player.Name} : boutique visible et volable ({why})`)
+	log(`{player.Name} : boutique visible ({why})`)
 end
 local function lowerShield(player: Player, why: string)
 	local shield = LoadingShield
@@ -2692,7 +2692,7 @@ local function shieldStep()
 		return
 	end
 	for _, player in shield.Due(os.clock()) do
-		showShop(player, "délai de chargement passé ou interrupteur coupé")
+		showShop(player, "protection de chargement finie")
 	end
 	for _, player in shield.Pending() do
 		local plot = PlotService.GetPlot(player)
@@ -2709,7 +2709,7 @@ local function shieldStep()
 	end
 end
 
--- Remote LoadingFinished (écran de chargement fermé) : lève la protection de l'appelant, une fois, pas trop tôt.
+-- Remote LoadingFinished (chargement à 100 % ou écran fermé) : la boutique de l'appelant se montre, une fois, pas trop tôt.
 local function onLoadingFinished(player: Player)
 	local shield = LoadingShield
 	if shield == nil then
@@ -2717,7 +2717,7 @@ local function onLoadingFinished(player: Player)
 	end
 	local accepted, why = shield.Signal(player, os.clock())
 	if accepted then
-		showShop(player, "chargement fini")
+		showShop(player, `chargement fini, volable dans {shield.AfterSeconds()} s`)
 	elseif why ~= "NotShielded" then
 		refuse(player, "LoadingFinished", if why == "TooEarly" then "signal trop tôt" else "Player.Presence pas Connected")
 	end
