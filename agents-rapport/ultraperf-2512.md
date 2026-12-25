@@ -58,3 +58,7 @@ Une rangée `UltraPerfRow` à lui, avec son icône : la copie porte celle de PER
 Réglages, ULTRA PERFORMANCE sur ON : PERFORMANCE MODE s'éteint tout seul. Traverser le hub, braquer un magasin, semer le vigile : sa lampe et son cône se voient toujours. Remettre sur OFF : tout revient.
 
 ## Bancs
+- `ultraperf2512`, lancé directement (pas encore dans le lanceur) sur l'arbre `src` `8d56ac00` : 197 vérifications, 0 échec, dont 30 mutants tous attrapés. Effets 90, réglages allumé 26, coupé 8, rangée de Clément 6, lecteurs 37.
+- Sur le même arbre, par le lanceur, tous SUCCÈS : `reglages`, `hud1612`, `petitssons`, `animaux`, `boutone2212`, `petitsmonde`, `fideliteb1`, `lotl1612`, `perfclient2212`, `mobileperf`, `caisse5`, `caisseraccords`, `vitrine1712`, `l843ferme`, `fidelitemonde`, `vitrecoups`, `a225`, `a542`, `a281`, `a269`, `streakdef`, `tapisneufs`, `effetsarmes`.
+- Sur un arbre un peu plus ancien (les fichiers qu'ils jouent n'ont pas changé depuis), SUCCÈS : `portes`, `a459`, `a99`, `a316`. `a429` : sauté par le banc lui-même.
+- Rouges en route, dus à ce lot et réglés : `a225`, `a542`, `a281` (faux Roblox sans `Config/Settings` complet : ces lecteurs lisent maintenant l'attribut directement) ; `perfclient2212` (son faux `Config` a reçu un `Settings`, aucune attente changée).
