@@ -2,6 +2,9 @@
 -- remote et les mêmes arguments que le panneau d'aujourd'hui (attentes en littéraux, celles du banc adminf2r).
 local N = if PHONE then "T" else "P"
 KIND = if PHONE then "Phone" else "Pc"
+MEGA_PANEL = function() return F2R_SCREEN("UI_Admin") end -- le panneau en service au DEV : la v10
+cache[module("ItemWeight", SharedF)] = { Roll = function() return 7.5 end }
+Random = { new = function() return {} end }
 adminAttributes()
 addPlayer(BOB)
 pose()
@@ -26,7 +29,17 @@ end
 is("écran v16 ouvert", gui.Enabled, true)
 is("ancien panneau fermé", PLAYER_GUI:FindFirstChild("UI_Admin").Enabled, false)
 is("écran de l'autre appareil fermé", PLAYER_GUI:FindFirstChild(if PHONE then "UI_Admin_V16" else "UI_Admin_V16_Phone").Enabled, false)
-is("aucun avertissement", table.concat(WARNS, " | "), "")
+is("écran du relevé complet : aucun avertissement", table.concat(WARNS, " | "), "")
+local absent = {}
+for _, screen in req(ContractF.UI).Screens do
+	for _, element in if screen.Name == gui.Name then screen.Elements else {} do
+		local found = req(ContractF.Find).path(STARTER:FindFirstChild(gui.Name), element.Path)
+		if found == nil or (element.Class ~= nil and not found:IsA(element.Class)) then
+			table.insert(absent, element.Path)
+		end
+	end
+end
+is("tout le contrat de cet écran est dans le relevé, bonnes classes", table.concat(absent, ", "), "")
 is("fenêtre du groupe des menus", gui:GetAttribute("ScreenGroup"), "Menu")
 is("confirmation cachée", at("ConfirmDialog").Visible, false)
 is("voile caché", at("ConfirmScrim").Visible, false)
@@ -34,15 +47,24 @@ is("environnement", at("EnvChip").Text, "DEV")
 
 -- Onglets
 local target = if PHONE then "" else ",TargetSection"
-is("première page", shownIn(gui), "GiveSection" .. target)
+is("première page", shownIn(gui), "ForceSection,GiveSection" .. target)
+is("AbuseTab, choisi dans la pose, ne l'est plus", at("Tabs.AbuseTab.Selected").Visible, false)
+is("TESTER, choisi dans la pose, ne l'est plus", at("TitleTesterButton.Selected").Visible, false)
+is("aucun exemple visible à l'ouverture", samples(gui), "")
 for tab, page in {
 	AbuseTab = "AdminAbuseSection", AnnounceTab = "AnnounceSection", PollsTab = "PollsSection", MailTab = "MailSection",
-	LogTab = "LogSection", GiveTab = "GiveSection" .. target, ResetTab = "DangerSection" .. target,
+	LogTab = "LogSection", GiveTab = "ForceSection,GiveSection" .. target, ResetTab = "DangerSection" .. target,
 	StatsTab = if PHONE then "PlayerSubTabs,StatsSection" else "BaseSection,StatsSection,TargetSection,TeleportSection,TitlesSection",
 } do
 	click(at(`Tabs.{tab}`))
 	is(`page de {tab}`, shownIn(gui), page)
 	is(`{tab} marqué`, at(`Tabs.{tab}.Selected`).Visible, true)
+	pump()
+	is(`{tab} : aucun exemple visible`, samples(gui), "")
+	if PHONE then
+		local wanted = tab == "GiveTab" or tab == "StatsTab" or tab == "ResetTab"
+		is(`{tab} : joueur ou « en cours » dans l'en-tête`, at("PlayerMenuButton").Visible == wanted and at("LiveMenuButton").Visible ~= wanted, true)
+	end
 end
 if PHONE then
 	click(at("Tabs.StatsTab"))
@@ -50,6 +72,8 @@ if PHONE then
 		click(at(sub))
 		is(`sous-onglet {sub}`, shownIn(gui), `{if page < "PlayerSubTabs" then page .. ",PlayerSubTabs" else "PlayerSubTabs," .. page}`)
 		is(`{sub} marqué`, at(`{sub}.Selected`).Visible, true)
+		pump()
+		is(`{sub} : aucun exemple visible`, samples(gui), "")
 	end
 end
 click(at("Tabs.MailTab"))
@@ -61,11 +85,14 @@ is("POLL demandé", PANEL[#PANEL].tab, "Poll")
 
 -- GIVE
 click(at("Tabs.GiveTab"))
-is("onglet Mega vide caché", at("MegaKindButton").Visible, false)
+is("Mega montré", at("MegaKindButton").Visible, true)
+is("nom de la cible sur GIVE", at("GiveButton.Label").Text, "Give to Admin")
+is("nom de la cible sur GIVE TITLE", at("GiveTitleButton.Label").Text, if PHONE then "Give title" else "Give title to Admin")
+is("sans mutation : le texte de l'écran", at("MutationButton.Label").Text, if PHONE then "No mutation" else "None")
 if PHONE then
 	local row = at("GiveSection.KindRow")
 	is("sortes cachées", row.Visible, false)
-	is("sorte écrite sur le menu", at("KindMenuButton.Label").Text, "ITEM")
+	is("sorte écrite sur le menu", at("KindMenuButton.Label").Text, "Items")
 	click(at("KindMenuButton"))
 	is("sortes montrées", row.Visible, true)
 	click(at("KindMenuButton"))
@@ -75,15 +102,23 @@ end
 click(copies(at("ChoiceList"))[1])
 is("GiveItem", last(SENT), "GiveItem|nil|nil|HotDog|nil")
 click(at("MutationButton"))
+is("mutation écrite", at("MutationButton.Label").Text, "Gold")
 click(at("GiveButton"))
 is("GiveItem avec mutation", last(SENT), "GiveItem|nil|nil|HotDog|Gold")
+click(at("ForceButton"))
+is("prochain colis, poids au hasard", last(SENT), "ForceNextUnbox|nil|7.5|HotDog|Gold")
+if not PHONE then
+	at("WeightBox").Text = "10K"
+	click(at("ForceButton"))
+	is("prochain colis, poids tapé", last(SENT), "ForceNextUnbox|nil|10000|HotDog|Gold")
+end
 at("GiveSection.SearchBox").Text = "burg"
 is("recherche d'un objet", #copies(at("ChoiceList")), 1)
 at("GiveSection.SearchBox").Text = ""
 click(at("BoxKindButton"))
 if PHONE then
 	is("une sorte choisie referme le volet", at("GiveSection.KindRow").Visible, false)
-	is("BOX écrit sur le menu", at("KindMenuButton.Label").Text, "BOX")
+	is("Boxes écrit sur le menu", at("KindMenuButton.Label").Text, "Boxes")
 end
 click(copies(at("ChoiceList"))[1])
 is("GiveBox", last(SENT), "GiveBox|nil|nil|Rare|nil")
@@ -104,6 +139,7 @@ is("GiveSpeed", last(SENT), "GiveSpeed|nil|10000|nil|nil")
 click(copies(at("ZoneList"))[2])
 is("Teleport", last(SENT), "Teleport|nil|1|nil|nil")
 click(at("TitleOgButton"))
+is("OG marqué, pas TESTER", at("TitleOgButton.Selected").Visible and not at("TitleTesterButton.Selected").Visible, true)
 click(at("GiveTitleButton"))
 is("GiveTitle", last(SENT), "GiveTitle|nil|nil|OG|nil")
 click(at("RemoveTitleButton"))
@@ -112,6 +148,7 @@ click(at("TreadmillPlusButton"))
 is("tapis +", last(SENT), "SetTreadmill|nil|8|nil|nil")
 click(at("TreadmillMinusButton"))
 is("tapis −", last(SENT), "SetTreadmill|nil|6|nil|nil")
+is("niveau : le texte de l'écran, le vrai nombre", at("TreadmillLevelLabel").Text, "Level 7")
 
 -- Events : la liste
 local events = copies(at("EventList"))
@@ -121,8 +158,9 @@ local luck, truck, sale, disco = event(gui, "Boost:Luck"), event(gui, "Event:Tru
 is("nom d'un boost", find(luck, "EntryName").Text, "LUCK")
 is("icône connue", find(luck, "RowIcon").Image, "rbxassetid://115034674544322")
 is("icône inconnue : vide", find(truck, "RowIcon").Image, "")
-is("état d'un boost", find(luck, "StateLabel").Text, "OFF")
-is("état d'un événement d'un coup", find(truck, "StateLabel").Text, "ONE SHOT")
+is("icône de CLOVERFALL : celle du modèle", find(events[1], "RowIcon").Image, "modele")
+is("au repos : pas de texte", find(luck, "StateLabel").Text .. find(luck, "ActionLabel").Text, "")
+is("« en cours » : aucun", if PHONE then at("LiveMenuButton.Label").Text else "Live: 0", "Live: 0")
 
 -- Trois événements choisis, LAUNCH sur ce serveur
 local from = #SENT
@@ -138,14 +176,17 @@ click(sale)
 is("second appui : plus choisi", find(sale, "Selected").Visible, false)
 at("MinutesBox").Text = "10"
 if PHONE then
-	is("puissance écrite", at("PowerMenuButton.Label").Text, "POWER: ×2")
+	is("nombre choisi sur CLEAR", at("ClearButton.Label").Text, "Clear (3)")
+	is("puissance écrite", at("PowerMenuButton.Label").Text, "Boost x2")
 	click(at("PowerMenuButton"))
-	is("puissance suivante", at("PowerMenuButton.Label").Text, "POWER: ×3")
-	is("portée écrite", at("AdminAbuseSection.ScopeMenuButton.Label").Text, "SCOPE: THIS SERVER")
+	is("puissance suivante", at("PowerMenuButton.Label").Text, "Boost x3")
+	is("portée écrite", at("ScopeMenuButton.Label").Text, "To: this server")
 else
+	is("raccourci", find(copies(at("FactorList"))[1], "EntryName").Text, "x2")
 	click(copies(at("FactorList"))[2])
 	is("×3 marqué", find(copies(at("FactorList"))[2], "Selected").Visible, true)
-	is("THIS SERVER marqué", at("AdminAbuseSection.ScopeThisButton.Selected").Visible, true)
+	is("THIS SERVER marqué, l'habillage de la pose", at("ScopeThisButton.Fill_4").Visible, true)
+	is("ALL SERVERS au repos", at("ScopeAllButton"):GetAttribute("Selected"), false)
 end
 click(at("LaunchEventButton"))
 is("ce serveur : pas de confirmation", at("ConfirmDialog").Visible, false)
@@ -192,7 +233,13 @@ end
 click(truck)
 click(sale)
 click(disco)
-click(if PHONE then at("AdminAbuseSection.ScopeMenuButton") else at("AdminAbuseSection.ScopeAllButton"))
+click(if PHONE then at("ScopeMenuButton") else at("ScopeAllButton"))
+if PHONE then
+	is("portée écrite : tous", at("ScopeMenuButton.Label").Text, "To: all servers")
+else
+	is("ALL SERVERS prend l'habillage du choix", at("ScopeAllButton.Fill_4").Visible, true)
+	is("THIS SERVER le perd", at("ScopeThisButton.Fill_4").Visible, false)
+end
 from = #SENT
 click(at("LaunchEventButton"))
 is("tous les serveurs : confirmation", at("ConfirmDialog").Visible and at("ConfirmScrim").Visible, true)
@@ -236,9 +283,10 @@ Workspace:SetAttribute("AdminAbuseThemeEndsAt", 1000100)
 Workspace:SetAttribute("LiveEvent", "SaleNight")
 Workspace:SetAttribute("LiveEventEndsAt", 1000060)
 pumps(2)
-is("temps d'un boost en cours", find(luck, "StateLabel").Text, "RUNNING 5:12")
-is("temps d'un événement live", find(sale, "StateLabel").Text, "RUNNING 1:00")
-click(if PHONE then at("AdminAbuseSection.ScopeMenuButton") else at("AdminAbuseSection.ScopeThisButton"))
+is("temps d'un boost en cours", find(luck, "StateLabel").Text, "Live 5:12")
+is("temps d'un événement live", find(sale, "StateLabel").Text, "Live 1:00")
+is("« en cours » : quatre", if PHONE then at("LiveMenuButton.Label").Text else "Live: 4", "Live: 4")
+click(if PHONE then at("ScopeMenuButton") else at("ScopeThisButton"))
 from = #SENT
 click(at("StopEventButton"))
 pumps(4)
@@ -250,13 +298,18 @@ from = #SENT
 click(at("StopEventButton"))
 pumps(4)
 is("STOP d'un thème : ses boosts en cours aussi", sentSince(from), "AdminAbuse|nil|nil|Stop|Theme / AdminAbuse|nil|nil|Stop|Speed")
-click(at("SelectAllButton"))
-local all = true
-for _, copy in copies(at("EventList")) do
-	all = all and find(copy, "Selected").Visible
+if not PHONE then -- le téléphone n'a pas ce bouton
+	click(at("SelectAllButton"))
+	local all = true
+	for _, copy in copies(at("EventList")) do
+		all = all and find(copy, "Selected").Visible
+	end
+	is("SELECT ALL", all, true)
 end
-is("SELECT ALL", all, true)
 click(at("ClearButton"))
+if PHONE then
+	is("CLEAR sans nombre", at("ClearButton.Label").Text, "Clear")
+end
 
 -- En cours : un STOP chacun, STOP ALL
 if PHONE then
@@ -267,6 +320,11 @@ local running = copies(at("RunningList"))
 is("en cours : thème, deux boosts, événement", #running, 4)
 is("en cours : nom", find(running[2], "EntryName").Text, "×3 LUCK")
 is("en cours : temps", find(running[2], "StateLabel").Text, "RUNNING 5:12")
+is("en cours : icône de LUCK", find(running[2], "Icon").Image, "rbxassetid://115034674544322")
+is("en cours : DISCO n'a pas l'icône de CLOVERFALL", find(running[1], "Icon").Image, "")
+Workspace:SetAttribute("AdminAbuseTheme", "Cloverfall")
+pump()
+is("en cours : CLOVERFALL garde la sienne", find(copies(at("RunningList"))[1], "Icon").Image, "modele")
 click(find(running[2], "StopButton"))
 is("STOP d'un boost", last(SENT), "AdminAbuse|nil|nil|Stop|Luck")
 click(find(running[4], "StopButton"))
@@ -280,18 +338,13 @@ at("SecondsBox").Text = "8"
 click(at("SendAllButton"))
 is("annonce : rien avant YES", #ANNOUNCES, 0)
 is("annonce : texte montré", at("DialogText").Text, "Send this announcement for 8 s?\nHello <b>all")
-is("annonce : portée montrée", at("DialogTitle").Text, "THIS SERVER")
+is("annonce : portée montrée", at("DialogTitle").Text, "ALL SERVERS")
 is("annonce : balises pas interprétées", at("DialogText").RichText, false)
 click(at("DialogYesButton"))
-is("annonce, ce serveur", #ANNOUNCES == 1 and `{ANNOUNCES[1][1]}|{ANNOUNCES[1][2]}|{ANNOUNCES[1][3]}`, "Hello <b>all|8|true")
+is("annonce : à tous les serveurs, comme le dit le bouton", #ANNOUNCES == 1 and `{ANNOUNCES[1][1]}|{ANNOUNCES[1][2]}|{ANNOUNCES[1][3]}`, "Hello <b>all|8|nil")
 click(at("DialogYesButton"))
 is("annonce : une seule fois", #ANNOUNCES, 1)
-click(at("AnnounceSection.ScopeAllButton"))
-click(at("SendAllButton"))
-is("annonce : ALL SERVERS montré", at("DialogTitle").Text, "ALL SERVERS")
-click(at("DialogYesButton"))
-is("annonce, tous les serveurs", #ANNOUNCES == 2 and `{ANNOUNCES[2][1]}|{ANNOUNCES[2][2]}|{ANNOUNCES[2][3]}`, "Hello <b>all|8|nil")
-is("portée de l'annonce à part de celle des événements", if PHONE then at("AdminAbuseSection.ScopeMenuButton.Label").Text else at("AdminAbuseSection.ScopeThisButton.Selected").Visible, if PHONE then "SCOPE: THIS SERVER" else true)
+is("compteur", string.match(at("AnnounceCount").Text, "^12 / %d+$") ~= nil, true)
 click(at("ClearAnnounceButton"))
 is("annonce retirée", CLEARS, 1)
 
@@ -300,6 +353,15 @@ click(copies(at("PollDurationList"))[2])
 at("PollQuestionBox").Text, at("AnswerBox1").Text, at("AnswerBox2").Text = "Best zone?", "Pirates", "Space"
 click(at("LaunchPollButton"))
 is("sondage", table.concat(POLLS[#POLLS], "|"), "60|Best zone?|Pirates|Space||")
+DECODE.poll = { Id = "p1", Answers = { "Pirates", "Space" }, Counts = { 3, 1 }, Total = 4, EndsAt = 1000042 }
+NET.Client.PollState:Fire("poll")
+is("sondage en cours montré", at("PollLive").Visible, true)
+if PHONE then
+	is("temps sur le bouton", at("EndPollButton.Label").Text, "End poll (0:42)")
+else
+	is("temps à côté", at("PollStatus").Text, 'RUNNING<font color="#FFFFFF"> · 4 votes · 0:42 left</font>')
+	is("part des votes", find(copies(at("PollResultList"))[1], "PercentLabel").Text, "75% · 3")
+end
 click(at("EndPollButton"))
 is("fin du sondage", PANEL[#PANEL].tab .. "|" .. tostring(PANEL[#PANEL].a), "Poll|end")
 DECODE.mail = { Days = { "2026-12-14", "2026-12-15" }, Day = "2026-12-15", Count = 1, Entries = { { uid = 2, t = 1000, zone = 2, text = "Love it" } } }
@@ -312,27 +374,48 @@ click(find(days[1], "DayButton"))
 is("autre jour demandé", PANEL[#PANEL].a, "2026-12-14")
 DECODE.log = { Entries = { { t = 1000, by = "Admin", cmd = "GiveCash", ok = true, job = "a", env = "DEV" } } }
 NET.Client.AdminPanelData:Fire("Log", "log")
+click(at("FilterMe"))
+is("filtre ME : l'habillage du choix", at("FilterMe.Fill_4").Visible and not at("FilterAll.Fill_4").Visible, true)
+click(at("FilterAll"))
 is("journal", find(copies(at("LogList"))[1], "Action").Text, "GiveCash")
 
--- Joueurs : recherche, choix
+-- Joueurs : recherche (téléphone seulement), choix
+local players
 if PHONE then
 	click(at("PlayerMenuButton"))
 	is("volet des joueurs ouvert, l'autre fermé", at("PlayerMenu").Visible and not at("LiveMenu").Visible, true)
+	local function rect(object, x, y, w, h)
+		object.AbsolutePosition, object.AbsoluteSize = Vector2.new(x, y), Vector2.new(w, h)
+	end
+	rect(at("PlayerMenu.Fill"), 100, 100, 200, 200)
+	rect(at("PlayerMenuButton"), 100, 50, 100, 40)
+	local dim = at("PlayerMenu.Dim")
+	local function touch(x, y)
+		dim.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector2.new(x, y) })
+	end
+	touch(150, 150)
+	touch(150, 60)
+	is("un appui dans le volet, ou sur son bouton, ne le ferme pas", at("PlayerMenu").Visible, true)
+	touch(10, 10)
+	is("un appui à côté le ferme", at("PlayerMenu").Visible, false)
+	click(at("PlayerMenuButton"))
+	players = copies(at("PlayerList"))
+	is("soi : nom et pseudo", find(players[1], "EntryName").Text .. "|" .. find(players[1], "UserLabel").Text, "Admin|@Admin  (you)")
+	is("Bob : nom et pseudo", find(players[2], "EntryName").Text .. "|" .. find(players[2], "UserLabel").Text, "Bobby|@Bob")
+	is("tête du joueur", find(players[2], "Avatar").Image, "rbxthumb://2")
+	at("PlayerSearchBox").Text = "bOBb"
+	is("recherche sur le nom affiché", #copies(at("PlayerList")) == 1 and find(copies(at("PlayerList"))[1], "EntryName").Text, "Bobby")
+	at("PlayerSearchBox").Text = ""
 end
-local players = copies(at("PlayerList"))
-is("deux joueurs", #players, 2)
-is("nom affiché et pseudo", find(players[2], "EntryName").Text .. "|" .. find(players[2], "UserLabel").Text, "Bobby|@Bob")
-is("tête du joueur", find(players[2], "Avatar").Image, "rbxthumb://2")
-at("PlayerSearchBox").Text = "bOBb"
 players = copies(at("PlayerList"))
-is("recherche sur le nom affiché", #players == 1 and find(players[1], "EntryName").Text, "Bobby")
-click(players[1])
-at("PlayerSearchBox").Text = ""
+is("deux joueurs", #players == 2 and find(players[1], "EntryName").Text, if PHONE then "Admin" else "Admin (you)")
+click(players[2])
 players = copies(at("PlayerList"))
 is("Bob choisi", find(players[2], "Selected").Visible and not find(players[1], "Selected").Visible, true)
+is("Bob sur GIVE", at("GiveButton.Label").Text, "Give to Bobby")
 if PHONE then
 	is("choisir ferme le volet", at("PlayerMenu").Visible, false)
-	is("cible dans l'en-tête", at("TargetChipLabel").Text, "Target: Bobby (@Bob)")
+	is("Bob dans l'en-tête", at("TargetChipLabel").Text .. at("PlayerMenuButton.Avatar").Image, "Bobbyrbxthumb://2")
 end
 click(at("GiveCashButton"))
 is("don à Bob", last(SENT), "GiveCash|Bob|1500000|nil|nil")
@@ -375,4 +458,22 @@ is("rouvert, même écran", gui.Enabled, true)
 is("pas de liste en double", #copies(at("EventList")), 14)
 CLOSERS[gui]()
 is("fermé par SetCloser", gui.Enabled, false)
+
+-- MEGA : le panneau d'avant (v10), sur sa page Mega, même cible ; fermer et rouvrir rend la v16
+click(hudButton)
+click(at("MegaKindButton"))
+local old = PLAYER_GUI:FindFirstChild("UI_Admin")
+is("MEGA : v16 fermée, panneau d'avant ouvert", old.Enabled and not gui.Enabled, true)
+is("MEGA : page des boosts d'un joueur", shownIn(old) == "GiveSection" and find(old, "TargetBoostSection").Visible, true)
+find(old, "MegaLuckBox").Text = "250"
+click(find(old, "MegaLuckButton"))
+is("MEGA LUCK à Bob", last(SENT), "MegaLuck|Bob|250|nil|nil")
+click(find(old, "Tabs.TitlesTab"))
+is("titres de la semaine là aussi", find(old, "WeeklyList") ~= nil and find(old, "TitlesSection").Visible, true)
+click(find(old, "CloseButton"))
+click(hudButton)
+local again = PLAYER_GUI:FindFirstChild(gui.Name)
+is("rouvert : la v16", again.Enabled and not old.Enabled, true)
+is("copie neuve, pas de liste en double", again ~= gui and #copies(find(again, "EventList")), 14)
+is("même cible", find(again, "GiveButton.Label").Text, "Give to Bobby")
 print(`banc adminv16 {N} : {CHECKS()}`)

@@ -921,7 +921,9 @@ refreshPlayers = function(current: Screen)
 			current.targetLabel.Text = text
 		end
 	end
-	if current.chipLabel then
+	if current.v16 ~= nil then
+		PanelV16.PaintTarget(current.v5) -- L-1055 : la v16 n'écrit que le nom de la cible
+	elseif current.chipLabel then
 		current.chipLabel.Text = text
 	end
 	local entries: { Entry } = { { Id = tostring(localPlayer.UserId), Label = `{localPlayer.Name} (you)` } }
@@ -957,7 +959,7 @@ refreshChoices = function(current: Screen)
 		end
 	end
 	if current.v16 ~= nil then
-		PanelV16.PaintKind(current.v5, current.kindButtons[kind.button])
+		PanelV16.PaintKind(current.v5, current.kindButtons, kind.button)
 	end
 	local isItem = kind.list == "Items"
 	if current.mutationTitle then
@@ -997,8 +999,8 @@ refreshChoices = function(current: Screen)
 			local id = copy:GetAttribute("EntryId")
 			local icon = Find.path(copy, "ItemIcon")
 			local image = if type(id) == "string" then iconFor(kind.list, id) else nil
-			if image ~= nil and icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
-				(icon :: any).Image = image
+			if (image ~= nil or current.v16 ~= nil) and icon and (icon:IsA("ImageLabel") or icon:IsA("ImageButton")) then
+				(icon :: any).Image = image or "" -- L-1055 : jamais l'image d'exemple de la v16
 			end
 		end
 	end
@@ -1695,6 +1697,9 @@ bindRunning = function(current: Screen, gui: ScreenGui, root: Instance, hasTheme
 			end
 		end
 		for index, text in texts do
+			if current.v16 ~= nil then
+				PanelV16.PaintRunning(rowCopies[index], template, ids[index])
+			end
 			local label = labelIn(rowCopies[index], "EntryName")
 			local state = if current.f2r then labelIn(rowCopies[index], "StateLabel") else nil
 			if state then
@@ -2007,6 +2012,8 @@ end
 -- L-1055 : écrans déjà branchés ; un écran ne se branche qu'une fois (ses listes seraient copiées en double).
 local used: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
+local openMega: () -> () -- L-1055 : plus bas
+
 local function bind(gui: ScreenGui)
 	local old = screen
 	if old then
@@ -2073,6 +2080,12 @@ local function bind(gui: ScreenGui)
 			activated = pressed, -- L-910 : Motion.Activated pour un bouton ; un onglet Frame de l'écran F2R aussi
 			f2r = isF2r, -- L-910 : écran F2R, rien n'y est construit
 			v16 = current.v16, -- L-1055
+			megaOn = function(): boolean
+				return TargetBoosts ~= nil and TargetBoosts.IsOn()
+			end,
+			openMega = function()
+				openMega()
+			end,
 			connect = function(connection: RBXScriptConnection)
 				table.insert(current.connections, connection)
 			end,
@@ -2198,7 +2211,18 @@ local function bind(gui: ScreenGui)
 		local button = mutationButton :: GuiButton
 		current.mutationButton = button
 		local entries = AdminLists.Entries("Mutations")
+		local ownLabel = if isV16 then labelIn(button, "Label") else nil -- L-1055 : « None » ou « No mutation », le texte de l'écran
+		local ownNone = if ownLabel then ownLabel.Text else ""
 		local function paint()
+			if ownLabel then
+				ownLabel.Text = ownNone
+				for _, entry in entries do
+					if entry.Id == mutationId and mutationId ~= "" then
+						ownLabel.Text = entry.Label
+					end
+				end
+				return
+			end
 			local text = "NONE"
 			for _, entry in entries do
 				if entry.Id == mutationId then
@@ -2236,6 +2260,10 @@ local function bind(gui: ScreenGui)
 			return
 		end
 		local kg = if weightBox then AdminController.ParseNumber(weightBox.Text) else nil
+		if current.v16 ~= nil and (weightBox == nil or weightBox.Text == "") then
+			local itemWeight = optionalShared({ "ItemWeight" })
+			kg = if itemWeight then itemWeight.Roll(Random.new(), 1) else nil -- L-1055 : « Empty = random »
+		end
 		if kg == nil then
 			setStatus("Type a weight first (10000, 10K).")
 			return
@@ -2472,6 +2500,35 @@ local function chooseV16()
 			bind(fresh(before))
 		end
 	end
+end
+
+-- L-1055 : MEGA de la v16 (pas dessiné) : le panneau d'avant, sur sa page des boosts d'un joueur, même cible ; fermé puis rouvert, la v16
+-- revient (chooseV16).
+openMega = function()
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local before = if playerGui then pickScreen(playerGui) else nil
+	if before == nil then
+		setStatus("MEGA: the previous panel is not in the game.")
+		return
+	end
+	close()
+	bind(fresh(before))
+	local current = screen
+	if current == nil then
+		return
+	end
+	isOpen = true
+	refreshPlayers(current)
+	Motion.Open(current.gui)
+	local showMega: (() -> ())? = if current.v5 ~= nil then (current.v5 :: any).showMega else nil
+	local showTab = current.showTab
+	if showTab then
+		showTab(if showMega then "GiveSection" else "TargetBoostSection")
+	end
+	if showMega then
+		showMega()
+	end
+	setStatus("Previous panel. Close and reopen to get back.")
 end
 
 local function open()

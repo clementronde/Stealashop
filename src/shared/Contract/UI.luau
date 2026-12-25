@@ -3485,7 +3485,6 @@ do
 		element("AdminAbuseSection.EventList.Template.Selected"),
 		element("AdminAbuseSection.LaunchEventButton"),
 		element("AdminAbuseSection.StopEventButton"),
-		element("AdminAbuseSection.SelectAllButton"),
 		element("AdminAbuseSection.ClearButton"),
 		element("AdminAbuseSection.MinutesBox", "TextBox"),
 		element("StatsSection.CashBox", "TextBox"),
@@ -3525,7 +3524,9 @@ do
 	local own: { [string]: { Element } } = {
 		UI_Admin_V16 = {
 			element("TargetSection.PlayerList.Template", BUTTON),
+			element("AdminAbuseSection.SelectAllButton"),
 			element("AdminAbuseSection.FactorList.Template", BUTTON),
+			element("AdminAbuseSection.FactorBox", "TextBox"),
 			element("AdminAbuseSection.ScopeThisButton"),
 			element("AdminAbuseSection.ScopeAllButton"),
 			element("AdminAbuseSection.RunningList.Template"),
@@ -3539,7 +3540,8 @@ do
 			element("LiveMenu.RunningList.Template"),
 			element("LiveMenu.RunningList.Template.StopButton"),
 			element("LiveMenu.StopAllButton"),
-			element("KindMenuButton"),
+			element("PlayerMenu.PlayerSearchBox", "TextBox"),
+			element("SearchRow.KindMenuButton"),
 			element("PowerMenuButton"),
 			element("ScopeMenuButton"),
 			element("PlayerSubTabs.SubMoneyButton"),
@@ -3548,14 +3550,11 @@ do
 			element("PlayerSubTabs.SubBaseButton"),
 		},
 	}
-	local soft = {
+	local soft: { Element } = {
 		element("ConfirmScrim"),
 		element("ConfirmDialog.DialogTitle", "TextLabel"),
 		element("ContextBar.EnvChip", "TextLabel"),
-		element("PlayerSearchBox", "TextBox"),
 		element("PlayerList.Template.EntryName", "TextLabel"),
-		element("PlayerList.Template.UserLabel", "TextLabel"),
-		element("PlayerList.Template.Avatar", "ImageLabel"),
 		element("PlayerList.Template.Selected"),
 		element("GiveSection.SearchBox", "TextBox"),
 		element("GiveSection.MutationButton"),
@@ -3564,19 +3563,32 @@ do
 		element("GiveSection.KindRow.TrailKindButton"),
 		element("GiveSection.KindRow.WeaponKindButton"),
 		element("GiveSection.KindRow.GamepassKindButton"),
-		element("AdminAbuseSection.FactorBox", "TextBox"),
+		element("GiveSection.KindRow.MegaKindButton"),
+		element("ForceSection.ForceButton"),
 		element("AdminAbuseSection.EventList.Template.StateLabel", "TextLabel"),
-		element("AdminAbuseSection.EventList.Template.ActionLabel", "TextLabel"),
 		element("AdminAbuseSection.EventList.Template.RowIcon", "ImageLabel"),
 		element("RunningList.Template.EntryName", "TextLabel"),
 		element("RunningList.Template.StateLabel", "TextLabel"),
-		element("AbuseStatus", "TextLabel"),
+		element("RunningList.Template.Icon", "ImageLabel"),
 		element("AnnounceSection.AnnounceCount", "TextLabel"),
 		element("AnnounceSection.ClearAnnounceButton"),
-		element("PollsSection.PollStatus", "TextLabel"),
-		element("PollsSection.PollResultList.Template"),
-		element("PollsSection.EndPollButton"),
-		element("MailSection.CountLabel", "TextLabel"),
+		element("PollsSection.PollLive.EndPollButton"),
+	}
+	-- Ce qu'un seul des deux écrans a (relevé du DEV v3024 : tools/ironix/bancs/adminv16-banc/place-v3024.txt).
+	local ownSoft: { [string]: { Element } } = {
+		UI_Admin_V16 = {
+			element("AdminAbuseSection.AbuseStatus", "TextLabel"),
+			element("ForceSection.WeightBox", "TextBox"),
+			element("PollsSection.PollStatus", "TextLabel"),
+			element("PollsSection.PollLive.PollResultList.Template"),
+			element("MailSection.CountLabel", "TextLabel"),
+			element("Header.RoleChip", BUTTON),
+		},
+		UI_Admin_V16_Phone = {
+			element("PlayerMenuButton.TargetChipLabel", "TextLabel"),
+			element("PlayerList.Template.UserLabel", "TextLabel"),
+			element("PlayerList.Template.Avatar", "ImageLabel"),
+		},
 	}
 	for name, elements in own do
 		local needed = table.clone(both)
@@ -3586,6 +3598,7 @@ do
 		for note, list in {
 			["écran v16 incomplet : le panneau d'aujourd'hui s'ouvre (L-1055)"] = needed,
 			["la v16 s'ouvre sans lui (L-1055)"] = soft,
+			["cet écran s'ouvre sans lui (L-1055)"] = ownSoft[name],
 		} :: { [string]: { Element } } do
 			for _, entry in list do
 				local template = if string.match(entry.Path, "%.Template$") then true else nil

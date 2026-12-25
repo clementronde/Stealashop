@@ -71,7 +71,7 @@ local HeistFeel = {
 		KeepHud = { "HeistTimer" }, -- le chrono (V0 : GuardMeter est caché depuis le 13/11)
 	},
 	-- Écrans jamais masqués (messages et alertes du serveur, tutoriel, admin) : V0.
-	NeverMask = { "UI_Notify", "UI_Toast", "UI_TheftAlert", "UI_Tutorial", "UI_Admin", "UI_Loading" },
+	NeverMask = { "UI_Notify", "UI_Toast", "UI_TheftAlert", "UI_Tutorial", "UI_Admin", "UI_Admin_V16", "UI_Admin_V16_Phone", "UI_Loading" },
 	MaskRefresh = 0.2, -- V0 : écrans revus toutes les 0,2 s (copie neuve, ResetOnSpawn)
 	-- Le vigile qui poursuit en rouge (L-182 point 9) : un Highlight du client, chez ce joueur seulement.
 	Highlight = {

@@ -543,7 +543,9 @@ function PanelV5.BindBase(ctx: any)
 		local function show(level: number?)
 			local text = if level ~= nil then tostring(level) else "?"
 			if label and label:IsA("TextLabel") then
-				label.Text = `LV {text}`
+				-- L-1055 : écran v16, le texte de Clément avec le vrai niveau
+				local sample: string? = if ctx.v16 ~= nil then ctx.v16.levels[label.Name] else nil
+				label.Text = if sample ~= nil then (string.gsub(sample, "%d+", text, 1)) else `LV {text}`
 			elseif box and box:IsA("TextBox") and not box:IsFocused() then
 				box.Text = text
 			end

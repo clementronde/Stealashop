@@ -115,6 +115,7 @@ local function paintPoll()
 	end)
 	local status = "No poll running."
 	local live = false
+	local endText = "End poll"
 	local fixes = fixesOn()
 	local ended = false
 	if data and type(data.Id) == "string" and data.Id ~= "" then
@@ -134,6 +135,7 @@ local function paintPoll()
 			live = true
 			local left = math.max(0, math.ceil((tonumber(data.EndsAt) or 0) - Workspace:GetServerTimeNow()))
 			status = `Poll running · {left} s left · {total} vote{if total == 1 then "" else "s"}`
+			endText = `End poll ({left // 60}:{string.format("%02d", left % 60)})`
 			if ctx.f2r == true then
 				-- L-918 (v10, RichText) : « RUNNING » en vert, le reste en blanc
 				status = `RUNNING<font color="#FFFFFF"> · {total} votes · {left // 60}:{string.format("%02d", left % 60)} left</font>`
@@ -141,6 +143,9 @@ local function paintPoll()
 		end
 	end
 	tools.setText(root, "PollStatus", status)
+	if ctx.v16 ~= nil and ctx.v16.phone then
+		tools.setText(root, "EndPollButton.Label", endText) -- L-1055 : téléphone, pas de PollStatus : le temps est sur le bouton
+	end
 	-- L-918 (maquette F2R v10) : PollLive (résultats, PollStatus, END POLL), posé par-dessus le formulaire, montré pendant un sondage.
 	local panel = Find.path(root, "PollLive")
 	if panel and panel:IsA("GuiObject") then

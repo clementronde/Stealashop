@@ -17,7 +17,11 @@
 --     (PlayerSubTabs). TargetSection (ordinateur) : pages Give, Player et Reset.
 --   - Téléphone : PlayerMenu, LiveMenu et KindRow sont des volets ouverts par leur bouton ; PowerMenuButton et ScopeMenuButton
 --     passent à la valeur suivante.
---   - Onglet Mega de GIVE caché tant que TargetBoostSection n'est pas dans l'écran.
+--   - Mega de GIVE n'est pas dessiné dans la v16 : MegaKindButton ouvre le panneau d'avant sur cette page (ctx.openMega) ; fermer et
+--     rouvrir le panneau rend la v16.
+--   - Annonce : la v16 n'a pas de choix de portée, elle part à tous les serveurs.
+--   - Textes d'exemple de Clément remplacés : son joueur « Night Owl » (partout où il l'a écrit) devient la cible ; les autres au fur et
+--     à mesure (sélection, puissance, portée, en cours…). ForceSection sans poids tapé : un poids tiré au hasard (« Empty = random »).
 --
 -- API (AdminController) :
 --   PanelV16.Pick(playerGui) -> ScreenGui?              l'écran v16 à ouvrir sur cet appareil ; nil : le panneau d'aujourd'hui
@@ -33,7 +37,10 @@
 --   PanelV16.StatusText(commandId, ok, message) -> string   réponses d'un même LAUNCH réunies
 --   PanelV16.PlayerEntries(ctx) -> { Entry }            joueurs gardés par PlayerSearchBox
 --   PanelV16.PaintPlayers(copies)
--- ctx : celui du panneau v5 (Admin/PanelV5), plus v16 (State).
+--   PanelV16.PaintTarget(ctx)                           le nom et la tête de la cible, partout où l'écran les montre
+--   PanelV16.PaintKind(ctx, buttons, chosen)            sorte de GIVE choisie
+--   PanelV16.PaintRunning(copy, template, id)           icône d'un rang de RunningList
+-- ctx : celui du panneau v5 (Admin/PanelV5), plus v16 (State), megaOn() et openMega().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -47,6 +54,14 @@ local AdminAbuse = require(Shared:WaitForChild("Config"):WaitForChild("AdminAbus
 local LiveEvents = require(Shared:WaitForChild("Config"):WaitForChild("LiveEvents")) :: any
 local PanelV5 = require(script.Parent:WaitForChild("PanelV5")) :: any
 
+local Titles: any = (function(): any
+	local module = Shared:WaitForChild("Config"):FindFirstChild("Titles")
+	local ok, value = pcall(function(): any
+		return if module then (require :: any)(module) else nil
+	end)
+	return if ok and type(value) == "table" and type(value.ById) == "table" then value else nil
+end)()
+
 type Entry = { Id: string, Label: string }
 type EventEntry = { Id: string, Label: string, Kind: string, Key: string, Icon: string? } -- Kind : « Theme », « Boost » ou « Event »
 type Order = { command: string, value: number?, text: string, text2: string? }
@@ -57,6 +72,8 @@ export type State = {
 	selected: { [string]: boolean }, -- EntryId de EventList
 	pending: (() -> ())?, -- ce que lance YES
 	drawers: { GuiObject },
+	names: { { label: any, text: string } }, -- étiquettes où Clément a écrit SAMPLE_PLAYER, avec leur texte
+	levels: { [string]: string }, -- <Ligne>LevelLabel → son texte d'exemple (le nombre y est remplacé ; Admin/PanelV5)
 }
 
 local PanelV16 = {}
@@ -84,6 +101,9 @@ local SUB_TABS: { [string]: string } = {
 }
 local DRAWERS: { [string]: string } = { PlayerMenuButton = "PlayerMenu", LiveMenuButton = "LiveMenu", KindMenuButton = "GiveSection.KindRow" }
 local RICH_LABELS = { "TargetLabel", "BoostStatus", "PollStatus", "ConfirmText" } -- textes que le code écrit avec des balises
+local SAMPLE_PLAYER = "Night Owl"
+local FILLED_LATER = { "AbuseStatus", "CountLabel", "PollStatus", "TreadmillLevelLabel", "ShopLevelLevelLabel", "RayonsLevelLabel" }
+local MODEL_ICON = "Theme:Cloverfall" -- l'événement dont l'image est dans les modèles d'EventList et de RunningList
 local ALL_MARGIN = 0.5 -- s de plus que Admin.EventsAll.Cooldown entre deux StartEventAll
 
 local localPlayer = Players.LocalPlayer
@@ -119,7 +139,81 @@ local function hook(ctx: any, root: Instance, path: string, handler: () -> ())
 	end
 end
 
--- Texte d'un bouton de volet : son étiquette Label, sinon toutes ses étiquettes, sinon le sien.
+local function factorText(value: number): string
+	return (string.gsub(AdminAbuse.FactorText(value), "×", "x")) -- la v16 écrit « x2 »
+end
+
+-- Boutons dont un seul est choisi (portée, filtres), posés par Clément sans enfant Selected : `chosen` porte l'habillage du choix (ses
+-- cadres Fill, Rim…), les autres l'habillage au repos. Chacun reçoit une copie de l'habillage qui lui manque ; l'attribut Selected
+-- (Admin/PanelV5, PanelV6 et ce module le posent) dit lequel se voit.
+local function dress(chosen: Instance?, others: { Instance })
+	local rest = others[1]
+	if chosen == nil or #others == 0 or chosen:FindFirstChild("Selected", true) ~= nil then
+		return
+	end
+	local function parts(button: Instance): { GuiObject }
+		local found: { GuiObject } = {}
+		for _, child in button:GetChildren() do
+			if child:IsA("Frame") then
+				table.insert(found, child)
+			end
+		end
+		return found
+	end
+	local function color(button: Instance): any
+		local label = button:FindFirstChild("Label")
+		return if label and label:IsA("TextLabel") then label.TextColor3 else nil
+	end
+	local onModel, offModel = parts(chosen), parts(rest)
+	local onColor, offColor = color(chosen), color(rest)
+	local buttons = table.clone(others)
+	table.insert(buttons, chosen)
+	local looks: { { button: Instance, on: { GuiObject }, off: { GuiObject } } } = {}
+	for _, button in buttons do
+		local own = parts(button)
+		local copies: { GuiObject } = {}
+		for _, part in if button == chosen then offModel else onModel do
+			local copy: GuiObject = part:Clone()
+			table.insert(copies, copy)
+		end
+		table.insert(looks, { button = button, on = if button == chosen then own else copies, off = if button == chosen then copies else own })
+	end
+	for _, look in looks do
+		for _, set in { look.on, look.off } do
+			for _, part in set do
+				part.Parent = look.button
+			end
+		end
+		local function paint()
+			local on = look.button:GetAttribute("Selected") == true
+			for _, part in look.on do
+				part.Visible = on
+			end
+			for _, part in look.off do
+				part.Visible = not on
+			end
+			local label = look.button:FindFirstChild("Label")
+			if label and label:IsA("TextLabel") and onColor ~= nil and offColor ~= nil then
+				label.TextColor3 = if on then onColor else offColor
+			end
+		end
+		look.button:GetAttributeChangedSignal("Selected"):Connect(paint)
+		paint()
+	end
+end
+
+local function findAll(root: Instance, names: { string }): { Instance }
+	local found: { Instance } = {}
+	for _, name in names do
+		local object = Find.path(root, name)
+		if object then
+			table.insert(found, object)
+		end
+	end
+	return found
+end
+
+-- Texte d'un bouton : son étiquette Label.
 local function setMenuText(button: Instance?, text: string)
 	if button == nil then
 		return
@@ -127,17 +221,6 @@ local function setMenuText(button: Instance?, text: string)
 	local label = Find.path(button, "Label")
 	if label and label:IsA("TextLabel") then
 		label.Text = text
-	else
-		local written = false
-		for _, child in button:GetDescendants() do
-			if child:IsA("TextLabel") then
-				child.Text = text
-				written = true
-			end
-		end
-		if not written and button:IsA("TextButton") then
-			button.Text = text
-		end
 	end
 end
 
@@ -197,6 +280,45 @@ function PanelV16.Prepare(gui: ScreenGui): State
 			label.RichText = true
 		end
 	end
+	local state: State = {
+		phone = gui.Name == PHONE_SCREEN, page = "", sub = PLAYER_PAGE, selected = {}, pending = nil, drawers = {}, names = {}, levels = {},
+	}
+	for _, label in gui:GetDescendants() do
+		if (label:IsA("TextLabel") or label:IsA("TextButton")) and string.find((label :: any).Text, SAMPLE_PLAYER, 1, true) then
+			table.insert(state.names, { label = label, text = (label :: any).Text })
+		end
+	end
+	for _, name in FILLED_LATER do
+		local label = Find.path(gui, name)
+		if label and label:IsA("TextLabel") then
+			if string.find(label.Text, "%d") then
+				state.levels[name] = label.Text
+			end
+			label.Text = ""
+		end
+	end
+	dress(Find.path(gui, "AdminAbuseSection.ScopeThisButton"), findAll(gui, { "AdminAbuseSection.ScopeAllButton" }))
+	dress(Find.path(gui, "LogSection.FilterAll"), findAll(gui, { "LogSection.FilterMe", "LogSection.FilterBans", "LogSection.FilterEvents" }))
+	dress(Find.path(gui, "KindRow.ItemKindButton"), findAll(gui, {
+		"KindRow.BoxKindButton", "KindRow.WeaponKindButton", "KindRow.TrailKindButton", "KindRow.GamepassKindButton", "KindRow.PotionKindButton",
+	}))
+	-- Titres : seul TESTER porte l'anneau du choix ; les autres en reçoivent une copie (Admin/TargetBoosts l'allume sur le choisi).
+	local ring = Find.path(gui, "TitlesSection.TitleTesterButton.Selected")
+	for _, button in findAll(gui, { "TitleOwnerButton", "TitleOgButton", "TitleVipButton" }) do
+		if ring and button:FindFirstChild("Selected") == nil then
+			ring:Clone().Parent = button
+		end
+	end
+	for _, button in findAll(gui, { "TitleOwnerButton", "TitleOgButton", "TitleTesterButton", "TitleVipButton" }) do
+		show(button:FindFirstChild("Selected"), false)
+	end
+	-- Rôle de l'admin : son titre équipé, sinon rien (l'exemple dit OWNER à tout le monde).
+	local role = Find.path(gui, "Header.RoleChip")
+	if role then
+		local title = if Titles then Titles.ById[localPlayer:GetAttribute(Titles.EquippedAttribute) or ""] else nil
+		show(role, title ~= nil)
+		setMenuText(role, if title then title.Label else "")
+	end
 	-- Fenêtre comme UI_Admin : du groupe des menus (Motion, manette), et le reste de l'UI caché (PanelFocus la connaît par son nom).
 	if gui:GetAttribute("ScreenGroup") == nil then
 		gui:SetAttribute("ScreenGroup", "Menu")
@@ -204,7 +326,7 @@ function PanelV16.Prepare(gui: ScreenGui): State
 	if gui:GetAttribute("Focus") == nil then
 		gui:SetAttribute("Focus", true)
 	end
-	return { phone = gui.Name == PHONE_SCREEN, page = "", sub = PLAYER_PAGE, selected = {}, pending = nil, drawers = {} }
+	return state
 end
 
 ------------------------------------------------------------------------------
@@ -251,14 +373,24 @@ function PanelV16.ShowPage(ctx: any, page: string)
 	for _, name in PLAYER_SECTIONS do
 		show(Find.path(body, name), page == PLAYER_PAGE and (not state.phone or name == state.sub))
 	end
+	show(Find.path(body, "ForceSection"), page == "GiveSection") -- « My next box » : l'objet choisi dans GIVE
 	show(Find.path(ctx.gui, "PlayerSubTabs"), state.phone and page == PLAYER_PAGE)
 	for name, section in SUB_TABS do
 		mark(Find.path(ctx.gui, `PlayerSubTabs.{name}`), section == state.sub)
 	end
-	if not state.phone then
-		show(Find.path(ctx.gui, "TargetSection"), TARGET_PAGES[page] == true)
+	local target = TARGET_PAGES[page] == true
+	if state.phone then
+		show(Find.path(ctx.gui, "Header.PlayerMenuButton"), target) -- l'un ou l'autre, comme la page Events de Clément
+		show(Find.path(ctx.gui, "Header.LiveMenuButton"), not target)
+	else
+		show(Find.path(ctx.gui, "TargetSection"), target)
 	end
 	PanelV16.Reset(ctx)
+end
+
+local function over(object: GuiObject, point: Vector3): boolean
+	local from, size = object.AbsolutePosition, object.AbsoluteSize
+	return point.X >= from.X and point.X <= from.X + size.X and point.Y >= from.Y and point.Y <= from.Y + size.Y
 end
 
 function PanelV16.Bind(ctx: any)
@@ -275,7 +407,8 @@ function PanelV16.Bind(ctx: any)
 		closeConfirm(ctx)
 	end)
 	if Find.path(gui, "GiveSection.TargetBoostSection") == nil then
-		show(Find.path(gui, "KindRow.MegaKindButton"), false) -- rien derrière cet onglet
+		show(Find.path(gui, "KindRow.MegaKindButton"), ctx.megaOn())
+		hook(ctx, gui, "KindRow.MegaKindButton", ctx.openMega)
 	end
 	if state.phone then
 		for button, path in DRAWERS do
@@ -287,6 +420,16 @@ function PanelV16.Bind(ctx: any)
 					PanelV16.CloseDrawers(ctx)
 					drawer.Visible = open
 				end)
+				-- Un appui sur le voile, hors du volet et de son bouton, le referme.
+				local dim, panel, opener = drawer:FindFirstChild("Dim"), drawer:FindFirstChild("Fill"), Find.path(gui, button)
+				if dim and dim:IsA("GuiObject") and panel and panel:IsA("GuiObject") and opener and opener:IsA("GuiObject") then
+					ctx.connect(dim.InputBegan:Connect(function(input: InputObject)
+						local touch = input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1
+						if touch and not over(panel, input.Position) and not over(opener, input.Position) then
+							drawer.Visible = false
+						end
+					end))
+				end
 			end
 		end
 		local kindRow = Find.path(gui, "GiveSection.KindRow") :: Instance
@@ -307,15 +450,14 @@ function PanelV16.Bind(ctx: any)
 	PanelV16.Reset(ctx)
 end
 
--- Téléphone : la sorte choisie s'écrit sur KindMenuButton (le volet des sortes est fermé), avec le texte de son propre bouton.
-function PanelV16.PaintKind(ctx: any, button: Instance?)
-	if not ctx.v16.phone or button == nil then
-		return
+-- Sorte choisie ; téléphone : écrite aussi sur KindMenuButton (le volet des sortes est fermé), avec le texte de son propre bouton.
+function PanelV16.PaintKind(ctx: any, buttons: { [string]: GuiButton }, chosen: string)
+	for name, button in buttons do
+		mark(button, name == chosen)
 	end
-	local label = Find.path(button, "Label") or button:FindFirstChildWhichIsA("TextLabel", true) or button
-	local text: string = if label:IsA("TextLabel") or label:IsA("TextButton") then (label :: any).Text else ""
-	if text ~= "" then
-		setMenuText(Find.path(ctx.gui, "KindMenuButton"), text)
+	local label = if buttons[chosen] then Find.path(buttons[chosen], "Label") else nil
+	if label and label:IsA("TextLabel") then
+		setMenuText(Find.path(ctx.gui, "KindMenuButton"), label.Text)
 	end
 end
 
@@ -326,6 +468,11 @@ end
 local scopes: { [string]: boolean } = {} -- clé de section → THIS SERVER ; gardé entre deux ouvertures, comme le panneau v5
 
 function PanelV16.Scope(ctx: any, section: Instance, key: string): () -> boolean
+	if #findAll(section, { "ScopeThisButton", "ScopeAllButton", "ScopeMenuButton" }) == 0 then
+		return function(): boolean
+			return false -- pas de choix dans cette page (« Send to all servers »)
+		end
+	end
 	if scopes[key] == nil then
 		scopes[key] = true
 	end
@@ -333,7 +480,7 @@ function PanelV16.Scope(ctx: any, section: Instance, key: string): () -> boolean
 		scopes[key] = here
 		mark(Find.path(section, "ScopeThisButton"), here)
 		mark(Find.path(section, "ScopeAllButton"), not here)
-		setMenuText(Find.path(section, "ScopeMenuButton"), if here then "SCOPE: THIS SERVER" else "SCOPE: ALL SERVERS")
+		setMenuText(Find.path(section, "ScopeMenuButton"), if here then "To: this server" else "To: all servers")
 	end
 	hook(ctx, section, "ScopeThisButton", function()
 		choose(true)
@@ -488,17 +635,23 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 
 	local function paint()
 		local running = runningNow()
+		local live = 0
+		for _ in running do
+			live += 1
+		end
 		for index, copy in list.copies do
 			local entry = entries[index]
-			local on = state.selected[entry.Key] == true
 			local left = running[entry.Key]
-			local once = entry.Kind == "Event" and LiveEvents.ById[entry.Id] == nil
 			copy.Visible = allowed(entry)
-			mark(copy, on)
+			mark(copy, state.selected[entry.Key] == true)
 			copy:SetAttribute("Running", left ~= nil)
-			setText(copy, "StateLabel", if left == nil then (if once then "ONE SHOT" else "OFF")
-				elseif left > 0 then `RUNNING {LiveEvents.FormatTimer(left)}` else "RUNNING")
-			setText(copy, "ActionLabel", if on then "SELECTED" else "SELECT")
+			-- Au repos, rien : StateLabel et ActionLabel de Clément sont vides, l'anneau et la coche disent le choix.
+			setText(copy, "StateLabel", if left == nil then "" elseif left > 0 then `Live {LiveEvents.FormatTimer(left)}` else "Live")
+		end
+		setMenuText(Find.path(ctx.gui, "LiveMenuButton"), `Live: {live}`)
+		if state.phone then
+			local count = #chosen()
+			setMenuText(Find.path(section, "ClearButton"), if count > 0 then `Clear ({count})` else "Clear")
 		end
 	end
 
@@ -514,9 +667,8 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 	end)
 	for index, copy in list.copies do
 		local icon = Find.path(copy, "RowIcon")
-		if icon and icon:IsA("ImageLabel") then
-			-- L'image du modèle est celle d'un seul événement : sans icône connue (Config), rien plutôt qu'une fausse.
-			icon.Image = entries[index].Icon or ""
+		if icon and icon:IsA("ImageLabel") and entries[index].Key ~= MODEL_ICON then
+			icon.Image = entries[index].Icon or "" -- sans icône connue (Config) : rien, jamais celle d'un autre
 		end
 	end
 	paint()
@@ -526,7 +678,7 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 	local factorBox = ctx.textBox(section, "FactorBox")
 	local presets: { Entry } = {}
 	for _, preset in AdminAbuse.Presets do
-		table.insert(presets, { Id = tostring(preset), Label = AdminAbuse.FactorText(preset) })
+		table.insert(presets, { Id = tostring(preset), Label = factorText(preset) })
 	end
 	local factors = if state.phone then nil else ctx.listOf(section, "FactorList.Template")
 	local function paintFactor()
@@ -536,7 +688,7 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 				mark(copy, typed == "" and tonumber(copy:GetAttribute("EntryId")) == factor)
 			end
 		end
-		setMenuText(Find.path(section, "PowerMenuButton"), `POWER: {AdminAbuse.FactorText(if typed ~= "" then AdminAbuse.ParseFactor(typed) or factor else factor)}`)
+		setMenuText(Find.path(section, "PowerMenuButton"), `Boost {factorText(factor)}`)
 	end
 	local function setFactor(value: number)
 		factor = value
@@ -675,7 +827,7 @@ function PanelV16.PlayerEntries(ctx: any): { Entry }
 			table.insert(entries, { Id = tostring(player.UserId), Label = label })
 		end
 	end
-	add(localPlayer, `{localPlayer.DisplayName} (you)`)
+	add(localPlayer, if ctx.v16.phone then localPlayer.DisplayName else `{localPlayer.DisplayName} (you)`) -- téléphone : UserLabel le dit
 	for _, player in Players:GetPlayers() do
 		if player ~= localPlayer then
 			add(player, player.DisplayName)
@@ -686,30 +838,66 @@ end
 
 local heads: { [number]: string } = {}
 
+local function paintHead(avatar: Instance?, userId: number)
+	if avatar == nil or not avatar:IsA("ImageLabel") then
+		return
+	end
+	local image = avatar
+	image:SetAttribute("UserId", userId)
+	image.Image = heads[userId] or ""
+	if heads[userId] == nil then
+		task.spawn(function()
+			local ok, head = pcall(function(): any
+				return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
+			end)
+			if ok and type(head) == "string" then
+				heads[userId] = head
+				if image:GetAttribute("UserId") == userId then
+					image.Image = head
+				end
+			end
+		end)
+	end
+end
+
+function PanelV16.PaintTarget(ctx: any)
+	local who: Player = ctx.chosen()
+	for _, entry in ctx.v16.names do
+		local name: string = if entry.label.RichText == true then ctx.richEscape(who.DisplayName) else who.DisplayName
+		entry.label.Text = string.gsub(entry.text, SAMPLE_PLAYER, function(): string
+			return name
+		end)
+	end
+	paintHead(Find.path(ctx.gui, "PlayerMenuButton.Avatar"), who.UserId)
+end
+
+-- Icône d'un rang « en cours » (`id` : celui d'AdminController) : celle de Config, celle du modèle pour CLOVERFALL, sinon rien.
+function PanelV16.PaintRunning(copy: Instance, template: Instance, id: string)
+	local icon, model = Find.path(copy, "Icon"), Find.path(template, "Icon")
+	if icon == nil or model == nil or not icon:IsA("ImageLabel") or not model:IsA("ImageLabel") then
+		return
+	end
+	local boost = AdminAbuse.ById[id]
+	local image: string? = if boost then boost.Icon else nil
+	if id == AdminAbuse.ThemeStopId then
+		local theme = AdminAbuse.ReadTheme(Workspace, Workspace:GetServerTimeNow())
+		image = if theme and `Theme:{theme.Theme.Id}` == MODEL_ICON then model.Image else nil
+	elseif id == `Event:{Admin.StopLiveEvent}` then
+		local pill = LiveEvents.Pills[Workspace:GetAttribute(LiveEvents.IdAttribute) or ""]
+		image = if pill then pill.Icon else nil
+	end
+	icon.Image = image or ""
+end
+
 function PanelV16.PaintPlayers(copies: { GuiButton })
 	for _, copy in copies do
 		local userId = tonumber(copy:GetAttribute("EntryId")) or 0
 		for _, player in Players:GetPlayers() do
 			if player.UserId == userId then
-				setText(copy, "UserLabel", `@{player.Name}`)
+				setText(copy, "UserLabel", if player == localPlayer then `@{player.Name}  (you)` else `@{player.Name}`)
 			end
 		end
-		local avatar = Find.path(copy, "Avatar")
-		if avatar and avatar:IsA("ImageLabel") then
-			local image = avatar
-			image.Image = heads[userId] or ""
-			if heads[userId] == nil then
-				task.spawn(function()
-					local ok, head = pcall(function(): any
-						return Players:GetUserThumbnailAsync(userId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size48x48)
-					end)
-					if ok and type(head) == "string" then
-						heads[userId] = head
-						image.Image = head
-					end
-				end)
-			end
-		end
+		paintHead(Find.path(copy, "Avatar"), userId)
 	end
 end
 

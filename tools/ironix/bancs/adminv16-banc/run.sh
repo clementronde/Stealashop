@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Banc adminv16 (L-1055, Clément 22/12 ; Features.AdminV16 / AdminV16Dev) : le VRAI AdminController, ses modules Admin/* et le vrai
-# Contract/UI, sur le faux Roblox du banc adminf2r et les deux écrans v16 refaits d'après la fiche de Clément (ecran.luau).
+# Contract/UI, sur le faux Roblox du banc adminf2r et les deux écrans v16 tels qu'ils sont dans la place (place-v3024.txt).
 #   P ordinateur, T téléphone : chaque page, chaque commande (attentes en littéraux), sélection, confirmations, recherche.
 #   C coupé, A écran absent, I écran incomplet : le panneau d'aujourd'hui, la v16 pas touchée. R : retour d'un écran à l'autre.
 #   M : mutants de PanelV16 et d'AdminController, chacun doit rougir (sauté : MUTANTS=0).
@@ -10,6 +10,7 @@ H="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-$(cd "$H/../../../.." && pwd)}"
 ROOT="${ROOT%/src}"
 if command -v cygpath >/dev/null 2>&1; then ROOT="$(cygpath -u "$ROOT")"; fi
+SPEC="$H/../../../clement/f2r_ui_admin_pret.luau"
 LUAU="${LUAU:-$HOME/.rokit/bin/luau.exe}"
 NAME="banc adminv16"
 T="$(mktemp -d)"
@@ -35,9 +36,12 @@ monter() { # $1 = sortie, $2 = src, $3 = réglages (luau), $4 = fichier de tests
 				printf '\n]==========]\n'
 			fi
 		done
+		# Panneau en service (v10, UI_Admin) : SPEC de la maquette de Clément, comme dans le banc adminf2r.
+		awk '/^local SPEC = \{/{f=1} f{print} f&&/^\}$/{exit}' "$SPEC" | tr -d '\r' | sed '1s/^local SPEC = {/function SPEC_FN() return {/; $s/^}$/} end/'
 		printf '%s\n' "$3"
 		tr -d '\r' < "$H/../adminf2r-banc/faux.luau"
 		echo 'function CHECKS() return `{checks} vérification(s), {fails} échec(s)` end'
+		echo 'PLACE = [==========['; tr -d '\r' < "$H/place-v3024.txt"; echo ']==========]'
 		tr -d '\r' < "$H/ecran.luau"
 		tr -d '\r' < "$H/$4"
 	} > "$1"
@@ -96,7 +100,14 @@ if [ "${MUTANTS:-1}" != "0" ]; then
 	mutant "délai du serveur ignoré" P "$V16" 'local cooldown = Admin.EventsAll.Cooldown + ALL_MARGIN' 'local cooldown = 0'
 	mutant "STOP n'annule pas l'envoi" P "$V16" '	run += 1' '	run += 0'
 	mutant "STOP arrête aussi ce qui ne tourne pas" T "$V16" 'if running[entry.Key] == nil then' 'if false then'
-	mutant "recherche sans effet" P "$V16" 'if query == "" or' 'if true or'
+	mutant "recherche sans effet" T "$V16" 'if query == "" or' 'if true or'
+	mutant "annonce sur ce serveur" P "$V16" "			return false -- pas de choix" "			return true -- pas de choix"
+	mutant "habillage du choix figé" P "$V16" 'local on = look.button:GetAttribute("Selected") == true' 'local on = false'
+	mutant "nom d'exemple laissé" T "$V16" 'entry.label.Text = string.gsub' 'local _ = string.gsub'
+	mutant "MEGA garde la v16" P "$CTRL" '		showMega()
+	end
+	setStatus' '	end
+	setStatus'
 	mutant "puissance oubliée" T "$V16" 'value = power,' 'value = 2,'
 fi
 echo "$NAME : $total vérification(s), $fails échec(s)"
