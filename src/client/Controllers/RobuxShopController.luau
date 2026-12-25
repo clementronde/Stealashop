@@ -2091,6 +2091,18 @@ local function buy(card: Card)
 			return
 		end
 	end
+	-- 25/12 (relecture des achats) : un palier de Luck ne se vend qu'une fois la réponse de Roblox reçue pour toute l'échelle : qui a
+	-- payé la ×2 199 R$ a la ×8, et son profil ne le dit pas encore dans ses premières secondes. Joueur local de Studio (UserId
+	-- négatif) : jamais lu, il achète quand même.
+	if localPlayer.UserId > 0 and Monetization.IsLuckTier(offer.key) then
+		for _, step in Monetization.LuckTiers.Ladder do
+			if Monetization.PassByKey[step.Key].Id ~= 0 and localPlayer:GetAttribute("PassKnown" .. step.Key) ~= true then
+				reportOnce(`connu:{offer.key}`, `[RobuxShop] {offer.key} : possession de {step.Key} pas encore dite par Roblox : pas d'achat`)
+				showSoon(card, POLICY_TEXT.Retry)
+				return
+			end
+		end
+	end
 	-- a485 (L-351, Cantin le 25/11) : +4 Displays avec Monetization.ExtraStands.Gate, fenêtre d'achat ouverte par le
 	-- serveur, qui la refuse tant que l'étage de la boutique n'est pas acheté (MonetizationService, remote
 	-- PromptExtraStands) ; lueur seulement si le serveur a dit oui à la carte (attribut), sinon elle resterait Timeout s.

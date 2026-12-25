@@ -98,6 +98,9 @@ for id, price in { [9402] = 19, [9404] = 49, [9408] = 99, [9416] = 199, [9432] =
 end
 P1:SetAttribute("Income", 100)
 P1:SetAttribute("PaidRandomItems", "allowed")
+for _, key in { "DoubleLuck", "LuckTier4", "LuckTier8", "LuckTier16", "LuckTier32", "LuckTier64" } do -- 25/12 : Roblox a répondu pour l'échelle
+	P1:SetAttribute("PassKnown" .. key, true)
+end
 startClient()
 click(hudButton(HUD, "RobuxShopButton"))
 advance(0.5)

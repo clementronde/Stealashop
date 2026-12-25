@@ -120,6 +120,12 @@ moduleScript(CONTROLLERS:FindFirstChild("UI"), "UiMatch", "client/Controllers/UI
 LP_AVANT()
 P1:SetAttribute("Income", 100)
 P1:SetAttribute("PaidRandomItems", "allowed")
+local function luckKnown(on) -- 25/12 : la réponse de Roblox sur ce que le joueur possède (PassKnown<Clé>), pour toute l'échelle
+	for _, key in { "DoubleLuck", "LuckTier4", "LuckTier8", "LuckTier16", "LuckTier32", "LuckTier64" } do
+		P1:SetAttribute("PassKnown" .. key, on)
+	end
+end
+luckKnown(true)
 startClient()
 local function settle()
 	flush()
@@ -295,6 +301,17 @@ if ON then
 	end
 	P1:SetAttribute("PaidRandomItems", "allowed")
 	advance(3)
+	-- 25/12 (relecture des achats) : un seul palier sans réponse de Roblox (celui de l'ancien pass à 199 R$, par exemple) : rien ne se vend.
+	settle()
+	P1:SetAttribute("PassKnownLuckTier8", nil)
+	check(press(cardsOf(LUCK_KEYS)[1]) == 0, "possession du ×8 pas encore dite par Roblox : aucune fenêtre d'achat")
+	advance(3)
+	P1:SetAttribute("PassKnownLuckTier8", true)
+	settle()
+	if PASS ~= "zero" then
+		check(press(cardsOf(LUCK_KEYS)[1]) == 1, "réponse arrivée : la carte se vend")
+		advance(3)
+	end
 else
 	-- Interrupteur éteint (PROD) : la ×2 Luck de GamepassesSection à son prix Roblox, textes de Clément, aucun palier.
 	for i = 0, 6 do

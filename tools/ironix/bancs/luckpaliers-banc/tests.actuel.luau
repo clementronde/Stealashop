@@ -12,6 +12,12 @@ local function luckCards()
 	end
 	return table.concat(out, " ")
 end
+local function luckKnown(on) -- 25/12 : la réponse de Roblox sur ce que le joueur possède (PassKnown<Clé>), pour toute l'échelle
+	for _, key in { "DoubleLuck", "LuckTier4", "LuckTier8", "LuckTier16", "LuckTier32", "LuckTier64" } do
+		P1:SetAttribute("PassKnown" .. key, on)
+	end
+end
+luckKnown(true)
 section(`écran d'aujourd'hui ({LP_PASS})`)
 for i = 0, 6 do
 	if i > 0 then
