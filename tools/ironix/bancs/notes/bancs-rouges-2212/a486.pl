@@ -6,6 +6,7 @@ local CHANGED = {
 	["Config/SkillTree"] = { "%.Icon$" }, -- L-1001 (Clément 22/12) : icônes de la planche Upgrades
 	["Config/Leaderboard"] = { "^%.Rows$" }, -- L-793 : 100 lignes
 	["Config/WeeklyLeaderboard"] = { "^%.Statue%.Height$" }, -- L-944 (Clément 17/12) : 18 -> 10 studs
+	["Config/Chase"] = { "^%.ReturnToShelfAfterCatches$" }, -- 25/12 (Cantin) : 3 -> 0, un objet capturé tombe toujours au sol
 	["Config/Admin"] = { "^%.ById%.ResetProfile%.Args$", "^%.Commands%.15%.Args$" }, -- texte d'aide : copie rendue par RESTORE
 }
 local function flat(text)

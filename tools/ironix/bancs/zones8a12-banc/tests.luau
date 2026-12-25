@@ -293,7 +293,8 @@ for _, case in OFF_CASES do
 end
 
 -- 2. Zones allumées l'une après l'autre (7, puis 7-8, … 7-12), en PROD ; tout allumé aussi par les …Dev du jeu DEV ------------
-local KITS = { [7] = { "MagmaHammer", 108786611 }, [8] = { "FishBone", 435146444 }, [9] = { "SailAxe", 1740585774 }, [10] = { "GoldKhopesh", 6962343096 }, [11] = { "MorningStar", 27849372385 }, [12] = { "GoldTrident", 111397489540 } }
+-- Zone 7 : 8M de force (Cantin, 25/12), 260M ÷ 1,195 PV ; avant : 4M, comme la zone 6.
+local KITS = { [7] = { "MagmaHammer", 217573222 }, [8] = { "FishBone", 435146444 }, [9] = { "SailAxe", 1740585774 }, [10] = { "GoldKhopesh", 6962343096 }, [11] = { "MorningStar", 27849372385 }, [12] = { "GoldTrident", 111397489540 } }
 local STATES = {}
 for last = 7, 12 do table.insert(STATES, { `zones 7 à {last}`, table.move(ALL, 1, last - 6, 1, {}), 0, last }) end
 local dev = {}

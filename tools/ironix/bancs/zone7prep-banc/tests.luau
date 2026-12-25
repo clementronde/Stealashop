@@ -391,12 +391,18 @@ for _, on in { false, true } do
 	same(AdvicePanel.strengthText(Zones[5]), "Strength 320K", tag .. " : panneau zone 5")
 	same(AdvicePanel.strengthText(Zones[6]), "Strength 4M", tag .. " : panneau zone 6 (2M à deux)")
 	if on then
-		same(Zones[7].WindowHP, 108786611, tag .. " : PV zone 7 (seul)")
-		same(AdvicePanel.strengthText(Zones[7]), "Strength 4M", tag .. " : panneau zone 7 (4M seul)")
+		-- Cantin, 25/12 (« censé être plus dur la zone 7 ») : 8M au lieu de 4M. 6,5 s × 5 coups/s × 8M ÷ (1 + 0,03 × 6,5) = 260M ÷ 1,195.
+		same(Zones[7].WindowHP, 217573222, tag .. " : PV zone 7 (seul)")
+		same(AdvicePanel.strengthText(Zones[7]), "Strength 8M", tag .. " : panneau zone 7, plus que la zone 6")
 		local solo = newPlayer("Solo")
-		solo.attrs = { Damage = 4000000, ShownSpeed = 120e12 }
+		solo.attrs = { Damage = 4000000, ShownSpeed = 30e12 } -- ce que demande la zone 6
+		local damage6, speed6 = AdvicePanel.levels(solo, Zones[6])
+		check(damage6 == "Green" and speed6 == "Green", tag .. ` : prêt pour la zone 6 ({damage6}, {speed6})`)
 		local damage, speed = AdvicePanel.levels(solo, Zones[7])
-		check(damage == "Green" and speed == "Green", tag .. ` : un joueur au kit est vert en zone 7 ({damage}, {speed})`)
+		check(damage == "Orange" and speed == "Red", tag .. ` : pas pour la zone 7 ({damage}, {speed})`)
+		solo.attrs = { Damage = 8000000, ShownSpeed = 120e12 }
+		damage, speed = AdvicePanel.levels(solo, Zones[7])
+		check(damage == "Green" and speed == "Green", tag .. ` : à la force et à la Speed du panneau, vert en zone 7 ({damage}, {speed})`)
 	end
 
 	-- 5. Annonces ---------------------------------------------------------------------------------------------------------

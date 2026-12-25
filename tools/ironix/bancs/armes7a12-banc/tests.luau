@@ -56,7 +56,7 @@ local TOUTES = VINGT_ET_UNE
 	.. " MochiMallet GiantNigiri GiantChopsticks FishBone CatPaw RopeToy BeardedAxe BeerTankard VikingShield GoldKhopesh MummyFist JackalSceptre MorningStar SwordAndShield BatteringRam GoldTrident LobsterClaw Hammerhead"
 -- Kits : puissance et prix qui ne bougent pas ; force du panneau et PV de la vitrine (32,5 / 1,195 par dégât, kit × 20).
 local KITS = {
-	[7] = { "MagmaHammer", 200000, 90000000000000000, 4000000, 108786611 },
+	[7] = { "MagmaHammer", 200000, 90000000000000000, 8000000, 217573222 }, -- panneau à 8M, plus le kit × 20 (Cantin, 25/12)
 	[8] = { "FishBone", 800000, 6000000000000000000, 16000000, 435146444 },
 	[9] = { nil, 3200000, 200000000000000000000, 64000000, 1740585774 },
 	[10] = { "GoldKhopesh", 12800000, 2000000000000000000000, 256000000, 6962343096 },
@@ -193,7 +193,9 @@ partie("avant", function()
 		for _, e in ecarts do -- fonctions : autre objet, même code
 			-- L-1035 (24/12) : les passes de Luck, et elles seules, ont changé Config/Monetization depuis.
 			local luck = name == "Monetization" and (string.find(e, "^Monetization%.Passes%.1[89]") ~= nil or string.find(e, "^Monetization%.Passes%.2[0-3]") ~= nil or string.find(e, "Luck", 1, true) ~= nil)
-			if not string.find(e, "function: ", 1, true) and not luck then table.insert(nets, e) end
+			-- 25/12 (Cantin) : la zone 7 demande 8M de force, et sa vitrine a les PV qui vont avec ; ces deux nombres exacts, et eux seuls.
+			local zone7 = e == "Zones.7.AdvisedDamage : 8000000 / 4000000" or e == "Zones.7.WindowHP : 217573222 / 108786611"
+			if not string.find(e, "function: ", 1, true) and not luck and not zone7 then table.insert(nets, e) end
 		end
 		verifie(#nets == 0, `{PASSE} : Config/{name} comme avant ({table.concat(nets, " ; ", 1, math.min(#nets, 6))})`)
 	end

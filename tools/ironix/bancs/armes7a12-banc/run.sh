@@ -28,7 +28,8 @@ remplace() { # $1 = fichier (depuis src/), $2 = programme perl -> remplacement d
 	if cmp -s "$T/m0.luau" "$T/m1.luau"; then return 1; fi
 	printf 'SOURCES["actuel"]["%s"] = [==========[\n' "${1#server/}"; cat "$T/m1.luau"; printf '\n]==========]\n'
 }
-remplace shared/Config/Features.luau 's/\n\tZoneWeapons3Dev = true,/\n\tZoneWeapons3Dev = false,/' > "$T/coupe.luau" || { rate "ÉCHEC : ZoneWeapons3Dev = true introuvable"; fin; }
+# 25/12 : achats du DEV publié rouverts (DevPublishedPurchases) : coupés ici comme dans la révision d'avant, pour comparer les Ids.
+remplace shared/Config/Features.luau 's/\n\tZoneWeapons3Dev = true,/\n\tZoneWeapons3Dev = false,/; s/\n\tDevPublishedPurchases = true,/\n\tDevPublishedPurchases = false,/' > "$T/coupe.luau" || { rate "ÉCHEC : ZoneWeapons3Dev = true introuvable"; fin; }
 jouer() { # $1 = passe, $2 = partie ("" : toutes), $3 = remplacement (mutant)
 	local f="$T/run-$1-$2.luau"
 	{
