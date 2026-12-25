@@ -5,7 +5,7 @@
 --   - zone du cadeau (pièce taggée RewardsZone, dans ENV_Hub_FreeGift) : y entrer ouvre UI_Rewards, comme
 --     RewardsButton (RewardsController.Open), une fois par entrée ;
 --   - zone du noob (pièce taggée InviteZone, dans ENV_Hub_InviteNoob) : y entrer ouvre l'invitation de Roblox
---     (InviteController.Prompt), une fois par entrée ; jamais avec un objet porté ni pendant le tuto (HubInviteGuard),
+--     (InviteController.Prompt) si on y reste INVITE_STAY s, une fois par entrée ; jamais avec un objet porté ni pendant le tuto (HubInviteGuard),
 --     il faut alors ressortir puis revenir. Idle et Wave du noob : HubService (serveur) ;
 --   - zone de la roue (pièce taggée WheelZone, dans ENV_Hub_Wheel ; vague 80, a266) : y entrer ouvre UI_Wheel
 --     (WheelController.Open), une fois par entrée ;
@@ -116,6 +116,8 @@ local function tutorialBlocks(): boolean
 	return inviteGuard() and type(step) == "number" and step > 0
 end
 
+local INVITE_STAY = 1 -- V0 : s passées dans la zone avant l'invitation (HubInviteGuard)
+local inviteEntry = 0
 local function inInviteZone(): boolean
 	for _, zone in CollectionService:GetTagged(Hub.InviteZoneTag) do
 		if inside[zone :: BasePart] then
@@ -137,8 +139,20 @@ local function onEnter(tag: string)
 			return
 		end
 		local InviteController = require(script.Parent:WaitForChild("InviteController")) :: any
-		InviteController.Prompt(function(): boolean -- 25/12 : la fenêtre arrivait par-dessus la boutique où le joueur était déjà
-			return not inviteGuard() or (inInviteZone() and not inviteBlocked())
+		if not inviteGuard() then
+			InviteController.Prompt()
+			return
+		end
+		-- 25/12 : traverser la zone ne suffit plus, la fenêtre arrivait par-dessus la boutique où le joueur était déjà.
+		inviteEntry += 1
+		local mine = inviteEntry
+		task.delay(INVITE_STAY, function()
+			local function stays(): boolean
+				return mine == inviteEntry and inInviteZone() and not inviteBlocked()
+			end
+			if stays() then
+				InviteController.Prompt(stays)
+			end
 		end)
 	elseif tag == Hub.WheelZoneTag then
 		-- Vague 80 (a266, L-165 point 3) : la roue du hub ouvre UI_Wheel (rien si la roue est coupée ou l'écran absent).

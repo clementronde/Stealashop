@@ -2699,6 +2699,9 @@ function AdminController.Start()
 		if not child:IsA("ScreenGui") then
 			return
 		end
+		if screen ~= nil and screen.gui == child then
+			return -- L-1055 : la copie neuve de MEGA, annoncée après coup : déjà branchée et ouverte
+		end
 		if child.Name == SCREEN or (PanelF2R ~= nil and child.Name == PanelF2R.Screen) then
 			bindChild(playerGui, child :: ScreenGui) -- L-910 : UI_Admin_F2R (interrupteur allumé) ou UI_Admin
 		elseif child.Name == HUD then

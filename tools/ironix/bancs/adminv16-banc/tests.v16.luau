@@ -519,6 +519,8 @@ click(hudButton)
 click(at("MegaKindButton"))
 local old = PLAYER_GUI:FindFirstChild("UI_Admin")
 is("MEGA : v16 fermée, panneau d'avant ouvert", old.Enabled and not gui.Enabled, true)
+rawget(PLAYER_GUI, "_sig").ChildAdded:Fire(old) -- Roblox annonce la copie neuve après coup
+is("MEGA : encore ouvert après l'annonce tardive de l'écran", old.Enabled, true)
 is("MEGA : page des boosts d'un joueur", shownIn(old) == "GiveSection" and find(old, "TargetBoostSection").Visible, true)
 find(old, "MegaLuckBox").Text = "250"
 click(find(old, "MegaLuckButton"))

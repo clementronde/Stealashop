@@ -113,6 +113,7 @@ if [ "${MUTANTS:-1}" != "0" ]; then
 	mutant "colis sans rareté" P "$CTRL" 'if kind.list == "Boxes" then
 				return id' 'if false then
 				return id'
+	mutant "MEGA refermé par l'annonce tardive" P "$CTRL" 'if screen ~= nil and screen.gui == child then' 'if false then'
 	mutant "MEGA garde la v16" P "$CTRL" '		showMega()
 	end
 	setStatus' '	end
