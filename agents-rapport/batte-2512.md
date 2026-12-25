@@ -41,12 +41,18 @@ Animation, arrêt sur image et recharge de 0,8 s inchangés. Les animations éta
 
 ## Preuves
 
-- Banc neuf `tools/ironix/bancs/batte2512-banc` : 137 vérifications, 0 échec (deux séries allumées, une série aux retards mal estimés, une passe coupée, 12 mutants rouges). Lancé en direct, pas par le lanceur. Sur le code d'avant : 16 contrôles ratés sur 40.
+- Banc neuf `tools/ironix/bancs/batte2512-banc` : 179 vérifications, 0 échec au lanceur (deux séries allumées, une série aux retards mal estimés, une passe coupée identique à `8b0dda89`, 15 mutants rouges).
 - `coups2212` : scénario `souffle` et mutant `muet` ajoutés, avec le vrai `AnimationController` (le marqueur ne rejoue pas le souffle).
-- Voisins (lanceur) : `batrewind`, `coups2212`, `pvp2112`, `a503`, `vitredefense`, `duel2412`, `colline`, `a146` : 8 SUCCES, arbre `src` 3d444a97 (commit `b0af3226`, `src` inchangé depuis).
+- Voisins au lanceur, commit `33ca3070` : `batrewind`, `coups2212`, `pvp2112`, `a503`, `equipements`, `vitredefense`, `duel2412`, `scenes2412`, `a146` : 9 SUCCES, arbre `src` f79b0963.
 - Typecheck A/B : 28 / 1 des deux côtés, aucune erreur nouvelle.
 
 Limite : les retards du réseau sont supposés (0,12 à 0,32 s et 0,07 à 0,17 s, autour d'une seule mesure du 24/11). Bien au-delà (0,05 à 0,42 s et 0,03 à 0,25 s) : 8 % de faux chocs et 11 % de refus.
+
+## Relecture du 25/12, corrigée
+
+- **Plusieurs frappeurs en même temps.** Chaque coup gardé ajoutait un relevé de plus au chemin de la cible à chaque image ; l'historique devenait trop court et la cible était jugée sur une place fausse. Dans le banc, le code d'avant touchait une cible vue à 40 studs avec 2 frappeurs, à 52 avec 3 ou 4. Maintenant : un relevé par image et par joueur, quel que soit le nombre de coups ; et si l'historique ne couvre pas l'instant demandé (joueur téléporté depuis), le coup est refusé.
+- **Capture pendant l'attente.** Un coup gardé est perdu si le frappeur est entre-temps attrapé, projeté, assommé ou protégé (ouverture d'un colis, scène du camion).
+- Banc : cas à 1, 2, 3 et 4 frappeurs, cible téléportée, trois captures, 3 mutants. Code d'avant (`bcdbbced`) : 8 contrôles ratés sur 53.
 
 ## V0 (`Config/Bat.SeenHit`)
 
@@ -60,7 +66,6 @@ Limite : les retards du réseau sont supposés (0,12 à 0,32 s et 0,07 à 0,17 s
 
 ## Pour le chef
 
-- Lanceur : `"batte2512:$REPO/tools/ironix/bancs/batte2512-banc/run.sh:$REPO"` (pas inscrit ici).
 - Fichier hors de la liste du brief : `src/server/Services/PvP/BatRewind.luau`, le module d'aide de `BatService` où vit `BatServerRewind`.
 - Facultatif : `BatSeenHit` et `BatSeenHitDev` dans `Config/LiveFeatures.Hot` (fichier hors de mon périmètre) ; sans cela, un changement en ligne attend le prochain serveur.
 - `docs/claude/RESERVE-prochaines-MAJ.md` : ligne à ajouter, « Coup de batte vu = coup compté », DEV seul, essai à deux joueurs avant la PROD, avec `BatServerRewind`.
