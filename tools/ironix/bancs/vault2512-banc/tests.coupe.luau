@@ -1,6 +1,6 @@
 --!nocheck
 -- Interrupteur coupé : posé d'un coup, frappé tout de suite, aucune scène ; seuls VaultPosition et VaultZone s'ajoutent. EventTop coupé
--- aussi : EventTopService efface VaultZone toutes les 0,5 s, FortuneTowerService la repose.
+-- aussi : EventTopService, sans vitrine à suivre, laisse VaultZone à FortuneTowerService tant que VaultPosition est là.
 advance(1)
 local links = HEARTBEAT:ConnectionCount()
 giveTool(BOB, "Bat")

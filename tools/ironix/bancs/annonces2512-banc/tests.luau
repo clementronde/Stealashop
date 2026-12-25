@@ -126,6 +126,11 @@ local function van(seconds)
 	Workspace:SetAttribute("ArmoredVanState", if seconds then "Road" else nil)
 end
 local function vault(name, value) Workspace:SetAttribute("Vault" .. name, value) end
+-- Features.VaultCutscene, dit dans chaque cas du coffre : sa valeur dans le fichier n'y change rien.
+local Live = requireModule(ReplicatedStorage.Shared.LiveFeatures, "client")
+local plainOn = Live.On
+local vaultScene = false
+Live.On = function(name) if name == "VaultCutscene" then return vaultScene end return plainOn(name) end
 local ACT = {
 	Run = { on = function() NetServer.Server.ChaseState:Fire(P1, true, nil) end, off = function() NetServer.Server.ChaseState:Fire(P1, false) end },
 	Admin = { on = function() C.AdminAnnouncementController.Show("Hello everyone", 5, 7, "Alex") end, off = function() C.AdminAnnouncementController.Clear(7) end },
@@ -142,7 +147,7 @@ local ACT = {
 local function quiet(seconds)
 	for _, act in ACT do if act.off then act.off() end end
 	truck(nil) van(nil)
-	for _, name in { "Zone", "Position", "EndsAt", "HP", "MaxHP" } do vault(name, nil) end
+	for _, name in { "Zone", "Position", "SpawnedAt", "EndsAt", "HP", "MaxHP" } do vault(name, nil) end
 	for _ = 1, math.floor((seconds or 11) / IMAGE) do step(IMAGE) end -- 11 s : une zone peut se remontrer
 end
 local function enterZone(zone) -- comme ZoneGateController : le joueur y est
@@ -513,7 +518,8 @@ if MODE == "evenement" then
 	van(nil)
 	party(nil)
 	watch(2)
-	-- Coffre, avec les attributs de l'autre équipe : dès VaultZone, une seconde avant lui ; sa pastille quand il est là.
+	-- Coffre, scène coupée : dès VaultZone, une seconde avant lui ; sa pastille quand il est là.
+	vaultScene = false
 	vault("Position", Vector3.new(1, 2, 3)) vault("Zone", 9)
 	local early = watch(1)
 	check(at(early, "Event") > 0.8 and pop.ActionText.Text == "BREAK IT IN ZONE 9!" and pop.EventTimer.Text == "3 MIN", `coffre annoncé dès VaultZone ({at(early, "Event")} s, {pop.ActionText.Text}, {pop.EventTimer.Text})`)
@@ -531,16 +537,14 @@ if MODE == "evenement" then
 	check(pop.ActionText.Text == "BREAK IT IN ZONE 6!", `sans VaultZone : {pop.ActionText.Text}`)
 	-- Avec la chute du coffre (Features.VaultCutscene, autre équipe) : annoncé 2,95 s après son arrivée.
 	quiet()
-	local Live = requireModule(ReplicatedStorage.Shared.LiveFeatures, "client")
-	local plainOn = Live.On
-	Live.On = function(name) return name == "VaultCutscene" or plainOn(name) end
+	vaultScene = true
 	vault("Position", Vector3.new(1, 2, 3)) vault("Zone", 9)
 	local before1 = watch(1)
-	vault("EndsAt", EPOCH + now() + 180) vault("HP", 9) vault("MaxHP", 9)
+	vault("SpawnedAt", EPOCH + now()) vault("EndsAt", EPOCH + now() + 180) vault("HP", 9) vault("MaxHP", 9)
 	local fallAt = nil
 	local fall = watch(5, function(t3, rects) if rects.Event then fallAt = fallAt or t3 end end)
 	check(at(before1, "Event") == 0 and fallAt and near(fallAt, 3.1, 0.2) and icons() == "", `chute jouée : l'annonce après elle ({fallAt} s, {icons()})`)
-	Live.On = plainOn
+	vaultScene = false
 	quiet()
 	-- Un vol en cours : pas d'annonce, la pastille tout de suite ; un vol qui commence : l'annonce s'en va.
 	P1:SetAttribute("Carrying", "x")
@@ -609,6 +613,79 @@ if MODE == "evenement" then
 	end)
 	check(moved < 0.1 and not flew and faded and icons() == "Theme_Disco", `mouvements réduits : fondu sur place, pastille ({moved} px)`)
 	check(pop.EventTitle.TextTransparency == 0, "… transparences rendues")
+	noErrors()
+	summary()
+	return
+end
+
+---------------------------------------------------------------- coffre : ce que posent les vrais FortuneTowerService et EventTopService
+-- RELEVE[« allume » | « coupe »] = { { s, nom, valeur } } : banc vault2512, partie « releve » ; annoncé à 0, cassé à 20 s.
+if MODE == "coffre" then
+	local pop = EVENT_TOP.StartEvent.Pop
+	local function replay(state, untilAt) -- rejoue le relevé à partir de maintenant ; rend l'heure d'arrivée, en s
+		local from, spawned = now(), nil
+		for _, line in RELEVE[state] do
+			local at_, name, text = line[1], line[2], line[3]
+			if untilAt and at_ > untilAt then continue end
+			local value = if text == "-" then nil elseif text == "V" then Vector3.new(640, 0, 0) elseif string.sub(text, 1, 1) == "@" then EPOCH + from + tonumber(string.sub(text, 2)) else tonumber(text)
+			if name == "VaultSpawnedAt" and value then spawned = at_ end
+			taskLib.delay(at_, function() Workspace:SetAttribute(name, value) end)
+		end
+		return spawned
+	end
+	local function first(seconds)
+		local at_, last, ins, was = nil, nil, 0, false
+		watch(seconds, function(t, rects)
+			local on = rects.Event ~= false
+			if on and not was then ins += 1 at_ = at_ or t end
+			if on then last = t end
+			was = on
+		end)
+		return at_, last, ins
+	end
+	check(#RELEVE.allume >= 12 and #RELEVE.coupe >= 10, "relevés présents")
+	-- Scène allumée, caméra prise ou non : jamais avant la fin de la chute, 2,95 s après l'arrivée.
+	for _, camera in { true, false } do
+		quiet()
+		vaultScene = true
+		local spawned = replay("allume")
+		check(spawned ~= nil and near(spawned, 1, 0.12), `il arrive une seconde après son annonce ({spawned})`)
+		if camera then
+			taskLib.delay(spawned, function() SCENE.on = true end)
+			taskLib.delay(spawned + 2.95, function() SCENE.on = false end)
+		end
+		local start, last, times = first(19)
+		local label = if camera then "caméra prise" else "sans caméra"
+		check(start and start >= spawned + 2.95 and start <= spawned + 3.3, `{label} : l'annonce à la fin de la chute ({start}, arrivé à {spawned})`)
+		check(times == 1 and last - start > 5.9 and pop.ActionText.Text == "BREAK IT IN ZONE 5!" and pop.EventTimer.Text == "3 MIN", `{label} : une seule, 6 s, sa zone ({pop.ActionText.Text}, {pop.EventTimer.Text})`)
+		check(icons() == "Vault" and pill("Vault").Bubble.BubbleLine.Text == "ZONE 5 · 2.7B / 2.7B", `{label} : puis sa pastille ({icons()})`)
+		watch(3.5)
+		check(icons() == "" and seen("Event") == nil, `{label} : cassé, plus rien`)
+	end
+	-- Scène coupée : tout de suite.
+	quiet()
+	vaultScene = false
+	replay("coupe")
+	local start, _, times = first(19)
+	check(start and start < 0.35 and times == 1, `scène coupée : dès VaultZone ({start})`)
+	-- Le même coffre relancé aussitôt : le VaultEndsAt d'avant traîne encore, l'annonce attend quand même la nouvelle chute.
+	quiet()
+	vaultScene = true
+	vault("EndsAt", EPOCH + now() + 100)
+	local spawned = replay("allume", 15)
+	taskLib.delay(0.4, function() if Workspace:GetAttribute("VaultSpawnedAt") == nil then vault("EndsAt", nil) end end)
+	start = first(6)
+	check(start and start >= spawned + 2.95, `ancien VaultEndsAt encore là : pas pendant la chute ({start})`)
+	-- Annonce retirée avant l'arrivée (un camion, la nuit), refaite 3 s après : une seule annonce, après la chute.
+	quiet()
+	vaultScene = true
+	vault("Zone", 5) vault("Position", Vector3.new(640, 0, 0))
+	watch(0.9)
+	vault("Zone", nil) vault("Position", nil)
+	watch(3)
+	spawned = replay("allume", 15)
+	start, _, times = first(14)
+	check(start and start >= spawned + 2.95 and start <= spawned + 3.3 and times == 1, `annoncé deux fois, venu une : une seule annonce ({start}, {times})`)
 	noErrors()
 	summary()
 	return

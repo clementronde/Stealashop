@@ -15,7 +15,7 @@ Interrupteur : `TopAnnounceV4 = true`, `TopAnnounceV4Dev = true` (affichage seul
 ## Ce que voit le joueur, écrans neufs
 - **Zone** : 0,25 s après l'arche, l'entrée descend (0,36 s, dépassement 1,2), reste 3 s, remonte (0,28 s). Zone suivante : une copie de l'ancienne monte, la nouvelle descend 0,12 s après. La même zone pas deux fois en 10 s. Retour au hub : elle remonte. Chiffres verts ou rouges ; « Easy » jamais à côté d'un rouge.
 - **Événement** : annonce de 6 s, textes effacés en 0,16 s, emblème en arc en 0,55 s jusqu'à sa pastille, rebond de 0,18 s, puis le temps. Une seule pastille par événement : les boosts d'un thème sont dans la sienne. Le haut est vide ensuite.
-- **Camion** : annonce à la fin de sa scène (`Truck/Scene.IsPlaying`, lu seulement), passée ou non. **Fourgon** : au départ, plus dans `UI_EventBanner`. **Coffre** : dès `VaultZone` ; avec `VaultCutscene` allumé, 2,95 s après son arrivée ; sans ces attributs, `FortuneTower.Zone`.
+- **Camion** : annonce à la fin de sa scène (`Truck/Scene.IsPlaying`, lu seulement), passée ou non. **Fourgon** : au départ, plus dans `UI_EventBanner`. **Coffre** : dès `VaultZone` ; avec `VaultCutscene` allumé, 2,95 s après son arrivée (`VaultSpawnedAt`, plus `VaultEndsAt`, qui pouvait être celui du coffre d'avant pendant une demi-seconde) ; sans ces attributs, `FortuneTower.Zone`.
 - **Arrivé en cours de route** : la pastille seule. **Vol, poursuite, alerte** : pas d'annonce, la pastille tout de suite ; déjà là, l'annonce remonte.
 - **Mouvements réduits, ULTRA PERFORMANCE** : fondu de 0,15 s, aucun vol.
 
@@ -74,3 +74,8 @@ P2 au pire (affichage) : une pastille ou une annonce qui manque. Aucune donnée,
 - **Typecheck** : 28 / 1 avant et après, aucune différence.
 - **Pas vu** : Studio, le rendu, la place réelle du bouton de saut sur un téléphone, les écrans de Clément eux-mêmes.
 - Le typecheck effacé vers 10 h 55 dans `scratchpad/A` et `B` n'était pas le mien.
+
+## Réunion avec le lot du Fortune Vault (`integration-2212`, 25/12)
+- **Vrai défaut corrigé** : un coffre relancé aussitôt après un autre pouvait s'annoncer pendant sa chute, parce que l'heure d'arrivée était déduite de `VaultEndsAt`. Elle est lue dans `VaultSpawnedAt`. **Second défaut** : annonce retirée avant l'arrivée (camion, nuit) puis refaite, le joueur pouvait la voir deux fois. Sur un coffre ordinaire, l'ancien calcul tombait juste.
+- `annonces2512` dit `VaultCutscene` dans chaque cas, et rejoue (partie « coffre ») les attributs relevés chez les vrais `FortuneTowerService` et `EventTopService` (`vault2512-banc`, partie « releve »).
+- **`vault2512mut`, mutant 24** : la règle tient (« zone jamais absente »), mais c'est `EventTopService` qui la porte. `Arrival.Refresh` reposait `VaultZone` à chaque tour pour rien : ligne retirée ; le mutant vise maintenant `EventTopService`.
