@@ -38,7 +38,7 @@ my %m = (
 	prix => [$T, 'offer.Price,', 'offer.Price + 1,'],
 	objetporte => [$S, 'holding, TheftScreens.Carried(PvPService.GetTheft(intruder), owner))', 'holding)'],
 	dessous => [$W, 'bottom - gui.AbsolutePosition.Y + ALERT_GAP', '0'],
-	milieu => [$W, '> height / 2', '> height'],
+	milieu => [$W, 'waiting = y + list.AbsoluteSize.Y > height / 2', 'waiting = y + list.AbsoluteSize.Y > height'],
 	ouverture => [$W, 'if factor < 0.5 then -1 else', 'if false then -1 else'],
 	prod => [$T, 'ProductIds.IsDev ~= true or ', ''],
 );
