@@ -1239,17 +1239,25 @@ end
 local function toolCards(): { ToolCard }
 	local owned = ownedSet()
 	local list: { ToolCard } = {}
-	for _, def in Tools.List do
-		if owned[def.Id] then
-			table.insert(list, {
-				key = def.Id :: string,
-				toolId = def.Id :: string,
-				name = string.upper(def.DisplayName),
-				stat = string.format(TOOL_STAT, Format.short(toolPower(def))),
-				icon = TOOL_ICON_PREFIX .. def.Id,
-			})
+	local function add(def: Tools.Tool?)
+		if def == nil or not owned[def.Id] then
+			return
 		end
+		local power = Tools.PowerSource(def.Id, function(id: string): boolean
+			return owned[id] == true
+		end) or def
+		table.insert(list, {
+			key = def.Id :: string,
+			toolId = def.Id :: string,
+			name = string.upper(def.DisplayName),
+			stat = string.format(TOOL_STAT, Format.short(toolPower(power))),
+			icon = TOOL_ICON_PREFIX .. def.Id,
+		})
 	end
+	for _, def in Tools.List do
+		add(def)
+	end
+	add(Tools.ById[Tools.NightWeapon.Id]) -- L-1043 : l'arme de nuit, après celles de la boutique
 	if localPlayer:GetAttribute(BAT_HIDDEN_ATTRIBUTE) == true then
 		return list -- L-824
 	end

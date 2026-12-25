@@ -270,6 +270,15 @@ local function ownedSet(attribute: string, default: string?): { [string]: boolea
 	return set
 end
 
+-- L'arme dont celle en main a la puissance (L-1043 : l'arme de nuit vaut la meilleure possédée).
+local function equippedPower(): any
+	local equipped = localPlayer:GetAttribute(EQUIPPED_TOOL)
+	local owned = ownedSet(OWNED_TOOLS, Tools.DefaultId)
+	return Tools.PowerSource(if type(equipped) == "string" then equipped else Tools.DefaultId, function(id: string): boolean
+		return owned[id] == true
+	end) or Tools.ById[Tools.DefaultId]
+end
+
 local function number(attribute: string): number
 	local value = localPlayer:GetAttribute(attribute)
 	return if type(value) == "number" and value == value then value else 0
@@ -573,7 +582,7 @@ local function valuesOf(c: Candidate): (string?, string?)
 		return string.format("×%g", if old then old.Multiplier else 1), string.format("×%g", new.Multiplier)
 	elseif c.kind == "Weapon" then
 		local new = Tools.ById[c.id]
-		local old = Tools.ById[localPlayer:GetAttribute(EQUIPPED_TOOL) or Tools.DefaultId] or Tools.ById[Tools.DefaultId]
+		local old = equippedPower()
 		if new == nil or old == nil then
 			return nil, nil
 		end
@@ -1054,11 +1063,10 @@ function UnlockBannerController.Close(): boolean
 end
 
 function UnlockBannerController.WeaponOffer(): Candidate?
-	local equipped = localPlayer:GetAttribute(EQUIPPED_TOOL)
 	local entry = Rules.WeaponToOffer(
 		weapons(),
 		ownedSet(OWNED_TOOLS, Tools.DefaultId),
-		if type(equipped) == "string" then equipped else Tools.DefaultId,
+		equippedPower().Id,
 		number(CASH)
 	)
 	return if entry then { kind = "Weapon", id = entry.Id, price = entry.Price, key = "Weapon:" .. entry.Id } else nil

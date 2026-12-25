@@ -55,7 +55,7 @@
 -- Attributs du Player (écrits seulement ici, posés au chargement du profil et après chaque
 -- achat ou équipement ; lus par WeaponShopController et UpgradeController, pour l'affichage) :
 --   OwnedTools          Id des outils possédés, dans l'ordre de Config/Tools, séparés par des
---                       virgules (« Fists,Wrench ») ;
+--                       virgules (« Fists,Wrench ») ; l'arme de nuit en dernier (L-1043) ;
 --   EquippedTool        Id de l'outil équipé (ToolService.GetEquippedId) ;
 --   TreadmillLevel, DisplaySlotsLevel (BenchLevel n'est plus posé : plus de banc, v2)
 --                       niveau acheté de chaque amélioration de Config/Upgrades (Upgrades du profil).
@@ -357,6 +357,9 @@ local function publish(player: Player)
 			table.insert(owned, tool.Id)
 		end
 	end
+	if ToolService.Owns(player, Tools.NightWeapon.Id) then
+		table.insert(owned, Tools.NightWeapon.Id)
+	end
 	player:SetAttribute(OWNED_TOOLS_ATTRIBUTE, table.concat(owned, ","))
 	player:SetAttribute(EQUIPPED_TOOL_ATTRIBUTE, ToolService.GetEquippedId(player))
 	for _, upgrade in Upgrades.List do
@@ -476,7 +479,12 @@ local function buyTool(player: Player, tool: ToolDef)
 		return
 	end
 	local equippedId = ToolService.GetEquippedId(player)
-	local equipped = if equippedId then Tools.ById[equippedId] else nil
+	-- L-1043 : l'arme de nuit vaut déjà l'arme achetée si c'est la meilleure : elle reste en main.
+	local equipped = if equippedId
+		then Tools.PowerSource(equippedId, function(id: string): boolean
+			return ToolService.Owns(player, id)
+		end)
+		else nil
 	local stronger = equipped == nil or toolPower(tool) > toolPower(equipped)
 	if stronger then
 		guarded("ToolService.Equip", function(p: Player)

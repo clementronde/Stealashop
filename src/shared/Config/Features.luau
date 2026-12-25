@@ -5853,6 +5853,12 @@ local Features = {
 	-- étincelles. Aujourd'hui, deux objets de la zone 11, qui n'est pas ouverte en PROD. false = le halo seul, comme avant.
 	ObjectAuras = true,
 	ObjectAurasDev = true,
+	-- L-1043, palier 3 des quêtes de nuit (Clément 24/12), avec NightQuests : 3 nuits gagnées, l'arme BAT BAT pour toujours, à équiper dans
+	-- l'inventaire dès que son modèle TOOL_BatBat est dans la place ; même puissance que la meilleure arme du joueur, jamais vendue, jamais
+	-- écrite dans la liste d'armes de la sauvegarde (Config/Tools.NightWeapon, ToolService, NightWeaponEyeController). Lu au chargement.
+	-- Récompense et sauvegarde : PROD après l'essai de Cantin (C2). false = comme avant ; qui l'avait en main reprend sa meilleure arme.
+	NightBatBat = false,
+	NightBatBatDev = true,
 }
 
 export type Features = typeof(Features)

@@ -571,7 +571,11 @@ local function giveTool(player: Player, toolId: string): (boolean, string, numbe
 		return false, MESSAGES.Unavailable, 0, nil
 	end
 	local equippedId = ToolService.GetEquippedId(player)
-	local equipped: any = if equippedId then Tools.ById[equippedId] else nil
+	local equipped: any = if equippedId
+		then Tools.PowerSource(equippedId, function(id: string): boolean -- L-1043 : l'arme de nuit vaut la meilleure possédée
+			return ToolService.Owns(player, id)
+		end)
+		else nil
 	local equippedPower: number = if equipped ~= nil then finite(powerOf(equipped)) else -math.huge
 	if finite(powerOf(tool)) > equippedPower then
 		ToolService.Equip(player, toolId)

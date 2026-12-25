@@ -25,6 +25,10 @@
 -- pas de batte : retirée au début, jamais redonnée, attribut BatHidden = true sur le Player ; donnée (et BatHidden
 -- retiré) dès que TutorialStep repasse à 0. Le tuto n'en a besoin à aucune étape (portes cassées à l'outil).
 --
+-- Bat Bat, l'arme de la 3e nuit gagnée (L-1043, Features.NightBatBat, Config/Tools.NightWeapon) : à qui a gagné assez de nuits
+-- (NightsSurvived du profil, Config/NightQuests.Has), jamais écrite dans Tools.Owned ; un coup vaut celui de la meilleure arme possédée.
+-- Tools.Equipped peut la garder ; plus à lui, interrupteur coupé ou modèle absent : sa meilleure arme en main, rien n'est écrit.
+--
 -- API (serveur) :
 --   ToolService.GetHitDamage(player) -> number
 --       Dégâts par coup (v2, Cantin 2026-11-14) = puissance de l'outil équipé × M aura : c'est la
@@ -39,7 +43,7 @@
 --       Équipe un outil possédé et remplace le Tool donné (remis en main s'il y était).
 --       false si le profil n'est pas chargé, l'outil inconnu ou pas possédé.
 --   ToolService.Grant(player, toolId) -> boolean
---       Ajoute l'outil aux outils possédés, sans l'équiper (boutique d'armes, DEV-031).
+--       Ajoute l'outil aux outils possédés, sans l'équiper (boutique d'armes, DEV-031). false pour l'arme de nuit : elle se mérite.
 --   ToolService.Owns(player, toolId) -> boolean
 --   ToolService.GetEquippedId(player) -> string?
 --       Outil équipé ; un outil enregistré inconnu ou pas possédé compte comme les poings.
@@ -53,7 +57,7 @@
 --   ToolService.IsHoldingBat(player) -> boolean
 --       true si le joueur a la batte en main (vérifié par BatService à chaque SwingBat).
 --   ToolService.RefreshDamage(player)
---       Recalcule l'attribut Damage du Player. Appelé ici au chargement du profil et à chaque Equip ;
+--       Recalcule l'attribut Damage du Player. Appelé ici au chargement du profil, à chaque Equip et à chaque arme donnée ;
 --       CosmeticService l'appelle quand l'aura équipée change (après avoir remplacé GetAuraMultiplier).
 --
 -- Attribut du Player (écrit seulement ici) : Damage = GetHitDamage, les dégâts d'un coup avec
@@ -76,6 +80,14 @@ local AuraMerge: any = (function(): any
 	local ok, result = pcall(function(): any
 		local module = Shared.Config:FindFirstChild("AuraMerge")
 		return if module ~= nil then (require :: any)(module) else nil
+	end)
+	return if ok and type(result) == "table" then result else nil
+end)()
+
+-- L-1043 : Config/NightQuests, chargé s'il est là (bancs à liste de modules fixe : personne n'a l'arme de nuit).
+local NightQuests: any = (function(): any
+	local ok, result = pcall(function(): any
+		return (require :: any)(Shared.Config:FindFirstChild("NightQuests"))
 	end)
 	return if ok and type(result) == "table" then result else nil
 end)()
@@ -127,16 +139,27 @@ function ToolService.GetAuraMultiplier(_player: Player): number
 end
 
 local function owns(data: Data, toolId: string): boolean
+	if toolId == Tools.NightWeapon.Id then
+		return NightQuests ~= nil and NightQuests.Has(data.NightsSurvived, "Weapon")
+	end
 	return table.find(data.Tools.Owned, toolId) ~= nil
 end
 
--- Outil équipé du profil s'il est connu et possédé, sinon l'outil de départ (les poings).
+-- L'arme dont `toolId` a la puissance pour ce joueur (L-1043, Config/Tools.PowerSource).
+local function powerSource(data: Data, toolId: string): ToolDef
+	return Tools.PowerSource(toolId, function(id: string): boolean
+		return owns(data, id)
+	end) or Tools.ById[Tools.DefaultId]
+end
+
+-- Outil équipé du profil s'il est connu et possédé, sinon l'outil de départ (les poings) ; l'arme de nuit : la meilleure possédée.
 local function equippedDef(data: Data): ToolDef
-	local def = Tools.ById[data.Tools.Equipped]
+	local id = data.Tools.Equipped
+	local def = Tools.ById[id]
 	if def ~= nil and owns(data, def.Id) then
 		return def
 	end
-	return Tools.ById[Tools.DefaultId]
+	return if id == Tools.NightWeapon.Id then powerSource(data, id) else Tools.ById[Tools.DefaultId]
 end
 
 local function auraMultiplier(player: Player): number
@@ -145,7 +168,7 @@ local function auraMultiplier(player: Player): number
 	-- alors la puissance compensée de l'arme (AuraMerge.ToolPower), calculée de la même façon.
 	if AuraMerge ~= nil and AuraMerge.On() then
 		local data = DataService.Get(player)
-		local def = if data then equippedDef(data) else Tools.ById[Tools.DefaultId]
+		local def = if data then powerSource(data, equippedDef(data).Id) else Tools.ById[Tools.DefaultId]
 		return AuraMerge.ZoneMultiplier(def.TargetZones[1])
 	end
 	local ok, value = pcall(ToolService.GetAuraMultiplier, player)
@@ -401,7 +424,7 @@ function ToolService.GetHitDamage(player: Player): number
 		return 0
 	end
 	-- L-645 : auras retirées, auraMultiplier rend la compensation de l'arme (voir plus haut) : Power × M de sa zone.
-	return Formulas.HitDamage(equippedDef(data).Power, auraMultiplier(player))
+	return Formulas.HitDamage(powerSource(data, equippedDef(data).Id).Power, auraMultiplier(player))
 end
 
 function ToolService.Equip(player: Player, toolId: string): boolean
@@ -422,11 +445,18 @@ end
 
 function ToolService.Grant(player: Player, toolId: string): boolean
 	local data = DataService.Get(player)
-	if data == nil or Tools.ById[toolId] == nil then
+	if data == nil or Tools.ById[toolId] == nil or toolId == Tools.NightWeapon.Id then
 		return false
 	end
 	if not owns(data, toolId) then
+		local before = equippedDef(data).Id
 		table.insert(data.Tools.Owned, toolId)
+		-- L-1043 : l'arme de nuit équipée suit la meilleure arme ; quand elle n'est pas en jeu, c'est cette arme-là qui est en main.
+		if equippedDef(data).Id ~= before then
+			giveTool(player)
+			ensureBat(player)
+		end
+		ToolService.RefreshDamage(player)
 	end
 	return true
 end

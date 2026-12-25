@@ -940,6 +940,20 @@ local WeaponHitFx: ModelSpec = {
 Models.WeaponHitFx = WeaponHitFx
 table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, WeaponHitFx)
 
+-- L-1043 (Clément, 24/12) : Bat Bat, l'arme de la 3e nuit (Config/Tools.NightWeapon), en plus de ce que tout TOOL_ doit avoir.
+local NightWeapon: ModelSpec = {
+	Key = "NightWeapon",
+	Label = "arme de la 3e nuit",
+	Category = "Objets",
+	Names = { "TOOL_BatBat" },
+	Parts = {
+		{ Name = "OeilOuvert", Class = "BasePart", Optional = true, Note = "sans lui, l'œil ne s'ouvre pas à l'impact, L-1043" },
+	},
+	Expected = { "TOOL_BatBat" },
+}
+Models.NightWeapon = NightWeapon
+table.insert(Models.List, table.find(Models.List, WeaponShopCounter) or #Models.List + 1, NightWeapon)
+
 -- a446 (L-305 point 2, livrés par Clément le 2026-11-23) : contours « façon BD », ReplicatedStorage/Assets/FX/FX_Outline
 -- (contour #040435) et FX_OutlineFocus (blanc), deux Highlight sans Adornee. OutlineController (Config/Outlines) en copie
 -- l'aspect (OutlineColor, OutlineTransparency, FillColor, FillTransparency, DepthMode) sur sa réserve fixe. Absents :
