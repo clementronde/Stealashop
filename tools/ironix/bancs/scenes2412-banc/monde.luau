@@ -25,6 +25,7 @@ both("HomeRunScene", SWITCHES ~= "off")
 both("PoliceScene", SWITCHES ~= "off")
 both("HomeRunLastThief", string.sub(SCENARIO, 1, 4) == "reel") -- L-1050 point 3 ; les autres : verrou, devant la vitre Pane_FL
 both("RepairWhenEmpty", false)
+local LOCKED_IN = string.find(SCENARIO, "^reelverrou") ~= nil or string.find(SCENARIO, "^reelmenteur") ~= nil
 for _, name in { "ShopLock", "LockTrapGame", "LockDuelIntro", "ShopGlassThrow", "NightCycle", "NightStreetOpen", "BatFreePvP", "SafeZoneBat", "SafeHitInPlace",
 	"LockBrokenDoor", "LockNoCooldown", "LockNoGap", "ShopGlassExitThrough", "ShopGlassRebuildWithInside", "LockExitNoReentry" } do
 	setFeature(name, true)
@@ -34,6 +35,9 @@ for _, name in { "OwnerWindowExit", "LockChase", "LongLockFactor", "LockPlusFive
 	"BatServerRewind", "NightQuests", "ThiefHitByAnyone" } do
 	setFeature(name, false)
 	setFeature(name .. "Dev", false, true)
+end
+if LOCKED_IN then
+	both("ShopInsideBackWall", true) -- comme au DEV et en PROD : le verrou garde aussi un joueur interdit (PvPService.ejectStep)
 end
 
 SOURCES["stub/TelemetryService"] = "return { LogEconomy = function() end, LogEvent = function() end }"
