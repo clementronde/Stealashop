@@ -1460,7 +1460,7 @@ local function explode(truck: Truck, impactPoint: Vector3?, breaker: Player?)
 	end
 	local outline = model:FindFirstChild(OUTLINE_NAME, true)
 	if outline and outline:IsA("Highlight") then
-		(outline :: Highlight).Enabled = false
+		outline:Destroy() -- éteint, ShelfBoxController le rallumait chez les joueurs proches (25/12)
 	end
 	local serverNow = Workspace:GetServerTimeNow()
 	model:SetAttribute(EXPLODED_AT_ATTRIBUTE, serverNow)

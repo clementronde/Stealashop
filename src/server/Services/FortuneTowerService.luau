@@ -719,7 +719,7 @@ local function openVault(vault: Vault, breaker: Player?)
 	end
 	local outline = model:FindFirstChild(OUTLINE_NAME, true)
 	if outline and outline:IsA("Highlight") then
-		(outline :: Highlight).Enabled = false
+		outline:Destroy() -- éteint, ShelfBoxController le rallumait chez les joueurs proches (25/12)
 	end
 	model:SetAttribute(OPENED_AT_ATTRIBUTE, Workspace:GetServerTimeNow())
 

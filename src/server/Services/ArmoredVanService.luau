@@ -1344,7 +1344,7 @@ local function breakVan(current: Van)
 		if descendant:IsA("BillboardGui") and descendant.Name == BAR_NAME then
 			(descendant :: BillboardGui).Enabled = false
 		elseif descendant:IsA("Highlight") and descendant.Name == OUTLINE_NAME then
-			(descendant :: Highlight).Enabled = false
+			descendant:Destroy() -- éteint, ShelfBoxController le rallumait chez les joueurs proches (25/12)
 		end
 	end
 	model:SetAttribute(EXPLODED_AT_ATTRIBUTE, Workspace:GetServerTimeNow())
