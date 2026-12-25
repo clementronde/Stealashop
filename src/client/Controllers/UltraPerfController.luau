@@ -327,6 +327,9 @@ local function stop(mine: number)
 		link:Disconnect()
 	end
 	table.clear(links)
+	-- Rendu étalé sur plusieurs images : ce qui quitte la map entre-temps (outil rangé…) est rendu à sa sortie, aucune recherche ne le
+	-- trouverait plus.
+	local leaving = Workspace.DescendantRemoving:Connect(onRemoving)
 	for _, group in groups do
 		if group then
 			group:Disconnect()
@@ -346,6 +349,7 @@ local function stop(mine: number)
 		push(inst) -- parti de Lighting pendant le mode : rendu quand même
 	end
 	sweep(mine)
+	leaving:Disconnect()
 end
 
 local function apply()

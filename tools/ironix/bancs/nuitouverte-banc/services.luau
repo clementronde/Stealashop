@@ -168,7 +168,7 @@ for _, open in OPEN do
 		env.listener()
 		check(env.last == false, `{name} à l'aube, rue {tag(open)} : présents`)
 	end
-	env = base({ CROWD = { AtNight = false }, NIGHT_PHASE = "NightPhase" })
+	env = base({ CROWD = { AtNight = false }, NIGHT_PHASE = "NightPhase", Players = { LocalPlayer = { GetAttribute = function() return nil end } } }) -- ULTRA PERFORMANCE éteint (Cantin 25/12)
 	local crowd = run(fn(SOURCES["client/Controllers/WitnessCrowdController.luau"], "local function crowdOff") .. "\nreturn crowdOff", env)
 	world(open, "Night", 90)
 	check(crowd() == not open, `foule la nuit, rue {tag(open)}`)

@@ -38,7 +38,7 @@ sources() {
 copie() { # <src> <dossier> <on|off> : ZoneGoalV9 ; le reste comme au DEV pour ces écrans, les douze zones allumées
 	mkdir -p "$2"; (cd "$1" && cp -r --parents $FILES "$2" 2>/dev/null)
 	local v=true; [ "$3" = off ] && v=false
-	perl -pi -e "s/^(\\tZoneGoalV9 = )(?:true|false),/\${1}$v,/; s/^(\\tZoneGoalV9Dev = )(?:true|false),/\${1}$v,/; s/^(\\t(?:TopBannerOrder|WantedFade|EventTop|WantedList|Zone7|Zone8|Zone9|Zone10|Zone11|Zone12) = )false,/\${1}true,/" "$2/shared/Config/Features.luau"
+	perl -pi -e "s/^(\\tZoneGoalV9 = )(?:true|false),/\${1}$v,/; s/^(\\tZoneGoalV9Dev = )(?:true|false),/\${1}$v,/; s/^(\\t(?:TopBannerOrder|WantedFade|EventTop|WantedList|Zone7|Zone8|Zone9|Zone10|Zone11|Zone12) = )false,/\${1}true,/; s/^(\\t(?:EventDisplay|RobbedOneDisplay)(?:Dev)? = )true,/\${1}false,/" "$2/shared/Config/Features.luau" # L-1050 (25/12) coupé : bancs hautecran (partage) et braquee2512
 }
 programme() { # <src> <mode> <taille> <modèle>
 	echo "MODE = \"$2\" SIZE = \"$3\" MODEL = \"$4\" OLD = false"; [ "${VERBOSE:-}" = 1 ] && echo "VERBOSE = true"

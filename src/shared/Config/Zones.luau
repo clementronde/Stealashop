@@ -327,7 +327,7 @@ local LATER_ZONES: { ZoneBase } = {
 		Index = 9,
 		Theme = "Viking",
 		Stores = { "Longhouse Traders", "Rune Forge" },
-		StoreIds = { "LonghouseTraders", "RuneForge" },
+		StoreIds = { "Longhouse", "RuneForge" },
 		SpeedRequired = 100e12,
 		EcoSpeedRequired = 6e15,
 		-- L-1034 : Bearded Axe, à la même puissance, dès que son modèle est dans la place (Config/Tools.Replaced).

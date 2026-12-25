@@ -215,8 +215,8 @@ for _, case in { { "DEV + Zone7Dev", DEV_GAME, DEV_ON }, { "PROD + Zone7", 0, PR
 	check(z.StoreIds[1] == "ShogunsArmory" and z.StoreIds[2] == "NineTailsShrine", tag .. " : StoreIds (STORE_Z7_ShogunsArmory, STORE_Z7_NineTailsShrine)")
 	-- Cantin 22/12 (note 2026-12-22_calage_zones_7_a_12.md) : 120T (avant 3,2Qa), vitrine cassable seul (avant : à deux).
 	check(z.SpeedRequired == 120e12, tag .. " : Speed du panneau 120T (table 2), obtenu " .. tostring(z.SpeedRequired))
-	check(z.Kit[1] == "MagmaHammer" and z.Kit[2] == "Royal" and z.AdvisedDamage == 4000000, tag .. " : kit Magma Hammer + Royal, 4M")
-	check(z.WindowHP == 108786611, tag .. " : PV 108 786 611 (un joueur au kit), obtenu " .. tostring(z.WindowHP))
+	check(z.Kit[1] == "MagmaHammer" and z.Kit[2] == "Royal" and z.AdvisedDamage == 8000000, tag .. " : kit Magma Hammer + Royal, force demandée 8M")
+	check(z.WindowHP == 217573222, tag .. " : PV 217 573 222 (2 × 108 786 611, Cantin 25/12 : plus dure que la zone 6), obtenu " .. tostring(z.WindowHP))
 	check(W.Zones[6].WindowHP == 101694915, tag .. " : la zone 6 garde ses PV (101 694 915)")
 	check(z.AdvisedSpeed > 142.5 and z.AdvisedSpeed < 143.5, tag .. " : marche conseillée ≈ 143, obtenu " .. tostring(z.AdvisedSpeed))
 	check(z.GuardSpeed > 131.0 and z.GuardSpeed < 132.2, tag .. " : vigile ≈ 131,6 (0,9 × marche + 1 à l'échelle 1), obtenu " .. tostring(z.GuardSpeed))

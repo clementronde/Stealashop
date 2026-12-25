@@ -106,6 +106,7 @@ cfgRoot:add(node("ModuleScript", "Features", {
 	AnimTrackCache = PASS ~= "sanscache", -- allumé partout depuis le 18/12 (0ee7e8ad)
 }))
 local trackCache = shared:add(node("Folder", "Anim")):add(node("ModuleScript", "TrackCache"))
+cfgRoot:add(node("ModuleScript", "Settings", { UltraPerf = function() return false end })) -- ULTRA PERFORMANCE (Cantin 25/12), éteint : banc ultraperf2512
 cfgRoot:add(node("ModuleScript", "ProductIds", { IsDev = PASS == "dev" }))
 
 local models = {}
@@ -157,6 +158,9 @@ local env = {
 				return { WaitForChild = function(_, k) return shared end }
 			elseif name == "Workspace" then
 				return { CurrentCamera = { CFrame = { Position = v3(0, 0, 0) } } }
+			end
+			if name == "Players" then
+				return { LocalPlayer = {} }
 			end
 			error("service inattendu " .. name)
 		end,

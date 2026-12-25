@@ -300,8 +300,9 @@ local function loopRun(features: any): (any, any, any, () -> ())
 		ItemIdle = { LoopEnabled = true, LoopMaxDistance = 100, LoopCheckInterval = 0.5 },
 		Animations = { FolderName = "Animations", ItemLoop = { Name = "Boucle" } },
 		Features = features,
+		Settings = { UltraPerf = function() return false end }, -- ULTRA PERFORMANCE (Cantin 25/12), éteint : banc ultraperf2512
 		TrackCache = tc,
-	}, { services = { CollectionService = CollectionService, Workspace = Workspace }, task = fakeTask })
+	}, { services = { CollectionService = CollectionService, Workspace = Workspace, Players = { LocalPlayer = {} } }, task = fakeTask })
 	controller.Start()
 	local function tick()
 		coroutine.resume(co :: thread)

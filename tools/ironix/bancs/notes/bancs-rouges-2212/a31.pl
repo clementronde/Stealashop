@@ -5,3 +5,4 @@ if (/local ConfigF = folder\(Shared, "Config"\)/) {
 	(s/Z9_Inconnu/Z13_Inconnu/g || 0) >= 4 or die "a31.pl : Z9_Inconnu introuvable";
 	open(my $o, ">>", $ENV{PATCH_OK});
 }
+(my $d = $0) =~ s{[^/\\]+$}{}; do($d . "idle-settings.pl") or die "idle-settings.pl : " . ($@ || $!);

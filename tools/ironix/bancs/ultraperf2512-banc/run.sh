@@ -78,6 +78,7 @@ if [ "${MUTANTS:-1}" = 1 ]; then
 	mutant "décor pas rendu" effets $U 's/for inst in hidden do\n\t\tpush\(inst\)/for inst in {} :: any do\n\t\tpush(inst)/' "chaque propriété et chaque attribut comme avant"
 	mutant "arrivées pas suivies" effets $U 's/table\.insert\(links, Workspace\.DescendantAdded:Connect\(onAdded\)\)//' "objet arrivé après"
 	mutant "départs pas rendus" effets $U 's/table\.insert\(links, Workspace\.DescendantRemoving:Connect\(onRemoving\)\)//' "parti de la place"
+	mutant "outil rangé pendant la remise" effets $U 's/local leaving = Workspace\.DescendantRemoving:Connect\(onRemoving\)/local leaving = Workspace.DescendantRemoving:Connect(function() end)/' "rangé pendant la remise"
 	mutant "cône des vigiles coupé" effets $S 's/ActiveGuards = true/Autre = true/' "vigile, cône et lampe intacts"
 	mutant "flèche du tuto coupée" effets $S 's/TutorialArrow = true/Autre = true/' "flèche du tuto visible"
 	mutant "piège éteint" effets $U 's/ or CollectionService:HasTag\(node, ULTRA\.KeepTag\)//' "piège armé"

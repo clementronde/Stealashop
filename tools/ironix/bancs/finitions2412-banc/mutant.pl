@@ -41,7 +41,7 @@ my %m = (
 	grande => ['tele', $T, 'UI_Announce = { Banner = true, BigAnnounce = true }', 'UI_Announce = { Banner = true }'],
 	barre => ['tele', $T, 'GuiService:GetInsetArea(gui.ScreenInsets)', 'GuiService:GetInsetArea(Enum.ScreenInsets.None)'],
 	remonte => ['tele', $T, "\tif down <= 0 then\n\t\treturn false\n\tend\n", ''],
-	rangee => ['tele', "$K/EventTop/View.luau", "\tself.top = math.max(self.top, margin or 0)\n", ''],
+	rangee => ['tele', "$K/EventTop/View.luau", "\tself.home = math.max(self.home, margin or 0)\n", ''],
 	coupetele => ['teleoff', $T, ' or not LiveFeatures.On("PadFixes2412") then', ' then'],
 	couperangee => ['teleoff', "$K/EventTopController.luau", 'kind == "Console" and LiveFeatures.On("PadFixes2412")', 'kind == "Console"'],
 );

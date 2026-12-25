@@ -191,6 +191,30 @@ do -- 7. bascules rapides, à tout moment de la mise en route
 	end
 end
 
+do -- 7 bis. éteint, rendu étalé : ce qui quitte la map avant son tour est rendu quand même
+	boot(ON)
+	local st = street()
+	for index = 1, 1500 do
+		new("ParticleEmitter", "P" .. index, st.map)
+	end
+	start()
+	local tool = new("Model", "Tool", st.map)
+	local lamp = new("PointLight", "Lamp", tool)
+	lamp.Range = 12
+	ultra(true)
+	frames(60)
+	check(lamp.Range == 0, "lumière d'un outil en main : coupée")
+	ultra(false)
+	frames(2)
+	check(lamp.Range == 0, "remise en route : la lumière attend son tour")
+	tool.Parent = nil -- rangé dans le sac
+	check(lamp.Range == 12, "outil rangé pendant la remise : sa lumière est rendue")
+	frames(40)
+	tool.Parent = st.map
+	frames(3)
+	check(lamp.Range == 12, "outil ressorti : allumé")
+end
+
 do -- 8. étalement
 	boot(ON)
 	local st = street()

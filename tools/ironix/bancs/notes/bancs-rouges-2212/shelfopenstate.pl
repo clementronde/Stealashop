@@ -11,4 +11,9 @@ if (/^SOURCES = \{\}\n/m && !/^SOURCES\["shared\/ShelfOpenState\.luau"\]/m) {
 	s/^SOURCES = \{\}\n/SOURCES = {}\n$add/m;
 	open(my $o, ">>", $ENV{PATCH_OK});
 }
+# Courbes (Enum.EasingStyle, EasingDirection), lues par Config/Settings, requis par OutlineController, ShelfBoxController et leurs
+# voisins depuis ULTRA PERFORMANCE (UltraPerf, Cantin 25/12) ; réglage éteint, attentes inchangées.
+if (!/^\tEasingStyle = /m) {
+	s/^(Enum = \{\n)/$1\tEasingStyle = setmetatable({}, { __index = function(_, k) return k end }),\n\tEasingDirection = setmetatable({}, { __index = function(_, k) return k end }),\n/m;
+}
 1;

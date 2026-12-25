@@ -132,7 +132,7 @@ local StoreHazards = {
 		PetPalace = { Families = { "Camera" }, Level = 1 },
 		ExoticPets = { Families = { "Camera" }, Level = 1 },
 		-- 9 Viking : le rayon, seul (rideau de runes, jet de braises).
-		LonghouseTraders = { Families = { "Laser" }, Level = 1 },
+		Longhouse = { Families = { "Laser" }, Level = 1 },
 		RuneForge = { Families = { "Laser" }, Level = 1 },
 		-- 10 Égypte : dalles de tombeau d'un côté, Œil d'Horus (caméra) de l'autre.
 		PharaohsBazaar = { Families = { "Plate" }, Level = 2 },

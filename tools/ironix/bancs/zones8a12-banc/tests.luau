@@ -106,7 +106,7 @@ local WANT = {
 			{ "BebeTigreBlanc", "White Tiger Cub", 97.65625e12 }, { "BebePanda", "Baby Panda", 107.421875e12 }, { "AxolotlDore", "Golden Axolotl", 118.1640625e12 },
 			{ "BebeLicorne", "Baby Unicorn", 2.44140625e15 } } },
 	[9] = { Speed = 6e15, Walk = 157, TapisCost = 75e18, Gain = 18e9, Find = 1e12, Variant = "Forge", Trail = { "Runes", 100, 110e18 }, Reward = 15e18, RewardText = "+$15Qi", ReqAnnounce = 976.5625e12, LuckLow = 1e16, LuckHigh = 1e18, OddsLow = 5e15, OddsHigh = 5e17,
-		Stores = "LonghouseTraders,RuneForge", Theme = "Viking", Items = {
+		Stores = "Longhouse,RuneForge", Theme = "Viking", Items = {
 			{ "ChopeDHydromel", "Mead Tankard", 1.5625e12 }, { "CorneABoire", "Drinking Horn", 1.71875e12 }, { "PierreRunique", "Rune Stone", 1.890625e12 }, { "BouclierRond", "Round Shield", 2.0796875e12 },
 			{ "CasqueViking", "Viking Helmet", 39.0625e12 }, { "Hache", "Bearded Axe", 42.96875e12 }, { "CorbeauDOdin", "Odin's Raven", 47.265625e12 }, { "SerpentDeMer", "Sea Serpent", 51.9921875e12 },
 			{ "Drakkar", "Longship", 976.5625e12 }, { "LoupGeant", "Giant Wolf", 1074.21875e12 }, { "Valkyrie", "Valkyrie Statue", 1181.640625e12 },

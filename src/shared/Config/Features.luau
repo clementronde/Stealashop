@@ -5762,7 +5762,7 @@ local Features = {
 	-- ULTRA PERFORMANCE à côté de PERFORMANCE MODE, soit l'un, soit l'autre ; sauvegardé, éteint par défaut (SettingsController,
 	-- SettingsService, UltraPerfController ; Config/Settings.Ultra). Visuel seulement, chez ce joueur. Il faut SettingsFix. Lu au
 	-- démarrage, à chaque clic et à chaque sauvegarde. false = ni rangée, ni attribut, ni proposition : comme avant, exactement.
-	UltraPerf = true,
+	UltraPerf = false, -- écrit un réglage dans la sauvegarde : PROD après l'essai de Cantin
 	UltraPerfDev = true,
 	-- 25/12 (Cantin : « quand on court hyper vite, on a le son comme si on l'avait tapé, sauf que ça le tape pas » ; Clément : « un temps
 	-- de latence énorme » entre le clic et le coup de batte). Il faut BatServerRewind. Client (BatController) : souffle au clic, coup

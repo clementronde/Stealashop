@@ -181,7 +181,7 @@ local function passLine(pass: Monetization.Pass): string
 	elseif pass.Stands then
 		return `{pass.Stands} extra displays`
 	elseif key == "VIP" then
-		return string.format("+%d%% income", math.floor(Monetization.VIP.IncomeBonus * 100 + 0.5))
+		return `+{math.floor(Monetization.VIP.IncomeBonus * 100 + 0.5)}% income`
 	elseif key == "AutoCollect" then
 		return "Cash collects itself"
 	elseif (utf8.len(pass.Effect) or math.huge) <= EFFECT_MAX then
