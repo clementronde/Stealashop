@@ -334,7 +334,8 @@ local function announceV4(current: any, panel: string, spec: any)
 		end)
 		Announce.Play(current, panel, spec, {
 			Leaving = function(): boolean
-				return TopSpace.Leaving(current.gui[panel])
+				local frame = current.gui[panel]
+				return frame.AbsoluteSize.X <= 0 or TopSpace.Leaving(frame) -- 0 : pas encore dessinée, sa place ne se lit pas
 			end,
 			Alive = function(): boolean
 				placeUnder()

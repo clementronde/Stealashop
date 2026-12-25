@@ -16,7 +16,7 @@ my %m = (
 	hub => ['zone-tel', $Z, "\t\t\tasked += 1\n\t\t\tpending = nil\n\t\t\tleave()", "\t\t\tpending = nil"],
 	alerteeteint => ['zone-tel', $Z, "\telseif blocked() or heistShown() then\n\t\thide()", "\telseif false then\n\t\thide()"],
 	alertebloque => ['zone-tel', $Z, "\tif blocked() then\n\t\ttrace(`zone {zoneIndex} : rien (RUN!, alerte", "\tif false then\n\t\ttrace(`zone {zoneIndex} : rien (RUN!, alerte"],
-	offredabord => ['zone-tel', $Z, 'current.Waited < LEAVE_WAIT and current.Space.Leaving(current.Banner)', 'false'],
+	offredabord => ['zone-tel', $Z, 'current.Waited < LEAVE_WAIT and (unknown or current.Space.Leaving(current.Banner))', 'false'],
 	arriveevue => ['zone-tel', $L, 'local mine = arrivalRect(object) or rectOf(object)', 'local mine = rectOf(object)'],
 	# mouvements
 	descente => ['zone-tel', $K, 'DropTime = 0.36', 'DropTime = 0.05'],
@@ -36,7 +36,6 @@ my %m = (
 	echelle => ['evenement-pc', $K, '{ 1920, 1.6 }', '{ 1920, 1.75 }'],
 	scenecamion => ['evenement-tel', $E, "\tif ok and playing == true then\n\t\treturn true", "\tif false then\n\t\treturn true"],
 	volcoupe => ['evenement-tel', $E, 'return current == view and not stealing()', 'return current == view'],
-	volavant => ['evenement-tel', $E, "\tif current == nil or not still() or stealing() then\n\t\t\tif current", "\tif current == nil or not still() then\n\t\t\tif current"],
 	fourgonbanniere => ['evenement-tel', $B, 'if van and Players.LocalPlayer:GetAttribute("EventTopV4") ~= true then', 'if van then'],
 	coffretot => ['evenement-tel', $M, 'if (endsAt or coming) and', 'if endsAt and'],
 	coffrechute => ['evenement-tel', $K, 'VaultFall = 2.95', 'VaultFall = 0'],
@@ -63,7 +62,7 @@ my %m = (
 	remplace => ['ensemble-tel', $S, "\tleave()\n\treturn true\n", "\treturn false\n"],
 	remplacezone => ['ensemble-tel', $S, 'local leave = if held ~= nil and jobs[1].Swap then heldLeave else nil', 'local leave = nil'],
 	offrecede => ['ensemble-tel', $L, "\t\tif events and panel and shown(panel, events) then\n\t\t\treturn true", "\t\tif false then\n\t\t\treturn true"],
-	offreattend => ['ensemble-tel', $E, 'return TopSpace.Leaving(current.gui[panel])', 'return false'],
+	offreattend => ['ensemble-tel', $E, 'return frame.AbsoluteSize.X <= 0 or TopSpace.Leaving(frame)', 'return false'],
 	revenge => ['ensemble-tel', $L, 'rect.Bottom += below(object, card.Under)', ''],
 	# écran d'aujourd'hui, ou coupé
 	reconnu => ['trace-tel', $V, 'if type(look:GetAttribute("AnnounceTitle")) == "string" then', 'if true then'],

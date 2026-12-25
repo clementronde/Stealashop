@@ -11,7 +11,7 @@ PROPS.UIPadding = { PaddingLeft = UDim.new(0, 0), PaddingRight = UDim.new(0, 0),
 for k, v in { FillDirection = "Enum.FillDirection.Horizontal", HorizontalAlignment = "Enum.HorizontalAlignment.Center", VerticalAlignment = "Enum.VerticalAlignment.Center", SortOrder = "Enum.SortOrder.LayoutOrder" } do
 	PROPS.UIListLayout[k] = v
 end
-PROPS.TextLabel.TextSize, PROPS.TextLabel.TextWrapped = 14, false
+PROPS.TextLabel.TextSize, PROPS.TextLabel.TextWrapped, PROPS.TextLabel.LineHeight = 14, false, 1
 PROPS.ImageLabel.ScaleType = "Enum.ScaleType.Stretch"
 PROPS.UIStroke.LineJoinMode = "Enum.LineJoinMode.Miter"
 Font.new = function(...) return { ... } end

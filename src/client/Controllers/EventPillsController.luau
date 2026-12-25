@@ -1115,6 +1115,7 @@ local function finishPill(ui: PillUi)
 	label.Name = "TimeLabel"
 	label.Text = ""
 	label.TextXAlignment = Enum.TextXAlignment.Center
+	label.LineHeight = 1 -- celle du modèle (1,22) rapetisserait les chiffres
 	label.AnchorPoint = Vector2.new(0.5, 0)
 	label.Position = UDim2.fromScale(0.5, 1 + time.Gap)
 	label.Size = UDim2.fromScale(1, time.Height) -- pas plus large : le bouton de saut et la pastille d'à côté sont tout près

@@ -629,7 +629,8 @@ local function stepEntrance(current: Entrance, dt: number)
 	end
 	if not current.Started then
 		current.Waited += dt
-		if current.Waited < LEAVE_WAIT and current.Space.Leaving(current.Banner) then
+		local unknown = current.Banner.AbsoluteSize.X <= 0 -- pas encore dessiné : sa place ne se lit pas
+		if current.Waited < LEAVE_WAIT and (unknown or current.Space.Leaving(current.Banner)) then
 			return
 		end
 		current.Started = true
