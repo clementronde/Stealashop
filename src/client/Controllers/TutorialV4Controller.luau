@@ -2737,7 +2737,8 @@ V7S.KeepClear = function(objective: Objective, clock: number)
 	local rest = V7S.Rests.list[1].Rest
 	local shift = V7S.TopSpace.Below(label, rest).Y.Offset - rest.Y.Offset
 	for _, entry in V7S.Rests.list do
-		local at = entry.Rest + UDim2.fromOffset(0, shift)
+		local own: UDim2 = entry.Rest
+		local at = if shift == 0 then own else UDim2.new(own.X.Scale, own.X.Offset, own.Y.Scale, own.Y.Offset + shift)
 		if entry.Object.Position ~= at then
 			entry.Object.Position = at
 		end
