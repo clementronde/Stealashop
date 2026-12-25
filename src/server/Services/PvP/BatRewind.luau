@@ -49,7 +49,8 @@ export type View = {
 	Missed: boolean, -- posé par Seen : un joueur a été refusé pour sa place sur cette scène
 }
 
--- Relevé d'un joueur : anneau de SIZE places (0,8 s et plus à 60 Hz : 0,4 s de retour, plus l'attente d'un coup gardé).
+-- Relevé d'un joueur : anneau de SIZE places. Avec BatSeenHit, une par Heartbeat et aucune de plus, quel que soit le nombre de coups
+-- jugés : 0,9 s à 60 Hz, pour 0,82 s à relire au plus (0,4 s de retour, 0,34 s d'attente d'un coup gardé, ViewSlack).
 type Track = {
 	Root: BasePart,
 	Times: { number },
@@ -86,13 +87,16 @@ local function walkSpeedOf(root: BasePart): number
 	return if humanoid then humanoid.WalkSpeed else 0
 end
 
-local function record(player: Player, root: BasePart, now: number): Track
+-- `keep` false : la place présente n'est pas ajoutée au relevé (sauf s'il commence), elle dit seulement s'il a été téléporté.
+local function record(player: Player, root: BasePart, now: number, keep: boolean): Track
 	local place = root.Position
 	local track = tracks[player]
 	if track ~= nil and track.Root == root then
 		local moved = flat(place - track.Places[track.Last]).Magnitude
 		if moved > Bat.Rewind.JumpStuds + 1.5 * walkSpeedOf(root) * math.min(now - track.MovedAt, Bat.Rewind.StallSeconds) then
 			track = nil :: any -- téléporté
+		elseif not keep then
+			return track
 		elseif moved > TINY then
 			track.MovedAt = now
 		end
@@ -112,23 +116,23 @@ local function record(player: Player, root: BasePart, now: number): Track
 	return track
 end
 
--- Place relevée à l'instant `at` (entre deux relevés : entre les deux places) ; plus vieux que le relevé : la plus ancienne.
-local function placeAt(track: Track, at: number): Vector3
+-- Place relevée à l'instant `at` (entre deux relevés : entre les deux places) ; plus vieux que le relevé : la plus ancienne, et false.
+local function placeAt(track: Track, at: number): (Vector3, boolean)
 	local index = track.Last
 	local newer = index
 	for _ = 1, track.Count do
 		local t = track.Times[index]
 		if t <= at then
 			if index == newer then
-				return track.Places[index]
+				return track.Places[index], true
 			end
 			local span = track.Times[newer] - t
-			return track.Places[index]:Lerp(track.Places[newer], (at - t) / span)
+			return track.Places[index]:Lerp(track.Places[newer], (at - t) / span), true
 		end
 		newer = index
 		index = (index - 2) % SIZE + 1
 	end
-	return track.Places[newer]
+	return track.Places[newer], false
 end
 
 function BatRewind.Record(now: number)
@@ -142,7 +146,7 @@ function BatRewind.Record(now: number)
 		local character = player.Character
 		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
 		if root and root:IsA("BasePart") then
-			record(player, root, now)
+			record(player, root, now, true)
 		else
 			tracks[player] = nil
 		end
@@ -155,7 +159,7 @@ end
 
 function BatRewind.ViewOf(hitter: Player, root: BasePart, now: number, params: RaycastParams): View
 	local rules = Bat.Rewind
-	local track = record(hitter, root, now)
+	local track = record(hitter, root, now, not BatRewind.Wide())
 	local from = root.Position
 	-- Son allure, d'après le chemin relevé sur PaceSeconds.
 	local oldest = track.Times[if track.Count < SIZE then 1 else track.Last % SIZE + 1]
@@ -191,11 +195,14 @@ function BatRewind.Later(view: View, root: BasePart, waited: number): View
 end
 
 function BatRewind.Seen(view: View, target: Player, root: BasePart, minDot: number, now: number): (Vector3?, string)
-	local track = record(target, root, now)
-	local reason = ""
 	local wide = BatRewind.Wide()
+	local track = record(target, root, now, not wide)
+	local reason = ""
 	local window = if wide then Bat.SeenHit.ViewSlack else Bat.Rewind.WindowSeconds
-	local center = placeAt(track, view.At)
+	local center, known = placeAt(track, view.At)
+	if wide and not known then
+		return nil, "aucun relevé à cet instant" -- arrivé ou téléporté depuis : jamais jugé sur une place qu'il n'avait pas
+	end
 	for index, offset in OFFSETS do
 		local place = placeAt(track, view.At + offset * window)
 		local away = flat(place - view.From)
