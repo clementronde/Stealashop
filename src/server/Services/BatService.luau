@@ -1222,7 +1222,8 @@ local function swingRefusal(player: Player): string?
 end
 
 -- BatSeenHit : le coup `view` reçu à `now` n'a touché personne là où le chemin du frappeur le menait ; sa vraie place au moment du
--- clic arrive au serveur Rewind.UpSeconds plus tard (± SeenHit.UpSlack) : le coup est rejugé sur elle, contre la même image.
+-- clic arrive au serveur Rewind.UpSeconds plus tard (± SeenHit.UpSlack) : le coup est rejugé sur elle, contre la même image. Perdu si
+-- le frappeur est entre-temps attrapé, projeté, assommé ou protégé (ouverture d'un colis, scène).
 local function holdSwing(player: Player, root: BasePart, now: number, view: any, giveBack: () -> ())
 	local first, last = Bat.Rewind.UpSeconds - Bat.SeenHit.UpSlack, Bat.Rewind.UpSeconds + Bat.SeenHit.UpSlack
 	local waited = 0
@@ -1230,6 +1231,9 @@ local function holdSwing(player: Player, root: BasePart, now: number, view: any,
 		task.wait()
 		waited = os.clock() - now
 		if lastSwingAt[player] ~= now or bodyOf(player) ~= root or swingRefusal(player) ~= nil then
+			return
+		end
+		if busyReason(player, true, false) ~= nil or RevealState.IsProtected(player) then
 			return
 		end
 		if waited >= first and not resolveSwing(player, root, os.clock(), BatRewind.Later(view, root, waited), giveBack, true) then

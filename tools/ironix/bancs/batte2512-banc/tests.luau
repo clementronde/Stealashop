@@ -37,6 +37,9 @@ local MUTANTS = {
 	fenetre = { REWIND, "if wide then Bat.SeenHit.ViewSlack else", "if false then 0 else" },
 	garde = { BAT, "if resolveSwing(player, root, now, view, giveBack, false) and rewind", "if resolveSwing(player, root, now, view, giveBack, false) and false" },
 	verifie = { BAT, "if held and not AntiCheatService.Verify(player) then", "if false then" },
+	releve = { REWIND, "local track = record(target, root, now, not wide)", "local track = record(target, root, now, true)" },
+	couvert = { REWIND, "if wide and not known then", "if false then" },
+	capture = { BAT, "if busyReason(player, true, false) ~= nil or RevealState.IsProtected(player) then", "if false then" },
 	mur = { BAT, "blocked = not BatRewind.Clear(view, seen, params) and", "blocked = false and" },
 	cadence = { BAT, "if BatRewind.Wide() then Bat.SeenHit.CooldownSlack else", "if false then 0 else" },
 	sure = { CLIENT, "elseif target and sureHit(swing, target) then", "elseif target then" },
@@ -97,6 +100,9 @@ function A.StopPlayer() end
 return A
 ]==]
 moduleScript(folder(SERVICES, "PvP"), "BatRewind", REWIND)
+CAUGHT = {} -- attrapés par un vigile
+SOURCES["server/Services/GuardService.luau"] = "local G = {} function G.IsStunned(player) return CAUGHT[player] == true end return G"
+moduleScript(SERVICES, "GuardService", "server/Services/GuardService.luau")
 OverlapParams = { new = function() return { FilterType = "Enum.RaycastFilterType.Exclude", FilterDescendantsInstances = {} } end }
 Methods.GetPartsInPart = function() return {} end
 NetServer = sharedModule("Net/Net")
@@ -115,14 +121,17 @@ local CLI = Vector3.new(4000, 3, 60000)
 local UP = Vector3.new(0, 1, 0)
 local X, Z = Vector3.new(1, 0, 0), Vector3.new(0, 0, 1)
 local ann, ben, annC, benC = newPlayer("Ann"), newPlayer("Ben"), newPlayer("AnnC"), newPlayer("BenC")
-local cat = newPlayer("Cat") -- troisième joueur du serveur, loin sauf dans la section 4
-for i, p in { ann, ben, annC, benC, cat } do
+local cat, dan, eve = newPlayer("Cat"), newPlayer("Dan"), newPlayer("Eve") -- joueurs du serveur, loin sauf dans les sections 6 et 7
+for i, p in { ann, ben, annC, benC, cat, dan, eve } do
 	spawnCharacter(p, SRV + X * 500 * i)
 end
 giveBat(ann).Parent = ann.Character
 giveBat(annC).Parent = annC.Character
+for _, p in { cat, dan, eve } do
+	giveBat(p).Parent = p.Character
+end
 local PING, RTT, JITTER = 0, 0, 0
-for _, p in { ann, annC } do
+for _, p in { ann, annC, cat, dan, eve } do
 	rawset(p, "GetNetworkPing", function()
 		return PING
 	end)
@@ -154,13 +163,13 @@ for _, attribute in { "BatStun", "BatPushSide", "BatPush" } do
 end
 Players.LocalPlayer = annC
 CLIENT_PLAYER = make("Player", { Name = "Parti" })
--- Le client n'écoute que ses jumeaux : les vrais Ann, Ben et Cat sont de l'autre côté du réseau.
-for _, p in { ann, ben, cat } do
+-- Le client n'écoute que ses jumeaux : les joueurs du serveur sont de l'autre côté du réseau.
+for _, p in { ann, ben, cat, dan, eve } do
 	p.Parent = nil
 end
 clientModule("BatController").Start()
 flush()
-for _, p in { ann, ben, cat } do
+for _, p in { ann, ben, cat, dan, eve } do
 	p.Parent = Players
 end
 
@@ -178,7 +187,7 @@ local function heard(shock) -- choc entendu sur BenC, ou souffle sur AnnC : heur
 end
 local function settle() -- étourdissement et relevé finis, relevés vieux
 	BEFORE_FRAME = nil
-	for i, p in { ann, ben, annC, benC, cat } do
+	for i, p in { ann, ben, annC, benC, cat, dan, eve } do
 		moveTo(p, SRV + X * 900 * i + UP * 0)
 	end
 	advance(2.8, 0.1)
@@ -570,7 +579,68 @@ if ON then
 	end)
 	check(r.Hit and not r.Wrong, "Ben devant à 6 studs, Cat de côté à 3,5 studs : c'est Ben")
 
-	section("7. cadence")
+	section("7. plusieurs frappeurs en même temps")
+	-- `n` joueurs en tout frappent Ben ; les autres qu'Ann sont à côté d'elle, leurs coups arrivent 3 ms l'un après l'autre.
+	local function crowd(n)
+		return function()
+			for k, p in { cat, dan, eve } do
+				if k < n then
+					humanoidOf(p).WalkSpeed = 140
+					moveTo(p, SRV + Z * ({ -3.5, 3.5, 7 })[k], X)
+					taskLib.delay(HZ / 2 + RTT / 2 + 0.003 * k, function()
+						fireAs(p, "SwingBat")
+					end)
+				end
+			end
+		end
+	end
+	for n = 1, 4 do
+		local wrong = {}
+		for _, gap in { 28, 34, 40, 46, 52 } do -- Ben, à 140 studs/s, arrivera devant eux 0,2 à 0,37 s après l'image frappée
+			local far = trial(0.1, 140, fixed(still, X, function(t)
+				return Vector3.new(4, 0, 140 * t - gap)
+			end, LIAR), crowd(n))
+			if far.Hit then
+				table.insert(wrong, gap)
+			end
+		end
+		check(#wrong == 0, `{n} frappeur(s) : cible vue de 28 à 52 studs, jamais touchée ({table.concat(wrong, ", ")})`)
+		check(trial(0.1, 140, uturn(LIAR), n > 1 and function() -- les autres frappent dans le vide, plus loin
+			for k, p in { cat, dan, eve } do
+				if k < n then
+					moveTo(p, SRV + X * -400 + Z * 60 * k, X)
+					taskLib.delay(HZ / 2 + RTT / 2 + 0.003 * k, function()
+						fireAs(p, "SwingBat")
+					end)
+				end
+			end
+		end or nil).Hit, `{n} frappeur(s) : le coup vu touché compte toujours`)
+	end
+	r = trial(0.1, 140, fixed(still, X, function(t) -- Ben, téléporté devant Ann 0,1 s après l'image qu'elle voyait
+		return if t < 0.1 then X * 300 else X * 5
+	end, LIAR))
+	check(not r.Hit, "cible téléportée devant le frappeur depuis l'image : refusé, aucun relevé à cet instant")
+
+	section("8. frappeur attrapé pendant l'attente")
+	for _, case in {
+		{ "attrapé par un vigile", function(on)
+			CAUGHT[ann] = on
+		end },
+		{ "en pleine ouverture d'un colis", function(on)
+			ann:SetAttribute("RevealProtected", on)
+		end },
+		{ "dans la scène du camion", function(on)
+			ann:SetAttribute("TruckSceneSafe", on)
+		end },
+	} do
+		r = trial(0.1, 100, uturn(LIAR), function()
+			taskLib.delay(HZ / 2 + 0.1, case[2], true)
+		end)
+		case[2](nil)
+		check(not r.Hit, `{case[1]} 0,1 s après son clic : son coup ne touche plus personne`)
+	end
+
+	section("9. cadence")
 	settle()
 	moveTo(ann, SRV, X)
 	RTT, JITTER = 0, 0
