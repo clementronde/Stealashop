@@ -4,6 +4,8 @@ local N = if PHONE then "T" else "P"
 KIND = if PHONE then "Phone" else "Pc"
 MEGA_PANEL = function() return F2R_SCREEN("UI_Admin") end -- le panneau en service au DEV : la v10
 cache[module("ItemWeight", SharedF)] = { Roll = function() return 7.5 end }
+cache[module("Items", ConfigF)] = { ById = { HotDog = { Rarity = "Rare", Zone = 2 }, Burger = { Rarity = "Secret" } } }
+cache[module("Rarities", ConfigF)] = { ById = { Rare = { DisplayName = "Rare" }, Secret = { DisplayName = "Secret" } } }
 Random = { new = function() return {} end }
 adminAttributes()
 addPlayer(BOB)
@@ -45,6 +47,16 @@ is("confirmation cachée", at("ConfirmDialog").Visible, false)
 is("voile caché", at("ConfirmScrim").Visible, false)
 is("environnement", at("EnvChip").Text, "DEV")
 
+-- Étiquette d'exemple sans nom à elle : sa place dans le relevé
+local function free(pc, phone)
+	return at(if PHONE then phone else pc)
+end
+if not PHONE then
+	is("rien de choisi", at("GiveSection.Label_10").Text, "Nothing selected")
+end
+is("annonce vide : aperçu vide", free("AnnounceSection.Label_7", "AnnounceSection.Label").Text, "")
+is("cible sans titre", free("TitlesSection.Label_3", "TitlesSection.Label").Text, "Admin has: no title")
+
 -- Onglets
 local target = if PHONE then "" else ",TargetSection"
 is("première page", shownIn(gui), "ForceSection,GiveSection" .. target)
@@ -62,6 +74,7 @@ for tab, page in {
 	pump()
 	is(`{tab} : aucun exemple visible`, samples(gui), "")
 	if PHONE then
+		is(`{tab} : titre de l'en-tête`, at("Header.Title").Text, string.upper(({ StatsTab = "Player", AbuseTab = "Events", MailTab = "Feedback" })[tab] or string.gsub(tab, "Tab", "")))
 		local wanted = tab == "GiveTab" or tab == "StatsTab" or tab == "ResetTab"
 		is(`{tab} : joueur ou « en cours » dans l'en-tête`, at("PlayerMenuButton").Visible == wanted and at("LiveMenuButton").Visible ~= wanted, true)
 	end
@@ -101,6 +114,15 @@ if PHONE then
 end
 click(copies(at("ChoiceList"))[1])
 is("GiveItem", last(SENT), "GiveItem|nil|nil|HotDog|nil")
+local function choice(label, want)
+	if not PHONE then
+		is(label, at("GiveSection.Label_10").Text, want)
+	end
+end
+choice("choix écrit", "Selected: Hot Dog (Rare, Zone 2)")
+click(copies(at("ChoiceList"))[2])
+choice("choix d'un Secret : sans zone", "Selected: Burger (Secret)")
+click(copies(at("ChoiceList"))[1])
 click(at("MutationButton"))
 is("mutation écrite", at("MutationButton.Label").Text, "Gold")
 click(at("GiveButton"))
@@ -116,12 +138,14 @@ at("GiveSection.SearchBox").Text = "burg"
 is("recherche d'un objet", #copies(at("ChoiceList")), 1)
 at("GiveSection.SearchBox").Text = ""
 click(at("BoxKindButton"))
+choice("autre sorte : rien de choisi", "Nothing selected")
 if PHONE then
 	is("une sorte choisie referme le volet", at("GiveSection.KindRow").Visible, false)
 	is("Boxes écrit sur le menu", at("KindMenuButton.Label").Text, "Boxes")
 end
 click(copies(at("ChoiceList"))[1])
 is("GiveBox", last(SENT), "GiveBox|nil|nil|Rare|nil")
+choice("choix sans rareté ni zone", "Selected: Rare")
 click(at("TrailKindButton"))
 click(copies(at("ChoiceList"))[1])
 is("GiveTrail", last(SENT), "GiveTrail|nil|nil|Spark|nil")
@@ -130,6 +154,8 @@ click(copies(at("ChoiceList"))[1])
 is("GiveGamepass", last(SENT), "GiveGamepass|nil|nil|VIP|nil")
 
 -- Player
+is("argent de la cible", at("CashRow.NowLabel").Text, "Now: $1.2M")
+is("vitesse de la cible", at("SpeedRow.NowLabel").Text, "Now: 3.4K")
 at("CashBox").Text = "1.5M"
 click(at("GiveCashButton"))
 is("GiveCash", last(SENT), "GiveCash|nil|1500000|nil|nil")
@@ -335,6 +361,8 @@ is("STOP ALL", last(SENT), "AdminAbuse|nil|nil|StopAll|nil")
 -- Annonce : toujours confirmée
 at("AnnounceBox").Text = "Hello <b>all"
 at("SecondsBox").Text = "8"
+local preview = free("AnnounceSection.Label_7", "AnnounceSection.Label")
+is("aperçu : le texte tapé, balises pas interprétées", preview.Text .. tostring(preview.RichText), "Hello <b>allfalse")
 click(at("SendAllButton"))
 is("annonce : rien avant YES", #ANNOUNCES, 0)
 is("annonce : texte montré", at("DialogText").Text, "Send this announcement for 8 s?\nHello <b>all")
@@ -413,6 +441,14 @@ click(players[2])
 players = copies(at("PlayerList"))
 is("Bob choisi", find(players[2], "Selected").Visible and not find(players[1], "Selected").Visible, true)
 is("Bob sur GIVE", at("GiveButton.Label").Text, "Give to Bobby")
+local title = free("TitlesSection.Label_3", "TitlesSection.Label")
+is("Bob sans titre", title.Text, "Bobby has: no title")
+BOB:SetAttribute("AdminGivenTitle", "OG")
+pump()
+is("Bob : titre donné par un admin", title.Text, "Bobby has: OG")
+BOB:SetAttribute("PlayerTitle", "Tester")
+pump()
+is("Bob : titre porté", title.Text, "Bobby has: TESTER")
 if PHONE then
 	is("choisir ferme le volet", at("PlayerMenu").Visible, false)
 	is("Bob dans l'en-tête", at("TargetChipLabel").Text .. at("PlayerMenuButton.Avatar").Image, "Bobbyrbxthumb://2")
@@ -426,6 +462,7 @@ at("ConfirmBox").Text = "RESET"
 click(at("ConfirmButton"))
 is("ResetStat de Bob", last(SENT), "ResetStat|Bob|nil|Cash|RESET")
 click(at("ResetProfileButton"))
+is("confirmation du RESET au nom de Bob", string.find(at("ConfirmText").Text, "Reset WHOLE PROFILE of Bob?", 1, true), 1)
 from = #SENT
 click(at("ConfirmButton"))
 is("profil : rien sans le mot", sentSince(from), "")

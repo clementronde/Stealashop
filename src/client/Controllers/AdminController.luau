@@ -982,8 +982,23 @@ refreshChoices = function(current: Screen)
 	local function isChosen(id: string): boolean
 		return id == choiceId
 	end
+	local function writeChoice() -- L-1055 : « Selected: … » de la v16
+		if current.v16 == nil then
+			return
+		end
+		local name: string? = nil
+		for _, entry in entriesFor(kind.list) do
+			if entry.Id == choiceId then
+				name = entry.Label
+			end
+		end
+		local items = if isItem and choiceId then optionalShared({ "Config", "Items" }) else nil
+		PanelV16.PaintChoice(current.v5, name, if items then items.ById[choiceId] else nil)
+	end
+	writeChoice()
 	fill(current, current.choices, entries, isChosen, function(id: string)
 		choiceId = id
+		writeChoice()
 		repaintSelection(current.choices, isChosen)
 		if current.v5 ~= nil and v5On() then
 			giveChosen() -- L-856 : un appui sur une carte donne tout de suite
@@ -1889,6 +1904,9 @@ local function bindAnnounce(current: Screen, gui: ScreenGui)
 		local box, counter = messageBox :: TextBox, count :: TextLabel
 		local function recount()
 			counter.Text = `{utf8.len(box.Text) or 0} / {announceMaxLength()}`
+			if current.v16 ~= nil then
+				PanelV16.PaintPreview(current.v5, box.Text)
+			end
 		end
 		table.insert(current.connections, box:GetPropertyChangedSignal("Text"):Connect(recount))
 		recount()

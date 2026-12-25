@@ -23,6 +23,21 @@ LISTS.Events = {
 -- même ordre. Le relevé ne donne pas le texte des autres étiquettes : « SAMPLE » ici, aucun ne doit rester là où le code écrit.
 local CLASSES = { F = "Frame", ScrollingF = "ScrollingFrame", Button = "TextButton", IButton = "ImageButton", Box = "TextBox", Label = "TextLabel", ILabel = "ImageLabel" }
 local STATIC = { Title = true, StatName = true }
+-- Étiquettes hors boutons relevées ensuite dans la place : leur texte d'exemple. Les « Label » ne sont pas dans l'arbre : ajoutées ici.
+local BOTH = {
+	["CashRow.NowLabel"] = "Now: $12.4M", ["SpeedRow.NowLabel"] = "Now: 420", AnnounceCount = "38 / 150",
+	TreadmillLevelLabel = "Level 99", ShopLevelLevelLabel = "Level 98", RayonsLevelLabel = "Level 97", ConfirmText = "Reset cash of Night Owl?",
+}
+local OWN = {
+	UI_Admin_V16 = {
+		["GiveSection.Label_10"] = "Selected: Treasure Chest (Rare, Zone 2)", ["AnnounceSection.Label_7"] = "Sale night in 5 minutes, be ready!",
+		["TitlesSection.Label_3"] = "Night Owl has: VIP", PollStatus = "23 votes - 0:41 left", CountLabel = "4 messages", AbuseStatus = "3 live now",
+	},
+	UI_Admin_V16_Phone = {
+		["AnnounceSection.Label"] = "Sale night in 5 minutes, be ready!", ["TitlesSection.Label"] = "Night Owl has: VIP", ["Header.Title"] = "EVENTS",
+	},
+}
+EXAMPLES = { "SAMPLE", "Night Owl", "Bolt", "Live: 3", "(2)", "0:41", "Donut" }
 local function texts(screen)
 	local out, reading = {}, false
 	local part = string.split(PLACE, "=== Textes")[2]
@@ -60,7 +75,7 @@ local function readScreen(screen)
 		if class == "ILabel" then
 			made.Image = "modele"
 		elseif class == "Label" and not STATIC[name] then
-			made.Text = if string.match(name, "LevelLabel$") then "Level 99" else "SAMPLE"
+			made.Text = if string.match(name, "^Label_%d+$") then name else "SAMPLE" -- Label_n : titres et légendes de Clément
 		elseif class == "Button" or class == "Box" then
 			table.insert(order, made)
 		end
@@ -79,6 +94,20 @@ local function readScreen(screen)
 		for name, text in string.gmatch(line, "(%w+)='([^']*)'") do
 			local label = made:FindFirstChild(name) or node("TextLabel", name, made)
 			label.Text = text
+		end
+	end
+	for _, set in { BOTH, OWN[screen] } do
+		for path, text in set do
+			local found = find(gui, path)
+			local section = string.match(path, "^(.*)%.Label$")
+			if section then
+				local parent = find(gui, section)
+				found = parent:FindFirstChild("Label") or node("TextLabel", "Label", parent)
+			end
+			assert(found, path).Text = text
+			if path ~= "Header.Title" then -- « EVENTS » est aussi le vrai titre de la page Events
+				table.insert(EXAMPLES, text)
+			end
 		end
 	end
 	gui.Enabled = false
@@ -137,9 +166,8 @@ function samples(gui)
 		for _, child in object:GetChildren() do
 			if child:IsA("GuiObject") and child.Visible then
 				local text = tostring(child.Text)
-				for _, sample in { "SAMPLE", "Night Owl", "Bolt", "Live: 3", "(2)", "0:41", "Donut", "Level 99" } do
-					-- Label_2, Label_3… : titres et légendes de Clément, jamais écrits par le code
-					if string.find(text, sample, 1, true) and not string.match(child.Name, "^Label_%d+$") then
+				for _, sample in EXAMPLES do
+					if string.find(text, sample, 1, true) then
 						table.insert(out, `{child:GetFullName()} = {text}`)
 					end
 				end

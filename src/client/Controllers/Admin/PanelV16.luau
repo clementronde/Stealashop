@@ -38,6 +38,7 @@
 --   PanelV16.PlayerEntries(ctx) -> { Entry }            joueurs gardés par PlayerSearchBox
 --   PanelV16.PaintPlayers(copies)
 --   PanelV16.PaintTarget(ctx)                           le nom et la tête de la cible, partout où l'écran les montre
+--   PanelV16.PaintTitle(ctx) ; PanelV16.PaintChoice(ctx, name?, item?) ; PanelV16.PaintPreview(ctx, text)
 --   PanelV16.PaintKind(ctx, buttons, chosen)            sorte de GIVE choisie
 --   PanelV16.PaintRunning(copy, template, id)           icône d'un rang de RunningList
 -- ctx : celui du panneau v5 (Admin/PanelV5), plus v16 (State), megaOn() et openMega().
@@ -54,13 +55,15 @@ local AdminAbuse = require(Shared:WaitForChild("Config"):WaitForChild("AdminAbus
 local LiveEvents = require(Shared:WaitForChild("Config"):WaitForChild("LiveEvents")) :: any
 local PanelV5 = require(script.Parent:WaitForChild("PanelV5")) :: any
 
-local Titles: any = (function(): any
-	local module = Shared:WaitForChild("Config"):FindFirstChild("Titles")
+local function catalog(name: string): any
+	local module = Shared:WaitForChild("Config"):FindFirstChild(name)
 	local ok, value = pcall(function(): any
 		return if module then (require :: any)(module) else nil
 	end)
 	return if ok and type(value) == "table" and type(value.ById) == "table" then value else nil
-end)()
+end
+local Titles: any = catalog("Titles")
+local Rarities: any = catalog("Rarities")
 
 type Entry = { Id: string, Label: string }
 type EventEntry = { Id: string, Label: string, Kind: string, Key: string, Icon: string? } -- Kind : « Theme », « Boost » ou « Event »
@@ -73,6 +76,7 @@ export type State = {
 	pending: (() -> ())?, -- ce que lance YES
 	drawers: { GuiObject },
 	names: { { label: any, text: string } }, -- étiquettes où Clément a écrit SAMPLE_PLAYER, avec leur texte
+	samples: { [string]: TextLabel? }, -- clé de SAMPLES → étiquette
 	levels: { [string]: string }, -- <Ligne>LevelLabel → son texte d'exemple (le nombre y est remplacé ; Admin/PanelV5)
 }
 
@@ -102,7 +106,13 @@ local SUB_TABS: { [string]: string } = {
 local DRAWERS: { [string]: string } = { PlayerMenuButton = "PlayerMenu", LiveMenuButton = "LiveMenu", KindMenuButton = "GiveSection.KindRow" }
 local RICH_LABELS = { "TargetLabel", "BoostStatus", "PollStatus", "ConfirmText" } -- textes que le code écrit avec des balises
 local SAMPLE_PLAYER = "Night Owl"
-local FILLED_LATER = { "AbuseStatus", "CountLabel", "PollStatus", "TreadmillLevelLabel", "ShopLevelLevelLabel", "RayonsLevelLabel" }
+-- Étiquettes sans nom à elles (celui du convertisseur peut changer) : retrouvées par leur texte d'exemple, dans leur section.
+local SAMPLES: { [string]: { section: string, text: string } } = {
+	Choice = { section = "GiveSection", text = "Selected: " },
+	Preview = { section = "AnnounceSection", text = "Sale night in 5 minutes" },
+	Title = { section = "TitlesSection", text = " has: " },
+}
+local FILLED_LATER = { "AbuseStatus", "CountLabel", "PollStatus", "ConfirmText", "TreadmillLevelLabel", "ShopLevelLevelLabel", "RayonsLevelLabel" }
 local MODEL_ICON = "Theme:Cloverfall" -- l'événement dont l'image est dans les modèles d'EventList et de RunningList
 local ALL_MARGIN = 0.5 -- s de plus que Admin.EventsAll.Cooldown entre deux StartEventAll
 
@@ -266,6 +276,15 @@ function PanelV16.Pick(playerGui: Instance): ScreenGui?
 	return if gui and gui:IsA("ScreenGui") and complete(gui) then gui else nil
 end
 
+-- Titre porté par `who`, sinon celui qu'un admin lui a donné ; nil : aucun, ou pas encore lu.
+local function titleOf(who: Player): string?
+	if Titles == nil then
+		return nil
+	end
+	local title = Titles.ById[who:GetAttribute(Titles.EquippedAttribute) or ""] or Titles.ById[who:GetAttribute("AdminGivenTitle") or ""]
+	return if title then title.Label else nil
+end
+
 function PanelV16.Prepare(gui: ScreenGui): State
 	local tabs = Find.path(gui, "Tabs") :: Instance
 	for name, page in PAGES do
@@ -281,13 +300,9 @@ function PanelV16.Prepare(gui: ScreenGui): State
 		end
 	end
 	local state: State = {
-		phone = gui.Name == PHONE_SCREEN, page = "", sub = PLAYER_PAGE, selected = {}, pending = nil, drawers = {}, names = {}, levels = {},
+		phone = gui.Name == PHONE_SCREEN, page = "", sub = PLAYER_PAGE, selected = {}, pending = nil, drawers = {}, names = {},
+		samples = {}, levels = {},
 	}
-	for _, label in gui:GetDescendants() do
-		if (label:IsA("TextLabel") or label:IsA("TextButton")) and string.find((label :: any).Text, SAMPLE_PLAYER, 1, true) then
-			table.insert(state.names, { label = label, text = (label :: any).Text })
-		end
-	end
 	for _, name in FILLED_LATER do
 		local label = Find.path(gui, name)
 		if label and label:IsA("TextLabel") then
@@ -295,6 +310,22 @@ function PanelV16.Prepare(gui: ScreenGui): State
 				state.levels[name] = label.Text
 			end
 			label.Text = ""
+		end
+	end
+	for key, sample in SAMPLES do
+		local section = Find.path(gui, sample.section)
+		local labels: { Instance } = if section then section:GetDescendants() else {}
+		for _, label in labels do
+			if state.samples[key] == nil and label:IsA("TextLabel") and string.find(label.Text, sample.text, 1, true) then
+				state.samples[key] = label
+				label.RichText = false -- texte tapé ou nom de joueur : aucune balise interprétée
+				label.Text = ""
+			end
+		end
+	end
+	for _, label in gui:GetDescendants() do
+		if (label:IsA("TextLabel") or label:IsA("TextButton")) and string.find((label :: any).Text, SAMPLE_PLAYER, 1, true) then
+			table.insert(state.names, { label = label, text = (label :: any).Text })
 		end
 	end
 	dress(Find.path(gui, "AdminAbuseSection.ScopeThisButton"), findAll(gui, { "AdminAbuseSection.ScopeAllButton" }))
@@ -312,12 +343,12 @@ function PanelV16.Prepare(gui: ScreenGui): State
 	for _, button in findAll(gui, { "TitleOwnerButton", "TitleOgButton", "TitleTesterButton", "TitleVipButton" }) do
 		show(button:FindFirstChild("Selected"), false)
 	end
-	-- Rôle de l'admin : son titre équipé, sinon rien (l'exemple dit OWNER à tout le monde).
+	-- Rôle de l'admin : son titre, sinon rien (l'exemple dit OWNER à tout le monde).
 	local role = Find.path(gui, "Header.RoleChip")
 	if role then
-		local title = if Titles then Titles.ById[localPlayer:GetAttribute(Titles.EquippedAttribute) or ""] else nil
+		local title = titleOf(localPlayer)
 		show(role, title ~= nil)
-		setMenuText(role, if title then title.Label else "")
+		setMenuText(role, title or "")
 	end
 	-- Fenêtre comme UI_Admin : du groupe des menus (Motion, manette), et le reste de l'UI caché (PanelFocus la connaît par son nom).
 	if gui:GetAttribute("ScreenGroup") == nil then
@@ -380,6 +411,12 @@ function PanelV16.ShowPage(ctx: any, page: string)
 	end
 	local target = TARGET_PAGES[page] == true
 	if state.phone then
+		for name, own in PAGES do -- « EVENTS » : le nom de l'onglet ouvert
+			local label = if own == page then Find.path(ctx.gui, `Tabs.{name}.Label`) else nil
+			if label and label:IsA("TextLabel") then
+				setText(ctx.gui, "Header.Title", string.upper(label.Text))
+			end
+		end
 		show(Find.path(ctx.gui, "Header.PlayerMenuButton"), target) -- l'un ou l'autre, comme la page Events de Clément
 		show(Find.path(ctx.gui, "Header.LiveMenuButton"), not target)
 	else
@@ -809,6 +846,7 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 		while ctx.alive() do
 			if ctx.isOpen() then
 				paint()
+				PanelV16.PaintTitle(ctx)
 			end
 			task.wait(1)
 		end
@@ -860,7 +898,43 @@ local function paintHead(avatar: Instance?, userId: number)
 	end
 end
 
+-- « Bobby has: VIP » : le titre de la cible.
+function PanelV16.PaintTitle(ctx: any)
+	local label = ctx.v16.samples.Title
+	if label then
+		local who: Player = ctx.chosen()
+		label.Text = `{who.DisplayName} has: {titleOf(who) or "no title"}`
+	end
+end
+
+-- « Selected: Treasure Chest (Rare, Zone 2) » : le choix de GIVE ; `item` : l'objet de Config/Items, nil pour une autre sorte.
+function PanelV16.PaintChoice(ctx: any, name: string?, item: any)
+	local label = ctx.v16.samples.Choice
+	if label == nil then
+		return
+	end
+	local facts: { string } = {}
+	if item then
+		local rarity = if Rarities then Rarities.ById[item.Rarity] else nil
+		table.insert(facts, if rarity then rarity.DisplayName else item.Rarity)
+		if item.Zone then -- un Secret n'a pas de zone
+			table.insert(facts, `Zone {item.Zone}`)
+		end
+	end
+	label.Text = if name == nil then "Nothing selected"
+		elseif #facts > 0 then `Selected: {name} ({table.concat(facts, ", ")})`
+		else `Selected: {name}`
+end
+
+function PanelV16.PaintPreview(ctx: any, text: string)
+	local label = ctx.v16.samples.Preview
+	if label then
+		label.Text = text
+	end
+end
+
 function PanelV16.PaintTarget(ctx: any)
+	PanelV16.PaintTitle(ctx)
 	local who: Player = ctx.chosen()
 	for _, entry in ctx.v16.names do
 		local name: string = if entry.label.RichText == true then ctx.richEscape(who.DisplayName) else who.DisplayName

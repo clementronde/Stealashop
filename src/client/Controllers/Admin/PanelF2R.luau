@@ -194,7 +194,7 @@ function PanelF2R.BindNow(ctx: any)
 			if type(value) == "number" then
 				text = if Format == nil then tostring(value) elseif row.money then Format.money(value) else Format.short(value)
 			end
-			row.label.Text = `now {text}`
+			row.label.Text = if ctx.v16 ~= nil then `Now: {text}` else `now {text}`
 		end
 	end
 	paint()

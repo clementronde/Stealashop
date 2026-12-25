@@ -104,6 +104,9 @@ if [ "${MUTANTS:-1}" != "0" ]; then
 	mutant "annonce sur ce serveur" P "$V16" "			return false -- pas de choix" "			return true -- pas de choix"
 	mutant "habillage du choix figé" P "$V16" 'local on = look.button:GetAttribute("Selected") == true' 'local on = false'
 	mutant "nom d'exemple laissé" T "$V16" 'entry.label.Text = string.gsub' 'local _ = string.gsub'
+	mutant "choix pas récrit" P "$CTRL" '		choiceId = id
+		writeChoice()' '		choiceId = id'
+	mutant "aperçu d'annonce figé" T "$CTRL" 'PanelV16.PaintPreview(current.v5, box.Text)' 'local _ = box'
 	mutant "MEGA garde la v16" P "$CTRL" '		showMega()
 	end
 	setStatus' '	end
