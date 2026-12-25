@@ -1,6 +1,6 @@
 # Essais avant la prochaine publication (26/12/2026)
 
-Cinq essais, environ 1 h 15. Tout se joue dans **Studio, place DEV** : chaque Play repart d'un joueur neuf, les achats Robux y sont gratuits, rien n'est sauvegardé. Une ligne qui rate reste éteinte en PROD, le reste part. Répondre « essai 1 bon », ou dire ce qui coince.
+**Cantin, 26/12 dans la nuit : « on fait tout là, tu sors tout ».** Sept essais, environ 2 h. Tout se joue dans **Studio, place DEV** : chaque Play repart d'un joueur neuf, les achats Robux y sont gratuits, rien n'est sauvegardé. Une ligne qui rate reste éteinte en PROD, le reste part. Répondre « essai 1 bon », ou dire ce qui coince.
 
 Remplace la partie « à jouer avant » de `2026-12-22_essais-cantin.md`. Le reste du dossier de publication est dans `docs/claude/publications/2026-12-23_prochaine-prod.md` (copie, nettoyage, retour arrière).
 
@@ -51,30 +51,50 @@ Toujours choisir « This server ».
 - [ ] Les annonces en haut, puis l'icône en bas à droite avec le temps. (`EventTop`)
 - [ ] Une fois, tout l'essai avec le simulateur de téléphone de Studio : rien ne couvre les boutons. (`AdminV16` compris)
 
-## Ce qui s'allume sans essai à part
+## Essai 6 : les nouveaux achats (10 min, à deux pour la vengeance)
 
-- `WeaponAnimsOnDemand` : **obligatoire** ; la copie contient les 112 animations des armes 7 à 12, et sans lui d'autres animations ne se joueraient plus. Déjà joué par Claude avec les 14 armes.
-- Affichage ou manette seulement, bancs verts : `TruckGuide`, `ZoneCalmMoments`, `PressedTabText`, `PadFixes2412`.
-- `MoneyFixes2212` : essai du receleur passé (25/12). Jamais de publication un dimanche soir.
+- [ ] Luck : la carte montre ×2, puis ×4 après l'achat, jusqu'à ×64, puis MAX ; le score LUCK de l'ouverture monte. (`LuckLadder`)
+- [ ] Vengeance : B vole A ; A achète la copie ; il reçoit le même objet une fois, B garde le sien ; jusqu'à trois voleurs dans la liste. (`Revenge`, `RevengeList`)
+- [ ] Bouclier : acheter 1 h, le panneau dit SHIELDED, B ne peut ni casser la porte ni prendre ; A frappe la porte de B, il est averti, puis son bouclier tombe. (T-915, `BaseShield`, `BaseShieldShop`)
+- [ ] Cadeau Robux : A offre 10 minutes d'argent à B, qui le reçoit une fois. (`RobuxGift`, `RobuxGiftPasses`)
 
-## Ce qui reste éteint à cette publication
+## Essai 7 : zones 7 à 12 (20 min, compte admin : argent, Speed et Teleport)
 
-| Quoi | Pourquoi |
+- [ ] Passer dans chaque zone : la rue est fermée au bout, rien ne manque, le vigile bouge bien.
+- [ ] Dans chacune : casser une vitrine avec une arme de la zone, prendre un objet, s'échapper, l'exposer.
+- [ ] Acheter une arme de la zone 7 au stand ; son prix et sa force semblent justes. (`ZoneWeapons3`)
+- [ ] Au bout de la zone 12, le mur annonce la suite pour le samedi 2 janvier.
+
+## Impossible dans Studio
+
+Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces quatre points partent allumés s'ils passent sur un jeu publié (le DEV), environ 15 min ; sinon ils restent éteints.
+
+- [ ] ×2 hors ligne : quitter 10 min, revenir, attendre 70 s sur la fenêtre d'achat, acheter : l'argent doublé arrive une fois. (T-910, `OfflineDoubleFix`)
+- [ ] BAT BAT : `/alarm` puis `/dawn` trois fois, quitter, revenir : l'arme est toujours là. (`NightBatBat`)
+- [ ] Bouclier acheté : quitter 2 min, revenir : 2 min de moins.
+- [ ] Au téléphone : arrivée, bouton E, panneau admin, réglage ULTRA PERFORMANCE. (T-903, T-911, `UltraPerf`)
+
+## Prêt à s'allumer
+
+73 fonctions passent à `true` d'un coup, sur la branche locale `sortie-2612` (pas poussée, rien de publié). `WeaponAnimsOnDemand` est obligatoire avec les 112 animations des armes 7 à 12. `MoneyFixes2212` : jamais de publication un dimanche soir.
+
+## Ce qui ne peut pas encore partir
+
+| Quoi | Ce qui manque |
 |---|---|
-| `Zone7` à `Zone12`, `ZoneWeapons3`, `ZoneAmbience` | La zone 7 ouvre après le mur du 02/01 |
-| `LuckLadder` | Cinq passes à créer en PROD d'abord |
-| `RobuxGift`, `RobuxGiftPasses` | Cantin, 18/12 : « on le met pas en prod » |
-| `Revenge`, `RevengeList`, `BaseShield`, `ContextOffers`, `ContextDoorSmash`, `ContextWindowSmash`, `ContextQuickGrab` | Produits Robux pas créés en PROD |
-| `ProdProfileReset`, `OfflineDoubleFix`, `CovetedItems`, `AntiCheat2212`, `UltraPerf` | Il faut quitter et revenir, un jeu en ligne ou un vrai téléphone : pas testable dans Studio |
-| `NightBatBat` | Trois nuits gagnées et la sauvegarde ; à la suivante |
-| `StealStreakAura`, `HillEvent`, `QuestsPlus` | Pièces de Clément pas posées |
-| `ThiefBounty`, `CelebrationCountdown`, `SeenEdgeSignal`, `WindSway` | Pas demandés pour cette sortie ; le compte à rebours de fête ne sert plus après le 31/12 |
+| `LuckLadder` en PROD | Créer 5 passes (×2 à 19, ×4 à 49, ×16 à 199, ×32 à 399, ×64 à 799 R$), puis l'ancienne ×2 à 199 R$ devient ×8 à 99 R$, dans cet ordre |
+| `Revenge` en PROD | Créer 3 produits : 19, 49 et 99 R$ |
+| `BaseShieldShop` en PROD | Créer 3 produits : 19, 59 et 119 R$ (créés au DEV le 26/12) |
+| `RobuxGift` en PROD | Remettre en vente les 18 produits cadeaux |
+| `ContextOffers`, `ContextDoorSmash`, `ContextWindowSmash`, `ContextQuickGrab` | L'écran `UI_ContextOffer` de Clément et son branchement ; les prix de la vitrine d'un coup et du vol rapide, et le nombre de vols par achat (Cantin) |
+| `HillEvent`, `QuestsPlus`, `CovetedItems`, `SeenEdgeSignal` | Des pièces de Clément : sans elles, invisible ou forme grise du code |
+| `AntiCheat2212`, `ProdProfileReset` | Rien pour les joueurs, et une erreur coûterait un objet ou un profil : à essayer sur un jeu publié d'abord (T-912, T-905, T-906) |
 | `AdminForceUnbox`, `BubbleTrigger`, `FallbackSignal`, `PerfDiag`, `UnboxAudio61` | Outils et sons d'essai, jamais en PROD |
 
 ## Après les essais
 
-1. Claude passe à `true` ce qui est validé, relance les bancs, contrôle les écrans contre les réglages de la PROD, pousse. Cette version est figée.
+1. Les produits de la PROD sont créés, hors vente. Claude passe à `true` ce qui est validé, relance les bancs, contrôle les écrans contre les réglages de la PROD, pousse. Cette version est figée.
 2. Clément arrête toute pose dans le DEV (heure à lui donner).
-3. Cantin enregistre une copie locale de la place ; Claude la nettoie (`_PREVIEW_ZONES`, `_INBOX_CLEMENT`, `MapBackups`, `L976_DEV_HubZ1`… ; garder `_ZonesAVenir/Zone_7`) et la contrôle ; Play d'une minute.
-4. Cantin dit « oui, publie », publie la copie en PROD, puis redémarre les serveurs.
+3. Cantin enregistre une copie locale de la place ; Claude la nettoie (`_PREVIEW_ZONES`, `_INBOX_CLEMENT`, `MapBackups`, `L976_DEV_HubZ1`… ; garder tout `_ZonesAVenir`, zones 7 à 12) et la contrôle ; Play d'une minute.
+4. Cantin dit « oui, publie », publie la copie en PROD, met les nouveaux produits en vente, puis redémarre les serveurs.
 5. T-908 (essai gratuit ×2 Cash) et un vrai achat, en PROD.
