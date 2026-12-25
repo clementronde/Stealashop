@@ -2,6 +2,7 @@
 -- Banc vitrepresentoir (Cantin 21/12). SCENARIO : voir run.sh. Attendus écrits à la main d'après Config/DisplayGlass (V0 du
 -- 22/12) : niveau 1 = 1 objet, 3 coups ; niveau 3 = 3 objets, 4 coups ; niveau 2 = 2 objets, 3 coups ; niveau 4 = 5 objets, 5 coups. Prise : 1 s de maintien. Porte : 30 coups.
 
+CLASS_EVENTS.TriggerEnded = true -- L-1051 : absent du faux Roblox d'a32 (PvPController, StealFirstCome)
 local MUTANT = string.match(SCENARIO, "^mut%-(.+)$")
 local ON = SCENARIO ~= "off"
 local WORKS = ON and SCENARIO ~= "sanslignes"

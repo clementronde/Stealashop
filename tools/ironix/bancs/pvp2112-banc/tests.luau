@@ -7,6 +7,7 @@
 local function S0(S, n)
 	return S.front * -n
 end
+CLASS_EVENTS.TriggerEnded = true -- L-1051 : absent du faux Roblox d'a32 (PvPController, StealFirstCome)
 local MUTANT = string.match(SCENARIO, "^mut%-(.+)$")
 local ON = SCENARIO ~= "off"
 local PLACE = SCENARIO == "place" or MUTANT == "bouge" or MUTANT == "cote" -- L-986 (22/12) : la cible ne bouge plus
