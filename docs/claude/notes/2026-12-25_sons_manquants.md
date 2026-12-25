@@ -26,16 +26,16 @@ Personne n'a écouté ces sons pour cette liste. Tout passe par l'oreille de Cl�
 | 2 | L'alarme du magasin quand la vitrine casse | Muet | À demander à Cantin : `Heist_Alarm` | Cloche d'alarme ; autre : 9113084849 | 9125544264 | Bibliothèque Roblox | A | P0 |
 | 3 | Le vigile te repère | Le nom manque : un bip de repli, déjà refusé | `Guard_Notice` | Grésillement de talkie-walkie, sans voix ; autre : 9120456889 | 9118021734 | Bibliothèque Roblox | A | P0 |
 | 4 | Le nom d'une zone s'affiche à l'entrée | Muet | À demander à Cantin : `Zone_Enter` | Cordes pincées, courtes ; volume 0,67 | 9040172806 | Bibliothèque Roblox (APM) | A | P0 |
-| 5 | Le joueur encaisse sur son pad | Présent, mais mis en ligne par un joueur, sans licence | `Cash_Pad` (changer le SoundId) | Caisse enregistreuse 5 | 9113728756 | Bibliothèque Roblox | A | P0 |
+| 5 | Le joueur encaisse sur son pad | Présent, mais mis en ligne par un joueur, sans licence | `Cash_Pad` (changer le SoundId) | Caisse enregistreuse 5 ; autre : 11113679, le Ching classique | 9113728756 | Bibliothèque Roblox | A | P0 |
 | 6 | Le joueur ramène son objet chez lui | Deux sons à la fois, dont un aigu | `Heist_Escape` seul, sans `Heist_SafeFlash` | Garder `Heist_Escape`, volume 0,84 ; autre : 9045298695 | Déjà dans le DEV | Déjà posé | A | P0 |
-| 7 | Un autre joueur ramène un objet | Muet : le nom manque | `Heist_ServerWin` | Un simple ding de sonnette de comptoir | 9125485591 | Bibliothèque Roblox | B | P0 |
+| 7 | Un autre joueur ramène un objet | Muet : le nom manque | `Heist_ServerWin` | Un simple ding de sonnette de comptoir ; autre : 9125485871 (74 % d'aigu) | 9125485591 | Bibliothèque Roblox | B | P0 |
 | 8 | Fin du tuto : écran « YOU GOT A HOVERBOARD » | Faible : seulement `UI_Open` | À demander à Cantin : `Tuto_Reward` | Deux notes Roblox ; autre : 17208327798 | 15675043410 | Bibliothèque Roblox | A | P0 |
 | 9 | Les 3 minutes sont finies, l'hoverboard se débloque | Muet | À demander à Cantin : `Gift_Unlock` | Clé dans la serrure ; volume 0,77 | 9116324156 | Bibliothèque Roblox | A | P0 |
 | 10 | La rue de jour en zone 1 | Muet | Aucun code : `Sound` dans le Workspace, attribut `PlayAt` = `Day` | Foule dehors, très bas ; autre : 9112841002 | 9112766533 | Bibliothèque Roblox | A | P0 |
 | 11 | La batte touche un joueur | Faible (−38 dB) | `SwingBat_Hit`, `Batte_Coup` | Batte n° 3, « la moins pire » pour Clément | 75976280585380 | CC0 (Freesound 478150) | A | P0 |
 | 12 | Le joueur est attrapé | Trois chocs à la fois | `Catch_Slam` seul | Garder `Catch_Slam`, couper `Catch_Impact` et `Arrested_Grab` chez lui | 9113535051 | Bibliothèque Roblox | A | P0 |
 | 13 | L'objet se pose sur le présentoir | Faible et en retard de 0,98 s | `Place_Release` | Même son, volume 2,50, départ à 0,98 s ; autre : 9113562640 | Déjà dans le DEV | Déjà posé | A | P0 |
-| 14 | Une récompense est réclamée (quête, journalier, cadeau) | Muet | À demander à Cantin : `Reward_Claim` | Pièces (déjà `Cash_Collect_C`) | 9113849492 | Bibliothèque Roblox | A | P0 |
+| 14 | Une récompense est réclamée (quête, journalier, cadeau) | Muet | À demander à Cantin : `Reward_Claim` | Pièces de machine à sous, sans aigu ; autre : 9113848943 (l'ancien choix, 9113849492, était aigu à 99 %) | 9119220620 | Bibliothèque Roblox | A | P0 |
 | 15 | « Tu peux acheter » : le bandeau apparaît | Muet | À demander à Cantin : `NextPurchase_Pop` | Petit pop | 15675055424 | Bibliothèque Roblox | A | P0 |
 | 16 | Une pastille « ! » ou un cadeau prêt apparaît | Muet | À demander à Cantin : `Badge_Pop` | Pop doux | 9117839765 | Bibliothèque Roblox | B | P0 |
 | 17 | Nouvel objet dans l'Index | Muet | À demander à Cantin : `Index_New` | Cloche grave de flipper | 16480570986 | Bibliothèque Roblox | B | P0 |
@@ -60,13 +60,13 @@ Personne n'a écouté ces sons pour cette liste. Tout passe par l'oreille de Cl�
 | 31 | Un palier de Speed est franchi | Muet | À demander à Cantin : `Tier_Up` | Petit son positif Roblox | 17208380755 | Bibliothèque Roblox | B | P1 |
 | 32 | Les ouvriers réparent la vitrine | Muet | À demander à Cantin : `Repair_Hammer` | Marteau (déjà `Unbox_HammerHit`) | 9114757628 | Bibliothèque Roblox | A | P1 |
 | 33 | Un événement commence (annonce) | Muet | À demander à Cantin : `Event_Start` | Souffle court Roblox ; annonce de l'admin : grondement 9114224721 | 15675028888 | Bibliothèque Roblox | B | P1 |
-| 34 | Disco : la caisse tombe de la boule | Muet | À demander à Cantin : `Event_CrateLand` | DIC6, note 9,23 | `Sons/2026-12-24_ChatGPT/L11/DIC6.mp3` | Fichier fait par ChatGPT (conditions OpenAI à relire) | A | P1 |
+| 34 | Disco : la caisse tombe de la boule | Muet | À demander à Cantin : `Event_CrateLand` | DIC6, note 9,23 | `Sons/2026-12-24_ChatGPT/L11/DIC6.mp3` | Fichier fait par ChatGPT ; conditions et replis en bas de page | A | P1 |
 | 35 | Disco : fin | Muet | À demander à Cantin : `Event_DiscoEnd` | Machine qui s'éteint | 9117873165 | Bibliothèque Roblox | A | P1 |
 | 36 | Volcan : il gronde au réveil | Muet | À demander à Cantin : `Volcano_Rumble` | Souffle de feu | 9114431341 | Bibliothèque Roblox | A | P1 |
 | 37 | Volcan : il explose | Muet | À demander à Cantin : `Volcano_Erupt` | Coup de canon | 3149249837 | Bibliothèque Roblox | A | P1 |
 | 38 | Volcan : fin | Muet | À demander à Cantin : `Volcano_End` | Débris de roche qui retombent | 9114222038 | Bibliothèque Roblox | B | P1 |
-| 39 | Un météore touche le sol | Muet | À demander à Cantin : `Meteor_Impact` | MET5, note 9,15 ; autre : MET7, note 9,07 | `Sons/2026-12-24_ChatGPT/L11/MET5.mp3` | Fichier fait par ChatGPT (conditions OpenAI à relire) | A | P1 |
-| 40 | Un météore s'ouvre sous les coups | Muet | À demander à Cantin : `Meteor_Break` | MECY2, note 9,22 | `Sons/2026-12-24_ChatGPT/L20/MECY2.mp3` | Fichier fait par ChatGPT (conditions OpenAI à relire) | A | P1 |
+| 39 | Un météore touche le sol | Muet | À demander à Cantin : `Meteor_Impact` | MET5, note 9,15 ; autre : MET7, note 9,07 | `Sons/2026-12-24_ChatGPT/L11/MET5.mp3` | Fichier fait par ChatGPT ; conditions et replis en bas de page | A | P1 |
+| 40 | Un météore s'ouvre sous les coups | Muet | À demander à Cantin : `Meteor_Break` | MECY2, note 9,22 | `Sons/2026-12-24_ChatGPT/L20/MECY2.mp3` | Fichier fait par ChatGPT ; conditions et replis en bas de page | A | P1 |
 | 41 | Cloverfall : les trèfles se mettent à tomber | Muet | À demander à Cantin : `Event_CloverStart` | Cloche d'église, un coup | 9113804175 | Bibliothèque Roblox | B | P1 |
 | 42 | Money Rain : l'argent se met à tomber | Muet | À demander à Cantin : `Event_MoneyStart` | Pièces qui tombent | 1836041655 | Bibliothèque Roblox (APM) | B | P1 |
 | 43 | Speed Storm : l'orage | Muet | À demander à Cantin : `Event_Storm` | Tonnerre | 9116282544 | Bibliothèque Roblox | A | P1 |
@@ -78,7 +78,7 @@ Personne n'a écouté ces sons pour cette liste. Tout passe par l'oreille de Cl�
 | 49 | Musique du fourgon | Muet : le nom manque | `MUS_Event_Van` | Diamond Hustlers b | 1841825434 | Bibliothèque Roblox (APM) | B | P1 |
 | 50 | Musique de la nuit de soldes | Muet : le nom manque | `MUS_Event_SaleNight` | Shopping Spree A | 9047190316 | Bibliothèque Roblox (APM) | B | P1 |
 | 51 | Musique de la pluie d'objets | Muet : le nom manque | `MUS_Event_ItemRain` | Aucun retenu | `Sons/2026-12-22_Mix_et_ambiances/TES_SONS_9_CHOIX.html` | - | C | P1 |
-| 52 | Le duel de verrou commence | Muet | À demander à Cantin : `Duel_Start` | DUE2, note 9,08 | `Sons/2026-12-24_ChatGPT/L3/DUE2.mp3` | Fichier fait par ChatGPT (conditions OpenAI à relire) | A | P1 |
+| 52 | Le duel de verrou commence | Muet | À demander à Cantin : `Duel_Start` | DUE2, note 9,08 | `Sons/2026-12-24_ChatGPT/L3/DUE2.mp3` | Fichier fait par ChatGPT ; conditions et replis en bas de page | A | P1 |
 | 53 | Duel gagné | Muet | À demander à Cantin : `Duel_Win` | Ta-da ; risque : Clément refuse les fanfares | 1845399641 | Bibliothèque Roblox (APM) | B | P1 |
 | 54 | Duel perdu | Muet | À demander à Cantin : `Duel_Lose` | Cuivres comiques | 1845298408 | Bibliothèque Roblox (APM) | B | P1 |
 | 55 | Duel : le compteur de 15 s | Muet | À demander à Cantin : `Duel_Tick` | Le petit clic du tapis, un par seconde | 15675032796 | Bibliothèque Roblox | A | P1 |
@@ -87,9 +87,9 @@ Personne n'a écouté ces sons pour cette liste. Tout passe par l'oreille de Cl�
 | 58 | Quête de nuit : l'alarme tombe en panne | Muet | À demander à Cantin : `Alarm_Broken` | Machine qui s'éteint | 9117873165 | Bibliothèque Roblox | A | P1 |
 | 59 | Quête de nuit réussie | Muet | À demander à Cantin : `NightQuest_Win` | Petite phrase musicale | 1844442571 | Bibliothèque Roblox (APM) | A | P1 |
 | 60 | Quête de nuit ratée | Muet | À demander à Cantin : `NightQuest_Lose` | Machine qui s'éteint, plus courte | 9117872810 | Bibliothèque Roblox | A | P1 |
-| 61 | Home run : le coup | Muet | À demander à Cantin : `HomeRun_Launch` | HLAW3, note 9,37 | `Sons/2026-12-24_ChatGPT/L16/HLAW3.mp3` | Fichier fait par ChatGPT (conditions OpenAI à relire) | A | P1 |
-| 62 | Home run : le corps traverse la vitrine | Muet | À demander à Cantin : `HomeRun_Glass` | VIT1, note 9,49 | `Sons/2026-12-24_ChatGPT/L1/VIT1.mp3` | Fichier fait par ChatGPT (conditions OpenAI à relire) | A | P1 |
-| 63 | Home run : le corps tape le mur | Muet | À demander à Cantin : `HomeRun_Wall` | HWAV1, note 9,26 | `Sons/2026-12-24_ChatGPT/L14/HWAV1.mp3` | Fichier fait par ChatGPT (conditions OpenAI à relire) | A | P1 |
+| 61 | Home run : le coup | Muet | À demander à Cantin : `HomeRun_Launch` | HLAW3, note 9,37 | `Sons/2026-12-24_ChatGPT/L16/HLAW3.mp3` | Fichier fait par ChatGPT ; conditions et replis en bas de page | A | P1 |
+| 62 | Home run : le corps traverse la vitrine | Muet | À demander à Cantin : `HomeRun_Glass` | VIT1, note 9,49 | `Sons/2026-12-24_ChatGPT/L1/VIT1.mp3` | Fichier fait par ChatGPT ; conditions et replis en bas de page | A | P1 |
+| 63 | Home run : le corps tape le mur | Muet | À demander à Cantin : `HomeRun_Wall` | HWAV1, note 9,26 | `Sons/2026-12-24_ChatGPT/L14/HWAV1.mp3` | Fichier fait par ChatGPT ; conditions et replis en bas de page | A | P1 |
 | 64 | Home run : le vol | Muet | À demander à Cantin : `HomeRun_Flight` | Le tournoiement, choisi par Clément | `Sons/2026-12-22_HomeRun_boucles/jeu/Vol_1_tournoiement.ogg` | CC0 (Freesound 60010) | A | P1 |
 | 65 | Home run : le voleur devient une étoile | Muet | À demander à Cantin : `HomeRun_Star` | Pas de bon son ; repli « la moins pire » | `Sons/2026-12-22_HomeRun_final/jeu/Etoile_3_scintillement.ogg` | À relire | C | P1 |
 | 66 | Home run : la police l'attrape | Muet | À demander à Cantin : `HomeRun_Catch` | Pas de bon son (essais à 7,9) | - | - | C | P1 |
@@ -187,6 +187,22 @@ Le code joue `HitWindow_Impact` ou `HitWindowHeavy_Impact` pour toutes. Il faut 
 | `Offline_Claim` | 1,00 (sature à 1,20) | - |
 
 Script déjà écrit : `tools/clement/sons_pose_unique.luau`. Ces réglages ne sont pas comptés dans les trous.
+
+## Sons faits par ChatGPT : conditions et replis
+
+Lu le 25/12 sur les pages officielles : [monde](https://openai.com/policies/row-terms-of-use/) (en vigueur le 01/01/2026) et [Europe](https://openai.com/policies/eu-terms-of-use/). Le texte dit que l'utilisateur « own the Output ». Deux limites écrites : un autre utilisateur peut recevoir un son semblable, et il est interdit de dire que le son a été fait par un humain. Rien de particulier n'y est écrit sur les sons. C'est une lecture du texte, pas un avis juridique.
+
+Tant que Clément n'a pas dit oui, ces 7 sons restent de côté. Le repli de la bibliothèque Roblox :
+
+| Nom | Son ChatGPT mis de côté | Repli | ID | État |
+|---|---|---|---|---|
+| `Event_CrateLand` | DIC6 | Caisse en bois fracassée | 9126242457 | Mesuré |
+| `Meteor_Impact` | MET5, MET7 | Petite explosion | 9119236749 | Mesuré |
+| `Meteor_Break` | MECY2 | Débris de roche | 9114222038 | À mesurer |
+| `Duel_Start` | DUE2 | Gong | 9114630316 | À mesurer |
+| `HomeRun_Launch` | HLAW3 | Batte n° 3 (CC0, publiée par le groupe) | 75976280585380 | Mesuré |
+| `HomeRun_Glass` | VIT1 | Le verre du jeu, `Glass_BreakShatter` | 9114590265 | Déjà posé |
+| `HomeRun_Wall` | HWAV1 | Corps contre un mur, `Catch_Impact` | 9113518407 | Déjà posé |
 
 ## À laisser comme c'est
 
