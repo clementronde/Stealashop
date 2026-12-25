@@ -16,7 +16,12 @@ my %m = (
 	coupee => ['paires-tel', $Z, "\t\tif ranked then\n\t\t\thide()", "\t\tif false then\n\t\t\thide()"],
 	placelaissee => ['paires-tel', $Z, 'entrance.Waited < LEAVE_WAIT and', 'false and'],
 	# un seul bandeau
-	rangee => ['paires-tel', $E, 'on and TopSpace.Banner() == nil)', 'on)'],
+	rangee => ['paires-tel', $E, 'on and (TopSpace.Banner() == nil or underZone ~= nil))', 'on)'],
+	# L-1050 point 14
+	partagecache => ['partage-tel', $E, 'on and (TopSpace.Banner() == nil or underZone ~= nil))', 'on and TopSpace.Banner() == nil)'],
+	partageplace => ['partage-tel', $E, 'TvMargin().Y else nil, underZone)', 'TvMargin().Y else nil)'],
+	partagedessous => ['partage-tel', $c . 'EventTop/View.luau', 'return if self.rowOn then self:Under(self.row.Size.Y.Offset, self.scale, self.home) else nil', 'return if self.rowOn then self:Under(self.row.Size.Y.Offset, self.scale) else nil'],
+	partageretour => ['partage-pc', $E, "\tif bottom ~= underZone then", "\tif bottom ~= underZone and bottom ~= nil then"],
 	rangeetoutdesuite => ['paires-tel', $E, 'TopSpace.OnChange(onTopChange)', 'local _ = onTopChange'],
 	adminattend => ['seul-tel', $S, 'or (jobs[1].Owner == ADMIN and runShown())', ''],
 	adminretiree => ['seul-tel', $S, "\t\tif held ~= nil or (jobs[1].Owner == ADMIN and runShown()) then\n\t\t\ttask.wait(POLL)\n\t\t\tcontinue\n\t\tend\n", "\t\twhile held ~= nil or (#jobs > 0 and jobs[1].Owner == ADMIN and runShown()) do\n\t\t\ttask.wait(POLL)\n\t\tend\n"],

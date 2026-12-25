@@ -14,7 +14,11 @@
 -- fréquent autour du joueur ; l'axe de la rue est X, son milieu en Z est celui de la zone (0 dans le LAB) ; l'émissif du soir de
 -- la boule est celui du modèle livré.
 --
--- API : DiscoScene.new(options) -> scene ; scene:Step(t, dt, opening) ; scene:Destroy()
+-- L-1050 (Clément 25/12 : « la boule se promène d'une zone à l'autre ») : `shift` = écart de la boule avec Base. Boule, ballons, nappes,
+-- éclats et rayons le suivent ; les quatre projecteurs de toit s'éteignent pendant le trajet et se reposent à l'arrivée ; les façades,
+-- qui dépendent de la rue du joueur et non de la boule, ne sont pas recalculées. Sans shift : exactement comme avant.
+--
+-- API : DiscoScene.new(options) -> scene ; scene:Step(t, dt, opening, shift?) ; scene:Destroy()
 --   options : Assets (dossier Evenements), Base (milieu de la rue, au sol), Phone, Effects (taches, rayons, lampes, façades),
 --   Evening (ciel du soir), Position (() -> Vector3? : le joueur)
 
@@ -53,6 +57,7 @@ function DiscoScene.new(options: Options): any
 	local axis = V3(BX, 0, BZ)
 	local place = CFrame.new(BX, SOL + Disco.BaseHeight, BZ) * CFrame.Angles(0, rad(90), 0)
 	local centre = (place * CFrame.new(0, Disco.CenterHeight, 0)).Position
+	local depart = centre
 	local HB = centre.Y - SOL
 	local FORCE = Disco.Force(options.Evening)
 	local COUL = Disco.Colors
@@ -63,6 +68,7 @@ function DiscoScene.new(options: Options): any
 
 	-- ==== la boule : le modèle de Clément, son centre posé au-dessus du milieu de la rue
 	local TOURNE: { BasePart }, REPOS: { CFrame } = {}, {}
+	local FIXES: { BasePart }, PLACES: { CFrame } = {}, {} -- ballons et structure : ne bougent qu'avec la boule
 	local hinged: { any } = {}
 	local model = (options.Assets:FindFirstChild(EventDecor.Models.Ball) :: Model):Clone()
 	for _, d in model:GetDescendants() do
@@ -95,7 +101,23 @@ function DiscoScene.new(options: Options): any
 				local hinge: any = model:GetAttribute(key)
 				table.insert(hinged, { index = #TOURNE, closed = closed, hinge = if typeof(hinge) == "Vector3" then hinge else CHARNIERE[if right then "Coque_D" else "Coque_G"], right = right })
 			end
+		else
+			table.insert(FIXES, d)
+			table.insert(PLACES, d.CFrame)
 		end
+	end
+	local ecart = Vector3.zero -- L-1050 : écart de la boule avec sa rue de départ
+	local function glisser(shift: Vector3): boolean
+		if shift == ecart then
+			return false
+		end
+		ecart = shift
+		local cibles: { CFrame } = {}
+		for i, cf in PLACES do
+			cibles[i] = cf + shift
+		end
+		Workspace:BulkMoveTo(FIXES, cibles, Enum.BulkMoveMode.FireCFrameChanged)
+		return true
 	end
 	self.turning, self.rest, self.hinged, self.axis = TOURNE, REPOS, hinged, axis
 
@@ -147,7 +169,8 @@ function DiscoScene.new(options: Options): any
 
 	if not options.Effects then -- VISUAL EFFECTS OFF, ou téléphone coupé : la boule seule tourne et s'ouvre
 		local lot: { BasePart }, cibles: { CFrame }, last = TOURNE, {}, 0
-		self.step = function(t: number, _dt: number, opening: number)
+		self.step = function(t: number, _dt: number, opening: number, shift: Vector3?)
+			glisser(shift or Vector3.zero)
 			if opening ~= last then
 				last = opening
 				for _, h in hinged do
@@ -156,19 +179,27 @@ function DiscoScene.new(options: Options): any
 			end
 			local theta = Disco.Theta(t)
 			for i in lot do
-				cibles[i] = Disco.Turn(REPOS[i], theta, axis)
+				cibles[i] = Disco.Turn(REPOS[i], theta, axis + ecart)
 			end
 			Workspace:BulkMoveTo(lot, cibles, Enum.BulkMoveMode.FireCFrameChanged)
 		end
 		return self
 	end
 
-	for _, o in { V3(-140, 0, -84), V3(-140, 0, 84), V3(0, 0, -84), V3(0, 0, 84) } do -- quatre projecteurs de toit
-		local h = rayon(V3(centre.X + o.X, SOL + 200, BZ + o.Z), V3(0, -220, 0))
-		local a = V3(centre.X + o.X, (if h then h.Position.Y else SOL + 30) + 4, BZ + o.Z)
-		bloc("Projecteur", V3(4, 4, 5), CFrame.lookAt(a, centre), RGB(42, 47, 69))
-		ruban("Lumiere", attache(CFrame.new(a)), attache(CFrame.new(centre - (centre - a).Unit * 36)), 2, 7, "rayon", RGB(255, 246, 224), NumberSequence.new(0.45, 0.6), { FaceCamera = true, LightEmission = 1 })
+	local PROJECTEURS: { Instance } = {}
+	local function projecteurs()
+		for _, o in { V3(-140, 0, -84), V3(-140, 0, 84), V3(0, 0, -84), V3(0, 0, 84) } do -- quatre projecteurs de toit
+			local h = rayon(V3(centre.X + o.X, SOL + 200, BZ + o.Z), V3(0, -220, 0))
+			local a = V3(centre.X + o.X, (if h then h.Position.Y else SOL + 30) + 4, BZ + o.Z)
+			local boite = bloc("Projecteur", V3(4, 4, 5), CFrame.lookAt(a, centre), RGB(42, 47, 69))
+			local pied, tete = attache(CFrame.new(a)), attache(CFrame.new(centre - (centre - a).Unit * 36))
+			local lumiere = ruban("Lumiere", pied, tete, 2, 7, "rayon", RGB(255, 246, 224), NumberSequence.new(0.45, 0.6), { FaceCamera = true, LightEmission = 1 })
+			for _, object in { boite, pied, tete, lumiere } :: { Instance } do
+				table.insert(PROJECTEURS, object)
+			end
+		end
 	end
+	projecteurs()
 	local moyeu = bloc("Moyeu", V3(0.2, 0.2, 0.2), CFrame.new(axis), RGB(0, 0, 0), 1)
 	table.insert(TOURNE, moyeu)
 	table.insert(REPOS, moyeu.CFrame - axis)
@@ -288,6 +319,7 @@ function DiscoScene.new(options: Options): any
 	end
 
 	-- ==== FAÇADES
+	local RUE = BZ -- L-1050 : les façades partent de la rue, pas de la boule qui s'en va
 	local prises = 0
 	local R_MUR = if phone then 150 else 200
 	local RANGEES: { any }, MIROIRS: { any }, LIBRES: { any } = {}, {}, {}
@@ -333,7 +365,7 @@ function DiscoScene.new(options: Options): any
 		end
 		local coins = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } }
 		for _, r in RANGEES do
-			local N, o = r.N, V3(r.bx, SOL + r.haut, BZ)
+			local N, o = r.N, V3(r.bx, SOL + r.haut, RUE)
 			for i = 0, N - 1 do
 				if self.dead then
 					return
@@ -448,7 +480,16 @@ function DiscoScene.new(options: Options): any
 	end
 	local LOT: { BasePart }, CIBLES: { CFrame }, pair, suivant = {}, {}, 0, 0
 	local lastOpening = 0
-	self.step = function(t: number, dt: number, opening: number)
+	self.step = function(t: number, dt: number, opening: number, shift: Vector3?)
+		if glisser(shift or Vector3.zero) then
+			BX, BZ, centre = base.X + ecart.X, base.Z + ecart.Z, depart + ecart
+			for _, object in PROJECTEURS do
+				object:Destroy()
+			end
+			table.clear(PROJECTEURS)
+		elseif #PROJECTEURS == 0 then
+			projecteurs() -- arrivée
+		end
 		local theta = Disco.Theta(t)
 		local here = options.Position()
 		if here then
@@ -478,7 +519,7 @@ function DiscoScene.new(options: Options): any
 		local pas, n = dt / 0.3, 0
 		for i, p in TOURNE do
 			n += 1
-			LOT[n], CIBLES[n] = p, Disco.Turn(REPOS[i], theta, axis)
+			LOT[n], CIBLES[n] = p, Disco.Turn(REPOS[i], theta, axis + ecart)
 		end
 		n = eclairer(theta, dt, LOT, CIBLES, n)
 		for i = #MURS, 1, -1 do
@@ -533,9 +574,9 @@ function DiscoScene.new(options: Options): any
 	return self
 end
 
-function DiscoScene:Step(t: number, dt: number, opening: number)
+function DiscoScene:Step(t: number, dt: number, opening: number, shift: Vector3?)
 	if not self.dead then
-		self.step(t, dt, opening)
+		self.step(t, dt, opening, shift)
 	end
 end
 

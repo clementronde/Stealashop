@@ -86,6 +86,42 @@ local EventActions = {
 		},
 	},
 
+	-- L-1050 points 11 et 12 (Clément 25/12 : « la boule se promène d'une zone à l'autre et lâche des caisses au hasard ; plus la zone
+	-- est loin, plus c'est rare » ; « les météorites tombent un peu partout ; plus la zone est loin, plus elles sont dures à casser » ;
+	-- Features.EventZones). Le nombre de caisses (une par joueur et par vague), leur contenu (la zone de leur joueur) et leur rareté ne
+	-- changent pas : seule la rue où elles tombent est tirée, jamais la zone de l'objet. Tout V0.
+	Zones = {
+		-- Zones tirées : 1 à la plus haute qu'un joueur présent peut braquer (Shared/EventReach), 3 au moins : une caisse se ramasse sans
+		-- force, et la zone 3 est à une quinzaine de secondes de marche. Celle d'un joueur ne tombe jamais plus loin que ce que LUI peut atteindre.
+		MinReach = 3,
+
+		-- DISCO : chance de chaque zone d'être la prochaine de la boule (parts, [zone]) : × 0,75 par zone.
+		BallWeights = { 100, 75, 56, 42, 32, 24, 18, 13, 10, 8, 6, 4 },
+		StopInterval = 22, -- la boule repart toutes les 22 s, tout l'événement (5 rues par vague)
+		DropStops = 2, -- les caisses d'une vague tombent au hasard dans ses 2 premières rues : elles ont le temps d'être prises
+		TravelSpeed = 150, -- d'une rue à l'autre, entre TravelMin et TravelMax secondes ; puis elle s'ouvre en 1 s et lâche
+		TravelMin = 3,
+		TravelMax = 8,
+
+		-- METEOR SHOWER : un météore par rue, la première à la portée du plus faible des présents, les autres au hasard.
+		Meteors = 3,
+		-- PV = HitsPerPlayer × max(1, joueurs ÷ météores) × force conseillée de la zone (Zones[n].AdvisedDamage) ; un coup retire la force du
+		-- frappeur, MaxStrength fois la force conseillée au plus : au panneau 30 coups (6 s), plus fort 15 au moins, deux fois trop faible 60.
+		MaxStrength = 2,
+		-- Posés sur le météore, pour la barre de PV de Clément (en plus de MeteorHits et MeteorMaxHits, les mêmes PV comptés en coups).
+		HPAttribute = "MeteorHP",
+		MaxHPAttribute = "MeteorMaxHP",
+		ZoneAttribute = "MeteorZone",
+		LandedAttribute = "MeteorLanded", -- vrai : au sol, il peut être frappé
+
+		Messages = {
+			DiscoWave = "DISCO: the ball is travelling the street and drops crates at random! One for each player!",
+			Crate = "Your crate just dropped in Zone %d: run!",
+			InBall = "Your crate is still inside the ball: follow it!",
+			MeteorWave = "METEOR SHOWER: meteors are falling everywhere! The farther the zone, the tougher they are!",
+		},
+	},
+
 	-- Textes du jeu (anglais), bandeau Notify d'avant.
 	Messages = {
 		DiscoWave = "DISCO: the ball drops crates in Zone %d! One for each player: run!",
@@ -102,6 +138,9 @@ assert(meteorTotal <= EventActions.WaveInterval, "Config.EventActions : météor
 assert(EventActions.BallMoveTime + EventActions.CrateLifetime <= EventActions.WaveInterval, "Config.EventActions : caisses plus longues que WaveInterval")
 assert(EventActions.Decor.RockFlightMax + EventActions.MeteorLifetime + EventActions.MeteorCrateLifetime <= EventActions.WaveInterval, "Config.EventActions : roche du volcan et ses caisses plus longues que WaveInterval")
 assert(EventActions.BallMoveTime >= 1, "Config.EventActions : la boule s'ouvre en 1 s, dans BallMoveTime")
+local spread = EventActions.Zones
+assert(EventActions.WaveInterval % spread.StopInterval == 0, "Config.EventActions : une vague doit contenir un nombre entier de rues de la boule")
+assert((spread.DropStops - 1) * spread.StopInterval + spread.TravelMax + 1 + EventActions.CrateLifetime <= EventActions.WaveInterval, "Config.EventActions : caisses de la dernière rue plus longues que WaveInterval")
 assert(EventActions.RingRadius <= EventActions.CenterClearance, "Config.EventActions : cercle de secours hors de la place libre")
 
 export type EventActions = typeof(EventActions)

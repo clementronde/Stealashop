@@ -9,14 +9,15 @@
 --
 --   View.Missing(gui) -> string?          premier élément du contrat absent (nil : écran complet)
 --   View.new(gui) -> View                 prépare la copie, tout caché
---   view:Layout(kind, margin?) -> ()      échelles et marges pour la taille de l'écran ; kind = HudDevice.Kind() ; jamais à moins de
---                                         `margin` px du haut (télé, L-980)
+--   view:Layout(kind, margin?, zone?) -> ()   échelles et marges pour la taille de l'écran ; kind = HudDevice.Kind() ; jamais à moins de
+--                                         `margin` px du haut (télé, L-980), ni de `zone` px (sous l'entrée de zone, L-1050)
 --   view:Widths() -> widths, maxWidth     pour Model.Row
 --   view:Row(slots, now) / Tick(slots, now, beat) / ShowRow(on)   la rangée
 --   view:Announce(panel, spec, alive)     une annonce, jusqu'à sa sortie (yield) ; alive() faux : elle sort tout de suite
 --   view:Last(title, seconds?)            les 10 dernières secondes ; seconds = nil : caché
 --   view:List(entries?, now)              la liste ; nil : cachée
---   view:Bottom(covered?) -> number?      px de l'écran entier sous ce qui est montré, avec l'écart ; nil : rien
+--   view:Bottom(covered?) -> number?      px de l'écran entier sous ce qui est montré, avec l'écart ; nil : rien. Sous l'entrée de zone :
+--                                         comme à sa place, rien d'autre ne se montre avec cette entrée
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -158,6 +159,7 @@ function View.new(gui: any, iconOf: (string) -> string?): any
 		scale = 1,
 		announce = 1,
 		top = 8,
+		home = 8, -- top, sans l'entrée de zone
 		maxWidth = 500,
 		listToken = 0,
 		panel = nil :: string?, -- annonce, dernières secondes : ce qui a pris la place de la rangée
@@ -188,7 +190,7 @@ function View.new(gui: any, iconOf: (string) -> string?): any
 	return self
 end
 
-function View.Layout(self: any, kind: string, margin: number?)
+function View.Layout(self: any, kind: string, margin: number?, zone: number?)
 	local gui = self.gui
 	local size: Vector2 = gui.AbsoluteSize
 	local width, height = size.X, size.Y
@@ -201,8 +203,9 @@ function View.Layout(self: any, kind: string, margin: number?)
 		else scaleAt({ { Settings.PhoneHeight, phone }, { Settings.LargeHeight, gui:GetAttribute("ScaleLarge") }, { Settings.FullHeight, gui:GetAttribute("ScaleFull") } }, height)
 	self.announce = scaleAt(Settings.AnnounceScale, width)
 	local small = width <= (Settings.SmallWidth + Settings.PhoneWidth) / 2
-	self.top = gui:GetAttribute(if kind == "Console" then "TopTv" elseif height >= Settings.BigHeight then "TopLarge" elseif small then "TopSmall" else "TopPhone")
-	self.top = math.max(self.top, margin or 0)
+	self.home = gui:GetAttribute(if kind == "Console" then "TopTv" elseif height >= Settings.BigHeight then "TopLarge" elseif small then "TopSmall" else "TopPhone")
+	self.home = math.max(self.home, margin or 0)
+	self.top = math.max(self.home, zone or 0)
 	local narrow, large = gui:GetAttribute("MaxWidthSmall"), gui:GetAttribute("MaxWidthPhone")
 	self.maxWidth = if width >= Settings.PhoneWidth
 		then large
@@ -219,8 +222,8 @@ function View.Layout(self: any, kind: string, margin: number?)
 	end
 end
 
-function View.Under(self: any, height: number, scale: number): number
-	return math.max(self.top + (height + Settings.UnderGap) * scale, Settings.UnderMin)
+function View.Under(self: any, height: number, scale: number, top: number?): number
+	return math.max((top or self.top) + (height + Settings.UnderGap) * scale, Settings.UnderMin)
 end
 
 -- covered (L-1045) : la rangée est cachée par un bandeau plus fort, elle va revenir ; ce qui se tient dessous garde sa place.
@@ -228,9 +231,9 @@ function View.Bottom(self: any, covered: boolean?): number?
 	if self.gui.Enabled ~= true and not covered then
 		return nil -- écran masqué (fenêtre ouverte, poursuite)
 	elseif self.panel ~= nil then
-		return self:Under(self.gui[self.panel].Size.Y.Offset, self.announce)
+		return self:Under(self.gui[self.panel].Size.Y.Offset, self.announce, self.home)
 	end
-	return if self.rowOn then self:Under(self.row.Size.Y.Offset, self.scale) else nil
+	return if self.rowOn then self:Under(self.row.Size.Y.Offset, self.scale, self.home) else nil
 end
 
 ---------------------------------------------------------------- apparences

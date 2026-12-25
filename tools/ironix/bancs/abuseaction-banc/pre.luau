@@ -8,6 +8,12 @@ local function patch(key, from, to)
 	assert(string.find(source, from, stop + 1, true) == nil, `patch en double dans {key} : {from}`)
 	SOURCES[key] = string.sub(source, 1, at - 1) .. to .. string.sub(source, stop + 1)
 end
+-- L-1050 (25/12) : la promenade de la boule et les météores par zone ont leur banc (evenements2512) ; ici, sans elles.
+do
+	local text, n = string.gsub(SOURCES["shared/Config/Features.luau"], "\n(%s+EventZonesD?e?v? = )%a+,", "\n%1false,")
+	assert(n == 2, "Features.EventZones introuvable")
+	SOURCES["shared/Config/Features.luau"] = text
+end
 for _, name in { "EventActions", "EventActionsDev" } do
 	local text, n = string.gsub(SOURCES["shared/Config/Features.luau"], "\n(%s+)" .. name .. " = %a+,", "\n%1" .. name .. " = " .. tostring(ON) .. ",")
 	assert(n == 1, `Features.{name} introuvable`)

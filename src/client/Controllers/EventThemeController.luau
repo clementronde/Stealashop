@@ -22,6 +22,7 @@
 --     retirés, Rate × RainRateScaleMobile. Appareil faible (ShatterController.IsLowEnd) ou LowEnd = « TintOnly » sur un
 --     appareil faible : lumière seule, aucune pluie ;
 --   - musique : MusicName (Sound de Assets/Music, facultatif : absent, rien), en boucle à MusicVolume, avec le fondu.
+--     L-1050 point 15 (Features.EventDisplay) : jouée par MusicController à la place du fond, plus ici par-dessus lui.
 -- Un seul thème à la fois : un nouveau fait d'abord sortir l'ancien (fondu), puis entre.
 -- Lot D du 16/12 (L-929 point 1, Clément : « Luck et Speed ensemble : les deux ciels doivent se voir » ; Features.AdminFixes1612
 -- / …Dev) : tous les thèmes voulus jouent ensemble (WantedAll : admin abuse, chaque boost qui a son décor, événement live) ;
@@ -610,6 +611,10 @@ local function findMusic(name: any): Sound?
 	return if found and found:IsA("Sound") then found else nil
 end
 
+local function featureOn(name: string): boolean
+	return Features ~= nil and (Features[name] == true or (Features[name .. "Dev"] == true and ProductIds ~= nil and ProductIds.IsDev == true))
+end
+
 local function enter(id: string): Active?
 	local model = fxModel(id)
 	if model == nil then
@@ -652,7 +657,7 @@ local function enter(id: string): Active?
 			state.template = cell
 		end
 	end
-	local music = findMusic(attrs.MusicName)
+	local music = if featureOn("EventDisplay") then nil else findMusic(attrs.MusicName) -- L-1050 : MusicController
 	if music then
 		local sound = music:Clone()
 		sound.Looped = true
@@ -985,6 +990,11 @@ local function refresh()
 			end
 		end)
 	end
+end
+
+-- L-1050 : le premier thème voulu à cet instant (sa sortie en fondu n'y compte pas) ; nil : aucun.
+function EventThemeController.Playing(): string?
+	return wantedOrder[1] or wanted
 end
 
 function EventThemeController.GetState(): { Theme: string?, Weight: number, Cells: number, RainOn: boolean, Themes: { string } }

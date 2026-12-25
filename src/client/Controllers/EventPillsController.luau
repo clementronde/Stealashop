@@ -33,6 +33,8 @@
 -- L-1030 (Features.EventTop / …Dev) : tant que l'attribut EventTopOn du joueur local est vrai (posé par EventTopController), événements et
 -- boosts à durée passent par UI_EventTop : ici, ni ruban ni pastille pour eux. Les bonus permanents (amis, VIP, ×N Cash, ×N Speed ; Cantin
 -- 23/12) gardent leurs pastilles en bas à droite, sans le ×2 argent à durée. Attribut retiré : comme avant.
+-- L-1050 point 10 (Clément 25/12 ; Features.EventDisplay) : avec UI_EventTop aussi, toutes les pastilles restent en bas à droite
+-- (événements, boosts et ×2 argent à durée compris), sans ruban : l'annonce du haut le remplace. Coupé : la ligne L-1030.
 -- L-980 (Features.PadFixes2412) : à la manette, la bulle s'ouvre quand la pastille est choisie et se ferme quand elle ne l'est plus.
 --
 -- API (client) :
@@ -982,7 +984,8 @@ end
 
 -- Écran à jour ; vrai tant qu'il y a un boost (les chronos de la bulle tournent).
 local function refresh(): boolean
-	local moved = Players.LocalPlayer:GetAttribute("EventTopOn") == true -- L-1030
+	local top = Players.LocalPlayer:GetAttribute("EventTopOn") == true -- L-1030
+	local moved = top and not switchOn("EventDisplay") -- L-1050
 	local events = EventPillsController.On() and not moved
 	local boosts = EventPillsController.BoostsOn() and not moved -- L-875
 	local bonuses = EventPillsController.BonusOn() -- lot G
@@ -1011,7 +1014,7 @@ local function refresh(): boolean
 		present[entry.Key] = true
 		if known[entry.Key] ~= entry.Sig then -- nouveau boost, ou relancé : un ruban de 10 s
 			known[entry.Key] = entry.Sig
-			if string.sub(entry.Key, 1, 6) ~= "Bonus_" and not noRibbon(entry.Key) then -- lot G : un bonus permanent n'a pas de ruban ; Cantin 17/12 : un boost acheté non plus
+			if not top and string.sub(entry.Key, 1, 6) ~= "Bonus_" and not noRibbon(entry.Key) then -- lot G : un bonus permanent n'a pas de ruban ; Cantin 17/12 : un boost acheté non plus
 				addRibbon(entry)
 			end
 			local old = pills[entry.Key]

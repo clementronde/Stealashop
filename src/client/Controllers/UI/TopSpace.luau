@@ -21,6 +21,7 @@
 --   TopSpace.Crowded() -> string?                    une carte du haut affichée, quelle que soit sa place (l'entrée de zone ne vient pas)
 --   TopSpace.Leaving(object) -> boolean              la proposition d'achat ou le chrono, qui s'en vont, touchent encore `object`
 --   TopSpace.RunBottom() -> number?                  px de l'écran entier sous RUN! au repos, avec l'écart
+--   TopSpace.ZoneBottom() -> number?                 pareil sous l'entrée de zone du 24/12 (Icon_Zone<n>) ; écran d'avant : nil
 --   TopSpace.On() -> boolean
 --   TopSpace.Taken(object, rest, scale?) -> string?  la carte affichée qui toucherait `object` à la place `rest` ; nil : libre
 --   TopSpace.Below(object, rest, scale?, anchor?) -> UDim2   `rest`, ou plus bas sous ce qui est affiché. scale : échelle passagère
@@ -333,6 +334,18 @@ function TopSpace.RunBottom(): number?
 	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
 	local screen = if playerGui then playerGui:FindFirstChild(CARDS[1].Screen) else nil
 	return if rect and screen and screen:IsA("ScreenGui") then rect.Bottom - screen.AbsolutePosition.Y + GAP else nil
+end
+
+-- L-1050 point 14 : la rangée des événements se met dessous (EventTopController).
+function TopSpace.ZoneBottom(): number?
+	local playerGui = Players.LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	local screen = if playerGui then playerGui:FindFirstChild("UI_ZoneBanner") else nil
+	local banner = if screen then screen:FindFirstChild("Banner") else nil
+	if screen == nil or banner == nil or not screen:IsA("ScreenGui") or not banner:IsA("GuiObject") or banner:GetAttribute("Icon_Zone1") == nil or not shown(banner, screen) then
+		return nil
+	end
+	local rect = restRect(banner)
+	return if rect then rect.Bottom - screen.AbsolutePosition.Y + GAP else nil
 end
 
 return TopSpace

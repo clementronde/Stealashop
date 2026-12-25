@@ -13,7 +13,8 @@
 --   repère du pivot), SKY_Event_Volcano, Pieces (3 gouttes), Matieres ; images des Beams : attributs Tex_… du dossier.
 --
 -- Publié par le serveur dans ReplicatedStorage/EventScene (Folder, là seulement pendant l'événement) :
---   Kind (« Disco » ou « Volcano »), At (heure serveur du début), Seed, OpenAt (DISCO : heure où la boule s'ouvre),
+--   Kind (« Disco » ou « Volcano »), At (heure serveur du début), Seed, OpenAt (DISCO : heure où la boule s'ouvre), BallFrom, BallTo,
+--   BallAt, BallTime (L-1050, Features.EventZones : la boule va d'une rue à l'autre ; absents : elle est dans la rue du joueur),
 --   Ball_<zone> (Vector3 : milieu de la rue de la zone, au sol), Crater (Vector3, METEOR SHOWER) ;
 --   enfants « Rock » (Configuration) : To (Vector3, point de chute), At (départ), Flight (s), Side (écart de l'arc), Spin.
 
@@ -164,6 +165,11 @@ end
 -- Pose d'une coque (ou de sa ceinture) ouverte de `angle` autour de sa charnière, dans le repère du pivot.
 function Disco.Hinged(closed: CFrame, hinge: Vector3, right: boolean, angle: number): CFrame
 	return CFrame.new(hinge) * CFrame.Angles(0, 0, if right then -angle else angle) * CFrame.new(-hinge) * closed
+end
+
+-- L-1050 (V0) : point au sol sous la boule `since` s après son départ d'une rue vers une autre, trajet de `time` s, en douceur.
+function Disco.BallAt(from: Vector3, to: Vector3, since: number, time: number): Vector3
+	return from:Lerp(to, lisse(0, math.max(time, 0.01), since))
 end
 
 export type Shard = { r: number, az: number, trav: number, long: number, color: number, white: boolean, linked: boolean, libre: boolean? }

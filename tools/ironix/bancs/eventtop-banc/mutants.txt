@@ -1,5 +1,7 @@
 coupe|client/Controllers/EventTopController.luau|s/if not LiveFeatures\.On\("EventTop"\) then/if false then/
 incomplet|client/Controllers/EventTopController.luau|s/return if missing == nil then gui else nil,/return gui,/
+pastillesgardees|client/Controllers/EventPillsController.luau|s/local moved = top and not switchOn\("EventDisplay"\)/local moved = top/
+rubanendouble|client/Controllers/EventPillsController.luau|s/if not top and string\.sub/if string.sub/
 doubleaffichage|client/Controllers/EventPillsController.luau|s/EventPillsController\.On\(\) and not moved/EventPillsController.On()/
 permanents|client/Controllers/EventPillsController.luau|s/if moved then math\.huge else/if false then math.huge else/
 lucksomme|client/Controllers/EventTop/Model.luau|s/LuckP3\.Boosts\(parts\)/product/
