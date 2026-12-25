@@ -73,7 +73,7 @@ for name in ${*:-$ALL}; do
 	m-vitre) mutant "$name" vitre $R 's/shop:GetAttribute(STEAL_OPEN_ATTRIBUTE) == true/false/'; continue ;;
 	homerun)
 		# Le banc scenes2412 pose lui-même ses interrupteurs : il tourne sur le vrai dépôt, pas sur la copie de coupe.sh.
-		out=$(env -u SORTIE_LOT1_COUPE bash "$H/../scenes2412-banc/run.sh" "${BRAQUEE_VRAI:-$ROOT}" $(grep -v '^#' "$H/../scenes2412-banc/run.sh" | grep -oE '\breel[a-z]+-[HVO](-[1-6])?\b' | sort -u) $(grep -oE 'mut-(reel|verrou|menteur)[a-z]+' "$H/../scenes2412-banc/mutants.luau" | sort -u) 2>&1)
+		out=$(env -u SORTIE_LOT1_COUPE REEL_SEUL=1 bash "$H/../scenes2412-banc/run.sh" "${BRAQUEE_VRAI:-$ROOT}" 2>&1)
 		printf '%s\n' "$out" | grep -E "ÉCHEC|arrêté" || true
 		line=$(printf '%s\n' "$out" | tail -1)
 		c=$(printf '%s' "$line" | grep -oE "[0-9]+ vérification" | grep -oE "[0-9]+"); f=$(printf '%s' "$line" | grep -oE "[0-9]+ échec" | grep -oE "[0-9]+")
