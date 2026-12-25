@@ -6,6 +6,8 @@
 #   paires-pc paires-tel    chaque paire de bandeaux, dans les deux ordres, image par image : jamais l'un sur l'autre
 #   seul-pc seul-tel        entrée de zone (12 zones, mouvements), RUN! (fondu), WANTED (deux cartes barrées à la suite, « +N »)
 #   ancien-pc ancien-tel    écran d'entrée de zone d'avant, interrupteurs allumés
+#   partage-pc partage-tel  L-1050 point 14 (Features.EventDisplay) : pendant l'entrée de zone, la rangée des événements juste dessous ; les autres
+#                           parties la gardent coupée (elle se cache)
 #   coupe-pc coupe-tel      interrupteurs coupés, attentes écrites à la main
 #   trace-pc trace-tel      coupés : toutes les propriétés des écrans, image par image, IDENTIQUES à la version d'avant (commit BASE) ;
 #                           sautée, et dite, si ce commit n'est pas dans le dépôt
@@ -18,7 +20,7 @@ if [ -z "${NOTES:-}" ]; then
 	for d in "$BASEDIR"/Claude-Data/*/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3; do [ -d "$d" ] && { NOTES="$d"; break; }; done
 fi
 ROOT="${1:-$(git -C "$ME" rev-parse --show-toplevel)}"; ROOT="${ROOT%/src}"; shift || true
-PARTS="${*:-paires-pc paires-tel seul-pc seul-tel ancien-pc ancien-tel coupe-pc coupe-tel trace-pc trace-tel}"
+PARTS="${*:-paires-pc paires-tel seul-pc seul-tel ancien-pc ancien-tel partage-pc partage-tel coupe-pc coupe-tel trace-pc trace-tel}"
 BASE="${BASE:-fcdc2197}"
 LUAU="$HOME/.rokit/bin/luau.exe"
 LABEL="banc hautecran (un seul bandeau en haut)"
@@ -32,10 +34,11 @@ for n in Hud Gain UiFeel Notify Chase ChaseFeel UnlockBanner Announce AdminAnnou
 sources() {
 	(cd "$1" && find $FILES -name '*.luau' 2>/dev/null | sort) | awk -v root="$1" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 }
-copie() { # <src> <dossier> <on|off> : interrupteurs posés, le reste comme au DEV pour ces écrans
+copie() { # <src> <dossier> <on|off> [partage] : interrupteurs posés, le reste comme au DEV pour ces écrans
 	mkdir -p "$2"; (cd "$1" && cp -r --parents $FILES "$2" 2>/dev/null)
 	local v=true; [ "$3" = off ] && v=false
-	perl -pi -e "s/^(\\t(?:TopBannerOrder|WantedFade) = )(?:true|false),/\${1}$v,/; s/^(\\t(?:EventTop|WantedList|TutoAfterGuide|Zone7|Zone8|Zone9|Zone10|Zone11|Zone12) = )false,/\${1}true,/; s/^(\\tNextZoneOffMatHidden = )true,/\${1}false,/; s/^(\\tArmoredVanBanner = )false,/\${1}${VAN:-false},/" "$2/shared/Config/Features.luau"
+	local p=false; [ "${4:-}" = partage ] && p=true
+	perl -pi -e "s/^(\\t(?:EventDisplay|EventDisplayDev) = )(?:true|false),/\${1}$p,/; s/^(\\t(?:TopBannerOrder|WantedFade) = )(?:true|false),/\${1}$v,/; s/^(\\t(?:EventTop|WantedList|TutoAfterGuide|Zone7|Zone8|Zone9|Zone10|Zone11|Zone12) = )false,/\${1}true,/; s/^(\\tNextZoneOffMatHidden = )true,/\${1}false,/; s/^(\\tArmoredVanBanner = )false,/\${1}${VAN:-false},/" "$2/shared/Config/Features.luau"
 }
 programme() { # <src> <mode> <taille>
 	echo "MODE = \"$2\" SIZE = \"$3\" OLD = $([ "$2" = ancien ] && echo true || echo false)"; [ "${VERBOSE:-}" = 1 ] && echo "VERBOSE = true"
@@ -53,7 +56,7 @@ partie() { # <partie> ; écrit TMP/<partie>.txt
 	local mode="${1%-*}" taille="${1#*-}" etat=on copy="$TMP/src-$1"
 	case "$mode" in coupe|trace) etat=off ;; esac
 	VAN=false; [ "$mode" = paires ] && VAN=true # le fourgon, éteint partout, est rallumé ici pour vérifier son rang
-	copie "$ROOT/src" "$copy" "$etat"
+	copie "$ROOT/src" "$copy" "$etat" "$mode"
 	if [ -n "${MUTANT:-}" ]; then perl "$ME/mutant.pl" "$MUTANT" "$copy" || { echo "mutant pas posé" > "$TMP/$1.txt"; return; }; fi
 	if [ "$mode" = trace ]; then
 		if ! git -C "$ROOT" cat-file -e "$BASE^{commit}" 2>/dev/null; then echo "SAUTÉ : commit $BASE absent, 0 vérification(s), 0 échec(s)" > "$TMP/$1.txt"; return; fi

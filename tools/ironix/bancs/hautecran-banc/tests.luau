@@ -212,6 +212,61 @@ if MODE == "paires" then
 	return
 end
 
+---------------------------------------------------------------- partage (L-1050 point 14) : la rangée reste, sous l'entrée de zone
+if MODE == "partage" then
+	-- Bas de l'entrée de zone, relevé dans « seul » : 167,28 (PC), 120,5 (téléphone) ; la rangée 8 px plus bas, puis à sa place.
+	local under, home, tall = if PC then 175.28 else 128.5, if PC then 14 else 8, if PC then 70.4 else 44
+	local wrong, over, hidden = {}, 0, 0
+	for zone = 1, 12 do
+		quiet(5)
+		C.ZoneBannerController.Show(zone)
+		local during, after, bottom = nil, nil, nil
+		local r = watch(4.6, function(t, rects)
+			if rects.Zone and not rects.Row then hidden += IMAGE end
+			if t > 1 and t < 3 then during, bottom = rects.Row, P1:GetAttribute("EventTopBottom") end
+			after = rects.Row
+		end)
+		over = math.max(over, r.over["Zone+Row"] or 0)
+		if not (during and near(during[2], under, 0.6) and near(during[4], under + tall, 0.6)) then table.insert(wrong, `zone {zone} : {during and during[2]} à {during and during[4]}`) end
+		if not (bottom and near(bottom, if PC then 97.2 else 60, 0.1)) then table.insert(wrong, `zone {zone} : ce qui se tient sous la rangée ne bouge pas ({bottom})`) end
+		if not (after and near(after[2], home, 0.6)) then table.insert(wrong, `zone {zone}, après : {after and after[2]}`) end
+		if at(r, "Zone") < 3.85 then table.insert(wrong, `zone {zone} : l'entrée dure {at(r, "Zone")} s`) end
+	end
+	check(#wrong == 0, `douze zones : la rangée à {under} px, 8 sous l'entrée, puis de retour à {home} ({table.concat(wrong, " ; ")})`)
+	check(over <= 0.07, `jamais l'une sur l'autre, au plus deux images quand l'entrée grossit ({over} s)`)
+	check(hidden <= 12 * 0.07, `visible pendant toute l'entrée de zone ({hidden} s sans elle en douze passages)`)
+	-- Avec chaque autre carte du haut, avant et après l'entrée de zone.
+	for _, b in { "Run", "Admin", "Van", "Bar", "Announce", "Theft", "Secured", "Offer", "Wanted", "Timer" } do
+		for _, zoneFirst in { true, false } do
+			quiet(8)
+			local label = if zoneFirst then `Zone puis {b}` else `{b} puis Zone`
+			if zoneFirst then ACT.Zone.on() else ACT[b].on() end
+			local first = watch(1.2)
+			if zoneFirst then ACT[b].on() else ACT.Zone.on() end
+			local alone = 0
+			local touching: { [string]: number } = {}
+			local second = watch(3, function(_, rects)
+				if rects.Zone and rects.Row then
+					for _, name in { "Zone", "Bar", "Announce", "Theft", "Secured", "Offer", "Wanted", "Timer", "Run", "Admin" } do
+						if rects[name] and touch(rects.Row, rects[name]) then touching[name] = (touching[name] or 0) + IMAGE end
+					end
+				end
+				if rects.Row and (rects.Run or rects.Admin) then alone += IMAGE end
+			end)
+			for name, t in touching do check(t <= 0.07, `{label} : la rangée touche {name} {math.floor(t * 100) / 100} s`) end
+			check(alone <= 0.07, `{label} : la rangée se cache toujours pour RUN! et l'admin ({alone} s)`)
+			check((first.over["Zone+Row"] or 0) + (second.over["Zone+Row"] or 0) <= 0.07, `{label} : jamais sur l'entrée de zone`)
+			if ACT[b].off then ACT[b].off() end
+			watch(5)
+			local row = seen("Row")
+			check(row ~= nil and near(row[2], home, 0.6), `{label} : la rangée est revenue à sa place ({row and row[2]})`)
+		end
+	end
+	noErrors()
+	summary()
+	return
+end
+
 ---------------------------------------------------------------- outils des parties suivantes
 local run, zoneBanner = OBJ.Run, OBJ.Zone
 local function scaleOf(object)

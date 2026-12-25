@@ -77,6 +77,7 @@ local SHELF_BOX_TAG = "ShelfBox" -- StoreHeistService
 local SPOT_TRIES = 3 -- recherches de FindSpotIn par point
 -- PV de la cible : assez pour qu'aucune arme ne la casse, les coups sont comptés ici (comme DisplayGlassService).
 local TARGET_HP = 1e300
+local ROUNDING = 1e-6 -- coups restants d'un météore : reste d'arrondi des nombres à virgule
 
 type Crate = { Id: string, Zone: number, Box: Instance? }
 -- Left : coups restants (Config.Zones : en coups d'un joueur à la force conseillée, Strength ; Strength nil : un coup = 1).
@@ -362,10 +363,10 @@ end
 -- Décor ------------------------------------------------------------------------------------------------------------
 
 -- Premier obstacle visible sur le segment (les volumes invisibles ne comptent pas, comme dans les scripts de Clément).
-local function visibleHit(origin: Vector3, direction: Vector3): RaycastResult?
+local function visibleHit(origin: Vector3, direction: Vector3, ignored: { Instance }?): RaycastResult?
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude
-	local ignore: { Instance } = {}
+	local ignore: { Instance } = ignored or {}
 	for _ = 1, 16 do
 		params.FilterDescendantsInstances = ignore
 		local hit = Workspace:Raycast(origin, direction, params)
@@ -397,11 +398,17 @@ local function closeScene(active: Run)
 	end
 end
 
--- Milieu de la rue de chaque zone, posé sur le sol.
+-- Milieu de la rue de chaque zone, posé sur le sol (jamais sur la tête d'un joueur qui s'y tient).
 local function streetGrounds(): { [number]: Vector3 }
+	local characters: { Instance } = {}
+	for _, player in Players:GetPlayers() do
+		if player.Character ~= nil then
+			table.insert(characters, player.Character)
+		end
+	end
 	local grounds: { [number]: Vector3 } = {}
 	for zone, middle in EventDecor.StreetMiddles() do
-		local hit = visibleHit(middle + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0))
+		local hit = visibleHit(middle + Vector3.new(0, 60, 0), Vector3.new(0, -120, 0), characters)
 		grounds[zone] = if hit then Vector3.new(middle.X, hit.Position.Y, middle.Z) else middle
 	end
 	return grounds
@@ -471,7 +478,7 @@ local function lastZone(): number
 end
 
 -- La prochaine rue de la boule, au poids de sa zone ; jamais deux fois la même de suite s'il y en a une autre.
-local function drawStreet(middles: { [number]: Vector3 }, last: number, except: number): number
+local function drawStreet(middles: { [number]: any }, last: number, except: number): number
 	local total = 0
 	local parts: { [number]: number } = {}
 	for zone = 1, last do
@@ -521,27 +528,31 @@ local function moveBall(active: Run, stroll: Stroll, zone: number): number
 	return travel
 end
 
--- Les rues de la vague, et celle où tombera la caisse de chacun : au hasard parmi celles qu'il peut atteindre (aucune : la plus proche).
+-- Les rues de la vague, dont une au moins à la portée de tous, et celle où tombera la caisse de chacun : au hasard parmi celles qu'il
+-- peut atteindre.
 local function planWave(stroll: Stroll, current: Wave)
-	local last, previous = lastZone(), stroll.Zone
-	table.clear(stroll.Route)
-	for _ = 1, Config.Zones.DropStops do
-		previous = drawStreet(stroll.Middles, last, previous)
-		table.insert(stroll.Route, previous)
-	end
+	local reach: { [number]: number } = {}
+	local weakest = #Zones
 	for userId in current.Present do
 		local player = Players:GetPlayerByUserId(userId)
-		local reach = math.max(if player then EventReach.Of(player) else 1, Config.Zones.MinReach)
-		local open: { number }, nearest = {}, 1
+		reach[userId] = math.max(if player then EventReach.Of(player) else 1, Config.Zones.MinReach)
+		weakest = math.min(weakest, reach[userId])
+	end
+	local last, previous, shared = lastZone(), stroll.Zone, false
+	table.clear(stroll.Route)
+	for stop = 1, Config.Zones.DropStops do
+		previous = drawStreet(stroll.Middles, if stop == Config.Zones.DropStops and not shared then weakest else last, previous)
+		shared = shared or previous <= weakest
+		table.insert(stroll.Route, previous)
+	end
+	for userId, limit in reach do
+		local open: { number } = {}
 		for stop, zone in stroll.Route do
-			if zone <= reach then
+			if zone <= limit then
 				table.insert(open, stop)
 			end
-			if zone < stroll.Route[nearest] then
-				nearest = stop
-			end
 		end
-		current.Plan[userId] = if #open > 0 then open[random:NextInteger(1, #open)] else nearest
+		current.Plan[userId] = if #open > 0 then open[random:NextInteger(1, #open)] else 1
 	end
 end
 
@@ -579,7 +590,7 @@ end
 -- DISCO : la promenade de la boule, dès le début de l'événement ; elle attend au-dessus de sa première rue.
 local function openStroll(active: Run)
 	if active.Stroll == nil then
-		local middles = streetGrounds()
+		local middles: { [number]: any } = streetGrounds()
 		local zone = drawStreet(middles, #Zones, 0)
 		if middles[zone] == nil then
 			warnOnce("rues", "aucun magasin PNJ : pas de rue pour la boule")
@@ -639,12 +650,12 @@ local function meteorCount(current: Wave, players: number): (number, number)
 	return count, math.ceil(Config.HitsPerPlayer * players / count)
 end
 
--- PV restants, en coups et (Config.Zones) en dégâts.
+-- PV restants, en coups et (Config.Zones) en dégâts ; jamais 0 tant qu'il n'est pas cassé.
 local function showHits(meteor: Meteor)
-	local left = math.max(meteor.Left, 0)
-	meteor.Model:SetAttribute(Config.HitsAttribute, math.ceil(left))
+	local left = if meteor.Left > ROUNDING then meteor.Left else 0
+	meteor.Model:SetAttribute(Config.HitsAttribute, math.ceil(left - ROUNDING))
 	if meteor.Strength ~= nil then
-		meteor.Model:SetAttribute(Config.Zones.HPAttribute, math.ceil(left * meteor.Strength))
+		meteor.Model:SetAttribute(Config.Zones.HPAttribute, if left > 0 then math.max(math.round(left * meteor.Strength), 1) else 0)
 	end
 end
 
@@ -654,7 +665,7 @@ local function newMeteor(current: Wave, model: Model, ground: Vector3, zone: num
 	local meteor: Meteor = { Model = model, Ground = ground, Zone = zone, Target = nil, Hits = {}, Left = hits, Rock = rock, Strength = strength }
 	model:SetAttribute(Config.MaxHitsAttribute, hits)
 	if strength ~= nil then
-		model:SetAttribute(Config.Zones.MaxHPAttribute, math.ceil(hits * strength))
+		model:SetAttribute(Config.Zones.MaxHPAttribute, math.round(hits * strength))
 		model:SetAttribute(Config.Zones.ZoneAttribute, zone)
 	end
 	showHits(meteor)
@@ -874,7 +885,7 @@ local function onHit(player: Player, windowId: string, kind: string, _model: Mod
 			meteor.Hits[player.UserId] = (meteor.Hits[player.UserId] or 0) + 1
 			meteor.Left -= if meteor.Strength ~= nil then math.min(damage / meteor.Strength, Config.Zones.MaxStrength) else 1
 			showHits(meteor)
-			if meteor.Left <= 1e-6 then -- arrondi des nombres à virgule
+			if meteor.Left <= ROUNDING then
 				breakMeteor(current, meteor)
 			end
 			return
@@ -894,7 +905,7 @@ local function beginWave(active: Run, number: number)
 		return
 	end
 	local stroll = active.Stroll
-	local zone: number?, center: Vector3? = nil, nil
+	local zone: any, center: any = nil, nil
 	if stroll ~= nil then
 		zone, center = stroll.Zone, stroll.Middles[stroll.Zone]
 	else

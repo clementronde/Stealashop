@@ -133,8 +133,7 @@ end
 -- de l'écran (TopTv, l'attribut de Clément, vaut 54 px : la marge à 1080 px de haut).
 local function layout(target: any)
 	local kind = HudDevice.Kind()
-	local margin: number? = if kind == "Console" and LiveFeatures.On("PadFixes2412") then HudDevice.TvMargin().Y else nil
-	target:Layout(kind, if underZone then math.max(underZone, margin or 0) else margin)
+	target:Layout(kind, if kind == "Console" and LiveFeatures.On("PadFixes2412") then HudDevice.TvMargin().Y else nil, underZone)
 end
 
 local function sharing(): boolean
