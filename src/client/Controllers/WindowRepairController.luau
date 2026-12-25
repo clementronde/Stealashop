@@ -140,7 +140,8 @@ end
 
 -- L-1057 : fait sonner les coups de `beats` (StoreSmash/Cadence) sur leur ouvrier ; rend ce qui joue ceux arrivés à `age`.
 local function hammering(folder: Folder, beats: any): (age: number) -> ()
-	local blows: { { At: number, Crew: string } } = {}
+	type Blow = { At: number, Crew: string }
+	local blows: { Blow } = {}
 	for _, row in beats do
 		if BLOWS[row.tool] then
 			for _, at in row.hits do
@@ -148,7 +149,7 @@ local function hammering(folder: Folder, beats: any): (age: number) -> ()
 			end
 		end
 	end
-	table.sort(blows, function(a, b): boolean
+	table.sort(blows, function(a: Blow, b: Blow): boolean
 		return a.At < b.At
 	end)
 	local nextBlow = 1

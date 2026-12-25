@@ -1227,10 +1227,11 @@ end
 -- L-1057 : l'alarme du magasin PNJ `windowId`, à la vitrine qui vient de casser. Seulement à la casse (remote WindowBroken) : un
 -- magasin déjà cassé quand il arrive chez ce joueur ne sonne pas ; un magasin pas chargé non plus (trop loin).
 local function storeAlarm(windowId: string, impact: Vector3)
-	if moments == nil or windowApi == nil or not moments.Has("Heist_Alarm") then
+	local api = windowApi
+	if moments == nil or api == nil or not moments.Has("Heist_Alarm") then
 		return
 	end
-	local _, model = windowApi.GetWindow(windowId)
+	local _, model = api.GetWindow(windowId)
 	if model and game:GetService("CollectionService"):HasTag(model, "NPCStore") then
 		moments.PlayAt("Heist_Alarm", impact)
 	end
