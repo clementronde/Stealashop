@@ -40,7 +40,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 ## 4. Attendu de Clément
 
-L-1050 points 13, 16, 20 à 23, film court du home run, musiques `MUS_Event_*`, icônes de cinq trails, `UltraPerfRow` · L-1034 noms des coups des 14 armes, bélier et nigiri · L-1043 ouvriers et gyrophares de l'alarme · L-1040 quatre sons du tuto · L-1049 quatre `HitPoint` de lampes · L-977 `SpeedButton` · L-970 `PickTabs`, `Mutations` · L-1029 `UI_TruckGuide` · L-1031 quatre murs et socle · L-1028 corail et coquillage · L-1032 visuels du tuto · L-981 icônes et dôme du bouclier · L-983 visuels · L-995 titre « 5 MIN » en « 1 MIN », **avant la PROD** · L-1007 `StolenLabel`, `FX_Coveted_1` à `_3` · `UI_TopItems`, `UI_UpdateLog`, `UI_Revenge`, `UI_StealWin`.
+L-1050 points 13, 16, 20 à 23, film court du home run, musiques `MUS_Event_*`, icônes de cinq trails, `UltraPerfRow` · L-1034 noms des coups des 14 armes, bélier et nigiri · L-1043 ouvriers et gyrophares de l'alarme · L-1049 quatre `HitPoint` de lampes · L-977 `SpeedButton` · L-970 `PickTabs`, `Mutations` · L-1029 `UI_TruckGuide` · L-1031 quatre murs et socle · L-1028 corail et coquillage · L-1032 visuels du tuto · L-981 icônes et dôme du bouclier · L-983 visuels · L-995 titre « 5 MIN » en « 1 MIN », **avant la PROD** · L-1007 `StolenLabel`, `FX_Coveted_1` à `_3` · `UI_TopItems`, `UI_UpdateLog`, `UI_Revenge`, `UI_StealWin`.
 
 ## 5. À la publication
 
