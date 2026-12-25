@@ -72,11 +72,14 @@ if ON then
 
 	section("1 carte : le plus gros pack ne couvre pas")
 	short(4320001, "Slap Hand")
-	check(not OFFER.Enabled and V2.Enabled, `un dollar de plus : carte fermée, boutique ouverte ({tostring(OFFER.Enabled)}, {tostring(V2.Enabled)})`)
-	closeShop()
+	check(OFFER.Enabled and not V2.Enabled and not card.BuyButton.Visible, `un dollar de plus : la carte reste, sans BUY (Cantin 25/12) ({tostring(OFFER.Enabled)}, {tostring(V2.Enabled)})`)
+	check(images() == "Cash720" and both(card, "PackAmount") == "", `l'image du plus gros pack, aucun montant promis ({images()}, « {both(card, "PackAmount")} »)`)
+	click(card.CloseButton)
+	wait(1)
 	short(9000000, "Slap Hand")
-	check(not OFFER.Enabled and V2.Enabled and Cash.GetState().Card == nil, "carte jamais ouverte : la boutique directement")
-	closeShop()
+	check(OFFER.Enabled and not V2.Enabled and not card.BuyButton.Visible, "9 M$ manquent : la carte, jamais la boutique directement")
+	click(card.CloseButton)
+	wait(1)
 
 	section("1 carte : l'achat ne part que de BuyButton")
 	short(7000, "Plunger")

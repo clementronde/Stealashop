@@ -63,7 +63,7 @@ check(p.Mode == "Shop" and p.Key == "Cash30", `sans carte : boutique, arrêtée 
 p = C.Plan(600, PACKS, ctx(), true)
 check(p.Mode == "Card" and p.Key == "Cash30", `carte présente : la carte, pack Cash30 ({p.Mode}, {tostring(p.Key)})`)
 p = C.Plan(40000, PACKS, ctx(), true)
-check(p.Mode == "Shop" and p.Key == nil, `carte présente, aucun pack ne couvre : boutique, section seule ({p.Mode}, {tostring(p.Key)})`)
+check(p.Mode == "Card" and p.Key == nil, `carte présente, aucun pack ne couvre : la carte quand même, sans pack (Cantin 25/12) ({p.Mode}, {tostring(p.Key)})`)
 p = C.Plan(40000, PACKS, ctx(), false)
 check(p.Mode == "Shop" and p.Key == nil, `sans carte, aucun pack ne couvre : boutique, section seule ({p.Mode})`)
 

@@ -306,9 +306,9 @@ local Features = {
 	-- a467 (L-163, A2 ; décision C2 de Cantin, 24/11 : T-247 pas encore passé) : interrupteur PROD (partout), false ;
 	-- allumé en DEV par TrapsDev. Lu par SkillTree.DefenseOn (Config/SkillTree), comme les 3 défenses plus bas.
 	-- NewTraps / NewTrapsDev (disposition) ne comptent que si les pièges sont allumés.
+	-- Retiré du DEV aussi (Clément puis Cantin, 25/12) : plus de ligne Traps dans Upgrades. Réserve, partie C.
 	Traps = false,
-	-- a467 : la même chose allumée dans le jeu DEV seulement (Config/ProductIds.IsDev), comme les autres nouveautés.
-	TrapsDev = true,
+	TrapsDev = false,
 	-- Vague 80 (a266, DEV-132, UI-130) : quêtes quotidiennes (Config/Quests, QuestService, QuestController ; écran UI_Quests et
 	-- bouton UI_HUD.QuestsButton de Clément, facultatifs) ; false = rien n'est compté, aucun attribut, bouton caché.
 	Quests = true,
@@ -5294,8 +5294,9 @@ local Features = {
 	-- colle, banane, portique, arrêt de 1 à 1,5 s, rien d'autre. À allumer toujours avec Traps (TrapsDev en DEV) : Traps seul
 	-- arrête aussi les visiteurs. DEV seulement (Cantin 22/12) jusqu'à ce qu'il l'ait joué ; agents-rapport/defenses-2212.md.
 	-- Lu au démarrage et à chaque contrôle. false = comme avant, exactement.
+	-- Éteint au DEV avec Traps (Cantin 25/12).
 	TrapsThiefOnly = false,
-	TrapsThiefOnlyDev = true,
+	TrapsThiefOnlyDev = false,
 	-- Mobile (Cantin 22/12, lot perf-client ; rendu identique). false = exactement comme avant.
 	-- Recherches dans toute la map (démarrage du client ; VISUAL EFFECTS ou OTHERS' AURAS passés sur OFF) faites par le moteur
 	-- (QueryDescendants) au lieu d'un parcours en Luau : HubController, ExclusiveShowcaseController, CosmeticController.
@@ -5588,7 +5589,8 @@ local Features = {
 	TutoNoJump = false,
 	TutoNoJumpDev = false,
 	-- Cantin (24/12) : un achat en argent du jeu refusé faute d'argent (armes, trails, améliorations, compétences, équipements)
-	-- ouvre, après le message d'avant, la boutique Robux sur les packs d'argent, ou la carte UI_CashOffer si elle est dans la place
+	-- ouvre, après le message d'avant, la carte UI_CashOffer si elle est dans la place (à chaque refus, qu'un pack suffise ou non :
+	-- Cantin 25/12), sinon la boutique Robux sur les packs d'argent
 	-- (Shared/CashShort.Refuse dans ShopService, SkillTreeService et GearService ; CashShortController). Lu à chaque refus.
 	-- Achat Robux proposé : DEV seul jusqu'à l'essai de Cantin. false = le message seul, comme avant.
 	CashShortOffer = false,
@@ -5754,10 +5756,10 @@ local Features = {
 	HomeRunLastThiefDev = true,
 	-- L-1050 point 4 (Clément 25/12) : la porte cassée d'une boutique ne se répare, ouvriers compris, qu'une fois plus aucun voleur
 	-- dedans (WindowService.repairOnceEmpty) ; 60 s après l'heure prévue, elle se répare quand même, et qui est dedans sort par la vitre
-	-- comme avant. Remplace la réparation à l'heure de ShopGlassRebuildWithInside. Lu à chaque casse. PROD : après l'essai de
-	-- Cantin. false = la réparation 30 s après la casse, même avec un voleur dedans.
+	-- comme avant. Remplace la réparation à l'heure de ShopGlassRebuildWithInside. Lu à chaque casse. Éteint partout (Cantin 25/12 :
+	-- « ouvrier, on laisse comme avant »). false = la réparation 30 s après la casse, même avec un voleur dedans.
 	RepairWhenEmpty = false,
-	RepairWhenEmptyDev = true,
+	RepairWhenEmptyDev = false,
 	-- Cantin 25/12 (« un mode ultra performance où vraiment on réduit à fond […] pour vraiment les téléphones horribles ») : réglage
 	-- ULTRA PERFORMANCE à côté de PERFORMANCE MODE, soit l'un, soit l'autre ; sauvegardé, éteint par défaut (SettingsController,
 	-- SettingsService, UltraPerfController ; Config/Settings.Ultra). Visuel seulement, chez ce joueur. Il faut SettingsFix. Lu au

@@ -26,8 +26,8 @@ my %m = (
 	magasin => ['regle', $R, "\telseif context.InStore then\n\t\treturn \"InStore\"\n", ""],
 	scene => ['regle', $R, "\telseif context.Scene then\n\t\treturn \"Scene\"\n", ""],
 	fermes => ['regle', $R, 'or packs == nil or #packs == 0 then', 'or packs == nil then'],
-	cartesanspack => ['regle', $R, 'if card and pack ~= nil then "Card"', 'if card then "Card"'],
-	carteabsente => ['regle', $R, 'if card and pack ~= nil then "Card"', 'if pack ~= nil then "Card"'],
+	cartesanspack => ['regle', $R, 'if card then "Card"', 'if card and pack ~= nil then "Card"'],
+	carteabsente => ['regle', $R, 'if card then "Card"', 'if pack ~= nil then "Card"'],
 	tutoclient => ['client', $C, 'Tutorial = type(step) == "number" and step > 0,', 'Tutorial = false,'],
 	porteclient => ['client', $C, 'Carrying = localPlayer:GetAttribute("Carrying") ~= nil,', 'Carrying = false,'],
 	poursuiteclient => ['client', $C, 'Chased = chased,', 'Chased = false,'],
@@ -48,7 +48,7 @@ my %m = (
 	textes => ['carte', $C, 'string.format(TEXT.Missing, Format.money(missing))', 'string.format(TEXT.Missing, Format.money(missing * 2))'],
 	prixconfig => ['carte', $B, 'or (if PRICE_STRICT then nil else product.Price),', 'or product.Price,'],
 	prixarrive => ['carte', $C, "\t\t\tsetText(card, \"Card.BuyButton.Price\", priceText(shop, key))\n\t\tend)", "\t\tend)"],
-	cartereste => ['carte', $C, "\t\t\tcloseCard(card) -- carte encore ouverte", "\t\t\tlocal _ = card -- carte encore ouverte"],
+	achatreste => ['carte', $C, '.Visible = pack ~= nil', '.Visible = true'],
 	fenetre => ['carte', 'shared/Config/UiMotion.luau', "\t\t\t\"UI_CashOffer\", -- Cantin 24/12", "\t\t\t-- Cantin 24/12"],
 );
 if ($nom eq 'liste') { print join("\n", sort keys %m), "\n"; exit 0; }

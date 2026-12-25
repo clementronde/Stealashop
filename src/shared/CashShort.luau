@@ -103,7 +103,8 @@ function CashShort.PickPack(missing: number, packs: { Pack }): Pack?
 end
 
 -- `packs` : les packs d'argent en vente pour ce joueur ; nil ou vide : achats fermés (jeu TEST, état du serveur pas reçu, vitrine).
--- `card` : UI_CashOffer est dans la place. Elle ne s'affiche que si un pack couvre ce qui manque (son bouton BUY l'achète).
+-- `card` : UI_CashOffer est dans la place. Elle s'affiche à chaque refus (Cantin 25/12 : la boutique seule « nous explique pas
+-- pourquoi ») ; Key nil : aucun pack ne couvre ce qui manque, la carte n'en propose aucun et mène à la boutique.
 function CashShort.Plan(missing: number, packs: { Pack }?, context: Context, card: boolean): Plan
 	local why = CashShort.Blocked(context)
 	if why ~= nil then
@@ -113,8 +114,7 @@ function CashShort.Plan(missing: number, packs: { Pack }?, context: Context, car
 		return { Mode = "None", Why = "Closed" }
 	end
 	local pack = CashShort.PickPack(missing, packs)
-	local key = if pack then pack.Key else nil
-	return { Mode = if card and pack ~= nil then "Card" else "Shop", Key = key }
+	return { Mode = if card then "Card" else "Shop", Key = if pack then pack.Key else nil }
 end
 
 local padStates: { [any]: PadState } = setmetatable({}, { __mode = "k" }) :: any

@@ -2,7 +2,8 @@
 -- CashShortController (Cantin 24/12, Features.CashShortOffer / CashShortOfferDev ; client) : un achat en argent du jeu vient d'être
 -- refusé faute d'argent (remote CashShort, envoyé par Shared/CashShort.Refuse juste après le message « Not enough cash… »).
 -- La règle est dans Shared/CashShort.Plan ; ici, seulement l'état du joueur et l'ouverture :
---   - carte UI_CashOffer de Clément dans la place (facultative, Contract/UI) et un pack couvre ce qui manque : la carte.
+--   - carte UI_CashOffer de Clément dans la place (facultative, Contract/UI) : la carte, à chaque refus. Aucun pack ne couvre ce qui
+--     manque (Cantin 25/12) : pas de pack proposé, donc ni BuyButton ni PackAmount, l'image du plus gros pack ; MoreButton reste.
 --     BuyButton achète ce pack (RobuxShopController.BuyOffer : la fenêtre d'achat de Roblox, rien sans ce clic), MoreButton ouvre
 --     la boutique sur les packs d'argent, CloseButton ferme. L-1039 (validée par Clément le 24/12) : PackAmount = le montant du
 --     pack proposé, PackImages = son image seule (enfant du nom de sa clé, « Cash60 »), prix en chiffres seuls ; Message est écrit
@@ -152,6 +153,17 @@ local function packOf(packs: { CashShort.Pack }?, key: string): CashShort.Pack?
 	return nil
 end
 
+-- Le pack qui donne le plus.
+local function biggestOf(packs: { CashShort.Pack }): CashShort.Pack
+	local best = packs[1]
+	for _, pack in packs do
+		if pack.Amount > best.Amount then
+			best = pack
+		end
+	end
+	return best
+end
+
 -- Prix en Robux du pack `key`, lu chez Roblox par la boutique ; nil : pas encore lu.
 local function priceOf(shop: any, key: string): number?
 	local pack = packOf(shop.CashPacks(), key)
@@ -189,21 +201,24 @@ local function onShort(missing: number, itemName: string?)
 	local plan = CashShort.Plan(missing, packs, context(), card ~= nil)
 	last = plan
 	if plan.Mode == "Shop" then
-		if card ~= nil then
-			closeCard(card) -- carte encore ouverte d'un refus d'avant : une seule des deux à l'écran
-		end
 		shop.OpenOnOffer(CashShort.Tab, plan.Key)
-	elseif plan.Mode == "Card" and card ~= nil and plan.Key ~= nil then
+	elseif plan.Mode == "Card" and card ~= nil and packs ~= nil then
 		local entry = bindCard(card)
 		local key = plan.Key
-		local pack = packOf(packs, key) :: CashShort.Pack -- là : Plan l'a pris dans `packs`
-		entry.key = key
+		local pack = if key ~= nil then packOf(packs, key) else nil
+		entry.key = key or ""
 		setText(card, "Card.ItemName", itemName or "")
-		setText(card, "Card.Missing", string.format(TEXT.Missing, Format.money(missing)))
-		setText(card, "Card.PackAmount", string.format(TEXT.Amount, Format.money(pack.Amount)))
-		showImage(card, key)
-		setText(card, "Card.BuyButton.Price", priceText(shop, key))
+		setText(card, "Card.Missing", string.format(TEXT.Missing, Format.money(missing)));
+		(button(card, "Card.BuyButton") :: GuiButton).Visible = pack ~= nil
+		setText(card, "Card.PackAmount", if pack then string.format(TEXT.Amount, Format.money(pack.Amount)) else "")
+		showImage(card, (pack or biggestOf(packs)).Key)
+		if key ~= nil then
+			setText(card, "Card.BuyButton.Price", priceText(shop, key))
+		end
 		Motion.Open(card)
+		if key == nil then
+			return
+		end
 		-- L-617 : prix lu chez Roblox ; « Buy » en attendant, écrit dès qu'il arrive (carte encore ouverte sur ce pack).
 		task.spawn(function()
 			while priceOf(shop, key) == nil do
