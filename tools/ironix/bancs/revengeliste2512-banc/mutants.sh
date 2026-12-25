@@ -6,7 +6,7 @@ ME="$(cd "$(dirname "$0")" && pwd)"
 ROOT="${1:-$(git -C "$ME" rev-parse --show-toplevel)}"; shift || true
 ok=0; bad=0
 for nom in ${*:-$(perl "$ME/mutant.pl" liste)}; do
-	part=liste; [ "$nom" = coupe ] && part=coupe; [ "$nom" = incomplete ] && part=sans
+	part=liste; case "$nom" in coupe | allumee) part=coupe ;; esac; [ "$nom" = incomplete ] && part=sans
 	out="$(MUTANT="$nom" VERBOSE= bash "$ME/run.sh" "$ROOT" "$part" 2>&1)"
 	if printf '%s' "$out" | grep -q "pas posé\|arrêté avant la fin" || ! printf '%s' "$out" | grep -q "ÉCHEC"; then
 		echo "  ÉCHEC mutant $nom ($part) : vert, arrêté ou pas posé"; bad=$((bad + 1))

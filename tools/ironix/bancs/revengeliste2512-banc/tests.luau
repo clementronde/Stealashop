@@ -111,8 +111,15 @@ taskLib.spawn(Screens.Start)
 fine(0.1)
 
 local CALLS = {}
-ReplicatedStorage.Remotes.RevengeBuy.OnServerEvent:Connect(function(_, ...)
-	table.insert(CALLS, table.concat({ ... }, "|"))
+-- Reçu par le serveur à travers le vrai Net et sa vraie limite (1 par seconde) ; RAW : tout ce que le client a envoyé.
+local RAW = 0
+ReplicatedStorage.Remotes.RevengeBuy.OnServerEvent:Connect(function()
+	RAW += 1
+end)
+local HEARD = 0
+NetServer.Server.RevengeBuy:Connect(function(_, theftId)
+	HEARD += 1
+	table.insert(CALLS, theftId)
 end)
 local function asked(expected) -- les demandes parties depuis le dernier contrôle, dans l'ordre
 	local got = table.concat(CALLS, " ")
@@ -172,6 +179,75 @@ local function three(suffix)
 	offer("dan" .. suffix, 303, "Dan", common, 5, 19)
 end
 
+if MODE == "chaine" then
+	print("== Avec le vrai RevengeService, à travers le vrai Net")
+	PROMPTS, FINISHED = {}, {}
+	MARKET_STUB = {
+		PromptProductPurchase = function(_, player, id) table.insert(PROMPTS, id) end,
+		PromptProductPurchaseFinished = { Connect = function(_, fn) table.insert(FINISHED, fn) end },
+	}
+	DATA = { [P1] = { Items = {}, Monetization = {} } }
+	SAVED_AFTER = 0.3
+	local key = "server/Services/RevengeService.luau"
+	local n
+	SOURCES[key], n = string.gsub(SOURCES[key], 'game:GetService%("MarketplaceService"%)', "MARKET_STUB")
+	assert(n == 1)
+	SOURCES["stub/DataService"] = [==[
+	local D, at = {}, 0
+	function D.Get(player) return DATA[player] end
+	function D.Save() at = os.clock() end
+	function D.SavedState(player, isSaved) return os.clock() - at >= SAVED_AFTER and isSaved(DATA[player]) == true end
+	function D.OnProfileLoaded(fn) fn(next(DATA)) end
+	return D
+	]==]
+	SOURCES["stub/DisplayService"] = "return { PlaceAuto = function() return 1 end }"
+	SOURCES["stub/MonetizationService"] = "return { IsEnabled = function() return true end, Revenge = { refresh = function() end } }"
+	SOURCES["stub/PvPService"] = "return {}"
+	local services = folder(folder(ReplicatedStorage, "BancServeur"), "Services")
+	for _, name in { "DataService", "DisplayService", "MonetizationService", "PvPService" } do
+		moduleScript(services, name, "stub/" .. name)
+	end
+	local service = requireModule(moduleScript(services, "RevengeService", key), "server")
+	service.Init()
+	local PvP, Money = requireModule(services.PvPService, "server"), requireModule(services.MonetizationService, "server")
+	local tiers = requireModule(ReplicatedStorage.Shared.Config.Monetization, "server").Revenge.Offers
+	for id, name in { [301] = "Bob", [302] = "Cy", [303] = "Dan" } do
+		local thief = new("Player", { Name = name, UserId = id, DisplayName = name }, Players)
+		PvP.AfterSteal(thief, P1, { Id = ({ [301] = epic, [302] = mythic, [303] = common })[id].Id, Zone = 1, Weight = id })
+	end
+	fine(1.5)
+	is("CY|99 BOB|49 DAN|19", "trois vrais vols : trois vraies offres")
+	check(#PROMPTS == 0, "aucune fenêtre sans toucher")
+	click(2)
+	click(3)
+	fine(0.6)
+	check(#PROMPTS == 1 and PROMPTS[1] == 8849, `Row_2 : une seule fenêtre, le produit à 49 ({PROMPTS[1]})`)
+	is("CY|99 ONE MOMENT...|49 DAN|19", "Bob attend")
+	FINISHED[1](P1.UserId, 8849, false)
+	fine(0.1)
+	click(3)
+	fine(0.3)
+	is("CY|99 BOB|49 DAN|19", "fermée 0,8 s après la demande, touché aussitôt : aucun bouton bloqué")
+	check(#PROMPTS == 1, "rien n'est parti")
+	fine(0.4)
+	click(3)
+	fine(0.6)
+	check(#PROMPTS == 2 and PROMPTS[2] == 8819, `puis Row_3 : le produit à 19 ({PROMPTS[2]})`)
+	FINISHED[1](P1.UserId, 8819, true)
+	Money.Revenge.grant(P1, DATA[P1], tiers[1])
+	fine(1.7)
+	local kept = nil
+	for _, item in DATA[P1].Items do kept = item end
+	check(kept ~= nil and kept.Id == common.Id and kept.Weight == 303, "la copie livrée est celle de l'objet volé par Dan")
+	is("CY|99 BOB|49 -", "sa ligne part")
+	click(1)
+	fine(0.6)
+	check(#PROMPTS == 3 and PROMPTS[3] == 8899, `le panneau : le produit à 99 ({PROMPTS[3]})`)
+	check(RAW == HEARD and not logHas("RateLimit", "WARN") and not logHas("RevengeService", "WARN") and not logHas("TheftScreens", "WARN"), `aucune demande jetée, aucune erreur ({RAW} / {HEARD})`)
+	summary()
+	return
+end
+
 if MODE ~= "liste" then
 	local function oneByOne(label)
 		three(label)
@@ -202,10 +278,14 @@ if MODE ~= "liste" then
 		close()
 		check(gui.Enabled == false and not HudMask.IsActive(), `{label} : fermé, HUD rendu`)
 	end
+	if panel:FindFirstChild("Others") then
+		panel.Others.Visible = true -- livrée allumée par erreur
+	end
 	oneByOne(if MODE == "coupe" then "coupé" else "sans bande")
 	if MODE == "sans" then
 		gui:Destroy()
 		gui, panel = revengeScreen("incomplete")
+		panel.Others.Visible = true
 		oneByOne("bande incomplète")
 	end
 	check(not logHas("TheftScreens", "WARN"), "aucune erreur")
@@ -254,10 +334,11 @@ buys("dan1", "Row_3 demande le vol de Dan")
 answer("dan1", "Retry")
 fine(0.2)
 is("CY|99 BOB|49 DAN|19", "à refaire : la ligne reste")
+fine(1)
 click(3)
 buys("dan1", "Dan se redemande")
 answer("dan1", "Busy")
-fine(1.1)
+fine(1.3)
 click(1)
 buys("cy1", "le panneau demande le vol de Cy")
 
@@ -375,8 +456,15 @@ offer("cyX", 302, "Cy", mythic, 90000, 99)
 fine(2)
 is("BOB|49 - -", "demande en cours : Cy attend")
 answer("bobX", "Cancelled")
-fine(0.3)
-is("CY|99 BOB|49 -", "annulé : Cy entre, le plus fort en grand")
+fine(0.5)
+is("BOB|49 - -", "annulé depuis 0,5 s : la ligne sous le doigt est toujours celle de Bob")
+click(1)
+buys("bobX", "et la toucher redemande Bob, à son prix, jamais Cy")
+answer("bobX", "Cancelled")
+fine(0.8)
+is("BOB|49 - -", "annulé encore, 0,8 s : rien ne bouge")
+fine(0.4)
+is("CY|99 BOB|49 -", "plus d'une seconde sans toucher : Cy entre, le plus fort en grand")
 click(1)
 click(2)
 buys("", "places qui viennent de changer : ces deux doigts n'achètent rien")
@@ -403,6 +491,54 @@ is("BOB|49 - -", "doigt posé sur le bouton : rien ne change dessous")
 panel.Hit_GetBack.GuiState = "Enum.GuiState.Idle"
 fine(0.2)
 is("CY|99 BOB|49 -", "doigt levé : Cy entre")
+close()
+
+print("\n== Toucher de nouveau trop vite : jamais une demande jetée par le serveur")
+offer("bobV", 301, "Bob", epic, 1000, 49)
+offer("danV", 303, "Dan", common, 5, 19)
+fine(1.6)
+click(1)
+buys("bobV", "première demande")
+answer("bobV", "Retry")
+fine(0.7)
+local sentBefore = RAW
+click(1)
+click(2)
+fine(0.05)
+check(RAW == sentBefore and own(1, "ActionLabel") == "GET IT BACK" and own(2, "ThiefName") == "DAN", `0,8 s après : rien ne part, aucun « ONE MOMENT... » ({own(1, "ActionLabel")})`)
+fine(0.5)
+click(2)
+buys("danV", "1,3 s après : la demande part et arrive")
+answer("danV", "Cancelled")
+close()
+
+print("\n== Muet : la place rendue ne change pas non plus sous le doigt")
+offer("bobW", 301, "Bob", epic, 1000, 49)
+fine(1.6)
+click(1)
+buys("bobW", "Bob demandé, le serveur se tait")
+offer("cyW", 302, "Cy", mythic, 90000, 99)
+for _ = 1, 400 do
+	advance(1 / 60)
+	if own(1, "ActionLabel") == "GET IT BACK" then break end
+end
+for _ = 1, 1500 do
+	if own(1, "ActionLabel") == "GET IT BACK" then break end
+	advance(1 / 60)
+end
+fine(0.5)
+is("BOB|49 - -", "bouton rendu depuis 0,5 s : toujours Bob")
+fine(0.8)
+is("CY|99 BOB|49 -", "puis Cy entre")
+close()
+
+print("\n== Écran détruit : une seule offre perdue")
+three("D")
+fine(1.4)
+gui:Destroy()
+gui, panel = revengeScreen("bande")
+fine(1.8)
+is("BOB|49 DAN|19 -", "écran neuf : Cy perdu, Bob et Dan reviennent")
 close()
 
 print("\n== Dérangé, puis de retour")
@@ -436,5 +572,6 @@ click(2)
 buys("", "achats fermés : rien ne part")
 check(toasts("isn't open yet") == 1 and own(1, "ActionLabel") == "COMING SOON", "un message, et le grand bouton le dit")
 close()
+check(RAW == HEARD and not logHas("RateLimit", "WARN"), `toutes les demandes envoyées ont été reçues ({RAW} / {HEARD})`)
 check(not logHas("TheftScreens", "WARN") and not logHas("PlayerView", "WARN"), "aucune erreur")
 summary()

@@ -6,6 +6,7 @@
 #   liste   trois vols, chaque bouton et son vol, un achat à la fois, réponses du serveur, même voleur, quatrième offre, croix ;
 #   coupe   interrupteur coupé, bande posée : une offre après l'autre, la bande jamais touchée ;
 #   sans    interrupteur allumé, bande absente, puis incomplète : une offre après l'autre.
+#   chaine  le vrai RevengeService derrière le vrai Net (1 demande par seconde) : bonne fenêtre, bon produit, bonne copie.
 #   bash run.sh [racine du dépôt] [parties…]   VERBOSE=1 ; MUTANT=<nom> (mutants.sh)
 set -u
 ME="$(cd "$(dirname "$0")" && pwd)"
@@ -15,14 +16,14 @@ if [ -z "${NOTES:-}" ]; then
 	for d in "$BASEDIR"/Claude-Data/*/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3; do [ -d "$d" ] && { NOTES="$d"; break; }; done
 fi
 ROOT="${1:-$(git -C "$ME" rev-parse --show-toplevel)}"; ROOT="${ROOT%/src}"; shift || true
-PARTS="${*:-liste coupe sans}"
+PARTS="${*:-liste coupe sans chaine}"
 LUAU="$HOME/.rokit/bin/luau.exe"
 LABEL="banc revengeliste2512 (UI_Revenge, trois voleurs)"
 B60="${NOTES:-}/a62-banc/autres-bancs/a60-banc"; A75="${NOTES:-}/a85-banc/autres-bancs/a75-banc"
 if [ ! -f "$B60/stubs.luau" ]; then echo "$LABEL : faux Roblox introuvable : 0 vérification(s), 1 échec(s)"; exit 1; fi
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 total=0; failed=0
-CLIENT="shared client/Controllers/UI client/Controllers/Escape client/Controllers/HudController.luau client/Controllers/GainController.luau client/Controllers/UiFeelController.luau client/Controllers/NotifyController.luau client/Controllers/WantedController.luau client/Controllers/TheftScreensController.luau"
+CLIENT="shared client/Controllers/UI client/Controllers/Escape client/Controllers/HudController.luau client/Controllers/GainController.luau client/Controllers/UiFeelController.luau client/Controllers/NotifyController.luau client/Controllers/WantedController.luau client/Controllers/TheftScreensController.luau server/Services/RevengeService.luau"
 sources() {
 	(cd "$1" && find $2 -name '*.luau' 2>/dev/null | sort) | awk -v root="$1" '{ f = $0; p = root "/" f; rs = RS; RS = "^$"; c = ""; getline c < p; close(p); RS = rs; gsub(/\r/, "", c); printf "SOURCES[\"%s\"] = [==========[\n%s\n]==========]\n", f, c }'
 }

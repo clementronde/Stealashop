@@ -12,6 +12,11 @@ my %m = (
 	pendant => ["	local card = pending(current)\n	if card then\n", "	local card = pending(current)\n	if card then\n		arrange(current, now)\n"],
 	voleur => ['(thief ~= nil and each.UserId == thief)', 'false'],
 	expire => ['if state ~= "Expired" and panel', 'if panel'],
+	annule => ['	current.TouchedAt = os.clock()
+', ''], # une ligne change juste après une annulation
+	tropvite => ['if os.clock() - askedAt < BUY_GAP then', 'if false then'], # demande jetée par le serveur, boutons muets
+	detruit => ['putBack(current, math.max(current.Left, MIN_LEFT), card or current.Cards[1])', ''],
+	allumee => ['		band.Visible = false -- livrée', '		-- livrée'],
 	duree => ['local LIST_TIME = 18', 'local LIST_TIME = 12'],
 	noms => ['if not found:IsDescendantOf(band) then', 'if true then'],
 	tri => ['cards[place - 1].Income < card.Income do', 'false do'],
