@@ -44,7 +44,7 @@ local BaseShield = {
 		Model = "FX_Shield_%d", -- Assets/FX ; %d : palier
 		Base = { Radius = 48.2, Z = -18.5 },
 		Grown = { Radius = 57, Z = 0 }, -- fond de la boutique plus loin que ShopGrowth.MinBack
-		Floor = { Radius = 66, Z = 0 }, -- avec l'étage
+		Floor = { Radius = 59, Z = -18.5 }, -- avec l'étage : son point le plus loin est à 58,0 du centre (Clément, 26/12, L-981)
 		Interval = 0.25, -- s entre deux relevés
 		-- Tuiles, V0 sauf l'apparition (environ 1 s) : au plus Tiles à la fois (TilesTouch sur téléphone), une seule animation en même
 		-- temps, jamais à plus de AnimDistance studs du dôme.

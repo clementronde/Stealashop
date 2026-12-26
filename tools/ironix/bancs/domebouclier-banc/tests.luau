@@ -169,7 +169,7 @@ avance(0.3)
 verifie(proche(dome(3).Veil.Size.X, 96.4), "8 présentoirs, étage pas encore acheté : taille de départ", dome(3).Veil.Size.X)
 alice:SetAttribute("DisplaySlotsLevel", 5)
 avance(0.3)
-verifie(nbDomes() == 1 and proche(dome(3).Veil.Size.X, 132) and vpres(dome(3).Root.CFrame.Position, vec(-42, 0, 217)), "étage acheté : rayon 66", dome(3).Veil.Size.X)
+verifie(nbDomes() == 1 and proche(dome(3).Veil.Size.X, 118) and vpres(dome(3).Root.CFrame.Position, vec(-42, 0, 198.5)), "étage acheté : rayon 59, centré comme la boutique de départ", dome(3).Veil.Size.X)
 alice:SetAttribute("DisplaySlotsLevel", 0)
 
 print("== un bouclier s'allume")
