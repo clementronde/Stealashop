@@ -97,7 +97,8 @@ for _, open in OPEN do
 	env.announce = function(text) table.insert(env.said, text) end
 	env.setState = function(state) table.insert(env.states, state or "-") end
 	env.spawnVan = function() env.spawned += 1 return true end
-	local step = run(fn(S("ArmoredVan"), "local function streetOpen") .. fn(S("ArmoredVan"), "local function dayAllows") .. fn(S("ArmoredVan"), "function ArmoredVanService.LeavesOnTime") .. fn(S("ArmoredVan"), "local function step") .. "\nreturn step", env)
+	env.Arrival = { On = function() return false end } -- sans la scène de caméra (L-1029, banc fourgon2612)
+	local step = run(fn(S("ArmoredVan"), "local function streetOpen") .. fn(S("ArmoredVan"), "local function dayAllows") .. fn(S("ArmoredVan"), "function ArmoredVanService.LeavesOnTime") .. fn(S("ArmoredVan"), "local function callVan") .. fn(S("ArmoredVan"), "local function step") .. "\nreturn step", env)
 	world(open, "Night", 90)
 	step()
 	check((env.states[1] == "Soon") == open and (env.said[1] == "soon 20") == open, `fourgon annoncé la nuit, rue {tag(open)}`)
