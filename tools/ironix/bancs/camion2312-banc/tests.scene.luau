@@ -211,30 +211,68 @@ for _, moment in { 0.6, 2.8 } do
 	check(not Scene.IsPlaying() and CAMERA.CameraType == "Enum.CameraType.Scriptable" and CAMERA.FieldOfView == 70 and HUD.Enabled, "la mise en scène d'une capture garde la caméra qu'elle vient de prendre")
 end
 
-section("G. Passer")
-for label, input in {
-	["un toucher"] = { UserInputType = Enum.UserInputType.Touch },
-	["un clic"] = { UserInputType = Enum.UserInputType.MouseButton1 },
-	["une touche"] = { UserInputType = Enum.UserInputType.Keyboard, KeyCode = Enum.KeyCode.Space },
-	["un bouton de manette"] = { UserInputType = Enum.UserInputType.Gamepad1, KeyCode = Enum.KeyCode.ButtonA },
-} do
+section("G. Passer (règle de Clément, 26/12)")
+local K, U = Enum.KeyCode, Enum.UserInputType
+local function press(kind, key, position) INPUT.InputBegan:Fire({ UserInputType = kind, KeyCode = key or K.Unknown, Position = position or Vector3.new(700, 100, 0) }) end
+local WAYS = {
+	["un toucher"] = function() press(U.Touch) end,
+	["un clic"] = function() press(U.MouseButton1) end,
+	["Espace"] = function() press(U.Keyboard, K.Space) end,
+	["A de la manette"] = function() press(U.Gamepad1, K.ButtonA) end,
+}
+for label, way in WAYS do
 	reset()
-	playTo(2, 1.6)
-	check(safe(), label .. " : protégé jusque-là")
-	INPUT.InputBegan:Fire(input)
-	check(leftovers() == "" and last() == "Skip" and done() == 1, `{label} : passée, tout est rendu dans l'instant ({leftovers()})`)
+	playTo(2, 0.7) -- « Tap to skip » à 0,28 s : rien avant 0,78 s
+	way()
+	check(Scene.IsPlaying() and safe(), `{label} à 0,70 s : elle continue`)
+	advance(1.4 - age())
+	check(ui("Scene.SkipLabel").Visible and safe(), label .. " : protégé jusque-là")
+	way()
+	check(leftovers() == "" and last() == "Skip" and done() == 1, `{label} à 1,40 s : passée, tout est rendu dans l'instant ({leftovers()})`)
 	flush()
 	check(not safe(), "… la protection tombe avec elle")
 	advance(1)
 	check(not Scene.IsPlaying() and ui("Marker").Visible, "… elle ne reprend pas, l'icône prend le relais")
+	advance(3 - age())
 	check(find("TruckArrival") == nil and currentTruck():FindFirstChild("RearDoor_L", true).LocalTransparencyModifier == 0, "… l'arrivée finit à son heure, le vrai camion est là")
+	reset()
+	playTo(2, 0.83)
+	way()
+	check(last() == "Skip", `{label} neuf à 0,83 s : passée`)
 end
-reset()
-playTo(2, 1.6)
-INPUT.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseMovement })
-INPUT.InputBegan:Fire({ UserInputType = Enum.UserInputType.Gamepad1, KeyCode = Enum.KeyCode.Thumbstick1 })
-advance(FRAME)
-check(Scene.IsPlaying(), "bouger la souris ou le stick ne la passe pas")
+-- Ce que fait un joueur sans penser à la scène, image par image depuis sa première : { période, geste } ; il la voit en entier.
+local STICK = make("ScreenGui", { Name = "TouchGui", Enabled = true }, ALICE:FindFirstChildOfClass("PlayerGui"))
+make("Frame", { Name = "DynamicThumbstickFrame", Visible = true, AbsolutePosition = Vector2.new(0, 130), AbsoluteSize = Vector2.new(338, 260) }, make("Frame", { Name = "TouchControlFrame", Visible = true }, STICK))
+local function tap(kind, key, position) return function() press(kind, key, position) end end
+for _, case in {
+	{ "marche, touches relâchées et reprises", 0.3, 9, { tap(U.Keyboard, K.W), tap(U.Keyboard, K.A), tap(U.Keyboard, K.S), tap(U.Keyboard, K.D), tap(U.Keyboard, K.Up), tap(U.Keyboard, K.Left) } },
+	{ "autres touches du jeu", 0.7, 9, { tap(U.Keyboard, K.E), tap(U.Keyboard, K.One), tap(U.Keyboard, K.LeftShift), tap(U.MouseButton2) } },
+	{ "saute au début", 0.3, 0.75, { tap(U.Keyboard, K.Space) } },
+	{ "saute sans arrêt", 0.4, 9, { tap(U.Keyboard, K.Space) } },
+	{ "frappe sans arrêt, 5 coups par seconde", 0.2, 9, { tap(U.MouseButton1) } },
+	{ "frappe sans arrêt, au doigt", 0.45, 9, { tap(U.Touch) } },
+	{ "garde Espace tenu", 9, 9, { tap(U.Keyboard, K.Space) } },
+	{ "garde le clic tenu", 9, 9, { tap(U.MouseButton1) } },
+	{ "reprend le stick du téléphone", 0.8, 9, { tap(U.Touch, nil, Vector3.new(120, 300, 0)) } },
+	{ "marche et frappe à la manette", 0.6, 9, { tap(U.Gamepad1, K.Thumbstick1), tap(U.Gamepad1, K.ButtonR2), tap(U.Gamepad1, K.DPadUp), tap(U.Gamepad1, K.ButtonX) } },
+	{ "bouge la souris", 0.1, 9, { tap(U.MouseMovement) } },
+} do
+	reset()
+	local at, count = 0.05, 0
+	ON_FRAME = function()
+		if Scene.IsPlaying() and age() >= at and age() < case[3] then
+			at += case[2]
+			count += 1
+			case[4][(count - 1) % #case[4] + 1]()
+		end
+	end
+	playTo(2, 4.5)
+	check(Scene.IsPlaying() and count >= 1, `{case[1]} : à 4,5 s, la scène joue toujours ({count} gestes)`)
+	advance(0.1)
+	ON_FRAME = nil
+	check(last() == "End" and done() == 1 and leftovers() == "", `… vue en entier ({last()}) {leftovers()}`)
+end
+STICK:Destroy()
 
 section("H. Pannes")
 reset()

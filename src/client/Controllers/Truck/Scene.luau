@@ -8,11 +8,15 @@
 --
 -- Une seule sortie, finish : tout ce que la scène a pris (caméra, champ, HUD, marche, fumée, copie du camion, textes) est rendu
 -- là, chaque morceau protégé des autres, au plus tard EndMargin s après la fin prévue. Elle s'arrête à la première image où :
--- on passe (un toucher, un clic, une touche, un bouton de manette) ; le joueur n'est plus libre (Scene.Busy) ; son personnage
+-- on passe exprès (skips) ; le joueur n'est plus libre (Scene.Busy) ; son personnage
 -- meurt, part ou change ; le camion part, explose ou n'est toujours pas là quand la caméra arrive (TruckBy) ; une autre scène
 -- prend la caméra ; le code de la scène a une erreur.
 -- Le joueur ne marche pas pendant la scène (Humanoid:Move(0) après le pas du ControlModule, comme GuardViewController) : rien à
 -- rebrancher ensuite, une touche tenue reprend tout de suite.
+-- Passer (Clément, 26/12 : il ne l'avait jamais vue, un pas ou un coup la coupait) : rien avant « Tap to skip » plus SkipAfter s ;
+-- ensuite un clic, un toucher, Espace ou A de la manette (le même saut), s'il est neuf : ni tenu depuis avant, ni la suite d'une
+-- série (joueur qui frappe ou saute : moins de SkipFresh s après le précédent). Jamais une touche de déplacement, ni le stick, ni
+-- un doigt posé sur le stick du téléphone.
 --
 -- API (client) :
 --   Scene.Busy() -> string?       pourquoi la scène ne peut pas se jouer maintenant (nil : elle peut)
@@ -70,6 +74,8 @@ type Session = {
 	Written: CFrame?,
 	Crashed: boolean,
 	Alarmed: boolean,
+	SkipFrom: number?, -- instant où l'on peut passer ; nil : « Tap to skip » pas encore là
+	Pressed: number, -- instant du dernier geste qui passerait
 	Done: (reason: string) -> (),
 }
 
@@ -364,6 +370,9 @@ local function step(current: Session): string?
 	elseif t >= current.Event.Cut.TruckBy and t < view.Impact and not arrived(current.Event.Tag, truck.Spawn.Position) then
 		return "NoTruck"
 	end
+	if current.SkipFrom == nil and t >= CUT.SkipLabelAt then
+		current.SkipFrom = t + CUT.SkipAfter
+	end
 	local eye, at, fov = Shots.At(view, t, current.Root.Position - view.Root)
 	local frame = CFrame.lookAt(eye, at)
 	if Settings.Flag(localPlayer, "Shake") then -- réglage du joueur CAMERA SHAKE
@@ -405,13 +414,36 @@ local function step(current: Session): string?
 	return nil
 end
 
-local THUMBSTICKS = { [Enum.KeyCode.Thumbstick1] = true, [Enum.KeyCode.Thumbstick2] = true }
-local function passes(input: InputObject): boolean
-	local kind = input.UserInputType
-	if kind == Enum.UserInputType.Touch or kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Keyboard then
-		return true
+-- Un doigt posé là où Roblox lit la marche (TouchGui du PlayerModule).
+local function onStick(at: Vector3): boolean
+	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
+	local touch = if playerGui then playerGui:FindFirstChild("TouchGui") else nil
+	for _, name in if touch then { "DynamicThumbstickFrame", "ThumbstickFrame" } else {} do
+		local stick = (touch :: Instance):FindFirstChild(name, true)
+		if stick and stick:IsA("GuiObject") and stick.Visible then
+			local from, size = stick.AbsolutePosition, stick.AbsoluteSize
+			if at.X >= from.X and at.X <= from.X + size.X and at.Y >= from.Y and at.Y <= from.Y + size.Y then
+				return true
+			end
+		end
 	end
-	return string.sub(kind.Name, 1, 7) == "Gamepad" and not THUMBSTICKS[input.KeyCode]
+	return false
+end
+
+-- Ce geste passe-t-il la scène ? (règle en tête du fichier ; InputBegan ne part qu'à l'appui, jamais pour un geste tenu)
+local function skips(current: Session, input: InputObject): boolean
+	local kind = input.UserInputType
+	if kind == Enum.UserInputType.Touch then
+		if onStick(input.Position) then
+			return false
+		end
+	elseif kind ~= Enum.UserInputType.MouseButton1 and input.KeyCode ~= Enum.KeyCode.Space and input.KeyCode ~= Enum.KeyCode.ButtonA then
+		return false
+	end
+	local t = Workspace:GetServerTimeNow() - current.Truck.SpawnedAt
+	local fresh = t - current.Pressed >= CUT.SkipFresh
+	current.Pressed = t
+	return fresh and current.SkipFrom ~= nil and t >= current.SkipFrom
 end
 
 function Scene.IsPlaying(): boolean
@@ -485,6 +517,8 @@ function Scene.Play(truck: Truck, done: (reason: string) -> ()): boolean
 		Written = nil,
 		Crashed = false,
 		Alarmed = false,
+		SkipFrom = nil,
+		Pressed = -math.huge,
 		Done = done,
 	}
 	session = current
@@ -501,7 +535,7 @@ function Scene.Play(truck: Truck, done: (reason: string) -> ()): boolean
 		-- Une caisse qui s'ouvre toute seule (achat, cadeau) : la caméra est rendue avant qu'elle la prenne.
 		table.insert(links, localPlayer:GetAttributeChangedSignal("RevealProtected"):Connect(stop("Unbox")))
 		table.insert(links, UserInputService.InputBegan:Connect(function(input: InputObject)
-			if passes(input) then
+			if skips(current, input) then
 				finish(current, "Skip")
 			end
 		end))
