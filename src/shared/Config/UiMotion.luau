@@ -31,7 +31,7 @@ local WINDOW_TAS = true
 -- s'il porte l'attribut Blur (flou) ou HideHud (HUD caché) = true, posé par Clément.
 local WINDOWS: { string } = {
 	"UI_WeaponShop", "UI_AuraShop", "UI_RobuxShop", "UI_RobuxShop_v2", "UI_DiamondShop", "UI_PawnShop",
-	"UI_Index", "UI_Index_v2", "UI_Index_v3", "UI_Index_v4", "UI_Inventory", "UI_Displayed", "UI_Rebirth",
+	"UI_Index", "UI_Index_v2", "UI_Index_v3", "UI_Index_v4", "UI_Index_v20", "UI_Inventory", "UI_Displayed", "UI_Rebirth",
 	"UI_Settings", "UI_Rewards", "UI_SkillTree", "UI_Wheel", "UI_Quests",
 }
 
@@ -46,7 +46,7 @@ local WINDOW_E = WINDOW_TAS and true
 -- V0 proposé : l'inventaire (L-259, « index et inventaire d'abord ») et la roue (UI_Wheel, grande fenêtre de L-230) ; vague 80 (a266) : UI_Quests, V0 proposé (Cantin, 20/11).
 local CENTRAL: { string } = {
 	"UI_WeaponShop", "UI_AuraShop", "UI_RobuxShop", "UI_RobuxShop_v2", "UI_DiamondShop", "UI_PawnShop",
-	"UI_Index", "UI_Index_v2", "UI_Index_v3", "UI_Index_v4", "UI_Inventory", "UI_Rebirth",
+	"UI_Index", "UI_Index_v2", "UI_Index_v3", "UI_Index_v4", "UI_Index_v20", "UI_Inventory", "UI_Rebirth",
 	"UI_Settings", "UI_Rewards", "UI_SkillTree", "UI_Wheel", "UI_Offline", "UI_Quests",
 }
 
@@ -220,7 +220,7 @@ local UiMotion = {
 		-- Écrans dont le contrôleur joue lui-même la réussite ou le refus : l'Index (ClaimButton de Rewards :
 		-- « Claimed! » ou refus UI_Deny, jamais un achat) ; l'arbre de compétences (vague 27 : BuyButton saute
 		-- quand le niveau monte vraiment, pas à chaque clic).
-		SkipScreens = { "UI_Index_v3", "UI_Index_v2", "UI_Index", "UI_SkillTree" },
+		SkipScreens = { "UI_Index_v20", "UI_Index_v3", "UI_Index_v2", "UI_Index", "UI_SkillTree" },
 	},
 	-- Carte survolée (Motion.HoverCard : un cadre avec un enfant HoverOutline) : son Icon grossit,
 	-- penche et se décale ; HoverOutline visible ; retour en BackTime.

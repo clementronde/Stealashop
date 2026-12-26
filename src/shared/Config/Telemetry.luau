@@ -233,7 +233,7 @@ local Friction = {
 	-- Fenêtres suivies par FrictionController : ScreenGui = nom envoyé (Screen_<nom>) ; aucun autre nom n'est accepté.
 	Screens = {
 		UI_WeaponShop = "Weapons", UI_AuraShop = "Trails", UI_RobuxShop = "Robux", UI_RobuxShop_v2 = "Robux",
-		UI_Index = "Index", UI_Index_v2 = "Index", UI_Index_v3 = "Index", UI_Index_v4 = "Index", UI_Displayed = "Items",
+		UI_Index = "Index", UI_Index_v2 = "Index", UI_Index_v3 = "Index", UI_Index_v4 = "Index", UI_Index_v20 = "Index", UI_Displayed = "Items",
 		UI_Rebirth = "Rebirth", UI_Rewards = "Rewards", UI_SkillTree = "Skills", UI_Upgrades = "Upgrades", UI_Quests = "Quests",
 		UI_Wheel = "Wheel", UI_PawnShop = "Pawn", UI_StarterPack = "StarterPack",
 	} :: { [string]: string },

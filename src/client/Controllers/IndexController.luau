@@ -143,6 +143,21 @@ local cues: any = (function(): any
 	return if ok and type(result) == "table" then result else nil
 end)()
 
+-- L-1064 (Features.IndexV20) : UI/IndexV20, fonds, dispositions, icônes et défilement de l'Index v20. Absent (bancs à liste de
+-- modules fixe) : l'Index d'avant.
+local indexV20: any = (function(): any
+	local ui = script.Parent:FindFirstChild("UI")
+	local module = if ui then ui:FindFirstChild("IndexV20") else nil
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	if not ok then
+		warn(`[Index] UI/IndexV20 en erreur, l'Index d'avant : {result}`)
+	end
+	return if ok and type(result) == "table" then result else nil
+end)()
+
 type Item = Items.Item
 
 -- Une zone de l'index (nil = les Secrets) et son chemin dans l'écran (contrat 2.2) : onglet de UI_Index
@@ -2088,9 +2103,16 @@ end
 --   - UnlockedBar (Counter « UNLOCKED 9 / 72 », Track.Fill) ou, à la même place, ClaimAllButton « CLAIM ALL (N) » quand
 --     N zones sont à réclamer : ClaimIndexReward() ;
 --   - ombres F2R_Shadow_<Nom> d'un texte : même texte, même place, même visibilité.
+--
+-- Index v20 (L-1064, Clément 26/12 ; Features.IndexV20 / IndexV20Dev, module UI/IndexV20) : le même écran et les mêmes noms, une
+-- zone par page, reconnu à son attribut UiLot (UI_Index_v20, ou renommé UI_Index). Il passe avant les autres. `current.v20` :
+--   - fonds (Backdrop des cartes, de la fiche, de l'en-tête, du prix) et couleur du texte Rarity : attributs de l'écran ;
+--   - noms coupés et cadrage des icônes : Config/IndexVisual ; places : attributs L1, L2, L3 (cartes), L1, L2 et M (fiche), Z<n> ;
+--   - ShadowBox.IconShadow : la même image que l'icône ; ombres des textes des cartes et de DetailMutations à jour ;
+--   - List s'arrête toujours sur une zone (IndexV20.Pager) ; Counter « 2 / 145 » ; pas de « No mutation yet ».
 ------------------------------------------------------------------------------
 
-type F2RCard = { item: Item, frame: GuiObject }
+type F2RCard = { item: Item, frame: GuiObject, layout: string? } -- layout (v20) : disposition posée
 
 -- Texte du ClaimButton d'une section et son ombre, avec la place posée par Clément (état LOCKED).
 type F2RPlaced = { element: GuiObject, position: UDim2, size: UDim2 }
@@ -2104,6 +2126,7 @@ type F2RSection = {
 	zoneIcon: GuiObject?,
 	zoneSilhouette: GuiObject?,
 	zoneCount: Instance?,
+	header: Instance?, -- ZoneHeader
 	cards: GuiObject?, -- Cards : sa hauteur visible désigne la zone du ZonePanel
 }
 
@@ -2112,6 +2135,10 @@ type F2RTab = { button: GuiObject, labels: { F2RPlaced } }
 
 type F2R = {
 	gui: ScreenGui,
+	v20: boolean, -- L-1064 : l'Index v20
+	pager: any, -- v20 : défilement d'une zone à la fois (IndexV20.Pager), nil sinon
+	preloaded: boolean, -- v20 : fonds déjà demandés
+	itemPanel: Instance?,
 	list: ScrollingFrame?,
 	sectionModel: GuiObject?, -- List.ZoneSection
 	template: GuiObject?, -- Cards.Template du modèle
@@ -2160,6 +2187,7 @@ local F2R_COUNTER_TEXT = "UNLOCKED %d / %d" -- maquette : « UNLOCKED 9 / 72 »
 local F2R_PRIZE_TEXT = "ZONE %d PRIZE" -- maquette : « ZONE 2 PRIZE »
 local F2R_CLAIM_TEXT = "CLAIM" -- zone complète à réclamer (état CLAIM de la maquette, Figma 1331:10280)
 local F2R_CLAIM_ALL_TEXT = "CLAIM ALL (%d)" -- maquette : « CLAIM ALL (3) », N = zones à réclamer
+local V20_COUNTER_TEXT = "%d / %d" -- L-1064 : le livre dit déjà « UNLOCKED »
 local F2R_LOCKED_TEXT = "LOCKED" -- si ClaimButton.Label est vide
 local F2R_ZONE_ICON = "UI_Icon_Zone%d" -- L-931 point 2 : Decal de la zone dans Assets/Icons
 local F2R_MUTATIONS_TAB = "MutationsTab"
@@ -2211,9 +2239,27 @@ local function f2rOn(): boolean
 	return Features.IndexF2R == true or (Features.IndexF2RDev == true and isDevGame)
 end
 
+local function v20On(): boolean
+	if indexV20 == nil then
+		return false
+	end
+	return Features.IndexV20 == true or (Features.IndexV20Dev == true and isDevGame)
+end
+
+-- L-1064 : l'Index v20, interrupteur allumé et écran complet.
+local function isV20(inst: Instance): boolean
+	if not v20On() or not indexV20.Is(inst) then
+		return false
+	end
+	return Find.path(inst, "ItemPanel") ~= nil and Find.path(inst, "Cards.Template") ~= nil
+end
+
 -- L'Index validé v18c : UI_Index_F2R, ou le même écran renommé UI_Index (reconnu à ItemPanel, List.ZoneSection et
 -- Cards.Template ; l'ancien UI_Index à onglets et l'Index v17 n'ont pas tout et restent comme avant). Coupé : jamais.
 local function isF2R(inst: Instance): boolean
+	if isV20(inst) then
+		return true
+	end
 	if not inst:IsA("ScreenGui") or (inst.Name ~= F2R_SCREEN and inst.Name ~= LEGACY_SCREEN) or not f2rOn() then
 		return false
 	end
@@ -2229,8 +2275,14 @@ local function isV19(gui: Instance): boolean
 	return Find.path(gui, "ZonePanel") ~= nil
 end
 
--- Éteint : le premier écran trouvé, comme avant. Allumé : la v19 gagne sur la v18c, quel que soit l'ordre ou le nom.
+-- La v20 (L-1064) d'abord. Puis, IndexPreferV19 éteint : le premier écran trouvé, comme avant ; allumé : la v19 gagne sur la
+-- v18c, quel que soit l'ordre ou le nom.
 local function findF2R(playerGui: Instance): ScreenGui?
+	for _, child in playerGui:GetChildren() do
+		if isV20(child) then
+			return child :: ScreenGui
+		end
+	end
 	local first: ScreenGui? = nil
 	for _, child in playerGui:GetChildren() do
 		if isF2R(child) then
@@ -2329,6 +2381,26 @@ local function f2rFound(item: Item): boolean
 	return discovered[item.Id] == true
 end
 
+local V20_CARD_ICONS = { "IconBox.Icon", "IconBox.Silhouette", "ShadowBox.IconShadow" }
+local V20_ZONE_ICONS = { "ZoneIcon.Icon", "ShadowBox.IconShadow" }
+local V20_PRIZE_ICONS = { "PrizeIcon.Icon", "ShadowBox.IconShadow" }
+local V20_BIG_ICONS = { "BigIcon.Icon", "ShadowBox.IconShadow" }
+
+-- v20 : nom coupé, et sa disposition (L1 à L3) quand elle change ; l'ombre de l'icône suit l'objet.
+local function paintV20Card(card: F2RCard, found: boolean)
+	local name, _, box = indexV20.Visual(card.item)
+	local text = if found then name else UNKNOWN_NAME
+	setShadowed(Find.path(card.frame, "ItemName"), text)
+	local layout = `L{math.min(indexV20.Lines(text), 3)}`
+	if card.layout ~= layout then
+		card.layout = layout
+		indexV20.Arrange(card.frame, layout)
+		local iconBox = Find.path(card.frame, "IconBox")
+		indexV20.Icon(card.frame, V20_CARD_ICONS, nil, box, if iconBox then iconBox:GetAttribute(layout .. "R") else nil)
+	end
+	setImageOnly(guiObject(card.frame, "ShadowBox.IconShadow"), textureOf(card.item.Id) or "")
+end
+
 local function clearF2RSections(current: F2R)
 	for _, section in current.sections do
 		section.frame:Destroy()
@@ -2353,15 +2425,48 @@ local function paintF2RCard(card: F2RCard)
 	else
 		setImage(icon, texture, if found then FOUND_COLOR else silhouetteOf(item))
 	end
-	setText(Find.path(card.frame, "ItemName"), if found then item.DisplayName else UNKNOWN_NAME)
+	local current = f2r
+	if current and current.v20 then
+		paintV20Card(card, found)
+	else
+		setText(Find.path(card.frame, "ItemName"), if found then item.DisplayName else UNKNOWN_NAME)
+	end
 	setVisible(guiObject(card.frame, SELECTED), item == f2rSelected)
+end
+
+-- v20 : fond de la rareté, nom coupé, mutations (rien sans mutation), puis la disposition L1 ou L2, suivie de M avec mutations.
+local function layoutV20Item(current: F2R, item: Item, found: boolean)
+	local panel = current.itemPanel
+	if panel == nil then
+		return
+	end
+	local _, name, box = indexV20.Visual(item)
+	local text = if found then name else UNKNOWN_NAME
+	local names: { string } = {}
+	local row = mutationBook[item.Id]
+	if row and mutationsOn() and IndexMutations.Counts(item) then
+		for _, effect in Mutations.Effects do
+			if row[effect.Id] then
+				table.insert(names, effect.DisplayName) -- « Shiny · Gold », comme l'image validée
+			end
+		end
+	end
+	indexV20.Backdrop(current.gui, panel, "Item_" .. item.Rarity)
+	setShadowed(current.itemName, text)
+	setShadowed(current.detailMutations, table.concat(names, MUTATION_SEPARATOR))
+	local layout = `L{math.min(indexV20.Lines(text), 2)}{if #names > 0 then "M" else ""}`
+	indexV20.Arrange(panel, layout)
+	local big = current.bigIcon
+	indexV20.Icon(panel, V20_BIG_ICONS, textureOf(item.Id) or "", box, if big then big:GetAttribute(layout .. "R") else nil)
 end
 
 -- Fiche ItemPanel : l'objet `item`.
 local function showF2RItem(current: F2R, item: Item)
 	local found = f2rFound(item)
 	local big = current.bigIcon
-	if big then
+	if current.v20 then
+		layoutV20Item(current, item, found)
+	elseif big then
 		big.BackgroundColor3 = rarityColor(item)
 		local gradient = current.bigGradient
 		local wanted = if isRainbow(item) and RAINBOW then RAINBOW else current.bigGradientBase
@@ -2370,7 +2475,9 @@ local function showF2RItem(current: F2R, item: Item)
 		end
 	end
 	setImage(current.bigImage, textureOf(item.Id) or "", if found then FOUND_COLOR else BLACK)
-	setShadowed(current.itemName, if found then item.DisplayName else UNKNOWN_NAME)
+	if not current.v20 then
+		setShadowed(current.itemName, if found then item.DisplayName else UNKNOWN_NAME)
+	end
 	setShadowed(current.earnsValue, if found then incomeText(item) else UNKNOWN_INCOME)
 	-- NOT FOUND YET sur la ligne EARNS : l'un ou l'autre.
 	local notFound = current.notFound
@@ -2379,7 +2486,7 @@ local function showF2RItem(current: F2R, item: Item)
 		showShadowed(current.earnsLabel, found)
 		showShadowed(current.earnsValue, found)
 	end
-	if current.detailMutations and mutationsOn() and IndexMutations.Counts(item) then
+	if not current.v20 and current.detailMutations and mutationsOn() and IndexMutations.Counts(item) then
 		local names = mutationNames(item)
 		setText(current.detailMutations, if #names > 0 then table.concat(names, MUTATION_SEPARATOR) else NO_MUTATION_TEXT)
 	end
@@ -2417,8 +2524,17 @@ local function addF2RCard(current: F2R, template: GuiObject, cards: Instance, ra
 	end
 	local rarity = Rarities.ById[item.Rarity]
 	local rarityLabel = Find.path(frame, "Rarity")
-	setText(rarityLabel, if rarity then rarity.DisplayNameUpper else string.upper(item.Rarity))
-	if rarityLabel and rarityLabel:IsA("TextLabel") then
+	if current.v20 then
+		indexV20.Backdrop(current.gui, frame, "Card_" .. item.Rarity)
+		setShadowed(rarityLabel, if rarity then rarity.DisplayName else item.Rarity)
+		local color = current.gui:GetAttribute("Text_" .. item.Rarity)
+		if color ~= nil and rarityLabel then
+			(rarityLabel :: any).TextColor3 = color
+		end
+	else
+		setText(rarityLabel, if rarity then rarity.DisplayNameUpper else string.upper(item.Rarity))
+	end
+	if not current.v20 and rarityLabel and rarityLabel:IsA("TextLabel") then
 		local hex = F2R_RARITY_TEXT[item.Rarity];
 		(rarityLabel :: TextLabel).TextColor3 = if hex then Color3.fromHex(hex) else rarityColor(item):Lerp(WHITE, VIEW.RarityLighten)
 	end
@@ -2430,6 +2546,13 @@ local function addF2RCard(current: F2R, template: GuiObject, cards: Instance, ra
 	local _ = onClick(frame, function()
 		selectF2R(current, item)
 	end) -- détruite avec la carte
+	local pager = current.pager
+	local zone = item.Zone
+	if pager and zone then
+		frame.SelectionGained:Connect(function()
+			pager.Go(zone) -- manette : la carte choisie montre sa zone entière
+		end)
+	end
 	return textureOf(item.Id)
 end
 
@@ -2469,6 +2592,7 @@ local function buildF2RSections(current: F2R)
 			zoneIcon = if header then guiObject(header, "ZoneIcon.Icon") else nil,
 			zoneSilhouette = if header then guiObject(header, "ZoneIcon.Silhouette") else nil,
 			zoneCount = if header then Find.path(header, "ZoneCount") else nil,
+			header = header,
 			cards = if cards and cards:IsA("GuiObject") then cards :: GuiObject else nil,
 		}
 		-- Couleurs d'en-tête de la zone (maquette) : fond, puis dégradé.
@@ -2481,6 +2605,10 @@ local function buildF2RSections(current: F2R)
 		end
 		if colors and gradient then
 			gradient.Color = hexSequence({ colors[2], colors[3] })
+		end
+		if current.v20 and header then
+			indexV20.Backdrop(current.gui, header, `Zone_{zone}`)
+			indexV20.Arrange(header, `Z{zone}`)
 		end
 		if #items > F2R_MAX_CARDS then
 			reportOnce(`f2rcards:{zone}`, `[Index] zone {zone} : {#items} objets pour {F2R_MAX_CARDS} places de Cards (la section de Clément devra grandir)`)
@@ -2497,6 +2625,12 @@ local function buildF2RSections(current: F2R)
 		frame.Parent = list
 		table.insert(current.sections, section)
 	end
+	if current.v20 and not current.preloaded then
+		current.preloaded = true
+		for _, image in indexV20.Backdrops(current.gui) do
+			table.insert(wanted, image)
+		end
+	end
 	if #wanted > 0 then
 		task.spawn(Icons.preload, wanted)
 	end
@@ -2508,6 +2642,10 @@ end
 local f2rCanvasBase: { [ScrollingFrame]: { size: UDim2, auto: Enum.AutomaticSize } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function fitF2RCanvas(current: F2R)
+	if current.pager then
+		current.pager.Fit() -- v20 : une page par zone
+		return
+	end
 	local list = current.list
 	local layout = if list then list:FindFirstChildOfClass("UIListLayout") else nil
 	if list == nil or layout == nil then
@@ -2548,7 +2686,7 @@ local function updateF2RThumb(current: F2R)
 	local range = frame.AbsoluteCanvasSize.Y - window
 	local share, progress = 1, 0
 	if range > 0 then
-		share = math.clamp(window / frame.AbsoluteCanvasSize.Y, TRACK_MIN_SHARE, 1)
+		share = math.clamp(window / frame.AbsoluteCanvasSize.Y, if current.v20 then indexV20.ThumbMin else TRACK_MIN_SHARE, 1)
 		progress = math.clamp(frame.CanvasPosition.Y / range, 0, 1)
 	end
 	local size, position = current.thumbSize, current.thumbPosition
@@ -2623,7 +2761,13 @@ local function refreshF2RPanel(current: F2R)
 	local zone = current.panelZone
 	paintRewardIcon(current.prizeIcon, zone)
 	setShadowed(current.prizeLabel, string.format(F2R_PRIZE_TEXT, zone))
-	setShadowed(current.prizeName, string.sub(Index.ZoneRewardText(zone), 2))
+	setShadowed(current.prizeName, if current.v20 then Index.ZoneRewardName(zone) else string.sub(Index.ZoneRewardText(zone), 2))
+	if current.v20 then
+		local iconName = Index.ZoneRewardIcon(zone)
+		local prizeIcon = Find.path(panel, "PrizeIcon")
+		indexV20.Backdrop(current.gui, panel, `Prize_{zone}`)
+		indexV20.Icon(panel, V20_PRIZE_ICONS, if iconName then textureOf(iconName) else nil, indexV20.PrizeBox(iconName), if prizeIcon then prizeIcon:GetAttribute("R") else nil)
+	end
 	-- ClaimButton (Figma 1331:10280) : LOCKED (Label posé, Dim, PrizeLock), CLAIM (Label sur toute la largeur), CLAIMED
 	-- (Label sur toute la largeur, Dim).
 	local ready = isClaimable(zone)
@@ -2666,7 +2810,8 @@ local function refreshF2RSection(current: F2R, section: F2RSection)
 			end
 		end
 	end
-	setShadowed(section.zoneName, string.upper(fallbackName(section.def)))
+	local zoneName = string.upper(fallbackName(section.def))
+	setShadowed(section.zoneName, if current.v20 then (string.gsub(zoneName, " ", "\n")) else zoneName) -- v20 : un mot par ligne
 	setShadowed(section.zoneCount, string.format(V3_ZONE_COUNT_TEXT, found, total))
 	-- Icône = le thème de la zone (L-931), toujours visible, sans silhouette.
 	local texture = zoneIconTexture(section.zone)
@@ -2674,6 +2819,11 @@ local function refreshF2RSection(current: F2R, section: F2RSection)
 		setImageOnly(section.zoneIcon, texture)
 	else
 		reportOnce(`zoneicon:{section.zone}`, `[Index] {string.format(F2R_ZONE_ICON, section.zone)} pas dans Assets/Icons : l'icône de la zone garde l'image de l'écran`)
+	end
+	local header = section.header
+	if current.v20 and header then
+		local holder = Find.path(header, "ZoneIcon")
+		indexV20.Icon(header, V20_ZONE_ICONS, texture, indexV20.ZoneBox(section.zone), if holder then holder:GetAttribute("R") else nil)
 	end
 	setVisible(section.zoneIcon, true)
 	setVisible(section.zoneSilhouette, false)
@@ -2691,11 +2841,12 @@ local function refreshF2R(current: F2R)
 			all += 1
 		end
 	end
-	setShadowed(current.counter, string.format(F2R_COUNTER_TEXT, all, Index.Total))
+	setShadowed(current.counter, string.format(if current.v20 then V20_COUNTER_TEXT else F2R_COUNTER_TEXT, all, Index.Total))
 	local fill = current.fill
 	if fill then
 		local size = current.fillSize
-		local wanted = UDim2.new(if Index.Total > 0 then math.clamp(all / Index.Total, 0, 1) else 0, size.X.Offset, size.Y.Scale, size.Y.Offset)
+		local least = if current.v20 then indexV20.FillMin else 0
+		local wanted = UDim2.new(if Index.Total > 0 then math.clamp(all / Index.Total, least, 1) else least, size.X.Offset, size.Y.Scale, size.Y.Offset)
 		if fill.Size ~= wanted then
 			fill.Size = wanted
 		end
@@ -2715,6 +2866,9 @@ local function closeF2R()
 	f2rOpen = false
 	local current = f2r
 	if current then
+		if current.pager then
+			current.pager.Close()
+		end
 		Motion.Close(current.gui, function()
 			if not f2rOpen then
 				clearF2RSections(current)
@@ -2752,7 +2906,9 @@ local function showF2R(current: F2R)
 		showF2RItem(current, item)
 	end
 	local list = current.list
-	if list then
+	if current.pager then
+		current.pager.Go(1, true)
+	elseif list then
 		list.CanvasPosition = Vector2.new(0, 0)
 	end
 	fitF2RCanvas(current)
@@ -2766,6 +2922,9 @@ local function bindF2R(gui: ScreenGui)
 		for _, connection in old.connections do
 			connection:Disconnect()
 		end
+		if old.pager then
+			old.pager.Close()
+		end
 		clearF2RSections(old)
 	end
 	f2rOpen = false
@@ -2776,7 +2935,7 @@ local function bindF2R(gui: ScreenGui)
 	if parent then
 		for _, other in parent:GetChildren() do
 			local name = other.Name
-			if other ~= gui and other:IsA("ScreenGui") and (table.find(SCREEN_ORDER, name) or table.find(RETIRED_SCREENS, name) or name == V4_SCREEN or name == F2R_SCREEN) then
+			if other ~= gui and other:IsA("ScreenGui") and (table.find(SCREEN_ORDER, name) or table.find(RETIRED_SCREENS, name) or name == V4_SCREEN or name == F2R_SCREEN or (indexV20 ~= nil and name == indexV20.Screen)) then
 				(other :: ScreenGui).Enabled = false
 			end
 		end
@@ -2809,8 +2968,18 @@ local function bindF2R(gui: ScreenGui)
 	local fill = if unlockedBar then guiObject(unlockedBar, "Fill") else nil
 	local claimAllButton = guiObject(gui, "ClaimAllButton")
 	local thumb = guiObject(gui, "ScrollTrack.ScrollThumb")
+	local v20 = isV20(gui)
+	if v20 and gui.Name ~= LEGACY_SCREEN then
+		-- Tant qu'il ne s'appelle pas UI_Index (listes de Config/UiMotion) : flou, HUD caché et une seule fenêtre à la fois, comme lui.
+		gui:SetAttribute("Blur", true)
+		gui:SetAttribute("HideHud", true)
+	end
 	local current: F2R = {
 		gui = gui,
+		v20 = v20,
+		pager = nil,
+		preloaded = false,
+		itemPanel = itemPanel,
 		list = list,
 		sectionModel = sectionModel,
 		template = template,
@@ -2850,6 +3019,15 @@ local function bindF2R(gui: ScreenGui)
 		shaking = {},
 		connections = {},
 	}
+	if v20 and list then
+		current.pager = indexV20.Pager(list, guiObject(gui, "ScrollTrack"), function(): { GuiObject }
+			local frames: { GuiObject } = {}
+			for _, section in current.sections do
+				table.insert(frames, section.frame)
+			end
+			return frames
+		end)
+	end
 	f2r = current
 	local function keep(connection: RBXScriptConnection?)
 		if connection then
@@ -2918,6 +3096,13 @@ local function bindF2R(gui: ScreenGui)
 		for _, property in { "CanvasPosition", "AbsoluteCanvasSize", "AbsoluteWindowSize" } do
 			keep(list:GetPropertyChangedSignal(property):Connect(function()
 				if f2r == current then
+					if current.pager then
+						if property == "CanvasPosition" then
+							current.pager.Moved()
+						elseif f2rOpen then
+							current.pager.Fit()
+						end
+					end
 					updateF2RThumb(current)
 					if f2rOpen then
 						updateF2RPanel(current)
@@ -2941,6 +3126,9 @@ local function openF2R(gui: ScreenGui)
 	readDiscovered()
 	readMutations()
 	f2rOpen = true
+	if current.pager then
+		current.pager.Open()
+	end
 	showF2R(current)
 	Motion.Open(current.gui)
 end
@@ -2949,6 +3137,10 @@ end
 -- fois l'ouverture finie (V0 : le UIScale de l'ouverture fausserait les positions ; 1 s au plus) ; le ZonePanel suit la
 -- liste comme au défilement à la main. Écran fermé ou changé entre-temps : rien.
 local function scrollF2RTo(current: F2R, zone: number)
+	if current.pager then
+		current.pager.Go(zone, true) -- v20 : la place suit la taille de l'écran, rien à attendre
+		return
+	end
 	task.spawn(function()
 		local started = os.clock()
 		repeat
@@ -3145,6 +3337,10 @@ function IndexController.Start()
 		end
 		if isF2R(child) then
 			local bound = f2r
+			if bound ~= nil and bound.v20 and bound.gui.Parent ~= nil and bound.gui ~= child and v20On() and not isV20(child) then
+				(child :: ScreenGui).Enabled = false -- L-1064 : la v20 est déjà branchée, un autre Index arrivé après reste éteint
+				return
+			end
 			if preferV19() and bound ~= nil and bound.gui.Parent ~= nil and bound.gui ~= child and isV19(bound.gui) and not isV19(child) then
 				(child :: ScreenGui).Enabled = false -- F-050 : la v19 est déjà branchée, la v18c arrivée après reste éteinte
 				return
@@ -3152,7 +3348,7 @@ function IndexController.Start()
 			bindF2R(child :: ScreenGui) -- L-910 : l'Index validé passe avant les autres (bindF2R les éteint)
 			return
 		end
-		if f2r ~= nil and (f2r :: F2R).gui.Parent ~= nil and f2rOn() and (child.Name == V4_SCREEN or screenRank(child.Name) ~= nil) then
+		if f2r ~= nil and (f2r :: F2R).gui.Parent ~= nil and (f2rOn() or v20On()) and (child.Name == V4_SCREEN or screenRank(child.Name) ~= nil) then
 			(child :: ScreenGui).Enabled = false -- L-910 : l'Index validé est là, l'ancien reste éteint (branché au besoin)
 			return
 		end

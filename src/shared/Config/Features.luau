@@ -5904,6 +5904,12 @@ local Features = {
 	-- du tuto d'avant donne un objet plus fort. Lu au chargement de Config/Rewards. Argent : PROD après l'essai de Cantin (C2). false = comme avant.
 	DailyDay2Item = false,
 	DailyDay2ItemDev = true,
+	-- L-1064 (Clément 26/12) : l'Index v20 (écran UI_Index_v20, ou renommé UI_Index, reconnu à son attribut UiLot), une zone par page, fonds en
+	-- images, noms coupés et icônes cadrées (Config/IndexVisual, Controllers/UI/IndexV20). Mêmes données et même demande au serveur que
+	-- l'Index d'avant. Coupé ou écran absent : l'Index d'avant. Ne pas renommer l'écran dans une place où il est coupé : l'Index d'avant
+	-- l'ouvrirait sans ses fonds ni ses places. Lu en direct (Shared/LiveFeatures) au prochain écran branché.
+	IndexV20 = false,
+	IndexV20Dev = true,
 }
 
 export type Features = typeof(Features)
