@@ -56,7 +56,7 @@ Toujours choisir « This server ».
 
 - [ ] Luck : la carte montre ×2, puis ×4 après l'achat, jusqu'à ×64, puis MAX ; le score LUCK de l'ouverture monte. (`LuckLadder`)
 - [ ] Vengeance : B vole A ; A achète la copie ; il reçoit le même objet une fois, B garde le sien ; jusqu'à trois voleurs dans la liste. (`Revenge`, `RevengeList`)
-- [ ] Bouclier : acheter 1 h, le panneau dit SHIELDED, B ne peut ni casser la porte ni prendre ; A frappe la porte de B, il est averti, puis son bouclier tombe. Le dôme se voit autour de la boutique : cyan 1 h, or 24 h, violet 72 h. (T-915, `BaseShield`, `BaseShieldShop`, `BaseShieldDome`)
+- [ ] Bouclier : acheter 1 h, le panneau dit SHIELDED, B ne peut ni casser la porte ni prendre ; A casse la porte de B et lui prend un objet : son bouclier reste (Cantin, 26/12). Le dôme se voit autour de la boutique : cyan 1 h, or 24 h, violet 72 h. (T-915, `BaseShield`, `BaseShieldShop`, `BaseShieldDome`)
 - [ ] Cadeau Robux : A offre 10 minutes d'argent à B, qui le reçoit une fois. (`RobuxGift`, `RobuxGiftPasses`)
 
 ## Essai 7 : zones 7 à 12 (20 min, compte admin : argent, Speed et Teleport)

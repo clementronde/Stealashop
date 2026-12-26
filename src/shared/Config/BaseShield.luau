@@ -30,13 +30,6 @@ local BaseShield = {
 		{ Key = "BaseShield24h", Seconds = 86400, Price = 59, Tier = 2 },
 		{ Key = "BaseShield72h", Seconds = 259200, Price = 119, Tier = 3 },
 	} :: { Offer },
-	-- Le premier coup du propriétaire sur la porte d'un autre joueur est retenu et l'avertit ; WarnGap s sans frapper cette
-	-- porte : il est averti de nouveau. Pareil pour sa première prise dans une boutique dont il a cassé la porte.
-	WarnGap = 30,
-	-- Sur le Player, en plus de UntilAttribute : ce dont il est averti (WindowId d'une porte) et jusqu'à quelle heure du serveur.
-	-- Shared/RefusedHit y lit que son premier coup sera retenu.
-	WarnedAttribute = "BaseShieldWarned",
-	WarnedUntilAttribute = "BaseShieldWarnedUntil",
 	-- Au plus un message de refus par joueur toutes les NoticeInterval s.
 	NoticeInterval = 3,
 	-- Dôme de Clément autour de la boutique (BaseShieldDomeController). Radius et Z (centre, repère de la boutique) : sa notice du 26/12.
@@ -63,9 +56,6 @@ local BaseShield = {
 		Ended = "Your shield is over: other players can rob your shop again!",
 		EndedAway = "Your shield ended while you were away: other players can rob your shop again!",
 		Refused = "This shop has a shield! It ends in %s.",
-		Warning = "Breaking this door will end YOUR shield! Hit again to do it.",
-		StealWarning = "Stealing here will end YOUR shield! Grab again to do it.",
-		Dropped = "You broke a player's door: your shield is gone!",
 	},
 }
 

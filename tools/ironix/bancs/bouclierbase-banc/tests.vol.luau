@@ -66,10 +66,6 @@ local MUTANTS = {
 	prises = { PVP, "if victim then shieldLeft(plot) else 0", "0" },
 	reste = { PVP, "elseif shieldLeft(shop.Plot) > 0 then", "elseif false then" },
 	sortie = { "shared/ShopGlassExit.luau", "return ShopGlassExit.On() and not ShopGlassExit.Locked(plot, now)", "return ShopGlassExit.On() and not ShopGlassExit.Locked(plot, now) and ((plot:GetAttribute(\"BaseShieldUntil\") :: any) or 0) <= now" },
-	casseur = { PVP, "shop.BrokenBy ~= player.UserId", "true" },
-	autrui = { PVP, "or shop.BrokenBy ~= player.UserId then", "then" },
-	dedans = { PVP, "\t\t\tshop.Breaker = nil\n\t\t\tlog(", "\t\t\tshop.Breaker, shop.BrokenBy = nil, nil\n\t\t\tlog(" },
-	surprise = { "server/Services/BaseShieldService.luau", "return warnedFor(thief,", "return true or warnedFor(thief," },
 	accroche = { PVP, "\n\temitEnded(theft, \"Stolen\", \"Deposited\")", "\n\tif PvPService.AfterSteal == nil then emitEnded(theft, \"Stolen\", \"Deposited\") end" },
 }
 if MUTANT then
@@ -248,14 +244,11 @@ if ACHAT then
 	check(plotB:GetAttribute("BaseShieldUntil") == bobData.BaseShieldUntil and not WindowService.IsBroken(windowIdOf(plotB)), "sa boutique est protégée, sa porte refaite")
 	check(WindowService.IsBroken(id) and isInside(bob), "la porte d'Ada reste cassée, Bob dedans")
 	check(not breakDoor(eve, plotB, 60), "Eve ne casse plus la porte de Bob")
-	check(not take(bob, 1) and Shield.IsShielded(bob) and #notifies(bob, "Stealing here will end YOUR shield! Grab again to do it.") == 1, "première prise : retenue, averti, 72 h gardées")
 	check(receipt("R1") == "PurchaseGranted" and Shield.TimeLeft(bob) <= 259200, "reçu rejoué pendant le braquage : rien de plus")
-	check(take(bob, 1) and bobData.BaseShieldUntil == nil and plotB:GetAttribute("BaseShieldUntil") == nil, "deuxième prise : acceptée, bouclier tombé")
-	check(#notifies(bob, "You broke a player's door: your shield is gone!") == 1, "Bob prévenu")
+	check(take(bob, 1) and Shield.IsShielded(bob) and plotB:GetAttribute("BaseShieldUntil") == bobData.BaseShieldUntil, "il prend du premier coup, 72 h gardées (Cantin 26/12)")
 	runHome(bob, plot)
 	check(adaData.Items["v-soda"] == nil and bobData.Items["v-soda"] ~= nil, "le vol va au bout")
-	check(receipt("R1") == "PurchaseGranted" and not Shield.IsShielded(bob), "reçu rejoué après la chute : bouclier pas rendu")
-	check(breakDoor(eve, plotB, 400), "la porte de Bob se casse de nouveau")
+	check(Shield.TimeLeft(bob) > 259000 and not breakDoor(eve, plotB, 60), "vol fini : toujours protégé")
 elseif OFF then
 	section("coupé : l'attribut seul ne protège rien, prises et intrus comme avant")
 	check(Shield.GrantFor(ada, 600) == false and plot:GetAttribute("BaseShieldUntil") == nil and #notifies(ada, "hield") == 0, "aucun bouclier posé ni annoncé")
@@ -412,8 +405,6 @@ else
 	advance(0.3)
 	check(PvPService.KickOut(plot, dan, "banc") == true and not isInside(dan), "Dan sorti devant la porte")
 
-	local WARNING = "Stealing here will end YOUR shield! Grab again to do it."
-	local DROPPED = "You broke a player's door: your shield is gone!"
 	local bobData = STORE[bob.UserId]
 	local function reset() -- Bob mort (son objet rentre), sans bouclier ; interdiction de 60 s passée ; porte d'Ada refaite
 		kill(bob)
@@ -430,51 +421,28 @@ else
 	FLOOR["f-1"].Held = false
 	reset()
 
-	section("9. bouclier reçu en plein braquage : la première prise est retenue, la suivante le fait tomber")
-	open(bob)
+	section("9. le casseur sous bouclier prend, au présentoir et au sol, et le garde (Cantin 26/12)")
 	Shield.GrantFor(bob, 259200)
-	check(not take(bob, 4) and Shield.TimeLeft(bob) > 259190, "première prise refusée, 72 h gardées")
-	check(#notifies(bob, WARNING) == 1 and #notifies(bob, DROPPED) == 0, "Bob averti")
-	check(take(bob, 4), "deuxième prise : acceptée")
-	check(bobData.BaseShieldUntil == nil and shopOf(bob):GetAttribute("BaseShieldUntil") == nil, "bouclier tombé, profil et parcelle propres")
-	check(#notifies(bob, DROPPED) == 1 and #notifies(bob, WARNING) == 1, "même message que pour la porte")
-	reset()
-
-	section("10. pareil : porte refaite avec lui dedans, objet au sol, bouclier reçu pendant le maintien")
+	local before = #notifies(bob)
 	open(bob)
-	moveTo(bob, S.center)
-	advance(0.3)
-	WindowService.Rebuild(id)
-	advance(0.3)
-	check(not WindowService.IsBroken(id) and plot:GetAttribute("StealOpen") ~= nil, "(porte refaite, Bob dedans peut encore voler)")
-	Shield.GrantFor(bob, 3600)
-	check(not takeFloor(bob, "f-1") and Shield.IsShielded(bob), "au sol : première prise refusée")
-	check(takeFloor(bob, "f-1") and not Shield.IsShielded(bob), "au sol : la suivante compte, bouclier tombé")
+	check(take(bob, 4) and Shield.TimeLeft(bob) > 259000, "présentoir : pris du premier coup, bouclier gardé")
 	reset()
+	Shield.GrantFor(bob, 259200)
 	FLOOR["f-1"] = { Owner = ada, Position = P(5, 0, 0) }
 	open(bob)
-	standBy(bob, plot, 5)
-	fireAs(bob, "StealItem", index, 5, "Begin")
-	advance(0.5)
-	Shield.GrantFor(bob, 3600)
-	advance(0.5)
-	fireAs(bob, "StealItem", index, 5, "End")
-	flush()
-	check(not CarryService.IsCarrying(bob) and Shield.IsShielded(bob) and #notifies(bob, WARNING) == 3, "maintien commencé avant le bouclier : retenu et averti")
+	check(takeFloor(bob, "f-1") and Shield.IsShielded(bob), "au sol : pris du premier coup, bouclier gardé")
 	reset()
-
-	section("11. gardé : porte cassée par un autre, bot ou objet déjà pris")
-	open(dan)
-	moveTo(dan, S.outside)
-	Shield.GrantFor(bob, 3600)
-	check(take(bob, 5) and Shield.IsShielded(bob) and #notifies(bob, WARNING) == 3, "porte de Dan : pris du premier coup, bouclier gardé")
-	reset()
+	Shield.GrantFor(bob, 259200)
 	open(bob)
-	check(take(bob, 5), "(pris sans bouclier)")
-	moveTo(bob, S.outside)
-	Shield.GrantFor(bob, 3600)
+	check(take(bob, 5), "(pris)")
 	runHome(bob, plot)
-	check(adaData.Items["v-banana"] == nil and Shield.IsShielded(bob), "bouclier reçu pendant la fuite : gardé, le vol va au bout")
+	check(adaData.Items["v-banana"] == nil and Shield.IsShielded(bob) and shopOf(bob):GetAttribute("BaseShieldUntil") == bobData.BaseShieldUntil, "vol réussi : bouclier gardé, profil et parcelle")
+	local list = notifies(bob)
+	local told = false
+	for i = before + 1, #list do
+		told = told or string.find(string.lower(tostring(list[i].args[1])), "your shield", 1, true) ~= nil
+	end
+	check(not told, "aucun mot sur son bouclier")
 end
 
 section("sortie")

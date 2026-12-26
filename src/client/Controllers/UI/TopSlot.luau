@@ -96,15 +96,20 @@ local function runShown(): boolean
 	return ok and name == "Run"
 end
 
--- Cantin 26/12 : l'alerte de vol est à l'écran (module absent d'un banc, ou coupé : non).
-local function robbedShown(): boolean
+-- Cantin 26/12 : l'alerte de vol passe avant tout (module absent d'un banc, ou coupé : non).
+local function robbedFirst(): boolean
 	local ok, on = pcall(function(): any
 		local shared = ReplicatedStorage:FindFirstChild("Shared") :: any
-		if (require :: any)(shared.LiveFeatures).On("RobberyAlertFirst") ~= true then
-			return false
-		end
+		return (require :: any)(shared.LiveFeatures).On("RobberyAlertFirst")
+	end)
+	return ok and on == true
+end
+
+-- … et elle est à l'écran.
+local function robbedShown(): boolean
+	local ok, on = pcall(function(): any
 		local controllers = script.Parent.Parent :: any
-		return (require :: any)(controllers:FindFirstChild("TheftAlertController")).IsShown()
+		return robbedFirst() and (require :: any)(controllers:FindFirstChild("TheftAlertController")).IsShown()
 	end)
 	return ok and on == true
 end
@@ -168,11 +173,16 @@ function TopSlot.Busy(): boolean
 end
 
 function TopSlot.Rest(seconds: number)
-	local left = seconds
-	while left > 1e-6 and not robbedShown() do
-		local step = math.min(left, POLL)
-		local waited: any = task.wait(step)
-		left -= if type(waited) == "number" and waited > 0 then waited else step
+	if not robbedFirst() then
+		task.wait(seconds)
+		return
+	end
+	local over = false
+	task.delay(seconds, function()
+		over = true
+	end)
+	while not over and not robbedShown() do
+		task.wait(0)
 	end
 end
 

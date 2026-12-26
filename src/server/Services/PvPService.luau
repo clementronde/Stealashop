@@ -216,10 +216,6 @@
 --       L-1002 : point d'accroche posé par RevengeService ; appelé au dépôt d'un objet volé à un vrai joueur, dans la même
 --       exécution que le transfert, avant les sauvegardes et ItemSecured. entry = l'objet dans le profil du voleur (à copier,
 --       jamais à changer). Sans yield. nil : rien.
---   PvPService.BreakerSteals(thief, plot, taken) -> boolean
---       L-981 : point d'accroche posé par BaseShieldService ; appelé quand celui qui a cassé la porte de ce braquage (porte
---       refaite depuis ou non) prend un objet chez un vrai joueur : avant (taken = false ; false refuse la prise, le message est
---       à l'accroche), puis quand l'objet est pris (taken = true). Pas pour un objet ramassé dehors. Sans yield. nil : rien.
 --   PvPService.QuickGrab(player, spend, plot) -> boolean
 --       L-905 : point d'accroche posé par ContextOfferService (false par défaut) ; au début du maintien d'une prise permise.
 --       spend = false : ce joueur a-t-il une prise payée sans rester appuyé ? Alors l'objet est pris tout de suite, aux règles
@@ -302,7 +298,6 @@ type Shop = {
 	Victim: Player?,
 	WindowId: string,
 	Breaker: Player?, -- celui qui a cassé la porte (alerte d'intrusion)
-	BrokenBy: number?, -- L-981 : son UserId, gardé jusqu'à la fin de ce braquage (porte refaite avec lui dedans, reconnexion)
 	Sealed: boolean?, -- Cantin 12/12 : porte reconstruite avec des intrus dedans (ShopGlassRebuildWithInside) : seuls ceux de Inside volent encore
 	Inside: { [Player]: boolean }?, -- ceux qui étaient dans Bounds à la reconstruction et n'en sont pas ressortis
 }
@@ -596,7 +591,6 @@ local IS_STUDIO = RunService:IsStudio()
 local PvPService = {}
 PvPService.Priority = PRIORITY
 PvPService.AfterSteal = nil :: ((thief: Player, victim: Player, entry: any) -> ())?
-PvPService.BreakerSteals = nil :: ((thief: Player, plot: Model, taken: boolean) -> boolean)?
 function PvPService.QuickGrab(_player: Player, _spend: boolean, _plot: Model): boolean
 	return false
 end
@@ -1208,7 +1202,6 @@ local function openShop(plot: Model, victim: Player?, windowId: string, breaker:
 		Victim = victim,
 		WindowId = windowId,
 		Breaker = breaker,
-		BrokenBy = if breaker then breaker.UserId else nil,
 	}
 	shops[plot] = shop
 	plot:SetAttribute(OPEN_ATTRIBUTE, true)
@@ -1399,6 +1392,15 @@ local function sealedStep()
 	end
 end
 
+local function robbedNow(victim: Player): boolean
+	for _, theft in thefts do
+		if theft.Victim == victim then
+			return true
+		end
+	end
+	return false
+end
+
 -- Cantin 26/12 (Features.RobberyAlertFirst, relu à chaque fois) : l'alerte d'un intrus qui s'éloigne reste au moins PvP.AlertMinTime s
 -- depuis son début, sinon elle disparaissait avant d'être lue. Mort, parti du jeu ou sorti par le propriétaire (interdit) : elle
 -- s'arrête tout de suite. LiveFeatures absent (faux arbre d'un banc) ou coupé : comme avant.
@@ -1437,7 +1439,8 @@ local function intrusionStep()
 				-- Devenu voleur chez elle : son alerte avec l'objet a déjà remplacé la sienne, rien à retirer.
 				local theft = thefts[player]
 				if theft == nil or theft.Victim ~= victim then
-					if alertStays(plot, victim, player) then
+					-- Quelqu'un d'autre la braque : l'alerte est pour lui.
+					if #now == 0 and not robbedNow(victim) and alertStays(plot, victim, player) then
 						table.insert(kept, player)
 						away[player] = true
 					else
@@ -2082,20 +2085,6 @@ local function shopRefusal(player: Player, plot: Model): (string?, string?, stri
 	return nil, nil, nil
 end
 
--- L-981 : accroche BreakerSteals, seulement pour celui qui a cassé la porte de ce braquage ; false = prise refusée.
-local function breakerSteals(player: Player, plot: Model, victim: Player?, taken: boolean): boolean
-	local hook, shop = PvPService.BreakerSteals, shops[plot]
-	if hook == nil or victim == nil or shop == nil or shop.BrokenBy ~= player.UserId then
-		return true
-	end
-	local ok, allowed = pcall(hook, player, plot, taken)
-	if not ok then
-		warn(`[PvPService] BreakerSteals : {allowed}`)
-		return true
-	end
-	return allowed ~= false
-end
-
 -- Cantin 21/12 (Features.DisplayGlass) : `player` a-t-il le droit de voler dans `plot` en ce moment, là où il est ? Mêmes règles
 -- que la prise (boutique ouverte, dedans, mains vides, ni interdit, ni victime protégée) ; refus dit au joueur, sauf `quiet`.
 -- Lu par DisplayGlassService avant chaque coup sur une vitre.
@@ -2332,7 +2321,6 @@ beginTheft = function(
 	local where = if floor then "au sol (sous antivol)" else `sur le présentoir {slot}`
 	log(`{thief.Name} prend {def.Id} ({uid}) {where} {whose}`)
 	if victim then
-		breakerSteals(thief, plot, victim, true)
 		for _, listener in table.clone(startedListeners) do
 			task.spawn(listener, thief, victim, def.Id)
 		end
@@ -2417,8 +2405,6 @@ local function serveHolds(now: number)
 			reason = "déplacement sanctionné par l'anti-triche (audit 9.8)"
 		elseif reason == nil and hold.Quick and not PvPService.QuickGrab(player, false, plot) then
 			reason = "plus de prise Quick Grab"
-		elseif reason == nil and not breakerSteals(player, plot, hold.Victim, false) then
-			reason = "casseur de la porte sous bouclier, averti (L-981)"
 		end
 		if reason then
 			holds[player] = nil
@@ -2491,11 +2477,6 @@ local function onStealItem(player: Player, plotIndex: number, slotIndex: number,
 		return
 	end
 	local victim = PlotService.GetOwner(plot) -- nil : le bot (stealRefusal l'a vérifié)
-	if not breakerSteals(player, plot, victim, false) then
-		holds[player] = nil
-		refuse(player, what, "casseur de la porte sous bouclier, averti (L-981)")
-		return
-	end
 	local uid = exposedOf(plot, victim)[slotIndex].Uid
 	local now = os.clock()
 	-- a265 : un "Begin" n'est jamais une fin, il rouvre le maintien à zéro (plus bas).
@@ -2560,11 +2541,6 @@ local function onStealFloorItem(player: Player, plotIndex: number, itemUid: stri
 		return
 	end
 	local victim = PlotService.GetOwner(plot) :: Player -- floorRefusal : un vrai joueur
-	if not breakerSteals(player, plot, victim, false) then
-		holds[player] = nil
-		refuse(player, what, "casseur de la porte sous bouclier, averti (L-981)")
-		return
-	end
 	local now = os.clock()
 	-- a265 : un "Begin" n'est jamais une fin, il rouvre le maintien à zéro (plus bas).
 	if phase ~= "Begin" and hold and hold.Plot == plot and hold.Floor and hold.Uid == itemUid then
@@ -3107,7 +3083,7 @@ end
 function PvPService.GetIntruders(victim: Player): { Player }
 	local list: { Player } = {}
 	local away = awayIntruders[victim]
-	for _, player in intruders[victim] or {} do
+	for _, player in intruders[victim] or ({} :: { Player }) do
 		if away == nil or not away[player] then -- RobberyAlertFirst : déjà sorti, seule son alerte reste à l'écran
 			table.insert(list, player)
 		end

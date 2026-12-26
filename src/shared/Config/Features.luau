@@ -5205,7 +5205,7 @@ local Features = {
 	WeaponOwnAnimsDev = true,
 	-- L-981 (Cantin 22/12) : bouclier de base (BaseShieldService, Config/BaseShield) : tant qu'il est actif, personne ne casse la
 	-- porte ni ne prend d'objet dans la boutique ; fin en heures réelles, sauvegardée ; 10 min offertes une seule fois après le
-	-- premier vol subi ; tombe si son propriétaire casse la porte d'un autre joueur. Éteint en PROD jusqu'à son test joué
+	-- premier vol subi ; son propriétaire le garde quand il braque (Cantin 26/12). Éteint en PROD jusqu'à son test joué
 	-- (sauvegardes, C2). false = ni attribut, ni refus, ni écriture de profil, exactement comme avant.
 	BaseShield = false,
 	BaseShieldDev = true,

@@ -12,13 +12,10 @@
 --   - Achat (GrantFor) : la durée s'ajoute à la fin en cours.
 --   - Activation : porte cassée refaite, comme SkillTreeService.LockFor. Ceux qui sont dedans ne peuvent plus rien prendre et
 --     sortent à pied par la vitre (Shared/ShopGlassExit), verrou en plus : par ses règles à lui. Un vol déjà parti continue.
---   - Le bouclier tombe si son propriétaire casse la porte d'un autre joueur (pas celle du bot). Son premier coup sur cette
---     porte est retenu et l'avertit (WarnGap) : personne ne perd son bouclier sans avoir été prévenu.
---   - Il tombe aussi s'il prend un objet dans une boutique dont il a cassé la porte AVANT de recevoir son bouclier
---     (PvPService.BreakerSteals) ; sa première prise est retenue et l'avertit. Porte cassée par un autre : il le garde.
+--   - Cantin 26/12 : son propriétaire le garde quand il braque un autre joueur (porte cassée, objet pris). Rien ne le fait tomber.
 --   - Palier (profil et parcelle : BaseShieldTier) : le plus grand reçu depuis que le bouclier dure, effacé avec lui.
 --   - La parcelle et le Player portent l'heure de fin (Config/BaseShield.UntilAttribute) ; retirée à la fin et au départ.
--- Aucune boucle : un seul task.delay par bouclier, annulé au départ, à la chute et à chaque prolongation. Interrupteur coupé (Features.BaseShield / BaseShieldDev) : aucun attribut,
+-- Aucune boucle : un seul task.delay par bouclier, annulé au départ et à chaque prolongation. Interrupteur coupé (Features.BaseShield / BaseShieldDev) : aucun attribut,
 -- aucun coup refusé, aucune écriture de profil, exactement comme avant.
 --
 -- API :
@@ -58,8 +55,6 @@ BaseShieldService.Priority = 130 -- après PvPService (120) : accroches posées 
 -- Délai de fin en cours.
 local timers: { [Player]: thread } = setmetatable({}, { __mode = "k" }) :: any
 local noticeAt: { [Player]: number } = setmetatable({}, { __mode = "k" }) :: any
--- Dernier avertissement de `player`, sous bouclier (os.clock) : Key = WindowId de la porte frappée, ou « Steal » + WindowId.
-local warned: { [Player]: { Key: string, At: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function serverNow(): number
 	return Workspace:GetServerTimeNow()
@@ -108,10 +103,7 @@ end
 local function clear(player: Player, data: any, message: string?, kind: string)
 	data.BaseShieldUntil, data.BaseShieldTier = nil, nil
 	stopTimer(player)
-	warned[player] = nil
-	for _, name in { BaseShield.UntilAttribute, BaseShield.WarnedAttribute, BaseShield.WarnedUntilAttribute } do
-		player:SetAttribute(name, nil)
-	end
+	player:SetAttribute(BaseShield.UntilAttribute, nil)
 	local plot = PlotService.GetPlot(player)
 	if plot then
 		plot:SetAttribute(BaseShield.UntilAttribute, nil)
@@ -221,33 +213,8 @@ local function onTheftEnded(_thief: Player, victim: Player, _itemId: string, res
 	giveTrial(victim)
 end
 
--- `player`, sous bouclier, est-il déjà averti pour `key` (moins de WarnGap s) ? Sinon il l'est maintenant (`message`).
-local function warnedFor(player: Player, key: string, message: string): boolean
-	local now = os.clock()
-	local last = warned[player]
-	local known = last ~= nil and last.Key == key and now - last.At <= BaseShield.WarnGap
-	warned[player] = { Key = key, At = now }
-	player:SetAttribute(BaseShield.WarnedAttribute, key)
-	player:SetAttribute(BaseShield.WarnedUntilAttribute, serverNow() + BaseShield.WarnGap)
-	if not known then
-		notify(player, message, "Warning")
-	end
-	return known
-end
-
--- Point d'accroche de PvPService : `thief` prend un objet (taken) ou va le prendre dans la boutique dont il a cassé la porte.
-local function breakerSteals(thief: Player, plot: Model, taken: boolean): boolean
-	if not BaseShieldService.IsShielded(thief) then
-		return true
-	elseif taken then
-		clear(thief, DataService.Get(thief), MESSAGES.Dropped, "Warning")
-		return true
-	end
-	return warnedFor(thief, `Steal {WindowService.GetWindowId(plot)}`, MESSAGES.StealWarning)
-end
-
 -- Point d'accroche de WindowService : chaque coup sur la porte d'une boutique.
-local function hitGate(player: Player, windowId: string, kind: string, model: Model): boolean
+local function hitGate(player: Player, _windowId: string, kind: string, model: Model): boolean
 	if kind ~= "Plot" or not BaseShieldService.IsOn() then
 		return true
 	end
@@ -264,19 +231,7 @@ local function hitGate(player: Player, windowId: string, kind: string, model: Mo
 		end
 		return false
 	end
-	return not BaseShieldService.IsShielded(player) or warnedFor(player, windowId, MESSAGES.Warning)
-end
-
-local function onBroken(info: WindowService.BreakInfo)
-	if info.Kind ~= "Plot" or not BaseShieldService.IsOn() then
-		return
-	end
-	local breaker = info.Breaker
-	local owner = PlotService.GetOwner(info.Model)
-	if owner == nil or owner == breaker or not BaseShieldService.IsShielded(breaker) then
-		return
-	end
-	clear(breaker, DataService.Get(breaker), MESSAGES.Dropped, "Warning")
+	return true
 end
 
 function BaseShieldService.TestAllowed(): boolean
@@ -358,9 +313,7 @@ end
 
 function BaseShieldService.Init()
 	WindowService.AddHitGate(hitGate)
-	WindowService.OnBroken(onBroken)
 	PvPService.OnTheftEnded(onTheftEnded)
-	PvPService.BreakerSteals = breakerSteals
 	PlotService.OnPlotAssigned(function(player: Player, _plot: Model)
 		refresh(player)
 	end)

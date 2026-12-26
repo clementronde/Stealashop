@@ -40,14 +40,13 @@ local MUTANTS = {
 	palierexpire = { SHIELD, "if before > serverNow() then finite(data.BaseShieldTier) or 1 else 1", "finite(data.BaseShieldTier) or 1" },
 	palierheritier = { SHIELD, "plot:SetAttribute(BaseShield.UntilAttribute, nil)\n\t\tplot:SetAttribute(BaseShield.TierAttribute, nil)\n\tend)", "plot:SetAttribute(BaseShield.UntilAttribute, nil)\n\tend)" },
 	porte = { SHIELD, "if left > 0 then\n\t\tif now", "if false then\n\t\tif now" },
-	avertir = { SHIELD, "return known\nend", "return true\nend" },
-	chute = { SHIELD, "or not BaseShieldService.IsShielded(breaker) then", "or true then" },
 	heritier = { SHIELD, "stopTimer(player)\n\t\tplot:SetAttribute(BaseShield.UntilAttribute, nil)", "" },
 	retour = { SHIELD, "PlotService.OnPlotAssigned(function(player: Player, _plot: Model)\n\t\trefresh(player)", "PlotService.OnPlotAssigned(function(player: Player, _plot: Model)" },
 	fin = { SHIELD, "if data == nil then\n\t\t\treturn\n\t\tend\n\t\tlocal left = (finite", "if true then\n\t\t\treturn\n\t\tend\n\t\tlocal left = (finite" },
 	minuteur = { SHIELD, "\tstopTimer(player)\n\ttimers[player] = task.delay", "\ttimers[player] = task.delay" },
 	depart = { SHIELD, "\t\tstopTimer(player)\n\t\tplot:", "\t\tplot:", SHIELD, "DataService.OnProfileReleasing(stopTimer)", "" },
-	impact = { "shared/RefusedHit.luau", "return not known", "return false" },
+	-- Cantin 26/12 : l'ancienne règle remise, le bouclier tombe à la porte cassée.
+	chute = { SHIELD, "\tWindowService.AddHitGate(hitGate)", "\tWindowService.AddHitGate(hitGate)\n\tWindowService.OnBroken(function(info) if info.Breaker and BaseShieldService.IsShielded(info.Breaker) then clear(info.Breaker, DataService.Get(info.Breaker), nil, \"Info\") end end)" },
 	refaite = { SHIELD, "WindowService.Rebuild(windowId)", "" },
 }
 if MUTANT then
@@ -147,8 +146,6 @@ end
 local GIFT = "You got robbed! Here's a FREE shield: nobody can rob your shop for 10m."
 local ENDED = "Your shield is over: other players can rob your shop again!"
 local AWAY = "Your shield ended while you were away: other players can rob your shop again!"
-local WARNING = "Breaking this door will end YOUR shield! Hit again to do it."
-local DROPPED = "You broke a player's door: your shield is gone!"
 
 -- Délais encore en attente dans plus de `seconds` s, pas annulés (tâches du faux Roblox) : ceux des boucliers.
 local function longTimers(seconds)
@@ -189,7 +186,7 @@ elseif not ON then
 	check(shopOf(ada):GetAttribute("BaseShieldTier") == nil and untilOf(ada) == nil and ada:GetAttribute("BaseShieldUntil") == nil and not Shield.IsShielded(ada) and #notifies(ada, "hield") == 0, "sans effet ni message")
 	check(longTimers(3000) == 0, "aucun délai")
 	check(Shield.Handle(ada, "/shield trial") == false and STORE[ada.UserId].BaseShieldTrial == nil, "/shield refusé")
-	check(breakDoor(ada, shopOf(bob), 300) and #notifies(ada, WARNING) == 0, "Ada casse une porte sans avertissement")
+	check(breakDoor(ada, shopOf(bob), 300), "Ada casse une porte")
 else
 	section("1. jamais pendant la protection débutant ni le tuto, ni pour un vol raté")
 	local ada = join("Ada", profile(3600))
@@ -305,19 +302,12 @@ else
 	end
 	check(STORE[ada.UserId].BaseShieldUntil == nil, "aucune durée refusée n'écrit")
 
-	section("6. le bouclier tombe si elle casse la porte d'un joueur, après un avertissement")
+	section("6. elle braque un joueur : bouclier gardé, aucun coup retenu, aucun mot (Cantin 26/12)")
 	Shield.GrantFor(ada, 259200)
 	check(math.abs(left(ada) - 259200) < 0.01, "72 h")
 	check(not WindowService.IsBroken(windowIdOf(shopOf(ada))), "achat porte cassée : porte refaite")
-	WindowService.GetFreePlotHP = function(model)
-		return if PlotService.IsBotPlot(model) then 5 else 0
-	end
-	local bot = PlotService.ReserveForBot("Botty")
-	advance(2) -- PV de sa porte relus
-	check(breakDoor(ada, bot, 60), "porte du bot cassée")
-	check(Shield.IsShielded(ada) and #notifies(ada, WARNING) == 0, "bot : bouclier gardé, aucun avertissement")
+	local before = #notifies(ada)
 	local plotB = shopOf(bob)
-	local idB = windowIdOf(plotB)
 	local counted = 0
 	WindowService.OnHit(function(player)
 		if player == ada then
@@ -325,27 +315,18 @@ else
 		end
 	end)
 	advance(3) -- débit du remote HitWindow
-	local function muted(model)
-		return RefusedHit.windowRefused({ Player = ada, Model = model, Kind = "Plot", WindowId = windowIdOf(model), Position = Vector3.new(), Now = serverNow() })
-	end
-	check(muted(plotB) == "ShieldWarning", "RefusedHit : premier coup sans impact")
-	check(muted(bot) == nil and muted(shopOf(ada)) ~= "ShieldWarning", "RefusedHit : pas sur la porte du bot, ni la sienne pour cette raison")
+	check(RefusedHit.windowRefused({ Player = ada, Model = plotB, Kind = "Plot", WindowId = windowIdOf(plotB), Position = Vector3.new(), Now = serverNow() }) == nil, "RefusedHit : premier coup avec son impact")
 	breakDoor(ada, plotB, 1)
-	check(muted(plotB) == nil, "RefusedHit : averti, le coup suivant garde son impact")
-	check(counted == 0 and #notifies(ada, WARNING) == 1 and Shield.IsShielded(ada), "premier coup : retenu et averti, bouclier gardé")
-	breakDoor(ada, plotB, 1)
-	check(counted == 1 and #notifies(ada, WARNING) == 1 and Shield.IsShielded(ada), "deuxième coup : compté, bouclier gardé")
-	advance(31)
-	check(muted(plotB) == "ShieldWarning", "RefusedHit : 31 s plus tard, de nouveau sans impact")
-	breakDoor(ada, plotB, 1)
-	check(counted == 1 and #notifies(ada, WARNING) == 2, "31 s sans frapper : avertie de nouveau")
+	check(counted == 1, "premier coup : compté")
 	check(breakDoor(ada, plotB, 300), "porte de Bob cassée")
 	advance(0.2)
-	check(untilOf(ada) == nil and STORE[ada.UserId].BaseShieldUntil == nil and not Shield.IsShielded(ada), "bouclier tombé, profil propre")
-	check(#notifies(ada, DROPPED) == 1, "Ada prévenue")
-	check(ada:GetAttribute("BaseShieldUntil") == nil and ada:GetAttribute("BaseShieldWarned") == nil and longTimers(3000) == 0, "attributs retirés, délai annulé")
-	check(muted(plotB) == nil, "RefusedHit : plus de bouclier, plus de coup retenu")
-	check(#notifies(ada, ENDED) == 0, "pas de message de fin en plus")
+	check(Shield.IsShielded(ada) and untilOf(ada) == STORE[ada.UserId].BaseShieldUntil and left(ada) > 259100, "bouclier gardé : parcelle et profil")
+	check(#notifies(ada) == before, "aucun message au sujet de son bouclier")
+	check(not breakDoor(bob, shopOf(ada), 60), "Bob ne casse toujours pas la sienne")
+	Shield.Handle(ada, "/shield reset")
+	STORE[ada.UserId].BaseShieldTrial = true
+
+	PlotService.ReserveForBot("Botty") -- une parcelle prise de plus pour la suite
 
 	section("7. arrivée sans parcelle libre : bouclier posé quand une parcelle se libère")
 	local eve = join("Eve", profile(3600, { BaseShieldUntil = serverNow() + 5000 }))
