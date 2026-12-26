@@ -237,8 +237,66 @@ local function isClosed(card: Card): boolean
 	return TheftScreens.IsClosed(card.Id) or def == nil or Monetization.RevengeOfferFor(def.Rarity) == nil
 end
 
+-- Clément, 26/12 : pendant un achat, les boutons des autres vols sont gris. Mêmes dégradés et contour, sans leur couleur ; ceux de Clément
+-- reviennent ensuite. Le texte et l'icône ne changent pas.
+local colored: { [Instance]: any } = setmetatable({}, { __mode = "k" }) :: any -- élément gris -> sa couleur
+
+local function toGray(color: Color3): Color3
+	local light = 0.299 * color.R + 0.587 * color.G + 0.114 * color.B
+	return Color3.new(light, light, light)
+end
+
+local function setGray(root: Instance, gray: boolean)
+	local button = elementOf(root, "GetBackButton")
+	if button == nil then
+		return
+	end
+	for _, name in { "Face", "InnerStroke" } do
+		local part = button:FindFirstChild(name)
+		local children: { Instance } = if part then part:GetChildren() else {}
+		for _, object in children do
+			if not (object:IsA("UIGradient") or object:IsA("UIStroke")) then
+				continue
+			end
+			local own = colored[object]
+			if gray and own == nil then
+				colored[object] = object.Color
+				if object:IsA("UIGradient") then
+					local points: { ColorSequenceKeypoint } = {}
+					for _, point in object.Color.Keypoints do
+						table.insert(points, ColorSequenceKeypoint.new(point.Time, toGray(point.Value)))
+					end
+					object.Color = ColorSequence.new(points)
+				else
+					object.Color = toGray(object.Color :: Color3)
+				end
+			elseif not gray and own ~= nil then
+				colored[object] = nil
+				;(object :: any).Color = own
+			end
+		end
+	end
+end
+
+local function paintGray(current: Shown)
+	local rows = current.Rows
+	if rows == nil then
+		return
+	end
+	local buying: Card? = nil
+	for _, card in current.Cards do
+		if card.Kind == "Revenge" and card.Phase ~= "Idle" and not card.Gone then
+			buying = card
+		end
+	end
+	for place = 1, #rows + 1 do
+		setGray(if place == 1 then current.Panel else rows[place - 1], buying ~= nil and current.Cards[place] ~= buying)
+	end
+end
+
 -- « ONE MOMENT... » : sur le bouton du panneau ; dans une ligne, à la place du nom du voleur (son bouton ne contient que le prix).
 local function paintAction(current: Shown)
+	paintGray(current)
 	for place, card in current.Cards do
 		local idle = card.Phase == "Idle" and not card.Gone
 		if card.Kind == "Revenge" and place == 1 then

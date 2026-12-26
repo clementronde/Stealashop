@@ -51,6 +51,14 @@ local function text(parent, name, value)
 	new("TextLabel", { Name = "F2R_Shadow_" .. name, Text = value }, parent)
 	return new("TextLabel", { Name = name, Text = value, TextColor3 = Color3.new(1, 1, 1) }, parent)
 end
+-- Le bouton vert de Clément : son dégradé et son contour.
+local GREEN, EDGE = Color3.fromRGB(80, 220, 60), Color3.fromRGB(180, 255, 150)
+local function buyButton(parent)
+	local button = new("Frame", { Name = "GetBackButton" }, parent)
+	new("UIGradient", { Name = "UIGradient", Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, EDGE), ColorSequenceKeypoint.new(1, GREEN) }) }, new("Frame", { Name = "Face" }, button))
+	new("UIStroke", { Name = "UIStroke", Color = EDGE }, new("Frame", { Name = "InnerStroke" }, button))
+	return button
+end
 -- La bande, sous le panneau : deux lignes d'une moitié. `without` : un élément laissé de côté dans Row_3.
 local function band(panel, without)
 	local others = new("Frame", { Name = "Others", Visible = false, Position = UDim2.new(0, 0, 1, 6), Size = UDim2.new(1, 0, 0, 90) }, panel)
@@ -60,7 +68,7 @@ local function band(panel, without)
 		text(row, "ItemName", "ITEM " .. index)
 		text(row, "ItemRate", "+$0/s")
 		new("ImageLabel", { Name = "ItemIcon", Image = "" }, row)
-		text(new("Frame", { Name = "GetBackButton" }, row), "PriceText", "0")
+		text(buyButton(row), "PriceText", "0")
 		if not (without and index == 3) then
 			new("TextButton", { Name = "Hit_GetBack", Size = UDim2.fromOffset(74, 46) }, row)
 		end
@@ -85,7 +93,7 @@ local function revengeScreen(kind)
 	text(panel, "ItemRate", "+$0/s")
 	text(panel, "CopyLabel", "YOU GET A COPY")
 	text(panel, "ActionLabel", "GET IT BACK")
-	text(new("Frame", { Name = "GetBackButton" }, panel), "PriceText", "0")
+	text(buyButton(panel), "PriceText", "0")
 	new("TextButton", { Name = "Hit_GetBack" }, panel)
 	new("TextButton", { Name = "Hit_Close" }, panel)
 	gui.Parent = PLAYER_GUI
@@ -150,6 +158,27 @@ local function line(place) -- « nom|prix » d'une place, ou « - » cachée
 		return "-"
 	end
 	return `{own(place, "ThiefName")}|{own(place, "PriceText")}`
+end
+-- « vert », « gris » ou « melange » : le bouton de chaque place (Clément, 26/12).
+local function tints()
+	local out = {}
+	for place = 1, 3 do
+		local button = root(place).GetBackButton
+		local list = { button.InnerStroke.UIStroke.Color }
+		for _, point in button.Face.UIGradient.Color.Keypoints do
+			table.insert(list, point.Value)
+		end
+		local gray, green = 0, 0
+		for index, color in list do
+			if math.abs(color.R - color.G) < 1e-4 and math.abs(color.G - color.B) < 1e-4 then
+				gray += 1
+			elseif math.abs(color.G - (if index == 3 then GREEN else EDGE).G) < 1e-4 then
+				green += 1
+			end
+		end
+		table.insert(out, if gray == #list then "gris" elseif green == #list then "vert" else "melange")
+	end
+	return table.concat(out, " ")
 end
 local function lines()
 	return if gui.Enabled then `{line(1)} {line(2)} {line(3)}` else "éteint"
@@ -318,6 +347,7 @@ click(1)
 click(2)
 buys("bob1", "Row_2 demande le vol de Bob, une seule fois, et lui seul")
 check(own(2, "ThiefName") == "ONE MOMENT..." and own(2, "PriceText") == "49" and own(1, "ActionLabel") == "GET IT BACK" and own(3, "ThiefName") == "DAN", "« ONE MOMENT... » sur la ligne touchée seulement")
+check(tints() == "gris vert gris", `achat de Bob en cours : les deux autres boutons gris ({tints()})`)
 answer("bob1", "Opened")
 offer("eve1", 304, "Eve", mythic, 500000, 99)
 fine(20)
@@ -328,6 +358,7 @@ buys("", "fenêtre ouverte : les autres boutons ne demandent rien")
 answer("bob1", "Cancelled")
 fine(0.2)
 is("CY|99 BOB|49 DAN|19", "annulé : la ligne reste, la quatrième attend toujours")
+check(tints() == "vert vert vert", `annulé : les couleurs de Clément reviennent ({tints()})`)
 fine(1.1)
 click(3)
 buys("dan1", "Row_3 demande le vol de Dan")
@@ -341,6 +372,7 @@ answer("dan1", "Busy")
 fine(1.3)
 click(1)
 buys("cy1", "le panneau demande le vol de Cy")
+check(tints() == "vert gris gris", `achat du panneau : les deux lignes grises ({tints()})`)
 
 print("\n== Acheté : la ligne part, la quatrième entre, la plus forte passe en grand")
 answer("cy1", "Opened")
@@ -349,6 +381,7 @@ answer("cy1", "Display")
 fine(0.05)
 is("EVE|99 BOB|49 DAN|19", "Eve, 500 000 $/s, prend la grande place")
 check(own(1, "ItemRate") == "+$500K/s", "avec son revenu")
+check(tints() == "vert vert vert", `achat fini : plus rien de gris ({tints()})`)
 click(1)
 buys("", "0,05 s après le changement : ce doigt visait l'offre d'avant")
 fine(0.6)

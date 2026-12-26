@@ -52,11 +52,11 @@ local STRENGTH_TEXT = "Strength %s"
 
 -- V0 proposé, absent du doc : couleurs prises dans la planche de style (10.6), à valider par Clément.
 -- Vert = celui de l'exemple de Clément sur BB_StoreInfo (#91F630, le vert des prix) ; orange =
--- « améliorations » (#FF8C1A) ; rouge = « fermer » (#E8413C).
+-- « améliorations » (#FF8C1A) ; rouge = #FF7A75, plus clair (Clément, 26/12, relevé sur son image).
 AdvicePanel.Colors = {
 	Green = Color3.fromHex("#91F630"),
 	Orange = Color3.fromHex("#FF8C1A"),
-	Red = Color3.fromHex("#E8413C"),
+	Red = Color3.fromHex("#FF7A75"),
 } :: { [Level]: Color3 }
 
 local ORANGE_FROM: number = Balance.StorePanel.OrangeFrom -- 50 % (5.3)

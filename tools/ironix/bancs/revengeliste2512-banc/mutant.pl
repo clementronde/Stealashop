@@ -25,6 +25,8 @@ my %m = (
 	coupe => ['local band = if listOn then panel:FindFirstChild("Others") else nil
 	if band == nil or', 'local band = panel:FindFirstChild("Others")
 	if band == nil or'],
+	gris => ['buying ~= nil and current.Cards[place] ~= buying', 'false'],
+	rendu => ['(object :: any).Color = own', '(object :: any).Color = object.Color'],
 	incomplete => ['not row:IsA("GuiObject") or button == nil or not button:IsA("GuiButton") then', 'not row:IsA("GuiObject") then'],
 );
 if ($nom eq 'liste') { print join(' ', sort keys %m), "\n"; exit 0; }
