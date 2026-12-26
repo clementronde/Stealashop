@@ -132,7 +132,7 @@ for _, on in { false, true } do
 	same(Items.Secrets[1].Id, TOILET, tag .. " : les Toilettes en or")
 	same(Formulas.ItemIncome(TOILET), 24414062500000, tag .. " : Toilettes 24,4 T $/s")
 	same(Items.ByZone[6].Secret, nil, tag .. " : la zone 6 ne range pas de Secret à elle")
-	same(Index.Total, if on then 85 else 73, tag .. " : objets de l'Index")
+	same(Index.Total, if on then 84 else 72, tag .. " : objets de l'Index")
 	local owned = {}
 	for _, item in Index.ByZone[6] do owned[item.Id] = 1 end
 	check(Index.IsZoneComplete(owned, 6), tag .. " : zone 6 complète avec tous ses objets")

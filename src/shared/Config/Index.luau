@@ -24,14 +24,15 @@
 --   Index.Attribute    « IndexDiscovered » : attribut du Player posé par IndexService, lu par
 --                       IndexController (texte d'Index.Encode)
 --   Index.ZoneCount     les zones ouvertes du couloir (Config/Zones), onglets Zone1Tab à Zone6Tab
---   Index.Total         objets du catalogue, Secrets compris (83) : le compteur « 23 / 83 discovered »
---                       (a497 : sans les objets hors tirage, Items.Item.OutOfDraw ; Index.Listed = ces objets)
+--   Index.Total         objets rangés dans une zone, gros lots compris : le compteur « 23 / 144 »
+--                       (a497 : sans les objets hors tirage, Items.Item.OutOfDraw ; Cantin 26/12 : sans les objets sans
+--                       zone, qui n'ont de carte dans aucune, les Toilettes en or ; Index.Listed = ces objets)
 --   Index.ByZone[zone]  objets de la zone, dans l'ordre du catalogue, objet du tuto compris (le Pot de
 --                       nouilles compte en zone 1 : 13 objets, comme la maquette « MINI MART 9 / 13 »)
---   Index.Secrets       les Secrets (onglet SecretsTab) : hors des zones, comptés dans le total
+--   Index.Secrets       les Secrets sans zone (onglet SecretsTab des vieux écrans) : hors des zones et du total
 --   Index.CountZone(discovered, zone) -> (trouvés, total)
 --   Index.CountSecrets(discovered) -> (trouvés, total)
---   Index.CountAll(discovered) -> number                 objets du catalogue découverts
+--   Index.CountAll(discovered) -> number                 objets d'Index.Listed découverts
 --   Index.IsZoneComplete(discovered, zone) -> boolean    tous les objets de la zone (les Secrets n'en
 --                                                        font partie d'aucune)
 --   Index.CompletedZones(discovered) -> { number }       zones complètes, dans l'ordre
@@ -89,11 +90,11 @@ for _, item in Items.List do
 	if item.OutOfDraw then
 		continue
 	end
-	table.insert(listed, item)
 	local zone = item.Zone
 	if zone == nil then
-		table.insert(secrets, item)
+		table.insert(secrets, item) -- Cantin 26/12 : pas dans le total (aucune page ne le montre) ; il reste gagnable et gardé au profil
 	else
+		table.insert(listed, item)
 		local list = byZone[zone]
 		assert(list ~= nil, `Config.Index : {item.Id} en zone {zone}, hors des {ZONE_COUNT} zones de Config/Zones`)
 		table.insert(list, item)

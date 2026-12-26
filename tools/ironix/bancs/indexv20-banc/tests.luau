@@ -55,14 +55,14 @@ if SCENARIO == "table" then
 		end
 	end
 	check(#unused == 0, `aucune entrée sans objet : {table.concat(unused, ", ")}`)
-	section("le compteur : 145, dont un objet sans zone")
+	section("le compteur : 144, sans l'objet sans zone (Cantin 26/12)")
 	local extra = {}
 	for _, item in Index.Listed do
 		if not inZone[item.Id] then
 			table.insert(extra, item.Id)
 		end
 	end
-	check(Index.Total == 145 and #extra == 1 and extra[1] == "Secret_ToilettesEnOr", `Index.Total {Index.Total} ; hors des sections : {table.concat(extra, ", ")}`)
+	check(Index.Total == 144 and #extra == 0 and #Index.Secrets == 1 and Index.Secrets[1].Id == "Secret_ToilettesEnOr" and Index.CountAll({ Secret_ToilettesEnOr = 1, Z1_ChocolatDeDubai = 1 }) == 1 and Index.Encode({ Secret_ToilettesEnOr = 1 }) == "Secret_ToilettesEnOr", `Index.Total {Index.Total} ; hors des sections : {table.concat(extra, ", ")}`)
 	summary(`scénario {SCENARIO}`)
 	return
 end
@@ -214,7 +214,7 @@ if not ON then
 		section("coupé mais renommé UI_Index : l'Index d'avant l'ouvre, sans le rendu de la v20 (dit dans le rapport)")
 		local list = at(gui, "List")
 		check(gui.Enabled == true and #zoneFrames(list) == 12, "l'écran s'ouvre et se remplit")
-		check(at(cardOf(list, 1, "Z1_ChocolatDeDubai"), "ItemName").Text == "Dubai Chocolate" and at(gui, "Counter").Text == "UNLOCKED 23 / 145", "textes de l'Index d'avant : nom sur une ligne, « UNLOCKED 23 / 145 »")
+		check(at(cardOf(list, 1, "Z1_ChocolatDeDubai"), "ItemName").Text == "Dubai Chocolate" and at(gui, "Counter").Text == "UNLOCKED 23 / 144", "textes de l'Index d'avant : nom sur une ligne, « UNLOCKED 23 / 144 »")
 		check(at(at(list, "Zone_3"), "ZoneHeader.Backdrop").Image == at(at(list, "Zone_1"), "ZoneHeader.Backdrop").Image, "le même fond pour toutes les zones")
 		summary(`scénario {SCENARIO}`)
 		return
@@ -225,7 +225,7 @@ if not ON then
 	check(f2r.Enabled == true and #zoneFrames(list) == zones, `UI_Index_F2R ouvert, {zones} zones`)
 	check(at(cardOf(list, 1, "Z1_ChocolatDeDubai"), "ItemName").Text == "Dubai Chocolate" and at(cardOf(list, 1, "Z1_ChocolatDeDubai"), "Rarity").Text == "COMMON", "cartes d'avant (« Dubai Chocolate », « COMMON »)")
 	check(at(at(list, "Zone_1"), "ZoneName").Text == "MINI MART" and at(at(list, "Zone_1"), "ZoneCount").Text == "11/12", "en-tête d'avant")
-	check(at(f2r, "Counter").Text == (if SCENARIO == "prod" then "UNLOCKED 23 / 73" else "UNLOCKED 23 / 145"), `compteur d'avant « {at(f2r, "Counter").Text} »`)
+	check(at(f2r, "Counter").Text == (if SCENARIO == "prod" then "UNLOCKED 23 / 72" else "UNLOCKED 23 / 144"), `compteur d'avant « {at(f2r, "Counter").Text} »`)
 	check(at(f2r, "ZonePrizeName").Text == "WRENCH", "prix d'avant « WRENCH »")
 	check(#USER_INPUT.InputChanged.handlers + #USER_INPUT.InputBegan.handlers + #USER_INPUT.InputEnded.handlers == listeningClosed, "aucune écoute d'entrée de plus")
 	if gui then
@@ -248,13 +248,13 @@ check(preview.Enabled == false and snapshot(preview) == previewDelivered, "_PHON
 check(#zoneFrames(list) == 12 and at(list, "ZoneSection").Visible == false, "12 sections, modèle caché")
 
 if SCENARIO == "dev" then
-	check(bar.Counter.Text == "23 / 145" and at(cardOf(list, 1, "Z1_ChocolatDeDubai"), "ItemName").Text == "Dubai\nChocolate", `réglages du DEV : la v20 remplie, « {bar.Counter.Text} »`)
+	check(bar.Counter.Text == "23 / 144" and at(cardOf(list, 1, "Z1_ChocolatDeDubai"), "ItemName").Text == "Dubai\nChocolate", `réglages du DEV : la v20 remplie, « {bar.Counter.Text} »`)
 	summary(`scénario {SCENARIO}`)
 	return
 end
 
 if SCENARIO == "renomme" then
-	check(at(cardOf(list, 1, "Z1_ChocolatDeDubai"), "ItemName").Text == "Dubai\nChocolate" and bar.Counter.Text == "23 / 145", "rempli comme la v20")
+	check(at(cardOf(list, 1, "Z1_ChocolatDeDubai"), "ItemName").Text == "Dubai\nChocolate" and bar.Counter.Text == "23 / 144", "rempli comme la v20")
 	check(gui:GetAttribute("Blur") == nil and gui:GetAttribute("HideHud") == nil, "UI_Index : listes de Config/UiMotion, aucun attribut posé")
 	section("un vieil Index arrivé après reste éteint")
 	local late = buildIndexF2RGui(playerGui, "UI_Index_F2R")
@@ -369,7 +369,7 @@ do
 end
 
 section("compteur, barre, pastilles, onglets")
-check(both(bar, "Counter", "23 / 145") and near(at(bar, "Fill").Size.X.Scale, 23 / 145, 1e-6), `« {bar.Counter.Text} »`)
+check(both(bar, "Counter", "23 / 144") and near(at(bar, "Fill").Size.X.Scale, 23 / 144, 1e-6), `« {bar.Counter.Text} »`)
 check(claimAll.Visible == true and bar.Visible == false and both(claimAll, "Label", "CLAIM ALL (1)"), "CLAIM ALL (1) à la place de la barre")
 local world, mutations = at(gui, "Tabs.WorldTab"), at(gui, "Tabs.MutationsTab")
 check(world.Pressed.Visible == true and mutations.Pressed.Visible == false and near(at(world, "Label").Position.Y.Scale, 0.2213, 1e-6), "WORLD enfoncé, à sa place")
@@ -493,7 +493,7 @@ flush()
 advance(0.3)
 bag = cardOf(list, 1, "Z1_SachetSurprise")
 check(both(bag, "ItemName", "Mystery\nBag") and place(at(bag, "ItemName"), 0.057545, 0.050005, 0.88491, 0.306985) and at(bag, "Icon").Visible == true and both(at(list, "Zone_1.ZoneHeader"), "ZoneCount", "12/12"), "objet découvert écran ouvert : nom coupé, de L1 à L2, 12/12")
-check(both(claimAll, "Label", "CLAIM ALL (1)") and both(bar, "Counter", "24 / 145"), "CLAIM ALL (1), « 24 / 145 »")
+check(both(claimAll, "Label", "CLAIM ALL (1)") and both(bar, "Counter", "24 / 144"), "CLAIM ALL (1), « 24 / 144 »")
 click(claimAll)
 flush()
 advance(1.2)
@@ -504,7 +504,7 @@ section("MUTATIONS")
 click(mutations)
 advance(0.3)
 check(mutations.Pressed.Visible == true and zp.Visible == false and y() == 0 and #zoneFrames(list) == 12, "onglet enfoncé, prix caché, retour à la zone 1")
-check(both(cardOf(list, 1, "Z1_ChocolatDeDubai"), "ItemName", "Dubai\nChocolate") and both(cardOf(list, 1, "Z1_BoissonSigma"), "ItemName", "???") and both(at(list, "Zone_1.ZoneHeader"), "ZoneCount", "1/12") and both(bar, "Counter", "1 / 145"), "seul l'objet muté est montré, 1/12, « 1 / 145 »")
+check(both(cardOf(list, 1, "Z1_ChocolatDeDubai"), "ItemName", "Dubai\nChocolate") and both(cardOf(list, 1, "Z1_BoissonSigma"), "ItemName", "???") and both(at(list, "Zone_1.ZoneHeader"), "ZoneCount", "1/12") and both(bar, "Counter", "1 / 144"), "seul l'objet muté est montré, 1/12, « 1 / 144 »")
 check(near(at(bar, "Fill").Size.X.Scale, 0.045, 1e-6), "barre jamais plus petite que 0,045")
 click(world)
 advance(0.3)

@@ -258,7 +258,7 @@ for _, case in OFF_CASES do
 	local tag, W = case[1], world(case[2], case[3])
 	local Items, Index, ItemOdds, Rarities, Zones = W.config("Items"), W.config("Index"), W.shared("ItemOdds"), W.config("Rarities"), W.config("Zones")
 	bounds(W, 6, tag)
-	same(Index.Total, 73, tag .. " : objets de l'Index")
+	same(Index.Total, 72, tag .. " : objets de l'Index")
 	same(ItemOdds.OneIn(TOILET), 3600, tag .. " : Toilettes en or 1 in 3,600")
 	same(W.config("Formulas").ItemIncome(TOILET), 24414062500000, tag .. " : Toilettes en or 24,4 T $/s")
 	same(Rarities.FirstZone.Divine, nil, tag .. " : aucune zone à Divin")
@@ -307,7 +307,7 @@ for _, state in STATES do
 	local Items, Index, Formulas, Rarities, Zones = W.config("Items"), W.config("Index"), W.config("Formulas"), W.config("Rarities"), W.config("Zones")
 	local Upgrades, Cosmetics, ZoneLuckScale, StoreHazards = W.config("Upgrades"), W.config("Cosmetics"), W.shared("ZoneLuckScale"), W.config("StoreHazards")
 	bounds(W, last, tag)
-	same(Index.Total, 73 + 12 * (last - 6), tag .. " : objets de l'Index")
+	same(Index.Total, 72 + 12 * (last - 6), tag .. " : objets de l'Index")
 	same(W.shared("ItemOdds").OneIn(TOILET), 3600, tag .. " : Toilettes en or toujours 1 in 3,600")
 	same(Zones[6].WindowHP, 101694915, tag .. " : PV de la zone 6 inchangés")
 	same(Index.RarityFinds.Speed[6], 6000000000, tag .. " : prime de la zone 6 inchangée")
@@ -396,10 +396,10 @@ local SHELF = { Epic = 38.9, Legendary = 36.4, Mythic = 24.235, Secret = 0.465 }
 -- Last : dernière zone ouverte ; Odds, Counts : par zone ; Total : objets de l'Index ; Absents : liste envoyée au client ; Draws : { zone,
 -- chances du rayon, gros lot, objets } ; Empty : raretés sans objet de la dernière zone.
 local PLACES = {
-	{ Tag = "place du 23/12", Left = LEFT, Last = 11, Total = 73 + 12 + 12 + 10 + 11 + 5, Absents = 22, Counts = { [8] = 12, [9] = 10, [10] = 11, [11] = 5 },
+	{ Tag = "place du 23/12", Left = LEFT, Last = 11, Total = 72 + 12 + 12 + 10 + 11 + 5, Absents = 22, Counts = { [8] = 12, [9] = 10, [10] = 11, [11] = 5 },
 		Odds = { [7] = FULL, [8] = FULL, [9] = FULL, [10] = FULL, [11] = "Epic 38.900, Legendary 61.100" }, Empty = { "Mythic", "Secret", "Divine" },
 		Draws = { { 9, SHELF, "Z9_MarteauDeThor", 10 }, { 10, SHELF, "Z10_MasqueDeToutankhamon", 11 }, { 11, { Epic = 38.9, Legendary = 61.1 }, nil, 5 } } },
-	{ Tag = "place du 24/12", Left = TODAY, Last = 12, Total = 73 + 12 + 12 + 10 + 11 + 9 + 3, Absents = 15, Counts = { [8] = 12, [9] = 10, [10] = 11, [11] = 9, [12] = 3 },
+	{ Tag = "place du 24/12", Left = TODAY, Last = 12, Total = 72 + 12 + 12 + 10 + 11 + 9 + 3, Absents = 15, Counts = { [8] = 12, [9] = 10, [10] = 11, [11] = 9, [12] = 3 },
 		Odds = { [7] = FULL, [8] = FULL, [9] = FULL, [10] = FULL, [11] = FULL, [12] = "Legendary 75.300, Mythic 24.700" }, Empty = { "Epic", "Secret", "Divine" },
 		Draws = { { 11, SHELF, "Z11_DragonDeFeu", 9 }, { 12, { Legendary = 75.3, Mythic = 24.7 }, nil, 3 } } },
 }
@@ -449,7 +449,7 @@ end
 do
 	-- Tout livré : rien ne change ; sans la livraison lisible (client sans attribut) : la zone complète.
 	for tag, W in { ["tout livré"] = world(ALL, 0, nil, {}), ["client, tout livré"] = world(ALL, 0, nil, nil, "client", ""), ["client sans attribut"] = world(ALL, 0, nil, nil, "client") } do
-		same(#W.config("Zones"), 12, tag .. " : 12 zones"); same(W.config("Index").Total, 145, tag .. " : tous les objets")
+		same(#W.config("Zones"), 12, tag .. " : 12 zones"); same(W.config("Index").Total, 144, tag .. " : tous les objets")
 		for zone = 7, 11 do same(odds(W, zone), FULL, `{tag} : chances de la zone {zone}`) end
 	end
 	-- Un modèle posé plus tard entre tout seul au serveur suivant.
