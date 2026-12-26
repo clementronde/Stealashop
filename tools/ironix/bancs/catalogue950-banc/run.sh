@@ -74,19 +74,19 @@ prepare() { # prepare <copie> <true|false> <ids|zero>
 	perl -pi -e "s/^(\\t)Luck3OnHold = (true|false),/\${1}Luck3OnHold = false,/" "$F"
 	for pair in DoubleCash:9402 CashTier4:9404 CashTier8:9408 CashTier16:9416; do
 		key="${pair%%:*}"; id="${pair##*:}"
-		perl -pi -e "s/(\\{ Key = \"$key\", Id = )\\d+,/\${1}$id,/" "$M"
+		perl -pi -e "s/(\\{ Key = \"$key\", Id = )[^,]+,/\${1}$id,/" "$M"
 		grep -q "Key = \"$key\", Id = $id," "$M" || { echo "  Id de banc $id pas posé"; return 1; }
 	done
 	if [ "$IDS" = "ids" ]; then
 		for pair in CashTier32:9432 CashTier64:9464 DoubleLuck:9500 ServerCash2:9612 ServerCash4:9614 ServerCash8:9618 ServerSpeed2:9622 ServerSpeed4:9624 ServerSpeed8:9628; do
 			key="${pair%%:*}"; id="${pair##*:}"
-			perl -pi -e "s/(\\{ Key = \"$key\", Id = )\\d+,/\${1}$id,/" "$M"
+			perl -pi -e "s/(\\{ Key = \"$key\", Id = )[^,]+,/\${1}$id,/" "$M"
 			grep -q "Key = \"$key\", Id = $id," "$M" || { echo "  Id de banc $id pas posé"; return 1; }
 		done
 	else
 		# Passe id0 (17/12 tard : les vrais Ids sont dans le dépôt) : elle pose elle-même Id 0 sur sa copie.
 		for key in CashTier32 CashTier64 DoubleLuck ServerCash2 ServerCash4 ServerCash8 ServerSpeed2 ServerSpeed4 ServerSpeed8; do
-			perl -pi -e "s/(\\{ Key = \"$key\", Id = )\\d+,/\${1}0,/" "$M"
+			perl -pi -e "s/(\\{ Key = \"$key\", Id = )[^,]+,/\${1}0,/" "$M"
 			grep -q "Key = \"$key\", Id = 0," "$M" || { echo "  $key : Id 0 pas posé"; return 1; }
 		done
 	fi
