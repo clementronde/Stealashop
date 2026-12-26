@@ -178,8 +178,8 @@ local RARITY_LOOKS: { [string]: CardLook } = {
 }
 local NIGHT, DAY = "Night", "Day" -- Id de Admin.Events
 local NIGHT_PHASE, NIGHT_ENDS_AT = "NightPhase", "NightPhaseEndsAt" -- attributs du Workspace (NightCycleService)
--- Attribut du Workspace posé dès l'annonce de l'arrivée (TruckEventService, FortuneTowerService) : à arrêter aussi, avant même le modèle.
-local COMING: { [string]: string } = { Truck = "TruckPosition", Fortune = "VaultPosition" }
+-- Attribut du Workspace posé dès l'annonce de l'arrivée (TruckEventService, ArmoredVanService, FortuneTowerService) : à arrêter aussi, avant même le modèle.
+local COMING: { [string]: string } = { Truck = "TruckPosition", Van = "VanPosition", Fortune = "VaultPosition" }
 local ALL_MARGIN = 0.5 -- s de plus que Admin.EventsAll.Cooldown entre deux StartEventAll
 
 local localPlayer = Players.LocalPlayer

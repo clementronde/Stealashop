@@ -5929,7 +5929,7 @@ local Features = {
 	-- joueur : la scène du camion, mêmes plans, mêmes durées, mêmes refus (vol, poursuite, ouverture, tuto), même protection. Le serveur
 	-- prévient 1 s avant, le fourgon part donc 1 s plus tard. Réglages Config/ArmoredVan.Cutscene, attributs VanPosition et VanSpawnedAt
 	-- du Workspace. Sans effet si ArmoredVan est coupé. Lu à chaque départ. false = le fourgon part comme avant, sans caméra.
-	VanCutscene = false,
+	VanCutscene = true,
 	VanCutsceneDev = true,
 }
 
