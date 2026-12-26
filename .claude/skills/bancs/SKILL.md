@@ -114,11 +114,10 @@ Lire l'échec, puis choisir. Une minute de lecture, pas un chantier.
 
 ## Typecheck A/B
 
-Deux copies du code (avant, après) :
 ```
-git archive <rev> src | tar -x -C <A>      # idem <B>
-bash /c/Users/ironi/AppData/Local/Claude-Data/claude_pzs8sxrjxfjjc/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3/typecheck.sh <A> <B>
+python tools/ironix/verif-types.py <avant> <après>     # commits, branches, ou dossiers contenant src/ ; un seul argument : depuis origin/main
 ```
-- Référence au 22/12 : ancien solveur 28, nouveau 1 (`Audio61.luau` de Clément), « require inconnus : 0 ». Il ne faut pas de nouvelle erreur entre A et B.
-- Ne pas se fier à `tools/ironix/bancs/notes/typecheck.sh` (copie du dépôt) tant qu'elle n'est pas réparée : elle sort des milliers d'« Unknown require » (code 4). Code 3 = analyse plantée ou coupée : rien n'a été vérifié.
-- Un dossier de travail par agent : `TYPECHECK_DIR=<dossier>`.
+- Rien à préparer ni à extraire. Chaque version n'est analysée qu'une fois sur ce PC : le même code redonne son résultat en une seconde, un octet changé relance l'analyse (26/12).
+- Code 0 : aucune erreur nouvelle. 1 : erreurs nouvelles, listées. 2, 3 ou 4 : **rien n'a été vérifié**, lire le message.
+- Référence au 22/12 : ancien solveur 28, nouveau 1 (`Audio61.luau` de Clément), « require inconnus 0 ».
+- Secours, même résultat mais deux à trois fois plus long : `typecheck.sh <A> <B>` du dossier des notes, sur deux copies de `src`. Pas `tools/ironix/bancs/notes/typecheck.sh` ni `typecheck2.sh` : cassés sur ce PC.
