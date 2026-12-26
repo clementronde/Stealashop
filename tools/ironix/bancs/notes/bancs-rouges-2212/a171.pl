@@ -47,6 +47,8 @@ if (/"G2f il n'a capturé personne/ or /"G5b attrapé \(avant : le mur/) {
 # a123/hook et prodon : FortuneTowerController lit UserInputService depuis l'arrivée du coffre (L-1050 point 16) ; absent de ce faux Roblox.
 if (/"A3a repli BB_WindowHP/ or /^setFeature\("FortuneTower", true\)/m) {
 	s/^(\t\tAnimationClipProvider = AnimationClipProvider,\n)/$1\t\tUserInputService = { PreferredInput = "KeyboardAndMouse" },\n/m or die "a171.pl : services du faux Roblox introuvables\n";
+	# Coffre cassé : contour retiré pour de bon (beb14c944, 25/12), plus seulement éteint.
+	s/vault\.OutlineHighlight\.Enabled == false/vault:FindFirstChild("OutlineHighlight") == nil/;
 	$n++;
 }
 if ($n) { open(my $o, ">>", $ENV{PATCH_OK}); }
