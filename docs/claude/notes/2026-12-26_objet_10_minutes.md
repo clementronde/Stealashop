@@ -1,7 +1,7 @@
 # Objet gratuit à 10 minutes : besoin code (pour Cantin)
 
 Demande de Clément du 25/12. Planche : `planche.jpg`, vues seules dans `vues/`.
-**Clément a choisi A, le Robot Dog (26/12).** Aucun nom existant ne change. Rien n'est posé dans Studio.
+**EN PAUSE (Clément, 26/12) : ne rien coder, il ne voit pas la différence avec le Hoverboard.** Aucun nom existant ne change. Rien n'est posé dans Studio.
 
 ## Ce qui existe déjà (origin/main `28a0b281`, 25/12)
 
