@@ -74,7 +74,7 @@ local function main()
 		if string.sub(spec.Name, 1, 9) == "ToolIdle_" then CLIPS[spec.Name] = { 2, {}, {}, true } end -- une attente boucle
 		new("Animation", { Name = spec.Name, AnimationId = "rbxassetid://" .. (1000 + index) }, animations)
 	end
-	check(#Contract.Player == 350, `contrat du joueur : {#Contract.Player} animations posées (350 attendues, 343 et 7 à venir)`)
+	check(#Contract.Player == 351, `contrat du joueur : {#Contract.Player} animations posées (351 attendues, 343, 7 à venir et SwingBat_Full)`)
 	local soundFolder = folder(assets.Sounds, "Player")
 	new("Sound", { Name = "HitWindow_Impact" }, soundFolder)
 	new("Sound", { Name = "HitWindowHeavy_Impact" }, soundFolder)
@@ -230,10 +230,10 @@ local function main()
 		step(1)
 		local depart = VIVANTES[animator]
 		if not ON then
-			check(depart == 384, `coupé : {depart} pistes à l'apparition (384 : les 350 du contrat et 34 d'ailleurs), au-delà des 256`)
+			check(depart == 385, `coupé : {depart} pistes à l'apparition (385 : les 351 du contrat et 34 d'ailleurs), au-delà des 256`)
 		else
-			-- 47 hors armes, 6 des poings (3 coups, 2 corps entier, la joie), 34 d'ailleurs, et l'attente des 4 armes HoldIdle (24/12, banc armes14).
-			check(depart == 91, `apparition, poings équipés : {depart} pistes (91 attendues)`)
+			-- 48 hors armes (SwingBat_Full comprise), 6 des poings (3 coups, 2 corps entier, la joie), 34 d'ailleurs, et l'attente des 4 armes HoldIdle (24/12, banc armes14).
+			check(depart == 92, `apparition, poings équipés : {depart} pistes (92 attendues)`)
 			local function change(id)
 				LOCAL:SetAttribute("EquippedTool", id)
 				enMain(id)
@@ -286,7 +286,7 @@ local function main()
 			LOCAL.Character = model
 			LOCAL.CharacterAdded:Fire(model)
 			step(0.3)
-			check(VIVANTES[fresh] == 92, `réapparition : {VIVANTES[fresh]} pistes (92 : 47, les 7 de la hache d'obsidienne, 34 d'ailleurs, 4 attentes tenues)`)
+			check(VIVANTES[fresh] == 93, `réapparition : {VIVANTES[fresh]} pistes (93 : 48, les 7 de la hache d'obsidienne, 34 d'ailleurs, 4 attentes tenues)`)
 			enMain("ObsidianAxe")
 			local t = now()
 			tool.Activated:Fire()

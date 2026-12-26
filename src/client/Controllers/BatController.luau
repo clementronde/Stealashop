@@ -12,6 +12,9 @@
 --       - marqueur pas arrivé après Bat.ImpactMaxWait s : le coup part quand même ;
 --       - au moment d'envoyer, la batte doit être encore en main et le personnage vivant, sinon le
 --         coup est abandonné (le serveur l'aurait refusé).
+--     Corps entier (Clément 26/12, Features.BatFullSwing / …Dev) : à l'arrêt, SwingBat_Full à la place de SwingBat ; le joueur qui se
+--     met à marcher pendant ce coup le finit en SwingBat, au même moment du geste (Shared/Anim/BodyHits, la règle des armes). Même
+--     marqueur Impact, un seul coup. Coupé, ou SwingBat_Full pas livrée : SwingBat toujours.
 --     Même dans le vide : c'est le serveur qui choisit la cible. Le son du coup est celui du
 --     marqueur (MarkerSounds : SwingBat_Impact, un souffle, joué par AnimationController). Coup qui
 --     touche (vague 26) : Bat.HitSound (SwingBat_Hit) en 3D sur la cible, chez chaque client, quand
@@ -47,6 +50,7 @@ local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -66,6 +70,7 @@ local function optionalConfig(name: string): any
 end
 local Features: any = optionalConfig("Features")
 local ProductIds: any = optionalConfig("ProductIds")
+local AnimFeel: any = optionalConfig("AnimFeel")
 -- Cantin 28/11, variante A : Config/Weight.HugeSize (Features.HugeWeightSize / HugeWeightSizeDev) ; illisible : coupé.
 local HUGE_SIZE: boolean = (function(): boolean
 	local ok, on = pcall(function(): boolean
@@ -135,6 +140,7 @@ local DROP_ID_ATTRIBUTE = "DropId"
 local BAT_DROP_ATTRIBUTE = "BatDrop"
 -- Contrat 2.4.
 local SWING_ANIMATION = "SwingBat"
+local SWING_FULL = "SwingBat_Full" -- corps entier, à l'arrêt
 local SWING_SOUND = "SwingBat_Impact" -- le souffle (MarkerSounds.Player)
 local STUNNED_ANIMATION = "Stunned"
 local KNOCKBACK_ANIMATION = "Knockback"
@@ -414,11 +420,13 @@ end
 
 local CatchReach: any = sharedModule("CatchReach")
 local RefusedHit: any = sharedModule("RefusedHit")
-local StrikeFeel: any = (function(): any
-	local module = Shared.Anim:FindFirstChild("StrikeFeel")
+local function animModule(name: string): any
+	local module = Shared.Anim:FindFirstChild(name)
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
-end)()
+end
+local StrikeFeel: any = animModule("StrikeFeel")
+local BodyHits: any = animModule("BodyHits")
 
 local function seenHitOn(): boolean
 	return CatchReach ~= nil and RefusedHit ~= nil and featureOn("BatSeenHit") and featureOn("BatServerRewind")
@@ -571,6 +579,64 @@ local function sendSwing(swing: PendingSwing)
 	end
 end
 
+-- Le geste : corps entier à l'arrêt, haut du corps en mouvement (BatFullSwing) ---------------------
+
+local body: any = nil -- session de BodyHits ; nil : module absent ou AnimationController trop ancien, SwingBat toujours
+local relay: AnimationTrack? = nil -- SwingBat qui a pris la suite du SwingBat_Full en cours : c'est elle qui se voit
+
+-- Le joueur marche, ou court sur le tapis : le corps entier ferait glisser ses jambes.
+local function isMoving(): boolean
+	local character = player.Character
+	local humanoid = if character then character:FindFirstChildOfClass("Humanoid") else nil
+	return player:GetAttribute("TrainingMachine") ~= nil
+		or (humanoid ~= nil and humanoid.MoveDirection.Magnitude > AnimFeel.MovingKick.MoveThreshold)
+end
+
+local function newBody(): any
+	local api: any = animation
+	if BodyHits == nil or AnimFeel == nil or api == nil or type(api.SwapPlayer) ~= "function" or type(api.HasPlayer) ~= "function" then
+		return nil
+	end
+	return BodyHits.new({
+		Play = play,
+		PlayAt = api.PlayPlayerAt,
+		Stop = api.StopPlayer,
+		Swap = function(from: string, to: string, shift: number, fade: number)
+			relay = (api.SwapPlayer :: any)(from, to, shift, fade)
+		end,
+		-- Étourdi : Knockback ou Stunned joue, SwingBat ne se relance pas par-dessus.
+		Moving = function(): boolean
+			return isMoving() and not isStunned()
+		end,
+		CheerName = function(): string?
+			return nil -- pas de joie à la batte
+		end,
+		CancelPending = function(): boolean
+			return false
+		end,
+		Step = function(callback: () -> ()): () -> ()
+			local connection = RunService.Heartbeat:Connect(function(_dt: number)
+				callback()
+			end)
+			return function()
+				connection:Disconnect()
+			end
+		end,
+	})
+end
+
+-- Joue le geste d'un clic ; rend sa piste (nil : pas livrée) et son nom.
+local function playSwing(): (AnimationTrack?, string)
+	relay = nil
+	local session = body
+	if session == nil then
+		return play(SWING_ANIMATION), SWING_ANIMATION
+	end
+	local full = featureOn("BatFullSwing") and not isMoving() and (animation :: any).HasPlayer(SWING_FULL)
+	local name = if full then SWING_FULL else SWING_ANIMATION
+	return session:Launch(name), name
+end
+
 local function onActivated(tool: Tool)
 	local now = os.clock()
 	if now - lastSwingAt < Bat.Cooldown then
@@ -585,7 +651,7 @@ local function onActivated(tool: Tool)
 	if previous then
 		sendSwing(previous) -- avant que l'animation reparte du début
 	end
-	local track = play(SWING_ANIMATION)
+	local track, swingName = playSwing()
 	if seenHitOn() then
 		local swing: PendingSwing = { Tool = tool, Character = character, Sent = false, Track = track }
 		pending = swing
@@ -600,7 +666,8 @@ local function onActivated(tool: Tool)
 		if ok and signal then
 			swing.Connection = signal:Connect(function()
 				if StrikeFeel then
-					pcall(StrikeFeel.impact, SWING_ANIMATION, track) -- l'arrêt sur image du marqueur, que la lecture muette ne fait plus
+					-- L'arrêt sur image du marqueur, que la lecture muette ne fait plus, sur le geste qui se voit.
+					pcall(StrikeFeel.impact, if relay then SWING_ANIMATION else swingName, relay or track)
 				end
 				contact(swing)
 			end)
@@ -882,6 +949,7 @@ function BatController.Start()
 			animation = result :: any
 		end
 	end
+	body = newBody()
 
 	if seenHitOn() then
 		task.spawn(pcall, preloadSounds)

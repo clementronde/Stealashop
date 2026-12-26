@@ -142,6 +142,7 @@ local AnimFeel = {
 		Hit_Obsidian_Rise = 0.07,
 		Hit_Obsidian_Rise_Full = 0.07,
 		SwingBat = 0.07, -- V0 : moyen
+		SwingBat_Full = 0.07, -- corps entier, à l'arrêt : comme SwingBat
 		Unbox_Kick = 0.07, -- V0 : moyen
 		Unbox_Stomp = 0.07, -- V0 : moyen
 		Unbox_Slam = 0.1, -- V0 : lourd, le coup qui casse le colis
