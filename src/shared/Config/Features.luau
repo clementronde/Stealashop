@@ -5215,19 +5215,19 @@ local Features = {
 	BaseShieldShopDev = true,
 	-- L-817, L-905 (Réserve, Cantin 14/12 : « ce sera pour le prochain ») : offres Robux selon l'endroit (ContextOfferService,
 	-- Config/ContextOffers). ContextOffers : l'effet de ce qui est payé et la proposition ; false = rien de proposé, un reçu reste
-	-- à Roblox, ce qui est déjà payé attend au profil, exactement comme avant pour tous. DEV seul depuis le 23/12, sans effet tant qu'aucun produit n'est créé.
+	-- à Roblox, ce qui est déjà payé attend au profil, exactement comme avant pour tous. Éteint partout le 26/12 (Cantin) : Quick Grab annulé, porte et vitrine d'un coup en Réserve.
 	ContextOffers = false,
-	ContextOffersDev = true,
+	ContextOffersDev = false,
 	-- La vente de chaque offre, seule (demande aussi ContextOffers) : Lock 30 min, porte d'un coup, vitrine d'un coup, Quick
 	-- Grab. false = plus proposée ; ce qui est payé est livré et sert quand même. Lus à chaque usage.
 	ContextShopLock30 = false,
 	ContextShopLock30Dev = false,
 	ContextDoorSmash = false,
-	ContextDoorSmashDev = true,
+	ContextDoorSmashDev = false,
 	ContextWindowSmash = false,
-	ContextWindowSmashDev = true,
+	ContextWindowSmashDev = false,
 	ContextQuickGrab = false,
-	ContextQuickGrabDev = true,
+	ContextQuickGrabDev = false,
 	-- L-999 (Clément et Cantin, 22/12) : objet ramené d'un magasin PNJ (remote ItemSecured, from = "Store"), le bandeau
 	-- UI_Escape.SecuredBanner tombe du haut 2 s à la place de Card, Banner, Veil et SecuredFx (UiFeelController,
 	-- Escape/SecuredBanner). Lu à chaque arrivée. Un objet volé à un joueur garde la carte. false = la carte, comme avant.
@@ -5898,6 +5898,12 @@ local Features = {
 	-- serveur. Première minute : PROD après l'essai de Cantin. false = comme avant, exactement.
 	TutoGiftShown = false,
 	TutoGiftShownDev = true,
+	-- L-1063 (Clément 26/12, accord de Cantin le 26/12) : le 2e jour du calendrier donne l'objet Z3_SushiNinja (Config/Rewards.DailyDay2Item) à
+	-- la place du colis de la zone 3 : même don et même case que le Dragon Egg du 7e jour ; inventaire plein, refusé sans rien noter, il
+	-- reste à réclamer. L'annonce du premier jour devient « Tomorrow: Ninja Sushi (…/s)! ». À allumer en PROD avec TutoHoverboardEnd : la fin
+	-- du tuto d'avant donne un objet plus fort. Lu au chargement de Config/Rewards. Argent : PROD après l'essai de Cantin (C2). false = comme avant.
+	DailyDay2Item = false,
+	DailyDay2ItemDev = true,
 }
 
 export type Features = typeof(Features)

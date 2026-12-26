@@ -50,6 +50,8 @@ local PLAYTIME_POLISH: boolean = Features.PlaytimePolish == true or (Features.Pl
 local GROUP_GIFT_ITEM: boolean = Features.GroupGiftItem == true or (Features.GroupGiftItemDev == true and ProductIds.IsDev == true)
 -- L-904 (Clément 14/12) : J7 = Dragon Egg (Features.DailyDragonEgg partout, DailyDragonEggDev dans le jeu DEV et TEST).
 local DAILY_DRAGON_EGG: boolean = Features.DailyDragonEgg == true or (Features.DailyDragonEggDev == true and ProductIds.IsDev == true)
+-- L-1063 (Clément 26/12) : J2 = Ninja Sushi (Features.DailyDay2Item partout, DailyDay2ItemDev dans le jeu DEV et TEST).
+local DAILY_DAY2_ITEM: boolean = (Features :: any).DailyDay2Item == true or ((Features :: any).DailyDay2ItemDev == true and ProductIds.IsDev == true)
 
 -- Une récompense :
 --   Cash   Minutes minutes de revenus (revenu par seconde du joueur au moment où il réclame, bonus
@@ -165,6 +167,10 @@ local Rewards = {
 	-- $1.2M/s » et le Golden Rocket (exclusif Robux, refusé). Dragon Egg : Légendaire, zone 5, tirable.
 	DailyDragonEgg = { Day = 7, ItemId = "Z5_OeufDeDragon" },
 	DragonEgg = DAILY_DRAGON_EGG, -- L-904 : Dragon Egg au jour Day dans ce jeu
+
+	-- L-1063 (choix de Clément, 26/12 ; Features.DailyDay2Item) : le jour Day donne l'objet ItemId, comme DailyDragonEgg. Ninja
+	-- Sushi : Rare, zone 3, dans aucun rayon.
+	DailyDay2Item = { Day = 2, ItemId = "Z3_SushiNinja" },
 
 	-- L-904 point 1 (Features.RewardCashSpeed, lu par RewardService et RewardsController à chaque usage) : chaque récompense
 	-- d'argent (Kind « Cash ») du calendrier et du temps de jeu donne aussi Minutes minutes de tapis en Vitesse (même nombre de
@@ -554,6 +560,12 @@ end
 if DAILY_DRAGON_EGG then
 	local daily = table.clone(Rewards.Daily)
 	daily[Rewards.DailyDragonEgg.Day] = ({ Kind = "Item", ItemId = Rewards.DailyDragonEgg.ItemId } :: any)
+	Rewards.Daily = daily
+end
+-- L-1063 : Ninja Sushi au 2e jour, de la même façon.
+if DAILY_DAY2_ITEM then
+	local daily = table.clone(Rewards.Daily)
+	daily[Rewards.DailyDay2Item.Day] = ({ Kind = "Item", ItemId = Rewards.DailyDay2Item.ItemId } :: any)
 	Rewards.Daily = daily
 end
 
