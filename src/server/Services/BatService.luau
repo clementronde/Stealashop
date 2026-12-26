@@ -940,8 +940,8 @@ end
 
 -- L-580 : le Humanoid étourdi peut encore sauter (pas de PlatformStand pendant l'envol) ; StatsService absent d'un vieux banc : rien.
 local function setJump(player: Player, humanoid: Humanoid, factor: number?)
-	local set: any = (StatsService :: any).SetJumpFactor
-	if set ~= nil then
+	local set: ((Player, Humanoid, string, number?) -> ())? = (StatsService :: any).SetJumpFactor
+	if set then
 		set(player, humanoid, LAUNCH_NAME, factor)
 	end
 end

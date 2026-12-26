@@ -130,24 +130,23 @@ function BatImpact.new(env: Env)
 		local current: Swing = { Tracks = { track }, Rate = 1, Trail = trail, Off = {} }
 		swing = current
 		setRate(current, Feel.StartRate)
-		for marker, reached in
-			{
-				SwingStart = function()
-					setRate(current, Feel.SwingRate)
-					if trail then
-						trail.Enabled = true
-					end
-				end,
-				Impact = function()
-					setRate(current, 1)
-				end,
-				SwingEnd = function()
-					if trail then
-						trail.Enabled = false
-					end
-				end,
-			}
-		do
+		local reactions: { [string]: () -> () } = {
+			SwingStart = function()
+				setRate(current, Feel.SwingRate)
+				if trail then
+					trail.Enabled = true
+				end
+			end,
+			Impact = function()
+				setRate(current, 1)
+			end,
+			SwingEnd = function()
+				if trail then
+					trail.Enabled = false
+				end
+			end,
+		}
+		for marker, reached in reactions do
 			local connection = onMarker(track, marker, reached)
 			if connection then
 				table.insert(current.Off, connection)
@@ -199,7 +198,7 @@ function BatImpact.new(env: Env)
 			return -- pas chargée, ou déjà en ragdoll
 		end
 		local function isLaunch(track: AnimationTrack): boolean
-			local source = track.Animation
+			local source = track.Animation :: Animation?
 			return source ~= nil and source.AnimationId == animation.AnimationId
 		end
 		for _, track in animator:GetPlayingAnimationTracks() do
@@ -242,7 +241,7 @@ function BatImpact.new(env: Env)
 				Depth = false,
 			})
 		end
-		local ok, err = pcall(fold, other, answer)
+		local ok, err = (pcall :: any)(fold, other, answer)
 		if not ok then
 			warn(`[BatImpact] pose d'avance : {err}`)
 		end

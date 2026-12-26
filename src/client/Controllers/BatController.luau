@@ -123,7 +123,7 @@ type PendingSwing = {
 	Track: AnimationTrack?,
 	LaunchedAt: number?, -- os.clock de l'envoi au serveur, au clic ou à l'Impact
 	Target: Seen?, -- vu touché à cet instant
-	Confirmed: (() -> ())?, -- le serveur a déjà compté le coup sur Target : effet et son, à jouer à l'Impact
+	Confirmed: ((direct: boolean?) -> ())?, -- le serveur a déjà compté le coup sur Target : effet et son, à jouer à l'Impact
 	Struck: boolean?, -- L-580 : secousse et pose de la cible déjà faites
 }
 

@@ -22,7 +22,7 @@ do
 		depart = { BI, "setRate(current, Feel.StartRate)", "" },
 		relais = { BC, "impact.Follow(relay)", "" },
 		arret = { BC, "impact.Touch(relay or track)", "" },
-		trainee = { BI, "trail.Enabled = false\n\t\t\t\t\tend\n\t\t\t\tend,", "end\n\t\t\t\tend," },
+		trainee = { BI, "trail.Enabled = false\n\t\t\t\tend\n\t\t\tend,", "end\n\t\t\tend," },
 		refus = { BI, "if not preview.Confirmed then", "if false then" },
 		double = { BI, "if played ~= track and isLaunch(played) then", "if false then" },
 		sol = { BI, "or not playing() or not airborne(character) then", "or true then" },
