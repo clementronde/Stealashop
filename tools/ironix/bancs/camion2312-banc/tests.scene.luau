@@ -238,7 +238,7 @@ for label, way in WAYS do
 	reset()
 	playTo(2, 0.83)
 	way()
-	check(last() == "Skip", `{label} neuf à 0,83 s : passée`)
+	check(last() == "Skip" and done() == 1 and not Scene.IsPlaying(), `{label} neuf à 0,83 s : passée`)
 end
 -- Ce que fait un joueur sans penser à la scène, image par image depuis sa première : { période, geste } ; il la voit en entier.
 local STICK = make("ScreenGui", { Name = "TouchGui", Enabled = true }, ALICE:FindFirstChildOfClass("PlayerGui"))

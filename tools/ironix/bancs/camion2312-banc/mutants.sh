@@ -34,7 +34,7 @@ MUTANTS=(
 	"passée par le stick du téléphone|$S|if onStick(input.Position) then|if false then"
 	"délai plus long|$V|SkipAfter = 0.5|SkipAfter = 0.9"
 	"impact en dur|$S|Impact = TruckEvent.ArriveDriveTime + TruckEvent.ArriveSkidTime + TruckEvent.ArriveTipTime|Impact = 2.205"
-	"camion jamais là|$S|and not arrived(current.Event.Tag, truck.Spawn.Position)|and false"
+	"camion jamais là|$S|elseif t >= event.Cut.TruckBy and|elseif false and"
 	"sens du repère ignoré|$P|return if spawnLook:Dot(street:Cross(UP)) >= 0 then 1 else -1|return 1"
 	"course sans saut|$P|Direct = ahead and far <= CUT.Course|Direct = ahead"
 	"demi-tour par le plus long|$P|local turn = between(facing, forward)|local turn = between(facing, forward) + 2 * math.pi"

@@ -5,6 +5,8 @@
 -- serveur ; valeurs dans Config/TruckEvent.Cutscene.
 -- L-1050 point 16 : la même scène pour l'arrivée du coffre de la Fortune Tower (Truck.Event, donné par TruckSceneController) : mêmes
 -- conditions, même caméra, même sortie, avec ses plans à lui ; ni portes et caisses, ni fumée, ni textes, ni alarme du camion.
+-- Fourgon blindé (Clément, 26/12, Features.VanCutscene / …Dev) : les plans et les durées du camion, avec ses textes (Event.Texts) ; il
+-- roule, donc les plans se déplacent avec lui (Event.Follow), sa place étant lue sur son modèle à chaque image.
 --
 -- Une seule sortie, finish : tout ce que la scène a pris (caméra, champ, HUD, marche, fumée, copie du camion, textes) est rendu
 -- là, chaque morceau protégé des autres, au plus tard EndMargin s après la fin prévue. Elle s'arrête à la première image où :
@@ -57,7 +59,11 @@ export type Event = {
 	Impact: number, -- s après l'apparition
 	Tag: string, -- tag de son modèle, cherché à sa place
 	Side: number?, -- côté de la rue du Z de ses plans ; nil : lu sur le repère, comme le camion
+	Follow: boolean?, -- il roule : les plans le suivent
+	Texts: Texts?, -- mots de l'écran du camion ; nil : écran éteint
 }
+-- Un mot absent : sa ligne reste vide (le camion les a tous). Icon : à la place de celle du camion.
+export type Texts = { Incoming: string, IncomingZone: string?, Crash: string?, CrashZone: string?, Crates: string?, Hit: string, Icon: string? }
 export type Truck = { Zone: number, Spawn: CFrame, SpawnedAt: number, Event: Event? }
 type Session = {
 	View: Shots.View,
@@ -76,6 +82,8 @@ type Session = {
 	Alarmed: boolean,
 	SkipFrom: number?, -- instant où l'on peut passer ; nil : « Tap to skip » pas encore là
 	Pressed: number, -- instant du dernier geste qui passerait
+	Carry: Vector3?, -- chemin fait depuis l'apparition (Event.Follow)
+	Undress: { () -> () }, -- ce que dress a changé à l'écran
 	Done: (reason: string) -> (),
 }
 
@@ -84,6 +92,7 @@ local TRUCK: Event = {
 	Impact = TruckEvent.ArriveDriveTime + TruckEvent.ArriveSkidTime + TruckEvent.ArriveTipTime,
 	Tag = TRUCK_TAG,
 	Side = nil,
+	Texts = CUT.Texts :: any,
 }
 
 local Scene = {}
@@ -235,7 +244,23 @@ local function swing(after: number): number
 	return spec.Rest + (spec.Hit - spec.Rest) * reach
 end
 
-local function texts(current: Session, t: number)
+-- L'écran porte le camion (ombre du titre, icône) : le temps d'un autre événement, les siens ; rendus à la fin de la scène.
+local function dress(current: Session, words: Texts)
+	local function put(path: string, class: string, property: string, value: string?)
+		local object = if value then Gui.Find(path, class) else nil
+		if object then
+			local before = object[property]
+			object[property] = value
+			table.insert(current.Undress, function()
+				object[property] = before
+			end)
+		end
+	end
+	put("Scene.Banner.FaceIncoming.TitleShadow", "TextLabel", "Text", words.Incoming)
+	put("Scene.Banner.EventIcon", "ImageLabel", "Image", words.Icon)
+end
+
+local function texts(current: Session, words: Texts, t: number)
 	if Gui.Find("Scene", "GuiObject") == nil then
 		return
 	end
@@ -245,23 +270,24 @@ local function texts(current: Session, t: number)
 	show("Scene.SkipLabel", t >= CUT.SkipLabelAt)
 	show("Scene.Banner", t >= CUT.BannerAt)
 	pop("Scene.Banner.Pop.PopScale", t - CUT.BannerAt, CUT.Pop)
-	show("Scene.Banner.FaceIncoming", after < 0)
-	show("Scene.Banner.FaceCrash", after >= 0)
-	write("Scene.Banner.EventTitle", if after < 0 then CUT.Texts.Incoming else CUT.Texts.Crash)
-	write("Scene.Banner.EventText", string.format(if after < 0 then CUT.Texts.IncomingZone else CUT.Texts.CrashZone, current.Truck.Zone))
+	local crash = if after >= 0 then words.Crash else nil
+	show("Scene.Banner.FaceIncoming", crash == nil)
+	show("Scene.Banner.FaceCrash", crash ~= nil)
+	write("Scene.Banner.EventTitle", crash or words.Incoming)
+	write("Scene.Banner.EventText", string.format((if crash then words.CrashZone else words.IncomingZone) or "", current.Truck.Zone))
 	local hit = after >= CUT.HitAfter
-	show("Scene.Prompt", after >= CUT.CratesAfter and not back)
+	show("Scene.Prompt", (hit or (words.Crates ~= nil and after >= CUT.CratesAfter)) and not back)
 	show("Scene.Prompt.CratesText", not hit)
 	show("Scene.Prompt.HitText", hit)
-	write("Scene.Prompt.CratesText", CUT.Texts.Crates)
-	write("Scene.Prompt.HitText", CUT.Texts.Hit)
+	write("Scene.Prompt.CratesText", words.Crates or "")
+	write("Scene.Prompt.HitText", words.Hit)
 	pop("Scene.Prompt.Pop.PopScale", after - (if hit then CUT.HitAfter else CUT.CratesAfter), CUT.PromptPop)
 	show("Scene.Bat", hit and not back)
 	local bat = Gui.Find("Scene.Bat", "GuiObject")
 	local wood = Gui.Find("Scene.Bat.Swing", "GuiObject")
 	if bat and wood and hit and not back then
 		local last = CUT.Plans[#CUT.Plans].Look -- sur le camion, là où regarde la caméra
-		local spawn = current.Truck.Spawn.Position
+		local spawn = current.Truck.Spawn.Position + (current.Carry or Vector3.zero)
 		local at = current.Camera:WorldToViewportPoint(spawn + current.View.Street * last.X + Vector3.new(0, last.Y, 0))
 		bat.Position = UDim2.fromOffset(at.X, at.Y)
 		wood.Rotation = swing(after)
@@ -333,6 +359,9 @@ local function finish(current: Session, reason: string)
 			end
 		end,
 	}
+	for _, undress in current.Undress do
+		table.insert(steps, undress)
+	end
 	for _, connection in current.Connections do
 		connection:Disconnect()
 	end
@@ -355,6 +384,16 @@ local function arrived(tag: string, position: Vector3): boolean
 	return false
 end
 
+-- Où en est celui qui roule ; nil : pas (encore) reçu. Cassé (ExplodedAt, ArmoredVanService) : ce n'est plus lui.
+local function rolling(tag: string): Vector3?
+	for _, model in CollectionService:GetTagged(tag) do
+		if model:IsA("Model") and model:IsDescendantOf(Workspace) and model:GetAttribute("ExplodedAt") == nil then
+			return model:GetPivot().Position
+		end
+	end
+	return nil
+end
+
 -- Une image. Renvoie la raison de s'arrêter, ou nil.
 local function step(current: Session): string?
 	local busy = Scene.Busy()
@@ -363,17 +402,21 @@ local function step(current: Session): string?
 	elseif stolen(current) then
 		return "Camera"
 	end
-	local view, truck = current.View, current.Truck
+	local view, truck, event = current.View, current.Truck, current.Event
 	local t = Workspace:GetServerTimeNow() - truck.SpawnedAt
+	local here = if event.Follow then rolling(event.Tag) else nil
+	if here then
+		current.Carry = here - truck.Spawn.Position
+	end
 	if t >= Shots.End(view) then
 		return "End"
-	elseif t >= current.Event.Cut.TruckBy and t < view.Impact and not arrived(current.Event.Tag, truck.Spawn.Position) then
+	elseif t >= event.Cut.TruckBy and t < view.Impact and not (if event.Follow then here ~= nil else arrived(event.Tag, truck.Spawn.Position)) then
 		return "NoTruck"
 	end
 	if current.SkipFrom == nil and t >= CUT.SkipLabelAt then
 		current.SkipFrom = t + CUT.SkipAfter
 	end
-	local eye, at, fov = Shots.At(view, t, current.Root.Position - view.Root)
+	local eye, at, fov = Shots.At(view, t, current.Root.Position - view.Root, current.Carry)
 	local frame = CFrame.lookAt(eye, at)
 	if Settings.Flag(localPlayer, "Shake") then -- réglage du joueur CAMERA SHAKE
 		frame += frame:VectorToWorldSpace(Shots.Shake(view, t))
@@ -382,7 +425,10 @@ local function step(current: Session): string?
 	current.Camera.Focus = CFrame.new(at)
 	current.Camera.FieldOfView = fov
 	current.Written = frame
-	if current.Event ~= TRUCK then
+	if event ~= TRUCK then
+		if event.Texts then
+			texts(current, event.Texts, t)
+		end
 		return nil -- le reste est au camion ; le coffre bouge et sonne sans la scène (FortuneTowerController)
 	end
 
@@ -410,7 +456,7 @@ local function step(current: Session): string?
 			api.SoundAlarm()
 		end
 	end
-	texts(current, t)
+	texts(current, CUT.Texts :: any, t)
 	return nil
 end
 
@@ -519,6 +565,8 @@ function Scene.Play(truck: Truck, done: (reason: string) -> ()): boolean
 		Alarmed = false,
 		SkipFrom = nil,
 		Pressed = -math.huge,
+		Carry = nil,
+		Undress = {},
 		Done = done,
 	}
 	session = current
@@ -542,7 +590,10 @@ function Scene.Play(truck: Truck, done: (reason: string) -> ()): boolean
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera:SetAttribute(FOV_BASE, current.Fov)
 		HudMask.Push(KEY, { KeepScreens = { CUT.Screen } })
-		if event == TRUCK then
+		if event.Texts then
+			if event ~= TRUCK then
+				dress(current, event.Texts)
+			end
 			Gui.Want(KEY, true)
 			for _, path in { "Scene.Banner", "Scene.Prompt", "Scene.Bat" } do
 				Gui.Scale(path)
