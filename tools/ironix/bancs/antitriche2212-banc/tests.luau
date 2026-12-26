@@ -7,8 +7,9 @@ local SEEDS = PARTIES or 250
 local ON = MODE == "on"
 do
 	local text = SOURCES["shared/Config/Features.luau"]
-	check(string.find(text, "\n\tAntiCheat2212 = false,", 1, true) ~= nil and string.find(text, "\n\tAntiCheat2212Dev = true,", 1, true) ~= nil,
-		"R0 livré coupé en PROD, allumé dans le DEV")
+	-- 26/12 (Cantin) : la valeur PROD suit l'essai T-912 (allumée sur la version de sortie) ; le banc ne juge que la présence et le DEV.
+	check(string.find(text, "\n\tAntiCheat2212 = ", 1, true) ~= nil and string.find(text, "\n\tAntiCheat2212Dev = true,", 1, true) ~= nil,
+		"R0 interrupteur présent, allumé dans le DEV")
 end
 setSwitch("AntiCheat2212", ON)
 setSwitch("AntiCheat2212Dev", ON)
