@@ -2023,9 +2023,11 @@ end
 -- Features.TutoGiftShown (Tutorial.V5.Gift.Shown) : le cadeau de fin, dit à son joueur par l'attribut Gift.Attribute, « uid|UnlockAt|New »,
 -- relu dans le profil à chaque contrôle (Open Now avance son heure) ; retiré pour de bon dès qu'il est exposé, au coffre, vendu ou volé.
 -- New : donné pendant cette partie, l'écran UI_TutoReward est à montrer.
-Late.shown = {} :: { [Player]: { uid: string, unlockAt: number, new: boolean } }
+type ShownGift = { uid: string, unlockAt: number, new: boolean }
+Late.shown = {} :: { [Player]: ShownGift }
 function Late.showGift(player: Player)
-	local gift, data = Late.shown[player], DataService.Get(player)
+	local gift: ShownGift? = Late.shown[player]
+	local data = DataService.Get(player)
 	if gift == nil or data == nil then
 		return
 	end

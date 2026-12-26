@@ -24,7 +24,7 @@ if ! grep -q "TutoGiftShown = " "$ROOT/src/shared/Config/Features.luau"; then ec
 TMP="$(mktemp -d)"; trap 'rm -rf "${TMP:?}"' EXIT
 cp -r "$ROOT/src" "$TMP/src"
 if [ -n "${MUTANT:-}" ]; then
-	IFS='|' read -r _ _ fichier motif <<< "$(grep "^$MUTANT|" "$ME/mutants.txt")"
+	IFS='|' read -r _ _ fichier motif <<< "$(grep "^$MUTANT|" "$ME/mutants.txt" | tr -d '\r')"
 	cp "$TMP/src/$fichier" "$TMP/avant"; perl -0pi -e "$motif" "$TMP/src/$fichier"
 	cmp -s "$TMP/avant" "$TMP/src/$fichier" && { echo "mutant pas posé"; exit 1; }
 fi
