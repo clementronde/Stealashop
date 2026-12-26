@@ -85,6 +85,9 @@ Animations.Player = {
 	-- marqueurs. Absente : orange au ContractChecker, SwingBat se joue à sa place.
 	{ Name = "SwingBat_Full", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Stunned", Loop = true, Priority = "Action" },
+	-- L-580, Clément 26/12 (Features.BatImpactFeel) : la cible d'un coup de batte dans la rue, pliée puis envolée (Shared/Anim/BatImpact),
+	-- à la place de Knockback ; 0,933 s, Land à 0,5 s. Absente : orange au ContractChecker, le ragdoll d'avant.
+	{ Name = "BatLaunchShort", Loop = false, Priority = "Action", Marker = "Land" },
 	{ Name = "Knockback", Loop = false, Priority = "Action", Marker = "Land" },
 	-- Chute et arrestation (Clément, liaison L-076, livrées le 2026-11-10 ; réglages relevés dans Studio) :
 	-- jouées par ChaseController (Knockdown puis GetUp à la chute, Arrested à l'arrestation).

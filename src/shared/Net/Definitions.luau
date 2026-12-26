@@ -214,8 +214,17 @@ local List: { RemoteDef } = {
 		Name = "SwingBat",
 		Direction = "ClientToServer",
 		Reliable = true,
-		Args = {},
+		-- L-580 (Features.BatImpactFeel) : vrai, parti au clic ; faux ou absent, à l'Impact. Ne retarde que l'image du coup (0,167 s au plus).
+		Args = { { Name = "atClick", Kind = "boolean", Optional = true } },
 		RatePerSecond = 3, -- V0 proposé, absent du doc ; la recharge de 0,8 s (9.4) reste au PvPService
+	},
+	{
+		-- L-580 (Features.BatImpactFeel) : BatLaunchShort est chargée chez ce joueur, il peut la jouer s'il est frappé (sinon ragdoll).
+		Name = "BatLaunchReady",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = {},
+		RatePerSecond = 1, -- V0 : envoyé une fois par partie
 	},
 	{
 		Name = "GrabDropped",

@@ -30,8 +30,12 @@
 --     l'Impact ; personne : à l'Impact, comme avant, sauf un coup vu manqué de peu, qui ne part pas (le serveur, qui voit en retard,
 --     pourrait le compter). À l'Impact, l'effet et le son de choc : touche confirmée, ou touche sûre (sureHit) ; sinon rien
 --     d'autre que le souffle, et ils viennent avec la confirmation.
+--     26/12 (L-580, Features.BatImpactFeel / …Dev ; Config/Bat.ImpactFeel ; Shared/Anim/BatImpact) : tous les coups partent plus
+--     franchement et la batte laisse sa traînée (SwingTrail) ; un coup qui touche dans la rue s'arrête 0,12 s, secoue la caméra du
+--     frappeur et plie la cible sur la batte. SwingBat dit alors au serveur si le coup part au clic (true) ou à l'Impact (false).
 --   - Étourdi par un coup (attribut BatStun du joueur local, posé par BatService) : « Knockback »
---     → Knockback, puis Stunned tant que l'attribut reste ; « Stun » → Stunned tant qu'il reste.
+--     → Knockback, puis Stunned tant que l'attribut reste ; « Stun » → Stunned tant qu'il reste ; « Launch » (L-580) →
+--     BatLaunchShort au contact (attribut BatLaunch), puis Stunned.
 --     Fin (attribut retiré) : Stunned s'arrête. Animations pas livrées : rien ne se joue.
 --   - Colis tombé au sol après un coup (modèles de Workspace/CarryDrops portant BatDrop, posés par
 --     CarryService) : ProximityPrompt Bat.GrabActionText (« Grab ») / « Premium Box », maintien
@@ -119,7 +123,8 @@ type PendingSwing = {
 	Track: AnimationTrack?,
 	LaunchedAt: number?, -- os.clock de l'envoi au serveur, au clic ou à l'Impact
 	Target: Seen?, -- vu touché à cet instant
-	Confirmed: (() -> ())?, -- le serveur a déjà compté le coup sur Target : effet et son, à jouer à l'Impact
+	Confirmed: ((direct: boolean?) -> ())?, -- le serveur a déjà compté le coup sur Target : effet et son, à jouer à l'Impact
+	Struck: boolean?, -- L-580 : secousse et pose de la cible déjà faites
 }
 
 type DropWatch = {
@@ -133,6 +138,7 @@ local BAT_ATTRIBUTE = "BatTool"
 local STUN_ATTRIBUTE = "BatStun"
 local PUSH_ATTRIBUTE = "BatPush" -- Cantin 21/12 : coup léger en zone safe (BatService), le son seulement
 local PUSH_SIDE_ATTRIBUTE = "BatPushSide" -- L-986 : « Right » ou « Left », posé avant BatPush
+local LAUNCH_ATTRIBUTE = "BatLaunch" -- L-580 : heure serveur du contact, sur la cible d'un coup « Launch »
 local PUSHED_ANIMATIONS = { "Pushed", "Pushed_Mirror", "Pushed_Hands", "Pushed_Hands_Mirror" }
 local CARRYING_ATTRIBUTE = "Carrying"
 local DROPS_FOLDER = "CarryDrops"
@@ -144,6 +150,7 @@ local SWING_FULL = "SwingBat_Full" -- corps entier, à l'arrêt
 local SWING_SOUND = "SwingBat_Impact" -- le souffle (MarkerSounds.Player)
 local STUNNED_ANIMATION = "Stunned"
 local KNOCKBACK_ANIMATION = "Knockback"
+local LAUNCH_ANIMATION = "BatLaunchShort"
 local GRAB_ANIMATION = "Grab"
 local IMPACT_MARKER = "Impact"
 local PROMPT_NAME = "GrabPrompt"
@@ -427,6 +434,13 @@ local function animModule(name: string): any
 end
 local StrikeFeel: any = animModule("StrikeFeel")
 local BodyHits: any = animModule("BodyHits")
+local BatImpact: any = animModule("BatImpact") -- L-580 ; absent (faux arbre d'un banc) : coupé
+local impact: any = nil -- BatImpact.new, au démarrage
+local launched: PendingSwing? = nil -- dernier coup envoyé (BatSeenHit) : sa confirmation peut venir après l'Impact
+
+local function impactOn(): boolean
+	return impact ~= nil and BatImpact.On()
+end
 
 local function seenHitOn(): boolean
 	return CatchReach ~= nil and RefusedHit ~= nil and featureOn("BatSeenHit") and featureOn("BatServerRewind")
@@ -462,10 +476,22 @@ local function reading(mine: BasePart): string
 	return result
 end
 
-local function launch(swing: PendingSwing, mine: BasePart)
+local function launch(swing: PendingSwing, mine: BasePart, atClick: boolean)
 	swing.LaunchedAt = os.clock()
 	swing.Target = aimed(mine, halfAngle())
-	Net.Client.SwingBat:Fire()
+	launched = swing
+	if impactOn() then
+		Net.Client.SwingBat:Fire(atClick)
+	else
+		Net.Client.SwingBat:Fire()
+	end
+end
+
+local function pingOf(): number
+	local ok, ping = pcall(function(): number
+		return player:GetNetworkPing()
+	end)
+	return if ok and type(ping) == "number" and ping > 0 then ping else 0
 end
 
 local function plotShielded(owner: Player): boolean
@@ -480,10 +506,7 @@ end
 -- Le serveur comptera-t-il ce coup, vu touché et pas encore confirmé ? Dans le doute, non : l'effet attendra la confirmation.
 local function sureHit(swing: PendingSwing, target: Seen): boolean
 	local other = target.Player
-	local ok, ping = pcall(function(): number
-		return player:GetNetworkPing()
-	end)
-	local network = if ok and type(ping) == "number" and ping > 0 then ping else 0
+	local network = pingOf()
 	if network + Bat.Rewind.ViewSeconds > Bat.Rewind.MaxSeconds or os.clock() - (swing.LaunchedAt or 0) > network + Bat.SeenHit.AnswerSeconds then
 		return false -- image trop vieille pour lui, ou réponse déjà due : refusé
 	end
@@ -507,10 +530,26 @@ local function streetHit(target: Seen): boolean
 		or not (SafeZone.Contains(mine.Position) or SafeZone.Contains(target.Root.Position) or plotShielded(target.Player))
 end
 
--- L'Impact du coup `swing` (marqueur, ou au plus tard Bat.ImpactMaxWait s après le clic), une seule fois.
-local function contact(swing: PendingSwing)
+-- L-580 : le coup `swing` touche `other` et l'éjecte. Une seule fois.
+local function strike(swing: PendingSwing, other: Player)
+	if not swing.Struck then
+		swing.Struck = true
+		impact.Strike(other, math.max((swing.LaunchedAt or 0) + pingOf() + Bat.SeenHit.AnswerSeconds - os.clock(), 0))
+	end
+end
+
+-- L-580 : le coup que le serveur a compté sur `other` l'a-t-il éjecté ? « Launch », ou « Knockback » (animation pas chargée chez lui :
+-- ragdoll) ; « Stun » : intrus, faux passant ou scène du home run.
+local function ejected(other: Player): boolean
+	local kind = other:GetAttribute(STUN_ATTRIBUTE)
+	return kind == "Launch" or (kind == "Knockback" and featureOn("BatFreePvP"))
+end
+
+-- L'Impact du coup `swing` (marqueur, ou au plus tard Bat.ImpactMaxWait s après le clic), une seule fois. L-580 : rend true si le
+-- coup touche et éjecte.
+local function contact(swing: PendingSwing): boolean
 	if swing.Sent then
-		return
+		return false
 	end
 	swing.Sent = true
 	local connection = swing.Connection
@@ -520,7 +559,7 @@ local function contact(swing: PendingSwing)
 	end
 	local mine = rootOf(player)
 	if swing.LaunchedAt == nil and mine and canStrike(swing.Tool, swing.Character) and reading(mine) ~= "Near" then
-		launch(swing, mine)
+		launch(swing, mine, false)
 	end
 	if pending == swing then
 		pending = nil
@@ -528,12 +567,25 @@ local function contact(swing: PendingSwing)
 	local confirmed, target = swing.Confirmed, swing.Target
 	if confirmed then
 		confirmed()
+		if target and impactOn() and ejected(target.Player) then
+			strike(swing, target.Player)
+		end
 	elseif target and sureHit(swing, target) then
 		local ok, shown = pcall(predictPush, target)
 		if not (ok and shown) and streetHit(target) then
 			predictHit(target)
+			-- Un porteur peut finir en home run (SceneAfterHit) : sa pose attend la confirmation.
+			if
+				impactOn()
+				and featureOn("BatFreePvP")
+				and target.Player:GetAttribute(CARRYING_ATTRIBUTE) == nil
+				and not inMyShop(target.Root.Position)
+			then
+				strike(swing, target.Player)
+			end
 		end
 	end
+	return swing.Struck == true
 end
 
 -- Le clic : souffle, puis envoi tout de suite si quelqu'un est à portée à l'écran.
@@ -544,7 +596,7 @@ local function begin(swing: PendingSwing)
 		MarkerSounds.play(SWING_SOUND, mine)
 	end
 	if mine and reading(mine) == "In" then
-		launch(swing, mine)
+		launch(swing, mine, swing.Track ~= nil)
 	end
 end
 
@@ -603,6 +655,9 @@ local function newBody(): any
 		Stop = api.StopPlayer,
 		Swap = function(from: string, to: string, shift: number, fade: number)
 			relay = (api.SwapPlayer :: any)(from, to, shift, fade)
+			if impact then
+				impact.Follow(relay)
+			end
 		end,
 		-- Étourdi : Knockback ou Stunned joue, SwingBat ne se relance pas par-dessus.
 		Moving = function(): boolean
@@ -652,6 +707,9 @@ local function onActivated(tool: Tool)
 		sendSwing(previous) -- avant que l'animation reparte du début
 	end
 	local track, swingName = playSwing()
+	if impact then
+		impact.Swing(track, tool)
+	end
 	if seenHitOn() then
 		local swing: PendingSwing = { Tool = tool, Character = character, Sent = false, Track = track }
 		pending = swing
@@ -665,11 +723,15 @@ local function onActivated(tool: Tool)
 		end)
 		if ok and signal then
 			swing.Connection = signal:Connect(function()
-				if StrikeFeel then
+				local touched = impactOn() and contact(swing) -- L-580 : un coup qui touche s'arrête plus longtemps
+				if StrikeFeel and not touched then
 					-- L'arrêt sur image du marqueur, que la lecture muette ne fait plus, sur le geste qui se voit.
 					pcall(StrikeFeel.impact, if relay then SWING_ANIMATION else swingName, relay or track)
 				end
-				contact(swing)
+				if touched then
+					impact.Touch(relay or track)
+				end
+				contact(swing) -- sans effet s'il l'a déjà été
 			end)
 		end
 		task.delay(Bat.ImpactMaxWait, contact, swing)
@@ -755,12 +817,21 @@ local function onStunChanged()
 	local token = stunToken
 	if kind == nil then
 		stopAnimation(STUNNED_ANIMATION)
+		if impact then
+			stopAnimation(LAUNCH_ANIMATION)
+		end
 		return
 	end
 	local function startStunned()
 		if token == stunToken and stunKind ~= nil then
 			play(STUNNED_ANIMATION)
 		end
+	end
+	if kind == "Launch" and impact then
+		impact.Await(function(): boolean
+			return token == stunToken and stunKind ~= nil
+		end, startStunned)
+		return
 	end
 	if kind == "Knockback" then
 		local track = play(KNOCKBACK_ANIMATION)
@@ -903,14 +974,30 @@ end
 
 -- Coup qui touche (vague 26) ------------------------------------------------------------------------
 
+local launchSounds: { [Player]: boolean } = {} -- L-580 : son du coup à jouer au contact (BatLaunch)
+
 -- BatStun apparaît sur un joueur = un coup de batte confirmé par le serveur : SwingBat_Hit sur lui (3D).
 local function watchHits(other: Player)
+	if impact then
+		other:GetAttributeChangedSignal(STUN_ATTRIBUTE):Connect(function()
+			impact.Stunned(other, other:GetAttribute(STUN_ATTRIBUTE))
+		end)
+		other:GetAttributeChangedSignal(LAUNCH_ATTRIBUTE):Connect(function()
+			if launchSounds[other] then
+				launchSounds[other] = nil
+				MarkerSounds.play(Bat.HitSound, rootOf(other))
+			end
+			if other == player then
+				impact.Launch()
+			end
+		end)
+	end
 	for _, attribute in { STUN_ATTRIBUTE, PUSH_ATTRIBUTE } do
 		other:GetAttributeChangedSignal(attribute):Connect(function()
 			if other:GetAttribute(attribute) == nil then
 				return
 			end
-			local function show()
+			local function show(direct: boolean?) -- direct : à l'arrivée de l'attribut, pas à l'Impact du frappeur
 				if attribute == PUSH_ATTRIBUTE and featureOn("SafeHitInPlace") then
 					predicted[other] = nil
 					onPushed(other)
@@ -921,13 +1008,31 @@ local function watchHits(other: Player)
 				if at ~= nil and os.clock() - at <= Bat.Rewind.PredictMemory then
 					return -- déjà entendu, à l'instant du coup
 				end
+				if impact and direct and attribute == STUN_ATTRIBUTE and other:GetAttribute(STUN_ATTRIBUTE) == "Launch" then
+					launchSounds[other] = true
+					return
+				end
 				MarkerSounds.play(Bat.HitSound, rootOf(other))
 			end
 			local swing = pending
 			if swing and swing.LaunchedAt and swing.Confirmed == nil and (swing.Target == nil or swing.Target.Player == other) then
 				swing.Confirmed = show -- BatSeenHit : la batte n'est pas encore arrivée, l'effet part avec elle
 			else
-				show()
+				show(true)
+				-- L-580 : confirmation arrivée après l'Impact, sans touche sûre à ce moment-là.
+				local late = launched
+				if
+					late
+					and late.Sent
+					and late.Target
+					and late.Target.Player == other
+					and os.clock() - (late.LaunchedAt or 0) <= Bat.Rewind.PredictMemory
+					and attribute == STUN_ATTRIBUTE
+					and impactOn()
+					and ejected(other)
+				then
+					strike(late, other)
+				end
 			end
 		end)
 	end
@@ -950,6 +1055,30 @@ function BatController.Start()
 		end
 	end
 	body = newBody()
+	if BatImpact then
+		local uiFolder = script.Parent:FindFirstChild("UI")
+		local shakeModule = if uiFolder then uiFolder:FindFirstChild("CameraShake") else nil
+		local okShake, CameraShake = pcall(require, shakeModule :: any)
+		impact = BatImpact.new({
+			Play = function(name: string, fadeTime: number): AnimationTrack?
+				local api = animation
+				local ok, track = pcall(function(): AnimationTrack?
+					return if api then api.PlayPlayer(name, fadeTime) else nil
+				end)
+				return if ok then track else nil
+			end,
+			Shake = function(source: string, spec: any)
+				if okShake then
+					(CameraShake :: any).Add(source, spec)
+				end
+			end,
+			Ready = function()
+				Net.Client.BatLaunchReady:Fire()
+			end,
+		})
+		task.spawn(impact.Prepare)
+		player.CharacterAdded:Connect(impact.Prepare) -- rallumé en cours de partie
+	end
 
 	if seenHitOn() then
 		task.spawn(pcall, preloadSounds)
@@ -971,6 +1100,10 @@ function BatController.Start()
 	Players.PlayerRemoving:Connect(function(other: Player)
 		predicted[other] = nil
 		pushPredicted[other] = nil
+		launchSounds[other] = nil
+		if impact then
+			impact.Forget(other)
+		end
 	end)
 
 	local folder = Workspace:FindFirstChild(DROPS_FOLDER)

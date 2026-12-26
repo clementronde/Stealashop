@@ -94,6 +94,22 @@ local Bat = {
 	RagdollWallMargin = 2, -- V0 proposé (Cantin, 26/11) : la poussée s'arrête à 2 studs d'un mur ou d'un plafond (rayon)
 	-- Articulations du ragdoll : celles de Config/GlassThrow (RagdollUpperAngle, RagdollTwist), même module Shared/Ragdoll.
 
+	-- L-580, film validé par Clément le 26/12 (Features.BatImpactFeel / …Dev ; note 2026-12-26_coup_de_batte.md) : dans la rue, la
+	-- cible se plie sur la batte puis s'envole, au lieu de tomber en ragdoll tout de suite. Serveur : BatService (launch) ; client :
+	-- Shared/Anim/BatImpact. Coupé, ou animation pas chargée chez la cible : le ragdoll ci-dessus.
+	ImpactFeel = {
+		ContactSeconds = 0.167, -- du clic au contact à l'écran du frappeur (marqueur Impact de SwingBat, départ compris)
+		Stop = 0.12, -- arrêt du frappeur et de la cible, si le coup touche (dans le vide : AnimFeel.Hitstop)
+		FoldRate = 0.556, -- vitesse de BatLaunchShort pendant l'arrêt : ses images 0 à 2, le corps se plie
+		StartRate = 0.8, -- tous les coups de batte : vitesse du geste au clic…
+		SwingRate = 1.6, -- … puis à SwingStart ; 1 après l'Impact. 0,1 s ÷ 0,8 + 0,067 s ÷ 1,6 = 0,167 s : le contact ne bouge pas
+		-- Caméra du frappeur (valeurs de GlassThrow.ShakeHitter*), Angle en degrés.
+		Shake = { Duration = 0.2, Amplitude = 0.22, AngleDegrees = 0.8, Frequency = 22 },
+		LaunchWait = 0.5, -- V0 : s ; contact jamais annoncé à la cible (coup interrompu) : Stunned
+		PreviewMax = 0.6, -- V0 : s ; pose tenue d'avance sur la cible chez le frappeur, au plus
+		GroundMargin = 0.5, -- V0 : studs ; plus haut que ça sous ses pieds, la cible est encore en l'air
+	},
+
 	-- Colis au sol après un coup (usage 2)
 	DroppedLifetime = 90, -- Cantin 18/12 : 1 min 30 (avant 15 s) ; sans être ramassé, il retourne sur son rayon d'origine (ou chez sa victime)
 	DroppedGrabTime = 0.5, -- prise en 0,5 s, mains vides, quel que soit le type de colis

@@ -2,8 +2,8 @@
 -- BatService (DEV-043, DEV-048) : le coup de batte et les colis qu'il fait tomber (Partie 1,
 -- sections 5.6, 6.1, 6.2, 6.4 et 9.4 ; valeurs : Config/Bat). La batte elle-même (Tool en slot 2,
 -- attribut BatTool) est donnée par ToolService ; le client (BatController) joue SwingBat et envoie
--- le coup. Rien de ce qui compte ne vient du client : SwingBat n'a aucun argument, le serveur
--- choisit la cible.
+-- le coup. Rien de ce qui compte ne vient du client : le serveur choisit la cible ; le seul argument
+-- de SwingBat (L-580) dit si le coup est parti au clic, pour l'heure de l'image seulement.
 --
 -- SwingBat (9.4), vérifié ici dans cet ordre :
 --   1. recharge : Bat.Cooldown (0,8 s) depuis le dernier SwingBat accepté, à COOLDOWN_TOLERANCE près
@@ -176,6 +176,16 @@
 -- 25/12 (Features.BatSeenHit / …Dev, lu à chaque coup ; Config/Bat.SeenHit) : un coup refusé pour sa seule place est gardé (holdSwing),
 -- 0,34 s au plus, le temps que la vraie place du frappeur à son clic arrive au serveur ; et une avance de plus sur la recharge,
 -- car le coup part au clic ou à l'Impact.
+--
+-- L-580 (Features.BatImpactFeel / …Dev, lu à chaque coup ; Config/Bat.ImpactFeel) : le coup d'un joueur qui éjecte sa cible (PvP libre,
+-- hors zone safe, ni intrus ni faux passant, ni scène SceneAfterHit) l'envoie sans ragdoll, si son client a chargé
+-- BatLaunchShort (remote BatLaunchReady) ; sinon, le ragdoll d'avant. Étourdissement et objet lâché tout de suite, comme avant.
+--   - contact, à l'heure où la batte touche à l'écran du frappeur : ImpactFeel.ContactSeconds − ping après l'arrivée d'un coup parti au
+--     clic, tout de suite s'il est parti à l'Impact : attribut BatLaunch de la cible (heure serveur), tournée vers le frappeur ;
+--   - envol, ImpactFeel.Stop s plus tard : le serveur prend le personnage, même vitesse et même plafond que le ragdoll ; la vitesse à
+--     plat est tenue Bat.RagdollAirTime s (LinearVelocity LAUNCH_NAME en mode Plane, sinon le Humanoid freine) ;
+--   - fin au même moment que le ragdoll : Bat.RagdollTime s après l'accord du serveur.
+-- BatStun vaut alors « Launch ». Mort, départ, personnage changé, scène ou autre ragdoll pendant l'attente ou l'envol : tout est rendu.
 
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
@@ -240,6 +250,9 @@ end)
 local HugeItems: any = optional(function(): Instance?
 	return Shared:FindFirstChild("HugeItems")
 end)
+local LiveFeatures: any = optional(function(): Instance? -- L-580 ; absent (faux arbre d'un banc) : coupé
+	return Shared:FindFirstChild("LiveFeatures")
+end)
 -- Cantin 11/12 (Features.ThiefHitByAnyone / …Dev ; Services/PvP/RobRules) : absent (faux arbre d'un banc) ou
 -- coupé, la batte d'avant.
 local RobRules: any = optional(function(): Instance?
@@ -293,7 +306,11 @@ type Fallen = {
 	Collide: { [BasePart]: boolean },
 	PlatformStand: boolean,
 	Look: Vector3, -- relevé face au frappeur
+	Launch: Launch?, -- L-580 : envolée sans ragdoll
 }
+
+-- L-580 : ce que l'envol a changé sur la cible, à lui rendre.
+type Launch = { Direction: Vector3, AutoRotate: boolean?, Flying: boolean, Mover: Attachment? }
 
 -- Noms du contrat (2.1) lus ici.
 local SAFE_ZONE_TAG = "SafeZone"
@@ -308,6 +325,8 @@ local STUN_ATTRIBUTE = "BatStun"
 local KNOCKBACK_NAME = "BatKnockback"
 local PUSH_SIDE_ATTRIBUTE = "BatPushSide" -- L-986 : côté du corps touché par ce coup léger
 local PUSH_ATTRIBUTE = "BatPush" -- 21/12 : heure serveur du dernier coup léger reçu
+local LAUNCH_ATTRIBUTE = "BatLaunch" -- L-580 : heure serveur du contact d'un coup qui l'envoie
+local LAUNCH_NAME = "BatLaunch" -- poussée de l'envol, et clé de saut de StatsService
 -- Modificateur de vitesse de StatsService pendant l'étourdissement.
 local STUN_KEY = "BatStun"
 -- Portage d'un objet volé au bot : VictimUserId 0 (PvPService).
@@ -353,6 +372,8 @@ local stunTokens: { [Player]: number } = {}
 local batDrops: { [string]: boolean } = {} -- colis posés au sol par un coup de batte, encore au sol
 local holds: { [Player]: Hold } = {}
 local fallen: { [Player]: Fallen } = {} -- a503 : au sol, avant le relevé
+local contactAt: { [Player]: number } = {} -- L-580 : dernier coup accepté, heure (os.clock) du contact à l'écran du frappeur
+local launchReady: { [Player]: boolean } = {} -- L-580 : BatLaunchShort chargée chez ce joueur (il le dit lui-même, l'image seule en dépend)
 local lazyServices: { [string]: any } = {} -- a503 : services lus au moment du coup (false : absent)
 local lastRefusal: { [Player]: number } = {}
 local lastShieldNotice: { [Player]: number } = {}
@@ -917,8 +938,17 @@ local function ejectVelocity(root: BasePart, direction: Vector3, speedOverride: 
 	return direction * speed + Vector3.new(0, up, 0)
 end
 
--- Relevé (`landed`) ou fin interrompue (mort, départ, personnage changé) : tout est rendu comme avant le coup.
-local function standUp(state: Fallen, landed: boolean)
+-- L-580 : le Humanoid étourdi peut encore sauter (pas de PlatformStand pendant l'envol) ; StatsService absent d'un vieux banc : rien.
+local function setJump(player: Player, humanoid: Humanoid, factor: number?)
+	local set: ((Player, Humanoid, string, number?) -> ())? = (StatsService :: any).SetJumpFactor
+	if set then
+		set(player, humanoid, LAUNCH_NAME, factor)
+	end
+end
+
+-- Relevé (`landed`) ou fin interrompue (mort, départ, personnage changé) : tout est rendu comme avant le coup. `elsewhere` (L-580) :
+-- un autre ragdoll a pris le personnage, il le rendra lui-même.
+local function standUp(state: Fallen, landed: boolean, elsewhere: boolean?)
 	if fallen[state.Player] ~= state then
 		return
 	end
@@ -928,7 +958,17 @@ local function standUp(state: Fallen, landed: boolean)
 		Ragdoll.Restore(state)
 	end
 	local alive = character.Parent ~= nil and humanoid.Health > 0
-	if alive then
+	local launch = state.Launch
+	if launch then
+		if launch.Mover then
+			launch.Mover:Destroy()
+			launch.Mover = nil
+		end
+		if launch.AutoRotate ~= nil then
+			humanoid.AutoRotate = launch.AutoRotate
+		end
+		setJump(player, humanoid, nil)
+	elseif alive then
 		humanoid.PlatformStand = state.PlatformStand
 	end
 	if landed and alive and player.Parent == Players and player.Character == character then
@@ -944,8 +984,27 @@ local function standUp(state: Fallen, landed: boolean)
 			humanoid:ChangeState(Enum.HumanoidStateType.GettingUp)
 		end)
 	end
-	if character.Parent ~= nil and Ragdoll then
+	if character.Parent ~= nil and Ragdoll and not elsewhere and (launch == nil or launch.Flying) then
 		Ragdoll.SetOwner(character, if player.Parent == Players then player else nil)
+	end
+end
+
+-- Le serveur prend le personnage et lui donne `velocity`, bornée (Shared/RagdollCap) tant que `state` dure.
+local function hurl(state: Fallen, velocity: Vector3)
+	local player, character = state.Player, state.Character
+	Ragdoll.SetOwner(character, nil) -- le serveur simule le vol
+	if RagdollCap then
+		velocity = RagdollCap.Clamp(velocity)
+	end
+	for _, part in character:GetDescendants() do
+		if part:IsA("BasePart") and not (part :: BasePart).Anchored then
+			(part :: BasePart).AssemblyLinearVelocity = velocity
+		end
+	end
+	if RagdollCap then
+		RagdollCap.Watch(character, state.Root, function(): boolean
+			return fallen[player] == state
+		end, player.Name)
 	end
 end
 
@@ -977,21 +1036,115 @@ local function knockDown(player: Player, root: BasePart, humanoid: Humanoid, dir
 	pcall(function()
 		humanoid:ChangeState(Enum.HumanoidStateType.Physics)
 	end)
-	Ragdoll.SetOwner(character, nil) -- le serveur simule le vol
-	local velocity = launch or ejectVelocity(root, direction) -- L-800 b : `launch` donné par BatService.Fling
-	if RagdollCap then
-		velocity = RagdollCap.Clamp(velocity)
+	hurl(state, launch or ejectVelocity(root, direction)) -- L-800 b : `launch` donné par BatService.Fling
+	task.delay(Bat.RagdollTime, function()
+		standUp(state, true)
+	end)
+	return true
+end
+
+-- L-580 : la cible pliée puis envolée, sans ragdoll (voir l'en-tête) ------------------------------------------------
+
+local function impactFeelOn(): boolean
+	return LiveFeatures ~= nil and LiveFeatures.On("BatImpactFeel") == true
+end
+
+-- L'envol `state` continue-t-il ? Sinon tout est rendu : personnage mort, parti ou changé, entré dans une scène, ou déjà dans un autre
+-- ragdoll (vitre, capture d'un vigile), qui le garde alors.
+local function launchLives(state: Fallen): boolean
+	local player, character = state.Player, state.Character
+	if fallen[player] ~= state then
+		return false
 	end
-	for _, part in character:GetDescendants() do
-		if part:IsA("BasePart") and not (part :: BasePart).Anchored then
-			(part :: BasePart).AssemblyLinearVelocity = velocity
+	if character.Parent == nil or state.Humanoid.Health <= 0 or player.Parent ~= Players or player.Character ~= character then
+		standUp(state, false)
+		return false
+	end
+	if RevealState.IsProtected(player) or player:GetAttribute("CutsceneSafe") == true then
+		standUp(state, false)
+		return false
+	end
+	local guard = service("GuardService")
+	if
+		says(service("GlassThrowService"), "IsThrown", player)
+		or (guard ~= nil and type(guard._CatchRagdoll) == "table" and says(guard._CatchRagdoll, "IsDown", player))
+	then
+		standUp(state, false, true)
+		return false
+	end
+	return true
+end
+
+local function faceHitter(state: Fallen)
+	local character, root = state.Character, state.Root
+	character:PivotTo(CFrame.lookAt(root.Position, root.Position + state.Look) * root.CFrame:ToObjectSpace(character:GetPivot()))
+end
+
+local function fly(state: Fallen, launch: Launch)
+	if not launchLives(state) then
+		return
+	end
+	launch.Flying = true
+	local root, humanoid = state.Root, state.Humanoid
+	local velocity = ejectVelocity(root, launch.Direction)
+	hurl(state, velocity)
+	faceHitter(state)
+	pcall(function()
+		humanoid:ChangeState(Enum.HumanoidStateType.Freefall) -- V0 : debout, ses jambes retiendraient l'élan vers le haut
+	end)
+	local flatVelocity = if RagdollCap then RagdollCap.Clamp(velocity) else velocity
+	local attachment = Instance.new("Attachment")
+	attachment.Name = LAUNCH_NAME
+	local mover = Instance.new("LinearVelocity")
+	mover.Name = LAUNCH_NAME
+	mover.Attachment0 = attachment
+	mover.RelativeTo = Enum.ActuatorRelativeTo.World
+	mover.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
+	mover.PrimaryTangentAxis = Vector3.new(1, 0, 0)
+	mover.SecondaryTangentAxis = Vector3.new(0, 0, 1)
+	mover.MaxForce = math.huge
+	mover.PlaneVelocity = Vector2.new(flatVelocity.X, flatVelocity.Z)
+	mover.Parent = attachment
+	attachment.Parent = root
+	launch.Mover = attachment
+	task.delay(Bat.RagdollAirTime, function()
+		launch.Mover = nil
+		attachment:Destroy()
+	end)
+end
+
+-- false : rien n'est fait (coupé, animation pas chargée chez la cible, déjà au sol…), l'appelant la met en ragdoll.
+local function launchTarget(player: Player, root: BasePart, humanoid: Humanoid, direction: Vector3, wait: number): boolean
+	local character = player.Character
+	if Ragdoll == nil or character == nil or fallen[player] ~= nil or not launchReady[player] or not impactFeelOn() then
+		return false
+	end
+	local launch: Launch = { Direction = direction, AutoRotate = nil, Flying = false, Mover = nil }
+	local state: Fallen = {
+		Player = player,
+		Character = character,
+		Root = root,
+		Humanoid = humanoid,
+		Joints = {},
+		Collide = {},
+		PlatformStand = humanoid.PlatformStand,
+		Look = -direction,
+		Launch = launch,
+	}
+	fallen[player] = state
+	-- Même durée que le ragdoll : l'attente et l'arrêt sont pris sur elle, la fin ne bouge pas.
+	AntiCheatService.Allow(player, Bat.RagdollTime + 0.5, "BatService (envol du coup)")
+	setJump(player, humanoid, 0)
+	task.delay(wait, function() -- même à 0 : BatStun est posé avant BatLaunch
+		if not launchLives(state) then
+			return
 		end
-	end
-	if RagdollCap then
-		RagdollCap.Watch(character, root, function(): boolean
-			return fallen[player] == state
-		end, player.Name)
-	end
+		launch.AutoRotate = humanoid.AutoRotate
+		humanoid.AutoRotate = false
+		faceHitter(state)
+		player:SetAttribute(LAUNCH_ATTRIBUTE, Workspace:GetServerTimeNow())
+		task.delay(Bat.ImpactFeel.Stop, fly, state, launch)
+	end)
 	task.delay(Bat.RagdollTime, function()
 		standUp(state, true)
 	end)
@@ -1013,8 +1166,9 @@ function BatService.Fling(player: Player, direction: Vector3, distance: number, 
 	return knockDown(player, root, humanoid, unit, ejectVelocity(root, unit, distance / airTime, airTime))
 end
 
--- L'effet du coup (`who` : nom du frappeur pour la sortie de Studio). Les écouteurs sont prévenus par l'appelant.
-local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, now: number)
+-- L'effet du coup (`who` : nom du frappeur pour la sortie de Studio). Les écouteurs sont prévenus par l'appelant. `touchAt`
+-- (L-580) : heure (os.clock) où la batte touche à l'écran du frappeur ; nil (équipement, scène après le coup) : ragdoll.
+local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, now: number, touchAt: number?)
 	local player = target.player
 	-- a503 : PvP libre, plus d'immunité ; la cible hors zone safe part en ragdoll (sauf l'intrus, que PvPService
 	-- sort de la boutique comme avant, et le faux passant démasqué, que DisguiseService rhabille : ApplyDescription).
@@ -1030,6 +1184,15 @@ local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, no
 	end
 	direction = if direction.Magnitude > 1e-3 then direction.Unit else Vector3.new(0, 0, -1)
 	local payload = target.payload
+	local launched = false
+	-- La cible part : envolée (L-580), sinon en ragdoll (a503) ; false : ni l'un ni l'autre.
+	local function throw(): boolean
+		if not eject then
+			return false
+		end
+		launched = touchAt ~= nil and launchTarget(player, target.root, target.humanoid, direction, math.max(touchAt - now, 0))
+		return launched or knockDown(player, target.root, target.humanoid, direction)
+	end
 	if push and safeHitInPlace() then
 		local from = hitterRoot.Position + hitterRoot.CFrame.RightVector * Bat.SafeHit.SwingLead - target.root.Position
 		player:SetAttribute(PUSH_SIDE_ATTRIBUTE, if from:Dot(target.root.CFrame.RightVector) > 0 then "Right" else "Left")
@@ -1045,21 +1208,21 @@ local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, no
 		if dropId then
 			batDrops[dropId] = true
 		end
-		if not (eject and knockDown(player, target.root, target.humanoid, direction)) then
+		if not throw() then
 			AntiCheatService.Allow(player, Bat.KnockbackDuration, "BatService (knockback)") -- poussée du code (DEV-060)
 			knockback(target.root, direction)
 		end
-		stun(player, "Knockback")
+		stun(player, if launched then "Launch" else "Knockback")
 		Net.Server.Notify:Fire(player, Bat.Messages.BoxKnockedDown, "Alert") -- avertissement, pas un refus : sans UI_Deny (L-106 point 6)
 		log(`{who} frappe {player.Name} : objet {payload.Rarity} au sol ({dropId or "?"})`)
 	elseif target.usage == "Free" then
 		-- a503 : PvP libre, la cible ne porte rien : ragdoll et assommée, rien ne tombe (sans ragdoll possible : le
 		-- recul de l'usage 2).
-		if not (eject and knockDown(player, target.root, target.humanoid, direction)) then
+		if not throw() then
 			AntiCheatService.Allow(player, Bat.KnockbackDuration, "BatService (knockback)") -- poussée du code (DEV-060)
 			knockback(target.root, direction)
 		end
-		stun(player, "Knockback")
+		stun(player, if launched then "Launch" else "Knockback")
 		log(`{who} frappe {player.Name} (PvP libre) : ragdoll`)
 	elseif target.usage == "Intruder" or target.usage == "Unmask" then
 		-- Rien ne tombe : PvPService le sort de la boutique (OnHit).
@@ -1081,10 +1244,8 @@ local function applyHit(who: string, hitterRoot: BasePart, target: Candidate, no
 			-- Objet volé : il ne tombe pas, PvPService le rend à son présentoir (OnCarryEnded « Bat »).
 			CarryService.Drop(player, ground)
 		end
-		if eject then
-			knockDown(player, target.root, target.humanoid, direction) -- a503
-		end
-		stun(player, "Stun")
+		throw()
+		stun(player, if launched then "Launch" else "Stun")
 		if dropId then
 			log(`{who} frappe {player.Name} ({target.usage}) : l'objet volé tombe au sol ({dropId})`)
 		else
@@ -1192,7 +1353,7 @@ local function resolveSwing(player: Player, root: BasePart, now: number, view: a
 		return false -- téléporté pendant l'attente
 	end
 	local sceneOk, scene = pcall(BatService.SceneAfterHit, player, target.player, target.usage, target.payload) -- L-982
-	applyHit(player.Name, root, target, now)
+	applyHit(player.Name, root, target, now, if sceneOk and scene ~= nil then nil else contactAt[player])
 	if target.usage == "Push" then
 		return false -- Cantin 21/12 : ni défense, ni démasquage, ni statistique
 	end
@@ -1234,7 +1395,19 @@ local function holdSwing(player: Player, root: BasePart, now: number, view: any,
 	end
 end
 
-local function onSwingBat(player: Player)
+-- L-580 : heure du contact à l'écran du frappeur, pour un coup reçu à `now`. `atClick` vient du client : au pire, l'image de la cible
+-- part ImpactFeel.ContactSeconds plus tard ou plus tôt.
+local function contactTime(player: Player, now: number, atClick: boolean?): number
+	if atClick ~= true then
+		return now
+	end
+	local ok, ping = pcall(function(): number
+		return player:GetNetworkPing()
+	end)
+	return now + math.max(Bat.ImpactFeel.ContactSeconds - (if ok and type(ping) == "number" and ping > 0 then ping else 0), 0)
+end
+
+local function onSwingBat(player: Player, atClick: boolean?)
 	local now = os.clock()
 	local rewind = BatRewind ~= nil and BatRewind.On() == true
 	local early: boolean
@@ -1280,6 +1453,7 @@ local function onSwingBat(player: Player)
 	end
 
 	local view: any = if rewind then BatRewind.ViewOf(player, root, now, rayParams()) else nil
+	contactAt[player] = contactTime(player, now, atClick)
 	if resolveSwing(player, root, now, view, giveBack, false) and rewind and BatRewind.Wide() then
 		holdSwing(player, root, now, view, giveBack)
 	end
@@ -1296,7 +1470,7 @@ function BatService.BotSwing(plot: Model, root: BasePart, target: Player, bounds
 		log(`le bot de {plot.Name} frappe dans le vide ({target.Name} : {reason})`)
 		return false, reason
 	end
-	applyHit(`le bot de {plot.Name}`, root, candidate, now)
+	applyHit(`le bot de {plot.Name}`, root, candidate, now, now)
 	for _, listener in table.clone(botHitListeners) do
 		task.spawn(listener, plot, target, candidate.usage, candidate.payload)
 	end
@@ -1474,6 +1648,8 @@ local function step()
 	for player, state in table.clone(fallen) do
 		if state.Character.Parent == nil or state.Humanoid.Health <= 0 or player.Character ~= state.Character then
 			standUp(state, false)
+		elseif state.Launch then
+			launchLives(state) -- L-580 : scène ou autre ragdoll pendant l'envol
 		end
 	end
 	for dropId in batDrops do
@@ -1490,6 +1666,11 @@ BatService._Gear = { Candidate = candidateFor, Apply = applyHit, Listeners = hit
 function BatService.Init()
 	Net.Server.SwingBat:Connect(onSwingBat)
 	Net.Server.GrabDropped:Connect(onGrabDropped)
+	pcall(function() -- L-580 ; remote absent (faux Net d'un banc) : ragdoll, comme avant
+		Net.Server.BatLaunchReady:Connect(function(player: Player)
+			launchReady[player] = true
+		end)
+	end)
 	CarryService.OnDropExpired(onDropExpired)
 	if BatRewind then
 		RunService.Heartbeat:Connect(function()
@@ -1504,6 +1685,8 @@ function BatService.Init()
 		end
 		immuneUntil[player] = nil
 		stunTokens[player] = nil
+		launchReady[player] = nil
+		contactAt[player] = nil
 		holds[player] = nil
 		lastRefusal[player] = nil
 		lastShieldNotice[player] = nil

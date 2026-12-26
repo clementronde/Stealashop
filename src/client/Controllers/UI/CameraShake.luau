@@ -72,6 +72,7 @@ local CameraShake = {}
 CameraShake.Scope = {
 	Shatter = true, -- SettingsFix (Cantin 06/12) : « tremblement de caméra à la casse »
 	Lockpick = true, -- L-749 : réglage respecté
+	BatHit = true, -- L-580 : coup de batte qui touche, chez le frappeur
 	GlassThrow = false, -- portée d'aujourd'hui (décision 5 de Cantin attendue)
 	ShopBuild = false, -- portée d'aujourd'hui (décision 5 de Cantin attendue)
 } :: { [string]: boolean }
