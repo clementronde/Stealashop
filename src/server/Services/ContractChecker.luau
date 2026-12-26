@@ -1381,6 +1381,7 @@ local function checkIcons(scanned: { Instance })
 		names[Icons.name("TOOL_" .. tool.Id)] = true
 	end
 	names[Icons.name("TOOL_" .. Tools.NightWeapon.Id)] = true -- L-1043 : acceptée avant son modèle
+	names[Icons.name("FX_AilesNuit")] = true -- L-1043 : les ailes de la 2e nuit (Config/NightQuests.Wings), même avant leur modèle
 	for _, id in OTHER_ICON_IDS do
 		names[Icons.name(id)] = true
 	end

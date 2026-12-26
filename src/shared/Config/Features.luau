@@ -5871,6 +5871,13 @@ local Features = {
 	-- son. Affichage et son seulement. false = comme avant, exactement.
 	MomentSounds = true,
 	MomentSoundsDev = true,
+	-- L-1043, palier 2 des quêtes de nuit (Clément 26/12, docs/claude/notes/2026-12-26_ailes_nuit.md), avec NightQuests :
+	-- 2 nuits gagnées, les ailes de chauve-souris au dos, portées d'office et vues de tous, dès que le modèle Assets/FX/FX_AilesNuit est
+	-- dans la place ; accessoires de dos cachés tant qu'elles y sont (Config/NightQuests.Wings, NightWingsController). Affichage seul, chez
+	-- chaque joueur : ni sauvegarde, ni serveur. Lu au chargement. Récompense : PROD après l'essai de Cantin. false = pas d'ailes, et la
+	-- 2e nuit ne promet rien, comme avant.
+	NightWings = false,
+	NightWingsDev = true,
 }
 
 export type Features = typeof(Features)
