@@ -62,7 +62,8 @@ end
 
 local function pose(wings: Wings, t: number, course: number)
 	for sign, side in wings.sides do
-		for piece, transform in transforms(t, course, sign) do
+		local moves: { [string]: CFrame } = transforms(t, course, sign) :: any
+		for piece, transform in moves do
 			local motor = side[piece]
 			if motor then
 				motor.Transform = transform
@@ -137,9 +138,10 @@ local function hideBack(wings: Wings)
 	for _, child in wings.character:GetChildren() do
 		if child:IsA("Accessory") and child.AccessoryType == Enum.AccessoryType.Back then
 			for _, inst in child:GetDescendants() do
-				if (inst:IsA("BasePart") or inst:IsA("Decal")) and inst.Transparency ~= 1 then
-					wings.hidden[inst] = inst.Transparency
-					inst.Transparency = 1
+				local shown: any = if inst:IsA("BasePart") or inst:IsA("Decal") then inst else nil
+				if shown and shown.Transparency ~= 1 then
+					wings.hidden[inst] = shown.Transparency
+					shown.Transparency = 1
 				end
 			end
 		end
@@ -256,7 +258,7 @@ function NightWingsController.Worn(player: Player): Model?
 end
 
 function NightWingsController.Start()
-	if NightQuests.TierAt(2) == nil then
+	if not NightQuests.Has(#NightQuests.Tiers, "Aura") then
 		return -- interrupteur coupé, ou modèle pas dans la place
 	end
 	RunService.PreSimulation:Connect(step) -- après les animations, qui écrivent aussi les Motor6D.Transform
