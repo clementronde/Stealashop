@@ -232,6 +232,16 @@ local function arrange(rows: { Entry }, more: Instance?, widthOf: (GuiObject) ->
 	end
 end
 
+-- Les porteurs d'abord, puis l'ordre d'arrivée.
+local function sortRows(rows: { Entry })
+	table.sort(rows, function(a: Entry, b: Entry): boolean
+		if a.Holding ~= b.Holding then
+			return a.Holding
+		end
+		return a.Order < b.Order
+	end)
+end
+
 -- Affiches qui tiennent dans List, « +N » pour les autres (List.More). Leur largeur est en part de la hauteur de List.
 -- glide (WantedFade) : une place vient de se libérer.
 local function fit(glide: boolean?)
@@ -246,12 +256,7 @@ local function fit(glide: boolean?)
 			table.insert(rows, entry)
 		end
 	end
-	table.sort(rows, function(a: Entry, b: Entry): boolean
-		if a.Holding ~= b.Holding then
-			return a.Holding
-		end
-		return a.Order < b.Order
-	end)
+	sortRows(rows)
 	local more = Find.path(list, "More")
 	local layout = list:FindFirstChildOfClass("UIListLayout")
 	local gap = if layout then layout.Padding.Offset else spacing
@@ -752,12 +757,7 @@ function WantedController.Heads(list: GuiObject)
 			table.insert(rows, entry)
 		end
 	end
-	table.sort(rows, function(a: Entry, b: Entry): boolean
-		if a.Holding ~= b.Holding then
-			return a.Holding
-		end
-		return a.Order < b.Order
-	end)
+	sortRows(rows)
 	local max = list:GetAttribute("MaxHeads")
 	local kept: { [string]: boolean } = {}
 	for index, entry in rows do
