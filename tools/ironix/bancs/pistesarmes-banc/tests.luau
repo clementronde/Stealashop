@@ -286,7 +286,7 @@ local function main()
 			LOCAL.Character = model
 			LOCAL.CharacterAdded:Fire(model)
 			step(0.3)
-			check(VIVANTES[fresh] == 92, `réapparition : {VIVANTES[fresh]} pistes (92 : 47, les 7 de la hache d'obsidienne, 34 d'ailleurs, 4 attentes tenues)`)
+			check(VIVANTES[fresh] == 93, `réapparition : {VIVANTES[fresh]} pistes (93 : 48, les 7 de la hache d'obsidienne, 34 d'ailleurs, 4 attentes tenues)`)
 			enMain("ObsidianAxe")
 			local t = now()
 			tool.Activated:Fire()
