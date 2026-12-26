@@ -9,7 +9,7 @@ Remplace la partie « à jouer avant » de `2026-12-22_essais-cantin.md`. Le res
 - [ ] L'avatar casse l'écran de chargement, la caméra passe derrière lui, puis le tuto commence. Si la casse ne se joue pas dans Studio (chargement trop lent), le dire. (`LoadingBreak`)
 - [ ] Tuto jusqu'au bout sans blocage ; barre d'attente, explications de la batte, écran « YOU GOT A HOVERBOARD », « TUTORIAL COMPLETE! » à la toute fin. (`TutoHoverboardEnd`, `TutoRewardScreen`, `TutoWaitBar`, `TutoFixes2212`, `TutoWhy`)
 - [ ] Le bouton E se voit et répond à chaque fois, de près comme de loin. (`PromptDynamic`)
-- [ ] Le Hoverboard se débloque après 3 min et se pose ; le Starter Pack ne vient qu'après. (`StarterPackAfterGift`)
+- [ ] Le Hoverboard : l'écran dit « Your reward » et « Unlocks in 3 minutes! » ; à sa fermeture, l'image vole vers une case en bas à droite, avec son temps ; l'objet se pose dans la boutique ; après 3 min, l'annonce « HOVERBOARD UNLOCKED! ». Le Starter Pack ne vient qu'après. (`TutoGiftShown`, `StarterPackAfterGift`)
 - [ ] Premier cadeau de temps de jeu à 1 min, pris une seule fois. Jamais deux fenêtres ensemble.
 - [ ] Les prix des 15 premières minutes : dire où c'est trop long ou trop court. (`EarlyPrices`, `NewPlayerLuck`)
 - [ ] Zone 2 : nom de la zone en haut, barre vers la zone suivante sur le tapis, rien ne se chevauche. (`TopBannerOrder`, `ZoneGoalV9`)
@@ -41,6 +41,7 @@ Remplace la partie « à jouer avant » de `2026-12-22_essais-cantin.md`. Le res
 - [ ] La rue reste ouverte, personne n'est téléporté, les magasins se remplissent. (`NightStreetOpen`)
 - [ ] L'alarme en panne chez A, B essaie de voler ; à l'aube, le bon verdict et le titre une seule fois. (`NightQuests`)
 - [ ] À l'aube, l'annonce du magasin du jour. (`FeaturedStore`)
+- [ ] Deuxième nuit survécue : les ailes de chauve-souris dans le dos, belles en marchant, en courant et avec un objet porté. (`NightWings`)
 
 ## Essai 5 : événements, au panneau admin (10 min)
 
@@ -55,7 +56,7 @@ Toujours choisir « This server ».
 
 - [ ] Luck : la carte montre ×2, puis ×4 après l'achat, jusqu'à ×64, puis MAX ; le score LUCK de l'ouverture monte. (`LuckLadder`)
 - [ ] Vengeance : B vole A ; A achète la copie ; il reçoit le même objet une fois, B garde le sien ; jusqu'à trois voleurs dans la liste. (`Revenge`, `RevengeList`)
-- [ ] Bouclier : acheter 1 h, le panneau dit SHIELDED, B ne peut ni casser la porte ni prendre ; A frappe la porte de B, il est averti, puis son bouclier tombe. (T-915, `BaseShield`, `BaseShieldShop`)
+- [ ] Bouclier : acheter 1 h, le panneau dit SHIELDED, B ne peut ni casser la porte ni prendre ; A frappe la porte de B, il est averti, puis son bouclier tombe. Le dôme se voit autour de la boutique : cyan 1 h, or 24 h, violet 72 h. (T-915, `BaseShield`, `BaseShieldShop`, `BaseShieldDome`)
 - [ ] Cadeau Robux : A offre 10 minutes d'argent à B, qui le reçoit une fois. (`RobuxGift`, `RobuxGiftPasses`)
 
 ## Essai 7 : zones 7 à 12 (20 min, compte admin : argent, Speed et Teleport)
@@ -83,7 +84,7 @@ Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces quatre
 | Quoi | Ce qui manque |
 |---|---|
 | `ContextOffers`, `ContextDoorSmash`, `ContextWindowSmash`, `ContextQuickGrab` | L'écran `UI_ContextOffer` de Clément et son branchement ; les prix de la vitrine d'un coup et du vol rapide, et le nombre de vols par achat (Cantin) |
-| `HillEvent`, `QuestsPlus`, `CovetedItems`, `SeenEdgeSignal` | Des pièces de Clément : sans elles, invisible ou forme grise du code |
+| `HillEvent`, `QuestsPlus`, `CovetedItems` | Des pièces de Clément : sans elles, invisible ou forme grise du code |
 | `AntiCheat2212`, `ProdProfileReset` | Rien pour les joueurs, et une erreur coûterait un objet ou un profil : à essayer sur un jeu publié d'abord (T-912, T-905, T-906) |
 | `AdminForceUnbox`, `BubbleTrigger`, `FallbackSignal`, `PerfDiag`, `UnboxAudio61` | Outils et sons d'essai, jamais en PROD |
 

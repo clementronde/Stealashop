@@ -5,5 +5,8 @@ $n++ if $g;
 die "a38.pl : UserOwnsGamePassAsync introuvable" if /MarketplaceStub/ and not $g;
 # 2. 24 produits de plus que les 13 du 13/12, créés depuis et enregistrés même interrupteur coupé (un reçu payé est toujours livré) :
 #    5 « +1 LEVEL » (L-467) et ×2 hors ligne (Cantin 17/12), 18 cadeaux (Cantin 18/12). 13 + 5 + 1 + 18 = 37, attente exacte gardée.
-$n++ if s/\Q6 gamepass(es) et 13 produit(s) en vente\E(?=[^\n]*3 lots de la caisse exclusive \(13\))/6 gamepass(es) et 37 produit(s) en vente/;
+$n++ if s/\Q6 gamepass(es) et 13 produit(s) en vente\E(?=[^\n]*3 lots de la caisse exclusive \(13\))/7 gamepass(es) et 43 produit(s) en vente/;
+# 26/12 : 43 = 37 + 3 copies volées + 3 boucliers (Ids de la PROD) ; 7e gamepass : DoubleLuck, dont l'Id dépend de LuckLadder (le banc ne
+# remet à 0 que les Ids écrits en nombre).
+s/check\(read == 6, `6 gamepasses/check(read == 7, `7 gamepasses/;
 if ($n) { open(my $o, ">>", $ENV{PATCH_OK}); }

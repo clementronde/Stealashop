@@ -8,7 +8,8 @@
 # de l'objet volé et du joueur, vidées de leurs ProximityPrompt (Cast, REMOVED). La liste entière est comparée au littéral ci-dessous.
 set -u
 ICI="$(cd "$(dirname "$0")" && pwd)"
-LISTE='4 AntiTheftChains.luau|1 Cargo.luau|1 Cast.luau|2 Chest.luau|2 CinemaV22.luau|1 CovetedFxController.luau|1 GuardLifeController.luau|2 MutationFxController.luau|1 Navire.luau|1 PotionController.luau|3 Rendu.luau|1 RevealController.luau|1 RevealGrow.luau|1 Scene.luau|4 ShelfOpenController.luau|1 ShopLockGateController.luau|1 TutorialGuideController.luau|1 Unbox.luau|1 UpgradeController.luau|1 VfxController.luau|1 VolcanoScene.luau'
+# 26/12 : BaseShieldDomeController (dôme), NightWingsController (ailes) et ObjectAuraController (aura d'objet) : copies de FX sans invite.
+LISTE='4 AntiTheftChains.luau|1 BaseShieldDomeController.luau|1 Cargo.luau|1 Cast.luau|2 Chest.luau|2 CinemaV22.luau|1 CovetedFxController.luau|1 GuardLifeController.luau|2 MutationFxController.luau|1 Navire.luau|1 NightWingsController.luau|1 ObjectAuraController.luau|1 PotionController.luau|3 Rendu.luau|1 RevealController.luau|1 RevealGrow.luau|1 Scene.luau|4 ShelfOpenController.luau|1 ShopLockGateController.luau|1 TutorialGuideController.luau|1 Unbox.luau|1 UpgradeController.luau|1 VfxController.luau|1 VolcanoScene.luau'
 out="$(bash "$ICI/enveloppe.sh" pc-steal lot98-banc/autres-bancs/pc-steal/run.sh "" "$@" 2>&1)"
 rates="$(printf '%s\n' "$out" | grep 'ÉCHEC')"
 bilan="$(printf '%s\n' "$out" | grep -E '^banc pc-steal .* : [0-9]+ vérification\(s\), 1 échec\(s\)$')"
