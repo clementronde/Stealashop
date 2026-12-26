@@ -602,7 +602,7 @@ local function newBody(): any
 		PlayAt = api.PlayPlayerAt,
 		Stop = api.StopPlayer,
 		Swap = function(from: string, to: string, shift: number, fade: number)
-			relay = api.SwapPlayer(from, to, shift, fade)
+			relay = (api.SwapPlayer :: any)(from, to, shift, fade)
 		end,
 		-- Étourdi : Knockback ou Stunned joue, SwingBat ne se relance pas par-dessus.
 		Moving = function(): boolean

@@ -22,7 +22,7 @@ do
 	local BC = "client/Controllers/BatController.luau"
 	local MUTANTS = {
 		partout = { BC, "and not isMoving() and", "and" },
-		relais = { BC, "relay = api.SwapPlayer(from, to, shift, fade)", "" },
+		relais = { BC, "relay = (api.SwapPlayer :: any)(from, to, shift, fade)", "" },
 		arret = { BC, "relay or track)", "track)" },
 		souffle = { BC, "RefusedHit.setMuted(swing.Track, true)", "local _ = 0" },
 		etourdi = { BC, "return isMoving() and not isStunned()", "return isMoving()" },
