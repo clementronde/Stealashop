@@ -3,6 +3,7 @@
 #   pc tel     vrais LockTrapController, TheftAlertController, WantedController, AnnounceController, HudMask, TopSlot… image par
 #              image, sur le faux Roblox et les écrans du banc robbedcards2512, plus une carte UI_LockTrap.Counter (ecran.luau)
 #   coupe      LockChase coupé, même écran : l'alerte reste en haut, aucun masque, aucune annonce retenue
+#   alarme     (L-1057) sans écran de duel : Heist_Alarm au début du décompte, une fois, coupée à sa fin ; avec le duel (pc) : rien
 #   mut-<nom>  « pc » avec une ligne du vrai code cassée : au moins un échec attendu
 # Sans Counter (l'écran d'aujourd'hui) : bancs robbedcards2512, lockchase et volverrou2512.
 #   bash run.sh [racine du dépôt] [parties…]   VERBOSE=1
@@ -14,7 +15,7 @@ if [ -z "${NOTES:-}" ]; then
 	for d in "$BASEDIR"/Claude-Data/*/side-session-notes/local_8069c51a-7fa2-4234-b865-b99cadfc62e3; do [ -d "$d" ] && { NOTES="$d"; break; }; done
 fi
 ROOT="${1:-$(git -C "$ME" rev-parse --show-toplevel)}"; ROOT="${ROOT%/src}"; shift || true
-PARTS="${*:-pc tel coupe mut-alerte mut-finie mut-rendue mut-annonce mut-tetes mut-fenetre}"
+PARTS="${*:-pc tel coupe alarme mut-duel mut-boucle mut-alerte mut-finie mut-rendue mut-annonce mut-tetes mut-fenetre}"
 LUAU="$HOME/.rokit/bin/luau.exe"
 LABEL="banc chronoverrou2612 (chrono du verrou, carte à droite)"
 B60="${NOTES:-}/a62-banc/autres-bancs/a60-banc"; A75="${NOTES:-}/a85-banc/autres-bancs/a75-banc"
@@ -37,6 +38,8 @@ mutant() { # <nom> <src>
 	annonce) change "$lock" 's/return \(state == STATES\.Trapped or state == STATES\.Hunt\) and /return false and /' ;;
 	tetes) change "$2/$C/WantedController.luau" 's/if not entry\.Leaving then\r?\n\t\t\ttable\.insert\(rows, entry\)/if false then\n\t\t\ttable.insert(rows, entry)/' ;;
 	fenetre) change "$lock" 's/local aside = counter ~= nil and masked and not released/local aside = counter ~= nil and not released/' ;;
+	duel) change "$lock" 's/ and not LiveFeatures\.On\("LockDuelIntro"\)//' ;;
+	boucle) change "$lock" 's/playing:Destroy\(\)/local _ = playing/' ;;
 	*) return 1 ;;
 	esac
 }
@@ -46,6 +49,7 @@ partie() {
 	[ "$1" = coupe ] && chase=false
 	mkdir -p "$copy/client"; cp -r "$ROOT/src/shared" "$copy/"; cp -r "$ROOT/src/$C" "$copy/client/"
 	perl -pi -e "s/^(\\t(?:LockChase|LockChaseDev) = )(?:true|false),/\${1}$chase,/; s/^(\\t(?:TopBannerOrder|WantedFade|WantedList|RobbedCards|RobbedOneDisplay|LockTrapGame|LockDuelIntro|TopAnnounceQueue|RobberyAlertFirst|TutoAfterGuide) = )false,/\${1}true,/" "$copy/shared/Config/Features.luau"
+	case "$1" in alarme|mut-boucle) perl -pi -e 's/^(\tLockDuelIntro(?:Dev)? = )true,/${1}false,/' "$copy/shared/Config/Features.luau" ;; esac
 	case "$1" in mut-*) mutant "${1#mut-}" "$copy" || { echo "mutant pas posé"; return; } ;; esac > "$TMP/$1.txt"
 	[ -s "$TMP/$1.txt" ] && return
 	{

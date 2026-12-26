@@ -6,6 +6,7 @@
 -- API :
 --   MomentSounds.On() -> boolean                        l'interrupteur, lu à chaque son
 --   MomentSounds.Has(name) -> boolean                   allumé, et le son est posé
+--   MomentSounds.Find(name) -> Sound?                   l'objet Sound posé (nil : éteint ou absent), pour un appelant qui le joue lui-même
 --   MomentSounds.Play(name, at?) -> Sound?              `at` : une pièce ou un Attachment (son 3D) ; nil : pour ce joueur seul (2D)
 --   MomentSounds.PlayAt(name, position) -> Sound?       son 3D à un endroit du monde
 --   MomentSounds.WeaponHit(common, character?) -> string  le son du coup de l'arme en main (Weapons/<Id>_Hit), sinon `common`
@@ -39,16 +40,16 @@ function MomentSounds.On(): boolean
 	return LiveFeatures.On(SWITCH) == true
 end
 
-local function template(name: string): Sound?
+function MomentSounds.Find(name: string): Sound?
 	return if MomentSounds.On() then MarkerSounds.find(name) else nil
 end
 
 function MomentSounds.Has(name: string): boolean
-	return template(name) ~= nil
+	return MomentSounds.Find(name) ~= nil
 end
 
 function MomentSounds.Play(name: string, at: Instance?): Sound?
-	local found = template(name)
+	local found = MomentSounds.Find(name)
 	if found == nil then
 		return nil
 	end
@@ -62,7 +63,7 @@ function MomentSounds.Play(name: string, at: Instance?): Sound?
 end
 
 function MomentSounds.PlayAt(name: string, position: Vector3): Sound?
-	if template(name) == nil then
+	if MomentSounds.Find(name) == nil then
 		return nil
 	end
 	local anchor = Instance.new("Attachment")

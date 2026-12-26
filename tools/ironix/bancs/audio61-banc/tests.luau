@@ -108,8 +108,8 @@ for _, name in { "Rendu", "PartitionArcade" } do
 end
 SOURCES["banc/probe"] = "return game"
 local clientGame = requireModule(moduleScript(folder(ReplicatedStorage, "Banc"), "Probe", "banc/probe"), "client")
--- Jeu : le DEV (10774974820, Config/GameEnv), la PROD (10774998269) pour la passe horsdev.
-clientGame.GameId = if PASS == "horsdev" then 10774998269 else 10774974820
+-- Jeu : le DEV (10774974820, Config/GameEnv), la PROD (10774998269) pour la passe prod.
+clientGame.GameId = if PASS == "prod" then 10774998269 else 10774974820
 local localPlayer = make("Player", { Name = "Ouvreur", UserId = 1 }, Players)
 make("PlayerGui", { Name = "PlayerGui" }, localPlayer)
 local character = make("Model", { Name = "Ouvreur" }, Workspace)
@@ -209,6 +209,11 @@ if PASS ~= "sansconfig" and PASS ~= "tardif" then
 	placeConfig()
 end
 
+local REVELE = PASS == "revele" or PASS == "mutrevele"
+if REVELE then
+	make("Sound", { Name = "Unbox_Reveal", SoundId = "rbxassetid://9300001", Volume = 0.4, PlaybackSpeed = 0.9, TimePosition = 0.2 }, folder(folder(assets, "Sounds"), "Reveal"))
+end
+
 local FEATURES = sharedModule("Config/Features")
 local Sons = requireModule(v29Folder:FindFirstChild("Sons"), "client")
 local Scene = requireModule(sceneModule, "client")
@@ -223,13 +228,67 @@ SHELF:SetAttribute("BoxRarity", "Rare")
 make("Attachment", { Name = "ShelfSlot_01" }, shelfPart)
 local BASE = CFrame.lookAt(Vector3.new(40, 0, 0), Vector3.new(41, 0, 0))
 
-local ROUTED = PASS == "on" or PASS == "tardif" or PASS == "mutant"
+local ROUTED = PASS == "on" or PASS == "prod" or PASS == "tardif" or PASS == "mutant"
 local CONTACT = ROUTED or PASS == "incomplet" -- P29 indépendant du routeur (configuration incomplète : P29 quand même)
 
 section("Interrupteurs (" .. PASS .. ")")
 local ON = PASS ~= "off"
-check(FEATURES.UnboxAudio61 == false and FEATURES.UnboxAudio61Dev == ON, "UnboxAudio61 = false, UnboxAudio61Dev = " .. tostring(ON) .. " dans cette passe")
+check(FEATURES.UnboxAudio61 == ON and FEATURES.UnboxAudio61Dev == ON, "UnboxAudio61 et UnboxAudio61Dev = " .. tostring(ON) .. " dans cette passe")
 check(Scene.SelectionEnabled() == true, "film V29-Selection allumé (Audio61 n'agit que dedans)")
+
+if REVELE then
+	-- L-1057 : le son de révélation de Clément, un demi-ton de plus par rareté.
+	section("E. Unbox_Reveal")
+	local REVEAL = "rbxassetid://9300001"
+	local seenPreload = 0
+	for _, entry in PRELOADS do
+		for _, id in entry.ids do
+			if id == REVEAL then seenPreload += 1 end
+		end
+	end
+	check(seenPreload == 1, `préchargé une fois, au chargement ({seenPreload})`)
+	local function film(itemId, names)
+		local ok, o = pcall(Scene.Options, {
+			ItemId = itemId, Weight = 1.6, Effect = "", Plan = { Steps = { { Rarity = "Rare" } }, Odds = 10000, Luck = 2 },
+			Base = BASE, Store = STORE, Exclude = {}, ShelfBox = SHELF, Folder = FX, Reduced = false,
+		})
+		check(ok and o ~= nil, `film de {itemId} ({tostring(o)})`)
+		table.clear(PLAYED)
+		if ok and o then
+			for _, name in names do o.view.onCue(name, 0.7) end
+			pcall(o.session.close)
+		end
+		return table.clone(PLAYED)
+	end
+	-- 0,9 × 2^(rang/12), en littéraux.
+	local SPEEDS = { Common = 0.9, Uncommon = 0.95352, Rare = 1.01022, Epic = 1.07029, Legendary = 1.13393, Mythic = 1.20136, Secret = 1.27279 }
+	local done = {}
+	for _, item in Items.List do
+		if SPEEDS[item.Rarity] and not done[item.Rarity] then
+			done[item.Rarity] = item.Id
+			local p = film(item.Id, { "Prize" })
+			check(#p == 1 and p[1].id == REVEAL and near(p[1].volume, 0.4, 1e-9), `{item.Rarity} : Unbox_Reveal seul, au volume de Clément ({#p})`)
+			check(p[1] and near(p[1].speed, SPEEDS[item.Rarity], 1e-4), `{item.Rarity} : vitesse {SPEEDS[item.Rarity]} ({p[1] and p[1].speed}) [cible du mutant]`)
+		end
+	end
+	local any, count = nil, 0
+	for _, id in done do any = id count += 1 end
+	check(count == 7, `raretés essayées : {count}`)
+	local rolls = film(any, { "Roll0", "Lid" })
+	check(#rolls == 2 and rolls[1].id == I26[1] and rolls[2].id == Sons.Lid, "les autres repères ne changent pas")
+	localPlayer:SetAttribute("SfxVolume", 0.5)
+	local half = film(any, { "Prize" })
+	localPlayer:SetAttribute("SfxVolume", 0)
+	local mute = film(any, { "Prize" })
+	localPlayer:SetAttribute("SfxVolume", 1)
+	check(half[1] and near(half[1].volume, 0.2, 1e-9) and #mute == 0, "réglage SOUND EFFECTS : moitié, puis muet")
+	NOTREADY[REVEAL] = true
+	local cold = film(any, { "Prize" })
+	NOTREADY[REVEAL] = nil
+	check(#cold == 1 and cold[1].id == PRIZE[Items.ById[any].Rarity], "pas encore chargé : le son de sa rareté, comme avant")
+	summary("banc audio61 " .. PASS)
+	return
+end
 
 if PASS == "bloque" then
 	-- L-953 (Clément 18/12, « sans blocage de l'ouverture ») : préchargement de la configuration qui ne revient jamais.

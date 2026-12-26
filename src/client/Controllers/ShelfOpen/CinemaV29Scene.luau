@@ -54,12 +54,14 @@
 -- Cantin 18/12 (Features.UnboxV29Everywhere / UnboxV29EverywhereDev, lu avec UnboxV29) : un objet de la caisse exclusive
 -- prend le film avec l'Index des objets de la caisse (Monetization.Crate, cote de chaque case comme le serveur).
 -- L-953 Audio61 (Clément 18/12, tools/clement/ouverture-v29-f27/V29-Audio61/Raccord.md ; Features.UnboxAudio61 /
--- UnboxAudio61Dev, DEV seulement ; ShelfOpen/V29/Audio61 de Clément, tel quel) : dans le film V29-Selection, onCue passe
+-- UnboxAudio61Dev, dans tous les jeux depuis le 26/12, L-1057 ; ShelfOpen/V29/Audio61 de Clément, tel quel) : dans le film V29-Selection, onCue passe
 -- chaque repère au routeur de Clément (I26 sur les crans Roll0 à Roll8, R21 à R27 sur Prize selon la rareté gagnée, son,
--- gain et vitesse) ; identifiants lus dans ReplicatedStorage.SAS61AudioDev (jamais dans Git). Sans configuration, hors DEV
+-- gain et vitesse) ; identifiants lus dans ReplicatedStorage.SAS61AudioDev (jamais dans Git). Sans configuration
 -- ou coupé : les sons du kit, exactement comme avant. P29 (même dossier) au contact du colis, une fois : PickStart à
 -- PickContact (0,54 s), chute directe du film à DropContact (0,32 s), rien après un crochetage (Grounded). Les 17 sons
 -- préchargés dès l'arrivée de la configuration (Sound muets gardés sous SoundService).
+-- L-1057 (Clément 26/12 ; Features.MomentSounds) : le son de la révélation (repère Prize) est le Sound Unbox_Reveal d'Assets/Sounds
+-- (Config/Unbox.RevealSound), avec son volume et son départ, un cran plus haut par rareté. Pas posé ou pas chargé : Audio61, puis le kit.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -77,6 +79,7 @@ local UnboxConfig = require(Config:WaitForChild("Unbox")) :: any
 local UnboxPlan = require(Shared:WaitForChild("UnboxPlan")) :: any
 local ItemOdds = require(Shared:WaitForChild("ItemOdds")) :: any
 local ItemWeight = require(Shared:WaitForChild("ItemWeight")) :: any
+local Rarities = require(Config:WaitForChild("Rarities")) :: any
 local BoxModel = require(Shared:WaitForChild("BoxModel")) :: any
 local Film = require(Shared:WaitForChild("StoreSmash"):WaitForChild("Film")) :: any
 local Lockpick = require(Shared:WaitForChild("Lockpick")) :: any
@@ -95,6 +98,15 @@ local function film(name: string, folderName: string?): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end
+-- L-1057 (Shared/MomentSounds, Features.MomentSounds) ; absent (arbre d'un banc) : nil.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	if module == nil or not module:IsA("ModuleScript") then
+		return nil
+	end
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" then result else nil
+end)()
 -- Reveal/HideShelves (module voisin) ; absent (arbre d'un banc) : nil, rien n'est caché.
 local HideShelves: any = (function(): any
 	local folder = script.Parent.Parent:FindFirstChild("Reveal")
@@ -255,23 +267,20 @@ local function warm(sons: any)
 	preloadAll(list)
 end
 
--- L-953 Audio61 (Features.UnboxAudio61 / UnboxAudio61Dev, jeu DEV seulement) : configuration privée de Clément
+-- L-953 Audio61 (Features.UnboxAudio61 / UnboxAudio61Dev) : configuration privée de Clément
 -- (ReplicatedStorage.SAS61AudioDev : I26_1 à I26_9, sept raretés, P29), jamais dans Git. Dès que la configuration est là
 -- (chargement du module, son arrivée, ou à défaut l'invite et l'ouverture suivantes), ses 17 sons sont des Sound clients
 -- muets et jamais joués, gardés dans un dossier local sous SoundService, et préchargés sans attendre (un son déjà passé
 -- ne repasse pas). Le routeur de Clément (Audio61.bind) relit leur chargement au premier cran et à Prize.
 local AUDIO61_CONFIG = "SAS61AudioDev"
+-- Le module de Clément n'accepte que ce numéro de jeu (le DEV). L-1057 (Clément 26/12) : ses sons sortent dans tous les jeux ; son
+-- fichier reste tel quel, on lui donne toujours ce numéro.
+local AUDIO61_UNIVERSE = 10774974820
 local audio61: any = nil -- routeur de Clément lié à la configuration, une fois
 local audio61Holder: Instance? = nil
 local audio61Done: { [string]: boolean } = {}
 local function audio61On(): boolean
-	if not featureOn("UnboxAudio61") then
-		return false
-	end
-	local ok, dev = pcall(function(): boolean
-		return (require(Config:WaitForChild("GameEnv")) :: any).IsDevFor(game.GameId) == true
-	end)
-	return ok and dev == true
+	return featureOn("UnboxAudio61")
 end
 -- P29 (contact du colis) : identifiant de la configuration, ou nil ; indépendant du routeur (Raccord.md, « Contact »).
 local function contactId(config: Instance?): string?
@@ -293,7 +302,7 @@ local function bindAudio61(): Instance?
 	if audio61 == nil then
 		local module: any = film("Audio61")
 		if module ~= nil and type(module.bind) == "function" then
-			local ok, bound = pcall(module.bind, game.GameId, config)
+			local ok, bound = pcall(module.bind, AUDIO61_UNIVERSE, config)
 			if ok and type(bound) == "table" and type(bound.route) == "function" and type(bound.ids) == "table" then
 				audio61 = bound
 			end
@@ -326,8 +335,19 @@ local function soundReady(id: string): boolean
 	end)
 	return ok and status == Enum.AssetFetchStatus.Success
 end
+-- L-1057 : le son de révélation posé par Clément (nil : pas posé, ou coupé), préchargé une fois par identifiant.
+local revealWarmed: { [string]: boolean } = {}
+local function revealSound(): Sound?
+	local found: Sound? = if moments ~= nil then moments.Find(UnboxConfig.RevealSound.Name) else nil
+	if found ~= nil and found.SoundId ~= "" and not revealWarmed[found.SoundId] then
+		revealWarmed[found.SoundId] = true
+		preloadAll({ found })
+	end
+	return found
+end
 if featureOn("UnboxV29") then
 	warm(film("Sons"))
+	revealSound()
 end
 if audio61On() then
 	-- Chargement dès l'arrivée de la configuration, sans attendre la sélection d'un colis.
@@ -711,14 +731,17 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 	local route: any = nil
 	local config = if selection then bindAudio61() else nil
 	if config ~= nil and audio61 ~= nil then
-		local okRoute, made = pcall(audio61.route, game.GameId, selection, result, item.Rarity, soundReady)
+		local okRoute, made = pcall(audio61.route, AUDIO61_UNIVERSE, selection, result, item.Rarity, soundReady)
 		route = if okRoute and type(made) == "function" then made else nil
 	end
 	local contact = if config ~= nil and (result :: any).Grounded ~= true then contactId(config) else nil
 	-- Sons : une voix par repère, au gain de la partition × le réglage du joueur ; retirées à la fin de la lecture.
 	-- Audio61 : le routeur choisit son, gain et vitesse avant le test du volume (le cran avance même volume coupé).
 	local voices: Instance? = nil
-	local function voice(name: string, id: string, volume: number, speed: number)
+	local function voice(name: string, id: string, volume: number, speed: number, from: Sound?)
+		if volume <= 0 then
+			return
+		end
 		local parent = voices
 		if parent == nil then
 			local created = Instance.new("Folder")
@@ -727,7 +750,7 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 			voices = created
 			parent = created
 		end
-		local sound = Instance.new("Sound")
+		local sound = if from ~= nil then from:Clone() else Instance.new("Sound")
 		sound.Name = name
 		sound.SoundId = id
 		sound.PlaybackSpeed = speed
@@ -736,7 +759,14 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 		sound.Parent = parent
 		sound:Play()
 	end
+	local reveal = revealSound()
 	local function onCue(name: string, gain: number)
+		if name == "Prize" and reveal ~= nil and soundReady(reveal.SoundId) then
+			local rarity = Rarities.ById[item.Rarity]
+			local steps = if rarity ~= nil then rarity.Order - 1 else 0
+			voice(name, reveal.SoundId, reveal.Volume * sfxVolume(), reveal.PlaybackSpeed * UnboxConfig.RevealSound.Step ^ steps, reveal)
+			return
+		end
 		local id, speed = Sons[name], 1
 		if route ~= nil then
 			local okCue, routedId, routedGain, routedSpeed = pcall(route, name, id, gain)
@@ -744,17 +774,12 @@ function CinemaV29Scene.Options(input: Input): (any?, string?)
 				id, gain, speed = routedId, routedGain, routedSpeed
 			end
 		end
-		local volume = gain * sfxVolume()
-		if volume <= 0 then
-			return
-		end
-		voice(name, id, volume, speed)
+		voice(name, id, gain * sfxVolume(), speed)
 	end
 	-- P29 au contact (Start, une fois) : pas chargé ou volume coupé : silence pour ce geste.
 	local function onContact()
-		local volume = sfxVolume()
-		if contact ~= nil and volume > 0 and soundReady(contact) then
-			voice("P29", contact, volume, 1)
+		if contact ~= nil and soundReady(contact) then
+			voice("P29", contact, sfxVolume(), 1)
 		end
 	end
 	-- Meubles qui coupent la vue : balayage depuis la caméra du film vers le pied et le milieu de l'objet.

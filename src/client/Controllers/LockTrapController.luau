@@ -30,6 +30,9 @@
 -- changent pas) ; elles reviennent, et la carte s'en va, dès qu'un voleur est dehors avec un objet (StolenOutside), ou à la fin. Les
 -- annonces attendent la fin du décompte (Counting, lu par UI/TopSlot). Sans Counter, ou coupé : tout ce qui précède, inchangé.
 --
+-- L-1057 (Clément 26/12, Features.MomentSounds) : l'alarme Heist_Alarm au début du décompte, chez l'enfermé et chez le propriétaire
+-- seulement, arrêtée avec le décompte (son en boucle permis, 10 s au plus). Avec l'écran de duel (LockDuelIntro) : ses propres sons.
+--
 -- API (client ; banc, barre de commande) :
 --   LockTrapController.Covered() -> boolean                            point d'accroche : l'écran de duel passe d'abord (non par défaut)
 --   LockTrapController.AlertPlate() -> GuiObject?                      point d'accroche : plaque du décompte dans l'alerte (nil par défaut)
@@ -54,6 +57,12 @@ local FallbackSignal: any = (function(): any
 	return if module then (require :: any)(module) else { On = function() return false end, Report = function() end, Withdraw = function() end }
 end)()
 
+-- L-1057 (Shared/MomentSounds) ; absent (arbre d'un banc) : nil.
+local moments: any = (function(): any
+	local module = Shared:FindFirstChild("MomentSounds")
+	return if module then (require :: any)(module) else nil
+end)()
+
 local REFRESH = 0.2 -- s entre deux passages (les secondes affichées changent une fois par seconde)
 local REFRESH_PLACE = 0.05 -- s, L-1050 (RobbedCards) : une ligne à l'écran, qui cède la place aux cartes qui arrivent
 local STATES = LockTrap.States
@@ -76,6 +85,8 @@ local masked = false
 local alertMasked = false
 local released = false -- L-1036 : un voleur est parti avec un objet : l'alerte est rendue jusqu'à la fin de cet état
 local lastState: any = nil
+local ALARM = "Heist_Alarm"
+local alarm: Sound? = nil
 
 -- L-1036 : remplacé par LockDuelController.
 function LockTrapController.Covered(): boolean
@@ -150,6 +161,22 @@ local function mask(state: any, now: number, counter: boolean)
 		HudMask.Push(MASK_KEY, { HideScreens = CHASE.HideScreens, HideParts = { [CHASE.HudScreen] = CHASE.HideHud } })
 	else
 		HudMask.Pop(MASK_KEY)
+	end
+end
+
+-- L-1057 : appelée avant que lastState ne change.
+local function soundAlarm(state: any)
+	local counting = state == STATES.Trapped or state == STATES.Hunt
+	if counting == (lastState == STATES.Trapped or lastState == STATES.Hunt) then
+		return
+	end
+	local playing = alarm
+	alarm = nil
+	if playing then
+		playing:Destroy()
+	end
+	if counting and moments and not LiveFeatures.On("LockDuelIntro") then
+		alarm = moments.Play(ALARM)
 	end
 end
 
@@ -323,6 +350,7 @@ function LockTrapController.Step()
 	end
 	local counter = LockTrapController.Counter()
 	mask(state, now, counter ~= nil)
+	soundAlarm(state)
 	lastState = state
 	if not isOwner(state) or state == STATES.Hunt then
 		released = false

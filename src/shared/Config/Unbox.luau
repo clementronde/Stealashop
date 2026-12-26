@@ -852,6 +852,13 @@ Unbox.Crate = {
 	White = { Color = "FFFFFF", Base = 0.45, Pulse = 0.35, PulseTime = 0.35, Max = 0.85 }, -- V0
 }
 
+-- L-1057 (Clément 26/12 : « un cran plus haut par rareté ») : le son de la révélation, dans Assets/Sounds, sur le repère Prize du film
+-- V29 (ShelfOpen/CinemaV29Scene). Vitesse du son × Step ^ (Order de la rareté − 1) : Commun tel quel, Secret 6 crans plus haut.
+Unbox.RevealSound = {
+	Name = "Unbox_Reveal",
+	Step = 2 ^ (1 / 12), -- V0 : un demi-ton par rareté, comme les pièces de la boutique (ShopBuild.PitchStep)
+}
+
 export type Unbox = typeof(Unbox)
 
 return DeepFreeze(Unbox)

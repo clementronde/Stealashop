@@ -23,6 +23,10 @@ local function carte()
 	return gui
 end
 remplace(carte())
+-- L-1057 : l'alarme de Clément, en boucle.
+new("Sound", { Name = "Heist_Alarm", SoundId = "rbxassetid://9400001", Volume = 0.5, Looped = true }, ReplicatedStorage.Assets.Sounds)
+local function alarms() local n = 0 for _, s in SOUNDS_PLAYED do if s.name == "Heist_Alarm" then n += 1 end end return n end
+local function ringing() return SoundService:FindFirstChild("Heist_Alarm") ~= nil end
 local Counter = PLAYER_GUI.UI_LockTrap.Counter
 local HOME = Counter.Position
 local NetServer = requireModule(ReplicatedStorage.Shared.Net.Net, "server")
@@ -84,6 +88,31 @@ local function clear()
 end
 local Theft = C.TheftAlertController
 play(2)
+
+if MODE == "alarme" or MODE == "mut-boucle" then
+	check(alarms() == 0, "pas de verrou : pas d'alarme")
+	lock(P1, "Hunt", 6)
+	play(0.4)
+	check(alarms() == 1 and ringing(), `propriétaire : l'alarme au début du décompte ({alarms()})`)
+	play(5)
+	check(alarms() == 1 and ringing(), "une seule fois, tant que le décompte dure")
+	lock(P1, "Escaping")
+	play(0.4)
+	check(not ringing(), "décompte fini : l'alarme se tait")
+	lock(P1, nil)
+	play(2)
+	lock(P1, "Trapped", 15)
+	play(0.4)
+	check(alarms() == 2 and ringing(), "enfermé : l'alarme aussi")
+	lock(P1, nil)
+	play(0.4)
+	check(alarms() == 2 and not ringing(), "sorti : l'alarme se tait")
+	lock(P1, "Escape")
+	play(1)
+	check(alarms() == 2, "verrou relancé, sortie déjà ouverte : pas d'alarme")
+	summary()
+	return
+end
 
 if MODE == "coupe" then
 	inside(P2, true) alert(P2, nil)
@@ -237,6 +266,7 @@ play(0.4)
 check(card(), "verrou relancé, sortie déjà ouverte : son texte se voit")
 lock(P1, nil)
 play(1)
+check(alarms() == 0, `écran de duel allumé : pas d'alarme en plus ({alarms()})`)
 for _, l in LOG do
 	if l.kind == "WARN" and not string.find(l.text, "NightCountdown", 1, true) then check(false, `avertissement : {l.text}`) end
 end

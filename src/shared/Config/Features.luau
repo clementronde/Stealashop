@@ -4672,16 +4672,15 @@ local Features = {
 	-- l'ouvreur (Unbox.Place). Lu à chaque ouverture, avec UnboxV29. false = comme avant (caisse : l'ouverture d'avant).
 	UnboxV29Everywhere = true,
 	UnboxV29EverywhereDev = true,
-	-- L-953 Audio61 (Clément 18/12, tools/clement/ouverture-v29-f27/V29-Audio61/Raccord.md, « audio DEV uniquement ») : dans
+	-- L-953 Audio61 (Clément 18/12, tools/clement/ouverture-v29-f27/V29-Audio61/Raccord.md) : dans
 	-- le film V29-Selection, roulement I26 sur chaque cran (Roll0 à Roll8) et révélation R21 à R27 sur Prize selon la rareté
 	-- de l'objet gagné (ShelfOpen/V29/Audio61 de Clément, importé tel quel). Les identifiants viennent de la configuration
-	-- privée ReplicatedStorage.SAS61AudioDev posée par Clément dans la place DEV (jamais dans Git) ; le module ne route que
-	-- dans le jeu DEV (GameId 10774974820). Sans configuration complète, hors DEV, son pas chargé ou coupé : les 25 sons du
+	-- privée ReplicatedStorage.SAS61AudioDev posée par Clément dans la place DEV (jamais dans Git) : elle suit la copie de la place
+	-- en PROD, ne pas la retirer. Sans configuration complète, son pas chargé ou coupé : les 25 sons du
 	-- kit (Sons.luau), comme avant. P29 (attribut P29 du même dossier) : contact du colis, une fois (0,54 s au crochetage
 	-- V29-Selection, 0,32 s en chute directe, rien après un crochetage) ; absent ou pas chargé : silence pour ce geste. Les 17
-	-- sons sont préchargés dès l'arrivée de la configuration. Exception assumée à « DEV = PROD » (Clément : DEV seulement) :
-	-- X reste false.
-	UnboxAudio61 = false,
+	-- sons sont préchargés dès l'arrivée de la configuration. DEV seulement jusqu'au 26/12, puis partout (Clément, L-1057).
+	UnboxAudio61 = true,
 	UnboxAudio61Dev = true,
 	-- Cantin 18/12 (« le petit bouton cadeau […] pour permettre d'offrir cette chose-là à un autre joueur ») : cadeaux Robux
 	-- (Config/Monetization.Gifts, GiftService, GiftController). Le bouton GiftButton d'une carte offrable de la boutique Robux
