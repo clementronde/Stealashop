@@ -25,7 +25,7 @@ if [ -n "$COUPE" ]; then
 	CIBLE="$T/repo"
 	mkdir -p "$CIBLE/tools/ironix"
 	cp -r "$REPO/src" "$CIBLE/src"
-	if [ -f "$REPO/.git" ]; then cp "$REPO/.git" "$CIBLE/.git"; elif [ -d "$REPO/.git" ]; then echo "gitdir: $(cd "$REPO/.git" && pwd)" > "$CIBLE/.git"; fi
+	if [ -f "$REPO/.git" ]; then cp "$REPO/.git" "$CIBLE/.git"; elif [ -d "$REPO/.git" ]; then echo "gitdir: $(cygpath -m "$(cd "$REPO/.git" && pwd)")" > "$CIBLE/.git"; fi
 	for p in commun sortie-v1-candidate.changements.tsv; do [ -e "$REPO/tools/ironix/$p" ] && cp -r "$REPO/tools/ironix/$p" "$CIBLE/tools/ironix/$p"; done
 	F="$CIBLE/src/shared/Config/Features.luau"
 	for x in $COUPE; do
