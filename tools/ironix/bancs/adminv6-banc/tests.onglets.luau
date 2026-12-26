@@ -39,25 +39,26 @@ do
 	DECODE["j1"] = { Entries = {
 		{ t = 1765700000, by = "Ironix", uid = 1, cmd = "Switch", args = "ChaseOnTake=on all", ok = true, msg = "", job = "abcdef12", env = "DEV" },
 		{ t = 1765699000, by = "Charment", uid = 5011925897, cmd = "AdminAbuse", target = nil, args = "value=2", ok = true, msg = "", job = "zz", env = "PROD" },
+		{ t = 1765698500, by = "Charment", uid = 5011925897, cmd = "StartEventAll", args = "text=\"Truck\"", ok = true, msg = "", job = "zz", env = "DEV" },
 		{ t = 1765698000, by = "Ironix", uid = 1, cmd = "ResetStat", target = "Bob", args = "text=\"Cash\"", ok = false, msg = "Refused", job = "abcdef12", env = "DEV" },
 	} }
 	PanelV6.Receive("Log", "j1")
 	local rows = names(section.LogList)
-	check("O7 une ligne par entrée", #rows == 3, #rows)
-	check("O8 texte de la ligne : qui, action, cible, arguments, refus", rows[3].Who.Text == "Ironix" and rows[3].Action.Text == "ResetStat → Bob text=\"Cash\" ✗ Refused" and rows[3].Server.Text == "abcdef12 DEV", rows[3].Action.Text)
+	check("O7 une ligne par entrée", #rows == 4, #rows)
+	check("O8 texte de la ligne : qui, action, cible, arguments, refus", rows[4].Who.Text == "Ironix" and rows[4].Action.Text == "ResetStat → Bob text=\"Cash\" ✗ Refused" and rows[4].Server.Text == "abcdef12 DEV", rows[4].Action.Text)
 	click(section:FindFirstChild("FilterMe", true))
 	rows = names(section.LogList)
 	check("O9 filtre ME : mes lignes seulement (UserId 1)", #rows == 2 and section:FindFirstChild("FilterMe", true):GetAttribute("Selected") == true)
 	click(section:FindFirstChild("FilterEvents", true))
 	rows = names(section.LogList)
-	check("O10 filtre EVENTS : Switch et AdminAbuse", #rows == 2 and rows[1].Action.Text == "Switch ChaseOnTake=on all")
+	check("O10 filtre EVENTS : Switch, AdminAbuse et StartEventAll", #rows == 3 and rows[1].Action.Text == "Switch ChaseOnTake=on all")
 	click(section:FindFirstChild("FilterBans", true))
 	rows = names(section.LogList)
 	check("O11 filtre BANS : ResetStat", #rows == 1)
 	click(section:FindFirstChild("FilterAll", true))
-	check("O12 filtre ALL", #names(section.LogList) == 3)
+	check("O12 filtre ALL", #names(section.LogList) == 4)
 	PanelV6.Receive("Log", "inconnu-pas-json")
-	check("O13 réponse illisible : rien ne change", #names(section.LogList) == 3)
+	check("O13 réponse illisible : rien ne change", #names(section.LogList) == 4)
 	PanelV6.Bind(ctx)
 	check("O14 deuxième Bind sur le même écran : pas de deuxième section", #body:GetChildren() == 1 or (function()
 		local n = 0

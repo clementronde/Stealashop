@@ -8,7 +8,7 @@
 --   1. appelant pas admin de Config/Admin.UserIds (en Studio : tout le monde, Admin.StudioEveryone ; jamais par le seul rang du
 --      groupe, que les autres serveurs ne peuvent pas relire) : ignoré, une ligne dans la sortie au plus par minute et par joueur ;
 --   2. onglet inconnu : refusé ; panneau v5 coupé (Features.AdminPanelV5 / …Dev) ou interrupteur de l'onglet coupé : refusé ;
---   3. au plus un appel toutes les PanelV6.QueryGap s par admin ;
+--   3. au plus un appel toutes les PanelV6.QueryGap s par admin et par onglet (L-1055, 26/12 : deux onglets de suite passent) ;
 --   4. l'onglet répond.
 -- Onglets :
 --   Log (Features.AdminLogTab / …Dev)  historique des actions admin : lignes récentes de ce serveur (AdminService.Recent) et, en
@@ -347,7 +347,7 @@ local function tabOn(tab: Tab): boolean
 	return switchOn("AdminPanelV5") and switchOn(tab.Switch)
 end
 
-local lastAt: { [Player]: number } = {}
+local lastAt: { [Player]: { [string]: number } } = {} -- onglet → dernier appel
 local deniedAt: { [number]: number } = {}
 
 function AdminPanelService.Request(player: Player, tab: string, a: string?, b: string?, c: string?): (boolean, any)
@@ -370,12 +370,14 @@ function AdminPanelService.Request(player: Player, tab: string, a: string?, b: s
 		return false, SETTINGS.Messages.Off
 	end
 	local now = os.clock()
-	local last = lastAt[player]
+	local calls = lastAt[player] or {}
+	lastAt[player] = calls
+	local last = calls[tab]
 	if last ~= nil and now - last < SETTINGS.QueryGap then
 		reply(player, tab, false, SETTINGS.Messages.Wait)
 		return false, SETTINGS.Messages.Wait
 	end
-	lastAt[player] = now
+	calls[tab] = now
 	local ok, payload, message, good = pcall(def.Handle :: any, player, a, b, c) -- :: any : ancien solveur (pcall à une valeur)
 	if not ok then
 		warn(`[AdminPanelService] erreur de l'onglet {tab} : {payload}`)

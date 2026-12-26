@@ -179,7 +179,9 @@ end
 is("couleur d'un Rare", colors(copies(at("ChoiceList"))[1]), "#184678 #59a3f3>#2a7ed8")
 is("couleur d'un Secret", colors(copies(at("ChoiceList"))[2]), "#701316 #e65155>#ca2227")
 click(copies(at("ChoiceList"))[1])
-is("GiveItem", last(SENT), "GiveItem|nil|nil|HotDog|nil")
+is("une carte de GIVE choisit, rien ne part", #SENT, 0)
+click(at("GiveButton"))
+is("GiveItem, une seule fois", sentSince(0), "GiveItem|nil|nil|HotDog|nil")
 local function choice(label, want)
 	if not PHONE then
 		is(label, at("GiveSection.Label_10").Text, want)
@@ -193,8 +195,31 @@ click(at("MutationButton"))
 is("mutation écrite", at("MutationButton.Label").Text, "Gold")
 click(at("GiveButton"))
 is("GiveItem avec mutation", last(SENT), "GiveItem|nil|nil|HotDog|Gold")
+local boxFrom = #SENT
 click(at("ForceButton"))
-is("prochain colis, poids au hasard", last(SENT), "ForceNextUnbox|nil|7.5|HotDog|Gold")
+is("prochain colis, poids au hasard, rien donné au passage", sentSince(boxFrom), "ForceNextUnbox|nil|7.5|HotDog|Gold")
+-- Point 8 du 26/12 : un second appui annule, tant que le serveur garde le choix (attribut AdminNextBox)
+LOCAL:SetAttribute("AdminNextBox", true)
+NET.Client.AdminResult:Fire("ForceNextUnbox", true, "Next box: Hot Dog 7.5 kg")
+is("dit comment annuler", at("StatusLabel").Text, "Next box: Hot Dog 7.5 kg · press again to cancel")
+click(at("ForceButton"))
+is("second appui : annulé", last(SENT), "ForceNextUnbox|nil|nil|Clear|nil")
+LOCAL:SetAttribute("AdminNextBox", nil)
+NET.Client.AdminResult:Fire("ForceNextUnbox", true, "Next box: normal draw")
+is("annulé : la réponse seule", at("StatusLabel").Text, "Next box: normal draw")
+click(at("ForceButton"))
+is("troisième appui : choisi de nouveau", last(SENT), "ForceNextUnbox|nil|7.5|HotDog|Gold")
+click(at("ForceButton"))
+is("colis déjà ouvert (attribut parti) : choisi de nouveau, pas annulé", last(SENT), "ForceNextUnbox|nil|7.5|HotDog|Gold")
+LOCAL:SetAttribute("AdminNextBox", true)
+click(copies(at("ChoiceList"))[2])
+click(at("ForceButton"))
+is("autre objet : il remplace", last(SENT), "ForceNextUnbox|nil|7.5|Burger|Gold")
+NET.Client.AdminResult:Fire("ForceNextUnbox", false, "Unknown item.")
+click(at("ForceButton"))
+is("refusé par le serveur : le même appui redemande", last(SENT), "ForceNextUnbox|nil|7.5|Burger|Gold")
+LOCAL:SetAttribute("AdminNextBox", nil)
+click(copies(at("ChoiceList"))[1])
 if not PHONE then
 	at("WeightBox").Text = "10K"
 	click(at("ForceButton"))
@@ -211,14 +236,17 @@ if PHONE then
 end
 is("couleur d'un colis Rare", colors(copies(at("ChoiceList"))[1]), "#184678 #59a3f3>#2a7ed8")
 click(copies(at("ChoiceList"))[1])
+click(at("GiveButton"))
 is("GiveBox", last(SENT), "GiveBox|nil|nil|Rare|nil")
 choice("choix sans rareté ni zone", "Selected: Rare")
 click(at("TrailKindButton"))
 is("trail : sans rareté, gris", colors(copies(at("ChoiceList"))[1]), "#343948 #858ea5>#5d6781")
 click(copies(at("ChoiceList"))[1])
+click(at("GiveButton"))
 is("GiveTrail", last(SENT), "GiveTrail|nil|nil|Spark|nil")
 click(at("GamepassKindButton"))
 click(copies(at("ChoiceList"))[1])
+click(at("GiveButton"))
 is("GiveGamepass", last(SENT), "GiveGamepass|nil|nil|VIP|nil")
 
 -- Player
@@ -248,7 +276,7 @@ is("niveau : le texte de l'écran, le vrai nombre", at("TreadmillLevelLabel").Te
 
 -- Events : la liste
 local events = copies(at("EventList"))
-is("thèmes, boosts et événements, sans « Stop live »", #events, 14)
+is("thèmes, boosts et événements, sans « Stop live »", #events, 17)
 is("premier : un thème", events[1]:GetAttribute("EntryId"), "Theme:Cloverfall")
 local luck, truck, sale, disco = event(gui, "Boost:Luck"), event(gui, "Event:Truck"), event(gui, "Event:SaleNight"), event(gui, "Theme:Disco")
 is("nom d'un boost", find(luck, "EntryName").Text, "LUCK")
@@ -296,7 +324,12 @@ click(at("LaunchEventButton"))
 is("second LAUNCH pendant l'envoi : refusé", string.sub(at("StatusLabel").Text, 1, 15), "Still launching")
 pumps(4)
 is("trois commandes, le thème d'abord", sentSince(from), "AdminAbuseHere|nil|nil|Theme:Disco|10 / AdminAbuseHere|nil|3|Luck|10 / StartEvent|nil|nil|Truck|nil")
-is("la sélection reste", find(luck, "Selected").Visible, true)
+is("envoyé : le choix est vidé", find(luck, "Selected").Visible or find(truck, "Selected").Visible or find(disco, "Selected").Visible, false)
+from = #SENT
+click(at("LaunchEventButton"))
+pumps(2)
+is("START de nouveau : rien ne repart", sentSince(from), "")
+is("et le dit", at("StatusLabel").Text, "Pick one or more events first.")
 NET.Client.AdminResult:Fire("AdminAbuseHere", true, "Disco started")
 NET.Client.AdminResult:Fire("AdminAbuseHere", false, "Bad boost")
 NET.Client.AdminResult:Fire("StartEvent", true, "Truck sent")
@@ -306,16 +339,20 @@ is("réponse d'une autre commande : seule", at("StatusLabel").Text, "Teleported"
 
 -- Durée vide : 15 min pour un boost, celle du thème pour un thème
 at("MinutesBox").Text = ""
-click(truck)
+click(luck)
+click(disco)
 from = #SENT
 click(at("LaunchEventButton"))
 pumps(3)
 is("durées par défaut", sentSince(from), "AdminAbuseHere|nil|nil|Theme:Disco|nil / AdminAbuseHere|nil|3|Luck|15")
+click(luck)
+click(disco)
 at("MinutesBox").Text = "abc"
 from = #SENT
 click(at("LaunchEventButton"))
 pumps(2)
 is("durée illisible : rien ne part", sentSince(from), "")
+is("rien parti : le choix reste", find(luck, "Selected").Visible and find(disco, "Selected").Visible, true)
 at("MinutesBox").Text = "10"
 if not PHONE then
 	at("FactorBox").Text = "2.5"
@@ -323,6 +360,7 @@ if not PHONE then
 	click(at("LaunchEventButton"))
 	pumps(3)
 	is("puissance tapée", last(SENT), "AdminAbuseHere|nil|2.5|Luck|10")
+	click(luck)
 	at("FactorBox").Text = "1"
 	from = #SENT
 	click(at("LaunchEventButton"))
@@ -332,9 +370,10 @@ if not PHONE then
 end
 
 -- Tous les serveurs : confirmation, puis les événements espacés du délai du serveur (10 s)
+click(at("ClearButton"))
+click(luck)
 click(truck)
 click(sale)
-click(disco)
 click(if PHONE then at("ScopeMenuButton") else at("ScopeAllButton"))
 if PHONE then
 	is("portée écrite : tous", at("ScopeMenuButton.Label").Text, "To: all servers")
@@ -351,6 +390,7 @@ click(at("DialogNoButton"))
 is("NO ferme", at("ConfirmDialog").Visible or at("ConfirmScrim").Visible, false)
 click(at("DialogYesButton"))
 is("rien après NO", sentSince(from), "")
+is("NO : le choix reste", find(luck, "Selected").Visible, true)
 click(at("LaunchEventButton"))
 click(at("DialogYesButton"))
 pumps(3)
@@ -363,7 +403,11 @@ pumps(2)
 is("puis le second", last(SENT), "StartEventAll|nil|nil|SaleNight|nil")
 
 -- STOP pendant l'attente
+is("YES : le choix est vidé", find(luck, "Selected").Visible or find(truck, "Selected").Visible or find(sale, "Selected").Visible, false)
 CLOCK += 100
+click(luck)
+click(truck)
+click(sale)
 from = #SENT
 click(at("LaunchEventButton"))
 click(at("DialogYesButton"))
@@ -390,6 +434,9 @@ is("temps d'un événement live", find(sale, "StateLabel").Text, "Live 1:00")
 is("« en cours » : quatre", if PHONE then at("LiveMenuButton.Label").Text else "Live: 4", "Live: 4")
 click(if PHONE then at("ScopeMenuButton") else at("ScopeThisButton"))
 from = #SENT
+click(luck)
+click(truck)
+click(sale)
 click(at("StopEventButton"))
 pumps(4)
 is("STOP : le boost et l'événement en cours, pas le camion", sentSince(from), "AdminAbuse|nil|nil|Stop|Luck / StartEvent|nil|nil|StopLive|nil")
@@ -401,12 +448,17 @@ click(at("StopEventButton"))
 pumps(4)
 is("STOP d'un thème : ses boosts en cours aussi", sentSince(from), "AdminAbuse|nil|nil|Stop|Theme / AdminAbuse|nil|nil|Stop|Speed")
 if not PHONE then -- le téléphone n'a pas ce bouton
+	click(sale)
 	click(at("SelectAllButton"))
-	local all = true
+	local all, others = 0, 0
 	for _, copy in copies(at("EventList")) do
-		all = all and find(copy, "Selected").Visible
+		if string.find(copy:GetAttribute("EntryId"), "^Event:") then
+			others += if find(copy, "Selected").Visible then 1 else 0
+		elseif find(copy, "Selected").Visible then
+			all += 1
+		end
 	end
-	is("SELECT ALL", all, true)
+	is("SELECT ALL : les dix thèmes et boosts, aucun événement", `{all} {others}`, "10 0")
 end
 click(at("ClearButton"))
 if PHONE then
@@ -431,8 +483,69 @@ click(find(running[2], "StopButton"))
 is("STOP d'un boost", last(SENT), "AdminAbuse|nil|nil|Stop|Luck")
 click(find(running[4], "StopButton"))
 is("STOP d'un événement live", last(SENT), "StartEvent|nil|nil|StopLive|nil")
+from = #SENT
 click(at("StopAllButton"))
-is("STOP ALL", last(SENT), "AdminAbuse|nil|nil|StopAll|nil")
+pumps(3)
+is("STOP ALL : boosts et thèmes, puis l'événement live", sentSince(from), "AdminAbuse|nil|nil|StopAll|nil / StartEvent|nil|nil|StopLive|nil")
+WORLD = { EventTruck = true, FortuneVault = true }
+Workspace:SetAttribute("ArmoredVanState", "Road")
+from = #SENT
+click(at("StopAllButton"))
+pumps(6)
+is("STOP ALL : aussi le camion, le fourgon et la Fortune Vault", sentSince(from), "AdminAbuse|nil|nil|StopAll|nil / StartEvent|nil|nil|StopTruck|nil / StartEvent|nil|nil|StopVan|nil / StartEvent|nil|nil|StopFortune|nil / StartEvent|nil|nil|StopLive|nil")
+WORLD = {}
+Workspace:SetAttribute("ArmoredVanState", nil)
+Workspace:SetAttribute("LiveEvent", nil)
+Workspace:SetAttribute("TruckPosition", true)
+from = #SENT
+click(at("StopAllButton"))
+pumps(3)
+is("STOP ALL : camion annoncé, pas encore posé", sentSince(from), "AdminAbuse|nil|nil|StopAll|nil / StartEvent|nil|nil|StopTruck|nil")
+Workspace:SetAttribute("TruckPosition", nil)
+from = #SENT
+click(at("StopAllButton"))
+pumps(3)
+is("STOP ALL sans événement : les boosts seulement", sentSince(from), "AdminAbuse|nil|nil|StopAll|nil")
+
+-- Night et Day : l'un ou l'autre ; la nuit est « Live », son STOP fait lever le jour ; cartes que le serveur refuserait, cachées
+local night, day, vault = event(gui, "Event:Night"), event(gui, "Event:Day"), event(gui, "Event:Fortune")
+is("DEV publié, SkipTo permis : Night et Day montrés, pas Fortune", `{night.Visible} {day.Visible} {vault.Visible} {truck.Visible}`, "true true false true")
+click(night)
+click(day)
+is("Day choisi : Night ne l'est plus", `{find(night, "Selected").Visible} {find(day, "Selected").Visible}`, "false true")
+click(night)
+is("Night choisi : Day ne l'est plus", `{find(night, "Selected").Visible} {find(day, "Selected").Visible}`, "true false")
+from = #SENT
+click(at("LaunchEventButton"))
+pumps(3)
+is("Night seul part", sentSince(from), "StartEvent|nil|nil|Night|nil")
+Workspace:SetAttribute("NightPhase", "Night")
+Workspace:SetAttribute("NightPhaseEndsAt", 1000222)
+pump()
+is("la nuit est en cours, avec son temps", find(night, "StateLabel").Text, "Live 3:42")
+local nights = copies(at("RunningList"))
+is("la nuit dans « en cours »", `{find(nights[#nights], "EntryName").Text} {find(nights[#nights], "StateLabel").Text}`, "NIGHT RUNNING 3:42")
+click(find(nights[#nights], "StopButton"))
+is("son STOP : le jour", last(SENT), "StartEvent|nil|nil|Day|nil")
+click(night)
+from = #SENT
+click(at("StopEventButton"))
+pumps(3)
+is("STOP de Night choisi : le jour", sentSince(from), "StartEvent|nil|nil|Day|nil")
+from = #SENT
+click(at("StopAllButton"))
+pumps(3)
+is("STOP ALL laisse la nuit", sentSince(from), "AdminAbuse|nil|nil|StopAll|nil")
+click(if PHONE then at("ScopeMenuButton") else at("ScopeAllButton"))
+is("tous les serveurs : ni Night, ni Day, ni Fortune ; camion et live montrés", `{night.Visible} {day.Visible} {vault.Visible} {truck.Visible} {sale.Visible} {luck.Visible}`, "false false false true true true")
+click(if PHONE then at("ScopeMenuButton") else at("ScopeThisButton"))
+LOCAL:SetAttribute("AdminOnlineEvents", "Truck,Van")
+pump()
+is("SkipTo refusé ici (TEST, LAB, PROD) : Night et Day cachés, la nuit pas « Live »", `{night.Visible} {day.Visible} {find(night, "StateLabel").Text} {#copies(at("RunningList"))}`, `false false  {#nights - 1}`)
+LOCAL:SetAttribute("AdminOnlineEvents", "Truck,Van,Night,Day")
+Workspace:SetAttribute("NightPhase", "Day")
+pump()
+is("le jour : plus « Live »", find(night, "StateLabel").Text, "")
 
 -- Annonce : portée au choix (ce serveur d'abord), toujours confirmée
 click(at("Tabs.AnnounceTab"))
@@ -493,10 +606,12 @@ is("jour pas écrit deux fois", find(days[1], "DayButton").Text, "")
 is("message", find(copies(at("MailList"))[1], "MessageText").Text, "Love it")
 click(find(days[1], "DayButton"))
 is("autre jour demandé", PANEL[#PANEL].a, "2026-12-14")
-DECODE.log = { Entries = { { t = 1000, by = "Admin", cmd = "GiveCash", ok = true, job = "a", env = "DEV" } } }
+DECODE.log = { Entries = { { t = 1000, by = "Admin", cmd = "GiveCash", ok = true, job = "a", env = "DEV" }, { t = 900, by = "Admin", cmd = "StartEventAll", ok = true, job = "a", env = "DEV" } } }
 NET.Client.AdminPanelData:Fire("Log", "log")
 click(at("FilterMe"))
 is("filtre ME : l'habillage du choix", at("FilterMe.Fill_4").Visible and not at("FilterAll.Fill_4").Visible, true)
+click(at("FilterEvents"))
+is("filtre EVENTS : un événement lancé sur tous les serveurs aussi", `{#copies(at("LogList"))} {find(copies(at("LogList"))[1], "Action").Text}`, "1 StartEventAll")
 click(at("FilterAll"))
 is("journal", find(copies(at("LogList"))[1], "Action").Text, "GiveCash")
 
@@ -620,7 +735,7 @@ is("CloseButton ferme", gui.Enabled, false)
 is("la confirmation part avec", at("ConfirmDialog").Visible, false)
 click(hudButton)
 is("rouvert, même écran", gui.Enabled, true)
-is("pas de liste en double", #copies(at("EventList")), 14)
+is("pas de liste en double", #copies(at("EventList")), 17)
 CLOSERS[gui]()
 is("fermé par SetCloser", gui.Enabled, false)
 

@@ -128,4 +128,89 @@ do
 	check("ON7 retour du jour : camion zone 2 accepté", r[2] == true and Workspace:GetAttribute("TruckSpawnNow") == 2, r[3])
 end
 
+-- L-1055 (26/12) : Night et Day de l'admin en ligne, permis seulement là où NightCycleService.CanSkip dit oui (jeu DEV), sur ce serveur.
+do
+	local config = ReplicatedStorage.Shared.Config
+	local function stubEnv(value: any)
+		local old = config:FindFirstChild("GameEnv")
+		if old then
+			config._children.GameEnv = nil
+			cache[old] = nil
+		end
+		if value then
+			local m = node("ModuleScript", "GameEnv", config)
+			m._value = value
+		end
+	end
+	local text = SOURCES["shared/Config/Features.luau"]
+	text = string.gsub(text, "\tAdminEventCleanup = %a+", "\tAdminEventCleanup = true")
+	text = string.gsub(text, "\tAdminEventsAllServers = %a+", "\tAdminEventsAllServers = true")
+	text = string.gsub(text, "\tAdminForceUnbox = %a+", "\tAdminForceUnbox = true")
+	SOURCES["shared/Config/Features.luau"] = text
+	cache[featuresModule] = nil
+	local function reload(env: any, canSkip: boolean?)
+		stubEnv(env)
+		nightStub.CanSkip = if canSkip == nil then nil else function()
+			return canSkip
+		end
+		cache[config.Admin] = nil
+		cache[ReplicatedStorage.Shared.AdminLists] = nil
+		loadAdmin()
+		table.clear(CALLS)
+	end
+	local DEV, TEST = { IsDev = true, IsTest = false }, { IsDev = false, IsTest = true }
+	local function shown()
+		return owner:GetAttribute("AdminOnlineEvents")
+	end
+
+	reload(DEV, true)
+	nightStub.SkipTo = function(phase, duration)
+		table.insert(CALLS, { name = "SkipTo", args = { phase, duration } })
+		return true
+	end
+	check("NJ1 DEV publié, SkipTo permis : Night et Day montrés", shown() == "Truck,Van,Night,Day", shown())
+	local r = startEvent("Night", nil)
+	check("NJ2 Night accepté, une fois", r[2] == true and r[3] == "Night started" and #called("SkipTo") == 1 and called("SkipTo")[1].args[1] == "Night", r[3])
+	r = startEvent("Day", nil)
+	check("NJ3 Day accepté", r[2] == true and r[3] == "Day started" and #called("SkipTo") == 2 and called("SkipTo")[2].args[1] == "Day", r[3])
+	requireModule(Services.AdminAbuseService).IsListed = function()
+		return true
+	end
+	fire(owner, "StartEventAll", nil, nil, "Night")
+	r = lastReply()
+	check("NJ4 tous les serveurs : Night refusé, cycle jamais appelé", r[1] == "StartEventAll" and r[2] == false and r[3] == "This event can't be sent to all servers." and #called("SkipTo") == 2, r[3])
+	local guest = newPlayer("Guest")
+	fire(guest, "StartEvent", nil, nil, "Night")
+	check("NJ5 pas admin : rien, aucun attribut", #called("SkipTo") == 2 and guest:GetAttribute("AdminOnlineEvents") == nil)
+
+	reload(TEST, false)
+	check("NJ6 TEST, SkipTo refusé : Night et Day cachés", shown() == "Truck,Van", shown())
+	r = startEvent("Night", nil)
+	check("NJ7 TEST : Night refusé, cycle jamais appelé", r[2] == false and r[3] == "Studio only for now." and #called("SkipTo") == 0, r[3])
+
+	-- PROD : même si le cycle disait oui, les règles de la PROD refusent.
+	reload(nil, true)
+	check("NJ8 PROD : Night et Day cachés", shown() == "Truck,Van", shown())
+	for _, id in { "Night", "Day" } do
+		r = startEvent(id, nil)
+		check(`NJ9 PROD : {id} refusé, cycle jamais appelé`, r[2] == false and r[3] == "Not allowed on the live game (PROD)." and #called("SkipTo") == 0, r[3])
+	end
+
+	-- Point 8 : l'attribut AdminNextBox suit le choix gardé par le serveur.
+	reload(DEV, true)
+	local service = requireModule(Services.AdminService)
+	local function nextBox()
+		return owner:GetAttribute("AdminNextBox")
+	end
+	local itemId = next(requireModule(config.Items).ById) -- un objet du jeu, quel que soit le catalogue allumé
+	check("BX1 rien de choisi : pas d'attribut", nextBox() == nil)
+	fire(owner, "ForceNextUnbox", nil, 5, itemId)
+	check("BX2 choisi : attribut posé", lastReply()[2] == true and nextBox() == true, lastReply()[3])
+	fire(owner, "ForceNextUnbox", nil, nil, "Clear")
+	check("BX3 annulé : attribut retiré, plus rien à prendre", lastReply()[3] == "Next box: normal draw" and nextBox() == nil and service.TakeForcedUnbox(owner) == nil, lastReply()[3])
+	fire(owner, "ForceNextUnbox", nil, 5, itemId)
+	local taken = service.TakeForcedUnbox(owner)
+	check("BX4 colis ouvert : l'objet choisi sort une fois, attribut retiré", taken ~= nil and taken.ItemId == itemId and nextBox() == nil and service.TakeForcedUnbox(owner) == nil)
+end
+
 print(`banc admineventguards : {CHECKS} vérification(s), {FAILS} échec(s)`)
