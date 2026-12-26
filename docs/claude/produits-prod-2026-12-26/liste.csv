@@ -1,0 +1,13 @@
+﻿produit,clé Config,fichier
+×2 Luck,DoubleLuck,DoubleLuck.png
+×4 Luck,LuckTier4,LuckTier4.png
+×8 Luck,LuckTier8,LuckTier8.png
+×16 Luck,LuckTier16,LuckTier16.png
+×32 Luck,LuckTier32,LuckTier32.png
+×64 Luck,LuckTier64,LuckTier64.png
+Stolen Item Copy (Commun à Rare),Revenge1,Revenge1.png
+"Stolen Item Copy (Épique, Légendaire)",Revenge2,Revenge2.png
+Stolen Item Copy (Mythique et plus),Revenge3,Revenge3.png
+Shop Shield 1 h,BaseShield1h,BaseShield1h.png
+Shop Shield 24 h,BaseShield24h,BaseShield24h.png
+Shop Shield 72 h,BaseShield72h,BaseShield72h.png
