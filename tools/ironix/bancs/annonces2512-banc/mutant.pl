@@ -47,7 +47,7 @@ my %m = (
 	coffreici => ['evenement-tel', $E, "\t\t\tif launch.Here then", "\t\t\tif true then"],
 	arrivee => ['arrivee-pc', $K, 'JoinGrace = 2', 'JoinGrace = -1'],
 	# l'emblème et sa pastille
-	vol => ['evenement-tel', $A, "\t\tfly(view, body.EventIcon, target, plan.Landed)", "\t\tplan.Landed()"],
+	vol => ['evenement-tel', $A, "\t\tAnnounce.Fly(view, body.EventIcon, target, plan.Landed)", "\t\tplan.Landed()"],
 	arc => ['evenement-tel', $K, 'FlyBend = 0.8', 'FlyBend = 0.5'],
 	avantlheure => ['evenement-tel', $P, 'entry.Event, entry.Empty, entry.Look = true, state == "Fly", look', 'entry.Event, entry.Empty, entry.Look = true, false, look'],
 	uneseule => ['evenement-tel', $P, 'if not given[entry.Key] then', 'if true then'],

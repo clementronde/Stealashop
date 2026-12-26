@@ -208,7 +208,7 @@ seen.cards, seen.cross = 0, {}
 moveTo(eve, S.center)
 advance(1)
 moveTo(eve, street)
-advance(2)
+advance(8) -- RobberyAlertFirst (Cantin 26/12) : l'alerte reste 8 s depuis son début, même s'il s'éloigne
 check(alertGui.Enabled == false and #Wanted.GetState() == 0, "plus rien")
 check(seen.cards == 0 and seen.cross[eve] == nil, `aucune carte, à aucune image ({seen.cards})`)
 

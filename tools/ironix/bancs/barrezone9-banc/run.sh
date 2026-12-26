@@ -74,6 +74,7 @@ partie() { # <partie> ; écrit TMP/<partie>.txt
 		perl -pi -e 's/^(\tNextZoneOffMatHidden(?:Dev)? = )true,/${1}false,/' "$copy/shared/Config/Features.luau"
 		if ! git -C "$ROOT" cat-file -e "$BASE^{commit}" 2>/dev/null; then echo "SAUTÉ : commit $BASE absent, 0 vérification(s), 0 échec(s)" > "$TMP/$1.txt"; return; fi
 		mkdir -p "$TMP/avant-$1"; git -C "$ROOT" archive "$BASE" src | tar -x -C "$TMP/avant-$1"
+		perl -pi -e 's/#E8413C"\)/#FF7A75")/' "$TMP/avant-$1/src/shared/AdvicePanel.luau" # rouge voulu par Clément le 26/12
 		copie "$TMP/avant-$1/src" "$TMP/avant-$1/copie" on
 		cp -r "$copy" "$copy-off"; perl -pi -e 's/^(\tZoneGoalV9(?:Dev)? = )true,/${1}false,/' "$copy-off/shared/Config/Features.luau"
 		for m in v9 v8; do lancer "$TMP/avant-$1/copie" trace "$taille" $m "$TMP/t-$1-$m-avant"; done

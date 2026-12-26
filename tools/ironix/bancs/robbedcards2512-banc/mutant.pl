@@ -30,7 +30,7 @@ my %m = (
 	eteinte => ['verrou-tel', $L, "\t\tplate.Visible = state == STATES.Hunt\n", "\t\tplate.Visible = true\n"],
 	secondes => ['verrou-tel', $L, 'local _, timer = LockTrapController.Text(state, endsAt, now)', 'local _, timer = LockTrapController.Text(state, endsAt, now - 2)'],
 	secondesserveur => ['serveur', $L, 'local _, timer = LockTrapController.Text(state, endsAt, now)', 'local _, timer = LockTrapController.Text(state, endsAt, now - 2)'],
-	ligne => ['verrou-tel', $L, ' or (plate ~= nil and state == STATES.Hunt)', ''],
+	ligne => ['verrou-tel', $L, 'not aside else plate ~= nil and state == STATES.Hunt)', 'not aside else false)'],
 	dessous => ['verrou-pc', $L, '.Below(line, want)', '.Below(line, want) and want'],
 	dessousV0 => ['verrouV0-tel', $L, "\t\tlocal moved = place(made)\n", "\t\tlocal moved = UDim2.new()\n"],
 	secondesV0 => ['verrouV0-tel', $L, 'UDim2.fromScale(0.5, CHASE.TimerY) + moved', 'UDim2.fromScale(0.5, CHASE.TimerY)'],

@@ -24,7 +24,7 @@ my %m = (
 	partageretour => ['partage-pc', $E, "\tif bottom ~= underZone then", "\tif bottom ~= underZone and bottom ~= nil then"],
 	rangeetoutdesuite => ['paires-tel', $E, 'TopSpace.OnChange(onTopChange)', 'local _ = onTopChange'],
 	adminattend => ['seul-tel', $S, 'or (jobs[1].Owner == ADMIN and runShown())', ''],
-	adminretiree => ['seul-tel', $S, "\t\tif held ~= nil or (jobs[1].Owner == ADMIN and runShown()) then\n\t\t\ttask.wait(POLL)\n\t\t\tcontinue\n\t\tend\n", "\t\twhile held ~= nil or (#jobs > 0 and jobs[1].Owner == ADMIN and runShown()) do\n\t\t\ttask.wait(POLL)\n\t\tend\n"],
+	adminretiree => ['seul-tel', $S, "\t\tif held ~= nil or (jobs[1].Owner == ADMIN and runShown()) or (jobs[1].Owner ~= EVENTS and robbedShown()) then\n\t\t\ttask.wait(POLL)\n\t\t\tcontinue\n\t\tend\n", "\t\twhile held ~= nil or (#jobs > 0 and jobs[1].Owner == ADMIN and runShown()) do\n\t\t\ttask.wait(POLL)\n\t\tend\n"],
 	fourgon => ['paires-tel', $V, 'space == nil or space.Banner() == nil', 'true'],
 	barre => ['paires-tel', $G, 'if space and hud and space.OrderOn() and space.Taken(hud, hudRest, if fx then fx.Factor() else nil) ~= nil then', 'if false then'],
 	barretoutdesuite => ['paires-tel', $G, 'task.defer(onTopChange)', 'local _ = onTopChange'],

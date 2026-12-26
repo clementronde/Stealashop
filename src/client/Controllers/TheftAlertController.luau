@@ -138,6 +138,7 @@ local ITEM_ICON = "ItemIcon"
 local ITEM_VIEWPORT = "ItemViewport"
 local ITEM_RATE = "ItemRate"
 local HINT_LABEL = "Hint.HintLabel"
+local LOCK_MASK = "LockTrapAlert" -- L-1036 : la clé de masque de LockTrapController
 local TIMER_PLATE = "Banner.TimerPlate" -- L-1050 (RobbedCards) : décompte du verrou, sur le nouvel écran seulement
 local POLICE_STACK_ATTRIBUTE = "Banner@PoliceStackY" -- attribut de Banner : hauteur (échelle) quand le bloc POLICE est là
 -- Posé par CarryService sur l'objet volé (même nom là-bas).
@@ -610,12 +611,12 @@ local function allThieves(theft: Theft): string
 	return table.concat(names, ", ") .. (if more > 0 then ` +{more}` else "")
 end
 
--- L-1036 : UI/HudMask s'il cache cet écran en ce moment (écran de duel, chrono du verrou) ; nil sinon, ou absent d'un banc.
+-- L-1036 : UI/HudMask quand le chrono du verrou cache cet écran (masque de LockTrapController) ; nil sinon, ou absent d'un banc.
 local function maskOver(screen: ScreenGui): any
 	local folder = script.Parent:FindFirstChild("UI")
 	local module = if folder then folder:FindFirstChild("HudMask") else nil
 	local api: any = if module then (require :: any)(module) else nil
-	return if api and api.IsMasked(screen) then api else nil
+	return if api and api.IsActive(LOCK_MASK) and api.IsMasked(screen) then api else nil
 end
 
 local function showView(target: View, theft: Theft)
