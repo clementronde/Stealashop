@@ -72,7 +72,7 @@ for part in $PARTS; do
 	serveur | serveurprod)
 		{
 			echo "PART = \"$part\""; [ "${VERBOSE:-}" = 1 ] && echo "VERBOSE = true"
-			cat "$A32/stubs.luau" "$A32/ext29.luau" "$A32/ext32.luau" "$A32/../stub-anticheat.luau"
+			cat "$A32/stubs.luau" "$A32/ext29.luau" "$A32/ext32.luau" "$A32/../stub-anticheat.luau" | sed 's/WalkSpeed = 16 }/WalkSpeed = 16, JumpHeight = 7.2, JumpPower = 50 }/' # personnage complet : CarryWeightPhysics les lit
 			sources "$COPY" "$SERVER"; cat "$A32/setup.luau"; tr -d '\r' < "$ME/serveur.luau"
 		} > "$OUT"
 		perl "$NOTES/a265-banc/etape.pl" "$OUT" ;;

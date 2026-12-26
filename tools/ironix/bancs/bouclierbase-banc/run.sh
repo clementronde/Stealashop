@@ -51,7 +51,7 @@ for name in $SCENARIOS; do
 	{
 		if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
 		echo "SCENARIO = \"$name\""
-		cat "$O/stubs.luau" "$O/ext29.luau" "$O/ext32.luau"
+		cat "$O/stubs.luau" "$O/ext29.luau" "$O/ext32.luau" | sed 's/WalkSpeed = 16 }/WalkSpeed = 16, JumpHeight = 7.2, JumpPower = 50 }/' # personnage complet : CarryWeightPhysics les lit
 		cat "$O/../stub-anticheat.luau"
 		sources
 		cat "$O/setup.luau"

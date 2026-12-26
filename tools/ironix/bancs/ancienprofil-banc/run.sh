@@ -74,7 +74,7 @@ if [ "${MUTANTS:-1}" != 0 ]; then
 	mutant economie-convertie-deux-fois formats $DS 's/(local have: number = EconomyProfile\.ProfileVersion\(data\))/data.Economy, data.EconomyWeightV2 = nil, nil\n\t$1/' "Cash"
 	mutant catalogue-converti-deux-fois formats $DS 's/\n\tdata\.ItemCatalog = want/\n\tdata.ItemCatalog = nil/' "ItemCatalog"
 	mutant don-a-refaire-double recus $MS 's/(delivered = 0.*?pcall\(grant, player, data, sale\)\n\t\tif ok then\n)\t\t\tpending\[purchaseId\] = nil\n/$1/s' "don à refaire : pas redonné aux passages suivants"
-	mutant recu-pas-note recus $MS 's/\n\t\tpurchases\[purchaseId\] = os\.time\(\)\n/\n/' "reçu neuf : 10 min de revenu, une seule fois"
+	mutant recu-pas-note recus $MS 's/\n\t+purchases\[purchaseId\] = os\.time\(\)\n/\n/' "reçu neuf : 10 min de revenu, une seule fois"
 	mutant recu-accepte-sans-ecriture recus $MS 's/local saved = DataService\.SaveAsync\(player, function\(last: any\): boolean\n\t\tlocal list/local saved = true or DataService.SaveAsync(player, function(last: any): boolean\n\t\tlocal list/' "magasin en panne : reçu jamais accepté sans être écrit"
 	mutant vide-par-dessus pannes $PS 's/if type\(latest_data\.Data\) == "table" and type\(latest_data\.MetaData\) == "table" and/if false and/' "aucune écriture vide"
 	mutant verrou-ignore pannes $PS 's/if active_session == nil then\n(\t+latest_data\.MetaData\.ActiveSession = \{PlaceId)/if true then\n$1/' "messagerie : le second serveur a l'achat du premier"

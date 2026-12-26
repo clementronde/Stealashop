@@ -158,7 +158,7 @@ for PART in ${PARTS:-achat vol vrai}; do
 			perl -pi -e 's/^(\t)(ItemsV3|ItemsPrehistoGreece) = true,/${1}${2} = false,/' "$COPY/shared/Config/Features.luau"
 			{
 				if [ "${VERBOSE:-}" = "1" ]; then echo "VERBOSE = true"; fi
-				cat "$A32/stubs.luau" "$A32/ext29.luau" "$A32/ext32.luau" "$A32/../stub-anticheat.luau"
+				cat "$A32/stubs.luau" "$A32/ext29.luau" "$A32/ext32.luau" "$A32/../stub-anticheat.luau" | sed 's/WalkSpeed = 16 }/WalkSpeed = 16, JumpHeight = 7.2, JumpPower = 50 }/' # personnage complet : CarryWeightPhysics les lit
 				sources "$COPY" "$VOL_FILES$([ "$PART" = "vrai" ] && echo " server/Services/RevengeService.luau")"
 				cat "$A32/setup.luau"
 				tr -d '\r' < "$ME/tests.$PART.luau"
