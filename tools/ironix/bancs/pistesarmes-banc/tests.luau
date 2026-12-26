@@ -232,8 +232,8 @@ local function main()
 		if not ON then
 			check(depart == 385, `coupé : {depart} pistes à l'apparition (385 : les 351 du contrat et 34 d'ailleurs), au-delà des 256`)
 		else
-			-- 47 hors armes, 6 des poings (3 coups, 2 corps entier, la joie), 34 d'ailleurs, et l'attente des 4 armes HoldIdle (24/12, banc armes14).
-			check(depart == 91, `apparition, poings équipés : {depart} pistes (91 attendues)`)
+			-- 48 hors armes (SwingBat_Full comprise), 6 des poings (3 coups, 2 corps entier, la joie), 34 d'ailleurs, et l'attente des 4 armes HoldIdle (24/12, banc armes14).
+			check(depart == 92, `apparition, poings équipés : {depart} pistes (92 attendues)`)
 			local function change(id)
 				LOCAL:SetAttribute("EquippedTool", id)
 				enMain(id)
