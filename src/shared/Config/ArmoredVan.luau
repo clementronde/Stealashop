@@ -186,6 +186,18 @@ local ArmoredVan = {
 	},
 	AnnounceIcon = "ICON_Event_ArmoredVan", -- V0 : icône de l'annonce (Decal de Clément), facultative
 
+	-- Scène de caméra au départ (L-1029, Clément 26/12 ; Features.VanCutscene / …Dev, TruckSceneController). Plans, durées, annonce une
+	-- seconde avant et protection du joueur : ceux du camion (TruckEvent.Cutscene) ; ici, ce que le fourgon change.
+	Cutscene = {
+		Side = 1, -- V0 : côté de la rue du Z des plans (le camion le lit sur son repère, comme en zone 1)
+		Shake = { Size = 0, Decay = 0.11, Rate = 60 }, -- il roule, rien ne tombe : pas de secousse
+		Texts = {
+			Incoming = "ARMORED VAN !", -- proposé, à valider par Clément
+			Hit = "Break it together !", -- proposé, à valider par Clément
+			Icon = "rbxassetid://132055595343927", -- icône du fourgon de Clément (UI_EventTop, Looks.Van.Icon)
+		},
+	},
+
 	-- V2 (a516, décision de Cantin du 27/11 ; Features.ArmoredVanV2 / ArmoredVanV2Dev, l'emporte sur ArmoredVanBurst) ----
 	-- Plus de classement, de Top 3, de Big Box, de « meilleure zone du joueur » ni de PV selon les joueurs présents. Le
 	-- trajet (TravelTime) est coupé en paliers de StepTime s : palier n = zone StepZones[n] (zone 6 au départ, zone 1 à la

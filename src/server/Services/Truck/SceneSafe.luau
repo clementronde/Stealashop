@@ -15,8 +15,9 @@
 -- Ne protège pas sa boutique : sa scène s'arrête à l'alerte de vol (TruckSceneController).
 -- L-1050 point 16 : la même pour ceux qui regardent arriver le coffre de la Fortune Tower (FortuneTowerService, Grant(sa durée et
 -- ses réglages)). Un seul événement à la fois : une nouvelle protection remplace celle d'avant.
+-- L-1029 (26/12) : et ceux qui regardent partir le fourgon blindé (ArmoredVanService, les réglages du camion), jamais pendant une autre.
 --
--- API (serveur, sans yield) : Init() · Grant(show?) · Step(now) · Drop(player) · Clear() · Length() -> number
+-- API (serveur, sans yield) : Init() · Grant(show?) · Step(now) · Drop(player) · Clear() · Active() -> boolean · Length() -> number
 --   show : { Length, SafeSettle, SafeMove } ; nil : la scène du camion
 
 local Players = game:GetService("Players")
@@ -109,6 +110,10 @@ function SceneSafe.Drop(player: Player)
 		safe[player] = nil
 		player:SetAttribute(ATTRIBUTE, nil)
 	end
+end
+
+function SceneSafe.Active(): boolean
+	return next(safe) ~= nil
 end
 
 function SceneSafe.Clear()

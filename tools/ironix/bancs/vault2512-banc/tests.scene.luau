@@ -178,7 +178,7 @@ local STOPS = {
 	{ "coup de batte", alice("BatStun", "Stun"), "Down", true },
 	{ "vol de sa boutique", function() BUSY.Alert = true end, "Robbed", true },
 	{ "mort", function() local h = ALICE.Character:FindFirstChildOfClass("Humanoid") h.Health = 0 h.Died:Fire() end, "Dead", true },
-	{ "un toucher", function() INPUT.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch }) end, "Skip", true },
+	{ "un toucher", function() INPUT.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(700, 100, 0) }) end, "Skip", true, 1 }, -- 26/12 : rien avant 0,78 s
 	{ "caméra prise par un autre", function() CAMERA.CFrame = CFrame.new(5, 50, 5) end, "Camera", true },
 	{ "coffre refermé", fermee("Seal"), "Gone", false },
 	{ "STOP de l'admin", function() check(FT.Stop() == true, "STOP accepté") flush() end, "Gone", false },
@@ -187,6 +187,7 @@ local STOPS = {
 }
 for _, moment in { 0.5, 1, 1.8, 2.7 } do
 	for _, case in STOPS do
+		if moment < (case[5] or 0) then continue end
 		clean()
 		table.clear(SHELVES)
 		vaultTo(moment)
@@ -217,6 +218,27 @@ for _, moment in { 0.5, 1, 1.8, 2.7 } do
 		end
 	end
 end
+-- Passer (Clément, 26/12) : la règle du camion ; ici le joueur marche, saute puis frappe, et voit le coffre en entier.
+clean()
+spawnVault()
+local nextAt, presses = 0.05, 0
+ON_FRAME = function()
+	local t = vaultAge()
+	if t and Scene.IsPlaying() and t >= nextAt then
+		nextAt += 0.2
+		presses += 1
+		INPUT.InputBegan:Fire({ UserInputType = Enum.UserInputType.Keyboard, KeyCode = if t < 0.7 then Enum.KeyCode.Space else Enum.KeyCode.W, Position = Vector3.new(0, 0, 0) })
+		INPUT.InputBegan:Fire({ UserInputType = Enum.UserInputType.MouseButton1, KeyCode = Enum.KeyCode.Unknown, Position = Vector3.new(700, 100, 0) })
+	end
+end
+advance(1.2)
+advance(3 - vaultAge())
+ON_FRAME = nil
+check(last() == "End" and done() == 1 and presses >= 14 and leftovers() == "", `marche, saute et frappe : coffre vu en entier ({last()}, {presses}) {leftovers()}`)
+clean()
+vaultTo(0.6)
+INPUT.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(700, 100, 0) })
+check(Scene.IsPlaying(), "un toucher à 0,60 s ne la passe pas")
 clean()
 vaultTo(1.6)
 local At = Shots.At

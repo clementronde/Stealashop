@@ -13,9 +13,13 @@
 -- (Truck/CoffreArrivee.CUT, complétés par Config/FortuneTower.Cutscene). Attributs de FortuneTowerService : VaultPosition 1 s avant
 -- (rue demandée), VaultSpawnedAt quand il est là. Le coffre lui-même tombe sans la scène : FortuneTowerController. Son repère n'est
 -- pas demandé (le coffre peut avoir une place calculée) : la scène s'arrête d'elle-même s'il n'est pas arrivé à TruckBy.
+-- L-1029 (Clément, 26/12, Features.VanCutscene / …Dev) : la même scène au départ du fourgon blindé, avec les plans et les durées du
+-- camion, qui suivent le fourgon (Config/ArmoredVan.Cutscene). Attributs d'ArmoredVanService : VanPosition 1 s avant, VanSpawnedAt au
+-- départ.
+-- Une seule scène à la fois : celle qui arrive remplace celle en cours ; le départ d'un événement n'arrête que la sienne.
 --
--- API (banc) : TruckSceneController.GetState() -> { Played, Last, Vault }     Last : dernière raison de ne pas la jouer, ou de sa
---   fin ; Vault : scènes du coffre jouées
+-- API (banc) : TruckSceneController.GetState() -> { Played, Last, Vault, Van }     Last : dernière raison de ne pas la jouer, ou de sa
+--   fin ; Vault, Van : scènes du coffre, du fourgon jouées
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -24,6 +28,7 @@ local RunService = game:GetService("RunService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local ArmoredVan = require(Shared:WaitForChild("Config"):WaitForChild("ArmoredVan"))
 local FortuneTower = require(Shared:WaitForChild("Config"):WaitForChild("FortuneTower"))
 local TruckEvent = require(Shared:WaitForChild("Config"):WaitForChild("TruckEvent"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
@@ -33,8 +38,20 @@ local Scene = require(Folder:WaitForChild("Scene"))
 
 local CUT = TruckEvent.Cutscene
 local SPAWN_TAG = "TruckSpawn"
-local VAULT = FortuneTower.Cutscene
-local VAULT_TAG = "FortuneVault" -- posé par FortuneTowerService
+
+-- Un autre événement que le camion : ses deux attributs du Workspace (place, 1 s avant ; heure de l'apparition).
+type Show = {
+	Switch: string,
+	Position: string,
+	SpawnedAt: string,
+	StreamTime: number,
+	StartWindow: number,
+	Zone: number,
+	Event: () -> Scene.Event,
+	Ready: Vector3?, -- place dont la rue vient d'être demandée et reçue
+	At: number?, -- apparition de celui qui est suivi
+	Played: number,
+}
 
 local TruckSceneController = {}
 
@@ -43,9 +60,7 @@ local played = 0
 local last: string? = nil
 local ready: Vector3? = nil -- place dont la rue vient d'être demandée et reçue
 local current: number? = nil -- TruckEndsAt du camion suivi
-local vaultPlayed = 0
-local vaultReady: Vector3? = nil -- comme `ready`, pour le coffre
-local vaultAt: number? = nil -- VaultSpawnedAt du coffre suivi
+local owner: any = nil -- à qui est la scène en cours : TruckEvent, ou un Show
 
 local function done(reason: string)
 	last = reason
@@ -97,17 +112,24 @@ local function announced()
 	end
 end
 
-local function vaultAnnounced()
-	local position = Workspace:GetAttribute("VaultPosition")
-	vaultReady = nil
-	if typeof(position) ~= "Vector3" or Workspace:GetAttribute("VaultSpawnedAt") ~= nil then
+local function showAnnounced(show: Show)
+	local position = Workspace:GetAttribute(show.Position)
+	show.Ready = nil
+	if typeof(position) ~= "Vector3" or Workspace:GetAttribute(show.SpawnedAt) ~= nil then
 		return
 	end
-	if not LiveFeatures.On("VaultCutscene") or Scene.Busy() ~= nil then
+	if not LiveFeatures.On(show.Switch) or Scene.Busy() ~= nil then
 		return
 	end
-	if loaded(position, "VaultPosition", VAULT.StreamTime) then
-		vaultReady = position
+	if loaded(position, show.Position, show.StreamTime) then
+		show.Ready = position
+	end
+end
+
+-- Un événement arrive (`here`) ou s'en va : la scène en cours s'arrête, sauf si celui qui s'en va n'est pas le sien.
+local function stopFor(who: any, here: boolean)
+	if here or owner == who then
+		Scene.Stop("Gone")
 	end
 end
 
@@ -129,6 +151,7 @@ local function sceneFor(truck: Scene.Truck, frame: CFrame?, position: Vector3)
 	elseif not streetLoaded(position, CUT) then
 		done("Street")
 	elseif Scene.Play(truck, done) then
+		owner = TruckEvent
 		played += 1
 	end
 end
@@ -139,7 +162,7 @@ local function changed()
 		return
 	end
 	current = nil
-	Scene.Stop("Gone")
+	stopFor(TruckEvent, endsAt ~= nil)
 	Guide.Stop()
 	local position, zone = Workspace:GetAttribute("TruckPosition"), Workspace:GetAttribute("TruckZone")
 	if type(endsAt) ~= "number" or typeof(position) ~= "Vector3" or type(zone) ~= "number" then
@@ -160,60 +183,101 @@ local function changed()
 	end
 end
 
--- Plans de Clément et réglages de Config/FortuneTower, lus au premier coffre.
-local vaultEvent: Scene.Event? = nil
-local function eventOfVault(): Scene.Event
-	if vaultEvent then
-		return vaultEvent
+-- Plans de Clément et réglages de la Config, lus au premier de chaque sorte.
+local function cached(make: () -> Scene.Event): () -> Scene.Event
+	local event: Scene.Event? = nil
+	return function(): Scene.Event
+		local found = event or make()
+		event = found
+		return found
 	end
-	local arrivee = require(Folder:WaitForChild("CoffreArrivee")) :: any
-	local cut = table.clone(arrivee.CUT)
-	for key, value in VAULT :: any do
-		cut[key] = value
-	end
-	local event: Scene.Event = { Cut = cut, Impact = arrivee.C.IMPACT, Tag = VAULT_TAG, Side = VAULT.Side }
-	vaultEvent = event
-	return event
 end
 
-local function vaultChanged()
-	local at = Workspace:GetAttribute("VaultSpawnedAt")
-	if at == vaultAt then
+local VAULT = FortuneTower.Cutscene
+local vault: Show = {
+	Switch = "VaultCutscene",
+	Position = "VaultPosition",
+	SpawnedAt = "VaultSpawnedAt",
+	StreamTime = VAULT.StreamTime,
+	StartWindow = VAULT.StartWindow,
+	Zone = FortuneTower.Zone,
+	Event = cached(function(): Scene.Event
+		local arrivee = require(Folder:WaitForChild("CoffreArrivee")) :: any
+		local cut = table.clone(arrivee.CUT)
+		for key, value in VAULT :: any do
+			cut[key] = value
+		end
+		return { Cut = cut, Impact = arrivee.C.IMPACT, Tag = "FortuneVault", Side = VAULT.Side } -- tag posé par FortuneTowerService
+	end),
+	Ready = nil,
+	At = nil,
+	Played = 0,
+}
+
+local VAN = ArmoredVan.Cutscene
+local van: Show = {
+	Switch = "VanCutscene",
+	Position = "VanPosition",
+	SpawnedAt = "VanSpawnedAt",
+	StreamTime = CUT.StreamTime,
+	StartWindow = CUT.StartWindow,
+	Zone = 1,
+	Event = cached(function(): Scene.Event
+		local cut = table.clone(CUT) :: any
+		cut.Shake = VAN.Shake
+		local impact = TruckEvent.ArriveDriveTime + TruckEvent.ArriveSkidTime + TruckEvent.ArriveTipTime -- les instants du camion
+		return { Cut = cut, Impact = impact, Tag = "ArmoredVan", Side = VAN.Side, Follow = true, Texts = VAN.Texts :: any } -- tag posé par ArmoredVanService
+	end),
+	Ready = nil,
+	At = nil,
+	Played = 0,
+}
+
+local function showChanged(show: Show)
+	local at = Workspace:GetAttribute(show.SpawnedAt)
+	if at == show.At then
 		return
 	end
-	vaultAt = nil
-	Scene.Stop("Gone")
-	local position = Workspace:GetAttribute("VaultPosition")
+	show.At = nil
+	stopFor(show, at ~= nil)
+	local position = Workspace:GetAttribute(show.Position)
 	if type(at) ~= "number" or typeof(position) ~= "Vector3" then
 		return
 	end
-	vaultAt = at
-	if not LiveFeatures.On("VaultCutscene") then
+	show.At = at
+	if not LiveFeatures.On(show.Switch) then
 		return
 	end
-	local event = eventOfVault()
+	local event = show.Event()
 	local busy = Scene.Busy()
 	if busy then
 		done(busy)
-	elseif Workspace:GetServerTimeNow() - at > VAULT.StartWindow then
+	elseif Workspace:GetServerTimeNow() - at > show.StartWindow then
 		done("Late")
-	elseif vaultReady ~= position or not streetLoaded(position, event.Cut) then
+	elseif show.Ready ~= position or not streetLoaded(position, event.Cut) then
 		done("Street")
-	elseif Scene.Play({ Zone = FortuneTower.Zone, Spawn = CFrame.new(position), SpawnedAt = at, Event = event }, done) then
-		vaultPlayed += 1
+	elseif Scene.Play({ Zone = show.Zone, Spawn = CFrame.new(position), SpawnedAt = at, Event = event }, done) then
+		owner = show
+		show.Played += 1
 	end
 end
 
-function TruckSceneController.GetState(): { Played: number, Last: string?, Vault: number }
-	return { Played = played, Last = last, Vault = vaultPlayed }
+function TruckSceneController.GetState(): { Played: number, Last: string?, Vault: number, Van: number }
+	return { Played = played, Last = last, Vault = vault.Played, Van = van.Played }
 end
 
 function TruckSceneController.Start()
 	Net = require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any
 	Workspace:GetAttributeChangedSignal("TruckPosition"):Connect(announced)
 	Workspace:GetAttributeChangedSignal("TruckEndsAt"):Connect(changed)
-	Workspace:GetAttributeChangedSignal("VaultPosition"):Connect(vaultAnnounced)
-	Workspace:GetAttributeChangedSignal("VaultSpawnedAt"):Connect(vaultChanged)
+	for _, show in { vault, van } do
+		Workspace:GetAttributeChangedSignal(show.Position):Connect(function()
+			showAnnounced(show)
+		end)
+		Workspace:GetAttributeChangedSignal(show.SpawnedAt):Connect(function()
+			showChanged(show)
+		end)
+	end
 	changed() -- un camion déjà là : le repère seul
 end
 

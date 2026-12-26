@@ -11,12 +11,14 @@
 --            (V0 pour un joueur tourné sur le côté ou vers le hub).
 -- L-1050 point 16 : la même caméra pour un autre événement, avec ses plans à lui (Setup.Cut, même forme que TruckEvent.Cutscene :
 -- Recoil, Depth, Plans, ReturnTime, Course, ReturnRise, Turn, Shake).
+-- L-1029 (26/12), fourgon blindé : l'événement roule ; `carry` déplace les plans avec lui, sans rien changer d'autre à la caméra.
 --
 -- API :
 --   Shots.New({ Impact, Spawn, Street, Side, Eye, Look, Fov, Root, Cut? }) -> View
 --       Spawn : place du repère ; Street : sens de la rue (unité, à plat) ; Side : +1 ou −1, côté d'où vient le camion ;
 --       Eye, Look, Fov : caméra du joueur au départ ; Root : place du joueur ; Cut : sinon ceux du camion
---   Shots.At(view, t, shift?) -> (œil, point regardé, champ)     shift : déplacement du joueur depuis le départ (retour)
+--   Shots.At(view, t, shift?, carry?) -> (œil, point regardé, champ)     shift : déplacement du joueur depuis le départ (retour) ;
+--       carry : celui de l'événement
 --   Shots.End(view) -> number                                     fin de la scène, s
 --   Shots.Side(spawnLook, street) -> number
 --   Shots.Shake(view, t) -> Vector3                               décalage de la secousse de l'impact (droite, haut, 0)
@@ -147,9 +149,14 @@ function Shots.End(view: View): number
 	return view.Plans[#view.Plans].T + view.Cut.ReturnTime
 end
 
-local function outward(view: View, t: number): (Vector3, Vector3, number)
+-- Un plan, déplacé avec l'événement s'il roule.
+local function carried(plan: Plan, carry: Vector3?): Plan
+	return if carry then { T = plan.T, Eye = plan.Eye + carry, At = plan.At + carry, Fov = plan.Fov } else plan
+end
+
+local function outward(view: View, t: number, carry: Vector3?): (Vector3, Vector3, number)
 	local CUT = view.Cut
-	local first = view.Plans[1]
+	local first = carried(view.Plans[1], carry)
 	local k = soft(t / view.TurnTime)
 	local eye, at, fov = mix(view.Player, view.Recoil, k)
 	local lift = UP * (view.Rise * math.sin(math.pi * k))
@@ -172,9 +179,9 @@ local function outward(view: View, t: number): (Vector3, Vector3, number)
 	return eye, eye + aim * (first.At - first.Eye).Magnitude, first.Fov
 end
 
-local function homeward(view: View, t: number, shift: Vector3): (Vector3, Vector3, number)
+local function homeward(view: View, t: number, shift: Vector3, carry: Vector3?): (Vector3, Vector3, number)
 	local CUT = view.Cut
-	local last = view.Plans[#view.Plans]
+	local last = carried(view.Plans[#view.Plans], carry)
 	local u = softer((t - last.T) / CUT.ReturnTime)
 	local home = view.Player
 	local eye, look = home.Eye + shift, (home.At - home.Eye).Unit
@@ -193,17 +200,17 @@ local function homeward(view: View, t: number, shift: Vector3): (Vector3, Vector
 	return back, back + look * CUT.Depth, home.Fov
 end
 
-function Shots.At(view: View, t: number, shift: Vector3?): (Vector3, Vector3, number)
+function Shots.At(view: View, t: number, shift: Vector3?, carry: Vector3?): (Vector3, Vector3, number)
 	local plans = view.Plans
 	if t <= plans[1].T then
-		return outward(view, t)
+		return outward(view, t, carry)
 	end
 	for i = 1, #plans - 1 do
 		if t <= plans[i + 1].T then
-			return mix(plans[i], plans[i + 1], soft((t - plans[i].T) / (plans[i + 1].T - plans[i].T)))
+			return mix(carried(plans[i], carry), carried(plans[i + 1], carry), soft((t - plans[i].T) / (plans[i + 1].T - plans[i].T)))
 		end
 	end
-	return homeward(view, t, shift or Vector3.new(0, 0, 0))
+	return homeward(view, t, shift or Vector3.new(0, 0, 0), carry)
 end
 
 function Shots.Shake(view: View, t: number): Vector3

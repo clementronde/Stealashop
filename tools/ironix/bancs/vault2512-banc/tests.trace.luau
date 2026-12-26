@@ -27,7 +27,7 @@ for _, case in {
 	ON_FRAME = line
 	call(case[1])
 	advance(2.6)
-	if case[4] == "passer" then INPUT.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch }) end
+	if case[4] == "passer" then INPUT.InputBegan:Fire({ UserInputType = Enum.UserInputType.Touch, Position = Vector3.new(700, 100, 0) }) end
 	if case[4] == "partir" then Workspace:SetAttribute("TruckSpawnNow", "Leave") end
 	if case[4] == "porter" then ALICE:SetAttribute("Carrying", "Item") end
 	advance(4)

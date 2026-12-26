@@ -78,6 +78,10 @@
 --      jauge V2. Features.VanTooWeak / …Dev : attributs StepZone et StepThreshold du fourgon (zone et seuil du palier en
 --      cours, posés au départ et à chaque palier), lus par ArmoredVanController pour le message « TOO WEAK » du frappeur.
 --      Coupés : comme avant (aucun attribut de plus).
+--   9. L-1029 (Clément, 26/12 ; Features.VanCutscene / …Dev, lu à chaque départ) : la caméra des joueurs va le voir partir
+--      (TruckSceneController). Attribut VanPosition du Workspace (sa place de départ) une seconde avant, le temps de charger la rue ;
+--      il part donc une seconde plus tard ; VanSpawnedAt (heure serveur) quand il part ; retirés quand il s'en va ou casse. Les
+--      joueurs libres sont protégés comme pour le camion (Truck/SceneSafe). Pas de scène si une autre est en cours. Coupé : comme avant.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -224,6 +228,15 @@ local END_WALL: string? = (function(): string?
 end)()
 local STEP_ZONE_ATTRIBUTE = "StepZone" -- Cantin 14/12 (VanTooWeak) : zone du palier en cours
 local STEP_THRESHOLD_ATTRIBUTE = "StepThreshold" -- Cantin 14/12 (VanTooWeak) : seuil du palier en cours
+
+-- L-1029 (VanCutscene) : modules facultatifs (faux arbres des bancs) ; absents : pas de scène.
+local Arrival = { Waiting = nil :: thread?, Forced = false, Position = nil :: Vector3?, SafeUntil = 0, SteppedAt = 0 }
+Arrival.Live = optional(function(): any
+	return require(Shared:FindFirstChild("LiveFeatures") :: any) :: any
+end)
+Arrival.Safe = optional(function(): any
+	return require((script.Parent:FindFirstChild("Truck") :: any):FindFirstChild("SceneSafe")) :: any
+end)
 
 local ArmoredVanService = {}
 ArmoredVanService.Priority = 135 -- V0 : après NightCycleService (120) et TruckEventService (130)
@@ -821,10 +834,54 @@ local function setState(state: string?, endsAt: number?)
 	Workspace:SetAttribute(ArmoredVan.EndsAtAttribute, endsAt)
 end
 
+-- L-1029 (VanCutscene) : la scène de son départ. On ; Open : il vient de partir ; Step : à chaque pas du fourgon ; Clear : tout retiré.
+function Arrival.On(): boolean
+	return Arrival.Live ~= nil and Arrival.Safe ~= nil and Arrival.Live.On("VanCutscene") == true
+end
+
+function Arrival.Clear()
+	local waiting = Arrival.Waiting
+	Arrival.Waiting = nil
+	if waiting then
+		task.cancel(waiting)
+	end
+	if Arrival.Position == nil then
+		return
+	end
+	Arrival.Position = nil
+	if os.clock() < Arrival.SafeUntil then
+		Arrival.Safe.Clear()
+	end
+	Arrival.SafeUntil = 0
+	Workspace:SetAttribute("VanSpawnedAt", nil)
+	Workspace:SetAttribute("VanPosition", nil)
+end
+
+function Arrival.Open()
+	if Arrival.Position == nil then
+		return
+	elseif not Arrival.On() or Arrival.Safe.Active() then
+		Arrival.Clear() -- coupé pendant l'annonce, ou scène du camion ou du coffre en cours
+		return
+	end
+	Arrival.Safe.Grant() -- avant l'attribut : un client occupé rend la sienne aussitôt
+	Arrival.SafeUntil = os.clock() + Arrival.Safe.Length() + 1
+	Workspace:SetAttribute("VanSpawnedAt", Workspace:GetServerTimeNow())
+end
+
+function Arrival.Step()
+	local now = os.clock()
+	if now < Arrival.SafeUntil and now - Arrival.SteppedAt >= 0.1 then
+		Arrival.SteppedAt = now
+		Arrival.Safe.Step(now)
+	end
+end
+
 local function removeVan(current: Van, delay: number)
 	if van == current then
 		van = nil
 		setState(nil, nil)
+		Arrival.Clear()
 	end
 	if not current.Done then
 		vanEndedAt = os.clock()
@@ -1040,6 +1097,7 @@ local function spawnVan(): boolean
 		if current.Done then
 			return
 		end
+		Arrival.Step()
 		local elapsed = os.clock() - current.From
 		local t = elapsed / ArmoredVan.TravelTime
 		if t >= 1 then
@@ -1062,6 +1120,46 @@ local function spawnVan(): boolean
 		announce(ArmoredVan.Messages.Started, ArmoredVan.Messages.StartedDetail)
 	end
 	log(`fourgon ({origin}) : {maxHP} PV{if V2 then " (V2, paliers)" else ""}, {math.round(current.Length)} studs en {ArmoredVan.TravelTime} s`)
+	Arrival.Open()
+	return true
+end
+
+-- Cantin 23/12 (Features.NightStreetOpen, attribut posé par NightCycleService) : la rue reste ouverte la nuit, le fourgon
+-- part à son heure et finit son trajet, de jour comme de nuit.
+local function streetOpen(): boolean
+	return Workspace:GetAttribute("NightStreetOpen") == true
+end
+
+-- L-1029 (VanCutscene) : fait partir le fourgon ; scène allumée : annoncé, puis parti Cutscene.AnnounceTime s après (`forced`, à la main :
+-- même si la nuit est tombée entre-temps) ; sinon tout de suite, comme avant. Faux : pas de fourgon (pas de trajet).
+local function callVan(forced: boolean): boolean
+	if Arrival.Waiting ~= nil then
+		Arrival.Forced = Arrival.Forced or forced
+		return true
+	end
+	local points = if Arrival.On() and TruckConfig ~= nil then pathPoints() else {}
+	if #points < 2 then
+		return spawnVan()
+	end
+	local asset = findAsset(ArmoredVan.Asset)
+	if asset and asset:IsA("Model") then
+		points = ArmoredVanService.RoutePoints(points, asset :: Model) -- sa vraie place de départ ; repli en blocs : l'arche
+	end
+	Arrival.Position = points[1]
+	Arrival.Forced = forced
+	Workspace:SetAttribute("VanPosition", points[1])
+	Arrival.Waiting = task.delay(TruckConfig.Cutscene.AnnounceTime, function()
+		Arrival.Waiting = nil
+		if Arrival.Forced or streetOpen() or NightCycleService.GetPhase() == "Day" then
+			if spawnVan() then
+				return
+			end
+		else
+			pending = true -- la nuit vient de tomber : il attend le jour
+		end
+		setState(nil, nil)
+		Arrival.Clear()
+	end)
 	return true
 end
 
@@ -1389,12 +1487,6 @@ end
 
 -- Horaire ---------------------------------------------------------------------------------------------------------
 
--- Cantin 23/12 (Features.NightStreetOpen, attribut posé par NightCycleService) : la rue reste ouverte la nuit, le fourgon
--- part à son heure et finit son trajet, de jour comme de nuit.
-local function streetOpen(): boolean
-	return Workspace:GetAttribute("NightStreetOpen") == true
-end
-
 local function dayAllows(): boolean
 	if streetOpen() then
 		return true
@@ -1447,7 +1539,7 @@ local function step()
 		if van == nil then
 			if dayAllows() and roadFree then
 				pending = false
-				if not spawnVan() then
+				if not callVan(false) then
 					setState(nil, nil) -- pas de fourgon (pas de trajet) : la bannière s'éteint
 				end
 			else
@@ -1469,7 +1561,7 @@ local function step()
 		end
 	elseif pending and van == nil and dayAllows() and roadFree then
 		pending = false
-		spawnVan()
+		callVan(false)
 	end
 end
 
@@ -1522,12 +1614,12 @@ local function onTest()
 		if current then
 			removeVan(current, 0)
 		end
-		spawnVan()
+		callVan(true)
 	end
 end
 
 function ArmoredVanService.IsActive(): boolean
-	return van ~= nil
+	return van ~= nil or Arrival.Waiting ~= nil
 end
 
 -- Lot D du 16/12 (L-935 point 13, STOP du panneau admin ; AdminService, Features.AdminFixes1612) : retire tout de suite le fourgon
@@ -1535,7 +1627,12 @@ end
 function ArmoredVanService.Stop(): boolean
 	local current = van
 	if current == nil then
-		return false
+		local waiting = Arrival.Waiting ~= nil
+		if waiting then -- annoncé, pas encore parti
+			setState(nil, nil)
+			Arrival.Clear()
+		end
+		return waiting
 	end
 	removeVan(current, 0)
 	log("fourgon arrêté par un admin : rien n'est donné")
@@ -1547,7 +1644,7 @@ function ArmoredVanService.HoldsTruck(): boolean
 		return false
 	end
 	local now = os.time()
-	return ArmoredVanService.BlocksTruck(ArmoredVanService.NextDeparture(now) - now, van ~= nil, pending, os.clock() - vanEndedAt)
+	return ArmoredVanService.BlocksTruck(ArmoredVanService.NextDeparture(now) - now, van ~= nil, pending or Arrival.Waiting ~= nil, os.clock() - vanEndedAt)
 end
 
 function ArmoredVanService.Init()
@@ -1575,6 +1672,9 @@ function ArmoredVanService.Init()
 		end
 	end
 	NightCycleService.OnPhaseChanged(onPhaseChanged :: any)
+	if Arrival.Safe then
+		Arrival.Safe.Init()
+	end
 end
 
 function ArmoredVanService.Start()

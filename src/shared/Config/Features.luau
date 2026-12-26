@@ -5925,6 +5925,12 @@ local Features = {
 	-- false = l'alerte s'arrête dès que le casseur est à plus de ScoutDistance studs, et une annonce peut la couvrir, comme avant.
 	RobberyAlertFirst = true,
 	RobberyAlertFirstDev = true,
+	-- L-1029 (Clément, 26/12 : « oui montre aussi ») : au départ du fourgon blindé, la caméra va le montrer, le suit, puis revient au
+	-- joueur : la scène du camion, mêmes plans, mêmes durées, mêmes refus (vol, poursuite, ouverture, tuto), même protection. Le serveur
+	-- prévient 1 s avant, le fourgon part donc 1 s plus tard. Réglages Config/ArmoredVan.Cutscene, attributs VanPosition et VanSpawnedAt
+	-- du Workspace. Sans effet si ArmoredVan est coupé. Lu à chaque départ. false = le fourgon part comme avant, sans caméra.
+	VanCutscene = false,
+	VanCutsceneDev = true,
 }
 
 export type Features = typeof(Features)
