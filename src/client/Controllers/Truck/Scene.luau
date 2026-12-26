@@ -464,8 +464,11 @@ end
 local function onStick(at: Vector3): boolean
 	local playerGui = localPlayer:FindFirstChildOfClass("PlayerGui")
 	local touch = if playerGui then playerGui:FindFirstChild("TouchGui") else nil
-	for _, name in if touch then { "DynamicThumbstickFrame", "ThumbstickFrame" } else {} do
-		local stick = (touch :: Instance):FindFirstChild(name, true)
+	if touch == nil then
+		return false
+	end
+	for _, name in { "DynamicThumbstickFrame", "ThumbstickFrame" } do
+		local stick = touch:FindFirstChild(name, true)
 		if stick and stick:IsA("GuiObject") and stick.Visible then
 			local from, size = stick.AbsolutePosition, stick.AbsoluteSize
 			if at.X >= from.X and at.X <= from.X + size.X and at.Y >= from.Y and at.Y <= from.Y + size.Y then
@@ -590,9 +593,10 @@ function Scene.Play(truck: Truck, done: (reason: string) -> ()): boolean
 		camera.CameraType = Enum.CameraType.Scriptable
 		camera:SetAttribute(FOV_BASE, current.Fov)
 		HudMask.Push(KEY, { KeepScreens = { CUT.Screen } })
-		if event.Texts then
+		local words = event.Texts
+		if words then
 			if event ~= TRUCK then
-				dress(current, event.Texts)
+				dress(current, words)
 			end
 			Gui.Want(KEY, true)
 			for _, path in { "Scene.Banner", "Scene.Prompt", "Scene.Bat" } do
