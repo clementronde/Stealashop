@@ -82,18 +82,36 @@ Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces quatre
 
 | Quoi | Ce qui manque |
 |---|---|
-| `LuckLadder` en PROD | Créer 5 passes (×2 à 19, ×4 à 49, ×16 à 199, ×32 à 399, ×64 à 799 R$), puis l'ancienne ×2 à 199 R$ devient ×8 à 99 R$, dans cet ordre |
-| `Revenge` en PROD | Créer 3 produits : 19, 49 et 99 R$ |
-| `BaseShieldShop` en PROD | Créer 3 produits : 19, 59 et 119 R$ (créés au DEV le 26/12) |
-| `RobuxGift` en PROD | Remettre en vente les 18 produits cadeaux |
 | `ContextOffers`, `ContextDoorSmash`, `ContextWindowSmash`, `ContextQuickGrab` | L'écran `UI_ContextOffer` de Clément et son branchement ; les prix de la vitrine d'un coup et du vol rapide, et le nombre de vols par achat (Cantin) |
 | `HillEvent`, `QuestsPlus`, `CovetedItems`, `SeenEdgeSignal` | Des pièces de Clément : sans elles, invisible ou forme grise du code |
 | `AntiCheat2212`, `ProdProfileReset` | Rien pour les joueurs, et une erreur coûterait un objet ou un profil : à essayer sur un jeu publié d'abord (T-912, T-905, T-906) |
 | `AdminForceUnbox`, `BubbleTrigger`, `FallbackSignal`, `PerfDiag`, `UnboxAudio61` | Outils et sons d'essai, jamais en PROD |
 
+## Produits Robux de la PROD (créés le 26/12, tous hors vente)
+
+| Produit | Prix | Id |
+|---|---|---|
+| Passe « ×2 Luck (new) » | 19 | 2133098066 |
+| Passe ×4 Luck | 49 | 2133560765 |
+| Passe ×16 Luck | 199 | 2133463897 |
+| Passe ×32 Luck | 399 | 2133022232 |
+| Passe ×64 Luck | 799 | 2133415659 |
+| Copie volée, Commun à Rare | 19 | 3752449856 |
+| Copie volée, Épique et Légendaire | 49 | 3752449864 |
+| Copie volée, Mythique et plus | 99 | 3752449870 |
+| Bouclier 1 h, 24 h, 72 h | 19, 59, 119 | 3752449877, 3752449881, 3752449890 |
+
+**Le jour même, dans cet ordre** (Claude le fait, place PROD ouverte dans Studio, après le « oui, publie ») :
+1. juste avant de publier : l'ancienne passe 2130518376 devient « ×8 Luck » à **99 R$, jamais 19** ;
+2. publier la copie, redémarrer les serveurs ;
+3. renommer 2133098066 en « ×2 Luck », mettre en vente les 5 passes, les 6 produits ci-dessus et les 18 cadeaux ;
+4. une fois tous les anciens serveurs fermés : Lock 10 min et son cadeau hors vente (le bouclier les remplace), et les 9 produits de serveur.
+
+Le code fait l'échange ×2 / ×8 tout seul quand `LuckLadder` s'allume. Une fois allumé en PROD, ne plus l'éteindre. Les icônes de ces produits sont celles de Roblox par défaut : à faire par Clément.
+
 ## Après les essais
 
-1. Les produits de la PROD sont créés, hors vente. Claude passe à `true` ce qui est validé, relance les bancs, contrôle les écrans contre les réglages de la PROD, pousse. Cette version est figée.
+1. Claude passe à `true` ce qui est validé, relance les bancs, contrôle les écrans contre les réglages de la PROD, pousse. Cette version est figée.
 2. Clément arrête toute pose dans le DEV (heure à lui donner).
 3. Cantin enregistre une copie locale de la place ; Claude la nettoie (`_PREVIEW_ZONES`, `_INBOX_CLEMENT`, `MapBackups`, `L976_DEV_HubZ1`… ; garder tout `_ZonesAVenir`, zones 7 à 12) et la contrôle ; Play d'une minute.
 4. Cantin dit « oui, publie », publie la copie en PROD, met les nouveaux produits en vente, puis redémarre les serveurs.

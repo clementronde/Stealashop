@@ -62,9 +62,9 @@ prepare() { # prepare <copie> <passe> <mutant>
 		flag "$F" BaseShieldDev false && flag "$F" BaseShieldShopDev false || return 1
 		flag "$F" BaseShield "$([ "$PASS" = coupe ] && echo false || echo true)" || return 1
 		flag "$F" BaseShieldShop "$([ "$PASS" = off ] && echo false || echo true)" || return 1
-		if [ "$PASS" != "id0" ]; then
-			subst "$M" 'BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0' 'BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103' || return 1
-		fi
+		# 26/12 : les trois produits PROD sont créés ; la passe id0 remet 0 elle-même.
+		if [ "$PASS" = "id0" ]; then IDS='BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0'; else IDS='BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103'; fi
+		subst "$M" 'BaseShield1h = 3752449877, BaseShield24h = 3752449881, BaseShield72h = 3752449890' "$IDS" || return 1
 	fi
 	case "$3" in
 		"") ;;

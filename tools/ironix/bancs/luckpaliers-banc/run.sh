@@ -117,8 +117,8 @@ for PART in ${PARTS:-chances boutique serveur}; do
 			for name in RobuxShop RobuxCrate; do poser "$OUT" $name true || failed=$((failed + 1)); done
 			if [ "$PASS" = "prodechelle" ]; then # jour de la publication PROD (Cantin, 25/12) : l'ancien pass devient la ×8, ×2 neuve à 19 R$
 				poser "$OUT" LuckLadder true || failed=$((failed + 1))
-				perl -pi -e 's/(Key = "DoubleLuck", Id = )2130518376,/${1}990000001,/; s/(Key = "LuckTier8", Id = )0,/${1}2130518376,/' "$OUT"
-				[ "$(grep -cE 'Key = "(DoubleLuck", Id = 990000001|LuckTier8", Id = 2130518376),' "$OUT")" = 2 ] || { echo "  prodechelle : Ids pas posés"; failed=$((failed + 1)); }
+				# 26/12 : les Ids PROD sont dans Config/Monetization ; l'échelle allumée suffit à faire l'échange.
+				[ "$(grep -cE 'Key = "(DoubleLuck", Id = if LUCK_TIERS then 2133098066 else 2130518376|LuckTier8", Id = if LUCK_TIERS then 2130518376 else 0),' "$OUT")" = 2 ] || { echo "  prodechelle : échange des Ids absent"; failed=$((failed + 1)); }
 			fi
 		fi
 		run "$PART $PASS" "$OUT"

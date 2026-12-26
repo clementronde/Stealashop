@@ -157,7 +157,7 @@ if DEV then
 	check(luck(eva) == 4 and kept(eva, "LuckTier4") == true and count(eva, "×4 Luck unlocked!") == 1, `Roblox répond : achat confirmé ({tostring(kept(eva, "LuckTier4"))}), un seul message`)
 elseif LP_PASS == "prodechelle" then
 	section("PROD, échelle allumée : l'ancien pass à 199 R$ est la ×8")
-	local OLD, NEW = 2130518376, 990000001
+	local OLD, NEW = 2130518376, 2133098066
 	check(Mon.PassByKey.LuckTier8.Id == OLD and Mon.PassByKey.DoubleLuck.Id == NEW and Mon.PassByKey.DoubleLuck.Price == 19, "Ids du jour de la publication")
 	MARKET.owns[321] = { [OLD] = true } -- a payé la ×2 199 R$ avant
 	local lea = join("Lea", newProfile8(), 321)
@@ -181,7 +181,8 @@ else
 	finishPassPurchase(nul, 2130518376, true)
 	advance(12)
 	check(luck(nul) == 1 and MS.HasPass(nul, "DoubleLuck") == false, `refusé en PROD (×{luck(nul)})`)
-	section("paliers pas créés en PROD")
+	section("PROD, échelle éteinte : paliers créés hors vente (26/12), l'ancien pass reste la ×2")
+	local PROD = { LuckTier4 = 2133560765, LuckTier8 = 0, LuckTier16 = 2133463897, LuckTier32 = 2133022232, LuckTier64 = 2133415659 }
 	MARKET.owns[303] = { [0] = true, [2130518376] = true }
 	for _, id in LUCK do
 		MARKET.owns[303][id] = true -- Ids du DEV : inconnus de ce jeu
@@ -195,7 +196,7 @@ else
 	end
 	advance(5)
 	for _, key in TIERS do
-		check(Mon.PassByKey[key].Id == 0 and Mon.PassByKey[key].Ready == false and MS.HasPass(zed, key) == false and zed:GetAttribute("Pass" .. key) == nil, `{key} : Id 0, pas en vente, jamais donné`)
+		check(Mon.PassByKey[key].Id == PROD[key] and Mon.PassByKey[key].Ready == false and MS.HasPass(zed, key) == false and zed:GetAttribute("Pass" .. key) == nil, `{key} : Id {PROD[key]}, pas en vente, jamais donné`)
 	end
 	check(luck(zed) == 2, `toujours ×{luck(zed)}`)
 	local asked = {}

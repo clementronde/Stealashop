@@ -18,7 +18,7 @@ end
 switch("RobuxTierCardsV86", false) -- comme le jeu : les paliers de la v38 n'en dépendent pas
 switch("BaseShieldShop", BV38_PASS == "bouclier")
 if BV38_PASS == "bouclier" then
-	replace(M, "BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0", "BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103")
+	replace(M, "BaseShield1h = 3752449877, BaseShield24h = 3752449881, BaseShield72h = 3752449890", "BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103")
 end
 
 local MODELS = "RobuxShopController.Models"

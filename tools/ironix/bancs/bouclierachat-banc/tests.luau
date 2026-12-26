@@ -68,11 +68,11 @@ local function saved(player)
 end
 
 section(`1. offres (passe {PASS})`)
-for _, row in { { "BaseShield1h", 19, 3600, 9101 }, { "BaseShield24h", 59, 86400, 9102 }, { "BaseShield72h", 119, 259200, 9103 } } do
+for _, row in { { "BaseShield1h", 19, 3600, 9101, 3752449877 }, { "BaseShield24h", 59, 86400, 9102, 3752449881 }, { "BaseShield72h", 119, 259200, 9103, 3752449890 } } do
 	local product = Mon.ProductByKey[row[1]]
 	check(product ~= nil and product.Price == row[2] and product.ShieldSeconds == row[3], `{row[1]} : {row[2]} R$, {row[3]} s`)
 	check(product.Ready == ON, `{row[1]} : carte et achat {if ON then "ouverts" else "fermés"} (Ready)`)
-	check(product.Id == (if PASS == "id0" or PASS == "depot" then 0 else row[4]), `{row[1]} : Id {product.Id}`)
+	check(product.Id == (if PASS == "id0" then 0 elseif PASS == "depot" then row[5] else row[4]), `{row[1]} : Id {product.Id}`)
 	check(Mon.Gifts.ByKey[row[1]] == nil, `{row[1]} : pas offrable en cadeau`)
 	check(not string.find(string.lower(product.DisplayName .. product.Effect), "lock", 1, true) and string.find(product.DisplayName, "Shield", 1, true) ~= nil, `{row[1]} : « {product.DisplayName} », jamais « lock »`)
 end

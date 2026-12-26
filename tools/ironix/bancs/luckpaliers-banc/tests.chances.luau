@@ -122,7 +122,7 @@ print(`  1. offres ({PASSE})`)
 do
 	local prices = { if ON then 19 else 199, 49, 99, 199, 399, 799 }
 	local devIds = { 2130140397, 2129664133, 2132982867, 2133316304, 2133000655, 2133250349 }
-	local prodIds = { 2130518376, 0, 0, 0, 0, 0 }
+	local prodIds = { 2130518376, 2133560765, 0, 2133463897, 2133022232, 2133415659 } -- échelle éteinte ; créés hors vente le 26/12
 	for i, key in KEYS do
 		local pass = Monetization.PassByKey[key]
 		check(pass ~= nil and pass.Price == prices[i] and pass.LuckFactor == FACTORS[i] and pass.DisplayName == `×{FACTORS[i]} Luck`, `{key} : ×{FACTORS[i]} Luck à {prices[i]} R$ (lu {pass and pass.DisplayName}, {pass and pass.Price})`)

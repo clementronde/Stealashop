@@ -107,7 +107,7 @@ local Dev: { [string]: number } = {
 	CashTier64 = 2132330276,
 	DoubleLuck = 2130140397,
 	-- L-1035 (Features.LuckLadder) : paliers ×4 à ×64 de la Luck permanente, 49, 99, 199, 399, 799 R$ ; créés dans le DEV le 24/12 (oui
-	-- de Cantin). PROD : pas créés, Ids à 0 dans Config/Monetization.
+	-- de Cantin). PROD : créés hors vente le 26/12 (Config/Monetization).
 	LuckTier4 = 2129664133,
 	LuckTier8 = 2132982867,
 	LuckTier16 = 2133316304,
@@ -128,7 +128,7 @@ local Dev: { [string]: number } = {
 	OpenNow4 = 3735788532, -- a485 : palier coupé, ne jamais réutiliser ni supprimer (reçus en attente encore livrés)
 	Revenge = 0, -- entrée jamais créée (Config/Monetization, L-1002) : la copie se vend par les trois lignes suivantes
 	-- L-1002 (Features.Revenge ; Config/Monetization.Revenge) : copie d'un objet volé par un joueur, 19, 49 et 99 R$. DEV : créés
-	-- par Open Cloud le 23/12 (oui de Cantin). PROD : pas encore créés, Ids à 0 dans Config/Monetization = aucune offre.
+	-- par Open Cloud le 23/12 (oui de Cantin). PROD : créés hors vente le 26/12 (Config/Monetization).
 	Revenge1 = 3750636395,
 	Revenge2 = 3750636455,
 	Revenge3 = 3750636463,

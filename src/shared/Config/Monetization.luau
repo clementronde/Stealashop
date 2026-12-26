@@ -436,16 +436,17 @@ local Passes: { Pass } = {
 	-- (Shared/OpenLuck.PersonalFactorOf, modèle de chance R2 : vendu seulement là où il est lu, comme Luck3), multiplié avec la
 	-- dose ×3 Luck de 30 min (V0). Droit propre : gamepass, attribut PassDoubleLuck ; jamais les reçus de Luck3. Carte verte
 	-- Template_DoubleLuck de Clément (RobuxShopController). Id à 0 : pas encore créé : « Soon ». Rang V0 : après les autres.
-	-- L-1035 : 19 R$ avec Features.LuckLadder. En PROD, ce jour-là, cet Id passe à LuckTier8 et DoubleLuck prend celui d'un pass neuf à
-	-- 19 R$ (Cantin, 25/12 : qui a payé 199 R$ a la ×8). DEV : même pass, prix baissé à 19 R$ le 25/12.
-	{ Key = "DoubleLuck", Id = 2130518376, Order = 9, Price = if LUCK_TIERS then 19 else 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = luckEffect(2), Icon = "UI_Icon_DP_Luck3" },
-	-- L-1035 (Clément et Cantin, 24/12) : paliers ×4 à ×64 de la Luck permanente, vendus avec Features.LuckLadder (Ready). PROD : pas
-	-- créés, Ids à 0 = rien de vendu (DEV : Config/ProductIds). Image : celle de la carte de Clément ; Icon ne sert qu'à un écran sans elle.
-	{ Key = "LuckTier4", Id = 0, Order = 9, Price = 49, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 4, DisplayName = "×4 Luck", Effect = luckEffect(4), Icon = "UI_Icon_DP_Luck3" },
-	{ Key = "LuckTier8", Id = 0, Order = 9, Price = 99, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 8, DisplayName = "×8 Luck", Effect = luckEffect(8), Icon = "UI_Icon_DP_Luck3" },
-	{ Key = "LuckTier16", Id = 0, Order = 9, Price = 199, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 16, DisplayName = "×16 Luck", Effect = luckEffect(16), Icon = "UI_Icon_DP_Luck3" },
-	{ Key = "LuckTier32", Id = 0, Order = 9, Price = 399, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 32, DisplayName = "×32 Luck", Effect = luckEffect(32), Icon = "UI_Icon_DP_Luck3" },
-	{ Key = "LuckTier64", Id = 0, Order = 9, Price = 799, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 64, DisplayName = "×64 Luck", Effect = luckEffect(64), Icon = "UI_Icon_DP_Luck3" },
+	-- L-1035 : 19 R$ avec Features.LuckLadder. En PROD, l'ancien pass à 199 R$ (2130518376) devient alors LuckTier8 et DoubleLuck prend
+	-- le pass neuf à 19 R$ (Cantin, 25/12 : qui a payé 199 R$ a la ×8) ; éteint, l'ancien pass reste la ×2 et LuckTier8 n'a pas d'Id.
+	-- Une fois allumé en PROD, ne plus l'éteindre : qui a acheté la ×2 neuve la perdrait. DEV : même pass, prix baissé à 19 R$ le 25/12.
+	{ Key = "DoubleLuck", Id = if LUCK_TIERS then 2133098066 else 2130518376, Order = 9, Price = if LUCK_TIERS then 19 else 199, Ready = L950 and LUCK_V2, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 2, DisplayName = "×2 Luck", Effect = luckEffect(2), Icon = "UI_Icon_DP_Luck3" },
+	-- L-1035 (Clément et Cantin, 24/12) : paliers ×4 à ×64 de la Luck permanente, vendus avec Features.LuckLadder (Ready). PROD :
+	-- créés hors vente le 26/12 (oui de Cantin ; DEV : Config/ProductIds). Image : celle de la carte de Clément ; Icon ne sert qu'à un écran sans elle.
+	{ Key = "LuckTier4", Id = 2133560765, Order = 9, Price = 49, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 4, DisplayName = "×4 Luck", Effect = luckEffect(4), Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "LuckTier8", Id = if LUCK_TIERS then 2130518376 else 0, Order = 9, Price = 99, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 8, DisplayName = "×8 Luck", Effect = luckEffect(8), Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "LuckTier16", Id = 2133463897, Order = 9, Price = 199, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 16, DisplayName = "×16 Luck", Effect = luckEffect(16), Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "LuckTier32", Id = 2133022232, Order = 9, Price = 399, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 32, DisplayName = "×32 Luck", Effect = luckEffect(32), Icon = "UI_Icon_DP_Luck3" },
+	{ Key = "LuckTier64", Id = 2133415659, Order = 9, Price = 799, Ready = LUCK_TIERS, CardColor = Color3.fromHex("2FBF71"), LuckFactor = 64, DisplayName = "×64 Luck", Effect = luckEffect(64), Icon = "UI_Icon_DP_Luck3" },
 }
 
 -- L-547 (Clément, 28/11 : « d'abord ×2, puis ×4, puis ×8… ») : l'échelle de l'entraînement, du plus bas au plus haut. Les
@@ -609,10 +610,10 @@ local Products: { Product } = {
 }
 
 -- L-981 (Cantin 22/12 ; Features.BaseShieldShop, demande aussi BaseShield) : bouclier de base, un produit par durée. Durées et
--- prix : Config/BaseShield.Offers. PROD : Ids à 0, à poser ici une fois créés (au nom du groupe) ; DEV : Config/ProductIds.
+-- prix : Config/BaseShield.Offers. PROD : créés hors vente le 26/12 (oui de Cantin) ; DEV : Config/ProductIds.
 -- Module absent (faux arbre d'un banc) : aucune ligne. Icône et couleur V0 : celles de Lock 10 min.
 do
-	local prodIds: { [string]: number } = { BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0 }
+	local prodIds: { [string]: number } = { BaseShield1h = 3752449877, BaseShield24h = 3752449881, BaseShield72h = 3752449890 }
 	local module = script.Parent:FindFirstChild("BaseShield")
 	local ok, shield = pcall(function(): any
 		return if module ~= nil then (require :: any)(module) else nil
@@ -830,15 +831,15 @@ do
 end
 
 -- L-1002 (Cantin, 22/12) : paliers de la copie d'un objet volé : 19 R$ de Commun à Rare, 49 R$ Épique et Légendaire, 99 R$
--- Mythique et au-dessus. L'ordre ne change jamais : le numéro est gardé dans les profils. DEV : créés le 23/12 (Config/ProductIds) ; PROD : Ids à 0.
+-- Mythique et au-dessus. L'ordre ne change jamais : le numéro est gardé dans les profils. DEV : créés le 23/12 (Config/ProductIds) ; PROD : créés hors vente le 26/12.
 -- READY passe à true avec la création des produits ; à false, rien n'est proposé et un reçu attend (NotProcessedYet).
 local REVENGE_READY = true
 local RevengeOffers: { RevengeOffer } = {}
 for index, tier in
 	{
-		{ Id = 0, Price = 19, Rarities = { "Common", "Uncommon", "Rare" } },
-		{ Id = 0, Price = 49, Rarities = { "Epic", "Legendary" } },
-		{ Id = 0, Price = 99, Rarities = { "Mythic", "Secret", "Divine" } },
+		{ Id = 3752449856, Price = 19, Rarities = { "Common", "Uncommon", "Rare" } },
+		{ Id = 3752449864, Price = 49, Rarities = { "Epic", "Legendary" } },
+		{ Id = 3752449870, Price = 99, Rarities = { "Mythic", "Secret", "Divine" } },
 	} :: { { Id: number, Price: number, Rarities: { string } } }
 do
 	local key = `Revenge{index}`

@@ -71,19 +71,19 @@ prepare() { # prepare <copie> <true|false> <ids|zero>
 	perl -pi -e "s/^(\\t)Luck3OnHold = (true|false),/\${1}Luck3OnHold = false,/" "$F"
 	for pair in DoubleCash:9402 CashTier4:9404 CashTier8:9408 CashTier16:9416; do
 		key="${pair%%:*}"; id="${pair##*:}"
-		perl -pi -e "s/(\\{ Key = \"$key\", Id = )\\d+,/\${1}$id,/" "$M"
+		perl -pi -e "s/(\\{ Key = \"$key\", Id = )(?:if LUCK_TIERS then \\d+ else )?\\d+,/\${1}$id,/" "$M"
 		grep -q "Key = \"$key\", Id = $id," "$M" || { echo "  Id de banc $id pas posé"; return 1; }
 	done
 	if [ "$IDS" = "ids" ]; then
 		for pair in CashTier32:9432 CashTier64:9464 DoubleLuck:9500 ServerCash2:9612 ServerCash4:9614 ServerCash8:9618 ServerSpeed2:9622 ServerSpeed4:9624 ServerSpeed8:9628; do
 			key="${pair%%:*}"; id="${pair##*:}"
-			perl -pi -e "s/(\\{ Key = \"$key\", Id = )\\d+,/\${1}$id,/" "$M"
+			perl -pi -e "s/(\\{ Key = \"$key\", Id = )(?:if LUCK_TIERS then \\d+ else )?\\d+,/\${1}$id,/" "$M"
 			grep -q "Key = \"$key\", Id = $id," "$M" || { echo "  Id de banc $id pas posé"; return 1; }
 		done
 	else
 		# Passe id0 (17/12 tard : les vrais Ids sont dans le dépôt) : elle pose elle-même Id 0 sur sa copie.
 		for key in CashTier32 CashTier64 DoubleLuck ServerCash2 ServerCash4 ServerCash8 ServerSpeed2 ServerSpeed4 ServerSpeed8; do
-			perl -pi -e "s/(\\{ Key = \"$key\", Id = )\\d+,/\${1}0,/" "$M"
+			perl -pi -e "s/(\\{ Key = \"$key\", Id = )(?:if LUCK_TIERS then \\d+ else )?\\d+,/\${1}0,/" "$M"
 			grep -q "Key = \"$key\", Id = 0," "$M" || { echo "  $key : Id 0 pas posé"; return 1; }
 		done
 	fi
@@ -108,7 +108,7 @@ bouclier() { # bouclier <copie> <passe>
 	perl -pi -e "s/^(\\t)BaseShield = (true|false),/\${1}BaseShield = true,/; s/^(\\t)(BaseShieldShop|BaseShieldShopDev) = (true|false),/\${1}\${2} = $SELL,/" "$F"
 	[ "$(grep -cE "^	(BaseShield = true|BaseShieldShop = $SELL|BaseShieldShopDev = $SELL)," "$F")" = "3" ] || { echo "  interrupteurs du bouclier pas posés"; return 1; }
 	[ "$2" = "id0" ] && return 0
-	perl -pi -e 's/BaseShield1h = 0, BaseShield24h = 0, BaseShield72h = 0/BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103/' "$M"
+	perl -pi -e 's/BaseShield1h = \d+, BaseShield24h = \d+, BaseShield72h = \d+/BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103/' "$M"
 	grep -q "BaseShield72h = 9103" "$M" || { echo "  Ids du bouclier pas posés"; return 1; }
 }
 for PART in ${PARTS:-serveur boutique bouclier}; do
