@@ -1,7 +1,7 @@
 --!strict
 -- Bouclier de base (L-981, Cantin 22/12 ; Features.BaseShield / BaseShieldDev, achats sous Features.BaseShieldShop /
 -- BaseShieldShopDev). Lu par BaseShieldService (règles, profil), PvPService (prises refusées), Config/Monetization (offres),
--- PvPController (panneau de la boutique), Shared/RefusedHit (coup refusé sans impact) et le futur dôme de Clément.
+-- PvPController (panneau de la boutique), Shared/RefusedHit (coup refusé sans impact) et BaseShieldDomeController (dôme).
 --
 -- Différent du verrou (Config/SkillTree.Lock, attribut LockedUntil), qui ne change pas. Temps en heures réelles : la fin
 -- est une date (heure du serveur, secondes Unix) ; elle passe aussi quand le propriétaire est déconnecté.
@@ -39,6 +39,23 @@ local BaseShield = {
 	WarnedUntilAttribute = "BaseShieldWarnedUntil",
 	-- Au plus un message de refus par joueur toutes les NoticeInterval s.
 	NoticeInterval = 3,
+	-- Dôme de Clément autour de la boutique (BaseShieldDomeController). Radius et Z (centre, repère de la boutique) : sa notice du 26/12.
+	Dome = {
+		Model = "FX_Shield_%d", -- Assets/FX ; %d : palier
+		Base = { Radius = 48.2, Z = -18.5 },
+		Grown = { Radius = 57, Z = 0 }, -- fond de la boutique plus loin que ShopGrowth.MinBack
+		Floor = { Radius = 66, Z = 0 }, -- avec l'étage
+		Interval = 0.25, -- s entre deux relevés
+		-- Tuiles, V0 sauf l'apparition (environ 1 s) : au plus Tiles à la fois (TilesTouch sur téléphone), une seule animation en même
+		-- temps, jamais à plus de AnimDistance studs du dôme.
+		Tiles = 277,
+		TilesTouch = 80,
+		AnimDistance = 250,
+		AppearTime = 1,
+		FallSpread = 1, -- s entre la première tuile qui tombe et la dernière
+		FallTime = 0.6,
+		FallHeight = 12,
+	},
 	PanelText = "SHIELDED %s", -- panneau de la boutique ; %s : temps restant (FormatTime)
 	Messages = {
 		Trial = "You got robbed! Here's a FREE shield: nobody can rob your shop for %s.",

@@ -5884,6 +5884,12 @@ local Features = {
 	-- heure du coup, même portée, même recharge. false = SwingBat toujours, comme avant.
 	BatFullSwing = true,
 	BatFullSwingDev = true,
+	-- L-981 (Clément 26/12, docs/claude/notes/2026-12-26_dome_bouclier.md), avec BaseShield : le dôme de Clément (Assets/FX/FX_Shield_1 à
+	-- _3) autour d'une boutique tant que son bouclier dure, chez tous les joueurs, à la couleur de sa durée ; ses tuiles montent quand il
+	-- s'allume et tombent quand il finit (BaseShieldDomeController, Config/BaseShield.Dome). Affichage seul : ni protection, ni collision, ni
+	-- clic. Lu toutes les 0,25 s. false, ou modèle absent de la place = pas de dôme, comme avant.
+	BaseShieldDome = true,
+	BaseShieldDomeDev = true,
 }
 
 export type Features = typeof(Features)
