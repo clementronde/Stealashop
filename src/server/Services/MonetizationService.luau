@@ -552,8 +552,9 @@ end
 -- n'appelle jamais ProcessReceipt et dit toute fenêtre d'achat fermée sans achat : rien n'est donné. Ici, la demande d'achat ne passe
 -- pas par Roblox : le serveur la vérifie et la livre par le chemin du vrai reçu (processReceipt) ou du gamepass (acquirePass).
 --   allowed() : le serveur est dans Studio ET dans la place du DEV ; faux partout ailleurs (PROD, TEST, LAB, DEV publié).
---   Aucune trace d'un vrai achat : reçu « STUDIO-ESSAI-… » retiré du profil une fois livré, ni dette, ni classement TOP ROBUX WEEK, ni
+--   Aucune trace d'un vrai achat : le reçu « STUDIO-ESSAI-… » n'est jamais noté dans le profil, ni dette, ni classement TOP ROBUX WEEK, ni
 --   RobuxDelivered ; gamepass pour la séance seulement (State.tested). Ce qui est donné (argent, objets, temps) reste dans le profil DEV.
+--   V0 : le pack de départ d'essai se donne comme le vrai : Monetization.StarterPack = true et son arme restent dans le profil DEV.
 MonetizationService.TestBuy = {
 	PlaceId = 131580149465482, -- place « Steal a Shop DEV »
 	Prefix = "STUDIO-ESSAI-",
@@ -580,6 +581,10 @@ function MonetizationService.TestBuy.prompt(player: Player, id: number, isPass: 
 	end
 	task.defer(MonetizationService.TestBuy.run, player, id, isPass)
 	return true
+end
+-- L'attribut du Workspace suit l'interrupteur, à chaud compris : coupé, les clients rouvrent la fenêtre de Roblox.
+function MonetizationService.TestBuy.publish()
+	Workspace:SetAttribute(MonetizationService.TestBuy.Attribute, if MonetizationService.TestBuy.on() then true else nil)
 end
 -- Features.GrantEffectLast : un pas fait après l'effet définitif d'un don (boost, télémétrie, publication, annonce) ; une
 -- erreur n'est qu'un avertissement : le don est fait et noté, il ne passe pas en PendingGrants (jamais redonné en entier).
@@ -3802,9 +3807,10 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 	end
 	local key = sale.product.Key
 	local pending = pendingOf(data)
+	local real = not MonetizationService.TestBuy.is(purchaseId) -- 26/12 : achat d'essai (TestBuy) : rien de noté, aucune vente comptée
 	-- 01/12 (L-583) : objet payant au hasard tout neuf : la règle du compte d'abord (yield possible, avant le don d'un
 	-- seul tenant ; le reçu est relu ensuite).
-	if isPaidRandom(sale) and purchases[purchaseId] == nil and pending[purchaseId] == nil then
+	if real and isPaidRandom(sale) and purchases[purchaseId] == nil and pending[purchaseId] == nil then
 		local verdict = paidRandomPolicy(player)
 		if verdict == "restricted" then
 			holdRestricted(player, data, sale, productId, purchaseId)
@@ -3832,7 +3838,7 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 			or (if sale.levelTier ~= nil then MonetizationService.LevelSkip.refuse(player, sale) else nil)
 		local promise = MonetizationService.Promise
 		local promiseOn = promise ~= nil and promise.On()
-		if problem and promiseOn then
+		if problem and promiseOn and real then
 			-- 11/12 (Features.PromiseFixes) : même règle d'argent (rien donné, rien noté, reçu laissé à Roblox : jamais deux
 			-- fois, jamais un paiement accepté sans rien), mais le joueur est prévenu et l'événement PurchaseHeld part.
 			warn(`[MonetizationService] {key} pas donné ({problem}) : reçu laissé à Roblox (NotProcessedYet), joueur prévenu`)
@@ -3849,9 +3855,8 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 		end
 		-- D'un seul tenant, sans yield : le don (ou le don à refaire) et le PurchaseId sont sauvegardés ensemble.
 		local ok, detail = pcall(grant, player, data, sale)
-		purchases[purchaseId] = os.time()
-		local real = not MonetizationService.TestBuy.is(purchaseId) -- 26/12 : achat d'essai : ni vente comptée, ni dette
 		if real then
+			purchases[purchaseId] = os.time()
 			prune(purchases, purchaseId)
 		end
 		if ok then
@@ -3881,6 +3886,9 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 			warn(`[MonetizationService] {player.Name} : don de {key} en erreur ({detail}) ; reçu {purchaseId} noté, don à refaire gardé dans PendingGrants (essai 1/{Monetization.Receipts.PendingMaxTries})`)
 			notify(player, MESSAGES.PurchasePending)
 			logPending(player, key, "Failed", 1)
+		end
+		if not real then
+			return if ok then Enum.ProductPurchaseDecision.PurchaseGranted else Enum.ProductPurchaseDecision.NotProcessedYet
 		end
 	elseif pending[purchaseId] ~= nil then
 		log(`{player.Name} : reçu {purchaseId} ({key}) déjà noté, don à refaire en attente (PendingGrants), rien de plus`)
@@ -4088,7 +4096,39 @@ function MonetizationService.TestBuy.pass(player: Player, pass: Pass)
 	MonetizationService.Card.send(player, pass.Key, 0) -- L-1050 point 6
 end
 
--- 26/12 : livre un achat d'essai (TestBuy.prompt, ou remote TestPurchase du client, qui ne fait que demander : tout est revérifié ici).
+-- 26/12 : remote TestPurchase : le client demande, comme en ouvrant une fenêtre de Roblox. Ce que le serveur propose lui-même (+4
+-- Displays, offres de serveur, +1 LEVEL) repasse par son invite normale, avec tous ses refus ; une offre retirée ou pas en vente, et une
+-- bulle payante (proposée par BubbleService seulement), ne se donnent pas. Yield.
+function MonetizationService.TestBuy.ask(player: Player, id: any, isPass: any)
+	local self = MonetizationService.TestBuy
+	if not self.on() then
+		return
+	end
+	local sale = if isPass == true or type(id) ~= "number" then nil else salesById[id]
+	if sale == nil then
+		local pass = if isPass == true then passesById[id] else nil
+		if pass ~= nil and pass.Key == "ExtraStands" and Monetization.ExtraStands.Gate then
+			onPromptExtraStands(player)
+			return
+		end
+	elseif sale.product.Luck ~= nil or sale.product.Server ~= nil then
+		onPromptServerLuck(player, sale.product.Key)
+		return
+	elseif sale.levelTier ~= nil then
+		MonetizationService.LevelSkip.prompt(player)
+		return
+	else
+		local tiers: any = sale.product.Tiers
+		local retired = sale.tier ~= nil and (tiers == nil or table.find(tiers, sale.tier) == nil)
+		if retired or sale.bubble ~= nil or not sale.product.Ready or Monetization.OfferHidden(sale.product.Key) then
+			log(`{player.Name} : achat d'essai de {sale.product.Key} refusé : pas proposé maintenant`)
+			return
+		end
+	end
+	self.run(player, id, isPass)
+end
+
+-- 26/12 : livre un achat d'essai (TestBuy.prompt, TestBuy.ask).
 -- Cadeau, copie d'un objet volé, offre selon l'endroit, pub : refusés, leur service doit d'abord avoir proposé l'achat. Yield.
 function MonetizationService.TestBuy.run(player: Player, id: any, isPass: any)
 	local self = MonetizationService.TestBuy
@@ -4118,9 +4158,8 @@ function MonetizationService.TestBuy.run(player: Player, id: any, isPass: any)
 	self.count += 1
 	local purchaseId = `{self.Prefix}{HttpService:GenerateGUID(false)}-{self.count}`
 	local decision = processReceipt({ PlayerId = player.UserId, ProductId = id, PurchaseId = purchaseId, CurrencySpent = 0 })
-	local data: any = DataService.Get(player)
-	if data ~= nil and type(data.Purchases) == "table" then
-		data.Purchases[purchaseId] = nil
+	if decision ~= Enum.ProductPurchaseDecision.PurchaseGranted then
+		MonetizationService.LevelSkip.finished(player.UserId, id, false) -- +1 LEVEL pas livré : son bouton redevient libre tout de suite
 	end
 	print(`[MonetizationService] achat d'essai (Studio, aucun Robux) : {(sale :: Sale).product.Key} pour {player.Name} : {decision.Name}`)
 end
@@ -5120,10 +5159,11 @@ function MonetizationService.Init()
 	end
 	MarketplaceService.PromptProductPurchaseFinished:Connect(MonetizationService.LevelSkip.finished) -- R1 : fenêtre fermée
 	-- 26/12 (Features.TeamTestPurchases) : achats d'essai dans Studio. La ligne dit pourquoi, allumés ou non (jeu DEV seulement).
-	if MonetizationService.TestBuy.on() then
+	if MonetizationService.TestBuy.allowed() then
 		local testOk, testErr = pcall(function()
-			(Net.Server :: any).TestPurchase:Connect(MonetizationService.TestBuy.run)
-			Workspace:SetAttribute(MonetizationService.TestBuy.Attribute, true)
+			(Net.Server :: any).TestPurchase:Connect(MonetizationService.TestBuy.ask)
+			MonetizationService.TestBuy.publish()
+			MonetizationService.Audit.live.OnChanged(MonetizationService.TestBuy.publish)
 		end)
 		if not testOk then
 			warn(`[MonetizationService] Net.Server.TestPurchase : {testErr}`)

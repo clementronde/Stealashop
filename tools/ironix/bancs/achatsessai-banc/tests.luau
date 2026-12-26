@@ -1,7 +1,8 @@
 --!nocheck
 -- Banc achatsessai : passes et bouchons dans run.sh. Ids du DEV en littéraux (Config/ProductIds) ; attendus écrits à la main.
 local PASS = AE_PASS
-local TIER64, LUCK64 = 2132330276, 2133250349 -- gamepasses ×64 Cash et ×64 Luck
+local TIER64, LUCK64, STANDS = 2132330276, 2133250349, 2100029033 -- gamepasses ×64 Cash, ×64 Luck, +4 Displays
+local LUCKS2, LUCKS4 = 3743231996, 3743232055 -- Server Luck ×2 et ×4
 local CASH60, CRATE1, OPEN1 = 3735787436, 0, 3735788091
 WEEKLY = {}
 SOURCES["stub/Weekly"] = [==[
@@ -13,9 +14,11 @@ if PASS == "publie" then
 end
 
 advance(1000)
+local MS = serverModule("MonetizationService")
+local CHANGED = {} -- écouteurs d'un interrupteur changé à chaud
+MS.Audit.live = setmetatable({ OnChanged = function(fn) table.insert(CHANGED, fn) return function() end end }, { __index = MS.Audit.live })
 startServer()
 local DS = serverModule("DataService")
-local MS = serverModule("MonetizationService")
 local Mon = sharedModule("Config/Monetization")
 CRATE1 = Mon.Crate.Packs[1].Id
 local WS = games.server:GetService("Workspace")
@@ -79,6 +82,47 @@ if PASS == "on" then
 	advance(3)
 	check(#MARKET.prompts == 0 and Shop.TreadmillLevel(ana) == level + 1, `+1 LEVEL du tapis : niveau {level} puis {Shop.TreadmillLevel(ana)}, aucune fenêtre`)
 
+	local levelNow = Shop.TreadmillLevel(ana)
+	local problem = MS.LevelSkip.problem
+	MS.LevelSkip.problem = function() return "refus (banc)" end
+	fireAs(ana, "PromptLevelSkip")
+	advance(3)
+	MS.LevelSkip.problem = problem
+	check(Shop.TreadmillLevel(ana) == levelNow and MS.LevelSkip.offered[ana] == nil, "+1 LEVEL refusé à la livraison : rien donné, bouton libre")
+	fireAs(ana, "PromptLevelSkip")
+	advance(3)
+	check(Shop.TreadmillLevel(ana) == levelNow + 1, "essai suivant, tout de suite : livré")
+
+	section("départ juste après l'achat")
+	local gil = join("Gil", newProfile8(), 405)
+	advance(3)
+	local gilCash = cash(gil)
+	fireAs(gil, "TestPurchase", CASH60, false)
+	flush()
+	local gilAfter = cash(gil)
+	check(gilAfter > gilCash and sum(gil) == 0, "livré, et rien de noté avant même la sauvegarde")
+	leave(gil)
+	advance(5)
+	local kept = SAVED.Player_405
+	check(kept ~= nil and kept.Cash == gilAfter and countKeys(kept.Purchases) == 0 and countKeys(kept.PendingGrants or {}) == 0, "profil sauvegardé : l'argent, aucun reçu (jamais pris pour un payeur)")
+
+	section("refus du serveur : les mêmes par TestPurchase que par l'invite normale")
+	local zoe = join("Zoe", newProfile8(), 406)
+	advance(3)
+	local Display = serverModule("DisplayService")
+	local open = Display.ExtraStandsOpen
+	Display.ExtraStandsOpen = function() return false end
+	local said = #notifies(zoe)
+	ask(zoe, STANDS, true)
+	check(MS.HasPass(zoe, "ExtraStands") == false and #notifies(zoe) == said + 1, `+4 Displays, étage fermé : refusé, un message ({#notifies(zoe) - said})`)
+	Display.ExtraStandsOpen = function() return true end
+	ask(zoe, STANDS, true)
+	Display.ExtraStandsOpen = open
+	check(MS.HasPass(zoe, "ExtraStands"), "+4 Displays, étage ouvert : donné")
+	check(Mon.ServerOfferHidden("ServerLuck2") == true, "offres de serveur retirées dans ce jeu")
+	ask(zoe, LUCKS2, false)
+	check(WS:GetAttribute(Mon.ServerLuck.Attribute) == nil, "Server Luck retirée : rien")
+
 	section("le client ne décide de rien")
 	local ben = join("Ben", newProfile8(), 402)
 	advance(3)
@@ -111,6 +155,30 @@ if PASS == "on" then
 	ben = join("Ben", nil, 402)
 	advance(3)
 	check(MS.HasPass(ben, "CashTier64") == false, "au retour : le gamepass d'essai est parti")
+
+	section("interrupteur coupé à chaud")
+	local on = MS.Audit.on
+	MS.Audit.on = function(name) return name ~= "TeamTestPurchases" and on(name) end
+	for _, fn in CHANGED do fn("TeamTestPurchasesDev", false) end
+	local cut = cash(ben)
+	ask(ben, CASH60, false)
+	check(WS:GetAttribute("TestPurchases") == nil and cash(ben) == cut, "coupé : l'attribut part (fenêtre de Roblox), demande ignorée")
+	MS.Audit.on = on
+	for _, fn in CHANGED do fn("TeamTestPurchasesDev", true) end
+	check(WS:GetAttribute("TestPurchases") == true, "rallumé : l'attribut revient")
+elseif PASS == "offres" then
+	section("offres de serveur en boutique : l'escalier par TestPurchase comme par l'invite")
+	local ana = join("Ana", newProfile8(), 401)
+	advance(3)
+	local function luckNow() return WS:GetAttribute(Mon.ServerLuck.Attribute) end
+	local said = #notifies(ana)
+	ask(ana, LUCKS4, false)
+	check(luckNow() == nil and #notifies(ana) == said + 1, `×4 sans ×2 qui tourne : refusé, un message ({tostring(luckNow())}, {#notifies(ana) - said})`)
+	ask(ana, LUCKS2, false)
+	check(luckNow() == 2, `×2 : donné ({tostring(luckNow())})`)
+	ask(ana, LUCKS4, false)
+	check(luckNow() == 4, `×4 quand ×2 tourne : donné ({tostring(luckNow())})`)
+	check(#MARKET.prompts == 0 and sum(ana) == 0 and #WEEKLY == 0, "aucune fenêtre, rien de noté")
 elseif PASS == "coupe" then
 	section("interrupteur éteint : comme avant")
 	check(WS:GetAttribute("TestPurchases") == nil, "rien d'annoncé aux clients")
@@ -142,7 +210,7 @@ else
 	end
 	for _, id in { CASH60, Mon.ProductByKey.Cash60.Id } do
 		ask(eve, id, false)
-		taskLib.spawn(MS.TestBuy.run, eve, id, false)
+		taskLib.spawn(MS.TestBuy.ask, eve, id, false)
 		MS.TestBuy.prompt(eve, id, false)
 		advance(3)
 	end

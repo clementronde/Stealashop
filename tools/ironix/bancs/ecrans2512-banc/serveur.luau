@@ -126,11 +126,12 @@ local refused = Mon.PassByKey.DoubleCash
 finishPassPurchase(di, refused.Id, true)
 advance(20)
 check(di:GetAttribute("PassDoubleCash") ~= true and keys(di) == expect("AutoCollect"), "passe pas confirmée par Roblox : ni don ni carte")
-MS.TestPurchases = function() return true end -- le jeu DEV
+local allowed = MS.TestBuy.allowed
+MS.TestBuy.allowed = function() return true end -- Studio, place du DEV
 finishPassPurchase(di, refused.Id, true)
 advance(20)
 check(di:GetAttribute("PassDoubleCash") == true and keys(di) == expect("AutoCollect DoubleCash"), `achat de test au DEV : don et carte ({keys(di)})`)
-MS.TestPurchases = function() return false end
+MS.TestBuy.allowed = allowed
 MARKET.owns[95] = { [pass.Id] = true }
 local eva = join("Eva", newProfile8(), 95)
 advance(80)
