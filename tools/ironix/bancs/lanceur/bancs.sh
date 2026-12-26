@@ -207,35 +207,7 @@ if [ -n "${BANCS_TRACE:-}" ]; then
 fi
 exec /usr/bin/bash "$@"
 EOF
-for b_outil in perl sed; do
-	sed "s#@REEL@#/usr/bin/$b_outil#" > "$b_cales/$b_outil" <<'EOF'
-#!/usr/bin/bash
-reel=@REEL@
-[ -n "${BANCS_TRACE:-}" ] || exec "$reel" "$@"
-corr=""; cible=""
-for a in "$@"; do
-	case "$a" in
-		*.pl|*.sed) if [ -f "$a" ]; then [ "${a#/}" = "$a" ] && a="$PWD/$a"; corr="${corr:+$corr+}$a"; fi ;;
-		*.luau) [ -f "$a" ] && cible="$a" ;;
-	esac
-done
-[ -n "$cible" ] || exec "$reel" "$@"
-[ -n "$corr" ] || corr="(${reel##*/} en ligne)"
-o0="$(/usr/bin/mktemp)"; o="$(/usr/bin/mktemp)"
-/usr/bin/cp "$cible" "$o0"
-"$reel" "$@" > "$o"; rc=$?
-# Résultat : la sortie si le correctif écrit sur la sortie, sinon le fichier (corrigé en place ou non).
-if [ -s "$o" ]; then nv="$o"; else nv="$cible"; fi
-# 0 = inchangé ; 1 = substitution ; 2 = seulement du texte ajouté en tête (le fichier d'avant se retrouve tel quel à la fin)
-t0="$(/usr/bin/stat -c %s "$o0")"; t1="$(/usr/bin/stat -c %s "$nv")"
-if /usr/bin/cmp -s "$o0" "$nv"; then ch=0
-elif [ "$t1" -gt "$t0" ] && /usr/bin/tail -c "$t0" "$nv" | /usr/bin/cmp -s - "$o0"; then ch=2
-else ch=1; fi
-printf 'correctif\t%(%s)T\t%s\t%s\t%s\t%s\t%s\n' -1 "${reel##*/}" "$corr" "$cible" "$ch" "$rc" >> "$BANCS_TRACE"
-/usr/bin/cat "$o"; /usr/bin/rm -f "$o" "$o0"
-exit "$rc"
-EOF
-done
+for b_outil in perl sed; do sed "s#__OUTIL__#$b_outil#g" "$b_bt/cale.pl" > "$b_cales/$b_outil"; done
 chmod +x "$b_cales/bash" "$b_cales/perl" "$b_cales/sed"
 # SIMULATION (démo, jamais par défaut) : BANCS_SIMULER_DIRNAME_VIDE=<fin du chemin d'un script> fait rater « dirname » pour
 # ce script (sortie vide, code 1), comme un fork raté sous charge (finale du 28/11 : « cd: null directory » dans
