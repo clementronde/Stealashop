@@ -18,7 +18,7 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **Vu en jeu par le chef** : sons (avec des sons d'essai), armes, panneau admin sur PC, flashs ; dôme posé, à la bonne couleur, puis retiré ; ailes portées. **Pas vu à l'écran** (PC en veille) : rendu du dôme et des ailes, boutons gris, textes du camion, fin de tuto, panneau admin au téléphone.
 
-**Réponses de Cantin le 26/12** : Ninja Sushi au 2e jour, oui (codé, `DailyDay2Item`, DEV seul) ; vol rapide annulé, porte et vitrine d'un coup en réserve (éteints partout) ; rue ouverte la nuit en PROD, oui ; Clément pose jusqu'à ce qu'il ait fini et le dit en L-1059, puis copie. Anti-triche et RESET : il demande comment les sortir ; proposé : l'anti-triche part si T-912 passe, le RESET s'allume après la sortie, sans republier.
+**Réponses de Cantin le 26/12** : Ninja Sushi au 2e jour, oui (codé, `DailyDay2Item`, DEV seul) ; vol rapide annulé, porte et vitrine d'un coup en réserve (éteints partout) ; rue ouverte la nuit en PROD, oui ; Clément pose jusqu'à ce qu'il ait fini et le dit en L-1059, puis copie. **Anti-triche : elle part avec cette sortie si T-912 passe** (oui de Cantin ; déjà allumée sur `sortie-2612`). RESET : après la sortie, sans republier (T-905, T-906).
 
 **À coder ensuite** (Clément, après la sortie) : Index v20 (L-1064) ; « avant de partir » (L-1048) ; ouverture entière des caisses (L-1061) ; jeu sans le son (L-1062) ; cible qui encaisse (L-580) ; réserve d'objets (L-1058). **Inventaire (L-1065) : ne rien coder**, Clément le redessine. Récompenses des nuits 4 et 5 (L-1043). **Ne plus rien proposer** sur la sortie du tapis en marchant.
 
