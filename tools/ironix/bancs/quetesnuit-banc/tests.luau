@@ -962,7 +962,7 @@ elseif SCENARIO == "livre" then
 	check(broken() == "Bob", "(Bob)")
 	local from = mark()
 	dawnNow()
-	check(said(bob, from) == "YOU SURVIVED THE NIGHT! | AURA unlocked!" and has(bob:GetAttribute("NightsSurvived"), "Aura") == true, `Bob gagne sa 2e nuit : l'aura (trouvé « {said(bob, from)} »)`)
+	check(said(bob, from) == "YOU SURVIVED THE NIGHT! | BAT WINGS unlocked!" and has(bob:GetAttribute("NightsSurvived"), "Aura") == true, `Bob gagne sa 2e nuit : l'aura (trouvé « {said(bob, from)} »)`)
 elseif SCENARIO == "essai" then
 	section("Test : une nuit de panne tout de suite, seul, au DEV")
 	local ada = join("Ada", profile("Ada"))

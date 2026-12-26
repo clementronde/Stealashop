@@ -141,7 +141,7 @@ elseif SCENARIO == "vols" or SCENARIO == "renaissance" then
 end
 -- Récompense livrée après coup : l'aura du 2e palier passe à Live = true entre deux serveurs.
 if SCENARIO == "livre" then
-	patch(CONFIG, 'Name = "AURA", Live = false', 'Name = "AURA", Live = true')
+	patch(CONFIG, 'Name = "BAT WINGS", Live = wingsPlaced', 'Name = "BAT WINGS", Live = true')
 end
 -- Sans rapport, et le faux Roblox d'a32 ne les suit pas : boutique cachée au chargement, portée du verrou (lockshoprange-banc).
 for _, name in { "LockShopServerRange" } do

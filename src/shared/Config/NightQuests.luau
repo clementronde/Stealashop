@@ -20,6 +20,35 @@ export type Tier = {
 	Live: boolean, -- false : contenu pas livré, rien n'est donné ni promis à l'écran
 }
 
+-- Palier 2 (Features.NightWings, avec NightQuests, lus au chargement) : livré si le modèle des ailes est dans la place. Le client suit
+-- l'attribut écrit par le serveur, comme pour Bat Bat (Config/Tools.NightWeapon).
+local WINGS_ASSET = "FX_AilesNuit"
+local WINGS_ATTRIBUTE = "NightWingsPlaced"
+local wingsPlaced = false
+pcall(function()
+	local features = (require :: any)(script.Parent:FindFirstChild("Features"))
+	local dev = (require :: any)(script.Parent:FindFirstChild("GameEnv")).IsDevLike == true
+	local function on(name: string): boolean
+		return features[name] == true or (dev and features[name .. "Dev"] == true)
+	end
+	if not (on("NightWings") and on("NightQuests")) then
+		return
+	end
+	local RunService = game:GetService("RunService")
+	local isServer = RunService:IsServer()
+	local here: any = if isServer then nil else script:GetAttribute(WINGS_ATTRIBUTE)
+	if type(here) ~= "boolean" then
+		local assets = game:GetService("ReplicatedStorage"):FindFirstChild("Assets")
+		local effects = if assets then assets:FindFirstChild("FX") else nil
+		local model = if effects then effects:FindFirstChild(WINGS_ASSET) else nil
+		here = model ~= nil and model:IsA("Model") and model.PrimaryPart ~= nil
+	end
+	wingsPlaced = here
+	if isServer and (RunService:IsRunning() or not RunService:IsStudio()) then -- jamais en Edit : l'attribut resterait dans la place
+		script:SetAttribute(WINGS_ATTRIBUTE, here)
+	end
+end)
+
 local NightQuests = {
 	-- Qui est choisi, à la tombée de la nuit ---------------------------------------------------------------------------------
 	MinPlayers = 3, -- présents pour qu'une alarme tombe en panne, et encore à l'aube pour que la nuit compte
@@ -38,9 +67,10 @@ local NightQuests = {
 	-- Récompenses de la 1re à la 5e nuit gagnée (Clément), gardées pour toujours, jamais volables -----------------------------------
 	-- Weapon (Bat Bat, Config/Tools.NightWeapon) : la puissance de la meilleure arme du joueur, jamais plus ; livrée dès que son modèle est
 	-- dans la place (Features.NightBatBat). Équipée depuis l'inventaire, comme les autres armes.
+	-- Aura : les ailes de chauve-souris (Wings, plus bas), portées d'office.
 	Tiers = {
 		{ Kind = "Title", Name = "NIGHT SURVIVOR", Live = true },
-		{ Kind = "Aura", Name = "AURA", Live = false },
+		{ Kind = "Aura", Name = "BAT WINGS", Live = wingsPlaced },
 		{ Kind = "Weapon", Name = "BAT BAT", Live = Tools.ById[Tools.NightWeapon.Id] ~= nil },
 		{ Kind = "Shop", Name = "SHOP DESIGN", Live = false },
 		{ Kind = "Item", Name = "EXCLUSIVE ITEM", Live = false },
@@ -50,6 +80,23 @@ local NightQuests = {
 
 	-- L'œil de Bat Bat (Clément) : la pièce Part de l'outil se montre au marqueur Impact de chaque coup, pendant Seconds s.
 	Eye = { Part = "OeilOuvert", Seconds = 0.4 },
+
+	-- Les ailes (NightWingsController ; Clément, docs/claude/notes/2026-12-26_ailes_nuit.md : ne pas régler ses valeurs ici sans lui).
+	Wings = {
+		Asset = WINGS_ASSET, -- ReplicatedStorage/Assets/FX
+		Point = "Dos", -- Attachment du modèle, posé au dos ; absent : le pivot du modèle
+		-- Taille : largeur du buste / Width, entre MinScale et MaxScale. Place : Lift × taille au-dessus du milieu, Gap derrière le dos.
+		Width = 1.94,
+		MinScale = 0.75,
+		MaxScale = 1.1,
+		Lift = 0.1,
+		Gap = 0.05,
+		GlideTime = 0.25, -- s entre l'arrêt et la course
+		RunSpeed = 2, -- V0 : studs/s à plat ; au-dessus, il court
+		Far = 90, -- V0 : studs de la caméra ; plus loin, ou hors de l'écran, les ailes restent figées
+		ScreenMargin = 4, -- V0 : studs autour du buste comptés comme à l'écran
+		Interval = 0.25, -- V0 : s entre deux passages (qui les porte, accessoires de dos)
+	},
 
 	-- Attributs répliqués, écrits par NightQuestService seul (l'heure de l'aube : NightPhaseEndsAt du Workspace) -----------------
 	PlotAttribute = "AlarmBroken", -- parcelle : true pendant la panne, sinon absent
