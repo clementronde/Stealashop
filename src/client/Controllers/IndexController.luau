@@ -2109,7 +2109,7 @@ end
 --   - fonds (Backdrop des cartes, de la fiche, de l'en-tête, du prix) et couleur du texte Rarity : attributs de l'écran ;
 --   - noms coupés et cadrage des icônes : Config/IndexVisual ; places : attributs L1, L2, L3 (cartes), L1, L2 et M (fiche), Z<n> ;
 --   - ShadowBox.IconShadow : la même image que l'icône ; ombres des textes des cartes et de DetailMutations à jour ;
---   - List s'arrête toujours sur une zone (IndexV20.Pager) ; Counter « 2 / 145 » ; pas de « No mutation yet ».
+--   - List s'arrête toujours sur une zone (IndexV20.Pager) ; Counter « 2 / 144 » ; pas de « No mutation yet ».
 ------------------------------------------------------------------------------
 
 type F2RCard = { item: Item, frame: GuiObject, layout: string? } -- layout (v20) : disposition posée
