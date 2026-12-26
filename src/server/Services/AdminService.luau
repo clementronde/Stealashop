@@ -316,8 +316,8 @@ end
 -- L-1055 (26/12) : Night et Day permis hors de Studio, sur ce serveur seulement, là où SkipTo les accepte (jeu DEV avec NightQuests).
 local NIGHT_EVENTS = { "Night", "Day" }
 local function nightEventsOnline(): boolean
-	local canSkip: any = (NightCycleService :: any).CanSkip -- absent d'un faux service de banc : non
-	return canSkip ~= nil and canSkip() == true
+	local ok, can = pcall((NightCycleService :: any).CanSkip) -- absent d'un faux service de banc : non
+	return ok and can == true
 end
 
 -- Lot D du 16/12 (Features.AdminFixes1612 / AdminFixes1612Dev), lu à chaque appel.
