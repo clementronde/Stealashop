@@ -4,7 +4,7 @@
 
 Remplace la partie « à jouer avant » de `2026-12-22_essais-cantin.md`. Le reste du dossier de publication est dans `docs/claude/publications/2026-12-23_prochaine-prod.md` (copie, nettoyage, retour arrière).
 
-**Joués par Cantin le 26/12 : essais 1 à 5 et 7 bons, sauf Open Now (essai 2), la vengeance et le bouclier (essai 6), pas pu être joués : Claude les vérifie.**
+**Joués par Cantin le 26/12 : essais 1 à 5 et 7 bons, sauf Open Now (essai 2), la vengeance et le bouclier (essai 6), pas pu être joués : Claude les a vérifiés par les bancs et trois relectures (Open Now corrigé : le temps payé n'est plus jamais perdu si l'objet est volé pendant l'achat). La vengeance s'achète maintenant en essai d'équipe, sans Robux ; vrais achats : T-913 et T-915 après la sortie.**
 
 ## Essai 1 : nouveau joueur, seul (25 min)
 
