@@ -13,11 +13,16 @@
 -- Écran, élément, attribut <ItemId> ou Scale_<ItemId> absent : Update rend false, le message en ligne reste.
 -- Tout ce qui est touché dans l'écran (textes, images, Visible, Position, Rotation, Size, UIScale) est remis à la fermeture.
 --
+-- Features.TutoGiftShown (Clément 26/12, V5.Gift.Shown ; docs/claude/notes/2026-12-26_hoverboard_fin_tuto.md) : UnlockHint d'après
+-- LockSeconds ; fermé par OK ou au bout de Seconds s, l'image de l'objet part vers sa case en bas à droite (EventTopController.FlyGift).
+-- Un joueur à qui l'objet est donné à son retour voit le même écran (TutorialV4Controller le demande).
+--
 -- API :
 --   TutoReward.Update(hint, notBefore) -> boolean   à chaque passe du tuto ; notBefore (os.clock) : pas d'ouverture avant ;
 --                                                    vrai : l'écran s'occupe du cadeau, la consigne en ligne se tait
 --   TutoReward.IsOpen() -> boolean
 --   TutoReward.Close()                               comme OK
+--   TutoReward.Holds() -> boolean                    l'écran attend sa place, est ouvert ou se ferme : la case du cadeau attend
 --   TutoReward.GetState() -> string                  "Idle", "Waiting", "Open", "Done" (bancs)
 
 local Players = game:GetService("Players")
@@ -59,6 +64,7 @@ local dueAt, openedAt, closedAt = 0, 0, 0
 local view: View? = nil
 local heartbeat: RBXScriptConnection? = nil
 local sinceCheck = 0
+local closing = false -- fermé, pas encore éteint
 local wired: { [Instance]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function optional(parent: Instance?, name: string): any
@@ -232,6 +238,11 @@ local function fill(target: View)
 		set(target, lock, "Visible", GIFT.LockSeconds > 0)
 		set(target, element(lock, "Time", "TextLabel"), "Text", clock(GIFT.LockSeconds))
 	end
+	if GIFT.Shown then
+		local unlock = element(stage, "UnlockHint", "TextLabel")
+		set(target, unlock, "Visible", GIFT.LockSeconds > 0)
+		set(target, unlock, "Text", string.format(REWARD.UnlockHint, math.round(GIFT.LockSeconds / 60)))
+	end
 	for _, name in { "Item", "ItemShadow" } do
 		local object = element(stage, name, "ImageLabel")
 		local image, scale = look(object)
@@ -328,8 +339,20 @@ local function stopTicking()
 	end
 end
 
+-- L'image de l'objet, encore à sa place à l'écran, part vers sa case.
+local function flyToHud(current: View)
+	local top = optional(controllers, "EventTopController")
+	if top ~= nil and type(top.FlyGift) == "function" then
+		local ok, err = pcall(top.FlyGift, element(current.stage, "Item", "ImageLabel"))
+		if not ok then
+			warn(`[TutoReward] {err}`)
+		end
+	end
+end
+
 -- Seul chemin de sortie (OK, délai, interruption, erreur) : masque retiré, messages relâchés, écran remis comme Clément l'a posé.
-local function finish()
+-- fly : le joueur l'a fermé ou il a fait son temps ; interrompu, l'objet ne vole pas.
+local function finish(fly: boolean?)
 	local current = view
 	view = nil
 	state = "Done"
@@ -341,7 +364,12 @@ local function finish()
 		return
 	end
 	Motion.StopRoll(element(current.stage, "Gain", "TextLabel"))
+	closing = true
 	Motion.Close(current.gui, function()
+		closing = false
+		if fly and GIFT.Shown then
+			flyToHud(current)
+		end
 		for _, entry in current.saved do
 			entry.object[entry.property] = entry.value
 		end
@@ -394,8 +422,9 @@ end
 
 local function playOpen(current: View, check: boolean)
 	local t = os.clock() - openedAt
-	if t >= REWARD.Seconds or (check and interrupted(current)) then
-		finish()
+	local cut = check and interrupted(current)
+	if cut or t >= REWARD.Seconds then
+		finish(not cut)
 		return
 	end
 	local animate = current.animate
@@ -498,8 +527,12 @@ end
 
 function TutoReward.Close()
 	if state == "Open" then
-		finish()
+		finish(true)
 	end
+end
+
+function TutoReward.Holds(): boolean
+	return state == "Waiting" or state == "Open" or closing
 end
 
 function TutoReward.GetState(): string

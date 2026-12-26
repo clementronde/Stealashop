@@ -5884,6 +5884,14 @@ local Features = {
 	-- heure du coup, même portée, même recharge. false = SwingBat toujours, comme avant.
 	BatFullSwing = true,
 	BatFullSwingDev = true,
+	-- Hoverboard de la fin du tuto (Clément 26/12, docs/claude/notes/2026-12-26_hoverboard_fin_tuto.md), avec TutoHoverboardEnd et
+	-- TutoRewardScreen : l'écran dit que c'est une récompense et quand elle s'ouvre, aussi au retour d'un joueur parti pendant le second
+	-- vol ; l'objet se pose après sa fermeture (9 s au lieu de 3) ; puis une case en bas à droite avec son temps, « Your reward »
+	-- au-dessus de l'objet, et une annonce au déblocage (Config/Tutorial.V5.Gift, TutorialService, UI/TutoReward, EventTop/Gift ; case et
+	-- annonce : il faut aussi TopAnnounceV4 et UI_EventTop.Looks.Gift_<ItemId>). Le don ne change pas. Lu au chargement : pris au prochain
+	-- serveur. Première minute : PROD après l'essai de Cantin. false = comme avant, exactement.
+	TutoGiftShown = false,
+	TutoGiftShownDev = true,
 }
 
 export type Features = typeof(Features)

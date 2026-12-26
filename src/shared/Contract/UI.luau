@@ -3068,6 +3068,7 @@ end
 for _, billboardDef in UI.Billboards do
 	if billboardDef.Name == "BB_AntiTheft" then
 		table.insert(billboardDef.Elements, { Path = "OpenNowPrice", Class = "TextLabel", Optional = true, Note = "prix Open Now du palier, écrit par UnboxController (OpenNowPriceTag)" })
+		table.insert(billboardDef.Elements, { Path = "RewardLabel", Class = "TextLabel", Optional = true, Note = "pas de « Your reward » au-dessus du cadeau du tuto (posé caché ; TutoGiftShown)" })
 	end
 end
 
@@ -3111,6 +3112,8 @@ do
 			{ Path = "Stage.Item", Class = "ImageLabel", Optional = true, Note = online },
 			{ Path = "Stage.ItemShadow", Class = "ImageLabel", Optional = true, Note = online },
 			{ Path = "Stage.LockTag.Time", Class = "TextLabel", Optional = true, Note = "le temps de l'antivol n'est pas écrit" },
+			{ Path = "Stage.RewardLabel", Class = "TextLabel", Optional = true, Note = "l'écran ne dit pas que c'est une récompense (TutoGiftShown)" },
+			{ Path = "Stage.UnlockHint", Class = "TextLabel", Optional = true, Note = "l'écran ne dit pas quand l'objet s'ouvre (TutoGiftShown)" },
 			{ Path = "Stage.OkButton", Class = BUTTON, Optional = true, Note = "le seul bouton de l'écran, sinon fermeture au bout de 8 s" },
 			{ Path = "Stage.Band", Class = "GuiObject", Optional = true, Note = "le parent de BandRays s'ouvre à sa place" },
 			{ Path = "Stage.BandRays", Class = "GuiObject", Optional = true, Note = "pas de rayons qui tournent dans la bande" },
@@ -3368,6 +3371,9 @@ do
 	-- Action (« %d » = la zone), BoostLeft, AnnounceWidth ; son dégradé Announce.
 	table.insert(elements, { Path = "StartEvent.Pop.TitleShadow", Class = "TextLabel", Optional = true, Note = "le titre de l'annonce sans son ombre (L-1053)" })
 	table.insert(elements, { Path = "StartEvent.Pop.ActionText", Class = "TextLabel", Optional = true, Note = "l'annonce ne dit pas quoi faire (L-1053)" })
+	-- Features.TutoGiftShown : Gift_<ItemId> du cadeau du tuto ; Icon et Lock (ImageLabel, sa place en parts de la case), attributs d'une
+	-- annonce et LineWidth (largeur du gain).
+	table.insert(elements, { Path = "Looks.Gift_Z3_Hoverboard", Class = "Folder", Optional = true, Note = "ni case ni annonce pour le cadeau du tuto (TutoGiftShown)" })
 	add("StartBoosts2.Pop", "TextLabel", { "EventTitleSide" })
 	for count = 2, 5 do
 		local root = `StartBoosts{count}.Pop`

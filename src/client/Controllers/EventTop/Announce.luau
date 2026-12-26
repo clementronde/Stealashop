@@ -11,6 +11,7 @@
 --   Announce.Play(view, panel, spec, plan)          jusqu'à ce que le haut soit libre (yield) ; l'emblème finit de voler tout seul
 --     plan : Alive() faux : elle s'en va ; Leaving() : une offre lui laisse la place, elle attend un instant ; Leaves() : le haut est libre ;
 --            Target() -> GuiObject? : l'icône où file l'emblème, ou nil ; Landed() : il y est, ou il n'a pas volé
+--   Announce.Fly(view, icon, target, landed)        une copie d'`icon` vole de sa place à l'écran jusqu'à `target`, puis landed()
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -83,23 +84,24 @@ local function dress(view: any, spec: any)
 
 	local list = body.BoostList
 	local lines: { any } = spec.Lines or {}
+	local lineWidth = numberOf(look, "LineWidth") or V4.LineWidth
 	local layout = list:FindFirstChildOfClass("UIListLayout")
 	for _, line in lines do
 		local copy = list:FindFirstChild(line.Look)
-		setWidth(copy, V4.LineWidth)
+		setWidth(copy, lineWidth)
 		copy.Pop.FactorLabel.Text = line.Factor or ""
 	end
 	local left = numberOf(look, "BoostLeft")
 	if left and #lines > 0 then
 		-- La liste a juste la largeur de ses copies : son bord gauche est celui de la première, quel que soit son alignement.
-		local width = #lines * V4.LineWidth + (#lines - 1) * (if layout then layout.Padding.Offset else 0)
+		local width = #lines * lineWidth + (#lines - 1) * (if layout then layout.Padding.Offset else 0)
 		setWidth(list, width)
 		list.Position = UDim2.new(0, left + list.AnchorPoint.X * width, list.Position.Y.Scale, list.Position.Y.Offset)
 	end
 end
 
--- L'emblème part de l'annonce et file en arc jusqu'à `target`.
-local function fly(view: any, icon: any, target: GuiObject, landed: () -> ())
+-- `icon`, là où il est à l'écran, file en arc jusqu'à `target` (l'emblème d'une annonce ; l'objet de UI_TutoReward).
+function Announce.Fly(view: any, icon: any, target: GuiObject, landed: () -> ())
 	local gui = view.gui
 	local origin: Vector2 = gui.AbsolutePosition
 	local size: Vector2 = icon.AbsoluteSize
@@ -183,7 +185,7 @@ function Announce.Play(view: any, name: string, spec: any, plan: Plan)
 		leftAt = os.clock()
 		TopMotion.Fade(panel, V4.TextFade, body.EventIcon)
 		task.wait(V4.TextFade)
-		fly(view, body.EventIcon, target, plan.Landed)
+		Announce.Fly(view, body.EventIcon, target, plan.Landed)
 		plan.Leaves()
 	else
 		leave()
