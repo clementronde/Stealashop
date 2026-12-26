@@ -2,7 +2,7 @@
 
 Branche locale `sortie-2612` : `main` avec 77 interrupteurs passés à `true` pour la PROD. Suite complète, 926 bancs, commit `e3e2c9be` : 691 verts, 16 sans objet, 219 rouges. Les bancs jouent un faux Roblox ; rien ici ne remplace les sept essais.
 
-**Preuve** : les 219 rouges, rejoués sur `main` (`35c23e78`, `854e43cf`), sont verts. Sept demandaient d'abord un accord à une décision de la nuit : un seul son d'arrivée (L-1057 : a75, a154, ecransvol), produits de la PROD créés (a38, a285, armes7a12), copies du dôme et des ailes (pc-steal). Seuls les réglages changent donc le résultat.
+**Preuve** : les 219 rouges, rejoués sur `main` (`35c23e78`, `854e43cf`), sont verts. Huit demandaient d'abord un accord à une décision de la nuit : un seul son d'arrivée (L-1057 : a75, a154, ecransvol), produits de la PROD créés (a38, a285, armes7a12), copies du dôme et des ailes (pc-steal), film et contour du coffre (a171, vieille copie d'a123). Seuls les réglages changent donc le résultat.
 
 **Causes, par essais séparés** (interrupteurs coupés un groupe à la fois) :
 
@@ -18,6 +18,8 @@ Branche locale `sortie-2612` : `main` avec 77 interrupteurs passés à `true` po
 | Carte PURCHASED à la place du message | a38, achats1312, achatsdecisions, pc1712donneesachats |
 | `BatSeenHit`, `LockDuelIntro` | batrewind, trouexpulsion |
 | Règles neuves attendues, lues dans les échecs sans essai séparé (duel, liste WANTED, tuto sans l'étape du magasin fermé, tapis à 30 niveaux) | lockchase, verroupiege, wanted2212, a28, a107, a169, l882, tutoaudit, tutov4, l467level, streakdef |
+
+**Un défaut mineur trouvé et corrigé** (`76143e0dc`, offresuncoup) : la carte d'achat partait avec un message vide, d'où un avertissement dans Studio à chaque achat ; aucun effet pour le joueur.
 
 **Sauvegardes** : dans `profils`, un ancien joueur à qui le cadeau de fin de tuto était dû reçoit un Hoverboard, une seule fois, et la dette s'efface. Argent, Speed, achats et autres objets relus tels quels.
 
