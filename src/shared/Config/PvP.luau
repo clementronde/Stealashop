@@ -67,6 +67,9 @@ local PvP = {
 	ShopPanelForward = 6,
 
 	-- 6.1 : voler un joueur
+	-- Cantin 26/12 (Features.RobberyAlertFirst) : l'alerte d'un intrus reste au moins ce temps chez le propriétaire, même s'il s'éloigne
+	-- aussitôt. V0 : la durée de la sirène (8,17 s).
+	AlertMinTime = 8,
 	ScoutDistance = 15, -- panneau propriétaire, valeur exposée, PV de la vitrine
 	-- Vague 33 (Cantin, 2026-11-13) : plus de chrono pour voler un joueur ; ne sert plus qu'au délai de
 	-- reconstruction de sa porte (StealDuration + Balance.Window.RebuildDelay après la casse, au plus tôt,

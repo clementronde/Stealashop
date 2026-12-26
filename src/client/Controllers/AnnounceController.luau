@@ -432,6 +432,16 @@ local function topSlot(): any
 	return if ok and type(result) == "table" and result.On() == true then result else nil
 end
 
+-- Cantin 26/12 (Features.RobberyAlertFirst) : l'annonce laisse la place dès que l'alerte de vol arrive (TopSlot.Rest).
+local function stay(seconds: number)
+	local slot = topSlot()
+	if slot and slot.Rest then
+		slot.Rest(seconds)
+	else
+		task.wait(seconds)
+	end
+end
+
 local CLOSE_LIMIT = 2 -- V0 : s au plus d'attente de la sortie de Clément (Motion.Close) avant la suivante, file du haut
 local CLOSE_POLL = 0.05
 
@@ -495,7 +505,7 @@ local function showOne(entry: Entry, top: boolean)
 		local hold = math.max(entry.Hold or Settings.Hold, 0)
 		lastHold = hold
 		setShown(gui, true)
-		task.wait(hold)
+		stay(hold)
 		local scrolled: { ScrollState? } = {}
 		if entry.Scroll == true and gui.Parent ~= nil then
 			scrolled = { scrollOut(gui, "BoxCard.Detail", false), scrollOut(gui, "BoxCard.Message") }
@@ -528,7 +538,7 @@ local function showOne(entry: Entry, top: boolean)
 		lastHold = hold
 		lastExit = "Close"
 		setShown(gui, true)
-		task.wait(hold)
+		stay(hold)
 		shown = nil
 		if gui.Parent ~= nil then
 			close(gui)
@@ -553,7 +563,7 @@ local function showOne(entry: Entry, top: boolean)
 		shown = entry.Plain
 		lastHold = math.max(entry.Hold or Settings.Hold, 0)
 		setShown(gui, true)
-		task.wait(math.max(entry.Hold or Settings.Hold, 0)) -- a457 : l'aube a sa propre durée (DawnBoxHold)
+		stay(math.max(entry.Hold or Settings.Hold, 0)) -- a457 : l'aube a sa propre durée (DawnBoxHold)
 		local scrolled = if entry.Scroll == true and gui.Parent ~= nil then scrollOut(gui) else nil -- a457 (L-379)
 		lastExit = if scrolled then "Scroll" else "Close"
 		shown = nil

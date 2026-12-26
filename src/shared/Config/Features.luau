@@ -5918,6 +5918,13 @@ local Features = {
 	-- apparition. false = comme avant, exactement.
 	BatImpactFeel = false,
 	BatImpactFeelDev = true,
+	-- Cantin 26/12 (« quand on se fait braquer, il faut que ça soit prioritaire ») : l'alerte de vol passe devant le reste du haut de
+	-- l'écran. Un casseur qui s'éloigne aussitôt : l'alerte et sa sirène restent PvP.AlertMinTime s depuis leur début (PvPService,
+	-- alertStays ; frappé dehors, mort ou parti du jeu : fin tout de suite, comme avant). Les annonces attendent la fin de l'alerte, celle
+	-- qui est à l'écran s'en va (UI/TopSlot, AnnounceController). Relu à chaque fois. Affichage seul : ni vol, ni porte, ni sauvegarde.
+	-- false = l'alerte s'arrête dès que le casseur est à plus de ScoutDistance studs, et une annonce peut la couvrir, comme avant.
+	RobberyAlertFirst = true,
+	RobberyAlertFirstDev = true,
 }
 
 export type Features = typeof(Features)

@@ -16,12 +16,16 @@
 -- L-1053 (Clément 25/12, Features.TopAnnounceV4) : l'entrée de zone et l'annonce d'un événement se remplacent, sans file : la
 -- dernière gagne. Celle qui est là donne sa façon de s'en aller (Hold, Yield) ; celle qui arrive la fait partir et prend la place
 -- (Enqueue avec swap, Swap). Les écrans d'avant n'en donnent pas : ils attendent, comme avant.
+-- Cantin 26/12 (Features.RobberyAlertFirst) : « quand on se fait braquer, il faut que ça soit prioritaire ». Pendant l'alerte de vol
+-- (TheftAlertController.IsShown), aucune annonce ne commence, elles attendent la fin ; celle qui est à l'écran s'en va (Rest).
+-- L'annonce d'un événement (EventTopController) se retire déjà d'elle-même : elle passe son tour comme avant. Coupé : comme avant.
 -- Coupé (ou module absent) : les contrôleurs font exactement comme avant.
 --
 -- API (client) :
 --   TopSlot.On() -> boolean                     Features.TopAnnounceQueue, ou TopAnnounceQueueDev dans le jeu DEV (IsDev)
 --   TopSlot.Enqueue(owner: string, run: () -> (), tag: any?, swap: boolean?)   run montre l'annonce et ne rend la main qu'une fois
 --                                               sortie ; swap : elle fait partir l'entrée de zone au lieu d'attendre sa fin
+--   TopSlot.Rest(seconds: number)               temps d'une annonce à l'écran ; rend la main plus tôt si l'alerte de vol arrive
 --   TopSlot.Yield(leave: (() -> ())?)           annonce à l'écran : comment la faire partir tout de suite
 --   TopSlot.Swap() -> boolean                   fait partir l'annonce à l'écran ; faux si elle ne sait pas, ou si une autre attend
 --   TopSlot.Drop(owner: string, tag: any) -> number   Cantin 17/12 (retrait d'une annonce admin) : retire de l'attente les
@@ -42,6 +46,7 @@ local TopSlot = {}
 local POLL = 0.1 -- s entre deux regards (seulement pendant qu'une annonce attend l'entrée de zone, ou RUN!)
 local DEFAULT_MAX = 30
 local ADMIN = "Admin" -- AdminAnnouncementController
+local EVENTS = "EventTop" -- EventTopController
 
 local jobs: { Job } = {}
 local running = false
@@ -91,6 +96,19 @@ local function runShown(): boolean
 	return ok and name == "Run"
 end
 
+-- Cantin 26/12 : l'alerte de vol est à l'écran (module absent d'un banc, ou coupé : non).
+local function robbedShown(): boolean
+	local ok, on = pcall(function(): any
+		local shared = ReplicatedStorage:FindFirstChild("Shared") :: any
+		if (require :: any)(shared.LiveFeatures).On("RobberyAlertFirst") ~= true then
+			return false
+		end
+		local controllers = script.Parent.Parent :: any
+		return (require :: any)(controllers:FindFirstChild("TheftAlertController")).IsShown()
+	end)
+	return ok and on == true
+end
+
 local function free()
 	held, heldLeave = nil, nil
 	holdToken += 1
@@ -109,7 +127,7 @@ local function pump()
 		end
 		-- Entrée de zone à l'écran : on attend sa fin (Release), au plus le temps qu'elle a réservé (Hold). Relu à chaque tour :
 		-- l'annonce qui attend peut être retirée entre-temps (Drop).
-		if held ~= nil or (jobs[1].Owner == ADMIN and runShown()) then
+		if held ~= nil or (jobs[1].Owner == ADMIN and runShown()) or (jobs[1].Owner ~= EVENTS and robbedShown()) then
 			task.wait(POLL)
 			continue
 		end
@@ -147,6 +165,15 @@ end
 
 function TopSlot.Busy(): boolean
 	return running or #jobs > 0
+end
+
+function TopSlot.Rest(seconds: number)
+	local left = seconds
+	while left > 1e-6 and not robbedShown() do
+		local step = math.min(left, POLL)
+		local waited: any = task.wait(step)
+		left -= if type(waited) == "number" and waited > 0 then waited else step
+	end
 end
 
 function TopSlot.Yield(leave: (() -> ())?)

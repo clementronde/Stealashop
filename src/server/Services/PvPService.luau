@@ -631,6 +631,10 @@ local thefts: { [Player]: Theft } = {}
 local dropped: { [any]: Theft } = {}
 -- Alerte d'intrusion (vague 33) : intrus annoncés à chaque victime, dans l'ordre d'arrivée.
 local intruders: { [Player]: { Player } } = {}
+-- Cantin 26/12 (Features.RobberyAlertFirst) : heure (os.clock) de l'alerte de chaque intrus annoncé, et ceux dont l'alerte reste
+-- affichée alors qu'ils viennent de s'éloigner (alertStays) : ils ne comptent plus comme intrus (GetIntruders).
+local alertedAt: { [Player]: { [Player]: number } } = {}
+local awayIntruders: { [Player]: { [Player]: boolean } } = {}
 -- Interdictions de voler une boutique (voir l'en-tête) : heure serveur de fin, par joueur et par boutique.
 local robBans: { [Player]: { [Model]: number } } = {}
 -- L-605 : marques (voir « Marquage du casseur ») : heure serveur de fin, par joueur et par boutique.
@@ -1395,6 +1399,21 @@ local function sealedStep()
 	end
 end
 
+-- Cantin 26/12 (Features.RobberyAlertFirst, relu à chaque fois) : l'alerte d'un intrus qui s'éloigne reste au moins PvP.AlertMinTime s
+-- depuis son début, sinon elle disparaissait avant d'être lue. Mort, parti du jeu ou sorti par le propriétaire (interdit) : elle
+-- s'arrête tout de suite. LiveFeatures absent (faux arbre d'un banc) ou coupé : comme avant.
+local function alertStays(plot: Model, victim: Player, intruder: Player): boolean
+	local byIntruder = alertedAt[victim]
+	local since = if byIntruder then byIntruder[intruder] else nil
+	if since == nil or os.clock() - since >= PvP.AlertMinTime or not present(intruder) or rootOf(intruder) == nil or banLeft(intruder, plot) > 0 then
+		return false
+	end
+	local ok, on = pcall(function(): any
+		return (require :: any)(Shared.LiveFeatures).On("RobberyAlertFirst")
+	end)
+	return ok and on == true
+end
+
 -- 10 fois par seconde : intrus nouveaux annoncés, intrus partis retirés (réannonce).
 local function intrusionStep()
 	local seen: { [Player]: boolean } = {}
@@ -1409,6 +1428,7 @@ local function intrusionStep()
 		local stored: { Player }? = intruders[victim]
 		local previous: { Player } = if stored then stored else {}
 		local kept: { Player } = {}
+		local away: { [Player]: boolean } = {}
 		local removed = false
 		for _, player in previous do
 			if table.find(now, player) then
@@ -1417,7 +1437,12 @@ local function intrusionStep()
 				-- Devenu voleur chez elle : son alerte avec l'objet a déjà remplacé la sienne, rien à retirer.
 				local theft = thefts[player]
 				if theft == nil or theft.Victim ~= victim then
-					removed = true
+					if alertStays(plot, victim, player) then
+						table.insert(kept, player)
+						away[player] = true
+					else
+						removed = true
+					end
 				end
 			end
 		end
@@ -1430,8 +1455,17 @@ local function intrusionStep()
 		end
 		if #kept > 0 then
 			intruders[victim] = kept
+			local times: { [Player]: number } = {}
+			local before = alertedAt[victim]
+			for _, player in kept do
+				times[player] = if before and before[player] then before[player] else os.clock()
+			end
+			alertedAt[victim] = times
+			awayIntruders[victim] = away
 		else
 			intruders[victim] = nil
+			alertedAt[victim] = nil
+			awayIntruders[victim] = nil
 		end
 		if removed then
 			reannounce(victim, kept)
@@ -1448,6 +1482,8 @@ local function intrusionStep()
 	for victim in table.clone(intruders) do
 		if not seen[victim] then
 			intruders[victim] = nil
+			alertedAt[victim] = nil
+			awayIntruders[victim] = nil
 		end
 	end
 end
@@ -2987,6 +3023,8 @@ local function onPlayerRemoving(player: Player)
 	end
 	forgetDropped(player) -- Cantin 11/12 (ThiefHitByAnyone) : ses objets au sol
 	intruders[player] = nil
+	alertedAt[player] = nil
+	awayIntruders[player] = nil
 	for _, shop in table.clone(shops) do
 		if shop.Breaker == player then
 			shop.Breaker = nil
@@ -3067,8 +3105,14 @@ function PvPService.IsInside(player: Player, plot: Model, margin: number?): bool
 end
 
 function PvPService.GetIntruders(victim: Player): { Player }
-	local list = intruders[victim]
-	return if list then table.clone(list) else {}
+	local list: { Player } = {}
+	local away = awayIntruders[victim]
+	for _, player in intruders[victim] or {} do
+		if away == nil or not away[player] then -- RobberyAlertFirst : déjà sorti, seule son alerte reste à l'écran
+			table.insert(list, player)
+		end
+	end
+	return list
 end
 
 -- a408 (vague GC6, MAJ 5) : sortie et interdiction de PvP.KickRobCooldown s sur `plot`, comme après un coup du

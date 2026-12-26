@@ -291,7 +291,8 @@ local function label(name, parent, text)
 	return l
 end
 
-local function newWorld(isDev)
+-- vol : { On, Shown } : LiveFeatures.On("RobberyAlertFirst") et l'alerte de vol à l'écran (Cantin 26/12) ; nil : modules absents.
+local function newWorld(isDev, vol)
 	queue = {}
 	HEARTBEAT = signal()
 	OBSERVE = nil
@@ -325,6 +326,10 @@ local function newWorld(isDev)
 	end
 	local ui = folder("UI", controllers)
 	moduleNode("TopSlot", ui)
+	if vol then
+		moduleNode("LiveFeatures", shared)
+		moduleNode("TheftAlertController", controllers)
+	end
 	moduleNode("Motion", ui)
 
 	-- Écran UI_Announce de Clément (faux) : Banner > Message.
@@ -396,6 +401,8 @@ local function newWorld(isDev)
 			strengthText = function() return "Strength 1" end,
 		},
 		Format = { short = function(n) return tostring(n) end },
+		LiveFeatures = { On = function(name) return name == "RobberyAlertFirst" and vol.On end },
+		TheftAlertController = { IsShown = function() return vol.Shown end, IsRobbed = function() return false end },
 		ZoneGateController = {
 			OnZoneChanged = function(fn) zoneState.cb = fn end,
 			GetZone = function() return zoneState.zone end,
@@ -682,6 +689,40 @@ if ON then
 	check(P .. "annonce pendant la zone : montrée après la fin de la zone", zoneShow and annShow and zoneShow.kind == "Zone" and annShow.kind == "Announce" and annShow.from >= zoneShow.to - 1e-6, texts(log))
 	check(P .. "annonce pendant la zone : attente au plus la durée de la zone (3,95 s)", annShow and annShow.from <= 3.95 + 0.25, annShow and annShow.from)
 	check(P .. "annonce pendant la zone : toujours 5,2 s à l'écran", annShow and near(annShow.to - annShow.from, 5.2), annShow and annShow.to and annShow.to - annShow.from)
+end
+
+---------------------------------------------------------------- 4. alerte de vol (Cantin 26/12, Features.RobberyAlertFirst)
+if ON then
+	for _, first in { true, false } do
+		CLOCK.t = 0
+		local vol = { On = first, Shown = false }
+		local w = newWorld(true, vol)
+		local log = watch(w)
+		local Q = P .. (if first then "alerte de vol : " else "alerte de vol, coupé (comme avant) : ")
+		w.Announce.Push("Ann gave the whole server ×2 LUCK!", "", "", nil, 5)
+		w.Announce.Push("Bob gave the whole server ×4 LUCK!", "", "", nil, 5)
+		w.Admin.Show("Admin says hello", 7)
+		advance(2)
+		vol.Shown = true -- braqué à 2 s
+		advance(0.6)
+		if first then
+			check(Q .. "l'annonce à l'écran s'en va en 0,5 s au plus", #inSlot(w) == 0, #inSlot(w))
+			advance(20)
+			check(Q .. "rien ne s'affiche en 20 s d'alerte", #log.shows == 1 and #inSlot(w) == 0, texts(log))
+			check(Q .. "les deux autres attendent", table.concat(w.TopSlot.GetState().Waiting, ",") == "Announce,Admin", table.concat(w.TopSlot.GetState().Waiting, ","))
+			vol.Shown = false
+			advance(20)
+			local all = log.shows
+			check(Q .. "finie : elles passent, dans l'ordre", #all == 3 and all[2].text == "Bob gave the whole server ×4 LUCK!" and all[3].text == "Admin says hello", texts(log))
+			check(Q .. "l'annonce suivante a sa durée entière (5,2 s)", all[2] and all[2].to and near(all[2].to - all[2].from, 5.2), all[2] and all[2].to and all[2].to - all[2].from)
+			check(Q .. "file vide à la fin", not w.TopSlot.Busy() and log.max == 1)
+		else
+			check(Q .. "l'annonce reste", #inSlot(w) == 1 and inSlot(w)[1][2] == "Ann gave the whole server ×2 LUCK!")
+			advance(20)
+			check(Q .. "les suivantes passent pendant l'alerte", #log.shows == 3, texts(log))
+			check(Q .. "sa durée d'avant (5,2 s)", near(log.shows[1].to - log.shows[1].from, 5.2), log.shows[1].to - log.shows[1].from)
+		end
+	end
 end
 
 print(`banc fileannonces {MODE} : {checks} vérification(s), {fails} échec(s)`)
