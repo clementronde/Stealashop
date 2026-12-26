@@ -486,7 +486,7 @@ local names = {}
 for i = sounds + 1, #SOUNDS_PLAYED do
 	names[SOUNDS_PLAYED[i].name] = true
 end
-check(names.Heist_SafeFlash and names.Heist_Escape, "les deux sons d'arrivée")
+check(names.Heist_Escape and not names.Heist_SafeFlash, "un seul son d'arrivée (L-1057, 26/12)")
 fine(1.7)
 check(winGui.Enabled and escape.Card.Visible == true and escape.Banner.Visible == true and escape.Veil.Visible == true and escape.SecuredFx.Visible == false and escape.Enabled == false, "2,25 s : UI_Escape éteint et remis comme avant, le panneau encore là")
 fine(0.6)
