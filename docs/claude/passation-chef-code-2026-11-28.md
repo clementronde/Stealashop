@@ -18,9 +18,9 @@ Un seul bloc, **remplacé** à chaque passation (jamais empilé ; git garde les 
 
 **Vu en jeu par le chef** : sons (avec des sons d'essai), armes, panneau admin sur PC, flashs ; dôme posé, à la bonne couleur, puis retiré ; ailes portées. **Pas vu à l'écran** (PC en veille) : rendu du dôme et des ailes, boutons gris, textes du camion, fin de tuto, panneau admin au téléphone.
 
-**Questions posées à Cantin le 26/12 au matin** : cadeau du jour 2 = Ninja Sushi (L-1063 : 68 750 $/s, onze fois le Hoverboard) ; vitrine d'un coup et vol rapide : prix et nombre de vols ; rue ouverte la nuit en PROD ; anti-triche et RESET laissés éteints ; heure de la copie à donner à Clément (falaises de la zone 4 manquantes).
+**Réponses de Cantin le 26/12** : Ninja Sushi au 2e jour, oui (codé, `DailyDay2Item`, DEV seul) ; vol rapide annulé, porte et vitrine d'un coup en réserve (éteints partout) ; rue ouverte la nuit en PROD, oui ; Clément pose jusqu'à ce qu'il ait fini et le dit en L-1059, puis copie. Anti-triche et RESET : il demande comment les sortir ; proposé : l'anti-triche part si T-912 passe, le RESET s'allume après la sortie, sans republier.
 
-**À coder ensuite** (Clément, après la sortie) : Index v20 (L-1064) ; « avant de partir » (L-1048) ; ouverture entière des caisses (L-1061) ; jeu sans le son (L-1062) ; cible qui encaisse (L-580) ; réserve d'objets (L-1058) ; offres d'un coup, quand l'écran est refait. **Inventaire (L-1065) : ne rien coder**, Clément le redessine. Récompenses des nuits 4 et 5 (L-1043). **Ne plus rien proposer** sur la sortie du tapis en marchant.
+**À coder ensuite** (Clément, après la sortie) : Index v20 (L-1064) ; « avant de partir » (L-1048) ; ouverture entière des caisses (L-1061) ; jeu sans le son (L-1062) ; cible qui encaisse (L-580) ; réserve d'objets (L-1058). **Inventaire (L-1065) : ne rien coder**, Clément le redessine. Récompenses des nuits 4 et 5 (L-1043). **Ne plus rien proposer** sur la sortie du tapis en marchant.
 
 **Outils** : conflit de liaison pendant un merge : `py -I -X utf8 C:/StealAShop/agents/reserve-2112/fusion-liaison.py`, `git add`, puis `bash C:/StealAShop/agents/reserve-2112/valider-merge.sh "<message>"`. Un nouveau `require` dans un contrôleur casse les faux jeux d'une dizaine de vieux bancs : `notes/bancs-rouges-2212` les complète.
 

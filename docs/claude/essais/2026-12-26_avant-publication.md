@@ -68,11 +68,13 @@ Toujours choisir « This server ».
 
 ## Impossible dans Studio
 
-Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces quatre points partent allumés s'ils passent sur un jeu publié (le DEV), environ 15 min ; sinon ils restent éteints.
+Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces points partent allumés s'ils passent sur un jeu publié (le DEV), environ 25 min ; sinon ils restent éteints.
 
 - [ ] ×2 hors ligne : quitter 10 min, revenir, attendre 70 s sur la fenêtre d'achat, acheter : l'argent doublé arrive une fois. (T-910, `OfflineDoubleFix`)
 - [ ] BAT BAT : `/alarm` puis `/dawn` trois fois, quitter, revenir : l'arme est toujours là. (`NightBatBat`)
 - [ ] Bouclier acheté : quitter 2 min, revenir : 2 min de moins.
+- [ ] Cadeau du 2e jour : la case « Day 2 » montre le Ninja Sushi ; le prendre le lendemain du premier jour : l'objet arrive une fois. (`DailyDay2Item`)
+- [ ] Anti-triche, une partie normale de 10 min : tapis, vol, coup de batte reçu, retour à la base. L'objet porté ne disparaît jamais sans raison. (T-912, `AntiCheat2212`)
 - [ ] Au téléphone : arrivée, bouton E, panneau admin, réglage ULTRA PERFORMANCE. (T-903, T-911, `UltraPerf`)
 
 ## Prêt à s'allumer
@@ -83,9 +85,10 @@ Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces quatre
 
 | Quoi | Ce qui manque |
 |---|---|
-| `ContextOffers`, `ContextDoorSmash`, `ContextWindowSmash`, `ContextQuickGrab` | L'écran `UI_ContextOffer` de Clément et son branchement ; les prix de la vitrine d'un coup et du vol rapide, et le nombre de vols par achat (Cantin) |
+| `ContextOffers` et ses offres | Vol rapide annulé, porte et vitrine d'un coup en réserve (Cantin, 26/12) |
 | `HillEvent`, `QuestsPlus`, `CovetedItems` | Des pièces de Clément : sans elles, invisible ou forme grise du code |
-| `AntiCheat2212`, `ProdProfileReset` | Rien pour les joueurs, et une erreur coûterait un objet ou un profil : à essayer sur un jeu publié d'abord (T-912, T-905, T-906) |
+| `AntiCheat2212` | Son essai de 10 min sur le DEV publié (T-912), plus haut. Allumé en PROD : accorder le banc a36 (M4b, M4c) |
+| `ProdProfileReset` | Outil d'admin, rien pour les joueurs. Peut s'allumer après la sortie, sans republier (clé `Feature_ProdProfileReset`) : T-905, T-906, puis déclarer `ProfileBackup_{UserId}` au Creator Hub |
 | `AdminForceUnbox`, `BubbleTrigger`, `FallbackSignal`, `PerfDiag`, `UnboxAudio61` | Outils et sons d'essai, jamais en PROD |
 
 ## Produits Robux de la PROD (créés le 26/12, tous hors vente)
