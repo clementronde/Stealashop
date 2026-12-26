@@ -19,7 +19,7 @@ local function sacLayout(box: GuiObject, cards: Instance): (number, number, numb
 	local size = box.AbsoluteSize
 	local columns = math.clamp(math.floor(size.X / 130 + 0.5), 4, 7)
 	local rows = math.max(2, math.floor(size.Y / (size.X / columns * 0.8)))
-	local x, y = math.floor((size.X + 8) / (columns - 0.05)), (size.Y + 8) / (rows - 0.06)
+	local x, y = math.floor((size.X + 8) / (columns - 0.05)), math.ceil((size.Y + 8) / (rows - 0.06)) -- un UDim2 ne garde que des pixels entiers
 	local grid = (cards :: any).UIGridLayout
 	grid.CellSize = UDim2.fromOffset(x, y)
 	grid.UIAspectRatioConstraint.AspectRatio = x / y
@@ -28,7 +28,7 @@ end
 ```
 La 3e valeur est la taille de texte : le `size` de `writeName` (point 5) pour les cartes d'Items, le `MaxTextSize` du `UITextSizeConstraint` de `ToolName` pour les cartes d'armes. Résultat : 5 colonnes à 844 × 390, 4 à 667 × 375, 7 à 1920 × 1080.
 
-L'écart entre les cartes est compris dans la case (`CellPadding` = 0) : la carte dessinée est `Clip`. Ne pas remettre d'écart dans `UIGridLayout`.
+L'écart entre les cartes est compris dans la case (`CellPadding` = 0) : la carte dessinée est `Clip`. `List.ScrollBarThickness` passe à 0 : la barre native prenait 10 px à la grille ; le curseur visible est `ScrollTrack`, que tu pilotes déjà. Ne pas la rallumer. Ne pas remettre d'écart dans `UIGridLayout`.
 
 **4. Cases vides**
 - `ItemsSection.Cards.Vide` est un modèle invisible, à cloner avec `LayoutOrder = 1000 + i`.
@@ -73,7 +73,7 @@ end
 | `EmptyDetail` | rien, textes déjà écrits | aucun | `#3F4A78` |
 
 - Cartes d'armes : `ToolName` = `DisplayName` tel quel ; `ToolStat` = la force seule (« 330 », `Format.short`) au lieu de « Strength 330 ». Batte : « STUN », `Muscle` caché. Couleur : la rareté (point 7 bis). L'arme équipée se reconnaît à sa coche (`EquippedPill`), plus à un fond vert.
-- **Tri des armes** (Clément, 26/12 : « le meilleur doit être en haut et le plus faible en bas ») : la plus forte d'abord, la plus faible en dernier, soit `LayoutOrder = -tool.Order`. La batte et `BatBat` (`Order` 0) ferment la liste. À l'ouverture, faire défiler jusqu'à l'arme équipée si elle n'est pas visible. Les captures jointes montrent encore l'ordre inverse.
+- **Tri des armes** (Clément, 26/12 : « le meilleur doit être en haut et le plus faible en bas ») : la plus forte d'abord, la plus faible en dernier, soit `LayoutOrder = -tool.Order`. La batte et `BatBat` (`Order` 0) ferment la liste. À l'ouverture, faire défiler jusqu'à l'arme équipée si elle n'est pas visible.
 - Arme choisie déjà équipée : cacher `Avant` et `Fleche`. Batte : cacher `Compare`, montrer `ToolStat` (la durée lue dans Config). Arme sans image : cacher `ToolIcon` et `Poing`.
 - `Avant`, `Force` et le `ToolStat` des cartes : largeur = `TextBounds.X + 4`, pour que le muscle reste collé au nombre.
 - `ListBox.Vides` : visible seulement sans aucune carte.
