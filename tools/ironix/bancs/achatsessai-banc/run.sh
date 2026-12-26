@@ -113,6 +113,7 @@ for NAME in ${*:-on coupe publie prod test lab autreplace client mut-studio mut-
 			tr -d '\r' < "$ME/tests.luau"
 		} > "$OUT"
 	fi
+	rm -rf "$COPY"
 	out=$("$LUAU" "$(cygpath -w "$OUT")" 2>&1)
 	line=$(printf '%s\n' "$out" | grep -oE "[0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 	if [ -z "$line" ]; then
