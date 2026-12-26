@@ -196,12 +196,23 @@ partie("avant", function()
 			local zone7 = e == "Zones.7.AdvisedDamage : 8000000 / 4000000" or e == "Zones.7.WindowHP : 217573222 / 108786611"
 			-- 25/12 (953e3415) : le magasin viking porte le nom de son modèle dans la place.
 			local viking = e == "Zones.9.StoreIds.1 : Longhouse / LonghouseTraders"
-			if not string.find(e, "function: ", 1, true) and not luck and not zone7 and not viking then table.insert(nets, e) end
+			-- 26/12 : les six produits de la vengeance et du bouclier créés en PROD, hors vente.
+			local vengeance = string.find(e, "^Monetization%.[%w%.]+%.Id : 37524498[5-9]%d / 0$") ~= nil
+			if not string.find(e, "function: ", 1, true) and not luck and not zone7 and not viking and not vengeance then table.insert(nets, e) end
 		end
 		verifie(#nets == 0, `{PASSE} : Config/{name} comme avant ({table.concat(nets, " ; ", 1, math.min(#nets, 6))})`)
 	end
 	-- Le contrat d'animations garde ses lignes ; seuls s'ajoutent, à la fin, les 112 noms neufs, puis les 7 de L-982 (24/12).
-	local P, Q = s.shared("Contract/Animations").Player, vieux.shared("Contract/Animations").Player
+	-- SwingBat_Full (Clément 26/12), une fois, après SwingBat : retirée avant de comparer.
+	local P, Q = table.clone(s.shared("Contract/Animations").Player), vieux.shared("Contract/Animations").Player
+	local pleine = 0
+	for i = #P, 1, -1 do
+		if P[i].Name == "SwingBat_Full" then
+			pleine += if P[i - 1].Name == "SwingBat" then 1 else 100
+			table.remove(P, i)
+		end
+	end
+	egal(pleine, 1, `{PASSE} : SwingBat_Full, une fois, après SwingBat`)
 	egal(#P - #Q, 112 + 7, `{PASSE} : noms ajoutés au contrat (112 des armes, 7 des scènes de L-982)`)
 	local scenes = {}
 	for i = #P - 6, #P do table.insert(scenes, P[i].Name) end
