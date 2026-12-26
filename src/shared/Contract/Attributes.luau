@@ -157,6 +157,8 @@ local Attributes = {
 		{ Name = "TruckSceneSafe", On = "Player protégé pendant la scène du camion ou du coffre (booléen) : ni coup, ni capture", By = "Services/Truck/SceneSafe, BatService, GuardService" },
 		-- L-1050 point 16 : le coffre de la Fortune Tower, posés sur Workspace par FortuneTowerService 1 s avant qu'il arrive, retirés dès
 		-- qu'il est cassé, refermé ou parti (VaultZone aussi par EventTopService, même valeur).
+		{ Name = "VanPosition", On = "Workspace : place de départ du fourgon blindé (Vector3), dès l'annonce", By = "ArmoredVanService, TruckSceneController" },
+		{ Name = "VanSpawnedAt", On = "Workspace : heure serveur du départ du fourgon", By = "ArmoredVanService, TruckSceneController" },
 		{ Name = "VaultPosition", On = "Workspace : place du coffre (Vector3), posé ou sur le point d'arriver", By = "FortuneTowerService, TruckSceneController" },
 		{ Name = "VaultZone", On = "Workspace : zone du coffre (attribut Zone de son repère FortuneVaultSpawn)", By = "FortuneTowerService, EventTopService" },
 		{ Name = "VaultSpawnedAt", On = "Workspace : heure serveur de l'apparition du coffre, seulement si la scène est allumée (Features.VaultCutscene)", By = "FortuneTowerService, TruckSceneController" },
