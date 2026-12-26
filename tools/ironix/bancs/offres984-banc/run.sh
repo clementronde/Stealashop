@@ -107,9 +107,9 @@ bouclier() { # bouclier <copie> <passe>
 	[ "$2" = "eteint" ] && SELL=false
 	perl -pi -e "s/^(\\t)BaseShield = (true|false),/\${1}BaseShield = true,/; s/^(\\t)(BaseShieldShop|BaseShieldShopDev) = (true|false),/\${1}\${2} = $SELL,/" "$F"
 	[ "$(grep -cE "^	(BaseShield = true|BaseShieldShop = $SELL|BaseShieldShopDev = $SELL)," "$F")" = "3" ] || { echo "  interrupteurs du bouclier pas posés"; return 1; }
-	[ "$2" = "id0" ] && return 0
-	perl -pi -e 's/BaseShield1h = \d+, BaseShield24h = \d+, BaseShield72h = \d+/BaseShield1h = 9101, BaseShield24h = 9102, BaseShield72h = 9103/' "$M"
-	grep -q "BaseShield72h = 9103" "$M" || { echo "  Ids du bouclier pas posés"; return 1; }
+	local IDS=(9101 9102 9103); [ "$2" = "id0" ] && IDS=(0 0 0) # 26/12 : produits créés, la passe id0 remet 0 elle-même
+	perl -pi -e "s/BaseShield1h = \\d+, BaseShield24h = \\d+, BaseShield72h = \\d+/BaseShield1h = ${IDS[0]}, BaseShield24h = ${IDS[1]}, BaseShield72h = ${IDS[2]}/" "$M"
+	grep -q "BaseShield72h = ${IDS[2]} }" "$M" || { echo "  Ids du bouclier pas posés"; return 1; }
 }
 for PART in ${PARTS:-serveur boutique bouclier}; do
 	DEF="retire coupe"; [ "$PART" = "bouclier" ] && DEF="vente eteint id0"
