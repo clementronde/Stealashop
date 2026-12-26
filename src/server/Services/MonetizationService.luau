@@ -42,7 +42,7 @@
 -- Gamepasses : possession lue à l'arrivée (UserOwnsGamePassAsync, dans un pcall : PassCheck.Attempts
 -- essais espacés de PassCheck.RetryDelay s, puis un essai toutes les PassCheck.SlowRetry s tant que
 -- Roblox ne répond pas) et à la fin d'un achat (PromptGamePassPurchaseFinished, wasPurchased = true : donné
--- seulement si UserOwnsGamePassAsync le confirme, a274 / H1 ; le signal seul ne donne rien, sauf dans le jeu DEV : TestPurchases).
+-- seulement si UserOwnsGamePassAsync le confirme, a274 / H1 ; le signal seul ne donne rien, sauf dans Studio, place du DEV : TestBuy).
 -- Tant que Roblox n'a pas répondu, la possession vue à la dernière session compte
 -- (Monetization.Passes du profil, mis à jour à chaque réponse) : les objets des présentoirs bonus ne
 -- retournent pas dans l'inventaire pendant les premières secondes. Un gamepass remboursé s'arrête à la
@@ -338,6 +338,7 @@ type State = {
 	starterAutoDone: boolean?, -- L-467 : plus rien à prévoir dans cette séance (ouvert, déjà montré, offre finie)
 	pendingAt: number?, -- 29/11 : os.clock() du prochain essai des dons à refaire (PendingGrants) ; nil avant le profil
 	pendingLoad: boolean?, -- 29/11 : true jusqu'au 1er essai après le chargement du profil
+	tested: { [string]: boolean }?, -- 26/12 : [clé] : gamepass donné par un achat d'essai dans Studio, jamais gardé (TestBuy)
 }
 
 type PendingGrant = ProfileTypes.PendingGrant
@@ -546,6 +547,39 @@ function MonetizationService.IsGranted(player: Player, key: string): boolean
 end
 function MonetizationService.Audit.longLock(): boolean
 	return MonetizationService.Audit.on("LongLockFactor") and MonetizationService.Audit.on("LockOffersL901")
+end
+-- Cantin 26/12 (« les achats dans le team test », Features.TeamTestPurchases) : achat d'essai dans Studio. En essai d'équipe, Roblox
+-- n'appelle jamais ProcessReceipt et dit toute fenêtre d'achat fermée sans achat : rien n'est donné. Ici, la demande d'achat ne passe
+-- pas par Roblox : le serveur la vérifie et la livre par le chemin du vrai reçu (processReceipt) ou du gamepass (acquirePass).
+--   allowed() : le serveur est dans Studio ET dans la place du DEV ; faux partout ailleurs (PROD, TEST, LAB, DEV publié).
+--   Aucune trace d'un vrai achat : reçu « STUDIO-ESSAI-… » retiré du profil une fois livré, ni dette, ni classement TOP ROBUX WEEK, ni
+--   RobuxDelivered ; gamepass pour la séance seulement (State.tested). Ce qui est donné (argent, objets, temps) reste dans le profil DEV.
+MonetizationService.TestBuy = {
+	PlaceId = 131580149465482, -- place « Steal a Shop DEV »
+	Prefix = "STUDIO-ESSAI-",
+	Attribute = "TestPurchases", -- sur le Workspace : le client demande au serveur au lieu d'ouvrir la fenêtre de Roblox
+	count = 0,
+}
+function MonetizationService.TestBuy.allowed(): boolean
+	local ok, here = pcall(function(): any
+		return (require :: any)(Shared.Config.GameEnv).IsDev == true and (game :: any).PlaceId == MonetizationService.TestBuy.PlaceId
+	end)
+	return IS_STUDIO and ok and here == true
+end
+function MonetizationService.TestBuy.on(): boolean
+	return enabled and MonetizationService.TestBuy.allowed() and MonetizationService.Audit.on("TeamTestPurchases")
+end
+function MonetizationService.TestBuy.is(purchaseId: string): boolean
+	return string.sub(purchaseId, 1, #MonetizationService.TestBuy.Prefix) == MonetizationService.TestBuy.Prefix
+end
+-- Avant d'ouvrir une fenêtre d'achat de Roblox : vrai = achat d'essai lancé à la place, ne rien ouvrir. Livré au tour suivant : ce que
+-- l'appelant note juste après (palier proposé, objet visé) est déjà là, comme pour un vrai reçu. Sans yield.
+function MonetizationService.TestBuy.prompt(player: Player, id: number, isPass: boolean): boolean
+	if not MonetizationService.TestBuy.on() then
+		return false
+	end
+	task.defer(MonetizationService.TestBuy.run, player, id, isPass)
+	return true
 end
 -- Features.GrantEffectLast : un pas fait après l'effet définitif d'un don (boost, télémétrie, publication, annonce) ; une
 -- erreur n'est qu'un avertissement : le don est fait et noté, il ne passe pas en PendingGrants (jamais redonné en entier).
@@ -779,6 +813,9 @@ end
 
 -- 22/12 : writeCache d'une réponse de Roblox : un essai n'est jamais gardé, un doute l'est comme un doute (C43).
 function MonetizationService.Trials.cache(player: Player, state: State, key: string)
+	if state.tested ~= nil and state.tested[key] then
+		return -- 26/12 : achat d'essai (TestBuy) : le profil garde ce qu'il disait
+	end
 	local entry = MonetizationService.Trials.entry(state, key)
 	if state.owned[key] == true and entry ~= nil and entry.kind == "Unsure" then
 		writeCache(player, key, "Unsure")
@@ -977,7 +1014,9 @@ local function onPromptExtraStands(player: Player)
 		return
 	end
 	local ok, err = pcall(function()
-		MarketplaceService:PromptGamePassPurchase(player, pass.Id)
+		if not MonetizationService.TestBuy.prompt(player, pass.Id, true) then
+			MarketplaceService:PromptGamePassPurchase(player, pass.Id)
+		end
 	end)
 	if not ok then
 		warn(`[MonetizationService] fenêtre d'achat de +4 Displays pour {player.Name} : {err}`)
@@ -2723,7 +2762,9 @@ function MonetizationService.LevelSkip.prompt(player: Player)
 		return
 	end
 	local ok, err = pcall(function()
-		MarketplaceService:PromptProductPurchase(player, tier.Id)
+		if not MonetizationService.TestBuy.prompt(player, tier.Id, false) then
+			MarketplaceService:PromptProductPurchase(player, tier.Id)
+		end
 	end)
 	if not ok then
 		warn(`[MonetizationService] fenêtre d'achat +1 LEVEL pour {player.Name} : {err}`)
@@ -3077,7 +3118,9 @@ local function onPromptServerLuck(player: Player, key: any)
 		end
 	end
 	local ok, err = pcall(function()
-		MarketplaceService:PromptProductPurchase(player, product.Id)
+		if not MonetizationService.TestBuy.prompt(player, product.Id, false) then
+			MarketplaceService:PromptProductPurchase(player, product.Id)
+		end
 	end)
 	if not ok then
 		warn(`[MonetizationService] fenêtre d'achat de {product.Key} pour {player.Name} : {err}`)
@@ -3448,7 +3491,9 @@ local function offerLockedSkip(player: Player, itemUid: string, remaining: numbe
 		return false
 	end
 	local ok, err = pcall(function()
-		MarketplaceService:PromptProductPurchase(player, tier.Id)
+		if not MonetizationService.TestBuy.prompt(player, tier.Id, false) then
+			MarketplaceService:PromptProductPurchase(player, tier.Id)
+		end
 	end)
 	if not ok then
 		warn(`[MonetizationService] fenêtre d'Open Now pour {player.Name} : {err}`)
@@ -3805,17 +3850,24 @@ local function processSale(player: Player, data: Data, sale: Sale, productId: nu
 		-- D'un seul tenant, sans yield : le don (ou le don à refaire) et le PurchaseId sont sauvegardés ensemble.
 		local ok, detail = pcall(grant, player, data, sale)
 		purchases[purchaseId] = os.time()
-		prune(purchases, purchaseId)
+		local real = not MonetizationService.TestBuy.is(purchaseId) -- 26/12 : achat d'essai : ni vente comptée, ni dette
+		if real then
+			prune(purchases, purchaseId)
+		end
 		if ok then
 			log(`{player.Name} : {key} donné, reçu {purchaseId} : {detail}`)
-			MonetizationService.WeeklyRobux(player, sale) -- L-975 : une fois par PurchaseId (noté ci-dessus, même exécution)
+			if real then
+				MonetizationService.WeeklyRobux(player, sale) -- L-975 : une fois par PurchaseId (noté ci-dessus, même exécution)
+			end
 			MonetizationService.Card.sold(player, sale) -- L-1050 point 6 : l'écran de l'achat
-			if promiseOn and not sale.ad then
+			if promiseOn and not sale.ad and real then
 				-- 11/12 (Features.PromiseFixes) : livraison réussie, une fois par reçu (un reçu rappelé est « déjà donné »).
 				-- 15/12 (L-911) : pas pour la récompense d'une pub (aucune vente : pas de RobuxDelivered à 0 R$).
 				local price = if type(spent) == "number" then spent else promise.Price(sale)
 				promise.Event(TelemetryService, player, "RobuxDelivered", { `Product - {key}`, `Price - {price}` }, price)
 			end
+		elseif not real then
+			warn(`[MonetizationService] achat d'essai : don de {key} en erreur ({detail}) : rien n'a été payé, pas refait`)
 		elseif promiseOn then
 			-- 29/11 : le joueur a payé : la dette reste dans le profil (Roblox ne rappellera plus le reçu accepté).
 			-- 11/12 (Features.PromiseFixes) : avertissement sans nom de joueur ni reçu (une ligne par défaut).
@@ -4023,6 +4075,56 @@ local function acquirePass(player: Player, pass: Pass, why: string)
 	end
 end
 
+-- 26/12 : un gamepass acheté pour essayer dans Studio : tous ses effets, pour la séance seulement (rien dans le profil ni au classement).
+function MonetizationService.TestBuy.pass(player: Player, pass: Pass)
+	local state = states[player]
+	if state == nil or (hasPass(player, pass.Key) and not MonetizationService.Trials.on(state, pass.Key)) then
+		return -- déjà à lui
+	end
+	local tested = state.tested or {}
+	tested[pass.Key] = true
+	state.tested = tested
+	acquirePass(player, pass, "achat d'essai dans Studio")
+	MonetizationService.Card.send(player, pass.Key, 0) -- L-1050 point 6
+end
+
+-- 26/12 : livre un achat d'essai (TestBuy.prompt, ou remote TestPurchase du client, qui ne fait que demander : tout est revérifié ici).
+-- Cadeau, copie d'un objet volé, offre selon l'endroit, pub : refusés, leur service doit d'abord avoir proposé l'achat. Yield.
+function MonetizationService.TestBuy.run(player: Player, id: any, isPass: any)
+	local self = MonetizationService.TestBuy
+	if not self.on() or type(id) ~= "number" or player.Parent ~= Players then
+		return
+	end
+	local pass = if isPass == true then passesById[id] else nil
+	local sale = if isPass == true then nil else salesById[id]
+	if pass == nil and (sale == nil or sale.gift ~= nil or sale.revenge ~= nil or sale.context ~= nil or sale.ad) then
+		warn(`[MonetizationService] achat d'essai : {if isPass == true then "gamepass" else "produit"} {id} pas en vente ici, rien donné`)
+		return
+	end
+	-- Avant le reçu : un compte restreint ne laisse aucune trace d'un achat payé et bloqué (HeldReceipts).
+	if (pass ~= nil and Monetization.IsLuckPass(pass.Key)) or (sale ~= nil and isPaidRandom(sale)) then
+		local verdict = MonetizationService.PaidRandomPolicy(player)
+		if verdict ~= "allowed" or player.Parent ~= Players then
+			log(`{player.Name} : achat d'essai refusé (objets payants au hasard : {verdict})`)
+			return
+		end
+	end
+	if pass ~= nil then
+		if pass.Ready then
+			self.pass(player, pass)
+		end
+		return
+	end
+	self.count += 1
+	local purchaseId = `{self.Prefix}{HttpService:GenerateGUID(false)}-{self.count}`
+	local decision = processReceipt({ PlayerId = player.UserId, ProductId = id, PurchaseId = purchaseId, CurrencySpent = 0 })
+	local data: any = DataService.Get(player)
+	if data ~= nil and type(data.Purchases) == "table" then
+		data.Purchases[purchaseId] = nil
+	end
+	print(`[MonetizationService] achat d'essai (Studio, aucun Robux) : {(sale :: Sale).product.Key} pour {player.Name} : {decision.Name}`)
+end
+
 -- 22/12 : fin de la fenêtre de Roblox sans achat prouvé (essai, panne ou réponse vide) : l'effet tout de suite ; gardé seulement
 -- comme un doute (C43), jamais un essai certain.
 function MonetizationService.Trials.start(player: Player, pass: Pass, trial: boolean)
@@ -4200,16 +4302,6 @@ end
 -- vérification de l'arrivée suivante le donnera s'il a vraiment été acheté). Yield.
 local verifying: { [Player]: { [number]: boolean } } = {}
 
--- 25/12 (Cantin : « aucun achat ne marche dans le dev ») : le jeu DEV seulement (privé ; jamais PROD, TEST ni un autre jeu).
--- Un achat de test (Studio, Team Test) ne coûte rien et Roblox ne dit pas le gamepass possédé : la fin d'achat y suffit,
--- pour la séance (relu chez Roblox à la prochaine arrivée).
-function MonetizationService.TestPurchases(): boolean
-	local ok, isDev = pcall(function(): any
-		return (require :: any)(Shared.Config.GameEnv).IsDev
-	end)
-	return ok and isDev == true
-end
-
 local function verifyPurchase(player: Player, pass: Pass)
 	local mine = verifying[player]
 	if mine == nil then
@@ -4228,9 +4320,10 @@ local function verifyPurchase(player: Player, pass: Pass)
 		if player.Parent ~= Players then
 			break
 		end
-		if not (ok and owns == true) and (ok or attempt == check.Attempts) and MonetizationService.TestPurchases() then
-			MonetizationService.Trials.bought(player, pass, "achat de test, jeu DEV")
-			MonetizationService.Card.send(player, pass.Key, 0) -- L-1050 point 6
+		if not (ok and owns == true) and (ok or attempt == check.Attempts) and MonetizationService.TestBuy.allowed() then
+			-- 25/12 : fenêtre de Roblox dans Studio (gratuite) : le gamepass n'y est jamais dit possédé, la fin d'achat suffit. 26/12 :
+			-- dans Studio seulement (un joueur du DEV publié pouvait déclencher ce signal sans payer).
+			MonetizationService.TestBuy.pass(player, pass)
 			break
 		end
 		-- 08/12 (Features.SilentFailFix) : « pas possédé » juste après l'achat (réponse de Roblox peut-être en retard) :
@@ -5026,6 +5119,22 @@ function MonetizationService.Init()
 		warn(`[MonetizationService] Net.Server.PromptLevelSkip : {levelErr}`)
 	end
 	MarketplaceService.PromptProductPurchaseFinished:Connect(MonetizationService.LevelSkip.finished) -- R1 : fenêtre fermée
+	-- 26/12 (Features.TeamTestPurchases) : achats d'essai dans Studio. La ligne dit pourquoi, allumés ou non (jeu DEV seulement).
+	if MonetizationService.TestBuy.on() then
+		local testOk, testErr = pcall(function()
+			(Net.Server :: any).TestPurchase:Connect(MonetizationService.TestBuy.run)
+			Workspace:SetAttribute(MonetizationService.TestBuy.Attribute, true)
+		end)
+		if not testOk then
+			warn(`[MonetizationService] Net.Server.TestPurchase : {testErr}`)
+		end
+	end
+	if (require :: any)(Shared.Config.ProductIds).IsDev then
+		local placeOk, place = pcall(function(): any
+			return `place {(game :: any).PlaceId}, serveur « {(game :: any).JobId} »`
+		end)
+		print(`[MonetizationService] achats d'essai {if MonetizationService.TestBuy.on() then "ALLUMÉS (aucun Robux)" else "coupés"} : Studio = {tostring(IS_STUDIO)}, {if placeOk then place else "place inconnue"}`)
+	end
 	if IS_STUDIO then
 		Workspace:GetAttributeChangedSignal(TEST_ATTRIBUTE):Connect(onTestAttribute)
 	end

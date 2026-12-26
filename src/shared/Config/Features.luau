@@ -5925,6 +5925,13 @@ local Features = {
 	-- false = l'alerte s'arrête dès que le casseur est à plus de ScoutDistance studs, et une annonce peut la couvrir, comme avant.
 	RobberyAlertFirst = true,
 	RobberyAlertFirstDev = true,
+	-- Cantin 26/12 (« mets en place les achats dans le team test ») : dans Studio, place du DEV seulement (Play seul, à deux, essai
+	-- d'équipe), un achat de la boutique Robux ne passe plus par la fenêtre de Roblox (qui ne donne rien en essai d'équipe) : le serveur
+	-- le livre tout de suite, sans Robux, par le chemin du vrai reçu (MonetizationService.TestBuy). Gamepass : pour la séance. Le serveur
+	-- vérifie Studio et la place : jamais en PROD, au TEST, au LAB ni dans le DEV publié, même allumé. false = la fenêtre de Roblox, comme
+	-- avant.
+	TeamTestPurchases = false,
+	TeamTestPurchasesDev = true,
 }
 
 export type Features = typeof(Features)
