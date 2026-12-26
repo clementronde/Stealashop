@@ -12,6 +12,10 @@
 -- étiquettes de mutation). Le nom de Roblox est caché (Humanoid.DisplayDistanceType = None, remis à None si un autre
 -- code le rend pendant que le billboard est là : fin d'invisibilité de PotionController, par exemple). Refait à chaque
 -- personnage, mis à jour quand PlayerTitle change.
+-- Un joueur loin (StreamingEnabled) a un personnage sans tête, aussi longtemps qu'il reste loin, et ce que le client a posé
+-- peut se perdre quand il s'éloigne puis revient : le personnage est donc suivi (Head et Humanoid ajoutés ou retirés,
+-- personnage revenu dans le monde) et l'étiquette est reposée à ce moment-là, une seule par tête.
+-- Déguisé (attribut de Config/Disguise) : aucune étiquette neuve, le déguisement change la tête ; posée à la fin.
 -- Replis : billboard absent : rien n'est posé et le nom de Roblox reste ; style absent : le texte seul (dégradé de
 -- Clément) ; MutationFxController absent : pas de mouvement. Le code ne change ni taille, ni hauteur, ni couleur de base.
 -- Cohabitation (V0) : le titre de renaissance (RebirthTitleController, BB_RebirthTitle) reste un billboard à part, que
@@ -25,6 +29,7 @@ local RunService = game:GetService("RunService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Config = Shared:WaitForChild("Config")
+local Disguise = require(Config:WaitForChild("Disguise"))
 local Titles = require(Config:WaitForChild("Titles"))
 local LiveFeatures = require(Shared:WaitForChild("LiveFeatures"))
 local Contract = Shared:WaitForChild("Contract")
@@ -34,10 +39,13 @@ local UI = require(Contract:WaitForChild("UI"))
 local HEAD = "Head"
 local IS_STUDIO = RunService:IsStudio()
 
+-- Personnage suivi d'un joueur ; humanoid : celui dont le nom de Roblox est gardé caché.
+type Follow = { character: Model, humanoid: Humanoid?, links: { RBXScriptConnection } }
+
 local PlayerTitleController = {}
 
 local reported: { [string]: boolean } = {}
-local guarded: { [Humanoid]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+local follows: { [Player]: Follow } = {}
 
 local function reportOnce(key: string, message: string)
 	if IS_STUDIO and not reported[key] then
@@ -81,27 +89,33 @@ local function textLabel(root: Instance, path: string): TextLabel?
 	return if found and found:IsA("TextLabel") then found :: TextLabel else nil
 end
 
--- Cache le nom de Roblox de `humanoid`, et le recache tant que le billboard est sur la tête.
-local function hideRobloxName(humanoid: Humanoid, head: BasePart)
+local function headOf(character: Model): BasePart?
+	local head = character:FindFirstChild(HEAD)
+	return if head and head:IsA("BasePart") then head else nil
+end
+
+-- Cache le nom de Roblox de `humanoid`, et le recache tant que le billboard est sur la tête du moment.
+local function hideRobloxName(follow: Follow, humanoid: Humanoid)
 	if humanoid.DisplayDistanceType ~= Enum.HumanoidDisplayDistanceType.None then
 		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	end
-	if guarded[humanoid] then
+	if follow.humanoid == humanoid then
 		return
 	end
-	guarded[humanoid] = true
-	humanoid:GetPropertyChangedSignal("DisplayDistanceType"):Connect(function()
-		if humanoid.DisplayDistanceType ~= Enum.HumanoidDisplayDistanceType.None and head:FindFirstChild(Titles.Billboard) then
+	follow.humanoid = humanoid
+	table.insert(follow.links, humanoid:GetPropertyChangedSignal("DisplayDistanceType"):Connect(function()
+		local head = headOf(follow.character)
+		if humanoid.DisplayDistanceType ~= Enum.HumanoidDisplayDistanceType.None and head and head:FindFirstChild(Titles.Billboard) then
 			humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 		end
-	end)
+	end))
 end
 
--- Pose ou met à jour le billboard de `player` sur son personnage actuel.
+-- Pose ou met à jour le billboard de `player` sur son personnage suivi.
 local function refresh(player: Player)
-	local character = player.Character
-	local head = if character then character:FindFirstChild(HEAD) else nil
-	if character == nil or head == nil or not head:IsA("BasePart") then
+	local follow = follows[player]
+	local head = if follow then headOf(follow.character) else nil
+	if follow == nil or head == nil then
 		return
 	end
 	local model = template()
@@ -110,12 +124,15 @@ local function refresh(player: Player)
 	end
 	local billboard = head:FindFirstChild(Titles.Billboard)
 	if billboard == nil then
+		if player:GetAttribute(Disguise.Attributes.Zone) ~= nil then
+			return
+		end
 		local copy = model:Clone()
 		local styles = copy:FindFirstChild(Titles.StylesFolder)
 		if styles then
 			styles:Destroy() -- les styles sont lus sur le modèle
 		end
-		copy.Adornee = head :: BasePart
+		copy.Adornee = head
 		copy.Enabled = true
 		copy.Parent = head
 		billboard = copy
@@ -146,29 +163,60 @@ local function refresh(player: Player)
 			styler.StyleTextWith(titleLabel, style)
 		end
 	end
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	local humanoid = follow.character:FindFirstChildOfClass("Humanoid")
 	if humanoid then
-		hideRobloxName(humanoid, head :: BasePart)
+		hideRobloxName(follow, humanoid)
 	end
 end
 
+local function unfollow(player: Player)
+	local follow = follows[player]
+	if follow then
+		follows[player] = nil
+		for _, link in follow.links do
+			link:Disconnect()
+		end
+	end
+end
+
+-- Suit `character` : la tête et le Humanoid peuvent arriver bien après lui, partir, revenir ou être remplacés. L'étiquette est
+-- posée une fois l'arrivée finie (task.defer, même image) : une scène qui cache ce personnage la note alors une seule fois.
+local function followCharacter(player: Player, character: Model)
+	unfollow(player)
+	local function changed(child: Instance)
+		if child.Name == HEAD or child:IsA("Humanoid") then
+			task.defer(refresh, player)
+		end
+	end
+	follows[player] = {
+		character = character,
+		humanoid = nil,
+		links = {
+			character.ChildAdded:Connect(changed),
+			character.ChildRemoved:Connect(changed), -- l'ancienne tête peut partir après l'arrivée de la neuve
+			character.AncestryChanged:Connect(function()
+				if character.Parent ~= nil then
+					task.defer(refresh, player)
+				end
+			end),
+		},
+	}
+	refresh(player)
+end
+
 local function watch(player: Player)
-	player:GetAttributeChangedSignal(Titles.EquippedAttribute):Connect(function()
-		refresh(player)
-	end)
-	player.CharacterAdded:Connect(function(character: Model)
-		-- La tête et le Humanoid peuvent arriver après le personnage (StreamingEnabled, apparition).
-		if character:FindFirstChild(HEAD) == nil then
-			character:WaitForChild(HEAD, 10)
-		end
-		if character:FindFirstChildOfClass("Humanoid") == nil then
-			character:WaitForChild("Humanoid", 10)
-		end
-		if player.Character == character then
+	for _, attribute in { Titles.EquippedAttribute, Disguise.Attributes.Zone } do
+		player:GetAttributeChangedSignal(attribute):Connect(function()
 			refresh(player)
-		end
+		end)
+	end
+	player.CharacterAdded:Connect(function(character: Model)
+		followCharacter(player, character)
 	end)
-	task.spawn(refresh, player)
+	local character = player.Character
+	if character then
+		task.spawn(followCharacter, player, character)
+	end
 end
 
 function PlayerTitleController.Start()
@@ -176,6 +224,7 @@ function PlayerTitleController.Start()
 		return
 	end
 	Players.PlayerAdded:Connect(watch)
+	Players.PlayerRemoving:Connect(unfollow)
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
