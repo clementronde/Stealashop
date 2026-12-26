@@ -1659,7 +1659,7 @@ local List: { RemoteDef } = {
 		Args = {
 			id("key"),
 			{ Name = "amount", Kind = "number", Min = 0 },
-			{ Name = "message", Kind = "string", Max = MAX_MESSAGE_LENGTH },
+			{ Name = "message", Kind = "string", Min = 0, Max = MAX_MESSAGE_LENGTH }, -- vide : MonetizationService.Card.send
 		},
 	},
 	{

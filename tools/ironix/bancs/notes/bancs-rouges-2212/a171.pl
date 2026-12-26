@@ -44,4 +44,9 @@ if (/"G2f il n'a capturé personne/ or /"G5b attrapé \(avant : le mur/) {
 	s/(\tDroppedLifetime = )90,/${1}15,/ or die "a171.pl : Bat.DroppedLifetime introuvable\n";
 	$n++;
 }
+# a123/hook et prodon : FortuneTowerController lit UserInputService depuis l'arrivée du coffre (L-1050 point 16) ; absent de ce faux Roblox.
+if (/"A3a repli BB_WindowHP/ or /^setFeature\("FortuneTower", true\)/m) {
+	s/^(\t\tAnimationClipProvider = AnimationClipProvider,\n)/$1\t\tUserInputService = { PreferredInput = "KeyboardAndMouse" },\n/m or die "a171.pl : services du faux Roblox introuvables\n";
+	$n++;
+}
 if ($n) { open(my $o, ">>", $ENV{PATCH_OK}); }
