@@ -379,12 +379,8 @@ if DEPOT then
 		check(offer.Key == row[1] and offer.Price == row[2] and offer.Id == 0, `{row[1]} : {row[2]} R$, Id 0`)
 		check(Mon.ProductByKey[row[1]] == nil, `{row[1]} : pas de carte dans la boutique Robux`)
 	end
-	-- 23/12 (Cantin) : allumé au DEV, éteint en PROD ; aucun produit créé (Id 0), donc rien à vendre dans les deux jeux.
-	if PASS == "dev" then
-		check(Offers.IsOn() == true, "jeu DEV : allumé")
-	else
-		check(Offers.IsOn() == false, "PROD : effet éteint")
-	end
+	-- 26/12 (Cantin) : en Réserve, éteint au DEV comme en PROD.
+	check(Offers.IsOn() == false, `jeu {PASS} : effet éteint`)
 	nothingSold(PASS)
 	check(receipt(bob, 9202, "D1") == LATER, "un reçu inconnu reste à Roblox")
 	check(STORE[bob.UserId].Monetization.PaidUses == nil and STORE[ada.UserId].Monetization.PaidUses == nil, "aucun champ écrit au profil")
