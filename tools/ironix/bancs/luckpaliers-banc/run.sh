@@ -63,10 +63,10 @@ poser() { # poser <fichier assemblé> <interrupteur> <true|false> : dans la sour
 	perl -pi -e "s/^(\\t)$2 = (true|false),/\${1}$2 = $3,/" "$1"
 	grep -q "^	$2 = $3," "$1" || { echo "  $2 pas posé à $3"; return 1; }
 }
-jeu() { # jeu <passe> : GameId du faux jeu lu par Config/GameEnv (prod* : le jeu PROD, sinon le DEV)
-	local id=10774974820
-	case "$1" in prod*) id=10774998269 ;; esac
-	sed -E "s/^(\t+)IsLoaded = function\(\)/\1GameId = $id, IsLoaded = function()/; s/^(\t*games\.client = \{)/\1 GameId = $id,/"
+jeu() { # jeu <passe> : GameId et place du faux jeu (prod* : le jeu PROD, sinon le DEV)
+	local id=10774974820 place=131580149465482
+	case "$1" in prod*) id=10774998269 place=121215476173365 ;; esac
+	sed -E "s/^(\t+)IsLoaded = function\(\)/\1GameId = $id, PlaceId = $place, IsLoaded = function()/; s/^(\t*games\.client = \{)/\1 GameId = $id,/"
 }
 for PART in ${PARTS:-chances boutique serveur}; do
 	case "$PART" in

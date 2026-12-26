@@ -2037,6 +2037,22 @@ local function showPurchaseGlow()
 	end
 end
 
+-- 26/12 (Features.TeamTestPurchases, attribut posé par MonetizationService) : dans Studio, place du DEV, l'achat est demandé au serveur,
+-- qui le livre sans Robux ; aucune fenêtre de Roblox. Vrai : demandé. Ailleurs : faux, l'appelant ouvre la fenêtre, comme avant.
+function RobuxShopController.TestBuy(id: number, isPass: boolean): boolean
+	if Workspace:GetAttribute("TestPurchases") ~= true then
+		reportOnce("essai", "[RobuxShop] achats d'essai coupés sur ce serveur (Features.TeamTestPurchases, ou serveur pas vu dans Studio) : fenêtre de Roblox")
+		return false
+	end
+	local ok, err = pcall(function()
+		(require(Shared:WaitForChild("Net"):WaitForChild("Net")) :: any).Client.TestPurchase:Fire(id, isPass)
+	end)
+	if not ok then
+		warn(`[RobuxShop] TestPurchase ({id}) : {err}`)
+	end
+	return true
+end
+
 local function buy(card: Card)
 	local offer = card.offer
 	if PURCHASES_OFF then
@@ -2116,10 +2132,14 @@ local function buy(card: Card)
 	-- serveur, qui la refuse tant que l'étage de la boutique n'est pas acheté (MonetizationService, remote
 	-- PromptExtraStands) ; lueur seulement si le serveur a dit oui à la carte (attribut), sinon elle resterait Timeout s.
 	local viaServer = isPass and offer.key == "ExtraStands" and Monetization.ExtraStands.Gate
-	if not viaServer or localPlayer:GetAttribute(Monetization.ExtraStands.Attribute) == true then
+	if not viaServer and not viaStairs and RobuxShopController.TestBuy(id, isPass) then
+		return
+	end
+	local testing = Workspace:GetAttribute("TestPurchases") == true -- 26/12 : le serveur livre sans fenêtre : rien à attendre
+	if not testing and (not viaServer or localPlayer:GetAttribute(Monetization.ExtraStands.Attribute) == true) then
 		showPurchaseGlow()
 	end
-	if SpendFx ~= nil then
+	if SpendFx ~= nil and not testing then
 		SpendFx.Ask(`Robux:{id}`, card.buy) -- lot D (F-063) : bouton retenu pour la gerbe, rien sans l'interrupteur
 	end
 	local ok, err = pcall(function()
@@ -2160,6 +2180,9 @@ local function buyTier(key: string)
 	end
 	if pass.Id == 0 then
 		reportOnce(`id0:{key}`, `[RobuxShop] {key} : Id à 0 dans Config/Monetization (pas encore créé sur le Creator Hub) : pas d'achat`)
+		return
+	end
+	if RobuxShopController.TestBuy(pass.Id, true) then
 		return
 	end
 	showPurchaseGlow()

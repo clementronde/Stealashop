@@ -836,6 +836,16 @@ local List: { RemoteDef } = {
 		RatePerSecond = 1, -- V0 proposé, absent du doc (comme PromptExtraStands)
 	},
 	{
+		-- Cantin 26/12 (Features.TeamTestPurchases), absent du tableau 9.4 : achat d'essai demandé depuis la boutique Robux au lieu de la
+		-- fenêtre de Roblox, qui ne donne rien en essai d'équipe. MonetizationService.TestBuy ne l'écoute que dans Studio, place du
+		-- DEV, et revérifie tout ; ailleurs, personne ne l'écoute. id = Id Roblox du gamepass (isPass) ou du produit.
+		Name = "TestPurchase",
+		Direction = "ClientToServer",
+		Reliable = true,
+		Args = { { Name = "id", Kind = "int", Min = 1 }, { Name = "isPass", Kind = "boolean" } },
+		RatePerSecond = 1,
+	},
+	{
 		-- L-467 partie 1 (15/12, Features.TreadmillLevelRobux), absent du tableau 9.4 : clic sur le bouton « +1 LEVEL » du
 		-- panneau du tapis (UpgradeController). Aucun argument : le client ne dit que l'intention. MonetizationService choisit
 		-- le palier selon le niveau du tapis du profil (Config/Monetization.LevelSkip) et ouvre la fenêtre d'achat, seulement
