@@ -124,6 +124,6 @@ Le code fait l'échange ×2 / ×8 tout seul quand `LuckLadder` s'allume. Une foi
 
 1. Claude passe à `true` ce qui est validé, relance les bancs, contrôle les écrans contre les réglages de la PROD, pousse. Cette version est figée.
 2. Clément arrête toute pose dans le DEV (heure à lui donner).
-3. Cantin enregistre une copie locale de la place ; Claude la nettoie (`_PREVIEW_ZONES`, `_INBOX_CLEMENT`, `MapBackups`, `L976_DEV_HubZ1`… ; garder tout `_ZonesAVenir`, zones 7 à 12) et la contrôle ; Play d'une minute.
+3. Cantin enregistre une copie locale de la place ; Claude la nettoie (`_PREVIEW_ZONES`, `_INBOX_CLEMENT`, `MapBackups`, `L976_DEV_HubZ1`… ; garder tout `_ZonesAVenir`, zones 7 à 12, et `ReplicatedStorage/SAS61AudioDev`, les sons de l'ouverture : L-1057) et la contrôle ; Play d'une minute.
 4. Cantin dit « oui, publie », publie la copie en PROD, met les nouveaux produits en vente, puis redémarre les serveurs.
 5. T-908 (essai gratuit ×2 Cash) et un vrai achat, en PROD.
