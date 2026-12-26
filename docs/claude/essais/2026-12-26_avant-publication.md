@@ -96,7 +96,7 @@ Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces points
 | `HillEvent`, `QuestsPlus`, `CovetedItems` | Des pièces de Clément : sans elles, invisible ou forme grise du code |
 | `AntiCheat2212` | Part avec cette sortie si T-912 passe (Cantin, 26/12) : déjà à `true` sur `sortie-2612`, à recouper si l'essai rate. Après la sortie : clé `Feature_AntiCheat2212` = false pour l'éteindre sans republier |
 | `ProdProfileReset` | Outil d'admin, rien pour les joueurs. Peut s'allumer après la sortie, sans republier (clé `Feature_ProdProfileReset`) : T-905, T-906, puis déclarer `ProfileBackup_{UserId}` au Creator Hub |
-| `AdminForceUnbox`, `BubbleTrigger`, `FallbackSignal`, `PerfDiag`, `UnboxAudio61` | Outils et sons d'essai, jamais en PROD |
+| `AdminForceUnbox`, `BubbleTrigger`, `FallbackSignal`, `PerfDiag` | Outils d'essai, jamais en PROD |
 
 ## Produits Robux de la PROD (créés le 26/12, tous hors vente)
 
