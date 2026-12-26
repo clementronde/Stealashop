@@ -435,8 +435,9 @@ end
 -- Cantin 26/12 (Features.RobberyAlertFirst) : l'annonce laisse la place dès que l'alerte de vol arrive (TopSlot.Rest).
 local function stay(seconds: number)
 	local slot: any = topSlot()
-	if slot ~= nil and slot.Rest ~= nil then
-		slot.Rest(seconds)
+	local rest: ((seconds: number) -> ())? = if slot then slot.Rest else nil
+	if rest then
+		rest(seconds)
 	else
 		task.wait(seconds)
 	end

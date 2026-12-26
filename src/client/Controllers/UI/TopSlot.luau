@@ -182,7 +182,7 @@ function TopSlot.Rest(seconds: number)
 		over = true
 	end)
 	while not over and not robbedShown() do
-		task.wait(0)
+		task.wait(1 / 60)
 	end
 end
 

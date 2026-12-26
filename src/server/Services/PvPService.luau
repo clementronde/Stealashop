@@ -3083,7 +3083,8 @@ end
 function PvPService.GetIntruders(victim: Player): { Player }
 	local list: { Player } = {}
 	local away = awayIntruders[victim]
-	for _, player in intruders[victim] or ({} :: { Player }) do
+	local all: { Player } = intruders[victim] or {}
+	for _, player in all do
 		if away == nil or not away[player] then -- RobberyAlertFirst : déjà sorti, seule son alerte reste à l'écran
 			table.insert(list, player)
 		end

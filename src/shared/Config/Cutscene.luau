@@ -85,7 +85,7 @@ local Cutscene = {
 		Sight = { Unseen = 0.95, Glass = 0.3, Near = 115 },
 
 		-- Fumée : réglages de chaque genre dans Plan.Emitters ; ici, ce qui dépend de la texture.
-		Air = "rbxassetid://73997285799133", -- FX_Air_Doux
+		Air = "rbxassetid://120201187840706", -- FX_Air_Doux (l'image ; 73997285799133 est son Decal, L-580)
 		SmokeOf = { "ENV_Event_Volcano", "FX_FumeeVolcan_Panache" }, -- planche du volcan : l'image est lue sur son émetteur (Assets/FX/Evenements)
 		SmokeRotation = 180,
 		SmokeSpin = 35,
