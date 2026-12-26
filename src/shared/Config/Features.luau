@@ -5904,6 +5904,14 @@ local Features = {
 	-- du tuto d'avant donne un objet plus fort. Lu au chargement de Config/Rewards. Argent : PROD après l'essai de Cantin (C2). false = comme avant.
 	DailyDay2Item = false,
 	DailyDay2ItemDev = true,
+	-- L-580 (film validé par Clément le 26/12, docs/claude/notes/2026-12-26_coup_de_batte.md ; Config/Bat.ImpactFeel) : dans la rue, un coup
+	-- de batte qui touche plie la cible sur la batte (arrêt de 0,12 s chez les deux), puis elle s'envole avec BatLaunchShort au lieu du
+	-- ragdoll ; secousse chez le frappeur. Tous les coups de batte : départ plus franc et traînée SwingTrail. Même vitesse d'envol, même
+	-- étourdissement, même objet lâché. Il faut BatFreePvP ; l'arrêt de 0,12 s et la pose d'avance chez le frappeur demandent aussi
+	-- BatSeenHit et BatServerRewind. Lu à chaque coup ; allumé en cours de partie, une cible déjà là garde le ragdoll jusqu'à sa prochaine
+	-- apparition. false = comme avant, exactement.
+	BatImpactFeel = false,
+	BatImpactFeelDev = true,
 }
 
 export type Features = typeof(Features)
