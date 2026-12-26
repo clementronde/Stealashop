@@ -225,6 +225,18 @@ local GIFT_HOVERBOARD: boolean = GIFT_EARLY or (function(): boolean
 	local f = optionalSibling("Features") or {}
 	return f.TutoHoverboardEnd == true or (f.TutoHoverboardEndDev == true and (optionalSibling("ProductIds") or {}).IsDev == true)
 end)()
+-- Clément (26/12 ; Features.TutoGiftShown / …Dev, avec TutoHoverboardEnd et TutoRewardScreen) : le Hoverboard de la fin se voit comme une
+-- récompense (V5.Gift.Shown). Jamais avec le cadeau tôt.
+local GIFT_SHOWN: boolean = not GIFT_EARLY and (function(): boolean
+	local f = optionalSibling("Features") or {}
+	local dev = (optionalSibling("ProductIds") or {}).IsDev == true
+	for _, name in { "TutoGiftShown", "TutoHoverboardEnd", "TutoRewardScreen" } do
+		if not (f[name] == true or (dev and f[name .. "Dev"] == true)) then
+			return false
+		end
+	end
+	return true
+end)()
 local function v3On(): boolean
 	if PLUNGER == nil then
 		return false
@@ -816,6 +828,7 @@ local Tutorial = {
 			Rays = { BandRays = 10, ObjectRays = 10 } :: { [string]: number }, -- degrés par seconde
 			Films = { FilmTop = -1, FilmBottom = 1 } :: { [string]: number }, -- sens de Tiles : -1 vers la gauche
 			FilmSpeed = 22,
+			UnlockHint = "Unlocks in %d minutes!", -- V5.Gift.Shown : Stage.UnlockHint, d'après V5.Gift.LockSeconds
 			MaskKey = "TutoReward", -- Controllers/UI/HudMask
 			Settle = 0.25, -- le bandeau de l'objet ramené, envoyé au même moment, passe d'abord
 			WaitMax = 60, -- place jamais libre : abandonné
@@ -894,7 +907,13 @@ local Tutorial = {
 			Early = GIFT_EARLY,
 			AutoPlace = GIFT_HOVERBOARD, -- posé tout seul au sol de sa boutique (TutorialService.placeEndGift)
 			-- s avant cette pose : à la fin, UI_TutoReward s'ouvre tant que l'objet est encore dans l'inventaire (Controllers/UI/TutoReward).
-			PlaceDelay = if GIFT_EARLY then 0 else 3,
+			-- V5.Gift.Shown : Reward.Seconds + 1, l'objet arrive une fois l'écran fermé (Clément 26/12, valeur proposée).
+			PlaceDelay = if GIFT_EARLY then 0 elseif GIFT_SHOWN then 9 else 3,
+			Shown = GIFT_SHOWN,
+			-- Attribut du Player (TutorialService), lu par EventTop/Gift : « uid|UnlockAt|New » tant que le cadeau est à lui, ni exposé ni au
+			-- coffre ; New : donné pendant cette partie.
+			Attribute = "TutoGift",
+			Label = "Your reward", -- bulle de sa case
 			Promised = { Z3_Hoverboard = true, Z3_ProjecteurGalaxie = true } :: { [string]: boolean }, -- 22/12 : les deux cadeaux donnés jusqu'ici gardent leur heure promise à la pose
 		},
 	},

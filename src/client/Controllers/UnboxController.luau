@@ -156,6 +156,16 @@ local function isTutoGift(model: Instance): boolean
 	return ok and gift ~= nil and model:GetAttribute("ItemId") == gift
 end
 
+-- Features.TutoGiftShown (Clément 26/12) : EventTop/Gift ; nil coupé ou module absent (bancs) : RewardLabel n'est jamais touché.
+local shownGift: any = (function(): any
+	local folder = script.Parent:FindFirstChild("EventTop")
+	local module = if folder then folder:FindFirstChild("Gift") else nil
+	local ok, result = pcall(function(): any
+		return (require :: any)(module)
+	end)
+	return if ok and type(result) == "table" and result.On then result else nil
+end)()
+
 type AnimationApi = {
 	PlayPlayer: (name: string) -> AnimationTrack?,
 }
@@ -170,6 +180,7 @@ type FloorView = {
 	timeLabel: TextLabel?,
 	lockIcon: GuiObject?, -- vague 63 (L-202 point 3) : cadenas doré de BB_AntiTheft, caché à « UNLOCKED! »
 	openNowPrice: TextLabel?, -- L-467 partie 2 : prix Open Now du palier (facultatif, Features.OpenNowPriceTag)
+	rewardLabel: TextLabel?, -- « Your reward » du cadeau du tuto (facultatif, Features.TutoGiftShown)
 	ownerPrompt: ProximityPrompt?,
 	itemName: string, -- L-796 : nom de l'objet, base du ObjectText de l'invite (« Unlocks in m:ss » s'y ajoute)
 	stealPrompt: ProximityPrompt?,
@@ -384,6 +395,14 @@ local function refreshFloorView(view: FloorView, now: number, origin: Vector3?)
 	if lockIcon and lockIcon.Visible == unlocked then
 		lockIcon.Visible = not unlocked
 	end
+	-- « Your reward » : le cadeau du tuto de ce joueur, jusqu'à « UNLOCKED! ».
+	local rewardLabel = view.rewardLabel
+	if rewardLabel then
+		local shown = not unlocked and shownGift.Is(view.uid)
+		if rewardLabel.Visible ~= shown then
+			rewardLabel.Visible = shown
+		end
+	end
 	if unlocked and not view.unlocked then
 		view.unlocked = true
 		local chains = view.chains
@@ -490,6 +509,7 @@ local function addFloorView(inst: Instance)
 		timeLabel = floorLabel(gui, "TimeLabel"),
 		lockIcon = lockIconOf(gui),
 		openNowPrice = floorLabel(gui, OPEN_NOW_PRICE),
+		rewardLabel = if mine and shownGift then floorLabel(gui, "RewardLabel") else nil,
 		ownerPrompt = nil,
 		itemName = name,
 		stealPrompt = nil,

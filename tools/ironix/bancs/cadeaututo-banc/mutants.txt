@@ -1,0 +1,19 @@
+second-don|serveur|server/Services/TutorialService.luau|s/marks\[GIFT_END_PENDING\] = nil\r?\n/\n/; s/if gifted\(data, GIFT_END\) then\r?\n\t\treturn false/if false then\n\t\treturn false/
+deja-vu|serveur|server/Services/TutorialService.luau|s/unlockAt = entry\.UnlockAt, new = false/unlockAt = entry.UnlockAt, new = true/
+vole|serveur|server/Services/TutorialService.luau|s/ and entry\.Source ~= "PvP" then/ then/
+expose|serveur|server/Services/TutorialService.luau|s/mine = mine and uid ~= gift\.uid/mine = mine/
+repris|serveur|server/Services/TutorialService.luau|s/else math\.min\(gift\.unlockAt, serverNow\(\)\)/else gift.unlockAt/
+trop-tot|serveur|shared/Config/Tutorial.luau|s/elseif GIFT_SHOWN then 9/elseif GIFT_SHOWN then 3/
+minutes|ecran|client/Controllers/UI/TutoReward.luau|s/GIFT\.LockSeconds \/ 60/GIFT.LockSeconds \/ 30/
+sans-retour|ecran|client/Controllers/TutorialV4Controller.luau|s/\t\tV7S\.BackGift\(\)\r?\n/\n/
+toujours|ecran|client/Controllers/TutorialV4Controller.luau|s/gift ~= nil and gift\.New and/gift ~= nil and/
+vol-coupe|ecran|client/Controllers/UI/TutoReward.luau|s/finish\(not cut\)/finish(true)/
+coupe|ecran-off|client/Controllers/TutorialV4Controller.luau|s/if not Tutorial\.V5\.Gift\.Shown or \(/if (/
+case-avant|hud|client/Controllers/EventTop/Gift.luau|s/return reward\.Holds\(\) or \(.*?\)\r?\n/return false\n/
+a-droite|hud|client/Controllers/EventPillsController.luau|s/table\.insert\(events, entry\)/table.insert(events, 1, entry)/
+etiquette|hud|client/Controllers/UnboxController.luau|s/not unlocked and shownGift\.Is\(view\.uid\)/not unlocked/
+gain|hud|client/Controllers/EventTop/Gift.luau|s/formulas\.RoundIncome\(formulas\.ItemIncome\(GIFT\.ItemId\)\)/2 * formulas.ItemIncome(GIFT.ItemId)/
+largeur|hud|client/Controllers/EventTop/Announce.luau|s/numberOf\(look, "LineWidth"\) or //
+poursuite|hud|client/Controllers/EventTopController.luau|s/return not stealing\(\) and not \(ok and busy == true\)/return true/
+fenetre|hud|client/Controllers/EventTopController.luau|s/return not stealing\(\) and not \(ok and busy == true\)/return not stealing()/
+expose-hud|hud|client/Controllers/EventTopController.luau|s/while Gift\.Is\(uid\) and cornerOn do/while cornerOn do/; s/shown = Gift\.Is\(uid\) and calm\(\)/shown = calm()/; s/shown == nil and Gift\.Is\(uid\)/shown == nil/

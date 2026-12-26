@@ -2104,6 +2104,7 @@ local V7S = {
 	-- RewardDone : écran du cadeau de la fin fermé, le HUD revient sans attendre la fin du tuto (setTutorialMask).
 	Reward = nil :: any,
 	RewardDone = false,
+	BackGift = function() end, -- plus bas (Features.TutoGiftShown)
 	Motion = (function(): any
 		return false
 	end) :: () -> any,
@@ -2589,6 +2590,24 @@ V7S.RewardShown = function(hint: string?): boolean
 	return ok and shown == true
 end
 
+-- Features.TutoGiftShown (Clément 26/12) : cadeau donné au retour d'un joueur parti pendant le second vol : le même écran, une fois le
+-- chargement fini. Après une fin de tuto en jeu, il l'a déjà vu : TutoReward ne le remontre pas.
+V7S.BackGift = function()
+	if not Tutorial.V5.Gift.Shown or (LoadingGate ~= nil and not LoadingGate.IsDone(localPlayer)) then
+		return
+	elseif not (TutorialV4.On(Features, isDev, "TutorialV5") and TutorialV4.On(Features, isDev, "TutorialGiftMessage")) then
+		return
+	end
+	local folder = script.Parent:FindFirstChild("EventTop")
+	local module = if folder then folder:FindFirstChild("Gift") else nil
+	local ok, gift = pcall(function(): any
+		return (require :: any)(module).Read()
+	end)
+	if ok and gift ~= nil and gift.New and gift.UnlockAt > now() then
+		V7S.RewardShown("TutorialGift")
+	end
+end
+
 local function covered(): boolean
 	if V7S.Reward and V7S.Reward.IsOpen() then
 		return true -- L-1003 : l'écran du cadeau cache la consigne, les gestes et les flèches
@@ -2813,6 +2832,7 @@ local function refresh()
 
 	-- Explication de la batte à son premier équipement après le tuto (TutorialBatLater), une fois par session.
 	if step <= 0 then
+		V7S.BackGift()
 		if not batTipDone and localPlayer:GetAttribute(BAT_TIP_ATTRIBUTE) == true and heldTool(BAT_ATTRIBUTE) ~= nil then
 			batTipDone = true
 			batTipUntil = clock + BAT_TIP_TIME

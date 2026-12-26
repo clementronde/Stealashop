@@ -2020,6 +2020,51 @@ function Late.measure(player: Player)
 	end
 end
 
+-- Features.TutoGiftShown (Tutorial.V5.Gift.Shown) : le cadeau de fin, dit à son joueur par l'attribut Gift.Attribute, « uid|UnlockAt|New »,
+-- relu dans le profil à chaque contrôle (Open Now avance son heure) ; retiré pour de bon dès qu'il est exposé, au coffre, vendu ou volé.
+-- New : donné pendant cette partie, l'écran UI_TutoReward est à montrer.
+type ShownGift = { uid: string, unlockAt: number, new: boolean }
+Late.shown = {} :: { [Player]: ShownGift }
+function Late.showGift(player: Player)
+	local gift: ShownGift? = Late.shown[player]
+	local data = DataService.Get(player)
+	if gift == nil or data == nil then
+		return
+	end
+	local entry = (data.Items :: { [string]: any })[gift.uid]
+	local mine = type(entry) == "table"
+	for _, list in { data.Display, data.Vault } :: { any } do
+		for _, uid in list do
+			mine = mine and uid ~= gift.uid
+		end
+	end
+	if not mine then
+		Late.shown[player] = nil
+		player:SetAttribute(Tutorial.V5.Gift.Attribute, nil)
+		return
+	end
+	-- Repris : plus d'heure dans le profil, et celle qu'on avait lue peut être d'avant un Open Now.
+	gift.unlockAt = if isAntiTheft(entry) and type(entry.UnlockAt) == "number" then entry.UnlockAt else math.min(gift.unlockAt, serverNow())
+	local text = string.format("%s|%.3f|%s", gift.uid, gift.unlockAt, if gift.new then "New" else "")
+	if player:GetAttribute(Tutorial.V5.Gift.Attribute) ~= text then
+		player:SetAttribute(Tutorial.V5.Gift.Attribute, text)
+	end
+end
+
+-- Retour en jeu : son cadeau encore verrouillé (jamais un Hoverboard volé à un autre joueur).
+function Late.findGift(player: Player, data: Data)
+	if not Tutorial.V5.Gift.Shown or Late.shown[player] ~= nil then
+		return
+	end
+	for uid, entry in data.Items :: { [string]: any } do
+		if lockedGift(entry) and entry.Source ~= "PvP" then
+			Late.shown[player] = { uid = uid, unlockAt = entry.UnlockAt, new = false }
+			Late.showGift(player)
+			return
+		end
+	end
+end
+
 -- Fin du tuto (fini, passé) : plus rien pour ce joueur, tout est caché chez lui.
 local function finish(session: Session, data: Data?, why: string)
 	local player = session.player
@@ -2218,6 +2263,10 @@ local function giveEndGift(player: Player, data: Data): boolean
 		Late.watched[player] = true
 	end
 	watchGiftUnlock(player, data)
+	if spec.Shown then
+		Late.shown[player] = { uid = uid, unlockAt = list[uid].UnlockAt, new = true }
+		Late.showGift(player)
+	end
 	if spec.AutoPlace then -- cadeau tôt, ou Hoverboard de la fin (24/12, TutoHoverboardEnd)
 		task.delay(spec.PlaceDelay, placeEndGift, player, uid)
 	end
@@ -2959,6 +3008,7 @@ local function start(player: Player)
 			giveEndGift(player, data)
 		elseif gifted(data, GIFT_END) then
 			watchGiftUnlock(player, data) -- L-940 : revenu avant ou après le déverrouillage
+			Late.findGift(player, data)
 		end
 		Late.begin(player, data)
 		return
@@ -3005,6 +3055,7 @@ local function stop(player: Player)
 	afterTutorial[player] = nil
 	Late.guides[player] = nil
 	Late.watched[player] = nil
+	Late.shown[player] = nil
 end
 
 ------------------------------------------------------------------------------
@@ -3498,6 +3549,9 @@ local function tick(dt: number)
 	end
 	for player in table.clone(Late.watched) do
 		Late.measure(player)
+	end
+	for player in table.clone(Late.shown) do
+		Late.showGift(player)
 	end
 	for player, logged in funnels do
 		if logged[FUNNEL_SAFE] and logged[FUNNEL_DISPLAYED] and logged[FUNNEL_TOOL] and logged[FUNNEL_REVEALED] then

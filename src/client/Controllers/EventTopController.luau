@@ -33,6 +33,12 @@
 -- L-1057 (Clément 25/12, Features.MomentSounds) : le son « un événement commence » part avec l'annonce (EventTop/StartSound) ; pas pour un
 -- camion, un fourgon ni le coffre, qui ont déjà les leurs, ni pour le bilan.
 --
+-- Features.TutoGiftShown (Clément 26/12, docs/claude/notes/2026-12-26_hoverboard_fin_tuto.md), écran neuf avec Looks.Gift_<ItemId> : le
+-- cadeau de la fin du tuto (EventTop/Gift) a une case à lui, à gauche des événements, tant qu'il est bloqué ; elle vient quand
+-- UI_TutoReward se ferme, son image y vole. Au déblocage la case part, et une annonce le dit, au calme (ni vol, ni poursuite, ni objet
+-- porté, ni fenêtre), si l'objet n'est toujours ni exposé, ni vendu. Interrompue par une poursuite, elle ne revient pas.
+--
+-- API (client) : EventTopController.FlyGift(icon)   UI/TutoReward vient de se fermer : `icon` vole jusqu'à la case du cadeau
 -- API (client ; banc) : EventTopController.GetState() -> { On, Panel, Cards, Entries }
 
 local Players = game:GetService("Players")
@@ -59,6 +65,11 @@ local StartSound: any = (function(): any
 	local module = Folder:FindFirstChild("StartSound")
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else { Play = function() end }
+end)()
+local Gift: any = (function(): any -- absent (mêmes bancs), ou coupé : pas de cadeau
+	local module = Folder:FindFirstChild("Gift")
+	local ok, result = pcall(require, module :: any)
+	return if ok and type(result) == "table" and result.On then result else nil
 end)()
 local UI = script.Parent:WaitForChild("UI")
 local HudDevice = require(UI:WaitForChild("HudDevice")) :: any
@@ -635,6 +646,10 @@ pillSource = {
 	Collect = function(): ({ any }, { [string]: boolean })
 		local list: { any }, given: { [string]: boolean } = {}, {}
 		local t = now()
+		local gift = if Gift then Gift.Read() else nil
+		if gift and gift.UnlockAt > t and pillSource.Look(Gift.Key) then
+			table.insert(list, { Key = Gift.Key, Name = Gift.Label, Line = Gift.ItemName(), EndsAt = gift.UnlockAt, Gift = true })
+		end
 		for _, entry in Model.Collect(Workspace, localPlayer, t) do
 			if entry.Theme then
 				local words: { string } = {}
@@ -659,6 +674,9 @@ pillSource = {
 	end,
 	-- "Wait" : pas encore ; "Fly" : sa case, vide ; nil : à l'écran. Un lancement pas encore vu ici va peut-être s'annoncer.
 	State = function(key: string): string?
+		if Gift and key == Gift.Key then
+			return waiting[key] or (if Gift.Held() then "Wait" else nil)
+		end
 		if waiting[key] == "Wait" and os.clock() - waitingFrom[key] > Settings.V4.WaitMax then
 			return nil
 		end
@@ -673,6 +691,91 @@ pillSource = {
 		return if look then look:FindFirstChild("Icon") else nil
 	end,
 }
+
+---------------------------------------------------------------- Features.TutoGiftShown : le cadeau de la fin du tuto
+
+function EventTopController.FlyGift(icon: any)
+	local current, pills = view, pillsController()
+	if Gift == nil or current == nil or not current.v4 or pills == nil or Motion.IsReduced() or TopSpace.Banner() ~= nil then
+		return -- sans vol, la case se montre (watchGift)
+	end
+	waiting[Gift.Key] = "Fly"
+	pills.Refresh() -- sa case se fait, vide
+	local target = pills.Cell(Gift.Key)
+	if target == nil then
+		release({ Gift.Key })
+		return
+	end
+	show(true)
+	;(require(Folder:WaitForChild("Announce") :: any) :: any).Fly(current, icon, target, function()
+		release({ Gift.Key })
+		pills.Land(Gift.Key)
+		EventTopController.Refresh()
+	end)
+end
+
+local function calm(): boolean
+	local offers = UI:FindFirstChild("OfferGate")
+	local ok, busy = pcall(function(): any
+		return (require(offers :: any) :: any).Busy()
+	end)
+	return not stealing() and not (ok and busy == true)
+end
+
+local function announceGift(uid: string)
+	while Gift.Is(uid) and cornerOn do
+		if view and view.v4 and view:LookOf(Gift.Key) and calm() then
+			local spec: any = Gift.Announce()
+			spec.Look, spec.Title, spec.Time, spec.Keys = Gift.Key, "", "", {} -- son titre : AnnounceTitle
+			local shown: boolean? = nil
+			enqueue("StartEvent", spec, function(): boolean
+				shown = Gift.Is(uid) and calm()
+				return shown == true
+			end)
+			while shown == nil and Gift.Is(uid) do
+				task.wait(0.2) -- elle attend son tour dans la file du haut
+			end
+			if shown then
+				return
+			end
+		end
+		task.wait(0.5)
+	end
+end
+
+-- Un cadeau à la fois, du don (ou du retour en jeu) au déblocage ; sans lui, rien ne tourne.
+local watched: string? = nil
+local function watchGift()
+	local first = Gift.Read()
+	if first == nil or first.Uid == watched then
+		return
+	end
+	local uid: string = first.Uid
+	watched = uid
+	local function refreshCell()
+		local pills = pillsController()
+		if pills then
+			pills.Refresh()
+		end
+	end
+	local held: boolean?, locked = nil, false
+	while Gift.Is(uid) do
+		local left = Gift.Read().UnlockAt - now()
+		if left <= 0 then
+			break
+		end
+		locked = true
+		if held ~= Gift.Held() then
+			held = Gift.Held()
+			refreshCell()
+		end
+		task.wait(math.clamp(left, 0.05, 0.25))
+	end
+	refreshCell()
+	if locked then
+		announceGift(uid)
+	end
+end
 
 ---------------------------------------------------------------- bilan
 
@@ -880,6 +983,10 @@ function EventTopController.Start()
 	end)
 	EventTopController.Refresh()
 	TopSpace.OnChange(onTopChange) -- L-1045
+	if Gift then
+		localPlayer:GetAttributeChangedSignal(Gift.Attribute):Connect(watchGift)
+		task.spawn(watchGift)
+	end
 	-- HeistTimer apparaît ou disparaît : ce qui se tient sous la rangée change tout de suite.
 	local hud = playerGui:WaitForChild("UI_HUD", 30)
 	local timer: any = if hud then hud:FindFirstChild("HeistTimer") else nil

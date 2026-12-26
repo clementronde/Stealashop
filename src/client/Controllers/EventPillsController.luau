@@ -89,10 +89,12 @@ export type Entry = {
 	Event: boolean?, -- L-1053 : son temps est écrit dessous
 	Empty: boolean?, -- L-1053 : sa case est gardée, son emblème arrive
 	Look: any?, -- L-1053 : l'image de Looks à recopier
+	Lock: any?, -- Features.TutoGiftShown : le cadenas de Looks, recopié tel quel sur la case du cadeau
 }
 
 -- L-1053 : voir pillSource (EventTopController).
-type Extra = { Key: string, Name: string, Line: string, EndsAt: number }
+-- Gift : le cadeau du tuto (Features.TutoGiftShown), à gauche des événements.
+type Extra = { Key: string, Name: string, Line: string, EndsAt: number, Gift: boolean? }
 export type Source = {
 	Collect: () -> ({ Extra }, { [string]: boolean }),
 	State: (key: string) -> string?,
@@ -1020,9 +1022,10 @@ end
 local function arrange(from: Source, list: { Entry }): { Entry }
 	local extras, given = from.Collect()
 	local events: { Entry }, others: { Entry } = {}, {}
+	local gifts: { Entry } = {}
 	for _, extra in extras do
 		local look = from.Look(extra.Key)
-		table.insert(events, {
+		table.insert(if extra.Gift then gifts else events, {
 			Key = extra.Key, Name = extra.Name, Line = extra.Line, Short = extra.Name, Color = YELLOW,
 			Icon = if look then look.Image else nil, EndsAt = extra.EndsAt,
 			Remaining = extra.EndsAt - Workspace:GetServerTimeNow(), Sig = tostring(math.floor(extra.EndsAt)),
@@ -1033,6 +1036,11 @@ local function arrange(from: Source, list: { Entry }): { Entry }
 		if not given[entry.Key] then
 			table.insert(if launched then events else others, entry)
 		end
+	end
+	for _, entry in gifts do
+		local look = from.Look(entry.Key)
+		entry.Lock = if look then look.Parent:FindFirstChild("Lock") else nil
+		table.insert(events, entry)
 	end
 	local out: { Entry } = {}
 	for _, entry in events do
@@ -1119,6 +1127,10 @@ local function finishPill(ui: PillUi)
 	if entry.Look and icon then
 		icon.Image, icon.ImageRectOffset, icon.ImageRectSize = entry.Look.Image, entry.Look.ImageRectOffset, entry.Look.ImageRectSize
 	end
+	if entry.Lock then
+		local lock = entry.Lock:Clone()
+		lock.Parent = frame -- montré avec l'image (dressPill)
+	end
 	if not entry.Event then
 		return
 	end
@@ -1148,7 +1160,7 @@ local function dressPill(ui: PillUi, entry: Entry, index: number)
 		ui.Frame.Size = UDim2.fromOffset(cellSize, cellSize)
 	end
 	local here = not entry.Empty
-	for _, name in { "Icon", "Glyph" } do
+	for _, name in { "Icon", "Glyph", "Lock" } do
 		local picture = ui.Frame:FindFirstChild(name)
 		if picture then
 			picture.Visible = here and (name == "Glyph" or ui.Image ~= nil)
