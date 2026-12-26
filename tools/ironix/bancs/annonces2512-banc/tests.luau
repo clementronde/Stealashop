@@ -307,7 +307,7 @@ if MODE == "zone" then
 	check(at(watch(2), "Zone") == 0, "sortie avant 0,25 s : rien")
 	-- Couleurs : zone 5, vitesse et force demandées ; vert ou rouge, et le mot à côté.
 	local Zones = requireModule(ReplicatedStorage.Shared.Config.Zones, "client")
-	local GREEN_, RED_, ORANGE_ = Color3.fromHex("#91F630"), Color3.fromHex("#E8413C"), Color3.fromHex("#FF8C1A")
+	local GREEN_, RED_, ORANGE_ = Color3.fromHex("#91F630"), Color3.fromHex("#FF7A75"), Color3.fromHex("#FF8C1A")
 	local need = Zones[5]
 	for _, case in {
 		{ 1, 1, GREEN_, GREEN_, "Easy", GREEN_ }, { 0.7, 1, RED_, GREEN_, "Medium", ORANGE_ }, { 1, 0.7, GREEN_, RED_, "Medium", ORANGE_ },

@@ -68,6 +68,7 @@ partie() { # <partie> ; écrit TMP/<partie>.txt
 		copie "$ROOT/src" "$copy" "$on" true
 		if [ -n "${MUTANT:-}" ]; then perl "$ME/mutant.pl" "$MUTANT" "$copy" || { echo "mutant pas posé" > "$TMP/$1.txt"; return; }; fi
 		mkdir -p "$TMP/avant-$1"; git -C "$ROOT" archive "$BASE" src | tar -x -C "$TMP/avant-$1"
+		sed -i 's/#E8413C"),/#FF7A75"),/' "$TMP/avant-$1/src/shared/AdvicePanel.luau" # 26/12 : rouge de Clément, seul écart voulu
 		bash "$ME/accorde-avant.sh" "$TMP/avant-$1/src"
 		copie "$TMP/avant-$1/src" "$TMP/avant-$1/copie" "$on" true
 		lancer "$copy" trace "$taille" "$neuf" "" "$TMP/t-$1-apres"; lancer "$TMP/avant-$1/copie" trace "$taille" "$neuf" "" "$TMP/t-$1-avant"

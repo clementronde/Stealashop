@@ -61,6 +61,7 @@ partie() { # <partie> ; écrit TMP/<partie>.txt
 	if [ "$mode" = trace ]; then
 		if ! git -C "$ROOT" cat-file -e "$BASE^{commit}" 2>/dev/null; then echo "SAUTÉ : commit $BASE absent, 0 vérification(s), 0 échec(s)" > "$TMP/$1.txt"; return; fi
 		mkdir -p "$TMP/avant-$1"; git -C "$ROOT" archive "$BASE" src | tar -x -C "$TMP/avant-$1"
+		sed -i 's/#E8413C"),/#FF7A75"),/' "$TMP/avant-$1/src/shared/AdvicePanel.luau" # 26/12 : rouge de Clément, seul écart voulu
 		copie "$TMP/avant-$1/src" "$TMP/avant-$1/copie" off
 		lancer "$copy" trace "$taille" "$TMP/t-$1-apres"; lancer "$TMP/avant-$1/copie" trace "$taille" "$TMP/t-$1-avant"
 		local n; n=$(grep -c '^T ' "$TMP/t-$1-avant.txt")

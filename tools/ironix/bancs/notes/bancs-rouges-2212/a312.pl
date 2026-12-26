@@ -757,6 +757,13 @@ Banner.ZoneIcon|ImageLabel|false|true|pas d'emblème de zone (L-1045)
 Banner.Band.Body.UIGradient|UIGradient|false|true|pas de couleur de zone (L-1045)
 Banner.ZoneName.Look|UIGradient|false|true|l'entrée de zone d'avant (L-1053)
 Banner.ZoneShadow|TextLabel|false|true|le nom de la zone sans son ombre (L-1053)
++ Screens UI_EventTop
+Looks.Gift_Z3_Hoverboard|Folder|false|true|ni case ni annonce pour le cadeau du tuto (TutoGiftShown)
++ Screens UI_TutoReward
+Stage.RewardLabel|TextLabel|false|true|l'écran ne dit pas que c'est une récompense (TutoGiftShown)
+Stage.UnlockHint|TextLabel|false|true|l'écran ne dit pas quand l'objet s'ouvre (TutoGiftShown)
++ Billboards BB_AntiTheft
+RewardLabel|TextLabel|false|true|pas de « Your reward » au-dessus du cadeau du tuto (posé caché ; TutoGiftShown)
 PHOTO
 my $lua = "PHOTO_2312 = [==========[\n$photo]==========]\n" . <<'LUA';
 do

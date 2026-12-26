@@ -47,11 +47,11 @@ for name, value in {
 	setFeature(name .. "Dev", value and name ~= "BaseShield", true)
 end
 if REVENGE then
-	patch("shared/Config/Monetization.luau", '{ Id = 0, Price = 19, Rarities', '{ Id = 9919, Price = 19, Rarities')
+	patch("shared/Config/Monetization.luau", '{ Id = 3752449856, Price = 19, Rarities', '{ Id = 9919, Price = 19, Rarities')
 	setFeature("RobuxShop", true)
 end
 if ACHAT then
-	patch("shared/Config/Monetization.luau", "BaseShield72h = 0", "BaseShield72h = 9103")
+	patch("shared/Config/Monetization.luau", "BaseShield72h = 3752449890", "BaseShield72h = 9103")
 	setFeature("RobuxShop", true)
 	setFeature("BaseShieldShop", true)
 	-- Ce que le reçu demande au profil en plus du faux DataService d'a32 : sauvegarde confirmée tout de suite.
