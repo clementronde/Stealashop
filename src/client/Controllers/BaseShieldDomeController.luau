@@ -51,6 +51,7 @@ type Dome = {
 	emitters: { ParticleEmitter },
 }
 type Cell = { at: CFrame, size: Vector3 }
+type Named = { name: string, cell: Cell }
 
 local BaseShieldDomeController = {}
 
@@ -102,7 +103,7 @@ end
 
 -- Les tuiles du dôme, du sol au sommet (attaches C001 à C277 de Root).
 local function cellsOf(dome: Dome): { Cell }
-	local found: { { name: string, cell: Cell } } = {}
+	local found: { Named } = {}
 	for _, point in dome.root:GetChildren() do
 		local radius = point:GetAttribute("CellRadius")
 		if point:IsA("Attachment") and type(radius) == "number" and string.match(point.Name, "^C%d+$") then
@@ -113,7 +114,7 @@ local function cellsOf(dome: Dome): { Cell }
 			})
 		end
 	end
-	table.sort(found, function(a, b): boolean
+	table.sort(found, function(a: Named, b: Named): boolean
 		return a.name < b.name
 	end)
 	local cells: { Cell } = {}
@@ -124,11 +125,9 @@ local function cellsOf(dome: Dome): { Cell }
 end
 
 local function placeTile(index: number, source: BasePart, cell: Cell, transparency: number): BasePart
-	local tile = pool[index]
-	if tile == nil then
-		tile = source:Clone()
-		pool[index] = tile
-	end
+	local known: BasePart? = pool[index]
+	local tile = known or source:Clone()
+	pool[index] = tile
 	tile.Color = source.Color
 	tile.Size = cell.size
 	tile.CFrame = cell.at
