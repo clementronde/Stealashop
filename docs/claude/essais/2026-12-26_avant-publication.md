@@ -4,6 +4,8 @@
 
 Remplace la partie « à jouer avant » de `2026-12-22_essais-cantin.md`. Le reste du dossier de publication est dans `docs/claude/publications/2026-12-23_prochaine-prod.md` (copie, nettoyage, retour arrière).
 
+**Joués par Cantin le 26/12 : essais 1 à 5 et 7 bons, sauf Open Now (essai 2), la vengeance et le bouclier (essai 6), pas pu être joués : Claude les vérifie.**
+
 ## Essai 1 : nouveau joueur, seul (25 min)
 
 - [ ] L'avatar casse l'écran de chargement, la caméra passe derrière lui, puis le tuto commence. Elle se rejoue à chaque retour dans le jeu. Si la casse ne se joue pas dans Studio (chargement trop lent), le dire. (`LoadingBreak`)
