@@ -63,6 +63,12 @@ local moments: any = (function(): any
 	return if module then (require :: any)(module) else nil
 end)()
 
+-- L-1057 : l'alarme de la boutique, qui se tait quand celle du verrou sonne. Absent (arbre d'un banc) : nil.
+local shopAlarm: any = (function(): any
+	local module = script.Parent:FindFirstChild("ShopAlarmController")
+	return if module then (require :: any)(module) else nil
+end)()
+
 local REFRESH = 0.2 -- s entre deux passages (les secondes affichées changent une fois par seconde)
 local REFRESH_PLACE = 0.05 -- s, L-1050 (RobbedCards) : une ligne à l'écran, qui cède la place aux cartes qui arrivent
 local STATES = LockTrap.States
@@ -177,6 +183,9 @@ local function soundAlarm(state: any)
 	end
 	if counting and moments and not LiveFeatures.On("LockDuelIntro") then
 		alarm = moments.Play(ALARM)
+		if alarm and shopAlarm then
+			shopAlarm.Silence()
+		end
 	end
 end
 

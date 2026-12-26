@@ -3,7 +3,9 @@
 # du monde. Vrais contrôleurs et vrai Shared/MomentSounds, sur les faux Roblox des bancs voisins :
 #   duel      (monde de duel2412) vrais LockTrapService, PvPService, LockDuelController ; vu par la voleuse, le propriétaire, un tiers ;
 #   nuit      (l898, partie hud) vrai HudController ;            vigile   (vigiles2212) vrai GuardLifeController ;
-#   alarme    (l796v3) vrais WindowController et ShatterController ;
+#   alarme    (l796v3) vrais WindowController, ShatterController, TheftAlertController et ShopAlarmController (Clément 26/12 :
+#             à la boutique du joueur braqué, plus dans la rue ; et la sonnerie cassée de la nuit) ;
+#   mut-<nom>  une règle de l'alarme cassée : au moins un échec attendu ;
 #   ouvriers  (ouvriers2212) vrai WindowRepairController, Cadence et Ouvriers de Clément ;
 #   source    simples lignes d'appel : quêtes de nuit, Fortune Vault, pièges.
 # Chaque partie : « pose » (sons posés, interrupteur allumé), « absent » (sons pas posés), « coupe » (posés, MomentSounds coupé).
@@ -85,12 +87,27 @@ vigile() {
 	awk '/^section\("A\. / { exit } { print }' "$v/tests.client.luau"
 	cat "$H/commun.luau" "$H/vigile.luau"
 }
+# Une règle de ShopAlarmController cassée dans la copie du faux Roblox.
+mutant() {
+	local a b
+	case "$1" in
+	sansfin) a='now >= ring.StopAt or ' b='' ;;
+	sansfrappe) a=' and player:GetAttribute(STUN) == nil' b='' ;;
+	partout) a='if bounds == nil or not near(bounds) then' b='if bounds == nil then' ;;
+	sansfondu) a='task.delay(FADE, function()' b='task.delay(0, function()' ;;
+	double) a='if rings[plot] then' b='if false then' ;;
+	esac
+	echo "do local k, a, b = 'client/Controllers/ShopAlarmController.luau', [[$a]], [[$b]] local i, j = string.find(SOURCES[k], a, 1, true) assert(i, 'mutant pas posé') SOURCES[k] = string.sub(SOURCES[k], 1, i - 1) .. b .. string.sub(SOURCES[k], j + 1) end"
+}
+MUTANTS="sansfin sansfrappe partout sansfondu double"
 alarme() {
 	local a="$B/notes/a44-banc/autres-bancs/a16-banc"
 	entete "$1"
-	cat "$a/stubs.luau" "$a/../../ext-carve.luau"
-	sources "$SRC" shared server/Services/WindowService.luau client/Controllers/WindowController.luau client/Controllers/ShatterController.luau
+	perl -0 -pe 's/(taskLib\.delay\(0\.5, function\(\)\r?\n\t\tif not rawget\(self, "_destroyed"\))/$1 and not self.Looped/ or die "Ended"; s/\n\t\tLayoutOrder = 0,/$&\n\t\tActive = false,/ or die "Active"; s/\n\tWeldConstraint = function\(\)/\n\tUITextSizeConstraint = function() return { MaxTextSize = 100, MinTextSize = 1 } end,$&/ or die "UITextSizeConstraint"; s/FieldOfView = 70 \}/FieldOfView = 70, CameraType = Enum.CameraType.Custom }/ or die "CameraType"; s/(\n\tHighlight = function\(\)\r?\n?\t*\s*return \{)/$1 DepthMode = Enum.HighlightDepthMode.AlwaysOnTop,/' "$a/stubs.luau" # un son en boucle ne finit pas ; Active, lu par l'alerte de vol
+	cat "$a/../../ext-carve.luau"
+	sources "$SRC" shared server/Services/WindowService.luau client/Controllers/UI client/Controllers/{Window,Shatter,TheftAlert,ShopAlarm}Controller.luau
 	moments "$1"
+	[ -z "${2:-}" ] || mutant "$2"
 	awk '/^-+ démarrage$/ { exit } { print }' "$a/tests.luau"
 	cat "$H/commun.luau" "$H/alarme.luau"
 }
@@ -118,6 +135,11 @@ jouer() { # <nom> <fonction> <mode> [qui] : quatre à la fois ; lu par `releve`
 releve() { # <nom>
 	local out line c f
 	out=$(cat "$T/$1.out")
+	case "$1" in alarme-mut-*)
+		total=$((total + 1))
+		if printf '%s\n' "$out" | grep -q "ÉCHEC" && printf '%s\n' "$out" | grep -q "^SONS "; then echo "  $1 : rouge comme attendu"; else echo "  ÉCHEC $1 : resté vert ou arrêté"; fails=$((fails + 1)); fi
+		return ;;
+	esac
 	line=$(printf '%s\n' "$out" | grep -oE "SONS [0-9]+ vérification\(s\), [0-9]+ échec\(s\)$" | tail -1)
 	if [ -z "$line" ]; then printf '%s\n' "$out" | grep -v PRINT | tail -15; echo "  $1 : ÉCHEC, arrêté avant la fin"; fails=$((fails + 1)); return; fi
 	if [ "${VERBOSE:-}" = 1 ]; then printf '%s\n' "$out"; else printf '%s\n' "$out" | grep -E "ÉCHEC" || true; fi
@@ -134,11 +156,12 @@ for part in ${*:-duel nuit vigile alarme ouvriers source}; do
 		for who in voleuse proprio tiers; do jouer "duel-pose-$who" duel pose $who; done
 		jouer duel-absent duel absent voleuse; jouer duel-coupe duel coupe voleuse ;;
 	source)
-		contient NightQuestController.luau 'Broken = "Alarm_Broken", DawnWon = "NightQuest_Win", DawnLost = "NightQuest_Lose"' "un son par bandeau de quête"
-		contient NightQuestController.luau 'HudMask\.SetShown\(gui, true\)\n\t\tif moments then\n\t\t\tmoments\.Play\(BAND_SOUNDS\[name\]\)' "joué quand le bandeau se montre"
+		contient NightQuestController.luau 'BAND_SOUNDS: \{ \[string\]: string \} = \{ DawnWon = "NightQuest_Win", DawnLost = "NightQuest_Lose" \}' "un son par bandeau de l'aube"
+		contient NightQuestController.luau 'HudMask\.SetShown\(gui, true\)\n\t\tif moments and BAND_SOUNDS\[name\] then\n\t\t\tmoments\.Play\(BAND_SOUNDS\[name\]\)' "joué quand le bandeau se montre"
 		contient FortuneTowerController.luau 'moments\.Has\("Vault_Land"\) then\n\t\tmoments\.Play\("Vault_Land", base\)\n\t\treturn\n\tend.{0,160}MarkerSounds\.play\(FortuneTower\.Cutscene\.ImpactSound, base\)' "Vault_Land remplace le son du camion, qui reste sans lui"
 		contient StoreHazardController.luau 'sound:Play\(\)\n\telseif moments and name == "WarnSound" then\n\t\tmoments\.Play\("Hazard_Warn", piece\.Box\)' "Hazard_Warn à l'annonce, sauf WarnSound dans la pièce" ;;
-	*) for m in pose absent coupe; do jouer "$part-$m" "$part" "$m"; done ;;
+	*) for m in pose absent coupe; do jouer "$part-$m" "$part" "$m"; done
+		[ "$part" != alarme ] || for m in $MUTANTS; do jouer "alarme-mut-$m" alarme pose "$m"; done ;;
 	esac
 done
 wait

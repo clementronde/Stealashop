@@ -29,7 +29,8 @@ local Decor = require(Folder:WaitForChild("Decor"))
 local Marker = require(Folder:WaitForChild("Marker"))
 local Show = require(Folder:WaitForChild("Show"))
 
--- L-1057 (Shared/MomentSounds, Features.MomentSounds) : un son par bandeau du propriétaire, quand il se montre. Absent : rien.
+-- L-1057 (Shared/MomentSounds, Features.MomentSounds) : le son des bandeaux de l'aube, quand ils se montrent (la panne sonne à la boutique :
+-- ShopAlarmController). Absent : rien.
 local moments: any = (function(): any
 	local module = Shared:FindFirstChild("MomentSounds")
 	if module == nil or not module:IsA("ModuleScript") then
@@ -38,7 +39,7 @@ local moments: any = (function(): any
 	local ok, result = pcall(require, module :: any)
 	return if ok and type(result) == "table" then result else nil
 end)()
-local BAND_SOUNDS = { Broken = "Alarm_Broken", DawnWon = "NightQuest_Win", DawnLost = "NightQuest_Lose" }
+local BAND_SOUNDS: { [string]: string } = { DawnWon = "NightQuest_Win", DawnLost = "NightQuest_Lose" }
 
 local REFRESH = 0.25 -- s entre deux passages
 local OWNER = "AlarmBroken" -- nom dans la file du haut et le masque du HUD
@@ -118,7 +119,7 @@ local function showBand(name: string, state: string)
 		paintBand(name, object)
 		object.Visible = true
 		HudMask.SetShown(gui, true)
-		if moments then
+		if moments and BAND_SOUNDS[name] then
 			moments.Play(BAND_SOUNDS[name])
 		end
 		Show.Enter(object)

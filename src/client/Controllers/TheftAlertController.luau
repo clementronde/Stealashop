@@ -173,6 +173,11 @@ local INTRUSION_TEXT = "SHOP"
 local FALLBACK_NAME = "TheftAlertV0" -- écran de repli, fait par le code tant que UI_TheftAlert manque
 local HIGHLIGHT_NAME = "TheftAlertHighlight"
 local SIREN_NAME = "TheftAlertSiren"
+-- L-1057 : absent (arbre d'un banc) : nil, la sirène d'avant.
+local shopAlarm: any = (function(): any
+	local module = script.Parent:FindFirstChild("ShopAlarmController")
+	return if module then (require :: any)(module) else nil
+end)()
 local DISPLAY_ORDER = 20 -- au-dessus du HUD et des autres écrans
 local ALERT_RED = Color3.fromHex("#E8413C") -- rouge « fermer » de la planche 10.6, celui de StolenOutline
 local TEXT_COLOR = Color3.new(1, 1, 1)
@@ -681,6 +686,9 @@ end
 
 local function startSiren()
 	stopSiren()
+	if shopAlarm and shopAlarm.RingOwn() then
+		return -- L-1057 (Clément 26/12) : l'alarme de sa boutique, à la place de la sirène
+	end
 	local name = PvP.AlertSirenSound
 	local template = MarkerSounds.find(name)
 	if template == nil then
@@ -884,6 +892,9 @@ end
 local function hideAll()
 	shown = false
 	stopSiren()
+	if shopAlarm then
+		shopAlarm.StopOwn()
+	end
 	for _, thief in keysOf(glows) do
 		removeGlow(thief)
 	end
