@@ -93,6 +93,19 @@ if PASS == "on" then
 	advance(3)
 	check(Shop.TreadmillLevel(ana) == levelNow + 1, "essai suivant, tout de suite : livré")
 
+	section("copie d'un objet volé : seulement quand son service la propose")
+	local COPY19 = 3750636395 -- Revenge1 du DEV
+	local copies = 0
+	local kept = { MS.Revenge.problem, MS.Revenge.grant }
+	MS.Revenge.problem = function() return nil end
+	MS.Revenge.grant = function() copies += 1 return "copie (banc)" end
+	ask(ana, COPY19, false)
+	check(copies == 0, "demandée par le client seul : rien")
+	check(MS.TestBuy.prompt(ana, COPY19, false) == true, "proposée par le serveur : achat d'essai")
+	advance(3)
+	check(copies == 1 and #MARKET.prompts == 0 and sum(ana) == 0, `une copie, sans fenêtre ni trace d'achat ({copies})`)
+	MS.Revenge.problem, MS.Revenge.grant = kept[1], kept[2]
+
 	section("départ juste après l'achat")
 	local gil = join("Gil", newProfile8(), 405)
 	advance(3)
@@ -179,6 +192,71 @@ elseif PASS == "offres" then
 	ask(ana, LUCKS4, false)
 	check(luckNow() == 4, `×4 quand ×2 tourne : donné ({tostring(luckNow())})`)
 	check(#MARKET.prompts == 0 and sum(ana) == 0 and #WEEKLY == 0, "aucune fenêtre, rien de noté")
+elseif PASS == "opennow" then
+	-- Attentes réglées à la main (GetWaiting, SkipWait du banc a520 : vrais) ; vrai palier proposé, vrais reçus, vrai crédit.
+	local OPEN3, OPEN4 = 3735788351, 3735788532 -- 59 R$ (480 s) et 99 R$ (1 440 s)
+	local Unbox = serverModule("UnboxService")
+	local wait = {} -- [uid] = secondes restantes
+	Unbox.GetWaiting = function()
+		local list = {}
+		for uid, left in wait do list[uid] = WS:GetServerTimeNow() + left end
+		return list
+	end
+	Unbox.SkipWait = function(_, uid, seconds)
+		if wait[uid] == nil then return nil end
+		wait[uid] -= seconds
+		local left = wait[uid]
+		if left <= 0 then wait[uid] = nil end
+		return math.max(left, 0)
+	end
+	local ana = join("Ana", newProfile8(), 401)
+	advance(3)
+	local count = 0
+	local function pay(player, id)
+		count += 1
+		local name = `OUVRE-{count}`
+		local first = settle(receipt(player, id, name), 5) == GRANTED
+		return first and settle(receipt(player, id, name), 5) == GRANTED -- rejoué aussitôt : jamais deux fois
+	end
+	local function credit(player) return math.round(data(player).Monetization.OpenNowCredit or 0) end
+	local function offered() local last = MARKET.prompts[#MARKET.prompts] return last and last.id end
+
+	section("achat normal : l'objet visé s'ouvre, une fois")
+	wait = { A = 400, B = 1200 }
+	check(Unbox.OfferSkip(ana, "A", 400) == true and offered() == OPEN3, "Légendaire, 400 s : fenêtre à 59 R$")
+	check(pay(ana, OPEN3) and wait.A == nil and math.round(wait.B or 0) == 1200 and credit(ana) == 0, `A ouvert, B intact, pas de crédit ({credit(ana)})`)
+	check(Unbox.OfferSkip(ana, "B", 1200) == true and offered() == OPEN4, "Secret, 1 200 s : fenêtre à 99 R$")
+	check(pay(ana, OPEN4) and wait.B == nil and credit(ana) == 0, "B ouvert")
+
+	section("objet volé pendant l'achat : tout le temps payé est gardé")
+	wait = { A = 1200, B = 8 }
+	Unbox.OfferSkip(ana, "A", 1200)
+	wait.A = nil
+	check(pay(ana, OPEN4) and math.round(wait.B or 0) == 8 and credit(ana) == 1440, `99 R$ : 1 440 s gardées, B pas touché ({credit(ana)})`)
+	data(ana).Monetization.OpenNowCredit = 0
+	wait = { A = 1200 }
+	Unbox.OfferSkip(ana, "A", 1200)
+	wait.A = nil
+	check(pay(ana, OPEN4) and credit(ana) == 1440, "pareil sans autre objet")
+	data(ana).Monetization.OpenNowCredit = 0
+
+	section("deux fenêtres : chacune ouvre son objet")
+	wait = { A = 482, B = 1300 }
+	Unbox.OfferSkip(ana, "A", 482)
+	check(offered() == OPEN4, "A, 482 s : 99 R$")
+	Unbox.OfferSkip(ana, "A", 479)
+	check(offered() == OPEN3, "A, 479 s : 59 R$")
+	check(pay(ana, OPEN4) and wait.A == nil and math.round(wait.B or 0) == 1300, "première fenêtre payée : A s'ouvre, pas B")
+	data(ana).Monetization.OpenNowCredit = 0
+
+	section("reçu arrivé sur un autre serveur : objet visé inconnu")
+	local ben = join("Ben", newProfile8(), 402)
+	advance(3)
+	wait = { C = 40 }
+	check(pay(ben, OPEN4) and wait.C == nil and credit(ben) == 1400, `C ouvert, le reste gardé ({credit(ben)})`)
+	wait = { C = 1200 }
+	data(ben).Monetization.OpenNowCredit = 0
+	check(pay(ben, OPEN3) and math.round(wait.C or 0) == 720 and credit(ben) == 0, "C raccourci de 8 min, rien de plus")
 elseif PASS == "coupe" then
 	section("interrupteur éteint : comme avant")
 	check(WS:GetAttribute("TestPurchases") == nil, "rien d'annoncé aux clients")

@@ -418,7 +418,10 @@ local function onBuy(player: Player, theftId: any)
 	end
 	opened[player] = theftId
 	local ok, err = pcall(function()
-		MarketplaceService:PromptProductPurchase(player, offer.Id)
+		local testBuy = MonetizationService.TestBuy -- achat d'essai dans Studio, place du DEV ; absent : bouchon d'un banc
+		if testBuy == nil or not testBuy.prompt(player, offer.Id, false) then
+			MarketplaceService:PromptProductPurchase(player, offer.Id)
+		end
 	end)
 	if not ok then
 		warn(`[RevengeService] fenêtre d'achat {offer.Key} : {err}`)

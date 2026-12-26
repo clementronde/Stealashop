@@ -97,4 +97,25 @@ check(steal(bob, plot, 3) or (breakDoor(bob, plot) and steal(bob, plot, 3)), "3a
 kill(bob)
 advance(1)
 check(#to("RevengeOffer", ada) == 1 and #to("StealWin", bob) == 1, "3b rendues : ni offre ni StealWin")
+
+section("4 achat d'essai dans Studio : à la place de la fenêtre")
+local carlData = newProfile() -- un autre voleur : une copie par jour entre deux joueurs
+carlData.Monetization = carlData.Monetization or {}
+local carl = join("Carl", carlData)
+advance(3.1)
+check(steal(carl, plot, 3) or (breakDoor(carl, plot) and steal(carl, plot, 3)), "4a Carl prend les Nouilles")
+runHome(carl, plot, SPEED)
+advance(0.5)
+local again = to("RevengeOffer", ada)[2] or {}
+check(again[1] ~= nil, "4b une nouvelle offre")
+local asked = {}
+Money.TestBuy = { prompt = function(player, id, isPass)
+	table.insert(asked, { player, id, isPass })
+	return true
+end }
+local before = #PROMPTS
+fireAs(ada, "RevengeBuy", again[1])
+flush()
+advance(0.5)
+check(#asked == 1 and asked[1][1] == ada and asked[1][2] == 9919 and asked[1][3] == false and #PROMPTS == before, "4c demandé à l'essai, aucune fenêtre de Roblox")
 summary("banc revenge2212 vrai")

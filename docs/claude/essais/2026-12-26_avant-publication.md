@@ -115,9 +115,9 @@ Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces points
 | Bouclier 1 h, 24 h, 72 h | 19, 59, 119 | 3752449877, 3752449881, 3752449890 |
 
 **Le jour même, dans cet ordre** (Claude le fait, place PROD ouverte dans Studio, après le « oui, publie ») :
-1. juste avant de publier : l'ancienne passe 2130518376 devient « ×8 Luck » à **99 R$, jamais 19** ;
+1. juste avant de publier : l'ancienne passe 2130518376 devient « ×8 Luck » à **99 R$, jamais 19** ; mettre en vente les 3 copies volées et les 3 boucliers (tant que la version n'est pas sortie, rien ne les propose ; après, une offre affichée mais pas en vente ne s'achète pas) ;
 2. publier la copie, redémarrer les serveurs ;
-3. renommer 2133098066 en « ×2 Luck », mettre en vente les 5 passes, les 6 produits ci-dessus et les 18 cadeaux ;
+3. renommer 2133098066 en « ×2 Luck », mettre en vente les 5 passes et les 18 cadeaux ;
 4. une fois tous les anciens serveurs fermés : Lock 10 min et son cadeau hors vente (le bouclier les remplace), et les 9 produits de serveur.
 
 Le code fait l'échange ×2 / ×8 tout seul quand `LuckLadder` s'allume. Une fois allumé en PROD, ne plus l'éteindre. Les images des 12 produits sont prêtes (`docs/claude/produits-prod-2026-12-26/`) : à mettre en DEV et en PROD, le ×8 compris, qui porte aujourd'hui celle du ×2.
@@ -127,5 +127,5 @@ Le code fait l'échange ×2 / ×8 tout seul quand `LuckLadder` s'allume. Une foi
 1. Claude passe à `true` ce qui est validé, relance les bancs, contrôle les écrans contre les réglages de la PROD, pousse. Cette version est figée.
 2. Clément arrête toute pose dans le DEV (heure à lui donner).
 3. Cantin enregistre une copie locale de la place ; Claude la nettoie (`_PREVIEW_ZONES`, `_INBOX_CLEMENT`, `MapBackups`, `L976_DEV_HubZ1`… ; garder tout `_ZonesAVenir`, zones 7 à 12, et `ReplicatedStorage/SAS61AudioDev`, les sons de l'ouverture : L-1057) et la contrôle ; Play d'une minute.
-4. Cantin dit « oui, publie », publie la copie en PROD, met les nouveaux produits en vente, puis redémarre les serveurs.
+4. Cantin dit « oui, publie », publie la copie en PROD, puis redémarre les serveurs ; mises en vente : ordre du jour J plus haut.
 5. T-908 (essai gratuit ×2 Cash) et un vrai achat, en PROD.

@@ -579,7 +579,7 @@ function MonetizationService.TestBuy.prompt(player: Player, id: number, isPass: 
 	if not MonetizationService.TestBuy.on() then
 		return false
 	end
-	task.defer(MonetizationService.TestBuy.run, player, id, isPass)
+	task.defer(MonetizationService.TestBuy.run, player, id, isPass, true)
 	return true
 end
 -- L'attribut du Workspace suit l'interrupteur, à chaud compris : coupé, les clients rouvrent la fenêtre de Roblox.
@@ -3480,9 +3480,9 @@ local function isFloorItem(player: Player, uid: string): boolean
 	return ok and item ~= nil
 end
 
--- a520 (L-410) : objet visé par la dernière fenêtre d'Open Now ouverte par E (offerLockedSkip), avec l'Id du palier
--- proposé ; servi une fois par le reçu de ce même palier, oublié au départ du joueur (rien n'est sauvegardé).
-local skipTargets: { [Player]: { uid: string, id: number } } = {}
+-- a520 (L-410) : objet visé par la dernière fenêtre d'Open Now ouverte par E (offerLockedSkip), par Id du palier proposé ;
+-- servi une fois par le reçu de ce même palier, oublié au départ du joueur (rien n'est sauvegardé).
+local skipTargets: { [Player]: { [number]: string } } = {}
 
 -- a520 (L-410) : UnboxService.OfferSkip. Le serveur choisit le palier d'après l'attente réelle de l'objet
 -- (Monetization.LockedSkipTier) et ouvre la fenêtre d'achat ; rien n'est donné ici (le reçu, idempotent, le fait).
@@ -3504,25 +3504,33 @@ local function offerLockedSkip(player: Player, itemUid: string, remaining: numbe
 		warn(`[MonetizationService] fenêtre d'Open Now pour {player.Name} : {err}`)
 		return false
 	end
-	skipTargets[player] = { uid = itemUid, id = tier.Id }
+	local targets = skipTargets[player] or {}
+	targets[tier.Id] = itemUid
+	skipTargets[player] = targets
 	log(`{player.Name} : E sur l'objet {itemUid} sous antivol ({duration(remaining)} restantes) : Open Now {tier.Price} R$ proposé`)
 	return true
 end
 
 local function grantOpenNow(player: Player, data: Data, tier: Tier): string
 	local bench = longestWait(player)
-	-- a520 (L-410) : reçu du palier proposé par E : le temps va à l'objet visé, s'il attend encore.
-	local target = skipTargets[player]
-	if target and target.id == tier.Id then
-		skipTargets[player] = nil
-		if UnboxService.GetWaiting(player)[target.uid] ~= nil then
-			bench = target.uid
-		end
+	-- a520 (L-410) : reçu du palier proposé par E : le temps va à l'objet visé. 26/12 : volé ou ouvert entre-temps, tout le temps payé
+	-- est gardé (crédit plus bas), jamais dépensé sur un autre objet.
+	local targets = skipTargets[player]
+	local target = if targets then targets[tier.Id] else nil
+	if targets and target then
+		targets[tier.Id] = nil
+		bench = if UnboxService.GetWaiting(player)[target] ~= nil then target else nil
 	end
 	if bench then
+		-- Objet visé inconnu (reçu arrivé sur un autre serveur) : ce que l'objet qui attend le plus n'a pas utilisé est gardé aussi.
+		local spare = if target then 0 else tier.Skip - math.max((UnboxService.GetWaiting(player)[bench] or 0) - serverNow(), 0)
 		local isItem = isFloorItem(player, bench) -- vague 31 : l'antivol d'un objet au sol, même chemin
 		local left = UnboxService.SkipWait(player, bench, tier.Skip)
 		if left then
+			if spare >= 1 then
+				local kept = monetizationOf(data) :: MonetizationData
+				kept.OpenNowCredit = finite(kept.OpenNowCredit) + spare
+			end
 			if left <= 0 then
 				notify(player, if isItem then MESSAGES.OpenNowUnlocked else MESSAGES.OpenNowReady)
 			else
@@ -4129,15 +4137,16 @@ function MonetizationService.TestBuy.ask(player: Player, id: any, isPass: any)
 end
 
 -- 26/12 : livre un achat d'essai (TestBuy.prompt, TestBuy.ask).
--- Cadeau, copie d'un objet volé, offre selon l'endroit, pub : refusés, leur service doit d'abord avoir proposé l'achat. Yield.
-function MonetizationService.TestBuy.run(player: Player, id: any, isPass: any)
+-- Cadeau, offre selon l'endroit, pub : refusés, leur service doit d'abord avoir proposé l'achat ; copie d'un objet volé : seulement
+-- quand RevengeService la propose (`proposed`, TestBuy.prompt). Yield.
+function MonetizationService.TestBuy.run(player: Player, id: any, isPass: any, proposed: boolean?)
 	local self = MonetizationService.TestBuy
 	if not self.on() or type(id) ~= "number" or player.Parent ~= Players then
 		return
 	end
 	local pass = if isPass == true then passesById[id] else nil
 	local sale = if isPass == true then nil else salesById[id]
-	if pass == nil and (sale == nil or sale.gift ~= nil or sale.revenge ~= nil or sale.context ~= nil or sale.ad) then
+	if pass == nil and (sale == nil or sale.gift ~= nil or (sale.revenge ~= nil and proposed ~= true) or sale.context ~= nil or sale.ad) then
 		warn(`[MonetizationService] achat d'essai : {if isPass == true then "gamepass" else "produit"} {id} pas en vente ici, rien donné`)
 		return
 	end

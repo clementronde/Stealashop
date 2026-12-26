@@ -6,6 +6,7 @@
 #   publie      jeu DEV publié (hors Studio) ; prod, test, lab : ces jeux ouverts dans Studio ; autreplace : autre place du jeu DEV.
 #               Interrupteur FORCÉ allumé : rien n'est donné sans reçu de Roblox ;
 #   offres      comme « on », offres de serveur remises en boutique : l'escalier des Server Luck ;
+#   opennow     vrais reçus d'Open Now à 59 et 99 R$ : objet visé, volé pendant l'achat, deux fenêtres, autre serveur : jamais de temps perdu ;
 #   client      vrai RobuxShopController (écran du banc luckpaliers) : la demande part au serveur, ou la fenêtre de Roblox s'ouvre ;
 #   mut-*       une garde du vrai code retirée : au moins un échec attendu.
 #   bash run.sh [racine du dépôt] [passes…]      VERBOSE=1 : sortie complète
@@ -63,7 +64,7 @@ prepare() { # prepare <copie> <passe> <mutant>
 	case "$2" in
 		on | client) ;;
 		offres) flag "$F" ServerOffersHidden false && flag "$F" ServerOffersHiddenDev false || return 1 ;;
-		coupe) flag "$F" TeamTestPurchasesDev false || return 1 ;;
+		coupe | opennow) flag "$F" TeamTestPurchasesDev false || return 1 ;;
 		*) flag "$F" TeamTestPurchases true || return 1 ;;
 	esac
 	case "$3" in
@@ -79,18 +80,23 @@ prepare() { # prepare <copie> <passe> <mutant>
 		bouton) subst "$S" 'MonetizationService\.LevelSkip\.finished\(player\.UserId, id, false\)' 'local _ = nil' ;;
 		chaud) subst "$S" 'MonetizationService\.Audit\.live\.OnChanged\(MonetizationService\.TestBuy\.publish\)' 'local _ = nil' ;;
 		profil) subst "$S" 'tested\[pass\.Key\] = true' 'local _ = nil' ;;
+		vole) subst "$S" '(?<=\[target\] ~= nil then target else )nil' 'bench' ;;
+		reste) subst "$S" 'if spare >= 1 then' 'if false then' ;;
+		cible) subst "$S" 'local targets = skipTargets\[player\] or \{\}' 'local targets = {}' ;;
+		copie) subst "$S" '\(sale\.revenge ~= nil and proposed ~= true\)' 'false' ;;
 		regle) subst "$S" 'if \(pass ~= nil and Monetization\.IsLuckPass\(pass\.Key\)\) or \(sale ~= nil and isPaidRandom\(sale\)\) then' 'if false then' ;;
 		*) echo "  mutant inconnu : $3"; return 1 ;;
 	esac
 }
 SERVICES="shared server/Services/QuestService.luau server/Services/WheelService.luau server/Services/Prize server/Services/RewardService.luau server/Services/InventoryService.luau server/Services/IndexService.luau server/Services/MonetizationService.luau server/Services/DataService.luau server/Services/DisplayService.luau server/Services/PlotService.luau server/Services/TrainingService.luau server/Services/UnboxService.luau server/Services/StatsService.luau server/Services/ToolService.luau server/Services/ShopService.luau server/Services/CosmeticService.luau client/Controllers/RewardsController.luau client/Controllers/QuestController.luau client/Controllers/WheelController.luau client/Controllers/UI client/Controllers/UnboxController.luau client/Controllers/InventoryController.luau client/Controllers/Unbox"
-for NAME in ${*:-on offres coupe publie prod test lab autreplace client mut-studio mut-place mut-jeu mut-classement mut-trace mut-profil mut-regle mut-etage mut-retiree mut-palier mut-bouton mut-chaud}; do
+for NAME in ${*:-on offres opennow coupe publie prod test lab autreplace client mut-studio mut-place mut-jeu mut-classement mut-trace mut-profil mut-regle mut-etage mut-retiree mut-palier mut-bouton mut-chaud mut-copie mut-vole mut-reste mut-cible}; do
 	MUT=""
 	PASS="$NAME"
 	case "$NAME" in
 		mut-studio) MUT=studio PASS=publie ;;
 		mut-place) MUT=place PASS=autreplace ;;
 		mut-jeu) MUT=jeu PASS=lab ;;
+		mut-vole | mut-reste | mut-cible) MUT="${NAME#mut-}" PASS=opennow ;;
 		mut-palier) MUT=palier PASS=offres ;;
 		mut-*) MUT="${NAME#mut-}" PASS=on ;;
 	esac
