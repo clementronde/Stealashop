@@ -27,7 +27,7 @@
 -- part aussi vers le serveur, une seule fois, au plus tôt LoadingConfig.ShieldSignalAfter s de jeu : la boutique du joueur,
 -- cachée et protégée pendant son chargement, apparaît alors pour tout le monde, volable quelques secondes après (Services/PvP/LoadingShield).
 -- L-1004 (Clément et Cantin 22/12, Features.LoadingBreak / LoadingBreakDev, vrai déroulé seulement) : l'arrivée dans le jeu,
--- LoadingBreak (même dossier) : première visite, l'avatar du joueur casse l'écran à 90 % ; ensuite, demi-tour de caméra à
+-- LoadingBreak (même dossier) : à chaque visite, l'avatar du joueur casse l'écran à 90 % ; pas prêt : demi-tour de caméra à
 -- 100 %. Elle demande la fermeture à ce script, qui reste seul à fermer (finish) : fin, SKIP (visible et actif dès le début
 -- de la séquence), erreur ou garde-fou LoadingConfig.Break.Guard. À 100 %, LoadingFinished part tout de suite : la
 -- protection de la boutique ne dure pas plus longtemps ; LoadingDone attend la fermeture. Coupé : rien de tout ça.

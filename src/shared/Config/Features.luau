@@ -5316,9 +5316,9 @@ local Features = {
 	-- false = comme avant.
 	OfflineDoubleFix = false,
 	OfflineDoubleFixDev = true,
-	-- L-1004 (Clément, validé sur film ; Cantin 22/12 : « Oui, au DEV ») : arrivée dans le jeu. Première visite, l'avatar du joueur
+	-- L-1004 (Clément, validé sur film ; Cantin 22/12 : « Oui, au DEV ») : arrivée dans le jeu. À chaque visite (Clément 26/12), l'avatar du joueur
 	-- casse l'écran de chargement à 90 % (ReplicatedFirst/First/LoadingBreak, Root/Shards de Clément, animation LoadingBreak),
-	-- puis demi-tour de caméra ; visites suivantes, le demi-tour seul. ArrivalService tient « déjà vue » dans le profil. Lu à
+	-- puis demi-tour de caméra ; avatar pas prêt, le demi-tour seul. ArrivalService tient « déjà vue » dans le profil. Lu à
 	-- l'arrivée du joueur ; demande LoadingReal. Première minute du joueur : DEV seul jusqu'au test joué.
 	-- false = l'écran de chargement d'aujourd'hui, à l'identique, et aucun champ de profil écrit.
 	LoadingBreak = false,

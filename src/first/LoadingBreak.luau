@@ -2,13 +2,14 @@
 -- LoadingBreak (L-1004, Clément et Cantin 22/12 ; Features.LoadingBreak / LoadingBreakDev) : l'arrivée dans le jeu, jouée par
 -- LoadingScreen (même dossier) par-dessus la fin de son vrai déroulé. Note de Clément, qui fait foi :
 -- docs/claude/notes/2026-12-22_arrivee_casse_chargement.md. Valeurs : LoadingConfig.Break.
---   Première visite (attribut LoadingBreakSeen du Player à false, posé par ArrivalService) : à 90 %, une copie LOCALE de l'avatar
+--   À chaque visite (Clément 26/12 ; avant, la première seulement) : à 90 %, une copie LOCALE de l'avatar
 --     du joueur joue LoadingBreak derrière l'écran, qui se casse comme une vitre (Root/Shards de Clément) : aux Impact, aux Grab
 --     et aux Release de l'animation, comptés dans l'ordre ; puis les derniers morceaux tombent, la caméra fait un demi-tour et
 --     le vrai personnage reprend la place de la copie.
---   Visites suivantes (attribut à true) : à 100 %, seulement le demi-tour, sur le vrai personnage, pendant le fondu de l'écran.
---   Attribut absent, ReducedMotionEnabled, ou quelque chose qui n'est pas prêt PrepareWait s après 90 % : rien, l'écran se ferme
---     comme d'habitude (la casse jamais vue se rejouera à la visite suivante).
+--   Quelque chose qui n'est pas prêt PrepareWait s après 90 % (avatar, zone, vitre…) : à 100 %, seulement le demi-tour, sur le
+--     vrai personnage, pendant le fondu de l'écran.
+--   Attribut LoadingBreakSeen du Player absent (ArrivalService n'a pas répondu) ou ReducedMotionEnabled : rien, l'écran se ferme
+--     comme d'habitude. Sa valeur (casse déjà vue) ne change plus rien ici : gardée dans le profil pour la suite.
 -- Rien n'est envoyé aux autres joueurs. Ce module ne ferme jamais l'écran lui-même : il le demande (context.leave), et
 -- LoadingScreen, à CHAQUE fermeture (fin, SKIP, erreur, garde-fou), appelle Restore, qui rend tout : caméra, HUD, personnage.
 --
@@ -707,6 +708,15 @@ function LoadingBreak.new(context: Context): any
 		end)
 	end
 
+	-- Le demi-tour seul, à 100 %.
+	local function turnOnly()
+		if living() and readForward() then
+			start()
+		else
+			context.leave(config.FadeTime)
+		end
+	end
+
 	-- La vitre, la zone et la copie : chaque tour dit ce qui manque encore ; nil, tout est prêt.
 	local function prepare()
 		local streams, images = 0, false
@@ -817,13 +827,14 @@ function LoadingBreak.new(context: Context): any
 			end
 			if broken ~= nil or (limit ~= nil and os.clock() >= limit) then
 				gaveUp = true
-				warn(`[LoadingBreak] pas de casse cette fois, entrée normale : {broken or reason}`)
+				kind = "later"
+				warn(`[LoadingBreak] pas de casse cette fois, demi-tour seul : {broken or reason}`)
 				if copy ~= nil then
 					copy:Destroy()
 					copy = nil
 				end
 				if full then
-					context.leave(config.FadeTime)
+					guarded(turnOnly)()
 				end
 				return
 			end
@@ -841,7 +852,7 @@ function LoadingBreak.new(context: Context): any
 			return "none"
 		end
 		findModules()
-		return if seen then "later" else "first"
+		return "first"
 	end
 
 	local arrival = {}
@@ -869,16 +880,10 @@ function LoadingBreak.new(context: Context): any
 		if running then
 			return true
 		elseif kind == "first" and not gaveUp then
-			full = true -- encore un instant pour préparer (deadline), puis la casse, ou l'entrée normale
+			full = true -- encore un instant pour préparer (deadline), puis la casse, ou le demi-tour seul
 			return true
 		elseif kind == "later" then
-			task.delay(config.BarTweenTime, guarded(function() -- la barre finit de se remplir
-				if living() and readForward() then
-					start()
-				else
-					context.leave(config.FadeTime)
-				end
-			end))
+			task.delay(config.BarTweenTime, guarded(turnOnly)) -- la barre finit de se remplir
 			return true
 		end
 		return false
@@ -953,7 +958,7 @@ function LoadingBreak.new(context: Context): any
 					hudMask.Pop(MASK_KEY)
 				end)
 			end
-			if kind == "first" and (impacts > 0 or skipped) then
+			if kind == "first" and (impacts > 0 or skipped) and player:GetAttribute(B.SeenAttribute) ~= true then
 				reportSeen()
 			end
 		end

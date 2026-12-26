@@ -3,10 +3,10 @@
 -- serveur : ce joueur a-t-il déjà vu son avatar casser l'écran de chargement (src/first/LoadingBreak) ?
 --   - profil chargé : attribut LoadingBreakSeen du Player (true : déjà vue), posé avant ProfileLoaded (les écouteurs
 --     de DataService passent avant), donc connu du client avant la fin de son chargement ;
---   - casse à voir : attribut LoadingBreakAvatar à true quand l'avatar est complet (CharacterAppearanceLoaded ne se déclenche que
+--   - à chaque visite (Clément 26/12, la casse se rejoue) : attribut LoadingBreakAvatar à true quand l'avatar est complet (CharacterAppearanceLoaded ne se déclenche que
 --     sur le serveur) : la casse montre l'avatar du joueur tel quel, jamais à moitié habillé ;
 --   - remote LoadingBreakSeen : champ LoadingBreakSeen du profil à true, une seule fois.
--- Le client peut mentir sans conséquence : le champ ne sert qu'à choisir SA propre arrivée (la revoir, ou ne pas la voir) ;
+-- Le client peut mentir sans conséquence : le champ ne dit que s'il a déjà vu SA propre arrivée ;
 -- ni argent, ni stat, ni autre joueur n'en dépend. Interrupteur coupé : aucun attribut, aucune écriture.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -40,11 +40,8 @@ local function onProfileLoaded(player: Player)
 	if data == nil or not LiveFeatures.On(FEATURE) then
 		return
 	end
-	local seen = data.LoadingBreakSeen == true
-	player:SetAttribute(SEEN_ATTRIBUTE, seen)
-	if not seen then
-		watchAvatar(player)
-	end
+	player:SetAttribute(SEEN_ATTRIBUTE, data.LoadingBreakSeen == true)
+	watchAvatar(player)
 end
 
 local function onSeen(player: Player)

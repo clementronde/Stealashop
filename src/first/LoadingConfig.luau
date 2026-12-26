@@ -124,10 +124,10 @@ local LoadingConfig: LoadingConfig = {
 	-- note de Clément du 22/12 et son film (tools/clement/ui_chargement_film_prep_2026-12-22.luau).
 	Break = {
 		At = 0.9, -- la casse part à 90 %
-		SeenAttribute = "LoadingBreakSeen", -- attribut du Player (ArrivalService) : true, casse déjà vue ; absent : rien
+		SeenAttribute = "LoadingBreakSeen", -- attribut du Player (ArrivalService) : true, casse déjà vue ; absent : ni casse ni demi-tour
 		AvatarAttribute = "LoadingBreakAvatar", -- attribut du Player (ArrivalService) : avatar complet (vêtements, accessoires)
 		SeenRemote = "LoadingBreakSeen", -- remote, à la fin de la casse
-		PrepareWait = 2.5, -- V0 : passé ce temps après 90 %, plus de casse si l'avatar, la zone ou les images ne sont pas là
+		PrepareWait = 2.5, -- V0 : passé ce temps après 90 %, demi-tour seul si l'avatar, la zone ou les images ne sont pas là
 		Guard = 9, -- V0 : s après le début (ou 100 %), on entre dans le jeu quoi qu'il arrive
 		StreamWait = 5, -- V0 : délai donné à RequestStreamAroundAsync (devant et derrière le joueur)
 		StillTime = 0.3, -- V0 : le personnage ne bouge plus depuis ce temps (posé par le serveur)

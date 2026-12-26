@@ -202,36 +202,48 @@ for _, case in {
 	delivered(w, label)
 end
 
--- 3. Visites suivantes : seulement le demi-tour, à 100 % (3,5 s), sur le vrai personnage ---------------------------------
+-- 3. Visites suivantes (Clément 26/12) : la même casse, à chaque visite -------------------------------------------------
 do
 	local w = launch({ seen = true })
-	at(3.4)
-	check(w.camera.CameraType == "CameraType.Custom", "visite suivante : rien à 90 %")
 	local t0 = untilStart(w, 6)
-	check(t0 ~= nil and near(t0, 3.78, 0.12), "visite suivante : part à 100 %, barre pleine", t0)
+	check(t0 ~= nil and t0 >= 3 and t0 <= 3.2, "retour : la casse part à 90 %", t0)
 	local root = screenOf(w).Root
-	check(copyIn(w) == nil and w.character.Head.LocalTransparencyModifier == 0 and root:FindFirstChild("Shards") == nil, "visite suivante : ni copie ni vitre, vrai personnage visible")
-	check(close3(w.camera.CFrame.Position, 102.8826, 3.2, 33.6522), "visite suivante : de face, autour de lui", str3(w.camera.CFrame.Position))
-	check(root.BackgroundTransparency == 1 and root.SkipButton.Visible and root.SkipButton.BackgroundTransparency == 0, "visite suivante : l'écran s'efface, SKIP reste")
+	check(copyIn(w) ~= nil and w.character.Head.LocalTransparencyModifier == 1 and root:FindFirstChild("Shards") ~= nil and root.SkipButton.Visible, "retour : copie, vitre et SKIP")
+	at((t0 or 0) + 1.12)
+	check(root.Shards.Visible and not root.Hero.Visible, "retour : l'écran se casse au 1er coup")
+	at((t0 or 0) + 8)
+	delivered(w, "retour")
+	check(#w.moments == 11 and close3(w.camera.CFrame.Position, 100, 7.5, 64.12, 0.05), "retour : séquence entière, caméra derrière lui", #w.moments)
+	check(fired(w, "LoadingBreakSeen") == 0, "retour : rien à réécrire")
+end
+
+-- 3 bis. Avatar pas prêt : seulement le demi-tour, à 100 %, sur le vrai personnage ------------------------------------------
+do
+	local w = launch({ seen = true, noShards = true }) -- impossible dès le début : le demi-tour attend 100 %
+	at(3.4)
+	check(w.camera.CameraType == "CameraType.Custom", "demi-tour seul : rien à 90 %")
+	local t0 = untilStart(w, 6)
+	check(t0 ~= nil and near(t0, 3.78, 0.12), "demi-tour seul : part à 100 %, barre pleine", t0)
+	local root = screenOf(w).Root
+	check(copyIn(w) == nil and w.character.Head.LocalTransparencyModifier == 0 and root:FindFirstChild("Shards") == nil, "demi-tour seul : ni copie ni vitre, vrai personnage visible")
+	check(close3(w.camera.CFrame.Position, 102.8826, 3.2, 33.6522), "demi-tour seul : de face, autour de lui", str3(w.camera.CFrame.Position))
+	check(root.BackgroundTransparency == 1 and root.SkipButton.Visible and root.SkipButton.BackgroundTransparency == 0, "demi-tour seul : l'écran s'efface, SKIP reste")
 	at(t0 + 1.1)
-	check(#w.done == 0, "visite suivante : pas la main avant la fin")
+	check(#w.done == 0, "demi-tour seul : pas la main avant la fin")
 	at(t0 + 1.3)
-	check(#w.done == 1 and near(w.done[1].t - t0, 1.2, 0.05), "visite suivante : la main après 1,2 s")
-	check(close3(w.camera.CFrame.Position, 100, 7.5, 62.5, 0.05), "visite suivante : caméra derrière lui")
-	check(close3(w.character.HumanoidRootPart.Position, 100, 3, 50, 1e-6), "visite suivante : personnage pas déplacé")
+	check(#w.done == 1 and near(w.done[1].t - t0, 1.2, 0.05), "demi-tour seul : la main après 1,2 s")
+	check(close3(w.camera.CFrame.Position, 100, 7.5, 62.5, 0.05), "demi-tour seul : caméra derrière lui")
+	check(close3(w.character.HumanoidRootPart.Position, 100, 3, 50, 1e-6), "demi-tour seul : personnage pas déplacé")
 	at(t0 + 5)
-	delivered(w, "visite suivante")
-	check(fired(w, "LoadingBreakSeen") == 0, "visite suivante : rien à réécrire")
-	local images = false
-	for _, p in w.preloads do for _, inst in p.list do images = images or inst.Name == "Shards" end end
-	check(not images, "visite suivante : images de la vitre pas préchargées")
+	delivered(w, "demi-tour seul")
+	check(fired(w, "LoadingBreakSeen") == 0, "demi-tour seul : rien à réécrire")
 end
 
 -- 4. SKIP à chaque instant ------------------------------------------------------------------------------------------
-for _, case in { { false, 0.05 }, { false, 0.7 }, { false, 1.2 }, { false, 2.2 }, { false, 2.5 }, { false, 2.85 }, { false, 3.25 }, { false, 3.9 }, { false, 4.5 }, { true, 0.05 }, { true, 0.6 }, { true, 1.15 } } do
-	local seen, after = case[1], case[2]
-	local label = `SKIP {if seen then "visite suivante" else "première visite"} à {after} s`
-	local w = launch({ seen = seen })
+for _, case in { { false, 0.05 }, { false, 0.7 }, { false, 1.2 }, { false, 2.2 }, { false, 2.5 }, { false, 2.85 }, { false, 3.25 }, { false, 3.9 }, { false, 4.5 }, { true, 0.05 }, { true, 2.2 }, { true, 3.9 }, { true, 0.05, true }, { true, 0.6, true }, { true, 1.15, true }, { false, 0.6, true } } do
+	local seen, after, turn = case[1], case[2], case[3]
+	local label = `SKIP {if turn then "demi-tour seul" else "casse"}, {if seen then "retour" else "première visite"}, à {after} s`
+	local w = launch({ seen = seen, noShards = turn })
 	local t0 = untilStart(w, 6) or 0
 	at(t0 + after)
 	local skip = screenOf(w).Root.SkipButton
@@ -245,7 +257,7 @@ for _, case in { { false, 0.05 }, { false, 0.7 }, { false, 1.2 }, { false, 2.2 }
 	check(screenOf(w) == nil, label .. " : écran parti 0,2 s après")
 	advance(12)
 	delivered(w, label)
-	check(fired(w, "LoadingBreakSeen") == (if seen then 0 else 1), label .. " : casse comptée comme vue")
+	check(fired(w, "LoadingBreakSeen") == (if seen or turn then 0 else 1), label .. " : casse comptée comme vue")
 end
 do -- SKIP avant la séquence : l'entrée d'aujourd'hui, et la casse reste à voir
 	local w = launch({ seen = false, assets = 400 }) -- 20 lots : 90 % à 8 s
@@ -271,13 +283,34 @@ for _, case in { { "manette", { seen = false, input = "Gamepad" }, true }, { "so
 	check(gui.SelectedObject == nil and #w.done == 1, `SKIP, {case[1]} : sélection rendue, entrée dans le jeu`)
 end
 
--- 5. Pas prêt : entrée normale, au plus 2,5 s après 90 % (3 s) + la barre et le fondu, jamais de casse ----------------------
+-- 5. Pas prêt : pas de casse, le demi-tour seul, au plus 2,5 s après 90 % (3 s) + la barre ------------------------------------
+for _, seen in { false, true } do
+	for _, case in {
+		{ "avatar jamais chargé", { appearance = false } }, { "vitre absente", { noShards = true } }, { "point Impact absent", { noImpact = true } },
+		{ "animation absente", { noAnimation = true } }, { "animation sans identifiant", { animationId = "rbxassetid://0" } }, { "animation qui ne se charge pas", { animationStuck = true } },
+		{ "image en échec", { imageFails = true } }, { "zone jamais arrivée", { streamStuck = true } }, { "vue de face murée", { boxes = { { At = Vector3.new(100, 5, 40), Size = Vector3.new(30, 10, 1) } } } },
+		{ "personnage au-dessus du vide", { floorShift = 500 } },
+	} do
+		local label, opts = `{case[1]}, {if seen then "retour" else "première visite"}`, table.clone(case[2])
+		opts.seen = seen
+		local w = launch(opts)
+		local t0 = untilStart(w, 7)
+		check(t0 ~= nil and t0 <= 5.7, label .. " : demi-tour, à temps", t0)
+		local root = screenOf(w).Root
+		check(copyIn(w) == nil and root:FindFirstChild("Shards") == nil and w.character.Head.LocalTransparencyModifier == 0, label .. " : ni copie ni vitre")
+		check(root.SkipButton.Visible, label .. " : SKIP")
+		at((t0 or 0) + 1.3)
+		check(#w.done == 1 and near(w.done[1].t - (t0 or 0), 1.2, 0.05), label .. " : la main après 1,2 s", w.done[1] and w.done[1].t)
+		check(near(w.character.HumanoidRootPart.Position.Z, 50, 1e-6), label .. " : personnage pas déplacé")
+		advance(12)
+		delivered(w, label)
+		check(fired(w, "LoadingBreakSeen") == 0, label .. " : la casse reste à voir")
+	end
+end
+-- 5 bis. Ni casse ni demi-tour : l'entrée d'aujourd'hui.
 for _, case in {
-	{ "avatar jamais chargé", { appearance = false } }, { "vitre absente", { noShards = true } }, { "point Impact absent", { noImpact = true } },
-	{ "animation absente", { noAnimation = true } }, { "animation sans identifiant", { animationId = "rbxassetid://0" } }, { "animation qui ne se charge pas", { animationStuck = true } },
-	{ "image en échec", { imageFails = true } }, { "zone jamais arrivée", { streamStuck = true } }, { "vue de face murée", { boxes = { { At = Vector3.new(100, 5, 40), Size = Vector3.new(30, 10, 1) } } } },
-	{ "personnage au-dessus du vide", { floorShift = 500 } }, { "animations réduites, première visite", { reduced = true } }, { "animations réduites, visite suivante", { reduced = true, seen = true } },
-	{ "serveur sans réponse", { seen = "absent" } }, { "module en erreur", { brokenModule = true } }, { "LiveFeatures absent", { noLive = true } }, { "rayons en erreur", { rayError = true } },
+	{ "animations réduites, première visite", { reduced = true } }, { "animations réduites, retour", { reduced = true, seen = true } },
+	{ "serveur sans réponse", { seen = "absent" } }, { "module en erreur", { brokenModule = true } }, { "LiveFeatures absent", { noLive = true } },
 } do
 	local label, opts = case[1], case[2]
 	if opts.seen == nil then opts.seen = false elseif opts.seen == "absent" then opts.seen = nil end
@@ -290,32 +323,39 @@ for _, case in {
 	delivered(w, label)
 	check(fired(w, "LoadingBreakSeen") == 0, label .. " : la casse reste à voir")
 end
+do -- rayons en erreur : la casse, puis le demi-tour, échouent ; on entre quand même
+	local w = launch({ seen = false, rayError = true })
+	advance(7)
+	check(#w.done == 1 and w.done[1].t <= 5.7 and near(w.character.HumanoidRootPart.Position.Z, 50, 1e-6), "rayons en erreur : dans le jeu à temps", w.done[1] and w.done[1].t)
+	advance(12)
+	delivered(w, "rayons en erreur")
+end
 do -- avatar qui arrive juste après 90 % : la casse part encore
 	local w = launch({ seen = false, appearance = 4 })
 	local t0 = untilStart(w, 7)
-	check(t0 ~= nil and t0 > 4.45 and t0 < 4.9, "avatar chargé 1 s après 90 % : casse quand même", t0)
+	check(t0 ~= nil and t0 > 4.45 and t0 < 4.9 and copyIn(w) ~= nil, "avatar chargé 1 s après 90 % : casse quand même", t0)
 	at((t0 or 0) + 8)
 	delivered(w, "avatar tardif")
 	w = launch({ seen = false, serverOnly = true })
-	check(untilStart(w, 7) ~= nil, "avatar complet connu du serveur seulement : la casse joue")
+	check(untilStart(w, 7) ~= nil and copyIn(w) ~= nil, "avatar complet connu du serveur seulement : la casse joue")
 	advance(8)
 	delivered(w, "avatar connu du serveur")
 end
 do -- modules facultatifs absents : la casse joue
 	for _, name in { "noHudMask", "noWall" } do
 		local w = launch({ seen = false, [name] = true })
-		check(untilStart(w, 6) ~= nil, name .. " : la casse joue")
+		check(untilStart(w, 6) ~= nil and copyIn(w) ~= nil, name .. " : la casse joue")
 		advance(8)
 		delivered(w, name)
 	end
 	local w = launch({ seen = false, maskError = true })
-	check(untilStart(w, 6) ~= nil, "HudMask en erreur : la casse joue")
+	check(untilStart(w, 6) ~= nil and copyIn(w) ~= nil, "HudMask en erreur : la casse joue")
 	advance(8)
 	check(#w.done == 1 and w.camera.CameraType == "CameraType.Custom", "HudMask en erreur : dans le jeu")
 end
 do -- vitre de boutique (transparence 0,55) devant lui : ne gêne pas
 	local w = launch({ seen = false, boxes = { { At = Vector3.new(100, 5, 38), Size = Vector3.new(30, 10, 0.2), Transparency = 0.55 } } })
-	check(untilStart(w, 6) ~= nil, "derrière la vitre de sa boutique : la casse joue")
+	check(untilStart(w, 6) ~= nil and copyIn(w) ~= nil, "derrière la vitre de sa boutique : la casse joue")
 	advance(8)
 	delivered(w, "derrière une vitre")
 end
@@ -349,8 +389,8 @@ for _, after in { 0.2, 1.3, 2.2, 3.8 } do
 	breakdown(`images arrêtées (onglet réduit) à {after} s`, {}, after, function() paused = true end, 9.1)
 	breakdown(`jeu suspendu 60 s à {after} s`, {}, after, function() NOW += 60 end, 0.1)
 end
-breakdown("réapparition pendant le demi-tour, visite suivante", { seen = true }, 0.5, respawn, 0.05)
-breakdown("erreur pendant le demi-tour, visite suivante", { seen = true }, 0.5, function(w) w.sphereError = true end, 0.05)
+breakdown("réapparition pendant le demi-tour seul", { seen = true, noShards = true }, 0.5, respawn, 0.05)
+breakdown("erreur pendant le demi-tour seul", { seen = true, noShards = true }, 0.5, function(w) w.sphereError = true end, 0.05)
 breakdown("personnage retiré", {}, 1.5, function(w)
 	w.character:Destroy()
 	rawset(w.player, "Character", nil)
@@ -384,7 +424,7 @@ do
 	endPlace("place libre : il recule", {}, 51.62)
 end
 do -- un poteau sur le trajet de la caméra : elle passe devant, sans jamais le traverser
-	local w = launch({ seen = true, boxes = { { At = Vector3.new(109, 5, 48), Size = Vector3.new(2, 12, 8) } } })
+	local w = launch({ seen = true, noShards = true, boxes = { { At = Vector3.new(109, 5, 48), Size = Vector3.new(2, 12, 8) } } })
 	local t0 = untilStart(w, 6) or 0
 	local behind, beside = false, false -- le poteau va de x = 108 à 110, z = 44 à 52, le joueur est à x = 100, z = 50
 	advance(1.2, function()
@@ -465,7 +505,7 @@ do
 	local data = { Cash = 1234 }
 	s.profiles[p] = data
 	s.loaded(p)
-	check(p:GetAttribute("LoadingBreakSeen") == false and data.LoadingBreakSeen == nil, "ancien profil : attribut false, casse à voir une fois, profil pas réécrit")
+	check(p:GetAttribute("LoadingBreakSeen") == false and data.LoadingBreakSeen == nil, "ancien profil : attribut false, profil pas réécrit")
 	rawset(p, "OnAttribute", function() writes += 1 end)
 	s.seen(p)
 	check(data.LoadingBreakSeen == true and data.Cash == 1234 and p:GetAttribute("LoadingBreakSeen") == true, "casse vue : champ écrit, le reste intact")
@@ -480,7 +520,7 @@ do
 	s.seen(p3)
 	s.loaded(p3)
 	check(p3:GetAttribute("LoadingBreakSeen") == nil, "profil pas chargé : rien")
-	check(p:GetAttribute("LoadingBreakAvatar") == true and p2:GetAttribute("LoadingBreakAvatar") == nil, "avatar complet : annoncé si la casse est à voir seulement")
+	check(p:GetAttribute("LoadingBreakAvatar") == true and p2:GetAttribute("LoadingBreakAvatar") == true and p3:GetAttribute("LoadingBreakAvatar") == nil, "avatar complet : annoncé à chaque visite, profil chargé seulement")
 	dressed = false
 	local p5 = player()
 	s.profiles[p5] = {}
