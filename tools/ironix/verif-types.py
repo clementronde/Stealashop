@@ -26,7 +26,7 @@ def git(*a,**k): return subprocess.run(['git',*a],capture_output=True,**k)
 def sha(b): return hashlib.sha256(b).hexdigest()
 def lire(p):
     with open(p,'rb') as f: return f.read()
-OUTILS=sha(b'\0'.join([lire(os.path.abspath(__file__)),LSP.encode(),str(os.path.getsize(LSP)).encode(),lire(DEF)]))[:16]
+OUTILS=sha(b'\0'.join([lire(os.path.abspath(__file__)).replace(b'\r\n',b'\n'),LSP.encode(),str(os.path.getsize(LSP)).encode(),lire(DEF)]))[:16]
 def poser(quoi,d):
     """met src/ de cette version dans d"""
     if os.path.isdir(os.path.join(quoi,'src')): shutil.copytree(os.path.join(quoi,'src'),os.path.join(d,'src')); return quoi
