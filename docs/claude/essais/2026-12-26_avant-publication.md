@@ -66,6 +66,13 @@ Toujours choisir « This server ».
 - [ ] Acheter une arme de la zone 7 au stand ; son prix et sa force semblent justes. (`ZoneWeapons3`)
 - [ ] Au bout de la zone 12, le mur annonce la suite pour le samedi 2 janvier.
 
+## Neufs du 26/12, éteints pour les joueurs (5 min, quand tu veux)
+
+Pas nécessaires pour cette sortie : ils partent seulement si tu les aimes.
+
+- [ ] L'Index : une zone par page, à la molette, au doigt et à la manette ; un objet trouvé, un « ??? », CLAIM, l'onglet MUTATIONS. (`IndexV20`)
+- [ ] À deux, dans la rue : la cible se plie sur la batte puis s'envole ; pareil en courant, contre un mur, et quand elle porte un objet. En zone safe, rien ne change. (`BatImpactFeel`)
+
 ## Impossible dans Studio
 
 Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces points partent allumés s'ils passent sur un jeu publié (le DEV), environ 25 min ; sinon ils restent éteints.
@@ -111,7 +118,7 @@ Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces points
 3. renommer 2133098066 en « ×2 Luck », mettre en vente les 5 passes, les 6 produits ci-dessus et les 18 cadeaux ;
 4. une fois tous les anciens serveurs fermés : Lock 10 min et son cadeau hors vente (le bouclier les remplace), et les 9 produits de serveur.
 
-Le code fait l'échange ×2 / ×8 tout seul quand `LuckLadder` s'allume. Une fois allumé en PROD, ne plus l'éteindre. Les icônes de ces produits sont celles de Roblox par défaut : à faire par Clément.
+Le code fait l'échange ×2 / ×8 tout seul quand `LuckLadder` s'allume. Une fois allumé en PROD, ne plus l'éteindre. Les images des 12 produits sont prêtes (`docs/claude/produits-prod-2026-12-26/`) : à mettre en DEV et en PROD, le ×8 compris, qui porte aujourd'hui celle du ×2.
 
 ## Après les essais
 
