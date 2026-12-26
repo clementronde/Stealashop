@@ -6,7 +6,7 @@ Remplace la partie « à jouer avant » de `2026-12-22_essais-cantin.md`. Le res
 
 ## Essai 1 : nouveau joueur, seul (25 min)
 
-- [ ] L'avatar casse l'écran de chargement, la caméra passe derrière lui, puis le tuto commence. Si la casse ne se joue pas dans Studio (chargement trop lent), le dire. (`LoadingBreak`)
+- [ ] L'avatar casse l'écran de chargement, la caméra passe derrière lui, puis le tuto commence. Elle se rejoue à chaque retour dans le jeu. Si la casse ne se joue pas dans Studio (chargement trop lent), le dire. (`LoadingBreak`)
 - [ ] Tuto jusqu'au bout sans blocage ; barre d'attente, explications de la batte, écran « YOU GOT A HOVERBOARD », « TUTORIAL COMPLETE! » à la toute fin. (`TutoHoverboardEnd`, `TutoRewardScreen`, `TutoWaitBar`, `TutoFixes2212`, `TutoWhy`)
 - [ ] Le bouton E se voit et répond à chaque fois, de près comme de loin. (`PromptDynamic`)
 - [ ] Le Hoverboard : l'écran dit « Your reward » et « Unlocks in 3 minutes! » ; à sa fermeture, l'image vole vers une case en bas à droite, avec son temps ; l'objet se pose dans la boutique ; après 3 min, l'annonce « HOVERBOARD UNLOCKED! ». Le Starter Pack ne vient qu'après. (`TutoGiftShown`, `StarterPackAfterGift`)
