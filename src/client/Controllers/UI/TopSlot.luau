@@ -18,6 +18,7 @@
 -- (Enqueue avec swap, Swap). Les écrans d'avant n'en donnent pas : ils attendent, comme avant.
 -- Cantin 26/12 (Features.RobberyAlertFirst) : « quand on se fait braquer, il faut que ça soit prioritaire ». Pendant l'alerte de vol
 -- (TheftAlertController.IsShown), aucune annonce ne commence, elles attendent la fin ; celle qui est à l'écran s'en va (Rest).
+-- L-1036 (Clément et Cantin 26/12) : pareil pendant le décompte du verrou sur la carte à droite (LockTrapController.Counting).
 -- L'annonce d'un événement (EventTopController) se retire déjà d'elle-même : elle passe son tour comme avant. Coupé : comme avant.
 -- Coupé (ou module absent) : les contrôleurs font exactement comme avant.
 --
@@ -105,13 +106,17 @@ local function robbedFirst(): boolean
 	return ok and on == true
 end
 
--- … et elle est à l'écran.
-local function robbedShown(): boolean
+local function ask(controller: string, question: string): boolean
 	local ok, on = pcall(function(): any
 		local controllers = script.Parent.Parent :: any
-		return robbedFirst() and (require :: any)(controllers:FindFirstChild("TheftAlertController")).IsShown()
+		return (require :: any)(controllers:FindFirstChild(controller))[question]()
 	end)
 	return ok and on == true
+end
+
+-- … et elle est à l'écran, ou le décompte du verrou.
+local function robbedShown(): boolean
+	return robbedFirst() and (ask("TheftAlertController", "IsShown") or ask("LockTrapController", "Counting"))
 end
 
 local function free()

@@ -98,6 +98,8 @@ local LockTrap = {
 			"UI_HelpInvite",
 			"UI_Poll",
 		},
+		-- L-1036 (Clément 26/12, version A) : carte à droite, UI_LockTrap.Counter ; HideAlert : écrans du propriétaire qu'elle remplace.
+		Counter = { Name = "Counter", HideAlert = { "UI_TheftAlert", "UI_Wanted" } },
 		HudScreen = "UI_HUD",
 		HideHud = { "NightCountdown", "BottomLeft", "TopLeftRow", "LeftRail", "LeftRailTouch", "RightRail", "RightRailTouch" },
 	},

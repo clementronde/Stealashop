@@ -35,6 +35,8 @@
 -- (TheftAlertController). Interrupteur coupé : rien n'est branché.
 --
 -- API (client ; banc, barre de commande) :
+--   WantedController.Heads(list)   L-1036 : les mêmes voleurs en têtes dans `list` (UI_LockTrap.Counter.Thieves) : une copie de son
+--                                  Template chacun (Avatar, Holding et ItemIcon, Cross), les porteurs d'abord, MaxHeads au plus
 --   WantedController.GetState() -> { { UserId: number, Name: string, Holding: boolean, Crossed: boolean } }   ordre d'arrivée
 
 local Players = game:GetService("Players")
@@ -71,6 +73,7 @@ local OVER: { { string } } = { { "UI_HUD", "HeistTimer" }, { "UI_Announce", "Ban
 -- L-1050 (RobbedOneDisplay)
 local STUN_ATTRIBUTE = "BatStun" -- BatService, posé à chaque coup de batte réussi
 local NAME_MIN = 0.9 -- RobbedCards (note de Clément) : plus petite taille du nom, en part de la hauteur de PlayerName
+local MAX_HEADS = 5 -- L-1036, sans l'attribut MaxHeads de Clément
 local ALERT_REST = 0.5 -- s, V0 : le temps que le serveur annonce la sortie du dernier voleur, un peu après la fin de l'alerte
 
 type Entry = {
@@ -735,6 +738,60 @@ local function syncDoor()
 		end
 	end
 	placeAndShow()
+end
+
+function WantedController.Heads(list: GuiObject)
+	local template = Find.path(list, "Template")
+	if template == nil or not template:IsA("GuiObject") then
+		return
+	end
+	template.Visible = false
+	local rows: { Entry } = {}
+	for _, entry in entries do
+		if not entry.Leaving then
+			table.insert(rows, entry)
+		end
+	end
+	table.sort(rows, function(a: Entry, b: Entry): boolean
+		if a.Holding ~= b.Holding then
+			return a.Holding
+		end
+		return a.Order < b.Order
+	end)
+	local max = list:GetAttribute("MaxHeads")
+	local kept: { [string]: boolean } = {}
+	for index, entry in rows do
+		if index > (if type(max) == "number" then max else MAX_HEADS) then
+			break
+		end
+		local name = `Head_{entry.UserId}`
+		kept[name] = true
+		local head = list:FindFirstChild(name) :: GuiObject?
+		if head == nil then
+			local copy = template:Clone()
+			copy.Name = name
+			setAvatar(copy, entry.UserId)
+			setVisible(copy, "Cross", false)
+			copy.Visible = true
+			copy.Parent = list
+			head = copy
+		end
+		local row = head :: GuiObject
+		row.LayoutOrder = index
+		paintHolding(row, entry)
+		local cross = Find.path(row, "Cross")
+		if cross and cross:IsA("GuiObject") and cross.Visible ~= entry.Crossed then
+			cross.Visible = entry.Crossed
+			if entry.Crossed then
+				Motion.Pop(cross, STAMP_FROM, STAMP_INFO)
+			end
+		end
+	end
+	for _, child in list:GetChildren() do
+		if string.find(child.Name, "^Head_") and not kept[child.Name] then
+			child:Destroy()
+		end
+	end
 end
 
 function WantedController.GetState(): { { UserId: number, Name: string, Holding: boolean, Crossed: boolean } }

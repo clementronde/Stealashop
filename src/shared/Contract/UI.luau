@@ -1991,6 +1991,14 @@ table.insert(UI.Screens, {
 	Elements = {
 		{ Path = "Message", Class = "TextLabel" },
 		{ Path = "Timer", Class = "TextLabel", Optional = true, Note = "les secondes ne sont écrites que dans la phrase" },
+		-- L-1036 (Clément 26/12) : carte à droite, à la place de Banner ; attributs lus : Message.EscapeText et EscapingText,
+		-- Timer.OwnerPosition et ThiefPosition, Thieves.MaxHeads.
+		{ Path = "Counter", Class = "GuiObject", Optional = true, Note = "le chrono du verrou reste en haut de l'écran (L-1036)" },
+		{ Path = "Counter.Red", Class = "GuiObject", Optional = true },
+		{ Path = "Counter.Green", Class = "GuiObject", Optional = true },
+		{ Path = "Counter.LockIcon", Class = "GuiObject", Optional = true },
+		{ Path = "Counter.Thieves", Class = "GuiObject", Optional = true },
+		{ Path = "Counter.Thieves.Template", Class = "GuiObject", Optional = true },
 	} :: { Element },
 })
 -- La tuile va dans l'entrée UI_SkillTree qui existe (a312 : une seule entrée par écran).

@@ -5021,7 +5021,8 @@ local Features = {
 	OwnerWindowExitDev = true,
 	-- Cantin 21/12 (« vrai mini-jeu : compteur, texte, UI inutiles masquées pendant ce mini-jeu seulement ») : textes de fuite,
 	-- grand compteur de repli et HUD allégé (LockTrapController, Config/LockTrap.Chase). DEV seul depuis le 23/12, avec
-	-- le repli du code tant que l'écran UI_LockTrap de Clément manque. false = la ligne de texte d'avant, aucun écran masqué.
+	-- le repli du code tant que l'écran UI_LockTrap de Clément manque. L-1036 (26/12) : avec sa carte à droite (UI_LockTrap.Counter),
+	-- le propriétaire la voit aussi, à la place de l'alerte de vol, le temps du décompte. false = la ligne de texte d'avant, aucun écran masqué.
 	LockChase = false,
 	LockChaseDev = true,
 	-- Cantin 21/12 (« coups de batte entre joueurs imprécis (réseau) ») : le serveur juge le coup de batte sur ce que le

@@ -22,11 +22,21 @@
 -- nouvel écran de l'alerte de vol, le propriétaire lit « 12s » dans UI_TheftAlert.Banner.TimerPlate.Timer (plaque montrée pendant
 -- Hunt seulement), jamais ici. La ligne des autres états se met en haut, à la place 2, et descend sous ce qui y est déjà
 -- (UI/TopSpace : sa propre boutique braquée, un événement). Sans cet écran, ou coupé : les accroches répondent nil, rien ne change.
+-- L-1036 (Clément 26/12, version A ; accord de Cantin 26/12 ; Features.LockChase) : écran « carte à droite », reconnu à son cadre
+-- UI_LockTrap.Counter. Le voleur et le propriétaire y lisent les mêmes secondes, puis le texte de fin (attributs EscapeText et
+-- EscapingText de Message) ; le propriétaire y voit aussi les têtes des voleurs (WantedController.Heads). Le cadre n'est jamais
+-- déplacé. Il prend la place de RightRail : il reste le temps du HUD allégé (décompte et HideAfter s après), pas plus.
+-- Pendant ce temps, l'alerte de vol et les affiches WANTED du propriétaire sont masquées (sirène, surbrillance des voleurs et batte ne
+-- changent pas) ; elles reviennent, et la carte s'en va, dès qu'un voleur est dehors avec un objet (StolenOutside), ou à la fin. Les
+-- annonces attendent la fin du décompte (Counting, lu par UI/TopSlot). Sans Counter, ou coupé : tout ce qui précède, inchangé.
 --
 -- API (client ; banc, barre de commande) :
 --   LockTrapController.Covered() -> boolean                            point d'accroche : l'écran de duel passe d'abord (non par défaut)
 --   LockTrapController.AlertPlate() -> GuiObject?                      point d'accroche : plaque du décompte dans l'alerte (nil par défaut)
 --   LockTrapController.SecondPlace() -> number?                        point d'accroche : px de l'écran entier, haut de la place 2 (nil)
+--   LockTrapController.StolenOutside() -> boolean                      point d'accroche : un voleur est dehors avec un objet (non)
+--   LockTrapController.Counter() -> GuiObject?                         L-1036 : la carte à droite ; nil : écran d'avant, ou coupé
+--   LockTrapController.Counting() -> boolean                           L-1036 : décompte en cours, sur la carte à droite
 --   LockTrapController.Text(state, endsAt, now) -> (string?, string)   phrase (nil : rien à montrer) et texte de Timer
 --   LockTrapController.Step()                                          un passage
 --   LockTrapController.GetState() -> { Text: string?, Timer: string, Source: string }   Source : "UI_LockTrap", "V0" ou ""
@@ -49,7 +59,9 @@ local REFRESH_PLACE = 0.05 -- s, L-1050 (RobbedCards) : une ligne à l'écran, q
 local STATES = LockTrap.States
 local TEXTS = LockTrap.Texts
 local CHASE = LockTrap.Chase
+local COUNTER = CHASE.Counter
 local MASK_KEY = "LockTrap"
+local ALERT_MASK_KEY = "LockTrapAlert" -- L-1036 : l'alerte de vol et les affiches du propriétaire
 
 local localPlayer = Players.LocalPlayer
 
@@ -61,6 +73,9 @@ local shownTimer = ""
 local shownSource = ""
 local maskUntil = -math.huge -- heure serveur : fin du HUD allégé
 local masked = false
+local alertMasked = false
+local released = false -- L-1036 : un voleur est parti avec un objet : l'alerte est rendue jusqu'à la fin de cet état
+local lastState: any = nil
 
 -- L-1036 : remplacé par LockDuelController.
 function LockTrapController.Covered(): boolean
@@ -74,6 +89,22 @@ end
 
 function LockTrapController.SecondPlace(): number?
 	return nil
+end
+
+function LockTrapController.StolenOutside(): boolean
+	return false
+end
+
+function LockTrapController.Counter(): GuiObject?
+	local playerGui = if localPlayer then localPlayer:FindFirstChildOfClass("PlayerGui") else nil
+	local screen = if playerGui then playerGui:FindFirstChild(LockTrap.Screen) else nil
+	local counter = if screen and screen:IsA("ScreenGui") then screen:FindFirstChild(COUNTER.Name) else nil
+	return if counter and counter:IsA("GuiObject") and LiveFeatures.On("LockChase") then counter else nil
+end
+
+function LockTrapController.Counting(): boolean
+	local state = if localPlayer then localPlayer:GetAttribute(LockTrap.StateAttribute) else nil
+	return (state == STATES.Trapped or state == STATES.Hunt) and LockTrapController.Counter() ~= nil
 end
 
 function LockTrapController.Text(state: any, endsAt: any, now: number): (string?, string)
@@ -102,9 +133,10 @@ function LockTrapController.Text(state: any, endsAt: any, now: number): (string?
 	return nil, ""
 end
 
--- HUD allégé (LockChase) : `state` est l'état du joueur local à l'heure serveur `now`.
-local function mask(state: any, now: number)
-	if state == STATES.Trapped or state == STATES.Hunt then
+-- HUD allégé (LockChase) : `state` est l'état du joueur local à l'heure serveur `now`. `counter` : carte à droite, qui reste aussi
+-- HideAfter s quand l'état arrive sans décompte (verrou relancé sur un intrus déjà libre de sortir).
+local function mask(state: any, now: number, counter: boolean)
+	if state == STATES.Trapped or state == STATES.Hunt or (counter and state ~= nil and lastState == nil) then
 		maskUntil = now + CHASE.HideAfter
 	end
 	local want = state ~= nil and now < maskUntil and LiveFeatures.On("LockChase")
@@ -119,6 +151,70 @@ local function mask(state: any, now: number)
 	else
 		HudMask.Pop(MASK_KEY)
 	end
+end
+
+local function isOwner(state: any): boolean
+	return state == STATES.Hunt or state == STATES.Escaping or state == STATES.Chase
+end
+
+-- L-1036 : l'alerte de vol et les affiches WANTED cachées (`want`) ou rendues. Also : UI_TheftAlert n'obéit qu'aux masques qui le
+-- nomment (HeistFeel.NeverMask).
+local function maskAlert(want: boolean)
+	if want == alertMasked then
+		return
+	end
+	alertMasked = want
+	local HudMask = (require :: any)(script.Parent:WaitForChild("UI"):WaitForChild("HudMask"))
+	if want then
+		HudMask.Push(ALERT_MASK_KEY, { HideScreens = COUNTER.HideAlert, Also = COUNTER.HideAlert })
+	else
+		HudMask.Pop(ALERT_MASK_KEY)
+	end
+end
+
+local function show(counter: GuiObject, name: string, on: boolean): GuiObject?
+	local object = counter:FindFirstChild(name, true)
+	if object and object:IsA("GuiObject") then
+		if object.Visible ~= on then
+			object.Visible = on
+		end
+		return object
+	end
+	return nil
+end
+
+-- L-1036 : la carte à droite. Rend le texte de fin (vide pendant le décompte).
+local function paintCounter(counter: GuiObject, state: any, timer: string): string
+	local owner = isOwner(state)
+	local timerLabel, message = counter:FindFirstChild(LockTrap.TimerName, true), counter:FindFirstChild(LockTrap.MessageName, true)
+	if timerLabel and timerLabel:IsA("TextLabel") then
+		if timerLabel.Text ~= timer then
+			timerLabel.Text = timer
+		end
+		local at = timerLabel:GetAttribute(if owner then "OwnerPosition" else "ThiefPosition")
+		if typeof(at) == "UDim2" and timerLabel.Position ~= at then
+			timerLabel.Position = at
+		end
+	end
+	local text = ""
+	if message and message:IsA("TextLabel") then
+		if timer == "" then
+			local own = message:GetAttribute(if owner then "EscapingText" else "EscapeText")
+			text = if type(own) == "string" then own else (if owner then TEXTS.Escaping else CHASE.Escape)
+		end
+		if message.Text ~= text then
+			message.Text = text
+		end
+	end
+	show(counter, "Green", state == STATES.Escape)
+	show(counter, "Red", state == STATES.Escaping or state == STATES.Chase)
+	show(counter, "LockIcon", state == STATES.Trapped)
+	local thieves = show(counter, "Thieves", owner)
+	local wanted = script.Parent:FindFirstChild("WantedController")
+	if thieves and owner and wanted then
+		(require :: any)(wanted).Heads(thieves)
+	end
+	return text
 end
 
 -- Repli de LockChase : les secondes en grand sous la phrase (retiré sans décompte).
@@ -225,9 +321,19 @@ function LockTrapController.Step()
 	if plate then
 		paintPlate(plate, state, endsAt, now)
 	end
-	local covered = LockTrapController.Covered() or (plate ~= nil and state == STATES.Hunt)
+	local counter = LockTrapController.Counter()
+	mask(state, now, counter ~= nil)
+	lastState = state
+	if not isOwner(state) or state == STATES.Hunt then
+		released = false
+	elseif LockTrapController.StolenOutside() then
+		released = true
+	end
+	local aside = counter ~= nil and masked and not released
+	maskAlert(aside and isOwner(state))
+	local covered = LockTrapController.Covered()
+		or (if counter then not aside else plate ~= nil and state == STATES.Hunt)
 	local text, timer = LockTrapController.Text(if covered then nil else state, endsAt, now)
-	mask(state, now)
 	local screen = playerGui:FindFirstChild(LockTrap.Screen)
 	local message = if screen and screen:IsA("ScreenGui") then screen:FindFirstChild(LockTrap.MessageName, true) else nil
 	local label: TextLabel? = if message and message:IsA("TextLabel") then message else nil
@@ -242,6 +348,12 @@ function LockTrapController.Step()
 		local gui = screen :: ScreenGui
 		if gui.Enabled ~= (text ~= nil) then
 			gui.Enabled = text ~= nil
+		end
+		if counter then
+			if text ~= nil then
+				shownText = paintCounter(counter, state, timer)
+			end
+			return
 		end
 		if text ~= nil then
 			if label.Text ~= text then

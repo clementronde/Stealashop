@@ -610,6 +610,14 @@ local function allThieves(theft: Theft): string
 	return table.concat(names, ", ") .. (if more > 0 then ` +{more}` else "")
 end
 
+-- L-1036 : UI/HudMask s'il cache cet écran en ce moment (écran de duel, chrono du verrou) ; nil sinon, ou absent d'un banc.
+local function maskOver(screen: ScreenGui): any
+	local folder = script.Parent:FindFirstChild("UI")
+	local module = if folder then folder:FindFirstChild("HudMask") else nil
+	local api: any = if module then (require :: any)(module) else nil
+	return if api and api.IsMasked(screen) then api else nil
+end
+
 local function showView(target: View, theft: Theft)
 	local thiefText = string.upper(theft.Thief.DisplayName)
 	-- Vague 33 : alerte d'intrusion (porte cassée, intrus dans la boutique), sans objet.
@@ -626,7 +634,12 @@ local function showView(target: View, theft: Theft)
 	if not target.fallback and v4On() then
 		showItem(target, theft)
 	end
-	Motion.Open(target.gui) -- déjà ouvert : rien
+	local mask = maskOver(target.gui)
+	if mask then
+		mask.SetShown(target.gui, true) -- L-1036 : montré quand le masque s'en va
+	else
+		Motion.Open(target.gui) -- déjà ouvert : rien
+	end
 end
 
 -- Rien à montrer : l'écran de Clément (qui peut arriver allumé de StarterGui, ou revenir à chaque
@@ -637,6 +650,11 @@ local function hideScreens()
 	local screen = if gui then gui:FindFirstChild(SCREEN_NAME) else nil
 	if screen and screen:IsA("ScreenGui") and screen.Enabled then
 		Motion.Close(screen :: ScreenGui)
+	elseif screen and screen:IsA("ScreenGui") then
+		local mask = maskOver(screen)
+		if mask then
+			mask.SetShown(screen, false) -- L-1036 : alerte finie pendant le masque : elle ne revient pas avec lui
+		end
 	end
 	if fallback and fallback.gui.Enabled then
 		Motion.Close(fallback.gui)
@@ -1038,10 +1056,22 @@ local function quietLockLine()
 	local LockTrap = require(Config:WaitForChild("LockTrap"))
 	LockTrapController.AlertPlate = timerPlate
 	LockTrapController.SecondPlace = secondPlace
+	-- L-1036 : un voleur annoncé avec un objet, que le verrou ne retient plus : l'alerte doit revenir.
+	LockTrapController.StolenOutside = function(): boolean
+		for _, theft in thefts do
+			if theft.ItemId ~= "" and stillThere(theft.Thief) and theft.Thief:GetAttribute(LockTrap.StateAttribute) == nil then
+				return true
+			end
+		end
+		return false
+	end
 	local covered: () -> boolean = LockTrapController.Covered
 	LockTrapController.Covered = function(): boolean
 		if covered() then
 			return true
+		end
+		if LockTrapController.Counter() then
+			return false -- L-1036 : la carte à droite remplace l'alerte (LockTrapController la masque)
 		end
 		local state = localPlayer:GetAttribute(LockTrap.StateAttribute)
 		local states = LockTrap.States
