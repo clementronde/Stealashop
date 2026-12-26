@@ -115,7 +115,7 @@ Studio ne garde pas les sauvegardes et n'est pas un vrai téléphone. Ces points
 | Bouclier 1 h, 24 h, 72 h | 19, 59, 119 | 3752449877, 3752449881, 3752449890 |
 
 **Le jour même, dans cet ordre** (Claude le fait, place PROD ouverte dans Studio, après le « oui, publie ») :
-1. juste avant de publier : l'ancienne passe 2130518376 devient « ×8 Luck » à **99 R$, jamais 19** ; mettre en vente les 3 copies volées et les 3 boucliers (tant que la version n'est pas sortie, rien ne les propose ; après, une offre affichée mais pas en vente ne s'achète pas) ;
+1. juste avant de publier : l'ancienne passe 2130518376 devient « ×8 Luck » à **99 R$, jamais 19** ; mettre en vente les 3 copies volées et les 3 boucliers (tant que la version n'est pas sortie, rien ne les propose ; après, une offre affichée mais pas en vente ne s'achète pas) ; le produit Open Now à 99 R$ (3735790374) prend le nom « Open Now (24 min) » et la description « Open your box now (up to 24 min left) », prix inchangé (accord de Cantin, 26/12 ; déjà fait au DEV) ;
 2. publier la copie, redémarrer les serveurs ;
 3. renommer 2133098066 en « ×2 Luck », mettre en vente les 5 passes et les 18 cadeaux ;
 4. une fois tous les anciens serveurs fermés : Lock 10 min et son cadeau hors vente (le bouclier les remplace), et les 9 produits de serveur.
