@@ -25,7 +25,7 @@ check(CAMERA:GetAttribute("UnboxFovBase") == 70, "vrai champ gardé pour une pou
 MOVES = 0
 advance(0.1)
 check(MOVES >= 5, "le joueur ne marche pas")
-check(ui("Scene.Banner").Visible and ui("Scene.Banner.EventTitle").Text == "TRUCK INCOMING!" and ui("Scene.Banner.EventText").Text == "ZONE 2" and ui("Scene.Banner.FaceIncoming").Visible, "TRUCK INCOMING! / ZONE 2")
+check(ui("Scene.Banner").Visible and ui("Scene.Banner.EventTitle").Text == "TRUCK INCOMING !" and ui("Scene.Banner.EventText").Text == "Zone 2" and ui("Scene.Banner.FaceIncoming").Visible, "TRUCK INCOMING! / ZONE 2")
 advance(1.25 - age())
 local spread = {}
 -- L'image rendue est celle de l'instant : le plan de 1,25 s, œil 189,2 ; 8,5 ; 10 (tableau, zone 2)
@@ -35,12 +35,12 @@ check(not ui("Scene.Banner.FaceCrash").Visible and not ui("Scene.Prompt").Visibl
 advance(2.13 - age())
 check(find("TruckSmoke") ~= nil, "fumée 0,1 s avant l'impact")
 advance(2.24 - age())
-check(ui("Scene.Banner.EventTitle").Text == "TRUCK CRASH!" and ui("Scene.Banner.EventText").Text == "GO TO ZONE 2!" and ui("Scene.Banner.FaceCrash").Visible and not ui("Scene.Banner.FaceIncoming").Visible, "impact : TRUCK CRASH! / GO TO ZONE 2!")
+check(ui("Scene.Banner.EventTitle").Text == "TRUCK CRASH !" and ui("Scene.Banner.EventText").Text == "Go to zone 2 !" and ui("Scene.Banner.FaceCrash").Visible and not ui("Scene.Banner.FaceIncoming").Visible, "impact : TRUCK CRASH! / GO TO ZONE 2!")
 local crash = 0
 for _, s in SOUNDS do if s.name == "SFX_TruckHit" then crash += 1 end end
 check(crash == 1, "un choc, une fois")
 advance(2.6 - age())
-check(ui("Scene.Prompt").Visible and ui("Scene.Prompt.CratesText").Visible and ui("Scene.Prompt.CratesText").Text == "CRATES INSIDE!" and not ui("Scene.Prompt.HitText").Visible, "+ 0,33 : CRATES INSIDE!")
+check(ui("Scene.Prompt").Visible and ui("Scene.Prompt.CratesText").Visible and ui("Scene.Prompt.CratesText").Text == "Crates inside !" and not ui("Scene.Prompt.HitText").Visible, "+ 0,33 : CRATES INSIDE!")
 advance(2.8 - age())
 local ghost = find("TruckArrival")
 check(ghost ~= nil and #CAMERA:GetChildren() >= 4, "la copie du camion est gardée, 4 caisses au seuil")
@@ -349,7 +349,7 @@ check(currentTruck() == nil and Workspace:GetAttribute("TruckZone") == nil and s
 section("K. Repère")
 reset()
 playTo(2, 5)
-check(ui("Marker").Visible and SCREEN.Enabled and ui("Marker.ZoneLabel").Text == "ZONE 2" and ui("Marker.DistanceLabel").Text == "235 m", "zone et distance " .. ui("Marker.DistanceLabel").Text)
+check(ui("Marker").Visible and SCREEN.Enabled and ui("Marker.ZoneLabel").Text == "Zone 2" and ui("Marker.DistanceLabel").Text == "235 m", "zone et distance " .. ui("Marker.DistanceLabel").Text)
 check(ui("Marker.ArrowDown").Visible and not ui("Marker.ArrowSide").Visible and near(ui("Marker").Position.X.Scale, 0.5, 0.02), "au-dessus du camion, au milieu de l'écran")
 CAMERA.CFrame = CFrame.lookAt(Vector3.new(29, 13, 0), Vector3.new(-50, 18, 0)) -- dos au camion
 advance(0.05)

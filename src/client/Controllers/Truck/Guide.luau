@@ -85,7 +85,7 @@ local function step()
 		Gui.Scale("Marker")
 		local zone, far = Gui.Find("Marker.ZoneLabel", "TextLabel"), Gui.Find("Marker.DistanceLabel", "TextLabel")
 		if zone then
-			zone.Text = string.format("ZONE %d", current.Zone)
+			zone.Text = string.format("Zone %d", current.Zone)
 		end
 		if far then
 			far.Text = string.format("%d m", math.round(distance))

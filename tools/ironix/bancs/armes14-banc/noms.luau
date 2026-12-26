@@ -186,22 +186,25 @@ for _, w in vieux.shared("Contract/Animations").ZoneWeapons3 do
 	for _, nom in w.Hits do anciens[nom], anciens[nom .. "_Full"] = true, true end
 	anciens["ToolIdle_" .. w.Id], anciens[`ToolIdle_{w.Id}_Full`] = true, true
 end
+-- Animations ajoutées au contrat depuis (rien à voir avec les armes) : SwingBat_Full (Clément, 26/12).
+local AJOUTS = { SwingBat_Full = true }
+local ajoutees = 0
 local restent, restaient = {}, {}
 for _, anim in P do
 	verifie(auContrat[anim.Name] == nil, anim.Name .. " : une seule fois au contrat")
 	auContrat[anim.Name] = anim
-	if not neufs[anim.Name] then table.insert(restent, anim) end
+	if AJOUTS[anim.Name] then ajoutees += 1 elseif not neufs[anim.Name] then table.insert(restent, anim) end
 end
 for _, anim in Q do
 	if not anciens[anim.Name] then table.insert(restaient, anim) end
 end
 for nom, ligne in neufs do pareil(auContrat[nom], ligne, `contrat : {nom}, comme la ligne de Clément`) end
-egal(#P, #Q, "contrat : autant de noms qu'avant")
+egal(#P - ajoutees, #Q, "contrat : autant de noms qu'avant")
 pareil(restent, restaient, "contrat : les autres lignes, même ordre")
 local function sonsDe(serv)
 	local sons, autres = {}, {}
 	for _, entry in serv.shared("Anim/MarkerSounds").Player do
-		if neufs[entry.Anim] or anciens[entry.Anim] then sons[entry.Anim] = sons[entry.Anim] and "deux" or `{entry.Marker} {entry.Sound}` else table.insert(autres, entry) end
+		if neufs[entry.Anim] or anciens[entry.Anim] then sons[entry.Anim] = sons[entry.Anim] and "deux" or `{entry.Marker} {entry.Sound}` elseif not AJOUTS[entry.Anim] then table.insert(autres, entry) end
 	end
 	return sons, autres
 end

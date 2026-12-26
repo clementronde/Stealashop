@@ -242,12 +242,12 @@ local TruckEvent = {
 		Pop = { From = 0.25, Time = 0.28 }, -- note de UI_EventTop : annonce de 25 % à 100 %, Back Out, 0,28 s
 		PromptPop = { From = 0.4, Time = 0.22 }, -- note de UI_EventTop : textes de 40 % à 100 %, 0,20 à 0,24 s
 		Texts = {
-			Incoming = "TRUCK INCOMING!",
-			IncomingZone = "ZONE %d",
-			Crash = "TRUCK CRASH!",
-			CrashZone = "GO TO ZONE %d!",
-			Crates = "CRATES INSIDE!",
-			Hit = "HIT THE TRUCK!",
+			Incoming = "TRUCK INCOMING !",
+			IncomingZone = "Zone %d",
+			Crash = "TRUCK CRASH !",
+			CrashZone = "Go to zone %d !",
+			Crates = "Crates inside !",
+			Hit = "Hit the truck !",
 		},
 
 		-- Sons déjà livrés : klaxon et freins restent à TruckController.
