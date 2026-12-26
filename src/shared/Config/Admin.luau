@@ -203,6 +203,8 @@ local Admin = {
 	RestoreConfirm = "RESTORE",
 	-- a527 : texte de ForceNextUnbox qui efface le choix (ClearButton de ForceSection) ; jamais un ItemId (banc a527).
 	ForceClear = "Clear",
+	-- L-1055 (26/12) : attribut de l'admin, vrai tant que son prochain colis est choisi (ForceNextUnbox), absent sinon ; posé par AdminService.
+	NextBoxAttribute = "AdminNextBox",
 	-- Événements de StartEvent (Rain plus tard). Vague 39 : Fortune (une vitrine de la Fortune Tower tout de suite,
 	-- remplace celle en jeu), FortuneOpen (la vitrine fermée en jeu s'ouvre, butin), FortuneSeal (elle se referme).
 	-- Van (Cantin, 05/12) : un fourgon blindé tout de suite (crochet ArmoredVanNow d'ArmoredVanService), Studio seulement.
@@ -211,7 +213,8 @@ local Admin = {
 	-- la Fortune Tower reste en Studio, elle est coupée jusqu à la MAJ 2). Attribut posé par le serveur sur chaque admin
 	-- (OnlineEventsAttribute, texte « Truck,Van,… ») quand l interrupteur est allumé : le client ne fait que l afficher.
 	-- Cantin 13/12 (décision n° 9, EVENT_CLEANUP plus haut) : sans Night ni Day (SkipTo les refuse toujours hors de Studio) ;
-	-- coupé : la liste d'avant.
+	-- coupé : la liste d'avant. L-1055 (26/12) : là où SkipTo les accepte (NightCycleService.CanSkip : jeu DEV avec NightQuests), AdminService
+	-- les permet sur CE serveur et les ajoute à l'attribut ; jamais sur tous les serveurs, jamais avec les règles de la PROD.
 	OnlineEvents = if EVENT_CLEANUP then { "Truck", "Van" } else { "Truck", "Van", "Night", "Day" },
 	OnlineEventsAttribute = "AdminOnlineEvents",
 	-- Vague 51 (a167) : Id de StartEvent qui arrête l'événement live en cours (les Id des événements live viennent
@@ -358,7 +361,7 @@ local Admin = {
 	PanelV6 = {
 		-- Attribut posé par le serveur sur chaque admin de UserIds : onglets v6 permis, séparés par des virgules (« Log,Mail »).
 		TabsAttribute = "AdminPanelTabs",
-		-- Un appel au plus toutes les QueryGap s par admin (en plus du débit du remote).
+		-- Un appel au plus toutes les QueryGap s par admin et par onglet (en plus du débit du remote).
 		QueryGap = 1,
 		-- LOG : lignes gardées en mémoire sur ce serveur (toutes les commandes du panneau, interrupteur AdminLogTab allumé), lignes
 		-- envoyées au plus, jours relus dans le journal durable AdminLog_v1 (PROD réelle seulement : il n'est écrit qu'en PROD), et

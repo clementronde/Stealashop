@@ -17,9 +17,15 @@ os = { clock = function() return CLOCK end, date = os.date, time = os.time }
 WARNS = {}
 warn = function(...) table.insert(WARNS, table.concat({ ... }, " ")) end
 CLEARS = 0
+WORLD = {} -- tags présents dans la map (camion, vitrine de la Fortune Tower)
+services.CollectionService = { GetTagged = function(_, tag)
+	return if WORLD[tag] then { { IsDescendantOf = function() return true end } } else {}
+end }
+LOCAL:SetAttribute("AdminOnlineEvents", "Truck,Van,Night,Day") -- posé par AdminService au DEV publié
 NET.Client.AdminAnnounceClear = { Fire = function() CLEARS += 1 end }
 LISTS.Events = {
-	{ Id = "Truck", Label = "Truck" }, { Id = "Van", Label = "Van" }, { Id = "LuckRush", Label = "LUCK ×3" },
+	{ Id = "Truck", Label = "Truck" }, { Id = "Van", Label = "Van" },
+	{ Id = "Night", Label = "Night" }, { Id = "Day", Label = "Day" }, { Id = "Fortune", Label = "Fortune" }, { Id = "LuckRush", Label = "LUCK ×3" },
 	{ Id = "SaleNight", Label = "SALE NIGHT" }, { Id = "StopLive", Label = "Stop live event" },
 }
 

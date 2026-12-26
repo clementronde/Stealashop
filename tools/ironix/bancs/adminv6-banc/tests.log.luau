@@ -145,4 +145,16 @@ do
 	REAL_ENV = "DEV"
 end
 
+do
+	-- L-1055 (26/12) : deux onglets différents l'un après l'autre passent ; le même, moins d'une seconde après, attend.
+	FEATURES.AdminMailTabDev = true
+	advance(2)
+	Panel.Request(owner, "Log")
+	local before = #net.AdminPanelData.fired
+	Panel.Request(owner, "Mail")
+	check("L23 deux onglets de suite : le second a sa réponse", #net.AdminPanelData.fired == before + 1 and net.AdminPanelData.fired[before + 1][2] == "Mail", #net.AdminPanelData.fired - before)
+	Panel.Request(owner, "Log")
+	check("L24 retour au premier trop tôt : pas de nouvelle réponse", #net.AdminPanelData.fired == before + 1)
+end
+
 results("L")

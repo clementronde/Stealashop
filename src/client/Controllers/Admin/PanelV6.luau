@@ -217,7 +217,7 @@ end
 local LOG_SECTION = "LogSection"
 local LOG_FILTERS = { { "FilterAll", "ALL" }, { "FilterMe", "ME" }, { "FilterBans", "BANS" }, { "FilterEvents", "EVENTS" } }
 local BAN_WORDS = { "Ban", "Kick", "Reset", "Board" }
-local EVENT_COMMANDS = { StartEvent = true, AdminAbuse = true, AdminAbuseHere = true, Announce = true, Feature = true, Switch = true }
+local EVENT_COMMANDS = { StartEvent = true, StartEventAll = true, AdminAbuse = true, AdminAbuseHere = true, Announce = true, Feature = true, Switch = true }
 
 local logState = { entries = {} :: { any }, filter = "FilterAll", ctx = nil :: any }
 

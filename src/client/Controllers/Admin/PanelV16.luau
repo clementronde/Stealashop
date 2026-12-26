@@ -10,7 +10,10 @@
 --     arrête ceux qui sont en cours. Durée commune (MinutesBox : boosts et thèmes ; vide : celle de Config) ; un événement garde sa
 --     durée, comme aujourd'hui. Puissance commune (FactorList, FactorBox, PowerMenuButton) : boosts seulement.
 --     Les thèmes partent avant les boosts : la puissance choisie remplace celle du thème pour le même boost. Deux StartEventAll
---     sont espacés du délai que le serveur impose (Admin.EventsAll.Cooldown).
+--     sont espacés du délai que le serveur impose (Admin.EventsAll.Cooldown). Point 1 du 26/12 : l'envoi (START ou STOP) vide le
+--     choix ; Night et Day s'excluent. Seules les cartes que le serveur accepte, sur ce serveur ou sur tous, sont montrées
+--     (ctx.eventShown). La nuit en cours est « Live » ; son STOP fait lever le jour. SELECT ALL : thèmes et boosts. STOP ALL
+--     (StopAll) : boosts et thèmes partout, puis le camion, le fourgon et la Fortune Vault d'ici et l'événement live ; la nuit reste.
 --   - Confirmation (ConfirmDialog, ConfirmScrim) avant un lancement sur tous les serveurs et avant toute annonce ; un arrêt part
 --     tout de suite.
 --   - Player (StatsTab) : StatsSection, TeleportSection, TitlesSection ou BaseSection, une à la fois (PlayerSubTabs) ; ordinateur sans
@@ -32,7 +35,9 @@
 --   PanelV16.Prepare(gui) -> State                      pages des onglets, volets fermés ; l'état va dans ctx.v16
 --   PanelV16.Bind(ctx)                                  menus, sous-onglets, confirmation
 --   PanelV16.BindEvents(ctx, fill, events)              page Events ; events : AdminLists « Events »
---   PanelV16.Scope(ctx, section, key) -> () -> boolean  vrai = THIS SERVER
+--   PanelV16.Scope(ctx, section, key, changed?) -> () -> boolean  vrai = THIS SERVER ; changed() à chaque choix
+--   PanelV16.StopAll(ctx)                               STOP ALL
+--   PanelV16.NightLeft(ctx) -> number?                  secondes de nuit qui restent ; nil : le jour, ou pas à l'admin d'y toucher
 --   PanelV16.Confirm(ctx, title, text, onYes)
 --   PanelV16.ShowPage(ctx, page)
 --   PanelV16.Opened(ctx)                                panneau ouvert : la page gardée d'avant est remise à jour
@@ -46,7 +51,7 @@
 --   PanelV16.PaintKind(ctx, buttons, chosen)            sorte de GIVE choisie
 --   PanelV16.PaintRunning(copy, template, id)           icône d'un rang de RunningList
 --   PanelV16.PaintZones(copies) ; PanelV16.PaintChoices(copies, rarityOf)   couleurs des cartes (celles de Clément)
--- ctx : celui du panneau v5 (Admin/PanelV5), plus v16 (State), megaOn() et openMega().
+-- ctx : celui du panneau v5 (Admin/PanelV5), plus v16 (State), megaOn(), openMega() et eventShown(id, all) (cartes que le serveur accepte).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -171,6 +176,10 @@ local RARITY_LOOKS: { [string]: CardLook } = {
 	Mythic = look("#78192d", "#f35b7b", "#d82d51"),
 	Secret = look("#701316", "#e65155", "#ca2227"),
 }
+local NIGHT, DAY = "Night", "Day" -- Id de Admin.Events
+local NIGHT_PHASE, NIGHT_ENDS_AT = "NightPhase", "NightPhaseEndsAt" -- attributs du Workspace (NightCycleService)
+-- Attribut du Workspace posé dès l'annonce de l'arrivée (TruckEventService, FortuneTowerService) : à arrêter aussi, avant même le modèle.
+local COMING: { [string]: string } = { Truck = "TruckPosition", Fortune = "VaultPosition" }
 local ALL_MARGIN = 0.5 -- s de plus que Admin.EventsAll.Cooldown entre deux StartEventAll
 
 local localPlayer = Players.LocalPlayer
@@ -653,7 +662,7 @@ end
 
 local scopes: { [string]: boolean } = {} -- clé de section → THIS SERVER ; gardé entre deux ouvertures, comme le panneau v5
 
-function PanelV16.Scope(ctx: any, section: Instance, key: string): () -> boolean
+function PanelV16.Scope(ctx: any, section: Instance, key: string, changed: (() -> ())?): () -> boolean
 	if #findAll(section, { "ScopeThisButton", "ScopeAllButton", "ScopeMenuButton" }) == 0 then
 		return function(): boolean
 			return false -- pas de choix dans cet écran (annonce : « Send to all servers »)
@@ -669,14 +678,20 @@ function PanelV16.Scope(ctx: any, section: Instance, key: string): () -> boolean
 		setMenuText(Find.path(section, "ScopeMenuButton"), if here then "To: this server" else "To: all servers")
 		setMenuText(Find.path(section, "SendAllButton"), if here then "Send to this server" else "Send to all servers") -- annonce
 	end
+	local function pick(here: boolean)
+		choose(here)
+		if changed then
+			changed()
+		end
+	end
 	hook(ctx, section, "ScopeThisButton", function()
-		choose(true)
+		pick(true)
 	end)
 	hook(ctx, section, "ScopeAllButton", function()
-		choose(false)
+		pick(false)
 	end)
 	hook(ctx, section, "ScopeMenuButton", function()
-		choose(not scopes[key])
+		pick(not scopes[key])
 	end)
 	choose(scopes[key] == true)
 	return function(): boolean
@@ -774,8 +789,21 @@ local function eventEntries(events: { Entry }): { EventEntry }
 	return entries
 end
 
+function PanelV16.NightLeft(ctx: any): number?
+	if Workspace:GetAttribute(NIGHT_PHASE) ~= NIGHT or not ctx.eventShown(DAY, false) then
+		return nil
+	end
+	local endsAt = Workspace:GetAttribute(NIGHT_ENDS_AT)
+	return if type(endsAt) == "number" then math.max(0, endsAt - Workspace:GetServerTimeNow()) else 0
+end
+
+-- Commande d'un événement, selon la portée choisie sur la page (`all` : tous les serveurs).
+local function eventCommand(all: boolean): string
+	return if all then "StartEventAll" else "StartEvent"
+end
+
 -- Ce qui est en cours sur ce serveur : clé d'EventList → secondes qui restent (0 : sans chrono).
-local function runningNow(): { [string]: number }
+local function runningNow(ctx: any): { [string]: number }
 	local now = Workspace:GetServerTimeNow()
 	local running: { [string]: number } = {}
 	for _, active in AdminAbuse.ReadActive(Workspace, now) do
@@ -794,19 +822,47 @@ local function runningNow(): { [string]: number }
 			running[`Event:{id}`] = 0
 		end
 	end
+	local night = PanelV16.NightLeft(ctx)
+	if night ~= nil then
+		running[`Event:{NIGHT}`] = night
+	end
 	return running
+end
+
+-- La page Events vise-t-elle tous les serveurs ? (événements : seulement avec Features.AdminEventsAllServers)
+local function eventsForAll(): boolean
+	return scopes[EVENTS_SECTION] == false and PanelV5.FlagOn("AdminEventsAllServers")
+end
+
+-- « Ends every event » : chaque arrêt par la fonction de fin de son service (AdminAbuseService, EventService, Stop du camion, du fourgon et
+-- de la Fortune Vault) : ce qui est déjà tombé, porté ou ouvert reste aux joueurs. La nuit n'est pas un événement : elle continue.
+function PanelV16.StopAll(ctx: any)
+	local orders: { Order } = { { command = "AdminAbuse", text = AdminAbuse.StopId } }
+	for _, id in { "Truck", "Van", "Fortune" } do
+		local coming = COMING[id]
+		if PanelV5.StopIdFor(id) ~= nil or (coming ~= nil and Workspace:GetAttribute(coming) ~= nil and PanelV5.FlagOn("AdminFixes1612")) then
+			table.insert(orders, { command = "StartEvent", text = Admin.StopEvents[id] })
+		end
+	end
+	if type(Workspace:GetAttribute(LiveEvents.IdAttribute)) == "string" then
+		table.insert(orders, { command = eventCommand(eventsForAll()), text = Admin.StopLiveEvent }) -- en dernier : il peut attendre son délai
+	end
+	sendAll(ctx, orders)
 end
 
 function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 	local state: State = ctx.v16
 	local section = Find.path(ctx.gui, EVENTS_SECTION) :: Instance
-	local here = PanelV16.Scope(ctx, section, EVENTS_SECTION)
+	local paint: () -> ()
+	local here = PanelV16.Scope(ctx, section, EVENTS_SECTION, function()
+		paint()
+	end)
 	local entries = eventEntries(events)
 	local list = ctx.listOf(section, "EventList.Template")
 
 	local function allowed(entry: EventEntry): boolean
 		if entry.Kind == "Event" then
-			return ctx.allowsEvent(entry.Id)
+			return ctx.eventShown(entry.Id, eventsForAll())
 		end
 		return entry.Kind == "Boost" or localPlayer:GetAttribute(AdminAbuse.ThemesOnAttribute) == true
 	end
@@ -820,8 +876,8 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 		return picked
 	end
 
-	local function paint()
-		local running = runningNow()
+	paint = function()
+		local running = runningNow(ctx)
 		local live = 0
 		for _ in running do
 			live += 1
@@ -850,6 +906,10 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 		return false
 	end, function(key: string)
 		state.selected[key] = not state.selected[key]
+		local other = if key == `Event:{NIGHT}` then DAY elseif key == `Event:{DAY}` then NIGHT else nil
+		if other then
+			state.selected[`Event:{other}`] = nil
+		end
 		paint()
 	end)
 	for index, copy in list.copies do
@@ -901,7 +961,7 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 
 	hook(ctx, section, "SelectAllButton", function()
 		for _, entry in entries do
-			state.selected[entry.Key] = allowed(entry)
+			state.selected[entry.Key] = entry.Kind ~= "Event" and allowed(entry)
 		end
 		paint()
 	end)
@@ -910,17 +970,19 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 		paint()
 	end)
 
-	local function eventCommand(): string
-		return if not here() and PanelV5.FlagOn("AdminEventsAllServers") then "StartEventAll" else "StartEvent"
+	local function sendChoice(orders: { Order })
+		sendAll(ctx, orders)
+		table.clear(state.selected) -- sinon le choix d'avant repart avec le suivant
+		paint()
 	end
 	hook(ctx, section, "LaunchEventButton", function()
 		local picked = chosen()
-		if #picked == 0 then
-			ctx.setStatus("Pick one or more events first.")
-			return
-		end
 		if waiting then
 			ctx.setStatus("Still launching the last selection. STOP cancels it.")
+			return
+		end
+		if #picked == 0 then
+			ctx.setStatus("Pick one or more events first.")
 			return
 		end
 		local typedFactor, minutesText = trimmed(factorBox), trimmed(ctx.textBox(section, "MinutesBox"))
@@ -932,7 +994,7 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 		for _, entry in picked do
 			table.insert(names, entry.Label)
 			if entry.Kind == "Event" then
-				table.insert(orders, { command = eventCommand(), text = entry.Id })
+				table.insert(orders, { command = eventCommand(eventsForAll()), text = entry.Id })
 				continue
 			end
 			if entry.Kind == "Boost" and not AdminAbuse.FactorOk(power) then
@@ -950,15 +1012,15 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 			end
 		end
 		if here() then
-			sendAll(ctx, orders)
+			sendChoice(orders)
 			return
 		end
 		PanelV16.Confirm(ctx, "ALL SERVERS", `Launch on ALL servers: {table.concat(names, ", ")}?`, function()
-			sendAll(ctx, orders)
+			sendChoice(orders)
 		end)
 	end)
 	hook(ctx, section, "StopEventButton", function()
-		local running = runningNow()
+		local running = runningNow(ctx)
 		local orders: { Order } = {}
 		local stopped: { [string]: boolean } = {}
 		local function stopBoost(id: string)
@@ -980,7 +1042,9 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 					end
 				end
 			elseif LiveEvents.ById[entry.Id] ~= nil then
-				table.insert(orders, { command = eventCommand(), text = Admin.StopLiveEvent })
+				table.insert(orders, { command = eventCommand(eventsForAll()), text = Admin.StopLiveEvent })
+			elseif entry.Id == NIGHT then
+				table.insert(orders, { command = "StartEvent", text = DAY })
 			else
 				table.insert(orders, { command = "StartEvent", text = Admin.StopEvents[entry.Id] })
 			end
@@ -990,7 +1054,7 @@ function PanelV16.BindEvents(ctx: any, fill: any, events: { Entry })
 			PanelV16.StopPending()
 			return
 		end
-		sendAll(ctx, orders)
+		sendChoice(orders)
 	end)
 
 	task.spawn(function()

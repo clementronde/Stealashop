@@ -419,6 +419,7 @@ local kindIndex = 1
 local choiceId: string? = nil
 local mutationId = ""
 local resetArmedAt: number? = nil
+local nextBox: string? = nil -- L-1055 : dernier « My next box » envoyé de la v16 (objet, mutation, poids tapé)
 local hudButton: GuiButton? = nil
 local hiddenBy: { [string]: boolean } = {} -- vague 38 : écrans qui cachent AdminButton (SetHidden)
 local reported: { [string]: boolean } = {}
@@ -428,6 +429,15 @@ local function reportOnce(key: string, message: string)
 		reported[key] = true
 		warn(message)
 	end
+end
+
+-- Nom de l'écran d'un élément, pour ces lignes (L-1055 : UI_Admin, ou un écran de la v16).
+local function screenName(object: Instance): string
+	local found: Instance? = object
+	while found ~= nil and not found:IsA("ScreenGui") do
+		found = found.Parent
+	end
+	return if found then found.Name else SCREEN
 end
 
 local function isAdmin(): boolean
@@ -583,6 +593,23 @@ local function prodAllows(commandId: string, text: string?): boolean
 		return text ~= nil and (text == Admin.StopLiveEvent or LiveEvents.ById[text] ~= nil or listed)
 	end
 	return true
+end
+
+-- L-1055 point 3 du 26/12 : le serveur accepterait-il cet événement, ici ou (`all`) sur tous les serveurs ? Mêmes règles qu'AdminService :
+-- événement live partout ; événement du monde en Studio, sinon s'il est dans la liste que le serveur pose sur l'admin ; à tous les
+-- serveurs, seulement Admin.OnlineEvents. Affichage seulement : le serveur reste seul juge.
+local function eventShown(id: string, all: boolean): boolean
+	if prodRules() and not prodAllows("StartEvent", id) then
+		return false
+	elseif LiveEvents.ById[id] ~= nil then
+		return true
+	end
+	local online = localPlayer:GetAttribute(Admin.OnlineEventsAttribute)
+	local listed = type(online) == "string" and table.find(string.split(online, ","), id) ~= nil
+	if all then
+		return listed and table.find(Admin.OnlineEvents, id) ~= nil
+	end
+	return IS_STUDIO or listed
 end
 
 local function labelIn(root: Instance, name: string): TextLabel?
@@ -804,7 +831,8 @@ end
 local function listOf(gui: Instance, path: string): List?
 	local found = Find.path(gui, path)
 	if found == nil or not found:IsA("GuiButton") then
-		reportOnce(`list:{path}`, `[Admin] {SCREEN}.{path} introuvable ou pas un bouton : liste vide`)
+		local name = screenName(gui)
+		reportOnce(`list:{name}.{path}`, `[Admin] {name}.{path} introuvable ou pas un bouton : liste vide`)
 		return nil
 	end
 	local template = found :: GuiButton
@@ -1000,8 +1028,8 @@ refreshChoices = function(current: Screen)
 		choiceId = id
 		writeChoice()
 		repaintSelection(current.choices, isChosen)
-		if current.v5 ~= nil and v5On() then
-			giveChosen() -- L-856 : un appui sur une carte donne tout de suite
+		if current.v5 ~= nil and v5On() and current.v16 == nil then
+			giveChosen() -- L-856 : un appui sur une carte donne tout de suite ; v16 : elle choisit, « Give to » donne
 		end
 	end)
 	-- Lot D (L-929 point 1) : l'icône de chaque carte (ItemIcon), quand elle existe ; sinon l'image de la maquette reste.
@@ -1049,7 +1077,8 @@ end
 local function onActivated(current: Screen, path: string, handler: () -> ())
 	local found = Find.path(current.gui, path)
 	if found == nil or not found:IsA("GuiButton") then
-		reportOnce(`button:{path}`, `[Admin] {SCREEN}.{path} introuvable ou pas un bouton : pas branché`)
+		local name = screenName(current.gui)
+		reportOnce(`button:{name}.{path}`, `[Admin] {name}.{path} introuvable ou pas un bouton : pas branché`)
 		return
 	end
 	table.insert(current.connections, Motion.Activated(found :: GuiButton):Connect(function()
@@ -1435,8 +1464,7 @@ local function bindAbuse(current: Screen, gui: ScreenGui)
 			fill(current, list, entries, isChosen, onClick)
 		end, AdminLists.Entries("Events"))
 		onActivated(current, "StopAllButton", function()
-			PanelV16.StopPending()
-			send("AdminAbuse", nil, AdminAbuse.StopId)
+			PanelV16.StopAll(current.v5)
 		end)
 		bindRunning(current, gui, gui, true, function() end, labelIn(gui, "AbuseStatus"))
 		return
@@ -1676,6 +1704,13 @@ bindRunning = function(current: Screen, gui: ScreenGui, root: Instance, hasTheme
 				end
 			end
 		end
+		local nightLeft = if current.v16 ~= nil then PanelV16.NightLeft(current.v5) else nil
+		if nightLeft ~= nil then -- L-1055 point 7 : la nuit, son STOP fait lever le jour
+			table.insert(ids, "Event:Night")
+			table.insert(texts, `NIGHT · {LiveEvents.FormatTimer(nightLeft)} left`)
+			table.insert(names, "NIGHT")
+			table.insert(states, `RUNNING {LiveEvents.FormatTimer(nightLeft)}`)
+		end
 		local key = table.concat(ids, ",")
 		if key ~= rowKey then
 			rowKey = key
@@ -1694,7 +1729,10 @@ bindRunning = function(current: Screen, gui: ScreenGui, root: Instance, hasTheme
 				if stop and stop:IsA("GuiButton") then
 					table.insert(current.connections, Motion.Activated(stop :: GuiButton):Connect(function()
 						local event = string.match(id, "^Event:(.+)$")
-						if event ~= nil then
+						if event == "Night" then
+							send("StartEvent", nil, "Day")
+							return
+						elseif event ~= nil then
 							-- Lot D : STOP d'un événement (StopLive, ou StopTruck / StopVan / StopFortune de Config/Admin)
 							send("StartEvent", nil, if event == Admin.StopLiveEvent then event else Admin.StopEvents[event])
 							return
@@ -2146,6 +2184,7 @@ local function bind(gui: ScreenGui)
 		v5ctx.allowsEvent = function(id: string): boolean
 			return not prodRules() or prodAllows("StartEvent", id)
 		end
+		v5ctx.eventShown = eventShown -- L-1055
 	end
 	-- L-901 point 1 (Features.AdminEventsTab) : onglet unique des boosts et des événements, avant les sections qu'il remplace.
 	table.clear(mergedAway)
@@ -2200,7 +2239,7 @@ local function bind(gui: ScreenGui)
 				end
 			end))
 		else
-			reportOnce(`kind:{info.button}`, `[Admin] {SCREEN}.{info.button} introuvable : sorte pas branchée`)
+			reportOnce(`kind:{gui.Name}.{info.button}`, `[Admin] {gui.Name}.{info.button} introuvable : sorte pas branchée`)
 		end
 	end
 	-- L-856 : panneau v5, plus de sorte Aura dans GIVE (les auras sont retirées, L-645).
@@ -2296,6 +2335,16 @@ local function bind(gui: ScreenGui)
 		if kg == nil then
 			setStatus("Type a weight first (10000, 10K).")
 			return
+		end
+		if current.v16 ~= nil then
+			-- L-1055 point 8 : pas de ClearButton dans la v16 ; un second appui sur le même choix l'annule, tant que le serveur le garde.
+			local wanted = `{chosen}|{mutationId}|{if weightBox then weightBox.Text else ""}`
+			if wanted == nextBox and localPlayer:GetAttribute(Admin.NextBoxAttribute) == true then
+				nextBox = nil
+				send("ForceNextUnbox", nil, Admin.ForceClear)
+				return
+			end
+			nextBox = wanted
 		end
 		send("ForceNextUnbox", kg, chosen, if mutationId ~= "" then mutationId else nil)
 	end)
@@ -2644,6 +2693,13 @@ function AdminController.Start()
 	if ok then
 		net = result
 		net.Client.AdminResult:Connect(function(commandId: string, done: boolean, message: string)
+			if commandId == "ForceNextUnbox" and nextBox ~= nil and screen ~= nil and screen.v16 ~= nil then -- L-1055 point 8
+				if done then
+					message ..= " · press again to cancel"
+				else
+					nextBox = nil
+				end
+			end
 			setStatus(if PanelV16 ~= nil then PanelV16.StatusText(commandId, done, message) else message)
 		end)
 	end

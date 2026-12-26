@@ -313,6 +313,13 @@ local function onlineEvent(text: string?): boolean
 	return text ~= nil and ONLINE_EVENTS[text] == true and worldEventsOnline()
 end
 
+-- L-1055 (26/12) : Night et Day permis hors de Studio, sur ce serveur seulement, là où SkipTo les accepte (jeu DEV avec NightQuests).
+local NIGHT_EVENTS = { "Night", "Day" }
+local function nightEventsOnline(): boolean
+	local canSkip: any = (NightCycleService :: any).CanSkip -- absent d'un faux service de banc : non
+	return canSkip ~= nil and canSkip() == true
+end
+
 -- Lot D du 16/12 (Features.AdminFixes1612 / AdminFixes1612Dev), lu à chaque appel.
 local function fixesOn(): boolean
 	return switchOn("AdminFixes1612")
@@ -807,6 +814,10 @@ end
 -- a527 : prochain colis choisi par chaque admin (ForceNextUnbox), rendu une fois à StoreHeistService puis effacé.
 type ForcedUnbox = { ItemId: string, Weight: number, Mutation: Mutations.Mutation? }
 local forcedUnbox: { [Player]: ForcedUnbox } = {}
+local function setForcedUnbox(player: Player, choice: ForcedUnbox?)
+	forcedUnbox[player] = choice :: any
+	player:SetAttribute(Admin.NextBoxAttribute, if choice then true else nil) -- L-1055 : un second appui dans la v16 annule
+end
 
 local groupRanks: { [Player]: number } = {}
 local rankReadAt: { [Player]: number } = {} -- os.clock() de la dernière lecture réussie du rang
@@ -864,9 +875,21 @@ local function publishEnv(player: Player)
 		player:SetAttribute(SAFETY.RulesAttribute, prod)
 	end
 	-- 11/12 (AdminWorldEventsOnline) : événements du monde permis hors de Studio, pour l affichage du client.
-	local online: string? = if AdminService.IsAdmin(player) and worldEventsOnline()
-		then table.concat((Admin :: any).OnlineEvents or {}, ",")
-		else nil
+	local events: { string } = {}
+	if AdminService.IsAdmin(player) then
+		if worldEventsOnline() then
+			events = table.clone((Admin :: any).OnlineEvents or {})
+		end
+		local _, prodRules = envState()
+		if not IS_STUDIO and not prodRules and nightEventsOnline() then
+			for _, id in NIGHT_EVENTS do
+				if table.find(events, id) == nil then
+					table.insert(events, id)
+				end
+			end
+		end
+	end
+	local online: string? = if #events > 0 then table.concat(events, ",") else nil
 	local onlineAttr = (Admin :: any).OnlineEventsAttribute or "AdminOnlineEvents"
 	if player:GetAttribute(onlineAttr) ~= online then
 		player:SetAttribute(onlineAttr, online)
@@ -1403,7 +1426,9 @@ local function runEvent(event: string?, value: number?, who: string): (boolean, 
 		return EventService.Stop(who)
 	elseif event ~= nil and LiveEvents.ById[event] ~= nil then
 		return EventService.Launch(event, who)
-	elseif not IS_STUDIO and not onlineEvent(event) then -- 11/12 : AdminWorldEventsOnline
+	end
+	local nightEvent = event ~= nil and table.find(NIGHT_EVENTS, event) ~= nil and nightEventsOnline()
+	if not IS_STUDIO and not onlineEvent(event) and not nightEvent then -- 11/12 : AdminWorldEventsOnline
 		return false, Admin.Messages.StudioOnly
 	end
 	if event == "Truck" then
@@ -1924,7 +1949,7 @@ handlers.ForceNextUnbox = function(call: Call): (boolean, string)
 	local id = nonEmpty(call.text)
 	if id == Admin.ForceClear then
 		local had = forcedUnbox[admin] ~= nil
-		forcedUnbox[admin] = nil
+		setForcedUnbox(admin, nil)
 		return true, if had then "Next box: normal draw" else "Next box: nothing chosen"
 	end
 	local item = if id then Items.ById[id] else nil
@@ -1949,7 +1974,7 @@ handlers.ForceNextUnbox = function(call: Call): (boolean, string)
 	end
 	local weight = kg :: number
 	local mutation = Mutations.Sanitize({ Size = ItemWeight.SizeMutationFor(weight), Effect = effect })
-	forcedUnbox[admin] = { ItemId = item.Id, Weight = weight, Mutation = mutation }
+	setForcedUnbox(admin, { ItemId = item.Id, Weight = weight, Mutation = mutation })
 	local effectName = if effect then " " .. Mutations.EffectById[effect].DisplayName else ""
 	return true, `Next box: {item.DisplayName} {ItemWeight.Format(weight)}{effectName}`
 end
@@ -1961,7 +1986,7 @@ function AdminService.TakeForcedUnbox(player: Player): ForcedUnbox?
 	if choice == nil then
 		return nil
 	end
-	forcedUnbox[player] = nil
+	setForcedUnbox(player, nil)
 	if not forceUnboxOn() or not AdminService.IsAdmin(player) then
 		log(`choix du prochain colis de {player.Name} effacé sans servir (interrupteur coupé ou plus admin)`)
 		return nil

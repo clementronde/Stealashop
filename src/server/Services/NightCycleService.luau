@@ -112,9 +112,11 @@
 --   NightCycleService.SkipTo(phase, duration?) -> boolean   STUDIO SEULEMENT (test), et jeu DEV avec Features.NightQuests
 --       Passe tout de suite à `phase` ("Day", "Warning", "Night", ou "Dawn" = "Day"), pour `duration`
 --       secondes si elle est donnée (sinon la durée de Config). Applique les effets comme le vrai
---       cycle : quitter la nuit = aube, entrer dans la nuit = tombée de la nuit (même depuis la
---       nuit : nouvelle nuit complète). Ailleurs : ne fait rien, avertit et renvoie false. Au DEV avec les quêtes de nuit
---       allumées depuis le 24/12 (L-1043, NightQuestService.Test) ; le panneau admin garde ses propres refus.
+--       cycle : quitter la nuit = aube, entrer dans la nuit = tombée de la nuit. « Night » pendant la nuit (L-1055,
+--       26/12) : la nuit continue et son chrono repart, ni aube, ni nouvelle tombée, ni OnPhaseChanged. Ailleurs : ne
+--       fait rien, avertit et renvoie false. Au DEV avec les quêtes de nuit allumées depuis le 24/12 (L-1043,
+--       NightQuestService.Test), et depuis le panneau admin (L-1055).
+--   NightCycleService.CanSkip() -> boolean                  SkipTo est-il permis sur ce serveur ?
 --   Même chose sans require, STUDIO SEULEMENT : la barre de commande serveur a son propre cache de
 --   modules (un require y relancerait le service et Net, note a10). En Play, barre serveur :
 --         workspace:SetAttribute("NightSkipTo", "Night 20")    -- ou "Warning 5", "Day", "Dawn"
@@ -1138,7 +1140,8 @@ local function enter(target: Phase, duration: number?, forced: boolean?)
 	elseif previous == "Night" and forced then
 		nightForced = true
 	end
-	if previous == "Night" then
+	local again = previous == "Night" and target == "Night"
+	if previous == "Night" and not again then
 		dawn()
 	end
 	local length = duration or lengthOf(target)
@@ -1150,7 +1153,10 @@ local function enter(target: Phase, duration: number?, forced: boolean?)
 		elseif target == "Warning" then serverEndsAt
 		else serverEndsAt + lengthOf("Day") + lengthOf("Warning")
 	publish(nightFallsAt)
-	log(`phase {target} pour {math.round(length * 10) / 10} s`)
+	log(`phase {target} pour {math.round(length * 10) / 10} s{if again then " (la nuit continue, son chrono repart)" else ""}`)
+	if again then
+		return
+	end
 	if target == "Warning" then
 		onWarning()
 	elseif target == "Night" then
@@ -1265,8 +1271,12 @@ local function devSkipOn(): boolean
 	return IS_DEV and ok and type(live) == "table" and live.On("NightQuests") == true
 end
 
+function NightCycleService.CanSkip(): boolean
+	return IS_STUDIO or devSkipOn()
+end
+
 function NightCycleService.SkipTo(target: string, duration: number?): boolean
-	if not IS_STUDIO and not devSkipOn() then
+	if not NightCycleService.CanSkip() then
 		warn("[NightCycleService] SkipTo est réservé aux tests dans Studio (et au jeu DEV avec NightQuests) : ignoré")
 		return false
 	end

@@ -252,7 +252,28 @@ advance(8)
 check(clientPos(cara).X < 0, "N2c et en ressort")
 
 section("N3 Braquage de nuit : vigile de jour, poursuite, capture sans renvoi")
-Night.SkipTo("Night", 300)
+-- L-1055 (26/12) : « Night » relancée la nuit : ni aube, ni nouvelle tombée, ni magasin remis à neuf ; seul le chrono repart.
+do
+	local phases, r0, dawns, falls = 0, {}, notes(cara, "Dawn: every store is restocked!"), notes(cara, "Night has fallen: every store is restocked!")
+	for _, store in stores do
+		r0[store] = resets(store)
+	end
+	local unlink = Night.OnPhaseChanged(function()
+		phases += 1
+	end)
+	check(Night.SkipTo("Night", 300) == true, "N3z1 Night relancée pendant la nuit : acceptée")
+	local relance = Night.GetPhaseEndsAt() - Workspace:GetServerTimeNow()
+	advance(3)
+	unlink()
+	check(math.abs(relance - 300) < 0.1 and Workspace:GetAttribute("NightPhaseEndsAt") == Night.GetPhaseEndsAt(), `N3z2 son chrono repart, publié ({relance} s)`)
+	check(Night.IsNight() and Workspace:GetAttribute("NightPhase") == "Night" and phases == 0, `N3z3 toujours la même nuit, aucun changement de phase ({phases})`)
+	check(notes(cara, "Dawn: every store is restocked!") == dawns and notes(cara, "Night has fallen: every store is restocked!") == falls, "N3z4 aucun message d'aube ni de tombée")
+	local again = 0
+	for _, store in stores do
+		again += resets(store) - r0[store]
+	end
+	check(again == 0, `N3z5 aucun magasin remis à neuf ({again})`)
+end
 advance(3)
 breakStore(bob, STORE_C)
 advance(1.2)
@@ -274,6 +295,7 @@ end
 check(Guard.IsChased(bob), "N3d le vigile de jour le poursuit la nuit")
 -- Les deux passages (aube puis nuit) au milieu de la poursuite : rien ne s'arrête, rien n'est perdu, son magasin attend.
 local rc, stolen, x = resets(STORE_C), Carry.GetPayload(bob), clientPos(bob).X
+Night.SkipTo("Day", 400)
 Night.SkipTo("Night", 300)
 advance(FRAME * 3)
 check(Guard.IsChased(bob) and Carry.GetPayload(bob) == stolen and math.abs(clientPos(bob).X - x) < 1, "N3d2 poursuivi au passage : toujours poursuivi, objet gardé, pas déplacé")

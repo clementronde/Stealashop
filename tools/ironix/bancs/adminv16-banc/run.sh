@@ -72,6 +72,7 @@ partie C 'PART = "C" FEATURE_OVERRIDES = { AdminV16 = false, AdminV16Dev = false
 partie A 'PART = "A"' tests.avant.luau
 partie I 'PART = "I"' tests.avant.luau
 partie R 'PART = "R"' tests.avant.luau
+partie W 'PART = "W"' tests.avant.luau
 
 # Mutants : une règle retirée dans une copie de src ; la partie nommée doit rougir (échec compté, pas un arrêt).
 V16=client/Controllers/Admin/PanelV16.luau
@@ -98,8 +99,8 @@ if [ "${MUTANTS:-1}" != "0" ]; then
 	mkdir -p "$T/base"
 	for f in $FILES; do mkdir -p "$T/base/$(dirname "$f")"; cp "$ROOT/src/$f" "$T/base/$f"; done
 	mutant "pas de confirmation sur tous les serveurs" P "$V16" "		if here() then
-			sendAll" "		if true then
-			sendAll"
+			sendChoice" "		if true then
+			sendChoice"
 	mutant "annonce sans confirmation" T "$CTRL" "if current.v16 ~= nil then -- L-1055 : confirmation avant toute annonce" "if false then"
 	mutant "portée inversée" P "$V16" 'if here() then "AdminAbuseHere" else "AdminAbuse"' 'if here() then "AdminAbuse" else "AdminAbuseHere"'
 	mutant "délai du serveur ignoré" P "$V16" 'local cooldown = Admin.EventsAll.Cooldown + ALL_MARGIN' 'local cooldown = 0'
@@ -135,6 +136,19 @@ if [ "${MUTANTS:-1}" != "0" ]; then
 	mutant "titres pas redemandés, téléphone" T "$V16" 'askWeekly(ctx, drawer)' 'local _ = drawer'
 	mutant "recherche sans @pseudo" P "$V16" 'n@{player.Name}' 'n{player.Name}'
 	mutant "titres touchés : volet fermé" T "$V16" 'if touch and not onWeekly and' 'if touch and'
+	# Douze points du 26/12
+	mutant "choix gardé après l'envoi" P "$V16" '		table.clear(state.selected) -- sinon' '		local _ = 0 -- sinon'
+	mutant "Night et Day ensemble" P "$V16" 'state.selected[`Event:{other}`] = nil' 'local _ = other'
+	mutant "cartes refusées montrées" T "$CTRL" 'v5ctx.eventShown = eventShown' 'v5ctx.eventShown = function() return true end'
+	mutant "cartes refusées sur tous les serveurs montrées" P "$CTRL" 'return listed and table.find(Admin.OnlineEvents, id) ~= nil' 'return listed'
+	mutant "carte de GIVE qui donne" P "$CTRL" 'v5On() and current.v16 == nil then' 'v5On() then'
+	mutant "STOP ALL sans camion ni fourgon" P "$V16" 'for _, id in { "Truck", "Van", "Fortune" } do' 'for _, id in {} :: { string } do'
+	mutant "STOP ALL oublie le camion annoncé" T "$V16" 'coming ~= nil and Workspace:GetAttribute(coming) ~= nil' 'false'
+	mutant "nuit pas en cours" T "$V16" 'running[`Event:{NIGHT}`] = night' 'local _ = night'
+	mutant "STOP de la nuit sans effet" P "$CTRL" 'send("StartEvent", nil, "Day")' 'local _ = event'
+	mutant "prochain colis jamais annulé" P "$CTRL" 'if wanted == nextBox and' 'if false and'
+	mutant "prochain colis annulé après usage" P "$CTRL" 'localPlayer:GetAttribute(Admin.NextBoxAttribute) == true' 'true'
+	mutant "SELECT ALL coche les événements" P "$V16" 'entry.Kind ~= "Event" and allowed(entry)' 'allowed(entry)'
 	mutant "puissance oubliée" T "$V16" 'value = power,' 'value = 2,'
 fi
 echo "$NAME : $total vérification(s), $fails échec(s)"
