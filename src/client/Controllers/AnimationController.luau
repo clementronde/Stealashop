@@ -44,7 +44,7 @@
 --   AnimationController.HoldPlayer(duration)                  le même arrêt, sans interrupteur (coup en zone safe, L-986)
 --   AnimationController.HasPlayer(name) -> boolean            l'animation est livrée (posée, avec un AnimationId)
 --   AnimationController.PlayPlayerAt(name, at, fadeTime?) -> AnimationTrack?   jouée à partir de `at(piste)` s (L-988)
---   AnimationController.SwapPlayer(from, to, shift, fadeTime) `to` prend la suite de `from` au même moment du geste (L-988)
+--   AnimationController.SwapPlayer(from, to, shift, fadeTime) -> AnimationTrack?   `to` prend la suite de `from` au même moment du geste (L-988)
 --   AnimationController.AfterGrab(callback) -> boolean
 --     callback(fromGrab) quand le Grab en cours a posé le colis (voir plus haut) : fromGrab = true.
 --     Sans Grab en cours, tout de suite, avant le retour : callback(false), et AfterGrab renvoie
@@ -319,24 +319,25 @@ function AnimationController.PlayPlayerAt(name: string, at: (track: AnimationTra
 end
 
 -- L-988 : le perso se met à marcher pendant un coup corps entier : `to` (haut du corps) continue le geste où `from` en est,
--- `shift` s plus tôt ; `from` s'efface sans s'arrêter (voir `shadows`). `to` pas livrée : `from` s'arrête.
-function AnimationController.SwapPlayer(from: string, to: string, shift: number, fadeTime: number)
+-- `shift` s plus tôt ; `from` s'efface sans s'arrêter (voir `shadows`). `to` pas livrée : `from` s'arrête. Rend la piste de `to`.
+function AnimationController.SwapPlayer(from: string, to: string, shift: number, fadeTime: number): AnimationTrack?
 	local anims = current
 	local source = if anims then anims.tracks[from] else nil
 	if anims == nil or source == nil or not source.IsPlaying then
-		return
+		return nil
 	end
 	local at = math.max(source.TimePosition - shift, 0)
 	local track = anims:Play(to, fadeTime, if dimmed[to] then 1 else nil)
 	if track == nil then
 		source:Stop(fadeTime)
-		return
+		return nil
 	end
 	track.TimePosition = at
 	dimmed[to] = nil
 	shadows[to] = from
 	dimmed[from] = true
 	source:AdjustWeight(DIMMED_WEIGHT, fadeTime)
+	return track
 end
 
 -- Voir l'en-tête.

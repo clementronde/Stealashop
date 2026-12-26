@@ -5871,6 +5871,12 @@ local Features = {
 	-- son. Affichage et son seulement. false = comme avant, exactement.
 	MomentSounds = true,
 	MomentSoundsDev = true,
+	-- Nouveau coup de batte (Clément 26/12, liaison « nouveau coup de batte validé ») : à l'arrêt, le joueur frappe avec tout le corps
+	-- (SwingBat_Full, dès qu'elle est posée dans Assets/Animations/Player) ; en mouvement, SwingBat, haut du corps ; s'il se met à
+	-- marcher pendant le coup, SwingBat finit le geste (BatController, Shared/Anim/BodyHits). Lu à chaque coup. Affichage seul : même
+	-- heure du coup, même portée, même recharge. false = SwingBat toujours, comme avant.
+	BatFullSwing = true,
+	BatFullSwingDev = true,
 }
 
 export type Features = typeof(Features)

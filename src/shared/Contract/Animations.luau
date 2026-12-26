@@ -23,7 +23,7 @@ local Animations = {}
 Animations.FolderName = "Animations"
 Animations.PlayerFolder = { "Assets", "Animations", "Player" }
 
--- 350 animations du joueur (lot B2 : + Sleep et Collect de L-526 ; 10/12 : + Unbox_Open de L-725, et les 3 ToolIdle_* de L-698 ; 02/12 : + les 4 ToolIdle_* de L-562 ; + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
+-- 351 animations du joueur (lot B2 : + Sleep et Collect de L-526 ; 10/12 : + Unbox_Open de L-725, et les 3 ToolIdle_* de L-698 ; 02/12 : + les 4 ToolIdle_* de L-562 ; + Unbox_ChargeBrace, Unbox_ChargeHold et Unbox_Burst de L-573, a593 ; + les 10 coups lourds de L-573 ; 01/12 : + les 12 coups de L-584 ; les 14 Hit_* de L-505, a538 ; 15 avant le retrait d'Unbox et de Celebrate, vague 52 ; BenchLift et BenchIdle
 -- retirés en v2 ; HoldItem ajoutée en vague 56 ; TrapStuck et TrapNetted en vague 72 ; les 7 Unbox_* de L-237 ;
 -- Unbox_Stomp et Unbox_Slam en vague 74 ; TrapSlip, a286).
 Animations.Player = {
@@ -81,6 +81,9 @@ Animations.Player = {
 	-- Vague 52 (a170) : Unbox (marqueur Open) et Celebrate sortent du contrat avec l'ouverture des colis en base
 	-- (écran UI_Unbox) : le code ne les joue plus (Animations.Retired).
 	{ Name = "SwingBat", Loop = false, Priority = "Action", Marker = "Impact" },
+	-- Clément 26/12 (Features.BatFullSwing) : le même coup de batte, corps entier, joué à l'arrêt (BatController) ; 0,8 s, mêmes
+	-- marqueurs. Absente : orange au ContractChecker, SwingBat se joue à sa place.
+	{ Name = "SwingBat_Full", Loop = false, Priority = "Action", Marker = "Impact" },
 	{ Name = "Stunned", Loop = true, Priority = "Action" },
 	{ Name = "Knockback", Loop = false, Priority = "Action", Marker = "Land" },
 	-- Chute et arrestation (Clément, liaison L-076, livrées le 2026-11-10 ; réglages relevés dans Studio) :

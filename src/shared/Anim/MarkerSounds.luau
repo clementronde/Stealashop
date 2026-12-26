@@ -193,6 +193,7 @@ MarkerSounds.Player = {
 	-- BenchLift/Top : plus de son (L-118 point 7, Clément : rien ne sonne à l'entraînement).
 	-- Unbox/Open : retiré avec l'animation (vague 52, a170) ; le son Unbox_Open reste (ShelfOpenController).
 	{ Anim = "SwingBat", Marker = "Impact", Sound = "SwingBat_Impact" },
+	{ Anim = "SwingBat_Full", Marker = "Impact", Sound = "SwingBat_Impact" }, -- corps entier, à l'arrêt : le même souffle
 	{ Anim = "Knockback", Marker = "Land", Sound = "Knockback_Land" },
 	-- Chute et arrestation (L-076, 2026-11-10) : sons à choisir avec le reste de DEV-051.
 	{ Anim = "Knockdown", Marker = "Land", Sound = "Knockdown_Land" },
