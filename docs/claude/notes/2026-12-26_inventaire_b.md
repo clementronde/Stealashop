@@ -21,6 +21,7 @@ L'écran sera posé éteint dans le DEV, `StarterGui.UI_Inventory_B`, à côté 
 - `Avant`, `Force` et le `ToolStat` des cartes d'armes : largeur = `TextBounds.X + 4`, pour que le muscle et la flèche restent collés au nombre.
 
 **3. Les cartes**
+- L’écart entre les cartes est compris dans la case de la grille (`CellPadding` = 0) : la carte dessinée est `Clip`, plus petite que le Template. Ne pas remettre d’écart dans `UIGridLayout`, ni donner à un enfant de carte une taille « 1,0,1,0 ». Les enfants restent directs, donc le survol (`Icon`, `HoverOutline`) marche comme avant.
 - Objet : `Income` court, sans « + » ni « /s » (« $1.9K »).
 - Arme : `ToolStat` = la force seule (« 330 », `Format.short`), au lieu de « Strength 330 ». Batte : « STUN », `Muscle` caché.
 - Carte équipée : `Glow` en vert `#37C81E`, sinon `#3E8BE8`.
